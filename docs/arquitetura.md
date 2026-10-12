@@ -1,0 +1,177 @@
+# Arquitetura
+
+Como as peças do cardline se encaixam. O README explica o uso. Aqui fica o caminho de uma abertura do envio ao
+vídeo pronto, e onde cada coisa mora.
+
+## O caminho de uma abertura
+
+1. **Envio** (página, `uploadVideo` no `app.js`). O vídeo vai em partes de 32 MB, porque o Cloudflare do plano
+   grátis recusa requisições com mais de 100 MB:
+   - `POST /api/uploads` recebe o nome e o tamanho e devolve um `id`;
+   - cada parte vai num `PUT /api/uploads/{id}?offset=…`;
+   - uma parte repetida, ou fora de ordem, recebe 409 com o tamanho que já chegou.
+2. **Criação** (`POST /api/runs?upload={id}&kind=abertura&…`, em `server.upload`). O servidor confere:
+   - o plano: limite do dia, e a liberação para os parceiros, obrigatória no grátis;
+   - a conferência com IA (só o administrador);
+   - o logo, o lacrado, a moeda e as cores;
+   - se o arquivo é mesmo vídeo (`video.probe`).
+
+   Depois chama `pipeline.create_run`, que:
+   - grava a linha em `runs`, com status `queued` (ou `held`, se o limite do dia já foi usado);
+   - grava as opções em `runs.options`;
+   - cria a pasta `runs/u<dono>/<id>/`, move o vídeo para lá e cria as linhas de `run_steps`;
+   - recusa vídeo repetido (`video_sha1` é único).
+
+   As opções usadas viram as `prefs` da conta, e o `Runner` acorda.
+3. **Execução** (`server.Runner`, uma thread). Pega a próxima pipeline `queued` e roda
+   `python -m cardline run ID` num subprocesso, uma por vez, com o log em `pipeline.log`.
+   - O processo grava o progresso em `runs.progress` e `runs.message` (até ~3 vezes por segundo) e o estado de cada
+     passo em `run_steps`.
+   - Se o servidor cair, a pipeline vira `interrupted` e continua de onde parou.
+4. **Passos** (`pipeline.STEP_FUNCS`):
+
+   | Passo | O que faz | Grava |
+   |---|---|---|
+   | `scan` | Lê frames a 10 fps e casa cada um com o índice SIFT dos sets (homografia e RANSAC). Separa a carta do topo da pilha, agrupa em boosters, deduz a foil pela estrutura (Lorcana) e o idioma pela imagem que casou melhor. | `scan.json`, `track.json`, `crops/`, `runs.recorded_at` |
+   | `verify` | (opcional, só administrador) um modelo de visão do Ollama lê nome e número de cada recorte e marca divergências | `scan.json` (`check`) |
+   | `prices` | Busca os preços de hoje dos sets e fixa o preço da abertura de cada carta: `price_usd` e `price_key`, que não mudam mais. Sem valor pago, usa o preço de mercado do booster (`paid_market`). | `scan.json`, `price_history`, `runs.paid*` |
+   | `commit` | Põe as cartas na coleção, no lugar das que esta pipeline tinha posto, e grava o valor do dia. Os lacrados vão para `sealed`. Vídeo de parceiro não registra nada. | `collection`, `sealed`, `user_values` |
+   | `overlay` | Gera o vídeo com a capa, as etiquetas, o painel do topo, o resumo e o som | `overlay.mp4`, `overlay.jpg` (capa), `overlay.json` (tempos, sons, cartas da capa) |
+   | `narrate` | (opcional) Escreve o roteiro, grava as falas com o XTTS, confere com o Whisper e mistura | `narrado.mp4`, `narracao/` |
+
+   - O **cadastro** para no `commit`: não tem valor pago nem vídeo.
+   - Os **lacrados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
+     `sealed.py`).
+5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
+6. **Correções:** editar, remover ou restaurar carta e "Sanitizar" mudam o `scan.json` e chamam
+   `pipeline.mark_stale`, que marca os passos seguintes como `stale`. "Reprocessar" (`POST /api/runs/{id}/rerun`)
+   refaz só o que ficou desatualizado. Mudar uma opção do vídeo (moeda, logo, cores, cartas da capa, narração)
+   marca o `overlay` como desatualizado.
+7. **Redes:** `POST /api/runs/{id}/posts/{rede}` publica em segundo plano (`PostJobs`).
+   - YouTube: upload retomável. O vídeo sai privado até o projeto do Google passar na auditoria.
+   - Instagram: o Instagram baixa o Reel por um link assinado do próprio cardline.
+   - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
+   - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
+
+## O banco (SQLite, `data/cardline.db`, esquema 16)
+
+| Tabela | Guarda |
+|---|---|
+| `sets`, `cards` | catálogo dos três jogos (Lorcana sem prefixo; Magic `mtg-`, Pokémon `pkm-`), com preço de hoje (`usd`, `usd_foil`) |
+| `price_history` | preço de cada carta por dia (o "preço na abertura" sai daqui) |
+| `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
+| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura |
+| `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
+| `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |
+| `posts`, `post_stats`, `scheduled_posts` | vídeos nas redes, os números lidos a cada vez e o que está programado |
+| `users`, `sessions`, `shares` | contas (plano, `@nome`, público/privado, `prefs`), sessões (só o hash do cookie) e compartilhamentos por e-mail |
+| `jobs` | atualizações disparadas na página (preços, números das redes, sincronização de sets, com fila) |
+| `partner_runs` | pipelines criadas no Admin com um vídeo liberado para os parceiros |
+
+As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
+`data/cardline-antes-v<N>.db`.
+
+## O servidor (`server.py`)
+
+- **Middlewares, de fora para dentro:**
+  - `CanonicalHost`: quem chega pelo Cloudflare vai para https e para o domínio público, com redirecionamento 308.
+  - `CacheRules`: define o `Cache-Control` de cada resposta.
+    - API: `no-store`.
+    - Arquivos com dono, e a raiz (que redireciona por usuário): `private`.
+    - Catálogo público (`/img`, `/set-icons`, `/vozes`): cache livre.
+    - Página: `no-cache`.
+  - `AuthGate`: toda a `/api` exige sessão, menos `/api/auth/*` e `/api/profiles/*`.
+    - O cabeçalho `X-Cardline-Owner` mostra os dados de outra conta, só com `GET`, se ela for pública ou tiver
+      compartilhado.
+    - Sem sessão, só as rotas de `PUBLIC_READ` de um perfil público.
+- **Páginas:**
+  - `/` leva quem entrou para `/@nome` (302); sem sessão, é a entrada.
+  - `/@nome` é a mesma página com `data-profile`.
+  - `/termos` e `/privacidade` são públicas.
+  - `/runs/{id}/…` serve os arquivos da pipeline, com a conferência de quem pode ver (`SHOWN_FILES`, link
+    assinado para o Instagram).
+- **Trabalhos de fundo:**
+
+  | Trabalho | O que faz |
+  |---|---|
+  | `Runner` | roda as pipelines, uma por vez |
+  | `SyncJob` | roda o `cardline sync`, com fila no banco que continua depois de reiniciar |
+  | `Task` | atualiza preços e números das redes, por conta e uma de cada vez |
+  | `PostJobs` | publica nas redes |
+  | `agenda` | publica o que foi programado |
+  | `uploads` | guarda na memória os envios em andamento |
+- **Configuração:** `Settings` vem de `config.load_settings()`, com o `cardline.toml` e, por cima, o
+  `data/config.toml`. `acct(user_id)` é o `Settings` com as credenciais e os logos de uma conta
+  (`settings.account`).
+
+## A página
+
+Uma página só (`cardline/web/`), sem build. As rotas ficam no hash, o estado em `S` e o polling em `refresh()`.
+Veja `cardline/web/CLAUDE.md`.
+
+## O vídeo com overlay (`overlay.py`)
+
+1. `render()` faz a preparação:
+   - mede o vídeo (`video.probe`) e escolhe o tamanho de saída (lado menor = `output_short_side`);
+   - carrega os ícones e os nomes dos sets, o tema de cores (`Theme.of(options.colors)`) e, se pedido, as cartas
+     da capa (`chase_cards`);
+   - escolhe o `Overlay` ou o `SealedOverlay`.
+2. **Capa** (`intro_seconds`, mais 1 s com as cartas): é o primeiro frame parado, escurecido e desfocado
+   (`intro_frame`).
+   - O booster entra com pop e reflexo, e o painel do valor sobe logo depois. O painel tem o set e o valor pago,
+     sem a palavra "BOOSTER".
+   - As cartas mais valiosas entram em 2,5D (`_draw_chase` e `cards3d.Card3D`). Cada quadro gira e projeta o
+     cartão, desenha a borda com espessura, a frente estufada, a luz, o reflexo e a sombra.
+   - Na saída, as cartas somem e o booster voa até o ícone do painel do topo.
+   - Um quadro do começo da capa, com as cartas já na tela quando elas existem, vira a `overlay.jpg`.
+3. **Vídeo** (`draw`): o painel do topo com o ícone do set, as cartas reveladas e o total animado. Cada carta
+   ganha uma etiqueta (raridade, foil, nome e preço) e o "+R$" voa até o total.
+4. **Resumo:** o último frame desfocado com o painel das cartas por valor, o valor pago e o resultado.
+5. **Som** (`audio.py`): o original começa depois da capa. Entram ainda o "ka-ching" de cada carta e os aplausos
+   quando a soma alcança o valor pago.
+6. **Cores** (`Theme`): o fundo dos painéis, o destaque e o texto. Raridades, foil e faixas de preço não mudam; num
+   painel claro, os preços escurecem. Com as cores padrão, o resultado é idêntico ao de antes do tema.
+
+## Contas, planos e perfis
+
+- **Entrar** (`auth.py`):
+  - no domínio público, pelo botão do Google (cliente web, PKCE);
+  - pelo IP da rede de casa, pelo código em google.com/device;
+  - a sessão é um cookie de 30 dias, e o banco guarda só o hash dele.
+- **Perfil:**
+  - o endereço `@nome` sai do primeiro nome, nunca do e-mail;
+  - privado por padrão, ou público;
+  - também dá para compartilhar com um e-mail, só para ver.
+- **Planos** (`plans.py`):
+  - administrador: sem limite (é o `admin_email`);
+  - grátis: 2 aberturas, 1 cadastro, 1 lacrados e 2 atualizações por dia. Passou do limite, a pipeline fica
+    `held` até "Rodar agora";
+  - premium: a definir.
+- **Liberação para os parceiros:** a chave da abertura, com o termo versionado em `options.partners_terms`. O
+  Admin baixa o original e roda "Nova pipeline" numa conta escolhida (`partner_runs`, `options.partner_video`).
+- **Excluir a conta** (`accounts.py`): apaga tudo o que é dela. A conta do administrador não sai por ali.
+- **`users.prefs`:** as opções da última pipeline criada, menos a liberação para os parceiros.
+
+## Preços e cotação
+
+- **Cartas:** o Lorcast (Lorcana), o Scryfall (Magic) e o TCGdex (Pokémon), com o preço de mercado do
+  TCGplayer.
+  - O passo `prices` e o botão "Atualizar preços" gravam o dia em `price_history`.
+  - Magic e Pokémon só têm no catálogo os sets já baixados (aba Sets).
+- **Lacrados e booster avulso:** vêm do tcgcsv (espelho do TCGplayer), pelo grupo do set (`sets.tcg_group_id`).
+  - A lista de produtos fica em cache por 12 h; o preço é buscado na hora.
+  - `stale_ok` usa o último carregado quando não há conexão.
+- **Cotação:** o dólar em reais vem da AwesomeAPI, guardado por dia em `data/cache/fx.json`.
+
+## Jogos (`games.py`)
+
+Tudo o que muda por jogo está num `Game`:
+
+- raridades (rótulo e cor) e as raridades que só existem em foil;
+- as "cores" (tintas, cores ou tipos);
+- o tamanho do booster (Lorcana 12, Magic 14, Pokémon 10);
+- a categoria no TCGplayer e os idiomas das imagens;
+- o rótulo da foil ("REVERSE HOLO" no Pokémon);
+- as tags, as hashtags e as falas da narração.
+
+Para um jogo novo, comece por aqui e pela fonte de catálogo.

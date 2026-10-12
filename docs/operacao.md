@@ -1,0 +1,112 @@
+# Operação
+
+Como publicar uma mudança no servidor de verdade e cuidar dele. O servidor é um serviço de usuário do systemd
+(`deploy/cardline.service`) atrás de um túnel do Cloudflare (`deploy/cloudflared.service`); a instalação está no
+README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endereços, contas) fica em `CLAUDE.local.md`.
+
+## Publicar uma mudança
+
+1. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit e o `git push`. O serviço roda a
+   pasta do projeto, então o que está no disco é o que vai ao ar.
+2. **Espere a fila esvaziar.** Reiniciar no meio de uma pipeline a deixa "interrompida" (ela continua depois, mas
+   perde o passo em andamento):
+
+   ```bash
+   uv run python -c "
+   import sqlite3
+   con = sqlite3.connect('file:data/cardline.db?mode=ro', uri=True)
+   print('pipelines:', con.execute(\"SELECT id, status FROM runs WHERE status IN ('queued','running')\").fetchall())
+   print('atualizações:', con.execute(\"SELECT id, kind, status FROM jobs WHERE status IN ('queued','running')\").fetchall())"
+   ```
+
+   As duas listas precisam estar vazias. Se não estiverem, espere: monitore até esvaziar, sem `sleep` longo.
+3. **Mudou o `SCHEMA_VERSION`?** Faça o backup antes de reiniciar, pela API de backup do SQLite (copiar o arquivo
+   com o servidor no ar pode pegar o banco pela metade):
+
+   ```bash
+   uv run python -c "
+   import sqlite3
+   src = sqlite3.connect('data/cardline.db'); dst = sqlite3.connect('data/cardline-antes-v16.db')  # a versão nova
+   src.backup(dst); dst.close()
+   chk = sqlite3.connect('file:data/cardline-antes-v16.db?mode=ro', uri=True)
+   print(chk.execute('PRAGMA user_version').fetchone()[0], chk.execute('PRAGMA integrity_check').fetchone()[0])"
+   ```
+
+4. **Reinicie e confira:**
+
+   ```bash
+   systemctl --user restart cardline && sleep 5 && systemctl --user is-active cardline
+   curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/
+   ```
+
+   A migração roda na subida. Para conferir: `PRAGMA user_version` igual ao novo `SCHEMA_VERSION`.
+5. **Confira o que mudou, ao vivo** (abaixo). Se der errado, veja o `data/servidor.log`.
+
+Mudou só a página (`app.js`, `app.css`, `index.html`)? Ela já sai atualizada sem reiniciar (`Cache-Control:
+no-cache`). Reinicie mesmo assim se o servidor mudou junto.
+
+## Conferir ao vivo com uma sessão temporária
+
+Para chamar a API como uma conta sem passar pelo Google, crie uma sessão, use e **apague no fim**:
+
+```python
+import json, urllib.request
+from cardline import auth, db
+from cardline.config import load_settings
+
+s = load_settings()
+con = db.connect(s.db_path)
+token = auth.new_session(con, auth.admin(con, s, create=False).id)
+try:
+    req = urllib.request.Request("http://127.0.0.1:8000/api/auth/me", headers={"Cookie": f"{auth.COOKIE}={token}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        print(json.load(r)["user"]["handle"])
+finally:
+    auth.end_session(con, token)
+```
+
+- Fale com `127.0.0.1:8000`, não com o domínio: o Cloudflare responde 403 ao user agent do `urllib`. Para o
+  domínio, use `curl`.
+- Para ver um redirecionamento sem segui-lo, use um `HTTPRedirectHandler` que devolve `None`.
+- Não imprima e-mails nem tokens na saída.
+
+## Restaurar um backup
+
+1. Pare o serviço: `systemctl --user stop cardline`.
+2. Guarde o banco atual com outro nome, junto com o `cardline.db-wal` e o `cardline.db-shm`, se existirem: eles
+   fazem parte do banco.
+3. Copie o backup para `data/cardline.db`, sem `-wal` nem `-shm` ao lado.
+4. Suba o serviço de novo.
+
+Código mais novo que o backup migra o banco de novo na subida. Código mais velho que o banco recusa abrir ("é de
+uma versão mais nova do cardline").
+
+## O dia a dia
+
+- **Logs:**
+  - do servidor: `data/servidor.log`;
+  - de cada pipeline: `runs/u<conta>/<id>/pipeline.log`, que também aparece na página para o dono;
+  - da sincronização de sets: `data/cache/sync.log`, que também fica na linha dela na aba Pipelines.
+- **Fila e estado:** as tabelas `runs` (status `queued`, `running`, `held`, `failed`, `interrupted`, `stale`,
+  `done`) e `jobs`. A página de cada pipeline mostra o erro e oferece "continuar de onde parou".
+- **Catálogo:** a aba Sets (administrador) sincroniza e baixa sets, com fila. Pela linha de comando:
+  `uv run cardline sync`, ou `--game magic --sets fra`. Com o servidor no ar, prefira a página: a fila evita
+  duas sincronizações ao mesmo tempo.
+- **Preços:** cada pipeline busca os do set dela. O botão "Atualizar preços" do Resumo atualiza os da coleção.
+  O preço da abertura de cada carta nunca muda.
+- **Narração:** precisa de `uv sync --extra narracao`, porque um `uv sync` sem o extra apaga as dependências. Na
+  primeira vez, rode `cardline voz` (baixa o modelo; pede `COQUI_TOS_AGREED=1`). Roda na CPU e leva ~2 min por
+  vídeo.
+- **Conferência com IA:** precisa do Ollama rodando com o modelo do `verify_model`.
+
+## Problemas comuns
+
+| Sintoma | Causa e saída |
+|---|---|
+| A rede de casa não abre a página | O serviço precisa do `--host 0.0.0.0` (está no `deploy/cardline.service`). Depois de editar a unidade: copie de novo para `~/.config/systemd/user/` e rode `systemctl --user daemon-reload`. |
+| "Erro 403: access_denied" no login do Google ou do YouTube | O app do Google Cloud está em teste: a conta precisa estar na lista de usuários de teste, ou o app precisa ser publicado. |
+| O vídeo sobe privado no YouTube | É regra da API até o projeto passar na auditoria do YouTube. A publicação programada pela API depende disso também. |
+| O Instagram não publica | O Instagram baixa o vídeo do `public_url` (https). Pelo IP da rede de casa, sem https, não dá. O token dura 60 dias e se renova sozinho. |
+| Envio grande falha pelo domínio | O Cloudflare grátis recusa mais de 100 MB por requisição. A página manda em partes de 32 MB; um cliente próprio precisa fazer o mesmo (`/api/uploads`). |
+| O preço do booster não aparece | O set precisa de grupo no TCGplayer (`sets.tcg_group_id`, que vem da sincronização dos ícones). Sem conexão, vale o último carregado (`data/cache/tcgcsv/`). |
+| Teste da fila falha de vez em quando | É corrida entre o processo terminar e o resultado ser gravado. Veja `SyncJob.active` antes de mexer em tempos de espera. |

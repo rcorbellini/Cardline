@@ -637,8 +637,17 @@ vídeos postados no YouTube (o nome do set entra junto). `admin_email` e `allowe
   regeneráveis com `cardline sync`. Só um ícone
   que você enviou não volta: sem o arquivo, o set volta para a foto do booster.
 
-## Testes
+## Testes e desenvolvimento
 
 ```bash
 uv run pytest
 ```
+
+Para mexer no código: as convenções e o jeito de trabalhar estão no [CLAUDE.md](CLAUDE.md) (e nos de
+`cardline/web/` e `tests/`). As referências ficam em `docs/`:
+
+- [arquitetura](docs/arquitetura.md): o caminho de uma abertura, o banco, o servidor e o overlay;
+- [conferência](docs/qa.md): o servidor de teste (`scripts/qa_server.py`), o Playwright, um vídeo de teste e a
+  comparação pixel a pixel;
+- [operação](docs/operacao.md): publicar, fazer backup, migrar e os problemas comuns;
+- [decisões](docs/decisoes.md): as regras de produto e as jurídicas, com o porquê.

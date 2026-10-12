@@ -13,3 +13,6 @@ wheels/
 data/
 runs/
 videos/
+
+# instruções do Claude só desta instalação (servidor de produção, contas)
+CLAUDE.local.md

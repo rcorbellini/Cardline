@@ -1,0 +1,78 @@
+# A página (index.html, app.js, app.css)
+
+Uma página só, sem build e sem framework: o servidor entrega os arquivos como estão. Mudou o `app.js`, confira a
+sintaxe (`node -e "new Function(require('fs').readFileSync('cardline/web/app.js','utf8'))"`) e abra no navegador.
+Os testes não rodam o JavaScript da página.
+
+## Estrutura do app.js
+
+- O estado fica todo em `S`:
+  - `S.meta` vem de `/api/meta`;
+  - `S.me` vem de `/api/auth/me` (inclui `prefs`, as opções da última pipeline);
+  - também guarda `S.runs`, `S.col`, `S.run` e `S.game`.
+- `S.viewAs` é o perfil de outra pessoa (só ver). Nesse caso `RO()` é verdadeiro, a página esconde as ações
+  (`[data-write]`) e o `api()` manda o cabeçalho `X-Cardline-Owner`.
+- `PROFILE` é o `@nome` do endereço: vem do `data-profile` que o servidor põe no `<body>` ou, na falta dele, do
+  caminho.
+- **O endereço:** quem entrou vive no próprio endereço, `/@nome#/rota`. A raiz redireciona para ele, no servidor e
+  na página. O próprio perfil é a página completa; o de outra pessoa é só leitura.
+- **As rotas ficam no hash**, e `currentView()` decide a tela:
+  - `#/resumo`, `#/colecao`, `#/pipelines`, `#/pipelines/ID`, `#/nova`, `#/sets`, `#/admin`;
+  - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização.
+- **Polling:** `refresh()` busca as pipelines (a cada 1,5 s com algo rodando, senão a cada 8 s), e `renderAll()`
+  redesenha.
+- O arquivo é dividido em seções `// ---- assunto ----`: formatação, coleção, pipelines, detalhe da pipeline, nova
+  pipeline, gráficos, lacrados, sets, redes, plano, admin, conta e, no fim, as rotas e a carga.
+
+## Ajudantes que você deve usar
+
+- `$('#id')` é o `querySelector`.
+- `esc(texto)` escapa HTML. **Sempre** escape o que vem do banco ou de quem usa antes de pôr num template.
+- `patch(el, html)` só reescreve o elemento quando o HTML mudou. Isso não reinicia vídeo, foco nem `<details>`
+  aberto, e é o que deixa o polling invisível.
+- `api(caminho, opts)` faz o `fetch`. Ele lança `Error` com a mensagem do servidor (`e.message`, e `e.detail`
+  quando ela vem como objeto); com 401, mostra a entrada.
+- `json(corpo, 'PATCH')` monta as opções do `fetch` para mandar JSON.
+- `money(usd)` formata o valor na moeda escolhida no topo; `sym('BRL')` dá `R$`; `nf` formata número.
+- `store.get/set` guarda no `localStorage` só conveniências da página (jogo, moeda, tema). O que precisa valer em
+  outro aparelho vai para o servidor (como as `prefs`).
+- **Diálogos:**
+  - o conteúdo vai em `$('#dlgbody').innerHTML`;
+  - a classe se escolhe com `$('#dlg').className = 'dlg narrow'`;
+  - abre com `showModal()`, mas só se `!$('#dlg').open`;
+  - qualquer `[data-close]` fecha.
+- **Ações da página da pipeline:** `data-action="..."` no clique delegado de `#view-run`. Depois da ação, o handler
+  chama `refresh()`.
+
+## Formulário da nova pipeline
+
+- `data-kinds="abertura lacrados"` diz em que tipos o campo aparece, e quem mostra e esconde é o `applyKind()`. Um
+  campo que também depende de outra chave (as cores dependem do overlay) não usa `data-kinds`: a visibilidade fica
+  numa função própria, chamada de `applyKind()` e do `change` da chave.
+- `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa
+  desligada.
+- O envio vai em partes (`uploadVideo`, 32 MB cada, por causa do limite do Cloudflare) e depois faz o
+  `POST /api/runs?…`. As opções vão na query string, e as cores vão como `colors=#RRGGBB,#RRGGBB,#RRGGBB`.
+
+## CSS e layout
+
+- As cores são tokens em `:root` (`--bg`, `--panel`, `--text`, `--muted`, `--accent`, `--up`, `--down`...),
+  redefinidos para o tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e
+  `:root[data-theme="dark"]`. Use os tokens, nunca cor solta (a exceção é a prévia das cores do overlay, que imita
+  o vídeo).
+- `[hidden]` tem `display: none !important`, então ganha das regras com `display: flex`/`grid`.
+- **Celular primeiro:** confira em 390 px de largura, sem rolagem lateral
+  (`document.documentElement.scrollWidth > innerWidth` tem de dar `false`).
+  - Item de flex ou de grid com texto longo precisa de `min-width: 0`.
+  - Um `input` dentro de linha flex precisa de `width: 0; flex: 1`, senão o tamanho mínimo dele alarga o diálogo.
+- **Especificidade:** regras como `.switchrow` são declaradas depois de muita coisa. Para mudar uma linha
+  específica, use dois seletores (`.switchrow.colorsopt`).
+- Botão de ação destrutiva usa `.btn.danger`; link com cara de texto usa `.linkbtn`; chave liga/desliga é
+  `<input type="checkbox" role="switch" class="switch">` dentro de `.switchrow`.
+
+## Textos
+
+- Tudo em PT-BR, curto e dizendo o que acontece ("Sai do estoque ao enviar (volta se a pipeline for excluída).").
+- Nunca mostre e-mail de outra pessoa nem em perfil de outra pessoa. Use `userName(u)` e o `@nome`.
+- `termos.html` e `privacidade.html` são públicas e entram também no popup do termo (`showTerms` pega o
+  `#termo`). Não as transforme em partes do app.

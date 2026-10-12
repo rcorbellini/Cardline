@@ -1,0 +1,156 @@
+# Decisões
+
+O que foi decidido, por quem e por quê. O código mostra o "como"; este arquivo guarda o que não dá para tirar
+dele. Antes de mudar alguma destas regras, confirme com o dono.
+
+## Preços e valores
+
+- **O preço da abertura não muda.** O valor de cada carta no momento em que o booster foi aberto é o "Na
+  abertura", o preço do vídeo e o `collection.price_usd`. Atualizar preços e reprocessar só mudam o valor de hoje.
+  Uma carta que entra depois ganha o preço do dia da abertura. O dono chamou isso de "uma informação importante".
+- **Fonte:** o preço de mercado do TCGplayer (pelo Lorcast, Scryfall e TCGdex; os lacrados pelo tcgcsv). A Liga
+  não entra porque não tem API.
+- **Moeda:**
+  - o padrão vem do `cardline.toml`, e R$ usa a cotação do dia;
+  - na criação, a moeda é escolhida uma vez e vale para o valor pago e para os preços do vídeo;
+  - o seletor US$/R$ do topo da página só muda a exibição.
+- **Valor pago em branco = preço de mercado do booster** (pedido do dono, 12/10/2026). Na abertura sem valor
+  pago, entra o preço do booster avulso no TCGplayer:
+  - o último carregado, ou o da última vez se não houver conexão;
+  - vezes o número de boosters do vídeo;
+  - convertido para a moeda da pipeline.
+
+  A pipeline mostra "Preço de mercado do booster" embaixo do valor. Editar tira essa marca, e apagar deixa em
+  branco de vez. O booster que sai dos lacrados usa o valor pago informado ao registrar ou, sem ele, o preço de
+  mercado do registro.
+
+## Reconhecimento
+
+- **A foil se deduz pela estrutura do booster**, não pelo brilho, porque o brilho não aparece de forma confiável
+  no vídeo. Em Lorcana: 6 comuns, 3 incomuns, 2 raras ou acima e 1 foil, que fica no fim.
+- Magic e Pokémon ainda não têm essa dedução: quem usa marca na edição da carta. Falta calibrar com vídeos reais
+  dos dois jogos.
+- **Idiomas:** Magic e Pokémon são reconhecidos em português e em inglês (escolha do dono). A cópia fica com o
+  idioma da imagem que casou melhor.
+- **A conferência com IA só aponta divergências**, nunca troca a carta sozinha.
+
+## Planos
+
+- **Administrador** (o `admin_email`): sem limite. Cuida dos sets, do cliente OAuth e do painel Admin.
+- **Grátis:** qualquer conta do Google.
+  - Por dia: 2 aberturas, 1 cadastro, 1 registro de lacrados e 2 atualizações (preços ou números das redes).
+  - Passou do limite: a pipeline é criada e fica aguardando, e "Rodar agora" libera quando o limite permitir.
+  - Reprocessar não conta, e a pipeline com vídeo de parceiro também não.
+  - A leitura automática dos números das redes é só do administrador.
+- **Conferência das cartas com IA:** só o administrador, porque o modelo roda no servidor.
+- **Premium:** a definir.
+
+## Vídeos liberados para os perfis parceiros
+
+**O objetivo do dono:** usar o vídeo original das aberturas, sem narração nem overlay, numa pipeline nova, e
+publicar em outros perfis com a marca d'água, a narração e o conteúdo deles, inclusive com anúncios, sem
+problema jurídico.
+
+- **A chave "Liberar o vídeo para os perfis parceiros do cardline"** fica na abertura de booster.
+  - É obrigatória no plano grátis: é a contrapartida do uso gratuito, avisada em destaque, como pede a LGPD
+    (art. 9º, § 3º).
+  - Não muda depois do envio e vale por vídeo.
+  - **Nunca vem marcada**, nem pelas "opções da última pipeline": consentimento já marcado é fraco como prova.
+- **O termo fica em `/termos`** (`cardline/web/termos.html`).
+  - Cada pipeline liberada guarda a versão que valia no envio (`options.partners_terms`).
+  - Mudou o texto, mude a data no `<meta name="versao">` e no "Versão de…". Um teste confere as duas.
+- **Base legal:**
+  - Lei 9.610/1998: cada uso listado de forma expressa e separada (arts. 29, 31 e 49);
+  - LGPD: consentimento (art. 7º, I) revogável (art. 8º, § 5º), crianças (art. 14), direitos (art. 18) e
+    transferência internacional (art. 33);
+  - também o ECA e o CDC, com o foro no domicílio de quem enviou.
+- **Compromissos do termo:**
+  - resposta em até 15 dias;
+  - o fim do uso a pedido, com a retirada em até 15 dias das publicações que mostram rosto, voz ou dados pessoais;
+  - nunca identificar quem enviou (só com pedido de crédito);
+  - desfocar o rosto de crianças;
+  - nada de imitar voz ou rosto com IA;
+  - os parceiros aceitam as mesmas regras.
+- **No Admin:**
+  - "Baixar original";
+  - "Nova pipeline", que roda o original de novo numa conta escolhida. Essa cópia:
+    - não entra na coleção dessa conta;
+    - fica fora do Resumo e do limite do dia;
+    - entra uma vez por conta;
+    - não leva nada de quem enviou, nem o nome do arquivo.
+- **Em aberto:** o registro de lacrados também deveria pedir a liberação? Os textos ainda precisam passar por um
+  advogado.
+
+## Privacidade e contas
+
+- **A política de privacidade fica em `/privacidade`.** O Google (tela de consentimento e auditoria do YouTube) e
+  a Meta pedem o endereço dela.
+  - O responsável é Rafael Corbellini, e o contato público é contato@cardline.com.br.
+  - O cardline não mostra anúncios, não usa cookies de rastreamento e não guarda IP no log do servidor.
+- **Nenhum e-mail aparece em página, perfil ou commit.** O endereço do perfil sai do primeiro nome.
+- **Perfil:** `cardline.com.br/@nome`, privado por padrão. Ele pode ser público (qualquer um com o link vê) ou
+  compartilhado com e-mails. Quem visita nunca recebe o log das pipelines nem o vídeo enviado.
+- **Quem entrou fica no próprio endereço** (pedido do dono, 12/10/2026). A raiz leva para `/@nome#…`; sem entrar,
+  é a página de entrada.
+- **Excluir a conta:** no menu da foto, confirmando com o `@nome`, e acontece na hora.
+  - O que fica: o que foi publicado nas redes da pessoa e as cópias já liberadas para os parceiros (pelo termo).
+  - A conta do administrador não sai por ali.
+  - O pedido por e-mail continua valendo para quem não consegue entrar.
+- **Onde ficam as preferências:**
+  - as da página (jogo, moeda do topo, tema) ficam no navegador;
+  - as opções da última pipeline (moeda, chaves, logo, cores) ficam na conta (`users.prefs`), para valerem em
+    qualquer aparelho.
+
+## O vídeo
+
+- **A capa** mostra o booster e o valor pago. A palavra "BOOSTER" saiu da caixa do valor, que ficou menor (pedido
+  do dono); com mais de um booster, a contagem vai junto do nome do set.
+- **As 3 cartas mais valiosas na capa** são uma chave da abertura (pedido do dono, 12/10/2026).
+  - São as cartas do set que podem sair no booster:
+    - cada uma uma vez, pelo acabamento que vale mais;
+    - sem promos;
+    - no Magic, sem as que o Scryfall diz que não saem em booster.
+  - A mais valiosa fica no meio, um pouco maior, cada uma com o preço embaixo.
+  - O efeito é 2,5D leve, como o dono pediu ("levemente mais gordinhas", "movimentando, mas tudo de forma leve"):
+    o cartão tem espessura, o meio fica mais claro, há relevo nas bordas, ele balança devagar e um reflexo passa
+    por ele.
+  - A capa ganha 1 s.
+- **Cores:** quem usa escolhe o fundo dos painéis, o destaque e o texto. Raridades, foil e faixas de preço ficam
+  fixas, porque carregam informação.
+- **Logo:** cada conta tem o seu (`data/logos/u<id>/padrao.png`). Os logos podem ter imagens pessoais, então
+  ficam fora do git e nunca são publicados sem pedido explícito.
+
+## Narração
+
+- **O roteiro tem estrutura fixa:** a aposta (o valor pago), as reações às raras, a falsa esperança e o desfecho.
+  As piadas das cartas vêm de um banco curado ou do gemma3:4b com exemplos. Os modelos locais escrevem mal um
+  roteiro inteiro com tempo, então melhore pelo banco e pela estrutura, não pedindo mais ao modelo.
+- **A voz** é o XTTS-v2 ("Damien Black"), rodando na CPU. O Whisper confere cada fala pela pronúncia, com até 3
+  tentativas.
+- **Risco em aberto: a licença do XTTS-v2** (Coqui Public Model License) não permite uso comercial. Vídeos
+  monetizados com a narração dele, inclusive os dos perfis parceiros, que o termo prevê com anúncios, precisam de
+  outra voz com licença comercial, ou de não usar a narração nesses vídeos.
+
+## Redes
+
+- **YouTube:** pela API, o vídeo sobe privado até o projeto do Google passar na auditoria; a publicação programada
+  também depende disso. O login do Google com o app "em teste" só aceita usuários de teste.
+- **Instagram:** Reels públicos, sem revisão do app. O Instagram baixa o vídeo do endereço público. Não há
+  programação na API, então quem publica na hora marcada é a agenda do cardline (com o PC ligado).
+- **TikTok:** não tem API para isso (app sem auditoria só posta privado). A página oferece compartilhar, vincular
+  o link e informar os números à mão.
+
+## Ideias guardadas
+
+- **Avatares animados** que reagem a cada carta, com personalidade: o teste ficou guardado fora do git.
+- **Editar a carta:** hoje a edição só marca a foil. Trocar por outra carta ainda é só pela linha de comando
+  (`cardline edit ID N --card SET/NÚM`), e o próximo passo é levar isso para o diálogo de edição.
+
+## Em aberto (do dono)
+
+- As regras do plano premium.
+- Se o registro de lacrados também pede a liberação para os parceiros.
+- Se a chave dos parceiros deve ficar lembrada como as outras (hoje não fica, de propósito).
+- Vídeos reais de Magic e Pokémon, para calibrar o reconhecimento e a foil.
+- Uma voz com licença comercial para os vídeos monetizados.
+- A revisão do termo e da política por um advogado.
