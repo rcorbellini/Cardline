@@ -12,7 +12,10 @@ const patch = (el, html) => { if (el._html === html) return false; el.innerHTML 
 const S = { meta: null, col: { cards: {}, owned: [] }, runs: [], runsAll: [], run: null, runId: null, cur: 'USD', file: null,
             xhr: null, me: null, viewAs: null, game: 'lorcana' };
 const RO = () => !!S.viewAs;  // vendo o perfil de outra pessoa (público ou compartilhado com você): só visualização
-const PROFILE = decodeURIComponent((location.pathname.match(/^\/@([^/]+)/) || [])[1] || '');  // cardline.com.br/@handle
+// cardline.com.br/@handle: o servidor diz na página de quem é o perfil; o endereço (com "@" ou "%40") é a reserva
+const PROFILE = document.body.dataset.profile
+  || (decodeURIComponent(location.pathname).match(/^\/@([^/]+)/) || [])[1] || '';
+if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
 const OWN = /^\/api\/(auth|shares)\//;  // a conta e os compartilhamentos são sempre de quem entrou

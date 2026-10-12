@@ -71,3 +71,14 @@ def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(setti
         assert client.get(f"/runs/{run_id}/pipeline.log").status_code == 200
         assert client.patch("/api/profile", json={"public": False}).json() == {"handle": "dono", "public": False}
         assert client.patch("/api/profile", json={"handle": "a b"}).status_code == 400
+
+
+def test_the_profile_page_says_whose_profile_it_is_even_with_an_encoded_at(settings):
+    con = db.connect(settings.db_path)
+    auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    with TestClient(create_app(settings)) as client:
+        for path in ("/@dono", "/%40dono"):  # "@" vira "%40" quando o link passa por alguns aplicativos
+            page = client.get(path)
+            assert page.status_code == 200 and '<body data-profile="dono">' in page.text
+        assert 'data-profile="&lt;x&gt;"' in client.get("/@<x>").text  # escapado
+        assert "data-profile" not in client.get("/").text

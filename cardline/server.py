@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import html
 import json
 import os
 import re
@@ -28,7 +29,7 @@ from pathlib import Path
 from http.cookies import SimpleCookie
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -1980,8 +1981,11 @@ def create_app(settings: Settings) -> FastAPI:
         return FileResponse(path)
     @app.get("/@{handle}")
     def profile_page(handle: str):
-        """O endereço do perfil abre a mesma página; ela descobre de quem é pelo endereço."""
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+        """O endereço do perfil abre a mesma página, já dizendo de quem é (o "@" pode chegar como %40, e a página não
+        pode confundir o perfil de alguém com a coleção de quem abriu)."""
+        page = (WEB / "index.html").read_text().replace(
+            "<body>", f'<body data-profile="{html.escape(handle.strip().lstrip("@"), quote=True)}">', 1)
+        return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
     app.mount("/img", StaticFiles(directory=settings.images_dir, check_dir=False), name="img")
     (settings.cache_dir / "sets").mkdir(parents=True, exist_ok=True)
