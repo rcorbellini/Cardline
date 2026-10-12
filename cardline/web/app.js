@@ -2433,13 +2433,17 @@ document.addEventListener('click', async ev => {
 
 // ---- gráfico: abertura vs visualizações e reações nas redes ----
 let ytWidth = 0;
+// quando o vídeo saiu na rede: a hora programada (YouTube) ou a da publicação; vinculado à mão, a do vínculo
+const postTime = p => p?.scheduled_at || p?.published_at || p?.posted_at || null;
+const pubTime = r => Object.values(r.posts || {}).map(postTime).filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0] || null;
+const pipeColor = i => `hsl(${(i * 137.508 + 210) % 360} 62% 52%)`;  // ângulo de ouro: vídeos vizinhos com cores bem diferentes
 function renderSocialChart() {
   const card = $('#yt-card');
   if (!card) return;
   const runs = S.runs.filter(r => Object.keys(r.posts || {}).length).sort((a, b) => runTime(a) - runTime(b));
   const nets = NETS.filter(n => runs.some(r => r.posts[n.key]));
   patch($('#yt-connect-resumo'), S.meta.youtube?.connected || !S.meta.youtube?.configured ? '' : ytConnectBox());
-  patch($('#yt-legend'), nets.length ? nets.map(n => `<li><i style="--c:${n.color}"></i>${n.label}</li>`).join('') : '');
+  patch($('#yt-legend'), '');  // as cores são dos vídeos: a legenda fica embaixo das barras
   $('#yt-tabledetails').hidden = !runs.length;
   // "Atualizar números": lê de novo todos os vídeos que a API alcança (rede conectada e post com ID na rede)
   const canRead = S.meta.youtube?.connected || S.meta.instagram?.connected;
@@ -2457,62 +2461,85 @@ function renderSocialChart() {
     return;
   }
   if (!ytWidth) return;
+  // uma barra por dia de publicação, empilhando os vídeos do dia (uma cor por pipeline); a legenda diz qual é qual
+  // e o horário em que saiu. Vídeo programado que ainda não saiu fica fora das barras (só na tabela).
   const react = p => p ? (p.likes ?? 0) + (p.comments ?? 0) : null;
+  const sum = (r, value) => nets.reduce((t, n) => t + (value(r.posts[n.key]) ?? 0), 0);
+  const result = r => r.paid_usd ? (r.value_now - r.paid_usd) / r.paid_usd : null;
+  const pctRes = res => `${res >= 0 ? '+' : '−'}${Math.abs(res * 100).toFixed(0)}%`;
+  const now = Date.now();
+  const videos = runs.map(r => ({ r, at: pubTime(r) })).filter(v => v.at && new Date(v.at).getTime() <= now)
+    .sort((a, b) => new Date(a.at) - new Date(b.at));
+  const later = runs.length - videos.length;
+  const color = new Map(videos.map((v, i) => [v.r.id, pipeColor(i)]));
+  const dayOf = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const days = [];
+  for (const v of videos) {
+    const day = dayOf(v.at);
+    if (days.at(-1)?.day !== day) days.push({ day, videos: [] });
+    days.at(-1).videos.push(v);
+  }
+  const hhmm = at => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const multiples = [{ title: 'Visualizações', value: p => p?.views }, { title: 'Reações (curtidas + comentários)', value: react }];
   const wide = ytWidth >= 640, W = wide ? Math.floor((ytWidth - 24) / 2) : ytWidth, H = 200;
-  const m = { l: 44, r: 8, t: 10, b: 44 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const result = r => r.paid_usd ? (r.value_now - r.paid_usd) / r.paid_usd : null;
-  const html = multiples.map(mp => {
-    const max = Math.max(1, ...runs.flatMap(r => nets.map(n => mp.value(r.posts[n.key]) ?? 0)));
-    const st = Math.max(1, Math.ceil(niceStep(max))), top = Math.ceil(max / st) * st;
-    const slot = pw / runs.length, bw = Math.min(40, (slot * 0.75 - 2 * (nets.length - 1)) / nets.length);
-    const y = v => m.t + ph - v / top * ph;
-    let svg = '';
-    for (let v = 0; v <= top; v += st) svg += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${m.l - 6}" y="${y(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${fmtInt(v)}</text>`;
-    runs.forEach((r, i) => {
-      const cx = m.l + slot * (i + 0.5), group = bw * nets.length + 2 * (nets.length - 1);
-      nets.forEach((n, k) => {
-        const v = mp.value(r.posts[n.key]) ?? 0, x0 = cx - group / 2 + k * (bw + 2), y0 = y(v), h = m.t + ph - y0, rr = Math.min(4, h, bw / 2);
-        if (h > 0) svg += `<path d="M${x0.toFixed(1)},${(m.t + ph).toFixed(1)}V${(y0 + rr).toFixed(1)}Q${x0.toFixed(1)},${y0.toFixed(1)} ${(x0 + rr).toFixed(1)},${y0.toFixed(1)}H${(x0 + bw - rr).toFixed(1)}Q${(x0 + bw).toFixed(1)},${y0.toFixed(1)} ${(x0 + bw).toFixed(1)},${(y0 + rr).toFixed(1)}V${(m.t + ph).toFixed(1)}Z" fill="${n.color}"/>`;
+  const m = { l: 44, r: 8, t: 10, b: 28 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const html = !days.length ? '<p class="muted chartempty">Nenhum vídeo publicado ainda: os programados aparecem aqui quando saírem.</p>'
+    : multiples.map(mp => {
+      const max = Math.max(1, ...days.map(d => d.videos.reduce((t, v) => t + sum(v.r, mp.value), 0)));
+      const st = Math.max(1, Math.ceil(niceStep(max))), top = Math.ceil(max / st) * st;
+      const slot = pw / days.length, bw = Math.max(6, Math.min(48, slot * 0.7));
+      const y = v => m.t + ph - v / top * ph;
+      let svg = '';
+      for (let v = 0; v <= top; v += st) svg += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${m.l - 6}" y="${y(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${fmtInt(v)}</text>`;
+      let lastLabel = -1e9;
+      days.forEach((d, i) => {
+        const cx = m.l + slot * (i + 0.5), x0 = cx - bw / 2;
+        let base = 0;
+        d.videos.forEach((v, k) => {
+          const val = sum(v.r, mp.value);
+          if (val <= 0) return;
+          const y1 = y(base + val), y0 = y(base), last = k === d.videos.length - 1 || d.videos.slice(k + 1).every(w => sum(w.r, mp.value) <= 0);
+          const rr = last ? Math.min(4, (y0 - y1), bw / 2) : 0;
+          svg += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)}V${(y1 + rr).toFixed(1)}Q${x0.toFixed(1)},${y1.toFixed(1)} ${(x0 + rr).toFixed(1)},${y1.toFixed(1)}H${(x0 + bw - rr).toFixed(1)}Q${(x0 + bw).toFixed(1)},${y1.toFixed(1)} ${(x0 + bw).toFixed(1)},${(y1 + rr).toFixed(1)}V${y0.toFixed(1)}Z" fill="${color.get(v.r.id)}" stroke="var(--panel)" stroke-width="1"/>`;
+          base += val;
+        });
+        if (cx - lastLabel >= 40 || i === days.length - 1) {  // as datas só onde cabem
+          svg += `<text class="tick" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${dayLabel(d.day)}</text>`;
+          lastLabel = cx;
+        }
+        svg += `<rect class="hit" data-i="${i}" x="${(cx - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent"/>`;
       });
-      const res = result(r);
-      svg += `<text class="tick" x="${cx.toFixed(1)}" y="${H - 26}" text-anchor="middle">#${r.id}</text>`;
-      if (res != null) svg += `<text class="tick ${cls(res)}" x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle">${res >= 0 ? '+' : '−'}${Math.abs(res * 100).toFixed(0)}%</text>`;
-      svg += `<rect class="hit" data-i="${i}" x="${(cx - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent"/>`;
-    });
-    const label = `${mp.title} por abertura: ${runs.map(r => `#${r.id}: ${nets.map(n => `${n.label} ${fmtInt(mp.value(r.posts[n.key]))}`).join(', ')}`).join('; ')}`;
-    return `<figure class="ytmultiple"><figcaption>${mp.title}</figcaption><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${svg}</svg></figure>`;
-  }).join('');
+      const label = `${mp.title} por dia de publicação: ${days.map(d => `${dayLabel(d.day)}: ${d.videos.map(v => `#${v.r.id} ${fmtInt(sum(v.r, mp.value))}`).join(', ')}`).join('; ')}`;
+      return `<figure class="ytmultiple"><figcaption>${mp.title}</figcaption><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${svg}</svg></figure>`;
+    }).join('') + `<ul class="legend ytpipes">${videos.map(v => `<li><i style="--c:${color.get(v.r.id)}"></i><a href="#/pipelines/${v.r.id}">#${v.r.id}</a>
+        <span>${dayLabel(dayOf(v.at))} às ${hhmm(v.at)}</span></li>`).join('')}</ul>`
+      + (later ? `<p class="muted small ytlater">${later === 1 ? '1 vídeo programado ainda não saiu' : `${later} vídeos programados ainda não saíram`}: entra${later === 1 ? '' : 'm'} no dia em que for${later === 1 ? '' : 'em'} publicado${later === 1 ? '' : 's'}.</p>` : '');
   const changed = patch($('#yt-charts'), html + '<div class="tip" id="yt-tip" hidden></div>');
-  patch($('#yt-table'), `<table><thead><tr><th>Abertura</th><th>Rede</th><th class="r">Resultado</th><th class="r">Visualizações</th><th class="r">Curtidas</th><th class="r">Comentários</th><th class="r">Compart.</th></tr></thead>
-    <tbody>${runs.flatMap(r => NETS.filter(n => r.posts[n.key]).map(n => { const p = r.posts[n.key], res = result(r); return `<tr>
-      <td><a href="#/pipelines/${r.id}">#${r.id}</a></td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${n.label}</a>${p.manual ? ' <small class="muted">(informado)</small>' : ''}</td>
-      <td class="r ${res == null ? '' : cls(res)}">${res == null ? '—' : `${res >= 0 ? '+' : '−'}${Math.abs(res * 100).toFixed(0)}%`}</td>
+  patch($('#yt-table'), `<table><thead><tr><th>Abertura</th><th>Publicação</th><th>Rede</th><th class="r">Resultado</th><th class="r">Visualizações</th><th class="r">Curtidas</th><th class="r">Comentários</th><th class="r">Compart.</th></tr></thead>
+    <tbody>${runs.flatMap(r => NETS.filter(n => r.posts[n.key]).map(n => { const p = r.posts[n.key], res = result(r), at = postTime(p); return `<tr>
+      <td><a href="#/pipelines/${r.id}">#${r.id}</a></td><td>${at ? `${dt(at)}${new Date(at).getTime() > now ? ' <small class="muted">(programado)</small>' : ''}` : '—'}</td>
+      <td><a href="${esc(p.url)}" target="_blank" rel="noopener">${n.label}</a>${p.manual ? ' <small class="muted">(informado)</small>' : ''}</td>
+      <td class="r ${res == null ? '' : cls(res)}">${res == null ? '—' : pctRes(res)}</td>
       <td class="r">${fmtInt(p.views)}</td><td class="r">${fmtInt(p.likes)}</td><td class="r">${fmtInt(p.comments)}</td><td class="r">${fmtInt(p.shares)}</td></tr>`; })).join('')}</tbody></table>`);
-  if (!changed) return;
+  if (!changed || !days.length) return;
   const tip = $('#yt-tip'), wrap = $('#yt-charts');
   wrap.querySelectorAll('.hit').forEach(hit => {
     const show = () => {
-      const r = runs[+hit.dataset.i], res = result(r);
+      const d = days[+hit.dataset.i];
       tip.replaceChildren();
       const head = document.createElement('div'); head.className = 't-head';
-      head.textContent = `Pipeline #${r.id} · ${dt(r.recorded_at || r.created_at)}`;
+      head.textContent = `${new Date(`${d.day}T12:00:00`).toLocaleDateString('pt-BR')} · ${d.videos.length} ${d.videos.length === 1 ? 'vídeo' : 'vídeos'}`;
       tip.append(head);
-      for (const n of nets) {
-        const p = r.posts[n.key];
+      for (const v of d.videos.slice().reverse()) {  // na ordem da pilha: o de cima primeiro
+        const r = v.r, res = result(r);
         const row = document.createElement('div'); row.className = 't-row';
-        const key = document.createElement('i'); key.style.setProperty('--c', n.color);
-        const val = document.createElement('b'); val.textContent = p ? fmtInt(p.views) : '—';
+        const key = document.createElement('i'); key.style.setProperty('--c', color.get(r.id));
+        const val = document.createElement('b'); val.textContent = fmtInt(sum(r, p => p?.views));
         const name = document.createElement('span');
-        name.textContent = p ? `${n.label}: visualizações · ${fmtInt(p.likes)} curtidas · ${fmtInt(p.comments)} coment.` : `${n.label}: sem post`;
+        const perNet = nets.filter(n => r.posts[n.key]).map(n => `${n.label} ${fmtInt(r.posts[n.key].views)}`).join(', ');
+        const nr = sum(r, react);
+        name.textContent = `#${r.id} às ${hhmm(v.at)} · ${fmtInt(nr)} ${nr === 1 ? 'reação' : 'reações'}${nets.length > 1 ? ` (${perNet})` : ''}${res != null ? ` · booster ${pctRes(res)}` : ''}`;
         row.append(key, val, name); tip.append(row);
-      }
-      if (res != null) {
-        const foot = document.createElement('div'); foot.className = 't-row t-foot';
-        const val = document.createElement('b'); val.className = cls(res);
-        val.textContent = `${money(r.value_now - r.paid_usd, true)} (${res >= 0 ? '+' : '−'}${Math.abs(res * 100).toFixed(0)}%)`;
-        const name = document.createElement('span'); name.textContent = 'resultado do booster';
-        foot.append(val, name); tip.append(foot);
       }
       tip.hidden = false;
       const box = hit.getBoundingClientRect(), host = wrap.getBoundingClientRect();

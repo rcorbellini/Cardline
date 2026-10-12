@@ -857,3 +857,9 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .cardchart .charthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .cardchart .copieshead { margin: 0; }
 .cardchart .chartwrap { min-height: 0; }
+.ytpipes { flex-basis: 100%; gap: 4px 12px; }
+.ytpipes li { gap: 5px; }
+.ytpipes i { width: 10px; height: 10px; border-radius: 3px; }
+.ytpipes a { font-weight: 600; color: var(--text); text-decoration: none; }
+.ytlater { flex-basis: 100%; margin: -16px 0 0; }
+.ytcharts .tip i { width: 10px; height: 10px; border-radius: 3px; }
