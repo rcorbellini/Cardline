@@ -181,6 +181,15 @@ def test_the_partner_terms_are_public_and_each_run_keeps_the_version_it_accepted
         assert mine["partners"] is False and "partners_terms" not in mine
 
 
+def test_the_privacy_policy_is_public_and_linked_from_the_entrance(settings):
+    with TestClient(create_app(settings)) as client:
+        page = client.get("/privacidade")  # sem entrar
+        assert page.status_code == 200 and "Política de privacidade" in page.text
+        assert "contato@cardline.com.br" in page.text and 'id="excluir"' in page.text  # como excluir os dados (a Meta pede)
+        home = client.get("/").text  # a tela de entrada: o Google pede o link da política na página inicial
+        assert 'href="/privacidade"' in home and 'href="/termos"' in home
+
+
 def test_old_runs_move_to_the_owner_folder(settings, tmp_path):
     con = db.connect(settings.db_path)
     user = auth.upsert_user(con, "dono@teste.dev")

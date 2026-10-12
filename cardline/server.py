@@ -2096,6 +2096,11 @@ def create_app(settings: Settings) -> FastAPI:
         arquivo."""
         return FileResponse(plans.TERMS, headers={"Cache-Control": "no-cache"})
 
+    @app.get("/privacidade")
+    def privacy_page():
+        """A política de privacidade, aberta a todos (o Google e a Meta pedem o endereço dela)."""
+        return FileResponse(WEB / "privacidade.html", headers={"Cache-Control": "no-cache"})
+
     @app.get("/@{handle}")
     def profile_page(handle: str):
         """O endereço do perfil abre a mesma página, já dizendo de quem é (o "@" pode chegar como %40, e a página não

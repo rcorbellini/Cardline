@@ -599,6 +599,10 @@ a.netbadge:hover { background: var(--panel-2); }
 .logincard { width: min(420px, 100%); display: grid; gap: 12px; justify-items: center; text-align: center; padding: 32px 24px; }
 .logincard h1 { margin: 4px 0 0; font-size: 26px; letter-spacing: -.01em; }
 .logincard > p { margin: 0; }
+.loginabout { max-width: 34ch; line-height: 1.5; }
+.sitelinks { color: var(--muted); font-size: 13px; }
+.sitelinks a { color: inherit; }
+.sitefoot { text-align: center; margin: 40px 0 24px; overflow-wrap: anywhere; }
 .logo.big { width: 54px; height: 60px; font-size: 24px; }
 #login-body { display: grid; gap: 14px; justify-items: center; width: 100%; margin-top: 10px; }
 #login-body p { margin: 0; }

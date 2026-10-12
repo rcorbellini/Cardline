@@ -295,6 +295,11 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   aparece como "Vídeo de parceiro" e fica fora do Resumo), não conta no limite do dia, e cada vídeo entra uma vez
   em cada conta. A pipeline nova não leva nada de quem enviou (nem o nome do arquivo). O termo é o arquivo
   `cardline/web/termos.html`: ao mudar o texto, mude também a data em `<meta name="versao">` e no "Versão de...".
+- **Privacidade:** a política de privacidade fica em `cardline.com.br/privacidade` (arquivo
+  `cardline/web/privacidade.html`), com link na tela de entrada e no rodapé, ao lado do termo de uso dos vídeos.
+  É o endereço a informar ao Google (tela de consentimento do OAuth e auditoria da API do YouTube) e à Meta (as
+  instruções de exclusão de dados ficam em `/privacidade#excluir`). O contato das duas páginas é
+  contato@cardline.com.br.
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
   coleção, os lacrados e o Resumo, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
