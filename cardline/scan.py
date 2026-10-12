@@ -3,6 +3,9 @@
 Fluxo: frames a `analysis_fps` → matching em paralelo → "carta no topo" por frame →
 segmentação temporal (cada nova carta no topo da pilha = uma carta revelada) →
 recorte retificado e foil (pela estrutura do booster) de cada carta → `<run>/scan.json`.
+
+Num cadastro, o vídeo pode mostrar várias cartas de uma vez (as páginas de um fichário): aí vale toda carta
+reconhecida no frame, e cada carta é uma cópia enquanto continuar à vista (`_segment_grid`).
 """
 
 from __future__ import annotations
@@ -21,8 +24,8 @@ import numpy as np
 from . import db, games
 from .config import Settings, load_settings
 from .foil import assign_foils
-from .index import indexed_sets, load_index
-from .matcher import Matcher
+from .index import index_path, indexed_sets, load_index
+from .matcher import FRAME_FEATURES, Matcher
 from .video import VideoInfo, probe, read_frames
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
@@ -31,7 +34,18 @@ ANALYSIS_SHORT_SIDE = 1080
 MIN_INLIERS = 12  # confiança mínima para um frame contar como "carta X no topo"
 MIN_RUN = 3  # frames (na taxa de análise) para uma carta valer como revelada
 BACKFILL_S = 2.0  # quanto o início de uma carta pode recuar até os primeiros matches fracos dela
+GRID_SHORT_SIDE = 1620  # cadastro: as cartas são menores no frame (4 ou 9 por página), então mais resolução
+GRID_FEATURES = 12000
+GRID_MIN_INLIERS = 8  # cadastro: um match fraco conta se a carta firmar (MIN_INLIERS) em algum frame da sequência
+GRID_CARDS = 9  # cadastro: até quantas cartas por frame (uma página de fichário de 9 bolsos)
+GRID_MIN_RUN = 5  # cadastro: frames para a carta valer (a página parada); de passagem, ao virar a página, não conta
+GRID_GAP_S = 3.0  # cadastro: a carta que some por mais que isso e volta é outra cópia (a página virou)
+GRID_OVERLAP = 0.3  # cadastro: dois matches no mesmo lugar do frame são a mesma carta (reimpressão, outra arte)
 SCAN_VERSION = 1
+# memória de cada processo de trabalho: os descritores (128 floats) mais as árvores do FLANN, ~2,3 GB por milhão
+BYTES_PER_DESC = 128 * 4 * 4.5
+DESC_BUDGET = 1_200_000  # acima disso (vários sets juntos), menos keypoints por carta em vez de estourar a memória
+MIN_PER_CARD = 200
 
 
 # --- processo de trabalho -------------------------------------------------------------------
@@ -39,17 +53,33 @@ SCAN_VERSION = 1
 _worker: dict = {}
 
 
-def _init_worker(root: str, set_codes: list[str]) -> None:
+def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, grid: bool = False) -> None:
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
-    ref = load_index(settings, set_codes)
-    _worker.update(ref=ref, matcher=Matcher(ref))
+    ref = load_index(settings, set_codes, per_card)
+    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES), grid=grid)
+
+
+def _crop(frame: np.ndarray, m) -> tuple[np.ndarray, float]:
+    """O recorte retificado da carta (JPEG) e a nitidez dele."""
+    size = tuple(int(v) for v in _worker["ref"].sizes[m.card])
+    crop = cv2.warpPerspective(frame, m.H, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+    jpg = cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+    return jpg, float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), cv2.CV_32F).var())
+
+
+def _overlap(a: np.ndarray, b: np.ndarray) -> float:
+    """Quanto dois quadriláteros se cobrem, sobre a área do menor."""
+    a, b = np.float32(a), np.float32(b)
+    inter, _ = cv2.intersectConvexConvex(a, b)
+    return inter / max(1e-6, min(cv2.contourArea(a), cv2.contourArea(b)))
 
 
 def _analyze(job: tuple[int, np.ndarray]) -> dict:
     i, frame = job
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-    matches = _worker["matcher"].match(gray)
+    grid = _worker["grid"]
+    matches = _worker["matcher"].match(gray, candidates=GRID_CARDS if grid else 4)
     h, w = gray.shape
     rec: dict = {
         "i": i,
@@ -58,20 +88,71 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
             for m in matches[:3]
         ],
     }
-    if matches and matches[0].inliers >= MIN_INLIERS:
-        top = matches[0]
-        size = tuple(int(v) for v in _worker["ref"].sizes[top.card])
-        crop = cv2.warpPerspective(frame, top.H, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
-        rec["crop"] = cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
-        rec["sharpness"] = float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), cv2.CV_32F).var())
+    if grid:  # todas as cartas firmes do frame, cada uma num lugar (a mais forte fica com o lugar)
+        ref = _worker["ref"]
+        kept: list = []
+        langs: list[dict[str, int]] = []  # a mesma carta na imagem do outro idioma, no mesmo lugar: diz o idioma
+        for m in matches:
+            if m.inliers < GRID_MIN_INLIERS:
+                continue
+            same = next((k for k, x in enumerate(kept) if _overlap(m.quad, x.quad) >= GRID_OVERLAP), None)
+            if same is None:
+                kept.append(m)
+                langs.append({ref.lang(m.card): m.inliers})
+            elif ref.card_ids[kept[same].card] == ref.card_ids[m.card]:
+                langs[same][ref.lang(m.card)] = max(langs[same].get(ref.lang(m.card), 0), m.inliers)
+        rec["grid"] = []
+        for m, lang in zip(kept, langs):
+            jpg, sharp = _crop(frame, m)
+            rec["grid"].append({"card": m.card, "inliers": m.inliers, "quad": (m.quad / [w, h]).round(4).tolist(),
+                                "crop": jpg, "sharpness": sharp, "langs": lang})
+    elif matches and matches[0].inliers >= MIN_INLIERS:
+        rec["crop"], rec["sharpness"] = _crop(frame, matches[0])
     return rec
 
 
 # --- orquestração ---------------------------------------------------------------------------
 
 
-def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: str = "lorcana") -> list[str]:
-    """Descobre de que set(s) são as cartas usando um índice leve com todos os sets do jogo e ~40 frames."""
+def _mem_available() -> int:
+    """A memória livre de agora (MemAvailable), em bytes; sem /proc, um palpite conservador."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return 8 << 30
+
+
+def plan_workers(settings: Settings, set_codes: list[str], available: int | None = None) -> tuple[int | None, int]:
+    """Quantos keypoints por carta e quantos processos cabem na memória. Cada processo carrega o índice inteiro dos
+    sets: com muitos sets (um cadastro de coleção), um índice cheio por processo derrubava o scan por falta de
+    memória. Devolve (`per_card`, ou None para o índice cheio; processos)."""
+    entries = total = 0
+    for code in set_codes:
+        with np.load(index_path(settings, code)) as z:  # só as contagens: os descritores ficam no disco
+            counts = z["counts"]
+            entries += len(counts)
+            total += int(counts.sum())
+    per_card = None
+    if total > DESC_BUDGET and entries:
+        per_card = max(MIN_PER_CARD, DESC_BUDGET // entries)
+        total = entries * per_card
+    per_worker = total * BYTES_PER_DESC
+    free = (_mem_available() if available is None else available) * 0.6  # o servidor e o resto do PC continuam rodando
+    return per_card, max(1, min(settings.workers, int(free // per_worker)))
+
+
+
+
+def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: str = "lorcana",
+                every: bool = False) -> list[str]:
+    """Descobre de que set(s) são as cartas usando um índice leve com todos os sets do jogo e ~40 frames.
+
+    Numa abertura, o set do booster é o que domina, e os sets que aparecem pouco são ruído. Com `every` (um cadastro
+    de coleção, como um fichário com várias cartas por página), cada set conta: vale toda carta reconhecida no frame,
+    com mais frames, e entra todo set visto pelo menos duas vezes."""
     available = indexed_sets(settings, game)
     if not available:
         raise RuntimeError(f"Nenhum set de {games.get(game).short} reconhecido em vídeo ainda: baixe os sets na aba Sets "
@@ -79,24 +160,28 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     if len(available) == 1:
         return available
     ref = load_index(settings, available, per_card=250)  # só keypoints da arte
-    matcher = Matcher(ref)
+    matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
     sets_of_group: dict[int, set[str]] = {}
     for group, code in zip(ref.groups.tolist(), ref.card_sets):
         sets_of_group.setdefault(group, set()).add(code)
-    fps = min(2.0, 40 / max(info.duration, 1))
+    fps = min(4.0, 160 / max(info.duration, 1)) if every else min(2.0, 40 / max(info.duration, 1))
     expected = int(info.duration * fps) + 1
     tally: dict[str, int] = {}
-    for n, frame in enumerate(read_frames(info, ANALYSIS_SHORT_SIDE, fps=fps), 1):
-        progress(0.1 * n / expected, f"Detectando o set do booster ({n}/{expected})")
-        found = matcher.match(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY))
+    side = GRID_SHORT_SIDE if every else ANALYSIS_SHORT_SIDE
+    for n, frame in enumerate(read_frames(info, side, fps=fps), 1):
+        progress(0.1 * n / expected, f"Detectando os sets das cartas ({n}/{expected})" if every
+                 else f"Detectando o set do booster ({n}/{expected})")
+        found = matcher.match(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), candidates=GRID_CARDS if every else 4)
         # reimpressões com a mesma arte em outro set não dizem nada sobre o set do booster
-        if found and found[0].inliers >= MIN_INLIERS and len(sets_of_group[ref.groups[found[0].card]]) == 1:
-            code = ref.card_sets[found[0].card]
-            tally[code] = tally.get(code, 0) + 1
+        for m in (found if every else found[:1]):
+            if m.inliers >= MIN_INLIERS and len(sets_of_group[ref.groups[m.card]]) == 1:
+                code = ref.card_sets[m.card]
+                tally[code] = tally.get(code, 0) + 1
     if not tally:
         raise RuntimeError("Nenhuma carta reconhecida no vídeo.")
     total = sum(tally.values())
-    return sorted(c for c, n in tally.items() if n >= max(2, 0.15 * total)) or [max(tally, key=tally.get)]
+    least = 2 if every else max(2, 0.15 * total)
+    return sorted(c for c, n in tally.items() if n >= least) or [max(tally, key=tally.get)]
 
 
 def _segment(records: list[dict], fps: float, key=lambda card: card) -> list[dict]:
@@ -134,6 +219,32 @@ def _segment(records: list[dict], fps: float, key=lambda card: card) -> list[dic
     return events
 
 
+def _segment_grid(records: list[dict], fps: float, key=lambda card: card) -> list[dict]:
+    """Cadastro com várias cartas por frame: cada carta vira uma cópia enquanto continua à vista; se ela some por mais
+    de `GRID_GAP_S` e volta, é outra cópia (a página seguinte tem a mesma carta). Os eventos saem no formato do
+    `_segment` (cada frame com a carta como `matches[0]`), na ordem em que as cartas aparecem."""
+    hits: dict[int, list[dict]] = {}
+    for rec in records:
+        for m in rec.get("grid", []):
+            hits.setdefault(key(m["card"]), []).append(
+                {"i": rec["i"], "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]})
+    events = []
+    for card, frames in hits.items():
+        run = [frames[0]]
+        for f in frames[1:]:
+            if f["i"] - run[-1]["i"] > GRID_GAP_S * fps:
+                events.append({"card": card, "frames": run})
+                run = []
+            run.append(f)
+        events.append({"card": card, "frames": run})
+    events = [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN
+              and max(f["matches"][0]["inliers"] for f in ev["frames"]) >= MIN_INLIERS]
+    for ev in events:
+        ev["start"] = ev["frames"][0]["i"]
+    return sorted(events, key=lambda ev: (ev["start"], ev["frames"][0]["matches"][0]["quad"][0][1],
+                                          ev["frames"][0]["matches"][0]["quad"][0][0]))  # na página: de cima para baixo
+
+
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
     kind: str = "abertura", game: str = "lorcana",
@@ -150,8 +261,9 @@ def scan_video(
         old.unlink()
     g = games.get(game)
     pack_size = games.pack_size(settings, g)
-    set_codes = set_codes or detect_sets(settings, info, progress, game)
-    ref = load_index(settings, set_codes)
+    set_codes = set_codes or detect_sets(settings, info, progress, game, every=kind == "cadastro")
+    per_card, workers = plan_workers(settings, set_codes)
+    ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
     base = {}
     for i, cid in enumerate(ref.card_ids):
         base.setdefault(cid, i)  # a primeira entrada de cada carta representa as outras (os outros idiomas)
@@ -160,12 +272,12 @@ def scan_video(
     expected = int(info.duration * fps) + 1
     records: list[dict] = []
     pending: deque = deque()
-    workers = settings.workers
     # spawn, não fork: o processo principal já usou o pool de threads do OpenCV (detecção de set),
     # e um fork nesse estado deixa os workers travados num mutex herdado
     spawn = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes)) as ex:
-        for job in enumerate(read_frames(info, ANALYSIS_SHORT_SIDE, fps=fps)):
+    grid = kind == "cadastro"
+    with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid)) as ex:
+        for job in enumerate(read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)):
             pending.append(ex.submit(_analyze, job))
             while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória
                 records.append(pending.popleft().result())
@@ -175,14 +287,16 @@ def scan_video(
             progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
 
     con = db.connect(settings.db_path)
-    events = _segment(records, fps, key=lambda entry: base[ref.card_ids[entry]])
+    segment = _segment_grid if grid else _segment
+    events = segment(records, fps, key=lambda entry: base[ref.card_ids[entry]])
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
         by_lang: dict[str, int] = {}
         for rec in frames:  # o idioma: o das imagens que mais casaram com os frames desta carta
             top = rec["matches"][0]
-            by_lang[ref.lang(top["card"])] = by_lang.get(ref.lang(top["card"]), 0) + top["inliers"]
+            for lg, n in top.get("langs", {ref.lang(top["card"]): top["inliers"]}).items():
+                by_lang[lg] = by_lang.get(lg, 0) + n
         lang = max(by_lang, key=by_lang.get)
         best = max(frames, key=lambda r: r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
         crop_rel = f"crops/{n + 1:02d}.jpg"

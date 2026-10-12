@@ -850,3 +850,6 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .cardactions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); max-width: 420px; }
 @media (max-width: 560px) { .cardactions .btn { padding: 0 8px; font-size: 13px; } }
 .tradeprofile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 14px; }
+.newsets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
+.newsets .setchip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text); padding: 3px 4px 3px 10px; }
+.newsets .setchip .linkbtn { padding: 0 4px; }

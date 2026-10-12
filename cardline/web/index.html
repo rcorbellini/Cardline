@@ -191,8 +191,9 @@
           <span><b>Abertura de booster</b><small>Identifica, precifica e registra as cartas abertas, compara com o valor
             pago e gera o vídeo com overlay.</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="cadastro">
-          <span><b>Cadastro de coleção</b><small>Para cartas que você já tem: identifica, precifica e registra na
-            coleção. Sem valor pago e sem vídeo; as foils você marca na edição.</small></span></label>
+          <span><b>Cadastro de coleção</b><small>Para cartas que você já tem, uma por vez ou as páginas de um fichário
+            (de vários sets): identifica, precifica e registra na coleção. Sem valor pago e sem vídeo; as foils você
+            marca na edição.</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="lacrados">
           <span><b>Registro de lacrados</b><small>Para boosters fechados: filme colocando um por um na pilha. Identifica
             o set de cada um, registra nos lacrados com o preço de mercado e gera o vídeo com o painel de valor.</small></span></label>
@@ -216,9 +217,10 @@
           <span class="inline"><span class="curtag" id="paid-cur">R$</span><input type="text" id="paid" inputmode="decimal" placeholder="ex.: 34,90"></span>
           <small class="muted" id="paid-note">Se o vídeo tiver mais de um booster, informe o total. Pode deixar em branco e preencher depois.</small>
         </label>
-        <label data-kinds="abertura cadastro">Set das cartas
+        <label data-kinds="abertura cadastro"><span id="new-set-label">Set das cartas</span>
           <select id="new-set"><option value="">Detectar automaticamente</option></select>
         </label>
+        <div class="wide newsets" id="new-sets" data-kinds="cadastro"></div>
       </div>
       <div class="options">
         <label class="switchrow" data-kinds="abertura lacrados"><span><b>Vídeo com overlay de preços</b><small id="overlay-label">As etiquetas de cada carta, o total do booster e o resumo</small></span>

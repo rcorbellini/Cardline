@@ -1079,6 +1079,12 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
         if game not in games.GAMES:
             raise HTTPException(400, "Jogo deve ser lorcana, magic ou pokemon.")
+        if set_hint:  # um ou mais sets (no cadastro, vírgula entre eles): todos reconhecíveis em vídeo, do jogo escolhido
+            codes = [c.strip() for c in set_hint.split(",") if c.strip()]
+            missing = [c for c in codes if c not in indexed_sets(settings, game)]
+            if missing:
+                raise HTTPException(400, f"Set {', '.join(missing)} não é reconhecido em vídeo: baixe o set antes.")
+            set_hint = ",".join(dict.fromkeys(codes))
         user = viewer().user
         if kind == "abertura" and not partners and plans.partners_required(con(), settings, user):
             raise HTTPException(400, "No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis "

@@ -1204,10 +1204,35 @@ function editColors(r) {
 }
 
 // ---- nova pipeline ----
+// no cadastro (uma coleção, um fichário), as cartas podem ser de vários sets: o seletor vai somando sets; sem nenhum,
+// o scan detecta todos os sets do vídeo. Na abertura, é um set só (o do booster).
+let newSets = [];
+function renderNewSets() {
+  const cadastro = newKind() === 'cadastro', sets = gameSets().filter(s => s.booster).reverse();
+  const free = sets.filter(s => !cadastro || !newSets.includes(s.code));
+  const first = cadastro && newSets.length ? '+ Adicionar outro set' : cadastro ? 'Detectar todos os sets do vídeo' : 'Detectar automaticamente';
+  const keep = cadastro ? '' : $('#new-set').value;
+  $('#new-set').innerHTML = `<option value="">${first}</option>` + free.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
+  $('#new-set').value = keep;
+  $('#new-set-label').textContent = cadastro ? 'Sets das cartas' : 'Set das cartas';
+  patch($('#new-sets'), !cadastro ? '' : newSets.length ? `<span class="muted small">O scan procura só nestes sets:</span>${newSets.map(c => `<span class="chip setchip">${esc(setTitle(c))}
+      <button type="button" class="linkbtn" data-unset="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button></span>`).join('')}`
+    : '<span class="muted small">Sem escolher, o scan acha sozinho todos os sets das cartas do vídeo (demora um pouco mais). Escolha um ou mais sets para ir direto.</span>');
+}
+$('#new-set').addEventListener('change', () => {
+  if (newKind() !== 'cadastro' || !$('#new-set').value) return;
+  if (!newSets.includes($('#new-set').value)) newSets.push($('#new-set').value);
+  renderNewSets();
+});
+$('#new-sets').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-unset]');
+  if (b) { newSets = newSets.filter(c => c !== b.dataset.unset); renderNewSets(); }
+});
 function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
   $('#new-game').textContent = G().short;
-  $('#new-set').innerHTML = '<option value="">Detectar automaticamente</option>' + sets.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
+  newSets = [];
+  renderNewSets();
   $('#new-nosets').hidden = sets.length > 0;
   $('#new-nosets').innerHTML = sets.length ? '' : `Nenhum set de ${esc(G().short)} baixado ainda: o reconhecimento precisa das imagens.
     ${S.me?.admin ? 'Baixe os sets que você vai abrir em <a href="#/admin/sets">Admin → Sets</a>.' : 'Peça para o administrador baixar os sets.'}`;
@@ -1334,6 +1359,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   if (!S.meta.narration.unavailable) $('#narration-label').textContent = lacrados
     ? 'Um narrador comenta a pilha de lacrados (voz em português, ~2 min a mais)'
     : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
+  renderNewSets();
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : lacrados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
   syncPaidNote();
@@ -1447,7 +1473,8 @@ $('#new-form').onsubmit = async ev => {
     if (kind === 'abertura') params.set('top_cards', $('#opt-topcards').checked);
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }
-  if ($('#new-set').value) params.set('set_hint', $('#new-set').value);
+  const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
+  if (hint) params.set('set_hint', hint);
   const file = S.file, mb = n => (n / 1048576).toFixed(0);
   const show = sent => {
     const p = file.size ? Math.min(1, sent / file.size) : 0;

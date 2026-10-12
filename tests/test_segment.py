@@ -44,3 +44,38 @@ def test_backfill_stops_at_previous_card():
     records = timeline((3, 60, 10), (7, 8, 3), (7, 60, 10))
     events = _segment(records, fps=10)
     assert events[1]["start"] == 10
+
+
+# --- cadastro: várias cartas por frame (as páginas de um fichário) ---------------------------------------------------
+
+def page(i: int, *cards: tuple) -> dict:
+    """Um frame com as cartas (carta, inliers, linha, coluna) da página à vista."""
+    return {"i": i, "matches": [], "grid": [{"card": c, "inliers": n, "quad": [[col * 0.5, row * 0.5]] * 4, "crop": b"",
+                                             "sharpness": 1.0} for c, n, row, col in cards]}
+
+
+def test_every_card_of_a_binder_page_is_a_copy_in_reading_order():
+    from cardline.scan import _segment_grid
+
+    first = [(4, 30, 1, 1), (1, 40, 0, 0), (2, 25, 0, 1), (3, 20, 1, 0)]
+    second = [(5, 30, 0, 0), (6, 30, 0, 1)]
+    records = [page(i, *first) for i in range(20)] + [page(20 + i, *second) for i in range(20)]
+    assert cards_of(_segment_grid(records, fps=10)) == [1, 2, 3, 4, 5, 6]
+
+
+def test_a_binder_card_seen_while_turning_the_page_or_only_weakly_does_not_count():
+    from cardline.scan import _segment_grid
+
+    records = [page(i, (1, 40, 0, 0)) for i in range(20)]
+    records += [page(20 + i, (2, 30, 0, 0)) for i in range(3)]  # de passagem, ao virar a página
+    records += [page(23 + i, (3, 9, 0, 0)) for i in range(20)]  # sempre fraca: nunca firmou
+    records += [page(43 + i, (4, 9 if i else 20, 0, 0)) for i in range(10)]  # fraca, mas firmou num frame
+    assert cards_of(_segment_grid(records, fps=10)) == [1, 4]
+
+
+def test_the_same_card_on_a_later_page_is_another_copy():
+    from cardline.scan import _segment_grid
+
+    records = [page(i, (1, 40, 0, 0)) for i in range(20)] + [page(20 + i, (2, 40, 0, 0)) for i in range(40)]
+    records += [page(60 + i, (1, 40, 0, 0)) for i in range(20)]
+    assert cards_of(_segment_grid(records, fps=10)) == [1, 2, 1]

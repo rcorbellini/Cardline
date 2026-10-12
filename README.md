@@ -165,7 +165,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    - **Abertura de booster**: identifica, precifica e registra as cartas abertas, compara com o valor pago e
      gera o vídeo com overlay.
    - **Cadastro de coleção**: para cartas que você já tem. Identifica, precifica e registra na coleção, sem
-     valor pago e sem vídeo. Como não há booster, a foil não é deduzida: marque as foils pela edição.
+     valor pago e sem vídeo. Como não há booster, a foil não é deduzida: marque as foils pela edição. Vale
+     mostrar uma carta por vez ou folhear um fichário: cada carta à vista na página conta (até 9 por página), e
+     as cartas podem ser de vários sets.
    - **Registro de lacrados**: para boosters fechados. Filme de cima, colocando um booster por vez na pilha e
      deixando cada um parado por ~1 s. O cardline reconhece o set de cada booster pela foto oficial dele
      (TCGplayer), registra nos **lacrados** com o preço de mercado do dia (o valor pago, se informado, é
@@ -185,7 +187,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    escolha-o em **Booster dos lacrados** (e quantos, se tiver mais de um): o valor pago vem do valor de registro
    dele (o pago informado ou, sem ele, o preço de mercado quando foi registrado) e o set também; ele sai do
    estoque ao enviar e volta se a pipeline for excluída.
-4. **Set das cartas**: deixe em "Detectar automaticamente" ou escolha o set. As opções ficam em chaves (liga/desliga):
+4. **Set das cartas**: deixe em "Detectar automaticamente" ou escolha o set. No cadastro, **Sets das cartas**
+   soma quantos sets você quiser; sem nenhum, o scan acha sozinho todos os sets do vídeo (demora um pouco mais).
+   As opções ficam em chaves (liga/desliga):
    **vídeo com overlay**, **logo no vídeo** e **narrar o vídeo** (precisa do extra `narracao`; ~2 min a mais).
    **Logo no vídeo** põe o logo semitransparente num canto, da capa ao resumo: vem marcado com o logo padrão
    (`data/logos/padrao.png`), e **Trocar logo** usa outra imagem só nesta pipeline (PNG com fundo transparente

@@ -111,6 +111,18 @@ problema jurídico.
 
 ## Coleção e negociação
 
+- **Cadastro de vários sets e de fichário** (pedido do dono, 12/10/2026, com o vídeo de cadastro de Pokémon, a
+  pipeline #16, de teste). O vídeo folheava um fichário de 4 cartas por página, de 5 sets, e o cadastro registrava
+  só 3 cartas. Havia três problemas:
+  - a detecção automática guardava só o set que dominava o vídeo (certo numa abertura, errado numa coleção). No
+    cadastro, ela conta toda carta do frame, com mais frames e mais resolução, e entra todo set visto duas vezes;
+  - com vários sets, cada processo do scan carregava o índice inteiro (~1 GB por set), e o scan caía por falta de
+    memória. Agora o número de processos e os keypoints por carta saem da memória livre (`scan.plan_workers`);
+  - o scan só olhava a carta "do topo" de cada frame. No cadastro, toda carta firme do frame conta (até 9), em
+    1620 px, e a carta vira uma cópia quando fica à vista por pelo menos 0,5 s (ao virar a página não conta).
+  No vídeo de teste, saíram 28 cartas em vez de 3, em ~3 min. Ainda escapam cartas com muito reflexo (reverse holo
+  com capa) e de sets que aparecem pouco, e o idioma às vezes sai trocado: o dono corrige pela edição da coleção.
+
 - **A coleção é editável pelo dono** (pedido do dono, 12/10/2026): adicionar, remover, marcar foil ou não, trocar o
   idioma ou a carta. Mexer numa cópia de pipeline muda só a coleção, nunca o vídeo, e reprocessar a pipeline não
   desfaz (`collection_out`, `edited_at`).
