@@ -86,7 +86,9 @@ class Runner:
 
 
 class SyncJob:
-    """`cardline sync` em segundo plano (sets novos, cartas, preços, imagens, índices e ícones), um por vez."""
+    """`cardline sync` em segundo plano (sets novos, cartas, preços, imagens, índices e ícones), um por vez. O pedido
+    feito com outro rodando entra na fila (a linha fica "Na fila" na aba Pipelines) e começa sozinho quando o anterior
+    termina. A fila fica no banco: continua depois de reiniciar o servidor."""
 
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -96,43 +98,84 @@ class SyncJob:
         self.code: int | None = None
         self.job: int | None = None  # a linha desta sincronização na aba Pipelines
         self.sets: list[str] = []  # os sets sendo baixados (vazio: a sincronização inteira)
+        self.lock = threading.Lock()  # pedido novo e fim do anterior não podem começar dois ao mesmo tempo
 
     @property
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
-    def start(self, user_id: int | None = None, sets: list[str] | None = None) -> None:
-        """`cardline sync` inteiro, ou só os sets pedidos (baixar um set de Magic ou Pokémon)."""
-        if self.running:
-            raise RuntimeError("Já tem uma sincronização rodando; espere ela terminar.")
+    def queue(self, con=None) -> list[dict]:
+        """Os pedidos esperando, na ordem em que vão rodar."""
+        con = con or db.connect(self.settings.db_path)
+        return [{"id": r["id"], "sets": json.loads(r["params"] or "{}").get("sets") or []}
+                for r in con.execute("SELECT id, params FROM jobs WHERE kind = 'sync' AND status = 'queued' ORDER BY id")]
+
+    def start(self, user_id: int | None = None, sets: list[str] | None = None) -> int:
+        """Pede o `cardline sync` inteiro, ou só os sets pedidos (baixar um set de Magic ou Pokémon). Com outro rodando,
+        o pedido entra na fila; o que já está rodando ou na fila não entra de novo. Devolve a linha do pedido."""
+        sets = sorted(set(sets or []))
+        with self.lock:
+            con = db.connect(self.settings.db_path)
+            if self.running and self.sets == sets:
+                return self.job
+            same = next((q["id"] for q in self.queue(con) if q["sets"] == sets), None)
+            if same is not None:
+                return same
+            what = f"Baixar {', '.join(games.short_code(c) for c in sets)}" if sets else "Sincronização inteira"
+            job = job_log.create(con, "sync", user_id, queued=True, params={"sets": sets}, message=what)
+            self._next(con)
+        return job
+
+    def resume(self) -> None:
+        """Depois de reiniciar o servidor, o que estava na fila começa."""
+        with self.lock:
+            self._next(db.connect(self.settings.db_path))
+
+    def cancel(self, job_id: int) -> bool:
+        with self.lock:
+            return job_log.cancel(db.connect(self.settings.db_path), job_id)
+
+    def _spawn(self, sets: list[str]) -> subprocess.Popen:
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
-        self.sets = sets or []
         with open(self.log_path, "wb") as log:
-            self.proc = subprocess.Popen(
+            return subprocess.Popen(
                 [sys.executable, "-m", "cardline", "sync", *(["--sets", ",".join(sets)] if sets else [])],
                 cwd=self.settings.root, stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUNBUFFERED": "1"},
             )
-        self.started_at, self.finished_at, self.code = db.now(), None, None
-        self.job = job_log.create(db.connect(self.settings.db_path), "sync", user_id)
-        threading.Thread(target=self._watch, args=(self.proc, self.job), daemon=True).start()
+
+    def _next(self, con) -> None:
+        """Começa o primeiro da fila, se nada estiver rodando (sempre com o lock)."""
+        if self.running:
+            return
+        row = con.execute("SELECT id, params FROM jobs WHERE kind = 'sync' AND status = 'queued' ORDER BY id LIMIT 1").fetchone()
+        if row is None:
+            return
+        sets = json.loads(row["params"] or "{}").get("sets") or []
+        self.proc = self._spawn(sets)
+        self.started_at, self.finished_at, self.code, self.job, self.sets = db.now(), None, None, row["id"], sets
+        job_log.begin(con, row["id"])
+        threading.Thread(target=self._watch, args=(self.proc, row["id"]), daemon=True).start()
 
     def _watch(self, proc: subprocess.Popen, job: int) -> None:
-        """Quando o `cardline sync` termina, a linha dele na aba Pipelines ganha o resultado e o log."""
+        """Quando o `cardline sync` termina, a linha dele na aba Pipelines ganha o resultado e o log, e o próximo da
+        fila começa."""
         code = proc.wait()
         log = self.log_path.read_text(errors="replace") if self.log_path.exists() else ""
         lines = [line.rsplit("\r", 1)[-1] for line in log.splitlines() if line.strip()]
         new_sets = [line.strip() for line in lines if line.startswith("  ") and "cartas" in line]
-        job_log.finish(db.connect(self.settings.db_path), job, "done" if code == 0 else "failed",
+        con = db.connect(self.settings.db_path)
+        job_log.finish(con, job, "done" if code == 0 else "failed",
                        "Sincronizado." if code == 0 else (lines[-1] if lines else f"O sync terminou com código {code}."),
                        {"sets": len(new_sets)}, "\n".join(lines[-400:]))
+        with self.lock:
+            self.finished_at, self.code = db.now(), code
+            self._next(con)
 
     def status(self) -> dict:
-        if self.proc is not None and not self.running and self.finished_at is None:
-            self.finished_at, self.code = db.now(), self.proc.returncode
         lines = self.log_path.read_text(errors="replace").splitlines()[-40:] if self.log_path.exists() else []
         return {
-            "running": self.running, "started_at": self.started_at, "finished_at": self.finished_at,
-            "ok": None if self.code is None else self.code == 0, "sets": self.sets,
+            "running": self.running, "job": self.job, "started_at": self.started_at, "finished_at": self.finished_at,
+            "ok": None if self.code is None else self.code == 0, "sets": self.sets, "queue": self.queue(),
             "log": "\n".join(line.rsplit("\r", 1)[-1] for line in lines),
         }
 
@@ -499,6 +542,7 @@ def create_app(settings: Settings) -> FastAPI:
         pipeline.recover_interrupted(settings)
         social.interrupted(con())
         job_log.interrupted(con())
+        sync_job.resume()  # a fila das sincronizações de sets continua
         runner.start()
         stop = threading.Event()
         threading.Thread(target=agenda, args=(stop,), name="cardline-agenda", daemon=True).start()
@@ -1707,14 +1751,12 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/sets/{code}/download")
     def set_download(code: str):
-        """Baixa um set de Magic ou Pokémon: cartas, preços, imagens (inglês e português) e o reconhecimento."""
+        """Baixa um set de Magic ou Pokémon: cartas, preços, imagens (inglês e português) e o reconhecimento. Com outra
+        sincronização rodando, entra na fila."""
         require_admin()
         if con().execute("SELECT 1 FROM sets WHERE code = ?", (code,)).fetchone() is None:
             raise HTTPException(404, "Set não encontrado; sincronize a lista de sets antes.")
-        try:
-            sync_job.start(me(), [code])
-        except RuntimeError as e:
-            raise HTTPException(409, str(e)) from e
+        sync_job.start(me(), [code])
         return sync_job.status()
 
     @app.get("/api/sets/sync")
@@ -1724,10 +1766,15 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/sets/sync")
     def sync_start():
         require_admin()  # o catálogo (sets, cartas, preços) é de todos
-        try:
-            sync_job.start(me())
-        except RuntimeError as e:
-            raise HTTPException(409, str(e)) from e
+        sync_job.start(me())
+        return sync_job.status()
+
+    @app.delete("/api/sets/sync/{job_id}")
+    def sync_cancel(job_id: int):
+        """Tira da fila uma sincronização que ainda não começou."""
+        require_admin()
+        if not sync_job.cancel(job_id):
+            raise HTTPException(409, "Essa sincronização não está mais na fila.")
         return sync_job.status()
 
     @app.post("/api/sets/{code}/icon")

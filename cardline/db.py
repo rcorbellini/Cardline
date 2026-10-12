@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -188,13 +188,14 @@ CREATE TABLE IF NOT EXISTS sealed (  -- produtos lacrados da coleção (booster,
 CREATE TABLE IF NOT EXISTS jobs (  -- atualizações disparadas na página: preços, números das redes, sincronização de sets
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     kind        TEXT NOT NULL,   -- precos | redes | sync
-    status      TEXT NOT NULL,   -- running | done | failed | interrupted
+    status      TEXT NOT NULL,   -- queued | running | done | failed | interrupted
     message     TEXT,
     result      TEXT,            -- JSON: o que a atualização mudou
     log         TEXT,
-    started_at  TEXT NOT NULL,
+    started_at  TEXT NOT NULL,   -- na fila: quando entrou nela
     finished_at TEXT,
-    user_id     INTEGER          -- quem disparou
+    user_id     INTEGER,         -- quem disparou
+    params      TEXT             -- JSON: o que foi pedido (os sets da sincronização)
 );
 
 CREATE TABLE IF NOT EXISTS scheduled_posts (  -- o que o cardline publica na hora marcada (a rede não programa sozinha)
@@ -289,6 +290,7 @@ MIGRATIONS = {
     12: lambda con: _games(con),
     13: lambda con: _plans(con),
     14: lambda con: _profiles(con),
+    15: lambda con: _add_column(con, "jobs", "params", "TEXT"),  # a fila das sincronizações de sets
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

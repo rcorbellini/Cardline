@@ -129,7 +129,7 @@ function renderStats() {
   const source = { lorcana: 'Lorcast', magic: 'Scryfall', pokemon: 'TCGdex' }[S.game];
   $('#updated').textContent = `Preços de mercado TCGplayer via ${source}, atualizados em ${dt(G().prices_updated_at || S.meta.prices_updated_at)}` +
     (brl ? ` · US$ 1 = R$ ${nf.format(brl)} (${S.meta.rate_day.split('-').reverse().join('/')})` : '') + '.';
-  const n = S.runsAll.filter(active).length + S.jobs.filter(j => j.status === 'running').length;
+  const n = S.runsAll.filter(active).length + S.jobs.filter(active).length;
   $('#active-badge').hidden = !n;
   $('#active-badge').textContent = n ? `${n} rodando` : '';
 }
@@ -279,7 +279,8 @@ $('#dlg').addEventListener('click', ev => {
 // ---- lista de pipelines ----
 function statusChip(r) { return `<span class="status ${r.status}">${STATUS[r.status] || r.status}</span>`; }
 // selo hexagonal de quem não tem ícone: o texto encolhe com o tamanho do código (P1, D23, Coconut...)
-const shortCode = code => S.meta.sets.find(x => x.code === code)?.short || String(code).replace(/^(mtg|pkm)-/, '');
+const shortCode = code => S.meta.sets.find(x => x.code === code)?.short  // set ainda não baixado: como o servidor escreve
+  || (/^mtg-/.test(code) ? String(code).slice(4).toUpperCase() : String(code).replace(/^pkm-/, ''));
 const setHex = (code, cls = '') => { const t = shortCode(code); return `<span class="sethex ${cls}" style="--n:${Math.max(2, t.length)}" aria-hidden="true">${esc(t)}</span>`; };
 function setIcon(code, cls = 'seticon') {
   const set = S.meta.sets.find(x => x.code === code);
@@ -357,7 +358,8 @@ function renderJob() {
   const j = S.job;
   if (!j || j.id !== S.jobId) return;
   const r = j.result || {};
-  const rows = [['Início', dt(j.started_at)], ['Fim', j.finished_at ? dt(j.finished_at) : '—'], ['Duração', j.started_at ? dur(j.started_at, j.finished_at) : '—']];
+  const rows = j.status === 'queued' ? [['Na fila desde', dt(j.started_at)]]
+    : [['Início', dt(j.started_at)], ['Fim', j.finished_at ? dt(j.finished_at) : '—'], ['Duração', j.started_at ? dur(j.started_at, j.finished_at) : '—']];
   if (j.kind === 'precos' && j.result) rows.push(['Sets', (r.sets || []).map(esc).join(', ') || '—'], ['Cartas', `${money(r.cards_before)} → ${money(r.cards_after)}${pctDelta(r.cards_before, r.cards_after)}`],
     ...(r.sealed ? [['Lacrados', `${money(r.sealed_before)} → ${money(r.sealed_after)} (${r.sealed} ${r.sealed === 1 ? 'item' : 'itens'})`]] : []));
   if (j.kind === 'redes' && j.result) rows.push(['Vídeos lidos', r.videos], ['Visualizações', `${fmtInt(r.views_before)} → ${fmtInt(r.views_after)}`]);
@@ -1640,7 +1642,9 @@ function renderSets() {
   $('.setsintro').hidden = !lorcana;  // o texto sobre o ícone dos sets é de Lorcana
   if (!S.sets || S.setsGame !== S.game) { patch($('#sets-grid'), '<p class="empty">Carregando…</p>'); return; }
   const fmtDay = d => d ? d.split('-').reverse().join('/') : '—';
-  const busy = syncState?.running, loading = new Set(busy ? syncState.sets || [] : []);
+  // baixando agora e na fila: os outros sets continuam com o botão (o pedido entra na fila)
+  const loading = new Set(syncState?.running ? syncState.sets || [] : []);
+  const queued = new Map((syncState?.queue || []).flatMap(q => q.sets.map(code => [code, q.id])));
   const icon = x => x.icon ? `<img src="${esc(x.icon)}" alt="Booster de ${esc(x.name)}" loading="lazy">`
     : x.symbol ? `<img class="setsymbol${/\.svg/.test(x.symbol) ? ' mono' : ''}" src="${esc(x.symbol)}" alt="Símbolo de ${esc(x.name)}" loading="lazy">` : setHex(x.code, 'big');
   const card = x => `
@@ -1658,7 +1662,8 @@ function renderSets() {
           <span class="muted">${x.icon_source === 'manual' ? 'ícone enviado por você' : x.icon ? 'foto do booster (TCGplayer)' : 'selo com o número do set'}</span>
         </div>` : `<p class="muted">Ainda não baixado: sem cartas, preços nem reconhecimento.</p>
         <div class="seticonactions">${loading.has(x.code) ? '<span class="muted">Baixando…</span>'
-          : `<button class="btn small" data-set-download="${esc(x.code)}" data-admin ${busy ? 'disabled' : ''}>Baixar</button>`}</div>`}
+          : queued.has(x.code) ? `<span class="muted">Na fila</span> <button class="linkbtn" data-sync-cancel="${queued.get(x.code)}" data-admin>Tirar da fila</button>`
+          : `<button class="btn small" data-set-download="${esc(x.code)}" data-admin>Baixar</button>`}</div>`}
       </div>
     </article>`;
   const q = norm(setsQuery.trim());
@@ -1682,32 +1687,39 @@ async function pollSync() {
   try { st = await api('/api/sets/sync'); } catch { return; }
   const was = syncState;
   syncState = st;
-  const box = $('#sync-status'), btn = $('#sync-sets');
-  btn.disabled = st.running;
-  btn.textContent = st.running ? 'Sincronizando…' : 'Sincronizar';
-  if (st.running || st.finished_at) {
+  const box = $('#sync-status'), btn = $('#sync-sets'), queue = st.queue || [];
+  // a sincronização inteira rodando ou na fila trava o botão; com um set baixando, ela entra na fila
+  const full = st.running && !st.sets?.length, fullQueued = queue.some(q => !q.sets.length);
+  btn.disabled = full || fullQueued;
+  btn.textContent = full ? 'Sincronizando…' : fullQueued ? 'Sincronização na fila' : 'Sincronizar';
+  if (st.running || st.finished_at || queue.length) {
     const last = ((st.log || '').trim().split('\n').filter(Boolean).slice(-1)[0] || '').replace(/\s+/g, ' ').trim();
     const what = st.sets?.length ? `Baixando ${st.sets.map(shortCode).join(', ')}` : 'Sincronizando';
+    const waiting = queue.map(q => q.sets.length ? q.sets.map(shortCode).join(', ') : 'sincronização inteira');
     box.hidden = false;
-    box.className = `syncstatus ${st.running ? 'running' : st.ok ? 'ok' : 'failed'}`;
-    box.textContent = st.running ? `${what}: ${last}` : st.ok ? `${st.sets?.length ? 'Set baixado' : 'Sincronizado'} em ${dt(st.finished_at)}.` : `A sincronização falhou: ${last}`;
+    box.className = `syncstatus ${st.running ? 'running' : st.ok === false ? 'failed' : 'ok'}`;
+    box.textContent = (st.running ? `${what}${last ? `: ${last}` : '…'}` : st.ok === false ? `A sincronização falhou: ${last}`
+      : st.finished_at ? `${st.sets?.length ? 'Set baixado' : 'Sincronizado'} em ${dt(st.finished_at)}.` : '')
+      + (waiting.length ? ` Na fila: ${waiting.join(' · ')}.` : '');
   }
-  if (Boolean(was?.running) !== Boolean(st.running)) renderSets();
-  if (st.running) { S.syncSeen = true; syncTimer = setTimeout(pollSync, 1500); return; }
-  if (S.syncSeen) {  // acabou de terminar: sets, cartas, preços e ícones podem ter mudado
-    S.syncSeen = false;
+  const shown = s => JSON.stringify([s?.running ? s.job : null, s?.queue || []]);
+  if (shown(was) !== shown(st)) renderSets();
+  if (was?.running && (!st.running || st.job !== was.job)) {  // um terminou: sets, cartas, preços e ícones mudaram
     S.meta = await api('/api/meta');
     S.sets = await api(`/api/sets?game=${S.game}`); S.setsGame = S.game;
     renderSets();
     await refresh(true);
   }
+  if (st.running || queue.length) syncTimer = setTimeout(pollSync, 1500);
 }
 $('#sets-grid').addEventListener('click', async ev => {
-  const b = ev.target.closest('[data-set-download]');
-  if (!b) return;
-  b.disabled = true;
-  try { await api(`/api/sets/${encodeURIComponent(b.dataset.setDownload)}/download`, { method: 'POST' }); }
-  catch (e) { alert(e.message); }
+  const b = ev.target.closest('[data-set-download]'), out = ev.target.closest('[data-sync-cancel]');
+  if (!b && !out) return;
+  (b || out).disabled = true;
+  try {
+    if (b) await api(`/api/sets/${encodeURIComponent(b.dataset.setDownload)}/download`, { method: 'POST' });  // com outro rodando, entra na fila
+    else await api(`/api/sets/sync/${out.dataset.syncCancel}`, { method: 'DELETE' });
+  } catch (e) { alert(e.message); }
   pollSync();
 });
 $('#sync-sets').onclick = async () => {
@@ -2580,7 +2592,7 @@ async function refresh(collectionToo = false) {
     renderAll();
   } catch (e) { console.warn(e); }
   if (S.loggedOut) return;
-  timer = setTimeout(refresh, prevActive.size || S.jobs.some(j => j.status === 'running') ? 1500 : 8000);
+  timer = setTimeout(refresh, prevActive.size || S.jobs.some(active) ? 1500 : 8000);
 }
 
 (async () => {

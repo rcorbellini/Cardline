@@ -209,20 +209,66 @@ def test_reset_icon_endpoint(client, tcgcsv, monkeypatch):
     assert client.delete("/api/sets/1/icon").status_code == 502
 
 
-def test_sync_runs_one_at_a_time_in_the_background(client, monkeypatch):
+@pytest.fixture
+def fake_sync(monkeypatch):
+    """No lugar do `cardline sync` de verdade (que usa a rede): um processo curto. Guarda o que cada um recebeu."""
     real_popen = __import__("subprocess").Popen
+    started = []
 
-    def fake_popen(args, **kw):  # no lugar do `cardline sync` de verdade (que usa a rede)
-        script = "import time; print('Catálogo: 3 sets', flush=True); time.sleep(0.5); print('Sync concluído.')"
+    def fake_popen(args, **kw):
+        started.append(args[args.index("sync") + 1:])
+        script = "import time; print('Catálogo: 3 sets', flush=True); time.sleep(0.8); print('Sync concluído.')"
         return real_popen([sys.executable, "-c", script], **kw)
 
     monkeypatch.setattr("cardline.server.subprocess.Popen", fake_popen)
-    assert client.post("/api/sets/sync").json()["running"] is True
-    assert client.post("/api/sets/sync").status_code == 409
-    for _ in range(100):
+    return started
+
+
+def wait_sync(client):
+    for _ in range(300):
         status = client.get("/api/sets/sync").json()
-        if not status["running"]:
-            break
+        if not status["running"] and not status["queue"]:
+            return status
         time.sleep(0.05)
-    assert status["ok"] is True and status["finished_at"]
-    assert status["log"].splitlines()[-1] == "Sync concluído."
+    raise AssertionError("a fila de sincronização não terminou")
+
+
+def test_syncs_wait_in_line_and_start_by_themselves(client, fake_sync):
+    first = client.post("/api/sets/sync").json()
+    assert first["running"] is True and first["queue"] == []
+    assert client.post("/api/sets/sync").json()["queue"] == []  # a que está rodando não entra de novo
+    queued = client.post("/api/sets/2/download").json()["queue"]  # com outra rodando: entra na fila
+    assert [q["sets"] for q in queued] == [["2"]]
+    assert client.post("/api/sets/2/download").json()["queue"] == queued  # o mesmo set não entra duas vezes
+    extra = client.post("/api/sets/P1/download").json()["queue"][-1]
+    assert client.delete(f"/api/sets/sync/{extra['id']}").json()["queue"] == queued  # tirou da fila
+    assert client.delete(f"/api/sets/sync/{extra['id']}").status_code == 409
+    jobs = client.get("/api/jobs").json()
+    assert [j["status"] for j in jobs] == ["queued", "running"] and jobs[0]["message"] == "Baixar 2"
+    status = wait_sync(client)
+    assert fake_sync == [[], ["--sets", "2"]]  # o da fila começou sozinho quando o primeiro terminou
+    assert status["ok"] is True and status["finished_at"] and status["log"].splitlines()[-1] == "Sync concluído."
+    assert [j["status"] for j in client.get("/api/jobs").json()] == ["done", "done"]
+
+
+def test_the_sync_queue_survives_a_restart(settings, fake_sync, monkeypatch):
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-06"))
+    from cardline import jobs
+
+    jobs.create(db.connect(settings.db_path), "sync", queued=True, params={"sets": ["2"]})
+    with TestClient(create_app(settings)) as client:
+        wait_sync(client)
+    assert fake_sync == [["--sets", "2"]]
+
+
+def test_existing_database_gets_the_sync_queue(tmp_path):
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, status TEXT NOT NULL,"
+                " message TEXT, result TEXT, log TEXT, started_at TEXT NOT NULL, finished_at TEXT, user_id INTEGER)")
+    old.execute("INSERT INTO jobs(kind, status, started_at) VALUES ('sync', 'done', '2026-10-01')")
+    old.execute("PRAGMA user_version = 14")
+    old.commit()
+    old.close()
+    row = db.connect(path).execute("SELECT * FROM jobs").fetchone()
+    assert row["status"] == "done" and row["params"] is None

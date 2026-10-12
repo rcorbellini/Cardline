@@ -10,10 +10,27 @@ from . import db
 KINDS = {"precos": "Atualização de preços", "redes": "Números das redes", "sync": "Sincronização de sets"}
 
 
-def create(con, kind: str, user_id: int | None = None) -> int:
+def create(con, kind: str, user_id: int | None = None, *, queued: bool = False, params: dict | None = None,
+           message: str | None = None) -> int:
+    """A linha nova: rodando já, ou na fila (a sincronização de sets espera a anterior terminar)."""
     with con:
-        return con.execute("INSERT INTO jobs(kind, status, message, started_at, user_id) VALUES (?, 'running', 'Começando', ?, ?)",
-                           (kind, db.now(), user_id)).lastrowid
+        return con.execute(
+            "INSERT INTO jobs(kind, status, message, started_at, user_id, params) VALUES (?, ?, ?, ?, ?, ?)",
+            (kind, "queued" if queued else "running", message or ("Na fila" if queued else "Começando"), db.now(),
+             user_id, json.dumps(params, ensure_ascii=False) if params is not None else None)).lastrowid
+
+
+def begin(con, job_id: int) -> None:
+    """A linha que estava na fila começa a rodar (o início passa a ser agora)."""
+    with con:
+        con.execute("UPDATE jobs SET status = 'running', message = 'Começando', started_at = ? WHERE id = ?",
+                    (db.now(), job_id))
+
+
+def cancel(con, job_id: int) -> bool:
+    """Tira da fila uma atualização que ainda não começou."""
+    with con:
+        return con.execute("DELETE FROM jobs WHERE id = ? AND status = 'queued'", (job_id,)).rowcount > 0
 
 
 def finish(con, job_id: int, status: str, message: str | None, result: dict | None = None, log: str | None = None) -> None:
@@ -26,6 +43,7 @@ def finish(con, job_id: int, status: str, message: str | None, result: dict | No
 def as_json(r, with_log: bool = False) -> dict:
     out = {"id": r["id"], "kind": r["kind"], "label": KINDS.get(r["kind"], r["kind"]), "status": r["status"],
            "message": r["message"], "result": json.loads(r["result"]) if r["result"] else None,
+           "params": json.loads(r["params"]) if r["params"] else None,
            "started_at": r["started_at"], "finished_at": r["finished_at"]}
     if with_log:
         out["log"] = r["log"]
@@ -42,7 +60,7 @@ def get(con, job_id: int, user_id: int) -> dict | None:
 
 
 def interrupted(con) -> None:
-    """Atualização que estava rodando quando o servidor parou."""
+    """Atualização que estava rodando quando o servidor parou (as da fila continuam nela)."""
     with con:
         con.execute("UPDATE jobs SET status = 'interrupted', message = 'O servidor reiniciou no meio da atualização.',"
                     " finished_at = ? WHERE status = 'running'", (db.now(),))
