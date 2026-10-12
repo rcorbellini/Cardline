@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -140,17 +140,21 @@ CREATE TABLE IF NOT EXISTS trades (  -- negociação de cartas entre duas contas
 );
 CREATE UNIQUE INDEX IF NOT EXISTS trades_open ON trades(MIN(user_a, user_b), MAX(user_a, user_b)) WHERE status = 'open';
 
-CREATE TABLE IF NOT EXISTS trade_items (  -- as cartas de uma negociação (cada item é uma cópia da coleção de alguém)
+CREATE TABLE IF NOT EXISTS trade_items (  -- o que entra numa negociação: uma cópia de carta ou uma unidade de um lacrado
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     trade_id      INTEGER NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
     collection_id INTEGER REFERENCES collection(id) ON DELETE SET NULL,  -- vazio: a cópia saiu da coleção do dono
     owner_id      INTEGER NOT NULL,  -- quem entrega a carta
     added_by      INTEGER NOT NULL,  -- o outro (interesse) ou o próprio dono (oferta)
-    card_id       TEXT NOT NULL,     -- a carta, o acabamento e o idioma: o histórico quando a cópia não existe mais
+    card_id       TEXT NOT NULL,     -- a carta, o acabamento e o idioma: o histórico quando a cópia não existe mais ('' no lacrado)
     foil          INTEGER NOT NULL DEFAULT 0,
     lang          TEXT,
     refused       INTEGER NOT NULL DEFAULT 0,  -- o dono não negocia esta
-    added_at      TEXT NOT NULL
+    added_at      TEXT NOT NULL,
+    sealed_id     INTEGER REFERENCES sealed(id) ON DELETE SET NULL,  -- um lacrado (uma unidade); vazio: saiu da coleção
+    sealed_name   TEXT,              -- o produto, o set e a foto: o histórico quando o lacrado não existe mais
+    sealed_set    TEXT,
+    sealed_image  TEXT
 );
 CREATE INDEX IF NOT EXISTS trade_items_trade ON trade_items(trade_id);
 
@@ -325,6 +329,13 @@ def _posts_per_network(con: sqlite3.Connection) -> None:
     con.execute("DROP TABLE IF EXISTS youtube_posts")
 
 
+def _sealed_trades(con: sqlite3.Connection) -> None:
+    """Os lacrados entram na negociação: o item aponta para o lacrado e guarda o nome, o set e a foto dele."""
+    _add_column(con, "trade_items", "sealed_id", "INTEGER REFERENCES sealed(id) ON DELETE SET NULL")
+    for column in ("sealed_name", "sealed_set", "sealed_image"):
+        _add_column(con, "trade_items", column, "TEXT")
+
+
 MIGRATIONS = {
     3: lambda con: _add_column(con, "runs", "kind", "TEXT NOT NULL DEFAULT 'abertura'"),
     4: _set_icon_columns,
@@ -343,6 +354,7 @@ MIGRATIONS = {
     17: lambda con: _collection_edits(con),
     18: lambda con: _add_column(con, "collection", "trade_id", "INTEGER"),  # as tabelas da negociação nascem pelo SCHEMA
     19: lambda con: _add_column(con, "shares", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
+    20: _sealed_trades,
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

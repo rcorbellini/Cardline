@@ -123,13 +123,18 @@ Na negociação:
 - **Você recebe** e **Você entrega** mostram as cartas, quem pôs cada uma (interesse ou oferta) e o preço de hoje,
   com os totais e a diferença;
 - **Ver a coleção de @nome** abre a coleção da outra pessoa, para conferir as cartas dela antes de pedir;
-- **+ Pedir cartas** escolhe na coleção do outro (se você pode vê-la) e **+ Oferecer cartas**, na sua;
+- **+ Pedir** escolhe cartas e lacrados na coleção do outro (se você pode vê-la) e **+ Oferecer**, na sua;
 - quem pôs a carta pode **Tirar**; o dono da carta pode marcar **Não negocio** (ela fica riscada, fora da troca);
 - **Aceitar a troca**: ela só sai com o aceite dos dois, e qualquer mudança nas cartas pede o aceite de novo;
 - **Encerrar negociação**, por qualquer um, termina sem troca.
 
 Com os dois aceites, as cartas mudam de coleção na hora: saem de quem entrega e entram na de quem recebe, pelo preço
 de mercado do dia ("Recebida na negociação com @nome" no detalhe da carta). A entrega das cartas é entre vocês.
+
+Os **lacrados** também entram: na aba Lacrados da coleção de outra pessoa, cada item tem **Tenho interesse** (e
+**+ Mais um**, enquanto houver unidade fechada). Cada item da negociação é uma unidade. Na troca, ela sai do estoque
+de quem entrega e vira um lacrado de quem recebe, pelo preço de mercado do dia (sem valor pago). Se o dono abrir o
+booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
 ### Estatísticas
 
@@ -531,7 +536,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
 | GET | `/api/cards/{id}/prices?foil=true` | o preço de mercado da carta em cada dia de coleta de preços, com o de hoje no fim (o gráfico do detalhe da carta) |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
-| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
+| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do lacrado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |

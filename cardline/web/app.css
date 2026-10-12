@@ -863,3 +863,7 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .ytpipes a { font-weight: 600; color: var(--text); text-decoration: none; }
 .ytlater { flex-basis: 100%; margin: -16px 0 0; }
 .ytcharts .tip i { width: 10px; height: 10px; border-radius: 3px; }
+.pickcards li.pickhead { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 2px 2px; }
+.pickcards img.sealedthumb, .pickcards .sealedthumb { display: block; flex: none; width: 40px; height: 40px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 6px; }
+.tradeitem img.sealedthumb, .tradeitem .sealedthumb { display: block; width: 52px; height: 52px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 8px; }
+.sealeditem .sact .tileint { width: auto; }

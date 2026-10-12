@@ -1868,9 +1868,15 @@ function renderSealed() {
         <button class="iconbtn" data-sealed-qty="${x.id}" data-delta="-1" ${x.qty <= 1 ? 'disabled' : ''} aria-label="Um a menos">−</button>
         <b>${x.qty}</b><button class="iconbtn" data-sealed-qty="${x.id}" data-delta="1" aria-label="Um a mais">+</button>`}</div>
       <div class="sval"><b class="num">${money(x.value_usd)}</b>${sealedResult(x.value_usd, x.paid_total_usd)}</div>
-      ${RO() ? '' : `<div class="sact"><button class="linkbtn" data-sealed-paid="${x.id}">${x.paid == null ? 'Informar o pago' : 'Editar o pago'}</button>
+      ${RO() ? `<div class="sact">${sealedInterest(x)}</div>` : `<div class="sact"><button class="linkbtn" data-sealed-paid="${x.id}">${x.paid == null ? 'Informar o pago' : 'Editar o pago'}</button>
         <button class="linkbtn" data-sealed-del="${x.id}">Remover</button></div>`}
     </article>`).join('') : `<p class="empty">Nenhum lacrado ainda.${RO() ? '' : ' Use “+ Adicionar lacrado”.'}</p>`);
+}
+function sealedInterest(x) {  // no lacrado de outra pessoa: põe uma unidade na negociação, como as cartas
+  const n = x.in_trade || 0;
+  const on = n ? `<a class="btn ghost small tileint on" href="${tradeHref(x.trade)}">✓ Na negociação${x.qty > 1 ? ` (${n}/${x.qty})` : ''}</a>` : '';
+  const more = n < x.qty ? `<button class="btn small tileint" data-sealed-interest="${x.id}">${!S.me?.user ? 'Entrar para negociar' : n ? '+ Mais um' : 'Tenho interesse'}</button>` : '';
+  return on + more;
 }
 function renderSealedResumo() {
   const d = S.sealed;
@@ -1928,6 +1934,15 @@ $('#sealed-form').onsubmit = async ev => {
   } catch (e) { $('#sealed-error').textContent = e.message; $('#sealed-error').hidden = false; }
 };
 $('#sealed-list').addEventListener('click', async ev => {
+  const want = ev.target.closest('[data-sealed-interest]');
+  if (want) {
+    if (!S.me?.user) { store.set('return', `/@${PROFILE}`); location.href = '/'; return; }
+    want.disabled = true;
+    try { if (await tradeAdd({ owner: S.viewAs.id, sealed: +want.dataset.sealedInterest }, S.viewAs.handle)) await refresh(true); }
+    catch (e) { alert(e.message); }
+    want.disabled = false;
+    return;
+  }
   const b = ev.target.closest('[data-sealed-qty], [data-sealed-paid], [data-sealed-del]');
   if (!b) return;
   const id = b.dataset.sealedQty || b.dataset.sealedPaid || b.dataset.sealedDel, x = S.sealed.items.find(i => String(i.id) === id);
@@ -2995,7 +3010,7 @@ function renderTradeBadge() {
   const box = $('#viewbanner .vbtrade');
   if (!box) return;
   const t = S.viewAs && openTradeWith(S.viewAs.id);
-  patch(box, t ? `<a class="linkbtn" href="${tradeHref(t.id)}">Negociação aberta: ${t.receive.n} ${t.receive.n === 1 ? 'carta' : 'cartas'} →</a>` : '');
+  patch(box, t ? `<a class="linkbtn" href="${tradeHref(t.id)}">Negociação aberta: ${t.receive.n} ${t.receive.n === 1 ? 'item' : 'itens'} →</a>` : '');
 }
 function renderTrades() {
   const list = S.trades;
@@ -3011,15 +3026,22 @@ function renderTrades() {
       : '<p class="empty">Nenhuma negociação ainda.</p>'}`);
 }
 function tradeItem(t, i) {
-  const c = t.card_info[i.card], mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;
+  const c = i.card && t.card_info[i.card], mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;
   const origin = i.added_by === i.owner ? (mine ? 'oferta sua' : `oferta de ${who}`) : (mine ? `interesse de ${who}` : 'interesse seu');
-  const state = !i.available && t.status === 'open' ? `<span class="warn">Saiu da coleção de ${mine ? 'você' : who}</span>`
+  const state = !i.available && t.status === 'open' ? `<span class="warn">${i.name ? `Sem unidade fechada ${mine ? 'na sua coleção' : `na coleção de ${who}`}` : mine ? 'Saiu da sua coleção' : `Saiu da coleção de ${who}`}</span>`
     : i.refused ? `<span class="warn">${mine ? 'Você não negocia esta' : `${who} não negocia esta`}</span>` : '';
   const open = t.status === 'open';
   const acts = open ? [
     i.added_by !== t.other.id ? `<button class="linkbtn" data-trade-del="${i.id}">Tirar</button>` : '',
     mine && i.available ? `<button class="linkbtn${i.refused ? '' : ' danger'}" data-trade-refuse="${i.id}" data-refused="${!i.refused}">${i.refused ? 'Negociar de novo' : 'Não negocio'}</button>` : '',
   ].join('') : '';
+  if (i.name) return `<li class="tradeitem${i.refused || (!i.available && open) ? ' out' : ''}">
+    ${i.image ? `<img class="sealedthumb" src="${esc(i.image)}" alt="" loading="lazy">` : '<span class="sealedthumb noimg"></span>'}
+    <div class="info"><div><b>${esc(i.name)}</b> <span class="chip">lacrado</span></div>
+      <div class="muted small">${esc(setTitle(i.set))}</div>
+      <div class="line"><span class="origin">${origin}</span>${state}</div>
+      ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>
+    <span class="price num">${money(i.price)}</span></li>`;
   return `<li class="tradeitem${i.refused || (!i.available && open) ? ' out' : ''}">
     ${c ? img(c, false, i.lang) : ''}
     <div class="info"><div><b>${esc(c ? cardName(c, i.lang) : i.card)}</b>${i.lang === 'pt' ? ` ${LANG_PT}` : ''}${i.foil ? ` <span class="foilpill">${foilTag(c?.game)}</span>` : ''}</div>
@@ -3044,26 +3066,26 @@ function renderTrade() {
   const diff = t.receive.usd - t.give.usd;
   const step = (cls, label, msg) => `<li class="${cls}"><span class="ico">${STEP_ICON[cls] || ''}</span><div><div class="label">${label}</div>${msg ? `<div class="msg">${msg}</div>` : ''}</div></li>`;
   const steps = [
-    step(t.items.length ? 'done' : 'pending', 'Cartas na negociação', `${get.length} de ${who} · ${give.length} suas`),
+    step(t.items.length ? 'done' : 'pending', 'Itens na negociação', `${get.length} de ${who} · ${give.length} suas`),
     step(t.agreed.me || t.status === 'done' ? 'done' : open ? 'running' : 'pending', 'O seu aceite', ''),
     step(t.agreed.other || t.status === 'done' ? 'done' : open ? 'running' : 'pending', `O aceite de ${who}`, ''),
     step(t.status === 'done' ? 'done' : t.status === 'refused' ? 'failed' : 'pending', t.status === 'refused' ? 'Encerrada sem troca' : 'As cartas mudam de coleção', ''),
   ];
   const section = (title, list, add) => `<section class="panel tradeside"><div class="sectionhead"><h3>${title}</h3>${add}</div>
-    ${list.length ? `<ul class="tradeitems">${list.map(i => tradeItem(t, i)).join('')}</ul>` : '<p class="muted small">Nenhuma carta.</p>'}</section>`;
+    ${list.length ? `<ul class="tradeitems">${list.map(i => tradeItem(t, i)).join('')}</ul>` : '<p class="muted small">Nada ainda.</p>'}</section>`;
   patch($('#view-trade'), `
     <a class="back" href="#/negociacoes">← Negociações</a>
     <div class="tradetitle">${avatar(t.other)}<div><h2>Negociação com ${esc(t.other.name || who)}</h2>
       <a class="muted" href="/@${esc(t.other.handle)}">${who}</a></div><span class="spacer"></span>${tradeChip(t)}</div>
     ${tradeProfile(t, who)}
     <div class="stats tradestats">
-      <div class="stat"><small>Você recebe</small><b class="num">${money(t.receive.usd)}</b><span class="breakdown">${t.receive.n} ${t.receive.n === 1 ? 'carta' : 'cartas'}</span></div>
-      <div class="stat"><small>Você entrega</small><b class="num">${money(t.give.usd)}</b><span class="breakdown">${t.give.n} ${t.give.n === 1 ? 'carta' : 'cartas'}</span></div>
+      <div class="stat"><small>Você recebe</small><b class="num">${money(t.receive.usd)}</b><span class="breakdown">${t.receive.n} ${t.receive.n === 1 ? 'item' : 'itens'}</span></div>
+      <div class="stat"><small>Você entrega</small><b class="num">${money(t.give.usd)}</b><span class="breakdown">${t.give.n} ${t.give.n === 1 ? 'item' : 'itens'}</span></div>
       <div class="stat"><small>Diferença</small><b class="num ${cls(diff)}">${money(diff, true)}</b><span class="breakdown">o que recebe − o que entrega</span></div>
     </div>
     <div class="tradecols">
-      ${section(`Você recebe <span class="muted">(cartas de ${who})</span>`, get, open ? `<button class="btn small" data-trade-pick="other">+ Pedir cartas</button>` : '')}
-      ${section('Você entrega <span class="muted">(suas cartas)</span>', give, open ? `<button class="btn small" data-trade-pick="mine">+ Oferecer cartas</button>` : '')}
+      ${section(`Você recebe <span class="muted">(da coleção de ${who})</span>`, get, open ? `<button class="btn small" data-trade-pick="other">+ Pedir</button>` : '')}
+      ${section('Você entrega <span class="muted">(da sua coleção)</span>', give, open ? `<button class="btn small" data-trade-pick="mine">+ Oferecer</button>` : '')}
     </div>
     <section class="panel tradeagree">
       <ol class="steps">${steps.join('')}</ol>
@@ -3094,30 +3116,37 @@ $('#view-trade').addEventListener('click', async ev => {
     $('#trade-error').textContent = e.message; $('#trade-error').hidden = false;
   }
 });
-async function pickTradeCards(t, mine) {  // escolher cartas de uma coleção (a sua ou a do outro) para a negociação
+async function pickTradeCards(t, mine) {  // escolher cartas e lacrados de uma coleção (a sua ou a do outro) para a negociação
   const owner = mine ? S.me.user.id : t.other.id, who = `@${esc(t.other.handle)}`;
   $('#dlgbody').innerHTML = `<div class="editcard">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>${mine ? 'Oferecer cartas suas' : `Pedir cartas de ${who}`}</h2>
+      <h2>${mine ? 'Oferecer da sua coleção' : `Pedir da coleção de ${who}`}</h2>
       <input type="search" class="cardq" id="pick-q" placeholder="Buscar nome ou número" aria-label="Buscar na coleção">
       <ul class="pickcards" id="pick-list"><li class="muted">Carregando a coleção…</li></ul>
       <p class="error" id="pick-error" hidden></p>
     </div>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
-  let col;
+  let col, lots;
   const load = async () => {
-    col = await api('/api/collection', mine ? {} : { headers: { 'X-Cardline-Owner': String(owner) } });
+    const opts = mine ? {} : { headers: { 'X-Cardline-Owner': String(owner) } };
+    [col, lots] = await Promise.all([api('/api/collection', opts), api('/api/sealed', opts).then(d => d.items).catch(() => [])]);
   };
   const draw = () => {
     const q = norm($('#pick-q').value.trim());
+    const sealedRows = lots.map((x, i) => ({ x, i, here: x.trade === t.id ? x.in_trade : 0 }))
+      .filter(r => !q || norm(`${r.x.name} ${setTitle(r.x.set_code)}`).includes(q));
+    const sealedHtml = sealedRows.length ? `<li class="pickhead">Lacrados</li>${sealedRows.map(({ x, i, here }) => `<li><button type="button" data-add-sealed="${i}" ${here >= x.qty ? 'disabled' : ''}>
+      ${x.image ? `<img class="sealedthumb" src="${esc(x.image)}" alt="" loading="lazy">` : '<span class="sealedthumb noimg"></span>'}
+      <span class="pickinfo"><b>${esc(x.name)}</b><span class="muted small">${esc(setTitle(x.set_code))} · ${money(x.usd)} · ${here ? `${here} de ${x.qty} na negociação` : `${x.qty} ${x.qty === 1 ? 'fechado' : 'fechados'}`}</span></span></button></li>`).join('')}
+      <li class="pickhead">Cartas</li>` : '';
     const rows = col.owned.map((o, i) => ({ o, i, c: col.cards[o.card], here: o.copies.filter(x => x.trade === t.id).length }))
       .filter(r => !q || norm(`${r.c.name} ${r.c.name_pt || ''} ${r.c.version || ''} ${shortCode(r.c.set)}/${r.c.number}`).includes(q))
       .sort((a, b) => (b.o.price ?? -1) - (a.o.price ?? -1)).slice(0, 80);
-    $('#pick-list').innerHTML = rows.length ? rows.map(({ o, i, c, here }) => `<li><button type="button" data-add="${i}" ${here >= o.qty ? 'disabled' : ''}>${img(c, false, o.lang)}
+    $('#pick-list').innerHTML = sealedHtml + (rows.length ? rows.map(({ o, i, c, here }) => `<li><button type="button" data-add="${i}" ${here >= o.qty ? 'disabled' : ''}>${img(c, false, o.lang)}
       <span class="pickinfo"><b>${esc(cardName(c, o.lang))}${o.foil ? ` <span class="foilpill">${foilTag(c.game)}</span>` : ''}</b>
         <span class="muted small">${esc(G(c.game).short)} · ${esc(shortCode(c.set))}/${esc(c.number)} · ${money(o.price)} · ${here ? `${here} de ${o.qty} na negociação` : `${o.qty} na coleção`}</span></span></button></li>`).join('')
-      : `<li class="muted">${col.owned.length ? 'Nenhuma carta com essa busca.' : 'A coleção está vazia.'}</li>`;
+      : `<li class="muted">${col.owned.length ? 'Nenhuma carta com essa busca.' : 'A coleção está vazia.'}</li>`);
   };
   try { await load(); draw(); }
   catch (e) {
@@ -3126,12 +3155,14 @@ async function pickTradeCards(t, mine) {  // escolher cartas de uma coleção (a
   }
   $('#pick-q').oninput = draw;
   $('#pick-list').onclick = async ev => {
-    const b = ev.target.closest('[data-add]');
+    const b = ev.target.closest('[data-add], [data-add-sealed]');
     if (!b) return;
-    const o = col.owned[+b.dataset.add];
+    const o = b.dataset.add !== undefined && col.owned[+b.dataset.add];
+    const body = o ? { owner, card: o.card, foil: o.foil, lang: o.lang, partner: t.other.id }
+      : { owner, sealed: lots[+b.dataset.addSealed].id, partner: t.other.id };
     b.disabled = true;
     try {
-      if (!await tradeAdd({ owner, card: o.card, foil: o.foil, lang: o.lang, partner: t.other.id }, t.other.handle)) { b.disabled = false; return; }
+      if (!await tradeAdd(body, t.other.handle)) { b.disabled = false; return; }
       await load(); draw();
       refresh(true);
     } catch (e) { $('#pick-error').textContent = e.message; $('#pick-error').hidden = false; b.disabled = false; }

@@ -158,6 +158,42 @@ def test_any_side_ends_the_negotiation_and_changes_ask_for_a_new_agreement(setti
     assert owned(con, boss.id) == [("crd_1", False, False)]  # a avulsa (a da abertura saiu antes)
 
 
+def test_sealed_boosters_are_negotiated_too(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with con:  # o dono tem 3 boosters do set 1, um deles já aberto: 2 fechados
+        lot = con.execute("INSERT INTO sealed(product_id, set_code, name, qty, opened, usd, added_at, user_id)"
+                          " VALUES (77, '1', 'Booster Pack', 3, 1, 5.0, '2026-10-01', ?)", (boss.id,)).lastrowid
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        booster = {"owner": boss.id, "sealed": lot, "share": True}
+        trade = client.post("/api/trades/items", json=booster).json()["trade"]
+        assert client.post("/api/trades/items", json=booster).json()["trade"] == trade
+        assert client.post("/api/trades/items", json=booster).status_code == 409  # só 2 fechados
+        assert client.post("/api/trades/items", json={"owner": boss.id}).status_code == 400  # nem carta nem lacrado
+        seen = client.get("/api/sealed", headers={"X-Cardline-Owner": str(boss.id)}).json()["items"]
+        assert (seen[0]["trade"], seen[0]["in_trade"]) == (trade, 2)
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert detail["receive"] == {"n": 2, "usd": 10.0}
+        assert detail["items"][0]["name"] == "Booster Pack" and detail["items"][0]["card"] is None
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": False}
+
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        # o dono abre um booster nesse meio tempo: só sobra 1, e o aceite pede a versão nova
+        with con:
+            con.execute("UPDATE sealed SET opened = 2 WHERE id = ?", (lot,))
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert [i["available"] for i in detail["items"]] == [True, False] and detail["receive"]["n"] == 0
+        assert detail["give"] == {"n": 1, "usd": 5.0}
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": False}
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": True}
+
+    # um booster passou para a amiga; o do dono fica com os abertos (o histórico das pipelines), sem nenhum fechado
+    assert tuple(con.execute("SELECT qty, opened FROM sealed WHERE id = ?", (lot,)).fetchone()) == (2, 2)
+    got = con.execute("SELECT product_id, name, qty, opened, usd FROM sealed WHERE user_id = ?", (friend.id,)).fetchall()
+    assert [tuple(r) for r in got] == [(77, "Booster Pack", 1, 0, 5.0)]
+
+
 def test_old_database_gets_the_trades(tmp_path):
     import sqlite3
 
@@ -173,6 +209,23 @@ def test_old_database_gets_the_trades(tmp_path):
     con = db.connect(path)
     assert con.execute("SELECT trade_id FROM collection").fetchone()[0] is None
     assert con.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
+
+
+def test_old_database_gets_sealed_negotiations(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE trade_items (id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER NOT NULL,"
+                " collection_id INTEGER, owner_id INTEGER NOT NULL, added_by INTEGER NOT NULL, card_id TEXT NOT NULL,"
+                " foil INTEGER NOT NULL DEFAULT 0, lang TEXT, refused INTEGER NOT NULL DEFAULT 0, added_at TEXT NOT NULL)")
+    old.execute("PRAGMA user_version = 19")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(trade_items)")}
+    assert {"sealed_id", "sealed_name", "sealed_set", "sealed_image"} <= cols
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
 
 
 def test_old_database_gets_the_shares_from_negotiations(tmp_path):

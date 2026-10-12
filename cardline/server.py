@@ -247,7 +247,8 @@ class CopyPatch(BaseModel):
 
 class TradeItemBody(BaseModel):
     owner: int            # de quem é a carta: do outro (interesse) ou sua (oferta)
-    card: str
+    card: str | None = None
+    sealed: int | None = None   # um lacrado (no lugar da carta): uma unidade dele
     foil: bool = False
     lang: str | None = None
     partner: int | None = None  # na oferta: com quem negociar
@@ -881,10 +882,12 @@ def create_app(settings: Settings) -> FastAPI:
         uid = viewer().user.id
         them = trades.other(t, uid)
         its = trades.items(c, t["id"])
+        ids = [i["card"] for i in its if i["card"]]
         cards = {r["id"]: r for r in c.execute(
-            f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(its))})", [i["card"] for i in its])} if its else {}
+            f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
         for i in its:
-            i["price"] = db.price_usd(cards[i["card"]], i["foil"]) if i["card"] in cards else None
+            if i["card"]:  # o lacrado já vem com o preço de mercado dele
+                i["price"] = db.price_usd(cards[i["card"]], i["foil"]) if i["card"] in cards else None
         live = [i for i in its if trades.active(i) or t["status"] == "done" and not i["refused"]]
         version = trades.version(c, t["id"])
         mine, theirs = (t["agreed_a"], t["agreed_b"]) if t["user_a"] == uid else (t["agreed_b"], t["agreed_a"])
@@ -899,7 +902,7 @@ def create_app(settings: Settings) -> FastAPI:
             "version": version, "agreed": {"me": mine == version, "other": theirs == version},
             "receive": {"n": sum(i["owner"] == them for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == them)},
             "give": {"n": sum(i["owner"] == uid for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == uid)},
-            "cards": [i["card"] for i in its if i["owner"] == them][:6],  # as miniaturas da lista
+            "cards": [i["card"] for i in its if i["owner"] == them and i["card"]][:6],  # as miniaturas da lista
         }
         out["waiting"] = (None if t["status"] != "open" else "me" if not out["agreed"]["me"]
                           else "other" if not out["agreed"]["other"] else None)
@@ -927,7 +930,7 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         try:
             trade_id, item_id = trades.add_item(c, me(), body.owner, body.card, body.foil, body.lang, body.partner,
-                                                body.share)
+                                                body.share, body.sealed)
         except (LookupError, PermissionError, ValueError, trades.Conflict, trades.ShareNeeded) as e:
             raise trade_error(e) from e
         return {"trade": trade_id, "item": item_id}
@@ -1839,14 +1842,22 @@ def create_app(settings: Settings) -> FastAPI:
         except OSError as e:
             raise HTTPException(502, f"Não consegui buscar os preços no Lorcast ({e}).") from e
 
-    def sealed_json(r: dict) -> dict:
-        return {**r, "value_usd": r["usd"] * r["qty"] if r["usd"] is not None else None,
-                "paid_total_usd": r["paid_usd"] * r["qty"] if r["paid_usd"] is not None else None}
+    def sealed_json(r: dict, in_trade: dict | None = None) -> dict:
+        out = {**r, "value_usd": r["usd"] * r["qty"] if r["usd"] is not None else None,
+               "paid_total_usd": r["paid_usd"] * r["qty"] if r["paid_usd"] is not None else None}
+        if in_trade and r["id"] in in_trade:  # quantas unidades estão na negociação aberta de quem olha
+            out["trade"], out["in_trade"] = in_trade[r["id"]]
+        return out
 
     @app.get("/api/sealed")
     def sealed_list(game: str | None = None):
         """Os lacrados da coleção (de um jogo, ou todos), com o valor de hoje (preço de mercado × quantidade) e o pago."""
-        out = [sealed_json(r) for r in sealed.items(con(), owner()) if game is None or games.of_code(r["set_code"]).key == game]
+        c, me_id = con(), viewer().user.id
+        in_trade = {r[0]: (r[1], r[2]) for r in c.execute(  # só as negociações de quem olha
+            "SELECT i.sealed_id, t.id, COUNT(*) FROM trade_items i JOIN trades t ON t.id = i.trade_id WHERE t.status = 'open'"
+            " AND ? IN (t.user_a, t.user_b) AND i.sealed_id IS NOT NULL GROUP BY i.sealed_id, t.id", (me_id,))} if me_id else {}
+        out = [sealed_json(r, in_trade) for r in sealed.items(c, owner())
+               if game is None or games.of_code(r["set_code"]).key == game]
         paid = [x for x in out if x["paid_total_usd"] is not None]
         return {"items": out, "qty": sum(x["qty"] for x in out),
                 "value_usd": sum(x["value_usd"] or 0 for x in out),

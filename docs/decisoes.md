@@ -136,6 +136,11 @@ problema jurídico.
   - concluída, cada carta sai da coleção de quem entrega e entra na de quem recebe, pelo preço de mercado do dia (o
     preço da abertura continua com a pipeline de quem abriu). A entrega física é entre as duas pessoas;
   - a outra pessoa vê nome, foto, `@nome` e as cartas da negociação, nunca o e-mail;
+  - **lacrados na negociação** (pedido do dono, 12/10/2026): cada item é uma unidade de um lacrado em estoque
+    (`trade_items.sealed_id`). Na troca, a unidade sai do estoque de quem entrega e vira lacrado de quem recebe,
+    pelo preço de mercado de hoje e sem valor pago (junta com o mesmo produto sem valor pago). O lacrado de quem
+    entrega some quando acaba, a menos que tenha unidades abertas (o histórico das pipelines). Reprocessar uma
+    pipeline de lacrados volta a quantidade do vídeo, como já acontecia com a quantidade editada à mão;
   - **negociar compartilha a conta** (pedido do dono, 12/10/2026): o outro precisa ver a sua coleção para pedir algo
     em troca. Com o perfil privado, a primeira carta que você põe pede a confirmação (um aviso na página) e
     compartilha a sua conta com essa pessoa. A negociação mostra o link "Ver a coleção de @nome". O compartilhamento
