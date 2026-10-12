@@ -2509,7 +2509,7 @@ function renderGameSwitch() {
 function setGame(key, quiet = false) {
   if (!GAMES[key] || key === S.game) return;
   S.game = key;
-  store.set('game', key);
+  if (!PROFILE) store.set('game', key);  // visitando um perfil, o jogo escolhido lá não muda o da sua coleção
   F = { ...F, set: '', rarity: '', inks: [] };  // os filtros de um jogo não valem no outro
   S.runs = S.runsAll.filter(ofGame);
   S.history = null; S.sealed = null; S.sets = null;
@@ -2588,6 +2588,12 @@ async function refresh(collectionToo = false) {
   S.cur = store.get('currency', S.meta.currency);
   if (!(S.cur in S.meta.rates)) S.cur = 'USD';
   S.col = await api('/api/collection');
+  if (PROFILE) {  // o perfil de outra pessoa abre no jogo em que ela tem mais cartas (não no último que você usou)
+    const n = {};
+    for (const o of S.col.owned) { const g = S.col.cards[o.card]?.game || 'lorcana'; n[g] = (n[g] || 0) + o.qty; }
+    const main = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    if (main && GAMES[main]) { S.game = main; renderGameSwitch(); }
+  }
   buildEntries(); setupFilters();
   await route();
   await refresh();
