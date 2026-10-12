@@ -237,8 +237,9 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e o Resumo tem 
 
 ### Negociações
 
-Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), o detalhe de cada carta tem
-**Tenho interesse**. Isso abre uma negociação entre vocês dois, ou põe a carta na que já está aberta: há uma por
+Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), cada carta da listagem tem o
+botão **Tenho interesse**, na grade e na lista, sem precisar abrir a carta; no detalhe, ele fica ao lado do **Ver no
+TCGplayer**. Depois de clicar, o botão vira **✓ Na negociação**, com o link para ela. Isso abre uma negociação entre vocês dois, ou põe a carta na que já está aberta: há uma por
 par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas, com "sua vez" quando falta o
 seu aceite, e o perfil da outra pessoa mostra a negociação aberta com ela.
 

@@ -828,6 +828,21 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .tradeagree .tradestate { font-weight: 650; margin: 8px 0 12px; }
 .tradeagree p.small { margin: 10px 0 0; }
 .tradenote { font-size: 13px; font-weight: 600; }
-.tradehint { align-self: center; }
+.tradehint { margin: 8px 0 0; }
+.cardactions { margin: 4px 0 0; }
+.copieshead { display: block; margin-top: 18px; }
+/* perfil de outra pessoa: o "Tenho interesse" fica no próprio card da listagem */
+.tilecell {
+  display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius);
+  overflow: hidden; box-shadow: var(--shadow); min-width: 0;
+}
+.tilecell .tile { flex: 1; border: 0; border-radius: 0; box-shadow: none; }
+.tilecell .tile:hover { transform: none; }
+.tilecell .tileint { margin: 0 10px 10px; height: 34px; font-size: 13px; justify-content: center; }
+.tileint.on { color: var(--up); border: 1px solid currentColor; }
+.rowint { margin-top: 6px; }
 .viewbanner .vbtrade:empty { display: none; }
 .pickcards button:disabled { opacity: .55; cursor: default; border-color: var(--line); }
+/* o botão de interesse (ou o de mais uma cópia) fica ao lado do TCGplayer, também no celular */
+.cardactions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); max-width: 420px; }
+@media (max-width: 560px) { .cardactions .btn { padding: 0 8px; font-size: 13px; } }

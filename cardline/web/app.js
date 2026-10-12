@@ -213,7 +213,7 @@ function renderCollection() {
   if (!entries.length) { patch(out, '<p class="empty">Nenhuma carta ainda. Comece por <a href="#/nova">uma nova pipeline</a>.</p>'); return; }
   if (!list.length) { patch(out, '<p class="empty">Nenhuma carta com esses filtros.</p>'); return; }
   if (F.view === 'grid') {
-    patch(out, '<div class="grid">' + list.map(e => `
+    patch(out, '<div class="grid">' + list.map(e => `${RO() ? '<div class="tilecell">' : ''}
       <button class="tile${e.foil ? ' foil' : ''}" data-entry="${entries.indexOf(e)}">
         <div class="art">${img(e.c, false, e.lang)}</div>
         ${e.qty > 1 ? `<span class="qty">×${e.qty}</span>` : ''}${e.foil ? `<span class="foiltag">${foilTag()}</span>` : ''}
@@ -222,19 +222,29 @@ function renderCollection() {
           <div class="row"><span class="rar" style="--c:${rar(e.c.rarity).color}"><i></i>${esc(rar(e.c.rarity).label)}</span>
           <span class="price num">${money(e.price)}</span></div>
         </div>
-      </button>`).join('') + '</div>');
+      </button>${RO() ? `${tileInterest(e)}</div>` : ''}`).join('') + '</div>');
   } else {
     patch(out, `<div class="tablewrap"><table class="list"><thead><tr><th>Carta</th><th>Set/Nº</th><th>Raridade</th><th>${esc(G().color_label)}</th>
       <th class="r">Qtd</th><th class="r">Preço</th><th class="r">Total</th></tr></thead><tbody>` + list.map(e => `
       <tr data-entry="${entries.indexOf(e)}"><td><b>${esc(cardName(e.c, e.lang))}</b>${e.c.version ? ` <span class="muted">${esc(e.c.version)}</span>` : ''}
-        ${e.lang === 'pt' ? ` ${LANG_PT}` : ''}${e.foil ? ` <span class="foilpill">${foilTag()}</span>` : ''}</td>
+        ${e.lang === 'pt' ? ` ${LANG_PT}` : ''}${e.foil ? ` <span class="foilpill">${foilTag()}</span>` : ''}${RO() ? `<div class="rowint">${tileInterest(e, 'small')}</div>` : ''}</td>
       <td class="num">${esc(shortCode(e.c.set))}/${esc(e.c.number)}</td>
       <td><span class="rar" style="--c:${rar(e.c.rarity).color}"><i></i>${esc(rar(e.c.rarity).label)}</span></td>
       <td>${esc(inkLabel(e.c.ink))}</td><td class="r num">${e.qty}</td><td class="r price">${money(e.price)}</td><td class="r num">${money(e.value)}</td></tr>`).join('') +
       '</tbody></table></div>');
   }
 }
-$('#results').addEventListener('click', ev => { const el = ev.target.closest('[data-entry]'); if (el) openCard(entries[+el.dataset.entry]); });
+$('#results').addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-interest-entry]');
+  if (b) {  // o botão da listagem: põe a carta na negociação sem abrir o detalhe
+    ev.stopPropagation();
+    b.disabled = true;
+    try { await addInterest(entries[+b.dataset.interestEntry]); } catch (e) { alert(e.message); b.disabled = false; }
+    return;
+  }
+  const el = ev.target.closest('[data-entry]');
+  if (el) openCard(entries[+el.dataset.entry]);
+});
 
 // ---- detalhe da carta ----
 function openCard(e) {
@@ -269,12 +279,13 @@ function openCard(e) {
           <dt>Preço ${esc(fl.toLowerCase())}</dt><dd class="num">${money(c.usd_foil)}</dd>
           ${e.qty ? `<dt>Na coleção</dt><dd class="num">${e.qty} · total ${money(e.value)}</dd>` : ''}
         </dl>
-        ${copies ? `<b>Cópias</b><ul class="copies">${copies}</ul>` : ''}
         <div class="cardactions">
           ${own ? `<button class="btn" data-copy-more>+ Mais uma cópia</button>` : interestButton(e)}
           ${c.tcg ? `<a class="btn ghost" href="${esc(c.tcg)}" target="_blank" rel="noopener">Ver no TCGplayer ↗</a>` : ''}
         </div>
+        ${own ? '' : interestHint(e)}
         <p class="error" id="copy-error" hidden></p>
+        ${copies ? `<b class="copieshead">Cópias</b><ul class="copies">${copies}</ul>` : ''}
       </div>
     </div>`;
   $('#dlg').className = 'dlg';
@@ -284,11 +295,9 @@ function openCard(e) {
     if (!b) return;
     const fail = err => { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; };
     if (b.dataset.interest !== undefined) {
-      if (!S.me) { store.set('return', `/@${PROFILE}`); location.href = '/'; return; }  // entra e volta para o perfil
       b.disabled = true;
       try {
-        await api('/api/trades/items', json({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang }));
-        await reopenCard(e);
+        if (await addInterest(e)) await reopenCard(e);
       } catch (err) { fail(err); b.disabled = false; }
       return;
     }
@@ -2842,11 +2851,29 @@ function tradeLink(id) {  // "negociação com @fulana", com link (no perfil de 
   return `<a href="${tradeHref(id)}" onclick="document.getElementById('dlg').close()">negociação${t ? ` com @${esc(t.other.handle)}` : ` #${id}`}</a>`;
 }
 const openTradeWith = id => S.trades.find(t => t.status === 'open' && t.other.id === id);
-function interestButton(e) {  // no perfil de outra pessoa: pôr a carta na negociação com ela
-  const v = S.viewAs, inTrade = e.copies.filter(x => x.trade).length;
-  if (!S.me?.user) return `<button class="btn" data-interest>Entrar para negociar</button>`;
-  return `${inTrade < e.qty ? `<button class="btn" data-interest>${inTrade ? '+ Mais uma cópia na negociação' : 'Tenho interesse'}</button>` : ''}
-    ${inTrade ? `<span class="muted small tradehint">${inTrade === e.qty ? 'Todas as cópias' : inTrade === 1 ? '1 cópia' : `${inTrade} cópias`} na sua negociação com @${esc(v.handle)}</span>` : ''}`;
+const inTrade = e => e.copies.filter(x => x.trade).length;  // cópias desta carta na sua negociação com o dono do perfil
+async function addInterest(e) {  // põe uma cópia na negociação com o dono do perfil; sem entrar, leva para a entrada
+  if (!S.me?.user) { store.set('return', `/@${PROFILE}`); location.href = '/'; return false; }  // entra e volta para o perfil
+  await api('/api/trades/items', json({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang }));
+  await refresh(true);
+  return true;
+}
+function tileInterest(e, size = '') {  // o botão do card na listagem do perfil de outra pessoa
+  const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id);
+  if (n && t) return `<a class="btn ghost ${size} tileint on" href="${tradeHref(t.id)}" title="Ver a negociação">✓ Na negociação${e.qty > 1 ? ` (${n}/${e.qty})` : ''}</a>`;
+  return `<button class="btn ${size} tileint" data-interest-entry="${entries.indexOf(e)}">Tenho interesse</button>`;
+}
+function interestButton(e) {  // no detalhe da carta, ao lado do TCGplayer
+  const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id);
+  if (!S.me?.user) return '<button class="btn" data-interest>Entrar para negociar</button>';
+  if (n >= e.qty && t) return `<a class="btn ghost tileint on" href="${tradeHref(t.id)}">✓ Na negociação</a>`;
+  return `<button class="btn" data-interest>${n ? '+ Mais uma cópia' : 'Tenho interesse'}</button>`;
+}
+function interestHint(e) {
+  const n = inTrade(e), t = openTradeWith(S.viewAs.id);
+  return n && t ? `<p class="muted small tradehint">${n === e.qty ? (n === 1 ? 'Esta carta está' : 'Todas as cópias estão') : n === 1 ? '1 cópia está' : `${n} cópias estão`} na sua
+      <a href="${tradeHref(t.id)}" onclick="document.getElementById('dlg').close()">negociação com @${esc(S.viewAs.handle)}</a>.</p>`
+    : `<p class="muted small tradehint">Tenho interesse põe a carta na sua negociação com @${esc(S.viewAs.handle)}: vocês combinam a troca lá.</p>`;
 }
 const TRADE_STATUS = { open: ['running', 'Aberta'], done: ['done', 'Concluída'], refused: ['failed', 'Encerrada'] };
 const tradeChip = t => `<span class="status ${TRADE_STATUS[t.status][0]}">${TRADE_STATUS[t.status][1]}</span>`;
