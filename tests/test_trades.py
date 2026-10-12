@@ -53,11 +53,19 @@ def test_two_collectors_negotiate_until_both_agree_and_the_cards_change_hands(se
         def as_(user):
             client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
 
-        # a amiga vê o perfil público do dono e tem interesse nas duas Elsas: as duas caem na mesma negociação
+        # a amiga vê o perfil público do dono e tem interesse na Elsa; o perfil dela é privado, então a negociação
+        # só abre se ela compartilhar a conta com o dono (a página pergunta antes)
         as_(friend)
-        first = client.post("/api/trades/items", json=elsa)
+        asked = client.post("/api/trades/items", json=elsa)
+        assert asked.status_code == 428 and asked.json()["detail"]["share"] is True
+        assert con.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
+        first = client.post("/api/trades/items", json={**elsa, "share": True})
         assert first.status_code == 201
         trade = first.json()["trade"]
+        # o compartilhamento aparece para ela com o nome do dono, nunca o e-mail
+        assert client.get("/api/shares").json()["mine"] == [{"user": {"id": boss.id, "handle": boss.handle,
+                                                                    "name": boss.name, "picture": None}}]
+        # as duas Elsas caem na mesma negociação, e a próxima já não pergunta
         assert client.post("/api/trades/items", json=elsa).json()["trade"] == trade
         assert client.post("/api/trades/items", json=elsa).status_code == 409  # não há uma terceira cópia
         # a coleção de quem não compartilhou não abre para interesse, nem dá para oferecer a quem você não vê
@@ -76,6 +84,10 @@ def test_two_collectors_negotiate_until_both_agree_and_the_cards_change_hands(se
         assert [(t["id"], t["waiting"], t["other"]["handle"]) for t in listed] == [(trade, "me", "amiga")]
         assert "email" not in listed[0]["other"]
         detail = client.get(f"/api/trades/{trade}").json()
+        # a negociação leva o link da coleção dela, que agora ele vê
+        assert (detail["other"]["visible"], detail["other"]["sees_me"]) == (True, True)
+        assert client.get("/api/collection", headers={"X-Cardline-Owner": str(friend.id)}).status_code == 200
+        assert client.get("/api/auth/me").json()["shared_with_me"][0]["handle"] == friend.handle
         assert (detail["give"], detail["receive"]) == ({"n": 2, "usd": 20.0}, {"n": 1, "usd": 4.0})
         avulsa = next(i for i in detail["items"] if i["owner"] == boss.id and i["copy"] != detail["items"][0]["copy"])
         stitch = next(i for i in detail["items"] if i["owner"] == friend.id)
@@ -116,7 +128,7 @@ def test_any_side_ends_the_negotiation_and_changes_ask_for_a_new_agreement(setti
     con, boss, friend, third, run_id, scan = people
     with TestClient(create_app(settings)) as client:
         client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
-        trade = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"}).json()["trade"]
+        trade = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "share": True}).json()["trade"]
         version = client.get(f"/api/trades/{trade}").json()["version"]
         assert client.post(f"/api/trades/{trade}/agree", json={"version": version}).json() == {"done": False}
 
@@ -131,14 +143,18 @@ def test_any_side_ends_the_negotiation_and_changes_ask_for_a_new_agreement(setti
         assert client.post(f"/api/trades/{trade}/refuse").status_code == 200
         assert client.get(f"/api/trades/{trade}").json()["status"] == "refused"
         assert client.post(f"/api/trades/{trade}/refuse").status_code == 409
-        # o próximo interesse abre outra negociação
-        again = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"}).json()["trade"]
+        # ela para de compartilhar: o próximo interesse pergunta de novo e abre outra negociação
+        assert client.delete(f"/api/shares/user/{boss.id}").json()["mine"] == []
+        assert client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"}).status_code == 428
+        client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "share": True})
+        again = client.get("/api/trades").json()[0]["id"]
         assert again != trade
 
     # a conta excluída leva as negociações dela; a coleção do outro fica
     accounts.delete(settings, con, friend.id)
     assert con.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM trade_items").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM shares").fetchone()[0] == 0
     assert owned(con, boss.id) == [("crd_1", False, False)]  # a avulsa (a da abertura saiu antes)
 
 
@@ -157,3 +173,19 @@ def test_old_database_gets_the_trades(tmp_path):
     con = db.connect(path)
     assert con.execute("SELECT trade_id FROM collection").fetchone()[0] is None
     assert con.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
+
+
+def test_old_database_gets_the_shares_from_negotiations(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE shares (owner_id INTEGER NOT NULL, email TEXT NOT NULL, created_at TEXT NOT NULL,"
+                " PRIMARY KEY (owner_id, email))")
+    old.execute("INSERT INTO shares VALUES (1, 'amiga@teste.dev', '2026-10-01')")
+    old.execute("PRAGMA user_version = 18")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    assert auth.shares(con, 1) == [{"email": "amiga@teste.dev"}]
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION

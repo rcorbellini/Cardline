@@ -387,8 +387,23 @@ def unshare(con, owner_id: int, email: str) -> None:
         con.execute("DELETE FROM shares WHERE owner_id = ? AND email = ?", (owner_id, email.strip().lower()))
 
 
-def shares(con, owner_id: int) -> list[str]:
-    return [r[0] for r in con.execute("SELECT email FROM shares WHERE owner_id = ? ORDER BY created_at", (owner_id,))]
+def share_user(con, owner_id: int, user: User) -> None:
+    """Compartilha com uma conta, ao abrir uma negociação com ela. Sem transação própria: roda dentro da de quem chama.
+    Um compartilhamento que já existia pelo e-mail fica como está."""
+    con.execute("INSERT OR IGNORE INTO shares(owner_id, email, created_at, user_id) VALUES (?, ?, ?, ?)",
+                (owner_id, user.email, db.now(), user.id))
+
+
+def unshare_user(con, owner_id: int, user_id: int) -> None:
+    with con:
+        con.execute("DELETE FROM shares WHERE owner_id = ? AND user_id = ?", (owner_id, user_id))
+
+
+def shares(con, owner_id: int) -> list[dict]:
+    """Com quem a conta compartilha: o e-mail que o dono digitou ou, se veio de uma negociação, a conta (aí o e-mail
+    dela nunca aparece)."""
+    return [{"email": r["email"]} if r["user_id"] is None else {"user": r["user_id"]} for r in con.execute(
+        "SELECT email, user_id FROM shares WHERE owner_id = ? ORDER BY created_at", (owner_id,))]
 
 
 def shared_with(con, user: User) -> list[User]:

@@ -5,6 +5,10 @@ negociação entre os dois, ou a carta cai na que já está aberta (uma por par)
 (interesse) ou da própria (oferta), tira o que pôs e diz que não negocia uma carta sua que o outro pediu. A troca só
 sai quando os dois aceitam a mesma versão dos itens (qualquer mudança pede o aceite de novo), e aí as cartas mudam de
 coleção. Qualquer um dos dois encerra a negociação recusando.
+
+Para negociar, o outro precisa poder ver a sua coleção (e pedir cartas dela em troca): com o perfil privado, a
+primeira carta que você põe pede para compartilhar a sua conta com essa pessoa (`ShareNeeded`, que a página
+confirma).
 """
 
 from __future__ import annotations
@@ -18,6 +22,10 @@ from .collection import leave
 
 class Conflict(RuntimeError):
     """O pedido não vale mais para o estado de agora (409)."""
+
+
+class ShareNeeded(RuntimeError):
+    """O outro não vê a sua coleção: a página pede para compartilhar a conta e manda de novo com `share`."""
 
 
 def other(trade: sqlite3.Row, user_id: int) -> int:
@@ -50,20 +58,25 @@ def _touch(con: sqlite3.Connection, trade_id: int) -> None:
 
 
 def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str, foil: bool, lang: str | None,
-             partner_id: int | None = None) -> tuple[int, int]:
+             partner_id: int | None = None, share: bool = False) -> tuple[int, int]:
     """Põe uma cópia da carta na negociação aberta entre os dois (abre uma, se não houver): uma carta do outro é
-    interesse, uma sua é oferta (aí `partner_id` diz para quem). Devolve (negociação, item)."""
+    interesse, uma sua é oferta (aí `partner_id` diz para quem). Se o outro não vê a sua coleção, só com `share`, que
+    compartilha a sua conta com essa pessoa. Devolve (negociação, item)."""
     user = auth.get_user(con, user_id)
     partner = partner_id if owner_id == user_id else owner_id
     if user is None or partner is None or partner == user_id:
         raise ValueError("Escolha com quem negociar (outra conta).")
-    if auth.get_user(con, partner) is None:
+    partner_user = auth.get_user(con, partner)
+    if partner_user is None:
         raise LookupError("Essa conta não existe mais.")
     if owner_id != user_id and not auth.can_view(con, user, owner_id):
         raise PermissionError("Essa coleção não foi compartilhada com você.")
     if owner_id == user_id and not auth.can_view(con, user, partner) and between(con, user_id, partner) is None:
         # oferecer abre a negociação só com quem você vê: senão, um id qualquer revelaria o nome de uma conta privada
         raise PermissionError("Só dá para oferecer a quem tem o perfil aberto para você ou já negocia com você.")
+    hidden = not auth.can_view(con, partner_user, user_id)
+    if hidden and not share:
+        raise ShareNeeded(f"Para negociar, @{partner_user.handle} precisa ver a sua coleção: compartilhe a sua conta.")
     lang = lang or None
     with con:
         con.execute("BEGIN IMMEDIATE")  # duas cartas pedidas ao mesmo tempo caem na mesma negociação
@@ -79,6 +92,8 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str,
                 raise Conflict("Todas as cópias dessa carta já estão na negociação.")
             raise LookupError("Essa carta não está mais na coleção.")
         now = db.now()
+        if hidden:
+            auth.share_user(con, user_id, partner_user)
         if trade is None:
             trade_id = con.execute("INSERT INTO trades(user_a, user_b, created_at, updated_at) VALUES (?, ?, ?, ?)",
                                    (user_id, partner, now, now)).lastrowid

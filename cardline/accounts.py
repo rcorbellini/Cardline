@@ -42,7 +42,7 @@ def delete(settings: Settings, con, user_id: int) -> None:
         for table in OWNED_ROWS:
             con.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM trades WHERE ? IN (user_a, user_b)", (user_id,))  # os itens vão junto
-        con.execute("DELETE FROM shares WHERE owner_id = ?", (user_id,))
+        con.execute("DELETE FROM shares WHERE ? IN (owner_id, user_id)", (user_id,))  # os que ela fez e os que recebeu numa negociação
         con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM users WHERE id = ?", (user_id,))
     runs = settings.runs_dir.resolve()

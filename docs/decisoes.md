@@ -115,7 +115,12 @@ problema jurídico.
   - qualquer um encerra, e o próximo interesse abre outra negociação;
   - concluída, cada carta sai da coleção de quem entrega e entra na de quem recebe, pelo preço de mercado do dia (o
     preço da abertura continua com a pipeline de quem abriu). A entrega física é entre as duas pessoas;
-  - a outra pessoa vê nome, foto, `@nome` e as cartas da negociação, nunca o e-mail.
+  - a outra pessoa vê nome, foto, `@nome` e as cartas da negociação, nunca o e-mail;
+  - **negociar compartilha a conta** (pedido do dono, 12/10/2026): o outro precisa ver a sua coleção para pedir algo
+    em troca. Com o perfil privado, a primeira carta que você põe pede a confirmação (um aviso na página) e
+    compartilha a sua conta com essa pessoa. A negociação mostra o link "Ver a coleção de @nome". O compartilhamento
+    guarda a conta (`shares.user_id`) para a lista mostrar o nome no lugar do e-mail, que você nunca digitou; e quem
+    recebe um compartilhamento também não vê mais o e-mail de quem compartilhou.
 
 ## O vídeo
 

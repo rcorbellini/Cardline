@@ -251,6 +251,7 @@ class TradeItemBody(BaseModel):
     foil: bool = False
     lang: str | None = None
     partner: int | None = None  # na oferta: com quem negociar
+    share: bool = False         # confirmou compartilhar a sua conta com o outro (perfil privado)
 
 
 class TradeItemPatch(BaseModel):
@@ -863,12 +864,18 @@ def create_app(settings: Settings) -> FastAPI:
     # --- negociação de cartas entre duas contas (trades.py); sempre em nome de quem entrou ---
 
     def trade_error(e: Exception) -> HTTPException:
+        if isinstance(e, trades.ShareNeeded):  # a página pergunta se pode compartilhar e manda de novo
+            return HTTPException(428, {"message": str(e), "share": True})
         code = {LookupError: 404, PermissionError: 403, trades.Conflict: 409}.get(type(e), 400)
         return HTTPException(code, str(e))
 
     def person(c, user_id: int) -> dict:
         u = auth.get_user(c, user_id)  # o nome e o endereço, nunca o e-mail
         return {"id": user_id, "handle": u.handle, "name": u.name, "picture": u.picture} if u else {"id": user_id}
+
+    def share_list(c, owner_id: int) -> list[dict]:
+        """Com quem você compartilha: o e-mail digitado, ou a conta da negociação (o nome e o endereço)."""
+        return [{"user": person(c, x["user"])} if "user" in x else x for x in auth.shares(c, owner_id)]
 
     def trade_json(c, t, detail: bool = False) -> dict:
         uid = viewer().user.id
@@ -881,8 +888,13 @@ def create_app(settings: Settings) -> FastAPI:
         live = [i for i in its if trades.active(i) or t["status"] == "done" and not i["refused"]]
         version = trades.version(c, t["id"])
         mine, theirs = (t["agreed_a"], t["agreed_b"]) if t["user_a"] == uid else (t["agreed_b"], t["agreed_a"])
+        other = person(c, them)
+        if detail:  # se você vê a coleção da outra pessoa (o link na negociação) e se ela vê a sua
+            them_user, me_user = auth.get_user(c, them), viewer().user
+            other["visible"] = auth.can_view(c, me_user, them)
+            other["sees_me"] = them_user is not None and auth.can_view(c, them_user, uid)
         out = {
-            "id": t["id"], "status": t["status"], "other": person(c, them), "created_at": t["created_at"],
+            "id": t["id"], "status": t["status"], "other": other, "created_at": t["created_at"],
             "updated_at": t["updated_at"], "closed_at": t["closed_at"], "closed_by_me": t["closed_by"] == uid,
             "version": version, "agreed": {"me": mine == version, "other": theirs == version},
             "receive": {"n": sum(i["owner"] == them for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == them)},
@@ -914,8 +926,9 @@ def create_app(settings: Settings) -> FastAPI:
     def trade_add(body: TradeItemBody):
         c = con()
         try:
-            trade_id, item_id = trades.add_item(c, me(), body.owner, body.card, body.foil, body.lang, body.partner)
-        except (LookupError, PermissionError, ValueError, trades.Conflict) as e:
+            trade_id, item_id = trades.add_item(c, me(), body.owner, body.card, body.foil, body.lang, body.partner,
+                                                body.share)
+        except (LookupError, PermissionError, ValueError, trades.Conflict, trades.ShareNeeded) as e:
             raise trade_error(e) from e
         return {"trade": trade_id, "item": item_id}
 
@@ -2117,8 +2130,8 @@ def create_app(settings: Settings) -> FastAPI:
                     **({"public": public} if public and not web_ready(request) else {})}
         return {"user": {**user_json(user), "public": user.public}, "admin": auth.is_admin(c, settings, user),
                 "plan": plans.plan(c, settings, user), "prefs": auth.prefs(c, user.id),
-                "my_shares": auth.shares(c, user.id),
-                "shared_with_me": [user_json(u) for u in auth.shared_with(c, user)]}
+                "my_shares": share_list(c, user.id),
+                "shared_with_me": [person(c, u.id) for u in auth.shared_with(c, user)]}
 
     @app.post("/api/auth/start")
     def auth_start():
@@ -2276,7 +2289,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/shares")
     def shares_list():
         c, user = con(), viewer().user
-        return {"mine": auth.shares(c, user.id), "with_me": [user_json(u) for u in auth.shared_with(c, user)]}
+        return {"mine": share_list(c, user.id), "with_me": [person(c, u.id) for u in auth.shared_with(c, user)]}
 
     @app.post("/api/shares")
     def share_add(body: ShareBody):
@@ -2287,12 +2300,18 @@ def create_app(settings: Settings) -> FastAPI:
         if email == viewer().user.email:
             raise HTTPException(400, "Esse é o seu próprio e-mail.")
         auth.share(con(), me(), email)
-        return {"mine": auth.shares(con(), me())}
+        return {"mine": share_list(con(), me())}
 
     @app.delete("/api/shares/{email}")
     def share_remove(email: str):
         auth.unshare(con(), me(), email)
-        return {"mine": auth.shares(con(), me())}
+        return {"mine": share_list(con(), me())}
+
+    @app.delete("/api/shares/user/{user_id}")
+    def share_remove_user(user_id: int):
+        """Para de compartilhar com uma conta que veio de uma negociação (a página não sabe o e-mail dela)."""
+        auth.unshare_user(con(), me(), user_id)
+        return {"mine": share_list(con(), me())}
 
     # --- arquivos ------------------------------------------------------------------------------
 

@@ -2717,10 +2717,13 @@ function showPrivate(prof, who) {
          <a class="btn googlebtn" href="/" data-return="/@${esc(prof.handle)}">${GOOGLE_G}Entrar</a>`}`);
   $('#login-body [data-return]')?.addEventListener('click', ev => store.set('return', ev.currentTarget.dataset.return));
 }
-function renderShares() {
+function renderShares() {  // o e-mail que você digitou, ou a conta com quem negocia (dela, só o nome e o endereço)
   const mine = S.me.my_shares;
-  patch($('#share-list'), mine.length ? mine.map(e => `<li><span>${esc(e)}</span>
-    <button class="linkbtn" data-unshare="${esc(e)}" aria-label="Parar de compartilhar com ${esc(e)}">Remover</button></li>`).join('')
+  patch($('#share-list'), mine.length ? mine.map(x => x.user ? `<li><span class="shareuser">${avatar(x.user, 'small')}<span><b>${esc(userName(x.user))}</b>
+      <small class="muted">@${esc(x.user.handle)} · pela negociação</small></span></span>
+    <button class="linkbtn" data-unshare-user="${x.user.id}" aria-label="Parar de compartilhar com @${esc(x.user.handle)}">Remover</button></li>`
+    : `<li><span>${esc(x.email)}</span>
+    <button class="linkbtn" data-unshare="${esc(x.email)}" aria-label="Parar de compartilhar com ${esc(x.email)}">Remover</button></li>`).join('')
     : '<li class="muted">Você ainda não compartilhou com ninguém.</li>');
 }
 function openAccount() {
@@ -2836,9 +2839,10 @@ function confirmDeleteAccount() {
 }
 $('#account').onclick = openAccount;
 document.addEventListener('click', async ev => {
-  const un = ev.target.closest('[data-unshare]');
+  const un = ev.target.closest('[data-unshare], [data-unshare-user]');
   if (un) {
-    try { S.me.my_shares = (await api(`/api/shares/${encodeURIComponent(un.dataset.unshare)}`, { method: 'DELETE' })).mine; renderShares(); }
+    const path = un.dataset.unshareUser ? `/api/shares/user/${un.dataset.unshareUser}` : `/api/shares/${encodeURIComponent(un.dataset.unshare)}`;
+    try { S.me.my_shares = (await api(path, { method: 'DELETE' })).mine; renderShares(); }
     catch (e) { $('#share-error').textContent = e.message; $('#share-error').hidden = false; }
   }
 });
@@ -2852,9 +2856,23 @@ function tradeLink(id) {  // "negociação com @fulana", com link (no perfil de 
 }
 const openTradeWith = id => S.trades.find(t => t.status === 'open' && t.other.id === id);
 const inTrade = e => e.copies.filter(x => x.trade).length;  // cópias desta carta na sua negociação com o dono do perfil
+async function tradeAdd(body, handle) {  // põe a carta na negociação; com o perfil privado, pede antes para compartilhar
+  try { await api('/api/trades/items', json(body)); return true; }
+  catch (err) {
+    if (!err.detail?.share) throw err;
+    if (!confirm(`Para negociar, @${handle} precisa ver a sua coleção e poder pedir cartas suas em troca.
+
+Ao continuar, a sua conta fica compartilhada com @${handle}, só para ver: a coleção, os lacrados, as pipelines e as estatísticas. Para parar de compartilhar, use o menu da sua foto.
+
+Compartilhar a sua conta e negociar?`)) return false;
+    await api('/api/trades/items', json({ ...body, share: true }));
+    try { S.me.my_shares = (await api('/api/shares')).mine; } catch {}  // o menu da foto já mostra o compartilhamento
+    return true;
+  }
+}
 async function addInterest(e) {  // põe uma cópia na negociação com o dono do perfil; sem entrar, leva para a entrada
   if (!S.me?.user) { store.set('return', `/@${PROFILE}`); location.href = '/'; return false; }  // entra e volta para o perfil
-  await api('/api/trades/items', json({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang }));
+  if (!await tradeAdd({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang }, S.viewAs.handle)) return false;
   await refresh(true);
   return true;
 }
@@ -2925,6 +2943,14 @@ function tradeItem(t, i) {
       ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>
     <span class="price num">${money(i.price)}</span></li>`;
 }
+function tradeProfile(t, who) {  // o link da coleção da outra pessoa, para consultar as cartas antes de pedir
+  const link = t.other.visible
+    ? `<a class="btn ghost small" href="/@${esc(t.other.handle)}#/colecao">Ver a coleção de ${who} ↗</a>`
+    : `<span class="muted small">${who} não compartilhou a coleção com você: dá para negociar o que já está aqui.</span>`;
+  const mine = t.other.sees_me || t.status !== 'open' ? ''
+    : `<span class="muted small">${who} não vê mais a sua coleção. A próxima carta que você puser pede para compartilhar de novo.</span>`;
+  return `<div class="tradeprofile">${link}${mine}</div>`;
+}
 function renderTrade() {
   const t = S.trade;
   if (!t || t.id !== S.tradeId) { patch($('#view-trade'), '<p class="empty">Carregando…</p>'); return; }
@@ -2944,6 +2970,7 @@ function renderTrade() {
     <a class="back" href="#/negociacoes">← Negociações</a>
     <div class="tradetitle">${avatar(t.other)}<div><h2>Negociação com ${esc(t.other.name || who)}</h2>
       <a class="muted" href="/@${esc(t.other.handle)}">${who}</a></div><span class="spacer"></span>${tradeChip(t)}</div>
+    ${tradeProfile(t, who)}
     <div class="stats tradestats">
       <div class="stat"><small>Você recebe</small><b class="num">${money(t.receive.usd)}</b><span class="breakdown">${t.receive.n} ${t.receive.n === 1 ? 'carta' : 'cartas'}</span></div>
       <div class="stat"><small>Você entrega</small><b class="num">${money(t.give.usd)}</b><span class="breakdown">${t.give.n} ${t.give.n === 1 ? 'carta' : 'cartas'}</span></div>
@@ -3009,7 +3036,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas de uma coleção (a
   };
   try { await load(); draw(); }
   catch (e) {
-    $('#pick-list').innerHTML = `<li class="muted">${esc(e.message)} Enquanto isso, ${who} pode oferecer cartas dela nesta negociação.</li>`;
+    $('#pick-list').innerHTML = `<li class="muted">${esc(e.message)} Enquanto isso, ${who} pode oferecer cartas nesta negociação.</li>`;
     return;
   }
   $('#pick-q').oninput = draw;
@@ -3019,7 +3046,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas de uma coleção (a
     const o = col.owned[+b.dataset.add];
     b.disabled = true;
     try {
-      await api('/api/trades/items', json({ owner, card: o.card, foil: o.foil, lang: o.lang, partner: t.other.id }));
+      if (!await tradeAdd({ owner, card: o.card, foil: o.foil, lang: o.lang, partner: t.other.id }, t.other.handle)) { b.disabled = false; return; }
       await load(); draw();
       refresh(true);
     } catch (e) { $('#pick-error').textContent = e.message; $('#pick-error').hidden = false; b.disabled = false; }

@@ -92,7 +92,7 @@ def test_only_the_admin_invited_and_allowed_emails_get_in(settings, monkeypatch)
         r = login(client, google, "estranho@teste.dev")
         assert r.status_code == 403 and "não tem acesso" in r.json()["detail"]
         login(client, google, "dono@teste.dev")
-        assert client.post("/api/shares", json={"email": "amigo@teste.dev"}).json() == {"mine": ["amigo@teste.dev"]}
+        assert client.post("/api/shares", json={"email": "amigo@teste.dev"}).json() == {"mine": [{"email": "amigo@teste.dev"}]}
         assert client.post("/api/shares", json={"email": "não é e-mail"}).status_code == 400
         other = TestClient(client.app)
         assert login(other, google, "amigo@teste.dev").json()["status"] == "done"  # convidado entra
@@ -118,7 +118,8 @@ def test_each_one_sees_and_edits_only_their_own_and_shares_are_read_only(setting
         view = {"X-Cardline-Owner": str(boss.id)}
         assert friend.get("/api/runs", headers=view).status_code == 403  # ainda não compartilhou
         owner.post("/api/shares", json={"email": "amigo@teste.dev"})
-        assert friend.get("/api/auth/me").json()["shared_with_me"][0]["email"] == "dono@teste.dev"
+        with_me = friend.get("/api/auth/me").json()["shared_with_me"]
+        assert [p["handle"] for p in with_me] == [boss.handle] and "email" not in with_me[0]  # o e-mail não vai
         assert [r["id"] for r in friend.get("/api/runs", headers=view).json()] == [mine]  # vê a do dono
         assert friend.get(f"/api/runs/{mine}", headers=view).status_code == 200
         assert friend.get(f"/runs/{mine}/overlay.mp4").content == b"video"

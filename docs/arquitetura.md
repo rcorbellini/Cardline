@@ -53,7 +53,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 18)
+## O banco (SQLite, `data/cardline.db`, esquema 19)
 
 | Tabela | Guarda |
 |---|---|
@@ -66,7 +66,7 @@ vídeo pronto, e onde cada coisa mora.
 | `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
 | `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |
 | `posts`, `post_stats`, `scheduled_posts` | vídeos nas redes, os números lidos a cada vez e o que está programado |
-| `users`, `sessions`, `shares` | contas (plano, `@nome`, público/privado, `prefs`), sessões (só o hash do cookie) e compartilhamentos por e-mail |
+| `users`, `sessions`, `shares` | contas (plano, `@nome`, público/privado, `prefs`), sessões (só o hash do cookie) e compartilhamentos por e-mail (ou pela conta, quando vêm de uma negociação: `user_id`) |
 | `jobs` | atualizações disparadas na página (preços, números das redes, sincronização de sets, com fila) |
 | `partner_runs` | pipelines criadas no Admin com um vídeo liberado para os parceiros |
 

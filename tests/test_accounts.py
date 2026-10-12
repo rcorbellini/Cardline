@@ -75,5 +75,5 @@ def test_deleting_the_account_takes_everything_of_it_and_nothing_of_the_others(s
     assert (pipeline.run_folder(settings, theirs) / "overlay.mp4").exists()
     assert con.execute("SELECT COUNT(*) FROM collection WHERE user_id = ?", (boss.id,)).fetchone()[0] == 1
     assert con.execute("SELECT COUNT(*) FROM partner_runs").fetchone()[0] == 1
-    assert auth.shares(con, boss.id) == ["amigo@teste.dev"]
+    assert auth.shares(con, boss.id) == [{"email": "amigo@teste.dev"}]
     assert (settings.data_dir / "youtube" / "client.json").exists()

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -204,6 +204,7 @@ CREATE TABLE IF NOT EXISTS shares (  -- quem pode ver os dados de quem (só ver)
     owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     email      TEXT NOT NULL,      -- o convidado (pode ainda não ter entrado)
     created_at TEXT NOT NULL,
+    user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,  -- veio de uma negociação: a conta (o e-mail não aparece)
     PRIMARY KEY (owner_id, email)
 );
 
@@ -341,6 +342,7 @@ MIGRATIONS = {
     16: lambda con: _add_column(con, "users", "prefs", "TEXT"),  # a nova pipeline começa com as opções da última
     17: lambda con: _collection_edits(con),
     18: lambda con: _add_column(con, "collection", "trade_id", "INTEGER"),  # as tabelas da negociação nascem pelo SCHEMA
+    19: lambda con: _add_column(con, "shares", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

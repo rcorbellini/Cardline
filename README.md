@@ -243,10 +243,16 @@ TCGplayer**. Depois de clicar, o botão vira **✓ Na negociação**, com o link
 par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas, com "sua vez" quando falta o
 seu aceite, e o perfil da outra pessoa mostra a negociação aberta com ela.
 
+Para negociar, cada um precisa poder ver a coleção do outro. Se o seu perfil é privado, a primeira carta que você põe
+numa negociação pede a confirmação para compartilhar a sua conta com a outra pessoa (só para ver). Esse
+compartilhamento aparece no menu da sua foto como "pela negociação", com o nome dela e sem o e-mail, e sai dali com
+**Remover**.
+
 Na negociação:
 
 - **Você recebe** e **Você entrega** mostram as cartas, quem pôs cada uma (interesse ou oferta) e o preço de hoje,
   com os totais e a diferença;
+- **Ver a coleção de @nome** abre a coleção da outra pessoa, para conferir as cartas dela antes de pedir;
 - **+ Pedir cartas** escolhe na coleção do outro (se você pode vê-la) e **+ Oferecer cartas**, na sua;
 - quem pôs a carta pode **Tirar**; o dono da carta pode marcar **Não negocio** (ela fica riscada, fora da troca);
 - **Aceitar a troca**: ela só sai com o aceite dos dois, e qualquer mudança nas cartas pede o aceite de novo;
@@ -499,7 +505,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/auth/google` | entrar pelo botão (no endereço público): vai para a escolha da conta no Google, que volta para `/api/auth/google/callback` e abre a sessão |
 | POST | `/api/auth/start`, `/api/auth/poll` | entrar pelo código: pede o código para google.com/device; `{"id": "…"}` pergunta se já foi digitado e, quando foi, abre a sessão |
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
-| GET / POST / DELETE | `/api/shares`, `/api/shares/{email}` | com quem você compartilha (`{"email": "…"}` adiciona) e quem compartilha com você |
+| GET / POST / DELETE | `/api/shares`, `/api/shares/{email}`, `/api/shares/user/{id}` | com quem você compartilha (`{"email": "…"}` adiciona; o que veio de uma negociação vem como `{"user": {…}}`, sem o e-mail, e sai por `user/{id}`) e quem compartilha com você |
 | GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
 | PATCH | `/api/profile` | `{"handle": "rafael", "public": true}`: o endereço do perfil e se ele é público |
 | DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
@@ -512,7 +518,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
-| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta |
+| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
