@@ -101,6 +101,22 @@ problema jurídico.
   - as opções da última pipeline (moeda, chaves, logo, cores) ficam na conta (`users.prefs`), para valerem em
     qualquer aparelho.
 
+## Coleção e negociação
+
+- **A coleção é editável pelo dono** (pedido do dono, 12/10/2026): adicionar, remover, marcar foil ou não, trocar o
+  idioma ou a carta. Mexer numa cópia de pipeline muda só a coleção, nunca o vídeo, e reprocessar a pipeline não
+  desfaz (`collection_out`, `edited_at`).
+- **Negociação entre duas contas** (pedido do dono, 12/10/2026), em `trades.py`:
+  - quem vê a coleção de outra pessoa (perfil público ou compartilhado) diz "Tenho interesse" numa carta;
+  - há uma negociação aberta por par de contas: tudo o que um pede ao outro cai nela, dos dois lados;
+  - cada um também oferece cartas suas (decisão nossa: é o jeito de negociar com quem tem o perfil privado);
+  - quem pôs a carta tira; o dono da carta diz que não negocia (ela fica visível, riscada);
+  - a troca só sai com o aceite dos dois na mesma versão dos itens: qualquer mudança pede o aceite de novo;
+  - qualquer um encerra, e o próximo interesse abre outra negociação;
+  - concluída, cada carta sai da coleção de quem entrega e entra na de quem recebe, pelo preço de mercado do dia (o
+    preço da abertura continua com a pipeline de quem abriu). A entrega física é entre as duas pessoas;
+  - a outra pessoa vê nome, foto, `@nome` e as cartas da negociação, nunca o e-mail.
+
 ## O vídeo
 
 - **A capa** mostra o booster e o valor pago. A palavra "BOOSTER" saiu da caixa do valor, que ficou menor (pedido

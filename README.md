@@ -69,7 +69,7 @@ A página fica em `cardline/web/` (HTML, CSS e JavaScript puros, sem build) e é
 `cardline/server.py` (FastAPI). O mesmo servidor expõe a API, recebe os uploads e roda as pipelines em fila,
 uma por vez, cada uma num processo próprio.
 
-A página tem quatro abas: **Resumo** (onde ela abre), **Coleção**, **Pipelines** e **Sets**. No topo ficam sempre o
+A página tem cinco abas: **Resumo** (onde ela abre), **Coleção**, **Pipelines**, **Sets** e **Negociações**. No topo ficam sempre o
 seletor US$/R$ (pela cotação do dia), o tema claro/escuro, o botão **+ Nova pipeline** e a sua conta (veja
 [Contas](#contas-entrar-com-o-google-e-compartilhar)). As capturas abaixo são do booster de exemplo.
 
@@ -234,6 +234,25 @@ preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. Cada it
 (preço × quantidade) e o resultado sobre o pago; a quantidade (só os fechados) muda no − / +. Um booster aberto
 numa pipeline sai do estoque, mas continua registrado nela. Os preços dos lacrados são
 atualizados junto com os das cartas (**↻ Atualizar preços**), e o Resumo tem um painel próprio para eles.
+
+### Negociações
+
+Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), o detalhe de cada carta tem
+**Tenho interesse**. Isso abre uma negociação entre vocês dois, ou põe a carta na que já está aberta: há uma por
+par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas, com "sua vez" quando falta o
+seu aceite, e o perfil da outra pessoa mostra a negociação aberta com ela.
+
+Na negociação:
+
+- **Você recebe** e **Você entrega** mostram as cartas, quem pôs cada uma (interesse ou oferta) e o preço de hoje,
+  com os totais e a diferença;
+- **+ Pedir cartas** escolhe na coleção do outro (se você pode vê-la) e **+ Oferecer cartas**, na sua;
+- quem pôs a carta pode **Tirar**; o dono da carta pode marcar **Não negocio** (ela fica riscada, fora da troca);
+- **Aceitar a troca**: ela só sai com o aceite dos dois, e qualquer mudança nas cartas pede o aceite de novo;
+- **Encerrar negociação**, por qualquer um, termina sem troca.
+
+Com os dois aceites, as cartas mudam de coleção na hora: saem de quem entrega e entram na de quem recebe, pelo preço
+de mercado do dia ("Recebida na negociação com @nome" no detalhe da carta). A entrega das cartas é entre vocês.
 
 ### Jogos: Lorcana, Magic e Pokémon
 
@@ -491,6 +510,10 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "qty": 2}`: cópias avulsas, pelo preço de hoje |
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
+| GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
+| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta |
+| PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
+| POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
 | POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo, ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |

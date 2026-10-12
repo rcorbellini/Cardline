@@ -18,6 +18,8 @@ Os testes não rodam o JavaScript da página.
   na página. O próprio perfil é a página completa; o de outra pessoa é só leitura.
 - **As rotas ficam no hash**, e `currentView()` decide a tela:
   - `#/resumo`, `#/colecao`, `#/pipelines`, `#/pipelines/ID`, `#/nova`, `#/sets`, `#/admin`;
+  - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o
+    link leva para o seu);
   - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização.
 - **Polling:** `refresh()` busca as pipelines (a cada 1,5 s com algo rodando, senão a cada 8 s), e `renderAll()`
   redesenha.
@@ -30,7 +32,8 @@ Os testes não rodam o JavaScript da página.
 - `esc(texto)` escapa HTML. **Sempre** escape o que vem do banco ou de quem usa antes de pôr num template.
 - `patch(el, html)` só reescreve o elemento quando o HTML mudou. Isso não reinicia vídeo, foco nem `<details>`
   aberto, e é o que deixa o polling invisível.
-- `api(caminho, opts)` faz o `fetch`. Ele lança `Error` com a mensagem do servidor (`e.message`, e `e.detail`
+- `api(caminho, opts)` faz o `fetch`. As rotas de `OWN` (conta, compartilhamentos e negociações) nunca levam o
+  `X-Cardline-Owner`: são sempre de quem entrou, mesmo vendo o perfil de outra pessoa. Ele lança `Error` com a mensagem do servidor (`e.message`, e `e.detail`
   quando ela vem como objeto); com 401, mostra a entrada.
 - `json(corpo, 'PATCH')` monta as opções do `fetch` para mandar JSON.
 - `money(usd)` formata o valor na moeda escolhida no topo; `sym('BRL')` dá `R$`; `nf` formata número.

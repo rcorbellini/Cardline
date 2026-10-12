@@ -53,7 +53,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 17)
+## O banco (SQLite, `data/cardline.db`, esquema 18)
 
 | Tabela | Guarda |
 |---|---|
@@ -62,6 +62,7 @@ vídeo pronto, e onde cada coisa mora.
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
 | `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura; a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`) |
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
+| `trades`, `trade_items` | negociações entre duas contas (uma aberta por par; o aceite de cada um guarda a versão dos itens) e as cópias que entraram nelas |
 | `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
 | `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |
 | `posts`, `post_stats`, `scheduled_posts` | vídeos nas redes, os números lidos a cada vez e o que está programado |
@@ -81,7 +82,8 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
     - Arquivos com dono, e a raiz (que redireciona por usuário): `private`.
     - Catálogo público (`/img`, `/set-icons`, `/vozes`): cache livre.
     - Página: `no-cache`.
-  - `AuthGate`: toda a `/api` exige sessão, menos `/api/auth/*` e `/api/profiles/*`.
+  - `AuthGate`: toda a `/api` exige sessão, menos `/api/auth/*` e `/api/profiles/*`. As negociações
+    (`/api/trades`) são sempre em nome de quem entrou: a página nunca manda o `X-Cardline-Owner` para elas.
     - O cabeçalho `X-Cardline-Owner` mostra os dados de outra conta, só com `GET`, se ela for pública ou tiver
       compartilhado.
     - Sem sessão, só as rotas de `PUBLIC_READ` de um perfil público.

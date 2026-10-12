@@ -786,3 +786,48 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .pickinfo > * { overflow: hidden; text-overflow: ellipsis; }
 .swapcard summary { cursor: pointer; font-size: 13px; color: var(--accent); font-weight: 600; }
 .swapcard[open] summary { margin-bottom: 8px; }
+
+/* negociação entre duas contas */
+.tradeintro { margin: 0 0 12px; font-size: 14px; }
+.tradecard .tradehead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tradecard .who { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.tradecard .who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tradechips { display: flex; align-items: center; gap: 6px; flex: none; }
+.tradechips .badge { white-space: nowrap; }
+.tradecard .tradesum { margin: 0 0 4px; font-size: 14px; }
+.tradecard p.small { margin: 0; }
+.tradetitle { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; min-width: 0; }
+.tradetitle > div { display: grid; min-width: 0; }
+.tradetitle h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.tradetitle .spacer { flex: 1; }
+.tradestats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .tradestats { gap: 8px; }
+  .tradestats .stat { padding: 10px; }
+  .tradestats .stat small { font-size: 10px; letter-spacing: .03em; }
+  .tradestats .stat b { font-size: 16px; }
+}
+.tradeitem .origin { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--muted); }
+.tradecols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 8px 0 14px; }
+@media (max-width: 760px) { .tradecols { grid-template-columns: minmax(0, 1fr); } }
+.tradeside { padding: 14px 16px; min-width: 0; }
+.tradeside .sectionhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.tradeside h3 { margin: 0; font-size: 16px; }
+.tradeitems { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tradeitem { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px;
+  border-radius: 10px; background: var(--panel-2); }
+.tradeitem img { width: 52px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 5px; display: block; }
+.tradeitem .info { min-width: 0; display: grid; gap: 2px; font-size: 14px; }
+.tradeitem .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin-top: 2px; }
+.tradeitem .price { font-weight: 700; }
+.tradeitem .copyactions { margin-top: 4px; }
+.tradeitem.out .price { text-decoration: line-through; color: var(--muted); }
+.tradeitem.out img { opacity: .5; }
+.tradeagree { padding: 6px 16px 16px; margin-bottom: 40px; }
+.tradeagree .steps { padding: 4px 0; }
+.tradeagree .tradestate { font-weight: 650; margin: 8px 0 12px; }
+.tradeagree p.small { margin: 10px 0 0; }
+.tradenote { font-size: 13px; font-weight: 600; }
+.tradehint { align-self: center; }
+.viewbanner .vbtrade:empty { display: none; }
+.pickcards button:disabled { opacity: .55; cursor: default; border-color: var(--line); }

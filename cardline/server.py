@@ -35,7 +35,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, plans, rarity, sealed, social, youtube
-from . import collection as col_mod, packs as packs_mod
+from . import collection as col_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
 from .config import Settings
@@ -243,6 +243,22 @@ class CopyPatch(BaseModel):
     card: str | None = None
     foil: bool | None = None
     lang: str | None = None  # "en" volta para o inglês
+
+
+class TradeItemBody(BaseModel):
+    owner: int            # de quem é a carta: do outro (interesse) ou sua (oferta)
+    card: str
+    foil: bool = False
+    lang: str | None = None
+    partner: int | None = None  # na oferta: com quem negociar
+
+
+class TradeItemPatch(BaseModel):
+    refused: bool
+
+
+class AgreeBody(BaseModel):
+    version: str  # a versão dos itens que estava na tela
 
 
 class SealedPatch(BaseModel):
@@ -827,6 +843,11 @@ def create_app(settings: Settings) -> FastAPI:
         rows = c.execute("SELECT * FROM collection WHERE user_id = ? ORDER BY added_at, pack, slot", (owner(),)).fetchall()
         card_rows = {r["id"]: r for r in c.execute(
             "SELECT * FROM cards WHERE id IN (SELECT card_id FROM collection WHERE user_id = ?)", (owner(),))}
+        me_id = viewer().user.id
+        in_trade = {r[0]: r[1] for r in c.execute(  # só as negociações de quem olha (nunca as do dono com outra pessoa)
+            "SELECT i.collection_id, t.id FROM trade_items i JOIN trades t ON t.id = i.trade_id WHERE t.status = 'open'"
+            " AND ? IN (t.user_a, t.user_b) AND i.collection_id IS NOT NULL", (me_id,))} if me_id else {}
+        mine = {r[0] for r in c.execute("SELECT id FROM trades WHERE ? IN (user_a, user_b)", (me_id,))} if me_id else set()
         owned: dict = {}
         for r in rows:
             key = (r["card_id"], bool(r["foil"]), r["lang"])
@@ -835,8 +856,100 @@ def create_app(settings: Settings) -> FastAPI:
             entry["qty"] += 1
             entry["copies"].append({"id": r["id"], "run": r["run_id"], "pack": r["pack"], "slot": r["slot"],
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
-                                    "edited": r["edited_at"]})
+                                    "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
+                                    "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None})
         return {"cards": {cid: card_json(r) for cid, r in card_rows.items()}, "owned": list(owned.values())}
+
+    # --- negociação de cartas entre duas contas (trades.py); sempre em nome de quem entrou ---
+
+    def trade_error(e: Exception) -> HTTPException:
+        code = {LookupError: 404, PermissionError: 403, trades.Conflict: 409}.get(type(e), 400)
+        return HTTPException(code, str(e))
+
+    def person(c, user_id: int) -> dict:
+        u = auth.get_user(c, user_id)  # o nome e o endereço, nunca o e-mail
+        return {"id": user_id, "handle": u.handle, "name": u.name, "picture": u.picture} if u else {"id": user_id}
+
+    def trade_json(c, t, detail: bool = False) -> dict:
+        uid = viewer().user.id
+        them = trades.other(t, uid)
+        its = trades.items(c, t["id"])
+        cards = {r["id"]: r for r in c.execute(
+            f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(its))})", [i["card"] for i in its])} if its else {}
+        for i in its:
+            i["price"] = db.price_usd(cards[i["card"]], i["foil"]) if i["card"] in cards else None
+        live = [i for i in its if trades.active(i) or t["status"] == "done" and not i["refused"]]
+        version = trades.version(c, t["id"])
+        mine, theirs = (t["agreed_a"], t["agreed_b"]) if t["user_a"] == uid else (t["agreed_b"], t["agreed_a"])
+        out = {
+            "id": t["id"], "status": t["status"], "other": person(c, them), "created_at": t["created_at"],
+            "updated_at": t["updated_at"], "closed_at": t["closed_at"], "closed_by_me": t["closed_by"] == uid,
+            "version": version, "agreed": {"me": mine == version, "other": theirs == version},
+            "receive": {"n": sum(i["owner"] == them for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == them)},
+            "give": {"n": sum(i["owner"] == uid for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == uid)},
+            "cards": [i["card"] for i in its if i["owner"] == them][:6],  # as miniaturas da lista
+        }
+        out["waiting"] = (None if t["status"] != "open" else "me" if not out["agreed"]["me"]
+                          else "other" if not out["agreed"]["other"] else None)
+        if detail or out["cards"]:
+            out["card_info"] = {cid: card_json(r) for cid, r in cards.items()}
+        if detail:
+            out["items"] = its
+        return out
+
+    @app.get("/api/trades")
+    def trade_list():
+        c = con()
+        return [trade_json(c, t) for t in trades.of(c, me())]
+
+    @app.get("/api/trades/{trade_id}")
+    def trade_detail(trade_id: int):
+        c = con()
+        try:
+            return trade_json(c, trades.get(c, me(), trade_id), detail=True)
+        except LookupError as e:
+            raise trade_error(e) from e
+
+    @app.post("/api/trades/items", status_code=201)
+    def trade_add(body: TradeItemBody):
+        c = con()
+        try:
+            trade_id, item_id = trades.add_item(c, me(), body.owner, body.card, body.foil, body.lang, body.partner)
+        except (LookupError, PermissionError, ValueError, trades.Conflict) as e:
+            raise trade_error(e) from e
+        return {"trade": trade_id, "item": item_id}
+
+    @app.delete("/api/trades/{trade_id}/items/{item_id}")
+    def trade_remove(trade_id: int, item_id: int):
+        try:
+            trades.remove_item(con(), me(), trade_id, item_id)
+        except (LookupError, PermissionError, trades.Conflict) as e:
+            raise trade_error(e) from e
+        return {"ok": True}
+
+    @app.patch("/api/trades/{trade_id}/items/{item_id}")
+    def trade_refuse_item(trade_id: int, item_id: int, body: TradeItemPatch):
+        try:
+            trades.set_refused(con(), me(), trade_id, item_id, body.refused)
+        except (LookupError, PermissionError, trades.Conflict) as e:
+            raise trade_error(e) from e
+        return {"ok": True}
+
+    @app.post("/api/trades/{trade_id}/agree")
+    def trade_agree(trade_id: int, body: AgreeBody):
+        try:
+            done = trades.agree(con(), me(), trade_id, body.version)
+        except (LookupError, ValueError, trades.Conflict) as e:
+            raise trade_error(e) from e
+        return {"done": done}
+
+    @app.post("/api/trades/{trade_id}/refuse")
+    def trade_refuse(trade_id: int):
+        try:
+            trades.refuse(con(), me(), trade_id)
+        except (LookupError, trades.Conflict) as e:
+            raise trade_error(e) from e
+        return {"ok": True}
 
     @app.get("/api/cards")
     def cards_search(q: str = "", game: str = "lorcana", limit: int = Query(40, ge=1, le=100)):

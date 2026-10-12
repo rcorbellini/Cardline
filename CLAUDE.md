@@ -70,11 +70,13 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   - `catalog.py`, `lorcast.py`, `scryfall.py` e `tcgdex.py`: as cartas e o preço de mercado do TCGplayer;
   - `sealed.py`: os lacrados e o booster avulso, pelo tcgcsv;
   - `money.py`: a cotação do dólar, guardada por dia.
+- Coleção e negociação: `collection.py` (registrar as cartas de uma pipeline e as edições do dono na coleção) e
+  `trades.py` (a negociação entre duas contas, até os dois aceitarem).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;
   - `accounts.py`: excluir a conta;
   - `plans.py`: planos, limites do dia e a versão do termo.
-- Dados: `db.py` (esquema e migrações), `collection.py`, `jobs.py`, `games.py` (tudo o que muda por jogo),
+- Dados: `db.py` (esquema e migrações), `jobs.py`, `games.py` (tudo o que muda por jogo),
   `rarity.py`, `config.py` e `logo.py`.
 - Redes: `social.py`, `youtube.py` e `instagram.py`.
 - A página: `cardline/web/index.html`, `app.js` e `app.css`, sem build e sem framework (veja

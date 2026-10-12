@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -112,7 +112,8 @@ CREATE TABLE IF NOT EXISTS collection (
     user_id    INTEGER,                       -- dono (o da pipeline; à mão, quem adicionou)
     lang       TEXT,                          -- idioma da cópia (pt); vazio = inglês
     scan_uid   TEXT,                          -- a carta no scan.json da pipeline (reprocessar atualiza a cópia no lugar)
-    edited_at  TEXT                           -- acabamento ou idioma corrigido na coleção: reprocessar não desfaz
+    edited_at  TEXT,                          -- acabamento ou idioma corrigido na coleção: reprocessar não desfaz
+    trade_id   INTEGER                        -- recebida nesta negociação
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
 
@@ -124,6 +125,34 @@ CREATE TABLE IF NOT EXISTS collection_out (  -- cartas de uma pipeline que saír
     at       TEXT NOT NULL,
     PRIMARY KEY (run_id, scan_uid)
 );
+
+CREATE TABLE IF NOT EXISTS trades (  -- negociação de cartas entre duas contas: uma aberta por par
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_a     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,  -- quem abriu (o primeiro interesse ou oferta)
+    user_b     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status     TEXT NOT NULL DEFAULT 'open',  -- open | done | refused
+    agreed_a   TEXT,      -- a versão dos itens que A aceitou: qualquer mudança pede o aceite de novo
+    agreed_b   TEXT,
+    closed_by  INTEGER,   -- quem encerrou (recusada) ou deu o último aceite (concluída)
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    closed_at  TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS trades_open ON trades(MIN(user_a, user_b), MAX(user_a, user_b)) WHERE status = 'open';
+
+CREATE TABLE IF NOT EXISTS trade_items (  -- as cartas de uma negociação (cada item é uma cópia da coleção de alguém)
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    trade_id      INTEGER NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
+    collection_id INTEGER REFERENCES collection(id) ON DELETE SET NULL,  -- vazio: a cópia saiu da coleção do dono
+    owner_id      INTEGER NOT NULL,  -- quem entrega a carta
+    added_by      INTEGER NOT NULL,  -- o outro (interesse) ou o próprio dono (oferta)
+    card_id       TEXT NOT NULL,     -- a carta, o acabamento e o idioma: o histórico quando a cópia não existe mais
+    foil          INTEGER NOT NULL DEFAULT 0,
+    lang          TEXT,
+    refused       INTEGER NOT NULL DEFAULT 0,  -- o dono não negocia esta
+    added_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trade_items_trade ON trade_items(trade_id);
 
 CREATE TABLE IF NOT EXISTS posts (  -- o vídeo de uma abertura numa rede
     run_id       INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -311,6 +340,7 @@ MIGRATIONS = {
     15: lambda con: _add_column(con, "jobs", "params", "TEXT"),  # a fila das sincronizações de sets
     16: lambda con: _add_column(con, "users", "prefs", "TEXT"),  # a nova pipeline começa com as opções da última
     17: lambda con: _collection_edits(con),
+    18: lambda con: _add_column(con, "collection", "trade_id", "INTEGER"),  # as tabelas da negociação nascem pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

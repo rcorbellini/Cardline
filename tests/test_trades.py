@@ -1,0 +1,159 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import accounts, auth, collection, db, pipeline
+from cardline.collection import register, save_scan
+from cardline.config import Settings
+from cardline.server import create_app
+
+pytestmark = pytest.mark.contas  # cada conta entra com a própria sessão
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    return Settings(root=tmp_path, admin_email="dono@teste.dev")
+
+
+@pytest.fixture
+def people(settings):
+    """O dono (perfil público, com uma Elsa de abertura e uma avulsa), a amiga (perfil privado, com um Stitch) e uma
+    terceira conta."""
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    friend = auth.upsert_user(con, "amiga@teste.dev", "Amiga Souza")
+    third = auth.upsert_user(con, "outra@teste.dev", "Outra Lima")
+    auth.set_profile(con, boss.id, public=True)
+    with con:
+        con.executemany("INSERT INTO cards(id, set_code, number, name, rarity, usd, usd_foil) VALUES (?, '1', ?, ?, 'Rare', ?, ?)",
+                        [("crd_1", "1", "Elsa", 10.0, 30.0), ("crd_2", "2", "Stitch", 4.0, 9.0)])
+    video = settings.root / "abertura.mp4"
+    video.write_bytes(b"x")
+    run_id = pipeline.create_run(settings, video, user_id=boss.id)
+    scan = {"duration": 10.0, "sets": ["1"], "scanned_at": "2026-10-01T10:00:00-03:00", "cards": [
+        {"uid": "01", "card_id": "crd_1", "foil": False, "t": 1.0, "pack": 1, "slot": 1, "price_usd": 8.0}]}
+    save_scan(pipeline.run_folder(settings, run_id), scan)
+    register(con, run_id, scan)
+    collection.add_copies(con, boss.id, "crd_1", False, None, 1)
+    collection.add_copies(con, friend.id, "crd_2", False, None, 1)
+    return con, boss, friend, third, run_id, scan
+
+
+def owned(con, user_id) -> list[tuple]:
+    return sorted((r["card_id"], r["run_id"] is not None, r["trade_id"] is not None) for r in con.execute(
+        "SELECT * FROM collection WHERE user_id = ?", (user_id,)))
+
+
+def test_two_collectors_negotiate_until_both_agree_and_the_cards_change_hands(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    elsa = {"owner": boss.id, "card": "crd_1"}
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        # a amiga vê o perfil público do dono e tem interesse nas duas Elsas: as duas caem na mesma negociação
+        as_(friend)
+        first = client.post("/api/trades/items", json=elsa)
+        assert first.status_code == 201
+        trade = first.json()["trade"]
+        assert client.post("/api/trades/items", json=elsa).json()["trade"] == trade
+        assert client.post("/api/trades/items", json=elsa).status_code == 409  # não há uma terceira cópia
+        # a coleção de quem não compartilhou não abre para interesse, nem dá para oferecer a quem você não vê
+        assert client.post("/api/trades/items", json={"owner": third.id, "card": "crd_2"}).status_code == 403
+        assert client.post("/api/trades/items", json={"owner": friend.id, "card": "crd_2", "partner": third.id}).status_code == 403
+        # ela oferece o Stitch dela na mesma negociação
+        offer = client.post("/api/trades/items", json={"owner": friend.id, "card": "crd_2", "partner": boss.id})
+        assert offer.json()["trade"] == trade
+        # a coleção do dono, vista por ela, diz que as cópias estão na negociação dela
+        seen = client.get("/api/collection", headers={"X-Cardline-Owner": str(boss.id)}).json()
+        assert [c["trade"] for o in seen["owned"] for c in o["copies"]] == [trade, trade]
+
+        # o dono vê a negociação: recebe o Stitch, entrega as duas Elsas, e é a vez dele
+        as_(boss)
+        listed = client.get("/api/trades").json()
+        assert [(t["id"], t["waiting"], t["other"]["handle"]) for t in listed] == [(trade, "me", "amiga")]
+        assert "email" not in listed[0]["other"]
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert (detail["give"], detail["receive"]) == ({"n": 2, "usd": 20.0}, {"n": 1, "usd": 4.0})
+        avulsa = next(i for i in detail["items"] if i["owner"] == boss.id and i["copy"] != detail["items"][0]["copy"])
+        stitch = next(i for i in detail["items"] if i["owner"] == friend.id)
+        # ele não negocia a Elsa avulsa; não pode tirar a carta que ela ofereceu, e ela não decide pela carta dele
+        assert client.patch(f"/api/trades/{trade}/items/{avulsa['id']}", json={"refused": True}).status_code == 200
+        assert client.delete(f"/api/trades/{trade}/items/{stitch['id']}").status_code == 403
+        old = detail["version"]
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert detail["give"] == {"n": 1, "usd": 10.0} and detail["version"] != old
+
+        as_(friend)
+        assert client.patch(f"/api/trades/{trade}/items/{avulsa['id']}", json={"refused": False}).status_code == 403
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": False}
+        assert client.get(f"/api/trades/{trade}").json()["waiting"] == "other"
+
+        as_(third)  # para quem não está nela, a negociação não existe
+        assert client.get(f"/api/trades/{trade}").status_code == 404
+        assert client.post(f"/api/trades/{trade}/refuse").status_code == 404
+
+        as_(boss)
+        stale = client.post(f"/api/trades/{trade}/agree", json={"version": old})
+        assert stale.status_code == 409 and "mudou" in stale.json()["detail"]
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": True}
+
+    # a Elsa da abertura foi para a amiga, o Stitch para o dono; a avulsa recusada ficou
+    assert owned(con, boss.id) == [("crd_1", False, False), ("crd_2", False, True)]
+    assert owned(con, friend.id) == [("crd_1", False, True)]
+    assert con.execute("SELECT status FROM trades WHERE id = ?", (trade,)).fetchone()[0] == "done"
+    received = con.execute("SELECT price_usd FROM collection WHERE user_id = ?", (friend.id,)).fetchone()[0]
+    assert received == 10.0  # entra pelo preço de hoje
+    # reprocessar a abertura do dono não traz de volta a Elsa que foi trocada
+    register(con, run_id, scan)
+    assert owned(con, boss.id) == [("crd_1", False, False), ("crd_2", False, True)]
+    assert con.execute("SELECT reason FROM collection_out WHERE run_id = ?", (run_id,)).fetchone()[0] == "troca"
+
+
+def test_any_side_ends_the_negotiation_and_changes_ask_for_a_new_agreement(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        trade = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"}).json()["trade"]
+        version = client.get(f"/api/trades/{trade}").json()["version"]
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": version}).json() == {"done": False}
+
+        # o dono tira a cópia da coleção: ela fica indisponível e o aceite da amiga não vale mais
+        item = client.get(f"/api/trades/{trade}").json()["items"][0]
+        collection.remove_copy(con, boss.id, item["copy"])
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert detail["items"][0]["available"] is False and detail["agreed"]["me"] is False
+        nothing = client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]})
+        assert nothing.status_code == 400  # sem carta disponível, não há troca
+
+        assert client.post(f"/api/trades/{trade}/refuse").status_code == 200
+        assert client.get(f"/api/trades/{trade}").json()["status"] == "refused"
+        assert client.post(f"/api/trades/{trade}/refuse").status_code == 409
+        # o próximo interesse abre outra negociação
+        again = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"}).json()["trade"]
+        assert again != trade
+
+    # a conta excluída leva as negociações dela; a coleção do outro fica
+    accounts.delete(settings, con, friend.id)
+    assert con.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM trade_items").fetchone()[0] == 0
+    assert owned(con, boss.id) == [("crd_1", False, False)]  # a avulsa (a da abertura saiu antes)
+
+
+def test_old_database_gets_the_trades(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE collection (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, foil INTEGER,"
+                " run_id INTEGER, pack INTEGER, slot INTEGER, video_time REAL, price_usd REAL, added_at TEXT NOT NULL,"
+                " user_id INTEGER, lang TEXT, scan_uid TEXT, edited_at TEXT)")
+    old.execute("INSERT INTO collection(card_id, foil, added_at) VALUES ('crd_1', 0, '2026-10-01')")
+    old.execute("PRAGMA user_version = 17")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    assert con.execute("SELECT trade_id FROM collection").fetchone()[0] is None
+    assert con.execute("SELECT COUNT(*) FROM trades").fetchone()[0] == 0
