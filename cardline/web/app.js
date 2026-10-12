@@ -11,7 +11,9 @@ const patch = (el, html) => { if (el._html === html) return false; el.innerHTML 
 
 const S = { meta: null, col: { cards: {}, owned: [] }, runs: [], runsAll: [], run: null, runId: null, cur: 'USD', file: null,
             xhr: null, me: null, viewAs: null, game: 'lorcana' };
-const RO = () => !!S.viewAs;  // vendo a coleção de quem compartilhou com você: só visualização
+const RO = () => !!S.viewAs;  // vendo o perfil de outra pessoa (público ou compartilhado com você): só visualização
+const PROFILE = decodeURIComponent((location.pathname.match(/^\/@([^/]+)/) || [])[1] || '');  // cardline.com.br/@handle
+const profileUrl = h => `${location.host}/@${h}`;
 
 const OWN = /^\/api\/(auth|shares)\//;  // a conta e os compartilhamentos são sempre de quem entrou
 async function api(path, opts = {}) {
@@ -19,7 +21,7 @@ async function api(path, opts = {}) {
   const r = await fetch(path, opts);
   const body = await r.json().catch(() => null);
   if (!r.ok) {
-    if (r.status === 401 && !OWN.test(path)) showLogin();  // a sessão venceu ou foi encerrada em outra aba
+    if (r.status === 401 && !OWN.test(path) && !(PROFILE && !S.me)) showLogin();  // a sessão venceu ou foi encerrada em outra aba
     const d = body?.detail;
     const err = new Error(typeof d === 'string' ? d : d?.message || r.statusText);
     err.detail = d;
@@ -364,7 +366,8 @@ function renderJob() {
     ${j.log ? `<details class="log" open><summary>Log</summary><pre>${esc(j.log)}</pre></details>` : ''}`);
 }
 function renderRuns() {
-  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Lacrados'], ['atualizacao', 'Atualizações']];
+  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Lacrados'],
+    ...(RO() ? [] : [['atualizacao', 'Atualizações']])];  // as atualizações são do dono: quem visita não vê
   const head = `<div class="toolbar"><h2>Pipelines</h2>
     <div class="seg" role="group" aria-label="Tipo de pipeline">${filters.map(([k, label]) =>
       `<button data-runkind="${k}" aria-pressed="${runKind === k}">${label}</button>`).join('')}</div>
@@ -375,7 +378,8 @@ function renderRuns() {
     .sort((a, b) => b.t - a.t);  // pipelines e atualizações juntas, da mais nova
   if (!list.length) {
     patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? 'Nenhuma atualização ainda: use ↻ Atualizar preços no Resumo ou Sincronizar em Sets.'
-      : S.runs.length ? 'Nenhuma pipeline deste tipo.' : `Nenhuma pipeline de ${esc(G().short)} ainda. Envie um vídeo em <a href="#/nova">Nova pipeline</a>.`}</p>`);
+      : S.runs.length ? 'Nenhuma pipeline deste tipo.' : RO() ? `Nenhuma pipeline de ${esc(G().short)}.`
+      : `Nenhuma pipeline de ${esc(G().short)} ainda. Envie um vídeo em <a href="#/nova">Nova pipeline</a>.`}</p>`);
     return;
   }
   patch($('#view-pipelines'), head + '<div class="runs">' + list.map(({ r, j }) => j ? jobCard(j) : `
@@ -1606,7 +1610,7 @@ async function loadSets() {
   const game = S.game;
   try { S.sets = await api(`/api/sets?game=${game}`); S.setsGame = game; } catch (e) { console.warn(e); }
   renderSets();
-  pollSync();
+  if (!RO()) pollSync();
 }
 function renderSets() {
   const lorcana = S.game === 'lorcana';
@@ -2317,7 +2321,7 @@ async function loginPoll() {
   try {
     const st = await api('/api/auth/poll', json({ id: l.id }));
     if (login.info !== l) return;  // cancelou enquanto esperava
-    if (st.status === 'done') { l.done = true; renderLogin(); store.set('viewAs', null); location.reload(); return; }
+    if (st.status === 'done') { l.done = true; renderLogin(); location.reload(); return; }
   } catch (e) {
     if (login.info === l) { login.info = null; login.error = e.message; renderLogin(); }
     return;
@@ -2332,23 +2336,45 @@ $('#login').addEventListener('click', async ev => {
   if (b.dataset.login === 'copy' && await copyText(login.info.user_code)) b.textContent = 'Copiado';
 });
 
-const userName = u => u.name || u.email;
+const userName = u => u.name || u.email || (u.handle ? `@${u.handle}` : '?');  // de perfil alheio, nunca o e-mail
 function avatar(u, cls = '') {  // a foto da conta do Google, ou a inicial
   return u.picture ? `<img class="avatar ${cls}" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`
     : `<span class="avatar ${cls}" aria-hidden="true">${esc(userName(u)[0].toUpperCase())}</span>`;
 }
 function applyAccount() {
-  const u = S.me.user, v = S.viewAs;
+  const u = S.me?.user, v = S.viewAs;
   document.body.classList.toggle('readonly', RO());
-  document.body.classList.toggle('admin', S.me.admin && !RO());
+  document.body.classList.toggle('admin', !!S.me?.admin && !RO());
   const btn = $('#account');
-  btn.hidden = false;
-  btn.innerHTML = avatar(u);
-  btn.title = `${userName(u)}: conta e compartilhamento`;
-  btn.setAttribute('aria-label', `Conta de ${userName(u)}`);
+  btn.hidden = !u;
+  $('#signin').hidden = !!u;
+  if (u) {
+    btn.innerHTML = avatar(u);
+    btn.title = `${userName(u)}: perfil, compartilhamento e conta`;
+    btn.setAttribute('aria-label', `Conta de ${userName(u)}`);
+  }
   $('#viewbanner').hidden = !v;
-  $('#viewbanner').innerHTML = v ? `${avatar(v, 'small')}<span class="vbtext">Você está vendo a coleção de <b>${esc(userName(v))}</b>: só visualização.</span>
-    <button class="linkbtn" data-view-as="">Voltar para a minha</button>` : '';
+  $('#viewbanner').innerHTML = v ? `${avatar(v, 'small')}<span class="vbtext">Perfil de <b>${esc(v.name || '@' + v.handle)}</b>
+      <span class="muted">@${esc(v.handle)}</span>: só visualização.</span>
+    <a class="linkbtn" href="/">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
+}
+$('#signin').onclick = () => { if (PROFILE) store.set('return', `/@${PROFILE}`); };  // depois de entrar, volta para o perfil
+function showNotice(html) {  // perfil privado ou inexistente: a página vira um aviso, no lugar da entrada
+  S.loggedOut = true;
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+  patch($('#login-body'), html);
+}
+function showPrivate(prof, who) {
+  const email = who?.user?.email;
+  showNotice(`<h2 class="noticetitle">Perfil privado</h2>
+    <p>O perfil <b>@${esc(prof.handle)}</b> é privado. Para ver a coleção e as pipelines, peça para o dono
+      <b>tornar o perfil público</b> ou <b>compartilhar com você</b>${email ? ` (com o e-mail ${esc(email)})` : ''}: as duas opções
+      ficam no menu da foto do perfil, no canto de cima da página.</p>
+    ${who?.user ? '<a class="btn" href="/">Ir para a minha coleção</a>'
+      : `<p class="muted small">Se ele já compartilhou com você, entre com a sua conta do Google.</p>
+         <a class="btn googlebtn" href="/" data-return="/@${esc(prof.handle)}">${GOOGLE_G}Entrar</a>`}`);
+  $('#login-body [data-return]')?.addEventListener('click', ev => store.set('return', ev.currentTarget.dataset.return));
 }
 function renderShares() {
   const mine = S.me.my_shares;
@@ -2357,20 +2383,28 @@ function renderShares() {
     : '<li class="muted">Você ainda não compartilhou com ninguém.</li>');
 }
 function openAccount() {
-  const u = S.me.user, others = S.me.shared_with_me, viewing = S.viewAs?.id ?? null;
+  const u = S.me.user, others = S.me.shared_with_me;
   $('#dlgbody').innerHTML = `<div class="editcard account">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <div class="accthead">${avatar(u, 'big')}<div><b>${esc(userName(u))}</b>${u.name ? `<span class="muted">${esc(u.email)}</span>` : ''}
       ${S.me.admin ? '<span class="muted small">administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines</span>'
         : `<span class="muted small">${esc(planText())}</span>`}</div></div>
-    ${others.length ? `<section><h3>Ver a coleção de</h3><div class="viewlist" role="group" aria-label="De quem é a coleção mostrada">
-      <button type="button" data-view-as="" aria-pressed="${viewing == null}">${avatar(u, 'small')}<span><b>Minha coleção</b></span></button>
-      ${others.map(o => `<button type="button" data-view-as="${o.id}" aria-pressed="${viewing === o.id}">${avatar(o, 'small')}
-        <span><b>${esc(userName(o))}</b><small class="muted">${o.name ? `${esc(o.email)} · ` : ''}só visualização</small></span></button>`).join('')}
+    <section><h3>Meu perfil</h3>
+      <div class="profileurl"><a href="/@${esc(u.handle)}" id="profile-link" target="_blank" rel="noopener">${esc(profileUrl(u.handle))}</a>
+        <button type="button" class="btn ghost small" id="profile-copy">Copiar</button>
+        <button type="button" class="linkbtn" id="profile-edit">Mudar o endereço</button></div>
+      <form class="shareform" id="handle-form" hidden><span class="handleat">@</span><input id="handle-input" value="${esc(u.handle)}"
+          autocomplete="off" spellcheck="false" aria-label="Endereço do perfil"><button class="btn small">Salvar</button></form>
+      <label class="switchrow"><span><b>Perfil público</b><small id="public-label"></small></span>
+        <input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}></label>
+      <p class="error" id="profile-error" hidden></p></section>
+    ${others.length ? `<section><h3>Compartilhados com você</h3><div class="viewlist">
+      ${others.map(o => `<a class="viewitem" href="/@${esc(o.handle)}">${avatar(o, 'small')}
+        <span><b>${esc(userName(o))}</b><small class="muted">@${esc(o.handle)} · só visualização</small></span></a>`).join('')}
     </div></section>` : ''}
-    <section><h3>Compartilhar a minha coleção</h3>
-      <p class="muted">Quem você adicionar entra com a conta do Google e vê as suas pipelines, a coleção, os lacrados e o
-        Resumo, sem poder mudar nada.</p>
+    <section><h3>Compartilhar com um e-mail</h3>
+      <p class="muted">Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê as suas pipelines,
+        a coleção, os lacrados e o Resumo pelo seu endereço, sem poder mudar nada.</p>
       <form class="shareform" id="share-form"><input type="email" id="share-email" placeholder="e-mail da conta do Google"
           autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn small" id="share-add">Compartilhar</button></form>
       <p class="error" id="share-error" hidden></p>
@@ -2394,21 +2428,34 @@ function openAccount() {
   };
   $('#logout').onclick = async () => {
     try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
-    store.set('viewAs', null);
-    location.reload();
+    location.href = '/';
+  };
+  const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
+  const publicLabel = () => { $('#public-label').textContent = $('#profile-public').checked
+    ? 'Qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines, sem nenhuma ação.'
+    : 'Privado: só você e quem você compartilhar por e-mail. Quem abrir o link vê como pedir acesso.'; };
+  publicLabel();
+  $('#profile-public').onchange = async ev => {
+    try { S.me.user.public = (await api('/api/profile', json({ public: ev.target.checked }, 'PATCH'))).public; perr(''); }
+    catch (e) { ev.target.checked = !ev.target.checked; perr(e.message); }
+    publicLabel();
+  };
+  $('#profile-copy').onclick = async ev => { if (await copyText(`https://${profileUrl(S.me.user.handle)}`)) ev.target.textContent = 'Copiado'; };
+  $('#profile-edit').onclick = () => { $('#handle-form').hidden = false; $('#handle-input').focus(); };
+  $('#handle-form').onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      S.me.user.handle = (await api('/api/profile', json({ handle: $('#handle-input').value }, 'PATCH'))).handle;
+      $('#profile-link').textContent = profileUrl(S.me.user.handle);
+      $('#profile-link').href = `/@${S.me.user.handle}`;
+      $('#handle-form').hidden = true;
+      perr('');
+    } catch (e) { perr(e.message); }
   };
 }
 $('#account').onclick = openAccount;
 document.addEventListener('click', async ev => {
-  const view = ev.target.closest('[data-view-as]'), un = ev.target.closest('[data-unshare]');
-  if (view) {  // trocar a coleção mostrada: recarrega tudo com o dono novo
-    const id = view.dataset.viewAs ? +view.dataset.viewAs : null;
-    if (id === (S.viewAs?.id ?? null)) { if ($('#dlg').open) $('#dlg').close(); return; }
-    store.set('viewAs', id);
-    const tab = { run: 'pipelines', job: 'pipelines', nova: 'pipelines' }[currentView()] || currentView();
-    history.replaceState(null, '', `#/${tab}`);  // a pipeline aberta não existe na outra coleção
-    location.reload();
-  }
+  const un = ev.target.closest('[data-unshare]');
   if (un) {
     try { S.me.my_shares = (await api(`/api/shares/${encodeURIComponent(un.dataset.unshare)}`, { method: 'DELETE' })).mine; renderShares(); }
     catch (e) { $('#share-error').textContent = e.message; $('#share-error').hidden = false; }
@@ -2492,7 +2539,7 @@ async function refresh(collectionToo = false) {
   try {
     S.runsAll = await api('/api/runs');
     S.runs = S.runsAll.filter(ofGame);  // as pipelines do jogo escolhido
-    S.jobs = await api('/api/jobs');
+    S.jobs = RO() ? [] : await api('/api/jobs');
     if (S.jobId) S.job = await api(`/api/jobs/${S.jobId}`);
     const now = new Set(S.runsAll.filter(active).map(r => r.id));
     const finished = [...prevActive].some(id => !now.has(id));
@@ -2515,11 +2562,20 @@ async function refresh(collectionToo = false) {
   if (problem) { login.error = problem; history.replaceState(null, '', location.pathname + location.hash); }
   let who;
   try { who = await api('/api/auth/me'); } catch (e) { login.error = e.message; showLogin(); return; }
-  if (!who.user) { showLogin(who); return; }
-  S.me = who;
-  const viewId = store.get('viewAs', null);  // a coleção que estava sendo vista, se ainda é compartilhada
-  S.viewAs = who.shared_with_me.find(u => u.id === viewId) || null;
-  if (viewId != null && !S.viewAs) store.set('viewAs', null);
+  if (PROFILE) {  // cardline.com.br/@handle: o perfil de alguém, só para ver
+    let prof;
+    try { prof = await api(`/api/profiles/${encodeURIComponent(PROFILE)}`); }
+    catch (e) { showNotice(`<h2 class="noticetitle">Perfil não encontrado</h2><p>${esc(e.message)}</p><a class="btn" href="/">Ir para o cardline</a>`); return; }
+    if (prof.own) { location.replace('/' + location.hash); return; }  // o próprio perfil: a página de sempre
+    if (!prof.can_view) { showPrivate(prof, who); return; }
+    S.me = who.user ? who : null;
+    S.viewAs = { id: prof.id, name: prof.name, picture: prof.picture, handle: prof.handle };
+  } else {
+    if (!who.user) { showLogin(who); return; }
+    S.me = who;
+    const back = store.get('return', null);  // entrou vindo de um perfil: volta para ele
+    if (back) { store.set('return', null); location.replace(back); return; }
+  }
   applyAccount();
   $('#app').hidden = false;
   S.meta = await api('/api/meta');
@@ -2535,5 +2591,10 @@ async function refresh(collectionToo = false) {
   buildEntries(); setupFilters();
   await route();
   await refresh();
+  if (RO() && !S.runs.length && !entries.length && S.runsAll.length) {  // perfil alheio: abre no jogo que o dono mais usa
+    const count = {};
+    for (const r of S.runsAll) count[r.game || 'lorcana'] = (count[r.game || 'lorcana'] || 0) + 1;
+    setGame(Object.keys(count).sort((a, b) => count[b] - count[a])[0]);
+  }
   if (currentView() === 'resumo') refreshSocialStats(1800);  // a lista de pipelines só chega agora
 })();

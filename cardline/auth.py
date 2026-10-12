@@ -17,8 +17,10 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import shutil
+import unicodedata
 import urllib.parse
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -42,6 +44,11 @@ class User:
     email: str
     name: str | None = None
     picture: str | None = None
+    handle: str | None = None  # cardline.com.br/@handle
+    public: bool = False  # perfil público: qualquer um com o link vê (só ver)
+
+
+ANONYMOUS = User(0, "")  # quem abriu um perfil público sem entrar
 
 
 @dataclass(frozen=True)
@@ -61,7 +68,64 @@ CURRENT: ContextVar[Viewer | None] = ContextVar("cardline_viewer", default=None)
 
 
 def _user(row) -> User:
-    return User(row["id"], row["email"], row["name"], row["picture"])
+    keys = row.keys()
+    return User(row["id"], row["email"], row["name"], row["picture"], row["handle"] if "handle" in keys else None,
+                bool(row["public"]) if "public" in keys else False)
+
+
+RESERVED = {"admin", "api", "app", "cardline", "suporte", "ajuda", "contato", "login", "entrar", "sair", "perfil",
+            "colecao", "pipelines", "sets", "resumo", "nova", "www", "root", "sistema"}
+HANDLE = re.compile(r"[a-z0-9][a-z0-9_-]{2,29}")
+
+
+def slug(text: str | None) -> str:
+    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+
+
+def make_handle(con, name: str | None) -> str:
+    """Um endereço livre a partir do primeiro nome ("Rafael Corbellini" → "rafael", "rafael2"...): nome curto leva o
+    segundo junto ("Jô Ângelo" → "jo-angelo"); sem nome, "colecionador"."""
+    parts = [p for p in (slug(w) for w in (name or "").split()) if p]
+    base = parts[0] if parts else ""
+    if len(base) < 3 and len(parts) > 1:
+        base = f"{parts[0]}-{parts[1]}"
+    base = base[:24].strip("-")
+    if len(base) < 3:
+        base = "colecionador"
+    candidate, n = base, 1
+    while candidate in RESERVED or con.execute("SELECT 1 FROM users WHERE handle = ? COLLATE NOCASE",
+                                               (candidate,)).fetchone():
+        n += 1
+        candidate = f"{base}{n}"
+    return candidate
+
+
+def set_profile(con, user_id: int, handle: str | None = None, public: bool | None = None) -> None:
+    """Muda o endereço (validado e livre) e/ou se o perfil é público."""
+    with con:
+        if handle is not None:
+            handle = handle.strip().lower().lstrip("@")
+            if not HANDLE.fullmatch(handle):
+                raise ValueError("Use de 3 a 30 letras minúsculas, números, - ou _, começando por letra ou número.")
+            if handle in RESERVED:
+                raise ValueError("Esse endereço é reservado; escolha outro.")
+            taken = con.execute("SELECT id FROM users WHERE handle = ? COLLATE NOCASE", (handle,)).fetchone()
+            if taken and taken[0] != user_id:
+                raise ValueError("Esse endereço já é de outra pessoa; escolha outro.")
+            con.execute("UPDATE users SET handle = ? WHERE id = ?", (handle, user_id))
+        if public is not None:
+            con.execute("UPDATE users SET public = ? WHERE id = ?", (int(public), user_id))
+
+
+def by_handle(con, handle: str) -> User | None:
+    row = con.execute("SELECT * FROM users WHERE handle = ? COLLATE NOCASE", (handle.strip().lstrip("@"),)).fetchone()
+    return _user(row) if row else None
+
+
+def is_public(con, user_id: int) -> bool:
+    row = con.execute("SELECT public FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row and row["public"])
 
 
 def get_user(con, user_id: int) -> User | None:
@@ -81,6 +145,8 @@ def upsert_user(con, email: str, name: str | None = None, picture: str | None = 
                     " ON CONFLICT(email) DO UPDATE SET name = COALESCE(excluded.name, name),"
                     " picture = COALESCE(excluded.picture, picture), last_login = excluded.last_login",
                     (email, name, picture, db.now(), db.now()))
+        if con.execute("SELECT handle FROM users WHERE email = ?", (email,)).fetchone()[0] is None:
+            con.execute("UPDATE users SET handle = ? WHERE email = ?", (make_handle(con, name), email))
     return by_email(con, email)
 
 
@@ -318,8 +384,9 @@ def shared_with(con, user: User) -> list[User]:
 
 
 def can_view(con, user: User, owner_id: int) -> bool:
-    return owner_id == user.id or con.execute("SELECT 1 FROM shares WHERE owner_id = ? AND email = ?",
-                                              (owner_id, user.email)).fetchone() is not None
+    """Ver (sem nenhuma ação) os dados de alguém: os seus, os de quem compartilhou com você e os de perfil público."""
+    return owner_id == user.id or is_public(con, owner_id) or con.execute(
+        "SELECT 1 FROM shares WHERE owner_id = ? AND email = ?", (owner_id, user.email)).fetchone() is not None
 
 
 # --- arquivos com link assinado (o Instagram baixa o vídeo sem sessão) ------------------------

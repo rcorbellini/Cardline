@@ -275,6 +275,11 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
   **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. O premium ainda vai ser
   definido.
+- **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
+  no menu da foto). Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, o Resumo
+  e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
+  público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço. Quem
+  visita não recebe o log das pipelines nem o vídeo enviado (só o vídeo com overlay e os recortes).
 - **Vídeo para os parceiros:** na abertura de booster, **Liberar o vídeo para os perfis parceiros do cardline**
   autoriza esses perfis a postarem o vídeo. É obrigatório no plano grátis e não muda depois. Os vídeos liberados
   aparecem na aba Admin, para baixar.
@@ -413,8 +418,9 @@ mas um site de vídeos com muito acesso precisaria de outro caminho.
 
 ### API
 
-Toda a API, menos `/api/auth/*`, exige a sessão (o cookie `cardline_sessao`) e responde só com os dados de quem
-entrou. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compartilhou com você, e aí só `GET`.
+Toda a API, menos `/api/auth/*` e `/api/profiles/*`, exige a sessão (o cookie `cardline_sessao`) e responde só com
+os dados de quem entrou. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compartilhou com você ou
+tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página do perfil usa).
 
 | Método | Rota | Para quê |
 |---|---|---|
@@ -423,6 +429,8 @@ entrou. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compa
 | POST | `/api/auth/start`, `/api/auth/poll` | entrar pelo código: pede o código para google.com/device; `{"id": "…"}` pergunta se já foi digitado e, quando foi, abre a sessão |
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}` | com quem você compartilha (`{"email": "…"}` adiciona) e quem compartilha com você |
+| GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
+| PATCH | `/api/profile` | `{"handle": "rafael", "public": true}`: o endereço do perfil e se ele é público |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |

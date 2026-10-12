@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -144,6 +144,8 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     email      TEXT NOT NULL UNIQUE,
     plan       TEXT NOT NULL DEFAULT 'free',  -- free | premium (o administrador é o admin_email)
+    handle     TEXT,                          -- o endereço do perfil: cardline.com.br/@handle (nunca o e-mail)
+    public     INTEGER NOT NULL DEFAULT 0,    -- perfil público: qualquer um com o link vê a coleção e as pipelines
     name       TEXT,
     picture    TEXT,
     created_at TEXT NOT NULL,
@@ -237,6 +239,7 @@ def connect(path: Path) -> sqlite3.Connection:
             MIGRATIONS[v](con)
     for table in OWNED:  # depois das migrações: a coluna pode ter acabado de nascer
         con.execute(f"CREATE INDEX IF NOT EXISTS {table}_user ON {table}(user_id)")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_handle ON users(handle COLLATE NOCASE)")
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     con.commit()  # migração com INSERT abre transação; sem isso o banco fica travado para os outros processos
     return con
@@ -285,6 +288,7 @@ MIGRATIONS = {
     11: lambda con: _accounts(con),
     12: lambda con: _games(con),
     13: lambda con: _plans(con),
+    14: lambda con: _profiles(con),
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 
@@ -505,3 +509,13 @@ def _plans(con: sqlite3.Connection) -> None:
     _add_column(con, "runs", "released_at", "TEXT")
     if "created_at" in {r[1] for r in con.execute("PRAGMA table_info(runs)")}:
         con.execute("UPDATE runs SET released_at = created_at WHERE released_at IS NULL AND status != 'held'")
+
+
+def _profiles(con: sqlite3.Connection) -> None:
+    """Perfis: cada conta ganha um endereço (o primeiro nome, nunca o e-mail) e começa privada."""
+    from .auth import make_handle
+
+    _add_column(con, "users", "handle", "TEXT")
+    _add_column(con, "users", "public", "INTEGER NOT NULL DEFAULT 0")
+    for uid, name in con.execute("SELECT id, name FROM users WHERE handle IS NULL ORDER BY id").fetchall():
+        con.execute("UPDATE users SET handle = ? WHERE id = ?", (make_handle(con, name), uid))

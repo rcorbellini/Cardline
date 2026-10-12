@@ -196,6 +196,11 @@ class ShareBody(BaseModel):
     email: str  # quem pode ver
 
 
+class ProfileBody(BaseModel):
+    handle: str | None = None  # o endereço: cardline.com.br/@handle
+    public: bool | None = None
+
+
 class UploadBody(BaseModel):
     filename: str
     size: int  # bytes do vídeo inteiro
@@ -311,6 +316,12 @@ def session_cookie(header: str | None) -> str | None:
     return jar[auth.COOKIE].value if auth.COOKIE in jar else None
 
 
+# o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, o Resumo e as pipelines
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets)")
+# os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
+SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
+
+
 class AuthGate:
     """Toda a API, menos /api/auth, exige uma sessão. O cabeçalho X-Cardline-Owner mostra os dados de quem
     compartilhou com o usuário, e aí só leitura: qualquer ação é recusada."""
@@ -320,14 +331,18 @@ class AuthGate:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if scope["type"] != "http" or not path.startswith("/api/") or path.startswith("/api/auth/"):
+        if scope["type"] != "http" or not path.startswith("/api/") or path.startswith(("/api/auth/", "/api/profiles/")):
             return await self.app(scope, receive, send)
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         con = db.connect(self.settings.db_path)
         user = auth.request_user(con, self.settings, session_cookie(headers.get("cookie")))
-        if user is None:
-            return await JSONResponse({"detail": "Entre com a sua conta do Google."}, 401)(scope, receive, send)
-        owner, view = user.id, headers.get("x-cardline-owner", "")
+        view = headers.get("x-cardline-owner", "")
+        if user is None:  # sem entrar: só ver um perfil público, e só o que a página dele usa
+            if not (view.isdigit() and scope["method"] in ("GET", "HEAD") and PUBLIC_READ.fullmatch(path)
+                    and auth.is_public(con, int(view))):
+                return await JSONResponse({"detail": "Entre com a sua conta do Google."}, 401)(scope, receive, send)
+            user = auth.ANONYMOUS
+        owner = user.id
         if view.isdigit() and int(view) != user.id:
             if scope["method"] not in ("GET", "HEAD"):
                 return await JSONResponse({"detail": "Você está vendo a coleção de outra pessoa: só visualização."},
@@ -682,10 +697,13 @@ def create_app(settings: Settings) -> FastAPI:
                 site = social.site_name(settings.public_url)  # o convite da legenda: "feito pelo www.cardline.com.br"
                 out["post_suggestion"] = (social.sealed_suggestion(scan, names, settings.youtube_tags, site)
                                           if run["kind"] == "lacrados" else social.suggestion(scan, names, settings.youtube_tags, site))
-            log = folder / "pipeline.log"
-            lines = log.read_text(errors="replace").splitlines()[-120:] if log.exists() else []
-            out["log"] = "\n".join(line.rsplit("\r", 1)[-1] for line in lines)
-            out["error_full"] = run["error"]
+            if run["user_id"] == viewer().user.id:  # o log e o erro completo (caminhos do servidor) são só do dono
+                log = folder / "pipeline.log"
+                lines = log.read_text(errors="replace").splitlines()[-120:] if log.exists() else []
+                out["log"] = "\n".join(line.rsplit("\r", 1)[-1] for line in lines)
+                out["error_full"] = run["error"]
+        if run["user_id"] != viewer().user.id:
+            out["error"] = None
         return out
 
     # --- API -----------------------------------------------------------------------------------
@@ -1737,7 +1755,7 @@ def create_app(settings: Settings) -> FastAPI:
     STATE_COOKIE = "cardline_entrada"
 
     def user_json(u: auth.User) -> dict:
-        return {"id": u.id, "email": u.email, "name": u.name, "picture": u.picture}
+        return {"id": u.id, "email": u.email, "name": u.name, "picture": u.picture, "handle": u.handle}
 
     def https(request: Request) -> bool:
         return request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
@@ -1774,7 +1792,8 @@ def create_app(settings: Settings) -> FastAPI:
             public = settings.public_url if settings.public_url and auth.web_client(settings) else None
             return {"user": None, "google": youtube.client(settings) is not None, "web": web_ready(request),
                     **({"public": public} if public and not web_ready(request) else {})}
-        return {"user": user_json(user), "admin": auth.is_admin(c, settings, user), "plan": plans.plan(c, settings, user),
+        return {"user": {**user_json(user), "public": user.public}, "admin": auth.is_admin(c, settings, user),
+                "plan": plans.plan(c, settings, user),
                 "my_shares": auth.shares(c, user.id),
                 "shared_with_me": [user_json(u) for u in auth.shared_with(c, user)]}
 
@@ -1881,6 +1900,32 @@ def create_app(settings: Settings) -> FastAPI:
         resp.delete_cookie(auth.COOKIE, path="/")
         return resp
 
+    @app.get("/api/profiles/{handle}")
+    def profile(handle: str, request: Request):
+        """O perfil de um endereço (cardline.com.br/@handle): se quem abriu pode ver (é o dono, o perfil é público ou foi
+        compartilhado com ele). O e-mail nunca aparece; de perfil privado, nem o nome."""
+        c = con()
+        owner = auth.by_handle(c, handle)
+        if owner is None:
+            raise HTTPException(404, "Esse perfil não existe.")
+        user = auth.request_user(c, settings, session_cookie(request.headers.get("cookie")))
+        can = auth.can_view(c, user or auth.ANONYMOUS, owner.id)
+        out = {"handle": owner.handle, "public": owner.public, "can_view": can, "own": bool(user and user.id == owner.id),
+               "logged_in": user is not None}
+        if can:
+            out.update(id=owner.id, name=owner.name, picture=owner.picture)
+        return out
+
+    @app.patch("/api/profile")
+    def profile_edit(body: ProfileBody):
+        """O endereço do perfil e se ele é público (qualquer um com o link vê a coleção e as pipelines, sem ações)."""
+        try:
+            auth.set_profile(con(), me(), body.handle, body.public)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        u = auth.get_user(con(), me())
+        return {"handle": u.handle, "public": u.public}
+
     @app.get("/api/shares")
     def shares_list():
         c, user = con(), viewer().user
@@ -1915,10 +1960,10 @@ def create_app(settings: Settings) -> FastAPI:
         if row is None:
             raise HTTPException(404, "Arquivo não encontrado.")
         if not auth.signed(settings, f"{run_id}/{path}", k):
-            user = file_user(request)
+            user = file_user(request) or auth.ANONYMOUS  # sem entrar: só de perfil público
             partners = json.loads(row["options"] or "{}").get("partners")  # o dono liberou o vídeo para os parceiros
-            if user is None or not (auth.can_view(con(), user, row["user_id"])
-                                    or (partners and auth.is_admin(con(), settings, user))):
+            if user.id != row["user_id"] and not (SHOWN_FILES.fullmatch(path) and (
+                    auth.can_view(con(), user, row["user_id"]) or (partners and auth.is_admin(con(), settings, user)))):
                 raise HTTPException(404, "Arquivo não encontrado.")
         folder = (settings.root / row["dir"]).resolve()
         target = (folder / path).resolve()
@@ -1933,6 +1978,11 @@ def create_app(settings: Settings) -> FastAPI:
         if path is None:
             raise HTTPException(404, "Logo não encontrado.")
         return FileResponse(path)
+    @app.get("/@{handle}")
+    def profile_page(handle: str):
+        """O endereço do perfil abre a mesma página; ela descobre de quem é pelo endereço."""
+        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
     app.mount("/img", StaticFiles(directory=settings.images_dir, check_dir=False), name="img")
     (settings.cache_dir / "sets").mkdir(parents=True, exist_ok=True)
     narration.samples_dir(settings).mkdir(parents=True, exist_ok=True)
