@@ -443,7 +443,7 @@ function renderRun() {
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster lacrado' : 'boosters lacrados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
     (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos lacrados (${esc(setTitle(r.options.sealed.set))})` : '') +
-    (r.options?.partners ? ' · <span class="partnertag">vídeo liberado para os parceiros</span>' : ''));
+    (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : ''));
   $('#r-held').hidden = !held;
   patch($('#r-held'), held ? `<b>Aguardando o limite do dia.</b> ${esc(quotaText(r.kind))}
     ${quotaLeft(r.kind) ? 'O limite de hoje já permite: clique em <b>Rodar agora</b>.' : `Libera ${S.quota?.resets_at ? `em ${dt(S.quota.resets_at)}` : 'amanhã'}: volte e clique em <b>Rodar agora</b>.`}` : '');
@@ -1086,7 +1086,8 @@ function syncNewQuota() {
   $('#new-quota').textContent = !free ? '' : quotaText(kind) + (quotaLeft(kind) ? ''
     : ' O limite de hoje já foi usado: a nova pipeline vai ficar aguardando, e você coloca para rodar quando ele liberar.');
   const need = kind === 'abertura' && partnersRequired() && !$('#opt-partners').checked;
-  $('#partners-label').textContent = 'O vídeo da abertura pode ser postado por perfis parceiros do cardline. Não dá para mudar depois.'
+  $('#partners-label').textContent = "O vídeo original da abertura pode ser editado e usado em perfis parceiros do cardline, com a"
+    + " narração, a marca d'água e o conteúdo de cada perfil. A chave não muda depois do envio."
     + (partnersRequired() ? ' Obrigatório no plano grátis.' : '');
   $('#send').disabled = need || !!S.uploading;
   $('#send').title = need ? 'No plano grátis, a abertura precisa liberar o vídeo para os perfis parceiros' : '';
@@ -1100,6 +1101,20 @@ function syncVerify() {  // a conferência com IA precisa do Ollama no servidor 
     : v.available ? `${v.model} lê o nome e o número de cada recorte (~1 s por carta)` : 'Precisa do Ollama rodando (não encontrado)';
 }
 $('#opt-partners').onchange = syncNewQuota;
+// o termo de uso dos vídeos pelos perfis parceiros: a mesma página de cardline.com.br/termos, num popup
+async function showTerms() {
+  let article = null;
+  try { article = new DOMParser().parseFromString(await (await fetch('/termos')).text(), 'text/html').querySelector('#termo'); }
+  catch { /* sem rede: fica o link */ }
+  $('#dlgbody').innerHTML = `<div class="terms"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    ${article ? article.innerHTML : '<p>Não deu para carregar o termo agora.</p>'}
+    <div class="actions"><button class="btn" type="button" data-close>Fechar</button>
+      <a class="btn ghost" href="/termos" target="_blank" rel="noopener">Abrir em outra aba</a></div></div>`;
+  $('#dlg').className = 'dlg termsbox';
+  $('#dlg').showModal();
+  $('#dlg').scrollTop = 0;
+}
+document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')) { ev.preventDefault(); showTerms(); } });
 function pickFile(f) {
   if (!f) return;
   S.file = f;
@@ -2253,8 +2268,10 @@ function renderAdmin() {
       ${a.partner_videos.length ? `<ul class="partnervideos">${a.partner_videos.map(v => `<li>
         ${v.poster ? `<img src="${esc(v.poster)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
         <span><b>#${v.id}</b> · ${esc(GAME[v.game] || v.game)} · ${esc(v.email || '—')}<br>
-          <span class="muted small">${dt(v.recorded_at || v.created_at)} · ${esc(v.video_name)}${v.status === 'held' ? ' · aguardando o limite' : ''}</span></span>
-        ${v.video ? `<a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.mp4">Baixar</a>` : '<span class="muted small">vídeo ainda não gerado</span>'}</li>`).join('')}</ul>`
+          <span class="muted small">${dt(v.recorded_at || v.created_at)} · ${esc(v.video_name)}${v.status === 'held' ? ' · aguardando o limite' : ''}
+            ${v.terms ? ` · <button type="button" class="linkbtn" data-terms>termo de ${esc(v.terms.split('-').reverse().join('/'))}</button>` : ''}</span></span>
+        ${v.video ? `<a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.${esc(v.video.split('.').pop())}" title="O vídeo como foi enviado, sem overlay nem narração">Baixar original</a>`
+          : '<span class="muted small">vídeo original não encontrado</span>'}</li>`).join('')}</ul>`
         : '<p class="muted">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
 }
 $('#view-admin').addEventListener('click', ev => { if (ev.target.closest('[data-admin-reload]')) loadAdmin(); });

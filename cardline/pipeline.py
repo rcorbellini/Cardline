@@ -193,6 +193,10 @@ def create_run(
         "logo": logo if overlay else None,  # nome em data/logos; None = vídeo sem logo
         "partners": bool(partners),  # uso do vídeo por perfis parceiros do cardline (autorizado na criação)
     }
+    if partners:
+        from .plans import terms_version
+
+        options["partners_terms"] = terms_version()  # a versão do termo aceito (web/termos.html)
     if sealed and kind == "abertura":  # booster(s) que estavam nos lacrados: saem do estoque (voltam se excluir)
         from .sealed import take
 

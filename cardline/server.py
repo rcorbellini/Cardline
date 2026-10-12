@@ -922,11 +922,13 @@ def create_app(settings: Settings) -> FastAPI:
         partner = []
         for r in c.execute("SELECT r.*, u.email FROM runs r LEFT JOIN users u ON u.id = r.user_id"
                            " WHERE json_extract(r.options, '$.partners') = 1 ORDER BY r.created_at DESC").fetchall():
-            folder, url = settings.root / r["dir"], f"/runs/{r['id']}"
-            video = next((f"{url}/{name}" for name in ("narrado.mp4", "overlay.mp4") if (folder / name).exists()), None)
+            folder, url, original = settings.root / r["dir"], f"/runs/{r['id']}", Path(r["video"]).name
             partner.append({"id": r["id"], "kind": r["kind"], "game": r["game"], "email": r["email"], "status": r["status"],
                             "created_at": r["created_at"], "recorded_at": r["recorded_at"], "video_name": r["video_name"],
-                            "video": video, "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None})
+                            # o vídeo original, sem overlay nem narração: é o que o termo dos parceiros libera
+                            "video": f"{url}/{original}" if (folder / original).is_file() else None,
+                            "terms": json.loads(r["options"]).get("partners_terms"),
+                            "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None})
         day = plans.today()
         return {
             "videos": {"api": by("SELECT network, COUNT(*) FROM posts WHERE via = 'api' GROUP BY network"),
@@ -1959,15 +1961,18 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/runs/{run_id}/{path:path}")
     def run_file(run_id: int, path: str, request: Request, k: str | None = None):
         """Arquivo de uma pipeline: para o dono e para quem ele compartilhou; o Instagram usa o link assinado."""
-        row = con().execute("SELECT dir, user_id, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+        row = con().execute("SELECT dir, user_id, options, video FROM runs WHERE id = ?", (run_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "Arquivo não encontrado.")
         if not auth.signed(settings, f"{run_id}/{path}", k):
             user = file_user(request) or auth.ANONYMOUS  # sem entrar: só de perfil público
-            partners = json.loads(row["options"] or "{}").get("partners")  # o dono liberou o vídeo para os parceiros
-            if user.id != row["user_id"] and not (SHOWN_FILES.fullmatch(path) and (
-                    auth.can_view(con(), user, row["user_id"]) or (partners and auth.is_admin(con(), settings, user)))):
-                raise HTTPException(404, "Arquivo não encontrado.")
+            if user.id != row["user_id"]:
+                # o dono liberou a abertura para os parceiros: o administrador vê também o vídeo original (é ele que o
+                # termo libera); os outros, só o que a página mostra
+                partners = json.loads(row["options"] or "{}").get("partners") and auth.is_admin(con(), settings, user)
+                if not (partners and path == Path(row["video"]).name or SHOWN_FILES.fullmatch(path) and (
+                        partners or auth.can_view(con(), user, row["user_id"]))):
+                    raise HTTPException(404, "Arquivo não encontrado.")
         folder = (settings.root / row["dir"]).resolve()
         target = (folder / path).resolve()
         if not target.is_relative_to(folder) or not target.is_file():
@@ -1981,6 +1986,12 @@ def create_app(settings: Settings) -> FastAPI:
         if path is None:
             raise HTTPException(404, "Logo não encontrado.")
         return FileResponse(path)
+    @app.get("/termos")
+    def terms_page():
+        """O termo de uso dos vídeos pelos perfis parceiros: a página aberta a todos e o popup da chave usam o mesmo
+        arquivo."""
+        return FileResponse(plans.TERMS, headers={"Cache-Control": "no-cache"})
+
     @app.get("/@{handle}")
     def profile_page(handle: str):
         """O endereço do perfil abre a mesma página, já dizendo de quem é (o "@" pode chegar como %40, e a página não

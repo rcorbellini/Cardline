@@ -9,7 +9,9 @@ com IA (o modelo de visão roda no servidor) não faz parte do grátis.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from . import auth
 from .config import Settings
@@ -25,6 +27,7 @@ WHAT = {  # (singular, plural) para as mensagens
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)
 VERIFY_PLANS = {"admin"}  # os planos que ligam a conferência das cartas com IA (premium: a definir)
+TERMS = Path(__file__).parent / "web" / "termos.html"  # o termo de uso dos vídeos pelos perfis parceiros (/termos)
 
 
 def today() -> str:
@@ -84,3 +87,10 @@ def verify_allowed(con, settings: Settings, user: auth.User) -> bool:
 def partners_required(con, settings: Settings, user: auth.User) -> bool:
     """No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis parceiros do cardline."""
     return plan(con, settings, user) != "admin"
+
+
+def terms_version() -> str:
+    """A versão do termo dos perfis parceiros (o `<meta name="versao">` de web/termos.html). Ela fica registrada em
+    cada pipeline liberada: o vídeo segue a versão que valia quando o dono ligou a chave."""
+    m = re.search(r'<meta name="versao" content="([^"]+)"', TERMS.read_text())
+    return m.group(1) if m else ""

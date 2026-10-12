@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 
 import pytest
@@ -121,8 +122,32 @@ def test_admin_panel_and_partner_videos(settings, videos):
         assert {u["email"]: u["plan"] for u in stats["users"]} == {"dono@teste.dev": "admin", "amigo@teste.dev": "free"}
         assert boss.get(f"/runs/{shared}/overlay.mp4").content == b"video"  # liberado para os parceiros
         assert boss.get(f"/runs/{private}/overlay.mp4").status_code == 404  # o resto continua só do dono
+        # o que o termo libera é o vídeo original, sem overlay nem narração
+        video = stats["partner_videos"][0]
+        assert video["video"] == f"/runs/{shared}/a.mp4" and video["terms"] == plans.terms_version()
+        assert boss.get(video["video"]).content == (pipeline.run_folder(settings, shared) / "a.mp4").read_bytes()
+        assert boss.get(f"/runs/{private}/b.mp4").status_code == 404
         # cada conta tem a pasta dela no servidor
         assert pipeline.run_folder(settings, shared) == settings.runs_dir / f"u{free.id}" / str(shared)
+
+
+def test_the_partner_terms_are_public_and_each_run_keeps_the_version_it_accepted(settings, videos):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        page = client.get("/termos")  # sem entrar: o termo é público
+        version = plans.terms_version()
+        assert page.status_code == 200 and "Termo de uso dos vídeos pelos perfis parceiros" in page.text
+        year, month, day = map(int, re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", version).groups())
+        months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+                  "novembro", "dezembro"]
+        assert f"Versão de {day} de {months[month - 1]} de {year}" in page.text  # a data do texto e a da versão
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        options = lambda r: json.loads(con.execute(  # noqa: E731
+            "SELECT options FROM runs WHERE id = ?", (r.json()["id"],)).fetchone()[0])
+        shared = options(free.post("/api/runs", params={"filename": "a.mp4", "partners": "true"}, content=videos(1)))
+        assert shared["partners"] is True and shared["partners_terms"] == version
+        mine = options(boss.post("/api/runs", params={"filename": "b.mp4"}, content=videos(2)))
+        assert mine["partners"] is False and "partners_terms" not in mine
 
 
 def test_old_runs_move_to_the_owner_folder(settings, tmp_path):

@@ -282,8 +282,13 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço. Quem
   visita não recebe o log das pipelines nem o vídeo enviado (só o vídeo com overlay e os recortes).
 - **Vídeo para os parceiros:** na abertura de booster, **Liberar o vídeo para os perfis parceiros do cardline**
-  autoriza esses perfis a postarem o vídeo. É obrigatório no plano grátis e não muda depois. Os vídeos liberados
-  aparecem na aba Admin, para baixar.
+  autoriza o cardline e os perfis parceiros a editar o vídeo original (sem overlay nem narração) e a publicá-lo com
+  a marca d'água, a narração e o conteúdo de cada perfil. As regras estão no termo de uso, em
+  `cardline.com.br/termos` (**Ler o termo de uso**, ao lado da chave, abre o mesmo texto num popup). É obrigatório
+  no plano grátis e não muda depois do envio; quem quiser que o vídeo deixe de ser usado pede pelo contato do termo.
+  Cada pipeline liberada guarda a versão do termo que valia no envio. Na aba Admin, **Baixar original** baixa o
+  vídeo como foi enviado. O termo é o arquivo `cardline/web/termos.html`: ao mudar o texto, mude também a data em
+  `<meta name="versao">` e no "Versão de...".
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
   coleção, os lacrados e o Resumo, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o

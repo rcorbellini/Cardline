@@ -663,6 +663,23 @@ a.netbadge:hover { background: var(--panel-2); }
 .quotaline { margin-left: 10px; font-size: 13px; color: var(--muted); }
 .quotanote { margin: 0; font-size: 14px; color: var(--muted); }
 .partnertag { color: var(--up); }
+button.partnertag { font-size: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* termo de uso dos vídeos pelos parceiros: a página /termos e o popup da chave */
+.termspage { max-width: 780px; margin: 0 auto; padding: 24px 16px 48px; }
+.termspage > header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.termsbrand { color: var(--text); font-weight: 800; font-size: 18px; text-decoration: none; }
+.terms { position: relative; padding: 24px; line-height: 1.55; overflow-wrap: anywhere; }
+.terms h1 { font-size: 24px; line-height: 1.2; margin: 0 0 4px; padding-right: 36px; }
+.terms h2 { font-size: 17px; margin: 22px 0 6px; }
+.terms p { margin: 6px 0; }
+.terms ul, .terms ol { margin: 6px 0; padding-left: 22px; }
+.terms li { margin: 4px 0; }
+.terms .version { color: var(--muted); margin: 0 0 16px; }
+.terms .summary { background: var(--accent-soft); border-radius: 12px; padding: 14px 16px; margin: 0 0 8px; }
+.terms .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+dialog.dlg.termsbox { width: min(780px, calc(100vw - 32px)); overflow-y: auto; }
+@media (max-width: 560px) { .terms { padding: 18px; } .terms h1 { font-size: 21px; } }
 .switchrow.partners b { color: var(--text); }
 .adminstats { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .adminpanel { margin-top: 16px; padding: 16px 18px; display: grid; gap: 10px; }
