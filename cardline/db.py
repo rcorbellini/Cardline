@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -110,9 +110,20 @@ CREATE TABLE IF NOT EXISTS collection (
     price_usd  REAL,                          -- preço no momento da abertura
     added_at   TEXT NOT NULL,
     user_id    INTEGER,                       -- dono (o da pipeline; à mão, quem adicionou)
-    lang       TEXT                           -- idioma da cópia (pt); vazio = inglês
+    lang       TEXT,                          -- idioma da cópia (pt); vazio = inglês
+    scan_uid   TEXT,                          -- a carta no scan.json da pipeline (reprocessar atualiza a cópia no lugar)
+    edited_at  TEXT                           -- acabamento ou idioma corrigido na coleção: reprocessar não desfaz
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
+
+CREATE TABLE IF NOT EXISTS collection_out (  -- cartas de uma pipeline que saíram da coleção: reprocessar não traz de volta
+    run_id   INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    scan_uid TEXT NOT NULL,
+    user_id  INTEGER,
+    reason   TEXT NOT NULL,  -- removida | troca
+    at       TEXT NOT NULL,
+    PRIMARY KEY (run_id, scan_uid)
+);
 
 CREATE TABLE IF NOT EXISTS posts (  -- o vídeo de uma abertura numa rede
     run_id       INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -299,8 +310,16 @@ MIGRATIONS = {
     14: lambda con: _profiles(con),
     15: lambda con: _add_column(con, "jobs", "params", "TEXT"),  # a fila das sincronizações de sets
     16: lambda con: _add_column(con, "users", "prefs", "TEXT"),  # a nova pipeline começa com as opções da última
+    17: lambda con: _collection_edits(con),
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
+
+
+def _collection_edits(con: sqlite3.Connection) -> None:
+    """A coleção editável: a cópia de uma pipeline guarda a carta do scan e se foi corrigida na coleção (a tabela
+    `collection_out` nasce pelo SCHEMA)."""
+    _add_column(con, "collection", "scan_uid", "TEXT")
+    _add_column(con, "collection", "edited_at", "TEXT")
 
 
 def now() -> str:
@@ -399,6 +418,27 @@ def resolve_card(con: sqlite3.Connection, ref: str) -> sqlite3.Row:
         raise SystemExit(f"Nenhuma carta encontrada para {ref!r}.")
     options = "\n".join(f"  {r['set_code']}/{r['number']}  {display_name(r)}" for r in rows[:15])
     raise SystemExit(f"{ref!r} é ambíguo; use SET/NÚMERO. Candidatas:\n{options}")
+
+
+def search_cards(con: sqlite3.Connection, query: str, game: str, limit: int = 40) -> list[sqlite3.Row]:
+    """Cartas do catálogo de um jogo por nome (em inglês ou português), subtítulo ou `SET/NÚMERO`."""
+    query = query.strip()
+    m = re.fullmatch(r"([A-Za-z0-9.-]+?)\s*[/-]\s*(\w+)", query)
+    if m:
+        code, number = m.groups()
+        rows = con.execute(
+            "SELECT * FROM cards WHERE game = ? AND set_code COLLATE NOCASE IN (?, ?, ?)"
+            " AND (number = ? OR ltrim(number, '0') = ltrim(?, '0')) ORDER BY set_code LIMIT ?",
+            (game, code, f"mtg-{code.lower()}", f"pkm-{code}", number, number, limit)).fetchall()
+        if rows:
+            return rows
+    words = query.split()
+    if not words:
+        return []
+    where = " AND ".join("(name LIKE ? OR name_pt LIKE ? OR version LIKE ?)" for _ in words)
+    return con.execute(
+        f"SELECT * FROM cards WHERE game = ? AND {where} ORDER BY name, version, set_code, sort_number LIMIT ?",
+        (game, *[f"%{w}%" for w in words for _ in range(3)], limit)).fetchall()
 
 
 def display_name(row: sqlite3.Row | dict) -> str:

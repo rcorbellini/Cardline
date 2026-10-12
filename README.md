@@ -217,6 +217,17 @@ vórtice (Ametista), onda (Esmeralda), fogo (Rubi), olho (Safira) e fortaleza (A
 imagem grande, os preços normal e foil, o link do TCGplayer e cada cópia: de qual pipeline veio (com link) e
 quanto valia na abertura e hoje.
 
+A coleção é editável pelo dono:
+
+- **+ Adicionar carta** (ao lado do total) busca no catálogo do jogo por nome ou número e adiciona cópias avulsas
+  (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje.
+- No detalhe da carta, **+ Mais uma cópia** repete a carta, e cada cópia tem **Editar** (foil ou não, idioma, ou
+  trocar por outra carta) e **Remover**.
+- Corrigir ou remover uma cópia de pipeline muda só a coleção: a pipeline e o vídeo continuam como foram
+  identificados, e reprocessar a pipeline não desfaz a correção nem traz de volta a carta removida (na lista da
+  pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
+  no dia da abertura.
+
 **Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
 fechados. **+ Adicionar lacrado**: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
 preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. Cada item mostra o valor de hoje
@@ -476,7 +487,10 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
 | GET | `/api/meta` | moedas e cotação, passos, sets, raridades e se o Ollama está disponível |
-| GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias |
+| GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias (cada uma com o `id`) |
+| POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "qty": 2}`: cópias avulsas, pelo preço de hoje |
+| PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
+| GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
 | POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo, ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |

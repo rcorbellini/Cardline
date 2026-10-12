@@ -238,7 +238,7 @@ $('#results').addEventListener('click', ev => { const el = ev.target.closest('[d
 
 // ---- detalhe da carta ----
 function openCard(e) {
-  const c = e.c, r = rar(c.rarity), fl = G().foil_label;
+  const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
   const copies = e.copies.map(x => {
     const run = S.runsAll.find(r => r.id === x.run);
     const cadastro = run?.kind === 'cadastro';
@@ -247,7 +247,9 @@ function openCard(e) {
       ? `${link} · ${dt(run?.recorded_at || run?.created_at)} · ${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot} (${nf.format(x.t)}s)`
       : `Adicionada à mão em ${dt(x.added)}`;
     const d = x.paid != null && e.price != null ? e.price - x.paid : 0;
-    return `<li>${where}<br><span class="muted">${cadastro ? 'No cadastro' : x.run ? 'Na abertura' : 'Quando adicionada'}: ${money(x.paid)} → hoje ${money(e.price)}</span>${x.paid ? ` <span class="${cls(d)}">${pctTxt(e.price, x.paid)}</span>` : ''}</li>`;
+    return `<li>${where}${x.edited ? ' <span class="muted">· corrigida na coleção</span>' : ''}<br><span class="muted">${cadastro ? 'No cadastro' : x.run ? 'Na abertura' : 'Quando adicionada'}: ${money(x.paid)} → hoje ${money(e.price)}</span>${x.paid ? ` <span class="${cls(d)}">${pctTxt(e.price, x.paid)}</span>` : ''}
+      ${own ? `<span class="copyactions"><button class="linkbtn" data-copy-edit="${x.id}">Editar</button>
+        <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : ''}</li>`;
   }).join('');
   $('#dlgbody').innerHTML = `
     <button class="iconbtn close" onclick="document.getElementById('dlg').close()" aria-label="Fechar">✕</button>
@@ -266,11 +268,134 @@ function openCard(e) {
           ${e.qty ? `<dt>Na coleção</dt><dd class="num">${e.qty} · total ${money(e.value)}</dd>` : ''}
         </dl>
         ${copies ? `<b>Cópias</b><ul class="copies">${copies}</ul>` : ''}
-        ${c.tcg ? `<a class="btn" href="${esc(c.tcg)}" target="_blank" rel="noopener">Ver no TCGplayer ↗</a>` : ''}
+        <div class="cardactions">
+          ${own ? `<button class="btn" data-copy-more>+ Mais uma cópia</button>` : ''}
+          ${c.tcg ? `<a class="btn ghost" href="${esc(c.tcg)}" target="_blank" rel="noopener">Ver no TCGplayer ↗</a>` : ''}
+        </div>
+        <p class="error" id="copy-error" hidden></p>
       </div>
     </div>`;
   $('#dlg').className = 'dlg';
-  $('#dlg').showModal();
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlgbody').onclick = async ev => {
+    const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more]');
+    if (!b) return;
+    const fail = err => { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; };
+    if (b.dataset.copyEdit) { editCopy(e, e.copies.find(x => String(x.id) === b.dataset.copyEdit)); return; }
+    try {
+      if (b.dataset.copyDel) {
+        const x = e.copies.find(x => String(x.id) === b.dataset.copyDel);
+        if (!confirm(`Remover esta cópia de “${cardName(c, e.lang)}” da coleção?${x.run ? ' A pipeline e o vídeo continuam com ela; reprocessar não traz a carta de volta.' : ''}`)) return;
+        await api(`/api/collection/${x.id}`, { method: 'DELETE' });
+      } else await api('/api/collection', json({ card: e.card, foil: e.foil, lang: e.lang }));
+      await reopenCard(e);
+    } catch (err) { fail(err); }
+  };
+}
+async function reopenCard(e) {  // depois de mudar a coleção: o detalhe mostra a carta como ficou (ou fecha, se ela saiu)
+  await refresh(true);
+  const now = entries.find(x => x.card === e.card && x.foil === e.foil && x.lang === e.lang);
+  if (now) openCard(now); else $('#dlg').close();
+}
+
+// ---- a coleção editada à mão: buscar no catálogo, adicionar, corrigir uma cópia ----
+function cardSearch(box, game, onPick) {  // a busca no catálogo do jogo; cada resultado chama onPick(carta)
+  box.innerHTML = `<input type="search" class="cardq" placeholder="Nome ou número (ex.: ${{ lorcana: '1/169', magic: 'FRA/12', pokemon: 'sv01/25' }[game]})" aria-label="Buscar no catálogo">
+    <ul class="pickcards" aria-live="polite"></ul>`;
+  const input = box.querySelector('input'), list = box.querySelector('ul');
+  let found = [], seq = 0, wait = null;
+  const search = async () => {
+    const q = input.value.trim(), mine = ++seq;
+    if (q.length < 2) { found = []; list.innerHTML = ''; return; }
+    try { found = await api(`/api/cards?game=${game}&q=${encodeURIComponent(q)}`); } catch (e) { list.innerHTML = `<li class="muted">${esc(e.message)}</li>`; return; }
+    if (mine !== seq) return;  // chegou a resposta de uma busca mais antiga
+    list.innerHTML = found.length ? found.map((c, i) => `<li><button type="button" data-pick="${i}">${img(c)}
+      <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
+        <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, game).label)} · ${money(c.usd)}${c.usd_foil != null ? ` · ${esc(G(game).foil_label.toLowerCase())} ${money(c.usd_foil)}` : ''}</span></span></button></li>`).join('')
+      : '<li class="muted">Nenhuma carta encontrada. Os sets de Magic e Pokémon aparecem depois de baixados (aba Sets).</li>';
+  };
+  input.oninput = () => { clearTimeout(wait); wait = setTimeout(search, 250); };
+  list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) onPick(found[+b.dataset.pick]); };
+  input.focus();
+}
+function finishFields(game, c, foil, lang) {  // acabamento e idioma de uma cópia
+  const g = G(game), fixed = g.foil_only.includes(c.rarity);
+  return `<label class="toggle"><input type="checkbox" id="copy-foil" ${foil || fixed ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(g.foil_label)}</span></label>
+    ${fixed ? `<p class="muted">${esc(rar(c.rarity, game).label)} é sempre ${esc(g.foil_label.toLowerCase())}.</p>` : ''}
+    ${g.langs.includes('pt') ? `<label class="field">Idioma da cópia<select id="copy-lang"><option value="en">Inglês</option>
+      <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select></label>` : ''}`;
+}
+const copyPreview = (c, lang) => `<div class="editpreview pick">${img(c, false, lang)}<div><b>${esc(cardName(c, lang))}</b>${lang === 'pt' ? ` ${LANG_PT}` : ''}
+  <div class="muted">${esc(c.version || '')}</div><div class="muted">${esc(rar(c.rarity, c.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div></div></div>`;
+function addCards() {
+  const game = S.game;
+  $('#dlgbody').innerHTML = `<form class="editcard" id="add-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Adicionar carta</h2>
+      <p class="muted">Uma carta que veio de fora de um vídeo (compra avulsa, troca…). Ela entra com o preço de mercado de hoje.</p>
+      <div id="add-search"></div>
+      <div id="add-chosen" hidden></div>
+      <p class="error" id="add-error" hidden></p>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  let chosen = null;
+  const pick = c => {
+    chosen = c;
+    $('#add-search').hidden = true;
+    $('#add-chosen').hidden = false;
+    $('#add-chosen').innerHTML = `${copyPreview(c)}${finishFields(game, c, false, null)}
+      <label class="field">Quantidade<input type="number" id="add-qty" min="1" max="99" value="1" inputmode="numeric"></label>
+      <div class="actions"><button class="btn" id="add-save">Adicionar à coleção</button>
+        <button class="btn ghost" type="button" id="add-other">Escolher outra</button></div>`;
+    $('#add-other').onclick = () => { $('#add-search').hidden = false; $('#add-chosen').hidden = true; $('#add-search input').focus(); };
+  };
+  cardSearch($('#add-search'), game, pick);
+  $('#add-form').onsubmit = async ev => {
+    ev.preventDefault();
+    if (!chosen) return;
+    $('#add-save').disabled = true;
+    try {
+      const foil = $('#copy-foil').checked, lang = $('#copy-lang')?.value === 'pt' ? 'pt' : null;
+      await api('/api/collection', json({ card: chosen.id, foil, lang, qty: Math.max(1, parseInt($('#add-qty').value, 10) || 1) }));
+      $('#dlg').close();
+      await refresh(true);
+    } catch (e) { $('#add-error').textContent = e.message; $('#add-error').hidden = false; $('#add-save').disabled = false; }
+  };
+}
+$('#col-add').onclick = addCards;
+function editCopy(e, x) {
+  const game = e.c.game || 'lorcana';
+  let card = { ...e.c, id: e.card };
+  const render = () => {
+    $('#dlgbody').innerHTML = `<form class="editcard" id="copy-form">
+        <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+        <h2>Editar cópia</h2>
+        ${copyPreview(card, e.lang)}
+        <details class="swapcard"${card.id !== e.card ? ' open' : ''}><summary>${card.id !== e.card ? 'Carta trocada' : 'É outra carta? Trocar'}</summary><div id="copy-search"></div></details>
+        ${finishFields(game, card, e.foil, e.lang)}
+        <p class="muted">${x.run ? 'Muda só a coleção: a pipeline e o vídeo continuam como foram identificados (para corrigir o vídeo, edite a carta na pipeline). ' : ''}O preço de quando a cópia entrou passa a ser o da carta e do acabamento certos naquele dia.</p>
+        <div class="actions"><button class="btn" id="copy-save">Salvar</button>
+          <button class="btn ghost" type="button" id="copy-back">Voltar</button></div>
+        <p class="error" id="copy-error" hidden></p>
+      </form>`;
+    $('#dlg').className = 'dlg narrow';
+    $('#copy-back').onclick = () => openCard(e);
+    $('#dlgbody').onclick = null;
+    const swap = () => { if ($('.swapcard').open && !$('#copy-search').childElementCount) cardSearch($('#copy-search'), game, c => { card = c; render(); }); };
+    $('.swapcard').ontoggle = swap;
+    swap();
+    $('#copy-form').onsubmit = async ev => {
+      ev.preventDefault();
+      $('#copy-save').disabled = true;
+      try {
+        const body = { foil: $('#copy-foil').checked, ...($('#copy-lang') ? { lang: $('#copy-lang').value } : {}), ...(card.id !== e.card ? { card: card.id } : {}) };
+        const done = await api(`/api/collection/${x.id}`, json(body, 'PATCH'));
+        await reopenCard({ card: done.card, foil: done.foil, lang: done.lang });
+      } catch (err) { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; $('#copy-save').disabled = false; }
+    };
+  };
+  render();
 }
 $('#dlg').addEventListener('click', ev => {
   if (ev.target.id === 'dlg' || ev.target.closest('[data-close]')) $('#dlg').close();
@@ -548,7 +673,8 @@ function renderRun() {
       <div class="info"><div><b>${esc(cardName(c, x.lang))}</b>${x.lang === 'pt' ? ` ${LANG_PT}` : ''}</div><div class="ver">${esc(c.version || ' ')}</div>
         <div class="line"><span class="rar" style="--c:${rr.color}"><i></i>${esc(rr.label)}</span>${x.foil ? `<span class="foilpill">${foilTag(r.game)}</span>` : ''}
           <span class="price num" style="color:var(--text)">${money(x.price_now ?? x.price_open)}</span>${x.manual ? '<span>· corrigida</span>' : ''}${check}
-          ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}</div>
+          ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
+          ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
         <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)} · ${x.t != null ? x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's' : '—'}</div>
       </div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);

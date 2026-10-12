@@ -1,0 +1,142 @@
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import collection, db, pipeline
+from cardline.collection import register, save_scan
+from cardline.config import Settings
+from cardline.pipeline import run_folder
+from cardline.server import create_app
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    return Settings(root=tmp_path)
+
+
+def card(n: int, t: float, card_id: str | None = None, foil: bool = False) -> dict:
+    return {"uid": f"{n:02d}", "card_id": card_id or f"crd_{n}", "name": f"Carta {n}", "version": None,
+            "rarity": "Common", "foil": foil, "t": t, "pack": 1, "slot": n, "price_usd": 1.0 * n}
+
+
+def scan_with(cards: list[dict]) -> dict:
+    return {"duration": 30.0, "sets": ["1"], "scanned_at": "2026-10-06T12:00:00-03:00", "cards": cards}
+
+
+@pytest.fixture
+def run(settings):
+    video = settings.root / "abertura.mp4"
+    video.write_bytes(b"fake")
+    run_id = pipeline.create_run(settings, video)
+    con = db.connect(settings.db_path)
+    with con:
+        con.executemany("INSERT INTO cards(id, set_code, number, sort_number, name, version, rarity, usd, usd_foil)"
+                        " VALUES (?, '1', ?, ?, ?, ?, ?, ?, ?)",
+                        [("crd_1", "1", 1, "Mickey Mouse", "Brave Little Tailor", "Common", 1.0, 4.0),
+                         ("crd_2", "2", 2, "Elsa", "Spirit of Winter", "Common", 2.0, 8.0),
+                         ("crd_3", "3", 3, "Stitch", "Rock Star", "Common", 3.0, 12.0),
+                         ("crd_9", "9", 9, "Belle", "Strange but Special", "Enchanted", 90.0, 90.0)])
+        con.execute("INSERT INTO price_history(card_id, day, usd, usd_foil) VALUES ('crd_1', '2026-10-01', 0.5, 2.5)")
+        con.execute("UPDATE runs SET recorded_at = '2026-10-01T10:00:00-03:00' WHERE id = ?", (run_id,))
+    scan = scan_with([card(1, 1.0), card(2, 3.0), card(3, 5.0)])
+    save_scan(run_folder(settings, run_id), scan)
+    register(con, run_id, scan)
+    return run_id
+
+
+def owned(client) -> dict:
+    """(carta, foil, idioma) → as cópias, como a página da coleção recebe."""
+    return {(o["card"], o["foil"], o["lang"]): o["copies"] for o in client.get("/api/collection").json()["owned"]}
+
+
+def test_the_owner_edits_removes_and_adds_cards_and_reprocessing_keeps_it(settings, run):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        before = owned(client)
+        first, second = before[("crd_1", False, None)][0], before[("crd_2", False, None)][0]
+
+        # foil corrigida na coleção: o preço de quando entrou passa a ser o da foil no dia da abertura
+        edited = client.patch(f"/api/collection/{first['id']}", json={"foil": True})
+        assert edited.status_code == 200 and edited.json()["foil"] is True
+        now = owned(client)
+        assert ("crd_1", False, None) not in now and now[("crd_1", True, None)][0]["paid"] == 2.5
+        assert now[("crd_1", True, None)][0]["id"] == first["id"]
+
+        assert client.delete(f"/api/collection/{second['id']}").status_code == 200
+        assert client.delete(f"/api/collection/{second['id']}").status_code == 404
+
+        added = client.post("/api/collection", json={"card": "crd_3", "qty": 2})
+        assert added.status_code == 201 and len(added.json()["ids"]) == 2
+        assert len(owned(client)[("crd_3", False, None)]) == 3  # a da abertura e as duas avulsas
+        assert con.execute("SELECT cards FROM user_values").fetchone()[0] == 4  # o valor do Resumo acompanha
+
+        # reprocessar a pipeline: a removida não volta, a foil corrigida fica e a cópia é a mesma (o id não muda)
+        scan = scan_with([card(1, 1.0), card(2, 3.0), card(3, 5.0)])
+        register(con, run, scan)
+        after = owned(client)
+        assert ("crd_2", False, None) not in after
+        assert [c["id"] for c in after[("crd_1", True, None)]] == [first["id"]]
+        assert len(after[("crd_3", False, None)]) == 3
+
+        # a correção na pipeline troca a carta: aí ela vale, por cima do que foi corrigido na coleção
+        scan["cards"][0] = card(1, 1.0, card_id="crd_3")
+        register(con, run, scan)
+        after = owned(client)
+        assert ("crd_1", True, None) not in after and len(after[("crd_3", False, None)]) == 4
+        assert first["id"] in [c["id"] for c in after[("crd_3", False, None)]]
+
+        # a pipeline mostra a carta que saiu da coleção
+        assert {c["uid"]: c["out"] for c in client.get(f"/api/runs/{run}").json()["cards"]}["02"] == "removida"
+
+
+def test_edits_respect_the_rules_of_the_game(settings, run):
+    with TestClient(create_app(settings)) as client:
+        belle = client.post("/api/collection", json={"card": "crd_9"}).json()["ids"][0]
+        assert owned(client)[("crd_9", True, None)][0]["id"] == belle  # encantada já entra foil
+        refused = client.patch(f"/api/collection/{belle}", json={"foil": False})
+        assert refused.status_code == 400 and "sempre foil" in refused.json()["detail"]
+        some = owned(client)[("crd_1", False, None)][0]["id"]
+        assert client.patch(f"/api/collection/{some}", json={"lang": "pt"}).status_code == 400  # Lorcana só em inglês
+        assert client.post("/api/collection", json={"card": "nao-existe"}).status_code == 404
+        assert client.post("/api/collection", json={"card": "crd_1", "qty": 0}).status_code == 400
+        swapped = client.patch(f"/api/collection/{some}", json={"card": "crd_2"}).json()
+        assert swapped["card"] == "crd_2"
+
+
+def test_the_catalog_search_finds_by_name_subtitle_or_number(settings, run):
+    with TestClient(create_app(settings)) as client:
+        find = lambda q: [c["id"] for c in client.get("/api/cards", params={"q": q, "game": "lorcana"}).json()]  # noqa: E731
+        assert find("elsa") == ["crd_2"]
+        assert find("rock star") == ["crd_3"]
+        assert find("1/9") == ["crd_9"]
+        assert find("") == []
+        assert client.get("/api/cards", params={"q": "x", "game": "xadrez"}).status_code == 400
+
+
+def test_old_copies_are_linked_to_the_scan_so_removals_stick(settings, run):
+    con = db.connect(settings.db_path)
+    with con:
+        con.execute("UPDATE collection SET scan_uid = NULL")
+    assert collection.link_uids(settings, con) == 3
+    assert {r[0] for r in con.execute("SELECT scan_uid FROM collection")} == {"01", "02", "03"}
+
+
+def test_old_database_gets_the_editable_collection(tmp_path):
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE collection (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, foil INTEGER,"
+                " run_id INTEGER, pack INTEGER, slot INTEGER, video_time REAL, price_usd REAL, added_at TEXT NOT NULL,"
+                " user_id INTEGER, lang TEXT)")
+    old.execute("INSERT INTO collection(card_id, foil, added_at) VALUES ('crd_1', 0, '2026-10-01')")
+    old.execute("PRAGMA user_version = 16")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    row = con.execute("SELECT scan_uid, edited_at FROM collection").fetchone()
+    assert tuple(row) == (None, None)
+    assert con.execute("SELECT COUNT(*) FROM collection_out").fetchone()[0] == 0
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION

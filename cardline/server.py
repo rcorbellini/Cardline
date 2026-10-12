@@ -35,7 +35,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, plans, rarity, sealed, social, youtube
-from . import packs as packs_mod
+from . import collection as col_mod, packs as packs_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
 from .config import Settings
@@ -230,6 +230,19 @@ class SealedBody(BaseModel):
     qty: int = 1
     paid: float | None = None  # por unidade
     paid_currency: str = "BRL"
+
+
+class CopyBody(BaseModel):
+    card: str
+    foil: bool = False
+    lang: str | None = None  # pt; vazio = inglês
+    qty: int = 1
+
+
+class CopyPatch(BaseModel):
+    card: str | None = None
+    foil: bool | None = None
+    lang: str | None = None  # "en" volta para o inglês
 
 
 class SealedPatch(BaseModel):
@@ -556,6 +569,7 @@ def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
+        col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
         pipeline.move_to_owner_folders(settings)  # as pipelines de antes das pastas por conta: runs/u<dono>/<id>
         for part in (settings.runs_dir / "_incoming").glob("*.part"):  # envios de antes de reiniciar: não continuam
             part.unlink(missing_ok=True)
@@ -728,6 +742,8 @@ def create_app(settings: Settings) -> FastAPI:
                        value_open=sum(p.get("price_usd") or 0 for p in boosters) if any("price_usd" in p for p in boosters) else None,
                        value_now=sum(now_of(p) or 0 for p in boosters) if boosters else None)
         if detail:
+            gone = {r["scan_uid"]: r["reason"] for r in c.execute(  # as que saíram da coleção (removidas ou trocadas)
+                "SELECT scan_uid, reason FROM collection_out WHERE run_id = ?", (run["id"],))}
             out["cards"] = [
                 {
                     "n": n, "uid": card_uid(x), "card": x["card_id"], "foil": x["foil"], "foil_reason": x.get("foil_reason"),
@@ -737,6 +753,7 @@ def create_app(settings: Settings) -> FastAPI:
                     "crop": f"{url}/{x['crop']}" if x.get("crop") else None, "inliers": x.get("inliers"),
                     "manual": x.get("manual", False), "check": x.get("check"),
                     "repeat_of": repeats[n - 1] + 1 if n - 1 in repeats else None,  # nº da 1ª aparição da carta
+                    "out": gone.get(card_uid(x)),
                 }
                 for n, x in enumerate(cards, 1)
             ]
@@ -816,9 +833,51 @@ def create_app(settings: Settings) -> FastAPI:
             entry = owned.setdefault(key, {"card": r["card_id"], "foil": key[1], "lang": r["lang"], "qty": 0, "copies": [],
                                            "price": db.price_usd(card_rows[r["card_id"]], key[1])})
             entry["qty"] += 1
-            entry["copies"].append({"run": r["run_id"], "pack": r["pack"], "slot": r["slot"], "t": r["video_time"],
-                                    "paid": r["price_usd"], "added": r["added_at"]})
+            entry["copies"].append({"id": r["id"], "run": r["run_id"], "pack": r["pack"], "slot": r["slot"],
+                                    "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
+                                    "edited": r["edited_at"]})
         return {"cards": {cid: card_json(r) for cid, r in card_rows.items()}, "owned": list(owned.values())}
+
+    @app.get("/api/cards")
+    def cards_search(q: str = "", game: str = "lorcana", limit: int = Query(40, ge=1, le=100)):
+        """O catálogo, para adicionar ou corrigir uma carta da coleção."""
+        if game not in games.GAMES:
+            raise HTTPException(400, "Jogo desconhecido.")
+        return [{"id": r["id"], **card_json(r)} for r in db.search_cards(con(), q, game, limit)]
+
+    def copy_error(e: Exception) -> HTTPException:
+        return HTTPException(404 if isinstance(e, LookupError) else 400, str(e))
+
+    @app.post("/api/collection", status_code=201)
+    def collection_add(body: CopyBody):
+        c = con()
+        try:
+            ids = col_mod.add_copies(c, me(), body.card, body.foil, body.lang, body.qty)
+        except (LookupError, ValueError) as e:
+            raise copy_error(e) from e
+        db.record_value(c, me())
+        return {"ids": ids}
+
+    @app.patch("/api/collection/{copy_id}")
+    def collection_edit(copy_id: int, body: CopyPatch):
+        c = con()
+        lang = None if body.lang is None else "" if body.lang == "en" else body.lang
+        try:
+            row = col_mod.edit_copy(c, me(), copy_id, body.card, body.foil, lang)
+        except (LookupError, ValueError) as e:
+            raise copy_error(e) from e
+        db.record_value(c, me())
+        return {"id": row["id"], "card": row["card_id"], "foil": bool(row["foil"]), "lang": row["lang"]}
+
+    @app.delete("/api/collection/{copy_id}")
+    def collection_remove(copy_id: int):
+        c = con()
+        try:
+            col_mod.remove_copy(c, me(), copy_id)
+        except LookupError as e:
+            raise copy_error(e) from e
+        db.record_value(c, me())
+        return {"ok": True}
 
     @app.get("/api/runs")
     def runs():

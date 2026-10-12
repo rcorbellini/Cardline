@@ -22,19 +22,151 @@ def save_scan(run_dir: Path, scan: dict) -> None:
 
 
 def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
-    """Grava as cartas do scan como as cartas do run, na coleção do dono dele (substitui o que o run tinha)."""
+    """Grava as cartas do scan como as cartas do run, na coleção do dono dele.
+
+    Cada cópia fica ligada à carta do scan (`scan_uid`) e é atualizada no lugar, então o id dela não muda (uma
+    negociação aponta para ele). O que a pessoa fez na coleção vale: a carta removida ou trocada não volta
+    (`collection_out`), e o acabamento e o idioma corrigidos ficam, a não ser que a pipeline troque a carta."""
     user_id = con.execute("SELECT user_id FROM runs WHERE id = ?", (run_id,)).fetchone()["user_id"]
     with con:
-        con.execute("DELETE FROM collection WHERE run_id = ?", (run_id,))
-        con.executemany(
-            "INSERT INTO collection(card_id, foil, run_id, pack, slot, video_time, price_usd, added_at, user_id, lang) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [
-                (c["card_id"], int(c["foil"]), run_id, c["pack"], c["slot"], c["t"], c.get("price_usd"), scan["scanned_at"],
-                 user_id, c.get("lang"))
-                for c in scan["cards"]
-            ],
-        )
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")  # uma troca concluída ao mesmo tempo não pode cair no meio
+        out = {r[0] for r in con.execute("SELECT scan_uid FROM collection_out WHERE run_id = ?", (run_id,))}
+        rows = con.execute("SELECT * FROM collection WHERE run_id = ?", (run_id,)).fetchall()
+        by_uid = {r["scan_uid"]: r for r in rows if r["scan_uid"]}
+        kept: set[int] = set()
+        for c in scan["cards"]:
+            uid = card_uid(c)
+            if uid in out:
+                continue
+            row = by_uid.get(uid) or next(  # cópia de antes do scan_uid: a mesma carta no mesmo momento do vídeo
+                (r for r in rows if not r["scan_uid"] and r["id"] not in kept and r["card_id"] == c["card_id"]
+                 and r["video_time"] == c["t"]), None)
+            place = (c["pack"], c["slot"], c["t"], uid)
+            if row is None:
+                con.execute(
+                    "INSERT INTO collection(card_id, foil, lang, price_usd, added_at, pack, slot, video_time, scan_uid,"
+                    " run_id, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
+                     run_id, user_id))
+                continue
+            kept.add(row["id"])
+            if row["edited_at"] and row["card_id"] == c["card_id"]:
+                con.execute("UPDATE collection SET pack = ?, slot = ?, video_time = ?, scan_uid = ? WHERE id = ?",
+                            (*place, row["id"]))
+            else:
+                con.execute(
+                    "UPDATE collection SET card_id = ?, foil = ?, lang = ?, price_usd = ?, added_at = ?, edited_at = NULL,"
+                    " pack = ?, slot = ?, video_time = ?, scan_uid = ? WHERE id = ?",
+                    (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
+                     row["id"]))
+        con.executemany("DELETE FROM collection WHERE id = ?", [(r["id"],) for r in rows if r["id"] not in kept])
+
+
+# --- a coleção editada pelo dono: cópias avulsas, acabamento, idioma, carta e remoção ---------------------------
+
+
+def copy_of(con: sqlite3.Connection, user_id: int, copy_id: int) -> sqlite3.Row:
+    row = con.execute("SELECT * FROM collection WHERE id = ? AND user_id = ?", (copy_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Essa cópia não está na sua coleção.")
+    return row
+
+
+def _finish(card: sqlite3.Row, foil: bool, lang: str | None) -> tuple[bool, str | None]:
+    """O acabamento e o idioma que valem para a carta (a raridade que só sai foil fica foil)."""
+    game = games.get(card["game"])
+    if card["rarity"] in game.foil_only:
+        if not foil:
+            raise ValueError(f"{game.rarity_label(card['rarity'])} é sempre {game.foil_label.lower()}.")
+    lang = lang or None
+    if lang not in (None, "pt") or (lang and lang not in game.langs):
+        raise ValueError(f"{game.name} não tem cópia nesse idioma no cardline.")
+    return foil, lang
+
+
+def add_copies(con: sqlite3.Connection, user_id: int, card_id: str, foil: bool, lang: str | None, qty: int) -> list[int]:
+    """Cartas avulsas (compra, troca fora do cardline...), pelo preço de mercado de hoje."""
+    card = db.card(con, card_id)
+    if card is None:
+        raise LookupError("Essa carta não está no catálogo.")
+    if not 1 <= qty <= 99:
+        raise ValueError("Adicione de 1 a 99 cópias por vez.")
+    foil, lang = _finish(card, foil or card["rarity"] in games.get(card["game"]).foil_only, lang)
+    with con:
+        ids = [con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id) VALUES (?, ?, ?, ?, ?, ?)",
+                           (card_id, int(foil), lang, db.price_usd(card, foil), db.now(), user_id)).lastrowid
+               for _ in range(qty)]
+    return ids
+
+
+def _day_of(con: sqlite3.Connection, row: sqlite3.Row) -> str:
+    """O dia em que a cópia entrou: o da abertura (ou do cadastro) para as de pipeline."""
+    if row["run_id"]:
+        from .pipeline import opening_day
+
+        return opening_day(con.execute("SELECT * FROM runs WHERE id = ?", (row["run_id"],)).fetchone())
+    return row["added_at"][:10]
+
+
+def edit_copy(con: sqlite3.Connection, user_id: int, copy_id: int, card_id: str | None = None,
+              foil: bool | None = None, lang: str | None = None) -> sqlite3.Row:
+    """Corrige uma cópia na coleção. O preço de quando ela entrou passa a ser o do acabamento certo naquele dia; a
+    pipeline e o vídeo continuam como foram (a correção de lá é na página da pipeline)."""
+    row = copy_of(con, user_id, copy_id)
+    card = db.card(con, card_id or row["card_id"])
+    if card is None:
+        raise LookupError("Essa carta não está no catálogo.")
+    if card["game"] != db.card(con, row["card_id"])["game"]:
+        raise ValueError("A carta nova tem de ser do mesmo jogo.")
+    foil, lang = _finish(card, bool(row["foil"]) if foil is None else foil, row["lang"] if lang is None else lang)
+    if (card["id"], foil, lang) != (row["card_id"], bool(row["foil"]), row["lang"]):
+        price = row["price_usd"]
+        if (card["id"], foil) != (row["card_id"], bool(row["foil"])):
+            price = db.price_on(con, card["id"], foil, _day_of(con, row))
+        with con:
+            con.execute("UPDATE collection SET card_id = ?, foil = ?, lang = ?, price_usd = ?, edited_at = ? WHERE id = ?",
+                        (card["id"], int(foil), lang, price, db.now(), copy_id))
+    return copy_of(con, user_id, copy_id)
+
+
+def leave(con: sqlite3.Connection, row: sqlite3.Row, reason: str) -> None:
+    """Tira a cópia da coleção (sem abrir transação: quem chama abre). A de pipeline deixa a marca em
+    `collection_out`, para reprocessar a pipeline não trazer a carta de volta."""
+    if row["run_id"] and row["scan_uid"]:
+        con.execute("INSERT OR REPLACE INTO collection_out(run_id, scan_uid, user_id, reason, at) VALUES (?, ?, ?, ?, ?)",
+                    (row["run_id"], row["scan_uid"], row["user_id"], reason, db.now()))
+    con.execute("DELETE FROM collection WHERE id = ?", (row["id"],))
+
+
+def remove_copy(con: sqlite3.Connection, user_id: int, copy_id: int) -> sqlite3.Row:
+    row = copy_of(con, user_id, copy_id)
+    with con:
+        leave(con, row, "removida")
+    return row
+
+
+def link_uids(settings: Settings, con: sqlite3.Connection) -> int:
+    """Liga as cópias de antes do `scan_uid` às cartas do scan.json (a mesma carta no mesmo momento do vídeo), para
+    a remoção e a troca delas valerem também depois de reprocessar. Roda quando o servidor sobe; devolve quantas."""
+    linked = 0
+    runs = con.execute("SELECT DISTINCT r.id, r.dir FROM collection c JOIN runs r ON r.id = c.run_id"
+                       " WHERE c.scan_uid IS NULL").fetchall()
+    for run in runs:
+        try:
+            cards = load_scan(settings.root / run["dir"])["cards"]
+        except (OSError, ValueError):
+            continue
+        with con:
+            for r in con.execute("SELECT id, card_id, video_time FROM collection WHERE run_id = ? AND scan_uid IS NULL",
+                                 (run["id"],)).fetchall():
+                taken = {x[0] for x in con.execute("SELECT scan_uid FROM collection WHERE run_id = ?", (run["id"],))}
+                c = next((c for c in cards if c["card_id"] == r["card_id"] and c["t"] == r["video_time"]
+                          and card_uid(c) not in taken), None)
+                if c:
+                    con.execute("UPDATE collection SET scan_uid = ? WHERE id = ?", (card_uid(c), r["id"]))
+                    linked += 1
+    return linked
 
 
 def _game(scan: dict) -> games.Game:

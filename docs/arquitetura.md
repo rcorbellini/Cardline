@@ -35,7 +35,7 @@ vídeo pronto, e onde cada coisa mora.
    | `scan` | Lê frames a 10 fps e casa cada um com o índice SIFT dos sets (homografia e RANSAC). Separa a carta do topo da pilha, agrupa em boosters, deduz a foil pela estrutura (Lorcana) e o idioma pela imagem que casou melhor. | `scan.json`, `track.json`, `crops/`, `runs.recorded_at` |
    | `verify` | (opcional, só administrador) um modelo de visão do Ollama lê nome e número de cada recorte e marca divergências | `scan.json` (`check`) |
    | `prices` | Busca os preços de hoje dos sets e fixa o preço da abertura de cada carta: `price_usd` e `price_key`, que não mudam mais. Sem valor pago, usa o preço de mercado do booster (`paid_market`). | `scan.json`, `price_history`, `runs.paid*` |
-   | `commit` | Põe as cartas na coleção, no lugar das que esta pipeline tinha posto, e grava o valor do dia. Os lacrados vão para `sealed`. Vídeo de parceiro não registra nada. | `collection`, `sealed`, `user_values` |
+   | `commit` | Põe as cartas na coleção, atualizando no lugar as que esta pipeline tinha posto (o id da cópia não muda), sem trazer de volta as que saíram da coleção nem desfazer o acabamento corrigido nela, e grava o valor do dia. Os lacrados vão para `sealed`. Vídeo de parceiro não registra nada. | `collection`, `sealed`, `user_values` |
    | `overlay` | Gera o vídeo com a capa, as etiquetas, o painel do topo, o resumo e o som | `overlay.mp4`, `overlay.jpg` (capa), `overlay.json` (tempos, sons, cartas da capa) |
    | `narrate` | (opcional) Escreve o roteiro, grava as falas com o XTTS, confere com o Whisper e mistura | `narrado.mp4`, `narracao/` |
 
@@ -53,14 +53,15 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 16)
+## O banco (SQLite, `data/cardline.db`, esquema 17)
 
 | Tabela | Guarda |
 |---|---|
 | `sets`, `cards` | catálogo dos três jogos (Lorcana sem prefixo; Magic `mtg-`, Pokémon `pkm-`), com preço de hoje (`usd`, `usd_foil`) |
 | `price_history` | preço de cada carta por dia (o "preço na abertura" sai daqui) |
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
-| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura |
+| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura; a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`) |
+| `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
 | `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
 | `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |
 | `posts`, `post_stats`, `scheduled_posts` | vídeos nas redes, os números lidos a cada vez e o que está programado |

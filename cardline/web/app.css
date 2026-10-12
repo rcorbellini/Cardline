@@ -762,3 +762,27 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .viewlist a.viewitem span { display: grid; min-width: 0; }
 .noticetitle { margin: 0; font-size: 20px; }
 #login-body p { line-height: 1.5; }
+
+/* a coleção editada à mão: adicionar, corrigir e remover cópias */
+.resultactions { display: flex; align-items: center; gap: 14px; flex: none; }
+.linkbtn.danger { color: var(--down); }
+.copies li { position: relative; }
+.copyactions { display: flex; gap: 14px; margin-top: 6px; font-size: 13px; }
+.cardactions { display: flex; flex-wrap: wrap; gap: 10px; }
+.field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.field input, .field select { width: 100%; min-width: 0; }
+.editpreview.pick { grid-template-columns: 64px minmax(0, 1fr); }
+.cardq { width: 100%; min-width: 0; }
+.pickcards { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-height: min(46vh, 420px); overflow-y: auto; }
+.pickcards li.muted { font-size: 13px; padding: 8px 2px; }
+.pickcards button {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; text-align: left;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); padding: 6px 8px;
+  cursor: pointer; font: inherit;
+}
+.pickcards button:hover, .pickcards button:focus-visible { border-color: var(--accent); }
+.pickcards img { width: 40px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px; display: block; }
+.pickinfo { display: grid; min-width: 0; font-size: 14px; }
+.pickinfo > * { overflow: hidden; text-overflow: ellipsis; }
+.swapcard summary { cursor: pointer; font-size: 13px; color: var(--accent); font-weight: 600; }
+.swapcard[open] summary { margin-bottom: 8px; }
