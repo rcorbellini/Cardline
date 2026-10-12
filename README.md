@@ -121,7 +121,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      hoje); para a **esquerda**, **Remover**. "Faltou um booster?" inclui o que escapou (no segundo do vídeo).
 2. Arraste o vídeo (MP4 ou MOV, do jeito que sai do celular).
 3. Na abertura, escolha a **moeda** uma vez (R$ ou US$): ela vale para o **valor pago** pelo(s) booster(s) e para
-   os preços no vídeo. O valor pago é opcional e pode ser preenchido depois. Se o booster estava nos **lacrados**,
+   os preços no vídeo. O valor pago é opcional: em branco, a abertura fica com o **preço de mercado do booster** no
+   TCGplayer (o último carregado; sem conexão, o da última vez), um por booster do vídeo, convertido para a moeda
+   escolhida. Ele entra no passo "Atualizar preços", depois de identificar o set de cada booster, e a pipeline mostra
+   "Preço de mercado do booster" embaixo do valor; com o set escolhido no formulário, a página já mostra quanto é.
+   Editar o valor depois tira essa marca (apagar deixa em branco de vez). Se o booster estava nos **lacrados**,
    escolha-o em **Booster dos lacrados** (e quantos, se tiver mais de um): o valor pago vem do valor de registro
    dele (o pago informado ou, sem ele, o preço de mercado quando foi registrado) e o set também; ele sai do
    estoque ao enviar e volta se a pipeline for excluída.
@@ -472,6 +476,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |
 | GET | `/api/sealed/boosters` | os boosters fechados, para escolher numa abertura (`sealed_id` e `sealed_qty` na criação) |
 | GET | `/api/sealed/products?set=1` | os lacrados do set no TCGplayer, com o preço de mercado de hoje |
+| GET | `/api/sealed/booster?set=1` | o booster avulso do set com o preço de mercado (o de agora ou o último carregado): o valor pago de uma abertura criada sem ele |
 | GET | `/api/history?game=magic` | séries por dia do Resumo do jogo: `value` (valor da coleção) e `views` (visualizações por rede) |
 | GET | `/api/jobs`, `/api/jobs/{id}` | as atualizações disparadas na página (preços, números das redes, sincronização), com o resultado e o log |
 | GET | `/api/tasks` | tarefas de fundo do Resumo (`prices`, `social`): rodando, progresso e a mensagem do fim |

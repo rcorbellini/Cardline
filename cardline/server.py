@@ -1631,6 +1631,15 @@ def create_app(settings: Settings) -> FastAPI:
         """Os boosters fechados da coleção (de um jogo), para escolher numa abertura."""
         return [sealed_json(r) for r in sealed.boosters(con(), me()) if game is None or games.of_code(r["set_code"]).key == game]
 
+    @app.get("/api/sealed/booster")
+    def sealed_booster(set_code: str = Query(..., alias="set")):
+        """O booster avulso do set com o preço de mercado (o de agora ou o último carregado): é o valor pago de uma
+        abertura criada sem ele."""
+        product = sealed.market_booster(settings, con(), set_code)
+        if product is None:
+            raise HTTPException(404, "Esse set não tem preço de mercado do booster no TCGplayer.")
+        return {"set": set_code, "name": product["name"], "usd": product["usd"]}
+
     @app.get("/api/sealed/products")
     def sealed_products(set_code: str = Query(..., alias="set")):
         """Os lacrados do set à venda no TCGplayer, com o preço de hoje."""

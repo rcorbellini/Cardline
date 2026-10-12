@@ -29,6 +29,7 @@ import sqlite3
 import sys
 import time
 import traceback
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -201,6 +202,8 @@ def create_run(
         options["partners_terms"] = terms_version()  # a versão do termo aceito (web/termos.html)
     if partner_video:
         options["partner_video"] = True
+    if kind == "abertura" and paid is None:  # sem valor pago: o preço de mercado do booster, depois de identificar o set
+        options["paid_market"] = True
     if sealed and kind == "abertura":  # booster(s) que estavam nos lacrados: saem do estoque (voltam se excluir)
         from .sealed import take
 
@@ -362,7 +365,43 @@ def _prices(ctx: RunContext) -> str:
         msg += f" ({kept} com o preço {'do cadastro' if ctx.run['kind'] == 'cadastro' else 'da abertura'} mantido)"
     if offline:
         msg += f" · sem conexão: preços em cache para o set {', '.join(offline)}"
+    if paid := _market_paid(ctx, scan):
+        msg += f" · {paid}"
     return msg
+
+
+def pack_sets(cards: list[dict]) -> dict[int, str]:
+    """O set de cada booster do vídeo: o mais comum entre as cartas dele."""
+    return {p: Counter(c["set"] for c in cards if c["pack"] == p).most_common(1)[0][0]
+            for p in sorted({c["pack"] for c in cards if c.get("pack")})}
+
+
+def _market_paid(ctx: RunContext, scan: dict) -> str | None:
+    """A abertura criada sem valor pago fica com o preço de mercado do booster no TCGplayer (o último carregado), um
+    por booster do vídeo, na moeda da pipeline. Uma vez só: depois, o valor é como qualquer outro (editar tira a marca
+    de "preço de mercado", e reprocessar não mexe nele)."""
+    run, options = ctx.run, ctx.options
+    if run["kind"] != "abertura" or run["paid"] is not None or not options.get("paid_market"):
+        return None
+    from .sealed import market_booster
+
+    packs = pack_sets(scan["cards"])
+    prices = {code: market_booster(ctx.settings, ctx.con, code) for code in set(packs.values())}
+    missing = sorted(games.short_code(code) for code, product in prices.items() if product is None)
+    if not packs or missing:
+        return (f"sem preço de mercado do booster do set {', '.join(missing)}: o valor pago fica em branco" if missing
+                else None)
+    usd = sum(prices[code]["usd"] for code in packs.values())
+    try:
+        money = money_for(ctx.settings, options.get("currency"))
+    except SystemExit:  # nunca deu para carregar a cotação do dólar: o valor fica em dólar
+        money = money_for(ctx.settings, "USD")
+    paid = round(money.convert(usd), 2)
+    with ctx.con:
+        ctx.con.execute("UPDATE runs SET paid = ?, paid_currency = ?, paid_usd = ? WHERE id = ?",
+                        (paid, money.currency, usd, ctx.run_id))
+    n = len(packs)
+    return f"valor pago: {money.fmt(usd)}, o preço de mercado de {n} {'booster' if n == 1 else 'boosters'}"
 
 
 def _commit(ctx: RunContext) -> str:
@@ -525,12 +564,16 @@ def mark_stale(settings: Settings, run_id: int, from_step: str) -> None:
 
 def update_paid(settings: Settings, run_id: int, paid: float | None, currency: str) -> None:
     con = db.connect(settings.db_path)
-    kind = con.execute("SELECT kind FROM runs WHERE id = ?", (run_id,)).fetchone()["kind"]
+    run = con.execute("SELECT kind, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+    kind = run["kind"]
     if kind not in VIDEO_KINDS:
         raise ValueError("Cadastro de coleção não tem valor pago.")
+    options = json.loads(run["options"])
+    options.pop("paid_market", None)  # o valor agora é o informado (vazio fica vazio, sem voltar ao preço de mercado)
     with con:
-        con.execute("UPDATE runs SET paid = ?, paid_currency = ?, paid_usd = ? WHERE id = ?",
-                    (paid, currency.upper() if paid else None, to_usd(settings, paid, currency), run_id))
+        con.execute("UPDATE runs SET paid = ?, paid_currency = ?, paid_usd = ?, options = ? WHERE id = ?",
+                    (paid, currency.upper() if paid else None, to_usd(settings, paid, currency), json.dumps(options),
+                     run_id))
     if kind == "lacrados":  # o pago de cada booster registrado (dividido igualmente) muda ao reprocessar
         if con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'commit'", (run_id,)).fetchone()[0] == "done":
             mark_stale(settings, run_id, "commit")

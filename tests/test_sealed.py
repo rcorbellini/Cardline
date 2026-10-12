@@ -92,3 +92,46 @@ def test_an_opening_takes_the_booster_from_the_stock_and_gives_it_back_if_delete
         assert client.get("/api/sealed/boosters").json()[0]["qty"] == 3
         assert client.delete(f"/api/runs/{run_id}").status_code == 200
         assert client.get("/api/sealed/boosters").json()[0]["qty"] == 4  # o aberto voltou
+
+
+def test_an_opening_without_paid_value_gets_the_market_price_of_its_boosters(settings, tcg, tmp_path, monkeypatch):
+    from cardline import pipeline
+    from cardline.collection import save_scan
+
+    monkeypatch.setattr("cardline.catalog.fetch_cards", lambda con, code, langs=(): [])  # os preços das cartas: nada
+    con = db.connect(settings.db_path)
+    with con:
+        con.execute("INSERT INTO sets(code, id, name) VALUES ('2', 'set_2', 'Rise of the Floodborn')")  # sem grupo
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/api/sealed/booster?set=1").json() == {"set": "1", "name": "Booster Pack", "usd": 17.23}
+        assert client.get("/api/sealed/booster?set=2").status_code == 404
+
+    def opening(name, sets, **kw):
+        video = tmp_path / name
+        video.write_bytes(name.encode())
+        run_id = pipeline.create_run(settings, video, currency="BRL", **kw)
+        save_scan(pipeline.run_folder(settings, run_id), {"sets": sorted(set(sets)), "cards": [
+            {"uid": f"{i}", "card_id": f"crd_{i}", "set": code, "number": str(i), "foil": False, "t": float(i),
+             "pack": i + 1, "slot": 1} for i, code in enumerate(sets)]})
+        ctx = pipeline.RunContext(settings, db.connect(settings.db_path), run_id)
+        return run_id, ctx, pipeline._prices(ctx)
+
+    run_id, ctx, msg = opening("dois.mp4", ["1", "1"])
+    assert ctx.options["paid_market"] is True
+    assert (ctx.run["paid"], ctx.run["paid_currency"], ctx.run["paid_usd"]) == (172.3, "BRL", pytest.approx(34.46))
+    assert "valor pago: R$ 172,30, o preço de mercado de 2 boosters" in msg
+    pipeline.update_paid(settings, run_id, None, "BRL")  # apagou o valor: fica vazio, sem voltar ao preço de mercado
+    assert "paid_market" not in ctx.options
+    pipeline._prices(ctx)
+    assert ctx.run["paid"] is None
+
+    def offline(url, timeout=60):
+        raise OSError("sem rede")
+
+    monkeypatch.setattr(sealed.lorcast, "fetch", offline)  # sem conexão: o último preço carregado
+    _, ctx, _ = opening("sem-rede.mp4", ["1"])
+    assert ctx.run["paid_usd"] == 17.23
+    _, ctx, msg = opening("outro-set.mp4", ["1", "2"])  # um dos sets não tem preço do booster: fica em branco
+    assert ctx.run["paid"] is None and "sem preço de mercado do booster do set 2" in msg
+    _, ctx, _ = opening("informado.mp4", ["1"], paid=30)
+    assert "paid_market" not in ctx.options and ctx.run["paid"] == 30

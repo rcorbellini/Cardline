@@ -22,11 +22,18 @@ def _cache(settings: Settings, group: int, what: str):
     return settings.cache_dir / "tcgcsv" / f"{group}-{what}.json"
 
 
-def _fetch(settings: Settings, group: int, what: str, ttl: float = 0, game: str = "lorcana") -> list[dict]:
+def _fetch(settings: Settings, group: int, what: str, ttl: float = 0, game: str = "lorcana",
+           stale_ok: bool = False) -> list[dict]:
+    """Uma lista do tcgcsv, guardada em cache. `stale_ok`: sem conexão, vale a última que foi carregada."""
     path = _cache(settings, group, what)
     if ttl and path.exists() and time.time() - path.stat().st_mtime < ttl:
         return json.loads(path.read_text())
-    results = json.loads(lorcast.fetch(f"{tcgcsv(game)}/{group}/{what}"))["results"]
+    try:
+        results = json.loads(lorcast.fetch(f"{tcgcsv(game)}/{group}/{what}"))["results"]
+    except OSError:
+        if stale_ok and path.exists():
+            return json.loads(path.read_text())
+        raise
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(results))
     return results
@@ -48,14 +55,15 @@ def group_of(con, set_code: str) -> tuple[int, str, str]:
     return row["tcg_group_id"], row["name"], row["game"]
 
 
-def products(settings: Settings, con, set_code: str) -> list[dict]:
-    """Os lacrados do set à venda no TCGplayer, com o preço de mercado de hoje (o booster avulso primeiro)."""
+def products(settings: Settings, con, set_code: str, stale_ok: bool = False) -> list[dict]:
+    """Os lacrados do set à venda no TCGplayer, com o preço de mercado de hoje (o booster avulso primeiro).
+    `stale_ok`: sem conexão, os preços da última vez que foram carregados."""
     group, set_name, game = group_of(con, set_code)
-    prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game)
+    prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game, stale_ok=stale_ok)
               if p.get("subTypeName") in (None, "Normal")}
     out = [{"product_id": p["productId"], "name": short_name(p["name"], set_name, game), "full_name": p["name"],
             "image": p.get("imageUrl"), "usd": prices.get(p["productId"])}
-           for p in _fetch(settings, group, "products", PRODUCTS_TTL, game) if not p.get("extendedData")]
+           for p in _fetch(settings, group, "products", PRODUCTS_TTL, game, stale_ok) if not p.get("extendedData")]
     order = ("Play Booster", "Booster Pack", "Draft Booster", "Set Booster", "Collector Booster", "Booster Box",
              "Booster Bundle", "Sleeved Booster", "Elite Trainer Box", "Starter Deck", "Gift Set", "Illumineer's Trove")
     rank = lambda p: next((i for i, k in enumerate(order) if p["name"].startswith(k)), len(order))  # noqa: E731
@@ -159,9 +167,19 @@ def refresh_prices(settings: Settings, con, progress=lambda fraction, message=No
 # --- pipeline de lacrados: os boosters do vídeo ---------------------------------------------
 
 
-def booster_product(settings: Settings, con, set_code: str) -> dict | None:
+def booster_product(settings: Settings, con, set_code: str, stale_ok: bool = False) -> dict | None:
     """O booster avulso do set no TCGplayer (todas as artes têm o mesmo produto e preço)."""
-    return next((p for p in products(settings, con, set_code) if is_booster_name(p["name"])), None)
+    return next((p for p in products(settings, con, set_code, stale_ok) if is_booster_name(p["name"])), None)
+
+
+def market_booster(settings: Settings, con, set_code: str) -> dict | None:
+    """O booster avulso do set com o preço de mercado do TCGplayer: o de agora ou, sem conexão, o último carregado.
+    None: o set não tem booster com preço no TCGplayer (ou nunca deu para carregar)."""
+    try:
+        product = booster_product(settings, con, set_code, stale_ok=True)
+    except (OSError, ValueError, KeyError, LookupError):
+        return None
+    return product if product and product["usd"] is not None else None
 
 
 def price_packs(settings: Settings, con, scan: dict, progress=lambda fraction, message=None: None) -> tuple[int, list[str]]:

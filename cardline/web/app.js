@@ -460,8 +460,11 @@ function renderRun() {
     Ordem, foil e cartas repetidas não contam. Se for o mesmo booster, exclua uma delas para a coleção não contar as cartas em dobro.` : '');
   $('#r-paid').hidden = cadastro;
   if (!editingPaid && !cadastro) {
+    const market = r.options?.paid_market, priced = r.steps.some(s => s.name === 'prices' && s.status === 'done');
     patch($('#r-paid'), `<small>Valor pago</small><b class="num">${r.paid != null ? `${sym(r.paid_currency)} ${nf.format(r.paid)}` : '—'}</b>
       ${r.paid != null && r.paid_currency !== S.cur ? `<div class="muted" style="font-size:13px">≈ ${money(r.paid_usd)}</div>` : ''}
+      ${market ? `<div class="muted" style="font-size:13px">${r.paid != null ? 'Preço de mercado do booster'
+        : priced ? 'Sem preço de mercado do booster deste set' : 'Vai o preço de mercado do booster, quando o set for identificado'}</div>` : ''}
       ${RO() ? '' : `<div><button class="linkbtn" data-action="edit-paid">${r.paid != null ? 'editar' : 'informar valor pago'}</button></div>`}`);
   }
   const d = r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
@@ -1041,8 +1044,29 @@ function setNewCurrency(cur) {
   newCurrency = cur === 'USD' ? 'USD' : 'BRL';
   document.querySelectorAll('[data-newcur]').forEach(b => b.setAttribute('aria-pressed', b.dataset.newcur === newCurrency));
   $('#paid-cur').textContent = sym(newCurrency);
+  syncPaidNote();
 }
 document.querySelectorAll('[data-newcur]').forEach(b => b.onclick = () => setNewCurrency(b.dataset.newcur));
+// valor pago em branco, na abertura: o servidor usa o preço de mercado do booster (o último carregado do TCGplayer),
+// um por booster, depois de identificar o set; com o set escolhido, a página já mostra quanto é
+const boosterPrices = new Map();  // set → promessa do { usd } (null: sem preço)
+async function syncPaidNote() {
+  const note = $('#paid-note'), code = $('#new-set').value, more = 'Se o vídeo tiver mais de um booster, informe o total.';
+  if (newKind() !== 'abertura') {
+    note.textContent = `${more} Pode deixar em branco e preencher depois.`;
+    $('#paid').placeholder = 'ex.: 34,90';
+    return;
+  }
+  if (code && !boosterPrices.has(code)) boosterPrices.set(code, api(`/api/sealed/booster?set=${encodeURIComponent(code)}`).catch(() => null));
+  const price = code ? await boosterPrices.get(code) : null;
+  if (code !== $('#new-set').value || newKind() !== 'abertura') return;  // mudou enquanto carregava
+  const each = price ? price.usd * (S.meta.rates[newCurrency] ?? 1) : null;
+  $('#paid').placeholder = each != null ? `${nf.format(each)} (mercado)` : 'ex.: 34,90';
+  note.textContent = `${more} ${!code ? 'Em branco, vale o preço de mercado do booster no TCGplayer (o último carregado), um por booster do vídeo.'
+    : each != null ? `Em branco, vale o preço de mercado do booster no TCGplayer: ${sym(newCurrency)} ${nf.format(each)} cada (o último carregado).`
+    : 'Este set não tem preço de mercado do booster no TCGplayer: em branco, o valor fica para preencher depois.'}`;
+}
+$('#new-set').addEventListener('change', syncPaidNote);
 // ---- logo do vídeo: o padrão (data/logos/padrao.png) ou um enviado agora ----
 let newLogo = null;  // { logo, url } enviado nesta criação; null = o padrão
 function syncLogoOption() {
@@ -1082,6 +1106,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
     : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : lacrados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
+  syncPaidNote();
 }
 document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', applyKind));
 const partnersRequired = () => !!S.quota?.limits;  // plano grátis: a abertura só sai com o vídeo liberado para os parceiros
