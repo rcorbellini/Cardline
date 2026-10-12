@@ -295,7 +295,9 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   com IA (o modelo de visão roda no servidor) não faz parte do grátis: a chave fica desligada e travada. O
   premium ainda vai ser definido.
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
-  no menu da foto). Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, o Resumo
+  no menu da foto). É nele que a página de quem entrou fica: a raiz leva para lá, com o resto do endereço junto
+  (`cardline.com.br/#/pipelines` vira `cardline.com.br/@nome#/pipelines`), e sem entrar a raiz é a página de
+  entrada. Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, o Resumo
   e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
   público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço. Quem
   visita não recebe o log das pipelines nem o vídeo enviado (só o vídeo com overlay e os recortes).

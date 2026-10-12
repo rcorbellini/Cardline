@@ -431,6 +431,8 @@ class CacheRules:
     def rule(path: str) -> str | None:
         if path.startswith("/api/"):
             return "no-store"
+        if path == "/":
+            return "private, no-cache"  # a raiz leva quem entrou para o endereço dele: nunca num cache compartilhado
         if path.startswith(("/runs/", "/logos/")):
             return "private, no-cache"
         if path.startswith(("/img/", "/set-icons/", "/vozes/")):
@@ -2154,6 +2156,16 @@ def create_app(settings: Settings) -> FastAPI:
         if path is None:
             raise HTTPException(404, "Logo não encontrado.")
         return FileResponse(path)
+    @app.api_route("/", methods=["GET", "HEAD"])
+    def home(request: Request):
+        """A página de quem entrou é o endereço dele (cardline.com.br/@nome): a raiz leva para lá, e o navegador leva
+        junto o resto do endereço (#/pipelines). Sem entrar, a raiz é a página de entrada."""
+        user = file_user(request)
+        if user is not None and user.handle:
+            query = request.url.query
+            return RedirectResponse(f"/@{user.handle}" + (f"?{query}" if query else ""), 302)
+        return FileResponse(WEB / "index.html")
+
     @app.get("/termos")
     def terms_page():
         """O termo de uso dos vídeos pelos perfis parceiros: a página aberta a todos e o popup da chave usam o mesmo

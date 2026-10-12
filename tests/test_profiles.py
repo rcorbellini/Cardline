@@ -82,3 +82,19 @@ def test_the_profile_page_says_whose_profile_it_is_even_with_an_encoded_at(setti
             assert page.status_code == 200 and '<body data-profile="dono">' in page.text
         assert 'data-profile="&lt;x&gt;"' in client.get("/@<x>").text  # escapado
         assert "data-profile" not in client.get("/").text
+
+
+def test_whoever_is_logged_in_goes_to_their_own_address(settings):
+    con = db.connect(settings.db_path)
+    owner = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    with TestClient(create_app(settings)) as client:
+        entrance = client.get("/")  # sem entrar: a página de entrada
+        assert entrance.status_code == 200 and "data-profile" not in entrance.text
+        client.cookies.set(auth.COOKIE, auth.new_session(con, owner.id))
+        home = client.get("/", follow_redirects=False)
+        assert home.status_code == 302 and home.headers["location"] == "/@dono"  # o navegador leva o #/pipelines junto
+        assert home.headers["cache-control"] == "private, no-cache"  # nunca num cache compartilhado
+        assert client.get("/?login_erro=x", follow_redirects=False).headers["location"] == "/@dono?login_erro=x"
+        assert client.head("/", follow_redirects=False).status_code == 302
+        page = client.get("/")
+        assert page.status_code == 200 and '<body data-profile="dono">' in page.text

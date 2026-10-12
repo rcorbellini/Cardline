@@ -2551,7 +2551,7 @@ function applyAccount() {
   $('#viewbanner').hidden = !v;
   $('#viewbanner').innerHTML = v ? `${avatar(v, 'small')}<span class="vbtext">Perfil de <b>${esc(v.name || '@' + v.handle)}</b>
       <span class="muted">@${esc(v.handle)}</span>: só visualização.</span>
-    <a class="linkbtn" href="/">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
+    <a class="linkbtn" href="${u ? `/@${esc(u.handle)}` : '/'}">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
 }
 $('#signin').onclick = () => { if (PROFILE) store.set('return', `/@${PROFILE}`); };  // depois de entrar, volta para o perfil
 function showNotice(html) {  // perfil privado ou inexistente: a página vira um aviso, no lugar da entrada
@@ -2566,7 +2566,7 @@ function showPrivate(prof, who) {
     <p>O perfil <b>@${esc(prof.handle)}</b> é privado. Para ver a coleção e as pipelines, peça para o dono
       <b>tornar o perfil público</b> ou <b>compartilhar com você</b>${email ? ` (com o e-mail ${esc(email)})` : ''}: as duas opções
       ficam no menu da foto do perfil, no canto de cima da página.</p>
-    ${who?.user ? '<a class="btn" href="/">Ir para a minha coleção</a>'
+    ${who?.user ? `<a class="btn" href="/@${esc(who.user.handle)}">Ir para a minha coleção</a>`
       : `<p class="muted small">Se ele já compartilhou com você, entre com a sua conta do Google.</p>
          <a class="btn googlebtn" href="/" data-return="/@${esc(prof.handle)}">${GOOGLE_G}Entrar</a>`}`);
   $('#login-body [data-return]')?.addEventListener('click', ev => store.set('return', ev.currentTarget.dataset.return));
@@ -2648,6 +2648,7 @@ function openAccount() {
       S.me.user.handle = (await api('/api/profile', json({ handle: $('#handle-input').value }, 'PATCH'))).handle;
       $('#profile-link').textContent = profileUrl(S.me.user.handle);
       $('#profile-link').href = `/@${S.me.user.handle}`;
+      history.replaceState(null, '', `/@${S.me.user.handle}${location.hash}`);  // a página é o endereço novo
       $('#handle-form').hidden = true;
       perr('');
     } catch (e) { perr(e.message); }
@@ -2743,7 +2744,7 @@ function renderGameSwitch() {
 function setGame(key, quiet = false) {
   if (!GAMES[key] || key === S.game) return;
   S.game = key;
-  if (!PROFILE) store.set('game', key);  // visitando um perfil, o jogo escolhido lá não muda o da sua coleção
+  if (!RO()) store.set('game', key);  // visitando o perfil de outra pessoa, o jogo escolhido lá não muda o da sua coleção
   F = { ...F, set: '', rarity: '', inks: [] };  // os filtros de um jogo não valem no outro
   S.runs = S.runsAll.filter(ofGame);
   S.history = null; S.sealed = null; S.sets = null;
@@ -2803,19 +2804,21 @@ async function refresh(collectionToo = false) {
   if (problem) { login.error = problem; history.replaceState(null, '', location.pathname + location.hash); }
   let who;
   try { who = await api('/api/auth/me'); } catch (e) { login.error = e.message; showLogin(); return; }
-  if (PROFILE) {  // cardline.com.br/@handle: o perfil de alguém, só para ver
-    let prof;
-    try { prof = await api(`/api/profiles/${encodeURIComponent(PROFILE)}`); }
-    catch (e) { showNotice(`<h2 class="noticetitle">Perfil não encontrado</h2><p>${esc(e.message)}</p><a class="btn" href="/">Ir para o cardline</a>`); return; }
-    if (prof.own) { location.replace('/' + location.hash); return; }  // o próprio perfil: a página de sempre
+  if (who.user) {
+    const back = store.get('return', null);  // entrou vindo do perfil de outra pessoa: volta para ele
+    if (back) { store.set('return', null); if (back !== location.pathname) { location.replace(back); return; } }
+    // a página de quem entrou é o endereço dele (cardline.com.br/@nome); a raiz leva para lá, com o resto junto
+    if (!PROFILE && who.user.handle) { location.replace(`/@${who.user.handle}${location.hash}`); return; }
+  }
+  if (!PROFILE) { showLogin(who); return; }
+  let prof;  // cardline.com.br/@handle: o seu perfil ou o de outra pessoa (aí só para ver)
+  try { prof = await api(`/api/profiles/${encodeURIComponent(PROFILE)}`); }
+  catch (e) { showNotice(`<h2 class="noticetitle">Perfil não encontrado</h2><p>${esc(e.message)}</p><a class="btn" href="/">Ir para o cardline</a>`); return; }
+  if (prof.own) S.me = who;  // o seu: a página com todas as ações
+  else {
     if (!prof.can_view) { showPrivate(prof, who); return; }
     S.me = who.user ? who : null;
     S.viewAs = { id: prof.id, name: prof.name, picture: prof.picture, handle: prof.handle };
-  } else {
-    if (!who.user) { showLogin(who); return; }
-    S.me = who;
-    const back = store.get('return', null);  // entrou vindo de um perfil: volta para ele
-    if (back) { store.set('return', null); location.replace(back); return; }
   }
   applyAccount();
   $('#app').hidden = false;
@@ -2829,7 +2832,7 @@ async function refresh(collectionToo = false) {
   S.cur = store.get('currency', S.meta.currency);
   if (!(S.cur in S.meta.rates)) S.cur = 'USD';
   S.col = await api('/api/collection');
-  if (PROFILE) {  // o perfil de outra pessoa abre no jogo em que ela tem mais cartas (não no último que você usou)
+  if (RO()) {  // o perfil de outra pessoa abre no jogo em que ela tem mais cartas (não no último que você usou)
     const n = {};
     for (const o of S.col.owned) { const g = S.col.cards[o.card]?.game || 'lorcana'; n[g] = (n[g] || 0) + o.qty; }
     const main = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
