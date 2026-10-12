@@ -986,10 +986,7 @@ function prepareNew() {
   $('#new-nosets').innerHTML = sets.length ? '' : `Nenhum set de ${esc(G().short)} baixado ainda: o reconhecimento precisa das imagens.
     ${S.me?.admin ? 'Baixe os sets que você vai abrir na aba <a href="#/sets">Sets</a>.' : 'Peça para o administrador baixar os sets na aba Sets.'}`;
   setNewCurrency(S.meta.currency);
-  const v = S.meta.verify;
-  $('#opt-verify').disabled = !v.available;
-  $('#opt-verify').checked = v.available && v.default;
-  $('#verify-label').textContent = v.available ? `${v.model} lê o nome e o número de cada recorte (~1 s por carta)` : 'Precisa do Ollama rodando (não encontrado)';
+  $('#opt-verify').checked = S.meta.verify.available && S.meta.verify.default;
   const nm = S.meta.narration;
   $('#opt-narration').checked = false;
   $('#narration-label').textContent = nm.unavailable ? `Para isso, ${nm.unavailable}`
@@ -1093,6 +1090,14 @@ function syncNewQuota() {
     + (partnersRequired() ? ' Obrigatório no plano grátis.' : '');
   $('#send').disabled = need || !!S.uploading;
   $('#send').title = need ? 'No plano grátis, a abertura precisa liberar o vídeo para os perfis parceiros' : '';
+  syncVerify();
+}
+function syncVerify() {  // a conferência com IA precisa do Ollama no servidor e não faz parte do plano grátis
+  const v = S.meta.verify, plan = S.quota?.verify !== false, box = $('#opt-verify');
+  box.disabled = !v.available || !plan;
+  if (box.disabled) box.checked = false;
+  $('#verify-label').textContent = !plan ? `Não faz parte do plano ${S.quota.name.toLowerCase()}.`
+    : v.available ? `${v.model} lê o nome e o número de cada recorte (~1 s por carta)` : 'Precisa do Ollama rodando (não encontrado)';
 }
 $('#opt-partners').onchange = syncNewQuota;
 function pickFile(f) {
@@ -2186,7 +2191,8 @@ function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cad
   const q = S.quota;
   if (!q?.limits) return q ? `Plano ${q.name.toLowerCase()}` : '';
   const parts = Object.entries(q.limits).map(([k, n]) => `${n} ${n === 1 ? QUOTA_WHAT[k][0] : QUOTA_WHAT[k][1]}`);
-  return `Plano ${q.name.toLowerCase()}: por dia, ${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}.`;
+  return `Plano ${q.name.toLowerCase()}: por dia, ${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`
+    + (q.verify ? '.' : '; sem a conferência das cartas com IA.');
 }
 function quotaText(what) {  // "Hoje: 1 de 2 aberturas de booster (plano grátis)."
   if (!S.quota?.limits) return '';

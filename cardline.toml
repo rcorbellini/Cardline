@@ -34,6 +34,7 @@ celebration_volume = 0.3
 # Modelo de visão do Ollama que confere cada carta lendo nome e número de coleção (ex.: "qwen3.5:4b").
 # Preenchido, a conferência já vem marcada no upload.
 # Só sinaliza divergências, nunca troca a carta sozinho. Vazio = desmarcada (marcando, usa qwen3.5:4b).
+# A conferência não faz parte do plano grátis: nas contas grátis ela fica sempre desligada.
 verify_model = ""
 
 # Processos paralelos no scan (padrão: núcleos - 1, no máximo 8).

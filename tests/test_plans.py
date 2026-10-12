@@ -74,6 +74,23 @@ def test_free_plan_has_daily_limits_and_extra_pipelines_wait(settings, videos, m
             assert boss.post("/api/runs", params={"filename": f"v{n}.mp4"}, content=videos(n)).json()["held"] is False
 
 
+def test_the_free_plan_cannot_turn_on_the_ai_check(settings, videos):
+    settings.verify_model = "qwen3.5:4b"  # com o modelo configurado, a conferência vem ligada por padrão
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        assert free.get("/api/quota").json()["verify"] is False and boss.get("/api/quota").json()["verify"] is True
+
+        def verify_option(who, n, **params):
+            run_id = who.post("/api/runs", params={"filename": f"v{n}.mp4", "partners": "true", **params},
+                              content=videos(n)).json()["id"]
+            return json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])["verify"]
+
+        assert verify_option(free, 1, verify="true") is False  # nem pedindo (uma página antiga, a API)
+        assert verify_option(free, 2) is False  # nem pelo padrão do servidor
+        assert verify_option(boss, 3, verify="true") is True and verify_option(boss, 4) is True
+
+
 def test_free_updates_are_limited_and_the_numbers_are_not_read_automatically(settings, monkeypatch):
     monkeypatch.setattr("cardline.server.refresh_prices", lambda s, codes, progress=None: {"sets": []})
     monkeypatch.setattr("cardline.sealed.refresh_prices", lambda *a, **k: 0)

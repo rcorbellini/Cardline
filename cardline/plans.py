@@ -3,7 +3,8 @@ atualizações (preços e números das redes); o premium ainda vai ser definido 
 
 O limite conta as pipelines que entraram na fila no dia (`runs.released_at`, data local do servidor). Passou do
 limite, a pipeline é criada do mesmo jeito, mas fica aguardando (status `held`): a pessoa coloca para rodar quando o
-limite liberar (no dia seguinte). Reprocessar uma pipeline que já rodou não conta de novo.
+limite liberar (no dia seguinte). Reprocessar uma pipeline que já rodou não conta de novo. A conferência das cartas
+com IA (o modelo de visão roda no servidor) não faz parte do grátis.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ WHAT = {  # (singular, plural) para as mensagens
     "atualizacao": ("atualização", "atualizações"),
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)
+VERIFY_PLANS = {"admin"}  # os planos que ligam a conferência das cartas com IA (premium: a definir)
 
 
 def today() -> str:
@@ -70,7 +72,13 @@ def quota(con, settings: Settings, user: auth.User) -> dict:
     p = plan(con, settings, user)
     tomorrow = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return {"plan": p, "name": NAMES[p], "limits": None if p == "admin" else LIMITS[p],
-            "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds")}
+            "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds"),
+            "verify": p in VERIFY_PLANS}
+
+
+def verify_allowed(con, settings: Settings, user: auth.User) -> bool:
+    """A conferência de cada carta com IA (o modelo de visão roda no servidor) não faz parte do plano grátis."""
+    return plan(con, settings, user) in VERIFY_PLANS
 
 
 def partners_required(con, settings: Settings, user: auth.User) -> bool:

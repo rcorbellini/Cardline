@@ -835,6 +835,8 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, "No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis "
                                      "parceiros do cardline.")
         hold = not plans.allows(con(), settings, user, kind)  # passou do limite do dia: fica aguardando
+        if not plans.verify_allowed(con(), settings, user):
+            verify = False  # a conferência com IA não faz parte do grátis (nem pelo padrão do servidor)
         if logo_name and not logo.path(acct(), logo_name):
             raise HTTPException(400, "Logo não encontrado; envie a imagem de novo.")
         if sealed_id and sealed.owner(con(), sealed_id) != me():

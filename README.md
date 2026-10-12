@@ -130,8 +130,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **Logo no vídeo** põe o logo semitransparente num canto, da capa ao resumo: vem marcado com o logo padrão
    (`data/logos/padrao.png`), e **Trocar logo** usa outra imagem só nesta pipeline (PNG com fundo transparente
    fica melhor).
-5. **Conferir com IA local** só fica habilitado com o Ollama rodando. Com `verify_model` no
-   `cardline.toml`, ele já vem marcado.
+5. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
+   `verify_model` no `cardline.toml`, ele já vem marcado.
 6. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
    pipeline e acompanha o progresso sozinha.
 
@@ -273,8 +273,9 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   **grátis** tem, por dia: 2 aberturas de booster, 1 cadastro de coleção, 1 registro de lacrados e 2 atualizações
   (preços ou números das redes; a leitura automática dos números é só do administrador). Passou do limite, a
   pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
-  **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. O premium ainda vai ser
-  definido.
+  **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. A conferência das cartas
+  com IA (o modelo de visão roda no servidor) não faz parte do grátis: a chave fica desligada e travada. O
+  premium ainda vai ser definido.
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
   no menu da foto). Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, o Resumo
   e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
