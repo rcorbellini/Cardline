@@ -501,6 +501,10 @@ function renderRun() {
   const logoControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Logo no vídeo</span>
     <div class="seg" role="group" aria-label="Logo no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
       `<button data-action="video-logo" data-on="${on}" aria-pressed="${on === logoOn}" ${active(r) || (on && !canLogo) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
+  const cols = ovColors(r.options?.colors);
+  const colorsControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cores do overlay</span>
+    <button class="colorchips" data-action="video-colors" ${active(r) ? 'disabled' : ''} title="Mudar as cores do overlay">${
+      Object.values(cols).map(c => `<i style="background:${c}"></i>`).join('')}<span>${isDefaultColors(cols) ? 'Padrão' : 'Personalizadas'}</span></button></div>`;
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
@@ -508,7 +512,7 @@ function renderRun() {
   const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
-  patch($('#r-video'), curControl + logoControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  patch($('#r-video'), curControl + logoControl + colorsControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
@@ -849,6 +853,7 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
     if (action === 'edit-paid') { editPaid(); return; }
+    if (action === 'video-colors') { editColors(S.run); return; }
     if (action === 'edit-card') { editCard(target.dataset.uid); return; }
     if (action === 'edit-pack') { editPack(target.dataset.uid); return; }
     if (action === 'video-currency') {
@@ -985,6 +990,65 @@ function editPaid() {
   };
 }
 
+// ---- cores do overlay: fundo dos painéis, destaque e texto (as padrão são as do cardline) ----
+const OV_DEFAULT = { panel: '#0C1126', accent: '#F2C14E', text: '#FFFFFF' };
+const OV_LABELS = { panel: 'Fundo', accent: 'Destaque', text: 'Texto' };
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const luminance = h => {
+  const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const mixHex = (a, b, k) => '#' + hexRgb(a).map((v, i) => Math.round(v * (1 - k) + hexRgb(b)[i] * k).toString(16).padStart(2, '0')).join('');
+const ovColors = colors => Object.fromEntries(Object.entries(OV_DEFAULT).map(([k, d]) => [k, (colors?.[k] || d).toUpperCase()]));
+const isDefaultColors = colors => { const c = ovColors(colors); return Object.keys(OV_DEFAULT).every(k => c[k] === OV_DEFAULT[k]); };
+function ovVars(colors) {  // as mesmas contas do overlay (Theme, em overlay.py), para a prévia bater com o vídeo
+  const c = ovColors(colors), light = luminance(c.panel) > 0.4;
+  const muted = isDefaultColors(c) ? '#B2BCD6' : mixHex(c.text, c.panel, 0.3);
+  return `--ovp:${c.panel};--ova:${c.accent};--ovt:${c.text};--ovm:${muted};--ovy:${light ? mixHex('#F5C542', '#000000', 0.35) : '#F5C542'}`;
+}
+function colorsHtml(colors) {
+  const c = ovColors(colors), slots = ['#AEB7C2', '#AEB7C2', '#4CC38A', '#AEB7C2', '#E39350', '#AEB7C2', '#8EC5FF'];
+  return `<span class="swatches" role="group" aria-label="Cores do overlay">${Object.keys(OV_DEFAULT).map(k =>
+      `<label class="swatch"><input type="color" data-ovcolor="${k}" value="${c[k].toLowerCase()}">${OV_LABELS[k]}</label>`).join('')}</span>
+    <div class="ovpreview" aria-hidden="true" style="${ovVars(c)}">
+      <div class="ovhud"><span class="ovl"><b>BOOSTER</b><small>7/12 cartas</small></span><b class="ovtotal">${sym(S.cur)} 48,90</b>
+        <span class="ovslots">${slots.map(x => `<i style="--c:${x}"></i>`).join('')}${'<i></i>'.repeat(5)}</span></div>
+      <div class="ovtag"><i class="ovbar"></i><span class="ovinfo"><em>RARA</em><b>Stitch</b><small>Rock Star</small></span>
+        <b class="ovprice">${sym(S.cur)} 12,30</b></div>
+    </div>`;
+}
+const readColors = box => Object.fromEntries([...box.querySelectorAll('[data-ovcolor]')].map(i => [i.dataset.ovcolor, i.value.toUpperCase()]));
+function setColors(box, colors) {
+  box.innerHTML = colorsHtml(colors);
+  box.oninput = ev => { if (ev.target.matches('[data-ovcolor]')) box.querySelector('.ovpreview').style.cssText = ovVars(readColors(box)); };
+}
+const colorsParam = colors => isDefaultColors(colors) ? null : Object.values(ovColors(colors)).join(',');
+// na pipeline: muda as cores e deixa o vídeo para reprocessar
+function editColors(r) {
+  $('#dlgbody').innerHTML = `<form class="editcard" id="colors-form">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Cores do overlay</h2>
+    <p class="muted">O fundo dos painéis, o destaque (títulos, contornos e o brilho da capa) e o texto. O vídeo muda
+      quando a pipeline for reprocessada.</p>
+    <div class="colorsui" id="colors-edit"></div>
+    <p class="error" id="colors-error" hidden></p>
+    <div class="actions"><button class="btn">Salvar</button>
+      <button type="button" class="btn ghost" id="colors-reset">Voltar às padrão</button></div>
+  </form>`;
+  setColors($('#colors-edit'), r.options?.colors);
+  $('#colors-reset').onclick = () => setColors($('#colors-edit'), null);
+  $('#dlg').className = 'dlg narrow';
+  $('#dlg').showModal();
+  $('#colors-form').onsubmit = async ev => {
+    ev.preventDefault();
+    const colors = readColors($('#colors-edit'));
+    try { await api(`/api/runs/${r.id}`, json({ colors: isDefaultColors(colors) ? null : colors }, 'PATCH')); }
+    catch (e) { $('#colors-error').textContent = e.message; $('#colors-error').hidden = false; return; }
+    $('#dlg').close();
+    await refresh();
+  };
+}
+
 // ---- nova pipeline ----
 function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
@@ -993,23 +1057,31 @@ function prepareNew() {
   $('#new-nosets').hidden = sets.length > 0;
   $('#new-nosets').innerHTML = sets.length ? '' : `Nenhum set de ${esc(G().short)} baixado ainda: o reconhecimento precisa das imagens.
     ${S.me?.admin ? 'Baixe os sets que você vai abrir na aba <a href="#/sets">Sets</a>.' : 'Peça para o administrador baixar os sets na aba Sets.'}`;
-  setNewCurrency(S.meta.currency);
-  $('#opt-verify').checked = S.meta.verify.available && S.meta.verify.default;
+  // começa com as opções da última pipeline criada (guardadas na conta); a liberação para os parceiros, não: ela vale
+  // por vídeo e precisa ser ligada a cada envio
+  const last = S.me?.prefs || {};
+  setNewCurrency(last.currency || S.meta.currency);
+  $('#opt-overlay').checked = last.overlay ?? true;
+  $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
   const nm = S.meta.narration;
-  $('#opt-narration').checked = false;
+  $('#opt-narration').checked = !nm.unavailable && !!last.narration;
   $('#narration-label').textContent = nm.unavailable ? `Para isso, ${nm.unavailable}`
     : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
-  newLogo = null;
-  $('#opt-logo').checked = !!S.meta.logo?.default;
+  newLogo = last.logo_name && last.logo_name !== S.meta.logo?.default ? { logo: last.logo_name, url: `/logos/${last.logo_name}` } : null;
+  $('#opt-logo').checked = last.logo ?? !!S.meta.logo?.default;
+  $('#opt-partners').checked = false;
+  setColors($('#colors-ui'), last.colors);
   loadSealedBoosters();
   syncNarrationOption();
   applyKind();
 }
-function syncNarrationOption() {  // a narração e o logo são do vídeo com overlay
+function syncNarrationOption() {  // a narração, o logo e as cores são do vídeo com overlay
   $('#opt-narration').disabled = !!S.meta.narration.unavailable || !$('#opt-overlay').checked;
   if ($('#opt-narration').disabled) $('#opt-narration').checked = false;
+  $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked;
   syncLogoOption();
 }
+$('#colors-default').onclick = () => setColors($('#colors-ui'), null);
 $('#opt-overlay').addEventListener('change', syncNarrationOption);
 // ---- booster dos lacrados: o valor de registro e o set vêm dele, e ele sai do estoque ----
 let sealedBoosters = [];
@@ -1080,6 +1152,7 @@ function syncLogoOption() {
   $('#logo-default').hidden = !newLogo || !def;
 }
 $('#opt-logo').addEventListener('change', syncLogoOption);
+$('#logo-preview').onerror = () => { if (newLogo) { newLogo = null; syncLogoOption(); } };  // o logo da última não existe mais
 $('#logo-change').onclick = () => { $('#logo-file').value = ''; $('#logo-file').click(); };
 $('#logo-default').onclick = () => { newLogo = null; $('#opt-logo').checked = true; syncLogoOption(); };
 $('#logo-file').onchange = async ev => {
@@ -1107,6 +1180,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : lacrados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
   syncPaidNote();
+  syncNarrationOption();
 }
 document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', applyKind));
 const partnersRequired = () => !!S.quota?.limits;  // plano grátis: a abertura só sai com o vídeo liberado para os parceiros
@@ -1211,6 +1285,8 @@ $('#new-form').onsubmit = async ev => {
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);
     params.set('logo', $('#opt-logo').checked ? newLogo?.logo || S.meta.logo?.default || '' : '');
+    const colors = $('#opt-overlay').checked && colorsParam(readColors($('#colors-ui')));
+    if (colors) params.set('colors', colors);
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }
   if ($('#new-set').value) params.set('set_hint', $('#new-set').value);
@@ -1229,6 +1305,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('upload', upload);
     const body = await api('/api/runs?' + params, { method: 'POST' });
     upload = null;
+    if (S.me && body.prefs) S.me.prefs = body.prefs;  // a próxima nova pipeline começa com estas opções
     loadQuota();
     S.file = null; $('#new-form').reset(); $('#drop').classList.remove('ready');
     $('#drop-title').textContent = 'Arraste o vídeo aqui ou clique para escolher';

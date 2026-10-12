@@ -164,11 +164,13 @@ def create_run(
     hold: bool = False,
     partners: bool = False,
     partner_video: bool = False,
+    colors: dict | None = None,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
     do vídeo por perfis parceiros do cardline (fixo: não muda depois). `partner_video`: o vídeo é de outra conta (liberado
-    para os parceiros): as cartas não entram na coleção de quem roda."""
+    para os parceiros): as cartas não entram na coleção de quem roda. `colors`: as cores do overlay (as de
+    `overlay.parse_colors`; vazio = as padrão)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -196,6 +198,8 @@ def create_run(
         "logo": logo if overlay else None,  # nome em data/logos; None = vídeo sem logo
         "partners": bool(partners),  # uso do vídeo por perfis parceiros do cardline (autorizado na criação)
     }
+    if overlay and colors:
+        options["colors"] = colors  # fundo dos painéis, destaque e texto do overlay
     if partners:
         from .plans import terms_version
 
@@ -429,7 +433,7 @@ def _overlay(ctx: RunContext) -> str:
 
     owner = dataclasses.replace(ctx.settings, account=run["user_id"])  # o logo é o do dono da pipeline
     render(ctx.settings, load_scan(ctx.dir), ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
-           run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")))
+           run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"))
     return "overlay.mp4 pronto" + (f" · capa de {ctx.settings.intro_seconds:g}s" if ctx.settings.intro_seconds > 0 else "")
 
 
@@ -616,6 +620,31 @@ def update_overlay_currency(settings: Settings, run_id: int, currency: str) -> N
     if options.get("currency") == currency:
         return
     options["currency"] = currency
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    step = con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'overlay'", (run_id,)).fetchone()
+    if step and step["status"] in ("done", "stale"):
+        mark_stale(settings, run_id, "overlay")
+
+
+def update_video_option(settings: Settings, run_id: int, key: str, value) -> None:
+    """Muda uma opção do vídeo com overlay (as cores, por exemplo; None tira): o vídeo fica desatualizado até
+    reprocessar."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar o vídeo.")
+    if run["kind"] not in VIDEO_KINDS:
+        raise ValueError("Cadastro de coleção não gera vídeo.")
+    options = json.loads(run["options"])
+    if options.get(key) == value:
+        return
+    if value is None:
+        options.pop(key, None)
+    else:
+        options[key] = value
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
     step = con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'overlay'", (run_id,)).fetchone()

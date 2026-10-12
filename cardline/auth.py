@@ -118,6 +118,20 @@ def set_profile(con, user_id: int, handle: str | None = None, public: bool | Non
             con.execute("UPDATE users SET public = ? WHERE id = ?", (int(public), user_id))
 
 
+def prefs(con, user_id: int) -> dict:
+    """As opções da última pipeline criada pela página (moeda, chaves e cores): a próxima já começa com elas."""
+    row = con.execute("SELECT prefs FROM users WHERE id = ?", (user_id,)).fetchone()
+    return json.loads(row["prefs"]) if row and row["prefs"] else {}
+
+
+def save_prefs(con, user_id: int, values: dict) -> dict:
+    """Guarda as opções usadas agora (as que não vieram ficam como estavam) e devolve todas."""
+    merged = {**prefs(con, user_id), **values}
+    with con:
+        con.execute("UPDATE users SET prefs = ? WHERE id = ?", (json.dumps(merged), user_id))
+    return merged
+
+
 def by_handle(con, handle: str) -> User | None:
     row = con.execute("SELECT * FROM users WHERE handle = ? COLLATE NOCASE", (handle.strip().lstrip("@"),)).fetchone()
     return _user(row) if row else None

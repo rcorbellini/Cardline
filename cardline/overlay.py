@@ -14,8 +14,10 @@ import colorsys
 import math
 import itertools
 import json
+import re
 import subprocess
 from collections import Counter
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -38,6 +40,7 @@ GOLD = (242, 193, 78, 255)
 WHITE = (255, 255, 255, 255)
 MUTED = (178, 188, 214, 255)
 DIM = (255, 255, 255, 46)
+INK = (14, 18, 34, 255)  # texto escuro sobre uma cor clara (selo da raridade, ícone do set)
 
 POP_IN = 0.35  # duração das animações, em segundos
 FADE_OUT = 0.25
@@ -69,6 +72,109 @@ def price_color(usd: float | None) -> tuple[int, int, int, int]:
     if usd < 20:
         return rgba("#F5C542")
     return rgba("#FF7AB6")
+
+
+DEFAULT_COLORS = {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}  # as cores que dá para trocar
+HEX = re.compile(r"#?[0-9A-Fa-f]{6}")
+
+
+def parse_colors(value: dict | str | None) -> dict[str, str] | None:
+    """As cores do overlay: {"panel", "accent", "text"} em #RRGGBB (ou "RRGGBB,RRGGBB,RRGGBB", nessa ordem). None
+    quando são as padrão (ou não vieram); ValueError quando uma não é cor."""
+    if not value:
+        return None
+    if isinstance(value, str):
+        parts = [p.strip() for p in value.split(",")]
+        if len(parts) != len(DEFAULT_COLORS):
+            raise ValueError("Informe as três cores do overlay: fundo, destaque e texto.")
+        value = dict(zip(DEFAULT_COLORS, parts))
+    out = {}
+    for key, default in DEFAULT_COLORS.items():
+        v = str(value.get(key) or default)
+        if not HEX.fullmatch(v):
+            raise ValueError(f"Cor inválida no overlay: {v}")
+        out[key] = "#" + v.lstrip("#").upper()
+    return None if out == DEFAULT_COLORS else out
+
+
+def luminance(rgb) -> float:
+    """Luminância relativa (a do contraste da WCAG): 0 é preto, 1 é branco."""
+    def lin(v: float) -> float:
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (lin(v) for v in rgb[:3])
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def ink_on(fill) -> tuple[int, int, int, int]:
+    """O texto que mais contrasta com o fundo `fill`: o escuro do overlay ou o branco."""
+    return INK if luminance(fill) > 0.19 else WHITE
+
+
+def mix(a, b, k: float) -> tuple[int, int, int]:
+    return tuple(round(x * (1 - k) + y * k) for x, y in zip(a[:3], b[:3]))
+
+
+@dataclass(frozen=True)
+class Theme:
+    """As cores do overlay: o fundo dos painéis, o destaque (títulos, contornos, ícone e brilho da capa) e o texto.
+    As padrão são o azul-marinho e o dourado do cardline. Raridades, foil e faixas de preço não mudam (num painel
+    claro, os preços escurecem para dar para ler)."""
+
+    panel: tuple[int, int, int] = PANEL[:3]
+    accent: tuple[int, int, int] = GOLD[:3]
+    text: tuple[int, int, int] = WHITE[:3]
+    muted_rgb: tuple[int, int, int] = MUTED[:3]
+
+    @classmethod
+    def of(cls, colors: dict | str | None) -> Theme:
+        colors = parse_colors(colors)
+        if colors is None:
+            return cls()
+        panel, accent, text = (rgba(colors[k])[:3] for k in DEFAULT_COLORS)
+        return cls(panel, accent, text, mix(text, panel, 0.3))
+
+    @property
+    def light(self) -> bool:
+        return luminance(self.panel) > 0.4
+
+    def bg(self, alpha: int = PANEL[3]) -> tuple:
+        return (*self.panel, alpha)
+
+    def deep(self, alpha: int) -> tuple:
+        """O fundo dos painéis grandes (capa e resumo): um pouco mais escuro que o do painel do topo."""
+        return (*(self.panel if self.light else tuple(round(v * 0.84) for v in self.panel)), alpha)
+
+    def gold(self, alpha: int = 255) -> tuple:
+        return (*self.accent, alpha)
+
+    @property
+    def white(self) -> tuple:
+        return (*self.text, 255)
+
+    @property
+    def muted(self) -> tuple:
+        return (*self.muted_rgb, 255)
+
+    @property
+    def dim(self) -> tuple:
+        return (*self.text, DIM[3])
+
+    @property
+    def ink(self) -> tuple:
+        return ink_on(self.accent)
+
+    def price(self, usd: float | None) -> tuple:
+        """A cor do preço escrito num painel."""
+        color = price_color(usd)
+        if color == WHITE:
+            return self.white
+        return (*mix(color, (0, 0, 0), 0.35), 255) if self.light else color
+
+    def result(self, gain: bool) -> tuple:
+        color = rgba("#5BE49B") if gain else rgba("#FF7A7A")
+        return (*mix(color, (0, 0, 0), 0.35), 255) if self.light else color
 
 
 def ease_out_back(x: float) -> float:
@@ -194,10 +300,13 @@ def card_name(c: dict) -> str:
 
 
 class Overlay:
+    theme = Theme()  # as cores padrão (o construtor troca pelas da pipeline)
+
     def __init__(self, scan: dict, money: Money, size: tuple[int, int], pack_size: int, paid_usd: float | None = None,
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
-                 logo_corner: str = "top-right", logo_opacity: float = 0.6):
+                 logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None):
+        self.theme = theme or Theme()
         self.cards = scan["cards"]
         self.game = games.get(scan.get("game"))
         self.foil_text = self.game.foil_label.upper()  # FOIL; no Pokémon, REVERSE HOLO
@@ -266,20 +375,21 @@ class Overlay:
         shadow = 18 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
-        s.rrect([ox, oy, ox + w, oy + h], 28 * u, fill=PANEL)
+        th = self.theme
+        s.rrect([ox, oy, ox + w, oy + h], 28 * u, fill=th.bg())
         s.rrect([ox, oy, ox + 12 * u, oy + h], 6 * u, fill=accent)
         x = ox + pad + 14 * u
         y = oy + 22 * u
         s.rrect([x, y, x + badge_w, y + 38 * u], 19 * u, fill=accent)
-        s.text((x + badge_w / 2, y + 19 * u), badge_text, "SemiBold", 21 * u, (14, 18, 34, 255), anchor="mm")
+        s.text((x + badge_w / 2, y + 19 * u), badge_text, "SemiBold", 21 * u, ink_on(accent), anchor="mm")
         if foil_w:
             s.paste(rainbow(round(foil_w), round(38 * u), 19 * u), (x + badge_w + 10 * u, y))
             s.text((x + badge_w + 10 * u + foil_w / 2, y + 19 * u), self.foil_text, "Bold", 21 * u, (20, 20, 40, 255),
                    anchor="mm")
-        s.text((x, y + 50 * u), name, "Bold", name_size, WHITE)
+        s.text((x, y + 50 * u), name, "Bold", name_size, th.white)
         if version:
-            s.text((x, y + 50 * u + name_size * 1.2), version, "Medium", 27 * u, MUTED)
-        s.text((ox + w - pad, oy + h / 2), price, "ExtraBold", 58 * u, price_color(c.get("price_usd")), anchor="rm")
+            s.text((x, y + 50 * u + name_size * 1.2), version, "Medium", 27 * u, th.muted)
+        s.text((ox + w - pad, oy + h / 2), price, "ExtraBold", 58 * u, th.price(c.get("price_usd")), anchor="rm")
         return s.done(shadow=10 * u)
 
     def _badge(self, c: dict) -> tuple[str, tuple]:
@@ -328,14 +438,15 @@ class Overlay:
         shadow = 18 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
-        s.rrect([ox, oy, ox + w, oy + h], 32 * u, fill=PANEL, outline=(242, 193, 78, 120), width=2 * u)
+        th = self.theme
+        s.rrect([ox, oy, ox + w, oy + h], 32 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
         if icon:
             s.paste(icon, (ox + 20 * u, oy + (h - icon.height) / 2))
         x0 = ox + 30 * u + lead
         label = f"BOOSTER {pack}" if self.n_packs > 1 else "BOOSTER"
-        s.text((x0, oy + 26 * u), label, "SemiBold", 25 * u, GOLD)
-        s.text((x0, oy + 60 * u), f"{revealed}/{self.pack_size} cartas", "Medium", 25 * u, MUTED)
-        s.text((ox + w - 30 * u, oy + 58 * u), total_text, "ExtraBold", 62 * u, WHITE, anchor="rm")
+        s.text((x0, oy + 26 * u), label, "SemiBold", 25 * u, th.gold())
+        s.text((x0, oy + 60 * u), f"{revealed}/{self.pack_size} cartas", "Medium", 25 * u, th.muted)
+        s.text((ox + w - 30 * u, oy + 58 * u), total_text, "ExtraBold", 62 * u, th.white, anchor="rm")
         n = self.pack_size
         gap = 8 * u
         slot_w = (w - 60 * u - lead - gap * (n - 1)) / n
@@ -344,13 +455,13 @@ class Overlay:
             x = x0 + i * (slot_w + gap)
             state = slots[i] if i < len(slots) else None
             if state is None:
-                s.rrect([x, y, x + slot_w, y + 14 * u], 7 * u, fill=DIM)
+                s.rrect([x, y, x + slot_w, y + 14 * u], 7 * u, fill=th.dim)
             elif state == "foil":
                 s.paste(rainbow(round(slot_w), round(14 * u), 7 * u), (x, y))
             else:
                 s.rrect([x, y, x + slot_w, y + 14 * u], 7 * u, fill=rgba(state))
         if session_text:
-            s.text((ox + w / 2, oy + h - 22 * u), session_text, "Medium", 21 * u, MUTED, anchor="mm")
+            s.text((ox + w / 2, oy + h - 22 * u), session_text, "Medium", 21 * u, th.muted, anchor="mm")
         img = s.done(shadow=12 * u)
         self._hud_cache[key] = img
         return img
@@ -367,10 +478,10 @@ class Overlay:
                 w = height * 0.86
                 s = Sprite(w, height)
                 hexagon = [(w / 2, 0), (w, height * 0.25), (w, height * 0.75), (w / 2, height), (0, height * 0.75), (0, height * 0.25)]
-                s.d.polygon([(x * SS, y * SS) for x, y in hexagon], fill=GOLD)
+                s.d.polygon([(x * SS, y * SS) for x, y in hexagon], fill=self.theme.gold())
                 size = height * 0.38
                 size *= min(1.0, w * 0.74 / s.textlen(code, "ExtraBold", size))  # códigos longos encolhem para caber
-                s.text((w / 2, height / 2), code, "ExtraBold", size, (14, 18, 34, 255), anchor="mm")
+                s.text((w / 2, height / 2), code, "ExtraBold", size, self.theme.ink, anchor="mm")
                 img = s.done()
             self._icon_cache[key] = img
         return self._icon_cache[key]
@@ -462,10 +573,11 @@ class Overlay:
         codes = [self.pack_set[p] for p in packs]
         title = "BOOSTER" if len(packs) == 1 else f"{len(packs)} BOOSTERS"
         names = " + ".join(dict.fromkeys(self.names.get(c, f"Set {c}") for c in codes))
-        lines = [(title, "SemiBold", 30 * u, GOLD), (names, "SemiBold", 42 * u, WHITE)]
+        th = self.theme
+        lines = [(title, "SemiBold", 30 * u, th.gold()), (names, "SemiBold", 42 * u, th.white)]
         if self.paid:
             value, currency = self.paid
-            lines.append((Money(currency).fmt(value), "ExtraBold", 108 * u, WHITE))
+            lines.append((Money(currency).fmt(value), "ExtraBold", 108 * u, th.white))
         m = Sprite(1, 1)
         max_w = W * 0.88 - 96 * u
         fitted = []
@@ -479,8 +591,7 @@ class Overlay:
         h = 2 * pad + sum(sz for _, _, sz, _ in fitted) + sum(gaps[: len(fitted) - 1])
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
-        s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=(10, 14, 32, 236), outline=(242, 193, 78, 150),
-                width=2 * u)
+        s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=th.deep(236), outline=th.gold(150), width=2 * u)
         y = shadow + pad
         for i, (text, weight, size, color) in enumerate(fitted):
             s.text((shadow + w / 2, y + size / 2), text, weight, size, color, anchor="mm")
@@ -503,7 +614,7 @@ class Overlay:
         cy = top + main.height / 2
         glow = Image.new("RGBA", (round(main.width * 2.2), round(main.height * 1.6)), (0, 0, 0, 0))
         gd = ImageDraw.Draw(glow)
-        gd.ellipse([glow.width * 0.2, glow.height * 0.15, glow.width * 0.8, glow.height * 0.85], fill=(242, 193, 78, 120))
+        gd.ellipse([glow.width * 0.2, glow.height * 0.15, glow.width * 0.8, glow.height * 0.85], fill=th.gold(120))
         glow = glow.filter(ImageFilter.GaussianBlur(70 * u))
         self._cover = {"images": images, "panel": panel, "glow": glow, "cx": W / 2, "cy": cy,
                        "panel_cy": top + main.height + gap + panel.height / 2}
@@ -572,28 +683,28 @@ class Overlay:
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
-        s.rrect([ox, oy, ox + w, oy + h], 36 * u, fill=(10, 14, 32, 242), outline=(242, 193, 78, 150), width=2 * u)
+        th = self.theme
+        s.rrect([ox, oy, ox + w, oy + h], 36 * u, fill=th.deep(242), outline=th.gold(150), width=2 * u)
         title = "RESUMO DO BOOSTER" if self.n_packs == 1 else f"RESUMO · {self.n_packs} BOOSTERS"
-        s.text((ox + w / 2, oy + 46 * u), title, "SemiBold", 28 * u, GOLD, anchor="mm")
+        s.text((ox + w / 2, oy + 46 * u), title, "SemiBold", 28 * u, th.gold(), anchor="mm")
         total = sum(c.get("price_usd") or 0 for c in self.cards)
-        s.text((ox + w / 2, oy + 112 * u), self.money.fmt(total), "ExtraBold", 80 * u, WHITE, anchor="mm")
+        s.text((ox + w / 2, oy + 112 * u), self.money.fmt(total), "ExtraBold", 80 * u, th.white, anchor="mm")
         if self.n_packs > 1:
             per_pack = " · ".join(
                 f"#{p}: {self.money.fmt(sum(c.get('price_usd') or 0 for c in self.cards if c['pack'] == p))}"
                 for p in range(1, self.n_packs + 1)
             )
-            s.text((ox + w / 2, oy + 168 * u), per_pack, "Medium", 22 * u, MUTED, anchor="mm")
+            s.text((ox + w / 2, oy + 168 * u), per_pack, "Medium", 22 * u, th.muted, anchor="mm")
         if self.paid_usd:
             diff = total - self.paid_usd
             pct = f" ({diff / self.paid_usd * 100:+.0f}%)".replace("-", "−")
             line = f"pago {self.money.fmt(self.paid_usd)}  ·  resultado {self.money.fmt(diff, sign=True)}{pct}"
-            color = rgba("#5BE49B") if diff >= 0 else rgba("#FF7A7A")
-            s.text((ox + w / 2, oy + head - 34 * u), line, "SemiBold", 25 * u, color, anchor="mm")
+            s.text((ox + w / 2, oy + head - 34 * u), line, "SemiBold", 25 * u, th.result(diff >= 0), anchor="mm")
         y = oy + head
         for i, c in enumerate(rows):
             if i == 0:
                 s.rrect([ox + 18 * u, y + 3 * u, ox + w - 18 * u, y + row_h - 3 * u], 18 * u,
-                        fill=(242, 193, 78, 38), outline=(242, 193, 78, 200), width=2 * u)
+                        fill=th.gold(38), outline=th.gold(200), width=2 * u)
             mid = y + row_h / 2
             s.d.ellipse([(ox + 40 * u) * SS, (mid - 9 * u) * SS, (ox + 58 * u) * SS, (mid + 9 * u) * SS],
                         fill=rgba(rarity.color(c["rarity"], self.game)))
@@ -604,15 +715,15 @@ class Overlay:
             room = w - 80 * u - price_w - 40 * u - (foil_w + 18 * u if c.get("foil") else 0)
             while s.textlen(name, "SemiBold", 29 * u) > room and len(name) > 4:
                 name = name[:-2].rstrip() + "…"
-            s.text((ox + 76 * u, mid), name, "SemiBold", 29 * u, WHITE, anchor="lm")
+            s.text((ox + 76 * u, mid), name, "SemiBold", 29 * u, th.white, anchor="lm")
             if c.get("foil"):
                 fx = ox + 76 * u + s.textlen(name, "SemiBold", 29 * u) + 14 * u
                 s.paste(rainbow(round(foil_w), round(30 * u), 15 * u), (fx, mid - 15 * u))
                 s.text((fx + foil_w / 2, mid), self.foil_text, "Bold", 17 * u, (20, 20, 40, 255), anchor="mm")
-            s.text((ox + w - 40 * u, mid), price, "Bold", 32 * u, price_color(c.get("price_usd")), anchor="rm")
+            s.text((ox + w - 40 * u, mid), price, "Bold", 32 * u, th.price(c.get("price_usd")), anchor="rm")
             y += row_h
         if extra:
-            s.text((ox + w / 2, y + 25 * u), f"+ {extra} cartas", "Medium", 24 * u, MUTED, anchor="mm")
+            s.text((ox + w / 2, y + 25 * u), f"+ {extra} cartas", "Medium", 24 * u, th.muted, anchor="mm")
         return s.done(shadow=16 * u)
 
 
@@ -623,15 +734,15 @@ class SealedOverlay(Overlay):
     def __init__(self, scan: dict, money: Money, size: tuple[int, int], paid_usd: float | None = None,
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
-                 logo_corner: str = "top-right", logo_opacity: float = 0.6):
+                 logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None):
         names = names or {}
         packs = [{**p, "name": p.get("set_name") or names.get(p["set"], f"Set {p['set']}"), "version": None,
                   "rarity": None, "foil": False, "pack": 1} for p in scan["packs"]]
         super().__init__({"cards": packs}, money, size, max(1, len(packs)), paid_usd, icons, names, paid, intro,
-                         logo, logo_corner, logo_opacity)
+                         logo, logo_corner, logo_opacity, theme)
 
     def _badge(self, c: dict) -> tuple[str, tuple]:
-        return "BOOSTER", GOLD
+        return "BOOSTER", self.theme.gold()
 
     def _sets_in_order(self) -> list[str]:
         """Os sets na ordem em que aparecem no vídeo, cada um uma vez."""
@@ -649,13 +760,14 @@ class SealedOverlay(Overlay):
         shadow = 18 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
-        s.rrect([ox, oy, ox + w, oy + h], 32 * u, fill=PANEL, outline=(242, 193, 78, 120), width=2 * u)
+        th = self.theme
+        s.rrect([ox, oy, ox + w, oy + h], 32 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
         if icon:
             s.paste(icon, (ox + 20 * u, oy + (h - icon.height) / 2))
         x0 = ox + 30 * u + lead
-        s.text((x0, oy + 34 * u), "LACRADOS", "SemiBold", 25 * u, GOLD)
-        s.text((x0, oy + 72 * u), f"{shown} {'booster' if shown == 1 else 'boosters'}", "Medium", 27 * u, MUTED)
-        s.text((ox + w - 30 * u, oy + h / 2), total_text, "ExtraBold", 62 * u, WHITE, anchor="rm")
+        s.text((x0, oy + 34 * u), "LACRADOS", "SemiBold", 25 * u, th.gold())
+        s.text((x0, oy + 72 * u), f"{shown} {'booster' if shown == 1 else 'boosters'}", "Medium", 27 * u, th.muted)
+        s.text((ox + w - 30 * u, oy + h / 2), total_text, "ExtraBold", 62 * u, th.white, anchor="rm")
         img = s.done(shadow=12 * u)
         self._hud_cache[key] = img
         return img
@@ -689,19 +801,19 @@ class SealedOverlay(Overlay):
         self.pack_set = {i + 1: code for i, code in enumerate(sets[:3])}  # a capa da abertura usa o mapa booster→set
         cover = super()._cover_sprites()
         u, W = self.u, self.W
-        lines = [("REGISTRO DE LACRADOS", "SemiBold", 30 * u, GOLD),
-                 (f"{n} {'booster' if n == 1 else 'boosters'}", "ExtraBold", 96 * u, WHITE),
-                 (f"{len(sets)} {'set' if len(sets) == 1 else 'sets'}", "SemiBold", 34 * u, MUTED)]
+        th = self.theme
+        lines = [("REGISTRO DE LACRADOS", "SemiBold", 30 * u, th.gold()),
+                 (f"{n} {'booster' if n == 1 else 'boosters'}", "ExtraBold", 96 * u, th.white),
+                 (f"{len(sets)} {'set' if len(sets) == 1 else 'sets'}", "SemiBold", 34 * u, th.muted)]
         if self.paid:
-            lines.append((f"pago {Money(self.paid[1]).fmt(self.paid[0])}", "SemiBold", 34 * u, WHITE))
+            lines.append((f"pago {Money(self.paid[1]).fmt(self.paid[0])}", "SemiBold", 34 * u, th.white))
         m = Sprite(1, 1)
         pad, gap = 44 * u, 16 * u
         w = min(W * 0.88, max(560 * u, max(m.textlen(t, wt, sz) for t, wt, sz, _ in lines) + 2 * pad))
         h = 2 * pad + sum(sz for _, _, sz, _ in lines) + gap * (len(lines) - 1)
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
-        s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=(10, 14, 32, 236), outline=(242, 193, 78, 150),
-                width=2 * u)
+        s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=th.deep(236), outline=th.gold(150), width=2 * u)
         y = shadow + pad
         for text, weight, size, color in lines:
             s.text((shadow + w / 2, y + size / 2), text, weight, size, color, anchor="mm")
@@ -729,24 +841,24 @@ class SealedOverlay(Overlay):
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
-        s.rrect([ox, oy, ox + w, oy + h], 36 * u, fill=(10, 14, 32, 242), outline=(242, 193, 78, 150), width=2 * u)
-        s.text((ox + w / 2, oy + 46 * u), "RESUMO DOS LACRADOS", "SemiBold", 28 * u, GOLD, anchor="mm")
+        th = self.theme
+        s.rrect([ox, oy, ox + w, oy + h], 36 * u, fill=th.deep(242), outline=th.gold(150), width=2 * u)
+        s.text((ox + w / 2, oy + 46 * u), "RESUMO DOS LACRADOS", "SemiBold", 28 * u, th.gold(), anchor="mm")
         total = sum(c.get("price_usd") or 0 for c in self.cards)
-        s.text((ox + w / 2, oy + 112 * u), self.money.fmt(total), "ExtraBold", 80 * u, WHITE, anchor="mm")
+        s.text((ox + w / 2, oy + 112 * u), self.money.fmt(total), "ExtraBold", 80 * u, th.white, anchor="mm")
         n = len(self.cards)
         s.text((ox + w / 2, oy + 168 * u), f"{n} {'booster' if n == 1 else 'boosters'} · {len(groups)} "
-               f"{'set' if len(groups) == 1 else 'sets'}", "Medium", 24 * u, MUTED, anchor="mm")
+               f"{'set' if len(groups) == 1 else 'sets'}", "Medium", 24 * u, th.muted, anchor="mm")
         if self.paid_usd:
             diff = total - self.paid_usd
             pct = f" ({diff / self.paid_usd * 100:+.0f}%)".replace("-", "−")
             line = f"pago {self.money.fmt(self.paid_usd)}  ·  resultado {self.money.fmt(diff, sign=True)}{pct}"
-            color = rgba("#5BE49B") if diff >= 0 else rgba("#FF7A7A")
-            s.text((ox + w / 2, oy + head - 34 * u), line, "SemiBold", 25 * u, color, anchor="mm")
+            s.text((ox + w / 2, oy + head - 34 * u), line, "SemiBold", 25 * u, th.result(diff >= 0), anchor="mm")
         y = oy + head
         for i, (code, items) in enumerate(rows):
             if i == 0:
                 s.rrect([ox + 18 * u, y + 3 * u, ox + w - 18 * u, y + row_h - 3 * u], 18 * u,
-                        fill=(242, 193, 78, 38), outline=(242, 193, 78, 200), width=2 * u)
+                        fill=th.gold(38), outline=th.gold(200), width=2 * u)
             mid = y + row_h / 2
             icon = self._set_icon(code, 48 * u)
             s.paste(icon, (ox + 40 * u, mid - icon.height / 2))
@@ -757,17 +869,18 @@ class SealedOverlay(Overlay):
             room = w - 120 * u - price_w - 40 * u
             while s.textlen(name, "SemiBold", 29 * u) > room and len(name) > 4:
                 name = name[:-2].rstrip() + "…"
-            s.text((ox + 100 * u, mid), name, "SemiBold", 29 * u, WHITE, anchor="lm")
-            s.text((ox + w - 40 * u, mid), price, "Bold", 32 * u, price_color(value), anchor="rm")
+            s.text((ox + 100 * u, mid), name, "SemiBold", 29 * u, th.white, anchor="lm")
+            s.text((ox + w - 40 * u, mid), price, "Bold", 32 * u, th.price(value), anchor="rm")
             y += row_h
         if extra:
-            s.text((ox + w / 2, y + 25 * u), f"+ {extra} sets", "Medium", 24 * u, MUTED, anchor="mm")
+            s.text((ox + w / 2, y + 25 * u), f"+ {extra} sets", "Medium", 24 * u, th.muted, anchor="mm")
         return s.done(shadow=16 * u)
 
 
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
+    colors: dict | None = None,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim)."""
     sealed = scan.get("kind") == "lacrados"
@@ -787,11 +900,13 @@ def render(
     intro = max(0.0, settings.intro_seconds)
     corner = settings.logo_corner if settings.logo_corner in CORNERS else CORNERS[0]
     paid_as = (paid, paid_currency or "BRL") if paid else None
+    theme = Theme.of(colors)
     if sealed:
-        ov = SealedOverlay(scan, money, size, paid_usd, icons, names, paid_as, intro, logo, corner, settings.logo_opacity)
+        ov = SealedOverlay(scan, money, size, paid_usd, icons, names, paid_as, intro, logo, corner, settings.logo_opacity,
+                           theme)
     else:
         ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), paid_usd, icons, names, paid_as,
-                     intro, logo, corner, settings.logo_opacity)
+                     intro, logo, corner, settings.logo_opacity, theme)
     tmp = out.with_name(out.stem + ".imagem.part.mp4")  # o vídeo anterior continua válido até o novo ficar pronto
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0

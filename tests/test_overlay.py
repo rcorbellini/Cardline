@@ -131,3 +131,16 @@ def test_logos_are_kept_as_png_by_content(tmp_path):
     assert logo.path(s, "../cardline.db") is None and logo.default(s) is None
     with pytest.raises(ValueError):
         logo.save(s, b"isto nao e imagem")
+
+
+def test_overlay_colors_paint_the_panels_and_keep_the_text_readable():
+    from cardline.overlay import INK, Theme, parse_colors
+
+    assert parse_colors({"panel": "#0c1126"}) is None and Theme.of(None) == Theme()  # as padrão
+    light = Theme.of("#FFFFFF,#1A237E,#222222")  # painel branco, destaque azul-escuro, texto quase preto
+    assert light.light and light.ink != INK  # no destaque escuro, o texto do ícone fica claro
+    assert light.price(30.0)[:3] != Theme().price(30.0)[:3]  # num painel claro, o preço escurece para dar para ler
+    scan = {"cards": [card(1.0, "Mickey", price=30.0)]}
+    ov = Overlay(scan, Money("USD"), (360, 640), 12, theme=light)
+    hud = np.asarray(ov._hud(1, 1, "US$ 30,00", ("#AEB7C2",), None))
+    assert min(hud[hud.shape[0] // 2, hud.shape[1] // 2][:3]) > 220  # o fundo do painel é o branco escolhido

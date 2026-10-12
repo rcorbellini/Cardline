@@ -41,6 +41,7 @@ from .collection import card_uid, load_scan, remove_card, remove_repeated, repea
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, to_usd, usd_brl
+from .overlay import parse_colors
 from .video import probe
 
 WEB = Path(__file__).parent / "web"
@@ -284,6 +285,7 @@ class RunPatch(BaseModel):
     currency: str | None = None  # moeda do vídeo com overlay
     narration: bool | None = None  # liga/desliga a narração do vídeo
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
+    colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
 
 
 class ScriptBody(BaseModel):
@@ -879,7 +881,7 @@ def create_app(settings: Settings) -> FastAPI:
         set_hint: str | None = None, overlay: bool = True, verify: bool | None = None, currency: str | None = None,
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
-        game: str = "lorcana", partners: bool = False,
+        game: str = "lorcana", partners: bool = False, colors: str | None = None,
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
@@ -898,6 +900,10 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, "Esse booster não está nos seus lacrados.")
         if paid_currency.upper() not in CURRENCIES or (currency and currency.upper() not in CURRENCIES):
             raise HTTPException(400, "Moeda deve ser USD ou BRL.")
+        try:
+            theme = parse_colors(colors)  # as cores do overlay; as padrão viram None
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
         if upload_id:  # o vídeo já chegou em partes (/api/uploads)
             up = my_upload(upload_id)
             if up["size"] != up["total"]:
@@ -929,7 +935,7 @@ def create_app(settings: Settings) -> FastAPI:
                     paid_currency=paid_currency, set_hint=set_hint, overlay=overlay, verify=verify,
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
-                    hold=hold, partners=partners and kind == "abertura",
+                    hold=hold, partners=partners and kind == "abertura", colors=theme,
                 )
             except pipeline.DuplicateVideo as e:
                 raise HTTPException(409, {"message": str(e), "run_id": e.run_id}) from e
@@ -937,11 +943,19 @@ def create_app(settings: Settings) -> FastAPI:
                 raise HTTPException(409, str(e)) from e
         finally:
             tmp.unlink(missing_ok=True)
+        # a próxima pipeline começa com as opções desta (a liberação para os parceiros não: ela vale por vídeo e
+        # precisa ser ligada de novo a cada envio)
+        used = {"verify": bool(verify)} if kind != "lacrados" else {}
+        if kind in pipeline.VIDEO_KINDS:
+            used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
+                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme)
+        prefs = auth.save_prefs(con(), me(), used)
         if hold:
-            return {"id": run_id, "held": True, "message": plans.blocked(kind, plans.limits(con(), settings, user)[kind])
+            return {"id": run_id, "held": True, "prefs": prefs,
+                    "message": plans.blocked(kind, plans.limits(con(), settings, user)[kind])
                     + " A pipeline ficou aguardando: coloque para rodar quando o limite liberar."}
         runner.wake()
-        return {"id": run_id, "held": False}
+        return {"id": run_id, "held": False, "prefs": prefs}
 
     @app.post("/api/runs/{run_id}/release")
     def run_release(run_id: int):
@@ -1216,7 +1230,9 @@ def create_app(settings: Settings) -> FastAPI:
                 if body.logo and not logo.path(acct(), body.logo):
                     raise HTTPException(400, "Logo não encontrado; envie a imagem de novo.")
                 pipeline.update_logo(settings, run_id, body.logo or None)
-        except ValueError as e:  # cadastro não tem valor pago nem vídeo
+            if "colors" in sent:
+                pipeline.update_video_option(settings, run_id, "colors", parse_colors(body.colors))
+        except ValueError as e:  # cadastro não tem valor pago nem vídeo; cor inválida
             raise HTTPException(400, str(e)) from e
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
@@ -1915,7 +1931,7 @@ def create_app(settings: Settings) -> FastAPI:
             return {"user": None, "google": youtube.client(settings) is not None, "web": web_ready(request),
                     **({"public": public} if public and not web_ready(request) else {})}
         return {"user": {**user_json(user), "public": user.public}, "admin": auth.is_admin(c, settings, user),
-                "plan": plans.plan(c, settings, user),
+                "plan": plans.plan(c, settings, user), "prefs": auth.prefs(c, user.id),
                 "my_shares": auth.shares(c, user.id),
                 "shared_with_me": [user_json(u) for u in auth.shared_with(c, user)]}
 

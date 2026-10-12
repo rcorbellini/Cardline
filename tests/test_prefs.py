@@ -1,0 +1,77 @@
+import subprocess
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import db
+from cardline.config import Settings
+from cardline.server import create_app
+from cardline.video import ffmpeg_exe
+
+
+def video(path, seconds):
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", f"testsrc=size=64x64:rate=10:duration={seconds}",
+                    "-pix_fmt", "yuv420p", str(path)], check=True)
+    return path.read_bytes()
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)  # as pipelines só entram na fila
+    with TestClient(create_app(Settings(root=tmp_path))) as c:
+        yield c
+
+
+def test_the_next_pipeline_starts_with_the_options_of_the_last_one(client, tmp_path):
+    first, second = video(tmp_path / "a.mp4", 1), video(tmp_path / "b.mp4", 2)
+    assert client.get("/api/auth/me").json()["prefs"] == {}
+    bad = client.post("/api/runs?filename=a.mp4&colors=vermelho,azul,verde", content=first)
+    assert bad.status_code == 400 and "Cor inválida" in bad.json()["detail"]
+    r = client.post("/api/runs?filename=a.mp4&kind=abertura&currency=BRL&paid_currency=BRL&narration=false&partners=true"
+                    "&colors=%23112233,%23ff0000,%23FFFFFF", content=first).json()
+    colors = {"panel": "#112233", "accent": "#FF0000", "text": "#FFFFFF"}
+    assert r["prefs"] == {"verify": False, "currency": "BRL", "overlay": True, "narration": False, "logo": False,
+                          "logo_name": None, "colors": colors}  # a liberação para os parceiros vale por vídeo: não fica
+    assert client.get("/api/auth/me").json()["prefs"] == r["prefs"]
+    assert client.get(f"/api/runs/{r['id']}").json()["options"]["colors"] == colors
+    # o cadastro só tem a conferência: o resto fica como a abertura deixou
+    prefs = client.post("/api/runs?filename=b.mp4&kind=cadastro&verify=true", content=second).json()["prefs"]
+    assert prefs["verify"] is True and prefs["currency"] == "BRL" and prefs["colors"] == colors
+
+
+def test_the_overlay_colors_change_on_the_pipeline_and_the_video_waits_to_be_redone(client, tmp_path):
+    run_id = client.post("/api/runs?filename=a.mp4&colors=%23112233,%23FF0000,%23FFFFFF",
+                         content=video(tmp_path / "a.mp4", 1)).json()["id"]
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    with con:
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+    assert client.patch(f"/api/runs/{run_id}", json={"colors": {"panel": "#000000"}}).status_code == 200
+    run = client.get(f"/api/runs/{run_id}").json()
+    assert run["options"]["colors"] == {"panel": "#000000", "accent": "#F2C14E", "text": "#FFFFFF"}
+    assert run["status"] == "stale" and run["resume_from"] == "overlay"
+    assert client.patch(f"/api/runs/{run_id}", json={"colors": {"panel": "preto"}}).status_code == 400
+    assert client.patch(f"/api/runs/{run_id}", json={"colors": None}).status_code == 200  # de volta às padrão
+    assert "colors" not in client.get(f"/api/runs/{run_id}").json()["options"]
+
+
+def test_existing_database_gets_the_place_for_the_options(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, plan TEXT NOT NULL"
+                " DEFAULT 'free', handle TEXT, public INTEGER NOT NULL DEFAULT 0, name TEXT, picture TEXT,"
+                " created_at TEXT NOT NULL, last_login TEXT)")
+    old.execute("INSERT INTO users(email, handle, created_at) VALUES ('a@b.c', 'ana', '2026-10-01')")
+    old.execute("PRAGMA user_version = 15")
+    old.commit()
+    old.close()
+    from cardline import auth
+
+    con = db.connect(path)
+    assert auth.prefs(con, 1) == {}
+    assert auth.save_prefs(con, 1, {"currency": "BRL"}) == {"currency": "BRL"}
+    assert auth.save_prefs(con, 1, {"verify": True}) == {"currency": "BRL", "verify": True}

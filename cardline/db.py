@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -149,7 +149,8 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     name       TEXT,
     picture    TEXT,
     created_at TEXT NOT NULL,
-    last_login TEXT
+    last_login TEXT,
+    prefs      TEXT                           -- JSON: as opções da última pipeline criada (moeda, chaves, cores)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -297,6 +298,7 @@ MIGRATIONS = {
     13: lambda con: _plans(con),
     14: lambda con: _profiles(con),
     15: lambda con: _add_column(con, "jobs", "params", "TEXT"),  # a fila das sincronizações de sets
+    16: lambda con: _add_column(con, "users", "prefs", "TEXT"),  # a nova pipeline começa com as opções da última
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 
