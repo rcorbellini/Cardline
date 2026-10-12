@@ -409,7 +409,7 @@ def session_cookie(header: str | None) -> str | None:
 
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, as estatísticas e as pipelines
-PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets)")
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
 
@@ -970,6 +970,13 @@ def create_app(settings: Settings) -> FastAPI:
         if game not in games.GAMES:
             raise HTTPException(400, "Jogo desconhecido.")
         return [{"id": r["id"], **card_json(r)} for r in db.search_cards(con(), q, game, limit)]
+
+    @app.get("/api/cards/{card_id}/prices")
+    def card_prices(card_id: str, foil: bool = False):
+        """O preço de mercado da carta em cada coleta de preços, para o gráfico do detalhe da carta."""
+        if db.card(con(), card_id) is None:
+            raise HTTPException(404, "Carta não encontrada.")
+        return db.price_series(con(), card_id, foil)
 
     def copy_error(e: Exception) -> HTTPException:
         return HTTPException(404 if isinstance(e, LookupError) else 400, str(e))

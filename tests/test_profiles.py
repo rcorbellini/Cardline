@@ -58,6 +58,7 @@ def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(setti
         assert "log" not in detail and "error_full" not in detail  # o log (caminhos do servidor) é só do dono
         assert client.get("/api/collection", headers=view).status_code == 200
         assert client.get("/api/meta", headers=view).status_code == 200
+        assert client.get("/api/cards/nao-existe/prices", headers=view).status_code == 404  # o gráfico da carta abre
         assert client.get("/api/jobs", headers=view).status_code == 401  # só o que a página do perfil usa
         assert client.delete(f"/api/runs/{run_id}", headers=view).status_code == 401
         assert client.get(f"/runs/{run_id}/overlay.mp4").content == b"conteudo"

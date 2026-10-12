@@ -247,6 +247,32 @@ $('#results').addEventListener('click', async ev => {
 });
 
 // ---- detalhe da carta ----
+// o preço de mercado da carta em cada coleta de preços, com o valor de cada cópia quando você pegou (no dia da
+// abertura, do cadastro, da troca ou de quando adicionou)
+async function cardChart(e) {
+  const wrap = $('#card-chart');
+  let prices;
+  try { prices = await api(`/api/cards/${encodeURIComponent(e.card)}/prices?foil=${!!e.foil}`); }
+  catch (err) { patch(wrap, `<p class="muted chartempty">${esc(err.message)}</p>`); return; }
+  if (!wrap.isConnected) return;  // o diálogo já mostra outra carta
+  const days = new Map(prices.map(p => [p.day, { market: p.usd }]));
+  for (const x of e.copies || []) {
+    const run = x.run && S.runsAll.find(r => r.id === x.run);
+    const when = (run ? run.recorded_at || run.created_at : x.added || '').slice(0, 10);
+    if (!when || x.paid == null) continue;
+    const v = days.get(when) || {};
+    if (v.paid == null) v.paid = x.paid;
+    days.set(when, v);
+  }
+  const rows = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, v }));
+  const series = [{ key: 'market', label: 'Mercado', color: 'var(--s-now)' },
+    ...(rows.some(r => r.v.paid != null) ? [{ key: 'paid', label: RO() ? `Quando @${S.viewAs.handle} pegou` : 'Quando você pegou', color: 'var(--s-open)', points: true }] : [])];
+  patch($('#card-legend'), series.map(s => `<li><i style="--c:${s.color}"></i>${s.label}</li>`).join(''));
+  if (!rows.length) { patch(wrap, '<p class="muted chartempty">Ainda não há preço desta carta.</p>'); return; }
+  chartWidths.set(wrap, Math.round(wrap.getBoundingClientRect().width));
+  const rate = () => S.meta.rates[S.cur] ?? 1;
+  timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor da carta' });
+}
 function openCard(e) {
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
   const copies = e.copies.map(x => {
@@ -285,11 +311,15 @@ function openCard(e) {
         </div>
         ${own ? '' : interestHint(e)}
         <p class="error" id="copy-error" hidden></p>
+        <section class="cardchart"><div class="charthead"><b class="copieshead">Valor da carta</b>
+          <ul class="legend" id="card-legend"></ul></div>
+          <div class="chartwrap" id="card-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>
         ${copies ? `<b class="copieshead">Cópias</b><ul class="copies">${copies}</ul>` : ''}
       </div>
     </div>`;
   $('#dlg').className = 'dlg';
   if (!$('#dlg').open) $('#dlg').showModal();
+  cardChart(e);
   $('#dlgbody').onclick = async ev => {
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest]');
     if (!b) return;
@@ -1631,7 +1661,8 @@ function watchWidth(el, render) {  // redesenha quando a largura real do painel 
 }
 const dayLabel = d => d.split('-').reverse().slice(0, 2).join('/');  // "2026-10-08" → "08/10"
 const dayTime = d => new Date(`${d}T12:00:00`).getTime();
-// rows: [{ day: 'AAAA-MM-DD', v: { chave: valor } }]; display: valor → unidade do eixo; fmt: valor → texto
+// rows: [{ day: 'AAAA-MM-DD', v: { chave: valor } }]; display: valor → unidade do eixo; fmt: valor → texto;
+// uma série com `points` é só de marcadores (sem a linha ligando os dias)
 function timeChart({ wrap, rows, series, display, fmt, axis, what, minStep = 0 }) {
   const width = chartWidths.get(wrap);
   if (!width) return false;
@@ -1656,8 +1687,8 @@ function timeChart({ wrap, rows, series, display, fmt, axis, what, minStep = 0 }
   const dots = pw / rows.length >= 14;  // com espaço, um marcador por dia; apertado (celular, muitos dias), só o último
   for (const s of series) {
     const idx = rows.map((r, i) => r.v[s.key] != null ? i : -1).filter(i => i >= 0);
-    if (idx.length > 1) svg += `<polyline points="${idx.map(i => `${x(i).toFixed(1)},${y(rows[i].v[s.key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    for (const i of dots ? idx : idx.slice(-1)) svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(rows[i].v[s.key]).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--panel)" stroke-width="2"/>`;
+    if (idx.length > 1 && !s.points) svg += `<polyline points="${idx.map(i => `${x(i).toFixed(1)},${y(rows[i].v[s.key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const i of dots || s.points ? idx : idx.slice(-1)) svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(rows[i].v[s.key]).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--panel)" stroke-width="2"/>`;
   }
   const placed = [];  // rótulo no fim de cada linha só onde não colide; o resto fica na legenda, tooltip e tabela
   for (const s of series) {

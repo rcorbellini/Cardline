@@ -82,8 +82,10 @@ Busca por nome, subtítulo ou número (`1/169`), várias ordenações e visualiz
 vista. O funil mostra os outros filtros (set, raridade, foil, preço mínimo e tinta) e, fechado, conta quantos
 estão valendo. A tinta é escolhida pelo ícone de cada uma, desenhado a partir do símbolo oficial: escudo (Âmbar),
 vórtice (Ametista), onda (Esmeralda), fogo (Rubi), olho (Safira) e fortaleza (Aço). Clicar numa carta abre a
-imagem grande, os preços normal e foil, o link do TCGplayer e cada cópia: de qual pipeline veio (com link) e
-quanto valia na abertura e hoje.
+imagem grande, os preços normal e foil, o link do TCGplayer, o gráfico **Valor da carta** e cada cópia: de qual
+pipeline veio (com link) e quanto valia na abertura e hoje. O gráfico, no estilo dos das Estatísticas, mostra o
+preço de mercado da carta (no acabamento da cópia) em cada coleta de preços, até hoje, e um marcador com o valor
+de cada cópia no dia em que você pegou (abertura, cadastro, troca ou adicionada à mão).
 
 A coleção é editável pelo dono:
 

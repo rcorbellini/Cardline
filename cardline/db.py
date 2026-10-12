@@ -477,6 +477,19 @@ def display_name(row: sqlite3.Row | dict) -> str:
     return f"{row['name']} - {row['version']}" if row["version"] else row["name"]
 
 
+def price_series(con: sqlite3.Connection, card_id: str, foil: bool) -> list[dict]:
+    """O preço de mercado da carta em cada dia em que os preços foram coletados, com o de agora no fim (o dia de hoje
+    fica com o atual). Sem o preço do acabamento, vale o do outro, como em `price_on`."""
+    cols = ("usd_foil", "usd") if foil else ("usd", "usd_foil")
+    out = {r["day"]: r[cols[0]] if r[cols[0]] is not None else r[cols[1]] for r in con.execute(
+        "SELECT day, usd, usd_foil FROM price_history WHERE card_id = ? AND COALESCE(usd, usd_foil) IS NOT NULL"
+        " ORDER BY day", (card_id,))}
+    current = card(con, card_id)
+    if current is not None and price_usd(current, foil) is not None:
+        out[now()[:10]] = price_usd(current, foil)
+    return [{"day": d, "usd": v} for d, v in sorted(out.items())]
+
+
 def price_on(con: sqlite3.Connection, card_id: str, foil: bool, day: str) -> float | None:
     """Preço de mercado num dia: o último conhecido até ele; senão o primeiro depois; senão o atual."""
     cols = ("usd_foil", "usd") if foil else ("usd", "usd_foil")

@@ -853,3 +853,7 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .newsets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
 .newsets .setchip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text); padding: 3px 4px 3px 10px; }
 .newsets .setchip .linkbtn { padding: 0 4px; }
+.cardchart { margin: 16px 0 4px; }
+.cardchart .charthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.cardchart .copieshead { margin: 0; }
+.cardchart .chartwrap { min-height: 0; }

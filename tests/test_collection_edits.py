@@ -117,6 +117,15 @@ def test_the_catalog_search_finds_by_name_subtitle_or_number(settings, run):
         assert client.get("/api/cards", params={"q": "x", "game": "xadrez"}).status_code == 400
 
 
+def test_the_card_detail_gets_the_price_of_each_collection_day(settings, run):
+    with TestClient(create_app(settings)) as client:
+        prices = client.get("/api/cards/crd_1/prices", params={"foil": True}).json()
+        assert prices[0] == {"day": "2026-10-01", "usd": 2.5}  # a coleta de preços daquele dia
+        assert prices[-1]["usd"] == 4.0 and prices[-1]["day"] == db.now()[:10]  # e o de agora, hoje
+        assert [p["usd"] for p in client.get("/api/cards/crd_1/prices").json()] == [0.5, 1.0]
+        assert client.get("/api/cards/nao-existe/prices").status_code == 404
+
+
 def test_old_copies_are_linked_to_the_scan_so_removals_stick(settings, run):
     con = db.connect(settings.db_path)
     with con:
