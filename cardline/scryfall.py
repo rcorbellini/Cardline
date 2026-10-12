@@ -94,7 +94,7 @@ def to_row(c: dict) -> dict:
         "image_pt": None, "tcgplayer_url": (c.get("purchase_uris") or {}).get("tcgplayer"),
         "usd": _num(prices.get("usd")), "usd_foil": _num(prices.get("usd_foil")) or _num(prices.get("usd_etched")),
         "raw": json.dumps({k: c.get(k) for k in ("oracle_id", "lang", "frame", "border_color", "finishes",
-                                                 "promo_types", "tcgplayer_id")}),
+                                                 "promo_types", "tcgplayer_id", "booster")}),  # booster: sai em booster
     }
 
 

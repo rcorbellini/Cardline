@@ -142,6 +142,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    aparelho): a moeda, as chaves ligadas ou desligadas, o logo e as cores. A única que não fica guardada é
    **Liberar o vídeo para os perfis parceiros**: a autorização vale por vídeo e precisa ser ligada a cada envio (um
    consentimento já marcado não vale como consentimento na LGPD).
+   **As 3 cartas mais valiosas na capa** (só na abertura, com o overlay) põe na capa as cartas do set que valem
+   mais e podem sair no booster, com o preço, balançando de leve em 3D; na pipeline, **Cartas mais valiosas na
+   capa** liga ou desliga depois (o vídeo é refeito ao reprocessar).
 5. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
    `verify_model` no `cardline.toml`, ele já vem marcado.
 6. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
@@ -474,11 +477,11 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
-| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay); o corpo da requisição é o vídeo, ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
+| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo, ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |
-| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira) e/ou `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão); só o que for enviado muda |
+| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) e/ou `{"top_cards": true}` (as cartas mais valiosas na capa); só o que for enviado muda |
 | POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção (o preço na abertura não muda) |
 | GET / POST | `/api/sealed` | lacrados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |
@@ -524,7 +527,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | Conferir com IA local | (opcional) um modelo de visão do Ollama lê nome e número de cada recorte | `scan.json` |
 | Atualizar preços | busca os preços de hoje do set e fixa o preço da abertura de cada carta (foil ou não); ao reprocessar, o preço da abertura é mantido, e uma carta nova recebe o preço do dia da abertura | `scan.json` |
 | Registrar na coleção | substitui as cartas que esta pipeline tinha registrado | banco |
-| Gerar vídeo com overlay | vídeo 1080×1920: capa (o primeiro frame parado, com o booster e o valor pago), etiquetas com um "ka-ching" de caixa registradora a cada carta, aplausos quando a soma alcança o valor pago, painel do booster (ícone do set e total animado) e resumo (com valor pago e resultado) | `overlay.mp4`, `overlay.jpg` (a capa), `overlay.json` (tempos) |
+| Gerar vídeo com overlay | vídeo 1080×1920: capa (o primeiro frame parado, com o booster e o valor pago, e, se pedido, as 3 cartas mais valiosas do set), etiquetas com um "ka-ching" de caixa registradora a cada carta, aplausos quando a soma alcança o valor pago, painel do booster (ícone do set e total animado) e resumo (com valor pago e resultado) | `overlay.mp4`, `overlay.jpg` (a capa), `overlay.json` (tempos) |
 | Narrar o vídeo | (opcional) escreve o roteiro, grava cada fala com a voz e mistura com o som do vídeo | `narrado.mp4`, `narracao/` |
 
 Uma abertura passa pelos cinco passos; um **cadastro** para em "Registrar na coleção" (não tem vídeo). Um
@@ -586,7 +589,13 @@ vídeos postados no YouTube (o nome do set entra junto). `admin_email` e `allowe
 - **Overlay** (`overlay.py`): o ffmpeg decodifica (com tone mapping HDR→SDR para os vídeos HLG do Pixel), o
   Pillow desenha e o x264 codifica mantendo o áudio original. A capa congela o primeiro frame, escurecido e
   desfocado. O booster entra com um pop e um reflexo passando pelo pacote, e o painel com o set e o valor pago
-  sobe logo depois. Na saída, o booster voa até o lugar do ícone no painel do topo, o frame volta ao normal e o
+  sobe logo depois. Com **As 3 cartas mais valiosas na capa**, as cartas do set que valem mais e podem sair no
+  booster (cada uma uma vez, pelo acabamento que vale mais; sem promos e, no Magic, sem o que o Scryfall diz que
+  não sai em booster) entram uma depois da outra entre o booster e o painel (em paisagem, ao lado do booster), a
+  mais valiosa no meio e um pouco maior, cada uma com o preço embaixo, e a capa ganha 1 s. Elas são desenhadas em
+  2,5D (`cards3d.py`): um cartão com espessura, o meio mais claro e um relevo nas bordas (estufado), que balança
+  devagar em perspectiva e flutua, com um reflexo que passa pela carta conforme ela vira (arco-íris na foil). Na
+  saída, as cartas somem, o booster voa até o lugar do ícone no painel do topo, o frame volta ao normal e o
   vídeo começa sem corte. O som original entra atrasado pelo tempo da capa, e a capa vira a imagem do vídeo
   na página, sem spoiler. Os efeitos (`audio.py`) são de fundo: o "ka-ching" bate quando a etiqueta de cada
   carta aparece, e os aplausos entram no instante em que a soma das cartas alcança o valor pago (no meio da

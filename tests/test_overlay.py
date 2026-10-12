@@ -144,3 +144,55 @@ def test_overlay_colors_paint_the_panels_and_keep_the_text_readable():
     ov = Overlay(scan, Money("USD"), (360, 640), 12, theme=light)
     hud = np.asarray(ov._hud(1, 1, "US$ 30,00", ("#AEB7C2",), None))
     assert min(hud[hud.shape[0] // 2, hud.shape[1] // 2][:3]) > 220  # o fundo do painel é o branco escolhido
+
+
+def test_the_cover_can_show_the_most_valuable_cards_that_come_in_the_booster(tmp_path):
+    from cardline.index import image_path
+    from cardline.overlay import CHASE_EXTRA, chase_cards
+
+    settings = Settings(root=tmp_path, output_short_side=360, intro_seconds=1.0, outro_seconds=0.5)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "The First Chapter", "released_at": "2023-08-18"})
+    rows = [  # (id, raridade, normal, foil)
+        ("crd_enc", "Enchanted", None, 300.0), ("crd_leg", "Legendary", 20.0, 90.0), ("crd_rare", "Rare", 5.0, 6.0),
+        ("crd_promo", "Promo", 999.0, None), ("crd_semimg", "Super_rare", 150.0, None), ("crd_com", "Common", 0.1, 0.5),
+    ]
+    with con:
+        for cid, rar, usd, foil in rows:
+            con.execute("INSERT INTO cards(id, set_code, number, name, rarity, usd, usd_foil) VALUES (?, '1', ?, ?, ?, ?, ?)",
+                        (cid, cid, cid, rar, usd, foil))
+    for cid, *_ in rows:
+        if cid != "crd_semimg":  # essa não baixou a imagem: fica de fora
+            path = image_path(settings, "1", cid)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            Image.new("RGBA", (244, 340), (30, 90, 160, 255)).save(path, format="PNG")
+    top = chase_cards(settings, con, ["1"])
+    # a promo não sai no booster; a lendária vale mais como foil; a encantada só existe em foil (sem o selo)
+    assert [(c["card_id"], c["price_usd"], c["foil"]) for c in top] == [
+        ("crd_enc", 300.0, False), ("crd_leg", 90.0, True), ("crd_rare", 6.0, True)]
+
+    scan = {"cards": [card(0.5, "Mickey")]}
+    ov = Overlay(scan, Money("USD"), (360, 640), 12, icons={"1": booster()}, names={"1": "The First Chapter"},
+                 paid=(5.0, "USD"), intro=3.0, chase=top)
+    cover = ov._cover_sprites()
+    assert [c["rank"] for c in cover["cards"]] == [1, 0, 2]  # a mais valiosa no meio
+    panel_top = cover["panel_cy"] - cover["panel"].height / 2
+    for c in cover["cards"]:  # tudo dentro do quadro, e os preços acima do painel do valor
+        assert 0 < c["x"] - c["card"].width / 2 and c["x"] + c["card"].width / 2 < 360
+        assert c["chip_y"] + c["chip"].height / 2 < panel_top + 24 * ov.u  # (a sombra do painel pode encostar)
+    first = np.zeros((640, 360, 3), np.uint8)
+    without = Overlay(scan, Money("USD"), (360, 640), 12, icons={"1": booster()}, names={"1": "The First Chapter"},
+                      paid=(5.0, "USD"), intro=3.0)
+    with_cards = ov.intro_frame(first.astype(np.float32), first.astype(np.float32), 1.8)
+    plain = without.intro_frame(first.astype(np.float32), first.astype(np.float32), 1.8)
+    row = slice(round(cover["cards"][0]["y"]) - 20, round(cover["cards"][0]["y"]) + 20)
+    assert with_cards[row].mean() > plain[row].mean() + 10  # as cartas aparecem onde antes era só o fundo
+
+    source = tmp_path / "abertura.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=30:duration=1",
+                    "-pix_fmt", "yuv420p", str(source)], check=True)
+    out = tmp_path / "overlay.mp4"
+    render(settings, {"video": "abertura.mp4", "cards": [card(0.3, "Mickey")]}, out, Money("USD"), lambda *a: None,
+           top_cards=True)
+    meta = timing(out)
+    assert meta["intro"] == 1.0 + CHASE_EXTRA and [c["card_id"] for c in meta["chase"]] == ["crd_enc", "crd_leg", "crd_rare"]

@@ -165,12 +165,14 @@ def create_run(
     partners: bool = False,
     partner_video: bool = False,
     colors: dict | None = None,
+    top_cards: bool = False,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
     do vídeo por perfis parceiros do cardline (fixo: não muda depois). `partner_video`: o vídeo é de outra conta (liberado
     para os parceiros): as cartas não entram na coleção de quem roda. `colors`: as cores do overlay (as de
-    `overlay.parse_colors`; vazio = as padrão)."""
+    `overlay.parse_colors`; vazio = as padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
+    booster (só na abertura)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -200,6 +202,8 @@ def create_run(
     }
     if overlay and colors:
         options["colors"] = colors  # fundo dos painéis, destaque e texto do overlay
+    if overlay and top_cards and kind == "abertura":
+        options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if partners:
         from .plans import terms_version
 
@@ -423,7 +427,7 @@ def _commit(ctx: RunContext) -> str:
 
 
 def _overlay(ctx: RunContext) -> str:
-    from .overlay import render
+    from .overlay import render, timing
 
     if not ctx.options.get("overlay", True):
         raise Skip("desligado")
@@ -432,9 +436,16 @@ def _overlay(ctx: RunContext) -> str:
     from . import logo
 
     owner = dataclasses.replace(ctx.settings, account=run["user_id"])  # o logo é o do dono da pipeline
-    render(ctx.settings, load_scan(ctx.dir), ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
-           run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"))
-    return "overlay.mp4 pronto" + (f" · capa de {ctx.settings.intro_seconds:g}s" if ctx.settings.intro_seconds > 0 else "")
+    out = render(ctx.settings, load_scan(ctx.dir), ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
+                 run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
+                 bool(ctx.options.get("top_cards")))
+    meta = timing(out)
+    msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
+    if ctx.options.get("top_cards"):
+        n = len(meta.get("chase") or [])
+        msg += (f" · {n} {'carta mais valiosa' if n == 1 else 'cartas mais valiosas'} na capa" if n
+                else " · sem as cartas mais valiosas na capa (o set não tem preços ou imagens)")
+    return msg
 
 
 def _narrate(ctx: RunContext) -> str:

@@ -101,10 +101,13 @@ class SyncJob:
         self.job: int | None = None  # a linha desta sincronização na aba Pipelines
         self.sets: list[str] = []  # os sets sendo baixados (vazio: a sincronização inteira)
         self.lock = threading.Lock()  # pedido novo e fim do anterior não podem começar dois ao mesmo tempo
+        self.active = False  # do começo do processo até o resultado dele ficar registrado
 
     @property
     def running(self) -> bool:
-        return self.proc is not None and self.proc.poll() is None
+        """Rodando até o fim ficar registrado (não só até o processo sair): quem pergunta nesse meio-tempo não vê
+        "terminou" sem o resultado."""
+        return self.active
 
     def queue(self, con=None) -> list[dict]:
         """Os pedidos esperando, na ordem em que vão rodar."""
@@ -154,6 +157,7 @@ class SyncJob:
             return
         sets = json.loads(row["params"] or "{}").get("sets") or []
         self.proc = self._spawn(sets)
+        self.active = True
         self.started_at, self.finished_at, self.code, self.job, self.sets = db.now(), None, None, row["id"], sets
         job_log.begin(con, row["id"])
         threading.Thread(target=self._watch, args=(self.proc, row["id"]), daemon=True).start()
@@ -170,7 +174,7 @@ class SyncJob:
                        "Sincronizado." if code == 0 else (lines[-1] if lines else f"O sync terminou com código {code}."),
                        {"sets": len(new_sets)}, "\n".join(lines[-400:]))
         with self.lock:
-            self.finished_at, self.code = db.now(), code
+            self.finished_at, self.code, self.active = db.now(), code, False
             self._next(con)
 
     def status(self) -> dict:
@@ -286,6 +290,7 @@ class RunPatch(BaseModel):
     narration: bool | None = None  # liga/desliga a narração do vídeo
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
+    top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
 
 
 class ScriptBody(BaseModel):
@@ -881,7 +886,7 @@ def create_app(settings: Settings) -> FastAPI:
         set_hint: str | None = None, overlay: bool = True, verify: bool | None = None, currency: str | None = None,
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
-        game: str = "lorcana", partners: bool = False, colors: str | None = None,
+        game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False,
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
@@ -935,7 +940,7 @@ def create_app(settings: Settings) -> FastAPI:
                     paid_currency=paid_currency, set_hint=set_hint, overlay=overlay, verify=verify,
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
-                    hold=hold, partners=partners and kind == "abertura", colors=theme,
+                    hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards,
                 )
             except pipeline.DuplicateVideo as e:
                 raise HTTPException(409, {"message": str(e), "run_id": e.run_id}) from e
@@ -949,6 +954,8 @@ def create_app(settings: Settings) -> FastAPI:
         if kind in pipeline.VIDEO_KINDS:
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
                         logo=bool(logo_name), logo_name=logo_name or None, colors=theme)
+        if kind == "abertura":
+            used["top_cards"] = top_cards
         prefs = auth.save_prefs(con(), me(), used)
         if hold:
             return {"id": run_id, "held": True, "prefs": prefs,
@@ -1232,6 +1239,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_logo(settings, run_id, body.logo or None)
             if "colors" in sent:
                 pipeline.update_video_option(settings, run_id, "colors", parse_colors(body.colors))
+            if "top_cards" in sent and body.top_cards is not None:
+                if run_row(run_id)["kind"] != "abertura":
+                    raise ValueError("As cartas mais valiosas na capa são da abertura de booster.")
+                pipeline.update_video_option(settings, run_id, "top_cards", True if body.top_cards else None)
         except ValueError as e:  # cadastro não tem valor pago nem vídeo; cor inválida
             raise HTTPException(400, str(e)) from e
         except RuntimeError as e:

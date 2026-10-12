@@ -25,6 +25,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import audio, db, games, rarity
+from .cards3d import Card3D
 from .config import Settings
 from .logo import CORNERS
 from .money import Money
@@ -50,6 +51,9 @@ PULSE = 0.3
 INTRO_IN = 0.6  # entrada da capa
 INTRO_OUT = 0.6  # saída da capa: o booster voa até o lugar do ícone no painel
 HUD_IN = 0.35  # sem capa, o painel entra deslizando
+CHASE_EXTRA = 1.0  # segundos a mais de capa quando ela mostra as cartas mais valiosas (para dar tempo de ver)
+CHASE_POP = 0.45  # entrada de cada carta da capa
+CHASE_BIG = 1.12  # a carta mais valiosa fica no meio, um pouco maior
 LOGO_SIZE = 110  # lado maior do logo, em px num vídeo de 1080 no lado menor: cabe ao lado do painel do topo
 LOGO_MARGIN = 20
 
@@ -305,8 +309,10 @@ class Overlay:
     def __init__(self, scan: dict, money: Money, size: tuple[int, int], pack_size: int, paid_usd: float | None = None,
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
-                 logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None):
+                 logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
+                 chase: list[dict] | None = None):
         self.theme = theme or Theme()
+        self.chase = chase or []  # as cartas mais valiosas que podem sair no booster, para a capa (chase_cards)
         self.cards = scan["cards"]
         self.game = games.get(scan.get("game"))
         self.foil_text = self.game.foil_label.upper()  # FOIL; no Pokémon, REVERSE HOLO
@@ -564,17 +570,14 @@ class Overlay:
 
     # ---- capa ------------------------------------------------------------------------------
 
-    def _cover_sprites(self) -> dict:
-        """Booster(s) em tamanho de capa, painel com o set e o valor pago, e o brilho atrás."""
-        if self._cover is not None:
-            return self._cover
-        u, W, H = self.u, self.W, self.H
+    def _cover_panel(self) -> Image.Image:
+        """O painel da capa: o set (e quantos boosters, se mais de um) e o valor pago, grande."""
+        u, W, th = self.u, self.W, self.theme
         packs = sorted(self.pack_set)
-        codes = [self.pack_set[p] for p in packs]
-        title = "BOOSTER" if len(packs) == 1 else f"{len(packs)} BOOSTERS"
-        names = " + ".join(dict.fromkeys(self.names.get(c, f"Set {c}") for c in codes))
-        th = self.theme
-        lines = [(title, "SemiBold", 30 * u, th.gold()), (names, "SemiBold", 42 * u, th.white)]
+        names = " + ".join(dict.fromkeys(self.names.get(self.pack_set[p], f"Set {self.pack_set[p]}") for p in packs))
+        if len(packs) > 1:
+            names = f"{len(packs)} boosters · {names}"
+        lines = [(names, "SemiBold", 42 * u, th.white)]
         if self.paid:
             value, currency = self.paid
             lines.append((Money(currency).fmt(value), "ExtraBold", 108 * u, th.white))
@@ -585,39 +588,113 @@ class Overlay:
             while m.textlen(text, weight, size) > max_w and size > 22 * u:
                 size *= 0.94
             fitted.append((text, weight, size, color))
-        gaps = [16 * u, 22 * u]
-        pad = 48 * u
-        w = min(W * 0.88, max(560 * u, max(m.textlen(t, wt, sz) for t, wt, sz, _ in fitted) + 2 * pad))
-        h = 2 * pad + sum(sz for _, _, sz, _ in fitted) + sum(gaps[: len(fitted) - 1])
+        gap, pad = 22 * u, 44 * u
+        w = min(W * 0.88, max(520 * u, max(m.textlen(t, wt, sz) for t, wt, sz, _ in fitted) + 2 * pad))
+        h = 2 * pad + sum(sz for _, _, sz, _ in fitted) + gap * (len(fitted) - 1)
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=th.deep(236), outline=th.gold(150), width=2 * u)
         y = shadow + pad
-        for i, (text, weight, size, color) in enumerate(fitted):
+        for text, weight, size, color in fitted:
             s.text((shadow + w / 2, y + size / 2), text, weight, size, color, anchor="mm")
-            y += size + (gaps[i] if i < len(gaps) else 0)
-        panel = s.done(shadow=16 * u)
+            y += size + gap
+        return s.done(shadow=16 * u)
 
-        gap = 36 * u
-        ph = min(0.44 * H, 0.9 * H - gap - panel.height, 900 * u) * (0.86 if len(packs) > 1 else 1)
+    def _booster_images(self, height: float) -> list[Image.Image]:
         images = []
-        for code in codes[:3]:
+        for code in [self.pack_set[p] for p in sorted(self.pack_set)][:3]:
             src = self.icons.get(code)
             if src is not None:
                 img = src.copy()
-                img.thumbnail((round(ph), round(ph)), Image.LANCZOS)
+                img.thumbnail((round(height), round(height)), Image.LANCZOS)
             else:
-                img = self._set_icon(code, ph)  # sem foto: o selo com o código do set
+                img = self._set_icon(code, height)  # sem foto: o selo com o código do set
             images.append(img)
-        main = images[0]
-        top = (H - (main.height + gap + panel.height)) / 2
-        cy = top + main.height / 2
+        return images
+
+    def _chip(self, c: dict, size: float) -> Image.Image:
+        """O preço embaixo de uma carta da capa (com o selo FOIL, quando é a foil que vale isso)."""
+        u, th = self.u, self.theme
+        price = self.money.fmt(c["price_usd"])
+        m = Sprite(1, 1)
+        h, pad = size * 1.6, size * 0.6
+        foil_w = m.textlen(self.foil_text, "Bold", size * 0.48) + size * 0.8 if c.get("foil") else 0
+        w = m.textlen(price, "ExtraBold", size) + 2 * pad + (foil_w + pad * 0.5 if foil_w else 0)
+        shadow = 12 * u
+        s = Sprite(w + 2 * shadow, h + 2 * shadow)
+        s.rrect([shadow, shadow, shadow + w, shadow + h], h / 2, fill=th.bg(235), outline=th.gold(150), width=2 * u)
+        x = shadow + pad
+        if foil_w:
+            s.paste(rainbow(round(foil_w), round(h * 0.52), h * 0.26), (x, shadow + h * 0.24))
+            s.text((x + foil_w / 2, shadow + h / 2), self.foil_text, "Bold", size * 0.48, (20, 20, 40, 255), anchor="mm")
+            x += foil_w + pad * 0.5
+        s.text((x, shadow + h / 2), price, "ExtraBold", size, th.price(c["price_usd"]), anchor="lm")
+        return s.done(shadow=7 * u)
+
+    def _cover_sprites(self) -> dict:
+        """Booster(s) em tamanho de capa, painel com o set e o valor pago, o brilho atrás e, se a pipeline pediu, as
+        cartas mais valiosas que podem sair no booster (a mais valiosa no meio), cada uma com o preço embaixo. Em
+        retrato, de cima para baixo: booster, cartas e painel; em paisagem, o booster ao lado das cartas e o painel
+        embaixo."""
+        if self._cover is not None:
+            return self._cover
+        u, W, H = self.u, self.W, self.H
+        panel, gap = self._cover_panel(), 36 * u
+        n_packs = len(self.pack_set)
+        cards: list[dict] = []
+        if not self.chase:
+            ph = min(0.44 * H, 0.9 * H - gap - panel.height, 900 * u) * (0.86 if n_packs > 1 else 1)
+            images = self._booster_images(ph)
+            main = images[0]
+            top = (H - (main.height + gap + panel.height)) / 2
+            cx, cy, panel_cy = W / 2, top + main.height / 2, top + main.height + gap + panel.height / 2
+        else:
+            n = len(self.chase)
+            ratio = max(c["image"].height / c["image"].width for c in self.chase)
+            scales = [CHASE_BIG if k == 0 and n > 1 else 1.0 for k in range(n)]
+            row = sum(scales) + 0.06 * (n - 1)  # larguras de carta que a fileira ocupa
+            per_w = CHASE_BIG * ratio + 0.06 + 0.11 * 1.6  # altura da fileira (carta maior, folga e preço) por largura
+            if H >= W:  # retrato: booster, cartas e painel empilhados
+                cw = min(0.9 * W / row, 0.32 * H / per_w)
+                ph = min(0.36 * H, 0.92 * H - 2 * gap - cw * per_w - panel.height, 820 * u) * (0.86 if n_packs > 1 else 1)
+                images = self._booster_images(ph)
+                main = images[0]
+                top = (H - (main.height + cw * per_w + panel.height + 2 * gap)) / 2
+                cx, cy = W / 2, top + main.height / 2
+                row_x, row_top = (W - cw * row) / 2, top + main.height + gap
+                panel_cy = row_top + cw * per_w + gap + panel.height / 2
+            else:  # paisagem: o booster ao lado das cartas, o painel embaixo
+                avail = 0.92 * H - gap - panel.height
+                ph = min(0.62 * H, avail) * (0.86 if n_packs > 1 else 1)
+                images = self._booster_images(ph)
+                main = images[0]
+                side = main.width * (1.5 if n_packs > 1 else 1)  # o leque dos outros boosters ocupa mais
+                cw = min(avail / per_w, (0.94 * W - side - 2 * gap) / row)
+                block = max(main.height, cw * per_w)
+                top = (H - (block + gap + panel.height)) / 2
+                left = (W - (side + 2 * gap + cw * row)) / 2
+                cx, cy = left + side / 2, top + block / 2
+                row_x, row_top = left + side + 2 * gap, top + (block - cw * per_w) / 2
+                panel_cy = top + block + gap + panel.height / 2
+            order = [1, 0, 2] if n == 3 else list(range(n))  # da esquerda para a direita: a mais valiosa no meio
+            bottom = row_top + CHASE_BIG * ratio * cw if n > 1 else row_top + ratio * cw
+            x = row_x
+            for slot, k in enumerate(order):
+                c, scale = self.chase[k], scales[k]
+                width = cw * scale
+                h = width * c["image"].height / c["image"].width
+                side_of = slot - (n - 1) / 2  # -1 à esquerda, 0 no meio, 1 à direita
+                cards.append({"card": Card3D(c["image"], cw, c.get("foil", False)), "scale": scale, "rank": k,
+                              "chip": self._chip(c, 0.11 * cw), "x": x + width / 2, "y": bottom - h / 2,
+                              "chip_y": bottom + 0.06 * cw + 0.11 * cw * 0.8, "yaw": -12 * side_of, "roll": 5 * side_of,
+                              "phase": 2.1 * slot})
+                x += width + 0.06 * cw
         glow = Image.new("RGBA", (round(main.width * 2.2), round(main.height * 1.6)), (0, 0, 0, 0))
         gd = ImageDraw.Draw(glow)
-        gd.ellipse([glow.width * 0.2, glow.height * 0.15, glow.width * 0.8, glow.height * 0.85], fill=th.gold(120))
+        gd.ellipse([glow.width * 0.2, glow.height * 0.15, glow.width * 0.8, glow.height * 0.85], fill=self.theme.gold(120))
         glow = glow.filter(ImageFilter.GaussianBlur(70 * u))
-        self._cover = {"images": images, "panel": panel, "glow": glow, "cx": W / 2, "cy": cy,
-                       "panel_cy": top + main.height + gap + panel.height / 2}
+        self._cover = {"images": images, "panel": panel, "glow": glow, "cx": cx, "cy": cy, "panel_x": W / 2,
+                       "panel_cy": panel_cy, "cards": cards}
         return self._cover
 
     def _hud_icon(self) -> tuple[float, float, float]:
@@ -646,7 +723,9 @@ class Overlay:
         x_txt = clamp01((t - 0.35 * self.intro_in) / (0.75 * self.intro_in))
         txt_op = ease_in_out(x_txt) * (1 - clamp01(x_out * 2.5))
         if txt_op > 0:
-            blend_scaled(frame, cov["panel"], cx, cov["panel_cy"] + (1 - ease_out(x_txt)) * 60 * u, 1.0, txt_op)
+            blend_scaled(frame, cov["panel"], cov.get("panel_x", cx), cov["panel_cy"] + (1 - ease_out(x_txt)) * 60 * u, 1.0,
+                         txt_op)
+        self._draw_chase(frame, cov["cards"], t, x_out)
 
         images = cov["images"]
         floating = math.sin(2 * math.pi * max(0.0, t - self.intro_in) / 2.4) * 7 * u * (1 - x_out)
@@ -668,6 +747,26 @@ class Overlay:
         px, py = cx + (hx - cx) * e, cy + rise + floating + (hy - cy) * e
         blend_posed(frame, main, px, py, scale, (-10 + 7 * ease_out(x_in)) * (1 - e), clamp01(x_in * 2.2))
         return frame
+
+    def _draw_chase(self, frame: np.ndarray, cards: list[dict], t: float, x_out: float) -> None:
+        """As cartas mais valiosas na capa: entram uma depois da outra (a mais valiosa primeiro), balançam devagar em
+        2,5D (giro leve, flutuando) e somem quando o booster voa para o painel."""
+        u = self.u
+        leave = ease_in_out(clamp01(x_out * 2.2))
+        for c in sorted(cards, key=lambda c: -c["rank"]):  # a mais valiosa por cima
+            start = 0.45 * self.intro_in + 0.12 * c["rank"]
+            x = clamp01((t - start) / CHASE_POP)
+            opacity = clamp01((t - start) / 0.2) * (1 - leave)
+            if x <= 0 or opacity <= 0:
+                continue
+            ph = c["phase"]
+            scale = c["scale"] * (0.55 + 0.45 * ease_out_back(x)) * (1 - 0.2 * leave)
+            yaw = c["yaw"] + 9 * math.sin(2 * math.pi * t / 3.4 + ph)
+            pitch = 9 + 4 * math.sin(2 * math.pi * t / 4.2 + 1.3 * ph)
+            lift = (1 - ease_out(x)) * 70 * u + math.sin(2 * math.pi * t / 2.6 + ph) * 6 * u
+            img, (ox, oy) = c["card"].render(yaw, pitch, c["roll"], scale)
+            blend(frame, img, round(c["x"] - ox), round(c["y"] + lift - oy), opacity)
+            blend_scaled(frame, c["chip"], c["x"], c["chip_y"] + lift, 1.0, opacity)
 
     # ---- resumo final ----------------------------------------------------------------------
 
@@ -877,12 +976,47 @@ class SealedOverlay(Overlay):
         return s.done(shadow=16 * u)
 
 
+def chase_cards(settings: Settings, con, codes: list[str], n: int = 3) -> list[dict]:
+    """As `n` cartas mais valiosas que podem sair nos boosters dos sets `codes`: cada carta uma vez, pelo acabamento
+    que vale mais (a foil também sai no booster), com o preço de mercado de agora e a imagem oficial. Ficam de fora
+    as promos e, no Magic, o que o Scryfall diz que não sai em booster; carta sem preço ou sem imagem não entra."""
+    from .index import image_path
+
+    if not codes:
+        return []
+    ranked = []
+    for r in con.execute(f"SELECT id, set_code, name, rarity, usd, usd_foil, raw, game FROM cards"
+                         f" WHERE set_code IN ({','.join('?' * len(codes))})", codes):
+        game = games.get(r["game"])
+        if (r["rarity"] or "").lower() == "promo":
+            continue
+        if r["game"] == "magic" and json.loads(r["raw"] or "{}").get("booster") is False:
+            continue
+        prices = [(v, foil) for v, foil in ((r["usd"], False), (r["usd_foil"], True)) if v is not None]
+        if not prices:
+            continue
+        usd, foil = max(prices, key=lambda p: p[0])
+        ranked.append((usd, foil and r["rarity"] not in game.foil_only, r))
+    out = []
+    for usd, foil, r in sorted(ranked, key=lambda x: -x[0]):
+        path = image_path(settings, r["set_code"], r["id"])
+        try:
+            img = Image.open(path).convert("RGBA")
+        except OSError:  # imagem que não baixou: vai a próxima
+            continue
+        out.append({"card_id": r["id"], "name": r["name"], "price_usd": usd, "foil": foil, "image": img})
+        if len(out) == n:
+            break
+    return out
+
+
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
-    colors: dict | None = None,
+    colors: dict | None = None, top_cards: bool = False,
 ) -> Path:
-    """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim)."""
+    """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
+    `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais)."""
     sealed = scan.get("kind") == "lacrados"
     if not (scan["packs"] if sealed else scan["cards"]):
         raise RuntimeError("Nenhum booster identificado; nada para sobrepor." if sealed
@@ -898,6 +1032,12 @@ def render(
         if r["icon"] and (settings.root / r["icon"]).exists():
             icons[r["code"]] = Image.open(settings.root / r["icon"]).convert("RGBA")
     intro = max(0.0, settings.intro_seconds)
+    chase = []
+    if top_cards and not sealed and intro > 0:  # o set de cada booster é o mais comum entre as cartas dele
+        packs = {c["pack"] for c in scan["cards"]}
+        chase = chase_cards(settings, con, sorted({Counter(c["set"] for c in scan["cards"] if c["pack"] == p)
+                                                   .most_common(1)[0][0] for p in packs}))
+        intro += CHASE_EXTRA if chase else 0.0
     corner = settings.logo_corner if settings.logo_corner in CORNERS else CORNERS[0]
     paid_as = (paid, paid_currency or "BRL") if paid else None
     theme = Theme.of(colors)
@@ -906,7 +1046,7 @@ def render(
                            theme)
     else:
         ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), paid_usd, icons, names, paid_as,
-                     intro, logo, corner, settings.logo_opacity, theme)
+                     intro, logo, corner, settings.logo_opacity, theme, chase)
     tmp = out.with_name(out.stem + ".imagem.part.mp4")  # o vídeo anterior continua válido até o novo ficar pronto
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0
@@ -918,7 +1058,7 @@ def render(
     if n_intro:  # capa: o primeiro frame parado, com o booster e o valor pago
         sharp = first.astype(np.float32)
         dim = np.asarray(Image.fromarray(first).filter(ImageFilter.GaussianBlur(10 * ov.u))).astype(np.float32) * 0.5
-        poster_at = min(n_intro - 1, round((ov.intro_in + 0.5) * FPS))
+        poster_at = min(n_intro - 1, round((ov.intro_in + (0.9 if ov.chase else 0.5)) * FPS))  # as cartas já entraram
         for j in range(n_intro):
             canvas = ov.intro_frame(sharp, dim, j / FPS)
             ov.stamp(canvas)
@@ -985,7 +1125,8 @@ def render(
     image.thumbnail((720, 720))
     image.save(out.with_suffix(".jpg"), quality=85)
     timing = {"intro": intro, "summary": round(summary_at, 3),
-              "end": round(summary_at + int(settings.outro_seconds * FPS) / FPS, 3), **effects}
+              "end": round(summary_at + int(settings.outro_seconds * FPS) / FPS, 3), **effects,
+              "chase": [{"card_id": c["card_id"], "price_usd": c["price_usd"], "foil": c["foil"]} for c in chase]}
     out.with_suffix(".json").write_text(json.dumps(timing))
     return out
 

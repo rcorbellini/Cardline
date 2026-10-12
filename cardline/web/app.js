@@ -505,6 +505,10 @@ function renderRun() {
   const colorsControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cores do overlay</span>
     <button class="colorchips" data-action="video-colors" ${active(r) ? 'disabled' : ''} title="Mudar as cores do overlay">${
       Object.values(cols).map(c => `<i style="background:${c}"></i>`).join('')}<span>${isDefaultColors(cols) ? 'Padrão' : 'Personalizadas'}</span></button></div>`;
+  const topOn = !!r.options?.top_cards;
+  const topControl = r.kind !== 'abertura' || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cartas mais valiosas na capa</span>
+    <div class="seg" role="group" aria-label="Cartas mais valiosas na capa">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
+      `<button data-action="video-topcards" data-on="${on}" aria-pressed="${on === topOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
@@ -512,7 +516,7 @@ function renderRun() {
   const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
-  patch($('#r-video'), curControl + logoControl + colorsControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  patch($('#r-video'), curControl + logoControl + colorsControl + topControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
@@ -860,6 +864,10 @@ $('#view-run').addEventListener('click', async ev => {
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ currency: target.dataset.cur }, 'PATCH'));
     }
+    if (action === 'video-topcards') {  // vale ao reprocessar
+      if (target.getAttribute('aria-pressed') === 'true') return;
+      await api(`/api/runs/${id}`, json({ top_cards: target.dataset.on === 'true' }, 'PATCH'));
+    }
     if (action === 'video-logo') {  // vale ao reprocessar (o vídeo é refeito a partir do overlay)
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ logo: target.dataset.on === 'true' ? S.meta.logo?.default : null }, 'PATCH'));
@@ -1070,6 +1078,7 @@ function prepareNew() {
   newLogo = last.logo_name && last.logo_name !== S.meta.logo?.default ? { logo: last.logo_name, url: `/logos/${last.logo_name}` } : null;
   $('#opt-logo').checked = last.logo ?? !!S.meta.logo?.default;
   $('#opt-partners').checked = false;
+  $('#opt-topcards').checked = !!last.top_cards;
   setColors($('#colors-ui'), last.colors);
   loadSealedBoosters();
   syncNarrationOption();
@@ -1079,6 +1088,8 @@ function syncNarrationOption() {  // a narração, o logo e as cores são do ví
   $('#opt-narration').disabled = !!S.meta.narration.unavailable || !$('#opt-overlay').checked;
   if ($('#opt-narration').disabled) $('#opt-narration').checked = false;
   $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked;
+  $('#opt-topcards').disabled = !$('#opt-overlay').checked;
+  if ($('#opt-topcards').disabled) $('#opt-topcards').checked = false;
   syncLogoOption();
 }
 $('#colors-default').onclick = () => setColors($('#colors-ui'), null);
@@ -1287,6 +1298,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('logo', $('#opt-logo').checked ? newLogo?.logo || S.meta.logo?.default || '' : '');
     const colors = $('#opt-overlay').checked && colorsParam(readColors($('#colors-ui')));
     if (colors) params.set('colors', colors);
+    if (kind === 'abertura') params.set('top_cards', $('#opt-topcards').checked);
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }
   if ($('#new-set').value) params.set('set_hint', $('#new-set').value);
