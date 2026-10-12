@@ -34,7 +34,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, plans, rarity, sealed, social, youtube
+from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, plans, rarity, sealed, social, youtube
 from . import packs as packs_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
@@ -244,6 +244,10 @@ class ShareBody(BaseModel):
 class ProfileBody(BaseModel):
     handle: str | None = None  # o endereço: cardline.com.br/@handle
     public: bool | None = None
+
+
+class AccountDeleteBody(BaseModel):
+    confirm: str  # o endereço do perfil, digitado para confirmar
 
 
 class UploadBody(BaseModel):
@@ -2034,6 +2038,30 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, str(e)) from e
         u = auth.get_user(con(), me())
         return {"handle": u.handle, "public": u.public}
+
+    @app.delete("/api/account")
+    def account_delete(body: AccountDeleteBody):
+        """Exclui a conta de quem está usando e tudo o que é dela (o menu da foto). Confirma com o endereço do perfil."""
+        user = viewer().user
+        if body.confirm.strip().lower().lstrip("@") != (user.handle or "").lower():
+            raise HTTPException(400, "Digite o endereço do seu perfil para confirmar.")
+        mine = {r[0] for r in con().execute("SELECT id FROM runs WHERE user_id = ?", (user.id,))}
+        if any(rid in mine and job["status"] == "sending" for (rid, _), job in jobs.jobs.items()):
+            raise HTTPException(409, "Um vídeo seu está sendo publicado: espere terminar para excluir a conta.")
+        try:
+            accounts.delete(settings, con(), user.id)
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        except RuntimeError as e:
+            raise HTTPException(409, str(e)) from e
+        for key in [k for k, v in uploads.items() if v["user"] == user.id]:  # envios pela metade
+            uploads.pop(key)["path"].unlink(missing_ok=True)
+        yt.forget(user.id)
+        for key in [k for k, t in task_list.items() if k[1] == user.id and not t.state["running"]]:
+            task_list.pop(key)
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(auth.COOKIE, path="/")
+        return resp
 
     @app.get("/api/shares")
     def shares_list():

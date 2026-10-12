@@ -2490,11 +2490,15 @@ function openAccount() {
           autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn small" id="share-add">Compartilhar</button></form>
       <p class="error" id="share-error" hidden></p>
       <ul class="sharelist" id="share-list"></ul></section>
+    ${S.me.admin ? '' : `<section><h3>Excluir a conta</h3>
+      <p class="muted">Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os lacrados, os logos, os
+        compartilhamentos e o acesso ao YouTube e ao Instagram.</p>
+      <button type="button" class="btn danger small" id="account-delete">Excluir minha conta</button></section>`}
     <div class="actions"><button class="btn ghost" type="button" id="logout">Sair</button></div>
   </div>`;
   renderShares();
   $('#dlg').className = 'dlg narrow';
-  $('#dlg').showModal();
+  if (!$('#dlg').open) $('#dlg').showModal();  // "Voltar" da exclusão da conta volta para cá com o diálogo aberto
   const fail = msg => { $('#share-error').textContent = msg; $('#share-error').hidden = !msg; };
   $('#share-form').onsubmit = async ev => {
     ev.preventDefault();
@@ -2511,6 +2515,7 @@ function openAccount() {
     try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
     location.href = '/';
   };
+  if ($('#account-delete')) $('#account-delete').onclick = confirmDeleteAccount;
   const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
   const publicLabel = () => { $('#public-label').textContent = $('#profile-public').checked
     ? 'Qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines, sem nenhuma ação.'
@@ -2533,6 +2538,40 @@ function openAccount() {
       perr('');
     } catch (e) { perr(e.message); }
   };
+}
+// excluir a conta: confirma digitando o endereço do perfil (não tem volta)
+function confirmDeleteAccount() {
+  const u = S.me.user;
+  $('#dlgbody').innerHTML = `<form class="editcard account" id="delete-form">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Excluir a conta</h2>
+    <p>Isso não tem volta. Saem do cardline a sua conta, as pipelines com todos os vídeos, a coleção, os lacrados, o
+      histórico de valor, os logos, os compartilhamentos que você fez e o acesso ao YouTube e ao Instagram.</p>
+    <p class="muted">O que você publicou nas suas redes continua lá: apague direto na rede. Os vídeos de abertura já
+      liberados para os perfis parceiros seguem o <a href="/termos" target="_blank" rel="noopener">termo de uso</a>.</p>
+    <label class="confirmfield">Para confirmar, digite o endereço do seu perfil: <b>@${esc(u.handle)}</b>
+      <input id="delete-confirm" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="@${esc(u.handle)}"></label>
+    <p class="error" id="delete-error" hidden></p>
+    <div class="actions"><button class="btn danger" id="delete-go" disabled>Excluir para sempre</button>
+      <button type="button" class="btn ghost" id="delete-back">Voltar</button></div>
+  </form>`;
+  const typed = () => $('#delete-confirm').value.trim().toLowerCase().replace(/^@/, '');
+  $('#delete-confirm').oninput = () => { $('#delete-go').disabled = typed() !== u.handle.toLowerCase(); };
+  $('#delete-back').onclick = openAccount;
+  $('#delete-form').onsubmit = async ev => {
+    ev.preventDefault();
+    $('#delete-go').disabled = true;
+    $('#delete-go').textContent = 'Excluindo…';
+    try {
+      await api('/api/account', json({ confirm: typed() }, 'DELETE'));
+    } catch (e) {
+      $('#delete-error').textContent = e.message; $('#delete-error').hidden = false;
+      $('#delete-go').textContent = 'Excluir para sempre'; $('#delete-go').disabled = false;
+      return;
+    }
+    location.replace('/?conta_excluida=1');  // recarrega sem nada da conta na memória da página
+  };
+  $('#delete-confirm').focus();
 }
 $('#account').onclick = openAccount;
 document.addEventListener('click', async ev => {
@@ -2639,6 +2678,13 @@ async function refresh(collectionToo = false) {
 }
 
 (async () => {
+  if (new URLSearchParams(location.search).has('conta_excluida')) {  // acabou de excluir a conta (menu da foto)
+    history.replaceState(null, '', '/');
+    showNotice(`<h2 class="noticetitle">Conta excluída</h2>
+      <p>A sua conta e tudo o que era dela saíram do cardline. Obrigado por ter usado.</p>
+      <a class="btn" href="/">Voltar ao início</a>`);
+    return;
+  }
   const problem = new URLSearchParams(location.search).get('login_erro');  // a volta do Google com erro
   if (problem) { login.error = problem; history.replaceState(null, '', location.pathname + location.hash); }
   let who;

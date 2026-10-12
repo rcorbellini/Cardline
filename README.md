@@ -300,6 +300,12 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   É o endereço a informar ao Google (tela de consentimento do OAuth e auditoria da API do YouTube) e à Meta (as
   instruções de exclusão de dados ficam em `/privacidade#excluir`). O contato das duas páginas é
   contato@cardline.com.br.
+- **Excluir a conta:** no menu da foto, **Excluir minha conta** (confirmando com o endereço do perfil) apaga na hora
+  a conta, as sessões, as pipelines com as pastas e os vídeos, a coleção, os lacrados, o histórico de valor, as
+  atualizações, os compartilhamentos que ela fez, os logos e o acesso ao YouTube (revogado no Google) e ao
+  Instagram. Com uma pipeline rodando ou um vídeo sendo publicado, espera terminar. O que foi publicado nas redes
+  fica lá, e as cópias dos vídeos liberados para os parceiros (as pipelines feitas no Admin) seguem o termo. A
+  conta do administrador não sai pela página.
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
   coleção, os lacrados e o Resumo, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
@@ -448,6 +454,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}` | com quem você compartilha (`{"email": "…"}` adiciona) e quem compartilha com você |
 | GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
 | PATCH | `/api/profile` | `{"handle": "rafael", "public": true}`: o endereço do perfil e se ele é público |
+| DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
