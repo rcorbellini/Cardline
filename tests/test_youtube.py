@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from cardline import db, pipeline, social, youtube
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 CLIENT_ID = "123-abc.apps.googleusercontent.com"
 
@@ -159,7 +160,7 @@ def new_run(settings, name="v.mp4"):
 
 def test_routes_link_unlink_and_post(settings, monkeypatch):
     run_id = new_run(settings)
-    folder = settings.runs_dir / str(run_id)
+    folder = run_folder(settings, run_id)
     (folder / "overlay.mp4").write_bytes(b"video")
     uploads, sent_tags, sent_when = [], [], []
 

@@ -97,6 +97,45 @@ def _stored_path(settings: Settings, path: Path) -> str:
         return str(path)
 
 
+def owner_folder(settings: Settings, user_id: int | None) -> Path:
+    """As pipelines de cada conta ficam na pasta dela (runs/u<id>/); sem dono (linha de comando antiga), em runs/."""
+    return settings.runs_dir / f"u{user_id}" if user_id is not None else settings.runs_dir
+
+
+def run_folder(settings: Settings, run_id: int) -> Path:
+    """A pasta de uma pipeline, como está no banco."""
+    row = db.connect(settings.db_path).execute("SELECT dir FROM runs WHERE id = ?", (run_id,)).fetchone()
+    return settings.root / row["dir"]
+
+
+def move_to_owner_folders(settings: Settings) -> int:
+    """As pipelines de antes das pastas por conta (runs/<id>) vão para runs/u<dono>/<id>: a pasta, o vídeo enviado
+    (quando mora nela) e o caminho do vídeo no scan.json. Roda na subida do servidor, antes da fila."""
+    con = db.connect(settings.db_path)
+    moved = 0
+    for run in con.execute("SELECT id, dir, video, user_id FROM runs WHERE user_id IS NOT NULL").fetchall():
+        old = settings.root / run["dir"]
+        new = owner_folder(settings, run["user_id"]) / str(run["id"])
+        if not run["dir"] or old.resolve() == new.resolve() or not old.is_dir() or new.exists():
+            continue
+        new.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(old), new)
+        old_rel, new_rel = _stored_path(settings, old), _stored_path(settings, new)
+        video = run["video"]
+        if video.startswith(old_rel + "/"):
+            video = new_rel + video[len(old_rel):]
+        scan_path = new / "scan.json"
+        if scan_path.exists():
+            scan = json.loads(scan_path.read_text())
+            if str(scan.get("video", "")).startswith(old_rel + "/"):
+                scan["video"] = new_rel + scan["video"][len(old_rel):]
+                scan_path.write_text(json.dumps(scan, indent=2, ensure_ascii=False))
+        with con:
+            con.execute("UPDATE runs SET dir = ?, video = ? WHERE id = ?", (new_rel, video, run["id"]))
+        moved += 1
+    return moved
+
+
 def safe_filename(name: str) -> str:
     stem, ext = os.path.splitext(Path(name).name)
     return (re.sub(r"[^\w.-]+", "_", stem).strip("._") or "video") + (ext.lower() or ".mp4")
@@ -121,8 +160,12 @@ def create_run(
     sealed: tuple[int, int] | None = None,
     user_id: int | None = None,
     game: str = "lorcana",
+    hold: bool = False,
+    partners: bool = False,
 ) -> int:
-    """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run."""
+    """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
+    aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
+    do vídeo por perfis parceiros do cardline (fixo: não muda depois)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -148,6 +191,7 @@ def create_run(
         "currency": (currency or settings.currency).upper(),
         "narration": narration,
         "logo": logo if overlay else None,  # nome em data/logos; None = vídeo sem logo
+        "partners": bool(partners),  # uso do vídeo por perfis parceiros do cardline (autorizado na criação)
     }
     if sealed and kind == "abertura":  # booster(s) que estavam nos lacrados: saem do estoque (voltam se excluir)
         from .sealed import take
@@ -158,11 +202,12 @@ def create_run(
     with con:
         run_id = con.execute(
             "INSERT INTO runs(kind, video, video_name, video_sha1, dir, status, paid, paid_currency, paid_usd, set_hint,"
-            " options, created_at, user_id, game) VALUES (?, ?, ?, ?, '', 'queued', ?, ?, ?, ?, ?, ?, ?, ?)",
-            (kind, _stored_path(settings, video), video_name or video.name, sha1, paid, paid_currency if paid else None,
-             to_usd(settings, paid, paid_currency), set_hint or None, json.dumps(options), db.now(), user_id, game),
+            " options, created_at, user_id, game, released_at) VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (kind, _stored_path(settings, video), video_name or video.name, sha1, "held" if hold else "queued", paid,
+             paid_currency if paid else None, to_usd(settings, paid, paid_currency), set_hint or None, json.dumps(options),
+             db.now(), user_id, game, None if hold else db.now()),
         ).lastrowid
-        folder = settings.runs_dir / str(run_id)
+        folder = owner_folder(settings, user_id) / str(run_id)
         folder.mkdir(parents=True, exist_ok=True)
         if move:
             dest = folder / safe_filename(video_name or video.name)
@@ -422,12 +467,23 @@ def execute(settings: Settings, run_id: int, from_step: str | None = None) -> bo
 # --- operações sobre runs ---------------------------------------------------------------------
 
 
+def release(settings: Settings, run_id: int) -> None:
+    """A pipeline que aguardava o limite do dia entra na fila (e passa a contar no limite de hoje)."""
+    con = db.connect(settings.db_path)
+    with con:
+        if not con.execute("UPDATE runs SET status = 'queued', released_at = ? WHERE id = ? AND status = 'held'",
+                           (db.now(), run_id)).rowcount:
+            raise RuntimeError(f"A pipeline #{run_id} não está aguardando.")
+
+
 def enqueue(settings: Settings, run_id: int, from_step: str | None = None) -> None:
     """Põe o run na fila do servidor para rodar a partir de `from_step` (ou de onde parou)."""
     con = db.connect(settings.db_path)
     run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
     if run is None:
         raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["status"] == "held":
+        raise RuntimeError(f"A pipeline #{run_id} aguarda o limite do dia: use \"Rodar agora\" quando ele liberar.")
     if from_step is not None and from_step not in steps_for(run["kind"]):
         raise ValueError(f"Passo desconhecido para esta pipeline: {from_step}")
     if run["status"] in ("queued", "running"):
@@ -452,7 +508,8 @@ def mark_stale(settings: Settings, run_id: int, from_step: str) -> None:
             "UPDATE run_steps SET status = 'stale' WHERE run_id = ? AND name = ? AND status != 'pending'",
             [(run_id, n) for n in names[names.index(from_step):]],
         )
-        con.execute("UPDATE runs SET status = 'stale', resume_from = ? WHERE id = ? AND status NOT IN ('queued', 'running')",
+        con.execute("UPDATE runs SET status = 'stale', resume_from = ? WHERE id = ?"
+                    " AND status NOT IN ('queued', 'running', 'held')",  # a que aguarda o limite continua aguardando
                     (from_step, run_id))
 
 

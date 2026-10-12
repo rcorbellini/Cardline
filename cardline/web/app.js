@@ -49,7 +49,8 @@ function dur(a, b) {
 }
 const TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const PENCIL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-const STATUS = { queued: 'Na fila', running: 'Rodando', done: 'Concluída', failed: 'Falhou', interrupted: 'Interrompida', stale: 'Desatualizada' };
+const STATUS = { queued: 'Na fila', running: 'Rodando', done: 'Concluída', failed: 'Falhou', interrupted: 'Interrompida', stale: 'Desatualizada',
+  held: 'Aguardando limite' };
 const STEP_ICON = { pending: '', running: '•', done: '✓', skipped: '–', failed: '!', stale: '↻' };
 const active = r => r.status === 'queued' || r.status === 'running';
 // ---- jogos: Lorcana, Magic e Pokémon; raridades, cores e rótulos de cada um vêm de /api/meta ----
@@ -405,7 +406,7 @@ $('#view-pipelines').addEventListener('click', ev => {
 function runSkeleton() {
   patch($('#view-run'), `
     <a class="back" href="#/pipelines">← Pipelines</a>
-    <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="warnbox" id="r-dup" hidden></p>
+    <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="warnbox" id="r-held" hidden></p><p class="warnbox" id="r-dup" hidden></p>
     <div class="kpis"><div class="panel kpi" id="r-paid"></div><div id="r-kpis" style="display:contents"></div></div>
     <p class="error" id="r-error"></p>
     <div class="cols">
@@ -421,17 +422,24 @@ function renderRun() {
   if (!r || r.id !== S.runId) return;
   const steps = r.steps;  // os passos deste tipo de pipeline
   const cadastro = r.kind === 'cadastro';
-  const canRun = !active(r) && !RO();
+  const held = r.status === 'held';  // passou do limite do dia (plano grátis): espera o "Rodar agora"
+  const canRun = !active(r) && !RO() && !held;
   const resumeLabel = steps.find(s => s.name === r.resume_from)?.label;
   patch($('#r-title'), `<div class="runtitle"><h2>Pipeline #${r.id}</h2>${kindChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
     ${canRun && r.resume_from && r.status !== 'done' ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : ''}
     ${canRun ? `<span class="rerun"><select id="r-from" aria-label="Passo inicial">${steps.map(s => `<option value="${s.name}">${esc(s.label)}</option>`).join('')}</select>
       <button class="btn ghost" data-action="rerun">Rodar de novo daqui</button></span>
+      <button class="btn danger" data-action="delete">Excluir</button>` : ''}
+    ${held && !RO() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
   patch($('#r-sub'), `${esc(r.video_name)} · gravado ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster lacrado' : 'boosters lacrados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
-    (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos lacrados (${esc(setTitle(r.options.sealed.set))})` : ''));
+    (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos lacrados (${esc(setTitle(r.options.sealed.set))})` : '') +
+    (r.options?.partners ? ' · <span class="partnertag">vídeo liberado para os parceiros</span>' : ''));
+  $('#r-held').hidden = !held;
+  patch($('#r-held'), held ? `<b>Aguardando o limite do dia.</b> ${esc(quotaText(r.kind))}
+    ${quotaLeft(r.kind) ? 'O limite de hoje já permite: clique em <b>Rodar agora</b>.' : `Libera ${S.quota?.resets_at ? `em ${dt(S.quota.resets_at)}` : 'amanhã'}: volte e clique em <b>Rodar agora</b>.`}` : '');
 
   const twins = (r.duplicates || []).map(id => S.runsAll.find(x => x.id === id) || { id });
   $('#r-dup').hidden = !twins.length;
@@ -776,9 +784,10 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}/sanitize`, { method: 'POST' });
     }
     if (action === 'resume') await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
+    if (action === 'release') { await api(`/api/runs/${id}/release`, { method: 'POST' }); await loadQuota(); }
     if (action === 'rerun') await api(`/api/runs/${id}/rerun`, json({ from_step: $('#r-from').value }));
     if (action === 'delete') {
-      if (!confirm(`Excluir a pipeline #${id}? As cartas que ela registrou saem da coleção e a pasta runs/${id} é apagada.`)) return;
+      if (!confirm(`Excluir a pipeline #${id}? As cartas que ela registrou saem da coleção e a pasta dela é apagada.`)) return;
       await api(`/api/runs/${id}`, { method: 'DELETE' });
       location.hash = '#/pipelines';
       await refresh(true);
@@ -1063,8 +1072,22 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
     ? 'Um narrador comenta a pilha de lacrados (voz em português, ~2 min a mais)'
     : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : lacrados ? 'Enviar e registrar' : 'Enviar e processar';
+  syncNewQuota();
 }
 document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', applyKind));
+const partnersRequired = () => !!S.quota?.limits;  // plano grátis: a abertura só sai com o vídeo liberado para os parceiros
+function syncNewQuota() {
+  const kind = newKind(), free = !!S.quota?.limits;
+  $('#new-quota').hidden = !free;
+  $('#new-quota').textContent = !free ? '' : quotaText(kind) + (quotaLeft(kind) ? ''
+    : ' O limite de hoje já foi usado: a nova pipeline vai ficar aguardando, e você coloca para rodar quando ele liberar.');
+  const need = kind === 'abertura' && partnersRequired() && !$('#opt-partners').checked;
+  $('#partners-label').textContent = 'O vídeo da abertura pode ser postado por perfis parceiros do cardline. Não dá para mudar depois.'
+    + (partnersRequired() ? ' Obrigatório no plano grátis.' : '');
+  $('#send').disabled = need || !!S.uploading;
+  $('#send').title = need ? 'No plano grátis, a abertura precisa liberar o vídeo para os perfis parceiros' : '';
+}
+$('#opt-partners').onchange = syncNewQuota;
 function pickFile(f) {
   if (!f) return;
   S.file = f;
@@ -1122,7 +1145,8 @@ $('#new-form').onsubmit = async ev => {
   const paid = paidRaw ? parseMoney(paidRaw) : null;
   if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
   const kind = newKind();
-  const params = new URLSearchParams({ filename: S.file.name, kind, verify: $('#opt-verify').checked, game: S.game });
+  const params = new URLSearchParams({ filename: S.file.name, kind, verify: $('#opt-verify').checked, game: S.game,
+    partners: kind === 'abertura' && $('#opt-partners').checked });
   if (kind === 'abertura' || kind === 'lacrados') {
     params.set('paid_currency', newCurrency);
     params.set('overlay', $('#opt-overlay').checked);
@@ -1148,6 +1172,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('upload', upload);
     const body = await api('/api/runs?' + params, { method: 'POST' });
     upload = null;
+    loadQuota();
     S.file = null; $('#new-form').reset(); $('#drop').classList.remove('ready');
     $('#drop-title').textContent = 'Arraste o vídeo aqui ou clique para escolher';
     $('#drop-sub').textContent = 'MP4 ou MOV, como sai da câmera do celular';
@@ -1158,7 +1183,7 @@ $('#new-form').onsubmit = async ev => {
     else newError(esc(e.message));
     if (upload) api(`/api/uploads/${upload}`, { method: 'DELETE' }).catch(() => {});  // não deixa o vídeo parado no servidor
   } finally {
-    S.uploading = false; S.xhr = null; $('#send').disabled = false; $('#upload').hidden = true;
+    S.uploading = false; S.xhr = null; $('#upload').hidden = true; syncNewQuota();
   }
 };
 window.addEventListener('beforeunload', e => { if (S.uploading) e.preventDefault(); });
@@ -1420,7 +1445,7 @@ const TASK_UI = {
 function renderTasks() {
   for (const [name, ui] of Object.entries(TASK_UI)) {
     const t = S.tasks[name] || {}, btn = $(ui.btn), status = $(ui.status);
-    btn.disabled = !!t.running;
+    btn.disabled = !!t.running || !quotaLeft('atualizacao');
     btn.textContent = t.running ? ui.busy : ui.idle;
     const text = t.running ? `${t.message || 'Começando'}…` : taskSeen[name] ? t.message || '' : '';
     patch(status, esc(text) + (text && t.job ? ` <a href="#/atualizacoes/${t.job}">ver na aba Pipelines</a>` : ''));
@@ -1830,6 +1855,7 @@ async function ytSync() {  // a situação das redes muda fora da página (token
 }
 async function refreshSocialStats(maxAge) {  // em segundo plano: o Resumo mostra que está lendo
   if (RO()) return;
+  if (maxAge && S.me?.plan !== 'admin') return;  // no grátis, os números só pelo botão (conta no limite do dia)
   if (!S.runs.some(r => Object.keys(r.posts || {}).length)) return;
   if (!S.meta?.youtube?.connected && !S.meta?.instagram?.connected) return;
   await startTask('social', maxAge ? `?max_age=${maxAge}` : '');
@@ -2144,6 +2170,82 @@ new ResizeObserver(([entry]) => {
   if (Math.abs(w - ytWidth) > 2) { ytWidth = w; if (S.meta) renderSocialChart(); }
 }).observe($('#yt-charts'));
 
+// ---- plano: o grátis tem um limite por dia de cada tipo de pipeline e de atualizações ----
+S.quota = null;
+const QUOTA_WHAT = { abertura: ['abertura de booster', 'aberturas de booster'], cadastro: ['cadastro de coleção', 'cadastros de coleção'],
+  lacrados: ['registro de lacrados', 'registros de lacrados'], atualizacao: ['atualização', 'atualizações'] };
+const quotaLeft = what => !S.quota?.limits || (S.quota.used[what] || 0) < S.quota.limits[what];
+function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cadastro de coleção..."
+  const q = S.quota;
+  if (!q?.limits) return q ? `Plano ${q.name.toLowerCase()}` : '';
+  const parts = Object.entries(q.limits).map(([k, n]) => `${n} ${n === 1 ? QUOTA_WHAT[k][0] : QUOTA_WHAT[k][1]}`);
+  return `Plano ${q.name.toLowerCase()}: por dia, ${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}.`;
+}
+function quotaText(what) {  // "Hoje: 1 de 2 aberturas de booster (plano grátis)."
+  if (!S.quota?.limits) return '';
+  const lim = S.quota.limits[what], used = Math.min(S.quota.used[what] || 0, lim), [one, many] = QUOTA_WHAT[what];
+  return `Hoje: ${used} de ${lim} ${lim === 1 ? one : many} (plano ${S.quota.name.toLowerCase()}).`;
+}
+async function loadQuota() {
+  if (RO()) return;
+  try { S.quota = await api('/api/quota'); } catch { return; }
+  renderQuota();
+}
+function renderQuota() {
+  const free = !!S.quota?.limits;
+  $('#quota-updates').hidden = !free;
+  $('#quota-updates').textContent = free ? quotaText('atualizacao') : '';
+  const out = free && !quotaLeft('atualizacao');
+  for (const b of ['#refresh-prices', '#yt-refresh']) if (out) { $(b).disabled = true; $(b).title = 'O limite de atualizações de hoje já foi usado'; }
+  if (currentView() === 'nova') syncNewQuota();
+}
+
+// ---- painel do administrador: os números da plataforma, as contas e os vídeos liberados para os parceiros ----
+async function loadAdmin() {
+  if (!S.me?.admin) { patch($('#view-admin'), '<p class="empty">Só o administrador vê este painel.</p>'); return; }
+  try { S.admin = await api('/api/admin/stats'); } catch (e) { patch($('#view-admin'), `<p class="empty">${esc(e.message)}</p>`); return; }
+  renderAdmin();
+}
+function renderAdmin() {
+  const a = S.admin;
+  if (!a) { patch($('#view-admin'), '<p class="empty">Carregando…</p>'); return; }
+  const sum = o => Object.values(o || {}).reduce((x, n) => x + n, 0);
+  const NET = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+  const KIND = { abertura: 'aberturas', cadastro: 'cadastros', lacrados: 'registros de lacrados' };
+  const GAME = Object.fromEntries(S.meta.games.map(g => [g.key, g.short]));
+  const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(names[k] || k)}`).join(' · ') || '—';
+  const tile = (label, value, sub) => `<div class="stat"><small>${label}</small><b class="num">${value}</b>${sub ? `<span class="breakdown">${sub}</span>` : ''}</div>`;
+  const usage = u => u.plan === 'admin' ? '<span class="muted">sem limite</span>'
+    : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, lacrados: 1, atualizacao: 2 }).map(([k, lim]) =>
+      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join(' ');
+  const plan = p => ({ admin: 'Administrador', free: 'Grátis', premium: 'Premium' }[p] || p);
+  patch($('#view-admin'), `<div class="toolbar"><h2>Admin</h2><span class="muted">os números de todas as contas</span><span class="spacer"></span>
+      <button class="btn ghost small" data-admin-reload>↻ Atualizar</button></div>
+    <div class="stats adminstats">
+      ${tile('Vídeos publicados pelo cardline', fmtInt(sum(a.videos.api)), list(a.videos.api, NET))}
+      ${tile('Vídeos vinculados (postados pelo app)', fmtInt(sum(a.videos.link)), list(a.videos.link, NET))}
+      ${tile('Vídeos gerados', fmtInt(a.videos.rendered), `${fmtInt(a.videos.narrated)} narrados`)}
+      ${tile('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} lacrados`)}
+      ${tile('Pipelines executadas', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
+      ${tile('Contas', fmtInt(a.users.length), `${a.users.filter(u => u.plan === 'free').length} no plano grátis`)}
+    </div>
+    <section class="panel adminpanel"><h3>Contas</h3>
+      <div class="tablewrap"><table class="list"><thead><tr><th>Conta</th><th>Plano</th><th class="r">Pipelines</th><th class="r">Cartas</th>
+        <th>Uso hoje</th><th>Último acesso</th></tr></thead><tbody>${a.users.map(u => `<tr>
+          <td><b>${esc(u.name || u.email)}</b>${u.name ? `<br><span class="muted small">${esc(u.email)}</span>` : ''}</td>
+          <td>${plan(u.plan)}</td><td class="r num">${fmtInt(u.runs)}</td><td class="r num">${fmtInt(u.cards)}</td>
+          <td class="usage">${usage(u)}</td><td>${dt(u.last_login)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">Uso hoje: A aberturas, C cadastros, L registros de lacrados, U atualizações (feito/limite do dia).</p></section>
+    <section class="panel adminpanel"><h3>Vídeos liberados para os parceiros (${a.partner_videos.length})</h3>
+      ${a.partner_videos.length ? `<ul class="partnervideos">${a.partner_videos.map(v => `<li>
+        ${v.poster ? `<img src="${esc(v.poster)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
+        <span><b>#${v.id}</b> · ${esc(GAME[v.game] || v.game)} · ${esc(v.email || '—')}<br>
+          <span class="muted small">${dt(v.recorded_at || v.created_at)} · ${esc(v.video_name)}${v.status === 'held' ? ' · aguardando o limite' : ''}</span></span>
+        ${v.video ? `<a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.mp4">Baixar</a>` : '<span class="muted small">vídeo ainda não gerado</span>'}</li>`).join('')}</ul>`
+        : '<p class="muted">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
+}
+$('#view-admin').addEventListener('click', ev => { if (ev.target.closest('[data-admin-reload]')) loadAdmin(); });
+
 // ---- conta: entrar com o Google, compartilhar e ver a coleção de quem compartilhou ----
 async function copyText(text) {  // pelo IP da rede de casa (http) não há navigator.clipboard: vai pelo jeito antigo
   try { await navigator.clipboard.writeText(text); return true; } catch {}
@@ -2259,7 +2361,8 @@ function openAccount() {
   $('#dlgbody').innerHTML = `<div class="editcard account">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <div class="accthead">${avatar(u, 'big')}<div><b>${esc(userName(u))}</b>${u.name ? `<span class="muted">${esc(u.email)}</span>` : ''}
-      ${S.me.admin ? '<span class="muted small">administrador: cuida dos sets e do cliente OAuth do Google</span>' : ''}</div></div>
+      ${S.me.admin ? '<span class="muted small">administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines</span>'
+        : `<span class="muted small">${esc(planText())}</span>`}</div></div>
     ${others.length ? `<section><h3>Ver a coleção de</h3><div class="viewlist" role="group" aria-label="De quem é a coleção mostrada">
       <button type="button" data-view-as="" aria-pressed="${viewing == null}">${avatar(u, 'small')}<span><b>Minha coleção</b></span></button>
       ${others.map(o => `<button type="button" data-view-as="${o.id}" aria-pressed="${viewing === o.id}">${avatar(o, 'small')}
@@ -2321,13 +2424,16 @@ function currentView() {
   if (h.startsWith('#/nova')) return 'nova';
   if (h.startsWith('#/colecao')) return 'colecao';
   if (h.startsWith('#/sets')) return 'sets';
+  if (h.startsWith('#/admin')) return 'admin';
   return 'resumo';
 }
 async function route() {
   const view = currentView();
   if (view === 'nova' && RO()) { location.hash = '#/pipelines'; return; }
-  for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets']) $('#view-' + v).hidden = v !== view;
+  for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin']) $('#view-' + v).hidden = v !== view;
   if (view === 'sets') loadSets();
+  if (view === 'admin') loadAdmin();
+  if (['resumo', 'nova', 'run', 'pipelines'].includes(view)) loadQuota();
   if (!RO()) ytSync();
   if (view === 'resumo') { refreshSocialStats(1800); pollTasks(); loadHistory(); }
   if (view === 'resumo' || view === 'colecao') loadSealed();
@@ -2377,6 +2483,7 @@ function renderAll() {
   if (view === 'run') renderRun();
   if (view === 'job') renderJob();
   if (view === 'sets') renderSets();
+  if (view === 'admin') renderAdmin();
 }
 
 let timer = null, prevActive = new Set();

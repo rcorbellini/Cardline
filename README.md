@@ -263,10 +263,21 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   **Entrar com o Google** mostra um código: abra google.com/device, entre com a conta e digite o código (o mesmo
   fluxo da conexão do YouTube). A sessão dura 30 dias, se renova enquanto a página é usada e vale só no endereço
   em que você entrou.
-- **Quem entra:** o administrador (`admin_email`), os e-mails de `allowed_emails` (`"*"` libera qualquer conta) e
-  quem recebeu um compartilhamento. O administrador fica com tudo o que existia antes das contas (e com o que a
-  linha de comando cria) e é quem sincroniza os sets, troca os ícones e configura o cliente OAuth. Sem
-  `admin_email`, o primeiro a entrar vira o administrador.
+- **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
+  `allowed_emails` (aí entram só eles, o administrador e quem recebeu um compartilhamento). O administrador
+  (`admin_email`) fica com tudo o que existia antes das contas (e com o que a linha de comando cria) e é quem
+  sincroniza os sets, troca os ícones e configura o cliente OAuth. Sem `admin_email`, o primeiro a entrar vira o
+  administrador.
+- **Planos:** o administrador não tem limite e vê a aba **Admin** (vídeos publicados pelo cardline, cartas
+  registradas, pipelines executadas, as contas com o uso do dia e os vídeos liberados para os parceiros). O
+  **grátis** tem, por dia: 2 aberturas de booster, 1 cadastro de coleção, 1 registro de lacrados e 2 atualizações
+  (preços ou números das redes; a leitura automática dos números é só do administrador). Passou do limite, a
+  pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
+  **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. O premium ainda vai ser
+  definido.
+- **Vídeo para os parceiros:** na abertura de booster, **Liberar o vídeo para os perfis parceiros do cardline**
+  autoriza esses perfis a postarem o vídeo. É obrigatório no plano grátis e não muda depois. Os vídeos liberados
+  aparecem na aba Admin, para baixar.
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
   coleção, os lacrados e o Resumo, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
@@ -286,7 +297,7 @@ Os e-mails ficam em `data/config.toml`, fora do git (o repositório é público)
 
 ```toml
 admin_email = "voce@gmail.com"
-allowed_emails = ["amigo@gmail.com"]   # opcional; compartilhar já libera a entrada
+allowed_emails = ["amigo@gmail.com"]   # opcional: fecha a entrada (o padrão, "*", deixa qualquer conta entrar)
 ```
 
 ### Redes: YouTube, Instagram e TikTok
@@ -412,6 +423,9 @@ entrou. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compa
 | POST | `/api/auth/start`, `/api/auth/poll` | entrar pelo código: pede o código para google.com/device; `{"id": "…"}` pergunta se já foi digitado e, quando foi, abre a sessão |
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}` | com quem você compartilha (`{"email": "…"}` adiciona) e quem compartilha com você |
+| GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
+| POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
+| GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
 | GET | `/api/meta` | moedas e cotação, passos, sets, raridades e se o Ollama está disponível |
 | GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
@@ -554,7 +568,8 @@ vídeos postados no YouTube (o nome do set entra junto). `admin_email` e `allowe
 
 - `data/cardline.db`: catálogo, preços, pipelines e **a sua coleção**. Fica fora do git (o repositório é
   público e o banco muda a cada atualização de preço), então faça backup desse arquivo.
-- `runs/<id>/`: vídeo enviado, recortes, `scan.json`, `overlay.mp4` (+ capa `overlay.jpg` e tempos `overlay.json`),
+- `runs/u<conta>/<id>/`: cada pipeline na pasta da conta dona dela: vídeo enviado, recortes, `scan.json`,
+  `overlay.mp4` (+ capa `overlay.jpg` e tempos `overlay.json`),
   `narrado.mp4` (+ o roteiro e as falas gravadas em `narracao/`) e `pipeline.log` de cada pipeline.
 - `data/youtube/` e `data/instagram/`: o cliente OAuth e, em `u<id>/`, os tokens das redes de cada conta (só o seu
   usuário lê; fora do git). `data/google/web.json`: o cliente web do botão de login.

@@ -657,3 +657,36 @@ a.netbadge:hover { background: var(--panel-2); }
 .setsfind p { margin: 0; font-size: 14px; }
 #new-form h2 { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 560px) { .brand .gameswitch { order: 10; width: 100%; } .brand .gameswitch button { flex: 1; } }
+
+/* planos: limite do dia, pipeline aguardando, painel do administrador */
+.status.held { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.quotaline { margin-left: 10px; font-size: 13px; color: var(--muted); }
+.quotanote { margin: 0; font-size: 14px; color: var(--muted); }
+.partnertag { color: var(--up); }
+.switchrow.partners b { color: var(--text); }
+.adminstats { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.adminpanel { margin-top: 16px; padding: 16px 18px; display: grid; gap: 10px; }
+.adminpanel h3 { margin: 0; font-size: 16px; }
+.adminpanel > p { margin: 0; }
+.adminpanel .usage span { margin-right: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.partnervideos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.partnervideos li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 14px; }
+.partnervideos img, .partnervideos .noimg { width: 54px; height: 96px; object-fit: cover; border-radius: 8px; background: var(--panel-2); }
+/* com a aba Admin, as abas podem passar da largura do celular: elas rolam, a página não */
+nav.tabs { overflow-x: auto; scrollbar-width: none; }
+nav.tabs::-webkit-scrollbar { display: none; }
+nav.tabs a { white-space: nowrap; flex: none; }
+@media (max-width: 560px) {
+  nav.tabs a { padding: 12px 10px; }
+  .partnervideos li { grid-template-columns: 54px minmax(0, 1fr); }
+  .partnervideos li > :last-child { grid-column: 2; justify-self: start; }
+}
+/* no celular nada passa da largura da tela: as miniaturas da pipeline e os filtros rolam dentro do cartão */
+.runs { grid-template-columns: minmax(0, 1fr); }
+.runcard { min-width: 0; }
+.runcard .thumbs { overflow: hidden; }
+.toolbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.toolbar .seg button { flex: none; }
+.fields > * { min-width: 0; }
+.fields .inline { max-width: 100%; min-width: 0; }
+.fields select { max-width: 100%; }

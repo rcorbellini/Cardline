@@ -1,0 +1,129 @@
+import json
+import subprocess
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cardline import auth, db, pipeline, plans
+from cardline.config import Settings
+from cardline.server import create_app
+from cardline.video import ffmpeg_exe
+
+pytestmark = pytest.mark.contas  # duas contas de verdade: o administrador e uma grátis
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)  # as pipelines só entram na fila
+    return Settings(root=tmp_path, admin_email="dono@teste.dev")
+
+
+@pytest.fixture
+def videos(tmp_path):
+    """Vídeos pequenos e diferentes (o mesmo vídeo não pode virar duas pipelines)."""
+    def make(n):
+        path = tmp_path / f"v{n}.mp4"
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", f"testsrc=size=64x64:rate=10:duration=1",
+                        "-pix_fmt", "yuv420p", "-metadata", f"title=v{n}", str(path)], check=True)
+        return path.read_bytes()
+    return make
+
+
+def session(client, con, email):
+    user = auth.upsert_user(con, email)
+    token = auth.new_session(con, user.id)
+
+    class As:
+        id = user.id
+
+        def __getattr__(self, method):
+            return lambda url, **kw: getattr(client, method)(url, headers={"cookie": f"{auth.COOKIE}={token}"}, **kw)
+    return As()
+
+
+def test_free_plan_has_daily_limits_and_extra_pipelines_wait(settings, videos, monkeypatch):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        new = lambda who, n, kind="abertura", **q: who.post(  # noqa: E731
+            "/api/runs", params={"filename": f"v{n}.mp4", "kind": kind, "partners": "true", **q}, content=videos(n))
+        assert free.get("/api/quota").json()["limits"] == {"abertura": 2, "cadastro": 1, "lacrados": 1, "atualizacao": 2}
+        assert boss.get("/api/quota").json()["plan"] == "admin" and boss.get("/api/quota").json()["limits"] is None
+        # abertura no grátis: só com a autorização para os parceiros
+        r = free.post("/api/runs", params={"filename": "v0.mp4", "kind": "abertura"}, content=videos(0))
+        assert r.status_code == 400 and "parceiros" in r.json()["detail"]
+        first, second, third = (new(free, n).json() for n in (1, 2, 3))
+        assert not first["held"] and not second["held"] and third["held"] and "Libera amanhã" in third["message"]
+        assert new(free, 4, "cadastro").json()["held"] is False and new(free, 5, "cadastro").json()["held"] is True
+        row = lambda run_id: con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()  # noqa: E731
+        assert row(third["id"])["status"] == "held" and row(third["id"])["released_at"] is None
+        assert json.loads(row(first["id"])["options"])["partners"] is True
+        assert free.get("/api/quota").json()["used"] == {"abertura": 2, "cadastro": 1, "lacrados": 0, "atualizacao": 0}
+        # aguardando: não roda de novo nem reprocessa; rodar agora só quando o limite liberar
+        assert free.post(f"/api/runs/{third['id']}/rerun", json={}).status_code == 409
+        assert free.post(f"/api/runs/{third['id']}/release").status_code == 429
+        monkeypatch.setattr(plans, "today", lambda: "2099-01-01")  # outro dia
+        assert free.post(f"/api/runs/{third['id']}/release").status_code == 200
+        assert row(third["id"])["status"] == "queued" and row(third["id"])["released_at"]
+        assert free.post(f"/api/runs/{third['id']}/release").status_code == 409  # já está na fila
+        # o administrador não tem limite nem precisa autorizar
+        monkeypatch.undo()
+        for n in (10, 11, 12):
+            assert boss.post("/api/runs", params={"filename": f"v{n}.mp4"}, content=videos(n)).json()["held"] is False
+
+
+def test_free_updates_are_limited_and_the_numbers_are_not_read_automatically(settings, monkeypatch):
+    monkeypatch.setattr("cardline.server.refresh_prices", lambda s, codes, progress=None: {"sets": []})
+    monkeypatch.setattr("cardline.sealed.refresh_prices", lambda *a, **k: 0)
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        free = session(client, con, "amigo@teste.dev")
+        for _ in range(2):
+            assert free.post("/api/tasks/prices").status_code == 200
+            for _ in range(50):
+                if not free.get("/api/tasks").json()["prices"]["running"]:
+                    break
+        r = free.post("/api/tasks/prices")
+        assert r.status_code == 429 and "2 atualizações por dia" in r.json()["detail"]
+        assert free.get("/api/quota").json()["used"]["atualizacao"] == 2
+
+
+def test_admin_panel_and_partner_videos(settings, videos):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        shared = free.post("/api/runs", params={"filename": "a.mp4", "partners": "true"}, content=videos(1)).json()["id"]
+        private = free.post("/api/runs", params={"filename": "b.mp4", "kind": "cadastro"}, content=videos(2)).json()["id"]
+        for run_id in (shared, private):
+            (pipeline.run_folder(settings, run_id) / "overlay.mp4").write_bytes(b"video")
+        assert free.get("/api/admin/stats").status_code == 403  # o grátis não tem os painéis
+        stats = boss.get("/api/admin/stats").json()
+        assert [v["id"] for v in stats["partner_videos"]] == [shared] and stats["partner_videos"][0]["email"] == "amigo@teste.dev"
+        assert {u["email"]: u["plan"] for u in stats["users"]} == {"dono@teste.dev": "admin", "amigo@teste.dev": "free"}
+        assert boss.get(f"/runs/{shared}/overlay.mp4").content == b"video"  # liberado para os parceiros
+        assert boss.get(f"/runs/{private}/overlay.mp4").status_code == 404  # o resto continua só do dono
+        # cada conta tem a pasta dela no servidor
+        assert pipeline.run_folder(settings, shared) == settings.runs_dir / f"u{free.id}" / str(shared)
+
+
+def test_old_runs_move_to_the_owner_folder(settings, tmp_path):
+    con = db.connect(settings.db_path)
+    user = auth.upsert_user(con, "dono@teste.dev")
+    video = tmp_path / "abertura.mp4"
+    video.write_bytes(b"x")
+    run_id = pipeline.create_run(settings, video, move=True)
+    old = settings.runs_dir / str(run_id)  # como era antes das pastas por conta: runs/<id>
+    pipeline.run_folder(settings, run_id).rename(old)
+    (old / "scan.json").write_text(json.dumps({"video": f"runs/{run_id}/abertura.mp4", "cards": []}))
+    with con:
+        con.execute("UPDATE runs SET user_id = ?, dir = ?, video = ? WHERE id = ?",
+                    (user.id, f"runs/{run_id}", f"runs/{run_id}/abertura.mp4", run_id))
+    assert pipeline.move_to_owner_folders(settings) == 1
+    new = settings.runs_dir / f"u{user.id}" / str(run_id)
+    row = con.execute("SELECT dir, video FROM runs WHERE id = ?", (run_id,)).fetchone()
+    assert not old.exists() and (new / "abertura.mp4").exists()
+    assert row["dir"] == f"runs/u{user.id}/{run_id}" and row["video"] == f"runs/u{user.id}/{run_id}/abertura.mp4"
+    assert json.loads((new / "scan.json").read_text())["video"] == row["video"]
+    assert pipeline.move_to_owner_folders(settings) == 0  # de novo: nada a mover

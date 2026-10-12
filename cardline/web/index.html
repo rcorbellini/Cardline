@@ -34,12 +34,13 @@
       <a href="#/colecao" data-tab="colecao">Coleção</a>
       <a href="#/pipelines" data-tab="pipelines">Pipelines <span id="active-badge" class="badge" hidden></span></a>
       <a href="#/sets" data-tab="sets">Sets</a>
+      <a href="#/admin" data-tab="admin" data-admin>Admin</a>
     </nav>
   </header>
 
   <section id="view-resumo" class="view" hidden>
     <p class="updated resumobar"><button class="btn ghost small" id="refresh-prices" data-write>↻ Atualizar preços</button>
-      <span id="updated"></span><span id="refresh-status" role="status"></span></p>
+      <span id="updated"></span><span id="refresh-status" role="status"></span><span class="quotaline" id="quota-updates" hidden></span></p>
     <div class="stats" id="stats"></div>
     <section class="panel chartcard" aria-labelledby="chart-title">
       <div class="charthead">
@@ -166,12 +167,14 @@
     <input type="file" id="icon-file" accept="image/*" hidden>
   </section>
   <section id="view-run" class="view" hidden></section>
+  <section id="view-admin" class="view" hidden></section>
   <section id="view-job" class="view" hidden></section>
 
   <section id="view-nova" class="view" hidden>
     <form id="new-form" class="panel form">
       <h2>Nova pipeline <span class="gamechip" id="new-game"></span></h2>
       <p class="warnbox" id="new-nosets" hidden></p>
+      <p class="quotanote" id="new-quota" hidden></p>
       <fieldset class="kinds">
         <legend>Tipo</legend>
         <label class="kind"><input type="radio" name="kind" value="abertura" checked>
@@ -221,6 +224,9 @@
           <input type="checkbox" role="switch" class="switch" id="opt-narration"></label>
         <label class="switchrow" data-kinds="abertura cadastro"><span><b>Conferir cada carta com IA local</b><small id="verify-label"></small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-verify"></label>
+        <label class="switchrow partners" data-kinds="abertura"><span><b>Liberar o vídeo para os perfis parceiros do cardline</b>
+          <small id="partners-label">O vídeo da abertura pode ser postado por perfis parceiros do cardline. Não dá para mudar depois.</small></span>
+          <input type="checkbox" role="switch" class="switch" id="opt-partners"></label>
       </div>
       <div class="actions">
         <button class="btn" type="submit" id="send">Enviar e processar</button>

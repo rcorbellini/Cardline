@@ -2,6 +2,7 @@ import pytest
 
 from cardline import db, pipeline
 from cardline.config import Settings
+from cardline.pipeline import run_folder
 
 
 @pytest.fixture
@@ -103,7 +104,7 @@ def test_delete_removes_cards_and_folder_but_keeps_external_video(settings, vide
     con.execute("INSERT INTO cards(id, set_code, number, name) VALUES ('crd_x', '1', '1', 'X')")
     con.execute("INSERT INTO collection(card_id, run_id, added_at) VALUES ('crd_x', ?, 'now')", (run_id,))
     con.commit()
-    folder = settings.runs_dir / str(run_id)
+    folder = run_folder(settings, run_id)
     pipeline.delete_run(settings, run_id)
     assert con.execute("SELECT COUNT(*) FROM collection").fetchone()[0] == 0
     assert not folder.exists()

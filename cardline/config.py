@@ -29,7 +29,8 @@ class Settings:
     youtube_tags: list[str] = field(default_factory=lambda: [  # tags dos vídeos no YouTube (o nome do set entra junto)
         "lorcana", "disney lorcana", "booster", "abertura de booster", "tcg", "br", "brasil"])
     admin_email: str = ""  # dono dos dados de antes das contas e quem cuida dos sets; vazio = o primeiro a entrar
-    allowed_emails: list[str] = field(default_factory=list)  # quem mais pode criar conta ("*" = qualquer um)
+    # quem pode criar conta: "*" = qualquer conta do Google (entra no plano grátis); uma lista fecha a entrada
+    allowed_emails: list[str] = field(default_factory=lambda: ["*"])
     account: int | None = None  # interno: o usuário das credenciais de YouTube/Instagram (não vem do toml)
 
     @property

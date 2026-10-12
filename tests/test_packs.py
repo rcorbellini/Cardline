@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from cardline import auth, db, packs, pipeline, sealed
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 ART = {"a": np.tile(np.linspace(0, 255, 40, dtype=np.float32), (72, 1)),  # duas "artes" bem diferentes
        "b": np.tile(np.linspace(255, 0, 72, dtype=np.float32)[:, None], (1, 40))}
@@ -67,7 +68,7 @@ def run(settings, tmp_path):
     video = tmp_path / "pilha.mp4"
     video.write_bytes(b"pilha")
     run_id = pipeline.create_run(settings, video, kind="lacrados", paid=60, paid_currency="BRL")
-    folder = settings.runs_dir / str(run_id)
+    folder = run_folder(settings, run_id)
     boosters = [{"uid": f"{n:02d}", "set": code, "set_name": "Fabled" if code == "9" else "Archazia's Island",
                  "name": "Booster Pack", "t": float(n), "quad": [[0.3, 0.3], [0.7, 0.3], [0.7, 0.8], [0.3, 0.8]], "crop": None}
                 for n, code in enumerate(["9", "7", "9"], 1)]
@@ -84,7 +85,7 @@ def run(settings, tmp_path):
 
 def test_boosters_are_priced_and_registered_as_sealed_items(settings, run):
     con = db.connect(settings.db_path)
-    folder = settings.runs_dir / str(run)
+    folder = run_folder(settings, run)
     scan = json.loads((folder / "scan.json").read_text())
     assert sealed.price_packs(settings, con, scan) == (0, [])
     assert [p["price_usd"] for p in scan["packs"]] == [6.5, 5.0, 6.5]
@@ -158,7 +159,7 @@ def test_a_booster_value_can_be_edited_and_stays_fixed(settings, run):
         item = client.get(f"/api/runs/{run}").json()["pack_items"][0]
         assert (item["value_usd"], item["price_now"]) == (10.0, 10.0)  # R$ 50 a US$ 1 = R$ 5
     con = db.connect(settings.db_path)
-    folder = settings.runs_dir / str(run)
+    folder = run_folder(settings, run)
     scan = json.loads((folder / "scan.json").read_text())
     sealed.price_packs(settings, con, scan)
     assert [p["price_usd"] for p in scan["packs"]] == [10.0, 5.0, 6.5]  # o editado vale; os outros, o mercado

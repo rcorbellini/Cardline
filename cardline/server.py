@@ -32,7 +32,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, rarity, sealed, social, youtube
+from . import auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, plans, rarity, sealed, social, youtube
 from . import packs as packs_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
@@ -477,6 +477,7 @@ def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
+        pipeline.move_to_owner_folders(settings)  # as pipelines de antes das pastas por conta: runs/u<dono>/<id>
         for part in (settings.runs_dir / "_incoming").glob("*.part"):  # envios de antes de reiniciar: não continuam
             part.unlink(missing_ok=True)
         pipeline.recover_interrupted(settings)
@@ -523,9 +524,9 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, "Pipeline não encontrada.")
         return run
 
-    def require_admin() -> None:
+    def require_admin(what: str = "mexe no catálogo de sets") -> None:
         if not auth.is_admin(con(), settings, viewer().user):
-            raise HTTPException(403, "Só o administrador mexe no catálogo de sets.")
+            raise HTTPException(403, f"Só o administrador {what}.")
 
     def icon_url(r) -> str | None:
         """A miniatura (leve) do ícone, ou o próprio ícone se ela ainda não existir."""
@@ -804,12 +805,17 @@ def create_app(settings: Settings) -> FastAPI:
         set_hint: str | None = None, overlay: bool = True, verify: bool | None = None, currency: str | None = None,
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
-        game: str = "lorcana",
+        game: str = "lorcana", partners: bool = False,
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
         if game not in games.GAMES:
             raise HTTPException(400, "Jogo deve ser lorcana, magic ou pokemon.")
+        user = viewer().user
+        if kind == "abertura" and not partners and plans.partners_required(con(), settings, user):
+            raise HTTPException(400, "No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis "
+                                     "parceiros do cardline.")
+        hold = not plans.allows(con(), settings, user, kind)  # passou do limite do dia: fica aguardando
         if logo_name and not logo.path(acct(), logo_name):
             raise HTTPException(400, "Logo não encontrado; envie a imagem de novo.")
         if sealed_id and sealed.owner(con(), sealed_id) != me():
@@ -847,6 +853,7 @@ def create_app(settings: Settings) -> FastAPI:
                     paid_currency=paid_currency, set_hint=set_hint, overlay=overlay, verify=verify,
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
+                    hold=hold, partners=partners and kind == "abertura",
                 )
             except pipeline.DuplicateVideo as e:
                 raise HTTPException(409, {"message": str(e), "run_id": e.run_id}) from e
@@ -854,8 +861,73 @@ def create_app(settings: Settings) -> FastAPI:
                 raise HTTPException(409, str(e)) from e
         finally:
             tmp.unlink(missing_ok=True)
+        if hold:
+            return {"id": run_id, "held": True, "message": plans.blocked(kind, plans.limits(con(), settings, user)[kind])
+                    + " A pipeline ficou aguardando: coloque para rodar quando o limite liberar."}
         runner.wake()
-        return {"id": run_id}
+        return {"id": run_id, "held": False}
+
+    @app.post("/api/runs/{run_id}/release")
+    def run_release(run_id: int):
+        """A pipeline que aguardava o limite do dia entra na fila, se o limite de hoje permitir."""
+        run = run_row(run_id, write=True)
+        if run["status"] != "held":
+            raise HTTPException(409, "Esta pipeline não está aguardando.")
+        user = viewer().user
+        if not plans.allows(con(), settings, user, run["kind"]):
+            raise HTTPException(429, plans.blocked(run["kind"], plans.limits(con(), settings, user)[run["kind"]]))
+        pipeline.release(settings, run_id)
+        runner.wake()
+        return {"ok": True}
+
+    @app.get("/api/admin/stats")
+    def admin_stats():
+        """Os números da plataforma (todas as contas): vídeos publicados, cartas registradas, pipelines executadas,
+        as contas com o uso de hoje e os vídeos liberados para os perfis parceiros."""
+        require_admin("vê os números da plataforma")
+        c = con()
+        count = lambda sql, *args: c.execute(sql, args).fetchone()[0]  # noqa: E731
+        by = lambda sql, *args: {k or "": n for k, n in c.execute(sql, args)}  # noqa: E731
+        boss = auth.admin(c, settings, create=False)
+        users = []
+        for u in c.execute("SELECT * FROM users ORDER BY last_login DESC").fetchall():
+            users.append({
+                "id": u["id"], "email": u["email"], "name": u["name"], "picture": u["picture"],
+                "plan": "admin" if boss and u["id"] == boss.id else u["plan"], "created_at": u["created_at"],
+                "last_login": u["last_login"], "runs": count("SELECT COUNT(*) FROM runs WHERE user_id = ?", u["id"]),
+                "cards": count("SELECT COUNT(*) FROM collection WHERE user_id = ?", u["id"]),
+                "used_today": plans.used_today(c, u["id"]),
+            })
+        partner = []
+        for r in c.execute("SELECT r.*, u.email FROM runs r LEFT JOIN users u ON u.id = r.user_id"
+                           " WHERE json_extract(r.options, '$.partners') = 1 ORDER BY r.created_at DESC").fetchall():
+            folder, url = settings.root / r["dir"], f"/runs/{r['id']}"
+            video = next((f"{url}/{name}" for name in ("narrado.mp4", "overlay.mp4") if (folder / name).exists()), None)
+            partner.append({"id": r["id"], "kind": r["kind"], "game": r["game"], "email": r["email"], "status": r["status"],
+                            "created_at": r["created_at"], "recorded_at": r["recorded_at"], "video_name": r["video_name"],
+                            "video": video, "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None})
+        day = plans.today()
+        return {
+            "videos": {"api": by("SELECT network, COUNT(*) FROM posts WHERE via = 'api' GROUP BY network"),
+                       "link": by("SELECT network, COUNT(*) FROM posts WHERE via = 'link' GROUP BY network"),
+                       "rendered": count("SELECT COUNT(*) FROM run_steps WHERE name = 'overlay' AND status = 'done'"),
+                       "narrated": count("SELECT COUNT(*) FROM run_steps WHERE name = 'narrate' AND status = 'done'")},
+            "cards": {"total": count("SELECT COUNT(*) FROM collection"),
+                      "by_game": by("SELECT k.game, COUNT(*) FROM collection c JOIN cards k ON k.id = c.card_id GROUP BY k.game"),
+                      "sealed": count("SELECT COALESCE(SUM(qty), 0) FROM sealed")},
+            "runs": {"executed": by("SELECT kind, COUNT(*) FROM runs WHERE started_at IS NOT NULL GROUP BY kind"),
+                     "by_status": by("SELECT status, COUNT(*) FROM runs GROUP BY status"),
+                     "by_game": by("SELECT game, COUNT(*) FROM runs GROUP BY game"),
+                     "today": count("SELECT COUNT(*) FROM runs WHERE substr(released_at, 1, 10) = ?", day),
+                     "updates": by("SELECT kind, COUNT(*) FROM jobs GROUP BY kind")},
+            "users": users, "partner_videos": partner,
+        }
+
+    @app.get("/api/quota")
+    def quota():
+        """O plano de quem entrou, os limites por dia e o que já foi usado hoje."""
+        return plans.quota(con(), settings, viewer().user)
+
 
     @app.post("/api/logos")
     async def upload_logo(request: Request):
@@ -1521,6 +1593,8 @@ def create_app(settings: Settings) -> FastAPI:
     def start_prices():
         """Atualiza os preços de hoje em segundo plano (uma consulta à fonte do jogo por set da coleção)."""
         uid = me()  # a tarefa roda numa thread, sem o usuário da requisição
+        if not plans.allows(con(), settings, viewer().user, "atualizacao"):
+            raise HTTPException(429, plans.blocked("atualizacao", plans.limits(con(), settings, viewer().user)["atualizacao"]))
 
         def work(progress):
             c = db.connect(settings.db_path)
@@ -1554,6 +1628,10 @@ def create_app(settings: Settings) -> FastAPI:
         reads = last_reads(con(), uid)
         if not reads:
             return {**task("social", uid).state, "skipped": True}
+        if max_age and plans.plan(con(), settings, viewer().user) != "admin":
+            return {**task("social", uid).state, "skipped": True}  # no grátis, os números só pelo botão (conta no limite)
+        if not max_age and not plans.allows(con(), settings, viewer().user, "atualizacao"):
+            raise HTTPException(429, plans.blocked("atualizacao", plans.limits(con(), settings, viewer().user)["atualizacao"]))
         if max_age and all(r and time.time() - datetime.fromisoformat(r).timestamp() < max_age for r in reads):
             return {**task("social", uid).state, "fresh": True}
 
@@ -1696,7 +1774,8 @@ def create_app(settings: Settings) -> FastAPI:
             public = settings.public_url if settings.public_url and auth.web_client(settings) else None
             return {"user": None, "google": youtube.client(settings) is not None, "web": web_ready(request),
                     **({"public": public} if public and not web_ready(request) else {})}
-        return {"user": user_json(user), "admin": auth.is_admin(c, settings, user), "my_shares": auth.shares(c, user.id),
+        return {"user": user_json(user), "admin": auth.is_admin(c, settings, user), "plan": plans.plan(c, settings, user),
+                "my_shares": auth.shares(c, user.id),
                 "shared_with_me": [user_json(u) for u in auth.shared_with(c, user)]}
 
     @app.post("/api/auth/start")
@@ -1832,12 +1911,14 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/runs/{run_id}/{path:path}")
     def run_file(run_id: int, path: str, request: Request, k: str | None = None):
         """Arquivo de uma pipeline: para o dono e para quem ele compartilhou; o Instagram usa o link assinado."""
-        row = con().execute("SELECT dir, user_id FROM runs WHERE id = ?", (run_id,)).fetchone()
+        row = con().execute("SELECT dir, user_id, options FROM runs WHERE id = ?", (run_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "Arquivo não encontrado.")
         if not auth.signed(settings, f"{run_id}/{path}", k):
             user = file_user(request)
-            if user is None or not auth.can_view(con(), user, row["user_id"]):
+            partners = json.loads(row["options"] or "{}").get("partners")  # o dono liberou o vídeo para os parceiros
+            if user is None or not (auth.can_view(con(), user, row["user_id"])
+                                    or (partners and auth.is_admin(con(), settings, user))):
                 raise HTTPException(404, "Arquivo não encontrado.")
         folder = (settings.root / row["dir"]).resolve()
         target = (folder / path).resolve()

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -85,7 +85,8 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at    TEXT,
     finished_at   TEXT,
     user_id       INTEGER,                    -- dono (contas)
-    game          TEXT NOT NULL DEFAULT 'lorcana'
+    game          TEXT NOT NULL DEFAULT 'lorcana',
+    released_at   TEXT                        -- quando entrou na fila (conta no limite do dia); vazio = aguardando o limite
 );
 
 CREATE TABLE IF NOT EXISTS run_steps (
@@ -142,6 +143,7 @@ CREATE TABLE IF NOT EXISTS user_values (  -- valor da coleção de cada usuário
 CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     email      TEXT NOT NULL UNIQUE,
+    plan       TEXT NOT NULL DEFAULT 'free',  -- free | premium (o administrador é o admin_email)
     name       TEXT,
     picture    TEXT,
     created_at TEXT NOT NULL,
@@ -282,6 +284,7 @@ MIGRATIONS = {
     10: lambda con: _add_column(con, "sealed", "opened", "INTEGER NOT NULL DEFAULT 0"),
     11: lambda con: _accounts(con),
     12: lambda con: _games(con),
+    13: lambda con: _plans(con),
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 
@@ -493,3 +496,12 @@ def _value_history(con: sqlite3.Connection) -> None:
         if owned:  # user_id 0: de antes das contas (fica com o administrador)
             con.execute("INSERT OR IGNORE INTO user_values(user_id, day, cards_usd, cards, recorded_at) VALUES (0, ?, ?, ?, ?)",
                         (day, sum(price_on(con, r["card_id"], bool(r["foil"]), day) or 0 for r in owned), len(owned), now()))
+
+
+def _plans(con: sqlite3.Connection) -> None:
+    """Planos: cada conta tem um (grátis, por padrão), e a pipeline guarda quando entrou na fila (o limite do dia conta
+    por ela); as de antes já estavam na fila quando foram criadas."""
+    _add_column(con, "users", "plan", "TEXT NOT NULL DEFAULT 'free'")
+    _add_column(con, "runs", "released_at", "TEXT")
+    if "created_at" in {r[1] for r in con.execute("PRAGMA table_info(runs)")}:
+        con.execute("UPDATE runs SET released_at = created_at WHERE released_at IS NULL AND status != 'held'")

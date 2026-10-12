@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from cardline import auth, db, pipeline, youtube
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 pytestmark = pytest.mark.contas  # aqui o login é o de verdade
 
@@ -59,7 +60,7 @@ def new_run(settings, name, user_id=None):
     video = settings.root / name
     video.write_bytes(name.encode())
     run_id = pipeline.create_run(settings, video, user_id=user_id)
-    (settings.runs_dir / str(run_id) / "overlay.mp4").write_bytes(b"video")
+    (run_folder(settings, run_id) / "overlay.mp4").write_bytes(b"video")
     return run_id
 
 
@@ -77,8 +78,16 @@ def test_login_with_a_google_code_opens_a_session(settings, monkeypatch):
         assert client.get("/api/runs").status_code == 401
 
 
+def test_anyone_gets_in_on_the_free_plan_unless_the_entry_is_closed(settings, monkeypatch):
+    google = FakeGoogle(monkeypatch)
+    with TestClient(create_app(settings)) as client:  # padrão: qualquer conta do Google entra (plano grátis)
+        assert login(client, google, "qualquer@teste.dev").json()["status"] == "done"
+        assert client.get("/api/quota").json()["plan"] == "free"
+
+
 def test_only_the_admin_invited_and_allowed_emails_get_in(settings, monkeypatch):
     google = FakeGoogle(monkeypatch)
+    settings.allowed_emails = []  # entrada fechada: só o administrador e quem recebeu um compartilhamento
     with TestClient(create_app(settings)) as client:
         r = login(client, google, "estranho@teste.dev")
         assert r.status_code == 403 and "não tem acesso" in r.json()["detail"]
@@ -146,12 +155,13 @@ def test_without_an_id_token_the_account_comes_from_userinfo(settings, monkeypat
 
 
 def test_who_can_get_in(settings, tmp_path):
+    settings.allowed_emails = []  # entrada fechada
     con = db.connect(settings.db_path)
     assert auth.allowed(con, settings, "Dono@Teste.dev")  # o administrador, mesmo antes da primeira entrada
     assert not auth.allowed(con, settings, "qualquer@teste.dev")
     settings.allowed_emails = ["*"]
     assert auth.allowed(con, settings, "qualquer@teste.dev")
-    fresh = Settings(root=tmp_path / "nova")  # sem admin_email: o primeiro a entrar vira o administrador
+    fresh = Settings(root=tmp_path / "nova", allowed_emails=[])  # sem admin_email: o primeiro a entrar vira o administrador
     con = db.connect(fresh.db_path)
     assert auth.allowed(con, fresh, "primeiro@teste.dev")
     auth.upsert_user(con, "primeiro@teste.dev")

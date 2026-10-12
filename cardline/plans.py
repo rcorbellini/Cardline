@@ -1,0 +1,78 @@
+"""Planos das contas: o administrador não tem limite; o grátis tem um limite por dia de cada tipo de pipeline e de
+atualizações (preços e números das redes); o premium ainda vai ser definido (por enquanto, os limites do grátis).
+
+O limite conta as pipelines que entraram na fila no dia (`runs.released_at`, data local do servidor). Passou do
+limite, a pipeline é criada do mesmo jeito, mas fica aguardando (status `held`): a pessoa coloca para rodar quando o
+limite liberar (no dia seguinte). Reprocessar uma pipeline que já rodou não conta de novo.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from . import auth
+from .config import Settings
+
+FREE = {"abertura": 2, "cadastro": 1, "lacrados": 1, "atualizacao": 2}  # por dia
+LIMITS = {"free": FREE, "premium": FREE}  # premium: a definir
+NAMES = {"admin": "Administrador", "free": "Grátis", "premium": "Premium"}
+WHAT = {  # (singular, plural) para as mensagens
+    "abertura": ("abertura de booster", "aberturas de booster"),
+    "cadastro": ("cadastro de coleção", "cadastros de coleção"),
+    "lacrados": ("registro de lacrados", "registros de lacrados"),
+    "atualizacao": ("atualização", "atualizações"),
+}
+UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)
+
+
+def today() -> str:
+    return datetime.now().astimezone().date().isoformat()
+
+
+def plan(con, settings: Settings, user: auth.User) -> str:
+    if auth.is_admin(con, settings, user):
+        return "admin"
+    row = con.execute("SELECT plan FROM users WHERE id = ?", (user.id,)).fetchone()
+    return row["plan"] if row and row["plan"] in LIMITS else "free"
+
+
+def limits(con, settings: Settings, user: auth.User) -> dict | None:
+    """O limite por dia de cada coisa; None = sem limite (administrador)."""
+    p = plan(con, settings, user)
+    return None if p == "admin" else LIMITS[p]
+
+
+def used_today(con, user_id: int) -> dict[str, int]:
+    day = today()
+    used = {k: 0 for k in FREE}
+    for kind, n in con.execute("SELECT kind, COUNT(*) FROM runs WHERE user_id = ? AND substr(released_at, 1, 10) = ?"
+                               " GROUP BY kind", (user_id, day)):
+        used[kind] = n
+    used["atualizacao"] = con.execute(
+        f"SELECT COUNT(*) FROM jobs WHERE user_id = ? AND substr(started_at, 1, 10) = ? AND kind IN"
+        f" ({','.join('?' * len(UPDATE_JOBS))})", (user_id, day, *UPDATE_JOBS)).fetchone()[0]
+    return used
+
+
+def allows(con, settings: Settings, user: auth.User, what: str) -> bool:
+    lim = limits(con, settings, user)
+    return lim is None or used_today(con, user.id)[what] < lim[what]
+
+
+def blocked(what: str, limit: int) -> str:
+    one, many = WHAT[what]
+    return (f"O plano grátis tem {limit} {one if limit == 1 else many} por dia, e o de hoje já foi usado. "
+            "Libera amanhã.")
+
+
+def quota(con, settings: Settings, user: auth.User) -> dict:
+    """O plano, os limites e o que já foi usado hoje (para a página mostrar e travar os botões)."""
+    p = plan(con, settings, user)
+    tomorrow = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    return {"plan": p, "name": NAMES[p], "limits": None if p == "admin" else LIMITS[p],
+            "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds")}
+
+
+def partners_required(con, settings: Settings, user: auth.User) -> bool:
+    """No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis parceiros do cardline."""
+    return plan(con, settings, user) != "admin"

@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 
 @pytest.fixture
@@ -56,7 +57,7 @@ def test_runs_bring_the_value_of_each_booster(client, tmp_path):
     run_id = pipeline.create_run(settings, video)
     card = lambda cid, s, pack, foil, price: {"card_id": cid, "set": s, "pack": pack, "slot": 1, "t": 1.0,  # noqa: E731
                                               "foil": foil, "price_usd": price}
-    save_scan(settings.runs_dir / str(run_id), {"video": "abertura.mp4", "sets": ["1", "2"], "cards": [
+    save_scan(run_folder(settings, run_id), {"video": "abertura.mp4", "sets": ["1", "2"], "cards": [
         card("crd_a", "1", 1, False, 0.5), card("crd_b", "1", 1, False, 1.5), card("crd_c", "2", 2, True, 8.0)]})
     listed = next(r for r in client.get("/api/runs").json() if r["id"] == run_id)
     # valor pelas cartas de cada booster: na abertura (preço fixado) e hoje (preço atual, foil onde é foil)
@@ -108,7 +109,7 @@ def test_private_files_never_go_to_a_shared_cache(client, tmp_path):
     video = tmp_path / "abertura.mp4"
     video.write_bytes(b"x")
     run_id = pipeline.create_run(Settings(root=tmp_path), video)
-    (tmp_path / "runs" / str(run_id) / "overlay.jpg").write_bytes(b"capa")
+    (run_folder(Settings(root=tmp_path), run_id) / "overlay.jpg").write_bytes(b"capa")
     assert client.get(f"/runs/{run_id}/overlay.jpg").headers["cache-control"] == "private, no-cache"
     assert client.get("/api/runs").headers["cache-control"] == "no-store"
     assert client.get("/").headers["cache-control"] == "no-cache"  # a página revalida: atualizações aparecem na hora

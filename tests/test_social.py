@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from cardline import auth, db, instagram, pipeline, social
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def new_run(settings, name="v.mp4"):
     con = db.connect(settings.db_path)
     with con:
         con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
-    (settings.runs_dir / str(run_id) / "overlay.mp4").write_bytes(b"video")
+    (run_folder(settings, run_id) / "overlay.mp4").write_bytes(b"video")
     return run_id
 
 

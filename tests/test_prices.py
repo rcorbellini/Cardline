@@ -8,6 +8,7 @@ from cardline import db, pipeline
 from cardline.collection import load_scan, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 
 def lorcast_card(cid: str, number: str, usd: float, usd_foil: float) -> dict:
@@ -40,7 +41,7 @@ def run(settings, tmp_path):
     con = db.connect(settings.db_path)
     with con:
         con.execute("UPDATE runs SET recorded_at = '2026-10-06T14:10:08.000000Z' WHERE id = ?", (run_id,))
-    save_scan(settings.runs_dir / str(run_id), {
+    save_scan(run_folder(settings, run_id), {
         "duration": 30.0, "sets": ["1"], "scanned_at": "2026-10-06T12:00:00-03:00",
         "cards": [{"uid": "01", "card_id": "crd_a", "set": "1", "number": "1", "name": "Carta 1", "rarity": "Common",
                    "foil": False, "t": 1.0, "pack": 1, "slot": 1}],

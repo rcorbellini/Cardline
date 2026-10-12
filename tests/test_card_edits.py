@@ -8,6 +8,7 @@ from cardline.collection import (_renumber, card_uid, load_scan, remove_card, re
                                  save_scan, set_card_foil)
 from cardline.config import Settings
 from cardline.server import create_app
+from cardline.pipeline import run_folder
 
 
 def card(n: int, t: float, uid: bool = True) -> dict:
@@ -65,7 +66,7 @@ def run(settings, tmp_path):
     video = tmp_path / "abertura.mp4"
     video.write_bytes(b"fake")
     run_id = pipeline.create_run(settings, video)
-    save_scan(settings.runs_dir / str(run_id), scan_with([card(1, 1.0), card(2, 3.0)]))
+    save_scan(run_folder(settings, run_id), scan_with([card(1, 1.0), card(2, 3.0)]))
     con = db.connect(settings.db_path)
     with con:
         con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
@@ -96,7 +97,7 @@ def test_api_refuses_edits_while_the_pipeline_runs(settings, run):
         with con:
             con.execute("UPDATE runs SET status = 'running' WHERE id = ?", (run,))
         assert client.delete(f"/api/runs/{run}/cards/01").status_code == 409
-    assert json.loads((settings.runs_dir / str(run) / "scan.json").read_text())["cards"][0]["uid"] == "01"
+    assert json.loads((run_folder(settings, run) / "scan.json").read_text())["cards"][0]["uid"] == "01"
 
 
 def test_removing_a_duplicate_redoes_the_foil_deduction(settings, tmp_path):
@@ -183,7 +184,7 @@ def test_api_detail_of_a_cadastro_without_boosters(settings, tmp_path):
     video.write_bytes(b"mais um video")
     run_id = pipeline.create_run(settings, video, kind="cadastro")
     cards = [{**card(n, float(n)), "pack": None, "slot": n} for n in (1, 2)]
-    save_scan(settings.runs_dir / str(run_id), {**scan_with(cards), "kind": "cadastro"})
+    save_scan(run_folder(settings, run_id), {**scan_with(cards), "kind": "cadastro"})
     con = db.connect(settings.db_path)
     with con:
         con.executemany("INSERT INTO cards(id, set_code, number, name, rarity) VALUES (?, '1', ?, ?, 'Common')",
@@ -208,7 +209,7 @@ def test_sanitize_keeps_the_first_appearance_of_each_card(settings, tmp_path):
 
 
 def test_api_sanitize_marks_the_pipeline_pending(settings, run):
-    folder = settings.runs_dir / str(run)
+    folder = run_folder(settings, run)
     scan = load_scan(folder)
     scan["cards"].append({**card(1, 9.0), "uid": "01b"})
     save_scan(folder, scan)
@@ -232,7 +233,7 @@ def test_pipelines_with_the_same_cards_are_flagged_also_after_edits(settings, tm
         video = tmp_path / next(names)
         video.write_bytes(video.name.encode())  # outro arquivo (o mesmo vídeo de novo já é recusado no envio)
         run_id = pipeline.create_run(settings, video)
-        save_scan(settings.runs_dir / str(run_id), scan_with(cards))
+        save_scan(run_folder(settings, run_id), scan_with(cards))
         with con:
             con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
         return run_id
