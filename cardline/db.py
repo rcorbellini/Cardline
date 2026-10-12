@@ -198,6 +198,12 @@ CREATE TABLE IF NOT EXISTS jobs (  -- atualizações disparadas na página: pre�
     params      TEXT             -- JSON: o que foi pedido (os sets da sincronização)
 );
 
+CREATE TABLE IF NOT EXISTS partner_runs (  -- pipelines feitas pelo administrador com um vídeo liberado para os parceiros
+    run_id     INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,  -- a pipeline nova (na conta escolhida)
+    source_id  INTEGER NOT NULL,  -- a pipeline de onde veio o vídeo original (pode ter sido excluída depois)
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS scheduled_posts (  -- o que o cardline publica na hora marcada (a rede não programa sozinha)
     run_id     INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
     network    TEXT NOT NULL,

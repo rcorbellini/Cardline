@@ -162,10 +162,12 @@ def create_run(
     game: str = "lorcana",
     hold: bool = False,
     partners: bool = False,
+    partner_video: bool = False,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
-    do vídeo por perfis parceiros do cardline (fixo: não muda depois)."""
+    do vídeo por perfis parceiros do cardline (fixo: não muda depois). `partner_video`: o vídeo é de outra conta (liberado
+    para os parceiros): as cartas não entram na coleção de quem roda."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -197,6 +199,8 @@ def create_run(
         from .plans import terms_version
 
         options["partners_terms"] = terms_version()  # a versão do termo aceito (web/termos.html)
+    if partner_video:
+        options["partner_video"] = True
     if sealed and kind == "abertura":  # booster(s) que estavam nos lacrados: saem do estoque (voltam se excluir)
         from .sealed import take
 
@@ -362,6 +366,8 @@ def _prices(ctx: RunContext) -> str:
 
 
 def _commit(ctx: RunContext) -> str:
+    if ctx.options.get("partner_video"):
+        raise Skip("vídeo de parceiro: as cartas não são suas")
     scan = load_scan(ctx.dir)
     if ctx.run["kind"] == "lacrados":
         from .sealed import register_packs

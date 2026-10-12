@@ -3,8 +3,9 @@ atualizações (preços e números das redes); o premium ainda vai ser definido 
 
 O limite conta as pipelines que entraram na fila no dia (`runs.released_at`, data local do servidor). Passou do
 limite, a pipeline é criada do mesmo jeito, mas fica aguardando (status `held`): a pessoa coloca para rodar quando o
-limite liberar (no dia seguinte). Reprocessar uma pipeline que já rodou não conta de novo. A conferência das cartas
-com IA (o modelo de visão roda no servidor) não faz parte do grátis.
+limite liberar (no dia seguinte). Reprocessar uma pipeline que já rodou não conta de novo, nem a pipeline com vídeo
+de parceiro que o administrador cria numa conta. A conferência das cartas com IA (o modelo de visão roda no
+servidor) não faz parte do grátis.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ def used_today(con, user_id: int) -> dict[str, int]:
     day = today()
     used = {k: 0 for k in FREE}
     for kind, n in con.execute("SELECT kind, COUNT(*) FROM runs WHERE user_id = ? AND substr(released_at, 1, 10) = ?"
-                               " GROUP BY kind", (user_id, day)):
+                               " AND id NOT IN (SELECT run_id FROM partner_runs) GROUP BY kind", (user_id, day)):
         used[kind] = n
     used["atualizacao"] = con.execute(
         f"SELECT COUNT(*) FROM jobs WHERE user_id = ? AND substr(started_at, 1, 10) = ? AND kind IN"

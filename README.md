@@ -241,7 +241,10 @@ oficial do booster** no TCGplayer, com o fundo branco removido. Sets sem booster
 ficam com um selo hexagonal com o código do set.
 
 - **Sincronizar** roda o `cardline sync` em segundo plano: sets novos, cartas, preços, imagens, índices e
-  ícones. Saiu um set novo, é só clicar; a página mostra o andamento e se atualiza no fim.
+  ícones. Saiu um set novo, é só clicar; a página mostra o andamento e se atualiza no fim. Roda uma
+  sincronização por vez: com outra rodando, **Sincronizar** e **Baixar** continuam liberados, e o pedido entra
+  na fila (aparece como "Na fila" na aba Pipelines) e começa sozinho quando a anterior termina. **Tirar da fila**
+  cancela um pedido que ainda não começou, e a fila continua depois de reiniciar o servidor.
 - **Magic e Pokémon:** a aba lista os sets de booster (com busca), e **Baixar** traz as cartas, os preços, as
   imagens nas duas línguas e o reconhecimento de um set (1 a 3 minutos). Só os sets baixados aparecem na nova
   pipeline e nos lacrados; Sincronizar mantém os baixados em dia. Pela linha de comando:
@@ -287,8 +290,11 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   `cardline.com.br/termos` (**Ler o termo de uso**, ao lado da chave, abre o mesmo texto num popup). É obrigatório
   no plano grátis e não muda depois do envio; quem quiser que o vídeo deixe de ser usado pede pelo contato do termo.
   Cada pipeline liberada guarda a versão do termo que valia no envio. Na aba Admin, **Baixar original** baixa o
-  vídeo como foi enviado. O termo é o arquivo `cardline/web/termos.html`: ao mudar o texto, mude também a data em
-  `<meta name="versao">` e no "Versão de...".
+  vídeo como foi enviado, e **Nova pipeline** roda o original de novo numa conta escolhida (a sua ou a de um
+  parceiro), com o logo, a narração e as redes dela: as cartas não entram na coleção dessa conta (a pipeline
+  aparece como "Vídeo de parceiro" e fica fora do Resumo), não conta no limite do dia, e cada vídeo entra uma vez
+  em cada conta. A pipeline nova não leva nada de quem enviou (nem o nome do arquivo). O termo é o arquivo
+  `cardline/web/termos.html`: ao mudar o texto, mude também a data em `<meta name="versao">` e no "Versão de...".
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
   coleção, os lacrados e o Resumo, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o

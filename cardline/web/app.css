@@ -395,6 +395,7 @@ dialog.dlg.narrow { width: min(460px, calc(100vw - 32px)); }
 .kindchip.abertura { background: var(--accent-soft); color: var(--accent); }
 .kindchip.cadastro { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
 .kindchip.job { background: var(--panel-2); color: var(--muted); }
+.kindchip.partnervideo { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); margin-left: 4px; }
 .jobcard .jobmsg { margin: 6px 0 0; font-size: 13px; }
 .jobcard .jobsum { margin: 4px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jobinfo { padding: 14px 16px; margin: 14px 0; }
@@ -688,6 +689,7 @@ dialog.dlg.termsbox { width: min(780px, calc(100vw - 32px)); overflow-y: auto; }
 .adminpanel .usage span { margin-right: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .partnervideos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .partnervideos li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 14px; }
+.partneractions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .partnervideos img, .partnervideos .noimg { width: 54px; height: 96px; object-fit: cover; border-radius: 8px; background: var(--panel-2); }
 /* com a aba Admin, as abas podem passar da largura do celular: elas rolam, a página não */
 nav.tabs { overflow-x: auto; scrollbar-width: none; }

@@ -1,6 +1,7 @@
 import json
 import re
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -129,6 +130,36 @@ def test_admin_panel_and_partner_videos(settings, videos):
         assert boss.get(f"/runs/{private}/b.mp4").status_code == 404
         # cada conta tem a pasta dela no servidor
         assert pipeline.run_folder(settings, shared) == settings.runs_dir / f"u{free.id}" / str(shared)
+
+
+def test_the_admin_runs_a_partner_video_again_in_any_account(settings, videos):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free, partner = (session(client, con, e) for e in ("dono@teste.dev", "amigo@teste.dev", "parceiro@teste.dev"))
+        shared = free.post("/api/runs", params={"filename": "minha-abertura.mp4", "partners": "true"},
+                           content=videos(1)).json()["id"]
+        private = boss.post("/api/runs", params={"filename": "b.mp4"}, content=videos(2)).json()["id"]
+        new = lambda who, **body: who.post("/api/admin/partner-runs", json=body)  # noqa: E731
+        assert new(free, source=shared).status_code == 403  # só o administrador
+        assert new(boss, source=private).status_code == 404  # sem a liberação para os parceiros
+        mine = new(boss, source=shared, narration=False).json()
+        theirs = new(boss, source=shared, user_id=partner.id).json()
+        assert mine["user_id"] == boss.id and theirs["user_id"] == partner.id
+        again = new(boss, source=shared, user_id=partner.id)  # o mesmo vídeo entra uma vez em cada conta
+        assert again.status_code == 409 and again.json()["detail"]["run_id"] == theirs["id"]
+        row = con.execute("SELECT * FROM runs WHERE id = ?", (theirs["id"],)).fetchone()
+        options = json.loads(row["options"])
+        assert options["partner_video"] is True and options["partners"] is False and row["status"] == "queued"
+        copy = pipeline.run_folder(settings, theirs["id"]) / "abertura-parceiro.mp4"
+        assert copy.read_bytes() == (pipeline.run_folder(settings, shared) / "minha-abertura.mp4").read_bytes()
+        assert partner.get("/api/quota").json()["used"]["abertura"] == 0  # não conta no limite do dia
+        copies = boss.get("/api/admin/stats").json()["partner_videos"][0]["copies"]
+        assert [(x["id"], x["mine"]) for x in copies] == [(mine["id"], True), (theirs["id"], False)]
+        # o parceiro vê a pipeline dele sem nada de quem enviou, e as cartas não entram na coleção dele
+        seen = partner.get(f"/api/runs/{theirs['id']}").json()
+        assert seen["video_name"] == "abertura-parceiro.mp4" and "minha-abertura" not in json.dumps(seen)
+        with pytest.raises(pipeline.Skip):
+            pipeline.STEP_FUNCS["commit"](SimpleNamespace(options=options))
 
 
 def test_the_partner_terms_are_public_and_each_run_keeps_the_version_it_accepted(settings, videos):

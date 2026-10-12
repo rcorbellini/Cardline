@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import secrets
+import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -255,6 +256,12 @@ class PackBody(BaseModel):
     t: float | None = None  # só para incluir um booster que faltou: o instante no vídeo
     value: float | None = None  # valor editado do booster; null volta ao preço de mercado
     currency: str = "BRL"  # moeda de `value`
+
+
+class PartnerRunBody(BaseModel):
+    source: int  # a pipeline que liberou o vídeo original para os parceiros
+    user_id: int | None = None  # a conta que roda a pipeline nova (vazio: o administrador)
+    narration: bool = True
 
 
 class RerunBody(BaseModel):
@@ -967,11 +974,15 @@ def create_app(settings: Settings) -> FastAPI:
         for r in c.execute("SELECT r.*, u.email FROM runs r LEFT JOIN users u ON u.id = r.user_id"
                            " WHERE json_extract(r.options, '$.partners') = 1 ORDER BY r.created_at DESC").fetchall():
             folder, url, original = settings.root / r["dir"], f"/runs/{r['id']}", Path(r["video"]).name
+            copies = [{"id": x["run_id"], "status": x["status"], "user": x["name"] or x["email"], "mine": x["user_id"] == me()}
+                      for x in c.execute("SELECT p.run_id, r.status, r.user_id, u.name, u.email FROM partner_runs p"
+                                         " JOIN runs r ON r.id = p.run_id LEFT JOIN users u ON u.id = r.user_id"
+                                         " WHERE p.source_id = ? ORDER BY p.run_id", (r["id"],))]
             partner.append({"id": r["id"], "kind": r["kind"], "game": r["game"], "email": r["email"], "status": r["status"],
                             "created_at": r["created_at"], "recorded_at": r["recorded_at"], "video_name": r["video_name"],
                             # o vídeo original, sem overlay nem narração: é o que o termo dos parceiros libera
                             "video": f"{url}/{original}" if (folder / original).is_file() else None,
-                            "terms": json.loads(r["options"]).get("partners_terms"),
+                            "terms": json.loads(r["options"]).get("partners_terms"), "copies": copies,
                             "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None})
         day = plans.today()
         return {
@@ -989,6 +1000,52 @@ def create_app(settings: Settings) -> FastAPI:
                      "updates": by("SELECT kind, COUNT(*) FROM jobs GROUP BY kind")},
             "users": users, "partner_videos": partner,
         }
+
+    @app.post("/api/admin/partner-runs", status_code=201)
+    def partner_run(body: PartnerRunBody):
+        """Uma pipeline nova com o vídeo original que outra conta liberou para os parceiros, numa conta escolhida (a do
+        administrador ou a de um parceiro): o vídeo ganha o logo, a narração e as redes dessa conta, e as cartas não
+        entram na coleção dela. Não conta no limite do dia."""
+        require_admin("cria pipelines com os vídeos dos parceiros")
+        c = con()
+        src = c.execute("SELECT * FROM runs WHERE id = ?", (body.source,)).fetchone()
+        if src is None or src["kind"] != "abertura" or not json.loads(src["options"] or "{}").get("partners"):
+            raise HTTPException(404, "Essa pipeline não liberou o vídeo para os parceiros.")
+        original = settings.root / src["dir"] / Path(src["video"]).name
+        if not original.is_file():
+            raise HTTPException(404, "O vídeo original não está mais no servidor.")
+        target = c.execute("SELECT * FROM users WHERE id = ?", (body.user_id or me(),)).fetchone()
+        if target is None:
+            raise HTTPException(404, "Conta não encontrada.")
+        done = c.execute("SELECT p.run_id FROM partner_runs p JOIN runs r ON r.id = p.run_id"
+                         " WHERE p.source_id = ? AND r.user_id = ?", (src["id"], target["id"])).fetchone()
+        if done:
+            raise HTTPException(409, {"message": "Essa conta já tem uma pipeline com este vídeo.", "run_id": done[0]})
+        incoming = settings.runs_dir / "_incoming"
+        incoming.mkdir(parents=True, exist_ok=True)
+        copy = incoming / f"{uuid.uuid4().hex}{original.suffix.lower()}"
+        try:
+            os.link(original, copy)  # o mesmo arquivo no disco, sem ocupar o espaço de novo (as etapas só leem o vídeo)
+        except OSError:
+            shutil.copyfile(original, copy)
+        user = auth.User(target["id"], target["email"])
+        try:
+            run_id = pipeline.create_run(
+                settings, copy, video_name=f"abertura-parceiro{original.suffix.lower()}",  # nada de quem enviou
+                sha1=f"{src['video_sha1']}:u{target['id']}",  # o mesmo vídeo entra uma vez em cada conta
+                set_hint=src["set_hint"], verify=None if plans.verify_allowed(c, settings, user) else False, move=True,
+                narration=body.narration and not narration.unavailable(),
+                logo=logo.default(dataclasses.replace(settings, account=target["id"])), user_id=target["id"],
+                game=src["game"], partner_video=True)
+        except pipeline.DuplicateVideo as e:
+            raise HTTPException(409, {"message": str(e), "run_id": e.run_id}) from e
+        finally:
+            copy.unlink(missing_ok=True)
+        with c:
+            c.execute("INSERT INTO partner_runs(run_id, source_id, created_at) VALUES (?, ?, ?)",
+                      (run_id, src["id"], db.now()))
+        runner.wake()
+        return {"id": run_id, "user_id": target["id"]}
 
     @app.get("/api/quota")
     def quota():

@@ -289,7 +289,10 @@ function setIcon(code, cls = 'seticon') {
 const setTitle = code => S.meta.sets.find(x => x.code === code)?.name || `set ${shortCode(code)}`;
 const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic e Pokémon, os já baixados
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', lacrados: 'Registro de lacrados' };
-function kindChip(r) { return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>`; }
+function kindChip(r) {
+  return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>` + (r.options?.partner_video  // o vídeo liberado por outra conta
+    ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>' : '');
+}
 function dupChip(r) {  // as mesmas cartas de outra pipeline (ordem, foil e repetidas não contam)
   return r.duplicates?.length ? `<span class="dupchip" title="Mesmas cartas da pipeline ${r.duplicates.map(i => `#${i}`).join(', ')}">⚠ Repetida</span>` : '';
 }
@@ -1757,7 +1760,7 @@ const SET_SERIES = [  // mesmas cores do gráfico de gasto: a cor segue a medida
 let setWidth = 0;
 function setAverages() {  // cada pacote é um booster; a coleção dele vem da maioria das cartas
   const by = {};
-  for (const r of S.runs) for (const p of r.pack_values || []) {
+  for (const r of S.runs.filter(r => !r.options?.partner_video)) for (const p of r.pack_values || []) {  // vídeo de parceiro: os boosters não são seus
     const g = by[p.set] ||= { set: p.set, packs: [], runs: new Set() };
     g.packs.push(p); g.runs.add(r.id);
   }
@@ -2281,12 +2284,52 @@ function renderAdmin() {
         ${v.poster ? `<img src="${esc(v.poster)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
         <span><b>#${v.id}</b> · ${esc(GAME[v.game] || v.game)} · ${esc(v.email || '—')}<br>
           <span class="muted small">${dt(v.recorded_at || v.created_at)} · ${esc(v.video_name)}${v.status === 'held' ? ' · aguardando o limite' : ''}
-            ${v.terms ? ` · <button type="button" class="linkbtn" data-terms>termo de ${esc(v.terms.split('-').reverse().join('/'))}</button>` : ''}</span></span>
-        ${v.video ? `<a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.${esc(v.video.split('.').pop())}" title="O vídeo como foi enviado, sem overlay nem narração">Baixar original</a>`
+            ${v.terms ? ` · <button type="button" class="linkbtn" data-terms>termo de ${esc(v.terms.split('-').reverse().join('/'))}</button>` : ''}</span>
+          ${v.copies?.length ? `<br><span class="small">Pipelines de parceiro: ${v.copies.map(x => `${x.mine ? `<a href="#/pipelines/${x.id}">#${x.id}</a>` : `#${x.id}`}
+            (${esc(x.user || '—')}, ${esc((STATUS[x.status] || x.status).toLowerCase())})`).join(' · ')}</span>` : ''}</span>
+        ${v.video ? `<span class="partneractions"><button type="button" class="btn small" data-partner-run="${v.id}" title="Roda o vídeo original de novo numa conta, com o logo, a narração e as redes dela">Nova pipeline</button>
+          <a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.${esc(v.video.split('.').pop())}" title="O vídeo como foi enviado, sem overlay nem narração">Baixar original</a></span>`
           : '<span class="muted small">vídeo original não encontrado</span>'}</li>`).join('')}</ul>`
         : '<p class="muted">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
 }
-$('#view-admin').addEventListener('click', ev => { if (ev.target.closest('[data-admin-reload]')) loadAdmin(); });
+$('#view-admin').addEventListener('click', ev => {
+  if (ev.target.closest('[data-admin-reload]')) loadAdmin();
+  const p = ev.target.closest('[data-partner-run]');
+  if (p) newPartnerRun(+p.dataset.partnerRun);
+});
+// o vídeo original liberado para os parceiros roda de novo numa conta (a sua ou a de um parceiro), com o logo, a
+// narração e as redes dela; as cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia
+function newPartnerRun(source) {
+  const nm = S.meta.narration;
+  $('#dlgbody').innerHTML = `<form class="editcard" id="prun-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Nova pipeline com o vídeo #${source}</h2>
+      <p class="muted">O vídeo original, sem overlay nem narração, roda de novo na conta escolhida, com o logo, a narração e
+        as redes dela. As cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia.</p>
+      <div class="fields"><label>Conta<select id="prun-user">${S.admin.users.map(u => `<option value="${u.id}"${u.plan === 'admin' ? ' selected' : ''}>${
+        esc(u.name || u.email)}${u.plan === 'admin' ? ' (você)' : ''}</option>`).join('')}</select></label></div>
+      <label class="toggle"><input type="checkbox" id="prun-narration" ${nm.unavailable ? 'disabled' : 'checked'}><span>Narrar o vídeo</span></label>
+      ${nm.unavailable ? `<p class="muted small">Narração indisponível: ${esc(nm.unavailable)}</p>` : ''}
+      <div class="actions"><button class="btn" id="prun-save">Criar pipeline</button><button class="btn ghost" type="button" data-close>Cancelar</button></div>
+      <p class="error" id="prun-error" hidden></p>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlg').showModal();
+  $('#prun-form').onsubmit = async ev => {
+    ev.preventDefault();
+    $('#prun-save').disabled = true;
+    try {
+      const out = await api('/api/admin/partner-runs', json({ source, user_id: +$('#prun-user').value, narration: $('#prun-narration').checked }));
+      $('#dlg').close();
+      if (out.user_id === S.me?.user?.id) location.hash = `#/pipelines/${out.id}`;
+      else loadAdmin();
+    } catch (e) {
+      $('#prun-error').hidden = false;
+      $('#prun-error').textContent = e.detail?.run_id ? `${e.detail.message} (pipeline #${e.detail.run_id})` : e.message;
+      $('#prun-save').disabled = false;
+    }
+  };
+}
 
 // ---- conta: entrar com o Google, compartilhar e ver a coleção de quem compartilhou ----
 async function copyText(text) {  // pelo IP da rede de casa (http) não há navigator.clipboard: vai pelo jeito antigo
