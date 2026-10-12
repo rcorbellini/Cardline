@@ -89,10 +89,10 @@ uma versão mais nova do cardline").
   - da sincronização de sets: `data/cache/sync.log`, que também fica na linha dela na aba Pipelines.
 - **Fila e estado:** as tabelas `runs` (status `queued`, `running`, `held`, `failed`, `interrupted`, `stale`,
   `done`) e `jobs`. A página de cada pipeline mostra o erro e oferece "continuar de onde parou".
-- **Catálogo:** a aba Sets (administrador) sincroniza e baixa sets, com fila. Pela linha de comando:
+- **Catálogo:** Admin → Sets (só o administrador) sincroniza e baixa sets, com fila. Pela linha de comando:
   `uv run cardline sync`, ou `--game magic --sets fra`. Com o servidor no ar, prefira a página: a fila evita
   duas sincronizações ao mesmo tempo.
-- **Preços:** cada pipeline busca os do set dela. O botão "Atualizar preços" do Resumo atualiza os da coleção.
+- **Preços:** cada pipeline busca os do set dela. O botão "Atualizar preços" das Estatísticas atualiza os da coleção.
   O preço da abertura de cada carta nunca muda.
 - **Narração:** precisa de `uv sync --extra narracao`, porque um `uv sync` sem o extra apaga as dependências. Na
   primeira vez, rode `cardline voz` (baixa o modelo; pede `COQUI_TOS_AGREED=1`). Roda na CPU e leva ~2 min por

@@ -577,6 +577,7 @@ a.netbadge:hover { background: var(--panel-2); }
 
 /* Lacrados */
 .coltabs { margin: 14px 0 0; }
+.subtabs { margin: 18px 0 4px; }
 .sealedintro { margin: 0; flex: 1 1 320px; font-size: 13px; }
 .sealedform { margin: 8px 0 16px; max-width: none; }
 .sealedpick { display: flex; align-items: center; gap: 12px; min-height: 0; }

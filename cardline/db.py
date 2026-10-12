@@ -506,7 +506,7 @@ def record_value(con: sqlite3.Connection, user_id: int | None = None) -> None:
 
     Chamado quando os preços mudam (atualizar preços, sincronizar: aí sem `user_id`, para todos) e quando a coleção
     de alguém muda (pipeline registrada ou excluída, carta avulsa, lacrado), para o último ponto do gráfico ser o
-    valor que o Resumo mostra. Um jogo que a pessoa nunca usou não ganha pontos zerados."""
+    valor que as Estatísticas mostram. Um jogo que a pessoa nunca usou não ganha pontos zerados."""
     from .games import GAMES
 
     users = [user_id] if user_id is not None else [r[0] for r in con.execute("SELECT id FROM users")]

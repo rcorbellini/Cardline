@@ -45,7 +45,7 @@ roteiro são escritas por um modelo do Ollama (`gemma3:4b` por padrão); sem Oll
 
 `uv run cardline sync --sets 1,2` indexa só os sets que você abre. Os preços das cartas de cada pipeline
 são atualizados no próprio passo de preços, então o `sync` só precisa rodar de novo quando sair um set novo
-(também dá pela página: botão **Sincronizar** na aba **Sets**).
+(também dá pela página: botão **Sincronizar** em **Admin → Sets**).
 
 ## Uso
 
@@ -69,13 +69,69 @@ A página fica em `cardline/web/` (HTML, CSS e JavaScript puros, sem build) e é
 `cardline/server.py` (FastAPI). O mesmo servidor expõe a API, recebe os uploads e roda as pipelines em fila,
 uma por vez, cada uma num processo próprio.
 
-A página tem cinco abas: **Resumo** (onde ela abre), **Coleção**, **Pipelines**, **Sets** e **Negociações**. No topo ficam sempre o
+A página tem as abas **Coleção** (onde ela abre), **Negociações**, **Estatísticas**, **Pipelines** e, para o administrador,
+**Admin** (com os **Sets** dentro). No topo ficam sempre o
 seletor US$/R$ (pela cotação do dia), o tema claro/escuro, o botão **+ Nova pipeline** e a sua conta (veja
 [Contas](#contas-entrar-com-o-google-e-compartilhar)). As capturas abaixo são do booster de exemplo.
 
-### Resumo
+### Coleção
 
-![Aba Resumo: valor da coleção, cartas, únicas, foils, investido em boosters e resultado, com o gráfico de gasto vs valor das cartas](docs/pagina-resumo.jpg)
+![Coleção: grade de cartas com quantidade, selo foil, raridade e preço, e filtros por busca, set, raridade, acabamento, preço mínimo e tinta](docs/pagina-colecao.jpg)
+
+Busca por nome, subtítulo ou número (`1/169`), várias ordenações e visualização em grade ou lista ficam sempre à
+vista. O funil mostra os outros filtros (set, raridade, foil, preço mínimo e tinta) e, fechado, conta quantos
+estão valendo. A tinta é escolhida pelo ícone de cada uma, desenhado a partir do símbolo oficial: escudo (Âmbar),
+vórtice (Ametista), onda (Esmeralda), fogo (Rubi), olho (Safira) e fortaleza (Aço). Clicar numa carta abre a
+imagem grande, os preços normal e foil, o link do TCGplayer e cada cópia: de qual pipeline veio (com link) e
+quanto valia na abertura e hoje.
+
+A coleção é editável pelo dono:
+
+- **+ Adicionar carta** (ao lado do total) busca no catálogo do jogo por nome ou número e adiciona cópias avulsas
+  (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje.
+- No detalhe da carta, **+ Mais uma cópia** repete a carta, e cada cópia tem **Editar** (foil ou não, idioma, ou
+  trocar por outra carta) e **Remover**.
+- Corrigir ou remover uma cópia de pipeline muda só a coleção: a pipeline e o vídeo continuam como foram
+  identificados, e reprocessar a pipeline não desfaz a correção nem traz de volta a carta removida (na lista da
+  pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
+  no dia da abertura.
+
+**Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
+fechados. **+ Adicionar lacrado**: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
+preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. Cada item mostra o valor de hoje
+(preço × quantidade) e o resultado sobre o pago; a quantidade (só os fechados) muda no − / +. Um booster aberto
+numa pipeline sai do estoque, mas continua registrado nela. Os preços dos lacrados são
+atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísticas têm um painel próprio para eles.
+
+### Negociações
+
+Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), cada carta da listagem tem o
+botão **Tenho interesse**, na grade e na lista, sem precisar abrir a carta; no detalhe, ele fica ao lado do **Ver no
+TCGplayer**. Depois de clicar, o botão vira **✓ Na negociação**, com o link para ela. Isso abre uma negociação entre vocês dois, ou põe a carta na que já está aberta: há uma por
+par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas, com "sua vez" quando falta o
+seu aceite, e o perfil da outra pessoa mostra a negociação aberta com ela.
+
+Para negociar, cada um precisa poder ver a coleção do outro. Se o seu perfil é privado, a primeira carta que você põe
+numa negociação pede a confirmação para compartilhar a sua conta com a outra pessoa (só para ver). Esse
+compartilhamento aparece no menu da sua foto como "pela negociação", com o nome dela e sem o e-mail, e sai dali com
+**Remover**.
+
+Na negociação:
+
+- **Você recebe** e **Você entrega** mostram as cartas, quem pôs cada uma (interesse ou oferta) e o preço de hoje,
+  com os totais e a diferença;
+- **Ver a coleção de @nome** abre a coleção da outra pessoa, para conferir as cartas dela antes de pedir;
+- **+ Pedir cartas** escolhe na coleção do outro (se você pode vê-la) e **+ Oferecer cartas**, na sua;
+- quem pôs a carta pode **Tirar**; o dono da carta pode marcar **Não negocio** (ela fica riscada, fora da troca);
+- **Aceitar a troca**: ela só sai com o aceite dos dois, e qualquer mudança nas cartas pede o aceite de novo;
+- **Encerrar negociação**, por qualquer um, termina sem troca.
+
+Com os dois aceites, as cartas mudam de coleção na hora: saem de quem entrega e entram na de quem recebe, pelo preço
+de mercado do dia ("Recebida na negociação com @nome" no detalhe da carta). A entrega das cartas é entre vocês.
+
+### Estatísticas
+
+![Aba Estatísticas: valor da coleção, cartas, únicas, foils, investido em boosters e resultado, com o gráfico de gasto vs valor das cartas](docs/pagina-resumo.jpg)
 
 O valor da coleção (somando tudo, com o detalhe de quanto vem de aberturas, de cadastros e de cartas avulsas),
 o total investido em boosters e o resultado das aberturas. O gráfico **Gasto vs valor das cartas** acumula,
@@ -96,7 +152,7 @@ Cadastros de coleção **não entram** no investido, no resultado nem nesses gr�
 sem custo, e entrariam como valor sem gasto, inflando o resultado das aberturas.
 
 **↻ Atualizar preços**, no topo, ao lado da data dos preços, busca os preços de mercado de hoje das cartas da
-coleção. Roda em segundo plano (dá para navegar enquanto isso) e o Resumo mostra em que set está: é uma
+coleção. Roda em segundo plano (dá para navegar enquanto isso) e as Estatísticas mostram em que set está: é uma
 consulta ao Lorcast por set, que traz todas as cartas do set de uma vez, então o tempo depende de quantos sets a
 coleção tem, não de quantas cartas. O valor de cada carta **no momento da abertura** fica guardado e não muda,
 nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no vídeo e em "Na abertura".
@@ -159,10 +215,10 @@ Um vídeo que já foi processado é recusado, com um link para a pipeline origin
 A lista mostra cada pipeline com o tipo, o status (na fila, rodando, concluída, falhou, interrompida ou
 desatualizada), o progresso ao vivo, as miniaturas das cartas e os valores: pago, hoje e resultado numa
 abertura; no cadastro e hoje num cadastro. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros**,
-**Lacrados** e **Atualizações**: cada **↻ Atualizar preços**, **↻ Atualizar números** e **Sincronizar** (Sets) disparado na
+**Lacrados** e **Atualizações**: cada **↻ Atualizar preços**, **↻ Atualizar números** e **Sincronizar** (Admin → Sets) disparado na
 página também vira uma linha, com o andamento enquanto roda e, depois, o que mudou (valor das cartas antes e
 depois, visualizações antes e depois, sets sincronizados). Clicar abre o detalhe, com o log da sincronização.
-A leitura automática dos números ao abrir o Resumo não vira linha.
+A leitura automática dos números ao abrir as Estatísticas não vira linha.
 O detalhe de um cadastro tem o mesmo editar/remover por deslize e o mesmo reprocessar, mas sem vídeo.
 
 **⚠ Repetida** marca a pipeline cujas cartas identificadas são as mesmas de outra pipeline (aberturas e
@@ -206,64 +262,9 @@ No detalhe de uma pipeline:
 - Ações: **Continuar** (depois de falha ou interrupção), **Rodar de novo daqui** (a partir de qualquer passo)
   e **Excluir** (remove a pipeline e as cartas que ela registrou na coleção).
 
-### Coleção
-
-![Coleção: grade de cartas com quantidade, selo foil, raridade e preço, e filtros por busca, set, raridade, acabamento, preço mínimo e tinta](docs/pagina-colecao.jpg)
-
-Busca por nome, subtítulo ou número (`1/169`), várias ordenações e visualização em grade ou lista ficam sempre à
-vista. O funil mostra os outros filtros (set, raridade, foil, preço mínimo e tinta) e, fechado, conta quantos
-estão valendo. A tinta é escolhida pelo ícone de cada uma, desenhado a partir do símbolo oficial: escudo (Âmbar),
-vórtice (Ametista), onda (Esmeralda), fogo (Rubi), olho (Safira) e fortaleza (Aço). Clicar numa carta abre a
-imagem grande, os preços normal e foil, o link do TCGplayer e cada cópia: de qual pipeline veio (com link) e
-quanto valia na abertura e hoje.
-
-A coleção é editável pelo dono:
-
-- **+ Adicionar carta** (ao lado do total) busca no catálogo do jogo por nome ou número e adiciona cópias avulsas
-  (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje.
-- No detalhe da carta, **+ Mais uma cópia** repete a carta, e cada cópia tem **Editar** (foil ou não, idioma, ou
-  trocar por outra carta) e **Remover**.
-- Corrigir ou remover uma cópia de pipeline muda só a coleção: a pipeline e o vídeo continuam como foram
-  identificados, e reprocessar a pipeline não desfaz a correção nem traz de volta a carta removida (na lista da
-  pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
-  no dia da abertura.
-
-**Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
-fechados. **+ Adicionar lacrado**: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
-preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. Cada item mostra o valor de hoje
-(preço × quantidade) e o resultado sobre o pago; a quantidade (só os fechados) muda no − / +. Um booster aberto
-numa pipeline sai do estoque, mas continua registrado nela. Os preços dos lacrados são
-atualizados junto com os das cartas (**↻ Atualizar preços**), e o Resumo tem um painel próprio para eles.
-
-### Negociações
-
-Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), cada carta da listagem tem o
-botão **Tenho interesse**, na grade e na lista, sem precisar abrir a carta; no detalhe, ele fica ao lado do **Ver no
-TCGplayer**. Depois de clicar, o botão vira **✓ Na negociação**, com o link para ela. Isso abre uma negociação entre vocês dois, ou põe a carta na que já está aberta: há uma por
-par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas, com "sua vez" quando falta o
-seu aceite, e o perfil da outra pessoa mostra a negociação aberta com ela.
-
-Para negociar, cada um precisa poder ver a coleção do outro. Se o seu perfil é privado, a primeira carta que você põe
-numa negociação pede a confirmação para compartilhar a sua conta com a outra pessoa (só para ver). Esse
-compartilhamento aparece no menu da sua foto como "pela negociação", com o nome dela e sem o e-mail, e sai dali com
-**Remover**.
-
-Na negociação:
-
-- **Você recebe** e **Você entrega** mostram as cartas, quem pôs cada uma (interesse ou oferta) e o preço de hoje,
-  com os totais e a diferença;
-- **Ver a coleção de @nome** abre a coleção da outra pessoa, para conferir as cartas dela antes de pedir;
-- **+ Pedir cartas** escolhe na coleção do outro (se você pode vê-la) e **+ Oferecer cartas**, na sua;
-- quem pôs a carta pode **Tirar**; o dono da carta pode marcar **Não negocio** (ela fica riscada, fora da troca);
-- **Aceitar a troca**: ela só sai com o aceite dos dois, e qualquer mudança nas cartas pede o aceite de novo;
-- **Encerrar negociação**, por qualquer um, termina sem troca.
-
-Com os dois aceites, as cartas mudam de coleção na hora: saem de quem entrega e entram na de quem recebe, pelo preço
-de mercado do dia ("Recebida na negociação com @nome" no detalhe da carta). A entrega das cartas é entre vocês.
-
 ### Jogos: Lorcana, Magic e Pokémon
 
-O seletor no topo da página escolhe o jogo, e tudo segue ele: Resumo, Coleção, Pipelines, Sets e a nova
+O seletor no topo da página escolhe o jogo, e tudo segue ele: Coleção, Estatísticas, Pipelines, Sets e a nova
 pipeline. Cada jogo tem as raridades e as "cores" dele (as tintas de Lorcana, as cores de Magic, os tipos de
 Pokémon) nos filtros e no vídeo, e o tamanho do booster (Lorcana 12 cartas, Magic 14 no Play Booster, Pokémon 10).
 
@@ -282,11 +283,12 @@ inglês. No Pokémon, o "foil" é o **reverse holo**.
 booster tem mais de um slot especial e a ordem varia; por enquanto a foil (reverse holo) é marcada na edição da
 carta, até haver vídeos de verdade para calibrar.
 
-### Sets
+### Admin: Sets
 
-![Aba Sets: cada set com a foto do booster, data de lançamento, cartas no catálogo e na coleção, se já é reconhecido em vídeo, e o botão Sincronizar](docs/pagina-sets.jpg)
+![Admin → Sets: cada set com a foto do booster, data de lançamento, cartas no catálogo e na coleção, se já é reconhecido em vídeo, e o botão Sincronizar](docs/pagina-sets.jpg)
 
-A base de sets que o cardline conhece. Cada set mostra o ícone, a data de lançamento, quantas cartas tem no
+Só o administrador vê os sets: ficam dentro da aba **Admin**, ao lado do **Painel**. A base de sets que o cardline
+conhece é uma só para todas as contas. Cada set mostra o ícone, a data de lançamento, quantas cartas tem no
 catálogo e na sua coleção, e se já é **reconhecido em vídeo** (imagens baixadas e índice pronto). As cartas de
 Lorcana não têm símbolo de expansão (o símbolo embaixo é a raridade), então o ícone de cada set é a **foto
 oficial do booster** no TCGplayer, com o fundo branco removido. Sets sem booster avulso (promos, quests)
@@ -334,7 +336,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
   no menu da foto). É nele que a página de quem entrou fica: a raiz leva para lá, com o resto do endereço junto
   (`cardline.com.br/#/pipelines` vira `cardline.com.br/@nome#/pipelines`), e sem entrar a raiz é a página de
-  entrada. Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, o Resumo
+  entrada. Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, as estatísticas
   e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
   público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço. Quem
   visita não recebe o log das pipelines nem o vídeo enviado (só o vídeo com overlay e os recortes).
@@ -346,7 +348,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   Cada pipeline liberada guarda a versão do termo que valia no envio. Na aba Admin, **Baixar original** baixa o
   vídeo como foi enviado, e **Nova pipeline** roda o original de novo numa conta escolhida (a sua ou a de um
   parceiro), com o logo, a narração e as redes dela: as cartas não entram na coleção dessa conta (a pipeline
-  aparece como "Vídeo de parceiro" e fica fora do Resumo), não conta no limite do dia, e cada vídeo entra uma vez
+  aparece como "Vídeo de parceiro" e fica fora das Estatísticas), não conta no limite do dia, e cada vídeo entra uma vez
   em cada conta. A pipeline nova não leva nada de quem enviou (nem o nome do arquivo). O termo é o arquivo
   `cardline/web/termos.html`: ao mudar o texto, mude também a data em `<meta name="versao">` e no "Versão de...".
 - **Privacidade:** a política de privacidade fica em `cardline.com.br/privacidade` (arquivo
@@ -362,7 +364,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   conta do administrador não sai pela página.
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
-  coleção, os lacrados e o Resumo, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
+  coleção, os lacrados e as estatísticas, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
   acesso na hora.
 
 A entrada por código usa o mesmo cliente OAuth do YouTube (tipo "TVs e dispositivos de entrada limitada"; o passo
@@ -385,15 +387,15 @@ allowed_emails = ["amigo@gmail.com"]   # opcional: fecha a entrada (o padrão, "
 ### Redes: YouTube, Instagram e TikTok
 
 O painel **Postar nas redes**, no detalhe de uma abertura, posta o vídeo e vincula cada post à pipeline. O
-**Resumo** ganha o gráfico **visualizações e reações por abertura**: as visualizações num gráfico e as reações
+A aba **Estatísticas** ganha o gráfico **visualizações e reações por abertura**: as visualizações num gráfico e as reações
 (curtidas + comentários) no outro, uma barra por rede, com o resultado do booster embaixo de cada abertura.
 
 - **Compartilhar o vídeo** funciona com qualquer rede e sem configurar nada. No celular, copia a legenda e abre
   o compartilhamento com o vídeo (escolha YouTube, Instagram ou TikTok); no computador, baixa o vídeo.
 - **Já postou?** Cole o link do vídeo no YouTube, do Reel ou do TikTok: o cardline reconhece a rede e vincula.
   Com o YouTube conectado, a lista dos últimos vídeos do canal já aparece para vincular com um toque.
-- **Números:** YouTube e Instagram conectados são lidos pela API ao abrir o Resumo (quando algum vídeo está com a
-  leitura de mais de 30 min) e em **↻ Atualizar números**, no gráfico de redes do Resumo, que lê todos os vídeos
+- **Números:** YouTube e Instagram conectados são lidos pela API ao abrir as Estatísticas (quando algum vídeo está com a
+  leitura de mais de 30 min) e em **↻ Atualizar números**, no gráfico de redes das Estatísticas, que lê todos os vídeos
   vinculados de uma vez, em segundo plano, e mostra quando foi a leitura. **Atualizar números** no painel de uma pipeline lê só os
   vídeos dela. No TikTok, sem API, use **Informar números**. Cada leitura fica guardada.
 - **Programar:** preencha **Programar a publicação** e os botões viram **Programar no YouTube / no Instagram**.
@@ -433,7 +435,7 @@ poste pelo app e vincule o link.
    `instagram_business_basic`, `instagram_business_content_publish` e `instagram_business_manage_insights`, e cole
    na página (**Conectar o Instagram**). O token vale 60 dias e o cardline renova antes de vencer.
 
-O gráfico **Visualizações por data**, no Resumo, soma as visualizações dos vídeos vinculados por rede em cada
+O gráfico **Visualizações por data**, nas Estatísticas, soma as visualizações dos vídeos vinculados por rede em cada
 dia em que os números foram lidos (a última leitura do dia de cada vídeo; o TikTok entra pelos números informados).
 
 Publicar na própria conta não precisa de revisão da Meta, e o Reel sai público. O Instagram baixa o vídeo de um
@@ -449,7 +451,7 @@ só vê a sua coleção não vê o painel de postar.
 
 ### No celular e acesso remoto
 
-<img src="docs/pagina-celular.jpg" width="400" alt="Página no celular: aba Resumo e detalhe de uma pipeline">
+<img src="docs/pagina-celular.jpg" width="400" alt="Página no celular: aba Estatísticas e detalhe de uma pipeline">
 
 A página funciona no celular. Por padrão o servidor só aceita conexões da própria máquina. Para acessar de
 outro aparelho:
@@ -534,9 +536,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/sealed/boosters` | os boosters fechados, para escolher numa abertura (`sealed_id` e `sealed_qty` na criação) |
 | GET | `/api/sealed/products?set=1` | os lacrados do set no TCGplayer, com o preço de mercado de hoje |
 | GET | `/api/sealed/booster?set=1` | o booster avulso do set com o preço de mercado (o de agora ou o último carregado): o valor pago de uma abertura criada sem ele |
-| GET | `/api/history?game=magic` | séries por dia do Resumo do jogo: `value` (valor da coleção) e `views` (visualizações por rede) |
+| GET | `/api/history?game=magic` | séries por dia das Estatísticas do jogo: `value` (valor da coleção) e `views` (visualizações por rede) |
 | GET | `/api/jobs`, `/api/jobs/{id}` | as atualizações disparadas na página (preços, números das redes, sincronização), com o resultado e o log |
-| GET | `/api/tasks` | tarefas de fundo do Resumo (`prices`, `social`): rodando, progresso e a mensagem do fim |
+| GET | `/api/tasks` | tarefas de fundo das Estatísticas (`prices`, `social`): rodando, progresso e a mensagem do fim |
 | POST | `/api/tasks/prices`, `/api/tasks/social?max_age=1800` | atualiza os preços / os números das redes em segundo plano (uma de cada vez) |
 | PATCH | `/api/runs/{id}/cards/{uid}` | `{"foil": true}`: edita a carta (por enquanto, só o acabamento); fica pendente até reprocessar |
 | DELETE | `/api/runs/{id}/cards/{uid}` | tira uma carta da identificação (fica pendente até reprocessar) |

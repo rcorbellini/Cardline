@@ -17,7 +17,8 @@ Os testes não rodam o JavaScript da página.
 - **O endereço:** quem entrou vive no próprio endereço, `/@nome#/rota`. A raiz redireciona para ele, no servidor e
   na página. O próprio perfil é a página completa; o de outra pessoa é só leitura.
 - **As rotas ficam no hash**, e `currentView()` decide a tela:
-  - `#/resumo`, `#/colecao`, `#/pipelines`, `#/pipelines/ID`, `#/nova`, `#/sets`, `#/admin`;
+  - `#/colecao` (onde a página abre), `#/estatisticas` (a view `resumo`; `#/resumo` ainda funciona), `#/pipelines`,
+    `#/pipelines/ID`, `#/nova`, `#/admin` e `#/admin/sets` (a view `sets`: só o administrador; `#/sets` leva para lá);
   - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o
     link leva para o seu);
   - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização.

@@ -22,7 +22,7 @@
 <div class="wrap" id="app" hidden>
   <header class="top">
     <div class="brand">
-      <a class="logo" href="#/resumo" aria-label="Início">C</a>
+      <a class="logo" href="#/colecao" aria-label="Início">C</a>
       <div><h1>Cardline</h1><p id="brand-sub">Coleção</p></div>
       <span class="spacer"></span>
       <div class="seg gameswitch" id="game-switch" role="group" aria-label="Jogo"></div>
@@ -34,11 +34,10 @@
     </div>
     <p class="viewbanner" id="viewbanner" hidden></p>
     <nav class="tabs">
-      <a href="#/resumo" data-tab="resumo">Resumo</a>
       <a href="#/colecao" data-tab="colecao">Coleção</a>
-      <a href="#/pipelines" data-tab="pipelines">Pipelines <span id="active-badge" class="badge" hidden></span></a>
-      <a href="#/sets" data-tab="sets">Sets</a>
       <a href="#/negociacoes" data-tab="negociacoes" data-write>Negociações <span id="trade-badge" class="badge" hidden></span></a>
+      <a href="#/estatisticas" data-tab="resumo">Estatísticas</a>
+      <a href="#/pipelines" data-tab="pipelines">Pipelines <span id="active-badge" class="badge" hidden></span></a>
       <a href="#/admin" data-tab="admin" data-admin>Admin</a>
     </nav>
   </header>
@@ -162,6 +161,10 @@
   </section>
 
   <section id="view-pipelines" class="view" hidden></section>
+  <div class="seg subtabs" id="admin-tabs" role="group" aria-label="O que ver no painel do administrador" hidden>
+    <button data-subtab="#/admin">Painel</button><button data-subtab="#/admin/sets">Sets</button>
+  </div>
+  <section id="view-admin" class="view" hidden></section>
   <section id="view-sets" class="view" hidden>
     <div class="toolbar"><h2>Sets</h2><span class="spacer"></span>
       <button class="btn" id="sync-sets" data-admin>Sincronizar</button></div>
@@ -173,7 +176,6 @@
     <input type="file" id="icon-file" accept="image/*" hidden>
   </section>
   <section id="view-run" class="view" hidden></section>
-  <section id="view-admin" class="view" hidden></section>
   <section id="view-trades" class="view" hidden></section>
   <section id="view-trade" class="view" hidden></section>
   <section id="view-job" class="view" hidden></section>

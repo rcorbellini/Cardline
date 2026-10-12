@@ -160,7 +160,7 @@ Veja `cardline/web/CLAUDE.md`.
 - **Cartas:** o Lorcast (Lorcana), o Scryfall (Magic) e o TCGdex (Pokémon), com o preço de mercado do
   TCGplayer.
   - O passo `prices` e o botão "Atualizar preços" gravam o dia em `price_history`.
-  - Magic e Pokémon só têm no catálogo os sets já baixados (aba Sets).
+  - Magic e Pokémon só têm no catálogo os sets já baixados (Admin → Sets).
 - **Lacrados e booster avulso:** vêm do tcgcsv (espelho do TCGplayer), pelo grupo do set (`sets.tcg_group_id`).
   - A lista de produtos fica em cache por 12 h; o preço é buscado na hora.
   - `stale_ok` usa o último carregado quando não há conexão.

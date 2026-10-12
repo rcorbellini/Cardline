@@ -530,7 +530,7 @@ function renderRuns() {
   const list = [...runs.map(r => ({ r, t: new Date(r.created_at) })), ...jobs.map(j => ({ j, t: new Date(j.started_at) }))]
     .sort((a, b) => b.t - a.t);  // pipelines e atualizações juntas, da mais nova
   if (!list.length) {
-    patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? 'Nenhuma atualização ainda: use ↻ Atualizar preços no Resumo ou Sincronizar em Sets.'
+    patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? `Nenhuma atualização ainda: use ↻ Atualizar preços nas Estatísticas${S.me?.admin ? ' ou Sincronizar em Admin → Sets' : ''}.`
       : S.runs.length ? 'Nenhuma pipeline deste tipo.' : RO() ? `Nenhuma pipeline de ${esc(G().short)}.`
       : `Nenhuma pipeline de ${esc(G().short)} ainda. Envie um vídeo em <a href="#/nova">Nova pipeline</a>.`}</p>`);
     return;
@@ -1210,7 +1210,7 @@ function prepareNew() {
   $('#new-set').innerHTML = '<option value="">Detectar automaticamente</option>' + sets.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
   $('#new-nosets').hidden = sets.length > 0;
   $('#new-nosets').innerHTML = sets.length ? '' : `Nenhum set de ${esc(G().short)} baixado ainda: o reconhecimento precisa das imagens.
-    ${S.me?.admin ? 'Baixe os sets que você vai abrir na aba <a href="#/sets">Sets</a>.' : 'Peça para o administrador baixar os sets na aba Sets.'}`;
+    ${S.me?.admin ? 'Baixe os sets que você vai abrir em <a href="#/admin/sets">Admin → Sets</a>.' : 'Peça para o administrador baixar os sets.'}`;
   // começa com as opções da última pipeline criada (guardadas na conta); a liberação para os parceiros, não: ela vale
   // por vídeo e precisa ser ligada a cada envio
   const last = S.me?.prefs || {};
@@ -1726,7 +1726,7 @@ async function loadHistory() {
   renderValueChart(); renderViewsChart();
 }
 
-// ---- tarefas de fundo do Resumo: preços e números das redes (rodam no servidor; a página só acompanha) ----
+// ---- tarefas de fundo das Estatísticas: preços e números das redes (rodam no servidor; a página só acompanha) ----
 S.tasks = {};
 const taskSeen = {};  // tarefas que esta página viu rodando: só delas mostra a mensagem do fim
 let taskTimer = null;
@@ -1780,7 +1780,7 @@ function renderColTabs() {
   $('#col-cartas').hidden = colTab !== 'cartas';
   $('#col-lacrados').hidden = colTab !== 'lacrados';
   $('#sealed-count').textContent = S.sealed?.qty ? `(${S.sealed.qty})` : '';
-  const ncards = entries.reduce((n, e) => n + e.qty, 0);  // as cópias, como no Resumo
+  const ncards = entries.reduce((n, e) => n + e.qty, 0);  // as cópias, como nas Estatísticas
   $('#cards-count').textContent = ncards ? `(${ncards})` : '';
 }
 document.querySelectorAll('[data-coltab]').forEach(b => b.onclick = () => {
@@ -2115,7 +2115,7 @@ const fmtInt = n => n == null ? '—' : n.toLocaleString('pt-BR');
 let ytLogin = null, ytLoginTimer = null;
 const sp = { key: null, recent: null, recentLoading: false, share: null, editing: {} };  // estado local do painel
 
-function ytConnectBox() {  // configuração e conexão do canal do YouTube (no painel e no Resumo)
+function ytConnectBox() {  // configuração e conexão do canal do YouTube (no painel e nas Estatísticas)
   const m = S.meta.youtube || {};
   if (m.connected) return '';
   if (!m.configured && !S.me?.admin) return '<div class="ytbox"><p>O administrador ainda não configurou o cliente OAuth do Google.</p></div>';
@@ -2155,7 +2155,7 @@ async function ytSync() {  // a situação das redes muda fora da página (token
     if (st.login?.status === 'waiting' && !ytLoginTimer) { ytLogin = st.login; ytPollLogin(); }
   } catch (e) { console.warn(e); }
 }
-async function refreshSocialStats(maxAge) {  // em segundo plano: o Resumo mostra que está lendo
+async function refreshSocialStats(maxAge) {  // em segundo plano: as Estatísticas mostram que está lendo
   if (RO()) return;
   if (maxAge && S.me?.plan !== 'admin') return;  // no grátis, os números só pelo botão (conta no limite do dia)
   if (!S.runs.some(r => Object.keys(r.posts || {}).length)) return;
@@ -2308,7 +2308,7 @@ document.addEventListener('click', async ev => {
   if (!b) return;
   const action = b.dataset.yt || b.dataset.sp, net = b.dataset.net, r = S.run, id = S.runId;
   try {
-    if (b.dataset.yt) {  // conexão do YouTube (painel e Resumo)
+    if (b.dataset.yt) {  // conexão do YouTube (painel e Estatísticas)
       if (action === 'client') {
         S.meta.youtube = await api('/api/youtube/client', json({ client_id: $('#yt-client-id').value, client_secret: $('#yt-client-secret').value }));
         renderAll(); return;
@@ -2748,7 +2748,7 @@ function openAccount() {
     </div></section>` : ''}
     <section><h3>Compartilhar com um e-mail</h3>
       <p class="muted">Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê as suas pipelines,
-        a coleção, os lacrados e o Resumo pelo seu endereço, sem poder mudar nada.</p>
+        a coleção, os lacrados e as estatísticas pelo seu endereço, sem poder mudar nada.</p>
       <form class="shareform" id="share-form"><input type="email" id="share-email" placeholder="e-mail da conta do Google"
           autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn small" id="share-add">Compartilhar</button></form>
       <p class="error" id="share-error" hidden></p>
@@ -3056,26 +3056,31 @@ async function pickTradeCards(t, mine) {  // escolher cartas de uma coleção (a
 
 // ---- rotas, carga e polling ----
 function currentView() {
-  const h = location.hash || '#/resumo';  // a página abre no Resumo
+  const h = location.hash || '#/colecao';  // a página abre na Coleção
+  if (h.startsWith('#/estatisticas') || h.startsWith('#/resumo')) return 'resumo';  // #/resumo: os links de antes
   if (/^#\/pipelines\/\d+/.test(h)) return 'run';
   if (/^#\/atualizacoes\/\d+/.test(h)) return 'job';
   if (h.startsWith('#/pipelines')) return 'pipelines';
   if (h.startsWith('#/nova')) return 'nova';
   if (h.startsWith('#/colecao')) return 'colecao';
-  if (h.startsWith('#/sets')) return 'sets';
+  if (h.startsWith('#/admin/sets') || h.startsWith('#/sets')) return 'sets';  // os sets ficam no painel do administrador
   if (h.startsWith('#/admin')) return 'admin';
   if (/^#\/negociacoes\/\d+/.test(h)) return 'trade';
   if (h.startsWith('#/negociacoes')) return 'trades';
-  return 'resumo';
+  return 'colecao';
 }
 async function route() {
   const view = currentView();
   if (view === 'nova' && RO()) { location.hash = '#/pipelines'; return; }
+  if (view === 'sets' && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets
+  if (location.hash.startsWith('#/sets')) { location.hash = '#/admin/sets'; return; }
   if (['trades', 'trade'].includes(view) && RO()) {  // as negociações ficam no seu endereço
     location.href = S.me?.user ? `/@${S.me.user.handle}${location.hash}` : '/';
     return;
   }
   for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin', 'trades', 'trade']) $('#view-' + v).hidden = v !== view;
+  $('#admin-tabs').hidden = !['admin', 'sets'].includes(view);
+  $('#admin-tabs').querySelectorAll('[data-subtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subtab === (view === 'sets' ? '#/admin/sets' : '#/admin'))));
   if (view === 'sets') loadSets();
   if (view === 'admin') loadAdmin();
   if (['resumo', 'nova', 'run', 'pipelines'].includes(view)) loadQuota();
@@ -3084,8 +3089,11 @@ async function route() {
   if (view === 'resumo' || view === 'colecao') loadSealed();
   document.querySelectorAll('nav.tabs a').forEach(a => {
     const on = a.dataset.tab === view || (a.dataset.tab === 'pipelines' && ['run', 'job', 'nova'].includes(view))
+      || (a.dataset.tab === 'admin' && view === 'sets')
       || (a.dataset.tab === 'negociacoes' && ['trades', 'trade'].includes(view));
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    const nav = a.parentElement, r = a.getBoundingClientRect(), box = nav.getBoundingClientRect();
+    if (on && (r.left < box.left || r.right > box.right)) nav.scrollLeft += r.left - box.left - 16;  // no celular as abas rolam de lado: a ativa fica à vista
   });
   const m = location.hash.match(/^#\/pipelines\/(\d+)/);
   const runId = m ? +m[1] : null;
@@ -3105,8 +3113,9 @@ async function route() {
   renderAll();
 }
 window.addEventListener('hashchange', route);
+$('#admin-tabs').onclick = ev => { const b = ev.target.closest('[data-subtab]'); if (b) location.hash = b.dataset.subtab; };
 
-// ---- o jogo escolhido: vale para o Resumo, a Coleção, as Pipelines, os Sets e a nova pipeline ----
+// ---- o jogo escolhido: vale para a Coleção, as Estatísticas, as Pipelines, os Sets e a nova pipeline ----
 function renderGameSwitch() {
   $('#game-switch').innerHTML = S.meta.games.map(g => `<button data-game="${g.key}" aria-pressed="${g.key === S.game}">${esc(g.short)}</button>`).join('');
   $('#brand-sub').textContent = `Coleção · ${G().name}`;

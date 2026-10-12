@@ -187,7 +187,7 @@ class SyncJob:
 
 
 class Task:
-    """Tarefa de fundo (preços, números das redes): roda numa thread, uma de cada vez por tipo. O Resumo acompanha
+    """Tarefa de fundo (preços, números das redes): roda numa thread, uma de cada vez por tipo. A aba Estatísticas acompanha
     pelo /api/tasks, e a execução disparada pelo botão vira uma linha na aba Pipelines (tabela jobs)."""
 
     def __init__(self, settings: Settings, kind: str, user_id: int | None = None):
@@ -408,7 +408,7 @@ def session_cookie(header: str | None) -> str | None:
     return jar[auth.COOKIE].value if auth.COOKIE in jar else None
 
 
-# o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, o Resumo e as pipelines
+# o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, as estatísticas e as pipelines
 PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
@@ -572,7 +572,7 @@ def create_app(settings: Settings) -> FastAPI:
     sync_job = SyncJob(settings)
     yt = YouTubeLogin()
     jobs = PostJobs(settings)
-    task_list: dict[tuple[str, int], Task] = {}  # (preços | redes, usuário): o Resumo de cada um mostra quando rodam
+    task_list: dict[tuple[str, int], Task] = {}  # (preços | redes, usuário): as Estatísticas de cada um mostram quando rodam
 
     def task(name: str, user_id: int) -> Task:
         if (name, user_id) not in task_list:
@@ -1904,7 +1904,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/history")
     def history(game: str = "lorcana"):
-        """As séries por dia do Resumo de um jogo: o valor da coleção e as visualizações nas redes (por dia de leitura)."""
+        """As séries por dia das Estatísticas de um jogo: o valor da coleção e as visualizações nas redes (por dia de leitura)."""
         c = con()
         return {"value": [dict(r) for r in c.execute("SELECT day, cards_usd, sealed_usd, cards FROM user_values"
                                                      " WHERE user_id = ? AND game = ? ORDER BY day", (owner(), game))],
@@ -1937,7 +1937,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/tasks")
     def task_status():
-        """As tarefas de fundo do Resumo: preços e números das redes."""
+        """As tarefas de fundo das Estatísticas: preços e números das redes."""
         return {name: dict(task(name, me()).state) for name in ("prices", "social")}
 
     @app.post("/api/tasks/prices")
@@ -1993,7 +1993,7 @@ def create_app(settings: Settings) -> FastAPI:
             return (f"{n} {'vídeo atualizado' if n == 1 else 'vídeos atualizados'}.",
                     {"videos": n, "views_before": before, "views_after": social.total_views(c, uid)})
 
-        try:  # a leitura automática (ao abrir o Resumo) não vira linha na aba Pipelines; a do botão vira
+        try:  # a leitura automática (ao abrir as Estatísticas) não vira linha na aba Pipelines; a do botão vira
             return task("social", uid).start(work, record=not max_age)
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
@@ -2293,7 +2293,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/shares")
     def share_add(body: ShareBody):
-        """Deixa outro e-mail ver os seus dados (só ver: pipelines, coleção, lacrados e Resumo)."""
+        """Deixa outro e-mail ver os seus dados (só ver: pipelines, coleção, lacrados e estatísticas)."""
         email = body.email.strip().lower()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise HTTPException(400, "Informe um e-mail válido.")

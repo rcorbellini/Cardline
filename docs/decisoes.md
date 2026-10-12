@@ -75,7 +75,7 @@ problema jurídico.
   - "Baixar original";
   - "Nova pipeline", que roda o original de novo numa conta escolhida. Essa cópia:
     - não entra na coleção dessa conta;
-    - fica fora do Resumo e do limite do dia;
+    - fica fora das Estatísticas e do limite do dia;
     - entra uma vez por conta;
     - não leva nada de quem enviou, nem o nome do arquivo.
 - **Em aberto:** o registro de lacrados também deveria pedir a liberação? Os textos ainda precisam passar por um
@@ -100,6 +100,14 @@ problema jurídico.
   - as da página (jogo, moeda do topo, tema) ficam no navegador;
   - as opções da última pipeline (moeda, chaves, logo, cores) ficam na conta (`users.prefs`), para valerem em
     qualquer aparelho.
+
+## Abas da página
+
+- **Ordem** (pedido do dono, 12/10/2026): Coleção, Negociações, Estatísticas, Pipelines e Admin. A página abre na
+  Coleção. O Resumo virou **Estatísticas** (`#/estatisticas`; o `#/resumo` antigo continua abrindo). Pipelines não
+  estava no pedido e ficou depois de Estatísticas.
+- **Sets só para o administrador**, como sub-aba do Admin (`#/admin/sets`): só ele sincroniza e baixa, e a base é
+  uma só para todas as contas.
 
 ## Coleção e negociação
 
