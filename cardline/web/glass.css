@@ -1,94 +1,142 @@
-/* Estilo "vidro líquido" (teste): painéis translúcidos e desfocados sobre um fundo com as cores do jogo na tela.
-   Fica num arquivo só, carregado depois do app.css: tirar o <link> do index.html volta ao estilo de antes.
-   O fundo usa as cores da marca de cada jogo (html[data-game], posto por renderBrand). */
+/* Estilo "vidro líquido" (teste): painéis e botões de vidro sobre um fundo vivo com as cores do jogo na tela.
+   Fica num arquivo só, carregado depois do app.css: tirar o <link> do index.html volta ao estilo de antes (o
+   #bgfx some junto, porque só tem desenho aqui). O fundo usa as cores da marca de cada jogo (html[data-game], posto
+   por renderBrand) e se mexe devagar, com paralaxe na rolagem, no mouse e na inclinação do celular (bgfx no app.js). */
 
 :root {
-  --g1: #3b6cf6; --g2: #e14bd8; --g3: #8b5cf6;  /* Lorcana: azul, rosa e violeta */
-  --bg: #eef0f6; --panel: rgb(255 255 255 / .58); --panel-2: rgb(255 255 255 / .42); --line: rgb(255 255 255 / .7);
-  --glass-hi: rgb(255 255 255 / .9); --glass-lo: rgb(255 255 255 / .25); --glass-edge: rgb(20 20 40 / .08);
-  --shadow: 0 1px 1px rgb(20 20 60 / .04), 0 10px 30px rgb(20 20 60 / .10);
-  --blob: .42; --radius: 20px;
+  --g1: #3b6cf6; --g2: #e14bd8; --g3: #8b5cf6; --g4: #38bdf8;  /* Lorcana: azul, rosa, violeta e ciano */
+  --bg: #eef0f6; --panel: rgb(255 255 255 / .5); --panel-2: rgb(255 255 255 / .38); --line: rgb(255 255 255 / .75);
+  --radius: 22px; --blob: .55;
+  /* o vidro neutro: mais claro em cima, a borda acesa e uma sombra macia */
+  --glass: linear-gradient(180deg, rgb(255 255 255 / .62), rgb(255 255 255 / .28));
+  --glass-rim: inset 0 0 0 1px rgb(255 255 255 / .55), inset 0 1.5px 1px rgb(255 255 255 / .95),
+    inset 0 -1.5px 2px rgb(30 30 60 / .07), inset 0 -8px 16px -10px rgb(255 255 255 / .8);
+  --glass-drop: 0 1px 1px rgb(20 20 60 / .05), 0 8px 24px rgb(20 20 60 / .10);
+  --edge: rgb(20 20 50 / .07);
+  --shadow: var(--glass-drop);
+  --tint: #c48a06;
 }
-:root[data-game="magic"] { --g1: #e8452c; --g2: #f59e0b; --g3: #b4235a; }
-:root[data-game="pokemon"] { --g1: #2b6ff0; --g2: #ffcc00; --g3: #22b8cf; }
+:root[data-game="magic"] { --g1: #e8452c; --g2: #f59e0b; --g3: #c0265f; --g4: #fb7185; }
+:root[data-game="pokemon"] { --g1: #2b6ff0; --g2: #ffcc00; --g3: #22b8cf; --g4: #f97316; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #070a16; --panel: rgb(28 36 66 / .5); --panel-2: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .13);
-    --glass-hi: rgb(255 255 255 / .18); --glass-lo: rgb(255 255 255 / .04); --glass-edge: rgb(0 0 0 / .3);
-    --shadow: 0 1px 1px rgb(0 0 0 / .3), 0 12px 32px rgb(0 0 0 / .35);
-    --blob: .38;
+    --bg: #060914; --panel: rgb(30 38 70 / .42); --panel-2: rgb(255 255 255 / .06); --line: rgb(255 255 255 / .14);
+    --blob: .5;
+    --glass: linear-gradient(180deg, rgb(255 255 255 / .14), rgb(255 255 255 / .04));
+    --glass-rim: inset 0 0 0 1px rgb(255 255 255 / .12), inset 0 1.5px 1px rgb(255 255 255 / .28),
+      inset 0 -1.5px 2px rgb(0 0 0 / .25), inset 0 -8px 16px -10px rgb(255 255 255 / .12);
+    --glass-drop: 0 1px 1px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .4);
+    --edge: rgb(0 0 0 / .35); --tint: var(--accent);
   }
 }
 :root[data-theme="dark"] {
-  --bg: #070a16; --panel: rgb(28 36 66 / .5); --panel-2: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .13);
-  --glass-hi: rgb(255 255 255 / .18); --glass-lo: rgb(255 255 255 / .04); --glass-edge: rgb(0 0 0 / .3);
-  --shadow: 0 1px 1px rgb(0 0 0 / .3), 0 12px 32px rgb(0 0 0 / .35);
-  --blob: .38;
+  --bg: #060914; --panel: rgb(30 38 70 / .42); --panel-2: rgb(255 255 255 / .06); --line: rgb(255 255 255 / .14);
+  --blob: .5;
+  --glass: linear-gradient(180deg, rgb(255 255 255 / .14), rgb(255 255 255 / .04));
+  --glass-rim: inset 0 0 0 1px rgb(255 255 255 / .12), inset 0 1.5px 1px rgb(255 255 255 / .28),
+    inset 0 -1.5px 2px rgb(0 0 0 / .25), inset 0 -8px 16px -10px rgb(255 255 255 / .12);
+  --glass-drop: 0 1px 1px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .4);
+  --edge: rgb(0 0 0 / .35); --tint: var(--accent);
 }
 
-/* o fundo: manchas de cor fixas atrás de tudo, que o vidro desfoca */
+/* ---- o fundo vivo: quatro manchas de cor que flutuam devagar, cada uma numa profundidade ---- */
 html { background: var(--bg); }
 body { background: transparent; }
-body::before {
-  content: ""; position: fixed; inset: -10vmax; z-index: -1; pointer-events: none; opacity: var(--blob);
-  background:
-    radial-gradient(40vmax 40vmax at 12% 8%, var(--g1), transparent 70%),
-    radial-gradient(36vmax 36vmax at 92% 22%, var(--g2), transparent 70%),
-    radial-gradient(44vmax 44vmax at 70% 92%, var(--g3), transparent 70%),
-    radial-gradient(30vmax 30vmax at 8% 78%, var(--g2), transparent 70%);
-  filter: blur(40px);
+.bgfx { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: var(--blob); }
+.bgfx i {
+  position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; will-change: transform;
+  background: radial-gradient(closest-side, var(--c), transparent);
+  /* a paralaxe: --sy vem da rolagem, --px/--py do mouse ou da inclinação; --d é a profundidade */
+  translate: calc((var(--px, 0) * 70px) * var(--d)) calc((var(--sy, 0) * -140px + var(--py, 0) * 70px) * var(--d));
+  animation: bgdrift var(--t) ease-in-out infinite alternate;
 }
+.bgfx i:nth-child(1) { --c: var(--g1); --d: 1; --t: 26s; left: -28vmax; top: -30vmax; }
+.bgfx i:nth-child(2) { --c: var(--g2); --d: -.7; --t: 32s; right: -30vmax; top: -6vmax; animation-delay: -9s; }
+.bgfx i:nth-child(3) { --c: var(--g3); --d: .55; --t: 38s; right: -18vmax; bottom: -34vmax; animation-delay: -17s; }
+.bgfx i:nth-child(4) { --c: var(--g4); --d: -1.2; --t: 30s; left: -30vmax; bottom: -26vmax; animation-delay: -5s;
+  width: 55vmax; height: 55vmax; }
+@keyframes bgdrift {
+  0% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(9vmax, 6vmax) scale(1.12); }
+  66% { transform: translate(-5vmax, 11vmax) scale(.92); }
+  100% { transform: translate(7vmax, -6vmax) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) { .bgfx i { animation: none; translate: none; } }
 
-/* as superfícies de vidro: desfoque, brilho na borda de cima e sombra macia */
-.stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn.ghost, nav.tabs, .colorchips,
-input, select, .filters {
-  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+/* ---- as superfícies: vidro desfocado, com a borda acesa ---- */
+.stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs, .colorchips,
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, .filters, .filtertoggle, .chip {
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
-.stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess {
-  border-color: var(--line);
-  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 .5px var(--glass-edge), var(--shadow);
+.stat, .panel, table.list, .kind, .pull, .reprocess {
+  background: var(--glass), var(--panel); border-color: transparent;
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop);
 }
-.panel, dialog.dlg { border-radius: 26px; }
-dialog.dlg { background: color-mix(in srgb, var(--bg) 35%, var(--panel)); }
-dialog.dlg::backdrop { background: rgb(5 8 20 / .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.panel { border-radius: 28px; }
+dialog.dlg {
+  border-radius: 30px; border-color: transparent;
+  background: var(--glass), color-mix(in srgb, var(--bg) 45%, var(--panel));
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 24px 60px rgb(0 0 0 / .25);
+}
+dialog.dlg::backdrop { background: rgb(5 8 20 / .3); -webkit-backdrop-filter: blur(8px) saturate(140%); backdrop-filter: blur(8px) saturate(140%); }
+.kind:has(input:checked) {
+  background: linear-gradient(180deg, rgb(255 255 255 / .25), transparent), color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: var(--glass-rim), 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent), var(--glass-drop);
+}
 
 /* a grade de cartas: translúcida, sem desfoque (centenas de cartas pesariam no celular) */
 .tile, .tilecell {
-  border-color: var(--line);
-  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-edge), var(--shadow);
+  background: var(--glass), var(--panel); border-color: transparent;
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop);
 }
+.tilecell .tile { background: transparent; box-shadow: none; }
 
-/* controles em cápsula */
-.btn, .iconbtn, .seg, .chip, input, select { border-radius: 999px; }
-.iconbtn, .btn.ghost, .seg, input, select {
-  border-color: var(--line); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-edge);
+/* ---- os botões ---- */
+.btn, .iconbtn, .seg, .chip, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, .filtertoggle { border-radius: 999px; }
+/* neutro: vidro grosso e fosco (o fundo aparece desfocado) */
+.iconbtn, .btn.ghost, .seg, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, .filtertoggle, .chip, .avatarbtn {
+  background: var(--glass), var(--panel-2); border-color: transparent; color: var(--text);
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 4px 14px rgb(20 20 60 / .08);
 }
-input, select { padding: 0 14px; }
-.seg { padding: 3px; gap: 2px; background: var(--panel-2); }
-.seg button { background: transparent; border-radius: 999px; height: 30px; }
-.seg button[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent); }
-.btn:not(.ghost):not(.danger) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select { padding: 0 16px; }
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus, select:focus { outline: none; box-shadow: var(--glass-rim), 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+/* de destaque: vidro colorido translúcido, mais claro em cima, com a borda acesa e um brilho da própria cor */
+.btn:not(.ghost):not(.danger), .seg button[aria-pressed="true"], .filtertoggle[aria-expanded="true"], .chip[aria-pressed="true"] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .26), rgb(255 255 255 / 0) 46%),
+    radial-gradient(120% 90% at 50% 120%, color-mix(in srgb, var(--tint) 60%, white) 0%, transparent 60%),
+    color-mix(in srgb, var(--tint) 80%, transparent);
+  color: var(--accent-ink); border-color: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, white), inset 0 1.5px 1px rgb(255 255 255 / .6),
+    inset 0 -1px 1px color-mix(in srgb, var(--tint) 30%, white), 0 6px 18px color-mix(in srgb, var(--tint) 40%, transparent);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .18);
 }
-.avatarbtn { box-shadow: 0 0 0 1.5px var(--line), var(--shadow); }
+.btn.danger { background: var(--glass), color-mix(in srgb, var(--down) 10%, transparent); box-shadow: var(--glass-rim); border-color: color-mix(in srgb, var(--down) 60%, transparent); }
+.btn, .iconbtn, .seg button, .filtertoggle, .chip { transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
+.btn:hover, .iconbtn:hover, .filtertoggle:hover { filter: brightness(1.06); }
+.btn:active, .iconbtn:active, .seg button:active, .filtertoggle:active, .chip:active { transform: scale(.96); }
+.avatarbtn { border-radius: 50%; padding: 2px; }
 
-/* as abas viram uma cápsula de vidro, com a aba atual em destaque */
+/* o seletor (jogo, grade/lista): uma cápsula de vidro com a opção marcada em vidro colorido */
+.seg { padding: 3px; gap: 2px; }
+.seg button { background: transparent; border-radius: 999px; height: 30px; color: var(--muted); }
+
+/* ---- as abas: uma cápsula de vidro, a aba atual em vidro claro ---- */
 nav.tabs {
-  border: 1px solid var(--line); border-radius: 999px; padding: 4px; background: var(--panel-2);
-  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-edge), var(--shadow);
+  border: 0; border-radius: 999px; padding: 4px; background: var(--glass), var(--panel-2);
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop); scroll-padding: 0 4px;
 }
 nav.tabs a { border: 0; margin: 0; border-radius: 999px; padding: 10px 16px; }
 nav.tabs a[aria-current="page"] {
-  background: var(--panel); box-shadow: inset 0 1px 0 var(--glass-hi), 0 2px 10px rgb(0 0 0 / .08);
+  color: var(--text); background: var(--glass), var(--panel);
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 3px 10px rgb(20 20 60 / .10);
 }
-@media (max-width: 560px) { nav.tabs a { padding: 10px 12px; } }
+@media (max-width: 560px) { nav.tabs a { padding: 10px 13px; } }
 
-/* a barra de filtros que gruda no topo também é vidro: ocupa a largura toda e some aos poucos embaixo, sem
-   desenhar um retângulo sobre o fundo colorido */
+/* a barra de filtros que gruda no topo: ocupa a largura toda e some aos poucos nas bordas de cima e de baixo */
 .filters {
   margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 35%, transparent) 70%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 10px), transparent);
 }

@@ -71,8 +71,10 @@ Os testes não rodam o JavaScript da página.
 ## CSS e layout
 
 - **Estilo vidro (teste):** `glass.css`, carregado depois do `app.css`, refaz os tokens e as superfícies em vidro
-  translúcido sobre um fundo com as cores do jogo (`html[data-game]`). Para voltar ao estilo de antes, tire o
-  `<link>` do `index.html`. Superfície nova usa os tokens e já entra no vidro.
+  translúcido sobre um fundo vivo com as cores do jogo (`html[data-game]`): o `#bgfx` do `index.html` tem as manchas
+  de cor, que flutuam e fazem paralaxe com a rolagem, o mouse e a inclinação do celular (`bgfx()` no `app.js`, que
+  respeita o "reduzir movimento"). Botão de destaque é vidro colorido (`--tint`); neutro é vidro fosco (`--glass`).
+  Para voltar ao estilo de antes, tire o `<link>` do `index.html`. Superfície nova usa os tokens e já entra no vidro.
 
 - As cores são tokens em `:root` (`--bg`, `--panel`, `--text`, `--muted`, `--accent`, `--up`, `--down`...),
   redefinidos para o tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e

@@ -95,6 +95,31 @@ function renderBrand() {
   }
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBrand);  // o tema automático mudou no aparelho
+
+// o fundo vivo do estilo vidro (#bgfx): as manchas de cor se deslocam com a rolagem (numa onda, para nunca saírem da
+// tela), com o mouse e com a inclinação do celular; o CSS multiplica pela profundidade de cada uma
+(function bgfx() {
+  const fx = $('#bgfx');
+  if (!fx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let px = 0, py = 0, queued = false;
+  const paint = () => {
+    queued = false;
+    fx.style.setProperty('--sy', Math.sin(scrollY / 700).toFixed(4));
+    fx.style.setProperty('--px', px.toFixed(4));
+    fx.style.setProperty('--py', py.toFixed(4));
+  };
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
+  const clamp = v => Math.max(-.5, Math.min(.5, v));
+  addEventListener('scroll', ask, {passive: true});
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; ask();
+  }, {passive: true});
+  addEventListener('deviceorientation', e => {  // Android; no iPhone o navegador pede permissão e fica só a rolagem
+    if (e.gamma == null || e.beta == null) return;
+    px = clamp(e.gamma / 60); py = clamp((e.beta - 50) / 60); ask();
+  });
+})();
 applyTheme(store.get('theme', null));
 const setTheme = t => { applyTheme(t); store.set('theme', t); };  // null: o do sistema
 $('#theme').onclick = () => {
