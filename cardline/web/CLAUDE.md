@@ -21,7 +21,15 @@ Os testes não rodam o JavaScript da página.
     `#/pipelines/ID`, `#/nova`, `#/admin` e `#/admin/sets` (a view `sets`: só o administrador; `#/sets` leva para lá);
   - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o
     link leva para o seu);
-  - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização.
+  - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização;
+  - `#/colecao/lacrados` é a sub-aba dos lacrados.
+- **O endereço acompanha a navegação** (para mandar o link de onde você está):
+  - o resto do estado vai em parâmetros depois do caminho: `jogo`, `busca`, `set`, `raridade`, `acabamento`, `min`,
+    `ordem`, `cores`, `carta` (+ `foil`, `idioma`) e `tipo` (pipelines);
+  - `syncUrl()` escreve o estado com `history.replaceState` a cada mudança;
+  - `applyUrl()`, no começo de `route()`, lê os parâmetros. Com parâmetros, o endereço manda; sem eles (os links das
+    abas), a tela fica como estava;
+  - grade ou lista e o tema são preferências de quem olha e não vão no endereço.
 - **Polling:** `refresh()` busca as pipelines (a cada 1,5 s com algo rodando, senão a cada 8 s), e `renderAll()`
   redesenha.
 - O arquivo é dividido em seções `// ---- assunto ----`: formatação, coleção, pipelines, detalhe da pipeline, nova

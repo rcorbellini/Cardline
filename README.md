@@ -74,6 +74,13 @@ A página tem as abas **Coleção** (onde ela abre), **Negociações**, **Estat�
 seletor US$/R$ (pela cotação do dia), o tema claro/escuro, o botão **+ Nova pipeline** e a sua conta (veja
 [Contas](#contas-entrar-com-o-google-e-compartilhar)). As capturas abaixo são do booster de exemplo.
 
+O endereço acompanha a navegação, então dá para mandar o link de onde você está. Ele guarda a aba, o jogo, a sub-aba
+da coleção, a busca e os filtros, o tipo de pipeline e a carta aberta no detalhe. Por exemplo,
+`cardline.com.br/@nome#/colecao/lacrados?jogo=pokemon` abre os lacrados de Pokémon, e
+`…#/colecao?jogo=lorcana&busca=elsa&carta=…` abre o detalhe da carta. Quem recebe o link vê a mesma tela (se o
+perfil é público ou foi compartilhado com a pessoa). Se a pessoa precisar entrar para negociar, ela volta para o
+mesmo lugar depois de entrar.
+
 ### Coleção
 
 ![Coleção: grade de cartas com quantidade, selo foil, raridade e preço, e filtros por busca, set, raridade, acabamento, preço mínimo e tinta](docs/pagina-colecao.jpg)

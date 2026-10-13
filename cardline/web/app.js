@@ -190,6 +190,7 @@ $('#filter-toggle').onclick = () => { filtersOpen = !filtersOpen; store.set('fil
 
 function renderCollection() {
   store.set('filters', F);
+  syncUrl();
   for (const k of ['q', 'set', 'rarity', 'foil', 'min', 'sort']) if ($('#' + k).value !== F[k]) $('#' + k).value = F[k];
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === F.view));
   document.querySelectorAll('[data-ink]').forEach(b => b.setAttribute('aria-pressed', F.inks.includes(b.dataset.ink)));
@@ -274,6 +275,7 @@ async function cardChart(e) {
   timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor da carta' });
 }
 function openCard(e) {
+  openEntry = e;
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
   const copies = e.copies.map(x => {
     const run = S.runsAll.find(r => r.id === x.run);
@@ -319,6 +321,7 @@ function openCard(e) {
     </div>`;
   $('#dlg').className = 'dlg';
   if (!$('#dlg').open) $('#dlg').showModal();
+  syncUrl();
   cardChart(e);
   $('#dlgbody').onclick = async ev => {
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest]');
@@ -587,6 +590,7 @@ $('#view-pipelines').addEventListener('click', ev => {
   runKind = b.dataset.runkind;
   store.set('runkind', runKind);
   renderRuns();
+  syncUrl();
 });
 
 // ---- detalhe da pipeline ----
@@ -1842,7 +1846,7 @@ function renderColTabs() {
   $('#cards-count').textContent = ncards ? `(${ncards})` : '';
 }
 document.querySelectorAll('[data-coltab]').forEach(b => b.onclick = () => {
-  colTab = b.dataset.coltab; store.set('coltab', colTab); renderColTabs();
+  colTab = b.dataset.coltab; store.set('coltab', colTab); renderColTabs(); syncUrl();
   if (colTab === 'lacrados') loadSealed();
 });
 async function loadSealed() {
@@ -1936,7 +1940,7 @@ $('#sealed-form').onsubmit = async ev => {
 $('#sealed-list').addEventListener('click', async ev => {
   const want = ev.target.closest('[data-sealed-interest]');
   if (want) {
-    if (!S.me?.user) { store.set('return', `/@${PROFILE}`); location.href = '/'; return; }
+    if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
     want.disabled = true;
     try { if (await tradeAdd({ owner: S.viewAs.id, sealed: +want.dataset.sealedInterest }, S.viewAs.handle)) await refresh(true); }
     catch (e) { alert(e.message); }
@@ -2799,7 +2803,7 @@ function applyAccount() {
       <span class="muted">@${esc(v.handle)}</span>: só visualização.</span><span class="vbtrade"></span>
     <a class="linkbtn" href="${u ? `/@${esc(u.handle)}` : '/'}">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
 }
-$('#signin').onclick = () => { if (PROFILE) store.set('return', `/@${PROFILE}`); };  // depois de entrar, volta para o perfil
+$('#signin').onclick = () => { if (PROFILE) store.set('return', `/@${PROFILE}${location.hash}`); };  // depois de entrar, volta para o perfil
 function showNotice(html) {  // perfil privado ou inexistente: a página vira um aviso, no lugar da entrada
   S.loggedOut = true;
   $('#app').hidden = true;
@@ -2814,7 +2818,7 @@ function showPrivate(prof, who) {
       ficam no menu da foto do perfil, no canto de cima da página.</p>
     ${who?.user ? `<a class="btn" href="/@${esc(who.user.handle)}">Ir para a minha coleção</a>`
       : `<p class="muted small">Se ele já compartilhou com você, entre com a sua conta do Google.</p>
-         <a class="btn googlebtn" href="/" data-return="/@${esc(prof.handle)}">${GOOGLE_G}Entrar</a>`}`);
+         <a class="btn googlebtn" href="/" data-return="/@${esc(prof.handle)}${esc(location.hash)}">${GOOGLE_G}Entrar</a>`}`);
   $('#login-body [data-return]')?.addEventListener('click', ev => store.set('return', ev.currentTarget.dataset.return));
 }
 function renderShares() {  // o e-mail que você digitou, ou a conta com quem negocia (dela, só o nome e o endereço)
@@ -2971,7 +2975,7 @@ Compartilhar a sua conta e negociar?`)) return false;
   }
 }
 async function addInterest(e) {  // põe uma cópia na negociação com o dono do perfil; sem entrar, leva para a entrada
-  if (!S.me?.user) { store.set('return', `/@${PROFILE}`); location.href = '/'; return false; }  // entra e volta para o perfil
+  if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return false; }  // entra e volta para o perfil
   if (!await tradeAdd({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang }, S.viewAs.handle)) return false;
   await refresh(true);
   return true;
@@ -3171,6 +3175,63 @@ async function pickTradeCards(t, mine) {  // escolher cartas e lacrados de uma c
 }
 
 // ---- rotas, carga e polling ----
+// O endereço acompanha a navegação, para mandar o link de onde você está: a tela no caminho e o resto em parâmetros
+// (cardline.com.br/@nome#/colecao/lacrados?jogo=pokemon). Com parâmetros, o endereço manda: abrir o link mostra a
+// mesma coisa para qualquer pessoa. Sem eles (as abas, os links internos), a tela abre como você deixou.
+const GAME_VIEWS = ['colecao', 'resumo', 'pipelines', 'nova', 'sets'];  // as telas que seguem o jogo escolhido
+const SORTS = new Set(['value', 'value-asc', 'total', 'name', 'number', 'recent', 'qty']);
+let openEntry = null, wantCard = null;  // a carta aberta no detalhe; a que o endereço pede para abrir
+function hashQuery() { const i = location.hash.indexOf('?'); return i < 0 ? null : new URLSearchParams(location.hash.slice(i + 1)); }
+function applyUrl() {
+  const view = currentView(), path = (location.hash || '').split('?')[0], p = hashQuery();
+  if (view === 'colecao' && path === '#/colecao/lacrados') colTab = 'lacrados';
+  if (!p) return;
+  const game = p.get('jogo');
+  if (game && GAMES[game] && game !== S.game) setGame(game, true);
+  if (view === 'colecao') {
+    if (path === '#/colecao') colTab = 'cartas';
+    F = { ...defaults, view: F.view, q: p.get('busca') || '', set: p.get('set') || '', rarity: p.get('raridade') || '',
+          foil: ['foil', 'normal'].includes(p.get('acabamento')) ? p.get('acabamento') : 'all', min: p.get('min') || '',
+          sort: SORTS.has(p.get('ordem')) ? p.get('ordem') : defaults.sort, inks: (p.get('cores') || '').split(',').filter(Boolean) };
+    const card = p.get('carta');
+    wantCard = card ? { card, foil: p.get('foil') === '1', lang: p.get('idioma') || null } : null;
+    if (!card && openEntry && $('#dlg').open) $('#dlg').close();
+  }
+  if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
+}
+function syncUrl() {  // escreve no endereço o que está na tela, sem criar um passo a mais no "voltar"
+  if (!S.meta || S.loggedOut) return;
+  const view = currentView(), p = new URLSearchParams();
+  let path = (location.hash || '#/colecao').split('?')[0];
+  if (view === 'colecao') path = colTab === 'lacrados' ? '#/colecao/lacrados' : '#/colecao';
+  if (view === 'resumo') path = '#/estatisticas';
+  if (GAME_VIEWS.includes(view)) p.set('jogo', S.game);
+  if (view === 'colecao' && colTab === 'cartas') {
+    if (F.q) p.set('busca', F.q);
+    if (F.set) p.set('set', F.set);
+    if (F.rarity) p.set('raridade', F.rarity);
+    if (F.foil !== 'all') p.set('acabamento', F.foil);
+    if (F.min !== '') p.set('min', F.min);
+    if (F.sort !== defaults.sort) p.set('ordem', F.sort);
+    if (F.inks.length) p.set('cores', F.inks.join(','));
+  }
+  if (view === 'colecao' && openEntry) {
+    p.set('carta', openEntry.card);
+    if (openEntry.foil) p.set('foil', '1');
+    if (openEntry.lang) p.set('idioma', openEntry.lang);
+  }
+  if (view === 'pipelines' && runKind !== 'todas') p.set('tipo', runKind);
+  const q = p.toString(), hash = path + (q ? `?${q}` : '');
+  if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);
+}
+function openWantedCard() {  // o link de uma carta: abre o detalhe dela quando a coleção chega
+  if (!wantCard || currentView() !== 'colecao' || !S.col) return;
+  const e = entries.find(x => x.card === wantCard.card && x.foil === wantCard.foil && (x.lang || null) === wantCard.lang)
+    || entries.find(x => x.card === wantCard.card);
+  wantCard = null;
+  if (e && !(openEntry === e && $('#dlg').open)) openCard(e);
+}
+$('#dlg').addEventListener('close', () => { if (openEntry) { openEntry = null; syncUrl(); } });
 function currentView() {
   const h = location.hash || '#/colecao';  // a página abre na Coleção
   if (h.startsWith('#/estatisticas') || h.startsWith('#/resumo')) return 'resumo';  // #/resumo: os links de antes
@@ -3186,6 +3247,7 @@ function currentView() {
   return 'colecao';
 }
 async function route() {
+  if (S.meta) applyUrl();
   const view = currentView();
   if (view === 'nova' && RO()) { location.hash = '#/pipelines'; return; }
   if (view === 'sets' && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets
@@ -3246,6 +3308,7 @@ function setGame(key, quiet = false) {
   buildEntries(); setupFilters(); renderGameSwitch();
   if (quiet) return;
   if (['run', 'job'].includes(currentView())) { location.hash = '#/pipelines'; return; }
+  syncUrl();  // antes de rotear: o endereço já diz o jogo novo
   route();
 }
 $('#game-switch').onclick = e => { const b = e.target.closest('[data-game]'); if (b) setGame(b.dataset.game); };
@@ -3264,6 +3327,8 @@ function renderAll() {
   if (view === 'trades') renderTrades();
   if (view === 'trade') renderTrade();
   renderTradeBadge();
+  syncUrl();
+  openWantedCard();
 }
 
 let timer = null, prevActive = new Set();
@@ -3306,7 +3371,11 @@ async function refresh(collectionToo = false) {
   try { who = await api('/api/auth/me'); } catch (e) { login.error = e.message; showLogin(); return; }
   if (who.user) {
     const back = store.get('return', null);  // entrou vindo do perfil de outra pessoa: volta para ele
-    if (back) { store.set('return', null); if (back !== location.pathname) { location.replace(back); return; } }
+    if (back) {
+      store.set('return', null);
+      if (back.split('#')[0] !== location.pathname) { location.replace(back); return; }
+      history.replaceState(null, '', back);  // o mesmo perfil: só o resto do endereço (a tela, o jogo, a carta)
+    }
     // a página de quem entrou é o endereço dele (cardline.com.br/@nome); a raiz leva para lá, com o resto junto
     if (!PROFILE && who.user.handle) { location.replace(`/@${who.user.handle}${location.hash}`); return; }
   }
@@ -3332,7 +3401,8 @@ async function refresh(collectionToo = false) {
   S.cur = store.get('currency', S.meta.currency);
   if (!(S.cur in S.meta.rates)) S.cur = 'USD';
   S.col = await api('/api/collection');
-  if (RO()) {  // o perfil de outra pessoa abre no jogo em que ela tem mais cartas (não no último que você usou)
+  const urlGame = hashQuery()?.get('jogo');
+  if (RO() && !GAMES[urlGame]) {  // o perfil de outra pessoa abre no jogo em que ela tem mais cartas (não no último que você usou)
     const n = {};
     for (const o of S.col.owned) { const g = S.col.cards[o.card]?.game || 'lorcana'; n[g] = (n[g] || 0) + o.qty; }
     const main = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
@@ -3341,7 +3411,7 @@ async function refresh(collectionToo = false) {
   buildEntries(); setupFilters();
   await route();
   await refresh();
-  if (RO() && !S.runs.length && !entries.length && S.runsAll.length) {  // perfil alheio: abre no jogo que o dono mais usa
+  if (RO() && !GAMES[urlGame] && !S.runs.length && !entries.length && S.runsAll.length) {  // perfil alheio: abre no jogo que o dono mais usa
     const count = {};
     for (const r of S.runsAll) count[r.game || 'lorcana'] = (count[r.game || 'lorcana'] || 0) + 1;
     setGame(Object.keys(count).sort((a, b) => count[b] - count[a])[0]);
