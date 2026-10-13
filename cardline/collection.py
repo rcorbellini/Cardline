@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from collections import Counter
 from pathlib import Path
 
 from . import db, games
@@ -33,15 +34,24 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
             con.execute("BEGIN IMMEDIATE")  # uma troca concluída ao mesmo tempo não pode cair no meio
         out = {r[0] for r in con.execute("SELECT scan_uid FROM collection_out WHERE run_id = ?", (run_id,))}
         rows = con.execute("SELECT * FROM collection WHERE run_id = ?", (run_id,)).fetchall()
-        by_uid = {r["scan_uid"]: r for r in rows if r["scan_uid"]}
+        seen = Counter(r["scan_uid"] for r in rows if r["scan_uid"])
+        # um scan_uid repetido não identifica a cópia (um scan com defeito deu o mesmo número a várias cartas)
+        by_uid = {r["scan_uid"]: r for r in rows if r["scan_uid"] and seen[r["scan_uid"]] == 1}
         kept: set[int] = set()
         for c in scan["cards"]:
             uid = card_uid(c)
             if uid in out:
                 continue
-            row = by_uid.get(uid) or next(  # cópia de antes do scan_uid: a mesma carta no mesmo momento do vídeo
-                (r for r in rows if not r["scan_uid"] and r["id"] not in kept and r["card_id"] == c["card_id"]
-                 and r["video_time"] == c["t"]), None)
+            row = by_uid.get(uid)
+            if row is not None and (row["id"] in kept or row["card_id"] != c["card_id"]):
+                # a mesma carta no mesmo momento do vídeo é a mesma cópia (as de antes do scan_uid e as de um scan
+                # com números trocados); senão, a cópia deste número, que a pipeline corrigiu para outra carta
+                same = next((r for r in rows if r["id"] not in kept and r["card_id"] == c["card_id"]
+                             and r["video_time"] == c["t"]), None)
+                row = same or (row if row["id"] not in kept else None)
+            elif row is None:
+                row = next((r for r in rows if r["id"] not in kept and (not r["scan_uid"] or seen[r["scan_uid"]] > 1)
+                            and r["card_id"] == c["card_id"] and r["video_time"] == c["t"]), None)
             place = (c["pack"], c["slot"], c["t"], uid)
             if row is None:
                 con.execute(

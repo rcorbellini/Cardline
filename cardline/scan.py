@@ -245,6 +245,17 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card) -> lis
                                           ev["frames"][0]["matches"][0]["quad"][0][0]))  # na página: de cima para baixo
 
 
+def _lang_of(frames: list[dict], lang_of_entry) -> str:
+    """O idioma da carta: o das imagens que mais casaram com os frames dela (no fichário, as duas imagens da mesma
+    carta no mesmo lugar contam)."""
+    votes: dict[str, int] = {}
+    for rec in frames:
+        top = rec["matches"][0]
+        for lang, inliers in top.get("langs", {lang_of_entry(top["card"]): top["inliers"]}).items():
+            votes[lang] = votes.get(lang, 0) + inliers
+    return max(votes, key=votes.get)
+
+
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
     kind: str = "abertura", game: str = "lorcana",
@@ -292,12 +303,7 @@ def scan_video(
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
-        by_lang: dict[str, int] = {}
-        for rec in frames:  # o idioma: o das imagens que mais casaram com os frames desta carta
-            top = rec["matches"][0]
-            for lg, n in top.get("langs", {ref.lang(top["card"]): top["inliers"]}).items():
-                by_lang[lg] = by_lang.get(lg, 0) + n
-        lang = max(by_lang, key=by_lang.get)
+        lang = _lang_of(frames, ref.lang)
         best = max(frames, key=lambda r: r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
         crop_rel = f"crops/{n + 1:02d}.jpg"
         (run_dir / crop_rel).write_bytes(best["crop"].tobytes())

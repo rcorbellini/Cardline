@@ -126,6 +126,27 @@ def test_the_card_detail_gets_the_price_of_each_collection_day(settings, run):
         assert client.get("/api/cards/nao-existe/prices").status_code == 404
 
 
+def test_a_scan_that_repeated_the_numbers_is_fixed_by_reprocessing_without_changing_the_copies(settings, run):
+    con = db.connect(settings.db_path)
+    with con:  # o scan com defeito deu o mesmo número às três cartas
+        con.execute("UPDATE collection SET scan_uid = '09'")
+    before = {r["card_id"]: r["id"] for r in con.execute("SELECT * FROM collection WHERE run_id = ?", (run,))}
+    # o scan novo, com os números certos e as cartas em outra ordem: cada cópia continua a mesma (uma negociação
+    # aponta para ela), pela carta e pelo momento do vídeo
+    register(con, run, scan_with([card(9, 3.0, card_id="crd_2"), card(1, 1.0), card(3, 5.0)]))
+    after = {r["card_id"]: (r["id"], r["scan_uid"]) for r in con.execute("SELECT * FROM collection WHERE run_id = ?", (run,))}
+    assert after == {"crd_1": (before["crd_1"], "01"), "crd_2": (before["crd_2"], "09"), "crd_3": (before["crd_3"], "03")}
+
+
+def test_the_language_of_a_binder_card_counts_both_images():
+    from cardline.scan import _lang_of
+
+    frame = lambda card, inliers, langs=None: {"matches": [{"card": card, "inliers": inliers, **({"langs": langs} if langs else {})}]}  # noqa: E731
+    lang = {0: "en", 1: "pt"}.get
+    assert _lang_of([frame(0, 30), frame(1, 20), frame(1, 15)], lang) == "pt"  # abertura: 35 a 30
+    assert _lang_of([frame(0, 30, {"en": 30, "pt": 28}), frame(1, 25, {"pt": 25, "en": 10})], lang) == "pt"  # 53 a 40
+
+
 def test_old_copies_are_linked_to_the_scan_so_removals_stick(settings, run):
     con = db.connect(settings.db_path)
     with con:
