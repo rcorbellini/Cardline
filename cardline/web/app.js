@@ -96,6 +96,17 @@ function renderBrand() {
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBrand);  // o tema automático mudou no aparelho
 
+// a barra de baixo do celular: rolando para baixo, a ação principal se recolhe; rolando para cima, ela volta
+(function dockScroll() {
+  let last = scrollY;
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (Math.abs(y - last) < 8) return;
+    $('#dock').classList.toggle('min', y > last && y > 80);
+    last = y;
+  }, {passive: true});
+})();
+
 // o fundo vivo do estilo vidro (#bgfx): as manchas de cor se deslocam com a rolagem (numa onda, para nunca saírem da
 // tela), com o mouse e com a inclinação do celular; o CSS multiplica pela profundidade de cada uma
 (function bgfx() {
@@ -190,6 +201,7 @@ function renderStats() {
   const n = S.runsAll.filter(active).length + S.jobs.filter(active).length;
   $('#active-badge').hidden = !n;
   $('#active-badge').textContent = n ? `${n} rodando` : '';
+  $('#dock-active-badge').hidden = !n;
 }
 
 // ---- coleção ----
@@ -3033,6 +3045,7 @@ function openAccount() {
         <input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}></label>
       <p class="error" id="profile-error" hidden></p></section>
     ${prefsSection()}
+    ${S.me.admin ? '<section class="adminlink"><h3>Administração</h3><a class="btn ghost" href="#/admin" data-close>Abrir o painel Admin e os sets</a></section>' : ''}
     ${others.length ? `<section><h3>Compartilhados com você</h3><div class="viewlist">
       ${others.map(o => `<a class="viewitem" href="/@${esc(o.handle)}">${avatar(o, 'small')}
         <span><b>${esc(userName(o))}</b><small class="muted">@${esc(o.handle)} · só visualização</small></span></a>`).join('')}
@@ -3199,6 +3212,7 @@ function renderTradeBadge() {
   const n = waitingMe();
   $('#trade-badge').hidden = !n;
   $('#trade-badge').textContent = n || '';
+  $('#dock-trade-badge').hidden = !n;
   const box = $('#viewbanner .vbtrade');
   if (!box) return;
   const t = S.viewAs && openTradeWith(S.viewAs.id);
@@ -3458,12 +3472,13 @@ async function route() {
   if (!RO()) ytSync();
   if (view === 'resumo') { refreshSocialStats(1800); pollTasks(); loadHistory(); }
   if (view === 'resumo' || view === 'colecao') loadSealed();
-  document.querySelectorAll('nav.tabs a').forEach(a => {
+  document.querySelectorAll('nav.tabs a, .docktabs a').forEach(a => {
     const on = a.dataset.tab === view || (a.dataset.tab === 'pipelines' && ['run', 'job', 'nova'].includes(view))
       || (a.dataset.tab === 'admin' && view === 'sets')
       || (a.dataset.tab === 'negociacoes' && ['trades', 'trade'].includes(view));
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     const nav = a.parentElement, r = a.getBoundingClientRect(), box = nav.getBoundingClientRect();
+    if (nav.classList.contains('docktabs')) return;
     if (on && (r.left < box.left || r.right > box.right)) nav.scrollLeft += r.left - box.left - 16;  // no celular as abas rolam de lado: a ativa fica à vista
   });
   const m = location.hash.match(/^#\/pipelines\/(\d+)/);

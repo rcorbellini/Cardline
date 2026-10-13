@@ -907,3 +907,40 @@ nav.tabs a { white-space: nowrap; flex: none; }
 }
 .notesask.on { background: color-mix(in srgb, var(--up) 14%, var(--panel)); }
 .notesask .pushacts { display: flex; gap: 12px; flex: none; }
+/* a barra de navegação de baixo, só no celular: a ação principal (nova pipeline) numa cápsula em cima e as quatro abas
+   embaixo, com ícone e nome. As abas e o "+ Nova" do topo somem; o Admin fica no menu da foto. Rolando para baixo, a
+   ação se recolhe (.min) e a barra fica só com as abas. */
+.dock { display: none; }
+.adminlink .btn { width: 100%; }
+@media (min-width: 561px) { .adminlink { display: none; } }
+@media (max-width: 560px) {
+  header.top > nav.tabs, header.top .newbtn { display: none !important; }
+  #app { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .dock {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; position: fixed; z-index: 20;
+    left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 8px; border-radius: 32px;
+    background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    transition: padding .25s ease, gap .25s ease;
+  }
+  .dockaction {
+    display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; overflow: hidden;
+    background: var(--accent); color: var(--accent-ink); font: 650 15px/1 system-ui, sans-serif; text-decoration: none;
+    max-height: 40px; transition: max-height .25s ease, opacity .2s ease, margin .25s ease;
+  }
+  .dockaction svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .docktabs { display: flex; width: 100%; }
+  .docktabs a {
+    flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 8px 2px 7px; border-radius: 24px; color: var(--muted); text-decoration: none; font: 600 11px/1.1 system-ui, sans-serif;
+  }
+  .docktabs a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .docktabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .docktabs a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+  .docktabs .dot {
+    position: absolute; top: 6px; left: calc(50% + 9px); width: 9px; height: 9px; border-radius: 50%; background: var(--info);
+    box-shadow: 0 0 0 2px var(--panel);
+  }
+  .dock.min { gap: 0; }
+  .dock.min .dockaction { max-height: 0; opacity: 0; pointer-events: none; }
+}
