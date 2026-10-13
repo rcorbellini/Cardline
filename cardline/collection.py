@@ -43,15 +43,12 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
             if uid in out:
                 continue
             row = by_uid.get(uid)
-            if row is not None and (row["id"] in kept or row["card_id"] != c["card_id"]):
+            if row is None or row["id"] in kept or row["card_id"] != c["card_id"]:
                 # a mesma carta no mesmo momento do vídeo é a mesma cópia (as de antes do scan_uid e as de um scan
-                # com números trocados); senão, a cópia deste número, que a pipeline corrigiu para outra carta
+                # com outros números); senão, a cópia deste número, que a pipeline corrigiu para outra carta
                 same = next((r for r in rows if r["id"] not in kept and r["card_id"] == c["card_id"]
                              and r["video_time"] == c["t"]), None)
-                row = same or (row if row["id"] not in kept else None)
-            elif row is None:
-                row = next((r for r in rows if r["id"] not in kept and (not r["scan_uid"] or seen[r["scan_uid"]] > 1)
-                            and r["card_id"] == c["card_id"] and r["video_time"] == c["t"]), None)
+                row = same or (row if row is not None and row["id"] not in kept else None)
             place = (c["pack"], c["slot"], c["t"], uid)
             if row is None:
                 con.execute(
