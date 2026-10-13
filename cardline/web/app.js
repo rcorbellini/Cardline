@@ -79,23 +79,42 @@ function img(c, large, lang) {
   return `<img loading="lazy" src="${esc(src)}" alt="${esc(cardName(c, lang))}${c.version ? ' - ' + esc(c.version) : ''}"${fb}>`;
 }
 
-// ---- tema e moeda ----
+// ---- tema e moeda: quem entrou escolhe no menu da foto (Preferências); quem visita sem conta, no topo ----
 const applyTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
 applyTheme(store.get('theme', null));
+const setTheme = t => { applyTheme(t); store.set('theme', t); };  // null: o do sistema
 $('#theme').onclick = () => {
   const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const next = cur === 'dark' ? 'light' : 'dark';
-  applyTheme(next); store.set('theme', next);
+  setTheme(cur === 'dark' ? 'light' : 'dark');
 };
+function setCurrency(cur) { S.cur = cur; store.set('currency', cur); renderAll(); }
 function renderCurrency() {
   const curs = Object.keys(S.meta.rates);
   $('#currency').hidden = curs.length < 2;
   $('#currency').innerHTML = curs.map(c => `<button data-cur="${c}" aria-pressed="${c === S.cur}">${sym(c)}</button>`).join('');
 }
 $('#currency').onclick = e => {
-  const b = e.target.closest('[data-cur]'); if (!b) return;
-  S.cur = b.dataset.cur; store.set('currency', S.cur); renderAll();
+  const b = e.target.closest('[data-cur]'); if (b) setCurrency(b.dataset.cur);
 };
+function prefsSection() {  // a moeda e o tema, no menu da foto: valem neste aparelho
+  const curs = Object.keys(S.meta.rates), theme = store.get('theme', null);
+  const curName = { USD: 'US$ (dólar)', BRL: 'R$ (real)' };
+  return `<section><h3>Preferências</h3>
+    ${curs.length > 1 ? `<div class="prefrow"><span><b>Moeda</b><small class="muted">os valores, pela cotação do dia</small></span>
+      <span class="seg" role="group" aria-label="Moeda">${curs.map(c => `<button type="button" data-pref-cur="${c}" aria-pressed="${c === S.cur}">${curName[c] || sym(c)}</button>`).join('')}</span></div>` : ''}
+    <div class="prefrow"><span><b>Tema</b><small class="muted">automático segue o do aparelho</small></span>
+      <span class="seg" role="group" aria-label="Tema">${[[null, 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, label]) =>
+        `<button type="button" data-pref-theme="${k || ''}" aria-pressed="${(theme || '') === (k || '')}">${label}</button>`).join('')}</span></div>
+  </section>`;
+}
+document.addEventListener('click', ev => {  // as escolhas do menu da foto
+  const cur = ev.target.closest('[data-pref-cur]'), theme = ev.target.closest('[data-pref-theme]');
+  if (!cur && !theme) return;
+  if (cur) setCurrency(cur.dataset.prefCur);
+  if (theme) setTheme(theme.dataset.prefTheme || null);
+  const box = ev.target.closest('section');
+  box.outerHTML = prefsSection();
+});
 
 // ---- dados da coleção ----
 let entries = [];
@@ -386,6 +405,9 @@ function addCards() {
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Adicionar carta</h2>
       <p class="muted">Uma carta que veio de fora de um vídeo (compra avulsa, troca…). Ela entra com o preço de mercado de hoje.</p>
+      <p class="addvideo">Quer usar um vídeo para adicionar várias de uma vez? <a href="#/nova?jogo=${game}&tipo=cadastro"
+        data-close>Tente pela pipeline de cadastro</a>: filme as cartas, uma por vez ou as páginas de um fichário, e o
+        cardline reconhece e registra todas.</p>
       <div id="add-search"></div>
       <div id="add-chosen" hidden></div>
       <p class="error" id="add-error" hidden></p>
@@ -1398,6 +1420,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   syncNewQuota();
   syncPaidNote();
   syncNarrationOption();
+  syncUrl();
 }
 document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', applyKind));
 const partnersRequired = () => !!S.quota?.limits;  // plano grátis: a abertura só sai com o vídeo liberado para os parceiros
@@ -2789,6 +2812,7 @@ function avatar(u, cls = '') {  // a foto da conta do Google, ou a inicial
 function applyAccount() {
   const u = S.me?.user, v = S.viewAs;
   document.body.classList.toggle('readonly', RO());
+  document.body.classList.toggle('signedin', !!u);  // a moeda e o tema saem do topo e vão para o menu da foto
   document.body.classList.toggle('admin', !!S.me?.admin && !RO());
   const btn = $('#account');
   btn.hidden = !u;
@@ -2907,6 +2931,7 @@ function openAccount() {
       <label class="switchrow"><span><b>Perfil público</b><small id="public-label"></small></span>
         <input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}></label>
       <p class="error" id="profile-error" hidden></p></section>
+    ${prefsSection()}
     ${others.length ? `<section><h3>Compartilhados com você</h3><div class="viewlist">
       ${others.map(o => `<a class="viewitem" href="/@${esc(o.handle)}">${avatar(o, 'small')}
         <span><b>${esc(userName(o))}</b><small class="muted">@${esc(o.handle)} · só visualização</small></span></a>`).join('')}
@@ -3259,6 +3284,10 @@ function applyUrl() {
     if (!card && openEntry && $('#dlg').open) $('#dlg').close();
   }
   if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
+  if (view === 'nova') {  // "+ Adicionar carta" manda para a nova pipeline já no cadastro
+    const radio = document.querySelector(`input[name="kind"][value="${['cadastro', 'lacrados'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura'}"]`);
+    if (radio && !radio.checked) radio.checked = true;
+  }
 }
 function syncUrl() {  // escreve no endereço o que está na tela, sem criar um passo a mais no "voltar"
   if (!S.meta || S.loggedOut) return;
@@ -3282,6 +3311,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
     if (openEntry.lang) p.set('idioma', openEntry.lang);
   }
   if (view === 'pipelines' && runKind !== 'todas') p.set('tipo', runKind);
+  if (view === 'nova' && newKind() !== 'abertura') p.set('tipo', newKind());
   const q = p.toString(), hash = path + (q ? `?${q}` : '');
   if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);
 }

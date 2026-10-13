@@ -880,3 +880,15 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .noteslist li.unread .notetext { font-weight: 600; }
 .noteslist .noteicon { color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
 .noteslist small { display: block; margin-top: 2px; }
+.signedin #currency, .signedin #theme { display: none !important; }
+.prefrow { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; padding: 6px 0; }
+.prefrow > span:first-child { display: grid; min-width: 0; }
+.prefrow .seg button { height: 32px; font-size: 13px; padding: 0 10px; }
+.addvideo { font-size: 13px; background: var(--panel-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; }
+@media (max-width: 560px) {  /* no celular, a marca, o "+ Nova", o sino e a foto cabem numa linha */
+  .signedin .brand { flex-wrap: wrap; gap: 8px; }
+  .signedin .brand > div:not(.seg) { min-width: 0; flex: 1 1 0; }
+  .signedin .brand p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .signedin .brand .spacer { display: none; }
+  .signedin .newbtn .wide { display: none; }
+}

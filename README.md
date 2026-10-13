@@ -70,8 +70,9 @@ A página fica em `cardline/web/` (HTML, CSS e JavaScript puros, sem build) e é
 uma por vez, cada uma num processo próprio.
 
 A página tem as abas **Coleção** (onde ela abre), **Negociações**, **Estatísticas**, **Pipelines** e, para o administrador,
-**Admin** (com os **Sets** dentro). No topo ficam sempre o
-seletor US$/R$ (pela cotação do dia), o tema claro/escuro, o botão **+ Nova pipeline** e a sua conta (veja
+**Admin** (com os **Sets** dentro). No topo ficam o seletor do jogo, o botão **+ Nova pipeline**, o sino dos
+avisos e a sua foto. A moeda (US$ ou R$, pela cotação do dia) e o tema (automático, claro ou escuro) ficam no menu
+da foto, em **Preferências**, e valem neste aparelho. Quem visita um perfil sem entrar tem os dois no topo (veja
 [Contas](#contas-entrar-com-o-google-e-compartilhar)). As capturas abaixo são do booster de exemplo.
 
 O endereço acompanha a navegação, então dá para mandar o link de onde você está. Ele guarda a aba, o jogo, a sub-aba
@@ -97,7 +98,9 @@ de cada cópia no dia em que você pegou (abertura, cadastro, troca ou adicionad
 A coleção é editável pelo dono:
 
 - **+ Adicionar carta** (ao lado do total) busca no catálogo do jogo por nome ou número e adiciona cópias avulsas
-  (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje.
+  (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje. Para
+  muitas cartas, o link **Tente pela pipeline de cadastro** abre a nova pipeline já no cadastro de coleção
+  (`#/nova?tipo=cadastro`).
 - No detalhe da carta, **+ Mais uma cópia** repete a carta, e cada cópia tem **Editar** (foil ou não, idioma, ou
   trocar por outra carta) e **Remover**.
 - Corrigir ou remover uma cópia de pipeline muda só a coleção: a pipeline e o vídeo continuam como foram
