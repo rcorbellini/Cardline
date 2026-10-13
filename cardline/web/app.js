@@ -1267,10 +1267,48 @@ function ovVars(colors) {  // as mesmas contas do overlay (Theme, em overlay.py)
   const muted = isDefaultColors(c) ? '#B2BCD6' : mixHex(c.text, c.panel, 0.3);
   return `--ovp:${c.panel};--ova:${c.accent};--ovt:${c.text};--ovm:${muted};--ovy:${light ? mixHex('#F5C542', '#000000', 0.35) : '#F5C542'}`;
 }
+// o seletor: uma das três cores por vez, com o quadrado de saturação e brilho, a barra do matiz, o código, o conta-gotas
+// (onde o navegador tem), sugestões, combinações prontas e o contraste com o fundo (para o texto do vídeo ser legível)
+const OV_SWATCHES = {
+  panel: ['#0C1126', '#111827', '#1E1B4B', '#0F2C6B', '#071E2E', '#0B241C', '#2A0A12', '#1A0F0A', '#F4F1EA', '#FFFFFF'],
+  accent: ['#F2C14E', '#FFCC00', '#F97316', '#E8452C', '#FF5C7A', '#E14BD8', '#8B5CF6', '#3B6CF6', '#38BDF8', '#4CC38A'],
+  text: ['#FFFFFF', '#F5F5F4', '#FFF7E0', '#E8F6FF', '#CBD5E1', '#94A3B8', '#1A1A1A', '#0C1126'],
+};
+const OV_THEMES = [['Padrão', '#0C1126', '#F2C14E', '#FFFFFF'], ['Lorcana', '#1E1B4B', '#B98CFF', '#FFFFFF'],
+  ['Magic', '#1A0F0A', '#F59E0B', '#FFF7E0'], ['Pokémon', '#0F2C6B', '#FFCC00', '#FFFFFF'],
+  ['Esmeralda', '#0B241C', '#4CC38A', '#F2FFF8'], ['Rubi', '#2A0A12', '#FF5C7A', '#FFFFFF'],
+  ['Oceano', '#071E2E', '#38BDF8', '#E8F6FF'], ['Claro', '#F4F1EA', '#B8860B', '#1A1A1A']];
+const hexHsv = h => {
+  const [r, g, b] = hexRgb(h).map(v => v / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  const hue = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hue * 60, mx ? d / mx : 0, mx];
+};
+const hsvHex = (h, s, v) => '#' + [5, 3, 1].map(n => {
+  const k = (n + h / 60) % 6;
+  return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, '0');
+}).join('').toUpperCase();
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const normHex = t => {
+  t = t.trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(t)) t = [...t].map(ch => ch + ch).join('');
+  return /^[0-9a-f]{6}$/i.test(t) ? '#' + t.toUpperCase() : null;
+};
 function colorsHtml(colors) {
   const c = ovColors(colors), slots = ['#AEB7C2', '#AEB7C2', '#4CC38A', '#AEB7C2', '#E39350', '#AEB7C2', '#8EC5FF'];
-  return `<span class="swatches" role="group" aria-label="Cores do overlay">${Object.keys(OV_DEFAULT).map(k =>
-      `<label class="swatch"><input type="color" data-ovcolor="${k}" value="${c[k].toLowerCase()}">${OV_LABELS[k]}</label>`).join('')}</span>
+  return `<div class="cpick">
+      <div class="cpslots" role="radiogroup" aria-label="Qual cor mudar">${Object.keys(OV_DEFAULT).map(k =>
+        `<button type="button" class="cpslot" role="radio" data-slot="${k}"><i></i><span><b>${OV_LABELS[k]}</b><small></small></span></button>`).join('')}</div>
+      <div class="cpsv" tabindex="0" role="slider" aria-label="Saturação e brilho (setas do teclado)"><i class="cpknob"></i></div>
+      <input type="range" class="cphue" min="0" max="359" step="1" aria-label="Matiz">
+      <div class="cprow"><label class="cphex"><span aria-hidden="true">#</span><input type="text" maxlength="7" spellcheck="false"
+          autocomplete="off" aria-label="Código da cor"></label>
+        ${'EyeDropper' in window ? '<button type="button" class="btn ghost small cpdrop" title="Pegar uma cor de qualquer lugar da tela">Conta-gotas</button>' : ''}</div>
+      <p class="cpcontrast" aria-live="polite"></p>
+      <div class="cpgroup"><small>Sugestões</small><div class="cpswatches"></div></div>
+      <div class="cpgroup"><small>Combinações prontas</small><div class="cpthemes">${OV_THEMES.map(([name, ...t]) =>
+        `<button type="button" class="cptheme" data-theme="${t.join(',')}">${t.map(x => `<i style="background:${x}"></i>`).join('')}${esc(name)}</button>`).join('')}</div></div>
+      ${Object.keys(OV_DEFAULT).map(k => `<input type="hidden" data-ovcolor="${k}" value="${c[k]}">`).join('')}
+    </div>
     <div class="ovpreview" aria-hidden="true" style="${ovVars(c)}">
       <div class="ovhud"><span class="ovl"><b>BOOSTER</b><small>7/12 cartas</small></span><b class="ovtotal">${sym(S.cur)} 48,90</b>
         <span class="ovslots">${slots.map(x => `<i style="--c:${x}"></i>`).join('')}${'<i></i>'.repeat(5)}</span></div>
@@ -1281,7 +1319,65 @@ function colorsHtml(colors) {
 const readColors = box => Object.fromEntries([...box.querySelectorAll('[data-ovcolor]')].map(i => [i.dataset.ovcolor, i.value.toUpperCase()]));
 function setColors(box, colors) {
   box.innerHTML = colorsHtml(colors);
-  box.oninput = ev => { if (ev.target.matches('[data-ovcolor]')) box.querySelector('.ovpreview').style.cssText = ovVars(readColors(box)); };
+  const q = s => box.querySelector(s), sv = q('.cpsv'), hue = q('.cphue'), hex = q('.cphex input');
+  let slot = 'panel', hsv;  // o matiz fica guardado aqui: num cinza, o código da cor não diz qual era
+  const value = k => q(`[data-ovcolor="${k}"]`).value;
+  const paint = (typing = false) => {
+    const now = value(slot), c = readColors(box);
+    q('.cpick').style.setProperty('--h', hsv[0]);
+    q('.cpknob').style.cssText = `left:${hsv[1] * 100}%;top:${(1 - hsv[2]) * 100}%;background:${now}`;
+    hue.value = Math.round(hsv[0]);
+    if (!typing) hex.value = now.slice(1);
+    box.querySelectorAll('.cpslot').forEach(b => {
+      b.setAttribute('aria-checked', b.dataset.slot === slot);
+      b.querySelector('i').style.background = c[b.dataset.slot];
+      b.querySelector('small').textContent = c[b.dataset.slot];
+    });
+    q('.cpswatches').innerHTML = OV_SWATCHES[slot].map(x => `<button type="button" class="cpswatch" style="--c:${x}" data-hex="${x}"
+      aria-label="${x}" aria-pressed="${x === now}"></button>`).join('');
+    box.querySelectorAll('.cptheme').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === Object.values(c).join(',')));
+    const rate = r => `<b class="cp-${r >= 4.5 ? 'ok' : r >= 3 ? 'warn' : 'bad'}">${r.toFixed(1).replace('.', ',')}:1 ${
+      r >= 4.5 ? '✓' : r >= 3 ? '· dá para ler' : '· pouco contraste'}</b>`;  // 4,5:1 é o mínimo do WCAG para texto
+    const t = contrast(c.text, c.panel), a = contrast(c.accent, c.panel);
+    q('.cpcontrast').classList.toggle('cp-bad', t < 3);
+    q('.cpcontrast').innerHTML = `Contraste com o fundo: texto ${rate(t)} · destaque ${rate(a)}${t < 3
+      ? '<br>O texto do vídeo vai ficar difícil de ler: aumente a diferença entre ele e o fundo.' : ''}`;
+    q('.ovpreview').style.cssText = ovVars(c);
+  };
+  const set = (color, typing) => { q(`[data-ovcolor="${slot}"]`).value = color; paint(typing); };
+  const pick = k => { slot = k; hsv = hexHsv(value(k)); paint(); };
+  const fromHsv = () => set(hsvHex(...hsv));
+  const fromHex = color => { const h = hexHsv(color); hsv = h[1] ? h : [hsv[0], h[1], h[2]]; set(color); };
+  box.querySelectorAll('.cpslot').forEach(b => b.onclick = () => pick(b.dataset.slot));
+  const drag = ev => {
+    const r = sv.getBoundingClientRect(), k = v => Math.min(1, Math.max(0, v));
+    hsv = [hsv[0], k((ev.clientX - r.left) / r.width), 1 - k((ev.clientY - r.top) / r.height)];
+    fromHsv();
+  };
+  sv.onpointerdown = ev => { sv.setPointerCapture(ev.pointerId); drag(ev); };
+  sv.onpointermove = ev => { if (sv.hasPointerCapture(ev.pointerId)) drag(ev); };
+  sv.onkeydown = ev => {
+    const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, 0.02], ArrowDown: [0, -0.02] }[ev.key];
+    if (!d) return;
+    ev.preventDefault();
+    hsv = [hsv[0], Math.min(1, Math.max(0, hsv[1] + d[0])), Math.min(1, Math.max(0, hsv[2] + d[1]))];
+    fromHsv();
+  };
+  hue.oninput = () => { hsv = [+hue.value, hsv[1], hsv[2]]; fromHsv(); };
+  hex.oninput = () => { const color = normHex(hex.value); if (color) { const h = hexHsv(color); hsv = h[1] ? h : [hsv[0], h[1], h[2]]; set(color, true); } };
+  hex.onblur = () => paint();
+  box.onclick = async ev => {
+    const sw = ev.target.closest('.cpswatch'), th = ev.target.closest('.cptheme');
+    if (sw) fromHex(sw.dataset.hex);
+    if (th) {
+      th.dataset.theme.split(',').forEach((x, i) => { q(`[data-ovcolor="${Object.keys(OV_DEFAULT)[i]}"]`).value = x; });
+      pick(slot);
+    }
+    if (ev.target.closest('.cpdrop')) {
+      try { const x = normHex((await new EyeDropper().open()).sRGBHex); if (x) fromHex(x); } catch {}  // Esc cancela
+    }
+  };
+  pick(slot);
 }
 const colorsParam = colors => isDefaultColors(colors) ? null : Object.values(ovColors(colors)).join(',');
 // na pipeline: muda as cores e deixa o vídeo para reprocessar

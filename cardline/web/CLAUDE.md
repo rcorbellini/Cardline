@@ -65,6 +65,9 @@ Os testes não rodam o JavaScript da página.
   numa função própria, chamada de `applyKind()` e do `change` da chave.
 - `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa
   desligada.
+- As cores do overlay usam `setColors(caixa, cores)` e `readColors(caixa)`, no formulário e no diálogo da pipeline: o
+  seletor muda uma cor por vez (quadrado de saturação e brilho, matiz, código, conta-gotas onde o navegador tem),
+  com sugestões, combinações prontas (`OV_THEMES`) e o contraste com o fundo. Os valores ficam nos `[data-ovcolor]`.
 - O envio vai em partes (`uploadVideo`, 32 MB cada, por causa do limite do Cloudflare) e depois faz o
   `POST /api/runs?…`. As opções vão na query string, e as cores vão como `colors=#RRGGBB,#RRGGBB,#RRGGBB`.
 
