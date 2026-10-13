@@ -48,6 +48,18 @@ from .video import probe
 WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
 UPLOAD_CHUNK = 32 * 1024 * 1024
+ASSETS = ("app.css", "app.js")  # os arquivos da página, que ganham a versão no endereço
+
+
+def page_html(path: Path) -> str:
+    """O HTML da página com a versão do app.css e do app.js no endereço (`/app.css?v=…`). O Cloudflare manda o
+    navegador guardar CSS e JS por horas, mesmo com `no-cache`: sem a versão, o celular juntava a página nova com o
+    CSS velho. Com ela, cada publicação é um endereço novo."""
+    text = path.read_text()
+    for name in ASSETS:
+        version = hashlib.md5((WEB / name).read_bytes()).hexdigest()[:10]
+        text = re.sub(rf'(href|src)="/?{re.escape(name)}"', rf'\1="/{name}?v={version}"', text)
+    return text
 
 
 class Runner:
@@ -2438,24 +2450,24 @@ def create_app(settings: Settings) -> FastAPI:
         if user is not None and user.handle:
             query = request.url.query
             return RedirectResponse(f"/@{user.handle}" + (f"?{query}" if query else ""), 302)
-        return FileResponse(WEB / "index.html")
+        return HTMLResponse(page_html(WEB / "index.html"), headers={"Cache-Control": "private, no-cache"})
 
     @app.get("/termos")
     def terms_page():
         """O termo de uso dos vídeos pelos perfis parceiros: a página aberta a todos e o popup da chave usam o mesmo
         arquivo."""
-        return FileResponse(plans.TERMS, headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(page_html(plans.TERMS), headers={"Cache-Control": "no-cache"})
 
     @app.get("/privacidade")
     def privacy_page():
         """A política de privacidade, aberta a todos (o Google e a Meta pedem o endereço dela)."""
-        return FileResponse(WEB / "privacidade.html", headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(page_html(WEB / "privacidade.html"), headers={"Cache-Control": "no-cache"})
 
     @app.get("/@{handle}")
     def profile_page(handle: str):
         """O endereço do perfil abre a mesma página, já dizendo de quem é (o "@" pode chegar como %40, e a página não
         pode confundir o perfil de alguém com a coleção de quem abriu)."""
-        page = (WEB / "index.html").read_text().replace(
+        page = page_html(WEB / "index.html").replace(
             "<body>", f'<body data-profile="{html.escape(handle.strip().lstrip("@"), quote=True)}">', 1)
         return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 

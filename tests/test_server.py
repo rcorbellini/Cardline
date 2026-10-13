@@ -116,6 +116,20 @@ def test_private_files_never_go_to_a_shared_cache(client, tmp_path):
     assert client.get("/app.js").headers["cache-control"] == "no-cache"
 
 
+def test_each_page_asks_for_the_current_css_and_js(client):
+    """O Cloudflare deixa o navegador guardar CSS e JS por horas: a página pede pela versão, que muda com o arquivo."""
+    import hashlib
+
+    from cardline.server import WEB
+
+    for name, paths in (("app.css", ("/", "/@alguem", "/termos", "/privacidade")), ("app.js", ("/", "/@alguem"))):
+        version = hashlib.md5((WEB / name).read_bytes()).hexdigest()[:10]
+        for path in paths:
+            page = client.get(path).text
+            assert f"/{name}?v={version}" in page and f'"{name}"' not in page, (path, name)
+        assert client.get(f"/{name}?v={version}").status_code == 200
+
+
 def test_cloudflare_visitors_go_to_https_on_the_bare_domain(client):
     def via_cloudflare(url, scheme, host):
         return client.get(url, headers={"cf-visitor": f'{{"scheme":"{scheme}"}}', "host": host}, follow_redirects=False)

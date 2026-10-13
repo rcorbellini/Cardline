@@ -44,7 +44,7 @@ header.top { padding: 24px 0 0; }
 .brandicon { display: block; flex: none; line-height: 0; }
 .brandicon img { height: 46px; width: auto; display: block; }
 .brand h1.brandword { line-height: 0; }
-.brandword img { height: 25px; width: auto; display: block; margin-bottom: 3px; }
+.brandword img { height: 25px; width: auto; max-width: 100%; object-fit: contain; object-position: left; display: block; margin-bottom: 3px; }
 .loginicon { width: 84px; height: 84px; display: block; margin: 0 auto 6px; }
 .brand p { margin: 0; color: var(--muted); font-size: 13px; }
 .brand .spacer { flex: 1; }
