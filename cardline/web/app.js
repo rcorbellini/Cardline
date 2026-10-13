@@ -1507,7 +1507,7 @@ async function showTerms() {
       <a class="btn ghost" href="/termos" target="_blank" rel="noopener">Abrir em outra aba</a></div></div>`;
   $('#dlg').className = 'dlg termsbox';
   $('#dlg').showModal();
-  $('#dlg').scrollTop = 0;
+  $('#dlgbody').scrollTop = 0;
 }
 document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')) { ev.preventDefault(); showTerms(); } });
 function pickFile(f) {

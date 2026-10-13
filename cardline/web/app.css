@@ -944,3 +944,9 @@ nav.tabs a { white-space: nowrap; flex: none; }
   .dock.min { gap: 0; }
   .dock.min .dockaction { max-height: 0; opacity: 0; pointer-events: none; }
 }
+
+/* o diálogo rola por dentro (#dlgbody) e o ✕ fica preso no canto dele, à vista mesmo depois de rolar */
+dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+#dlgbody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#dlg .editcard, #dlg .terms { position: static; }
+#dlg .close { position: absolute; top: 12px; right: 12px; z-index: 3; }

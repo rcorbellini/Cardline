@@ -144,6 +144,7 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [ty
 }
 /* o reflexo de luz na curva de cima, por baixo do texto */
 .btn, .iconbtn, .chip, .filtertoggle, .dockaction { position: relative; isolation: isolate; }
+.iconbtn.close { position: absolute; }  /* o ✕ dos diálogos continua preso no canto */
 .btn::before, .iconbtn::before, .chip::before, .filtertoggle::before, .dockaction::before {
   content: ""; position: absolute; z-index: -1; left: 5%; right: 5%; top: 1.5px; height: 55%; pointer-events: none;
   border-radius: 999px; background: linear-gradient(180deg, var(--spec), rgb(255 255 255 / 0));
