@@ -226,6 +226,18 @@ input, select {
 .meta .name { font-weight: 650; line-height: 1.2; }
 .meta .ver { color: var(--muted); font-size: 13px; line-height: 1.2; }
 .meta .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; }
+/* na grade, o nome, a raridade e o preço ficam sobre a parte de baixo da carta, num degradê escuro que deixa o texto
+   legível em qualquer arte (o fundo fica mais opaco onde está o texto) */
+.tile .meta {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 10px 10px; gap: 1px; color: #fff;
+  background: linear-gradient(to bottom, rgb(8 10 20 / 0), rgb(8 10 20 / .9) 30px, rgb(8 10 20 / .96));
+  text-shadow: 0 1px 2px rgb(0 0 0 / .6);
+}
+.tile .meta .name, .tile .meta .ver { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .meta .ver { color: rgb(255 255 255 / .78); font-size: 12px; }
+.tile .meta .row { padding-top: 6px; }
+.tile .meta .rar { color: rgb(255 255 255 / .82); }
+.tile .meta .price { color: #fff; }
 .rar { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rar i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
 .price { font-weight: 750; white-space: nowrap; }
