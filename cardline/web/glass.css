@@ -180,23 +180,24 @@ nav.tabs a { border: 0; margin: 0; border-radius: 999px; padding: 10px 16px; }
 nav.tabs a[aria-current="page"] { color: var(--text); background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow); }
 @media (max-width: 560px) { nav.tabs a { padding: 10px 13px; } }
 
-/* a barra de filtros que gruda no topo: ocupa a largura toda e some aos poucos nas bordas de cima e de baixo */
+/* o vidro das barras que ficam por cima da página (a de filtros, que gruda no topo, e a de baixo do celular): o
+   fundo da página bem transparente, com o desfoque das superfícies */
+:root { --bar: color-mix(in srgb, var(--bg) 35%, transparent); }
+
+/* a barra de filtros que gruda no topo: colada em cima (passa por baixo da barra de status do iPhone, quando há),
+   ocupa a largura toda e some aos poucos só embaixo */
 .filters {
   margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 35%, transparent) 70%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 10px), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 10px), transparent);
+  padding-top: calc(14px + env(safe-area-inset-top)); background: var(--bar);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
 }
-
-/* o fundo da barra de baixo: opaco o bastante para as cartas que passam por trás não competirem com os nomes das abas */
-:root { --dock-bg: rgb(248 248 253 / .8); }
-:root[data-theme="dark"] { --dock-bg: rgb(16 22 44 / .82); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dock-bg: rgb(16 22 44 / .82); } }
 
 /* ---- a barra de baixo do celular: uma bandeja de vidro, com a ação e a aba atual em lentes ---- */
 @media (max-width: 560px) {
   .dock {
-    background: var(--glass), var(--dock-bg); border-color: transparent;
+    background: var(--bar); border-color: transparent;
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
     box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 12px 36px rgb(20 20 60 / .22);
   }
   .docktabs a[aria-current="page"] { color: var(--text); background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow); }
