@@ -48,7 +48,7 @@ from .video import probe
 WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
 UPLOAD_CHUNK = 32 * 1024 * 1024
-ASSETS = ("app.css", "app.js")  # os arquivos da página, que ganham a versão no endereço
+ASSETS = ("app.css", "glass.css", "app.js")  # os arquivos da página, que ganham a versão no endereço
 
 
 def page_html(path: Path) -> str:

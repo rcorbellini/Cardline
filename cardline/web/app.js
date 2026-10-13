@@ -88,6 +88,7 @@ const applyTheme = t => {
 const shownTheme = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 function renderBrand() {
   const game = GAMES?.[S.game] ? S.game : 'lorcana', theme = shownTheme();
+  document.documentElement.dataset.game = game;  // o fundo do estilo vidro usa as cores do jogo
   for (const part of ['icon', 'word']) {
     const el = $(`#brand-${part}`), src = `/brand/${game}-${theme}-${part}.png`;
     if (el && el.getAttribute('src') !== src) el.src = src;

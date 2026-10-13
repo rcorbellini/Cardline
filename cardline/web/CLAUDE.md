@@ -70,6 +70,10 @@ Os testes não rodam o JavaScript da página.
 
 ## CSS e layout
 
+- **Estilo vidro (teste):** `glass.css`, carregado depois do `app.css`, refaz os tokens e as superfícies em vidro
+  translúcido sobre um fundo com as cores do jogo (`html[data-game]`). Para voltar ao estilo de antes, tire o
+  `<link>` do `index.html`. Superfície nova usa os tokens e já entra no vidro.
+
 - As cores são tokens em `:root` (`--bg`, `--panel`, `--text`, `--muted`, `--accent`, `--up`, `--down`...),
   redefinidos para o tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e
   `:root[data-theme="dark"]`. Use os tokens, nunca cor solta (a exceção é a prévia das cores do overlay, que imita

@@ -1,0 +1,94 @@
+/* Estilo "vidro líquido" (teste): painéis translúcidos e desfocados sobre um fundo com as cores do jogo na tela.
+   Fica num arquivo só, carregado depois do app.css: tirar o <link> do index.html volta ao estilo de antes.
+   O fundo usa as cores da marca de cada jogo (html[data-game], posto por renderBrand). */
+
+:root {
+  --g1: #3b6cf6; --g2: #e14bd8; --g3: #8b5cf6;  /* Lorcana: azul, rosa e violeta */
+  --bg: #eef0f6; --panel: rgb(255 255 255 / .58); --panel-2: rgb(255 255 255 / .42); --line: rgb(255 255 255 / .7);
+  --glass-hi: rgb(255 255 255 / .9); --glass-lo: rgb(255 255 255 / .25); --glass-edge: rgb(20 20 40 / .08);
+  --shadow: 0 1px 1px rgb(20 20 60 / .04), 0 10px 30px rgb(20 20 60 / .10);
+  --blob: .42; --radius: 20px;
+}
+:root[data-game="magic"] { --g1: #e8452c; --g2: #f59e0b; --g3: #b4235a; }
+:root[data-game="pokemon"] { --g1: #2b6ff0; --g2: #ffcc00; --g3: #22b8cf; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #070a16; --panel: rgb(28 36 66 / .5); --panel-2: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .13);
+    --glass-hi: rgb(255 255 255 / .18); --glass-lo: rgb(255 255 255 / .04); --glass-edge: rgb(0 0 0 / .3);
+    --shadow: 0 1px 1px rgb(0 0 0 / .3), 0 12px 32px rgb(0 0 0 / .35);
+    --blob: .38;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #070a16; --panel: rgb(28 36 66 / .5); --panel-2: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .13);
+  --glass-hi: rgb(255 255 255 / .18); --glass-lo: rgb(255 255 255 / .04); --glass-edge: rgb(0 0 0 / .3);
+  --shadow: 0 1px 1px rgb(0 0 0 / .3), 0 12px 32px rgb(0 0 0 / .35);
+  --blob: .38;
+}
+
+/* o fundo: manchas de cor fixas atrás de tudo, que o vidro desfoca */
+html { background: var(--bg); }
+body { background: transparent; }
+body::before {
+  content: ""; position: fixed; inset: -10vmax; z-index: -1; pointer-events: none; opacity: var(--blob);
+  background:
+    radial-gradient(40vmax 40vmax at 12% 8%, var(--g1), transparent 70%),
+    radial-gradient(36vmax 36vmax at 92% 22%, var(--g2), transparent 70%),
+    radial-gradient(44vmax 44vmax at 70% 92%, var(--g3), transparent 70%),
+    radial-gradient(30vmax 30vmax at 8% 78%, var(--g2), transparent 70%);
+  filter: blur(40px);
+}
+
+/* as superfícies de vidro: desfoque, brilho na borda de cima e sombra macia */
+.stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn.ghost, nav.tabs, .colorchips,
+input, select, .filters {
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+}
+.stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess {
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), 0 0 0 .5px var(--glass-edge), var(--shadow);
+}
+.panel, dialog.dlg { border-radius: 26px; }
+dialog.dlg { background: color-mix(in srgb, var(--bg) 35%, var(--panel)); }
+dialog.dlg::backdrop { background: rgb(5 8 20 / .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+/* a grade de cartas: translúcida, sem desfoque (centenas de cartas pesariam no celular) */
+.tile, .tilecell {
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-edge), var(--shadow);
+}
+
+/* controles em cápsula */
+.btn, .iconbtn, .seg, .chip, input, select { border-radius: 999px; }
+.iconbtn, .btn.ghost, .seg, input, select {
+  border-color: var(--line); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-edge);
+}
+input, select { padding: 0 14px; }
+.seg { padding: 3px; gap: 2px; background: var(--panel-2); }
+.seg button { background: transparent; border-radius: 999px; height: 30px; }
+.seg button[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 2px 8px color-mix(in srgb, var(--accent) 40%, transparent); }
+.btn:not(.ghost):not(.danger) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.avatarbtn { box-shadow: 0 0 0 1.5px var(--line), var(--shadow); }
+
+/* as abas viram uma cápsula de vidro, com a aba atual em destaque */
+nav.tabs {
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px; background: var(--panel-2);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-edge), var(--shadow);
+}
+nav.tabs a { border: 0; margin: 0; border-radius: 999px; padding: 10px 16px; }
+nav.tabs a[aria-current="page"] {
+  background: var(--panel); box-shadow: inset 0 1px 0 var(--glass-hi), 0 2px 10px rgb(0 0 0 / .08);
+}
+@media (max-width: 560px) { nav.tabs a { padding: 10px 12px; } }
+
+/* a barra de filtros que gruda no topo também é vidro: ocupa a largura toda e some aos poucos embaixo, sem
+   desenhar um retângulo sobre o fundo colorido */
+.filters {
+  margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 35%, transparent) 70%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent);
+}
