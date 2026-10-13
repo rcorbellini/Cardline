@@ -80,7 +80,20 @@ function img(c, large, lang) {
 }
 
 // ---- tema e moeda: quem entrou escolhe no menu da foto (Preferências); quem visita sem conta, no topo ----
-const applyTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+const applyTheme = t => {
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  renderBrand();
+};
+// a marca do topo segue o jogo e o tema que estão na tela: brand/<jogo>-<tema>-icon.png e -word.png
+const shownTheme = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+function renderBrand() {
+  const game = GAMES?.[S.game] ? S.game : 'lorcana', theme = shownTheme();
+  for (const part of ['icon', 'word']) {
+    const el = $(`#brand-${part}`), src = `/brand/${game}-${theme}-${part}.png`;
+    if (el && el.getAttribute('src') !== src) el.src = src;
+  }
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBrand);  // o tema automático mudou no aparelho
 applyTheme(store.get('theme', null));
 const setTheme = t => { applyTheme(t); store.set('theme', t); };  // null: o do sistema
 $('#theme').onclick = () => {
@@ -3451,6 +3464,7 @@ $('#admin-tabs').onclick = ev => { const b = ev.target.closest('[data-subtab]');
 function renderGameSwitch() {
   $('#game-switch').innerHTML = S.meta.games.map(g => `<button data-game="${g.key}" aria-pressed="${g.key === S.game}">${esc(g.short)}</button>`).join('');
   $('#brand-sub').textContent = `Coleção · ${G().name}`;
+  renderBrand();
 }
 function setGame(key, quiet = false) {
   if (!GAMES[key] || key === S.game) return;

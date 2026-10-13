@@ -16,6 +16,8 @@ Os testes não rodam o JavaScript da página.
   caminho.
 - **O endereço:** quem entrou vive no próprio endereço, `/@nome#/rota`. A raiz redireciona para ele, no servidor e
   na página. O próprio perfil é a página completa; o de outra pessoa é só leitura.
+- **A marca do topo** troca com o jogo e o tema (`renderBrand()`): `brand/<jogo>-<tema>-icon.png` e `-word.png`,
+  gerados por `scripts/make_brand.py` a partir de `docs/marca/`.
 - **As rotas ficam no hash**, e `currentView()` decide a tela:
   - `#/colecao` (onde a página abre), `#/estatisticas` (a view `resumo`; `#/resumo` ainda funciona), `#/pipelines`,
     `#/pipelines/ID`, `#/nova`, `#/admin` e `#/admin/sets` (a view `sets`: só o administrador; `#/sets` leva para lá);

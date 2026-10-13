@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cardline</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,2 93,26 93,74 50,98 7,74 7,26' fill='%23f2c14e'/%3E%3Ctext x='50' y='68' font-family='system-ui,sans-serif' font-size='50' font-weight='800' text-anchor='middle' fill='%231a1405'%3EC%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="/favicon-64.png" type="image/png" sizes="64x64">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/icon-192.png">
-<meta name="theme-color" content="#1a1405">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="theme-color" content="#0b1020">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cardline">
@@ -16,7 +17,7 @@
 <body>
 <main class="login" id="login" hidden>
   <div class="panel logincard">
-    <span class="logo big" aria-hidden="true">C</span>
+    <img class="loginicon" src="/brand/icon.png" alt="">
     <h1>Cardline</h1>
     <p class="muted">Lorcana, Magic e Pokémon</p>
     <p class="loginabout">Envie o vídeo da abertura dos seus boosters e receba de volta o vídeo com o preço de cada carta,
@@ -28,8 +29,8 @@
 <div class="wrap" id="app" hidden>
   <header class="top">
     <div class="brand">
-      <a class="logo" href="#/colecao" aria-label="Início">C</a>
-      <div><h1>Cardline</h1><p id="brand-sub">Coleção</p></div>
+      <a class="brandicon" href="#/colecao" aria-label="Cardline: início"><img id="brand-icon" src="/brand/lorcana-light-icon.png" alt=""></a>
+      <div><h1 class="brandword"><img id="brand-word" src="/brand/lorcana-light-word.png" alt="Cardline"></h1><p id="brand-sub">Coleção</p></div>
       <span class="spacer"></span>
       <div class="seg gameswitch" id="game-switch" role="group" aria-label="Jogo"></div>
       <div class="seg" id="currency" role="group" aria-label="Moeda"></div>

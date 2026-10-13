@@ -101,6 +101,13 @@ problema jurídico.
   - as opções da última pipeline (moeda, chaves, logo, cores) ficam na conta (`users.prefs`), para valerem em
     qualquer aparelho.
 
+## Marca
+
+- **Logo por jogo e tema** (artes do dono, 13/10/2026, em `docs/marca/`): o topo mostra o leque de cartas com o
+  símbolo do jogo da tela (Magic, Lorcana ou Pokémon), na versão do tema claro ou escuro. O ícone geral (o leque sem
+  símbolo) é o favicon, o ícone do app no celular, o da tela de entrada e o das páginas do termo e da política.
+  `scripts/make_brand.py` recorta as artes, tira o fundo e gera tudo em `web/brand/` e `web/`.
+
 ## Abas da página
 
 - **Ordem** (pedido do dono, 12/10/2026): Coleção, Negociações, Estatísticas, Pipelines e Admin. A página abre na
@@ -122,7 +129,7 @@ problema jurídico.
   - o envio roda numa thread curta depois de gravar a mudança; o aviso de mais de 15 min (servidor parado) não sai
     atrasado;
   - no iPhone, só com o cardline instalado na tela de início (iOS 16.4+), por isso a página ganhou o `manifest.json`
-    e os ícones (`scripts/make_icons.py`);
+    e os ícones (`scripts/make_brand.py`);
   - sair da conta no aparelho desativa os avisos dele.
 
 - **Cadastro de vários sets e de fichário** (pedido do dono, 12/10/2026, com o vídeo de cadastro de Pokémon, a
