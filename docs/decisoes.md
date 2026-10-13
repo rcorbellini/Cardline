@@ -111,6 +111,12 @@ problema jurídico.
 
 ## Coleção e negociação
 
+- **Avisos** (pedido do dono, 13/10/2026), em `notify.py`. Avisam quando uma pipeline termina ou falha (o `Runner`
+  avisa depois do processo, então vale para toda pipeline da fila) e cada mudança que a outra pessoa faz numa
+  negociação (na mesma transação da mudança). Ficam no sino do topo, e a notificação do navegador sai enquanto o
+  cardline está aberto numa aba. **Em aberto:** a notificação com o site fechado (no celular) precisa de Web Push
+  (service worker, chaves VAPID e, no iPhone, o site instalado na tela de início).
+
 - **Cadastro de vários sets e de fichário** (pedido do dono, 12/10/2026, com o vídeo de cadastro de Pokémon, a
   pipeline #16, de teste). O vídeo folheava um fichário de 4 cartas por página, de 5 sets, e o cadastro registrava
   só 3 cartas. Havia três problemas:

@@ -1,7 +1,7 @@
 """Excluir uma conta pela página (menu da foto): tudo o que é dela sai do cardline (LGPD, art. 18, VI).
 
 Saem a conta, as sessões, as pipelines (com as pastas e os vídeos), a coleção, os lacrados, o histórico de valor, as
-atualizações, as negociações, os compartilhamentos que ela fez, os logos e o acesso ao YouTube (revogado no Google) e
+atualizações, as negociações, os avisos, os compartilhamentos que ela fez, os logos e o acesso ao YouTube (revogado no Google) e
 ao Instagram. As cartas que já mudaram de coleção numa troca ficam com quem as recebeu.
 O que foi publicado nas redes fica lá (a pessoa apaga direto na rede), e as cópias dos vídeos já liberados para os
 perfis parceiros seguem o termo de uso deles. A conta do administrador não sai por aqui.
@@ -41,8 +41,11 @@ def delete(settings: Settings, con, user_id: int) -> None:
         con.execute("DELETE FROM runs WHERE user_id = ?", (user_id,))
         for table in OWNED_ROWS:
             con.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+        con.execute("DELETE FROM notifications WHERE trade_id IN (SELECT id FROM trades WHERE ? IN (user_a, user_b))",
+                    (user_id,))  # o aviso de uma negociação que some, para a outra pessoa
         con.execute("DELETE FROM trades WHERE ? IN (user_a, user_b)", (user_id,))  # os itens vão junto
         con.execute("DELETE FROM shares WHERE ? IN (owner_id, user_id)", (user_id,))  # os que ela fez e os que recebeu numa negociação
+        con.execute("DELETE FROM notifications WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM users WHERE id = ?", (user_id,))
     runs = settings.runs_dir.resolve()

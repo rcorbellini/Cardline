@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 
-from . import auth, db
+from . import auth, db, notify
 from .collection import leave
 
 
@@ -58,6 +58,23 @@ def between(con: sqlite3.Connection, a: int, b: int) -> sqlite3.Row | None:
 
 def _touch(con: sqlite3.Connection, trade_id: int) -> None:
     con.execute("UPDATE trades SET updated_at = ? WHERE id = ?", (db.now(), trade_id))
+
+
+def _tell(con: sqlite3.Connection, trade_id: int, actor_id: int, to_id: int, what: str) -> None:
+    """O aviso para a outra pessoa da negociação ("@ana pediu Elsa."), na mesma transação da mudança."""
+    actor = auth.get_user(con, actor_id)
+    notify.add(con, to_id, "trade", f"@{actor.handle if actor else 'alguém'} {what}", f"#/negociacoes/{trade_id}",
+               trade_id=trade_id)
+
+
+def _label(con: sqlite3.Connection, item: sqlite3.Row) -> str:
+    """O nome do item para o aviso: a carta (com o subtítulo) ou o lacrado."""
+    if item["sealed_name"]:
+        return item["sealed_name"]
+    card = db.card(con, item["card_id"])
+    if card is None:
+        return "uma carta"
+    return f"{card['name']} ({card['version']})" if card["version"] else card["name"]
 
 
 def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str | None, foil: bool, lang: str | None,
@@ -125,6 +142,9 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
             item_id = con.execute(
                 "INSERT INTO trade_items(trade_id, collection_id, owner_id, added_by, card_id, foil, lang, added_at)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (trade_id, free[0], owner_id, user_id, card_id, int(foil), lang, now)).lastrowid
+        item = con.execute("SELECT * FROM trade_items WHERE id = ?", (item_id,)).fetchone()
+        verb = "ofereceu" if owner_id == user_id else "pediu"
+        _tell(con, trade_id, user_id, partner, f"{'abriu uma negociação e ' if trade is None else ''}{verb} {_label(con, item)}.")
     return trade_id, item_id
 
 
@@ -136,22 +156,25 @@ def _item(con: sqlite3.Connection, trade_id: int, item_id: int) -> sqlite3.Row:
 
 
 def remove_item(con: sqlite3.Connection, user_id: int, trade_id: int, item_id: int) -> None:
-    _open(con, user_id, trade_id)
-    if _item(con, trade_id, item_id)["added_by"] != user_id:
+    t, item = _open(con, user_id, trade_id), _item(con, trade_id, item_id)
+    if item["added_by"] != user_id:
         raise PermissionError("Só quem pôs a carta tira. Se a carta é sua, marque que não negocia.")
     with con:
         con.execute("DELETE FROM trade_items WHERE id = ?", (item_id,))
         _touch(con, trade_id)
+        _tell(con, trade_id, user_id, other(t, user_id), f"tirou {_label(con, item)} da negociação.")
 
 
 def set_refused(con: sqlite3.Connection, user_id: int, trade_id: int, item_id: int, refused: bool) -> None:
     """O dono da carta diz que não negocia (ou volta a negociar) uma carta sua que está na negociação."""
-    _open(con, user_id, trade_id)
-    if _item(con, trade_id, item_id)["owner_id"] != user_id:
+    t, item = _open(con, user_id, trade_id), _item(con, trade_id, item_id)
+    if item["owner_id"] != user_id:
         raise PermissionError("Só o dono da carta diz se ela entra na troca.")
     with con:
         con.execute("UPDATE trade_items SET refused = ? WHERE id = ?", (int(refused), item_id))
         _touch(con, trade_id)
+        _tell(con, trade_id, user_id, other(t, user_id),
+              f"{'não negocia' if refused else 'voltou a negociar'} {_label(con, item)}.")
 
 
 def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
@@ -207,8 +230,10 @@ def agree(con: sqlite3.Connection, user_id: int, trade_id: int, seen: str) -> bo
         mine, theirs = ("agreed_a", "agreed_b") if t["user_a"] == user_id else ("agreed_b", "agreed_a")
         con.execute(f"UPDATE trades SET {mine} = ? WHERE id = ?", (current, trade_id))
         if t[theirs] != current:
+            _tell(con, trade_id, user_id, other(t, user_id), "aceitou a troca: falta o seu aceite.")
             return False
         _exchange(con, t, user_id)
+        _tell(con, trade_id, user_id, other(t, user_id), "aceitou, e a troca foi concluída: as cartas já mudaram de coleção.")
     for uid in (t["user_a"], t["user_b"]):
         db.record_value(con, uid)
     return True
@@ -263,11 +288,12 @@ def _give_sealed(con: sqlite3.Connection, sealed_id: int, to: int, now: str) -> 
 
 def refuse(con: sqlite3.Connection, user_id: int, trade_id: int) -> None:
     """Encerra a negociação sem troca. A próxima carta pedida entre os dois abre uma nova."""
-    _open(con, user_id, trade_id)
+    t = _open(con, user_id, trade_id)
     now = db.now()
     with con:
         con.execute("UPDATE trades SET status = 'refused', closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?",
                     (user_id, now, now, trade_id))
+        _tell(con, trade_id, user_id, other(t, user_id), "encerrou a negociação sem troca.")
 
 
 def of(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:

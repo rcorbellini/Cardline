@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, collection, db, pipeline
+from cardline import accounts, auth, collection, db, notify, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -107,11 +107,22 @@ def test_two_collectors_negotiate_until_both_agree_and_the_cards_change_hands(se
         assert client.get(f"/api/trades/{trade}").status_code == 404
         assert client.post(f"/api/trades/{trade}/refuse").status_code == 404
 
+        # os avisos: o dono soube das 4 coisas que a amiga fez, num aviso só (não leu entre uma e outra)
+        as_(boss)
+        notes = client.get("/api/notifications").json()
+        assert notes["unread"] == 1
+        assert notes["items"][0]["text"] == "@amiga aceitou a troca: falta o seu aceite."
+        assert notes["items"][0]["count"] == 4 and notes["items"][0]["link"] == f"#/negociacoes/{trade}"
+        assert client.post("/api/notifications/read").json() == {"unread": 0}
+        as_(friend)
+        mine = client.get("/api/notifications").json()["items"]
+        assert [n["text"] for n in mine] == ["@dono não negocia Elsa."]
         as_(boss)
         stale = client.post(f"/api/trades/{trade}/agree", json={"version": old})
         assert stale.status_code == 409 and "mudou" in stale.json()["detail"]
         assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": True}
 
+    assert notify.of(con, friend.id)[0]["text"].startswith("@dono aceitou, e a troca foi concluída")
     # a Elsa da abertura foi para a amiga, o Stitch para o dono; a avulsa recusada ficou
     assert owned(con, boss.id) == [("crd_1", False, False), ("crd_2", False, True)]
     assert owned(con, friend.id) == [("crd_1", False, True)]
@@ -242,3 +253,23 @@ def test_old_database_gets_the_shares_from_negotiations(tmp_path):
     con = db.connect(path)
     assert auth.shares(con, 1) == [{"email": "amiga@teste.dev"}]
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_the_owner_hears_when_a_pipeline_ends(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with con:
+        con.execute("UPDATE runs SET status = 'done', kind = 'cadastro', game = 'pokemon' WHERE id = ?", (run_id,))
+    notify.run_finished(con, run_id)
+    with con:
+        con.execute("UPDATE runs SET status = 'failed', error = 'Nenhuma carta reconhecida no vídeo.' WHERE id = ?", (run_id,))
+    notify.run_finished(con, run_id)
+    with con:
+        con.execute("UPDATE runs SET status = 'held' WHERE id = ?", (run_id,))
+    notify.run_finished(con, run_id)  # aguardando o limite do dia: não avisa
+    assert [(n["text"], n["link"]) for n in notify.of(con, boss.id)] == [
+        (f"O cadastro #{run_id} de Pokémon falhou: Nenhuma carta reconhecida no vídeo.", f"#/pipelines/{run_id}"),
+        (f"O cadastro #{run_id} de Pokémon terminou: 1 carta na coleção.", f"#/pipelines/{run_id}")]
+    assert notify.of(con, friend.id) == []
+    notify.add(con, friend.id, "trade", "@dono pediu Stitch.", "#/negociacoes/1")
+    accounts.delete(settings, con, friend.id)
+    assert con.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ?", (friend.id,)).fetchone()[0] == 0

@@ -18,7 +18,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(auth\/|shares\/|trades)/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
+const OWN = /^\/api\/(auth\/|shares\/|trades|notifications)/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -2792,6 +2792,7 @@ function applyAccount() {
   document.body.classList.toggle('admin', !!S.me?.admin && !RO());
   const btn = $('#account');
   btn.hidden = !u;
+  $('#bell').hidden = !u;
   $('#signin').hidden = !!u;
   if (u) {
     btn.innerHTML = avatar(u);
@@ -2803,6 +2804,66 @@ function applyAccount() {
       <span class="muted">@${esc(v.handle)}</span>: só visualização.</span><span class="vbtrade"></span>
     <a class="linkbtn" href="${u ? `/@${esc(u.handle)}` : '/'}">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
 }
+// ---- avisos: a pipeline que terminou e o que a outra pessoa fez numa negociação ----
+// O sino do topo mostra os não lidos. Com a aba em segundo plano, o aviso novo também sai como notificação do
+// navegador (se a pessoa deixou): enquanto o cardline estiver aberto, ele chega mesmo sem olhar a página.
+S.notes = null;
+let notesSeen = null;  // o aviso mais novo já mostrado: os de antes de abrir a página não viram notificação
+const canNotify = () => 'Notification' in window && window.isSecureContext;
+async function loadNotes() {
+  let d;
+  try { d = await api('/api/notifications'); } catch { return; }
+  const newest = d.items[0]?.id || 0;
+  if (notesSeen !== null && canNotify() && Notification.permission === 'granted' && document.hidden) {
+    for (const n of d.items.filter(x => x.id > notesSeen && !x.read_at).reverse()) {
+      try {
+        const note = new Notification('Cardline', { body: n.text, tag: `cardline-${n.id}` });
+        note.onclick = () => { window.focus(); goNote(n); note.close(); };
+      } catch {}  // o celular só notifica por service worker: lá fica o sino
+    }
+  }
+  notesSeen = Math.max(notesSeen ?? 0, newest);
+  S.notes = d;
+  renderBell();
+}
+function renderBell() {
+  const n = S.notes?.unread || 0;
+  $('#bell').hidden = !S.me?.user;
+  $('#bell-badge').hidden = !n;
+  $('#bell-badge').textContent = n > 9 ? '9+' : n;
+  $('#bell').setAttribute('aria-label', n ? `Avisos: ${n} não ${n === 1 ? 'lido' : 'lidos'}` : 'Avisos');
+  document.title = n ? `(${n}) Cardline` : 'Cardline';
+}
+function goNote(n) {  // o aviso abre a tela dele, no seu endereço (no perfil de outra pessoa, volta para o seu)
+  if (!n.link) return;
+  if (RO()) location.href = `/@${S.me.user.handle}${n.link}`;
+  else location.hash = n.link;
+}
+function openNotes() {
+  const items = S.notes?.items || [], ask = canNotify() && Notification.permission === 'default';
+  $('#dlgbody').innerHTML = `<div class="editcard notes">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Avisos</h2>
+    ${ask ? `<p class="notesask"><span>Avisar também pelo navegador quando o cardline estiver aberto em outra aba?</span>
+      <button class="btn small" id="notes-allow">Ativar</button></p>` : ''}
+    ${items.length ? `<ul class="noteslist">${items.map((n, i) => `<li class="${n.read_at ? '' : 'unread'}"><button type="button" data-note="${i}">
+        <span class="noteicon" aria-hidden="true">${n.kind === 'pipeline' ? '▶' : '⇄'}</span>
+        <span><span class="notetext">${esc(n.text)}${n.count > 1 ? ` <span class="muted">(e mais ${n.count - 1} ${n.count === 2 ? 'mudança' : 'mudanças'})</span>` : ''}</span>
+          <small class="muted">${dt(n.created_at)}</small></span></button></li>`).join('')}</ul>`
+      : '<p class="muted">Nenhum aviso ainda. Aqui aparecem as pipelines que terminaram e o que mudou nas suas negociações.</p>'}
+  </div>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlgbody').onclick = async ev => {
+    const b = ev.target.closest('[data-note]');
+    if (b) { $('#dlg').close(); goNote(items[+b.dataset.note]); return; }
+    if (ev.target.id === 'notes-allow') { await Notification.requestPermission(); openNotes(); }
+  };
+  if (S.notes?.unread) {  // abriu: os avisos ficam lidos (o destaque continua até fechar)
+    api('/api/notifications/read', { method: 'POST' }).then(() => { S.notes.unread = 0; S.notes.items.forEach(n => n.read_at ||= 'agora'); renderBell(); }).catch(() => {});
+  }
+}
+$('#bell').onclick = openNotes;
 $('#signin').onclick = () => { if (PROFILE) store.set('return', `/@${PROFILE}${location.hash}`); };  // depois de entrar, volta para o perfil
 function showNotice(html) {  // perfil privado ou inexistente: a página vira um aviso, no lugar da entrada
   S.loggedOut = true;
@@ -3347,7 +3408,7 @@ async function refresh(collectionToo = false) {
       buildEntries(); setupFilters();
     }
     if (S.runId) S.run = await api(`/api/runs/${S.runId}`);
-    if (S.me?.user) S.trades = await api('/api/trades');
+    if (S.me?.user) { S.trades = await api('/api/trades'); await loadNotes(); }
     if (S.tradeId) S.trade = await api(`/api/trades/${S.tradeId}`);
     if (currentView() === 'resumo') S.history = await api(`/api/history?game=${S.game}`);
     if (['resumo', 'colecao'].includes(currentView())) S.sealed = await api(`/api/sealed?game=${S.game}`);

@@ -280,6 +280,18 @@ No detalhe de uma pipeline:
 - Ações: **Continuar** (depois de falha ou interrupção), **Rodar de novo daqui** (a partir de qualquer passo)
   e **Excluir** (remove a pipeline e as cartas que ela registrou na coleção).
 
+### Avisos
+
+O sino no topo, ao lado da foto, mostra os avisos da conta, com o número dos não lidos (também no título da aba):
+
+- a pipeline que **terminou** (com quantas cartas ou boosters registrou) ou que **falhou** (com o motivo);
+- o que a outra pessoa fez numa **negociação**: pediu ou ofereceu uma carta ou lacrado, tirou, marcou que não
+  negocia, aceitou, concluiu a troca ou encerrou. Mudanças seguidas na mesma negociação, antes de você ler, viram um
+  aviso só ("e mais 2 mudanças").
+
+Abrir o sino marca os avisos como lidos, e tocar num aviso abre a pipeline ou a negociação. Com **Ativar**, o
+navegador também mostra cada aviso novo como notificação, enquanto o cardline estiver aberto em outra aba.
+
 ### Jogos: Lorcana, Magic e Pokémon
 
 O seletor no topo da página escolhe o jogo, e tudo segue ele: Coleção, Estatísticas, Pipelines, Sets e a nova
@@ -542,6 +554,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
 | GET | `/api/cards/{id}/prices?foil=true` | o preço de mercado da carta em cada dia de coleta de preços, com o de hoje no fim (o gráfico do detalhe da carta) |
+| GET / POST | `/api/notifications`, `/api/notifications/read` | os avisos de quem entrou (`unread` e `items`, do mais novo); POST marca todos como lidos |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
 | POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do lacrado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |

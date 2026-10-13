@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -157,6 +157,20 @@ CREATE TABLE IF NOT EXISTS trade_items (  -- o que entra numa negociação: uma 
     sealed_image  TEXT
 );
 CREATE INDEX IF NOT EXISTS trade_items_trade ON trade_items(trade_id);
+
+CREATE TABLE IF NOT EXISTS notifications (  -- avisos de cada conta: pipeline que terminou, mudança numa negociação
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,  -- quem recebe
+    kind       TEXT NOT NULL,     -- pipeline | trade
+    text       TEXT NOT NULL,
+    link       TEXT,              -- a tela que o aviso abre (o hash da página: #/pipelines/12, #/negociacoes/3)
+    run_id     INTEGER,
+    trade_id   INTEGER,
+    count      INTEGER NOT NULL DEFAULT 1,  -- mudanças juntas no mesmo aviso (várias cartas pedidas em seguida)
+    created_at TEXT NOT NULL,
+    read_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, id);
 
 CREATE TABLE IF NOT EXISTS posts (  -- o vídeo de uma abertura numa rede
     run_id       INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -355,6 +369,7 @@ MIGRATIONS = {
     18: lambda con: _add_column(con, "collection", "trade_id", "INTEGER"),  # as tabelas da negociação nascem pelo SCHEMA
     19: lambda con: _add_column(con, "shares", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
     20: _sealed_trades,
+    21: lambda con: None,  # os avisos (notifications) nascem pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

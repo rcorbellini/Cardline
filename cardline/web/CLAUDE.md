@@ -41,7 +41,7 @@ Os testes não rodam o JavaScript da página.
 - `esc(texto)` escapa HTML. **Sempre** escape o que vem do banco ou de quem usa antes de pôr num template.
 - `patch(el, html)` só reescreve o elemento quando o HTML mudou. Isso não reinicia vídeo, foco nem `<details>`
   aberto, e é o que deixa o polling invisível.
-- `api(caminho, opts)` faz o `fetch`. As rotas de `OWN` (conta, compartilhamentos e negociações) nunca levam o
+- `api(caminho, opts)` faz o `fetch`. As rotas de `OWN` (conta, compartilhamentos, negociações e avisos) nunca levam o
   `X-Cardline-Owner`: são sempre de quem entrou, mesmo vendo o perfil de outra pessoa. Ele lança `Error` com a mensagem do servidor (`e.message`, e `e.detail`
   quando ela vem como objeto); com 401, mostra a entrada.
 - `json(corpo, 'PATCH')` monta as opções do `fetch` para mandar JSON.

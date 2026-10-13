@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import secrets
+import sqlite3
 import shutil
 import time
 import urllib.parse
@@ -34,7 +35,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, pipeline, plans, rarity, sealed, social, youtube
+from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, pipeline, plans, rarity, sealed, social, youtube
 from . import collection as col_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
@@ -85,6 +86,10 @@ class Runner:
                 with con:
                     con.execute("UPDATE runs SET status = 'failed', pid = NULL, finished_at = ?, error = ? WHERE id = ?",
                                 (db.now(), f"O processo da pipeline terminou com código {code}.", row["id"]))
+            try:  # o aviso para o dono: terminou ou falhou (o resto, como "aguardando", não avisa)
+                notify.run_finished(con, row["id"])
+            except sqlite3.Error as e:
+                print(f"aviso da pipeline #{row['id']} não foi gravado: {e}", flush=True)
 
 
 class SyncJob:
@@ -911,6 +916,17 @@ def create_app(settings: Settings) -> FastAPI:
         if detail:
             out["items"] = its
         return out
+
+    @app.get("/api/notifications")
+    def notifications_list():
+        """Os avisos de quem entrou (pipeline que terminou, mudança numa negociação) e quantos não foram lidos."""
+        c = con()
+        return {"unread": notify.unread(c, me()), "items": notify.of(c, me())}
+
+    @app.post("/api/notifications/read")
+    def notifications_read():
+        notify.mark_read(con(), me())
+        return {"unread": 0}
 
     @app.get("/api/trades")
     def trade_list():

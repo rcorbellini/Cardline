@@ -867,3 +867,16 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .pickcards img.sealedthumb, .pickcards .sealedthumb { display: block; flex: none; width: 40px; height: 40px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 6px; }
 .tradeitem img.sealedthumb, .tradeitem .sealedthumb { display: block; width: 52px; height: 52px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 8px; }
 .sealeditem .sact .tileint { width: auto; }
+.bellbtn { position: relative; width: 38px; padding: 0; display: grid; place-items: center; }
+.bellbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.bellbtn .badge { position: absolute; top: -6px; right: -6px; background: var(--down); font-size: 10px; padding: 1px 5px; line-height: 1.4; }
+.notes h2 { margin: 0 0 10px; }
+.notesask { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: var(--panel-2); border-radius: 10px; padding: 8px 10px; font-size: 13px; margin: 0 0 10px; }
+.noteslist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: min(60vh, 520px); overflow-y: auto; }
+.noteslist button { width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; text-align: left; font: inherit; color: var(--text);
+  background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px; cursor: pointer; }
+.noteslist button:hover, .noteslist button:focus-visible { border-color: var(--line); }
+.noteslist li.unread button { background: var(--panel-2); }
+.noteslist li.unread .notetext { font-weight: 600; }
+.noteslist .noteicon { color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
+.noteslist small { display: block; margin-top: 2px; }
