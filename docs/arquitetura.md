@@ -53,7 +53,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 21)
+## O banco (SQLite, `data/cardline.db`, esquema 22)
 
 | Tabela | Guarda |
 |---|---|
@@ -62,7 +62,8 @@ vídeo pronto, e onde cada coisa mora.
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
 | `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura; a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`) |
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
-| `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`) |
+| `push_subscriptions` | os aparelhos que recebem os avisos com o site fechado (Web Push): o endereço do serviço de push e as chaves de cada um |
+| `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`); `pushed_at` marca o que já foi para os celulares |
 | `trades`, `trade_items` | negociações entre duas contas (uma aberta por par; o aceite de cada um guarda a versão dos itens) e o que entrou nelas: cópias de cartas e unidades de lacrados (`sealed_id`) |
 | `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
 | `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |

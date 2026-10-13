@@ -18,7 +18,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(auth\/|shares\/|trades|notifications)/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
+const OWN = /^\/api\/(auth\/|shares\/|trades|notifications|push)/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -2838,7 +2838,7 @@ async function loadNotes() {
   let d;
   try { d = await api('/api/notifications'); } catch { return; }
   const newest = d.items[0]?.id || 0;
-  if (notesSeen !== null && canNotify() && Notification.permission === 'granted' && document.hidden) {
+  if (notesSeen !== null && !pushSub && canNotify() && Notification.permission === 'granted' && document.hidden) {
     for (const n of d.items.filter(x => x.id > notesSeen && !x.read_at).reverse()) {
       try {
         const note = new Notification('Cardline', { body: n.text, tag: `cardline-${n.id}` });
@@ -2863,13 +2863,64 @@ function goNote(n) {  // o aviso abre a tela dele, no seu endereço (no perfil d
   if (RO()) location.href = `/@${S.me.user.handle}${n.link}`;
   else location.hash = n.link;
 }
+// ---- os avisos no celular, com o cardline fechado (Web Push): o service worker (sw.js) mostra e abre a tela ----
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && window.isSecureContext;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let pushReg = null, pushSub = null;
+function urlKey(b64) {  // a chave pública VAPID (base64 de URL) nos bytes que o pushManager pede
+  const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4));
+  return Uint8Array.from(s, ch => ch.charCodeAt(0));
+}
+async function pushInit() {  // ao abrir: o service worker, e se este aparelho já recebe (da conta que entrou agora)
+  if (!pushSupported() || !S.me?.user) return;
+  try {
+    pushReg = await navigator.serviceWorker.register('/sw.js');
+    pushSub = await pushReg.pushManager.getSubscription();
+    if (pushSub && Notification.permission === 'granted') await api('/api/push', json(pushSub.toJSON()));
+  } catch (e) { console.warn(e); }
+}
+async function pushOn() {
+  if (await Notification.requestPermission() !== 'granted') {
+    throw new Error('As notificações ficaram bloqueadas para o cardline neste navegador: libere nas configurações do site e tente de novo.');
+  }
+  pushReg ||= await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  const { key } = await api('/api/push');
+  pushSub = await pushReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(key) });
+  await api('/api/push', json(pushSub.toJSON()));
+}
+async function pushOff() {  // desativar e sair da conta: este aparelho para de receber
+  const sub = pushSub;
+  pushSub = null;
+  if (!sub) return;
+  try { await api('/api/push/remove', json({ endpoint: sub.endpoint })); } catch {}
+  try { await sub.unsubscribe(); } catch {}
+}
+function pushBox() {
+  if (!pushSupported()) {
+    if (isIOS() && !installed()) return `<div class="notesask"><span>No iPhone, os avisos chegam com o cardline instalado: toque em
+      <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>, abra o cardline pelo ícone e ative aqui.</span></div>`;
+    return canNotify() && Notification.permission === 'default' ? `<div class="notesask"><span>Avisar também pelo navegador quando o
+      cardline estiver aberto em outra aba?</span><button class="btn small" id="notes-allow">Ativar</button></div>` : '';
+  }
+  if (Notification.permission === 'denied') return `<div class="notesask"><span>As notificações estão bloqueadas para o cardline neste
+    navegador. Libere nas configurações do site para receber os avisos no celular.</span></div>`;
+  if (pushSub) return `<div class="notesask on"><span><b>Avisos ativos neste aparelho</b>, mesmo com o cardline fechado.</span>
+    <span class="pushacts"><button class="linkbtn" id="push-test">Testar</button><button class="linkbtn" id="push-off">Desativar</button></span></div>`;
+  return `<div class="notesask"><span>Receber os avisos neste aparelho, mesmo com o cardline fechado?</span>
+    <button class="btn small" id="push-on">Ativar</button></div>`;
+}
+navigator.serviceWorker?.addEventListener('message', ev => {  // tocou no aviso com o cardline aberto: vai para a tela dele
+  if (ev.data?.open) location.href = ev.data.open;
+});
 function openNotes() {
-  const items = S.notes?.items || [], ask = canNotify() && Notification.permission === 'default';
+  const items = S.notes?.items || [];
   $('#dlgbody').innerHTML = `<div class="editcard notes">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <h2>Avisos</h2>
-    ${ask ? `<p class="notesask"><span>Avisar também pelo navegador quando o cardline estiver aberto em outra aba?</span>
-      <button class="btn small" id="notes-allow">Ativar</button></p>` : ''}
+    <div id="push-box">${pushBox()}</div>
+    <p class="muted small" id="push-msg" role="status" hidden></p>
     ${items.length ? `<ul class="noteslist">${items.map((n, i) => `<li class="${n.read_at ? '' : 'unread'}"><button type="button" data-note="${i}">
         <span class="noteicon" aria-hidden="true">${n.kind === 'pipeline' ? '▶' : '⇄'}</span>
         <span><span class="notetext">${esc(n.text)}${n.count > 1 ? ` <span class="muted">(e mais ${n.count - 1} ${n.count === 2 ? 'mudança' : 'mudanças'})</span>` : ''}</span>
@@ -2881,7 +2932,18 @@ function openNotes() {
   $('#dlgbody').onclick = async ev => {
     const b = ev.target.closest('[data-note]');
     if (b) { $('#dlg').close(); goNote(items[+b.dataset.note]); return; }
-    if (ev.target.id === 'notes-allow') { await Notification.requestPermission(); openNotes(); }
+    if (ev.target.id === 'notes-allow') { await Notification.requestPermission(); openNotes(); return; }
+    const act = ev.target.closest('#push-on, #push-off, #push-test');
+    if (!act) return;
+    const say = msg => { $('#push-msg').textContent = msg; $('#push-msg').hidden = !msg; };
+    act.disabled = true;
+    try {
+      if (act.id === 'push-on') { await pushOn(); say('Pronto: toque em Testar para ver o aviso chegar.'); }
+      if (act.id === 'push-off') { await pushOff(); say('Este aparelho não recebe mais os avisos.'); }
+      if (act.id === 'push-test') { await api('/api/push/test', { method: 'POST' }); say('Aviso de teste enviado: ele chega em alguns segundos.'); }
+    } catch (e) { say(e.message); }
+    act.disabled = false;
+    patch($('#push-box'), pushBox());
   };
   if (S.notes?.unread) {  // abriu: os avisos ficam lidos (o destaque continua até fechar)
     api('/api/notifications/read', { method: 'POST' }).then(() => { S.notes.unread = 0; S.notes.items.forEach(n => n.read_at ||= 'agora'); renderBell(); }).catch(() => {});
@@ -2965,6 +3027,7 @@ function openAccount() {
     $('#share-add').disabled = false;
   };
   $('#logout').onclick = async () => {
+    await pushOff();  // quem sai da conta não recebe mais os avisos dela neste aparelho
     try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
     location.href = '/';
   };
@@ -3482,6 +3545,7 @@ async function refresh(collectionToo = false) {
   }
   applyAccount();
   $('#app').hidden = false;
+  pushInit();
   S.meta = await api('/api/meta');
   GAMES = Object.fromEntries(S.meta.games.map(g => [g.key, { ...g,
     rar: Object.fromEntries(g.rarities.map(([k, label, color], rank) => [k, { label, color, rank }])),

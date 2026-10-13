@@ -35,7 +35,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, pipeline, plans, rarity, sealed, social, youtube
+from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, pipeline, plans, push, rarity, sealed, social, youtube
 from . import collection as col_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
@@ -53,8 +53,9 @@ UPLOAD_CHUNK = 32 * 1024 * 1024
 class Runner:
     """Executa os runs da fila, um por vez, cada um num subprocesso com log em <run>/pipeline.log."""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, on_notice=lambda: None):
         self.settings = settings
+        self.on_notice = on_notice  # um aviso novo foi gravado: manda para os celulares
         self._wake = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="cardline-runner", daemon=True)
 
@@ -88,6 +89,7 @@ class Runner:
                                 (db.now(), f"O processo da pipeline terminou com código {code}.", row["id"]))
             try:  # o aviso para o dono: terminou ou falhou (o resto, como "aguardando", não avisa)
                 notify.run_finished(con, row["id"])
+                self.on_notice()
             except sqlite3.Error as e:
                 print(f"aviso da pipeline #{row['id']} não foi gravado: {e}", flush=True)
 
@@ -307,6 +309,11 @@ class PartnerRunBody(BaseModel):
     source: int  # a pipeline que liberou o vídeo original para os parceiros
     user_id: int | None = None  # a conta que roda a pipeline nova (vazio: o administrador)
     narration: bool = True
+
+
+class PushBody(BaseModel):  # a inscrição do navegador (PushSubscription.toJSON())
+    endpoint: str
+    keys: dict[str, str] = {}
 
 
 class RerunBody(BaseModel):
@@ -574,7 +581,8 @@ def local_time(value: str | datetime) -> str:
 
 
 def create_app(settings: Settings) -> FastAPI:
-    runner = Runner(settings)
+    push_job = push.PushJob(settings)
+    runner = Runner(settings, on_notice=push_job.wake)
     sync_job = SyncJob(settings)
     yt = YouTubeLogin()
     jobs = PostJobs(settings)
@@ -917,6 +925,36 @@ def create_app(settings: Settings) -> FastAPI:
             out["items"] = its
         return out
 
+    @app.get("/api/push")
+    def push_info():
+        """A chave pública do cardline (para o navegador se inscrever) e quantos aparelhos recebem os avisos."""
+        return {"key": push.public_key(settings), "devices": push.devices(con(), me())}
+
+    @app.post("/api/push")
+    def push_subscribe(body: PushBody, request: Request):
+        """Este aparelho passa a receber os avisos com o cardline fechado (Web Push)."""
+        if not body.keys.get("p256dh") or not body.keys.get("auth"):
+            raise HTTPException(400, "Inscrição de push sem as chaves do aparelho.")
+        try:
+            push.subscribe(con(), me(), body.endpoint, body.keys["p256dh"], body.keys["auth"], request.headers.get("user-agent"))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"devices": push.devices(con(), me())}
+
+    @app.post("/api/push/remove")
+    def push_unsubscribe(body: PushBody):
+        push.unsubscribe(con(), me(), body.endpoint)
+        return {"devices": push.devices(con(), me())}
+
+    @app.post("/api/push/test")
+    def push_test():
+        """Um aviso de teste para os aparelhos da conta."""
+        user = viewer().user
+        sent = push.send_test(settings, con(), user.id, user.handle)
+        if not sent:
+            raise HTTPException(502, "O aviso de teste não saiu: desative e ative de novo as notificações neste aparelho.")
+        return {"sent": sent}
+
     @app.get("/api/notifications")
     def notifications_list():
         """Os avisos de quem entrou (pipeline que terminou, mudança numa negociação) e quantos não foram lidos."""
@@ -949,6 +987,7 @@ def create_app(settings: Settings) -> FastAPI:
                                                 body.share, body.sealed)
         except (LookupError, PermissionError, ValueError, trades.Conflict, trades.ShareNeeded) as e:
             raise trade_error(e) from e
+        push_job.wake()  # o aviso da outra pessoa vai para o celular dela
         return {"trade": trade_id, "item": item_id}
 
     @app.delete("/api/trades/{trade_id}/items/{item_id}")
@@ -957,6 +996,7 @@ def create_app(settings: Settings) -> FastAPI:
             trades.remove_item(con(), me(), trade_id, item_id)
         except (LookupError, PermissionError, trades.Conflict) as e:
             raise trade_error(e) from e
+        push_job.wake()  # o aviso da outra pessoa vai para o celular dela
         return {"ok": True}
 
     @app.patch("/api/trades/{trade_id}/items/{item_id}")
@@ -965,6 +1005,7 @@ def create_app(settings: Settings) -> FastAPI:
             trades.set_refused(con(), me(), trade_id, item_id, body.refused)
         except (LookupError, PermissionError, trades.Conflict) as e:
             raise trade_error(e) from e
+        push_job.wake()  # o aviso da outra pessoa vai para o celular dela
         return {"ok": True}
 
     @app.post("/api/trades/{trade_id}/agree")
@@ -973,6 +1014,7 @@ def create_app(settings: Settings) -> FastAPI:
             done = trades.agree(con(), me(), trade_id, body.version)
         except (LookupError, ValueError, trades.Conflict) as e:
             raise trade_error(e) from e
+        push_job.wake()  # o aviso da outra pessoa vai para o celular dela
         return {"done": done}
 
     @app.post("/api/trades/{trade_id}/refuse")
@@ -981,6 +1023,7 @@ def create_app(settings: Settings) -> FastAPI:
             trades.refuse(con(), me(), trade_id)
         except (LookupError, trades.Conflict) as e:
             raise trade_error(e) from e
+        push_job.wake()  # o aviso da outra pessoa vai para o celular dela
         return {"ok": True}
 
     @app.get("/api/cards")

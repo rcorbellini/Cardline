@@ -114,8 +114,16 @@ problema jurídico.
 - **Avisos** (pedido do dono, 13/10/2026), em `notify.py`. Avisam quando uma pipeline termina ou falha (o `Runner`
   avisa depois do processo, então vale para toda pipeline da fila) e cada mudança que a outra pessoa faz numa
   negociação (na mesma transação da mudança). Ficam no sino do topo, e a notificação do navegador sai enquanto o
-  cardline está aberto numa aba. **Em aberto:** a notificação com o site fechado (no celular) precisa de Web Push
-  (service worker, chaves VAPID e, no iPhone, o site instalado na tela de início).
+  cardline está aberto numa aba.
+- **Avisos no celular** (pedido do dono, 13/10/2026), por Web Push (`push.py` e `web/sw.js`), sem serviço pago nem
+  conta em terceiros:
+  - cada aparelho ativa no sino; o aviso vai cifrado pelo serviço de push do navegador;
+  - a chave VAPID fica em `data/push/vapid.pem`: trocar a chave desliga todos os aparelhos;
+  - o envio roda numa thread curta depois de gravar a mudança; o aviso de mais de 15 min (servidor parado) não sai
+    atrasado;
+  - no iPhone, só com o cardline instalado na tela de início (iOS 16.4+), por isso a página ganhou o `manifest.json`
+    e os ícones (`scripts/make_icons.py`);
+  - sair da conta no aparelho desativa os avisos dele.
 
 - **Cadastro de vários sets e de fichário** (pedido do dono, 12/10/2026, com o vídeo de cadastro de Pokémon, a
   pipeline #16, de teste). O vídeo folheava um fichário de 4 cartas por página, de 5 sets, e o cadastro registrava

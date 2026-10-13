@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=2.5.3",
     "opencv-python-headless>=5.0.0.93",
     "pillow>=12.3.0",
+    "pywebpush>=2.5.0",
     "uvicorn>=0.54.0",
 ]
 

@@ -1,0 +1,15 @@
+{
+  "name": "Cardline",
+  "short_name": "Cardline",
+  "description": "O preço de cada carta dos seus boosters de Lorcana, Magic e Pokémon, e quanto vale a sua coleção.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1a1405",
+  "theme_color": "#1a1405",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

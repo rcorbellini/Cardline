@@ -292,8 +292,15 @@ O sino no topo, ao lado da foto, mostra os avisos da conta, com o número dos n�
   negocia, aceitou, concluiu a troca ou encerrou. Mudanças seguidas na mesma negociação, antes de você ler, viram um
   aviso só ("e mais 2 mudanças").
 
-Abrir o sino marca os avisos como lidos, e tocar num aviso abre a pipeline ou a negociação. Com **Ativar**, o
-navegador também mostra cada aviso novo como notificação, enquanto o cardline estiver aberto em outra aba.
+Abrir o sino marca os avisos como lidos, e tocar num aviso abre a pipeline ou a negociação.
+
+**No celular, com o cardline fechado:** no sino, **Ativar** faz este aparelho receber cada aviso como notificação
+(Web Push), e **Testar** manda um aviso de teste. Tocar na notificação abre a tela do aviso. Cada aparelho ativa à
+parte, e **Desativar** ou sair da conta para de receber nele.
+
+- **Android** (Chrome): é só ativar no site.
+- **iPhone** (iOS 16.4 ou mais novo): primeiro instale o cardline. No Safari, toque em **Compartilhar** →
+  **Adicionar à Tela de Início**, abra pelo ícone e ative no sino.
 
 ### Jogos: Lorcana, Magic e Pokémon
 
@@ -557,6 +564,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
 | GET | `/api/cards/{id}/prices?foil=true` | o preço de mercado da carta em cada dia de coleta de preços, com o de hoje no fim (o gráfico do detalhe da carta) |
+| GET / POST | `/api/push`, `/api/push/remove`, `/api/push/test` | a chave pública VAPID e quantos aparelhos recebem os avisos; POST com a `PushSubscription` do navegador ativa este aparelho; `remove` desativa; `test` manda um aviso de teste |
 | GET / POST | `/api/notifications`, `/api/notifications/read` | os avisos de quem entrou (`unread` e `items`, do mais novo); POST marca todos como lidos |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
 | POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do lacrado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
@@ -716,7 +724,7 @@ vídeos postados no YouTube (o nome do set entra junto). `admin_email` e `allowe
   usuário lê; fora do git). `data/google/web.json`: o cliente web do botão de login.
 - `data/logos/u<id>/`: o logo padrão do vídeo de cada conta (`padrao.png`) e os enviados na criação das
   pipelines (fora do git).
-- `data/config.toml`: os e-mails das contas e o `public_url`; `data/segredo.key`: a chave dos links assinados;
+- `data/config.toml`: os e-mails das contas e o `public_url`; `data/segredo.key`: a chave dos links assinados; `data/push/vapid.pem`: a chave do Web Push (avisos no celular);
   `data/servidor.log`: o log do serviço (fora do git).
 - `data/cache/`: imagens (a impressão em português ao lado, com `@pt` no nome), índices e ícones dos sets (`sets/`),
   regeneráveis com `cardline sync`. Só um ícone

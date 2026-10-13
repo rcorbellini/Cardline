@@ -72,7 +72,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   - `money.py`: a cotação do dólar, guardada por dia.
 - Coleção e negociação: `collection.py` (registrar as cartas de uma pipeline e as edições do dono na coleção) e
   `trades.py` (a negociação entre duas contas, até os dois aceitarem). `notify.py` guarda os avisos do sino
-  (pipeline que terminou, mudança numa negociação).
+  (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;
   - `accounts.py`: excluir a conta;
@@ -114,7 +114,7 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - **Nunca commite** `data/`, `runs/` e `videos/` (estão no `.gitignore`). Ficam lá:
   - o banco e os backups `cardline-antes-v*.db`;
   - os tokens (`data/youtube/client.json`, `data/youtube/u*/`, `data/instagram/u*/`, `data/google/web.json`);
-  - `data/segredo.key` e `data/config.toml`;
+  - `data/segredo.key`, `data/push/vapid.pem` (a chave do Web Push) e `data/config.toml`;
   - os logos (`data/logos/`, que podem ter imagens pessoais), `data/avatars/`, `data/narracao/` e o log.
 - As credenciais do túnel ficam em `~/.cloudflared/` e nunca vêm para o projeto. Nunca mostre na conversa o
   conteúdo de tokens, chaves ou do `data/config.toml`.

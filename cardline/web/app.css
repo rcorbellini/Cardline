@@ -892,3 +892,5 @@ nav.tabs a { white-space: nowrap; flex: none; }
   .signedin .brand .spacer { display: none; }
   .signedin .newbtn .wide { display: none; }
 }
+.notesask.on { background: color-mix(in srgb, var(--up) 14%, var(--panel)); }
+.notesask .pushacts { display: flex; gap: 12px; flex: none; }

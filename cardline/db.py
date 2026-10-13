@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -168,9 +168,20 @@ CREATE TABLE IF NOT EXISTS notifications (  -- avisos de cada conta: pipeline qu
     trade_id   INTEGER,
     count      INTEGER NOT NULL DEFAULT 1,  -- mudanças juntas no mesmo aviso (várias cartas pedidas em seguida)
     created_at TEXT NOT NULL,
-    read_at    TEXT
+    read_at    TEXT,
+    pushed_at  TEXT               -- quando foi para os celulares (Web Push); vazio: ainda na fila
 );
 CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, id);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (  -- os aparelhos que recebem os avisos (Web Push), por conta
+    endpoint   TEXT PRIMARY KEY,  -- o endereço do serviço de push do navegador para este aparelho
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    p256dh     TEXT NOT NULL,     -- as chaves do aparelho: o aviso vai cifrado, só ele lê
+    auth       TEXT NOT NULL,
+    agent      TEXT,              -- o navegador, para a pessoa reconhecer o aparelho
+    created_at TEXT NOT NULL,
+    last_ok_at TEXT
+);
 
 CREATE TABLE IF NOT EXISTS posts (  -- o vídeo de uma abertura numa rede
     run_id       INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -350,6 +361,12 @@ def _sealed_trades(con: sqlite3.Connection) -> None:
         _add_column(con, "trade_items", column, "TEXT")
 
 
+def _push(con: sqlite3.Connection) -> None:
+    """Os avisos vão para o celular (Web Push): os que já existiam contam como enviados (não chegam atrasados)."""
+    _add_column(con, "notifications", "pushed_at", "TEXT")
+    con.execute("UPDATE notifications SET pushed_at = created_at WHERE pushed_at IS NULL")
+
+
 MIGRATIONS = {
     3: lambda con: _add_column(con, "runs", "kind", "TEXT NOT NULL DEFAULT 'abertura'"),
     4: _set_icon_columns,
@@ -370,6 +387,7 @@ MIGRATIONS = {
     19: lambda con: _add_column(con, "shares", "user_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE"),
     20: _sealed_trades,
     21: lambda con: None,  # os avisos (notifications) nascem pelo SCHEMA
+    22: _push,
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 
