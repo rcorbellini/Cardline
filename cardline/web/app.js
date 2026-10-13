@@ -18,7 +18,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(auth\/|shares\/|trades|notifications|push)/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
+const OWN = /^\/api\/(auth\/|shares\/|trades|notifications|push|profile(?!s))/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -3032,9 +3032,14 @@ function openAccount() {
   const u = S.me.user, others = S.me.shared_with_me;
   $('#dlgbody').innerHTML = `<div class="editcard account">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <div class="accthead">${avatar(u, 'big')}<div><b>${esc(userName(u))}</b>${u.name ? `<span class="muted">${esc(u.email)}</span>` : ''}
+    <div class="accthead"><button type="button" class="photobtn" id="photo-pick" aria-label="Trocar a foto do perfil"
+        title="Trocar a foto">${avatar(u, 'big')}<span class="photobadge" aria-hidden="true">${CAMERA}</span></button>
+      <div><b>${esc(userName(u))}</b>${u.name ? `<span class="muted">${esc(u.email)}</span>` : ''}
       ${S.me.admin ? '<span class="muted small">administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines</span>'
-        : `<span class="muted small">${esc(planText())}</span>`}</div></div>
+        : `<span class="muted small">${esc(planText())}</span>`}
+      <span class="photoactions"><button type="button" class="linkbtn" id="photo-pick2">Trocar a foto</button>${u.photo
+        ? '<button type="button" class="linkbtn" id="photo-google">Voltar à foto do Google</button>' : ''}</span></div>
+      <input type="file" id="photo-file" accept="image/*" hidden></div>
     <section><h3>Meu perfil</h3>
       <div class="profileurl"><a href="/@${esc(u.handle)}" id="profile-link" target="_blank" rel="noopener">${esc(profileUrl(u.handle))}</a>
         <button type="button" class="btn ghost small" id="profile-copy">Copiar</button>
@@ -3084,6 +3089,11 @@ function openAccount() {
     location.href = '/';
   };
   if ($('#account-delete')) $('#account-delete').onclick = confirmDeleteAccount;
+  $('#photo-pick').onclick = $('#photo-pick2').onclick = () => $('#photo-file').click();
+  $('#photo-file').onchange = ev => { if (ev.target.files[0]) editPhoto(ev.target.files[0]); };
+  if ($('#photo-google')) $('#photo-google').onclick = async () => {
+    try { setPhoto(await api('/api/profile/photo', { method: 'DELETE' })); } catch (e) { perr(e.message); }
+  };
   const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
   const publicLabel = () => { $('#public-label').textContent = $('#profile-public').checked
     ? 'Qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines, sem nenhuma ação.'
@@ -3106,6 +3116,92 @@ function openAccount() {
       $('#handle-form').hidden = true;
       perr('');
     } catch (e) { perr(e.message); }
+  };
+}
+// ---- a foto do perfil: a pessoa escolhe a imagem, enquadra no círculo (arrastar, zoom, pinça) e a página manda o
+// quadrado já recortado (o servidor reduz e guarda em WebP) ----
+const CAMERA = '<svg viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>';
+function setPhoto(r) {  // a resposta do servidor: a foto vale no topo e no menu na hora
+  Object.assign(S.me.user, { picture: r.picture, photo: r.photo });
+  applyAccount();
+  openAccount();
+}
+async function editPhoto(file) {
+  let img;
+  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }  // a foto do celular de pé
+  catch {
+    try { img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = URL.createObjectURL(file); }); }
+    catch { $('#profile-error').textContent = 'Não deu para abrir essa imagem. Tente uma foto JPG ou PNG.'; $('#profile-error').hidden = false; return; }
+  }
+  $('#dlgbody').innerHTML = `<div class="editcard photoedit">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Foto do perfil</h2>
+    <p class="muted">Arraste para enquadrar e ajuste o zoom (no celular, também com dois dedos). O que fica dentro do
+      círculo é a sua foto.</p>
+    <div class="cropper"><canvas id="crop" width="640" height="640" aria-label="Enquadrar a foto"></canvas></div>
+    <label class="zoomrow"><span aria-hidden="true">−</span><input type="range" id="crop-zoom" min="1" max="5" step="0.01" value="1"
+      aria-label="Zoom"><span aria-hidden="true">+</span></label>
+    <p class="error" id="photo-error" hidden></p>
+    <div class="actions"><button type="button" class="btn" id="photo-save">Salvar a foto</button>
+      <button type="button" class="btn ghost" id="photo-other">Escolher outra</button>
+      <button type="button" class="btn ghost" id="photo-back">Voltar</button></div>
+    <input type="file" id="photo-file2" accept="image/*" hidden></div>`;
+  const cv = $('#crop'), ctx = cv.getContext('2d'), N = cv.width;
+  const iw = img.width, ih = img.height, cover = N / Math.min(iw, ih);  // zoom 1: a imagem cobre o quadrado inteiro
+  let zoom = 1, cx = iw / 2, cy = ih / 2;  // o ponto da imagem que fica no meio
+  const clamp = () => {
+    const half = N / 2 / (cover * zoom);  // meia janela, em pixels da imagem
+    cx = Math.min(Math.max(cx, half), iw - half);
+    cy = Math.min(Math.max(cy, half), ih - half);
+  };
+  const draw = (c = ctx, size = N) => {
+    const k = size / N, s = cover * zoom * k;
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, size, size);
+    c.drawImage(img, size / 2 - cx * s, size / 2 - cy * s, iw * s, ih * s);
+  };
+  const setZoom = (z, px = N / 2, py = N / 2) => {  // o zoom mantém parado o ponto embaixo do dedo (ou do mouse)
+    z = Math.min(5, Math.max(1, z));
+    const s0 = cover * zoom, s1 = cover * z;
+    cx += (px - N / 2) / s0 - (px - N / 2) / s1;
+    cy += (py - N / 2) / s0 - (py - N / 2) / s1;
+    zoom = z;
+    $('#crop-zoom').value = z;
+    clamp(); draw();
+  };
+  draw();
+  $('#crop-zoom').oninput = ev => setZoom(+ev.target.value);
+  const toCanvas = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) * N / r.width, (ev.clientY - r.top) * N / r.height]; };
+  const pts = new Map();
+  let pinch = null;
+  cv.onpointerdown = ev => { cv.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, toCanvas(ev)); pinch = null; };
+  cv.onpointermove = ev => {
+    if (!pts.has(ev.pointerId)) return;
+    const prev = pts.get(ev.pointerId), cur = toCanvas(ev);
+    pts.set(ev.pointerId, cur);
+    if (pts.size === 1) {  // arrastar: a imagem acompanha o dedo
+      cx -= (cur[0] - prev[0]) / (cover * zoom);
+      cy -= (cur[1] - prev[1]) / (cover * zoom);
+      clamp(); draw();
+    } else if (pts.size === 2) {  // pinça: a distância entre os dedos é o zoom
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) setZoom(zoom * d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      pinch = d;
+    }
+  };
+  cv.onpointerup = cv.onpointercancel = ev => { pts.delete(ev.pointerId); pinch = null; };
+  cv.onwheel = ev => { ev.preventDefault(); setZoom(zoom * Math.exp(-ev.deltaY / 400), ...toCanvas(ev)); };
+  $('#photo-back').onclick = openAccount;
+  $('#photo-other').onclick = () => $('#photo-file2').click();
+  $('#photo-file2').onchange = ev => { if (ev.target.files[0]) editPhoto(ev.target.files[0]); };
+  $('#photo-save').onclick = async ev => {
+    ev.target.disabled = true;
+    const out = document.createElement('canvas');
+    out.width = out.height = 512;
+    draw(out.getContext('2d'), 512);
+    const blob = await new Promise(ok => out.toBlob(ok, 'image/jpeg', 0.92));
+    try { setPhoto(await api('/api/profile/photo', { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/jpeg' } })); }
+    catch (e) { $('#photo-error').textContent = e.message; $('#photo-error').hidden = false; ev.target.disabled = false; }
   };
 }
 // excluir a conta: confirma digitando o endereço do perfil (não tem volta)

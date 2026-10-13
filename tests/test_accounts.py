@@ -43,7 +43,7 @@ def test_deleting_the_account_takes_everything_of_it_and_nothing_of_the_others(s
     db.record_value(con, friend.id)
     auth.share(con, friend.id, "outra@teste.dev")
     auth.share(con, boss.id, "amigo@teste.dev")
-    for service in ("logos", "youtube", "instagram"):
+    for service in ("logos", "fotos", "youtube", "instagram"):
         folder = auth.account_dir(settings, service, friend.id)
         folder.mkdir(parents=True)
         (folder / ("padrao.png" if service == "logos" else "token.json")).write_text(json.dumps({"access_token": "x"}))
@@ -69,7 +69,7 @@ def test_deleting_the_account_takes_everything_of_it_and_nothing_of_the_others(s
         assert con.execute(f"SELECT COUNT(*) FROM {table} WHERE {column} = ?", (friend.id,)).fetchone()[0] == 0, table
     assert con.execute("SELECT COUNT(*) FROM posts").fetchone()[0] == 0
     assert not pipeline.owner_folder(settings, friend.id).exists()
-    for service in ("logos", "youtube", "instagram"):
+    for service in ("logos", "fotos", "youtube", "instagram"):
         assert not auth.account_dir(settings, service, friend.id).exists()
     # o que é dos outros fica: a pipeline do dono (mesmo a cópia de um vídeo de parceiro), a coleção, o compartilhamento
     assert (pipeline.run_folder(settings, theirs) / "overlay.mp4").exists()

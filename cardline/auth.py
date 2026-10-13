@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import io
 import json
 import re
 import secrets
@@ -46,6 +47,7 @@ class User:
     picture: str | None = None
     handle: str | None = None  # cardline.com.br/@handle
     public: bool = False  # perfil público: qualquer um com o link vê (só ver)
+    photo: bool = False  # a foto (picture) foi enviada no cardline, e não é a do Google
 
 
 ANONYMOUS = User(0, "")  # quem abriu um perfil público sem entrar
@@ -69,8 +71,9 @@ CURRENT: ContextVar[Viewer | None] = ContextVar("cardline_viewer", default=None)
 
 def _user(row) -> User:
     keys = row.keys()
-    return User(row["id"], row["email"], row["name"], row["picture"], row["handle"] if "handle" in keys else None,
-                bool(row["public"]) if "public" in keys else False)
+    photo = row["photo"] if "photo" in keys else None
+    return User(row["id"], row["email"], row["name"], photo or row["picture"], row["handle"] if "handle" in keys else None,
+                bool(row["public"]) if "public" in keys else False, bool(photo))
 
 
 RESERVED = {"admin", "api", "app", "cardline", "suporte", "ajuda", "contato", "login", "entrar", "sair", "perfil",
@@ -208,9 +211,55 @@ def adopt(con, settings: Settings) -> None:
 
 
 def account_dir(settings: Settings, service: str, user_id: int | None) -> Path:
-    """Pasta de um usuário dentro de data/<serviço> (tokens do YouTube e do Instagram, logos)."""
+    """Pasta de um usuário dentro de data/<serviço> (tokens do YouTube e do Instagram, logos, a foto do perfil)."""
     base = settings.data_dir / service
     return base / f"u{user_id}" if user_id is not None else base
+
+
+PHOTO_SIDE = 400  # a foto aparece com até ~100 px: 400 cobre as telas de alta densidade
+PHOTO_NAME = re.compile(r"[0-9a-f]{16}\.webp")
+
+
+def set_photo(con, settings: Settings, user_id: int, data: bytes) -> str:
+    """Guarda a foto do perfil enviada no cardline e devolve o endereço dela. Fica quadrada (a página já manda
+    recortada; o que vier diferente perde as sobras do centro), com PHOTO_SIDE de lado, em WebP, em data/fotos/u<id>.
+    O nome vem do conteúdo: cada foto nova tem outro endereço, e o navegador pode guardá-la para sempre."""
+    from PIL import Image, ImageOps
+
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except Exception as e:  # noqa: BLE001 - qualquer arquivo que o Pillow não abre
+        raise ValueError("O arquivo não parece ser uma imagem.") from e
+    img = ImageOps.exif_transpose(img)  # a foto do celular deitada fica de pé
+    if img.mode in ("RGBA", "LA", "P"):  # o transparente vira branco, não preto
+        img = img.convert("RGBA")
+        img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
+    img = ImageOps.fit(img.convert("RGB"), (PHOTO_SIDE, PHOTO_SIDE), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, "WEBP", quality=86)
+    name = hashlib.sha1(out.getvalue()).hexdigest()[:16] + ".webp"
+    folder = account_dir(settings, "fotos", user_id)
+    shutil.rmtree(folder, ignore_errors=True)  # só a foto atual fica guardada
+    folder.mkdir(parents=True)
+    (folder / name).write_bytes(out.getvalue())
+    url = f"/fotos/{user_id}/{name}"
+    with con:
+        con.execute("UPDATE users SET photo = ? WHERE id = ?", (url, user_id))
+    return url
+
+
+def clear_photo(con, settings: Settings, user_id: int) -> None:
+    """Apaga a foto enviada no cardline: volta a valer a do Google (ou a inicial do nome)."""
+    shutil.rmtree(account_dir(settings, "fotos", user_id), ignore_errors=True)
+    with con:
+        con.execute("UPDATE users SET photo = NULL WHERE id = ?", (user_id,))
+
+
+def photo_file(settings: Settings, user_id: int, name: str) -> Path | None:
+    """O arquivo da foto `name` de uma conta, ou None (nome fora do padrão ou foto que já foi trocada)."""
+    path = account_dir(settings, "fotos", user_id) / name
+    return path if PHOTO_NAME.fullmatch(name) and path.is_file() else None
 
 
 def allowed(con, settings: Settings, email: str) -> bool:

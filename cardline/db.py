@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -216,7 +216,8 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     handle     TEXT,                          -- o endereço do perfil: cardline.com.br/@handle (nunca o e-mail)
     public     INTEGER NOT NULL DEFAULT 0,    -- perfil público: qualquer um com o link vê a coleção e as pipelines
     name       TEXT,
-    picture    TEXT,
+    picture    TEXT,                          -- a foto que o Google informa ao entrar
+    photo      TEXT,                          -- a foto enviada no cardline (/fotos/<id>/<nome>.webp): vale mais que a do Google
     created_at TEXT NOT NULL,
     last_login TEXT,
     prefs      TEXT                           -- JSON: as opções da última pipeline criada (moeda, chaves, cores)
@@ -388,6 +389,7 @@ MIGRATIONS = {
     20: _sealed_trades,
     21: lambda con: None,  # os avisos (notifications) nascem pelo SCHEMA
     22: _push,
+    23: lambda con: _add_column(con, "users", "photo", "TEXT"),
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

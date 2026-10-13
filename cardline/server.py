@@ -490,8 +490,8 @@ class CacheRules:
             return "private, no-cache"  # a raiz leva quem entrou para o endereço dele: nunca num cache compartilhado
         if path.startswith(("/runs/", "/logos/")):
             return "private, no-cache"
-        if path.startswith(("/img/", "/set-icons/", "/vozes/")):
-            return None  # catálogo público: o cache comum serve
+        if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/")):
+            return None  # catálogo público e fotos de perfil (o nome muda a cada foto): o cache comum serve
         return "no-cache"  # a página: index.html, app.js, app.css
 
     async def __call__(self, scope, receive, send):
@@ -1263,7 +1263,7 @@ def create_app(settings: Settings) -> FastAPI:
         users = []
         for u in c.execute("SELECT * FROM users ORDER BY last_login DESC").fetchall():
             users.append({
-                "id": u["id"], "email": u["email"], "name": u["name"], "picture": u["picture"],
+                "id": u["id"], "email": u["email"], "name": u["name"], "picture": u["photo"] or u["picture"],
                 "plan": "admin" if boss and u["id"] == boss.id else u["plan"], "created_at": u["created_at"],
                 "last_login": u["last_login"], "runs": count("SELECT COUNT(*) FROM runs WHERE user_id = ?", u["id"]),
                 "cards": count("SELECT COUNT(*) FROM collection WHERE user_id = ?", u["id"]),
@@ -1363,6 +1363,24 @@ def create_app(settings: Settings) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return {"logo": name, "url": f"/logos/{name}"}
+
+    @app.put("/api/profile/photo")
+    async def photo_upload(request: Request):
+        """A foto do perfil, enviada no cardline (a página manda já recortada); vale mais que a do Google."""
+        data = await request.body()
+        if len(data) > 8 * 1024 * 1024:
+            raise HTTPException(413, "Imagem grande demais (máximo 8 MB).")
+        try:
+            url = auth.set_photo(con(), settings, me(), data)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"picture": url, "photo": True}
+
+    @app.delete("/api/profile/photo")
+    def photo_remove():
+        """Tira a foto enviada: volta a da conta do Google (ou a inicial do nome)."""
+        auth.clear_photo(con(), settings, me())
+        return {"picture": auth.get_user(con(), me()).picture, "photo": False}
 
     @app.post("/api/runs/{run_id}/rerun")
     def rerun(run_id: int, body: RerunBody):
@@ -2186,7 +2204,7 @@ def create_app(settings: Settings) -> FastAPI:
     STATE_COOKIE = "cardline_entrada"
 
     def user_json(u: auth.User) -> dict:
-        return {"id": u.id, "email": u.email, "name": u.name, "picture": u.picture, "handle": u.handle}
+        return {"id": u.id, "email": u.email, "name": u.name, "picture": u.picture, "photo": u.photo, "handle": u.handle}
 
     def https(request: Request) -> bool:
         return request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
@@ -2434,6 +2452,15 @@ def create_app(settings: Settings) -> FastAPI:
         if not target.is_relative_to(folder) or not target.is_file():
             raise HTTPException(404, "Arquivo não encontrado.")
         return FileResponse(target)
+
+    @app.get("/fotos/{user_id}/{name}")
+    def photo_file(user_id: int, name: str):
+        """A foto do perfil: aberta como a do Google, porque aparece no perfil público e nas negociações. O nome vem do
+        conteúdo (não dá para adivinhar), então o arquivo não muda e fica em cache."""
+        path = auth.photo_file(settings, user_id, name)
+        if path is None:
+            raise HTTPException(404, "Foto não encontrada.")
+        return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
     @app.get("/logos/{name}")
     def logo_file(name: str, request: Request):

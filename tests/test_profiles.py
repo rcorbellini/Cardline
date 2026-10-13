@@ -99,3 +99,63 @@ def test_whoever_is_logged_in_goes_to_their_own_address(settings):
         assert client.head("/", follow_redirects=False).status_code == 302
         page = client.get("/")
         assert page.status_code == 200 and '<body data-profile="dono">' in page.text
+
+
+def png(size, color="red", mode="RGB") -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new(mode, size, color).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_the_profile_photo_sent_in_cardline_takes_the_place_of_the_google_one(settings):
+    import io
+
+    from PIL import Image
+
+    con = db.connect(settings.db_path)
+    owner = auth.upsert_user(con, "dono@teste.dev", "Dono Silva", "https://google/foto.jpg")
+    other = auth.upsert_user(con, "amigo@teste.dev", "Amigo Souza")
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, owner.id))
+        assert client.put("/api/profile/photo", content=b"nao e imagem").status_code == 400
+        assert client.put("/api/profile/photo", content=b"x" * (8 * 1024 * 1024 + 1)).status_code == 413
+        sent = client.put("/api/profile/photo", content=png((600, 300), (0, 0, 0, 0), "RGBA")).json()
+        assert sent["photo"] and sent["picture"].startswith(f"/fotos/{owner.id}/")
+        me = client.get("/api/auth/me").json()["user"]
+        assert me["picture"] == sent["picture"] and me["photo"]
+        img = client.get(sent["picture"])  # aberta (aparece no perfil público), em cache: o nome muda a cada foto
+        assert img.status_code == 200 and "immutable" in img.headers["cache-control"]
+        photo = Image.open(io.BytesIO(img.content))
+        assert photo.size == (auth.PHOTO_SIDE, auth.PHOTO_SIDE) and photo.getpixel((200, 200)) == (255, 255, 255)
+        # entrar de novo com o Google não troca a foto enviada
+        auth.upsert_user(con, "dono@teste.dev", "Dono Silva", "https://google/outra.jpg")
+        assert auth.get_user(con, owner.id).picture == sent["picture"]
+        newer = client.put("/api/profile/photo", content=png((100, 100))).json()["picture"]
+        assert client.get(sent["picture"]).status_code == 404  # só a foto atual fica guardada
+        assert len(list(auth.account_dir(settings, "fotos", owner.id).iterdir())) == 1
+        assert client.get(f"/fotos/{other.id}/{newer.rsplit('/', 1)[1]}").status_code == 404
+        assert client.get(f"/fotos/{owner.id}/..%2F..%2Fcardline.db").status_code == 404
+        back = client.delete("/api/profile/photo").json()
+        assert back == {"picture": "https://google/outra.jpg", "photo": False}
+        assert client.get(newer).status_code == 404
+
+
+def test_old_database_gets_the_profile_photo_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, plan TEXT NOT NULL"
+                " DEFAULT 'free', handle TEXT, public INTEGER NOT NULL DEFAULT 0, name TEXT, picture TEXT,"
+                " created_at TEXT NOT NULL, last_login TEXT, prefs TEXT)")
+    old.execute("INSERT INTO users(email, name, picture, created_at) VALUES ('a@teste.dev', 'A', 'https://g/a.jpg', '2026-10-13')")
+    old.execute("PRAGMA user_version = 22")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    user = auth.by_email(con, "a@teste.dev")
+    assert user.picture == "https://g/a.jpg" and not user.photo
