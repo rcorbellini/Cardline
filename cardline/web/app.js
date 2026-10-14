@@ -107,30 +107,6 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
   }, {passive: true});
 })();
 
-// o fundo vivo do estilo vidro (#bgfx): as manchas de cor se deslocam com a rolagem (numa onda, para nunca saírem da
-// tela), com o mouse e com a inclinação do celular; o CSS multiplica pela profundidade de cada uma
-(function bgfx() {
-  const fx = $('#bgfx');
-  if (!fx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  let px = 0, py = 0, queued = false;
-  const paint = () => {
-    queued = false;
-    fx.style.setProperty('--sy', Math.sin(scrollY / 700).toFixed(4));
-    fx.style.setProperty('--px', px.toFixed(4));
-    fx.style.setProperty('--py', py.toFixed(4));
-  };
-  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
-  const clamp = v => Math.max(-.5, Math.min(.5, v));
-  addEventListener('scroll', ask, {passive: true});
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
-    px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; ask();
-  }, {passive: true});
-  addEventListener('deviceorientation', e => {  // Android; no iPhone o navegador pede permissão e fica só a rolagem
-    if (e.gamma == null || e.beta == null) return;
-    px = clamp(e.gamma / 60); py = clamp((e.beta - 50) / 60); ask();
-  });
-})();
 // a lente que escorre: nos seletores, nas abas e no menu de baixo, a opção marcada fica numa lente só (.glider), que vai
 // de uma opção para a outra como líquido (a borda da frente sai na frente, o vidro estica e afina no caminho, passa um
 // pouco do ponto e assenta). Segue o aria-pressed/aria-current, mude o atributo ou redesenhe o grupo; só com o glass.css

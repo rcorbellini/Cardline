@@ -75,8 +75,8 @@ Os testes não rodam o JavaScript da página.
 
 - **Estilo vidro (teste):** `glass.css`, carregado depois do `app.css`, refaz os tokens e as superfícies em vidro
   translúcido sobre um fundo vivo com as cores do jogo (`html[data-game]`): o `#bgfx` do `index.html` tem oito
-  cartas sem desenho, em 3D, que flutuam e fazem paralaxe com a rolagem, o mouse e a inclinação do celular (`bgfx()`
-  no `app.js`, que respeita o "reduzir movimento"). Os botões são lentes de vidro claro (`--lens`, `--lens-rim`,
+  cartas sem desenho, em 3D, que só sobem e descem devagar (CSS puro, parado com o "reduzir movimento"; a paralaxe
+  com a rolagem e o mouse saiu porque falhava). Os botões são lentes de vidro claro (`--lens`, `--lens-rim`,
   `--lens-glow` e o reflexo no `::before`); o de destaque ganha só um véu e o texto na cor do destaque (`--tint`).
   Nada colorido fica atrás de uma superfície de vidro, porque o desfoque espalha a cor: ao deslizar a carta, os botões
   Editar e Remover são lentes que surgem com o arraste (`--swl`/`--swr`, postos pelo `setSwipe`).

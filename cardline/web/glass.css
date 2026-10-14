@@ -1,8 +1,8 @@
 /* Estilo "vidro líquido" (teste): painéis e botões de vidro sobre um fundo vivo com as cores do jogo na tela.
    Fica num arquivo só, carregado depois do app.css: tirar o <link> do index.html volta ao estilo de antes (o
    #bgfx some junto, porque só tem desenho aqui). O fundo são cartas sem desenho, em 3D, nas cores da marca de cada
-   jogo (html[data-game], posto por renderBrand); elas flutuam devagar e fazem paralaxe na rolagem, no mouse e na
-   inclinação do celular (bgfx no app.js). */
+   jogo (html[data-game], posto por renderBrand); elas só sobem e descem devagar, girando um pouco, sem seguir a
+   rolagem nem o mouse. */
 
 :root {
   --g1: #3b6cf6; --g2: #e14bd8; --g3: #8b5cf6; --g4: #38bdf8;  /* Lorcana: azul, rosa, violeta e ciano */
@@ -74,12 +74,10 @@ body { background: transparent; }
     linear-gradient(125deg, rgb(255 255 255 / .55), rgb(255 255 255 / 0) 38%),
     linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 45%, var(--c2)));
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5), 0 18px 40px -12px rgb(10 20 50 / .35);
-  /* a paralaxe: --sy vem da rolagem, --px/--py do mouse ou da inclinação; --d é a profundidade (perto mexe mais) */
-  translate: calc(var(--px, 0) * 60px * var(--d)) calc((var(--sy, 0) * -120px + var(--py, 0) * 60px) * var(--d));
   transform:
     translateY(calc(var(--float) * -2.5vh))
-    rotateX(calc(var(--rx) + var(--float) * 10deg + var(--py, 0) * -24deg))
-    rotateY(calc(var(--ry) - var(--float) * 14deg + var(--px, 0) * 28deg))
+    rotateX(calc(var(--rx) + var(--float) * 10deg))
+    rotateY(calc(var(--ry) - var(--float) * 14deg))
     rotate(calc(var(--rz) + var(--float) * 4deg));
   animation: bgfloat var(--t) ease-in-out infinite alternate;
 }
@@ -87,24 +85,24 @@ body { background: transparent; }
 .bgfx i::before, .bgfx i::after { content: ""; position: absolute; border: 1.5px solid rgb(255 255 255 / .45); }
 .bgfx i::before { inset: 6%; border-radius: calc(var(--w) * .035); }
 .bgfx i::after { width: 26%; aspect-ratio: 1; left: 37%; top: calc(50% - var(--w) * .13); rotate: 45deg; border-radius: 18%; }
-.bgfx i:nth-child(1) { --w: 30vmin; --c: var(--g1); --c2: var(--g3); --d: 1.3; --b: 3px; --o: .8; --t: 13s;
+.bgfx i:nth-child(1) { --w: 30vmin; --c: var(--g1); --c2: var(--g3); --b: 3px; --o: .8; --t: 13s;
   left: -7vmin; top: 9vh; --rx: 16deg; --ry: 26deg; --rz: -14deg; }
-.bgfx i:nth-child(2) { --w: 17vmin; --c: var(--g2); --c2: var(--g1); --d: .55; --t: 11s;
+.bgfx i:nth-child(2) { --w: 17vmin; --c: var(--g2); --c2: var(--g1); --t: 11s;
   right: 6vw; top: 5vh; --rx: -12deg; --ry: -22deg; --rz: 12deg; animation-delay: -4s; }
-.bgfx i:nth-child(3) { --w: 11vmin; --c: var(--g4); --c2: var(--g3); --d: .25; --b: 1.5px; --o: .7; --t: 15s;
+.bgfx i:nth-child(3) { --w: 11vmin; --c: var(--g4); --c2: var(--g3); --b: 1.5px; --o: .7; --t: 15s;
   left: 40vw; top: 30vh; --rx: 22deg; --ry: -10deg; --rz: -6deg; animation-delay: -7s; }
-.bgfx i:nth-child(4) { --w: 34vmin; --c: var(--g3); --c2: var(--g2); --d: 1.5; --b: 4px; --o: .75; --t: 14s;
+.bgfx i:nth-child(4) { --w: 34vmin; --c: var(--g3); --c2: var(--g2); --b: 4px; --o: .75; --t: 14s;
   right: -9vmin; top: 42vh; --rx: -18deg; --ry: -30deg; --rz: 18deg; animation-delay: -2s; }
-.bgfx i:nth-child(5) { --w: 16vmin; --c: var(--g2); --c2: var(--g4); --d: .6; --t: 12s;
+.bgfx i:nth-child(5) { --w: 16vmin; --c: var(--g2); --c2: var(--g4); --t: 12s;
   left: 9vw; top: 60vh; --rx: 10deg; --ry: 20deg; --rz: 8deg; animation-delay: -9s; }
-.bgfx i:nth-child(6) { --w: 22vmin; --c: var(--g1); --c2: var(--g2); --d: .9; --t: 16s;
+.bgfx i:nth-child(6) { --w: 22vmin; --c: var(--g1); --c2: var(--g2); --t: 16s;
   left: 52vw; top: 74vh; --rx: -20deg; --ry: 16deg; --rz: -18deg; animation-delay: -5s; }
-.bgfx i:nth-child(7) { --w: 10vmin; --c: var(--g3); --c2: var(--g1); --d: .2; --b: 2px; --o: .6; --t: 17s;
+.bgfx i:nth-child(7) { --w: 10vmin; --c: var(--g3); --c2: var(--g1); --b: 2px; --o: .6; --t: 17s;
   right: 30vw; top: 13vh; --rx: 14deg; --ry: 18deg; --rz: 24deg; animation-delay: -11s; }
-.bgfx i:nth-child(8) { --w: 26vmin; --c: var(--g4); --c2: var(--g1); --d: 1.1; --b: 2px; --t: 13s;
+.bgfx i:nth-child(8) { --w: 26vmin; --c: var(--g4); --c2: var(--g1); --b: 2px; --t: 13s;
   left: -3vw; bottom: -9vmin; --rx: 20deg; --ry: -24deg; --rz: -24deg; animation-delay: -3s; }
 @keyframes bgfloat { from { --float: -1; } to { --float: 1; } }
-@media (prefers-reduced-motion: reduce) { .bgfx i { animation: none; translate: none; } }
+@media (prefers-reduced-motion: reduce) { .bgfx i { animation: none; } }
 
 /* ---- as superfícies: vidro desfocado, com a borda acesa ---- */
 .stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs, .colorchips,
