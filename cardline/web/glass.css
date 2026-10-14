@@ -157,6 +157,22 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .3); -webkit-backdrop-filter: bl
 .swipe-act button:focus-visible { outline: none; }
 .swipe-act button:focus-visible svg { box-shadow: var(--lens-rim), 0 0 0 2px var(--accent); }
 
+/* os avisos: cada um num vidro; os ícones em lentes; o novo ganha o véu do destaque */
+.notesask, .noteslist button {
+  background: var(--glass), color-mix(in srgb, var(--panel) 70%, transparent);
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge);
+}
+.notesask.on { background: var(--glass), color-mix(in srgb, var(--up) 10%, transparent), color-mix(in srgb, var(--panel) 70%, transparent); }
+.noteslist li.unread button {
+  background: var(--glass), color-mix(in srgb, var(--tint) 12%, transparent), color-mix(in srgb, var(--panel) 70%, transparent);
+  box-shadow: var(--glass-rim), 0 0 0 .5px color-mix(in srgb, var(--accent) 45%, var(--edge));
+}
+.noteslist button { transition: transform .15s ease, filter .15s ease; }
+.noteslist button:hover { filter: brightness(1.05); }
+.noteslist button:active { transform: scale(.98); }
+.askicon, .noteslist .noteicon { background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow); }
+.notesnew { background: var(--lens), color-mix(in srgb, var(--tint) 14%, transparent); box-shadow: var(--lens-rim); }
+
 /* a grade de cartas: translúcida, sem desfoque (centenas de cartas pesariam no celular) */
 .tile, .tilecell {
   background: var(--glass), var(--panel); border-color: transparent;

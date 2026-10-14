@@ -3048,35 +3048,56 @@ async function pushOff() {  // desativar e sair da conta: este aparelho para de 
   try { await api('/api/push/remove', json({ endpoint: sub.endpoint })); } catch {}
   try { await sub.unsubscribe(); } catch {}
 }
-function pushBox() {
+const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+const NOTE_ICONS = {
+  pipeline: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>',
+  trade: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
+};
+const ago = s => {  // "há 5 min", "ontem"; depois de uma semana, a data
+  const m = Math.round((Date.now() - new Date(s)) / 60000);
+  if (m < 1) return 'agora';
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'ontem' : d < 7 ? `há ${d} dias` : dtShort(s);
+};
+function pushBox() {  // o pedido para receber os avisos no aparelho, ou o estado dele
+  const box = (text, acts = '', cls = '') => `<div class="notesask${cls}"><span class="askicon">${BELL}</span>
+    <span class="asktext">${text}</span>${acts ? `<span class="pushacts">${acts}</span>` : ''}</div>`;
   if (!pushSupported()) {
-    if (isIOS() && !installed()) return `<div class="notesask"><span>No iPhone, os avisos chegam com o cardline instalado: toque em
-      <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>, abra o cardline pelo ícone e ative aqui.</span></div>`;
-    return canNotify() && Notification.permission === 'default' ? `<div class="notesask"><span>Avisar também pelo navegador quando o
-      cardline estiver aberto em outra aba?</span><button class="btn small" id="notes-allow">Ativar</button></div>` : '';
+    if (isIOS() && !installed()) return box(`No iPhone, os avisos chegam com o cardline instalado: toque em
+      <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>, abra o cardline pelo ícone e ative aqui.`);
+    return canNotify() && Notification.permission === 'default' ? box(`Avisar também pelo navegador quando o
+      cardline estiver aberto em outra aba?`, '<button class="btn small" id="notes-allow">Ativar</button>') : '';
   }
-  if (Notification.permission === 'denied') return `<div class="notesask"><span>As notificações estão bloqueadas para o cardline neste
-    navegador. Libere nas configurações do site para receber os avisos no celular.</span></div>`;
-  if (pushSub) return `<div class="notesask on"><span><b>Avisos ativos neste aparelho</b>, mesmo com o cardline fechado.</span>
-    <span class="pushacts"><button class="linkbtn" id="push-test">Testar</button><button class="linkbtn" id="push-off">Desativar</button></span></div>`;
-  return `<div class="notesask"><span>Receber os avisos neste aparelho, mesmo com o cardline fechado?</span>
-    <button class="btn small" id="push-on">Ativar</button></div>`;
+  if (Notification.permission === 'denied') return box(`As notificações estão bloqueadas para o cardline neste
+    navegador. Libere nas configurações do site para receber os avisos no celular.`, '', ' off');
+  if (pushSub) return box('<b>Avisos ativos neste aparelho</b>, mesmo com o cardline fechado.',
+    '<button class="btn ghost small" id="push-test">Testar</button><button class="btn ghost small" id="push-off">Desativar</button>', ' on');
+  return box('Receber os avisos neste aparelho, mesmo com o cardline fechado?', '<button class="btn small" id="push-on">Ativar</button>');
 }
 navigator.serviceWorker?.addEventListener('message', ev => {  // tocou no aviso com o cardline aberto: vai para a tela dele
   if (ev.data?.open) location.href = ev.data.open;
 });
 function openNotes() {
   const items = S.notes?.items || [];
+  const fresh = items.filter(n => !n.read_at).length;
   $('#dlgbody').innerHTML = `<div class="editcard notes">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <h2>Avisos</h2>
+    <div class="noteshead"><h2>Avisos</h2>${fresh ? `<span class="notesnew">${fresh} ${fresh === 1 ? 'novo' : 'novos'}</span>` : ''}</div>
     <div id="push-box">${pushBox()}</div>
     <p class="muted small" id="push-msg" role="status" hidden></p>
-    ${items.length ? `<ul class="noteslist">${items.map((n, i) => `<li class="${n.read_at ? '' : 'unread'}"><button type="button" data-note="${i}">
-        <span class="noteicon" aria-hidden="true">${n.kind === 'pipeline' ? '▶' : '⇄'}</span>
-        <span><span class="notetext">${esc(n.text)}${n.count > 1 ? ` <span class="muted">(e mais ${n.count - 1} ${n.count === 2 ? 'mudança' : 'mudanças'})</span>` : ''}</span>
-          <small class="muted">${dt(n.created_at)}</small></span></button></li>`).join('')}</ul>`
-      : '<p class="muted">Nenhum aviso ainda. Aqui aparecem as pipelines que terminaram e o que mudou nas suas negociações.</p>'}
+    ${items.length ? `<ul class="noteslist">${items.map((n, i) => {
+      const kind = n.kind === 'pipeline' ? 'pipeline' : 'trade', bad = /falhou/i.test(n.text);
+      return `<li class="${kind}${bad ? ' bad' : ''}${n.read_at ? '' : ' unread'}"><button type="button" data-note="${i}">
+        <span class="noteicon">${NOTE_ICONS[kind]}</span>
+        <span class="notebody"><span class="notetext">${esc(n.text)}${n.count > 1 ? ` <span class="muted">(e mais ${n.count - 1} ${n.count === 2 ? 'mudança' : 'mudanças'})</span>` : ''}</span>
+          <small class="muted" title="${esc(dt(n.created_at))}">${ago(n.created_at)}</small></span>
+        ${n.read_at ? '' : '<i class="notedot" aria-label="novo"></i>'}</button></li>`;
+    }).join('')}</ul>`
+      : `<div class="notesempty"><span class="askicon">${BELL}</span><p class="muted">Nenhum aviso ainda. Aqui aparecem as pipelines que
+        terminaram e o que mudou nas suas negociações.</p></div>`}
   </div>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
