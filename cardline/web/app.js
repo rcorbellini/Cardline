@@ -109,13 +109,16 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
 
 // a lente que escorre: nos seletores, nas abas e no menu de baixo, a opção marcada fica numa lente só (.glider), que vai
 // de uma opção para a outra como líquido (a borda da frente sai na frente, o vidro estica e afina no caminho, passa um
-// pouco do ponto e assenta). Segue o aria-pressed/aria-current, mude o atributo ou redesenhe o grupo; só com o glass.css
+// pouco do ponto e assenta). Segue o aria-pressed/aria-current, mude o atributo ou redesenhe o grupo; só com o glass.css.
+// A posição fica guardada pelo nome do grupo (aria-label e o id mais perto), não pelo elemento: um grupo redesenhado
+// pelo patch() (o filtro das pipelines, as opções do vídeo) é um elemento novo e escorre do lugar do antigo
 (function glide() {
   if (!getComputedStyle(document.documentElement).getPropertyValue('--lens').trim()) return;
   const GROUPS = '.seg, .docktabs, nav.tabs';
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const isOn = el => el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-current') === 'page';
-  const last = new WeakMap(), watched = new WeakSet();
+  const last = new Map(), watched = new WeakSet();
+  const key = group => `${group.closest('[id]')?.id || ''}|${group.getAttribute('aria-label') || group.className}`;
   const sizes = new ResizeObserver(entries => entries.forEach(e => sync(e.target, false)));
   const place = (g, b) => Object.assign(g.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
   function liquid(from, to) {
@@ -135,7 +138,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
   function sync(group, animate) {
     const on = [...group.children].find(isOn);
     let g = group.querySelector(':scope > .glider');
-    if (!on) { g?.remove(); group.classList.remove('glides'); last.delete(group); return; }
+    if (!on) { g?.remove(); group.classList.remove('glides'); last.delete(key(group)); return; }
     const to = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
     if (!to.w) return;  // escondido (o menu de baixo no computador): ajeita quando aparecer
     if (!g) {
@@ -146,8 +149,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
     }
     if (!watched.has(group)) { watched.add(group); sizes.observe(group); }
     group.classList.add('glides');
-    const from = last.get(group);
-    last.set(group, to);
+    const from = last.get(key(group));
+    last.set(key(group), to);
     place(g, to);
     if (animate && from && from.x !== to.x && !still.matches) {
       g.getAnimations().forEach(a => a.cancel());
@@ -159,6 +162,11 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
     for (const r of records) {
       const el = r.type === 'attributes' ? r.target.parentElement : r.target;
       if (el?.matches?.(GROUPS)) groups.add(el);
+      for (const n of r.addedNodes || []) {  // um trecho redesenhado: os grupos que vieram nele
+        if (n.nodeType !== 1) continue;
+        if (n.matches(GROUPS)) groups.add(n);
+        n.querySelectorAll(GROUPS).forEach(gr => groups.add(gr));
+      }
     }
     groups.forEach(gr => sync(gr, true));
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current'] });

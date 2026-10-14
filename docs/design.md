@@ -61,6 +61,9 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### Seletores, abas e o menu de baixo
 - A opção marcada é uma lente só (`.glider`, do `glide()`), que escorre de uma opção para a outra em 850 ms. Um
   grupo novo com `aria-pressed` ou `aria-current` já ganha o efeito.
+- O `glide()` guarda a posição pelo nome do grupo (o `aria-label` e o id mais perto), então um seletor redesenhado
+  pelo `patch()` também escorre do lugar do antigo. **Dê sempre um `aria-label` ao grupo**, único na tela. Sem ele, o
+  efeito só funciona quando o grupo muda o atributo no lugar (foi o que faltava no filtro das pipelines).
 - A lente do seletor (`.seg`) é neutra. A do menu de baixo também, com o ícone na cor do destaque.
 - `-webkit-tap-highlight-color: transparent` no `html`: o retângulo azul do Android aparecia antes da lente. O
   retorno do toque é o `scale(.96)` do `:active`.
