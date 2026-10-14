@@ -37,6 +37,9 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
 ## Planos
 
 - **Administrador** (o `admin_email`): sem limite. Cuida dos sets, do cliente OAuth e do painel Admin.
+  - Abre qualquer conta só para ver (`auth.can_see`), mesmo de perfil privado, para atender quem pede ajuda. Vê o
+    que quem recebe o compartilhamento vê, e a política de privacidade diz isso. A negociação não usa esse acesso:
+    lá, ver a coleção de um perfil privado continua pedindo o consentimento do dono.
 - **Grátis:** qualquer conta do Google.
   - Por dia: 2 aberturas, 1 cadastro, 1 registro de lacrados e 2 atualizações (preços ou números das redes).
   - Passou do limite: a pipeline é criada e fica aguardando, e "Rodar agora" libera quando o limite permitir.

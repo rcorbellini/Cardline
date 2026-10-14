@@ -122,7 +122,8 @@ def test_admin_panel_and_partner_videos(settings, videos):
         assert [v["id"] for v in stats["partner_videos"]] == [shared] and stats["partner_videos"][0]["email"] == "amigo@teste.dev"
         assert {u["email"]: u["plan"] for u in stats["users"]} == {"dono@teste.dev": "admin", "amigo@teste.dev": "free"}
         assert boss.get(f"/runs/{shared}/overlay.mp4").content == b"video"  # liberado para os parceiros
-        assert boss.get(f"/runs/{private}/overlay.mp4").status_code == 404  # o resto continua só do dono
+        # o administrador vê qualquer conta como quem recebeu o compartilhamento: o vídeo com overlay, não o enviado
+        assert boss.get(f"/runs/{private}/overlay.mp4").content == b"video"
         # o que o termo libera é o vídeo original, sem overlay nem narração
         video = stats["partner_videos"][0]
         assert video["video"] == f"/runs/{shared}/a.mp4" and video["terms"] == plans.terms_version()
@@ -145,6 +146,24 @@ def test_the_admin_makes_an_account_premium(settings):
         assert boss.patch(f"/api/admin/users/{boss.id}", json={"plan": "premium"}).status_code == 400
         assert boss.patch(f"/api/admin/users/{free.id}", json={"plan": "ouro"}).status_code == 400
         assert boss.patch("/api/admin/users/999", json={"plan": "premium"}).status_code == 404
+
+
+def test_the_admin_opens_any_account_only_to_see_even_a_private_one(settings):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        other = session(client, con, "outro@teste.dev")
+        handle = auth.get_user(con, free.id).handle
+        assert {u["id"]: u["handle"] for u in boss.get("/api/admin/stats").json()["users"]}[free.id] == handle
+        assert not auth.get_user(con, free.id).public  # o perfil é privado
+        assert boss.get(f"/api/profiles/{handle}").json()["can_view"] is True
+        assert other.get(f"/api/profiles/{handle}").json()["can_view"] is False  # os outros continuam de fora
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        view = {"X-Cardline-Owner": str(free.id)}
+        assert client.get("/api/collection", headers=view).status_code == 200
+        assert client.post("/api/lists", headers=view, json={"name": "x", "game": "lorcana"}).status_code == 403  # só ver
+        client.cookies.set(auth.COOKIE, auth.new_session(con, other.id))
+        assert client.get("/api/collection", headers=view).status_code == 403
 
 
 def test_the_admin_runs_a_partner_video_again_in_any_account(settings, videos):

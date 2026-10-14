@@ -512,7 +512,7 @@ class AuthGate:
             if scope["method"] not in ("GET", "HEAD"):
                 return await JSONResponse({"detail": "Você está vendo a coleção de outra pessoa: só visualização."},
                                           403)(scope, receive, send)
-            if not auth.can_view(con, user, int(view)):
+            if not auth.can_see(con, self.settings, user, int(view)):
                 return await JSONResponse({"detail": "Essa coleção não foi compartilhada com você."}, 403)(scope, receive, send)
             owner = int(view)
         token = auth.CURRENT.set(auth.Viewer(user, owner))
@@ -1469,7 +1469,7 @@ def create_app(settings: Settings) -> FastAPI:
         users = []
         for u in c.execute("SELECT * FROM users ORDER BY last_login DESC").fetchall():
             users.append({
-                "id": u["id"], "email": u["email"], "name": u["name"], "picture": u["photo"] or u["picture"],
+                "id": u["id"], "email": u["email"], "name": u["name"], "handle": u["handle"], "picture": u["photo"] or u["picture"],
                 "plan": "admin" if boss and u["id"] == boss.id else u["plan"], "created_at": u["created_at"],
                 "last_login": u["last_login"], "runs": count("SELECT COUNT(*) FROM runs WHERE user_id = ?", u["id"]),
                 "cards": count("SELECT COUNT(*) FROM collection WHERE user_id = ?", u["id"]),
@@ -2580,7 +2580,7 @@ def create_app(settings: Settings) -> FastAPI:
         if owner is None:
             raise HTTPException(404, "Esse perfil não existe.")
         user = auth.request_user(c, settings, session_cookie(request.headers.get("cookie")))
-        can = auth.can_view(c, user or auth.ANONYMOUS, owner.id)
+        can = auth.can_see(c, settings, user or auth.ANONYMOUS, owner.id)
         out = {"handle": owner.handle, "public": owner.public, "can_view": can, "own": bool(user and user.id == owner.id),
                "logged_in": user is not None}
         if can:
@@ -2667,7 +2667,7 @@ def create_app(settings: Settings) -> FastAPI:
                 # termo libera); os outros, só o que a página mostra
                 partners = json.loads(row["options"] or "{}").get("partners") and auth.is_admin(con(), settings, user)
                 if not (partners and path == Path(row["video"]).name or SHOWN_FILES.fullmatch(path) and (
-                        partners or auth.can_view(con(), user, row["user_id"]))):
+                        partners or auth.can_see(con(), settings, user, row["user_id"]))):
                     raise HTTPException(404, "Arquivo não encontrado.")
         folder = (settings.root / row["dir"]).resolve()
         target = (folder / path).resolve()

@@ -430,7 +430,8 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
   **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. A conferência das cartas
   com IA (o modelo de visão roda no servidor) não faz parte do grátis: a chave fica desligada e travada. O
-  administrador torna uma conta **Premium** (ou a volta para o grátis) na lista de contas do Admin. O grátis tem até
+  administrador torna uma conta **Premium** (ou a volta para o grátis) na lista de contas do Admin, e o `@nome` de
+  cada linha abre a conta só para ver, mesmo com o perfil privado. O grátis tem até
   3 listas de cartas, e o Premium, sem limite; os outros limites do Premium ainda vão ser definidos, e até lá são os
   do grátis.
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar

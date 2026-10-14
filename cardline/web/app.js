@@ -3094,6 +3094,7 @@ function renderAdmin() {
     <section><h3 class="grouphead">Contas</h3><ul class="panel slist runlist">${a.users.map(u => `<li><div class="runrow userrow">
         ${avatar(u, 'row')}
         <span class="rinfo"><span class="rtitle"><b>${esc(u.name || u.email)}</b></span>${u.name ? `<small>${esc(u.email)}</small>` : ''}
+          ${u.handle ? `<small><a href="/@${encodeURIComponent(u.handle)}#/colecao" title="Abre a conta só para ver, mesmo com o perfil privado">@${esc(u.handle)} ›</a></small>` : ''}
           <small><span>${fmtInt(u.runs)} ${u.runs === 1 ? 'pipeline' : 'pipelines'}</span> · <span>${fmtInt(u.cards)} cartas</span> · <span>entrou ${u.last_login ? dtShort(u.last_login) : '—'}</span></small>
           <small class="usage">${usage(u)}</small></span>
         <span class="uplan"><b>${plan(u.plan)}</b>${planAction(u)}</span>

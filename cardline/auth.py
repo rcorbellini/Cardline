@@ -477,6 +477,12 @@ def can_view(con, user: User, owner_id: int) -> bool:
         "SELECT 1 FROM shares WHERE owner_id = ? AND email = ?", (owner_id, user.email)).fetchone() is not None
 
 
+def can_see(con, settings: Settings, user: User, owner_id: int) -> bool:
+    """O `can_view` da página e dos arquivos: o administrador também vê qualquer conta (só ver), para cuidar do
+    serviço. A negociação continua no `can_view`, porque lá ver a coleção pede o consentimento do dono."""
+    return can_view(con, user, owner_id) or is_admin(con, settings, user)
+
+
 # --- arquivos com link assinado (o Instagram baixa o vídeo sem sessão) ------------------------
 
 
