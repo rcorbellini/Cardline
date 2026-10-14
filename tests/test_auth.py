@@ -253,3 +253,11 @@ def test_logo_social_accounts_and_collection_belong_to_each_user(settings, monke
         assert friend.post(f"/api/runs/{mine}/posts/youtube", json={"title": "x"}).status_code == 404
         assert friend.post("/api/youtube/disconnect").status_code == 200  # desconecta só o canal dele (nenhum)
         assert owner.get("/api/youtube").json()["connected"]
+
+
+def test_google_name_with_the_same_nickname_is_not_repeated(tmp_path):
+    con = db.connect(tmp_path / "c.db")
+    # com o apelido igual ao nome, o Google manda "Nome (Nome)"; apelido diferente fica como veio
+    assert auth.upsert_user(con, "a@teste.dev", "Ana Lima (Ana Lima)").name == "Ana Lima"
+    assert auth.upsert_user(con, "b@teste.dev", "Bruno Reis (Bru)").name == "Bruno Reis (Bru)"
+    assert auth.clean_name(None) is None

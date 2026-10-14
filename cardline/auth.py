@@ -155,8 +155,18 @@ def by_email(con, email: str) -> User | None:
     return _user(row) if row else None
 
 
+def clean_name(name: str | None) -> str | None:
+    """O nome que o Google manda, sem a repetição: com apelido ligado, ele vem "Nome (Apelido)", e quando os dois são
+    iguais vira "Rafael Corbellini (Rafael Corbellini)". Apelido diferente fica."""
+    if not name:
+        return name
+    m = re.fullmatch(r"\s*(.+?)\s*\((.+)\)\s*", name)
+    return m.group(1) if m and m.group(1).casefold() == m.group(2).strip().casefold() else name.strip()
+
+
 def upsert_user(con, email: str, name: str | None = None, picture: str | None = None) -> User:
     email = email.strip().lower()
+    name = clean_name(name)
     with con:
         con.execute("INSERT INTO users(email, name, picture, created_at, last_login) VALUES (?, ?, ?, ?, ?)"
                     " ON CONFLICT(email) DO UPDATE SET name = COALESCE(excluded.name, name),"
