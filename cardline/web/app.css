@@ -999,6 +999,20 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .newsets .setchip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text); padding: 3px 4px 3px 10px; }
 .newsets .setchip .linkbtn { padding: 0 4px; }
 .cardchart { margin: 16px 0 4px; }
+/* chave e valor nos detalhes (kv() no app.js): um grupo com o rótulo à esquerda e o valor à direita, uma linha fina
+   entre os itens, e o título do grupo em cima, com a ação dele à direita */
+.kv { margin: 0 0 4px; padding: 0 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.kv > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 42px; padding: 8px 0; font-size: 14px;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 12%, transparent); box-sizing: border-box; }
+.kv > div:last-child { border-bottom: 0; }
+.kv dt { color: var(--muted); flex: none; }
+.kv dd { margin: 0; min-width: 0; text-align: right; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; }
+.kv > div.on dd { font-weight: 700; }
+.kv .setref { display: inline-flex; align-items: center; white-space: normal; text-align: right; }
+.kvhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 30px; margin: 18px 0 6px; }
+.kvhead b { font-size: 15px; }
+.kvhead .linkbtn { font-size: 13px; }
+.dlg .sub + .kv { margin-top: 12px; }
 .cardchart .charthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .cardchart .copieshead { margin: 0; }
 .cardchart .chartwrap { min-height: 0; }

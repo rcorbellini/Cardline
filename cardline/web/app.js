@@ -386,6 +386,10 @@ async function cardChart(e) {
   const rate = () => S.meta.rates[S.cur] ?? 1;
   timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor da carta' });
 }
+// a lista de chave e valor dos detalhes (como os ajustes do iOS): o rótulo à esquerda, o valor à direita; `strong`
+// destaca a linha que vale para a cópia (o preço do acabamento dela)
+const kv = (k, v, strong = false) => `<div${strong ? ' class="on"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`;
+const kvHead = (title, extra = '') => `<div class="kvhead"><b>${title}</b>${extra}</div>`;
 function openCard(e) {
   openEntry = e;
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
@@ -410,25 +414,26 @@ function openCard(e) {
       <div>
         <h2>${esc(cardName(c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
         <p class="sub">${esc(c.version || (e.lang === 'pt' && c.name_pt && c.name_pt !== c.name ? `em inglês: ${c.name}` : ''))}</p>
-        <dl class="facts">
-          <dt>Set</dt><dd><span class="setref">${setIcon(c.set, 'seticon small')}${esc(setTitle(c.set))}</span> · nº ${esc(c.number)}</dd>
-          <dt>Raridade</dt><dd><span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>${e.foil ? ` <span class="foilpill">${foilTag()}</span>` : ''}</dd>
-          <dt>${esc(G().color_label)}</dt><dd>${esc(inkLabel(c.ink))}</dd>
-          <dt>${S.game === 'pokemon' ? 'Categoria' : 'Tipo'}</dt><dd>${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}</dd>
-          <dt>Preço normal</dt><dd class="num">${money(c.usd)}</dd>
-          <dt>Preço ${esc(fl.toLowerCase())}</dt><dd class="num">${money(c.usd_foil)}</dd>
-          ${e.qty ? `<dt>Na coleção</dt><dd class="num">${e.qty} · total ${money(e.value)}</dd>` : ''}
+        <dl class="kv">
+          ${kv('Set', `<span class="setref">${setIcon(c.set, 'seticon small')}${esc(setTitle(c.set))}</span>`)}
+          ${kv('Número', `<span class="num">${esc(c.number)}</span>`)}
+          ${kv('Raridade', `${e.foil ? `<span class="foilpill">${foilTag()}</span> ` : ''}<span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>`)}
+          ${kv(esc(G().color_label), esc(inkLabel(c.ink)))}
+          ${kv(S.game === 'pokemon' ? 'Categoria' : 'Tipo', `${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}`)}
         </dl>
-        <div class="cardactions">
-          ${own ? `<button class="btn" data-copy-more>+ Mais uma cópia</button>` : interestButton(e)}
-          ${c.tcg ? `<a class="btn ghost" href="${esc(c.tcg)}" target="_blank" rel="noopener">Ver no TCGplayer ↗</a>` : ''}
-        </div>
-        ${own ? '' : interestHint(e)}
+        ${kvHead('Preço de hoje', c.tcg ? `<a class="linkbtn" href="${esc(c.tcg)}" target="_blank" rel="noopener">TCGplayer ↗</a>` : '')}
+        <dl class="kv">
+          ${kv('Normal', money(c.usd), !e.foil)}
+          ${kv(esc(fl), money(c.usd_foil), e.foil)}
+          ${e.qty ? kv('Na coleção', `${e.qty} × · ${money(e.value)}`) : ''}
+        </dl>
+        ${own ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
         <p class="error" id="copy-error" hidden></p>
         <section class="cardchart"><div class="charthead"><b class="copieshead">Valor da carta</b>
           <ul class="legend" id="card-legend"></ul></div>
           <div class="chartwrap" id="card-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>
-        ${copies ? `<b class="copieshead">Cópias</b><ul class="copies">${copies}</ul>` : ''}
+        ${copies || own ? kvHead('Cópias', own ? '<button class="btn ghost small" data-copy-more>+ Mais uma</button>' : '') : ''}
+        ${copies ? `<ul class="copies">${copies}</ul>` : ''}
       </div>
     </div>`;
   $('#dlg').className = 'dlg';

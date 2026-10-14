@@ -101,8 +101,8 @@ A coleção é editável pelo dono:
   (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje. Para
   muitas cartas, o link **Tente pela pipeline de cadastro** abre a nova pipeline já no cadastro de coleção
   (`#/nova?tipo=cadastro`).
-- No detalhe da carta, **+ Mais uma cópia** repete a carta, e cada cópia tem **Editar** (foil ou não, idioma, ou
-  trocar por outra carta) e **Remover**.
+- No detalhe da carta, **+ Mais uma** (no título **Cópias**) repete a carta, e cada cópia tem **Editar** (foil ou
+  não, idioma, ou trocar por outra carta) e **Remover**. O link do TCGplayer fica no título **Preço de hoje**.
 - Corrigir ou remover uma cópia de pipeline muda só a coleção: a pipeline e o vídeo continuam como foram
   identificados, e reprocessar a pipeline não desfaz a correção nem traz de volta a carta removida (na lista da
   pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
