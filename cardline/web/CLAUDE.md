@@ -100,6 +100,10 @@ Os testes não rodam o JavaScript da página.
   - Um `input` dentro de linha flex precisa de `width: 0; flex: 1`, senão o tamanho mínimo dele alarga o diálogo.
 - **Especificidade:** regras como `.switchrow` são declaradas depois de muita coisa. Para mudar uma linha
   específica, use dois seletores (`.switchrow.colorsopt`).
+- **Detalhes** (carta, lacrado): chave e valor com `kv(rótulo, valor)` dentro de `<dl class="kv">`, e o título do
+  grupo com `kvHead(título, ação)` (a ação do grupo fica à direita do título, como o "+ Mais uma" das cópias).
+- **Lacrados:** cada linha de `sealed` é uma compra (quantidade e pago por unidade). A lista junta as compras do mesmo
+  produto (`sealedGroups()`, por set e nome), e o detalhe (`openSealed`) mostra as compras uma a uma.
 - Botão de ação destrutiva usa `.btn.danger`; link com cara de texto usa `.linkbtn`; chave liga/desliga é
   `<input type="checkbox" role="switch" class="switch">` dentro de `.switchrow`.
 

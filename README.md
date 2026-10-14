@@ -110,8 +110,10 @@ A coleção é editável pelo dono:
 
 **Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
 fechados. **+ Adicionar lacrado**: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
-preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. Cada item mostra o valor de hoje
-(preço × quantidade) e o resultado sobre o pago; a quantidade (só os fechados) muda no − / +. Um booster aberto
+preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. A lista junta o mesmo produto numa linha,
+com a foto, a quantidade, o valor de hoje e o resultado sobre o pago. Tocar abre o detalhe: o valor de hoje, o
+link do TCGplayer e as **Compras**, cada uma com a quantidade e o pago por unidade (**Editar**, **Remover**).
+Comprou outra leva por outro preço? **+ Nova compra** registra a quantidade e o valor dela. Um booster aberto
 numa pipeline sai do estoque, mas continua registrado nela. Os preços dos lacrados são
 atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísticas têm um painel próprio para eles.
 

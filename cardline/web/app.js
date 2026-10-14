@@ -2079,29 +2079,136 @@ function sealedResult(value, paid) {  // valor de hoje sobre o pago
   if (paid == null || value == null) return '';
   return `<span class="${cls(value - paid)}">${money(value - paid, true)} (${pctTxt(value, paid)})</span>`;
 }
+// as compras do mesmo produto (set e nome) viram uma linha só; cada compra (uma linha de `sealed`) guarda a quantidade
+// e quanto se pagou por unidade, para registrar outra leva com outro preço
+function sealedGroups() {
+  const by = new Map();
+  for (const x of S.sealed?.items || []) {
+    const key = `${x.set_code}|${x.name}`;
+    if (!by.has(key)) by.set(key, { key, name: x.name, set_code: x.set_code, lots: [] });
+    by.get(key).lots.push(x);
+  }
+  return [...by.values()].map(g => {
+    const ls = g.lots, paid = ls.filter(x => x.paid_total_usd != null), sum = (a, f) => a.reduce((n, x) => n + (f(x) ?? 0), 0);
+    const priced = ls.find(x => x.product_id != null) || ls[0];
+    const qty = sum(ls, x => x.qty), value = sum(ls, x => x.value_usd);
+    return { ...g, qty, value_usd: value, usd: priced.usd ?? (qty ? value / qty : null), image: ls.find(x => x.image)?.image,
+      product_id: priced.product_id, paid_usd: paid.length ? sum(paid, x => x.paid_total_usd) : null, paid_all: paid.length === ls.length,
+      value_of_paid_usd: sum(paid, x => x.value_usd), in_trade: sum(ls, x => x.in_trade), trade: ls.find(x => x.trade)?.trade };
+  }).sort((a, b) => b.value_usd - a.value_usd || a.name.localeCompare(b.name));
+}
+const sealedImg = (src, big = false) => src ? `<img src="${esc(big ? src.replace(/_200w\./, '_400w.') : src)}" alt="" loading="lazy">` : '<span class="noimg"></span>';
 function renderSealed() {
   const d = S.sealed;
   if (!d) return;
   patch($('#sealed-sum'), d.items.length ? `<b>${d.qty}</b> ${d.qty === 1 ? 'item' : 'itens'} · <b class="num">${money(d.value_usd)}</b> hoje` +
     (d.paid_usd != null ? ` · pago ${money(d.paid_usd)} · ${sealedResult(d.value_of_paid_usd, d.paid_usd)}` : '') : '');
-  patch($('#sealed-list'), d.items.length ? d.items.map(x => `
-    <article class="panel sealeditem">
-      ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
-      <div class="sinfo"><b>${esc(x.name)}</b><span class="muted">${esc(setTitle(x.set_code))}</span>
-        <span class="muted">${money(x.usd)} cada${paidEach(x) ? ` · pago ${paidEach(x)} cada` : ''}</span></div>
-      <div class="sqty" role="group" aria-label="Quantidade de ${esc(x.name)}">${RO() ? `<b>${x.qty}×</b>` : `
-        <button class="iconbtn" data-sealed-qty="${x.id}" data-delta="-1" ${x.qty <= 1 ? 'disabled' : ''} aria-label="Um a menos">−</button>
-        <b>${x.qty}</b><button class="iconbtn" data-sealed-qty="${x.id}" data-delta="1" aria-label="Um a mais">+</button>`}</div>
-      <div class="sval"><b class="num">${money(x.value_usd)}</b>${sealedResult(x.value_usd, x.paid_total_usd)}</div>
-      ${RO() ? `<div class="sact">${sealedInterest(x)}</div>` : `<div class="sact"><button class="linkbtn" data-sealed-paid="${x.id}">${x.paid == null ? 'Informar o pago' : 'Editar o pago'}</button>
-        <button class="linkbtn" data-sealed-del="${x.id}">Remover</button></div>`}
-    </article>`).join('') : `<p class="empty">Nenhum lacrado ainda.${RO() ? '' : ' Use “+ Adicionar lacrado”.'}</p>`);
+  const groups = sealedGroups();
+  patch($('#sealed-list'), groups.length ? `<ul class="panel slist">${groups.map(g => `
+    <li><button class="sealedrow" data-sealed-open="${esc(g.key)}">
+      <span class="simg">${sealedImg(g.image)}</span>
+      <span class="sinfo"><b>${esc(g.name)}</b><span class="muted">${esc(setTitle(g.set_code))}</span>
+        <span class="muted small">${g.qty} × ${money(g.usd)}</span></span>
+      <span class="sval"><b class="num">${money(g.value_usd)}</b>${sealedResult(g.value_of_paid_usd, g.paid_usd)}</span>
+    </button>${RO() ? `<div class="rowint">${sealedInterest(g)}</div>` : ''}</li>`).join('')}</ul>`
+    : `<p class="empty">Nenhum lacrado ainda.${RO() ? '' : ' Use “+ Adicionar lacrado”.'}</p>`);
+  if ($('#dlg').open && openSealedKey) openSealed(openSealedKey, true);
 }
-function sealedInterest(x) {  // no lacrado de outra pessoa: põe uma unidade na negociação, como as cartas
-  const n = x.in_trade || 0;
-  const on = n ? `<a class="btn ghost small tileint on" href="${tradeHref(x.trade)}">✓ Na negociação${x.qty > 1 ? ` (${n}/${x.qty})` : ''}</a>` : '';
-  const more = n < x.qty ? `<button class="btn ghost small tileint" data-sealed-interest="${x.id}">${!S.me?.user ? 'Entrar para negociar' : n ? '+ Mais um' : 'Tenho interesse'}</button>` : '';
+function sealedInterest(g) {  // no lacrado de outra pessoa: põe uma unidade na negociação, como as cartas (da compra que ainda tem)
+  const n = g.in_trade || 0, lot = g.lots.find(x => (x.in_trade || 0) < x.qty);
+  const on = n ? `<a class="btn ghost small tileint on" href="${tradeHref(g.trade)}">✓ Na negociação${g.qty > 1 ? ` (${n}/${g.qty})` : ''}</a>` : '';
+  const more = lot ? `<button class="btn ghost small tileint" data-sealed-interest="${lot.id}">${!S.me?.user ? 'Entrar para negociar' : n ? '+ Mais um' : 'Tenho interesse'}</button>` : '';
   return on + more;
+}
+// o detalhe do lacrado: a foto grande, o valor de hoje e as compras, cada uma com a quantidade e o pago
+let openSealedKey = null;
+function lotForm(x) {  // uma compra nova (sem x) ou a edição de uma
+  const cur = x?.paid_currency || (S.cur === 'USD' ? 'USD' : 'BRL');
+  return `<form class="lotform" id="lot-form" data-lot="${x?.id ?? ''}">
+    <b>${x ? 'Editar a compra' : 'Nova compra'}</b>
+    <div class="fields">
+      <label>Quantidade<input type="number" id="lot-qty" min="1" step="1" value="${x?.qty ?? 1}" required></label>
+      <label>Pago por unidade<span class="inline"><input type="text" id="lot-paid" inputmode="decimal" placeholder="opcional" value="${x?.paid != null ? nf.format(x.paid) : ''}">
+        <select id="lot-cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD" ${cur === 'USD' ? 'selected' : ''}>US$</option></select></span></label>
+    </div>
+    <div class="actions"><button class="btn">${x ? 'Salvar' : 'Adicionar compra'}</button><button class="btn ghost" type="button" data-lot-cancel>Cancelar</button></div>
+  </form>`;
+}
+function openSealed(key, keep = false) {
+  const g = sealedGroups().find(x => x.key === key);
+  if (!g) { if ($('#dlg').open && openSealedKey === key) $('#dlg').close(); openSealedKey = null; return; }
+  if (keep && $('#lot-form')) return;  // um formulário aberto não some com o polling
+  openSealedKey = key;
+  const own = !RO(), tcg = g.product_id ? `https://www.tcgplayer.com/product/${g.product_id}` : null;
+  const lots = g.lots.map(x => {
+    const where = x.run_id ? `<a href="#/pipelines/${x.run_id}" onclick="document.getElementById('dlg').close()">Pipeline de lacrados #${x.run_id}</a> · ${dt(x.added_at)}`
+      : `Adicionada em ${dt(x.added_at)}`;
+    return `<li><div class="lotline"><b>${x.qty} ×</b> ${paidEach(x) ? `pago ${paidEach(x)} cada` : '<span class="muted">sem o valor pago</span>'}
+        ${sealedResult(x.value_usd, x.paid_total_usd)}</div>
+      <span class="muted small">${where}</span>
+      ${own ? `<span class="copyactions"><button class="linkbtn" data-lot-edit="${x.id}">Editar</button>
+        <button class="linkbtn danger" data-lot-del="${x.id}">Remover</button></span>` : ''}</li>`;
+  }).join('');
+  patch($('#dlgbody'), `
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <div class="body">
+      <div class="sealedart">${sealedImg(g.image, true)}</div>
+      <div>
+        <h2>${esc(g.name)}</h2>
+        <p class="sub">${esc(setTitle(g.set_code))}</p>
+        ${kvHead('Valor de hoje', tcg ? `<a class="linkbtn" href="${esc(tcg)}" target="_blank" rel="noopener">TCGplayer ↗</a>` : '')}
+        <dl class="kv">
+          ${kv('Mercado, cada', money(g.usd))}
+          ${kv('Na coleção', `${g.qty} × · ${money(g.value_usd)}`, true)}
+          ${g.paid_usd != null ? kv(g.paid_all ? 'Pago' : 'Pago (das compras com valor)', money(g.paid_usd)) + kv('Resultado', sealedResult(g.value_of_paid_usd, g.paid_usd)) : ''}
+        </dl>
+        ${own ? '' : `<div class="cardactions">${sealedInterest(g)}</div>`}
+        <p class="error" id="lot-error" hidden></p>
+        ${kvHead(g.lots.length > 1 ? `Compras (${g.lots.length})` : 'Compras', own && g.product_id != null ? '<button class="btn ghost small" data-lot-new>+ Nova compra</button>' : '')}
+        <div id="lot-slot"></div>
+        <ul class="copies lots">${lots}</ul>
+        ${own ? '<p class="muted small lotnote">Comprou outra leva por outro preço? Use “+ Nova compra”: cada compra guarda a quantidade e quanto você pagou por unidade.</p>' : ''}
+      </div>
+    </div>`);
+  $('#dlg').className = 'dlg sealeddlg';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlgbody').onclick = async ev => {
+    const fail = err => { $('#lot-error').textContent = err.message; $('#lot-error').hidden = false; };
+    const want = ev.target.closest('[data-sealed-interest]');
+    if (want) { await wantSealed(want); return; }
+    const b = ev.target.closest('[data-lot-new], [data-lot-edit], [data-lot-del], [data-lot-cancel]');
+    if (!b) return;
+    if (b.dataset.lotCancel !== undefined) { $('#lot-slot').innerHTML = ''; return; }
+    if (b.dataset.lotNew !== undefined || b.dataset.lotEdit) {
+      const x = g.lots.find(l => String(l.id) === b.dataset.lotEdit);
+      $('#lot-slot').innerHTML = lotForm(x);
+      $('#lot-qty').focus();
+      $('#lot-form').onsubmit = async ev2 => {
+        ev2.preventDefault();
+        $('#lot-error').hidden = true;
+        const raw = $('#lot-paid').value.trim(), paid = raw ? parseMoney(raw) : null, qty = parseInt($('#lot-qty').value, 10);
+        if (!(qty >= 1)) { fail(new Error('Informe a quantidade (1 ou mais).')); return; }
+        if (raw && paid == null) { fail(new Error('Valor pago inválido.')); return; }
+        try {
+          if (x) await api(`/api/sealed/${x.id}`, json({ qty, paid, paid_currency: $('#lot-cur').value }, 'PATCH'));
+          else await api('/api/sealed', json({ set_code: g.set_code, product_id: g.product_id, qty, paid, paid_currency: $('#lot-cur').value }));
+          $('#lot-slot').innerHTML = '';
+          await loadSealed();
+        } catch (err) { fail(err); }
+      };
+      return;
+    }
+    const x = g.lots.find(l => String(l.id) === b.dataset.lotDel);
+    if (!confirm(`Remover esta compra (${x.qty} × ${x.name}) dos lacrados?`)) return;
+    try { await api(`/api/sealed/${x.id}`, { method: 'DELETE' }); await loadSealed(); } catch (err) { fail(err); }
+  };
+}
+async function wantSealed(b) {  // "Tenho interesse" num lacrado de outra pessoa
+  if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
+  b.disabled = true;
+  try { if (await tradeAdd({ owner: S.viewAs.id, sealed: +b.dataset.sealedInterest }, S.viewAs.handle)) { await refresh(true); await loadSealed(); } }
+  catch (e) { alert(e.message); }
+  b.disabled = false;
 }
 function renderSealedResumo() {
   const d = S.sealed;
@@ -2158,36 +2265,13 @@ $('#sealed-form').onsubmit = async ev => {
     await loadSealed();
   } catch (e) { $('#sealed-error').textContent = e.message; $('#sealed-error').hidden = false; }
 };
-$('#sealed-list').addEventListener('click', async ev => {
+$('#sealed-list').addEventListener('click', ev => {
   const want = ev.target.closest('[data-sealed-interest]');
-  if (want) {
-    if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
-    want.disabled = true;
-    try { if (await tradeAdd({ owner: S.viewAs.id, sealed: +want.dataset.sealedInterest }, S.viewAs.handle)) await refresh(true); }
-    catch (e) { alert(e.message); }
-    want.disabled = false;
-    return;
-  }
-  const b = ev.target.closest('[data-sealed-qty], [data-sealed-paid], [data-sealed-del]');
-  if (!b) return;
-  const id = b.dataset.sealedQty || b.dataset.sealedPaid || b.dataset.sealedDel, x = S.sealed.items.find(i => String(i.id) === id);
-  try {
-    if (b.dataset.sealedQty) await api(`/api/sealed/${id}`, json({ qty: x.qty + +b.dataset.delta }, 'PATCH'));
-    if (b.dataset.sealedPaid) {
-      const cur = x.paid_currency || 'BRL';
-      const raw = prompt(`Quanto pagou por unidade de “${x.name}” (${sym(cur)})? Deixe vazio para apagar.`, x.paid != null ? nf.format(x.paid) : '');
-      if (raw === null) return;
-      const paid = raw.trim() ? parseMoney(raw) : null;
-      if (raw.trim() && paid == null) { alert('Valor inválido.'); return; }
-      await api(`/api/sealed/${id}`, json({ paid, paid_currency: cur }, 'PATCH'));
-    }
-    if (b.dataset.sealedDel) {
-      if (!confirm(`Remover “${x.name}” (${x.qty}×) dos lacrados?`)) return;
-      await api(`/api/sealed/${id}`, { method: 'DELETE' });
-    }
-    await loadSealed();
-  } catch (e) { alert(e.message); }
+  if (want) { wantSealed(want); return; }
+  const row = ev.target.closest('[data-sealed-open]');
+  if (row) openSealed(row.dataset.sealedOpen);
 });
+$('#dlg').addEventListener('close', () => { openSealedKey = null; });
 
 // ---- sets: base de coleções, ícones e sincronização ----
 S.sets = [];

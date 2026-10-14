@@ -730,22 +730,41 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealedpick { display: flex; align-items: center; gap: 12px; min-height: 0; }
 .sealedpick img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: var(--panel-2); }
 .sealedlist { display: grid; gap: 10px; padding-bottom: 48px; }
-.sealeditem { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; padding: 10px 14px; }
-.sealeditem img, .sealeditem .noimg { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; background: var(--panel-2); }
+/* os lacrados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
+.panel.slist { list-style: none; margin: 0 0 48px; padding: 0; overflow: hidden; }
+.slist > li { border-bottom: 1px solid var(--line); }
+.slist > li:last-child { border-bottom: 0; }
+.sealedrow {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%;
+  padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sealedrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.simg img, .simg .noimg, .sealedart img, .sealedart .noimg {
+  display: block; width: 64px; height: 88px; object-fit: contain; border-radius: 10px; background: #fff; padding: 3px; box-sizing: border-box;
+}
+.simg .noimg, .sealedart .noimg { background: var(--panel-2); }
 .sinfo { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
-.sinfo b { font-size: 14px; }
-.sqty { display: flex; align-items: center; gap: 8px; }
-.sqty .iconbtn { width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 1; }
-.sqty b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.sinfo b { font-size: 15px; }
+.sinfo > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sval { display: grid; justify-items: end; gap: 2px; font-size: 13px; }
 .sval b { font-size: 16px; }
-.sact { grid-column: 2 / -1; display: flex; gap: 14px; justify-content: flex-end; font-size: 13px; }
-@media (max-width: 560px) {
-  .sealeditem { grid-template-columns: 56px minmax(0, 1fr) auto; }
-  .sealeditem img, .sealeditem .noimg { width: 56px; height: 56px; }
-  .sqty { grid-column: 2; }
-  .sval { grid-column: 3; grid-row: 1; }
-}
+.slist .rowint { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 94px; margin: -4px 0 0; }
+/* o detalhe: a foto grande no lugar da carta, e as compras como as cópias de uma carta */
+.sealedart { display: grid; justify-items: center; align-self: start; }
+.sealedart img, .sealedart .noimg { width: 100%; max-width: 240px; height: auto; aspect-ratio: auto; border-radius: 16px; padding: 10px; }
+.sealedart .noimg { aspect-ratio: 3 / 4; max-width: 140px; }
+.sealeddlg .body { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); }
+@media (max-width: 560px) { .sealeddlg .body { grid-template-columns: 1fr; } .sealedart img { max-width: 180px; } }
+.lots .lotline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.lotform { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.lotform .fields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+.lotform label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.lotform .inline { display: flex; gap: 6px; }
+.lotform .inline input { flex: 1; width: 0; }
+.lotform .inline select { flex: none; width: 76px; }
+.lotform .actions { display: flex; gap: 8px; margin: 0; }
+@media (max-width: 560px) { .lotform .fields { grid-template-columns: 1fr; } .lotform #lot-qty { max-width: 120px; } }
+.lotnote { margin: 8px 0 0; }
 .sealedtiles { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 6px 0 12px; }
 .sealedtiles div { display: grid; gap: 2px; }
 .sealedtiles small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
@@ -1025,7 +1044,6 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .pickcards li.pickhead { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 2px 2px; }
 .pickcards img.sealedthumb, .pickcards .sealedthumb { display: block; flex: none; width: 40px; height: 40px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 6px; }
 .tradeitem img.sealedthumb, .tradeitem .sealedthumb { display: block; width: 52px; height: 52px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 8px; }
-.sealeditem .sact .tileint { width: auto; }
 .bellbtn { position: relative; width: 38px; padding: 0; display: grid; place-items: center; }
 .bellbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .bellbtn .badge { position: absolute; top: -6px; right: -6px; background: var(--down); font-size: 10px; padding: 1px 5px; line-height: 1.4; }
