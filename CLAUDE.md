@@ -19,8 +19,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 
 1. Entenda o pedido. Se faltar uma decisão que só o dono pode tomar, pergunte uma vez, com uma opção recomendada.
    O resto você decide e conta na resposta.
-2. Implemente com testes. O que muda na página você confere no navegador, no celular e no computador
-   (`docs/qa.md`).
+2. Implemente com testes. O que muda na página segue `docs/design.md` (a skill `layout` traz o roteiro) e você
+   confere no navegador, no celular e no computador (`docs/qa.md`, `scripts/qa_shots.py`).
 3. Rode `uv run -q pytest -q`: todos passando (são ~180, levam ~20 s).
 4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê), e o push
    logo depois. Termine a mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra
@@ -42,6 +42,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Rodar uma pipeline | `uv run cardline run ID [--from overlay]`; `cardline list`, `cardline edit`, `cardline add` |
 | Conferir a sintaxe do app.js | `node -e "new Function(require('fs').readFileSync('cardline/web/app.js','utf8'))"` |
 | Playwright | `uv run -q --with playwright python script.py`, com `chromium.launch(channel="chrome")` |
+| Capturas de uma tela (390, 320, 1200 px; escuro e claro) | `uv run -q --with playwright python scripts/qa_shots.py PASTA "#/rota"` |
+| Cópia com dados reais, para olhar (porta 8766) | `uv run python scripts/qa_copia.py PASTA` (apague a pasta no fim) |
 
 - Não existe ffmpeg no sistema: use `from cardline.video import ffmpeg_exe`.
 - O `python3` do sistema não abre as imagens AVIF das cartas de Lorcana: rode tudo com `uv run python`.
@@ -162,7 +164,10 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 
 - `README.md`: uso, telas, API, configuração e dados.
 - `docs/arquitetura.md`: o fluxo de uma pipeline, o banco, o servidor, a página e o overlay.
-- `docs/qa.md`: testes, servidor de teste, Playwright, vídeo de teste e comparação pixel a pixel.
+- `docs/design.md`: o visual da página (vidro líquido): princípios, padrões de cada componente, armadilhas e o
+  checklist. Atualize junto com cada mudança de layout.
+- `docs/qa.md`: testes, servidor de teste, capturas, cópia com dados reais, vídeo de teste e comparação pixel a
+  pixel.
 - `docs/operacao.md`: publicar, backup, migração, fila, logs e problemas comuns.
 - `docs/decisoes.md`: decisões de produto e jurídicas, com o porquê, e o que ainda está em aberto.
 - `cardline/web/CLAUDE.md` e `tests/CLAUDE.md`: as convenções da página e dos testes.

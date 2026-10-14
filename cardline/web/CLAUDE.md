@@ -73,6 +73,9 @@ Os testes não rodam o JavaScript da página.
 
 ## CSS e layout
 
+As regras do visual (hierarquia dos botões, campos, listas, detalhes, gráficos, tabelas, imagens) e as armadilhas que
+já quebraram o layout estão em `docs/design.md`. Leia antes de mexer, e atualize quando criar um padrão novo.
+
 - **Estilo vidro (teste):** `glass.css`, carregado depois do `app.css`, refaz os tokens e as superfícies em vidro
   translúcido sobre um fundo vivo com as cores do jogo (`html[data-game]`): o `#bgfx` do `index.html` tem oito
   cartas sem desenho, em 3D, que só sobem e descem devagar (CSS puro, parado com o "reduzir movimento"; a paralaxe

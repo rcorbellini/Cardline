@@ -1,0 +1,162 @@
+# O visual da página (vidro líquido)
+
+A página segue o **Liquid Glass** da Apple (iOS 26): painéis e controles de vidro translúcido sobre um fundo vivo,
+com as cores do jogo. Este guia junta o que as pesquisas e os ajustes com o dono já decidiram, para uma mudança nova
+não desfazer uma antiga. O código está em `cardline/web/glass.css` (carregado depois do `app.css`) e as convenções do
+código em `cardline/web/CLAUDE.md`.
+
+Antes de mexer no layout: leia os princípios e a seção do componente. Depois: siga o checklist do fim.
+
+## Princípios
+
+1. **A cor do destaque é da ação principal.** Uma por tela, no máximo duas: Nova pipeline, Salvar, Enviar,
+   Adicionar compra. Quando tudo tem cor, nada se destaca.
+2. **Estado não é ação.** A opção marcada (Grade/Lista, Cartas/Lacrados, moeda, o filtro aberto, um chip) fica numa
+   lente mais cheia e **sem cor**. A exceção é a navegação: a aba atual do menu de baixo tem o ícone na cor do
+   destaque, como a barra de abas do iOS.
+3. **Três níveis de botão, pelo estilo e não pelo tamanho:**
+
+   | Nível | Classe | Aparência | Quando |
+   |---|---|---|---|
+   | Principal | `.btn` | lente com véu e texto na cor do destaque | a ação mais provável da tela |
+   | Secundário | `.btn.ghost` | lente clara, texto na cor do texto | as outras ações; **todo botão que se repete por linha ou cartão** |
+   | Terciário | `.linkbtn` | texto sublinhado leve, na cor do texto | Limpar filtros, Editar, links de grupo (TCGplayer ↗) |
+   | Destrutivo | `.btn.danger`, `.linkbtn.danger` | vermelho | Remover, Excluir (nunca como principal) |
+
+   Botões lado a lado têm a mesma altura. Para mostrar a preferida, mude o estilo, não o tamanho.
+4. **Nada de vidro sobre vidro.** Dentro de um painel ou diálogo, campos, grupos e formulários usam um preenchimento
+   raso (`color-mix(in srgb, var(--text) 5–7%, transparent)`), sem desfoque nem lente. O vidro é a camada que flutua
+   sobre o conteúdo.
+5. **Nada colorido atrás do vidro.** O desfoque espalha a cor pela superfície inteira (foi o que estragou o deslizar
+   das cartas, com as camadas amarela e vermelha atrás).
+6. **Cada ação fica no grupo a que pertence.** "+ Mais uma" fica no título "Cópias", "+ Nova compra" fica no título
+   "Compras" e "TCGplayer ↗" fica no título "Preço de hoje" (`kvHead(título, ação)`). Não use uma fila de botões
+   soltos embaixo dos dados.
+7. **O conteúdo dita o resto.** Fotos de carta e de produto aparecem inteiras, sem moldura branca. O vidro serve à
+   coleção e nunca compete com ela.
+
+## Tokens
+
+Use sempre os tokens, nunca cor solta (`cardline/web/CLAUDE.md`). Os do vidro ficam no `glass.css`, redefinidos no
+tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data-theme="dark"]`.
+
+| Token | Para |
+|---|---|
+| `--glass`, `--glass-rim`, `--glass-drop`, `--edge` | painéis, diálogos, menus |
+| `--lens`, `--lens-rim`, `--lens-glow`, `--spec` | botões e a lente da opção marcada |
+| `--tint` | o véu da cor do destaque (só na ação principal e em avisos não lidos) |
+| `--bar` | as barras que ficam por cima da página (filtros grudados no topo, menu de baixo) |
+| `--s-now`, `--s-spent`, `--s-open`, `--net-*` | as séries dos gráficos e as redes (slots com contraste validado) |
+| `--dot-ring` | o anel dos pontos dos gráficos |
+
+## Componentes
+
+### Campos e formulários
+- `input` e `select` são um poço raso: o preenchimento leve, a borda fina interna e uma sombra de dentro. Não têm
+  lente, halo nem desfoque. O foco é um anel de 2 px na cor do destaque.
+- Num formulário dentro de um diálogo, os campos vão num grupo (`.lotform`). Rótulo em cima, texto curto
+  ("Pago por unidade" com o placeholder "opcional").
+- No celular, os campos de uma linha empilham quando não cabem (`grid-template-columns: 1fr`).
+
+### Seletores, abas e o menu de baixo
+- A opção marcada é uma lente só (`.glider`, do `glide()`), que escorre de uma opção para a outra em 850 ms. Um
+  grupo novo com `aria-pressed` ou `aria-current` já ganha o efeito.
+- A lente do seletor (`.seg`) é neutra. A do menu de baixo também, com o ícone na cor do destaque.
+- `-webkit-tap-highlight-color: transparent` no `html`: o retângulo azul do Android aparecia antes da lente. O
+  retorno do toque é o `scale(.96)` do `:active`.
+
+### Barra de filtros da coleção
+- A busca ocupa uma linha. Embaixo ficam a ordem, Grade/Lista e o funil, que precisam caber numa linha só em 320 px
+  (por isso saiu a ordem "Maior valor total").
+- Os filtros extras, no celular, ficam numa grade de 12 colunas: set e preço, raridade e acabamento, e as cores
+  numa linha. O `select` corta com reticências.
+- As cores são só os círculos, sem caixa. Com uma marcada, as outras apagam.
+- O número no funil é o único ponto de cor da barra. "Limpar filtros" só aparece com um filtro valendo e não desfaz
+  a ordem.
+
+### Listas (cartas no modo lista, lacrados)
+- **No celular, linha de lista do iOS:** a miniatura à esquerda, o título com o subtítulo e os detalhes embaixo, e o
+  valor à direita, com a quantidade embaixo dele. Sem faixa de cabeçalho e sem rolar para o lado.
+- **No computador, tabela:** cabeçalho discreto (texto pequeno, sem caixa alta e sem faixa de fundo), a miniatura
+  na primeira coluna e os números alinhados à direita.
+- O mesmo produto comprado várias vezes vira uma linha só (`sealedGroups()`), e o detalhe mostra cada compra.
+- No perfil de outra pessoa, o "Tenho interesse" fica na linha, como `.btn.ghost small`.
+
+### Detalhes (carta, lacrado)
+- Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O
+  rótulo fica à esquerda, apagado, e o valor à direita, com uma linha fina entre os itens.
+- Grupos com título (`kvHead`), como "Preço de hoje", "Cópias" e "Compras".
+- No computador a arte fica à esquerda; no celular, em cima. Depois vêm os grupos, o gráfico e a lista de
+  cópias ou compras, com Editar e Remover (`.linkbtn`).
+
+### Imagens
+- Foto de lacrado sempre por `sealedImg(src)`. O servidor recorta o fundo branco do TCGplayer
+  (`/lacrados/<produto>_<largura>.webp`, `sealed.cutout`) e a página põe só uma sombra (`drop-shadow`). Não use
+  fundo branco nem moldura em volta. A foto original fica de reserva se o recorte falhar.
+- As fotos são altas (um booster tem 200×336): a miniatura é retangular (64×88), nunca um quadrado que as esmague.
+
+### Gráficos
+- Os de linha usam `timeChart()`. A série principal ganha uma área em degradê (`areaUnder()`, com id fixo por
+  gráfico e série), linha de 2,5 px, pontos do caminho discretos e o de hoje maior, e a grade pontilhada.
+- **A legenda só tem poucos itens** (séries ou redes). O que é de cada barra ou ponto vai no toque (tooltip) e na
+  tabela. Uma cor por entidade (por vídeo, por pipeline) explode a legenda: agrupe por categoria (a rede).
+- O tooltip é de vidro e sempre fica dentro do gráfico (`Math.max(0, Math.min(W - largura, …))`).
+- Rótulos do eixo encolhem para caber (nome, depois o código do set; "10 boosters", depois "10×").
+
+### Tabelas ("Ver tabela")
+- O resumo é um botão discreto com a seta. A tabela vai num grupo (como o `.kv`), com o cabeçalho sem faixa, os
+  títulos quebrando em duas linhas, linhas finas, números à direita e datas curtas (`dayShort`, `dtShort`).
+- Tabela larga demais para 390 px recebe `class="stack"`. No celular, cada linha vira um item de lista: `td.brk`
+  quebra a linha, cada número leva `data-label` (no singular quando é 1) e zeros e vazios somem (`td.nil`).
+
+### Topo, fundo e movimento
+- A marca leva embaixo a pílula do jogo, só texto e seta. Uma lente ali brigava com o logo.
+- O fundo tem oito cartas sem desenho que só sobem e descem devagar. A paralaxe com a rolagem saiu porque falhava.
+- Todo movimento para com o "reduzir movimento" (`prefers-reduced-motion`).
+- Deslizar a carta: os botões Editar e Remover são lentes que surgem com o arraste (`--swl`/`--swr`), sem cor
+  atrás do vidro.
+
+## Armadilhas que já quebraram o layout
+
+- **O `app.css` ganha do `glass.css`.** Uma regra mais específica do `app.css` passa por cima da do vidro. Já
+  aconteceu com o fundo vermelho do deslizar (`.swipe-act.right button`) e com a borda dourada do funil aberto
+  (`.filtertoggle[aria-expanded]`). No vidro, use a mesma especificidade ou maior e zere `border-color`.
+- **`patch()` compara o HTML.** Um id que muda a cada chamada (contador, `Date.now()`) faz o polling redesenhar
+  tudo: o tooltip some e o formulário aberto perde o que foi digitado. Use ids fixos e, num diálogo com formulário
+  aberto, não redesenhe (`openSealed(key, keep)`).
+- **Texto que não quebra num valor à direita:** `.setref` é `nowrap`. Dentro de `.kv`, ele precisa de
+  `white-space: normal`.
+- **Item de flex ou grid com texto longo** precisa de `min-width: 0`, e `input` numa linha flex precisa de
+  `width: 0; flex: 1`. Senão o diálogo alarga no celular.
+- **O que só aparece com dados reais:** a legenda com 25 vídeos e as tabelas com 8 colunas cortadas. O servidor de
+  teste tem pouco dado, então confira listas, Estatísticas e negociações com a cópia local (`scripts/qa_copia.py`,
+  receita em `docs/qa.md`).
+- **O que a captura sem tela não mostra:** o destaque de toque do celular e o `hover`. Peça ao dono para conferir
+  no aparelho e diga isso na resposta.
+- **`<details>` fechado esconde a tabela da captura:** abra com
+  `document.querySelectorAll('details.charttable').forEach(d => d.open = true)`.
+
+## Checklist de cada mudança na página
+
+- [ ] Nenhuma tela ganhou uma segunda ação com a cor do destaque. Botão repetido é `ghost`.
+- [ ] Opção marcada sem cor. Campo sem lente.
+- [ ] Capturas em 390 e 320 px (celular) e 1200 px (computador), nos temas escuro e claro, sem rolagem lateral
+      (`scripts/qa_shots.py` faz isso e avisa).
+- [ ] O perfil de outra pessoa (só ver) também foi visto, se a tela aparece lá.
+- [ ] Listas, gráficos e tabelas conferidos com volume real (`scripts/qa_copia.py`).
+- [ ] Diálogos vistos rolados até o fim; formulários abertos; estados vazios.
+- [ ] Se a mudança cria um padrão novo ou corrige uma armadilha, este guia ganha a linha correspondente.
+
+## Fontes das pesquisas
+
+- Apple, Human Interface Guidelines: [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
+  (botão de destaque para a ação mais provável, um ou dois por tela; estilo e não tamanho; papéis principal e
+  destrutivo).
+- Apple, WWDC25 [Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219): cor só no que é principal,
+  vidro na camada de navegação, nada de vidro sobre vidro.
+- Apple, [inset grouped](https://developer.apple.com/documentation/swiftui/liststyle/insetgrouped): listas
+  agrupadas.
+- SAP Fiori, [key value cell](https://www.sap.com/design-system/fiori-design-android/v26-4/components/list-view-cells/key-value-cell/usage):
+  chave e valor numa coluna no celular.
+- UXmatters, [Designing mobile tables](https://uxmatters.com/mt/archives/2020/07/designing-mobile-tables.php): tabela
+  vira lista no celular, números à direita.

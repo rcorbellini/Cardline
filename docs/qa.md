@@ -72,6 +72,35 @@ asyncio.run(main())
 Rode com `uv run -q --with playwright python script.py "$SCRATCH/qa"` e olhe as imagens (a ferramenta de leitura
 de arquivos mostra PNG).
 
+Para o caso comum (uma tela em 390, 320 e 1200 px, nos temas escuro e claro, com o aviso de rolagem lateral), use
+o pronto:
+
+```bash
+uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/colecao?jogo=lorcana" --nome colecao
+uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/colecao/lacrados" \
+    --clicar "[data-sealed-open]" --rolar-ate "#sealed-chart" --nome lacrado   # um diálogo aberto e rolado
+```
+
+`--tabelas` abre os "Ver tabela", `--inteira` captura a página toda e `--conta friend` usa a conta grátis (para o
+perfil de outra pessoa, a rota é `/@dono#/colecao`).
+
+## Conferir com dados reais (cópia local)
+
+O servidor de teste tem pouco dado, e certos problemas só aparecem com muito: a legenda com 25 vídeos, a tabela de
+8 colunas, nomes longos. `scripts/qa_copia.py` sobe na porta 8766 uma cópia do banco de verdade (copiado pela API de
+backup, com o original só para leitura), desarmada: as publicações programadas são apagadas, a fila vira "falhou" e
+não há tokens das redes nem chave do push.
+
+```bash
+uv run python scripts/qa_copia.py "$SCRATCH/copia" > "$SCRATCH/copia.log" 2>&1 &
+uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/copia" "#/estatisticas" --tabelas --inteira
+kill $(ss -ltnp | grep 8766 | grep -o 'pid=[0-9]*' | cut -d= -f2); rm -rf "$SCRATCH/copia"
+```
+
+A cópia tem dados pessoais de todas as contas: só para olhar, nunca em testes nem textos, e a pasta é apagada no
+fim. Ela não tem as pastas das pipelines nem as fotos de perfil, então o gasto das aberturas e os avatares ficam
+vazios.
+
 - Para mudar um `<input type="color">`: `p.evaluate` com `el.value = '#ffffff'` e
   `el.dispatchEvent(new Event('input', {bubbles: true}))`.
 - Para enviar um vídeo: `p.set_input_files("#file", caminho)`. Gere o vídeo com o `ffmpeg_exe()`, como nos testes.
