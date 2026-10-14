@@ -154,6 +154,11 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   gráfico e série), linha de 2,5 px, pontos do caminho discretos e o de hoje maior, e a grade pontilhada.
 - **A legenda só tem poucos itens** (séries ou redes). O que é de cada barra ou ponto vai no toque (tooltip) e na
   tabela. Uma cor por entidade (por vídeo, por pipeline) explode a legenda: agrupe por categoria (a rede).
+- **A exceção: as barras das redes têm uma cor por vídeo** (o dono pediu, 14/10/2026: com a cor da rede, tudo ficava
+  vermelho). Não há legenda: quem faz esse papel é a tabela, com o mesmo ponto colorido (`.vdot`) antes do número da
+  pipeline, e a tabela vem da mais vista para a menos vista. A cor sai de `videoColor(n)`, na ordem de publicação: o
+  matiz anda pelo ângulo de ouro (137,5°), então vídeos vizinhos nunca se parecem, e o tom vem dos tokens
+  `--vid-l`/`--vid-c`. Uma fresta de 1 px separa um vídeo do outro na pilha.
 - O tooltip é de vidro e sempre fica dentro do gráfico (`Math.max(0, Math.min(W - largura, …))`).
 - Rótulos do eixo encolhem para caber (nome, depois o código do set; "10 boosters", depois "10×").
 
@@ -168,6 +173,7 @@ mesmo em todos os gráficos:
 | `--s-open` | valor na abertura, quando você pegou | menta |
 | `--s-sealed` | lacrados | anil |
 | `--net-youtube`, `--net-instagram`, `--net-tiktok` | as redes, na cor da marca de cada uma | vermelho, roxo, ciano |
+| `--vid-l`, `--vid-c` | o tom (luminosidade e croma, OKLCH) das cores por vídeo; o matiz vem de `videoColor()` | todas |
 
 - **Uma cor, um sentido.** Antes o verde era "na abertura", "lacrados" e "TikTok", e o azul era "valor hoje" e
   "YouTube". Série nova ganha um token novo, nunca o de outro sentido.

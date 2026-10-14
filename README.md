@@ -444,10 +444,11 @@ allowed_emails = ["amigo@gmail.com"]   # opcional: fecha a entrada (o padrão, "
 O painel **Postar nas redes**, no detalhe de uma abertura, posta o vídeo e vincula cada post à pipeline. O
 A aba **Estatísticas** ganha o gráfico **visualizações e reações por dia de publicação**: as visualizações num
 gráfico e as reações (curtidas + comentários) no outro. Há uma barra por dia em que algum vídeo saiu, empilhando os
-vídeos do dia com uma cor para cada pipeline (somando as redes). A data fica embaixo da barra, e a legenda diz a
-pipeline e o horário de publicação (o programado no YouTube, ou o da publicação). Ao passar o dedo ou o mouse numa
-barra aparecem os números de cada vídeo e o resultado do booster. Vídeo programado que ainda não saiu fica fora das
-barras até o dia dele, e a tabela tem a data e a hora de cada post.
+vídeos do dia com uma cor para cada vídeo (somando as redes). A data fica embaixo da barra. Ao passar o dedo ou o
+mouse numa barra aparecem, com a cor de cada um, a pipeline, o horário de publicação (o programado no YouTube, ou o
+da publicação), os números e o resultado do booster. Vídeo programado que ainda não saiu fica fora das barras até o
+dia dele. A tabela faz de legenda: cada post tem o ponto com a cor do vídeo, a data e a hora, e vem do mais visto
+para o menos visto.
 
 - **Compartilhar o vídeo** funciona com qualquer rede e sem configurar nada. No celular, copia a legenda e abre
   o compartilhamento com o vídeo (escolha YouTube, Instagram ou TikTok); no computador, baixa o vídeo.

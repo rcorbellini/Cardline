@@ -7,6 +7,7 @@
      No claro, um pouco mais escuras, para ter ao menos 3:1 sobre o vidro claro; no escuro, mais vivas */
   --on: rgb(52 199 89); --s-now: rgb(0 128 245); --s-spent: rgb(212 96 0); --s-open: rgb(0 145 130); --s-sealed: rgb(97 85 245);
   --net-youtube: rgb(240 40 48); --net-instagram: rgb(203 48 224); --net-tiktok: rgb(0 136 184);
+  --vid-l: 58%; --vid-c: 0.2;  /* a cor de cada vídeo no gráfico das redes: só o matiz muda (videoColor) */
   --dot-ring: var(--panel);  /* o anel dos pontos do gráfico, para descolar da linha */
   --danger: #c0392b;  /* fundo de ação destrutiva, texto branco */
   color-scheme: light;
@@ -18,6 +19,7 @@
     --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
     --on: rgb(48 209 88); --s-now: rgb(0 145 255); --s-spent: rgb(255 146 48); --s-open: rgb(0 218 195); --s-sealed: rgb(109 124 255);
     --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
+    --vid-l: 72%; --vid-c: 0.19;
     --danger: #c43d3d;
     color-scheme: dark;
   }
@@ -28,6 +30,7 @@
   --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
   --on: rgb(48 209 88); --s-now: rgb(0 145 255); --s-spent: rgb(255 146 48); --s-open: rgb(0 218 195); --s-sealed: rgb(109 124 255);
   --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
+  --vid-l: 72%; --vid-c: 0.19;
   --danger: #c43d3d;
   color-scheme: dark;
 }
@@ -139,6 +142,10 @@ header.top { padding: 24px 0 0; }
 .tip .t-row b { font-variant-numeric: tabular-nums; min-width: 72px; }
 .tip .t-row span { color: var(--muted); }
 .tip .t-foot { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 5px; }
+/* o ponto da cor do vídeo (gráfico das redes): no toque e na tabela, que faz de legenda */
+.vdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: baseline; flex: none; }
+.tip i.vdot { width: 10px; height: 10px; border-radius: 50%; margin: 0; }
+.vdot.none { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
 /* "Ver tabela": um botão discreto com a seta; a tabela num grupo (como os detalhes), cabeçalho sem faixa, uma linha fina
    entre as linhas, os números à direita e os títulos quebrando em duas linhas para caber no celular */
 .charttable summary {
