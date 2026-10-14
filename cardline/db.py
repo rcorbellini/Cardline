@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -257,6 +257,13 @@ CREATE TABLE IF NOT EXISTS sealed (  -- produtos lacrados da coleção (booster,
     user_id          INTEGER                      -- dono
 );
 
+CREATE TABLE IF NOT EXISTS sealed_prices (  -- o preço de mercado de cada lacrado por dia: o gráfico do detalhe
+    product_id INTEGER NOT NULL,   -- produto no TCGplayer
+    day        TEXT NOT NULL,
+    usd        REAL NOT NULL,
+    PRIMARY KEY (product_id, day)
+);
+
 CREATE TABLE IF NOT EXISTS jobs (  -- atualizações disparadas na página: preços, números das redes, sincronização de sets
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     kind        TEXT NOT NULL,   -- precos | redes | sync
@@ -362,6 +369,15 @@ def _sealed_trades(con: sqlite3.Connection) -> None:
         _add_column(con, "trade_items", column, "TEXT")
 
 
+def _sealed_prices(con: sqlite3.Connection) -> None:
+    """O histórico dos lacrados começa com o que já estava guardado: o preço do dia em que cada um entrou e o da
+    última atualização."""
+    con.execute("INSERT OR IGNORE INTO sealed_prices(product_id, day, usd) SELECT product_id, substr(added_at, 1, 10),"
+                " registered_usd FROM sealed WHERE product_id IS NOT NULL AND registered_usd IS NOT NULL")
+    con.execute("INSERT OR REPLACE INTO sealed_prices(product_id, day, usd) SELECT product_id, substr(price_updated_at, 1, 10),"
+                " usd FROM sealed WHERE product_id IS NOT NULL AND usd IS NOT NULL AND price_updated_at IS NOT NULL")
+
+
 def _push(con: sqlite3.Connection) -> None:
     """Os avisos vão para o celular (Web Push): os que já existiam contam como enviados (não chegam atrasados)."""
     _add_column(con, "notifications", "pushed_at", "TEXT")
@@ -390,6 +406,7 @@ MIGRATIONS = {
     21: lambda con: None,  # os avisos (notifications) nascem pelo SCHEMA
     22: _push,
     23: lambda con: _add_column(con, "users", "photo", "TEXT"),
+    24: lambda con: _sealed_prices(con),  # a tabela nasce pelo SCHEMA; aqui entram os preços que já se sabia
 }
 OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
 

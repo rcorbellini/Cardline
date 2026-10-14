@@ -2097,7 +2097,14 @@ function sealedGroups() {
       value_of_paid_usd: sum(paid, x => x.value_usd), in_trade: sum(ls, x => x.in_trade), trade: ls.find(x => x.trade)?.trade };
   }).sort((a, b) => b.value_usd - a.value_usd || a.name.localeCompare(b.name));
 }
-const sealedImg = (src, big = false) => src ? `<img src="${esc(big ? src.replace(/_200w\./, '_400w.') : src)}" alt="" loading="lazy">` : '<span class="noimg"></span>';
+// a foto do TCGplayer vem com fundo branco: o servidor a recorta (/lacrados/<produto>_<largura>.webp); se ele não
+// conseguir, vale a original
+function sealedImg(src, big = false, cls = '') {
+  if (!src) return `<span class="${cls ? cls + ' ' : ''}noimg"></span>`;
+  const m = /tcgplayer-cdn\.tcgplayer\.com\/product\/(\d+)_\d+w\.jpg/.exec(src);
+  const url = m ? `/lacrados/${m[1]}_${big ? 400 : 200}.webp` : src;
+  return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="" loading="lazy"${m ? ` data-fallback="${esc(src)}" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}"` : ''}>`;
+}
 function renderSealed() {
   const d = S.sealed;
   if (!d) return;
@@ -2149,7 +2156,7 @@ function openSealed(key, keep = false) {
       ${own ? `<span class="copyactions"><button class="linkbtn" data-lot-edit="${x.id}">Editar</button>
         <button class="linkbtn danger" data-lot-del="${x.id}">Remover</button></span>` : ''}</li>`;
   }).join('');
-  patch($('#dlgbody'), `
+  const changed = patch($('#dlgbody'), `
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <div class="body">
       <div class="sealedart">${sealedImg(g.image, true)}</div>
@@ -2163,6 +2170,9 @@ function openSealed(key, keep = false) {
           ${g.paid_usd != null ? kv(g.paid_all ? 'Pago' : 'Pago (das compras com valor)', money(g.paid_usd)) + kv('Resultado', sealedResult(g.value_of_paid_usd, g.paid_usd)) : ''}
         </dl>
         ${own ? '' : `<div class="cardactions">${sealedInterest(g)}</div>`}
+        ${g.product_id != null ? `<section class="cardchart"><div class="charthead"><b class="copieshead">Valor do lacrado</b>
+          <ul class="legend" id="sealed-legend"></ul></div>
+          <div class="chartwrap" id="sealed-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>` : ''}
         <p class="error" id="lot-error" hidden></p>
         ${kvHead(g.lots.length > 1 ? `Compras (${g.lots.length})` : 'Compras', own && g.product_id != null ? '<button class="btn ghost small" data-lot-new>+ Nova compra</button>' : '')}
         <div id="lot-slot"></div>
@@ -2172,6 +2182,7 @@ function openSealed(key, keep = false) {
     </div>`);
   $('#dlg').className = 'dlg sealeddlg';
   if (!$('#dlg').open) $('#dlg').showModal();
+  if (changed && g.product_id != null) sealedChart(g);
   $('#dlgbody').onclick = async ev => {
     const fail = err => { $('#lot-error').textContent = err.message; $('#lot-error').hidden = false; };
     const want = ev.target.closest('[data-sealed-interest]');
@@ -2203,6 +2214,30 @@ function openSealed(key, keep = false) {
     try { await api(`/api/sealed/${x.id}`, { method: 'DELETE' }); await loadSealed(); } catch (err) { fail(err); }
   };
 }
+// o preço de mercado do lacrado a cada atualização, com o pago por unidade de cada compra (no dia em que entrou)
+async function sealedChart(g) {
+  const wrap = $('#sealed-chart');
+  let prices;
+  try { prices = await api(`/api/sealed/prices?product=${g.product_id}`); }
+  catch (err) { patch(wrap, `<p class="muted chartempty">${esc(err.message)}</p>`); return; }
+  if (!wrap.isConnected) return;  // o diálogo já mostra outro lacrado
+  const days = new Map(prices.map(p => [p.day, { market: p.usd }]));
+  for (const x of g.lots) {
+    const day = (x.added_at || '').slice(0, 10);
+    if (!day || x.paid_usd == null) continue;
+    const v = days.get(day) || {};
+    v.paid = v.paid == null ? x.paid_usd : Math.min(v.paid, x.paid_usd);  // duas compras no mesmo dia: o ponto mais baixo
+    days.set(day, v);
+  }
+  const rows = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, v }));
+  const series = [{ key: 'market', label: 'Mercado', color: 'var(--s-now)' },
+    ...(rows.some(r => r.v.paid != null) ? [{ key: 'paid', label: 'Pago, cada', color: 'var(--s-spent)', points: true }] : [])];
+  patch($('#sealed-legend'), series.map(s => `<li><i style="--c:${s.color}"></i>${s.label}</li>`).join(''));
+  if (!rows.length) { patch(wrap, '<p class="muted chartempty">Ainda não há preço deste lacrado.</p>'); return; }
+  chartWidths.set(wrap, Math.round(wrap.getBoundingClientRect().width));
+  const rate = () => S.meta.rates[S.cur] ?? 1;
+  timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor do lacrado' });
+}
 async function wantSealed(b) {  // "Tenho interesse" num lacrado de outra pessoa
   if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
   b.disabled = true;
@@ -2218,7 +2253,7 @@ function renderSealedResumo() {
   const tiles = [['Valor hoje', money(d.value_usd)], ['Itens', d.qty],
     ...(d.paid_usd != null ? [[all ? 'Pago' : 'Pago (dos informados)', money(d.paid_usd)], ['Resultado', sealedResult(d.value_of_paid_usd, d.paid_usd)]] : [])];
   patch($('#sealed-resumo'), `<div class="sealedtiles">${tiles.map(([k, v]) => `<div><small>${k}</small><b class="num">${v}</b></div>`).join('')}</div>
-    <ul class="sealedtop">${d.items.slice(0, 5).map(x => `<li>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
+    <ul class="sealedtop">${d.items.slice(0, 5).map(x => `<li>${sealedImg(x.image)}
       <span><b>${esc(x.name)}</b><small class="muted">${esc(setTitle(x.set_code))} · ${x.qty}×</small></span><b class="num">${money(x.value_usd)}</b></li>`).join('')}</ul>
     ${d.items.length > 5 ? `<p class="muted small">e mais ${d.items.length - 5} na Coleção → Lacrados.</p>` : ''}`);
 }
@@ -2238,7 +2273,7 @@ async function loadSealedProducts() {
 function pickSealedProduct() {
   const p = sealedProducts.find(x => String(x.product_id) === $('#sealed-product').value);
   $('#sealed-preview').hidden = !p?.image;
-  if (p?.image) $('#sealed-preview').src = p.image;
+  if (p?.image) { const m = /product\/(\d+)_/.exec(p.image); $('#sealed-preview').src = m ? `/lacrados/${m[1]}_200.webp` : p.image; }
   $('#sealed-price').textContent = p ? (p.usd != null ? `Preço de mercado hoje: ${money(p.usd)} cada` : 'Sem preço de mercado no TCGplayer agora') : '';
   $('#sealed-save').disabled = !p;
 }
@@ -3590,7 +3625,7 @@ function tradeItem(t, i) {
     mine && i.available ? `<button class="linkbtn${i.refused ? '' : ' danger'}" data-trade-refuse="${i.id}" data-refused="${!i.refused}">${i.refused ? 'Negociar de novo' : 'Não negocio'}</button>` : '',
   ].join('') : '';
   if (i.name) return `<li class="tradeitem${i.refused || (!i.available && open) ? ' out' : ''}">
-    ${i.image ? `<img class="sealedthumb" src="${esc(i.image)}" alt="" loading="lazy">` : '<span class="sealedthumb noimg"></span>'}
+    ${sealedImg(i.image, false, 'sealedthumb')}
     <div class="info"><div><b>${esc(i.name)}</b> <span class="chip">lacrado</span></div>
       <div class="muted small">${esc(setTitle(i.set))}</div>
       <div class="line"><span class="origin">${origin}</span>${state}</div>
@@ -3691,7 +3726,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas e lacrados de uma c
     const sealedRows = lots.map((x, i) => ({ x, i, here: x.trade === t.id ? x.in_trade : 0 }))
       .filter(r => !q || norm(`${r.x.name} ${setTitle(r.x.set_code)}`).includes(q));
     const sealedHtml = sealedRows.length ? `<li class="pickhead">Lacrados</li>${sealedRows.map(({ x, i, here }) => `<li><button type="button" data-add-sealed="${i}" ${here >= x.qty ? 'disabled' : ''}>
-      ${x.image ? `<img class="sealedthumb" src="${esc(x.image)}" alt="" loading="lazy">` : '<span class="sealedthumb noimg"></span>'}
+      ${sealedImg(x.image, false, 'sealedthumb')}
       <span class="pickinfo"><b>${esc(x.name)}</b><span class="muted small">${esc(setTitle(x.set_code))} · ${money(x.usd)} · ${here ? `${here} de ${x.qty} na negociação` : `${x.qty} ${x.qty === 1 ? 'fechado' : 'fechados'}`}</span></span></button></li>`).join('')}
       <li class="pickhead">Cartas</li>` : '';
     const rows = col.owned.map((o, i) => ({ o, i, c: col.cards[o.card], here: o.copies.filter(x => x.trade === t.id).length }))

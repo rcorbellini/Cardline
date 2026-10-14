@@ -728,7 +728,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealedintro { margin: 0; flex: 1 1 320px; font-size: 13px; }
 .sealedform { margin: 8px 0 16px; max-width: none; }
 .sealedpick { display: flex; align-items: center; gap: 12px; min-height: 0; }
-.sealedpick img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: var(--panel-2); }
+.sealedpick img { width: 72px; height: 72px; object-fit: contain; }
 .sealedlist { display: grid; gap: 10px; padding-bottom: 48px; }
 /* os lacrados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
 .panel.slist { list-style: none; margin: 0 0 48px; padding: 0; overflow: hidden; }
@@ -739,10 +739,10 @@ a.netbadge:hover { background: var(--panel-2); }
   padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .sealedrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.simg img, .simg .noimg, .sealedart img, .sealedart .noimg {
-  display: block; width: 64px; height: 88px; object-fit: contain; border-radius: 10px; background: #fff; padding: 3px; box-sizing: border-box;
-}
-.simg .noimg, .sealedart .noimg { background: var(--panel-2); }
+.simg img, .simg .noimg { display: block; width: 64px; height: 88px; object-fit: contain; }
+/* a foto já vem sem o fundo (/lacrados/): só a sombra do produto, que o descola do vidro */
+.simg img, .sealedart img, .sealedtop img, img.sealedthumb, .sealedpick img { filter: drop-shadow(0 4px 8px rgb(0 0 0 / .35)); }
+.simg .noimg, .sealedart .noimg { border-radius: 10px; background: var(--panel-2); }
 .sinfo { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
 .sinfo b { font-size: 15px; }
 .sinfo > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -751,7 +751,8 @@ a.netbadge:hover { background: var(--panel-2); }
 .slist .rowint { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 94px; margin: -4px 0 0; }
 /* o detalhe: a foto grande no lugar da carta, e as compras como as cópias de uma carta */
 .sealedart { display: grid; justify-items: center; align-self: start; }
-.sealedart img, .sealedart .noimg { width: 100%; max-width: 240px; height: auto; aspect-ratio: auto; border-radius: 16px; padding: 10px; }
+.sealedart img { display: block; width: 100%; max-width: 240px; max-height: 340px; object-fit: contain; }
+.sealedart .noimg { display: block; width: 140px; }
 .sealedart .noimg { aspect-ratio: 3 / 4; max-width: 140px; }
 .sealeddlg .body { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); }
 @media (max-width: 560px) { .sealeddlg .body { grid-template-columns: 1fr; } .sealedart img { max-width: 180px; } }
@@ -771,7 +772,8 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealedtiles b { font-size: 20px; }
 .sealedtop { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .sealedtop li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
-.sealedtop img, .sealedtop .noimg { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
+.sealedtop img, .sealedtop .noimg { width: 44px; height: 44px; object-fit: contain; }
+.sealedtop .noimg { border-radius: 6px; background: var(--panel-2); }
 .sealedtop span { display: grid; min-width: 0; }
 .sealedtop b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

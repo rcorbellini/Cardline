@@ -135,3 +135,72 @@ def test_an_opening_without_paid_value_gets_the_market_price_of_its_boosters(set
     assert ctx.run["paid"] is None and "sem preço de mercado do booster do set 2" in msg
     _, ctx, _ = opening("informado.mp4", ["1"], paid=30)
     assert "paid_market" not in ctx.options and ctx.run["paid"] == 30
+
+
+def test_the_sealed_price_history_grows_with_each_update(settings, tcg):
+    with TestClient(create_app(settings)) as client:
+        client.post("/api/sealed", json={"set_code": "1", "product_id": 2, "qty": 1})
+        con = db.connect(settings.db_path)
+        with con:  # um dia antes, de uma atualização antiga
+            con.execute("INSERT INTO sealed_prices(product_id, day, usd) VALUES (2, '2026-01-01', 15.0)")
+        assert [p["usd"] for p in client.get("/api/sealed/prices?product=2").json()] == [15.0, 17.23]
+        tcg[2] = 21.5
+        sealed.refresh_prices(settings, con)
+        series = client.get("/api/sealed/prices?product=2").json()
+        assert [p["usd"] for p in series] == [15.0, 21.5]  # o dia de hoje fica com o último preço
+        assert series[-1]["day"] == db.now()[:10]
+
+
+def test_the_migration_starts_the_sealed_history_with_what_was_known(tmp_path):
+    path = tmp_path / "old.db"
+    con = db.connect(path)
+    with con:
+        con.execute("DROP TABLE sealed_prices")
+        con.execute("INSERT INTO sealed(product_id, set_code, name, qty, usd, price_updated_at, added_at, registered_usd,"
+                    " user_id) VALUES (2, '1', 'Booster Pack', 1, 18.0, '2026-10-10T08:00:00', '2026-10-01T09:00:00', 16.0, 1)")
+        con.execute("PRAGMA user_version = 23")
+    con.close()
+    con = db.connect(path)
+    rows = [tuple(r) for r in con.execute("SELECT product_id, day, usd FROM sealed_prices ORDER BY day")]
+    assert rows == [(2, "2026-10-01", 16.0), (2, "2026-10-10", 18.0)]
+
+
+def _photo() -> bytes:
+    """Uma foto como as do TCGplayer: o produto escuro, com um detalhe branco no meio, sobre o fundo branco."""
+    import io
+
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (60, 80), "white")
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((20, 20, 39, 59), fill=(30, 40, 90))
+    draw.rectangle((27, 36, 32, 43), fill="white")
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+def test_the_photo_loses_the_white_background_but_keeps_the_white_inside(settings):
+    import io
+
+    from PIL import Image
+    img = Image.open(io.BytesIO(sealed.cutout(_photo())))
+    assert img.mode == "RGBA" and img.size[0] < 30 and img.size[1] < 50  # recortada no produto
+    assert img.getpixel((0, 0))[3] < 40  # a sobra do fundo é transparente
+    w, h = img.size
+    assert img.getpixel((w // 2, h // 2))[3] == 255  # o branco de dentro do produto continua
+
+
+def test_the_sealed_photo_is_public_and_cached(settings, monkeypatch):
+    calls = []
+
+    def fetch(url, timeout=60):
+        calls.append(url)
+        return _photo()
+
+    monkeypatch.setattr(sealed.lorcast, "fetch", fetch)
+    with TestClient(create_app(settings)) as client:  # sem entrar: aparece também no perfil público
+        r = client.get("/lacrados/2_400.webp")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+        assert r.headers["cache-control"].startswith("public")
+        assert client.get("/lacrados/2_400.webp").status_code == 200
+    assert calls == ["https://tcgplayer-cdn.tcgplayer.com/product/2_400w.jpg"]  # a segunda vem do cache

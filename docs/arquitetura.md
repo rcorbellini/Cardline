@@ -53,7 +53,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 22)
+## O banco (SQLite, `data/cardline.db`, esquema 24)
 
 | Tabela | Guarda |
 |---|---|
@@ -66,6 +66,7 @@ vídeo pronto, e onde cada coisa mora.
 | `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`); `pushed_at` marca o que já foi para os celulares |
 | `trades`, `trade_items` | negociações entre duas contas (uma aberta por par; o aceite de cada um guarda a versão dos itens) e o que entrou nelas: cópias de cartas e unidades de lacrados (`sealed_id`) |
 | `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
+| `sealed_prices` | o preço de mercado de cada lacrado por dia (`product_id`, `day`), gravado ao adicionar e a cada atualização de preços: o gráfico do detalhe do lacrado |
 | `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |
 | `posts`, `post_stats`, `scheduled_posts` | vídeos nas redes, os números lidos a cada vez e o que está programado |
 | `users`, `sessions`, `shares` | contas (plano, `@nome`, público/privado, `prefs`), sessões (só o hash do cookie) e compartilhamentos por e-mail (ou pela conta, quando vêm de uma negociação: `user_id`) |

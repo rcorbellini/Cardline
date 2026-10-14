@@ -6,9 +6,11 @@ do jogo. Os produtos do grupo sem dados de carta (número, raridade) são os lac
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import time
+from pathlib import Path
 
 from . import db, games, lorcast
 from .catalog import is_booster_name, tcgcsv
@@ -116,6 +118,7 @@ def add(settings: Settings, con, set_code: str, product_id: int, qty: int, paid:
             " added_at, registered_usd, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (product_id, set_code, product["name"], product["image"], qty, paid, currency.upper() if paid else None,
              to_usd(settings, paid, currency), product["usd"], db.now(), db.now(), product["usd"], user_id)).lastrowid
+        record_price(con, product_id, product["usd"])
     db.record_value(con, user_id)
     return new_id
 
@@ -133,6 +136,78 @@ def update(settings: Settings, con, item_id: int, qty: int | None, paid: float |
             con.execute("UPDATE sealed SET paid = ?, paid_currency = ?, paid_usd = ? WHERE id = ?",
                         (paid, cur if paid else None, to_usd(settings, paid, cur), item_id))
     db.record_value(con, row["user_id"])
+
+
+def record_price(con, product_id: int | None, usd: float | None) -> None:
+    """O preço de mercado do lacrado no dia (o último do dia vale), para o gráfico do detalhe."""
+    if product_id is not None and usd is not None:
+        con.execute("INSERT OR REPLACE INTO sealed_prices(product_id, day, usd) VALUES (?, ?, ?)",
+                    (product_id, db.now()[:10], usd))
+
+
+def price_series(con, product_id: int) -> list[dict]:
+    """O preço de mercado do lacrado em cada dia guardado, com o de agora no dia de hoje."""
+    out = {r["day"]: r["usd"] for r in con.execute(
+        "SELECT day, usd FROM sealed_prices WHERE product_id = ? ORDER BY day", (product_id,))}
+    now = con.execute("SELECT usd FROM sealed WHERE product_id = ? AND usd IS NOT NULL ORDER BY price_updated_at DESC"
+                      " LIMIT 1", (product_id,)).fetchone()
+    if now is not None:
+        out[db.now()[:10]] = now["usd"]
+    return [{"day": d, "usd": v} for d, v in sorted(out.items())]
+
+
+# --- a foto do produto sem o fundo branco ------------------------------------------------------
+
+IMAGE_URL = "https://tcgplayer-cdn.tcgplayer.com/product/{product}_{width}w.jpg"
+IMAGE_WIDTHS = (200, 400)
+
+
+def cutout(data: bytes) -> bytes:
+    """A foto do TCGplayer tem fundo branco, que vira um retângulo claro na página (pior no tema escuro). O branco
+    ligado à borda da foto fica transparente, com a beirada suave (o JPG deixa um halo claro); o branco de dentro do
+    produto fica. Sai em WebP com transparência, recortado no produto."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+    light = rgb.min(axis=2)
+    near = (light >= 232).astype(np.uint8)
+    _, labels = cv2.connectedComponents(near, connectivity=4)
+    edge = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+    background = np.isin(labels, edge[edge > 0])
+    alpha = np.where(background, 0, 255).astype(np.float32)
+    # a beirada: perto do fundo, quanto mais claro o pixel, mais transparente (some o halo do JPG)
+    ring = cv2.dilate(background.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~background
+    whiteness = np.clip((light.astype(np.float32) - 190) / 55, 0, 1)
+    alpha[ring] = 255 * (1 - whiteness[ring])
+    alpha = cv2.GaussianBlur(alpha, (3, 3), 0)
+    rgba = np.dstack([rgb, alpha.clip(0, 255).astype(np.uint8)])
+    ys, xs = np.nonzero(rgba[:, :, 3] > 8)
+    if len(xs):
+        pad = 2
+        rgba = rgba[max(0, ys.min() - pad):ys.max() + pad + 1, max(0, xs.min() - pad):xs.max() + pad + 1]
+    out = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(out, "WEBP", quality=90, method=5)
+    return out.getvalue()
+
+
+def image_file(settings: Settings, product_id: int, width: int) -> Path:
+    """A foto do lacrado, sem o fundo, guardada em cache (baixa do TCGplayer na primeira vez)."""
+    width = width if width in IMAGE_WIDTHS else IMAGE_WIDTHS[0]
+    path = settings.cache_dir / "sealed" / f"{product_id}_{width}.webp"
+    if not path.exists():
+        try:
+            data = lorcast.fetch(IMAGE_URL.format(product=product_id, width=width), timeout=30)
+        except OSError:
+            if width == IMAGE_WIDTHS[0]:
+                raise
+            return image_file(settings, product_id, IMAGE_WIDTHS[0])  # nem todo produto tem a foto maior
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".part")
+        tmp.write_bytes(cutout(data))
+        tmp.replace(path)
+    return path
 
 
 def remove(con, item_id: int) -> None:
@@ -159,6 +234,7 @@ def refresh_prices(settings: Settings, con, progress=lambda fraction, message=No
                 if prices.get(r["product_id"]) is not None:
                     con.execute("UPDATE sealed SET usd = ?, price_updated_at = ? WHERE id = ?",
                                 (prices[r["product_id"]], db.now(), r["id"]))
+                    record_price(con, r["product_id"], prices[r["product_id"]])
                     n += 1
     db.record_value(con, user_id)  # sem usuário: o preço de mercado mudou para todos
     return n

@@ -490,7 +490,7 @@ class CacheRules:
             return "private, no-cache"  # a raiz leva quem entrou para o endereço dele: nunca num cache compartilhado
         if path.startswith(("/runs/", "/logos/")):
             return "private, no-cache"
-        if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/")):
+        if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/", "/lacrados/")):
             return None  # catálogo público e fotos de perfil (o nome muda a cada foto): o cache comum serve
         return "no-cache"  # a página: index.html, app.js, app.css
 
@@ -1977,6 +1977,11 @@ def create_app(settings: Settings) -> FastAPI:
         except (OSError, ValueError, KeyError) as e:
             raise HTTPException(502, f"Não consegui buscar os produtos no TCGplayer ({e}).") from e
 
+    @app.get("/api/sealed/prices")
+    def sealed_prices(product: int):
+        """O preço de mercado do lacrado em cada dia guardado (o gráfico do detalhe)."""
+        return sealed.price_series(con(), product)
+
     @app.post("/api/sealed", status_code=201)
     def sealed_add(body: SealedBody):
         if body.qty < 1 or (body.paid is not None and body.paid < 0):
@@ -2461,6 +2466,16 @@ def create_app(settings: Settings) -> FastAPI:
         if path is None:
             raise HTTPException(404, "Foto não encontrada.")
         return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    @app.get("/lacrados/{product_id}_{width}.webp")
+    def sealed_image(product_id: int, width: int):
+        """A foto de um lacrado sem o fundo branco do TCGplayer: catálogo público (aparece também no perfil público e
+        nas negociações), guardada em cache depois da primeira vez."""
+        try:
+            path = sealed.image_file(settings, product_id, width)
+        except (OSError, ValueError) as e:
+            raise HTTPException(502, f"Não consegui buscar a foto no TCGplayer ({e}).") from e
+        return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=2592000"})
 
     @app.get("/logos/{name}")
     def logo_file(name: str, request: Request):
