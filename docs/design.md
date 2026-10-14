@@ -115,42 +115,43 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 
 ### Listas (coleções para completar e decks)
 - **A terceira aba da Coleção** (`Cartas | Lacrados | Listas`). A visão geral usa as linhas das pipelines
-  (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), o tipo ("Coleção viva ·
-  exclusiva"), "5 de 15 · faltam 10", o filtro numa linha à parte, a barra de progresso e o "para completar" à direita.
+  (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), o tipo ("Coleção ·
+  exclusiva"), "5 de 15 · faltam 10", a barra de progresso e o "para completar" à direita.
 - **Uma lista só, na ordem do dono** (sem grupos por tipo): a ordem decide quem pega as cópias entre as exclusivas. A
   alça ⠿ (`.draghandle`, `touch-action: none`) fica à esquerda, fora do link; o arraste é com pointer events (a linha
   segue o dedo com `transform` e troca de lugar no DOM ao passar a metade da vizinha) e as setas do teclado fazem o
   mesmo. Durante o arraste, `listDrag` impede o `renderLists()` de redesenhar. Nota curta embaixo explica a ordem.
-- **A página da lista é a coleção sobre o catálogo** (o dono pediu, 14/10/2026: "os mesmos componentes de filtro e
-  listagem da coleção", sem montador à parte):
-  - o topo: o título com Editar (o Excluir fica dentro de Editar, como nos Ajustes do iPhone), os chips do tipo, a
-    frase do que vale, os filtros seguidos (`.rulechip` com ✕), dois cartões de número e os avisos do deck;
-  - a barra `.filters.listfilters` (gruda no topo): `Na lista | Todas as cartas` (o modo da página: no celular, a
-    linha toda, em cima da busca), a busca, a ordem, `Grade | Lista` (a mesma escolha da coleção, `F.view`) e o funil, com o set, a raridade, "Tenho e falta", as cópias do deck, as tintas e o campo de colar a lista (o
-    último, na linha toda). Ela nasce uma vez por lista (`#list-filters`); o topo e as cartas são `patch()` à parte,
-    senão a atualização apagaria o que se digitou;
-  - a linha do resultado: a contagem com "Limpar filtros" junto (assim os dois botões cabem numa linha em 390 px) e
-    "Remover todas (N)" (`ghost`) e "Adicionar todas (N)" (a ação principal), sempre com a quantidade, desabilitados
-    com zero;
-  - a grade: dois selos no canto de cima (`.lbadges`): o ✓ verde (`.lmark.on`) ou o + (fora da lista, com a arte a
-    40%: `.tile.off`), e a pílula do que o dono tem (`.lpill`, verde com "tenho" ou "2/4" completo; escura com
-    "falta" ou "em outra lista"). O "i" (`.tinfo`, à direita) abre o detalhe, porque tocar na carta põe ou tira.
-    No perfil de outra pessoa não há ✓/+ nem "i": tocar abre o detalhe;
-  - na **Lista**, a tabela da coleção (`.cardlist.listcards`; no celular, linhas): o ✓/+ numa coluna à esquerda (o +
-    só com o contorno), a linha de fora apagada, a pílula do "Tenho" no lugar da quantidade e o "i" à direita;
-  - em "Todas as cartas", sem filtro nenhum, nada de catálogo inteiro (o dono pediu): a página pede um filtro, e o
-    servidor responde `need_filter` e recusa o "Adicionar todas". A lista nova abre com o funil aberto;
-  - o toque muda a carta na hora (sem esperar o servidor). Em "Na lista", a carta tirada continua à vista, apagada,
-    para pôr de volta, até o filtro mudar.
+- **A página da lista é um carrinho** (o dono pediu, 14/10/2026: "procura carta e adiciona lá", depois de achar
+  estranho o "Na lista | Todas as cartas" com tocar para pôr ou tirar). São duas telas com endereço próprio, para o
+  "voltar" do celular funcionar: a lista (`#/colecao/listas/ID`) e "Adicionar cartas" (`…/ID/adicionar`).
+  - o topo da lista: o título com os chips do tipo, a frase do que vale, dois cartões de número, os avisos do deck e
+    a linha `.listcta` com "+ Adicionar cartas" (a ação principal; no celular, estica) e "Editar a lista" (`ghost`; o
+    Excluir fica dentro, como nos Ajustes do iPhone). Antes o Editar era um `.linkbtn` no título, e o dono não achou;
+  - o topo de "Adicionar cartas": "← nome da lista", o título e "Ver a lista (N)" à direita (o contador do carrinho),
+    com uma frase do que as cores e o ✓ querem dizer;
+  - a barra `.filters.listfilters` (gruda no topo): a busca, a ordem, `Grade | Lista` (a mesma escolha da coleção,
+    `F.view`) e o funil (fechado ao abrir: no celular, aberto, ele empurrava as cartas para fora da tela), com o set,
+    a raridade, "Tenho e falta", as tintas e, só em "Adicionar cartas", as cópias do deck e o campo de colar a lista.
+    Ela nasce uma vez por tela (`#list-filters`); o topo e as cartas são `patch()` à parte, senão a atualização
+    apagaria o que se digitou;
+  - a linha do resultado: a contagem com "Limpar filtros" junto e um botão só, com a quantidade: "Remover todas (N)"
+    (`ghost`) na lista, "Adicionar todas (N)" na busca. Sem resultado, sem botão;
+  - as cartas: coloridas as que você tem, apagadas e sem cor as que faltam (`.tile.missing`, o mesmo da coleção; na
+    tabela, `tr.off`), com o mesmo critério do filtro "Só as que tenho". Na busca, o ✓ verde (`.lmark.on`) marca as que
+    já estão na lista. A pílula (`.lpill`) só aparece quando diz algo: "2/4" no deck e "em outra lista";
+  - **tocar abre o detalhe** (o dono pediu), e a chave da lista no detalhe põe ou tira. Por isso não há "i" nem
+    toque que muda a lista direto;
+  - na busca, sem busca nem filtro, nada de catálogo inteiro: a página pede um, e o servidor responde `need_filter`
+    e recusa o "Adicionar todas". A lista nova abre direto em "Adicionar cartas".
 - **O cadeado** (`LOCK`, desenho próprio de traço) marca a cópia reservada: na pílula da quantidade da sua grade, nas
   cópias do detalhe ("Reservada para Deck do Jafar · Liberar para troca") e, na coleção de outra pessoa, no lugar
   do "Tenho interesse" ("Reservada", em texto cinza, sem cara de botão).
 - **Quem tem o que falta** fica no fim da página, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
   em linhas com a carta, o subtítulo, o número e "Pedir" (`.btn.ghost.small`, repete por linha). Na lista de outra
   pessoa, o mesmo grupo vira "Você tem", com "Oferecer".
-- **O formulário da lista** (diálogo): o nome e três seletores com rótulo e uma frase embaixo que muda com a escolha
-  (`.formgroup`): Tipo (só ao criar), Cartas novas (`Fechada | Viva`, some no deck) e Cópias (`Compartilhadas |
-  Exclusivas`; o deck nasce exclusivo).
+- **O formulário da lista** (diálogo): o nome e dois seletores com rótulo e uma frase embaixo que muda com a escolha
+  (`.formgroup`): Tipo (só ao criar) e Cópias (`Compartilhadas | Exclusivas`; o deck nasce exclusivo). Sem chave de
+  visibilidade: a lista tem a da conta, e uma nota curta diz isso.
 - **O filtro "Lista" da coleção** fica no funil e usa sempre as listas de quem olha (`S.myLists`), também no perfil de
   outra pessoa.
 - **No detalhe da carta**, o grupo "Listas" ("Nas suas listas" no perfil de outra pessoa): cada uma das suas listas é

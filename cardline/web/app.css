@@ -1295,49 +1295,39 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
   .listfilters .morefilters textarea { grid-column: 1 / -1; order: 6; }
 }
 @media (max-width: 360px) { .listfilters #lf-sort { padding: 0 4px 0 12px; } }
-@media (max-width: 560px) {  /* "Na lista | Todas as cartas" é o modo da página: a linha toda, em cima da busca */
-  .listfilters .lshow { flex-basis: 100%; display: flex; }
-  .listfilters .lshow button { flex: 1; }
-}
-/* a lista (tabela) da página da lista: o ✓/+ à esquerda, a linha de fora apagada, o "i" à direita */
+/* o "+ Adicionar cartas" da página da lista: a ação principal, entre o resumo e os filtros (a linha toda no celular) */
+.listcta { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 18px; }
+@media (max-width: 560px) { .listcta .btn:first-child { flex: 1 1 auto; justify-content: center; } }
+/* a lista (tabela) da página da lista: o ✓ à esquerda em "Adicionar cartas", apagada (sem cor) a carta que falta */
+.listcards tbody tr { cursor: pointer; }
 .listcards .cmark { width: 26px; padding-right: 0; }
-.listcards .cinfo { width: 30px; padding-left: 0; }
-.listcards .lmark:not(.on) { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px currentColor; }
 .listcards .lpill:not(.have) { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
-.listcards tr.off .cthumb img, .listcards tr.off .cmain { opacity: .45; }
-.listcards .tinfo { position: static; width: 28px; height: 28px; font-size: 14px; background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.listcards tr.off .cthumb img { filter: grayscale(1); opacity: .45; }
+.listcards tr.off .cmain { opacity: .6; }
 .listcards .chave { white-space: nowrap; }
 @media (max-width: 560px) {
-  .cardlist.listcards tr { grid-template-columns: 24px 40px minmax(0, 1fr) auto 28px; grid-template-areas: "mark img main price info" "mark img main have info"; column-gap: 10px; }
+  .cardlist.listcards tr { grid-template-columns: 24px 40px minmax(0, 1fr) auto; grid-template-areas: "mark img main price" "mark img main have"; column-gap: 10px; }
   .cardlist.listcards tr:not(:has(.cmark)) { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "img main price" "img main have"; }
   .listcards .cmark { grid-area: mark; width: auto; }
   .listcards .chave { grid-area: have; align-self: start; text-align: right; }
-  .listcards .cinfo { grid-area: info; width: auto; }
   .listcards .cprice { align-self: end; }
 }
 @media (max-width: 360px) {  /* 320 px: menos folga, para o nome ter espaço */
-  .cardlist.listcards tr { grid-template-columns: 22px 32px minmax(0, 1fr) auto 24px; column-gap: 8px; padding: 10px; }
+  .cardlist.listcards tr { grid-template-columns: 22px 32px minmax(0, 1fr) auto; column-gap: 8px; padding: 10px; }
+  .cardlist.listcards tr:not(:has(.cmark)) { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .listcards .cthumb img { width: 32px; }
   .listcards .cprice { font-size: 14px; }
-  .listcards .tinfo { width: 24px; height: 24px; font-size: 13px; }
   .listcards .lmark { width: 22px; height: 22px; font-size: 13px; }
 }
 #list-body .resultactions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 0 1 auto; }
 #lf-sum .linkbtn { font-size: 13px; }
 .listnote { margin: -4px 0 12px; }
-.ltile { position: relative; display: flex; min-width: 0; }
-.ltile .tile { flex: 1; min-width: 0; }
-.tile.off .art img { opacity: .4; }
-.tile.off .meta { opacity: .75; }
-.lbadges { position: absolute; top: 8px; left: 8px; right: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; pointer-events: none; }
+.lbadges { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; pointer-events: none; }
 .lmark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; line-height: 1;
   background: rgb(0 0 0 / .62); color: #fff; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .75); }
 .lmark.on { background: var(--on); box-shadow: none; }
 .lpill { font-size: 11px; font-weight: 750; border-radius: 999px; padding: 3px 8px; background: rgb(0 0 0 / .72); color: rgb(255 255 255 / .85); }
 .lpill.have { background: var(--on); color: #fff; }
-.tinfo { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
-  font: italic 700 15px/1 Georgia, serif; background: rgb(0 0 0 / .55); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5); }
-.tinfo:hover { background: rgb(0 0 0 / .75); }
 p.center { text-align: center; margin: -32px 0 40px; }
 /* a visão geral das listas: arrastar pelo ⠿ muda a ordem (que vale para a reserva das exclusivas) */
 .listrows > li { display: flex; align-items: center; }
@@ -1355,8 +1345,3 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .formgroup p { margin: 0; }
 .listkv dd .switch { margin-left: 6px; }
 /* os filtros que a coleção segue, no detalhe: uma etiqueta por filtro, com o ✕ para deixar de seguir */
-.rulechips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -8px 0 14px; font-size: 13px; }
-.rulechip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 600; }
-.rulechip button { border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; width: 22px; height: 22px; border-radius: 50%; }
-.rulechip button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }

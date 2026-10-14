@@ -273,17 +273,13 @@ class ListBody(BaseModel):
     name: str
     kind: str = "colecao"
     foil_only: bool = False
-    public: bool = True
-    live: bool = False  # viva: "Adicionar todas" segue o filtro, e as cartas novas dele entram sozinhas
     exclusive: bool | None = None  # exclusiva: a cópia que a completa não conta em outra lista (o deck nasce assim)
     text: str | None = None  # a lista colada em texto ("4 Jafar - Wicked Sorcerer")
 
 
 class ListPatch(BaseModel):
     name: str | None = None
-    public: bool | None = None
     foil_only: bool | None = None
-    live: bool | None = None
     exclusive: bool | None = None
 
 
@@ -1122,9 +1118,9 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/lists")
     def lists_list(game: str | None = None):
-        """As listas do dono da página (de outra pessoa, só as públicas), com o que tem e o que falta."""
+        """As listas do dono da página (têm a visibilidade da conta), com o que tem e o que falta."""
         c, v = con(), viewer()
-        rows = lists_mod.of(c, owner(), game, public_only=v.readonly)
+        rows = lists_mod.of(c, owner(), game)
         out = lists_json(c, rows, owner())
         if not v.readonly:
             out["limit"] = plans.list_limit(c, settings, v.user)
@@ -1135,8 +1131,8 @@ def create_app(settings: Settings) -> FastAPI:
     def lists_create(body: ListBody):
         c = con()
         try:
-            list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.foil_only, body.public,
-                                       plans.list_limit(c, settings, viewer().user), body.live, body.exclusive)
+            list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.foil_only,
+                                       plans.list_limit(c, settings, viewer().user), body.exclusive)
             added, unknown = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [])
         except (LookupError, PermissionError, ValueError) as e:
             raise lists_error(e) from e
@@ -1145,7 +1141,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/lists/{list_id}")
     def lists_edit(list_id: int, body: ListPatch):
         try:
-            lists_mod.update(con(), me(), list_id, body.name, body.public, body.foil_only, body.live, body.exclusive)
+            lists_mod.update(con(), me(), list_id, body.name, body.foil_only, body.exclusive)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"ok": True}
@@ -1171,10 +1167,10 @@ def create_app(settings: Settings) -> FastAPI:
                      show: str = "all", have: str = "all", sort: str = "value", qty: int = Query(1, ge=1, le=99),
                      offset: int = Query(0, ge=0), limit: int = Query(240, ge=1, le=480)):
         """A página da lista: o catálogo com os filtros da coleção, e em cada carta se ela está na lista e se o dono
-        tem. Na lista de outra pessoa, só as públicas."""
+        tem."""
         c, v = con(), viewer()
         lst = c.execute("SELECT * FROM lists WHERE id = ? AND user_id = ?", (list_id, owner())).fetchone()
-        if lst is None or (v.readonly and not lst["public"]):
+        if lst is None:
             raise HTTPException(404, "Lista não encontrada.")
         split = lambda x: [p for p in x.split(",") if p]  # noqa: E731
         flt = {"q": q, "sets": split(sets), "rarities": split(rarities), "inks": split(inks)}
@@ -1205,14 +1201,6 @@ def create_app(settings: Settings) -> FastAPI:
             raise lists_error(e) from e
         return {"ok": True}
 
-    @app.delete("/api/lists/{list_id}/rules/{index}")
-    def lists_unfollow(list_id: int, index: int):
-        try:
-            lists_mod.unfollow(con(), me(), list_id, index)
-        except LookupError as e:
-            raise lists_error(e) from e
-        return {"ok": True}
-
     @app.post("/api/lists/{list_id}/import")
     def lists_import(list_id: int, body: ListImportBody):
         try:
@@ -1226,7 +1214,7 @@ def create_app(settings: Settings) -> FastAPI:
         """Quem tem as cartas que faltam: na sua lista, as contas que você vê; na lista de outra pessoa, você."""
         c, v = con(), viewer()
         lst = c.execute("SELECT * FROM lists WHERE id = ? AND user_id = ?", (list_id, owner())).fetchone()
-        if lst is None or (v.readonly and not lst["public"]):
+        if lst is None:
             raise HTTPException(404, "Lista não encontrada.")
         people = [v.user.id] if v.readonly else lists_mod.visible_people(c, v.user)
         found = lists_mod.offers(c, lst, [p for p in people if p]) if v.user.id else []

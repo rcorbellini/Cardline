@@ -6,19 +6,18 @@ do Jafar").
   ou a versão encantada, conta. Cada carta tem de 1 a 99 cópias, e as regras do jogo (60 cartas, até 4 cópias, até 2
   tintas no Lorcana) viram avisos, sem travar.
 
-A página da lista é o catálogo com os filtros da coleção (`browse`): cada carta mostra se está na lista e se você a
-tem; tocar põe ou tira (`set_card`), e "Adicionar todas" / "Remover todas" (`bulk`) valem para o que o filtro mostra.
+A página da lista funciona como um carrinho: mostra as cartas da lista, e "Adicionar cartas" procura no catálogo
+dos sets com os filtros da coleção (`browse`). As cartas entram e saem uma a uma pelo detalhe da carta (`set_card`), ou
+todas as que o filtro mostra (`bulk`), e ficam lá. A lista viva (que seguia um filtro em `rule`) saiu por enquanto:
+a migração 27 guardou as cartas dela, à mão.
 
-- **Fechada ou viva:** na fechada, as cartas entram uma a uma (ou em bloco) e ficam. Na viva (só coleção), "Adicionar
-  todas" passa a seguir o filtro, um bloco por filtro em `rule`: um set novo com cartas do filtro entra sozinho. As
-  cartas tiradas à mão ficam com quantidade 0 em `list_cards`.
 - **Compartilhada ou exclusiva:** a cópia que completa uma lista compartilhada serve também às outras compartilhadas
   (o cardline sabe o que você tem, não onde a carta está guardada). A cópia que completa uma lista exclusiva é só
   dela; as exclusivas pegam as cópias antes, na ordem das listas (`position`, que o dono muda arrastando).
 
 As cópias que completam uma lista ficam reservadas: não entram em negociação, a menos que o dono libere a cópia
-(`collection.tradable`). O que falta é a "want-list": quem vê a coleção vê o que falta nas listas públicas, e as
-cópias livres de quem você vê aparecem como "quem tem".
+(`collection.tradable`). O que falta é a "want-list": as listas têm a visibilidade da conta (quem vê a coleção vê as
+listas e o que falta nelas), e as cópias livres de quem você vê aparecem como "quem tem".
 """
 
 from __future__ import annotations
@@ -60,12 +59,10 @@ def get(con: sqlite3.Connection, user_id: int, list_id: int) -> sqlite3.Row:
     return row
 
 
-def of(con: sqlite3.Connection, user_id: int, game: str | None = None, public_only: bool = False) -> list[sqlite3.Row]:
+def of(con: sqlite3.Connection, user_id: int, game: str | None = None) -> list[sqlite3.Row]:
     sql, args = "SELECT * FROM lists WHERE user_id = ?", [user_id]
     if game:
         sql, args = sql + " AND game = ?", [*args, game]
-    if public_only:
-        sql += " AND public = 1"
     return con.execute(sql + " ORDER BY COALESCE(position, id), id", args).fetchall()
 
 
@@ -97,7 +94,8 @@ def clean_filter(game: str, flt: dict | None) -> dict:
 
 
 def rules(lst: sqlite3.Row) -> list[dict]:
-    """Os filtros que a coleção segue (um bloco por filtro). A lista de antes guardava um filtro só."""
+    """Os filtros que a coleção viva seguia (um bloco por filtro; a mais antiga guardava um só). Desde a migração 27
+    nenhuma lista segue filtro, e isto só lê o que um banco antigo ainda tiver."""
     if not lst["rule"]:
         return []
     rule = json.loads(lst["rule"])
@@ -105,8 +103,7 @@ def rules(lst: sqlite3.Row) -> list[dict]:
 
 
 def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: str = "colecao",
-           foil_only: bool = False, public: bool = True, limit: int | None = None, live: bool = False,
-           exclusive: bool | None = None) -> int:
+           foil_only: bool = False, limit: int | None = None, exclusive: bool | None = None) -> int:
     """Uma lista nova (vazia), no fim da ordem; `limit` é quantas listas o plano permite (None: sem limite). O deck
     nasce exclusivo (a mesma carta não fica em dois decks montados) e a coleção, compartilhada."""
     if game not in games.GAMES:
@@ -115,8 +112,6 @@ def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: st
         raise ValueError("A lista é uma coleção ou um deck.")
     if kind == "deck" and foil_only:
         raise ValueError("No deck vale qualquer acabamento.")
-    if kind == "deck" and live:
-        raise ValueError("Só a coleção segue o catálogo: o deck é sempre fechado.")
     if limit is not None and con.execute("SELECT COUNT(*) FROM lists WHERE user_id = ?", (user_id,)).fetchone()[0] >= limit:
         raise PermissionError(f"O plano grátis tem até {limit} listas. Exclua uma para criar outra, ou passe para o Premium.")
     exclusive = kind == "deck" if exclusive is None else exclusive
@@ -124,35 +119,25 @@ def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: st
     with con:
         last = con.execute("SELECT MAX(COALESCE(position, id)) FROM lists WHERE user_id = ?", (user_id,)).fetchone()[0] or 0
         return con.execute(
-            "INSERT INTO lists(user_id, game, kind, name, foil_only, public, live, exclusive, position, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (user_id, game, kind, _name(name), int(foil_only), int(public), int(live), int(exclusive), last + 1, now, now)).lastrowid
+            "INSERT INTO lists(user_id, game, kind, name, foil_only, exclusive, position, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user_id, game, kind, _name(name), int(foil_only), int(exclusive), last + 1, now, now)).lastrowid
 
 
-def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None = None, public: bool | None = None,
-           foil_only: bool | None = None, live: bool | None = None, exclusive: bool | None = None) -> sqlite3.Row:
-    """Muda o nome e as opções. A viva que vira fechada guarda as cartas de agora e para de seguir os filtros."""
+def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None = None,
+           foil_only: bool | None = None, exclusive: bool | None = None) -> sqlite3.Row:
+    """Muda o nome e as opções."""
     lst = get(con, user_id, list_id)
     sets = {}
     if name is not None:
         sets["name"] = _name(name)
-    if public is not None:
-        sets["public"] = int(public)
     if foil_only is not None and lst["kind"] == "colecao":
         sets["foil_only"] = int(foil_only)
     if exclusive is not None:
         sets["exclusive"] = int(exclusive)
-    if live is not None and lst["kind"] == "colecao" and bool(live) != bool(lst["live"]):
-        sets["live"] = int(live)
     if not sets:
         return lst
     with con:
-        if sets.get("live") == 0 and rules(lst):  # fechada: as cartas dos filtros ficam, à mão
-            now = members(con, lst)
-            con.execute("DELETE FROM list_cards WHERE list_id = ?", (list_id,))
-            con.executemany("INSERT INTO list_cards(list_id, card_id, qty) VALUES (?, ?, ?)",
-                            [(list_id, cid, qty) for cid, qty in now.items()])
-            sets["rule"] = None
         con.execute(f"UPDATE lists SET {', '.join(f'{k} = ?' for k in sets)}, updated_at = ? WHERE id = ?",
                     (*sets.values(), db.now(), list_id))
     return get(con, user_id, list_id)
@@ -282,45 +267,6 @@ def add_cards(con: sqlite3.Connection, user_id: int, list_id: int, items: list[t
             _write(con, list_id, cid, qty, cid in in_rule)
         con.execute("UPDATE lists SET updated_at = ? WHERE id = ?", (db.now(), list_id))
     return added
-
-
-def follow(con: sqlite3.Connection, user_id: int, list_id: int, flt: dict) -> int:
-    """A coleção viva passa a seguir o filtro: as cartas dele entram agora (também as tiradas à mão antes) e as novas
-    do catálogo entram sozinhas. Devolve quantas cartas entraram."""
-    lst = get(con, user_id, list_id)
-    if lst["kind"] != "colecao" or not lst["live"]:
-        raise ValueError("Só a coleção viva segue o catálogo.")
-    flt = clean_filter(lst["game"], flt)
-    if not flt:
-        raise ValueError("Escolha pelo menos um filtro (raridade, set, cor ou texto).")
-    hits = [r["id"] for r in catalog(con, lst["game"], flt)]
-    if len(hits) > MAX_BULK:
-        raise ValueError(f"O filtro pega {len(hits)} cartas: filtre mais (até {MAX_BULK} de uma vez).")
-    before = set(members(con, lst))
-    blocks = rules(lst)
-    if flt not in blocks:
-        blocks.append(flt)
-    with con:
-        con.execute("UPDATE lists SET rule = ?, updated_at = ? WHERE id = ?", (json.dumps(blocks, sort_keys=True), db.now(), list_id))
-        for i in range(0, len(hits), 500):
-            part = hits[i:i + 500]
-            con.execute(f"DELETE FROM list_cards WHERE list_id = ? AND qty = 0 AND card_id IN ({','.join('?' * len(part))})", (list_id, *part))
-    return len(set(members(con, get(con, user_id, list_id))) - before)
-
-
-def unfollow(con: sqlite3.Connection, user_id: int, list_id: int, index: int) -> None:
-    """A coleção deixa de seguir um filtro: as cartas que só ele punha saem da lista."""
-    lst = get(con, user_id, list_id)
-    blocks = rules(lst)
-    if not 0 <= index < len(blocks):
-        raise LookupError("Esse filtro não está mais na lista.")
-    del blocks[index]
-    with con:
-        con.execute("UPDATE lists SET rule = ?, updated_at = ? WHERE id = ?",
-                    (json.dumps(blocks, sort_keys=True) if blocks else None, db.now(), list_id))
-        left = set(_matches(con, get(con, user_id, list_id)))  # as tiradas à mão de um filtro que saiu não precisam mais da linha
-        con.execute(f"DELETE FROM list_cards WHERE list_id = ? AND qty = 0 AND card_id NOT IN ({','.join('?' * len(left)) or "''"})",
-                    (list_id, *left))
 
 
 LINE = re.compile(r"^\s*(\d+)\s*[xX×]?\s+(.+?)\s*$")
@@ -456,10 +402,8 @@ def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, t
 
 def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: dict | None = None,
          text: str | None = None, show: str = "all", have: str = "all", qty: int = 1) -> int:
-    """"Adicionar todas" ou "Remover todas": as cartas que a página mostra com esse filtro. Na lista viva, adicionar
-    sem lista colada nem o filtro "tenho/falta" passa a seguir o filtro (as novas entram sozinhas), e remover tudo o
-    que um filtro seguido pega deixa de seguir esse filtro. Devolve quantas cartas entraram ou saíram (no deck, as
-    cópias que entraram)."""
+    """"Adicionar todas" ou "Remover todas": as cartas que a página mostra com esse filtro. Devolve quantas cartas
+    entraram ou saíram (no deck, as cópias que entraram)."""
     lst = get(con, user_id, list_id)
     if action not in ("add", "remove"):
         raise ValueError("Adicionar ou remover.")
@@ -468,26 +412,17 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
     if _whole_catalog(lst["game"], flt, text, show, have):
         raise ValueError("Escolha pelo menos um filtro (busca, set, raridade, cor, tenho/falta ou uma lista colada).")
     if action == "add":
-        if lst["live"] and by_filter and clean:
-            return follow(con, user_id, list_id, clean)
         items, _, _ = _status(con, lst, flt, text, show, have, qty)
         fresh = [(x["card"], x["qty"]) for x in items if not x["member"]]
         if len(fresh) > MAX_BULK:
             raise ValueError(f"São {len(fresh)} cartas: filtre mais (até {MAX_BULK} de uma vez).")
         return add_cards(con, user_id, list_id, fresh)
-    if by_filter and not clean and show == "in":  # "Na lista", sem filtro nenhum: a lista fica vazia (e para de seguir os filtros)
+    if by_filter and not clean and show == "in":  # "Na lista", sem filtro nenhum: a lista fica vazia
         n = len(members(con, lst))
         with con:
             con.execute("DELETE FROM list_cards WHERE list_id = ?", (list_id,))
             con.execute("UPDATE lists SET rule = NULL, updated_at = ? WHERE id = ?", (db.now(), list_id))
         return n
-    removed = 0
-    blocks = rules(lst)
-    if by_filter and clean in blocks and show != "out":  # o filtro seguido inteiro sai: a lista deixa de segui-lo
-        before = set(members(con, lst))
-        unfollow(con, user_id, list_id, blocks.index(clean))
-        lst = get(con, user_id, list_id)
-        removed = len(before - set(members(con, lst)))
     items, _, _ = _status(con, lst, flt, text, show, have, qty)
     gone = list(dict.fromkeys(x["member"] for x in items if x["member"]))
     in_rule = set(_matches(con, lst))
@@ -495,7 +430,7 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
         for cid in gone:
             _write(con, list_id, cid, 0, cid in in_rule)
         con.execute("UPDATE lists SET updated_at = ? WHERE id = ?", (db.now(), list_id))
-    return removed + len(gone)
+    return len(gone)
 
 
 def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None = None) -> Plan:
@@ -587,9 +522,7 @@ def summary(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int], pri
     owned = sorted((x for x in cards if x["have"]), key=lambda x: -(price(x["card"]) or 0))
     return {
         "id": lst["id"], "name": lst["name"], "kind": lst["kind"], "game": lst["game"],
-        "rules": rules(lst), "foil_only": bool(lst["foil_only"]),
-        "live": bool(lst["live"]), "exclusive": bool(lst["exclusive"]),
-        "public": bool(lst["public"]), "updated_at": lst["updated_at"],
+        "foil_only": bool(lst["foil_only"]), "exclusive": bool(lst["exclusive"]), "updated_at": lst["updated_at"],
         "total": sum(want.values()), "have": sum(x["have"] for x in cards),
         "missing_usd": sum((price(x["card"]) or 0) * (x["qty"] - x["have"]) for x in cards),
         "cover": [x["card"] for x in (owned or sorted(cards, key=lambda x: -(price(x["card"]) or 0)))[:3]],

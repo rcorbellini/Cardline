@@ -53,7 +53,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 26)
+## O banco (SQLite, `data/cardline.db`, esquema 27)
 
 | Tabela | Guarda |
 |---|---|
@@ -61,7 +61,7 @@ vídeo pronto, e onde cada coisa mora.
 | `price_history` | preço de cada carta por dia (o "preço na abertura" sai daqui) |
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
 | `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura; a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`); `tradable` marca a cópia liberada para troca mesmo completando uma lista |
-| `lists`, `list_cards` | as listas de cada conta (coleção a completar, pela carta; ou deck, pelo nome), viva (`live`, com os filtros seguidos em `rule`) ou fechada, compartilhada ou exclusiva (`exclusive`), na ordem do dono (`position`); e as cartas postas à mão (`qty` 0 tira uma carta do filtro) |
+| `lists`, `list_cards` | as listas de cada conta (coleção a completar, pela carta; ou deck, pelo nome), compartilhada ou exclusiva (`exclusive`), na ordem do dono (`position`); e as cartas de cada uma. `live`, `rule` e `public` ficaram sem uso na migração 27 (a lista viva saiu, e a lista tem a visibilidade da conta) |
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
 | `push_subscriptions` | os aparelhos que recebem os avisos com o site fechado (Web Push): o endereço do serviço de push e as chaves de cada um |
 | `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`); `pushed_at` marca o que já foi para os celulares |

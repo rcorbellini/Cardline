@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -133,10 +133,10 @@ CREATE TABLE IF NOT EXISTS lists (  -- as listas de cartas que a conta quer ter:
     game       TEXT NOT NULL,
     kind       TEXT NOT NULL DEFAULT 'colecao',  -- colecao (pela carta, 1 de cada) | deck (pelo nome, até 4)
     name       TEXT NOT NULL,
-    rule       TEXT,                             -- coleção por filtro (JSON: sets, raridades, cores): segue o catálogo
+    rule       TEXT,                             -- a coleção viva de antes (JSON); a migração 27 tirou todas
     foil_only  INTEGER NOT NULL DEFAULT 0,       -- coleção: só as cópias foil completam
-    public     INTEGER NOT NULL DEFAULT 1,       -- quem vê a coleção vê a lista e o que falta ("Procuro")
-    live       INTEGER NOT NULL DEFAULT 0,       -- viva: "Adicionar todas" segue o filtro, e as cartas novas dele entram sozinhas
+    public     INTEGER NOT NULL DEFAULT 1,       -- sem uso desde a 27: a lista tem a visibilidade da conta
+    live       INTEGER NOT NULL DEFAULT 0,       -- sem uso desde a 27: a lista viva saiu, por enquanto
     exclusive  INTEGER NOT NULL DEFAULT 0,       -- exclusiva: a cópia que a completa não conta em outra lista
     position   INTEGER,                          -- a ordem das listas: a de cima pega as cópias primeiro
     created_at TEXT NOT NULL,
@@ -432,6 +432,7 @@ MIGRATIONS = {
     24: lambda con: _sealed_prices(con),  # a tabela nasce pelo SCHEMA; aqui entram os preços que já se sabia
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
+    27: lambda con: _close_live_lists(con),
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
 
@@ -444,6 +445,18 @@ def _list_modes(con: sqlite3.Connection) -> None:
     _add_column(con, "lists", "position", "INTEGER")
     con.execute("UPDATE lists SET live = 1 WHERE rule IS NOT NULL")
     con.execute("UPDATE lists SET position = id WHERE position IS NULL")
+
+
+def _close_live_lists(con: sqlite3.Connection) -> None:
+    """A lista viva sai, por enquanto, e a lista passa a ter a visibilidade da conta. A viva vira fechada com as
+    cartas de agora (as que o filtro pegava ficam, à mão), e a privada passa a aparecer para quem vê a coleção."""
+    from . import lists  # lists usa o db: aqui dentro, sem import circular
+    for lst in con.execute("SELECT * FROM lists WHERE rule IS NOT NULL").fetchall():
+        now = lists.members(con, lst)
+        con.execute("DELETE FROM list_cards WHERE list_id = ?", (lst["id"],))
+        con.executemany("INSERT INTO list_cards(list_id, card_id, qty) VALUES (?, ?, ?)",
+                        [(lst["id"], cid, qty) for cid, qty in now.items()])
+    con.execute("UPDATE lists SET rule = NULL, live = 0, public = 1")
 
 
 def _collection_edits(con: sqlite3.Connection) -> None:

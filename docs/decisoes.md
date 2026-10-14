@@ -132,16 +132,17 @@ problema jurídico.
     compartilhada. As listas de antes continuaram compartilhadas.
   - **O que você tem fica reservado** (fora das negociações), e o dono libera uma cópia à mão para trocar.
   - **Qualquer acabamento** completa por padrão; a coleção tem a opção "só foil".
-  - **A want-list é de quem vê a coleção**, com uma chave por lista para esconder.
+  - **A want-list é de quem vê a coleção.** A lista tem a visibilidade da conta (pedido do dono, 14/10/2026: a chave
+    por lista para esconder saiu, e as listas privadas de antes passaram a aparecer).
   - **3 listas no plano grátis**, sem limite no Premium.
   - As regras do deck do jogo (60 cartas, 4 cópias, 2 tintas) são aviso, sem travar: a pessoa monta aos poucos.
-  - **Fechada ou viva** (pedido do dono, 14/10/2026): na fechada, as cartas entram quando a pessoa põe e ficam; na
-    viva (só coleção), "Adicionar todas" segue o filtro (`rule` guarda a lista de filtros) e as cartas novas do
-    catálogo entram sozinhas. Com a lista colada ou o filtro "tenho/falta", a viva põe as cartas uma a uma, porque
-    esses filtros não valem para o catálogo de amanhã. As listas que já seguiam um filtro ficaram vivas.
-  - **A página da lista é a coleção sobre o catálogo** (pedido do dono, 14/10/2026, no lugar do montador em blocos):
-    os mesmos filtros e a mesma grade, cada carta com "está na lista" e "tenho"; tocar põe ou tira, e "Adicionar
-    todas" / "Remover todas" (com a quantidade) valem para o que o filtro mostra. Colar a lista é mais um filtro. A
+  - **Sem lista viva, por enquanto** (pedido do dono, 14/10/2026, para simplificar): as cartas entram quando a pessoa
+    põe e ficam. A lista viva (que seguia um filtro e pegava as cartas novas do catálogo) durou um dia; a migração 27
+    guardou as cartas dela, à mão. Para voltar, o código está no commit 38164c6.
+  - **A página da lista é um carrinho** (pedido do dono, 14/10/2026, no lugar de "Na lista | Todas as cartas" com
+    tocar para pôr ou tirar): a lista com as cartas que você tem coloridas, e "Adicionar cartas" com a busca no
+    catálogo dos sets e os filtros da coleção. Tocar numa carta abre o detalhe, onde a chave da lista põe ou tira;
+    "Adicionar todas" / "Remover todas" (com a quantidade) valem para o que o filtro mostra. Colar a lista é mais um filtro. A
     busca por texto olha também o texto da carta ("todas as cartas com Mickey no texto"). "Adicionar todas" para em
     5.000 cartas de uma vez, e "Todas as cartas" pede ao menos um filtro (o dono pediu: nada do catálogo inteiro).
     A mesma escolha Grade | Lista da coleção vale na lista.
