@@ -28,7 +28,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }  /* ganha das regras com display: flex/grid */
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }  /* sem o retângulo azul do toque (Android): o retorno é o botão afundando e a lente */
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
 a { color: var(--accent); }
 .num, .price { font-variant-numeric: tabular-nums; }
