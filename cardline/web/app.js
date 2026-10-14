@@ -3831,12 +3831,14 @@ function listFilters(l) {
   const deck = l.kind === 'deck', g = G(l.game);
   const opts = (items, all) => `<option value="">${all}</option>` + items.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
   LV = { id: l.id, q: '', sort: 'value', show: RO() || l.total || l.rules.length ? 'in' : 'all', set: '', rarity: '', have: 'all', inks: [], text: '',
-         qty: g.deck_copies || 4, limit: 240, open: false, got: null, gone: new Set(), seq: 0, wait: null, sync: null, note: '', err: '' };
+         qty: g.deck_copies || 4, limit: 240, open: !RO() && !l.total && !l.rules.length, got: null, gone: new Set(), seq: 0, wait: null, sync: null, note: '', err: '' };
   $('#list-filters').innerHTML = `<div class="filters listfilters">
+      ${RO() ? '' : `<div class="seg lshow" role="group" aria-label="Que cartas mostrar">${[['in', 'Na lista'], ['all', 'Todas as cartas']].map(([k, label]) =>
+        `<button type="button" data-lshow="${k}" aria-pressed="${LV.show === k}">${label}</button>`).join('')}</div>`}
       <input type="search" id="lf-q" placeholder="Buscar nome, subtítulo ou texto da carta" aria-label="Buscar">
       <select id="lf-sort" aria-label="Ordenar"><option value="value">Maior valor</option><option value="name">Nome</option><option value="number">Set e número</option></select>
-      ${RO() ? '' : `<div class="seg" role="group" aria-label="Que cartas mostrar">${[['in', 'Na lista'], ['all', 'Todas']].map(([k, label]) =>
-        `<button type="button" data-lshow="${k}" aria-pressed="${LV.show === k}">${label}</button>`).join('')}</div>`}
+      <div class="seg" role="group" aria-label="Visualização">${[['grid', 'Grade'], ['list', 'Lista']].map(([k, label]) =>
+        `<button type="button" data-lview="${k}" aria-pressed="${F.view === k}">${label}</button>`).join('')}</div>
       <button type="button" class="filtertoggle" id="lf-toggle" aria-expanded="false" aria-controls="lf-more" title="Mostrar os filtros">${FUNNEL}
         <span class="sr">Filtros</span><span class="fcount" id="lf-count" hidden></span></button>
       <div class="morefilters" id="lf-more" hidden>
@@ -3879,9 +3881,7 @@ async function loadBrowse() {
   if (l) drawList(l);
 }
 function browseTile(l, x, c) {
-  const inl = !!x.member, many = l.kind === 'deck' || x.qty > 1;
-  const pill = inl ? (many ? `${x.have}/${x.qty}` : x.have ? 'tenho' : x.own ? 'em outra lista' : 'falta') : x.own ? (x.own > 1 ? `tenho ${x.own}` : 'tenho') : '';
-  const ok = inl ? x.have >= x.qty : x.own > 0;
+  const { inl, pill, ok } = listState(l, x);
   const state = inl ? 'Na lista' : 'Fora da lista';
   return `<div class="ltile"><button type="button" class="tile${inl ? '' : ' off'}${l.foil_only ? ' foil' : ''}" data-lt="${esc(x.card)}"${RO() ? '' : ` aria-pressed="${inl}" title="${state}: toque para ${inl ? 'tirar' : 'pôr'}"`}>
     <div class="art">${img(c)}</div>
@@ -3892,11 +3892,35 @@ function browseTile(l, x, c) {
       <span class="price num">${money(listPrice(l, c))}</span></div></div></button>
     ${RO() ? '' : `<button type="button" class="tinfo" data-linfo="${esc(x.card)}" aria-label="Detalhes de ${esc(c.name)}" title="Detalhes">i</button>`}</div>`;
 }
+// a lista da página da lista: a tabela da coleção (no celular, linhas), com o ✓/+ à esquerda e o que você tem no lugar
+// da quantidade; tocar na linha põe ou tira, o "i" abre o detalhe
+function listState(l, x) {
+  const inl = !!x.member, many = l.kind === 'deck' || x.qty > 1;
+  return { inl, ok: inl ? x.have >= x.qty : x.own > 0,
+           pill: inl ? (many ? `${x.have}/${x.qty}` : x.have ? 'tenho' : x.own ? 'em outra lista' : 'falta') : x.own ? (x.own > 1 ? `tenho ${x.own}` : 'tenho') : '' };
+}
+function browseTable(l, g) {
+  return `<div class="tablewrap"><table class="list cardlist listcards"><thead><tr>${RO() ? '' : '<th><span class="sr">Na lista</span></th>'}<th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th>
+    <th>${esc(G(l.game).color_label)}</th><th class="r">Tenho</th><th class="r">Preço</th>${RO() ? '' : '<th><span class="sr">Detalhes</span></th>'}</tr></thead><tbody>${g.items.map(x => {
+    const c = g.cards[x.card], st = listState(l, x), r = rar(c.rarity, l.game), code = `${esc(shortCode(c.set))}/${esc(c.number)}`;
+    return `<tr class="${st.inl ? '' : 'off'}" data-lt="${esc(x.card)}"${RO() ? '' : ` aria-pressed="${st.inl}" title="${st.inl ? 'Na lista' : 'Fora da lista'}: toque para ${st.inl ? 'tirar' : 'pôr'}"`}>
+      ${RO() ? '' : `<td class="cmark"><span class="lmark${st.inl ? ' on' : ''}" aria-hidden="true">${st.inl ? '✓' : '+'}</span><span class="sr">${st.inl ? 'Na lista' : 'Fora da lista'}</span></td>`}
+      <td class="cthumb">${img(c)}</td>
+      <td class="cmain"><b>${esc(c.name)}</b>${c.version ? `<span class="cver">${esc(c.version)}</span>` : ''}
+        <span class="csub"><span class="num">${code}</span> · <span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span></span></td>
+      <td class="num cset">${code}</td><td class="crar"><span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span></td>
+      <td class="cink">${esc(inkLabel(c.ink))}</td>
+      <td class="r chave">${st.pill ? `<span class="lpill${st.ok ? ' have' : ''}">${st.pill}</span>` : ''}</td>
+      <td class="r price cprice">${money(listPrice(l, c))}</td>
+      ${RO() ? '' : `<td class="cinfo"><button type="button" class="tinfo" data-linfo="${esc(x.card)}" aria-label="Detalhes de ${esc(c.name)}" title="Detalhes">i</button></td>`}</tr>`;
+  }).join('')}</tbody></table></div>`;
+}
 function drawList(l) {
   if (!LV || LV.id !== l.id) return;
   const n = listFiltering();
   document.querySelectorAll('[data-lshow]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lshow === LV.show));
   document.querySelectorAll('[data-lfink]').forEach(b => b.setAttribute('aria-pressed', LV.inks.includes(b.dataset.lfink)));
+  document.querySelectorAll('[data-lview]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lview === F.view));
   $('#lf-more').hidden = !LV.open;
   $('#lf-toggle').setAttribute('aria-expanded', LV.open);
   $('#lf-toggle').title = `${LV.open ? 'Esconder' : 'Mostrar'} os filtros${n ? ` (${n} valendo)` : ''}`;
@@ -3907,7 +3931,9 @@ function drawList(l) {
     <button type="button" class="btn small" data-lbulk="add" ${g.add ? '' : 'disabled'}>Adicionar todas (${nint(g.add)})</button>`;
   const sum = !g ? (LV.err ? '' : 'Carregando as cartas…') : g.count
     ? `<b>${nint(g.count)}</b> ${g.count === 1 ? 'carta' : 'cartas'}${LV.show === 'all' ? ` · <b>${nint(g.remove)}</b> na lista` : ''} · <b class="num">${money(g.usd)}</b>` : '';
-  const empty = !g ? '' : g.items.length ? '' : `<p class="empty">${n || LV.q.trim() ? 'Nenhuma carta com esses filtros.' : LV.show === 'in'
+  const empty = !g ? '' : g.items.length ? '' : `<p class="empty">${g.need_filter
+    ? 'Escolha ao menos um filtro para ver as cartas: a busca, o set, a raridade, a cor, “Só as que tenho” ou uma lista colada.'
+    : n || LV.q.trim() ? 'Nenhuma carta com esses filtros.' : LV.show === 'in'
     ? (RO() ? 'A lista está vazia.' : 'A lista está vazia. Toque em <b>Todas</b> para ver o catálogo e pôr as cartas, uma a uma ou todas as do filtro.') : 'Nenhuma carta no catálogo.'}</p>`;
   const more = g && g.count > g.items.length && !LV.gone.size ? `<p class="center"><button type="button" class="btn ghost" data-lmore>Mostrar mais ${nint(Math.min(240, g.count - g.items.length))}</button></p>` : '';
   patch($('#list-body'), `<div class="resultbar"><span id="lf-sum">${sum}${clear}</span>${acts ? `<span class="resultactions">${acts}</span>` : ''}</div>
@@ -3915,7 +3941,7 @@ function drawList(l) {
     ${LV.err ? `<p class="error">${esc(LV.err)}</p>` : ''}
     ${g?.unknown.length ? `<p class="warnbox"><b>Não reconheci ${g.unknown.length === 1 ? 'esta linha' : 'estas linhas'}:</b> ${g.unknown.map(esc).join(' · ')}.
       Confira o nome (em inglês, com o subtítulo depois de " - ").</p>` : ''}
-    ${g?.items.length ? `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>` : empty}${more}
+    ${!g?.items.length ? empty : F.view === 'list' ? browseTable(l, g) : `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`}${more}
     <div class="listoffers">${offersHtml(l)}</div>`);
 }
 async function toggleListCard(l, x) {  // tocar na carta: põe (com as cópias do deck) ou tira, e a carta muda na hora
@@ -4020,7 +4046,7 @@ function listForm(l) {
 }
 $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
-  const b = ev.target.closest('[data-list-new], [data-list-edit], [data-list-copy], [data-lt], [data-linfo], [data-lshow], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer], [data-unfollow]');
+  const b = ev.target.closest('[data-list-new], [data-list-edit], [data-list-copy], [data-linfo], [data-lt], [data-lview], [data-lshow], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer], [data-unfollow]');
   if (!b) return;
   if (b.dataset.listNew !== undefined) { listForm(); return; }
   if (!l) return;
@@ -4031,6 +4057,7 @@ $('#col-listas').addEventListener('click', async ev => {
     else toggleListCard(l, x);
     return;
   }
+  if (b.dataset.lview) { F.view = b.dataset.lview; store.set('filters', F); drawList(l); return; }  // a mesma escolha da coleção
   if (b.dataset.lshow) { LV.show = b.dataset.lshow; LV.limit = 240; LV.gone.clear(); LV.note = ''; LV.got = null; drawList(l); loadBrowse(); return; }
   if (b.dataset.lfink) { const k = b.dataset.lfink; LV.inks = LV.inks.includes(k) ? LV.inks.filter(x => x !== k) : [...LV.inks, k]; LV.limit = 240; LV.gone.clear(); LV.note = ''; drawList(l); loadBrowse(); return; }
   if (b.dataset.lbulk) { listBulk(l, b.dataset.lbulk, b); return; }

@@ -426,10 +426,20 @@ def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: s
     return out, unknown, {r["id"]: r for r, _ in items}
 
 
+def _whole_catalog(game: str, flt: dict | None, text: str | None, show: str, have: str) -> bool:
+    """O catálogo inteiro, sem filtro nenhum: a página não mostra (são milhares de cartas) e pede um filtro antes."""
+    return show != "in" and have == "all" and not (text and text.strip()) and not clean_filter(game, flt)
+
+
 def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, text: str | None = None, show: str = "all",
            have: str = "all", sort: str = "value", qty: int = 1, offset: int = 0, limit: int = 240) -> dict:
     """A página da lista: as cartas do filtro com a situação de cada uma, quantas o "Adicionar todas" e o "Remover
-    todas" pegariam (e quanto valem) e as linhas da lista colada que não foram reconhecidas."""
+    todas" pegariam (e quanto valem) e as linhas da lista colada que não foram reconhecidas. Fora de "Na lista", sem
+    filtro nenhum, volta vazia com `need_filter`."""
+    if _whole_catalog(lst["game"], flt, text, show, have):
+        clean_filter(lst["game"], flt)
+        return {"count": 0, "add": 0, "remove": 0, "add_usd": 0, "usd": 0, "items": [], "unknown": [], "rows": {},
+                "need_filter": True}
     items, unknown, rows = _status(con, lst, flt, text, show, have, qty)
     if sort == "name":
         items.sort(key=lambda x: (rows[x["card"]]["name"].casefold(), (rows[x["card"]]["version"] or "").casefold()))
@@ -455,6 +465,8 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
         raise ValueError("Adicionar ou remover.")
     clean = clean_filter(lst["game"], flt)
     by_filter = not (text and text.strip()) and have == "all"
+    if _whole_catalog(lst["game"], flt, text, show, have):
+        raise ValueError("Escolha pelo menos um filtro (busca, set, raridade, cor, tenho/falta ou uma lista colada).")
     if action == "add":
         if lst["live"] and by_filter and clean:
             return follow(con, user_id, list_id, clean)
@@ -463,7 +475,7 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
         if len(fresh) > MAX_BULK:
             raise ValueError(f"São {len(fresh)} cartas: filtre mais (até {MAX_BULK} de uma vez).")
         return add_cards(con, user_id, list_id, fresh)
-    if by_filter and not clean and show != "out":  # sem filtro nenhum: a lista fica vazia (e para de seguir os filtros)
+    if by_filter and not clean and show == "in":  # "Na lista", sem filtro nenhum: a lista fica vazia (e para de seguir os filtros)
         n = len(members(con, lst))
         with con:
             con.execute("DELETE FROM list_cards WHERE list_id = ?", (list_id,))

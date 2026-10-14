@@ -140,13 +140,16 @@ Ao criar (ou em **Editar**), a lista ganha mais duas escolhas:
   Na aba **Listas**, arraste a lista pelo ⠿ (no teclado, as setas) para mudar a ordem: entre as exclusivas, a de cima
   pega as cartas primeiro.
 
-A página da lista tem os mesmos filtros e a mesma grade da coleção, só que sobre o catálogo do jogo: o texto (nome,
-subtítulo ou o texto da carta), a ordem, **Na lista | Todas** e, no funil, o set, a raridade, **Tenho e falta**, as
+A página da lista tem os mesmos filtros e a mesma visualização da coleção (**Grade | Lista**, a mesma escolha da
+coleção), só que sobre o catálogo do jogo: **Na lista | Todas as cartas** em cima, o texto (nome, subtítulo ou o texto
+da carta), a ordem e, no funil, o set, a raridade, **Tenho e falta**, as
 tintas, as cópias que entram no deck (1 a 4) e um campo para **colar uma lista** em texto (as linhas não reconhecidas
 são avisadas). Cada carta tem dois selos: o ✓ verde (está na lista) ou o + (fora, com a carta apagada), e o que você
 tem dela (**tenho**, **falta**, **em outra lista** ou **2/4** no deck). **Tocar na carta põe ou tira** da lista; o
 **i** abre o detalhe. **Adicionar todas (N)** e **Remover todas (N)** valem para o que o filtro mostra, sempre com a
-quantidade. A lista nova abre em **Todas**, para escolher as cartas; a que já tem cartas abre em **Na lista**.
+quantidade. Em **Todas as cartas**, o catálogo só aparece com ao menos um filtro (a busca, o set, a raridade, a cor,
+**Só as que tenho** ou uma lista colada). A lista nova abre em **Todas as cartas**, com o funil aberto; a que já tem
+cartas abre em **Na lista**.
 
 Cada lista mostra o que você tem, o que falta e quanto custa completar pelo preço de hoje. O detalhe de qualquer carta
 (da sua coleção, de uma lista ou da coleção de outra pessoa) tem o grupo **Listas**: cada uma das suas listas com uma

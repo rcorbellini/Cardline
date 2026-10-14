@@ -181,8 +181,13 @@ def test_the_list_page_shows_the_catalog_and_adds_or_removes_what_the_filter_sho
         assert bulk(live, action="remove", filter={"rarities": ["Epic"]}) == {"n": 2}
         got = client.get("/api/lists").json()["lists"][0]
         assert ([x["card"] for x in got["cards"]], got["rules"]) == (["gaston"], [])
-        # sem filtro nenhum, "Remover todas" esvazia a lista
-        assert bulk(live, action="remove") == {"n": 1}
+        # "Na lista", sem filtro nenhum, "Remover todas" esvazia a lista
+        assert bulk(live, action="remove", show="in") == {"n": 1}
+        # em "Todas", o catálogo inteiro não aparece nem entra de uma vez: pede um filtro antes
+        assert browse(live)["need_filter"] and browse(live)["items"] == []
+        refused = client.post(f"/api/lists/{live}/bulk", json={"action": "add"})
+        assert refused.status_code == 400 and "filtro" in refused.json()["detail"]
+        assert [x["card"] for x in browse(live, have="have")["items"]] == ["jafar_epic", "mickey", "jafar"]  # "tenho" já é um filtro
 
         # a fechada põe as cartas à mão; virar fechada guarda as da viva e para de seguir
         closed = client.post("/api/lists", json={"game": "lorcana", "name": "Fechada"}).json()["id"]

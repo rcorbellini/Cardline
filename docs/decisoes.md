@@ -140,7 +140,8 @@ problema jurídico.
     os mesmos filtros e a mesma grade, cada carta com "está na lista" e "tenho"; tocar põe ou tira, e "Adicionar
     todas" / "Remover todas" (com a quantidade) valem para o que o filtro mostra. Colar a lista é mais um filtro. A
     busca por texto olha também o texto da carta ("todas as cartas com Mickey no texto"). "Adicionar todas" para em
-    5.000 cartas de uma vez.
+    5.000 cartas de uma vez, e "Todas as cartas" pede ao menos um filtro (o dono pediu: nada do catálogo inteiro).
+    A mesma escolha Grade | Lista da coleção vale na lista.
   - **O detalhe da carta põe a carta em qualquer lista sua** (pedido do dono), com uma chave por lista, também na
     coleção de outra pessoa.
   - **O filtro "Lista" da coleção usa as listas de quem olha**, também no perfil de outra pessoa (pedido do dono).

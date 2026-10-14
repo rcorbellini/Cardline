@@ -125,8 +125,8 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   listagem da coleção", sem montador à parte):
   - o topo: o título com Editar (o Excluir fica dentro de Editar, como nos Ajustes do iPhone), os chips do tipo, a
     frase do que vale, os filtros seguidos (`.rulechip` com ✕), dois cartões de número e os avisos do deck;
-  - a barra `.filters.listfilters` (gruda no topo): a busca, a ordem, `Na lista | Todas` (no lugar do `Grade | Lista`)
-    e o funil, com o set, a raridade, "Tenho e falta", as cópias do deck, as tintas e o campo de colar a lista (o
+  - a barra `.filters.listfilters` (gruda no topo): `Na lista | Todas as cartas` (o modo da página: no celular, a
+    linha toda, em cima da busca), a busca, a ordem, `Grade | Lista` (a mesma escolha da coleção, `F.view`) e o funil, com o set, a raridade, "Tenho e falta", as cópias do deck, as tintas e o campo de colar a lista (o
     último, na linha toda). Ela nasce uma vez por lista (`#list-filters`); o topo e as cartas são `patch()` à parte,
     senão a atualização apagaria o que se digitou;
   - a linha do resultado: a contagem com "Limpar filtros" junto (assim os dois botões cabem numa linha em 390 px) e
@@ -136,6 +136,10 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
     40%: `.tile.off`), e a pílula do que o dono tem (`.lpill`, verde com "tenho" ou "2/4" completo; escura com
     "falta" ou "em outra lista"). O "i" (`.tinfo`, à direita) abre o detalhe, porque tocar na carta põe ou tira.
     No perfil de outra pessoa não há ✓/+ nem "i": tocar abre o detalhe;
+  - na **Lista**, a tabela da coleção (`.cardlist.listcards`; no celular, linhas): o ✓/+ numa coluna à esquerda (o +
+    só com o contorno), a linha de fora apagada, a pílula do "Tenho" no lugar da quantidade e o "i" à direita;
+  - em "Todas as cartas", sem filtro nenhum, nada de catálogo inteiro (o dono pediu): a página pede um filtro, e o
+    servidor responde `need_filter` e recusa o "Adicionar todas". A lista nova abre com o funil aberto;
   - o toque muda a carta na hora (sem esperar o servidor). Em "Na lista", a carta tirada continua à vista, apagada,
     para pôr de volta, até o filtro mudar.
 - **O cadeado** (`LOCK`, desenho próprio de traço) marca a cópia reservada: na pílula da quantidade da sua grade, nas
