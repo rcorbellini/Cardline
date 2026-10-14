@@ -346,6 +346,35 @@ table.list { width: 100%; border-collapse: collapse; background: var(--panel); b
 .list td.r, .list th.r { text-align: right; }
 .list tbody tr { cursor: pointer; }
 .list tbody tr:hover { background: var(--panel-2); }
+/* a lista de cartas: cabeçalho discreto (texto pequeno, sem faixa), a miniatura da carta e os números à direita */
+.cardlist th { background: none; text-transform: none; letter-spacing: 0; font-size: 12px; padding-top: 12px; padding-bottom: 8px; }
+.cardlist td { vertical-align: middle; }
+.cardlist .cthumb { width: 34px; padding-right: 0; }
+.cardlist .cthumb img { display: block; width: 34px; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 3px; box-shadow: 0 1px 3px rgb(0 0 0 / .3); }
+.cardlist .cmain { min-width: 0; }
+.cardlist .cver { display: block; color: var(--muted); font-size: 13px; }
+.cardlist .csub, .cardlist .x { display: none; }
+.cardlist tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 560px) {  /* no celular: linhas de lista, sem cabeçalho nem colunas (nada de rolar para o lado) */
+  .cardlist, .cardlist tbody { display: block; }
+  .cardlist thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cardlist tr {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "img main price" "img main qty";
+    column-gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line);
+  }
+  .cardlist tbody tr:last-child { border-bottom: 0; }
+  .cardlist td { display: block; padding: 0; border: 0; }
+  .cardlist .cthumb { grid-area: img; width: auto; }
+  .cardlist .cthumb img { width: 40px; border-radius: 4px; }
+  .cardlist .cmain { grid-area: main; font-size: 15px; line-height: 1.3; }
+  .cardlist .cver { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cardlist .csub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 3px; color: var(--muted); font-size: 12px; }
+  .cardlist .cprice { grid-area: price; align-self: end; font-size: 15px; font-weight: 700; }
+  .cardlist .cqty { grid-area: qty; align-self: start; color: var(--muted); font-size: 12px; }
+  .cardlist .cqty.one { visibility: hidden; }
+  .cardlist .x { display: inline; }
+  .cardlist .cset, .cardlist .crar, .cardlist .cink, .cardlist .ctotal { display: none; }
+}
 .tablewrap { overflow-x: auto; }
 
 /* diálogo */

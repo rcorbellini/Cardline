@@ -329,13 +329,21 @@ function renderCollection() {
         </div>
       </button>${RO() ? `${tileInterest(e)}</div>` : ''}`).join('') + '</div>');
   } else {
-    patch(out, `<div class="tablewrap"><table class="list"><thead><tr><th>Carta</th><th>Set/Nº</th><th>Raridade</th><th>${esc(G().color_label)}</th>
-      <th class="r">Qtd</th><th class="r">Preço</th><th class="r">Total</th></tr></thead><tbody>` + list.map(e => `
-      <tr data-entry="${entries.indexOf(e)}"><td><b>${esc(cardName(e.c, e.lang))}</b>${e.c.version ? ` <span class="muted">${esc(e.c.version)}</span>` : ''}
-        ${e.lang === 'pt' ? ` ${LANG_PT}` : ''}${e.foil ? ` <span class="foilpill">${foilTag()}</span>` : ''}${RO() ? `<div class="rowint">${tileInterest(e, 'small')}</div>` : ''}</td>
-      <td class="num">${esc(shortCode(e.c.set))}/${esc(e.c.number)}</td>
-      <td><span class="rar" style="--c:${rar(e.c.rarity).color}"><i></i>${esc(rar(e.c.rarity).label)}</span></td>
-      <td>${esc(inkLabel(e.c.ink))}</td><td class="r num">${e.qty}</td><td class="r price">${money(e.price)}</td><td class="r num">${money(e.value)}</td></tr>`).join('') +
+    // no computador, uma tabela; no celular, o CSS a vira em linhas de lista (imagem, nome com os detalhes embaixo e o
+    // preço à direita), sem o cabeçalho: por isso o .csub repete set, raridade e cor, e só aparece lá
+    patch(out, `<div class="tablewrap"><table class="list cardlist"><thead><tr><th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th><th>${esc(G().color_label)}</th>
+      <th class="r">Qtd</th><th class="r">Preço</th><th class="r">Total</th></tr></thead><tbody>` + list.map(e => {
+      const r = rar(e.c.rarity), code = `${esc(shortCode(e.c.set))}/${esc(e.c.number)}`;
+      return `
+      <tr data-entry="${entries.indexOf(e)}"><td class="cthumb">${img(e.c, false, e.lang)}</td>
+      <td class="cmain"><b>${esc(cardName(e.c, e.lang))}</b>${e.lang === 'pt' ? ` ${LANG_PT}` : ''}${e.foil ? ` <span class="foilpill">${foilTag()}</span>` : ''}
+        ${e.c.version ? `<span class="cver">${esc(e.c.version)}</span>` : ''}
+        <span class="csub"><span class="num">${code}</span> · <span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span>${e.c.ink ? ` · ${esc(inkLabel(e.c.ink))}` : ''}</span>
+        ${RO() ? `<div class="rowint">${tileInterest(e, 'small')}</div>` : ''}</td>
+      <td class="num cset">${code}</td>
+      <td class="crar"><span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span></td>
+      <td class="cink">${esc(inkLabel(e.c.ink))}</td><td class="r num cqty${e.qty > 1 ? '' : ' one'}"><span class="x">×</span>${e.qty}</td>
+      <td class="r price cprice">${money(e.price)}</td><td class="r num ctotal">${money(e.value)}</td></tr>`; }).join('') +
       '</tbody></table></div>');
   }
 }
@@ -2087,7 +2095,7 @@ function renderSealed() {
 function sealedInterest(x) {  // no lacrado de outra pessoa: põe uma unidade na negociação, como as cartas
   const n = x.in_trade || 0;
   const on = n ? `<a class="btn ghost small tileint on" href="${tradeHref(x.trade)}">✓ Na negociação${x.qty > 1 ? ` (${n}/${x.qty})` : ''}</a>` : '';
-  const more = n < x.qty ? `<button class="btn small tileint" data-sealed-interest="${x.id}">${!S.me?.user ? 'Entrar para negociar' : n ? '+ Mais um' : 'Tenho interesse'}</button>` : '';
+  const more = n < x.qty ? `<button class="btn ghost small tileint" data-sealed-interest="${x.id}">${!S.me?.user ? 'Entrar para negociar' : n ? '+ Mais um' : 'Tenho interesse'}</button>` : '';
   return on + more;
 }
 function renderSealedResumo() {
@@ -3435,7 +3443,7 @@ async function addInterest(e) {  // põe uma cópia na negociação com o dono d
 function tileInterest(e, size = '') {  // o botão do card na listagem do perfil de outra pessoa
   const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id);
   if (n && t) return `<a class="btn ghost ${size} tileint on" href="${tradeHref(t.id)}" title="Ver a negociação">✓ Na negociação${e.qty > 1 ? ` (${n}/${e.qty})` : ''}</a>`;
-  return `<button class="btn ${size} tileint" data-interest-entry="${entries.indexOf(e)}">Tenho interesse</button>`;
+  return `<button class="btn ghost ${size} tileint" data-interest-entry="${entries.indexOf(e)}">Tenho interesse</button>`;
 }
 function interestButton(e) {  // no detalhe da carta, ao lado do TCGplayer
   const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id);
