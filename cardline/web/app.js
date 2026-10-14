@@ -2973,7 +2973,7 @@ function applyAccount() {
   $('#viewbanner').hidden = !v;
   $('#viewbanner').innerHTML = v ? `${avatar(v, 'small')}<span class="vbtext">Perfil de <b>${esc(v.name || '@' + v.handle)}</b>
       <span class="muted">@${esc(v.handle)}</span>: só visualização.</span><span class="vbtrade"></span>
-    <a class="linkbtn" href="${u ? `/@${esc(u.handle)}` : '/'}">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
+    <a class="btn small" href="${u ? `/@${esc(u.handle)}` : '/'}">${u ? 'Voltar para a minha coleção' : 'Criar a minha coleção'}</a>` : '';
 }
 // ---- avisos: a pipeline que terminou e o que a outra pessoa fez numa negociação ----
 // O sino do topo mostra os não lidos. Com a aba em segundo plano, o aviso novo também sai como notificação do
