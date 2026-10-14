@@ -229,10 +229,10 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [ty
     0 6px 20px -6px color-mix(in srgb, var(--tint) 45%, transparent);
 }
 
-/* o jogo: a pílula embaixo da marca é uma lente discreta; o menu é um painel de vidro */
-.gamepick { background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow); color: var(--text); margin-left: 0; }
+/* o jogo: embaixo da marca, só o texto e a seta (uma lente ali brigaria com o logo); o menu é um painel de vidro */
+.gamepick { margin-left: 0; padding: 0 2px; height: 24px; }
 .gamepick svg { color: var(--accent); }
-.gamepick:hover, .gamepick[aria-expanded="true"] { background: var(--lens), color-mix(in srgb, var(--tint) 14%, transparent); }
+.gamepick:hover, .gamepick[aria-expanded="true"] { background: none; color: var(--text); }
 .gamemenu {
   left: 0; border: 0; background: var(--glass), color-mix(in srgb, var(--bg) 92%, transparent);
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 24px 50px rgb(0 0 0 / .3);
