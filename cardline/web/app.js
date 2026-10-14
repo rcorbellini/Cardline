@@ -210,12 +210,12 @@ let F = { ...defaults, ...store.get('filters', {}) };
 const sorters = {
   'value': (a, b) => (b.price ?? -1) - (a.price ?? -1),
   'value-asc': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9),
-  'total': (a, b) => b.value - a.value,
   'name': (a, b) => a.c.name.localeCompare(b.c.name) || (a.c.version || '').localeCompare(b.c.version || ''),
   'number': (a, b) => ((+a.c.set || 999) - (+b.c.set || 999)) || ((a.c.sort ?? 0) - (b.c.sort ?? 0)) || (a.foil - b.foil),
   'recent': (a, b) => b.last.localeCompare(a.last),
   'qty': (a, b) => b.qty - a.qty,
 };
+if (!sorters[F.sort]) F.sort = defaults.sort;  // uma ordem que saiu da lista (o "valor total") volta para a padrão
 // ícones das tintas: desenhos próprios a partir dos símbolos oficiais (escudo, vórtice, onda, fogo, olho, fortaleza)
 const SPIRAL = Array.from({ length: 64 }, (_, i) => { const t = i / 63 * 4 * Math.PI, r = 0.44 * t; return `${(12 + r * Math.cos(t)).toFixed(2)},${(12 + r * Math.sin(t)).toFixed(2)}`; }).join(' ');
 const INK_GLYPH = {
@@ -3573,7 +3573,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas e lacrados de uma c
 // (cardline.com.br/@nome#/colecao/lacrados?jogo=pokemon). Com parâmetros, o endereço manda: abrir o link mostra a
 // mesma coisa para qualquer pessoa. Sem eles (as abas, os links internos), a tela abre como você deixou.
 const GAME_VIEWS = ['colecao', 'resumo', 'pipelines', 'nova', 'sets'];  // as telas que seguem o jogo escolhido
-const SORTS = new Set(['value', 'value-asc', 'total', 'name', 'number', 'recent', 'qty']);
+const SORTS = new Set(['value', 'value-asc', 'name', 'number', 'recent', 'qty']);
 let openEntry = null, wantCard = null;  // a carta aberta no detalhe; a que o endereço pede para abrir
 function hashQuery() { const i = location.hash.indexOf('?'); return i < 0 ? null : new URLSearchParams(location.hash.slice(i + 1)); }
 function applyUrl() {

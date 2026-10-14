@@ -129,6 +129,15 @@ input, select {
 }
 .filters input[type="search"] { flex: 1 1 240px; }
 .filters input[type="number"] { width: 120px; }
+@media (max-width: 560px) {  /* no celular: a busca numa linha; a ordem encolhe para a grade/lista e o filtro caberem ao lado */
+  .filters input[type="search"] { flex-basis: 100%; }
+  .filters #sort { flex: 1 1 0; width: 0; }
+}
+@media (max-width: 360px) {  /* telas bem estreitas: menos folga, para o "Maior valor" não cortar */
+  .filters #sort { padding: 0 4px 0 12px; }
+  .filters { column-gap: 6px; }
+  .filters .seg button { padding: 0 8px; }
+}
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   height: 36px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px;
