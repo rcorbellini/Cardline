@@ -234,14 +234,19 @@ Um vídeo que já foi processado é recusado, com um link para a pipeline origin
 
 ### Pipelines
 
-![Lista de pipelines: cada abertura com status, miniaturas das cartas, valor pago, valor de hoje e resultado](docs/pagina-pipelines.jpg)
+![Lista de pipelines: cada abertura com as cartas que mais valem, o valor de hoje e o resultado](docs/pagina-pipelines.jpg)
 
-A lista mostra cada pipeline com o tipo, o status (na fila, rodando, concluída, falhou, interrompida ou
-desatualizada), o progresso ao vivo, as miniaturas das cartas e os valores: pago, hoje e resultado numa
-abertura; no cadastro e hoje num cadastro. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros**,
-**Lacrados** e **Atualizações**: cada **↻ Atualizar preços**, **↻ Atualizar números** e **Sincronizar** (Admin → Sets) disparado na
-página também vira uma linha, com o andamento enquanto roda e, depois, o que mudou (valor das cartas antes e
-depois, visualizações antes e depois, sets sincronizados). Clicar abre o detalhe, com o log da sincronização.
+A lista agrupa as pipelines por mês. Cada linha mostra as três cartas que mais valem hoje (num registro de lacrados,
+os boosters), o tipo com o número, os sets, as redes onde já saiu, a data e o valor pago (ou, num cadastro, o valor
+no cadastro). À direita ficam o valor de hoje e o resultado; no celular, o resultado aparece só em %. O status só
+aparece quando pede atenção: na fila (com quantas há na frente), rodando (com a barra e o passo), falhou,
+interrompida ou desatualizada. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros** e **Lacrados**.
+
+O link **Atualizações** (só do dono) abre a lista das atualizações: cada **↻ Atualizar preços**, **↻ Atualizar
+números** e **Sincronizar** (Admin → Sets) disparado na página vira uma linha, com o andamento enquanto roda e,
+depois, o que mudou (valor das cartas antes e depois, visualizações antes e depois, sets sincronizados). Em
+**Todas**, só aparece a atualização que está rodando, para as sincronizações não afogarem as pipelines. Clicar abre
+o detalhe, com o log da sincronização.
 A leitura automática dos números ao abrir as Estatísticas não vira linha.
 O detalhe de um cadastro tem o mesmo editar/remover por deslize e o mesmo reprocessar, mas sem vídeo.
 

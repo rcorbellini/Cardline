@@ -768,6 +768,9 @@ def create_app(settings: Settings) -> FastAPI:
             "value_now": sum(db.price_usd(rows[x["card_id"]], x["foil"]) or 0 for x in cards) if cards else None,
             "pack_values": pack_values(cards, rows) if run["kind"] == "abertura" and priced else [],
             "thumbs": [f"{url}/{x['crop']}" for x in cards if x.get("crop")][:24],
+            # a capa da linha na lista: as três cartas que mais valem hoje (empate: a ordem do vídeo)
+            "cover": [f"{url}/{x['crop']}" for x in sorted((x for x in cards if x.get("crop")),
+                      key=lambda x: -(db.price_usd(rows[x["card_id"]], x["foil"]) or 0))[:3]],
             "overlay": f"{url}/overlay.mp4" if (folder / "overlay.mp4").exists() else None,
             "narrated": f"{url}/narrado.mp4" if json.loads(run["options"]).get("narration")
                         and (folder / "narrado.mp4").exists() else None,
@@ -782,6 +785,7 @@ def create_app(settings: Settings) -> FastAPI:
                 "SELECT set_code, usd FROM sealed WHERE run_id = ? AND product_id IS NOT NULL", (run["id"],))}
             now_of = lambda p: p["manual_usd"] if p.get("manual_usd") is not None else market.get(p["set"]) or p.get("price_usd")  # noqa: E731
             out.update(packs=len(boosters), thumbs=[f"{url}/{p['crop']}" for p in boosters if p.get("crop")][:24],
+                       cover=[f"{url}/{p['crop']}" for p in boosters if p.get("crop")][:3],
                        value_open=sum(p.get("price_usd") or 0 for p in boosters) if any("price_usd" in p for p in boosters) else None,
                        value_now=sum(now_of(p) or 0 for p in boosters) if boosters else None)
         if detail:

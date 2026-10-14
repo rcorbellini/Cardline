@@ -436,10 +436,6 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .runs { display: grid; gap: 14px; padding: 8px 0 48px; }
 .runcard { display: block; padding: 16px 18px; color: var(--text); text-decoration: none; }
 .runcard:hover { border-color: var(--accent); }
-.runhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.runhead h3 { margin: 0; font-size: 17px; }
-.runhead .when { color: var(--muted); font-size: 13px; }
-.runhead .spacer { flex: 1; }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: var(--panel-2); color: var(--muted); white-space: nowrap; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .status.running, .status.queued { color: var(--info); }
@@ -453,8 +449,6 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .bar i { display: block; height: 100%; width: 0; background: var(--info); border-radius: 999px; transition: width .3s ease; }
 .thumbs { display: flex; gap: 4px; margin: 12px 0 10px; overflow: hidden; }
 .thumbs img { width: 40px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px; flex: none; background: var(--panel-2); }
-.metrics { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; }
-.metrics span small { color: var(--muted); margin-right: 6px; }
 .back { display: inline-block; margin: 18px 0 4px; text-decoration: none; font-size: 14px; }
 .runtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 6px 0 4px; }
 .runtitle h2 { margin: 0; font-size: 24px; }
@@ -610,12 +604,9 @@ dialog.dlg.narrow { width: min(460px, calc(100vw - 32px)); }
 
 /* tipos de pipeline */
 .kindchip { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
-.kindchip.abertura { background: var(--accent-soft); color: var(--accent); }
-.kindchip.cadastro { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
-.kindchip.job { background: var(--panel-2); color: var(--muted); }
-.kindchip.partnervideo { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); margin-left: 4px; }
-.jobcard .jobmsg { margin: 6px 0 0; font-size: 13px; }
-.jobcard .jobsum { margin: 4px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* o tipo é informação, não ação: sem cor (a do destaque é só da ação principal, docs/design.md) */
+.kindchip { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
+.kindchip.partnervideo { margin-left: 4px; }
 .jobinfo { padding: 14px 16px; margin: 14px 0; }
 .jobinfo dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; font-size: 14px; }
 .jobinfo dt { color: var(--muted); }
@@ -784,6 +775,48 @@ a.netbadge:hover { background: var(--panel-2); }
 .sval { display: grid; justify-items: end; gap: 2px; font-size: 13px; }
 .sval b { font-size: 16px; }
 .slist .rowint { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 94px; margin: -4px 0 0; }
+/* as pipelines: linhas agrupadas por mês (como o histórico da Carteira do iPhone), com as três cartas que mais valem
+   em leque à esquerda e o valor de hoje à direita. Só aparece o status que pede atenção (na fila, rodando, falhou) */
+.runs section { display: grid; }
+.grouphead { margin: 8px 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.panel.slist.runlist { margin: 0; }
+.runrow {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  padding: 10px 16px; color: inherit; text-decoration: none;
+}
+.runrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rinfo { display: grid; gap: 3px; min-width: 0; }
+.rinfo > small { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.rinfo > small > span { white-space: nowrap; }  /* quebra entre os pedaços, nunca no meio de "pago R$ 45,00" */
+.rinfo > small.error { color: var(--down); white-space: normal; }
+.rtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.rtitle b { font-size: 15px; white-space: nowrap; margin-right: 2px; }
+.toolbar .linkbtn { margin-left: auto; }
+.rstate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.rinfo .bar { margin: 4px 0 0; }
+.runrow .sval small:not(.up):not(.down) { color: var(--muted); }
+.runfan { position: relative; width: 64px; height: 72px; }
+.runfan img {
+  position: absolute; top: 8px; left: 12px; width: 40px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px;
+  background: var(--panel-2); box-shadow: 0 2px 6px rgb(0 0 0 / .35);
+}
+.runfan.n3 img:nth-child(1) { transform: translate(11px, 2px) rotate(12deg); }
+.runfan.n3 img:nth-child(2) { transform: translate(-11px, 2px) rotate(-12deg); }
+.runfan.n2 img:nth-child(1) { transform: translate(8px, 1px) rotate(9deg); }
+.runfan.n2 img:nth-child(2) { transform: translate(-5px, 0) rotate(-5deg); }
+.runfan.blank, .runfan.job {
+  width: 44px; height: 44px; margin: 0 auto; display: grid; place-items: center; border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted);
+}
+.runfan.job svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 560px) { .runrow .rmoney { display: none; } }  /* no celular, o resultado só em % */
+@media (max-width: 380px) {  /* os quatro tipos e a linha cabem em 320 px */
+  .toolbar .seg button { padding: 0 8px; font-size: 13px; }
+  .runrow { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; }
+  .runfan { width: 52px; }
+  .runfan img { left: 6px; }
+}
+
 /* o detalhe: a foto grande no lugar da carta, e as compras como as cópias de uma carta */
 .sealedart { display: grid; justify-items: center; align-self: start; }
 .sealedart img { display: block; width: 100%; max-width: 240px; max-height: 340px; object-fit: contain; }
@@ -817,7 +850,6 @@ a.netbadge:hover { background: var(--panel-2); }
 #from-sealed-qty { width: 76px; flex: none; }
 
 /* Registro de lacrados: os boosters da pilha */
-.kindchip.lacrados { background: color-mix(in srgb, var(--up) 16%, transparent); color: var(--up); }
 .pull.packpull { grid-template-columns: 28px 64px minmax(0, 1fr); }
 .pull.packpull > img, .packicon { width: 64px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--panel-2); display: grid; place-items: center; }
 .packpull .pname img { width: auto; height: 22px; aspect-ratio: auto; object-fit: contain; border-radius: 3px; background: none; }
@@ -948,7 +980,6 @@ nav.tabs a { white-space: nowrap; flex: none; }
 /* no celular nada passa da largura da tela: as miniaturas da pipeline e os filtros rolam dentro do cartão */
 .runs { grid-template-columns: minmax(0, 1fr); }
 .runcard { min-width: 0; }
-.runcard .thumbs { overflow: hidden; }
 .toolbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .toolbar .seg button { flex: none; }
 .fields > * { min-width: 0; }

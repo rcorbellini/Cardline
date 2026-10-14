@@ -82,6 +82,24 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - O mesmo produto comprado várias vezes vira uma linha só (`sealedGroups()`), e o detalhe mostra cada compra.
 - No perfil de outra pessoa, o "Tenho interesse" fica na linha, como `.btn.ghost small`.
 
+### Lista de pipelines
+- **Linhas agrupadas por mês** (`.slist.runlist`, com o título do mês fora do painel), como o histórico da Carteira do
+  iPhone, em vez de um cartão de vidro por pipeline.
+- **A capa é um leque com as três cartas que mais valem hoje** (`cover`, do servidor; num registro de lacrados, os
+  boosters). O título é o tipo com o número ("Abertura #33"), seguido de até três ícones de set (o resto vira
+  "+N") e das redes. Embaixo: a data e o valor pago. Cada pedaço fica num `<span>` sem quebra, para nunca separar
+  "pago" de "R$ 45,00".
+- **À direita, o valor de hoje e o resultado.** No celular, o resultado só em %.
+- **Status só quando pede atenção.** "Concluída" não aparece. Na fila e rodando, a linha de baixo já diz (a vez na
+  fila, ou a barra com o passo), então também não ganham chip. Falhou, interrompida e desatualizada ganham.
+- **O tipo é informação, não ação:** o `.kindchip` é neutro em todo lugar, sem a cor do destaque.
+- **"+ Nova pipeline" aparece uma vez só:** no topo (computador) e no menu de baixo (celular). Nada de um terceiro
+  botão na barra da lista.
+- **As atualizações têm a lista delas** (link "Atualizações", só do dono). Em "Todas" só entra a que está rodando:
+  as 55 sincronizações do administrador afogavam as pipelines.
+- **O seletor de tipo cabe em 320 px:** com quatro opções, abaixo de 380 px o botão perde padding e fonte. Opção nova
+  ali pede outra solução; não deixe o seletor rolar de lado.
+
 ### Detalhes (carta, lacrado)
 - Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O
   rótulo fica à esquerda, apagado, e o valor à direita, com uma linha fina entre os itens.
@@ -153,6 +171,11 @@ mesmo em todos os gráficos:
   receita em `docs/qa.md`).
 - **O que a captura sem tela não mostra:** o destaque de toque do celular e o `hover`. Peça ao dono para conferir
   no aparelho e diga isso na resposta.
+- **Classe genérica num componente novo:** `.empty` já é o estado vazio da página (com padding), e um
+  `.runfan.empty` esticou a linha inteira. Dê nomes próprios (`.runfan.blank`) e procure a classe no CSS antes.
+- **A cópia não tem as fotos das pipelines:** para ver as miniaturas, ligue a pasta do dono só para ler
+  (`mkdir <cópia>/runs && ln -s $PWD/runs/u1 <cópia>/runs/u1`, sem a cópia ter criado `runs/u1` antes) e apague
+  junto com a cópia.
 - **`<details>` fechado esconde a tabela da captura:** abra com
   `document.querySelectorAll('details.charttable').forEach(d => d.open = true)`.
 

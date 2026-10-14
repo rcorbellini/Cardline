@@ -587,19 +587,14 @@ function setIcon(code, cls = 'seticon') {
 const setTitle = code => S.meta.sets.find(x => x.code === code)?.name || `set ${shortCode(code)}`;
 const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic e Pokémon, os já baixados
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', lacrados: 'Registro de lacrados' };
-function kindChip(r) {
-  return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>` + (r.options?.partner_video  // o vídeo liberado por outra conta
-    ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>' : '');
-}
+const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
+  ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>' : '';
+function kindChip(r) { return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>` + partnerChip(r); }
 function dupChip(r) {  // as mesmas cartas de outra pipeline (ordem, foil e repetidas não contam)
   return r.duplicates?.length ? `<span class="dupchip" title="Mesmas cartas da pipeline ${r.duplicates.map(i => `#${i}`).join(', ')}">⚠ Repetida</span>` : '';
 }
 let runKind = store.get('runkind', 'todas');
-function resultHtml(r) {
-  if (r.paid_usd == null || r.value_now == null) return '';
-  const d = r.value_now - r.paid_usd;
-  return `<span><small>Resultado</small><b class="${cls(d)}">${money(d, true)} (${pctTxt(r.value_now, r.paid_usd)})</b></span>`;
-}
+if (runKind === 'atualizacao') runKind = 'todas';  // as atualizações abrem pelo link, não ficam lembradas
 function queueLabel(r) {  // o servidor roda uma pipeline por vez, na ordem em que entraram na fila
   const ahead = S.runsAll.filter(x => x.id !== r.id && (x.status === 'running'
     || (x.status === 'queued' && (x.created_at < r.created_at || (x.created_at === r.created_at && x.id < r.id))))).length;
@@ -641,20 +636,52 @@ function jobSummary(j) {  // o que a atualização mudou, numa linha
     return parts.join(' · ');
   }
   if (j.kind === 'redes') return `Visualizações ${fmtInt(r.views_before)} → ${fmtInt(r.views_after)} (${r.views_after >= r.views_before ? '+' : '−'}${fmtInt(Math.abs(r.views_after - r.views_before))}) · ${r.videos} ${r.videos === 1 ? 'vídeo' : 'vídeos'}`;
-  if (j.kind === 'sync' && r.sets) return `${r.sets} sets no catálogo`;
+  if (j.kind === 'sync' && r.sets) return `${r.sets} ${r.sets === 1 ? 'set' : 'sets'} no catálogo`;
   return '';
 }
-function jobCard(j) {
+const JOB_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/></svg>';
+function jobRow(j) {  // uma atualização na lista: o que rodou, quando, e o que mudou
   const running = j.status === 'running', p = Math.round((j.progress ?? 0) * 100);
-  return `<a class="panel runcard jobcard" href="#/atualizacoes/${j.id}">
-    <div class="runhead"><h3>Atualização #${j.id}</h3><span class="kindchip job">${esc(j.label)}</span>
-      <span class="when">${dt(j.started_at)}${j.finished_at ? ` · ${dur(j.started_at, j.finished_at)}` : ''}</span>
-      <span class="spacer"></span>${statusChip(j)}</div>
-    ${running ? `<div class="bar"><i style="width:${j.kind === 'sync' ? 100 : p}%"${j.kind === 'sync' ? ' class="indeterminate"' : ''}></i></div>` : ''}
-    <p class="jobmsg${j.status === 'failed' ? ' error' : ''}">${esc(j.message || '')}</p>
-    ${jobSummary(j) ? `<p class="jobsum">${jobSummary(j)}</p>` : ''}
-  </a>`;
+  return `<li><a class="runrow" href="#/atualizacoes/${j.id}">
+    <span class="runfan job">${JOB_ICON}</span>
+    <span class="rinfo"><span class="rtitle"><b>${esc(j.label)}</b></span>
+      <small><span>#${j.id}</span> · <span>${dtShort(j.started_at)}</span>${j.finished_at ? ` · <span>${dur(j.started_at, j.finished_at)}</span>` : ''}</small>
+      ${j.status === 'done' ? '' : `<span class="rstate">${statusChip(j)}</span>`}
+      ${running ? `<div class="bar"><i style="width:${j.kind === 'sync' ? 100 : p}%"${j.kind === 'sync' ? ' class="indeterminate"' : ''}></i></div>` : ''}
+      ${j.status === 'failed' ? `<small class="error">${esc(j.message || '')}</small>` : jobSummary(j) ? `<small>${jobSummary(j)}</small>` : ''}
+    </span></a></li>`;
 }
+const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Lacrados' };
+function runFan(r) {  // a capa da linha: as cartas que mais valem (ou os boosters), em leque
+  const imgs = r.cover || [];
+  return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.map(t => `<img loading="lazy" src="${esc(t)}" alt="">`).reverse().join('')}</span>`
+    : `<span class="runfan blank"></span>`;
+}
+function runRow(r) {
+  // abertura: um booster tem sempre umas 12 cartas, então só conta os boosters quando são vários
+  const boosters = r.kind === 'lacrados' ? r.packs : r.kind === 'abertura' ? r.packs : 0;
+  const meta = [dtShort(r.recorded_at || r.created_at),
+    r.kind === 'cadastro' && r.n_cards ? `${r.n_cards} ${r.n_cards === 1 ? 'carta' : 'cartas'}` : '',
+    boosters > (r.kind === 'abertura' ? 1 : 0) ? `${boosters} ${boosters === 1 ? 'booster' : 'boosters'}` : '',
+    r.kind === 'cadastro' ? (r.value_open != null ? `no cadastro ${money(r.value_open)}` : '')
+      : r.paid != null ? `pago ${sym(r.paid_currency)} ${nf.format(r.paid)}` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join(' · ');
+  const warn = !['done', 'queued', 'running'].includes(r.status);  // concluída não precisa de aviso; na fila e rodando já dizem embaixo
+  const d = r.kind !== 'cadastro' && r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
+  return `<li><a class="runrow" href="#/pipelines/${r.id}">
+    ${runFan(r)}
+    <span class="rinfo">
+      <span class="rtitle"><b>${RUN_NAME[r.kind] || r.kind} #${r.id}</b>${(r.sets || []).slice(0, 3).map(c => setIcon(c, 'seticon small')).join('')}${r.sets?.length > 3
+        ? `<small class="muted" title="${esc(r.sets.slice(3).map(setTitle).join(', '))}">+${r.sets.length - 3}</small>` : ''}${netBadges(r)}</span>
+      <small>${meta}</small>
+      ${warn || r.duplicates?.length || r.options?.partner_video
+        ? `<span class="rstate">${warn ? statusChip(r) : ''}${dupChip(r)}${partnerChip(r)}</span>` : ''}
+      ${r.status === 'queued' ? `<small>${esc(queueLabel(r))}</small>` : progressHtml(r)}
+    </span>
+    ${r.value_now != null ? `<span class="sval"><b class="num">${money(r.value_now)}</b>${d != null
+      ? `<small class="${cls(d)}"><span class="rmoney">${money(d, true)} </span>${pctTxt(r.value_now, r.paid_usd)}</small>` : '<small>hoje</small>'}</span>` : ''}
+  </a></li>`;
+}
+const monthOf = t => { const m = t.toLocaleString('pt-BR', { month: 'long', year: 'numeric' }); return m[0].toUpperCase() + m.slice(1); };
 function renderJob() {
   const j = S.job;
   if (!j || j.id !== S.jobId) return;
@@ -672,37 +699,34 @@ function renderJob() {
     ${j.log ? `<details class="log" open><summary>Log</summary><pre>${esc(j.log)}</pre></details>` : ''}`);
 }
 function renderRuns() {
-  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Lacrados'],
-    ...(RO() ? [] : [['atualizacao', 'Atualizações']])];  // as atualizações são do dono: quem visita não vê
-  const head = `<div class="toolbar"><h2>Pipelines</h2>
-    <div class="seg" role="group" aria-label="Tipo de pipeline">${filters.map(([k, label]) =>
-      `<button data-runkind="${k}" aria-pressed="${runKind === k}">${label}</button>`).join('')}</div>
-    <span class="spacer"></span><a class="btn ghost" href="#/nova" data-write>+ Nova pipeline</a></div>`;
-  const runs = runKind === 'atualizacao' ? [] : S.runs.filter(r => runKind === 'todas' || r.kind === runKind);  // do jogo escolhido
-  const jobs = ['todas', 'atualizacao'].includes(runKind) ? S.jobs : [];
+  // "+ Nova pipeline" fica só no topo (computador) e no menu de baixo (celular): aqui seria a terceira vez.
+  // As atualizações são do dono (quem visita não vê) e têm a lista delas, para não afogar as pipelines.
+  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Lacrados']];
+  const upd = runKind === 'atualizacao', base = `#/pipelines?jogo=${S.game}`;
+  const head = upd
+    ? `<a class="back" href="${base}">← Pipelines</a><div class="toolbar"><h2>Atualizações</h2></div>`
+    : `<div class="toolbar"><h2>Pipelines</h2>
+      <div class="seg" role="group" aria-label="Tipo de pipeline">${filters.map(([k, label]) =>
+        `<button data-runkind="${k}" aria-pressed="${runKind === k}">${label}</button>`).join('')}</div>
+      ${RO() ? '' : `<span class="spacer"></span><a class="linkbtn" href="${base}&tipo=atualizacao">Atualizações</a>`}</div>`;
+  const runs = upd ? [] : S.runs.filter(r => runKind === 'todas' || r.kind === runKind);  // do jogo escolhido
+  const jobs = upd ? S.jobs : runKind === 'todas' ? S.jobs.filter(j => active(j)) : [];  // em Todas, só a que está rodando
   const list = [...runs.map(r => ({ r, t: new Date(r.created_at) })), ...jobs.map(j => ({ j, t: new Date(j.started_at) }))]
-    .sort((a, b) => b.t - a.t);  // pipelines e atualizações juntas, da mais nova
+    .sort((a, b) => b.t - a.t);  // da mais nova
   if (!list.length) {
     patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? `Nenhuma atualização ainda: use ↻ Atualizar preços nas Estatísticas${S.me?.admin ? ' ou Sincronizar em Admin → Sets' : ''}.`
       : S.runs.length ? 'Nenhuma pipeline deste tipo.' : RO() ? `Nenhuma pipeline de ${esc(G().short)}.`
       : `Nenhuma pipeline de ${esc(G().short)} ainda. Envie um vídeo em <a href="#/nova">Nova pipeline</a>.`}</p>`);
     return;
   }
-  patch($('#view-pipelines'), head + '<div class="runs">' + list.map(({ r, j }) => j ? jobCard(j) : `
-    <a class="panel runcard" href="#/pipelines/${r.id}">
-      <div class="runhead"><h3>#${r.id}</h3>${kindChip(r)}${dupChip(r)}${(r.sets || []).map(c => setIcon(c, 'seticon small')).join('')}${netBadges(r)}<span class="when">${dt(r.recorded_at || r.created_at)} · ${esc(r.video_name)}</span>
-        <span class="spacer"></span>${statusChip(r)}</div>
-      ${progressHtml(r)}
-      ${r.thumbs.length ? `<div class="thumbs">${r.thumbs.map(t => `<img loading="lazy" src="${esc(t)}" alt="">`).join('')}</div>` : ''}
-      <div class="metrics">
-        ${r.kind === 'lacrados' ? `<span><small>Boosters</small><b>${r.packs || '—'}</b></span>` : `<span><small>Cartas</small><b>${r.n_cards || '—'}</b></span>`}
-        ${r.kind === 'cadastro'
-          ? `<span><small>Valor no cadastro</small><b class="num">${money(r.value_open)}</b></span>`
-          : `<span><small>Pago</small><b>${r.paid != null ? `${sym(r.paid_currency)} ${nf.format(r.paid)}` : '—'}</b></span>`}
-        <span><small>Valor hoje</small><b class="num">${money(r.value_now)}</b></span>
-        ${r.kind !== 'cadastro' ? resultHtml(r) : ''}
-      </div>
-    </a>`).join('') + '</div>');
+  const months = [];  // grupos por mês, como o histórico da Carteira do iPhone
+  for (const x of list) {
+    const m = monthOf(x.t);
+    if (months.at(-1)?.m !== m) months.push({ m, xs: [] });
+    months.at(-1).xs.push(x);
+  }
+  patch($('#view-pipelines'), head + '<div class="runs">' + months.map(({ m, xs }) =>
+    `<section><h3 class="grouphead">${m}</h3><ul class="panel slist runlist">${xs.map(({ r, j }) => j ? jobRow(j) : runRow(r)).join('')}</ul></section>`).join('') + '</div>');
 }
 $('#view-pipelines').addEventListener('click', ev => {
   const b = ev.target.closest('[data-runkind]');

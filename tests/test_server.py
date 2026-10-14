@@ -65,6 +65,28 @@ def test_runs_bring_the_value_of_each_booster(client, tmp_path):
                                      {"pack": 2, "set": "2", "cards": 1, "value_open": 8.0, "value_now": 9.0}]
 
 
+def test_run_cover_is_the_most_valuable_cards(client, tmp_path):
+    from cardline import db, pipeline
+    from cardline.collection import save_scan
+
+    settings = Settings(root=tmp_path)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "Set 1", "released_at": "2024-01-01"})
+    con.executemany("INSERT INTO cards(id, set_code, number, name, usd, usd_foil) VALUES (?, ?, ?, ?, ?, ?)",
+                    [(f"crd_{i}", "1", str(i), str(i), float(i), 20.0) for i in range(1, 6)])
+    con.commit()
+    video = tmp_path / "abertura.mp4"
+    video.write_bytes(b"x")
+    run_id = pipeline.create_run(settings, video)
+    save_scan(run_folder(settings, run_id), {"video": "abertura.mp4", "sets": ["1"], "cards": [
+        {"card_id": f"crd_{i}", "set": "1", "pack": 1, "slot": i, "t": 1.0, "foil": i == 1, "crop": f"crops/{i}.jpg"}
+        for i in range(1, 6)]})
+    listed = next(r for r in client.get("/api/runs").json() if r["id"] == run_id)
+    # a 1 é foil (US$ 20), depois as mais caras sem foil; a lista guarda a ordem do vídeo
+    assert [c.rsplit("/", 1)[1] for c in listed["cover"]] == ["1.jpg", "5.jpg", "4.jpg"]
+    assert [c.rsplit("/", 1)[1] for c in listed["thumbs"]] == [f"{i}.jpg" for i in range(1, 6)]
+
+
 def test_big_videos_arrive_in_parts(tmp_path, monkeypatch):  # pelo Cloudflare, cada requisição vai até 100 MB
     import hashlib
     import subprocess

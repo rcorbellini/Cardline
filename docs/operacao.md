@@ -86,7 +86,7 @@ uma versão mais nova do cardline").
 - **Logs:**
   - do servidor: `data/servidor.log`;
   - de cada pipeline: `runs/u<conta>/<id>/pipeline.log`, que também aparece na página para o dono;
-  - da sincronização de sets: `data/cache/sync.log`, que também fica na linha dela na aba Pipelines.
+  - da sincronização de sets: `data/cache/sync.log`, que também fica na linha dela em Pipelines → Atualizações.
 - **Fila e estado:** as tabelas `runs` (status `queued`, `running`, `held`, `failed`, `interrupted`, `stale`,
   `done`) e `jobs`. A página de cada pipeline mostra o erro e oferece "continuar de onde parou".
 - **Catálogo:** Admin → Sets (só o administrador) sincroniza e baixa sets, com fila. Pela linha de comando:
