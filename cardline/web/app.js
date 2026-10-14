@@ -3007,33 +3007,42 @@ function renderAdmin() {
   if (!a) { patch($('#view-admin'), '<p class="empty">Carregando…</p>'); return; }
   const sum = o => Object.values(o || {}).reduce((x, n) => x + n, 0);
   const NET = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
-  const KIND = { abertura: 'aberturas', cadastro: 'cadastros', lacrados: 'registros de lacrados' };
+  const KIND = { abertura: ['abertura', 'aberturas'], cadastro: ['cadastro', 'cadastros'], lacrados: ['registro de lacrados', 'registros de lacrados'] };
   const GAME = Object.fromEntries(S.meta.games.map(g => [g.key, g.short]));
-  const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(names[k] || k)}`).join(' · ') || '—';
-  const tile = (label, value, sub) => `<div class="stat"><small>${label}</small><b class="num">${value}</b>${sub ? `<span class="breakdown">${sub}</span>` : ''}</div>`;
-  const usage = u => u.plan === 'admin' ? '<span class="muted">sem limite</span>'
+  const name = (nm, n) => Array.isArray(nm) ? nm[n === 1 ? 0 : 1] : nm;  // [singular, plural] ou um nome só
+  const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(name(names[k], n) || k)}`).join(' · ') || '—';
+  // os números num painel só, em grade (duas colunas no celular), e as contas como linhas, no padrão das listas
+  const metric = (label, value, sub) => `<div class="metric"><b class="num">${value}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const usage = u => u.plan === 'admin' ? 'sem limite'
     : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, lacrados: 1, atualizacao: 2 }).map(([k, lim]) =>
-      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join(' ');
+      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
   const plan = p => ({ admin: 'Administrador', free: 'Grátis', premium: 'Premium' }[p] || p);
-  patch($('#view-admin'), `<div class="toolbar"><h2>Admin</h2><span class="muted">os números de todas as contas</span><span class="spacer"></span>
-      <button class="btn ghost small" data-admin-reload>↻ Atualizar</button></div>
-    <div class="stats adminstats">
-      ${tile('Vídeos publicados pelo cardline', fmtInt(sum(a.videos.api)), list(a.videos.api, NET))}
-      ${tile('Vídeos vinculados (postados pelo app)', fmtInt(sum(a.videos.link)), list(a.videos.link, NET))}
-      ${tile('Vídeos gerados', fmtInt(a.videos.rendered), `${fmtInt(a.videos.narrated)} narrados`)}
-      ${tile('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} lacrados`)}
-      ${tile('Pipelines executadas', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
-      ${tile('Contas', fmtInt(a.users.length), `${a.users.filter(u => u.plan === 'free').length} no plano grátis`)}
+  const planAction = u => u.plan === 'admin' ? ''
+    : u.plan === 'premium' ? `<button type="button" class="linkbtn" data-plan-user="${u.id}" data-plan="free">Voltar ao grátis</button>`
+    : `<button type="button" class="btn ghost small" data-plan-user="${u.id}" data-plan="premium">Tornar Premium</button>`;
+  const count = p => a.users.filter(u => u.plan === p).length;
+  patch($('#view-admin'), `<div class="toolbar"><h2>Admin</h2><span class="spacer"></span>
+      <button class="linkbtn" data-admin-reload>↻ Atualizar</button></div>
+    <div class="panel metrics">
+      ${metric('Publicados pelo cardline', fmtInt(sum(a.videos.api)), list(a.videos.api, NET))}
+      ${metric('Vinculados', fmtInt(sum(a.videos.link)), sum(a.videos.link) ? list(a.videos.link, NET) : 'postados pelo app')}
+      ${metric('Vídeos gerados', fmtInt(a.videos.rendered), `${fmtInt(a.videos.narrated)} narrados`)}
+      ${metric('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} lacrados`)}
+      ${metric('Pipelines', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
+      ${metric('Contas', fmtInt(a.users.length), [count('free') && `${count('free')} grátis`, count('premium') && `${count('premium')} premium`].filter(Boolean).join(' · '))}
     </div>
-    <section class="panel adminpanel"><h3>Contas</h3>
-      <div class="tablewrap"><table class="list"><thead><tr><th>Conta</th><th>Plano</th><th class="r">Pipelines</th><th class="r">Cartas</th>
-        <th>Uso hoje</th><th>Último acesso</th></tr></thead><tbody>${a.users.map(u => `<tr>
-          <td><b>${esc(u.name || u.email)}</b>${u.name ? `<br><span class="muted small">${esc(u.email)}</span>` : ''}</td>
-          <td>${plan(u.plan)}</td><td class="r num">${fmtInt(u.runs)}</td><td class="r num">${fmtInt(u.cards)}</td>
-          <td class="usage">${usage(u)}</td><td>${dt(u.last_login)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="muted small">Uso hoje: A aberturas, C cadastros, L registros de lacrados, U atualizações (feito/limite do dia).</p></section>
-    <section class="panel adminpanel"><h3>Vídeos liberados para os parceiros (${a.partner_videos.length})</h3>
-      ${a.partner_videos.length ? `<ul class="partnervideos">${a.partner_videos.map(v => `<li>
+    <section><h3 class="grouphead">Contas</h3><ul class="panel slist runlist">${a.users.map(u => `<li><div class="runrow userrow">
+        ${avatar(u, 'row')}
+        <span class="rinfo"><span class="rtitle"><b>${esc(u.name || u.email)}</b></span>${u.name ? `<small>${esc(u.email)}</small>` : ''}
+          <small><span>${fmtInt(u.runs)} ${u.runs === 1 ? 'pipeline' : 'pipelines'}</span> · <span>${fmtInt(u.cards)} cartas</span> · <span>entrou ${u.last_login ? dtShort(u.last_login) : '—'}</span></small>
+          <small class="usage">${usage(u)}</small></span>
+        <span class="uplan"><b>${plan(u.plan)}</b>${planAction(u)}</span>
+      </div></li>`).join('')}</ul>
+      <p class="kvnote">Uso de hoje (feito/limite): A aberturas, C cadastros, L registros de lacrados, U atualizações.
+        O Premium ainda tem os limites do grátis, até os dele serem definidos.</p>
+      <p class="error" id="plan-error" hidden></p></section>
+    <section><h3 class="grouphead">Vídeos liberados para os parceiros (${a.partner_videos.length})</h3>
+      ${a.partner_videos.length ? `<ul class="panel slist partnervideos">${a.partner_videos.map(v => `<li>
         ${v.poster ? `<img src="${esc(v.poster)}" alt="" loading="lazy">` : '<span class="noimg"></span>'}
         <span><b>#${v.id}</b> · ${esc(GAME[v.game] || v.game)} · ${esc(v.email || '—')}<br>
           <span class="muted small">${dt(v.recorded_at || v.created_at)} · ${esc(v.video_name)}${v.status === 'held' ? ' · aguardando o limite' : ''}
@@ -3043,10 +3052,17 @@ function renderAdmin() {
         ${v.video ? `<span class="partneractions"><button type="button" class="btn ghost small" data-partner-run="${v.id}" title="Roda o vídeo original de novo numa conta, com o logo, a narração e as redes dela">Nova pipeline</button>
           <a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.${esc(v.video.split('.').pop())}" title="O vídeo como foi enviado, sem overlay nem narração">Baixar original</a></span>`
           : '<span class="muted small">vídeo original não encontrado</span>'}</li>`).join('')}</ul>`
-        : '<p class="muted">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
+        : '<p class="kvnote">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
 }
-$('#view-admin').addEventListener('click', ev => {
+$('#view-admin').addEventListener('click', async ev => {
   if (ev.target.closest('[data-admin-reload]')) loadAdmin();
+  const pl = ev.target.closest('[data-plan-user]');
+  if (pl) {  // tornar Premium ou voltar ao grátis: a linha mostra o plano novo na hora
+    pl.disabled = true;
+    try { await api(`/api/admin/users/${pl.dataset.planUser}`, json({ plan: pl.dataset.plan }, 'PATCH')); $('#plan-error').hidden = true; }
+    catch (e) { $('#plan-error').textContent = e.message; $('#plan-error').hidden = false; pl.disabled = false; return; }
+    loadAdmin();
+  }
   const p = ev.target.closest('[data-partner-run]');
   if (p) newPartnerRun(+p.dataset.partnerRun);
 });

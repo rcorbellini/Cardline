@@ -48,6 +48,20 @@ def limits(con, settings: Settings, user: auth.User) -> dict | None:
     return None if p == "admin" else LIMITS[p]
 
 
+def set_plan(con, settings: Settings, user_id: int, new: str) -> str:
+    """Muda o plano de uma conta (o administrador faz no painel). O administrador não tem plano para mudar."""
+    if new not in LIMITS:
+        raise ValueError(f"Plano desconhecido: {new}. Use {' ou '.join(LIMITS)}.")
+    user = auth.get_user(con, user_id)
+    if user is None:
+        raise LookupError("Conta não encontrada.")
+    if auth.is_admin(con, settings, user):
+        raise PermissionError("O administrador não tem plano: ele não tem limite.")
+    with con:
+        con.execute("UPDATE users SET plan = ? WHERE id = ?", (new, user_id))
+    return new
+
+
 def used_today(con, user_id: int) -> dict[str, int]:
     day = today()
     used = {k: 0 for k in FREE}

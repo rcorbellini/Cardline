@@ -132,6 +132,21 @@ def test_admin_panel_and_partner_videos(settings, videos):
         assert pipeline.run_folder(settings, shared) == settings.runs_dir / f"u{free.id}" / str(shared)
 
 
+def test_the_admin_makes_an_account_premium(settings):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        assert free.patch(f"/api/admin/users/{free.id}", json={"plan": "premium"}).status_code == 403  # só o administrador
+        assert boss.patch(f"/api/admin/users/{free.id}", json={"plan": "premium"}).json() == {"id": free.id, "plan": "premium"}
+        assert free.get("/api/quota").json()["name"] == "Premium"
+        assert {u["id"]: u["plan"] for u in boss.get("/api/admin/stats").json()["users"]}[free.id] == "premium"
+        assert boss.patch(f"/api/admin/users/{free.id}", json={"plan": "free"}).json()["plan"] == "free"
+        # o administrador não tem plano, e plano ou conta que não existe vira mensagem
+        assert boss.patch(f"/api/admin/users/{boss.id}", json={"plan": "premium"}).status_code == 400
+        assert boss.patch(f"/api/admin/users/{free.id}", json={"plan": "ouro"}).status_code == 400
+        assert boss.patch("/api/admin/users/999", json={"plan": "premium"}).status_code == 404
+
+
 def test_the_admin_runs_a_partner_video_again_in_any_account(settings, videos):
     con = db.connect(settings.db_path)
     with TestClient(create_app(settings)) as client:

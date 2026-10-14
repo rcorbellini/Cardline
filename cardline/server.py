@@ -317,6 +317,10 @@ class PackBody(BaseModel):
     currency: str = "BRL"  # moeda de `value`
 
 
+class PlanBody(BaseModel):
+    plan: str  # "free" ou "premium"
+
+
 class PartnerRunBody(BaseModel):
     source: int  # a pipeline que liberou o vídeo original para os parceiros
     user_id: int | None = None  # a conta que roda a pipeline nova (vazio: o administrador)
@@ -1306,6 +1310,17 @@ def create_app(settings: Settings) -> FastAPI:
                      "updates": by("SELECT kind, COUNT(*) FROM jobs GROUP BY kind")},
             "users": users, "partner_videos": partner,
         }
+
+    @app.patch("/api/admin/users/{user_id}")
+    def admin_set_plan(user_id: int, body: PlanBody):
+        """O administrador muda o plano de uma conta (grátis ou premium)."""
+        require_admin("muda o plano das contas")
+        try:
+            return {"id": user_id, "plan": plans.set_plan(con(), settings, user_id, body.plan)}
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except (ValueError, PermissionError) as e:
+            raise HTTPException(400, str(e))
 
     @app.post("/api/admin/partner-runs", status_code=201)
     def partner_run(body: PartnerRunBody):

@@ -127,6 +127,14 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Sem a cor do destaque no menu:** links de valor são cinza, o selo da câmera é neutro e "Compartilhar" é
   `ghost`. Nenhuma ação ali é a principal da página.
 
+### Painel do administrador
+- **Os números num painel só** (`.panel.metrics`, `metric(rótulo, número, detalhe)`): o número grande, o rótulo
+  curto e o detalhe cinza, numa grade de duas colunas no celular (até 320 px) e uma linha no computador. Nada de um
+  vidro para cada número, que enchia a tela do celular.
+- **As contas como linhas** (`.runrow.userrow`): a foto, o nome, o e-mail, os números e o uso de hoje; o plano e a
+  ação à direita. No celular, o plano e a ação descem para baixo dos dados, para o e-mail caber inteiro.
+- **A ação da linha:** "Tornar Premium" é `.btn.ghost small` (repete por linha); "Voltar ao grátis" é `.linkbtn`.
+
 ### Detalhes (carta, lacrado)
 - Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O
   rótulo fica à esquerda, apagado, e o valor à direita, com uma linha fina entre os itens.

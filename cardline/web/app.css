@@ -983,13 +983,27 @@ button.partnertag { font-size: inherit; text-decoration: underline dotted; text-
 dialog.dlg.termsbox { width: min(780px, calc(100vw - 32px)); overflow-y: auto; }
 @media (max-width: 560px) { .terms { padding: 18px; } .terms h1 { font-size: 21px; } }
 .switchrow.partners b { color: var(--text); }
-.adminstats { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.adminpanel { margin-top: 16px; padding: 16px 18px; display: grid; gap: 10px; }
-.adminpanel h3 { margin: 0; font-size: 16px; }
-.adminpanel > p { margin: 0; }
-.adminpanel .usage span { margin-right: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.partnervideos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+/* o painel do administrador: os números num painel só, em grade (duas colunas no celular, uma linha no computador),
+   sem um vidro para cada número; as contas e os vídeos dos parceiros como linhas agrupadas */
+.panel.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 18px 12px; padding: 16px; margin: 8px 0 4px; }
+.metric { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.metric b { font-size: 24px; line-height: 1.1; }
+.metric span { font-size: 13px; font-weight: 600; }
+.metric small { font-size: 12px; color: var(--muted); }
+.runrow.userrow { grid-template-columns: 44px minmax(0, 1fr) auto; cursor: default; }
+.runrow.userrow:hover { background: none; }
+.usage { display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.usage span { white-space: nowrap; }
+.uplan { display: grid; justify-items: end; gap: 6px; font-size: 14px; }
+.uplan b { font-weight: 600; }
+.panel.slist.partnervideos { margin: 0; }
 .partnervideos li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 14px; }
+.slist.partnervideos li { padding: 12px 16px; }
+.userrow .rtitle b { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {  /* no celular, o plano e o botão descem para baixo dos dados: o e-mail fica inteiro */
+  .runrow.userrow { grid-template-columns: 40px minmax(0, 1fr); align-items: start; }
+  .runrow.userrow .uplan { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+}
 .partneractions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .partnervideos img, .partnervideos .noimg { width: 54px; height: 96px; object-fit: cover; border-radius: 8px; background: var(--panel-2); }
 /* com a aba Admin, as abas podem passar da largura do celular: elas rolam, a página não */
