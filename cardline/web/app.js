@@ -219,6 +219,8 @@ function buildEntries() {
   });
 }
 
+// o cartão de um número (Estatísticas, Admin): rótulo em caixa alta, o número e o detalhe cinza, em grade de duas colunas no celular
+const statCard = (label, value, sub, cls = '') => `<div class="stat ${cls}"><small>${label}</small><b class="num">${value}</b>${sub ? `<span class="breakdown">${sub}</span>` : ''}</div>`;
 function renderStats() {
   const total = entries.reduce((s, e) => s + e.value, 0);
   const qty = entries.reduce((s, e) => s + e.qty, 0);
@@ -236,7 +238,7 @@ function renderStats() {
     ['', G().foil_label === 'Foil' ? 'Foils' : 'Reverse holos', entries.filter(e => e.foil).reduce((s, e) => s + e.qty, 0)],
     ['', 'Investido em boosters', paidRuns.length ? money(invested) : '—'],
     ['', 'Resultado das aberturas', paidRuns.length ? `<span class="${cls(result)}">${money(result, true)}</span>` : '—'],
-  ].map(([c, k, v, sub]) => `<div class="stat ${c}"><small>${k}</small><b class="num">${v}</b>${sub ? `<span class="breakdown">${sub}</span>` : ''}</div>`).join(''));
+  ].map(([c, k, v, sub]) => statCard(k, v, sub, c)).join(''));
   const brl = S.meta.rates.BRL;
   const source = { lorcana: 'Lorcast', magic: 'Scryfall', pokemon: 'TCGdex' }[S.game];
   $('#updated').textContent = `Preços de mercado TCGplayer via ${source}, atualizados em ${dt(G().prices_updated_at || S.meta.prices_updated_at)}` +
@@ -3011,8 +3013,7 @@ function renderAdmin() {
   const GAME = Object.fromEntries(S.meta.games.map(g => [g.key, g.short]));
   const name = (nm, n) => Array.isArray(nm) ? nm[n === 1 ? 0 : 1] : nm;  // [singular, plural] ou um nome só
   const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(name(names[k], n) || k)}`).join(' · ') || '—';
-  // os números num painel só, em grade (duas colunas no celular), e as contas como linhas, no padrão das listas
-  const metric = (label, value, sub) => `<div class="metric"><b class="num">${value}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  // os números em cartões, como os das Estatísticas, e as contas como linhas, no padrão das listas
   const usage = u => u.plan === 'admin' ? 'sem limite'
     : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, lacrados: 1, atualizacao: 2 }).map(([k, lim]) =>
       `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
@@ -3023,13 +3024,13 @@ function renderAdmin() {
   const count = p => a.users.filter(u => u.plan === p).length;
   patch($('#view-admin'), `<div class="toolbar"><h2>Admin</h2><span class="spacer"></span>
       <button class="linkbtn" data-admin-reload>↻ Atualizar</button></div>
-    <div class="panel metrics">
-      ${metric('Publicados pelo cardline', fmtInt(sum(a.videos.api)), list(a.videos.api, NET))}
-      ${metric('Vinculados', fmtInt(sum(a.videos.link)), sum(a.videos.link) ? list(a.videos.link, NET) : 'postados pelo app')}
-      ${metric('Vídeos gerados', fmtInt(a.videos.rendered), `${fmtInt(a.videos.narrated)} narrados`)}
-      ${metric('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} lacrados`)}
-      ${metric('Pipelines', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
-      ${metric('Contas', fmtInt(a.users.length), [count('free') && `${count('free')} grátis`, count('premium') && `${count('premium')} premium`].filter(Boolean).join(' · '))}
+    <div class="stats">
+      ${statCard('Publicados pelo cardline', fmtInt(sum(a.videos.api)), list(a.videos.api, NET))}
+      ${statCard('Vinculados', fmtInt(sum(a.videos.link)), sum(a.videos.link) ? list(a.videos.link, NET) : 'postados pelo app')}
+      ${statCard('Vídeos gerados', fmtInt(a.videos.rendered), `${fmtInt(a.videos.narrated)} narrados`)}
+      ${statCard('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} lacrados`)}
+      ${statCard('Pipelines', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
+      ${statCard('Contas', fmtInt(a.users.length), [count('free') && `${count('free')} grátis`, count('premium') && `${count('premium')} premium`].filter(Boolean).join(' · '))}
     </div>
     <section><h3 class="grouphead">Contas</h3><ul class="panel slist runlist">${a.users.map(u => `<li><div class="runrow userrow">
         ${avatar(u, 'row')}
@@ -3764,9 +3765,9 @@ function renderTrade() {
       <a class="muted" href="/@${esc(t.other.handle)}">${who}</a></div><span class="spacer"></span>${tradeChip(t)}</div>
     ${tradeProfile(t, who)}
     <div class="stats tradestats">
-      <div class="stat"><small>Você recebe</small><b class="num">${money(t.receive.usd)}</b><span class="breakdown">${t.receive.n} ${t.receive.n === 1 ? 'item' : 'itens'}</span></div>
-      <div class="stat"><small>Você entrega</small><b class="num">${money(t.give.usd)}</b><span class="breakdown">${t.give.n} ${t.give.n === 1 ? 'item' : 'itens'}</span></div>
-      <div class="stat"><small>Diferença</small><b class="num ${cls(diff)}">${money(diff, true)}</b><span class="breakdown">o que recebe − o que entrega</span></div>
+      ${statCard('Você recebe', money(t.receive.usd), `${t.receive.n} ${t.receive.n === 1 ? 'item' : 'itens'}`)}
+      ${statCard('Você entrega', money(t.give.usd), `${t.give.n} ${t.give.n === 1 ? 'item' : 'itens'}`)}
+      ${statCard('Diferença', `<span class="${cls(diff)}">${money(diff, true)}</span>`, 'o que recebe − o que entrega')}
     </div>
     <div class="tradecols">
       ${section(`Você recebe <span class="muted">(da coleção de ${who})</span>`, get, open ? `<button class="btn ghost small" data-trade-pick="other">+ Pedir</button>` : '')}

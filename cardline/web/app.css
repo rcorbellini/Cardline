@@ -93,6 +93,19 @@ header.top { padding: 24px 0 0; }
 .stat small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .stat b { display: block; font-size: 24px; margin-top: 2px; letter-spacing: -.01em; }
 .stat.main b { color: var(--accent); font-size: 28px; }
+/* no celular, sempre duas colunas (até 320 px), e o número encolhe para caber */
+@media (max-width: 560px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { min-width: 0; }
+  .stat small, .stat .breakdown { overflow-wrap: anywhere; }
+}
+@media (max-width: 380px) {
+  .stats { gap: 10px; }
+  .stat { padding: 12px; }
+  .stat small { font-size: 11px; letter-spacing: .03em; }
+  .stat b { font-size: 18px; }
+  .stat.main b { font-size: 20px; }
+}
 .updated { color: var(--muted); font-size: 12px; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .updated .linkbtn { font-size: 12px; font-weight: 600; }
 .updated .linkbtn:disabled { color: var(--muted); cursor: default; }
@@ -983,13 +996,8 @@ button.partnertag { font-size: inherit; text-decoration: underline dotted; text-
 dialog.dlg.termsbox { width: min(780px, calc(100vw - 32px)); overflow-y: auto; }
 @media (max-width: 560px) { .terms { padding: 18px; } .terms h1 { font-size: 21px; } }
 .switchrow.partners b { color: var(--text); }
-/* o painel do administrador: os números num painel só, em grade (duas colunas no celular, uma linha no computador),
-   sem um vidro para cada número; as contas e os vídeos dos parceiros como linhas agrupadas */
-.panel.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 18px 12px; padding: 16px; margin: 8px 0 4px; }
-.metric { display: grid; gap: 2px; align-content: start; min-width: 0; }
-.metric b { font-size: 24px; line-height: 1.1; }
-.metric span { font-size: 13px; font-weight: 600; }
-.metric small { font-size: 12px; color: var(--muted); }
+/* o painel do administrador: os números nos cartões das Estatísticas (.stats); as contas e os vídeos dos parceiros
+   como linhas agrupadas */
 .runrow.userrow { grid-template-columns: 44px minmax(0, 1fr) auto; cursor: default; }
 .runrow.userrow:hover { background: none; }
 .usage { display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; }
@@ -1062,13 +1070,9 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .tradetitle > div { display: grid; min-width: 0; }
 .tradetitle h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
 .tradetitle .spacer { flex: 1; }
-.tradestats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 560px) {
-  .tradestats { gap: 8px; }
-  .tradestats .stat { padding: 10px; }
-  .tradestats .stat small { font-size: 10px; letter-spacing: .03em; }
-  .tradestats .stat b { font-size: 16px; }
-}
+/* no computador, as três lado a lado; no celular, as duas colunas de sempre e a diferença na linha inteira */
+@media (min-width: 561px) { .tradestats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .tradestats .stat:last-child { grid-column: 1 / -1; } }
 .tradeitem .origin { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--muted); }
 .tradecols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 8px 0 14px; }
 @media (max-width: 760px) { .tradecols { grid-template-columns: minmax(0, 1fr); } }

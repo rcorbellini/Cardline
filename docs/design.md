@@ -128,9 +128,10 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   `ghost`. Nenhuma ação ali é a principal da página.
 
 ### Painel do administrador
-- **Os números num painel só** (`.panel.metrics`, `metric(rótulo, número, detalhe)`): o número grande, o rótulo
-  curto e o detalhe cinza, numa grade de duas colunas no celular (até 320 px) e uma linha no computador. Nada de um
-  vidro para cada número, que enchia a tela do celular.
+- **Os números nos cartões das Estatísticas** (`.stats` com `statCard(rótulo, número, detalhe)`): um padrão só para
+  número solto no app inteiro (Estatísticas, Admin, negociação). O dono preferiu os cartões separados a um painel
+  único com os números dentro (14/10/2026). No celular são sempre duas colunas, até 320 px, onde o número desce para
+  18 px para "−R$ 579,10" caber numa linha.
 - **As contas como linhas** (`.runrow.userrow`): a foto, o nome, o e-mail, os números e o uso de hoje; o plano e a
   ação à direita. No celular, o plano e a ação descem para baixo dos dados, para o e-mail caber inteiro.
 - **A ação da linha:** "Tornar Premium" é `.btn.ghost small` (repete por linha); "Voltar ao grátis" é `.linkbtn`.
