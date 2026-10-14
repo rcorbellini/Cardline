@@ -103,6 +103,15 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **O seletor de tipo cabe em 320 px:** com quatro opções, abaixo de 380 px o botão perde padding e fonte. Opção nova
   ali pede outra solução; não deixe o seletor rolar de lado.
 
+### Lista de negociações
+- **Como as conversas do iPhone:** a foto da pessoa à esquerda (`.avatar.row`, 44 px), o nome, o endereço com a data,
+  o que você recebe e entrega e a situação numa frase curta (`tradeLine`). O detalhe guarda a frase inteira.
+- **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Lacrado entra com a
+  foto recortada (`img.pack`: inteira, com sombra, sem o fundo de carta).
+- **Agrupada pela situação, não pela data:** Sua vez, Esperando e Encerradas, como as caixas do Mail. O grupo já diz
+  o estado, então a linha não tem chip de status nem "sua vez".
+- Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
+
 ### Detalhes (carta, lacrado)
 - Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O
   rótulo fica à esquerda, apagado, e o valor à direita, com uma linha fina entre os itens.

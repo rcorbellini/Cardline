@@ -931,11 +931,14 @@ def create_app(settings: Settings) -> FastAPI:
             "version": version, "agreed": {"me": mine == version, "other": theirs == version},
             "receive": {"n": sum(i["owner"] == them for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == them)},
             "give": {"n": sum(i["owner"] == uid for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == uid)},
-            "cards": [i["card"] for i in its if i["owner"] == them and i["card"]][:6],  # as miniaturas da lista
+            "cards": [i["card"] for i in its if i["owner"] == them and i["card"]][:6],
+            # a capa da linha na lista: os três itens que mais valem, dos dois lados (carta ou foto do lacrado)
+            "cover": [{"card": i["card"], "lang": i["lang"]} if i["card"] else {"image": i["image"]}
+                      for i in sorted(live or its, key=lambda i: -(i["price"] or 0))[:3]],
         }
         out["waiting"] = (None if t["status"] != "open" else "me" if not out["agreed"]["me"]
                           else "other" if not out["agreed"]["other"] else None)
-        if detail or out["cards"]:
+        if detail or out["cards"] or any("card" in x for x in out["cover"]):
             out["card_info"] = {cid: card_json(r) for cid, r in cards.items()}
         if detail:
             out["items"] = its

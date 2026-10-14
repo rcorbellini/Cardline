@@ -123,8 +123,10 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
 Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), cada carta da listagem tem o
 botão **Tenho interesse**, na grade e na lista, sem precisar abrir a carta; no detalhe, ele fica ao lado do **Ver no
 TCGplayer**. Depois de clicar, o botão vira **✓ Na negociação**, com o link para ela. Isso abre uma negociação entre vocês dois, ou põe a carta na que já está aberta: há uma por
-par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas, com "sua vez" quando falta o
-seu aceite, e o perfil da outra pessoa mostra a negociação aberta com ela.
+par, e tudo o que um pede ao outro cai nela. A aba **Negociações** lista as suas em três grupos: **Sua vez** (falta o
+seu aceite), **Esperando** (falta o da outra pessoa) e **Encerradas**. Cada linha tem a foto e o nome da pessoa, o que
+você recebe e entrega (quantos e quanto valem), a situação e, à direita, os três itens que mais valem, dos dois lados.
+O perfil da outra pessoa mostra a negociação aberta com ela.
 
 Para negociar, cada um precisa poder ver a coleção do outro. Se o seu perfil é privado, a primeira carta que você põe
 numa negociação pede a confirmação para compartilhar a sua conta com a outra pessoa (só para ver). Esse

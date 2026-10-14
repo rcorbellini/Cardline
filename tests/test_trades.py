@@ -83,6 +83,9 @@ def test_two_collectors_negotiate_until_both_agree_and_the_cards_change_hands(se
         listed = client.get("/api/trades").json()
         assert [(t["id"], t["waiting"], t["other"]["handle"]) for t in listed] == [(trade, "me", "amiga")]
         assert "email" not in listed[0]["other"]
+        # a capa da linha: os itens que mais valem, dos dois lados (as duas Elsas dele, depois o Stitch dela)
+        assert [x["card"] for x in listed[0]["cover"]] == ["crd_1", "crd_1", "crd_2"]
+        assert set(listed[0]["card_info"]) == {"crd_1", "crd_2"}
         detail = client.get(f"/api/trades/{trade}").json()
         # a negociação leva o link da coleção dela, que agora ele vê
         assert (detail["other"]["visible"], detail["other"]["sees_me"]) == (True, True)
@@ -185,6 +188,7 @@ def test_sealed_boosters_are_negotiated_too(settings, people):
         assert (seen[0]["trade"], seen[0]["in_trade"]) == (trade, 2)
         detail = client.get(f"/api/trades/{trade}").json()
         assert detail["receive"] == {"n": 2, "usd": 10.0}
+        assert client.get("/api/trades").json()[0]["cover"] == [{"image": None}, {"image": None}]  # sem foto no teste
         assert detail["items"][0]["name"] == "Booster Pack" and detail["items"][0]["card"] is None
         assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).json() == {"done": False}
 

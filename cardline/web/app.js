@@ -3648,18 +3648,43 @@ function renderTradeBadge() {
   const t = S.viewAs && openTradeWith(S.viewAs.id);
   patch(box, t ? `<a class="linkbtn" href="${tradeHref(t.id)}">Negociação aberta: ${t.receive.n} ${t.receive.n === 1 ? 'item' : 'itens'} →</a>` : '');
 }
+function tradeLine(t) {  // a situação numa linha curta (o detalhe tem a frase inteira)
+  const who = `@${esc(t.other.handle)}`;
+  if (t.status === 'done') return 'Troca feita';
+  if (t.status === 'refused') return `Encerrada por ${t.closed_by_me ? 'você' : who}, sem troca`;
+  if (t.waiting === 'me') return t.agreed.other ? `${who} já aceitou: falta o seu aceite` : 'Falta o seu aceite';
+  return `Você aceitou: esperando ${who}`;
+}
+function tradeFan(t) {  // os três itens que mais valem, dos dois lados, em leque (como as pipelines)
+  const imgs = (t.cover || []).map(x => x.card ? (t.card_info?.[x.card] ? img(t.card_info[x.card], false, x.lang) : '')
+    : x.image ? sealedImg(x.image, false, 'pack') : '').filter(Boolean);
+  return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.reverse().join('')}</span>` : '<span class="runfan blank"></span>';
+}
+function tradeRow(t) {
+  return `<li><a class="runrow traderow" href="#/negociacoes/${t.id}">
+    ${avatar(t.other, 'row')}
+    <span class="rinfo">
+      <span class="rtitle"><b>${esc(t.other.name || '@' + t.other.handle)}</b></span>
+      <small><span>@${esc(t.other.handle)}</span> · <span>${dtShort(t.closed_at || t.updated_at)}</span></small>
+      <small><span>recebe ${t.receive.n} (${money(t.receive.usd)})</span> · <span>entrega ${t.give.n} (${money(t.give.usd)})</span></small>
+      <small class="tline">${tradeLine(t)}</small>
+    </span>
+    ${tradeFan(t)}
+  </a></li>`;
+}
 function renderTrades() {
   const list = S.trades;
+  const how = `Para negociar, abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em <b>Tenho interesse</b>
+    numa carta. As cartas que um pede ao outro caem na mesma negociação, e a troca só sai quando os dois aceitam.`;
+  // grupos pela situação, como as caixas do Mail: o que pede você primeiro, depois o que espera a outra pessoa
+  const groups = [['Sua vez', list.filter(t => t.status === 'open' && t.waiting === 'me')],
+    ['Esperando', list.filter(t => t.status === 'open' && t.waiting !== 'me')],
+    ['Encerradas', list.filter(t => t.status !== 'open')]].filter(([, xs]) => xs.length);
   patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>
-    <p class="muted tradeintro">Para negociar, abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em
-      <b>Tenho interesse</b> numa carta. As cartas que um pede ao outro caem na mesma negociação, e a troca só sai quando os dois aceitam.</p>
-    ${list.length ? `<div class="runs">${list.map(t => `<a class="panel runcard tradecard" href="#/negociacoes/${t.id}">
-      <div class="tradehead">${avatar(t.other, 'small')}<span class="who"><b>${esc(t.other.name || '@' + t.other.handle)}</b><span class="muted small">@${esc(t.other.handle)}</span></span>
-        <span class="tradechips">${t.status === 'open' && t.waiting === 'me' ? '<span class="badge">sua vez</span>' : ''}${tradeChip(t)}</span></div>
-      <div class="thumbs">${t.cards.map(id => t.card_info[id] ? img(t.card_info[id]) : '').join('')}</div>
-      <p class="tradesum">Você recebe <b>${t.receive.n}</b> (${money(t.receive.usd)}) · entrega <b>${t.give.n}</b> (${money(t.give.usd)})</p>
-      <p class="muted small">${tradeState(t)}</p></a>`).join('')}</div>`
-      : '<p class="empty">Nenhuma negociação ainda.</p>'}`);
+    ${list.length ? `<p class="muted tradeintro">Abra o perfil de outro colecionador e toque em <b>Tenho interesse</b> numa carta.</p>
+      <div class="runs">${groups.map(([title, xs]) => `<section><h3 class="grouphead">${title}</h3>
+        <ul class="panel slist runlist">${xs.map(tradeRow).join('')}</ul></section>`).join('')}</div>`
+      : `<p class="empty">Nenhuma negociação ainda.<br><span class="small">${how}</span></p>`}`);
 }
 function tradeItem(t, i) {
   const c = i.card && t.card_info[i.card], mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;
