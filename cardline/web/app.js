@@ -175,7 +175,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
     place(g, to);
     if (animate && from && from.x !== to.x && !still.matches) {
       g.getAnimations().forEach(a => a.cancel());
-      g.animate(liquid(from, to), { duration: 520, easing: 'cubic-bezier(.3, .7, .3, 1)' });
+      g.animate(liquid(from, to), { duration: 850, easing: 'cubic-bezier(.35, .6, .3, 1)' });
     }
   }
   new MutationObserver(records => {
