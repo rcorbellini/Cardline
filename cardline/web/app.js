@@ -1136,6 +1136,10 @@ function setSwipe(li, x, animate = true) {
   pull.style.transition = animate ? '' : 'none';
   pull.style.transform = x ? `translateX(${x}px)` : '';
   li.dataset.open = x > 0 ? 'left' : x < 0 ? 'right' : '';
+  // quanto cada botão já apareceu (0 a 1): ele surge junto com o arraste, sem cor nenhuma atrás da carta em repouso
+  li.style.transition = animate ? '' : 'none';
+  li.style.setProperty('--swl', Math.min(1, Math.max(0, x) / SWIPE_W).toFixed(3));
+  li.style.setProperty('--swr', Math.min(1, Math.max(0, -x) / SWIPE_W).toFixed(3));
 }
 function closeSwipe() {
   if (swipe.open?.isConnected) setSwipe(swipe.open, 0);

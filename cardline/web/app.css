@@ -403,7 +403,13 @@ video.player { width: 100%; max-height: 80vh; border-radius: 14px; background: #
 .swipe-act.left button { background: var(--accent); color: var(--accent-ink); }
 .swipe-act.right button { background: var(--danger); color: #fff; }
 .swipe-act button:focus-visible { outline: 3px solid var(--text); outline-offset: -5px; }
-@media (prefers-reduced-motion: reduce) { .pull.draggable { transition: none; } }
+/* os botões aparecem com o arraste (--swl/--swr, de 0 a 1, postos pelo setSwipe) */
+@property --swl { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --swr { syntax: '<number>'; inherits: true; initial-value: 0; }
+.swipe { transition: --swl .22s ease, --swr .22s ease; }
+.swipe-act.left button { opacity: var(--swl); }
+.swipe-act.right button { opacity: var(--swr); }
+@media (prefers-reduced-motion: reduce) { .pull.draggable, .swipe { transition: none; } }
 .btn.small { height: 30px; padding: 0 10px; font-size: 13px; }
 .removed { margin: 14px 0 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; }
 .removed ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }

@@ -78,6 +78,8 @@ Os testes não rodam o JavaScript da página.
   cartas sem desenho, em 3D, que flutuam e fazem paralaxe com a rolagem, o mouse e a inclinação do celular (`bgfx()`
   no `app.js`, que respeita o "reduzir movimento"). Os botões são lentes de vidro claro (`--lens`, `--lens-rim`,
   `--lens-glow` e o reflexo no `::before`); o de destaque ganha só um véu e o texto na cor do destaque (`--tint`).
+  Nada colorido fica atrás de uma superfície de vidro, porque o desfoque espalha a cor: ao deslizar a carta, os botões
+  Editar e Remover são lentes que surgem com o arraste (`--swl`/`--swr`, postos pelo `setSwipe`).
   Para voltar ao estilo de antes, tire o `<link>` do `index.html`. Superfície nova usa os tokens e já entra no vidro.
 
 - As cores são tokens em `:root` (`--bg`, `--panel`, `--text`, `--muted`, `--accent`, `--up`, `--down`...),

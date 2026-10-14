@@ -136,6 +136,27 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .3); -webkit-backdrop-filter: bl
 }
 .viewbanner .avatar { box-shadow: 0 0 0 2px rgb(255 255 255 / .55), 0 4px 10px rgb(0 0 0 / .2); }
 
+/* deslizar a carta: nada colorido atrás do vidro (o desfoque espalharia a cor pela linha toda). Os botões são
+   lentes que surgem no vão aberto pelo arraste, crescendo e acendendo junto com ele */
+.swipe { border-radius: 16px; }
+.pull { border-radius: 16px; }
+.swipe-act.left button, .swipe-act.right button { background: none; color: var(--text); font-size: 12px; font-weight: 650; gap: 7px; }
+.swipe-act button svg {
+  box-sizing: content-box; width: 20px; height: 20px; padding: 13px; border-radius: 50%;
+  background: var(--lens), color-mix(in srgb, var(--tint) 16%, transparent); color: var(--accent);
+  box-shadow: var(--lens-rim), var(--lens-glow), 0 6px 18px -6px color-mix(in srgb, var(--tint) 50%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+}
+.swipe-act.right button svg {
+  background: var(--lens), color-mix(in srgb, var(--down) 18%, transparent); color: var(--down);
+  box-shadow: var(--lens-rim), var(--lens-glow), 0 6px 18px -6px color-mix(in srgb, var(--down) 50%, transparent);
+}
+.swipe-act.left button svg { scale: calc(.55 + .45 * var(--swl)); }
+.swipe-act.right button svg { scale: calc(.55 + .45 * var(--swr)); }
+.swipe-act button:active svg { scale: .92; }
+.swipe-act button:focus-visible { outline: none; }
+.swipe-act button:focus-visible svg { box-shadow: var(--lens-rim), 0 0 0 2px var(--accent); }
+
 /* a grade de cartas: translúcida, sem desfoque (centenas de cartas pesariam no celular) */
 .tile, .tilecell {
   background: var(--glass), var(--panel); border-color: transparent;
