@@ -46,7 +46,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 | `--lens`, `--lens-rim`, `--lens-glow`, `--spec` | botões e a lente da opção marcada |
 | `--tint` | o véu da cor do destaque (só na ação principal e em avisos não lidos) |
 | `--bar` | as barras que ficam por cima da página (filtros grudados no topo, menu de baixo) |
-| `--s-now`, `--s-spent`, `--s-open`, `--net-*` | as séries dos gráficos e as redes (slots com contraste validado) |
+| `--s-now`, `--s-spent`, `--s-open`, `--s-sealed`, `--net-*` | as séries dos gráficos e as redes (veja "Cores dos gráficos") |
 | `--dot-ring` | o anel dos pontos dos gráficos |
 
 ## Componentes
@@ -103,6 +103,26 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - O tooltip é de vidro e sempre fica dentro do gráfico (`Math.max(0, Math.min(W - largura, …))`).
 - Rótulos do eixo encolhem para caber (nome, depois o código do set; "10 boosters", depois "10×").
 
+### Cores dos gráficos
+As cores do sistema da Apple, escolhidas pelo dono entre três opções (14/10/2026). Cada cor tem um sentido só, o
+mesmo em todos os gráficos:
+
+| Token | Sentido | Cor |
+|---|---|---|
+| `--s-now` | valor de hoje, mercado, cartas (a série principal) | azul |
+| `--s-spent` | gasto, pago | laranja |
+| `--s-open` | valor na abertura, quando você pegou | menta |
+| `--s-sealed` | lacrados | anil |
+| `--net-youtube`, `--net-instagram`, `--net-tiktok` | as redes, na cor da marca de cada uma | vermelho, roxo, ciano |
+
+- **Uma cor, um sentido.** Antes o verde era "na abertura", "lacrados" e "TikTok", e o azul era "valor hoje" e
+  "YouTube". Série nova ganha um token novo, nunca o de outro sentido.
+- **`--up` e `--down` ficam para o resultado** (ganho e perda, no texto). Nenhuma série usa o verde ou o vermelho
+  deles.
+- **Escuro mais vivo, claro mais escuro.** No escuro, os tons da Apple. No claro, escurecidos até pelo menos 3:1 sobre
+  o vidro claro (`rgb(235 238 246)`), o mínimo para uma linha fina. Confira o contraste ao trocar um tom.
+- O dourado do destaque não entra nos gráficos: é a cor da ação principal.
+
 ### Tabelas ("Ver tabela")
 - O resumo é um botão discreto com a seta. A tabela vai num grupo (como o `.kv`), com o cabeçalho sem faixa, os
   títulos quebrando em duas linhas, linhas finas, números à direita e datas curtas (`dayShort`, `dtShort`).
@@ -156,6 +176,10 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   vidro na camada de navegação, nada de vidro sobre vidro.
 - Apple, [inset grouped](https://developer.apple.com/documentation/swiftui/liststyle/insetgrouped): listas
   agrupadas.
+- Apple, HIG [Color](https://developer.apple.com/design/human-interface-guidelines/color) (cores do sistema com
+  variantes de claro e escuro; a mesma cor sem dois sentidos; atenção à cor do conteúdo sob o vidro) e
+  [Charting data](https://developer.apple.com/design/human-interface-guidelines/charting-data) (cores constantes
+  para o mesmo dado em gráficos diferentes).
 - SAP Fiori, [key value cell](https://www.sap.com/design-system/fiori-design-android/v26-4/components/list-view-cells/key-value-cell/usage):
   chave e valor numa coluna no celular.
 - UXmatters, [Designing mobile tables](https://uxmatters.com/mt/archives/2020/07/designing-mobile-tables.php): tabela

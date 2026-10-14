@@ -1989,7 +1989,7 @@ function renderValueChart() {
   const wrap = $('#value-chart');
   const rows = (S.history?.value || []).map(p => ({ day: p.day, cards: p.cards, v: { cards: p.cards_usd, sealed: p.sealed_usd } }));
   const series = [{ key: 'cards', label: 'Cartas', color: 'var(--s-now)' },
-    ...(rows.some(r => r.v.sealed) ? [{ key: 'sealed', label: 'Lacrados', color: 'var(--s-open)' }] : [])];
+    ...(rows.some(r => r.v.sealed) ? [{ key: 'sealed', label: 'Lacrados', color: 'var(--s-sealed)' }] : [])];
   patch($('#value-legend'), series.length > 1 ? series.map(s => `<li><i style="--c:${s.color}"></i>${s.label}</li>`).join('') : '');
   $('#value-tabledetails').hidden = !rows.length;
   if (!rows.length) {
