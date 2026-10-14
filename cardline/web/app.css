@@ -1280,28 +1280,27 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .editcard .toggle { width: auto; }
 .runsub .linkbtn { font-size: 14px; }
 .listrow .rtitle b { white-space: normal; overflow-wrap: anywhere; }
-/* o montador da lista: os filtros em duas colunas, a prévia do bloco em miniaturas (tocar deixa a carta de fora) */
-.builder .bselects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.builder .bselects select { min-width: 0; width: 100%; }
-.builder textarea { width: 100%; min-width: 0; font: inherit; font-size: 14px; line-height: 1.4; padding: 10px 14px; border: 0; border-radius: 16px;
-  resize: vertical; color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent);
+/* o montador da lista, na própria página: a barra de filtros da coleção (gruda no topo ao rolar) e a prévia do bloco
+   na grade de cartas; a carta deixada de fora fica apagada com um ✕, a que já está na lista ganha o selo verde */
+.listfilters input[type="search"] { flex: 1 1 260px; }
+.listfilters select { flex: 0 1 220px; padding: 0 8px 0 14px; text-overflow: ellipsis; }
+.listfilters textarea { flex: 1 1 100%; min-width: 0; font: inherit; font-size: 14px; line-height: 1.4; padding: 10px 14px; border: 0;
+  border-radius: 16px; resize: vertical; color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent);
   box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent), inset 0 1px 3px rgb(0 0 0 / .12); }
-.builder textarea:focus { outline: none; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent), 0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent); }
-.builder textarea::placeholder { color: var(--muted); }
-.builder #b-set { grid-column: 1 / -1; }
-.bsum { font-size: 14px; margin: 0 0 8px; }
-.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; max-height: 320px; overflow-y: auto; padding: 2px; }
-.bthumb { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 5px; aspect-ratio: 488 / 681; }
-.bthumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; display: block; }
-.bthumb.in img { opacity: .55; }
-.bthumb.out img { filter: grayscale(1); opacity: .25; }
-.bthumb.out::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: var(--text); }
-.bthumb .qty { top: 3px; right: 3px; font-size: 10px; padding: 1px 5px; }
-.bthumb .bin { position: absolute; bottom: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 11px; font-weight: 800; background: var(--on); color: #fff; }
-.bthumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.builder .actions { flex-wrap: wrap; gap: 10px 16px; }
-.builder .toggle span { font-size: 13px; font-weight: 600; }
+.listfilters textarea:focus { outline: none; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent), 0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent); }
+.listfilters textarea::placeholder { color: var(--muted); }
+@media (max-width: 560px) {  /* no celular: o texto numa linha, a raridade e o set lado a lado, as cores embaixo */
+  .listfilters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .listfilters select { width: 100%; }
+  .listfilters #b-q, .listfilters #b-qty, .listfilters .inkchips, .listfilters textarea { grid-column: 1 / -1; }
+}
+.builder .resultactions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; min-width: 0; flex: 0 1 auto; }
+.builder .resultactions .toggle span { font-size: 13px; font-weight: 600; color: var(--text); }
+.builder .btip { margin: 0 0 8px; }
+.tile.out .art img { filter: grayscale(1); opacity: .22; }
+.tile.out .art::before { content: "✕"; position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 34px; font-weight: 700; color: var(--text); }
+.tile.out .meta { opacity: .5; }
+.tile .inbadge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; background: var(--on); color: #fff; }
 /* os filtros que a coleção segue, no detalhe: uma etiqueta por filtro, com o ✕ para deixar de seguir */
 .rulechips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -8px 0 14px; font-size: 13px; }
 .rulechip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px;

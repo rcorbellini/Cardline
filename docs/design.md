@@ -128,11 +128,16 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Quem tem o que falta** fica no fim do detalhe, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
   em linhas com a carta, o subtítulo, o número e "Pedir" (`.btn.ghost.small`, repete por linha). Na lista de outra
   pessoa, o mesmo grupo vira "Você tem", com "Oferecer".
-- **O montador** (`listBuilder`), um só para filtrar e colar: o seletor `Filtrar | Colar lista`, o texto, os filtros
-  em duas colunas (o set na linha inteira, para caber em 320 px), a prévia do bloco em miniaturas (`.bgrid`: ✓ verde
-  na que já está na lista, ✕ na que foi deixada de fora com um toque) e um botão só, que diz o que vai acontecer
-  ("Adicionar 7 cópias", "Seguir o filtro (2 novas)", "Já estão todas na lista"). O bloco não fecha o diálogo: o
-  próximo filtro monta o próximo bloco. Ao criar a lista, o montador abre sozinho.
+- **O montador** (`listBuilder`) fica na própria página da lista, sem diálogo (o dono pediu, 14/10/2026): "+ Adicionar"
+  troca a barra das cartas pelo seletor `Filtrar | Colar lista` e o "Concluir", e as cartas da lista pela prévia.
+  - Os filtros são a barra da coleção (`.filters.listfilters`, gruda no topo): o texto, a raridade e o set lado a
+    lado no celular, e os ícones das tintas (várias de uma vez).
+  - A prévia é a grade de cartas de sempre: "✓ na lista" verde na que já está, apagada com ✕ a que foi deixada de
+    fora com um toque.
+  - Um botão só, na barra do resultado, que diz o que vai acontecer ("Adicionar 7 cópias", "Seguir o filtro (2
+    novas)", "Já estão todas na lista", "A lista já segue este filtro").
+  - O montador nasce uma vez (`#list-builder`) e não é redesenhado com a lista: o topo e as cartas são `patch()` à
+    parte, senão a atualização apagaria o que se digitou. Ao criar a lista, ele já vem aberto.
 - **Os filtros que a coleção segue** ficam no detalhe como etiquetas (`.rulechip`, "Épica · Esmeralda ✕").
 - **O filtro "Lista" da coleção** fica no funil e usa sempre as listas de quem olha (`S.myLists`), também no perfil de
   outra pessoa.

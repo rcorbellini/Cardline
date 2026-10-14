@@ -130,9 +130,10 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
   As regras do jogo (60 cartas, até 4 cópias, até 2 tintas no Lorcana; exatamente 60 no Pokémon) viram avisos, sem
   travar.
 
-As cartas entram em blocos, pelo **+ Adicionar** (que abre sozinho ao criar a lista). Em **Filtrar**, o texto (nome,
-subtítulo ou o texto da carta), a raridade, a tinta e o set mostram a prévia do bloco: as cartas, quanto valem e quais
-já estão na lista; tocar numa carta a deixa de fora. **Adicionar** põe o bloco inteiro, e o próximo filtro monta o
+As cartas entram em blocos, pelo **+ Adicionar**, na própria página da lista (ao criar a lista, ele já vem aberto). A
+barra é a mesma dos filtros da coleção: em **Filtrar**, o texto (nome, subtítulo ou o texto da carta), a raridade, o
+set e as tintas mostram a prévia do bloco na grade, no lugar das cartas da lista: quantas são, quanto valem e quais
+já estão na lista; tocar numa carta a deixa de fora. **Concluir** volta para as cartas da lista. **Adicionar** põe o bloco inteiro, e o próximo filtro monta o
 próximo bloco (as icônicas, depois as épicas esmeralda, depois as cartas com "Mickey"). No deck, o bloco entra com as
 cópias de cada carta (1 a 4). Na coleção, **As cartas novas deste filtro entram sozinhas** faz a lista seguir o
 filtro: um set novo com cartas dele entra sem você fazer nada, e o detalhe mostra os filtros seguidos, com o ✕ para
