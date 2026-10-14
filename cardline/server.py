@@ -274,6 +274,8 @@ class ListBody(BaseModel):
     kind: str = "colecao"
     foil_only: bool = False
     public: bool = True
+    live: bool = False  # viva: "Adicionar todas" segue o filtro, e as cartas novas dele entram sozinhas
+    exclusive: bool | None = None  # exclusiva: a cópia que a completa não conta em outra lista (o deck nasce assim)
     text: str | None = None  # a lista colada em texto ("4 Jafar - Wicked Sorcerer")
 
 
@@ -281,21 +283,21 @@ class ListPatch(BaseModel):
     name: str | None = None
     public: bool | None = None
     foil_only: bool | None = None
+    live: bool | None = None
+    exclusive: bool | None = None
 
 
-class ListPreviewBody(BaseModel):
+class ListBulkBody(BaseModel):
+    action: str  # add | remove: "Adicionar todas" ou "Remover todas"
     filter: dict | None = None  # {"rarities": [...], "sets": [...], "inks": [...], "q": "Mickey"}
     text: str | None = None  # ou a lista colada
-    qty: int = 1  # no deck: as cópias de cada carta do filtro
+    show: str = "all"  # all | in | out
+    have: str = "all"  # all | have | missing
+    qty: int = 1  # no deck: as cópias de cada carta que entra
 
 
-class ListAddBody(BaseModel):
-    cards: list[dict]  # [{"card": "crd_…", "qty": 4}]
-
-
-class ListFollowBody(BaseModel):
-    filter: dict
-    exclude: list[str] = []
+class ListOrderBody(BaseModel):
+    ids: list[int]
 
 
 class ListCardBody(BaseModel):
@@ -480,7 +482,7 @@ def session_cookie(header: str | None) -> str | None:
 
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, as estatísticas e as pipelines
-PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|lists|cards/[\w.-]+/prices)")
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
 
@@ -739,7 +741,7 @@ def create_app(settings: Settings) -> FastAPI:
                 "pack_size": games.pack_size(settings, g), "langs": list(g.langs),
                 "rarities": [[k, label, color] for k, (label, color) in g.rarities.items()],
                 "colors": [[k, label, color] for k, (label, color) in g.colors.items()],
-                "foil_only": sorted(g.foil_only)}
+                "foil_only": sorted(g.foil_only), "deck_copies": g.deck.get("copies") or 4}
 
     def set_booster(r) -> bool:
         return bool(r["booster"]) if r["booster"] is not None else is_booster_set(r["code"])
@@ -1134,7 +1136,7 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         try:
             list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.foil_only, body.public,
-                                       plans.list_limit(c, settings, viewer().user))
+                                       plans.list_limit(c, settings, viewer().user), body.live, body.exclusive)
             added, unknown = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [])
         except (LookupError, PermissionError, ValueError) as e:
             raise lists_error(e) from e
@@ -1143,7 +1145,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/lists/{list_id}")
     def lists_edit(list_id: int, body: ListPatch):
         try:
-            lists_mod.update(con(), me(), list_id, body.name, body.public, body.foil_only)
+            lists_mod.update(con(), me(), list_id, body.name, body.public, body.foil_only, body.live, body.exclusive)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"ok": True}
@@ -1164,39 +1166,44 @@ def create_app(settings: Settings) -> FastAPI:
             raise lists_error(e) from e
         return {"qty": qty}
 
-    @app.post("/api/lists/{list_id}/preview")
-    def lists_preview(list_id: int, body: ListPreviewBody):
-        """O que um bloco poria na lista (o filtro, ou a lista colada), antes de pôr: todas as cartas, com a foto das
-        primeiras, quanto valem e quais já estão na lista."""
-        c = con()
+    @app.get("/api/lists/{list_id}/browse")
+    def lists_browse(list_id: int, q: str = "", sets: str = "", rarities: str = "", inks: str = "", text: str = "",
+                     show: str = "all", have: str = "all", sort: str = "value", qty: int = Query(1, ge=1, le=99),
+                     offset: int = Query(0, ge=0), limit: int = Query(240, ge=1, le=480)):
+        """A página da lista: o catálogo com os filtros da coleção, e em cada carta se ela está na lista e se o dono
+        tem. Na lista de outra pessoa, só as públicas."""
+        c, v = con(), viewer()
+        lst = c.execute("SELECT * FROM lists WHERE id = ? AND user_id = ?", (list_id, owner())).fetchone()
+        if lst is None or (v.readonly and not lst["public"]):
+            raise HTTPException(404, "Lista não encontrada.")
+        split = lambda x: [p for p in x.split(",") if p]  # noqa: E731
+        flt = {"q": q, "sets": split(sets), "rarities": split(rarities), "inks": split(inks)}
         try:
-            lst = lists_mod.get(c, me(), list_id)
-            got = lists_mod.preview(c, me(), list_id, body.filter, body.text, max(1, min(99, body.qty)))
-        except (LookupError, ValueError) as e:
+            got = lists_mod.browse(c, lst, flt, text or None, show, have, sort if sort in lists_mod.SORTS else "value",
+                                   qty, offset, limit)
+        except ValueError as e:
             raise lists_error(e) from e
-        rows = got.pop("rows", {})
-        price = lambda cid: db.price_usd(rows[cid], bool(lst["foil_only"])) or 0  # noqa: E731
-        items = got["items"]
-        return {**got, "count": len(items), "usd": sum(price(x["card"]) * x["qty"] for x in items),
-                "new": sum(not x["in_list"] for x in items),
-                "cards": {x["card"]: card_json(rows[x["card"]]) for x in items[:120]}}
+        rows = got.pop("rows")
+        return {**got, "cards": {cid: card_json(r) for cid, r in rows.items()}}
 
-    @app.post("/api/lists/{list_id}/add")
-    def lists_add(list_id: int, body: ListAddBody):
+    @app.post("/api/lists/{list_id}/bulk")
+    def lists_bulk(list_id: int, body: ListBulkBody):
+        """"Adicionar todas" ou "Remover todas": as cartas que a página mostra com o filtro."""
         try:
-            added = lists_mod.add_cards(con(), me(), list_id, [(str(x.get("card")), int(x.get("qty") or 1)) for x in body.cards])
+            n = lists_mod.bulk(con(), me(), list_id, body.action, body.filter, body.text, body.show, body.have,
+                               max(1, min(99, body.qty)))
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
-        return {"added": added}
+        return {"n": n}
 
-    @app.post("/api/lists/{list_id}/follow")
-    def lists_follow(list_id: int, body: ListFollowBody):
-        """A coleção segue o filtro: as cartas dele entram agora, e as novas do catálogo entram sozinhas."""
+    @app.put("/api/lists/order")
+    def lists_order(body: ListOrderBody):
+        """A ordem das listas: nas exclusivas, a de cima pega as cópias primeiro."""
         try:
-            added = lists_mod.follow(con(), me(), list_id, body.filter, body.exclude)
-        except (LookupError, ValueError) as e:
+            lists_mod.reorder(con(), me(), body.ids)
+        except LookupError as e:
             raise lists_error(e) from e
-        return {"added": added}
+        return {"ok": True}
 
     @app.delete("/api/lists/{list_id}/rules/{index}")
     def lists_unfollow(list_id: int, index: int):

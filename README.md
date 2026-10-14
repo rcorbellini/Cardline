@@ -130,24 +130,32 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
   As regras do jogo (60 cartas, até 4 cópias, até 2 tintas no Lorcana; exatamente 60 no Pokémon) viram avisos, sem
   travar.
 
-As cartas entram em blocos, pelo **+ Adicionar**, na própria página da lista (ao criar a lista, ele já vem aberto). A
-barra é a mesma dos filtros da coleção: em **Filtrar**, o texto (nome, subtítulo ou o texto da carta), a raridade, o
-set e as tintas mostram a prévia do bloco na grade, no lugar das cartas da lista: quantas são, quanto valem e quais
-já estão na lista; tocar numa carta a deixa de fora. **Concluir** volta para as cartas da lista. **Adicionar** põe o bloco inteiro, e o próximo filtro monta o
-próximo bloco (as icônicas, depois as épicas esmeralda, depois as cartas com "Mickey"). No deck, o bloco entra com as
-cópias de cada carta (1 a 4). Na coleção, **As cartas novas deste filtro entram sozinhas** faz a lista seguir o
-filtro: um set novo com cartas dele entra sem você fazer nada, e o detalhe mostra os filtros seguidos, com o ✕ para
-deixar de seguir. **Colar lista** é o mesmo montador para a lista em texto, com as linhas não reconhecidas avisadas
-na prévia.
+Ao criar (ou em **Editar**), a lista ganha mais duas escolhas:
 
-Cada lista mostra o que você tem, o que falta e quanto custa completar pelo preço de hoje; as cartas que faltam
-aparecem apagadas. Tocar numa carta abre o detalhe dela, com o grupo **Listas**: as listas em que ela está (no deck,
-com − e + para as cópias), **Tirar** e **+ Adicionar a uma lista**. Na pipeline, uma linha diz quantas cartas dela
+- **Cartas novas: Fechada ou Viva** (só na coleção). Na fechada, as cartas entram quando você põe e ficam. Na viva,
+  **Adicionar todas** passa a seguir o filtro: um set novo com cartas dele entra sem você fazer nada, e a página mostra
+  os filtros seguidos, com o ✕ para deixar de seguir. A viva que vira fechada guarda as cartas de agora.
+- **Cópias: Compartilhadas ou Exclusivas.** A cópia de uma lista compartilhada completa também as outras
+  compartilhadas. A de uma exclusiva é só dela (o deck nasce assim: a mesma carta não fica em dois decks montados).
+  Na aba **Listas**, arraste a lista pelo ⠿ (no teclado, as setas) para mudar a ordem: entre as exclusivas, a de cima
+  pega as cartas primeiro.
+
+A página da lista tem os mesmos filtros e a mesma grade da coleção, só que sobre o catálogo do jogo: o texto (nome,
+subtítulo ou o texto da carta), a ordem, **Na lista | Todas** e, no funil, o set, a raridade, **Tenho e falta**, as
+tintas, as cópias que entram no deck (1 a 4) e um campo para **colar uma lista** em texto (as linhas não reconhecidas
+são avisadas). Cada carta tem dois selos: o ✓ verde (está na lista) ou o + (fora, com a carta apagada), e o que você
+tem dela (**tenho**, **falta**, **em outra lista** ou **2/4** no deck). **Tocar na carta põe ou tira** da lista; o
+**i** abre o detalhe. **Adicionar todas (N)** e **Remover todas (N)** valem para o que o filtro mostra, sempre com a
+quantidade. A lista nova abre em **Todas**, para escolher as cartas; a que já tem cartas abre em **Na lista**.
+
+Cada lista mostra o que você tem, o que falta e quanto custa completar pelo preço de hoje. O detalhe de qualquer carta
+(da sua coleção, de uma lista ou da coleção de outra pessoa) tem o grupo **Listas**: cada uma das suas listas com uma
+chave para pôr ou tirar a carta (no deck, com − e + para as cópias). Na pipeline, uma linha diz quantas cartas dela
 entram em cada lista.
 
 - **Reserva:** as cópias que completam uma lista ganham um cadeado e ficam fora das negociações: ninguém pede, e
-  você não oferece. A mesma cópia serve a todas as listas em que a carta aparece (uma épica do Jafar conta na coleção
-  de épicas e no deck). Quer trocar mesmo assim? **Liberar para troca**, nas cópias do detalhe da carta (e
+  você não oferece. Nas listas compartilhadas, a mesma cópia serve a todas em que a carta aparece (uma épica do Jafar
+  conta na coleção de épicas e num deck compartilhado). Quer trocar mesmo assim? **Liberar para troca**, nas cópias do detalhe da carta (e
   **Reservar de novo** desfaz). A cópia liberada continua contando na lista.
 - **Procura:** quem vê a sua coleção vê as suas listas públicas e o que falta nelas (a chave da lista esconde). No fim
   da sua lista, **@fulano tem N cartas que faltam** mostra as cópias livres de quem você vê (perfis públicos e quem
@@ -617,13 +625,14 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "qty": 2}`: cópias avulsas, pelo preço de hoje |
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | PUT | `/api/collection/{id}/tradable` | `{"tradable": true}` libera para troca a cópia que completa uma lista; `false` reserva de novo |
-| GET / POST | `/api/lists?game=lorcana` | as listas do dono da página (de outra pessoa, só as públicas), cada uma com as cartas (`qty` e `have`), os filtros seguidos (`rules`), o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "foil_only", "public", "text"}` cria (403 passou do limite do plano); devolve as linhas do `text` não reconhecidas em `unknown` |
-| GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção) |
-| PATCH / DELETE | `/api/lists/{id}` | `{"name", "public", "foil_only"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
-| POST | `/api/lists/{id}/preview` | `{"filter": {"q": "Mickey", "rarities": [...], "inks": [...], "sets": [...]}, "qty": 4}` ou `{"text": "4 Jafar - …"}`: o bloco antes de entrar (`items` com `in_list`, `count`, `new`, `usd`, `unknown` e a foto das 120 primeiras em `cards`) |
-| POST | `/api/lists/{id}/add` | `{"cards": [{"card": "crd_…", "qty": 4}]}`: o bloco de uma vez (no deck, soma as cópias) |
-| POST / DELETE | `/api/lists/{id}/follow`, `/api/lists/{id}/rules/{n}` | `{"filter": {...}, "exclude": ["crd_…"]}`: a coleção segue o filtro (as novas do catálogo entram sozinhas); DELETE deixa de seguir o filtro `n` |
-| PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está) |
+| GET / POST | `/api/lists?game=lorcana` | as listas do dono da página, na ordem dele (de outra pessoa, só as públicas), cada uma com as cartas (`qty` e `have`), `live`, `exclusive`, os filtros seguidos (`rules`), o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "live", "exclusive", "foil_only", "public", "text"}` cria no fim da ordem (403 passou do limite do plano; o deck nasce exclusivo); devolve as linhas do `text` não reconhecidas em `unknown` |
+| GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção e as chaves do detalhe da carta) |
+| PATCH / DELETE | `/api/lists/{id}` | `{"name", "public", "foil_only", "live", "exclusive"}` muda a lista (a viva que vira fechada guarda as cartas de agora); DELETE exclui (as cartas ficam na coleção) |
+| PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
+| GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown` e as fotos em `cards`. Abre também na lista pública de outra pessoa |
+| POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty"}`: "Adicionar todas" ou "Remover todas" com o filtro da página; na viva, adicionar sem texto nem "tenho/falta" segue o filtro, e remover tudo o que um filtro seguido pega deixa de segui-lo. Devolve `n` |
+| DELETE | `/api/lists/{id}/rules/{n}` | a lista viva deixa de seguir o filtro `n` (as cartas que só ele punha saem) |
+| PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está). Vale também no perfil de outra pessoa, nas suas listas |
 | POST | `/api/lists/{id}/import` | `{"text": "4 Jafar - Wicked Sorcerer"}` soma as cartas da lista colada; devolve `added` e `unknown` |
 | GET | `/api/lists/{id}/offers` | quem tem as cartas que faltam, com as cópias livres: na sua lista, as contas que você vê; na lista de outra pessoa, você |
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |

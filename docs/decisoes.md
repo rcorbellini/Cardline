@@ -122,16 +122,27 @@ problema jurídico.
   `lists.py`. Decisões do dono, com as recomendações aceitas:
   - **Coleção vale a carta exata; deck vale o nome**, em qualquer impressão (a reimpressão e a encantada contam no
     deck). A coleção pode ser por filtro e segue o catálogo.
-  - **Uma cópia serve a todas as listas** em que a carta aparece: a reserva de uma carta é a maior quantidade pedida
-    entre as listas, não a soma. O cardline sabe o que você tem, não onde a carta está guardada.
+  - **Compartilhada ou exclusiva, por lista** (pedido do dono, 14/10/2026, mudando o "uma cópia serve a todas"): na
+    compartilhada, a mesma cópia completa todas as compartilhadas em que a carta aparece (a reserva é a maior
+    quantidade pedida, não a soma). Na exclusiva, a cópia é só dela, e as exclusivas pegam primeiro, na ordem que o
+    dono arrasta na aba Listas. O deck nasce exclusivo (a mesma carta não fica em dois decks montados); a coleção,
+    compartilhada. As listas de antes continuaram compartilhadas.
   - **O que você tem fica reservado** (fora das negociações), e o dono libera uma cópia à mão para trocar.
   - **Qualquer acabamento** completa por padrão; a coleção tem a opção "só foil".
   - **A want-list é de quem vê a coleção**, com uma chave por lista para esconder.
   - **3 listas no plano grátis**, sem limite no Premium.
   - As regras do deck do jogo (60 cartas, 4 cópias, 2 tintas) são aviso, sem travar: a pessoa monta aos poucos.
-  - **Um montador só, em blocos** (pedido do dono, 14/10/2026): filtrar (ou colar a lista), ver a prévia e adicionar
-    o bloco inteiro, um bloco atrás do outro. Na coleção, cada bloco pode seguir o catálogo (`rule` guarda a lista de
-    filtros). A busca por texto olha também o texto da carta ("todas as cartas com Mickey no texto").
+  - **Fechada ou viva** (pedido do dono, 14/10/2026): na fechada, as cartas entram quando a pessoa põe e ficam; na
+    viva (só coleção), "Adicionar todas" segue o filtro (`rule` guarda a lista de filtros) e as cartas novas do
+    catálogo entram sozinhas. Com a lista colada ou o filtro "tenho/falta", a viva põe as cartas uma a uma, porque
+    esses filtros não valem para o catálogo de amanhã. As listas que já seguiam um filtro ficaram vivas.
+  - **A página da lista é a coleção sobre o catálogo** (pedido do dono, 14/10/2026, no lugar do montador em blocos):
+    os mesmos filtros e a mesma grade, cada carta com "está na lista" e "tenho"; tocar põe ou tira, e "Adicionar
+    todas" / "Remover todas" (com a quantidade) valem para o que o filtro mostra. Colar a lista é mais um filtro. A
+    busca por texto olha também o texto da carta ("todas as cartas com Mickey no texto"). "Adicionar todas" para em
+    5.000 cartas de uma vez.
+  - **O detalhe da carta põe a carta em qualquer lista sua** (pedido do dono), com uma chave por lista, também na
+    coleção de outra pessoa.
   - **O filtro "Lista" da coleção usa as listas de quem olha**, também no perfil de outra pessoa (pedido do dono).
 
 - **Avisos** (pedido do dono, 13/10/2026), em `notify.py`. Avisam quando uma pipeline termina ou falha (o `Runner`

@@ -1,21 +1,24 @@
 """Listas de cartas que a conta quer ter: uma coleção a completar ("todas as épicas de Lorcana") ou um deck ("o deck
 do Jafar").
 
-- **Coleção:** vale a carta exata (o set e o número), uma de cada. Pode seguir filtros do catálogo (raridades, sets,
-  cores, um texto), um bloco por filtro em `rule`: um set novo com cartas do filtro entra sozinho. As cartas tiradas à
-  mão ficam com quantidade 0 em `list_cards`. Com `foil_only`, só as cópias foil completam.
-
-As cartas entram em blocos pelo montador: um filtro (ou uma lista colada em texto) mostra a prévia (`preview`) e
-entra de uma vez (`add_cards`, ou `follow` para a coleção seguir o filtro).
+- **Coleção:** vale a carta exata (o set e o número), uma de cada. Com `foil_only`, só as cópias foil completam.
 - **Deck:** vale o nome da carta (o nome e o subtítulo), em qualquer impressão: a mesma carta reimpressa noutro set,
   ou a versão encantada, conta. Cada carta tem de 1 a 99 cópias, e as regras do jogo (60 cartas, até 4 cópias, até 2
   tintas no Lorcana) viram avisos, sem travar.
 
+A página da lista é o catálogo com os filtros da coleção (`browse`): cada carta mostra se está na lista e se você a
+tem; tocar põe ou tira (`set_card`), e "Adicionar todas" / "Remover todas" (`bulk`) valem para o que o filtro mostra.
+
+- **Fechada ou viva:** na fechada, as cartas entram uma a uma (ou em bloco) e ficam. Na viva (só coleção), "Adicionar
+  todas" passa a seguir o filtro, um bloco por filtro em `rule`: um set novo com cartas do filtro entra sozinho. As
+  cartas tiradas à mão ficam com quantidade 0 em `list_cards`.
+- **Compartilhada ou exclusiva:** a cópia que completa uma lista compartilhada serve também às outras compartilhadas
+  (o cardline sabe o que você tem, não onde a carta está guardada). A cópia que completa uma lista exclusiva é só
+  dela; as exclusivas pegam as cópias antes, na ordem das listas (`position`, que o dono muda arrastando).
+
 As cópias que completam uma lista ficam reservadas: não entram em negociação, a menos que o dono libere a cópia
-(`collection.tradable`). Uma mesma cópia serve a todas as listas em que a carta aparece (o cardline sabe o que você
-tem, não onde a carta está guardada): a reserva de uma carta é a maior quantidade pedida entre as listas. O que
-falta é a "want-list": quem vê a coleção vê o que falta nas listas públicas, e as cópias livres de quem você vê
-aparecem como "quem tem".
+(`collection.tradable`). O que falta é a "want-list": quem vê a coleção vê o que falta nas listas públicas, e as
+cópias livres de quem você vê aparecem como "quem tem".
 """
 
 from __future__ import annotations
@@ -31,6 +34,8 @@ from . import auth, db, games
 KINDS = ("colecao", "deck")
 RULE_KEYS = ("sets", "rarities", "inks")  # e "q", o texto
 MAX_NAME = 60
+MAX_BULK = 5000  # "Adicionar todas" de uma vez: mais do que isso, filtre mais
+SORTS = ("value", "name", "number")
 
 
 @dataclass
@@ -61,7 +66,7 @@ def of(con: sqlite3.Connection, user_id: int, game: str | None = None, public_on
         sql, args = sql + " AND game = ?", [*args, game]
     if public_only:
         sql += " AND public = 1"
-    return con.execute(sql + " ORDER BY kind, name COLLATE NOCASE, id", args).fetchall()
+    return con.execute(sql + " ORDER BY COALESCE(position, id), id", args).fetchall()
 
 
 def _name(name: str | None) -> str:
@@ -100,26 +105,33 @@ def rules(lst: sqlite3.Row) -> list[dict]:
 
 
 def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: str = "colecao",
-           foil_only: bool = False, public: bool = True, limit: int | None = None) -> int:
-    """Uma lista nova (vazia: as cartas entram pelo montador); `limit` é quantas listas o plano permite (None: sem
-    limite)."""
+           foil_only: bool = False, public: bool = True, limit: int | None = None, live: bool = False,
+           exclusive: bool | None = None) -> int:
+    """Uma lista nova (vazia), no fim da ordem; `limit` é quantas listas o plano permite (None: sem limite). O deck
+    nasce exclusivo (a mesma carta não fica em dois decks montados) e a coleção, compartilhada."""
     if game not in games.GAMES:
         raise ValueError("Jogo desconhecido.")
     if kind not in KINDS:
         raise ValueError("A lista é uma coleção ou um deck.")
     if kind == "deck" and foil_only:
         raise ValueError("No deck vale qualquer acabamento.")
+    if kind == "deck" and live:
+        raise ValueError("Só a coleção segue o catálogo: o deck é sempre fechado.")
     if limit is not None and con.execute("SELECT COUNT(*) FROM lists WHERE user_id = ?", (user_id,)).fetchone()[0] >= limit:
         raise PermissionError(f"O plano grátis tem até {limit} listas. Exclua uma para criar outra, ou passe para o Premium.")
+    exclusive = kind == "deck" if exclusive is None else exclusive
     now = db.now()
     with con:
+        last = con.execute("SELECT MAX(COALESCE(position, id)) FROM lists WHERE user_id = ?", (user_id,)).fetchone()[0] or 0
         return con.execute(
-            "INSERT INTO lists(user_id, game, kind, name, foil_only, public, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (user_id, game, kind, _name(name), int(foil_only), int(public), now, now)).lastrowid
+            "INSERT INTO lists(user_id, game, kind, name, foil_only, public, live, exclusive, position, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user_id, game, kind, _name(name), int(foil_only), int(public), int(live), int(exclusive), last + 1, now, now)).lastrowid
 
 
 def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None = None, public: bool | None = None,
-           foil_only: bool | None = None) -> sqlite3.Row:
+           foil_only: bool | None = None, live: bool | None = None, exclusive: bool | None = None) -> sqlite3.Row:
+    """Muda o nome e as opções. A viva que vira fechada guarda as cartas de agora e para de seguir os filtros."""
     lst = get(con, user_id, list_id)
     sets = {}
     if name is not None:
@@ -128,11 +140,33 @@ def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None
         sets["public"] = int(public)
     if foil_only is not None and lst["kind"] == "colecao":
         sets["foil_only"] = int(foil_only)
-    if sets:
-        with con:
-            con.execute(f"UPDATE lists SET {', '.join(f'{k} = ?' for k in sets)}, updated_at = ? WHERE id = ?",
-                        (*sets.values(), db.now(), list_id))
+    if exclusive is not None:
+        sets["exclusive"] = int(exclusive)
+    if live is not None and lst["kind"] == "colecao" and bool(live) != bool(lst["live"]):
+        sets["live"] = int(live)
+    if not sets:
+        return lst
+    with con:
+        if sets.get("live") == 0 and rules(lst):  # fechada: as cartas dos filtros ficam, à mão
+            now = members(con, lst)
+            con.execute("DELETE FROM list_cards WHERE list_id = ?", (list_id,))
+            con.executemany("INSERT INTO list_cards(list_id, card_id, qty) VALUES (?, ?, ?)",
+                            [(list_id, cid, qty) for cid, qty in now.items()])
+            sets["rule"] = None
+        con.execute(f"UPDATE lists SET {', '.join(f'{k} = ?' for k in sets)}, updated_at = ? WHERE id = ?",
+                    (*sets.values(), db.now(), list_id))
     return get(con, user_id, list_id)
+
+
+def reorder(con: sqlite3.Connection, user_id: int, ids: list[int]) -> None:
+    """A nova ordem das listas (as de um jogo): elas trocam de lugar entre si, e as dos outros jogos ficam onde estão."""
+    mine = {r["id"]: r for r in of(con, user_id)}
+    ids = list(dict.fromkeys(int(i) for i in ids))
+    if not ids or any(i not in mine for i in ids):
+        raise LookupError("Lista não encontrada.")
+    slots = sorted((mine[i]["position"] or i) for i in ids)
+    with con:
+        con.executemany("UPDATE lists SET position = ? WHERE id = ?", list(zip(slots, ids)))
 
 
 def delete(con: sqlite3.Connection, user_id: int, list_id: int) -> None:
@@ -141,10 +175,16 @@ def delete(con: sqlite3.Connection, user_id: int, list_id: int) -> None:
         con.execute("DELETE FROM lists WHERE id = ?", (list_id,))  # as cartas vão junto (ON DELETE CASCADE)
 
 
-def catalog(con: sqlite3.Connection, game: str, flt: dict) -> list[sqlite3.Row]:
-    """As cartas do catálogo que o filtro pega, das que mais valem para as que menos valem. O texto procura cada
-    palavra no nome (em inglês ou português), no subtítulo e no texto da carta."""
+def catalog(con: sqlite3.Connection, game: str, flt: dict, ids=None) -> list[sqlite3.Row]:
+    """As cartas do catálogo que o filtro pega (só entre `ids`, quando vem), das que mais valem para as que menos
+    valem. O texto procura cada palavra no nome (em inglês ou português), no subtítulo e no texto da carta."""
     sql, args = "SELECT * FROM cards WHERE game = ?", [game]
+    if ids is not None:
+        ids = list(ids)
+        if not ids:
+            return []
+        sql += f" AND id IN ({','.join('?' * len(ids))})"
+        args += ids
     for col, k in (("set_code", "sets"), ("rarity", "rarities")):
         if flt.get(k):
             sql += f" AND {col} IN ({','.join('?' * len(flt[k]))})"
@@ -244,24 +284,27 @@ def add_cards(con: sqlite3.Connection, user_id: int, list_id: int, items: list[t
     return added
 
 
-def follow(con: sqlite3.Connection, user_id: int, list_id: int, flt: dict, exclude: list[str] = ()) -> int:
-    """A coleção passa a seguir o filtro: as cartas dele entram agora e as novas do catálogo entram sozinhas. As de
-    `exclude` ficam de fora (tiradas à mão). Devolve quantas cartas entraram."""
+def follow(con: sqlite3.Connection, user_id: int, list_id: int, flt: dict) -> int:
+    """A coleção viva passa a seguir o filtro: as cartas dele entram agora (também as tiradas à mão antes) e as novas
+    do catálogo entram sozinhas. Devolve quantas cartas entraram."""
     lst = get(con, user_id, list_id)
-    if lst["kind"] != "colecao":
-        raise ValueError("Só a coleção segue o catálogo: no deck, as cartas entram com as cópias.")
+    if lst["kind"] != "colecao" or not lst["live"]:
+        raise ValueError("Só a coleção viva segue o catálogo.")
     flt = clean_filter(lst["game"], flt)
     if not flt:
         raise ValueError("Escolha pelo menos um filtro (raridade, set, cor ou texto).")
+    hits = [r["id"] for r in catalog(con, lst["game"], flt)]
+    if len(hits) > MAX_BULK:
+        raise ValueError(f"O filtro pega {len(hits)} cartas: filtre mais (até {MAX_BULK} de uma vez).")
     before = set(members(con, lst))
     blocks = rules(lst)
     if flt not in blocks:
         blocks.append(flt)
     with con:
         con.execute("UPDATE lists SET rule = ?, updated_at = ? WHERE id = ?", (json.dumps(blocks, sort_keys=True), db.now(), list_id))
-        for cid in exclude:
-            if cid not in before:
-                _write(con, list_id, cid, 0, True)
+        for i in range(0, len(hits), 500):
+            part = hits[i:i + 500]
+            con.execute(f"DELETE FROM list_cards WHERE list_id = ? AND qty = 0 AND card_id IN ({','.join('?' * len(part))})", (list_id, *part))
     return len(set(members(con, get(con, user_id, list_id))) - before)
 
 
@@ -321,29 +364,133 @@ def import_text(con: sqlite3.Connection, user_id: int, list_id: int, text: str) 
     return add_cards(con, user_id, list_id, items), unknown
 
 
-def preview(con: sqlite3.Connection, user_id: int, list_id: int, flt: dict | None = None, text: str | None = None,
-            qty: int = 1) -> dict:
-    """O que um bloco poria na lista, antes de pôr: as cartas (do filtro, ou da lista colada, com as quantidades),
-    quais já estão na lista e as linhas não reconhecidas."""
-    lst = get(con, user_id, list_id)
-    if text is not None:
-        items, unknown = read_text(con, lst["game"], text)
+FILTER_SHOW = ("all", "in", "out")  # todas as cartas, só as da lista, só as de fora
+FILTER_HAVE = ("all", "have", "missing")  # tenho (na lista: completa; fora: na coleção) ou falta
+
+
+def _owned(con: sqlite3.Connection, lst: sqlite3.Row) -> tuple[dict, dict]:
+    """As cópias do dono da lista, por carta e por nome (no acabamento que a lista pede)."""
+    by_card, by_name = defaultdict(int), defaultdict(int)
+    for c in con.execute("SELECT c.card_id, c.foil, k.game, k.name, k.version FROM collection c JOIN cards k ON k.id = c.card_id"
+                         " WHERE c.user_id = ? AND k.game = ?", (lst["user_id"], lst["game"])):
+        if lst["foil_only"] and not c["foil"]:
+            continue
+        by_card[c["card_id"]] += 1
+        by_name[_key(c)] += 1
+    return by_card, by_name
+
+
+def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: str | None, show: str, have: str,
+            qty: int, lplan: Plan | None = None) -> tuple[list[dict], list[str], dict[str, sqlite3.Row]]:
+    """As cartas que o filtro (ou a lista colada) pega, cada uma com a situação dela na lista: `member` (a carta da
+    lista que ela é: ela mesma, ou no deck outra impressão do mesmo nome), `qty` (as cópias pedidas, ou as que
+    entrariam), `have` (as que completam a lista) e `own` (as que a coleção tem)."""
+    if show not in FILTER_SHOW or have not in FILTER_HAVE:
+        raise ValueError("Filtro de lista desconhecido.")
+    deck = lst["kind"] == "deck"
+    qty = qty if deck else 1  # na coleção, a carta entra uma vez
+    current = members(con, lst)
+    if text is not None and text.strip():
+        found, unknown = read_text(con, lst["game"], text)
+        rows = _cards(con, [cid for cid, _ in found])
+        items = [(rows[cid], n if deck else 1) for cid, n in found if cid in rows]
     else:
         flt = clean_filter(lst["game"], flt)
-        if not flt:
-            return {"items": [], "unknown": [], "empty": True}
-        items, unknown = [(r["id"], qty) for r in catalog(con, lst["game"], flt)], []
-    current = members(con, lst)
-    rows = _cards(con, [*current, *(cid for cid, _ in items)])
-    names = {_key(rows[cid]): cid for cid in current if cid in rows}
-    inside = lambda cid: cid in current or (lst["kind"] == "deck" and _key(rows[cid]) in names)  # noqa: E731
-    return {"items": [{"card": cid, "qty": n, "in_list": inside(cid)} for cid, n in items], "unknown": unknown, "rows": rows}
+        unknown = []
+        rows_ = catalog(con, lst["game"], flt, ids=current if show == "in" else None)
+        items = [(r, qty) for r in rows_]
+    names = {}
+    if deck:
+        mrows = _cards(con, current)
+        names = {_key(mrows[cid]): cid for cid in current if cid in mrows}
+    lplan = plan(con, lst["user_id"]) if lplan is None else lplan
+    got = lplan.have.get(lst["id"], {})
+    by_card, by_name = _owned(con, lst)
+    out, seen = [], set()
+    for r, n in items:
+        if r["id"] in seen:
+            continue
+        seen.add(r["id"])
+        member = r["id"] if r["id"] in current else names.get(_key(r)) if deck else None
+        if (show == "in") != bool(member) and show != "all":
+            continue
+        if show == "in" and member != r["id"]:  # no deck, a lista mostra a impressão que está nela
+            continue
+        own = by_name.get(_key(r), 0) if deck else by_card.get(r["id"], 0)
+        x = {"card": r["id"], "member": member, "qty": current[member] if member else n,
+             "have": got.get(member, 0) if member else 0, "own": own}
+        ok = x["have"] >= x["qty"] if member else own > 0
+        if have != "all" and (have == "have") != ok:
+            continue
+        out.append(x)
+    return out, unknown, {r["id"]: r for r, _ in items}
+
+
+def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, text: str | None = None, show: str = "all",
+           have: str = "all", sort: str = "value", qty: int = 1, offset: int = 0, limit: int = 240) -> dict:
+    """A página da lista: as cartas do filtro com a situação de cada uma, quantas o "Adicionar todas" e o "Remover
+    todas" pegariam (e quanto valem) e as linhas da lista colada que não foram reconhecidas."""
+    items, unknown, rows = _status(con, lst, flt, text, show, have, qty)
+    if sort == "name":
+        items.sort(key=lambda x: (rows[x["card"]]["name"].casefold(), (rows[x["card"]]["version"] or "").casefold()))
+    elif sort == "number":
+        items.sort(key=lambda x: (rows[x["card"]]["set_code"], rows[x["card"]]["sort_number"] or 0))
+    price = lambda x: db.price_usd(rows[x["card"]], bool(lst["foil_only"])) or 0  # noqa: E731
+    adds = [x for x in items if not x["member"]]
+    rems = [x for x in items if x["member"]]
+    return {"count": len(items), "add": len(adds), "remove": len(rems),
+            "add_usd": sum(price(x) * x["qty"] for x in adds), "usd": sum(price(x) * x["qty"] for x in items),
+            "items": items[offset:offset + limit], "unknown": unknown,
+            "rows": {x["card"]: rows[x["card"]] for x in items[offset:offset + limit]}}
+
+
+def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: dict | None = None,
+         text: str | None = None, show: str = "all", have: str = "all", qty: int = 1) -> int:
+    """"Adicionar todas" ou "Remover todas": as cartas que a página mostra com esse filtro. Na lista viva, adicionar
+    sem lista colada nem o filtro "tenho/falta" passa a seguir o filtro (as novas entram sozinhas), e remover tudo o
+    que um filtro seguido pega deixa de seguir esse filtro. Devolve quantas cartas entraram ou saíram (no deck, as
+    cópias que entraram)."""
+    lst = get(con, user_id, list_id)
+    if action not in ("add", "remove"):
+        raise ValueError("Adicionar ou remover.")
+    clean = clean_filter(lst["game"], flt)
+    by_filter = not (text and text.strip()) and have == "all"
+    if action == "add":
+        if lst["live"] and by_filter and clean:
+            return follow(con, user_id, list_id, clean)
+        items, _, _ = _status(con, lst, flt, text, show, have, qty)
+        fresh = [(x["card"], x["qty"]) for x in items if not x["member"]]
+        if len(fresh) > MAX_BULK:
+            raise ValueError(f"São {len(fresh)} cartas: filtre mais (até {MAX_BULK} de uma vez).")
+        return add_cards(con, user_id, list_id, fresh)
+    if by_filter and not clean and show != "out":  # sem filtro nenhum: a lista fica vazia (e para de seguir os filtros)
+        n = len(members(con, lst))
+        with con:
+            con.execute("DELETE FROM list_cards WHERE list_id = ?", (list_id,))
+            con.execute("UPDATE lists SET rule = NULL, updated_at = ? WHERE id = ?", (db.now(), list_id))
+        return n
+    removed = 0
+    blocks = rules(lst)
+    if by_filter and clean in blocks and show != "out":  # o filtro seguido inteiro sai: a lista deixa de segui-lo
+        before = set(members(con, lst))
+        unfollow(con, user_id, list_id, blocks.index(clean))
+        lst = get(con, user_id, list_id)
+        removed = len(before - set(members(con, lst)))
+    items, _, _ = _status(con, lst, flt, text, show, have, qty)
+    gone = list(dict.fromkeys(x["member"] for x in items if x["member"]))
+    in_rule = set(_matches(con, lst))
+    with con:
+        for cid in gone:
+            _write(con, list_id, cid, 0, cid in in_rule)
+        con.execute("UPDATE lists SET updated_at = ? WHERE id = ?", (db.now(), list_id))
+    return removed + len(gone)
 
 
 def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None = None) -> Plan:
-    """Quais cópias completam cada lista da conta. Cada carta da lista pega as cópias dela (a carta exata na coleção,
-    o nome no deck) nesta ordem: as não liberadas, as que já contam noutra lista (a mesma cópia serve às duas) e as
-    mais antigas. As liberadas contam no progresso, mas não ficam reservadas."""
+    """Quais cópias completam cada lista da conta. As exclusivas vêm primeiro, na ordem das listas, e cada cópia que
+    uma delas pega é só dela. Depois as compartilhadas dividem o que sobrou: a mesma cópia serve a todas. Cada carta
+    da lista pega as cópias dela (a carta exata na coleção, o nome no deck) nesta ordem: as não liberadas, as que já
+    contam noutra lista compartilhada e as mais antigas. As liberadas contam no progresso, mas não ficam reservadas."""
     lists = of(con, user_id) if lists is None else lists
     out = Plan()
     if not lists:
@@ -355,7 +502,9 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
         by_card[c["card_id"]].append(c)
         by_name[_key(c)].append(c)
     names: dict[str, tuple] = {}
-    for lst in lists:
+    claimed: set[int] = set()  # as cópias das listas exclusivas
+    order = sorted(lists, key=lambda lst: (not lst["exclusive"], lst["position"] or lst["id"], lst["id"]))
+    for lst in order:
         want = members(con, lst)
         out.have[lst["id"]] = {}
         if lst["kind"] == "deck":
@@ -366,12 +515,13 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
                     names[r["id"]] = _key(r)
         for card_id, qty in want.items():
             pool = by_name.get(names.get(card_id), []) if lst["kind"] == "deck" else by_card.get(card_id, [])
-            if lst["foil_only"]:
-                pool = [c for c in pool if c["foil"]]
+            pool = [c for c in pool if c["id"] not in claimed and (c["foil"] or not lst["foil_only"])]
             chosen = sorted(pool, key=lambda c: (bool(c["tradable"]), c["id"] not in out.used, c["id"]))[:qty]
             out.have[lst["id"]][card_id] = len(chosen)
             for c in chosen:
                 out.used.add(c["id"])
+                if lst["exclusive"]:
+                    claimed.add(c["id"])
                 if not c["tradable"]:
                     out.reserved.setdefault(c["id"], []).append(lst["id"])
     return out
@@ -426,6 +576,7 @@ def summary(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int], pri
     return {
         "id": lst["id"], "name": lst["name"], "kind": lst["kind"], "game": lst["game"],
         "rules": rules(lst), "foil_only": bool(lst["foil_only"]),
+        "live": bool(lst["live"]), "exclusive": bool(lst["exclusive"]),
         "public": bool(lst["public"]), "updated_at": lst["updated_at"],
         "total": sum(want.values()), "have": sum(x["have"] for x in cards),
         "missing_usd": sum((price(x["card"]) or 0) * (x["qty"] - x["have"]) for x in cards),
@@ -441,7 +592,7 @@ def missing(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int]) -> 
 def offers(con: sqlite3.Connection, lst: sqlite3.Row, people: list[int]) -> list[dict]:
     """Quem tem as cartas que faltam na lista, entre `people`: as cópias livres de cada um (fora das listas dele, ou
     liberadas), até o que falta de cada carta. A carta exata na coleção (no acabamento pedido), o nome no deck."""
-    lack = missing(con, lst, plan(con, lst["user_id"], [lst]).have.get(lst["id"], {}))
+    lack = missing(con, lst, plan(con, lst["user_id"]).have.get(lst["id"], {}))
     if not lack:
         return []
     wanted = {r["id"]: r for r in con.execute(

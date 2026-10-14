@@ -115,34 +115,43 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 
 ### Listas (coleções para completar e decks)
 - **A terceira aba da Coleção** (`Cartas | Lacrados | Listas`). A visão geral usa as linhas das pipelines
-  (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), "5 de 15 · faltam 10", o
-  filtro numa linha à parte, a barra de progresso e o "para completar" à direita. Agrupadas por tipo: Coleções e Decks.
-- **O detalhe:** o título com Editar (o Excluir fica dentro de Editar, embaixo, como nos Ajustes do iPhone), a frase
-  do que vale com "Copiar a lista" junto, dois cartões de número (Tenho e Para completar; três deixavam um sozinho
-  numa linha no celular), os avisos do deck num bloco só, e a barra com o seletor `Faltam | Tenho | Todas` e um
-  único botão, "+ Adicionar" (a busca no catálogo, com "Colar lista" lá dentro).
-- **A carta que falta fica apagada** (`.tile.missing`: sem cor e transparente), com "1/4" no canto no deck.
+  (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), o tipo ("Coleção viva ·
+  exclusiva"), "5 de 15 · faltam 10", o filtro numa linha à parte, a barra de progresso e o "para completar" à direita.
+- **Uma lista só, na ordem do dono** (sem grupos por tipo): a ordem decide quem pega as cópias entre as exclusivas. A
+  alça ⠿ (`.draghandle`, `touch-action: none`) fica à esquerda, fora do link; o arraste é com pointer events (a linha
+  segue o dedo com `transform` e troca de lugar no DOM ao passar a metade da vizinha) e as setas do teclado fazem o
+  mesmo. Durante o arraste, `listDrag` impede o `renderLists()` de redesenhar. Nota curta embaixo explica a ordem.
+- **A página da lista é a coleção sobre o catálogo** (o dono pediu, 14/10/2026: "os mesmos componentes de filtro e
+  listagem da coleção", sem montador à parte):
+  - o topo: o título com Editar (o Excluir fica dentro de Editar, como nos Ajustes do iPhone), os chips do tipo, a
+    frase do que vale, os filtros seguidos (`.rulechip` com ✕), dois cartões de número e os avisos do deck;
+  - a barra `.filters.listfilters` (gruda no topo): a busca, a ordem, `Na lista | Todas` (no lugar do `Grade | Lista`)
+    e o funil, com o set, a raridade, "Tenho e falta", as cópias do deck, as tintas e o campo de colar a lista (o
+    último, na linha toda). Ela nasce uma vez por lista (`#list-filters`); o topo e as cartas são `patch()` à parte,
+    senão a atualização apagaria o que se digitou;
+  - a linha do resultado: a contagem com "Limpar filtros" junto (assim os dois botões cabem numa linha em 390 px) e
+    "Remover todas (N)" (`ghost`) e "Adicionar todas (N)" (a ação principal), sempre com a quantidade, desabilitados
+    com zero;
+  - a grade: dois selos no canto de cima (`.lbadges`): o ✓ verde (`.lmark.on`) ou o + (fora da lista, com a arte a
+    40%: `.tile.off`), e a pílula do que o dono tem (`.lpill`, verde com "tenho" ou "2/4" completo; escura com
+    "falta" ou "em outra lista"). O "i" (`.tinfo`, à direita) abre o detalhe, porque tocar na carta põe ou tira.
+    No perfil de outra pessoa não há ✓/+ nem "i": tocar abre o detalhe;
+  - o toque muda a carta na hora (sem esperar o servidor). Em "Na lista", a carta tirada continua à vista, apagada,
+    para pôr de volta, até o filtro mudar.
 - **O cadeado** (`LOCK`, desenho próprio de traço) marca a cópia reservada: na pílula da quantidade da sua grade, nas
   cópias do detalhe ("Reservada para Deck do Jafar · Liberar para troca") e, na coleção de outra pessoa, no lugar
   do "Tenho interesse" ("Reservada", em texto cinza, sem cara de botão).
-- **Quem tem o que falta** fica no fim do detalhe, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
+- **Quem tem o que falta** fica no fim da página, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
   em linhas com a carta, o subtítulo, o número e "Pedir" (`.btn.ghost.small`, repete por linha). Na lista de outra
   pessoa, o mesmo grupo vira "Você tem", com "Oferecer".
-- **O montador** (`listBuilder`) fica na própria página da lista, sem diálogo (o dono pediu, 14/10/2026): "+ Adicionar"
-  troca a barra das cartas pelo seletor `Filtrar | Colar lista` e o "Concluir", e as cartas da lista pela prévia.
-  - Os filtros são a barra da coleção (`.filters.listfilters`, gruda no topo): o texto, a raridade e o set lado a
-    lado no celular, e os ícones das tintas (várias de uma vez).
-  - A prévia é a grade de cartas de sempre: "✓ na lista" verde na que já está, apagada com ✕ a que foi deixada de
-    fora com um toque.
-  - Um botão só, na barra do resultado, que diz o que vai acontecer ("Adicionar 7 cópias", "Seguir o filtro (2
-    novas)", "Já estão todas na lista", "A lista já segue este filtro").
-  - O montador nasce uma vez (`#list-builder`) e não é redesenhado com a lista: o topo e as cartas são `patch()` à
-    parte, senão a atualização apagaria o que se digitou. Ao criar a lista, ele já vem aberto.
-- **Os filtros que a coleção segue** ficam no detalhe como etiquetas (`.rulechip`, "Épica · Esmeralda ✕").
+- **O formulário da lista** (diálogo): o nome e três seletores com rótulo e uma frase embaixo que muda com a escolha
+  (`.formgroup`): Tipo (só ao criar), Cartas novas (`Fechada | Viva`, some no deck) e Cópias (`Compartilhadas |
+  Exclusivas`; o deck nasce exclusivo).
 - **O filtro "Lista" da coleção** fica no funil e usa sempre as listas de quem olha (`S.myLists`), também no perfil de
   outra pessoa.
-- **No detalhe da carta**, o grupo "Listas" (`kvHead` com o seletor "+ Adicionar a uma lista"): cada lista é uma
-  linha com o link e, no deck, o `.stepper` (− 2 de 4 +); na coleção, "tem/falta" e "Tirar".
+- **No detalhe da carta**, o grupo "Listas" ("Nas suas listas" no perfil de outra pessoa): cada uma das suas listas é
+  uma linha com o nome e a chave (`.switch`) de pôr ou tirar; dentro dela, "tem/falta" ou, no deck, o `.stepper`
+  (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
 
 ### Ajustes da conta (o menu da foto)
 - **Como os Ajustes do iPhone:** o topo centralizado (a foto de 80 px com o selo da câmera, o nome, o e-mail e

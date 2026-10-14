@@ -53,7 +53,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 25)
+## O banco (SQLite, `data/cardline.db`, esquema 26)
 
 | Tabela | Guarda |
 |---|---|
@@ -61,7 +61,7 @@ vídeo pronto, e onde cada coisa mora.
 | `price_history` | preço de cada carta por dia (o "preço na abertura" sai daqui) |
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
 | `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura; a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`); `tradable` marca a cópia liberada para troca mesmo completando uma lista |
-| `lists`, `list_cards` | as listas de cada conta (coleção a completar, pela carta, com o filtro em `rule`; ou deck, pelo nome) e as cartas postas à mão (`qty` 0 tira uma carta do filtro) |
+| `lists`, `list_cards` | as listas de cada conta (coleção a completar, pela carta; ou deck, pelo nome), viva (`live`, com os filtros seguidos em `rule`) ou fechada, compartilhada ou exclusiva (`exclusive`), na ordem do dono (`position`); e as cartas postas à mão (`qty` 0 tira uma carta do filtro) |
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
 | `push_subscriptions` | os aparelhos que recebem os avisos com o site fechado (Web Push): o endereço do serviço de push e as chaves de cada um |
 | `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`); `pushed_at` marca o que já foi para os celulares |
@@ -155,8 +155,10 @@ Veja `cardline/web/CLAUDE.md`.
     `held` até "Rodar agora";
   - grátis: até 3 listas de cartas; premium e administrador, sem limite;
   - premium: o resto a definir.
-- **Listas** (`lists.py`): `plan()` distribui as cópias da conta entre as listas (uma cópia serve a todas as listas
-  em que a carta aparece; as liberadas contam, mas não ficam reservadas). As reservadas não entram em
+- **Listas** (`lists.py`): `plan()` distribui as cópias da conta entre as listas: primeiro as exclusivas, na ordem
+  (`position`), cada cópia só para uma; depois as compartilhadas, com o que sobrou (uma cópia serve a todas). As
+  liberadas contam, mas não ficam reservadas. `browse()` é a página da lista (o catálogo com o filtro, e em cada carta
+  se está na lista e quanto o dono tem) e `bulk()` o "Adicionar todas" / "Remover todas". As reservadas não entram em
   `trades.add_item`, e `offers()` acha as cópias livres de quem a pessoa vê para o que falta.
 - **Liberação para os parceiros:** a chave da abertura, com o termo versionado em `options.partners_terms`. O
   Admin baixa o original e roda "Nova pipeline" numa conta escolhida (`partner_runs`, `options.partner_video`).

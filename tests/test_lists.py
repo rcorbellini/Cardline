@@ -50,10 +50,11 @@ def test_a_collection_by_filter_and_a_deck_reserve_the_cards_and_list_what_is_mi
 
         as_(boss)
         # "todas as épicas": a lista segue o catálogo pelo filtro de raridade
-        epics = client.post("/api/lists", json={"game": "lorcana", "name": "Épicas"}).json()["id"]
-        assert client.post(f"/api/lists/{epics}/follow", json={"filter": {"rarities": ["Epic"]}}).json() == {"added": 2}
-        # o deck colado em texto: a linha que não existe volta para a pessoa corrigir
-        made = client.post("/api/lists", json={"game": "lorcana", "name": "Deck do Jafar", "kind": "deck",
+        epics = client.post("/api/lists", json={"game": "lorcana", "name": "Épicas", "live": True}).json()["id"]
+        assert client.post(f"/api/lists/{epics}/bulk", json={"action": "add", "filter": {"rarities": ["Epic"]}}).json() == {"n": 2}
+        # o deck colado em texto (compartilhado, para servir junto com as épicas): a linha que não existe volta para a
+        # pessoa corrigir
+        made = client.post("/api/lists", json={"game": "lorcana", "name": "Deck do Jafar", "kind": "deck", "exclusive": False,
                                                "text": "4 Jafar - Wicked Sorcerer\n2x Mickey Mouse - Brave Little Tailor\n1 Coisa Nenhuma"}).json()
         deck = made["id"]
         assert (made["added"], made["unknown"]) == (6, ["1 Coisa Nenhuma"])
@@ -148,46 +149,113 @@ def test_the_schema_25_adds_the_lists_and_the_freed_copy(tmp_path):
     assert con.execute("SELECT COUNT(*) FROM lists").fetchone()[0] == 0
 
 
-def test_the_builder_previews_each_block_and_adds_it_at_once(settings, people):
+def test_the_list_page_shows_the_catalog_and_adds_or_removes_what_the_filter_shows(settings, people):
     con, boss, friend = people
     with con:  # o texto da carta também conta na busca ("cartas com texto de Mickey")
         con.execute("""UPDATE cards SET raw = '{"text": "When you play this, if you have Mickey Mouse in play, draw a card."}'
                        WHERE id = 'gaston'""")
     with TestClient(create_app(settings)) as client:
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
-        col = client.post("/api/lists", json={"game": "lorcana", "name": "Minha coleção"}).json()["id"]
-        # a prévia das épicas: as duas, da que vale mais para a que vale menos, nenhuma na lista ainda
-        seen = client.post(f"/api/lists/{col}/preview", json={"filter": {"rarities": ["Epic"]}}).json()
-        assert [x["card"] for x in seen["items"]] == ["jafar_epic", "elsa_epic"]
-        assert (seen["count"], seen["new"], seen["usd"]) == (2, 2, 35.0) and set(seen["cards"]) == {"jafar_epic", "elsa_epic"}
-        # o bloco segue o catálogo, sem a Elsa (tocada na prévia); a prévia seguinte já mostra o Jafar na lista
-        assert client.post(f"/api/lists/{col}/follow", json={"filter": {"rarities": ["Epic"]}, "exclude": ["elsa_epic"]}).json() == {"added": 1}
-        assert [x["in_list"] for x in client.post(f"/api/lists/{col}/preview", json={"filter": {"rarities": ["Epic"]}}).json()["items"]] == [True, False]
-        # outro bloco: o texto "Mickey" pega o Mickey pelo nome e o Gaston pelo texto da carta; entra como cartas avulsas
-        mickey = client.post(f"/api/lists/{col}/preview", json={"filter": {"q": "mickey"}}).json()
-        assert sorted(x["card"] for x in mickey["items"]) == ["gaston", "mickey"]
-        assert client.post(f"/api/lists/{col}/add", json={"cards": [{"card": "mickey"}, {"card": "gaston"}]}).json() == {"added": 2}
+        live = client.post("/api/lists", json={"game": "lorcana", "name": "Épicas", "live": True}).json()["id"]
+        browse = lambda lst, **q: client.get(f"/api/lists/{lst}/browse", params=q).json()  # noqa: E731
+        bulk = lambda lst, **b: client.post(f"/api/lists/{lst}/bulk", json=b).json()  # noqa: E731
+        # as épicas: as duas, da que vale mais para a que vale menos, nenhuma na lista; o dono tem o Jafar
+        seen = browse(live, rarities="Epic")
+        assert [(x["card"], x["member"], x["own"]) for x in seen["items"]] == [("jafar_epic", None, 1), ("elsa_epic", None, 0)]
+        assert (seen["count"], seen["add"], seen["remove"], seen["add_usd"]) == (2, 2, 0, 35.0)
+        assert set(seen["cards"]) == {"jafar_epic", "elsa_epic"}
+        # na lista viva, "Adicionar todas" segue o filtro; tocar na Elsa a tira
+        assert bulk(live, action="add", filter={"rarities": ["Epic"]}) == {"n": 2}
+        client.put(f"/api/lists/{live}/cards/elsa_epic", json={"qty": 0})
+        assert [x["card"] for x in browse(live, show="in")["items"]] == ["jafar_epic"]
+        assert [x["card"] for x in browse(live, rarities="Epic", show="out")["items"]] == ["elsa_epic"]
+        # de novo "Adicionar todas" com o mesmo filtro: a Elsa tirada à mão volta
+        assert bulk(live, action="add", filter={"rarities": ["Epic"]}) == {"n": 1}
+        # o texto "Mickey" pega o Mickey pelo nome e o Gaston pelo texto da carta; "falta" mostra só o que não tem
+        assert sorted(x["card"] for x in browse(live, q="mickey")["items"]) == ["gaston", "mickey"]
+        assert [x["card"] for x in browse(live, q="mickey", have="missing")["items"]] == ["gaston"]
+        # com o "tenho/falta", a lista viva põe as cartas uma a uma (o filtro não fica seguido)
+        assert bulk(live, action="add", filter={"q": "mickey"}, have="missing") == {"n": 1}
+        assert client.get("/api/lists").json()["lists"][0]["rules"] == [{"rarities": ["Epic"]}]
+        # "Remover todas" com o filtro seguido deixa de segui-lo
+        assert bulk(live, action="remove", filter={"rarities": ["Epic"]}) == {"n": 2}
         got = client.get("/api/lists").json()["lists"][0]
-        assert sorted(x["card"] for x in got["cards"]) == ["gaston", "jafar_epic", "mickey"] and got["rules"] == [{"rarities": ["Epic"]}]
-        # deixar de seguir as épicas tira o Jafar, e as cartas avulsas ficam
-        assert client.delete(f"/api/lists/{col}/rules/0").status_code == 200
-        assert sorted(x["card"] for x in client.get("/api/lists").json()["lists"][0]["cards"]) == ["gaston", "mickey"]
-        assert con.execute("SELECT COUNT(*) FROM list_cards WHERE qty = 0").fetchone()[0] == 0  # a Elsa tirada não precisa mais da linha
+        assert ([x["card"] for x in got["cards"]], got["rules"]) == (["gaston"], [])
+        # sem filtro nenhum, "Remover todas" esvazia a lista
+        assert bulk(live, action="remove") == {"n": 1}
 
-        # no deck, o filtro entra com as cópias de cada carta, e a lista colada mostra a prévia antes de entrar
+        # a fechada põe as cartas à mão; virar fechada guarda as da viva e para de seguir
+        closed = client.post("/api/lists", json={"game": "lorcana", "name": "Fechada"}).json()["id"]
+        assert bulk(closed, action="add", filter={"rarities": ["Epic"]}) == {"n": 2}
+        assert con.execute("SELECT COUNT(*) FROM list_cards WHERE list_id = ?", (closed,)).fetchone()[0] == 2
+        bulk(live, action="add", filter={"rarities": ["Epic"]})
+        client.patch(f"/api/lists/{live}", json={"live": False})
+        got = client.get("/api/lists").json()["lists"][0]
+        assert (sorted(x["card"] for x in got["cards"]), got["rules"], got["live"]) == (["elsa_epic", "jafar_epic"], [], False)
+
+        # no deck, a carta entra com as cópias, e a lista colada vira o filtro (a linha desconhecida volta)
         deck = client.post("/api/lists", json={"game": "lorcana", "name": "Deck", "kind": "deck"}).json()["id"]
-        assert client.post(f"/api/lists/{deck}/follow", json={"filter": {"rarities": ["Epic"]}}).status_code == 400
-        epics = client.post(f"/api/lists/{deck}/preview", json={"filter": {"rarities": ["Epic"]}, "qty": 4}).json()["items"]
-        assert [x["qty"] for x in epics] == [4, 4]
-        assert client.post(f"/api/lists/{deck}/add", json={"cards": epics}).json() == {"added": 8}
-        pasted = client.post(f"/api/lists/{deck}/preview", json={"text": "2 Jafar - Wicked Sorcerer\n1 Ninguém"}).json()
-        # o Jafar comum é a mesma carta do épico que já está no deck
-        assert (pasted["items"], pasted["unknown"]) == ([{"card": "jafar", "qty": 2, "in_list": True}], ["1 Ninguém"])
-        client.post(f"/api/lists/{deck}/add", json={"cards": pasted["items"]})
-        assert {x["card"]: x["qty"] for x in client.get("/api/lists").json()["lists"][1]["cards"]} == {"jafar_epic": 6, "elsa_epic": 4}
+        pasted = browse(deck, text="2 Jafar - Wicked Sorcerer\n1 Ninguém")
+        assert ([(x["card"], x["qty"]) for x in pasted["items"]], pasted["unknown"]) == ([("jafar", 2)], ["1 Ninguém"])
+        assert bulk(deck, action="add", text="2 Jafar - Wicked Sorcerer\n1 Ninguém") == {"n": 2}
+        # o Jafar épico é a mesma carta do comum, que já está no deck: só a Elsa entra, com 4 cópias
+        epics = browse(deck, rarities="Epic", qty=4)["items"]
+        assert [(x["card"], x["member"], x["qty"]) for x in epics] == [("jafar_epic", "jafar", 2), ("elsa_epic", None, 4)]
+        assert bulk(deck, action="add", filter={"rarities": ["Epic"]}, qty=4) == {"n": 4}
+
+        # a lista de outra pessoa: a pública abre (também sem entrar); a privada, não
+        client.patch(f"/api/lists/{closed}", json={"public": False})
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        visit = {"X-Cardline-Owner": str(boss.id)}
+        assert client.get(f"/api/lists/{deck}/browse", headers=visit).status_code == 200
+        assert client.get(f"/api/lists/{closed}/browse", headers=visit).status_code == 404
+        assert client.post(f"/api/lists/{deck}/bulk", json={"action": "remove"}, headers=visit).status_code == 403
+        assert client.post(f"/api/lists/{deck}/bulk", json={"action": "remove"}).status_code == 404  # não é dela
+        client.cookies.clear()
+        assert client.get(f"/api/lists/{deck}/browse", headers=visit).status_code == 200
 
         # a amiga, vendo a coleção do dono, filtra pelas listas dela (as suas), não pelas do dono
         client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
         client.post("/api/lists", json={"game": "lorcana", "name": "Procuro"})
         mine = client.get("/api/my-lists?game=lorcana").json()["lists"]
         assert [x["name"] for x in mine] == ["Procuro"]
+
+
+def test_an_exclusive_list_keeps_its_copies_and_the_order_decides_who_gets_them(settings, people):
+    con, boss, friend = people
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        new = lambda name, **o: client.post("/api/lists", json={"game": "lorcana", "name": name, **o}).json()["id"]  # noqa: E731
+        shared, one, two = new("Compartilhada"), new("Deck 1", kind="deck"), new("Deck 2", kind="deck")
+        for lst in (shared, one, two):  # o dono tem um Mickey só
+            client.put(f"/api/lists/{lst}/cards/mickey", json={"qty": 1})
+        have = lambda: {x["name"]: x["have"] for x in client.get("/api/lists").json()["lists"]}  # noqa: E731
+        # o deck nasce exclusivo: o primeiro da ordem fica com o Mickey, e ele não conta em mais nenhuma lista
+        assert have() == {"Compartilhada": 0, "Deck 1": 1, "Deck 2": 0}
+        # arrastar o Deck 2 para cima: ele passa a pegar o Mickey
+        assert client.put("/api/lists/order", json={"ids": [two, shared, one]}).status_code == 200
+        assert [x["name"] for x in client.get("/api/lists").json()["lists"]] == ["Deck 2", "Compartilhada", "Deck 1"]
+        assert have() == {"Deck 2": 1, "Compartilhada": 0, "Deck 1": 0}
+        # os dois decks compartilhados: a mesma cópia volta a servir a todas
+        for lst in (one, two):
+            client.patch(f"/api/lists/{lst}", json={"exclusive": False})
+        assert set(have().values()) == {1}
+        # a ordem é só das próprias listas
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert client.put("/api/lists/order", json={"ids": [one]}).status_code == 404
+
+
+def test_the_schema_26_makes_the_lists_live_or_closed_and_ordered(tmp_path):
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.executescript("""CREATE TABLE lists (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, game TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'colecao', name TEXT NOT NULL, rule TEXT, foil_only INTEGER NOT NULL DEFAULT 0,
+        public INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+        INSERT INTO lists(user_id, game, name, rule, created_at, updated_at) VALUES (1, 'lorcana', 'Épicas', '[{"rarities": ["Epic"]}]', 'x', 'x');
+        INSERT INTO lists(user_id, game, name, created_at, updated_at) VALUES (1, 'lorcana', 'Avulsas', 'x', 'x');
+        PRAGMA user_version = 25;""")
+    old.close()
+    con = db.connect(path)
+    # a que seguia um filtro fica viva; todas continuam compartilhadas, na ordem em que nasceram
+    assert [tuple(r) for r in con.execute("SELECT name, live, exclusive, position FROM lists ORDER BY id")] == [
+        ("Épicas", 1, 0, 1), ("Avulsas", 0, 0, 2)]

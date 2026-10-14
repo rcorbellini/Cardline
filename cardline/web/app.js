@@ -18,7 +18,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(auth\/|shares\/|trades|notifications|push|profile(?!s)|my-lists)/;  // a conta, os compartilhamentos e as negociações são sempre de quem entrou
+const OWN = /^\/api\/(auth\/|shares\/|trades|notifications|push|profile(?!s)|my-lists|lists\/\d+\/cards\/)/;  // a conta, os compartilhamentos, as negociações e pôr uma carta nas suas listas são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -470,12 +470,12 @@ function openCard(e) {
   if (!$('#dlg').open) $('#dlg').showModal();
   syncUrl();
   cardChart(e);
-  $('#dlgbody').onchange = async ev => {  // "+ Adicionar a uma lista"
-    const sel = ev.target.closest('[data-list-join]');
-    if (!sel?.value) return;
-    const l = S.lists.lists.find(x => x.id === +sel.value);
-    try { await api(`/api/lists/${l.id}/cards/${encodeURIComponent(e.card)}`, json({ qty: 1 }, 'PUT')); S.offers = null; await reopenCard(e); }
-    catch (err) { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
+  $('#dlgbody').onchange = async ev => {  // a chave de uma das suas listas: põe a carta (uma cópia) ou tira
+    const sw = ev.target.closest('[data-list-toggle]');
+    if (!sw) return;
+    sw.disabled = true;
+    try { await api(`/api/lists/${sw.dataset.listToggle}/cards/${encodeURIComponent(sw.dataset.card)}`, json({ qty: sw.checked ? 1 : 0 }, 'PUT')); S.offers = null; await listsChanged(e); }
+    catch (err) { sw.checked = !sw.checked; sw.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
   };
   $('#dlgbody').onclick = async ev => {
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty]');
@@ -487,7 +487,7 @@ function openCard(e) {
       return;
     }
     if (b.dataset.listQty) {  // mais ou menos cópias no deck, ou tirar da coleção
-      try { await api(`/api/lists/${b.dataset.listQty}/cards/${encodeURIComponent(b.dataset.card)}`, json({ qty: Math.max(0, +b.dataset.n) }, 'PUT')); S.offers = null; await reopenCard(e); }
+      try { await api(`/api/lists/${b.dataset.listQty}/cards/${encodeURIComponent(b.dataset.card)}`, json({ qty: Math.max(0, +b.dataset.n) }, 'PUT')); S.offers = null; await listsChanged(e); }
       catch (err) { fail(err); }
       return;
     }
@@ -508,6 +508,11 @@ function openCard(e) {
       await reopenCard(e);
     } catch (err) { fail(err); }
   };
+}
+async function listsChanged(e) {  // a carta entrou ou saiu de uma lista: o detalhe e a página da lista aberta se atualizam
+  await loadLists();
+  if ($('#dlg').open && openEntry === e) openCard(e);
+  if (LV) loadBrowse();
 }
 async function reopenCard(e) {  // depois de mudar a coleção: o detalhe mostra a carta como ficou (ou fecha, se ela saiu)
   await refresh(true);
@@ -3665,7 +3670,6 @@ document.addEventListener('click', async ev => {
 // A coleção vale a carta exata; o deck vale o nome, em qualquer impressão. O que você tem fica reservado (fora das
 // negociações) e o que falta é a sua lista de procura: quem vê a sua coleção vê o que falta nas listas públicas.
 S.lists = null; S.listId = null; S.offers = null;
-let listShow = store.get('listshow', 'faltam');  // no detalhe: Faltam, Tenho ou Todas
 const LIST_KIND = { colecao: ['Coleção', 'Coleções'], deck: ['Deck', 'Decks'] };
 const LOCK = '<svg class="lockico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 async function loadLists() {
@@ -3692,12 +3696,18 @@ function listFan(l) {
   const imgs = l.cover.map(id => S.lists.cards[id]).filter(Boolean).map(c => img(c));
   return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.reverse().join('')}</span>` : '<span class="runfan blank"></span>';
 }
+const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4V18l-3.6 1.6v-7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const nint = n => n.toLocaleString('pt-BR');  // contagem, sem casas decimais
+const listKind = l => l.kind === 'deck' ? 'Deck' : l.live ? 'Coleção viva' : 'Coleção fechada';
 function listRow(l) {
   const left = l.total - l.have;
-  return `<li><a class="runrow listrow" href="#/colecao/listas/${l.id}?jogo=${S.game}">
+  return `<li data-lid="${l.id}">${RO() ? '' : `<button type="button" class="draghandle" data-drag aria-label="Mover “${esc(l.name)}” na ordem (setas para cima e para baixo)" title="Arraste para mudar a ordem">${GRIP}</button>`}
+    <a class="runrow listrow" href="#/colecao/listas/${l.id}?jogo=${S.game}">
     ${listFan(l)}
     <span class="rinfo">
-      <span class="rtitle"><b>${esc(l.name)}</b>${l.public ? '' : '<small class="muted">privada</small>'}</span>
+      <span class="rtitle"><b>${esc(l.name)}</b></span>
+      <small><span>${listKind(l)}</span>${l.exclusive ? ' · <span>exclusiva</span>' : ''}${l.public ? '' : ' · <span>privada</span>'}</small>
       <small><span>${l.have} de ${l.total}</span>${!l.total ? ' · <span>vazia</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completa</span>'}</small>
       ${l.rules.length ? `<small>${esc(ruleText(l))}</small>` : ''}
       <div class="bar"><i style="width:${l.total ? Math.round(l.have / l.total * 100) : 0}%"></i></div>
@@ -3705,12 +3715,15 @@ function listRow(l) {
     ${left ? `<span class="sval"><b class="num">${money(l.missing_usd)}</b><small>para completar</small></span>` : ''}
   </a></li>`;
 }
+let listDrag = null;  // a lista sendo arrastada: a visão geral não se redesenha no meio do arraste
 function renderLists() {
   const box = $('#col-listas');
   if (colTab !== 'listas') return;
   if (!S.lists) { patch(box, '<p class="empty">Carregando as listas…</p>'); return; }
   if (S.listId) { renderList(); return; }
-  box.dataset.list = '';  // a visão geral substitui o detalhe (e o montador, se estava aberto)
+  if (listDrag) return;
+  box.dataset.list = '';  // a visão geral substitui a página da lista
+  LV = null;
   const ls = S.lists.lists, who = RO() ? `@${esc(S.viewAs.handle)}` : '';
   const head = `<div class="toolbar"><p class="muted sealedintro">${RO()
     ? `As listas de ${who}: o que falta nelas é o que ${who} procura.`
@@ -3723,20 +3736,49 @@ function renderLists() {
       : `Nenhuma lista de ${esc(G().short)} ainda. Crie uma coleção para completar (todas as épicas, um set inteiro) ou um deck.`}</p>` + limit);
     return;
   }
-  patch(box, head + Object.entries(LIST_KIND).map(([k, [, many]]) => {
-    const xs = ls.filter(l => l.kind === k);
-    return xs.length ? `<section><h3 class="grouphead">${many}</h3><ul class="panel slist runlist">${xs.map(listRow).join('')}</ul></section>` : '';
-  }).join('') + limit);
+  const hint = !RO() && ls.length > 1 ? '<p class="kvnote">Arraste pelo ⠿ para mudar a ordem: entre as listas exclusivas, a de cima pega as cartas primeiro.</p>' : '';
+  patch(box, head + `<ul class="panel slist runlist listrows">${ls.map(listRow).join('')}</ul>` + hint + limit);
 }
-function listTile(l, x) {
-  const c = S.lists.cards[x.card], miss = x.have < x.qty;
-  const badge = l.kind === 'deck' || x.qty > 1 ? `${x.have}/${x.qty}` : miss ? 'falta' : '';
-  return `<button class="tile${miss ? ' missing' : ''}${l.foil_only ? ' foil' : ''}" data-list-card="${esc(x.card)}">
-    <div class="art">${img(c)}</div>${badge ? `<span class="qty">${badge}</span>` : ''}
-    <div class="meta"><div class="name">${esc(c.name)}</div>${c.version ? `<div class="ver">${esc(c.version)}</div>` : ''}
-      <div class="row"><span class="rar" style="--c:${rar(c.rarity).color}"><i></i>${esc(rar(c.rarity).label)}</span>
-      <span class="price num">${money(listPrice(l, c))}</span></div></div></button>`;
+// a ordem das listas: arrastar pelo ⠿ (no teclado, as setas). Entre as exclusivas, a de cima pega as cópias primeiro
+async function saveListOrder(ul, focus) {
+  const ids = [...ul.children].map(li => +li.dataset.lid);
+  if (ids.join() === S.lists.lists.map(l => l.id).join()) return;
+  S.lists.lists.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));  // na hora, sem esperar o servidor
+  try { await api('/api/lists/order', json({ ids }, 'PUT')); } catch (e) { alert(e.message); }
+  $('#col-listas')._html = null;
+  await loadLists();
+  if (focus) document.querySelector(`#col-listas [data-lid="${focus}"] [data-drag]`)?.focus();
 }
+$('#col-listas').addEventListener('pointerdown', ev => {
+  const h = ev.target.closest('[data-drag]');
+  if (!h || ev.button > 0) return;
+  ev.preventDefault();
+  const li = h.closest('li'), ul = li.parentElement;
+  listDrag = { y: ev.clientY, top: li.offsetTop };
+  li.classList.add('dragging');
+  h.setPointerCapture(ev.pointerId);
+  const move = e => {  // a linha vai para antes da primeira cuja metade fica abaixo do dedo
+    const next = [...ul.children].find(x => x !== li && e.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+    if (next ? li.nextElementSibling !== next : ul.lastElementChild !== li) ul.insertBefore(li, next || null);
+    li.style.transform = `translateY(${e.clientY - listDrag.y - (li.offsetTop - listDrag.top)}px)`;
+  };
+  const end = () => {
+    h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', end); h.removeEventListener('pointercancel', end);
+    li.style.transform = ''; li.classList.remove('dragging'); listDrag = null;
+    saveListOrder(ul);
+  };
+  h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+});
+$('#col-listas').addEventListener('keydown', ev => {
+  const h = ev.target.closest('[data-drag]');
+  if (!h || !['ArrowUp', 'ArrowDown'].includes(ev.key)) return;
+  ev.preventDefault();
+  const li = h.closest('li'), ul = li.parentElement;
+  if (ev.key === 'ArrowUp' && li.previousElementSibling) ul.insertBefore(li, li.previousElementSibling);
+  else if (ev.key === 'ArrowDown' && li.nextElementSibling) ul.insertBefore(li.nextElementSibling, li);
+  else return;
+  saveListOrder(ul, li.dataset.lid);
+});
 function offersHtml(l) {  // quem tem o que falta (na sua lista) ou o que você tem (na lista de outra pessoa)
   if (RO() && !S.me?.user) return `<p class="kvnote">Entre com a sua conta para oferecer a ${'@' + esc(S.viewAs.handle)} as cartas que faltam.</p>`;
   const o = S.offers?.id === l.id ? S.offers.data : null;
@@ -3757,75 +3799,197 @@ async function loadOffers(l) {
   try { S.offers = { id: l.id, data: await api(`/api/lists/${l.id}/offers`) }; } catch (e) { S.offers = { id: l.id, data: { people: [], cards: {} } }; console.warn(e); }
   if (S.listId === l.id) renderList();
 }
-// o detalhe da lista tem três partes: o topo e as cartas (redesenhados a cada atualização) e o montador entre eles,
-// que só nasce ao abrir (redesenhar apagaria o que se digitou)
-let listAdding = false, addingNext = null, B = null;  // B: o estado do montador aberto
+// a página da lista tem três partes: o topo (redesenhado a cada atualização), os filtros da coleção (nascem uma vez por
+// lista, para não perder o que se digita) e as cartas do catálogo que o filtro pega. Cada carta diz se está na lista
+// (✓ ou +) e se você tem; tocar põe ou tira, e "Adicionar todas" / "Remover todas" valem para o que o filtro mostra
+let LV = null;  // o estado da página da lista aberta: os filtros e as cartas que vieram
 function renderList() {
   const box = $('#col-listas'), l = S.lists.lists.find(x => x.id === S.listId);
   const back = `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a>`;
-  if (!l) { box.dataset.list = ''; patch(box, back + `<p class="empty">Lista não encontrada: ela pode ser de outro jogo${RO() ? ' ou não ser pública' : ''}.</p>`); return; }
-  if (box.dataset.list !== String(l.id)) {
-    box.innerHTML = '<div id="list-head"></div><div class="builder" id="list-builder" hidden></div><div id="list-body"></div>';
+  if (!l) { box.dataset.list = ''; LV = null; patch(box, back + `<p class="empty">Lista não encontrada: ela pode ser de outro jogo${RO() ? ' ou não ser pública' : ''}.</p>`); return; }
+  if (box.dataset.list !== String(l.id) || !LV) {
+    box.innerHTML = '<div id="list-head"></div><div id="list-filters"></div><div id="list-body"></div>';
     box._html = null; box.dataset.list = l.id;
-    listAdding = addingNext === l.id && !RO(); addingNext = null; B = null;
+    listFilters(l);
   }
   if (S.offers?.id !== l.id) { S.offers = { id: l.id, data: null }; loadOffers(l); }
   const left = l.total - l.have;
-  const show = left ? listShow : 'todas';
-  const cards = l.cards.filter(x => show === 'todas' || (show === 'faltam') === (x.have < x.qty))
-    .sort((a, b) => (listPrice(l, S.lists.cards[b.card]) ?? -1) - (listPrice(l, S.lists.cards[a.card]) ?? -1));
   const sub = l.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam).'
-    : `Uma de cada carta${l.foil_only ? ', só cópias foil' : ''}.${l.rules.length ? ' Um set novo com cartas dos filtros abaixo entra sozinho.' : ''}`;
-  const bar = listAdding
-    ? `<div class="seg" role="group" aria-label="Como escolher as cartas">${[['filtro', 'Filtrar'], ['colar', 'Colar lista']].map(([k, label]) =>
-        `<button data-bmode="${k}" aria-pressed="${(B?.mode || 'filtro') === k}">${label}</button>`).join('')}</div><span class="spacer"></span>
-      <button class="btn ghost small" data-list-done>Concluir</button>`
-    : `${left && l.have ? `<div class="seg" role="group" aria-label="Que cartas mostrar">${[['faltam', 'Faltam'], ['tenho', 'Tenho'], ['todas', 'Todas']].map(([k, label]) =>
-        `<button data-list-show="${k}" aria-pressed="${show === k}">${label}</button>`).join('')}</div>` : ''}<span class="spacer"></span>
-      ${RO() ? '' : '<button class="btn ghost small" data-list-add>+ Adicionar</button>'}`;
+    : `Uma de cada carta${l.foil_only ? `, só cópias ${esc(G().foil_label.toLowerCase())}` : ''}.${l.live ? ' “Adicionar todas” segue o filtro: uma carta nova que cai nele entra sozinha.' : ''}`;
   patch($('#list-head'), `${back}
-    <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip">${LIST_KIND[l.kind][0]}</span>${l.public ? '' : '<span class="kindchip">Privada</span>'}
+    <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}${l.public ? '' : '<span class="kindchip">Privada</span>'}
       <span class="spacer"></span>${RO() ? '' : '<button class="linkbtn" data-list-edit>Editar</button>'}</div>
-    <p class="runsub">${sub}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar a lista</button>' : ''}</p>
+    <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar a lista</button>' : ''}</p>
     ${l.rules.length ? `<div class="rulechips"><span class="muted">Segue o catálogo:</span>${l.rules.map((r, i) => `<span class="rulechip">${esc(filterText(r))}${RO() ? ''
       : `<button type="button" data-unfollow="${i}" aria-label="Deixar de seguir ${esc(filterText(r))}" title="Deixar de seguir (as cartas que só ele punha saem)">✕</button>`}</span>`).join('')}</div>` : ''}
     <div class="stats">${statCard('Tenho', `${l.have} de ${l.total}`, !l.total ? 'lista vazia' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completa')}
       ${statCard('Para completar', money(l.missing_usd), 'pelo preço de hoje')}</div>
-    ${l.warnings.length ? `<ul class="listwarn">${l.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    <div class="toolbar listbar">${bar}</div>`);
-  $('#list-builder').hidden = !listAdding;
-  $('#list-body').hidden = listAdding;
-  if (listAdding && !B) listBuilder(l);
-  patch($('#list-body'), `${cards.length ? `<div class="grid">${cards.map(x => listTile(l, x)).join('')}</div>`
-      : `<p class="empty">${l.total ? 'Nenhuma carta aqui.' : RO() ? 'A lista está vazia.' : 'A lista está vazia: use + Adicionar para filtrar as cartas ou colar uma lista.'}</p>`}
+    ${l.warnings.length ? `<ul class="listwarn">${l.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`);
+  drawList(l);
+}
+function listFilters(l) {
+  const deck = l.kind === 'deck', g = G(l.game);
+  const opts = (items, all) => `<option value="">${all}</option>` + items.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
+  LV = { id: l.id, q: '', sort: 'value', show: RO() || l.total || l.rules.length ? 'in' : 'all', set: '', rarity: '', have: 'all', inks: [], text: '',
+         qty: g.deck_copies || 4, limit: 240, open: false, got: null, gone: new Set(), seq: 0, wait: null, sync: null, note: '', err: '' };
+  $('#list-filters').innerHTML = `<div class="filters listfilters">
+      <input type="search" id="lf-q" placeholder="Buscar nome, subtítulo ou texto da carta" aria-label="Buscar">
+      <select id="lf-sort" aria-label="Ordenar"><option value="value">Maior valor</option><option value="name">Nome</option><option value="number">Set e número</option></select>
+      ${RO() ? '' : `<div class="seg" role="group" aria-label="Que cartas mostrar">${[['in', 'Na lista'], ['all', 'Todas']].map(([k, label]) =>
+        `<button type="button" data-lshow="${k}" aria-pressed="${LV.show === k}">${label}</button>`).join('')}</div>`}
+      <button type="button" class="filtertoggle" id="lf-toggle" aria-expanded="false" aria-controls="lf-more" title="Mostrar os filtros">${FUNNEL}
+        <span class="sr">Filtros</span><span class="fcount" id="lf-count" hidden></span></button>
+      <div class="morefilters" id="lf-more" hidden>
+        <select id="lf-set" aria-label="Set">${opts(S.meta.sets.filter(x => x.game === l.game).slice().reverse().map(s => [s.code, `${shortCode(s.code)} · ${setTitle(s.code)}`]), 'Todos os sets')}</select>
+        <select id="lf-rarity" aria-label="Raridade">${opts(g.rarities.map(([k, label]) => [k, label]), 'Todas as raridades')}</select>
+        <select id="lf-have" aria-label="Tenho ou falta"><option value="all">Tenho e falta</option><option value="have">Só as que tenho</option><option value="missing">Só as que faltam</option></select>
+        ${deck && !RO() ? `<select id="lf-qty" aria-label="Cópias ao pôr">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === LV.qty ? 'selected' : ''}>${n} ${n === 1 ? 'cópia' : 'cópias'} ao pôr</option>`).join('')}</select>` : ''}
+        <div class="inkchips" id="lf-inks" role="group" aria-label="${esc(g.color_label)}">${g.colors.map(([k, label, color]) =>
+          `<button type="button" class="inkchip" data-lfink="${esc(k)}" aria-pressed="false" aria-label="${esc(label)}" title="${esc(label)}">${inkIcon(k, color, label)}</button>`).join('')}</div>
+        ${RO() ? '' : `<textarea id="lf-text" rows="3" aria-label="Lista colada" placeholder="Ou cole uma lista, uma carta por linha, como os sites de deck exportam:&#10;4 Jafar - Wicked Sorcerer"></textarea>`}
+      </div>
+    </div>`;
+  const again = () => { LV.limit = 240; LV.gone.clear(); LV.note = ''; loadBrowse(); };
+  const later = () => { LV.note = ''; clearTimeout(LV.wait); LV.wait = setTimeout(again, 300); };
+  $('#lf-q').oninput = e => { LV.q = e.target.value; later(); };
+  if ($('#lf-text')) $('#lf-text').oninput = e => { LV.text = e.target.value; later(); };
+  for (const [id, k] of [['#lf-sort', 'sort'], ['#lf-set', 'set'], ['#lf-rarity', 'rarity'], ['#lf-have', 'have'], ['#lf-qty', 'qty']])
+    if ($(id)) $(id).onchange = e => { LV[k] = k === 'qty' ? +e.target.value : e.target.value; again(); };
+  $('#lf-toggle').onclick = () => { LV.open = !LV.open; drawList(l); };
+  loadBrowse();
+}
+const listFilter = () => ({ q: LV.q.trim(), sets: LV.set ? [LV.set] : [], rarities: LV.rarity ? [LV.rarity] : [], inks: [...LV.inks] });
+const listFiltering = () => [LV.set, LV.rarity, LV.have !== 'all', LV.inks.length, LV.text.trim()].filter(Boolean).length;
+async function loadBrowse() {
+  const mine = ++LV.seq, id = LV.id, f = listFilter();
+  const p = new URLSearchParams({ show: LV.show, have: LV.have, sort: LV.sort, limit: LV.limit, qty: LV.qty });
+  for (const [k, v] of [['q', f.q], ['sets', f.sets.join()], ['rarities', f.rarities.join()], ['inks', f.inks.join()], ['text', LV.text.trim()]]) if (v) p.set(k, k === 'text' ? LV.text : v);
+  let r;
+  try { r = await api(`/api/lists/${id}/browse?${p}`); } catch (e) { if (LV?.id === id && mine === LV.seq) { LV.err = e.message; drawList(S.lists.lists.find(x => x.id === id)); } return; }
+  if (!LV || LV.id !== id || mine !== LV.seq) return;  // chegou a resposta de um filtro mais antigo
+  const prev = LV.got?.items || [];
+  if (LV.show === 'in' && LV.gone.size && prev.length) {  // a carta tirada agora continua à vista (apagada), para pôr de volta
+    const fresh = new Map(r.items.map(x => [x.card, x]));
+    const kept = prev.map(x => fresh.get(x.card) || (LV.gone.has(x.card) ? { ...x, member: null, have: 0 } : null)).filter(Boolean);
+    r.items = [...kept, ...r.items.filter(x => !prev.some(y => y.card === x.card))];
+    r.cards = { ...LV.got.cards, ...r.cards };
+  }
+  LV.got = r; LV.err = '';
+  const l = S.lists.lists.find(x => x.id === id);
+  if (l) drawList(l);
+}
+function browseTile(l, x, c) {
+  const inl = !!x.member, many = l.kind === 'deck' || x.qty > 1;
+  const pill = inl ? (many ? `${x.have}/${x.qty}` : x.have ? 'tenho' : x.own ? 'em outra lista' : 'falta') : x.own ? (x.own > 1 ? `tenho ${x.own}` : 'tenho') : '';
+  const ok = inl ? x.have >= x.qty : x.own > 0;
+  const state = inl ? 'Na lista' : 'Fora da lista';
+  return `<div class="ltile"><button type="button" class="tile${inl ? '' : ' off'}${l.foil_only ? ' foil' : ''}" data-lt="${esc(x.card)}"${RO() ? '' : ` aria-pressed="${inl}" title="${state}: toque para ${inl ? 'tirar' : 'pôr'}"`}>
+    <div class="art">${img(c)}</div>
+    <span class="lbadges">${RO() ? '' : `<span class="lmark${inl ? ' on' : ''}" aria-hidden="true">${inl ? '✓' : '+'}</span>`}${pill ? `<span class="lpill${ok ? ' have' : ''}">${pill}</span>` : ''}</span>
+    <span class="sr">${state}.</span>
+    <div class="meta"><div class="name">${esc(c.name)}</div>${c.version ? `<div class="ver">${esc(c.version)}</div>` : ''}
+      <div class="row"><span class="rar" style="--c:${rar(c.rarity, l.game).color}"><i></i>${esc(rar(c.rarity, l.game).label)}</span>
+      <span class="price num">${money(listPrice(l, c))}</span></div></div></button>
+    ${RO() ? '' : `<button type="button" class="tinfo" data-linfo="${esc(x.card)}" aria-label="Detalhes de ${esc(c.name)}" title="Detalhes">i</button>`}</div>`;
+}
+function drawList(l) {
+  if (!LV || LV.id !== l.id) return;
+  const n = listFiltering();
+  document.querySelectorAll('[data-lshow]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lshow === LV.show));
+  document.querySelectorAll('[data-lfink]').forEach(b => b.setAttribute('aria-pressed', LV.inks.includes(b.dataset.lfink)));
+  $('#lf-more').hidden = !LV.open;
+  $('#lf-toggle').setAttribute('aria-expanded', LV.open);
+  $('#lf-toggle').title = `${LV.open ? 'Esconder' : 'Mostrar'} os filtros${n ? ` (${n} valendo)` : ''}`;
+  $('#lf-count').hidden = !n; $('#lf-count').textContent = n;
+  const g = LV.got, deck = l.kind === 'deck';
+  const clear = n || LV.q.trim() ? ' · <button type="button" class="linkbtn" data-lclear>Limpar filtros</button>' : '';
+  const acts = RO() || !g ? '' : `<button type="button" class="btn ghost small" data-lbulk="remove" ${g.remove ? '' : 'disabled'}>Remover todas (${nint(g.remove)})</button>
+    <button type="button" class="btn small" data-lbulk="add" ${g.add ? '' : 'disabled'}>Adicionar todas (${nint(g.add)})</button>`;
+  const sum = !g ? (LV.err ? '' : 'Carregando as cartas…') : g.count
+    ? `<b>${nint(g.count)}</b> ${g.count === 1 ? 'carta' : 'cartas'}${LV.show === 'all' ? ` · <b>${nint(g.remove)}</b> na lista` : ''} · <b class="num">${money(g.usd)}</b>` : '';
+  const empty = !g ? '' : g.items.length ? '' : `<p class="empty">${n || LV.q.trim() ? 'Nenhuma carta com esses filtros.' : LV.show === 'in'
+    ? (RO() ? 'A lista está vazia.' : 'A lista está vazia. Toque em <b>Todas</b> para ver o catálogo e pôr as cartas, uma a uma ou todas as do filtro.') : 'Nenhuma carta no catálogo.'}</p>`;
+  const more = g && g.count > g.items.length && !LV.gone.size ? `<p class="center"><button type="button" class="btn ghost" data-lmore>Mostrar mais ${nint(Math.min(240, g.count - g.items.length))}</button></p>` : '';
+  patch($('#list-body'), `<div class="resultbar"><span id="lf-sum">${sum}${clear}</span>${acts ? `<span class="resultactions">${acts}</span>` : ''}</div>
+    ${LV.note ? `<p class="muted small listnote" role="status">${esc(LV.note)}</p>` : ''}
+    ${LV.err ? `<p class="error">${esc(LV.err)}</p>` : ''}
+    ${g?.unknown.length ? `<p class="warnbox"><b>Não reconheci ${g.unknown.length === 1 ? 'esta linha' : 'estas linhas'}:</b> ${g.unknown.map(esc).join(' · ')}.
+      Confira o nome (em inglês, com o subtítulo depois de " - ").</p>` : ''}
+    ${g?.items.length ? `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>` : empty}${more}
     <div class="listoffers">${offersHtml(l)}</div>`);
 }
-function openListCard(l, x) {  // o detalhe da carta da lista: a cópia que você tem, ou a carta do catálogo
-  const c = S.lists.cards[x.card];
-  const e = entries.find(y => y.card === x.card && (!l.foil_only || y.foil)) || entries.find(y => y.card === x.card)
-    || (l.kind === 'deck' && entries.find(y => sameName(y.c, c)));
-  openCard(e || { card: x.card, c: { ...c, game: l.game }, foil: !!l.foil_only, lang: null, qty: 0, copies: [], price: listPrice(l, c), value: 0 });
+async function toggleListCard(l, x) {  // tocar na carta: põe (com as cópias do deck) ou tira, e a carta muda na hora
+  const on = !x.member, target = x.member || x.card;
+  x.member = on ? x.card : null; x.have = on ? Math.min(x.own, x.qty) : 0;
+  LV.got.add += on ? -1 : 1; LV.got.remove += on ? 1 : -1;
+  if (on) LV.gone.delete(x.card); else LV.gone.add(x.card);
+  LV.note = '';
+  drawList(l);
+  try { await api(`/api/lists/${l.id}/cards/${encodeURIComponent(target)}`, json({ qty: on ? x.qty : 0 }, 'PUT')); }
+  catch (e) { LV.err = e.message; loadBrowse(); return; }
+  S.offers = null;
+  clearTimeout(LV.sync);  // vários toques seguidos: o topo e a reserva se atualizam uma vez só, no fim
+  LV.sync = setTimeout(async () => { await loadLists(); if (LV?.id === l.id) loadBrowse(); }, 700);
 }
-function listForm(l) {  // a lista nova (sem l) ou a edição do nome e da visibilidade; as cartas entram pelo montador
+async function listBulk(l, action, btn) {  // "Adicionar todas" ou "Remover todas": o que o filtro mostra
+  const g = LV.got, n = action === 'add' ? g.add : g.remove, deck = l.kind === 'deck';
+  const f = listFilter(), text = LV.text.trim() ? LV.text : null;
+  const follows = action === 'add' && l.live && !text && LV.have === 'all' && (f.q || f.sets.length || f.rarities.length || f.inks.length);
+  if (action === 'remove' && !confirm(`Tirar ${n} ${n === 1 ? 'carta' : 'cartas'} da lista “${l.name}”? Elas continuam na coleção.`)) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/lists/${l.id}/bulk`, json({ action, filter: f, text, show: LV.show, have: LV.have, qty: LV.qty }));
+    const what = deck && action === 'add' ? (r.n === 1 ? 'cópia' : 'cópias') : r.n === 1 ? 'carta' : 'cartas';
+    LV.note = action === 'add' ? `${r.n} ${what} ${r.n === 1 ? 'entrou' : 'entraram'} na lista${follows ? ', e as novas deste filtro vão entrar sozinhas' : ''}.`
+      : `${r.n} ${what} ${r.n === 1 ? 'saiu' : 'saíram'} da lista.`;
+    LV.gone.clear(); S.offers = null;
+    await loadLists();
+    loadBrowse();
+  } catch (e) { LV.err = e.message; btn.disabled = false; drawList(l); }
+}
+function openListCard(l, cardId, c) {  // o detalhe da carta da lista: a cópia que você tem, ou a carta do catálogo
+  const e = entries.find(y => y.card === cardId && (!l.foil_only || y.foil)) || entries.find(y => y.card === cardId)
+    || (l.kind === 'deck' && entries.find(y => sameName(y.c, c)));
+  openCard(e || { card: cardId, c: { ...c, game: l.game }, foil: !!l.foil_only, lang: null, qty: 0, copies: [], price: listPrice(l, c), value: 0 });
+}
+// a lista nova (sem l) ou a edição: o nome, se é viva ou fechada, se as cópias são só dela e quem vê
+const LIST_LIVE = { fechada: 'As cartas entram quando você põe (uma a uma, ou todas as do filtro) e ficam.',
+  viva: '“Adicionar todas” passa a seguir o filtro: uma carta nova do catálogo que cai nele entra sozinha.' };
+const LIST_SHARE = { compartilhada: 'A mesma cópia completa esta lista e as outras compartilhadas.',
+  exclusiva: 'A cópia que completa esta lista não conta em nenhuma outra. Entre as exclusivas, a de cima na aba Listas pega primeiro.' };
+function listForm(l) {
+  const seg = (name, label, items, on) => `<div class="formgroup" data-lgroup="${name}"><span class="fieldlabel">${label}</span>
+    <div class="seg" role="group" aria-label="${label}">${items.map(([k, t]) => `<button type="button" data-lopt="${name}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>
+    <p class="muted small" data-lnote="${name}"></p></div>`;
+  const st = { kind: l?.kind || 'colecao', live: l?.live ? 'viva' : 'fechada', share: (l ? l.exclusive : false) ? 'exclusiva' : 'compartilhada', shareSet: !!l };
   $('#dlgbody').innerHTML = `<form class="editcard" id="list-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>${l ? 'Editar lista' : 'Nova lista'}</h2>
       <label class="field">Nome<input id="list-name" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Todas as épicas, Deck do Jafar"></label>
-      ${l ? '' : `<div class="seg" role="group" aria-label="Tipo de lista"><button type="button" data-lkind="colecao" aria-pressed="true">Coleção</button><button type="button" data-lkind="deck" aria-pressed="false">Deck</button></div>
-        <p class="muted" id="list-kind-note"></p>`}
-      <label class="toggle" id="list-foil-row" ${l?.kind === 'deck' ? 'hidden' : ''}><input type="checkbox" id="list-foil" ${l?.foil_only ? 'checked' : ''}><span>Só cópias ${esc(G().foil_label.toLowerCase())} completam</span></label>
+      ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
+      ${seg('live', 'Cartas novas', [['fechada', 'Fechada'], ['viva', 'Viva']], st.live)}
+      ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
+      <label class="toggle" id="list-foil-row"><input type="checkbox" id="list-foil" ${l?.foil_only ? 'checked' : ''}><span>Só cópias ${esc(G().foil_label.toLowerCase())} completam</span></label>
       <label class="toggle"><input type="checkbox" id="list-public" ${l && !l.public ? '' : 'checked'}><span>Quem vê a sua coleção vê esta lista e o que falta nela</span></label>
-      <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar e adicionar as cartas'}</button>
+      <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button>
         ${l ? '<span class="spacer"></span><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button>' : ''}</div>
       <p class="error" id="list-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
-  let kind = l?.kind || 'colecao';
-  const note = () => { if ($('#list-kind-note')) $('#list-kind-note').textContent = kind === 'deck'
-    ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com as cópias de cada.'
-    : 'Uma de cada carta, a exata (o set e o número). Os filtros podem seguir o catálogo: um set novo entra sozinho.'; };
-  note();
+  const sync = () => {  // o deck é sempre fechado, nasce exclusivo e vale qualquer acabamento
+    if (!st.shareSet) st.share = st.kind === 'deck' ? 'exclusiva' : 'compartilhada';
+    if (st.kind === 'deck') st.live = 'fechada';
+    document.querySelectorAll('[data-lopt]').forEach(b => b.setAttribute('aria-pressed', st[b.dataset.lopt] === b.dataset.v));
+    $('[data-lgroup="live"]').hidden = st.kind === 'deck';
+    $('#list-foil-row').hidden = st.kind === 'deck';
+    const kindNote = $('[data-lnote="kind"]');
+    if (kindNote) kindNote.textContent = st.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com as cópias de cada.'
+      : 'Uma de cada carta, a exata (o set e o número).';
+    $('[data-lnote="live"]').textContent = LIST_LIVE[st.live] + (l?.live && st.live === 'fechada' ? ' As cartas de agora ficam, e os filtros param de ser seguidos.' : '');
+    $('[data-lnote="share"]').textContent = LIST_SHARE[st.share];
+  };
+  sync();
   if (l) $('#list-del').onclick = async () => {
     if (!confirm(`Excluir a lista “${l.name}”? As cartas continuam na coleção; só a lista e a reserva delas saem.`)) return;
     try { await api(`/api/lists/${l.id}`, { method: 'DELETE' }); } catch (e) { $('#list-error').textContent = e.message; $('#list-error').hidden = false; return; }
@@ -3834,150 +3998,55 @@ function listForm(l) {  // a lista nova (sem l) ou a edição do nome e da visib
     await loadLists();
   };
   $('#dlgbody').onclick = ev => {
-    const b = ev.target.closest('[data-lkind]');
+    const b = ev.target.closest('[data-lopt]');
     if (!b) return;
-    kind = b.dataset.lkind;
-    document.querySelectorAll('[data-lkind]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    $('#list-foil-row').hidden = kind !== 'colecao';
-    note();
+    st[b.dataset.lopt] = b.dataset.v;
+    if (b.dataset.lopt === 'share') st.shareSet = true;
+    sync();
   };
   $('#list-form').onsubmit = async ev => {
     ev.preventDefault();
     $('#list-save').disabled = true;
-    const body = { name: $('#list-name').value, public: $('#list-public').checked, ...(kind === 'colecao' ? { foil_only: $('#list-foil').checked } : {}) };
+    const body = { name: $('#list-name').value, public: $('#list-public').checked, exclusive: st.share === 'exclusiva',
+      ...(st.kind === 'colecao' ? { foil_only: $('#list-foil').checked, live: st.live === 'viva' } : {}) };
     try {
-      if (l) { await api(`/api/lists/${l.id}`, json(body, 'PATCH')); $('#dlg').close(); await loadLists(); return; }
-      const made = await api('/api/lists', json({ ...body, game: S.game, kind }));
-      addingNext = made.id;  // a lista nova abre já no montador
+      if (l) { await api(`/api/lists/${l.id}`, json(body, 'PATCH')); $('#dlg').close(); S.offers = null; await loadLists(); if (LV?.id === l.id) loadBrowse(); return; }
+      const made = await api('/api/lists', json({ ...body, game: S.game, kind: st.kind }));
       $('#dlg').close();
-      location.hash = `#/colecao/listas/${made.id}?jogo=${S.game}`;
+      location.hash = `#/colecao/listas/${made.id}?jogo=${S.game}`;  // a lista nova abre no catálogo inteiro ("Todas")
     } catch (e) { $('#list-error').textContent = e.message; $('#list-error').hidden = false; $('#list-save').disabled = false; }
   };
   $('#list-name').focus();
 }
-// o montador, na própria página da lista, com a cara dos filtros da coleção: o texto (nome, subtítulo ou texto da
-// carta), a raridade, o set e as cores mostram a prévia do bloco na grade, e "Adicionar" põe o bloco inteiro; tocar
-// numa carta da prévia a deixa de fora. Bloco atrás de bloco: as icônicas, depois as épicas esmeralda, depois as
-// cartas com "Mickey". "Colar lista" é o mesmo montador para a lista em texto.
-function listBuilder(l) {
-  const deck = l.kind === 'deck', g = G(l.game);
-  const opts = (items, all) => `<option value="">${all}</option>` + items.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
-  B = { id: l.id, mode: 'filtro', got: null, out: new Set(), inks: [], seq: 0, wait: null };
-  const box = $('#list-builder');
-  box.innerHTML = `<div class="filters listfilters">
-      <input type="search" id="b-q" placeholder="Nome, subtítulo ou texto da carta" aria-label="Texto">
-      <select id="b-rarity" aria-label="Raridade">${opts(g.rarities.map(([k, label]) => [k, label]), 'Todas as raridades')}</select>
-      <select id="b-set" aria-label="Set">${opts(S.meta.sets.filter(x => x.game === l.game).slice().reverse().map(s => [s.code, `${shortCode(s.code)} · ${setTitle(s.code)}`]), 'Todos os sets')}</select>
-      ${deck ? `<select id="b-qty" aria-label="Cópias de cada carta">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === 4 ? 'selected' : ''}>${n} ${n === 1 ? 'cópia' : 'cópias'} de cada</option>`).join('')}</select>` : ''}
-      <div class="inkchips" id="b-inks" role="group" aria-label="${esc(g.color_label)}">${g.colors.map(([k, label, color]) =>
-        `<button type="button" class="inkchip" data-bink="${esc(k)}" aria-pressed="false" aria-label="${esc(label)}" title="${esc(label)}">${inkIcon(k, color, label)}</button>`).join('')}</div>
-      <textarea id="b-text" rows="5" hidden aria-label="Lista colada" placeholder="Uma carta por linha, como os sites de deck exportam:&#10;4 Jafar - Wicked Sorcerer&#10;2 Mickey Mouse - Brave Little Tailor"></textarea>
-    </div>
-    <div class="resultbar"><span id="b-sum">Escolha um filtro ou digite um nome para ver as cartas.</span><span class="resultactions">
-      ${deck ? '' : '<label class="toggle" id="b-follow-row"><input type="checkbox" id="b-follow" checked><span>As novas deste filtro entram sozinhas</span></label>'}
-      <button class="btn small" id="b-add" disabled>Adicionar</button></span></div>
-    <p class="muted small" id="b-status" role="status"></p>
-    <p class="error" id="b-error" hidden></p>
-    <div id="b-preview"></div>`;
-  const filter = () => ({ q: $('#b-q').value.trim(), rarities: $('#b-rarity').value ? [$('#b-rarity').value] : [],
-    inks: [...B.inks], sets: $('#b-set').value ? [$('#b-set').value] : [] });
-  const empty = f => !f.q && !f.rarities.length && !f.inks.length && !f.sets.length;
-  const chosen = () => (B.got?.items || []).filter(x => !B.out.has(x.card));
-  const key = f => JSON.stringify(Object.fromEntries(Object.entries(f).filter(([, v]) => v?.length).map(([k, v]) => [k, Array.isArray(v) ? [...v].sort() : v]).sort()));
-  const followed = () => (S.lists.lists.find(x => x.id === l.id)?.rules || []).some(r => key(r) === key(filter()));
-  const draw = () => {
-    const filtro = B.mode === 'filtro', follow = filtro && !deck && $('#b-follow')?.checked;
-    for (const id of ['#b-q', '#b-rarity', '#b-set', '#b-qty', '#b-inks']) if ($(id)) $(id).hidden = !filtro;
-    $('#b-text').hidden = filtro;
-    if ($('#b-follow-row')) $('#b-follow-row').hidden = !filtro;
-    box.querySelectorAll('[data-bink]').forEach(b => b.setAttribute('aria-pressed', B.inks.includes(b.dataset.bink)));
-    const got = B.got;
-    if (!got) {
-      $('#b-add').disabled = true; $('#b-add').textContent = 'Adicionar';
-      $('#b-sum').textContent = filtro ? 'Escolha um filtro ou digite um nome para ver as cartas.' : 'Cole a lista para ver as cartas.';
-      patch($('#b-preview'), '');
-      return;
-    }
-    const items = chosen(), fresh = items.filter(x => !x.in_list), shown = got.items.slice(0, 120);
-    const n = deck ? items.reduce((t, x) => t + x.qty, 0) : fresh.length;
-    const already = follow && followed() && !fresh.length;
-    $('#b-add').disabled = !items.length || already || (!deck && !fresh.length && !follow);
-    $('#b-add').textContent = !items.length ? 'Adicionar' : already ? 'A lista já segue este filtro' : !deck && !fresh.length && !follow ? 'Já estão todas na lista'
-      : deck ? `Adicionar ${n} ${n === 1 ? 'cópia' : 'cópias'}` : follow ? `Seguir o filtro (${fresh.length} ${fresh.length === 1 ? 'nova' : 'novas'})` : `Adicionar ${n} ${n === 1 ? 'carta' : 'cartas'}`;
-    patch($('#b-sum'), got.items.length ? `<b>${got.count}</b> ${got.count === 1 ? 'carta' : 'cartas'} · <b class="num">${money(got.usd)}</b>${got.count - got.new
-      ? ` · ${got.count - got.new} já ${got.count - got.new === 1 ? 'está' : 'estão'} na lista` : ''}${B.out.size ? ` · ${B.out.size} de fora` : ''}`
-      : filtro ? 'Nenhuma carta com esse filtro.' : got.unknown.length ? 'Nenhuma linha reconhecida.' : 'Cole a lista para ver as cartas.');
-    patch($('#b-preview'), `${got.unknown.length ? `<p class="warnbox"><b>Não reconheci ${got.unknown.length === 1 ? 'esta linha' : 'estas linhas'}:</b> ${got.unknown.map(esc).join(' · ')}.
-        Confira o nome (em inglês, com o subtítulo depois de " - ").</p>` : ''}
-      ${shown.length ? `<p class="muted small btip">Toque numa carta para deixá-la de fora deste bloco.</p>
-        <div class="grid bgrid">${shown.map(x => { const c = got.cards[x.card], off = B.out.has(x.card); return `<button type="button" class="tile${off ? ' out' : ''}${x.in_list ? ' inlist' : ''}" data-bx="${esc(x.card)}"
-          aria-pressed="${!off}" title="${off ? 'De fora: toque para pôr de volta' : 'Toque para deixar de fora'}">
-          <div class="art">${img(c)}</div>${x.qty > 1 ? `<span class="qty">×${x.qty}</span>` : ''}${x.in_list ? '<span class="inbadge">✓ na lista</span>' : ''}
-          <div class="meta"><div class="name">${esc(c.name)}</div>${c.version ? `<div class="ver">${esc(c.version)}</div>` : ''}
-            <div class="row"><span class="rar" style="--c:${rar(c.rarity, l.game).color}"><i></i>${esc(rar(c.rarity, l.game).label)}</span>
-            <span class="price num">${money(listPrice(l, c))}</span></div></div></button>`; }).join('')}</div>
-        ${got.count > shown.length ? `<p class="muted small">E mais ${got.count - shown.length} cartas, que entram junto.</p>` : ''}` : ''}`);
-  };
-  const load = async () => {
-    const mine = ++B.seq, f = filter(), text = $('#b-text').value;
-    if (B.mode === 'filtro' ? empty(f) : !text.trim()) { B.got = null; B.out.clear(); draw(); return; }
-    try {
-      const r = await api(`/api/lists/${l.id}/preview`, json(B.mode === 'filtro' ? { filter: f, qty: +($('#b-qty')?.value || 1) } : { text }));
-      if (mine !== B.seq || !B || B.id !== l.id) return;  // chegou a prévia de um filtro mais antigo
-      B.got = r; B.out = new Set([...B.out].filter(id => r.items.some(x => x.card === id)));
-      $('#b-error').hidden = true;
-      draw();
-    } catch (e) { $('#b-error').textContent = e.message; $('#b-error').hidden = false; }
-  };
-  B.load = load; B.draw = draw;
-  const fresh = () => { $('#b-status').textContent = ''; };  // o aviso do bloco anterior sai quando o filtro muda
-  const later = () => { fresh(); clearTimeout(B.wait); B.wait = setTimeout(load, 300); };
-  $('#b-q').oninput = later; $('#b-text').oninput = later;
-  for (const id of ['#b-rarity', '#b-set', '#b-qty']) if ($(id)) $(id).onchange = () => { fresh(); B.out.clear(); load(); };
-  if ($('#b-follow')) $('#b-follow').onchange = draw;
-  box.onclick = ev => {
-    const ink = ev.target.closest('[data-bink]'), t = ev.target.closest('[data-bx]');
-    if (ink) { fresh(); const k = ink.dataset.bink; B.inks = B.inks.includes(k) ? B.inks.filter(x => x !== k) : [...B.inks, k]; B.out.clear(); draw(); load(); }
-    if (t) { const id = t.dataset.bx; if (B.out.has(id)) B.out.delete(id); else B.out.add(id); draw(); }
-  };
-  $('#b-add').onclick = async () => {
-    $('#b-add').disabled = true; $('#b-error').hidden = true;
-    const follow = B.mode === 'filtro' && !deck && $('#b-follow')?.checked;
-    const items = chosen().filter(x => deck || !x.in_list);
-    try {
-      const done = follow ? await api(`/api/lists/${l.id}/follow`, json({ filter: filter(), exclude: [...B.out] }))
-        : await api(`/api/lists/${l.id}/add`, json({ cards: items.map(x => ({ card: x.card, qty: x.qty })) }));
-      $('#b-status').textContent = `${done.added ? `${done.added} ${deck ? (done.added === 1 ? 'cópia entrou' : 'cópias entraram') : done.added === 1 ? 'carta entrou' : 'cartas entraram'} na lista`
-        : 'Nada novo entrou'}${follow ? ', e as novas deste filtro vão entrar sozinhas' : ''}. Mude o filtro para o próximo bloco, ou toque em Concluir.`;
-      B.out.clear(); S.offers = null;
-      await loadLists();
-      load();
-    } catch (e) { $('#b-error').textContent = e.message; $('#b-error').hidden = false; $('#b-add').disabled = false; }
-  };
-  draw();
-  $('#b-q').focus();
-}
 $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
-  const b = ev.target.closest('[data-list-new], [data-list-edit], [data-list-show], [data-list-copy], [data-list-add], [data-list-done], [data-bmode], [data-list-card], [data-offer], [data-unfollow]');
+  const b = ev.target.closest('[data-list-new], [data-list-edit], [data-list-copy], [data-lt], [data-linfo], [data-lshow], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer], [data-unfollow]');
   if (!b) return;
   if (b.dataset.listNew !== undefined) { listForm(); return; }
   if (!l) return;
-  if (b.dataset.listShow) { listShow = b.dataset.listShow; store.set('listshow', listShow); renderList(); return; }
-  if (b.dataset.listCard) { openListCard(l, l.cards.find(x => x.card === b.dataset.listCard)); return; }
+  if (b.dataset.lt || b.dataset.linfo) {
+    const x = LV?.got?.items.find(y => y.card === (b.dataset.lt || b.dataset.linfo));
+    if (!x) return;
+    if (RO() || b.dataset.linfo) openListCard(l, x.card, LV.got.cards[x.card]);
+    else toggleListCard(l, x);
+    return;
+  }
+  if (b.dataset.lshow) { LV.show = b.dataset.lshow; LV.limit = 240; LV.gone.clear(); LV.note = ''; LV.got = null; drawList(l); loadBrowse(); return; }
+  if (b.dataset.lfink) { const k = b.dataset.lfink; LV.inks = LV.inks.includes(k) ? LV.inks.filter(x => x !== k) : [...LV.inks, k]; LV.limit = 240; LV.gone.clear(); LV.note = ''; drawList(l); loadBrowse(); return; }
+  if (b.dataset.lbulk) { listBulk(l, b.dataset.lbulk, b); return; }
+  if (b.dataset.lmore !== undefined) { LV.limit += 240; loadBrowse(); return; }
+  if (b.dataset.lclear !== undefined) {  // a ordem e o "Na lista / Todas" não são filtros: ficam
+    Object.assign(LV, { q: '', set: '', rarity: '', have: 'all', inks: [], text: '', limit: 240, note: '' }); LV.gone.clear();
+    for (const id of ['#lf-q', '#lf-set', '#lf-rarity', '#lf-text']) if ($(id)) $(id).value = '';
+    $('#lf-have').value = 'all';
+    drawList(l); loadBrowse();
+    return;
+  }
   if (b.dataset.listEdit !== undefined) { listForm(l); return; }
   if (b.dataset.unfollow) {
     const r = l.rules[+b.dataset.unfollow];
     if (!confirm(`Deixar de seguir “${filterText(r)}”? As cartas que só esse filtro punha saem da lista.`)) return;
-    try { await api(`/api/lists/${l.id}/rules/${b.dataset.unfollow}`, { method: 'DELETE' }); S.offers = null; await loadLists(); } catch (e) { alert(e.message); }
-    return;
-  }
-  if (b.dataset.listAdd !== undefined) { listAdding = true; B = null; renderList(); return; }
-  if (b.dataset.listDone !== undefined) { listAdding = false; B = null; renderList(); return; }
-  if (b.dataset.bmode && B) {  // Filtrar ou Colar lista
-    B.mode = b.dataset.bmode; B.got = null; B.out.clear(); $('#b-status').textContent = '';
-    renderList(); B.draw(); B.load();
-    (B.mode === 'filtro' ? $('#b-q') : $('#b-text')).focus();
+    try { await api(`/api/lists/${l.id}/rules/${b.dataset.unfollow}`, { method: 'DELETE' }); S.offers = null; await loadLists(); loadBrowse(); } catch (e) { alert(e.message); }
     return;
   }
   if (b.dataset.listCopy !== undefined) {  // "4 Jafar - Wicked Sorcerer", como os sites de deck leem
@@ -3997,17 +4066,19 @@ $('#col-listas').addEventListener('click', async ev => {
     } catch (e) { alert(e.message); b.disabled = false; }
   }
 });
-function listsSection(e) {  // no detalhe da carta: em que listas ela está, e pôr ou tirar
-  if (RO() || !S.lists) return '';
-  const ls = S.lists.lists, inside = ls.map(l => ({ l, m: listMember(l, e.card, e.c) })).filter(x => x.m);
-  const others = ls.filter(l => !inside.some(x => x.l === l));
-  const add = others.length ? `<select class="listpick" data-list-join aria-label="Adicionar a uma lista"><option value="">+ Adicionar a uma lista</option>
-    ${others.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>` : '';
-  if (!inside.length && !add) return '';
-  return kvHead('Listas', add) + (inside.length ? `<dl class="kv">${inside.map(({ l, m }) => kv(`<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>`,
-    `${l.kind === 'deck' ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}" data-n="${m.qty - 1}" aria-label="Uma cópia a menos">−</button>
+function listsSection(e) {  // no detalhe da carta: as suas listas, cada uma com a chave de pôr ou tirar a carta (também na coleção de outra pessoa)
+  if (!S.me?.user || !S.myLists) return '';
+  const ls = S.myLists.lists;
+  if (!ls.length) return RO() ? '' : kvHead('Listas', `<a class="linkbtn" href="#/colecao/listas?jogo=${S.game}" data-close>+ Nova lista</a>`)
+    + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr a carta nela.</p>';
+  return kvHead(RO() ? 'Nas suas listas' : 'Listas') + `<dl class="kv listkv">${ls.map(l => {
+    const m = listMember(l, e.card, e.c, S.myLists.cards);
+    const name = RO() ? esc(l.name) : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>`;
+    const state = !m ? '' : l.kind === 'deck' ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}" data-n="${m.qty - 1}" aria-label="Uma cópia a menos">−</button>
       <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}" data-n="${m.qty + 1}" aria-label="Uma cópia a mais">+</button></span>`
-      : `<span class="muted">${m.have ? 'tem' : 'falta'}</span> <button type="button" class="linkbtn" data-list-qty="${l.id}" data-card="${esc(m.card)}" data-n="0">Tirar</button>`}`)).join('')}</dl>` : '');
+      : `<span class="muted">${m.have ? 'tem' : 'falta'}</span>`;
+    return kv(name, `${state}<input type="checkbox" role="switch" class="switch" data-list-toggle="${l.id}" data-card="${esc(m ? m.card : e.card)}" ${m ? 'checked' : ''} aria-label="Na lista ${esc(l.name)}">`);
+  }).join('')}</dl>`;
 }
 function copyLock(x) {  // a reserva da cópia, no detalhe da carta: as listas que ela completa, ou liberada para troca
   if (x.lists?.length) {
