@@ -415,7 +415,11 @@ table.list { width: 100%; border-collapse: collapse; background: var(--panel); b
 /* diálogo */
 dialog.dlg {
   border: 1px solid var(--line); border-radius: 18px; padding: 0; background: var(--panel); color: var(--text);
-  width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-shadow: var(--shadow);
+  width: min(860px, calc(100vw - 32px)); box-shadow: var(--shadow);
+  /* 24 px de folga em cima e embaixo. dvh e não vh: no celular, 100vh é a tela sem a barra do navegador, e o diálogo
+     encostava nas bordas quando a barra aparecia */
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .dlg .body { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 22px; padding: 22px; }

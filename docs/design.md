@@ -174,6 +174,9 @@ mesmo em todos os gráficos:
   receita em `docs/qa.md`).
 - **O que a captura sem tela não mostra:** o destaque de toque do celular e o `hover`. Peça ao dono para conferir
   no aparelho e diga isso na resposta.
+- **`vh` no celular:** `100vh` é a altura da tela com a barra do navegador escondida. Com a barra à vista, o diálogo
+  (`max-height: calc(100vh - 32px)`) passava da área visível e encostava em cima e embaixo. Para altura da tela use
+  `dvh`, com o `vh` antes como reserva, e deixe 24 px de folga (mais a área segura).
 - **Classe genérica num componente novo:** `.empty` já é o estado vazio da página (com padding), e um
   `.runfan.empty` esticou a linha inteira. Dê nomes próprios (`.runfan.blank`) e procure a classe no CSS antes.
 - **A cópia não tem as fotos das pipelines:** para ver as miniaturas, ligue a pasta do dono só para ler
