@@ -187,16 +187,18 @@ function renderCurrency() {
 $('#currency').onclick = e => {
   const b = e.target.closest('[data-cur]'); if (b) setCurrency(b.dataset.cur);
 };
+// uma linha de grupo nos ajustes: o rótulo à esquerda e o valor ou o controle à direita (como os Ajustes do iPhone)
+const setRow = (k, v, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><span class="k">${k}</span><span class="v">${v}</span></div>`;
+const setNote = text => `<p class="kvnote">${text}</p>`;
 function prefsSection() {  // a moeda e o tema, no menu da foto: valem neste aparelho
   const curs = Object.keys(S.meta.rates), theme = store.get('theme', null);
-  const curName = { USD: 'US$ (dólar)', BRL: 'R$ (real)' };
-  return `<section><h3>Preferências</h3>
-    ${curs.length > 1 ? `<div class="prefrow"><span><b>Moeda</b><small class="muted">os valores, pela cotação do dia</small></span>
-      <span class="seg" role="group" aria-label="Moeda">${curs.map(c => `<button type="button" data-pref-cur="${c}" aria-pressed="${c === S.cur}">${curName[c] || sym(c)}</button>`).join('')}</span></div>` : ''}
-    <div class="prefrow"><span><b>Tema</b><small class="muted">automático segue o do aparelho</small></span>
-      <span class="seg" role="group" aria-label="Tema">${[[null, 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, label]) =>
-        `<button type="button" data-pref-theme="${k || ''}" aria-pressed="${(theme || '') === (k || '')}">${label}</button>`).join('')}</span></div>
-  </section>`;
+  const curName = { USD: 'US$', BRL: 'R$' };
+  return `<section class="prefs">${kvHead('Preferências')}<div class="kv">
+    ${curs.length > 1 ? setRow('Moeda', `<span class="seg" role="group" aria-label="Moeda">${curs.map(c =>
+      `<button type="button" data-pref-cur="${c}" aria-pressed="${c === S.cur}">${curName[c] || sym(c)}</button>`).join('')}</span>`) : ''}
+    ${setRow('Tema', `<span class="seg" role="group" aria-label="Tema">${[[null, 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, label]) =>
+      `<button type="button" data-pref-theme="${k || ''}" aria-pressed="${(theme || '') === (k || '')}">${label}</button>`).join('')}</span>`)}
+  </div>${setNote('Valem neste aparelho. Os valores em real usam a cotação do dia; o tema automático segue o do aparelho.')}</section>`;
 }
 document.addEventListener('click', ev => {  // as escolhas do menu da foto
   const cur = ev.target.closest('[data-pref-cur]'), theme = ev.target.closest('[data-pref-theme]');
@@ -3355,54 +3357,59 @@ function showPrivate(prof, who) {
 }
 function renderShares() {  // o e-mail que você digitou, ou a conta com quem negocia (dela, só o nome e o endereço)
   const mine = S.me.my_shares;
-  patch($('#share-list'), mine.length ? mine.map(x => x.user ? `<li><span class="shareuser">${avatar(x.user, 'small')}<span><b>${esc(userName(x.user))}</b>
-      <small class="muted">@${esc(x.user.handle)} · pela negociação</small></span></span>
-    <button class="linkbtn" data-unshare-user="${x.user.id}" aria-label="Parar de compartilhar com @${esc(x.user.handle)}">Remover</button></li>`
-    : `<li><span>${esc(x.email)}</span>
-    <button class="linkbtn" data-unshare="${esc(x.email)}" aria-label="Parar de compartilhar com ${esc(x.email)}">Remover</button></li>`).join('')
-    : '<li class="muted">Você ainda não compartilhou com ninguém.</li>');
+  patch($('#share-list'), mine.length ? mine.map(x => x.user
+    ? setRow(`<span class="shareuser">${avatar(x.user, 'small')}<span><b>${esc(userName(x.user))}</b><small class="muted">@${esc(x.user.handle)} · pela negociação</small></span></span>`,
+      `<button class="linkbtn" data-unshare-user="${x.user.id}" aria-label="Parar de compartilhar com @${esc(x.user.handle)}">Remover</button>`)
+    : setRow(`<span class="shareemail">${esc(x.email)}</span>`,
+      `<button class="linkbtn" data-unshare="${esc(x.email)}" aria-label="Parar de compartilhar com ${esc(x.email)}">Remover</button>`)).join('')
+    : setRow('<span class="muted">Ninguém ainda</span>', ''));
 }
+// o plano no menu da foto: a cota pode ainda não ter chegado (a Coleção não pede), então chega depois e preenche
+const planRow = () => S.me.admin ? setRow('Plano', 'Administrador') : S.quota ? setRow('Plano', esc(S.quota.name)) : '';
+const planNote = () => S.me.admin ? 'Administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines.' : esc(planText());
 function openAccount() {
+  // os ajustes da conta em grupos, como os Ajustes do iPhone: quem você é, o seu perfil e quem vê, as preferências deste
+  // aparelho e a conta. Cada ação fica no grupo dela (docs/design.md, "Ajustes da conta")
   const u = S.me.user, others = S.me.shared_with_me;
   $('#dlgbody').innerHTML = `<div class="editcard account">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <div class="accthead"><button type="button" class="photobtn" id="photo-pick" aria-label="Trocar a foto do perfil"
+    <div class="acctop"><button type="button" class="photobtn" id="photo-pick" aria-label="Trocar a foto do perfil"
         title="Trocar a foto">${avatar(u, 'big')}<span class="photobadge" aria-hidden="true">${CAMERA}</span></button>
-      <div><b>${esc(userName(u))}</b>${u.name ? `<span class="muted">${esc(u.email)}</span>` : ''}
-      ${S.me.admin ? '<span class="muted small">administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines</span>'
-        : `<span class="muted small">${esc(planText())}</span>`}
+      <b>${esc(userName(u))}</b>${u.name ? `<span class="muted">${esc(u.email)}</span>` : ''}
       <span class="photoactions"><button type="button" class="linkbtn" id="photo-pick2">Trocar a foto</button>${u.photo
-        ? '<button type="button" class="linkbtn" id="photo-google">Voltar à foto do Google</button>' : ''}</span></div>
+        ? '<button type="button" class="linkbtn" id="photo-google">Voltar à foto do Google</button>' : ''}</span>
       <input type="file" id="photo-file" accept="image/*" hidden></div>
-    <section><h3>Meu perfil</h3>
-      <div class="profileurl"><a href="/@${esc(u.handle)}" id="profile-link" target="_blank" rel="noopener">${esc(profileUrl(u.handle))}</a>
-        <button type="button" class="btn ghost small" id="profile-copy">Copiar</button>
-        <button type="button" class="linkbtn" id="profile-edit">Mudar o endereço</button></div>
-      <form class="shareform" id="handle-form" hidden><span class="handleat">@</span><input id="handle-input" value="${esc(u.handle)}"
-          autocomplete="off" spellcheck="false" aria-label="Endereço do perfil"><button class="btn small">Salvar</button></form>
-      <label class="switchrow"><span><b>Perfil público</b><small id="public-label"></small></span>
-        <input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}></label>
-      <p class="error" id="profile-error" hidden></p></section>
-    ${prefsSection()}
-    ${S.me.admin ? '<section class="adminlink"><h3>Administração</h3><a class="btn ghost" href="#/admin" data-close>Abrir o painel Admin e os sets</a></section>' : ''}
-    ${others.length ? `<section><h3>Compartilhados com você</h3><div class="viewlist">
-      ${others.map(o => `<a class="viewitem" href="/@${esc(o.handle)}">${avatar(o, 'small')}
-        <span><b>${esc(userName(o))}</b><small class="muted">@${esc(o.handle)} · só visualização</small></span></a>`).join('')}
+    <section>${kvHead('Perfil', '<button type="button" class="linkbtn" id="profile-copy">Copiar o link</button>')}<div class="kv">
+      ${setRow('Endereço', `<a href="/@${esc(u.handle)}" id="profile-link" target="_blank" rel="noopener" title="${esc(profileUrl(u.handle))}">@${esc(u.handle)}</a>
+        <button type="button" class="linkbtn" id="profile-edit">Mudar</button>`)}
+      <form class="kvform" id="handle-form" hidden><span class="handleat">@</span><input id="handle-input" value="${esc(u.handle)}"
+          autocomplete="off" spellcheck="false" aria-label="Endereço do perfil"><button class="btn ghost small">Salvar</button></form>
+      ${setRow('<label for="profile-public">Perfil público</label>', `<input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}>`)}
+    </div><p class="kvnote" id="public-label"></p><p class="error" id="profile-error" hidden></p></section>
+    <section>${kvHead('Quem mais vê')}<div class="kv"><div class="rows" id="share-list"></div>
+      <form class="kvform" id="share-form"><input type="email" id="share-email" placeholder="e-mail do Google"
+          autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn ghost small" id="share-add">Compartilhar</button></form></div>
+      ${setNote('Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê a sua coleção, os lacrados, as pipelines e as estatísticas, sem poder mudar nada.')}
+      <p class="error" id="share-error" hidden></p></section>
+    ${others.length ? `<section>${kvHead('Compartilhados com você')}<div class="kv">
+      ${others.map(o => `<div><a class="viewitem" href="/@${esc(o.handle)}">${avatar(o, 'small')}
+        <span><b>${esc(userName(o))}</b><small class="muted">@${esc(o.handle)} · só visualização</small></span><span class="chev" aria-hidden="true">›</span></a></div>`).join('')}
     </div></section>` : ''}
-    <section><h3>Compartilhar com um e-mail</h3>
-      <p class="muted">Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê as suas pipelines,
-        a coleção, os lacrados e as estatísticas pelo seu endereço, sem poder mudar nada.</p>
-      <form class="shareform" id="share-form"><input type="email" id="share-email" placeholder="e-mail da conta do Google"
-          autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn small" id="share-add">Compartilhar</button></form>
-      <p class="error" id="share-error" hidden></p>
-      <ul class="sharelist" id="share-list"></ul></section>
-    ${S.me.admin ? '' : `<section><h3>Excluir a conta</h3>
-      <p class="muted">Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os lacrados, os logos, os
-        compartilhamentos e o acesso ao YouTube e ao Instagram.</p>
-      <button type="button" class="btn danger small" id="account-delete">Excluir minha conta</button></section>`}
-    <div class="actions"><button class="btn ghost" type="button" id="logout">Sair</button></div>
+    ${prefsSection()}
+    <section>${kvHead('Conta')}<div class="kv">
+      <div class="rows" id="acct-plan">${planRow()}</div>
+      ${S.me.admin ? setRow('Painel', '<a href="#/admin" data-close>Admin e sets ›</a>', 'adminlink') : ''}
+      <div><button type="button" class="linkbtn" id="logout">Sair</button></div>
+    </div><p class="kvnote" id="acct-plan-note">${planNote()}</p></section>
+    ${S.me.admin ? '' : `<section><div class="kv"><div><button type="button" class="linkbtn danger" id="account-delete">Excluir minha conta</button></div></div>
+      ${setNote('Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os lacrados, os logos, os compartilhamentos e o acesso ao YouTube e ao Instagram.')}</section>`}
   </div>`;
   renderShares();
+  if (!S.quota && !S.me.admin) loadQuota().then(() => {
+    if (!$('#acct-plan')) return;
+    patch($('#acct-plan'), planRow());
+    patch($('#acct-plan-note'), planNote());
+  });
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();  // "Voltar" da exclusão da conta volta para cá com o diálogo aberto
   const fail = msg => { $('#share-error').textContent = msg; $('#share-error').hidden = !msg; };
@@ -3430,8 +3437,8 @@ function openAccount() {
   };
   const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
   const publicLabel = () => { $('#public-label').textContent = $('#profile-public').checked
-    ? 'Qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines, sem nenhuma ação.'
-    : 'Privado: só você e quem você compartilhar por e-mail. Quem abrir o link vê como pedir acesso.'; };
+    ? 'Público: qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines.'
+    : 'Privado: só você e quem está em "Quem mais vê". Quem abrir o link vê como pedir acesso.'; };
   publicLabel();
   $('#profile-public').onchange = async ev => {
     try { S.me.user.public = (await api('/api/profile', json({ public: ev.target.checked }, 'PATCH'))).public; perr(''); }
@@ -3444,7 +3451,8 @@ function openAccount() {
     ev.preventDefault();
     try {
       S.me.user.handle = (await api('/api/profile', json({ handle: $('#handle-input').value }, 'PATCH'))).handle;
-      $('#profile-link').textContent = profileUrl(S.me.user.handle);
+      $('#profile-link').textContent = `@${S.me.user.handle}`;
+      $('#profile-link').title = profileUrl(S.me.user.handle);
       $('#profile-link').href = `/@${S.me.user.handle}`;
       history.replaceState(null, '', `/@${S.me.user.handle}${location.hash}`);  // a página é o endereço novo
       $('#handle-form').hidden = true;

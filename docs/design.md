@@ -48,6 +48,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 | `--bar` | as barras que ficam por cima da página (filtros grudados no topo, menu de baixo) |
 | `--s-now`, `--s-spent`, `--s-open`, `--s-sealed`, `--net-*` | as séries dos gráficos e as redes (veja "Cores dos gráficos") |
 | `--dot-ring` | o anel dos pontos dos gráficos |
+| `--on` | a chave ligada (`.switch`): o verde da chave do iPhone, nunca a cor do destaque |
 
 ## Componentes
 
@@ -111,6 +112,20 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Agrupada pela situação, não pela data:** Sua vez, Esperando e Encerradas, como as caixas do Mail. O grupo já diz
   o estado, então a linha não tem chip de status nem "sua vez".
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
+
+### Ajustes da conta (o menu da foto)
+- **Como os Ajustes do iPhone:** o topo centralizado (a foto de 80 px com o selo da câmera, o nome, o e-mail e
+  "Trocar a foto") e, embaixo, grupos `.kv` com título (`kvHead`) e uma nota curta depois (`setNote`, `.kvnote`).
+- **Cada linha:** `setRow(rótulo, valor)`, com o rótulo à esquerda e o valor ou o controle à direita, sempre: a chave,
+  o seletor, o link cinza ou o "Remover". Não ponha a explicação embaixo do rótulo: ela vai na nota do grupo.
+- **O que é parecido fica junto:** a chave "Perfil público" e a lista de quem vê ficam lado a lado (Perfil e Quem mais
+  vê); o plano, o Admin e "Sair" ficam em Conta. "Excluir minha conta" fica sozinho, por último.
+- **Formulário dentro do grupo** (`.kvform`): o campo e um `.btn.ghost small`. Abaixo de 140 px de campo, o botão
+  desce.
+- **Booleano é chave, escolha é seletor.** As duas ficam à direita da linha, do mesmo jeito. A chave ligada é verde
+  (`--on`); o seletor marcado é a lente neutra.
+- **Sem a cor do destaque no menu:** links de valor são cinza, o selo da câmera é neutro e "Compartilhar" é
+  `ghost`. Nenhuma ação ali é a principal da página.
 
 ### Detalhes (carta, lacrado)
 - Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O
