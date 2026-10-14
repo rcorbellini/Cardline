@@ -131,6 +131,63 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderBran
     px = clamp(e.gamma / 60); py = clamp((e.beta - 50) / 60); ask();
   });
 })();
+// a lente que escorre: nos seletores, nas abas e no menu de baixo, a opção marcada fica numa lente só (.glider), que vai
+// de uma opção para a outra como líquido (a borda da frente sai na frente, o vidro estica e afina no caminho, passa um
+// pouco do ponto e assenta). Segue o aria-pressed/aria-current, mude o atributo ou redesenhe o grupo; só com o glass.css
+(function glide() {
+  if (!getComputedStyle(document.documentElement).getPropertyValue('--lens').trim()) return;
+  const GROUPS = '.seg, .docktabs, nav.tabs';
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const isOn = el => el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-current') === 'page';
+  const last = new WeakMap(), watched = new WeakSet();
+  const sizes = new ResizeObserver(entries => entries.forEach(e => sync(e.target, false)));
+  const place = (g, b) => Object.assign(g.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+  function liquid(from, to) {
+    const right = to.x > from.x, mix = (a, b, t) => a + (b - a) * t;
+    const edges = (front, back) => {  // a posição das duas bordas (0 = de onde sai, 1 = aonde chega)
+      const fl = from.x, fr = from.x + from.w, tl = to.x, tr = to.x + to.w;
+      const [l, r] = right ? [mix(fl, tl, back), mix(fr, tr, front)] : [mix(fl, tl, front), mix(fr, tr, back)];
+      return { left: `${l}px`, width: `${Math.max(r - l, 8)}px` };
+    };
+    return [
+      { ...edges(0, 0), transform: 'scaleY(1)', offset: 0 },
+      { ...edges(.8, .2), transform: 'scaleY(.84)', offset: .4 },
+      { ...edges(1.06, .9), transform: 'scaleY(.95)', offset: .72 },
+      { ...edges(1, 1), transform: 'scaleY(1)', offset: 1 },
+    ];
+  }
+  function sync(group, animate) {
+    const on = [...group.children].find(isOn);
+    let g = group.querySelector(':scope > .glider');
+    if (!on) { g?.remove(); group.classList.remove('glides'); last.delete(group); return; }
+    const to = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+    if (!to.w) return;  // escondido (o menu de baixo no computador): ajeita quando aparecer
+    if (!g) {
+      g = document.createElement('i');
+      g.className = 'glider';
+      g.setAttribute('aria-hidden', 'true');
+      group.prepend(g);
+    }
+    if (!watched.has(group)) { watched.add(group); sizes.observe(group); }
+    group.classList.add('glides');
+    const from = last.get(group);
+    last.set(group, to);
+    place(g, to);
+    if (animate && from && from.x !== to.x && !still.matches) {
+      g.getAnimations().forEach(a => a.cancel());
+      g.animate(liquid(from, to), { duration: 520, easing: 'cubic-bezier(.3, .7, .3, 1)' });
+    }
+  }
+  new MutationObserver(records => {
+    const groups = new Set();
+    for (const r of records) {
+      const el = r.type === 'attributes' ? r.target.parentElement : r.target;
+      if (el?.matches?.(GROUPS)) groups.add(el);
+    }
+    groups.forEach(gr => sync(gr, true));
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current'] });
+  addEventListener('load', () => document.querySelectorAll(GROUPS).forEach(gr => sync(gr, false)));
+})();
 applyTheme(store.get('theme', null));
 const setTheme = t => { applyTheme(t); store.set('theme', t); };  // null: o do sistema
 $('#theme').onclick = () => {

@@ -217,6 +217,20 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [ty
 .seg { padding: 3px; gap: 2px; }
 .seg button { background: transparent; border-radius: 999px; height: 30px; color: var(--muted); }
 
+/* a lente que escorre (glide() no app.js): com ela, a opção marcada perde a lente própria e a .glider passa por baixo */
+.glides { position: relative; }
+.glides > :not(.glider) { position: relative; z-index: 1; transition: color .3s ease; }
+.glides.glides > [aria-pressed="true"], .glides.glides > [aria-current="page"] { background: transparent; box-shadow: none; }
+.glider {
+  position: absolute; z-index: 0; pointer-events: none; border-radius: 999px; transform-origin: center;
+  background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow);
+}
+.seg > .glider {
+  background: var(--lens), color-mix(in srgb, var(--tint) 14%, transparent);
+  box-shadow: var(--lens-rim), inset 0 0 14px color-mix(in srgb, var(--tint) 22%, transparent), var(--lens-glow),
+    0 6px 20px -6px color-mix(in srgb, var(--tint) 45%, transparent);
+}
+
 /* ---- as abas: uma cápsula de vidro, a aba atual numa lente ---- */
 nav.tabs {
   border: 0; border-radius: 999px; padding: 4px; background: var(--glass), var(--panel-2);

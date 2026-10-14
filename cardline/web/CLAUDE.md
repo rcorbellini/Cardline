@@ -80,6 +80,9 @@ Os testes não rodam o JavaScript da página.
   `--lens-glow` e o reflexo no `::before`); o de destaque ganha só um véu e o texto na cor do destaque (`--tint`).
   Nada colorido fica atrás de uma superfície de vidro, porque o desfoque espalha a cor: ao deslizar a carta, os botões
   Editar e Remover são lentes que surgem com o arraste (`--swl`/`--swr`, postos pelo `setSwipe`).
+  Nos seletores (`.seg`), nas abas e no menu de baixo, a opção marcada fica numa lente só (`.glider`, do `glide()`), que
+  escorre de uma opção para a outra seguindo o `aria-pressed`/`aria-current`: grupo novo com esses atributos já ganha o
+  efeito, sem código.
   Para voltar ao estilo de antes, tire o `<link>` do `index.html`. Superfície nova usa os tokens e já entra no vidro.
 
 - As cores são tokens em `:root` (`--bg`, `--panel`, `--text`, `--muted`, `--accent`, `--up`, `--down`...),
