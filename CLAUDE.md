@@ -73,7 +73,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   - `sealed.py`: os lacrados e o booster avulso, pelo tcgcsv;
   - `money.py`: a cotação do dólar, guardada por dia.
 - Coleção e negociação: `collection.py` (registrar as cartas de uma pipeline e as edições do dono na coleção) e
-  `trades.py` (a negociação entre duas contas, até os dois aceitarem). `notify.py` guarda os avisos do sino
+  `trades.py` (a negociação entre duas contas, até os dois aceitarem). `lists.py` guarda as listas (coleções para
+  completar e decks), a reserva das cópias que as completam e quem tem o que falta. `notify.py` guarda os avisos do sino
   (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;

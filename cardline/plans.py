@@ -1,5 +1,6 @@
 """Planos das contas: o administrador não tem limite; o grátis tem um limite por dia de cada tipo de pipeline e de
-atualizações (preços e números das redes); o premium ainda vai ser definido (por enquanto, os limites do grátis).
+atualizações (preços e números das redes) e até 3 listas de cartas; o premium tem as listas sem limite (o resto
+ainda vai ser definido: por enquanto, os limites do grátis).
 
 O limite conta as pipelines que entraram na fila no dia (`runs.released_at`, data local do servidor). Passou do
 limite, a pipeline é criada do mesmo jeito, mas fica aguardando (status `held`): a pessoa coloca para rodar quando o
@@ -27,6 +28,7 @@ WHAT = {  # (singular, plural) para as mensagens
     "atualizacao": ("atualização", "atualizações"),
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)
+LIST_LIMITS = {"free": 3, "premium": None}  # listas de cartas (coleções a completar e decks); None: sem limite
 VERIFY_PLANS = {"admin"}  # os planos que ligam a conferência das cartas com IA (premium: a definir)
 TERMS = Path(__file__).parent / "web" / "termos.html"  # o termo de uso dos vídeos pelos perfis parceiros (/termos)
 
@@ -62,6 +64,12 @@ def set_plan(con, settings: Settings, user_id: int, new: str) -> str:
     return new
 
 
+def list_limit(con, settings: Settings, user: auth.User) -> int | None:
+    """Quantas listas de cartas a conta pode ter; None = sem limite (administrador e Premium)."""
+    p = plan(con, settings, user)
+    return None if p == "admin" else LIST_LIMITS[p]
+
+
 def used_today(con, user_id: int) -> dict[str, int]:
     day = today()
     used = {k: 0 for k in FREE}
@@ -91,7 +99,7 @@ def quota(con, settings: Settings, user: auth.User) -> dict:
     tomorrow = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return {"plan": p, "name": NAMES[p], "limits": None if p == "admin" else LIMITS[p],
             "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds"),
-            "verify": p in VERIFY_PLANS}
+            "verify": p in VERIFY_PLANS, "lists": None if p == "admin" else LIST_LIMITS[p]}
 
 
 def verify_allowed(con, settings: Settings, user: auth.User) -> bool:

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -113,7 +113,8 @@ CREATE TABLE IF NOT EXISTS collection (
     lang       TEXT,                          -- idioma da cópia (pt); vazio = inglês
     scan_uid   TEXT,                          -- a carta no scan.json da pipeline (reprocessar atualiza a cópia no lugar)
     edited_at  TEXT,                          -- acabamento ou idioma corrigido na coleção: reprocessar não desfaz
-    trade_id   INTEGER                        -- recebida nesta negociação
+    trade_id   INTEGER,                       -- recebida nesta negociação
+    tradable   INTEGER                        -- 1: o dono liberou para troca, mesmo completando uma lista
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
 
@@ -124,6 +125,25 @@ CREATE TABLE IF NOT EXISTS collection_out (  -- cartas de uma pipeline que saír
     reason   TEXT NOT NULL,  -- removida | troca
     at       TEXT NOT NULL,
     PRIMARY KEY (run_id, scan_uid)
+);
+
+CREATE TABLE IF NOT EXISTS lists (  -- as listas de cartas que a conta quer ter: uma coleção a completar ou um deck
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    game       TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'colecao',  -- colecao (pela carta, 1 de cada) | deck (pelo nome, até 4)
+    name       TEXT NOT NULL,
+    rule       TEXT,                             -- coleção por filtro (JSON: sets, raridades, cores): segue o catálogo
+    foil_only  INTEGER NOT NULL DEFAULT 0,       -- coleção: só as cópias foil completam
+    public     INTEGER NOT NULL DEFAULT 1,       -- quem vê a coleção vê a lista e o que falta ("Procuro")
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS list_cards (
+    list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    card_id TEXT NOT NULL,
+    qty     INTEGER NOT NULL DEFAULT 1,  -- 0: tirada à mão de uma lista por filtro
+    PRIMARY KEY (list_id, card_id)
 );
 
 CREATE TABLE IF NOT EXISTS trades (  -- negociação de cartas entre duas contas: uma aberta por par
@@ -407,8 +427,9 @@ MIGRATIONS = {
     22: _push,
     23: lambda con: _add_column(con, "users", "photo", "TEXT"),
     24: lambda con: _sealed_prices(con),  # a tabela nasce pelo SCHEMA; aqui entram os preços que já se sabia
+    25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
 }
-OWNED = ("runs", "collection", "sealed", "jobs")  # tabelas com dono (user_id)
+OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
 
 
 def _collection_edits(con: sqlite3.Connection) -> None:

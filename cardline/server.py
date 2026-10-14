@@ -36,7 +36,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, pipeline, plans, push, rarity, sealed, social, youtube
-from . import collection as col_mod, packs as packs_mod, trades
+from . import collection as col_mod, lists as lists_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
 from .config import Settings
@@ -264,6 +264,35 @@ class CopyPatch(BaseModel):
     lang: str | None = None  # "en" volta para o inglês
 
 
+class TradableBody(BaseModel):
+    tradable: bool
+
+
+class ListBody(BaseModel):
+    game: str
+    name: str
+    kind: str = "colecao"
+    rule: dict | None = None  # coleção por filtro: {"sets": [...], "rarities": [...], "inks": [...]}
+    foil_only: bool = False
+    public: bool = True
+    text: str | None = None  # a lista colada em texto ("4 Jafar - Wicked Sorcerer")
+
+
+class ListPatch(BaseModel):
+    name: str | None = None
+    public: bool | None = None
+    foil_only: bool | None = None
+    rule: dict | None = None
+
+
+class ListCardBody(BaseModel):
+    qty: int
+
+
+class ListImportBody(BaseModel):
+    text: str
+
+
 class TradeItemBody(BaseModel):
     owner: int            # de quem é a carta: do outro (interesse) ou sua (oferta)
     card: str | None = None
@@ -438,7 +467,7 @@ def session_cookie(header: str | None) -> str | None:
 
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, as estatísticas e as pipelines
-PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|cards/[\w.-]+/prices)")
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|lists|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
 
@@ -883,6 +912,8 @@ def create_app(settings: Settings) -> FastAPI:
             "SELECT i.collection_id, t.id FROM trade_items i JOIN trades t ON t.id = i.trade_id WHERE t.status = 'open'"
             " AND ? IN (t.user_a, t.user_b) AND i.collection_id IS NOT NULL", (me_id,))} if me_id else {}
         mine = {r[0] for r in c.execute("SELECT id FROM trades WHERE ? IN (user_a, user_b)", (me_id,))} if me_id else set()
+        lplan = lists_mod.plan(c, owner())  # as cópias que completam uma lista ficam fora das negociações
+        own_view = owner() == me_id
         owned: dict = {}
         for r in rows:
             key = (r["card_id"], bool(r["foil"]), r["lang"])
@@ -892,7 +923,11 @@ def create_app(settings: Settings) -> FastAPI:
             entry["copies"].append({"id": r["id"], "run": r["run_id"], "pack": r["pack"], "slot": r["slot"],
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
-                                    "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None})
+                                    "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,
+                                    # o dono vê as listas que a cópia completa e se ele a liberou; os outros, só se ela é reservada
+                                    **({"lists": lplan.reserved.get(r["id"]),
+                                        "freed": bool(r["tradable"]) and r["id"] in lplan.used} if own_view
+                                       else {"locked": r["id"] in lplan.reserved})})
         return {"cards": {cid: card_json(r) for cid, r in card_rows.items()}, "owned": list(owned.values())}
 
     # --- negociação de cartas entre duas contas (trades.py); sempre em nome de quem entrou ---
@@ -1047,6 +1082,98 @@ def create_app(settings: Settings) -> FastAPI:
         except (LookupError, trades.Conflict) as e:
             raise trade_error(e) from e
         push_job.wake()  # o aviso da outra pessoa vai para o celular dela
+        return {"ok": True}
+
+    # --- listas de cartas: coleções a completar e decks (lists.py) ---
+
+    def lists_error(e: Exception) -> HTTPException:
+        return HTTPException({LookupError: 404, PermissionError: 403}.get(type(e), 400), str(e))
+
+    def lists_json(c, rows: list, owner_id: int) -> dict:
+        lplan = lists_mod.plan(c, owner_id, lists_mod.of(c, owner_id))  # a reserva vale com todas as listas do dono
+        out = []
+        for lst in rows:
+            ids = list(lists_mod.members(c, lst))
+            prices = {r["id"]: r for r in c.execute(f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
+            out.append((lists_mod.summary(c, lst, lplan.have.get(lst["id"], {}), prices), prices))
+        cards = {cid: card_json(r) for _, prices in out for cid, r in prices.items()}
+        return {"lists": [x for x, _ in out], "cards": cards}
+
+    @app.get("/api/lists")
+    def lists_list(game: str | None = None):
+        """As listas do dono da página (de outra pessoa, só as públicas), com o que tem e o que falta."""
+        c, v = con(), viewer()
+        rows = lists_mod.of(c, owner(), game, public_only=v.readonly)
+        out = lists_json(c, rows, owner())
+        if not v.readonly:
+            out["limit"] = plans.list_limit(c, settings, v.user)
+            out["count"] = len(lists_mod.of(c, me()))
+        return out
+
+    @app.post("/api/lists", status_code=201)
+    def lists_create(body: ListBody):
+        c = con()
+        try:
+            list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.rule, body.foil_only, body.public,
+                                       plans.list_limit(c, settings, viewer().user))
+            added, unknown = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [])
+        except (LookupError, PermissionError, ValueError) as e:
+            raise lists_error(e) from e
+        return {"id": list_id, "added": added, "unknown": unknown}
+
+    @app.patch("/api/lists/{list_id}")
+    def lists_edit(list_id: int, body: ListPatch):
+        try:
+            lists_mod.update(con(), me(), list_id, body.name, body.public, body.foil_only, body.rule)
+        except (LookupError, ValueError) as e:
+            raise lists_error(e) from e
+        return {"ok": True}
+
+    @app.delete("/api/lists/{list_id}")
+    def lists_delete(list_id: int):
+        try:
+            lists_mod.delete(con(), me(), list_id)
+        except LookupError as e:
+            raise lists_error(e) from e
+        return {"ok": True}
+
+    @app.put("/api/lists/{list_id}/cards/{card_id}")
+    def lists_card(list_id: int, card_id: str, body: ListCardBody):
+        try:
+            qty = lists_mod.set_card(con(), me(), list_id, card_id, body.qty)
+        except (LookupError, ValueError) as e:
+            raise lists_error(e) from e
+        return {"qty": qty}
+
+    @app.post("/api/lists/{list_id}/import")
+    def lists_import(list_id: int, body: ListImportBody):
+        try:
+            added, unknown = lists_mod.import_text(con(), me(), list_id, body.text)
+        except (LookupError, ValueError) as e:
+            raise lists_error(e) from e
+        return {"added": added, "unknown": unknown}
+
+    @app.get("/api/lists/{list_id}/offers")
+    def lists_offers(list_id: int):
+        """Quem tem as cartas que faltam: na sua lista, as contas que você vê; na lista de outra pessoa, você."""
+        c, v = con(), viewer()
+        lst = c.execute("SELECT * FROM lists WHERE id = ? AND user_id = ?", (list_id, owner())).fetchone()
+        if lst is None or (v.readonly and not lst["public"]):
+            raise HTTPException(404, "Lista não encontrada.")
+        people = [v.user.id] if v.readonly else lists_mod.visible_people(c, v.user)
+        found = lists_mod.offers(c, lst, [p for p in people if p]) if v.user.id else []
+        ids = sorted({x["card"] for o in found for x in o["items"]})
+        rows = c.execute(f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall() if ids else []
+        return {"people": [{**o, "user": person(c, o["user"])} for o in found],
+                "cards": {r["id"]: card_json(r) for r in rows}}
+
+    @app.put("/api/collection/{copy_id}/tradable")
+    def collection_tradable(copy_id: int, body: TradableBody):
+        """Libera para troca uma cópia que completa uma lista (ou volta a reservar)."""
+        try:
+            lists_mod.set_tradable(con(), me(), copy_id, body.tradable)
+        except LookupError as e:
+            raise copy_error(e) from e
         return {"ok": True}
 
     @app.get("/api/cards")

@@ -113,6 +113,24 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   o estado, então a linha não tem chip de status nem "sua vez".
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
 
+### Listas (coleções para completar e decks)
+- **A terceira aba da Coleção** (`Cartas | Lacrados | Listas`). A visão geral usa as linhas das pipelines
+  (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), "5 de 15 · faltam 10", o
+  filtro numa linha à parte, a barra de progresso e o "para completar" à direita. Agrupadas por tipo: Coleções e Decks.
+- **O detalhe:** o título com Editar (o Excluir fica dentro de Editar, embaixo, como nos Ajustes do iPhone), a frase
+  do que vale com "Copiar a lista" junto, dois cartões de número (Tenho e Para completar; três deixavam um sozinho
+  numa linha no celular), os avisos do deck num bloco só, e a barra com o seletor `Faltam | Tenho | Todas` e um
+  único botão, "+ Adicionar" (a busca no catálogo, com "Colar lista" lá dentro).
+- **A carta que falta fica apagada** (`.tile.missing`: sem cor e transparente), com "1/4" no canto no deck.
+- **O cadeado** (`LOCK`, desenho próprio de traço) marca a cópia reservada: na pílula da quantidade da sua grade, nas
+  cópias do detalhe ("Reservada para Deck do Jafar · Liberar para troca") e, na coleção de outra pessoa, no lugar
+  do "Tenho interesse" ("Reservada", em texto cinza, sem cara de botão).
+- **Quem tem o que falta** fica no fim do detalhe, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
+  em linhas com a carta, o subtítulo, o número e "Pedir" (`.btn.ghost.small`, repete por linha). Na lista de outra
+  pessoa, o mesmo grupo vira "Você tem", com "Oferecer".
+- **No detalhe da carta**, o grupo "Listas" (`kvHead` com o seletor "+ Adicionar a uma lista"): cada lista é uma
+  linha com o link e, no deck, o `.stepper` (− 2 de 4 +); na coleção, "tem/falta" e "Tirar".
+
 ### Ajustes da conta (o menu da foto)
 - **Como os Ajustes do iPhone:** o topo centralizado (a foto de 80 px com o selo da câmera, o nome, o e-mail e
   "Trocar a foto") e, embaixo, grupos `.kv` com título (`kvHead`) e uma nota curta depois (`setNote`, `.kvnote`).

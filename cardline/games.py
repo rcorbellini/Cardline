@@ -34,6 +34,9 @@ class Game:
     image_ext: str = ".jpg"
     joke_hint: str = ""  # para a narração: como chamar personagens e cartas
     product_prefix: str = ""  # o que tirar do começo do nome de um lacrado no TCGplayer
+    # as regras do deck: o tamanho mínimo, as cópias de cada carta (pelo nome), quantas cores no máximo e o tipo de
+    # carta que não tem limite de cópias (terreno básico, energia básica)
+    deck: dict = field(default_factory=lambda: {"size": 60, "copies": 4})
     extra: dict = field(default_factory=dict)
 
     def rarity_label(self, rarity: str | None) -> str:
@@ -84,6 +87,7 @@ LORCANA = Game(
     image_ext=".avif",
     joke_hint="use os nomes como são conhecidos no Brasil, ex.: Tinker Bell = Sininho, Goofy = Pateta",
     product_prefix=r"^Disney Lorcana:?\s*",
+    deck={"size": 60, "copies": 4, "colors": 2},
 )
 
 MAGIC = Game(
@@ -117,6 +121,7 @@ MAGIC = Game(
     image_ext=".jpg",
     joke_hint="use o nome da carta em português quando houver tradução conhecida",
     product_prefix=r"^Magic:? The Gathering:?\s*",
+    deck={"size": 60, "copies": 4, "unlimited": "Basic"},
 )
 
 POKEMON = Game(
@@ -175,6 +180,7 @@ POKEMON = Game(
     image_ext=".webp",
     joke_hint="use os nomes dos Pokémon como são (eles são os mesmos no Brasil) e traduza o resto",
     product_prefix=r"^Pok[eé]mon:?\s*",
+    deck={"size": 60, "exact": True, "copies": 4, "unlimited": "Energy · Normal"},
 )
 
 GAMES: dict[str, Game] = {g.key: g for g in (LORCANA, MAGIC, POKEMON)}

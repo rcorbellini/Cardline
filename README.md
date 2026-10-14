@@ -118,6 +118,31 @@ Comprou outra leva por outro preço? **+ Nova compra** registra a quantidade e o
 numa pipeline sai do estoque, mas continua registrado nela. Os preços dos lacrados são
 atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísticas têm um painel próprio para eles.
 
+**Listas** (a terceira aba da Coleção) junta as cartas que você quer ter, de dois jeitos:
+
+- **Coleção para completar** ("todas as épicas de Lorcana", "as lendárias do The First Chapter"): vale a carta exata,
+  uma de cada. Monte pelo filtro (raridade, set, tinta), e a lista segue o catálogo: um set novo com cartas do filtro
+  entra sozinho. Sem filtro, adicione carta a carta. **Só cópias foil completam** pede a versão foil.
+- **Deck** ("o deck do Jafar"): vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com
+  1 a 99 cópias de cada. Cole a lista como os sites de deck exportam ("4 Jafar - Wicked Sorcerer"); as linhas que o
+  cardline não reconhece voltam para você conferir. **Copiar a lista** devolve o texto no mesmo formato. As regras do
+  jogo (60 cartas, até 4 cópias, até 2 tintas no Lorcana; exatamente 60 no Pokémon) viram avisos, sem travar.
+
+Cada lista mostra o que você tem, o que falta e quanto custa completar pelo preço de hoje; as cartas que faltam
+aparecem apagadas. Tocar numa carta abre o detalhe dela, com o grupo **Listas**: as listas em que ela está (no deck,
+com − e + para as cópias), **Tirar** e **+ Adicionar a uma lista**. Na pipeline, uma linha diz quantas cartas dela
+entram em cada lista.
+
+- **Reserva:** as cópias que completam uma lista ganham um cadeado e ficam fora das negociações: ninguém pede, e
+  você não oferece. A mesma cópia serve a todas as listas em que a carta aparece (uma épica do Jafar conta na coleção
+  de épicas e no deck). Quer trocar mesmo assim? **Liberar para troca**, nas cópias do detalhe da carta (e
+  **Reservar de novo** desfaz). A cópia liberada continua contando na lista.
+- **Procura:** quem vê a sua coleção vê as suas listas públicas e o que falta nelas (a chave da lista esconde). No fim
+  da sua lista, **@fulano tem N cartas que faltam** mostra as cópias livres de quem você vê (perfis públicos e quem
+  compartilha com você), com **Pedir**, que põe a carta na negociação. Na lista de outra pessoa, **Você tem** mostra
+  as suas cartas que ela procura, com **Oferecer**.
+- **Plano:** o grátis tem até 3 listas, somando todos os jogos; o Premium e o administrador, sem limite.
+
 ### Negociações
 
 Na coleção de outro colecionador (o perfil público dele, ou compartilhado com você), cada carta da listagem tem o
@@ -382,8 +407,9 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
   **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. A conferência das cartas
   com IA (o modelo de visão roda no servidor) não faz parte do grátis: a chave fica desligada e travada. O
-  administrador torna uma conta **Premium** (ou a volta para o grátis) na lista de contas do Admin; os limites do
-  premium ainda vão ser definidos, e até lá são os do grátis.
+  administrador torna uma conta **Premium** (ou a volta para o grátis) na lista de contas do Admin. O grátis tem até
+  3 listas de cartas, e o Premium, sem limite; os outros limites do Premium ainda vão ser definidos, e até lá são os
+  do grátis.
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
   no menu da foto). É nele que a página de quem entrou fica: a raiz leva para lá, com o resto do endereço junto
   (`cardline.com.br/#/pipelines` vira `cardline.com.br/@nome#/pipelines`), e sem entrar a raiz é a página de
@@ -578,6 +604,12 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias (cada uma com o `id`) |
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "qty": 2}`: cópias avulsas, pelo preço de hoje |
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
+| PUT | `/api/collection/{id}/tradable` | `{"tradable": true}` libera para troca a cópia que completa uma lista; `false` reserva de novo |
+| GET / POST | `/api/lists?game=lorcana` | as listas do dono da página (de outra pessoa, só as públicas), cada uma com as cartas (`qty` e `have`), o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "rule": {"rarities": [...], "sets": [...], "inks": [...]}, "foil_only", "public", "text"}` cria (403 passou do limite do plano); devolve as linhas do `text` não reconhecidas em `unknown` |
+| PATCH / DELETE | `/api/lists/{id}` | `{"name", "public", "foil_only", "rule"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
+| PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está) |
+| POST | `/api/lists/{id}/import` | `{"text": "4 Jafar - Wicked Sorcerer"}` soma as cartas da lista colada; devolve `added` e `unknown` |
+| GET | `/api/lists/{id}/offers` | quem tem as cartas que faltam, com as cópias livres: na sua lista, as contas que você vê; na lista de outra pessoa, você |
 | GET | `/api/cards?game=magic&q=…` | busca no catálogo por nome, subtítulo ou `SET/NÚMERO` |
 | GET | `/api/cards/{id}/prices?foil=true` | o preço de mercado da carta em cada dia de coleta de preços, com o de hoje no fim (o gráfico do detalhe da carta) |
 | GET / POST | `/api/push`, `/api/push/remove`, `/api/push/test` | a chave pública VAPID e quantos aparelhos recebem os avisos; POST com a `PushSubscription` do navegador ativa este aparelho; `remove` desativa; `test` manda um aviso de teste |

@@ -9,6 +9,8 @@ coleção. Qualquer um dos dois encerra a negociação recusando.
 Além das cartas, entram os lacrados (um booster, uma caixa): cada item é uma unidade de um lacrado em estoque, e na
 troca ela sai do estoque de quem entrega e vira um lacrado de quem recebe.
 
+As cópias que completam uma lista do dono (lists.py) não entram, a menos que ele libere a cópia.
+
 Para negociar, o outro precisa poder ver a sua coleção (e pedir cartas dela em troca): com o perfil privado, a
 primeira carta que você põe pede para compartilhar a sua conta com essa pessoa (`ShareNeeded`, que a página
 confirma).
@@ -19,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 
-from . import auth, db, notify
+from . import auth, db, lists, notify
 from .collection import leave
 
 
@@ -119,8 +121,12 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
             copies = [r["id"] for r in con.execute(
                 "SELECT id FROM collection WHERE user_id = ? AND card_id = ? AND foil = ? AND COALESCE(lang, '') = ?"
                 " ORDER BY run_id IS NULL, id", (owner_id, card_id, int(foil), lang or ""))]
-            free = [i for i in copies if i not in taken]
+            locked = lists.reserved(con, owner_id)  # as cópias que completam uma lista do dono não entram
+            free = [i for i in copies if i not in taken and i not in locked]
             if not free:
+                if any(i in locked for i in copies if i not in taken):
+                    raise Conflict("Essa cópia completa uma lista sua: libere ela para troca no detalhe da carta."
+                                   if owner_id == user_id else "Essa carta está reservada numa lista do dono: ela não entra em negociação.")
                 if copies:
                     raise Conflict("Todas as cópias dessa carta já estão na negociação.")
                 raise LookupError("Essa carta não está mais na coleção.")

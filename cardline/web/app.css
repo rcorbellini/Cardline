@@ -1249,3 +1249,32 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .zoomrow { display: flex; align-items: center; gap: 12px; width: min(100%, 340px); margin: 0 auto; font-size: 20px; color: var(--muted); }
 .zoomrow input { flex: 1; width: 0; accent-color: var(--accent); }
 .photoedit .actions { flex-wrap: wrap; }
+
+/* listas: coleções para completar e decks. A carta que falta fica apagada (sem cor), com o "1/4" do deck no canto;
+   o cadeado marca as cópias reservadas por uma lista (fora das negociações) */
+.tile.missing .art img { filter: grayscale(1); opacity: .38; }
+.qty { display: inline-flex; align-items: center; gap: 3px; }
+.lockico { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+.tileint.locked { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; cursor: default; }
+.locknote { font-size: 13px; color: var(--muted); }
+.locknote .linkbtn { font-size: 13px; }
+.listwarn { margin: 4px 0 8px; padding: 10px 14px 10px 30px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; }
+.listbar { gap: 8px 16px; }
+.toolbar.listbar .linkbtn { margin-left: 0; }
+.stepper { display: inline-flex; align-items: center; gap: 8px; }
+.stepper .iconbtn { width: 28px; height: 28px; padding: 0; font-size: 16px; }
+.kvhead .listpick { width: auto; max-width: 60%; padding: 4px 8px; font-size: 13px; }
+.listhits { margin-top: -10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.runrow.offerrow { cursor: default; }
+.runrow.offerrow:hover { background: none; }
+.offerrow .runfan.n1 img { transform: none; }
+.listoffers { padding-bottom: 48px; }
+.listoffers .grouphead a { color: inherit; }
+.editcard .actions { align-items: center; }
+.editcard .actions .spacer { flex: 1; }
+.editcard { grid-template-columns: minmax(0, 1fr); }
+.formgroup { display: grid; gap: 14px; }
+.formgroup[hidden] { display: none; }
+.editcard .toggle { width: auto; }
+.runsub .linkbtn { font-size: 14px; }
+.listrow .rtitle b { white-space: normal; overflow-wrap: anywhere; }

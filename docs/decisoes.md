@@ -43,7 +43,7 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   - Reprocessar não conta, e a pipeline com vídeo de parceiro também não.
   - A leitura automática dos números das redes é só do administrador.
 - **Conferência das cartas com IA:** só o administrador, porque o modelo roda no servidor.
-- **Premium:** a definir.
+- **Premium:** listas de cartas sem limite (o grátis tem até 3); o resto a definir.
 
 ## Vídeos liberados para os perfis parceiros
 
@@ -117,6 +117,18 @@ problema jurídico.
   uma só para todas as contas.
 
 ## Coleção e negociação
+
+- **Listas de cartas** (pedido do dono, 14/10/2026: "montar a coleção de todas as épicas" e "o deck do Jafar"), em
+  `lists.py`. Decisões do dono, com as recomendações aceitas:
+  - **Coleção vale a carta exata; deck vale o nome**, em qualquer impressão (a reimpressão e a encantada contam no
+    deck). A coleção pode ser por filtro e segue o catálogo.
+  - **Uma cópia serve a todas as listas** em que a carta aparece: a reserva de uma carta é a maior quantidade pedida
+    entre as listas, não a soma. O cardline sabe o que você tem, não onde a carta está guardada.
+  - **O que você tem fica reservado** (fora das negociações), e o dono libera uma cópia à mão para trocar.
+  - **Qualquer acabamento** completa por padrão; a coleção tem a opção "só foil".
+  - **A want-list é de quem vê a coleção**, com uma chave por lista para esconder.
+  - **3 listas no plano grátis**, sem limite no Premium.
+  - As regras do deck do jogo (60 cartas, 4 cópias, 2 tintas) são aviso, sem travar: a pessoa monta aos poucos.
 
 - **Avisos** (pedido do dono, 13/10/2026), em `notify.py`. Avisam quando uma pipeline termina ou falha (o `Runner`
   avisa depois do processo, então vale para toda pipeline da fila) e cada mudança que a outra pessoa faz numa
