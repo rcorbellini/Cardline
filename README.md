@@ -108,6 +108,9 @@ A coleção é editável pelo dono:
   pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
   no dia da abertura.
 
+O funil dos filtros da Coleção tem também **Lista**: mostra só as cartas que estão numa das **suas** listas. Na
+coleção de outra pessoa, ele usa as suas listas também, para ver o que ela tem do que você procura.
+
 **Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
 fechados. **+ Adicionar lacrado**: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
 preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. A lista junta o mesmo produto numa linha,
@@ -121,12 +124,20 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
 **Listas** (a terceira aba da Coleção) junta as cartas que você quer ter, de dois jeitos:
 
 - **Coleção para completar** ("todas as épicas de Lorcana", "as lendárias do The First Chapter"): vale a carta exata,
-  uma de cada. Monte pelo filtro (raridade, set, tinta), e a lista segue o catálogo: um set novo com cartas do filtro
-  entra sozinho. Sem filtro, adicione carta a carta. **Só cópias foil completam** pede a versão foil.
+  uma de cada. **Só cópias foil completam** pede a versão foil.
 - **Deck** ("o deck do Jafar"): vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com
-  1 a 99 cópias de cada. Cole a lista como os sites de deck exportam ("4 Jafar - Wicked Sorcerer"); as linhas que o
-  cardline não reconhece voltam para você conferir. **Copiar a lista** devolve o texto no mesmo formato. As regras do
-  jogo (60 cartas, até 4 cópias, até 2 tintas no Lorcana; exatamente 60 no Pokémon) viram avisos, sem travar.
+  1 a 99 cópias de cada. **Copiar a lista** devolve o texto como os sites de deck leem ("4 Jafar - Wicked Sorcerer").
+  As regras do jogo (60 cartas, até 4 cópias, até 2 tintas no Lorcana; exatamente 60 no Pokémon) viram avisos, sem
+  travar.
+
+As cartas entram em blocos, pelo **+ Adicionar** (que abre sozinho ao criar a lista). Em **Filtrar**, o texto (nome,
+subtítulo ou o texto da carta), a raridade, a tinta e o set mostram a prévia do bloco: as cartas, quanto valem e quais
+já estão na lista; tocar numa carta a deixa de fora. **Adicionar** põe o bloco inteiro, e o próximo filtro monta o
+próximo bloco (as icônicas, depois as épicas esmeralda, depois as cartas com "Mickey"). No deck, o bloco entra com as
+cópias de cada carta (1 a 4). Na coleção, **As cartas novas deste filtro entram sozinhas** faz a lista seguir o
+filtro: um set novo com cartas dele entra sem você fazer nada, e o detalhe mostra os filtros seguidos, com o ✕ para
+deixar de seguir. **Colar lista** é o mesmo montador para a lista em texto, com as linhas não reconhecidas avisadas
+na prévia.
 
 Cada lista mostra o que você tem, o que falta e quanto custa completar pelo preço de hoje; as cartas que faltam
 aparecem apagadas. Tocar numa carta abre o detalhe dela, com o grupo **Listas**: as listas em que ela está (no deck,
@@ -605,8 +616,12 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "qty": 2}`: cópias avulsas, pelo preço de hoje |
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | PUT | `/api/collection/{id}/tradable` | `{"tradable": true}` libera para troca a cópia que completa uma lista; `false` reserva de novo |
-| GET / POST | `/api/lists?game=lorcana` | as listas do dono da página (de outra pessoa, só as públicas), cada uma com as cartas (`qty` e `have`), o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "rule": {"rarities": [...], "sets": [...], "inks": [...]}, "foil_only", "public", "text"}` cria (403 passou do limite do plano); devolve as linhas do `text` não reconhecidas em `unknown` |
-| PATCH / DELETE | `/api/lists/{id}` | `{"name", "public", "foil_only", "rule"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
+| GET / POST | `/api/lists?game=lorcana` | as listas do dono da página (de outra pessoa, só as públicas), cada uma com as cartas (`qty` e `have`), os filtros seguidos (`rules`), o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "foil_only", "public", "text"}` cria (403 passou do limite do plano); devolve as linhas do `text` não reconhecidas em `unknown` |
+| GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção) |
+| PATCH / DELETE | `/api/lists/{id}` | `{"name", "public", "foil_only"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
+| POST | `/api/lists/{id}/preview` | `{"filter": {"q": "Mickey", "rarities": [...], "inks": [...], "sets": [...]}, "qty": 4}` ou `{"text": "4 Jafar - …"}`: o bloco antes de entrar (`items` com `in_list`, `count`, `new`, `usd`, `unknown` e a foto das 120 primeiras em `cards`) |
+| POST | `/api/lists/{id}/add` | `{"cards": [{"card": "crd_…", "qty": 4}]}`: o bloco de uma vez (no deck, soma as cópias) |
+| POST / DELETE | `/api/lists/{id}/follow`, `/api/lists/{id}/rules/{n}` | `{"filter": {...}, "exclude": ["crd_…"]}`: a coleção segue o filtro (as novas do catálogo entram sozinhas); DELETE deixa de seguir o filtro `n` |
 | PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está) |
 | POST | `/api/lists/{id}/import` | `{"text": "4 Jafar - Wicked Sorcerer"}` soma as cartas da lista colada; devolve `added` e `unknown` |
 | GET | `/api/lists/{id}/offers` | quem tem as cartas que faltam, com as cópias livres: na sua lista, as contas que você vê; na lista de outra pessoa, você |

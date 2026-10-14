@@ -129,6 +129,10 @@ problema jurídico.
   - **A want-list é de quem vê a coleção**, com uma chave por lista para esconder.
   - **3 listas no plano grátis**, sem limite no Premium.
   - As regras do deck do jogo (60 cartas, 4 cópias, 2 tintas) são aviso, sem travar: a pessoa monta aos poucos.
+  - **Um montador só, em blocos** (pedido do dono, 14/10/2026): filtrar (ou colar a lista), ver a prévia e adicionar
+    o bloco inteiro, um bloco atrás do outro. Na coleção, cada bloco pode seguir o catálogo (`rule` guarda a lista de
+    filtros). A busca por texto olha também o texto da carta ("todas as cartas com Mickey no texto").
+  - **O filtro "Lista" da coleção usa as listas de quem olha**, também no perfil de outra pessoa (pedido do dono).
 
 - **Avisos** (pedido do dono, 13/10/2026), em `notify.py`. Avisam quando uma pipeline termina ou falha (o `Runner`
   avisa depois do processo, então vale para toda pipeline da fila) e cada mudança que a outra pessoa faz numa

@@ -128,6 +128,14 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Quem tem o que falta** fica no fim do detalhe, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
   em linhas com a carta, o subtítulo, o número e "Pedir" (`.btn.ghost.small`, repete por linha). Na lista de outra
   pessoa, o mesmo grupo vira "Você tem", com "Oferecer".
+- **O montador** (`listBuilder`), um só para filtrar e colar: o seletor `Filtrar | Colar lista`, o texto, os filtros
+  em duas colunas (o set na linha inteira, para caber em 320 px), a prévia do bloco em miniaturas (`.bgrid`: ✓ verde
+  na que já está na lista, ✕ na que foi deixada de fora com um toque) e um botão só, que diz o que vai acontecer
+  ("Adicionar 7 cópias", "Seguir o filtro (2 novas)", "Já estão todas na lista"). O bloco não fecha o diálogo: o
+  próximo filtro monta o próximo bloco. Ao criar a lista, o montador abre sozinho.
+- **Os filtros que a coleção segue** ficam no detalhe como etiquetas (`.rulechip`, "Épica · Esmeralda ✕").
+- **O filtro "Lista" da coleção** fica no funil e usa sempre as listas de quem olha (`S.myLists`), também no perfil de
+  outra pessoa.
 - **No detalhe da carta**, o grupo "Listas" (`kvHead` com o seletor "+ Adicionar a uma lista"): cada lista é uma
   linha com o link e, no deck, o `.stepper` (− 2 de 4 +); na coleção, "tem/falta" e "Tirar".
 

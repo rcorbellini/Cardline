@@ -24,10 +24,10 @@ Os testes não rodam o JavaScript da página.
   - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o
     link leva para o seu);
   - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização;
-  - `#/colecao/lacrados` é a sub-aba dos lacrados.
+  - `#/colecao/lacrados` é a sub-aba dos lacrados; `#/colecao/listas` e `#/colecao/listas/ID`, a das listas.
 - **O endereço acompanha a navegação** (para mandar o link de onde você está):
   - o resto do estado vai em parâmetros depois do caminho: `jogo`, `busca`, `set`, `raridade`, `acabamento`, `min`,
-    `ordem`, `cores`, `carta` (+ `foil`, `idioma`) e `tipo` (o filtro das pipelines; na nova pipeline, o tipo marcado);
+    `ordem`, `cores`, `lista` (o filtro pelas suas listas), `carta` (+ `foil`, `idioma`) e `tipo` (o filtro das pipelines; na nova pipeline, o tipo marcado);
   - `syncUrl()` escreve o estado com `history.replaceState` a cada mudança;
   - `applyUrl()`, no começo de `route()`, lê os parâmetros. Com parâmetros, o endereço manda; sem eles (os links das
     abas), a tela fica como estava;

@@ -272,7 +272,6 @@ class ListBody(BaseModel):
     game: str
     name: str
     kind: str = "colecao"
-    rule: dict | None = None  # coleção por filtro: {"sets": [...], "rarities": [...], "inks": [...]}
     foil_only: bool = False
     public: bool = True
     text: str | None = None  # a lista colada em texto ("4 Jafar - Wicked Sorcerer")
@@ -282,7 +281,21 @@ class ListPatch(BaseModel):
     name: str | None = None
     public: bool | None = None
     foil_only: bool | None = None
-    rule: dict | None = None
+
+
+class ListPreviewBody(BaseModel):
+    filter: dict | None = None  # {"rarities": [...], "sets": [...], "inks": [...], "q": "Mickey"}
+    text: str | None = None  # ou a lista colada
+    qty: int = 1  # no deck: as cópias de cada carta do filtro
+
+
+class ListAddBody(BaseModel):
+    cards: list[dict]  # [{"card": "crd_…", "qty": 4}]
+
+
+class ListFollowBody(BaseModel):
+    filter: dict
+    exclude: list[str] = []
 
 
 class ListCardBody(BaseModel):
@@ -1099,6 +1112,12 @@ def create_app(settings: Settings) -> FastAPI:
         cards = {cid: card_json(r) for _, prices in out for cid, r in prices.items()}
         return {"lists": [x for x, _ in out], "cards": cards}
 
+    @app.get("/api/my-lists")
+    def my_lists(game: str | None = None):
+        """As suas listas, mesmo vendo a coleção de outra pessoa: o filtro "Lista" da coleção usa as suas."""
+        c = con()
+        return lists_json(c, lists_mod.of(c, me(), game), me())
+
     @app.get("/api/lists")
     def lists_list(game: str | None = None):
         """As listas do dono da página (de outra pessoa, só as públicas), com o que tem e o que falta."""
@@ -1114,7 +1133,7 @@ def create_app(settings: Settings) -> FastAPI:
     def lists_create(body: ListBody):
         c = con()
         try:
-            list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.rule, body.foil_only, body.public,
+            list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.foil_only, body.public,
                                        plans.list_limit(c, settings, viewer().user))
             added, unknown = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [])
         except (LookupError, PermissionError, ValueError) as e:
@@ -1124,7 +1143,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/lists/{list_id}")
     def lists_edit(list_id: int, body: ListPatch):
         try:
-            lists_mod.update(con(), me(), list_id, body.name, body.public, body.foil_only, body.rule)
+            lists_mod.update(con(), me(), list_id, body.name, body.public, body.foil_only)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"ok": True}
@@ -1144,6 +1163,48 @@ def create_app(settings: Settings) -> FastAPI:
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"qty": qty}
+
+    @app.post("/api/lists/{list_id}/preview")
+    def lists_preview(list_id: int, body: ListPreviewBody):
+        """O que um bloco poria na lista (o filtro, ou a lista colada), antes de pôr: todas as cartas, com a foto das
+        primeiras, quanto valem e quais já estão na lista."""
+        c = con()
+        try:
+            lst = lists_mod.get(c, me(), list_id)
+            got = lists_mod.preview(c, me(), list_id, body.filter, body.text, max(1, min(99, body.qty)))
+        except (LookupError, ValueError) as e:
+            raise lists_error(e) from e
+        rows = got.pop("rows", {})
+        price = lambda cid: db.price_usd(rows[cid], bool(lst["foil_only"])) or 0  # noqa: E731
+        items = got["items"]
+        return {**got, "count": len(items), "usd": sum(price(x["card"]) * x["qty"] for x in items),
+                "new": sum(not x["in_list"] for x in items),
+                "cards": {x["card"]: card_json(rows[x["card"]]) for x in items[:120]}}
+
+    @app.post("/api/lists/{list_id}/add")
+    def lists_add(list_id: int, body: ListAddBody):
+        try:
+            added = lists_mod.add_cards(con(), me(), list_id, [(str(x.get("card")), int(x.get("qty") or 1)) for x in body.cards])
+        except (LookupError, ValueError) as e:
+            raise lists_error(e) from e
+        return {"added": added}
+
+    @app.post("/api/lists/{list_id}/follow")
+    def lists_follow(list_id: int, body: ListFollowBody):
+        """A coleção segue o filtro: as cartas dele entram agora, e as novas do catálogo entram sozinhas."""
+        try:
+            added = lists_mod.follow(con(), me(), list_id, body.filter, body.exclude)
+        except (LookupError, ValueError) as e:
+            raise lists_error(e) from e
+        return {"added": added}
+
+    @app.delete("/api/lists/{list_id}/rules/{index}")
+    def lists_unfollow(list_id: int, index: int):
+        try:
+            lists_mod.unfollow(con(), me(), list_id, index)
+        except LookupError as e:
+            raise lists_error(e) from e
+        return {"ok": True}
 
     @app.post("/api/lists/{list_id}/import")
     def lists_import(list_id: int, body: ListImportBody):

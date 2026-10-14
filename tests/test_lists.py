@@ -50,7 +50,8 @@ def test_a_collection_by_filter_and_a_deck_reserve_the_cards_and_list_what_is_mi
 
         as_(boss)
         # "todas as épicas": a lista segue o catálogo pelo filtro de raridade
-        epics = client.post("/api/lists", json={"game": "lorcana", "name": "Épicas", "rule": {"rarities": ["Epic"]}}).json()["id"]
+        epics = client.post("/api/lists", json={"game": "lorcana", "name": "Épicas"}).json()["id"]
+        assert client.post(f"/api/lists/{epics}/follow", json={"filter": {"rarities": ["Epic"]}}).json() == {"added": 2}
         # o deck colado em texto: a linha que não existe volta para a pessoa corrigir
         made = client.post("/api/lists", json={"game": "lorcana", "name": "Deck do Jafar", "kind": "deck",
                                                "text": "4 Jafar - Wicked Sorcerer\n2x Mickey Mouse - Brave Little Tailor\n1 Coisa Nenhuma"}).json()
@@ -145,3 +146,48 @@ def test_the_schema_25_adds_the_lists_and_the_freed_copy(tmp_path):
     assert "tradable" in {r[1] for r in con.execute("PRAGMA table_info(collection)")}
     assert con.execute("SELECT tradable FROM collection").fetchone()[0] is None  # nenhuma cópia nasce liberada
     assert con.execute("SELECT COUNT(*) FROM lists").fetchone()[0] == 0
+
+
+def test_the_builder_previews_each_block_and_adds_it_at_once(settings, people):
+    con, boss, friend = people
+    with con:  # o texto da carta também conta na busca ("cartas com texto de Mickey")
+        con.execute("""UPDATE cards SET raw = '{"text": "When you play this, if you have Mickey Mouse in play, draw a card."}'
+                       WHERE id = 'gaston'""")
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        col = client.post("/api/lists", json={"game": "lorcana", "name": "Minha coleção"}).json()["id"]
+        # a prévia das épicas: as duas, da que vale mais para a que vale menos, nenhuma na lista ainda
+        seen = client.post(f"/api/lists/{col}/preview", json={"filter": {"rarities": ["Epic"]}}).json()
+        assert [x["card"] for x in seen["items"]] == ["jafar_epic", "elsa_epic"]
+        assert (seen["count"], seen["new"], seen["usd"]) == (2, 2, 35.0) and set(seen["cards"]) == {"jafar_epic", "elsa_epic"}
+        # o bloco segue o catálogo, sem a Elsa (tocada na prévia); a prévia seguinte já mostra o Jafar na lista
+        assert client.post(f"/api/lists/{col}/follow", json={"filter": {"rarities": ["Epic"]}, "exclude": ["elsa_epic"]}).json() == {"added": 1}
+        assert [x["in_list"] for x in client.post(f"/api/lists/{col}/preview", json={"filter": {"rarities": ["Epic"]}}).json()["items"]] == [True, False]
+        # outro bloco: o texto "Mickey" pega o Mickey pelo nome e o Gaston pelo texto da carta; entra como cartas avulsas
+        mickey = client.post(f"/api/lists/{col}/preview", json={"filter": {"q": "mickey"}}).json()
+        assert sorted(x["card"] for x in mickey["items"]) == ["gaston", "mickey"]
+        assert client.post(f"/api/lists/{col}/add", json={"cards": [{"card": "mickey"}, {"card": "gaston"}]}).json() == {"added": 2}
+        got = client.get("/api/lists").json()["lists"][0]
+        assert sorted(x["card"] for x in got["cards"]) == ["gaston", "jafar_epic", "mickey"] and got["rules"] == [{"rarities": ["Epic"]}]
+        # deixar de seguir as épicas tira o Jafar, e as cartas avulsas ficam
+        assert client.delete(f"/api/lists/{col}/rules/0").status_code == 200
+        assert sorted(x["card"] for x in client.get("/api/lists").json()["lists"][0]["cards"]) == ["gaston", "mickey"]
+        assert con.execute("SELECT COUNT(*) FROM list_cards WHERE qty = 0").fetchone()[0] == 0  # a Elsa tirada não precisa mais da linha
+
+        # no deck, o filtro entra com as cópias de cada carta, e a lista colada mostra a prévia antes de entrar
+        deck = client.post("/api/lists", json={"game": "lorcana", "name": "Deck", "kind": "deck"}).json()["id"]
+        assert client.post(f"/api/lists/{deck}/follow", json={"filter": {"rarities": ["Epic"]}}).status_code == 400
+        epics = client.post(f"/api/lists/{deck}/preview", json={"filter": {"rarities": ["Epic"]}, "qty": 4}).json()["items"]
+        assert [x["qty"] for x in epics] == [4, 4]
+        assert client.post(f"/api/lists/{deck}/add", json={"cards": epics}).json() == {"added": 8}
+        pasted = client.post(f"/api/lists/{deck}/preview", json={"text": "2 Jafar - Wicked Sorcerer\n1 Ninguém"}).json()
+        # o Jafar comum é a mesma carta do épico que já está no deck
+        assert (pasted["items"], pasted["unknown"]) == ([{"card": "jafar", "qty": 2, "in_list": True}], ["1 Ninguém"])
+        client.post(f"/api/lists/{deck}/add", json={"cards": pasted["items"]})
+        assert {x["card"]: x["qty"] for x in client.get("/api/lists").json()["lists"][1]["cards"]} == {"jafar_epic": 6, "elsa_epic": 4}
+
+        # a amiga, vendo a coleção do dono, filtra pelas listas dela (as suas), não pelas do dono
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        client.post("/api/lists", json={"game": "lorcana", "name": "Procuro"})
+        mine = client.get("/api/my-lists?game=lorcana").json()["lists"]
+        assert [x["name"] for x in mine] == ["Procuro"]
