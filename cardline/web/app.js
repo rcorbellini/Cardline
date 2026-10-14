@@ -1808,9 +1808,11 @@ function renderChart() {
   }
   const every = Math.ceil(pts.length / Math.max(2, Math.floor(pw / 56)));
   pts.forEach((p, i) => { if (i % every === 0 || i === pts.length - 1) svg += `<text class="tick" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(p.label)}</text>`; });
-  for (const s of SERIES) svg += `<polyline points="${pts.map((p, i) => `${x(i).toFixed(1)},${y(p[s.key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const now = SERIES.find(s => s.key === 'now') || SERIES[0];  // a área fica sob o valor de hoje
+  svg += areaUnder(`chart-${now.key}`, pts.map((p, i) => [x(i), y(p[now.key])]), now.color, m.t + ph);
+  for (const s of SERIES) svg += `<polyline points="${pts.map((p, i) => `${x(i).toFixed(1)},${y(p[s.key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
   const last = pts.at(-1), lx = x(pts.length - 1);
-  for (const s of SERIES) svg += `<circle cx="${lx.toFixed(1)}" cy="${y(last[s.key]).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--panel)" stroke-width="2"/>`;
+  for (const s of SERIES) svg += `<circle cx="${lx.toFixed(1)}" cy="${y(last[s.key]).toFixed(1)}" r="4.5" fill="${s.color}" stroke="var(--dot-ring)" stroke-width="2"/>`;
   const placed = [];  // rótulos no fim só onde não colidem; o resto fica na legenda, tooltip e tabela
   for (const s of [SERIES[0], SERIES[2], SERIES[1]]) {
     const yy = y(last[s.key]);
@@ -1847,7 +1849,7 @@ function renderChart() {
     }
     tip.hidden = false;
     const tw = tip.offsetWidth;
-    tip.style.left = `${xx + 12 + tw > W ? xx - 12 - tw : xx + 12}px`;
+    tip.style.left = `${Math.max(0, Math.min(W - tw, xx + 12 + tw > W ? xx - 12 - tw : xx + 12))}px`;  // sempre dentro do gráfico
   };
   const hide = () => { tip.hidden = true; hair.setAttribute('visibility', 'hidden'); };
   const nearest = ev => { const r = el.getBoundingClientRect(); return Math.round((ev.clientX - r.left - m.l) / (pw / (pts.length - 1))); };
@@ -1866,7 +1868,7 @@ function renderChartTable(pts) {
   const tot = rows.reduce((a, r) => ({ paid: a.paid + r.paid_usd, open: a.open + (r.value_open ?? 0), now: a.now + r.value_now }), { paid: 0, open: 0, now: 0 });
   const line = (label, date, paid, open, now) => `<td>${label}</td><td>${date}</td><td class="r">${money(paid)}</td><td class="r">${money(open)}</td><td class="r">${money(now)}</td><td class="r ${cls(now - paid)}">${money(now - paid, true)}</td>`;
   patch($('#chart-table'), `<table><thead><tr><th>Abertura</th><th>Data</th><th class="r">Pago</th><th class="r">Na abertura</th><th class="r">Hoje</th><th class="r">Resultado</th></tr></thead>
-    <tbody>${rows.map(r => `<tr>${line(`<a href="#/pipelines/${r.id}">#${r.id}</a>`, dt(r.recorded_at || r.created_at), r.paid_usd, r.value_open, r.value_now)}</tr>`).join('')}</tbody>
+    <tbody>${rows.map(r => `<tr>${line(`<a href="#/pipelines/${r.id}">#${r.id}</a>`, dtShort(r.recorded_at || r.created_at), r.paid_usd, r.value_open, r.value_now)}</tr>`).join('')}</tbody>
     <tfoot><tr>${line('Total', '', tot.paid, tot.open, tot.now)}</tr></tfoot></table>`);
 }
 // redesenha quando a largura real do painel muda (layout inicial, rotação do celular, janela)
@@ -1885,9 +1887,18 @@ function watchWidth(el, render) {  // redesenha quando a largura real do painel 
   }).observe(el);
 }
 const dayLabel = d => d.split('-').reverse().slice(0, 2).join('/');  // "2026-10-08" → "08/10"
+const dayShort = d => { const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y.slice(2)}`; };  // "2026-10-08" → "08/10/26"
 const dayTime = d => new Date(`${d}T12:00:00`).getTime();
 // rows: [{ day: 'AAAA-MM-DD', v: { chave: valor } }]; display: valor → unidade do eixo; fmt: valor → texto;
 // uma série com `points` é só de marcadores (sem a linha ligando os dias)
+// a área sob a linha principal: a cor dela, sumindo para baixo (dá corpo ao gráfico sem pesar). O id vem do gráfico e
+// da série, para o HTML não mudar à toa (o patch() redesenharia a cada atualização)
+function areaUnder(id, pts, color, base) {
+  if (pts.length < 2) return '';
+  const d = `M${pts[0][0].toFixed(1)},${base.toFixed(1)} ${pts.map(([a, b]) => `L${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} L${pts.at(-1)[0].toFixed(1)},${base.toFixed(1)}Z`;
+  return `<defs><linearGradient id="area-${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${color};stop-opacity:.26"/>
+    <stop offset="1" style="stop-color:${color};stop-opacity:0"/></linearGradient></defs><path class="area" d="${d}" fill="url(#area-${id})"/>`;
+}
 function timeChart({ wrap, rows, series, display, fmt, axis, what, minStep = 0 }) {
   const width = chartWidths.get(wrap);
   if (!width) return false;
@@ -1910,10 +1921,15 @@ function timeChart({ wrap, rows, series, display, fmt, axis, what, minStep = 0 }
     else if (i === rows.length - 1) svg += `<text class="tick" x="${xx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${dayLabel(r.day)}</text>`;
   });
   const dots = pw / rows.length >= 14;  // com espaço, um marcador por dia; apertado (celular, muitos dias), só o último
+  const main = series.find(s => !s.points), mi = main ? rows.map((r, i) => r.v[main.key] != null ? i : -1).filter(i => i >= 0) : [];
+  if (mi.length > 1) svg += areaUnder(`${wrap.id}-${main.key}`, mi.map(i => [x(i), y(rows[i].v[main.key])]), main.color, m.t + ph);
   for (const s of series) {
     const idx = rows.map((r, i) => r.v[s.key] != null ? i : -1).filter(i => i >= 0);
-    if (idx.length > 1 && !s.points) svg += `<polyline points="${idx.map(i => `${x(i).toFixed(1)},${y(rows[i].v[s.key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    for (const i of dots || s.points ? idx : idx.slice(-1)) svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(rows[i].v[s.key]).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--panel)" stroke-width="2"/>`;
+    if (idx.length > 1 && !s.points) svg += `<polyline points="${idx.map(i => `${x(i).toFixed(1)},${y(rows[i].v[s.key]).toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const i of dots || s.points ? idx : idx.slice(-1)) {
+      const end = i === idx.at(-1) || s.points;  // o ponto de hoje (e os de compra) maiores; os do caminho, discretos
+      svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(rows[i].v[s.key]).toFixed(1)}" r="${end ? 4.5 : 2.5}" fill="${s.color}" stroke="var(--dot-ring)" stroke-width="${end ? 2 : 1}"/>`;
+    }
   }
   const placed = [];  // rótulo no fim de cada linha só onde não colide; o resto fica na legenda, tooltip e tabela
   for (const s of series) {
@@ -1947,7 +1963,7 @@ function timeChart({ wrap, rows, series, display, fmt, axis, what, minStep = 0 }
     }
     tip.hidden = false;
     const tw = tip.offsetWidth;
-    tip.style.left = `${xx + 12 + tw > W ? xx - 12 - tw : xx + 12}px`;
+    tip.style.left = `${Math.max(0, Math.min(W - tw, xx + 12 + tw > W ? xx - 12 - tw : xx + 12))}px`;  // sempre dentro do gráfico
   };
   const hide = () => { tip.hidden = true; hair.setAttribute('visibility', 'hidden'); };
   const nearest = ev => {  // o dia mais perto do ponteiro (os dias não são igualmente espaçados)
@@ -1984,7 +2000,7 @@ function renderValueChart() {
   const rate = () => S.meta.rates[S.cur] ?? 1;
   timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor da coleção' });
   patch($('#value-table'), `<table><thead><tr><th>Data</th>${series.map(s => `<th class="r">${s.label}</th>`).join('')}<th class="r">Cartas na coleção</th></tr></thead>
-    <tbody>${rows.slice().reverse().map(r => `<tr><td>${new Date(`${r.day}T12:00:00`).toLocaleDateString('pt-BR')}</td>${series.map(s => `<td class="r">${money(r.v[s.key])}</td>`).join('')}<td class="r">${fmtInt(r.cards)}</td></tr>`).join('')}</tbody></table>`);
+    <tbody>${rows.slice().reverse().map(r => `<tr><td>${dayShort(r.day)}</td>${series.map(s => `<td class="r">${money(r.v[s.key])}</td>`).join('')}<td class="r">${fmtInt(r.cards)}</td></tr>`).join('')}</tbody></table>`);
 }
 watchWidth($('#value-chart'), renderValueChart);
 function renderViewsChart() {
@@ -2001,7 +2017,7 @@ function renderViewsChart() {
   timeChart({ wrap, rows, series, display: v => v, fmt: fmtInt, axis: v => v.toLocaleString('pt-BR'), what: 'Visualizações', minStep: 1 });
   const total = r => series.reduce((t, s) => t + (r.v[s.key] ?? 0), 0);
   patch($('#views-table'), `<table><thead><tr><th>Data</th>${series.map(s => `<th class="r">${s.label}</th>`).join('')}${series.length > 1 ? '<th class="r">Total</th>' : ''}</tr></thead>
-    <tbody>${rows.slice().reverse().map(r => `<tr><td>${new Date(`${r.day}T12:00:00`).toLocaleDateString('pt-BR')}</td>${series.map(s => `<td class="r">${fmtInt(r.v[s.key])}</td>`).join('')}${series.length > 1 ? `<td class="r">${fmtInt(total(r))}</td>` : ''}</tr>`).join('')}</tbody></table>`);
+    <tbody>${rows.slice().reverse().map(r => `<tr><td>${dayShort(r.day)}</td>${series.map(s => `<td class="r">${fmtInt(r.v[s.key])}</td>`).join('')}${series.length > 1 ? `<td class="r">${fmtInt(total(r))}</td>` : ''}</tr>`).join('')}</tbody></table>`);
 }
 watchWidth($('#views-chart'), renderViewsChart);
 async function loadHistory() {
@@ -2474,9 +2490,10 @@ function renderSetChart() {
       if (h > 0) svg += `<path d="M${x0.toFixed(1)},${(m.t + ph).toFixed(1)}V${(y0 + rr).toFixed(1)}Q${x0.toFixed(1)},${y0.toFixed(1)} ${(x0 + rr).toFixed(1)},${y0.toFixed(1)}H${(x0 + bw - rr).toFixed(1)}Q${(x0 + bw).toFixed(1)},${y0.toFixed(1)} ${(x0 + bw).toFixed(1)},${(y0 + rr).toFixed(1)}V${(m.t + ph).toFixed(1)}Z" fill="${s.color}"/>`;
       if (bw >= 34) svg += `<text class="barlabel" x="${(x0 + bw / 2).toFixed(1)}" y="${(y0 - 6).toFixed(1)}" text-anchor="middle">${nf.format(v)}</text>`;
     });
-    const name = setTitle(g.set), room = Math.max(4, Math.floor(slot / 7));
-    svg += `<text class="tick" x="${cx.toFixed(1)}" y="${H - 26}" text-anchor="middle">${esc(name.length > room ? name.slice(0, room - 1) + '…' : name)}</text>
-      <text class="tick" x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle">${g.n} ${g.n === 1 ? 'booster' : 'boosters'}</text>
+    // o nome cabe na coluna ou vira o código do set; a contagem encolhe para "10×" (o toque e a tabela dizem tudo)
+    const name = setTitle(g.set), room = Math.floor(slot / 7), label = name.length <= room ? name : room >= 8 ? name.slice(0, room - 1) + '…' : shortCode(g.set);
+    svg += `<text class="tick" x="${cx.toFixed(1)}" y="${H - 26}" text-anchor="middle">${esc(label)}</text>
+      <text class="tick" x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle">${slot >= 76 ? `${g.n} ${g.n === 1 ? 'booster' : 'boosters'}` : `${g.n}×`}</text>
       <rect class="hit" data-i="${i}" x="${(cx - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent"/>`;
   });
   const summary = groups.map(g => `${setTitle(g.set)}: ${money(g.open)} na abertura, ${money(g.now)} hoje (${g.n} ${g.n === 1 ? 'booster' : 'boosters'})`).join('; ');
@@ -2795,14 +2812,13 @@ let ytWidth = 0;
 // quando o vídeo saiu na rede: a hora programada (YouTube) ou a da publicação; vinculado à mão, a do vínculo
 const postTime = p => p?.scheduled_at || p?.published_at || p?.posted_at || null;
 const pubTime = r => Object.values(r.posts || {}).map(postTime).filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0] || null;
-const pipeColor = i => `hsl(${(i * 137.508 + 210) % 360} 62% 52%)`;  // ângulo de ouro: vídeos vizinhos com cores bem diferentes
 function renderSocialChart() {
   const card = $('#yt-card');
   if (!card) return;
   const runs = S.runs.filter(r => Object.keys(r.posts || {}).length).sort((a, b) => runTime(a) - runTime(b));
   const nets = NETS.filter(n => runs.some(r => r.posts[n.key]));
   patch($('#yt-connect-resumo'), S.meta.youtube?.connected || !S.meta.youtube?.configured ? '' : ytConnectBox());
-  patch($('#yt-legend'), '');  // as cores são dos vídeos: a legenda fica embaixo das barras
+  patch($('#yt-legend'), nets.map(n => `<li><i style="--c:${n.color}"></i>${n.label}</li>`).join(''));  // a cor é da rede
   $('#yt-tabledetails').hidden = !runs.length;
   // "Atualizar números": lê de novo todos os vídeos que a API alcança (rede conectada e post com ID na rede)
   const canRead = S.meta.youtube?.connected || S.meta.instagram?.connected;
@@ -2820,8 +2836,8 @@ function renderSocialChart() {
     return;
   }
   if (!ytWidth) return;
-  // uma barra por dia de publicação, empilhando os vídeos do dia (uma cor por pipeline); a legenda diz qual é qual
-  // e o horário em que saiu. Vídeo programado que ainda não saiu fica fora das barras (só na tabela).
+  // uma barra por dia de publicação, com os vídeos do dia somados e empilhada por rede (a cor é a da rede); o toque
+  // mostra cada vídeo do dia. Vídeo programado que ainda não saiu fica fora das barras (só na tabela).
   const react = p => p ? (p.likes ?? 0) + (p.comments ?? 0) : null;
   const sum = (r, value) => nets.reduce((t, n) => t + (value(r.posts[n.key]) ?? 0), 0);
   const result = r => r.paid_usd ? (r.value_now - r.paid_usd) / r.paid_usd : null;
@@ -2830,7 +2846,6 @@ function renderSocialChart() {
   const videos = runs.map(r => ({ r, at: pubTime(r) })).filter(v => v.at && new Date(v.at).getTime() <= now)
     .sort((a, b) => new Date(a.at) - new Date(b.at));
   const later = runs.length - videos.length;
-  const color = new Map(videos.map((v, i) => [v.r.id, pipeColor(i)]));
   const dayOf = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const days = [];
   for (const v of videos) {
@@ -2854,12 +2869,10 @@ function renderSocialChart() {
       days.forEach((d, i) => {
         const cx = m.l + slot * (i + 0.5), x0 = cx - bw / 2;
         let base = 0;
-        d.videos.forEach((v, k) => {
-          const val = sum(v.r, mp.value);
-          if (val <= 0) return;
-          const y1 = y(base + val), y0 = y(base), last = k === d.videos.length - 1 || d.videos.slice(k + 1).every(w => sum(w.r, mp.value) <= 0);
-          const rr = last ? Math.min(4, (y0 - y1), bw / 2) : 0;
-          svg += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)}V${(y1 + rr).toFixed(1)}Q${x0.toFixed(1)},${y1.toFixed(1)} ${(x0 + rr).toFixed(1)},${y1.toFixed(1)}H${(x0 + bw - rr).toFixed(1)}Q${(x0 + bw).toFixed(1)},${y1.toFixed(1)} ${(x0 + bw).toFixed(1)},${(y1 + rr).toFixed(1)}V${y0.toFixed(1)}Z" fill="${color.get(v.r.id)}" stroke="var(--panel)" stroke-width="1"/>`;
+        const perNet = nets.map(n => ({ n, val: d.videos.reduce((t, v) => t + (mp.value(v.r.posts[n.key]) ?? 0), 0) })).filter(x => x.val > 0);
+        perNet.forEach(({ n, val }, k) => {
+          const y1 = y(base + val), y0 = y(base), rr = k === perNet.length - 1 ? Math.min(5, (y0 - y1), bw / 2) : 0;
+          svg += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)}V${(y1 + rr).toFixed(1)}Q${x0.toFixed(1)},${y1.toFixed(1)} ${(x0 + rr).toFixed(1)},${y1.toFixed(1)}H${(x0 + bw - rr).toFixed(1)}Q${(x0 + bw).toFixed(1)},${y1.toFixed(1)} ${(x0 + bw).toFixed(1)},${(y1 + rr).toFixed(1)}V${y0.toFixed(1)}Z" fill="${n.color}"/>`;
           base += val;
         });
         if (cx - lastLabel >= 40 || i === days.length - 1) {  // as datas só onde cabem
@@ -2870,16 +2883,19 @@ function renderSocialChart() {
       });
       const label = `${mp.title} por dia de publicação: ${days.map(d => `${dayLabel(d.day)}: ${d.videos.map(v => `#${v.r.id} ${fmtInt(sum(v.r, mp.value))}`).join(', ')}`).join('; ')}`;
       return `<figure class="ytmultiple"><figcaption>${mp.title}</figcaption><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${svg}</svg></figure>`;
-    }).join('') + `<ul class="legend ytpipes">${videos.map(v => `<li><i style="--c:${color.get(v.r.id)}"></i><a href="#/pipelines/${v.r.id}">#${v.r.id}</a>
-        <span>${dayLabel(dayOf(v.at))} às ${hhmm(v.at)}</span></li>`).join('')}</ul>`
-      + (later ? `<p class="muted small ytlater">${later === 1 ? '1 vídeo programado ainda não saiu' : `${later} vídeos programados ainda não saíram`}: entra${later === 1 ? '' : 'm'} no dia em que for${later === 1 ? '' : 'em'} publicado${later === 1 ? '' : 's'}.</p>` : '');
+    }).join('') + (later ? `<p class="muted small ytlater">${later === 1 ? '1 vídeo programado ainda não saiu' : `${later} vídeos programados ainda não saíram`}: entra${later === 1 ? '' : 'm'} no dia em que for${later === 1 ? '' : 'em'} publicado${later === 1 ? '' : 's'}.</p>` : '');
   const changed = patch($('#yt-charts'), html + '<div class="tip" id="yt-tip" hidden></div>');
-  patch($('#yt-table'), `<table><thead><tr><th>Abertura</th><th>Publicação</th><th>Rede</th><th class="r">Resultado</th><th class="r">Visualizações</th><th class="r">Curtidas</th><th class="r">Comentários</th><th class="r">Compart.</th></tr></thead>
+  // no celular a tabela vira lista (cada vídeo em duas linhas): o .brk quebra a linha e o data-label nomeia o número
+  patch($('#yt-table'), `<table class="stack"><thead><tr><th>Abertura</th><th>Publicação</th><th>Rede</th><th class="r">Resultado</th><th class="r">Visualizações</th><th class="r">Curtidas</th><th class="r">Comentários</th><th class="r">Compart.</th></tr></thead>
     <tbody>${runs.flatMap(r => NETS.filter(n => r.posts[n.key]).map(n => { const p = r.posts[n.key], res = result(r), at = postTime(p); return `<tr>
-      <td><a href="#/pipelines/${r.id}">#${r.id}</a></td><td>${at ? `${dt(at)}${new Date(at).getTime() > now ? ' <small class="muted">(programado)</small>' : ''}` : '—'}</td>
+      <td><a href="#/pipelines/${r.id}">#${r.id}</a></td><td>${at ? `${dtShort(at)}${new Date(at).getTime() > now ? ' <small class="muted">(programado)</small>' : ''}` : '—'}</td>
       <td><a href="${esc(p.url)}" target="_blank" rel="noopener">${n.label}</a>${p.manual ? ' <small class="muted">(informado)</small>' : ''}</td>
-      <td class="r ${res == null ? '' : cls(res)}">${res == null ? '—' : pctRes(res)}</td>
-      <td class="r">${fmtInt(p.views)}</td><td class="r">${fmtInt(p.likes)}</td><td class="r">${fmtInt(p.comments)}</td><td class="r">${fmtInt(p.shares)}</td></tr>`; })).join('')}</tbody></table>`);
+      <td class="brk" aria-hidden="true"></td>
+      <td class="r res ${res == null ? 'nil' : cls(res)}" data-label="no booster">${res == null ? '—' : pctRes(res)}</td>
+      <td class="r" data-label="${p.views === 1 ? 'visualização' : 'visualizações'}">${fmtInt(p.views)}</td>
+      <td class="r${p.likes ? '' : ' nil'}" data-label="${p.likes === 1 ? 'curtida' : 'curtidas'}">${fmtInt(p.likes)}</td>
+      <td class="r${p.comments ? '' : ' nil'}" data-label="${p.comments === 1 ? 'comentário' : 'comentários'}">${fmtInt(p.comments)}</td>
+      <td class="r${p.shares ? '' : ' nil'}" data-label="compart.">${fmtInt(p.shares)}</td></tr>`; })).join('')}</tbody></table>`);
   if (!changed || !days.length) return;
   const tip = $('#yt-tip'), wrap = $('#yt-charts');
   wrap.querySelectorAll('.hit').forEach(hit => {
@@ -2892,13 +2908,12 @@ function renderSocialChart() {
       for (const v of d.videos.slice().reverse()) {  // na ordem da pilha: o de cima primeiro
         const r = v.r, res = result(r);
         const row = document.createElement('div'); row.className = 't-row';
-        const key = document.createElement('i'); key.style.setProperty('--c', color.get(r.id));
         const val = document.createElement('b'); val.textContent = fmtInt(sum(r, p => p?.views));
         const name = document.createElement('span');
         const perNet = nets.filter(n => r.posts[n.key]).map(n => `${n.label} ${fmtInt(r.posts[n.key].views)}`).join(', ');
         const nr = sum(r, react);
         name.textContent = `#${r.id} às ${hhmm(v.at)} · ${fmtInt(nr)} ${nr === 1 ? 'reação' : 'reações'}${nets.length > 1 ? ` (${perNet})` : ''}${res != null ? ` · booster ${pctRes(res)}` : ''}`;
-        row.append(key, val, name); tip.append(row);
+        row.append(val, name); tip.append(row);
       }
       tip.hidden = false;
       const box = hit.getBoundingClientRect(), host = wrap.getBoundingClientRect();

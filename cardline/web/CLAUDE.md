@@ -104,6 +104,12 @@ Os testes não rodam o JavaScript da página.
   grupo com `kvHead(título, ação)` (a ação do grupo fica à direita do título, como o "+ Mais uma" das cópias).
 - **Lacrados:** cada linha de `sealed` é uma compra (quantidade e pago por unidade). A lista junta as compras do mesmo
   produto (`sealedGroups()`, por set e nome), e o detalhe (`openSealed`) mostra as compras uma a uma.
+  A foto do lacrado sai sempre por `sealedImg(src)`: ela troca a foto do TCGplayer (fundo branco) pela recortada no
+  servidor (`/lacrados/<produto>_<largura>.webp`, `sealed.cutout`), com a original de reserva.
+- **Gráficos:** os de linha usam `timeChart()` (a área sob a linha principal vem de `areaUnder()`, com id fixo por
+  gráfico, senão o `patch()` redesenharia a cada atualização). Legenda só com poucos itens: o que é de cada barra ou
+  ponto vai no toque (tooltip) e na tabela. Tabela larga demais para o celular ganha `class="stack"` (cada linha vira
+  um item de lista, com `data-label` em cada número e uma `td.brk` onde a linha quebra).
 - Botão de ação destrutiva usa `.btn.danger`; link com cara de texto usa `.linkbtn`; chave liga/desliga é
   `<input type="checkbox" role="switch" class="switch">` dentro de `.switchrow`.
 

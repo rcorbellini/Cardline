@@ -4,6 +4,7 @@
   --shadow: 0 1px 2px rgb(40 30 0 / .06), 0 6px 20px rgb(40 30 0 / .07);
   --radius: 14px;
   --s-now: #2a78d6; --s-spent: #eb6834; --s-open: #1baf7a;  /* séries do gráfico */
+  --dot-ring: var(--panel);  /* o anel dos pontos do gráfico, para descolar da linha */
   --net-youtube: var(--s-now); --net-instagram: var(--s-spent); --net-tiktok: var(--s-open);  /* mesmos slots validados */
   --danger: #c0392b;  /* fundo de ação destrutiva, texto branco */
   color-scheme: light;
@@ -102,14 +103,15 @@ header.top { padding: 24px 0 0; }
 .charthead p { margin: 2px 0 0; font-size: 12px; }
 .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
-.legend i, .tip i { width: 14px; height: 2px; border-radius: 2px; background: var(--c); display: inline-block; flex: none; }
+.legend { font-size: 12px; }
+.legend i, .tip i { width: 12px; height: 3px; border-radius: 3px; background: var(--c); display: inline-block; flex: none; }
 .chartwrap { position: relative; margin-top: 6px; min-height: 40px; }
 .chartwrap svg { display: block; overflow: visible; touch-action: pan-y; }
 .chartwrap svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
-.chartwrap .grid { stroke: var(--line); stroke-width: 1; }
+.chartwrap .grid { stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: 1; stroke-dasharray: 2 5; }
 .chartwrap .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chartwrap .endlabel { fill: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.chartwrap .xhair { stroke: var(--muted); stroke-width: 1; }
+.chartwrap .xhair { stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: 1; stroke-dasharray: 3 3; }
 .chartempty { margin: 18px 0 8px; font-size: 13px; }
 .tip {
   position: absolute; top: 0; pointer-events: none; z-index: 3; min-width: 190px; padding: 8px 10px;
@@ -120,13 +122,42 @@ header.top { padding: 24px 0 0; }
 .tip .t-row b { font-variant-numeric: tabular-nums; min-width: 72px; }
 .tip .t-row span { color: var(--muted); }
 .tip .t-foot { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 5px; }
-.charttable summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 4px; width: max-content; }
-.charttable > div { overflow-x: auto; }
-.charttable table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-.charttable th, .charttable td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-.charttable th { color: var(--muted); font-weight: 600; font-size: 12px; }
+/* "Ver tabela": um botão discreto com a seta; a tabela num grupo (como os detalhes), cabeçalho sem faixa, uma linha fina
+   entre as linhas, os números à direita e os títulos quebrando em duas linhas para caber no celular */
+.charttable summary {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px 4px 8px;
+  border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; width: max-content;
+}
+.charttable summary::-webkit-details-marker { display: none; }
+.charttable summary::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg); transition: transform .2s ease; margin-right: 2px; }
+.charttable[open] summary::before { transform: rotate(45deg) translate(-2px, -1px); }
+.charttable summary:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.charttable > div { overflow-x: auto; margin-top: 8px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.charttable table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.charttable th, .charttable td { padding: 9px 10px; border-bottom: .5px solid color-mix(in srgb, var(--text) 12%, transparent); text-align: left; white-space: nowrap; }
+.charttable th:first-child, .charttable td:first-child { padding-left: 14px; }
+.charttable th:last-child, .charttable td:last-child { padding-right: 14px; }
+.charttable th { color: var(--muted); font-weight: 600; font-size: 11.5px; white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.charttable tbody tr:last-child td { border-bottom: 0; }
 .charttable .r { text-align: right; font-variant-numeric: tabular-nums; }
-.charttable tfoot td { font-weight: 700; border-bottom: 0; }
+.charttable tfoot td { font-weight: 700; border-bottom: 0; border-top: .5px solid color-mix(in srgb, var(--text) 20%, transparent); }
+.charttable a { color: var(--text); font-weight: 600; }
+@media (max-width: 560px) { .charttable th, .charttable td { padding: 8px 7px; font-size: 12.5px; } .charttable th { font-size: 11px; } }
+.charttable td.brk { display: none; }
+@media (max-width: 560px) {  /* tabela larga demais (as redes): cada linha vira um item de lista, os números com o nome */
+  .charttable table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .charttable table.stack, .charttable table.stack tbody { display: block; }
+  .charttable table.stack tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; padding: 10px 14px;
+    border-bottom: .5px solid color-mix(in srgb, var(--text) 12%, transparent); }
+  .charttable table.stack tr:last-child { border-bottom: 0; }
+  .charttable table.stack td { display: block; padding: 0; border: 0; white-space: nowrap; }
+  .charttable table.stack td.brk { display: block; flex-basis: 100%; height: 0; }
+  .charttable table.stack td.nil { display: none; }  /* no celular, os zeros e o que não há ficam de fora */
+  .charttable table.stack td.res { order: 1; }  /* o resultado do booster por último */
+  .charttable table.stack td[data-label] { font-variant-numeric: tabular-nums; }
+  .charttable table.stack td[data-label]::after { content: " " attr(data-label); color: var(--muted); font-size: 12px; }
+}
 .vidbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; font-size: 13px; color: var(--muted); }
 .vidbar .seg button { height: 30px; font-size: 13px; }
 .vidbar .seg button:disabled { cursor: default; opacity: .6; }
@@ -1037,15 +1068,11 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .cardchart .charthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .cardchart .copieshead { margin: 0; }
 .cardchart .chartwrap { min-height: 0; }
-.ytpipes { flex-basis: 100%; gap: 4px 12px; }
-.ytpipes li { gap: 5px; }
-.ytpipes i { width: 10px; height: 10px; border-radius: 3px; }
-.ytpipes a { font-weight: 600; color: var(--text); text-decoration: none; }
 .ytlater { flex-basis: 100%; margin: -16px 0 0; }
-.ytcharts .tip i { width: 10px; height: 10px; border-radius: 3px; }
 .pickcards li.pickhead { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 2px 2px; }
-.pickcards img.sealedthumb, .pickcards .sealedthumb { display: block; flex: none; width: 40px; height: 40px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 6px; }
-.tradeitem img.sealedthumb, .tradeitem .sealedthumb { display: block; width: 52px; height: 52px; aspect-ratio: auto; object-fit: contain; background: var(--panel-2); border-radius: 8px; }
+.pickcards img.sealedthumb, .pickcards .sealedthumb { display: block; flex: none; width: 40px; height: 40px; aspect-ratio: auto; object-fit: contain; border-radius: 6px; }
+.pickcards span.sealedthumb, .tradeitem span.sealedthumb { background: var(--panel-2); }
+.tradeitem img.sealedthumb, .tradeitem .sealedthumb { display: block; width: 52px; height: 52px; aspect-ratio: auto; object-fit: contain; border-radius: 8px; }
 .bellbtn { position: relative; width: 38px; padding: 0; display: grid; place-items: center; }
 .bellbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .bellbtn .badge { position: absolute; top: -6px; right: -6px; background: var(--down); font-size: 10px; padding: 1px 5px; line-height: 1.4; }
