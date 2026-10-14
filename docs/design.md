@@ -121,12 +121,17 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   alça ⠿ (`.draghandle`, `touch-action: none`) fica à esquerda, fora do link; o arraste é com pointer events (a linha
   segue o dedo com `transform` e troca de lugar no DOM ao passar a metade da vizinha) e as setas do teclado fazem o
   mesmo. Durante o arraste, `listDrag` impede o `renderLists()` de redesenhar. Nota curta embaixo explica a ordem.
+  A lixeira (`.listdel`, cinza, vermelha no hover) fica à direita, fora do link, e pede confirmação (o dono pediu
+  excluir dali). Com ela, a coluna "para completar" espremia o nome em 320 px: até 480 px o valor desce para uma
+  linha própria (`.svalm`) e a coluna some.
 - **A página da lista é um carrinho** (o dono pediu, 14/10/2026: "procura carta e adiciona lá", depois de achar
   estranho o "Na lista | Todas as cartas" com tocar para pôr ou tirar). São duas telas com endereço próprio, para o
   "voltar" do celular funcionar: a lista (`#/colecao/listas/ID`) e "Adicionar cartas" (`…/ID/adicionar`).
   - o topo da lista: o título com os chips do tipo, a frase do que vale, dois cartões de número, os avisos do deck e
     a linha `.listcta` com "+ Adicionar cartas" (a ação principal; no celular, estica) e "Editar a lista" (`ghost`; o
-    Excluir fica dentro, como nos Ajustes do iPhone). Antes o Editar era um `.linkbtn` no título, e o dono não achou;
+    Excluir fica dentro, como nos Ajustes do iPhone). Antes o Editar era um `.linkbtn` no título, e o dono não achou.
+    No perfil de outra pessoa, a mesma linha tem só "Copiar para as minhas listas" (`ghost`), que leva para a cópia,
+    no seu perfil; o "Copiar o texto" do deck (área de transferência) mudou de nome para não confundir;
   - o topo de "Adicionar cartas": "← nome da lista", o título e "Ver a lista (N)" à direita (o contador do carrinho),
     com uma frase do que as cores e o ✓ querem dizer;
   - a barra `.filters.listfilters` (gruda no topo): a busca, a ordem, `Grade | Lista` (a mesma escolha da coleção,

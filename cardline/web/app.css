@@ -1332,6 +1332,14 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* a visão geral das listas: arrastar pelo ⠿ muda a ordem (que vale para a reserva das exclusivas) */
 .listrows > li { display: flex; align-items: center; }
 .listrows > li > a { flex: 1; min-width: 0; }
+.listdel { flex: none; align-self: stretch; width: 40px; margin-left: -10px; border: 0; padding: 0 8px 0 0; background: none;
+  color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.listdel:hover { color: var(--down); }
+.listdel:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
+/* no celular, o "para completar" desce para a linha do progresso: com a lixeira, a coluna da direita espremia o nome */
+.svalm { display: none; }
+@media (max-width: 480px) { .listrow .sval { display: none; } .rinfo .svalm { display: flex; } }
+@media (max-width: 380px) { .listdel { width: 32px; margin-left: -8px; padding-right: 4px; } }
 .listrows > li.dragging { position: relative; z-index: 3; background: var(--panel); box-shadow: var(--shadow); border-radius: 12px; }
 .draghandle { flex: none; align-self: stretch; width: 34px; margin-right: -14px; border: 0; padding: 0 0 0 8px; background: none; color: var(--muted);
   cursor: grab; touch-action: none; display: grid; place-items: center; }

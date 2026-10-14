@@ -124,6 +124,16 @@ def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: st
             (user_id, game, kind, _name(name), int(foil_only), int(exclusive), last + 1, now, now)).lastrowid
 
 
+def copy(con: sqlite3.Connection, user_id: int, src: sqlite3.Row, limit: int | None = None) -> int:
+    """Uma lista sua igual a outra (a de outra pessoa, no perfil dela): o nome, o tipo, o acabamento e as cartas, no
+    fim da ordem. As cópias seguem o padrão do tipo (o deck exclusivo), porque a reserva é da sua coleção."""
+    new = create(con, user_id, src["game"], src["name"], src["kind"], bool(src["foil_only"]), limit)
+    with con:
+        con.executemany("INSERT INTO list_cards(list_id, card_id, qty) VALUES (?, ?, ?)",
+                        [(new, cid, qty) for cid, qty in members(con, src).items()])
+    return new
+
+
 def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None = None,
            foil_only: bool | None = None, exclusive: bool | None = None) -> sqlite3.Row:
     """Muda o nome e as opções."""

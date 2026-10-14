@@ -272,3 +272,28 @@ def test_the_schema_27_closes_the_live_lists_and_shows_every_list_with_the_accou
     assert tuple(con.execute("SELECT rule, live, public FROM lists WHERE id = 90").fetchone()) == (None, 0, 1)
     assert sorted(tuple(r) for r in con.execute("SELECT card_id, qty FROM list_cards WHERE list_id = 90")) == [
         ("jafar_epic", 1), ("mickey", 1)]
+
+
+def test_a_list_seen_on_another_profile_is_copied_to_your_lists(settings, people):
+    con, boss, friend = people
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        deck = client.post("/api/lists", json={"game": "lorcana", "name": "Deck do Jafar", "kind": "deck"}).json()["id"]
+        client.put(f"/api/lists/{deck}/cards/jafar", json={"qty": 4})
+        client.put(f"/api/lists/{deck}/cards/mickey", json={"qty": 2})
+        # a amiga, no perfil do dono, copia o deck: vira uma lista dela, com as mesmas cartas e o que ela tem
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        made = client.post(f"/api/lists/{deck}/copy")
+        assert made.status_code == 201
+        mine = client.get("/api/lists").json()["lists"]
+        assert [(x["id"], x["name"], x["kind"], x["exclusive"]) for x in mine] == [(made.json()["id"], "Deck do Jafar", "deck", True)]
+        assert {x["card"]: x["qty"] for x in mine[0]["cards"]} == {"jafar": 4, "mickey": 2}
+        assert len(client.get("/api/lists", headers={"X-Cardline-Owner": str(boss.id)}).json()["lists"]) == 1  # a do dono fica
+        # de quem não se vê a coleção, não copia; e o limite do plano vale
+        auth.set_profile(con, boss.id, public=False)
+        assert client.post(f"/api/lists/{deck}/copy").status_code == 404
+        auth.set_profile(con, boss.id, public=True)
+        for _ in range(2):
+            client.post(f"/api/lists/{deck}/copy")
+        full = client.post(f"/api/lists/{deck}/copy")
+        assert full.status_code == 403 and "3 listas" in full.json()["detail"]

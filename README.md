@@ -147,7 +147,9 @@ coloridas, e as que já estão na lista têm o ✓. O catálogo só aparece com 
 
 **Tocar numa carta abre o detalhe**, e lá a chave de cada lista põe ou tira a carta. **Adicionar todas (N)** (na
 busca) e **Remover todas (N)** (na lista) valem para o que o filtro mostra, sempre com a quantidade. A lista nova abre
-já em **Adicionar cartas**. Quem vê a sua coleção vê também as listas: elas têm a mesma visibilidade da conta.
+já em **Adicionar cartas**. Quem vê a sua coleção vê também as listas: elas têm a mesma visibilidade da conta. No
+perfil de outra pessoa, **Copiar para as minhas listas** cria uma lista sua com as mesmas cartas (conta no limite do
+plano). Na aba **Listas**, a lixeira de cada linha exclui a lista (as cartas ficam na coleção).
 
 Cada lista mostra o que você tem, o que falta e quanto custa completar pelo preço de hoje. O detalhe de qualquer carta
 (da sua coleção, de uma lista ou da coleção de outra pessoa) tem o grupo **Listas**: cada uma das suas listas com uma
@@ -632,6 +634,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/lists/{id}` | `{"name", "foil_only", "exclusive"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown` e as fotos em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |
+| POST | `/api/lists/{id}/copy` | copia para as suas listas uma lista que você vê (a de outra pessoa, sem o cabeçalho `X-Cardline-Owner`): o nome, o tipo, o acabamento e as cartas, no fim da ordem; 404 se você não vê a coleção, 403 passou do limite do plano. Devolve `id` |
 | POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty"}`: "Adicionar todas" ou "Remover todas" com o filtro da página. Devolve `n` |
 | PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está). Vale também no perfil de outra pessoa, nas suas listas |
 | POST | `/api/lists/{id}/import` | `{"text": "4 Jafar - Wicked Sorcerer"}` soma as cartas da lista colada; devolve `added` e `unknown` |

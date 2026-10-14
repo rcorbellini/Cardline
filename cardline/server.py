@@ -1146,6 +1146,18 @@ def create_app(settings: Settings) -> FastAPI:
             raise lists_error(e) from e
         return {"ok": True}
 
+    @app.post("/api/lists/{list_id}/copy", status_code=201)
+    def lists_copy(list_id: int):
+        """Copia para as suas listas uma lista que você vê (a de outra pessoa, no perfil dela)."""
+        c, user = con(), viewer().user
+        src = c.execute("SELECT * FROM lists WHERE id = ?", (list_id,)).fetchone()
+        if src is None or not auth.can_see(c, settings, user, src["user_id"]):
+            raise HTTPException(404, "Lista não encontrada.")
+        try:
+            return {"id": lists_mod.copy(c, me(), src, plans.list_limit(c, settings, user))}
+        except (PermissionError, ValueError) as e:
+            raise lists_error(e) from e
+
     @app.delete("/api/lists/{list_id}")
     def lists_delete(list_id: int):
         try:
