@@ -106,7 +106,7 @@ body { background: transparent; }
 
 /* ---- as superfícies: vidro desfocado, com a borda acesa ---- */
 .stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs, .colorchips,
-input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, .filters, .filtertoggle, .chip {
+.filters, .filtertoggle, .chip {
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
 .stat, .panel, table.list, .kind, .pull, .reprocess {
@@ -178,10 +178,12 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .3); -webkit-backdrop-filter: bl
 }
 .tilecell .tile { background: transparent; box-shadow: none; }
 
-/* ---- os botões: lentes de vidro claro, sem cor sólida ---- */
+/* ---- os botões: lentes de vidro claro, sem cor sólida ----
+   A hierarquia segue o Liquid Glass da Apple: a cor do destaque vai só na ação principal da tela (uma, no máximo
+   duas). O resto é lente clara (.btn.ghost, a secundária) ou texto (.linkbtn, a terciária). Opção marcada (seletor,
+   chip, filtro aberto) é uma lente mais cheia, sem cor: estado não é ação. */
 .btn, .iconbtn, .seg, .chip, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, .filtertoggle { border-radius: 999px; }
-.btn, .iconbtn, .seg, .chip, .filtertoggle, .avatarbtn, .dockaction,
-input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select {
+.btn, .iconbtn, .seg, .chip, .filtertoggle, .avatarbtn, .dockaction {
   background: var(--lens); border-color: transparent; color: var(--text);
   box-shadow: var(--lens-rim), var(--lens-glow);
   -webkit-backdrop-filter: blur(14px) saturate(160%) brightness(1.06); backdrop-filter: blur(14px) saturate(160%) brightness(1.06);
@@ -196,14 +198,30 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [ty
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
 }
-input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select { padding: 0 16px; }
-input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus, select:focus { outline: none; box-shadow: var(--lens-rim), 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
-/* de destaque: a mesma lente, com um véu da cor do destaque, o texto nessa cor e o halo puxando para ela */
-.btn:not(.ghost):not(.danger), .seg button[aria-pressed="true"], .filtertoggle[aria-expanded="true"], .chip[aria-pressed="true"], .dockaction {
+/* os campos não são botões: um poço raso no vidro, sem lente, halo nem desfoque próprio (vidro sobre vidro embaralha) */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select {
+  padding: 0 16px; border: 0; color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent), inset 0 1px 3px rgb(0 0 0 / .12);
+  transition: box-shadow .15s ease, background .15s ease;
+}
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus, select:focus {
+  outline: none; background: color-mix(in srgb, var(--text) 4%, transparent);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent), 0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])::placeholder { color: var(--muted); }
+select option { background: var(--bg); color: var(--text); }
+/* a principal: a mesma lente, com um véu da cor do destaque, o texto nessa cor e o halo puxando para ela */
+.btn:not(.ghost):not(.danger), .dockaction {
   background: var(--lens), color-mix(in srgb, var(--tint) 14%, transparent);
   color: var(--accent); font-weight: 700;
   box-shadow: var(--lens-rim), inset 0 0 14px color-mix(in srgb, var(--tint) 22%, transparent), var(--lens-glow),
     0 6px 20px -6px color-mix(in srgb, var(--tint) 45%, transparent);
+}
+/* marcado: a lente mais cheia e o texto forte, na cor do texto */
+.seg button[aria-pressed="true"], .filtertoggle[aria-expanded="true"], .chip[aria-pressed="true"] {
+  background: var(--lens), color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-weight: 700;
+  border-color: transparent; box-shadow: var(--lens-rim), var(--lens-glow);
 }
 .btn.danger { background: var(--lens), color-mix(in srgb, var(--down) 10%, transparent); color: var(--down); border: 0; }
 .btn, .iconbtn, .seg button, .filtertoggle, .chip, .dockaction { transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
@@ -223,11 +241,7 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [ty
   position: absolute; z-index: 0; pointer-events: none; border-radius: 999px; transform-origin: center;
   background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow);
 }
-.seg > .glider {
-  background: var(--lens), color-mix(in srgb, var(--tint) 14%, transparent);
-  box-shadow: var(--lens-rim), inset 0 0 14px color-mix(in srgb, var(--tint) 22%, transparent), var(--lens-glow),
-    0 6px 20px -6px color-mix(in srgb, var(--tint) 45%, transparent);
-}
+.seg > .glider { background: var(--lens), color-mix(in srgb, var(--text) 9%, transparent); }
 
 /* o jogo: embaixo da marca, só o texto e a seta (uma lente ali brigaria com o logo); o menu é um painel de vidro */
 .gamepick { margin-left: 0; padding: 0 2px; height: 24px; }
@@ -273,3 +287,19 @@ nav.tabs a[aria-current="page"] { color: var(--text); background: var(--lens); b
   .docktabs a[aria-current="page"] { color: var(--text); background: var(--lens); box-shadow: var(--lens-rim), var(--lens-glow); }
   .docktabs a[aria-current="page"] svg { color: var(--accent); }
 }
+
+/* ---- os filtros da coleção ---- */
+/* as cores: só os círculos, sem caixa; com uma marcada, as outras apagam e a marcada ganha a lente */
+.inkchip { width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; opacity: 1; transition: opacity .2s ease, transform .15s ease; }
+.inkchip svg { width: 28px; height: 28px; }
+.inkchips:has([aria-pressed="true"]) .inkchip:not([aria-pressed="true"]) { opacity: .38; }
+.inkchip[aria-pressed="true"] { background: var(--lens); border: 0; box-shadow: var(--lens-rim), var(--lens-glow); }
+.inkchip:active { transform: scale(.92); }
+/* os selects dos filtros extras, com menos folga (cabem "Todas as raridades" e "Normal e reverse holo") */
+.morefilters select { padding: 0 8px 0 14px; text-overflow: ellipsis; }
+/* o número de filtros valendo é o único ponto de cor da barra */
+.filtertoggle .fcount { box-shadow: 0 0 0 2px var(--bg); }
+/* a terciária: texto na cor do texto, sublinhado leve (a cor fica para a principal) */
+.linkbtn { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+.linkbtn.danger { color: var(--down); }

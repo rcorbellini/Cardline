@@ -83,6 +83,10 @@ Os testes não rodam o JavaScript da página.
   Nos seletores (`.seg`), nas abas e no menu de baixo, a opção marcada fica numa lente só (`.glider`, do `glide()`), que
   escorre de uma opção para a outra seguindo o `aria-pressed`/`aria-current`: grupo novo com esses atributos já ganha o
   efeito, sem código.
+  **Hierarquia (como o Liquid Glass da Apple):** a cor do destaque vai só na ação principal da tela (`.btn`; uma, no
+  máximo duas por tela). A secundária é `.btn.ghost` (lente clara) e a terciária é `.linkbtn` (texto). Botão que se
+  repete em cada linha ou cartão é sempre `ghost`. Opção marcada (seletor, chip, filtro aberto) é uma lente mais cheia,
+  sem cor. Os campos (`input`, `select`) não são lentes: são um poço raso no vidro, sem desfoque próprio.
   Para voltar ao estilo de antes, tire o `<link>` do `index.html`. Superfície nova usa os tokens e já entra no vidro.
 
 - As cores são tokens em `:root` (`--bg`, `--panel`, `--text`, `--muted`, `--accent`, `--up`, `--down`...),

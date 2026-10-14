@@ -288,7 +288,7 @@ function setupFilters() {
 }
 for (const k of ['q', 'set', 'rarity', 'foil', 'min', 'sort']) $('#' + k).addEventListener('input', e => { F[k] = e.target.value; renderCollection(); });
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { F.view = b.dataset.view; renderCollection(); });
-$('#clear').onclick = () => { F = { ...defaults, view: F.view }; renderCollection(); };
+$('#clear').onclick = () => { F = { ...defaults, view: F.view, sort: F.sort }; renderCollection(); };  // a ordem não é filtro: fica
 $('#filter-toggle').onclick = () => { filtersOpen = !filtersOpen; store.set('filtersOpen', filtersOpen); renderCollection(); };
 
 function renderCollection() {
@@ -304,6 +304,7 @@ function renderCollection() {
   $('#filter-toggle').title = `${filtersOpen ? 'Esconder' : 'Mostrar'} os filtros${hidden ? ` (${hidden} valendo)` : ''}`;
   $('#filter-count').hidden = !hidden;
   $('#filter-count').textContent = hidden;
+  $('#clear').hidden = !hidden && !F.q;  // só aparece com algo para limpar
   const q = norm(F.q.trim()), min = parseFloat(F.min), rate = S.meta.rates[S.cur] ?? 1;
   const list = entries.filter(e =>
     (!q || e.text.includes(q)) && (!F.set || e.c.set === F.set) && (!F.rarity || e.c.rarity === F.rarity) &&
@@ -663,7 +664,7 @@ function renderRuns() {
   const head = `<div class="toolbar"><h2>Pipelines</h2>
     <div class="seg" role="group" aria-label="Tipo de pipeline">${filters.map(([k, label]) =>
       `<button data-runkind="${k}" aria-pressed="${runKind === k}">${label}</button>`).join('')}</div>
-    <span class="spacer"></span><a class="btn" href="#/nova" data-write>+ Nova pipeline</a></div>`;
+    <span class="spacer"></span><a class="btn ghost" href="#/nova" data-write>+ Nova pipeline</a></div>`;
   const runs = runKind === 'atualizacao' ? [] : S.runs.filter(r => runKind === 'todas' || r.kind === runKind);  // do jogo escolhido
   const jobs = ['todas', 'atualizacao'].includes(runKind) ? S.jobs : [];
   const list = [...runs.map(r => ({ r, t: new Date(r.created_at) })), ...jobs.map(j => ({ j, t: new Date(j.started_at) }))]
@@ -1636,7 +1637,7 @@ async function showTerms() {
   catch { /* sem rede: fica o link */ }
   $('#dlgbody').innerHTML = `<div class="terms"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     ${article ? article.innerHTML : '<p>Não deu para carregar o termo agora.</p>'}
-    <div class="actions"><button class="btn" type="button" data-close>Fechar</button>
+    <div class="actions"><button class="btn ghost" type="button" data-close>Fechar</button>
       <a class="btn ghost" href="/termos" target="_blank" rel="noopener">Abrir em outra aba</a></div></div>`;
   $('#dlg').className = 'dlg termsbox';
   $('#dlg').showModal();
@@ -2210,7 +2211,7 @@ function renderSets() {
         </div>` : `<p class="muted">Ainda não baixado: sem cartas, preços nem reconhecimento.</p>
         <div class="seticonactions">${loading.has(x.code) ? '<span class="muted">Baixando…</span>'
           : queued.has(x.code) ? `<span class="muted">Na fila</span> <button class="linkbtn" data-sync-cancel="${queued.get(x.code)}" data-admin>Tirar da fila</button>`
-          : `<button class="btn small" data-set-download="${esc(x.code)}" data-admin>Baixar</button>`}</div>`}
+          : `<button class="btn ghost small" data-set-download="${esc(x.code)}" data-admin>Baixar</button>`}</div>`}
       </div>
     </article>`;
   const q = norm(setsQuery.trim());
@@ -2858,7 +2859,7 @@ function renderAdmin() {
             ${v.terms ? ` · <button type="button" class="linkbtn" data-terms>termo de ${esc(v.terms.split('-').reverse().join('/'))}</button>` : ''}</span>
           ${v.copies?.length ? `<br><span class="small">Pipelines de parceiro: ${v.copies.map(x => `${x.mine ? `<a href="#/pipelines/${x.id}">#${x.id}</a>` : `#${x.id}`}
             (${esc(x.user || '—')}, ${esc((STATUS[x.status] || x.status).toLowerCase())})`).join(' · ')}</span>` : ''}</span>
-        ${v.video ? `<span class="partneractions"><button type="button" class="btn small" data-partner-run="${v.id}" title="Roda o vídeo original de novo numa conta, com o logo, a narração e as redes dela">Nova pipeline</button>
+        ${v.video ? `<span class="partneractions"><button type="button" class="btn ghost small" data-partner-run="${v.id}" title="Roda o vídeo original de novo numa conta, com o logo, a narração e as redes dela">Nova pipeline</button>
           <a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.${esc(v.video.split('.').pop())}" title="O vídeo como foi enviado, sem overlay nem narração">Baixar original</a></span>`
           : '<span class="muted small">vídeo original não encontrado</span>'}</li>`).join('')}</ul>`
         : '<p class="muted">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
@@ -3540,8 +3541,8 @@ function renderTrade() {
       <div class="stat"><small>Diferença</small><b class="num ${cls(diff)}">${money(diff, true)}</b><span class="breakdown">o que recebe − o que entrega</span></div>
     </div>
     <div class="tradecols">
-      ${section(`Você recebe <span class="muted">(da coleção de ${who})</span>`, get, open ? `<button class="btn small" data-trade-pick="other">+ Pedir</button>` : '')}
-      ${section('Você entrega <span class="muted">(da sua coleção)</span>', give, open ? `<button class="btn small" data-trade-pick="mine">+ Oferecer</button>` : '')}
+      ${section(`Você recebe <span class="muted">(da coleção de ${who})</span>`, get, open ? `<button class="btn ghost small" data-trade-pick="other">+ Pedir</button>` : '')}
+      ${section('Você entrega <span class="muted">(da sua coleção)</span>', give, open ? `<button class="btn ghost small" data-trade-pick="mine">+ Oferecer</button>` : '')}
     </div>
     <section class="panel tradeagree">
       <ol class="steps">${steps.join('')}</ol>

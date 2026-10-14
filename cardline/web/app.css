@@ -181,6 +181,15 @@ input, select {
 .morefilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
 .morefilters[hidden] { display: none; }
 .inkchips { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 560px) {  /* no celular: os filtros extras numa grade alinhada (set e preço, raridade e acabamento, cores) */
+  .morefilters { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .morefilters > * { grid-column: span 6; }
+  .morefilters #set { grid-column: span 7; order: 1; }
+  .morefilters #min { grid-column: span 5; order: 2; width: auto; }
+  .morefilters #rarity { order: 3; }
+  .morefilters #foil { order: 4; }
+  .morefilters .inkchips { grid-column: 1 / -1; order: 5; }
+}
 .logoopt img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: var(--panel-2); flex: none; }
 /* cores do overlay: o seletor (uma cor por vez) e, ao lado no computador, a prévia do painel do topo e da etiqueta */
 .switchrow.colorsopt { display: grid; grid-template-columns: minmax(0, 1fr); cursor: default; }
@@ -282,7 +291,9 @@ input, select {
 .inkchip:hover { opacity: 1; }
 .inkchip[aria-pressed="true"] { opacity: 1; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
 .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.resultbar { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: var(--muted); font-size: 13px; padding: 4px 0 12px; }
+.resultbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 13px; padding: 4px 0 12px; }
+.resultbar #count { white-space: nowrap; }  /* a contagem numa linha só; sem espaço, as ações descem inteiras */
+.resultbar .resultactions { margin-left: auto; }
 .resultbar b { color: var(--text); }
 .linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
 .empty { text-align: center; color: var(--muted); padding: 60px 16px; }
