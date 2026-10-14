@@ -32,9 +32,12 @@
   <header class="top">
     <div class="brand">
       <a class="brandicon" href="#/colecao" aria-label="Cardline: início"><img id="brand-icon" src="/brand/lorcana-light-icon.png" alt=""></a>
-      <div><h1 class="brandword"><img id="brand-word" src="/brand/lorcana-light-word.png" alt="Cardline"></h1><p id="brand-sub">Coleção</p></div>
+      <div class="brandtext"><h1 class="brandword"><img id="brand-word" src="/brand/lorcana-light-word.png" alt="Cardline"></h1>
+        <!-- o jogo: a pílula embaixo da marca abre o menu com os três (no lugar do seletor que ocupava uma linha) -->
+        <button type="button" class="gamepick" id="game-pick" aria-haspopup="menu" aria-expanded="false" aria-controls="game-menu">
+          <span id="brand-sub">Disney Lorcana</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+        <div class="gamemenu" id="game-menu" role="menu" aria-label="Jogo" hidden></div></div>
       <span class="spacer"></span>
-      <div class="seg gameswitch" id="game-switch" role="group" aria-label="Jogo"></div>
       <div class="seg" id="currency" role="group" aria-label="Moeda"></div>
       <button class="iconbtn" id="theme" title="Alternar tema claro/escuro">Tema</button>
       <a class="btn newbtn" href="#/nova" data-write aria-label="Nova pipeline"><span>+ Nova<span class="wide"> pipeline</span></span></a>

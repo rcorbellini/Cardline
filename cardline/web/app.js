@@ -3753,10 +3753,35 @@ $('#admin-tabs').onclick = ev => { const b = ev.target.closest('[data-subtab]');
 
 // ---- o jogo escolhido: vale para a Coleção, as Estatísticas, as Pipelines, os Sets e a nova pipeline ----
 function renderGameSwitch() {
-  $('#game-switch').innerHTML = S.meta.games.map(g => `<button data-game="${g.key}" aria-pressed="${g.key === S.game}">${esc(g.short)}</button>`).join('');
-  $('#brand-sub').textContent = `Coleção · ${G().name}`;
+  $('#brand-sub').textContent = G().name;
+  $('#game-pick').setAttribute('aria-label', `Jogo: ${G().name}. Trocar de jogo`);
   renderBrand();
 }
+function gameMenu(open) {  // o menu dos jogos, com o ícone de cada um e quantas cartas a coleção tem dele
+  const menu = $('#game-menu'), pick = $('#game-pick');
+  if (!open) { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); return; }
+  const qty = {};
+  for (const o of S.col?.owned || []) { const g = S.col.cards[o.card].game || 'lorcana'; qty[g] = (qty[g] || 0) + o.qty; }
+  const theme = shownTheme();
+  menu.innerHTML = S.meta.games.map(g => `<button type="button" role="menuitemradio" data-game="${g.key}"
+      aria-checked="${g.key === S.game}"><img src="/brand/${g.key}-${theme}-icon.png" alt="">
+      <span><b>${esc(g.name)}</b><small>${qty[g.key] ? `${qty[g.key].toLocaleString('pt-BR')} ${qty[g.key] === 1 ? 'carta' : 'cartas'}` : 'nenhuma carta ainda'}</small></span>
+      ${g.key === S.game ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>' : ''}</button>`).join('');
+  menu.hidden = false;
+  menu.style.translate = '';
+  const over = menu.getBoundingClientRect().right - (innerWidth - 12);  // em tela estreita, puxa para dentro
+  if (over > 0) menu.style.translate = `${-over}px 0`;
+  pick.setAttribute('aria-expanded', 'true');
+  menu.querySelector('[aria-checked="true"]')?.focus();
+}
+$('#game-pick').onclick = () => gameMenu($('#game-menu').hidden);
+$('#game-menu').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; gameMenu(false); $('#game-pick').focus(); setGame(b.dataset.game); };
+$('#game-menu').onkeydown = e => {  // setas andam entre os jogos; Esc fecha e volta para a pílula
+  const items = [...$('#game-menu').querySelectorAll('[data-game]')], i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') { e.stopPropagation(); gameMenu(false); $('#game-pick').focus(); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+};
+document.addEventListener('pointerdown', e => { if (!$('#game-menu').hidden && !e.target.closest('#game-menu, #game-pick')) gameMenu(false); });
 function setGame(key, quiet = false) {
   if (!GAMES[key] || key === S.game) return;
   S.game = key;
@@ -3770,7 +3795,6 @@ function setGame(key, quiet = false) {
   syncUrl();  // antes de rotear: o endereço já diz o jogo novo
   route();
 }
-$('#game-switch').onclick = e => { const b = e.target.closest('[data-game]'); if (b) setGame(b.dataset.game); };
 
 function renderAll() {
   buildEntries();

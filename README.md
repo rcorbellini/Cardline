@@ -70,8 +70,8 @@ A página fica em `cardline/web/` (HTML, CSS e JavaScript puros, sem build) e é
 uma por vez, cada uma num processo próprio.
 
 A página tem as abas **Coleção** (onde ela abre), **Negociações**, **Estatísticas**, **Pipelines** e, para o administrador,
-**Admin** (com os **Sets** dentro). No topo ficam o seletor do jogo, o botão **+ Nova pipeline**, o sino dos
-avisos e a sua foto. A moeda (US$ ou R$, pela cotação do dia) e o tema (automático, claro ou escuro) ficam no menu
+**Admin** (com os **Sets** dentro). No topo ficam a marca, com o jogo numa pílula embaixo dela (toque
+para trocar entre Lorcana, Magic e Pokémon), o botão **+ Nova pipeline**, o sino dos avisos e a sua foto. A moeda (US$ ou R$, pela cotação do dia) e o tema (automático, claro ou escuro) ficam no menu
 da foto, em **Preferências**, e valem neste aparelho. Quem visita um perfil sem entrar tem os dois no topo (veja
 [Contas](#contas-entrar-com-o-google-e-compartilhar)). As capturas abaixo são do booster de exemplo.
 
