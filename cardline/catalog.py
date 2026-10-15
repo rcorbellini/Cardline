@@ -148,6 +148,10 @@ def prepare_set(settings: Settings, con, code: str) -> None:
         with ThreadPoolExecutor(max_workers=6) as ex:
             list(ex.map(get, missing))
     pairs = [(cid, lang) for cid, lang, _ in entries]
+    if not any(image_path(settings, code, cid, lang).exists() for cid, lang in pairs):
+        print(f"Set {code}: a fonte não tem as imagens das cartas; o set fica no catálogo, sem reconhecimento em vídeo.",
+              flush=True)
+        return
     if not index_is_fresh(settings, code, pairs):
         print(f"Set {code}: indexando features...", flush=True)
         build_set_index(settings, code, pairs)
