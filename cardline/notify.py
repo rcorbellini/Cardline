@@ -65,8 +65,10 @@ def run_finished(con: sqlite3.Connection, run_id: int, unsure: int = 0) -> None:
         error = (run["error"] or "erro desconhecido").strip().splitlines()[0][:160]
         text = f"{name} falhou: {error}"
     elif run["kind"] == "lacrados":
-        n = con.execute("SELECT COALESCE(SUM(qty), 0) FROM sealed WHERE run_id = ?", (run_id,)).fetchone()[0]
-        text = f"{name} terminou: {n} {'booster' if n == 1 else 'boosters'} nos lacrados."
+        n, others = con.execute("SELECT COALESCE(SUM(qty), 0), COUNT(*) FILTER (WHERE name != 'Booster Pack') FROM sealed"
+                                " WHERE run_id = ?", (run_id,)).fetchone()
+        what = ("item", "itens") if others else ("booster", "boosters")  # com caixas e kits escolhidos na foto
+        text = f"{name} terminou: {n} {what[0] if n == 1 else what[1]} nos lacrados."
     else:
         n = con.execute("SELECT COUNT(*) FROM collection WHERE run_id = ?", (run_id,)).fetchone()[0]
         text = f"{name} terminou: {n} {'carta' if n == 1 else 'cartas'} na coleção."

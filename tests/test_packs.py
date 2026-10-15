@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cardline import auth, db, packs, pipeline, sealed
+from cardline.collection import load_scan, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
 from cardline.pipeline import run_folder
@@ -172,3 +173,58 @@ def test_a_booster_value_can_be_edited_and_stays_fixed(settings, run):
     with TestClient(create_app(settings)) as client:  # apagar o valor volta ao preço de mercado
         assert client.patch(f"/api/runs/{run}/packs/01", json={"value": None}).json()["changed"] is True
         assert client.get(f"/api/runs/{run}").json()["pack_items"][0]["value_usd"] is None
+
+
+def test_a_product_from_the_photo_is_chosen_priced_and_registered_apart(settings, run, monkeypatch):
+    """Na foto, o lacrado que não é booster fica para conferir; escolhido, ele entra com o preço dele, num item à
+    parte dos boosters do mesmo set."""
+    names = {91: "Fabled Booster Pack", 92: "Fabled Collection Starter Set", 71: "Archazia's Island Booster Pack"}
+    settings.prices[24348][92] = 40.0
+
+    def fetch(url, timeout=60):
+        group = int(url.split("/")[-2])
+        if url.endswith("/products"):
+            return json.dumps({"results": [{"productId": pid, "name": f"Disney Lorcana: {names[pid]}",
+                                            "imageUrl": f"https://x/{pid}.jpg"} for pid in settings.prices[group]]}).encode()
+        return json.dumps({"results": [{"productId": k, "marketPrice": v, "subTypeName": "Normal"}
+                                       for k, v in settings.prices[group].items()]}).encode()
+
+    monkeypatch.setattr(sealed.lorcast, "fetch", fetch)
+    folder = run_folder(settings, run)
+    scan = json.loads((folder / "scan.json").read_text())
+    scan["unsure"] = [{"uid": "p1", "reason": "product", "t": 0.0, "crop": "crops/p01.jpg", "quad": None,
+                       "candidates": [{"product_id": 92, "set": "9", "set_name": "Fabled", "name": "Collection Starter Set",
+                                       "inliers": 40}]}]
+    (folder / "scan.json").write_text(json.dumps(scan))
+    with TestClient(create_app(settings)) as client:
+        detail = client.get(f"/api/runs/{run}").json()
+        assert detail["unsure"] == 1 and detail["unsure_items"][0]["candidates"][0]["product_id"] == 92
+        assert client.post(f"/api/runs/{run}/unsure/p1", json={"set": "9"}).status_code == 400
+        assert client.post(f"/api/runs/{run}/unsure/p1", json={"set": "9", "product_id": 999}).status_code == 404
+        assert client.post(f"/api/runs/{run}/unsure/p1", json={"set": "9", "product_id": 92}).status_code == 200
+        folder = run_folder(settings, run)  # o servidor passa a pipeline para a pasta do dono ao subir
+        product = next(p for p in load_scan(folder)["packs"] if p["uid"] == "p1")
+        assert (product["name"], product["product"], product["crop"]) == ("Collection Starter Set", True, "crops/p01.jpg")
+        assert client.patch(f"/api/runs/{run}/packs/p1", json={"set": "7"}).status_code == 400  # trocar: remova e escolha
+    con = db.connect(settings.db_path)
+    scan = load_scan(folder)
+    sealed.price_packs(settings, con, scan)
+    save_scan(folder, scan)
+    assert {p["uid"]: p["price_usd"] for p in scan["packs"]} == {"p1": 40.0, "01": 6.5, "02": 5.0, "03": 6.5}
+    assert sealed.register_packs(settings, con, run, scan, None, None) == 4
+    uid = con.execute("SELECT user_id FROM runs WHERE id = ?", (run,)).fetchone()[0]
+    items = {(x["set_code"], x["name"]): (x["qty"], x["product_id"]) for x in sealed.items(con, uid)}
+    assert items == {("9", "Booster Pack"): (2, 91), ("9", "Collection Starter Set"): (1, 92), ("7", "Booster Pack"): (1, 71)}
+    with TestClient(create_app(settings)) as client:
+        packs = {p["uid"]: p for p in client.get(f"/api/runs/{run}").json()["pack_items"]}
+        assert packs["p1"]["price_now"] == 40.0 and packs["01"]["price_now"] == 6.5  # o valor de hoje, por produto
+
+
+def test_choosing_the_single_booster_for_a_product_makes_it_a_booster(settings, run):
+    folder = run_folder(settings, run)
+    scan = json.loads((folder / "scan.json").read_text())
+    scan["unsure"] = [{"uid": "p1", "reason": "product", "t": 0.0, "crop": None, "candidates": []}]
+    (folder / "scan.json").write_text(json.dumps(scan))
+    packs.resolve_product(folder, "p1", "9", "Fabled", {"product_id": 91, "name": "Booster Pack", "image": None})
+    pack = next(p for p in load_scan(folder)["packs"] if p["uid"] == "p1")
+    assert (pack["name"], pack["product"], pack["product_id"]) == ("Booster Pack", False, None)

@@ -46,7 +46,12 @@ vídeo pronto, e onde cada coisa mora.
    - Os **lacrados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
      `sealed.py`). Eles também aceitam uma foto: `packs.photo_boosters` acha o booster mais visível, tapa ele de
      cinza e busca de novo, até não sobrar nenhum, porque o matcher acha um booster por set em cada busca. A foto
-     não gera vídeo: o `create_run` desliga o overlay, e os passos dele e da narração ficam pulados.
+     não gera vídeo: o `create_run` desliga o overlay, e os passos dele e da narração ficam pulados. Com os
+     boosters tapados, `packs.photo_products` compara a foto com as fotos dos outros lacrados dos sets
+     (`product_refs`, índice em `data/cache/index/products-<jogo>.npz`). O lugar de cada objeto vem dos pontos que
+     casaram (`Match.points`), e o que casa com outra parte do mesmo objeto vira mais uma sugestão dele. Cada objeto
+     vai para `unsure` (`reason: "product"`); `packs.resolve_product` o transforma num item com `product: true`, que
+     `sealed.price_packs` cota pelo produto e `register_packs` registra à parte dos boosters do set.
 5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
    - **Para conferir** (`scan.json`, `unsure`): o que o scan viu sem certeza fica fora das cartas até a pessoa
      escolher. Na abertura, `scan._missing_cards` cria um item por carta que falta para fechar o booster (até 2; mais

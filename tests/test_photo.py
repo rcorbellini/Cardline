@@ -126,3 +126,23 @@ def test_the_sealed_run_takes_a_photo_without_a_video_to_make(client, tmp_path):
     assert run["photo"] and run["kind"] == "lacrados" and run["paid"] == 60
     assert not run["options"]["overlay"] and not run["options"]["narration"]  # sem vídeo, nada de vídeo com overlay
     assert "overlay" not in r.json()["prefs"]  # a foto não muda as opções de vídeo lembradas para o próximo envio
+
+
+def test_a_sealed_photo_sends_other_products_to_check_and_skips_the_boosters(tmp_path):
+    rgba = lambda art: np.dstack([art, np.full(art.shape[:2], 255, np.uint8)])  # noqa: E731
+    refs = []
+    for pid, seed in ((501, 7), (502, 8)):
+        path = tmp_path / f"{pid}.png"
+        Image.fromarray(rgba(booster_art(seed))).save(path)
+        refs.append({"product_id": pid, "set": "9", "name": f"Kit {pid}", "path": path})
+    ref = packs.load_product_index(Settings(root=tmp_path), refs, "lorcana")
+    table = np.full((1000, 800, 3), 150, np.uint8)
+    kit = cv2.resize(booster_art(7), None, fx=1.8, fy=1.8)
+    table[500:500 + kit.shape[0], 300:300 + kit.shape[1]] = kit
+    found = packs.photo_products(ref, refs, table, boosters=[])
+    assert len(found) == 1 and found[0]["candidates"][0]["product_id"] == 501
+    assert found[0]["quad"][0][1] > 0.45  # o recorte é da parte de baixo, onde o kit está
+    # o mesmo lugar já reconhecido como booster fica tapado: nada para conferir
+    box = [[300 / 800, 0.5], [552 / 800, 0.5], [552 / 800, 0.932], [300 / 800, 0.932]]
+    assert packs.photo_products(ref, refs, table, boosters=[{"quad": box}]) == []
+    assert packs.photo_products(ref, refs, np.full((600, 400, 3), 150, np.uint8), boosters=[]) == []

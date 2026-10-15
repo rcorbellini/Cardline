@@ -261,9 +261,14 @@ def market_booster(settings: Settings, con, set_code: str) -> dict | None:
 def price_packs(settings: Settings, con, scan: dict, progress=lambda fraction, message=None: None) -> tuple[int, list[str]]:
     """Preço de mercado de cada booster na hora do registro. Fica como estava ao reprocessar (o booster que
     trocou de set recebe o preço de agora). Devolve (quantos mantiveram o preço, sets sem preço agora)."""
-    found, missing = {}, []
+    found, missing, listed = {}, [], {}
     names = {r["code"]: r["name"] for r in con.execute("SELECT code, name FROM sets")}
-    for code in sorted({p["set"] for p in scan["packs"]}):
+    for code in sorted({p["set"] for p in scan["packs"] if p.get("product")}):  # os outros lacrados, escolhidos na página
+        try:
+            listed[code] = {x["product_id"]: x for x in products(settings, con, code, stale_ok=True)}
+        except (OSError, ValueError, KeyError, LookupError):
+            listed[code] = {}
+    for code in sorted({p["set"] for p in scan["packs"] if not p.get("product")}):
         progress(None, f"Buscando o preço do booster de {names.get(code, code)}")
         try:
             found[code] = booster_product(settings, con, code)
@@ -273,6 +278,18 @@ def price_packs(settings: Settings, con, scan: dict, progress=lambda fraction, m
             missing.append(code)
     kept = 0
     for p in scan["packs"]:
+        if p.get("product"):
+            product = listed[p["set"]].get(p["product_id"])
+            key = f"{p['set']}/{p['product_id']}"
+            if p.get("manual_usd") is not None:
+                p.update(price_usd=p["manual_usd"], price_key="manual")
+            elif p.get("price_usd") is not None and p.get("price_key") == key:
+                kept += 1
+            elif product and product["usd"] is not None:
+                p.update(price_usd=product["usd"], price_key=key)
+            if product:
+                p["image"] = product["image"]
+            continue
         product = found.get(p["set"])
         if p.get("manual_usd") is not None:  # valor editado na página: fixo
             p.update(price_usd=p["manual_usd"], price_key="manual")
@@ -286,22 +303,23 @@ def price_packs(settings: Settings, con, scan: dict, progress=lambda fraction, m
 
 
 def register_packs(settings: Settings, con, run_id: int, scan: dict, paid: float | None, currency: str | None) -> int:
-    """Os boosters do vídeo viram lacrados da coleção, um item por set (substitui o que esta pipeline tinha
-    registrado; os já abertos numa abertura continuam abertos). O valor pago é dividido igualmente entre eles.
-    Booster com valor editado vira um item à parte, com o valor fixo (a atualização de preços não mexe nele)."""
+    """Os boosters do vídeo (e os outros lacrados escolhidos na foto) viram lacrados da coleção, um item por set e
+    produto (substitui o que esta pipeline tinha registrado; os já abertos numa abertura continuam abertos). O valor
+    pago é dividido igualmente entre eles. Um com valor editado vira um item à parte, com o valor fixo (a atualização
+    de preços não mexe nele)."""
     groups: dict[tuple, list[dict]] = {}
     for p in scan["packs"]:
-        groups.setdefault((p["set"], p.get("manual_usd")), []).append(p)
+        groups.setdefault((p["set"], p.get("name") or "Booster Pack", p.get("manual_usd")), []).append(p)
     each = round(paid / len(scan["packs"]), 2) if paid and scan["packs"] else None
     each_usd = to_usd(settings, each, currency or "BRL") if each else None
     now = db.now()
     user_id = con.execute("SELECT user_id FROM runs WHERE id = ?", (run_id,)).fetchone()["user_id"]  # o dono da pipeline
     with con:
         # o item com valor fixo não tem produto do TCGplayer (é assim que a atualização de preços o deixa quieto)
-        existing = {(r["set_code"], r["usd"] if r["product_id"] is None else None): r
+        existing = {(r["set_code"], r["name"], r["usd"] if r["product_id"] is None else None): r
                     for r in con.execute("SELECT * FROM sealed WHERE run_id = ?", (run_id,))}
         for key, items in groups.items():
-            code, fixed = key
+            code, name, fixed = key
             first = items[0]
             prices = [i["price_usd"] for i in items if i.get("price_usd") is not None]
             registered = round(sum(prices) / len(prices), 4) if prices else None
@@ -309,13 +327,14 @@ def register_packs(settings: Settings, con, run_id: int, scan: dict, paid: float
                       currency if each else None, each_usd, registered)
             if key in existing:
                 con.execute("UPDATE sealed SET product_id = ?, image = ?, qty = MAX(?, opened), paid = ?, paid_currency = ?,"
-                            " paid_usd = ?, registered_usd = ?, usd = ?, name = 'Booster Pack' WHERE id = ?",
-                            (*values, fixed if fixed is not None else existing[key]["usd"] or registered, existing[key]["id"]))
+                            " paid_usd = ?, registered_usd = ?, usd = ?, name = ? WHERE id = ?",
+                            (*values, fixed if fixed is not None else existing[key]["usd"] or registered, name,
+                             existing[key]["id"]))
             else:
                 con.execute("INSERT INTO sealed(product_id, image, qty, paid, paid_currency, paid_usd, registered_usd, usd,"
                             " set_code, name, price_updated_at, added_at, run_id, user_id)"
                             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (*values, fixed if fixed is not None else registered, code, "Booster Pack", now, now, run_id,
+                            (*values, fixed if fixed is not None else registered, code, name, now, now, run_id,
                              user_id))
         for key, row in existing.items():
             if key not in groups:  # saiu da identificação: o que já foi aberto fica registrado como aberto

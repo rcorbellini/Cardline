@@ -6,7 +6,10 @@ topo da pilha é um booster colocado. Dois boosters seguidos do mesmo set se sep
 quando a pilha para num lugar, o booster some num movimento (cai o número de pontos casados) e para noutro.
 
 Uma foto, com os boosters lado a lado na mesa, é um quadro só: o booster mais visível é tapado e a busca se
-repete, até não sobrar nenhum (`photo_boosters`). Assim dois boosters do mesmo set contam dois.
+repete, até não sobrar nenhum (`photo_boosters`). Assim dois boosters do mesmo set contam dois. Depois, com os
+boosters tapados, a foto é comparada com as fotos dos outros lacrados do TCGplayer (caixas, kits, decks): o que
+casar vai para conferir, com os produtos parecidos como sugestões (`photo_products`). A foto oficial desses produtos
+costuma mostrar o kit aberto, e a arte se repete entre eles, então a escolha fica com a pessoa.
 """
 
 from __future__ import annotations
@@ -18,11 +21,13 @@ from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import re
+
 import cv2
 import numpy as np
 from PIL import Image
 
-from . import db, photo as photos
+from . import db, photo as photos, sealed
 from .config import Settings, load_settings
 from .games import of_code
 from .index import RefIndex, root_sift
@@ -43,6 +48,11 @@ SHIFT = 0.08  # outro booster do mesmo set: parado noutro lugar...
 DIP = 0.7  # ... depois de um movimento em que os pontos casados caem abaixo dessa fração
 PHOTO_SHORT_SIDE = 1080  # a foto: mais detalhe que um frame, porque os boosters ficam menores que numa pilha
 PHOTO_PACKS = 40  # no máximo, numa foto
+PRODUCT_MIN_INLIERS = 15  # um lacrado que não é booster: abaixo disso, nada (as fotos sem lacrado não casam nenhum ponto)
+PRODUCT_CANDIDATE_INLIERS = 10  # as outras sugestões no mesmo lugar
+PRODUCT_CANDIDATES = 4
+PHOTO_PRODUCTS = 8
+NOT_SEALED_ITEM = re.compile(r"Case|Display|Set of", re.I)  # caixas fechadas de caixas: não ficam na mesa
 SIG = (40, 72)  # recorte pequeno (largura, altura) para comparar a arte
 SCAN_VERSION = 1
 
@@ -151,6 +161,112 @@ def photo_boosters(ref: RefIndex, still: np.ndarray, progress: Progress | None =
     return photos.reading_order(found, lambda f: np.asarray(f["quad"]))
 
 
+def product_refs(settings: Settings, con, game: str, progress: Progress | None = None) -> list[dict]:
+    """Os lacrados que não são o booster avulso, dos sets com a foto do booster, com a foto (baixada uma vez)."""
+    out = []
+    codes = [code for code, _ in reference_sets(con, game)]
+    for k, code in enumerate(codes):
+        if progress:
+            progress(None, f"Preparando as fotos dos lacrados ({k + 1}/{len(codes)} sets)")
+        try:
+            items = sealed.products(settings, con, code, stale_ok=True)
+        except (OSError, ValueError, KeyError, LookupError):
+            continue  # sem conexão e sem cache: o set fica de fora
+        for p in items:
+            if sealed.is_booster_name(p["name"]) or NOT_SEALED_ITEM.search(p["name"]):
+                continue
+            try:
+                path = sealed.image_file(settings, p["product_id"], 400)
+            except OSError:
+                continue
+            out.append({"product_id": p["product_id"], "set": code, "name": p["name"], "path": path})
+    return out
+
+
+def load_product_index(settings: Settings, refs: list[dict], game: str) -> RefIndex:
+    """Índice das fotos dos lacrados (em cache; refeito quando a lista muda). Cada produto é um grupo."""
+    path = settings.index_dir / f"products-{game}.npz"
+    key = json.dumps([(r["product_id"], r["path"].stat().st_mtime_ns) for r in refs])
+    ids = [str(r["product_id"]) for r in refs]
+    if path.exists():
+        with np.load(path) as z:
+            if str(z["key"]) == key:
+                return _ref_index(z["codes"].tolist(), z["kp"], z["desc"], z["counts"], z["sizes"])
+    feats = [_ref_features(r["path"]) for r in refs]
+    counts = np.array([len(f[0]) for f in feats], np.int64)
+    kp, desc = np.concatenate([f[0] for f in feats]), np.concatenate([f[1] for f in feats])
+    sizes = np.array([f[2] for f in feats], np.int32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    with open(tmp, "wb") as fh:
+        np.savez(fh, key=key, codes=np.array(ids), kp=kp, desc=desc, counts=counts, sizes=sizes)
+    tmp.replace(path)
+    return _ref_index(ids, kp, desc, counts, sizes)
+
+
+def _bbox(points: np.ndarray) -> np.ndarray:
+    return np.array([*points.min(axis=0), *points.max(axis=0)], np.float64)
+
+
+def _grow(box: np.ndarray, k: float, w: int, h: int) -> np.ndarray:
+    dx, dy = (box[2] - box[0]) * k, (box[3] - box[1]) * k
+    return np.clip([box[0] - dx, box[1] - dy, box[2] + dx, box[3] + dy], 0, [w, h, w, h])
+
+
+def _overlaps(a: np.ndarray, b: np.ndarray) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def photo_products(ref: RefIndex, refs: list[dict], still: np.ndarray, boosters: list[dict]) -> list[dict]:
+    """Os lacrados da foto que não são boosters: cada um vai para conferir, com o recorte e os produtos que casaram
+    no mesmo objeto (o mais parecido primeiro). Os boosters já achados ficam tapados.
+
+    O lugar do objeto vem dos pontos que casaram, não da foto oficial projetada: a foto do TCGplayer costuma mostrar
+    o kit aberto (fichário, boosters, carta), e projetada ela passa da caixa. Um produto que casa com outra parte do
+    mesmo objeto vira mais uma sugestão dele, não outro item."""
+    h, w = still.shape[:2]
+    work = still.copy()
+    for b in boosters:
+        cv2.fillConvexPoly(work, (np.asarray(b["quad"]) * [w, h]).astype(np.int32), (128, 128, 128))
+    by_id = {str(r["product_id"]): r for r in refs}
+    matcher, found = Matcher(ref), []
+    for _ in range(PHOTO_PRODUCTS):
+        hits = matcher.match(cv2.cvtColor(work, cv2.COLOR_RGB2GRAY), candidates=PRODUCT_CANDIDATES + 2)
+        if not hits or hits[0].inliers < PRODUCT_MIN_INLIERS:
+            break
+        top = hits[0]
+        box = _bbox(top.points)
+        near = [m for m in hits if m is top or (m.inliers >= PRODUCT_CANDIDATE_INLIERS
+                                                and _overlaps(_bbox(m.points), _grow(box, 0.25, w, h)))]
+        for m in near:
+            box = np.concatenate([np.minimum(box[:2], _bbox(m.points)[:2]), np.maximum(box[2:], _bbox(m.points)[2:])])
+        region = _grow(box, 0.15, w, h)
+        x0, y0, x1, y1 = region.astype(int)
+        work[y0:y1, x0:x1] = 128  # o objeto inteiro sai da busca
+        center = (box[:2] + box[2:]) / 2
+        same = next((f for f in found if f["region"][0] <= center[0] <= f["region"][2]
+                     and f["region"][1] <= center[1] <= f["region"][3]), None)
+        candidates = []
+        for m in near:
+            r = by_id[ref.card_ids[m.card]]
+            candidates.append({"product_id": r["product_id"], "set": r["set"], "name": r["name"], "inliers": m.inliers})
+        if same is not None:  # outra parte de um objeto já achado: mais sugestões para ele
+            have = {c["product_id"] for c in same["candidates"]}
+            same["candidates"] += [c for c in candidates if c["product_id"] not in have]
+            same["candidates"] = sorted(same["candidates"], key=lambda c: -c["inliers"])[:PRODUCT_CANDIDATES]
+            continue
+        if x1 - x0 < 20 or y1 - y0 < 20:
+            continue
+        crop = still[y0:y1, x0:x1]
+        crop = cv2.resize(crop, (max(1, round(crop.shape[1] * 360 / crop.shape[0])), 360), interpolation=cv2.INTER_AREA)
+        quad = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], np.float64) / [w, h]
+        found.append({"region": region, "quad": quad.round(4).tolist(), "candidates": candidates[:PRODUCT_CANDIDATES],
+                      "crop": cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])[1]})
+    for f in found:
+        del f["region"]
+    return photos.reading_order(found, lambda f: np.asarray(f["quad"]))
+
+
 # --- segmentação ----------------------------------------------------------------------------
 
 
@@ -245,9 +361,21 @@ def scan_video(settings: Settings, video: Path, run_dir: Path, progress: Progres
     (run_dir / "crops").mkdir(parents=True, exist_ok=True)
     for old in (run_dir / "crops").glob("*.jpg"):
         old.unlink()
+    unsure = []
     if still is not None:  # cada booster da foto é um "segmento" de um quadro só
         records = photo_boosters(ref, still, progress)
         segments = [[rec] for rec in records]
+        prefs = product_refs(settings, con, game, progress)
+        if prefs:
+            progress(None, "Procurando outros lacrados na foto")
+            names = {r["code"]: r["name"] for r in con.execute("SELECT code, name FROM sets")}
+            for k, item in enumerate(photo_products(load_product_index(settings, prefs, game), prefs, still, records), 1):
+                crop = f"crops/p{k:02d}.jpg"
+                (run_dir / crop).write_bytes(item["crop"].tobytes())
+                for c in item["candidates"]:
+                    c["set_name"] = names.get(c["set"], c["set"])
+                unsure.append({"uid": f"p{k}", "reason": "product", "t": 0.0, "crop": crop, "quad": item["quad"],
+                               "candidates": item["candidates"]})
     else:
         records = _video_records(settings, refs, info, progress)
         segments = segment(records)
@@ -270,6 +398,7 @@ def scan_video(settings: Settings, video: Path, run_dir: Path, progress: Progres
         "duration": round(info.duration, 2), "size": [info.width, info.height], "analysis_fps": ANALYSIS_FPS,
         "sets": sorted({p["set"] for p in packs}), "scanned_at": db.now(), "packs": packs, "cards": [],
         "photo": still is not None,
+        "unsure": unsure,  # lacrados que não são boosters, vistos na foto: ficam fora até a pessoa escolher o produto
     }
     (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
     track = [{"t": round(r["i"] / ANALYSIS_FPS, 2), **({"set": r["set"], "inliers": r["inliers"]} if "set" in r else {})}
@@ -347,6 +476,8 @@ def edit_pack(run_dir: Path, uid: str, code: str | None = None, name: str | None
     if pack is None:
         raise LookupError("Booster não encontrado nesta pipeline.")
     changed = False
+    if code and pack["set"] != code and pack.get("product"):
+        raise ValueError("Para trocar um lacrado que não é booster, remova e escolha de novo.")
     if code and pack["set"] != code:
         pack.update(set=code, set_name=name, manual=True)
         for key in ("price_usd", "price_key", "product_id", "image"):
@@ -361,6 +492,24 @@ def edit_pack(run_dir: Path, uid: str, code: str | None = None, name: str | None
     if changed:
         _save(run_dir, scan)
     return changed
+
+
+def resolve_product(run_dir: Path, uid: str, code: str, set_name: str, product: dict) -> dict:
+    """A pessoa disse qual lacrado é um item para conferir: ele entra na pipeline como o produto escolhido, com o
+    recorte da foto (o preço de mercado entra ao reprocessar)."""
+    scan = _load(run_dir)
+    item = next((u for u in scan.get("unsure", []) if u["uid"] == uid), None)
+    if item is None:
+        raise LookupError("Este item para conferir não está mais na pipeline.")
+    pack = {"uid": uid, "set": code, "set_name": set_name, "name": product["name"], "product_id": product["product_id"],
+            "image": product.get("image"), "product": not sealed.is_booster_name(product["name"]), "t": item["t"],
+            "inliers": None, "frames": 0, "quad": item.get("quad"), "crop": item.get("crop"), "manual": True}
+    if not pack["product"]:  # escolheu o booster avulso: é um booster como os outros (o preço vem pelo set)
+        pack.update(name="Booster Pack", product_id=None, image=None)
+    scan["unsure"].remove(item)
+    scan["packs"].append(pack)
+    _save(run_dir, scan)
+    return pack
 
 
 def add_pack(run_dir: Path, code: str, name: str, t: float) -> str:

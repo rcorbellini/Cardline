@@ -253,9 +253,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      hoje); para a **esquerda**, **Remover**. "Faltou um booster?" inclui o que escapou (no segundo do vídeo).
      No lugar do vídeo, vale uma **foto** dos boosters lado a lado na mesa, sem um cobrir o outro: o cardline
      acha cada um (dois do mesmo set contam dois), na ordem de leitura, e registra nos lacrados. Com a foto não há
-     vídeo com overlay, narração nem redes. Só boosters são reconhecidos: caixas, decks e kits entram pelo
-     **+ Adicionar lacrado**, porque a foto oficial deles no TCGplayer costuma mostrar o produto aberto, e a arte se
-     repete entre produtos.
+     vídeo com overlay, narração nem redes. Caixas, decks e kits na foto vão para **Para conferir** ("Lacrado que
+     não é booster"), com o recorte e os produtos que casaram como sugestões, porque a foto oficial deles no
+     TCGplayer costuma mostrar o produto aberto e a arte se repete entre produtos. **Escolher** abre as sugestões e,
+     embaixo, o set e o produto (como no **+ Adicionar lacrado**); o escolhido entra nos lacrados ao reprocessar,
+     num item à parte dos boosters.
 2. Arraste o vídeo (MP4 ou MOV, do jeito que sai do celular).
 3. Na abertura, escolha a **moeda** uma vez (R$ ou US$): ela vale para o **valor pago** pelo(s) booster(s) e para
    os preços no vídeo. O valor pago é opcional: em branco, a abertura fica com o **preço de mercado do booster** no

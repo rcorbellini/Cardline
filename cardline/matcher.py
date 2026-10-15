@@ -22,6 +22,7 @@ class Match:
     votes: int
     H: np.ndarray  # homografia imagem oficial → frame
     quad: np.ndarray  # (4, 2) cantos da carta no frame: sup-esq, sup-dir, inf-dir, inf-esq
+    points: np.ndarray | None = None  # (n, 2) os pontos do frame que casaram (os inliers da homografia)
 
 
 class Matcher:
@@ -69,7 +70,7 @@ class Matcher:
             quad = cv2.perspectiveTransform(corners, H).reshape(4, 2)
             if not _plausible(quad, w * h):
                 continue
-            out.append(Match(int(card), int(mask.sum()), int(votes[card]), H, quad))
+            out.append(Match(int(card), int(mask.sum()), int(votes[card]), H, quad, dst[mask.ravel() == 1]))
         out.sort(key=lambda m: -m.inliers)
         return out
 

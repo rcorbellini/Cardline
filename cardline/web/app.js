@@ -896,7 +896,7 @@ function renderRun() {
     <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
       ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde o cadastro</div>` : ''}</div>`);
   else patch($('#r-kpis'), `
-    <div class="panel kpi"><small>${r.kind === 'lacrados' ? 'Boosters no registro' : 'Cartas na abertura'}</small><b class="num">${money(r.value_open)}</b></div>
+    <div class="panel kpi"><small>${r.kind === 'lacrados' ? (r.pack_items?.some(p => p.product) ? 'Lacrados no registro' : 'Boosters no registro') : 'Cartas na abertura'}</small><b class="num">${money(r.value_open)}</b></div>
     <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
       ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde ${r.kind === 'lacrados' ? 'o registro' : 'a abertura'}</div>` : ''}</div>
     <div class="panel kpi"><small>Resultado</small><b class="num ${d == null ? '' : cls(d)}">${d == null ? '—' : money(d, true)}</b>
@@ -1008,8 +1008,9 @@ function renderPacks(r, editable) {
   const packs = r.pack_items || [], removed = r.removed || [], pending = r.status === 'stale';
   patch($('#r-cards-sub'), packs.length ? (editable ? 'deslize um booster para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'}`) : '');
   patch($('#r-sanitize'), '');
+  $('#r-cards-title').textContent = packs.some(p => p.product) ? 'Lacrados' : 'Boosters';
   patch($('#r-cards'), packs.length ? packs.map(p => {
-    const name = esc(p.set_name || setTitle(p.set)), label = `#${p.n}, ${name}`;
+    const name = esc(p.product ? p.name : p.set_name || setTitle(p.set)), label = `#${p.n}, ${name}`;
     return `<li class="swipe" data-uid="${esc(p.uid)}">
       ${editable ? `<div class="swipe-act left"><button data-action="edit-pack" data-uid="${esc(p.uid)}" aria-label="Editar o booster ${label}">${PENCIL}<span>Editar</span></button></div>
       <div class="swipe-act right"><button data-action="remove-pack" data-uid="${esc(p.uid)}" aria-label="Remover o booster ${label}">${TRASH}<span>Remover</span></button></div>` : ''}
@@ -1018,8 +1019,9 @@ function renderPacks(r, editable) {
         ${p.crop ? `<img loading="lazy" src="${esc(p.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}" draggable="false">` : `<span class="packicon">${setIcon(p.set)}</span>`}
         <div class="info">
           <div class="pname">${setIcon(p.set, 'seticon small')}<b>${name}</b></div>
+          ${p.product ? `<div class="line">${esc(p.set_name || setTitle(p.set))}</div>` : ''}
           <div class="line"><span class="price num" style="color:var(--text)">${money(p.price_now ?? p.price_open)}</span>
-            ${p.value_usd != null ? '<span>· valor editado</span>' : ''}${p.manual ? '<span>· set corrigido</span>' : ''}</div>
+            ${p.value_usd != null ? '<span>· valor editado</span>' : ''}${p.manual ? `<span>· ${p.product ? 'escolhido por você' : 'set corrigido'}</span>` : ''}</div>
           ${r.photo ? '' : `<div class="line">${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</div>`}
         </div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'Os boosters aparecem aqui quando a identificação terminar.' : 'Nenhum booster identificado.'}</p>`);
@@ -1042,6 +1044,10 @@ function renderPacks(r, editable) {
 // ---- para conferir: o que o reconhecimento viu sem certeza fica fora até a pessoa dizer o que é (HIG Machine
 // learning: com confiança baixa, peça para confirmar). Cada item mostra o recorte, o porquê e as sugestões ----
 function unsureText(r, u) {
+  if (u.reason === 'product') {
+    const c = u.candidates[0];
+    return { title: 'Lacrado que não é booster', text: c ? `Parece ${c.name}, de ${c.set_name}. As fotos oficiais desses produtos se parecem: confira qual é.` : 'Confira qual é.' };
+  }
   if (u.reason === 'missing') return {
     title: u.rarity ? `Falta uma carta ${u.rarity}` : 'Falta uma carta',
     text: `Um booster tem ${u.pack_size} cartas e o vídeo mostrou ${u.shown}.${u.candidates.length ? '' : ' O reconhecimento não viu qual foi.'}` };
@@ -1064,6 +1070,7 @@ function renderUnsure(r, editable) {
 function pickUnsure(uid) {
   const r = S.run, u = (r.unsure_items || []).find(x => x.uid === uid);
   if (!u) return;
+  if (u.reason === 'product') { pickProduct(r, u); return; }
   const g = G(r.game), t = unsureText(r, u), from = r.photo ? 'da foto' : 'do vídeo';
   const options = u.candidates.map(o => ({ ...r.card_info[o.card_id], id: o.card_id, why: u.reason === 'missing' ? `Apareceu de leve ${from}` : `Casou pouco ${from}` }));
   let card = u.reason === 'weak' && options.length === 1 ? options[0] : null, foil = false;  // a única sugestão já vem escolhida
@@ -1107,6 +1114,50 @@ function pickUnsure(uid) {
   $('#dlg').className = 'dlg narrow';
   $('#dlg').showModal();
 }
+// um lacrado da foto que não é booster: as sugestões (os produtos que casaram ali) e, embaixo, o set e o produto do
+// "Adicionar lacrado". A mais parecida já vem escolhida, com o recorte ao lado da foto oficial para comparar
+function pickProduct(r, u) {
+  const sets = gameSets().reverse().sort((a, b) => (b.booster ? 1 : 0) - (a.booster ? 1 : 0));
+  $('#dlgbody').innerHTML = `<form class="editcard" id="sealed-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Qual é este lacrado?</h2>
+      <div class="sealedpick">${u.crop ? `<img src="${esc(u.crop)}" alt="Recorte da foto">` : ''}<img id="sealed-preview" alt="Foto oficial" hidden>
+        <span><b id="sealed-name"></b><small id="sealed-price"></small></span></div>
+      ${u.candidates.length ? `<ul class="pickcards" id="product-options"><li class="pickhead">Sugestões</li>${u.candidates.map((c, i) => `<li><button type="button" data-opt="${i}">
+        ${sealedImg(`https://tcgplayer-cdn.tcgplayer.com/product/${c.product_id}_200w.jpg`, false, 'sealedthumb')}
+        <span class="pickinfo"><b>${esc(c.name)}</b><span class="muted small">${esc(c.set_name)}</span>
+          <span class="muted small">${i ? 'Também casou com a foto' : 'O que mais casou com a foto'}</span></span></button></li>`).join('')}</ul>` : ''}
+      <div><div class="kv formrows">
+        ${setRow('<label for="sealed-set">Set</label>', `<select id="sealed-set" class="grow">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</select>`)}
+        ${setRow('<label for="sealed-product">Produto</label>', '<select id="sealed-product" class="grow" disabled></select>')}
+      </div>
+      <p class="kvnote">Entra nos lacrados com o preço de mercado de hoje quando você reprocessar.</p></div>
+      <div class="actions"><button class="btn" id="sealed-save" disabled>Incluir nos lacrados</button></div>
+      <p class="error" id="sealed-error" hidden></p>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlg').showModal();
+  const choose = async c => {
+    $('#sealed-set').value = c.set;
+    await loadSealedProducts();
+    if ($('#sealed-product').isConnected && sealedProducts.some(x => x.product_id === c.product_id)) $('#sealed-product').value = c.product_id;
+    pickSealedProduct();
+    document.querySelectorAll('#product-options [data-opt]').forEach(b => b.setAttribute('aria-pressed', String(u.candidates[+b.dataset.opt] === c)));
+  };
+  $('#sealed-set').onchange = () => { loadSealedProducts(); document.querySelectorAll('#product-options [aria-pressed]').forEach(b => b.removeAttribute('aria-pressed')); };
+  $('#sealed-product').onchange = () => { pickSealedProduct(); document.querySelectorAll('#product-options [aria-pressed]').forEach(b => b.removeAttribute('aria-pressed')); };
+  if ($('#product-options')) $('#product-options').onclick = ev => { const b = ev.target.closest('[data-opt]'); if (b) choose(u.candidates[+b.dataset.opt]); };
+  if (u.candidates.length) choose(u.candidates[0]); else loadSealedProducts();
+  $('#sealed-form').onsubmit = async ev => {
+    ev.preventDefault();
+    $('#sealed-save').disabled = true;
+    try {
+      await api(`/api/runs/${r.id}/unsure/${encodeURIComponent(u.uid)}`, json({ set: $('#sealed-set').value, product_id: +$('#sealed-product').value }));
+      $('#dlg').close();
+      await refresh();
+    } catch (e) { $('#sealed-error').textContent = e.message; $('#sealed-error').hidden = false; $('#sealed-save').disabled = false; }
+  };
+}
 // editar um booster: o set e o valor (vazio = o preço de mercado do TCGplayer; informado = fixo para ele)
 function editPack(uid) {
   const r = S.run, p = (r.pack_items || []).find(x => x.uid === uid);
@@ -1115,20 +1166,20 @@ function editPack(uid) {
   $('#dlgbody').innerHTML = `
     <form class="editcard" id="edit-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>Editar booster #${p.n}</h2>
+      <h2>Editar ${p.product ? 'lacrado' : 'booster'} #${p.n}</h2>
       <div class="editpreview pack">
         ${p.crop ? `<img src="${esc(p.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : `<span class="packicon">${setIcon(p.set)}</span>`}
-        <div><b>${esc(p.set_name || setTitle(p.set))}</b>${r.photo ? '' : `<div class="muted">aos ${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s do vídeo</div>`}
+        <div><b>${esc(p.product ? p.name : p.set_name || setTitle(p.set))}</b>${p.product ? `<div class="muted">${esc(p.set_name || setTitle(p.set))}</div>` : ''}${r.photo ? '' : `<div class="muted">aos ${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s do vídeo</div>`}
           <div class="muted">Preço de mercado no registro: ${money(p.price_open)}</div></div>
       </div>
       <div class="fields">
-        <label>Set<select id="edit-pack-set">${boosterSets().map(x => `<option value="${esc(x.code)}" ${x.code === p.set ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-        <label>Valor do booster
+        ${p.product ? '' : `<label>Set<select id="edit-pack-set">${boosterSets().map(x => `<option value="${esc(x.code)}" ${x.code === p.set ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
+        <label>Valor ${p.product ? 'do lacrado' : 'do booster'}
           <span class="inline"><select id="edit-pack-cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD">US$</option></select>
           <input type="text" id="edit-pack-value" inputmode="decimal" autocomplete="off"></span></label>
       </div>
-      <p class="muted">Vazio usa o preço de mercado do TCGplayer. Um valor informado fica fixo para este booster: vale no
-        vídeo, nos lacrados e no valor de hoje. As mudanças valem ao reprocessar.</p>
+      <p class="muted">Vazio usa o preço de mercado do TCGplayer. Um valor informado fica fixo para este ${p.product ? 'lacrado' : 'booster'}: vale
+        ${r.photo ? '' : 'no vídeo, '}nos lacrados e no valor de hoje. As mudanças valem ao reprocessar.</p>
       <div class="actions"><button class="btn" id="edit-save">Salvar</button></div>
       <p class="error" id="edit-error" hidden></p>
     </form>`;
@@ -1146,7 +1197,7 @@ function editPack(uid) {
   $('#edit-form').onsubmit = async ev => {
     ev.preventDefault();
     const body = {}, raw = input.value.trim();
-    if ($('#edit-pack-set').value !== p.set) body.set = $('#edit-pack-set').value;
+    if ($('#edit-pack-set') && $('#edit-pack-set').value !== p.set) body.set = $('#edit-pack-set').value;
     if (raw) {
       const v = parseMoney(raw);
       if (v == null || v < 0) { $('#edit-error').textContent = 'Valor inválido.'; $('#edit-error').hidden = false; return; }

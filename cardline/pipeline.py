@@ -294,7 +294,9 @@ def _scan(ctx: RunContext) -> str:
         with ctx.con:
             ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
         n = len(result["packs"])
-        return f"{n} {'booster' if n == 1 else 'boosters'} · {len(result['sets'])} {'set' if len(result['sets']) == 1 else 'sets'}"
+        msg = f"{n} {'booster' if n == 1 else 'boosters'} · {len(result['sets'])} {'set' if len(result['sets']) == 1 else 'sets'}"
+        unsure = len(result.get("unsure", []))
+        return msg + (f" · {unsure} para conferir" if unsure else "")
     sets = [s.strip() for s in run["set_hint"].split(",")] if run["set_hint"] else None
     result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
                         run["game"])
@@ -348,7 +350,8 @@ def _prices(ctx: RunContext) -> str:
         kept, missing = price_packs(ctx.settings, ctx.con, scan, ctx.progress)
         save_scan(ctx.dir, scan)
         total = sum(p.get("price_usd") or 0 for p in scan["packs"])
-        msg = f"boosters valiam {money_for(ctx.settings, 'USD').fmt(total)} no registro"
+        what = "lacrados" if any(p.get("product") for p in scan["packs"]) else "boosters"  # com caixas e kits da foto
+        msg = f"{what} valiam {money_for(ctx.settings, 'USD').fmt(total)} no registro"
         if kept:
             msg += f" ({kept} com o preço do registro mantido)"
         if missing:
@@ -429,6 +432,8 @@ def _commit(ctx: RunContext) -> str:
         from .sealed import register_packs
 
         n = register_packs(ctx.settings, ctx.con, ctx.run_id, scan, ctx.run["paid"], ctx.run["paid_currency"])
+        if any(p.get("product") for p in scan["packs"]):
+            return f"{n} {'item registrado' if n == 1 else 'itens registrados'} nos lacrados"
         return f"{n} {'booster registrado' if n == 1 else 'boosters registrados'} nos lacrados"
     register(ctx.con, ctx.run_id, scan)
     db.record_value(ctx.con, ctx.run["user_id"])

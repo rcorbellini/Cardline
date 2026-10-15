@@ -38,9 +38,10 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   conferir" com as sugestões, e nada entra na coleção sozinho. A contagem do booster vale para todos os jogos, mas a
   raridade que falta só sai em Lorcana, que tem a estrutura calibrada.
 - **Foto no lugar do vídeo** vale no cadastro e nos lacrados, nunca na abertura (a foil e os boosters saem da ordem
-  em que as cartas aparecem). Nos lacrados, só os boosters são reconhecidos (15/10/2026): a foto oficial das caixas,
-  decks e kits no TCGplayer mostra o produto aberto, e a arte se repete entre eles (o Collection Starter Set da
-  Rapunzel casou com o Illumineer's Trove de Reign of Jafar). Esses produtos entram pelo "+ Adicionar lacrado".
+  em que as cartas aparecem). Nos lacrados, os boosters entram sozinhos, e as caixas, decks e kits ficam para conferir
+  (15/10/2026): a foto oficial deles no TCGplayer mostra o produto aberto, e a arte se repete entre eles (o Collection
+  Starter Set da Rapunzel casou com o Illumineer's Trove de Reign of Jafar). A pessoa escolhe entre as sugestões ou
+  pelo set e produto.
 
 ## Planos
 

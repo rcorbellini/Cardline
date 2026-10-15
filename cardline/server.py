@@ -381,6 +381,13 @@ class RerunBody(BaseModel):
     from_step: str | None = None
 
 
+class UnsureChoice(BaseModel):
+    card: str | None = None  # numa pipeline de cartas: a carta (id do catálogo)
+    foil: bool = False
+    set: str | None = None  # nos lacrados: o set e o produto do TCGplayer
+    product_id: int | None = None
+
+
 class CardPatch(BaseModel):
     foil: bool | None = None
     card: str | None = None  # trocar pela carta certa (id do catálogo)
@@ -836,9 +843,9 @@ def create_app(settings: Settings) -> FastAPI:
                        ("status", "message", "started_at", "finished_at")}} for n in pipeline.steps_for(run["kind"])],
         }
         if run["kind"] == "lacrados":
-            market = {r["set_code"]: r["usd"] for r in c.execute(
-                "SELECT set_code, usd FROM sealed WHERE run_id = ? AND product_id IS NOT NULL", (run["id"],))}
-            now_of = lambda p: p["manual_usd"] if p.get("manual_usd") is not None else market.get(p["set"]) or p.get("price_usd")  # noqa: E731
+            market = {r["product_id"]: r["usd"] for r in c.execute(  # o booster e os outros lacrados de um set: por produto
+                "SELECT product_id, usd FROM sealed WHERE run_id = ? AND product_id IS NOT NULL", (run["id"],))}
+            now_of = lambda p: p["manual_usd"] if p.get("manual_usd") is not None else market.get(p.get("product_id")) or p.get("price_usd")  # noqa: E731
             out.update(packs=len(boosters), thumbs=[f"{url}/{p['crop']}" for p in boosters if p.get("crop")][:24],
                        cover=[f"{url}/{p['crop']}" for p in boosters if p.get("crop")][:3],
                        value_open=sum(p.get("price_usd") or 0 for p in boosters) if any("price_usd" in p for p in boosters) else None,
@@ -875,7 +882,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pack_json = lambda p: {"uid": p["uid"], "set": p["set"], "set_name": p.get("set_name"), "t": p["t"],  # noqa: E731
                                        "price_open": p.get("price_usd"), "price_now": now_of(p), "value_usd": p.get("manual_usd"),
                                        "crop": f"{url}/{p['crop']}" if p.get("crop") else None, "inliers": p.get("inliers"),
-                                       "manual": p.get("manual", False)}
+                                       "manual": p.get("manual", False), "name": p.get("name") or "Booster Pack",
+                                       "product": bool(p.get("product")), "product_id": p.get("product_id")}
                 out["pack_items"] = [{"n": n, **pack_json(p)} for n, p in enumerate(boosters, 1)]
                 out["removed"] = [pack_json(p) for p in (scan or {}).get("removed", [])]
             script = narration.load_script(folder) or {}
@@ -1690,13 +1698,31 @@ def create_app(settings: Settings) -> FastAPI:
         return [{"id": row["id"], "why": why, **card_json(row)} for row, why in col_mod.card_options(con(), scan, c)]
 
     @app.post("/api/runs/{run_id}/unsure/{uid}")
-    def unsure_resolve(run_id: int, uid: str, body: CardPatch):
-        """A carta certa de um item para conferir: ele entra na pipeline como uma carta corrigida; vale ao reprocessar."""
-        if not body.card:
+    def unsure_resolve(run_id: int, uid: str, body: UnsureChoice):
+        """O que é um item para conferir (a carta, ou o lacrado nos lacrados): ele entra na pipeline como corrigido;
+        vale ao reprocessar."""
+        folder = editable_run(run_id)
+        sealed_run = con().execute("SELECT kind FROM runs WHERE id = ?", (run_id,)).fetchone()["kind"] == "lacrados"
+        if sealed_run and not (body.set and body.product_id):
+            raise HTTPException(400, "Escolha o set e o produto.")
+        if not sealed_run and not body.card:
             raise HTTPException(400, "Escolha a carta.")
+        product = None
+        if sealed_run:
+            name = set_name(body.set)
+            try:
+                product = next((p for p in sealed.products(settings, con(), body.set, stale_ok=True)
+                                if p["product_id"] == body.product_id), None)
+            except (OSError, ValueError, KeyError, LookupError) as e:
+                raise HTTPException(502, f"Não deu para buscar os lacrados do set agora: {e}") from e
+            if product is None:
+                raise HTTPException(404, "Produto não encontrado neste set.")
         with edit_lock:
             try:
-                col_mod.resolve_unsure(settings, editable_run(run_id), uid, body.card, bool(body.foil))
+                if sealed_run:
+                    packs_mod.resolve_product(folder, uid, body.set, name, product)
+                else:
+                    col_mod.resolve_unsure(settings, folder, uid, body.card, body.foil)
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             pipeline.mark_stale(settings, run_id, "prices")
@@ -1776,6 +1802,8 @@ def create_app(settings: Settings) -> FastAPI:
                 changed = packs_mod.edit_pack(pack_run(run_id), uid, body.set, set_name(body.set) if body.set else None, **value)
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
             if changed:
                 pipeline.mark_stale(settings, run_id, "prices")
         return {"ok": True, "changed": changed}
