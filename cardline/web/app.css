@@ -781,9 +781,10 @@ a.netbadge:hover { background: var(--panel-2); }
 .coltabs { margin: 14px 0 0; }
 .subtabs { margin: 18px 0 4px; }
 .sealedintro { margin: 0; flex: 1 1 320px; font-size: 13px; }
-.sealedform { margin: 8px 0 16px; max-width: none; }
-.sealedpick { display: flex; align-items: center; gap: 12px; min-height: 0; }
-.sealedpick img { width: 72px; height: 72px; object-fit: contain; }
+.sealedpick { display: flex; align-items: center; gap: 12px; min-height: 72px; }
+.sealedpick img { width: 72px; height: 72px; object-fit: contain; flex: none; }
+.sealedpick span { display: grid; gap: 2px; min-width: 0; }
+.sealedpick small { color: var(--muted); font-size: 13px; }
 .sealedlist { display: grid; gap: 10px; padding-bottom: 48px; }
 /* os lacrados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
 .panel.slist { list-style: none; margin: 0 0 48px; padding: 0; overflow: hidden; }
@@ -859,14 +860,9 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealeddlg .body { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); }
 @media (max-width: 560px) { .sealeddlg .body { grid-template-columns: 1fr; } .sealedart img { max-width: 180px; } }
 .lots .lotline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.lotform { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }
-.lotform .fields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
-.lotform label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
-.lotform .inline { display: flex; gap: 6px; }
-.lotform .inline input { flex: 1; width: 0; }
-.lotform .inline select { flex: none; width: 76px; }
+.lotform { display: grid; gap: 10px; margin: 0 0 12px; }
+.lotform .kv { margin: 0; }
 .lotform .actions { gap: 8px; margin: 0; max-width: none; }
-@media (max-width: 560px) { .lotform .fields { grid-template-columns: 1fr; } .lotform #lot-qty { max-width: 120px; } }
 .lotnote { margin: 8px 0 0; }
 .sealedtiles { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 6px 0 12px; }
 .sealedtiles div { display: grid; gap: 2px; }
@@ -1195,7 +1191,19 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .formrows .k label { cursor: pointer; }
 .formrows[hidden] { display: none; }
 .formrows .v select { width: auto; max-width: 180px; height: 34px; }
-.qtystep input { width: 48px; height: 32px; padding: 0 4px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+/* o rótulo fica à esquerda; quando o controle não cabe ao lado (celular estreito), ele desce e fica à direita */
+.formrows > div { flex-wrap: wrap; row-gap: 8px; }
+.formrows > div[hidden] { display: none; }
+.formrows > div:has(.switch) { flex-wrap: nowrap; }  /* a chave fica ao lado: o rótulo é que quebra a linha */
+.formrows .v { margin-left: auto; }
+/* campo de texto ou menu que ocupa o resto da linha (o nome da lista, o set e o produto do lacrado) */
+.formrows > div:has(.grow) .v { flex: 1 1 0; min-width: 110px; flex-wrap: nowrap; }
+.formrows .v .grow { flex: 1; width: 0; min-width: 0; max-width: none; height: 34px; }
+.formrows .v input.grow { text-align: right; }
+.formrows .v input.money { width: 84px; height: 34px; text-align: right; }
+.formrows .v select.cur { width: 68px; padding-right: 4px; }
+.formrows .v { column-gap: 6px; }
+.qtystep input { width: 44px; height: 32px; padding: 0 4px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
 .qtystep input::-webkit-inner-spin-button, .qtystep input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 @media (max-width: 560px) {  /* no celular, a marca, o "+ Nova", o sino e a foto cabem numa linha */
   .signedin .brand { flex-wrap: wrap; gap: 8px; }
@@ -1289,8 +1297,6 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .listoffers { padding-bottom: 48px; }
 .listoffers .grouphead a { color: inherit; }
 .editcard { grid-template-columns: minmax(0, 1fr); }
-.formgroup { display: grid; gap: 8px; }
-.formgroup[hidden] { display: none; }
 .runsub .linkbtn { font-size: 14px; }
 .listrow .rtitle b { white-space: normal; overflow-wrap: anywhere; }
 /* a página da lista: a barra de filtros da coleção (gruda no topo ao rolar) e o catálogo na grade. Cada carta tem dois
@@ -1360,8 +1366,5 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .draghandle:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
 @media (max-width: 380px) { .draghandle { width: 28px; margin-right: -10px; padding-left: 4px; } }
 /* o formulário da lista: o rótulo de um seletor, como o dos campos */
-.fieldlabel { font-size: 13px; font-weight: 600; }
-.formgroup .seg { justify-self: start; }
-.formgroup p { margin: 0; }
 .listkv dd .switch { margin-left: 6px; }
 /* os filtros que a coleção segue, no detalhe: uma etiqueta por filtro, com o ✕ para deixar de seguir */

@@ -112,7 +112,7 @@ O funil dos filtros da Coleção tem também **Lista**: mostra só as cartas que
 coleção de outra pessoa, ele usa as suas listas também, para ver o que ela tem do que você procura.
 
 **Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
-fechados. **+ Adicionar lacrado**: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
+fechados. **+ Adicionar lacrado** abre um diálogo: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
 preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. A lista junta o mesmo produto numa linha,
 com a foto, a quantidade, o valor de hoje e o resultado sobre o pago. Tocar abre o detalhe: o valor de hoje, o
 link do TCGplayer, o gráfico do preço de mercado (com o pago por unidade de cada compra, no dia em que ela entrou) e as

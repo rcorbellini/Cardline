@@ -2282,15 +2282,15 @@ function sealedInterest(g) {  // no lacrado de outra pessoa: põe uma unidade na
 }
 // o detalhe do lacrado: a foto grande, o valor de hoje e as compras, cada uma com a quantidade e o pago
 let openSealedKey = null;
+// o pago por unidade numa linha do formulário: o valor e a moeda (opcional)
+const paidRow = (id, paid, cur) => setRow(`<label for="${id}-paid">Pago, cada</label>`,
+  `<input type="text" id="${id}-paid" class="money" inputmode="decimal" placeholder="0,00" value="${paid != null ? nf.format(paid) : ''}">
+   <select id="${id}-cur" class="cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD" ${cur === 'USD' ? 'selected' : ''}>US$</option></select>`);
 function lotForm(x) {  // uma compra nova (sem x) ou a edição de uma
   const cur = x?.paid_currency || (S.cur === 'USD' ? 'USD' : 'BRL');
   return `<form class="lotform" id="lot-form" data-lot="${x?.id ?? ''}">
     <b>${x ? 'Editar a compra' : 'Nova compra'}</b>
-    <div class="fields">
-      <label>Quantidade<input type="number" id="lot-qty" min="1" step="1" value="${x?.qty ?? 1}" required></label>
-      <label>Pago por unidade<span class="inline"><input type="text" id="lot-paid" inputmode="decimal" placeholder="opcional" value="${x?.paid != null ? nf.format(x.paid) : ''}">
-        <select id="lot-cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD" ${cur === 'USD' ? 'selected' : ''}>US$</option></select></span></label>
-    </div>
+    <div class="kv formrows">${setRow('Quantidade', qtyStepper('lot-qty', x?.qty ?? 1))}${paidRow('lot', x?.paid, cur)}</div>
     <div class="actions"><button class="btn ghost" type="button" data-lot-cancel>Cancelar</button><button class="btn">${x ? 'Salvar' : 'Adicionar compra'}</button></div>
   </form>`;
 }
@@ -2412,47 +2412,67 @@ function renderSealedResumo() {
 }
 $('#sealed-goto').onclick = () => { colTab = 'lacrados'; store.set('coltab', colTab); };
 let sealedProducts = [];
+const sealedSet = {};  // o set escolhido da última vez, por jogo
 async function loadSealedProducts() {
   const sel = $('#sealed-product');
   sel.disabled = true; sel.innerHTML = '<option>Buscando os produtos…</option>';
-  try {
-    sealedProducts = await api(`/api/sealed/products?set=${encodeURIComponent($('#sealed-set').value)}`);
-    sel.innerHTML = sealedProducts.length ? sealedProducts.map(p => `<option value="${p.product_id}">${esc(p.name)}${p.usd != null ? ` · ${money(p.usd)}` : ''}</option>`).join('')
-      : '<option>Nenhum lacrado deste set no TCGplayer</option>';
-    sel.disabled = !sealedProducts.length;
-  } catch (e) { sealedProducts = []; sel.innerHTML = `<option>${esc(e.message)}</option>`; }
+  pickSealedProduct();
+  let list;
+  try { list = await api(`/api/sealed/products?set=${encodeURIComponent($('#sealed-set').value)}`); }
+  catch (e) { list = null; if (sel.isConnected) sel.innerHTML = `<option>${esc(e.message)}</option>`; }
+  if (!sel.isConnected) return;  // o diálogo fechou enquanto buscava
+  sealedProducts = list || [];
+  if (list) sel.innerHTML = list.length ? list.map(p => `<option value="${p.product_id}">${esc(p.name)}</option>`).join('')
+    : '<option>Nenhum lacrado deste set no TCGplayer</option>';
+  sel.disabled = !sealedProducts.length;
   pickSealedProduct();
 }
-function pickSealedProduct() {
+function pickSealedProduct() {  // o produto escolhido aparece em cima, com a foto e o preço de mercado
   const p = sealedProducts.find(x => String(x.product_id) === $('#sealed-product').value);
   $('#sealed-preview').hidden = !p?.image;
   if (p?.image) { const m = /product\/(\d+)_/.exec(p.image); $('#sealed-preview').src = m ? `/lacrados/${m[1]}_200.webp` : p.image; }
-  $('#sealed-price').textContent = p ? (p.usd != null ? `Preço de mercado hoje: ${money(p.usd)} cada` : 'Sem preço de mercado no TCGplayer agora') : '';
+  $('#sealed-name').textContent = p ? p.name : 'Escolha o set e o produto';
+  $('#sealed-price').textContent = p ? (p.usd != null ? `Mercado hoje: ${money(p.usd)} cada` : 'Sem preço de mercado no TCGplayer agora') : '';
   $('#sealed-save').disabled = !p;
 }
-$('#sealed-new').onclick = () => {
-  if (!$('#sealed-set').options.length || $('#sealed-set').dataset.game !== S.game) {  // o set escolhido da última vez continua
-    const sets = gameSets().reverse().sort((a, b) => (b.booster ? 1 : 0) - (a.booster ? 1 : 0));
-    $('#sealed-set').innerHTML = sets.map(s => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join('');
-    $('#sealed-set').dataset.game = S.game;
-  }
-  $('#sealed-form').hidden = false; $('#sealed-error').hidden = true;
+// adicionar um lacrado: o diálogo em linhas, como o "Adicionar carta" (o produto em cima, as escolhas embaixo)
+function sealedForm() {
+  const sets = gameSets().reverse().sort((a, b) => (b.booster ? 1 : 0) - (a.booster ? 1 : 0));
+  $('#dlgbody').innerHTML = `<form class="editcard" id="sealed-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Adicionar lacrado</h2>
+      <div class="sealedpick"><img id="sealed-preview" alt="" hidden><span><b id="sealed-name"></b><small id="sealed-price"></small></span></div>
+      <div><div class="kv formrows">
+        ${setRow('<label for="sealed-set">Set</label>', `<select id="sealed-set" class="grow">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</select>`)}
+        ${setRow('<label for="sealed-product">Produto</label>', '<select id="sealed-product" class="grow" disabled></select>')}
+        ${setRow('Quantidade', qtyStepper('sealed-qty'))}
+        ${paidRow('sealed', null, S.cur === 'USD' ? 'USD' : 'BRL')}
+      </div>
+      <p class="kvnote">O pago é por unidade e opcional. Com ele, o lacrado entra no resultado da coleção.</p></div>
+      <div class="actions"><button class="btn" id="sealed-save" disabled>Adicionar aos lacrados</button></div>
+      <p class="error" id="sealed-error" hidden></p>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  if (sealedSet[S.game] && sets.some(x => x.code === sealedSet[S.game])) $('#sealed-set').value = sealedSet[S.game];
+  $('#sealed-set').onchange = () => { sealedSet[S.game] = $('#sealed-set').value; loadSealedProducts(); };
+  $('#sealed-product').onchange = pickSealedProduct;
+  const fail = msg => { $('#sealed-error').textContent = msg; $('#sealed-error').hidden = false; };
+  $('#sealed-form').onsubmit = async ev => {
+    ev.preventDefault();
+    const raw = $('#sealed-paid').value.trim(), paid = raw ? parseMoney(raw) : null;
+    if (raw && paid == null) { fail('Valor pago inválido.'); return; }
+    $('#sealed-save').disabled = true;
+    try {
+      await api('/api/sealed', json({ set_code: $('#sealed-set').value, product_id: +$('#sealed-product').value,
+        qty: Math.max(1, parseInt($('#sealed-qty').value, 10) || 1), paid, paid_currency: $('#sealed-cur').value }));
+      $('#dlg').close();
+      await loadSealed();
+    } catch (e) { fail(e.message); $('#sealed-save').disabled = false; }
+  };
   loadSealedProducts();
-};
-$('#sealed-set').onchange = loadSealedProducts;
-$('#sealed-product').onchange = pickSealedProduct;
-$('#sealed-cancel').onclick = () => { $('#sealed-form').hidden = true; };
-$('#sealed-form').onsubmit = async ev => {
-  ev.preventDefault();
-  const raw = $('#sealed-paid').value.trim(), paid = raw ? parseMoney(raw) : null;
-  if (raw && paid == null) { $('#sealed-error').textContent = 'Valor pago inválido.'; $('#sealed-error').hidden = false; return; }
-  try {
-    await api('/api/sealed', json({ set_code: $('#sealed-set').value, product_id: +$('#sealed-product').value,
-      qty: Math.max(1, parseInt($('#sealed-qty').value, 10) || 1), paid, paid_currency: $('#sealed-cur').value }));
-    $('#sealed-form').hidden = true; $('#sealed-qty').value = 1; $('#sealed-paid').value = '';
-    await loadSealed();
-  } catch (e) { $('#sealed-error').textContent = e.message; $('#sealed-error').hidden = false; }
-};
+}
+$('#sealed-new').onclick = sealedForm;
 $('#sealed-list').addEventListener('click', ev => {
   const want = ev.target.closest('[data-sealed-interest]');
   if (want) { wantSealed(want); return; }
@@ -4034,17 +4054,21 @@ async function deleteList(l) {  // as cartas ficam na coleção; só a lista e a
 const LIST_SHARE = { compartilhada: 'A mesma cópia completa esta lista e as outras compartilhadas.',
   exclusiva: 'A cópia que completa esta lista não conta em nenhuma outra. Entre as exclusivas, a de cima na aba Listas pega primeiro.' };
 function listForm(l) {
-  const seg = (name, label, items, on) => `<div class="formgroup" data-lgroup="${name}"><span class="fieldlabel">${label}</span>
-    <div class="seg" role="group" aria-label="${label}">${items.map(([k, t]) => `<button type="button" data-lopt="${name}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>
-    <p class="muted small" data-lnote="${name}"></p></div>`;
+  // o formulário em linhas, como o do "Adicionar carta": o rótulo à esquerda, o controle à direita, e o que cada
+  // escolha faz no rodapé do grupo (como os grupos do Ajustes do iPhone)
+  const seg = (name, label, items, on) => setRow(label, `<span class="seg" role="group" aria-label="${label}">${items.map(([k, t]) =>
+    `<button type="button" data-lopt="${name}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</span>`);
   const st = { kind: l?.kind || 'colecao', share: (l ? l.exclusive : false) ? 'exclusiva' : 'compartilhada', shareSet: !!l };
   $('#dlgbody').innerHTML = `<form class="editcard" id="list-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>${l ? 'Editar lista' : 'Nova lista'}</h2>
-      <label class="field">Nome<input id="list-name" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Todas as épicas, Deck do Jafar"></label>
-      ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
-      ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
-      <div class="kv formrows" id="list-foil-row">${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only)}</div>
+      <div><div class="kv formrows">
+        ${setRow('<label for="list-name">Nome</label>', `<input id="list-name" class="grow" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Deck do Jafar">`)}
+        ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
+        ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
+        ${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only).replace('<div>', '<div id="list-foil-row">')}
+      </div>
+      <p class="kvnote" id="list-note"></p></div>
       <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
       <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button></div>
       ${l ? '<p class="center"><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button></p>' : ''}
@@ -4056,10 +4080,9 @@ function listForm(l) {
     if (!st.shareSet) st.share = st.kind === 'deck' ? 'exclusiva' : 'compartilhada';
     document.querySelectorAll('[data-lopt]').forEach(b => b.setAttribute('aria-pressed', st[b.dataset.lopt] === b.dataset.v));
     $('#list-foil-row').hidden = st.kind === 'deck';
-    const kindNote = $('[data-lnote="kind"]');
-    if (kindNote) kindNote.textContent = st.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com as cópias de cada.'
-      : 'Uma de cada carta, a exata (o set e o número).';
-    $('[data-lnote="share"]').textContent = LIST_SHARE[st.share];
+    $('#list-note').textContent = (l ? '' : st.kind === 'deck'
+      ? 'Deck: vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com as cópias de cada. '
+      : 'Coleção: uma de cada carta, a exata (o set e o número). ') + LIST_SHARE[st.share];
   };
   sync();
   if (l) $('#list-del').onclick = async () => {

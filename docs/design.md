@@ -85,20 +85,30 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### Campos e formulários
 - `input` e `select` são um poço raso: o preenchimento leve, a borda fina interna e uma sombra de dentro. Não têm
   lente, halo nem desfoque. O foco é um anel de 2 px na cor do destaque.
-- Num formulário dentro de um diálogo, os campos vão num grupo (`.lotform`). Rótulo em cima, texto curto
-  ("Pago por unidade" com o placeholder "opcional").
-- No celular, os campos de uma linha empilham quando não cabem (`grid-template-columns: 1fr`).
+- **Criar ou adicionar algo é um diálogo, nunca um formulário aberto na página** (o dono prefere o pop-up, 15/10/2026):
+  adicionar carta, nova lista, adicionar lacrado. A nova pipeline é a exceção, porque é uma tela inteira.
 - **Formulário em linhas, como o do iPhone** (`<div class="kv formrows">` com `setRow(rótulo, controle)`): o rótulo
   à esquerda, na cor do texto, e o controle à direita. É o padrão para sim/não, escolhas curtas e quantidade:
   - **sim/não é a chave** (`formSwitch(id, rótulo, ligado, desabilitado)`). A Apple manda usar a chave "só numa linha
     de lista", e no iPhone o formulário é uma lista de linhas. A chave é uma só no app inteiro: pino redondo, verde
     `--on` ligada (a cor padrão da Apple; trocar só se precisar);
   - escolha curta é um `select` compacto à direita (Idioma, Conta);
-  - quantidade é o `.stepper` (`qtyStepper(id)`: − 1 +), o mesmo do deck no detalhe da carta.
-  - Campo de texto longo (Nome) e seletor com explicação (Tipo, Cópias) continuam com o rótulo em cima.
+  - quantidade é o `.stepper` (`qtyStepper(id)`: − 1 +), o mesmo do deck no detalhe da carta;
+  - campo de texto e menu de nome comprido ocupam o resto da linha (`class="grow"`: Nome, Set, Produto), o texto
+    alinhado à direita;
+  - o valor pago é `paidRow(id, pago, moeda)`: "Pago, cada", o valor e R$/US$;
+  - escolha entre duas ou três opções é o `.seg` à direita (Tipo, Cópias da lista).
+  - **O rótulo fica sempre ao lado** (o dono prefere, 15/10/2026). O que a escolha faz vai no rodapé do grupo
+    (`.kvnote` logo abaixo), como os grupos do Ajustes do iPhone, e o rodapé muda com a escolha. Quando o controle
+    não cabe ao lado (celular de 320 px), ele desce e fica à direita; a linha da chave nunca desce (o rótulo quebra).
+  - Os segmentos ficam do tamanho do texto, não da mesma largura como a Apple sugere "em geral": iguais,
+    "Compartilhadas | Exclusivas" não cabia ao lado do rótulo num celular de 390 px.
 - **Escolha marcada num formulário também é neutra:** o tipo da nova pipeline (`.kind`) e a cor do overlay que se
   edita (`.cpslot`) usam a lente mais cheia com um contorno na cor do texto. O círculo do tipo é o botão de rádio da
   Apple: vazio, ou com o ponto quando marcado, na cor do texto.
+- **Nova lista** e **Adicionar lacrado** (diálogos) seguem o mesmo molde do adicionar carta: o que vai entrar em cima
+  (o produto com a foto e o preço de hoje), as linhas, o rodapé do grupo e o principal largo. A **nova compra** de um
+  lacrado abre dentro do detalhe, com as mesmas linhas.
 - **Adicionar e editar uma cópia** (diálogo): a carta com "Escolher outra" ao lado, as linhas (acabamento, Idioma,
   Quantidade) e o principal largo no fim, que já aparece desabilitado enquanto se procura. Sem frase de explicação.
   A dica da pipeline de cadastro aparece só enquanto se procura a carta.
@@ -354,6 +364,12 @@ mesmo em todos os gráficos:
   sempre "Cancelar" para cancelar, à esquerda numa linha, e nunca como padrão; o mais provável à direita; o estilo
   destrutivo para a ação destrutiva que a pessoa não escolheu de propósito; outras formas de cancelar, como o Esc; não
   use alerta só para informar nem para ação comum que se desfaz).
+- Apple, HIG: [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables) (no
+  iPhone, o estilo agrupado usa cabeçalhos, rodapés e espaço para separar os grupos; texto curto nas linhas),
+  [Text fields](https://developer.apple.com/design/human-interface-guidelines/text-fields) (o tamanho do campo
+  conforme o texto esperado; o placeholder some ao digitar, então vale um rótulo à parte) e
+  [Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls) (até cinco
+  segmentos no iPhone, rótulos com substantivos, em geral da mesma largura).
 - Apple, HIG: [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) (Cancelar ou Fechar sai
   sem salvar; Done conclui; não mostre Cancelar, Done e Voltar juntos; Voltar é para um passo anterior, não para
   fechar).
