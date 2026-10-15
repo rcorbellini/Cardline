@@ -124,3 +124,25 @@ def test_the_finished_notice_says_how_many_to_check(settings, run):
     notify.run_finished(con, run, unsure=1)
     text = con.execute("SELECT text FROM notifications ORDER BY id DESC LIMIT 1").fetchone()[0]
     assert text.endswith("1 para conferir.")
+
+
+def grid_frame(i: int, card_entry: int, inliers: int) -> dict:
+    jpg = np.frombuffer(f"recorte {i}".encode(), np.uint8)
+    return {"i": i, "grid": [{"card": card_entry, "inliers": inliers, "quad": [[0, 0], [.3, 0], [.3, .4], [0, .4]],
+                              "crop": jpg, "sharpness": 1.0}]}
+
+
+def test_a_card_that_stays_in_view_without_matching_well_goes_to_check(tmp_path):
+    from cardline.scan import _segment_grid, _weak_video_cards
+    (tmp_path / "crops").mkdir()
+    # a carta 0 firma; a 1 fica parada 6 frames, mas o reflexo do holo não deixa passar de 9 pontos; a 2 passa rápido
+    records = [grid_frame(i, 0, 40) for i in range(6)] + [grid_frame(i, 1, 9) for i in range(10, 16)] + \
+              [grid_frame(i, 2, 9) for i in range(20, 22)]
+    weak = []
+    events = _segment_grid(records, 10.0, weak=weak)
+    assert [ev["card"] for ev in events] == [0] and [ev["card"] for ev in weak] == [1]
+    unsure = _weak_video_cards(weak, set(), lambda e: f"crd_{e}", 10.0, tmp_path)
+    assert [(u["reason"], u["t"], u["crop"]) for u in unsure] == [("weak", 1.0, "crops/f01.jpg")]
+    assert unsure[0]["candidates"] == [{"card_id": "crd_1", "inliers": 9}]
+    assert _weak_video_cards(weak, {"crd_1"}, lambda e: f"crd_{e}", 10.0, tmp_path) == []  # já entrou: não volta
+

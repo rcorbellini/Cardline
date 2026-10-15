@@ -27,7 +27,7 @@ from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import index_path, indexed_sets, load_index
 from .matcher import FRAME_FEATURES, Matcher
-from .video import VideoInfo, probe, read_frames
+from .video import VideoInfo, probe, read_frame_at, read_frames
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
 
@@ -151,13 +151,22 @@ def plan_workers(settings: Settings, set_codes: list[str], available: int | None
 
 
 
+SET_CANDIDATE_INLIERS = 6  # cadastro: um set visto com pelo menos isso, no índice leve, é conferido com o índice dele
+SET_CANDIDATES = 6  # até quantos sets candidatos conferir
+SET_CHECK_FRAMES = 3  # os frames em que o candidato apareceu melhor
+
+
 def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: str = "lorcana",
-                every: bool = False) -> list[str]:
+                every: bool = False, weak: list | None = None) -> list[str]:
     """Descobre de que set(s) são as cartas usando um índice leve com todos os sets do jogo e ~40 frames.
 
     Numa abertura, o set do booster é o que domina, e os sets que aparecem pouco são ruído. Com `every` (um cadastro
     de coleção, como um fichário com várias cartas por página), cada set conta: vale toda carta reconhecida no frame,
-    com mais frames, e entra todo set visto pelo menos duas vezes."""
+    com mais frames, e entra todo set visto pelo menos duas vezes.
+
+    No cadastro, o índice leve mistura dezenas de sets e perde cartas: um set que aparece só de leve (a partir de
+    SET_CANDIDATE_INLIERS pontos) é conferido com o índice inteiro dele, nos frames em que apareceu melhor. Os que não
+    firmarem vão para `weak` (código e pontos), para a pessoa conferir na página."""
     available = indexed_sets(settings, game)
     if not available:
         raise RuntimeError(f"Nenhum set de {games.get(game).short} reconhecido em vídeo ainda: baixe os sets na aba Sets "
@@ -172,6 +181,7 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     fps = min(4.0, 160 / max(info.duration, 1)) if every else min(2.0, 40 / max(info.duration, 1))
     expected = int(info.duration * fps) + 1
     tally: dict[str, int] = {}
+    seen: dict[str, list[tuple[int, float]]] = {}  # cadastro: cada set visto, com (pontos, instante)
     side = GRID_SHORT_SIDE if every else ANALYSIS_SHORT_SIDE
     for n, frame in enumerate(read_frames(info, side, fps=fps), 1):
         progress(0.1 * n / expected, f"Detectando os sets das cartas ({n}/{expected})" if every
@@ -179,14 +189,43 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
         found = matcher.match(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), candidates=GRID_CARDS if every else 4)
         # reimpressões com a mesma arte em outro set não dizem nada sobre o set do booster
         for m in (found if every else found[:1]):
+            if every:
+                seen.setdefault(ref.card_sets[m.card], []).append((m.inliers, (n - 1) / fps))
             if m.inliers >= MIN_INLIERS and len(sets_of_group[ref.groups[m.card]]) == 1:
                 code = ref.card_sets[m.card]
                 tally[code] = tally.get(code, 0) + 1
-    if not tally:
-        raise RuntimeError("Nenhuma carta reconhecida no vídeo.")
     total = sum(tally.values())
     least = 2 if every else max(2, 0.15 * total)
-    return sorted(c for c, n in tally.items() if n >= least) or [max(tally, key=tally.get)]
+    found_sets = sorted(c for c, n in tally.items() if n >= least)
+    if every:
+        found_sets += _confirm_sets(settings, info, progress, seen, found_sets, weak)
+    if not found_sets and not tally:
+        raise RuntimeError("Nenhuma carta reconhecida no vídeo.")
+    return sorted(found_sets) or [max(tally, key=tally.get)]
+
+
+def _confirm_sets(settings: Settings, info: VideoInfo, progress: Progress, seen: dict[str, list[tuple[int, float]]],
+                  found: list[str], weak: list | None) -> list[str]:
+    """Cadastro: confere com o índice inteiro de cada set os que o índice leve viu só de leve. Devolve os que firmaram
+    (uma carta com MIN_INLIERS pontos); os outros vão para `weak`."""
+    candidates = sorted(((max(v)[0], code) for code, v in seen.items() if code not in found
+                         and max(v)[0] >= SET_CANDIDATE_INLIERS), reverse=True)[:SET_CANDIDATES]
+    confirmed = []
+    for k, (best, code) in enumerate(candidates):
+        progress(0.1, f"Conferindo o set {games.short_code(code)} ({k + 1}/{len(candidates)})")
+        matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
+        moments = [t for _, t in sorted(seen[code], reverse=True)[:SET_CHECK_FRAMES]]
+        hit = 0
+        for t in moments:
+            frame = cv2.cvtColor(read_frame_at(info, t, GRID_SHORT_SIDE), cv2.COLOR_RGB2GRAY)
+            hit = max([hit] + [m.inliers for m in matcher.match(frame, candidates=GRID_CARDS)])
+            if hit >= MIN_INLIERS:
+                break
+        if hit >= MIN_INLIERS:
+            confirmed.append(code)
+        elif weak is not None:
+            weak.append({"code": code, "inliers": int(max(best, hit))})
+    return confirmed
 
 
 def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: str = "lorcana") -> list[str]:
@@ -245,7 +284,7 @@ def _segment(records: list[dict], fps: float, key=lambda card: card) -> list[dic
     return events
 
 
-def _segment_grid(records: list[dict], fps: float, key=lambda card: card) -> list[dict]:
+def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: list | None = None) -> list[dict]:
     """Cadastro com várias cartas por frame: cada carta vira uma cópia enquanto continua à vista; se ela some por mais
     de `GRID_GAP_S` e volta, é outra cópia (a página seguinte tem a mesma carta). Os eventos saem no formato do
     `_segment` (cada frame com a carta como `matches[0]`), na ordem em que as cartas aparecem."""
@@ -263,8 +302,10 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card) -> lis
                 run = []
             run.append(f)
         events.append({"card": card, "frames": run})
-    events = [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN
-              and max(f["matches"][0]["inliers"] for f in ev["frames"]) >= MIN_INLIERS]
+    firm = lambda ev: max(f["matches"][0]["inliers"] for f in ev["frames"]) >= MIN_INLIERS  # noqa: E731
+    if weak is not None:  # parada à vista, mas sem firmar (reflexo do holo, carta torta): para conferir
+        weak += [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN and not firm(ev)]
+    events = [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN and firm(ev)]
     for ev in events:
         ev["start"] = ev["frames"][0]["i"]
     return sorted(events, key=lambda ev: (ev["start"], ev["frames"][0]["matches"][0]["quad"][0][1],
@@ -324,6 +365,22 @@ def _weak_photo_cards(rec: dict, card_of, run_dir: Path) -> list[dict]:
     return out
 
 
+def _weak_video_cards(events: list[dict], known: set[str], card_of, fps: float, run_dir: Path) -> list[dict]:
+    """Cadastro em vídeo: as cartas que ficaram paradas à vista (GRID_MIN_RUN frames) sem firmar, cada uma com o
+    recorte do melhor frame. A carta que já entrou no cadastro não volta (a parte fraca era a mesma cópia)."""
+    out = []
+    for ev in sorted(events, key=lambda ev: ev["frames"][0]["i"]):
+        cid = card_of(ev["card"])
+        if cid in known or any(u["candidates"][0]["card_id"] == cid for u in out):
+            continue
+        best = max(ev["frames"], key=lambda f: f["matches"][0]["inliers"] * np.sqrt(f["sharpness"]))
+        crop = f"crops/f{len(out) + 1:02d}.jpg"
+        (run_dir / crop).write_bytes(best["crop"].tobytes())
+        out.append({"uid": f"f{len(out) + 1}", "reason": "weak", "t": round(ev["frames"][0]["i"] / fps, 2), "crop": crop,
+                    "candidates": [{"card_id": cid, "inliers": max(f["matches"][0]["inliers"] for f in ev["frames"])}]})
+    return out
+
+
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
     """O idioma da carta: o das imagens que mais casaram com os frames dela (no fichário, as duas imagens da mesma
     carta no mesmo lugar contam)."""
@@ -356,8 +413,9 @@ def scan_video(
         old.unlink()
     g = games.get(game)
     pack_size = games.pack_size(settings, g)
+    weak_sets: list[dict] = []  # sets vistos de leve que não firmaram: para conferir na página
     set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
-                              else detect_sets(settings, info, progress, game, every=kind == "cadastro"))
+                              else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets))
     per_card, workers = plan_workers(settings, set_codes)
     ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
     base = {}
@@ -389,8 +447,9 @@ def scan_video(
 
     con = db.connect(settings.db_path)
     key = lambda entry: base[ref.card_ids[entry]]  # noqa: E731
-    events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key) if grid
-              else _segment(records, fps, key))
+    weak_events: list[dict] = []
+    events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
+              if grid else _segment(records, fps, key))
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
@@ -441,6 +500,8 @@ def scan_video(
     card_of = lambda entry: ref.card_ids[key(entry)]  # noqa: E731
     if still is not None:
         unsure = _weak_photo_cards(records[0], card_of, run_dir)
+    elif grid:
+        unsure = _weak_video_cards(weak_events, {c["card_id"] for c in cards}, card_of, fps, run_dir)
     elif kind == "abertura":
         unsure = _missing_cards(cards, records, card_of, pack_size, game, info.duration)
     else:
@@ -460,6 +521,7 @@ def scan_video(
         "scanned_at": db.now(),
         "cards": cards,
         "unsure": unsure,  # o que o reconhecimento viu sem certeza: fica fora até a pessoa escolher a carta
+        "weak_sets": weak_sets,  # sets que apareceram de leve e não firmaram: a pessoa pode incluir e reprocessar
     }
     (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
     track = [
