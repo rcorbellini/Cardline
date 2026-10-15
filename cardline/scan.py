@@ -24,7 +24,7 @@ import numpy as np
 
 from . import db, games, photo as photos
 from .config import Settings, load_settings
-from .foil import assign_foils
+from .foil import assign_foils, missing_rarity
 from .index import index_path, indexed_sets, load_index
 from .matcher import FRAME_FEATURES, Matcher
 from .video import VideoInfo, probe, read_frames
@@ -281,6 +281,49 @@ def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
     return photos.reading_order(events, lambda ev: np.array(ev["frames"][0]["matches"][0]["quad"]))
 
 
+UNSURE_CANDIDATES = 4  # as sugestões de cada item para conferir
+MAX_MISSING = 2  # abertura: até quantas cartas faltando o reconhecimento aponta
+
+
+def _missing_cards(cards: list[dict], records: list[dict], card_of, pack_size: int, game: str,
+                   duration: float) -> list[dict]:
+    """Abertura: pela contagem, as cartas que o vídeo não deixou reconhecer (um booster tem `pack_size`). Cada falta
+    vira um item para conferir, no maior intervalo entre duas cartas, com as sugestões que o reconhecimento viu de
+    leve e não firmaram (no topo em 2 frames ou mais). Num booster só de Lorcana, a estrutura diz a raridade."""
+    missing = -len(cards) % pack_size
+    if not cards or not missing or missing > MAX_MISSING:
+        return []  # sobrando mais que isso, o mais provável é carta a mais (repetida), que o Sanitizar resolve
+    known = {c["card_id"] for c in cards}
+    seen: dict[str, list[int]] = {}
+    for rec in records:
+        if rec["matches"]:
+            top = rec["matches"][0]
+            cid = card_of(top["card"])
+            if cid not in known:
+                seen.setdefault(cid, []).append(top["inliers"])
+    weak = sorted(((max(v), cid) for cid, v in seen.items() if len(v) >= 2), reverse=True)[:UNSURE_CANDIDATES]
+    starts = [0.0] + [c["t"] for c in cards] + [duration]
+    gaps = sorted(range(len(starts) - 1), key=lambda i: starts[i + 1] - starts[i], reverse=True)[:missing]
+    rarity = missing_rarity(cards) if game == "lorcana" and len(cards) == pack_size - 1 else None
+    return [{"uid": f"f{k + 1}", "reason": "missing", "t": round((starts[i] + starts[i + 1]) / 2, 2), "crop": None,
+             "rarity": rarity, "shown": len(cards), "pack_size": pack_size,
+             "candidates": [{"card_id": cid, "inliers": n} for n, cid in weak]}
+            for k, i in enumerate(sorted(gaps))]
+
+
+def _weak_photo_cards(rec: dict, card_of, run_dir: Path) -> list[dict]:
+    """Foto: as cartas que casaram de leve (entre GRID_MIN_INLIERS e MIN_INLIERS pontos). Numa foto não há outros
+    quadros para elas firmarem, então vão para conferir, com o recorte, em vez de entrar ou sumir."""
+    weak = [m for m in rec.get("grid", []) if m["inliers"] < MIN_INLIERS]
+    out = []
+    for k, m in enumerate(photos.reading_order(weak, lambda m: np.array(m["quad"])), 1):
+        crop = f"crops/f{k:02d}.jpg"
+        (run_dir / crop).write_bytes(m["crop"].tobytes())
+        out.append({"uid": f"f{k}", "reason": "weak", "t": 0.0, "crop": crop, "quad": m["quad"],
+                    "candidates": [{"card_id": card_of(m["card"]), "inliers": m["inliers"]}]})
+    return out
+
+
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
     """O idioma da carta: o das imagens que mais casaram com os frames dela (no fichário, as duas imagens da mesma
     carta no mesmo lugar contam)."""
@@ -395,6 +438,13 @@ def scan_video(
                 c["foil"], c["foil_reason"] = True, "raridade"
     for i, c in enumerate(cards):
         c["t_end"] = cards[i + 1]["t"] if i + 1 < len(cards) else round(info.duration, 2)
+    card_of = lambda entry: ref.card_ids[key(entry)]  # noqa: E731
+    if still is not None:
+        unsure = _weak_photo_cards(records[0], card_of, run_dir)
+    elif kind == "abertura":
+        unsure = _missing_cards(cards, records, card_of, pack_size, game, info.duration)
+    else:
+        unsure = []
 
     result = {
         "version": SCAN_VERSION,
@@ -409,6 +459,7 @@ def scan_video(
         "sets": set_codes,
         "scanned_at": db.now(),
         "cards": cards,
+        "unsure": unsure,  # o que o reconhecimento viu sem certeza: fica fora até a pessoa escolher a carta
     }
     (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
     track = [

@@ -302,7 +302,10 @@ def _scan(ctx: RunContext) -> str:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
     n, size = len(result["cards"]), games.pack_size(ctx.settings, run["game"])
     msg = f"{n} cartas · set {', '.join(games.short_code(c) for c in result['sets'])}"
-    if run["kind"] == "abertura" and n % size:
+    unsure = len(result.get("unsure", []))
+    if unsure:
+        msg += f" · {unsure} para conferir"
+    elif run["kind"] == "abertura" and n % size:
         msg += f" · atenção: {n} cartas não fecham boosters de {size}"
     return msg
 

@@ -684,6 +684,7 @@ const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de col
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
   ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>' : '';
 function kindChip(r) { return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>` + partnerChip(r); }
+const unsureChip = r => r.unsure && r.status !== 'running' ? `<span class="dupchip" title="O reconhecimento viu ${r.unsure === 1 ? 'um item' : `${r.unsure} itens`} sem certeza: abra para dizer o que ${r.unsure === 1 ? 'é' : 'são'}">${r.unsure} para conferir</span>` : '';
 function dupChip(r) {  // as mesmas cartas de outra pipeline (ordem, foil e repetidas não contam)
   return r.duplicates?.length ? `<span class="dupchip" title="Mesmas cartas da pipeline ${r.duplicates.map(i => `#${i}`).join(', ')}">⚠ Repetida</span>` : '';
 }
@@ -767,8 +768,8 @@ function runRow(r) {
       <span class="rtitle"><b>${RUN_NAME[r.kind] || r.kind} #${r.id}</b>${(r.sets || []).slice(0, 3).map(c => setIcon(c, 'seticon small')).join('')}${r.sets?.length > 3
         ? `<small class="muted" title="${esc(r.sets.slice(3).map(setTitle).join(', '))}">+${r.sets.length - 3}</small>` : ''}${netBadges(r)}</span>
       <small>${meta}</small>
-      ${warn || r.duplicates?.length || r.options?.partner_video
-        ? `<span class="rstate">${warn ? statusChip(r) : ''}${dupChip(r)}${partnerChip(r)}</span>` : ''}
+      ${warn || r.duplicates?.length || r.options?.partner_video || r.unsure
+        ? `<span class="rstate">${warn ? statusChip(r) : ''}${unsureChip(r)}${dupChip(r)}${partnerChip(r)}</span>` : ''}
       ${r.status === 'queued' ? `<small>${esc(queueLabel(r))}</small>` : progressHtml(r)}
     </span>
     ${r.value_now != null ? `<span class="sval"><b class="num">${money(r.value_now)}</b>${d != null
@@ -840,7 +841,7 @@ function runSkeleton() {
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div><div class="sectionhead"><h3 id="r-cards-title">Cartas</h3><span class="secside"><span class="muted" id="r-cards-sub"></span><span id="r-sanitize"></span></span></div>
-        <ul class="pulls" id="r-cards"></ul><div id="r-edits"></div></div>
+        <div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side"><div class="panel"><ul class="steps" id="r-steps"></ul></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
@@ -947,6 +948,7 @@ function renderRun() {
   const cards = r.cards || [];
   const editable = !active(r) && !RO();
   $('#r-cards-title').textContent = r.kind === 'lacrados' ? 'Boosters' : 'Cartas';
+  renderUnsure(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
@@ -1036,6 +1038,74 @@ function renderPacks(r, editable) {
         : 'Deslize um booster para a direita para editar (set e valor) ou para a esquerda para remover, depois reprocesse.'}</p>
       <button class="btn" data-action="resume" ${pending && editable ? '' : 'disabled'}>Reprocessar com as edições</button>
     </div>`}`);
+}
+// ---- para conferir: o que o reconhecimento viu sem certeza fica fora até a pessoa dizer o que é (HIG Machine
+// learning: com confiança baixa, peça para confirmar). Cada item mostra o recorte, o porquê e as sugestões ----
+function unsureText(r, u) {
+  if (u.reason === 'missing') return {
+    title: u.rarity ? `Falta uma carta ${u.rarity}` : 'Falta uma carta',
+    text: `Um booster tem ${u.pack_size} cartas e o vídeo mostrou ${u.shown}.${u.candidates.length ? '' : ' O reconhecimento não viu qual foi.'}` };
+  const c = r.card_info[u.candidates[0]?.card_id];
+  return { title: 'Carta sem certeza', text: c ? `Parece ${cardName(c)}${c.version ? `, ${c.version}` : ''}, mas casou pouco com a imagem oficial.` : 'Casou pouco com a imagem oficial.' };
+}
+function renderUnsure(r, editable) {
+  const items = r.unsure_items || [], gone = r.dismissed || [];
+  const thumb = u => u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : '<span class="noimg" aria-hidden="true">?</span>';
+  patch($('#r-unsure'), items.length ? `<section class="unsure" aria-labelledby="unsure-title">
+    <h4 id="unsure-title">Para conferir (${items.length})</h4>
+    <p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos lacrados' : 'da coleção'} até você dizer o que é.</p>
+    <ul>${items.map(u => { const t = unsureText(r, u); return `<li>${thumb(u)}<span><b>${esc(t.title)}</b><small>${esc(t.text)}</small></span>
+      ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
+        <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button></span>` : ''}</li>`; }).join('')}</ul></section>` : '');
+  patch($('#r-dismissed'), gone.length ? `<div class="removed"><b>Descartados (${gone.length})</b><ul>${gone.map(u =>
+    `<li>${thumb(u)}<span>${esc(unsureText(r, u).title)}</span>
+      ${editable ? `<button class="btn ghost small" data-action="unsure-restore" data-uid="${esc(u.uid)}">Restaurar</button>` : ''}</li>`).join('')}</ul></div>` : '');
+}
+function pickUnsure(uid) {
+  const r = S.run, u = (r.unsure_items || []).find(x => x.uid === uid);
+  if (!u) return;
+  const g = G(r.game), t = unsureText(r, u), from = r.photo ? 'da foto' : 'do vídeo';
+  const options = u.candidates.map(o => ({ ...r.card_info[o.card_id], id: o.card_id, why: u.reason === 'missing' ? `Apareceu de leve ${from}` : `Casou pouco ${from}` }));
+  let card = u.reason === 'weak' && options.length === 1 ? options[0] : null, foil = false;  // a única sugestão já vem escolhida
+  const render = () => {
+    const fixed = card && g.foil_only.includes(card.rarity);
+    $('#dlgbody').innerHTML = `
+      <form class="editcard" id="unsure-form">
+        <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+        <h2>${esc(t.title)}</h2>
+        ${u.crop || card ? `<div class="editpreview${u.crop && card ? '' : ' pick'}">
+          ${u.crop ? `<img src="${esc(u.crop)}" alt="Recorte ${from}">` : ''}${card ? img(card) : ''}
+          <div>${card ? `<b>${esc(cardName(card))}</b><div class="muted">${esc(card.version || '')}</div>
+            <div class="muted">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div>`
+            : '<span class="muted">Escolha a carta numa sugestão ou pela busca.</span>'}</div>
+        </div>` : `<p class="muted">${esc(t.text)} Escolha a carta${options.length ? ' numa sugestão ou' : ''} pela busca.</p>`}
+        <ul class="pickcards" id="unsure-options">${options.length ? `<li class="pickhead">Sugestões</li>${options.map((c, i) => `<li><button type="button" data-opt="${i}" ${card?.id === c.id ? 'aria-pressed="true"' : ''}>${img(c)}
+          <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
+            <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
+            <span class="muted small">${esc(c.why)}</span></span></button></li>`).join('')}` : ''}</ul>
+        <div id="unsure-search"></div>
+        ${card ? `<div class="kv formrows">${formSwitch('unsure-foil', esc(g.foil_label), foil || fixed, fixed)}</div>` : ''}
+        <p class="muted">A carta entra na pipeline ${u.reason === 'missing' ? 'no maior intervalo do vídeo sem carta' : 'no lugar em que apareceu'};
+          o preço e ${r.kind === 'cadastro' ? 'a coleção' : 'a coleção e o vídeo'} mudam quando você reprocessar.</p>
+        <div class="actions"><button class="btn" id="unsure-save" ${card ? '' : 'disabled'}>Incluir na pipeline</button></div>
+        <p class="error" id="unsure-error" hidden></p>
+      </form>`;
+    if ($('#unsure-foil')) $('#unsure-foil').onchange = ev => { foil = ev.target.checked; };
+    $('#unsure-options').onclick = ev => { const b = ev.target.closest('[data-opt]'); if (b) { card = options[+b.dataset.opt]; render(); } };
+    cardSearch($('#unsure-search'), r.game, c => { card = c; render(); }, false);
+    $('#unsure-form').onsubmit = async ev => {
+      ev.preventDefault();
+      $('#unsure-save').disabled = true;
+      try {
+        await api(`/api/runs/${r.id}/unsure/${encodeURIComponent(uid)}`, json({ card: card.id, foil: !!$('#unsure-foil')?.checked }));
+        $('#dlg').close();
+        await refresh();
+      } catch (e) { $('#unsure-error').textContent = e.message; $('#unsure-error').hidden = false; $('#unsure-save').disabled = false; }
+    };
+  };
+  render();
+  $('#dlg').className = 'dlg narrow';
+  $('#dlg').showModal();
 }
 // editar um booster: o set e o valor (vazio = o preço de mercado do TCGplayer; informado = fixo para ele)
 function editPack(uid) {
@@ -1283,6 +1353,13 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'edit-paid') { editPaid(); return; }
     if (action === 'video-colors') { editColors(S.run); return; }
     if (action === 'edit-card') { editCard(target.dataset.uid); return; }
+    if (action === 'unsure-pick') { pickUnsure(target.dataset.uid); return; }
+    if (action === 'unsure-dismiss' || action === 'unsure-restore') {
+      target.disabled = true;
+      const uid = encodeURIComponent(target.dataset.uid);
+      await api(action === 'unsure-dismiss' ? `/api/runs/${id}/unsure/${uid}` : `/api/runs/${id}/unsure/${uid}/restore`,
+                { method: action === 'unsure-dismiss' ? 'DELETE' : 'POST' });
+    }
     if (action === 'edit-pack') { editPack(target.dataset.uid); return; }
     if (action === 'video-currency') {
       if (target.getAttribute('aria-pressed') === 'true') return;

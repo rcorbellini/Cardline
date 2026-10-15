@@ -100,7 +100,12 @@ class Runner:
                     con.execute("UPDATE runs SET status = 'failed', pid = NULL, finished_at = ?, error = ? WHERE id = ?",
                                 (db.now(), f"O processo da pipeline terminou com código {code}.", row["id"]))
             try:  # o aviso para o dono: terminou ou falhou (o resto, como "aguardando", não avisa)
-                notify.run_finished(con, row["id"])
+                scan = self.settings.root / row["dir"] / "scan.json"
+                try:
+                    unsure = len(json.loads(scan.read_text()).get("unsure", [])) if scan.exists() else 0
+                except (OSError, ValueError):
+                    unsure = 0
+                notify.run_finished(con, row["id"], unsure)
                 self.on_notice()
             except sqlite3.Error as e:
                 print(f"aviso da pipeline #{row['id']} não foi gravado: {e}", flush=True)
@@ -795,7 +800,10 @@ def create_app(settings: Settings) -> FastAPI:
         boosters = scan.get("packs", []) if scan else []  # registro de lacrados: os boosters da pilha
         repeats = repeated(cards)
         removed = scan.get("removed", []) if scan and run["kind"] != "lacrados" else []  # lacrados: boosters removidos
-        ids = sorted({x["card_id"] for x in cards + removed})
+        unsure = scan.get("unsure", []) if scan else []  # o que o reconhecimento viu sem certeza: para conferir
+        dismissed = scan.get("dismissed", []) if scan else []
+        ids = sorted({x["card_id"] for x in cards + removed} | {
+            o["card_id"] for x in unsure + dismissed for o in x.get("candidates", []) if "card_id" in o})
         rows = {r["id"]: r for r in c.execute(
             f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
         priced = scan is not None and any("price_usd" in x for x in cards)
@@ -823,6 +831,7 @@ def create_app(settings: Settings) -> FastAPI:
             "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None,
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
+            "unsure": len(unsure),
             "steps": [{"name": n, "label": pipeline.label(run["kind"], n), **{k: steps.get(n, {}).get(k) for k in
                        ("status", "message", "started_at", "finished_at")}} for n in pipeline.steps_for(run["kind"])],
         }
@@ -855,6 +864,12 @@ def create_app(settings: Settings) -> FastAPI:
                  "crop": f"{url}/{x['crop']}" if x.get("crop") else None, "removed_at": x.get("removed_at")}
                 for x in removed
             ]
+            item_json = lambda x: {**{k: x.get(k) for k in ("uid", "reason", "t", "rarity", "shown", "pack_size")},  # noqa: E731
+                                   "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
+                                   "candidates": [o for o in x.get("candidates", []) if o.get("card_id") in rows
+                                                  or "product_id" in o]}
+            out["unsure_items"] = [item_json(x) for x in unsure]
+            out["dismissed"] = [item_json(x) for x in dismissed]
             out["card_info"] = {cid: card_json(r) for cid, r in rows.items()}
             if run["kind"] == "lacrados":
                 pack_json = lambda p: {"uid": p["uid"], "set": p["set"], "set_name": p.get("set_name"), "t": p["t"],  # noqa: E731
@@ -1673,6 +1688,38 @@ def create_app(settings: Settings) -> FastAPI:
         if c is None:
             raise HTTPException(404, "Carta não encontrada nesta pipeline.")
         return [{"id": row["id"], "why": why, **card_json(row)} for row, why in col_mod.card_options(con(), scan, c)]
+
+    @app.post("/api/runs/{run_id}/unsure/{uid}")
+    def unsure_resolve(run_id: int, uid: str, body: CardPatch):
+        """A carta certa de um item para conferir: ele entra na pipeline como uma carta corrigida; vale ao reprocessar."""
+        if not body.card:
+            raise HTTPException(400, "Escolha a carta.")
+        with edit_lock:
+            try:
+                col_mod.resolve_unsure(settings, editable_run(run_id), uid, body.card, bool(body.foil))
+            except LookupError as e:
+                raise HTTPException(404, str(e)) from e
+            pipeline.mark_stale(settings, run_id, "prices")
+        return {"ok": True}
+
+    @app.delete("/api/runs/{run_id}/unsure/{uid}")
+    def unsure_dismiss(run_id: int, uid: str):
+        """Descarta um item para conferir (não era carta, ou não faltou nada); dá para trazer de volta."""
+        with edit_lock:
+            try:
+                col_mod.dismiss_unsure(editable_run(run_id), uid)
+            except LookupError as e:
+                raise HTTPException(404, str(e)) from e
+        return {"ok": True}
+
+    @app.post("/api/runs/{run_id}/unsure/{uid}/restore")
+    def unsure_restore(run_id: int, uid: str):
+        with edit_lock:
+            try:
+                col_mod.dismiss_unsure(editable_run(run_id), uid, restore=True)
+            except LookupError as e:
+                raise HTTPException(404, str(e)) from e
+        return {"ok": True}
 
     @app.post("/api/runs/{run_id}/cards/{uid}/restore")
     def restore(run_id: int, uid: str):

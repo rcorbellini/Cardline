@@ -332,6 +332,12 @@ No detalhe de uma pipeline:
     outra do mesmo booster. Encantada, Épica e Icônica são sempre foil.
   - **Remover** tira uma carta identificada errada ou duplicada; ela vai para "Removidas", de onde pode ser
     restaurada.
+  - **Para conferir**, no topo das cartas: o que o reconhecimento viu sem certeza e que, por isso, fica fora da
+    coleção até você dizer o que é. Numa abertura, quando a contagem não fecha o booster ("Falta uma carta comum":
+    em Lorcana a estrutura diz a raridade); numa foto, a carta que casou pouco com a imagem oficial ("Carta sem
+    certeza", com o recorte). **Escolher** abre as sugestões e a busca; a carta escolhida entra na pipeline como
+    corrigida, e vale ao reprocessar. **Descartar** tira o item, que fica em "Descartados" para restaurar. A lista
+    de pipelines e o aviso do fim mostram quantos itens há para conferir.
   - **Sanitizar**, no topo das cartas, fica disponível quando a mesma carta aparece mais de uma vez (foil ou
     não; "↺ repete a #N" marca as que saem). Tira as repetidas de uma vez, deixando a primeira aparição de cada
     carta no vídeo; as tiradas também vão para "Removidas".

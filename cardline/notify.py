@@ -53,8 +53,9 @@ def mark_read(con: sqlite3.Connection, user_id: int) -> None:
         con.execute("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL", (db.now(), user_id))
 
 
-def run_finished(con: sqlite3.Connection, run_id: int) -> None:
-    """O aviso do fim de uma pipeline para o dono dela: terminou (com quantas cartas ou lacrados) ou falhou."""
+def run_finished(con: sqlite3.Connection, run_id: int, unsure: int = 0) -> None:
+    """O aviso do fim de uma pipeline para o dono dela: terminou (com quantas cartas ou lacrados, e quantos itens o
+    reconhecimento deixou para conferir) ou falhou."""
     run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
     if run is None or run["user_id"] is None or run["status"] not in ("done", "failed"):
         return
@@ -69,4 +70,6 @@ def run_finished(con: sqlite3.Connection, run_id: int) -> None:
     else:
         n = con.execute("SELECT COUNT(*) FROM collection WHERE run_id = ?", (run_id,)).fetchone()[0]
         text = f"{name} terminou: {n} {'carta' if n == 1 else 'cartas'} na coleção."
+    if run["status"] == "done" and unsure:
+        text += f" {unsure} para conferir."
     add(con, run["user_id"], "pipeline", text, f"#/pipelines/{run_id}", run_id=run_id)

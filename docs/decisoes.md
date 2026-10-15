@@ -33,6 +33,10 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
 - **Idiomas:** Magic e Pokémon são reconhecidos em português e em inglês (escolha do dono). A cópia fica com o
   idioma da imagem que casou melhor.
 - **A conferência com IA só aponta divergências**, nunca troca a carta sozinha.
+- **O que o reconhecimento viu sem certeza fica fora até a pessoa dizer o que é** (15/10/2026), como as Fotos do
+  iPhone pedem para confirmar um rosto quando a confiança é baixa (HIG Machine learning). Ele aparece em "Para
+  conferir" com as sugestões, e nada entra na coleção sozinho. A contagem do booster vale para todos os jogos, mas a
+  raridade que falta só sai em Lorcana, que tem a estrutura calibrada.
 - **Foto no lugar do vídeo** vale no cadastro e nos lacrados, nunca na abertura (a foil e os boosters saem da ordem
   em que as cartas aparecem). Nos lacrados, só os boosters são reconhecidos (15/10/2026): a foto oficial das caixas,
   decks e kits no TCGplayer mostra o produto aberto, e a arte se repete entre eles (o Collection Starter Set da

@@ -292,6 +292,45 @@ def card_options(con: sqlite3.Connection, scan: dict, c: dict, limit: int = 5) -
     return out
 
 
+def resolve_unsure(settings: Settings, run_dir: Path, uid: str, card_id: str, foil: bool = False) -> dict:
+    """A pessoa disse qual carta é um item para conferir: ele vira uma carta da pipeline, corrigida à mão, no lugar
+    (instante, recorte) em que o reconhecimento a viu. As outras sugestões ficam como alternativas."""
+    scan = load_scan(run_dir)
+    item = next((u for u in scan.get("unsure", []) if u["uid"] == uid), None)
+    if item is None:
+        raise LookupError("Este item para conferir não está mais na pipeline.")
+    game = _game(scan)
+    row = db.card(db.connect(settings.db_path), card_id)
+    if row is None or row["game"] != game.key:
+        raise LookupError(f"Carta não encontrada no catálogo de {game.short}.")
+    c = {"uid": uid, "t": item["t"], "crop": item.get("crop"), "quad": item.get("quad"), "inliers": None, "frames": 0,
+         "foil": False, "foil_reason": None, "lang": None, "manual": True, "from_unsure": item["reason"],
+         "alternatives": [o for o in item.get("candidates", []) if o.get("card_id") != card_id]}
+    _fill(c, row)
+    scan["unsure"].remove(item)
+    scan["cards"].append(c)
+    if row["rarity"] in game.foil_only:
+        c["foil"], c["foil_reason"] = True, "raridade"
+    elif foil:
+        _set_foil(scan, c, True)
+    _renumber(scan, _pack_size(settings, scan))
+    save_scan(run_dir, scan)
+    return c
+
+
+def dismiss_unsure(run_dir: Path, uid: str, restore: bool = False) -> None:
+    """Descarta um item para conferir (vai para `dismissed`), ou o traz de volta com `restore`."""
+    scan = load_scan(run_dir)
+    src, dst = ("dismissed", "unsure") if restore else ("unsure", "dismissed")
+    item = next((u for u in scan.get(src, []) if u["uid"] == uid), None)
+    if item is None:
+        raise LookupError("Este item para conferir não está mais na pipeline.")
+    scan[src].remove(item)
+    scan.setdefault(dst, []).append(item)
+    scan[dst].sort(key=lambda u: (u["t"], u["uid"]))
+    save_scan(run_dir, scan)
+
+
 def remove_card(settings: Settings, run_dir: Path, uid: str) -> dict:
     """Tira a carta da identificação; ela fica em `removed` para poder ser restaurada."""
     scan = load_scan(run_dir)

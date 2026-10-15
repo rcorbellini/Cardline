@@ -257,6 +257,12 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   confiança em conceitos que a pessoa entende).
 - **Corrigir a correção:** "Voltar à reconhecida" desfaz a troca antes de salvar.
 - O grupo abre sozinho só quando a IA discordou da carta, e aí a busca não abre o teclado.
+- **Para conferir** (`.unsure`): com confiança baixa, a Apple pede que a pessoa confirme antes de usar o resultado
+  ("Confidence"). Um painel no topo da lista, com o recorte (ou "?"), o que aconteceu numa frase ("Falta uma carta
+  comum", "Carta sem certeza") e **Escolher** / **Descartar**. Escolher abre o mesmo molde da troca: sugestões e
+  busca, e o principal "Incluir na pipeline" só habilita com uma carta escolhida. Com uma sugestão só, numa foto,
+  ela já vem escolhida ("select the first option by default"). A sugestão escolhida tem o contorno na cor do texto,
+  sem cor de destaque. O descartado vai para "Descartados", com Restaurar.
 
 ### Imagens
 - Foto de lacrado sempre por `sealedImg(src)`. O servidor recorta o fundo branco do TCGplayer

@@ -46,3 +46,16 @@ def assign_foils(cards: list[dict], pack_size: int, game: str = "lorcana") -> No
             continue
         pick = candidates[-1] if foil_at_end else candidates[0]
         pick["foil"], pick["foil_reason"] = True, reason
+
+
+CLASS_LABEL = {"C": "comum", "U": "incomum", "R": "rara ou acima"}
+
+
+def missing_rarity(cards: list[dict]) -> str | None:
+    """Um booster de Lorcana com uma carta a menos: qual raridade falta, pela estrutura ("comum", "incomum" ou "rara ou
+    acima"). Só quando uma classe ficou abaixo do esperado: com todas certas, pode faltar a foil ou uma carta da classe
+    da foil, e aí não dá para dizer (None)."""
+    regular = [c for c in cards if c["rarity"] not in FOIL_ONLY]
+    counts = {k: sum(RARITY_CLASS.get(c["rarity"]) == k for c in regular) for k in EXPECTED}
+    short = [k for k in EXPECTED if counts[k] < EXPECTED[k]]
+    return CLASS_LABEL[short[0]] if len(short) == 1 else None
