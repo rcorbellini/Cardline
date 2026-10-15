@@ -309,6 +309,10 @@ mesmo em todos os gráficos:
   pílula, de 14/10/2026, não vinham de componente oficial e ficaram "ovalados" e estranhos para o dono. Saíram no
   mesmo dia. O pino que cresce e vira vidro no toque, do iOS 26, foi criticado até na imprensa (Macworld) por chamar
   atenção demais: não copie.
+- **Controle desenhado com `appearance: none` fica ovalado:** ele herda o `padding: 0 10px` e a borda de todo `input`
+  (`app.css`), e com `box-sizing: border-box` um círculo de 18 px vira 22×18. O rádio do Tipo da nova pipeline saiu
+  assim e o dono viu no celular. Zere `padding` e `border` em todo controle desenhado (`.kind input`, `.switch`) e
+  confira o círculo ampliado na captura, não só a tela inteira.
 - **`<details>` fechado esconde a tabela da captura:** abra com
   `document.querySelectorAll('details.charttable').forEach(d => d.open = true)`.
 
