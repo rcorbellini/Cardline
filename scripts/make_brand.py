@@ -3,8 +3,8 @@
 - `logos-por-jogo.png`: Magic, Lorcana e Pokémon (colunas), no tema escuro e no claro (linhas), cada um com o ícone
   em cima e o nome embaixo. Viram `web/brand/<jogo>-<tema>-icon.png` e `-word.png`, sem o fundo (o topo da página
   troca conforme o jogo e o tema).
-- `icone.png`: o ícone geral (as cartas em leque). Vira o favicon, os ícones do app no celular e o badge das
-  notificações (a silhueta branca, que o Android pinta).
+- `icone.png`: o ícone geral (as cartas em leque). Vira o favicon, os ícones do app no celular (os "maskable", que
+  o Android recorta no formato dele) e o badge das notificações (a silhueta branca, que o Android pinta).
 
     uv run python scripts/make_brand.py
 """
@@ -74,6 +74,16 @@ def icons() -> None:
     square.resize((256, 256), Image.LANCZOS).save(WEB / "brand" / "icon.png", optimize=True)  # a tela de entrada
     for size in (180, 192, 512):  # no celular: o fundo escuro da arte, com respiro para o recorte do sistema
         art.resize((size, size), Image.LANCZOS).save(WEB / f"icon-{size}.png", optimize=True)
+    # "maskable" (manifesto): o Android recorta o ícone no formato dele (círculo, gota, quadrado arredondado). Sem
+    # isso, ele encolhe o ícone dentro de um círculo branco. O fundo vai até a borda, e as cartas ficam na zona
+    # segura, o círculo de 80% do meio: um quadrado de 60% cabe nele com folga.
+    fill = tuple(int(v) for v in bg)
+    for size in (192, 512):
+        canvas = Image.new("RGBA", (size, size), fill + (255,))
+        inner = round(size * 0.6)
+        mark = square.resize((inner, inner), Image.LANCZOS)
+        canvas.alpha_composite(mark, ((size - inner) // 2, (size - inner) // 2))
+        canvas.convert("RGB").save(WEB / f"icon-maskable-{size}.png", optimize=True)
     alpha = np.asarray(square.getchannel("A"))
     badge = np.dstack([np.full(alpha.shape + (3,), 255, np.uint8), alpha])
     Image.fromarray(badge, "RGBA").resize((96, 96), Image.LANCZOS).save(WEB / "badge-96.png", optimize=True)

@@ -276,6 +276,11 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   fundo branco nem moldura em volta. A foto original fica de reserva se o recorte falhar.
 - As fotos são altas (um booster tem 200×336): a miniatura é retangular (64×88), nunca um quadrado que as esmague.
 
+- **Ícone do app no celular:** o manifesto tem os ícones "any" (a arte com o fundo escuro) e os "maskable"
+  (`icon-maskable-*.png`): fundo até a borda e as cartas num quadrado de 60% no meio, dentro da zona segura (o
+  círculo de 80%). Sem o "maskable", o Android encolhe o ícone dentro de um círculo branco. Os dois saem do
+  `scripts/make_brand.py`.
+
 ### Gráficos
 - Os de linha usam `timeChart()`. A série principal ganha uma área em degradê (`areaUnder()`, com id fixo por
   gráfico e série), linha de 2,5 px, pontos do caminho discretos e o de hoje maior, e a grade pontilhada.
@@ -416,6 +421,9 @@ mesmo em todos os gráficos:
   duas juntas; poucas opções, a mais provável primeiro, fáceis de distinguir; diga o porquê de cada resultado sem
   explicar o modelo; com confiança baixa, peça para a pessoa confirmar antes de usar o resultado, como as Fotos
   fazem com os rostos; abaixo de um limite, não ofereça o resultado).
+- W3C, [Web Application Manifest, purpose](https://www.w3.org/TR/appmanifest/#purpose-member) e web.dev,
+  [Adaptive icon support with maskable icons](https://web.dev/articles/maskable-icon): o ícone "maskable" ocupa o
+  quadrado inteiro, e o que importa fica no círculo central de 80% do lado, porque o sistema recorta o resto.
 - SAP Fiori, [key value cell](https://www.sap.com/design-system/fiori-design-android/v26-4/components/list-view-cells/key-value-cell/usage):
   chave e valor numa coluna no celular.
 - UXmatters, [Designing mobile tables](https://uxmatters.com/mt/archives/2020/07/designing-mobile-tables.php): tabela
