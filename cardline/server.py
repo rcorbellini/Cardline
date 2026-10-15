@@ -35,7 +35,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, pipeline, plans, push, rarity, sealed, social, youtube
+from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
 from . import collection as col_mod, lists as lists_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
@@ -804,6 +804,7 @@ def create_app(settings: Settings) -> FastAPI:
             "progress": run["progress"],
             "message": run["message"], "error": (run["error"] or "").strip().splitlines()[-1:] or None,
             "video_name": run["video_name"], "created_at": run["created_at"], "recorded_at": run["recorded_at"],
+            "photo": Path(run["video"] or "").suffix.lower() in photos.SUFFIXES,
             "started_at": run["started_at"], "finished_at": run["finished_at"], "resume_from": run["resume_from"],
             "paid": run["paid"], "paid_currency": run["paid_currency"], "paid_usd": run["paid_usd"],
             "options": json.loads(run["options"]), "sets": scan["sets"] if scan else None,
@@ -1410,10 +1411,18 @@ def create_app(settings: Settings) -> FastAPI:
                 expected = request.headers.get("content-length")
                 if size == 0 or (expected and int(expected) != size):
                     raise HTTPException(400, "Upload vazio ou incompleto.")
-            try:
-                probe(tmp)
-            except SystemExit as e:
-                raise HTTPException(400, "O arquivo não parece ser um vídeo.") from e
+            if photos.is_photo(tmp):  # a foto vale só no cadastro (create_run confere)
+                if kind != "cadastro":
+                    raise HTTPException(400, "Foto só no cadastro de coleção: a abertura e os lacrados precisam do vídeo.")
+            elif Path(filename).suffix.lower() in photos.HEIC:
+                raise HTTPException(400, "Foto HEIC não é aceita: envie em JPEG (no iPhone, escolha a foto pelo cardline, "
+                                         "que ele converte).")
+            else:
+                try:
+                    probe(tmp)
+                except SystemExit as e:
+                    raise HTTPException(400, "O arquivo não parece ser um vídeo nem uma foto." if kind == "cadastro"
+                                        else "O arquivo não parece ser um vídeo.") from e
             try:
                 run_id = pipeline.create_run(
                     settings, tmp, video_name=Path(filename).name, sha1=sha1.hexdigest(), paid=paid,

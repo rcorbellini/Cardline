@@ -10,7 +10,8 @@ Cada run tem uma pasta (`runs/<id>/`) com os artefatos dos passos:
     narrate  narrado.mp4, narracao/          (opcional) roteiro sem spoiler lido por uma voz em português
 
 Há dois tipos: "abertura" (booster: todos os passos, com o vídeo) e "cadastro" (cartas que você já tem:
-termina ao registrar na coleção, sem valor pago nem vídeo, e sem deduzir a foil pela estrutura do booster).
+termina ao registrar na coleção, sem valor pago nem vídeo, e sem deduzir a foil pela estrutura do booster). O
+cadastro também aceita uma foto no lugar do vídeo (uma página de fichário, as cartas na mesa).
 
 Corrigir o resultado de um passo (ex.: `cardline edit` no scan) marca os seguintes como
 desatualizados; executar o run de novo a partir dali refaz só o resto, e as cartas registradas
@@ -34,7 +35,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import db, games
+from . import db, games, photo as photos
 from .collection import load_scan, register, save_scan
 from .config import Settings
 from .money import money_for, to_usd
@@ -75,9 +76,9 @@ class Skip(Exception):
 
 
 class DuplicateVideo(Exception):
-    def __init__(self, run_id: int | None):  # None: o vídeo é de outra conta (não diz qual pipeline)
-        super().__init__(f"Este vídeo já foi processado na pipeline #{run_id}." if run_id else
-                         "Este vídeo já foi processado por outra conta.")
+    def __init__(self, run_id: int | None, photo: bool = False):  # None: o vídeo é de outra conta (não diz qual)
+        what = "Esta foto já foi processada" if photo else "Este vídeo já foi processado"
+        super().__init__(f"{what} na pipeline #{run_id}." if run_id else f"{what} por outra conta.")
         self.run_id = run_id
 
 
@@ -177,6 +178,9 @@ def create_run(
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
         raise ValueError(f"Jogo desconhecido: {game}")
+    photo = photos.is_photo(video)
+    if photo and kind != "cadastro":
+        raise ValueError("Foto só no cadastro de coleção: a abertura e os lacrados precisam do vídeo.")
     if kind == "cadastro":  # sem compra e sem vídeo de saída
         paid, overlay = None, False
     if kind == "lacrados":
@@ -191,7 +195,7 @@ def create_run(
         user_id = boss.id if boss else None
     dup = con.execute("SELECT id, user_id FROM runs WHERE video_sha1 = ?", (sha1,)).fetchone()
     if dup:
-        raise DuplicateVideo(dup["id"] if dup["user_id"] in (user_id, None) else None)
+        raise DuplicateVideo(dup["id"] if dup["user_id"] in (user_id, None) else None, photo)
     options = {
         "overlay": overlay,
         "verify": bool(settings.verify_model) if verify is None else verify,

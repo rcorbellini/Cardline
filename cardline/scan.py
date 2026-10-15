@@ -5,7 +5,8 @@ segmentação temporal (cada nova carta no topo da pilha = uma carta revelada) �
 recorte retificado e foil (pela estrutura do booster) de cada carta → `<run>/scan.json`.
 
 Num cadastro, o vídeo pode mostrar várias cartas de uma vez (as páginas de um fichário): aí vale toda carta
-reconhecida no frame, e cada carta é uma cópia enquanto continuar à vista (`_segment_grid`).
+reconhecida no frame, e cada carta é uma cópia enquanto continuar à vista (`_segment_grid`). O cadastro também aceita
+uma foto: ela é um quadro só, e cada carta firme nela é uma cópia (`_photo_events`).
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import db, games
+from . import db, games, photo as photos
 from .config import Settings, load_settings
 from .foil import assign_foils
 from .index import index_path, indexed_sets, load_index
@@ -41,6 +42,8 @@ GRID_CARDS = 9  # cadastro: até quantas cartas por frame (uma página de fichá
 GRID_MIN_RUN = 5  # cadastro: frames para a carta valer (a página parada); de passagem, ao virar a página, não conta
 GRID_GAP_S = 3.0  # cadastro: a carta que some por mais que isso e volta é outra cópia (a página virou)
 GRID_OVERLAP = 0.3  # cadastro: dois matches no mesmo lugar do frame são a mesma carta (reimpressão, outra arte)
+PHOTO_CARDS = 20  # foto: até quantas cartas (as cartas espalhadas na mesa passam das 9 de uma página)
+PHOTO_SET_INLIERS = 15  # foto: o set entra se uma carta dele firmar com folga (sozinho, um set acha parecidas fracas)
 SCAN_VERSION = 1
 # memória de cada processo de trabalho: os descritores (128 floats) mais as árvores do FLANN, ~2,3 GB por milhão
 BYTES_PER_DESC = 128 * 4 * 4.5
@@ -53,11 +56,13 @@ MIN_PER_CARD = 200
 _worker: dict = {}
 
 
-def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, grid: bool = False) -> None:
+def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, grid: bool = False,
+                 cards: int = GRID_CARDS) -> None:
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
     ref = load_index(settings, set_codes, per_card)
-    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES), grid=grid)
+    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES), grid=grid,
+                   cards=cards)
 
 
 def _crop(frame: np.ndarray, m) -> tuple[np.ndarray, float]:
@@ -79,7 +84,7 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
     i, frame = job
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
     grid = _worker["grid"]
-    matches = _worker["matcher"].match(gray, candidates=GRID_CARDS if grid else 4)
+    matches = _worker["matcher"].match(gray, candidates=_worker["cards"] if grid else 4)
     h, w = gray.shape
     rec: dict = {
         "i": i,
@@ -184,6 +189,27 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     return sorted(c for c, n in tally.items() if n >= least) or [max(tally, key=tally.get)]
 
 
+def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: str = "lorcana") -> list[str]:
+    """Os sets das cartas de uma foto. O índice leve com todos os sets, que no vídeo soma dezenas de frames, num
+    quadro só acha uma carta ou duas: aqui cada set é procurado com o índice dele, inteiro (~2 s por set)."""
+    available = indexed_sets(settings, game)
+    if not available:
+        raise RuntimeError(f"Nenhum set de {games.get(game).short} reconhecido ainda: baixe os sets na aba Sets "
+                           "(ou `cardline sync`).")
+    if len(available) == 1:
+        return available
+    gray = cv2.cvtColor(still, cv2.COLOR_RGB2GRAY)
+    found = []
+    for n, code in enumerate(available):
+        progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n + 1}/{len(available)})")
+        matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
+        if any(m.inliers >= PHOTO_SET_INLIERS for m in matcher.match(gray, candidates=PHOTO_CARDS)):
+            found.append(code)
+    if not found:
+        raise RuntimeError("Nenhuma carta reconhecida na foto.")
+    return found
+
+
 def _segment(records: list[dict], fps: float, key=lambda card: card) -> list[dict]:
     """Agrupa os frames em cartas reveladas: cada sequência estável de uma nova carta no topo. `key` junta as entradas
     do índice que são a mesma carta (a imagem em inglês e a em português)."""
@@ -245,6 +271,22 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card) -> lis
                                           ev["frames"][0]["matches"][0]["quad"][0][0]))  # na página: de cima para baixo
 
 
+def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
+    """Foto: cada carta firme do quadro é uma cópia (a mesma carta em dois bolsos são duas), no formato do
+    `_segment`, na ordem de leitura: de cima para baixo, e da esquerda para a direita em cada fileira."""
+    events = [{"card": key(m["card"]), "start": 0,
+               "frames": [{"i": 0, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}]}
+              for m in rec.get("grid", []) if m["inliers"] >= MIN_INLIERS]
+    quad = lambda ev: np.array(ev["frames"][0]["matches"][0]["quad"])  # noqa: E731
+    rows: list[list[dict]] = []
+    for ev in sorted(events, key=lambda ev: quad(ev)[:, 1].mean()):  # mesma fileira: o centro a menos de meia carta
+        if rows and quad(ev)[:, 1].mean() - quad(rows[-1][0])[:, 1].mean() < np.ptp(quad(rows[-1][0])[:, 1]) / 2:
+            rows[-1].append(ev)
+        else:
+            rows.append([ev])
+    return [ev for row in rows for ev in sorted(row, key=lambda ev: quad(ev)[:, 0].mean())]
+
+
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
     """O idioma da carta: o das imagens que mais casaram com os frames dela (no fichário, as duas imagens da mesma
     carta no mesmo lugar contam)."""
@@ -266,13 +308,19 @@ def scan_video(
     num cadastro não há booster: só as raridades que existem apenas em foil já entram como foil. Quando o set tem as
     imagens em inglês e em português, a carta é uma só e o idioma da cópia é o da imagem que casou melhor.
     """
-    info = probe(video)
+    still = None
+    if kind == "cadastro" and photos.is_photo(video):  # uma foto: um quadro só
+        still, taken = photos.load(video, GRID_SHORT_SIDE)
+        info = VideoInfo(video, still.shape[1], still.shape[0], 0.0, 1.0, None, taken, False)
+    else:
+        info = probe(video)
     (run_dir / "crops").mkdir(parents=True, exist_ok=True)
     for old in (run_dir / "crops").glob("*.jpg"):  # de uma execução anterior
         old.unlink()
     g = games.get(game)
     pack_size = games.pack_size(settings, g)
-    set_codes = set_codes or detect_sets(settings, info, progress, game, every=kind == "cadastro")
+    set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
+                              else detect_sets(settings, info, progress, game, every=kind == "cadastro"))
     per_card, workers = plan_workers(settings, set_codes)
     ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
     base = {}
@@ -287,19 +335,25 @@ def scan_video(
     # e um fork nesse estado deixa os workers travados num mutex herdado
     spawn = multiprocessing.get_context("spawn")
     grid = kind == "cadastro"
-    with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid)) as ex:
-        for job in enumerate(read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)):
-            pending.append(ex.submit(_analyze, job))
-            while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória
+    if still is not None:  # um quadro só: no próprio processo, sem o pool
+        progress(0.8, "Lendo as cartas da foto")
+        _init_worker(str(settings.root), set_codes, per_card, grid=True, cards=PHOTO_CARDS)
+        records.append(_analyze((0, still)))
+    else:
+        with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid)) as ex:
+            for job in enumerate(read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)):
+                pending.append(ex.submit(_analyze, job))
+                while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória
+                    records.append(pending.popleft().result())
+                    progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
+            while pending:
                 records.append(pending.popleft().result())
                 progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
-        while pending:
-            records.append(pending.popleft().result())
-            progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
 
     con = db.connect(settings.db_path)
-    segment = _segment_grid if grid else _segment
-    events = segment(records, fps, key=lambda entry: base[ref.card_ids[entry]])
+    key = lambda entry: base[ref.card_ids[entry]]  # noqa: E731
+    events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key) if grid
+              else _segment(records, fps, key))
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
@@ -355,6 +409,7 @@ def scan_video(
         "video": os.path.relpath(video.resolve(), settings.root),
         "recorded_at": info.creation_time,
         "duration": round(info.duration, 2),
+        "photo": still is not None,
         "size": [info.width, info.height],
         "analysis_fps": fps,
         "sets": set_codes,

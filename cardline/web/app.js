@@ -427,7 +427,7 @@ function openCard(e) {
     const cadastro = run?.kind === 'cadastro';
     const link = `<a href="#/pipelines/${x.run}" onclick="document.getElementById('dlg').close()">${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}</a>`;
     const where = x.run
-      ? `${link} · ${dt(run?.recorded_at || run?.created_at)} · ${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot} (${nf.format(x.t)}s)`
+      ? `${link} · ${dt(run?.recorded_at || run?.created_at)} · ${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${run?.photo ? '' : ` (${nf.format(x.t)}s)`}`
       : x.received ? `Recebida ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}`
       : `Adicionada à mão em ${dt(x.added)}`;
     const dealing = x.trade ? `<br><span class="tradenote">Na ${tradeLink(x.trade)}</span>` : '';
@@ -836,7 +836,7 @@ function renderRun() {
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}
     ${held && !RO() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
-  patch($('#r-sub'), `${esc(r.video_name)} · gravado ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
+  patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster lacrado' : 'boosters lacrados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
     (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos lacrados (${esc(setTitle(r.options.sealed.set))})` : '') +
@@ -925,7 +925,7 @@ function renderRun() {
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
-  patch($('#r-cards-sub'), !cards.length ? '' : editable ? 'deslize uma carta para editar ou remover' : 'recorte do vídeo ao lado da imagem oficial');
+  patch($('#r-cards-sub'), !cards.length ? '' : editable ? 'deslize uma carta para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'} ao lado da imagem oficial`);
   const nrep = r.repeated || 0;
   patch($('#r-sanitize'), cards.length && !RO() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
     title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : '');
@@ -939,14 +939,14 @@ function renderRun() {
       <div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
       <div class="pull${editable ? ' draggable' : ''}" data-card="${esc(x.card)}" data-foil="${x.foil}" title="${x === best ? 'Melhor carta' : ''}">
       <span class="n">#${x.n}</span>
-      ${x.crop ? `<img loading="lazy" src="${esc(x.crop)}" alt="Recorte do vídeo" draggable="false">` : '<span class="noimg">sem recorte</span>'}
+      ${x.crop ? `<img loading="lazy" src="${esc(x.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}" draggable="false">` : '<span class="noimg">sem recorte</span>'}
       ${img(c, false, x.lang)}
       <div class="info"><div><b>${esc(cardName(c, x.lang))}</b>${x.lang === 'pt' ? ` ${LANG_PT}` : ''}</div><div class="ver">${esc(c.version || ' ')}</div>
         <div class="line"><span class="rar" style="--c:${rr.color}"><i></i>${esc(rr.label)}</span>${x.foil ? `<span class="foilpill">${foilTag(r.game)}</span>` : ''}
           <span class="price num" style="color:var(--text)">${money(x.price_now ?? x.price_open)}</span>${x.manual ? '<span>· corrigida</span>' : ''}${check}
           ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
           ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
-        <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)} · ${x.t != null ? x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's' : '—'}</div>
+        <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null ? x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's' : '—'}`}</div>
       </div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
 
@@ -1554,19 +1554,19 @@ function editColors(r) {
 
 // ---- nova pipeline ----
 // no cadastro (uma coleção, um fichário), as cartas podem ser de vários sets: o seletor vai somando sets; sem nenhum,
-// o scan detecta todos os sets do vídeo. Na abertura, é um set só (o do booster).
+// o scan detecta todos os sets do vídeo ou da foto. Na abertura, é um set só (o do booster).
 let newSets = [];
 function renderNewSets() {
   const cadastro = newKind() === 'cadastro', sets = gameSets().filter(s => s.booster).reverse();
   const free = sets.filter(s => !cadastro || !newSets.includes(s.code));
-  const first = cadastro && newSets.length ? '+ Adicionar outro set' : cadastro ? 'Detectar todos os sets do vídeo' : 'Detectar automaticamente';
+  const first = cadastro && newSets.length ? '+ Adicionar outro set' : cadastro ? 'Detectar todos os sets' : 'Detectar automaticamente';
   const keep = cadastro ? '' : $('#new-set').value;
   $('#new-set').innerHTML = `<option value="">${first}</option>` + free.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
   $('#new-set').value = keep;
   $('#new-set-label').textContent = cadastro ? 'Sets das cartas' : 'Set das cartas';
   patch($('#new-sets'), !cadastro ? '' : newSets.length ? `<span class="muted small">O scan procura só nestes sets:</span>${newSets.map(c => `<span class="chip setchip">${esc(setTitle(c))}
       <button type="button" class="linkbtn" data-unset="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button></span>`).join('')}`
-    : '<span class="muted small">Sem escolher, o scan acha sozinho todos os sets das cartas do vídeo (demora um pouco mais). Escolha um ou mais sets para ir direto.</span>');
+    : '<span class="muted small">Sem escolher, o scan acha sozinho todos os sets das cartas (demora um pouco mais). Escolha um ou mais sets para ir direto.</span>');
 }
 $('#new-set').addEventListener('change', () => {
   if (newKind() !== 'cadastro' || !$('#new-set').value) return;
@@ -1709,6 +1709,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
     ? 'Um narrador comenta a pilha de lacrados (voz em português, ~2 min a mais)'
     : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
   renderNewSets();
+  syncDrop();
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : lacrados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
   syncPaidNote();
@@ -1751,12 +1752,22 @@ async function showTerms() {
   $('#dlgbody').scrollTop = 0;
 }
 document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')) { ev.preventDefault(); showTerms(); } });
+// o cadastro aceita uma foto no lugar do vídeo (uma página de fichário, as cartas na mesa); sem o HEIC no accept, o
+// iPhone converte a foto para JPEG ao enviar
+const isPhoto = f => /^image\//.test(f?.type || '') || /\.(jpe?g|png|webp)$/i.test(f?.name || '');
+function syncDrop() {
+  const cadastro = newKind() === 'cadastro', f = S.file;
+  $('#file').accept = cadastro ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
+  $('#drop').classList.toggle('ready', !!f);
+  $('#drop-title').textContent = f ? f.name : cadastro ? 'Arraste o vídeo ou a foto aqui, ou clique para escolher'
+    : 'Arraste o vídeo aqui ou clique para escolher';
+  $('#drop-sub').textContent = f ? `${(f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0)} MB · clique para trocar`
+    : cadastro ? 'MP4 ou MOV, ou uma foto JPEG ou PNG com as cartas inteiras e sem reflexo' : 'MP4 ou MOV, como sai da câmera do celular';
+}
 function pickFile(f) {
   if (!f) return;
   S.file = f;
-  $('#drop').classList.add('ready');
-  $('#drop-title').textContent = f.name;
-  $('#drop-sub').textContent = `${(f.size / 1048576).toFixed(0)} MB · clique para trocar`;
+  syncDrop();
   $('#new-error').hidden = true;
 }
 $('#file').onchange = e => pickFile(e.target.files[0]);
@@ -1803,7 +1814,8 @@ async function uploadVideo(file, onProgress) {
 $('#new-form').onsubmit = async ev => {
   ev.preventDefault();
   if (S.uploading) return;
-  if (!S.file) { newError('Escolha o vídeo da abertura.'); return; }
+  if (!S.file) { newError(newKind() === 'cadastro' ? 'Escolha o vídeo ou a foto das cartas.' : 'Escolha o vídeo da abertura.'); return; }
+  if (isPhoto(S.file) && newKind() !== 'cadastro') { newError('Foto só no cadastro de coleção: a abertura e os lacrados precisam do vídeo.'); return; }
   const paidRaw = $('#paid').value.trim();
   const paid = paidRaw ? parseMoney(paidRaw) : null;
   if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
@@ -1828,7 +1840,7 @@ $('#new-form').onsubmit = async ev => {
   const show = sent => {
     const p = file.size ? Math.min(1, sent / file.size) : 0;
     $('#upload-bar').style.width = `${(p * 100).toFixed(1)}%`;
-    $('#upload-text').textContent = p < 1 ? `Enviando ${(p * 100).toFixed(0)}% (${mb(sent)} de ${mb(file.size)} MB)` : 'Conferindo o vídeo…';
+    $('#upload-text').textContent = p < 1 ? `Enviando ${(p * 100).toFixed(0)}% (${mb(sent)} de ${mb(file.size)} MB)` : isPhoto(file) ? 'Conferindo a foto…' : 'Conferindo o vídeo…';
   };
   S.uploading = true; $('#upload').hidden = false; $('#send').disabled = true; $('#new-error').hidden = true;
   show(0);
@@ -1841,9 +1853,8 @@ $('#new-form').onsubmit = async ev => {
     upload = null;
     if (S.me && body.prefs) S.me.prefs = body.prefs;  // a próxima nova pipeline começa com estas opções
     loadQuota();
-    S.file = null; $('#new-form').reset(); $('#drop').classList.remove('ready');
-    $('#drop-title').textContent = 'Arraste o vídeo aqui ou clique para escolher';
-    $('#drop-sub').textContent = 'MP4 ou MOV, como sai da câmera do celular';
+    S.file = null; $('#new-form').reset();
+    syncDrop();
     location.hash = `#/pipelines/${body.id}`;
     await refresh();
   } catch (e) {

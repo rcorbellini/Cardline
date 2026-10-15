@@ -237,7 +237,10 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    - **Cadastro de coleção**: para cartas que você já tem. Identifica, precifica e registra na coleção, sem
      valor pago e sem vídeo. Como não há booster, a foil não é deduzida: marque as foils pela edição. Vale
      mostrar uma carta por vez ou folhear um fichário: cada carta à vista na página conta (até 9 por página), e
-     as cartas podem ser de vários sets.
+     as cartas podem ser de vários sets. No lugar do vídeo, vale uma **foto** (JPEG, PNG ou WebP) de uma página
+     do fichário ou das cartas na mesa (até 20): cada carta firme na foto é uma cópia, na ordem de leitura. Sem os
+     sets escolhidos, o scan procura a foto set por set (~2 s por set baixado). Numa foto não há outros quadros
+     para compensar: tire com as cartas inteiras, sem dedo na frente e sem reflexo.
    - **Registro de lacrados**: para boosters fechados. Filme de cima, colocando um booster por vez na pilha e
      deixando cada um parado por ~1 s. O cardline reconhece o set de cada booster pela foto oficial dele
      (TCGplayer), registra nos **lacrados** com o preço de mercado do dia (o valor pago, se informado, é
@@ -258,7 +261,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    dele (o pago informado ou, sem ele, o preço de mercado quando foi registrado) e o set também; ele sai do
    estoque ao enviar e volta se a pipeline for excluída.
 4. **Set das cartas**: deixe em "Detectar automaticamente" ou escolha o set. No cadastro, **Sets das cartas**
-   soma quantos sets você quiser; sem nenhum, o scan acha sozinho todos os sets do vídeo (demora um pouco mais).
+   soma quantos sets você quiser; sem nenhum, o scan acha sozinho todos os sets do vídeo ou da foto (demora um pouco
+   mais).
    As opções ficam em chaves (liga/desliga):
    **vídeo com overlay**, **logo no vídeo** e **narrar o vídeo** (precisa do extra `narracao`; ~2 min a mais).
    **Logo no vídeo** põe o logo semitransparente num canto, da capa ao resumo: vem marcado com o logo padrão
@@ -649,7 +653,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
-| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo, ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
+| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo (no cadastro, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |

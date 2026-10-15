@@ -39,7 +39,10 @@ vídeo pronto, e onde cada coisa mora.
    | `overlay` | Gera o vídeo com a capa, as etiquetas, o painel do topo, o resumo e o som | `overlay.mp4`, `overlay.jpg` (capa), `overlay.json` (tempos, sons, cartas da capa) |
    | `narrate` | (opcional) Escreve o roteiro, grava as falas com o XTTS, confere com o Whisper e mistura | `narrado.mp4`, `narracao/` |
 
-   - O **cadastro** para no `commit`: não tem valor pago nem vídeo.
+   - O **cadastro** para no `commit`: não tem valor pago nem vídeo. Ele aceita uma foto no lugar do vídeo
+     (`photo.py`): o scan lê um quadro só, e cada carta firme nele é uma cópia (`scan._photo_events`). Sem os sets
+     escolhidos, `scan.photo_sets` procura a foto em cada set com o índice inteiro dele, porque o índice leve com todos
+     os sets, que no vídeo soma dezenas de quadros, num quadro só acha uma carta ou duas.
    - Os **lacrados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
      `sealed.py`).
 5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
