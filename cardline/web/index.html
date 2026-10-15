@@ -209,8 +209,9 @@
             ou as páginas de um fichário, ou uma foto de uma página ou das cartas na mesa. Identifica, precifica e registra
             na coleção. Sem valor pago e sem vídeo; as foils você marca na edição.</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="lacrados">
-          <span><b>Registro de lacrados</b><small>Para boosters fechados: filme colocando um por um na pilha. Identifica
-            o set de cada um, registra nos lacrados com o preço de mercado e gera o vídeo com o painel de valor.</small></span></label>
+          <span><b>Registro de lacrados</b><small>Para boosters fechados: filme colocando um por um na pilha, ou tire uma
+            foto deles lado a lado na mesa. Identifica o set de cada um e registra nos lacrados com o preço de mercado. Com o
+            vídeo, gera também o vídeo com o painel de valor.</small></span></label>
       </fieldset>
       <label class="drop" id="drop">
         <input type="file" id="file" accept="video/*" hidden>
@@ -237,7 +238,7 @@
         <div class="wide newsets" id="new-sets" data-kinds="cadastro"></div>
       </div>
       <div class="options">
-        <label class="switchrow" data-kinds="abertura lacrados"><span><b>Vídeo com overlay de preços</b><small id="overlay-label">As etiquetas de cada carta, o total do booster e o resumo</small></span>
+        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Vídeo com overlay de preços</b><small id="overlay-label">As etiquetas de cada carta, o total do booster e o resumo</small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-overlay" checked></label>
         <div class="switchrow colorsopt" id="colors-box">
           <span><b>Cores do overlay</b><small>Fundo dos painéis, destaque e texto ·
@@ -247,14 +248,14 @@
         <label class="switchrow" data-kinds="abertura"><span><b>As 3 cartas mais valiosas na capa</b><small>As cartas do set que
           valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s)</small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-topcards"></label>
-        <div class="switchrow logoopt" data-kinds="abertura lacrados">
+        <div class="switchrow logoopt" data-video data-kinds="abertura lacrados">
           <img id="logo-preview" alt="Logo escolhido" hidden>
           <span><label for="opt-logo"><b>Logo no vídeo</b></label><small id="logo-label">Semitransparente, num canto, da capa ao resumo ·
             <button type="button" class="linkbtn" id="logo-change">Trocar logo</button> <button type="button" class="linkbtn" id="logo-default" hidden>Usar o padrão</button></small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-logo">
           <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp" hidden>
         </div>
-        <label class="switchrow" data-kinds="abertura lacrados"><span><b>Narrar o vídeo</b><small id="narration-label"></small></span>
+        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Narrar o vídeo</b><small id="narration-label"></small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-narration"></label>
         <label class="switchrow" data-kinds="abertura cadastro"><span><b>Conferir cada carta com IA local</b><small id="verify-label"></small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-verify"></label>

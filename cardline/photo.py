@@ -1,4 +1,5 @@
-"""Foto no lugar do vídeo, só no cadastro de coleção: uma página de fichário ou as cartas na mesa.
+"""Foto no lugar do vídeo, no cadastro de coleção (uma página de fichário, as cartas na mesa) e no registro de lacrados
+(os boosters lado a lado).
 
 A foto vira um único quadro para o scan, já virada como a câmera mostrou (a orientação do EXIF) e com a data em que
 foi tirada, quando a câmera grava.
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Callable, TypeVar
 
 import cv2
 import numpy as np
@@ -15,6 +17,9 @@ import numpy as np
 FORMATS = {"JPEG", "MPO", "PNG", "WEBP"}  # MPO: o JPEG com mais de uma imagem de alguns celulares
 SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}  # para saber, pelo nome guardado, que a pipeline veio de uma foto
 HEIC = {".heic", ".heif"}
+KINDS = ("cadastro", "lacrados")  # os tipos de pipeline que aceitam uma foto (a abertura precisa do vídeo)
+
+T = TypeVar("T")
 
 
 def is_photo(path: Path) -> bool:
@@ -49,3 +54,15 @@ def _taken_at(im) -> str | None:
         return datetime.strptime(str(raw).strip("\x00 "), "%Y:%m:%d %H:%M:%S").isoformat() if raw else None
     except (ValueError, KeyError, AttributeError):
         return None
+
+
+def reading_order(items: list[T], quad: Callable[[T], np.ndarray]) -> list[T]:
+    """Na ordem de leitura: de cima para baixo e, em cada fileira, da esquerda para a direita. Duas coisas estão na
+    mesma fileira quando o centro de uma fica a menos de meia altura da primeira da fileira (a foto pode estar torta)."""
+    rows: list[list[T]] = []
+    for item in sorted(items, key=lambda x: quad(x)[:, 1].mean()):
+        if rows and quad(item)[:, 1].mean() - quad(rows[-1][0])[:, 1].mean() < np.ptp(quad(rows[-1][0])[:, 1]) / 2:
+            rows[-1].append(item)
+        else:
+            rows.append([item])
+    return [item for row in rows for item in sorted(row, key=lambda x: quad(x)[:, 0].mean())]

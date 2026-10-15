@@ -179,10 +179,12 @@ def create_run(
     if game not in games.GAMES:
         raise ValueError(f"Jogo desconhecido: {game}")
     photo = photos.is_photo(video)
-    if photo and kind != "cadastro":
-        raise ValueError("Foto só no cadastro de coleção: a abertura e os lacrados precisam do vídeo.")
+    if photo and kind not in photos.KINDS:
+        raise ValueError("A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos lacrados.")
     if kind == "cadastro":  # sem compra e sem vídeo de saída
         paid, overlay = None, False
+    if photo:  # sem vídeo, não há vídeo com overlay (nem narração, logo e cores)
+        overlay = False
     if kind == "lacrados":
         verify = False  # a conferência com IA lê cartas
     narration = narration and overlay  # narra o vídeo com overlay
@@ -433,6 +435,8 @@ def _commit(ctx: RunContext) -> str:
 def _overlay(ctx: RunContext) -> str:
     from .overlay import render, timing
 
+    if photos.is_photo(ctx.settings.root / ctx.run["video"]):
+        raise Skip("foi uma foto, sem vídeo")
     if not ctx.options.get("overlay", True):
         raise Skip("desligado")
     money = money_for(ctx.settings, ctx.options.get("currency"))

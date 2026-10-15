@@ -251,6 +251,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      cada booster desliza como as cartas: para a **direita**, **Editar** (o set e o **valor**: vazio usa o preço de
      mercado do TCGplayer; um valor informado fica fixo para aquele booster, no vídeo, nos lacrados e no valor de
      hoje); para a **esquerda**, **Remover**. "Faltou um booster?" inclui o que escapou (no segundo do vídeo).
+     No lugar do vídeo, vale uma **foto** dos boosters lado a lado na mesa, sem um cobrir o outro: o cardline
+     acha cada um (dois do mesmo set contam dois), na ordem de leitura, e registra nos lacrados. Com a foto não há
+     vídeo com overlay, narração nem redes. Só boosters são reconhecidos: caixas, decks e kits entram pelo
+     **+ Adicionar lacrado**, porque a foto oficial deles no TCGplayer costuma mostrar o produto aberto, e a arte se
+     repete entre produtos.
 2. Arraste o vídeo (MP4 ou MOV, do jeito que sai do celular).
 3. Na abertura, escolha a **moeda** uma vez (R$ ou US$): ela vale para o **valor pago** pelo(s) booster(s) e para
    os preços no vídeo. O valor pago é opcional: em branco, a abertura fica com o **preço de mercado do booster** no
@@ -655,7 +660,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
-| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo (no cadastro, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
+| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa); o corpo da requisição é o vídeo (no cadastro e nos lacrados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |

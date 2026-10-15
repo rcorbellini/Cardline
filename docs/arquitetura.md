@@ -44,7 +44,9 @@ vídeo pronto, e onde cada coisa mora.
      escolhidos, `scan.photo_sets` procura a foto em cada set com o índice inteiro dele, porque o índice leve com todos
      os sets, que no vídeo soma dezenas de quadros, num quadro só acha uma carta ou duas.
    - Os **lacrados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
-     `sealed.py`).
+     `sealed.py`). Eles também aceitam uma foto: `packs.photo_boosters` acha o booster mais visível, tapa ele de
+     cinza e busca de novo, até não sobrar nenhum, porque o matcher acha um booster por set em cada busca. A foto
+     não gera vídeo: o `create_run` desliga o overlay, e os passos dele e da narração ficam pulados.
 5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
 6. **Correções:** editar, remover ou restaurar carta e "Sanitizar" mudam o `scan.json` e chamam
    `pipeline.mark_stale`, que marca os passos seguintes como `stale`. "Reprocessar" (`POST /api/runs/{id}/rerun`)

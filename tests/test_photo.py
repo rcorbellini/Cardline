@@ -1,11 +1,12 @@
 import io
 
+import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from cardline import photo
+from cardline import packs, photo
 from cardline.config import Settings
 from cardline.scan import _photo_events
 from cardline.server import create_app
@@ -65,11 +66,43 @@ def client(tmp_path, monkeypatch):
         yield c
 
 
-def test_the_collection_signup_takes_a_photo_and_the_other_kinds_do_not(client, tmp_path):
+def booster_art(seed: int) -> np.ndarray:
+    """Uma "arte" de booster de teste: formas coloridas espalhadas, que o SIFT reconhece."""
+    rng = np.random.default_rng(seed)
+    img = np.full((240, 140, 3), 235, np.uint8)
+    for _ in range(60):
+        color = tuple(int(c) for c in rng.integers(0, 255, 3))
+        x, y, r = int(rng.integers(0, 140)), int(rng.integers(0, 240)), int(rng.integers(4, 18))
+        if rng.random() < 0.5:
+            cv2.circle(img, (x, y), r, color, -1)
+        else:
+            cv2.rectangle(img, (x, y), (x + r, y + 2 * r), color, -1)
+    return img
+
+
+def test_a_photo_finds_every_booster_even_two_of_the_same_set(tmp_path):
+    arts = {"A": booster_art(1), "B": booster_art(2)}
+    feats = []
+    for code, art in arts.items():
+        Image.fromarray(art).save(tmp_path / f"{code}.png")
+        feats.append(packs._ref_features(tmp_path / f"{code}.png"))
+    ref = packs._ref_index(list(arts), np.concatenate([f[0] for f in feats]), np.concatenate([f[1] for f in feats]),
+                           [len(f[0]) for f in feats], [f[2] for f in feats])
+    # a mesa: dois boosters do set A em cima, um do B embaixo, cada um de um tamanho
+    table = np.full((1000, 800, 3), 150, np.uint8)
+    for code, (x, y), k in (("B", (420, 560), 1.4), ("A", (440, 40), 1.5), ("A", (60, 60), 1.6)):
+        art = cv2.resize(arts[code], None, fx=k, fy=k)
+        table[y:y + art.shape[0], x:x + art.shape[1]] = art
+    found = packs.photo_boosters(ref, table)
+    assert [f["set"] for f in found] == ["A", "A", "B"]
+    assert found[0]["quad"][0][0] < found[1]["quad"][0][0]  # na ordem de leitura: o da esquerda primeiro
+    assert all(f["inliers"] >= packs.MIN_INLIERS for f in found)
+
+
+def test_the_collection_signup_takes_a_photo_and_the_opening_does_not(client, tmp_path):
     body = jpeg()
     r = client.post("/api/runs?filename=fichario.jpg&kind=abertura&partners=true", content=body)
-    assert r.status_code == 400 and "Foto só no cadastro" in r.json()["detail"]
-    assert client.post("/api/runs?filename=fichario.jpg&kind=lacrados", content=body).status_code == 400
+    assert r.status_code == 400 and "A abertura precisa do vídeo" in r.json()["detail"]
 
     r = client.post("/api/runs?filename=fichario.jpg&kind=cadastro", content=body)
     assert r.status_code == 201
@@ -84,3 +117,12 @@ def test_the_collection_signup_takes_a_photo_and_the_other_kinds_do_not(client, 
     heic = client.post("/api/runs?filename=IMG_0001.HEIC&kind=cadastro", content=b"\x00" * 4096)
     assert heic.status_code == 400 and "JPEG" in heic.json()["detail"]
     assert list((tmp_path / "runs" / "_incoming").iterdir()) == []
+
+
+def test_the_sealed_run_takes_a_photo_without_a_video_to_make(client, tmp_path):
+    r = client.post("/api/runs?filename=boosters.jpg&kind=lacrados&overlay=true&narration=true&paid=60", content=jpeg(320, 480))
+    assert r.status_code == 201
+    run = client.get(f"/api/runs/{r.json()['id']}").json()
+    assert run["photo"] and run["kind"] == "lacrados" and run["paid"] == 60
+    assert not run["options"]["overlay"] and not run["options"]["narration"]  # sem vídeo, nada de vídeo com overlay
+    assert "overlay" not in r.json()["prefs"]  # a foto não muda as opções de vídeo lembradas para o próximo envio

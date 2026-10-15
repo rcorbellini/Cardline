@@ -1005,7 +1005,7 @@ function renderRun() {
 const boosterSets = () => gameSets().filter(x => x.booster).slice().reverse();
 function renderPacks(r, editable) {
   const packs = r.pack_items || [], removed = r.removed || [], pending = r.status === 'stale';
-  patch($('#r-cards-sub'), packs.length ? (editable ? 'deslize um booster para editar ou remover' : 'recorte do vídeo') : '');
+  patch($('#r-cards-sub'), packs.length ? (editable ? 'deslize um booster para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'}`) : '');
   patch($('#r-sanitize'), '');
   patch($('#r-cards'), packs.length ? packs.map(p => {
     const name = esc(p.set_name || setTitle(p.set)), label = `#${p.n}, ${name}`;
@@ -1014,12 +1014,12 @@ function renderPacks(r, editable) {
       <div class="swipe-act right"><button data-action="remove-pack" data-uid="${esc(p.uid)}" aria-label="Remover o booster ${label}">${TRASH}<span>Remover</span></button></div>` : ''}
       <div class="pull packpull${editable ? ' draggable' : ''}" data-pack="${esc(p.uid)}">
         <span class="n">#${p.n}</span>
-        ${p.crop ? `<img loading="lazy" src="${esc(p.crop)}" alt="Recorte do vídeo" draggable="false">` : `<span class="packicon">${setIcon(p.set)}</span>`}
+        ${p.crop ? `<img loading="lazy" src="${esc(p.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}" draggable="false">` : `<span class="packicon">${setIcon(p.set)}</span>`}
         <div class="info">
           <div class="pname">${setIcon(p.set, 'seticon small')}<b>${name}</b></div>
           <div class="line"><span class="price num" style="color:var(--text)">${money(p.price_now ?? p.price_open)}</span>
             ${p.value_usd != null ? '<span>· valor editado</span>' : ''}${p.manual ? '<span>· set corrigido</span>' : ''}</div>
-          <div class="line">${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</div>
+          ${r.photo ? '' : `<div class="line">${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</div>`}
         </div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'Os boosters aparecem aqui quando a identificação terminar.' : 'Nenhum booster identificado.'}</p>`);
   const options = sel => boosterSets().map(x => `<option value="${esc(x.code)}" ${x.code === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
@@ -1029,7 +1029,7 @@ function renderPacks(r, editable) {
       ${editable ? `<button class="btn ghost small" data-action="restore-pack" data-uid="${esc(p.uid)}">Restaurar</button>` : ''}</li>`).join('')}</ul></div>` : ''}
     ${editable ? `<div class="packadd"><b>Faltou um booster?</b>
       <select id="pack-add-set" aria-label="Set do booster que faltou">${options(packs.at(-1)?.set)}</select>
-      <input type="number" id="pack-add-t" min="0" step="0.1" placeholder="aos … s" aria-label="Instante do vídeo, em segundos">
+      ${r.photo ? '' : '<input type="number" id="pack-add-t" min="0" step="0.1" placeholder="aos … s" aria-label="Instante do vídeo, em segundos">'}
       <button class="btn ghost small" data-action="add-pack">Incluir</button></div>` : ''}
     ${RO() ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
       <p>${active(r) ? 'A pipeline está rodando; os boosters ficam editáveis quando ela terminar.'
@@ -1048,8 +1048,8 @@ function editPack(uid) {
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Editar booster #${p.n}</h2>
       <div class="editpreview pack">
-        ${p.crop ? `<img src="${esc(p.crop)}" alt="Recorte do vídeo">` : `<span class="packicon">${setIcon(p.set)}</span>`}
-        <div><b>${esc(p.set_name || setTitle(p.set))}</b><div class="muted">aos ${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s do vídeo</div>
+        ${p.crop ? `<img src="${esc(p.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : `<span class="packicon">${setIcon(p.set)}</span>`}
+        <div><b>${esc(p.set_name || setTitle(p.set))}</b>${r.photo ? '' : `<div class="muted">aos ${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s do vídeo</div>`}
           <div class="muted">Preço de mercado no registro: ${money(p.price_open)}</div></div>
       </div>
       <div class="fields">
@@ -1216,7 +1216,7 @@ $('#view-run').addEventListener('click', async ev => {
                 { method: action === 'remove-pack' ? 'DELETE' : 'POST' });
     }
     if (action === 'add-pack') {
-      const t = parseFloat(String($('#pack-add-t').value).replace(',', '.'));
+      const t = $('#pack-add-t') ? parseFloat(String($('#pack-add-t').value).replace(',', '.')) : 0;  // na foto não há instante
       if (isNaN(t)) { notice('Informe em que segundo do vídeo o booster aparece.'); return; }
       target.disabled = true;
       await api(`/api/runs/${id}/packs`, json({ set: $('#pack-add-set').value, t }));
@@ -1636,7 +1636,7 @@ function prepareNew() {
 function syncNarrationOption() {  // a narração, o logo e as cores são do vídeo com overlay
   $('#opt-narration').disabled = !!S.meta.narration.unavailable || !$('#opt-overlay').checked;
   if ($('#opt-narration').disabled) $('#opt-narration').checked = false;
-  $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked;
+  $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked || photoPicked();
   $('#opt-topcards').disabled = !$('#opt-overlay').checked;
   if ($('#opt-topcards').disabled) $('#opt-topcards').checked = false;
   syncLogoOption();
@@ -1683,7 +1683,7 @@ document.querySelectorAll('[data-newcur]').forEach(b => b.onclick = () => setNew
 // um por booster, depois de identificar o set; com o set escolhido, a página já mostra quanto é
 const boosterPrices = new Map();  // set → promessa do { usd } (null: sem preço)
 async function syncPaidNote() {
-  const note = $('#paid-note'), code = $('#new-set').value, more = 'Se o vídeo tiver mais de um booster, informe o total.';
+  const note = $('#paid-note'), code = $('#new-set').value, more = `Se ${photoPicked() ? 'a foto' : 'o vídeo'} tiver mais de um booster, informe o total.`;
   if (newKind() !== 'abertura') {
     note.textContent = `${more} Pode deixar em branco e preencher depois.`;
     $('#paid').placeholder = 'ex.: 34,90';
@@ -1781,17 +1781,26 @@ async function showTerms() {
   $('#dlgbody').scrollTop = 0;
 }
 document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')) { ev.preventDefault(); showTerms(); } });
-// o cadastro aceita uma foto no lugar do vídeo (uma página de fichário, as cartas na mesa); sem o HEIC no accept, o
-// iPhone converte a foto para JPEG ao enviar
+// o cadastro e os lacrados aceitam uma foto no lugar do vídeo (uma página de fichário, as cartas ou os boosters na
+// mesa); sem o HEIC no accept, o iPhone converte a foto para JPEG ao enviar
 const isPhoto = f => /^image\//.test(f?.type || '') || /\.(jpe?g|png|webp)$/i.test(f?.name || '');
+const PHOTO_KINDS = ['cadastro', 'lacrados'];
+const photoPicked = () => isPhoto(S.file) && PHOTO_KINDS.includes(newKind());
+const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', lacrados: 'os boosters lado a lado, sem um cobrir o outro' };
 function syncDrop() {
-  const cadastro = newKind() === 'cadastro', f = S.file;
-  $('#file').accept = cadastro ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
+  const kind = newKind(), photo = PHOTO_KINDS.includes(kind), f = S.file;
+  $('#file').accept = photo ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
   $('#drop').classList.toggle('ready', !!f);
-  $('#drop-title').textContent = f ? f.name : cadastro ? 'Arraste o vídeo ou a foto aqui, ou clique para escolher'
+  $('#drop-title').textContent = f ? f.name : photo ? 'Arraste o vídeo ou a foto aqui, ou clique para escolher'
     : 'Arraste o vídeo aqui ou clique para escolher';
   $('#drop-sub').textContent = f ? `${(f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0)} MB · clique para trocar`
-    : cadastro ? 'MP4 ou MOV, ou uma foto JPEG ou PNG com as cartas inteiras e sem reflexo' : 'MP4 ou MOV, como sai da câmera do celular';
+    : photo ? `MP4 ou MOV, ou uma foto JPEG ou PNG com ${PHOTO_TIP[kind]}` : 'MP4 ou MOV, como sai da câmera do celular';
+  // a foto não gera vídeo: somem o overlay, as cores, o logo e a narração
+  document.querySelectorAll('#new-form [data-video]').forEach(el => {
+    el.hidden = !el.dataset.kinds.split(' ').includes(kind) || photoPicked();
+  });
+  $('#colors-box').hidden = !['abertura', 'lacrados'].includes(kind) || !$('#opt-overlay').checked || photoPicked();
+  if (kind === 'lacrados') syncPaidNote();
 }
 function pickFile(f) {
   if (!f) return;
@@ -1843,8 +1852,9 @@ async function uploadVideo(file, onProgress) {
 $('#new-form').onsubmit = async ev => {
   ev.preventDefault();
   if (S.uploading) return;
-  if (!S.file) { newError(newKind() === 'cadastro' ? 'Escolha o vídeo ou a foto das cartas.' : 'Escolha o vídeo da abertura.'); return; }
-  if (isPhoto(S.file) && newKind() !== 'cadastro') { newError('Foto só no cadastro de coleção: a abertura e os lacrados precisam do vídeo.'); return; }
+  if (!S.file) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', lacrados: 'Escolha o vídeo ou a foto dos boosters.' }[newKind()]
+    || 'Escolha o vídeo da abertura.'); return; }
+  if (isPhoto(S.file) && !PHOTO_KINDS.includes(newKind())) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos lacrados.'); return; }
   const paidRaw = $('#paid').value.trim();
   const paid = paidRaw ? parseMoney(paidRaw) : null;
   if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
@@ -1853,8 +1863,8 @@ $('#new-form').onsubmit = async ev => {
     partners: kind === 'abertura' && $('#opt-partners').checked });
   if (kind === 'abertura' || kind === 'lacrados') {
     params.set('paid_currency', newCurrency);
-    params.set('overlay', $('#opt-overlay').checked);
-    params.set('narration', $('#opt-narration').checked);
+    params.set('overlay', $('#opt-overlay').checked && !photoPicked());
+    params.set('narration', $('#opt-narration').checked && !photoPicked());
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);
     params.set('logo', $('#opt-logo').checked ? newLogo?.logo || S.meta.logo?.default || '' : '');

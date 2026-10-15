@@ -1411,9 +1411,10 @@ def create_app(settings: Settings) -> FastAPI:
                 expected = request.headers.get("content-length")
                 if size == 0 or (expected and int(expected) != size):
                     raise HTTPException(400, "Upload vazio ou incompleto.")
-            if photos.is_photo(tmp):  # a foto vale só no cadastro (create_run confere)
-                if kind != "cadastro":
-                    raise HTTPException(400, "Foto só no cadastro de coleção: a abertura e os lacrados precisam do vídeo.")
+            photo = photos.is_photo(tmp)
+            if photo:  # a foto vale no cadastro e nos lacrados (create_run confere)
+                if kind not in photos.KINDS:
+                    raise HTTPException(400, "A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos lacrados.")
             elif Path(filename).suffix.lower() in photos.HEIC:
                 raise HTTPException(400, "Foto HEIC não é aceita: envie em JPEG (no iPhone, escolha a foto pelo cardline, "
                                          "que ele converte).")
@@ -1421,7 +1422,7 @@ def create_app(settings: Settings) -> FastAPI:
                 try:
                     probe(tmp)
                 except SystemExit as e:
-                    raise HTTPException(400, "O arquivo não parece ser um vídeo nem uma foto." if kind == "cadastro"
+                    raise HTTPException(400, "O arquivo não parece ser um vídeo nem uma foto." if kind in photos.KINDS
                                         else "O arquivo não parece ser um vídeo.") from e
             try:
                 run_id = pipeline.create_run(
@@ -1440,7 +1441,7 @@ def create_app(settings: Settings) -> FastAPI:
         # a próxima pipeline começa com as opções desta (a liberação para os parceiros não: ela vale por vídeo e
         # precisa ser ligada de novo a cada envio)
         used = {"verify": bool(verify)} if kind != "lacrados" else {}
-        if kind in pipeline.VIDEO_KINDS:
+        if kind in pipeline.VIDEO_KINDS and not photo:  # a foto não gera vídeo: as opções dele ficam como estavam
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
                         logo=bool(logo_name), logo_name=logo_name or None, colors=theme)
         if kind == "abertura":

@@ -4,6 +4,9 @@ Referência: a foto oficial do booster de cada set (o ícone do set, que vem do 
 booster mais visível (SIFT + homografia, o mesmo Matcher das cartas); no tempo, cada sequência de um set no
 topo da pilha é um booster colocado. Dois boosters seguidos do mesmo set se separam quando a arte muda, ou
 quando a pilha para num lugar, o booster some num movimento (cai o número de pontos casados) e para noutro.
+
+Uma foto, com os boosters lado a lado na mesa, é um quadro só: o booster mais visível é tapado e a busca se
+repete, até não sobrar nenhum (`photo_boosters`). Assim dois boosters do mesmo set contam dois.
 """
 
 from __future__ import annotations
@@ -19,13 +22,13 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from . import db
+from . import db, photo as photos
 from .config import Settings, load_settings
 from .games import of_code
 from .index import RefIndex, root_sift
 from .matcher import Matcher
 from .scan import Progress
-from .video import probe, read_frames
+from .video import VideoInfo, probe, read_frames
 
 REF_SIDE = 700  # lado maior da foto de referência
 REF_FEATURES = 1500
@@ -38,6 +41,8 @@ STILL = 0.035  # o booster parado: centro dentro disso (fração do quadro) por 
 PLATEAU = 3
 SHIFT = 0.08  # outro booster do mesmo set: parado noutro lugar...
 DIP = 0.7  # ... depois de um movimento em que os pontos casados caem abaixo dessa fração
+PHOTO_SHORT_SIDE = 1080  # a foto: mais detalhe que um frame, porque os boosters ficam menores que numa pilha
+PHOTO_PACKS = 40  # no máximo, numa foto
 SIG = (40, 72)  # recorte pequeno (largura, altura) para comparar a arte
 SCAN_VERSION = 1
 
@@ -106,20 +111,44 @@ def _init_worker(root: str, refs: list[tuple[str, str]]) -> None:
 
 def _analyze(job: tuple[int, np.ndarray]) -> dict:
     i, frame = job
-    gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-    found = _worker["matcher"].match(gray)
-    h, w = gray.shape
+    found = _worker["matcher"].match(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY))
     if not found or found[0].inliers < MIN_INLIERS:
         return {"i": i}
-    top = found[0]
-    size = tuple(int(v) for v in _worker["ref"].sizes[top.card])
+    return _record(_worker["ref"], frame, found[0], i)
+
+
+def _record(ref: RefIndex, frame: np.ndarray, top, i: int) -> dict:
+    """O booster achado no quadro: o set, onde ele está, o recorte e a assinatura da arte."""
+    h, w = frame.shape[:2]
+    size = tuple(int(v) for v in ref.sizes[top.card])
     crop = cv2.warpPerspective(frame, top.H, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
     small = cv2.resize(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), SIG, interpolation=cv2.INTER_AREA).astype(np.float32)
     crop = cv2.resize(crop, (round(crop.shape[1] * 360 / crop.shape[0]), 360), interpolation=cv2.INTER_AREA)
-    return {"i": i, "set": _worker["ref"].card_ids[top.card], "inliers": top.inliers,
+    return {"i": i, "set": ref.card_ids[top.card], "inliers": top.inliers,
             "quad": (top.quad / [w, h]).round(4).tolist(), "sig": small,
             "crop": cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])[1],
             "sharpness": float(cv2.Laplacian(small, cv2.CV_32F).var())}
+
+
+def photo_boosters(ref: RefIndex, still: np.ndarray, progress: Progress | None = None) -> list[dict]:
+    """Os boosters de uma foto, na ordem de leitura. O matcher acha um booster por set em cada busca: o mais visível
+    é tapado de cinza e a busca se repete, para achar o próximo (inclusive outro do mesmo set)."""
+    matcher, work, found = Matcher(ref), still.copy(), []
+    for k in range(PHOTO_PACKS):
+        if progress:
+            progress(None, f"Procurando boosters na foto ({k} até agora)")
+        hits = matcher.match(cv2.cvtColor(work, cv2.COLOR_RGB2GRAY))
+        if not hits or hits[0].inliers < MIN_INLIERS:
+            break
+        top = hits[0]
+        center = tuple(float(v) for v in top.quad.mean(axis=0))
+        if any(cv2.pointPolygonTest(np.float32(f["px"]), center, False) >= 0 for f in found):
+            break  # o mesmo lugar de novo: o cinza não apagou os pontos (não deve acontecer)
+        found.append({**_record(ref, still, top, 0), "px": top.quad.tolist()})
+        cv2.fillConvexPoly(work, top.quad.astype(np.int32), (128, 128, 128))
+    for f in found:
+        del f["px"]
+    return photos.reading_order(found, lambda f: np.asarray(f["quad"]))
 
 
 # --- segmentação ----------------------------------------------------------------------------
@@ -201,33 +230,30 @@ def segment(records: list[dict]) -> list[list[dict]]:
 
 
 def scan_video(settings: Settings, video: Path, run_dir: Path, progress: Progress, game: str = "lorcana") -> dict:
-    """Identifica os boosters do vídeo; grava `scan.json` (packs) e `crops/` em `run_dir`."""
-    info = probe(video)
+    """Identifica os boosters do vídeo (ou da foto); grava `scan.json` (packs) e `crops/` em `run_dir`."""
+    still = None
+    if photos.is_photo(video):
+        still, taken = photos.load(video, PHOTO_SHORT_SIDE)
+        info = VideoInfo(video, still.shape[1], still.shape[0], 0.0, 1.0, None, taken, False)
+    else:
+        info = probe(video)
     con = db.connect(settings.db_path)
     refs = reference_sets(con, game)
     if not refs:
         raise RuntimeError("Nenhum set deste jogo tem a foto do booster ainda; baixe os sets na aba Sets antes.")
-    load_index(settings, refs)  # monta o cache antes dos processos de trabalho
+    ref = load_index(settings, refs)  # monta o cache antes dos processos de trabalho
     (run_dir / "crops").mkdir(parents=True, exist_ok=True)
     for old in (run_dir / "crops").glob("*.jpg"):
         old.unlink()
-    expected = int(info.duration * ANALYSIS_FPS) + 1
-    records: list[dict] = []
-    pending: deque = deque()
-    workers = settings.workers
-    spawn = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), refs)) as ex:
-        for job in enumerate(read_frames(info, ANALYSIS_SHORT_SIDE, fps=ANALYSIS_FPS)):
-            pending.append(ex.submit(_analyze, job))
-            while len(pending) >= workers * 3 or (pending and pending[0].done()):
-                records.append(pending.popleft().result())
-                progress(len(records) / expected, f"Procurando boosters ({len(records)}/{expected} frames)")
-        while pending:
-            records.append(pending.popleft().result())
-            progress(len(records) / expected, f"Procurando boosters ({len(records)}/{expected} frames)")
+    if still is not None:  # cada booster da foto é um "segmento" de um quadro só
+        records = photo_boosters(ref, still, progress)
+        segments = [[rec] for rec in records]
+    else:
+        records = _video_records(settings, refs, info, progress)
+        segments = segment(records)
     names = {r["code"]: r["name"] for r in con.execute("SELECT code, name FROM sets")}
     packs = []
-    for n, frames in enumerate(segment(records), 1):
+    for n, frames in enumerate(segments, 1):
         best = max(frames, key=lambda f: f["inliers"] * np.sqrt(f["sharpness"] + 1))
         crop = f"crops/{n:02d}.jpg"
         (run_dir / crop).write_bytes(best["crop"].tobytes())
@@ -243,12 +269,32 @@ def scan_video(settings: Settings, video: Path, run_dir: Path, progress: Progres
         "video": os.path.relpath(video.resolve(), settings.root), "recorded_at": info.creation_time,
         "duration": round(info.duration, 2), "size": [info.width, info.height], "analysis_fps": ANALYSIS_FPS,
         "sets": sorted({p["set"] for p in packs}), "scanned_at": db.now(), "packs": packs, "cards": [],
+        "photo": still is not None,
     }
     (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
     track = [{"t": round(r["i"] / ANALYSIS_FPS, 2), **({"set": r["set"], "inliers": r["inliers"]} if "set" in r else {})}
              for r in records]
     (run_dir / "track.json").write_text(json.dumps(track))
     return result
+
+
+def _video_records(settings: Settings, refs: list[tuple[str, str]], info: VideoInfo, progress: Progress) -> list[dict]:
+    """O booster do topo em cada frame analisado (ANALYSIS_FPS por segundo), em processos paralelos."""
+    expected = int(info.duration * ANALYSIS_FPS) + 1
+    records: list[dict] = []
+    pending: deque = deque()
+    workers = settings.workers
+    spawn = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), refs)) as ex:
+        for job in enumerate(read_frames(info, ANALYSIS_SHORT_SIDE, fps=ANALYSIS_FPS)):
+            pending.append(ex.submit(_analyze, job))
+            while len(pending) >= workers * 3 or (pending and pending[0].done()):
+                records.append(pending.popleft().result())
+                progress(len(records) / expected, f"Procurando boosters ({len(records)}/{expected} frames)")
+        while pending:
+            records.append(pending.popleft().result())
+            progress(len(records) / expected, f"Procurando boosters ({len(records)}/{expected} frames)")
+    return records
 
 
 # --- correções na página --------------------------------------------------------------------

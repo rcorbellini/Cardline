@@ -278,14 +278,7 @@ def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
     events = [{"card": key(m["card"]), "start": 0,
                "frames": [{"i": 0, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}]}
               for m in rec.get("grid", []) if m["inliers"] >= MIN_INLIERS]
-    quad = lambda ev: np.array(ev["frames"][0]["matches"][0]["quad"])  # noqa: E731
-    rows: list[list[dict]] = []
-    for ev in sorted(events, key=lambda ev: quad(ev)[:, 1].mean()):  # mesma fileira: o centro a menos de meia carta
-        if rows and quad(ev)[:, 1].mean() - quad(rows[-1][0])[:, 1].mean() < np.ptp(quad(rows[-1][0])[:, 1]) / 2:
-            rows[-1].append(ev)
-        else:
-            rows.append([ev])
-    return [ev for row in rows for ev in sorted(row, key=lambda ev: quad(ev)[:, 0].mean())]
+    return photos.reading_order(events, lambda ev: np.array(ev["frames"][0]["matches"][0]["quad"]))
 
 
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
