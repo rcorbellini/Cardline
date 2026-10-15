@@ -247,6 +247,17 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - No computador a arte fica à esquerda; no celular, em cima. Depois vêm os grupos, o gráfico e a lista de
   cópias ou compras, com Editar e Remover (`.linkbtn`).
 
+### Corrigir o reconhecimento (cartas, boosters, produtos)
+- A Apple pede **correção guiada** antes da livre (HIG Machine learning, "Corrections"): primeiro as sugestões, depois
+  a busca. Na pipeline, Editar carta abre o mesmo "É outra carta? Trocar" da edição de uma cópia, com as sugestões
+  no topo (`.pickcards`, título "Sugestões") e a busca do catálogo embaixo.
+- **Poucas sugestões, a mais provável primeiro, cada uma com o porquê** ("Multiple options" e "Attribution"): até 5,
+  na ordem o número que a IA leu, a mesma carta em outra versão do set, a mesma carta em outro set e as outras
+  parecidas que o reconhecimento viu. O porquê é uma frase, nunca um número de confiança ("Confidence": traduza a
+  confiança em conceitos que a pessoa entende).
+- **Corrigir a correção:** "Voltar à reconhecida" desfaz a troca antes de salvar.
+- O grupo abre sozinho só quando a IA discordou da carta, e aí a busca não abre o teclado.
+
 ### Imagens
 - Foto de lacrado sempre por `sealedImg(src)`. O servidor recorta o fundo branco do TCGplayer
   (`/lacrados/<produto>_<largura>.webp`, `sealed.cutout`) e a página põe só uma sombra (`drop-shadow`). Não use
@@ -388,6 +399,11 @@ mesmo em todos os gráficos:
   variantes de claro e escuro; a mesma cor sem dois sentidos; atenção à cor do conteúdo sob o vidro) e
   [Charting data](https://developer.apple.com/design/human-interface-guidelines/charting-data) (cores constantes
   para o mesmo dado em gráficos diferentes).
+- Apple, Human Interface Guidelines: [Machine learning](https://developer.apple.com/design/human-interface-guidelines/machine-learning)
+  (erros vão acontecer: dê jeitos fáceis de corrigir; prefira a correção guiada, com alternativas, à livre, ou as
+  duas juntas; poucas opções, a mais provável primeiro, fáceis de distinguir; diga o porquê de cada resultado sem
+  explicar o modelo; com confiança baixa, peça para a pessoa confirmar antes de usar o resultado, como as Fotos
+  fazem com os rostos; abaixo de um limite, não ofereça o resultado).
 - SAP Fiori, [key value cell](https://www.sap.com/design-system/fiori-design-android/v26-4/components/list-view-cells/key-value-cell/usage):
   chave e valor numa coluna no celular.
 - UXmatters, [Designing mobile tables](https://uxmatters.com/mt/archives/2020/07/designing-mobile-tables.php): tabela

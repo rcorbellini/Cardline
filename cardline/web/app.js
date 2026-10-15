@@ -548,7 +548,7 @@ async function reopenCard(e) {  // depois de mudar a coleção: o detalhe mostra
 }
 
 // ---- a coleção editada à mão: buscar no catálogo, adicionar, corrigir uma cópia ----
-function cardSearch(box, game, onPick) {  // a busca no catálogo do jogo; cada resultado chama onPick(carta)
+function cardSearch(box, game, onPick, focus = true) {  // a busca no catálogo do jogo; cada resultado chama onPick(carta)
   box.innerHTML = `<input type="search" class="cardq" placeholder="Nome ou número (ex.: ${{ lorcana: '1/169', magic: 'FRA/12', pokemon: 'sv01/25' }[game]})" aria-label="Buscar no catálogo">
     <ul class="pickcards" aria-live="polite"></ul>`;
   const input = box.querySelector('input'), list = box.querySelector('ul');
@@ -565,7 +565,7 @@ function cardSearch(box, game, onPick) {  // a busca no catálogo do jogo; cada 
   };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(search, 250); };
   list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) onPick(found[+b.dataset.pick]); };
-  input.focus();
+  if (focus) input.focus();
 }
 // o formulário como os do iPhone: um grupo de linhas, o rótulo à esquerda e o controle à direita (a chave só aqui)
 const formSwitch = (id, label, on, disabled = false) => setRow(`<label for="${id}">${label}</label>`,
@@ -987,8 +987,7 @@ function renderRun() {
     ${RO() ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
       <p>${active(r) ? 'A pipeline está rodando; as cartas ficam editáveis quando ela terminar.'
         : pending ? `Edições pendentes: preços${cadastro ? ' e coleção' : ', coleção e vídeo'} só mudam depois de reprocessar.`
-        : cadastro ? `Deslize uma carta para a direita para marcar se é ${G(r.game).foil_label.toLowerCase()} ou para a esquerda para remover, depois reprocesse.`
-        : 'Deslize uma carta para a direita para editar ou para a esquerda para remover, depois reprocesse.'}</p>
+        : 'Deslize uma carta para a direita para editar (trocar por outra ou marcar o acabamento) ou para a esquerda para remover, depois reprocesse.'}</p>
       <button class="btn" data-action="resume" ${pending && editable ? '' : 'disabled'}>Reprocessar com as edições</button>
     </div>`}` : '');
   }
@@ -1369,39 +1368,68 @@ document.addEventListener('pointerdown', ev => { if (swipe.open && !swipe.open.c
 function editCard(uid) {
   const r = S.run, x = r.cards.find(card => card.uid === uid);
   if (!x) return;
-  const g = G(r.game), c = r.card_info[x.card], fixed = g.foil_only.includes(c.rarity), fl = g.foil_label;
-  $('#dlgbody').innerHTML = `
-    <form class="editcard" id="edit-form">
-      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>Editar carta #${x.n}</h2>
-      <div class="editpreview">
-        ${x.crop ? `<img src="${esc(x.crop)}" alt="Recorte do vídeo">` : ''}${img(c, false, x.lang)}
-        <div><b>${esc(cardName(c, x.lang))}</b>${x.lang === 'pt' ? ` ${LANG_PT}` : ''}<div class="muted">${esc(c.version || '')}</div>
-          <div class="muted">${esc(rar(c.rarity, r.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div></div>
-      </div>
-      <div class="kv formrows">${formSwitch('edit-foil', esc(fl), x.foil, fixed)}</div>
-      <p class="muted">${fixed ? `${esc(rar(c.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
-        : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}. O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para o acabamento escolhido quando você reprocessar.`
-        : 'Um booster tem uma foil: marcar esta carta tira a marcação automática de outra do mesmo booster. O preço da abertura é recalculado para o acabamento escolhido quando você reprocessar.'}</p>
-      <div class="actions"><button class="btn" id="edit-save" ${fixed ? 'disabled' : ''}>Salvar</button></div>
-      <p class="error" id="edit-error" hidden></p>
-    </form>`;
+  const g = G(r.game), fl = g.foil_label, from = r.photo ? 'da foto' : 'do vídeo';
+  let card = { ...r.card_info[x.card], id: x.card }, options = null, foil = x.foil;
+  const optionItem = (c, i) => `<li><button type="button" data-opt="${i}">${img(c)}
+    <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
+      <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
+      <span class="muted small">${esc(c.why)}</span></span></button></li>`;
+  const optionsHtml = () => options === null ? '<li class="muted">Buscando sugestões…</li>'
+    : options.length ? `<li class="pickhead">Sugestões</li>${options.map(optionItem).join('')}` : '';
+  const render = () => {
+    const fixed = g.foil_only.includes(card.rarity), swapped = card.id !== x.card;
+    $('#dlgbody').innerHTML = `
+      <form class="editcard" id="edit-form">
+        <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+        <h2>Editar carta #${x.n}</h2>
+        <div class="editpreview${x.crop ? '' : ' pick'}">
+          ${x.crop ? `<img src="${esc(x.crop)}" alt="Recorte ${from}">` : ''}${img(card, false, x.lang)}
+          <div><b>${esc(cardName(card, x.lang))}</b>${x.lang === 'pt' && card.img_pt ? ` ${LANG_PT}` : ''}<div class="muted">${esc(card.version || '')}</div>
+            <div class="muted">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div>
+            ${swapped ? '<button type="button" class="linkbtn" id="edit-undo">Voltar à reconhecida</button>' : ''}</div>
+        </div>
+        <details class="swapcard"${!swapped && x.check?.status === 'divergente' ? ' open' : ''}><summary>${swapped ? 'Carta trocada' : 'É outra carta? Trocar'}</summary>
+          <ul class="pickcards" id="edit-options">${optionsHtml()}</ul>
+          <div id="edit-search"></div></details>
+        <div class="kv formrows">${formSwitch('edit-foil', esc(fl), foil || fixed, fixed)}</div>
+        <p class="muted">${fixed ? `${esc(rar(card.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
+          : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}.`
+          : `Um booster tem uma ${esc(fl.toLowerCase())}: marcar esta carta tira a marcação automática de outra do mesmo booster.`}
+          O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para a carta e o acabamento escolhidos quando você reprocessar.</p>
+        <div class="actions"><button class="btn" id="edit-save">Salvar</button></div>
+        <p class="error" id="edit-error" hidden></p>
+      </form>`;
+    $('#edit-foil').onchange = ev => { foil = ev.target.checked; };
+    if ($('#edit-undo')) $('#edit-undo').onclick = () => { card = { ...r.card_info[x.card], id: x.card }; render(); };
+    $('#edit-options').onclick = ev => {
+      const b = ev.target.closest('[data-opt]');
+      if (b) { card = options[+b.dataset.opt]; render(); }
+    };
+    // aberta pela pessoa, a busca já fica pronta para digitar; aberta sozinha (a IA discordou), sem abrir o teclado
+    const search = focus => { if ($('.swapcard').open && !$('#edit-search').childElementCount) cardSearch($('#edit-search'), r.game, c => { card = c; render(); }, focus); };
+    $('.swapcard').ontoggle = () => search(true);
+    search(false);
+    $('#edit-form').onsubmit = async ev => {
+      ev.preventDefault();
+      $('#edit-save').disabled = true;
+      try {
+        await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ foil: $('#edit-foil').checked, ...(card.id !== x.card ? { card: card.id } : {}) }, 'PATCH'));
+        $('#dlg').close();
+        closeSwipe();
+        await refresh();
+      } catch (e) {
+        $('#edit-error').textContent = e.message;
+        $('#edit-error').hidden = false;
+        $('#edit-save').disabled = false;
+      }
+    };
+  };
+  render();
   $('#dlg').className = 'dlg narrow';
   $('#dlg').showModal();
-  $('#edit-form').onsubmit = async ev => {
-    ev.preventDefault();
-    $('#edit-save').disabled = true;
-    try {
-      await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ foil: $('#edit-foil').checked }, 'PATCH'));
-      $('#dlg').close();
-      closeSwipe();
-      await refresh();
-    } catch (e) {
-      $('#edit-error').textContent = e.message;
-      $('#edit-error').hidden = false;
-      $('#edit-save').disabled = false;
-    }
-  };
+  // as sugestões (escolha guiada) vêm antes da busca (livre), como pede a Apple para corrigir um reconhecimento
+  api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}/options`).then(found => { options = found; }, () => { options = []; })
+    .then(() => { if ($('#edit-options')) $('#edit-options').innerHTML = optionsHtml(); });
 }
 
 const json = (body, method = 'POST') => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

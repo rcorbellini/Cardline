@@ -275,3 +275,35 @@ def test_logo_of_the_video_can_be_changed_and_waits_for_reprocessing(settings, r
     cadastro = pipeline.create_run(settings, video, kind="cadastro", logo=name)  # cadastro não tem vídeo
     assert json.loads(db.connect(settings.db_path).execute("SELECT options FROM runs WHERE id = ?", (cadastro,))
                       .fetchone()[0])["logo"] is None
+
+
+def test_api_swaps_a_card_for_a_suggested_one(settings, run):
+    folder = run_folder(settings, run)
+    scan = load_scan(folder)
+    scan["cards"][0].update(set="1", number="1", alternatives=[{"card_id": "crd_2", "inliers": 20}],
+                            check={"model": "ia", "status": "divergente", "name": "Carta 2", "number": "2"},
+                            price_usd=0.5, price_key="crd_1")
+    save_scan(folder, scan)
+    con = db.connect(settings.db_path)
+    with con:
+        con.executemany("INSERT INTO cards(id, set_code, number, name, rarity) VALUES (?, ?, ?, ?, ?)",
+                        [("crd_9", "9", "1", "Carta 1", "Common"), ("crd_e", "9", "205", "Carta 1", "Enchanted")])
+    with TestClient(create_app(settings)) as client:
+        options = client.get(f"/api/runs/{run}/cards/01/options").json()
+        # a mais provável primeiro: o que a IA leu, depois a mesma carta em outras versões, depois as parecidas
+        assert [(o["id"], o["why"]) for o in options] == [
+            ("crd_2", "O número que a IA leu"), ("crd_9", "A mesma carta em outro set"),
+            ("crd_e", "A mesma carta em outro set")]
+        r = client.patch(f"/api/runs/{run}/cards/01", json={"card": "crd_e"})
+        assert r.status_code == 200 and r.json()["changed"] is True
+        c = load_scan(folder)["cards"][0]
+        assert (c["card_id"], c["set"], c["number"], c["manual"]) == ("crd_e", "9", "205", True)
+        assert c["foil"] and c["foil_reason"] == "raridade"  # encantada é sempre foil
+        assert "check" not in c and "price_usd" not in c  # o preço é refeito pelo dia da abertura
+        detail = client.get(f"/api/runs/{run}").json()
+        assert detail["status"] == "stale" and detail["resume_from"] == "prices"
+        # de volta para uma comum: a foil que era só pela raridade sai
+        client.patch(f"/api/runs/{run}/cards/01", json={"card": "crd_9"})
+        assert not load_scan(folder)["cards"][0]["foil"]
+        assert client.patch(f"/api/runs/{run}/cards/01", json={"card": "crd_nao_existe"}).status_code == 404
+        assert client.get(f"/api/runs/{run}/cards/99/options").status_code == 404

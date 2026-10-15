@@ -325,8 +325,11 @@ No detalhe de uma pipeline:
   carta fica destacada, e ⚠ marca uma divergência apontada pela IA local. Clicar abre os detalhes da carta.
 - **Corrigir cartas**: deslize a carta para a **direita** para **Editar** ou para a **esquerda** para
   **Remover** (com o mouse, clique e arraste; pelo teclado, Tab chega nos dois botões).
-  - **Editar** abre a carta com a chave **Foil**. Como um booster tem uma foil, marcar uma carta tira a
-    marcação que o sistema tinha deduzido em outra do mesmo booster. Encantada, Épica e Icônica são sempre foil.
+  - **Editar** abre a carta com **É outra carta? Trocar** e a chave **Foil**. A troca mostra primeiro as
+    sugestões, a mais provável em cima e cada uma com o porquê (o número que a IA leu, a mesma carta em outra
+    versão ou em outro set, outra parecida no vídeo), e embaixo a busca no catálogo. **Voltar à reconhecida**
+    desfaz a troca. Como um booster tem uma foil, marcar uma carta tira a marcação que o sistema tinha deduzido em
+    outra do mesmo booster. Encantada, Épica e Icônica são sempre foil.
   - **Remover** tira uma carta identificada errada ou duplicada; ela vai para "Removidas", de onde pode ser
     restaurada.
   - **Sanitizar**, no topo das cartas, fica disponível quando a mesma carta aparece mais de uma vez (foil ou

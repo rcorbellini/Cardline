@@ -239,6 +239,59 @@ def set_card_foil(settings: Settings, run_dir: Path, uid: str, foil: bool) -> bo
     return changed
 
 
+def swap_card(settings: Settings, run_dir: Path, uid: str, card_id: str) -> bool:
+    """Troca a carta identificada por outra do mesmo jogo; o recorte, o instante e o idioma (se a outra também tem a
+    imagem em português) ficam. Devolve se mudou (aí é preciso reprocessar)."""
+    scan = load_scan(run_dir)
+    c = next((c for c in scan["cards"] if card_uid(c) == uid), None)
+    if c is None:
+        raise LookupError("Carta não encontrada nesta pipeline.")
+    if c["card_id"] == card_id:
+        return False
+    game = _game(scan)
+    row = db.card(db.connect(settings.db_path), card_id)
+    if row is None or row["game"] != game.key:
+        raise LookupError(f"Carta não encontrada no catálogo de {game.short}.")
+    _fill(c, row)
+    c["manual"] = True
+    c.pop("check", None)  # a conferência com IA era sobre a carta antiga
+    if c.get("lang") and not row["image_pt"]:
+        c["lang"] = None
+    if row["rarity"] in game.foil_only:
+        c["foil"], c["foil_reason"] = True, "raridade"
+    elif c.get("foil_reason") == "raridade":  # era foil por ser daquela raridade; a nova não é
+        c["foil"], c["foil_reason"] = False, None
+    _forget_price(c)
+    _renumber(scan, _pack_size(settings, scan))
+    save_scan(run_dir, scan)
+    return True
+
+
+def card_options(con: sqlite3.Connection, scan: dict, c: dict, limit: int = 5) -> list[tuple[sqlite3.Row, str]]:
+    """As sugestões para trocar uma carta, a mais provável primeiro, cada uma com o porquê: o que a IA leu, a mesma
+    carta em outra versão (reimpressão, outra arte do set) e as outras parecidas que o reconhecimento viu ali."""
+    seen, out = {c["card_id"]}, []
+    where = "na foto" if scan.get("photo") else "no vídeo"
+
+    def take(row, why: str) -> None:
+        if row is not None and row["id"] not in seen and len(out) < limit:
+            seen.add(row["id"])
+            out.append((row, why))
+
+    check = c.get("check") or {}
+    if check.get("status") == "divergente" and check.get("number"):
+        take(con.execute("SELECT * FROM cards WHERE set_code = ? AND (number = ? OR ltrim(number, '0') = ltrim(?, '0'))",
+                         (c["set"], str(check["number"]), str(check["number"]))).fetchone(), "O número que a IA leu")
+    same = con.execute("SELECT * FROM cards WHERE game = ? AND name = ? AND version IS ? AND id != ?"
+                       " ORDER BY set_code = ? DESC, set_code, sort_number", (_game(scan).key, c["name"], c.get("version"),
+                                                                              c["card_id"], c["set"])).fetchall()
+    for row in same[:3]:
+        take(row, "Outra versão desta carta" if row["set_code"] == c["set"] else "A mesma carta em outro set")
+    for alt in c.get("alternatives") or []:
+        take(db.card(con, alt["card_id"]), f"Também parecida {where}")
+    return out
+
+
 def remove_card(settings: Settings, run_dir: Path, uid: str) -> dict:
     """Tira a carta da identificação; ela fica em `removed` para poder ser restaurada."""
     scan = load_scan(run_dir)

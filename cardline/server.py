@@ -38,7 +38,7 @@ from pydantic import BaseModel
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
 from . import collection as col_mod, lists as lists_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
-from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil
+from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil, swap_card
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, to_usd, usd_brl
@@ -377,7 +377,8 @@ class RerunBody(BaseModel):
 
 
 class CardPatch(BaseModel):
-    foil: bool | None = None  # por enquanto só o acabamento; trocar a carta vem depois
+    foil: bool | None = None
+    card: str | None = None  # trocar pela carta certa (id do catálogo)
 
 
 class RunPatch(BaseModel):
@@ -1647,12 +1648,15 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.patch("/api/runs/{run_id}/cards/{uid}")
     def edit_card(run_id: int, uid: str, body: CardPatch):
-        """Edita uma carta identificada (por enquanto, se é foil); vale ao reprocessar."""
-        if body.foil is None:
+        """Edita uma carta identificada: troca por outra e/ou muda o acabamento; vale ao reprocessar."""
+        if body.foil is None and not body.card:
             raise HTTPException(400, "Nada para editar.")
         with edit_lock:
             try:
-                changed = set_card_foil(settings, editable_run(run_id), uid, body.foil)
+                folder = editable_run(run_id)
+                changed = swap_card(settings, folder, uid, body.card) if body.card else False
+                if body.foil is not None:
+                    changed = set_card_foil(settings, folder, uid, body.foil) or changed
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             except ValueError as e:
@@ -1660,6 +1664,15 @@ def create_app(settings: Settings) -> FastAPI:
             if changed:
                 pipeline.mark_stale(settings, run_id, "prices")
         return {"ok": True, "changed": changed}
+
+    @app.get("/api/runs/{run_id}/cards/{uid}/options")
+    def card_options(run_id: int, uid: str):
+        """As sugestões para trocar uma carta da pipeline, a mais provável primeiro, cada uma com o porquê."""
+        scan = load_scan(editable_run(run_id))
+        c = next((x for x in scan["cards"] if card_uid(x) == uid), None)
+        if c is None:
+            raise HTTPException(404, "Carta não encontrada nesta pipeline.")
+        return [{"id": row["id"], "why": why, **card_json(row)} for row, why in col_mod.card_options(con(), scan, c)]
 
     @app.post("/api/runs/{run_id}/cards/{uid}/restore")
     def restore(run_id: int, uid: str):
