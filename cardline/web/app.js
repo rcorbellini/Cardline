@@ -542,14 +542,24 @@ function cardSearch(box, game, onPick) {  // a busca no catálogo do jogo; cada 
   list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) onPick(found[+b.dataset.pick]); };
   input.focus();
 }
+// o formulário como os do iPhone: um grupo de linhas, o rótulo à esquerda e o controle à direita (a chave só aqui)
+const formSwitch = (id, label, on, disabled = false) => setRow(`<label for="${id}">${label}</label>`,
+  `<input type="checkbox" role="switch" class="switch" id="${id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}>`);
+const qtyStepper = (id, v = 1) => `<span class="stepper qtystep"><button type="button" class="iconbtn small" data-step="-1" aria-label="Uma a menos">−</button>
+  <input type="number" id="${id}" min="1" max="99" value="${v}" inputmode="numeric" aria-label="Quantidade"><button type="button" class="iconbtn small" data-step="1" aria-label="Uma a mais">+</button></span>`;
+document.addEventListener('click', ev => {  // o − e o + da quantidade
+  const b = ev.target.closest('.qtystep [data-step]');
+  if (!b) return;
+  const input = b.parentElement.querySelector('input');
+  input.value = Math.min(+input.max || 99, Math.max(+input.min || 1, (parseInt(input.value, 10) || 1) + +b.dataset.step));
+});
 function finishFields(game, c, foil, lang, qty) {  // acabamento, idioma (e a quantidade, ao adicionar) de uma cópia
   const g = G(game), fixed = g.foil_only.includes(c.rarity);
-  const fields = [g.langs.includes('pt') ? `<label class="field">Idioma<select id="copy-lang"><option value="en">Inglês</option>
-      <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select></label>` : '',
-    qty ? '<label class="field">Quantidade<input type="number" id="add-qty" min="1" max="99" value="1" inputmode="numeric"></label>' : ''].join('');
-  return `<div class="copyopts"><label class="bubble"><input type="checkbox" id="copy-foil" ${foil || fixed ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(g.foil_label)}</span></label>
-    ${fixed ? `<p class="muted">${esc(rar(c.rarity, game).label)} é sempre ${esc(g.foil_label.toLowerCase())}.</p>` : ''}
-    ${fields ? `<div class="copyfields">${fields}</div>` : ''}</div>`;
+  return `<div class="kv formrows">${formSwitch('copy-foil', esc(g.foil_label), foil || fixed, fixed)}
+    ${g.langs.includes('pt') ? setRow('<label for="copy-lang">Idioma</label>', `<select id="copy-lang"><option value="en">Inglês</option>
+      <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select>`) : ''}
+    ${qty ? setRow('<label for="add-qty">Quantidade</label>', qtyStepper('add-qty')) : ''}</div>
+    ${fixed ? `<p class="muted">${esc(rar(c.rarity, game).label)} é sempre ${esc(g.foil_label.toLowerCase())}.</p>` : ''}`;
 }
 const copyPreview = (c, lang, extra = '') => `<div class="editpreview pick">${img(c, false, lang)}<div><b>${esc(cardName(c, lang))}</b>${lang === 'pt' ? ` ${LANG_PT}` : ''}
   <div class="muted">${esc(c.version || '')}</div><div class="muted">${esc(rar(c.rarity, c.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div>${extra}</div></div>`;
@@ -564,6 +574,7 @@ function addCards() {
       <div id="add-search"></div>
       <div id="add-chosen" class="addchosen" hidden></div>
       <p class="error" id="add-error" hidden></p>
+      <div class="actions"><button class="btn" id="add-save" disabled>Adicionar à coleção</button></div>
     </form>`;
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
@@ -573,9 +584,13 @@ function addCards() {
     $('#add-search').hidden = $('#add-video').hidden = true;
     $('#add-chosen').hidden = false;
     $('#add-chosen').innerHTML = `${copyPreview(c, null, '<button class="linkbtn" type="button" id="add-other">Escolher outra</button>')}
-      ${finishFields(game, c, false, null, true)}
-      <div class="actions addactions"><button class="btn" id="add-save">Adicionar à coleção</button></div>`;
-    $('#add-other').onclick = () => { $('#add-search').hidden = $('#add-video').hidden = false; $('#add-chosen').hidden = true; $('#add-search input').focus(); };
+      ${finishFields(game, c, false, null, true)}`;
+    $('#add-save').disabled = false;
+    $('#add-other').onclick = () => {
+      chosen = null;
+      $('#add-save').disabled = true;
+      $('#add-search').hidden = $('#add-video').hidden = false; $('#add-chosen').hidden = true; $('#add-search input').focus();
+    };
   };
   cardSearch($('#add-search'), game, pick);
   $('#add-form').onsubmit = async ev => {
@@ -602,8 +617,8 @@ function editCopy(e, x) {
         <details class="swapcard"${card.id !== e.card ? ' open' : ''}><summary>${card.id !== e.card ? 'Carta trocada' : 'É outra carta? Trocar'}</summary><div id="copy-search"></div></details>
         ${finishFields(game, card, e.foil, e.lang)}
         <p class="muted">${x.run ? 'Muda só a coleção: a pipeline e o vídeo continuam como foram identificados (para corrigir o vídeo, edite a carta na pipeline). ' : ''}O preço de quando a cópia entrou passa a ser o da carta e do acabamento certos naquele dia.</p>
-        <div class="actions"><button class="btn" id="copy-save">Salvar</button>
-          <button class="btn ghost" type="button" id="copy-back">Voltar</button></div>
+        <div class="actions"><button class="btn ghost" type="button" id="copy-back">Voltar</button>
+          <button class="btn" id="copy-save">Salvar</button></div>
         <p class="error" id="copy-error" hidden></p>
       </form>`;
     $('#dlg').className = 'dlg narrow';
@@ -1020,8 +1035,7 @@ function editPack(uid) {
       </div>
       <p class="muted">Vazio usa o preço de mercado do TCGplayer. Um valor informado fica fixo para este booster: vale no
         vídeo, nos lacrados e no valor de hoje. As mudanças valem ao reprocessar.</p>
-      <div class="actions"><button class="btn" id="edit-save">Salvar</button>
-        <button class="btn ghost" type="button" data-close>Cancelar</button></div>
+      <div class="actions"><button class="btn" id="edit-save">Salvar</button></div>
       <p class="error" id="edit-error" hidden></p>
     </form>`;
   const curSel = $('#edit-pack-cur'), input = $('#edit-pack-value');
@@ -1336,12 +1350,11 @@ function editCard(uid) {
         <div><b>${esc(cardName(c, x.lang))}</b>${x.lang === 'pt' ? ` ${LANG_PT}` : ''}<div class="muted">${esc(c.version || '')}</div>
           <div class="muted">${esc(rar(c.rarity, r.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div></div>
       </div>
-      <label class="bubble"><input type="checkbox" id="edit-foil" ${x.foil ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(fl)}</span></label>
+      <div class="kv formrows">${formSwitch('edit-foil', esc(fl), x.foil, fixed)}</div>
       <p class="muted">${fixed ? `${esc(rar(c.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
         : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}. O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para o acabamento escolhido quando você reprocessar.`
         : 'Um booster tem uma foil: marcar esta carta tira a marcação automática de outra do mesmo booster. O preço da abertura é recalculado para o acabamento escolhido quando você reprocessar.'}</p>
-      <div class="actions"><button class="btn" id="edit-save" ${fixed ? 'disabled' : ''}>Salvar</button>
-        <button class="btn ghost" type="button" data-close>Cancelar</button></div>
+      <div class="actions"><button class="btn" id="edit-save" ${fixed ? 'disabled' : ''}>Salvar</button></div>
       <p class="error" id="edit-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
@@ -1522,8 +1535,8 @@ function editColors(r) {
       quando a pipeline for reprocessada.</p>
     <div class="colorsui" id="colors-edit"></div>
     <p class="error" id="colors-error" hidden></p>
-    <div class="actions"><button class="btn">Salvar</button>
-      <button type="button" class="btn ghost" id="colors-reset">Voltar às padrão</button></div>
+    <div class="actions"><button type="button" class="btn ghost" id="colors-reset">Voltar às padrão</button>
+      <button class="btn">Salvar</button></div>
   </form>`;
   setColors($('#colors-edit'), r.options?.colors);
   $('#colors-reset').onclick = () => setColors($('#colors-edit'), null);
@@ -1732,8 +1745,7 @@ async function showTerms() {
   catch { /* sem rede: fica o link */ }
   $('#dlgbody').innerHTML = `<div class="terms"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     ${article ? article.innerHTML : '<p>Não deu para carregar o termo agora.</p>'}
-    <div class="actions"><button class="btn ghost" type="button" data-close>Fechar</button>
-      <a class="btn ghost" href="/termos" target="_blank" rel="noopener">Abrir em outra aba</a></div></div>`;
+    <div class="actions"><a class="btn ghost" href="/termos" target="_blank" rel="noopener">Abrir em outra aba</a></div></div>`;
   $('#dlg').className = 'dlg termsbox';
   $('#dlg').showModal();
   $('#dlgbody').scrollTop = 0;
@@ -2239,7 +2251,7 @@ function lotForm(x) {  // uma compra nova (sem x) ou a edição de uma
       <label>Pago por unidade<span class="inline"><input type="text" id="lot-paid" inputmode="decimal" placeholder="opcional" value="${x?.paid != null ? nf.format(x.paid) : ''}">
         <select id="lot-cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD" ${cur === 'USD' ? 'selected' : ''}>US$</option></select></span></label>
     </div>
-    <div class="actions"><button class="btn">${x ? 'Salvar' : 'Adicionar compra'}</button><button class="btn ghost" type="button" data-lot-cancel>Cancelar</button></div>
+    <div class="actions"><button class="btn ghost" type="button" data-lot-cancel>Cancelar</button><button class="btn">${x ? 'Salvar' : 'Adicionar compra'}</button></div>
   </form>`;
 }
 function openSealed(key, keep = false) {
@@ -3136,11 +3148,11 @@ function newPartnerRun(source) {
       <h2>Nova pipeline com o vídeo #${source}</h2>
       <p class="muted">O vídeo original, sem overlay nem narração, roda de novo na conta escolhida, com o logo, a narração e
         as redes dela. As cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia.</p>
-      <div class="fields"><label>Conta<select id="prun-user">${S.admin.users.map(u => `<option value="${u.id}"${u.plan === 'admin' ? ' selected' : ''}>${
-        esc(u.name || u.email)}${u.plan === 'admin' ? ' (você)' : ''}</option>`).join('')}</select></label></div>
-      <label class="bubble"><input type="checkbox" id="prun-narration" ${nm.unavailable ? 'disabled' : 'checked'}><span>Narrar o vídeo</span></label>
+      <div class="kv formrows">${setRow('<label for="prun-user">Conta</label>', `<select id="prun-user">${S.admin.users.map(u => `<option value="${u.id}"${u.plan === 'admin' ? ' selected' : ''}>${
+        esc(u.name || u.email)}${u.plan === 'admin' ? ' (você)' : ''}</option>`).join('')}</select>`)}
+        ${formSwitch('prun-narration', 'Narrar o vídeo', !nm.unavailable, !!nm.unavailable)}</div>
       ${nm.unavailable ? `<p class="muted small">Narração indisponível: ${esc(nm.unavailable)}</p>` : ''}
-      <div class="actions"><button class="btn" id="prun-save">Criar pipeline</button><button class="btn ghost" type="button" data-close>Cancelar</button></div>
+      <div class="actions"><button class="btn" id="prun-save">Criar pipeline</button></div>
       <p class="error" id="prun-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
@@ -3560,10 +3572,10 @@ async function editPhoto(file) {
     <div class="cropper"><canvas id="crop" width="640" height="640" aria-label="Enquadrar a foto"></canvas></div>
     <label class="zoomrow"><span aria-hidden="true">−</span><input type="range" id="crop-zoom" min="1" max="5" step="0.01" value="1"
       aria-label="Zoom"><span aria-hidden="true">+</span></label>
+    <p class="center"><button type="button" class="linkbtn" id="photo-other">Escolher outra foto</button></p>
     <p class="error" id="photo-error" hidden></p>
-    <div class="actions"><button type="button" class="btn" id="photo-save">Salvar a foto</button>
-      <button type="button" class="btn ghost" id="photo-other">Escolher outra</button>
-      <button type="button" class="btn ghost" id="photo-back">Voltar</button></div>
+    <div class="actions"><button type="button" class="btn ghost" id="photo-back">Voltar</button>
+      <button type="button" class="btn" id="photo-save">Salvar a foto</button></div>
     <input type="file" id="photo-file2" accept="image/*" hidden></div>`;
   const cv = $('#crop'), ctx = cv.getContext('2d'), N = cv.width;
   const iw = img.width, ih = img.height, cover = N / Math.min(iw, ih);  // zoom 1: a imagem cobre o quadrado inteiro
@@ -3636,8 +3648,8 @@ function confirmDeleteAccount() {
     <label class="confirmfield">Para confirmar, digite o endereço do seu perfil: <b>@${esc(u.handle)}</b>
       <input id="delete-confirm" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="@${esc(u.handle)}"></label>
     <p class="error" id="delete-error" hidden></p>
-    <div class="actions"><button class="btn danger" id="delete-go" disabled>Excluir para sempre</button>
-      <button type="button" class="btn ghost" id="delete-back">Voltar</button></div>
+    <div class="actions"><button type="button" class="btn ghost" id="delete-back">Voltar</button>
+      <button class="btn danger" id="delete-go" disabled>Excluir para sempre</button></div>
   </form>`;
   const typed = () => $('#delete-confirm').value.trim().toLowerCase().replace(/^@/, '');
   $('#delete-confirm').oninput = () => { $('#delete-go').disabled = typed() !== u.handle.toLowerCase(); };
@@ -3984,10 +3996,10 @@ function listForm(l) {
       <label class="field">Nome<input id="list-name" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Todas as épicas, Deck do Jafar"></label>
       ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
       ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
-      <label class="bubble" id="list-foil-row"><input type="checkbox" id="list-foil" ${l?.foil_only ? 'checked' : ''}><span>Só cópias ${esc(G().foil_label.toLowerCase())} completam</span></label>
+      <div class="kv formrows" id="list-foil-row">${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only)}</div>
       <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
-      <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button>
-        ${l ? '<span class="spacer"></span><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button>' : ''}</div>
+      <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button></div>
+      ${l ? '<p class="center"><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button></p>' : ''}
       <p class="error" id="list-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
@@ -4274,8 +4286,8 @@ function renderTrade() {
     <section class="panel tradeagree">
       <ol class="steps">${steps.join('')}</ol>
       <p class="tradestate">${tradeState(t)}</p>
-      ${open ? `<div class="actions"><button class="btn" data-trade-agree ${t.agreed.me ? 'disabled' : ''}>${t.agreed.me ? 'Você aceitou' : 'Aceitar a troca'}</button>
-        <button class="btn danger" data-trade-end>Encerrar negociação</button></div>
+      ${open ? `<div class="actions"><button class="btn danger" data-trade-end>Encerrar negociação</button>
+        <button class="btn" data-trade-agree ${t.agreed.me ? 'disabled' : ''}>${t.agreed.me ? 'Você aceitou' : 'Aceitar a troca'}</button></div>
       <p class="muted small">Os valores são o preço de mercado de hoje. A troca só sai quando os dois aceitam, e qualquer mudança nas cartas pede o aceite de novo. Com os dois aceites,
         as cartas mudam de coleção no cardline; a entrega das cartas é entre vocês.</p>` : ''}
       <p class="error" id="trade-error" hidden></p>
