@@ -791,8 +791,9 @@ def narrate(settings: Settings, run, folder: Path, progress) -> str:
     from .overlay import timing
 
     scan_video = load_scan(folder).get("video")
-    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end,
-                settings.root / scan_video if scan_video else None, timing(folder / "overlay.mp4"))
+    meta = timing(folder / "overlay.mp4")
+    source = settings.root / scan_video if scan_video and not meta.get("mute") else None  # sem o som original
+    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta)
     who = ("roteiro editado" if script["source"] == "editado"
            else f"roteiro com piadas do {script['writer']}" if script.get("writer") else "roteiro automático")
     late = max((start - line["t"] for line, (start, _) in zip(lines, segments)), default=0.0)

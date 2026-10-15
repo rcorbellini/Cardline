@@ -1013,10 +1013,11 @@ def chase_cards(settings: Settings, con, codes: list[str], n: int = 3) -> list[d
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
-    colors: dict | None = None, top_cards: bool = False,
+    colors: dict | None = None, top_cards: bool = False, mute: bool = False,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
-    `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais)."""
+    `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com `mute`,
+    o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta)."""
     sealed = scan.get("kind") == "lacrados"
     if not (scan["packs"] if sealed else scan["cards"]):
         raise RuntimeError("Nenhum booster identificado; nada para sobrepor." if sealed
@@ -1111,7 +1112,8 @@ def render(
                "celebration_volume": settings.celebration_volume}
     track = out.with_name(out.stem + ".som.wav")
     try:
-        audio.write_wav(track, audio.soundtrack(video if info.has_audio else None, intro, written / FPS, effects))
+        original = video if info.has_audio and not mute else None
+        audio.write_wav(track, audio.soundtrack(original, intro, written / FPS, effects))
         mixed = out.with_suffix(".part.mp4")
         subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(tmp), "-i", str(track), "-map", "0:v", "-map", "1:a",
                         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(mixed)],
@@ -1127,6 +1129,8 @@ def render(
     timing = {"intro": intro, "summary": round(summary_at, 3),
               "end": round(summary_at + int(settings.outro_seconds * FPS) / FPS, 3), **effects,
               "chase": [{"card_id": c["card_id"], "price_usd": c["price_usd"], "foil": c["foil"]} for c in chase]}
+    if mute:
+        timing["mute"] = True  # a narração lê daqui: sem o som original, ela também não o mistura
     out.with_suffix(".json").write_text(json.dumps(timing))
     return out
 

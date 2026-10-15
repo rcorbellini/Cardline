@@ -167,13 +167,14 @@ def create_run(
     partner_video: bool = False,
     colors: dict | None = None,
     top_cards: bool = False,
+    mute: bool = False,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
     do vídeo por perfis parceiros do cardline (fixo: não muda depois). `partner_video`: o vídeo é de outra conta (liberado
     para os parceiros): as cartas não entram na coleção de quem roda. `colors`: as cores do overlay (as de
     `overlay.parse_colors`; vazio = as padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
-    booster (só na abertura)."""
+    booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -210,6 +211,8 @@ def create_run(
         options["colors"] = colors  # fundo dos painéis, destaque e texto do overlay
     if overlay and top_cards and kind == "abertura":
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
+    if overlay and mute:
+        options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
     if partners:
         from .plans import terms_version
 
@@ -454,7 +457,7 @@ def _overlay(ctx: RunContext) -> str:
     owner = dataclasses.replace(ctx.settings, account=run["user_id"])  # o logo é o do dono da pipeline
     out = render(ctx.settings, load_scan(ctx.dir), ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
-                 bool(ctx.options.get("top_cards")))
+                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")))
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
     if ctx.options.get("top_cards"):

@@ -146,3 +146,15 @@ def test_a_sealed_photo_sends_other_products_to_check_and_skips_the_boosters(tmp
     box = [[300 / 800, 0.5], [552 / 800, 0.5], [552 / 800, 0.932], [300 / 800, 0.932]]
     assert packs.photo_products(ref, refs, table, boosters=[{"quad": box}]) == []
     assert packs.photo_products(ref, refs, np.full((600, 400, 3), 150, np.uint8), boosters=[]) == []
+
+
+def test_the_choice_of_leaving_the_sound_out_is_remembered(client, tmp_path):
+    import subprocess
+
+    from cardline.video import ffmpeg_exe
+    video = tmp_path / "abertura.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=1",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    r = client.post("/api/runs?filename=abertura.mp4&kind=abertura&partners=true&mute=true", content=video.read_bytes())
+    assert r.status_code == 201 and r.json()["prefs"]["mute"] is True
+    assert client.get(f"/api/runs/{r.json()['id']}").json()["options"]["mute"] is True

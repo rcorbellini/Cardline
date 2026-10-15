@@ -931,6 +931,10 @@ function renderRun() {
   const topControl = r.kind !== 'abertura' || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cartas mais valiosas na capa</span>
     <div class="seg" role="group" aria-label="Cartas mais valiosas na capa">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
       `<button data-action="video-topcards" data-on="${on}" aria-pressed="${on === topOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
+  const muteOn = !!r.options?.mute;
+  const muteControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Som original do vídeo</span>
+    <div class="seg" role="group" aria-label="Som original do vídeo">${[[false, 'Com'], [true, 'Sem']].map(([on, label]) =>
+      `<button data-action="video-mute" data-on="${on}" aria-pressed="${on === muteOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
@@ -938,7 +942,7 @@ function renderRun() {
   const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
-  patch($('#r-video'), curControl + logoControl + colorsControl + topControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  patch($('#r-video'), curControl + logoControl + colorsControl + topControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
@@ -1451,6 +1455,10 @@ $('#view-run').addEventListener('click', async ev => {
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ currency: target.dataset.cur }, 'PATCH'));
     }
+    if (action === 'video-mute') {  // vale ao reprocessar (o vídeo é refeito a partir do overlay)
+      if (target.getAttribute('aria-pressed') === 'true') return;
+      await api(`/api/runs/${id}`, json({ mute: target.dataset.on === 'true' }, 'PATCH'));
+    }
     if (action === 'video-topcards') {  // vale ao reprocessar
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ top_cards: target.dataset.on === 'true' }, 'PATCH'));
@@ -1810,6 +1818,7 @@ function prepareNew() {
   const last = S.me?.prefs || {};
   setNewCurrency(last.currency || S.meta.currency);
   $('#opt-overlay').checked = last.overlay ?? true;
+  $('#opt-mute').checked = !!last.mute;
   $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
   const nm = S.meta.narration;
   $('#opt-narration').checked = !nm.unavailable && !!last.narration;
@@ -1830,6 +1839,8 @@ function syncNarrationOption() {  // a narração, o logo e as cores são do ví
   $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked || photoPicked();
   $('#opt-topcards').disabled = !$('#opt-overlay').checked;
   if ($('#opt-topcards').disabled) $('#opt-topcards').checked = false;
+  $('#opt-mute').disabled = !$('#opt-overlay').checked;  // sem vídeo com overlay, não há som para tirar
+  if ($('#opt-mute').disabled) $('#opt-mute').checked = false;
   syncLogoOption();
 }
 $('#colors-default').onclick = () => setColors($('#colors-ui'), null);
@@ -2056,6 +2067,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('paid_currency', newCurrency);
     params.set('overlay', $('#opt-overlay').checked && !photoPicked());
     params.set('narration', $('#opt-narration').checked && !photoPicked());
+    params.set('mute', $('#opt-mute').checked && !photoPicked());
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);
     params.set('logo', $('#opt-logo').checked ? newLogo?.logo || S.meta.logo?.default || '' : '');

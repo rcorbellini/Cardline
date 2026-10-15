@@ -307,3 +307,24 @@ def test_api_swaps_a_card_for_a_suggested_one(settings, run):
         assert not load_scan(folder)["cards"][0]["foil"]
         assert client.patch(f"/api/runs/{run}/cards/01", json={"card": "crd_nao_existe"}).status_code == 404
         assert client.get(f"/api/runs/{run}/cards/99/options").status_code == 404
+
+
+def test_the_original_sound_can_be_left_out_and_changed_later(settings, tmp_path):
+    video = tmp_path / "mudo.mp4"
+    video.write_bytes(b"mudo")
+    run_id = pipeline.create_run(settings, video, mute=True)
+    assert json.loads(db.connect(settings.db_path).execute("SELECT options FROM runs WHERE id = ?",
+                                                          (run_id,)).fetchone()[0])["mute"] is True
+    other = tmp_path / "sem-overlay.mp4"
+    other.write_bytes(b"sem overlay")
+    no_video = pipeline.create_run(settings, other, mute=True, overlay=False)  # sem vídeo, nada a tirar
+    assert "mute" not in json.loads(db.connect(settings.db_path).execute("SELECT options FROM runs WHERE id = ?",
+                                                                        (no_video,)).fetchone()[0])
+    con = db.connect(settings.db_path)
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+    with TestClient(create_app(settings)) as client:
+        assert client.patch(f"/api/runs/{run_id}", json={"mute": False}).status_code == 200
+        detail = client.get(f"/api/runs/{run_id}").json()
+        assert "mute" not in detail["options"] and detail["status"] == "stale" and detail["resume_from"] == "overlay"

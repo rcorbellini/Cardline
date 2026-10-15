@@ -90,6 +90,29 @@ def test_render_puts_the_cover_before_the_video_and_delays_the_sound(tmp_path):
     assert rms(1.3, 2.7) > 0.05  # o som original começa junto com o vídeo
 
 
+def test_without_the_original_sound_only_the_effects_play(tmp_path):
+    # sem o "ka-ching" (volume 0) e sem aplausos, o vídeo sem o som original fica mudo; a narração lê o "mute"
+    settings = Settings(root=tmp_path, output_short_side=360, intro_seconds=1.0, outro_seconds=1.0, card_sound_volume=0)
+    source = tmp_path / "abertura.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=30:duration=2",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(source)], check=True)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "The First Chapter", "released_at": "2023-08-18"})
+    con.commit()
+    scan = {"video": "abertura.mp4", "cards": [card(0.5, "Mickey")]}
+    level = {}
+    for mute in (False, True):
+        out = tmp_path / f"overlay-{mute}.mp4"
+        render(settings, scan, out, Money("BRL", 5.0), lambda *a: None, mute=mute)
+        pcm = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", str(out), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le",
+                              "-"], capture_output=True, check=True).stdout
+        audio = np.frombuffer(pcm, np.float32)[int(1.3 * 16000):int(2.7 * 16000)]
+        level[mute] = float(np.sqrt(np.mean(audio ** 2)))
+        assert timing(out).get("mute", False) is mute  # sem a chave, o .json fica como era
+    assert level[False] > 0.05 and level[True] < 0.005
+
+
 def test_narration_counts_the_cover_and_edited_scripts_follow_it(tmp_path):
     save_scan(tmp_path, {"video": "v.mp4", "cards": [card(1.1, "Mickey"), card(3.4, "Stitch", "Rare")]})
     (tmp_path / "overlay.json").write_text(json.dumps({"intro": 3.0, "summary": 29.1, "end": 33.1}))
