@@ -542,26 +542,27 @@ function cardSearch(box, game, onPick) {  // a busca no catálogo do jogo; cada 
   list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) onPick(found[+b.dataset.pick]); };
   input.focus();
 }
-function finishFields(game, c, foil, lang) {  // acabamento e idioma de uma cópia
+function finishFields(game, c, foil, lang, qty) {  // acabamento, idioma (e a quantidade, ao adicionar) de uma cópia
   const g = G(game), fixed = g.foil_only.includes(c.rarity);
-  return `<label class="toggle"><input type="checkbox" id="copy-foil" ${foil || fixed ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(g.foil_label)}</span></label>
+  const fields = [g.langs.includes('pt') ? `<label class="field">Idioma<select id="copy-lang"><option value="en">Inglês</option>
+      <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select></label>` : '',
+    qty ? '<label class="field">Quantidade<input type="number" id="add-qty" min="1" max="99" value="1" inputmode="numeric"></label>' : ''].join('');
+  return `<div class="copyopts"><label class="bubble"><input type="checkbox" id="copy-foil" ${foil || fixed ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(g.foil_label)}</span></label>
     ${fixed ? `<p class="muted">${esc(rar(c.rarity, game).label)} é sempre ${esc(g.foil_label.toLowerCase())}.</p>` : ''}
-    ${g.langs.includes('pt') ? `<label class="field">Idioma da cópia<select id="copy-lang"><option value="en">Inglês</option>
-      <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select></label>` : ''}`;
+    ${fields ? `<div class="copyfields">${fields}</div>` : ''}</div>`;
 }
-const copyPreview = (c, lang) => `<div class="editpreview pick">${img(c, false, lang)}<div><b>${esc(cardName(c, lang))}</b>${lang === 'pt' ? ` ${LANG_PT}` : ''}
-  <div class="muted">${esc(c.version || '')}</div><div class="muted">${esc(rar(c.rarity, c.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div></div></div>`;
+const copyPreview = (c, lang, extra = '') => `<div class="editpreview pick">${img(c, false, lang)}<div><b>${esc(cardName(c, lang))}</b>${lang === 'pt' ? ` ${LANG_PT}` : ''}
+  <div class="muted">${esc(c.version || '')}</div><div class="muted">${esc(rar(c.rarity, c.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div>${extra}</div></div>`;
 function addCards() {
   const game = S.game;
   $('#dlgbody').innerHTML = `<form class="editcard" id="add-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Adicionar carta</h2>
-      <p class="muted">Uma carta que veio de fora de um vídeo (compra avulsa, troca…). Ela entra com o preço de mercado de hoje.</p>
-      <p class="addvideo">Quer usar um vídeo para adicionar várias de uma vez? <a href="#/nova?jogo=${game}&tipo=cadastro"
+      <p class="addvideo" id="add-video">Quer usar um vídeo para adicionar várias de uma vez? <a href="#/nova?jogo=${game}&tipo=cadastro"
         data-close>Tente pela pipeline de cadastro</a>: filme as cartas, uma por vez ou as páginas de um fichário, e o
         cardline reconhece e registra todas.</p>
       <div id="add-search"></div>
-      <div id="add-chosen" hidden></div>
+      <div id="add-chosen" class="addchosen" hidden></div>
       <p class="error" id="add-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
@@ -569,13 +570,12 @@ function addCards() {
   let chosen = null;
   const pick = c => {
     chosen = c;
-    $('#add-search').hidden = true;
+    $('#add-search').hidden = $('#add-video').hidden = true;
     $('#add-chosen').hidden = false;
-    $('#add-chosen').innerHTML = `${copyPreview(c)}${finishFields(game, c, false, null)}
-      <label class="field">Quantidade<input type="number" id="add-qty" min="1" max="99" value="1" inputmode="numeric"></label>
-      <div class="actions"><button class="btn" id="add-save">Adicionar à coleção</button>
-        <button class="btn ghost" type="button" id="add-other">Escolher outra</button></div>`;
-    $('#add-other').onclick = () => { $('#add-search').hidden = false; $('#add-chosen').hidden = true; $('#add-search input').focus(); };
+    $('#add-chosen').innerHTML = `${copyPreview(c, null, '<button class="linkbtn" type="button" id="add-other">Escolher outra</button>')}
+      ${finishFields(game, c, false, null, true)}
+      <div class="actions addactions"><button class="btn" id="add-save">Adicionar à coleção</button></div>`;
+    $('#add-other').onclick = () => { $('#add-search').hidden = $('#add-video').hidden = false; $('#add-chosen').hidden = true; $('#add-search input').focus(); };
   };
   cardSearch($('#add-search'), game, pick);
   $('#add-form').onsubmit = async ev => {
@@ -1336,7 +1336,7 @@ function editCard(uid) {
         <div><b>${esc(cardName(c, x.lang))}</b>${x.lang === 'pt' ? ` ${LANG_PT}` : ''}<div class="muted">${esc(c.version || '')}</div>
           <div class="muted">${esc(rar(c.rarity, r.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div></div>
       </div>
-      <label class="toggle"><input type="checkbox" id="edit-foil" ${x.foil ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(fl)}</span></label>
+      <label class="bubble"><input type="checkbox" id="edit-foil" ${x.foil ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span>${esc(fl)}</span></label>
       <p class="muted">${fixed ? `${esc(rar(c.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
         : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}. O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para o acabamento escolhido quando você reprocessar.`
         : 'Um booster tem uma foil: marcar esta carta tira a marcação automática de outra do mesmo booster. O preço da abertura é recalculado para o acabamento escolhido quando você reprocessar.'}</p>
@@ -3138,7 +3138,7 @@ function newPartnerRun(source) {
         as redes dela. As cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia.</p>
       <div class="fields"><label>Conta<select id="prun-user">${S.admin.users.map(u => `<option value="${u.id}"${u.plan === 'admin' ? ' selected' : ''}>${
         esc(u.name || u.email)}${u.plan === 'admin' ? ' (você)' : ''}</option>`).join('')}</select></label></div>
-      <label class="toggle"><input type="checkbox" id="prun-narration" ${nm.unavailable ? 'disabled' : 'checked'}><span>Narrar o vídeo</span></label>
+      <label class="bubble"><input type="checkbox" id="prun-narration" ${nm.unavailable ? 'disabled' : 'checked'}><span>Narrar o vídeo</span></label>
       ${nm.unavailable ? `<p class="muted small">Narração indisponível: ${esc(nm.unavailable)}</p>` : ''}
       <div class="actions"><button class="btn" id="prun-save">Criar pipeline</button><button class="btn ghost" type="button" data-close>Cancelar</button></div>
       <p class="error" id="prun-error" hidden></p>
@@ -3984,7 +3984,7 @@ function listForm(l) {
       <label class="field">Nome<input id="list-name" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Todas as épicas, Deck do Jafar"></label>
       ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
       ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
-      <label class="toggle" id="list-foil-row"><input type="checkbox" id="list-foil" ${l?.foil_only ? 'checked' : ''}><span>Só cópias ${esc(G().foil_label.toLowerCase())} completam</span></label>
+      <label class="bubble" id="list-foil-row"><input type="checkbox" id="list-foil" ${l?.foil_only ? 'checked' : ''}><span>Só cópias ${esc(G().foil_label.toLowerCase())} completam</span></label>
       <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
       <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button>
         ${l ? '<span class="spacer"></span><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button>' : ''}</div>

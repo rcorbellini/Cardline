@@ -258,7 +258,10 @@ input, select {
   display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
-.cpslot[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+.cpslot[aria-checked="true"] {  /* a cor que se edita: a lente da opção marcada, sem a cor do destaque */
+  border-color: transparent; background: var(--lens), color-mix(in srgb, var(--text) 9%, transparent);
+  box-shadow: var(--lens-rim), 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, transparent);
+}
 .cpslot i { flex: none; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(127 127 127 / .45); }
 .cpslot span { display: grid; min-width: 0; line-height: 1.2; }
 .cpslot b { font-size: 13px; }
@@ -579,16 +582,23 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 .switchrow b { font-size: 14px; font-weight: 600; }
 .switchrow small { color: var(--muted); font-size: 12.5px; }
 .switchrow:has(.switch:disabled) b { color: var(--muted); }
+/* a chave: só nas linhas de lista (Ajustes, opções da pipeline, listas no detalhe da carta); fora delas vai a bolha.
+   O pino é uma pílula clara que estica no toque, como a do iOS 26, e o trilho desligado é um poço raso */
 .switch {
   appearance: none; -webkit-appearance: none; margin: 0; flex: none; position: relative; cursor: pointer;
-  width: 42px; height: 24px; border-radius: 999px; background: var(--line); transition: background .15s;
+  width: 42px; height: 24px; border-radius: 999px; transition: background .25s ease, box-shadow .25s ease;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 12%, transparent), inset 0 1px 2px rgb(0 0 0 / .12);
 }
 .switch::before {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s;
+  content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 20px; border-radius: 999px;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3), inset 0 0 0 .5px rgb(0 0 0 / .06);
+  transition: transform .3s cubic-bezier(.3, 1.3, .5, 1), width .2s ease;
 }
-.switch:checked { background: var(--on); }  /* o verde da chave do iPhone: ligada é estado, não ação */
-.switch:checked::before { transform: translateX(18px); }
+.switch:checked { background: var(--on); box-shadow: none; }  /* o verde da chave do iPhone: ligada é estado, não ação */
+.switch:checked::before { transform: translateX(12px); }
+.switch:active::before { width: 30px; }
+.switch:checked:active::before { transform: translateX(8px); }
 .switch:disabled { opacity: .45; cursor: not-allowed; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none; } }
@@ -611,20 +621,38 @@ dialog.dlg.narrow { width: min(460px, calc(100vw - 32px)); }
 .editcard p { margin: 0; font-size: 13px; }
 .editpreview { display: grid; grid-template-columns: 64px 64px minmax(0, 1fr); gap: 10px; align-items: center; }
 .editpreview img { width: 64px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 6px; display: block; }
-.toggle { display: inline-flex; align-items: center; gap: 12px; font-weight: 650; cursor: pointer; width: max-content; }
-.toggle input {
-  appearance: none; -webkit-appearance: none; margin: 0; width: 46px; height: 28px; border-radius: 999px;
-  background: var(--line); position: relative; cursor: pointer; transition: background .15s;
+/* a bolha: o sim/não solto num formulário (Reverse holo, Narrar o vídeo). A chave (.switch) fica só nas linhas de
+   lista, como pede a Apple. Desligada, um poço raso com o círculo vazio; ligada, a lente neutra da opção marcada com o
+   ✓. Sem a cor do destaque e sem o verde: estado não é ação, e o formulário não compete com o botão principal */
+.bubble {
+  display: inline-flex; align-items: center; gap: 8px; justify-self: start; width: max-content; max-width: 100%;
+  min-height: 34px; padding: 4px 14px 4px 8px; border-radius: 999px; cursor: pointer; position: relative;
+  font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--muted); -webkit-user-select: none; user-select: none;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 16%, transparent);
+  transition: background .25s ease, color .25s ease, box-shadow .25s ease, transform .15s ease;
 }
-.toggle input::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform .15s;
+.bubble[hidden] { display: none; }
+.bubble input, .kind input {
+  appearance: none; -webkit-appearance: none; margin: 0; flex: none; position: relative; width: 18px; height: 18px;
+  border-radius: 50%; cursor: inherit; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 32%, transparent);
+  transition: background .25s ease, box-shadow .25s ease;
 }
-.toggle input:checked { background: var(--accent); }
-.toggle input:checked::after { transform: translateX(18px); }
-.toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.toggle input:disabled { opacity: .5; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .toggle input, .toggle input::after { transition: none; } }
+.bubble input::after, .kind input::after {
+  content: ""; position: absolute; inset: 0; background: var(--bg); opacity: 0; transform: scale(.6);
+  transition: opacity .2s ease, transform .25s cubic-bezier(.3, 1.6, .5, 1);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.2 2.2 4.6-4.8' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.2 2.2 4.6-4.8' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+.bubble:has(input:checked) {
+  color: var(--text); background: var(--lens), color-mix(in srgb, var(--text) 9%, transparent);
+  box-shadow: var(--lens-rim), 0 4px 12px -6px rgb(0 0 0 / .35);
+}
+.bubble input:checked, .kind input:checked { background: var(--text); box-shadow: none; }
+.bubble input:checked::after, .kind input:checked::after { opacity: 1; transform: none; }
+.bubble:active { transform: scale(.96); }
+.bubble:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bubble:has(input:disabled) { opacity: .55; cursor: default; transform: none; }
+@media (prefers-reduced-motion: reduce) { .bubble, .bubble input, .bubble input::after, .kind input::after { transition: none; } }
 
 /* tipos de pipeline */
 .kindchip { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
@@ -643,10 +671,10 @@ dialog.dlg.narrow { width: min(460px, calc(100vw - 32px)); }
 .kinds { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .kinds legend { font-weight: 600; font-size: 14px; margin-bottom: 8px; padding: 0; }
 .kind { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--panel); }
-.kind input { margin-top: 3px; accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.kind input { margin-top: 2px; }  /* o círculo com o ✓ da bolha (.bubble input), sem a cor do destaque */
 .kind span { display: grid; gap: 4px; }
 .kind small { color: var(--muted); font-size: 13px; line-height: 1.35; }
-.kind:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.kind:has(input:checked) { border-color: transparent; background: color-mix(in srgb, var(--text) 8%, var(--panel)); }
 .kind:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* sets */
@@ -1179,7 +1207,15 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .notesempty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 18px 8px 8px; }
 .notesempty p { margin: 0; max-width: 34ch; }
 .signedin #currency, .signedin #theme { display: none !important; }
-.addvideo { font-size: 13px; background: var(--panel-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; }
+.addvideo { font-size: 13px; background: color-mix(in srgb, var(--text) 5%, transparent); border-radius: 14px; padding: 10px 12px; margin: 0; }
+.addvideo[hidden] { display: none; }
+/* adicionar e editar uma cópia: a carta com "Escolher outra" ao lado e as opções num grupo raso (nada de vidro sobre vidro) */
+.addchosen { display: grid; gap: 14px; }
+.addchosen[hidden] { display: none; }
+.editpreview .linkbtn { margin-top: 4px; font-size: 14px; }
+.copyopts { display: grid; gap: 12px; padding: 12px; border-radius: 18px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.copyfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .addactions .btn { flex: 1 1 auto; justify-content: center; } }
 @media (max-width: 560px) {  /* no celular, a marca, o "+ Nova", o sino e a foto cabem numa linha */
   .signedin .brand { flex-wrap: wrap; gap: 8px; }
   .signedin .brand > div:not(.seg) { min-width: 0; flex: 1 1 0; }
@@ -1277,7 +1313,6 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .editcard { grid-template-columns: minmax(0, 1fr); }
 .formgroup { display: grid; gap: 8px; }
 .formgroup[hidden] { display: none; }
-.editcard .toggle { width: auto; }
 .runsub .linkbtn { font-size: 14px; }
 .listrow .rtitle b { white-space: normal; overflow-wrap: anywhere; }
 /* a página da lista: a barra de filtros da coleção (gruda no topo ao rolar) e o catálogo na grade. Cada carta tem dois

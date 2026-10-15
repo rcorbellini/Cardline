@@ -48,7 +48,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 | `--bar` | as barras que ficam por cima da página (filtros grudados no topo, menu de baixo) |
 | `--s-now`, `--s-spent`, `--s-open`, `--s-sealed`, `--net-*` | as séries dos gráficos e as redes (veja "Cores dos gráficos") |
 | `--dot-ring` | o anel dos pontos dos gráficos |
-| `--on` | a chave ligada (`.switch`): o verde da chave do iPhone, nunca a cor do destaque |
+| `--on` | a chave ligada (`.switch`): o verde da chave do iPhone, nunca a cor do destaque. A bolha (`.bubble`) não usa |
 
 ## Componentes
 
@@ -58,6 +58,20 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - Num formulário dentro de um diálogo, os campos vão num grupo (`.lotform`). Rótulo em cima, texto curto
   ("Pago por unidade" com o placeholder "opcional").
 - No celular, os campos de uma linha empilham quando não cabem (`grid-template-columns: 1fr`).
+- **Sim/não: chave na linha de lista, bolha no formulário.** A Apple manda usar a chave "só numa linha de lista" e,
+  fora dela, um botão que liga e desliga ([HIG, Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles)).
+  - A **chave** (`.switch`) fica nas linhas: Ajustes, opções da nova pipeline e listas no detalhe da carta. Ligada é
+    o verde `--on`. O pino é uma pílula clara que estica no toque (como no iOS 26), e desligada é um poço raso.
+  - A **bolha** (`<label class="bubble"><input type="checkbox">…`) é o sim/não solto num formulário: o acabamento
+    (Reverse holo, Foil), "Narrar o vídeo" e "Só cópias foil completam". Desligada é um poço raso com o círculo vazio;
+    ligada, a lente neutra da opção marcada com o ✓. Sem a cor do destaque e sem o verde.
+  - A chave amarela (`.toggle`) saiu (14/10/2026): o dono achou chamativa demais, porque competia com o botão
+    principal do diálogo.
+- **Escolha marcada num formulário também é neutra:** o tipo da nova pipeline (`.kind`) e a cor do overlay que se
+  edita (`.cpslot`) usam a lente mais cheia com um contorno na cor do texto, e o círculo do tipo é o mesmo ✓ da bolha.
+- **Adicionar e editar uma cópia** (diálogo): a carta com "Escolher outra" (`.linkbtn`) ao lado e as opções num grupo
+  raso (`.copyopts`): a bolha do acabamento e, lado a lado, Idioma e Quantidade (empilham em 320 px). Sem frase de
+  explicação. A dica da pipeline de cadastro aparece só enquanto se procura a carta.
 
 ### Seletores, abas e o menu de baixo
 - A opção marcada é uma lente só (`.glider`, do `glide()`), que escorre de uma opção para a outra em 850 ms. Um
@@ -173,7 +187,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Formulário dentro do grupo** (`.kvform`): o campo e um `.btn.ghost small`. Abaixo de 140 px de campo, o botão
   desce.
 - **Booleano é chave, escolha é seletor.** As duas ficam à direita da linha, do mesmo jeito. A chave ligada é verde
-  (`--on`); o seletor marcado é a lente neutra.
+  (`--on`); o seletor marcado é a lente neutra. Fora de uma linha, o booleano é a bolha (veja "Campos e formulários").
 - **Sem a cor do destaque no menu:** links de valor são cinza, o selo da câmera é neutro e "Compartilhar" é
   `ghost`. Nenhuma ação ali é a principal da página.
 
