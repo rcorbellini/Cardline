@@ -1,6 +1,7 @@
 """Planos das contas: o administrador não tem limite; o grátis tem um limite por dia de cada tipo de pipeline e de
-atualizações (preços e números das redes) e até 3 listas de cartas; o premium tem as listas sem limite (o resto
-ainda vai ser definido: por enquanto, os limites do grátis).
+atualizações (preços e números das redes) e até 3 listas de cartas. O premium, por enquanto, não tem limite de
+pipelines, de atualizações nem de listas (as regras dele ainda vão ser definidas); como o grátis, ele não tem a
+conferência com IA, e a abertura dele precisa liberar o vídeo para os parceiros.
 
 O limite conta as pipelines que entraram na fila no dia (`runs.released_at`, data local do servidor). Passou do
 limite, a pipeline é criada do mesmo jeito, mas fica aguardando (status `held`): a pessoa coloca para rodar quando o
@@ -19,7 +20,7 @@ from . import auth
 from .config import Settings
 
 FREE = {"abertura": 2, "cadastro": 1, "lacrados": 1, "atualizacao": 2}  # por dia
-LIMITS = {"free": FREE, "premium": FREE}  # premium: a definir
+LIMITS = {"free": FREE, "premium": None}  # None: sem limite por dia (premium: por enquanto, até definir as regras)
 NAMES = {"admin": "Administrador", "free": "Grátis", "premium": "Premium"}
 WHAT = {  # (singular, plural) para as mensagens
     "abertura": ("abertura de booster", "aberturas de booster"),
@@ -45,7 +46,7 @@ def plan(con, settings: Settings, user: auth.User) -> str:
 
 
 def limits(con, settings: Settings, user: auth.User) -> dict | None:
-    """O limite por dia de cada coisa; None = sem limite (administrador)."""
+    """O limite por dia de cada coisa; None = sem limite (administrador e, por enquanto, Premium)."""
     p = plan(con, settings, user)
     return None if p == "admin" else LIMITS[p]
 
@@ -99,7 +100,8 @@ def quota(con, settings: Settings, user: auth.User) -> dict:
     tomorrow = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return {"plan": p, "name": NAMES[p], "limits": None if p == "admin" else LIMITS[p],
             "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds"),
-            "verify": p in VERIFY_PLANS, "lists": None if p == "admin" else LIST_LIMITS[p]}
+            "verify": p in VERIFY_PLANS, "lists": None if p == "admin" else LIST_LIMITS[p],
+            "partners": partners_required(con, settings, user)}
 
 
 def verify_allowed(con, settings: Settings, user: auth.User) -> bool:
@@ -108,7 +110,7 @@ def verify_allowed(con, settings: Settings, user: auth.User) -> bool:
 
 
 def partners_required(con, settings: Settings, user: auth.User) -> bool:
-    """No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis parceiros do cardline."""
+    """No grátis e no Premium (por enquanto), a abertura precisa autorizar o uso do vídeo pelos perfis parceiros."""
     return plan(con, settings, user) != "admin"
 
 

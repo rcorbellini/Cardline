@@ -157,7 +157,8 @@ Veja `cardline/web/CLAUDE.md`.
   - grátis: 2 aberturas, 1 cadastro, 1 lacrados e 2 atualizações por dia. Passou do limite, a pipeline fica
     `held` até "Rodar agora";
   - grátis: até 3 listas de cartas; premium e administrador, sem limite;
-  - premium: o resto a definir.
+  - premium, por enquanto: sem limite por dia (`LIMITS["premium"] = None`), sem a conferência com IA e com a
+    liberação para os parceiros obrigatória na abertura (`partners_required`, que a página lê em `quota.partners`).
 - **Listas** (`lists.py`): `plan()` distribui as cópias da conta entre as listas: primeiro as exclusivas, na ordem
   (`position`), cada cópia só para uma; depois as compartilhadas, com o que sobrou (uma cópia serve a todas). As
   liberadas contam, mas não ficam reservadas. `browse()` é a página da lista (o catálogo com o filtro, e em cada carta

@@ -1375,8 +1375,8 @@ def create_app(settings: Settings) -> FastAPI:
             set_hint = ",".join(dict.fromkeys(codes))
         user = viewer().user
         if kind == "abertura" and not partners and plans.partners_required(con(), settings, user):
-            raise HTTPException(400, "No plano grátis, a abertura de booster precisa autorizar o uso do vídeo por perfis "
-                                     "parceiros do cardline.")
+            raise HTTPException(400, f"No plano {plans.NAMES[plans.plan(con(), settings, user)].lower()}, a abertura de "
+                                     "booster precisa autorizar o uso do vídeo por perfis parceiros do cardline.")
         hold = not plans.allows(con(), settings, user, kind)  # passou do limite do dia: fica aguardando
         if not plans.verify_allowed(con(), settings, user):
             verify = False  # a conferência com IA não faz parte do grátis (nem pelo padrão do servidor)

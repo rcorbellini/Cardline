@@ -46,7 +46,9 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   - Reprocessar não conta, e a pipeline com vídeo de parceiro também não.
   - A leitura automática dos números das redes é só do administrador.
 - **Conferência das cartas com IA:** só o administrador, porque o modelo roda no servidor.
-- **Premium:** listas de cartas sem limite (o grátis tem até 3); o resto a definir.
+- **Premium:** listas de cartas sem limite (o grátis tem até 3). Por enquanto (14/10/2026), também sem limite de
+  pipelines e de atualizações por dia, até as regras dele serem definidas. Continua sem a conferência com IA e com a
+  liberação do vídeo para os parceiros obrigatória na abertura.
 
 ## Vídeos liberados para os perfis parceiros
 

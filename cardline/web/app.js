@@ -1746,7 +1746,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   syncUrl();
 }
 document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', applyKind));
-const partnersRequired = () => !!S.quota?.limits;  // plano grátis: a abertura só sai com o vídeo liberado para os parceiros
+const partnersRequired = () => !!S.quota?.partners;  // grátis e Premium: a abertura só sai com o vídeo liberado para os parceiros
 function syncNewQuota() {
   const kind = newKind(), free = !!S.quota?.limits;
   $('#new-quota').hidden = !free;
@@ -1755,7 +1755,7 @@ function syncNewQuota() {
   const need = kind === 'abertura' && partnersRequired() && !$('#opt-partners').checked;
   $('#partners-label').textContent = "O vídeo original da abertura pode ser editado e usado em perfis parceiros do cardline, com a"
     + " narração, a marca d'água e o conteúdo de cada perfil. A chave não muda depois do envio."
-    + (partnersRequired() ? ' Obrigatório no plano grátis.' : '');
+    + (partnersRequired() ? ` Obrigatório no plano ${S.quota.name.toLowerCase()}.` : '');
   $('#send').disabled = need || !!S.uploading;
   $('#send').title = need ? 'No plano grátis, a abertura precisa liberar o vídeo para os perfis parceiros' : '';
   syncVerify();
@@ -3087,7 +3087,10 @@ const QUOTA_WHAT = { abertura: ['abertura de booster', 'aberturas de booster'], 
 const quotaLeft = what => !S.quota?.limits || (S.quota.used[what] || 0) < S.quota.limits[what];
 function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cadastro de coleção..."
   const q = S.quota;
-  if (!q?.limits) return q ? `Plano ${q.name.toLowerCase()}` : '';
+  if (!q) return '';
+  if (q.plan === 'admin') return `Plano ${q.name.toLowerCase()}`;
+  if (!q.limits) return `Plano ${q.name.toLowerCase()}: pipelines, atualizações e listas de cartas sem limite`
+    + (q.verify ? '.' : '; sem a conferência das cartas com IA.');
   const parts = Object.entries(q.limits).map(([k, n]) => `${n} ${n === 1 ? QUOTA_WHAT[k][0] : QUOTA_WHAT[k][1]}`);
   return `Plano ${q.name.toLowerCase()}: por dia, ${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`
     + (q.lists != null ? `; até ${q.lists} listas de cartas` : '; listas de cartas sem limite')
@@ -3128,7 +3131,7 @@ function renderAdmin() {
   const name = (nm, n) => Array.isArray(nm) ? nm[n === 1 ? 0 : 1] : nm;  // [singular, plural] ou um nome só
   const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(name(names[k], n) || k)}`).join(' · ') || '—';
   // os números em cartões, como os das Estatísticas, e as contas como linhas, no padrão das listas
-  const usage = u => u.plan === 'admin' ? 'sem limite'
+  const usage = u => u.plan !== 'free' ? 'sem limite'  // o administrador e, por enquanto, o Premium
     : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, lacrados: 1, atualizacao: 2 }).map(([k, lim]) =>
       `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
   const plan = p => ({ admin: 'Administrador', free: 'Grátis', premium: 'Premium' }[p] || p);

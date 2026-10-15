@@ -133,13 +133,22 @@ def test_admin_panel_and_partner_videos(settings, videos):
         assert pipeline.run_folder(settings, shared) == settings.runs_dir / f"u{free.id}" / str(shared)
 
 
-def test_the_admin_makes_an_account_premium(settings):
+def test_the_admin_makes_an_account_premium(settings, videos):
     con = db.connect(settings.db_path)
     with TestClient(create_app(settings)) as client:
         boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
         assert free.patch(f"/api/admin/users/{free.id}", json={"plan": "premium"}).status_code == 403  # só o administrador
         assert boss.patch(f"/api/admin/users/{free.id}", json={"plan": "premium"}).json() == {"id": free.id, "plan": "premium"}
-        assert free.get("/api/quota").json()["name"] == "Premium"
+        quota = free.get("/api/quota").json()
+        assert quota["name"] == "Premium" and quota["limits"] is None and quota["lists"] is None
+        # por enquanto, o Premium não tem limite por dia: a terceira abertura do dia roda na hora
+        held = [free.post("/api/runs", params={"filename": f"v{n}.mp4", "partners": "true"}, content=videos(n)).json()["held"]
+                for n in (1, 2, 3)]
+        assert held == [False, False, False]
+        # a liberação para os parceiros continua obrigatória na abertura, e a página sabe disso pela quota
+        assert quota["partners"] is True
+        r = free.post("/api/runs", params={"filename": "v4.mp4"}, content=videos(4))
+        assert r.status_code == 400 and "plano premium" in r.json()["detail"]
         assert {u["id"]: u["plan"] for u in boss.get("/api/admin/stats").json()["users"]}[free.id] == "premium"
         assert boss.patch(f"/api/admin/users/{free.id}", json={"plan": "free"}).json()["plan"] == "free"
         # o administrador não tem plano, e plano ou conta que não existe vira mensagem

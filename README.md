@@ -437,8 +437,9 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   com IA (o modelo de visão roda no servidor) não faz parte do grátis: a chave fica desligada e travada. O
   administrador torna uma conta **Premium** (ou a volta para o grátis) na lista de contas do Admin, e o `@nome` de
   cada linha abre a conta só para ver, mesmo com o perfil privado. O grátis tem até
-  3 listas de cartas, e o Premium, sem limite; os outros limites do Premium ainda vão ser definidos, e até lá são os
-  do grátis.
+  3 listas de cartas. O Premium, por enquanto, não tem limite de pipelines, de atualizações nem de listas (as regras
+  dele ainda vão ser definidas); como o grátis, ele não tem a conferência com IA, e a abertura precisa liberar o
+  vídeo para os parceiros.
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
   no menu da foto). É nele que a página de quem entrou fica: a raiz leva para lá, com o resto do endereço junto
   (`cardline.com.br/#/pipelines` vira `cardline.com.br/@nome#/pipelines`), e sem entrar a raiz é a página de
