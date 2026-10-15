@@ -146,3 +146,23 @@ def test_a_card_that_stays_in_view_without_matching_well_goes_to_check(tmp_path)
     assert unsure[0]["candidates"] == [{"card_id": "crd_1", "inliers": 9}]
     assert _weak_video_cards(weak, {"crd_1"}, lambda e: f"crd_{e}", 10.0, tmp_path) == []  # já entrou: não volta
 
+
+def test_the_sets_of_a_pipeline_can_change_and_it_identifies_again(settings, run):
+    index = settings.index_dir
+    index.mkdir(parents=True, exist_ok=True)
+    for code in ("1", "2"):
+        (index / f"set-{code}.npz").write_bytes(b"")
+    folder = run_folder(settings, run)
+    scan = load_scan(folder)
+    scan.update(sets=["1"], weak_sets=[{"code": "2", "inliers": 9}, {"code": "1", "inliers": 7}])
+    save_scan(folder, scan)
+    with TestClient(create_app(settings)) as client:
+        detail = client.get(f"/api/runs/{run}").json()
+        assert detail["set_hint"] == [] and detail["weak_sets"] == [{"code": "2", "inliers": 9}]  # o já usado não volta
+        assert client.patch(f"/api/runs/{run}", json={"sets": ["1", "2"]}).status_code == 400  # abertura: um set só
+        assert client.patch(f"/api/runs/{run}", json={"sets": ["9"]}).status_code == 400  # sem índice
+        assert client.patch(f"/api/runs/{run}", json={"sets": ["2"]}).status_code == 200
+        detail = client.get(f"/api/runs/{run}").json()
+        assert detail["set_hint"] == ["2"] and detail["status"] == "stale" and detail["resume_from"] == "scan"
+        assert client.patch(f"/api/runs/{run}", json={"sets": []}).status_code == 200  # vazio: acha sozinho
+        assert client.get(f"/api/runs/{run}").json()["set_hint"] == []

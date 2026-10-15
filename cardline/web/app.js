@@ -841,7 +841,7 @@ function runSkeleton() {
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div><div class="sectionhead"><h3 id="r-cards-title">Cartas</h3><span class="secside"><span class="muted" id="r-cards-sub"></span><span id="r-sanitize"></span></span></div>
-        <div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
+        <div id="r-sets"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side"><div class="panel"><ul class="steps" id="r-steps"></ul></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
@@ -949,6 +949,7 @@ function renderRun() {
   const editable = !active(r) && !RO();
   $('#r-cards-title').textContent = r.kind === 'lacrados' ? 'Boosters' : 'Cartas';
   renderUnsure(r, editable);
+  renderRunSets(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
@@ -1053,6 +1054,35 @@ function unsureText(r, u) {
     text: `Um booster tem ${u.pack_size} cartas e o vídeo mostrou ${u.shown}.${u.candidates.length ? '' : ' O reconhecimento não viu qual foi.'}` };
   const c = r.card_info[u.candidates[0]?.card_id];
   return { title: 'Carta sem certeza', text: c ? `Parece ${cardName(c)}${c.version ? `, ${c.version}` : ''}, mas casou pouco com a imagem oficial.` : 'Casou pouco com a imagem oficial.' };
+}
+// ---- os sets em que o scan procurou as cartas: dá para tirar, pôr outro e reprocessar (identifica de novo). Os sets
+// que apareceram de leve e não firmaram ficam para conferir, com "Incluir" ----
+function renderRunSets(r, editable) {
+  if (r.kind === 'lacrados' || !r.sets) { patch($('#r-sets'), ''); return; }
+  const chosen = r.set_hint.length ? r.set_hint : r.sets, one = r.kind === 'abertura';
+  const free = S.meta.sets.filter(x => x.game === r.game && x.indexed && !chosen.includes(x.code)).reverse();
+  const weak = (r.weak_sets || []).filter(w => !chosen.includes(w.code));
+  patch($('#r-sets'), `<section class="runsets" aria-labelledby="runsets-title">
+    <h4 id="runsets-title">${one ? 'Set das cartas' : 'Sets das cartas'}</h4>
+    <div class="newsets">${chosen.map(c => `<span class="chip setchip">${setIcon(c, 'seticon small')}${esc(setTitle(c))}${editable && !one
+      ? `<button type="button" class="linkbtn" data-action="set-remove" data-code="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button>` : ''}</span>`).join('')}
+      ${editable && free.length ? `<select id="run-set-add" aria-label="${one ? 'Trocar o set' : 'Adicionar um set'}"><option value="">${one ? 'Trocar o set' : '+ Adicionar set'}</option>
+        ${free.map(x => `<option value="${esc(x.code)}">${esc(x.short)} · ${esc(x.name)}</option>`).join('')}</select>` : ''}</div>
+    ${weak.length ? `<p class="muted small">Para conferir: ${weak.length === 1 ? 'este set apareceu' : 'estes sets apareceram'} de leve no vídeo, sem firmar uma carta.</p>
+      <div class="newsets">${weak.map(w => `<span class="chip setchip">${setIcon(w.code, 'seticon small')}${esc(setTitle(w.code))}${editable
+        ? `<button type="button" class="linkbtn" data-action="set-add" data-code="${esc(w.code)}">Incluir</button>` : ''}</span>`).join('')}</div>` : ''}
+    ${editable ? `<p class="muted small">${r.set_hint.length ? 'Escolhidos por você.' : 'Achados pelo reconhecimento.'} Mudar os sets identifica as
+      cartas de novo quando você reprocessar.</p>` : ''}</section>`);
+  const add = $('#run-set-add');
+  if (add) add.onchange = () => { if (add.value) changeRunSets(r, one ? [add.value] : [...chosen, add.value]); };
+}
+async function changeRunSets(r, codes) {
+  const fixes = (r.cards || []).filter(x => x.manual).length + (r.removed || []).length + (r.dismissed || []).length;
+  if (fixes && !await ask('Identificar as cartas de novo?', { ok: 'Mudar os sets',
+    text: `Com outros sets, o reprocessamento tira as cartas do vídeo de novo, e ${fixes === 1 ? 'a correção feita nas cartas se perde' : `as ${fixes} correções feitas nas cartas se perdem`}.` })) {
+    renderRunSets(S.run, true); return;
+  }
+  try { await api(`/api/runs/${r.id}`, json({ sets: codes }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
 function renderUnsure(r, editable) {
   const items = r.unsure_items || [], gone = r.dismissed || [];
@@ -1405,6 +1435,11 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'video-colors') { editColors(S.run); return; }
     if (action === 'edit-card') { editCard(target.dataset.uid); return; }
     if (action === 'unsure-pick') { pickUnsure(target.dataset.uid); return; }
+    if (action === 'set-remove' || action === 'set-add') {
+      const r = S.run, chosen = r.set_hint.length ? r.set_hint : r.sets;
+      changeRunSets(r, action === 'set-add' ? [...chosen, target.dataset.code] : chosen.filter(c => c !== target.dataset.code));
+      return;
+    }
     if (action === 'unsure-dismiss' || action === 'unsure-restore') {
       target.disabled = true;
       const uid = encodeURIComponent(target.dataset.uid);

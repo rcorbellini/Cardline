@@ -593,6 +593,33 @@ def mark_stale(settings: Settings, run_id: int, from_step: str) -> None:
                     (from_step, run_id))
 
 
+def update_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
+    """Os sets em que o scan procura as cartas (vazio: ele acha sozinho). Muda o `set_hint` e marca para identificar
+    de novo: ao reprocessar, as cartas saem de novo do vídeo, e as correções feitas nelas se perdem."""
+    from .index import indexed_sets
+
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT kind, game, status, set_hint FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] == "lacrados":
+        raise ValueError("O registro de lacrados reconhece os boosters de todos os sets.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar os sets.")
+    codes = list(dict.fromkeys(c.strip() for c in codes if c.strip()))
+    if run["kind"] == "abertura" and len(codes) > 1:
+        raise ValueError("Uma abertura procura as cartas num set só, o do booster.")
+    missing = [c for c in codes if c not in indexed_sets(settings, run["game"])]
+    if missing:
+        raise ValueError(f"Set {', '.join(missing)} não é reconhecido em vídeo: baixe o set antes.")
+    hint = ",".join(codes) or None
+    if hint == run["set_hint"]:
+        return
+    with con:
+        con.execute("UPDATE runs SET set_hint = ? WHERE id = ?", (hint, run_id))
+    mark_stale(settings, run_id, "scan")
+
+
 def update_paid(settings: Settings, run_id: int, paid: float | None, currency: str) -> None:
     con = db.connect(settings.db_path)
     run = con.execute("SELECT kind, options FROM runs WHERE id = ?", (run_id,)).fetchone()

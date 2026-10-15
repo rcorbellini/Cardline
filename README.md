@@ -270,7 +270,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    estoque ao enviar e volta se a pipeline for excluída.
 4. **Set das cartas**: deixe em "Detectar automaticamente" ou escolha o set. No cadastro, **Sets das cartas**
    soma quantos sets você quiser; sem nenhum, o scan acha sozinho todos os sets do vídeo ou da foto (demora um pouco
-   mais).
+   mais). No vídeo, um set que aparece só de leve é conferido com o índice inteiro dele, e o que não firmar fica para
+   conferir na página da pipeline. Na página, **Sets das cartas** mostra em que sets o scan procurou: dá para tirar
+   um (✕), pôr outro (**+ Adicionar set**; na abertura, **Trocar o set**) ou **Incluir** um dos que apareceram de
+   leve. Mudar os sets identifica as cartas de novo ao reprocessar, e as correções feitas nas cartas se perdem (a
+   página avisa antes).
    As opções ficam em chaves (liga/desliga):
    **vídeo com overlay**, **logo no vídeo** e **narrar o vídeo** (precisa do extra `narracao`; ~2 min a mais).
    **Logo no vídeo** põe o logo semitransparente num canto, da capa ao resumo: vem marcado com o logo padrão
@@ -336,8 +340,8 @@ No detalhe de uma pipeline:
     restaurada.
   - **Para conferir**, no topo das cartas: o que o reconhecimento viu sem certeza e que, por isso, fica fora da
     coleção até você dizer o que é. Numa abertura, quando a contagem não fecha o booster ("Falta uma carta comum":
-    em Lorcana a estrutura diz a raridade); numa foto, a carta que casou pouco com a imagem oficial ("Carta sem
-    certeza", com o recorte). **Escolher** abre as sugestões e a busca; a carta escolhida entra na pipeline como
+    em Lorcana a estrutura diz a raridade); numa foto, ou parada à vista num cadastro em vídeo, a carta que casou pouco com a imagem oficial
+    ("Carta sem certeza", com o recorte). **Escolher** abre as sugestões e a busca; a carta escolhida entra na pipeline como
     corrigida, e vale ao reprocessar. **Descartar** tira o item, que fica em "Descartados" para restaurar. A lista
     de pipelines e o aviso do fim mostram quantos itens há para conferir.
   - **Sanitizar**, no topo das cartas, fica disponível quando a mesma carta aparece mais de uma vez (foil ou

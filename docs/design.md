@@ -263,6 +263,9 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   busca, e o principal "Incluir na pipeline" só habilita com uma carta escolhida. Com uma sugestão só, numa foto,
   ela já vem escolhida ("select the first option by default"). A sugestão escolhida tem o contorno na cor do texto,
   sem cor de destaque. O descartado vai para "Descartados", com Restaurar.
+- **Sets das cartas** (`.runsets`, na pipeline): os mesmos chips do formulário de nova pipeline (`.setchip`, com ✕) e
+  o "+ Adicionar set" num select; os sets que apareceram de leve ficam embaixo, como "Para conferir", com
+  **Incluir**. Mudar pede confirmação (`ask`) só quando há correções nas cartas que se perderiam.
 - **Qual é este lacrado?** (lacrado da foto que não é booster): o recorte ao lado da foto oficial do escolhido, para
   comparar; as sugestões; e as linhas Set e Produto do "Adicionar lacrado" como escolha livre. A sugestão mais
   parecida já vem escolhida, e mexer no set ou no produto desmarca a sugestão.

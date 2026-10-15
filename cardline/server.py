@@ -403,6 +403,7 @@ class RunPatch(BaseModel):
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
+    sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
 
 
 class ScriptBody(BaseModel):
@@ -876,6 +877,8 @@ def create_app(settings: Settings) -> FastAPI:
                                    "candidates": [o for o in x.get("candidates", []) if o.get("card_id") in rows
                                                   or "product_id" in o]}
             out["unsure_items"] = [item_json(x) for x in unsure]
+            out["set_hint"] = run["set_hint"].split(",") if run["set_hint"] else []  # escolhidos pela pessoa
+            out["weak_sets"] = [w for w in (scan or {}).get("weak_sets", []) if w["code"] not in (scan or {}).get("sets", [])]
             out["dismissed"] = [item_json(x) for x in dismissed]
             out["card_info"] = {cid: card_json(r) for cid, r in rows.items()}
             if run["kind"] == "lacrados":
@@ -911,6 +914,7 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         fx = usd_brl(settings)
         rates = {"USD": 1.0, **({"BRL": fx[0]} if fx else {})}
+        indexed = set(indexed_sets(settings))
         return {
             "currency": settings.currency if settings.currency in rates else "USD",
             "rates": rates, "rate_day": fx[1] if fx else None, "pack_size": settings.pack_size,
@@ -919,7 +923,8 @@ def create_app(settings: Settings) -> FastAPI:
             "games": [game_json(g, c) for g in games.GAMES.values()],
             # Lorcana inteiro; de Magic e Pokémon, os sets já baixados (são centenas)
             "sets": [{"code": r["code"], "game": r["game"], "short": games.short_code(r["code"]), "name": r["name"],
-                      "name_pt": r["name_pt"], "booster": set_booster(r), "icon": icon_url(r)}
+                      "name_pt": r["name_pt"], "booster": set_booster(r), "icon": icon_url(r),
+                      "indexed": r["code"] in indexed}  # reconhecido em vídeo (tem o índice)
                      for r in c.execute("SELECT * FROM sets WHERE game = 'lorcana' OR code IN"
                                         " (SELECT DISTINCT set_code FROM cards WHERE game != 'lorcana')"
                                         " ORDER BY released_at, code")],
@@ -1836,6 +1841,8 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             if "paid" in sent:
                 pipeline.update_paid(settings, run_id, body.paid, body.paid_currency or "BRL")
+            if "sets" in sent and body.sets is not None:
+                pipeline.update_sets(settings, run_id, body.sets)
             if "currency" in sent and body.currency:
                 pipeline.update_overlay_currency(settings, run_id, body.currency.upper())
             if "narration" in sent and body.narration is not None:

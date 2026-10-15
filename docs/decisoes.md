@@ -35,7 +35,9 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
 - **A conferência com IA só aponta divergências**, nunca troca a carta sozinha.
 - **O que o reconhecimento viu sem certeza fica fora até a pessoa dizer o que é** (15/10/2026), como as Fotos do
   iPhone pedem para confirmar um rosto quando a confiança é baixa (HIG Machine learning). Ele aparece em "Para
-  conferir" com as sugestões, e nada entra na coleção sozinho. A contagem do booster vale para todos os jogos, mas a
+  conferir" com as sugestões, e nada entra na coleção sozinho. Vale também para os sets: o set que apareceu de leve
+  e não firmou fica para conferir, e mudar os sets da pipeline identifica as cartas de novo (as correções se perdem,
+  e a página avisa antes). A contagem do booster vale para todos os jogos, mas a
   raridade que falta só sai em Lorcana, que tem a estrutura calibrada.
 - **Foto no lugar do vídeo** vale no cadastro e nos lacrados, nunca na abertura (a foil e os boosters saem da ordem
   em que as cartas aparecem). Nos lacrados, os boosters entram sozinhos, e as caixas, decks e kits ficam para conferir

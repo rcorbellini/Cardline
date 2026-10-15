@@ -59,6 +59,13 @@ vídeo pronto, e onde cada coisa mora.
      sugestões e, em Lorcana, a raridade que falta (`foil.missing_rarity`). Na foto, `scan._weak_photo_cards` cria um
      item, com o recorte, para cada carta que casou entre `GRID_MIN_INLIERS` e `MIN_INLIERS`. `collection.resolve_unsure`
      transforma o item na carta escolhida (`manual`, `from_unsure`), e `dismiss_unsure` o descarta para `dismissed`.
+     No cadastro em vídeo, `scan._weak_video_cards` cria um item para a carta que ficou `GRID_MIN_RUN` frames à vista
+     sem firmar.
+   - **Sets do cadastro em vídeo:** `scan.detect_sets` usa um índice leve com todos os sets do jogo, que com dezenas
+     de sets perde cartas. Por isso `_confirm_sets` confere com o índice inteiro cada set visto de leve (a partir de
+     `SET_CANDIDATE_INLIERS` pontos), nos frames em que ele apareceu melhor; os que não firmam vão para `weak_sets`
+     no `scan.json`. A página muda os sets com `PATCH /api/runs/{id}` (`sets`), que grava o `set_hint` e marca para
+     identificar de novo (`pipeline.update_sets`).
 6. **Correções:** editar, remover ou restaurar carta e "Sanitizar" mudam o `scan.json` e chamam
    `pipeline.mark_stale`, que marca os passos seguintes como `stale`. "Reprocessar" (`POST /api/runs/{id}/rerun`)
    refaz só o que ficou desatualizado. Mudar uma opção do vídeo (moeda, logo, cores, cartas da capa, narração)
