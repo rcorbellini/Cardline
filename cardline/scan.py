@@ -272,8 +272,9 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card) -> lis
 
 
 def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
-    """Foto: cada carta firme do quadro é uma cópia (a mesma carta em dois bolsos são duas), no formato do
-    `_segment`, na ordem de leitura: de cima para baixo, e da esquerda para a direita em cada fileira."""
+    """Foto: cada carta firme do quadro é uma cópia, no formato do `_segment`, na ordem de leitura: de cima para
+    baixo, e da esquerda para a direita em cada fileira. O matcher confere cada carta uma vez só, então duas cópias
+    iguais na mesma foto costumam contar uma: a outra entra pela edição."""
     events = [{"card": key(m["card"]), "start": 0,
                "frames": [{"i": 0, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}]}
               for m in rec.get("grid", []) if m["inliers"] >= MIN_INLIERS]

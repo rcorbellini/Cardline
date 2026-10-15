@@ -238,7 +238,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      valor pago e sem vídeo. Como não há booster, a foil não é deduzida: marque as foils pela edição. Vale
      mostrar uma carta por vez ou folhear um fichário: cada carta à vista na página conta (até 9 por página), e
      as cartas podem ser de vários sets. No lugar do vídeo, vale uma **foto** (JPEG, PNG ou WebP) de uma página
-     do fichário ou das cartas na mesa (até 20): cada carta firme na foto é uma cópia, na ordem de leitura. Sem os
+     do fichário ou das cartas na mesa (até 20): cada carta firme na foto é uma cópia, na ordem de leitura (duas cópias iguais na mesma
+     foto contam uma: a outra entra pela edição). Sem os
      sets escolhidos, o scan procura a foto set por set (~2 s por set baixado). Numa foto não há outros quadros
      para compensar: tire com as cartas inteiras, sem dedo na frente e sem reflexo.
    - **Registro de lacrados**: para boosters fechados. Filme de cima, colocando um booster por vez na pilha e
