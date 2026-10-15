@@ -6,6 +6,30 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('cardline:' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('cardline:' + k, JSON.stringify(v)); } catch {} },
 };
+// o alerta do cardline, no lugar do confirm() e do alert() do navegador (Apple, HIG Alerts): o título curto diz a
+// situação, o texto vem só quando ajuda, e o botão diz o verbo da ação (nunca "OK" para confirmar). O Cancelar fica à
+// esquerda, sem ser o padrão; Esc e o toque fora também cancelam. Abre por cima de outro diálogo (é outro <dialog>).
+// `danger` só quando a ação apaga algo. Resolve true quando a pessoa escolhe a ação.
+function ask(title, { text = '', ok = 'OK', cancel = 'Cancelar', danger = false } = {}) {
+  return new Promise(resolve => {
+    const d = document.createElement('dialog');
+    let value = false;
+    d.className = 'dlg ask';
+    d.setAttribute('aria-labelledby', 'ask-title');
+    d.innerHTML = `<div class="askbody"><h2 id="ask-title">${esc(title)}</h2>${[].concat(text).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
+      <div class="actions">${cancel ? `<button type="button" class="btn ghost" data-ask="">${esc(cancel)}</button>` : ''}
+        <button type="button" class="btn${danger ? ' danger' : ''}" data-ask="1">${esc(ok)}</button></div></div>`;
+    d.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-ask]');
+      if (b) value = !!b.dataset.ask;
+      if (b || ev.target === d) d.close();  // o toque fora (no fundo: o conteúdo todo está no .askbody) cancela
+    });
+    d.addEventListener('close', () => { d.remove(); resolve(value); });
+    document.body.append(d);
+    d.showModal();
+  });
+}
+const notice = (title, text = '') => ask(title, { text, cancel: null });  // só informa: um botão, o OK
 // atualiza o HTML de um container só quando mudou (não reinicia vídeo, foco, <details>...)
 const patch = (el, html) => { if (el._html === html) return false; el.innerHTML = html; el._html = html; return true; };
 
@@ -381,7 +405,7 @@ $('#results').addEventListener('click', async ev => {
   if (b) {  // o botão da listagem: põe a carta na negociação sem abrir o detalhe
     ev.stopPropagation();
     b.disabled = true;
-    try { await addInterest(entries[+b.dataset.interestEntry]); } catch (e) { alert(e.message); b.disabled = false; }
+    try { await addInterest(entries[+b.dataset.interestEntry]); } catch (e) { notice(e.message); b.disabled = false; }
     return;
   }
   const el = ev.target.closest('[data-entry]');
@@ -502,7 +526,8 @@ function openCard(e) {
     try {
       if (b.dataset.copyDel) {
         const x = e.copies.find(x => String(x.id) === b.dataset.copyDel);
-        if (!confirm(`Remover esta cópia de “${cardName(c, e.lang)}” da coleção?${x.run ? ' A pipeline e o vídeo continuam com ela; reprocessar não traz a carta de volta.' : ''}`)) return;
+        if (!await ask(`Remover esta cópia de “${cardName(c, e.lang)}” da coleção?`, { ok: 'Remover', danger: true,
+          text: x.run ? 'A pipeline e o vídeo continuam com ela; reprocessar não traz a carta de volta.' : '' })) return;
         await api(`/api/collection/${x.id}`, { method: 'DELETE' });
       } else await api('/api/collection', json({ card: e.card, foil: e.foil, lang: e.lang }));
       await reopenCard(e);
@@ -1094,7 +1119,7 @@ let voicePlayer = null;
 function playVoice(name, btn) {  // ▶ toca a amostra da voz escolhida; tocar de novo para
   const v = (S.meta.narration.voices || []).find(x => x.name === name);
   if (voicePlayer) { voicePlayer.pause(); voicePlayer = null; btn.textContent = '▶'; return; }
-  if (!v?.sample) { alert('Esta voz ainda não tem amostra (rode: cardline voz --amostras).'); return; }
+  if (!v?.sample) { notice('Esta voz ainda não tem amostra', 'Rode cardline voz --amostras no servidor.'); return; }
   voicePlayer = new Audio(v.sample);
   btn.textContent = '■';
   voicePlayer.onended = () => { voicePlayer = null; btn.textContent = '▶'; };
@@ -1192,13 +1217,14 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'add-pack') {
       const t = parseFloat(String($('#pack-add-t').value).replace(',', '.'));
-      if (isNaN(t)) { alert('Informe em que segundo do vídeo o booster aparece.'); return; }
+      if (isNaN(t)) { notice('Informe em que segundo do vídeo o booster aparece.'); return; }
       target.disabled = true;
       await api(`/api/runs/${id}/packs`, json({ set: $('#pack-add-set').value, t }));
     }
     if (action === 'sanitize') {
       const n = S.run?.repeated || 0;
-      if (!confirm(`Tirar ${n === 1 ? 'a carta repetida' : `as ${n} cartas repetidas`}? Fica a primeira aparição de cada carta; as tiradas vão para "Removidas" (dá para restaurar) e valem depois de reprocessar.`)) return;
+      if (!await ask(`Tirar ${n === 1 ? 'a carta repetida' : `as ${n} cartas repetidas`}?`, { ok: 'Tirar',
+        text: 'Fica a primeira aparição de cada carta. As tiradas vão para "Removidas", de onde dá para restaurar, e valem depois de reprocessar.' })) return;
       target.disabled = true;
       await api(`/api/runs/${id}/sanitize`, { method: 'POST' });
     }
@@ -1206,7 +1232,8 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'release') { await api(`/api/runs/${id}/release`, { method: 'POST' }); await loadQuota(); }
     if (action === 'rerun') await api(`/api/runs/${id}/rerun`, json({ from_step: $('#r-from').value }));
     if (action === 'delete') {
-      if (!confirm(`Excluir a pipeline #${id}? As cartas que ela registrou saem da coleção e a pasta dela é apagada.`)) return;
+      if (!await ask(`Excluir a pipeline #${id}?`, { ok: 'Excluir', danger: true,
+        text: 'As cartas que ela registrou saem da coleção, e a pasta dela é apagada.' })) return;
       await api(`/api/runs/${id}`, { method: 'DELETE' });
       location.hash = '#/pipelines';
       await refresh(true);
@@ -1219,7 +1246,8 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
     if (action === 'narration-off') {
-      if (!confirm('Desligar a narração? O vídeo narrado é apagado; as falas gravadas ficam guardadas para quando você ligar de novo.')) return;
+      if (!await ask('Desligar a narração?', { ok: 'Desligar',
+        text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
       await api(`/api/runs/${id}`, json({ narration: false }, 'PATCH'));
     }
     if (action === 'script-add' || action === 'script-del') {
@@ -1247,7 +1275,8 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
     if (action === 'script-new') {
-      if (!confirm(narr.dirty ? 'Descartar suas edições e escrever outro roteiro?' : 'Escrever outro roteiro no lugar deste?')) return;
+      if (!await ask(narr.dirty ? 'Descartar suas edições e escrever outro roteiro?' : 'Escrever outro roteiro no lugar deste?',
+        { ok: narr.dirty ? 'Descartar' : 'Escrever outro', danger: narr.dirty })) return;
       await api(`/api/runs/${id}/narration/new`, { method: 'POST' });
       narr.dirty = false; narr.base = '';
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
@@ -1269,7 +1298,7 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}`, json({ logo: target.dataset.on === 'true' ? S.meta.logo?.default : null }, 'PATCH'));
     }
     await refresh();
-  } catch (e) { alert(e.message); }
+  } catch (e) { notice(e.message); }
 });
 // ---- deslizar a carta: direita revela Editar, esquerda revela Remover ----
 const SWIPE_W = 96;
@@ -1391,7 +1420,7 @@ function editPaid() {
     ev.preventDefault();
     try {
       await api(`/api/runs/${r.id}`, json({ paid: parseMoney(box.querySelector('input').value), paid_currency: box.querySelector('select').value }, 'PATCH'));
-    } catch (e) { alert(e.message); }
+    } catch (e) { notice(e.message); }
     editingPaid = false;
     await refresh(true);
   };
@@ -2334,7 +2363,7 @@ function openSealed(key, keep = false) {
       return;
     }
     const x = g.lots.find(l => String(l.id) === b.dataset.lotDel);
-    if (!confirm(`Remover esta compra (${x.qty} × ${x.name}) dos lacrados?`)) return;
+    if (!await ask('Remover esta compra dos lacrados?', { text: `${x.qty} × ${x.name}`, ok: 'Remover', danger: true })) return;
     try { await api(`/api/sealed/${x.id}`, { method: 'DELETE' }); await loadSealed(); } catch (err) { fail(err); }
   };
 }
@@ -2366,7 +2395,7 @@ async function wantSealed(b) {  // "Tenho interesse" num lacrado de outra pessoa
   if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
   b.disabled = true;
   try { if (await tradeAdd({ owner: S.viewAs.id, sealed: +b.dataset.sealedInterest }, S.viewAs.handle)) { await refresh(true); await loadSealed(); } }
-  catch (e) { alert(e.message); }
+  catch (e) { notice(e.message); }
   b.disabled = false;
 }
 function renderSealedResumo() {
@@ -2523,11 +2552,11 @@ $('#sets-grid').addEventListener('click', async ev => {
   try {
     if (b) await api(`/api/sets/${encodeURIComponent(b.dataset.setDownload)}/download`, { method: 'POST' });  // com outro rodando, entra na fila
     else await api(`/api/sets/sync/${out.dataset.syncCancel}`, { method: 'DELETE' });
-  } catch (e) { alert(e.message); }
+  } catch (e) { notice(e.message); }
   pollSync();
 });
 $('#sync-sets').onclick = async () => {
-  try { await api('/api/sets/sync', { method: 'POST' }); } catch (e) { alert(e.message); }
+  try { await api('/api/sets/sync', { method: 'POST' }); } catch (e) { notice(e.message); }
   pollSync();
 };
 let iconTarget = null;
@@ -2535,7 +2564,7 @@ $('#sets-grid').addEventListener('click', async ev => {
   const up = ev.target.closest('[data-icon-upload]'), reset = ev.target.closest('[data-icon-reset]');
   if (up) { iconTarget = up.dataset.iconUpload; $('#icon-file').value = ''; $('#icon-file').click(); }
   if (reset) {
-    try { await api(`/api/sets/${encodeURIComponent(reset.dataset.iconReset)}/icon`, { method: 'DELETE' }); } catch (e) { alert(e.message); }
+    try { await api(`/api/sets/${encodeURIComponent(reset.dataset.iconReset)}/icon`, { method: 'DELETE' }); } catch (e) { notice(e.message); }
     await reloadIcons();
   }
 });
@@ -2544,7 +2573,7 @@ $('#icon-file').onchange = async ev => {
   if (!f || !iconTarget) return;
   try {
     await api(`/api/sets/${encodeURIComponent(iconTarget)}/icon`, { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
-  } catch (e) { alert(e.message); }
+  } catch (e) { notice(e.message); }
   await reloadIcons();
 };
 async function reloadIcons() {
@@ -2827,7 +2856,7 @@ async function spShare(r) {  // pelo app: YouTube, Instagram e TikTok publicam n
   try { await navigator.clipboard.writeText(text); } catch { /* sem permissão: o usuário copia à mão */ }
   if (sp.share?.file) {  // segundo toque: o arquivo já está pronto e o compartilhamento abre na hora
     try { await navigator.share({ files: [sp.share.file], title: $('#sp-title').value, text }); }
-    catch (e) { if (e.name !== 'AbortError') alert(`Não consegui abrir o compartilhamento: ${e.message}`); }
+    catch (e) { if (e.name !== 'AbortError') notice('Não consegui abrir o compartilhamento', e.message); }
     return;
   }
   const probe = new File([''], 'video.mp4', { type: 'video/mp4' });
@@ -2837,13 +2866,13 @@ async function spShare(r) {  // pelo app: YouTube, Instagram e TikTok publicam n
     try {
       const blob = await (await fetch(src)).blob();
       sp.share = { file: new File([blob], `cardline-${r.id}.mp4`, { type: 'video/mp4' }) };
-    } catch (e) { sp.share = null; alert(`Não consegui baixar o vídeo: ${e.message}`); }
+    } catch (e) { sp.share = null; notice('Não consegui baixar o vídeo', e.message); }
     renderSocial(r);
     return;
   }
   const a = document.createElement('a');  // computador: baixa o vídeo
   a.href = src; a.download = `cardline-${r.id}.mp4`; document.body.append(a); a.click(); a.remove();
-  alert('O vídeo está sendo baixado e a legenda foi copiada. Poste pelo YouTube Studio, Instagram ou TikTok e depois vincule o link aqui.');
+  notice('O vídeo está sendo baixado e a legenda foi copiada', 'Poste pelo YouTube Studio, Instagram ou TikTok e depois vincule o link aqui.');
 }
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-yt], [data-sp]');
@@ -2858,7 +2887,8 @@ document.addEventListener('click', async ev => {
       if (action === 'connect') { b.disabled = true; ytLogin = await api('/api/youtube/connect', { method: 'POST' }); renderAll(); ytPollLogin(); return; }
       if (action === 'copy-code') { if (await copyText(ytLogin.user_code)) b.textContent = 'Copiado'; return; }
       if (action === 'disconnect') {
-        if (!confirm('Desconectar o canal do YouTube? Os vídeos vinculados continuam, mas os números param de atualizar.')) return;
+        if (!await ask('Desconectar o canal do YouTube?', { ok: 'Desconectar',
+          text: 'Os vídeos vinculados continuam, mas os números param de atualizar.' })) return;
         S.meta.youtube = await api('/api/youtube/disconnect', { method: 'POST' }); sp.recent = null; renderAll(); return;
       }
       return;
@@ -2874,7 +2904,8 @@ document.addEventListener('click', async ev => {
       delete sp.editing.instagram; renderAll(); return;
     }
     if (action === 'ig-disconnect') {
-      if (!confirm('Desconectar o Instagram? Os Reels vinculados continuam, mas os números param de atualizar.')) return;
+      if (!await ask('Desconectar o Instagram?', { ok: 'Desconectar',
+        text: 'Os Reels vinculados continuam, mas os números param de atualizar.' })) return;
       S.meta.instagram = await api('/api/instagram/disconnect', { method: 'POST' }); renderAll(); return;
     }
     if (action === 'save-numbers') {
@@ -2895,7 +2926,8 @@ document.addEventListener('click', async ev => {
     }
     if (action === 'unschedule') {
       const s = r.scheduled?.[net], label = NETS.find(n => n.key === net).label;
-      if (s?.status !== 'failed' && !confirm(`Cancelar a publicação programada no ${label} para ${dt(s?.publish_at)}?`)) return;
+      if (s?.status !== 'failed' && !await ask(`Cancelar a publicação programada no ${label}?`,
+        { text: `Ela sairia em ${dt(s?.publish_at)}.`, ok: 'Cancelar a publicação', cancel: 'Manter' })) return;
       b.disabled = true;
       await api(`/api/runs/${id}/scheduled/${net}`, { method: 'DELETE' });
     }
@@ -2907,12 +2939,12 @@ document.addEventListener('click', async ev => {
       if (action === 'link') $('#sp-url').value = '';
     }
     if (action === 'unlink') {
-      if (!confirm(`Desvincular o post do ${NETS.find(n => n.key === net).label} desta abertura? Ele continua na rede.`)) return;
+      if (!await ask(`Desvincular o post do ${NETS.find(n => n.key === net).label} desta abertura?`, { text: 'Ele continua na rede.', ok: 'Desvincular' })) return;
       await api(`/api/runs/${id}/posts/${net}`, { method: 'DELETE' });
       sp.recent = null;
     }
     await refresh();
-  } catch (e) { alert(e.message); b.disabled = false; }
+  } catch (e) { notice(e.message); b.disabled = false; }
 });
 
 // ---- gráfico: abertura vs visualizações e reações nas redes ----
@@ -3765,7 +3797,7 @@ async function saveListOrder(ul, focus) {
   const ids = [...ul.children].map(li => +li.dataset.lid);
   if (ids.join() === S.lists.lists.map(l => l.id).join()) return;
   S.lists.lists.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));  // na hora, sem esperar o servidor
-  try { await api('/api/lists/order', json({ ids }, 'PUT')); } catch (e) { alert(e.message); }
+  try { await api('/api/lists/order', json({ ids }, 'PUT')); } catch (e) { notice(e.message); }
   $('#col-listas')._html = null;
   await loadLists();
   if (focus) document.querySelector(`#col-listas [data-lid="${focus}"] [data-drag]`)?.focus();
@@ -3970,7 +4002,8 @@ function drawList(l) {
 }
 async function listBulk(l, action, btn) {  // "Adicionar todas" ou "Remover todas": o que o filtro mostra
   const g = LV.got, n = action === 'add' ? g.add : g.remove, deck = l.kind === 'deck';
-  if (action === 'remove' && !confirm(`Tirar ${n} ${n === 1 ? 'carta' : 'cartas'} da lista “${l.name}”? Elas continuam na coleção.`)) return;
+  if (action === 'remove' && !await ask(`Tirar ${n} ${n === 1 ? 'carta' : 'cartas'} da lista “${l.name}”?`,
+    { text: n === 1 ? 'Ela continua na coleção.' : 'Elas continuam na coleção.', ok: 'Tirar' })) return;
   btn.disabled = true;
   try {
     const r = await api(`/api/lists/${l.id}/bulk`, json({ action, filter: listFilter(), text: LV.text.trim() ? LV.text : null, show: LV.show, have: LV.have, qty: LV.qty }));
@@ -3987,7 +4020,8 @@ function openListCard(l, cardId, c) {  // o detalhe da carta da lista: a cópia 
   openCard(e || { card: cardId, c: { ...c, game: l.game }, foil: !!l.foil_only, lang: null, qty: 0, copies: [], price: listPrice(l, c), value: 0 });
 }
 async function deleteList(l) {  // as cartas ficam na coleção; só a lista e a reserva delas saem
-  if (!confirm(`Excluir a lista “${l.name}”? As cartas continuam na coleção; só a lista e a reserva delas saem.`)) return false;
+  if (!await ask(`Excluir a lista “${l.name}”?`, { ok: 'Excluir', danger: true,
+    text: 'As cartas continuam na coleção; só a lista e a reserva delas saem.' })) return false;
   await api(`/api/lists/${l.id}`, { method: 'DELETE' });
   if (S.listId === l.id) location.hash = `#/colecao/listas?jogo=${S.game}`;
   await loadLists();
@@ -4055,7 +4089,7 @@ $('#col-listas').addEventListener('click', async ev => {
   if (b.dataset.listNew !== undefined) { listForm(); return; }
   if (b.dataset.listDel) {  // a lixeira da visão geral
     const x = S.lists.lists.find(y => y.id === +b.dataset.listDel);
-    try { if (x) await deleteList(x); } catch (e) { alert(e.message); }
+    try { if (x) await deleteList(x); } catch (e) { notice(e.message); }
     return;
   }
   if (!l) return;
@@ -4098,7 +4132,7 @@ $('#col-listas').addEventListener('click', async ev => {
       if (!await tradeAdd(body, RO() ? S.viewAs.handle : o.handle)) { b.disabled = false; return; }
       b.textContent = RO() ? '✓ Oferecida' : '✓ Pedida';
       refresh(true);
-    } catch (e) { alert(e.message); b.disabled = false; }
+    } catch (e) { notice(e.message); b.disabled = false; }
   }
 });
 function listsSection(e) {  // no detalhe da carta: as suas listas, cada uma com a chave de pôr ou tirar a carta (também na coleção de outra pessoa)
@@ -4137,11 +4171,9 @@ async function tradeAdd(body, handle) {  // põe a carta na negociação; com o 
   try { await api('/api/trades/items', json(body)); return true; }
   catch (err) {
     if (!err.detail?.share) throw err;
-    if (!confirm(`Para negociar, @${handle} precisa ver a sua coleção e poder pedir cartas suas em troca.
-
-Ao continuar, a sua conta fica compartilhada com @${handle}, só para ver: a coleção, os lacrados, as pipelines e as estatísticas. Para parar de compartilhar, use o menu da sua foto.
-
-Compartilhar a sua conta e negociar?`)) return false;
+    if (!await ask(`Compartilhar a sua conta com @${handle}?`, { ok: 'Compartilhar', text: [
+      `Para negociar, @${handle} precisa ver a sua coleção e poder pedir cartas suas em troca.`,
+      'A conta fica compartilhada só para ver: a coleção, os lacrados, as pipelines e as estatísticas. Para parar de compartilhar, use o menu da sua foto.'] })) return false;
     await api('/api/trades/items', json({ ...body, share: true }));
     try { S.me.my_shares = (await api('/api/shares')).mine; } catch {}  // o menu da foto já mostra o compartilhamento
     return true;
@@ -4314,7 +4346,8 @@ $('#view-trade').addEventListener('click', async ev => {
     if (b.dataset.tradeRefuse) await api(`/api/trades/${t.id}/items/${b.dataset.tradeRefuse}`, json({ refused: b.dataset.refused === 'true' }, 'PATCH'));
     if (b.dataset.tradeAgree !== undefined) await api(`/api/trades/${t.id}/agree`, json({ version: t.version }));
     if (b.dataset.tradeEnd !== undefined) {
-      if (!confirm(`Encerrar a negociação com @${t.other.handle}? Nenhuma carta muda de coleção, e um novo interesse abre outra negociação.`)) return;
+      if (!await ask(`Encerrar a negociação com @${t.other.handle}?`, { ok: 'Encerrar', danger: true,
+        text: 'Nenhuma carta muda de coleção, e um novo interesse abre outra negociação.' })) return;
       await api(`/api/trades/${t.id}/refuse`, { method: 'POST' });
     }
     await refresh(true);

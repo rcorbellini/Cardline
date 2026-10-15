@@ -615,6 +615,12 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 
 /* editar carta */
 dialog.dlg.narrow { width: min(460px, calc(100vw - 32px)); }
+/* o alerta (ask() no app.js): estreito, o título e o texto curtos, e o rodapé padrão (.actions) */
+dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
+.askbody { padding: 22px; }
+.askbody h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+.askbody p { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.askbody .actions { margin-top: 20px; }
 .editcard { position: relative; padding: 22px; display: grid; gap: 14px; }
 .editcard h2 { margin: 0; font-size: 20px; padding-right: 40px; }
 .editcard p { margin: 0; font-size: 13px; }

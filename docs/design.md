@@ -44,6 +44,16 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
      antes de escolher a carta). Botão que surge do nada parece outra tela.
    - **Ação secundária do conteúdo é texto** (`.linkbtn`) junto do que ela muda: "Escolher outra" ao lado da carta,
      "Escolher outra foto" embaixo do recorte, "Excluir a lista" embaixo do rodapé.
+   - **Confirmação e aviso são o `ask()`/`notice()` do `app.js`, nunca `confirm()` ou `alert()`.** A caixa do navegador
+     sai cinza, com "cardline.com.br diz" e "OK", fora do vidro (o dono reclamou em 14/10/2026). Pela Apple (HIG
+     Alerts):
+     - o título curto diz a situação ("Excluir a lista “Moxfield”?"), e o texto vem só se ajudar;
+     - o botão diz o verbo ("Excluir", "Desconectar", "Tirar"), e "OK" só no aviso que só informa;
+     - o Cancelar fica à esquerda e não é o padrão (o foco cai nele), e Esc e o toque fora também cancelam;
+     - `danger` (vermelho) só quando a ação apaga algo. Isto é interpretação: a Apple guarda o estilo destrutivo para
+       a ação que a pessoa não escolheu de propósito, mas o próprio iPhone pinta de vermelho o "Apagar foto" do app Fotos.
+     - Alerta interrompe: use só para o que não dá para desfazer ou para um erro de uma ação que a pessoa pediu. Erro
+       de formulário vai no próprio formulário (`#copy-error`, `#lot-error`).
 4. **Nada de vidro sobre vidro.** Dentro de um painel ou diálogo, campos, grupos e formulários usam um preenchimento
    raso (`color-mix(in srgb, var(--text) 5–7%, transparent)`), sem desfoque nem lente. O vidro é a camada que flutua
    sobre o conteúdo.
@@ -339,6 +349,11 @@ mesmo em todos os gráficos:
   o estado não pode depender só da cor; o rádio é um círculo vazio ou cheio). O texto da página sai em JSON em
   `developer.apple.com/tutorials/data/design/human-interface-guidelines/<página>.json`, porque a página é montada por
   JavaScript e a busca não a lê.
+- Apple, HIG: [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) (título curto e completo,
+  texto só se acrescentar; até três botões com verbos de uma ou duas palavras; "OK" só no alerta que só informa;
+  sempre "Cancelar" para cancelar, à esquerda numa linha, e nunca como padrão; o mais provável à direita; o estilo
+  destrutivo para a ação destrutiva que a pessoa não escolheu de propósito; outras formas de cancelar, como o Esc; não
+  use alerta só para informar nem para ação comum que se desfaz).
 - Apple, HIG: [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) (Cancelar ou Fechar sai
   sem salvar; Done conclui; não mostre Cancelar, Done e Voltar juntos; Voltar é para um passo anterior, não para
   fechar).
