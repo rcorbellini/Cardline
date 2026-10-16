@@ -887,7 +887,6 @@ a.netbadge:hover { background: var(--panel-2); }
 .lotform { display: grid; gap: 10px; margin: 0 0 12px; }
 .lotform .kv { margin: 0; }
 .lotform .actions { gap: 8px; margin: 0; max-width: none; }
-.lotnote { margin: 8px 0 0; }
 .sealedtiles { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 6px 0 12px; }
 .sealedtiles div { display: grid; gap: 2px; }
 .sealedtiles small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
@@ -982,6 +981,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .account .kv > .rows > .usagerow { row-gap: 4px; padding: 7px 0 10px; min-height: 0; }
 .usagerow .bar { flex: 1 0 100%; margin: 0; }
 .usagerow .bar.full i { background: var(--down); }
+.kv .k:has(.infobtn) { display: flex; align-items: center; }  /* o "i" fica ao lado do rótulo, que quebra sozinho se for longo */
 .infobtn { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0;
   border: 0; border-radius: 50%; background: none; color: var(--muted); vertical-align: -4px; cursor: pointer; flex: none; }
 .infobtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }

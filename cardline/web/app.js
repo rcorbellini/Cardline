@@ -603,7 +603,7 @@ function cardSearch(box, game, onPick, focus = true) {  // a busca no catálogo 
   if (focus) input.focus();
 }
 // o formulário como os do iPhone: um grupo de linhas, o rótulo à esquerda e o controle à direita (a chave só aqui)
-const formSwitch = (id, label, on, disabled = false) => setRow(`<label for="${id}">${label}</label>`,
+const formSwitch = (id, label, on, disabled = false, info = '') => setRow(`<label for="${id}">${label}</label>${info ? infoBtn(info) : ''}`,
   `<input type="checkbox" role="switch" class="switch" id="${id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}>`);
 const qtyStepper = (id, v = 1) => `<span class="stepper qtystep"><button type="button" class="iconbtn small" data-step="-1" aria-label="Uma a menos">−</button>
   <input type="number" id="${id}" min="1" max="99" value="${v}" inputmode="numeric" aria-label="Quantidade"><button type="button" class="iconbtn small" data-step="1" aria-label="Uma a mais">+</button></span>`;
@@ -1198,9 +1198,8 @@ function pickProduct(r, u) {
           <span class="muted small">${i ? 'Também casou com a foto' : 'O que mais casou com a foto'}</span></span></button></li>`).join('')}</ul>` : ''}
       <div><div class="kv formrows">
         ${setRow('<label for="sealed-set">Set</label>', `<select id="sealed-set" class="grow">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</select>`)}
-        ${setRow('<label for="sealed-product">Produto</label>', '<select id="sealed-product" class="grow" disabled></select>')}
-      </div>
-      <p class="kvnote">Entra nos lacrados com o preço de mercado de hoje quando você reprocessar.</p></div>
+        ${setRow(`<label for="sealed-product">Produto</label>${infoBtn('Entra nos lacrados com o preço de mercado de hoje quando você reprocessar.')}`, '<select id="sealed-product" class="grow" disabled></select>')}
+      </div></div>
       <div class="actions"><button class="btn" id="sealed-save" disabled>Incluir nos lacrados</button></div>
       <p class="error" id="sealed-error" hidden></p>
     </form>`;
@@ -2531,7 +2530,7 @@ function sealedInterest(g) {  // no lacrado de outra pessoa: põe uma unidade na
 // o detalhe do lacrado: a foto grande, o valor de hoje e as compras, cada uma com a quantidade e o pago
 let openSealedKey = null;
 // o pago por unidade numa linha do formulário: o valor e a moeda (opcional)
-const paidRow = (id, paid, cur) => setRow(`<label for="${id}-paid">Pago, cada</label>`,
+const paidRow = (id, paid, cur, info = '') => setRow(`<label for="${id}-paid">Pago, cada</label>${info ? infoBtn(info) : ''}`,
   `<input type="text" id="${id}-paid" class="money" inputmode="decimal" placeholder="0,00" value="${paid != null ? nf.format(paid) : ''}">
    <select id="${id}-cur" class="cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD" ${cur === 'USD' ? 'selected' : ''}>US$</option></select>`);
 function lotForm(x) {  // uma compra nova (sem x) ou a edição de uma
@@ -2575,10 +2574,9 @@ function openSealed(key, keep = false) {
           <ul class="legend" id="sealed-legend"></ul></div>
           <div class="chartwrap" id="sealed-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>` : ''}
         <p class="error" id="lot-error" hidden></p>
-        ${kvHead(g.lots.length > 1 ? `Compras (${g.lots.length})` : 'Compras', own && g.product_id != null ? '<button class="btn ghost small" data-lot-new>+ Nova compra</button>' : '')}
+        ${kvHead((g.lots.length > 1 ? `Compras (${g.lots.length})` : 'Compras') + (own ? infoBtn('Comprou outra leva por outro preço? Use “+ Nova compra”: cada compra guarda a quantidade e quanto você pagou por unidade.') : ''), own && g.product_id != null ? '<button class="btn ghost small" data-lot-new>+ Nova compra</button>' : '')}
         <div id="lot-slot"></div>
         <ul class="copies lots">${lots}</ul>
-        ${own ? '<p class="muted small lotnote">Comprou outra leva por outro preço? Use “+ Nova compra”: cada compra guarda a quantidade e quanto você pagou por unidade.</p>' : ''}
       </div>
     </div>`);
   $('#dlg').className = 'dlg sealeddlg';
@@ -2694,9 +2692,8 @@ function sealedForm() {
         ${setRow('<label for="sealed-set">Set</label>', `<select id="sealed-set" class="grow">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</select>`)}
         ${setRow('<label for="sealed-product">Produto</label>', '<select id="sealed-product" class="grow" disabled></select>')}
         ${setRow('Quantidade', qtyStepper('sealed-qty'))}
-        ${paidRow('sealed', null, S.cur === 'USD' ? 'USD' : 'BRL')}
-      </div>
-      <p class="kvnote">O pago é por unidade e opcional. Com ele, o lacrado entra no resultado da coleção.</p></div>
+        ${paidRow('sealed', null, S.cur === 'USD' ? 'USD' : 'BRL', 'O pago é por unidade e opcional. Com ele, o lacrado entra no resultado da coleção.')}
+      </div></div>
       <div class="actions"><button class="btn" id="sealed-save" disabled>Adicionar aos lacrados</button></div>
       <p class="error" id="sealed-error" hidden></p>
     </form>`;
@@ -4336,11 +4333,11 @@ function listForm(l) {
         ${setRow('<label for="list-name">Nome</label>', `<input id="list-name" class="grow" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Deck do Jafar">`)}
         ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
         ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
-        ${formSwitch('list-tradable', 'Cartas da lista livres para troca', l?.tradable)}
+        ${formSwitch('list-tradable', 'Cartas livres para troca', l?.tradable, false, 'Desligado, as cópias que completam a lista ficam reservadas e fora das negociações. Ligado, elas contam na lista mas seguem livres para troca.')}
         ${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only).replace('<div>', '<div id="list-foil-row">')}
       </div>
       <p class="kvnote" id="list-note"></p></div>
-      <p class="kvnote">Desligado, as cópias que completam a lista ficam reservadas e fora das negociações. Ligado, elas contam na lista mas seguem livres para troca. Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
+      <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
       <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button></div>
       ${l ? '<p class="center"><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button></p>' : ''}
       <p class="error" id="list-error" hidden></p>
