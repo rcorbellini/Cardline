@@ -1153,20 +1153,19 @@ async function changeRunSets(r, codes) {
 function renderRunLists(r, editable) {
   const box = $('#r-listpick');
   if (r.kind !== 'cadastro' || !S.lists) { patch(box, ''); return; }
-  const all = S.lists.lists.filter(l => l.game === r.game), chosen = (r.options.lists || []).map(id => all.find(l => l.id === id)).filter(Boolean);
-  const free = all.filter(l => !chosen.includes(l));
-  if (!chosen.length && !(editable && free.length)) { patch(box, ''); return; }
-  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas</h4>
-    <div class="newsets">${chosen.map(l => `<span class="chip setchip"><a href="${listUrl(l)}">${esc(l.name)}</a>
-      ${editable ? `<button type="button" class="linkbtn" data-action="list-remove" data-list="${l.id}" aria-label="Tirar a lista ${esc(l.name)}">✕</button>` : ''}</span>`).join('')}
-      ${editable && free.length ? `<select id="run-list-add" aria-label="Pôr as cartas numa lista"><option value="">+ Adicionar lista</option>
-        ${free.map(l => `<option value="${l.id}">${esc(l.name)} · ${listKind(l)}${l.exclusive ? ' · exclusiva' : ''}</option>`).join('')}</select>` : ''}</div>
-    <p class="muted small">${chosen.length ? 'As cartas entram nestas listas, além da coleção. Excluir a pipeline devolve as listas como estavam.' : 'As cartas só entram na coleção.'}</p></section>`);
-  const add = $('#run-list-add');
-  if (add) add.onchange = () => {
-    const l = all.find(x => x.id === +add.value);
-    if (l) changeRunLists(r, l.exclusive ? [l.id] : [...chosen.filter(x => !x.exclusive).map(x => x.id), l.id]);
-  };
+  const all = S.lists.lists.filter(l => l.game === r.game), ids = r.options.lists || [];
+  const shown = editable ? all : all.filter(l => ids.includes(l.id));  // sem editar, só as listas escolhidas
+  if (!shown.length) { patch(box, ''); return; }
+  // o mesmo componente de lista dos outros lugares: o nome (link), o progresso e a chave de pôr as cartas na lista
+  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas${infoBtn('As cartas entram nas listas ligadas, além da coleção. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
+    ${cardListsDl(shown.map(l => cardListRow(l, null, false, { link: true, sub: `${listKind(l).toLowerCase()}${l.exclusive ? ', exclusiva' : ''}`, state: `<span class="num">${l.have} de ${l.total}</span>`,
+      switchAttrs: `data-runlist="${l.id}" ${editable ? '' : 'disabled'}`, checked: ids.includes(l.id), switchLabel: `Pôr as cartas em ${l.name}` })))}</section>`);
+  box.querySelectorAll('[data-runlist]').forEach(sw => sw.onchange = () => {
+    const l = all.find(x => x.id === +sw.dataset.runlist);
+    const next = !sw.checked ? ids.filter(i => i !== l.id)
+      : l.exclusive ? [l.id] : [...ids.filter(i => !all.find(x => x.id === i)?.exclusive), l.id];
+    changeRunLists(r, next);
+  });
 }
 async function changeRunLists(r, ids) {
   try { await api(`/api/runs/${r.id}`, json({ lists: ids }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
@@ -1532,7 +1531,6 @@ $('#view-run').addEventListener('click', async ev => {
       changeRunSets(r, action === 'set-add' ? [...chosen, target.dataset.code] : chosen.filter(c => c !== target.dataset.code));
       return;
     }
-    if (action === 'list-remove') { changeRunLists(S.run, (S.run.options.lists || []).filter(i => i !== +target.dataset.list)); return; }
     if (action === 'unsure-dismiss' || action === 'unsure-restore') {
       target.disabled = true;
       const uid = encodeURIComponent(target.dataset.uid);
@@ -1936,21 +1934,23 @@ $('#new-sets').addEventListener('click', ev => {
 // as listas em que o cadastro põe as cartas (além da coleção): chips que se ligam e desligam, e uma lista nova, que só
 // nasce com o envio. Uma lista exclusiva fica sozinha ('new' é a lista nova)
 let newLists = [], newListDraft = null, newListOpen = false;
-const listChip = (key, name, sub, on, drop = '') => `<span class="chip listchip" data-on="${on}"><button type="button" data-newlist="${key}" aria-pressed="${on}">${esc(name)} <span class="muted">${sub}</span></button>${drop}</span>`;
 function pickLists(keys, key, exclusive) {  // liga ou desliga uma lista, respeitando a regra da exclusiva
   if (keys.includes(key)) return keys.filter(k => k !== key);
   return exclusive(key) ? [key] : [...keys.filter(k => !exclusive(k)), key];
 }
+// as listas em que a pipeline põe as cartas: o mesmo componente de lista dos outros lugares (linhas com o nome, o progresso
+// e a chave; docs/design.md, "Carta em listas"). `attr` é o atributo que diz de que lista é cada chave
+const listPickRow = (l, on, attr, o = {}) => cardListRow(l, null, false, { link: o.link, sub: `${listKind(l).toLowerCase()}${l.exclusive ? ', exclusiva' : ''}`,
+  state: `<span class="num">${l.have} de ${l.total}</span>`, switchAttrs: `${attr}="${l.id}"`, checked: on, switchLabel: `Pôr as cartas em ${l.name}` });
 function listPickerHtml(ls, keys, draft, open) {
-  const sub = l => `${listKind(l)}${l.exclusive ? ' · exclusiva' : ''}`;
-  return ls.map(l => listChip(l.id, l.name, sub(l), keys.includes(l.id))).join('')
-    + (draft ? listChip('new', draft.name, `${draft.kind === 'deck' ? 'Deck · exclusivo' : 'Coleção'} · nova`, keys.includes('new'),
-        '<button type="button" class="linkbtn" data-newlist-drop aria-label="Tirar a lista nova">✕</button>') : '')
+  const rows = ls.map(l => listPickRow(l, keys.includes(l.id), 'data-newlist'));
+  if (draft) rows.push(kv(`${esc(draft.name)} <span class="muted">· ${draft.kind === 'deck' ? 'deck, exclusivo' : 'coleção'}, nova</span>`,
+    `<button type="button" class="linkbtn" data-newlist-drop aria-label="Tirar a lista nova">Tirar</button><input type="checkbox" role="switch" class="switch" data-newlist="new" ${keys.includes('new') ? 'checked' : ''} aria-label="Pôr as cartas na lista nova">`));
+  return (rows.length ? cardListsDl(rows) : '<p class="kvnote">Você ainda não tem listas deste jogo.</p>')
     + (open ? `<span class="inline newlistform"><input id="newlist-name" maxlength="60" placeholder="Nome da lista" aria-label="Nome da lista nova">
         <span class="seg" role="group" aria-label="Tipo"><button type="button" data-newlist-kind="colecao" aria-pressed="true">Coleção</button><button type="button" data-newlist-kind="deck" aria-pressed="false">Deck</button></span>
         <button type="button" class="btn ghost small" data-newlist-save>Criar</button></span>`
-      : draft ? '' : '<button type="button" class="linkbtn" data-newlist-make>+ Nova lista</button>')
-    + (!ls.length && !draft && !open ? '<span class="muted small">Você ainda não tem listas deste jogo.</span>' : '');
+      : draft ? '' : '<button type="button" class="linkbtn" data-newlist-make>+ Nova lista</button>');
 }
 function renderNewLists() {
   const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
@@ -4664,10 +4664,10 @@ $('#col-listas').addEventListener('click', async ev => {
 // passo − 1 + e a chave de pôr ou tirar), na linha da pipeline (só ver) e no editar da carta (a chave marca a lista). Cada
 // linha: o nome da lista (e "deck" ou "side" no Magic), o estado (tem 2 de 4, ou tem/falta na coleção) e, se pedido, a chave
 function cardListRow(l, m, side, o = {}) {
-  const tag = l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : '';
+  const tag = (l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : '') + (o.sub ? ` <span class="muted">· ${o.sub}</span>` : '');
   const name = (o.link === false ? esc(l.name) : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>`) + tag;
   const where = side ? ' no side' : '';
-  const state = !m ? '' : l.kind === 'deck' ? (o.stepper ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty - 1}" aria-label="Uma cópia a menos${where}">−</button>
+  const state = o.state !== undefined ? o.state : !m ? '' : l.kind === 'deck' ? (o.stepper ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty - 1}" aria-label="Uma cópia a menos${where}">−</button>
       <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty + 1}" aria-label="Uma cópia a mais${where}">+</button></span>`
       : `<span class="num">${m.have} de ${m.qty}</span>`)
     : `<span class="muted">${m.have ? 'tem' : 'falta'}</span>`;

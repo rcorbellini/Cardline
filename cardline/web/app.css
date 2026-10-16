@@ -1183,10 +1183,6 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .newsets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
 .newsets .setchip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text); padding: 3px 4px 3px 10px; }
 .newsets .setchip .linkbtn { padding: 0 4px; }
-.listchip { display: inline-flex; align-items: center; gap: 2px; padding: 0; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); border-radius: 999px; }
-.listchip > button:first-child { font: inherit; font-size: 13px; color: inherit; background: none; border: 0; padding: 5px 12px; cursor: pointer; border-radius: 999px; }
-.listchip[data-on="true"] { background: color-mix(in srgb, var(--text) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }  /* escolhida: neutra, sem a cor do destaque */
-.listchip .linkbtn { padding: 0 8px 0 0; }
 .pulllists { grid-column: 1 / -1; }
 .pulllists .kv { margin: 0; font-size: 13px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; }
 .pulllists .kv > div { min-height: 34px; padding: 4px 6px; }
@@ -1443,3 +1439,6 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .tradegroup .slist { list-style: none; margin: 0 -16px -14px; padding: 0; }  /* as linhas vão de ponta a ponta do bloco */
 .tradegroup .slist > li:last-child { border-radius: 0 0 22px 22px; }
 .editcard .listkv .k, .pulllists .listkv .k { color: var(--text); }
+.newsets .listkv { flex: 1 1 100%; min-width: 0; margin: 0; }
+#r-listpick .listkv { margin-top: 6px; }
+.listkv dd { flex-wrap: nowrap; white-space: nowrap; }  /* o estado e a chave ficam na mesma linha; o nome da lista é que quebra */

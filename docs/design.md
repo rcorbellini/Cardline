@@ -540,13 +540,14 @@ mesmo em todos os gráficos:
   `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.
 
 ### Cadastro: as listas da pipeline (16/10/2026)
-- **Na nova pipeline (tipo cadastro)**, "Adicionar as cartas a listas" (com o "i") traz uma pílula por lista do jogo
-  (`.listchip`: o nome e, em cinza, "Coleção" ou "Deck · exclusiva"), que se liga e desliga; escolhida é neutra
-  (lente cheia e contorno na cor do texto, sem o destaque). "+ Nova lista" abre o nome e o tipo ali mesmo e vira uma
-  pílula "nova" com ✕: a lista só nasce com o envio (se o envio falhar, ela não sobra). Uma lista exclusiva (o deck
+- **Na nova pipeline (tipo cadastro)**, "Adicionar as cartas a listas" (com o "i") usa o componente "Carta em
+  listas" (`cardListRow`/`cardListsDl`, o mesmo do detalhe da carta): uma linha por lista do jogo, com o nome (link),
+  "coleção" ou "deck, exclusiva" em cinza, o progresso ("4 de 60") e a chave. As pílulas avulsas (`.listchip`) saíram
+  (o dono pediu o componente padrão em 16/10/2026). "+ Nova lista" abre o nome e o tipo ali mesmo e vira uma linha
+  "nova" com "Tirar": a lista só nasce com o envio (se o envio falhar, ela não sobra). Uma lista exclusiva (o deck
   nasce assim) fica sozinha: ligar uma troca as outras, e ligar uma compartilhada tira a exclusiva.
-- **Na página da pipeline**, uma seção "Listas" (como a dos sets) com o nome de cada lista (link), o ✕ para tirar e
-  o seletor "+ Adicionar lista". Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
+- **Na página da pipeline**, a seção "Listas" usa o mesmo componente: todas as listas do jogo, com a chave ligada nas
+  escolhidas (só as escolhidas, sem editar). Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
 - **Sem pesquisa da Apple:** é o molde dos sets do cadastro (`.newsets` + chip), aplicado às listas.
 
 ### Abertura: a marca de lista nas cartas (16/10/2026)
