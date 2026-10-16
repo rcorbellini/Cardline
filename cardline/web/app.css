@@ -652,6 +652,8 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .kindchip { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 /* o tipo é informação, não ação: sem cor (a do destaque é só da ação principal, docs/design.md) */
 .kindchip { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
+.kindchip.deck { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.kindchip.colecao { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, transparent); }
 .kindchip.partnervideo { margin-left: 4px; }
 .jobinfo { padding: 14px 16px; margin: 14px 0; }
 .jobinfo dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; font-size: 14px; }

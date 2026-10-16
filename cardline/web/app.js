@@ -3995,8 +3995,8 @@ function listRow(l) {
     <a class="runrow listrow" href="#/colecao/listas/${l.id}?jogo=${S.game}">
     ${listFan(l)}
     <span class="rinfo">
-      <span class="rtitle"><b>${esc(l.name)}</b></span>
-      <small><span>${listKind(l)}</span>${l.exclusive ? ' · <span>exclusiva</span>' : ''}</small>
+      <span class="rtitle"><b>${esc(l.name)}</b><span class="kindchip ${l.kind}">${listKind(l)}</span></span>
+      <small>${l.exclusive ? '<span>exclusiva</span> · ' : ''}<span>alterada em ${new Date(l.updated_at).toLocaleDateString('pt-BR')}</span></small>
       <small><span>${l.have} de ${l.total}</span>${!l.total ? ' · <span>vazia</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completa</span>'}</small>
       ${left ? `<small class="svalm"><span><b class="num">${money(l.missing_usd)}</b> para completar</span></small>` : ''}
       <div class="bar"><i style="width:${l.total ? Math.round(l.have / l.total * 100) : 0}%"></i></div>
@@ -4116,7 +4116,7 @@ function renderList() {
   const sub = l.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam).'
     : `Uma de cada carta${l.foil_only ? `, só cópias ${esc(G().foil_label.toLowerCase())}` : ''}.`;
   patch($('#list-head'), `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a>
-    <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
+    <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
     <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar o texto</button>' : ''}</p>
     <div class="stats">${statCard('Tenho', `${l.have} de ${l.total}`, !l.total ? 'lista vazia' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completa')}
       ${statCard('Para completar', money(l.missing_usd), 'pelo preço de hoje')}</div>

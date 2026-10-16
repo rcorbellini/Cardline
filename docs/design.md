@@ -151,6 +151,8 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Status só quando pede atenção.** "Concluída" não aparece. Na fila e rodando, a linha de baixo já diz (a vez na
   fila, ou a barra com o passo), então também não ganham chip. Falhou, interrompida e desatualizada ganham.
 - **O tipo é informação, não ação:** o `.kindchip` é neutro em todo lugar, sem a cor do destaque.
+  Na listagem de listas, o tipo se vê pela forma, não pela cor: Deck é pílula cheia (`.kindchip.deck`) e Coleção é
+  pílula só com contorno (`.kindchip.colecao`). A linha de baixo traz "alterada em" com a data da última mudança.
 - **"+ Nova pipeline" aparece uma vez só:** no topo (computador) e no menu de baixo (celular). Nada de um terceiro
   botão na barra da lista.
 - **As atualizações têm a lista delas** (link "Atualizações", só do dono). Em "Todas" só entra a que está rodando:
