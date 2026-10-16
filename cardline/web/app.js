@@ -4274,9 +4274,33 @@ function browseTile(l, x, c) {
 }
 // a lista: a tabela da coleção (no celular, linhas), apagada a linha da carta que falta; em "Adicionar cartas", o ✓
 // das que já estão na lista
-function browseTable(l, g) {
+// os grupos da lista, como os sites de deck separam (docs/design.md, "Grupos da lista"): o deck pelo tipo da carta, na
+// ordem de cada jogo, e a coleção pela raridade, da mais rara para a mais comum
+const MTG_GROUPS = [['Criaturas', /Creature/], ['Terrenos', /Land/], ['Planeswalkers', /Planeswalker/], ['Batalhas', /Battle/],
+  ['Mágicas instantâneas', /Instant/], ['Feitiços', /Sorcery/], ['Artefatos', /Artifact/], ['Encantamentos', /Enchantment/]];
+const MTG_ORDER = ['Criaturas', 'Planeswalkers', 'Batalhas', 'Mágicas instantâneas', 'Feitiços', 'Artefatos', 'Encantamentos', 'Terrenos', 'Outras'];
+const GROUP_ORDER = { lorcana: ['Personagens', 'Ações', 'Itens', 'Locais', 'Outras'], pokemon: ['Pokémon', 'Treinadores', 'Energias', 'Outras'], magic: MTG_ORDER };
+function listGroupOf(l, c) {  // [posição, rótulo] do grupo da carta
+  if (l.kind !== 'deck') { const r = rar(c.rarity, l.game); return [-r.rank, r.label]; }
+  const t = c.type || '';
+  const label = l.game === 'magic' ? (MTG_GROUPS.find(([, re]) => re.test(t))?.[0] || 'Outras')
+    : l.game === 'lorcana' ? ({ Character: 'Personagens', Action: 'Ações', Item: 'Itens', Location: 'Locais' }[t.split(' · ')[0]] || 'Outras')
+    : ({ Pokemon: 'Pokémon', Trainer: 'Treinadores', Energy: 'Energias' }[t.split(' · ')[0]] || 'Outras');
+  return [GROUP_ORDER[l.game].indexOf(label), label];
+}
+function listGroups(l, g) {  // os cartões da lista em grupos; com a lista só pela metade (Mostrar mais), sem a contagem
+  const map = new Map(), whole = g.count === g.items.length;
+  for (const x of g.items) {
+    const [order, label] = listGroupOf(l, g.cards[x.card]);
+    if (!map.has(label)) map.set(label, { label, order, items: [], n: 0 });
+    const gr = map.get(label);
+    gr.items.push(x); gr.n += l.kind === 'deck' && x.member ? x.qty : 1;
+  }
+  return [...map.values()].sort((a, b) => a.order - b.order).map(gr => ({ ...gr, n: whole ? gr.n : null }));
+}
+function browseTable(l, g, groups = null) {
   return `<div class="tablewrap"><table class="list cardlist listcards"><thead><tr>${LV.add ? '<th><span class="sr">Na lista</span></th>' : ''}<th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th>
-    <th>${esc(G(l.game).color_label)}</th><th class="r"><span class="sr">Tenho</span></th><th class="r">Preço</th></tr></thead><tbody>${g.items.map(x => {
+    <th>${esc(G(l.game).color_label)}</th><th class="r"><span class="sr">Tenho</span></th><th class="r">Preço</th></tr></thead>${(groups || [{ items: g.items }]).map(gr => `<tbody>${gr.label ? `<tr class="grouprow"><th colspan="${LV.add ? 8 : 7}" scope="colgroup">${esc(gr.label)}${gr.n != null ? ` <span class="muted">· ${nint(gr.n)}</span>` : ''}</th></tr>` : ''}${gr.items.map(x => {
     const c = g.cards[x.card], st = listState(l, x), r = rar(c.rarity, l.game), code = `${esc(shortCode(c.set))}/${esc(c.number)}`;
     return `<tr class="${st.ok ? '' : 'off'}" data-lt="${esc(x.card)}" title="${esc(c.name)}: ${st.ok ? 'você tem' : 'falta'}">
       ${LV.add ? `<td class="cmark">${st.mark ? '<span class="lmark on" aria-hidden="true">✓</span><span class="sr">Na lista</span>' : ''}</td>` : ''}
@@ -4287,7 +4311,7 @@ function browseTable(l, g) {
       <td class="cink">${esc(inkLabel(c.ink))}</td>
       <td class="r chave">${st.pills.map(p => `<span class="lpill${st.ok ? ' have' : ''}">${p}</span>`).join(' ')}</td>
       <td class="r price cprice">${money(listPrice(l, c))}</td></tr>`;
-  }).join('')}</tbody></table></div>`;
+  }).join('')}</tbody>`).join('')}</table></div>`;
 }
 function drawList(l) {
   if (!LV || LV.id !== l.id) return;
@@ -4319,7 +4343,13 @@ function drawList(l) {
     ${g?.unknown.length ? `<p class="warnbox"><b>Não reconheci ${g.unknown.length === 1 ? 'esta linha' : 'estas linhas'}:</b> ${g.unknown.map(esc).join(' · ')}.
       Confira o nome (em inglês, com o subtítulo depois de " - ").</p>` : ''}
     ${g?.ignored?.length ? `<p class="muted small listnote">Deixei de fora ${g.ignored.length === 1 ? 'a carta do sideboard' : `as ${g.ignored.length} cartas do sideboard`} (só o deck de Magic tem sideboard): ${g.ignored.map(esc).join(' · ')}.</p>` : ''}
-    ${!g?.items.length ? empty : F.view === 'list' ? browseTable(l, g) : `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`}${more}
+    ${!g?.items.length ? empty : (() => {
+      const groups = LV.add ? null : listGroups(l, g);  // na lista, em grupos; em "Adicionar cartas", o catálogo inteiro, sem
+      return F.view === 'list' ? browseTable(l, g, groups)
+        : groups ? groups.map(gr => `<section class="listgroup"><h3 class="grouphead">${esc(gr.label)}${gr.n != null ? ` <span class="muted">· ${nint(gr.n)}</span>` : ''}</h3>
+            <div class="grid">${gr.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div></section>`).join('')
+        : `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`;
+    })()}${more}
     ${LV.add ? '' : `<div class="listoffers">${offersHtml(l)}</div>`}`);
 }
 async function listBulk(l, action, btn) {  // "Adicionar todas" (ao deck ou ao side) ou "Remover todas": o que o filtro mostra

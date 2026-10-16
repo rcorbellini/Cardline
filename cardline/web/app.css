@@ -1360,12 +1360,16 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .listcta { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 18px; }
 /* a lista (tabela) da página da lista: o ✓ à esquerda em "Adicionar cartas", apagada (sem cor) a carta que falta */
 .listcards tbody tr { cursor: pointer; }
+.listcards tr.grouprow { cursor: default; }
+.listcards tr.grouprow th { text-align: left; padding: 16px 4px 6px; font-size: 13px; font-weight: 600; color: var(--muted); border: 0; background: none; }
+.listgroup .grouphead { margin: 20px 4px 8px; }
 .listcards .cmark { width: 26px; padding-right: 0; }
 .listcards .lpill:not(.have) { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .listcards tr.off .cthumb img { filter: grayscale(1); opacity: .45; }
 .listcards tr.off .cmain { opacity: .6; }
 .listcards .chave { white-space: nowrap; }
 @media (max-width: 560px) {
+  .listcards tr.grouprow { display: block; padding: 0; border: 0; background: none; box-shadow: none; }
   .cardlist.listcards tr { grid-template-columns: 24px 40px minmax(0, 1fr) auto; grid-template-areas: "mark img main price" "mark img main have"; column-gap: 10px; }
   .cardlist.listcards tr:not(:has(.cmark)) { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "img main price" "img main have"; }
   .listcards .cmark { grid-area: mark; width: auto; }

@@ -492,3 +492,21 @@ mesmo em todos os gráficos:
   quando a carta está lá, o passo − 1 +.
 - **Pesquisa:** nenhuma referência da Apple para isso; é a leitura do pedido do dono sobre o molde das listas que já
   existe.
+
+### Grupos da lista (16/10/2026)
+- **Na página da lista (só as cartas que já estão nela), não em "Adicionar cartas":** o deck se agrupa pelo tipo da
+  carta, na ordem de cada jogo, e a coleção pela raridade, da mais rara para a mais comum. Cada grupo tem o título
+  (`.grouphead`) com a contagem de cópias ("Criaturas · 24"), na grade e na tabela (uma linha `.grouprow` dentro da
+  tabela). Com a lista só pela metade ("Mostrar mais"), a contagem some, porque ficaria errada.
+- **Magic:** Criaturas, Planeswalkers, Batalhas, Mágicas instantâneas, Feitiços, Artefatos, Encantamentos, Terrenos e
+  Outras. É a ordem dos sites de deck de Magic (Moxfield, Archidekt). Uma carta com mais de um tipo vai para o primeiro
+  que vale: criatura antes de tudo ("Artefato Criatura" é criatura), terreno antes de artefato ("Terreno Artefato" é
+  terreno). Não há grupo do Comandante, porque o cardline não sabe qual é.
+- **Lorcana:** Personagens, Ações (as canções são ações), Itens e Locais, os quatro tipos do jogo.
+- **Pokémon:** Pokémon, Treinadores e Energias, a divisão do baralho no Pokémon TCG Live e nos sites de lista.
+- **Fontes (a pesquisa foi curta, não é uma leitura detalhada de cada site):**
+  [Disney Lorcana, Quick Start](https://files.disneylorcana.com/S3_Quick_Start_Book_EN.pdf) (os quatro tipos de carta),
+  [EDHREC, guia do Archidekt](https://edhrec.com/guides/how-to-use-archidekt-the-mtg-deckbuilding-site) (o Archidekt
+  agrupa o deck por categorias e tipos) e a divisão em Pokémon, Treinador e Energia do baralho do Pokémon TCG. A ordem
+  exata dos grupos de Magic e a escolha das canções dentro de Ações são a leitura do que os sites mostram; mude aqui
+  se o dono preferir outra.
