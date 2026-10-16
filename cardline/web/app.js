@@ -883,7 +883,7 @@ function runSkeleton() {
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div><div class="sectionhead"><h3 id="r-cards-title">Cartas</h3><span class="secside"><span class="muted" id="r-cards-sub"></span><span id="r-sanitize"></span></span></div>
-        <div id="r-sets"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
+        <div id="r-sets"></div><div id="r-listpick"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side"><div class="panel"><ul class="steps" id="r-steps"></ul></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
@@ -996,6 +996,7 @@ function renderRun() {
   $('#r-cards-title').textContent = r.kind === 'lacrados' ? 'Boosters' : 'Cartas';
   renderUnsure(r, editable);
   renderRunSets(r, editable);
+  renderRunLists(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
@@ -1129,6 +1130,29 @@ async function changeRunSets(r, codes) {
     renderRunSets(S.run, true); return;
   }
   try { await api(`/api/runs/${r.id}`, json({ sets: codes }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
+}
+// as listas em que o cadastro põe as cartas: dá para tirar e pôr outra; mudar reprocessa o registro (as cartas saem das
+// listas antigas e entram nas novas)
+function renderRunLists(r, editable) {
+  const box = $('#r-listpick');
+  if (r.kind !== 'cadastro' || !S.lists) { patch(box, ''); return; }
+  const all = S.lists.lists.filter(l => l.game === r.game), chosen = (r.options.lists || []).map(id => all.find(l => l.id === id)).filter(Boolean);
+  const free = all.filter(l => !chosen.includes(l));
+  if (!chosen.length && !(editable && free.length)) { patch(box, ''); return; }
+  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas</h4>
+    <div class="newsets">${chosen.map(l => `<span class="chip setchip"><a href="${listUrl(l)}">${esc(l.name)}</a>
+      ${editable ? `<button type="button" class="linkbtn" data-action="list-remove" data-list="${l.id}" aria-label="Tirar a lista ${esc(l.name)}">✕</button>` : ''}</span>`).join('')}
+      ${editable && free.length ? `<select id="run-list-add" aria-label="Pôr as cartas numa lista"><option value="">+ Adicionar lista</option>
+        ${free.map(l => `<option value="${l.id}">${esc(l.name)} · ${listKind(l)}${l.exclusive ? ' · exclusiva' : ''}</option>`).join('')}</select>` : ''}</div>
+    <p class="muted small">${chosen.length ? 'As cartas entram nestas listas, além da coleção. Excluir a pipeline devolve as listas como estavam.' : 'As cartas só entram na coleção.'}</p></section>`);
+  const add = $('#run-list-add');
+  if (add) add.onchange = () => {
+    const l = all.find(x => x.id === +add.value);
+    if (l) changeRunLists(r, l.exclusive ? [l.id] : [...chosen.filter(x => !x.exclusive).map(x => x.id), l.id]);
+  };
+}
+async function changeRunLists(r, ids) {
+  try { await api(`/api/runs/${r.id}`, json({ lists: ids }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
 function renderUnsure(r, editable) {
   const items = r.unsure_items || [], gone = r.dismissed || [];
@@ -1485,6 +1509,7 @@ $('#view-run').addEventListener('click', async ev => {
       changeRunSets(r, action === 'set-add' ? [...chosen, target.dataset.code] : chosen.filter(c => c !== target.dataset.code));
       return;
     }
+    if (action === 'list-remove') { changeRunLists(S.run, (S.run.options.lists || []).filter(i => i !== +target.dataset.list)); return; }
     if (action === 'unsure-dismiss' || action === 'unsure-restore') {
       target.disabled = true;
       const uid = encodeURIComponent(target.dataset.uid);
@@ -1846,11 +1871,54 @@ $('#new-sets').addEventListener('click', ev => {
   const b = ev.target.closest('[data-unset]');
   if (b) { newSets = newSets.filter(c => c !== b.dataset.unset); renderNewSets(); }
 });
+// as listas em que o cadastro põe as cartas (além da coleção): chips que se ligam e desligam, e uma lista nova, que só
+// nasce com o envio. Uma lista exclusiva fica sozinha ('new' é a lista nova)
+let newLists = [], newListDraft = null, newListOpen = false;
+const listChip = (key, name, sub, on, drop = '') => `<span class="chip listchip" data-on="${on}"><button type="button" data-newlist="${key}" aria-pressed="${on}">${esc(name)} <span class="muted">${sub}</span></button>${drop}</span>`;
+function pickLists(keys, key, exclusive) {  // liga ou desliga uma lista, respeitando a regra da exclusiva
+  if (keys.includes(key)) return keys.filter(k => k !== key);
+  return exclusive(key) ? [key] : [...keys.filter(k => !exclusive(k)), key];
+}
+function listPickerHtml(ls, keys, draft, open) {
+  const sub = l => `${listKind(l)}${l.exclusive ? ' · exclusiva' : ''}`;
+  return ls.map(l => listChip(l.id, l.name, sub(l), keys.includes(l.id))).join('')
+    + (draft ? listChip('new', draft.name, `${draft.kind === 'deck' ? 'Deck · exclusivo' : 'Coleção'} · nova`, keys.includes('new'),
+        '<button type="button" class="linkbtn" data-newlist-drop aria-label="Tirar a lista nova">✕</button>') : '')
+    + (open ? `<span class="inline newlistform"><input id="newlist-name" maxlength="60" placeholder="Nome da lista" aria-label="Nome da lista nova">
+        <span class="seg" role="group" aria-label="Tipo"><button type="button" data-newlist-kind="colecao" aria-pressed="true">Coleção</button><button type="button" data-newlist-kind="deck" aria-pressed="false">Deck</button></span>
+        <button type="button" class="btn ghost small" data-newlist-save>Criar</button></span>`
+      : draft ? '' : '<button type="button" class="linkbtn" data-newlist-make>+ Nova lista</button>')
+    + (!ls.length && !draft && !open ? '<span class="muted small">Você ainda não tem listas deste jogo.</span>' : '');
+}
+function renderNewLists() {
+  const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
+  patch($('#new-lists'), newKind() === 'cadastro' ? listPickerHtml(ls, newLists, newListDraft, newListOpen) : '');
+}
+$('#new-lists').addEventListener('click', ev => {
+  const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
+  const exclusive = k => k === 'new' ? newListDraft?.kind === 'deck' : !!ls.find(l => l.id === +k)?.exclusive;
+  const t = ev.target.closest('[data-newlist], [data-newlist-make], [data-newlist-drop], [data-newlist-kind], [data-newlist-save]');
+  if (!t) return;
+  if (t.dataset.newlist) newLists = pickLists(newLists, t.dataset.newlist === 'new' ? 'new' : +t.dataset.newlist, exclusive);
+  else if (t.dataset.newlistMake !== undefined) { newListOpen = true; renderNewLists(); $('#newlist-name')?.focus(); return; }
+  else if (t.dataset.newlistDrop !== undefined) { newListDraft = null; newLists = newLists.filter(k => k !== 'new'); }
+  else if (t.dataset.newlistKind) { document.querySelectorAll('[data-newlist-kind]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  else if (t.dataset.newlistSave !== undefined) {
+    const name = $('#newlist-name').value.trim();
+    if (!name) { $('#newlist-name').focus(); return; }
+    const kind = document.querySelector('[data-newlist-kind][aria-pressed="true"]').dataset.newlistKind;
+    newListDraft = { name, kind }; newListOpen = false;
+    newLists = pickLists(newLists.filter(k => k !== 'new'), 'new', exclusive);
+  }
+  renderNewLists();
+});
 function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
   $('#new-game').textContent = G().short;
-  newSets = [];
+  newSets = []; newLists = []; newListDraft = null; newListOpen = false;
   renderNewSets();
+  renderNewLists();
+  loadLists().then(renderNewLists);
   $('#new-nosets').hidden = sets.length > 0;
   $('#new-nosets').innerHTML = sets.length ? '' : `Nenhum set de ${esc(G().short)} baixado ainda: o reconhecimento precisa das imagens.
     ${S.me?.admin ? 'Baixe os sets que você vai abrir em <a href="#/admin/sets">Admin → Sets</a>.' : 'Peça para o administrador baixar os sets.'}`;
@@ -1970,6 +2038,7 @@ $('#logo-file').onchange = async ev => {
 document.addEventListener('input', ev => { if (ev.target.id === 'sp-when' && S.run) renderSocial(S.run); });
 const newKind = () => document.querySelector('input[name="kind"]:checked').value;
 function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (data-kinds)
+  if (typeof renderNewLists === 'function') queueMicrotask(renderNewLists);
   const kind = newKind();
   document.querySelectorAll('#new-form [data-kinds]').forEach(el => { el.hidden = !el.dataset.kinds.split(' ').includes(kind); });
   if (!sealedBoosters.length) $('#from-sealed-box').hidden = true;
@@ -2119,6 +2188,11 @@ $('#new-form').onsubmit = async ev => {
   }
   const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
   if (hint) params.set('set_hint', hint);
+  if (kind === 'cadastro') {  // as listas em que as cartas entram, além da coleção
+    const ids = newLists.filter(k => k !== 'new');
+    if (ids.length) params.set('lists', ids.join(','));
+    if (newListDraft && newLists.includes('new')) { params.set('new_list', newListDraft.name); params.set('new_list_kind', newListDraft.kind); }
+  }
   const file = S.file, mb = n => (n / 1048576).toFixed(0);
   const show = sent => {
     const p = file.size ? Math.min(1, sent / file.size) : 0;

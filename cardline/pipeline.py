@@ -35,8 +35,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import db, games, photo as photos
-from .collection import load_scan, register, save_scan
+from . import db, games, lists as lists_mod, photo as photos
+from .collection import card_uid, load_scan, register, save_scan
 from .config import Settings
 from .money import money_for, to_usd
 
@@ -168,6 +168,7 @@ def create_run(
     colors: dict | None = None,
     top_cards: bool = False,
     mute: bool = False,
+    lists: list[int] | None = None,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -213,6 +214,10 @@ def create_run(
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if overlay and mute:
         options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
+    if lists:  # as listas em que o cadastro põe as cartas (além de pôr na coleção)
+        if kind != "cadastro":
+            raise ValueError("Só o cadastro de coleção põe as cartas em listas.")
+        options["lists"] = lists_mod.check_run_lists(con, user_id, game, lists)
     if partners:
         from .plans import terms_version
 
@@ -440,7 +445,13 @@ def _commit(ctx: RunContext) -> str:
         return f"{n} {'booster registrado' if n == 1 else 'boosters registrados'} nos lacrados"
     register(ctx.con, ctx.run_id, scan)
     db.record_value(ctx.con, ctx.run["user_id"])
-    return f"{len(scan['cards'])} cartas registradas na coleção"
+    out = {r[0] for r in ctx.con.execute("SELECT scan_uid FROM collection_out WHERE run_id = ?", (ctx.run_id,))}
+    gone = lists_mod.apply_run(ctx.con, ctx.run_id, [c for c in scan["cards"] if card_uid(c) not in out])
+    msg = f"{len(scan['cards'])} cartas registradas na coleção"
+    if gone:
+        names = {r["id"]: r["name"] for r in ctx.con.execute("SELECT id, name FROM lists")}
+        msg += " · " + ", ".join(f"{n} em “{names.get(i, '?')}”" for i, n in gone.items())
+    return msg
 
 
 def _overlay(ctx: RunContext) -> str:
@@ -623,6 +634,32 @@ def update_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
     mark_stale(settings, run_id, "scan")
 
 
+def update_lists(settings: Settings, run_id: int, ids: list[int]) -> None:
+    """As listas em que o cadastro põe as cartas. Se ele já registrou, fica para reprocessar: as cartas saem das listas
+    antigas e entram nas novas."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] != "cadastro":
+        raise ValueError("Só o cadastro de coleção põe as cartas em listas.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar as listas.")
+    ids = lists_mod.check_run_lists(con, run["user_id"], run["game"], ids)
+    options = json.loads(run["options"])
+    if options.get("lists", []) == ids:
+        return
+    if ids:
+        options["lists"] = ids
+    else:
+        options.pop("lists", None)
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    step = con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'commit'", (run_id,)).fetchone()
+    if step and step["status"] in ("done", "stale"):
+        mark_stale(settings, run_id, "commit")
+
+
 def update_paid(settings: Settings, run_id: int, paid: float | None, currency: str) -> None:
     con = db.connect(settings.db_path)
     run = con.execute("SELECT kind, options FROM runs WHERE id = ?", (run_id,)).fetchone()
@@ -747,6 +784,7 @@ def delete_run(settings: Settings, run_id: int) -> None:
         raise LookupError(f"Pipeline #{run_id} não existe.")
     if run["status"] == "running":
         raise RuntimeError("A pipeline está rodando; espere terminar para apagar.")
+    lists_mod.revert_run(con, run_id)  # as listas voltam a ser como eram antes das cartas da pipeline
     with con:
         con.execute("DELETE FROM runs WHERE id = ?", (run_id,))
     taken = json.loads(run["options"] or "{}").get("sealed")

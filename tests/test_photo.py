@@ -158,3 +158,20 @@ def test_the_choice_of_leaving_the_sound_out_is_remembered(client, tmp_path):
     r = client.post("/api/runs?filename=abertura.mp4&kind=abertura&partners=true&mute=true", content=video.read_bytes())
     assert r.status_code == 201 and r.json()["prefs"]["mute"] is True
     assert client.get(f"/api/runs/{r.json()['id']}").json()["options"]["mute"] is True
+
+
+def test_the_cadastro_signup_puts_the_cards_in_a_new_list_created_with_the_upload(client, tmp_path):
+    ok = client.post("/api/runs?filename=a.jpg&kind=cadastro&new_list=Fichário&new_list_kind=colecao", content=jpeg(310, 200))
+    assert ok.status_code == 201
+    run = client.get(f"/api/runs/{ok.json()['id']}").json()
+    assert len(run["options"]["lists"]) == 1
+    made = client.get("/api/lists").json()["lists"]
+    assert [(x["name"], x["kind"]) for x in made] == [("Fichário", "colecao")] and made[0]["id"] == run["options"]["lists"][0]
+    # um vídeo repetido não deixa a lista nova sobrando
+    again = client.post("/api/runs?filename=b.jpg&kind=cadastro&new_list=Outra", content=jpeg(310, 200))
+    assert again.status_code == 409 and len(client.get("/api/lists").json()["lists"]) == 1
+    # exclusiva fica sozinha, e a abertura não tem lista
+    deck = client.post("/api/runs?filename=c.jpg&kind=cadastro&lists=%d&new_list=Deck&new_list_kind=deck" % made[0]["id"], content=jpeg(320, 200))
+    assert deck.status_code == 400 and "exclusiva" in deck.json()["detail"]
+    aber = client.post("/api/runs?filename=d.jpg&kind=abertura&new_list=X", content=jpeg(330, 200))
+    assert aber.status_code == 400

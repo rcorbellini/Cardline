@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from . import auth, db, games
@@ -709,6 +709,56 @@ def offers(con: sqlite3.Connection, lst: sqlite3.Row, people: list[int]) -> list
             out.append({"user": uid, "items": items, "n": sum(x["n"] for x in items),
                         "usd": sum((x["price"] or 0) * x["n"] for x in items)})
     return sorted(out, key=lambda x: (-x["n"], -x["usd"]))
+
+
+def check_run_lists(con: sqlite3.Connection, user_id: int, game: str, ids) -> list[int]:
+    """As listas em que uma pipeline de cadastro põe as cartas: do dono e do jogo da pipeline. Uma lista exclusiva fica
+    sozinha (a cópia dela não conta em outra); várias, só compartilhadas."""
+    ids = list(dict.fromkeys(int(i) for i in ids or []))
+    rows = [get(con, user_id, i) for i in ids]
+    if any(r["game"] != game for r in rows):
+        raise ValueError("A lista tem de ser do mesmo jogo da pipeline.")
+    if len(rows) > 1 and any(r["exclusive"] for r in rows):
+        raise ValueError("Uma lista exclusiva fica sozinha na pipeline: escolha só ela, ou só listas compartilhadas.")
+    return ids
+
+
+def revert_run(con: sqlite3.Connection, run_id: int) -> None:
+    """Tira de cada lista o que a pipeline pôs nela: a lista volta a ser como era (a carta que já estava lá fica)."""
+    rows = con.execute("SELECT * FROM run_lists WHERE run_id = ?", (run_id,)).fetchall()
+    with con:
+        for r in rows:
+            lst = con.execute("SELECT * FROM lists WHERE id = ?", (r["list_id"],)).fetchone()
+            if lst is None:
+                continue
+            left = members(con, lst).get(r["card_id"], 0) - r["qty"]
+            _write(con, lst["id"], r["card_id"], max(0, left), False)
+            con.execute("UPDATE lists SET updated_at = ? WHERE id = ?", (db.now(), lst["id"]))
+        con.execute("DELETE FROM run_lists WHERE run_id = ?", (run_id,))
+
+
+def apply_run(con: sqlite3.Connection, run_id: int, cards: list[dict]) -> dict[int, int]:
+    """Põe as cartas da pipeline nas listas escolhidas (`options.lists`): na coleção a carta entra uma vez, no deck cada
+    cópia soma (no deck de Magic, no deck e não no sideboard). Primeiro devolve o que a mesma pipeline já tinha posto,
+    então reprocessar não soma de novo. Guarda o que entrou de fato. Devolve, por lista, quantas cartas entraram."""
+    run = con.execute("SELECT user_id, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+    revert_run(con, run_id)
+    ids = json.loads(run["options"] or "{}").get("lists") or []
+    counts = Counter(c["card_id"] for c in cards)
+    out: dict[int, int] = {}
+    for list_id in ids:
+        lst = con.execute("SELECT * FROM lists WHERE id = ? AND user_id = ?", (list_id, run["user_id"])).fetchone()
+        if lst is None or not counts:
+            continue
+        before = members(con, lst)
+        add_cards(con, run["user_id"], list_id, [(cid, n if lst["kind"] == "deck" else 1) for cid, n in counts.items()])
+        after = members(con, lst)
+        gained = {cid: n - before.get(cid, 0) for cid, n in after.items() if n > before.get(cid, 0)}
+        with con:
+            con.executemany("INSERT INTO run_lists(run_id, list_id, card_id, qty) VALUES (?, ?, ?, ?)",
+                            [(run_id, list_id, cid, n) for cid, n in gained.items()])
+        out[list_id] = sum(gained.values())
+    return out
 
 
 def visible_people(con: sqlite3.Connection, user: auth.User) -> list[int]:

@@ -538,3 +538,13 @@ mesmo em todos os gráficos:
   como a contagem) e nas duas metades da negociação (o mesmo número dos cartões de cima).
 - **A home das negociações** (`#/negociacoes`) usa o mesmo bloco: "Sua vez", "Esperando" e "Encerradas" são
   `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.
+
+### Cadastro: as listas da pipeline (16/10/2026)
+- **Na nova pipeline (tipo cadastro)**, "Adicionar as cartas a listas" (com o "i") traz uma pílula por lista do jogo
+  (`.listchip`: o nome e, em cinza, "Coleção" ou "Deck · exclusiva"), que se liga e desliga; escolhida é neutra
+  (lente cheia e contorno na cor do texto, sem o destaque). "+ Nova lista" abre o nome e o tipo ali mesmo e vira uma
+  pílula "nova" com ✕: a lista só nasce com o envio (se o envio falhar, ela não sobra). Uma lista exclusiva (o deck
+  nasce assim) fica sozinha: ligar uma troca as outras, e ligar uma compartilhada tira a exclusiva.
+- **Na página da pipeline**, uma seção "Listas" (como a dos sets) com o nome de cada lista (link), o ✕ para tirar e
+  o seletor "+ Adicionar lista". Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
+- **Sem pesquisa da Apple:** é o molde dos sets do cadastro (`.newsets` + chip), aplicado às listas.

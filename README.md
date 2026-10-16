@@ -249,7 +249,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      do fichário ou das cartas na mesa (até 20): cada carta firme na foto é uma cópia, na ordem de leitura (duas cópias iguais na mesma
      foto contam uma: a outra entra pela edição). Sem os
      sets escolhidos, o scan procura a foto set por set (~2 s por set baixado). Numa foto não há outros quadros
-     para compensar: tire com as cartas inteiras, sem dedo na frente e sem reflexo.
+     para compensar: tire com as cartas inteiras, sem dedo na frente e sem reflexo. O cadastro também pode pôr
+     as cartas em **listas**: ao criar, escolha uma ou mais listas do jogo (ou uma nova, que só nasce com o envio);
+     as cartas entram nelas além da coleção (na coleção, a carta exata uma vez; no deck, as cópias somam). Uma lista
+     exclusiva fica sozinha; várias, só compartilhadas. Dá para mudar as listas na página da pipeline (reprocessa
+     o registro), e **excluir a pipeline devolve cada lista como estava** (o que já estava nela fica).
    - **Registro de lacrados**: para boosters fechados. Filme de cima, colocando um booster por vez na pilha e
      deixando cada um parado por ~1 s. O cardline reconhece o set de cada booster pela foto oficial dele
      (TCGplayer), registra nos **lacrados** com o preço de mercado do dia (o valor pago, se informado, é

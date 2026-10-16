@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 31
+SCHEMA_VERSION = 32
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -155,6 +155,14 @@ CREATE TABLE IF NOT EXISTS list_side (  -- o sideboard do deck de Magic: a mesma
     card_id TEXT NOT NULL,
     qty     INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (list_id, card_id)
+);
+
+CREATE TABLE IF NOT EXISTS run_lists (  -- o que uma pipeline de cadastro pôs em cada lista (para devolver a lista como estava)
+    run_id  INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    card_id TEXT NOT NULL,
+    qty     INTEGER NOT NULL,           -- as cópias que entraram de fato (a que já estava na lista não conta)
+    PRIMARY KEY (run_id, list_id, card_id)
 );
 
 CREATE TABLE IF NOT EXISTS trades (  -- negociação de cartas entre duas contas: uma aberta por par
@@ -443,6 +451,9 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    32: lambda con: con.execute("CREATE TABLE IF NOT EXISTS run_lists (run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,"
+                                " list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE, card_id TEXT NOT NULL,"
+                                " qty INTEGER NOT NULL, PRIMARY KEY (run_id, list_id, card_id))"),  # o que cada pipeline pôs nas listas
     31: lambda con: con.execute("CREATE TABLE IF NOT EXISTS list_side (list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,"
                                 " card_id TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (list_id, card_id))"),  # o sideboard dos decks de Magic
     30: lambda con: (_add_column(con, "lists", "tradable", "INTEGER NOT NULL DEFAULT 0"), con.execute("UPDATE lists SET tradable = 1")),  # as de hoje ficam livres para troca

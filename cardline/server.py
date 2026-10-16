@@ -409,6 +409,7 @@ class RunPatch(BaseModel):
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
+    lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
 
 
@@ -1397,6 +1398,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
+        lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
@@ -1425,6 +1427,21 @@ def create_app(settings: Settings) -> FastAPI:
             theme = parse_colors(colors)  # as cores do overlay; as padrão viram None
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+        list_ids: list[int] = []
+        if lists or new_list:  # no cadastro: as listas em que as cartas entram (as que já existem e uma nova)
+            if kind != "cadastro":
+                raise HTTPException(400, "Só o cadastro de coleção põe as cartas em listas.")
+            try:
+                list_ids = lists_mod.check_run_lists(con(), me(), game, [x for x in (lists or "").split(",") if x])
+            except LookupError as e:
+                raise HTTPException(404, str(e)) from e
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
+            if new_list and new_list_kind not in lists_mod.KINDS:
+                raise HTTPException(400, "A lista é uma coleção ou um deck.")
+            if new_list and list_ids and (new_list_kind == "deck" or any(
+                    con().execute("SELECT exclusive FROM lists WHERE id = ?", (i,)).fetchone()[0] for i in list_ids)):
+                raise HTTPException(400, "Uma lista exclusiva fica sozinha na pipeline: escolha só ela, ou só listas compartilhadas.")
         if upload_id:  # o vídeo já chegou em partes (/api/uploads)
             up = my_upload(upload_id)
             if up["size"] != up["total"]:
@@ -1459,18 +1476,37 @@ def create_app(settings: Settings) -> FastAPI:
                 except SystemExit as e:
                     raise HTTPException(400, "O arquivo não parece ser um vídeo nem uma foto." if kind in photos.KINDS
                                         else "O arquivo não parece ser um vídeo.") from e
+            created = None
             try:
+                if new_list:  # a lista nova só nasce agora, com o envio pronto (se falhar, ela não fica sobrando)
+                    try:
+                        created = lists_mod.create(con(), me(), game, new_list, new_list_kind, False,
+                                                   plans.list_limit(con(), settings, user))
+                    except PermissionError as e:
+                        raise HTTPException(403, str(e)) from e
+                    except ValueError as e:
+                        raise HTTPException(400, str(e)) from e
+                    list_ids = [*list_ids, created]
                 run_id = pipeline.create_run(
                     settings, tmp, video_name=Path(filename).name, sha1=sha1.hexdigest(), paid=paid,
                     paid_currency=paid_currency, set_hint=set_hint, overlay=overlay, verify=verify,
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
+                    lists=list_ids or None,
                 )
             except pipeline.DuplicateVideo as e:
+                if created:
+                    lists_mod.delete(con(), me(), created)
                 raise HTTPException(409, {"message": str(e), "run_id": e.run_id}) from e
             except LookupError as e:  # o booster escolhido não está mais nos lacrados
+                if created:
+                    lists_mod.delete(con(), me(), created)
                 raise HTTPException(409, str(e)) from e
+            except ValueError as e:
+                if created:
+                    lists_mod.delete(con(), me(), created)
+                raise HTTPException(400, str(e)) from e
         finally:
             tmp.unlink(missing_ok=True)
         # a próxima pipeline começa com as opções desta (a liberação para os parceiros não: ela vale por vídeo e
@@ -1865,6 +1901,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "top_cards", True if body.top_cards else None)
             if "mute" in sent and body.mute is not None:
                 pipeline.update_video_option(settings, run_id, "mute", True if body.mute else None)
+            if "lists" in sent and body.lists is not None:
+                pipeline.update_lists(settings, run_id, body.lists)
         except ValueError as e:  # cadastro não tem valor pago nem vídeo; cor inválida
             raise HTTPException(400, str(e)) from e
         except RuntimeError as e:
