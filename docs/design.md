@@ -36,7 +36,7 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
    | Rodapé de diálogo ou formulário (`.actions`) | os botões dividem a linha em partes iguais, o principal no fim (à direita), até 520 px; sozinho, ocupa a linha | 44 px, a área de toque mínima da Apple |
    | Ação de página (`+ Adicionar cartas`, `Editar a lista`, `Rodar de novo daqui`) | no tamanho do texto, alinhada à esquerda, nunca esticada | 36 px |
    | Ação repetida por linha ou cartão (`Pedir`, `Tornar Premium`) | `.btn.ghost.small` | 30 px |
-   | **Adicionar numa aba da Coleção** (`+ Adicionar` dos selados e das listas) | `.btn.ghost` no **lado final** (à direita), na barra da aba | 36 px |
+   | **Adicionar numa aba da Coleção** (`+ Adicionar` das cartas, dos selados e das listas) | `.btn.ghost` no **lado final** (à direita), na barra da aba | 36 px |
 
    O "adicionar" de uma aba é a ação principal da tela e vai no lado final, como a barra da Apple (16/10/2026, HIG
    Toolbars: "Only specify one primary action, and put it on the trailing side"). O dono achou o botão pequeno (30 px) pequeno demais
@@ -122,11 +122,11 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   A dica da pipeline de cadastro aparece só enquanto se procura a carta.
 
 ### Menu do botão (`data-menu`, teste de 16/10/2026)
-O "+ Adicionar" dos selados e o das listas abrem um menu com as duas formas de cadastrar, com os mesmos títulos nas duas abas, cada uma com uma linha que explica: **Adicionar
+O "+ Adicionar" das cartas, o dos selados e o das listas abrem um menu com as duas formas de cadastrar, com os mesmos títulos nas duas abas, cada uma com uma linha que explica: **Adicionar
 único** ("Manual: escolha o produto, a quantidade e o valor pago.") e **Adicionar múltiplos** ("Via pipeline: envie uma
 foto ou um vídeo dos boosters."). Nas Listas, os mesmos títulos: **Adicionar único** ("Manual: crie a lista e adicione as
 cartas dentro dela.") e **Adicionar múltiplos** ("Via pipeline: envie uma foto ou um vídeo e já coloque as cartas em uma lista
-nova ou existente."). Foi um pedido do dono para testar.
+nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Manual: procure a carta no catálogo e informe o acabamento, o idioma e a quantidade.") e **Adicionar múltiplos** ("Via pipeline: envie uma foto ou um vídeo das cartas e já registre todas na coleção."). Foi um pedido do dono para testar.
 - **Como usar:** o botão leva `data-menu="nome"`, `aria-haspopup="menu"` e `aria-expanded`; as opções vêm de
   `MENUS[nome]()` (`{ title, text, href | run }`). Opção que leva a outra tela é link (`href`); a que faz algo na
   tela é botão (`run`). O botão traz um chevron (`.chev`) que gira aberto, para mostrar que há um menu.
@@ -202,6 +202,16 @@ nova ou existente."). Foi um pedido do dono para testar.
 - **Agrupada pela situação, não pela data:** Sua vez, Esperando e Encerradas, como as caixas do Mail. O grupo já diz
   o estado, então a linha não tem chip de status nem "sua vez".
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
+
+### Cartas (a aba da coleção)
+- **A aba abre com dois cards de explicação** (`tipCard('cartas', …)` e `tipCard('cartas-cadastro', …)`, em `#cards-tip`,
+  acima da barra de filtros) e o "+ Adicionar" (o mesmo menu das outras abas) na linha da contagem, no lado final, em 36 px.
+  O primeiro diz o que a aba guarda ("Aqui ficam todas as suas cartas de Lorcana.") e de onde as cartas vêm (aberturas
+  de booster, cadastro de coleção ou à mão). O segundo, "Como cadastrar", tem três caminhos: "Adicionar único" (à mão), a
+  pipeline de cadastro de coleção (várias de uma vez) e a pipeline de abertura (as cartas de um booster aberto, com o
+  vídeo dos preços). No perfil de outra pessoa, um card só ("As cartas de Lorcana de @fulano.") e sem o botão.
+- Com os dois cards abertos, a barra de filtros desce bastante no celular. Os ✕ resolvem (cada aba lembra o que foi
+  fechado na sessão); se virar problema, o segundo card pode perder a linha da abertura.
 
 ### Listas (coleções para completar e decks)
 - **A aba abre com dois cards de explicação** (`tipCard('listas', …)` e `tipCard('listas-cadastro', …)`, agrupados) e o "+ Adicionar"

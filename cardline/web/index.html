@@ -136,6 +136,7 @@
       <button data-coltab="cartas" aria-pressed="true">Cartas <span id="cards-count"></span></button><button data-coltab="lacrados" aria-pressed="false">Selados <span id="sealed-count"></span></button><button data-coltab="listas" aria-pressed="false">Listas <span id="lists-count"></span></button>
     </div>
     <div id="col-cartas">
+      <div id="cards-tip"></div>
       <div class="filters">
         <input type="search" id="q" placeholder="Buscar nome, subtítulo ou número (ex.: 1/169)" aria-label="Buscar">
         <select id="sort" aria-label="Ordenar">
@@ -162,7 +163,7 @@
         </div>
       </div>
       <div class="resultbar"><span id="count"></span><span class="resultactions"><button class="linkbtn" id="clear" hidden>Limpar filtros</button>
-        <button class="btn ghost small" id="col-add" data-write>+ Adicionar carta</button></span></div>
+        <button class="btn ghost" id="col-add" data-write data-menu="card-add" aria-haspopup="menu" aria-expanded="false">+ Adicionar <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span></div>
       <div id="results"></div>
     </div>
     <div id="col-listas" hidden></div>

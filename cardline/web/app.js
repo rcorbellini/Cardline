@@ -455,8 +455,22 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { F.view
 $('#clear').onclick = () => { F = { ...defaults, view: F.view, sort: F.sort }; renderCollection(); };  // a lista também sai  // a ordem não é filtro: fica
 $('#filter-toggle').onclick = () => { filtersOpen = !filtersOpen; store.set('filtersOpen', filtersOpen); renderCollection(); };
 
+// os cards de explicação da aba Cartas: o que ela guarda e como as cartas chegam (docs/design.md, "Card de explicação")
+function renderCardsTip() {
+  const g = esc(G().short), nova = `#/nova?jogo=${S.game}`;
+  patch($('#cards-tip'), RO()
+    ? tipGroup(tipCard('cartas', 'Cartas', `As cartas de ${g} de @${esc(S.viewAs.handle)}.`))
+    : tipGroup(
+      tipCard('cartas', 'Cartas', `Aqui ficam todas as suas cartas de ${g}.`,
+        'Elas chegam pelas aberturas de booster, pelo cadastro de coleção ou à mão.'),
+      tipCard('cartas-cadastro', 'Como cadastrar',
+        'Use <a href="#" data-card-add>Adicionar&nbsp;único</a>, no botão logo abaixo, para adicionar uma carta à mão.',
+        `Use a <a href="${nova}&tipo=cadastro">pipeline de cadastro de coleção</a> (vídeo ou foto) para cadastrar várias de uma vez.`,
+        `Use a <a href="${nova}">pipeline de abertura</a> para registrar as cartas de um booster aberto, com o vídeo dos preços.`)));
+}
 function renderCollection() {
   store.set('filters', F);
+  renderCardsTip();
   syncUrl();
   for (const k of ['q', 'set', 'rarity', 'foil', 'min', 'sort']) if ($('#' + k).value !== F[k]) $('#' + k).value = F[k];
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === F.view));
@@ -482,7 +496,7 @@ function renderCollection() {
   const qty = list.reduce((s, e) => s + e.qty, 0), val = list.reduce((s, e) => s + e.value, 0);
   $('#count').innerHTML = `<b>${qty}</b> ${qty === 1 ? 'carta' : 'cartas'} · <b>${new Set(list.map(e => e.card)).size}</b> únicas · <b class="num">${money(val)}</b>`;
   const out = $('#results');
-  if (!entries.length) { patch(out, '<p class="empty">Nenhuma carta ainda. Comece por <a href="#/nova">uma nova pipeline</a>.</p>'); return; }
+  if (!entries.length) { patch(out, `<p class="empty">Nenhuma carta ainda.${RO() ? '' : ' Use “+ Adicionar”.'}</p>`); return; }
   if (!list.length) { patch(out, '<p class="empty">Nenhuma carta com esses filtros.</p>'); return; }
   if (F.view === 'grid') {
     patch(out, '<div class="grid">' + list.map(e => `${RO() ? '<div class="tilecell">' : ''}
@@ -748,7 +762,13 @@ function addCards() {
     } catch (e) { $('#add-error').textContent = e.message; $('#add-error').hidden = false; $('#add-save').disabled = false; }
   };
 }
-$('#col-add').onclick = addCards;
+MENUS['card-add'] = () => [  // o "+ Adicionar" das cartas: uma à mão, ou várias pela pipeline de cadastro
+  { title: 'Adicionar único', text: 'Manual: procure a carta no catálogo e informe o acabamento, o idioma e a quantidade.', run: addCards },
+  { title: 'Adicionar múltiplos', text: 'Via pipeline: envie uma foto ou um vídeo das cartas e já registre todas na coleção.',
+    href: `#/nova?jogo=${S.game}&tipo=cadastro` }];
+$('#cards-tip').addEventListener('click', ev => {  // o link do card abre o mesmo diálogo do menu
+  if (ev.target.closest('[data-card-add]')) { ev.preventDefault(); addCards(); }
+});
 function editCopy(e, x) {
   const game = e.c.game || 'lorcana';
   let card = { ...e.c, id: e.card };
