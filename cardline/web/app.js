@@ -217,6 +217,19 @@ const setNote = text => `<p class="kvnote">${text}</p>`;
 // o "i" ao lado de um rótulo ou título: abre um popover curto, com a seta no botão (docs/design.md, "O botão de informação")
 const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
+// o card de explicação de uma tela (docs/design.md, "Card de explicação"): título, uma ou duas frases e o ✕, que
+// guarda na sessão do navegador (sessionStorage) que a pessoa já leu. `text` é HTML: escape o que vem de fora
+const tipClosed = id => { try { return sessionStorage.getItem('cardline:tip:' + id) === '1'; } catch { return false; } };
+const tipCard = (id, title, text) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
+  <span class="tipicon">${INFO}</span><div><b>${esc(title)}</b><p>${text}</p></div>
+  <button type="button" class="tipclose" data-tip-close aria-label="Fechar a explicação">✕</button></aside>`;
+document.addEventListener('click', ev => {
+  const card = ev.target.closest('[data-tip-close]')?.closest('.tipcard');
+  if (!card) return;
+  try { sessionStorage.setItem('cardline:tip:' + card.dataset.tip, '1'); } catch {}
+  card.classList.add('out');
+  setTimeout(() => card.remove(), 220);
+});
 let infoOpen = null, infoAt = 0;  // o botão do popover aberto: só um por vez
 function closeInfo() {
   const old = document.querySelector('.infopop:not(.out)');
@@ -2656,7 +2669,14 @@ function sealedImg(src, big = false, cls = '') {
   const url = m ? `/lacrados/${m[1]}_${big ? 400 : 200}.webp` : src;
   return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="" loading="lazy"${m ? ` data-fallback="${esc(src)}" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}"` : ''}>`;
 }
+function renderSealedTip() {
+  patch($('#sealed-tip'), tipCard('lacrados', 'Lacrados', RO()
+    ? `Boosters, caixas, decks e baús fechados de @${esc(S.viewAs.handle)}.`
+    : `Aqui ficam seus pacotes fechados: boosters, caixas, decks e baús. Para registrar, use a
+      <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de lacrados</a> (vídeo ou foto) ou o “+ Adicionar lacrado”.`));
+}
 function renderSealed() {
+  renderSealedTip();
   const d = S.sealed;
   if (!d) return;
   patch($('#sealed-sum'), d.items.length ? `<b>${d.qty}</b> ${d.qty === 1 ? 'item' : 'itens'} · <b class="num">${money(d.value_usd)}</b> hoje` +

@@ -952,6 +952,23 @@ a.netbadge:hover { background: var(--panel-2); }
   background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); font-size: 14px;
 }
 .viewbanner .vbtext { flex: 1; min-width: 200px; }
+/* o card de explicação de uma tela: o ícone, o título e o texto, e o ✕ no canto de cima à direita (como o TipView da Apple) */
+.tipcard {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 12px; margin: 14px 0 0; padding: 14px 10px 14px 16px;
+  border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); font-size: 14px;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.tipcard.out { opacity: 0; transform: scale(.97); }
+.tipcard .tipicon { display: grid; width: 22px; height: 22px; color: var(--muted); }
+.tipcard .tipicon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.tipcard .tipicon svg .dot { fill: currentColor; }
+.tipcard b { display: block; font-size: 15px; }
+.tipcard p { margin: 2px 0 0; color: var(--muted); }
+.tipclose { position: relative; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 22px; cursor: pointer; }
+.tipclose::after { content: ""; position: absolute; inset: -11px; }  /* a área de toque de 44 pt, sem aumentar o ✕ */
+.tipclose:hover { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .tipcard { transition: none; } }
+.readonly #col-lacrados .toolbar { display: none; }
 /* os ajustes da conta: o topo centralizado e grupos de linhas (.kv), cada um com uma nota embaixo, como os Ajustes do
    iPhone. O rótulo fica à esquerda e o valor ou o controle (chave, seletor, link) à direita, sempre */
 .account { gap: 0; }

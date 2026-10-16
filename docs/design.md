@@ -219,6 +219,22 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   uma linha com o nome e a chave (`.switch`) de pôr ou tirar; dentro dela, "tem/falta" ou, no deck, o `.stepper`
   (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
 
+### Card de explicação da tela (`tipCard`, 16/10/2026)
+O texto que explica para que serve uma tela (e como encher) fica num card, nunca solto no meio da página. É o padrão
+de todas as telas: o primeiro foi a aba Lacrados, e as outras (Listas, Estatísticas...) seguem o mesmo.
+- **Como usar:** `tipCard(id, título, html)` devolve o card (ou `''` se já foi fechado). Ponha o resultado num
+  container com `patch()`, antes da barra de ações da tela. O `id` é único por tela, e o HTML do texto você escapa.
+- **O que tem:** o ícone "i" à esquerda, o título curto em negrito, uma ou duas frases em cinza e o ✕ no canto de cima
+  à direita. É o `TipView` em linha da Apple: tem o botão de fechar no canto, e a Apple prefere a dica em linha à
+  que cobre a tela.
+- **O que diz:** para que serve a tela e como as coisas chegam nela, com o link direto para o que cria (por exemplo,
+  a pipeline de registro de lacrados). Não fala de fonte de preço nem de detalhe técnico. Em perfil de outra pessoa,
+  só diz o que a tela mostra (sem as instruções de quem é dono).
+- **Fechar:** o ✕ guarda `cardline:tip:<id>` no `sessionStorage`: fecha de vez nesta aba e volta numa sessão nova,
+  porque quem volta depois de um tempo pode ter esquecido. O card some com um desvanecer de 0,2 s.
+- **Aparência:** o mesmo vidro do aviso de perfil de outra pessoa (`.viewbanner`, `glass.css`). O ✕ é um glifo plano
+  de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
+
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
   uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
@@ -411,6 +427,9 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Apple, TipKit: [Highlighting app features with TipKit](https://developer.apple.com/documentation/tipkit/highlightingappfeatureswithtipkit)
+  (a dica em linha, `TipView`, vai dentro da tela e não cobre o que está embaixo, e a pessoa a dispensa no botão de
+  fechar no canto de cima à direita; o desenho das dicas está no HIG, "Offering help").
 - Apple, HIG: [Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) (uma pequena
   quantidade de informação; a seta aponta direto para o controle e não cobre o que o abriu; um por vez e nunca em
   cascata; fecha ao tocar fora; só tão grande quanto o conteúdo; não serve para aviso, use alerta; em tela compacta,
