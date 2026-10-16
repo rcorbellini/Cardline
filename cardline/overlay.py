@@ -237,17 +237,18 @@ class Sprite:
             return
         x0, y0, x1, y1 = box
         light = th.light
-        self.rrect(box, r, fill=(*fill[:3], 128 if light else 70))
+        self.rrect(box, r, fill=(*fill[:3], 40 if light else 16))
         w, h = max(1, round((x1 - x0) * SS)), max(1, round((y1 - y0) * SS))
         shape = Image.new("L", (w, h), 0)
         ImageDraw.Draw(shape).rounded_rectangle([0, 0, w - 1, h - 1], radius=r * SS, fill=255)
-        sheen = np.linspace(70, 10, h, dtype=np.float32)[:, None] * np.ones((1, w), np.float32)  # mais claro em cima
+        sheen = np.linspace(46, 8, h, dtype=np.float32)[:, None] * np.ones((1, w), np.float32)  # mais claro em cima (o --glass do site)
         layer = Image.new("RGBA", (w, h), (255, 255, 255, 0))
         layer.putalpha(Image.fromarray((sheen * np.asarray(shape, np.float32) / 255).astype(np.uint8)))
         self.im.alpha_composite(layer, (round(x0 * SS), round(y0 * SS)))
         rim = (255, 255, 255, 150 if light else 105)
         self.rrect(box, r, outline=rim, width=2)
-        self.rrect([x0 + 3, y0 + 3, x1 - 3, y1 - 3], max(1, r - 3), outline=(255, 255, 255, 40), width=1)
+        self.rrect([x0 + 3, y0 + 3, x1 - 3, y1 - 3], max(1, r - 3), outline=(255, 255, 255, 46), width=1)
+        self.rrect([x0 + 4, y0 + 2.5, x1 - 4, y0 + 7], 2, fill=(255, 255, 255, 70 if not light else 150))  # o reflexo de cima do vidro
         if self.mask is None:
             self.mask = Image.new("L", self.im.size, 0)
         full = Image.new("L", self.im.size, 0)
@@ -324,8 +325,24 @@ def blend(dst: np.ndarray, sprite: np.ndarray, x: int, y: int, opacity: float = 
     region[:] = (s[..., :3] * a + region * (1.0 - a)).astype(np.uint8)
 
 
+_BACKDROP: np.ndarray | None = None  # o fundo do site do vídeo que está sendo gerado: o vidro dos painéis o mostra atrás
+_BACKDROP_GLASS: np.ndarray | None = None  # ele já borrado e mais vivo, a mesma conta para todo painel
+
+
+def set_backdrop(backdrop: np.ndarray | None) -> None:
+    """Com o fundo de cartas do site, os painéis de vidro mostram esse fundo atrás deles (como no site) em vez do vídeo."""
+    global _BACKDROP, _BACKDROP_GLASS
+    _BACKDROP = backdrop
+    _BACKDROP_GLASS = None
+    if backdrop is not None:
+        H, W = backdrop.shape[:2]
+        blur = cv2.GaussianBlur(backdrop.astype(np.float32), (0, 0), max(2.0, min(W, H) * 0.012))
+        _BACKDROP_GLASS = blur
+
+
 def frost(dst: np.ndarray, mask: Image.Image, x: int, y: int, opacity: float, tint: tuple) -> None:
-    """O vidro: o que está atrás do painel (a área `mask`, em (x, y)) fica borrado, mais vivo e levemente tingido."""
+    """O vidro, como o dos painéis do site (desfoque, cores mais vivas e o véu da cor do painel): atrás do painel (a área
+    `mask`, em (x, y)) ficam o fundo de cartas do site, quando ele está ligado, ou o vídeo."""
     if opacity <= 0:
         return
     H, W = dst.shape[:2]
@@ -335,14 +352,17 @@ def frost(dst: np.ndarray, mask: Image.Image, x: int, y: int, opacity: float, ti
     if x0 >= x1 or y0 >= y1:
         return
     region = dst[y0:y1, x0:x1]
-    small = cv2.resize(region, (max(1, (x1 - x0) // 4), max(1, (y1 - y0) // 4)), interpolation=cv2.INTER_AREA)
-    sigma = max(2.0, min(w, h) * 0.05 / 4 * 2.2)
-    blur = cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma), (x1 - x0, y1 - y0), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+    if _BACKDROP_GLASS is not None and _BACKDROP_GLASS.shape[:2] == (H, W):
+        blur = _BACKDROP_GLASS[y0:y1, x0:x1] * 1.18  # o fundo do site, um pouco mais vivo atrás do vidro
+    else:
+        small = cv2.resize(region, (max(1, (x1 - x0) // 4), max(1, (y1 - y0) // 4)), interpolation=cv2.INTER_AREA)
+        sigma = max(2.0, min(w, h) * 0.05 / 4 * 2.2)
+        blur = cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma), (x1 - x0, y1 - y0), interpolation=cv2.INTER_LINEAR).astype(np.float32)
     gray = blur.mean(axis=2, keepdims=True)
-    blur = gray + (blur - gray) * 1.35  # vidro vivo: as cores de trás mais saturadas
+    blur = gray + (blur - gray) * 1.7  # o saturate(180%) do site
     *rgb, light = tint
-    base = np.array([255.0, 255.0, 255.0] if light else rgb, np.float32)
-    blur = blur * (0.78 if not light else 0.9) * 0.72 + base * (0.28 if not light else 0.3) + (6 if light else 0)
+    veil = np.array([255.0, 255.0, 255.0] if light else rgb, np.float32)
+    blur = blur * 0.58 + veil * 0.42 + (8 if light else 0)  # o véu da cor do painel (42%, como o site)
     a = m[y0 - y:y1 - y, x0 - x:x1 - x, None] * min(1.0, opacity)
     region[:] = np.clip(blur * a + region * (1.0 - a), 0, 255).astype(np.uint8)
 
@@ -1304,6 +1324,7 @@ def render(
     paid_as = (paid, paid_currency or "BRL") if paid else None
     theme = Theme.of(colors)
     backdrop = site_backdrop(size, scan.get("game"), theme) if theme.site_bg else None
+    set_backdrop(backdrop if theme.glass else None)  # com o vidro, os painéis mostram o fundo do site atrás
     if sealed:
         ov = SealedOverlay(scan, money, size, paid_usd, icons, names, paid_as, intro, logo, corner, settings.logo_opacity,
                            theme)
@@ -1373,6 +1394,7 @@ def render(
         writer.write(out_frame)
         written += 1
     writer.close()
+    set_backdrop(None)
     # som: o original depois da capa, o "ka-ching" quando a etiqueta de cada carta aparece e os aplausos quando
     # a soma alcança o valor pago
     progress(0.97, "Misturando o som")

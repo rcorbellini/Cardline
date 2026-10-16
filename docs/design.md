@@ -577,8 +577,11 @@ mesmo em todos os gráficos:
   de cores ganha o grupo "Estilo", com duas chaves (cada uma com o seu "i"): **Vidro líquido** e **Fundo de cartas do
   site**. A prévia mostra o efeito (`.ovpreview.glass` e `.site`). Os dois valem com o vídeo com overlay ligado.
 - **Vidro líquido:** os painéis do vídeo (o do topo, a etiqueta, o cartão das listas, a capa e o resumo) ficam
-  translúcidos, o que passa atrás sai borrado e um pouco mais vivo, com o reflexo em cima e a borda acesa, como o
-  `glass.css` do site. A cor de fundo escolhida tinge o vidro.
+  translúcidos, com a mesma conta do `glass.css` do site: o que está atrás sai borrado e com as cores a 180%, o véu
+  de 42% da cor do painel, o reflexo branco que vai de 18% a 3% de cima para baixo, o reflexo mais forte na borda de
+  cima e a borda acesa. **Com o fundo de cartas ligado, o vidro mostra o fundo do site atrás dos painéis, também no
+  meio do vídeo** (o dono pediu em 16/10/2026: "o fundo era para ser levado para os cards também"); sem ele, mostra o
+  vídeo borrado. A primeira versão escurecia demais e ficava cinza, sem o aspecto do site.
 - **Fundo de cartas do site:** a capa e o resumo trocam o vídeo desfocado pelo fundo do site: o fundo escuro com o véu
   das duas primeiras cores do jogo e as cartas sem desenho nas quatro cores (paradas no vídeo; no site elas flutuam).
   As cores de cada jogo são as do `glass.css` (`GAME_COLORS`, em `overlay.py`).

@@ -293,3 +293,22 @@ def test_the_glass_blurs_what_is_behind_the_panels_and_solid_keeps_it_untouched(
     # o fundo do site é um quadro inteiro, nas cores do jogo
     bd = site_backdrop((360, 640), "magic", Theme.of(parse_colors("060914,F59E0B,FFFFFF,fundo")))
     assert bd.shape == (640, 360, 3) and bd.max() > 150 and bd.min() >= 0
+
+
+def test_with_the_site_backdrop_the_glass_shows_it_behind_the_panels_instead_of_the_video():
+    from cardline.overlay import Theme, parse_colors, set_backdrop
+    scan = {"cards": [card(1.0, "Mickey")]}
+    theme = Theme.of(parse_colors({"panel": "#0F1938", "accent": "#E14BD8", "text": "#FFFFFF", "glass": True, "backdrop": "site"}))
+    ov = Overlay(scan, Money("USD", 1.0), (360, 640), 12, theme=theme)
+    magenta = np.zeros((640, 360, 3), np.float32)
+    magenta[:] = (230, 40, 200)
+    video = np.full((640, 360, 3), (20, 200, 20), np.uint8)  # o vídeo é verde
+    try:
+        set_backdrop(magenta)
+        frame = video.copy()
+        ov.draw(frame, 2.0)
+    finally:
+        set_backdrop(None)
+    inside = frame[26:31, 140:200].reshape(-1, 3).mean(axis=0)
+    assert inside[0] > inside[1] + 40  # o painel mostra o magenta do fundo, não o verde do vídeo
+    assert (frame[400:420, 100:200] == video[400:420, 100:200]).all()  # fora dos painéis, o vídeo
