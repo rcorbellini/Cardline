@@ -2955,7 +2955,7 @@ function sealedForm() {
 }
 MENUS['list-add'] = () => [  // o "+ Adicionar" das listas: uma lista à mão, ou várias cartas pela pipeline de cadastro
   { title: 'Adicionar único', text: 'Manual: crie a lista e adicione as cartas dentro dela.', run: () => listForm() },
-  { title: 'Adicionar múltiplos', text: 'Via pipeline: envie uma foto ou um vídeo das cartas e associe a uma lista que já existe ou a uma nova.',
+  { title: 'Adicionar múltiplos', text: 'Via pipeline: envie uma foto ou um vídeo e já coloque as cartas em uma lista nova ou existente.',
     href: `#/nova?jogo=${S.game}&tipo=cadastro` }];
 MENUS['sealed-add'] = () => [  // o "+ Adicionar" dos selados: um só, à mão, ou vários, pela pipeline
   { title: 'Adicionar único', text: 'Manual: escolha o produto, a quantidade e o valor pago.', run: sealedForm },
@@ -4331,8 +4331,11 @@ function renderLists() {
         ex.length ? `Exemplos de coleção: ${esc(ex.join(', '))}.` : ''),
       tipCard('listas-cadastro', 'Como cadastrar',
         'Use <a href="#" data-list-new>Adicionar&nbsp;único</a>, no botão logo abaixo, para criar uma lista e, dentro dela, cadastrar as cartas à mão em “Adicionar cartas”.',
-        `Use a <a href="#/nova?jogo=${S.game}&tipo=cadastro">pipeline de cadastro de coleção</a> (vídeo ou foto) para cadastrar várias de uma vez,
-          associando as cartas a uma lista que já existe ou a uma nova.`)))
+        `Use a <a href="#/nova?jogo=${S.game}&tipo=cadastro">pipeline de cadastro de coleção</a> (vídeo ou foto) para cadastrar seus decks ou
+          coleções e já colocá-los em uma lista nova ou existente.`),
+      // com mais de uma lista, a ordem importa (as exclusivas): o aviso é um card, que se fecha como os outros
+      ls.length > 1 ? tipCard('listas-ordem', 'Ordem das listas',
+        'Arraste pelo ⠿ para mudar a ordem: entre as listas exclusivas, a de cima pega as cartas primeiro.') : ''))
     + (RO() ? '' : `<div class="toolbar addbar"><button class="btn ghost" data-menu="list-add" aria-haspopup="menu" aria-expanded="false">+ Adicionar ${MENU_CHEVRON}</button></div>`);
   const limit = !RO() && S.lists.limit != null
     ? `<p class="kvnote">Plano grátis: ${S.lists.count} de ${S.lists.limit} listas, somando todos os jogos. No Premium, sem limite.</p>` : '';
@@ -4341,8 +4344,7 @@ function renderLists() {
       : `Nenhuma lista de ${esc(G().short)} ainda. Use “+ Adicionar”.`}</p>` + limit);
     return;
   }
-  const hint = !RO() && ls.length > 1 ? '<p class="kvnote">Arraste pelo ⠿ para mudar a ordem: entre as listas exclusivas, a de cima pega as cartas primeiro.</p>' : '';
-  patch(box, head + `<ul class="panel slist runlist listrows">${ls.map(listRow).join('')}</ul>` + hint + limit);
+  patch(box, head + `<ul class="panel slist runlist listrows">${ls.map(listRow).join('')}</ul>` + limit);
 }
 // a ordem das listas: arrastar pelo ⠿ (no teclado, as setas). Entre as exclusivas, a de cima pega as cópias primeiro
 async function saveListOrder(ul, focus) {

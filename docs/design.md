@@ -125,8 +125,8 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 O "+ Adicionar" dos selados e o das listas abrem um menu com as duas formas de cadastrar, com os mesmos títulos nas duas abas, cada uma com uma linha que explica: **Adicionar
 único** ("Manual: escolha o produto, a quantidade e o valor pago.") e **Adicionar múltiplos** ("Via pipeline: envie uma
 foto ou um vídeo dos boosters."). Nas Listas, os mesmos títulos: **Adicionar único** ("Manual: crie a lista e adicione as
-cartas dentro dela.") e **Adicionar múltiplos** ("Via pipeline: envie uma foto ou um vídeo das cartas e associe a uma lista
-que já existe ou a uma nova."). Foi um pedido do dono para testar.
+cartas dentro dela.") e **Adicionar múltiplos** ("Via pipeline: envie uma foto ou um vídeo e já coloque as cartas em uma lista
+nova ou existente."). Foi um pedido do dono para testar.
 - **Como usar:** o botão leva `data-menu="nome"`, `aria-haspopup="menu"` e `aria-expanded`; as opções vêm de
   `MENUS[nome]()` (`{ title, text, href | run }`). Opção que leva a outra tela é link (`href`); a que faz algo na
   tela é botão (`run`). O botão traz um chevron (`.chev`) que gira aberto, para mostrar que há um menu.
@@ -207,7 +207,9 @@ que já existe ou a uma nova."). Foi um pedido do dono para testar.
 - **A aba abre com dois cards de explicação** (`tipCard('listas', …)` e `tipCard('listas-cadastro', …)`, agrupados) e o "+ Adicionar"
   (o mesmo menu dos Selados, com "Adicionar único" e "Adicionar múltiplos") na barra do lado final. O segundo, "Como cadastrar", diz os dois caminhos: à mão (criar a lista no
   botão e usar "Adicionar cartas" dentro dela) e pela pipeline de cadastro de coleção, associando as cartas a uma lista que
-  já existe ou a uma nova (o campo "Adicionar as cartas a listas" do formulário da pipeline).
+  já existe ou a uma nova (o campo "Adicionar as cartas a listas" do formulário da pipeline). Com mais de uma lista
+  aparece um terceiro card, `tipCard('listas-ordem', …)`, com o aviso de arrastar pelo ⠿ para mudar a ordem (as exclusivas:
+  a de cima pega as cartas primeiro); ele substitui a nota solta que ficava embaixo da lista.
   O primeiro só diz o que a aba guarda ("Aqui ficam seus decks e coleções.") e dá **exemplos de coleção do jogo em uso**
   (`Game.list_examples`, em `games.py`, que vai no `/api/meta`): Lorcana, "todas as Épicas, o set The First Chapter";
   Magic, "todas as Míticas, o set Foundations"; Pokémon, "todas as Ultra Raras, o set 151". Jogo novo precisa dos seus
