@@ -36,11 +36,13 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
    | Rodapé de diálogo ou formulário (`.actions`) | os botões dividem a linha em partes iguais, o principal no fim (à direita), até 520 px; sozinho, ocupa a linha | 44 px, a área de toque mínima da Apple |
    | Ação de página (`+ Adicionar cartas`, `Editar a lista`, `Rodar de novo daqui`) | no tamanho do texto, alinhada à esquerda, nunca esticada | 36 px |
    | Ação repetida por linha ou cartão (`Pedir`, `Tornar Premium`) | `.btn.ghost.small` | 30 px |
-   | **Adicionar numa aba da Coleção** (`+ Adicionar carta`, `+ Adicionar` dos selados, `+ Nova lista`) | `.btn.ghost.small` no **lado final** (à direita), na barra da aba | 30 px |
+   | **Adicionar numa aba da Coleção** (`+ Adicionar` dos selados, `+ Nova lista`) | `.btn.ghost` no **lado final** (à direita), na barra da aba | 36 px |
 
    O "adicionar" de uma aba é a ação principal da tela e vai no lado final, como a barra da Apple (16/10/2026, HIG
-   Toolbars: "Only specify one primary action, and put it on the trailing side"). Os três botões têm o mesmo tamanho e
-   o mesmo lugar; o Selados antes tinha o dele sozinho, à esquerda e maior. A regra "alinhada à esquerda" da tabela é
+   Toolbars: "Only specify one primary action, and put it on the trailing side"). O dono achou o botão pequeno (30 px) pequeno demais
+   nos selados e preferiu o tamanho do "+ Nova lista" (16/10/2026), então os dois têm 36 px. Hoje o "+ Nova lista" só fica à direita no computador: no celular, o texto da aba o empurra
+   para baixo, à esquerda, até a aba ganhar o card de explicação (aí os dois ficam no mesmo lugar). O "+ Adicionar carta" da Cartas
+   continua pequeno (30 px) porque divide a linha com a contagem e os filtros. A regra "alinhada à esquerda" da tabela é
    para a ação de uma página de detalhe (`Editar a lista`, `Rodar de novo daqui`), que não tem barra.
 
    - **O ✕ do canto é o Cancelar.** Diálogo não tem botão "Cancelar" ou "Fechar" que só fecha (a Apple põe um só
