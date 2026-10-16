@@ -518,7 +518,8 @@ mesmo em todos os gráficos:
 
 ### Título de bloco (`.blockhead`, 16/10/2026)
 - **Um padrão só** para o título de um bloco de vidro com itens dentro: o nome em 16 px, a contagem numa pílula
-  neutra (`.kindchip`), uma frase curta em cinza de 13 px (opcional) e, à direita, o botão da ação (`margin-left:
+  neutra (`.kindchip`), uma frase curta em cinza de 13 px (opcional), a soma do valor do bloco (`.sum`, à direita)
+  e, depois dela, o botão da ação (`margin-left:
   auto`; no celular ele desce para a linha de baixo, à direita). Vale para os grupos da lista (`.panel.listgroup`) e
   para as duas metades da negociação (`.panel.tradeside`): "Você recebe 2 · da coleção de @fulana · + Pedir".
   Ideia do dono: o título dos grupos da lista ficou melhor que o da negociação, e os dois passaram a ser o mesmo.
@@ -533,3 +534,7 @@ mesmo em todos os gráficos:
   baixo quando está visível", fica no começo e pede um rótulo que diga o que é mostrado ou escondido (aqui, "Recolher
   Criaturas" / "Expandir Criaturas" no `aria-label`). O botão de revelar da HIG (seta para baixo ou para cima, perto
   do controle) é outro padrão e não foi usado.
+- **A soma do valor** aparece no título dos grupos da lista (cópias × preço de hoje, na lista só pela metade some,
+  como a contagem) e nas duas metades da negociação (o mesmo número dos cartões de cima).
+- **A home das negociações** (`#/negociacoes`) usa o mesmo bloco: "Sua vez", "Esperando" e "Encerradas" são
+  `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.

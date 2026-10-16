@@ -4293,11 +4293,11 @@ function listGroups(l, g) {  // os cartões da lista em grupos; com a lista só 
   const map = new Map(), whole = g.count === g.items.length;
   for (const x of g.items) {
     const [order, label] = listGroupOf(l, g.cards[x.card]);
-    if (!map.has(label)) map.set(label, { label, order, items: [], n: 0 });
-    const gr = map.get(label);
-    gr.items.push(x); gr.n += l.kind === 'deck' && x.member ? x.qty : 1;
+    if (!map.has(label)) map.set(label, { label, order, items: [], n: 0, usd: 0 });
+    const gr = map.get(label), copies = l.kind === 'deck' && x.member ? x.qty : 1;
+    gr.items.push(x); gr.n += copies; gr.usd += copies * (listPrice(l, g.cards[x.card]) || 0);
   }
-  return [...map.values()].sort((a, b) => a.order - b.order).map(gr => ({ ...gr, n: whole ? gr.n : null }));
+  return [...map.values()].sort((a, b) => a.order - b.order).map(gr => ({ ...gr, n: whole ? gr.n : null, usd: whole ? gr.usd : null }));
 }
 function browseTable(l, g, fixed = false) {  // fixed: as colunas na mesma largura em todos os blocos de grupo
   const cols = fixed ? `<colgroup>${['64px', '', '110px', '130px', '130px', '90px', '110px'].map(w => `<col${w ? ` style="width:${w}"` : ''}>`).join('')}</colgroup>` : '';
@@ -4353,7 +4353,7 @@ function drawList(l) {
       return groups ? `<div class="listgroups">${groups.map(gr => {
         const key = `${LV.side ? 's' : 'm'}:${gr.label}`, closed = LV.collapsed.has(key);  // o triângulo de revelar: ▸ fechado, ▾ aberto
         return `<section class="panel listgroup${closed ? ' closed' : ''}"><div class="blockhead" data-lgroup="${esc(key)}"><button type="button" class="disclose" aria-expanded="${!closed}"
-          aria-label="${closed ? 'Expandir' : 'Recolher'} ${esc(gr.label)}">${CHEVRON}</button><h3>${esc(gr.label)}</h3>${gr.n != null ? `<span class="kindchip">${nint(gr.n)}</span>` : ''}</div>${closed ? '' : body(gr.items)}</section>`;
+          aria-label="${closed ? 'Expandir' : 'Recolher'} ${esc(gr.label)}">${CHEVRON}</button><h3>${esc(gr.label)}</h3>${gr.n != null ? `<span class="kindchip">${nint(gr.n)}</span><span class="sum num">${money(gr.usd)}</span>` : ''}</div>${closed ? '' : body(gr.items)}</section>`;
       }).join('')}</div>` : body(g.items);
     })()}${more}
     ${LV.add ? '' : `<div class="listoffers">${offersHtml(l)}</div>`}`);
@@ -4641,8 +4641,8 @@ function renderTrades() {
     ['Encerradas', list.filter(t => t.status !== 'open')]].filter(([, xs]) => xs.length);
   patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>
     ${list.length ? `<p class="muted tradeintro">Abra o perfil de outro colecionador e toque em <b>Tenho interesse</b> numa carta.</p>
-      <div class="runs">${groups.map(([title, xs]) => `<section><h3 class="grouphead">${title}</h3>
-        <ul class="panel slist runlist">${xs.map(tradeRow).join('')}</ul></section>`).join('')}</div>`
+      <div class="listgroups">${groups.map(([title, xs]) => `<section class="panel tradegroup"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${xs.length}</span></div>
+        <ul class="slist runlist">${xs.map(tradeRow).join('')}</ul></section>`).join('')}</div>`
       : `<p class="empty">Nenhuma negociação ainda.<br><span class="small">${how}</span></p>`}`);
 }
 function tradeItem(t, i) {
@@ -4691,7 +4691,7 @@ function renderTrade() {
     step(t.agreed.other || t.status === 'done' ? 'done' : open ? 'running' : 'pending', `O aceite de ${who}`, ''),
     step(t.status === 'done' ? 'done' : t.status === 'refused' ? 'failed' : 'pending', t.status === 'refused' ? 'Encerrada sem troca' : 'As cartas mudam de coleção', ''),
   ];
-  const section = (title, sub, list, add) => `<section class="panel tradeside"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${list.length}</span><span class="muted small">${sub}</span>${add}</div>
+  const section = (title, sub, list, usd, add) => `<section class="panel tradeside"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${list.length}</span><span class="muted small">${sub}</span><span class="sum num">${money(usd)}</span>${add}</div>
     ${list.length ? `<ul class="tradeitems">${list.map(i => tradeItem(t, i)).join('')}</ul>` : '<p class="muted small">Nada ainda.</p>'}</section>`;
   patch($('#view-trade'), `
     <a class="back" href="#/negociacoes">← Negociações</a>
@@ -4704,8 +4704,8 @@ function renderTrade() {
       ${statCard('Diferença', `<span class="${cls(diff)}">${money(diff, true)}</span>`, 'o que recebe − o que entrega')}
     </div>
     <div class="tradecols">
-      ${section('Você recebe', `da coleção de ${who}`, get, open ? `<button class="btn ghost small" data-trade-pick="other">+ Pedir</button>` : '')}
-      ${section('Você entrega', 'da sua coleção', give, open ? `<button class="btn ghost small" data-trade-pick="mine">+ Oferecer</button>` : '')}
+      ${section('Você recebe', `da coleção de ${who}`, get, t.receive.usd, open ? `<button class="btn ghost small" data-trade-pick="other">+ Pedir</button>` : '')}
+      ${section('Você entrega', 'da sua coleção', give, t.give.usd, open ? `<button class="btn ghost small" data-trade-pick="mine">+ Oferecer</button>` : '')}
     </div>
     <section class="panel tradeagree">
       <ol class="steps">${steps.join('')}</ol>

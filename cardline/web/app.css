@@ -999,6 +999,8 @@ a.netbadge:hover { background: var(--panel-2); }
 .blockhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 12px; }  /* o título de um bloco: o nome, a contagem numa pílula e, à direita, a ação */
 .blockhead h3 { margin: 0; font-size: 16px; }
 .blockhead .btn { margin-left: auto; }
+.blockhead .sum { margin-left: auto; font-weight: 700; font-size: 15px; }
+.blockhead .sum + .btn { margin-left: 0; }
 .blockhead .muted { font-size: 13px; }
 .listgroup .blockhead { cursor: pointer; }
 .listgroup.closed .blockhead { margin-bottom: 0; }
@@ -1008,7 +1010,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .disclose::after { content: ""; position: absolute; inset: -11px -6px; }  /* a área de toque de 44 pt */
 .listgroup .blockhead:hover .disclose { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .disclose svg { transition: none; } }
-.tradeside, .listgroup { padding: 14px 16px; min-width: 0; }
+.tradeside, .listgroup, .tradegroup { padding: 14px 16px; min-width: 0; }
 .kvnote { margin: 6px 14px 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 .account .error { margin: 6px 14px 0; }
 .shareuser { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
@@ -1425,3 +1427,5 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* os filtros que a coleção segue, no detalhe: uma etiqueta por filtro, com o ✕ para deixar de seguir */
 .boardseg { margin: 0 0 12px; }
 .listgroup table.list { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; margin-bottom: 0; }  /* o bloco já é o vidro */
+.tradegroup .slist { list-style: none; margin: 0 -16px -14px; padding: 0; }  /* as linhas vão de ponta a ponta do bloco */
+.tradegroup .slist > li:last-child { border-radius: 0 0 22px 22px; }
