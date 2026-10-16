@@ -169,13 +169,15 @@ def create_run(
     top_cards: bool = False,
     mute: bool = False,
     lists: list[int] | None = None,
+    list_progress: bool = False,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
     do vídeo por perfis parceiros do cardline (fixo: não muda depois). `partner_video`: o vídeo é de outra conta (liberado
     para os parceiros): as cartas não entram na coleção de quem roda. `colors`: as cores do overlay (as de
     `overlay.parse_colors`; vazio = as padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
-    booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos."""
+    booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos. `list_progress`: o vídeo da
+    abertura mostra a evolução das listas quando sai uma carta nova para elas."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -214,6 +216,8 @@ def create_run(
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if overlay and mute:
         options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
+    if overlay and list_progress and kind == "abertura":
+        options["list_progress"] = True  # o vídeo mostra a evolução das listas quando sai uma carta nova para elas
     if lists:  # as listas em que o cadastro põe as cartas (além de pôr na coleção)
         if kind != "cadastro":
             raise ValueError("Só o cadastro de coleção põe as cartas em listas.")
@@ -466,11 +470,24 @@ def _overlay(ctx: RunContext) -> str:
     from . import logo
 
     owner = dataclasses.replace(ctx.settings, account=run["user_id"])  # o logo é o do dono da pipeline
-    out = render(ctx.settings, load_scan(ctx.dir), ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
+    scan = load_scan(ctx.dir)
+    list_events = None
+    if ctx.options.get("list_progress") and run["kind"] == "abertura" and not ctx.options.get("partner_video"):
+        # a evolução das listas: a marca de cada carta (a da pessoa, quando ela editou) e a barra de cada lista
+        cards = scan["cards"]
+        auto = lists_mod.run_marks(ctx.con, run["user_id"], run["game"], ctx.run_id, cards)
+        finals = [c["lists"] if c.get("lists_edited") else a for c, a in zip(cards, auto)]
+        list_events = lists_mod.run_progress(ctx.con, run["user_id"], run["game"], ctx.run_id, cards, finals)
+        if not any(list_events):
+            list_events = None
+    out = render(ctx.settings, scan, ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
-                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")))
+                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events)
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
+    if ctx.options.get("list_progress"):
+        n = sum(1 for ev in list_events or [] if ev)
+        msg += (f" · {n} {'carta nova' if n == 1 else 'cartas novas'} nas listas" if n else " · nenhuma carta nova para as listas")
     if ctx.options.get("top_cards"):
         n = len(meta.get("chase") or [])
         msg += (f" · {n} {'carta mais valiosa' if n == 1 else 'cartas mais valiosas'} na capa" if n

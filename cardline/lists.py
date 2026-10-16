@@ -713,11 +713,11 @@ def offers(con: sqlite3.Connection, lst: sqlite3.Row, people: list[int]) -> list
     return sorted(out, key=lambda x: (-x["n"], -x["usd"]))
 
 
-def run_marks(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[int]]:
-    """Para cada carta de uma abertura (na ordem do vídeo), as listas do dono em que ela é nova: faz parte da lista e a
-    coleção de antes da pipeline ainda não tinha as cópias que a lista pede. A carta que entra numa lista exclusiva é só
-    dela; as compartilhadas dividem a mesma cópia. Cada carta que conta já vale para as seguintes (duas iguais, num deck
-    de uma só, marcam a primeira)."""
+def _run_hits(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[tuple[int, bool]]]:
+    """Para cada carta de uma abertura (na ordem do vídeo), as listas do dono em que ela é nova, cada uma com o lado
+    (False: o deck ou a coleção; True: o sideboard): faz parte da lista e a coleção de antes da pipeline ainda não tinha
+    as cópias que a lista pede. A carta que entra numa lista exclusiva é só dela; as compartilhadas dividem a mesma
+    cópia. Cada carta que conta já vale para as seguintes (duas iguais, num deck de uma só, marcam a primeira)."""
     ls = of(con, user_id, game)
     if not ls or not cards:
         return [[] for _ in cards]
@@ -733,7 +733,7 @@ def run_marks(con: sqlite3.Connection, user_id: int, game: str, run_id: int, car
             keys = {}
             if lst["kind"] == "deck":
                 keys = {_key(r): cid for cid, r in _cards(con, want).items()}
-            boards.append((want, have, keys))
+            boards.append((side, want, have, keys))
         state.append((lst, boards))
     out = []
     for c in cards:
@@ -741,15 +741,54 @@ def run_marks(con: sqlite3.Connection, user_id: int, game: str, run_id: int, car
         for lst, boards in state:
             if row is None or (lst["foil_only"] and not c.get("foil")):
                 continue
-            for want, have, keys in boards:
+            for side, want, have, keys in boards:
                 mid = keys.get(_key(row)) if lst["kind"] == "deck" else (c["card_id"] if c["card_id"] in want else None)
                 if mid is not None and have.get(mid, 0) < want[mid]:
                     have[mid] = have.get(mid, 0) + 1
-                    hit.append(lst["id"])
+                    hit.append((lst["id"], side))
                     break
-            if hit and hit[-1] == lst["id"] and lst["exclusive"]:
+            if hit and hit[-1][0] == lst["id"] and lst["exclusive"]:
                 break  # a cópia ficou com a lista exclusiva
         out.append(hit)
+    return out
+
+
+def run_marks(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[int]]:
+    """As listas em que cada carta da abertura é nova (só os ids; veja `_run_hits`)."""
+    return [[i for i, _ in hit] for hit in _run_hits(con, user_id, game, run_id, cards)]
+
+
+def run_progress(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict],
+                 finals: list[list[int]] | None = None) -> list[list[dict]]:
+    """A evolução das listas ao longo da abertura, para o vídeo: para cada carta, em cada lista marcada (`finals`: as da
+    pessoa; sem elas, as automáticas), quantas cartas a lista tinha antes e depois dela, e o total da lista. O ponto de
+    partida é a coleção de antes da pipeline."""
+    hits = _run_hits(con, user_id, game, run_id, cards)
+    finals = [[i for i, _ in h] for h in hits] if finals is None else finals
+    ls = {lst["id"]: lst for lst in of(con, user_id, game)}
+    base = plan(con, user_id, list(ls.values()), exclude_run=run_id)
+    prog: dict[tuple[int, bool], int] = {}
+    total: dict[tuple[int, bool], int] = {}
+    out = []
+    for hit, fin in zip(hits, finals):
+        side_of = dict(hit)
+        row = []
+        for lid in fin:
+            lst = ls.get(lid)
+            if lst is None:
+                continue
+            side = bool(side_of.get(lid, False)) and has_side(lst)
+            key = (lid, side)
+            if key not in total:
+                total[key] = sum(members(con, lst, side).values())
+                prog[key] = sum((base.have_side if side else base.have).get(lid, {}).values())
+            if not total[key]:
+                continue
+            before = prog[key]
+            prog[key] = min(total[key], before + 1)
+            row.append({"list": lid, "name": lst["name"] + (" · side" if side else ""), "before": before,
+                        "after": prog[key], "total": total[key]})
+        out.append(row)
     return out
 
 

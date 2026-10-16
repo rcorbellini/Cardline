@@ -411,6 +411,7 @@ class RunPatch(BaseModel):
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
+    list_progress: bool | None = None  # na abertura: o vídeo mostra a evolução das listas
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
 
@@ -1405,7 +1406,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
-        lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
+        list_progress: bool = False, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
@@ -1500,7 +1501,7 @@ def create_app(settings: Settings) -> FastAPI:
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
-                    lists=list_ids or None,
+                    lists=list_ids or None, list_progress=list_progress,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -1524,6 +1525,7 @@ def create_app(settings: Settings) -> FastAPI:
                         logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute)
         if kind == "abertura":
             used["top_cards"] = top_cards
+            used["list_progress"] = list_progress
         prefs = auth.save_prefs(con(), me(), used)
         if hold:
             return {"id": run_id, "held": True, "prefs": prefs,
@@ -1919,6 +1921,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "mute", True if body.mute else None)
             if "lists" in sent and body.lists is not None:
                 pipeline.update_lists(settings, run_id, body.lists)
+            if "list_progress" in sent and body.list_progress is not None:
+                if run_row(run_id)["kind"] != "abertura":
+                    raise ValueError("A evolução das listas no vídeo é da abertura de booster.")
+                pipeline.update_video_option(settings, run_id, "list_progress", True if body.list_progress else None)
         except ValueError as e:  # cadastro não tem valor pago nem vídeo; cor inválida
             raise HTTPException(400, str(e)) from e
         except RuntimeError as e:

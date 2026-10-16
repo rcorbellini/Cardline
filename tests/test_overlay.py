@@ -219,3 +219,47 @@ def test_the_cover_can_show_the_most_valuable_cards_that_come_in_the_booster(tmp
            top_cards=True)
     meta = timing(out)
     assert meta["intro"] == 1.0 + CHASE_EXTRA and [c["card_id"] for c in meta["chase"]] == ["crd_enc", "crd_leg", "crd_rare"]
+
+
+def test_the_list_progress_card_shows_after_a_marked_card_and_the_bar_climbs():
+    scan = {"cards": [card(1.0, "Mickey"), card(5.0, "Stitch")]}
+    events = [[{"list": 1, "name": "Todas as épicas", "before": 3, "after": 4, "total": 10}], []]
+    base = Overlay(scan, Money("USD", 1.0), (360, 640), 12)
+    ov = Overlay(scan, Money("USD", 1.0), (360, 640), 12, list_events=events)
+    quiet, shown = np.zeros((640, 360, 3), np.uint8), np.zeros((640, 360, 3), np.uint8)
+    # sem os eventos, o vídeo sai igual ao de antes: nada é desenhado a mais
+    a, b = np.zeros((640, 360, 3), np.uint8), np.zeros((640, 360, 3), np.uint8)
+    base.draw(a, 2.0)
+    Overlay(scan, Money("USD", 1.0), (360, 640), 12, list_events=[[], []]).draw(b, 2.0)
+    assert (a == b).all()
+    # com o evento, o cartão aparece depois da etiqueta, abaixo do painel do topo, e desaparece antes da carta seguinte
+    ov.draw(shown, 2.0)
+    base.draw(quiet, 2.0)
+    diff = (shown != quiet).any(axis=2)
+    ys = np.where(diff.any(axis=1))[0]
+    assert len(ys) and ys.min() >= base.hud_bottom * 0.9
+    late, none = np.zeros((640, 360, 3), np.uint8), np.zeros((640, 360, 3), np.uint8)
+    ov.draw(late, 5.2)  # já passou o tempo do cartão
+    base.draw(none, 5.2)
+    assert (late == none).all()
+    # a barra sobe: no começo da animação o cartão tem menos preenchimento que no fim
+    start, end = ov._list_card(events[0], 0.0), ov._list_card(events[0], 1.0)
+    fill = lambda im: (np.asarray(im)[..., 0] > 200).sum()  # noqa: E731  (o dourado do destaque)
+    assert fill(end) > fill(start)
+
+
+def test_render_with_the_list_progress_holds_the_end_until_the_card_fades(tmp_path):
+    settings = Settings(root=tmp_path, output_short_side=360, intro_seconds=0.0, outro_seconds=1.0)
+    source = tmp_path / "abertura.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=30:duration=2",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source)], check=True)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "The First Chapter", "released_at": "2023-08-18"})
+    con.commit()
+    scan = {"video": "abertura.mp4", "cards": [card(0.5, "Mickey"), card(1.2, "Stitch", "Rare", 0.9)]}
+    events = [[], [{"list": 1, "name": "Épicas", "before": 1, "after": 2, "total": 4}]]
+    plain, listed = tmp_path / "plain.mp4", tmp_path / "listed.mp4"
+    render(settings, scan, plain, Money("BRL", 5.0), lambda *a: None)
+    render(settings, scan, listed, Money("BRL", 5.0), lambda *a: None, list_events=events)
+    # o cartão da última carta marcada (1,2 s + 3,4 s de tela) ainda cabe: o vídeo é mais longo que o normal
+    assert timing(listed)["summary"] > timing(plain)["summary"] + 2.0

@@ -33,7 +33,7 @@ def test_the_next_pipeline_starts_with_the_options_of_the_last_one(client, tmp_p
                     "&colors=%23112233,%23ff0000,%23FFFFFF", content=first).json()
     colors = {"panel": "#112233", "accent": "#FF0000", "text": "#FFFFFF"}
     assert r["prefs"] == {"verify": False, "currency": "BRL", "overlay": True, "narration": False, "logo": False,
-                          "logo_name": None, "colors": colors, "mute": False, "top_cards": False}  # os parceiros: vale por vídeo
+                          "logo_name": None, "colors": colors, "mute": False, "top_cards": False, "list_progress": False}  # os parceiros: vale por vídeo
     assert client.get("/api/auth/me").json()["prefs"] == r["prefs"]
     assert client.get(f"/api/runs/{r['id']}").json()["options"]["colors"] == colors
     # o cadastro só tem a conferência: o resto fica como a abertura deixou
@@ -57,8 +57,11 @@ def test_the_overlay_colors_change_on_the_pipeline_and_the_video_waits_to_be_red
     assert "colors" not in client.get(f"/api/runs/{run_id}").json()["options"]
     assert client.patch(f"/api/runs/{run_id}", json={"top_cards": True}).status_code == 200
     assert client.get(f"/api/runs/{run_id}").json()["options"]["top_cards"] is True
+    assert client.patch(f"/api/runs/{run_id}", json={"list_progress": True}).status_code == 200
+    assert client.get(f"/api/runs/{run_id}").json()["options"]["list_progress"] is True
     sealed = client.post("/api/runs?filename=b.mp4&kind=lacrados", content=video(tmp_path / "b.mp4", 2)).json()["id"]
     assert client.patch(f"/api/runs/{sealed}", json={"top_cards": True}).status_code == 400  # só na abertura
+    assert client.patch(f"/api/runs/{sealed}", json={"list_progress": True}).status_code == 400
 
 
 def test_existing_database_gets_the_place_for_the_options(tmp_path):

@@ -51,6 +51,9 @@ PULSE = 0.3
 INTRO_IN = 0.6  # entrada da capa
 INTRO_OUT = 0.6  # saída da capa: o booster voa até o lugar do ícone no painel
 HUD_IN = 0.35  # sem capa, o painel entra deslizando
+LIST_SHOW = 3.4  # segundos que o cartão de uma lista fica na tela depois da etiqueta
+LIST_BAR = 0.8  # a barra da lista sobe nesse tempo
+LIST_FADE = 0.3
 CHASE_EXTRA = 1.0  # segundos a mais de capa quando ela mostra as cartas mais valiosas (para dar tempo de ver)
 CHASE_POP = 0.45  # entrada de cada carta da capa
 CHASE_BIG = 1.12  # a carta mais valiosa fica no meio, um pouco maior
@@ -310,8 +313,9 @@ class Overlay:
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
                  logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
-                 chase: list[dict] | None = None):
+                 chase: list[dict] | None = None, list_events: list[list[dict]] | None = None):
         self.theme = theme or Theme()
+        self.list_events = list_events or []  # por carta, a evolução de cada lista marcada (lists.run_progress)
         self.chase = chase or []  # as cartas mais valiosas que podem sair no booster, para a capa (chase_cards)
         self.cards = scan["cards"]
         self.game = games.get(scan.get("game"))
@@ -411,6 +415,61 @@ class Overlay:
         s = Sprite(w, 90 * u)
         s.text((w / 2, 45 * u), text, "ExtraBold", 48 * u, price_color(c["price_usd"]), anchor="mm")
         return s.done(shadow=6 * u)
+
+    def _list_card(self, entries: list[dict], e: float) -> Image.Image:
+        """O cartão da evolução das listas: uma linha por lista (o nome, quantas cartas tem e a barra), com a barra e a
+        contagem a `e` (0 a 1) do caminho do que a lista tinha para o que passou a ter."""
+        key = (tuple((x["list"], x["name"], x["before"], x["after"], x["total"]) for x in entries), round(e * 16))
+        cache = self.__dict__.setdefault("_list_cache", {})
+        if key in cache:
+            return cache[key]
+        u, th = self.u, self.theme
+        shown, extra = entries[:3], max(0, len(entries) - 3)
+        pad, row_h = 28 * u, 96 * u
+        w = min(780 * u, self.W - 2 * self.margin)
+        h = 2 * pad + len(shown) * row_h - 14 * u + (34 * u if extra else 0)
+        shadow = 18 * u
+        s = Sprite(w + 2 * shadow, h + 2 * shadow)
+        ox, oy = shadow, shadow
+        s.rrect([ox, oy, ox + w, oy + h], 30 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
+        y = oy + pad
+        for x in shown:
+            now = x["before"] + (x["after"] - x["before"]) * e
+            done = x["after"] >= x["total"] and e >= 1
+            name = x["name"]
+            counter = "COMPLETA" if done else f"{round(now)}/{x['total']}"
+            c_w = s.textlen(counter, "ExtraBold", 36 * u)
+            while s.textlen(name, "SemiBold", 31 * u) > w - 2 * pad - c_w - 24 * u and len(name) > 4:
+                name = name[:-2].rstrip() + "…"
+            s.text((ox + pad, y + 22 * u), name, "SemiBold", 31 * u, th.white, anchor="lm")
+            s.text((ox + w - pad, y + 22 * u), counter, "ExtraBold", 36 * u, th.result(True) if done else th.white, anchor="rm")
+            bx0, bx1, by = ox + pad, ox + w - pad, y + 52 * u
+            s.rrect([bx0, by, bx1, by + 16 * u], 8 * u, fill=th.dim)
+            frac = clamp01(now / x["total"])
+            if frac > 0:
+                s.rrect([bx0, by, bx0 + max(16 * u, (bx1 - bx0) * frac), by + 16 * u], 8 * u, fill=th.gold())
+            y += row_h
+        if extra:
+            s.text((ox + w / 2, y - 14 * u + 14 * u), f"+ {extra} {'lista' if extra == 1 else 'listas'}", "Medium", 22 * u, th.muted, anchor="mm")
+        img = s.done(shadow=10 * u)
+        cache[key] = img
+        return img
+
+    def _draw_lists(self, frame: np.ndarray, t: float) -> None:
+        """A evolução das listas aparece logo depois da etiqueta de uma carta que é nova para elas e some antes da
+        próxima carta marcada."""
+        marked = [k for k, ev in enumerate(self.list_events) if ev and k < len(self.cards)]
+        for i, k in enumerate(marked):
+            start = self.cards[k]["t"] + POP_IN
+            nxt = self.cards[marked[i + 1]]["t"] + POP_IN if i + 1 < len(marked) else math.inf
+            end = min(start + LIST_SHOW, nxt)
+            if not start <= t < end + LIST_FADE:
+                continue
+            opacity = clamp01((t - start) / LIST_FADE) * (1 - clamp01((t - end) / LIST_FADE))
+            e = ease_out(clamp01((t - start - 0.25) / LIST_BAR))
+            img = self._list_card(self.list_events[k], e)
+            rise = (1 - ease_out(clamp01((t - start) / LIST_FADE))) * 30 * self.u
+            blend_scaled(frame, img, self.W / 2, self.hud_bottom + 14 * self.u + img.height / 2 - rise, 1.0, opacity)
 
     def _anchor(self, c: dict, tag: Image.Image) -> tuple[float, float]:
         """Centro da etiqueta: logo abaixo da carta; se não couber, acima; senão, no rodapé."""
@@ -567,6 +626,8 @@ class Overlay:
                 tx, ty = hud_cx + hud.width / 2 - 178 * u, hud_cy - 10 * u  # centro do total no painel
                 px, py = sx + (tx - sx) * e, sy + (ty - sy) * e - math.sin(math.pi * e) * 120 * u
                 blend_scaled(frame, flyer, px, py, 1.1 - 0.35 * e, 1 - 0.6 * e ** 3)
+        if self.list_events:
+            self._draw_lists(frame, t)
 
     # ---- capa ------------------------------------------------------------------------------
 
@@ -1013,10 +1074,12 @@ def chase_cards(settings: Settings, con, codes: list[str], n: int = 3) -> list[d
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
-    colors: dict | None = None, top_cards: bool = False, mute: bool = False,
+    colors: dict | None = None, top_cards: bool = False, mute: bool = False, list_events: list[list[dict]] | None = None,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
-    `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com `mute`,
+    `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com
+    `list_events` (por carta, a evolução de cada lista em que ela é nova: `lists.run_progress`), a carta nova para uma
+    lista ganha o cartão dela com a barra subindo. Com `mute`,
     o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta)."""
     sealed = scan.get("kind") == "lacrados"
     if not (scan["packs"] if sealed else scan["cards"]):
@@ -1047,7 +1110,7 @@ def render(
                            theme)
     else:
         ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), paid_usd, icons, names, paid_as,
-                     intro, logo, corner, settings.logo_opacity, theme, chase)
+                     intro, logo, corner, settings.logo_opacity, theme, chase, list_events)
     tmp = out.with_name(out.stem + ".imagem.part.mp4")  # o vídeo anterior continua válido até o novo ficar pronto
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0
@@ -1077,7 +1140,11 @@ def render(
         progress(0.95 * (n_intro + i) / total_frames, f"Renderizando vídeo ({n_intro + i}/{total_frames} frames)")
     # segura o último frame até a soma da última carta terminar de animar
     t = (i + 1) / FPS
-    while t < max(ov.arrive) + COUNT_UP + 0.4:
+    hold = max(ov.arrive) + COUNT_UP + 0.4
+    marked = [c["t"] for c, ev in zip(ov.cards, list_events or []) if ev]
+    if marked:  # a evolução da última lista marcada também termina de aparecer
+        hold = max(hold, marked[-1] + POP_IN + LIST_SHOW + LIST_FADE)
+    while t < hold:
         canvas = frame.copy()
         ov.draw(canvas, t)
         ov.stamp(canvas)
