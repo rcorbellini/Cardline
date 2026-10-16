@@ -973,6 +973,10 @@ function renderRun() {
   const topControl = r.kind !== 'abertura' || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cartas mais valiosas na capa</span>
     <div class="seg" role="group" aria-label="Cartas mais valiosas na capa">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
       `<button data-action="video-topcards" data-on="${on}" aria-pressed="${on === topOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
+  const brandOn = r.options?.brand !== false, canDropBrand = !S.quota || S.quota.brand_removable;
+  const brandControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Logo do cardline no vídeo${canDropBrand ? '' : infoBtn('No plano grátis o logo do cardline fica sempre no vídeo.')}</span>
+    <div class="seg" role="group" aria-label="Logo do cardline no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
+      `<button data-action="video-brand" data-on="${on}" aria-pressed="${on === brandOn}" ${active(r) || (!on && !canDropBrand) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
   const listOn = !!r.options?.list_progress;
   const listControl = r.kind !== 'abertura' || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Evolução das listas no vídeo</span>
     <div class="seg" role="group" aria-label="Evolução das listas no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
@@ -988,7 +992,7 @@ function renderRun() {
   const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
-  patch($('#r-video'), curControl + logoControl + colorsControl + topControl + listControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  patch($('#r-video'), curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
@@ -1537,6 +1541,10 @@ $('#view-run').addEventListener('click', async ev => {
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ top_cards: target.dataset.on === 'true' }, 'PATCH'));
     }
+    if (action === 'video-brand') {  // vale ao reprocessar
+      if (target.getAttribute('aria-pressed') === 'true') return;
+      await api(`/api/runs/${id}`, json({ brand: target.dataset.on === 'true' }, 'PATCH'));
+    }
     if (action === 'video-listprog') {  // vale ao reprocessar
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ list_progress: target.dataset.on === 'true' }, 'PATCH'));
@@ -1981,6 +1989,7 @@ function prepareNew() {
   $('#opt-partners').checked = false;
   $('#opt-topcards').checked = !!last.top_cards;
   $('#opt-listprog').checked = !!last.list_progress;
+  $('#opt-brand').checked = last.brand !== false;
   setColors($('#colors-ui'), last.colors);
   loadSealedBoosters();
   syncNarrationOption();
@@ -1992,6 +2001,9 @@ function syncNarrationOption() {  // a narração, o logo e as cores são do ví
   $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked || photoPicked();
   $('#opt-topcards').disabled = !$('#opt-overlay').checked;
   if ($('#opt-topcards').disabled) $('#opt-topcards').checked = false;
+  const canDropBrand = !S.quota || S.quota.brand_removable;  // no plano grátis o logo do cardline fica sempre
+  $('#opt-brand').disabled = !$('#opt-overlay').checked || !canDropBrand;
+  if (!canDropBrand) $('#opt-brand').checked = true;
   $('#opt-listprog').disabled = !$('#opt-overlay').checked;
   if ($('#opt-listprog').disabled) $('#opt-listprog').checked = false;
   $('#opt-mute').disabled = !$('#opt-overlay').checked;  // sem vídeo com overlay, não há som para tirar
@@ -2224,6 +2236,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('overlay', $('#opt-overlay').checked && !photoPicked());
     params.set('narration', $('#opt-narration').checked && !photoPicked());
     params.set('mute', $('#opt-mute').checked && !photoPicked());
+    params.set('brand', $('#opt-brand').checked);
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);
     params.set('logo', $('#opt-logo').checked ? newLogo?.logo || S.meta.logo?.default || '' : '');
@@ -3504,7 +3517,7 @@ function renderQuota() {
   $('#quota-updates').textContent = free ? quotaText('atualizacao') : '';
   const out = free && !quotaLeft('atualizacao');
   for (const b of ['#refresh-prices', '#yt-refresh']) if (out) { $(b).disabled = true; $(b).title = 'O limite de atualizações de hoje já foi usado'; }
-  if (currentView() === 'nova') syncNewQuota();
+  if (currentView() === 'nova') { syncNewQuota(); syncNarrationOption(); }
 }
 
 // ---- painel do administrador: os números da plataforma, as contas e os vídeos liberados para os parceiros ----

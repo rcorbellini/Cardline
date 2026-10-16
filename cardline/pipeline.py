@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import db, games, lists as lists_mod, photo as photos
+from . import auth, db, games, lists as lists_mod, photo as photos, plans
 from .collection import card_uid, carry_edits, load_scan, register, save_scan
 from .config import Settings
 from .money import money_for, to_usd
@@ -170,6 +170,7 @@ def create_run(
     mute: bool = False,
     lists: list[int] | None = None,
     list_progress: bool = False,
+    brand: bool = True,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -177,7 +178,8 @@ def create_run(
     para os parceiros): as cartas não entram na coleção de quem roda. `colors`: as cores do overlay (as de
     `overlay.parse_colors`; vazio = as padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
     booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos. `list_progress`: o vídeo da
-    abertura mostra a evolução das listas quando sai uma carta nova para elas."""
+    abertura mostra a evolução das listas quando sai uma carta nova para elas. `brand`: o logo do cardline no canto do
+    vídeo (ligado por padrão; só os planos pagos tiram)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -216,6 +218,8 @@ def create_run(
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if overlay and mute:
         options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
+    if overlay and not brand:
+        options["brand"] = False  # sem o logo do cardline no canto (só os planos pagos; o servidor confere)
     if overlay and list_progress and kind == "abertura":
         options["list_progress"] = True  # o vídeo mostra a evolução das listas quando sai uma carta nova para elas
     if lists:  # as listas em que o cadastro põe as cartas (além de pôr na coleção)
@@ -477,6 +481,9 @@ def _overlay(ctx: RunContext) -> str:
 
     owner = dataclasses.replace(ctx.settings, account=run["user_id"])  # o logo é o do dono da pipeline
     scan = load_scan(ctx.dir)
+    owner_user = auth.get_user(ctx.con, run["user_id"]) if run["user_id"] else None
+    # o logo do cardline no canto: o plano grátis não tira (nem o administrador, quando a pipeline é dele, sem escolha)
+    brand = bool(ctx.options.get("brand", True)) or owner_user is None or not plans.brand_removable(ctx.con, ctx.settings, owner_user)
     list_events = None
     if ctx.options.get("list_progress") and run["kind"] == "abertura" and not ctx.options.get("partner_video"):
         # a evolução das listas: a marca de cada carta (a da pessoa, quando ela editou) e a barra de cada lista
@@ -488,7 +495,7 @@ def _overlay(ctx: RunContext) -> str:
             list_events = None
     out = render(ctx.settings, scan, ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
-                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events)
+                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events, brand)
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
     if ctx.options.get("list_progress"):

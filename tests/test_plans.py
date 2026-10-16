@@ -262,3 +262,21 @@ def test_the_quota_tells_how_many_lists_the_account_has(settings):
     assert plans.quota(con, settings, user)["lists_used"] == 0
     lists.create(con, user.id, "lorcana", "Uma", "colecao")
     assert plans.quota(con, settings, user)["lists_used"] == 1
+
+
+def test_the_cardline_logo_in_the_video_only_comes_off_in_the_paid_plans(settings, videos):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
+        assert free.get("/api/quota").json()["brand_removable"] is False and boss.get("/api/quota").json()["brand_removable"] is True
+        row = lambda run_id: json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])  # noqa: E731
+        # no grátis, pedir sem o logo não vale: ele fica
+        made = free.post("/api/runs", params={"filename": "v1.mp4", "partners": "true", "brand": "false"}, content=videos(1)).json()["id"]
+        assert "brand" not in row(made)
+        assert free.patch(f"/api/runs/{made}", json={"brand": False}).status_code == 400
+        # o administrador (e o premium) tiram, e a opção volta com "Com"
+        ok = boss.post("/api/runs", params={"filename": "v2.mp4", "partners": "true", "brand": "false"}, content=videos(2)).json()["id"]
+        assert row(ok)["brand"] is False
+        with con:
+            con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (ok,))  # fora da fila, dá para editar
+        assert boss.patch(f"/api/runs/{ok}", json={"brand": True}).status_code == 200 and "brand" not in row(ok)

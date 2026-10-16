@@ -587,6 +587,9 @@ mesmo em todos os gráficos:
   raridade (a pílula, os quadradinhos do painel do topo e as bolinhas do resumo) ficam vivas como as séries do gráfico
   da home (`VIVID`, em `overlay.py`: as cores do sistema da Apple, azul, laranja, verde, índigo…); a comum fica
   cinza-claro. No painel sólido, nada muda.
+- **Logo do cardline no vídeo:** o ícone da marca do jogo (`web/brand/<jogo>-dark-icon.png`), no canto de cima à
+  esquerda, no tamanho e na transparência do logo da pessoa (110 px num vídeo de 1080, 60%), da capa ao resumo. Chave
+  "Logo do cardline no vídeo": no plano grátis ela fica ligada e travada, com o "i" dizendo por quê.
 - **Fundo de cartas do site:** a capa e o resumo trocam o vídeo desfocado pelo fundo do site: o fundo escuro com o véu
   das duas primeiras cores do jogo e as cartas sem desenho nas quatro cores (paradas no vídeo; no site elas flutuam).
   As cores de cada jogo são as do `glass.css` (`GAME_COLORS`, em `overlay.py`).

@@ -102,7 +102,12 @@ def quota(con, settings: Settings, user: auth.User) -> dict:
             "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds"),
             "verify": p in VERIFY_PLANS, "lists": None if p == "admin" else LIST_LIMITS[p],
             "lists_used": con.execute("SELECT COUNT(*) FROM lists WHERE user_id = ?", (user.id,)).fetchone()[0],
-            "partners": partners_required(con, settings, user)}
+            "partners": partners_required(con, settings, user), "brand_removable": brand_removable(con, settings, user)}
+
+
+def brand_removable(con, settings: Settings, user: auth.User) -> bool:
+    """O logo do cardline no canto do vídeo só sai nos planos pagos (e para o administrador): no grátis ele fica sempre."""
+    return plan(con, settings, user) != "free"
 
 
 def verify_allowed(con, settings: Settings, user: auth.User) -> bool:

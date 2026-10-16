@@ -412,6 +412,7 @@ class RunPatch(BaseModel):
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
     list_progress: bool | None = None  # na abertura: o vídeo mostra a evolução das listas
+    brand: bool | None = None  # o logo do cardline no canto do vídeo (só os planos pagos tiram)
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
 
@@ -1406,7 +1407,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
-        list_progress: bool = False, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
+        list_progress: bool = False, brand: bool = True, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
@@ -1422,6 +1423,7 @@ def create_app(settings: Settings) -> FastAPI:
         if kind == "abertura" and not partners and plans.partners_required(con(), settings, user):
             raise HTTPException(400, f"No plano {plans.NAMES[plans.plan(con(), settings, user)].lower()}, a abertura de "
                                      "booster precisa autorizar o uso do vídeo por perfis parceiros do cardline.")
+        brand = brand or not plans.brand_removable(con(), settings, user)  # no grátis o logo do cardline fica
         hold = not plans.allows(con(), settings, user, kind)  # passou do limite do dia: fica aguardando
         if not plans.verify_allowed(con(), settings, user):
             verify = False  # a conferência com IA não faz parte do grátis (nem pelo padrão do servidor)
@@ -1501,7 +1503,7 @@ def create_app(settings: Settings) -> FastAPI:
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
-                    lists=list_ids or None, list_progress=list_progress,
+                    lists=list_ids or None, list_progress=list_progress, brand=brand,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -1522,7 +1524,7 @@ def create_app(settings: Settings) -> FastAPI:
         used = {"verify": bool(verify)} if kind != "lacrados" else {}
         if kind in pipeline.VIDEO_KINDS and not photo:  # a foto não gera vídeo: as opções dele ficam como estavam
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
-                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute)
+                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute, brand=brand)
         if kind == "abertura":
             used["top_cards"] = top_cards
             used["list_progress"] = list_progress
@@ -1921,6 +1923,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "mute", True if body.mute else None)
             if "lists" in sent and body.lists is not None:
                 pipeline.update_lists(settings, run_id, body.lists)
+            if "brand" in sent and body.brand is not None:
+                if not body.brand and not plans.brand_removable(con(), settings, viewer().user):
+                    raise ValueError("No plano grátis o logo do cardline fica sempre no vídeo.")
+                pipeline.update_video_option(settings, run_id, "brand", None if body.brand else False)
             if "list_progress" in sent and body.list_progress is not None:
                 if run_row(run_id)["kind"] != "abertura":
                     raise ValueError("A evolução das listas no vídeo é da abertura de booster.")

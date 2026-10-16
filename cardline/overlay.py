@@ -440,7 +440,7 @@ class Overlay:
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
                  logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
                  chase: list[dict] | None = None, list_events: list[list[dict]] | None = None,
-                 list_images: dict[str, Image.Image] | None = None):
+                 list_images: dict[str, Image.Image] | None = None, brand: Image.Image | None = None):
         self.theme = theme or Theme()
         self.list_events = list_events or []  # por carta, a evolução de cada lista marcada (lists.run_progress)
         self.list_images = list_images or {}  # as imagens das cartas dos leques das listas
@@ -480,11 +480,22 @@ class Overlay:
             self.logo_xy = (m if "left" in logo_corner else self.W - m - img.width,
                             m if "top" in logo_corner else self.H - m - img.height)
             self.logo_opacity = max(0.0, min(1.0, logo_opacity))
+        self.brand = None
+        if brand is not None:  # o logo do cardline, no canto de cima à esquerda, igual ao da pessoa (que fica à direita)
+            img = brand.copy()
+            img.thumbnail((round(LOGO_SIZE * self.u),) * 2, Image.LANCZOS)
+            m = round(LOGO_MARGIN * self.u)
+            self.brand = np.asarray(img)
+            self.brand_xy = (m, m)
+            if self.logo is not None and self.logo_xy[0] < self.W / 2 and self.logo_xy[1] < self.H / 2:
+                self.logo_xy = (self.W - m - self.logo.shape[1], self.logo_xy[1])  # o do canto esquerdo vai para o direito
 
     def stamp(self, frame: np.ndarray) -> None:
-        """O logo no canto (capa, vídeo e resumo)."""
+        """Os logos nos cantos (capa, vídeo e resumo): o do cardline e o da pessoa."""
         if self.logo is not None:
             blend(frame, self.logo, *self.logo_xy, self.logo_opacity)
+        if self.brand is not None:
+            blend(frame, self.brand, *self.brand_xy, 0.6)
 
     # ---- sprites ---------------------------------------------------------------------------
 
@@ -1065,12 +1076,13 @@ class SealedOverlay(Overlay):
     def __init__(self, scan: dict, money: Money, size: tuple[int, int], paid_usd: float | None = None,
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
-                 logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None):
+                 logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
+                 brand: Image.Image | None = None):
         names = names or {}
         packs = [{**p, "name": p.get("set_name") or names.get(p["set"], f"Set {p['set']}"), "version": None,
                   "rarity": None, "foil": False, "pack": 1} for p in scan["packs"]]
         super().__init__({"cards": packs}, money, size, max(1, len(packs)), paid_usd, icons, names, paid, intro,
-                         logo, logo_corner, logo_opacity, theme)
+                         logo, logo_corner, logo_opacity, theme, brand=brand)
 
     def _badge(self, c: dict) -> tuple[str, tuple]:
         return "BOOSTER", self.theme.gold()
@@ -1302,6 +1314,17 @@ def chase_cards(settings: Settings, con, codes: list[str], n: int = 3) -> list[d
     return out
 
 
+def brand_logo(game: str | None) -> Image.Image | None:
+    """O logo do cardline que vai no canto do vídeo: o ícone da marca na cor do jogo (o mesmo do topo da página)."""
+    base = Path(__file__).parent / "web" / "brand"
+    for name in (f"{game or 'lorcana'}-dark-icon.png", "lorcana-dark-icon.png", "icon.png"):
+        try:
+            return Image.open(base / name).convert("RGBA")
+        except OSError:
+            continue
+    return None
+
+
 def list_cover_images(settings: Settings, con, events: list[list[dict]]) -> dict[str, Image.Image]:
     """As imagens das cartas dos leques das listas do vídeo (as que não baixaram ficam de fora)."""
     from .index import image_path
@@ -1320,6 +1343,7 @@ def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
     colors: dict | None = None, top_cards: bool = False, mute: bool = False, list_events: list[list[dict]] | None = None,
+    brand: bool = False,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
     `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com
@@ -1350,15 +1374,16 @@ def render(
     corner = settings.logo_corner if settings.logo_corner in CORNERS else CORNERS[0]
     paid_as = (paid, paid_currency or "BRL") if paid else None
     theme = Theme.of(colors)
+    brand_img = brand_logo(scan.get("game")) if brand else None
     backdrop = site_backdrop(size, scan.get("game"), theme) if theme.site_bg else None
     set_backdrop(backdrop if theme.glass else None)  # com o vidro, os painéis mostram o fundo do site atrás
     if sealed:
         ov = SealedOverlay(scan, money, size, paid_usd, icons, names, paid_as, intro, logo, corner, settings.logo_opacity,
-                           theme)
+                           theme, brand=brand_img)
     else:
         ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), paid_usd, icons, names, paid_as,
                      intro, logo, corner, settings.logo_opacity, theme, chase, list_events,
-                     list_cover_images(settings, con, list_events or []))
+                     list_cover_images(settings, con, list_events or []), brand_img)
     tmp = out.with_name(out.stem + ".imagem.part.mp4")  # o vídeo anterior continua válido até o novo ficar pronto
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0

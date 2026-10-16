@@ -246,6 +246,10 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      não tinha (ela ainda falta na lista) aparece marcada "Nova na lista: …" na identificação das cartas. A marca é
      editável: no editar da carta, as listas viram chaves (desligue para tirar a marca, ligue outra), e "Voltar às
      automáticas" refaz o que o cardline achou. Uma lista exclusiva fica com a cópia sozinha. Só você vê as marcas.
+   - **Logo do cardline no vídeo:** o ícone da marca (na cor do jogo) fica no canto de cima à esquerda, da capa ao
+     resumo, semitransparente como o seu logo, que fica à direita (se o seu logo era para a esquerda, ele vai para a
+     direita). A chave **Logo do cardline no vídeo** (nova pipeline e página da pipeline) vem ligada, e só os planos
+     pagos e o administrador a desligam: no plano grátis o logo fica sempre (a chave aparece travada).
    - **Estilo do overlay:** além das três cores (fundo dos painéis, destaque e texto) e das combinações prontas (as de
      Lorcana, Magic e Pokémon são as do site), há duas chaves: **Vidro líquido** (painéis translúcidos, com o que
      passa atrás borrado, como o site) e **Fundo de cartas do site** (a capa e o resumo com o fundo do site, nas

@@ -330,3 +330,20 @@ def test_the_glass_drops_the_rarity_bar_and_uses_the_vivid_chart_colors():
     near = lambda c, ref: sum(abs(int(a) - b) for a, b in zip(c[:3], ref)) < 60  # noqa: E731
     assert near(left_edge(solid), (227, 147, 80))
     assert not near(left_edge(glass), (255, 146, 48))
+
+
+def test_the_cardline_logo_stamps_the_top_left_corner_and_pushes_a_left_logo_to_the_right():
+    scan = {"cards": [card(1.0, "Mickey")]}
+    brand = Image.new("RGBA", (200, 200), (0, 255, 0, 255))
+    mine = Image.new("RGBA", (200, 200), (255, 0, 0, 255))
+    ov = Overlay(scan, Money("USD", 1.0), (1080, 1920), 12, logo=mine, logo_corner="top-left", logo_opacity=1.0, brand=brand)
+    frame = np.zeros((1920, 1080, 3), np.uint8)
+    ov.stamp(frame)
+    assert frame[20 + 50, 20 + 50].tolist()[1] > 100 and frame[20 + 50, 20 + 50].tolist()[0] < 100  # verde: o do cardline, à esquerda
+    x, y = ov.logo_xy
+    assert x > 540 and frame[y + 50, x + 50].tolist()[0] > 200  # o da pessoa foi para a direita
+    # sem o logo do cardline, o canto fica como estava
+    plain = Overlay(scan, Money("USD", 1.0), (1080, 1920), 12)
+    f2 = np.zeros((1920, 1080, 3), np.uint8)
+    plain.stamp(f2)
+    assert not f2.any()
