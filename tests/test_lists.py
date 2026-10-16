@@ -308,3 +308,21 @@ def test_the_schema_28_makes_every_profile_public_and_new_ones_are_born_public(s
     assert [r["public"] for r in con.execute("SELECT public FROM users")] == [1, 1]
     new = auth.upsert_user(con, "nova@example.com", "Nova", None)
     assert new.public and auth.is_public(con, new.id)
+
+
+def test_a_tradable_list_does_not_reserve_its_cards_and_the_schema_30_frees_the_old_ones(settings, people):
+    con, boss, _ = people
+    from cardline import lists
+    mine = lists.create(con, boss.id, "lorcana", "Minha", "colecao")  # o padrão é reservar
+    free = lists.create(con, boss.id, "lorcana", "Livre", "colecao", tradable=True)
+    for lid in (mine, free):
+        lists.set_card(con, boss.id, lid, "mickey", 1)
+    assert lists.reserved(con, boss.id)  # a Minha reserva o Mickey
+    lists.update(con, boss.id, mine, tradable=True)
+    assert not lists.reserved(con, boss.id)  # as duas liberadas: o Mickey continua contando, mas livre
+    assert lists.summary(con, lists.get(con, boss.id, mine), lists.plan(con, boss.id).have[mine], {})["tradable"] is True
+    with con:  # um banco do esquema 29: as listas de hoje viram livres para troca
+        con.execute("UPDATE lists SET tradable = 0")
+        con.execute("PRAGMA user_version = 29")
+    con = db.connect(settings.db_path)
+    assert [r[0] for r in con.execute("SELECT tradable FROM lists")] == [1, 1]

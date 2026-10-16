@@ -4028,7 +4028,7 @@ function renderLists() {
   const ls = S.lists.lists, who = RO() ? `@${esc(S.viewAs.handle)}` : '';
   const head = `<div class="toolbar"><p class="muted sealedintro">${RO()
     ? `As listas de ${who}: o que falta nelas é o que ${who} procura.`
-    : 'Coleções para completar e decks para montar. As cartas que você tem ficam reservadas, fora das negociações, e as que faltam viram a sua lista de procura.'}</p>
+    : 'Coleções para completar e decks para montar. As cartas que você tem ficam reservadas, fora das negociações (a menos que a lista seja liberada para troca), e as que faltam viram a sua lista de procura.'}</p>
     ${RO() ? '' : '<button class="btn ghost" data-list-new>+ Nova lista</button>'}</div>`;
   const limit = !RO() && S.lists.limit != null
     ? `<p class="kvnote">Plano grátis: ${S.lists.count} de ${S.lists.limit} listas, somando todos os jogos. No Premium, sem limite.</p>` : '';
@@ -4291,10 +4291,11 @@ function listForm(l) {
         ${setRow('<label for="list-name">Nome</label>', `<input id="list-name" class="grow" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Deck do Jafar">`)}
         ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
         ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
+        ${formSwitch('list-tradable', 'Cartas da lista livres para troca', l?.tradable)}
         ${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only).replace('<div>', '<div id="list-foil-row">')}
       </div>
       <p class="kvnote" id="list-note"></p></div>
-      <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
+      <p class="kvnote">Desligado, as cópias que completam a lista ficam reservadas e fora das negociações. Ligado, elas contam na lista mas seguem livres para troca. Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
       <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button></div>
       ${l ? '<p class="center"><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button></p>' : ''}
       <p class="error" id="list-error" hidden></p>
@@ -4323,7 +4324,7 @@ function listForm(l) {
   $('#list-form').onsubmit = async ev => {
     ev.preventDefault();
     $('#list-save').disabled = true;
-    const body = { name: $('#list-name').value, exclusive: st.share === 'exclusiva', ...(st.kind === 'colecao' ? { foil_only: $('#list-foil').checked } : {}) };
+    const body = { name: $('#list-name').value, exclusive: st.share === 'exclusiva', tradable: $('#list-tradable').checked, ...(st.kind === 'colecao' ? { foil_only: $('#list-foil').checked } : {}) };
     try {
       if (l) { await api(`/api/lists/${l.id}`, json(body, 'PATCH')); $('#dlg').close(); S.offers = null; await loadLists(); if (LV?.id === l.id) loadBrowse(); return; }
       const made = await api('/api/lists', json({ ...body, game: S.game, kind: st.kind }));

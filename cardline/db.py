@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 29
+SCHEMA_VERSION = 30
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS lists (  -- as listas de cartas que a conta quer ter:
     foil_only  INTEGER NOT NULL DEFAULT 0,       -- coleção: só as cópias foil completam
     public     INTEGER NOT NULL DEFAULT 1,       -- sem uso desde a 27: a lista tem a visibilidade da conta
     live       INTEGER NOT NULL DEFAULT 0,       -- sem uso desde a 27: a lista viva saiu, por enquanto
+    tradable   INTEGER NOT NULL DEFAULT 0,       -- as cartas da lista ficam livres para troca (não reservadas)
     exclusive  INTEGER NOT NULL DEFAULT 0,       -- exclusiva: a cópia que a completa não conta em outra lista
     position   INTEGER,                          -- a ordem das listas: a de cima pega as cópias primeiro
     created_at TEXT NOT NULL,
@@ -435,6 +436,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    30: lambda con: (_add_column(con, "lists", "tradable", "INTEGER NOT NULL DEFAULT 0"), con.execute("UPDATE lists SET tradable = 1")),  # as de hoje ficam livres para troca
     29: lambda con: (_add_column(con, "users", "last_seen", "TEXT"), _add_column(con, "users", "name_edited", "INTEGER NOT NULL DEFAULT 0"),
                      con.execute("UPDATE users SET last_seen = last_login WHERE last_seen IS NULL")),
     28: lambda con: con.execute("UPDATE users SET public = 1"),  # o perfil passa a nascer público, e os de hoje também

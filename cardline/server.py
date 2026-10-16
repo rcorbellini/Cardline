@@ -279,6 +279,7 @@ class ListBody(BaseModel):
     kind: str = "colecao"
     foil_only: bool = False
     exclusive: bool | None = None  # exclusiva: a cópia que a completa não conta em outra lista (o deck nasce assim)
+    tradable: bool = False  # as cartas da lista ficam livres para troca (não reservadas)
     text: str | None = None  # a lista colada em texto ("4 Jafar - Wicked Sorcerer")
 
 
@@ -286,6 +287,7 @@ class ListPatch(BaseModel):
     name: str | None = None
     foil_only: bool | None = None
     exclusive: bool | None = None
+    tradable: bool | None = None
 
 
 class ListBulkBody(BaseModel):
@@ -1164,7 +1166,7 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         try:
             list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.foil_only,
-                                       plans.list_limit(c, settings, viewer().user), body.exclusive)
+                                       plans.list_limit(c, settings, viewer().user), body.exclusive, body.tradable)
             added, unknown = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [])
         except (LookupError, PermissionError, ValueError) as e:
             raise lists_error(e) from e
@@ -1173,7 +1175,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/lists/{list_id}")
     def lists_edit(list_id: int, body: ListPatch):
         try:
-            lists_mod.update(con(), me(), list_id, body.name, body.foil_only, body.exclusive)
+            lists_mod.update(con(), me(), list_id, body.name, body.foil_only, body.exclusive, body.tradable)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"ok": True}

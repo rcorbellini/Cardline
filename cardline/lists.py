@@ -16,7 +16,7 @@ a migração 27 guardou as cartas dela, à mão.
   dela; as exclusivas pegam as cópias antes, na ordem das listas (`position`, que o dono muda arrastando).
 
 As cópias que completam uma lista ficam reservadas: não entram em negociação, a menos que o dono libere a cópia
-(`collection.tradable`). O que falta é a "want-list": as listas têm a visibilidade da conta (quem vê a coleção vê as
+(`collection.tradable`) ou a lista toda (`lists.tradable`, o padrão de hoje é não). O que falta é a "want-list": as listas têm a visibilidade da conta (quem vê a coleção vê as
 listas e o que falta nelas), e as cópias livres de quem você vê aparecem como "quem tem".
 """
 
@@ -103,7 +103,8 @@ def rules(lst: sqlite3.Row) -> list[dict]:
 
 
 def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: str = "colecao",
-           foil_only: bool = False, limit: int | None = None, exclusive: bool | None = None) -> int:
+           foil_only: bool = False, limit: int | None = None, exclusive: bool | None = None,
+           tradable: bool = False) -> int:
     """Uma lista nova (vazia), no fim da ordem; `limit` é quantas listas o plano permite (None: sem limite). O deck
     nasce exclusivo (a mesma carta não fica em dois decks montados) e a coleção, compartilhada."""
     if game not in games.GAMES:
@@ -119,9 +120,9 @@ def create(con: sqlite3.Connection, user_id: int, game: str, name: str, kind: st
     with con:
         last = con.execute("SELECT MAX(COALESCE(position, id)) FROM lists WHERE user_id = ?", (user_id,)).fetchone()[0] or 0
         return con.execute(
-            "INSERT INTO lists(user_id, game, kind, name, foil_only, exclusive, position, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (user_id, game, kind, _name(name), int(foil_only), int(exclusive), last + 1, now, now)).lastrowid
+            "INSERT INTO lists(user_id, game, kind, name, foil_only, exclusive, tradable, position, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user_id, game, kind, _name(name), int(foil_only), int(exclusive), int(tradable), last + 1, now, now)).lastrowid
 
 
 def copy(con: sqlite3.Connection, user_id: int, src: sqlite3.Row, limit: int | None = None) -> int:
@@ -135,7 +136,7 @@ def copy(con: sqlite3.Connection, user_id: int, src: sqlite3.Row, limit: int | N
 
 
 def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None = None,
-           foil_only: bool | None = None, exclusive: bool | None = None) -> sqlite3.Row:
+           foil_only: bool | None = None, exclusive: bool | None = None, tradable: bool | None = None) -> sqlite3.Row:
     """Muda o nome e as opções."""
     lst = get(con, user_id, list_id)
     sets = {}
@@ -145,6 +146,8 @@ def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None
         sets["foil_only"] = int(foil_only)
     if exclusive is not None:
         sets["exclusive"] = int(exclusive)
+    if tradable is not None:
+        sets["tradable"] = int(tradable)
     if not sets:
         return lst
     with con:
@@ -479,7 +482,7 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
                 out.used.add(c["id"])
                 if lst["exclusive"]:
                     claimed.add(c["id"])
-                if not c["tradable"]:
+                if not c["tradable"] and not lst["tradable"]:  # a cópia liberada ou a lista liberada não reservam
                     out.reserved.setdefault(c["id"], []).append(lst["id"])
     return out
 
@@ -532,7 +535,7 @@ def summary(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int], pri
     owned = sorted((x for x in cards if x["have"]), key=lambda x: -(price(x["card"]) or 0))
     return {
         "id": lst["id"], "name": lst["name"], "kind": lst["kind"], "game": lst["game"],
-        "foil_only": bool(lst["foil_only"]), "exclusive": bool(lst["exclusive"]), "updated_at": lst["updated_at"],
+        "foil_only": bool(lst["foil_only"]), "exclusive": bool(lst["exclusive"]), "tradable": bool(lst["tradable"]), "updated_at": lst["updated_at"],
         "total": sum(want.values()), "have": sum(x["have"] for x in cards),
         "missing_usd": sum((price(x["card"]) or 0) * (x["qty"] - x["have"]) for x in cards),
         "cover": [x["card"] for x in (owned or sorted(cards, key=lambda x: -(price(x["card"]) or 0)))[:3]],
