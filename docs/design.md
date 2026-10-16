@@ -219,13 +219,31 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   uma linha com o nome e a chave (`.switch`) de pôr ou tirar; dentro dela, "tem/falta" ou, no deck, o `.stepper`
   (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
 
+### O botão de informação ("i" + popover)
+- **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
+  uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
+  (`.infopop`) com a seta no botão. No menu da foto: "Perfil público", "Compartilhado com" e "Preferências".
+- **O que fica na nota, à vista:** o que muda com a escolha e precisa ser lido na hora (o rodapé dos formulários), o
+  que a pessoa precisa ver antes de agir ("Apaga para sempre…") e o plano. Aviso não vai em popover: a HIG manda usar
+  alerta, porque o popover some com um toque fora.
+- **Como se comporta (HIG, Popovers):** a seta aponta direto para o botão; um popover por vez (abrir outro fecha o
+  aberto); fecha com um toque fora e com Esc (que fecha só ele, e o diálogo fica); texto de uma ou duas frases, sem
+  botão de fechar; o texto de uma chave que muda (Público/Privado) se atualiza com o popover aberto.
+- **Aparência:** ícone de 20 px (círculo com o "i", traço de 1,6 px, cinza; na cor do texto no hover e aberto) com a
+  área de toque de 44 pt (`::after` com `inset: -12px`). O popover é o mesmo vidro do tooltip dos gráficos, dentro
+  do diálogo (`position: absolute` no `.editcard`), com até 300 px e sempre dentro da largura do diálogo.
+- **O que não veio da Apple:** a HIG só descreve o botão de ajuda do macOS ("?", que abre a documentação) e as dicas
+  (Tips) em popover ou em linha. O "i" é a nossa leitura: um botão de informação que abre um popover. No celular, a
+  HIG pede para evitar popover em tela compacta (e usar uma folha); mantivemos o popover porque o texto é de uma
+  frase e a folha, sobre um diálogo, seria uma tela sobre outra. Confira no aparelho.
+
 ### Ajustes da conta (o menu da foto)
 - **Como os Ajustes do iPhone:** o topo centralizado (a foto de 80 px com o selo da câmera, o nome, o e-mail e
   "Trocar a foto") e, embaixo, grupos `.kv` com título (`kvHead`) e uma nota curta depois (`setNote`, `.kvnote`).
 - **Cada linha:** `setRow(rótulo, valor)`, com o rótulo à esquerda e o valor ou o controle à direita, sempre: a chave,
   o seletor, o link cinza ou o "Remover". Não ponha a explicação embaixo do rótulo: ela vai na nota do grupo.
-- **O que é parecido fica junto:** a chave "Perfil público" e a lista de quem vê ficam lado a lado (Perfil e Quem mais
-  vê); o plano, o Admin e "Sair" ficam em Conta. "Excluir minha conta" fica sozinho, por último.
+- **O que é parecido fica junto:** a chave "Perfil público" e a lista de quem vê ficam lado a lado (Perfil e Compartilhado com);
+  o plano, o Admin e "Sair" ficam em Conta. "Excluir minha conta" fica sozinho, por último.
 - **Formulário dentro do grupo** (`.kvform`): o campo e um `.btn.ghost small`. Abaixo de 140 px de campo, o botão
   desce.
 - **Booleano é chave, escolha é seletor.** As duas ficam à direita da linha, do mesmo jeito. A chave ligada é verde
@@ -378,6 +396,14 @@ mesmo em todos os gráficos:
 - [ ] Se a mudança cria um padrão novo ou corrige uma armadilha, este guia ganha a linha correspondente.
 
 ## Fontes das pesquisas
+
+- Apple, HIG: [Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) (uma pequena
+  quantidade de informação; a seta aponta direto para o controle e não cobre o que o abriu; um por vez e nunca em
+  cascata; fecha ao tocar fora; só tão grande quanto o conteúdo; não serve para aviso, use alerta; em tela compacta,
+  prefira uma folha) e [Offering help](https://developer.apple.com/design/human-interface-guidelines/offering-help)
+  (ajuda ligada ao que a pessoa faz agora, fácil de dispensar, uma ou duas frases; dica em popover ou em linha) e
+  [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) (o botão de ajuda é do macOS, um
+  por janela, sem texto que o apresente).
 
 - Apple, Human Interface Guidelines: [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
   (botão de destaque para a ação mais provável, um ou dois por tela; estilo e não tamanho, porque botões de tamanhos

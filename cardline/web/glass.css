@@ -312,3 +312,11 @@ nav.tabs a[aria-current="page"] { color: var(--text); background: var(--lens); b
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 12px 30px rgb(0 0 0 / .25);
   -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
 }
+
+/* ---- o popover do "i": o mesmo vidro do tooltip, com a seta no botão ---- */
+.infopop {
+  border: 0; background: var(--glass), color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 12px 30px rgb(0 0 0 / .25);
+  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+}
+.infopop::before { background: color-mix(in srgb, var(--bg) 88%, transparent); border: 0; box-shadow: .5px .5px 0 0 var(--edge); }

@@ -978,6 +978,16 @@ a.netbadge:hover { background: var(--panel-2); }
 .kvform[hidden] { display: none; }
 .kvform { flex-wrap: wrap; }
 .kvform input { flex: 1 1 140px; min-width: 0; width: 0; }  /* width 0: o campo não alarga o diálogo no celular; abaixo de 140 px, o botão desce */
+.infobtn { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--muted); vertical-align: -4px; cursor: pointer; flex: none; }
+.infobtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.infobtn svg .dot { fill: currentColor; }
+.infobtn::after { content: ""; position: absolute; inset: -12px; }  /* a área de toque de 44 pt, sem aumentar o ícone */
+.infobtn:hover, .infobtn[aria-expanded="true"] { color: var(--text); }
+.infopop { position: absolute; z-index: 5; padding: 10px 13px; border-radius: 14px; font-size: 13px; line-height: 1.45; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.infopop::before { content: ""; position: absolute; top: -6px; left: calc(var(--ax) - 6px); width: 12px; height: 12px; transform: rotate(45deg);
+  background: inherit; border-left: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: 3px 0 0 0; }
 .kvnote { margin: 6px 14px 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 .account .error { margin: 6px 14px 0; }
 .shareuser { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }

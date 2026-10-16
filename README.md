@@ -470,7 +470,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
   público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço.
   O menu da foto junta tudo isso em grupos, como os Ajustes do iPhone: **Perfil** (o endereço, com **Mudar**, a
-  chave **Perfil público** e **Copiar o link**), **Quem mais vê** (os e-mails e as contas das negociações, com
+  chave **Perfil público** e **Copiar o link**), **Compartilhado com** (os e-mails e as contas das negociações, com
   **Remover**, e o campo para compartilhar), **Compartilhados com você**, **Preferências** (moeda e tema) e
   **Conta** (o plano, o painel Admin no celular e **Sair**), com **Excluir minha conta** por último. Quem
   visita não recebe o log das pipelines nem o vídeo enviado (só o vídeo com overlay e os recortes).

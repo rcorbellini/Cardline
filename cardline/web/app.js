@@ -214,15 +214,48 @@ $('#currency').onclick = e => {
 // uma linha de grupo nos ajustes: o rótulo à esquerda e o valor ou o controle à direita (como os Ajustes do iPhone)
 const setRow = (k, v, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><span class="k">${k}</span><span class="v">${v}</span></div>`;
 const setNote = text => `<p class="kvnote">${text}</p>`;
+// o "i" ao lado de um rótulo ou título: abre um popover curto, com a seta no botão (docs/design.md, "O botão de informação")
+const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
+const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
+let infoOpen = null;  // o botão do popover aberto: só um por vez
+function closeInfo() {
+  document.querySelector('.infopop')?.remove();
+  if (infoOpen) infoOpen.setAttribute('aria-expanded', 'false');
+  infoOpen = null;
+}
+function openInfo(btn) {
+  const same = infoOpen === btn;
+  closeInfo();
+  if (same) return;
+  const host = btn.closest('.editcard') || btn.closest('dialog') || document.body;
+  const pop = document.createElement('div');
+  pop.className = 'infopop'; pop.setAttribute('role', 'note'); pop.id = 'infopop';
+  pop.textContent = btn.dataset.info;
+  host.append(pop);
+  const h = host.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  const w = Math.min(300, h.width - 24), cx = b.left + b.width / 2 - h.left;
+  const left = Math.max(12, Math.min(h.width - w - 12, cx - w / 2));
+  Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${b.bottom - h.top + 10}px` });
+  pop.style.setProperty('--ax', `${Math.max(16, Math.min(w - 16, cx - left))}px`);
+  btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'infopop');
+  infoOpen = btn;
+}
+document.addEventListener('click', ev => {  // toca no "i" abre; toca fora fecha
+  const b = ev.target.closest('.infobtn');
+  if (b) { ev.preventDefault(); openInfo(b); } else if (infoOpen && !ev.target.closest('.infopop')) closeInfo();
+});
+document.addEventListener('keydown', ev => {  // Esc fecha só o popover, e o diálogo fica
+  if (ev.key === 'Escape' && infoOpen) { ev.preventDefault(); ev.stopPropagation(); const b = infoOpen; closeInfo(); b.focus(); }
+}, true);
 function prefsSection() {  // a moeda e o tema, no menu da foto: valem neste aparelho
   const curs = Object.keys(S.meta.rates), theme = store.get('theme', null);
   const curName = { USD: 'US$', BRL: 'R$' };
-  return `<section class="prefs">${kvHead('Preferências')}<div class="kv">
+  return `<section class="prefs">${kvHead('Preferências' + infoBtn('Valem neste aparelho. Os valores em real usam a cotação do dia; o tema automático segue o do aparelho.'))}<div class="kv">
     ${curs.length > 1 ? setRow('Moeda', `<span class="seg" role="group" aria-label="Moeda">${curs.map(c =>
       `<button type="button" data-pref-cur="${c}" aria-pressed="${c === S.cur}">${curName[c] || sym(c)}</button>`).join('')}</span>`) : ''}
     ${setRow('Tema', `<span class="seg" role="group" aria-label="Tema">${[[null, 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, label]) =>
       `<button type="button" data-pref-theme="${k || ''}" aria-pressed="${(theme || '') === (k || '')}">${label}</button>`).join('')}</span>`)}
-  </div>${setNote('Valem neste aparelho. Os valores em real usam a cotação do dia; o tema automático segue o do aparelho.')}</section>`;
+  </div></section>`;
 }
 document.addEventListener('click', ev => {  // as escolhas do menu da foto
   const cur = ev.target.closest('[data-pref-cur]'), theme = ev.target.closest('[data-pref-theme]');
@@ -3755,12 +3788,11 @@ function openAccount() {
         <button type="button" class="linkbtn" id="profile-edit">Mudar</button>`)}
       <form class="kvform" id="handle-form" hidden><span class="handleat">@</span><input id="handle-input" value="${esc(u.handle)}"
           autocomplete="off" spellcheck="false" aria-label="Endereço do perfil"><button class="btn ghost small">Salvar</button></form>
-      ${setRow('<label for="profile-public">Perfil público</label>', `<input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}>`)}
-    </div><p class="kvnote" id="public-label"></p><p class="error" id="profile-error" hidden></p></section>
-    <section>${kvHead('Quem mais vê')}<div class="kv"><div class="rows" id="share-list"></div>
+      ${setRow(`<label for="profile-public">Perfil público</label>${infoBtn('', 'O que o perfil público mostra')}`, `<input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}>`)}
+    </div><p class="error" id="profile-error" hidden></p></section>
+    <section>${kvHead('Compartilhado com' + infoBtn('Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê a sua coleção, os lacrados, as pipelines e as estatísticas, sem poder mudar nada.'))}<div class="kv"><div class="rows" id="share-list"></div>
       <form class="kvform" id="share-form"><input type="email" id="share-email" placeholder="e-mail do Google"
           autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn ghost small" id="share-add">Compartilhar</button></form></div>
-      ${setNote('Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê a sua coleção, os lacrados, as pipelines e as estatísticas, sem poder mudar nada.')}
       <p class="error" id="share-error" hidden></p></section>
     ${others.length ? `<section>${kvHead('Compartilhados com você')}<div class="kv">
       ${others.map(o => `<div><a class="viewitem" href="/@${esc(o.handle)}">${avatar(o, 'small')}
@@ -3807,9 +3839,10 @@ function openAccount() {
     try { setPhoto(await api('/api/profile/photo', { method: 'DELETE' })); } catch (e) { perr(e.message); }
   };
   const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
-  const publicLabel = () => { $('#public-label').textContent = $('#profile-public').checked
+  const publicLabel = () => { $('#profile-public').closest('div').querySelector('.infobtn').dataset.info = $('#profile-public').checked
     ? 'Público: qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines.'
-    : 'Privado: só você e quem está em "Quem mais vê". Quem abrir o link vê como pedir acesso.'; };
+    : 'Privado: só você e quem está em "Compartilhado com". Quem abrir o link vê como pedir acesso.';
+    if (infoOpen) { const b = infoOpen; closeInfo(); openInfo(b); } };
   publicLabel();
   $('#profile-public').onchange = async ev => {
     try { S.me.user.public = (await api('/api/profile', json({ public: ev.target.checked }, 'PATCH'))).public; perr(''); }
