@@ -202,8 +202,11 @@ foto ou um vídeo dos boosters."). Foi um pedido do dono para testar.
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
 
 ### Listas (coleções para completar e decks)
-- **A aba abre com o card de explicação** (`tipCard('listas', …)`) e o "+ Nova lista" na barra do lado final, como os Selados.
-  O texto só diz o que a aba guarda ("Aqui ficam seus decks e coleções.") e dá **exemplos de coleção do jogo em uso**
+- **A aba abre com dois cards de explicação** (`tipCard('listas', …)` e `tipCard('listas-cadastro', …)`, agrupados) e o "+ Nova lista"
+  na barra do lado final, como os Selados. O segundo, "Como cadastrar", diz os dois caminhos: à mão (criar a lista no
+  botão e usar "Adicionar cartas" dentro dela) e pela pipeline de cadastro de coleção, associando as cartas a uma lista que
+  já existe ou a uma nova (o campo "Adicionar as cartas a listas" do formulário da pipeline).
+  O primeiro só diz o que a aba guarda ("Aqui ficam seus decks e coleções.") e dá **exemplos de coleção do jogo em uso**
   (`Game.list_examples`, em `games.py`, que vai no `/api/meta`): Lorcana, "todas as Épicas, o set The First Chapter";
   Magic, "todas as Míticas, o set Foundations"; Pokémon, "todas as Ultra Raras, o set 151". Jogo novo precisa dos seus
   exemplos, com uma raridade e um set que existam no catálogo. As regras de reserva das cópias e da lista de procura

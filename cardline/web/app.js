@@ -4321,8 +4321,13 @@ function renderLists() {
   const ex = G().list_examples || [];
   const head = (RO()
     ? tipGroup(tipCard('listas', 'Listas', `As listas de ${who}: o que falta nelas é o que ${who} procura.`))
-    : tipGroup(tipCard('listas', 'Listas', 'Aqui ficam seus decks e coleções.',
-      ex.length ? `Exemplos de coleção: ${esc(ex.join(', '))}.` : '')))
+    : tipGroup(
+      tipCard('listas', 'Listas', 'Aqui ficam seus decks e coleções.',
+        ex.length ? `Exemplos de coleção: ${esc(ex.join(', '))}.` : ''),
+      tipCard('listas-cadastro', 'Como cadastrar',
+        'Crie uma lista em <a href="#" data-list-new>+&nbsp;Nova&nbsp;lista</a>, logo abaixo, e use “Adicionar cartas”, dentro dela, para cadastrar à mão.',
+        `Use a <a href="#/nova?jogo=${S.game}&tipo=cadastro">pipeline de cadastro de coleção</a> (vídeo ou foto) para cadastrar várias de uma vez,
+          associando as cartas a uma lista que já existe ou a uma nova.`)))
     + (RO() ? '' : '<div class="toolbar addbar"><button class="btn ghost" data-list-new>+ Nova lista</button></div>');
   const limit = !RO() && S.lists.limit != null
     ? `<p class="kvnote">Plano grátis: ${S.lists.count} de ${S.lists.limit} listas, somando todos os jogos. No Premium, sem limite.</p>` : '';
@@ -4688,7 +4693,7 @@ $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
   const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lboard], [data-lgroup], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
   if (!b) return;
-  if (b.dataset.listNew !== undefined) { listForm(); return; }
+  if (b.dataset.listNew !== undefined) { ev.preventDefault(); listForm(); return; }
   if (b.dataset.listDel) {  // a lixeira da visão geral
     const x = S.lists.lists.find(y => y.id === +b.dataset.listDel);
     try { if (x) await deleteList(x); } catch (e) { notice(e.message); }
