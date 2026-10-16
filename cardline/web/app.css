@@ -812,6 +812,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealedpick img { width: 72px; height: 72px; object-fit: contain; flex: none; }
 .sealedpick span { display: grid; gap: 2px; min-width: 0; }
 .sealedpick small { color: var(--muted); font-size: 13px; }
+.sealedbar { justify-content: flex-end; padding: 12px 0 8px; }  /* a ação de adicionar no lado final, como "+ Adicionar carta" e "+ Nova lista" */
 .sealedlist { display: grid; gap: 10px; padding-bottom: 48px; }
 /* os selados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
 .panel.slist { list-style: none; margin: 0 0 48px; padding: 0; overflow: hidden; }
@@ -967,7 +968,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .tipcard .tipsteps { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); }  /* o divisor e os passos ocupam a largura toda do card, sob o ícone */
 .tipcard .tipsub { display: block; font-size: 14px; }
 .tipcard ul { display: grid; gap: 6px; list-style: none; margin: 6px 0 0; padding: 0; color: var(--muted); }
-.tipcard li b { color: var(--text); font-weight: 500; }
+.tipcard li { color: var(--text); }
 .tipclose { position: relative; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 22px; cursor: pointer; }
 .tipclose::after { content: ""; position: absolute; inset: -11px; }  /* a área de toque de 44 pt, sem aumentar o ✕ */
 .tipclose:hover { color: var(--text); }

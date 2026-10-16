@@ -36,6 +36,12 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
    | Rodapé de diálogo ou formulário (`.actions`) | os botões dividem a linha em partes iguais, o principal no fim (à direita), até 520 px; sozinho, ocupa a linha | 44 px, a área de toque mínima da Apple |
    | Ação de página (`+ Adicionar cartas`, `Editar a lista`, `Rodar de novo daqui`) | no tamanho do texto, alinhada à esquerda, nunca esticada | 36 px |
    | Ação repetida por linha ou cartão (`Pedir`, `Tornar Premium`) | `.btn.ghost.small` | 30 px |
+   | **Adicionar numa aba da Coleção** (`+ Adicionar carta`, `+ Adicionar selado`, `+ Nova lista`) | `.btn.ghost.small` no **lado final** (à direita), na barra da aba | 30 px |
+
+   O "adicionar" de uma aba é a ação principal da tela e vai no lado final, como a barra da Apple (16/10/2026, HIG
+   Toolbars: "Only specify one primary action, and put it on the trailing side"). Os três botões têm o mesmo tamanho e
+   o mesmo lugar; o Selados antes tinha o dele sozinho, à esquerda e maior. A regra "alinhada à esquerda" da tabela é
+   para a ação de uma página de detalhe (`Editar a lista`, `Rodar de novo daqui`), que não tem barra.
 
    - **O ✕ do canto é o Cancelar.** Diálogo não tem botão "Cancelar" ou "Fechar" que só fecha (a Apple põe um só
      botão de sair numa folha). Fica "Voltar" quando ele leva a outra tela (editar a cópia volta ao detalhe), e
@@ -227,6 +233,8 @@ O texto que explica para que serve uma tela (e como encher) fica num card, nunca
 de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísticas...) seguem o mesmo.
 - **Como usar:** `tipCard(id, título, intro, passos, títuloDosPassos)` devolve o card (ou `''` se já foi fechado). Ponha
   o resultado num container com `patch()`, antes da barra de ações da tela. O `id` é único por tela, e o HTML você escapa.
+- **Passos no imperativo, o caminho primeiro e o objetivo no fim** ("Use a pipeline… para cadastrar vários de uma vez."),
+  sem negrito: só o título dos passos é negrito, senão tudo compete com ele.
 - **Texto curto, em partes, nunca um parágrafo só:** a `intro` é uma frase, em 15,5 px (quebre a linha depois dos dois
   pontos com `<br>` se ela listar coisas). Embaixo, **um divisor e o título dos passos em negrito** ("Como cadastrar"),
   seguido de linhas curtas, uma por caminho ("Vários de uma vez: …", "Um só: …"). O divisor e os passos ocupam a
@@ -443,6 +451,12 @@ mesmo em todos os gráficos:
 - Apple, TipKit: [Highlighting app features with TipKit](https://developer.apple.com/documentation/tipkit/highlightingappfeatureswithtipkit)
   (a dica em linha, `TipView`, vai dentro da tela e não cobre o que está embaixo, e a pessoa a dispensa no botão de
   fechar no canto de cima à direita; o desenho das dicas está no HIG, "Offering help").
+- Apple, HIG: [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) (uma só ação
+  principal, no lado final; menos fundos e controles com cor, para não brigar com o efeito do sistema; no máximo
+  três grupos; prefira símbolos simples ao texto, menos em ações como "editar") e
+  [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) (área de toque de 44×44 pt; o
+  espaço em volta separa o botão do resto; rótulo que começa com verbo; estado de toque sempre). Texto lido do JSON
+  da página em 16/10/2026.
 - Apple, HIG: [Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) (uma pequena
   quantidade de informação; a seta aponta direto para o controle e não cobre o que o abriu; um por vez e nunca em
   cascata; fecha ao tocar fora; só tão grande quanto o conteúdo; não serve para aviso, use alerta; em tela compacta,

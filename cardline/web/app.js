@@ -2676,8 +2676,8 @@ function renderSealedTip() {
   patch($('#sealed-tip'), RO()
     ? tipCard('lacrados', 'Selados', `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`)
     : tipCard('lacrados', 'Selados', 'Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes.', [
-      `<b>Vários de uma vez:</b> use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto).`,
-      '<b>Um só:</b> use o botão <a href="#" data-sealed-add>+&nbsp;Adicionar&nbsp;selado</a>, logo abaixo.'], 'Como cadastrar'));
+      `Use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto) para cadastrar vários de uma vez.`,
+      'Use o botão <a href="#" data-sealed-add>+&nbsp;Adicionar&nbsp;selado</a>, logo abaixo, para cadastrar um só.'], 'Como cadastrar'));
 }
 function renderSealed() {
   renderSealedTip();
