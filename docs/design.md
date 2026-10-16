@@ -522,3 +522,14 @@ mesmo em todos os gráficos:
   auto`; no celular ele desce para a linha de baixo, à direita). Vale para os grupos da lista (`.panel.listgroup`) e
   para as duas metades da negociação (`.panel.tradeside`): "Você recebe 2 · da coleção de @fulana · + Pedir".
   Ideia do dono: o título dos grupos da lista ficou melhor que o da negociação, e os dois passaram a ser o mesmo.
+
+### Recolher e expandir os grupos da lista (16/10/2026)
+- **Só nos grupos da lista (deck e coleção), não na negociação**, por pedido do dono. Um triângulo no começo do título
+  (`.disclose`, ▸ fechado e ▾ aberto, que gira 90° em 0,2 s) e o próprio título também recolhem e expandem. Fechado, o
+  bloco mostra só o título e a contagem. O estado vale enquanto a página da lista está aberta, por lado (Deck e Side
+  têm os seus) e some ao sair dela. Pelo teclado, o foco fica no triângulo.
+- **Fonte:** Apple, HIG, [Disclosure controls](https://developer.apple.com/design/human-interface-guidelines/disclosure-controls):
+  o triângulo de revelar "aponta para dentro, a partir da borda de início, quando o conteúdo está escondido, e para
+  baixo quando está visível", fica no começo e pede um rótulo que diga o que é mostrado ou escondido (aqui, "Recolher
+  Criaturas" / "Expandir Criaturas" no `aria-label`). O botão de revelar da HIG (seta para baixo ou para cima, perto
+  do controle) é outro padrão e não foi usado.

@@ -1000,6 +1000,14 @@ a.netbadge:hover { background: var(--panel-2); }
 .blockhead h3 { margin: 0; font-size: 16px; }
 .blockhead .btn { margin-left: auto; }
 .blockhead .muted { font-size: 13px; }
+.listgroup .blockhead { cursor: pointer; }
+.listgroup.closed .blockhead { margin-bottom: 0; }
+.disclose { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 0 -2px 0 -4px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; flex: none; }
+.disclose svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.disclose[aria-expanded="true"] svg { transform: rotate(90deg); }
+.disclose::after { content: ""; position: absolute; inset: -11px -6px; }  /* a área de toque de 44 pt */
+.listgroup .blockhead:hover .disclose { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .disclose svg { transition: none; } }
 .tradeside, .listgroup { padding: 14px 16px; min-width: 0; }
 .kvnote { margin: 6px 14px 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 .account .error { margin: 6px 14px 0; }

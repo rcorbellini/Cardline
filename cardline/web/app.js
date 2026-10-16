@@ -4047,6 +4047,7 @@ function listFan(l) {
   return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.reverse().join('')}</span>` : '<span class="runfan blank"></span>';
 }
 const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4V18l-3.6 1.6v-7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const nint = n => n.toLocaleString('pt-BR');  // contagem, sem casas decimais
 const listKind = l => l.kind === 'deck' ? 'Deck' : 'Coleção';
@@ -4202,7 +4203,7 @@ function listFilters(l, add) {
   const deck = l.kind === 'deck', g = G(l.game);
   const opts = (items, all) => `<option value="">${all}</option>` + items.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
   LV = { id: l.id, add, both: !!(add && l.has_side), side: !add && !!(l.has_side && S.listBoard), q: '', sort: 'value', show: add ? 'all' : 'in', set: '', rarity: '', have: 'all', inks: [], text: '',
-         qty: g.deck_copies || 4, limit: 240, open: false, got: null, seq: 0, wait: null, note: '', err: '' };
+         qty: g.deck_copies || 4, collapsed: new Set(), limit: 240, open: false, got: null, seq: 0, wait: null, note: '', err: '' };
   const boards = !add && l.has_side ? `<div class="seg boardseg" role="group" aria-label="Lista">${[['main', `Deck (${nint(l.total)})`], ['side', `Side (${nint(l.side.total)})`]].map(([k, label]) =>
     `<button type="button" data-lboard="${k}" aria-pressed="${(k === 'side') === LV.side}">${label}</button>`).join('')}</div>` : '';
   $('#list-filters').innerHTML = `${boards}<div class="filters listfilters">
@@ -4349,7 +4350,11 @@ function drawList(l) {
       const body = items => F.view === 'list' ? browseTable(l, { items, cards: g.cards }, true)
         : `<div class="grid">${items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`;
       // cada grupo é um bloco, como as duas metades da negociação: o título e a contagem em cima, as cartas embaixo
-      return groups ? `<div class="listgroups">${groups.map(gr => `<section class="panel listgroup"><div class="blockhead"><h3>${esc(gr.label)}</h3>${gr.n != null ? `<span class="kindchip">${nint(gr.n)}</span>` : ''}</div>${body(gr.items)}</section>`).join('')}</div>` : body(g.items);
+      return groups ? `<div class="listgroups">${groups.map(gr => {
+        const key = `${LV.side ? 's' : 'm'}:${gr.label}`, closed = LV.collapsed.has(key);  // o triângulo de revelar: ▸ fechado, ▾ aberto
+        return `<section class="panel listgroup${closed ? ' closed' : ''}"><div class="blockhead" data-lgroup="${esc(key)}"><button type="button" class="disclose" aria-expanded="${!closed}"
+          aria-label="${closed ? 'Expandir' : 'Recolher'} ${esc(gr.label)}">${CHEVRON}</button><h3>${esc(gr.label)}</h3>${gr.n != null ? `<span class="kindchip">${nint(gr.n)}</span>` : ''}</div>${closed ? '' : body(gr.items)}</section>`;
+      }).join('')}</div>` : body(g.items);
     })()}${more}
     ${LV.add ? '' : `<div class="listoffers">${offersHtml(l)}</div>`}`);
 }
@@ -4444,7 +4449,7 @@ function listForm(l) {
 }
 $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
-  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lboard], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
+  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lboard], [data-lgroup], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
   if (!b) return;
   if (b.dataset.listNew !== undefined) { listForm(); return; }
   if (b.dataset.listDel) {  // a lixeira da visão geral
@@ -4467,6 +4472,13 @@ $('#col-listas').addEventListener('click', async ev => {
     return;
   }
   if (b.dataset.lview) { F.view = b.dataset.lview; store.set('filters', F); drawList(l); return; }  // a mesma escolha da coleção
+  if (b.dataset.lgroup) {  // recolher ou expandir o grupo (o triângulo ou o título)
+    const k = b.dataset.lgroup;
+    if (!LV.collapsed.delete(k)) LV.collapsed.add(k);
+    drawList(l);
+    if (!ev.detail) document.querySelector(`[data-lgroup="${CSS.escape(k)}"] .disclose`)?.focus();  // pelo teclado, o foco fica no triângulo
+    return;
+  }
   if (b.dataset.lboard) {  // Deck ou Side, na página do deck de Magic
     LV.side = b.dataset.lboard === 'side'; S.listBoard = LV.side; LV.limit = 240; LV.note = '';
     document.querySelectorAll('[data-lboard]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.lboard === 'side') === LV.side));
