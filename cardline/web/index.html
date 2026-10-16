@@ -224,9 +224,8 @@
           <input type="number" id="from-sealed-qty" min="1" value="1" aria-label="Quantos boosters" hidden></span>
           <small class="muted" id="from-sealed-note">Escolha um booster fechado da coleção: o valor pago e o set vêm dele, e ele sai do estoque.</small>
         </label>
-        <div class="wide curfield" data-kinds="abertura lacrados"><span>Moeda</span>
+        <div class="wide curfield" data-kinds="abertura lacrados"><span data-infotext="Escolhida uma vez: vale para o valor pago e para os preços no vídeo.">Moeda</span>
           <span class="seg" role="group" aria-label="Moeda"><button type="button" data-newcur="BRL" aria-pressed="true">R$ (real)</button><button type="button" data-newcur="USD" aria-pressed="false">US$ (dólar)</button></span>
-          <small class="muted">Escolhida uma vez: vale para o valor pago e para os preços no vídeo.</small>
         </div>
         <label class="wide" data-kinds="abertura lacrados"><span id="paid-label">Valor pago pelo(s) booster(s)</span>
           <span class="inline"><span class="curtag" id="paid-cur">R$</span><input type="text" id="paid" inputmode="decimal" placeholder="ex.: 34,90"></span>
@@ -245,8 +244,7 @@
             <button type="button" class="linkbtn" id="colors-default">Voltar às padrão</button></small></span>
           <div class="colorsui" id="colors-ui"></div>
         </div>
-        <label class="switchrow" data-kinds="abertura"><span><b>As 3 cartas mais valiosas na capa</b><small>As cartas do set que
-          valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s)</small></span>
+        <label class="switchrow" data-kinds="abertura"><span><b data-infotext="As cartas do set que valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s).">As 3 cartas mais valiosas na capa</b></span>
           <input type="checkbox" role="switch" class="switch" id="opt-topcards"></label>
         <div class="switchrow logoopt" data-video data-kinds="abertura lacrados">
           <img id="logo-preview" alt="Logo escolhido" hidden>
@@ -255,8 +253,7 @@
           <input type="checkbox" role="switch" class="switch" id="opt-logo">
           <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp" hidden>
         </div>
-        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Tirar o som original</b><small>O vídeo fica só com
-          os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração</small></span>
+        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b data-infotext="O vídeo fica só com os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração.">Tirar o som original</b></span>
           <input type="checkbox" role="switch" class="switch" id="opt-mute"></label>
         <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Narrar o vídeo</b><small id="narration-label"></small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-narration"></label>

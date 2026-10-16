@@ -224,7 +224,9 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
   (`.infopop`) logo abaixo dele. No menu da foto: "Perfil público", "Compartilhado com", "Preferências", "Plano" e "Excluir minha conta".
   Nos formulários: "Cartas livres para troca" (nova lista), "Produto" e "Pago, cada" (adicionar lacrado) e "Compras"
-  (detalhe do lacrado). `formSwitch(id, rótulo, ligado, desligado, info)` e `paidRow(…, info)` já recebem o texto; o rótulo
+  (detalhe do lacrado). Na nova pipeline, as de texto fixo: "Moeda", "Tirar o som original" e "As 3 cartas mais
+  valiosas na capa". Como o `index.html` é estático, o texto fica no atributo `data-infotext` do título e o `app.js` põe o "i"
+  ao lado (`.rowtitle`). As opções cujo texto muda com o estado (narração, IA, overlay, parceiros) seguem com o texto à vista. `formSwitch(id, rótulo, ligado, desligado, info)` e `paidRow(…, info)` já recebem o texto; o rótulo
   e o "i" ficam lado a lado (`.kv .k:has(.infobtn)`), e o rótulo curto ("Cartas livres para troca") evita o "i" descer.
 - **O que fica à vista:** o que muda com a escolha e precisa ser lido na hora (o rodapé dos formulários). Aviso
   costuma ir em alerta, porque o popover some com um toque fora; a exclusão da conta vai no "i" por decisão do dono

@@ -982,6 +982,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .usagerow .bar { flex: 1 0 100%; margin: 0; }
 .usagerow .bar.full i { background: var(--down); }
 .kv .k:has(.infobtn) { display: flex; align-items: center; }  /* o "i" fica ao lado do rótulo, que quebra sozinho se for longo */
+.rowtitle { display: block; min-width: 0; }  /* o "i" segue a última palavra, mesmo com o título quebrado em duas linhas */
 .infobtn { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0;
   border: 0; border-radius: 50%; background: none; color: var(--muted); vertical-align: -4px; cursor: pointer; flex: none; }
 .infobtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }

@@ -241,6 +241,13 @@ function openInfo(btn) {
   btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'infopop');
   infoOpen = btn; infoAt = Date.now();
 }
+document.querySelectorAll('[data-infotext]').forEach(el => {  // o "i" dos textos fixos do index.html: o texto fica no atributo
+  const row = document.createElement('span');
+  row.className = 'rowtitle';
+  el.replaceWith(row);
+  row.append(el);
+  row.insertAdjacentHTML('beforeend', infoBtn(el.dataset.infotext, `Sobre: ${el.textContent}`));
+});
 document.addEventListener('click', ev => {  // toca no "i" abre; toca fora fecha
   const b = ev.target.closest('.infobtn');
   if (b) { ev.preventDefault(); openInfo(b); } else if (infoOpen && !ev.target.closest('.infopop')) closeInfo();
