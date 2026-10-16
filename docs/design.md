@@ -232,8 +232,12 @@ de todas as telas: o primeiro foi a aba Lacrados, e as outras (Listas, Estatíst
   só diz o que a tela mostra (sem as instruções de quem é dono).
 - **Fechar:** o ✕ guarda `cardline:tip:<id>` no `sessionStorage`: fecha de vez nesta aba e volta numa sessão nova,
   porque quem volta depois de um tempo pode ter esquecido. O card some com um desvanecer de 0,2 s.
-- **Aparência:** o mesmo vidro do aviso de perfil de outra pessoa (`.viewbanner`, `glass.css`). O ✕ é um glifo plano
-  de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
+- **Aparência:** o vidro puro do painel (`.panel`: mesmo fundo, raio de 28 px, sombra e desfoque), sem véu de cor. O
+  aviso de perfil de outra pessoa (`.viewbanner`) é o único card com o véu da cor do destaque, porque diz em que modo
+  a pessoa está olhando. Um card de explicação com véu parecia outro fundo ao lado das listas (o dono notou em
+  16/10/2026). O ✕ é um glifo plano de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
+- **Ação citada no texto vira link:** se o texto fala de um botão da tela ("+ Adicionar lacrado, logo abaixo"), o nome
+  dele é um link que faz o mesmo que o botão (`data-sealed-add` abre o diálogo de adicionar).
 
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê

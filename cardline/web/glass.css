@@ -105,15 +105,15 @@ body { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .bgfx i { animation: none; } }
 
 /* ---- as superfícies: vidro desfocado, com a borda acesa ---- */
-.stat, .panel, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs, .colorchips,
+.stat, .panel, .tipcard, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs, .colorchips,
 .filters, .filtertoggle, .chip {
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
-.stat, .panel, table.list, .kind, .pull, .reprocess {
+.stat, .panel, .tipcard, table.list, .kind, .pull, .reprocess {
   background: var(--glass), var(--panel); border-color: transparent;
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop);
 }
-.panel { border-radius: 28px; }
+.panel, .tipcard { border-radius: 28px; }
 dialog.dlg {
   border-radius: 30px; border-color: transparent;
   background: var(--glass), color-mix(in srgb, var(--bg) 45%, var(--panel));
@@ -125,17 +125,15 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .3); -webkit-backdrop-filter: bl
   box-shadow: var(--lens-rim), 0 0 0 1.5px color-mix(in srgb, var(--text) 35%, transparent), var(--glass-drop);
 }
 
-/* o aviso de perfil de outra pessoa e o card de explicação (.tipcard): o mesmo vidro dos painéis, com um véu leve da cor do destaque */
-.viewbanner, .tipcard {
+/* o aviso de perfil de outra pessoa: o mesmo vidro dos painéis, com um véu leve da cor do destaque (o card de explicação,
+   .tipcard, usa o vidro puro do painel) */
+.viewbanner {
   border: 0; border-radius: 24px; padding: 12px 14px 12px 16px; gap: 12px;
   background: var(--glass), color-mix(in srgb, var(--tint) 10%, transparent), var(--panel);
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
 .viewbanner .avatar { box-shadow: 0 0 0 2px rgb(255 255 255 / .55), 0 4px 10px rgb(0 0 0 / .2); }
-
-/* o card de explicação tem o ✕ no canto, então o respiro de cima é maior que o do aviso */
-.tipcard { padding: 14px 12px 14px 16px; }
 
 /* deslizar a carta: nada colorido atrás do vidro (o desfoque espalharia a cor pela linha toda). Os botões são
    lentes que surgem no vão aberto pelo arraste, crescendo e acendendo junto com ele */

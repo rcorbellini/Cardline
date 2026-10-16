@@ -954,8 +954,8 @@ a.netbadge:hover { background: var(--panel-2); }
 .viewbanner .vbtext { flex: 1; min-width: 200px; }
 /* o card de explicação de uma tela: o ícone, o título e o texto, e o ✕ no canto de cima à direita (como o TipView da Apple) */
 .tipcard {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 12px; margin: 14px 0 0; padding: 14px 10px 14px 16px;
-  border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); font-size: 14px;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 12px; margin: 14px 0 0; padding: 14px 14px 14px 18px;
+  border: 0; border-radius: 28px; font-size: 14px;
   transition: opacity .2s ease, transform .2s ease;
 }
 .tipcard.out { opacity: 0; transform: scale(.97); }

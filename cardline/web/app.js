@@ -2672,8 +2672,9 @@ function sealedImg(src, big = false, cls = '') {
 function renderSealedTip() {
   patch($('#sealed-tip'), tipCard('lacrados', 'Lacrados', RO()
     ? `Boosters, caixas, decks e baús fechados de @${esc(S.viewAs.handle)}.`
-    : `Aqui ficam seus pacotes fechados: boosters, caixas, decks e baús. Para registrar, use a
-      <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de lacrados</a> (vídeo ou foto) ou o “+ Adicionar lacrado”.`));
+    : `Aqui ficam seus pacotes fechados: boosters, caixas, decks e baús. Para registrar vários, use a
+      <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de lacrados</a> (vídeo ou foto). Para um só, use o botão
+      <a href="#" data-sealed-add>+ Adicionar lacrado</a>, logo abaixo.`));
 }
 function renderSealed() {
   renderSealedTip();
@@ -2889,6 +2890,9 @@ function sealedForm() {
   loadSealedProducts();
 }
 $('#sealed-new').onclick = sealedForm;
+$('#sealed-tip').addEventListener('click', ev => {  // o link do card abre o mesmo diálogo do botão
+  if (ev.target.closest('[data-sealed-add]')) { ev.preventDefault(); sealedForm(); }
+});
 $('#sealed-list').addEventListener('click', ev => {
   const want = ev.target.closest('[data-sealed-interest]');
   if (want) { wantSealed(want); return; }
