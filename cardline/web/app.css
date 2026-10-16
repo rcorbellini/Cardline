@@ -978,6 +978,10 @@ a.netbadge:hover { background: var(--panel-2); }
 .kvform[hidden] { display: none; }
 .kvform { flex-wrap: wrap; }
 .kvform input { flex: 1 1 140px; min-width: 0; width: 0; }  /* width 0: o campo não alarga o diálogo no celular; abaixo de 140 px, o botão desce */
+.usagerow .v.down { color: var(--down); }
+.account .kv > .rows > .usagerow { row-gap: 4px; padding: 7px 0 10px; min-height: 0; }
+.usagerow .bar { flex: 1 0 100%; margin: 0; }
+.usagerow .bar.full i { background: var(--down); }
 .infobtn { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0;
   border: 0; border-radius: 50%; background: none; color: var(--muted); vertical-align: -4px; cursor: pointer; flex: none; }
 .infobtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
@@ -986,7 +990,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .infobtn:hover, .infobtn[aria-expanded="true"] { color: var(--text); }
 .infopop { position: fixed; inset: auto; margin: 0; padding: 11px 14px; border-radius: 22px; font-size: 13px; line-height: 1.45; color: var(--text);
   background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
-  transform-origin: var(--ax) -8px; animation: infoin .34s cubic-bezier(.34, 1.56, .64, 1) both; }  /* abre como uma bolha: cresce da posição do "i" e passa um pouco do tamanho */
+  transform-origin: var(--ax) var(--ay, -8px); animation: infoin .34s cubic-bezier(.34, 1.56, .64, 1) both; }  /* abre como uma bolha: cresce da posição do "i" e passa um pouco do tamanho */
 .infopop.out { animation: infoout .16s ease-in both; pointer-events: none; }
 @keyframes infoin { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
 @keyframes infoout { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.6); } }

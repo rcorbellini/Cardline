@@ -253,3 +253,12 @@ def test_old_runs_move_to_the_owner_folder(settings, tmp_path):
     assert row["dir"] == f"runs/u{user.id}/{run_id}" and row["video"] == f"runs/u{user.id}/{run_id}/abertura.mp4"
     assert json.loads((new / "scan.json").read_text())["video"] == row["video"]
     assert pipeline.move_to_owner_folders(settings) == 0  # de novo: nada a mover
+
+
+def test_the_quota_tells_how_many_lists_the_account_has(settings):
+    from cardline import lists
+    con = db.connect(settings.db_path)
+    user = auth.upsert_user(con, "amigo@teste.dev")
+    assert plans.quota(con, settings, user)["lists_used"] == 0
+    lists.create(con, user.id, "lorcana", "Uma", "colecao")
+    assert plans.quota(con, settings, user)["lists_used"] == 1

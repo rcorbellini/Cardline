@@ -101,6 +101,7 @@ def quota(con, settings: Settings, user: auth.User) -> dict:
     return {"plan": p, "name": NAMES[p], "limits": None if p == "admin" else LIMITS[p],
             "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds"),
             "verify": p in VERIFY_PLANS, "lists": None if p == "admin" else LIST_LIMITS[p],
+            "lists_used": con.execute("SELECT COUNT(*) FROM lists WHERE user_id = ?", (user.id,)).fetchone()[0],
             "partners": partners_required(con, settings, user)}
 
 

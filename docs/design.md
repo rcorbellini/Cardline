@@ -222,11 +222,15 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
   uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
-  (`.infopop`) logo abaixo dele. No menu da foto: "Perfil público", "Compartilhado com" e "Preferências".
-- **O que fica na nota, à vista:** o que muda com a escolha e precisa ser lido na hora (o rodapé dos formulários), o
-  que a pessoa precisa ver antes de agir ("Apaga para sempre…") e o plano. Aviso não vai em popover: a HIG manda usar
-  alerta, porque o popover some com um toque fora.
-- **Como se comporta (HIG, Popovers):** abre colado ao botão, sem seta (a seta de losango ficou estranha e o dono
+  (`.infopop`) logo abaixo dele. No menu da foto: "Perfil público", "Compartilhado com", "Preferências", "Plano" e "Excluir minha conta".
+- **O que fica à vista:** o que muda com a escolha e precisa ser lido na hora (o rodapé dos formulários). Aviso
+  costuma ir em alerta, porque o popover some com um toque fora; a exclusão da conta vai no "i" por decisão do dono
+  (16/10/2026), e o diálogo de confirmação repete tudo o que ela apaga.
+- **Plano grátis (menu da foto):** o uso de cada limite aparece na própria tela, uma linha por limite ("Aberturas de
+  booster hoje, 1 de 2") com a `.bar` embaixo, que fica vermelha quando acaba (`usageRow`). São os quatro limites do
+  dia e as listas de cartas. O "i" do Plano só diz que o limite volta à meia-noite. O uso se atualiza ao abrir o menu.
+  O Premium e o administrador não têm barras (sem limite).
+- **Como se comporta (HIG, Popovers):** abre colado ao botão (para cima quando falta espaço embaixo), sem seta (a seta de losango ficou estranha e o dono
   mandou tirar, 16/10/2026); um popover por vez (abrir outro fecha o
   aberto); fecha com um toque fora e com Esc (que fecha só ele, e o diálogo fica); texto de uma ou duas frases, sem
   botão de fechar; o texto de uma chave que muda (Público/Privado) se atualiza com o popover aberto.

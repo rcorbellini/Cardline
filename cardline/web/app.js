@@ -235,8 +235,9 @@ function openInfo(btn) {
   pop.showPopover();
   const b = btn.getBoundingClientRect(), w = Math.min(300, innerWidth - 24), cx = b.left + b.width / 2;
   const left = Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
-  Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${b.bottom + 8}px` });
-  pop.style.setProperty('--ax', `${cx - left}px`);
+  const up = b.bottom + 8 + pop.offsetHeight > innerHeight - 12 && b.top - 8 - pop.offsetHeight > 12;  // sem espaço embaixo: abre para cima
+  Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${up ? b.top - 8 - pop.offsetHeight : b.bottom + 8}px` });
+  pop.style.setProperty('--ax', `${cx - left}px`); pop.style.setProperty('--ay', up ? 'calc(100% + 8px)' : '-8px');
   btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'infopop');
   infoOpen = btn; infoAt = Date.now();
 }
@@ -3767,8 +3768,20 @@ function renderShares() {  // o e-mail que você digitou, ou a conta com quem ne
     : setRow('<span class="muted">Ninguém ainda</span>', ''));
 }
 // o plano no menu da foto: a cota pode ainda não ter chegado (a Coleção não pede), então chega depois e preenche
-const planRow = () => S.me.admin ? setRow('Plano', 'Administrador') : S.quota ? setRow('Plano', esc(S.quota.name)) : '';
-const planNote = () => S.me.admin ? 'Administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines.' : esc(planText());
+const usageRow = (label, used, limit) => {  // o uso de um limite: "1 de 2" e a barra, que fica vermelha quando acaba
+  const full = used >= limit;
+  return `<div class="usagerow"><span class="k">${label}</span><span class="v ${full ? 'down' : ''}">${Math.min(used, limit)} de ${limit}</span>
+    <div class="bar${full ? ' full' : ''}" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${limit}" aria-valuenow="${Math.min(used, limit)}"><i style="width:${Math.min(100, Math.round(used / limit * 100))}%"></i></div></div>`;
+};
+function planRow() {  // o plano com o "i" que explica; no grátis, uma barra de uso para cada limite (por dia, e as listas)
+  if (S.me.admin) return setRow(`Plano${infoBtn('Administrador: cuida dos sets e do cliente OAuth do Google, sem limite de pipelines.')}`, 'Administrador');
+  const q = S.quota;
+  if (!q) return '';
+  const head = setRow(`Plano${infoBtn(q.limits ? 'Os limites por dia voltam à meia-noite.' + (q.verify ? '' : ' A conferência das cartas com IA não faz parte do plano grátis.') : planText())}`, esc(q.name));
+  if (!q.limits) return head;
+  return head + Object.entries(q.limits).map(([k, n]) => usageRow(`${QUOTA_WHAT[k][1][0].toUpperCase()}${QUOTA_WHAT[k][1].slice(1)} hoje`, q.used[k] || 0, n)).join('')
+    + (q.lists != null ? usageRow('Listas de cartas', q.lists_used || 0, q.lists) : '');
+}
 function openAccount() {
   // os ajustes da conta em grupos, como os Ajustes do iPhone: quem você é, o seu perfil e quem vê, as preferências deste
   // aparelho e a conta. Cada ação fica no grupo dela (docs/design.md, "Ajustes da conta")
@@ -3804,15 +3817,13 @@ function openAccount() {
       <div class="rows" id="acct-plan">${planRow()}</div>
       ${S.me.admin ? setRow('Painel', '<a href="#/admin" data-close>Admin e sets ›</a>', 'adminlink') : ''}
       <div><button type="button" class="linkbtn" id="logout">Sair</button></div>
-    </div><p class="kvnote" id="acct-plan-note">${planNote()}</p></section>
-    ${S.me.admin ? '' : `<section><div class="kv"><div><button type="button" class="linkbtn danger" id="account-delete">Excluir minha conta</button></div></div>
-      ${setNote('Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os lacrados, os logos, os compartilhamentos e o acesso ao YouTube e ao Instagram.')}</section>`}
+    </div></section>
+    ${S.me.admin ? '' : `<section><div class="kv"><div><button type="button" class="linkbtn danger" id="account-delete">Excluir minha conta</button>${infoBtn('Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os lacrados, os logos, os compartilhamentos e o acesso ao YouTube e ao Instagram. Antes de excluir, o cardline pede para você confirmar.', 'O que a exclusão apaga')}</div></div></section>`}
   </div>`;
   renderShares();
-  if (!S.quota && !S.me.admin) loadQuota().then(() => {
+  if (!S.me.admin) loadQuota().then(() => {  // o uso de hoje, sempre fresco ao abrir
     if (!$('#acct-plan')) return;
     patch($('#acct-plan'), planRow());
-    patch($('#acct-plan-note'), planNote());
   });
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();  // "Voltar" da exclusão da conta volta para cá com o diálogo aberto
