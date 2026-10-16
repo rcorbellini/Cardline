@@ -218,13 +218,14 @@ const setNote = text => `<p class="kvnote">${text}</p>`;
 const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
 // o card de explicação de uma tela (docs/design.md, "Card de explicação"): título, uma frase de abertura, os passos
-// em linhas curtas (opcional) e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
+// em linhas curtas, sob um divisor e o título `stepsTitle` (opcional), e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
 // `intro` e `steps` são HTML: escape o que vem de fora
 const tipClosed = id => { try { return sessionStorage.getItem('cardline:tip:' + id) === '1'; } catch { return false; } };
-const tipCard = (id, title, intro, steps = []) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
+const tipCard = (id, title, intro, steps = [], stepsTitle = 'Como fazer') => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
   <span class="tipicon">${INFO}</span>
-  <div><b class="tiptitle">${esc(title)}</b><p>${intro}</p>${steps.length ? `<ul>${steps.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</div>
-  <button type="button" class="tipclose" data-tip-close aria-label="Fechar a explicação">✕</button></aside>`;
+  <div><b class="tiptitle">${esc(title)}</b><p>${intro}</p></div>
+  <button type="button" class="tipclose" data-tip-close aria-label="Fechar a explicação">✕</button>
+  ${steps.length ? `<div class="tipsteps"><b class="tipsub">${esc(stepsTitle)}</b><ul>${steps.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}</aside>`;
 document.addEventListener('click', ev => {
   const card = ev.target.closest('[data-tip-close]')?.closest('.tipcard');
   if (!card) return;
@@ -2676,7 +2677,7 @@ function renderSealedTip() {
     ? tipCard('lacrados', 'Selados', `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`)
     : tipCard('lacrados', 'Selados', 'Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes.', [
       `<b>Vários de uma vez:</b> use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto).`,
-      '<b>Um só:</b> use o botão <a href="#" data-sealed-add>+ Adicionar selado</a>, logo abaixo.']));
+      '<b>Um só:</b> use o botão <a href="#" data-sealed-add>+&nbsp;Adicionar&nbsp;selado</a>, logo abaixo.'], 'Como cadastrar'));
 }
 function renderSealed() {
   renderSealedTip();

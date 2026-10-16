@@ -962,10 +962,12 @@ a.netbadge:hover { background: var(--panel-2); }
 .tipcard .tipicon { display: grid; width: 22px; height: 22px; color: var(--muted); }
 .tipcard .tipicon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .tipcard .tipicon svg .dot { fill: currentColor; }
-.tipcard .tiptitle { display: block; font-size: 15px; }
-.tipcard p { margin: 2px 0 0; color: var(--muted); }
-.tipcard ul { display: grid; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; color: var(--muted); }
-.tipcard li b { color: var(--text); font-weight: 600; }
+.tipcard .tiptitle { display: block; font-size: 16px; }
+.tipcard p { margin: 2px 0 0; font-size: 15.5px; line-height: 1.4; color: var(--muted); }
+.tipcard .tipsteps { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); }  /* o divisor e os passos ocupam a largura toda do card, sob o ícone */
+.tipcard .tipsub { display: block; font-size: 14px; }
+.tipcard ul { display: grid; gap: 6px; list-style: none; margin: 6px 0 0; padding: 0; color: var(--muted); }
+.tipcard li b { color: var(--text); font-weight: 500; }
 .tipclose { position: relative; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 22px; cursor: pointer; }
 .tipclose::after { content: ""; position: absolute; inset: -11px; }  /* a área de toque de 44 pt, sem aumentar o ✕ */
 .tipclose:hover { color: var(--text); }
