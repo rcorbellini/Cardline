@@ -242,7 +242,7 @@ function closeInfo() {
 }
 function openInfo(btn) {
   const same = infoOpen === btn;
-  closeInfo();
+  closeInfo(); closeMenu();
   if (same) return;
   const pop = document.createElement('div');  // na camada superior (popover nativo): ali o vidro desfoca o que passa atrás
   pop.className = 'infopop'; pop.setAttribute('role', 'note'); pop.id = 'infopop'; pop.setAttribute('popover', 'manual');
@@ -272,6 +272,63 @@ document.addEventListener('scroll', () => { if (infoOpen && Date.now() - infoAt 
 document.addEventListener('keydown', ev => {  // Esc fecha só o popover, e o diálogo fica
   if (ev.key === 'Escape' && infoOpen) { ev.preventDefault(); ev.stopPropagation(); const b = infoOpen; closeInfo(); b.focus(); }
 }, true);
+// o menu de um botão (docs/design.md, "Menu do botão"): o botão `data-menu="nome"` abre as opções de `MENUS[nome]()`, cada
+// uma com o título (um verbo) e uma linha que explica o que acontece. A opção é um link (`href`) ou uma ação (`run`).
+// Mesmo vidro do popover do "i", um aberto por vez; fecha com o toque fora, o Esc, a rolagem e a escolha de uma opção
+const MENUS = {};
+let menuOpen = null, menuAt = 0;
+function closeMenu(focus = false) {
+  const old = document.querySelector('.menupop:not(.out)');
+  if (old) { old.id = ''; old.classList.add('out'); setTimeout(() => old.remove(), 200); }
+  if (menuOpen) { menuOpen.setAttribute('aria-expanded', 'false'); if (focus) menuOpen.focus(); }
+  menuOpen = null;
+}
+function openMenu(btn) {
+  const same = menuOpen === btn;
+  closeMenu(); closeInfo();
+  if (same) return;
+  const items = MENUS[btn.dataset.menu]();
+  const pop = document.createElement('div');
+  pop.className = 'menupop'; pop.setAttribute('role', 'menu'); pop.id = 'menupop'; pop.setAttribute('popover', 'manual');
+  pop.setAttribute('aria-label', btn.textContent.trim());
+  pop.innerHTML = items.map((x, i) => {
+    const inner = `<b>${esc(x.title)}</b><small>${esc(x.text)}</small>`;
+    return x.href ? `<a class="menuitem" role="menuitem" href="${esc(x.href)}">${inner}</a>`
+      : `<button type="button" class="menuitem" role="menuitem" data-run="${i}">${inner}</button>`;
+  }).join('');
+  pop._items = items;
+  (btn.closest('dialog') || document.body).append(pop);
+  pop.showPopover();
+  const b = btn.getBoundingClientRect(), w = Math.min(300, innerWidth - 24);
+  const left = Math.max(12, Math.min(innerWidth - w - 12, b.right - w));  // alinhado ao fim do botão, que fica no lado final
+  const up = b.bottom + 8 + pop.offsetHeight > innerHeight - 12 && b.top - 8 - pop.offsetHeight > 12;
+  Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${up ? b.top - 8 - pop.offsetHeight : b.bottom + 8}px` });
+  pop.style.setProperty('--ax', `${Math.min(w - 24, b.right - 24 - left)}px`); pop.style.setProperty('--ay', up ? 'calc(100% + 8px)' : '-8px');
+  btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', 'menupop');
+  menuOpen = btn; menuAt = Date.now();
+  if (!menuByPointer) pop.querySelector('.menuitem').focus();  // pelo teclado, o foco já cai na primeira opção
+}
+let menuByPointer = true;
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-menu]');
+  const item = ev.target.closest('.menupop .menuitem');
+  if (b) { ev.preventDefault(); menuByPointer = ev.detail > 0; openMenu(b); return; }
+  if (item) {
+    const run = item.dataset.run != null ? item.closest('.menupop')._items[+item.dataset.run].run : null;
+    closeMenu();
+    if (run) run();
+  } else if (menuOpen && !ev.target.closest('.menupop')) closeMenu();
+});
+document.addEventListener('keydown', ev => {
+  if (!menuOpen) return;
+  const items = [...document.querySelectorAll('.menupop:not(.out) .menuitem')], i = items.indexOf(document.activeElement);
+  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(true); }
+  else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  } else if (ev.key === 'Tab') closeMenu();
+}, true);
+document.addEventListener('scroll', () => { if (menuOpen && Date.now() - menuAt > 400) closeMenu(); }, true);
 function prefsSection() {  // a moeda e o tema, no menu da foto: valem neste aparelho
   const curs = Object.keys(S.meta.rates), theme = store.get('theme', null);
   const curName = { USD: 'US$', BRL: 'R$' };
@@ -2677,7 +2734,7 @@ function renderSealedTip() {
     ? tipCard('lacrados', 'Selados', `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`)
     : tipCard('lacrados', 'Selados', 'Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes.', [
       `Use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto) para cadastrar vários de uma vez.`,
-      'Use o botão <a href="#" data-sealed-add>+&nbsp;Adicionar&nbsp;selado</a>, logo abaixo, para cadastrar um só.'], 'Como cadastrar'));
+      'Use <a href="#" data-sealed-add>Adicionar&nbsp;único</a>, no botão logo abaixo, para cadastrar um só.'], 'Como cadastrar'));
 }
 function renderSealed() {
   renderSealedTip();
@@ -2692,7 +2749,7 @@ function renderSealed() {
         <span class="muted small">${g.qty} × ${money(g.usd)}</span></span>
       <span class="sval"><b class="num">${money(g.value_usd)}</b>${sealedResult(g.value_of_paid_usd, g.paid_usd)}</span>
     </button>${RO() ? `<div class="rowint">${sealedInterest(g)}</div>` : ''}</li>`).join('')}</ul></section>`
-    : `<p class="empty">Nenhum selado ainda.${RO() ? '' : ' Use “+ Adicionar selado”.'}</p>`);
+    : `<p class="empty">Nenhum selado ainda.${RO() ? '' : ' Use “+ Adicionar”.'}</p>`);
   if ($('#dlg').open && openSealedKey) openSealed(openSealedKey, true);
 }
 function sealedInterest(g) {  // no selado de outra pessoa: põe uma unidade na negociação, como as cartas (da compra que ainda tem)
@@ -2891,7 +2948,9 @@ function sealedForm() {
   };
   loadSealedProducts();
 }
-$('#sealed-new').onclick = sealedForm;
+MENUS['sealed-add'] = () => [  // o "+ Adicionar" dos selados: um só, à mão, ou vários, pela pipeline
+  { title: 'Adicionar único', text: 'Manual: escolha o produto, a quantidade e o valor pago.', run: sealedForm },
+  { title: 'Adicionar múltiplos', text: 'Via pipeline: envie uma foto ou um vídeo dos boosters.', href: `#/nova?jogo=${S.game}&tipo=lacrados` }];
 $('#sealed-tip').addEventListener('click', ev => {  // o link do card abre o mesmo diálogo do botão
   if (ev.target.closest('[data-sealed-add]')) { ev.preventDefault(); sealedForm(); }
 });

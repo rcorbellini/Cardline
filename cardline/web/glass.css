@@ -316,7 +316,7 @@ nav.tabs a[aria-current="page"] { color: var(--text); background: var(--lens); b
 
 /* ---- o popover do "i": o vidro do aviso de perfil de outra pessoa (.viewbanner), sem seta: sem fundo, só o desfoque
    e a borda acesa (um color-mix não vale como camada de `background` antes da última, então o aviso fica sem fundo) ---- */
-.infopop {
+.infopop, .menupop {
   border: 0; border-radius: 22px; background: none; color: var(--text); overflow: visible;
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);

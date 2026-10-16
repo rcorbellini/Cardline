@@ -36,7 +36,7 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
    | Rodapé de diálogo ou formulário (`.actions`) | os botões dividem a linha em partes iguais, o principal no fim (à direita), até 520 px; sozinho, ocupa a linha | 44 px, a área de toque mínima da Apple |
    | Ação de página (`+ Adicionar cartas`, `Editar a lista`, `Rodar de novo daqui`) | no tamanho do texto, alinhada à esquerda, nunca esticada | 36 px |
    | Ação repetida por linha ou cartão (`Pedir`, `Tornar Premium`) | `.btn.ghost.small` | 30 px |
-   | **Adicionar numa aba da Coleção** (`+ Adicionar carta`, `+ Adicionar selado`, `+ Nova lista`) | `.btn.ghost.small` no **lado final** (à direita), na barra da aba | 30 px |
+   | **Adicionar numa aba da Coleção** (`+ Adicionar carta`, `+ Adicionar` dos selados, `+ Nova lista`) | `.btn.ghost.small` no **lado final** (à direita), na barra da aba | 30 px |
 
    O "adicionar" de uma aba é a ação principal da tela e vai no lado final, como a barra da Apple (16/10/2026, HIG
    Toolbars: "Only specify one primary action, and put it on the trailing side"). Os três botões têm o mesmo tamanho e
@@ -118,6 +118,27 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Adicionar e editar uma cópia** (diálogo): a carta com "Escolher outra" ao lado, as linhas (acabamento, Idioma,
   Quantidade) e o principal largo no fim, que já aparece desabilitado enquanto se procura. Sem frase de explicação.
   A dica da pipeline de cadastro aparece só enquanto se procura a carta.
+
+### Menu do botão (`data-menu`, teste de 16/10/2026)
+O "+ Adicionar" dos selados abre um menu com as duas formas de cadastrar, cada uma com uma linha que explica: **Adicionar
+único** ("Manual: escolha o produto, a quantidade e o valor pago.") e **Adicionar múltiplos** ("Via pipeline: envie uma
+foto ou um vídeo dos boosters."). Foi um pedido do dono para testar.
+- **Como usar:** o botão leva `data-menu="nome"`, `aria-haspopup="menu"` e `aria-expanded`; as opções vêm de
+  `MENUS[nome]()` (`{ title, text, href | run }`). Opção que leva a outra tela é link (`href`); a que faz algo na
+  tela é botão (`run`). O botão traz um chevron (`.chev`) que gira aberto, para mostrar que há um menu.
+- **Aparência:** o mesmo vidro e a mesma abertura em bolha do popover do "i" (`.menupop` divide as regras do
+  `.infopop`), alinhado ao fim do botão, com até 300 px, para cima se faltar espaço. Cada opção é um título de 15 px em
+  negrito e uma linha cinza de 13 px; a opção sob o dedo ou com o foco ganha só um preenchimento raso, sem lente
+  (nada de vidro sobre vidro). Sem ícones: a Apple diz para pôr ícone em todas as opções do grupo ou em nenhuma.
+- **Como se comporta:** um popover por vez (abrir um fecha o outro); fecha com o toque fora, a rolagem, a escolha
+  de uma opção e o Esc (que devolve o foco ao botão). Pelo teclado, o foco cai na primeira opção, as setas andam
+  entre elas e o Tab fecha.
+- **O que diz a Apple (HIG, Pull-down buttons e Menus):** o botão de menu serve para "an Add button presenting item
+  types to add"; as opções começam por verbo, em título, e a descrição é opcional. A Apple recomenda **no mínimo três
+  opções** e, para uma ou duas, botões comuns; também manda não esconder as ações principais de uma tela num menu.
+  Este menu tem duas opções e esconde o "adicionar" de quem chega numa aba vazia, e por isso é um teste: se o dono não
+  gostar, volta o botão direto "+ Adicionar selado" com o card explicando o outro caminho. "Adicionar único" e
+  "Adicionar múltiplos" seguem o pedido do dono (a Apple tiraria os artigos, mas aqui não há nenhum).
 
 ### Seletores, abas e o menu de baixo
 - A opção marcada é uma lente só (`.glider`, do `glide()`), que escorre de uma opção para a outra em 850 ms. Um
@@ -253,8 +274,8 @@ de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísti
   aviso de perfil de outra pessoa (`.viewbanner`) é o único card com o véu da cor do destaque, porque diz em que modo
   a pessoa está olhando. Um card de explicação com véu parecia outro fundo ao lado das listas (o dono notou em
   16/10/2026). O ✕ é um glifo plano de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
-- **Ação citada no texto vira link:** se o texto fala de um botão da tela ("+ Adicionar selado, logo abaixo"), o nome
-  dele é um link que faz o mesmo que o botão (`data-sealed-add` abre o diálogo de adicionar).
+- **Ação citada no texto vira link:** se o texto fala de uma opção da tela ("Adicionar único, no botão logo abaixo"), o nome
+  dela é um link que faz o mesmo (`data-sealed-add` abre o diálogo de adicionar).
 
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
@@ -457,6 +478,12 @@ mesmo em todos os gráficos:
   [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) (área de toque de 44×44 pt; o
   espaço em volta separa o botão do resto; rótulo que começa com verbo; estado de toque sempre). Texto lido do JSON
   da página em 16/10/2026.
+- Apple, HIG: [Pull-down buttons](https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons)
+  (o botão de menu para comandos ligados ao seu propósito, como um "Add" com os tipos do que adicionar; no mínimo três
+  itens, e para um ou dois use botões; não esconda as ações principais; título do menu só se acrescentar) e
+  [Menus](https://developer.apple.com/design/human-interface-guidelines/menus) (opções com verbo, em título; ícone em
+  todas as opções do grupo ou em nenhuma; reticências quando falta informação; mostre o item indisponível). Lidos do
+  JSON da página em 16/10/2026.
 - Apple, HIG: [Popovers](https://developer.apple.com/design/human-interface-guidelines/popovers) (uma pequena
   quantidade de informação; a seta aponta direto para o controle e não cobre o que o abriu; um por vez e nunca em
   cascata; fecha ao tocar fora; só tão grande quanto o conteúdo; não serve para aviso, use alerta; em tela compacta,

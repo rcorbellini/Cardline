@@ -112,8 +112,8 @@ O funil dos filtros da Coleção tem também **Lista**: mostra só as cartas que
 coleção de outra pessoa, ele usa as suas listas também, para ver o que ela tem do que você procura.
 
 **Selados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, boxes e outros produtos
-fechados. **+ Adicionar selado** abre um diálogo: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
-preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. A lista junta o mesmo produto numa linha,
+fechados. **+ Adicionar** abre um menu com duas opções. **Adicionar único** abre um diálogo (cadastro manual): escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
+preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. **Adicionar múltiplos** leva à pipeline de registro de selados (foto ou vídeo). A lista junta o mesmo produto numa linha,
 com a foto, a quantidade, o valor de hoje e o resultado sobre o pago. Tocar abre o detalhe: o valor de hoje, o
 link do TCGplayer, o gráfico do preço de mercado (com o pago por unidade de cada compra, no dia em que ela entrou) e as
 **Compras**, cada uma com a quantidade e o pago por unidade (**Editar**, **Remover**).
@@ -285,7 +285,7 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      vídeo com overlay, narração nem redes. Caixas, decks e kits na foto vão para **Para conferir** ("Selado que
      não é booster"), com o recorte e os produtos que casaram como sugestões, porque a foto oficial deles no
      TCGplayer costuma mostrar o produto aberto e a arte se repete entre produtos. **Escolher** abre as sugestões e,
-     embaixo, o set e o produto (como no **+ Adicionar selado**); o escolhido entra nos selados ao reprocessar,
+     embaixo, o set e o produto (como no **Adicionar único**); o escolhido entra nos selados ao reprocessar,
      num item à parte dos boosters.
 2. Arraste o vídeo (MP4 ou MOV, do jeito que sai do celular).
 3. Na abertura, escolha a **moeda** uma vez (R$ ou US$): ela vale para o **valor pago** pelo(s) booster(s) e para
