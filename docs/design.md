@@ -222,16 +222,21 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
   uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
-  (`.infopop`) com a seta no botão. No menu da foto: "Perfil público", "Compartilhado com" e "Preferências".
+  (`.infopop`) logo abaixo dele. No menu da foto: "Perfil público", "Compartilhado com" e "Preferências".
 - **O que fica na nota, à vista:** o que muda com a escolha e precisa ser lido na hora (o rodapé dos formulários), o
   que a pessoa precisa ver antes de agir ("Apaga para sempre…") e o plano. Aviso não vai em popover: a HIG manda usar
   alerta, porque o popover some com um toque fora.
-- **Como se comporta (HIG, Popovers):** a seta aponta direto para o botão; um popover por vez (abrir outro fecha o
+- **Como se comporta (HIG, Popovers):** abre colado ao botão, sem seta (a seta de losango ficou estranha e o dono
+  mandou tirar, 16/10/2026); um popover por vez (abrir outro fecha o
   aberto); fecha com um toque fora e com Esc (que fecha só ele, e o diálogo fica); texto de uma ou duas frases, sem
   botão de fechar; o texto de uma chave que muda (Público/Privado) se atualiza com o popover aberto.
-- **Aparência:** ícone de 20 px (círculo com o "i", traço de 1,6 px, cinza; na cor do texto no hover e aberto) com a
-  área de toque de 44 pt (`::after` com `inset: -12px`). O popover é o mesmo vidro do tooltip dos gráficos, dentro
-  do diálogo (`position: absolute` no `.editcard`), com até 300 px e sempre dentro da largura do diálogo.
+- **Aparência (do dono, 16/10/2026):** translúcido como o aviso de "Perfil de outra pessoa" (`.viewbanner`) e abre e
+  fecha como bolha: cresce de 50% passando um pouco de 100% (`cubic-bezier(.34, 1.56, .64, 1)`, 0,34 s) e encolhe em
+  0,16 s, saindo do ponto do "i" (`--ax`). Sem fundo: só o desfoque (20 px), a borda acesa e a sombra de vidro.
+  **Ele é um popover nativo** (`popover="manual"` + `showPopover()`, na camada superior): dentro do `<dialog>`, que
+  já tem `backdrop-filter`, o desfoque do filho não agia e o texto de baixo aparecia nítido. Fecha ao rolar.
+  Ícone de 20 px (círculo com o "i", traço de 1,6 px, cinza; na cor do texto no hover e aberto) com a
+  área de toque de 44 pt (`::after` com `inset: -12px`). Tem até 300 px e fica sempre dentro da tela.
 - **O que não veio da Apple:** a HIG só descreve o botão de ajuda do macOS ("?", que abre a documentação) e as dicas
   (Tips) em popover ou em linha. O "i" é a nossa leitura: um botão de informação que abre um popover. No celular, a
   HIG pede para evitar popover em tela compacta (e usar uma folha); mantivemos o popover porque o texto é de uma
@@ -456,3 +461,10 @@ mesmo em todos os gráficos:
   chave e valor numa coluna no celular.
 - UXmatters, [Designing mobile tables](https://uxmatters.com/mt/archives/2020/07/designing-mobile-tables.php): tabela
   vira lista no celular, números à direita.
+
+- **Armadilha do `background` (descoberta em 16/10/2026):** `background: var(--glass), color-mix(...), var(--panel)` é
+  inválido, porque só a última camada pode ser uma cor; as outras têm de ser imagens. O navegador descarta a
+  declaração inteira e o elemento fica **sem fundo**. Conferi no `.viewbanner` (fundo computado: transparente) e é o
+  translúcido que o dono gosta nele. Outras regras do `glass.css` usam o mesmo padrão (`var(--lens), color-mix(...)`,
+  linhas 144, 165, 172, 216, 255) e não foram conferidas: antes de mexer, leia o `background` computado no
+  navegador. Para um fundo de verdade, use um `linear-gradient(cor, cor)` por camada.

@@ -217,9 +217,10 @@ const setNote = text => `<p class="kvnote">${text}</p>`;
 // o "i" ao lado de um rótulo ou título: abre um popover curto, com a seta no botão (docs/design.md, "O botão de informação")
 const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
-let infoOpen = null;  // o botão do popover aberto: só um por vez
+let infoOpen = null, infoAt = 0;  // o botão do popover aberto: só um por vez
 function closeInfo() {
-  document.querySelector('.infopop')?.remove();
+  const old = document.querySelector('.infopop:not(.out)');
+  if (old) { old.id = ''; old.classList.add('out'); setTimeout(() => old.remove(), 200); }  // some encolhendo, como abriu
   if (infoOpen) infoOpen.setAttribute('aria-expanded', 'false');
   infoOpen = null;
 }
@@ -227,23 +228,23 @@ function openInfo(btn) {
   const same = infoOpen === btn;
   closeInfo();
   if (same) return;
-  const host = btn.closest('.editcard') || btn.closest('dialog') || document.body;
-  const pop = document.createElement('div');
-  pop.className = 'infopop'; pop.setAttribute('role', 'note'); pop.id = 'infopop';
+  const pop = document.createElement('div');  // na camada superior (popover nativo): ali o vidro desfoca o que passa atrás
+  pop.className = 'infopop'; pop.setAttribute('role', 'note'); pop.id = 'infopop'; pop.setAttribute('popover', 'manual');
   pop.textContent = btn.dataset.info;
-  host.append(pop);
-  const h = host.getBoundingClientRect(), b = btn.getBoundingClientRect();
-  const w = Math.min(300, h.width - 24), cx = b.left + b.width / 2 - h.left;
-  const left = Math.max(12, Math.min(h.width - w - 12, cx - w / 2));
-  Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${b.bottom - h.top + 10}px` });
-  pop.style.setProperty('--ax', `${Math.max(16, Math.min(w - 16, cx - left))}px`);
+  (btn.closest('dialog') || document.body).append(pop);
+  pop.showPopover();
+  const b = btn.getBoundingClientRect(), w = Math.min(300, innerWidth - 24), cx = b.left + b.width / 2;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
+  Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${b.bottom + 8}px` });
+  pop.style.setProperty('--ax', `${cx - left}px`);
   btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'infopop');
-  infoOpen = btn;
+  infoOpen = btn; infoAt = Date.now();
 }
 document.addEventListener('click', ev => {  // toca no "i" abre; toca fora fecha
   const b = ev.target.closest('.infobtn');
   if (b) { ev.preventDefault(); openInfo(b); } else if (infoOpen && !ev.target.closest('.infopop')) closeInfo();
 });
+document.addEventListener('scroll', () => { if (infoOpen && Date.now() - infoAt > 400) closeInfo(); }, true);  // o botão sai do lugar: o popover fecha
 document.addEventListener('keydown', ev => {  // Esc fecha só o popover, e o diálogo fica
   if (ev.key === 'Escape' && infoOpen) { ev.preventDefault(); ev.stopPropagation(); const b = infoOpen; closeInfo(); b.focus(); }
 }, true);
