@@ -550,11 +550,18 @@ mesmo em todos os gráficos:
 - **Sem pesquisa da Apple:** é o molde dos sets do cadastro (`.newsets` + chip), aplicado às listas.
 
 ### Abertura: a marca de lista nas cartas (16/10/2026)
-- **Na linha da carta** (página da pipeline, só para o dono), um selo neutro "Nova na lista: A, B" (`.listmark`), que
-  quebra de linha quando é longo. Sem a marca: nada. Se a pessoa tirou a marca de uma carta que o cardline tinha
-  achado, "· sem marca de lista" em cinza.
-- **No editar da carta**, uma seção "Listas" (com o "i") com uma chave por lista do jogo, como o "Foil", e "Voltar às
-  automáticas" quando a marca foi editada. Trocar a carta descarta a edição (a marca vira a da carta nova).
+- **Um componente só, "Carta em listas" (`cardListRow` + `cardListsDl`)**, nos três lugares onde uma carta aparece
+  ligada a listas (o dono pediu a padronização em 16/10/2026, partindo do detalhe da carta): cada linha é o nome da
+  lista (link; no deck de Magic, "· deck" ou "· side" em cinza), o estado (no deck, "2 de 4"; na coleção, "tem" ou
+  "falta") e, se for o caso, a chave. No **detalhe da carta**, com o passo − 1 + e a chave de pôr ou tirar; na **linha da
+  pipeline**, as listas em que a carta está marcada como nova, só para ver (sem o selo avulso que havia); no **editar a
+  carta**, as listas que a carta toca (as que a têm e as marcadas), cada uma com a chave que marca ou desmarca. O
+  estado é o de agora (a coleção já com a pipeline), então abrir a 2ª carta de um deck de 4 mostra "2 de 4". Se a
+  pessoa tirou a marca de uma carta que o cardline tinha achado, "· sem marca de lista" em cinza.
+- **Muitas listas:** o componente é uma `<dl>` de linhas e vai crescer junto (rolagem, busca ou grupos) quando uma
+  carta tocar muitas listas; é o ponto único a mudar.
+- **No editar da carta**, a seção "Listas" (com o "i") e "Voltar às automáticas" quando a marca foi editada. Trocar a
+  carta descarta a edição (a marca vira a da carta nova).
 - **No vídeo** (chave "Evolução das listas no vídeo", abertura): o cartão da lista é do estilo do painel do topo
   (fundo e destaque do tema), centralizado logo abaixo dele, com uma linha por lista (até 3 e "+ N listas"): o nome,
   "4/10" (ou "COMPLETA", em verde) e a barra, que sobe em 0,8 s depois da etiqueta da carta e some em 3,4 s ou

@@ -1013,10 +1013,9 @@ function renderRun() {
     const check = x.check?.status === 'divergente'
       ? `<span class="warn" title="${esc(x.check.model)} leu: ${esc(x.check.name)} · ${esc(x.check.number)}">⚠ conferir</span>` : '';
     const name = `#${x.n}, ${esc(cardName(c, x.lang))}`;
-    const listNames = ids => (ids || []).map(id => S.lists?.lists.find(l => l.id === id)?.name).filter(Boolean);
-    const marked = listNames(x.lists), removedMark = x.lists_edited && !marked.length && listNames(x.lists_auto).length;
-    const listmark = marked.length ? `<span class="listmark" title="Carta nova nesta lista: aparece no vídeo se a opção das listas estiver ligada">Nova na lista: ${marked.map(esc).join(', ')}</span>`
-      : removedMark ? '<span class="muted" title="Você tirou a marcação de lista desta carta">· sem marca de lista</span>' : '';
+    const marks = (x.lists || []).map(id => S.lists?.lists.find(l => l.id === id)).filter(Boolean);
+    const listsBlock = marks.length ? cardListsDl(marks.map(l => cardListRow(l, listMember(l, x.card, c), false, { link: true }))) : '';
+    const removedMark = x.lists_edited && !marks.length && (x.lists_auto || []).length;
     return `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}">
       ${editable ? `<div class="swipe-act left"><button data-action="edit-card" data-uid="${esc(x.uid)}" aria-label="Editar a carta ${name}">${PENCIL}<span>Editar</span></button></div>
       <div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
@@ -1029,9 +1028,9 @@ function renderRun() {
           <span class="price num" style="color:var(--text)">${money(x.price_now ?? x.price_open)}</span>${x.manual ? '<span>· corrigida</span>' : ''}${check}
           ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
           ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
-        ${listmark ? `<div class="line listline">${listmark}</div>` : ''}
+        ${removedMark ? '<div class="line"><span title="Você tirou a marcação de lista desta carta">· sem marca de lista</span></div>' : ''}
         <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null ? x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's' : '—'}`}</div>
-      </div></div></li>`;
+      </div>${listsBlock ? `<div class="pulllists">${listsBlock}</div>` : ''}</div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
 
   const removed = r.removed || [];
@@ -1620,8 +1619,9 @@ function editCard(uid) {
   if (!x) return;
   const g = G(r.game), fl = g.foil_label, from = r.photo ? 'da foto' : 'do vídeo';
   let card = { ...r.card_info[x.card], id: x.card }, options = null, foil = x.foil;
-  const gameLists = r.kind === 'abertura' ? (S.lists?.lists || []).filter(l => l.game === r.game) : [];
   let lists = [...(x.lists || [])];
+  // as listas que a carta toca: as que a têm e as que a pessoa marcou
+  const editRows = r.kind === 'abertura' ? (S.lists?.lists || []).filter(l => l.game === r.game && (lists.includes(l.id) || listMember(l, x.card, r.card_info[x.card]))) : [];
   const optionItem = (c, i) => `<li><button type="button" data-opt="${i}">${img(c)}
     <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
       <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
@@ -1644,8 +1644,8 @@ function editCard(uid) {
           <ul class="pickcards" id="edit-options">${optionsHtml()}</ul>
           <div id="edit-search"></div></details>
         <div class="kv formrows">${formSwitch('edit-foil', esc(fl), foil || fixed, fixed)}</div>
-        ${gameLists.length && !swapped ? `<section><div class="kvhead"><b>Listas${infoBtn('As listas em que esta carta é nova para você. No vídeo, com a opção das listas ligada, a carta aparece com a evolução de cada lista marcada. Desmarque para tirar a marca.')}</b>${x.lists_edited ? '<button type="button" class="linkbtn" id="edit-lists-auto">Voltar às automáticas</button>' : ''}</div>
-          <div class="kv formrows">${gameLists.map(l => formSwitch(`edit-list-${l.id}`, esc(l.name), lists.includes(l.id))).join('')}</div></section>` : ''}
+        ${editRows.length && !swapped ? `<section><div class="kvhead"><b>Listas${infoBtn('As listas em que esta carta é nova para você. No vídeo, com a opção das listas ligada, a carta aparece com a evolução de cada lista marcada. Desligue para tirar a marca.')}</b>${x.lists_edited ? '<button type="button" class="linkbtn" id="edit-lists-auto">Voltar às automáticas</button>' : ''}</div>
+          ${cardListsDl(editRows.map(l => cardListRow(l, listMember(l, x.card, r.card_info[x.card]), false, { link: false, switchAttrs: `id="edit-list-${l.id}"`, checked: lists.includes(l.id), switchLabel: `Marcar como nova em ${l.name}` })))}</section>` : ''}
         <p class="muted">${fixed ? `${esc(rar(card.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
           : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}.`
           : `Um booster tem uma ${esc(fl.toLowerCase())}: marcar esta carta tira a marcação automática de outra do mesmo booster.`}
@@ -1675,7 +1675,7 @@ function editCard(uid) {
       $('#edit-save').disabled = true;
       try {
         await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ foil: $('#edit-foil').checked, ...(card.id !== x.card ? { card: card.id } : {}),
-          ...(gameLists.length && card.id === x.card && [...lists].sort().join() !== [...(x.lists || [])].sort().join() ? { lists } : {}) }, 'PATCH'));
+          ...(editRows.length && card.id === x.card && [...lists].sort().join() !== [...(x.lists || [])].sort().join() ? { lists } : {}) }, 'PATCH'));
         $('#dlg').close();
         closeSwipe();
         await refresh();
@@ -4616,21 +4616,31 @@ $('#col-listas').addEventListener('click', async ev => {
     } catch (e) { notice(e.message); b.disabled = false; }
   }
 });
+// uma carta numa lista, o mesmo componente em três lugares (docs/design.md, "Carta em listas"): no detalhe da carta (com o
+// passo − 1 + e a chave de pôr ou tirar), na linha da pipeline (só ver) e no editar da carta (a chave marca a lista). Cada
+// linha: o nome da lista (e "deck" ou "side" no Magic), o estado (tem 2 de 4, ou tem/falta na coleção) e, se pedido, a chave
+function cardListRow(l, m, side, o = {}) {
+  const tag = l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : '';
+  const name = (o.link === false ? esc(l.name) : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>`) + tag;
+  const where = side ? ' no side' : '';
+  const state = !m ? '' : l.kind === 'deck' ? (o.stepper ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty - 1}" aria-label="Uma cópia a menos${where}">−</button>
+      <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty + 1}" aria-label="Uma cópia a mais${where}">+</button></span>`
+      : `<span class="num">${m.have} de ${m.qty}</span>`)
+    : `<span class="muted">${m.have ? 'tem' : 'falta'}</span>`;
+  const sw = o.switchAttrs ? `<input type="checkbox" role="switch" class="switch" ${o.switchAttrs} ${o.checked ? 'checked' : ''} aria-label="${esc(o.switchLabel || `${side ? 'No side de' : 'Na lista'} ${l.name}`)}">` : '';
+  return kv(name, state + sw);
+}
+const cardListsDl = rows => `<dl class="kv listkv">${rows.join('')}</dl>`;
 function listsSection(e) {  // no detalhe da carta: as suas listas, cada uma com a chave de pôr ou tirar a carta (também na coleção de outra pessoa)
   if (!S.me?.user || !S.myLists) return '';
   const ls = S.myLists.lists;
   if (!ls.length) return RO() ? '' : kvHead('Listas', `<a class="linkbtn" href="#/colecao/listas?jogo=${S.game}" data-close>+ Nova lista</a>`)
     + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr a carta nela.</p>';
   const row = (l, side) => {  // uma linha por lista; no deck de Magic, uma para o deck e outra para o sideboard
-    const m = listMember(l, e.card, e.c, S.myLists.cards, side), data = `data-card="${esc(m ? m.card : e.card)}"${side ? ' data-side="1"' : ''}`;
-    const label = esc(l.name) + (l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : '');
-    const name = RO() ? label : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : ''}`;
-    const state = !m ? '' : l.kind === 'deck' ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" ${data} data-n="${m.qty - 1}" aria-label="Uma cópia a menos${side ? ' no side' : ''}">−</button>
-      <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" ${data} data-n="${m.qty + 1}" aria-label="Uma cópia a mais${side ? ' no side' : ''}">+</button></span>`
-      : `<span class="muted">${m.have ? 'tem' : 'falta'}</span>`;
-    return kv(name, `${state}<input type="checkbox" role="switch" class="switch" data-list-toggle="${l.id}" ${data} ${m ? 'checked' : ''} aria-label="${side ? 'No side de' : 'Na lista'} ${esc(l.name)}">`);
+    const m = listMember(l, e.card, e.c, S.myLists.cards, side);
+    return cardListRow(l, m, side, { link: !RO(), stepper: !RO() || undefined, switchAttrs: `data-list-toggle="${l.id}" data-card="${esc(m ? m.card : e.card)}"${side ? ' data-side="1"' : ''}`, checked: !!m });
   };
-  return kvHead(RO() ? 'Nas suas listas' : 'Listas') + `<dl class="kv listkv">${ls.map(l => row(l, false) + (l.has_side ? row(l, true) : '')).join('')}</dl>`;
+  return kvHead(RO() ? 'Nas suas listas' : 'Listas') + cardListsDl(ls.flatMap(l => l.has_side ? [row(l, false), row(l, true)] : [row(l, false)]));
 }
 function copyLock(x) {  // a reserva da cópia, no detalhe da carta: as listas que ela completa, ou liberada para troca
   if (x.lists?.length) {

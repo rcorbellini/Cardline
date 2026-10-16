@@ -166,3 +166,17 @@ def test_the_marks_are_edited_per_card_and_come_back_to_automatic(settings, worl
         mtg = lists.create(con, boss.id, "magic", "Magic", "colecao")
         assert client.patch(f"/api/runs/{run_id}/cards/01", json={"lists": [mtg]}).status_code == 400
         assert client.patch(f"/api/runs/{run_id}/cards/01", json={"lists": [9999]}).status_code == 404
+
+
+def test_a_deck_that_needs_four_is_marked_for_each_copy_that_still_helps(settings, world):
+    con, boss = world
+    from cardline import collection
+    deck = lists.create(con, boss.id, "lorcana", "Deck", "deck")
+    lists.set_card(con, boss.id, deck, "a", 4)
+    collection.add_copies(con, boss.id, "a", False, None, 1)  # já tem 1 das 4
+    run_id = new_run(settings, boss, None, kind="abertura")
+    cards = [card(n, "a") for n in range(1, 5)]
+    marks = lists.run_marks(con, boss.id, "lorcana", run_id, cards)
+    assert marks == [[deck], [deck], [deck], []]  # abrir 4 ajuda 3 vezes: com 1 + 3 a lista chega nas 4
+    progress = lists.run_progress(con, boss.id, "lorcana", run_id, cards)
+    assert [(p["before"], p["after"], p["total"]) for row in progress for p in row] == [(1, 2, 4), (2, 3, 4), (3, 4, 4)]
