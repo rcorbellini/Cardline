@@ -320,6 +320,9 @@ input, select {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; padding: 12px;
   border-radius: 12px; background: linear-gradient(135deg, #5b6474, #2a303b); font-family: Poppins, system-ui, sans-serif;
 }
+.ovpreview.site { background: radial-gradient(60% 50% at 10% 0%, rgb(59 108 246 / .5), transparent), radial-gradient(60% 50% at 100% 100%, rgb(225 75 216 / .45), transparent), #060914; }
+.ovpreview.glass .ovhud, .ovpreview.glass .ovtag { background: color-mix(in srgb, var(--ovp) 40%, transparent); -webkit-backdrop-filter: blur(10px) saturate(160%); backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .4), inset 0 0 0 1px rgb(255 255 255 / .22); border-color: transparent; }
 .ovhud, .ovtag { background: color-mix(in srgb, var(--ovp) 86%, transparent); color: var(--ovt); border-radius: 12px; min-width: 0; }
 .ovhud {
   display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 12px;

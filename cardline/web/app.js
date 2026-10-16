@@ -966,8 +966,8 @@ function renderRun() {
     <div class="seg" role="group" aria-label="Logo no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
       `<button data-action="video-logo" data-on="${on}" aria-pressed="${on === logoOn}" ${active(r) || (on && !canLogo) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
   const cols = ovColors(r.options?.colors);
-  const colorsControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cores do overlay</span>
-    <button class="colorchips" data-action="video-colors" ${active(r) ? 'disabled' : ''} title="Mudar as cores do overlay">${
+  const colorsControl = cadastro || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Estilo do overlay</span>
+    <button class="colorchips" data-action="video-colors" ${active(r) ? 'disabled' : ''} title="Mudar o estilo do overlay: cores, vidro líquido e fundo">${
       Object.values(cols).map(c => `<i style="background:${c}"></i>`).join('')}<span>${isDefaultColors(cols) ? 'Padrão' : 'Personalizadas'}</span></button></div>`;
   const topOn = !!r.options?.top_cards;
   const topControl = r.kind !== 'abertura' || r.options?.overlay === false || RO() ? '' : `<div class="vidbar"><span>Cartas mais valiosas na capa</span>
@@ -1726,7 +1726,8 @@ const luminance = h => {
 };
 const mixHex = (a, b, k) => '#' + hexRgb(a).map((v, i) => Math.round(v * (1 - k) + hexRgb(b)[i] * k).toString(16).padStart(2, '0')).join('');
 const ovColors = colors => Object.fromEntries(Object.entries(OV_DEFAULT).map(([k, d]) => [k, (colors?.[k] || d).toUpperCase()]));
-const isDefaultColors = colors => { const c = ovColors(colors); return Object.keys(OV_DEFAULT).every(k => c[k] === OV_DEFAULT[k]); };
+const ovFlags = colors => ({ glass: !!colors?.glass, backdrop: colors?.backdrop === 'site' });  // o vidro líquido e o fundo de cartas do site
+const isDefaultColors = colors => { const c = ovColors(colors), f = ovFlags(colors); return Object.keys(OV_DEFAULT).every(k => c[k] === OV_DEFAULT[k]) && !f.glass && !f.backdrop; };
 function ovVars(colors) {  // as mesmas contas do overlay (Theme, em overlay.py), para a prévia bater com o vídeo
   const c = ovColors(colors), light = luminance(c.panel) > 0.4;
   const muted = isDefaultColors(c) ? '#B2BCD6' : mixHex(c.text, c.panel, 0.3);
@@ -1739,8 +1740,12 @@ const OV_SWATCHES = {
   accent: ['#F2C14E', '#FFCC00', '#F97316', '#E8452C', '#FF5C7A', '#E14BD8', '#8B5CF6', '#3B6CF6', '#38BDF8', '#4CC38A'],
   text: ['#FFFFFF', '#F5F5F4', '#FFF7E0', '#E8F6FF', '#CBD5E1', '#94A3B8', '#1A1A1A', '#0C1126'],
 };
-const OV_THEMES = [['Padrão', '#0C1126', '#F2C14E', '#FFFFFF'], ['Lorcana', '#1E1B4B', '#B98CFF', '#FFFFFF'],
-  ['Magic', '#1A0F0A', '#F59E0B', '#FFF7E0'], ['Pokémon', '#0F2C6B', '#FFCC00', '#FFFFFF'],
+// as combinações de cada jogo são as do site (web/glass.css): o fundo escuro do site com o véu da 1ª cor do jogo, a 2ª cor
+// no destaque e o texto branco. O fundo de cartas do vídeo usa as quatro cores (GAME_COLORS, em overlay.py)
+const SITE_GAME_COLORS = { lorcana: ['#3B6CF6', '#E14BD8'], magic: ['#E8452C', '#F59E0B'], pokemon: ['#2B6FF0', '#FFCC00'] };
+const siteTheme = ([g1, g2]) => [mixHex('#060914', g1, 0.16), g2, '#FFFFFF'];
+const OV_THEMES = [['Padrão', '#0C1126', '#F2C14E', '#FFFFFF'], ['Lorcana', ...siteTheme(SITE_GAME_COLORS.lorcana)],
+  ['Magic', ...siteTheme(SITE_GAME_COLORS.magic)], ['Pokémon', ...siteTheme(SITE_GAME_COLORS.pokemon)],
   ['Esmeralda', '#0B241C', '#4CC38A', '#F2FFF8'], ['Rubi', '#2A0A12', '#FF5C7A', '#FFFFFF'],
   ['Oceano', '#071E2E', '#38BDF8', '#E8F6FF'], ['Claro', '#F4F1EA', '#B8860B', '#1A1A1A']];
 const hexHsv = h => {
@@ -1772,16 +1777,22 @@ function colorsHtml(colors) {
       <div class="cpgroup"><small>Sugestões</small><div class="cpswatches"></div></div>
       <div class="cpgroup"><small>Combinações prontas</small><div class="cpthemes">${OV_THEMES.map(([name, ...t]) =>
         `<button type="button" class="cptheme" data-theme="${t.join(',')}">${t.map(x => `<i style="background:${x}"></i>`).join('')}${esc(name)}</button>`).join('')}</div></div>
+      <div class="cpgroup"><small>Estilo</small><div class="kv formrows">
+        ${formSwitch('ov-glass', 'Vidro líquido', ovFlags(colors).glass, false, 'Os painéis do vídeo viram vidro: translúcidos, com o que passa atrás borrado e a borda acesa, como o site. Fica melhor com o fundo de cartas.')}
+        ${formSwitch('ov-backdrop', 'Fundo de cartas do site', ovFlags(colors).backdrop, false, 'A capa e o resumo usam o fundo do site, com cartas nas cores do jogo, no lugar do vídeo desfocado.')}</div></div>
       ${Object.keys(OV_DEFAULT).map(k => `<input type="hidden" data-ovcolor="${k}" value="${c[k]}">`).join('')}
     </div>
-    <div class="ovpreview" aria-hidden="true" style="${ovVars(c)}">
+    <div class="ovpreview${ovFlags(colors).glass ? ' glass' : ''}${ovFlags(colors).backdrop ? ' site' : ''}" aria-hidden="true" style="${ovVars(c)}">
       <div class="ovhud"><span class="ovl"><b>BOOSTER</b><small>7/12 cartas</small></span><b class="ovtotal">${sym(S.cur)} 48,90</b>
         <span class="ovslots">${slots.map(x => `<i style="--c:${x}"></i>`).join('')}${'<i></i>'.repeat(5)}</span></div>
       <div class="ovtag"><i class="ovbar"></i><span class="ovinfo"><em>RARA</em><b>Stitch</b><small>Rock Star</small></span>
         <b class="ovprice">${sym(S.cur)} 12,30</b></div>
     </div>`;
 }
-const readColors = box => Object.fromEntries([...box.querySelectorAll('[data-ovcolor]')].map(i => [i.dataset.ovcolor, i.value.toUpperCase()]));
+const readColors = box => ({
+  ...Object.fromEntries([...box.querySelectorAll('[data-ovcolor]')].map(i => [i.dataset.ovcolor, i.value.toUpperCase()])),
+  ...(box.querySelector('#ov-glass')?.checked ? { glass: true } : {}), ...(box.querySelector('#ov-backdrop')?.checked ? { backdrop: 'site' } : {}),
+});
 function setColors(box, colors) {
   box.innerHTML = colorsHtml(colors);
   const q = s => box.querySelector(s), sv = q('.cpsv'), hue = q('.cphue'), hex = q('.cphex input');
@@ -1808,12 +1819,15 @@ function setColors(box, colors) {
     q('.cpcontrast').innerHTML = `Contraste com o fundo: texto ${rate(t)} · destaque ${rate(a)}${t < 3
       ? '<br>O texto do vídeo vai ficar difícil de ler: aumente a diferença entre ele e o fundo.' : ''}`;
     q('.ovpreview').style.cssText = ovVars(c);
+    q('.ovpreview').classList.toggle('glass', !!q('#ov-glass')?.checked);
+    q('.ovpreview').classList.toggle('site', !!q('#ov-backdrop')?.checked);
   };
   const set = (color, typing) => { q(`[data-ovcolor="${slot}"]`).value = color; paint(typing); };
   const pick = k => { slot = k; hsv = hexHsv(value(k)); paint(); };
   const fromHsv = () => set(hsvHex(...hsv));
   const fromHex = color => { const h = hexHsv(color); hsv = h[1] ? h : [hsv[0], h[1], h[2]]; set(color); };
   box.querySelectorAll('.cpslot').forEach(b => b.onclick = () => pick(b.dataset.slot));
+  box.querySelectorAll('#ov-glass, #ov-backdrop').forEach(sw => { sw.onchange = () => paint(); });
   const drag = ev => {
     const r = sv.getBoundingClientRect(), k = v => Math.min(1, Math.max(0, v));
     hsv = [hsv[0], k((ev.clientX - r.left) / r.width), 1 - k((ev.clientY - r.top) / r.height)];
@@ -1844,14 +1858,18 @@ function setColors(box, colors) {
   };
   pick(slot);
 }
-const colorsParam = colors => isDefaultColors(colors) ? null : Object.values(ovColors(colors)).join(',');
+const colorsParam = colors => {
+  if (isDefaultColors(colors)) return null;
+  const f = ovFlags(colors);
+  return [...Object.values(ovColors(colors)), ...(f.glass ? ['vidro'] : []), ...(f.backdrop ? ['fundo'] : [])].join(',');
+};
 // na pipeline: muda as cores e deixa o vídeo para reprocessar
 function editColors(r) {
   $('#dlgbody').innerHTML = `<form class="editcard" id="colors-form">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <h2>Cores do overlay</h2>
-    <p class="muted">O fundo dos painéis, o destaque (títulos, contornos e o brilho da capa) e o texto. O vídeo muda
-      quando a pipeline for reprocessada.</p>
+    <h2>Estilo do overlay</h2>
+    <p class="muted">As cores (o fundo dos painéis, o destaque e o texto), o vidro líquido e o fundo de cartas do site. O vídeo
+      muda quando a pipeline for reprocessada.</p>
     <div class="colorsui" id="colors-edit"></div>
     <p class="error" id="colors-error" hidden></p>
     <div class="actions"><button type="button" class="btn ghost" id="colors-reset">Voltar às padrão</button>

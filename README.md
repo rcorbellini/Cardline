@@ -246,6 +246,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      não tinha (ela ainda falta na lista) aparece marcada "Nova na lista: …" na identificação das cartas. A marca é
      editável: no editar da carta, as listas viram chaves (desligue para tirar a marca, ligue outra), e "Voltar às
      automáticas" refaz o que o cardline achou. Uma lista exclusiva fica com a cópia sozinha. Só você vê as marcas.
+   - **Estilo do overlay:** além das três cores (fundo dos painéis, destaque e texto) e das combinações prontas (as de
+     Lorcana, Magic e Pokémon são as do site), há duas chaves: **Vidro líquido** (painéis translúcidos, com o que
+     passa atrás borrado, como o site) e **Fundo de cartas do site** (a capa e o resumo com o fundo do site, nas
+     cores do jogo, no lugar do vídeo desfocado). Na API, `colors` aceita `"fundo,destaque,texto,vidro,fundo"` (as
+     palavras `vidro` e `fundo` depois das cores) e `{"glass": true, "backdrop": "site"}` no `PATCH`.
    - **Evolução das listas no vídeo:** a chave **Evolução das listas no vídeo** (na nova pipeline e na página da
      abertura, desligada por padrão) faz o overlay mostrar, logo depois da etiqueta de cada carta marcada, um cartão
      com cada lista dela: o leque das cartas dela, a barra subindo ("4/10"; "COMPLETA" quando a última carta fecha a lista) e o valor que falta para completar. O ponto de

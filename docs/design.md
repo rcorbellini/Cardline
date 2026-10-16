@@ -571,3 +571,19 @@ mesmo em todos os gráficos:
 - **Regra:** a carta é nova para uma lista quando ela está na lista (a exata na coleção, o nome no deck, no deck ou no
   sideboard) e a coleção de antes da pipeline ainda não tinha as cópias que a lista pede. A lista exclusiva fica com a
   cópia sozinha; as compartilhadas dividem a mesma. Cada carta que conta vale para as seguintes do vídeo.
+
+### Estilo do overlay: cores, vidro líquido e fundo do site (16/10/2026)
+- **Onde:** "Estilo do overlay" (antes "Cores do overlay"), na nova pipeline e na página da abertura. Ao lado do seletor
+  de cores ganha o grupo "Estilo", com duas chaves (cada uma com o seu "i"): **Vidro líquido** e **Fundo de cartas do
+  site**. A prévia mostra o efeito (`.ovpreview.glass` e `.site`). Os dois valem com o vídeo com overlay ligado.
+- **Vidro líquido:** os painéis do vídeo (o do topo, a etiqueta, o cartão das listas, a capa e o resumo) ficam
+  translúcidos, o que passa atrás sai borrado e um pouco mais vivo, com o reflexo em cima e a borda acesa, como o
+  `glass.css` do site. A cor de fundo escolhida tinge o vidro.
+- **Fundo de cartas do site:** a capa e o resumo trocam o vídeo desfocado pelo fundo do site: o fundo escuro com o véu
+  das duas primeiras cores do jogo e as cartas sem desenho nas quatro cores (paradas no vídeo; no site elas flutuam).
+  As cores de cada jogo são as do `glass.css` (`GAME_COLORS`, em `overlay.py`).
+- **Combinações prontas:** Lorcana, Magic e Pokémon são as do site: o fundo escuro do site (`#060914`) com o véu de
+  16% da 1ª cor do jogo, a 2ª cor no destaque e o texto branco (Lorcana azul e rosa, Magic vermelho e laranja,
+  Pokémon azul e amarelo).
+- **Nome:** "Vidro líquido" é o nome que o site já usa (veja o começo deste documento); o dono pediu para ver um nome
+  melhor, então fica uma sugestão aberta: "Vidro" ou "Efeito vidro".

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -85,22 +86,36 @@ DEFAULT_COLORS = {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}  #
 HEX = re.compile(r"#?[0-9A-Fa-f]{6}")
 
 
-def parse_colors(value: dict | str | None) -> dict[str, str] | None:
-    """As cores do overlay: {"panel", "accent", "text"} em #RRGGBB (ou "RRGGBB,RRGGBB,RRGGBB", nessa ordem). None
-    quando são as padrão (ou não vieram); ValueError quando uma não é cor."""
+def parse_colors(value: dict | str | None) -> dict[str, str | bool] | None:
+    """O estilo do overlay: as cores {"panel", "accent", "text"} em #RRGGBB (ou "RRGGBB,RRGGBB,RRGGBB", nessa ordem) e,
+    se ligados, `"glass": true` (o vidro líquido) e `"backdrop": "site"` (o fundo de cartas do site na capa e no resumo;
+    na forma de texto, as palavras "vidro" e "fundo" depois das cores). None quando é tudo o padrão (ou não veio);
+    ValueError quando uma cor não é cor."""
     if not value:
         return None
+    flags: dict[str, str | bool] = {}
     if isinstance(value, str):
         parts = [p.strip() for p in value.split(",")]
-        if len(parts) != len(DEFAULT_COLORS):
+        extra, parts = parts[len(DEFAULT_COLORS):], parts[:len(DEFAULT_COLORS)]
+        if len(parts) != len(DEFAULT_COLORS) or any(e not in ("vidro", "fundo") for e in extra):
             raise ValueError("Informe as três cores do overlay: fundo, destaque e texto.")
         value = dict(zip(DEFAULT_COLORS, parts))
-    out = {}
+        if "vidro" in extra:
+            flags["glass"] = True
+        if "fundo" in extra:
+            flags["backdrop"] = "site"
+    else:
+        if value.get("glass"):
+            flags["glass"] = True
+        if value.get("backdrop") == "site":
+            flags["backdrop"] = "site"
+    out: dict[str, str | bool] = {}
     for key, default in DEFAULT_COLORS.items():
         v = str(value.get(key) or default)
         if not HEX.fullmatch(v):
             raise ValueError(f"Cor inválida no overlay: {v}")
         out[key] = "#" + v.lstrip("#").upper()
+    out.update(flags)
     return None if out == DEFAULT_COLORS else out
 
 
@@ -133,6 +148,8 @@ class Theme:
     accent: tuple[int, int, int] = GOLD[:3]
     text: tuple[int, int, int] = WHITE[:3]
     muted_rgb: tuple[int, int, int] = MUTED[:3]
+    glass: bool = False  # o vidro líquido: painéis translúcidos, borrados, com a borda acesa
+    site_bg: bool = False  # a capa e o resumo com o fundo de cartas do site, no lugar do vídeo desfocado
 
     @classmethod
     def of(cls, colors: dict | str | None) -> Theme:
@@ -140,7 +157,8 @@ class Theme:
         if colors is None:
             return cls()
         panel, accent, text = (rgba(colors[k])[:3] for k in DEFAULT_COLORS)
-        return cls(panel, accent, text, mix(text, panel, 0.3))
+        return cls(panel, accent, text, mix(text, panel, 0.3) if (panel, accent, text) != (PANEL[:3], GOLD[:3], WHITE[:3]) else MUTED[:3],
+                   glass=bool(colors.get("glass")), site_bg=colors.get("backdrop") == "site")
 
     @property
     def light(self) -> bool:
@@ -208,6 +226,34 @@ class Sprite:
         self.w, self.h = int(round(w)), int(round(h))
         self.im = Image.new("RGBA", (self.w * SS, self.h * SS), (0, 0, 0, 0))
         self.d = ImageDraw.Draw(self.im)
+        self.mask: Image.Image | None = None  # o corpo de vidro (o que borra o que passa atrás)
+        self.glass_tint: tuple | None = None
+
+    def body(self, box, r, th, fill, outline=None, width=0):
+        """O corpo de um painel: sólido (o `fill` e o contorno) ou, no vidro líquido, translúcido, com o reflexo em cima
+        e a borda acesa; o que passa atrás dele sai borrado (`blend_scaled`)."""
+        if not th.glass:
+            self.rrect(box, r, fill=fill, outline=outline, width=width)
+            return
+        x0, y0, x1, y1 = box
+        light = th.light
+        self.rrect(box, r, fill=(*fill[:3], 128 if light else 70))
+        w, h = max(1, round((x1 - x0) * SS)), max(1, round((y1 - y0) * SS))
+        shape = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(shape).rounded_rectangle([0, 0, w - 1, h - 1], radius=r * SS, fill=255)
+        sheen = np.linspace(70, 10, h, dtype=np.float32)[:, None] * np.ones((1, w), np.float32)  # mais claro em cima
+        layer = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+        layer.putalpha(Image.fromarray((sheen * np.asarray(shape, np.float32) / 255).astype(np.uint8)))
+        self.im.alpha_composite(layer, (round(x0 * SS), round(y0 * SS)))
+        rim = (255, 255, 255, 150 if light else 105)
+        self.rrect(box, r, outline=rim, width=2)
+        self.rrect([x0 + 3, y0 + 3, x1 - 3, y1 - 3], max(1, r - 3), outline=(255, 255, 255, 40), width=1)
+        if self.mask is None:
+            self.mask = Image.new("L", self.im.size, 0)
+        full = Image.new("L", self.im.size, 0)
+        full.paste(shape, (round(x0 * SS), round(y0 * SS)))
+        self.mask = Image.fromarray(np.maximum(np.asarray(self.mask), np.asarray(full)))
+        self.glass_tint = (*th.panel, light)
 
     def rrect(self, box, r, fill=None, outline=None, width=0):
         args = ([v * SS for v in box],)
@@ -231,7 +277,16 @@ class Sprite:
 
     def done(self, shadow: float = 0) -> Image.Image:
         img = self.im.resize((self.w, self.h), Image.LANCZOS)
-        return with_shadow(img, shadow) if shadow else img
+        if self.mask is None:
+            return with_shadow(img, shadow) if shadow else img
+        mask = self.mask.resize((self.w, self.h), Image.LANCZOS)  # no vidro, a sombra sai do corpo e não do reflexo
+        if shadow:
+            drop = Image.new("RGBA", img.size, (0, 0, 0, 255))
+            drop.putalpha(mask.filter(ImageFilter.GaussianBlur(shadow)).point(lambda v: int(v * 0.4)))
+            drop.alpha_composite(img)
+            img = drop
+        img.glass = (mask, self.glass_tint)
+        return img
 
 
 def with_shadow(img: Image.Image, blur: float) -> Image.Image:
@@ -269,10 +324,40 @@ def blend(dst: np.ndarray, sprite: np.ndarray, x: int, y: int, opacity: float = 
     region[:] = (s[..., :3] * a + region * (1.0 - a)).astype(np.uint8)
 
 
+def frost(dst: np.ndarray, mask: Image.Image, x: int, y: int, opacity: float, tint: tuple) -> None:
+    """O vidro: o que está atrás do painel (a área `mask`, em (x, y)) fica borrado, mais vivo e levemente tingido."""
+    if opacity <= 0:
+        return
+    H, W = dst.shape[:2]
+    m = np.asarray(mask, np.float32) / 255
+    h, w = m.shape
+    x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + w, W), min(y + h, H)
+    if x0 >= x1 or y0 >= y1:
+        return
+    region = dst[y0:y1, x0:x1]
+    small = cv2.resize(region, (max(1, (x1 - x0) // 4), max(1, (y1 - y0) // 4)), interpolation=cv2.INTER_AREA)
+    sigma = max(2.0, min(w, h) * 0.05 / 4 * 2.2)
+    blur = cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma), (x1 - x0, y1 - y0), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+    gray = blur.mean(axis=2, keepdims=True)
+    blur = gray + (blur - gray) * 1.35  # vidro vivo: as cores de trás mais saturadas
+    *rgb, light = tint
+    base = np.array([255.0, 255.0, 255.0] if light else rgb, np.float32)
+    blur = blur * (0.78 if not light else 0.9) * 0.72 + base * (0.28 if not light else 0.3) + (6 if light else 0)
+    a = m[y0 - y:y1 - y, x0 - x:x1 - x, None] * min(1.0, opacity)
+    region[:] = np.clip(blur * a + region * (1.0 - a), 0, 255).astype(np.uint8)
+
+
 def blend_scaled(dst: np.ndarray, img: Image.Image, cx: float, cy: float, scale: float, opacity: float) -> None:
-    """Mescla um sprite centrado em (cx, cy) com escala (para pop-in/pulso)."""
+    """Mescla um sprite centrado em (cx, cy) com escala (para pop-in/pulso). Um sprite de vidro borra antes o que há
+    atrás dele."""
+    glass = getattr(img, "glass", None)
     if abs(scale - 1) > 1e-3:
-        img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.BILINEAR)
+        size = (max(1, round(img.width * scale)), max(1, round(img.height * scale)))
+        img = img.resize(size, Image.BILINEAR)
+        if glass:
+            glass = (glass[0].resize(size, Image.BILINEAR), glass[1])
+    if glass:
+        frost(dst, glass[0], round(cx - img.width / 2), round(cy - img.height / 2), opacity, glass[1])
     blend(dst, np.asarray(img), round(cx - img.width / 2), round(cy - img.height / 2), opacity)
 
 
@@ -388,7 +473,7 @@ class Overlay:
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
         th = self.theme
-        s.rrect([ox, oy, ox + w, oy + h], 28 * u, fill=th.bg())
+        s.body([ox, oy, ox + w, oy + h], 28 * u, th, th.bg())
         s.rrect([ox, oy, ox + 12 * u, oy + h], 6 * u, fill=accent)
         x = ox + pad + 14 * u
         y = oy + 22 * u
@@ -462,7 +547,7 @@ class Overlay:
         shadow = 18 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
-        s.rrect([ox, oy, ox + w, oy + h], 30 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
+        s.body([ox, oy, ox + w, oy + h], 30 * u, th, th.bg(), outline=th.gold(120), width=2 * u)
         y = oy + pad
         for x in shown:
             fan = self._fan(x.get("cover") or [], 142 * u)
@@ -543,7 +628,7 @@ class Overlay:
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
         th = self.theme
-        s.rrect([ox, oy, ox + w, oy + h], 32 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
+        s.body([ox, oy, ox + w, oy + h], 32 * u, th, th.bg(), outline=th.gold(120), width=2 * u)
         if icon:
             s.paste(icon, (ox + 20 * u, oy + (h - icon.height) / 2))
         x0 = ox + 30 * u + lead
@@ -693,7 +778,7 @@ class Overlay:
         h = 2 * pad + sum(sz for _, _, sz, _ in fitted) + gap * (len(fitted) - 1)
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
-        s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=th.deep(236), outline=th.gold(150), width=2 * u)
+        s.body([shadow, shadow, shadow + w, shadow + h], 36 * u, th, th.deep(236), outline=th.gold(150), width=2 * u)
         y = shadow + pad
         for text, weight, size, color in fitted:
             s.text((shadow + w / 2, y + size / 2), text, weight, size, color, anchor="mm")
@@ -722,7 +807,7 @@ class Overlay:
         w = m.textlen(price, "ExtraBold", size) + 2 * pad + (foil_w + pad * 0.5 if foil_w else 0)
         shadow = 12 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
-        s.rrect([shadow, shadow, shadow + w, shadow + h], h / 2, fill=th.bg(235), outline=th.gold(150), width=2 * u)
+        s.body([shadow, shadow, shadow + w, shadow + h], h / 2, th, th.bg(235), outline=th.gold(150), width=2 * u)
         x = shadow + pad
         if foil_w:
             s.paste(rainbow(round(foil_w), round(h * 0.52), h * 0.26), (x, shadow + h * 0.24))
@@ -883,7 +968,7 @@ class Overlay:
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
         th = self.theme
-        s.rrect([ox, oy, ox + w, oy + h], 36 * u, fill=th.deep(242), outline=th.gold(150), width=2 * u)
+        s.body([ox, oy, ox + w, oy + h], 36 * u, th, th.deep(242), outline=th.gold(150), width=2 * u)
         title = "RESUMO DO BOOSTER" if self.n_packs == 1 else f"RESUMO · {self.n_packs} BOOSTERS"
         s.text((ox + w / 2, oy + 46 * u), title, "SemiBold", 28 * u, th.gold(), anchor="mm")
         total = sum(c.get("price_usd") or 0 for c in self.cards)
@@ -960,7 +1045,7 @@ class SealedOverlay(Overlay):
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
         th = self.theme
-        s.rrect([ox, oy, ox + w, oy + h], 32 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
+        s.body([ox, oy, ox + w, oy + h], 32 * u, th, th.bg(), outline=th.gold(120), width=2 * u)
         if icon:
             s.paste(icon, (ox + 20 * u, oy + (h - icon.height) / 2))
         x0 = ox + 30 * u + lead
@@ -1012,7 +1097,7 @@ class SealedOverlay(Overlay):
         h = 2 * pad + sum(sz for _, _, sz, _ in lines) + gap * (len(lines) - 1)
         shadow = 24 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
-        s.rrect([shadow, shadow, shadow + w, shadow + h], 36 * u, fill=th.deep(236), outline=th.gold(150), width=2 * u)
+        s.body([shadow, shadow, shadow + w, shadow + h], 36 * u, th, th.deep(236), outline=th.gold(150), width=2 * u)
         y = shadow + pad
         for text, weight, size, color in lines:
             s.text((shadow + w / 2, y + size / 2), text, weight, size, color, anchor="mm")
@@ -1041,7 +1126,7 @@ class SealedOverlay(Overlay):
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
         th = self.theme
-        s.rrect([ox, oy, ox + w, oy + h], 36 * u, fill=th.deep(242), outline=th.gold(150), width=2 * u)
+        s.body([ox, oy, ox + w, oy + h], 36 * u, th, th.deep(242), outline=th.gold(150), width=2 * u)
         s.text((ox + w / 2, oy + 46 * u), "RESUMO DOS LACRADOS", "SemiBold", 28 * u, th.gold(), anchor="mm")
         total = sum(c.get("price_usd") or 0 for c in self.cards)
         s.text((ox + w / 2, oy + 112 * u), self.money.fmt(total), "ExtraBold", 80 * u, th.white, anchor="mm")
@@ -1074,6 +1159,66 @@ class SealedOverlay(Overlay):
         if extra:
             s.text((ox + w / 2, y + 25 * u), f"+ {extra} sets", "Medium", 24 * u, th.muted, anchor="mm")
         return s.done(shadow=16 * u)
+
+
+# o fundo do site (web/glass.css): o véu das duas primeiras cores do jogo e as cartas sem desenho nas quatro cores, que
+# flutuam no site e aqui ficam paradas. Por carta: largura (% do lado menor), cores, desfoque, opacidade, posição
+# (esquerda ou direita, topo ou base, em % da largura/altura ou do lado menor) e giro
+GAME_COLORS = {
+    "lorcana": ("#3B6CF6", "#E14BD8", "#8B5CF6", "#38BDF8"),
+    "magic": ("#E8452C", "#F59E0B", "#C0265F", "#FB7185"),
+    "pokemon": ("#2B6FF0", "#FFCC00", "#22B8CF", "#F97316"),
+}
+SITE_CARDS = [  # (w, cor, cor2, blur, opacidade, (x, y) do centro em fração do quadro, giro em graus, aperto 3D)
+    (30, 0, 2, 3, .8, (0.07, 0.24), -14, .92), (17, 1, 0, 0, 1, (0.86, 0.12), 12, .94), (11, 3, 2, 1.5, .7, (0.48, 0.38), -6, .96),
+    (34, 2, 1, 4, .75, (0.93, 0.62), 18, .9), (16, 1, 3, 0, 1, (0.17, 0.74), 8, .93), (22, 0, 1, 0, 1, (0.62, 0.86), -18, .95),
+    (10, 2, 0, 2, .6, (0.72, 0.20), 24, .97), (26, 3, 0, 2, 1, (0.06, 0.96), -24, .92),
+]
+
+
+def site_backdrop(size: tuple[int, int], game: str | None, theme: Theme) -> np.ndarray:
+    """O fundo do site como quadro do vídeo (RGB, float32): o fundo escuro (ou o claro, num painel claro), o véu das cores
+    do jogo e as cartas sem desenho flutuando, no lugar do vídeo desfocado da capa e do resumo."""
+    W, H = size
+    vmin = min(W, H) / 100
+    colors = [rgba(c)[:3] for c in GAME_COLORS.get(game or "lorcana", GAME_COLORS["lorcana"])]
+    light = theme.light
+    base = np.array((231, 234, 243) if light else (6, 9, 20), np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    canvas = np.empty((H, W, 3), np.float32)
+    canvas[:] = base
+    for (cx, cy, rad), color, alpha in (((0.1, 0.0, 0.6), colors[0], 0.16), ((1.0, 1.0, 0.6), colors[1], 0.13)):
+        d = np.sqrt(((xx - cx * W) / (rad * 100 * vmin)) ** 2 + ((yy - cy * H) / (rad * 85 * vmin)) ** 2)
+        k = np.clip(1 - d, 0, 1)[..., None] * alpha * (1.8 if light else 1.0)
+        canvas = canvas * (1 - k) + np.array(color, np.float32) * k
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    for w_vmin, c1, c2, blur, opacity, (fx, fy), angle, squash in SITE_CARDS:
+        cw = w_vmin * vmin * squash
+        ch = w_vmin * vmin * 88 / 63
+        s = 2
+        card = Image.new("RGBA", (round(cw * s), round(ch * s)), (0, 0, 0, 0))
+        a, b = np.array(colors[c1], np.float32), np.array(colors[c2], np.float32)
+        t = np.linspace(0, 1, card.height, dtype=np.float32)[:, None, None] * np.ones((1, card.width, 1), np.float32)
+        grad = a * (1 - t) + (a * 0.55 + b * 0.45) * t
+        diag = np.clip(1 - (np.add.outer(np.arange(card.height), np.arange(card.width)) / (card.width + card.height)) / 0.38, 0, 1)[..., None]
+        rgb = grad * (1 - 0.55 * diag * 0.55) + 255 * 0.55 * diag * 0.55
+        shape = Image.new("L", card.size, 0)
+        ImageDraw.Draw(shape).rounded_rectangle([0, 0, card.width - 1, card.height - 1], radius=0.055 * card.width, fill=255)
+        card = Image.fromarray(np.dstack([rgb.clip(0, 255).astype(np.uint8), np.asarray(shape)]), "RGBA")
+        d = ImageDraw.Draw(card)
+        d.rounded_rectangle([0.06 * card.width, 0.06 * card.height, 0.94 * card.width, 0.94 * card.height],
+                            radius=0.035 * card.width, outline=(255, 255, 255, 115), width=max(1, round(1.5 * s)))
+        m = card.width * 0.13
+        cxm, cym = card.width / 2, card.height / 2
+        d.polygon([(cxm, cym - m), (cxm + m, cym), (cxm, cym + m), (cxm - m, cym)], outline=(255, 255, 255, 115))
+        card = card.resize((round(cw), round(ch)), Image.LANCZOS).rotate(-angle, Image.BICUBIC, expand=True)
+        if blur:
+            card = card.filter(ImageFilter.GaussianBlur(blur * vmin / 6))
+        card.putalpha(card.getchannel("A").point(lambda v, o=opacity * (0.7 if light else 0.85): int(v * o)))
+        layer.alpha_composite(card, (round(fx * W - card.width / 2), round(fy * H - card.height / 2)))
+    a = np.asarray(layer, np.float32)
+    k = a[..., 3:4] / 255
+    return canvas * (1 - k) + a[..., :3] * k
 
 
 def chase_cards(settings: Settings, con, codes: list[str], n: int = 3) -> list[dict]:
@@ -1158,6 +1303,7 @@ def render(
     corner = settings.logo_corner if settings.logo_corner in CORNERS else CORNERS[0]
     paid_as = (paid, paid_currency or "BRL") if paid else None
     theme = Theme.of(colors)
+    backdrop = site_backdrop(size, scan.get("game"), theme) if theme.site_bg else None
     if sealed:
         ov = SealedOverlay(scan, money, size, paid_usd, icons, names, paid_as, intro, logo, corner, settings.logo_opacity,
                            theme)
@@ -1176,6 +1322,8 @@ def render(
     if n_intro:  # capa: o primeiro frame parado, com o booster e o valor pago
         sharp = first.astype(np.float32)
         dim = np.asarray(Image.fromarray(first).filter(ImageFilter.GaussianBlur(10 * ov.u))).astype(np.float32) * 0.5
+        if theme.site_bg:  # o fundo do site no lugar do vídeo desfocado
+            dim = backdrop
         poster_at = min(n_intro - 1, round((ov.intro_in + (0.9 if ov.chase else 0.5)) * FPS))  # as cartas já entraram
         for j in range(n_intro):
             canvas = ov.intro_frame(sharp, dim, j / FPS)
@@ -1211,6 +1359,8 @@ def render(
     last = canvas.astype(np.float32)
     bg = Image.fromarray(frame).filter(ImageFilter.GaussianBlur(14 * ov.u))
     bg = (np.asarray(bg).astype(np.float32) * 0.45).astype(np.uint8)
+    if theme.site_bg:
+        bg = backdrop.astype(np.uint8)
     ov.stamp(bg)  # o logo fica igual durante a transição (os dois lados já têm ele)
     bg = bg.astype(np.float32)
     panel = ov.summary()

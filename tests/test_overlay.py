@@ -263,3 +263,33 @@ def test_render_with_the_list_progress_holds_the_end_until_the_card_fades(tmp_pa
     render(settings, scan, listed, Money("BRL", 5.0), lambda *a: None, list_events=events)
     # o cartão da última carta marcada (1,2 s + 3,4 s de tela) ainda cabe: o vídeo é mais longo que o normal
     assert timing(listed)["summary"] > timing(plain)["summary"] + 2.0
+
+
+def test_the_style_adds_the_glass_and_the_site_backdrop_to_the_colors():
+    from cardline.overlay import Theme, parse_colors
+    assert parse_colors("0C1126,F2C14E,FFFFFF") is None  # tudo o padrão
+    both = parse_colors("060914,E14BD8,FFFFFF,vidro,fundo")
+    assert both == {"panel": "#060914", "accent": "#E14BD8", "text": "#FFFFFF", "glass": True, "backdrop": "site"}
+    only_glass = parse_colors({"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF", "glass": True})
+    assert only_glass is not None and Theme.of(only_glass).glass and not Theme.of(only_glass).site_bg
+    assert Theme.of(both).site_bg and parse_colors({"panel": "#0C1126", "glass": False}) is None
+    with pytest.raises(ValueError):
+        parse_colors("060914,E14BD8,FFFFFF,neon")
+
+
+def test_the_glass_blurs_what_is_behind_the_panels_and_solid_keeps_it_untouched():
+    from cardline.overlay import Theme, parse_colors, site_backdrop
+    scan = {"cards": [card(1.0, "Mickey")]}
+    stripes = np.zeros((640, 360, 3), np.uint8)
+    stripes[:, ::2] = 255  # listras finas: o vidro as borra, o painel sólido as cobre
+    glass = Overlay(scan, Money("USD", 1.0), (360, 640), 12, theme=Theme.of(parse_colors({"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF", "glass": True})))
+    solid = Overlay(scan, Money("USD", 1.0), (360, 640), 12)
+    a, b = stripes.copy(), stripes.copy()
+    glass.draw(a, 2.0)
+    solid.draw(b, 2.0)
+    hud = (slice(26, 31), slice(140, 200))  # dentro do painel do topo, entre o texto da esquerda e o total
+    assert a[hud].std() < stripes[hud].std() * 0.5  # borrado: as listras quase somem
+    assert not (a == b).all()
+    # o fundo do site é um quadro inteiro, nas cores do jogo
+    bd = site_backdrop((360, 640), "magic", Theme.of(parse_colors("060914,F59E0B,FFFFFF,fundo")))
+    assert bd.shape == (640, 360, 3) and bd.max() > 150 and bd.min() >= 0
