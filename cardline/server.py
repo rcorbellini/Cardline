@@ -396,6 +396,8 @@ class UnsureChoice(BaseModel):
 class CardPatch(BaseModel):
     foil: bool | None = None
     card: str | None = None  # trocar pela carta certa (id do catálogo)
+    lists: list[int] | None = None  # na abertura: as listas em que a carta é marcada como nova ([] tira a marcação)
+    lists_auto: bool = False  # volta as listas que o cardline achou
 
 
 class RunPatch(BaseModel):
@@ -861,8 +863,13 @@ def create_app(settings: Settings) -> FastAPI:
         if detail:
             gone = {r["scan_uid"]: r["reason"] for r in c.execute(  # as que saíram da coleção (removidas ou trocadas)
                 "SELECT scan_uid, reason FROM collection_out WHERE run_id = ?", (run["id"],))}
+            marks = (lists_mod.run_marks(c, run["user_id"], run["game"], run["id"], cards)  # só o dono vê as suas listas
+                     if run["kind"] == "abertura" and run["user_id"] == viewer().user.id
+                     and not json.loads(run["options"]).get("partner_video") else [[] for _ in cards])
             out["cards"] = [
                 {
+                    "lists": x["lists"] if x.get("lists_edited") else marks[n - 1], "lists_auto": marks[n - 1],
+                    "lists_edited": bool(x.get("lists_edited")),
                     "n": n, "uid": card_uid(x), "card": x["card_id"], "foil": x["foil"], "foil_reason": x.get("foil_reason"),
                     "lang": x.get("lang"),
                     "pack": x["pack"], "slot": x["slot"], "t": x["t"], "price_open": x.get("price_usd"),
@@ -1719,7 +1726,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/runs/{run_id}/cards/{uid}")
     def edit_card(run_id: int, uid: str, body: CardPatch):
         """Edita uma carta identificada: troca por outra e/ou muda o acabamento; vale ao reprocessar."""
-        if body.foil is None and not body.card:
+        if body.foil is None and not body.card and body.lists is None and not body.lists_auto:
             raise HTTPException(400, "Nada para editar.")
         with edit_lock:
             try:
@@ -1727,6 +1734,15 @@ def create_app(settings: Settings) -> FastAPI:
                 changed = swap_card(settings, folder, uid, body.card) if body.card else False
                 if body.foil is not None:
                     changed = set_card_foil(settings, folder, uid, body.foil) or changed
+                sent = body.model_fields_set
+                if ("lists" in sent and body.lists is not None) or body.lists_auto:
+                    run = run_row(run_id, write=True)
+                    if body.lists:
+                        for list_id in body.lists:  # só as listas do dono, do jogo da pipeline
+                            if lists_mod.get(con(), me(), list_id)["game"] != run["game"]:
+                                raise ValueError("A lista tem de ser do mesmo jogo da pipeline.")
+                    if col_mod.set_card_lists(folder, uid, None if body.lists_auto else body.lists):
+                        pipeline.mark_stale(settings, run_id, "overlay")
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             except ValueError as e:

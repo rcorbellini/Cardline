@@ -549,17 +549,19 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
     return len(gone)
 
 
-def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None = None) -> Plan:
+def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None = None, exclude_run: int | None = None) -> Plan:
     """Quais cópias completam cada lista da conta. As exclusivas vêm primeiro, na ordem das listas, e cada cópia que
     uma delas pega é só dela. Depois as compartilhadas dividem o que sobrou: a mesma cópia serve a todas. Cada carta
     da lista pega as cópias dela (a carta exata na coleção, o nome no deck) nesta ordem: as não liberadas, as que já
-    contam noutra lista compartilhada e as mais antigas. As liberadas contam no progresso, mas não ficam reservadas."""
+    contam noutra lista compartilhada e as mais antigas. As liberadas contam no progresso, mas não ficam reservadas.
+    Com `exclude_run`, a coleção é a de antes daquela pipeline (sem as cópias dela)."""
     lists = of(con, user_id) if lists is None else lists
     out = Plan()
     if not lists:
         return out
     copies = con.execute("SELECT c.id, c.card_id, c.foil, c.tradable, k.game, k.name, k.version FROM collection c"
-                         " JOIN cards k ON k.id = c.card_id WHERE c.user_id = ? ORDER BY c.id", (user_id,)).fetchall()
+                         " JOIN cards k ON k.id = c.card_id WHERE c.user_id = ? AND (c.run_id IS NULL OR c.run_id IS NOT ?)"
+                         " ORDER BY c.id", (user_id, exclude_run)).fetchall()
     by_card, by_name = defaultdict(list), defaultdict(list)
     for c in copies:
         by_card[c["card_id"]].append(c)
@@ -709,6 +711,46 @@ def offers(con: sqlite3.Connection, lst: sqlite3.Row, people: list[int]) -> list
             out.append({"user": uid, "items": items, "n": sum(x["n"] for x in items),
                         "usd": sum((x["price"] or 0) * x["n"] for x in items)})
     return sorted(out, key=lambda x: (-x["n"], -x["usd"]))
+
+
+def run_marks(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[int]]:
+    """Para cada carta de uma abertura (na ordem do vídeo), as listas do dono em que ela é nova: faz parte da lista e a
+    coleção de antes da pipeline ainda não tinha as cópias que a lista pede. A carta que entra numa lista exclusiva é só
+    dela; as compartilhadas dividem a mesma cópia. Cada carta que conta já vale para as seguintes (duas iguais, num deck
+    de uma só, marcam a primeira)."""
+    ls = of(con, user_id, game)
+    if not ls or not cards:
+        return [[] for _ in cards]
+    base = plan(con, user_id, ls, exclude_run=run_id)
+    order = sorted(ls, key=lambda lst: (not lst["exclusive"], lst["position"] or lst["id"], lst["id"]))
+    rows = _cards(con, [c["card_id"] for c in cards])
+    state = []  # por lista: as duas listas (deck e sideboard) com o que cada carta pede e o que a coleção já tinha
+    for lst in order:
+        boards = []
+        for side in ([False, True] if has_side(lst) else [False]):
+            want = members(con, lst, side)
+            have = dict((base.have_side if side else base.have).get(lst["id"], {}))
+            keys = {}
+            if lst["kind"] == "deck":
+                keys = {_key(r): cid for cid, r in _cards(con, want).items()}
+            boards.append((want, have, keys))
+        state.append((lst, boards))
+    out = []
+    for c in cards:
+        row, hit = rows.get(c["card_id"]), []
+        for lst, boards in state:
+            if row is None or (lst["foil_only"] and not c.get("foil")):
+                continue
+            for want, have, keys in boards:
+                mid = keys.get(_key(row)) if lst["kind"] == "deck" else (c["card_id"] if c["card_id"] in want else None)
+                if mid is not None and have.get(mid, 0) < want[mid]:
+                    have[mid] = have.get(mid, 0) + 1
+                    hit.append(lst["id"])
+                    break
+            if hit and hit[-1] == lst["id"] and lst["exclusive"]:
+                break  # a cópia ficou com a lista exclusiva
+        out.append(hit)
+    return out
 
 
 def check_run_lists(con: sqlite3.Connection, user_id: int, game: str, ids) -> list[int]:

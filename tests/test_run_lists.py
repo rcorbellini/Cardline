@@ -97,3 +97,72 @@ def test_an_exclusive_list_stays_alone_and_only_the_cadastro_has_lists(settings,
     with pytest.raises(ValueError, match="Só o cadastro"):
         new_run(settings, boss, [col], kind="abertura")
     assert new_run(settings, boss, [deck])  # sozinha, vale
+
+
+def test_a_card_is_marked_new_for_the_lists_that_still_need_it(settings, world):
+    con, boss = world
+    from cardline import collection
+    col = lists.create(con, boss.id, "lorcana", "Coleção", "colecao")
+    deck = lists.create(con, boss.id, "lorcana", "Deck", "deck", exclusive=False)
+    for cid in ("a", "b"):
+        lists.set_card(con, boss.id, col, cid, 1)
+    lists.set_card(con, boss.id, deck, "a", 1)  # o deck pede 1 Mickey (qualquer impressão) e 1 Elsa
+    lists.set_card(con, boss.id, deck, "b", 2)
+    collection.add_copies(con, boss.id, "b", False, None, 1)  # a Elsa: já tem uma, falta a segunda no deck
+    run_id = new_run(settings, boss, None, kind="abertura")
+    cards = [card(1, "a2"), card(2, "a"), card(3, "b"), card(4, "b"), card(5, "c")]
+    marks = lists.run_marks(con, boss.id, "lorcana", run_id, cards)
+    assert marks[0] == [deck]       # o Mickey (outra impressão) completa o deck, mas a coleção quer o a exato
+    assert marks[1] == [col]        # o deck de 1 Mickey já foi completo pela carta anterior; a coleção quer este
+    assert marks[2] == [deck]       # a Elsa: a coleção já tinha (ela já está lá), o deck ainda pede a segunda
+    assert marks[3] == []           # a terceira Elsa não ajuda ninguém
+    assert marks[4] == []           # o Stitch não está em nenhuma lista
+    # com as cópias da própria pipeline na coleção, a marca é a mesma (a coleção de antes não as conta)
+    collection.add_copies(con, boss.id, "a", False, None, 1)
+    with con:
+        con.execute("UPDATE collection SET run_id = ? WHERE card_id = 'a'", (run_id,))
+    assert lists.run_marks(con, boss.id, "lorcana", run_id, cards) == marks
+
+
+def test_an_exclusive_list_takes_the_new_card_alone(settings, world):
+    con, boss = world
+    deck = lists.create(con, boss.id, "lorcana", "Deck", "deck")  # exclusivo
+    col = lists.create(con, boss.id, "lorcana", "Coleção", "colecao")
+    lists.set_card(con, boss.id, deck, "b", 1)
+    lists.set_card(con, boss.id, col, "b", 1)
+    run_id = new_run(settings, boss, None, kind="abertura")
+    assert lists.run_marks(con, boss.id, "lorcana", run_id, [card(1, "b"), card(2, "b")]) == [[deck], [col]]
+
+
+def test_the_marks_are_edited_per_card_and_come_back_to_automatic(settings, world, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from cardline.server import create_app
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    con, boss = world
+    col = lists.create(con, boss.id, "lorcana", "Coleção", "colecao")
+    other = lists.create(con, boss.id, "lorcana", "Outra", "colecao")
+    lists.set_card(con, boss.id, col, "a", 1)
+    run_id = new_run(settings, boss, None, kind="abertura")
+    save_scan(run_folder(settings, run_id), {"duration": 30.0, "sets": ["1"], "scanned_at": "2026-10-06T12:00:00-03:00",
+                                             "cards": [card(1, "a"), card(2, "b")]})
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        cards = lambda: client.get(f"/api/runs/{run_id}").json()["cards"]  # noqa: E731
+        assert [(x["lists"], x["lists_auto"], x["lists_edited"]) for x in cards()] == [([col], [col], False), ([], [], False)]
+        # tirar a marca e pôr em outra lista: vale para o vídeo e deixa o overlay desatualizado
+        assert client.patch(f"/api/runs/{run_id}/cards/01", json={"lists": []}).status_code == 200
+        assert client.patch(f"/api/runs/{run_id}/cards/02", json={"lists": [other]}).status_code == 200
+        got = cards()
+        assert (got[0]["lists"], got[0]["lists_auto"], got[0]["lists_edited"]) == ([], [col], True) and got[1]["lists"] == [other]
+        assert con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'overlay'", (run_id,)).fetchone()[0] == "stale"
+        assert client.patch(f"/api/runs/{run_id}/cards/01", json={"lists_auto": True}).status_code == 200
+        assert cards()[0]["lists"] == [col]
+        # de outro jogo ou que não é sua: não vale
+        mtg = lists.create(con, boss.id, "magic", "Magic", "colecao")
+        assert client.patch(f"/api/runs/{run_id}/cards/01", json={"lists": [mtg]}).status_code == 400
+        assert client.patch(f"/api/runs/{run_id}/cards/01", json={"lists": [9999]}).status_code == 404

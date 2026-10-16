@@ -548,3 +548,13 @@ mesmo em todos os gráficos:
 - **Na página da pipeline**, uma seção "Listas" (como a dos sets) com o nome de cada lista (link), o ✕ para tirar e
   o seletor "+ Adicionar lista". Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
 - **Sem pesquisa da Apple:** é o molde dos sets do cadastro (`.newsets` + chip), aplicado às listas.
+
+### Abertura: a marca de lista nas cartas (16/10/2026)
+- **Na linha da carta** (página da pipeline, só para o dono), um selo neutro "Nova na lista: A, B" (`.listmark`), que
+  quebra de linha quando é longo. Sem a marca: nada. Se a pessoa tirou a marca de uma carta que o cardline tinha
+  achado, "· sem marca de lista" em cinza.
+- **No editar da carta**, uma seção "Listas" (com o "i") com uma chave por lista do jogo, como o "Foil", e "Voltar às
+  automáticas" quando a marca foi editada. Trocar a carta descarta a edição (a marca vira a da carta nova).
+- **Regra:** a carta é nova para uma lista quando ela está na lista (a exata na coleção, o nome no deck, no deck ou no
+  sideboard) e a coleção de antes da pipeline ainda não tinha as cópias que a lista pede. A lista exclusiva fica com a
+  cópia sozinha; as compartilhadas dividem a mesma. Cada carta que conta vale para as seguintes do vídeo.

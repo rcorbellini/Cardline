@@ -1009,6 +1009,10 @@ function renderRun() {
     const check = x.check?.status === 'divergente'
       ? `<span class="warn" title="${esc(x.check.model)} leu: ${esc(x.check.name)} · ${esc(x.check.number)}">⚠ conferir</span>` : '';
     const name = `#${x.n}, ${esc(cardName(c, x.lang))}`;
+    const listNames = ids => (ids || []).map(id => S.lists?.lists.find(l => l.id === id)?.name).filter(Boolean);
+    const marked = listNames(x.lists), removedMark = x.lists_edited && !marked.length && listNames(x.lists_auto).length;
+    const listmark = marked.length ? `<span class="listmark" title="Carta nova nesta lista: aparece no vídeo se a opção das listas estiver ligada">Nova na lista: ${marked.map(esc).join(', ')}</span>`
+      : removedMark ? '<span class="muted" title="Você tirou a marcação de lista desta carta">· sem marca de lista</span>' : '';
     return `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}">
       ${editable ? `<div class="swipe-act left"><button data-action="edit-card" data-uid="${esc(x.uid)}" aria-label="Editar a carta ${name}">${PENCIL}<span>Editar</span></button></div>
       <div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
@@ -1021,6 +1025,7 @@ function renderRun() {
           <span class="price num" style="color:var(--text)">${money(x.price_now ?? x.price_open)}</span>${x.manual ? '<span>· corrigida</span>' : ''}${check}
           ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
           ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
+        ${listmark ? `<div class="line listline">${listmark}</div>` : ''}
         <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null ? x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's' : '—'}`}</div>
       </div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
@@ -1607,6 +1612,8 @@ function editCard(uid) {
   if (!x) return;
   const g = G(r.game), fl = g.foil_label, from = r.photo ? 'da foto' : 'do vídeo';
   let card = { ...r.card_info[x.card], id: x.card }, options = null, foil = x.foil;
+  const gameLists = r.kind === 'abertura' ? (S.lists?.lists || []).filter(l => l.game === r.game) : [];
+  let lists = [...(x.lists || [])];
   const optionItem = (c, i) => `<li><button type="button" data-opt="${i}">${img(c)}
     <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
       <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
@@ -1629,6 +1636,8 @@ function editCard(uid) {
           <ul class="pickcards" id="edit-options">${optionsHtml()}</ul>
           <div id="edit-search"></div></details>
         <div class="kv formrows">${formSwitch('edit-foil', esc(fl), foil || fixed, fixed)}</div>
+        ${gameLists.length && !swapped ? `<section><div class="kvhead"><b>Listas${infoBtn('As listas em que esta carta é nova para você. No vídeo, com a opção das listas ligada, a carta aparece com a evolução de cada lista marcada. Desmarque para tirar a marca.')}</b>${x.lists_edited ? '<button type="button" class="linkbtn" id="edit-lists-auto">Voltar às automáticas</button>' : ''}</div>
+          <div class="kv formrows">${gameLists.map(l => formSwitch(`edit-list-${l.id}`, esc(l.name), lists.includes(l.id))).join('')}</div></section>` : ''}
         <p class="muted">${fixed ? `${esc(rar(card.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
           : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}.`
           : `Um booster tem uma ${esc(fl.toLowerCase())}: marcar esta carta tira a marcação automática de outra do mesmo booster.`}
@@ -1637,6 +1646,13 @@ function editCard(uid) {
         <p class="error" id="edit-error" hidden></p>
       </form>`;
     $('#edit-foil').onchange = ev => { foil = ev.target.checked; };
+    document.querySelectorAll('#edit-form [id^="edit-list-"]:not(#edit-lists-auto)').forEach(sw => {
+      sw.onchange = () => { const id = +sw.id.slice(10); lists = sw.checked ? [...lists, id] : lists.filter(i => i !== id); };
+    });
+    if ($('#edit-lists-auto')) $('#edit-lists-auto').onclick = async () => {
+      try { await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ lists_auto: true }, 'PATCH')); $('#dlg').close(); closeSwipe(); await refresh(); }
+      catch (e) { $('#edit-error').textContent = e.message; $('#edit-error').hidden = false; }
+    };
     if ($('#edit-undo')) $('#edit-undo').onclick = () => { card = { ...r.card_info[x.card], id: x.card }; render(); };
     $('#edit-options').onclick = ev => {
       const b = ev.target.closest('[data-opt]');
@@ -1650,7 +1666,8 @@ function editCard(uid) {
       ev.preventDefault();
       $('#edit-save').disabled = true;
       try {
-        await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ foil: $('#edit-foil').checked, ...(card.id !== x.card ? { card: card.id } : {}) }, 'PATCH'));
+        await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ foil: $('#edit-foil').checked, ...(card.id !== x.card ? { card: card.id } : {}),
+          ...(gameLists.length && card.id === x.card && [...lists].sort().join() !== [...(x.lists || [])].sort().join() ? { lists } : {}) }, 'PATCH'));
         $('#dlg').close();
         closeSwipe();
         await refresh();

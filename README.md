@@ -242,6 +242,10 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
 1. Clique em **+ Nova pipeline** e escolha o tipo:
    - **Abertura de booster**: identifica, precifica e registra as cartas abertas, compara com o valor pago e
      gera o vídeo com overlay.
+   - **Listas na abertura:** cada carta que faz parte de uma das suas listas (do jogo) e que a sua coleção ainda
+     não tinha (ela ainda falta na lista) aparece marcada "Nova na lista: …" na identificação das cartas. A marca é
+     editável: no editar da carta, as listas viram chaves (desligue para tirar a marca, ligue outra), e "Voltar às
+     automáticas" refaz o que o cardline achou. Uma lista exclusiva fica com a cópia sozinha. Só você vê as marcas.
    - **Cadastro de coleção**: para cartas que você já tem. Identifica, precifica e registra na coleção, sem
      valor pago e sem vídeo. Como não há booster, a foil não é deduzida: marque as foils pela edição. Vale
      mostrar uma carta por vez ou folhear um fichário: cada carta à vista na página conta (até 9 por página), e

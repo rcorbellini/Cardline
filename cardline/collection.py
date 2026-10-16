@@ -239,6 +239,23 @@ def set_card_foil(settings: Settings, run_dir: Path, uid: str, foil: bool) -> bo
     return changed
 
 
+def set_card_lists(run_dir: Path, uid: str, ids: list[int] | None) -> bool:
+    """As listas em que a abertura marca a carta como nova (vale no vídeo): as que a pessoa escolheu ([] tira a marcação)
+    ou, com None, as automáticas. Devolve se mudou."""
+    scan = load_scan(run_dir)
+    c = next((c for c in scan["cards"] if card_uid(c) == uid), None)
+    if c is None:
+        raise LookupError("Carta não encontrada nesta pipeline.")
+    before = (c.get("lists"), c.get("lists_edited"))
+    if ids is None:
+        c.pop("lists", None)
+        c.pop("lists_edited", None)
+    else:
+        c["lists"], c["lists_edited"] = list(dict.fromkeys(ids)), True
+    save_scan(run_dir, scan)
+    return before != (c.get("lists"), c.get("lists_edited"))
+
+
 def swap_card(settings: Settings, run_dir: Path, uid: str, card_id: str) -> bool:
     """Troca a carta identificada por outra do mesmo jogo; o recorte, o instante e o idioma (se a outra também tem a
     imagem em português) ficam. Devolve se mudou (aí é preciso reprocessar)."""
@@ -255,6 +272,8 @@ def swap_card(settings: Settings, run_dir: Path, uid: str, card_id: str) -> bool
     _fill(c, row)
     c["manual"] = True
     c.pop("check", None)  # a conferência com IA era sobre a carta antiga
+    c.pop("lists", None)  # as listas marcadas eram da carta antiga: voltam as automáticas
+    c.pop("lists_edited", None)
     if c.get("lang") and not row["image_pt"]:
         c["lang"] = None
     if row["rarity"] in game.foil_only:
