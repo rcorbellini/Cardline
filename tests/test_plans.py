@@ -163,6 +163,7 @@ def test_the_admin_opens_any_account_only_to_see_even_a_private_one(settings):
         boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
         other = session(client, con, "outro@teste.dev")
         handle = auth.get_user(con, free.id).handle
+        auth.set_profile(con, free.id, public=False)
         assert {u["id"]: u["handle"] for u in boss.get("/api/admin/stats").json()["users"]}[free.id] == handle
         assert not auth.get_user(con, free.id).public  # o perfil é privado
         assert boss.get(f"/api/profiles/{handle}").json()["can_view"] is True

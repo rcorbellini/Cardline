@@ -466,7 +466,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
   no menu da foto). É nele que a página de quem entrou fica: a raiz leva para lá, com o resto do endereço junto
   (`cardline.com.br/#/pipelines` vira `cardline.com.br/@nome#/pipelines`), e sem entrar a raiz é a página de
-  entrada. Com **Perfil público** ligado, qualquer pessoa com o link vê a coleção, os lacrados, as estatísticas
+  entrada. Com **Perfil público** ligado (o padrão de toda conta nova), qualquer pessoa com o link vê a coleção, os lacrados, as estatísticas
   e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
   público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço.
   O menu da foto junta tudo isso em grupos, como os Ajustes do iPhone: **Perfil** (o endereço, com **Mudar**, a

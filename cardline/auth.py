@@ -46,7 +46,7 @@ class User:
     name: str | None = None
     picture: str | None = None
     handle: str | None = None  # cardline.com.br/@handle
-    public: bool = False  # perfil público: qualquer um com o link vê (só ver)
+    public: bool = True  # perfil público (o padrão): qualquer um com o link vê (só ver)
     photo: bool = False  # a foto (picture) foi enviada no cardline, e não é a do Google
 
 

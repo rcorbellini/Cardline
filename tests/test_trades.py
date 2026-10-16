@@ -26,6 +26,8 @@ def people(settings):
     friend = auth.upsert_user(con, "amiga@teste.dev", "Amiga Souza")
     third = auth.upsert_user(con, "outra@teste.dev", "Outra Lima")
     auth.set_profile(con, boss.id, public=True)
+    auth.set_profile(con, friend.id, public=False)
+    auth.set_profile(con, third.id, public=False)
     with con:
         con.executemany("INSERT INTO cards(id, set_code, number, name, rarity, usd, usd_foil) VALUES (?, '1', ?, ?, 'Rare', ?, ?)",
                         [("crd_1", "1", "Elsa", 10.0, 30.0), ("crd_2", "2", "Stitch", 4.0, 9.0)])

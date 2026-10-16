@@ -37,6 +37,7 @@ def test_the_profile_address_comes_from_the_first_name_never_the_email(settings)
 def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(settings):
     con = db.connect(settings.db_path)
     owner = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    auth.set_profile(con, owner.id, public=False)
     video = settings.root / "abertura.mp4"
     video.write_bytes(b"x")
     run_id = pipeline.create_run(settings, video, user_id=owner.id)

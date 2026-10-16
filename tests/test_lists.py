@@ -297,3 +297,14 @@ def test_a_list_seen_on_another_profile_is_copied_to_your_lists(settings, people
             client.post(f"/api/lists/{deck}/copy")
         full = client.post(f"/api/lists/{deck}/copy")
         assert full.status_code == 403 and "3 listas" in full.json()["detail"]
+
+
+def test_the_schema_28_makes_every_profile_public_and_new_ones_are_born_public(settings, people):
+    con, boss, friend = people
+    with con:
+        con.execute("UPDATE users SET public = 0")
+        con.execute("PRAGMA user_version = 27")
+    con = db.connect(settings.db_path)
+    assert [r["public"] for r in con.execute("SELECT public FROM users")] == [1, 1]
+    new = auth.upsert_user(con, "nova@example.com", "Nova", None)
+    assert new.public and auth.is_public(con, new.id)

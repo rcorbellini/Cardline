@@ -109,6 +109,7 @@ def test_each_one_sees_and_edits_only_their_own_and_shares_are_read_only(setting
         settings.allowed_emails = ["amigo@teste.dev"]
         login(friend, google, "amigo@teste.dev")
         pal = auth.by_email(con, "amigo@teste.dev")
+        con.execute("UPDATE users SET public = 0"); con.commit()  # o perfil nasce público: aqui o teste quer privados
         theirs = new_run(settings, "amigo.mp4", pal.id)
         assert [r["id"] for r in owner.get("/api/runs").json()] == [mine]
         assert [r["id"] for r in friend.get("/api/runs").json()] == [theirs]
@@ -136,6 +137,7 @@ def test_instagram_downloads_with_a_signed_link_and_old_data_goes_to_the_admin(s
     with TestClient(create_app(settings)) as client:  # a subida adota o que não tem dono
         con = db.connect(settings.db_path)
         boss = auth.by_email(con, "dono@teste.dev")
+        con.execute("UPDATE users SET public = 0"); con.commit()  # o perfil nasce público: aqui o teste quer privados
         assert con.execute("SELECT user_id FROM runs WHERE id = ?", (legacy,)).fetchone()[0] == boss.id
         assert (settings.data_dir / "youtube" / f"u{boss.id}" / "token.json").exists() and not youtube_token.exists()
         path = f"{legacy}/overlay.mp4"
@@ -214,6 +216,7 @@ def test_logo_social_accounts_and_collection_belong_to_each_user(settings, monke
     settings.allowed_emails = ["amigo@teste.dev"]
     con = db.connect(settings.db_path)
     boss, pal = auth.upsert_user(con, "dono@teste.dev"), auth.upsert_user(con, "amigo@teste.dev")
+    con.execute("UPDATE users SET public = 0"); con.commit()  # o perfil nasce público: aqui o teste quer privados
     of = lambda user: dataclasses.replace(settings, account=user.id)  # noqa: E731
     # o dono tem logo padrão, canal do YouTube e Instagram conectados; o amigo, nada
     png = io.BytesIO()

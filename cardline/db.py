@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -237,7 +237,7 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     email      TEXT NOT NULL UNIQUE,
     plan       TEXT NOT NULL DEFAULT 'free',  -- free | premium (o administrador é o admin_email)
     handle     TEXT,                          -- o endereço do perfil: cardline.com.br/@handle (nunca o e-mail)
-    public     INTEGER NOT NULL DEFAULT 0,    -- perfil público: qualquer um com o link vê a coleção e as pipelines
+    public     INTEGER NOT NULL DEFAULT 1,    -- perfil público (o padrão; dá para desligar): qualquer um com o link vê a coleção e as pipelines
     name       TEXT,
     picture    TEXT,                          -- a foto que o Google informa ao entrar
     photo      TEXT,                          -- a foto enviada no cardline (/fotos/<id>/<nome>.webp): vale mais que a do Google
@@ -433,6 +433,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    28: lambda con: con.execute("UPDATE users SET public = 1"),  # o perfil passa a nascer público, e os de hoje também
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
 
