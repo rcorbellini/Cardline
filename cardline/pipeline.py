@@ -36,7 +36,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import db, games, lists as lists_mod, photo as photos
-from .collection import card_uid, load_scan, register, save_scan
+from .collection import card_uid, carry_edits, load_scan, register, save_scan
 from .config import Settings
 from .money import money_for, to_usd
 
@@ -310,12 +310,18 @@ def _scan(ctx: RunContext) -> str:
         unsure = len(result.get("unsure", []))
         return msg + (f" · {unsure} para conferir" if unsure else "")
     sets = [s.strip() for s in run["set_hint"].split(",")] if run["set_hint"] else None
+    try:
+        before = load_scan(ctx.dir)  # a identificação de antes: as edições dela voltam na nova
+    except (OSError, ValueError):
+        before = None
     result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
                         run["game"])
+    kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
-    n, size = len(result["cards"]), games.pack_size(ctx.settings, run["game"])
+    n, size = len(load_scan(ctx.dir)["cards"]) if kept else len(result["cards"]), games.pack_size(ctx.settings, run["game"])
     msg = f"{n} cartas · set {', '.join(games.short_code(c) for c in result['sets'])}"
+    msg += f" · {kept} {'edição mantida' if kept == 1 else 'edições mantidas'}" if kept else ""
     unsure = len(result.get("unsure", []))
     if unsure:
         msg += f" · {unsure} para conferir"

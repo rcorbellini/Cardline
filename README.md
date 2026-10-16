@@ -293,7 +293,7 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    mais). No vídeo, um set que aparece só de leve é conferido com o índice inteiro dele, e o que não firmar fica para
    conferir na página da pipeline. Na página, **Sets das cartas** mostra em que sets o scan procurou: dá para tirar
    um (✕), pôr outro (**+ Adicionar set**; na abertura, **Trocar o set**) ou **Incluir** um dos que apareceram de
-   leve. Mudar os sets identifica as cartas de novo ao reprocessar, e as correções feitas nas cartas se perdem (a
+   leve. Identificar as cartas de novo ("Rodar de novo daqui" no passo de identificar) mantém o que você editou (a carta removida ou trocada, o acabamento marcado à mão e as listas marcadas) quando os sets são os mesmos; mudar os sets identifica as cartas de novo ao reprocessar, e as correções feitas nas cartas se perdem (a
    página avisa antes).
    As opções ficam em chaves (liga/desliga):
    **vídeo com overlay**, **logo no vídeo** e **narrar o vídeo** (precisa do extra `narracao`; ~2 min a mais).

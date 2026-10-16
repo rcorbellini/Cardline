@@ -170,3 +170,27 @@ def test_old_database_gets_the_editable_collection(tmp_path):
     assert tuple(row) == (None, None)
     assert con.execute("SELECT COUNT(*) FROM collection_out").fetchone()[0] == 0
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_identifying_again_keeps_what_the_person_edited(settings, run):
+    from cardline.collection import carry_edits, load_scan
+    folder = run_folder(settings, run)
+    con = db.connect(settings.db_path)
+    old = load_scan(folder)
+    # a pessoa removeu a carta 01, trocou a 02 pela carta 9 e marcou a 03 como foil e com uma lista
+    collection.remove_card(settings, folder, "01")
+    collection.swap_card(settings, folder, "02", "crd_9")
+    collection.set_card_foil(settings, folder, "03", True)
+    collection.set_card_lists(folder, "03", [7])
+    edited = load_scan(folder)
+    # identificar de novo: a identificação volta como saiu do vídeo, sem as edições
+    save_scan(folder, old)
+    assert carry_edits(settings, folder, edited) == 4
+    again = load_scan(folder)
+    assert [c["uid"] for c in again["cards"]] == ["02", "03"] and [c["uid"] for c in again["removed"]] == ["01"]
+    two, three = again["cards"]
+    assert two["card_id"] == "crd_9" and two["manual"] and three["foil"] and three["foil_reason"] == "manual" and three["lists"] == [7]
+    # com outros sets é outra identificação: nada volta
+    other = {**old, "sets": ["2"]}
+    save_scan(folder, other)
+    assert carry_edits(settings, folder, edited) == 0 and len(load_scan(folder)["cards"]) == 3

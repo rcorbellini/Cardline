@@ -256,6 +256,49 @@ def set_card_lists(run_dir: Path, uid: str, ids: list[int] | None) -> bool:
     return before != (c.get("lists"), c.get("lists_edited"))
 
 
+def carry_edits(settings: Settings, run_dir: Path, old: dict) -> int:
+    """Identificar as cartas de novo (reprocessar do começo) não joga fora o que a pessoa fez na identificação anterior:
+    a carta removida, a trocada por outra, o acabamento marcado à mão e as listas marcadas voltam na carta do mesmo número
+    e do mesmo instante do vídeo. Só vale com os mesmos sets (outros sets são outra identificação: aí as correções se
+    perdem, como a página avisa). Devolve quantas edições voltaram."""
+    new = load_scan(run_dir)
+    if sorted(old.get("sets", [])) != sorted(new.get("sets", [])):
+        return 0
+    same = lambda a, b: card_uid(a) == card_uid(b) and abs(a["t"] - b["t"]) < 0.4  # noqa: E731
+    con, n = db.connect(settings.db_path), 0
+    for gone in old.get("removed", []):
+        c = next((c for c in new["cards"] if same(gone, c)), None)
+        if c is not None:
+            new["cards"].remove(c)
+            c.update(uid=card_uid(c), removed_at=gone.get("removed_at") or db.now())
+            new.setdefault("removed", []).append(c)
+            n += 1
+    for o in old["cards"]:
+        c = next((c for c in new["cards"] if same(o, c)), None)
+        if c is None:
+            continue
+        if o.get("manual") and o["card_id"] != c["card_id"] and (row := db.card(con, o["card_id"])) is not None:
+            _fill(c, row)
+            c["manual"] = True
+            c.pop("check", None)
+            c["lang"] = o.get("lang") if o.get("lang") and row["image_pt"] else None
+            _forget_price(c)
+            n += 1
+        if o.get("foil_reason") == "manual":
+            try:
+                _set_foil(new, c, o["foil"])
+                n += 1
+            except ValueError:
+                pass
+        if o.get("lists_edited"):
+            c["lists"], c["lists_edited"] = o.get("lists", []), True
+            n += 1
+    if n:
+        _renumber(new, _pack_size(settings, new))
+        save_scan(run_dir, new)
+    return n
+
+
 def swap_card(settings: Settings, run_dir: Path, uid: str, card_id: str) -> bool:
     """Troca a carta identificada por outra do mesmo jogo; o recorte, o instante e o idioma (se a outra também tem a
     imagem em português) ficam. Devolve se mudou (aí é preciso reprocessar)."""
