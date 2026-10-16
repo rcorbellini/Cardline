@@ -264,3 +264,20 @@ def test_google_name_with_the_same_nickname_is_not_repeated(tmp_path):
     assert auth.upsert_user(con, "a@teste.dev", "Ana Lima (Ana Lima)").name == "Ana Lima"
     assert auth.upsert_user(con, "b@teste.dev", "Bruno Reis (Bru)").name == "Bruno Reis (Bru)"
     assert auth.clean_name(None) is None
+
+
+def test_the_admin_is_told_when_a_new_account_logs_in_for_the_first_time(settings, monkeypatch):
+    from cardline import notify
+    google = FakeGoogle(monkeypatch)
+    settings.allowed_emails = ["novo@teste.dev"]
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        assert login(client, google, "dono@teste.dev").json()["status"] == "done"
+        boss = auth.by_email(con, "dono@teste.dev")
+        assert [n["kind"] for n in notify.of(con, boss.id)] == []  # o próprio administrador não gera aviso
+        other = TestClient(client.app)
+        assert login(other, google, "novo@teste.dev").json()["status"] == "done"
+        assert [n["text"] for n in notify.of(con, boss.id)] == [f"Nova conta: Fulano (@{auth.by_email(con, 'novo@teste.dev').handle})"]
+        again = TestClient(client.app)
+        assert login(again, google, "novo@teste.dev").json()["status"] == "done"  # entrar de novo não avisa de novo
+        assert len(notify.of(con, boss.id)) == 1

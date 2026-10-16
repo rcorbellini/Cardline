@@ -105,7 +105,8 @@ class Runner:
                     unsure = len(json.loads(scan.read_text()).get("unsure", [])) if scan.exists() else 0
                 except (OSError, ValueError):
                     unsure = 0
-                notify.run_finished(con, row["id"], unsure)
+                boss = auth.admin(con, self.settings, create=False)
+                notify.run_finished(con, row["id"], unsure, boss.id if boss else None)
                 self.on_notice()
             except sqlite3.Error as e:
                 print(f"aviso da pipeline #{row['id']} não foi gravado: {e}", flush=True)
@@ -2623,7 +2624,13 @@ def create_app(settings: Settings) -> FastAPI:
         if not auth.allowed(c, settings, info["email"]):
             raise PermissionError(f"A conta {info['email']} não tem acesso a este cardline. Peça para quem cuida dele "
                                   "compartilhar a coleção com você.")
+        is_new = auth.by_email(c, info["email"]) is None
         user = auth.upsert_user(c, info["email"], info["name"], info["picture"])
+        if is_new:  # conta nova: o administrador fica sabendo
+            boss = auth.admin(c, settings, create=False)
+            if boss is not None:
+                notify.new_account(c, boss.id, user.id)
+                push_job.wake()
         auth.adopt(c, settings)  # sem administrador definido, o primeiro a entrar fica com os dados de antes
         return user, auth.new_session(c, user.id)
 

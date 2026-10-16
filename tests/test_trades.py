@@ -279,3 +279,27 @@ def test_the_owner_hears_when_a_pipeline_ends(settings, people):
     notify.add(con, friend.id, "trade", "@dono pediu Stitch.", "#/negociacoes/1")
     accounts.delete(settings, con, friend.id)
     assert con.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ?", (friend.id,)).fetchone()[0] == 0
+
+
+def test_the_admin_hears_about_a_failed_pipeline_of_someone_else_and_about_new_accounts(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with con:
+        con.execute("UPDATE runs SET user_id = ?, status = 'failed', error = 'Nenhuma carta reconhecida na foto.\nresto' WHERE id = ?",
+                    (friend.id, run_id))
+    notify.run_finished(con, run_id, 0, boss.id)
+    mine = [n for n in notify.of(con, boss.id) if n["kind"] == "admin"]
+    handle = auth.get_user(con, friend.id).handle
+    assert [(n["text"], n["link"]) for n in mine] == [
+        (f"A abertura #{run_id} de Lorcana de @{handle} falhou: Nenhuma carta reconhecida na foto.", f"/@{handle}#/pipelines/{run_id}")]
+    assert [n["kind"] for n in notify.of(con, friend.id)] == ["pipeline"]  # o dono recebe o dele, sem o do administrador
+    # a pipeline do próprio administrador que falha não duplica o aviso
+    with con:
+        con.execute("UPDATE runs SET user_id = ? WHERE id = ?", (boss.id, run_id))
+    notify.run_finished(con, run_id, 0, boss.id)
+    assert [n["kind"] for n in notify.of(con, boss.id) if n["kind"] == "admin"] == ["admin"] * 1
+    # conta nova: o nome e o endereço, nunca o e-mail
+    notify.new_account(con, boss.id, third.id)
+    text = notify.of(con, boss.id)[0]["text"]
+    assert text.startswith("Nova conta: ") and f"@{auth.get_user(con, third.id).handle}" in text and "@teste.dev" not in text
+    notify.new_account(con, boss.id, boss.id)  # o administrador não avisa a si mesmo
+    assert notify.of(con, boss.id)[0]["text"] == text

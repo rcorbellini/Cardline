@@ -98,7 +98,8 @@ def payload(con: sqlite3.Connection, note: sqlite3.Row) -> dict:
     handle = con.execute("SELECT handle FROM users WHERE id = ?", (note["user_id"],)).fetchone()
     tag = f"trade-{note['trade_id']}" if note["trade_id"] else f"run-{note['run_id']}" if note["run_id"] else f"note-{note['id']}"
     return {"title": "Cardline", "body": note["text"], "tag": tag,
-            "url": f"/@{handle['handle']}{note['link'] or ''}" if handle and handle["handle"] else "/"}
+            "url": (note["link"] if (note["link"] or "").startswith("/")  # o aviso do administrador já vem com o endereço
+                    else f"/@{handle['handle']}{note['link'] or ''}") if handle and handle["handle"] else "/"}
 
 
 def send_pending(settings: Settings, con: sqlite3.Connection) -> int:

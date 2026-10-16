@@ -1236,7 +1236,7 @@ nav.tabs a { white-space: nowrap; flex: none; }
 }
 .noteslist button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .noteslist .noteicon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); color: var(--accent); }
-.noteslist .trade .noteicon { color: var(--info); }
+.noteslist .trade .noteicon, .noteslist .admin .noteicon { color: var(--info); }
 .noteslist .bad .noteicon { color: var(--down); }
 .noteslist .notebody { display: grid; gap: 2px; min-width: 0; }
 .noteslist small { font-size: 12px; }

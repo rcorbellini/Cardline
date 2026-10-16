@@ -200,8 +200,13 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     if every:
         found_sets += _confirm_sets(settings, info, progress, seen, found_sets, weak)
     if not found_sets and not tally:
-        raise RuntimeError("Nenhuma carta reconhecida no vídeo.")
+        raise RuntimeError(f"Nenhuma carta reconhecida no vídeo. {NO_MATCH_HINT}")
     return sorted(found_sets) or [max(tally, key=tally.get)]
+
+
+NO_MATCH_HINT = ("O reconhecimento só conhece os sets que o cardline já baixou: se a carta é de um set que ele ainda não tem "
+                 "(um Commander, uma edição nova), peça para o administrador baixar o set; senão, filme ou fotografe de novo "
+                 "com a carta inteira, sem reflexo e sem dedo na frente.")
 
 
 def _confirm_sets(settings: Settings, info: VideoInfo, progress: Progress, seen: dict[str, list[tuple[int, float]]],
@@ -245,7 +250,7 @@ def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: 
         if any(m.inliers >= PHOTO_SET_INLIERS for m in matcher.match(gray, candidates=PHOTO_CARDS)):
             found.append(code)
     if not found:
-        raise RuntimeError("Nenhuma carta reconhecida na foto.")
+        raise RuntimeError(f"Nenhuma carta reconhecida na foto. {NO_MATCH_HINT}")
     return found
 
 

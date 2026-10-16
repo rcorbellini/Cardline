@@ -3766,7 +3766,8 @@ function renderBell() {
 }
 function goNote(n) {  // o aviso abre a tela dele, no seu endereço (no perfil de outra pessoa, volta para o seu)
   if (!n.link) return;
-  if (RO()) location.href = `/@${S.me.user.handle}${n.link}`;
+  if (n.link.startsWith('/')) location.href = n.link;  // o aviso do administrador abre a página de outra conta (só para ver)
+  else if (RO()) location.href = `/@${S.me.user.handle}${n.link}`;
   else location.hash = n.link;
 }
 // ---- os avisos no celular, com o cardline fechado (Web Push): o service worker (sw.js) mostra e abre a tela ----
@@ -3807,6 +3808,7 @@ const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 
 const NOTE_ICONS = {
   pipeline: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>',
   trade: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
+  admin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9.5 12 2 2 3.5-4"/></svg>',
 };
 const ago = s => {  // "há 5 min", "ontem"; depois de uma semana, a data
   const m = Math.round((Date.now() - new Date(s)) / 60000);
@@ -3844,7 +3846,7 @@ function openNotes() {
     <div id="push-box">${pushBox()}</div>
     <p class="muted small" id="push-msg" role="status" hidden></p>
     ${items.length ? `<ul class="noteslist">${items.map((n, i) => {
-      const kind = n.kind === 'pipeline' ? 'pipeline' : 'trade', bad = /falhou/i.test(n.text);
+      const kind = ['pipeline', 'admin'].includes(n.kind) ? n.kind : 'trade', bad = /falhou/i.test(n.text);
       return `<li class="${kind}${bad ? ' bad' : ''}${n.read_at ? '' : ' unread'}"><button type="button" data-note="${i}">
         <span class="noteicon">${NOTE_ICONS[kind]}</span>
         <span class="notebody"><span class="notetext">${esc(n.text)}${n.count > 1 ? ` <span class="muted">(e mais ${n.count - 1} ${n.count === 2 ? 'mudança' : 'mudanças'})</span>` : ''}</span>

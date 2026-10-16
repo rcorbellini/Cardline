@@ -405,7 +405,10 @@ O sino no topo, ao lado da foto, mostra os avisos da conta, com o número dos n�
 - a pipeline que **terminou** (com quantas cartas ou boosters registrou) ou que **falhou** (com o motivo);
 - o que a outra pessoa fez numa **negociação**: pediu ou ofereceu uma carta ou lacrado, tirou, marcou que não
   negocia, aceitou, concluiu a troca ou encerrou. Mudanças seguidas na mesma negociação, antes de você ler, viram um
-  aviso só ("e mais 2 mudanças").
+  aviso só ("e mais 2 mudanças");
+- **só para o administrador:** uma **conta nova** que entrou ("Nova conta: Nome (@endereço)", sem o e-mail) e uma
+  pipeline de **outra conta** que **falhou** (com o motivo). Tocar abre a página dela, só para ver. O aviso também
+  vai para o celular, como os outros. A pipeline do próprio administrador que falha só avisa uma vez.
 
 Abrir o sino marca os avisos como lidos, e tocar num aviso abre a pipeline ou a negociação.
 
