@@ -217,11 +217,13 @@ const setNote = text => `<p class="kvnote">${text}</p>`;
 // o "i" ao lado de um rótulo ou título: abre um popover curto, com a seta no botão (docs/design.md, "O botão de informação")
 const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
-// o card de explicação de uma tela (docs/design.md, "Card de explicação"): título, uma ou duas frases e o ✕, que
-// guarda na sessão do navegador (sessionStorage) que a pessoa já leu. `text` é HTML: escape o que vem de fora
+// o card de explicação de uma tela (docs/design.md, "Card de explicação"): título, uma frase de abertura, os passos
+// em linhas curtas (opcional) e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
+// `intro` e `steps` são HTML: escape o que vem de fora
 const tipClosed = id => { try { return sessionStorage.getItem('cardline:tip:' + id) === '1'; } catch { return false; } };
-const tipCard = (id, title, text) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
-  <span class="tipicon">${INFO}</span><div><b>${esc(title)}</b><p>${text}</p></div>
+const tipCard = (id, title, intro, steps = []) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
+  <span class="tipicon">${INFO}</span>
+  <div><b class="tiptitle">${esc(title)}</b><p>${intro}</p>${steps.length ? `<ul>${steps.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</div>
   <button type="button" class="tipclose" data-tip-close aria-label="Fechar a explicação">✕</button></aside>`;
 document.addEventListener('click', ev => {
   const card = ev.target.closest('[data-tip-close]')?.closest('.tipcard');
@@ -2670,26 +2672,25 @@ function sealedImg(src, big = false, cls = '') {
   return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="" loading="lazy"${m ? ` data-fallback="${esc(src)}" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}"` : ''}>`;
 }
 function renderSealedTip() {
-  patch($('#sealed-tip'), tipCard('lacrados', 'Selados', RO()
-    ? `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`
-    : `Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes. Para registrar vários, use a
-      <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto). Para um só, use o botão
-      <a href="#" data-sealed-add>+ Adicionar selado</a>, logo abaixo.`));
+  patch($('#sealed-tip'), RO()
+    ? tipCard('lacrados', 'Selados', `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`)
+    : tipCard('lacrados', 'Selados', 'Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes.', [
+      `<b>Vários de uma vez:</b> use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto).`,
+      '<b>Um só:</b> use o botão <a href="#" data-sealed-add>+ Adicionar selado</a>, logo abaixo.']));
 }
 function renderSealed() {
   renderSealedTip();
   const d = S.sealed;
   if (!d) return;
-  patch($('#sealed-sum'), d.items.length ? `<b>${d.qty}</b> ${d.qty === 1 ? 'item' : 'itens'} · <b class="num">${money(d.value_usd)}</b> hoje` +
-    (d.paid_usd != null ? ` · pago ${money(d.paid_usd)} · ${sealedResult(d.value_of_paid_usd, d.paid_usd)}` : '') : '');
   const groups = sealedGroups();
-  patch($('#sealed-list'), groups.length ? `<ul class="panel slist">${groups.map(g => `
+  patch($('#sealed-list'), groups.length ? `<section class="panel tradegroup"><div class="blockhead"><h3>Itens</h3><span class="kindchip">${d.qty}</span><span class="sum num">${money(d.value_usd)}</span></div>
+  <ul class="slist">${groups.map(g => `
     <li><button class="sealedrow" data-sealed-open="${esc(g.key)}">
       <span class="simg">${sealedImg(g.image)}</span>
       <span class="sinfo"><b>${esc(g.name)}</b><span class="muted">${esc(setTitle(g.set_code))}</span>
         <span class="muted small">${g.qty} × ${money(g.usd)}</span></span>
       <span class="sval"><b class="num">${money(g.value_usd)}</b>${sealedResult(g.value_of_paid_usd, g.paid_usd)}</span>
-    </button>${RO() ? `<div class="rowint">${sealedInterest(g)}</div>` : ''}</li>`).join('')}</ul>`
+    </button>${RO() ? `<div class="rowint">${sealedInterest(g)}</div>` : ''}</li>`).join('')}</ul></section>`
     : `<p class="empty">Nenhum selado ainda.${RO() ? '' : ' Use “+ Adicionar selado”.'}</p>`);
   if ($('#dlg').open && openSealedKey) openSealed(openSealedKey, true);
 }

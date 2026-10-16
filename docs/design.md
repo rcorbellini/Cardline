@@ -133,6 +133,9 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   a ordem.
 
 ### Listas (cartas no modo lista, selados)
+- **Os selados são um bloco com cabeçalho, como os grupos da negociação** (`.panel.tradegroup`): o título "Itens", a
+  quantidade numa pílula (`.kindchip`) e, à direita, o total de hoje (`.sum`), com as linhas de ponta a ponta embaixo.
+  Só a quantidade e o total ficam ali: o pago e o resultado aparecem no detalhe do selado e nas Estatísticas.
 - **No celular, linha de lista do iOS:** a miniatura à esquerda, o título com o subtítulo e os detalhes embaixo, e o
   valor à direita, com a quantidade embaixo dele. Sem faixa de cabeçalho e sem rolar para o lado.
 - **No computador, tabela:** cabeçalho discreto (texto pequeno, sem caixa alta e sem faixa de fundo), a miniatura
@@ -222,8 +225,11 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### Card de explicação da tela (`tipCard`, 16/10/2026)
 O texto que explica para que serve uma tela (e como encher) fica num card, nunca solto no meio da página. É o padrão
 de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísticas...) seguem o mesmo.
-- **Como usar:** `tipCard(id, título, html)` devolve o card (ou `''` se já foi fechado). Ponha o resultado num
-  container com `patch()`, antes da barra de ações da tela. O `id` é único por tela, e o HTML do texto você escapa.
+- **Como usar:** `tipCard(id, título, intro, passos)` devolve o card (ou `''` se já foi fechado). Ponha o resultado num
+  container com `patch()`, antes da barra de ações da tela. O `id` é único por tela, e o HTML você escapa.
+- **Texto curto, em linhas, nunca um parágrafo só:** a `intro` é uma frase (quebre a linha depois dos dois pontos
+  com `<br>` se a frase listar coisas) e os `passos` são linhas curtas, uma por caminho, cada uma com a palavra-chave em
+  negrito ("Vários de uma vez:", "Um só:"). Um parágrafo de cinco linhas no celular foi reprovado pelo dono (16/10/2026).
 - **O que tem:** o ícone "i" à esquerda, o título curto em negrito, uma ou duas frases em cinza e o ✕ no canto de cima
   à direita. É o `TipView` em linha da Apple: tem o botão de fechar no canto, e a Apple prefere a dica em linha à
   que cobre a tela.
