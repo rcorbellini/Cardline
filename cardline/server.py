@@ -343,6 +343,7 @@ class ShareBody(BaseModel):
 
 class ProfileBody(BaseModel):
     handle: str | None = None  # o endereço: cardline.com.br/@handle
+    name: str | None = None  # o nome que aparece no perfil
     public: bool | None = None
 
 
@@ -1507,11 +1508,11 @@ def create_app(settings: Settings) -> FastAPI:
         by = lambda sql, *args: {k or "": n for k, n in c.execute(sql, args)}  # noqa: E731
         boss = auth.admin(c, settings, create=False)
         users = []
-        for u in c.execute("SELECT * FROM users ORDER BY last_login DESC").fetchall():
+        for u in c.execute("SELECT * FROM users ORDER BY COALESCE(last_seen, last_login) DESC").fetchall():
             users.append({
                 "id": u["id"], "email": u["email"], "name": u["name"], "handle": u["handle"], "picture": u["photo"] or u["picture"],
                 "plan": "admin" if boss and u["id"] == boss.id else u["plan"], "created_at": u["created_at"],
-                "last_login": u["last_login"], "runs": count("SELECT COUNT(*) FROM runs WHERE user_id = ?", u["id"]),
+                "last_login": u["last_login"], "last_seen": u["last_seen"] or u["last_login"], "runs": count("SELECT COUNT(*) FROM runs WHERE user_id = ?", u["id"]),
                 "cards": count("SELECT COUNT(*) FROM collection WHERE user_id = ?", u["id"]),
                 "used_today": plans.used_today(c, u["id"]),
             })
@@ -2699,11 +2700,11 @@ def create_app(settings: Settings) -> FastAPI:
     def profile_edit(body: ProfileBody):
         """O endereço do perfil e se ele é público (qualquer um com o link vê a coleção e as pipelines, sem ações)."""
         try:
-            auth.set_profile(con(), me(), body.handle, body.public)
+            auth.set_profile(con(), me(), body.handle, body.public, body.name)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         u = auth.get_user(con(), me())
-        return {"handle": u.handle, "public": u.public}
+        return {"handle": u.handle, "public": u.public, "name": u.name}
 
     @app.delete("/api/account")
     def account_delete(body: AccountDeleteBody):

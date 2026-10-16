@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -243,6 +243,8 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     photo      TEXT,                          -- a foto enviada no cardline (/fotos/<id>/<nome>.webp): vale mais que a do Google
     created_at TEXT NOT NULL,
     last_login TEXT,
+    last_seen  TEXT,                          -- o último acesso ao site (a sessão renova, então não é só o login)
+    name_edited INTEGER NOT NULL DEFAULT 0,   -- o nome foi escolhido no cardline: o do Google não o troca mais
     prefs      TEXT                           -- JSON: as opções da última pipeline criada (moeda, chaves, cores)
 );
 
@@ -433,6 +435,8 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    29: lambda con: (_add_column(con, "users", "last_seen", "TEXT"), _add_column(con, "users", "name_edited", "INTEGER NOT NULL DEFAULT 0"),
+                     con.execute("UPDATE users SET last_seen = last_login WHERE last_seen IS NULL")),
     28: lambda con: con.execute("UPDATE users SET public = 1"),  # o perfil passa a nascer público, e os de hoje também
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)

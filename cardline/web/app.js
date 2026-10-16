@@ -3386,7 +3386,7 @@ function renderAdmin() {
         ${avatar(u, 'row')}
         <span class="rinfo"><span class="rtitle"><b>${esc(u.name || u.email)}</b></span>${u.name ? `<small>${esc(u.email)}</small>` : ''}
           ${u.handle ? `<small><a href="/@${encodeURIComponent(u.handle)}#/colecao" title="Abre a conta só para ver, mesmo com o perfil privado">@${esc(u.handle)} ›</a></small>` : ''}
-          <small><span>${fmtInt(u.runs)} ${u.runs === 1 ? 'pipeline' : 'pipelines'}</span> · <span>${fmtInt(u.cards)} cartas</span> · <span>entrou ${u.last_login ? dtShort(u.last_login) : '—'}</span></small>
+          <small><span>${fmtInt(u.runs)} ${u.runs === 1 ? 'pipeline' : 'pipelines'}</span> · <span>${fmtInt(u.cards)} cartas</span> · <span>último acesso ${u.last_seen ? dtShort(u.last_seen) : '—'}</span></small>
           <small class="usage">${usage(u)}</small></span>
         <span class="uplan"><b>${plan(u.plan)}</b>${planAction(u)}</span>
       </div></li>`).join('')}</ul>
@@ -3748,6 +3748,9 @@ function openAccount() {
         ? '<button type="button" class="linkbtn" id="photo-google">Voltar à foto do Google</button>' : ''}</span>
       <input type="file" id="photo-file" accept="image/*" hidden></div>
     <section>${kvHead('Perfil', '<button type="button" class="linkbtn" id="profile-copy">Copiar o link</button>')}<div class="kv">
+      ${setRow('Nome', `<span id="profile-name">${esc(userName(u))}</span><button type="button" class="linkbtn" id="name-edit">Mudar</button>`)}
+      <form class="kvform" id="name-form" hidden><input id="name-input" value="${esc(u.name || '')}" maxlength="60"
+          autocomplete="off" aria-label="Nome do perfil"><button class="btn ghost small">Salvar</button></form>
       ${setRow('Endereço', `<a href="/@${esc(u.handle)}" id="profile-link" target="_blank" rel="noopener" title="${esc(profileUrl(u.handle))}">@${esc(u.handle)}</a>
         <button type="button" class="linkbtn" id="profile-edit">Mudar</button>`)}
       <form class="kvform" id="handle-form" hidden><span class="handleat">@</span><input id="handle-input" value="${esc(u.handle)}"
@@ -3815,6 +3818,15 @@ function openAccount() {
   };
   $('#profile-copy').onclick = async ev => { if (await copyText(`https://${profileUrl(S.me.user.handle)}`)) ev.target.textContent = 'Copiado'; };
   $('#profile-edit').onclick = () => { $('#handle-form').hidden = false; $('#handle-input').focus(); };
+  $('#name-edit').onclick = () => { $('#name-form').hidden = false; $('#name-input').focus(); };
+  $('#name-form').onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      S.me.user.name = (await api('/api/profile', json({ name: $('#name-input').value }, 'PATCH'))).name;
+      applyAccount();
+      openAccount();
+    } catch (e) { perr(e.message); }
+  };
   $('#handle-form').onsubmit = async ev => {
     ev.preventDefault();
     try {

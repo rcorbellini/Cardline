@@ -71,7 +71,7 @@ def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(setti
         assert client.get("/api/profiles/dono").json()["own"] is True
         assert "log" in client.get(f"/api/runs/{run_id}").json()
         assert client.get(f"/runs/{run_id}/pipeline.log").status_code == 200
-        assert client.patch("/api/profile", json={"public": False}).json() == {"handle": "dono", "public": False}
+        assert client.patch("/api/profile", json={"public": False}).json() == {"handle": "dono", "public": False, "name": "Dono Silva"}
         assert client.patch("/api/profile", json={"handle": "a b"}).status_code == 400
 
 
@@ -160,3 +160,32 @@ def test_old_database_gets_the_profile_photo_column(tmp_path):
     con = db.connect(path)
     user = auth.by_email(con, "a@teste.dev")
     assert user.picture == "https://g/a.jpg" and not user.photo
+
+
+def test_the_visible_name_is_edited_and_the_google_login_does_not_undo_it(settings):
+    con = db.connect(settings.db_path)
+    owner = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, owner.id))
+        assert client.patch("/api/profile", json={"name": "  Rafa   Colecionador "}).json()["name"] == "Rafa Colecionador"
+        assert client.patch("/api/profile", json={"name": "   "}).status_code == 400
+        assert client.patch("/api/profile", json={"name": "x" * 61}).status_code == 400
+    assert auth.upsert_user(con, "dono@teste.dev", "Dono Silva").name == "Rafa Colecionador"  # entrar de novo não troca
+
+
+def test_the_admin_sees_the_last_access_and_the_schema_29_migrates(settings):
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono")
+    with con:
+        con.execute("UPDATE users SET last_seen = '2026-01-01T10:00:00' WHERE id = ?", (boss.id,))
+    token = auth.new_session(con, boss.id)
+    auth.session_user(con, token)  # usar o site renova o último acesso
+    assert con.execute("SELECT last_seen FROM users WHERE id = ?", (boss.id,)).fetchone()[0] > "2026-01-01T10:00:00"
+    # um banco do esquema 28: sem as colunas novas, o último acesso parte do último login
+    with con:
+        con.execute("ALTER TABLE users DROP COLUMN last_seen")
+        con.execute("ALTER TABLE users DROP COLUMN name_edited")
+        con.execute("PRAGMA user_version = 28")
+    con = db.connect(settings.db_path)
+    row = con.execute("SELECT last_seen, last_login, name_edited FROM users WHERE id = ?", (boss.id,)).fetchone()
+    assert row["last_seen"] == row["last_login"] and row["name_edited"] == 0

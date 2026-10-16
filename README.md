@@ -648,7 +648,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}`, `/api/shares/user/{id}` | com quem você compartilha (`{"email": "…"}` adiciona; o que veio de uma negociação vem como `{"user": {…}}`, sem o e-mail, e sai por `user/{id}`) e quem compartilha com você |
 | GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
-| PATCH | `/api/profile` | `{"handle": "rafael", "public": true}`: o endereço do perfil e se ele é público |
+| PATCH | `/api/profile` | `{"handle": "rafael", "name": "Rafael", "public": true}`: o endereço, o nome que aparece e se o perfil é público |
 | DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |

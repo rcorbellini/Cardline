@@ -104,9 +104,16 @@ def make_handle(con, name: str | None) -> str:
     return candidate
 
 
-def set_profile(con, user_id: int, handle: str | None = None, public: bool | None = None) -> None:
-    """Muda o endereço (validado e livre) e/ou se o perfil é público."""
+def set_profile(con, user_id: int, handle: str | None = None, public: bool | None = None, name: str | None = None) -> None:
+    """Muda o endereço (validado e livre), o nome que aparece e/ou se o perfil é público."""
     with con:
+        if name is not None:
+            name = " ".join(name.split())
+            if not name:
+                raise ValueError("Escreva o nome que vai aparecer no seu perfil.")
+            if len(name) > 60:
+                raise ValueError("Use até 60 caracteres no nome.")
+            con.execute("UPDATE users SET name = ?, name_edited = 1 WHERE id = ?", (name, user_id))
         if handle is not None:
             handle = handle.strip().lower().lstrip("@")
             if not HANDLE.fullmatch(handle):
@@ -168,10 +175,10 @@ def upsert_user(con, email: str, name: str | None = None, picture: str | None = 
     email = email.strip().lower()
     name = clean_name(name)
     with con:
-        con.execute("INSERT INTO users(email, name, picture, created_at, last_login) VALUES (?, ?, ?, ?, ?)"
-                    " ON CONFLICT(email) DO UPDATE SET name = COALESCE(excluded.name, name),"
-                    " picture = COALESCE(excluded.picture, picture), last_login = excluded.last_login",
-                    (email, name, picture, db.now(), db.now()))
+        con.execute("INSERT INTO users(email, name, picture, created_at, last_login, last_seen) VALUES (?, ?, ?, ?, ?, ?)"
+                    " ON CONFLICT(email) DO UPDATE SET name = CASE WHEN name_edited = 1 THEN name ELSE COALESCE(excluded.name, name) END,"
+                    " picture = COALESCE(excluded.picture, picture), last_login = excluded.last_login, last_seen = excluded.last_login",
+                    (email, name, picture, db.now(), db.now(), db.now()))
         if con.execute("SELECT handle FROM users WHERE email = ?", (email,)).fetchone()[0] is None:
             con.execute("UPDATE users SET handle = ? WHERE email = ?", (make_handle(con, name), email))
     return by_email(con, email)
@@ -418,6 +425,9 @@ def session_user(con, token: str | None) -> User | None:
         with con:
             con.execute("UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
                         ((now + timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds"), _hash(token)))
+    if not row["last_seen"] or row["last_seen"] < (now - timedelta(minutes=5)).isoformat(timespec="seconds"):
+        with con:  # o último acesso, no máximo de 5 em 5 minutos, para não gravar a cada requisição
+            con.execute("UPDATE users SET last_seen = ? WHERE id = ?", (now.isoformat(timespec="seconds"), row["id"]))
     return _user(row)
 
 
