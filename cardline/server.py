@@ -1167,10 +1167,10 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             list_id = lists_mod.create(c, me(), body.game, body.name, body.kind, body.foil_only,
                                        plans.list_limit(c, settings, viewer().user), body.exclusive, body.tradable)
-            added, unknown = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [])
+            added, unknown, ignored = lists_mod.import_text(c, me(), list_id, body.text) if body.text else (0, [], [])
         except (LookupError, PermissionError, ValueError) as e:
             raise lists_error(e) from e
-        return {"id": list_id, "added": added, "unknown": unknown}
+        return {"id": list_id, "added": added, "unknown": unknown, "ignored": ignored}
 
     @app.patch("/api/lists/{list_id}")
     def lists_edit(list_id: int, body: ListPatch):
@@ -1250,10 +1250,10 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/lists/{list_id}/import")
     def lists_import(list_id: int, body: ListImportBody):
         try:
-            added, unknown = lists_mod.import_text(con(), me(), list_id, body.text)
+            added, unknown, ignored = lists_mod.import_text(con(), me(), list_id, body.text)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
-        return {"added": added, "unknown": unknown}
+        return {"added": added, "unknown": unknown, "ignored": ignored}
 
     @app.get("/api/lists/{list_id}/offers")
     def lists_offers(list_id: int):

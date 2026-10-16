@@ -299,12 +299,32 @@ def _find(con: sqlite3.Connection, game: str, text: str) -> sqlite3.Row | None:
                                     r["set_code"], r["sort_number"] or 0), default=None)
 
 
-def read_text(con: sqlite3.Connection, game: str, text: str) -> tuple[list[tuple[str, int]], list[str]]:
+SIDE = re.compile(r"(side\s*board|maybe\s*board|maybe|considering)\s*:?", re.I)  # o que não entra no deck
+HEADER = re.compile(r"(main\s*board|main|deck|commanders?|companion)\s*:?|[^\d].*:", re.I)  # os títulos das seções
+
+
+def read_text(con: sqlite3.Connection, game: str, text: str) -> tuple[list[tuple[str, int]], list[str], list[str]]:
     """Uma lista em texto, uma carta por linha ("4 Jafar - Wicked Sorcerer", como os sites de deck exportam): as
-    cartas com as quantidades e as linhas que não foram reconhecidas."""
-    items, unknown = [], []
+    cartas com as quantidades, as linhas que não foram reconhecidas e as que ficaram de fora porque são do sideboard.
+    A seção "SIDEBOARD:" (ou "Maybeboard") vai até a linha em branco: o que vem depois, como o comandante que alguns
+    sites põem no fim, volta para o deck."""
+    items, unknown, ignored = [], [], []
+    side = False
     for line in text.splitlines():
-        if not line.strip() or line.strip().startswith(("#", "//")):
+        if not line.strip():
+            side = False
+            continue
+        if line.strip().startswith(("#", "//")):
+            continue
+        head = line.strip()
+        if SIDE.fullmatch(head):
+            side = True
+            continue
+        if HEADER.fullmatch(head):  # "Deck", "Commander:", "Mainboard": só o título da seção
+            side = False
+            continue
+        if side:
+            ignored.append(head)
             continue
         m = LINE.match(line)
         qty, what = (int(m.group(1)), m.group(2)) if m else (1, line.strip())
@@ -313,14 +333,14 @@ def read_text(con: sqlite3.Connection, game: str, text: str) -> tuple[list[tuple
             unknown.append(line.strip())
         else:
             items.append((card["id"], qty))
-    return items, unknown
+    return items, unknown, ignored
 
 
-def import_text(con: sqlite3.Connection, user_id: int, list_id: int, text: str) -> tuple[int, list[str]]:
-    """Cola uma lista em texto, somando ao que já está na lista. Devolve quantas cartas entraram e as linhas que não
-    foram reconhecidas."""
-    items, unknown = read_text(con, get(con, user_id, list_id)["game"], text)
-    return add_cards(con, user_id, list_id, items), unknown
+def import_text(con: sqlite3.Connection, user_id: int, list_id: int, text: str) -> tuple[int, list[str], list[str]]:
+    """Cola uma lista em texto, somando ao que já está na lista. Devolve quantas cartas entraram, as linhas que não
+    foram reconhecidas e as que ficaram de fora (o sideboard)."""
+    items, unknown, ignored = read_text(con, get(con, user_id, list_id)["game"], text)
+    return add_cards(con, user_id, list_id, items), unknown, ignored
 
 
 FILTER_SHOW = ("all", "in", "out")  # todas as cartas, só as da lista, só as de fora
@@ -340,7 +360,7 @@ def _owned(con: sqlite3.Connection, lst: sqlite3.Row) -> tuple[dict, dict]:
 
 
 def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: str | None, show: str, have: str,
-            qty: int, lplan: Plan | None = None) -> tuple[list[dict], list[str], dict[str, sqlite3.Row]]:
+            qty: int, lplan: Plan | None = None) -> tuple[list[dict], list[str], dict[str, sqlite3.Row], list[str]]:
     """As cartas que o filtro (ou a lista colada) pega, cada uma com a situação dela na lista: `member` (a carta da
     lista que ela é: ela mesma, ou no deck outra impressão do mesmo nome), `qty` (as cópias pedidas, ou as que
     entrariam), `have` (as que completam a lista) e `own` (as que a coleção tem)."""
@@ -350,12 +370,12 @@ def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: s
     qty = qty if deck else 1  # na coleção, a carta entra uma vez
     current = members(con, lst)
     if text is not None and text.strip():
-        found, unknown = read_text(con, lst["game"], text)
+        found, unknown, ignored = read_text(con, lst["game"], text)
         rows = _cards(con, [cid for cid, _ in found])
         items = [(rows[cid], n if deck else 1) for cid, n in found if cid in rows]
     else:
         flt = clean_filter(lst["game"], flt)
-        unknown = []
+        unknown, ignored = [], []
         rows_ = catalog(con, lst["game"], flt, ids=current if show == "in" else None)
         items = [(r, qty) for r in rows_]
     names = {}
@@ -382,7 +402,7 @@ def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: s
         if have != "all" and (have == "have") != ok:
             continue
         out.append(x)
-    return out, unknown, {r["id"]: r for r, _ in items}
+    return out, unknown, {r["id"]: r for r, _ in items}, ignored
 
 
 def _whole_catalog(game: str, flt: dict | None, text: str | None, show: str, have: str) -> bool:
@@ -397,9 +417,9 @@ def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, t
     filtro nenhum, volta vazia com `need_filter`."""
     if _whole_catalog(lst["game"], flt, text, show, have):
         clean_filter(lst["game"], flt)
-        return {"count": 0, "add": 0, "remove": 0, "add_usd": 0, "usd": 0, "items": [], "unknown": [], "rows": {},
+        return {"count": 0, "add": 0, "remove": 0, "add_usd": 0, "usd": 0, "items": [], "unknown": [], "ignored": [], "rows": {},
                 "need_filter": True}
-    items, unknown, rows = _status(con, lst, flt, text, show, have, qty)
+    items, unknown, rows, ignored = _status(con, lst, flt, text, show, have, qty)
     if sort == "name":
         items.sort(key=lambda x: (rows[x["card"]]["name"].casefold(), (rows[x["card"]]["version"] or "").casefold()))
     elif sort == "number":
@@ -409,7 +429,7 @@ def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, t
     rems = [x for x in items if x["member"]]
     return {"count": len(items), "add": len(adds), "remove": len(rems),
             "add_usd": sum(price(x) * x["qty"] for x in adds), "usd": sum(price(x) * x["qty"] for x in items),
-            "items": items[offset:offset + limit], "unknown": unknown,
+            "items": items[offset:offset + limit], "unknown": unknown, "ignored": ignored,
             "rows": {x["card"]: rows[x["card"]] for x in items[offset:offset + limit]}}
 
 
@@ -425,7 +445,7 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
     if _whole_catalog(lst["game"], flt, text, show, have):
         raise ValueError("Escolha pelo menos um filtro (busca, set, raridade, cor, tenho/falta ou uma lista colada).")
     if action == "add":
-        items, _, _ = _status(con, lst, flt, text, show, have, qty)
+        items, _, _, _ = _status(con, lst, flt, text, show, have, qty)
         fresh = [(x["card"], x["qty"]) for x in items if not x["member"]]
         if len(fresh) > MAX_BULK:
             raise ValueError(f"São {len(fresh)} cartas: filtre mais (até {MAX_BULK} de uma vez).")
@@ -436,7 +456,7 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
             con.execute("DELETE FROM list_cards WHERE list_id = ?", (list_id,))
             con.execute("UPDATE lists SET rule = NULL, updated_at = ? WHERE id = ?", (db.now(), list_id))
         return n
-    items, _, _ = _status(con, lst, flt, text, show, have, qty)
+    items, _, _, _ = _status(con, lst, flt, text, show, have, qty)
     gone = list(dict.fromkeys(x["member"] for x in items if x["member"]))
     in_rule = set(_matches(con, lst))
     with con:

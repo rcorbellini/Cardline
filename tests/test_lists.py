@@ -326,3 +326,14 @@ def test_a_tradable_list_does_not_reserve_its_cards_and_the_schema_30_frees_the_
         con.execute("PRAGMA user_version = 29")
     con = db.connect(settings.db_path)
     assert [r[0] for r in con.execute("SELECT tradable FROM lists")] == [1, 1]
+
+
+def test_a_pasted_deck_leaves_the_sideboard_out_and_keeps_the_commander_after_it(settings, people):
+    con, boss, _ = people
+    from cardline import lists
+    deck = lists.create(con, boss.id, "lorcana", "Deck", "deck")
+    text = "Deck\n2 Jafar - Wicked Sorcerer\n1 Mickey Mouse - Brave Little Tailor\n\nSIDEBOARD:\n1 Gaston - Arrogant Hunter\n\n1 Elsa - Snow Queen"
+    items, unknown, ignored = lists.read_text(con, "lorcana", text)
+    assert [q for _, q in items] == [2, 1, 1] and unknown == [] and ignored == ["1 Gaston - Arrogant Hunter"]
+    added, unknown, ignored = lists.import_text(con, boss.id, deck, text)
+    assert added == 4 and unknown == [] and len(ignored) == 1  # o sideboard não soma ao deck

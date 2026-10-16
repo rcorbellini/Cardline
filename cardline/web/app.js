@@ -4294,6 +4294,7 @@ function drawList(l) {
     ${LV.err ? `<p class="error">${esc(LV.err)}</p>` : ''}
     ${g?.unknown.length ? `<p class="warnbox"><b>Não reconheci ${g.unknown.length === 1 ? 'esta linha' : 'estas linhas'}:</b> ${g.unknown.map(esc).join(' · ')}.
       Confira o nome (em inglês, com o subtítulo depois de " - ").</p>` : ''}
+    ${g?.ignored?.length ? `<p class="muted small listnote">Deixei de fora ${g.ignored.length === 1 ? 'a carta do sideboard' : `as ${g.ignored.length} cartas do sideboard`}: ${g.ignored.map(esc).join(' · ')}.</p>` : ''}
     ${!g?.items.length ? empty : F.view === 'list' ? browseTable(l, g) : `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`}${more}
     ${LV.add ? '' : `<div class="listoffers">${offersHtml(l)}</div>`}`);
 }
