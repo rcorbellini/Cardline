@@ -92,7 +92,7 @@
     </section>
     <section class="panel chartcard" id="sealed-card" aria-labelledby="sealed-title">
       <div class="charthead">
-        <div><h2 id="sealed-title">Lacrados</h2>
+        <div><h2 id="sealed-title">Selados</h2>
           <p class="muted">Boosters, caixas e decks fechados da coleção, pelo preço de mercado do TCGplayer</p></div>
         <a class="linkbtn" href="#/colecao" id="sealed-goto"><span>Ver</span><span data-write> e adicionar</span></a>
       </div>
@@ -133,7 +133,7 @@
 
   <section id="view-colecao" class="view" hidden>
     <div class="seg coltabs" role="group" aria-label="O que mostrar da coleção">
-      <button data-coltab="cartas" aria-pressed="true">Cartas <span id="cards-count"></span></button><button data-coltab="lacrados" aria-pressed="false">Lacrados <span id="sealed-count"></span></button><button data-coltab="listas" aria-pressed="false">Listas <span id="lists-count"></span></button>
+      <button data-coltab="cartas" aria-pressed="true">Cartas <span id="cards-count"></span></button><button data-coltab="lacrados" aria-pressed="false">Selados <span id="sealed-count"></span></button><button data-coltab="listas" aria-pressed="false">Listas <span id="lists-count"></span></button>
     </div>
     <div id="col-cartas">
       <div class="filters">
@@ -168,7 +168,7 @@
     <div id="col-listas" hidden></div>
     <div id="col-lacrados" hidden>
       <div id="sealed-tip"></div>
-      <div class="toolbar"><button class="btn ghost" id="sealed-new" data-write>+ Adicionar lacrado</button></div>
+      <div class="toolbar"><button class="btn ghost" id="sealed-new" data-write>+ Adicionar selado</button></div>
       <div class="resultbar"><span id="sealed-sum"></span></div>
       <div id="sealed-list" class="sealedlist"></div>
     </div>
@@ -209,8 +209,8 @@
             ou as páginas de um fichário, ou uma foto de uma página ou das cartas na mesa. Identifica, precifica e registra
             na coleção. Sem valor pago e sem vídeo; as foils você marca na edição.</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="lacrados">
-          <span><b>Registro de lacrados</b><small>Para boosters fechados: filme colocando um por um na pilha, ou tire uma
-            foto deles lado a lado na mesa. Identifica o set de cada um e registra nos lacrados com o preço de mercado. Com o
+          <span><b>Registro de selados</b><small>Para boosters fechados: filme colocando um por um na pilha, ou tire uma
+            foto deles lado a lado na mesa. Identifica o set de cada um e registra nos selados com o preço de mercado. Com o
             vídeo, gera também o vídeo com o painel de valor.</small></span></label>
       </fieldset>
       <label class="drop" id="drop">
@@ -219,8 +219,8 @@
         <span id="drop-sub" class="muted">MP4 ou MOV, como sai da câmera do celular</span>
       </label>
       <div class="fields">
-        <label class="wide" data-kinds="abertura" id="from-sealed-box" hidden>Booster dos lacrados
-          <span class="inline"><select id="from-sealed"><option value="">Nenhum: não veio dos lacrados</option></select>
+        <label class="wide" data-kinds="abertura" id="from-sealed-box" hidden>Booster dos selados
+          <span class="inline"><select id="from-sealed"><option value="">Nenhum: não veio dos selados</option></select>
           <input type="number" id="from-sealed-qty" min="1" value="1" aria-label="Quantos boosters" hidden></span>
           <small class="muted" id="from-sealed-note">Escolha um booster fechado da coleção: o valor pago e o set vêm dele, e ele sai do estoque.</small>
         </label>

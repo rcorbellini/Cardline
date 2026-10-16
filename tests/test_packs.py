@@ -110,7 +110,7 @@ def test_the_page_edits_the_boosters_and_shows_the_sealed_run(settings, run):
         detail = client.get(f"/api/runs/{run}").json()
         assert detail["packs"] == 3 and [p["set"] for p in detail["pack_items"]] == ["9", "7", "9"]
         assert [s["label"] for s in detail["steps"]][:2] == ["Identificar boosters", "Preço dos boosters"]
-        assert detail["post_suggestion"]["title"] == "Contando 3 boosters lacrados | Disney Lorcana"
+        assert detail["post_suggestion"]["title"] == "Contando 3 boosters selados | Disney Lorcana"
         assert client.patch(f"/api/runs/{run}/packs/02", json={"set": "9"}).status_code == 200
         assert client.delete(f"/api/runs/{run}/packs/03").status_code == 200
         uid = client.post(f"/api/runs/{run}/packs", json={"set": "7", "t": 4.5}).json()["uid"]
@@ -176,7 +176,7 @@ def test_a_booster_value_can_be_edited_and_stays_fixed(settings, run):
 
 
 def test_a_product_from_the_photo_is_chosen_priced_and_registered_apart(settings, run, monkeypatch):
-    """Na foto, o lacrado que não é booster fica para conferir; escolhido, ele entra com o preço dele, num item à
+    """Na foto, o selado que não é booster fica para conferir; escolhido, ele entra com o preço dele, num item à
     parte dos boosters do mesmo set."""
     names = {91: "Fabled Booster Pack", 92: "Fabled Collection Starter Set", 71: "Archazia's Island Booster Pack"}
     settings.prices[24348][92] = 40.0

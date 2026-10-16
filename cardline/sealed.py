@@ -1,7 +1,7 @@
-"""Produtos lacrados da coleção (boosters, caixas, decks, baús...), cotados pelo TCGplayer via tcgcsv.com.
+"""Produtos selados da coleção (boosters, caixas, decks, boxes...), cotados pelo TCGplayer via tcgcsv.com.
 
 Cada set tem o grupo dele no TCGplayer (sets.tcg_group_id, preenchido na sincronização dos ícones), na categoria
-do jogo. Os produtos do grupo sem dados de carta (número, raridade) são os lacrados; o preço é o de mercado do dia.
+do jogo. Os produtos do grupo sem dados de carta (número, raridade) são os selados; o preço é o de mercado do dia.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def group_of(con, set_code: str) -> tuple[int, str, str]:
 
 
 def products(settings: Settings, con, set_code: str, stale_ok: bool = False) -> list[dict]:
-    """Os lacrados do set à venda no TCGplayer, com o preço de mercado de hoje (o booster avulso primeiro).
+    """Os selados do set à venda no TCGplayer, com o preço de mercado de hoje (o booster avulso primeiro).
     `stale_ok`: sem conexão, os preços da última vez que foram carregados."""
     group, set_name, game = group_of(con, set_code)
     prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game, stale_ok=stale_ok)
@@ -73,7 +73,7 @@ def products(settings: Settings, con, set_code: str, stale_ok: bool = False) -> 
 
 
 def items(con, user_id: int) -> list[dict]:
-    """Os lacrados em estoque do usuário; `qty` é quanto ainda está fechado (o registrado menos os abertos)."""
+    """Os selados em estoque do usuário; `qty` é quanto ainda está fechado (o registrado menos os abertos)."""
     return [{**dict(r), "qty": r["qty"] - r["opened"]} for r in con.execute(
         "SELECT * FROM sealed WHERE qty > opened AND user_id = ? ORDER BY COALESCE(usd, 0) * (qty - opened) DESC, name",
         (user_id,))]
@@ -90,11 +90,11 @@ def boosters(con, user_id: int) -> list[dict]:
 
 
 def take(con, item_id: int, n: int) -> dict:
-    """Abre `n` do lacrado (uma pipeline de abertura): saem do estoque, e voltam se a pipeline for excluída."""
+    """Abre `n` do selado (uma pipeline de abertura): saem do estoque, e voltam se a pipeline for excluída."""
     with con:
         if not con.execute("UPDATE sealed SET opened = opened + ? WHERE id = ? AND qty - opened >= ?",
                            (n, item_id, n)).rowcount:
-            raise LookupError(f"Não há {n} desse booster fechado nos lacrados.")
+            raise LookupError(f"Não há {n} desse booster fechado nos selados.")
     item = dict(con.execute("SELECT * FROM sealed WHERE id = ?", (item_id,)).fetchone())
     db.record_value(con, item["user_id"])
     return item
@@ -111,7 +111,7 @@ def add(settings: Settings, con, set_code: str, product_id: int, qty: int, paid:
         user_id: int) -> int:
     product = next((p for p in products(settings, con, set_code) if p["product_id"] == product_id), None)
     if product is None:
-        raise LookupError("Produto não encontrado entre os lacrados do set.")
+        raise LookupError("Produto não encontrado entre os selados do set.")
     with con:
         new_id = con.execute(
             "INSERT INTO sealed(product_id, set_code, name, image, qty, paid, paid_currency, paid_usd, usd, price_updated_at,"
@@ -127,7 +127,7 @@ def update(settings: Settings, con, item_id: int, qty: int | None, paid: float |
            paid_sent: bool) -> None:
     row = con.execute("SELECT * FROM sealed WHERE id = ?", (item_id,)).fetchone()
     if row is None:
-        raise LookupError("Lacrado não encontrado.")
+        raise LookupError("Selado não encontrado.")
     with con:
         if qty is not None:  # a quantidade da página é a que está fechada: os abertos continuam contados
             con.execute("UPDATE sealed SET qty = ? + opened WHERE id = ?", (qty, item_id))
@@ -139,14 +139,14 @@ def update(settings: Settings, con, item_id: int, qty: int | None, paid: float |
 
 
 def record_price(con, product_id: int | None, usd: float | None) -> None:
-    """O preço de mercado do lacrado no dia (o último do dia vale), para o gráfico do detalhe."""
+    """O preço de mercado do selado no dia (o último do dia vale), para o gráfico do detalhe."""
     if product_id is not None and usd is not None:
         con.execute("INSERT OR REPLACE INTO sealed_prices(product_id, day, usd) VALUES (?, ?, ?)",
                     (product_id, db.now()[:10], usd))
 
 
 def price_series(con, product_id: int) -> list[dict]:
-    """O preço de mercado do lacrado em cada dia guardado, com o de agora no dia de hoje."""
+    """O preço de mercado do selado em cada dia guardado, com o de agora no dia de hoje."""
     out = {r["day"]: r["usd"] for r in con.execute(
         "SELECT day, usd FROM sealed_prices WHERE product_id = ? ORDER BY day", (product_id,))}
     now = con.execute("SELECT usd FROM sealed WHERE product_id = ? AND usd IS NOT NULL ORDER BY price_updated_at DESC"
@@ -193,7 +193,7 @@ def cutout(data: bytes) -> bytes:
 
 
 def image_file(settings: Settings, product_id: int, width: int) -> Path:
-    """A foto do lacrado, sem o fundo, guardada em cache (baixa do TCGplayer na primeira vez)."""
+    """A foto do selado, sem o fundo, guardada em cache (baixa do TCGplayer na primeira vez)."""
     width = width if width in IMAGE_WIDTHS else IMAGE_WIDTHS[0]
     path = settings.cache_dir / "sealed" / f"{product_id}_{width}.webp"
     if not path.exists():
@@ -214,19 +214,19 @@ def remove(con, item_id: int) -> None:
     uid = owner(con, item_id)
     with con:
         if not con.execute("DELETE FROM sealed WHERE id = ?", (item_id,)).rowcount:
-            raise LookupError("Lacrado não encontrado.")
+            raise LookupError("Selado não encontrado.")
     db.record_value(con, uid)
 
 
 def refresh_prices(settings: Settings, con, progress=lambda fraction, message=None: None,
                    user_id: int | None = None) -> int:
-    """Preço de mercado de hoje dos lacrados (de um usuário, ou de todos): uma consulta ao tcgcsv por set."""
+    """Preço de mercado de hoje dos selados (de um usuário, ou de todos): uma consulta ao tcgcsv por set."""
     sets = [r[0] for r in con.execute("SELECT DISTINCT set_code FROM sealed WHERE product_id IS NOT NULL"
                                       " AND (? IS NULL OR user_id = ?)", (user_id, user_id))]
     n = 0
     for i, code in enumerate(sets):
         group, set_name, game = group_of(con, code)
-        progress(i / max(1, len(sets)), f"Lacrados {i + 1} de {len(sets)}: {set_name}")
+        progress(i / max(1, len(sets)), f"Selados {i + 1} de {len(sets)}: {set_name}")
         prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game)
                   if p.get("subTypeName") in (None, "Normal")}
         with con:
@@ -240,7 +240,7 @@ def refresh_prices(settings: Settings, con, progress=lambda fraction, message=No
     return n
 
 
-# --- pipeline de lacrados: os boosters do vídeo ---------------------------------------------
+# --- pipeline de selados: os boosters do vídeo ---------------------------------------------
 
 
 def booster_product(settings: Settings, con, set_code: str, stale_ok: bool = False) -> dict | None:
@@ -263,7 +263,7 @@ def price_packs(settings: Settings, con, scan: dict, progress=lambda fraction, m
     trocou de set recebe o preço de agora). Devolve (quantos mantiveram o preço, sets sem preço agora)."""
     found, missing, listed = {}, [], {}
     names = {r["code"]: r["name"] for r in con.execute("SELECT code, name FROM sets")}
-    for code in sorted({p["set"] for p in scan["packs"] if p.get("product")}):  # os outros lacrados, escolhidos na página
+    for code in sorted({p["set"] for p in scan["packs"] if p.get("product")}):  # os outros selados, escolhidos na página
         try:
             listed[code] = {x["product_id"]: x for x in products(settings, con, code, stale_ok=True)}
         except (OSError, ValueError, KeyError, LookupError):
@@ -303,7 +303,7 @@ def price_packs(settings: Settings, con, scan: dict, progress=lambda fraction, m
 
 
 def register_packs(settings: Settings, con, run_id: int, scan: dict, paid: float | None, currency: str | None) -> int:
-    """Os boosters do vídeo (e os outros lacrados escolhidos na foto) viram lacrados da coleção, um item por set e
+    """Os boosters do vídeo (e os outros selados escolhidos na foto) viram selados da coleção, um item por set e
     produto (substitui o que esta pipeline tinha registrado; os já abertos numa abertura continuam abertos). O valor
     pago é dividido igualmente entre eles. Um com valor editado vira um item à parte, com o valor fixo (a atualização
     de preços não mexe nele)."""

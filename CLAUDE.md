@@ -62,15 +62,15 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   `scan → verify → prices → commit → overlay → narrate`.
   - As opções de cada pipeline ficam em `runs.options` (JSON).
   - `update_*` muda uma opção depois de criada e marca o resto como desatualizado (`mark_stale`).
-  - Há três tipos: `abertura`, `cadastro` (sem vídeo nem valor pago) e `lacrados` (boosters fechados).
+  - Há três tipos: `abertura`, `cadastro` (sem vídeo nem valor pago) e `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados").
 - Reconhecimento: `index.py` (SIFT das imagens oficiais), `matcher.py`, `scan.py`, `foil.py` (a foil é deduzida
-  pela estrutura do booster), `packs.py` (lacrados) e `verify.py` (conferência com IA via Ollama).
+  pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama).
 - Vídeo: `overlay.py`, com o tema de cores, a capa, o painel do topo, as etiquetas e o resumo. `cards3d.py`
   desenha as cartas em 2,5D da capa. Completam `audio.py`, `video.py` (ffmpeg) e `narration.py` (roteiro, voz
   XTTS e conferência das falas com o Whisper).
 - Catálogo e preços:
   - `catalog.py`, `lorcast.py`, `scryfall.py` e `tcgdex.py`: as cartas e o preço de mercado do TCGplayer;
-  - `sealed.py`: os lacrados e o booster avulso, pelo tcgcsv;
+  - `sealed.py`: os selados e o booster avulso, pelo tcgcsv;
   - `money.py`: a cotação do dólar, guardada por dia.
 - Coleção e negociação: `collection.py` (registrar as cartas de uma pipeline e as edições do dono na coleção) e
   `trades.py` (a negociação entre duas contas, até os dois aceitarem). `lists.py` guarda as listas (coleções para

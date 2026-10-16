@@ -15,7 +15,7 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
 
 1. **A cor do destaque é da ação principal.** Uma por tela, no máximo duas: Nova pipeline, Salvar, Enviar,
    Adicionar compra. Quando tudo tem cor, nada se destaca.
-2. **Estado não é ação.** A opção marcada (Grade/Lista, Cartas/Lacrados, moeda, o filtro aberto, um chip) fica numa
+2. **Estado não é ação.** A opção marcada (Grade/Lista, Cartas/Selados, moeda, o filtro aberto, um chip) fica numa
    lente mais cheia e **sem cor**. A exceção é a navegação: a aba atual do menu de baixo tem o ícone na cor do
    destaque, como a barra de abas do iOS.
 3. **Três níveis de botão, pelo estilo e não pelo tamanho:**
@@ -86,7 +86,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - `input` e `select` são um poço raso: o preenchimento leve, a borda fina interna e uma sombra de dentro. Não têm
   lente, halo nem desfoque. O foco é um anel de 2 px na cor do destaque.
 - **Criar ou adicionar algo é um diálogo, nunca um formulário aberto na página** (o dono prefere o pop-up, 15/10/2026):
-  adicionar carta, nova lista, adicionar lacrado. A nova pipeline é a exceção, porque é uma tela inteira.
+  adicionar carta, nova lista, adicionar selado. A nova pipeline é a exceção, porque é uma tela inteira.
 - **Formulário em linhas, como o do iPhone** (`<div class="kv formrows">` com `setRow(rótulo, controle)`): o rótulo
   à esquerda, na cor do texto, e o controle à direita. É o padrão para sim/não, escolhas curtas e quantidade:
   - **sim/não é a chave** (`formSwitch(id, rótulo, ligado, desabilitado)`). A Apple manda usar a chave "só numa linha
@@ -106,9 +106,9 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - **Escolha marcada num formulário também é neutra:** o tipo da nova pipeline (`.kind`) e a cor do overlay que se
   edita (`.cpslot`) usam a lente mais cheia com um contorno na cor do texto. O círculo do tipo é o botão de rádio da
   Apple: vazio, ou com o ponto quando marcado, na cor do texto.
-- **Nova lista** e **Adicionar lacrado** (diálogos) seguem o mesmo molde do adicionar carta: o que vai entrar em cima
+- **Nova lista** e **Adicionar selado** (diálogos) seguem o mesmo molde do adicionar carta: o que vai entrar em cima
   (o produto com a foto e o preço de hoje), as linhas, o rodapé do grupo e o principal largo. A **nova compra** de um
-  lacrado abre dentro do detalhe, com as mesmas linhas.
+  selado abre dentro do detalhe, com as mesmas linhas.
 - **Adicionar e editar uma cópia** (diálogo): a carta com "Escolher outra" ao lado, as linhas (acabamento, Idioma,
   Quantidade) e o principal largo no fim, que já aparece desabilitado enquanto se procura. Sem frase de explicação.
   A dica da pipeline de cadastro aparece só enquanto se procura a carta.
@@ -132,7 +132,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 - O número no funil é o único ponto de cor da barra. "Limpar filtros" só aparece com um filtro valendo e não desfaz
   a ordem.
 
-### Listas (cartas no modo lista, lacrados)
+### Listas (cartas no modo lista, selados)
 - **No celular, linha de lista do iOS:** a miniatura à esquerda, o título com o subtítulo e os detalhes embaixo, e o
   valor à direita, com a quantidade embaixo dele. Sem faixa de cabeçalho e sem rolar para o lado.
 - **No computador, tabela:** cabeçalho discreto (texto pequeno, sem caixa alta e sem faixa de fundo), a miniatura
@@ -143,7 +143,7 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### Lista de pipelines
 - **Linhas agrupadas por mês** (`.slist.runlist`, com o título do mês fora do painel), como o histórico da Carteira do
   iPhone, em vez de um cartão de vidro por pipeline.
-- **A capa é um leque com as três cartas que mais valem hoje** (`cover`, do servidor; num registro de lacrados, os
+- **A capa é um leque com as três cartas que mais valem hoje** (`cover`, do servidor; num registro de selados, os
   boosters). O título é o tipo com o número ("Abertura #33"), seguido de até três ícones de set (o resto vira
   "+N") e das redes. Embaixo: a data e o valor pago. Cada pedaço fica num `<span>` sem quebra, para nunca separar
   "pago" de "R$ 45,00".
@@ -163,14 +163,14 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ### Lista de negociações
 - **Como as conversas do iPhone:** a foto da pessoa à esquerda (`.avatar.row`, 44 px), o nome, o endereço com a data,
   o que você recebe e entrega e a situação numa frase curta (`tradeLine`). O detalhe guarda a frase inteira.
-- **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Lacrado entra com a
+- **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Selado entra com a
   foto recortada (`img.pack`: inteira, com sombra, sem o fundo de carta).
 - **Agrupada pela situação, não pela data:** Sua vez, Esperando e Encerradas, como as caixas do Mail. O grupo já diz
   o estado, então a linha não tem chip de status nem "sua vez".
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
 
 ### Listas (coleções para completar e decks)
-- **A terceira aba da Coleção** (`Cartas | Lacrados | Listas`). A visão geral usa as linhas das pipelines
+- **A terceira aba da Coleção** (`Cartas | Selados | Listas`). A visão geral usa as linhas das pipelines
   (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), o tipo ("Coleção ·
   exclusiva"), "5 de 15 · faltam 10", a barra de progresso e o "para completar" à direita.
 - **Uma lista só, na ordem do dono** (sem grupos por tipo): a ordem decide quem pega as cópias entre as exclusivas. A
@@ -221,14 +221,14 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 
 ### Card de explicação da tela (`tipCard`, 16/10/2026)
 O texto que explica para que serve uma tela (e como encher) fica num card, nunca solto no meio da página. É o padrão
-de todas as telas: o primeiro foi a aba Lacrados, e as outras (Listas, Estatísticas...) seguem o mesmo.
+de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísticas...) seguem o mesmo.
 - **Como usar:** `tipCard(id, título, html)` devolve o card (ou `''` se já foi fechado). Ponha o resultado num
   container com `patch()`, antes da barra de ações da tela. O `id` é único por tela, e o HTML do texto você escapa.
 - **O que tem:** o ícone "i" à esquerda, o título curto em negrito, uma ou duas frases em cinza e o ✕ no canto de cima
   à direita. É o `TipView` em linha da Apple: tem o botão de fechar no canto, e a Apple prefere a dica em linha à
   que cobre a tela.
 - **O que diz:** para que serve a tela e como as coisas chegam nela, com o link direto para o que cria (por exemplo,
-  a pipeline de registro de lacrados). Não fala de fonte de preço nem de detalhe técnico. Em perfil de outra pessoa,
+  a pipeline de registro de selados). Não fala de fonte de preço nem de detalhe técnico. Em perfil de outra pessoa,
   só diz o que a tela mostra (sem as instruções de quem é dono).
 - **Fechar:** o ✕ guarda `cardline:tip:<id>` no `sessionStorage`: fecha de vez nesta aba e volta numa sessão nova,
   porque quem volta depois de um tempo pode ter esquecido. O card some com um desvanecer de 0,2 s.
@@ -236,15 +236,15 @@ de todas as telas: o primeiro foi a aba Lacrados, e as outras (Listas, Estatíst
   aviso de perfil de outra pessoa (`.viewbanner`) é o único card com o véu da cor do destaque, porque diz em que modo
   a pessoa está olhando. Um card de explicação com véu parecia outro fundo ao lado das listas (o dono notou em
   16/10/2026). O ✕ é um glifo plano de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
-- **Ação citada no texto vira link:** se o texto fala de um botão da tela ("+ Adicionar lacrado, logo abaixo"), o nome
+- **Ação citada no texto vira link:** se o texto fala de um botão da tela ("+ Adicionar selado, logo abaixo"), o nome
   dele é um link que faz o mesmo que o botão (`data-sealed-add` abre o diálogo de adicionar).
 
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
   uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
   (`.infopop`) logo abaixo dele. No menu da foto: "Perfil público", "Compartilhado com", "Preferências", "Plano" e "Excluir minha conta".
-  Nos formulários: "Cartas livres para troca" (nova lista), "Produto" e "Pago, cada" (adicionar lacrado) e "Compras"
-  (detalhe do lacrado). Na nova pipeline, as de texto fixo: "Moeda", "Tirar o som original" e "As 3 cartas mais
+  Nos formulários: "Cartas livres para troca" (nova lista), "Produto" e "Pago, cada" (adicionar selado) e "Compras"
+  (detalhe do selado). Na nova pipeline, as de texto fixo: "Moeda", "Tirar o som original" e "As 3 cartas mais
   valiosas na capa". Como o `index.html` é estático, o texto fica no atributo `data-infotext` do título e o `app.js` põe o "i"
   ao lado (`.rowtitle`). As opções cujo texto muda com o estado (narração, IA, overlay, parceiros) seguem com o texto à vista. `formSwitch(id, rótulo, ligado, desligado, info)` e `paidRow(…, info)` já recebem o texto; o rótulo
   e o "i" ficam lado a lado (`.kv .k:has(.infobtn)`), e o rótulo curto ("Cartas livres para troca") evita o "i" descer.
@@ -294,7 +294,7 @@ de todas as telas: o primeiro foi a aba Lacrados, e as outras (Listas, Estatíst
   ação à direita. No celular, o plano e a ação descem para baixo dos dados, para o e-mail caber inteiro.
 - **A ação da linha:** "Tornar Premium" é `.btn.ghost small` (repete por linha); "Voltar ao grátis" é `.linkbtn`.
 
-### Detalhes (carta, lacrado)
+### Detalhes (carta, selado)
 - Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O
   rótulo fica à esquerda, apagado, e o valor à direita, com uma linha fina entre os itens.
 - Grupos com título (`kvHead`), como "Preço de hoje", "Cópias" e "Compras".
@@ -320,12 +320,12 @@ de todas as telas: o primeiro foi a aba Lacrados, e as outras (Listas, Estatíst
 - **Sets das cartas** (`.runsets`, na pipeline): os mesmos chips do formulário de nova pipeline (`.setchip`, com ✕) e
   o "+ Adicionar set" num select; os sets que apareceram de leve ficam embaixo, como "Para conferir", com
   **Incluir**. Mudar pede confirmação (`ask`) só quando há correções nas cartas que se perderiam.
-- **Qual é este lacrado?** (lacrado da foto que não é booster): o recorte ao lado da foto oficial do escolhido, para
-  comparar; as sugestões; e as linhas Set e Produto do "Adicionar lacrado" como escolha livre. A sugestão mais
+- **Qual é este selado?** (selado da foto que não é booster): o recorte ao lado da foto oficial do escolhido, para
+  comparar; as sugestões; e as linhas Set e Produto do "Adicionar selado" como escolha livre. A sugestão mais
   parecida já vem escolhida, e mexer no set ou no produto desmarca a sugestão.
 
 ### Imagens
-- Foto de lacrado sempre por `sealedImg(src)`. O servidor recorta o fundo branco do TCGplayer
+- Foto de selado sempre por `sealedImg(src)`. O servidor recorta o fundo branco do TCGplayer
   (`/lacrados/<produto>_<largura>.webp`, `sealed.cutout`) e a página põe só uma sombra (`drop-shadow`). Não use
   fundo branco nem moldura em volta. A foto original fica de reserva se o recorte falhar.
 - As fotos são altas (um booster tem 200×336): a miniatura é retangular (64×88), nunca um quadrado que as esmague.
@@ -357,11 +357,11 @@ mesmo em todos os gráficos:
 | `--s-now` | valor de hoje, mercado, cartas (a série principal) | azul |
 | `--s-spent` | gasto, pago | laranja |
 | `--s-open` | valor na abertura, quando você pegou | menta |
-| `--s-sealed` | lacrados | anil |
+| `--s-sealed` | selados | anil |
 | `--net-youtube`, `--net-instagram`, `--net-tiktok` | as redes, na cor da marca de cada uma | vermelho, roxo, ciano |
 | `--vid-l`, `--vid-c` | o tom (luminosidade e croma, OKLCH) das cores por vídeo; o matiz vem de `videoColor()` | todas |
 
-- **Uma cor, um sentido.** Antes o verde era "na abertura", "lacrados" e "TikTok", e o azul era "valor hoje" e
+- **Uma cor, um sentido.** Antes o verde era "na abertura", "selados" e "TikTok", e o azul era "valor hoje" e
   "YouTube". Série nova ganha um token novo, nunca o de outro sentido.
 - **`--up` e `--down` ficam para o resultado** (ganho e perda, no texto). Nenhuma série usa o verde ou o vermelho
   deles.

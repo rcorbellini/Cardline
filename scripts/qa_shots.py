@@ -7,7 +7,7 @@ LADO" marca a largura que alarga a página.
     uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/colecao?jogo=lorcana" --nome colecao
     uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/copia" "#/estatisticas" --tabelas --inteira
     uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/colecao/lacrados" \\
-        --clicar "[data-sealed-open]" --rolar-ate "#sealed-chart" --nome lacrado
+        --clicar "[data-sealed-open]" --rolar-ate "#sealed-chart" --nome selado
 
 A pasta diz de onde vem a sessão: tokens.json (servidor de teste; `--conta friend` para a conta grátis) ou token
 (cópia). As capturas se olham com a ferramenta de leitura de arquivos, que mostra PNG.

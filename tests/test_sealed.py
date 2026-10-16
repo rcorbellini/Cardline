@@ -65,7 +65,7 @@ def test_sealed_items_have_value_paid_and_follow_the_prices(settings, tcg):
         assert sealed.refresh_prices(settings, con) == 1
         assert client.get("/api/sealed").json()["value_usd"] == 40.0
         day = client.get("/api/history").json()["value"][-1]
-        assert day["sealed_usd"] == 40.0  # o gráfico de valor por data ganha a linha dos lacrados
+        assert day["sealed_usd"] == 40.0  # o gráfico de valor por data ganha a linha dos selados
         assert client.delete(f"/api/sealed/{item_id}").status_code == 200
         assert client.get("/api/sealed").json()["items"] == []
         assert client.delete(f"/api/sealed/{item_id}").status_code == 404

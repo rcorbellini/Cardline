@@ -317,7 +317,7 @@ class ListImportBody(BaseModel):
 class TradeItemBody(BaseModel):
     owner: int            # de quem é a carta: do outro (interesse) ou sua (oferta)
     card: str | None = None
-    sealed: int | None = None   # um lacrado (no lugar da carta): uma unidade dele
+    sealed: int | None = None   # um selado (no lugar da carta): uma unidade dele
     foil: bool = False
     lang: str | None = None
     partner: int | None = None  # na oferta: com quem negociar
@@ -362,7 +362,7 @@ class UploadBody(BaseModel):
 
 
 class PackBody(BaseModel):
-    set: str | None = None  # o set do booster (registro de lacrados)
+    set: str | None = None  # o set do booster (registro de selados)
     t: float | None = None  # só para incluir um booster que faltou: o instante no vídeo
     value: float | None = None  # valor editado do booster; null volta ao preço de mercado
     currency: str = "BRL"  # moeda de `value`
@@ -390,7 +390,7 @@ class RerunBody(BaseModel):
 class UnsureChoice(BaseModel):
     card: str | None = None  # numa pipeline de cartas: a carta (id do catálogo)
     foil: bool = False
-    set: str | None = None  # nos lacrados: o set e o produto do TCGplayer
+    set: str | None = None  # nos selados: o set e o produto do TCGplayer
     product_id: int | None = None
 
 
@@ -503,7 +503,7 @@ def session_cookie(header: str | None) -> str | None:
     return jar[auth.COOKIE].value if auth.COOKIE in jar else None
 
 
-# o que um perfil público mostra para quem não entrou: a página, a coleção, os lacrados, as estatísticas e as pipelines
+# o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
 PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
@@ -817,9 +817,9 @@ def create_app(settings: Settings) -> FastAPI:
         url = f"/runs/{folder.name}"
         scan = load_scan(folder) if (folder / "scan.json").exists() else None
         cards = scan["cards"] if scan else []
-        boosters = scan.get("packs", []) if scan else []  # registro de lacrados: os boosters da pilha
+        boosters = scan.get("packs", []) if scan else []  # registro de selados: os boosters da pilha
         repeats = repeated(cards)
-        removed = scan.get("removed", []) if scan and run["kind"] != "lacrados" else []  # lacrados: boosters removidos
+        removed = scan.get("removed", []) if scan and run["kind"] != "lacrados" else []  # selados: boosters removidos
         unsure = scan.get("unsure", []) if scan else []  # o que o reconhecimento viu sem certeza: para conferir
         dismissed = scan.get("dismissed", []) if scan else []
         ids = sorted({x["card_id"] for x in cards + removed} | {
@@ -856,7 +856,7 @@ def create_app(settings: Settings) -> FastAPI:
                        ("status", "message", "started_at", "finished_at")}} for n in pipeline.steps_for(run["kind"])],
         }
         if run["kind"] == "lacrados":
-            market = {r["product_id"]: r["usd"] for r in c.execute(  # o booster e os outros lacrados de um set: por produto
+            market = {r["product_id"]: r["usd"] for r in c.execute(  # o booster e os outros selados de um set: por produto
                 "SELECT product_id, usd FROM sealed WHERE run_id = ? AND product_id IS NOT NULL", (run["id"],))}
             now_of = lambda p: p["manual_usd"] if p.get("manual_usd") is not None else market.get(p.get("product_id")) or p.get("price_usd")  # noqa: E731
             out.update(packs=len(boosters), thumbs=[f"{url}/{p['crop']}" for p in boosters if p.get("crop")][:24],
@@ -1012,7 +1012,7 @@ def create_app(settings: Settings) -> FastAPI:
         cards = {r["id"]: r for r in c.execute(
             f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
         for i in its:
-            if i["card"]:  # o lacrado já vem com o preço de mercado dele
+            if i["card"]:  # o selado já vem com o preço de mercado dele
                 i["price"] = db.price_usd(cards[i["card"]], i["foil"]) if i["card"] in cards else None
         live = [i for i in its if trades.active(i) or t["status"] == "done" and not i["refused"]]
         version = trades.version(c, t["id"])
@@ -1029,7 +1029,7 @@ def create_app(settings: Settings) -> FastAPI:
             "receive": {"n": sum(i["owner"] == them for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == them)},
             "give": {"n": sum(i["owner"] == uid for i in live), "usd": sum(i["price"] or 0 for i in live if i["owner"] == uid)},
             "cards": [i["card"] for i in its if i["owner"] == them and i["card"]][:6],
-            # a capa da linha na lista: os três itens que mais valem, dos dois lados (carta ou foto do lacrado)
+            # a capa da linha na lista: os três itens que mais valem, dos dois lados (carta ou foto do selado)
             "cover": [{"card": i["card"], "lang": i["lang"]} if i["card"] else {"image": i["image"]}
                       for i in sorted(live or its, key=lambda i: -(i["price"] or 0))[:3]],
         }
@@ -1411,7 +1411,7 @@ def create_app(settings: Settings) -> FastAPI:
         list_progress: bool = False, brand: bool = True, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
-            raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou lacrados.")
+            raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou selados.")
         if game not in games.GAMES:
             raise HTTPException(400, "Jogo deve ser lorcana, magic ou pokemon.")
         if set_hint:  # um ou mais sets (no cadastro, vírgula entre eles): todos reconhecíveis em vídeo, do jogo escolhido
@@ -1431,7 +1431,7 @@ def create_app(settings: Settings) -> FastAPI:
         if logo_name and not logo.path(acct(), logo_name):
             raise HTTPException(400, "Logo não encontrado; envie a imagem de novo.")
         if sealed_id and sealed.owner(con(), sealed_id) != me():
-            raise HTTPException(404, "Esse booster não está nos seus lacrados.")
+            raise HTTPException(404, "Esse booster não está nos seus selados.")
         if paid_currency.upper() not in CURRENCIES or (currency and currency.upper() not in CURRENCIES):
             raise HTTPException(400, "Moeda deve ser USD ou BRL.")
         try:
@@ -1475,9 +1475,9 @@ def create_app(settings: Settings) -> FastAPI:
                 if size == 0 or (expected and int(expected) != size):
                     raise HTTPException(400, "Upload vazio ou incompleto.")
             photo = photos.is_photo(tmp)
-            if photo:  # a foto vale no cadastro e nos lacrados (create_run confere)
+            if photo:  # a foto vale no cadastro e nos selados (create_run confere)
                 if kind not in photos.KINDS:
-                    raise HTTPException(400, "A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos lacrados.")
+                    raise HTTPException(400, "A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.")
             elif Path(filename).suffix.lower() in photos.HEIC:
                 raise HTTPException(400, "Foto HEIC não é aceita: envie em JPEG (no iPhone, escolha a foto pelo cardline, "
                                          "que ele converte).")
@@ -1510,7 +1510,7 @@ def create_app(settings: Settings) -> FastAPI:
                 if created:
                     lists_mod.delete(con(), me(), created)
                 raise HTTPException(409, {"message": str(e), "run_id": e.run_id}) from e
-            except LookupError as e:  # o booster escolhido não está mais nos lacrados
+            except LookupError as e:  # o booster escolhido não está mais nos selados
                 if created:
                     lists_mod.delete(con(), me(), created)
                 raise HTTPException(409, str(e)) from e
@@ -1794,7 +1794,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/runs/{run_id}/unsure/{uid}")
     def unsure_resolve(run_id: int, uid: str, body: UnsureChoice):
-        """O que é um item para conferir (a carta, ou o lacrado nos lacrados): ele entra na pipeline como corrigido;
+        """O que é um item para conferir (a carta, ou o selado nos selados): ele entra na pipeline como corrigido;
         vale ao reprocessar."""
         folder = editable_run(run_id)
         sealed_run = con().execute("SELECT kind FROM runs WHERE id = ?", (run_id,)).fetchone()["kind"] == "lacrados"
@@ -1809,7 +1809,7 @@ def create_app(settings: Settings) -> FastAPI:
                 product = next((p for p in sealed.products(settings, con(), body.set, stale_ok=True)
                                 if p["product_id"] == body.product_id), None)
             except (OSError, ValueError, KeyError, LookupError) as e:
-                raise HTTPException(502, f"Não deu para buscar os lacrados do set agora: {e}") from e
+                raise HTTPException(502, f"Não deu para buscar os selados do set agora: {e}") from e
             if product is None:
                 raise HTTPException(404, "Produto não encontrado neste set.")
         with edit_lock:
@@ -1861,12 +1861,12 @@ def create_app(settings: Settings) -> FastAPI:
     def pack_run(run_id: int) -> Path:
         folder = editable_run(run_id)
         if con().execute("SELECT kind FROM runs WHERE id = ?", (run_id,)).fetchone()["kind"] != "lacrados":
-            raise HTTPException(400, "Só o registro de lacrados tem boosters para editar.")
+            raise HTTPException(400, "Só o registro de selados tem boosters para editar.")
         return folder
 
     @app.delete("/api/runs/{run_id}/packs/{uid}")
     def delete_pack(run_id: int, uid: str):
-        """Tira um booster identificado errado; vale para os lacrados e o vídeo ao reprocessar."""
+        """Tira um booster identificado errado; vale para os selados e o vídeo ao reprocessar."""
         with edit_lock:
             try:
                 packs_mod.remove_pack(pack_run(run_id), uid)
@@ -2106,7 +2106,7 @@ def create_app(settings: Settings) -> FastAPI:
     def opening(run_id: int):
         run = run_row(run_id, write=True)
         if run["kind"] not in pipeline.VIDEO_KINDS:
-            raise HTTPException(400, "Só aberturas de booster e registros de lacrados têm vídeo para postar.")
+            raise HTTPException(400, "Só aberturas de booster e registros de selados têm vídeo para postar.")
         return run
 
     def video_of(run, variant: str) -> tuple[Path, str]:
@@ -2337,7 +2337,7 @@ def create_app(settings: Settings) -> FastAPI:
         return {"ok": True}
 
     def everything(c, uid: int) -> tuple[float, float | None]:
-        """Cartas e lacrados da coleção somando os jogos (o antes e o depois de atualizar os preços)."""
+        """Cartas e selados da coleção somando os jogos (o antes e o depois de atualizar os preços)."""
         values = [db.collection_value(c, uid, g) for g in games.GAMES]
         sealed_values = [v[1] for v in values if v[1] is not None]
         return sum(v[0] for v in values), sum(sealed_values) if sealed_values else None
@@ -2364,7 +2364,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/sealed")
     def sealed_list(game: str | None = None):
-        """Os lacrados da coleção (de um jogo, ou todos), com o valor de hoje (preço de mercado × quantidade) e o pago."""
+        """Os selados da coleção (de um jogo, ou todos), com o valor de hoje (preço de mercado × quantidade) e o pago."""
         c, me_id = con(), viewer().user.id
         in_trade = {r[0]: (r[1], r[2]) for r in c.execute(  # só as negociações de quem olha
             "SELECT i.sealed_id, t.id, COUNT(*) FROM trade_items i JOIN trades t ON t.id = i.trade_id WHERE t.status = 'open'"
@@ -2393,7 +2393,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/sealed/products")
     def sealed_products(set_code: str = Query(..., alias="set")):
-        """Os lacrados do set à venda no TCGplayer, com o preço de hoje."""
+        """Os selados do set à venda no TCGplayer, com o preço de hoje."""
         try:
             return sealed.products(settings, con(), set_code)
         except LookupError as e:
@@ -2403,7 +2403,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/sealed/prices")
     def sealed_prices(product: int):
-        """O preço de mercado do lacrado em cada dia guardado (o gráfico do detalhe)."""
+        """O preço de mercado do selado em cada dia guardado (o gráfico do detalhe)."""
         return sealed.price_series(con(), product)
 
     @app.post("/api/sealed", status_code=201)
@@ -2427,7 +2427,7 @@ def create_app(settings: Settings) -> FastAPI:
         if body.paid_currency and body.paid_currency.upper() not in CURRENCIES:
             raise HTTPException(400, "Moeda deve ser USD ou BRL.")
         if sealed.owner(con(), item_id) != me():
-            raise HTTPException(404, "Lacrado não encontrado.")
+            raise HTTPException(404, "Selado não encontrado.")
         try:
             sealed.update(settings, con(), item_id, body.qty, body.paid, body.paid_currency, "paid" in body.model_fields_set)
         except LookupError as e:
@@ -2437,7 +2437,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.delete("/api/sealed/{item_id}")
     def sealed_remove(item_id: int):
         if sealed.owner(con(), item_id) != me():
-            raise HTTPException(404, "Lacrado não encontrado.")
+            raise HTTPException(404, "Selado não encontrado.")
         try:
             sealed.remove(con(), item_id)
         except LookupError as e:
@@ -2498,15 +2498,15 @@ def create_app(settings: Settings) -> FastAPI:
             except OSError as e:
                 raise RuntimeError(f"Não consegui buscar os preços agora ({e}).") from e
             note, n = "", 0
-            try:  # os lacrados: preço do TCGplayer via tcgcsv
+            try:  # os selados: preço do TCGplayer via tcgcsv
                 n = sealed.refresh_prices(settings, c, lambda f, m=None: progress(0.8 + 0.2 * f, m), uid)
             except (OSError, ValueError, KeyError, LookupError) as e:
-                note = f"; os dos lacrados não vieram ({e})"
+                note = f"; os dos selados não vieram ({e})"
             after = everything(c, uid)
             result = {"sets": [names.get(x, x) for x in done], "sealed": n, "cards_before": before[0],
                       "cards_after": after[0], "sealed_before": before[1], "sealed_after": after[1]}
             return (f"Preços de hoje atualizados ({len(done)} {'set' if len(done) == 1 else 'sets'}"
-                    + (f" e {n} {'lacrado' if n == 1 else 'lacrados'}" if n else "") + f"){note}.", result)
+                    + (f" e {n} {'selado' if n == 1 else 'selados'}" if n else "") + f"){note}.", result)
 
         try:
             return task("prices", uid).start(work)
@@ -2841,7 +2841,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/shares")
     def share_add(body: ShareBody):
-        """Deixa outro e-mail ver os seus dados (só ver: pipelines, coleção, lacrados e estatísticas)."""
+        """Deixa outro e-mail ver os seus dados (só ver: pipelines, coleção, selados e estatísticas)."""
         email = body.email.strip().lower()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise HTTPException(400, "Informe um e-mail válido.")
@@ -2899,7 +2899,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/lacrados/{product_id}_{width}.webp")
     def sealed_image(product_id: int, width: int):
-        """A foto de um lacrado sem o fundo branco do TCGplayer: catálogo público (aparece também no perfil público e
+        """A foto de um selado sem o fundo branco do TCGplayer: catálogo público (aparece também no perfil público e
         nas negociações), guardada em cache depois da primeira vez."""
         try:
             path = sealed.image_file(settings, product_id, width)

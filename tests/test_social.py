@@ -280,5 +280,5 @@ def test_caption_invites_people_to_make_their_own():
     assert "Vídeo feito pelo www.cardline.com.br. Faça o seu também" in caption
     assert caption.index("www.cardline.com.br") < caption.index("#lorcana")  # o convite antes das hashtags
     sealed = social.sealed_suggestion({"packs": [{"set": "1"}]}, {"1": "The First Chapter"}, site="www.cardline.com.br")
-    assert "boosters lacrados" in sealed["caption"] and "www.cardline.com.br" in sealed["caption"]
+    assert "boosters selados" in sealed["caption"] and "www.cardline.com.br" in sealed["caption"]
     assert "cardline" not in social.suggestion(scan, {"1": "The First Chapter"})["caption"]  # sem endereço público, sem convite

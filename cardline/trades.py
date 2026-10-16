@@ -6,8 +6,8 @@ negociação entre os dois, ou a carta cai na que já está aberta (uma por par)
 sai quando os dois aceitam a mesma versão dos itens (qualquer mudança pede o aceite de novo), e aí as cartas mudam de
 coleção. Qualquer um dos dois encerra a negociação recusando.
 
-Além das cartas, entram os lacrados (um booster, uma caixa): cada item é uma unidade de um lacrado em estoque, e na
-troca ela sai do estoque de quem entrega e vira um lacrado de quem recebe.
+Além das cartas, entram os selados (um booster, uma caixa): cada item é uma unidade de um selado em estoque, e na
+troca ela sai do estoque de quem entrega e vira um selado de quem recebe.
 
 As cópias que completam uma lista do dono (lists.py) não entram, a menos que ele libere a cópia.
 
@@ -70,7 +70,7 @@ def _tell(con: sqlite3.Connection, trade_id: int, actor_id: int, to_id: int, wha
 
 
 def _label(con: sqlite3.Connection, item: sqlite3.Row) -> str:
-    """O nome do item para o aviso: a carta (com o subtítulo) ou o lacrado."""
+    """O nome do item para o aviso: a carta (com o subtítulo) ou o selado."""
     if item["sealed_name"]:
         return item["sealed_name"]
     card = db.card(con, item["card_id"])
@@ -83,7 +83,7 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
              partner_id: int | None = None, share: bool = False, sealed_id: int | None = None) -> tuple[int, int]:
     """Põe uma cópia da carta na negociação aberta entre os dois (abre uma, se não houver): uma carta do outro é
     interesse, uma sua é oferta (aí `partner_id` diz para quem). Se o outro não vê a sua coleção, só com `share`, que
-    compartilha a sua conta com essa pessoa. Com `sealed_id` (no lugar da carta), põe uma unidade desse lacrado.
+    compartilha a sua conta com essa pessoa. Com `sealed_id` (no lugar da carta), põe uma unidade desse selado.
     Devolve (negociação, item)."""
     user = auth.get_user(con, user_id)
     partner = partner_id if owner_id == user_id else owner_id
@@ -102,7 +102,7 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
         raise ShareNeeded(f"Para negociar, @{partner_user.handle} precisa ver a sua coleção: compartilhe a sua conta.")
     lang = lang or None
     if not card_id and not sealed_id:
-        raise ValueError("Escolha uma carta ou um lacrado.")
+        raise ValueError("Escolha uma carta ou um selado.")
     with con:
         con.execute("BEGIN IMMEDIATE")  # duas cartas pedidas ao mesmo tempo caem na mesma negociação
         trade = between(con, user_id, partner)
@@ -110,11 +110,11 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
         if sealed_id:
             lot = con.execute("SELECT * FROM sealed WHERE id = ? AND user_id = ?", (sealed_id, owner_id)).fetchone()
             if lot is None or lot["qty"] <= lot["opened"]:
-                raise LookupError("Esse lacrado não está mais na coleção.")
+                raise LookupError("Esse selado não está mais na coleção.")
             taken = con.execute("SELECT COUNT(*) FROM trade_items WHERE trade_id = ? AND sealed_id = ?",
                                 (trade["id"], sealed_id)).fetchone()[0] if trade else 0
             if taken >= lot["qty"] - lot["opened"]:
-                raise Conflict("Todas as unidades desse lacrado já estão na negociação.")
+                raise Conflict("Todas as unidades desse selado já estão na negociação.")
         else:
             taken = {r[0] for r in con.execute("SELECT collection_id FROM trade_items WHERE trade_id = ?"
                                                " AND collection_id IS NOT NULL", (trade["id"],))} if trade else set()
@@ -185,7 +185,7 @@ def set_refused(con: sqlite3.Connection, user_id: int, trade_id: int, item_id: i
 
 def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
     """Os itens como estão agora: a carta, o acabamento e o idioma da cópia na coleção (o dono pode ter corrigido);
-    sem a cópia, os de quando ela entrou. Um lacrado vale enquanto houver unidade fechada para ele (as primeiras
+    sem a cópia, os de quando ela entrou. Um selado vale enquanto houver unidade fechada para ele (as primeiras
     unidades pedidas ficam com o estoque que sobrou)."""
     rows = con.execute(
         "SELECT i.*, c.card_id AS live_card, c.foil AS live_foil, c.lang AS live_lang, s.qty - s.opened AS stock,"
@@ -253,7 +253,7 @@ def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> None:
         if not i["available"]:
             con.execute("DELETE FROM trade_items WHERE id = ?", (i["id"],))
             continue
-        if i.get("name") is not None:  # lacrado: uma unidade sai do estoque de quem entrega e vira lacrado de quem recebe
+        if i.get("name") is not None:  # selado: uma unidade sai do estoque de quem entrega e vira selado de quem recebe
             if not i["refused"]:
                 _give_sealed(con, i["sealed"], other(t, i["owner"]), now)
             continue
@@ -273,7 +273,7 @@ def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> None:
 
 
 def _give_sealed(con: sqlite3.Connection, sealed_id: int, to: int, now: str) -> None:
-    """Uma unidade do lacrado muda de dono, pelo preço de mercado de hoje (o pago fica com quem pagou). O lacrado de
+    """Uma unidade do selado muda de dono, pelo preço de mercado de hoje (o pago fica com quem pagou). O selado de
     quem entrega some quando acaba o estoque, a menos que tenha unidades abertas (elas são o histórico das pipelines).
     """
     lot = con.execute("SELECT * FROM sealed WHERE id = ?", (sealed_id,)).fetchone()

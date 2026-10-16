@@ -1,6 +1,6 @@
 """Excluir uma conta pela página (menu da foto): tudo o que é dela sai do cardline (LGPD, art. 18, VI).
 
-Saem a conta, as sessões, as pipelines (com as pastas e os vídeos), a coleção, os lacrados, o histórico de valor, as
+Saem a conta, as sessões, as pipelines (com as pastas e os vídeos), a coleção, os selados, o histórico de valor, as
 atualizações, as negociações, os avisos (e os aparelhos que os recebiam), os compartilhamentos que ela fez, os logos, a foto do perfil e o acesso ao YouTube (revogado no Google) e
 ao Instagram. As cartas que já mudaram de coleção numa troca ficam com quem as recebeu.
 O que foi publicado nas redes fica lá (a pessoa apaga direto na rede), e as cópias dos vídeos já liberados para os

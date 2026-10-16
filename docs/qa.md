@@ -78,7 +78,7 @@ o pronto:
 ```bash
 uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/colecao?jogo=lorcana" --nome colecao
 uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/colecao/lacrados" \
-    --clicar "[data-sealed-open]" --rolar-ate "#sealed-chart" --nome lacrado   # um diálogo aberto e rolado
+    --clicar "[data-sealed-open]" --rolar-ate "#sealed-chart" --nome selado   # um diálogo aberto e rolado
 ```
 
 `--tabelas` abre os "Ver tabela", `--inteira` captura a página toda e `--conta friend` usa a conta grátis (para o

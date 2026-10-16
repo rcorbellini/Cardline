@@ -735,7 +735,7 @@ function setIcon(code, cls = 'seticon') {
 }
 const setTitle = code => S.meta.sets.find(x => x.code === code)?.name || `set ${shortCode(code)}`;
 const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic e Pokémon, os já baixados
-const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', lacrados: 'Registro de lacrados' };
+const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', selados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
   ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>' : '';
 function kindChip(r) { return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>` + partnerChip(r); }
@@ -781,7 +781,7 @@ function jobSummary(j) {  // o que a atualização mudou, numa linha
   if (!r) return '';
   if (j.kind === 'precos') {
     const parts = [`Cartas ${money(r.cards_before)} → ${money(r.cards_after)}${pctDelta(r.cards_before, r.cards_after)}`];
-    if (r.sealed) parts.push(`lacrados ${money(r.sealed_before)} → ${money(r.sealed_after)}`);
+    if (r.sealed) parts.push(`selados ${money(r.sealed_before)} → ${money(r.sealed_after)}`);
     parts.push(`${r.sets.length} ${r.sets.length === 1 ? 'set' : 'sets'}`);
     return parts.join(' · ');
   }
@@ -801,7 +801,7 @@ function jobRow(j) {  // uma atualização na lista: o que rodou, quando, e o qu
       ${j.status === 'failed' ? `<small class="error">${esc(j.message || '')}</small>` : jobSummary(j) ? `<small>${jobSummary(j)}</small>` : ''}
     </span></a></li>`;
 }
-const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Lacrados' };
+const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', selados: 'Selados' };
 function runFan(r) {  // a capa da linha: as cartas que mais valem (ou os boosters), em leque
   const imgs = r.cover || [];
   return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.map(t => `<img loading="lazy" src="${esc(t)}" alt="">`).reverse().join('')}</span>`
@@ -839,7 +839,7 @@ function renderJob() {
   const rows = j.status === 'queued' ? [['Na fila desde', dt(j.started_at)]]
     : [['Início', dt(j.started_at)], ['Fim', j.finished_at ? dt(j.finished_at) : '—'], ['Duração', j.started_at ? dur(j.started_at, j.finished_at) : '—']];
   if (j.kind === 'precos' && j.result) rows.push(['Sets', (r.sets || []).map(esc).join(', ') || '—'], ['Cartas', `${money(r.cards_before)} → ${money(r.cards_after)}${pctDelta(r.cards_before, r.cards_after)}`],
-    ...(r.sealed ? [['Lacrados', `${money(r.sealed_before)} → ${money(r.sealed_after)} (${r.sealed} ${r.sealed === 1 ? 'item' : 'itens'})`]] : []));
+    ...(r.sealed ? [['Selados', `${money(r.sealed_before)} → ${money(r.sealed_after)} (${r.sealed} ${r.sealed === 1 ? 'item' : 'itens'})`]] : []));
   if (j.kind === 'redes' && j.result) rows.push(['Vídeos lidos', r.videos], ['Visualizações', `${fmtInt(r.views_before)} → ${fmtInt(r.views_after)}`]);
   patch($('#view-job'), `<a class="back" href="#/pipelines">← Pipelines</a>
     <div class="runtitle"><h2>Atualização #${j.id}</h2><span class="kindchip job">${esc(j.label)}</span>${statusChip(j)}</div>
@@ -851,7 +851,7 @@ function renderJob() {
 function renderRuns() {
   // "+ Nova pipeline" fica só no topo (computador) e no menu de baixo (celular): aqui seria a terceira vez.
   // As atualizações são do dono (quem visita não vê) e têm a lista delas, para não afogar as pipelines.
-  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Lacrados']];
+  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Selados']];
   const upd = runKind === 'atualizacao', base = `#/pipelines?jogo=${S.game}`;
   const head = upd
     ? `<a class="back" href="${base}">← Pipelines</a><div class="toolbar"><h2>Atualizações</h2></div>`
@@ -922,9 +922,9 @@ function renderRun() {
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
   const adm = r.options?.admin_reprocessed;
   patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
-    (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster lacrado' : 'boosters lacrados'}` : '')
+    (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster selado' : 'boosters selados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
-    (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos lacrados (${esc(setTitle(r.options.sealed.set))})` : '') +
+    (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos selados (${esc(setTitle(r.options.sealed.set))})` : '') +
     (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : '') +
     (adm ? ` · <span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : ''));
   const hits = RO() || !S.lists || r.kind === 'lacrados' ? [] : S.lists.lists.map(l => ({ l,  // as cartas desta pipeline que entram nas suas listas
@@ -956,7 +956,7 @@ function renderRun() {
     <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
       ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde o cadastro</div>` : ''}</div>`);
   else patch($('#r-kpis'), `
-    <div class="panel kpi"><small>${r.kind === 'lacrados' ? (r.pack_items?.some(p => p.product) ? 'Lacrados no registro' : 'Boosters no registro') : 'Cartas na abertura'}</small><b class="num">${money(r.value_open)}</b></div>
+    <div class="panel kpi"><small>${r.kind === 'lacrados' ? (r.pack_items?.some(p => p.product) ? 'Selados no registro' : 'Boosters no registro') : 'Cartas na abertura'}</small><b class="num">${money(r.value_open)}</b></div>
     <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
       ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde ${r.kind === 'lacrados' ? 'o registro' : 'a abertura'}</div>` : ''}</div>
     <div class="panel kpi"><small>Resultado</small><b class="num ${d == null ? '' : cls(d)}">${d == null ? '—' : money(d, true)}</b>
@@ -1080,13 +1080,13 @@ function renderRun() {
   }
 }
 
-// ---- registro de lacrados: os boosters da pilha, com correção de set, remoção e inclusão ----
+// ---- registro de selados: os boosters da pilha, com correção de set, remoção e inclusão ----
 const boosterSets = () => gameSets().filter(x => x.booster).slice().reverse();
 function renderPacks(r, editable) {
   const packs = r.pack_items || [], removed = r.removed || [], pending = r.status === 'stale';
   patch($('#r-cards-sub'), packs.length ? (editable ? 'deslize um booster para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'}`) : '');
   patch($('#r-sanitize'), '');
-  $('#r-cards-title').textContent = packs.some(p => p.product) ? 'Lacrados' : 'Boosters';
+  $('#r-cards-title').textContent = packs.some(p => p.product) ? 'Selados' : 'Boosters';
   patch($('#r-cards'), packs.length ? packs.map(p => {
     const name = esc(p.product ? p.name : p.set_name || setTitle(p.set)), label = `#${p.n}, ${name}`;
     return `<li class="swipe" data-uid="${esc(p.uid)}">
@@ -1114,7 +1114,7 @@ function renderPacks(r, editable) {
       <button class="btn ghost small" data-action="add-pack">Incluir</button></div>` : ''}
     ${RO() ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
       <p>${active(r) ? 'A pipeline está rodando; os boosters ficam editáveis quando ela terminar.'
-        : pending ? 'Edições pendentes: preços, lacrados e vídeo só mudam depois de reprocessar.'
+        : pending ? 'Edições pendentes: preços, selados e vídeo só mudam depois de reprocessar.'
         : 'Deslize um booster para a direita para editar (set e valor) ou para a esquerda para remover, depois reprocesse.'}</p>
       <button class="btn" data-action="resume" ${pending && editable ? '' : 'disabled'}>Reprocessar com as edições</button>
     </div>`}`);
@@ -1124,7 +1124,7 @@ function renderPacks(r, editable) {
 function unsureText(r, u) {
   if (u.reason === 'product') {
     const c = u.candidates[0];
-    return { title: 'Lacrado que não é booster', text: c ? `Parece ${c.name}, de ${c.set_name}. As fotos oficiais desses produtos se parecem: confira qual é.` : 'Confira qual é.' };
+    return { title: 'Selado que não é booster', text: c ? `Parece ${c.name}, de ${c.set_name}. As fotos oficiais desses produtos se parecem: confira qual é.` : 'Confira qual é.' };
   }
   if (u.reason === 'missing') return {
     title: u.rarity ? `Falta uma carta ${u.rarity}` : 'Falta uma carta',
@@ -1188,7 +1188,7 @@ function renderUnsure(r, editable) {
   const thumb = u => u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : '<span class="noimg" aria-hidden="true">?</span>';
   patch($('#r-unsure'), items.length ? `<section class="unsure" aria-labelledby="unsure-title">
     <h4 id="unsure-title">Para conferir (${items.length})</h4>
-    <p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos lacrados' : 'da coleção'} até você dizer o que é.</p>
+    <p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : 'da coleção'} até você dizer o que é.</p>
     <ul>${items.map(u => { const t = unsureText(r, u); return `<li>${thumb(u)}<span><b>${esc(t.title)}</b><small>${esc(t.text)}</small></span>
       ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
         <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button></span>` : ''}</li>`; }).join('')}</ul></section>` : '');
@@ -1243,13 +1243,13 @@ function pickUnsure(uid) {
   $('#dlg').className = 'dlg narrow';
   $('#dlg').showModal();
 }
-// um lacrado da foto que não é booster: as sugestões (os produtos que casaram ali) e, embaixo, o set e o produto do
-// "Adicionar lacrado". A mais parecida já vem escolhida, com o recorte ao lado da foto oficial para comparar
+// um selado da foto que não é booster: as sugestões (os produtos que casaram ali) e, embaixo, o set e o produto do
+// "Adicionar selado". A mais parecida já vem escolhida, com o recorte ao lado da foto oficial para comparar
 function pickProduct(r, u) {
   const sets = gameSets().reverse().sort((a, b) => (b.booster ? 1 : 0) - (a.booster ? 1 : 0));
   $('#dlgbody').innerHTML = `<form class="editcard" id="sealed-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>Qual é este lacrado?</h2>
+      <h2>Qual é este selado?</h2>
       <div class="sealedpick">${u.crop ? `<img src="${esc(u.crop)}" alt="Recorte da foto">` : ''}<img id="sealed-preview" alt="Foto oficial" hidden>
         <span><b id="sealed-name"></b><small id="sealed-price"></small></span></div>
       ${u.candidates.length ? `<ul class="pickcards" id="product-options"><li class="pickhead">Sugestões</li>${u.candidates.map((c, i) => `<li><button type="button" data-opt="${i}">
@@ -1258,9 +1258,9 @@ function pickProduct(r, u) {
           <span class="muted small">${i ? 'Também casou com a foto' : 'O que mais casou com a foto'}</span></span></button></li>`).join('')}</ul>` : ''}
       <div><div class="kv formrows">
         ${setRow('<label for="sealed-set">Set</label>', `<select id="sealed-set" class="grow">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</select>`)}
-        ${setRow(`<label for="sealed-product">Produto</label>${infoBtn('Entra nos lacrados com o preço de mercado de hoje quando você reprocessar.')}`, '<select id="sealed-product" class="grow" disabled></select>')}
+        ${setRow(`<label for="sealed-product">Produto</label>${infoBtn('Entra nos selados com o preço de mercado de hoje quando você reprocessar.')}`, '<select id="sealed-product" class="grow" disabled></select>')}
       </div></div>
-      <div class="actions"><button class="btn" id="sealed-save" disabled>Incluir nos lacrados</button></div>
+      <div class="actions"><button class="btn" id="sealed-save" disabled>Incluir nos selados</button></div>
       <p class="error" id="sealed-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
@@ -1294,7 +1294,7 @@ function editPack(uid) {
   $('#dlgbody').innerHTML = `
     <form class="editcard" id="edit-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>Editar ${p.product ? 'lacrado' : 'booster'} #${p.n}</h2>
+      <h2>Editar ${p.product ? 'selado' : 'booster'} #${p.n}</h2>
       <div class="editpreview pack">
         ${p.crop ? `<img src="${esc(p.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : `<span class="packicon">${setIcon(p.set)}</span>`}
         <div><b>${esc(p.product ? p.name : p.set_name || setTitle(p.set))}</b>${p.product ? `<div class="muted">${esc(p.set_name || setTitle(p.set))}</div>` : ''}${r.photo ? '' : `<div class="muted">aos ${p.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s do vídeo</div>`}
@@ -1302,12 +1302,12 @@ function editPack(uid) {
       </div>
       <div class="fields">
         ${p.product ? '' : `<label>Set<select id="edit-pack-set">${boosterSets().map(x => `<option value="${esc(x.code)}" ${x.code === p.set ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
-        <label>Valor ${p.product ? 'do lacrado' : 'do booster'}
+        <label>Valor ${p.product ? 'do selado' : 'do booster'}
           <span class="inline"><select id="edit-pack-cur" aria-label="Moeda"><option value="BRL">R$</option><option value="USD">US$</option></select>
           <input type="text" id="edit-pack-value" inputmode="decimal" autocomplete="off"></span></label>
       </div>
-      <p class="muted">Vazio usa o preço de mercado do TCGplayer. Um valor informado fica fixo para este ${p.product ? 'lacrado' : 'booster'}: vale
-        ${r.photo ? '' : 'no vídeo, '}nos lacrados e no valor de hoje. As mudanças valem ao reprocessar.</p>
+      <p class="muted">Vazio usa o preço de mercado do TCGplayer. Um valor informado fica fixo para este ${p.product ? 'selado' : 'booster'}: vale
+        ${r.photo ? '' : 'no vídeo, '}nos selados e no valor de hoje. As mudanças valem ao reprocessar.</p>
       <div class="actions"><button class="btn" id="edit-save">Salvar</button></div>
       <p class="error" id="edit-error" hidden></p>
     </form>`;
@@ -2036,12 +2036,12 @@ function syncNarrationOption() {  // a narração, o logo e as cores são do ví
 }
 $('#colors-default').onclick = () => setColors($('#colors-ui'), null);
 $('#opt-overlay').addEventListener('change', syncNarrationOption);
-// ---- booster dos lacrados: o valor de registro e o set vêm dele, e ele sai do estoque ----
+// ---- booster dos selados: o valor de registro e o set vêm dele, e ele sai do estoque ----
 let sealedBoosters = [];
 async function loadSealedBoosters() {
   try { sealedBoosters = await api(`/api/sealed/boosters?game=${S.game}`); } catch { sealedBoosters = []; }
   $('#from-sealed-box').hidden = !sealedBoosters.length || newKind() !== 'abertura';
-  $('#from-sealed').innerHTML = '<option value="">Nenhum: não veio dos lacrados</option>' + sealedBoosters.map(x =>
+  $('#from-sealed').innerHTML = '<option value="">Nenhum: não veio dos selados</option>' + sealedBoosters.map(x =>
     `<option value="${x.id}">${esc(setTitle(x.set_code))} · ${esc(x.name)} (${x.qty} ${x.qty === 1 ? 'fechado' : 'fechados'})</option>`).join('');
   pickSealedBooster();
 }
@@ -2124,16 +2124,16 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   const kind = newKind();
   document.querySelectorAll('#new-form [data-kinds]').forEach(el => { el.hidden = !el.dataset.kinds.split(' ').includes(kind); });
   if (!sealedBoosters.length) $('#from-sealed-box').hidden = true;
-  const lacrados = kind === 'lacrados';
-  $('#paid-label').textContent = lacrados ? 'Valor pago pelos boosters (total)' : 'Valor pago pelo(s) booster(s)';
-  $('#overlay-label').textContent = lacrados ? 'A etiqueta de cada booster, o total da pilha e o resumo por set'
+  const selados = kind === 'lacrados';
+  $('#paid-label').textContent = selados ? 'Valor pago pelos boosters (total)' : 'Valor pago pelo(s) booster(s)';
+  $('#overlay-label').textContent = selados ? 'A etiqueta de cada booster, o total da pilha e o resumo por set'
     : 'As etiquetas de cada carta, o total do booster e o resumo';
-  if (!S.meta.narration.unavailable) $('#narration-label').textContent = lacrados
-    ? 'Um narrador comenta a pilha de lacrados (voz em português, ~2 min a mais)'
+  if (!S.meta.narration.unavailable) $('#narration-label').textContent = selados
+    ? 'Um narrador comenta a pilha de selados (voz em português, ~2 min a mais)'
     : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
   renderNewSets();
   syncDrop();
-  $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : lacrados ? 'Enviar e registrar' : 'Enviar e processar';
+  $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : selados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
   syncPaidNote();
   syncNarrationOption();
@@ -2175,12 +2175,12 @@ async function showTerms() {
   $('#dlgbody').scrollTop = 0;
 }
 document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')) { ev.preventDefault(); showTerms(); } });
-// o cadastro e os lacrados aceitam uma foto no lugar do vídeo (uma página de fichário, as cartas ou os boosters na
+// o cadastro e os selados aceitam uma foto no lugar do vídeo (uma página de fichário, as cartas ou os boosters na
 // mesa); sem o HEIC no accept, o iPhone converte a foto para JPEG ao enviar
 const isPhoto = f => /^image\//.test(f?.type || '') || /\.(jpe?g|png|webp)$/i.test(f?.name || '');
 const PHOTO_KINDS = ['cadastro', 'lacrados'];
 const photoPicked = () => isPhoto(S.file) && PHOTO_KINDS.includes(newKind());
-const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', lacrados: 'os boosters lado a lado, sem um cobrir o outro' };
+const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', selados: 'os boosters lado a lado, sem um cobrir o outro' };
 function syncDrop() {
   const kind = newKind(), photo = PHOTO_KINDS.includes(kind), f = S.file;
   $('#file').accept = photo ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
@@ -2246,9 +2246,9 @@ async function uploadVideo(file, onProgress) {
 $('#new-form').onsubmit = async ev => {
   ev.preventDefault();
   if (S.uploading) return;
-  if (!S.file) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', lacrados: 'Escolha o vídeo ou a foto dos boosters.' }[newKind()]
+  if (!S.file) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', selados: 'Escolha o vídeo ou a foto dos boosters.' }[newKind()]
     || 'Escolha o vídeo da abertura.'); return; }
-  if (isPhoto(S.file) && !PHOTO_KINDS.includes(newKind())) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos lacrados.'); return; }
+  if (isPhoto(S.file) && !PHOTO_KINDS.includes(newKind())) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.'); return; }
   const paidRaw = $('#paid').value.trim();
   const paid = paidRaw ? parseMoney(paidRaw) : null;
   if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
@@ -2534,7 +2534,7 @@ function renderValueChart() {
   const wrap = $('#value-chart');
   const rows = (S.history?.value || []).map(p => ({ day: p.day, cards: p.cards, v: { cards: p.cards_usd, sealed: p.sealed_usd } }));
   const series = [{ key: 'cards', label: 'Cartas', color: 'var(--s-now)' },
-    ...(rows.some(r => r.v.sealed) ? [{ key: 'sealed', label: 'Lacrados', color: 'var(--s-sealed)' }] : [])];
+    ...(rows.some(r => r.v.sealed) ? [{ key: 'sealed', label: 'Selados', color: 'var(--s-sealed)' }] : [])];
   patch($('#value-legend'), series.length > 1 ? series.map(s => `<li><i style="--c:${s.color}"></i>${s.label}</li>`).join('') : '');
   $('#value-tabledetails').hidden = !rows.length;
   if (!rows.length) {
@@ -2616,7 +2616,7 @@ async function startTask(name, query = '') {
 $('#refresh-prices').onclick = () => startTask('prices');
 $('#yt-refresh').onclick = () => startTask('social');
 
-// ---- lacrados: boosters, caixas e decks fechados, cotados pelo TCGplayer ----
+// ---- selados: boosters, caixas e decks fechados, cotados pelo TCGplayer ----
 S.sealed = null;
 let colTab = store.get('coltab', 'cartas');
 function renderColTabs() {
@@ -2670,11 +2670,11 @@ function sealedImg(src, big = false, cls = '') {
   return `<img${cls ? ` class="${cls}"` : ''} src="${esc(url)}" alt="" loading="lazy"${m ? ` data-fallback="${esc(src)}" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}"` : ''}>`;
 }
 function renderSealedTip() {
-  patch($('#sealed-tip'), tipCard('lacrados', 'Lacrados', RO()
-    ? `Boosters, caixas, decks e baús fechados de @${esc(S.viewAs.handle)}.`
-    : `Aqui ficam seus pacotes fechados: boosters, caixas, decks e baús. Para registrar vários, use a
-      <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de lacrados</a> (vídeo ou foto). Para um só, use o botão
-      <a href="#" data-sealed-add>+ Adicionar lacrado</a>, logo abaixo.`));
+  patch($('#sealed-tip'), tipCard('lacrados', 'Selados', RO()
+    ? `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`
+    : `Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes. Para registrar vários, use a
+      <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto). Para um só, use o botão
+      <a href="#" data-sealed-add>+ Adicionar selado</a>, logo abaixo.`));
 }
 function renderSealed() {
   renderSealedTip();
@@ -2690,16 +2690,16 @@ function renderSealed() {
         <span class="muted small">${g.qty} × ${money(g.usd)}</span></span>
       <span class="sval"><b class="num">${money(g.value_usd)}</b>${sealedResult(g.value_of_paid_usd, g.paid_usd)}</span>
     </button>${RO() ? `<div class="rowint">${sealedInterest(g)}</div>` : ''}</li>`).join('')}</ul>`
-    : `<p class="empty">Nenhum lacrado ainda.${RO() ? '' : ' Use “+ Adicionar lacrado”.'}</p>`);
+    : `<p class="empty">Nenhum selado ainda.${RO() ? '' : ' Use “+ Adicionar selado”.'}</p>`);
   if ($('#dlg').open && openSealedKey) openSealed(openSealedKey, true);
 }
-function sealedInterest(g) {  // no lacrado de outra pessoa: põe uma unidade na negociação, como as cartas (da compra que ainda tem)
+function sealedInterest(g) {  // no selado de outra pessoa: põe uma unidade na negociação, como as cartas (da compra que ainda tem)
   const n = g.in_trade || 0, lot = g.lots.find(x => (x.in_trade || 0) < x.qty);
   const on = n ? `<a class="btn ghost small tileint on" href="${tradeHref(g.trade)}">✓ Na negociação${g.qty > 1 ? ` (${n}/${g.qty})` : ''}</a>` : '';
   const more = lot ? `<button class="btn ghost small tileint" data-sealed-interest="${lot.id}">${!S.me?.user ? 'Entrar para negociar' : n ? '+ Mais um' : 'Tenho interesse'}</button>` : '';
   return on + more;
 }
-// o detalhe do lacrado: a foto grande, o valor de hoje e as compras, cada uma com a quantidade e o pago
+// o detalhe do selado: a foto grande, o valor de hoje e as compras, cada uma com a quantidade e o pago
 let openSealedKey = null;
 // o pago por unidade numa linha do formulário: o valor e a moeda (opcional)
 const paidRow = (id, paid, cur, info = '') => setRow(`<label for="${id}-paid">Pago, cada</label>${info ? infoBtn(info) : ''}`,
@@ -2720,7 +2720,7 @@ function openSealed(key, keep = false) {
   openSealedKey = key;
   const own = !RO(), tcg = g.product_id ? `https://www.tcgplayer.com/product/${g.product_id}` : null;
   const lots = g.lots.map(x => {
-    const where = x.run_id ? `<a href="#/pipelines/${x.run_id}" onclick="document.getElementById('dlg').close()">Pipeline de lacrados #${x.run_id}</a> · ${dt(x.added_at)}`
+    const where = x.run_id ? `<a href="#/pipelines/${x.run_id}" onclick="document.getElementById('dlg').close()">Pipeline de selados #${x.run_id}</a> · ${dt(x.added_at)}`
       : `Adicionada em ${dt(x.added_at)}`;
     return `<li><div class="lotline"><b>${x.qty} ×</b> ${paidEach(x) ? `pago ${paidEach(x)} cada` : '<span class="muted">sem o valor pago</span>'}
         ${sealedResult(x.value_usd, x.paid_total_usd)}</div>
@@ -2742,7 +2742,7 @@ function openSealed(key, keep = false) {
           ${g.paid_usd != null ? kv(g.paid_all ? 'Pago' : 'Pago (das compras com valor)', money(g.paid_usd)) + kv('Resultado', sealedResult(g.value_of_paid_usd, g.paid_usd)) : ''}
         </dl>
         ${own ? '' : `<div class="cardactions">${sealedInterest(g)}</div>`}
-        ${g.product_id != null ? `<section class="cardchart"><div class="charthead"><b class="copieshead">Valor do lacrado</b>
+        ${g.product_id != null ? `<section class="cardchart"><div class="charthead"><b class="copieshead">Valor do selado</b>
           <ul class="legend" id="sealed-legend"></ul></div>
           <div class="chartwrap" id="sealed-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>` : ''}
         <p class="error" id="lot-error" hidden></p>
@@ -2781,17 +2781,17 @@ function openSealed(key, keep = false) {
       return;
     }
     const x = g.lots.find(l => String(l.id) === b.dataset.lotDel);
-    if (!await ask('Remover esta compra dos lacrados?', { text: `${x.qty} × ${x.name}`, ok: 'Remover', danger: true })) return;
+    if (!await ask('Remover esta compra dos selados?', { text: `${x.qty} × ${x.name}`, ok: 'Remover', danger: true })) return;
     try { await api(`/api/sealed/${x.id}`, { method: 'DELETE' }); await loadSealed(); } catch (err) { fail(err); }
   };
 }
-// o preço de mercado do lacrado a cada atualização, com o pago por unidade de cada compra (no dia em que entrou)
+// o preço de mercado do selado a cada atualização, com o pago por unidade de cada compra (no dia em que entrou)
 async function sealedChart(g) {
   const wrap = $('#sealed-chart');
   let prices;
   try { prices = await api(`/api/sealed/prices?product=${g.product_id}`); }
   catch (err) { patch(wrap, `<p class="muted chartempty">${esc(err.message)}</p>`); return; }
-  if (!wrap.isConnected) return;  // o diálogo já mostra outro lacrado
+  if (!wrap.isConnected) return;  // o diálogo já mostra outro selado
   const days = new Map(prices.map(p => [p.day, { market: p.usd }]));
   for (const x of g.lots) {
     const day = (x.added_at || '').slice(0, 10);
@@ -2804,12 +2804,12 @@ async function sealedChart(g) {
   const series = [{ key: 'market', label: 'Mercado', color: 'var(--s-now)' },
     ...(rows.some(r => r.v.paid != null) ? [{ key: 'paid', label: 'Pago, cada', color: 'var(--s-spent)', points: true }] : [])];
   patch($('#sealed-legend'), series.map(s => `<li><i style="--c:${s.color}"></i>${s.label}</li>`).join(''));
-  if (!rows.length) { patch(wrap, '<p class="muted chartempty">Ainda não há preço deste lacrado.</p>'); return; }
+  if (!rows.length) { patch(wrap, '<p class="muted chartempty">Ainda não há preço deste selado.</p>'); return; }
   chartWidths.set(wrap, Math.round(wrap.getBoundingClientRect().width));
   const rate = () => S.meta.rates[S.cur] ?? 1;
-  timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor do lacrado' });
+  timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor do selado' });
 }
-async function wantSealed(b) {  // "Tenho interesse" num lacrado de outra pessoa
+async function wantSealed(b) {  // "Tenho interesse" num selado de outra pessoa
   if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
   b.disabled = true;
   try { if (await tradeAdd({ owner: S.viewAs.id, sealed: +b.dataset.sealedInterest }, S.viewAs.handle)) { await refresh(true); await loadSealed(); } }
@@ -2819,14 +2819,14 @@ async function wantSealed(b) {  // "Tenho interesse" num lacrado de outra pessoa
 function renderSealedResumo() {
   const d = S.sealed;
   if (!d) return;
-  if (!d.items.length) { patch($('#sealed-resumo'), `<p class="muted chartempty">Nenhum lacrado na coleção.${RO() ? '' : ' Adicione em Coleção → Lacrados.'}</p>`); return; }
+  if (!d.items.length) { patch($('#sealed-resumo'), `<p class="muted chartempty">Nenhum selado na coleção.${RO() ? '' : ' Adicione em Coleção → Selados.'}</p>`); return; }
   const all = d.items.every(x => x.paid != null);  // o resultado compara só o que tem valor pago
   const tiles = [['Valor hoje', money(d.value_usd)], ['Itens', d.qty],
     ...(d.paid_usd != null ? [[all ? 'Pago' : 'Pago (dos informados)', money(d.paid_usd)], ['Resultado', sealedResult(d.value_of_paid_usd, d.paid_usd)]] : [])];
   patch($('#sealed-resumo'), `<div class="sealedtiles">${tiles.map(([k, v]) => `<div><small>${k}</small><b class="num">${v}</b></div>`).join('')}</div>
     <ul class="sealedtop">${d.items.slice(0, 5).map(x => `<li>${sealedImg(x.image)}
       <span><b>${esc(x.name)}</b><small class="muted">${esc(setTitle(x.set_code))} · ${x.qty}×</small></span><b class="num">${money(x.value_usd)}</b></li>`).join('')}</ul>
-    ${d.items.length > 5 ? `<p class="muted small">e mais ${d.items.length - 5} na Coleção → Lacrados.</p>` : ''}`);
+    ${d.items.length > 5 ? `<p class="muted small">e mais ${d.items.length - 5} na Coleção → Selados.</p>` : ''}`);
 }
 $('#sealed-goto').onclick = () => { colTab = 'lacrados'; store.set('coltab', colTab); };
 let sealedProducts = [];
@@ -2841,7 +2841,7 @@ async function loadSealedProducts() {
   if (!sel.isConnected) return;  // o diálogo fechou enquanto buscava
   sealedProducts = list || [];
   if (list) sel.innerHTML = list.length ? list.map(p => `<option value="${p.product_id}">${esc(p.name)}</option>`).join('')
-    : '<option>Nenhum lacrado deste set no TCGplayer</option>';
+    : '<option>Nenhum selado deste set no TCGplayer</option>';
   sel.disabled = !sealedProducts.length;
   pickSealedProduct();
 }
@@ -2853,20 +2853,20 @@ function pickSealedProduct() {  // o produto escolhido aparece em cima, com a fo
   $('#sealed-price').textContent = p ? (p.usd != null ? `Mercado hoje: ${money(p.usd)} cada` : 'Sem preço de mercado no TCGplayer agora') : '';
   $('#sealed-save').disabled = !p;
 }
-// adicionar um lacrado: o diálogo em linhas, como o "Adicionar carta" (o produto em cima, as escolhas embaixo)
+// adicionar um selado: o diálogo em linhas, como o "Adicionar carta" (o produto em cima, as escolhas embaixo)
 function sealedForm() {
   const sets = gameSets().reverse().sort((a, b) => (b.booster ? 1 : 0) - (a.booster ? 1 : 0));
   $('#dlgbody').innerHTML = `<form class="editcard" id="sealed-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>Adicionar lacrado</h2>
+      <h2>Adicionar selado</h2>
       <div class="sealedpick"><img id="sealed-preview" alt="" hidden><span><b id="sealed-name"></b><small id="sealed-price"></small></span></div>
       <div><div class="kv formrows">
         ${setRow('<label for="sealed-set">Set</label>', `<select id="sealed-set" class="grow">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')}</select>`)}
         ${setRow('<label for="sealed-product">Produto</label>', '<select id="sealed-product" class="grow" disabled></select>')}
         ${setRow('Quantidade', qtyStepper('sealed-qty'))}
-        ${paidRow('sealed', null, S.cur === 'USD' ? 'USD' : 'BRL', 'O pago é por unidade e opcional. Com ele, o lacrado entra no resultado da coleção.')}
+        ${paidRow('sealed', null, S.cur === 'USD' ? 'USD' : 'BRL', 'O pago é por unidade e opcional. Com ele, o selado entra no resultado da coleção.')}
       </div></div>
-      <div class="actions"><button class="btn" id="sealed-save" disabled>Adicionar aos lacrados</button></div>
+      <div class="actions"><button class="btn" id="sealed-save" disabled>Adicionar aos selados</button></div>
       <p class="error" id="sealed-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';
@@ -3523,7 +3523,7 @@ new ResizeObserver(([entry]) => {
 // ---- plano: o grátis tem um limite por dia de cada tipo de pipeline e de atualizações ----
 S.quota = null;
 const QUOTA_WHAT = { abertura: ['abertura de booster', 'aberturas de booster'], cadastro: ['cadastro de coleção', 'cadastros de coleção'],
-  lacrados: ['registro de lacrados', 'registros de lacrados'], atualizacao: ['atualização', 'atualizações'] };
+  selados: ['registro de selados', 'registros de selados'], atualizacao: ['atualização', 'atualizações'] };
 const quotaLeft = what => !S.quota?.limits || (S.quota.used[what] || 0) < S.quota.limits[what];
 function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cadastro de coleção..."
   const q = S.quota;
@@ -3566,14 +3566,14 @@ function renderAdmin() {
   if (!a) { patch($('#view-admin'), '<p class="empty">Carregando…</p>'); return; }
   const sum = o => Object.values(o || {}).reduce((x, n) => x + n, 0);
   const NET = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
-  const KIND = { abertura: ['abertura', 'aberturas'], cadastro: ['cadastro', 'cadastros'], lacrados: ['registro de lacrados', 'registros de lacrados'] };
+  const KIND = { abertura: ['abertura', 'aberturas'], cadastro: ['cadastro', 'cadastros'], selados: ['registro de selados', 'registros de selados'] };
   const GAME = Object.fromEntries(S.meta.games.map(g => [g.key, g.short]));
   const name = (nm, n) => Array.isArray(nm) ? nm[n === 1 ? 0 : 1] : nm;  // [singular, plural] ou um nome só
   const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(name(names[k], n) || k)}`).join(' · ') || '—';
   // os números em cartões, como os das Estatísticas, e as contas como linhas, no padrão das listas
   const usage = u => u.plan !== 'free' ? 'sem limite'  // o administrador e, por enquanto, o Premium
-    : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, lacrados: 1, atualizacao: 2 }).map(([k, lim]) =>
-      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
+    : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, selados: 1, atualizacao: 2 }).map(([k, lim]) =>
+      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', selados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
   const plan = p => ({ admin: 'Administrador', free: 'Grátis', premium: 'Premium' }[p] || p);
   const planAction = u => u.plan === 'admin' ? ''
     : u.plan === 'premium' ? `<button type="button" class="linkbtn" data-plan-user="${u.id}" data-plan="free">Voltar ao grátis</button>`
@@ -3585,7 +3585,7 @@ function renderAdmin() {
       ${statCard('Publicados pelo cardline', fmtInt(sum(a.videos.api)), list(a.videos.api, NET))}
       ${statCard('Vinculados', fmtInt(sum(a.videos.link)), sum(a.videos.link) ? list(a.videos.link, NET) : 'postados pelo app')}
       ${statCard('Vídeos gerados', fmtInt(a.videos.rendered), `${fmtInt(a.videos.narrated)} narrados`)}
-      ${statCard('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} lacrados`)}
+      ${statCard('Cartas registradas', fmtInt(a.cards.total), `${list(a.cards.by_game, GAME)} · ${fmtInt(a.cards.sealed)} selados`)}
       ${statCard('Pipelines', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
       ${statCard('Contas', fmtInt(a.users.length), [count('free') && `${count('free')} grátis`, count('premium') && `${count('premium')} premium`].filter(Boolean).join(' · '))}
     </div>
@@ -3597,7 +3597,7 @@ function renderAdmin() {
           <small class="usage">${usage(u)}</small></span>
         <span class="uplan"><b>${plan(u.plan)}</b>${planAction(u)}</span>
       </div></li>`).join('')}</ul>
-      <p class="kvnote">Uso de hoje (feito/limite): A aberturas, C cadastros, L registros de lacrados, U atualizações.
+      <p class="kvnote">Uso de hoje (feito/limite): A aberturas, C cadastros, L registros de selados, U atualizações.
         O Premium tem as listas de cartas sem limite; os outros limites dele ainda são os do grátis.</p>
       <p class="error" id="plan-error" hidden></p></section>
     <section><h3 class="grouphead">Vídeos liberados para os parceiros (${a.partner_videos.length})</h3>
@@ -3978,7 +3978,7 @@ function openAccount() {
           autocomplete="off" spellcheck="false" aria-label="Endereço do perfil"><button class="btn ghost small">Salvar</button></form>
       ${setRow(`<label for="profile-public">Perfil público</label>${infoBtn('', 'O que o perfil público mostra')}`, `<input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}>`)}
     </div><p class="error" id="profile-error" hidden></p></section>
-    <section>${kvHead('Compartilhado com' + infoBtn('Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê a sua coleção, os lacrados, as pipelines e as estatísticas, sem poder mudar nada.'))}<div class="kv"><div class="rows" id="share-list"></div>
+    <section>${kvHead('Compartilhado com' + infoBtn('Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê a sua coleção, os selados, as pipelines e as estatísticas, sem poder mudar nada.'))}<div class="kv"><div class="rows" id="share-list"></div>
       <form class="kvform" id="share-form"><input type="email" id="share-email" placeholder="e-mail do Google"
           autocomplete="off" required aria-label="E-mail para compartilhar"><button class="btn ghost small" id="share-add">Compartilhar</button></form></div>
       <p class="error" id="share-error" hidden></p></section>
@@ -3992,7 +3992,7 @@ function openAccount() {
       ${S.me.admin ? setRow('Painel', '<a href="#/admin" data-close>Admin e sets ›</a>', 'adminlink') : ''}
       <div><button type="button" class="linkbtn" id="logout">Sair</button></div>
     </div></section>
-    ${S.me.admin ? '' : `<section><div class="kv"><div><button type="button" class="linkbtn danger" id="account-delete">Excluir minha conta</button>${infoBtn('Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os lacrados, os logos, os compartilhamentos e o acesso ao YouTube e ao Instagram. Antes de excluir, o cardline pede para você confirmar.', 'O que a exclusão apaga')}</div></div></section>`}
+    ${S.me.admin ? '' : `<section><div class="kv"><div><button type="button" class="linkbtn danger" id="account-delete">Excluir minha conta</button>${infoBtn('Apaga para sempre a conta, as pipelines com os vídeos, a coleção, os selados, os logos, os compartilhamentos e o acesso ao YouTube e ao Instagram. Antes de excluir, o cardline pede para você confirmar.', 'O que a exclusão apaga')}</div></div></section>`}
   </div>`;
   renderShares();
   if (!S.me.admin) loadQuota().then(() => {  // o uso de hoje, sempre fresco ao abrir
@@ -4026,7 +4026,7 @@ function openAccount() {
   };
   const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
   const publicLabel = () => { $('#profile-public').closest('div').querySelector('.infobtn').dataset.info = $('#profile-public').checked
-    ? 'Público: qualquer pessoa com o link vê a sua coleção, os lacrados e as pipelines.'
+    ? 'Público: qualquer pessoa com o link vê a sua coleção, os selados e as pipelines.'
     : 'Privado: só você e quem está em "Compartilhado com". Quem abrir o link vê como pedir acesso.';
     if (infoOpen) { const b = infoOpen; closeInfo(); openInfo(b); } };
   publicLabel();
@@ -4151,7 +4151,7 @@ function confirmDeleteAccount() {
   $('#dlgbody').innerHTML = `<form class="editcard account" id="delete-form">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <h2>Excluir a conta</h2>
-    <p>Isso não tem volta. Saem do cardline a sua conta, as pipelines com todos os vídeos, a coleção, os lacrados, o
+    <p>Isso não tem volta. Saem do cardline a sua conta, as pipelines com todos os vídeos, a coleção, os selados, o
       histórico de valor, os logos, os compartilhamentos que você fez e o acesso ao YouTube e ao Instagram.</p>
     <p class="muted">O que você publicou nas suas redes continua lá: apague direto na rede. Os vídeos de abertura já
       liberados para os perfis parceiros seguem o <a href="/termos" target="_blank" rel="noopener">termo de uso</a>.</p>
@@ -4734,7 +4734,7 @@ async function tradeAdd(body, handle) {  // põe a carta na negociação; com o 
     if (!err.detail?.share) throw err;
     if (!await ask(`Compartilhar a sua conta com @${handle}?`, { ok: 'Compartilhar', text: [
       `Para negociar, @${handle} precisa ver a sua coleção e poder pedir cartas suas em troca.`,
-      'A conta fica compartilhada só para ver: a coleção, os lacrados, as pipelines e as estatísticas. Para parar de compartilhar, use o menu da sua foto.'] })) return false;
+      'A conta fica compartilhada só para ver: a coleção, os selados, as pipelines e as estatísticas. Para parar de compartilhar, use o menu da sua foto.'] })) return false;
     await api('/api/trades/items', json({ ...body, share: true }));
     try { S.me.my_shares = (await api('/api/shares')).mine; } catch {}  // o menu da foto já mostra o compartilhamento
     return true;
@@ -4837,7 +4837,7 @@ function tradeItem(t, i) {
   ].join('') : '';
   if (i.name) return `<li class="tradeitem${i.refused || (!i.available && open) ? ' out' : ''}">
     ${sealedImg(i.image, false, 'sealedthumb')}
-    <div class="info"><div><b>${esc(i.name)}</b> <span class="chip">lacrado</span></div>
+    <div class="info"><div><b>${esc(i.name)}</b> <span class="chip">selado</span></div>
       <div class="muted small">${esc(setTitle(i.set))}</div>
       <div class="line"><span class="origin">${origin}</span>${state}</div>
       ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>
@@ -4917,7 +4917,7 @@ $('#view-trade').addEventListener('click', async ev => {
     $('#trade-error').textContent = e.message; $('#trade-error').hidden = false;
   }
 });
-async function pickTradeCards(t, mine) {  // escolher cartas e lacrados de uma coleção (a sua ou a do outro) para a negociação
+async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma coleção (a sua ou a do outro) para a negociação
   const owner = mine ? S.me.user.id : t.other.id, who = `@${esc(t.other.handle)}`;
   $('#dlgbody').innerHTML = `<div class="editcard">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
@@ -4937,7 +4937,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas e lacrados de uma c
     const q = norm($('#pick-q').value.trim());
     const sealedRows = lots.map((x, i) => ({ x, i, here: x.trade === t.id ? x.in_trade : 0 }))
       .filter(r => !q || norm(`${r.x.name} ${setTitle(r.x.set_code)}`).includes(q));
-    const sealedHtml = sealedRows.length ? `<li class="pickhead">Lacrados</li>${sealedRows.map(({ x, i, here }) => `<li><button type="button" data-add-sealed="${i}" ${here >= x.qty ? 'disabled' : ''}>
+    const sealedHtml = sealedRows.length ? `<li class="pickhead">Selados</li>${sealedRows.map(({ x, i, here }) => `<li><button type="button" data-add-sealed="${i}" ${here >= x.qty ? 'disabled' : ''}>
       ${sealedImg(x.image, false, 'sealedthumb')}
       <span class="pickinfo"><b>${esc(x.name)}</b><span class="muted small">${esc(setTitle(x.set_code))} · ${money(x.usd)} · ${here ? `${here} de ${x.qty} na negociação` : `${x.qty} ${x.qty === 1 ? 'fechado' : 'fechados'}`}</span></span></button></li>`).join('')}
       <li class="pickhead">Cartas</li>` : '';

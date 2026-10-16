@@ -1070,7 +1070,7 @@ class Overlay:
 
 
 class SealedOverlay(Overlay):
-    """Vídeo do registro de lacrados: cada booster colocado na pilha ganha a etiqueta com o set e o preço; o
+    """Vídeo do registro de selados: cada booster colocado na pilha ganha a etiqueta com o set e o preço; o
     painel do topo conta os boosters e soma o valor; a capa mostra os sets e o resumo agrupa por set."""
 
     def __init__(self, scan: dict, money: Money, size: tuple[int, int], paid_usd: float | None = None,
@@ -1108,7 +1108,7 @@ class SealedOverlay(Overlay):
         if icon:
             s.paste(icon, (ox + 20 * u, oy + (h - icon.height) / 2))
         x0 = ox + 30 * u + lead
-        s.text((x0, oy + 34 * u), "LACRADOS", "SemiBold", 25 * u, th.gold())
+        s.text((x0, oy + 34 * u), "SELADOS", "SemiBold", 25 * u, th.gold())
         s.text((x0, oy + 72 * u), f"{shown} {'booster' if shown == 1 else 'boosters'}", "Medium", 27 * u, th.muted)
         s.text((ox + w - 30 * u, oy + h / 2), total_text, "ExtraBold", 62 * u, th.white, anchor="rm")
         img = s.done(shadow=12 * u)
@@ -1145,7 +1145,7 @@ class SealedOverlay(Overlay):
         cover = super()._cover_sprites()
         u, W = self.u, self.W
         th = self.theme
-        lines = [("REGISTRO DE LACRADOS", "SemiBold", 30 * u, th.gold()),
+        lines = [("REGISTRO DE SELADOS", "SemiBold", 30 * u, th.gold()),
                  (f"{n} {'booster' if n == 1 else 'boosters'}", "ExtraBold", 96 * u, th.white),
                  (f"{len(sets)} {'set' if len(sets) == 1 else 'sets'}", "SemiBold", 34 * u, th.muted)]
         if self.paid:
@@ -1186,7 +1186,7 @@ class SealedOverlay(Overlay):
         ox, oy = shadow, shadow
         th = self.theme
         s.body([ox, oy, ox + w, oy + h], 36 * u, th, th.deep(242), outline=th.gold(150), width=2 * u)
-        s.text((ox + w / 2, oy + 46 * u), "RESUMO DOS LACRADOS", "SemiBold", 28 * u, th.gold(), anchor="mm")
+        s.text((ox + w / 2, oy + 46 * u), "RESUMO DOS SELADOS", "SemiBold", 28 * u, th.gold(), anchor="mm")
         total = sum(c.get("price_usd") or 0 for c in self.cards)
         s.text((ox + w / 2, oy + 112 * u), self.money.fmt(total), "ExtraBold", 80 * u, th.white, anchor="mm")
         n = len(self.cards)

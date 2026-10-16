@@ -25,7 +25,7 @@ NAMES = {"admin": "Administrador", "free": "Grátis", "premium": "Premium"}
 WHAT = {  # (singular, plural) para as mensagens
     "abertura": ("abertura de booster", "aberturas de booster"),
     "cadastro": ("cadastro de coleção", "cadastros de coleção"),
-    "lacrados": ("registro de lacrados", "registros de lacrados"),
+    "lacrados": ("registro de selados", "registros de selados"),
     "atualizacao": ("atualização", "atualizações"),
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)

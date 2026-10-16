@@ -137,10 +137,10 @@ def estimate(text: str) -> float:
 
 # --- roteiro ----------------------------------------------------------------------------------
 
-INTROS = ["{pago}. Um booster lacrado. E uma fé inabalável.", "{pago}. Um booster. E muita esperança.",
+INTROS = ["{pago}. Um booster selado. E uma fé inabalável.", "{pago}. Um booster. E muita esperança.",
           "{pago} num booster. O que pode dar errado?"]
-INTROS_PACKS = ["{pago}. {n} boosters lacrados. E uma fé inabalável.", "{pago}. {n} boosters. O que pode dar errado?"]
-INTROS_FREE = ["Um booster lacrado. E uma fé inabalável.", "Um booster. E muita esperança.",
+INTROS_PACKS = ["{pago}. {n} boosters selados. E uma fé inabalável.", "{pago}. {n} boosters. O que pode dar errado?"]
+INTROS_FREE = ["Um booster selado. E uma fé inabalável.", "Um booster. E muita esperança.",
                "Mais um booster. O que pode dar errado?"]
 HOPE = ["Calma. As boas vêm no final... é o que dizem.", "Respira. Ainda tem carta.", "Calma... ainda dá tempo de virar."]
 OMENS = ["Comum. O universo está avisando.", "Hmm. Isso não cheira bem.", "Mais uma comum. Mau sinal."]
@@ -370,11 +370,11 @@ def plan(tl: Timeline, jokes: dict[int, str], rng: random.Random, max_jokes: int
     return [{"t": round(p[0], 2), "texto": p[2], "tipo": p[3]} for p in sorted(placed)]
 
 
-# lacrados: não é abertura, é inventário (sem piadas de carta; os nomes dos sets em inglês a voz erra)
-SEALED_INTROS = ["{pago} em boosters lacrados. Hoje ninguém abre nada.", "{pago}. {n} boosters. Hora de contar o estoque."]
-SEALED_INTROS_FREE = ["{n} boosters lacrados. Hoje ninguém abre nada.", "Hoje não é abertura. É inventário."]
+# selados: não é abertura, é inventário (sem piadas de carta; os nomes dos sets em inglês a voz erra)
+SEALED_INTROS = ["{pago} em boosters selados. Hoje ninguém abre nada.", "{pago}. {n} boosters. Hora de contar o estoque."]
+SEALED_INTROS_FREE = ["{n} boosters selados. Hoje ninguém abre nada.", "Hoje não é abertura. É inventário."]
 SEALED_LINES = ["E vai pra pilha.", "A pilha só cresce.", "Esse eu não abro... por enquanto.", "Resistindo à tentação.",
-                "Calma, é só pra contar.", "Lacrado e bonito.", "Mais um pro estoque."]
+                "Calma, é só pra contar.", "Selado e bonito.", "Mais um pro estoque."]
 SEALED_REPEAT = "Mais um do mesmo set? Tá virando coleção."
 SEALED_ENDINGS = {
     "profit": ["Vale mais do que eu paguei. Agora ninguém abre!"],
@@ -385,7 +385,7 @@ SEALED_ENDINGS = {
 
 
 def write_sealed_script(tl: Timeline, seed: int) -> dict:
-    """Roteiro do registro de lacrados: a abertura na capa, um comentário a cada poucos boosters e o desfecho."""
+    """Roteiro do registro de selados: a abertura na capa, um comentário a cada poucos boosters e o desfecho."""
     rng = random.Random(seed)
     n = spell(str(len(tl.cards))).capitalize()
     if tl.paid:
@@ -540,7 +540,7 @@ class Voice:
         return " ".join(s.text for s in segments).strip()
 
 
-SAMPLE_TEXT = "Quarenta reais. Um booster lacrado. E uma fé inabalável."
+SAMPLE_TEXT = "Quarenta reais. Um booster selado. E uma fé inabalável."
 VOICE_NAMES = [  # as vozes que vêm com o XTTS-v2 (a mesma lista do speakers_xtts.pth)
     "Claribel Dervla", "Daisy Studious", "Gracie Wise", "Tammie Ema", "Alison Dietlinde", "Ana Florence",
     "Annmarie Nele", "Asya Anara", "Brenda Stern", "Gitta Nikolina", "Henriette Usha", "Sofia Hellen", "Tammy Grit",

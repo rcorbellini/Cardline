@@ -33,7 +33,7 @@ class Game:
     hashtags: str = ""
     image_ext: str = ".jpg"
     joke_hint: str = ""  # para a narração: como chamar personagens e cartas
-    product_prefix: str = ""  # o que tirar do começo do nome de um lacrado no TCGplayer
+    product_prefix: str = ""  # o que tirar do começo do nome de um selado no TCGplayer
     # as regras do deck: o tamanho mínimo, as cópias de cada carta (pelo nome), quantas cores no máximo e o tipo de
     # carta que não tem limite de cópias (terreno básico, energia básica)
     deck: dict = field(default_factory=lambda: {"size": 60, "copies": 4})

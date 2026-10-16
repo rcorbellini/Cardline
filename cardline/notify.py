@@ -55,12 +55,12 @@ def mark_read(con: sqlite3.Connection, user_id: int) -> None:
 
 
 def run_finished(con: sqlite3.Connection, run_id: int, unsure: int = 0, boss_id: int | None = None) -> None:
-    """O aviso do fim de uma pipeline para o dono dela: terminou (com quantas cartas ou lacrados, e quantos itens o
+    """O aviso do fim de uma pipeline para o dono dela: terminou (com quantas cartas ou selados, e quantos itens o
     reconhecimento deixou para conferir) ou falhou."""
     run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
     if run is None or run["user_id"] is None or run["status"] not in ("done", "failed"):
         return
-    what = {"abertura": "A abertura", "cadastro": "O cadastro", "lacrados": "O registro de lacrados"}.get(run["kind"], "A pipeline")
+    what = {"abertura": "A abertura", "cadastro": "O cadastro", "lacrados": "O registro de selados"}.get(run["kind"], "A pipeline")
     name = f"{what} #{run_id} de {games.get(run['game'] or 'lorcana').short}"
     if run["status"] == "failed":
         error = (run["error"] or "erro desconhecido").strip().splitlines()[0][:160]
@@ -69,7 +69,7 @@ def run_finished(con: sqlite3.Connection, run_id: int, unsure: int = 0, boss_id:
         n, others = con.execute("SELECT COALESCE(SUM(qty), 0), COUNT(*) FILTER (WHERE name != 'Booster Pack') FROM sealed"
                                 " WHERE run_id = ?", (run_id,)).fetchone()
         what = ("item", "itens") if others else ("booster", "boosters")  # com caixas e kits escolhidos na foto
-        text = f"{name} terminou: {n} {what[0] if n == 1 else what[1]} nos lacrados."
+        text = f"{name} terminou: {n} {what[0] if n == 1 else what[1]} nos selados."
     else:
         n = con.execute("SELECT COUNT(*) FROM collection WHERE run_id = ?", (run_id,)).fetchone()[0]
         text = f"{name} terminou: {n} {'carta' if n == 1 else 'cartas'} na coleção."

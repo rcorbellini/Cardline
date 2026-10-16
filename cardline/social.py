@@ -187,7 +187,7 @@ def invite(site: str | None, sealed: bool = False) -> str:
     """O convite no fim da legenda: o vídeo é do cardline, e quem assiste pode fazer o seu."""
     if not site:
         return ""
-    how = ("filme os seus boosters lacrados e receba o vídeo com o valor da pilha" if sealed
+    how = ("filme os seus boosters selados e receba o vídeo com o valor da pilha" if sealed
            else "envie o vídeo da sua abertura e receba de volta com o preço de cada carta")
     return f"Vídeo feito pelo {site}. Faça o seu também: {how}.\n\n"
 
@@ -208,16 +208,16 @@ def suggestion(scan: dict, set_names: dict[str, str], tags: list[str] = (), site
 
 
 def sealed_suggestion(scan: dict, set_names: dict[str, str], tags: list[str] = (), site: str | None = None) -> dict:
-    """Título e legenda do vídeo de registro de lacrados (sem o valor: ele aparece no fim do vídeo)."""
+    """Título e legenda do vídeo de registro de selados (sem o valor: ele aparece no fim do vídeo)."""
     game = games.get(scan.get("game"))
     tags = game_tags(scan, tags)
     n = len(scan.get("packs", []))
     sets = list(dict.fromkeys(set_names.get(p["set"], f"set {p['set']}") for p in scan.get("packs", [])))
-    what = "um booster lacrado" if n == 1 else f"{n} boosters lacrados"
+    what = "um booster selado" if n == 1 else f"{n} boosters selados"
     title = f"Contando {what} | {game.name}"
     caption = (f"Registro de {what} de {game.name}: {', '.join(sets[:6])}{' e outros' if len(sets) > 6 else ''}.\n"
                "Preço de mercado de cada booster (TCGplayer) no dia do registro. Quanto vale a pilha?\n\n"
-               f"{invite(site, sealed=True)}{game.hashtags} #lacrado")
-    return {"title": title[:100], "caption": caption, "tags": list(dict.fromkeys([*tags, *sets, "lacrado"])),
+               f"{invite(site, sealed=True)}{game.hashtags} #selado")
+    return {"title": title[:100], "caption": caption, "tags": list(dict.fromkeys([*tags, *sets, "selado"])),
             "hashtags": HASHTAGS}
 

@@ -21,7 +21,7 @@ Monkeypatch o que sairia do PC:
 |---|---|
 | Cotação do dólar | `monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))` e o mesmo em `cardline.server.usd_brl` |
 | Pipelines rodando | `monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)`: a pipeline fica na fila |
-| TCGplayer (lacrados) | `monkeypatch.setattr(sealed.lorcast, "fetch", fake)`, que devolve o JSON do tcgcsv (veja `test_sealed.py`) |
+| TCGplayer (selados) | `monkeypatch.setattr(sealed.lorcast, "fetch", fake)`, que devolve o JSON do tcgcsv (veja `test_sealed.py`) |
 | Preços das cartas | `monkeypatch.setattr("cardline.catalog.fetch_cards", lambda con, code, langs=(): [])` |
 | Sincronização de sets | o fixture `fake_sync` de `test_sets.py` (um processo curto no lugar do `cardline sync`) |
 

@@ -804,7 +804,7 @@ a.netbadge { border-radius: 6px; }
 a.netbadge:hover { background: var(--panel-2); }
 .netbadge.pending { opacity: .5; outline: 1px dashed var(--muted); outline-offset: -1px; border-radius: 6px; }
 
-/* Lacrados */
+/* Selados */
 .coltabs { margin: 14px 0 0; }
 .subtabs { margin: 18px 0 4px; }
 .sealedintro { margin: 0; flex: 1 1 320px; font-size: 13px; }
@@ -813,7 +813,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealedpick span { display: grid; gap: 2px; min-width: 0; }
 .sealedpick small { color: var(--muted); font-size: 13px; }
 .sealedlist { display: grid; gap: 10px; padding-bottom: 48px; }
-/* os lacrados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
+/* os selados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
 .panel.slist { list-style: none; margin: 0 0 48px; padding: 0; overflow: hidden; }
 .slist > li { border-bottom: 1px solid var(--line); }
 .slist > li:last-child { border-bottom: 0; }
@@ -866,7 +866,7 @@ a.netbadge:hover { background: var(--panel-2); }
   background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted);
 }
 .runfan.job svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-/* um lacrado no leque: a foto recortada inteira, com sombra, sem o fundo da carta */
+/* um selado no leque: a foto recortada inteira, com sombra, sem o fundo da carta */
 .runfan img.pack { object-fit: contain; background: none; border-radius: 0; box-shadow: none; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .35)); }
 .runfan .noimg { position: absolute; top: 8px; left: 12px; width: 40px; height: 56px; border-radius: 4px; background: var(--panel-2); }
 @media (max-width: 560px) { .runrow .rmoney { display: none; } }  /* no celular, o resultado só em % */
@@ -905,7 +905,7 @@ a.netbadge:hover { background: var(--panel-2); }
 #from-sealed-box select { flex: 1; min-width: 0; }
 #from-sealed-qty { width: 76px; flex: none; }
 
-/* Registro de lacrados: os boosters da pilha */
+/* Registro de selados: os boosters da pilha */
 .pull.packpull { grid-template-columns: 28px 64px minmax(0, 1fr); }
 .pull.packpull > img, .packicon { width: 64px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--panel-2); display: grid; place-items: center; }
 .packpull .pname img { width: auto; height: 22px; aspect-ratio: auto; object-fit: contain; border-radius: 3px; background: none; }
@@ -1276,7 +1276,7 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .formrows > div[hidden] { display: none; }
 .formrows > div:has(.switch) { flex-wrap: nowrap; }  /* a chave fica ao lado: o rótulo é que quebra a linha */
 .formrows .v { margin-left: auto; }
-/* campo de texto ou menu que ocupa o resto da linha (o nome da lista, o set e o produto do lacrado) */
+/* campo de texto ou menu que ocupa o resto da linha (o nome da lista, o set e o produto do selado) */
 .formrows > div:has(.grow) .v { flex: 1 1 0; min-width: 110px; flex-wrap: nowrap; }
 .formrows .v .grow { flex: 1; width: 0; min-width: 0; max-width: none; height: 34px; }
 .formrows .v input.grow { text-align: right; }

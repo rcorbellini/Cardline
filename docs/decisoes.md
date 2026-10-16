@@ -3,12 +3,19 @@
 O que foi decidido, por quem e por quê. O código mostra o "como"; este arquivo guarda o que não dá para tirar
 dele. Antes de mudar alguma destas regras, confirme com o dono.
 
+## Nomes
+
+- **"Selados", não "lacrados"** (pedido do dono, 16/10/2026): boosters, caixas, decks e boxes selados. "Box" fica em
+  inglês, como se diz. O nome vale para tudo o que a pessoa lê (página, mensagens, narração, hashtag, termo, política,
+  documentos). O que é identificador não mudou, para não quebrar dados e links: o tipo de pipeline `lacrados` (no
+  banco e no `scan.json`), as rotas `/lacrados/…` e `#/colecao/lacrados`, `tipo=lacrados` e os ids da página.
+
 ## Preços e valores
 
 - **O preço da abertura não muda.** O valor de cada carta no momento em que o booster foi aberto é o "Na
   abertura", o preço do vídeo e o `collection.price_usd`. Atualizar preços e reprocessar só mudam o valor de hoje.
   Uma carta que entra depois ganha o preço do dia da abertura. O dono chamou isso de "uma informação importante".
-- **Fonte:** o preço de mercado do TCGplayer (pelo Lorcast, Scryfall e TCGdex; os lacrados pelo tcgcsv). A Liga
+- **Fonte:** o preço de mercado do TCGplayer (pelo Lorcast, Scryfall e TCGdex; os selados pelo tcgcsv). A Liga
   não entra porque não tem API.
 - **Moeda:**
   - o padrão vem do `cardline.toml`, e R$ usa a cotação do dia;
@@ -21,7 +28,7 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   - convertido para a moeda da pipeline.
 
   A pipeline mostra "Preço de mercado do booster" embaixo do valor. Editar tira essa marca, e apagar deixa em
-  branco de vez. O booster que sai dos lacrados usa o valor pago informado ao registrar ou, sem ele, o preço de
+  branco de vez. O booster que sai dos selados usa o valor pago informado ao registrar ou, sem ele, o preço de
   mercado do registro.
 
 ## Reconhecimento
@@ -39,8 +46,8 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   e não firmou fica para conferir, e mudar os sets da pipeline identifica as cartas de novo (as correções se perdem,
   e a página avisa antes). A contagem do booster vale para todos os jogos, mas a
   raridade que falta só sai em Lorcana, que tem a estrutura calibrada.
-- **Foto no lugar do vídeo** vale no cadastro e nos lacrados, nunca na abertura (a foil e os boosters saem da ordem
-  em que as cartas aparecem). Nos lacrados, os boosters entram sozinhos, e as caixas, decks e kits ficam para conferir
+- **Foto no lugar do vídeo** vale no cadastro e nos selados, nunca na abertura (a foil e os boosters saem da ordem
+  em que as cartas aparecem). Nos selados, os boosters entram sozinhos, e as caixas, decks e kits ficam para conferir
   (15/10/2026): a foto oficial deles no TCGplayer mostra o produto aberto, e a arte se repete entre eles (o Collection
   Starter Set da Rapunzel casou com o Illumineer's Trove de Reign of Jafar). A pessoa escolhe entre as sugestões ou
   pelo set e produto.
@@ -52,7 +59,7 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
     que quem recebe o compartilhamento vê, e a política de privacidade diz isso. A negociação não usa esse acesso:
     lá, ver a coleção de um perfil privado continua pedindo o consentimento do dono.
 - **Grátis:** qualquer conta do Google.
-  - Por dia: 2 aberturas, 1 cadastro, 1 registro de lacrados e 2 atualizações (preços ou números das redes).
+  - Por dia: 2 aberturas, 1 cadastro, 1 registro de selados e 2 atualizações (preços ou números das redes).
   - Passou do limite: a pipeline é criada e fica aguardando, e "Rodar agora" libera quando o limite permitir.
   - Reprocessar não conta, e a pipeline com vídeo de parceiro também não.
   - A leitura automática dos números das redes é só do administrador.
@@ -94,7 +101,7 @@ problema jurídico.
     - fica fora das Estatísticas e do limite do dia;
     - entra uma vez por conta;
     - não leva nada de quem enviou, nem o nome do arquivo.
-- **Em aberto:** o registro de lacrados também deveria pedir a liberação? Os textos ainda precisam passar por um
+- **Em aberto:** o registro de selados também deveria pedir a liberação? Os textos ainda precisam passar por um
   advogado.
 
 ## Privacidade e contas
@@ -202,11 +209,11 @@ problema jurídico.
   - concluída, cada carta sai da coleção de quem entrega e entra na de quem recebe, pelo preço de mercado do dia (o
     preço da abertura continua com a pipeline de quem abriu). A entrega física é entre as duas pessoas;
   - a outra pessoa vê nome, foto, `@nome` e as cartas da negociação, nunca o e-mail;
-  - **lacrados na negociação** (pedido do dono, 12/10/2026): cada item é uma unidade de um lacrado em estoque
-    (`trade_items.sealed_id`). Na troca, a unidade sai do estoque de quem entrega e vira lacrado de quem recebe,
-    pelo preço de mercado de hoje e sem valor pago (junta com o mesmo produto sem valor pago). O lacrado de quem
+  - **selados na negociação** (pedido do dono, 12/10/2026): cada item é uma unidade de um selado em estoque
+    (`trade_items.sealed_id`). Na troca, a unidade sai do estoque de quem entrega e vira selado de quem recebe,
+    pelo preço de mercado de hoje e sem valor pago (junta com o mesmo produto sem valor pago). O selado de quem
     entrega some quando acaba, a menos que tenha unidades abertas (o histórico das pipelines). Reprocessar uma
-    pipeline de lacrados volta a quantidade do vídeo, como já acontecia com a quantidade editada à mão;
+    pipeline de selados volta a quantidade do vídeo, como já acontecia com a quantidade editada à mão;
   - **negociar compartilha a conta** (pedido do dono, 12/10/2026): o outro precisa ver a sua coleção para pedir algo
     em troca. Com o perfil privado, a primeira carta que você põe pede a confirmação (um aviso na página) e
     compartilha a sua conta com essa pessoa. A negociação mostra o link "Ver a coleção de @nome". O compartilhamento
@@ -261,7 +268,7 @@ problema jurídico.
 ## Em aberto (do dono)
 
 - As regras do plano premium.
-- Se o registro de lacrados também pede a liberação para os parceiros.
+- Se o registro de selados também pede a liberação para os parceiros.
 - Se a chave dos parceiros deve ficar lembrada como as outras (hoje não fica, de propósito).
 - Vídeos reais de Magic e Pokémon, para calibrar o reconhecimento e a foil.
 - Uma voz com licença comercial para os vídeos monetizados.

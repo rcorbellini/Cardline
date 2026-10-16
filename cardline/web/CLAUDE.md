@@ -24,7 +24,7 @@ Os testes não rodam o JavaScript da página.
   - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o
     link leva para o seu);
   - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização;
-  - `#/colecao/lacrados` é a sub-aba dos lacrados; `#/colecao/listas` e `#/colecao/listas/ID`, a das listas.
+  - `#/colecao/lacrados` é a sub-aba dos selados; `#/colecao/listas` e `#/colecao/listas/ID`, a das listas.
 - **O endereço acompanha a navegação** (para mandar o link de onde você está):
   - o resto do estado vai em parâmetros depois do caminho: `jogo`, `busca`, `set`, `raridade`, `acabamento`, `min`,
     `ordem`, `cores`, `lista` (o filtro pelas suas listas), `carta` (+ `foil`, `idioma`) e `tipo` (o filtro das pipelines; na nova pipeline, o tipo marcado);
@@ -35,7 +35,7 @@ Os testes não rodam o JavaScript da página.
 - **Polling:** `refresh()` busca as pipelines (a cada 1,5 s com algo rodando, senão a cada 8 s), e `renderAll()`
   redesenha.
 - O arquivo é dividido em seções `// ---- assunto ----`: formatação, coleção, pipelines, detalhe da pipeline, nova
-  pipeline, gráficos, lacrados, sets, redes, plano, admin, conta e, no fim, as rotas e a carga.
+  pipeline, gráficos, selados, sets, redes, plano, admin, conta e, no fim, as rotas e a carga.
 
 ## Ajudantes que você deve usar
 
@@ -103,11 +103,11 @@ já quebraram o layout estão em `docs/design.md`. Leia antes de mexer, e atuali
   - Um `input` dentro de linha flex precisa de `width: 0; flex: 1`, senão o tamanho mínimo dele alarga o diálogo.
 - **Especificidade:** regras como `.switchrow` são declaradas depois de muita coisa. Para mudar uma linha
   específica, use dois seletores (`.switchrow.colorsopt`).
-- **Detalhes** (carta, lacrado): chave e valor com `kv(rótulo, valor)` dentro de `<dl class="kv">`, e o título do
+- **Detalhes** (carta, selado): chave e valor com `kv(rótulo, valor)` dentro de `<dl class="kv">`, e o título do
   grupo com `kvHead(título, ação)` (a ação do grupo fica à direita do título, como o "+ Mais uma" das cópias).
-- **Lacrados:** cada linha de `sealed` é uma compra (quantidade e pago por unidade). A lista junta as compras do mesmo
+- **Selados:** cada linha de `sealed` é uma compra (quantidade e pago por unidade). A lista junta as compras do mesmo
   produto (`sealedGroups()`, por set e nome), e o detalhe (`openSealed`) mostra as compras uma a uma.
-  A foto do lacrado sai sempre por `sealedImg(src)`: ela troca a foto do TCGplayer (fundo branco) pela recortada no
+  A foto do selado sai sempre por `sealedImg(src)`: ela troca a foto do TCGplayer (fundo branco) pela recortada no
   servidor (`/lacrados/<produto>_<largura>.webp`, `sealed.cutout`), com a original de reserva.
 - **Gráficos:** os de linha usam `timeChart()` (a área sob a linha principal vem de `areaUnder()`, com id fixo por
   gráfico, senão o `patch()` redesenharia a cada atualização). Legenda só com poucos itens: o que é de cada barra ou

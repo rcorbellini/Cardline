@@ -1,4 +1,4 @@
-"""Pipeline de lacrados: identifica cada booster colocado na pilha do vídeo, como o scan faz com as cartas.
+"""Pipeline de selados: identifica cada booster colocado na pilha do vídeo, como o scan faz com as cartas.
 
 Referência: a foto oficial do booster de cada set (o ícone do set, que vem do TCGplayer). Em cada frame, o
 booster mais visível (SIFT + homografia, o mesmo Matcher das cartas); no tempo, cada sequência de um set no
@@ -7,7 +7,7 @@ quando a pilha para num lugar, o booster some num movimento (cai o número de po
 
 Uma foto, com os boosters lado a lado na mesa, é um quadro só: o booster mais visível é tapado e a busca se
 repete, até não sobrar nenhum (`photo_boosters`). Assim dois boosters do mesmo set contam dois. Depois, com os
-boosters tapados, a foto é comparada com as fotos dos outros lacrados do TCGplayer (caixas, kits, decks): o que
+boosters tapados, a foto é comparada com as fotos dos outros selados do TCGplayer (caixas, kits, decks): o que
 casar vai para conferir, com os produtos parecidos como sugestões (`photo_products`). A foto oficial desses produtos
 costuma mostrar o kit aberto, e a arte se repete entre eles, então a escolha fica com a pessoa.
 """
@@ -48,7 +48,7 @@ SHIFT = 0.08  # outro booster do mesmo set: parado noutro lugar...
 DIP = 0.7  # ... depois de um movimento em que os pontos casados caem abaixo dessa fração
 PHOTO_SHORT_SIDE = 1080  # a foto: mais detalhe que um frame, porque os boosters ficam menores que numa pilha
 PHOTO_PACKS = 40  # no máximo, numa foto
-PRODUCT_MIN_INLIERS = 15  # um lacrado que não é booster: abaixo disso, nada (as fotos sem lacrado não casam nenhum ponto)
+PRODUCT_MIN_INLIERS = 15  # um selado que não é booster: abaixo disso, nada (as fotos sem selado não casam nenhum ponto)
 PRODUCT_CANDIDATE_INLIERS = 10  # as outras sugestões no mesmo lugar
 PRODUCT_CANDIDATES = 4
 PHOTO_PRODUCTS = 8
@@ -162,12 +162,12 @@ def photo_boosters(ref: RefIndex, still: np.ndarray, progress: Progress | None =
 
 
 def product_refs(settings: Settings, con, game: str, progress: Progress | None = None) -> list[dict]:
-    """Os lacrados que não são o booster avulso, dos sets com a foto do booster, com a foto (baixada uma vez)."""
+    """Os selados que não são o booster avulso, dos sets com a foto do booster, com a foto (baixada uma vez)."""
     out = []
     codes = [code for code, _ in reference_sets(con, game)]
     for k, code in enumerate(codes):
         if progress:
-            progress(None, f"Preparando as fotos dos lacrados ({k + 1}/{len(codes)} sets)")
+            progress(None, f"Preparando as fotos dos selados ({k + 1}/{len(codes)} sets)")
         try:
             items = sealed.products(settings, con, code, stale_ok=True)
         except (OSError, ValueError, KeyError, LookupError):
@@ -184,7 +184,7 @@ def product_refs(settings: Settings, con, game: str, progress: Progress | None =
 
 
 def load_product_index(settings: Settings, refs: list[dict], game: str) -> RefIndex:
-    """Índice das fotos dos lacrados (em cache; refeito quando a lista muda). Cada produto é um grupo."""
+    """Índice das fotos dos selados (em cache; refeito quando a lista muda). Cada produto é um grupo."""
     path = settings.index_dir / f"products-{game}.npz"
     key = json.dumps([(r["product_id"], r["path"].stat().st_mtime_ns) for r in refs])
     ids = [str(r["product_id"]) for r in refs]
@@ -218,7 +218,7 @@ def _overlaps(a: np.ndarray, b: np.ndarray) -> bool:
 
 
 def photo_products(ref: RefIndex, refs: list[dict], still: np.ndarray, boosters: list[dict]) -> list[dict]:
-    """Os lacrados da foto que não são boosters: cada um vai para conferir, com o recorte e os produtos que casaram
+    """Os selados da foto que não são boosters: cada um vai para conferir, com o recorte e os produtos que casaram
     no mesmo objeto (o mais parecido primeiro). Os boosters já achados ficam tapados.
 
     O lugar do objeto vem dos pontos que casaram, não da foto oficial projetada: a foto do TCGplayer costuma mostrar
@@ -367,7 +367,7 @@ def scan_video(settings: Settings, video: Path, run_dir: Path, progress: Progres
         segments = [[rec] for rec in records]
         prefs = product_refs(settings, con, game, progress)
         if prefs:
-            progress(None, "Procurando outros lacrados na foto")
+            progress(None, "Procurando outros selados na foto")
             names = {r["code"]: r["name"] for r in con.execute("SELECT code, name FROM sets")}
             for k, item in enumerate(photo_products(load_product_index(settings, prefs, game), prefs, still, records), 1):
                 crop = f"crops/p{k:02d}.jpg"
@@ -398,7 +398,7 @@ def scan_video(settings: Settings, video: Path, run_dir: Path, progress: Progres
         "duration": round(info.duration, 2), "size": [info.width, info.height], "analysis_fps": ANALYSIS_FPS,
         "sets": sorted({p["set"] for p in packs}), "scanned_at": db.now(), "packs": packs, "cards": [],
         "photo": still is not None,
-        "unsure": unsure,  # lacrados que não são boosters, vistos na foto: ficam fora até a pessoa escolher o produto
+        "unsure": unsure,  # selados que não são boosters, vistos na foto: ficam fora até a pessoa escolher o produto
     }
     (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
     track = [{"t": round(r["i"] / ANALYSIS_FPS, 2), **({"set": r["set"], "inliers": r["inliers"]} if "set" in r else {})}
@@ -469,7 +469,7 @@ _UNSET = object()
 
 def edit_pack(run_dir: Path, uid: str, code: str | None = None, name: str | None = None, value_usd=_UNSET) -> bool:
     """Corrige um booster: o set (o preço é refeito ao reprocessar) e/ou o valor. O valor editado fica fixo para
-    esse booster (no vídeo, nos lacrados e no valor de hoje); `value_usd=None` volta ao preço de mercado.
+    esse booster (no vídeo, nos selados e no valor de hoje); `value_usd=None` volta ao preço de mercado.
     Devolve se algo mudou."""
     scan = _load(run_dir)
     pack = next((p for p in scan["packs"] if p["uid"] == uid), None)
@@ -477,7 +477,7 @@ def edit_pack(run_dir: Path, uid: str, code: str | None = None, name: str | None
         raise LookupError("Booster não encontrado nesta pipeline.")
     changed = False
     if code and pack["set"] != code and pack.get("product"):
-        raise ValueError("Para trocar um lacrado que não é booster, remova e escolha de novo.")
+        raise ValueError("Para trocar um selado que não é booster, remova e escolha de novo.")
     if code and pack["set"] != code:
         pack.update(set=code, set_name=name, manual=True)
         for key in ("price_usd", "price_key", "product_id", "image"):
@@ -495,7 +495,7 @@ def edit_pack(run_dir: Path, uid: str, code: str | None = None, name: str | None
 
 
 def resolve_product(run_dir: Path, uid: str, code: str, set_name: str, product: dict) -> dict:
-    """A pessoa disse qual lacrado é um item para conferir: ele entra na pipeline como o produto escolhido, com o
+    """A pessoa disse qual selado é um item para conferir: ele entra na pipeline como o produto escolhido, com o
     recorte da foto (o preço de mercado entra ao reprocessar)."""
     scan = _load(run_dir)
     item = next((u for u in scan.get("unsure", []) if u["uid"] == uid), None)

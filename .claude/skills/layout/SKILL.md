@@ -19,7 +19,7 @@ description: Use ao mexer no visual da página do cardline (cardline/web: app.cs
    - `kv()` e `kvHead()` nos detalhes;
    - `timeChart()` e `areaUnder()` nos gráficos;
    - `class="stack"` nas tabelas largas;
-   - `sealedImg()` nas fotos de lacrado;
+   - `sealedImg()` nas fotos de selado;
    - o `glide()` nos seletores (vem só com `aria-pressed` ou `aria-current`).
 
    As convenções do código estão em `cardline/web/CLAUDE.md`.

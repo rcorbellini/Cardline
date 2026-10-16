@@ -179,19 +179,19 @@ CREATE TABLE IF NOT EXISTS trades (  -- negociação de cartas entre duas contas
 );
 CREATE UNIQUE INDEX IF NOT EXISTS trades_open ON trades(MIN(user_a, user_b), MAX(user_a, user_b)) WHERE status = 'open';
 
-CREATE TABLE IF NOT EXISTS trade_items (  -- o que entra numa negociação: uma cópia de carta ou uma unidade de um lacrado
+CREATE TABLE IF NOT EXISTS trade_items (  -- o que entra numa negociação: uma cópia de carta ou uma unidade de um selado
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     trade_id      INTEGER NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
     collection_id INTEGER REFERENCES collection(id) ON DELETE SET NULL,  -- vazio: a cópia saiu da coleção do dono
     owner_id      INTEGER NOT NULL,  -- quem entrega a carta
     added_by      INTEGER NOT NULL,  -- o outro (interesse) ou o próprio dono (oferta)
-    card_id       TEXT NOT NULL,     -- a carta, o acabamento e o idioma: o histórico quando a cópia não existe mais ('' no lacrado)
+    card_id       TEXT NOT NULL,     -- a carta, o acabamento e o idioma: o histórico quando a cópia não existe mais ('' no selado)
     foil          INTEGER NOT NULL DEFAULT 0,
     lang          TEXT,
     refused       INTEGER NOT NULL DEFAULT 0,  -- o dono não negocia esta
     added_at      TEXT NOT NULL,
-    sealed_id     INTEGER REFERENCES sealed(id) ON DELETE SET NULL,  -- um lacrado (uma unidade); vazio: saiu da coleção
-    sealed_name   TEXT,              -- o produto, o set e a foto: o histórico quando o lacrado não existe mais
+    sealed_id     INTEGER REFERENCES sealed(id) ON DELETE SET NULL,  -- um selado (uma unidade); vazio: saiu da coleção
+    sealed_name   TEXT,              -- o produto, o set e a foto: o histórico quando o selado não existe mais
     sealed_set    TEXT,
     sealed_image  TEXT
 );
@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS user_values (  -- valor da coleção de cada usuário
     game        TEXT NOT NULL DEFAULT 'lorcana',
     day         TEXT NOT NULL,
     cards_usd   REAL NOT NULL,     -- as cartas da coleção pelo preço de mercado de então
-    sealed_usd  REAL,              -- os lacrados
+    sealed_usd  REAL,              -- os selados
     cards       INTEGER NOT NULL,
     recorded_at TEXT NOT NULL,
     PRIMARY KEY (user_id, game, day)
@@ -279,7 +279,7 @@ CREATE TABLE IF NOT EXISTS shares (  -- quem pode ver os dados de quem (só ver)
     PRIMARY KEY (owner_id, email)
 );
 
-CREATE TABLE IF NOT EXISTS sealed (  -- produtos lacrados da coleção (booster, caixa, deck...), cotados pelo TCGplayer
+CREATE TABLE IF NOT EXISTS sealed (  -- produtos selados da coleção (booster, caixa, deck...), cotados pelo TCGplayer
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     product_id       INTEGER,         -- produto no TCGplayer
     set_code         TEXT,
@@ -293,12 +293,12 @@ CREATE TABLE IF NOT EXISTS sealed (  -- produtos lacrados da coleção (booster,
     price_updated_at TEXT,
     added_at         TEXT NOT NULL,
     registered_usd   REAL,            -- preço de mercado quando entrou na coleção (não muda)
-    run_id           INTEGER REFERENCES runs(id) ON DELETE CASCADE,  -- registrado por uma pipeline de lacrados
+    run_id           INTEGER REFERENCES runs(id) ON DELETE CASCADE,  -- registrado por uma pipeline de selados
     opened           INTEGER NOT NULL DEFAULT 0,  -- quantos já foram abertos (pipelines de abertura); em estoque = qty - opened
     user_id          INTEGER                      -- dono
 );
 
-CREATE TABLE IF NOT EXISTS sealed_prices (  -- o preço de mercado de cada lacrado por dia: o gráfico do detalhe
+CREATE TABLE IF NOT EXISTS sealed_prices (  -- o preço de mercado de cada selado por dia: o gráfico do detalhe
     product_id INTEGER NOT NULL,   -- produto no TCGplayer
     day        TEXT NOT NULL,
     usd        REAL NOT NULL,
@@ -404,14 +404,14 @@ def _posts_per_network(con: sqlite3.Connection) -> None:
 
 
 def _sealed_trades(con: sqlite3.Connection) -> None:
-    """Os lacrados entram na negociação: o item aponta para o lacrado e guarda o nome, o set e a foto dele."""
+    """Os selados entram na negociação: o item aponta para o selado e guarda o nome, o set e a foto dele."""
     _add_column(con, "trade_items", "sealed_id", "INTEGER REFERENCES sealed(id) ON DELETE SET NULL")
     for column in ("sealed_name", "sealed_set", "sealed_image"):
         _add_column(con, "trade_items", column, "TEXT")
 
 
 def _sealed_prices(con: sqlite3.Connection) -> None:
-    """O histórico dos lacrados começa com o que já estava guardado: o preço do dia em que cada um entrou e o da
+    """O histórico dos selados começa com o que já estava guardado: o preço do dia em que cada um entrou e o da
     última atualização."""
     con.execute("INSERT OR IGNORE INTO sealed_prices(product_id, day, usd) SELECT product_id, substr(added_at, 1, 10),"
                 " registered_usd FROM sealed WHERE product_id IS NOT NULL AND registered_usd IS NOT NULL")
@@ -657,7 +657,7 @@ def record_value(con: sqlite3.Connection, user_id: int | None = None) -> None:
     """Grava o valor da coleção de hoje pelos preços atuais, por jogo (um ponto por dia: a última gravação do dia vale).
 
     Chamado quando os preços mudam (atualizar preços, sincronizar: aí sem `user_id`, para todos) e quando a coleção
-    de alguém muda (pipeline registrada ou excluída, carta avulsa, lacrado), para o último ponto do gráfico ser o
+    de alguém muda (pipeline registrada ou excluída, carta avulsa, selado), para o último ponto do gráfico ser o
     valor que as Estatísticas mostram. Um jogo que a pessoa nunca usou não ganha pontos zerados."""
     from .games import GAMES
 
@@ -676,14 +676,14 @@ def record_value(con: sqlite3.Connection, user_id: int | None = None) -> None:
 
 
 def _sealed_origin(con: sqlite3.Connection) -> None:
-    """Lacrados de antes: o valor de registro é o preço de mercado que eles tinham."""
+    """Selados de antes: o valor de registro é o preço de mercado que eles tinham."""
     _add_column(con, "sealed", "registered_usd", "REAL")
     _add_column(con, "sealed", "run_id", "INTEGER REFERENCES runs(id) ON DELETE CASCADE")
     con.execute("UPDATE sealed SET registered_usd = usd WHERE registered_usd IS NULL")
 
 
 def collection_value(con: sqlite3.Connection, user_id: int, game: str = "lorcana") -> tuple[float, float | None, int]:
-    """(cartas pelo preço de mercado atual, lacrados ou None, quantas cartas) da coleção do usuário num jogo."""
+    """(cartas pelo preço de mercado atual, selados ou None, quantas cartas) da coleção do usuário num jogo."""
     rows = con.execute("SELECT c.foil, k.usd, k.usd_foil FROM collection c JOIN cards k ON k.id = c.card_id"
                        " WHERE c.user_id = ? AND k.game = ?", (user_id, game)).fetchall()
     sealed = con.execute("SELECT SUM((x.qty - x.opened) * x.usd) FROM sealed x JOIN sets s ON s.code = x.set_code"

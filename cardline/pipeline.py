@@ -53,9 +53,9 @@ LABELS = dict(STEPS)
 KINDS = {
     "abertura": ("Abertura de booster", STEP_NAMES),
     "cadastro": ("Cadastro de coleção", [n for n in STEP_NAMES if n not in ("overlay", "narrate")]),
-    "lacrados": ("Registro de lacrados", [n for n in STEP_NAMES if n != "verify"]),
+    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n != "verify"]),
 }
-KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos lacrados"}}
+KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"}}
 VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay (e podem ir para as redes)
 
 
@@ -64,7 +64,7 @@ def steps_for(kind: str) -> list[str]:
 
 
 def label(kind: str, step: str) -> str:
-    """O nome do passo neste tipo de pipeline (o scan dos lacrados identifica boosters, não cartas)."""
+    """O nome do passo neste tipo de pipeline (o scan dos selados identifica boosters, não cartas)."""
     return KIND_LABELS.get(kind, {}).get(step, LABELS[step])
 
 
@@ -186,7 +186,7 @@ def create_run(
         raise ValueError(f"Jogo desconhecido: {game}")
     photo = photos.is_photo(video)
     if photo and kind not in photos.KINDS:
-        raise ValueError("A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos lacrados.")
+        raise ValueError("A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.")
     if kind == "cadastro":  # sem compra e sem vídeo de saída
         paid, overlay = None, False
     if photo:  # sem vídeo, não há vídeo com overlay (nem narração, logo e cores)
@@ -234,7 +234,7 @@ def create_run(
         options["partner_video"] = True
     if kind == "abertura" and paid is None:  # sem valor pago: o preço de mercado do booster, depois de identificar o set
         options["paid_market"] = True
-    if sealed and kind == "abertura":  # booster(s) que estavam nos lacrados: saem do estoque (voltam se excluir)
+    if sealed and kind == "abertura":  # booster(s) que estavam nos selados: saem do estoque (voltam se excluir)
         from .sealed import take
 
         item = take(con, sealed[0], sealed[1])
@@ -372,7 +372,7 @@ def _prices(ctx: RunContext) -> str:
         kept, missing = price_packs(ctx.settings, ctx.con, scan, ctx.progress)
         save_scan(ctx.dir, scan)
         total = sum(p.get("price_usd") or 0 for p in scan["packs"])
-        what = "lacrados" if any(p.get("product") for p in scan["packs"]) else "boosters"  # com caixas e kits da foto
+        what = "selados" if any(p.get("product") for p in scan["packs"]) else "boosters"  # com caixas e kits da foto
         msg = f"{what} valiam {money_for(ctx.settings, 'USD').fmt(total)} no registro"
         if kept:
             msg += f" ({kept} com o preço do registro mantido)"
@@ -455,8 +455,8 @@ def _commit(ctx: RunContext) -> str:
 
         n = register_packs(ctx.settings, ctx.con, ctx.run_id, scan, ctx.run["paid"], ctx.run["paid_currency"])
         if any(p.get("product") for p in scan["packs"]):
-            return f"{n} {'item registrado' if n == 1 else 'itens registrados'} nos lacrados"
-        return f"{n} {'booster registrado' if n == 1 else 'boosters registrados'} nos lacrados"
+            return f"{n} {'item registrado' if n == 1 else 'itens registrados'} nos selados"
+        return f"{n} {'booster registrado' if n == 1 else 'boosters registrados'} nos selados"
     register(ctx.con, ctx.run_id, scan)
     db.record_value(ctx.con, ctx.run["user_id"])
     out = {r[0] for r in ctx.con.execute("SELECT scan_uid FROM collection_out WHERE run_id = ?", (ctx.run_id,))}
@@ -647,7 +647,7 @@ def update_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
     if run is None:
         raise LookupError(f"Pipeline #{run_id} não existe.")
     if run["kind"] == "lacrados":
-        raise ValueError("O registro de lacrados reconhece os boosters de todos os sets.")
+        raise ValueError("O registro de selados reconhece os boosters de todos os sets.")
     if run["status"] in ("queued", "running"):
         raise RuntimeError("A pipeline está rodando; espere terminar para mudar os sets.")
     codes = list(dict.fromkeys(c.strip() for c in codes if c.strip()))
@@ -818,7 +818,7 @@ def delete_run(settings: Settings, run_id: int) -> None:
     with con:
         con.execute("DELETE FROM runs WHERE id = ?", (run_id,))
     taken = json.loads(run["options"] or "{}").get("sealed")
-    if taken:  # o booster aberto volta para os lacrados
+    if taken:  # o booster aberto volta para os selados
         from .sealed import give_back
 
         give_back(con, taken["id"], taken["qty"])

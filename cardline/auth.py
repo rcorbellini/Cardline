@@ -6,7 +6,7 @@ da rede de casa (http), o Google não aceita esse retorno, então a entrada é p
 conexão do YouTube e com o mesmo cliente: a página mostra um código para digitar em google.com/device. O Google
 devolve o e-mail da conta; a sessão é um cookie.
 
-Cada pipeline, carta, lacrado, atualização e histórico de valor tem dono. O que existia antes das contas (ou foi
+Cada pipeline, carta, selado, atualização e histórico de valor tem dono. O que existia antes das contas (ou foi
 criado pela linha de comando) fica com o administrador (`admin_email`, em data/config.toml). Compartilhar dá a
 outro e-mail o direito de ver os dados de quem compartilhou, sem nenhuma ação.
 """

@@ -1,4 +1,4 @@
-"""Foto no lugar do vídeo, no cadastro de coleção (uma página de fichário, as cartas na mesa) e no registro de lacrados
+"""Foto no lugar do vídeo, no cadastro de coleção (uma página de fichário, as cartas na mesa) e no registro de selados
 (os boosters lado a lado).
 
 A foto vira um único quadro para o scan, já virada como a câmera mostrou (a orientação do EXIF) e com a data em que

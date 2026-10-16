@@ -77,7 +77,7 @@ da foto, em **Preferências**, e valem neste aparelho. Quem visita um perfil sem
 
 O endereço acompanha a navegação, então dá para mandar o link de onde você está. Ele guarda a aba, o jogo, a sub-aba
 da coleção, a busca e os filtros, o tipo de pipeline e a carta aberta no detalhe. Por exemplo,
-`cardline.com.br/@nome#/colecao/lacrados?jogo=pokemon` abre os lacrados de Pokémon, e
+`cardline.com.br/@nome#/colecao/lacrados?jogo=pokemon` abre os selados de Pokémon, e
 `…#/colecao?jogo=lorcana&busca=elsa&carta=…` abre o detalhe da carta. Quem recebe o link vê a mesma tela (se o
 perfil é público ou foi compartilhado com a pessoa). Se a pessoa precisar entrar para negociar, ela volta para o
 mesmo lugar depois de entrar.
@@ -111,14 +111,14 @@ A coleção é editável pelo dono:
 O funil dos filtros da Coleção tem também **Lista**: mostra só as cartas que estão numa das **suas** listas. Na
 coleção de outra pessoa, ele usa as suas listas também, para ver o que ela tem do que você procura.
 
-**Lacrados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, baús e outros produtos
-fechados. **+ Adicionar lacrado** abre um diálogo: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
+**Selados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, boxes e outros produtos
+fechados. **+ Adicionar selado** abre um diálogo: escolha o set e o produto (a lista vem do TCGplayer, via tcgcsv.com, já com o
 preço de mercado), a quantidade e, se quiser, quanto pagou por unidade. A lista junta o mesmo produto numa linha,
 com a foto, a quantidade, o valor de hoje e o resultado sobre o pago. Tocar abre o detalhe: o valor de hoje, o
 link do TCGplayer, o gráfico do preço de mercado (com o pago por unidade de cada compra, no dia em que ela entrou) e as
 **Compras**, cada uma com a quantidade e o pago por unidade (**Editar**, **Remover**).
 Comprou outra leva por outro preço? **+ Nova compra** registra a quantidade e o valor dela. Um booster aberto
-numa pipeline sai do estoque, mas continua registrado nela. Os preços dos lacrados são
+numa pipeline sai do estoque, mas continua registrado nela. Os preços dos selados são
 atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísticas têm um painel próprio para eles.
 
 **Listas** (a terceira aba da Coleção) junta as cartas que você quer ter, de dois jeitos:
@@ -194,7 +194,7 @@ Na negociação:
 - **Você recebe** e **Você entrega** mostram as cartas, quem pôs cada uma (interesse ou oferta) e o preço de hoje,
   com os totais e a diferença;
 - **Ver a coleção de @nome** abre a coleção da outra pessoa, para conferir as cartas dela antes de pedir;
-- **+ Pedir** escolhe cartas e lacrados na coleção do outro (se você pode vê-la) e **+ Oferecer**, na sua;
+- **+ Pedir** escolhe cartas e selados na coleção do outro (se você pode vê-la) e **+ Oferecer**, na sua;
 - quem pôs a carta pode **Tirar**; o dono da carta pode marcar **Não negocio** (ela fica riscada, fora da troca);
 - **Aceitar a troca**: ela só sai com o aceite dos dois, e qualquer mudança nas cartas pede o aceite de novo;
 - **Encerrar negociação**, por qualquer um, termina sem troca.
@@ -202,9 +202,9 @@ Na negociação:
 Com os dois aceites, as cartas mudam de coleção na hora: saem de quem entrega e entram na de quem recebe, pelo preço
 de mercado do dia ("Recebida na negociação com @nome" no detalhe da carta). A entrega das cartas é entre vocês.
 
-Os **lacrados** também entram: na aba Lacrados da coleção de outra pessoa, cada item tem **Tenho interesse** (e
+Os **selados** também entram: na aba Selados da coleção de outra pessoa, cada item tem **Tenho interesse** (e
 **+ Mais um**, enquanto houver unidade fechada). Cada item da negociação é uma unidade. Na troca, ela sai do estoque
-de quem entrega e vira um lacrado de quem recebe, pelo preço de mercado do dia (sem valor pago). Se o dono abrir o
+de quem entrega e vira um selado de quem recebe, pelo preço de mercado do dia (sem valor pago). Se o dono abrir o
 booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
 ### Estatísticas
@@ -217,9 +217,9 @@ abertura por abertura, quanto foi pago e quanto as cartas valiam na abertura e v
 (também pelo teclado, com as setas) e uma tabela com os mesmos números em "Ver tabela".
 
 O gráfico **Valor da coleção por data** ganha um ponto por dia sempre que os preços são atualizados (botão ou
-sincronização) ou a coleção muda (pipeline registrada ou excluída, carta avulsa, lacrado); várias atualizações
-no mesmo dia viram um ponto só, o da última. Com lacrados, eles aparecem como uma segunda linha. O painel
-**Lacrados** mostra o valor de hoje, os itens, o pago e o resultado, e os itens de maior valor. Os dias de antes do gráfico existir vieram do histórico de preços que o
+sincronização) ou a coleção muda (pipeline registrada ou excluída, carta avulsa, selado); várias atualizações
+no mesmo dia viram um ponto só, o da última. Com selados, eles aparecem como uma segunda linha. O painel
+**Selados** mostra o valor de hoje, os itens, o pago e o resultado, e os itens de maior valor. Os dias de antes do gráfico existir vieram do histórico de preços que o
 cardline já guardava.
 
 O gráfico **Valor médio do booster por coleção** mostra, para cada set, quanto vale em média um booster aberto
@@ -271,21 +271,21 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      as cartas entram nelas além da coleção (na coleção, a carta exata uma vez; no deck, as cópias somam). Uma lista
      exclusiva fica sozinha; várias, só compartilhadas. Dá para mudar as listas na página da pipeline (reprocessa
      o registro), e **excluir a pipeline devolve cada lista como estava** (o que já estava nela fica).
-   - **Registro de lacrados**: para boosters fechados. Filme de cima, colocando um booster por vez na pilha e
+   - **Registro de selados**: para boosters fechados. Filme de cima, colocando um booster por vez na pilha e
      deixando cada um parado por ~1 s. O cardline reconhece o set de cada booster pela foto oficial dele
-     (TCGplayer), registra nos **lacrados** com o preço de mercado do dia (o valor pago, se informado, é
+     (TCGplayer), registra nos **selados** com o preço de mercado do dia (o valor pago, se informado, é
      dividido igualmente) e gera o vídeo com o painel de valor: a capa com os sets, a etiqueta de cada
      booster, o total da pilha e o resumo por set. Logo, narração e redes funcionam como na abertura. Dois
      boosters seguidos do mesmo set são separados pela arte ou por pararem em lugares diferentes. No detalhe,
      cada booster desliza como as cartas: para a **direita**, **Editar** (o set e o **valor**: vazio usa o preço de
-     mercado do TCGplayer; um valor informado fica fixo para aquele booster, no vídeo, nos lacrados e no valor de
+     mercado do TCGplayer; um valor informado fica fixo para aquele booster, no vídeo, nos selados e no valor de
      hoje); para a **esquerda**, **Remover**. "Faltou um booster?" inclui o que escapou (no segundo do vídeo).
      No lugar do vídeo, vale uma **foto** dos boosters lado a lado na mesa, sem um cobrir o outro: o cardline
-     acha cada um (dois do mesmo set contam dois), na ordem de leitura, e registra nos lacrados. Com a foto não há
-     vídeo com overlay, narração nem redes. Caixas, decks e kits na foto vão para **Para conferir** ("Lacrado que
+     acha cada um (dois do mesmo set contam dois), na ordem de leitura, e registra nos selados. Com a foto não há
+     vídeo com overlay, narração nem redes. Caixas, decks e kits na foto vão para **Para conferir** ("Selado que
      não é booster"), com o recorte e os produtos que casaram como sugestões, porque a foto oficial deles no
      TCGplayer costuma mostrar o produto aberto e a arte se repete entre produtos. **Escolher** abre as sugestões e,
-     embaixo, o set e o produto (como no **+ Adicionar lacrado**); o escolhido entra nos lacrados ao reprocessar,
+     embaixo, o set e o produto (como no **+ Adicionar selado**); o escolhido entra nos selados ao reprocessar,
      num item à parte dos boosters.
 2. Arraste o vídeo (MP4 ou MOV, do jeito que sai do celular).
 3. Na abertura, escolha a **moeda** uma vez (R$ ou US$): ela vale para o **valor pago** pelo(s) booster(s) e para
@@ -293,8 +293,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    TCGplayer (o último carregado; sem conexão, o da última vez), um por booster do vídeo, convertido para a moeda
    escolhida. Ele entra no passo "Atualizar preços", depois de identificar o set de cada booster, e a pipeline mostra
    "Preço de mercado do booster" embaixo do valor; com o set escolhido no formulário, a página já mostra quanto é.
-   Editar o valor depois tira essa marca (apagar deixa em branco de vez). Se o booster estava nos **lacrados**,
-   escolha-o em **Booster dos lacrados** (e quantos, se tiver mais de um): o valor pago vem do valor de registro
+   Editar o valor depois tira essa marca (apagar deixa em branco de vez). Se o booster estava nos **selados**,
+   escolha-o em **Booster dos selados** (e quantos, se tiver mais de um): o valor pago vem do valor de registro
    dele (o pago informado ou, sem ele, o preço de mercado quando foi registrado) e o set também; ele sai do
    estoque ao enviar e volta se a pipeline for excluída.
 4. **Set das cartas**: deixe em "Detectar automaticamente" ou escolha o set. No cadastro, **Sets das cartas**
@@ -320,7 +320,7 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **As 3 cartas mais valiosas na capa** (só na abertura, com o overlay) põe na capa as cartas do set que valem
    mais e podem sair no booster, com o preço, balançando de leve em 3D; na pipeline, **Cartas mais valiosas na
    capa** liga ou desliga depois (o vídeo é refeito ao reprocessar).
-   **Tirar o som original** (abertura e lacrados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
+   **Tirar o som original** (abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
    etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, **Som original do vídeo** (Com/Sem) muda depois,
    e vale ao reprocessar.
 5. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
@@ -334,11 +334,11 @@ Um vídeo que já foi processado é recusado, com um link para a pipeline origin
 
 ![Lista de pipelines: cada abertura com as cartas que mais valem, o valor de hoje e o resultado](docs/pagina-pipelines.jpg)
 
-A lista agrupa as pipelines por mês. Cada linha mostra as três cartas que mais valem hoje (num registro de lacrados,
+A lista agrupa as pipelines por mês. Cada linha mostra as três cartas que mais valem hoje (num registro de selados,
 os boosters), o tipo com o número, os sets, as redes onde já saiu, a data e o valor pago (ou, num cadastro, o valor
 no cadastro). À direita ficam o valor de hoje e o resultado; no celular, o resultado aparece só em %. O status só
 aparece quando pede atenção: na fila (com quantas há na frente), rodando (com a barra e o passo), falhou,
-interrompida ou desatualizada. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros** e **Lacrados**.
+interrompida ou desatualizada. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros** e **Selados**.
 
 O link **Atualizações** (só do dono) abre a lista das atualizações: cada **↻ Atualizar preços**, **↻ Atualizar
 números** e **Sincronizar** (Admin → Sets) disparado na página vira uma linha, com o andamento enquanto roda e,
@@ -403,7 +403,7 @@ No detalhe de uma pipeline:
 O sino no topo, ao lado da foto, mostra os avisos da conta, com o número dos não lidos (também no título da aba):
 
 - a pipeline que **terminou** (com quantas cartas ou boosters registrou) ou que **falhou** (com o motivo);
-- o que a outra pessoa fez numa **negociação**: pediu ou ofereceu uma carta ou lacrado, tirou, marcou que não
+- o que a outra pessoa fez numa **negociação**: pediu ou ofereceu uma carta ou selado, tirou, marcou que não
   negocia, aceitou, concluiu a troca ou encerrou. Mudanças seguidas na mesma negociação, antes de você ler, viram um
   aviso só ("e mais 2 mudanças");
 - **só para o administrador:** uma **conta nova** que entrou ("Nova conta: Nome (@endereço)", sem o e-mail) e uma
@@ -463,7 +463,7 @@ ficam com um selo hexagonal com o código do set.
   cancela um pedido que ainda não começou, e a fila continua depois de reiniciar o servidor.
 - **Magic e Pokémon:** a aba lista os sets de booster (com busca), e **Baixar** traz as cartas, os preços, as
   imagens nas duas línguas e o reconhecimento de um set (1 a 3 minutos). Só os sets baixados aparecem na nova
-  pipeline e nos lacrados; Sincronizar mantém os baixados em dia. Pela linha de comando:
+  pipeline e nos selados; Sincronizar mantém os baixados em dia. Pela linha de comando:
   `uv run cardline sync --game magic --sets fra,blb` ou `--game pokemon --sets sv01`.
 - **Trocar ícone** põe uma imagem sua (o logo do set, por exemplo) no lugar da foto do booster. A
   sincronização não troca um ícone escolhido por você, e **Usar a foto do booster** desfaz a troca.
@@ -474,7 +474,7 @@ miniatura leve; ícones guardados pela versão anterior, menores, são baixados 
 
 ### Contas: entrar com o Google e compartilhar
 
-A página pede login com a conta do Google. Cada pipeline, carta, lacrado, atualização e histórico de valor tem
+A página pede login com a conta do Google. Cada pipeline, carta, selado, atualização e histórico de valor tem
 dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os logos também são de cada conta.
 
 - **Entrar:** no endereço público (https, `public_url`), **Fazer login com o Google** leva à escolha da conta no
@@ -489,7 +489,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   administrador.
 - **Planos:** o administrador não tem limite e vê a aba **Admin** (vídeos publicados pelo cardline, cartas
   registradas, pipelines executadas, as contas com o uso do dia e os vídeos liberados para os parceiros). O
-  **grátis** tem, por dia: 2 aberturas de booster, 1 cadastro de coleção, 1 registro de lacrados e 2 atualizações
+  **grátis** tem, por dia: 2 aberturas de booster, 1 cadastro de coleção, 1 registro de selados e 2 atualizações
   (preços ou números das redes; a leitura automática dos números é só do administrador). Passou do limite, a
   pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
   **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. A conferência das cartas
@@ -502,7 +502,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
 - **Perfil:** cada conta tem um endereço, `cardline.com.br/@nome` (o primeiro nome, nunca o e-mail; dá para mudar
   no menu da foto). É nele que a página de quem entrou fica: a raiz leva para lá, com o resto do endereço junto
   (`cardline.com.br/#/pipelines` vira `cardline.com.br/@nome#/pipelines`), e sem entrar a raiz é a página de
-  entrada. Com **Perfil público** ligado (o padrão de toda conta nova), qualquer pessoa com o link vê a coleção, os lacrados, as estatísticas
+  entrada. Com **Perfil público** ligado (o padrão de toda conta nova), qualquer pessoa com o link vê a coleção, os selados, as estatísticas
   e as pipelines, sem entrar e sem nenhuma ação. Privado, o link mostra como pedir acesso: o dono torna o perfil
   público ou compartilha com o e-mail da pessoa, que entra com a conta do Google e vê pelo mesmo endereço.
   O menu da foto junta tudo isso em grupos, como os Ajustes do iPhone: **Perfil** (o endereço, com **Mudar**, a
@@ -527,14 +527,14 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   instruções de exclusão de dados ficam em `/privacidade#excluir`). O contato das duas páginas é
   contato@cardline.com.br.
 - **Excluir a conta:** no menu da foto, **Excluir minha conta** (confirmando com o endereço do perfil) apaga na hora
-  a conta, as sessões, as pipelines com as pastas e os vídeos, a coleção, os lacrados, o histórico de valor, as
+  a conta, as sessões, as pipelines com as pastas e os vídeos, a coleção, os selados, o histórico de valor, as
   atualizações, os compartilhamentos que ela fez, os logos e o acesso ao YouTube (revogado no Google) e ao
   Instagram. Com uma pipeline rodando ou um vídeo sendo publicado, espera terminar. O que foi publicado nas redes
   fica lá, e as cópias dos vídeos liberados para os parceiros (as pipelines feitas no Admin) seguem o termo. A
   conta do administrador não sai pela página.
 - **Compartilhar:** no menu da conta (a foto, no topo), **Compartilhar a minha coleção** com um e-mail. A pessoa
   entra com a conta do Google dela e, em **Ver a coleção de**, escolhe a sua: vê as pipelines, os vídeos, a
-  coleção, os lacrados e as estatísticas, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
+  coleção, os selados e as estatísticas, sem nenhuma ação (uma faixa avisa que é só visualização). **Remover** tira o
   acesso na hora.
 
 A entrada por código usa o mesmo cliente OAuth do YouTube (tipo "TVs e dispositivos de entrada limitada"; o passo
@@ -709,21 +709,21 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET / POST | `/api/push`, `/api/push/remove`, `/api/push/test` | a chave pública VAPID e quantos aparelhos recebem os avisos; POST com a `PushSubscription` do navegador ativa este aparelho; `remove` desativa; `test` manda um aviso de teste |
 | GET / POST | `/api/notifications`, `/api/notifications/read` | os avisos de quem entrou (`unread` e `items`, do mais novo); POST marca todos como lidos |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
-| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do lacrado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
+| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do selado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
-| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa; `mute=true`: sem o som original); o corpo da requisição é o vídeo (no cadastro e nos lacrados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
+| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa; `mute=true`: sem o som original); o corpo da requisição é o vídeo (no cadastro e nos selados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |
 | PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original); só o que for enviado muda |
 | POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção (o preço na abertura não muda) |
-| GET / POST | `/api/sealed` | lacrados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
+| GET / POST | `/api/sealed` | selados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |
 | GET | `/api/sealed/boosters` | os boosters fechados, para escolher numa abertura (`sealed_id` e `sealed_qty` na criação) |
-| GET | `/api/sealed/products?set=1` | os lacrados do set no TCGplayer, com o preço de mercado de hoje |
+| GET | `/api/sealed/products?set=1` | os selados do set no TCGplayer, com o preço de mercado de hoje |
 | GET | `/api/sealed/booster?set=1` | o booster avulso do set com o preço de mercado (o de agora ou o último carregado): o valor pago de uma abertura criada sem ele |
 | GET | `/api/history?game=magic` | séries por dia das Estatísticas do jogo: `value` (valor da coleção) e `views` (visualizações por rede) |
 | GET | `/api/jobs`, `/api/jobs/{id}` | as atualizações disparadas na página (preços, números das redes, sincronização), com o resultado e o log |
@@ -745,7 +745,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/runs/{id}/posts/{rede}` | `{"title", "caption", "privacy", "variant", "tags"}`: posta pela API (`youtube` ou `instagram`, em segundo plano); com `"publish_at": "2026-10-08T21:30:00Z"`, programa |
 | DELETE | `/api/runs/{id}/scheduled/{rede}` | cancela a publicação que o cardline faria na hora marcada (ou descarta a que falhou) |
 | PUT | `/api/runs/{id}/posts` | `{"url": "…"}`: vincula um post já feito (YouTube, Instagram ou TikTok, reconhecido pelo link) |
-| PATCH / DELETE | `/api/runs/{id}/packs/{uid}` | registro de lacrados: `{"set": "9"}` corrige o set e `{"value": 40, "currency": "BRL"}` fixa o valor do booster (`null` volta ao mercado); DELETE tira (`/restore` devolve) |
+| PATCH / DELETE | `/api/runs/{id}/packs/{uid}` | registro de selados: `{"set": "9"}` corrige o set e `{"value": 40, "currency": "BRL"}` fixa o valor do booster (`null` volta ao mercado); DELETE tira (`/restore` devolve) |
 | POST | `/api/runs/{id}/packs` | `{"set": "9", "t": 48.5}`: inclui um booster que a identificação não pegou |
 | PATCH / DELETE | `/api/runs/{id}/posts/{rede}` | `{"views": 1500, "likes": 120, …}` informa os números à mão; DELETE desvincula |
 | GET | `/api/sets?game=pokemon` | sets do jogo com ícone, cartas no catálogo e na coleção, e se já são reconhecidos em vídeo (Magic e Pokémon: os de booster e os já baixados) |
@@ -768,9 +768,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | Narrar o vídeo | (opcional) escreve o roteiro, grava cada fala com a voz e mistura com o som do vídeo | `narrado.mp4`, `narracao/` |
 
 Uma abertura passa pelos cinco passos; um **cadastro** para em "Registrar na coleção" (não tem vídeo). Um
-**registro de lacrados** troca os três primeiros por "Identificar boosters" (cada booster colocado na pilha,
+**registro de selados** troca os três primeiros por "Identificar boosters" (cada booster colocado na pilha,
 contra as fotos dos boosters de cada set), "Preço dos boosters" (o preço de mercado do booster avulso do set no
-TCGplayer, fixado no registro) e "Registrar nos lacrados" (um item por set, com a quantidade; os já abertos numa
+TCGplayer, fixado no registro) e "Registrar nos selados" (um item por set, com a quantidade; os já abertos numa
 abertura continuam abertos ao reprocessar); vídeo e narração seguem iguais.
 
 Cada passo grava seu estado. Se algo falhar ou o servidor cair, a pipeline pode **continuar de onde parou**,

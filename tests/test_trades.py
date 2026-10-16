@@ -185,7 +185,7 @@ def test_sealed_boosters_are_negotiated_too(settings, people):
         trade = client.post("/api/trades/items", json=booster).json()["trade"]
         assert client.post("/api/trades/items", json=booster).json()["trade"] == trade
         assert client.post("/api/trades/items", json=booster).status_code == 409  # só 2 fechados
-        assert client.post("/api/trades/items", json={"owner": boss.id}).status_code == 400  # nem carta nem lacrado
+        assert client.post("/api/trades/items", json={"owner": boss.id}).status_code == 400  # nem carta nem selado
         seen = client.get("/api/sealed", headers={"X-Cardline-Owner": str(boss.id)}).json()["items"]
         assert (seen[0]["trade"], seen[0]["in_trade"]) == (trade, 2)
         detail = client.get(f"/api/trades/{trade}").json()

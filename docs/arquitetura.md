@@ -13,7 +13,7 @@ vídeo pronto, e onde cada coisa mora.
 2. **Criação** (`POST /api/runs?upload={id}&kind=abertura&…`, em `server.upload`). O servidor confere:
    - o plano: limite do dia, e a liberação para os parceiros, obrigatória no grátis;
    - a conferência com IA (só o administrador);
-   - o logo, o lacrado, a moeda e as cores;
+   - o logo, o selado, a moeda e as cores;
    - se o arquivo é mesmo vídeo (`video.probe`).
 
    Depois chama `pipeline.create_run`, que:
@@ -35,7 +35,7 @@ vídeo pronto, e onde cada coisa mora.
    | `scan` | Lê frames a 10 fps e casa cada um com o índice SIFT dos sets (homografia e RANSAC). Separa a carta do topo da pilha, agrupa em boosters, deduz a foil pela estrutura (Lorcana) e o idioma pela imagem que casou melhor. | `scan.json`, `track.json`, `crops/`, `runs.recorded_at` |
    | `verify` | (opcional, só administrador) um modelo de visão do Ollama lê nome e número de cada recorte e marca divergências | `scan.json` (`check`) |
    | `prices` | Busca os preços de hoje dos sets e fixa o preço da abertura de cada carta: `price_usd` e `price_key`, que não mudam mais. Sem valor pago, usa o preço de mercado do booster (`paid_market`). | `scan.json`, `price_history`, `runs.paid*` |
-   | `commit` | Põe as cartas na coleção, atualizando no lugar as que esta pipeline tinha posto (o id da cópia não muda), sem trazer de volta as que saíram da coleção nem desfazer o acabamento corrigido nela, e grava o valor do dia. Os lacrados vão para `sealed`. Vídeo de parceiro não registra nada. | `collection`, `sealed`, `user_values` |
+   | `commit` | Põe as cartas na coleção, atualizando no lugar as que esta pipeline tinha posto (o id da cópia não muda), sem trazer de volta as que saíram da coleção nem desfazer o acabamento corrigido nela, e grava o valor do dia. Os selados vão para `sealed`. Vídeo de parceiro não registra nada. | `collection`, `sealed`, `user_values` |
    | `overlay` | Gera o vídeo com a capa, as etiquetas, o painel do topo, o resumo e o som | `overlay.mp4`, `overlay.jpg` (capa), `overlay.json` (tempos, sons, cartas da capa) |
    | `narrate` | (opcional) Escreve o roteiro, grava as falas com o XTTS, confere com o Whisper e mistura | `narrado.mp4`, `narracao/` |
 
@@ -43,11 +43,11 @@ vídeo pronto, e onde cada coisa mora.
      (`photo.py`): o scan lê um quadro só, e cada carta firme nele é uma cópia (`scan._photo_events`). Sem os sets
      escolhidos, `scan.photo_sets` procura a foto em cada set com o índice inteiro dele, porque o índice leve com todos
      os sets, que no vídeo soma dezenas de quadros, num quadro só acha uma carta ou duas.
-   - Os **lacrados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
+   - Os **selados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
      `sealed.py`). Eles também aceitam uma foto: `packs.photo_boosters` acha o booster mais visível, tapa ele de
      cinza e busca de novo, até não sobrar nenhum, porque o matcher acha um booster por set em cada busca. A foto
      não gera vídeo: o `create_run` desliga o overlay, e os passos dele e da narração ficam pulados. Com os
-     boosters tapados, `packs.photo_products` compara a foto com as fotos dos outros lacrados dos sets
+     boosters tapados, `packs.photo_products` compara a foto com as fotos dos outros selados dos sets
      (`product_refs`, índice em `data/cache/index/products-<jogo>.npz`). O lugar de cada objeto vem dos pontos que
      casaram (`Match.points`), e o que casa com outra parte do mesmo objeto vira mais uma sugestão dele. Cada objeto
      vai para `unsure` (`reason: "product"`); `packs.resolve_product` o transforma num item com `product: true`, que
@@ -88,9 +88,9 @@ vídeo pronto, e onde cada coisa mora.
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
 | `push_subscriptions` | os aparelhos que recebem os avisos com o site fechado (Web Push): o endereço do serviço de push e as chaves de cada um |
 | `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`); `pushed_at` marca o que já foi para os celulares |
-| `trades`, `trade_items` | negociações entre duas contas (uma aberta por par; o aceite de cada um guarda a versão dos itens) e o que entrou nelas: cópias de cartas e unidades de lacrados (`sealed_id`) |
-| `sealed` | lacrados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
-| `sealed_prices` | o preço de mercado de cada lacrado por dia (`product_id`, `day`), gravado ao adicionar e a cada atualização de preços: o gráfico do detalhe do lacrado |
+| `trades`, `trade_items` | negociações entre duas contas (uma aberta por par; o aceite de cada um guarda a versão dos itens) e o que entrou nelas: cópias de cartas e unidades de selados (`sealed_id`) |
+| `sealed` | selados (produto do TCGplayer, quantidade, quantos já foram abertos, valor pago e de registro) |
+| `sealed_prices` | o preço de mercado de cada selado por dia (`product_id`, `day`), gravado ao adicionar e a cada atualização de preços: o gráfico do detalhe do selado |
 | `user_values` | valor da coleção por conta, jogo e dia (gráfico "Valor da coleção por data") |
 | `posts`, `post_stats`, `scheduled_posts` | vídeos nas redes, os números lidos a cada vez e o que está programado |
 | `users`, `sessions`, `shares` | contas (plano, `@nome`, público/privado, `prefs`), sessões (só o hash do cookie) e compartilhamentos por e-mail (ou pela conta, quando vêm de uma negociação: `user_id`) |
@@ -174,7 +174,7 @@ Veja `cardline/web/CLAUDE.md`.
   - também dá para compartilhar com um e-mail, só para ver.
 - **Planos** (`plans.py`):
   - administrador: sem limite (é o `admin_email`);
-  - grátis: 2 aberturas, 1 cadastro, 1 lacrados e 2 atualizações por dia. Passou do limite, a pipeline fica
+  - grátis: 2 aberturas, 1 cadastro, 1 selados e 2 atualizações por dia. Passou do limite, a pipeline fica
     `held` até "Rodar agora";
   - grátis: até 3 listas de cartas; premium e administrador, sem limite;
   - premium, por enquanto: sem limite por dia (`LIMITS["premium"] = None`), sem a conferência com IA e com a
@@ -195,7 +195,7 @@ Veja `cardline/web/CLAUDE.md`.
   TCGplayer.
   - O passo `prices` e o botão "Atualizar preços" gravam o dia em `price_history`.
   - Magic e Pokémon só têm no catálogo os sets já baixados (Admin → Sets).
-- **Lacrados e booster avulso:** vêm do tcgcsv (espelho do TCGplayer), pelo grupo do set (`sets.tcg_group_id`).
+- **Selados e booster avulso:** vêm do tcgcsv (espelho do TCGplayer), pelo grupo do set (`sets.tcg_group_id`).
   - A lista de produtos fica em cache por 12 h; o preço é buscado na hora.
   - `stale_ok` usa o último carregado quando não há conexão.
 - **Cotação:** o dólar em reais vem da AwesomeAPI, guardado por dia em `data/cache/fx.json`.
