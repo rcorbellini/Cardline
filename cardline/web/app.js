@@ -217,21 +217,23 @@ const setNote = text => `<p class="kvnote">${text}</p>`;
 // o "i" ao lado de um rótulo ou título: abre um popover curto, com a seta no botão (docs/design.md, "O botão de informação")
 const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
-// o card de explicação de uma tela (docs/design.md, "Card de explicação"): título, uma frase de abertura, os passos
-// em linhas curtas, sob um divisor e o título `stepsTitle` (opcional), e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
-// `intro` e `steps` são HTML: escape o que vem de fora
+// o card de explicação de uma tela (docs/design.md, "Card de explicação"): o ícone "i", um título, uma ou mais linhas de
+// texto (todas do mesmo tamanho e cor) e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
+// Mais de uma explicação na tela são cards separados, juntos num `tipGroup`, cada um com o seu ✕.
+// `lines` são HTML: escape o que vem de fora
 const tipClosed = id => { try { return sessionStorage.getItem('cardline:tip:' + id) === '1'; } catch { return false; } };
-const tipCard = (id, title, intro, steps = [], stepsTitle = 'Como fazer') => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
+const tipCard = (id, title, ...lines) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
   <span class="tipicon">${INFO}</span>
-  <div><b class="tiptitle">${esc(title)}</b><p>${intro}</p></div>
-  <button type="button" class="tipclose" data-tip-close aria-label="Fechar a explicação">✕</button>
-  ${steps.length ? `<div class="tipsteps"><b class="tipsub">${esc(stepsTitle)}</b><ul>${steps.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}</aside>`;
+  <div><b class="tiptitle">${esc(title)}</b>${lines.map(x => `<p>${x}</p>`).join('')}</div>
+  <button type="button" class="tipclose" data-tip-close aria-label="Fechar: ${esc(title)}">✕</button></aside>`;
+const tipGroup = (...cards) => cards.join('') ? `<div class="tipgroup">${cards.join('')}</div>` : '';
 document.addEventListener('click', ev => {
   const card = ev.target.closest('[data-tip-close]')?.closest('.tipcard');
   if (!card) return;
   try { sessionStorage.setItem('cardline:tip:' + card.dataset.tip, '1'); } catch {}
+  const group = card.parentElement;
   card.classList.add('out');
-  setTimeout(() => card.remove(), 220);
+  setTimeout(() => { card.remove(); if (group.classList.contains('tipgroup') && !group.children.length) group.remove(); }, 220);
 });
 let infoOpen = null, infoAt = 0;  // o botão do popover aberto: só um por vez
 function closeInfo() {
@@ -2731,10 +2733,12 @@ function sealedImg(src, big = false, cls = '') {
 }
 function renderSealedTip() {
   patch($('#sealed-tip'), RO()
-    ? tipCard('lacrados', 'Selados', `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`)
-    : tipCard('lacrados', 'Selados', 'Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes.', [
-      `Use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto) para cadastrar vários de uma vez.`,
-      'Use <a href="#" data-sealed-add>Adicionar&nbsp;único</a>, no botão logo abaixo, para cadastrar um só.'], 'Como cadastrar'));
+    ? tipGroup(tipCard('lacrados', 'Selados', `Boosters, caixas, decks e boxes selados de @${esc(S.viewAs.handle)}.`))
+    : tipGroup(
+      tipCard('lacrados', 'Selados', 'Aqui ficam seus pacotes selados:<br>boosters, caixas, decks e boxes.'),
+      tipCard('lacrados-cadastro', 'Como cadastrar',
+        `Use a <a href="#/nova?jogo=${S.game}&tipo=lacrados">pipeline de registro de selados</a> (vídeo ou foto) para cadastrar vários de uma vez.`,
+        'Use <a href="#" data-sealed-add>Adicionar&nbsp;único</a>, no botão logo abaixo, para cadastrar um só.')));
 }
 function renderSealed() {
   renderSealedTip();

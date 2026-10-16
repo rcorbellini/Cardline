@@ -250,6 +250,164 @@ foto ou um vídeo dos boosters."). Foi um pedido do dono para testar.
   (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
 
 ### Card de explicação da tela (`tipCard`, 16/10/2026)
+O texto que explica para que serve uma tela (e como encher) fica em cards, nunca solto no meio da página. É o padrão
+de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísticas...) seguem o mesmo.
+- **Uma explicação, um card:** `tipCard(id, título, ...linhas)` devolve o card (ou `''` se já foi fechado). Duas
+  explicações diferentes na mesma tela (o que a aba guarda, e como cadastrar) são **dois cards, agrupados** em
+  `tipGroup(card, card)`, com 8 px entre eles, e não um card com seções: cada um tem o seu "i" e o seu ✕, e fechar
+  um não fecha o outro. O dono pediu assim em 16/10/2026, depois de uma versão com divisor e título dos passos dentro
+  do mesmo card. Ponha o resultado num container com `patch()`, antes da barra de ações da tela. O `id` é único por
+  card (`lacrados`, `lacrados-cadastro`), e o HTML das linhas você escapa.
+- **O que tem cada card:** o ícone "i" à esquerda, o título curto em negrito (16 px), uma ou duas linhas de texto e
+  o ✕ no canto de cima à direita. É o `TipView` em linha da Apple: tem o botão de fechar no canto, e a Apple prefere
+  a dica em linha à que cobre a tela.
+- **Todo o texto informativo é igual:** 15 px, cinza (`--muted`), em todos os cards. Só o título é negrito, e só o
+  link tem cor.
+- **O que diz:** para que serve a tela, ou como as coisas chegam nela, no imperativo, com o caminho primeiro e o
+  objetivo no fim ("Use a pipeline… para cadastrar vários de uma vez."), sem negrito. Nada de fonte de preço nem de
+  detalhe técnico. Em perfil de outra pessoa, um card só, que diz o que a tela mostra. Nomes de botão e de opção no
+  texto não quebram no meio (`&nbsp;`). Um parágrafo de cinco linhas no celular foi reprovado pelo dono.
+- **Fechar:** o ✕ guarda `cardline:tip:<id>` no `sessionStorage`: fecha de vez nesta aba e volta numa sessão nova,
+  porque quem volta depois de um tempo pode ter esquecido. O card some com um desvanecer de 0,2 s, e o grupo some
+  junto quando fecha o último.
+- **Aparência:** o vidro puro do painel (`.panel`: mesmo fundo, raio de 28 px, sombra e desfoque), sem véu de cor. O
+  aviso de perfil de outra pessoa (`.viewbanner`) é o único card com o véu da cor do destaque, porque diz em que modo
+  a pessoa está olhando. Um card de explicação com véu parecia outro fundo ao lado das listas (o dono notou em
+  16/10/2026). O ✕ é um glifo plano de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
+- **Ação citada no texto vira link:** se o texto fala de uma opção da tela ("Adicionar único, no botão logo abaixo"), o
+  nome dela é um link que faz o mesmo (`data-sealed-add` abre o diálogo de adicionar).
+
+### Menu do botão (`data-menu`, teste de 16/10/2026)
+O "+ Adicionar" dos selados abre um menu com as duas formas de cadastrar, cada uma com uma linha que explica: **Adicionar
+único** ("Manual: escolha o produto, a quantidade e o valor pago.") e **Adicionar múltiplos** ("Via pipeline: envie uma
+foto ou um vídeo dos boosters."). Foi um pedido do dono para testar.
+- **Como usar:** o botão leva `data-menu="nome"`, `aria-haspopup="menu"` e `aria-expanded`; as opções vêm de
+  `MENUS[nome]()` (`{ title, text, href | run }`). Opção que leva a outra tela é link (`href`); a que faz algo na
+  tela é botão (`run`). O botão traz um chevron (`.chev`) que gira aberto, para mostrar que há um menu.
+- **Aparência:** o mesmo vidro e a mesma abertura em bolha do popover do "i" (`.menupop` divide as regras do
+  `.infopop`), alinhado ao fim do botão, com até 300 px, para cima se faltar espaço. Cada opção é um título de 15 px em
+  negrito e uma linha cinza de 13 px; a opção sob o dedo ou com o foco ganha só um preenchimento raso, sem lente
+  (nada de vidro sobre vidro). Sem ícones: a Apple diz para pôr ícone em todas as opções do grupo ou em nenhuma.
+- **Como se comporta:** um popover por vez (abrir um fecha o outro); fecha com o toque fora, a rolagem, a escolha
+  de uma opção e o Esc (que devolve o foco ao botão). Pelo teclado, o foco cai na primeira opção, as setas andam
+  entre elas e o Tab fecha.
+- **O que diz a Apple (HIG, Pull-down buttons e Menus):** o botão de menu serve para "an Add button presenting item
+  types to add"; as opções começam por verbo, em título, e a descrição é opcional. A Apple recomenda **no mínimo três
+  opções** e, para uma ou duas, botões comuns; também manda não esconder as ações principais de uma tela num menu.
+  Este menu tem duas opções e esconde o "adicionar" de quem chega numa aba vazia, e por isso é um teste: se o dono não
+  gostar, volta o botão direto "+ Adicionar selado" com o card explicando o outro caminho. "Adicionar único" e
+  "Adicionar múltiplos" seguem o pedido do dono (a Apple tiraria os artigos, mas aqui não há nenhum).
+
+### Seletores, abas e o menu de baixo
+- A opção marcada é uma lente só (`.glider`, do `glide()`), que escorre de uma opção para a outra em 850 ms. Um
+  grupo novo com `aria-pressed` ou `aria-current` já ganha o efeito.
+- O `glide()` guarda a posição pelo nome do grupo (o `aria-label` e o id mais perto), então um seletor redesenhado
+  pelo `patch()` também escorre do lugar do antigo. **Dê sempre um `aria-label` ao grupo**, único na tela. Sem ele, o
+  efeito só funciona quando o grupo muda o atributo no lugar (foi o que faltava no filtro das pipelines).
+- A lente do seletor (`.seg`) é neutra. A do menu de baixo também, com o ícone na cor do destaque.
+- `-webkit-tap-highlight-color: transparent` no `html`: o retângulo azul do Android aparecia antes da lente. O
+  retorno do toque é o `scale(.96)` do `:active`.
+
+### Barra de filtros da coleção
+- A busca ocupa uma linha. Embaixo ficam a ordem, Grade/Lista e o funil, que precisam caber numa linha só em 320 px
+  (por isso saiu a ordem "Maior valor total").
+- Os filtros extras, no celular, ficam numa grade de 12 colunas: set e preço, raridade e acabamento, e as cores
+  numa linha. O `select` corta com reticências.
+- As cores são só os círculos, sem caixa. Com uma marcada, as outras apagam.
+- O número no funil é o único ponto de cor da barra. "Limpar filtros" só aparece com um filtro valendo e não desfaz
+  a ordem.
+
+### Listas (cartas no modo lista, selados)
+- **Os selados são um bloco com cabeçalho, como os grupos da negociação** (`.panel.tradegroup`): o título "Itens", a
+  quantidade numa pílula (`.kindchip`) e, à direita, o total de hoje (`.sum`), com as linhas de ponta a ponta embaixo.
+  Só a quantidade e o total ficam ali: o pago e o resultado aparecem no detalhe do selado e nas Estatísticas.
+- **No celular, linha de lista do iOS:** a miniatura à esquerda, o título com o subtítulo e os detalhes embaixo, e o
+  valor à direita, com a quantidade embaixo dele. Sem faixa de cabeçalho e sem rolar para o lado.
+- **No computador, tabela:** cabeçalho discreto (texto pequeno, sem caixa alta e sem faixa de fundo), a miniatura
+  na primeira coluna e os números alinhados à direita.
+- O mesmo produto comprado várias vezes vira uma linha só (`sealedGroups()`), e o detalhe mostra cada compra.
+- No perfil de outra pessoa, o "Tenho interesse" fica na linha, como `.btn.ghost small`.
+
+### Lista de pipelines
+- **Linhas agrupadas por mês** (`.slist.runlist`, com o título do mês fora do painel), como o histórico da Carteira do
+  iPhone, em vez de um cartão de vidro por pipeline.
+- **A capa é um leque com as três cartas que mais valem hoje** (`cover`, do servidor; num registro de selados, os
+  boosters). O título é o tipo com o número ("Abertura #33"), seguido de até três ícones de set (o resto vira
+  "+N") e das redes. Embaixo: a data e o valor pago. Cada pedaço fica num `<span>` sem quebra, para nunca separar
+  "pago" de "R$ 45,00".
+- **À direita, o valor de hoje e o resultado.** No celular, o resultado só em %.
+- **Status só quando pede atenção.** "Concluída" não aparece. Na fila e rodando, a linha de baixo já diz (a vez na
+  fila, ou a barra com o passo), então também não ganham chip. Falhou, interrompida e desatualizada ganham.
+- **O tipo é informação, não ação:** o `.kindchip` é neutro em todo lugar, sem a cor do destaque.
+  Na listagem de listas, o tipo se vê pela forma, não pela cor: Deck é pílula cheia (`.kindchip.deck`) e Coleção é
+  pílula só com contorno (`.kindchip.colecao`). A linha de baixo traz "alterada em" com a data da última mudança.
+- **"+ Nova pipeline" aparece uma vez só:** no topo (computador) e no menu de baixo (celular). Nada de um terceiro
+  botão na barra da lista.
+- **As atualizações têm a lista delas** (link "Atualizações", só do dono). Em "Todas" só entra a que está rodando:
+  as 55 sincronizações do administrador afogavam as pipelines.
+- **O seletor de tipo cabe em 320 px:** com quatro opções, abaixo de 380 px o botão perde padding e fonte. Opção nova
+  ali pede outra solução; não deixe o seletor rolar de lado.
+
+### Lista de negociações
+- **Como as conversas do iPhone:** a foto da pessoa à esquerda (`.avatar.row`, 44 px), o nome, o endereço com a data,
+  o que você recebe e entrega e a situação numa frase curta (`tradeLine`). O detalhe guarda a frase inteira.
+- **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Selado entra com a
+  foto recortada (`img.pack`: inteira, com sombra, sem o fundo de carta).
+- **Agrupada pela situação, não pela data:** Sua vez, Esperando e Encerradas, como as caixas do Mail. O grupo já diz
+  o estado, então a linha não tem chip de status nem "sua vez".
+- Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
+
+### Listas (coleções para completar e decks)
+- **A terceira aba da Coleção** (`Cartas | Selados | Listas`). A visão geral usa as linhas das pipelines
+  (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), o tipo ("Coleção ·
+  exclusiva"), "5 de 15 · faltam 10", a barra de progresso e o "para completar" à direita.
+- **Uma lista só, na ordem do dono** (sem grupos por tipo): a ordem decide quem pega as cópias entre as exclusivas. A
+  alça ⠿ (`.draghandle`, `touch-action: none`) fica à esquerda, fora do link; o arraste é com pointer events (a linha
+  segue o dedo com `transform` e troca de lugar no DOM ao passar a metade da vizinha) e as setas do teclado fazem o
+  mesmo. Durante o arraste, `listDrag` impede o `renderLists()` de redesenhar. Nota curta embaixo explica a ordem.
+  A lixeira (`.listdel`, cinza, vermelha no hover) fica à direita, fora do link, e pede confirmação (o dono pediu
+  excluir dali). Com ela, a coluna "para completar" espremia o nome em 320 px: até 480 px o valor desce para uma
+  linha própria (`.svalm`) e a coluna some.
+- **A página da lista é um carrinho** (o dono pediu, 14/10/2026: "procura carta e adiciona lá", depois de achar
+  estranho o "Na lista | Todas as cartas" com tocar para pôr ou tirar). São duas telas com endereço próprio, para o
+  "voltar" do celular funcionar: a lista (`#/colecao/listas/ID`) e "Adicionar cartas" (`…/ID/adicionar`).
+  - o topo da lista: o título com os chips do tipo, a frase do que vale, dois cartões de número, os avisos do deck e
+    a linha `.listcta` com "+ Adicionar cartas" (a ação principal; no celular, estica) e "Editar a lista" (`ghost`; o
+    Excluir fica dentro, como nos Ajustes do iPhone). Antes o Editar era um `.linkbtn` no título, e o dono não achou.
+    No perfil de outra pessoa, a mesma linha tem só "Copiar para as minhas listas" (`ghost`), que leva para a cópia,
+    no seu perfil; o "Copiar o texto" do deck (área de transferência) mudou de nome para não confundir;
+  - o topo de "Adicionar cartas": "← nome da lista", o título e "Ver a lista (N)" à direita (o contador do carrinho),
+    com uma frase do que as cores e o ✓ querem dizer;
+  - a barra `.filters.listfilters` (gruda no topo): a busca, a ordem, `Grade | Lista` (a mesma escolha da coleção,
+    `F.view`) e o funil (fechado ao abrir: no celular, aberto, ele empurrava as cartas para fora da tela), com o set,
+    a raridade, "Tenho e falta", as tintas e, só em "Adicionar cartas", as cópias do deck e o campo de colar a lista.
+    Ela nasce uma vez por tela (`#list-filters`); o topo e as cartas são `patch()` à parte, senão a atualização
+    apagaria o que se digitou;
+  - a linha do resultado: a contagem com "Limpar filtros" junto e um botão só, com a quantidade: "Remover todas (N)"
+    (`ghost`) na lista, "Adicionar todas (N)" na busca. Sem resultado, sem botão;
+  - as cartas: coloridas as que você tem, apagadas e sem cor as que faltam (`.tile.missing`, o mesmo da coleção; na
+    tabela, `tr.off`), com o mesmo critério do filtro "Só as que tenho". Na busca, o ✓ verde (`.lmark.on`) marca as que
+    já estão na lista. A pílula (`.lpill`) só aparece quando diz algo: "2/4" no deck e "em outra lista";
+  - **tocar abre o detalhe** (o dono pediu), e a chave da lista no detalhe põe ou tira. Por isso não há "i" nem
+    toque que muda a lista direto;
+  - na busca, sem busca nem filtro, nada de catálogo inteiro: a página pede um, e o servidor responde `need_filter`
+    e recusa o "Adicionar todas". A lista nova abre direto em "Adicionar cartas".
+- **O cadeado** (`LOCK`, desenho próprio de traço) marca a cópia reservada: na pílula da quantidade da sua grade, nas
+  cópias do detalhe ("Reservada para Deck do Jafar · Liberar para troca") e, na coleção de outra pessoa, no lugar
+  do "Tenho interesse" ("Reservada", em texto cinza, sem cara de botão).
+- **Quem tem o que falta** fica no fim da página, em grupos por pessoa ("@amiga tem 7 cartas que faltam · US$ 406"),
+  em linhas com a carta, o subtítulo, o número e "Pedir" (`.btn.ghost.small`, repete por linha). Na lista de outra
+  pessoa, o mesmo grupo vira "Você tem", com "Oferecer".
+- **O formulário da lista** (diálogo): o nome e dois seletores com rótulo e uma frase embaixo que muda com a escolha
+  (`.formgroup`): Tipo (só ao criar) e Cópias (`Compartilhadas | Exclusivas`; o deck nasce exclusivo). Sem chave de
+  visibilidade: a lista tem a da conta, e uma nota curta diz isso.
+- **O filtro "Lista" da coleção** fica no funil e usa sempre as listas de quem olha (`S.myLists`), também no perfil de
+  outra pessoa.
+- **No detalhe da carta**, o grupo "Listas" ("Nas suas listas" no perfil de outra pessoa): cada uma das suas listas é
+  uma linha com o nome e a chave (`.switch`) de pôr ou tirar; dentro dela, "tem/falta" ou, no deck, o `.stepper`
+  (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
+
+### Card de explicação da tela (`tipCard`, 16/10/2026)
 O texto que explica para que serve uma tela (e como encher) fica num card, nunca solto no meio da página. É o padrão
 de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísticas...) seguem o mesmo.
 - **Como usar:** `tipCard(id, título, intro, passos, títuloDosPassos)` devolve o card (ou `''` se já foi fechado). Ponha
