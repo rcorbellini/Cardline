@@ -38,6 +38,7 @@ class Game:
     # carta que não tem limite de cópias (terreno básico, energia básica)
     deck: dict = field(default_factory=lambda: {"size": 60, "copies": 4})
     sideboard: bool = False  # o deck tem a lista do sideboard, à parte (Magic)
+    list_examples: tuple[str, ...] = ()  # exemplos de coleção para completar, no texto da aba Listas (uma raridade e um set)
     extra: dict = field(default_factory=dict)
 
     def rarity_label(self, rarity: str | None) -> str:
@@ -89,6 +90,7 @@ LORCANA = Game(
     joke_hint="use os nomes como são conhecidos no Brasil, ex.: Tinker Bell = Sininho, Goofy = Pateta",
     product_prefix=r"^Disney Lorcana:?\s*",
     deck={"size": 60, "copies": 4, "colors": 2},
+    list_examples=("todas as Épicas", "o set The First Chapter"),
 )
 
 MAGIC = Game(
@@ -123,6 +125,7 @@ MAGIC = Game(
     joke_hint="use o nome da carta em português quando houver tradução conhecida",
     product_prefix=r"^Magic:? The Gathering:?\s*",
     deck={"size": 60, "copies": 4, "unlimited": "Basic"},
+    list_examples=("todas as Míticas", "o set Foundations"),
     sideboard=True,
 )
 
@@ -183,6 +186,7 @@ POKEMON = Game(
     joke_hint="use os nomes dos Pokémon como são (eles são os mesmos no Brasil) e traduza o resto",
     product_prefix=r"^Pok[eé]mon:?\s*",
     deck={"size": 60, "exact": True, "copies": 4, "unlimited": "Energy · Normal"},
+    list_examples=("todas as Ultra Raras", "o set 151"),
 )
 
 GAMES: dict[str, Game] = {g.key: g for g in (LORCANA, MAGIC, POKEMON)}

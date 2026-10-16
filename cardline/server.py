@@ -763,7 +763,8 @@ def create_app(settings: Settings) -> FastAPI:
                 "pack_size": games.pack_size(settings, g), "langs": list(g.langs),
                 "rarities": [[k, label, color] for k, (label, color) in g.rarities.items()],
                 "colors": [[k, label, color] for k, (label, color) in g.colors.items()],
-                "foil_only": sorted(g.foil_only), "deck_copies": g.deck.get("copies") or 4}
+                "foil_only": sorted(g.foil_only), "deck_copies": g.deck.get("copies") or 4,
+                "list_examples": list(g.list_examples)}
 
     def set_booster(r) -> bool:
         return bool(r["booster"]) if r["booster"] is not None else is_booster_set(r["code"])

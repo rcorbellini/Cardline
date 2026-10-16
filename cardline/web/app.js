@@ -224,7 +224,7 @@ const infoBtn = (text, label = 'Mais informações') => `<button type="button" c
 const tipClosed = id => { try { return sessionStorage.getItem('cardline:tip:' + id) === '1'; } catch { return false; } };
 const tipCard = (id, title, ...lines) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
   <span class="tipicon">${INFO}</span>
-  <div><b class="tiptitle">${esc(title)}</b>${lines.map(x => `<p>${x}</p>`).join('')}</div>
+  <div><b class="tiptitle">${esc(title)}</b>${lines.filter(Boolean).map(x => `<p>${x}</p>`).join('')}</div>
   <button type="button" class="tipclose" data-tip-close aria-label="Fechar: ${esc(title)}">✕</button></aside>`;
 const tipGroup = (...cards) => cards.join('') ? `<div class="tipgroup">${cards.join('')}</div>` : '';
 document.addEventListener('click', ev => {
@@ -4318,15 +4318,17 @@ function renderLists() {
   box.dataset.list = '';  // a visão geral substitui a página da lista
   LV = null;
   const ls = S.lists.lists, who = RO() ? `@${esc(S.viewAs.handle)}` : '';
-  const head = `<div class="toolbar"><p class="muted sealedintro">${RO()
-    ? `As listas de ${who}: o que falta nelas é o que ${who} procura.`
-    : 'Coleções para completar e decks para montar. As cartas que você tem ficam reservadas, fora das negociações (a menos que a lista seja liberada para troca), e as que faltam viram a sua lista de procura.'}</p>
-    ${RO() ? '' : '<button class="btn ghost" data-list-new>+ Nova lista</button>'}</div>`;
+  const ex = G().list_examples || [];
+  const head = (RO()
+    ? tipGroup(tipCard('listas', 'Listas', `As listas de ${who}: o que falta nelas é o que ${who} procura.`))
+    : tipGroup(tipCard('listas', 'Listas', 'Aqui ficam seus decks e coleções.',
+      ex.length ? `Exemplos de coleção: ${esc(ex.join(', '))}.` : '')))
+    + (RO() ? '' : '<div class="toolbar addbar"><button class="btn ghost" data-list-new>+ Nova lista</button></div>');
   const limit = !RO() && S.lists.limit != null
     ? `<p class="kvnote">Plano grátis: ${S.lists.count} de ${S.lists.limit} listas, somando todos os jogos. No Premium, sem limite.</p>` : '';
   if (!ls.length) {
     patch(box, head + `<p class="empty">${RO() ? `Nenhuma lista de ${esc(G().short)}.`
-      : `Nenhuma lista de ${esc(G().short)} ainda. Crie uma coleção para completar (todas as épicas, um set inteiro) ou um deck.`}</p>` + limit);
+      : `Nenhuma lista de ${esc(G().short)} ainda. Use “+ Nova lista”.`}</p>` + limit);
     return;
   }
   const hint = !RO() && ls.length > 1 ? '<p class="kvnote">Arraste pelo ⠿ para mudar a ordem: entre as listas exclusivas, a de cima pega as cartas primeiro.</p>' : '';

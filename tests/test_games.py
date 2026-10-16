@@ -130,6 +130,9 @@ def test_api_speaks_games(settings):
         assert [g["key"] for g in meta["games"]] == ["lorcana", "magic", "pokemon"]
         pokemon = next(g for g in meta["games"] if g["key"] == "pokemon")
         assert pokemon["foil_label"] == "Reverse holo" and pokemon["pack_size"] == 10
+        examples = {g["key"]: g["list_examples"] for g in meta["games"]}  # os exemplos da aba Listas, de cada jogo
+        assert all(len(x) == 2 for x in examples.values()) and len({tuple(x) for x in examples.values()}) == 3
+        assert "Épicas" in examples["lorcana"][0] and "Míticas" in examples["magic"][0] and "Ultra" in examples["pokemon"][0]
         assert [s["code"] for s in meta["sets"]] == ["pkm-sv01"]  # só os sets já baixados de Pokémon
         sets = client.get("/api/sets?game=pokemon").json()
         assert [(s["short"], s["name_pt"], s["cards"]) for s in sets] == [("sv01", "Escarlate e Violeta", 1)]

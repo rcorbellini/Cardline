@@ -40,8 +40,8 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
 
    O "adicionar" de uma aba é a ação principal da tela e vai no lado final, como a barra da Apple (16/10/2026, HIG
    Toolbars: "Only specify one primary action, and put it on the trailing side"). O dono achou o botão pequeno (30 px) pequeno demais
-   nos selados e preferiu o tamanho do "+ Nova lista" (16/10/2026), então os dois têm 36 px. Hoje o "+ Nova lista" só fica à direita no computador: no celular, o texto da aba o empurra
-   para baixo, à esquerda, até a aba ganhar o card de explicação (aí os dois ficam no mesmo lugar). O "+ Adicionar carta" da Cartas
+   nos selados e preferiu o tamanho do "+ Nova lista" (16/10/2026), então os dois têm 36 px, na mesma barra (`.toolbar.addbar`) logo
+   depois dos cards de explicação, no computador e no celular. O "+ Adicionar carta" da Cartas
    continua pequeno (30 px) porque divide a linha com a contagem e os filtros. A regra "alinhada à esquerda" da tabela é
    para a ação de uma página de detalhe (`Editar a lista`, `Rodar de novo daqui`), que não tem barra.
 
@@ -202,6 +202,13 @@ foto ou um vídeo dos boosters."). Foi um pedido do dono para testar.
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
 
 ### Listas (coleções para completar e decks)
+- **A aba abre com o card de explicação** (`tipCard('listas', …)`) e o "+ Nova lista" na barra do lado final, como os Selados.
+  O texto só diz o que a aba guarda ("Aqui ficam seus decks e coleções.") e dá **exemplos de coleção do jogo em uso**
+  (`Game.list_examples`, em `games.py`, que vai no `/api/meta`): Lorcana, "todas as Épicas, o set The First Chapter";
+  Magic, "todas as Míticas, o set Foundations"; Pokémon, "todas as Ultra Raras, o set 151". Jogo novo precisa dos seus
+  exemplos, com uma raridade e um set que existam no catálogo. As regras de reserva das cópias e da lista de procura
+  saíram do texto da aba (o dono pediu o texto curto, 16/10/2026) e ficam na chave "Cartas livres para troca" do
+  formulário da lista.
 - **A terceira aba da Coleção** (`Cartas | Selados | Listas`). A visão geral usa as linhas das pipelines
   (`.runrow.listrow`): o leque das três cartas que mais valem, o nome (quebra em 320 px), o tipo ("Coleção ·
   exclusiva"), "5 de 15 · faltam 10", a barra de progresso e o "para completar" à direita.

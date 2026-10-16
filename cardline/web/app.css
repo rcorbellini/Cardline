@@ -807,12 +807,11 @@ a.netbadge:hover { background: var(--panel-2); }
 /* Selados */
 .coltabs { margin: 14px 0 0; }
 .subtabs { margin: 18px 0 4px; }
-.sealedintro { margin: 0; flex: 1 1 320px; font-size: 13px; }
 .sealedpick { display: flex; align-items: center; gap: 12px; min-height: 72px; }
 .sealedpick img { width: 72px; height: 72px; object-fit: contain; flex: none; }
 .sealedpick span { display: grid; gap: 2px; min-width: 0; }
 .sealedpick small { color: var(--muted); font-size: 13px; }
-.sealedbar { justify-content: flex-end; padding: 12px 0 8px; }  /* a ação de adicionar no lado final, como "+ Adicionar carta" e "+ Nova lista" */
+.addbar { justify-content: flex-end; padding: 12px 0 8px; }  /* a ação de adicionar de uma aba, no lado final (+ Adicionar, + Nova lista) */
 .sealedlist { display: grid; gap: 10px; padding-bottom: 48px; }
 /* os selados: uma lista (como as cartas no modo lista), com a foto do produto inteira (os boosters são altos) */
 .panel.slist { list-style: none; margin: 0 0 48px; padding: 0; overflow: hidden; }
