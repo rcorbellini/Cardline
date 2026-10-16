@@ -180,3 +180,18 @@ def test_a_deck_that_needs_four_is_marked_for_each_copy_that_still_helps(setting
     assert marks == [[deck], [deck], [deck], []]  # abrir 4 ajuda 3 vezes: com 1 + 3 a lista chega nas 4
     progress = lists.run_progress(con, boss.id, "lorcana", run_id, cards)
     assert [(p["before"], p["after"], p["total"]) for row in progress for p in row] == [(1, 2, 4), (2, 3, 4), (3, 4, 4)]
+
+
+def test_the_progress_tells_how_much_is_missing_and_which_cards_make_the_fan(settings, world):
+    con, boss = world
+    from cardline import collection
+    deck = lists.create(con, boss.id, "lorcana", "Deck", "deck")
+    lists.set_card(con, boss.id, deck, "a", 3)   # a custa US$ 1,00
+    lists.set_card(con, boss.id, deck, "b", 1)   # b custa US$ 1,00
+    collection.add_copies(con, boss.id, "a", False, None, 1)
+    run_id = new_run(settings, boss, None, kind="abertura")
+    progress = lists.run_progress(con, boss.id, "lorcana", run_id, [card(1, "a"), card(2, "b")])
+    first, second = progress[0][0], progress[1][0]
+    assert (first["missing_before"], first["missing_after"]) == (3.0, 2.0)  # faltavam 2 a + 1 b
+    assert (second["missing_before"], second["missing_after"]) == (2.0, 1.0)
+    assert set(first["cover"]) <= {"a", "b"} and "a" in first["cover"]  # o leque tem as cartas da lista

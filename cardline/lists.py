@@ -713,9 +713,9 @@ def offers(con: sqlite3.Connection, lst: sqlite3.Row, people: list[int]) -> list
     return sorted(out, key=lambda x: (-x["n"], -x["usd"]))
 
 
-def _run_hits(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[tuple[int, bool]]]:
+def _run_hits(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[tuple[int, bool, str]]]:
     """Para cada carta de uma abertura (na ordem do vídeo), as listas do dono em que ela é nova, cada uma com o lado
-    (False: o deck ou a coleção; True: o sideboard): faz parte da lista e a coleção de antes da pipeline ainda não tinha
+    (False: o deck ou a coleção; True: o sideboard) e a carta da lista que ela completa: faz parte da lista e a coleção de antes da pipeline ainda não tinha
     as cópias que a lista pede. A carta que entra numa lista exclusiva é só dela; as compartilhadas dividem a mesma
     cópia. Cada carta que conta já vale para as seguintes (duas iguais, num deck de uma só, marcam a primeira)."""
     ls = of(con, user_id, game)
@@ -745,7 +745,7 @@ def _run_hits(con: sqlite3.Connection, user_id: int, game: str, run_id: int, car
                 mid = keys.get(_key(row)) if lst["kind"] == "deck" else (c["card_id"] if c["card_id"] in want else None)
                 if mid is not None and have.get(mid, 0) < want[mid]:
                     have[mid] = have.get(mid, 0) + 1
-                    hit.append((lst["id"], side))
+                    hit.append((lst["id"], side, mid))
                     break
             if hit and hit[-1][0] == lst["id"] and lst["exclusive"]:
                 break  # a cópia ficou com a lista exclusiva
@@ -755,39 +755,64 @@ def _run_hits(con: sqlite3.Connection, user_id: int, game: str, run_id: int, car
 
 def run_marks(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict]) -> list[list[int]]:
     """As listas em que cada carta da abertura é nova (só os ids; veja `_run_hits`)."""
-    return [[i for i, _ in hit] for hit in _run_hits(con, user_id, game, run_id, cards)]
+    return [[i for i, _, _ in hit] for hit in _run_hits(con, user_id, game, run_id, cards)]
+
+
+def cover_of(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int]) -> list[str]:
+    """As três cartas que ilustram a lista (o leque dela): as que a coleção tem e mais valem; sem nenhuma, as que mais
+    valem. É a mesma conta da página da lista."""
+    want = members(con, lst)
+    rows = _cards(con, want)
+    price = lambda cid: db.price_usd(rows[cid], bool(lst["foil_only"])) or 0 if cid in rows else 0  # noqa: E731
+    owned = sorted((c for c in want if have.get(c)), key=lambda c: -price(c))
+    return (owned or sorted(want, key=lambda c: -price(c)))[:3]
 
 
 def run_progress(con: sqlite3.Connection, user_id: int, game: str, run_id: int, cards: list[dict],
                  finals: list[list[int]] | None = None) -> list[list[dict]]:
     """A evolução das listas ao longo da abertura, para o vídeo: para cada carta, em cada lista marcada (`finals`: as da
-    pessoa; sem elas, as automáticas), quantas cartas a lista tinha antes e depois dela, e o total da lista. O ponto de
-    partida é a coleção de antes da pipeline."""
+    pessoa; sem elas, as automáticas), quantas cartas a lista tinha antes e depois dela, o total da lista, quanto falta
+    para completar (em US$, antes e depois) e as cartas do leque dela. O ponto de partida é a coleção de antes da
+    pipeline."""
     hits = _run_hits(con, user_id, game, run_id, cards)
-    finals = [[i for i, _ in h] for h in hits] if finals is None else finals
+    finals = [[h[0] for h in hit] for hit in hits] if finals is None else finals
     ls = {lst["id"]: lst for lst in of(con, user_id, game)}
     base = plan(con, user_id, list(ls.values()), exclude_run=run_id)
+    now = plan(con, user_id, list(ls.values()))  # a coleção com a pipeline: o leque das cartas que a lista tem
     prog: dict[tuple[int, bool], int] = {}
     total: dict[tuple[int, bool], int] = {}
+    missing: dict[tuple[int, bool], float] = {}
+    cover: dict[int, list[str]] = {}
     out = []
     for hit, fin in zip(hits, finals):
-        side_of = dict(hit)
+        where = {lid: (side, mid) for lid, side, mid in hit}
         row = []
         for lid in fin:
             lst = ls.get(lid)
             if lst is None:
                 continue
-            side = bool(side_of.get(lid, False)) and has_side(lst)
+            side, mid = where.get(lid, (False, None))
+            side = bool(side) and has_side(lst)
             key = (lid, side)
             if key not in total:
-                total[key] = sum(members(con, lst, side).values())
-                prog[key] = sum((base.have_side if side else base.have).get(lid, {}).values())
+                want = members(con, lst, side)
+                have = (base.have_side if side else base.have).get(lid, {})
+                prices = _cards(con, want)
+                price = lambda cid: db.price_usd(prices[cid], bool(lst["foil_only"])) or 0 if cid in prices else 0  # noqa: E731
+                total[key] = sum(want.values())
+                prog[key] = sum(have.values())
+                missing[key] = sum(max(0, n - have.get(cid, 0)) * price(cid) for cid, n in want.items())
+                cover[lid] = cover_of(con, lst, now.have.get(lid, {}))
             if not total[key]:
                 continue
-            before = prog[key]
+            before, gone = prog[key], missing[key]
             prog[key] = min(total[key], before + 1)
+            if mid is not None:  # a carta completa uma cópia de `mid`: o que falta desce o preço dela
+                c = _cards(con, [mid]).get(mid)
+                missing[key] = max(0.0, gone - ((db.price_usd(c, bool(lst["foil_only"])) or 0) if c else 0))
             row.append({"list": lid, "name": lst["name"] + (" · side" if side else ""), "before": before,
-                        "after": prog[key], "total": total[key]})
+                        "after": prog[key], "total": total[key], "missing_before": gone, "missing_after": missing[key],
+                        "cover": cover[lid]})
         out.append(row)
     return out
 

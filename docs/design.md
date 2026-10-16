@@ -563,9 +563,11 @@ mesmo em todos os gráficos:
 - **No editar da carta**, a seção "Listas" (com o "i") e "Voltar às automáticas" quando a marca foi editada. Trocar a
   carta descarta a edição (a marca vira a da carta nova).
 - **No vídeo** (chave "Evolução das listas no vídeo", abertura): o cartão da lista é do estilo do painel do topo
-  (fundo e destaque do tema), centralizado logo abaixo dele, com uma linha por lista (até 3 e "+ N listas"): o nome,
-  "4/10" (ou "COMPLETA", em verde) e a barra, que sobe em 0,8 s depois da etiqueta da carta e some em 3,4 s ou
-  antes da próxima carta marcada. Desligada, o vídeo sai igual ao de antes.
+  (fundo e destaque do tema), centralizado logo abaixo dele, com uma linha por lista (até 3 e "+ N listas"): à
+  esquerda o leque das cartas da lista (as 3 que ilustram a lista na página, a mais valiosa no meio e por cima, as
+  outras inclinadas), e ao lado o nome, "4/10" (ou "COMPLETA", em verde), a barra e "faltam R$ x" (o que falta para
+  completar, em cinza, que desce junto com a barra e some quando fecha). A barra e o valor sobem/descem em 0,8 s
+  depois da etiqueta da carta, e o cartão some em 3,4 s ou antes da próxima carta marcada. Desligada, o vídeo sai igual ao de antes.
 - **Regra:** a carta é nova para uma lista quando ela está na lista (a exata na coleção, o nome no deck, no deck ou no
   sideboard) e a coleção de antes da pipeline ainda não tinha as cópias que a lista pede. A lista exclusiva fica com a
   cópia sozinha; as compartilhadas dividem a mesma. Cada carta que conta vale para as seguintes do vídeo.

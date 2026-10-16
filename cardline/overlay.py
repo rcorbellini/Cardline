@@ -313,9 +313,11 @@ class Overlay:
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
                  logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
-                 chase: list[dict] | None = None, list_events: list[list[dict]] | None = None):
+                 chase: list[dict] | None = None, list_events: list[list[dict]] | None = None,
+                 list_images: dict[str, Image.Image] | None = None):
         self.theme = theme or Theme()
         self.list_events = list_events or []  # por carta, a evolução de cada lista marcada (lists.run_progress)
+        self.list_images = list_images or {}  # as imagens das cartas dos leques das listas
         self.chase = chase or []  # as cartas mais valiosas que podem sair no booster, para a capa (chase_cards)
         self.cards = scan["cards"]
         self.game = games.get(scan.get("game"))
@@ -416,41 +418,78 @@ class Overlay:
         s.text((w / 2, 45 * u), text, "ExtraBold", 48 * u, price_color(c["price_usd"]), anchor="mm")
         return s.done(shadow=6 * u)
 
+    def _fan(self, ids: list[str], height: float) -> Image.Image | None:
+        """O leque das cartas de uma lista, como na página (a mais valiosa no meio e por cima, as outras inclinadas), em
+        supersampling (`SS` vezes o tamanho final). Sem nenhuma imagem, None."""
+        imgs = [self.list_images[i] for i in ids if i in self.list_images][:3]
+        if not imgs:
+            return None
+        ch = round(height * 0.84 * SS)
+        tiles = []
+        for im in imgs:
+            cw = round(ch * im.width / im.height)
+            tile = im.convert("RGBA").resize((cw, ch), Image.LANCZOS)
+            mask = Image.new("L", (cw * 4, ch * 4), 0)
+            ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw * 4 - 1, ch * 4 - 1], radius=0.05 * cw * 4, fill=255)
+            tile.putalpha(Image.fromarray(np.minimum(np.asarray(tile.getchannel("A")),
+                                                      np.asarray(mask.resize((cw, ch), Image.LANCZOS)))))
+            tiles.append(tile)
+        cw = tiles[0].width
+        # da esquerda para a direita (como na página): a 2ª carta inclinada para a esquerda, a 3ª para a direita e a 1ª,
+        # a mais valiosa, no meio e por cima
+        slots = {1: {0: (0, 0)}, 2: {1: (-0.07, -4), 0: (0.12, 7)}, 3: {1: (-0.2, -12), 2: (0.2, 12), 0: (0, 0)}}[len(tiles)]
+        canvas = Image.new("RGBA", (round(cw * 1.55), round(ch * 1.18)), (0, 0, 0, 0))
+        for k in sorted(slots, reverse=True):
+            dx, angle = slots[k]
+            tile = tiles[k].rotate(-angle, Image.BICUBIC, expand=True)
+            canvas.alpha_composite(tile, (round(canvas.width / 2 + dx * cw - tile.width / 2),
+                                          round(canvas.height / 2 - tile.height / 2)))
+        return canvas
+
     def _list_card(self, entries: list[dict], e: float) -> Image.Image:
-        """O cartão da evolução das listas: uma linha por lista (o nome, quantas cartas tem e a barra), com a barra e a
-        contagem a `e` (0 a 1) do caminho do que a lista tinha para o que passou a ter."""
+        """O cartão da evolução das listas: uma linha por lista (o leque das cartas dela, o nome, quantas cartas tem, a
+        barra e quanto falta para completar), com a barra, a contagem e o que falta a `e` (0 a 1) do caminho do que a
+        lista tinha para o que passou a ter."""
         key = (tuple((x["list"], x["name"], x["before"], x["after"], x["total"]) for x in entries), round(e * 16))
         cache = self.__dict__.setdefault("_list_cache", {})
         if key in cache:
             return cache[key]
         u, th = self.u, self.theme
         shown, extra = entries[:3], max(0, len(entries) - 3)
-        pad, row_h = 28 * u, 96 * u
-        w = min(780 * u, self.W - 2 * self.margin)
-        h = 2 * pad + len(shown) * row_h - 14 * u + (34 * u if extra else 0)
+        pad, row_h = 30 * u, 158 * u
+        w = min(820 * u, self.W - 2 * self.margin)
+        h = 2 * pad + len(shown) * row_h - 24 * u + (34 * u if extra else 0)
         shadow = 18 * u
         s = Sprite(w + 2 * shadow, h + 2 * shadow)
         ox, oy = shadow, shadow
         s.rrect([ox, oy, ox + w, oy + h], 30 * u, fill=th.bg(), outline=th.gold(120), width=2 * u)
         y = oy + pad
         for x in shown:
+            fan = self._fan(x.get("cover") or [], 142 * u)
+            fan_w = 128 * u if fan is not None else 0
+            if fan is not None:
+                s.im.alpha_composite(fan, (round((ox + pad - 12 * u) * SS), round((y + (row_h - 24 * u - fan.height / SS) / 2) * SS)))
+            left = ox + pad + (fan_w + 16 * u if fan_w else 0)
             now = x["before"] + (x["after"] - x["before"]) * e
             done = x["after"] >= x["total"] and e >= 1
             name = x["name"]
             counter = "COMPLETA" if done else f"{round(now)}/{x['total']}"
-            c_w = s.textlen(counter, "ExtraBold", 36 * u)
-            while s.textlen(name, "SemiBold", 31 * u) > w - 2 * pad - c_w - 24 * u and len(name) > 4:
+            c_w = s.textlen(counter, "ExtraBold", 38 * u)
+            while s.textlen(name, "SemiBold", 33 * u) > ox + w - pad - left - c_w - 24 * u and len(name) > 4:
                 name = name[:-2].rstrip() + "…"
-            s.text((ox + pad, y + 22 * u), name, "SemiBold", 31 * u, th.white, anchor="lm")
-            s.text((ox + w - pad, y + 22 * u), counter, "ExtraBold", 36 * u, th.result(True) if done else th.white, anchor="rm")
-            bx0, bx1, by = ox + pad, ox + w - pad, y + 52 * u
-            s.rrect([bx0, by, bx1, by + 16 * u], 8 * u, fill=th.dim)
+            s.text((left, y + 32 * u), name, "SemiBold", 33 * u, th.white, anchor="lm")
+            s.text((ox + w - pad, y + 32 * u), counter, "ExtraBold", 38 * u, th.result(True) if done else th.white, anchor="rm")
+            by = y + 68 * u
+            s.rrect([left, by, ox + w - pad, by + 18 * u], 9 * u, fill=th.dim)
             frac = clamp01(now / x["total"])
             if frac > 0:
-                s.rrect([bx0, by, bx0 + max(16 * u, (bx1 - bx0) * frac), by + 16 * u], 8 * u, fill=th.gold())
+                s.rrect([left, by, left + max(18 * u, (ox + w - pad - left) * frac), by + 18 * u], 9 * u, fill=th.gold())
+            gone = x.get("missing_before", 0) + (x.get("missing_after", 0) - x.get("missing_before", 0)) * e
+            if not done and x.get("missing_before") is not None and gone > 0.004:
+                s.text((left, y + 110 * u), f"faltam {self.money.fmt(gone)}", "Medium", 27 * u, th.muted, anchor="lm")
             y += row_h
         if extra:
-            s.text((ox + w / 2, y - 14 * u + 14 * u), f"+ {extra} {'lista' if extra == 1 else 'listas'}", "Medium", 22 * u, th.muted, anchor="mm")
+            s.text((ox + w / 2, y - 16 * u + 14 * u), f"+ {extra} {'lista' if extra == 1 else 'listas'}", "Medium", 22 * u, th.muted, anchor="mm")
         img = s.done(shadow=10 * u)
         cache[key] = img
         return img
@@ -1071,6 +1110,20 @@ def chase_cards(settings: Settings, con, codes: list[str], n: int = 3) -> list[d
     return out
 
 
+def list_cover_images(settings: Settings, con, events: list[list[dict]]) -> dict[str, Image.Image]:
+    """As imagens das cartas dos leques das listas do vídeo (as que não baixaram ficam de fora)."""
+    from .index import image_path
+
+    ids = list(dict.fromkeys(i for ev in events for x in ev for i in x.get("cover", [])))
+    out = {}
+    for r in con.execute(f"SELECT id, set_code FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids) if ids else []:
+        try:
+            out[r["id"]] = Image.open(image_path(settings, r["set_code"], r["id"])).convert("RGBA")
+        except OSError:
+            continue
+    return out
+
+
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
@@ -1110,7 +1163,8 @@ def render(
                            theme)
     else:
         ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), paid_usd, icons, names, paid_as,
-                     intro, logo, corner, settings.logo_opacity, theme, chase, list_events)
+                     intro, logo, corner, settings.logo_opacity, theme, chase, list_events,
+                     list_cover_images(settings, con, list_events or []))
     tmp = out.with_name(out.stem + ".imagem.part.mp4")  # o vídeo anterior continua válido até o novo ficar pronto
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0
