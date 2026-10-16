@@ -42,7 +42,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(auth\/|shares\/|trades|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/admin-rerun|auth\/|shares\/|trades|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -896,19 +896,24 @@ function renderRun() {
   const cadastro = r.kind === 'cadastro';
   const held = r.status === 'held';  // passou do limite do dia (plano grátis): espera o "Rodar agora"
   const canRun = !active(r) && !RO() && !held;
+  const adminCanRerun = !active(r) && RO() && !held && !!S.me?.admin;  // o administrador reprocessa a pipeline de outra conta
   const resumeLabel = steps.find(s => s.name === r.resume_from)?.label;
   patch($('#r-title'), `<div class="runtitle"><h2>Pipeline #${r.id}</h2>${kindChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
     ${canRun && r.resume_from && r.status !== 'done' ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : ''}
     ${canRun ? `<span class="rerun"><select id="r-from" aria-label="Passo inicial">${steps.map(s => `<option value="${s.name}">${esc(s.label)}</option>`).join('')}</select>
       <button class="btn ghost" data-action="rerun">Rodar de novo daqui</button></span>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}
+    ${adminCanRerun ? `<span class="rerun"><select id="r-from" aria-label="Passo inicial">${steps.map(s => `<option value="${s.name}">${esc(s.label)}</option>`).join('')}</select>
+      <button class="btn ghost" data-action="admin-rerun" title="O dono da pipeline recebe um aviso e a pipeline fica anotada">Reprocessar como administrador</button></span>` : ''}
     ${held && !RO() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
+  const adm = r.options?.admin_reprocessed;
   patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster lacrado' : 'boosters lacrados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
     (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos lacrados (${esc(setTitle(r.options.sealed.set))})` : '') +
-    (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : ''));
+    (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : '') +
+    (adm ? ` · <span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : ''));
   const hits = RO() || !S.lists || r.kind === 'lacrados' ? [] : S.lists.lists.map(l => ({ l,  // as cartas desta pipeline que entram nas suas listas
     n: (r.cards || []).filter(x => !x.out && r.card_info?.[x.card] && listMember(l, x.card, r.card_info[x.card])).length })).filter(x => x.n);
   $('#r-lists').hidden = !hits.length;
@@ -1462,6 +1467,12 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'resume') await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     if (action === 'release') { await api(`/api/runs/${id}/release`, { method: 'POST' }); await loadQuota(); }
     if (action === 'rerun') await api(`/api/runs/${id}/rerun`, json({ from_step: $('#r-from').value }));
+    if (action === 'admin-rerun') {
+      const from = $('#r-from').value, label = S.run.steps.find(x => x.name === from)?.label;
+      if (!await ask(`Reprocessar a pipeline #${id} de @${S.viewAs.handle}?`, { ok: 'Reprocessar',
+        text: `Roda de novo a partir de “${label}”. A pessoa recebe um aviso e a pipeline fica anotada como reprocessada por um administrador.` })) return;
+      await api(`/api/runs/${id}/admin-rerun`, json({ from_step: from }));
+    }
     if (action === 'delete') {
       if (!await ask(`Excluir a pipeline #${id}?`, { ok: 'Excluir', danger: true,
         text: 'As cartas que ela registrou saem da coleção, e a pasta dela é apagada.' })) return;

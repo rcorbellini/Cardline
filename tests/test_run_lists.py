@@ -1,3 +1,4 @@
+import json
 import pytest
 
 from cardline import auth, db, lists, pipeline
@@ -195,3 +196,31 @@ def test_the_progress_tells_how_much_is_missing_and_which_cards_make_the_fan(set
     assert (first["missing_before"], first["missing_after"]) == (3.0, 2.0)  # faltavam 2 a + 1 b
     assert (second["missing_before"], second["missing_after"]) == (2.0, 1.0)
     assert set(first["cover"]) <= {"a", "b"} and "a" in first["cover"]  # o leque tem as cartas da lista
+
+
+@pytest.mark.contas  # aqui o login é o de verdade
+def test_the_admin_reprocesses_another_accounts_pipeline_and_the_owner_is_told(settings, world, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from cardline import notify
+    from cardline.server import create_app
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    con, boss = world
+    friend = auth.upsert_user(con, "amigo@teste.dev", "Amigo")
+    run_id = new_run(settings, friend, None, kind="abertura")
+    with con:
+        con.execute("UPDATE runs SET status = 'failed', resume_from = 'scan' WHERE id = ?", (run_id,))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert client.post(f"/api/runs/{run_id}/admin-rerun", json={}).status_code == 403  # só o administrador
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        assert client.post(f"/api/runs/{run_id}/admin-rerun", json={"from_step": "scan"}).status_code == 200
+        assert client.post("/api/runs/9999/admin-rerun", json={}).status_code == 404
+        assert con.execute("SELECT status FROM runs WHERE id = ?", (run_id,)).fetchone()[0] == "queued"
+        options = json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])
+        assert options["admin_reprocessed"]["count"] == 1
+        assert [n["text"] for n in notify.of(con, friend.id)] == [f"A pipeline #{run_id} foi reprocessada pelo administrador."]
+        # a página do dono mostra a anotação
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert client.get(f"/api/runs/{run_id}").json()["options"]["admin_reprocessed"]["count"] == 1

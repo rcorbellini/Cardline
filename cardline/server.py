@@ -1704,6 +1704,33 @@ def create_app(settings: Settings) -> FastAPI:
         runner.wake()
         return {"ok": True}
 
+    @app.post("/api/runs/{run_id}/admin-rerun")
+    def admin_rerun(run_id: int, body: RerunBody):
+        """O administrador reprocessa a pipeline de qualquer conta (do passo pedido, ou de onde parou). Fica anotado na
+        pipeline (`options.admin_reprocessed`) e o dono recebe um aviso."""
+        require_admin("reprocessa a pipeline de outra conta")
+        c = con()
+        run = c.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        if run is None:
+            raise HTTPException(404, "Pipeline não encontrada.")
+        try:
+            pipeline.enqueue(settings, run_id, body.from_step)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except (RuntimeError, ValueError) as e:
+            raise HTTPException(409, str(e)) from e
+        if run["user_id"] not in (None, me()):  # a anotação e o aviso só valem quando a pipeline é de outra pessoa
+            options = json.loads(run["options"] or "{}")
+            note = options.get("admin_reprocessed") or {"count": 0}
+            options["admin_reprocessed"] = {"at": db.now(), "count": note["count"] + 1}
+            with c:
+                c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+            notify.add(c, run["user_id"], "pipeline", f"A pipeline #{run_id} foi reprocessada pelo administrador.",
+                       f"#/pipelines/{run_id}", run_id=run_id)
+            push_job.wake()
+        runner.wake()
+        return {"ok": True}
+
     def editable_run(run_id: int):
         run = run_row(run_id, write=True)
         if run["status"] in ("queued", "running"):

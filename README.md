@@ -410,6 +410,10 @@ O sino no topo, ao lado da foto, mostra os avisos da conta, com o número dos n�
   pipeline de **outra conta** que **falhou** (com o motivo). Tocar abre a página dela, só para ver. O aviso também
   vai para o celular, como os outros. A pipeline do próprio administrador que falha só avisa uma vez.
 
+**Reprocessar a pipeline de outra conta (administrador):** na página dela (aberta pelo aviso ou pelo perfil), o
+administrador vê **Reprocessar como administrador**, com o passo inicial. A pipeline fica anotada ("reprocessada por um
+administrador em…", e quantas vezes) e o dono recebe um aviso. `POST /api/runs/{id}/admin-rerun {"from_step"}`.
+
 Abrir o sino marca os avisos como lidos, e tocar num aviso abre a pipeline ou a negociação.
 
 **No celular, com o cardline fechado:** no sino, **Ativar** faz este aparelho receber cada aviso como notificação

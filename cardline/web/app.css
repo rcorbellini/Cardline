@@ -1190,6 +1190,7 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .pulllists { grid-column: 1 / -1; }
 .pulllists .kv { margin: 0; font-size: 13px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; }
 .pulllists .kv > div { min-height: 34px; padding: 4px 6px; }
+.admnote { color: var(--text); font-weight: 600; }
 .newlistform { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .newlistform input { min-width: 0; width: 160px; }
 .cardchart { margin: 16px 0 4px; }
