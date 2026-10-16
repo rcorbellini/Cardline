@@ -497,8 +497,8 @@ mesmo em todos os gráficos:
 - **Na página da lista (só as cartas que já estão nela), não em "Adicionar cartas":** o deck se agrupa pelo tipo da
   carta, na ordem de cada jogo, e a coleção pela raridade, da mais rara para a mais comum. **Cada grupo é um bloco
   separado**, o mesmo da negociação (`.panel.listgroup`, como o `.tradeside` de "Você oferece" e "Você recebe"): o
-  título em 16 px (`.sectionhead h3`) à esquerda e a contagem de cópias numa pílula neutra (`.kindchip`) à direita,
-  com as cartas embaixo, na grade ou na tabela. Na tabela, o bloco é o vidro, então a tabela de dentro fica sem fundo
+  título em 16 px (`.blockhead h3`), a contagem numa pílula neutra (`.kindchip`) logo depois e, à direita, a ação
+  (se houver), com as cartas embaixo, na grade ou na tabela. Na tabela, o bloco é o vidro, então a tabela de dentro fica sem fundo
   (nada de vidro sobre vidro) e as colunas têm a mesma largura em todos os blocos (`colgroup` + `table-layout:
   fixed`, só no computador). Uma primeira versão, com o título como uma linha de 13 px cinza dentro de uma tabela só,
   foi reprovada pelo dono (16/10/2026). Com a lista só pela metade ("Mostrar mais"), a contagem some, porque ficaria
@@ -515,3 +515,10 @@ mesmo em todos os gráficos:
   agrupa o deck por categorias e tipos) e a divisão em Pokémon, Treinador e Energia do baralho do Pokémon TCG. A ordem
   exata dos grupos de Magic e a escolha das canções dentro de Ações são a leitura do que os sites mostram; mude aqui
   se o dono preferir outra.
+
+### Título de bloco (`.blockhead`, 16/10/2026)
+- **Um padrão só** para o título de um bloco de vidro com itens dentro: o nome em 16 px, a contagem numa pílula
+  neutra (`.kindchip`), uma frase curta em cinza de 13 px (opcional) e, à direita, o botão da ação (`margin-left:
+  auto`; no celular ele desce para a linha de baixo, à direita). Vale para os grupos da lista (`.panel.listgroup`) e
+  para as duas metades da negociação (`.panel.tradeside`): "Você recebe 2 · da coleção de @fulana · + Pedir".
+  Ideia do dono: o título dos grupos da lista ficou melhor que o da negociação, e os dois passaram a ser o mesmo.

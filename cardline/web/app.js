@@ -4349,7 +4349,7 @@ function drawList(l) {
       const body = items => F.view === 'list' ? browseTable(l, { items, cards: g.cards }, true)
         : `<div class="grid">${items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`;
       // cada grupo é um bloco, como as duas metades da negociação: o título e a contagem em cima, as cartas embaixo
-      return groups ? `<div class="listgroups">${groups.map(gr => `<section class="panel listgroup"><div class="sectionhead"><h3>${esc(gr.label)}</h3>${gr.n != null ? `<span class="kindchip">${nint(gr.n)}</span>` : ''}</div>${body(gr.items)}</section>`).join('')}</div>` : body(g.items);
+      return groups ? `<div class="listgroups">${groups.map(gr => `<section class="panel listgroup"><div class="blockhead"><h3>${esc(gr.label)}</h3>${gr.n != null ? `<span class="kindchip">${nint(gr.n)}</span>` : ''}</div>${body(gr.items)}</section>`).join('')}</div>` : body(g.items);
     })()}${more}
     ${LV.add ? '' : `<div class="listoffers">${offersHtml(l)}</div>`}`);
 }
@@ -4679,7 +4679,7 @@ function renderTrade() {
     step(t.agreed.other || t.status === 'done' ? 'done' : open ? 'running' : 'pending', `O aceite de ${who}`, ''),
     step(t.status === 'done' ? 'done' : t.status === 'refused' ? 'failed' : 'pending', t.status === 'refused' ? 'Encerrada sem troca' : 'As cartas mudam de coleção', ''),
   ];
-  const section = (title, list, add) => `<section class="panel tradeside"><div class="sectionhead"><h3>${title}</h3>${add}</div>
+  const section = (title, sub, list, add) => `<section class="panel tradeside"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${list.length}</span><span class="muted small">${sub}</span>${add}</div>
     ${list.length ? `<ul class="tradeitems">${list.map(i => tradeItem(t, i)).join('')}</ul>` : '<p class="muted small">Nada ainda.</p>'}</section>`;
   patch($('#view-trade'), `
     <a class="back" href="#/negociacoes">← Negociações</a>
@@ -4692,8 +4692,8 @@ function renderTrade() {
       ${statCard('Diferença', `<span class="${cls(diff)}">${money(diff, true)}</span>`, 'o que recebe − o que entrega')}
     </div>
     <div class="tradecols">
-      ${section(`Você recebe <span class="muted">(da coleção de ${who})</span>`, get, open ? `<button class="btn ghost small" data-trade-pick="other">+ Pedir</button>` : '')}
-      ${section('Você entrega <span class="muted">(da sua coleção)</span>', give, open ? `<button class="btn ghost small" data-trade-pick="mine">+ Oferecer</button>` : '')}
+      ${section('Você recebe', `da coleção de ${who}`, get, open ? `<button class="btn ghost small" data-trade-pick="other">+ Pedir</button>` : '')}
+      ${section('Você entrega', 'da sua coleção', give, open ? `<button class="btn ghost small" data-trade-pick="mine">+ Oferecer</button>` : '')}
     </div>
     <section class="panel tradeagree">
       <ol class="steps">${steps.join('')}</ol>
