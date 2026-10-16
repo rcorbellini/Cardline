@@ -407,3 +407,23 @@ def test_the_schema_31_creates_the_sideboard_table(settings, people):
         con.execute("PRAGMA user_version = 30")
     con = db.connect(settings.db_path)
     assert con.execute("SELECT COUNT(*) FROM list_side").fetchone()[0] == 0
+
+
+def test_a_pasted_deck_with_sideboard_is_split_between_the_two_add_buttons(settings, people):
+    con, boss, _ = people
+    _magic(con, boss)
+    text = "1 Sol Ring\n1 Mind Stone\n\nSIDEBOARD:\n1 Path to Exile"
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        deck = client.post("/api/lists", json={"game": "magic", "name": "Deck", "kind": "deck"}).json()["id"]
+        got = client.get(f"/api/lists/{deck}/browse", params={"text": text, "both": True}).json()
+        assert (got["add"], got["add_side"], got["count"]) == (2, 1, 3)
+        assert {x["card"]: x["board"] for x in got["items"]} == {"sol": "main", "stone": "main", "path": "side"}
+        body = {"action": "add", "text": text}
+        assert client.post(f"/api/lists/{deck}/bulk", json={**body, "side": True}).json()["n"] == 1  # o botão do side
+        assert client.post(f"/api/lists/{deck}/bulk", json=body).json()["n"] == 2  # o botão do deck
+        done = client.get(f"/api/lists/{deck}/browse", params={"text": text, "both": True}).json()
+        assert (done["add"], done["add_side"]) == (0, 0)
+        # sem a seção, a lista colada pode ir para qualquer um dos dois
+        plain = client.get(f"/api/lists/{deck}/browse", params={"text": "1 Sol Ring", "both": True}).json()
+        assert plain["items"][0]["board"] is None and plain["items"][0]["in_side"]

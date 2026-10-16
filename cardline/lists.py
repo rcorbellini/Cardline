@@ -451,16 +451,20 @@ def _whole_catalog(game: str, flt: dict | None, text: str | None, show: str, hav
 
 
 def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, text: str | None = None, show: str = "all",
-           have: str = "all", sort: str = "value", qty: int = 1, offset: int = 0, limit: int = 240, side: bool = False) -> dict:
+           have: str = "all", sort: str = "value", qty: int = 1, offset: int = 0, limit: int = 240, side: bool = False,
+           both: bool = False) -> dict:
     """A página da lista: as cartas do filtro com a situação de cada uma, quantas o "Adicionar todas" e o "Remover
     todas" pegariam (e quanto valem) e as linhas da lista colada que não foram reconhecidas. Fora de "Na lista", sem
-    filtro nenhum, volta vazia com `need_filter`."""
+    filtro nenhum, volta vazia com `need_filter`. No deck de Magic, `both` mostra o deck e o sideboard juntos (a página
+    de adicionar): cada carta traz a situação nas duas listas, e `add` e `add_side` dizem o que cada botão põe."""
     if _whole_catalog(lst["game"], flt, text, show, have):
         clean_filter(lst["game"], flt)
         return {"count": 0, "add": 0, "remove": 0, "add_usd": 0, "usd": 0, "items": [], "unknown": [], "ignored": [], "rows": {},
                 "need_filter": True}
-    if side and not has_side(lst):
+    if (side or both) and not has_side(lst):
         raise ValueError("Só o deck de Magic tem sideboard.")
+    if both:
+        return _browse_both(con, lst, flt, text, show, have, sort, qty, offset, limit)
     items, unknown, rows, ignored = _status(con, lst, flt, text, show, have, qty, side=side)
     if sort == "name":
         items.sort(key=lambda x: (rows[x["card"]]["name"].casefold(), (rows[x["card"]]["version"] or "").casefold()))
@@ -472,6 +476,41 @@ def browse(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None = None, t
     return {"count": len(items), "add": len(adds), "remove": len(rems),
             "add_usd": sum(price(x) * x["qty"] for x in adds), "usd": sum(price(x) * x["qty"] for x in items),
             "items": items[offset:offset + limit], "unknown": unknown, "ignored": ignored,
+            "rows": {x["card"]: rows[x["card"]] for x in items[offset:offset + limit]}}
+
+
+def _browse_both(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: str | None, show: str, have: str,
+                 sort: str, qty: int, offset: int, limit: int) -> dict:
+    """A página de adicionar do deck de Magic: as cartas com a situação no deck e no sideboard. Numa lista colada com
+    "SIDEBOARD:", cada carta vem da seção dela (`board`) e cada botão põe só a sua; sem a seção, os dois botões põem
+    todas."""
+    lplan = plan(con, lst["user_id"])
+    main, unknown, rows_a, _ = _status(con, lst, flt, text, show, have, qty, lplan, side=False)
+    side, _, rows_b, _ = _status(con, lst, flt, text, show, have, qty, lplan, side=True)
+    rows = {**rows_b, **rows_a}
+    by_main, by_side = {x["card"]: x for x in main}, {x["card"]: x for x in side}
+    sections = bool(text and text.strip() and read_text(con, lst["game"], text).side)  # a lista colada tem a seção do side
+    items = []
+    for cid in [*by_main, *(c for c in by_side if c not in by_main)]:
+        m, s = by_main.get(cid), by_side.get(cid)
+        base = m or s
+        items.append({"card": cid, "own": base["own"], "board": ("main" if not s else "side" if not m else None) if sections else None,
+                      "member": m["member"] if m else None, "qty": m["qty"] if m else 0, "have": m["have"] if m else 0,
+                      "smember": s["member"] if s else None, "sqty": s["qty"] if s else 0, "shave": s["have"] if s else 0,
+                      "in_main": m is not None, "in_side": s is not None})
+    if sort == "name":
+        items.sort(key=lambda x: (rows[x["card"]]["name"].casefold(), (rows[x["card"]]["version"] or "").casefold()))
+    elif sort == "number":
+        items.sort(key=lambda x: (rows[x["card"]]["set_code"], rows[x["card"]]["sort_number"] or 0))
+    price = lambda x: db.price_usd(rows[x["card"]], False) or 0  # noqa: E731
+    adds = [x for x in items if x["in_main"] and not x["member"]]
+    adds_side = [x for x in items if x["in_side"] and not x["smember"]]
+    return {"count": len(items), "add": len(adds), "add_side": len(adds_side),
+            "remove": sum(1 for x in items if x["member"]), "remove_side": sum(1 for x in items if x["smember"]),
+            "in_list": sum(1 for x in items if x["member"] or x["smember"]),
+            "add_usd": sum(price(x) * x["qty"] for x in adds) + sum(price(x) * x["sqty"] for x in adds_side),
+            "usd": sum(price(x) * (x["qty"] or x["sqty"]) for x in items),
+            "items": items[offset:offset + limit], "unknown": unknown, "ignored": [], "both": True,
             "rows": {x["card"]: rows[x["card"]] for x in items[offset:offset + limit]}}
 
 

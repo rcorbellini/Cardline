@@ -1213,7 +1213,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/lists/{list_id}/browse")
     def lists_browse(list_id: int, q: str = "", sets: str = "", rarities: str = "", inks: str = "", text: str = "",
                      show: str = "all", have: str = "all", sort: str = "value", qty: int = Query(1, ge=1, le=99),
-                     side: bool = False, offset: int = Query(0, ge=0), limit: int = Query(240, ge=1, le=480)):
+                     side: bool = False, both: bool = False, offset: int = Query(0, ge=0), limit: int = Query(240, ge=1, le=480)):
         """A página da lista: o catálogo com os filtros da coleção, e em cada carta se ela está na lista e se o dono
         tem."""
         c, v = con(), viewer()
@@ -1224,7 +1224,7 @@ def create_app(settings: Settings) -> FastAPI:
         flt = {"q": q, "sets": split(sets), "rarities": split(rarities), "inks": split(inks)}
         try:
             got = lists_mod.browse(c, lst, flt, text or None, show, have, sort if sort in lists_mod.SORTS else "value",
-                                   qty, offset, limit, side)
+                                   qty, offset, limit, side, both)
         except ValueError as e:
             raise lists_error(e) from e
         rows = got.pop("rows")

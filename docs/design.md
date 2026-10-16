@@ -482,9 +482,12 @@ mesmo em todos os gráficos:
 - **Duas listas num deck só:** na visão geral, o deck de Magic tem duas barras com o que falta de cada ("Deck: 8 de
   33 · faltam 25", "Side: 1 de 3 · faltam 2"), e o "para completar" soma as duas. Na página da lista, dois cartões
   de número (Deck e Side) e o `.seg.boardseg` "Deck (33) | Side (3)" que troca a lista mostrada.
-- **Os botões:** "+ Adicionar ao deck" na cor do destaque e "+ Adicionar ao side" ghost; na coleção, "+ Adicionar à
-  coleção"; no deck de Lorcana e Pokémon, só "+ Adicionar ao deck". A tela de adicionar tem uma rota por lado
-  (`/adicionar` e `/adicionar/side`) e o título diz para onde vão as cartas.
+- **Os botões ficam no resultado de "Adicionar cartas"**, onde está o "Adicionar todas": no deck de Magic são dois,
+  "Adicionar todas ao deck (N)" (cor do destaque) e "Adicionar todas ao side (M)" (ghost). Uma lista colada com
+  `SIDEBOARD:` aparece separada (cada carta com a etiqueta "para o deck" ou "para o side") e cada botão põe só a sua
+  seção; sem a seção, os dois põem todas. Cada carta mostra a situação nas duas listas ("deck 1/1", "side 0/1"). Em
+  cima, um botão só: "+ Adicionar cartas" no deck de Magic, "+ Adicionar ao deck" nos outros decks e "+ Adicionar à
+  coleção" na coleção.
 - **No detalhe da carta**, o deck de Magic ganha duas linhas ("Nome · deck" e "Nome · side"), cada uma com a chave e,
   quando a carta está lá, o passo − 1 +.
 - **Pesquisa:** nenhuma referência da Apple para isso; é a leitura do pedido do dono sobre o molde das listas que já
