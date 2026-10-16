@@ -495,9 +495,14 @@ mesmo em todos os gráficos:
 
 ### Grupos da lista (16/10/2026)
 - **Na página da lista (só as cartas que já estão nela), não em "Adicionar cartas":** o deck se agrupa pelo tipo da
-  carta, na ordem de cada jogo, e a coleção pela raridade, da mais rara para a mais comum. Cada grupo tem o título
-  (`.grouphead`) com a contagem de cópias ("Criaturas · 24"), na grade e na tabela (uma linha `.grouprow` dentro da
-  tabela). Com a lista só pela metade ("Mostrar mais"), a contagem some, porque ficaria errada.
+  carta, na ordem de cada jogo, e a coleção pela raridade, da mais rara para a mais comum. **Cada grupo é um bloco
+  separado**, o mesmo da negociação (`.panel.listgroup`, como o `.tradeside` de "Você oferece" e "Você recebe"): o
+  título em 16 px (`.sectionhead h3`) à esquerda e a contagem de cópias numa pílula neutra (`.kindchip`) à direita,
+  com as cartas embaixo, na grade ou na tabela. Na tabela, o bloco é o vidro, então a tabela de dentro fica sem fundo
+  (nada de vidro sobre vidro) e as colunas têm a mesma largura em todos os blocos (`colgroup` + `table-layout:
+  fixed`, só no computador). Uma primeira versão, com o título como uma linha de 13 px cinza dentro de uma tabela só,
+  foi reprovada pelo dono (16/10/2026). Com a lista só pela metade ("Mostrar mais"), a contagem some, porque ficaria
+  errada.
 - **Magic:** Criaturas, Planeswalkers, Batalhas, Mágicas instantâneas, Feitiços, Artefatos, Encantamentos, Terrenos e
   Outras. É a ordem dos sites de deck de Magic (Moxfield, Archidekt). Uma carta com mais de um tipo vai para o primeiro
   que vale: criatura antes de tudo ("Artefato Criatura" é criatura), terreno antes de artefato ("Terreno Artefato" é
