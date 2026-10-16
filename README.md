@@ -129,6 +129,12 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
   1 a 99 cópias de cada. **Copiar a lista** devolve o texto como os sites de deck leem ("4 Jafar - Wicked Sorcerer").
   As regras do jogo (60 cartas, até 4 cópias, até 2 tintas no Lorcana; exatamente 60 no Pokémon) viram avisos, sem
   travar.
+- **Sideboard (só o deck de Magic):** o deck tem duas listas, **Deck** e **Side**, cada uma com a sua barra e o que
+  falta. A página da lista troca entre as duas, e há dois botões, **+ Adicionar ao deck** e **+ Adicionar ao side**
+  (na coleção, **+ Adicionar à coleção**). No detalhe da carta, cada deck de Magic tem uma linha para o deck e outra
+  para o side. As cópias do side também ficam reservadas, e são outras cópias que as do deck. Ao colar uma lista
+  com `SIDEBOARD:`, cada seção vai para a sua lista (o que vem depois da linha em branco, como o comandante, volta
+  para o deck); nos outros jogos a seção é avisada e fica de fora.
 
 Ao criar (ou em **Editar a lista**), a lista ganha mais uma escolha:
 
@@ -664,7 +670,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown`, `ignored` e as fotos em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |
 | POST | `/api/lists/{id}/copy` | copia para as suas listas uma lista que você vê (a de outra pessoa, sem o cabeçalho `X-Cardline-Owner`): o nome, o tipo, o acabamento e as cartas, no fim da ordem; 404 se você não vê a coleção, 403 passou do limite do plano. Devolve `id` |
-| POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty"}`: "Adicionar todas" ou "Remover todas" com o filtro da página. Devolve `n` |
+| POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty", "side"}`: "Adicionar todas" ou "Remover todas" com o filtro da página (`side`: no sideboard do deck de Magic). Devolve `n` |
 | PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está). Vale também no perfil de outra pessoa, nas suas listas |
 | POST | `/api/lists/{id}/import` | `{"text": "4 Jafar - Wicked Sorcerer"}` soma as cartas da lista colada; devolve `added`, `unknown` e `ignored` (o sideboard) |
 | GET | `/api/lists/{id}/offers` | quem tem as cartas que faltam, com as cópias livres: na sua lista, as contas que você vê; na lista de outra pessoa, você |

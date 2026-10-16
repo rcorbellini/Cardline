@@ -37,6 +37,7 @@ class Game:
     # as regras do deck: o tamanho mínimo, as cópias de cada carta (pelo nome), quantas cores no máximo e o tipo de
     # carta que não tem limite de cópias (terreno básico, energia básica)
     deck: dict = field(default_factory=lambda: {"size": 60, "copies": 4})
+    sideboard: bool = False  # o deck tem a lista do sideboard, à parte (Magic)
     extra: dict = field(default_factory=dict)
 
     def rarity_label(self, rarity: str | None) -> str:
@@ -122,6 +123,7 @@ MAGIC = Game(
     joke_hint="use o nome da carta em português quando houver tradução conhecida",
     product_prefix=r"^Magic:? The Gathering:?\s*",
     deck={"size": 60, "copies": 4, "unlimited": "Basic"},
+    sideboard=True,
 )
 
 POKEMON = Game(

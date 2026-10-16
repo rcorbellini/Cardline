@@ -1410,3 +1410,4 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* o formulário da lista: o rótulo de um seletor, como o dos campos */
 .listkv dd .switch { margin-left: 6px; }
 /* os filtros que a coleção segue, no detalhe: uma etiqueta por filtro, com o ✕ para deixar de seguir */
+.boardseg { margin: 0 0 12px; }

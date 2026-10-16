@@ -297,6 +297,7 @@ class ListBulkBody(BaseModel):
     show: str = "all"  # all | in | out
     have: str = "all"  # all | have | missing
     qty: int = 1  # no deck: as cópias de cada carta que entra
+    side: bool = False  # no deck de Magic: a lista do sideboard
 
 
 class ListOrderBody(BaseModel):
@@ -305,6 +306,7 @@ class ListOrderBody(BaseModel):
 
 class ListCardBody(BaseModel):
     qty: int
+    side: bool = False  # no deck de Magic: a carta do sideboard
 
 
 class ListImportBody(BaseModel):
@@ -1138,9 +1140,9 @@ def create_app(settings: Settings) -> FastAPI:
         lplan = lists_mod.plan(c, owner_id, lists_mod.of(c, owner_id))  # a reserva vale com todas as listas do dono
         out = []
         for lst in rows:
-            ids = list(lists_mod.members(c, lst))
+            ids = list(dict.fromkeys([*lists_mod.members(c, lst), *lists_mod.members(c, lst, True)]))
             prices = {r["id"]: r for r in c.execute(f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
-            out.append((lists_mod.summary(c, lst, lplan.have.get(lst["id"], {}), prices), prices))
+            out.append((lists_mod.summary(c, lst, lplan.have.get(lst["id"], {}), prices, lplan.have_side.get(lst["id"], {})), prices))
         cards = {cid: card_json(r) for _, prices in out for cid, r in prices.items()}
         return {"lists": [x for x, _ in out], "cards": cards}
 
@@ -1203,7 +1205,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.put("/api/lists/{list_id}/cards/{card_id}")
     def lists_card(list_id: int, card_id: str, body: ListCardBody):
         try:
-            qty = lists_mod.set_card(con(), me(), list_id, card_id, body.qty)
+            qty = lists_mod.set_card(con(), me(), list_id, card_id, body.qty, body.side)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"qty": qty}
@@ -1211,7 +1213,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/lists/{list_id}/browse")
     def lists_browse(list_id: int, q: str = "", sets: str = "", rarities: str = "", inks: str = "", text: str = "",
                      show: str = "all", have: str = "all", sort: str = "value", qty: int = Query(1, ge=1, le=99),
-                     offset: int = Query(0, ge=0), limit: int = Query(240, ge=1, le=480)):
+                     side: bool = False, offset: int = Query(0, ge=0), limit: int = Query(240, ge=1, le=480)):
         """A página da lista: o catálogo com os filtros da coleção, e em cada carta se ela está na lista e se o dono
         tem."""
         c, v = con(), viewer()
@@ -1222,7 +1224,7 @@ def create_app(settings: Settings) -> FastAPI:
         flt = {"q": q, "sets": split(sets), "rarities": split(rarities), "inks": split(inks)}
         try:
             got = lists_mod.browse(c, lst, flt, text or None, show, have, sort if sort in lists_mod.SORTS else "value",
-                                   qty, offset, limit)
+                                   qty, offset, limit, side)
         except ValueError as e:
             raise lists_error(e) from e
         rows = got.pop("rows")
@@ -1233,7 +1235,7 @@ def create_app(settings: Settings) -> FastAPI:
         """"Adicionar todas" ou "Remover todas": as cartas que a página mostra com o filtro."""
         try:
             n = lists_mod.bulk(con(), me(), list_id, body.action, body.filter, body.text, body.show, body.have,
-                               max(1, min(99, body.qty)))
+                               max(1, min(99, body.qty)), body.side)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"n": n}

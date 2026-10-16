@@ -477,3 +477,15 @@ mesmo em todos os gráficos:
   translúcido que o dono gosta nele. Outras regras do `glass.css` usam o mesmo padrão (`var(--lens), color-mix(...)`,
   linhas 144, 165, 172, 216, 255) e não foram conferidas: antes de mexer, leia o `background` computado no
   navegador. Para um fundo de verdade, use um `linear-gradient(cor, cor)` por camada.
+
+### Deck de Magic: Deck e Side (16/10/2026)
+- **Duas listas num deck só:** na visão geral, o deck de Magic tem duas barras com o que falta de cada ("Deck: 8 de
+  33 · faltam 25", "Side: 1 de 3 · faltam 2"), e o "para completar" soma as duas. Na página da lista, dois cartões
+  de número (Deck e Side) e o `.seg.boardseg` "Deck (33) | Side (3)" que troca a lista mostrada.
+- **Os botões:** "+ Adicionar ao deck" na cor do destaque e "+ Adicionar ao side" ghost; na coleção, "+ Adicionar à
+  coleção"; no deck de Lorcana e Pokémon, só "+ Adicionar ao deck". A tela de adicionar tem uma rota por lado
+  (`/adicionar` e `/adicionar/side`) e o título diz para onde vão as cartas.
+- **No detalhe da carta**, o deck de Magic ganha duas linhas ("Nome · deck" e "Nome · side"), cada uma com a chave e,
+  quando a carta está lá, o passo − 1 +.
+- **Pesquisa:** nenhuma referência da Apple para isso; é a leitura do pedido do dono sobre o molde das listas que já
+  existe.

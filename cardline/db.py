@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -147,6 +147,13 @@ CREATE TABLE IF NOT EXISTS list_cards (
     list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
     card_id TEXT NOT NULL,
     qty     INTEGER NOT NULL DEFAULT 1,  -- 0: tirada à mão de uma lista por filtro
+    PRIMARY KEY (list_id, card_id)
+);
+
+CREATE TABLE IF NOT EXISTS list_side (  -- o sideboard do deck de Magic: a mesma forma das cartas da lista
+    list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    card_id TEXT NOT NULL,
+    qty     INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (list_id, card_id)
 );
 
@@ -436,6 +443,8 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    31: lambda con: con.execute("CREATE TABLE IF NOT EXISTS list_side (list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,"
+                                " card_id TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (list_id, card_id))"),  # o sideboard dos decks de Magic
     30: lambda con: (_add_column(con, "lists", "tradable", "INTEGER NOT NULL DEFAULT 0"), con.execute("UPDATE lists SET tradable = 1")),  # as de hoje ficam livres para troca
     29: lambda con: (_add_column(con, "users", "last_seen", "TEXT"), _add_column(con, "users", "name_edited", "INTEGER NOT NULL DEFAULT 0"),
                      con.execute("UPDATE users SET last_seen = last_login WHERE last_seen IS NULL")),

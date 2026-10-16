@@ -328,12 +328,82 @@ def test_a_tradable_list_does_not_reserve_its_cards_and_the_schema_30_frees_the_
     assert [r[0] for r in con.execute("SELECT tradable FROM lists")] == [1, 1]
 
 
-def test_a_pasted_deck_leaves_the_sideboard_out_and_keeps_the_commander_after_it(settings, people):
+def _magic(con, boss):
+    """Três cartas de Magic: o dono tem 2 Sol Ring, 1 Path to Exile e nenhum Mind Stone."""
+    with con:
+        con.executemany("INSERT INTO cards(id, game, set_code, number, sort_number, name, version, rarity, usd, usd_foil)"
+                        " VALUES (?, 'magic', 'mtg-c21', ?, ?, ?, '', 'Uncommon', ?, ?)", [
+                            ("sol", "1", 1, "Sol Ring", 1.0, 3.0), ("path", "2", 2, "Path to Exile", 3.0, 6.0),
+                            ("stone", "3", 3, "Mind Stone", 0.5, 2.0)])
+    collection.add_copies(con, boss.id, "sol", False, None, 2)
+    collection.add_copies(con, boss.id, "path", False, None, 1)
+
+
+def test_a_magic_deck_has_a_sideboard_with_its_own_copies_and_progress(settings, people):
+    con, boss, _ = people
+    from cardline import lists
+    _magic(con, boss)
+    deck = lists.create(con, boss.id, "magic", "Deck", "deck")
+    lists.set_card(con, boss.id, deck, "sol", 1)
+    lists.set_card(con, boss.id, deck, "stone", 1)
+    lists.set_card(con, boss.id, deck, "sol", 2, side=True)  # o mesmo Sol Ring, no sideboard: precisa de outras cópias
+    lists.set_card(con, boss.id, deck, "path", 1, side=True)
+    plan = lists.plan(con, boss.id)
+    assert plan.have[deck] == {"sol": 1, "stone": 0} and plan.have_side[deck] == {"sol": 1, "path": 1}  # são 2 Sol Ring
+    lst = lists.get(con, boss.id, deck)
+    got = lists.summary(con, lst, plan.have[deck], {}, plan.have_side[deck])
+    assert (got["total"], got["have"], got["has_side"]) == (2, 1, True)
+    assert (got["side"]["total"], got["side"]["have"]) == (3, 2)
+    assert lists.missing(con, lst, plan.have[deck], plan.have_side[deck]) == {"stone": 1, "sol": 1}  # falta 1 de cada lista
+    # as 3 cópias que contam ficam reservadas, e a cópia do sideboard também
+    assert len(lists.reserved(con, boss.id)) == 3
+    # colar uma lista com SIDEBOARD: cada seção vai para a sua lista, e o comandante depois da linha em branco volta
+    other = lists.create(con, boss.id, "magic", "Colado", "deck")
+    added, unknown, ignored = lists.import_text(con, boss.id, other, "Deck\n1 Sol Ring\n\nSIDEBOARD:\n1 Path to Exile\n\n1 Mind Stone")
+    assert (added, unknown, ignored) == (3, [], [])
+    assert lists.members(con, lists.get(con, boss.id, other)) == {"sol": 1, "stone": 1}
+    assert lists.members(con, lists.get(con, boss.id, other), True) == {"path": 1}
+    copied = lists.copy(con, boss.id, lists.get(con, boss.id, other))  # copiar a lista leva o sideboard junto
+    assert lists.members(con, lists.get(con, boss.id, copied), True) == {"path": 1}
+
+
+def test_only_the_magic_deck_has_a_sideboard(settings, people):
     con, boss, _ = people
     from cardline import lists
     deck = lists.create(con, boss.id, "lorcana", "Deck", "deck")
-    text = "Deck\n2 Jafar - Wicked Sorcerer\n1 Mickey Mouse - Brave Little Tailor\n\nSIDEBOARD:\n1 Gaston - Arrogant Hunter\n\n1 Elsa - Snow Queen"
-    items, unknown, ignored = lists.read_text(con, "lorcana", text)
-    assert [q for _, q in items] == [2, 1, 1] and unknown == [] and ignored == ["1 Gaston - Arrogant Hunter"]
-    added, unknown, ignored = lists.import_text(con, boss.id, deck, text)
-    assert added == 4 and unknown == [] and len(ignored) == 1  # o sideboard não soma ao deck
+    mtg_collection = lists.create(con, boss.id, "magic", "Coleção", "colecao")
+    for lid in (deck, mtg_collection):
+        with pytest.raises(ValueError):
+            lists.set_card(con, boss.id, lid, "jafar", 1, side=True)
+    # na lista que não tem sideboard, a seção colada fica de fora e é avisada
+    added, unknown, ignored = lists.import_text(con, boss.id, deck, "1 Jafar - Wicked Sorcerer\n\nSIDEBOARD:\n1 Mickey Mouse - Brave Little Tailor")
+    assert (added, unknown, ignored) == (1, [], ["1 Mickey Mouse - Brave Little Tailor"])
+    assert not lists.summary(con, lists.get(con, boss.id, deck), {}, {})["has_side"]
+
+
+def test_the_sideboard_is_browsed_and_filled_through_the_api(settings, people):
+    con, boss, _ = people
+    _magic(con, boss)
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        deck = client.post("/api/lists", json={"game": "magic", "name": "Deck", "kind": "deck"}).json()["id"]
+        assert client.put(f"/api/lists/{deck}/cards/sol", json={"qty": 1, "side": True}).status_code == 200
+        side = client.get(f"/api/lists/{deck}/browse", params={"show": "in", "side": True}).json()
+        main = client.get(f"/api/lists/{deck}/browse", params={"show": "in"}).json()
+        assert [x["card"] for x in side["items"]] == ["sol"] and main["items"] == []
+        # "Adicionar todas" no sideboard: só as cartas que ainda não estão nele
+        made = client.post(f"/api/lists/{deck}/bulk", json={"action": "add", "filter": {"q": "o"}, "side": True}).json()
+        assert made["n"] == 2  # Path to Exile e Mind Stone: o Sol Ring já está
+        lst = [x for x in client.get("/api/lists").json()["lists"] if x["id"] == deck][0]
+        assert lst["has_side"] and lst["side"]["total"] == 3 and lst["total"] == 0
+        coll = client.post("/api/lists", json={"game": "lorcana", "name": "C", "kind": "colecao"}).json()["id"]
+        assert client.put(f"/api/lists/{coll}/cards/jafar", json={"qty": 1, "side": True}).status_code == 400
+
+
+def test_the_schema_31_creates_the_sideboard_table(settings, people):
+    con, boss, _ = people
+    with con:
+        con.execute("DROP TABLE list_side")
+        con.execute("PRAGMA user_version = 30")
+    con = db.connect(settings.db_path)
+    assert con.execute("SELECT COUNT(*) FROM list_side").fetchone()[0] == 0

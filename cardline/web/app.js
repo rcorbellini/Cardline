@@ -540,7 +540,7 @@ function openCard(e) {
     const sw = ev.target.closest('[data-list-toggle]');
     if (!sw) return;
     sw.disabled = true;
-    try { await api(`/api/lists/${sw.dataset.listToggle}/cards/${encodeURIComponent(sw.dataset.card)}`, json({ qty: sw.checked ? 1 : 0 }, 'PUT')); S.offers = null; await listsChanged(e); }
+    try { await api(`/api/lists/${sw.dataset.listToggle}/cards/${encodeURIComponent(sw.dataset.card)}`, json({ qty: sw.checked ? 1 : 0, side: !!sw.dataset.side }, 'PUT')); S.offers = null; await listsChanged(e); }
     catch (err) { sw.checked = !sw.checked; sw.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
   };
   $('#dlgbody').onclick = async ev => {
@@ -553,7 +553,7 @@ function openCard(e) {
       return;
     }
     if (b.dataset.listQty) {  // mais ou menos cópias no deck, ou tirar da coleção
-      try { await api(`/api/lists/${b.dataset.listQty}/cards/${encodeURIComponent(b.dataset.card)}`, json({ qty: Math.max(0, +b.dataset.n) }, 'PUT')); S.offers = null; await listsChanged(e); }
+      try { await api(`/api/lists/${b.dataset.listQty}/cards/${encodeURIComponent(b.dataset.card)}`, json({ qty: Math.max(0, +b.dataset.n), side: !!b.dataset.side }, 'PUT')); S.offers = null; await listsChanged(e); }
       catch (err) { fail(err); }
       return;
     }
@@ -4022,7 +4022,7 @@ document.addEventListener('click', async ev => {
 // ---- listas: coleções para completar e decks (as regras ficam em lists.py) ----
 // A coleção vale a carta exata; o deck vale o nome, em qualquer impressão. O que você tem fica reservado (fora das
 // negociações) e o que falta é a sua lista de procura: quem vê a sua coleção vê o que falta nas listas públicas.
-S.lists = null; S.listId = null; S.listAdd = false; S.offers = null;
+S.lists = null; S.listId = null; S.listAdd = false; S.listBoard = false; S.offers = null;  // listAdd: false, 'main' ou 'side' (o sideboard do deck de Magic)
 const LIST_KIND = { colecao: ['Coleção', 'Coleções'], deck: ['Deck', 'Decks'] };
 const LOCK = '<svg class="lockico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 async function loadLists() {
@@ -4037,8 +4037,9 @@ async function loadLists() {
   renderColTabs();
 }
 const sameName = (a, b) => a && b && a.name.toLowerCase() === b.name.toLowerCase() && (a.version || '').toLowerCase() === (b.version || '').toLowerCase();
-function listMember(l, cardId, c, cards = S.lists.cards) {  // a carta na lista: a exata (coleção) ou outra impressão dela (deck)
-  return l.cards.find(x => x.card === cardId) || (l.kind === 'deck' ? l.cards.find(x => sameName(cards[x.card], c)) : null);
+function listMember(l, cardId, c, cards = S.lists.cards, side = false) {  // a carta na lista: a exata (coleção) ou outra impressão dela (deck)
+  const list = side ? l.side.cards : l.cards;
+  return list.find(x => x.card === cardId) || (l.kind === 'deck' ? list.find(x => sameName(cards[x.card], c)) : null);
 }
 const listPrice = (l, c) => l.foil_only ? (c.usd_foil ?? c.usd) : (c.usd ?? c.usd_foil);
 function listFan(l) {
@@ -4049,18 +4050,24 @@ const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" 
 const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4V18l-3.6 1.6v-7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const nint = n => n.toLocaleString('pt-BR');  // contagem, sem casas decimais
 const listKind = l => l.kind === 'deck' ? 'Deck' : 'Coleção';
-const listUrl = (l, add) => `#/colecao/listas/${l.id}${add ? '/adicionar' : ''}?jogo=${S.game}`;
+const listUrl = (l, add) => `#/colecao/listas/${l.id}${add ? `/adicionar${add === 'side' ? '/side' : ''}` : ''}?jogo=${S.game}`;
+const addLabel = l => l.kind === 'deck' ? 'ao deck' : 'à coleção';  // "Adicionar ao deck" / "Adicionar à coleção"
+function boardLine(label, have, total) {  // "Deck: 40 de 100 · faltam 60" e a barra, de uma das listas
+  const left = total - have;
+  return `<small><span>${label ? `${label}: ` : ''}${have} de ${total}</span>${!total ? ' · <span>vazio</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completo</span>'}</small>
+      <div class="bar"><i style="width:${total ? Math.round(have / total * 100) : 0}%"></i></div>`;
+}
 function listRow(l) {
-  const left = l.total - l.have;
+  const left = l.total - l.have + (l.has_side ? l.side.total - l.side.have : 0);
   return `<li data-lid="${l.id}">${RO() ? '' : `<button type="button" class="draghandle" data-drag aria-label="Mover “${esc(l.name)}” na ordem (setas para cima e para baixo)" title="Arraste para mudar a ordem">${GRIP}</button>`}
     <a class="runrow listrow" href="#/colecao/listas/${l.id}?jogo=${S.game}">
     ${listFan(l)}
     <span class="rinfo">
       <span class="rtitle"><b>${esc(l.name)}</b><span class="kindchip ${l.kind}">${listKind(l)}</span></span>
       <small>${l.exclusive ? '<span>exclusiva</span> · ' : ''}<span>alterada em ${new Date(l.updated_at).toLocaleDateString('pt-BR')}</span></small>
-      <small><span>${l.have} de ${l.total}</span>${!l.total ? ' · <span>vazia</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completa</span>'}</small>
+      ${l.has_side ? boardLine('Deck', l.have, l.total) + boardLine('Side', l.side.have, l.side.total) : `<small><span>${l.have} de ${l.total}</span>${!l.total ? ' · <span>vazia</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completa</span>'}</small>`}
       ${left ? `<small class="svalm"><span><b class="num">${money(l.missing_usd)}</b> para completar</span></small>` : ''}
-      <div class="bar"><i style="width:${l.total ? Math.round(l.have / l.total * 100) : 0}%"></i></div>
+      ${l.has_side ? '' : `<div class="bar"><i style="width:${l.total ? Math.round(l.have / l.total * 100) : 0}%"></i></div>`}
     </span>
     ${left ? `<span class="sval"><b class="num">${money(l.missing_usd)}</b><small>para completar</small></span>` : ''}
   </a>${RO() ? '' : `<button type="button" class="listdel" data-list-del="${l.id}" aria-label="Excluir a lista “${esc(l.name)}”" title="Excluir a lista">${TRASH}</button>`}</li>`;
@@ -4157,33 +4164,38 @@ let LV = null;  // o estado da página da lista aberta: os filtros e as cartas q
 function renderList() {
   const box = $('#col-listas'), l = S.lists.lists.find(x => x.id === S.listId);
   if (!l) { box.dataset.list = ''; LV = null; patch(box, `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a><p class="empty">Lista não encontrada: ela pode ser de outro jogo.</p>`); return; }
-  const add = S.listAdd && !RO(), page = `${l.id}${add ? '+' : ''}`;
+  const add = !RO() && S.listAdd, page = `${l.id}${add ? (add === 'side' ? '+s' : '+') : ''}`;
   if (box.dataset.list !== page || !LV) {
     box.innerHTML = '<div id="list-head"></div><div id="list-filters"></div><div id="list-body"></div>';
     box._html = null; box.dataset.list = page;
     listFilters(l, add);
   }
   if (add) {
+    const side = add === 'side';
     patch($('#list-head'), `<a class="back" href="${listUrl(l)}">← ${esc(l.name)}</a>
-      <div class="runtitle"><h2>Adicionar cartas</h2><span class="spacer"></span>
-        <a class="btn ghost small" href="${listUrl(l)}">Ver a lista (${nint(l.cards.length)})</a></div>
+      <div class="runtitle"><h2>Adicionar ${side ? 'ao side' : addLabel(l)}</h2><span class="spacer"></span>
+        <a class="btn ghost small" href="${listUrl(l)}">Ver ${side ? 'o side' : l.has_side ? 'o deck' : 'a lista'} (${nint((side ? l.side : l).cards.length)})</a></div>
       <p class="runsub">Procure no catálogo dos sets. As que você tem aparecem coloridas, e as que já estão na lista têm o ✓.
         Toque numa carta para ver o detalhe e pôr na lista.</p>`);
     drawList(l);
     return;
   }
   if (S.offers?.id !== l.id) { S.offers = { id: l.id, data: null }; loadOffers(l); }
-  const left = l.total - l.have;
+  const left = l.total - l.have, sideLeft = l.has_side ? l.side.total - l.side.have : 0;
   const sub = l.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam).'
     : `Uma de cada carta${l.foil_only ? `, só cópias ${esc(G().foil_label.toLowerCase())}` : ''}.`;
   patch($('#list-head'), `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a>
     <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
     <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar o texto</button>' : ''}</p>
-    <div class="stats">${statCard('Tenho', `${l.have} de ${l.total}`, !l.total ? 'lista vazia' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completa')}
+    <div class="stats">${l.has_side
+      ? `${statCard('Deck', `${l.have} de ${l.total}`, !l.total ? 'vazio' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completo')}
+      ${statCard('Side', `${l.side.have} de ${l.side.total}`, !l.side.total ? 'vazio' : sideLeft ? (sideLeft === 1 ? 'falta 1 carta' : `faltam ${sideLeft} cartas`) : 'completo')}`
+      : statCard('Tenho', `${l.have} de ${l.total}`, !l.total ? 'lista vazia' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completa')}
       ${statCard('Para completar', money(l.missing_usd), 'pelo preço de hoje')}</div>
     ${l.warnings.length ? `<ul class="listwarn">${l.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${RO() ? (S.me?.user ? `<div class="listcta"><button type="button" class="btn ghost" data-list-dup title="Cria uma lista sua com as mesmas cartas">Copiar para as minhas listas</button></div>` : '')
-      : `<div class="listcta"><a class="btn" href="${listUrl(l, true)}">+ Adicionar cartas</a>
+      : `<div class="listcta"><a class="btn" href="${listUrl(l, 'main')}">+ Adicionar ${addLabel(l)}</a>
+      ${l.has_side ? `<a class="btn ghost" href="${listUrl(l, 'side')}">+ Adicionar ao side</a>` : ''}
       <button type="button" class="btn ghost" data-list-edit>Editar a lista</button></div>`}
     <p class="error" id="list-dup-error" hidden></p>`);
   drawList(l);
@@ -4191,9 +4203,11 @@ function renderList() {
 function listFilters(l, add) {
   const deck = l.kind === 'deck', g = G(l.game);
   const opts = (items, all) => `<option value="">${all}</option>` + items.map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
-  LV = { id: l.id, add, q: '', sort: 'value', show: add ? 'all' : 'in', set: '', rarity: '', have: 'all', inks: [], text: '',
+  LV = { id: l.id, add, side: add ? add === 'side' : !!(l.has_side && S.listBoard), q: '', sort: 'value', show: add ? 'all' : 'in', set: '', rarity: '', have: 'all', inks: [], text: '',
          qty: g.deck_copies || 4, limit: 240, open: false, got: null, seq: 0, wait: null, note: '', err: '' };
-  $('#list-filters').innerHTML = `<div class="filters listfilters">
+  const boards = !add && l.has_side ? `<div class="seg boardseg" role="group" aria-label="Lista">${[['main', `Deck (${nint(l.total)})`], ['side', `Side (${nint(l.side.total)})`]].map(([k, label]) =>
+    `<button type="button" data-lboard="${k}" aria-pressed="${(k === 'side') === LV.side}">${label}</button>`).join('')}</div>` : '';
+  $('#list-filters').innerHTML = `${boards}<div class="filters listfilters">
       <input type="search" id="lf-q" placeholder="${add ? 'Buscar no catálogo: nome, subtítulo ou texto' : 'Buscar na lista'}" aria-label="Buscar">
       <select id="lf-sort" aria-label="Ordenar"><option value="value">Maior valor</option><option value="name">Nome</option><option value="number">Set e número</option></select>
       <div class="seg" role="group" aria-label="Visualização">${[['grid', 'Grade'], ['list', 'Lista']].map(([k, label]) =>
@@ -4224,6 +4238,7 @@ const listFiltering = () => [LV.set, LV.rarity, LV.have !== 'all', LV.inks.lengt
 async function loadBrowse() {
   const mine = ++LV.seq, id = LV.id, f = listFilter();
   const p = new URLSearchParams({ show: LV.show, have: LV.have, sort: LV.sort, limit: LV.limit, qty: LV.qty });
+  if (LV.side) p.set('side', 'true');
   for (const [k, v] of [['q', f.q], ['sets', f.sets.join()], ['rarities', f.rarities.join()], ['inks', f.inks.join()], ['text', LV.text.trim()]]) if (v) p.set(k, k === 'text' ? LV.text : v);
   let r;
   try { r = await api(`/api/lists/${id}/browse?${p}`); } catch (e) { if (LV?.id === id && mine === LV.seq) { LV.err = e.message; drawList(S.lists.lists.find(x => x.id === id)); } return; }
@@ -4294,7 +4309,9 @@ function drawList(l) {
     ${LV.err ? `<p class="error">${esc(LV.err)}</p>` : ''}
     ${g?.unknown.length ? `<p class="warnbox"><b>Não reconheci ${g.unknown.length === 1 ? 'esta linha' : 'estas linhas'}:</b> ${g.unknown.map(esc).join(' · ')}.
       Confira o nome (em inglês, com o subtítulo depois de " - ").</p>` : ''}
-    ${g?.ignored?.length ? `<p class="muted small listnote">Deixei de fora ${g.ignored.length === 1 ? 'a carta do sideboard' : `as ${g.ignored.length} cartas do sideboard`}: ${g.ignored.map(esc).join(' · ')}.</p>` : ''}
+    ${g?.ignored?.length ? `<p class="muted small listnote">${l.has_side
+      ? `A lista colada tem um sideboard (${g.ignored.length} ${g.ignored.length === 1 ? 'carta' : 'cartas'}): ele entra por <b>Adicionar ao side</b>, com a mesma lista.`
+      : `Deixei de fora ${g.ignored.length === 1 ? 'a carta do sideboard' : `as ${g.ignored.length} cartas do sideboard`} (só o deck de Magic tem sideboard): ${g.ignored.map(esc).join(' · ')}.`}</p>` : ''}
     ${!g?.items.length ? empty : F.view === 'list' ? browseTable(l, g) : `<div class="grid">${g.items.map(x => browseTile(l, x, g.cards[x.card])).join('')}</div>`}${more}
     ${LV.add ? '' : `<div class="listoffers">${offersHtml(l)}</div>`}`);
 }
@@ -4304,7 +4321,7 @@ async function listBulk(l, action, btn) {  // "Adicionar todas" ou "Remover toda
     { text: n === 1 ? 'Ela continua na coleção.' : 'Elas continuam na coleção.', ok: 'Tirar' })) return;
   btn.disabled = true;
   try {
-    const r = await api(`/api/lists/${l.id}/bulk`, json({ action, filter: listFilter(), text: LV.text.trim() ? LV.text : null, show: LV.show, have: LV.have, qty: LV.qty }));
+    const r = await api(`/api/lists/${l.id}/bulk`, json({ action, filter: listFilter(), text: LV.text.trim() ? LV.text : null, show: LV.show, have: LV.have, qty: LV.qty, side: LV.side }));
     const what = deck && action === 'add' ? (r.n === 1 ? 'cópia' : 'cópias') : r.n === 1 ? 'carta' : 'cartas';
     LV.note = action === 'add' ? `${r.n} ${what} ${r.n === 1 ? 'entrou' : 'entraram'} na lista.` : `${r.n} ${what} ${r.n === 1 ? 'saiu' : 'saíram'} da lista.`;
     S.offers = null;
@@ -4386,7 +4403,7 @@ function listForm(l) {
 }
 $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
-  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
+  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lboard], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
   if (!b) return;
   if (b.dataset.listNew !== undefined) { listForm(); return; }
   if (b.dataset.listDel) {  // a lixeira da visão geral
@@ -4409,6 +4426,12 @@ $('#col-listas').addEventListener('click', async ev => {
     return;
   }
   if (b.dataset.lview) { F.view = b.dataset.lview; store.set('filters', F); drawList(l); return; }  // a mesma escolha da coleção
+  if (b.dataset.lboard) {  // Deck ou Side, na página do deck de Magic
+    LV.side = b.dataset.lboard === 'side'; S.listBoard = LV.side; LV.limit = 240; LV.note = '';
+    document.querySelectorAll('[data-lboard]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.lboard === 'side') === LV.side));
+    LV.got = null; drawList(l); loadBrowse();
+    return;
+  }
   if (b.dataset.lfink) { const k = b.dataset.lfink; LV.inks = LV.inks.includes(k) ? LV.inks.filter(x => x !== k) : [...LV.inks, k]; LV.limit = 240; LV.note = ''; drawList(l); loadBrowse(); return; }
   if (b.dataset.lbulk) { listBulk(l, b.dataset.lbulk, b); return; }
   if (b.dataset.lmore !== undefined) { LV.limit += 240; loadBrowse(); return; }
@@ -4421,7 +4444,8 @@ $('#col-listas').addEventListener('click', async ev => {
   }
   if (b.dataset.listEdit !== undefined) { listForm(l); return; }
   if (b.dataset.listCopy !== undefined) {  // "4 Jafar - Wicked Sorcerer", como os sites de deck leem
-    await copyText(l.cards.map(x => { const c = S.lists.cards[x.card]; return `${x.qty} ${c.name}${c.version ? ` - ${c.version}` : ''}`; }).join('\n'));
+    const line = x => { const c = S.lists.cards[x.card]; return `${x.qty} ${c.name}${c.version ? ` - ${c.version}` : ''}`; };
+    await copyText([l.cards.map(line).join('\n'), ...(l.has_side && l.side.cards.length ? ['SIDEBOARD:\n' + l.side.cards.map(line).join('\n')] : [])].join('\n\n'));
     b.textContent = 'Copiada ✓';
     return;
   }
@@ -4442,14 +4466,16 @@ function listsSection(e) {  // no detalhe da carta: as suas listas, cada uma com
   const ls = S.myLists.lists;
   if (!ls.length) return RO() ? '' : kvHead('Listas', `<a class="linkbtn" href="#/colecao/listas?jogo=${S.game}" data-close>+ Nova lista</a>`)
     + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr a carta nela.</p>';
-  return kvHead(RO() ? 'Nas suas listas' : 'Listas') + `<dl class="kv listkv">${ls.map(l => {
-    const m = listMember(l, e.card, e.c, S.myLists.cards);
-    const name = RO() ? esc(l.name) : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>`;
-    const state = !m ? '' : l.kind === 'deck' ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}" data-n="${m.qty - 1}" aria-label="Uma cópia a menos">−</button>
-      <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}" data-n="${m.qty + 1}" aria-label="Uma cópia a mais">+</button></span>`
+  const row = (l, side) => {  // uma linha por lista; no deck de Magic, uma para o deck e outra para o sideboard
+    const m = listMember(l, e.card, e.c, S.myLists.cards, side), data = `data-card="${esc(m ? m.card : e.card)}"${side ? ' data-side="1"' : ''}`;
+    const label = esc(l.name) + (l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : '');
+    const name = RO() ? label : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : ''}`;
+    const state = !m ? '' : l.kind === 'deck' ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" ${data} data-n="${m.qty - 1}" aria-label="Uma cópia a menos${side ? ' no side' : ''}">−</button>
+      <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" ${data} data-n="${m.qty + 1}" aria-label="Uma cópia a mais${side ? ' no side' : ''}">+</button></span>`
       : `<span class="muted">${m.have ? 'tem' : 'falta'}</span>`;
-    return kv(name, `${state}<input type="checkbox" role="switch" class="switch" data-list-toggle="${l.id}" data-card="${esc(m ? m.card : e.card)}" ${m ? 'checked' : ''} aria-label="Na lista ${esc(l.name)}">`);
-  }).join('')}</dl>`;
+    return kv(name, `${state}<input type="checkbox" role="switch" class="switch" data-list-toggle="${l.id}" ${data} ${m ? 'checked' : ''} aria-label="${side ? 'No side de' : 'Na lista'} ${esc(l.name)}">`);
+  };
+  return kvHead(RO() ? 'Nas suas listas' : 'Listas') + `<dl class="kv listkv">${ls.map(l => row(l, false) + (l.has_side ? row(l, true) : '')).join('')}</dl>`;
 }
 function copyLock(x) {  // a reserva da cópia, no detalhe da carta: as listas que ela completa, ou liberada para troca
   if (x.lists?.length) {
@@ -4748,7 +4774,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
   if (!S.meta || S.loggedOut) return;
   const view = currentView(), p = new URLSearchParams();
   let path = (location.hash || '#/colecao').split('?')[0];
-  if (view === 'colecao') path = colTab === 'lacrados' ? '#/colecao/lacrados' : colTab === 'listas' ? `#/colecao/listas${S.listId ? `/${S.listId}${S.listAdd ? '/adicionar' : ''}` : ''}` : '#/colecao';
+  if (view === 'colecao') path = colTab === 'lacrados' ? '#/colecao/lacrados' : colTab === 'listas' ? `#/colecao/listas${S.listId ? `/${S.listId}${S.listAdd ? `/adicionar${S.listAdd === 'side' ? '/side' : ''}` : ''}` : ''}` : '#/colecao';
   if (view === 'resumo') path = '#/estatisticas';
   if (GAME_VIEWS.includes(view)) p.set('jogo', S.game);
   if (view === 'colecao' && colTab === 'cartas') {
@@ -4824,8 +4850,9 @@ async function route() {
   const m = location.hash.match(/^#\/pipelines\/(\d+)/);
   const runId = m ? +m[1] : null;
   if (runId !== S.runId) { S.runId = runId; S.run = null; editingPaid = false; if (runId) runSkeleton(); }
-  const lm = location.hash.match(/^#\/colecao\/listas\/(\d+)(\/adicionar)?/);
-  S.listId = lm ? +lm[1] : null; S.listAdd = !!lm?.[2];
+  const lm = location.hash.match(/^#\/colecao\/listas\/(\d+)(\/adicionar(\/side)?)?/);
+  S.listId = lm ? +lm[1] : null; S.listAdd = lm?.[2] ? (lm[3] ? 'side' : 'main') : false;
+  if (S.listAdd) S.listBoard = S.listAdd === 'side';  // "Ver a lista" volta para o lado em que se estava adicionando
   if (view === 'colecao' || view === 'run') loadLists();  // o contador da aba, a reserva no detalhe da carta e as listas da pipeline
   const tm = location.hash.match(/^#\/negociacoes\/(\d+)/);
   if ((tm ? +tm[1] : null) !== S.tradeId) { S.tradeId = tm ? +tm[1] : null; S.trade = null; }
