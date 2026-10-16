@@ -119,6 +119,27 @@ def parse_colors(value: dict | str | None) -> dict[str, str | bool] | None:
     return None if out == DEFAULT_COLORS else out
 
 
+# as cores do vidro líquido: as da raridade ficam vivas como as do gráfico da home (as cores do sistema da Apple, as
+# mesmas das séries: azul, laranja, verde-água, índigo), no lugar das mais suaves do painel sólido
+VIVID = {"red": (255, 69, 58), "orange": (255, 146, 48), "yellow": (255, 214, 10), "green": (48, 209, 88),
+         "teal": (0, 218, 195), "blue": (0, 145, 255), "indigo": (109, 124, 255), "purple": (191, 90, 242),
+         "pink": (255, 55, 95)}
+VIVID_HUES = [(0, "red"), (22, "orange"), (50, "yellow"), (140, "green"), (178, "teal"), (212, "blue"), (245, "indigo"),
+              (285, "purple"), (335, "pink"), (360, "red")]
+
+
+def vivid(color: str) -> str:
+    """A cor `#RRGGBB` na versão viva do vidro líquido: a mais próxima, pelo matiz, das cores do sistema que o gráfico usa;
+    o cinza (a carta comum) só fica um pouco mais claro."""
+    r, g, b = (int(color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    if s < 0.2:
+        return "#C9CFDB"
+    hue = h * 360
+    name = min(VIVID_HUES, key=lambda p: abs(p[0] - hue))[1]
+    return "#%02X%02X%02X" % VIVID[name]
+
+
 def luminance(rgb) -> float:
     """Luminância relativa (a do contraste da WCAG): 0 é preto, 1 é branco."""
     def lin(v: float) -> float:
@@ -248,7 +269,7 @@ class Sprite:
         rim = (255, 255, 255, 150 if light else 105)
         self.rrect(box, r, outline=rim, width=2)
         self.rrect([x0 + 3, y0 + 3, x1 - 3, y1 - 3], max(1, r - 3), outline=(255, 255, 255, 46), width=1)
-        self.rrect([x0 + 4, y0 + 2.5, x1 - 4, y0 + 7], 2, fill=(255, 255, 255, 70 if not light else 150))  # o reflexo de cima do vidro
+        self.rrect([x0 + r * 0.7, y0 + 1.5, x1 - r * 0.7, y0 + 3], 1, fill=(255, 255, 255, 58 if not light else 130))  # o fio de luz de cima do vidro (fino: sem borda mais larga)
         if self.mask is None:
             self.mask = Image.new("L", self.im.size, 0)
         full = Image.new("L", self.im.size, 0)
@@ -494,7 +515,8 @@ class Overlay:
         ox, oy = shadow, shadow
         th = self.theme
         s.body([ox, oy, ox + w, oy + h], 28 * u, th, th.bg())
-        s.rrect([ox, oy, ox + 12 * u, oy + h], 6 * u, fill=accent)
+        if not th.glass:  # no vidro, a raridade já está na pílula e a borda da esquerda sai
+            s.rrect([ox, oy, ox + 12 * u, oy + h], 6 * u, fill=accent)
         x = ox + pad + 14 * u
         y = oy + 22 * u
         s.rrect([x, y, x + badge_w, y + 38 * u], 19 * u, fill=accent)
@@ -511,7 +533,12 @@ class Overlay:
 
     def _badge(self, c: dict) -> tuple[str, tuple]:
         """Selo da etiqueta: a raridade da carta, na cor dela."""
-        return rarity.label(c["rarity"], self.game).upper(), rgba(rarity.color(c["rarity"], self.game))
+        return rarity.label(c["rarity"], self.game).upper(), rgba(self._rcolor(c["rarity"]))
+
+    def _rcolor(self, name: str) -> str:
+        """A cor da raridade: a do jogo, ou a viva no vidro líquido."""
+        color = rarity.color(name, self.game)
+        return vivid(color) if self.theme.glass else color
 
     def _flyer(self, c: dict) -> Image.Image | None:
         if c.get("price_usd") is None:
@@ -727,7 +754,7 @@ class Overlay:
         in_pack = [k for k, c in enumerate(self.cards) if c["pack"] == pack]
         shown = [k for k in in_pack if self.cards[k]["t"] <= t]
         slots = tuple(
-            ("foil" if self.cards[k].get("foil") else rarity.color(self.cards[k]["rarity"], self.game)) if k in shown else None
+            ("foil" if self.cards[k].get("foil") else self._rcolor(self.cards[k]["rarity"])) if k in shown else None
             for k in in_pack
         )
         session = None
@@ -1011,7 +1038,7 @@ class Overlay:
                         fill=th.gold(38), outline=th.gold(200), width=2 * u)
             mid = y + row_h / 2
             s.d.ellipse([(ox + 40 * u) * SS, (mid - 9 * u) * SS, (ox + 58 * u) * SS, (mid + 9 * u) * SS],
-                        fill=rgba(rarity.color(c["rarity"], self.game)))
+                        fill=rgba(self._rcolor(c["rarity"])))
             price = self.money.fmt(c.get("price_usd"))
             price_w = s.textlen(price, "Bold", 32 * u)
             name = card_name(c) + (f" - {c['version']}" if c.get("version") else "")

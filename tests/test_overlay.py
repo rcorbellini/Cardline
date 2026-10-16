@@ -312,3 +312,21 @@ def test_with_the_site_backdrop_the_glass_shows_it_behind_the_panels_instead_of_
     inside = frame[26:31, 140:200].reshape(-1, 3).mean(axis=0)
     assert inside[0] > inside[1] + 40  # o painel mostra o magenta do fundo, não o verde do vídeo
     assert (frame[400:420, 100:200] == video[400:420, 100:200]).all()  # fora dos painéis, o vídeo
+
+
+def test_the_glass_drops_the_rarity_bar_and_uses_the_vivid_chart_colors():
+    from cardline.overlay import Theme, parse_colors, vivid
+    assert vivid("#4CC38A") == "#30D158" and vivid("#E39350") == "#FF9230"  # incomum: verde; rara: laranja do gráfico
+    assert vivid("#AEB7C2") == "#C9CFDB"  # a comum, cinza, só clareia
+    scan = {"cards": [card(1.0, "Stitch", "Rare")]}
+    glass = Overlay(scan, Money("USD", 1.0), (360, 640), 12, theme=Theme.of(parse_colors("0C1126,F2C14E,FFFFFF,vidro")))
+    solid = Overlay(scan, Money("USD", 1.0), (360, 640), 12)
+    assert glass._badge(scan["cards"][0])[1][:3] == (255, 146, 48) and solid._badge(scan["cards"][0])[1][:3] == (227, 147, 80)
+    # a borda de raridade na esquerda da etiqueta só existe no painel sólido
+    def left_edge(ov):
+        tag = ov.tags[0]
+        col = np.asarray(tag)[tag.height // 2, round(18 * ov.u + 6 * ov.u)]  # no meio da barra de 12 px, depois da margem
+        return col
+    near = lambda c, ref: sum(abs(int(a) - b) for a, b in zip(c[:3], ref)) < 60  # noqa: E731
+    assert near(left_edge(solid), (227, 147, 80))
+    assert not near(left_edge(glass), (255, 146, 48))

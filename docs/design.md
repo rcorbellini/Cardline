@@ -582,6 +582,11 @@ mesmo em todos os gráficos:
   cima e a borda acesa. **Com o fundo de cartas ligado, o vidro mostra o fundo do site atrás dos painéis, também no
   meio do vídeo** (o dono pediu em 16/10/2026: "o fundo era para ser levado para os cards também"); sem ele, mostra o
   vídeo borrado. A primeira versão escurecia demais e ficava cinza, sem o aspecto do site.
+- **Sem borda a mais:** no vidro, a etiqueta da carta perde a faixa de raridade da esquerda (a raridade já está na
+  pílula) e o reflexo de cima é um fio de 1,5 px: nenhum lado do painel fica com a borda mais larga. As cores da
+  raridade (a pílula, os quadradinhos do painel do topo e as bolinhas do resumo) ficam vivas como as séries do gráfico
+  da home (`VIVID`, em `overlay.py`: as cores do sistema da Apple, azul, laranja, verde, índigo…); a comum fica
+  cinza-claro. No painel sólido, nada muda.
 - **Fundo de cartas do site:** a capa e o resumo trocam o vídeo desfocado pelo fundo do site: o fundo escuro com o véu
   das duas primeiras cores do jogo e as cartas sem desenho nas quatro cores (paradas no vídeo; no site elas flutuam).
   As cores de cada jogo são as do `glass.css` (`GAME_COLORS`, em `overlay.py`).
