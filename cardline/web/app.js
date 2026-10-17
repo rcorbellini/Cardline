@@ -375,12 +375,14 @@ function renderStats() {
   for (const e of entries) for (const x of e.copies) origin[x.run ? kindOf[x.run] || 'abertura' : 'avulsa'] += e.price ?? 0;
   const parts = [['abertura', 'de aberturas'], ['cadastro', 'de cadastros'], ['avulsa', 'avulsas']].filter(([k]) => origin[k] > 0);
   const breakdown = parts.length > 1 ? parts.map(([k, label]) => `${money(origin[k])} ${label}`).join(' · ') : '';
-  patch($('#stats'), [
+  const cards = list => list.map(([c, k, v, sub]) => statCard(k, v, sub, c)).join('');
+  patch($('#stats'), cards([  // a aba Coleção
     ['main', 'Valor da coleção', money(total), breakdown], ['', 'Cartas', qty], ['', 'Únicas', new Set(entries.map(e => e.card)).size],
-    ['', G().foil_label === 'Foil' ? 'Foils' : 'Reverse holos', entries.filter(e => e.foil).reduce((s, e) => s + e.qty, 0)],
-    ['', 'Investido em boosters', paidRuns.length ? money(invested) : '—'],
+    ['', G().foil_label === 'Foil' ? 'Foils' : 'Reverse holos', entries.filter(e => e.foil).reduce((s, e) => s + e.qty, 0)]]));
+  patch($('#stats-open'), cards([  // a aba Aberturas
+    ['main', 'Investido em boosters', paidRuns.length ? money(invested) : '—'],
     ['', 'Resultado das aberturas', paidRuns.length ? `<span class="${cls(result)}">${money(result, true)}</span>` : '—'],
-  ].map(([c, k, v, sub]) => statCard(k, v, sub, c)).join(''));
+    ['', 'Aberturas com valor pago', paidRuns.length]]));
   const brl = S.meta.rates.BRL;
   const source = { lorcana: 'Lorcast', magic: 'Scryfall', pokemon: 'TCGdex' }[S.game];
   $('#updated').textContent = `Preços de mercado TCGplayer via ${source}, atualizados em ${dt(G().prices_updated_at || S.meta.prices_updated_at)}` +
@@ -390,6 +392,40 @@ function renderStats() {
   $('#active-badge').textContent = n ? `${n} rodando` : '';
   $('#dock-active-badge').hidden = !n;
 }
+
+// ---- as abas das Estatísticas: Coleção, Selados, Aberturas e Redes, como os tipos em Pipelines ----
+let statTab = store.get('stattab', 'colecao');
+const STAT_TABS = ['colecao', 'selados', 'aberturas', 'redes'];
+function statTip() {  // o card de explicação de cada tipo (docs/design.md, "Card de explicação")
+  const g = esc(G().short);
+  return tipGroup({
+    colecao: () => tipCard('estat-colecao', 'Coleção', `Aqui ficam os números da coleção de ${g}: quanto ela vale hoje e como esse valor mudou.`,
+      'O valor soma o preço de mercado de cada carta, com os foils.'),
+    selados: () => tipCard('estat-selados', 'Selados', `Aqui ficam os números dos seus selados de ${g}: quantos são e quanto valem hoje.`,
+      'O resultado compara o valor de hoje com o que você pagou, só nos selados com valor pago.'),
+    aberturas: () => tipCard('estat-aberturas', 'Aberturas', `Aqui ficam os números das aberturas de booster de ${g}: quanto você investiu e quanto as cartas valem hoje.`,
+      'Só entram as aberturas com valor pago: os cadastros de coleção não têm custo e ficam de fora.'),
+    redes: () => tipCard('estat-redes', 'Redes', 'Aqui ficam as visualizações e reações dos vídeos que você publicou ou vinculou, por rede.',
+      'Os números do TikTok são informados à mão, em cada pipeline.'),
+  }[statTab]());
+}
+function renderStatTabs() {
+  document.querySelectorAll('[data-stattab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.stattab === statTab));
+  document.querySelectorAll('#view-resumo [data-stat]').forEach(el => { el.hidden = el.dataset.stat !== statTab; });
+  patch($('#stats-tip'), statTip());
+  // a barra de atualizar é a mesma em todas as abas: o botão e a hora da última atualização do que a aba mostra
+  const social = statTab === 'redes';
+  document.querySelectorAll('#updatebar [data-upd]').forEach(el => { el.hidden = (el.dataset.upd === 'redes') !== social; });
+  $('#yt-refresh').hidden = !social || !S.ytReadable || RO();
+  $('#yt-read-when').hidden = !social || !S.ytReadable;
+  $('#updatebar').hidden = social && !S.ytReadable;
+}
+document.querySelectorAll('[data-stattab]').forEach(b => b.onclick = () => {
+  statTab = b.dataset.stattab;
+  store.set('stattab', statTab);
+  renderStatTabs();
+  syncUrl();
+});
 
 // ---- coleção ----
 const defaults = { q: '', set: '', rarity: '', foil: 'all', min: '', sort: 'value', view: 'grid', inks: [], list: '' };
@@ -3497,7 +3533,8 @@ function renderSocialChart() {
   $('#yt-tabledetails').hidden = !runs.length;
   // "Atualizar números": lê de novo todos os vídeos que a API alcança (rede conectada e post com ID na rede)
   const canRead = S.meta.youtube?.connected || S.meta.instagram?.connected;
-  $('#yt-read').hidden = !runs.length || !canRead;
+  S.ytReadable = !!(runs.length && canRead);  // o botão e a hora da leitura ficam na barra de atualizar
+  renderStatTabs();
   if (runs.length && canRead) {
     const posts = runs.flatMap(r => Object.entries(r.posts));
     const reads = posts.filter(([n, p]) => p.post_id && S.meta[n]?.connected).map(([, p]) => p.fetched_at);
@@ -5185,6 +5222,7 @@ function applyUrl() {
   }
   if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
   if (view === 'trades') tradeTab = p.get('situacao') === 'encerradas' ? 'encerradas' : 'abertas';
+  if (view === 'resumo') statTab = STAT_TABS.includes(p.get('tipo')) ? p.get('tipo') : 'colecao';
   if (view === 'nova') {  // "+ Adicionar carta" manda para a nova pipeline já no cadastro
     const radio = document.querySelector(`input[name="kind"][value="${['cadastro', 'lacrados'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura'}"]`);
     if (radio && !radio.checked) radio.checked = true;
@@ -5214,6 +5252,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
   }
   if (view === 'pipelines' && runKind !== 'todas') p.set('tipo', runKind);
   if (view === 'trades' && tradeTab === 'encerradas') p.set('situacao', 'encerradas');
+  if (view === 'resumo' && statTab !== 'colecao') p.set('tipo', statTab);
   if (view === 'nova' && newKind() !== 'abertura') p.set('tipo', newKind());
   const q = p.toString(), hash = path + (q ? `?${q}` : '');
   if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);
@@ -5338,7 +5377,7 @@ function setGame(key, quiet = false) {
 
 function renderAll() {
   buildEntries();
-  renderCurrency(); renderStats(); renderChart(); renderValueChart(); renderSetChart(); renderSocialChart(); renderViewsChart();
+  renderCurrency(); renderStats(); renderStatTabs(); renderChart(); renderValueChart(); renderSetChart(); renderSocialChart(); renderViewsChart();
   renderSealed(); renderSealedResumo(); renderColTabs();
   const view = currentView();
   if (view === 'colecao') { renderCollection(); renderLists(); }

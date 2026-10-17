@@ -438,6 +438,21 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   círculo de 80%). Sem o "maskable", o Android encolhe o ícone dentro de um círculo branco. Os dois saem do
   `scripts/make_brand.py`.
 
+### Estatísticas (por tipo, 16/10/2026)
+- **O título leva o seletor** `Coleção | Selados | Aberturas | Redes` (`Estatísticas` + `.seg`, como os tipos em Pipelines),
+  e cada tipo mostra só o que é dele: **Coleção** (os números da coleção e o valor por data), **Selados** (o painel dos
+  selados), **Aberturas** (investido, resultado, aberturas com valor pago, gasto vs valor e valor médio do booster) e
+  **Redes** (visualizações por dia de publicação e por data). Cada bloco leva `data-stat="tipo"` e o JS esconde os dos
+  outros (`renderStatTabs`); os gráficos desenham quando o bloco aparece (o `ResizeObserver` de cada um). A escolha fica
+  lembrada (`stattab`) e vai no endereço, `?tipo=`, só quando não é Coleção.
+- **Um card de explicação por tipo** (`tipCard('estat-…')`, em `#stats-tip`): o que a aba mostra e o que entra na conta
+  (as aberturas só com valor pago; o TikTok à mão).
+- **A barra de atualizar é uma só** (`.toolbar.addbar.updatebar`, depois do card): o texto da última atualização à
+  esquerda (preços e cotação, ou a hora da leitura das redes), o status da tarefa e o limite do plano, e o botão no lado
+  final, `.btn.ghost` de 36 px, sempre no mesmo lugar. Nos três primeiros tipos o botão é "↻ Atualizar preços"; em Redes,
+  "↻ Atualizar números" (e a barra some sem rede conectada nem vídeo postado). Antes eram dois botões pequenos, um no topo
+  e outro dentro do card das redes.
+
 ### Gráficos
 - Os de linha usam `timeChart()`. A série principal ganha uma área em degradê (`areaUnder()`, com id fixo por
   gráfico e série), linha de 2,5 px, pontos do caminho discretos e o de hoje maior, e a grade pontilhada.

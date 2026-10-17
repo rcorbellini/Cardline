@@ -211,7 +211,12 @@ booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
 ![Aba Estatísticas: valor da coleção, cartas, únicas, foils, investido em boosters e resultado, com o gráfico de gasto vs valor das cartas](docs/pagina-resumo.jpg)
 
-O valor da coleção (somando tudo, com o detalhe de quanto vem de aberturas, de cadastros e de cartas avulsas),
+A aba tem quatro tipos, num seletor ao lado do título: **Coleção**, **Selados**, **Aberturas** e **Redes**, cada
+um com um card que explica o que ele mostra e a mesma barra de atualizar (**↻ Atualizar preços** nos três primeiros,
+**↻ Atualizar números** em Redes). O tipo escolhido fica lembrado e vai no endereço (`#/estatisticas?tipo=redes`).
+
+Na Coleção, o valor (somando tudo, com o detalhe de quanto vem de aberturas, de cadastros e de cartas avulsas);
+nas Aberturas,
 o total investido em boosters e o resultado das aberturas. O gráfico **Gasto vs valor das cartas** acumula,
 abertura por abertura, quanto foi pago e quanto as cartas valiam na abertura e valem hoje. Ele tem tooltip
 (também pelo teclado, com as setas) e uma tabela com os mesmos números em "Ver tabela".
