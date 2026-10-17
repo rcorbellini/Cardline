@@ -145,6 +145,10 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   "Adicionar múltiplos" seguem o pedido do dono (a Apple tiraria os artigos, mas aqui não há nenhum).
 
 ### Seletores, abas e o menu de baixo
+- **A Coleção tem o título ao lado do seletor** (`Coleção` + `Cartas | Selados | Listas`, 16/10/2026), como "Pipelines" com os
+  tipos: um `.toolbar` com o `<h2>` e o `.seg`. Na tela larga ficam na mesma linha; quando não cabe (as contagens
+  "Cartas (310)" no celular de 320 px), o seletor desce para a linha de baixo, com os botões de uma linha só (`.toolbar .seg`
+  não quebra o texto dos botões e rola de lado se precisar). Isso resolveu as abas que quebravam em duas linhas com dados reais.
 - A opção marcada é uma lente só (`.glider`, do `glide()`), que escorre de uma opção para a outra em 850 ms. Um
   grupo novo com `aria-pressed` ou `aria-current` já ganha o efeito.
 - O `glide()` guarda a posição pelo nome do grupo (o `aria-label` e o id mais perto), então um seletor redesenhado
@@ -223,8 +227,6 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   de booster, cadastro de coleção ou à mão). O segundo, "Como cadastrar", tem três caminhos: "Adicionar único" (à mão), a
   pipeline de cadastro de coleção (várias de uma vez) e a pipeline de abertura (as cartas de um booster aberto, com o
   vídeo dos preços). No perfil de outra pessoa, um card só ("As cartas de Lorcana de @fulano.") e sem o botão.
-- Defeito conhecido, de antes (16/10/2026): com volume real e 320 px, as abas "Cartas (310) | Selados (38) | Listas (4)"
-  quebram em duas linhas.
 - Com os dois cards abertos, a barra de filtros desce bastante no celular. Os ✕ resolvem (cada aba lembra o que foi
   fechado na sessão); se virar problema, o segundo card pode perder a linha da abertura.
 

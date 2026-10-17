@@ -805,6 +805,7 @@ a.netbadge:hover { background: var(--panel-2); }
 
 /* Selados */
 .coltabs { margin: 14px 0 0; }
+.toolbar .coltabs { margin: 0; }  /* Cartas | Selados | Listas ao lado do título, como os tipos em Pipelines */
 .subtabs { margin: 18px 0 4px; }
 .sealedpick { display: flex; align-items: center; gap: 12px; min-height: 72px; }
 .sealedpick img { width: 72px; height: 72px; object-fit: contain; flex: none; }
