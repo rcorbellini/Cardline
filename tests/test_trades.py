@@ -303,3 +303,58 @@ def test_the_admin_hears_about_a_failed_pipeline_of_someone_else_and_about_new_a
     assert text.startswith("Nova conta: ") and f"@{auth.get_user(con, third.id).handle}" in text and "@teste.dev" not in text
     notify.new_account(con, boss.id, boss.id)  # o administrador não avisa a si mesmo
     assert notify.of(con, boss.id)[0]["text"] == text
+
+
+def test_people_search_only_finds_open_or_shared_profiles_and_never_shows_emails(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        found = client.get("/api/people?q=do").json()  # o endereço do dono começa por "do" e o perfil dele é público
+        assert [(p["handle"], p["name"], p["cards"], p["sealed"]) for p in found] == [("dono", "Dono Silva", 2, 0)]
+        assert "teste.dev" not in client.get("/api/people?q=do").text  # o e-mail nunca sai
+        assert client.get("/api/people?q=d").json() == []  # uma letra só lista as contas abertas uma a uma
+        assert client.get("/api/people?q=%25%25").json() == []  # o % não vira curinga
+        assert client.get("/api/people?q=am").json() == []  # a própria conta não aparece
+        assert client.get("/api/people?q=ou").json() == []  # a terceira conta é privada e não compartilhou
+        auth.share(con, third.id, friend.email)  # agora ela compartilhou com a amiga
+        assert [p["handle"] for p in client.get("/api/people?q=@ou").json()] == ["outra"]  # com ou sem o @
+        anonymous = TestClient(create_app(settings))
+        assert anonymous.get("/api/people?q=do").status_code == 401
+
+
+def test_a_negotiation_can_start_empty_from_the_handle_and_cards_join_it_later(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        as_(friend)
+        opened = client.post("/api/trades", json={"handle": "@Dono"})
+        assert opened.status_code == 201 and opened.json()["created"] is True
+        trade = opened.json()["trade"]
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert detail["items"] == [] and detail["other"]["handle"] == "dono" and detail["status"] == "open"
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": detail["version"]}).status_code == 400  # sem cartas
+
+        again = client.post("/api/trades", json={"handle": "dono"}).json()  # uma por par: devolve a que está aberta
+        assert again == {"trade": trade, "created": False}
+        as_(boss)
+        assert client.post("/api/trades", json={"handle": "amiga"}).json() == {"trade": trade, "created": False}  # do outro lado também
+        assert [n["text"] for n in client.get("/api/notifications").json()["items"]] == ["@amiga abriu uma negociação com você."]
+
+        as_(friend)  # as cartas caem na mesma negociação (a amiga tem o perfil privado: confirma compartilhar)
+        asked = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "share": True})
+        assert asked.status_code == 201 and asked.json()["trade"] == trade
+        assert len(client.get(f"/api/trades/{trade}").json()["items"]) == 1
+
+
+def test_a_negotiation_does_not_start_with_yourself_a_missing_or_a_private_profile(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        answers = [client.post("/api/trades", json={"handle": h}) for h in ("amiga", "ninguem", "outra", "", "@")]
+        assert [a.status_code for a in answers] == [404] * 5
+        assert len({a.json()["detail"] for a in answers}) == 1  # a mesma resposta: não revela se a conta privada existe
+        assert client.get("/api/trades").json() == []
+        auth.share(con, third.id, friend.email)  # compartilhada, ela passa a valer
+        assert client.post("/api/trades", json={"handle": "outra"}).status_code == 201

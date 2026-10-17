@@ -324,6 +324,10 @@ class TradeItemBody(BaseModel):
     share: bool = False         # confirmou compartilhar a sua conta com o outro (perfil privado)
 
 
+class TradeOpenBody(BaseModel):
+    handle: str  # o @ da pessoa, sem as cartas
+
+
 class TradeItemPatch(BaseModel):
     refused: bool
 
@@ -1087,6 +1091,21 @@ def create_app(settings: Settings) -> FastAPI:
     def trade_list():
         c = con()
         return [trade_json(c, t) for t in trades.of(c, me())]
+
+    @app.get("/api/people")
+    def people(q: str = ""):
+        """A busca de @ da nova negociação (só perfis abertos ou compartilhados com você)."""
+        return auth.search_people(con(), viewer().user, q)
+
+    @app.post("/api/trades", status_code=201)
+    def trade_open(body: TradeOpenBody):
+        """Abre uma negociação sem cartas com o @ (ou devolve a que já está aberta entre os dois)."""
+        try:
+            trade_id, created = trades.open_with(con(), me(), body.handle)
+        except LookupError as e:
+            raise trade_error(e) from e
+        push_job.wake()  # o aviso da outra pessoa vai para o celular dela
+        return {"trade": trade_id, "created": created}
 
     @app.get("/api/trades/{trade_id}")
     def trade_detail(trade_id: int):

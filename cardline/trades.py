@@ -154,6 +154,29 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
     return trade_id, item_id
 
 
+def open_with(con: sqlite3.Connection, user_id: int, handle: str) -> tuple[int, bool]:
+    """Abre uma negociação sem cartas com a pessoa do endereço `handle`, ou devolve a que já está aberta entre os dois
+    (uma por par). Só vale com quem você vê (perfil público ou compartilhado) ou com quem já negocia com você: para
+    qualquer outro endereço a resposta é a mesma ("não achei"), para não revelar uma conta privada. As cartas entram
+    depois, e é aí que, com o perfil privado, a página pede para compartilhar a sua conta. Devolve (negociação, nova)."""
+    user = auth.get_user(con, user_id)
+    partner = auth.by_handle(con, handle) if handle.strip().lstrip("@") else None
+    if user is None or partner is None or partner.id == user_id:
+        raise LookupError("Não achei esse perfil. Só dá para negociar com perfis abertos ou compartilhados com você.")
+    with con:
+        con.execute("BEGIN IMMEDIATE")
+        trade = between(con, user_id, partner.id)
+        if trade is not None:
+            return trade["id"], False
+        if not auth.can_view(con, user, partner.id):
+            raise LookupError("Não achei esse perfil. Só dá para negociar com perfis abertos ou compartilhados com você.")
+        now = db.now()
+        trade_id = con.execute("INSERT INTO trades(user_a, user_b, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                               (user_id, partner.id, now, now)).lastrowid
+        _tell(con, trade_id, user_id, partner.id, "abriu uma negociação com você.")
+    return trade_id, True
+
+
 def _item(con: sqlite3.Connection, trade_id: int, item_id: int) -> sqlite3.Row:
     item = con.execute("SELECT * FROM trade_items WHERE id = ? AND trade_id = ?", (item_id, trade_id)).fetchone()
     if item is None:

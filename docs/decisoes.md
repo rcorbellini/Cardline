@@ -113,6 +113,13 @@ problema jurídico.
 - **Nenhum e-mail aparece em página, perfil ou commit.** O endereço do perfil sai do primeiro nome.
 - **Perfil:** `cardline.com.br/@nome`, privado por padrão. Ele pode ser público (qualquer um com o link vê) ou
   compartilhado com e-mails. Quem visita nunca recebe o log das pipelines nem o vídeo enviado.
+- **Nova negociação pelo @** (pedido do dono, 16/10/2026): o botão "+ Nova negociação" abre um diálogo que busca a
+  pessoa pelo endereço, com foto, nome e quanto ela tem, e abre uma negociação sem cartas. A busca é a primeira coisa
+  que torna os perfis públicos **achados sem o link**, então ficou estreita (recomendação minha, não confirmada pelo
+  dono): só quem está com a conta aberta, só o começo do endereço, a partir de duas letras, no máximo seis resultados, e
+  só perfis públicos ou compartilhados com quem busca (o e-mail nunca sai). Um perfil privado que não compartilhou
+  responde "não achei", igual a um endereço que não existe. A outra pessoa recebe um aviso no sino e pode encerrar a
+  negociação a qualquer momento. A política de privacidade diz isso. Para fechar a busca, é só tirar o `/api/people`.
 - **Quem entrou fica no próprio endereço** (pedido do dono, 12/10/2026). A raiz leva para `/@nome#…`; sem entrar,
   é a página de entrada.
 - **Excluir a conta:** no menu da foto, confirmando com o `@nome`, e acontece na hora.

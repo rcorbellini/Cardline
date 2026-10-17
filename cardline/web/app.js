@@ -42,7 +42,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/admin-rerun|auth\/|shares\/|trades|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/admin-rerun|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -4877,6 +4877,7 @@ function tradeState(t) {  // de quem é a vez, ou como terminou
   const who = `@${esc(t.other.handle)}`;
   if (t.status === 'done') return `Troca feita em ${dt(t.closed_at)}: as cartas já estão na coleção de cada um.`;
   if (t.status === 'refused') return `Encerrada por ${t.closed_by_me ? 'você' : who} em ${dt(t.closed_at)}, sem troca.`;
+  if (t.status === 'open' && !t.cover.length) return 'Ainda sem cartas: use + Pedir e + Oferecer para pôr o que cada um quer trocar.';
   if (t.waiting === 'me') return t.agreed.other ? `${who} já aceitou: falta o seu aceite.` : 'Esperando o seu aceite.';
   return `Você aceitou. Esperando ${who} aceitar.`;
 }
@@ -4895,6 +4896,7 @@ function tradeLine(t) {  // a situação numa linha curta (o detalhe tem a frase
   const who = `@${esc(t.other.handle)}`;
   if (t.status === 'done') return 'Troca feita';
   if (t.status === 'refused') return `Encerrada por ${t.closed_by_me ? 'você' : who}, sem troca`;
+  if (t.status === 'open' && !t.cover.length) return 'Sem cartas ainda';
   if (t.waiting === 'me') return t.agreed.other ? `${who} já aceitou: falta o seu aceite` : 'Falta o seu aceite';
   return `Você aceitou: esperando ${who}`;
 }
@@ -4919,19 +4921,83 @@ function renderTrades() {
   const list = S.trades;
   // os cards de explicação da tela (docs/design.md, "Card de explicação"): o que ela guarda e como começar uma negociação
   const tips = tipGroup(
-    tipCard('negociacoes', 'Como funciona', 'Aqui ficam as trocas entre você e outros colecionadores.', 'A troca só sai quando os dois aceitam.'),
+    tipCard('negociacoes', 'Como funciona', 'Aqui ficam as trocas entre você e outros colecionadores.',
+      'Quando ambos aceitam a troca, ela se encerra e as cartas passam a fazer parte das coleções dos novos donos.'),
     tipCard('negociacoes-como', 'Como começar',
-      'Abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em “Tenho interesse” numa carta, para começar uma negociação.',
-      'As cartas que um pede ao outro caem na mesma negociação.'));
+      'Use <a href="#" data-trade-new>Nova&nbsp;negociação</a>, no botão logo abaixo, para abrir uma negociação pelo @ da pessoa, ainda sem cartas.',
+      'Ou abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em “Tenho interesse” numa carta: as cartas que um pede ao outro caem na mesma negociação.'));
+  const bar = '<div class="toolbar addbar"><button class="btn ghost" id="trade-new">+ Nova negociação</button></div>';
   // grupos pela situação, como as caixas do Mail: o que pede você primeiro, depois o que espera a outra pessoa
   const groups = [['Sua vez', list.filter(t => t.status === 'open' && t.waiting === 'me')],
     ['Esperando', list.filter(t => t.status === 'open' && t.waiting !== 'me')],
     ['Encerradas', list.filter(t => t.status !== 'open')]].filter(([, xs]) => xs.length);
-  patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>${tips}
+  patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>${tips}${bar}
     ${list.length ? `<div class="listgroups">${groups.map(([title, xs]) => `<section class="panel tradegroup"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${xs.length}</span></div>
         <ul class="slist runlist">${xs.map(tradeRow).join('')}</ul></section>`).join('')}</div>`
       : '<p class="empty">Nenhuma negociação ainda.</p>'}`);
 }
+// a busca de @ da nova negociação: sugestões enquanto digita (a partir de duas letras), cada uma com a foto, o nome, o
+// endereço e quanto a pessoa tem; cada resultado chama onPick(pessoa). Só vêm perfis abertos ou compartilhados com você
+function personSearch(box, onPick) {
+  box.innerHTML = `<input type="search" class="personq" placeholder="@ da pessoa (ex.: @ana)" aria-label="Buscar pelo @" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <ul class="pickcards pickpeople" aria-live="polite"></ul>`;
+  const input = box.querySelector('input'), list = box.querySelector('ul');
+  let found = [], seq = 0, wait = null;
+  const search = async () => {
+    const q = input.value.trim().replace(/^@/, ''), mine = ++seq;
+    if (q.length < 2) { found = []; list.innerHTML = ''; return; }
+    try { found = await api(`/api/people?q=${encodeURIComponent(q)}`); } catch (e) { list.innerHTML = `<li class="muted">${esc(e.message)}</li>`; return; }
+    if (mine !== seq) return;  // chegou a resposta de uma busca mais antiga
+    list.innerHTML = found.length ? found.map((p, i) => `<li><button type="button" data-pick="${i}">${avatar(p, 'row')}
+      <span class="pickinfo"><b>${esc(p.name || '@' + p.handle)}</b><span class="muted small">@${esc(p.handle)} · ${nint(p.cards)} ${p.cards === 1 ? 'carta' : 'cartas'} · ${nint(p.sealed)} ${p.sealed === 1 ? 'selado' : 'selados'}</span></span></button></li>`).join('')
+      : '<li class="muted">Ninguém encontrado. Só aparecem perfis abertos ou compartilhados com você.</li>';
+  };
+  input.oninput = () => { clearTimeout(wait); wait = setTimeout(search, 250); };
+  input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(wait); search().then(() => { if (found.length) onPick(found[0]); }); } };
+  list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) onPick(found[+b.dataset.pick]); };
+  input.focus();
+}
+// o diálogo "Nova negociação": escolhe a pessoa pelo @ e abre a negociação, ainda sem cartas
+function tradeNew() {
+  $('#dlgbody').innerHTML = `<form class="editcard" id="trade-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Nova negociação</h2>
+      <div id="trade-search"></div>
+      <div id="trade-chosen" class="pickedperson" hidden></div>
+      <p class="muted small" id="trade-note">Digite o @ da pessoa. Só aparecem perfis abertos ou compartilhados com você. A negociação começa sem cartas: depois, cada um pede e oferece o que quiser.</p>
+      <p class="error" id="trade-open-error" hidden></p>
+      <div class="actions"><button class="btn" id="trade-open" disabled>Abrir negociação</button></div>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  let chosen = null;
+  const pick = p => {
+    chosen = p;
+    $('#trade-search').hidden = $('#trade-note').hidden = true;
+    $('#trade-chosen').hidden = false;
+    $('#trade-chosen').innerHTML = `${avatar(p, 'row')}<span class="pickinfo"><b>${esc(p.name || '@' + p.handle)}</b><span class="muted small">@${esc(p.handle)}</span></span>
+      <button class="linkbtn" type="button" id="trade-other">Escolher outra</button>`;
+    $('#trade-open').disabled = false;
+    $('#trade-other').onclick = () => {
+      chosen = null; $('#trade-open').disabled = true; $('#trade-open-error').hidden = true;
+      $('#trade-search').hidden = $('#trade-note').hidden = false; $('#trade-chosen').hidden = true; $('#trade-search input').focus();
+    };
+  };
+  personSearch($('#trade-search'), pick);
+  $('#trade-form').onsubmit = async ev => {
+    ev.preventDefault();
+    if (!chosen) return;
+    $('#trade-open').disabled = true;
+    try {
+      const r = await api('/api/trades', json({ handle: chosen.handle }));
+      $('#dlg').close();
+      location.hash = `#/negociacoes/${r.trade}`;
+    } catch (e) { $('#trade-open-error').textContent = e.message; $('#trade-open-error').hidden = false; $('#trade-open').disabled = false; }
+  };
+}
+$('#view-trades').addEventListener('click', ev => {  // o botão e o link do card abrem o mesmo diálogo
+  if (ev.target.closest('#trade-new, [data-trade-new]')) { ev.preventDefault(); tradeNew(); }
+});
 function tradeItem(t, i) {
   const c = i.card && t.card_info[i.card], mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;
   const origin = i.added_by === i.owner ? (mine ? 'oferta sua' : `oferta de ${who}`) : (mine ? `interesse de ${who}` : 'interesse seu');

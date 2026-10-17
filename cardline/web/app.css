@@ -1148,6 +1148,11 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .cardq { width: 100%; min-width: 0; }
 .pickcards { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-height: min(46vh, 420px); overflow-y: auto; }
 .pickcards li.muted { font-size: 13px; padding: 8px 2px; }
+.pickpeople button { grid-template-columns: 44px minmax(0, 1fr); }
+.pickpeople .avatar.row, .pickedperson .avatar.row { flex: none; }  /* a foto de quem se busca pelo @, no lugar da carta */
+.pickedperson { display: flex; align-items: center; gap: 12px; }
+.pickedperson[hidden] { display: none; }
+.pickedperson .pickinfo { flex: 1; }
 .pickcards button {
   display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; text-align: left;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); padding: 6px 8px;

@@ -487,6 +487,24 @@ def can_view(con, user: User, owner_id: int) -> bool:
         "SELECT 1 FROM shares WHERE owner_id = ? AND email = ?", (owner_id, user.email)).fetchone() is not None
 
 
+def search_people(con, user: User, q: str, limit: int = 6) -> list[dict]:
+    """A busca de @ da nova negociação: quem tem o endereço começando por `q` e que você pode ver (perfil público ou
+    compartilhado com você), sem você. Mínimo de duas letras e só o começo do endereço, para a busca não listar as
+    contas abertas uma a uma. Devolve o endereço, o nome, a foto e quanto a pessoa tem; nunca o e-mail."""
+    q = q.strip().lstrip("@").lower()
+    if len(q) < 2:
+        return []
+    like = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    rows = con.execute(
+        "SELECT * FROM users WHERE id != ? AND handle IS NOT NULL AND handle LIKE ? ESCAPE '\\'"
+        " AND (public = 1 OR EXISTS (SELECT 1 FROM shares s WHERE s.owner_id = users.id AND s.email = ?))"
+        " ORDER BY handle LIMIT ?", (user.id, like, user.email, limit)).fetchall()
+    return [{"id": r["id"], "handle": r["handle"], "name": r["name"], "picture": r["picture"],
+             "cards": con.execute("SELECT COUNT(*) FROM collection WHERE user_id = ?", (r["id"],)).fetchone()[0],
+             "sealed": con.execute("SELECT COALESCE(SUM(qty - opened), 0) FROM sealed WHERE user_id = ?",
+                                   (r["id"],)).fetchone()[0]} for r in rows]
+
+
 def can_see(con, settings: Settings, user: User, owner_id: int) -> bool:
     """O `can_view` da página e dos arquivos: o administrador também vê qualquer conta (só ver), para cuidar do
     serviço. A negociação continua no `can_view`, porque lá ver a coleção pede o consentimento do dono."""

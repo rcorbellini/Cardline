@@ -200,6 +200,11 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   colecionadores e que a troca só sai quando os dois aceitam; o segundo diz como começar (abrir o perfil de outro
   colecionador e tocar em "Tenho interesse" numa carta). Os títulos não repetem o "Negociações" do cabeçalho da tela.
   Eles substituem o parágrafo solto de cima e o texto da tela vazia, que agora só diz "Nenhuma negociação ainda."
+- **"+ Nova negociação"** (`.btn.ghost`, 36 px, na barra do lado final depois dos cards) abre o diálogo da busca pelo @
+  ("Busca de pessoas", abaixo); o primeiro card diz que, quando ambos aceitam, a troca se encerra e as cartas passam a
+  fazer parte das coleções dos novos donos, e o segundo cita o botão e o caminho pelo perfil ("Tenho interesse"). A
+  negociação aberta sem cartas aparece na lista como "Sem cartas ainda", e o detalhe mostra "Nada ainda." com o
+  "+ Pedir" e o "+ Oferecer".
 - **Como as conversas do iPhone:** a foto da pessoa à esquerda (`.avatar.row`, 44 px), o nome, o endereço com a data,
   o que você recebe e entrega e a situação numa frase curta (`tradeLine`). O detalhe guarda a frase inteira.
 - **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Selado entra com a
@@ -315,6 +320,20 @@ de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísti
   16/10/2026). O ✕ é um glifo plano de 22 px com a área de toque de 44 pt, sem lente (nada de vidro sobre vidro).
 - **Ação citada no texto vira link:** se o texto fala de uma opção da tela ("Adicionar único, no botão logo abaixo"), o
   nome dela é um link que faz o mesmo (`data-sealed-add` abre o diálogo de adicionar).
+
+### Busca de pessoas pelo @ (`personSearch`, 16/10/2026)
+O diálogo "Nova negociação" procura a pessoa enquanto você digita: uma caixa de busca com as sugestões embaixo, como a
+busca de carta do "Adicionar carta" (`.pickcards`).
+- **Cada sugestão** é uma linha: a foto (`.avatar.row`, 44 px; a inicial, sem foto), o nome em negrito e, embaixo, em
+  cinza, "@endereço · N cartas · N selados". Escolher uma troca a busca pela pessoa escolhida, com "Escolher outra", e
+  liga o principal "Abrir negociação", que já aparece desabilitado desde o começo. O Enter escolhe a primeira sugestão.
+- **Quando busca:** a partir de duas letras (o @ não conta), 250 ms depois da última tecla; respostas atrasadas são
+  descartadas. Sem resultado: "Ninguém encontrado. Só aparecem perfis abertos ou compartilhados com você."
+- **Apple (HIG, Searching):** "offer predictive search suggestions while they're typing, you can help people search
+  faster and type less". A mesma página manda pensar na privacidade antes de mostrar histórico; por isso a busca não
+  guarda nem mostra as pessoas que você já procurou.
+- **Privacidade:** a busca só acha perfil público ou compartilhado com quem busca, só pelo começo do endereço e a
+  partir de duas letras, até seis por vez (veja `docs/decisoes.md`, "Nova negociação pelo @").
 
 ### O botão de informação ("i" + popover)
 - **Para que serve:** a explicação curta que hoje ficaria numa nota `.kvnote` embaixo do grupo, e que a pessoa só lê
@@ -520,6 +539,9 @@ mesmo em todos os gráficos:
   [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) (área de toque de 44×44 pt; o
   espaço em volta separa o botão do resto; rótulo que começa com verbo; estado de toque sempre). Texto lido do JSON
   da página em 16/10/2026.
+- Apple, HIG: [Searching](https://developer.apple.com/design/human-interface-guidelines/searching) (sugestões enquanto
+  se digita ajudam a buscar mais rápido e a digitar menos; cuidado com a privacidade do histórico de busca). Lido do
+  JSON da página em 16/10/2026.
 - Apple, HIG: [Pull-down buttons](https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons)
   (o botão de menu para comandos ligados ao seu propósito, como um "Add" com os tipos do que adicionar; no mínimo três
   itens, e para um ou dois use botões; não esconda as ações principais; título do menu só se acrescentar) e

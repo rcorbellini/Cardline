@@ -708,6 +708,8 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/cards/{id}/prices?foil=true` | o preço de mercado da carta em cada dia de coleta de preços, com o de hoje no fim (o gráfico do detalhe da carta) |
 | GET / POST | `/api/push`, `/api/push/remove`, `/api/push/test` | a chave pública VAPID e quantos aparelhos recebem os avisos; POST com a `PushSubscription` do navegador ativa este aparelho; `remove` desativa; `test` manda um aviso de teste |
 | GET / POST | `/api/notifications`, `/api/notifications/read` | os avisos de quem entrou (`unread` e `items`, do mais novo); POST marca todos como lidos |
+| GET | `/api/people?q=ana` | a busca de @ da nova negociação: quem tem o endereço começando por `q` (duas letras ou mais, até seis) e é público ou compartilhado com você: `handle`, `name`, `picture`, `cards`, `sealed` (nunca o e-mail) |
+| POST | `/api/trades` | `{"handle": "ana"}`: abre uma negociação sem cartas com essa pessoa, ou devolve a que já está aberta (`{"trade": 7, "created": true}`); 404 para quem não existe ou não está aberto para você |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
 | POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do selado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
