@@ -195,6 +195,11 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   ali pede outra solução; não deixe o seletor rolar de lado.
 
 ### Lista de negociações
+- **A tela abre com dois cards de explicação** (`tipCard('negociacoes', …)` "Como funciona" e `tipCard('negociacoes-como', …)`
+  "Como começar", agrupados, logo depois do título): o primeiro diz que ali ficam as trocas entre você e outros
+  colecionadores e que a troca só sai quando os dois aceitam; o segundo diz como começar (abrir o perfil de outro
+  colecionador e tocar em "Tenho interesse" numa carta). Os títulos não repetem o "Negociações" do cabeçalho da tela.
+  Eles substituem o parágrafo solto de cima e o texto da tela vazia, que agora só diz "Nenhuma negociação ainda."
 - **Como as conversas do iPhone:** a foto da pessoa à esquerda (`.avatar.row`, 44 px), o nome, o endereço com a data,
   o que você recebe e entrega e a situação numa frase curta (`tradeLine`). O detalhe guarda a frase inteira.
 - **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Selado entra com a

@@ -4917,17 +4917,20 @@ function tradeRow(t) {
 }
 function renderTrades() {
   const list = S.trades;
-  const how = `Para negociar, abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em <b>Tenho interesse</b>
-    numa carta. As cartas que um pede ao outro caem na mesma negociação, e a troca só sai quando os dois aceitam.`;
+  // os cards de explicação da tela (docs/design.md, "Card de explicação"): o que ela guarda e como começar uma negociação
+  const tips = tipGroup(
+    tipCard('negociacoes', 'Como funciona', 'Aqui ficam as trocas entre você e outros colecionadores.', 'A troca só sai quando os dois aceitam.'),
+    tipCard('negociacoes-como', 'Como começar',
+      'Abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em “Tenho interesse” numa carta, para começar uma negociação.',
+      'As cartas que um pede ao outro caem na mesma negociação.'));
   // grupos pela situação, como as caixas do Mail: o que pede você primeiro, depois o que espera a outra pessoa
   const groups = [['Sua vez', list.filter(t => t.status === 'open' && t.waiting === 'me')],
     ['Esperando', list.filter(t => t.status === 'open' && t.waiting !== 'me')],
     ['Encerradas', list.filter(t => t.status !== 'open')]].filter(([, xs]) => xs.length);
-  patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>
-    ${list.length ? `<p class="muted tradeintro">Abra o perfil de outro colecionador e toque em <b>Tenho interesse</b> numa carta.</p>
-      <div class="listgroups">${groups.map(([title, xs]) => `<section class="panel tradegroup"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${xs.length}</span></div>
+  patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>${tips}
+    ${list.length ? `<div class="listgroups">${groups.map(([title, xs]) => `<section class="panel tradegroup"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${xs.length}</span></div>
         <ul class="slist runlist">${xs.map(tradeRow).join('')}</ul></section>`).join('')}</div>`
-      : `<p class="empty">Nenhuma negociação ainda.<br><span class="small">${how}</span></p>`}`);
+      : '<p class="empty">Nenhuma negociação ainda.</p>'}`);
 }
 function tradeItem(t, i) {
   const c = i.card && t.card_info[i.card], mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;

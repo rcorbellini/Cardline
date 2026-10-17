@@ -960,6 +960,7 @@ a.netbadge:hover { background: var(--panel-2); }
   transition: opacity .2s ease, transform .2s ease;
 }
 .tipgroup .tipcard { margin: 0; }
+.tipgroup + .listgroups { margin-top: 14px; }  /* as negociações vêm logo depois dos cards de explicação */
 .tipcard.out { opacity: 0; transform: scale(.97); }
 .tipcard .tipicon { display: grid; width: 22px; height: 22px; color: var(--muted); }
 .tipcard .tipicon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
@@ -1160,7 +1161,6 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .swapcard[open] summary { margin-bottom: 8px; }
 
 /* negociação entre duas contas */
-.tradeintro { margin: 0 0 12px; font-size: 14px; }
 /* a lista: como as conversas do iPhone (a foto da pessoa, o nome, a situação) e, à direita, os itens em leque */
 .runrow.traderow { grid-template-columns: 44px minmax(0, 1fr) 64px; }
 .avatar.row { width: 44px; height: 44px; font-size: 18px; }
