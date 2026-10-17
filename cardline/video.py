@@ -111,6 +111,28 @@ def read_frames(
         proc.wait()
 
 
+def read_keyframes(info: VideoInfo, short_side: int, limit: int = 120) -> list[np.ndarray] | None:
+    """Os quadros-chave do vídeo (em geral 1 por segundo), em RGB e já em SDR. Decodificar só eles é muito mais rápido
+    que ler o vídeo inteiro (4K HDR: 2 s contra 13 s). Devolve None se passar de `limit` (um vídeo longo: use `read_frames`)."""
+    size = info.scaled(short_side)
+    cmd = [ffmpeg_exe(), "-v", "error", "-skip_frame", "nokey", "-i", str(info.path), "-an", "-vf", _filter(info, size, None),
+           "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"]
+    w, h = size
+    nbytes = w * h * 3
+    frames: list[np.ndarray] = []
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    try:
+        while len(buf := proc.stdout.read(nbytes)) == nbytes:
+            frames.append(np.frombuffer(buf, np.uint8).reshape(h, w, 3))
+            if len(frames) > limit:
+                return None
+    finally:
+        proc.stdout.close()
+        proc.kill()
+        proc.wait()
+    return frames
+
+
 def read_frame_at(info: VideoInfo, t: float, short_side: int) -> np.ndarray:
     return next(read_frames(info, short_side, start=max(0.0, t), duration=1.0))
 

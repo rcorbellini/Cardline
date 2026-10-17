@@ -9,6 +9,18 @@ pack_size = 12
 
 # Frames por segundo analisados no scan (mais = instante de cada carta mais preciso, scan mais lento).
 analysis_fps = 10.0
+# Reconhecimento mais rápido. Cada chave volta ao comportamento antigo com `false` (ou "flann"), sem reiniciar nada:
+# cada pipeline lê esta configuração quando começa (para mudar só neste PC, ponha a chave em data/config.toml).
+# Busca das cartas na detecção dos sets: "flann" (em lotes, o jeito antigo) ou "hnsw" (um índice só, ~5x mais rápido em
+# Magic). O HNSW só entra para o jogo que tem o índice construído e em dia (`cardline hnsw --game magic`; o
+# `cardline sync` refaz o que ficou velho); sem ele, é o FLANN. Pokémon fica sem índice HNSW de propósito: ainda perde sets.
+matcher_engine = "hnsw"
+# Detecção do set de um booster só com os quadros-chave do vídeo (em geral 1 por segundo): lê o 4K em ~2 s em vez de ~13 s.
+detect_keyframes = true
+# A busca dos sets de uma foto, um por um (~2,7 s cada, 5 min com 116 sets), em vários processos: o mesmo resultado, ~5x mais rápido.
+parallel_photo_sets = true
+# Precisão da busca HNSW (maior acha mais cartas fracas e demora mais).
+# hnsw_ef = 64
 
 # Lado menor do vídeo com overlay: 1080 → 1080x1920 em retrato; 2160 → 4K.
 output_short_side = 1080

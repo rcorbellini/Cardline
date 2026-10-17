@@ -1,0 +1,70 @@
+import cv2
+import numpy as np
+import pytest
+from PIL import Image
+
+pytest.importorskip("faiss")
+
+from cardline import ann, scan  # noqa: E402
+from cardline.config import Settings  # noqa: E402
+from cardline.index import build_set_index, image_path, index_path  # noqa: E402
+from cardline.video import VideoInfo  # noqa: E402
+
+
+@pytest.fixture
+def world(tmp_path):
+    """Três sets de Lorcana com uma carta de textura aleatória cada (o Lorcana basta para o teste)."""
+    settings = Settings(root=tmp_path, matcher_engine="hnsw")
+    rng = np.random.default_rng(7)
+    arts = {}
+    for code in ("1", "2", "3"):
+        path = image_path(settings, code, f"{code}-a")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        arts[code] = cv2.GaussianBlur(rng.integers(0, 256, (700, 500, 3), dtype=np.uint8), (0, 0), 2)
+        Image.fromarray(arts[code]).save(path, "PNG")
+        build_set_index(settings, code, [f"{code}-a"])
+    return settings, arts
+
+
+def test_the_hnsw_index_gives_the_same_sets_as_the_batches(world, monkeypatch):
+    settings, arts = world
+    monkeypatch.setattr(scan, "read_frames", lambda info, side, fps=None: iter([arts["2"]] * 6))
+    info = VideoInfo(settings.root / "v.mp4", 500, 700, 3.0, 2.0, None, None, False)
+    progress = lambda frac, msg: None  # noqa: E731
+    loads = []
+    real_load = scan.load_index
+    monkeypatch.setattr(scan, "load_index", lambda s, codes, **kw: loads.append(codes) or real_load(s, codes, **kw))
+    flann = scan.detect_sets(Settings(root=settings.root), info, progress, game="lorcana")
+    assert flann == ["2"] and loads  # sem o índice HNSW, os lotes de sempre
+    loads.clear()
+    assert ann.open_engine(settings, "lorcana", ["1", "2", "3"]) is None  # ainda não foi construído
+    assert scan.detect_sets(settings, info, progress, game="lorcana") == ["2"] and loads  # cai nos lotes
+    path = ann.build(settings, "lorcana", log=lambda *_: None)
+    assert path.exists() and ann.paths(settings, "lorcana")[1].exists()
+    loads.clear()
+    assert scan.detect_sets(settings, info, progress, game="lorcana") == ["2"]  # e agora pelo HNSW
+    assert loads == []  # nenhum lote carregado
+    assert scan.detect_sets(settings, info, progress, game="lorcana", every=True) == ["2"]  # o cadastro também
+
+
+def test_a_set_that_changed_makes_the_hnsw_index_stale_and_the_batches_take_over(world):
+    settings, arts = world
+    ann.build(settings, "lorcana", log=lambda *_: None)
+    assert ann.open_engine(settings, "lorcana", ["1", "2", "3"]) is not None and ann.is_fresh(settings, "lorcana")
+    assert not ann.is_fresh(settings, "magic")  # sem índice construído
+    build_set_index(settings, "3", ["3-a"])  # o set 3 foi indexado de novo
+    ann._CACHE.clear()
+    assert not ann.is_fresh(settings, "lorcana")
+    assert ann.open_engine(settings, "lorcana", ["1", "2", "3"]) is None
+    assert index_path(settings, "3").exists()
+
+
+def test_a_photo_searched_in_parallel_gives_the_same_sets_as_one_by_one(world):
+    settings, arts = world
+    import dataclasses
+    par = dataclasses.replace(settings, parallel_photo_sets=True, workers=2)
+    progress = lambda frac, msg: None  # noqa: E731
+    assert scan.photo_sets(par, arts["2"], progress, "lorcana") == scan.photo_sets(settings, arts["2"], progress, "lorcana") == ["2"]
+    noise = np.random.default_rng(99).integers(0, 256, (700, 500, 3), dtype=np.uint8)  # nada conhecido
+    with pytest.raises(RuntimeError, match="Nenhuma carta reconhecida"):
+        scan.photo_sets(par, noise, progress, "lorcana")

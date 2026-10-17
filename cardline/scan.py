@@ -22,12 +22,12 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import db, games, photo as photos
+from . import ann, db, games, photo as photos
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
 from .matcher import FRAME_FEATURES, Matcher, detect
-from .video import VideoInfo, probe, read_frame_at, read_frames
+from .video import VideoInfo, probe, read_frame_at, read_frames, read_keyframes
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
 
@@ -195,19 +195,26 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
                            "(ou `cardline sync`).")
     if len(available) == 1:
         return available
-    batches = light_batches(settings, available)
-    groups, sizes = all_art_groups(settings, available)  # as reimpressões se reconhecem entre os lotes
-    entry_set = np.repeat(np.array(available), sizes)
+    engine = ann.open_engine(settings, game, available) if settings.matcher_engine == "hnsw" else None
+    if engine is not None:  # o índice HNSW de todos os sets: um lote só, as reimpressões já vêm nos grupos dele
+        batches = [None]
+        groups, entry_set = engine.ref.groups, np.array(engine.ref.card_sets)
+    else:
+        batches = light_batches(settings, available)
+        groups, sizes = all_art_groups(settings, available)  # as reimpressões se reconhecem entre os lotes
+        entry_set = np.repeat(np.array(available), sizes)
+    n_cand = int(engine.batch_of.max()) + 1 if engine is not None else 1  # cada lote do FLANN dava suas candidatas: o índice único dá o mesmo total
     sets_of_group: dict[int, set[str]] = {}
     for group, code in zip(groups.tolist(), entry_set.tolist()):
         sets_of_group.setdefault(group, set()).add(code)
     fps = min(4.0, 160 / max(info.duration, 1)) if every else min(2.0, 40 / max(info.duration, 1))
-    expected = int(info.duration * fps) + 1
-    work = expected * (1 + len(batches))
     side = GRID_SHORT_SIDE if every else ANALYSIS_SHORT_SIDE
+    frames = _keyframes(settings, info, side) if settings.detect_keyframes and not every else None
+    expected = len(frames) if frames is not None else int(info.duration * fps) + 1
+    work = expected * (1 + len(batches))
     sift = cv2.SIFT_create(nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
     feats = []  # os pontos de cada frame: achados uma vez, casados com cada lote
-    for n, frame in enumerate(read_frames(info, side, fps=fps), 1):
+    for n, frame in enumerate(frames if frames is not None else read_frames(info, side, fps=fps), 1):
         progress(0.1 * n / work, f"Detectando os sets das cartas ({n}/{expected})" if every
                  else f"Detectando o set do booster ({n}/{expected})")
         feats.append(detect(sift, cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), compact=True))
@@ -215,15 +222,18 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     hits: list[list[tuple[int, str, int]]] = [[] for _ in feats]  # por frame: (pontos, set, grupo de arte)
     first = 0  # os lotes são sets seguidos: a fatia dos grupos de arte é a deles
     for b, batch in enumerate(batches, 1):
-        last = first + sum(sizes[available.index(code)] for code in batch)
-        ref = load_index(settings, batch, per_card=LIGHT_PER_CARD, groups=groups[first:last])
-        first = last
-        matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
+        if engine is not None:
+            ref, matcher = engine.ref, ann.AnnMatcher(engine, GRID_FEATURES if every else FRAME_FEATURES)
+        else:
+            last = first + sum(sizes[available.index(code)] for code in batch)
+            ref = load_index(settings, batch, per_card=LIGHT_PER_CARD, groups=groups[first:last])
+            first = last
+            matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
         for n, f in enumerate(feats):
             progress(0.1 * (expected * b + n + 1) / work, f"Detectando os sets das cartas (lote {b}/{len(batches)})"
                      if len(batches) > 1 else f"Detectando os sets das cartas ({n + 1}/{expected})" if every
                      else f"Detectando o set do booster ({n + 1}/{expected})")
-            for m in matcher.match(f, candidates=GRID_CARDS if every else 4):
+            for m in matcher.match(f, candidates=(GRID_CARDS if every else 4) * n_cand):
                 hits[n].append((m.inliers, ref.card_sets[m.card], int(ref.groups[m.card])))
         del matcher, ref
     tally: dict[str, int] = {}
@@ -244,6 +254,19 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     if not found_sets and not tally:
         raise RuntimeError(f"Nenhuma carta reconhecida no vídeo. {NO_MATCH_HINT}")
     return sorted(found_sets) or [max(tally, key=tally.get)]
+
+
+MIN_KEYFRAMES = 12  # com menos quadros-chave que isso (um vídeo com poucos), a detecção lê o vídeo por taxa de frames
+MAX_DETECT_FRAMES = 40  # quadros analisados na detecção do set de um booster (como na leitura por taxa de frames)
+
+
+def _keyframes(settings: Settings, info: VideoInfo, side: int) -> list[np.ndarray] | None:
+    """Os quadros da detecção de um booster, só dos quadros-chave; None quando não servem (poucos ou vídeo longo)."""
+    frames = read_keyframes(info, side)
+    if frames is None or len(frames) < MIN_KEYFRAMES:
+        return None
+    step = len(frames) / MAX_DETECT_FRAMES
+    return [frames[int(i * step)] for i in range(MAX_DETECT_FRAMES)] if step > 1 else frames
 
 
 NO_MATCH_HINT = ("O reconhecimento só conhece os sets que o cardline já baixou: se a carta é de um set que ele ainda não tem "
@@ -275,6 +298,20 @@ def _confirm_sets(settings: Settings, info: VideoInfo, progress: Progress, seen:
     return confirmed
 
 
+_photo: dict = {}
+
+
+def _init_photo(root: str, gray: np.ndarray) -> None:
+    cv2.setNumThreads(1)
+    _photo.update(settings=load_settings(Path(root)), gray=gray)
+
+
+def _photo_hit(code: str) -> bool:
+    """Um set tem alguma carta firme na foto (no processo de trabalho: o índice inteiro só dele)."""
+    matcher = Matcher(load_index(_photo["settings"], [code]), nfeatures=GRID_FEATURES)
+    return any(m.inliers >= PHOTO_SET_INLIERS for m in matcher.match(_photo["gray"], candidates=PHOTO_CARDS))
+
+
 def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: str = "lorcana") -> list[str]:
     """Os sets das cartas de uma foto. O índice leve com todos os sets, que no vídeo soma dezenas de frames, num
     quadro só acha uma carta ou duas: aqui cada set é procurado com o índice dele, inteiro (~2 s por set)."""
@@ -286,6 +323,18 @@ def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: 
         return available
     gray = cv2.cvtColor(still, cv2.COLOR_RGB2GRAY)
     found = []
+    if settings.parallel_photo_sets and len(available) > 1:
+        # todos os sets, como no varrimento de sempre (um atalho por candidatos perdia os sets fracos de uma página com
+        # cartas de vários sets), mas em vários processos, cada um com o índice inteiro de um set por vez
+        spawn = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(min(settings.workers, len(available)), spawn, _init_photo, (str(settings.root), gray)) as ex:
+            for n, (code, hit) in enumerate(zip(available, ex.map(_photo_hit, available)), 1):
+                progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n}/{len(available)})")
+                if hit:
+                    found.append(code)
+        if not found:
+            raise RuntimeError(f"Nenhuma carta reconhecida na foto. {NO_MATCH_HINT}")
+        return found
     for n, code in enumerate(available):
         progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n + 1}/{len(available)})")
         matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)

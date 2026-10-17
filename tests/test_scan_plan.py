@@ -121,3 +121,17 @@ def test_detect_sets_gives_the_same_answer_in_one_batch_or_many(tmp_path, monkey
     assert loads == [["1"], ["2"], ["3"]]
     assert one == many == ["2"]
     assert scan.detect_sets(settings, info, progress, game="lorcana", every=True) == ["2"]  # o cadastro
+
+
+def test_keyframes_are_read_alone_and_few_of_them_fall_back_to_the_frame_rate(tmp_path):
+    from cardline.video import probe, read_keyframes
+
+    video = tmp_path / "v.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=6",
+                    "-pix_fmt", "yuv420p", "-g", "10", str(video)], check=True)  # um quadro-chave por segundo
+    info = probe(video)
+    frames = read_keyframes(info, 64)
+    assert frames is not None and len(frames) == 6 and frames[0].shape == (64, 64, 3)
+    assert read_keyframes(info, 64, limit=3) is None  # mais que o limite: vídeo longo, volta à taxa de frames
+    settings = Settings(root=tmp_path)
+    assert scan._keyframes(settings, info, 64) is None  # só 6 (menos de MIN_KEYFRAMES): lê por taxa de frames

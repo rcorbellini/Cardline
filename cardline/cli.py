@@ -17,10 +17,24 @@ def _sets_arg(value: str | None) -> list[str] | None:
     return [s.strip() for s in value.split(",") if s.strip()] if value else None
 
 
+def cmd_hnsw(s: Settings, a: argparse.Namespace) -> None:
+    from . import ann
+
+    path = ann.build(s, a.game)
+    print(f"Índice HNSW de {a.game}: {path} ({path.stat().st_size / 2**30:.1f} GB). Use matcher_engine = \"hnsw\" no cardline.toml.")
+
+
 def cmd_sync(s: Settings, a: argparse.Namespace) -> None:
     from .catalog import sync
 
     sync(s, _sets_arg(a.sets), images=not a.no_images, game=a.game)
+    if s.matcher_engine == "hnsw":  # os índices HNSW já construídos que ficaram velhos com os sets novos são refeitos
+        from . import ann
+
+        for game in ("lorcana", "magic", "pokemon"):
+            if a.game in (None, game) and ann.paths(s, game)[0].exists() and not ann.is_fresh(s, game):
+                print(f"Refazendo o índice HNSW de {game} (os sets mudaram)...", flush=True)
+                ann.build(s, game)
 
 
 def cmd_serve(s: Settings, a: argparse.Namespace) -> None:
@@ -138,6 +152,10 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--game", choices=["lorcana", "magic", "pokemon"], help="só este jogo")
     sp.add_argument("--no-images", action="store_true", help="só catálogo e preços (rápido)")
     sp.set_defaults(func=cmd_sync)
+
+    sp = sub.add_parser("hnsw", help="constrói o índice HNSW de um jogo (busca rápida na detecção dos sets; refaça depois de um sync)")
+    sp.add_argument("--game", choices=["lorcana", "magic", "pokemon"], required=True)
+    sp.set_defaults(func=cmd_hnsw)
 
     sp = sub.add_parser("serve", help="abre a página local: coleção, pipelines e upload de vídeos")
     sp.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 para acessar de outro aparelho na rede")

@@ -21,6 +21,10 @@ class Settings:
     logo_opacity: float = 0.6  # 0 a 1: o logo fica semitransparente
     card_sound_volume: float = 0.25  # "ka-ching" a cada carta, relativo à voz do narrador (0,25 ≈ 12 dB abaixo; 0 = sem)
     celebration_volume: float = 0.3  # aplausos quando a soma alcança o valor pago, relativo à voz (0 = sem)
+    matcher_engine: str = "flann"  # busca das cartas na detecção dos sets: "flann" (lotes) ou "hnsw" (índice único, `cardline hnsw`)
+    hnsw_ef: int = 64  # precisão da busca HNSW: maior acha mais (e demora mais); 64 = ~0,4 s por frame em Magic
+    parallel_photo_sets: bool = False  # a busca dos sets de uma foto roda em vários processos (o mesmo resultado, ~8x mais rápido)
+    detect_keyframes: bool = False  # a detecção do set de um booster usa só os quadros-chave do vídeo (bem mais rápido de ler)
     workers: int = max(1, min(8, (os.cpu_count() or 2) - 1))
     verify_model: str = ""  # modelo de visão do Ollama para conferir cada carta (ex.: "qwen3.5:4b"); vazio = desligado
     narration_voice: str = "Damien Black"  # voz do XTTS-v2 na narração (lista: cardline voz)
