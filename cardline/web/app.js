@@ -4917,6 +4917,7 @@ function tradeRow(t) {
     ${tradeFan(t)}
   </a></li>`;
 }
+let tradeTab = store.get('tradetab', 'abertas');  // Abertas | Encerradas
 function renderTrades() {
   const list = S.trades;
   // os cards de explicação da tela (docs/design.md, "Card de explicação"): o que ela guarda e como começar uma negociação
@@ -4927,14 +4928,20 @@ function renderTrades() {
       'Use <a href="#" data-trade-new>Nova&nbsp;negociação</a>, no botão logo abaixo, para abrir uma negociação pelo @ da pessoa, ainda sem cartas.',
       'Ou abra o perfil de outro colecionador (cardline.com.br/@nome) e toque em “Tenho interesse” numa carta: as cartas que um pede ao outro caem na mesma negociação.'));
   const bar = '<div class="toolbar addbar"><button class="btn ghost" id="trade-new">+ Nova negociação</button></div>';
-  // grupos pela situação, como as caixas do Mail: o que pede você primeiro, depois o que espera a outra pessoa
-  const groups = [['Sua vez', list.filter(t => t.status === 'open' && t.waiting === 'me')],
-    ['Esperando', list.filter(t => t.status === 'open' && t.waiting !== 'me')],
-    ['Encerradas', list.filter(t => t.status !== 'open')]].filter(([, xs]) => xs.length);
-  patch($('#view-trades'), `<div class="toolbar"><h2>Negociações</h2></div>${tips}${bar}
-    ${list.length ? `<div class="listgroups">${groups.map(([title, xs]) => `<section class="panel tradegroup"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${xs.length}</span></div>
+  // as abertas e as encerradas, como os tipos em Pipelines; dentro de cada uma, grupos pela situação, como as caixas do
+  // Mail: nas abertas, o que pede você primeiro, depois o que espera a outra pessoa; nas encerradas, as trocas feitas e as sem troca
+  const opens = list.filter(t => t.status === 'open'), closed = list.filter(t => t.status !== 'open');
+  const groups = (tradeTab === 'abertas'
+    ? [['Sua vez', opens.filter(t => t.waiting === 'me')], ['Esperando', opens.filter(t => t.waiting !== 'me')]]
+    : [['Trocas feitas', closed.filter(t => t.status === 'done')], ['Sem troca', closed.filter(t => t.status !== 'done')]]).filter(([, xs]) => xs.length);
+  const tabs = [['abertas', 'Abertas', opens.length], ['encerradas', 'Encerradas', closed.length]];
+  const head = `<div class="toolbar"><h2>Negociações</h2>
+    <div class="seg" role="group" aria-label="Situação das negociações">${tabs.map(([k, label, n]) =>
+      `<button data-tradetab="${k}" aria-pressed="${tradeTab === k}">${label}${n ? ` (${n})` : ''}</button>`).join('')}</div></div>`;
+  patch($('#view-trades'), `${head}${tips}${bar}
+    ${groups.length ? `<div class="listgroups">${groups.map(([title, xs]) => `<section class="panel tradegroup"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${xs.length}</span></div>
         <ul class="slist runlist">${xs.map(tradeRow).join('')}</ul></section>`).join('')}</div>`
-      : '<p class="empty">Nenhuma negociação ainda.</p>'}`);
+      : `<p class="empty">Nenhuma negociação ${tradeTab === 'abertas' ? 'aberta' : 'encerrada'} ainda.</p>`}`);
 }
 // a busca de @ da nova negociação: sugestões enquanto digita (a partir de duas letras), cada uma com a foto, o nome, o
 // endereço e quanto a pessoa tem; cada resultado chama onPick(pessoa). Só vêm perfis abertos ou compartilhados com você
@@ -4996,7 +5003,13 @@ function tradeNew() {
   };
 }
 $('#view-trades').addEventListener('click', ev => {  // o botão e o link do card abrem o mesmo diálogo
-  if (ev.target.closest('#trade-new, [data-trade-new]')) { ev.preventDefault(); tradeNew(); }
+  if (ev.target.closest('#trade-new, [data-trade-new]')) { ev.preventDefault(); tradeNew(); return; }
+  const b = ev.target.closest('[data-tradetab]');
+  if (!b) return;
+  tradeTab = b.dataset.tradetab;
+  store.set('tradetab', tradeTab);
+  renderTrades();
+  syncUrl();
 });
 function tradeItem(t, i) {
   const c = i.card && t.card_info[i.card], mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;
@@ -5171,6 +5184,7 @@ function applyUrl() {
     if (!card && openEntry && $('#dlg').open) $('#dlg').close();
   }
   if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
+  if (view === 'trades') tradeTab = p.get('situacao') === 'encerradas' ? 'encerradas' : 'abertas';
   if (view === 'nova') {  // "+ Adicionar carta" manda para a nova pipeline já no cadastro
     const radio = document.querySelector(`input[name="kind"][value="${['cadastro', 'lacrados'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura'}"]`);
     if (radio && !radio.checked) radio.checked = true;
@@ -5199,6 +5213,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
     if (openEntry.lang) p.set('idioma', openEntry.lang);
   }
   if (view === 'pipelines' && runKind !== 'todas') p.set('tipo', runKind);
+  if (view === 'trades' && tradeTab === 'encerradas') p.set('situacao', 'encerradas');
   if (view === 'nova' && newKind() !== 'abertura') p.set('tipo', newKind());
   const q = p.toString(), hash = path + (q ? `?${q}` : '');
   if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);

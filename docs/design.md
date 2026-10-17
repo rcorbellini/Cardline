@@ -204,6 +204,10 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   colecionadores e que a troca só sai quando os dois aceitam; o segundo diz como começar (abrir o perfil de outro
   colecionador e tocar em "Tenho interesse" numa carta). Os títulos não repetem o "Negociações" do cabeçalho da tela.
   Eles substituem o parágrafo solto de cima e o texto da tela vazia, que agora só diz "Nenhuma negociação ainda."
+- **O título leva o seletor Abertas | Encerradas** (`Negociações` + `.seg`, 16/10/2026), como o título de Pipelines com os
+  tipos: cada botão traz a contagem ("Abertas (3)"). Abertas mostra "Sua vez" e "Esperando"; Encerradas mostra "Trocas
+  feitas" e "Sem troca" (as recusadas). A escolha fica lembrada (`tradetab`) e vai no endereço só quando é Encerradas
+  (`#/negociacoes?situacao=encerradas`). Vazia: "Nenhuma negociação aberta ainda." ou "…encerrada ainda."
 - **"+ Nova negociação"** (`.btn.ghost`, 36 px, na barra do lado final depois dos cards) abre o diálogo da busca pelo @
   ("Busca de pessoas", abaixo); o primeiro card diz que, quando ambos aceitam, a troca se encerra e as cartas passam a
   fazer parte das coleções dos novos donos, e o segundo cita o botão e o caminho pelo perfil ("Tenho interesse"). A
@@ -213,7 +217,8 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   o que você recebe e entrega e a situação numa frase curta (`tradeLine`). O detalhe guarda a frase inteira.
 - **À direita, o leque dos três itens que mais valem, dos dois lados** (`cover`, do servidor). Selado entra com a
   foto recortada (`img.pack`: inteira, com sombra, sem o fundo de carta).
-- **Agrupada pela situação, não pela data:** Sua vez, Esperando e Encerradas, como as caixas do Mail. O grupo já diz
+- **Agrupada pela situação, não pela data:** Sua vez e Esperando (nas Abertas), Trocas feitas e Sem troca (nas
+  Encerradas), como as caixas do Mail. O grupo já diz
   o estado, então a linha não tem chip de status nem "sua vez".
 - Os textos da linha cabem em 320 px ao lado do leque: "recebe 0 (US$ 0,00)", sem a palavra "itens".
 
