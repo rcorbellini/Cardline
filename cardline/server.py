@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import secrets
+import signal
 import sqlite3
 import shutil
 import time
@@ -62,6 +63,26 @@ def page_html(path: Path) -> str:
     return text
 
 
+def exit_note(code: int, peak_kb: int, total_kb: int) -> str | None:
+    """O aviso de dev para o administrador quando o processo da pipeline morre à força (SIGKILL): quase sempre foi o
+    OOM killer do kernel."""
+    if code != -signal.SIGKILL:
+        return None
+    gb = lambda kb: f"{kb / 2**20:.1f} GB".replace(".", ",")  # noqa: E731
+    return (f"O processo foi morto à força, provavelmente por falta de memória: chegou a {gb(peak_kb)} de RAM"
+            + (f" (o PC tem {gb(total_kb)})." if total_kb else "."))
+
+
+def _ram_total_kb() -> int:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                return int(line.split()[1])
+    except OSError:
+        pass
+    return 0
+
+
 class Runner:
     """Executa os runs da fila, um por vez, cada um num subprocesso com log em <run>/pipeline.log."""
 
@@ -89,11 +110,14 @@ class Runner:
             with open(log_path, "ab") as log:
                 log.write(f"\n=== {db.now()} ===\n".encode())
                 log.flush()
-                code = subprocess.call(
+                proc = subprocess.Popen(
                     [sys.executable, "-m", "cardline", "run", str(row["id"])],
                     cwd=self.settings.root, stdout=log, stderr=subprocess.STDOUT,
                     env={**os.environ, "PYTHONUNBUFFERED": "1"},
                 )
+                _, wait_status, usage = os.wait4(proc.pid, 0)  # além do código, o pico de memória do processo
+                code = proc.returncode = os.waitstatus_to_exitcode(wait_status)
+            dev_note = exit_note(code, usage.ru_maxrss, _ram_total_kb())
             status = con.execute("SELECT status FROM runs WHERE id = ?", (row["id"],)).fetchone()
             if status and status["status"] in ("queued", "running"):  # o processo morreu sem registrar o fim
                 with con:
@@ -106,7 +130,7 @@ class Runner:
                 except (OSError, ValueError):
                     unsure = 0
                 boss = auth.admin(con, self.settings, create=False)
-                notify.run_finished(con, row["id"], unsure, boss.id if boss else None)
+                notify.run_finished(con, row["id"], unsure, boss.id if boss else None, dev_note)
                 self.on_notice()
             except sqlite3.Error as e:
                 print(f"aviso da pipeline #{row['id']} não foi gravado: {e}", flush=True)

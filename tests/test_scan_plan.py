@@ -1,5 +1,6 @@
 import subprocess
 
+import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -57,3 +58,66 @@ def test_a_collection_pipeline_takes_several_sets_and_refuses_unknown_ones(setti
         assert ok.status_code == 201
     con = db.connect(settings.db_path)
     assert con.execute("SELECT set_hint FROM runs WHERE id = ?", (ok.json()["id"],)).fetchone()[0] == "pkm-sv01,pkm-sv02"
+
+
+def test_light_index_is_split_into_batches_that_fit_the_budget(tmp_path):
+    settings = Settings(root=tmp_path)
+    for code in ("1", "2", "3", "4"):
+        fake_index(settings, code, 100, 900)  # 100 cartas × 250 keypoints leves = 25 mil por set
+    sets = ["1", "2", "3", "4"]
+    assert scan.light_batches(settings, sets) == [sets]  # cabe tudo no orçamento
+    assert scan.light_batches(settings, sets, budget=60_000) == [["1", "2"], ["3", "4"]]
+    assert scan.light_batches(settings, sets, budget=1) == [["1"], ["2"], ["3"], ["4"]]  # um set grande vai sozinho
+
+
+def test_art_groups_join_reprints_across_sets_by_hash_only(tmp_path):
+    from cardline.index import _art_groups, all_art_groups
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(1)
+    a, b, c = (rng.integers(0, 256, 32, dtype=np.uint8) for _ in range(3))
+    near_a = a.copy()
+    near_a[0] ^= 0b111  # 3 bits de diferença: a mesma arte
+    for code, hashes in (("1", [a, b]), ("2", [near_a, c])):
+        path = index_path(settings, code)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, card_ids=np.array([f"{code}-{i}" for i in range(2)]), hashes=np.stack(hashes))
+    groups, sizes = all_art_groups(settings, ["1", "2"])
+    assert sizes == [2, 2]
+    assert groups[0] == groups[2] and len({*groups.tolist()}) == 3  # a reimpressão no outro set é do mesmo grupo
+    # o resultado é o de comparar byte a byte
+    hashes = np.stack([a, b, near_a, c])
+    slow = _art_groups(hashes.copy(), None)
+    assert (slow == groups).all()
+
+
+def test_detect_sets_gives_the_same_answer_in_one_batch_or_many(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from cardline.index import build_set_index, image_path
+    from cardline.video import VideoInfo
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(7)
+    arts = {}
+    for code in ("1", "2", "3"):
+        path = image_path(settings, code, f"{code}-a")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        arts[code] = (cv2.GaussianBlur(rng.integers(0, 256, (700, 500, 3), dtype=np.uint8), (0, 0), 2) * 1.0).clip(0, 255).astype(np.uint8)
+        Image.fromarray(arts[code]).save(path, "PNG")
+        build_set_index(settings, code, [f"{code}-a"])
+    # o vídeo só mostra a carta do set 2
+    monkeypatch.setattr(scan, "read_frames", lambda info, side, fps=None: iter([arts["2"]] * 6))
+    info = VideoInfo(tmp_path / "v.mp4", 500, 700, 3.0, 2.0, None, None, False)
+    progress = lambda frac, msg: None  # noqa: E731
+    loads = []
+    real_load = scan.load_index
+    monkeypatch.setattr(scan, "load_index", lambda s, codes, **kw: loads.append(codes) or real_load(s, codes, **kw))
+    one = scan.detect_sets(settings, info, progress, game="lorcana")
+    assert loads == [["1", "2", "3"]]
+    loads.clear()
+    monkeypatch.setattr(scan, "LIGHT_BUDGET", 1)  # um set por lote
+    many = scan.detect_sets(settings, info, progress, game="lorcana")
+    assert loads == [["1"], ["2"], ["3"]]
+    assert one == many == ["2"]
+    assert scan.detect_sets(settings, info, progress, game="lorcana", every=True) == ["2"]  # o cadastro

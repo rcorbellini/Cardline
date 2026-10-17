@@ -25,8 +25,8 @@ import numpy as np
 from . import db, games, photo as photos
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
-from .index import index_path, indexed_sets, load_index
-from .matcher import FRAME_FEATURES, Matcher
+from .index import all_art_groups, index_path, indexed_sets, load_index
+from .matcher import FRAME_FEATURES, Matcher, detect
 from .video import VideoInfo, probe, read_frame_at, read_frames
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
@@ -130,6 +130,27 @@ def _mem_available() -> int:
     return 8 << 30
 
 
+LIGHT_PER_CARD = 250  # detecção de sets: keypoints por carta no índice leve (só os da arte)
+LIGHT_BUDGET = 1_500_000  # descritores do índice leve por lote (~2,5 GB de memória; Magic inteiro, 15 milhões, passava de 26 GB)
+
+
+def light_batches(settings: Settings, set_codes: list[str], budget: int | None = None) -> list[list[str]]:
+    """Os sets em lotes seguidos, cada um com no máximo `budget` descritores no índice leve (um set grande vai sozinho).
+    Só as contagens são lidas: os descritores ficam no disco."""
+    budget = LIGHT_BUDGET if budget is None else budget
+    batches: list[list[str]] = []
+    size = 0
+    for code in set_codes:
+        with np.load(index_path(settings, code)) as z:
+            n = int(np.minimum(z["counts"], LIGHT_PER_CARD).sum())
+        if not batches or size + n > budget:
+            batches.append([])
+            size = 0
+        batches[-1].append(code)
+        size += n
+    return batches
+
+
 def plan_workers(settings: Settings, set_codes: list[str], available: int | None = None) -> tuple[int | None, int]:
     """Quantos keypoints por carta e quantos processos cabem na memória. Cada processo carrega o índice inteiro dos
     sets: com muitos sets (um cadastro de coleção), um índice cheio por processo derrubava o scan por falta de
@@ -158,7 +179,8 @@ SET_CHECK_FRAMES = 3  # os frames em que o candidato apareceu melhor
 
 def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: str = "lorcana",
                 every: bool = False, weak: list | None = None) -> list[str]:
-    """Descobre de que set(s) são as cartas usando um índice leve com todos os sets do jogo e ~40 frames.
+    """Descobre de que set(s) são as cartas usando um índice leve com todos os sets do jogo e ~40 frames. O índice leve
+    é casado em lotes de sets (`light_batches`), para a memória não crescer junto com o número de sets.
 
     Numa abertura, o set do booster é o que domina, e os sets que aparecem pouco são ruído. Com `every` (um cadastro
     de coleção, como um fichário com várias cartas por página), cada set conta: vale toda carta reconhecida no frame,
@@ -173,26 +195,46 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
                            "(ou `cardline sync`).")
     if len(available) == 1:
         return available
-    ref = load_index(settings, available, per_card=250)  # só keypoints da arte
-    matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
+    batches = light_batches(settings, available)
+    groups, sizes = all_art_groups(settings, available)  # as reimpressões se reconhecem entre os lotes
+    entry_set = np.repeat(np.array(available), sizes)
     sets_of_group: dict[int, set[str]] = {}
-    for group, code in zip(ref.groups.tolist(), ref.card_sets):
+    for group, code in zip(groups.tolist(), entry_set.tolist()):
         sets_of_group.setdefault(group, set()).add(code)
     fps = min(4.0, 160 / max(info.duration, 1)) if every else min(2.0, 40 / max(info.duration, 1))
     expected = int(info.duration * fps) + 1
+    work = expected * (1 + len(batches))
+    side = GRID_SHORT_SIDE if every else ANALYSIS_SHORT_SIDE
+    sift = cv2.SIFT_create(nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
+    feats = []  # os pontos de cada frame: achados uma vez, casados com cada lote
+    for n, frame in enumerate(read_frames(info, side, fps=fps), 1):
+        progress(0.1 * n / work, f"Detectando os sets das cartas ({n}/{expected})" if every
+                 else f"Detectando o set do booster ({n}/{expected})")
+        feats.append(detect(sift, cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), compact=True))
+    # cada lote de sets tem o índice leve na memória só enquanto é casado: todos juntos (115 sets de Magic) passavam de 26 GB
+    hits: list[list[tuple[int, str, int]]] = [[] for _ in feats]  # por frame: (pontos, set, grupo de arte)
+    first = 0  # os lotes são sets seguidos: a fatia dos grupos de arte é a deles
+    for b, batch in enumerate(batches, 1):
+        last = first + sum(sizes[available.index(code)] for code in batch)
+        ref = load_index(settings, batch, per_card=LIGHT_PER_CARD, groups=groups[first:last])
+        first = last
+        matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
+        for n, f in enumerate(feats):
+            progress(0.1 * (expected * b + n + 1) / work, f"Detectando os sets das cartas (lote {b}/{len(batches)})"
+                     if len(batches) > 1 else f"Detectando os sets das cartas ({n + 1}/{expected})" if every
+                     else f"Detectando o set do booster ({n + 1}/{expected})")
+            for m in matcher.match(f, candidates=GRID_CARDS if every else 4):
+                hits[n].append((m.inliers, ref.card_sets[m.card], int(ref.groups[m.card])))
+        del matcher, ref
     tally: dict[str, int] = {}
     seen: dict[str, list[tuple[int, float]]] = {}  # cadastro: cada set visto, com (pontos, instante)
-    side = GRID_SHORT_SIDE if every else ANALYSIS_SHORT_SIDE
-    for n, frame in enumerate(read_frames(info, side, fps=fps), 1):
-        progress(0.1 * n / expected, f"Detectando os sets das cartas ({n}/{expected})" if every
-                 else f"Detectando o set do booster ({n}/{expected})")
-        found = matcher.match(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), candidates=GRID_CARDS if every else 4)
+    for n, found in enumerate(hits):
+        found.sort(key=lambda h: -h[0])
         # reimpressões com a mesma arte em outro set não dizem nada sobre o set do booster
-        for m in (found if every else found[:1]):
+        for inliers, code, group in found[: GRID_CARDS if every else 1]:
             if every:
-                seen.setdefault(ref.card_sets[m.card], []).append((m.inliers, (n - 1) / fps))
-            if m.inliers >= MIN_INLIERS and len(sets_of_group[ref.groups[m.card]]) == 1:
-                code = ref.card_sets[m.card]
+                seen.setdefault(code, []).append((inliers, n / fps))
+            if inliers >= MIN_INLIERS and len(sets_of_group[group]) == 1:
                 tally[code] = tally.get(code, 0) + 1
     total = sum(tally.values())
     least = 2 if every else max(2, 0.15 * total)

@@ -141,8 +141,11 @@ def root_sift(desc: np.ndarray) -> np.ndarray:
     return np.sqrt(d)
 
 
-def load_index(settings: Settings, set_codes: list[str], per_card: int | None = None) -> RefIndex:
-    """Carrega e concatena os índices dos sets; `per_card` limita os keypoints (índice "leve")."""
+def load_index(settings: Settings, set_codes: list[str], per_card: int | None = None,
+               groups: np.ndarray | None = None) -> RefIndex:
+    """Carrega e concatena os índices dos sets; `per_card` limita os keypoints (índice "leve"). `groups` (de
+    `all_art_groups`) traz os grupos de arte calculados com outros sets também: um lote de sets não vê as reimpressões
+    que estão nos outros lotes."""
     ids, langs, sets, kps, descs, sizes, hashes, counts = [], [], [], [], [], [], [], []
     for code in set_codes:
         path = index_path(settings, code)
@@ -172,9 +175,22 @@ def load_index(settings: Settings, set_codes: list[str], per_card: int | None = 
         owner=np.repeat(np.arange(len(ids), dtype=np.int32), counts_arr),
         offsets=np.concatenate([[0], np.cumsum(counts_arr)]),
         sizes=np.array(sizes, np.int32),
-        groups=_art_groups(np.stack(hashes), ids),
+        groups=_art_groups(np.stack(hashes), ids) if groups is None else groups,
         langs=langs,
     )
+
+
+def all_art_groups(settings: Settings, set_codes: list[str]) -> tuple[np.ndarray, list[int]]:
+    """Os grupos de arte de todos os sets juntos, lendo só os hashes (os descritores ficam no disco), e quantas
+    entradas cada set tem. As entradas seguem a ordem de `load_index` com os mesmos sets."""
+    hashes, ids, sizes = [], [], []
+    for code in set_codes:
+        with np.load(index_path(settings, code)) as z:
+            card_ids = z["card_ids"].tolist()
+            hashes.append(z["hashes"])
+            ids += card_ids
+            sizes.append(len(card_ids))
+    return _art_groups(np.concatenate(hashes), ids), sizes
 
 
 def _art_groups(hashes: np.ndarray, ids: list[str] | None = None) -> np.ndarray:
@@ -182,6 +198,8 @@ def _art_groups(hashes: np.ndarray, ids: list[str] | None = None) -> np.ndarray:
     idiomas diferentes também ficam juntas (a arte é a mesma, só o texto muda)."""
     n = len(hashes)
     parent = np.arange(n)
+    if hashes.dtype == np.uint8 and hashes.shape[1] % 8 == 0:  # 8 bytes de cada vez: o mesmo resultado, bem mais rápido
+        hashes = np.ascontiguousarray(hashes).view(np.uint64)
 
     def find(i: int) -> int:
         while parent[i] != i:

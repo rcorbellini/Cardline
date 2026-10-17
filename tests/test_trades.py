@@ -297,6 +297,14 @@ def test_the_admin_hears_about_a_failed_pipeline_of_someone_else_and_about_new_a
         con.execute("UPDATE runs SET user_id = ? WHERE id = ?", (boss.id, run_id))
     notify.run_finished(con, run_id, 0, boss.id)
     assert [n["kind"] for n in notify.of(con, boss.id) if n["kind"] == "admin"] == ["admin"] * 1
+    # o aviso de dev (falta de memória) é só do administrador: quem usa continua vendo o texto de sempre
+    with con:
+        con.execute("UPDATE runs SET user_id = ? WHERE id = ?", (friend.id, run_id))
+        con.execute("DELETE FROM notifications")
+    note = "O processo foi morto à força, provavelmente por falta de memória."
+    notify.run_finished(con, run_id, 0, boss.id, note)
+    assert note in [n for n in notify.of(con, boss.id) if n["kind"] == "admin"][0]["text"]
+    assert note not in notify.of(con, friend.id)[0]["text"]
     # conta nova: o nome e o endereço, nunca o e-mail
     notify.new_account(con, boss.id, third.id)
     text = notify.of(con, boss.id)[0]["text"]

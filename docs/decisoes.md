@@ -51,6 +51,11 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   (15/10/2026): a foto oficial deles no TCGplayer mostra o produto aberto, e a arte se repete entre eles (o Collection
   Starter Set da Rapunzel casou com o Illumineer's Trove de Reign of Jafar). A pessoa escolhe entre as sugestões ou
   pelo set e produto.
+- **Avisos de dev só para o administrador** (pedido do dono, 16/10/2026). Quando o kernel mata a pipeline por falta de
+  memória, quem usa continua vendo o texto de sempre ("interrompida", "terminou com código -9"), e o administrador
+  recebe no sino o motivo provável e o pico de RAM (`server.exit_note`). O mesmo vale para outros avisos técnicos:
+  o detalhe vai no aviso do administrador, nunca na página de quem usa. A causa da primeira vez (pipeline #55, de
+  Magic) foi o índice leve de 115 sets carregado de uma vez (26 GB); agora o `detect_sets` casa em lotes.
 
 ## Planos
 

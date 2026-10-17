@@ -25,6 +25,25 @@ class Match:
     points: np.ndarray | None = None  # (n, 2) os pontos do frame que casaram (os inliers da homografia)
 
 
+@dataclass
+class Features:
+    """Os pontos de um frame, achados uma vez só: o mesmo frame pode ser casado com vários lotes de índice."""
+    shape: tuple[int, int]  # (altura, largura) do frame
+    pts: np.ndarray  # (n, 2)
+    desc: np.ndarray  # (n, 128)
+
+
+def detect(sift, gray: np.ndarray, compact: bool = False) -> Features | None:
+    """Os pontos do frame. `compact` guarda os descritores em uint8, como no índice (1/4 da memória), para quem
+    mantém muitos frames."""
+    kps, desc = sift.detectAndCompute(gray, None)
+    if desc is None or len(kps) < MIN_VOTES:
+        return None
+    if compact:
+        desc = np.clip(np.rint(desc), 0, 255).astype(np.uint8)
+    return Features(gray.shape, np.float32([k.pt for k in kps]), desc)
+
+
 class Matcher:
     def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES):
         self.ref = ref
@@ -33,14 +52,14 @@ class Matcher:
         self.flann.add([ref.desc])
         self.flann.train()
 
-    def match(self, gray: np.ndarray, candidates: int = 4) -> list[Match]:
-        """Cartas verificadas no frame, da mais visível (mais inliers) para a menos."""
-        kps, desc = self.sift.detectAndCompute(gray, None)
-        if desc is None or len(kps) < MIN_VOTES:
+    def match(self, gray: np.ndarray | Features | None, candidates: int = 4) -> list[Match]:
+        """Cartas verificadas no frame (a imagem ou os pontos dela), da mais visível (mais inliers) para a menos."""
+        feats = detect(self.sift, gray) if isinstance(gray, np.ndarray) else gray
+        if feats is None:
             return []
         ref = self.ref
         good_q, good_t = [], []
-        for nbrs in self.flann.knnMatch(root_sift(desc), k=3):
+        for nbrs in self.flann.knnMatch(root_sift(feats.desc), k=3):
             if not nbrs:
                 continue
             best = nbrs[0]
@@ -54,8 +73,8 @@ class Matcher:
         good_q, good_t = np.array(good_q), np.array(good_t)
         owners = ref.owner[good_t]
         votes = np.bincount(owners, minlength=len(ref.card_ids))
-        frame_pts = np.float32([k.pt for k in kps])
-        h, w = gray.shape
+        frame_pts = feats.pts
+        h, w = feats.shape
         out = []
         for card in np.argsort(-votes)[:candidates]:
             if votes[card] < MIN_VOTES:

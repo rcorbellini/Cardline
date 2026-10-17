@@ -140,3 +140,14 @@ def test_existing_database_gets_the_kind_column(tmp_path):
     con = db.connect(path)
     assert con.execute("SELECT kind FROM runs WHERE id = 1").fetchone()[0] == "abertura"
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_a_process_killed_by_the_kernel_leaves_a_dev_note_for_the_admin():
+    import signal
+
+    from cardline.server import exit_note
+
+    note = exit_note(-signal.SIGKILL, 26_531_020, 31_000_000)
+    assert "falta de memória" in note and "25,3 GB" in note and "29,6 GB" in note
+    assert exit_note(1, 100, 100) is None and exit_note(0, 100, 100) is None  # erro comum não é caso de memória
+    assert exit_note(-signal.SIGKILL, 1 << 20, 0).endswith("de RAM.")  # sem /proc/meminfo, sem o total

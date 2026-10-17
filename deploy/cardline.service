@@ -9,6 +9,7 @@ WorkingDirectory=%h/cardline
 ExecStart=%h/cardline/.venv/bin/cardline serve --host 0.0.0.0 --port 8000
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
+OOMPolicy=continue  # o kernel mata só a pipeline que estourou a memória; o servidor continua de pé
 RestartSec=5
 StandardOutput=append:%h/cardline/data/servidor.log
 StandardError=inherit

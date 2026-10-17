@@ -61,8 +61,11 @@ vídeo pronto, e onde cada coisa mora.
      transforma o item na carta escolhida (`manual`, `from_unsure`), e `dismiss_unsure` o descarta para `dismissed`.
      No cadastro em vídeo, `scan._weak_video_cards` cria um item para a carta que ficou `GRID_MIN_RUN` frames à vista
      sem firmar.
-   - **Sets do cadastro em vídeo:** `scan.detect_sets` usa um índice leve com todos os sets do jogo, que com dezenas
-     de sets perde cartas. Por isso `_confirm_sets` confere com o índice inteiro cada set visto de leve (a partir de
+   - **Sets do cadastro em vídeo:** `scan.detect_sets` usa um índice leve com todos os sets do jogo, casado em lotes
+     de sets (`light_batches`, `LIGHT_BUDGET` descritores por lote): os pontos de cada frame são achados uma vez e
+     casados com um lote de cada vez, e os grupos de arte (reimpressões) são calculados com todos os sets juntos
+     (`index.all_art_groups`, só pelos hashes). Sem os lotes, os 115 sets de Magic passavam de 26 GB de RAM. Com
+     dezenas de sets o índice leve perde cartas. Por isso `_confirm_sets` confere com o índice inteiro cada set visto de leve (a partir de
      `SET_CANDIDATE_INLIERS` pontos), nos frames em que ele apareceu melhor; os que não firmam vão para `weak_sets`
      no `scan.json`. A página muda os sets com `PATCH /api/runs/{id}` (`sets`), que grava o `set_hint` e marca para
      identificar de novo (`pipeline.update_sets`).
