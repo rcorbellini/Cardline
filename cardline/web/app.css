@@ -355,7 +355,6 @@ input, select {
 .inkchip[aria-pressed="true"] { opacity: 1; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
 .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .resultbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 13px; padding: 4px 0 12px; }
-.resultbar #count { white-space: nowrap; }  /* a contagem numa linha só; sem espaço, as ações descem inteiras */
 .resultbar .resultactions { margin-left: auto; }
 .resultbar b { color: var(--text); }
 .linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
@@ -1033,6 +1032,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .blockhead .btn { margin-left: auto; }
 .blockhead .sum { margin-left: auto; font-weight: 700; font-size: 15px; }
 .blockhead .sum + .btn { margin-left: 0; }
+.blockhead .sum small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }  /* o que o total é, quando o título não diz */
 .blockhead .muted { font-size: 13px; }
 .listgroup .blockhead { cursor: pointer; }
 .listgroup.closed .blockhead { margin-bottom: 0; }
@@ -1042,7 +1042,7 @@ a.netbadge:hover { background: var(--panel-2); }
 .disclose::after { content: ""; position: absolute; inset: -11px -6px; }  /* a área de toque de 44 pt */
 .listgroup .blockhead:hover .disclose { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .disclose svg { transition: none; } }
-.tradeside, .listgroup, .tradegroup { padding: 14px 16px; min-width: 0; }
+.tradeside, .listgroup, .tradegroup, .cardsblock { padding: 14px 16px; min-width: 0; }
 .kvnote { margin: 6px 14px 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 .account .error { margin: 6px 14px 0; }
 .shareuser { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
@@ -1411,7 +1411,9 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 /* a lista (tabela) da página da lista: o ✓ à esquerda em "Adicionar cartas", apagada (sem cor) a carta que falta */
 .listcards tbody tr { cursor: pointer; }
 .listgroups { display: grid; gap: 14px; }
-.listgroup .tablewrap { margin: 0 -8px; }
+.listgroup .tablewrap, .cardsblock .tablewrap { margin: 0 -8px; }
+.cardsblock { margin-bottom: 48px; }  /* a listagem de cartas é um bloco: o respiro de baixo sai do .grid */
+.cardsblock .grid { padding-bottom: 0; }
 @media (min-width: 761px) { .listgroup table.fixedcols { table-layout: fixed; } }
 .listcards .cmark { width: 26px; padding-right: 0; }
 .listcards .lpill:not(.have) { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
@@ -1464,7 +1466,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .listkv dd .switch { margin-left: 6px; }
 /* os filtros que a coleção segue, no detalhe: uma etiqueta por filtro, com o ✕ para deixar de seguir */
 .boardseg { margin: 0 0 12px; }
-.listgroup table.list { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; margin-bottom: 0; }  /* o bloco já é o vidro */
+.listgroup table.list, .cardsblock table.list { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; margin-bottom: 0; }  /* o bloco já é o vidro */
 .tradegroup .slist { list-style: none; margin: 0 -16px -14px; padding: 0; }  /* as linhas vão de ponta a ponta do bloco */
 .tradegroup .slist > li:last-child { border-radius: 0 0 22px 22px; }
 .editcard .listkv .k, .pulllists .listkv .k { color: var(--text); }

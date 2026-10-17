@@ -494,12 +494,14 @@ function renderCollection() {
     (isNaN(min) || (e.price ?? 0) * rate >= min) && (!lf || listMember(lf, e.card, e.c, S.myLists.cards)));
   list.sort((a, b) => sorters[F.sort](a, b) || a.c.name.localeCompare(b.c.name));
   const qty = list.reduce((s, e) => s + e.qty, 0), val = list.reduce((s, e) => s + e.value, 0);
-  $('#count').innerHTML = `<b>${qty}</b> ${qty === 1 ? 'carta' : 'cartas'} · <b>${new Set(list.map(e => e.card)).size}</b> únicas · <b class="num">${money(val)}</b>`;
+  // a listagem é um bloco com cabeçalho, como os selados e os grupos da negociação: a quantidade, as únicas e o total
+  const block = body => `<section class="panel cardsblock"><div class="blockhead"><h3>Cartas</h3><span class="kindchip">${qty}</span>
+    <span class="muted small">${new Set(list.map(e => e.card)).size} ${new Set(list.map(e => e.card)).size === 1 ? 'única' : 'únicas'}</span><span class="sum num">${money(val)}</span></div>${body}</section>`;
   const out = $('#results');
   if (!entries.length) { patch(out, `<p class="empty">Nenhuma carta ainda.${RO() ? '' : ' Use “+ Adicionar”.'}</p>`); return; }
-  if (!list.length) { patch(out, '<p class="empty">Nenhuma carta com esses filtros.</p>'); return; }
+  if (!list.length) { patch(out, block('<p class="empty">Nenhuma carta com esses filtros.</p>')); return; }
   if (F.view === 'grid') {
-    patch(out, '<div class="grid">' + list.map(e => `${RO() ? '<div class="tilecell">' : ''}
+    patch(out, block('<div class="grid">' + list.map(e => `${RO() ? '<div class="tilecell">' : ''}
       <button class="tile${e.foil ? ' foil' : ''}" data-entry="${entries.indexOf(e)}">
         <div class="art">${img(e.c, false, e.lang)}</div>
         ${tileBadge(e)}${e.foil ? `<span class="foiltag">${foilTag()}</span>` : ''}
@@ -508,11 +510,11 @@ function renderCollection() {
           <div class="row"><span class="rar" style="--c:${rar(e.c.rarity).color}"><i></i>${esc(rar(e.c.rarity).label)}</span>
           <span class="price num">${money(e.price)}</span></div>
         </div>
-      </button>${RO() ? `${tileInterest(e)}</div>` : ''}`).join('') + '</div>');
+      </button>${RO() ? `${tileInterest(e)}</div>` : ''}`).join('') + '</div>'));
   } else {
     // no computador, uma tabela; no celular, o CSS a vira em linhas de lista (imagem, nome com os detalhes embaixo e o
     // preço à direita), sem o cabeçalho: por isso o .csub repete set, raridade e cor, e só aparece lá
-    patch(out, `<div class="tablewrap"><table class="list cardlist"><thead><tr><th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th><th>${esc(G().color_label)}</th>
+    patch(out, block(`<div class="tablewrap"><table class="list cardlist"><thead><tr><th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th><th>${esc(G().color_label)}</th>
       <th class="r">Qtd</th><th class="r">Preço</th><th class="r">Total</th></tr></thead><tbody>` + list.map(e => {
       const r = rar(e.c.rarity), code = `${esc(shortCode(e.c.set))}/${esc(e.c.number)}`;
       return `
@@ -525,7 +527,7 @@ function renderCollection() {
       <td class="crar"><span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span></td>
       <td class="cink">${esc(inkLabel(e.c.ink))}</td><td class="r num cqty${e.qty > 1 ? '' : ' one'}"><span class="x">×</span>${e.qty}</td>
       <td class="r price cprice">${money(e.price)}</td><td class="r num ctotal">${money(e.value)}</td></tr>`; }).join('') +
-      '</tbody></table></div>');
+      '</tbody></table></div>'));
   }
 }
 function tileBadge(e) {  // a quantidade e o cadeado das cópias reservadas por uma lista (as suas) ou pelo dono (as de outra pessoa)
@@ -4364,7 +4366,10 @@ function renderLists() {
       : `Nenhuma lista de ${esc(G().short)} ainda. Use “+ Adicionar”.`}</p>` + limit);
     return;
   }
-  patch(box, head + `<ul class="panel slist runlist listrows">${ls.map(listRow).join('')}</ul>` + limit);
+  const missing = ls.reduce((s, l) => s + (l.missing_usd || 0), 0);  // o que falta para completar, somando as listas
+  patch(box, head + `<section class="panel tradegroup"><div class="blockhead"><h3>Listas</h3><span class="kindchip">${ls.length}</span>
+    ${missing ? `<span class="sum num">${money(missing)}<small>para completar</small></span>` : ''}</div>
+    <ul class="slist runlist listrows">${ls.map(listRow).join('')}</ul></section>` + limit);
 }
 // a ordem das listas: arrastar pelo ⠿ (no teclado, as setas). Entre as exclusivas, a de cima pega as cópias primeiro
 async function saveListOrder(ul, focus) {

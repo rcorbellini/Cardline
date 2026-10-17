@@ -205,15 +205,23 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
 
 ### Cartas (a aba da coleção)
 - **A aba abre com dois cards de explicação** (`tipCard('cartas', …)` e `tipCard('cartas-cadastro', …)`, em `#cards-tip`,
-  acima da barra de filtros) e o "+ Adicionar" (o mesmo menu das outras abas) na linha da contagem, no lado final, em 36 px.
+  acima da barra de filtros) e o "+ Adicionar" (o mesmo menu das outras abas) numa barra do lado final (`.toolbar.addbar`), em 36 px, com o "Limpar filtros" ao lado.
+  **A listagem é um bloco com cabeçalho** (`.panel.cardsblock`), como os selados: "Cartas", a quantidade numa pílula, as únicas
+  ("277 únicas") e o total do que o filtro mostra à direita; a grade ou a tabela ficam dentro do bloco, e o
+  `.blockhead` substitui a antiga linha "310 cartas · 277 únicas · US$ 153,56".
   O primeiro diz o que a aba guarda ("Aqui ficam todas as suas cartas de Lorcana.") e de onde as cartas vêm (aberturas
   de booster, cadastro de coleção ou à mão). O segundo, "Como cadastrar", tem três caminhos: "Adicionar único" (à mão), a
   pipeline de cadastro de coleção (várias de uma vez) e a pipeline de abertura (as cartas de um booster aberto, com o
   vídeo dos preços). No perfil de outra pessoa, um card só ("As cartas de Lorcana de @fulano.") e sem o botão.
+- Defeito conhecido, de antes (16/10/2026): com volume real e 320 px, as abas "Cartas (310) | Selados (38) | Listas (4)"
+  quebram em duas linhas.
 - Com os dois cards abertos, a barra de filtros desce bastante no celular. Os ✕ resolvem (cada aba lembra o que foi
   fechado na sessão); se virar problema, o segundo card pode perder a linha da abertura.
 
 ### Listas (coleções para completar e decks)
+- **A listagem das listas é um bloco com cabeçalho** (`.panel.tradegroup`): "Listas", a quantidade numa pílula e, à direita,
+  o total "para completar" (a soma do que falta em cada lista, que conta duas vezes a carta que falta em duas listas
+  compartilhadas); sem total quando nada falta. As linhas vão de ponta a ponta do bloco, com o ⠿ e a lixeira.
 - **A aba abre com dois cards de explicação** (`tipCard('listas', …)` e `tipCard('listas-cadastro', …)`, agrupados) e o "+ Adicionar"
   (o mesmo menu dos Selados, com "Adicionar único" e "Adicionar múltiplos") na barra do lado final. O segundo, "Como cadastrar", diz os dois caminhos: à mão (criar a lista no
   botão e usar "Adicionar cartas" dentro dela) e pela pipeline de cadastro de coleção, associando as cartas a uma lista que
