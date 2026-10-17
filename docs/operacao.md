@@ -99,6 +99,26 @@ uma versão mais nova do cardline").
   vídeo.
 - **Conferência com IA:** precisa do Ollama rodando com o modelo do `verify_model`.
 
+## Reconhecimento mais rápido (chaves e HNSW)
+
+Três chaves no `cardline.toml` (ligadas desde 17/10/2026). Cada pipeline lê a configuração quando começa, então mudar
+uma chave vale para a próxima pipeline, sem reiniciar. Para desfazer só neste PC, ponha a chave em `data/config.toml`.
+
+| Chave | Faz | Para voltar ao antigo |
+|---|---|---|
+| `detect_keyframes` | a detecção do set de um booster lê só os quadros-chave | `false` |
+| `parallel_photo_sets` | a busca dos sets de uma foto roda em vários processos | `false` |
+| `matcher_engine` | a detecção dos sets de um cadastro usa o índice HNSW (`data/cache/hnsw/<jogo>.faiss`) | `"flann"` |
+
+- **O HNSW só vale para o jogo com índice** e **em dia**: sem o arquivo, ou com um set novo depois dele, a detecção cai no
+  FLANN em lotes (mais lenta, mesmo resultado). O `cardline sync` refaz sozinho o índice que já existe e ficou velho (Magic:
+  ~5 min a mais, com ~8 GB de memória). Para construir à mão: `cardline hnsw --game magic`.
+- **Pokémon não tem índice HNSW de propósito**: no replay ele ainda perdia sets (`pkm-sv04.5`, `pkm-xy12`, `pkm-lc`).
+  Não construa o dele sem antes repetir `scripts/perf/replay.py`.
+- **Desfazer o HNSW de vez:** `matcher_engine = "flann"` e, se quiser o espaço (5,6 GB em Magic), apague `data/cache/hnsw/`.
+- **Ver o que mudou:** `docs/experimento-desempenho.md` tem os números do replay e a ferramenta para repetir
+  (`scripts/perf/replay.py`, `preparar_dados.sh`, `isolado.sh`).
+
 ## Problemas comuns
 
 | Sintoma | Causa e saída |

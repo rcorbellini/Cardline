@@ -56,6 +56,14 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   recebe no sino o motivo provável e o pico de RAM (`server.exit_note`). O mesmo vale para outros avisos técnicos:
   o detalhe vai no aviso do administrador, nunca na página de quem usa. A causa da primeira vez (pipeline #55, de
   Magic) foi o índice leve de 115 sets carregado de uma vez (26 GB); agora o `detect_sets` casa em lotes.
+- **Reconhecimento mais rápido, com chaves** (pedido do dono, 17/10/2026): quadros-chave na detecção do set de um booster
+  (4K HDR: 2 s contra 13 s para ler), busca de sets de foto em vários processos e índice HNSW (FAISS) no lugar do FLANN em
+  lotes na detecção de sets. O FLANN em lotes só achava o vizinho verdadeiro em ~29% dos casos e custava 6 s por frame em
+  Magic; o HNSW custa 0,4 s. Foi validado por replay das pipelines históricas contra o FLANN de hoje (não contra a gravação
+  antiga: o índice cresceu desde então): 22 de 22 aberturas de Lorcana iguais; Magic igual depois de o teste de razão
+  passar a comparar só com os vizinhos do mesmo lote. Pokémon perdia sets e ficou de fora. Cada mudança tem chave e volta
+  ao antigo com um valor (veja `docs/operacao.md`). Falta: cache global de falas da narração, `blend` do overlay e SIFT
+  adaptativo.
 
 ## Planos
 
