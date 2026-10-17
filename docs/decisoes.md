@@ -63,6 +63,10 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   - Abre qualquer conta só para ver (`auth.can_see`), mesmo de perfil privado, para atender quem pede ajuda. Vê o
     que quem recebe o compartilhamento vê, e a política de privacidade diz isso. A negociação não usa esse acesso:
     lá, ver a coleção de um perfil privado continua pedindo o consentimento do dono.
+  - Numa pipeline de outra conta, corrige a carta e o foil (`PATCH /api/runs/{id}/cards/{uid}`) e reprocessa
+    (`admin-rerun`), para atender um pedido de ajuda (16/10/2026, o foil de Magic ainda não se deduz). As listas e
+    a remoção de carta continuam só do dono. Fica anotado em `options.admin_edited` (a página do dono mostra), e o
+    dono recebe um aviso quando o administrador reprocessa.
 - **Grátis:** qualquer conta do Google.
   - Por dia: 2 aberturas, 1 cadastro, 1 registro de selados e 2 atualizações (preços ou números das redes).
   - Passou do limite: a pipeline é criada e fica aguardando, e "Rodar agora" libera quando o limite permitir.

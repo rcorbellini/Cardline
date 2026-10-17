@@ -42,7 +42,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/admin-rerun|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   if (S.viewAs && !OWN.test(path)) opts = { ...opts, headers: { ...opts.headers, 'X-Cardline-Owner': String(S.viewAs.id) } };
   const r = await fetch(path, opts);
@@ -1041,13 +1041,14 @@ function renderRun() {
       <button class="btn ghost" data-action="admin-rerun" title="O dono da pipeline recebe um aviso e a pipeline fica anotada">Reprocessar como administrador</button></span>` : ''}
     ${held && !RO() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
-  const adm = r.options?.admin_reprocessed;
+  const adm = r.options?.admin_reprocessed, admEdit = r.options?.admin_edited;
   patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster selado' : 'boosters selados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
     (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos selados (${esc(setTitle(r.options.sealed.set))})` : '') +
     (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : '') +
-    (adm ? ` · <span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : ''));
+    (adm ? ` · <span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : '') +
+    (admEdit ? ` · <span class="admnote" title="Um administrador corrigiu a carta ou o acabamento a pedido">${admEdit.count === 1 ? 'uma carta corrigida' : `${admEdit.count} correções`} por um administrador em ${dt(admEdit.at)}</span>` : ''));
   const hits = RO() || !S.lists || r.kind === 'lacrados' ? [] : S.lists.lists.map(l => ({ l,  // as cartas desta pipeline que entram nas suas listas
     n: (r.cards || []).filter(x => !x.out && r.card_info?.[x.card] && listMember(l, x.card, r.card_info[x.card])).length })).filter(x => x.n);
   $('#r-lists').hidden = !hits.length;
@@ -1140,6 +1141,8 @@ function renderRun() {
 
   const cards = r.cards || [];
   const editable = !active(r) && !RO();
+  // o administrador corrige a carta e o foil na pipeline de outra conta (o resto, e as listas, é só do dono)
+  const adminEdit = !active(r) && RO() && !!S.me?.admin && r.kind !== 'lacrados';
   $('#r-cards-title').textContent = r.kind === 'lacrados' ? 'Boosters' : 'Cartas';
   renderUnsure(r, editable);
   renderRunSets(r, editable);
@@ -1147,7 +1150,7 @@ function renderRun() {
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
-  patch($('#r-cards-sub'), !cards.length ? '' : editable ? 'deslize uma carta para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'} ao lado da imagem oficial`);
+  patch($('#r-cards-sub'), !cards.length ? '' : editable ? 'deslize uma carta para editar ou remover' : adminEdit ? 'deslize uma carta para a direita para corrigir a carta ou o acabamento' : `recorte ${r.photo ? 'da foto' : 'do vídeo'} ao lado da imagem oficial`);
   const nrep = r.repeated || 0;
   patch($('#r-sanitize'), cards.length && !RO() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
     title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : '');
@@ -1159,10 +1162,10 @@ function renderRun() {
     const marks = (x.lists || []).map(id => S.lists?.lists.find(l => l.id === id)).filter(Boolean);
     const listsBlock = marks.length ? cardListsDl(marks.map(l => cardListRow(l, listMember(l, x.card, c), false, { link: true }))) : '';
     const removedMark = x.lists_edited && !marks.length && (x.lists_auto || []).length;
-    return `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}">
-      ${editable ? `<div class="swipe-act left"><button data-action="edit-card" data-uid="${esc(x.uid)}" aria-label="Editar a carta ${name}">${PENCIL}<span>Editar</span></button></div>
-      <div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
-      <div class="pull${editable ? ' draggable' : ''}" data-card="${esc(x.card)}" data-foil="${x.foil}" title="${x === best ? 'Melhor carta' : ''}">
+    return `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}"${editable ? '' : ' data-noremove'}>
+      ${editable || adminEdit ? `<div class="swipe-act left"><button data-action="edit-card" data-uid="${esc(x.uid)}" aria-label="Editar a carta ${name}">${PENCIL}<span>Editar</span></button></div>` : ''}
+      ${editable ? `<div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
+      <div class="pull${editable || adminEdit ? ' draggable' : ''}" data-card="${esc(x.card)}" data-foil="${x.foil}" title="${x === best ? 'Melhor carta' : ''}">
       <span class="n">#${x.n}</span>
       ${x.crop ? `<img loading="lazy" src="${esc(x.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}" draggable="false">` : '<span class="noimg">sem recorte</span>'}
       ${img(c, false, x.lang)}
@@ -1185,11 +1188,12 @@ function renderRun() {
         <span>${esc(c.name)}${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}${x.foil ? ` <span class="foilpill">${foilTag(r.game)}</span>` : ''}</span>
         ${editable ? `<button class="btn ghost small" data-action="restore-card" data-uid="${esc(x.uid)}">Restaurar</button>` : ''}</li>`;
     }).join('')}</ul></div>` : ''}
-    ${RO() ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
+    ${RO() && !adminEdit ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
       <p>${active(r) ? 'A pipeline está rodando; as cartas ficam editáveis quando ela terminar.'
         : pending ? `Edições pendentes: preços${cadastro ? ' e coleção' : ', coleção e vídeo'} só mudam depois de reprocessar.`
+        : adminEdit ? 'Deslize uma carta para a direita para corrigir a carta ou o acabamento, depois reprocesse. A pessoa recebe um aviso.'
         : 'Deslize uma carta para a direita para editar (trocar por outra ou marcar o acabamento) ou para a esquerda para remover, depois reprocesse.'}</p>
-      <button class="btn" data-action="resume" ${pending && editable ? '' : 'disabled'}>Reprocessar com as edições</button>
+      <button class="btn" data-action="${adminEdit ? 'admin-rerun' : 'resume'}"${adminEdit ? ' data-from=""' : ''} ${pending && (editable || adminEdit) ? '' : 'disabled'}>Reprocessar com as edições</button>
     </div>`}` : '');
   }
 
@@ -1601,9 +1605,10 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'release') { await api(`/api/runs/${id}/release`, { method: 'POST' }); await loadQuota(); }
     if (action === 'rerun') await api(`/api/runs/${id}/rerun`, json({ from_step: $('#r-from').value }));
     if (action === 'admin-rerun') {
-      const from = $('#r-from').value, label = S.run.steps.find(x => x.name === from)?.label;
+      const edits = target.dataset.from !== undefined;  // o botão das edições pendentes: continua de onde as correções pedem
+      const from = edits ? null : $('#r-from').value, label = S.run.steps.find(x => x.name === from)?.label;
       if (!await ask(`Reprocessar a pipeline #${id} de @${S.viewAs.handle}?`, { ok: 'Reprocessar',
-        text: `Roda de novo a partir de “${label}”. A pessoa recebe um aviso e a pipeline fica anotada como reprocessada por um administrador.` })) return;
+        text: `${edits ? 'Aplica as correções.' : `Roda de novo a partir de “${label}”.`} A pessoa recebe um aviso e a pipeline fica anotada como reprocessada por um administrador.` })) return;
       await api(`/api/runs/${id}/admin-rerun`, json({ from_step: from }));
     }
     if (action === 'delete') {
@@ -1736,7 +1741,7 @@ cardsEl.addEventListener('pointermove', ev => {
     if (swipe.open && swipe.open !== d.li) closeSwipe();
   }
   const limit = SWIPE_W * 1.3;
-  d.x = Math.max(-limit, Math.min(limit, d.base + dx));
+  d.x = Math.max(d.li.hasAttribute('data-noremove') ? 0 : -limit, Math.min(limit, d.base + dx));
   setSwipe(d.li, d.x, false);
 });
 const endSwipe = ev => {
@@ -1772,7 +1777,7 @@ function editCard(uid) {
   let card = { ...r.card_info[x.card], id: x.card }, options = null, foil = x.foil;
   let lists = [...(x.lists || [])];
   // as listas que a carta toca: as que a têm e as que a pessoa marcou
-  const editRows = r.kind === 'abertura' ? (S.lists?.lists || []).filter(l => l.game === r.game && (lists.includes(l.id) || listMember(l, x.card, r.card_info[x.card]))) : [];
+  const editRows = r.kind === 'abertura' && !RO() ? (S.lists?.lists || []).filter(l => l.game === r.game && (lists.includes(l.id) || listMember(l, x.card, r.card_info[x.card]))) : [];
   const optionItem = (c, i) => `<li><button type="button" data-opt="${i}">${img(c)}
     <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
       <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
@@ -1800,7 +1805,7 @@ function editCard(uid) {
         <p class="muted">${fixed ? `${esc(rar(card.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
           : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}.`
           : `Um booster tem uma ${esc(fl.toLowerCase())}: marcar esta carta tira a marcação automática de outra do mesmo booster.`}
-          O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para a carta e o acabamento escolhidos quando você reprocessar.</p>
+          O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para a carta e o acabamento escolhidos quando ${RO() ? 'a pipeline for reprocessada' : 'você reprocessar'}.</p>
         <div class="actions"><button class="btn" id="edit-save">Salvar</button></div>
         <p class="error" id="edit-error" hidden></p>
       </form>`;

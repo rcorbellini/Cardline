@@ -752,11 +752,15 @@ def create_app(settings: Settings) -> FastAPI:
         """As configurações com as credenciais (YouTube, Instagram, logos) de um usuário (por padrão, de quem usa)."""
         return dataclasses.replace(settings, account=me() if user_id is None else user_id)
 
-    def run_row(run_id: int, write: bool = False):
-        """A pipeline, se ela é do usuário (ou, só para ver, de quem compartilhou com ele)."""
+    def run_row(run_id: int, write: bool = False, admin: bool = False):
+        """A pipeline, se ela é do usuário (ou, só para ver, de quem compartilhou com ele). Com `admin`, o administrador
+        também alcança a de outra conta (só nas rotas que o permitem: corrigir uma carta)."""
         run = con().execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-        if run is None or run["user_id"] != (me() if write else owner()):
+        if run is None:
             raise HTTPException(404, "Pipeline não encontrada.")
+        if run["user_id"] != (me() if write else owner()):
+            if not (admin and write and auth.is_admin(con(), settings, viewer().user)):
+                raise HTTPException(404, "Pipeline não encontrada.")
         return run
 
     def require_admin(what: str = "mexe no catálogo de sets") -> None:
@@ -1748,6 +1752,16 @@ def create_app(settings: Settings) -> FastAPI:
         runner.wake()
         return {"ok": True}
 
+    def note_admin_edit(run_id: int) -> None:
+        """Anota na pipeline que o administrador corrigiu uma carta (a página do dono mostra), e quantas correções ainda
+        não foram avisadas ao dono (`pending`: o aviso sai quando o administrador reprocessa)."""
+        c = con()
+        options = json.loads(c.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0] or "{}")
+        note = options.get("admin_edited") or {"count": 0, "pending": 0}
+        options["admin_edited"] = {"at": db.now(), "count": note["count"] + 1, "pending": note.get("pending", 0) + 1}
+        with c:
+            c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+
     @app.post("/api/runs/{run_id}/admin-rerun")
     def admin_rerun(run_id: int, body: RerunBody):
         """O administrador reprocessa a pipeline de qualquer conta (do passo pedido, ou de onde parou). Fica anotado na
@@ -1769,14 +1783,21 @@ def create_app(settings: Settings) -> FastAPI:
             options["admin_reprocessed"] = {"at": db.now(), "count": note["count"] + 1}
             with c:
                 c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
-            notify.add(c, run["user_id"], "pipeline", f"A pipeline #{run_id} foi reprocessada pelo administrador.",
-                       f"#/pipelines/{run_id}", run_id=run_id)
+            edited = options.get("admin_edited") or {}
+            n = edited.get("pending", 0)
+            if n:  # as correções feitas antes saem no mesmo aviso
+                options["admin_edited"] = {**edited, "pending": 0}
+                with c:
+                    c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+            text = (f"O administrador corrigiu {n} {'carta' if n == 1 else 'cartas'} da pipeline #{run_id} e a reprocessou."
+                    if n else f"A pipeline #{run_id} foi reprocessada pelo administrador.")
+            notify.add(c, run["user_id"], "pipeline", text, f"#/pipelines/{run_id}", run_id=run_id)
             push_job.wake()
         runner.wake()
         return {"ok": True}
 
-    def editable_run(run_id: int):
-        run = run_row(run_id, write=True)
+    def editable_run(run_id: int, admin: bool = False):
+        run = run_row(run_id, write=True, admin=admin)
         if run["status"] in ("queued", "running"):
             raise HTTPException(409, "A pipeline está rodando; espere terminar para editar.")
         return settings.root / run["dir"]
@@ -1801,12 +1822,16 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.patch("/api/runs/{run_id}/cards/{uid}")
     def edit_card(run_id: int, uid: str, body: CardPatch):
-        """Edita uma carta identificada: troca por outra e/ou muda o acabamento; vale ao reprocessar."""
+        """Edita uma carta identificada: troca por outra e/ou muda o acabamento; vale ao reprocessar. O administrador
+        também corrige a carta e o acabamento de outra conta (as listas são só do dono); fica anotado na pipeline."""
         if body.foil is None and not body.card and body.lists is None and not body.lists_auto:
             raise HTTPException(400, "Nada para editar.")
         with edit_lock:
             try:
-                folder = editable_run(run_id)
+                folder = editable_run(run_id, admin=True)
+                theirs = run_row(run_id, write=True, admin=True)["user_id"] != me()
+                if theirs and (body.lists is not None or body.lists_auto):
+                    raise HTTPException(403, "As listas são de quem é dono da pipeline: o administrador corrige só a carta e o acabamento.")
                 changed = swap_card(settings, folder, uid, body.card) if body.card else False
                 if body.foil is not None:
                     changed = set_card_foil(settings, folder, uid, body.foil) or changed
@@ -1825,12 +1850,14 @@ def create_app(settings: Settings) -> FastAPI:
                 raise HTTPException(400, str(e)) from e
             if changed:
                 pipeline.mark_stale(settings, run_id, "prices")
+                if theirs:
+                    note_admin_edit(run_id)
         return {"ok": True, "changed": changed}
 
     @app.get("/api/runs/{run_id}/cards/{uid}/options")
     def card_options(run_id: int, uid: str):
         """As sugestões para trocar uma carta da pipeline, a mais provável primeiro, cada uma com o porquê."""
-        scan = load_scan(editable_run(run_id))
+        scan = load_scan(editable_run(run_id, admin=True))
         c = next((x for x in scan["cards"] if card_uid(x) == uid), None)
         if c is None:
             raise HTTPException(404, "Carta não encontrada nesta pipeline.")

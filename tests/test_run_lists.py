@@ -224,3 +224,52 @@ def test_the_admin_reprocesses_another_accounts_pipeline_and_the_owner_is_told(s
         # a página do dono mostra a anotação
         client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
         assert client.get(f"/api/runs/{run_id}").json()["options"]["admin_reprocessed"]["count"] == 1
+
+
+@pytest.mark.contas
+def test_the_admin_fixes_the_foil_of_another_accounts_card_and_reprocesses_the_collection(settings, world, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from cardline import notify
+    from cardline.server import create_app
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    con, boss = world
+    friend = auth.upsert_user(con, "amigo@teste.dev", "Amigo")
+    third = auth.upsert_user(con, "terceiro@teste.dev", "Terceiro")
+    run_id = new_run(settings, friend, None, kind="cadastro")
+    commit(settings, con, run_id, [{**card(1, "a"), "set": "1"}, {**card(2, "b"), "set": "1"}])
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+    path = f"/api/runs/{run_id}/cards/01"
+    foils = lambda: sorted(r[0] for r in con.execute("SELECT foil FROM collection WHERE user_id = ? AND run_id = ?", (friend.id, run_id)))  # noqa: E731
+    with TestClient(create_app(settings)) as client:
+        # quem não é administrador não mexe na pipeline de outra conta
+        client.cookies.set(auth.COOKIE, auth.new_session(con, third.id))
+        assert client.patch(path, json={"foil": True}).status_code == 404
+        assert client.get(f"{path}/options").status_code == 404
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        assert client.patch("/api/runs/9999/cards/01", json={"foil": True}).status_code == 404
+        # o administrador corrige o acabamento, mas as listas e a remoção continuam só do dono
+        assert client.patch(path, json={"lists": []}).status_code == 403
+        assert client.patch(path, json={"lists_auto": True}).status_code == 403
+        assert client.delete(path).status_code == 404
+        assert client.get(f"{path}/options").status_code == 200
+        assert client.patch(path, json={"foil": True}).json() == {"ok": True, "changed": True}
+        run = client.get(f"/api/runs/{run_id}", headers={"X-Cardline-Owner": str(friend.id)}).json()  # a página abre assim
+        # a pipeline ficou desatualizada, e a anotação aparece
+        assert run["status"] == "stale" and run["options"]["admin_edited"]["count"] == 1
+        assert foils() == [0, 0]  # a coleção só muda quando reprocessa
+        # sem aviso ao dono até o administrador reprocessar; aí sai um aviso só, com as correções
+        assert notify.of(con, friend.id) == []
+        assert client.post(f"/api/runs/{run_id}/admin-rerun", json={"from_step": None}).status_code == 200
+        assert [n["text"] for n in notify.of(con, friend.id)] == [
+            f"O administrador corrigiu 1 carta da pipeline #{run_id} e a reprocessou."]
+        assert con.execute("SELECT status FROM runs WHERE id = ?", (run_id,)).fetchone()[0] == "queued"
+    # o passo que registra na coleção refaz o registro com a carta como foil
+    pipeline._prices(RunContext(settings, con, run_id))
+    pipeline._commit(RunContext(settings, con, run_id))
+    assert foils() == [0, 1]
+    options = json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])
+    assert options["admin_edited"]["pending"] == 0 and options["admin_edited"]["count"] == 1

@@ -419,6 +419,12 @@ O sino no topo, ao lado da foto, mostra os avisos da conta, com o número dos n�
 administrador vê **Reprocessar como administrador**, com o passo inicial. A pipeline fica anotada ("reprocessada por um
 administrador em…", e quantas vezes) e o dono recebe um aviso. `POST /api/runs/{id}/admin-rerun {"from_step"}`.
 
+**Corrigir uma carta de outra conta (administrador):** na mesma página, o administrador desliza uma carta para a
+direita e corrige **qual é a carta** ou **se é foil** (por exemplo, o foil de Magic, que o cardline ainda não deduz).
+As listas e a remoção de carta continuam só do dono. A pipeline fica "desatualizada" e anotada ("uma carta corrigida
+por um administrador em…"); **Reprocessar com as edições** refaz o registro na coleção do dono, que recebe um aviso
+com o número de correções. `PATCH /api/runs/{id}/cards/{uid} {"foil", "card"}`.
+
 Abrir o sino marca os avisos como lidos, e tocar num aviso abre a pipeline ou a negociação.
 
 **No celular, com o cardline fechado:** no sino, **Ativar** faz este aparelho receber cada aviso como notificação
