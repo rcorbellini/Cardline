@@ -4684,7 +4684,7 @@ function listForm(l) {
       <p class="kvnote" id="list-note"></p></div>
       <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
       <div class="actions"><button class="btn" id="list-save">${l ? 'Salvar' : 'Criar a lista'}</button></div>
-      ${l ? '<p class="center"><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button></p>' : ''}
+      ${l ? '<p class="formdel"><button type="button" class="linkbtn danger" id="list-del">Excluir a lista</button></p>' : ''}
       <p class="error" id="list-error" hidden></p>
     </form>`;
   $('#dlg').className = 'dlg narrow';

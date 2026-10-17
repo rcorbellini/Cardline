@@ -1444,6 +1444,7 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .lpill { font-size: 11px; font-weight: 750; border-radius: 999px; padding: 3px 8px; background: rgb(0 0 0 / .72); color: rgb(255 255 255 / .85); }
 .lpill.have { background: var(--on); color: #fff; }
 p.center { text-align: center; margin: -32px 0 40px; }
+.formdel { margin: 0; text-align: center; }  /* "Excluir a lista", embaixo do rodapé do formulário: só o espaço da grade, sem a margem negativa do p.center */
 /* a visão geral das listas: arrastar pelo ⠿ muda a ordem (que vale para a reserva das exclusivas) */
 .listrows > li { display: flex; align-items: center; }
 .listrows > li > a { flex: 1; min-width: 0; }

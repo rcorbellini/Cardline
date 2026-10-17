@@ -462,6 +462,9 @@ mesmo em todos os gráficos:
 - **`patch()` compara o HTML.** Um id que muda a cada chamada (contador, `Date.now()`) faz o polling redesenhar
   tudo: o tooltip some e o formulário aberto perde o que foi digitado. Use ids fixos e, num diálogo com formulário
   aberto, não redesenhe (`openSealed(key, keep)`).
+- **`p.center` tem margem negativa** (`-32px` em cima, feita para o "Escolher outra foto" embaixo do recorte). Um link no
+  rodapé de um formulário ("Excluir a lista") usa `.formdel`, que só tem o espaço da grade; com `p.center`, ele subiu 32 px e
+  ficou por cima do botão Salvar (o dono viu em 16/10/2026).
 - **Texto que não quebra num valor à direita:** `.setref` é `nowrap`. Dentro de `.kv`, ele precisa de
   `white-space: normal`.
 - **Item de flex ou grid com texto longo** precisa de `min-width: 0`, e `input` numa linha flex precisa de
