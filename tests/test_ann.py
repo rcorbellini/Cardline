@@ -68,3 +68,11 @@ def test_a_photo_searched_in_parallel_gives_the_same_sets_as_one_by_one(world):
     noise = np.random.default_rng(99).integers(0, 256, (700, 500, 3), dtype=np.uint8)  # nada conhecido
     with pytest.raises(RuntimeError, match="Nenhuma carta reconhecida"):
         scan.photo_sets(par, noise, progress, "lorcana")
+
+
+def test_the_hnsw_index_leaves_the_memory_when_the_detection_is_over(world):
+    settings, _ = world
+    ann.build(settings, "lorcana", log=lambda *_: None)
+    assert ann.open_engine(settings, "lorcana", ["1", "2", "3"]) is not None and ann._CACHE
+    ann.release()
+    assert not ann._CACHE  # o scan, depois da detecção, conta com essa memória

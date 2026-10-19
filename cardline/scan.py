@@ -512,6 +512,7 @@ def scan_video(
     weak_sets: list[dict] = []  # sets vistos de leve que não firmaram: para conferir na página
     set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
                               else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets))
+    ann.release()  # a detecção dos sets acabou: o índice HNSW sai da memória antes de o scan contar com ela
     per_card, workers = plan_workers(settings, set_codes)
     ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
     base = {}

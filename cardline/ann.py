@@ -103,6 +103,15 @@ def is_fresh(settings: Settings, game: str) -> bool:
 _CACHE: dict[tuple[str, str], Engine] = {}
 
 
+def release() -> None:
+    """Solta o índice HNSW da memória (~6 GB em Magic). O scan escolhe quantos processos usar e quantos pontos por carta
+    pela memória livre: com o índice ainda carregado depois da detecção dos sets, ele via 6 GB a menos."""
+    import gc
+
+    _CACHE.clear()
+    gc.collect()
+
+
 def open_engine(settings: Settings, game: str, codes: list[str]) -> Engine | None:
     """O índice HNSW do jogo, se existe e está em dia com os sets indexados; senão None (usa o FLANN em lotes)."""
     faiss_path, meta_path = paths(settings, game)
