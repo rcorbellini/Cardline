@@ -290,9 +290,12 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   ficou com ela). O estado vem de `lists.plan` (`Plan.busy`: lista → carta → {outra lista: cópias}) e chega como `busy` e
   `busy_in` em cada carta e em cada lista.
   - **Tem:** a cópia completa a lista (como antes: colorida; no deck, "1/1").
-  - **Em outra lista:** o dono tem a carta, mas a cópia é de outra lista exclusiva. A carta fica **colorida** (você a tem),
-    com contorno tracejado e a pílula com cadeado "🔒 em Moxfield" (`.tile.busy`, `.lpill.busy`; na tabela, `tr.busy` com
-    uma faixa lateral). No deck, "2/4" continua e a pílula do cadeado diz de quem são as outras cópias.
+  - **Em outra lista:** o dono tem a carta, mas a cópia é de outra lista exclusiva. A carta fica em **preto e branco** (menos
+    apagada que a que falta) **com a borda tracejada laranja** e a pílula com cadeado "🔒 em Moxfield" (`.tile.busy`,
+    `.lpill.busy`; o dono pediu a carta sem cor em 19/10/2026, e a borda é o que a separa da que falta). **No modo Lista
+    (tabela) vale o mesmo da grade**: miniatura em preto e branco com a bordinha tracejada (`tr.busy .cthumb img`), sem faixa
+    lateral. A coluna dos estados tem 180 px e o nome da lista trunca com reticências. No deck, "2/4" continua e a pílula do
+    cadeado diz de quem são as outras cópias.
   - **Falta:** o dono não tem. Apagada e sem cor, como antes (`.tile.missing`).
   - **A barra** (`listBar`, `.bar.stack`) tem três trechos: o que tem (azul), o que está em outra lista (**laranja listrado**,
     `--busy`) e o que falta (vazio). O texto diz o mesmo e **só chama de "falta" o que o dono não tem**: "3 de 9 · 🔒 4 em
