@@ -285,6 +285,29 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
     toque que muda a lista direto;
   - na busca, sem busca nem filtro, nada de catálogo inteiro: a página pede um, e o servidor responde `need_filter`
     e recusa o "Adicionar todas". A lista nova abre direto em "Adicionar cartas".
+- **Três estados da carta numa lista: tem, em outra lista, falta** (o dono pediu, 19/10/2026, depois de um deck mostrar
+  como "faltando" cartas que ele tinha na coleção: duas listas exclusivas pediam a mesma cópia, e a de cima na ordem
+  ficou com ela). O estado vem de `lists.plan` (`Plan.busy`: lista → carta → {outra lista: cópias}) e chega como `busy` e
+  `busy_in` em cada carta e em cada lista.
+  - **Tem:** a cópia completa a lista (como antes: colorida; no deck, "1/1").
+  - **Em outra lista:** o dono tem a carta, mas a cópia é de outra lista exclusiva. A carta fica **colorida** (você a tem),
+    com contorno tracejado e a pílula com cadeado "🔒 em Moxfield" (`.tile.busy`, `.lpill.busy`; na tabela, `tr.busy` com
+    uma faixa lateral). No deck, "2/4" continua e a pílula do cadeado diz de quem são as outras cópias.
+  - **Falta:** o dono não tem. Apagada e sem cor, como antes (`.tile.missing`).
+  - **A barra** (`listBar`, `.bar.stack`) tem três trechos: o que tem (azul), o que está em outra lista (**laranja listrado**,
+    `--busy`) e o que falta (vazio). O texto diz o mesmo e **só chama de "falta" o que o dono não tem**: "3 de 9 · 🔒 4 em
+    Moxfield · faltam 2" (visão geral e cartão "Tenho"/"Deck"). Na página da lista, um aviso (`.warnbox.busynote`) explica a regra
+    ("entre duas listas exclusivas, a de cima na ordem fica com a cópia") e leva para mudar a ordem.
+  - **Fontes** (pesquisa antes de desenhar, como o projeto pede): a HIG de cor e acessibilidade diz para **não usar só a cor**
+    para diferenciar objetos ou estados: dar a mesma informação por texto ou forma, e testar em escala de cinza
+    (<https://developer.apple.com/help/app-store-connect/manage-app-accessibility/differentiate-without-color-alone-evaluation-criteria>);
+    por isso o estado tem o texto da pílula, o cadeado, o contorno tracejado e a listra, além do laranja. Sobre a barra, a HIG de
+    indicadores de progresso (<https://developer.apple.com/design/human-interface-guidelines/progress-indicators>): a barra
+    determinada mostra quanto já foi concluído e deve ser fiel ao que reporta.
+  - **Cor:** `--busy` (laranja do sistema: `rgb(196 98 0)` no claro, `rgb(255 159 10)` no escuro, para ter contraste no vidro).
+    Uma cor só para este sentido; não reaproveita `--s-spent` (o gasto dos gráficos).
+  - **Armadilha:** a barra **não pode se chamar `.seg`**: `.seg` já é o controle segmentado (vidro, borda e `padding: 3px`), que
+    deixava a altura do trecho em 0. Por isso é `.bar.stack`.
 - **O cadeado** (`LOCK`, desenho próprio de traço) marca a cópia reservada: na pílula da quantidade da sua grade, nas
   cópias do detalhe ("Reservada para Deck do Jafar · Liberar para troca") e, na coleção de outra pessoa, no lugar
   do "Tenho interesse" ("Reservada", em texto cinza, sem cara de botão).

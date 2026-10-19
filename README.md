@@ -145,6 +145,11 @@ Ao criar (ou em **Editar a lista**), a lista ganha mais uma escolha:
   Na aba **Listas**, arraste a lista pelo ⠿ (no teclado, as setas) para mudar a ordem: entre as exclusivas, a de cima
   pega as cartas primeiro.
 
+  Cada carta da lista tem **três estados**: **tem** (a cópia completa a lista), **em outra lista** (você tem a carta, mas a
+  cópia ficou com uma lista exclusiva que vem antes na ordem: aparece colorida, com contorno tracejado e a pílula "🔒 em
+  Moxfield") e **falta**. A barra de progresso mostra os três (azul, laranja listrado e vazio), e a lista avisa quantas cartas
+  estão com outra lista e como mudar a ordem. "Falta" só conta o que você realmente não tem.
+
 A página da lista funciona como um carrinho. Ela mostra as cartas da lista, coloridas as que você tem e apagadas as
 que faltam (no deck, com **2/4**; **em outra lista** quando a sua cópia está reservada numa lista exclusiva), com os
 mesmos filtros e a mesma visualização da coleção (**Grade | Lista**, a mesma escolha da coleção). **+ Adicionar

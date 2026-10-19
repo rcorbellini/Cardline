@@ -46,6 +46,9 @@ class Plan:
     have_side: dict[int, dict[str, int]] = field(default_factory=dict)  # o mesmo, no sideboard do deck
     reserved: dict[int, list[int]] = field(default_factory=dict)  # cópia → listas que ela completa
     used: set[int] = field(default_factory=set)  # as cópias que contam em alguma lista (as liberadas também)
+    # o que a lista pede e o dono TEM, mas está reservado por outra lista exclusiva: lista → carta → {outra lista: cópias}
+    busy: dict[int, dict[str, dict[int, int]]] = field(default_factory=dict)
+    busy_side: dict[int, dict[str, dict[int, int]]] = field(default_factory=dict)
 
 
 def _key(card: sqlite3.Row | dict) -> tuple[str, str, str]:
@@ -424,6 +427,7 @@ def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: s
         names = {_key(mrows[cid]): cid for cid in current if cid in mrows}
     lplan = plan(con, lst["user_id"]) if lplan is None else lplan
     got = (lplan.have_side if side else lplan.have).get(lst["id"], {})
+    lent = (lplan.busy_side if side else lplan.busy).get(lst["id"], {})
     by_card, by_name = _owned(con, lst)
     out, seen = [], set()
     for r, n in items:
@@ -437,7 +441,8 @@ def _status(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, text: s
             continue
         own = by_name.get(_key(r), 0) if deck else by_card.get(r["id"], 0)
         x = {"card": r["id"], "member": member, "qty": current[member] if member else n,
-             "have": got.get(member, 0) if member else 0, "own": own}
+             "have": got.get(member, 0) if member else 0, "own": own,
+             "busy": sum(lent.get(member, {}).values()) if member else 0, "busy_in": sorted(lent.get(member, {})) if member else []}
         ok = x["have"] >= x["qty"] if member else own > 0
         if have != "all" and (have == "have") != ok:
             continue
@@ -497,6 +502,8 @@ def _browse_both(con: sqlite3.Connection, lst: sqlite3.Row, flt: dict | None, te
         items.append({"card": cid, "own": base["own"], "board": ("main" if not s else "side" if not m else None) if sections else None,
                       "member": m["member"] if m else None, "qty": m["qty"] if m else 0, "have": m["have"] if m else 0,
                       "smember": s["member"] if s else None, "sqty": s["qty"] if s else 0, "shave": s["have"] if s else 0,
+                      "busy": m["busy"] if m else 0, "busy_in": m["busy_in"] if m else [],
+                      "sbusy": s["busy"] if s else 0, "sbusy_in": s["busy_in"] if s else [],
                       "in_main": m is not None, "in_side": s is not None})
     if sort == "name":
         items.sort(key=lambda x: (rows[x["card"]]["name"].casefold(), (rows[x["card"]]["version"] or "").casefold()))
@@ -567,7 +574,7 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
         by_card[c["card_id"]].append(c)
         by_name[_key(c)].append(c)
     names: dict[str, tuple] = {}
-    claimed: set[int] = set()  # as cópias das listas exclusivas
+    claimed: dict[int, int] = {}  # as cópias das listas exclusivas → a lista que ficou com cada uma
     order = sorted(lists, key=lambda lst: (not lst["exclusive"], lst["position"] or lst["id"], lst["id"]))
     for lst in order:
         boards = [(False, members(con, lst))] + ([(True, members(con, lst, True))] if has_side(lst) else [])
@@ -583,14 +590,19 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
             have = out.have_side.setdefault(lst["id"], {}) if side else out.have[lst["id"]]
             for card_id, qty in want.items():
                 pool = by_name.get(names.get(card_id), []) if lst["kind"] == "deck" else by_card.get(card_id, [])
-                pool = [c for c in pool if c["id"] not in claimed and c["id"] not in taken and (c["foil"] or not lst["foil_only"])]
+                pool = [c for c in pool if c["id"] not in taken and (c["foil"] or not lst["foil_only"])]
+                theirs = [c for c in pool if claimed.get(c["id"], lst["id"]) != lst["id"]]  # já são de outra lista exclusiva
+                pool = [c for c in pool if c["id"] not in claimed]
                 chosen = sorted(pool, key=lambda c: (bool(c["tradable"]), c["id"] not in out.used, c["id"]))[:qty]
                 have[card_id] = len(chosen)
+                if theirs and len(chosen) < qty:  # falta cópia para esta lista, mas o dono a tem: está noutra lista
+                    counts = Counter(claimed[c["id"]] for c in theirs[: qty - len(chosen)])
+                    (out.busy_side if side else out.busy).setdefault(lst["id"], {})[card_id] = dict(counts)
                 for c in chosen:
                     out.used.add(c["id"])
                     taken.add(c["id"])
                     if lst["exclusive"]:
-                        claimed.add(c["id"])
+                        claimed[c["id"]] = lst["id"]
                     if not c["tradable"] and not lst["tradable"]:  # a cópia liberada ou a lista liberada não reservam
                         out.reserved.setdefault(c["id"], []).append(lst["id"])
     return out
@@ -636,27 +648,39 @@ def warnings(con: sqlite3.Connection, lst: sqlite3.Row, want: dict[str, int]) ->
     return out
 
 
-def _board(lst: sqlite3.Row, want: dict[str, int], have: dict[str, int], price) -> dict:
-    """Uma das listas do deck (o deck ou o sideboard): as cartas, quantas tem e quanto custa completar."""
-    cards = [{"card": cid, "qty": qty, "have": have.get(cid, 0)} for cid, qty in want.items()]
-    return {"total": sum(want.values()), "have": sum(x["have"] for x in cards),
+def _board(lst: sqlite3.Row, want: dict[str, int], have: dict[str, int], price, busy: dict[str, dict[int, int]] | None = None) -> dict:
+    """Uma das listas do deck (o deck ou o sideboard): as cartas, quantas tem e quanto custa completar. `busy` é o que
+    a lista pede e o dono tem, mas está reservado por outra lista (carta → {lista: cópias})."""
+    busy = busy or {}
+    cards = [{"card": cid, "qty": qty, "have": have.get(cid, 0), "busy": sum(busy.get(cid, {}).values()), "busy_in": sorted(busy.get(cid, {}))}
+             for cid, qty in want.items()]
+    return {"total": sum(want.values()), "have": sum(x["have"] for x in cards), "busy": sum(x["busy"] for x in cards),
             "missing_usd": sum((price(x["card"]) or 0) * (x["qty"] - x["have"]) for x in cards), "cards": cards}
 
 
 def summary(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int], prices: dict[str, sqlite3.Row],
-            have_side: dict[str, int] | None = None) -> dict:
+            have_side: dict[str, int] | None = None, busy: dict[str, dict[int, int]] | None = None,
+            busy_side: dict[str, dict[int, int]] | None = None) -> dict:
     """A lista para a página: as cartas (quantas pede e quantas tem), o progresso e quanto custa completar hoje. No deck
-    de Magic, o sideboard vem à parte (`side`), e `missing_usd` soma as duas listas."""
+    de Magic, o sideboard vem à parte (`side`), e `missing_usd` soma as duas listas. `busy` conta as cartas que o dono tem
+    mas estão reservadas por outra lista exclusiva (`busy_in` diz quais listas: id, nome e cópias)."""
     want = members(con, lst)
     price = lambda cid: db.price_usd(prices[cid], bool(lst["foil_only"])) if cid in prices else None  # noqa: E731
-    main = _board(lst, want, have, price)
+    main = _board(lst, want, have, price, busy)
     cards = main["cards"]
     owned = sorted((x for x in cards if x["have"]), key=lambda x: -(price(x["card"]) or 0))
-    side = _board(lst, members(con, lst, True), have_side or {}, price) if has_side(lst) else None
+    side = _board(lst, members(con, lst, True), have_side or {}, price, busy_side) if has_side(lst) else None
+    by_list: Counter = Counter()
+    for table in (busy or {}, busy_side or {}):
+        for counts in table.values():
+            by_list.update(counts)
+    names = {r["id"]: r["name"] for r in con.execute(
+        f"SELECT id, name FROM lists WHERE id IN ({','.join('?' * len(by_list))})", list(by_list))} if by_list else {}
     return {
         "id": lst["id"], "name": lst["name"], "kind": lst["kind"], "game": lst["game"],
         "foil_only": bool(lst["foil_only"]), "exclusive": bool(lst["exclusive"]), "tradable": bool(lst["tradable"]), "updated_at": lst["updated_at"],
-        "total": main["total"], "have": main["have"],
+        "total": main["total"], "have": main["have"], "busy": main["busy"],
+        "busy_in": [{"id": i, "name": names.get(i, "?"), "n": n} for i, n in by_list.most_common()],
         "missing_usd": main["missing_usd"] + (side["missing_usd"] if side else 0),
         "cover": [x["card"] for x in (owned or sorted(cards, key=lambda x: -(price(x["card"]) or 0)))[:3]],
         "cards": cards, "warnings": warnings(con, lst, want),

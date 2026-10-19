@@ -4357,10 +4357,26 @@ const nint = n => n.toLocaleString('pt-BR');  // contagem, sem casas decimais
 const listKind = l => l.kind === 'deck' ? 'Deck' : 'Coleção';
 const listUrl = (l, add) => `#/colecao/listas/${l.id}${add ? '/adicionar' : ''}?jogo=${S.game}`;
 const addLabel = l => l.has_side ? 'cartas' : l.kind === 'deck' ? 'ao deck' : 'à coleção';  // "Adicionar cartas" (Magic: o deck e o side ficam na tela) / "ao deck" / "à coleção"
-function boardLine(label, have, total) {  // "Deck: 40 de 100 · faltam 60" e a barra, de uma das listas
-  const left = total - have;
-  return `<small><span>${label ? `${label}: ` : ''}${have} de ${total}</span>${!total ? ' · <span>vazio</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completo</span>'}</small>
-      <div class="bar"><i style="width:${total ? Math.round(have / total * 100) : 0}%"></i></div>`;
+// Três estados da carta numa lista (docs/design.md, "Tem, em outra lista, falta"): TEM (cópia que completa a lista), EM OUTRA LISTA
+// (o dono tem a carta, mas uma lista exclusiva de cima na ordem ficou com a cópia) e FALTA (não tem). A barra mostra os três.
+const listName = id => S.lists?.lists.find(x => x.id === id)?.name || '?';
+const busyWhere = (ids, n) => ids?.length === 1 ? `em ${listName(ids[0])}` : ids?.length > 1 ? `em ${ids.length} listas` : (n ? 'em outra lista' : '');
+const busyWhereOf = l => l.busy_in?.length === 1 ? `em ${l.busy_in[0].name}` : l.busy_in?.length > 1 ? `em ${l.busy_in.length} listas` : 'em outra lista';
+// "14 de 19 · 5 em Moxfield · faltam 2": só diz "faltam" do que o dono realmente não tem
+function listCount(label, have, total, busy, where, noun = 'completo') {
+  const left = total - have, miss = left - busy;
+  return `<span>${label ? `${label}: ` : ''}${have} de ${total}</span>${!total ? ' · <span>vazio</span>' : ''}`
+    + (busy ? ` · <span class="busytxt">${LOCK}${busy} ${where}</span>` : '')
+    + (miss > 0 ? ` · <span>${miss === 1 ? 'falta 1' : `faltam ${miss}`}</span>` : '')
+    + (total && !left ? ` · <span class="up">${noun}</span>` : '');
+}
+function listBar(have, busy, total) {  // a barra: o que tem, o que está em outra lista (listrado) e o que falta (vazio)
+  const pct = n => total ? Math.round(n / total * 100) : 0, a = pct(have), b = Math.min(100 - a, pct(busy));
+  const label = `${have} de ${total}${busy ? `, ${busy} em outra lista` : ''}`;
+  return `<div class="bar stack" role="img" aria-label="${label}"><i class="have" style="width:${a}%"></i>${b ? `<i class="busy" style="width:${b}%"></i>` : ''}</div>`;
+}
+function boardLine(label, have, total, busy = 0, where = '') {  // "Deck: 40 de 100 · faltam 60" e a barra, de uma das listas
+  return `<small>${listCount(label, have, total, busy, where)}</small>${listBar(have, busy, total)}`;
 }
 function listRow(l) {
   const left = l.total - l.have + (l.has_side ? l.side.total - l.side.have : 0);
@@ -4370,9 +4386,10 @@ function listRow(l) {
     <span class="rinfo">
       <span class="rtitle"><b>${esc(l.name)}</b><span class="kindchip ${l.kind}">${listKind(l)}</span></span>
       <small>${l.exclusive ? '<span>exclusiva</span> · ' : ''}<span>alterada em ${new Date(l.updated_at).toLocaleDateString('pt-BR')}</span></small>
-      ${l.has_side ? boardLine('Deck', l.have, l.total) + boardLine('Side', l.side.have, l.side.total) : `<small><span>${l.have} de ${l.total}</span>${!l.total ? ' · <span>vazia</span>' : left ? ` · <span>${left === 1 ? 'falta 1' : `faltam ${left}`}</span>` : ' · <span class="up">completa</span>'}</small>`}
+      ${l.has_side ? boardLine('Deck', l.have, l.total, l.busy, busyWhereOf(l)) + boardLine('Side', l.side.have, l.side.total, l.side.busy, busyWhereOf(l))
+        : `<small>${listCount('', l.have, l.total, l.busy, busyWhereOf(l), 'completa')}</small>`}
       ${left ? `<small class="svalm"><span><b class="num">${money(l.missing_usd)}</b> para completar</span></small>` : ''}
-      ${l.has_side ? '' : `<div class="bar"><i style="width:${l.total ? Math.round(l.have / l.total * 100) : 0}%"></i></div>`}
+      ${l.has_side ? '' : listBar(l.have, l.busy, l.total)}
     </span>
     ${left ? `<span class="sval"><b class="num">${money(l.missing_usd)}</b><small>para completar</small></span>` : ''}
   </a>${RO() ? '' : `<button type="button" class="listdel" data-list-del="${l.id}" aria-label="Excluir a lista “${esc(l.name)}”" title="Excluir a lista">${TRASH}</button>`}</li>`;
@@ -4478,6 +4495,21 @@ async function loadOffers(l) {
 // lista). Tocar numa carta abre o detalhe, com a chave de cada lista; "Adicionar todas" e "Remover todas" valem para o
 // que o filtro mostra. Os filtros nascem uma vez por página, para não perder o que se digita
 let LV = null;  // o estado da página da lista aberta: os filtros e as cartas que vieram
+// "5 em Moxfield · faltam 2" no cartão de número: o que o dono tem preso noutra lista não conta como falta
+function listSub(total, left, busy, l, done, empty = 'vazio') {
+  if (!total) return empty;
+  if (!left) return done;
+  const miss = left - busy;
+  return [busy ? `${busy} ${busyWhereOf(l)}` : '', miss > 0 ? (miss === 1 ? 'falta 1 carta' : `faltam ${miss} cartas`) : ''].filter(Boolean).join(' · ');
+}
+// o aviso do topo: quando duas listas exclusivas pedem a mesma carta, a de cima na ordem fica com a cópia
+function busyNote(l) {
+  const n = l.busy + (l.has_side ? l.side.busy : 0);
+  if (!n) return '';
+  const names = (l.busy_in || []).map(b => `“${esc(b.name)}”`).join(', ');
+  return `<p class="warnbox busynote">${LOCK}<span><b>${n === 1 ? '1 carta está' : `${n} cartas estão`} com outra lista.</b> Você tem ${n === 1 ? 'a cópia' : 'as cópias'}, mas ${n === 1 ? 'ela é' : 'elas são'} de ${names}:
+    entre duas listas exclusivas, a de cima na ordem fica com a cópia.${RO() ? '' : ` <a href="#/colecao/listas?jogo=${S.game}">Mudar a ordem das listas</a>`}</span></p>`;
+}
 function renderList() {
   const box = $('#col-listas'), l = S.lists.lists.find(x => x.id === S.listId);
   if (!l) { box.dataset.list = ''; LV = null; patch(box, `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a><p class="empty">Lista não encontrada: ela pode ser de outro jogo.</p>`); return; }
@@ -4504,10 +4536,11 @@ function renderList() {
     <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
     <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar o texto</button>' : ''}</p>
     <div class="stats">${l.has_side
-      ? `${statCard('Deck', `${l.have} de ${l.total}`, !l.total ? 'vazio' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completo')}
-      ${statCard('Side', `${l.side.have} de ${l.side.total}`, !l.side.total ? 'vazio' : sideLeft ? (sideLeft === 1 ? 'falta 1 carta' : `faltam ${sideLeft} cartas`) : 'completo')}`
-      : statCard('Tenho', `${l.have} de ${l.total}`, !l.total ? 'lista vazia' : left ? (left === 1 ? 'falta 1 carta' : `faltam ${left} cartas`) : 'completa')}
+      ? `${statCard('Deck', `${l.have} de ${l.total}`, listSub(l.total, left, l.busy, l, 'completo'))}
+      ${statCard('Side', `${l.side.have} de ${l.side.total}`, listSub(l.side.total, sideLeft, l.side.busy, l, 'completo'))}`
+      : statCard('Tenho', `${l.have} de ${l.total}`, listSub(l.total, left, l.busy, l, 'completa', 'lista vazia'))}
       ${statCard('Para completar', money(l.missing_usd), 'pelo preço de hoje')}</div>
+    ${busyNote(l)}
     ${l.warnings.length ? `<ul class="listwarn">${l.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${RO() ? (S.me?.user ? `<div class="listcta"><button type="button" class="btn ghost" data-list-dup title="Cria uma lista sua com as mesmas cartas">Copiar para as minhas listas</button></div>` : '')
       : `<div class="listcta"><a class="btn" href="${listUrl(l, true)}">+ Adicionar ${addLabel(l)}</a>
@@ -4569,21 +4602,26 @@ function listState(l, x) {
   if (LV.both) {  // o deck de Magic em "Adicionar cartas": a situação no deck e no side, e de onde a lista colada trouxe a carta
     const inl = !!x.member || !!x.smember;
     const ok = inl ? (!x.member || x.have >= x.qty) && (!x.smember || x.shave >= x.sqty) : x.own > 0;
-    const pills = [x.member && `deck ${x.have}/${x.qty}`, x.smember && `side ${x.shave}/${x.sqty}`,
+    const pills = [x.member && `deck ${x.have}/${x.qty}`, x.busy && busyPill(x.busy_in, x.busy), x.smember && `side ${x.shave}/${x.sqty}`,
+      x.sbusy && busyPill(x.sbusy_in, x.sbusy),
       x.board && !(x.board === 'side' ? x.smember : x.member) && `para o ${x.board === 'side' ? 'side' : 'deck'}`].filter(Boolean);
-    return { inl, ok, mark: inl, pills };
+    return { inl, ok, busy: !ok && (x.busy > 0 || x.sbusy > 0), mark: inl, pills };
   }
   const inl = !!x.member, many = l.kind === 'deck' || x.qty > 1;
   const ok = inl ? x.have >= x.qty : x.own > 0;  // o mesmo critério do filtro "Só as que tenho"
-  const pill = inl && many ? `${x.have}/${x.qty}` : inl && !x.have && x.own ? 'em outra lista' : '';
-  return { inl, ok, mark: LV.add && inl, pills: pill ? [pill] : [] };
+  const busy = inl ? x.busy || 0 : 0;  // tem a carta, mas uma lista exclusiva de cima na ordem ficou com a cópia
+  const pill = inl && many ? `${x.have}/${x.qty}` : inl && !x.have && x.own && !busy ? 'em outra lista' : '';
+  return { inl, ok, busy: !ok && busy > 0, mark: LV.add && inl, pills: [pill, busy ? busyPill(x.busy_in, busy) : ''].filter(Boolean) };
 }
+const busyPill = (ids, n) => `${LOCK}${busyWhere(ids, n)}`;  // a pílula "🔒 em Moxfield"
+const pillHtml = (p, ok) => `<span class="lpill${p.includes('lockico') ? ' busy' : ok ? ' have' : ''}">${p}</span>`;
+const listWhat = st => st.ok ? 'você tem' : st.busy ? 'você tem, mas a cópia está em outra lista' : 'falta';
 function browseTile(l, x, c) {
   const st = listState(l, x);
-  const what = [st.ok ? 'você tem' : 'falta', ...(LV.add && st.inl ? ['na lista'] : [])].join(', ');
-  return `<button type="button" class="tile${st.ok ? '' : ' missing'}${l.foil_only ? ' foil' : ''}" data-lt="${esc(x.card)}" title="${esc(c.name)}: ${what}">
+  const what = [listWhat(st), ...(LV.add && st.inl ? ['na lista'] : [])].join(', ');
+  return `<button type="button" class="tile${st.ok ? '' : st.busy ? ' busy' : ' missing'}${l.foil_only ? ' foil' : ''}" data-lt="${esc(x.card)}" title="${esc(c.name)}: ${what}">
     <div class="art">${img(c)}</div>
-    ${st.mark || st.pills.length ? `<span class="lbadges">${st.mark ? '<span class="lmark on" aria-hidden="true">✓</span>' : ''}${st.pills.map(p => `<span class="lpill${st.ok ? ' have' : ''}">${p}</span>`).join('')}</span>` : ''}
+    ${st.mark || st.pills.length ? `<span class="lbadges">${st.mark ? '<span class="lmark on" aria-hidden="true">✓</span>' : ''}${st.pills.map(p => pillHtml(p, st.ok)).join('')}</span>` : ''}
     <span class="sr">${what}.</span>
     <div class="meta"><div class="name">${esc(c.name)}</div>${c.version ? `<div class="ver">${esc(c.version)}</div>` : ''}
       <div class="row"><span class="rar" style="--c:${rar(c.rarity, l.game).color}"><i></i>${esc(rar(c.rarity, l.game).label)}</span>
@@ -4620,14 +4658,14 @@ function browseTable(l, g, fixed = false) {  // fixed: as colunas na mesma largu
   return `<div class="tablewrap"><table class="list cardlist listcards${fixed ? ' fixedcols' : ''}">${cols}<thead><tr>${LV.add ? '<th><span class="sr">Na lista</span></th>' : ''}<th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th>
     <th>${esc(G(l.game).color_label)}</th><th class="r"><span class="sr">Tenho</span></th><th class="r">Preço</th></tr></thead><tbody>${g.items.map(x => {
     const c = g.cards[x.card], st = listState(l, x), r = rar(c.rarity, l.game), code = `${esc(shortCode(c.set))}/${esc(c.number)}`;
-    return `<tr class="${st.ok ? '' : 'off'}" data-lt="${esc(x.card)}" title="${esc(c.name)}: ${st.ok ? 'você tem' : 'falta'}">
+    return `<tr class="${st.ok ? '' : st.busy ? 'busy' : 'off'}" data-lt="${esc(x.card)}" title="${esc(c.name)}: ${listWhat(st)}">
       ${LV.add ? `<td class="cmark">${st.mark ? '<span class="lmark on" aria-hidden="true">✓</span><span class="sr">Na lista</span>' : ''}</td>` : ''}
       <td class="cthumb">${img(c)}</td>
       <td class="cmain"><b>${esc(c.name)}</b>${c.version ? `<span class="cver">${esc(c.version)}</span>` : ''}
         <span class="csub"><span class="num">${code}</span> · <span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span></span></td>
       <td class="num cset">${code}</td><td class="crar"><span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span></td>
       <td class="cink">${esc(inkLabel(c.ink))}</td>
-      <td class="r chave">${st.pills.map(p => `<span class="lpill${st.ok ? ' have' : ''}">${p}</span>`).join(' ')}</td>
+      <td class="r chave">${st.pills.map(p => pillHtml(p, st.ok)).join(' ')}</td>
       <td class="r price cprice">${money(listPrice(l, c))}</td></tr>`;
   }).join('')}</tbody></table></div>`;
 }

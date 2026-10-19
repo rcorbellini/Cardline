@@ -427,3 +427,37 @@ def test_a_pasted_deck_with_sideboard_is_split_between_the_two_add_buttons(setti
         # sem a seção, a lista colada pode ir para qualquer um dos dois
         plain = client.get(f"/api/lists/{deck}/browse", params={"text": "1 Sol Ring", "both": True}).json()
         assert plain["items"][0]["board"] is None and plain["items"][0]["in_side"]
+
+
+def test_a_card_the_owner_has_but_another_exclusive_list_holds_is_busy_not_missing(settings, people):
+    """Dois decks exclusivos pedem a mesma carta e o dono tem uma cópia só: a de cima fica com ela, e para a de baixo a carta
+    não é "faltante", é "em uso em outra lista" (tem, mas não o bastante)."""
+    con, boss, _ = people
+    from cardline import lists
+    _magic(con, boss)  # 2 Sol Ring, 1 Path to Exile, nenhum Mind Stone
+    first = lists.create(con, boss.id, "magic", "Moxfield", "deck")
+    second = lists.create(con, boss.id, "magic", "Dwarfs", "deck")
+    for lid in (first, second):
+        lists.set_card(con, boss.id, lid, "path", 1)   # uma cópia, dois decks
+        lists.set_card(con, boss.id, lid, "sol", 1)    # duas cópias, dois decks: cabe nos dois
+        lists.set_card(con, boss.id, lid, "stone", 1)  # nenhuma cópia: falta de verdade
+    plan = lists.plan(con, boss.id)
+    assert plan.have[first] == {"path": 1, "sol": 1, "stone": 0} and plan.have[second] == {"path": 0, "sol": 1, "stone": 0}
+    assert plan.busy.get(first, {}) == {}  # a de cima não tem nada preso noutra lista
+    assert plan.busy[second] == {"path": {first: 1}}  # só o Path to Exile; o Mind Stone não existe na coleção
+
+    def summary(lid):
+        lst = con.execute("SELECT * FROM lists WHERE id = ?", (lid,)).fetchone()
+        prices = {r["id"]: r for r in con.execute("SELECT * FROM cards")}
+        return lists.summary(con, lst, plan.have[lid], prices, plan.have_side.get(lid, {}), plan.busy.get(lid, {}), plan.busy_side.get(lid, {}))
+    top, low = summary(first), summary(second)
+    assert (top["have"], top["busy"], top["busy_in"]) == (2, 0, [])
+    assert (low["have"], low["busy"], low["total"]) == (1, 1, 3) and low["busy_in"] == [{"id": first, "name": "Moxfield", "n": 1}]
+    cards = {x["card"]: x for x in low["cards"]}
+    assert (cards["path"]["have"], cards["path"]["busy"], cards["path"]["busy_in"]) == (0, 1, [first])
+    assert (cards["sol"]["busy"], cards["stone"]["busy"]) == (0, 0)
+    # a página da lista (browse) diz o mesmo de cada carta: tem, está em outra lista, ou falta
+    lst = con.execute("SELECT * FROM lists WHERE id = ?", (second,)).fetchone()
+    items = {x["card"]: x for x in lists.browse(con, lst, show="in")["items"]}
+    assert (items["path"]["have"], items["path"]["own"], items["path"]["busy"]) == (0, 1, 1)
+    assert (items["sol"]["busy"], items["stone"]["own"], items["stone"]["busy"]) == (0, 0, 0)

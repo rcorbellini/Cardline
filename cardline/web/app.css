@@ -5,6 +5,7 @@
   --radius: 14px;
   /* as cores dos gráficos (docs/design.md, "Cores dos gráficos"): as do sistema da Apple, uma cor para cada sentido.
      No claro, um pouco mais escuras, para ter ao menos 3:1 sobre o vidro claro; no escuro, mais vivas */
+  --busy: rgb(196 98 0);  /* a carta que o dono tem, mas está com outra lista: o laranja do sistema, mais escuro no claro */
   --on: rgb(52 199 89); --s-now: rgb(0 128 245); --s-spent: rgb(212 96 0); --s-open: rgb(0 145 130); --s-sealed: rgb(97 85 245);
   --net-youtube: rgb(240 40 48); --net-instagram: rgb(203 48 224); --net-tiktok: rgb(0 136 184);
   --vid-l: 58%; --vid-c: 0.2;  /* a cor de cada vídeo no gráfico das redes: só o matiz muda (videoColor) */
@@ -17,6 +18,7 @@
     --bg: #0b1020; --panel: #121a33; --panel-2: #19233f; --text: #eef1fa; --muted: #9ba5c6; --line: #26304f;
     --accent: #f2c14e; --accent-soft: #3a3216; --accent-ink: #1a1405; --up: #5be49b; --down: #ff7a7a; --info: #7fb2ff;
     --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
+    --busy: rgb(255 159 10);
     --on: rgb(48 209 88); --s-now: rgb(0 145 255); --s-spent: rgb(255 146 48); --s-open: rgb(0 218 195); --s-sealed: rgb(109 124 255);
     --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
     --vid-l: 72%; --vid-c: 0.19;
@@ -28,6 +30,7 @@
   --bg: #0b1020; --panel: #121a33; --panel-2: #19233f; --text: #eef1fa; --muted: #9ba5c6; --line: #26304f;
   --accent: #f2c14e; --accent-soft: #3a3216; --accent-ink: #1a1405; --up: #5be49b; --down: #ff7a7a; --info: #7fb2ff;
   --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
+  --busy: rgb(255 159 10);
   --on: rgb(48 209 88); --s-now: rgb(0 145 255); --s-spent: rgb(255 146 48); --s-open: rgb(0 218 195); --s-sealed: rgb(109 124 255);
   --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
   --vid-l: 72%; --vid-c: 0.19;
@@ -479,6 +482,14 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 @media (prefers-reduced-motion: reduce) { .status.running::before { animation: none; } }
 .bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 10px 0 4px; }
 .bar i { display: block; height: 100%; width: 0; background: var(--info); border-radius: 999px; transition: width .3s ease; }
+/* a barra da lista: o que tem (azul), o que tem mas está com outra lista (laranja listrado, para se ver em escala de cinza) e o que falta (vazio) */
+.bar.stack { display: flex; }
+.bar.stack i { border-radius: 0; flex: none; height: auto; align-self: stretch; }  /* o 100% de altura dava 0 dentro do flex */
+.bar.stack i.have { background: var(--info); }
+.bar.stack i.busy { background: repeating-linear-gradient(135deg, var(--busy) 0 4px, color-mix(in srgb, var(--busy) 45%, var(--panel-2)) 4px 8px); }
+.bar.stack i:first-child { border-radius: 999px 0 0 999px; }
+.bar.stack i:last-child { border-radius: 0 999px 999px 0; }
+.bar.stack i:only-child { border-radius: 999px; }
 .thumbs { display: flex; gap: 4px; margin: 12px 0 10px; overflow: hidden; }
 .thumbs img { width: 40px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px; flex: none; background: var(--panel-2); }
 .back { display: inline-block; margin: 18px 0 4px; text-decoration: none; font-size: 14px; }
@@ -1452,6 +1463,15 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .lmark.on { background: var(--on); box-shadow: none; }
 .lpill { font-size: 11px; font-weight: 750; border-radius: 999px; padding: 3px 8px; background: rgb(0 0 0 / .72); color: rgb(255 255 255 / .85); }
 .lpill.have { background: var(--on); color: #fff; }
+.lpill.busy { display: inline-flex; align-items: center; gap: 4px; background: var(--busy); color: #fff; }
+.lpill.busy .lockico { width: 11px; height: 11px; vertical-align: 0; }
+/* "tem, mas a cópia está noutra lista": colorida (você tem) e com contorno tracejado laranja, sem apagar como a que falta */
+.tile.busy { outline: 2px dashed var(--busy); outline-offset: -2px; border-radius: 12px; }
+.listcards tr.busy .cmain { box-shadow: inset 3px 0 0 var(--busy); }
+.busytxt { color: var(--busy); font-weight: 650; white-space: nowrap; }
+.busytxt .lockico { width: 12px; height: 12px; margin-right: 3px; }
+.warnbox.busynote { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; border: 1px solid color-mix(in srgb, var(--busy) 55%, transparent); background: color-mix(in srgb, var(--busy) 12%, transparent); }
+.warnbox.busynote .lockico { margin-top: 3px; color: var(--busy); }
 p.center { text-align: center; margin: -32px 0 40px; }
 .formdel { margin: 0; text-align: center; }  /* "Excluir a lista", embaixo do rodapé do formulário: só o espaço da grade, sem a margem negativa do p.center */
 /* a visão geral das listas: arrastar pelo ⠿ muda a ordem (que vale para a reserva das exclusivas) */

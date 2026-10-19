@@ -1201,7 +1201,8 @@ def create_app(settings: Settings) -> FastAPI:
         for lst in rows:
             ids = list(dict.fromkeys([*lists_mod.members(c, lst), *lists_mod.members(c, lst, True)]))
             prices = {r["id"]: r for r in c.execute(f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
-            out.append((lists_mod.summary(c, lst, lplan.have.get(lst["id"], {}), prices, lplan.have_side.get(lst["id"], {})), prices))
+            out.append((lists_mod.summary(c, lst, lplan.have.get(lst["id"], {}), prices, lplan.have_side.get(lst["id"], {}),
+                                          lplan.busy.get(lst["id"], {}), lplan.busy_side.get(lst["id"], {})), prices))
         cards = {cid: card_json(r) for _, prices in out for cid, r in prices.items()}
         return {"lists": [x for x, _ in out], "cards": cards}
 
