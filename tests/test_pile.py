@@ -40,6 +40,12 @@ def test_every_swap_opens_a_new_copy_even_of_the_same_card_in_a_row():
     assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12)] == ["mountain"]
 
 
+def test_the_same_card_seen_again_after_a_long_pause_is_another_copy():
+    # duas Tauros (Jungle e 151) viradas com 3 s de intervalo e nenhuma outra carta firmando no meio
+    seq = [("tauros", 50)] * 5 + [None] * 30 + [("tauros", 55)] * 5
+    assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12)) == 2
+
+
 def test_the_same_card_in_two_printings_next_to_each_other_is_one_copy():
     seq = [("a-en", 40)] * 4 + [("a-promo", 30)] * 3
     events = pile.segment(records(seq), 10, lambda card: card.split("-")[0], PLACE, 12)

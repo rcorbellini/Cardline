@@ -97,6 +97,9 @@ uma versão mais nova do cardline").
 - **Narração:** precisa de `uv sync --extra narracao`, porque um `uv sync` sem o extra apaga as dependências. Na
   primeira vez, rode `cardline voz` (baixa o modelo; pede `COQUI_TOS_AGREED=1`). Roda na CPU e leva ~2 min por
   vídeo.
+- **Cadastro de pilha:** `pile_mode` e `pile_more_sets` (cardline.toml) ligam o modo pilha e a busca nos outros sets. Um vídeo de pilha
+  de ~85 s leva uns 10 a 15 min no total (a busca com o índice completo usa até 6 processos de ~3 GB cada). Vídeo que não é pilha
+  não muda. Set sem cartas no catálogo não é reconhecido: baixe pela página (Admin → Sets) antes.
 - **Detecção de foil:** precisa do extra `foil` (`uv sync --extra narracao --extra foil`) e do modelo CLIP no disco
   (`~/.cache/huggingface`, ~600 MB; baixa na primeira vez). Sem eles, o passo é pulado e a mensagem diz o que falta. Leva
   ~30 s numa pipeline de 85 s, na CPU.

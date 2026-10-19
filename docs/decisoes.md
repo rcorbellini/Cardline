@@ -300,6 +300,29 @@ problema jurídico.
 - **Editar a carta:** hoje a edição só marca a foil. Trocar por outra carta ainda é só pela linha de comando
   (`cardline edit ID N --card SET/NÚM`), e o próximo passo é levar isso para o diálogo de edição.
 
+## Cadastro de uma pilha de cartas (19/10/2026)
+
+- **O caso:** um Reel "todas as cartas do meu deck" (Commander, 100 cartas, 85 s): as cartas são viradas uma a uma sobre o mesmo
+  lugar. A #88 saía com 51 cartas.
+- **O que faltava:** (1) o segmentador de página juntava a mesma carta que voltava em até 3 s numa cópia só (cinco Mountain
+  viradas em sequência saíam como uma, de 51 quadros); (2) a foil com brilho e a carta virada rápido não casavam no índice leve;
+  (3) cartas de sets que o scan não olhava (a detecção olha ~20 candidatos entre ~120 sets) e de um set que nem estava
+  sincronizado (The Hobbit Eternal, `hoc`).
+- **O modo pilha** (`pile_mode`, `cardline/pile.py`): detecta a pilha quando quase todas as cartas achadas ficam no mesmo lugar do
+  quadro; abre uma cópia a cada troca de carta (a mesma carta volta a ser a mesma cópia só se a pausa for ≤ 0,3 s); reconfere os
+  quadros sem carta com o índice COMPLETO de cada set (recorte endireitado, em até 4 processos); e, com `pile_more_sets`, procura
+  nos outros sets indexados e acrescenta ao scan os que casam com folga (≥ 25 pontos). Vídeo que não é pilha (fichário, foto,
+  abertura) não muda.
+- **Medido na #88:** 51 → 85 cartas (o set `hoc` baixado, 7 sets acrescentados pelo scan). Custo: ~14 min no total em modo isolado
+  (a produção tem toda a CPU). Para voltar: `pile_mode = false` / `pile_more_sets = false` no `cardline.toml`.
+- **A busca leve em todos os sets não serve:** o índice HNSW sobre o recorte endireitado não achou nem cartas que o scan já tinha
+  achado; o que acha é o índice completo, set por set.
+- **Sets incluídos à mão não fixam mais a lista:** antes, "Incluir" num set que apareceu de leve (ou "+ Adicionar set") convertia os
+  sets achados sozinhos numa lista explícita ("Escolhidos por você") e o scan deixava de procurar outros. Agora, num cadastro sem
+  lista escolhida, o set entra em `options.more_sets` e o scan continua achando os outros sozinho.
+- **Ficou de fora:** cartas com brilho forte e carta virada rápido demais ainda se perdem; a busca por aparência (CLIP) acerta 76%
+  em primeiro lugar e 92% entre as cinco primeiras, e pode virar lista de sugestões em "Para conferir".
+
 ## Reconferência das cartas de pouca certeza (19/10/2026)
 
 - **O problema:** na #88, a foil Bofur saiu como "My Precious" (21 pontos): o índice leve do vídeo tem poucos pontos por carta, o

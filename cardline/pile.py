@@ -97,9 +97,10 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     e a mesma carta dos dois lados dela continua a mesma cópia se a pausa for curta. O `card` de cada cópia é a entrada
     do índice que mais pontuou nela."""
     runs: list[dict] = []
+    gap = round(MERGE_GAP_S * fps)  # sem ver a carta por mais que isso, a que volta é outra cópia (duas Tauros viradas com 3 s de intervalo)
     for i, (ident, m) in sorted(labels(records, quad, key, 8).items()):
         frame = {"i": i, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}
-        if runs and runs[-1]["ident"] == ident:
+        if runs and runs[-1]["ident"] == ident and i - runs[-1]["frames"][-1]["i"] <= gap:
             runs[-1]["frames"].append(frame)
         else:
             runs.append({"ident": ident, "frames": [frame]})
