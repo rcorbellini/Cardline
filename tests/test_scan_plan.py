@@ -135,3 +135,17 @@ def test_keyframes_are_read_alone_and_few_of_them_fall_back_to_the_frame_rate(tm
     assert read_keyframes(info, 64, limit=3) is None  # mais que o limite: vídeo longo, volta à taxa de frames
     settings = Settings(root=tmp_path)
     assert scan._keyframes(settings, info, 64) is None  # só 6 (menos de MIN_KEYFRAMES): lê por taxa de frames
+
+
+def test_the_shared_index_gives_more_keypoints_per_card_and_every_process(tmp_path):
+    settings = Settings(root=tmp_path, workers=8, shared_index_budget=4_000_000)
+    for code in ("pkm-sv01", "pkm-sv02", "pkm-sv03", "pkm-sv04", "pkm-sv05"):
+        fake_index(settings, code, 500, 900)  # 2.500 cartas × 900 = 2,25 milhões de descritores
+    gb = 1 << 30
+    sets = ["pkm-sv01", "pkm-sv02", "pkm-sv03", "pkm-sv04", "pkm-sv05"]
+    per_card, workers = scan.plan_workers(settings, sets, available=25 * gb)
+    assert per_card == scan.DESC_BUDGET // 2500 and workers < 8  # um índice por processo: poucos pontos e poucos processos
+    assert scan.plan_workers(settings, sets, available=25 * gb, shared=True) == (None, 8)  # um índice só: tudo, e todos os processos
+    # com a memória curta, o orçamento do índice único encolhe, mas nunca abaixo do antigo, e os processos continuam todos
+    per_card, workers = scan.plan_workers(settings, sets, available=2 * gb, shared=True)
+    assert workers == 8 and per_card == scan.DESC_BUDGET // 2500

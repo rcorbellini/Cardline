@@ -4,8 +4,8 @@
 # - recusa começar se a produção tem pipeline na fila ou rodando, ou sincronização de sets;
 # - recusa se faltar disco (MIN_DISCO_GB, padrão 15), porque o banco da produção grava no mesmo disco;
 # - limita a memória (MEM, padrão 8G): se estourar, morre o experimento, não a produção;
-# - CPU no peso mínimo e só PERF_CPUS (padrão 6) threads; congela tudo enquanto a produção trabalha e
-#   continua quando ela fica ociosa (as medições de tempo feitas durante um congelamento não valem).
+# - CPU no peso mínimo e só PERF_CPUS (padrão 6) threads; se a produção começar a trabalhar, o experimento é ENCERRADO
+#   (congelar não basta: a RAM continua ocupada, e o scan da produção escolhe quantos processos usar pela memória livre).
 set -euo pipefail
 PROD="${CARDLINE_PROD:-$HOME/cardline}"
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,13 +33,13 @@ systemd-run --user --quiet --collect --wait --pipe --unit="$UNIT" --working-dire
   -E OMP_NUM_THREADS="$THREADS" -E OPENBLAS_NUM_THREADS="$THREADS" -E MKL_NUM_THREADS="$THREADS" \
   -E CARDLINE_PROD="$PROD" "$@" &
 RUN=$!
-frozen=0
 while kill -0 "$RUN" 2>/dev/null; do
   sleep 3
   if ocupada; then
-    [ "$frozen" = 1 ] || { systemctl --user freeze "$UNIT.service" 2>/dev/null && frozen=1 && echo "[isolado] produção ocupada: experimento congelado" >&2; }
-  elif [ "$frozen" = 1 ]; then
-    systemctl --user thaw "$UNIT.service" 2>/dev/null && frozen=0 && echo "[isolado] produção livre: experimento continua" >&2
+    echo "[isolado] produção ocupada: experimento encerrado para liberar a memória" >&2
+    systemctl --user stop "$UNIT.service" 2>/dev/null || true
+    wait "$RUN" 2>/dev/null || true
+    exit 5
   fi
 done
 wait "$RUN"

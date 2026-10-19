@@ -101,13 +101,14 @@ uma versão mais nova do cardline").
 
 ## Reconhecimento mais rápido (chaves e HNSW)
 
-Três chaves no `cardline.toml` (ligadas desde 17/10/2026). Cada pipeline lê a configuração quando começa, então mudar
+Quatro chaves no `cardline.toml` (ligadas desde 17/10/2026). Cada pipeline lê a configuração quando começa, então mudar
 uma chave vale para a próxima pipeline, sem reiniciar. Para desfazer só neste PC, ponha a chave em `data/config.toml`.
 
 | Chave | Faz | Para voltar ao antigo |
 |---|---|---|
 | `detect_keyframes` | a detecção do set de um booster lê só os quadros-chave | `false` |
 | `parallel_photo_sets` | a busca dos sets de uma foto roda em vários processos | `false` |
+| `shared_scan_index` | o scan do vídeo tem um índice só (no processo principal) e os processos só fazem o SIFT; as cartas vistas na detecção ficam com todos os pontos | `false` |
 | `matcher_engine` | a detecção dos sets de um cadastro usa o índice HNSW (`data/cache/hnsw/<jogo>.faiss`) | `"flann"` |
 
 - **O HNSW só vale para o jogo com índice** e **em dia**: sem o arquivo, ou com um set novo depois dele, a detecção cai no

@@ -16,7 +16,7 @@ import multiprocessing
 import os
 from collections import deque
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -57,17 +57,17 @@ _worker: dict = {}
 
 
 def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, grid: bool = False,
-                 cards: int = GRID_CARDS) -> None:
+                 cards: int = GRID_CARDS, full: frozenset | None = None) -> None:
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
-    ref = load_index(settings, set_codes, per_card)
+    ref = load_index(settings, set_codes, per_card, full=full)
     _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES), grid=grid,
                    cards=cards)
 
 
-def _crop(frame: np.ndarray, m) -> tuple[np.ndarray, float]:
+def _crop(frame: np.ndarray, m, ref=None) -> tuple[np.ndarray, float]:
     """O recorte retificado da carta (JPEG) e a nitidez dele."""
-    size = tuple(int(v) for v in _worker["ref"].sizes[m.card])
+    size = tuple(int(v) for v in (ref or _worker["ref"]).sizes[m.card])
     crop = cv2.warpPerspective(frame, m.H, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
     jpg = cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
     return jpg, float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), cv2.CV_32F).var())
@@ -85,7 +85,12 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
     grid = _worker["grid"]
     matches = _worker["matcher"].match(gray, candidates=_worker["cards"] if grid else 4)
-    h, w = gray.shape
+    return _record(i, frame, matches, _worker["ref"], grid)
+
+
+def _record(i: int, frame: np.ndarray, matches: list, ref, grid: bool) -> dict:
+    """O que o scan guarda de um frame: as cartas casadas (e, no cadastro, o recorte de cada uma)."""
+    h, w = frame.shape[:2]
     rec: dict = {
         "i": i,
         "matches": [
@@ -94,7 +99,6 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
         ],
     }
     if grid:  # todas as cartas firmes do frame, cada uma num lugar (a mais forte fica com o lugar)
-        ref = _worker["ref"]
         kept: list = []
         langs: list[dict[str, int]] = []  # a mesma carta na imagem do outro idioma, no mesmo lugar: diz o idioma
         for m in matches:
@@ -108,12 +112,63 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
                 langs[same][ref.lang(m.card)] = max(langs[same].get(ref.lang(m.card), 0), m.inliers)
         rec["grid"] = []
         for m, lang in zip(kept, langs):
-            jpg, sharp = _crop(frame, m)
+            jpg, sharp = _crop(frame, m, ref)
             rec["grid"].append({"card": m.card, "inliers": m.inliers, "quad": (m.quad / [w, h]).round(4).tolist(),
                                 "crop": jpg, "sharpness": sharp, "langs": lang})
     elif matches and matches[0].inliers >= MIN_INLIERS:
-        rec["crop"], rec["sharpness"] = _crop(frame, matches[0])
+        rec["crop"], rec["sharpness"] = _crop(frame, matches[0], ref)
     return rec
+
+
+def _init_sift(grid: bool) -> None:
+    cv2.setNumThreads(1)
+    _worker["sift"] = cv2.SIFT_create(nfeatures=GRID_FEATURES if grid else FRAME_FEATURES)
+
+
+def _sift_job(job: tuple[int, np.ndarray]) -> tuple[int, object]:
+    i, frame = job
+    return i, detect(_worker["sift"], cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY))
+
+
+def shared_records(frames, matcher: Matcher, grid: bool, workers: int, progress, cards: int = GRID_CARDS) -> list[dict]:
+    """O scan dos frames com UM índice só: os processos fazem o SIFT (sem índice, quase sem memória) e o processo principal
+    casa os pontos em threads (o OpenCV solta o GIL na busca). O resultado é o mesmo do `_analyze`, que carrega uma cópia do
+    índice por processo: com muitos sets isso limitava o scan a 2 processos pela memória."""
+    spawn = multiprocessing.get_context("spawn")
+    candidates = cards if grid else 4
+    records: list[dict] = []
+    sifting: deque = deque()  # (i, frame, futuro do SIFT)
+    matching: deque = deque()  # futuros da busca, na ordem dos frames
+
+    def match_job(i: int, frame: np.ndarray, feats) -> dict:
+        return _record(i, frame, matcher.match(feats, candidates=candidates), matcher.ref, grid)
+
+    with ProcessPoolExecutor(workers, spawn, _init_sift, (grid,)) as procs, ThreadPoolExecutor(workers) as threads:
+
+        def promote(block: bool) -> None:  # SIFT pronto → busca no índice (com `block`, espera o mais antigo)
+            while sifting and (block or sifting[0][2].done()):
+                i, frame, fut = sifting.popleft()
+                matching.append(threads.submit(match_job, i, frame, fut.result()[1]))
+                block = False
+
+        def finish(block: bool) -> None:  # busca pronta → registro (com `block`, espera o mais antigo)
+            while matching and (block or matching[0].done()):
+                records.append(matching.popleft().result())
+                progress(len(records))
+                block = False
+
+        for i, frame in enumerate(frames):
+            sifting.append((i, frame, procs.submit(_sift_job, (i, frame))))
+            promote(False)
+            finish(False)
+            while len(sifting) + len(matching) >= workers * 3:  # limita os frames na memória
+                finish(True) if matching else promote(True)
+                promote(False)
+        while sifting:
+            promote(True)
+        while matching:
+            finish(True)
+    return records
 
 
 # --- orquestração ---------------------------------------------------------------------------
@@ -151,20 +206,37 @@ def light_batches(settings: Settings, set_codes: list[str], budget: int | None =
     return batches
 
 
-def plan_workers(settings: Settings, set_codes: list[str], available: int | None = None) -> tuple[int | None, int]:
+def plan_workers(settings: Settings, set_codes: list[str], available: int | None = None,
+                 shared: bool = False, full: frozenset | None = None) -> tuple[int | None, int]:
     """Quantos keypoints por carta e quantos processos cabem na memória. Cada processo carrega o índice inteiro dos
     sets: com muitos sets (um cadastro de coleção), um índice cheio por processo derrubava o scan por falta de
-    memória. Devolve (`per_card`, ou None para o índice cheio; processos)."""
-    entries = total = 0
+    memória. Devolve (`per_card`, ou None para o índice cheio; processos).
+
+    Com `shared` (o scan com um índice só, no processo principal) a memória é de uma cópia só: o orçamento de descritores
+    pode ser bem maior (mais pontos por carta acham mais cartas pequenas ou borradas, como numa gravação de tela) e todos
+    os processos de trabalho podem rodar, porque eles só fazem o SIFT."""
+    budget = DESC_BUDGET
+    if shared:
+        free_now = (_mem_available() if available is None else available) * 0.6
+        budget = max(DESC_BUDGET, min(settings.shared_index_budget, int(free_now // BYTES_PER_DESC)))
+    entries = total = extra = 0
+    counts_by_set = []
     for code in set_codes:
-        with np.load(index_path(settings, code)) as z:  # só as contagens: os descritores ficam no disco
+        with np.load(index_path(settings, code)) as z:  # só as contagens (e os ids): os descritores ficam no disco
             counts = z["counts"]
             entries += len(counts)
             total += int(counts.sum())
+            counts_by_set.append((counts, z["card_ids"] if full else None))
     per_card = None
-    if total > DESC_BUDGET and entries:
-        per_card = max(MIN_PER_CARD, DESC_BUDGET // entries)
+    if total > budget and entries:
+        per_card = max(MIN_PER_CARD, budget // entries)
         total = entries * per_card
+        if full:  # as cartas vistas na detecção ficam inteiras: o que passa do teto delas entra na conta
+            for counts, ids in counts_by_set:
+                extra += int(sum(max(0, int(n) - per_card) for n, cid in zip(counts, ids) if str(cid) in full))
+        total += extra
+    if shared:
+        return per_card, settings.workers
     per_worker = total * BYTES_PER_DESC
     free = (_mem_available() if available is None else available) * 0.6  # o servidor e o resto do PC continuam rodando
     return per_card, max(1, min(settings.workers, int(free // per_worker)))
@@ -172,13 +244,15 @@ def plan_workers(settings: Settings, set_codes: list[str], available: int | None
 
 
 
+GRID_DETECT_FPS = 4.0  # cadastro: frames por segundo na detecção dos sets...
+GRID_DETECT_FRAMES = 160  # ...e o máximo de frames do vídeo todo (um vídeo longo analisa menos por segundo)
 SET_CANDIDATE_INLIERS = 6  # cadastro: um set visto com pelo menos isso, no índice leve, é conferido com o índice dele
-SET_CANDIDATES = 6  # até quantos sets candidatos conferir
+SET_CANDIDATES = 20  # até quantos sets candidatos conferir (com 6, os sets de um vídeo com muitos sets de poucas cartas ficavam de fora: na #80, 4 sets perdidos)
 SET_CHECK_FRAMES = 3  # os frames em que o candidato apareceu melhor
 
 
 def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: str = "lorcana",
-                every: bool = False, weak: list | None = None) -> list[str]:
+                every: bool = False, weak: list | None = None, seen_cards: set | None = None) -> list[str]:
     """Descobre de que set(s) são as cartas usando um índice leve com todos os sets do jogo e ~40 frames. O índice leve
     é casado em lotes de sets (`light_batches`), para a memória não crescer junto com o número de sets.
 
@@ -207,7 +281,7 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     sets_of_group: dict[int, set[str]] = {}
     for group, code in zip(groups.tolist(), entry_set.tolist()):
         sets_of_group.setdefault(group, set()).add(code)
-    fps = min(4.0, 160 / max(info.duration, 1)) if every else min(2.0, 40 / max(info.duration, 1))
+    fps = min(GRID_DETECT_FPS, GRID_DETECT_FRAMES / max(info.duration, 1)) if every else min(2.0, 40 / max(info.duration, 1))
     side = GRID_SHORT_SIDE if every else ANALYSIS_SHORT_SIDE
     frames = _keyframes(settings, info, side) if settings.detect_keyframes and not every else None
     expected = len(frames) if frames is not None else int(info.duration * fps) + 1
@@ -219,7 +293,7 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
                  else f"Detectando o set do booster ({n}/{expected})")
         feats.append(detect(sift, cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), compact=True))
     # cada lote de sets tem o índice leve na memória só enquanto é casado: todos juntos (115 sets de Magic) passavam de 26 GB
-    hits: list[list[tuple[int, str, int]]] = [[] for _ in feats]  # por frame: (pontos, set, grupo de arte)
+    hits: list[list[tuple[int, str, int, str]]] = [[] for _ in feats]  # por frame: (pontos, set, grupo de arte, carta)
     first = 0  # os lotes são sets seguidos: a fatia dos grupos de arte é a deles
     for b, batch in enumerate(batches, 1):
         if engine is not None:
@@ -234,14 +308,16 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
                      if len(batches) > 1 else f"Detectando os sets das cartas ({n + 1}/{expected})" if every
                      else f"Detectando o set do booster ({n + 1}/{expected})")
             for m in matcher.match(f, candidates=(GRID_CARDS if every else 4) * n_cand):
-                hits[n].append((m.inliers, ref.card_sets[m.card], int(ref.groups[m.card])))
+                hits[n].append((m.inliers, ref.card_sets[m.card], int(ref.groups[m.card]), ref.card_ids[m.card]))
         del matcher, ref
+    if seen_cards is not None:  # as cartas que apareceram no vídeo (mesmo de leve): o scan guarda todos os pontos delas
+        seen_cards.update(card for found in hits for inliers, _, _, card in found if inliers >= SET_CANDIDATE_INLIERS)
     tally: dict[str, int] = {}
     seen: dict[str, list[tuple[int, float]]] = {}  # cadastro: cada set visto, com (pontos, instante)
     for n, found in enumerate(hits):
         found.sort(key=lambda h: -h[0])
         # reimpressões com a mesma arte em outro set não dizem nada sobre o set do booster
-        for inliers, code, group in found[: GRID_CARDS if every else 1]:
+        for inliers, code, group, _ in found[: GRID_CARDS if every else 1]:
             if every:
                 seen.setdefault(code, []).append((inliers, n / fps))
             if inliers >= MIN_INLIERS and len(sets_of_group[group]) == 1:
@@ -510,10 +586,13 @@ def scan_video(
     g = games.get(game)
     pack_size = games.pack_size(settings, g)
     weak_sets: list[dict] = []  # sets vistos de leve que não firmaram: para conferir na página
+    seen_cards: set[str] = set()
     set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
-                              else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets))
+                              else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets,
+                                               seen_cards=seen_cards))
+    full = frozenset(seen_cards) or None
     ann.release()  # a detecção dos sets acabou: o índice HNSW sai da memória antes de o scan contar com ela
-    per_card, workers = plan_workers(settings, set_codes)
+    per_card, workers = plan_workers(settings, set_codes, shared=settings.shared_scan_index and still is None, full=full)
     ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
     base = {}
     for i, cid in enumerate(ref.card_ids):
@@ -531,8 +610,24 @@ def scan_video(
         progress(0.8, "Lendo as cartas da foto")
         _init_worker(str(settings.root), set_codes, per_card, grid=True, cards=PHOTO_CARDS)
         records.append(_analyze((0, still)))
+    elif settings.shared_scan_index:
+        # O FLANN monta árvores aleatórias com o gerador de números do OpenCV. Um processo de trabalho novo parte sempre do mesmo
+        # estado (por isso o scan antigo é repetível); este processo já gastou o gerador montando outros índices (a detecção dos
+        # sets), e as árvores saíam diferentes: ~1/3 dos frames com pontos diferentes e cartas limítrofes trocadas. Restaurar o
+        # estado inicial dá o mesmo resultado do jeito antigo (medido: 0 de 40 frames diferentes).
+        cv2.setRNGSeed(0)
+        threads = cv2.getNumThreads()
+        cv2.setNumThreads(1)  # a concorrência é das nossas threads de busca, não de dentro do OpenCV
+        try:
+            matcher = Matcher(load_index(settings, set_codes, per_card, full=full), nfeatures=GRID_FEATURES if grid else FRAME_FEATURES)
+            records = shared_records(
+                read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps), matcher, grid, settings.workers,
+                lambda n: progress(0.1 + 0.9 * n / expected, f"Analisando frames ({n}/{expected})"))
+        finally:
+            cv2.setNumThreads(threads)
+        del matcher
     else:
-        with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid)) as ex:
+        with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid, GRID_CARDS, full)) as ex:
             for job in enumerate(read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)):
                 pending.append(ex.submit(_analyze, job))
                 while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória

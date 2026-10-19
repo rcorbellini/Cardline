@@ -142,10 +142,11 @@ def root_sift(desc: np.ndarray) -> np.ndarray:
 
 
 def load_index(settings: Settings, set_codes: list[str], per_card: int | None = None,
-               groups: np.ndarray | None = None) -> RefIndex:
+               groups: np.ndarray | None = None, full: set[str] | frozenset[str] | None = None) -> RefIndex:
     """Carrega e concatena os índices dos sets; `per_card` limita os keypoints (índice "leve"). `groups` (de
     `all_art_groups`) traz os grupos de arte calculados com outros sets também: um lote de sets não vê as reimpressões
-    que estão nos outros lotes."""
+    que estão nos outros lotes. `full` são cartas que ficam com todos os pontos mesmo com `per_card`: as que a detecção dos sets já
+    viu no vídeo (o índice leve do resto só serve para achar outras)."""
     ids, langs, sets, kps, descs, sizes, hashes, counts = [], [], [], [], [], [], [], []
     for code in set_codes:
         path = index_path(settings, code)
@@ -156,7 +157,7 @@ def load_index(settings: Settings, set_codes: list[str], per_card: int | None = 
             entry_langs = z["langs"].tolist() if "langs" in z.files else ["en"] * len(z["card_ids"])
             start = 0
             for cid, lang, n, size, h in zip(z["card_ids"], entry_langs, z["counts"], z["sizes"], z["hashes"]):
-                take = n if per_card is None else min(n, per_card)
+                take = n if per_card is None or (full and str(cid) in full) else min(n, per_card)
                 ids.append(str(cid))
                 langs.append(str(lang))
                 sets.append(code)

@@ -22,6 +22,8 @@ class Settings:
     card_sound_volume: float = 0.25  # "ka-ching" a cada carta, relativo à voz do narrador (0,25 ≈ 12 dB abaixo; 0 = sem)
     celebration_volume: float = 0.3  # aplausos quando a soma alcança o valor pago, relativo à voz (0 = sem)
     matcher_engine: str = "flann"  # busca das cartas na detecção dos sets: "flann" (lotes) ou "hnsw" (índice único, `cardline hnsw`)
+    shared_index_budget: int = 4_000_000  # descritores do índice único do scan (~2,3 KB cada: 4 milhões ≈ 9 GB); o antigo era 1,2 milhão por processo
+    shared_scan_index: bool = False  # o scan do vídeo tem UM índice (no processo principal) e os processos só fazem o SIFT
     hnsw_ef: int = 64  # precisão da busca HNSW: maior acha mais (e demora mais); 64 = ~0,4 s por frame em Magic
     parallel_photo_sets: bool = False  # a busca dos sets de uma foto roda em vários processos (o mesmo resultado, ~8x mais rápido)
     detect_keyframes: bool = False  # a detecção do set de um booster usa só os quadros-chave do vídeo (bem mais rápido de ler)

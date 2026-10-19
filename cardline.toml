@@ -21,6 +21,13 @@ detect_keyframes = true
 parallel_photo_sets = true
 # Precisão da busca HNSW (maior acha mais cartas fracas e demora mais).
 # hnsw_ef = 64
+# Scan do vídeo com UM índice no processo principal e os processos só fazendo o SIFT. Usa todos os processos mesmo com muitos
+# sets (antes, cada processo carregava uma cópia do índice e a memória limitava o scan a 2 processos) e guarda mais pontos por
+# carta: as cartas que a detecção dos sets já viu ficam com TODOS os pontos, e as outras com o teto que couber em
+# `shared_index_budget` descritores (~2,3 KB cada). Resultado medido: a #80, um Reel gravado na tela, foi de 19 para 53 cartas.
+# Com `false` volta ao jeito antigo (um índice por processo).
+shared_scan_index = true
+# shared_index_budget = 4000000
 
 # Lado menor do vídeo com overlay: 1080 → 1080x1920 em retrato; 2160 → 4K.
 output_short_side = 1080

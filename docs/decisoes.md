@@ -64,6 +64,17 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
   passar a comparar só com os vizinhos do mesmo lote. Pokémon perdia sets e ficou de fora. Cada mudança tem chave e volta
   ao antigo com um valor (veja `docs/operacao.md`). Falta: cache global de falas da narração, `blend` do overlay e SIFT
   adaptativo.
+- **Scan com índice único e pontos completos nas cartas vistas** (pedido do dono, 19/10/2026, depois da #80, um Reel gravado na
+  tela com ~35 cartões em 85 s, que achou 19 cartas). Três causas, todas medidas: (1) o scan dava uma cópia do índice a cada
+  processo, e com muitos sets a memória limitava a 2 processos e a ~200 pontos por carta (o índice de 26 sets tem ~20 mil
+  entradas por causa dos sets de Commander e das imagens em dois idiomas); (2) a detecção dos sets conferia só 6 candidatos,
+  e 4 dos 19 sets reais ficavam de fora (agora 20, por +6% de tempo; mais frames quase dobravam o tempo sem recuperar nada);
+  (3) o índice HNSW (6 GB) ficava na memória durante o scan e reduzia o que ele via de memória livre (`ann.release()`).
+  O índice único (`shared_scan_index`) resolve a 1; as cartas que a detecção viu ficam com todos os pontos. O FLANN monta árvores
+  aleatórias com o gerador do OpenCV: o processo principal tem de restaurar o estado (`cv2.setRNGSeed(0)`) para dar o mesmo
+  resultado de um processo novo (medido: 0 de 40 frames diferentes). Validado no replay de seis cadastros: #80 19 → 53 cartas, #65
+  49 → 56 (dúvidas 4 → 1), #57 19 → 32, #63 6 → 8, #64 11 → 12, #66 11 → 11, e nenhuma carta firme perdida (só impressões `★`
+  de terrenos, que passam a casar com a mesma arte sem estrela). A #65 leva 12 min em vez de 19. Volta ao antigo com `false`.
 
 ## Planos
 

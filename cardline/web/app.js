@@ -1604,12 +1604,18 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'resume') await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     if (action === 'release') { await api(`/api/runs/${id}/release`, { method: 'POST' }); await loadQuota(); }
-    if (action === 'rerun') await api(`/api/runs/${id}/rerun`, json({ from_step: $('#r-from').value }));
+    if (action === 'rerun') {
+      const from = $('#r-from').value, lost = lostEdits(S.run, from);
+      if (lost && !await ask(`Rodar a pipeline #${id} de novo?`, { ok: 'Rodar de novo', danger: true,
+        text: `Roda de novo a partir de “${S.run.steps.find(x => x.name === from)?.label}”.${lostText(lost)}` })) return;
+      await api(`/api/runs/${id}/rerun`, json({ from_step: from }));
+    }
     if (action === 'admin-rerun') {
       const edits = target.dataset.from !== undefined;  // o botão das edições pendentes: continua de onde as correções pedem
       const from = edits ? null : $('#r-from').value, label = S.run.steps.find(x => x.name === from)?.label;
-      if (!await ask(`Reprocessar a pipeline #${id} de @${S.viewAs.handle}?`, { ok: 'Reprocessar',
-        text: `${edits ? 'Aplica as correções.' : `Roda de novo a partir de “${label}”.`} A pessoa recebe um aviso e a pipeline fica anotada como reprocessada por um administrador.` })) return;
+      const lost = lostEdits(S.run, from);
+      if (!await ask(`Reprocessar a pipeline #${id} de @${S.viewAs.handle}?`, { ok: 'Reprocessar', danger: !!lost,
+        text: `${edits ? 'Aplica as correções.' : `Roda de novo a partir de “${label}”.`} A pessoa recebe um aviso e a pipeline fica anotada como reprocessada por um administrador.${lost ? lostText(lost) : ''}` })) return;
       await api(`/api/runs/${id}/admin-rerun`, json({ from_step: from }));
     }
     if (action === 'delete') {
@@ -1851,6 +1857,14 @@ function editCard(uid) {
     .then(() => { if ($('#edit-options')) $('#edit-options').innerHTML = optionsHtml(); });
 }
 
+// Reprocessar do passo "Identificar cartas" refaz o scan e descarta o que foi corrigido à mão (cartas trocadas, inseridas ou
+// com dúvida resolvida, e as removidas); de um passo depois do scan, as correções ficam.
+const lostEdits = (r, from) => {
+  if (!from) return 0;  // continuar de onde as correções pedem: elas ficam
+  if (r.steps.findIndex(x => x.name === from) > r.steps.findIndex(x => x.name === 'scan')) return 0;
+  return (r.cards || []).filter(c => c.manual).length + (r.removed || []).length;
+};
+const lostText = n => ` Atenção: isso descarta ${n} ${n === 1 ? 'correção' : 'correções'} já feita${n === 1 ? '' : 's'} nas cartas (trocadas, inseridas à mão, resolvidas ou removidas).`;
 const json = (body, method = 'POST') => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const parseMoney = s => { const v = parseFloat(String(s).trim().replace(/\./g, '').replace(',', '.')); return isNaN(v) ? null : v; };
 function editPaid() {

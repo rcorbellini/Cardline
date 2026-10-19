@@ -70,9 +70,38 @@ def test_a_photo_searched_in_parallel_gives_the_same_sets_as_one_by_one(world):
         scan.photo_sets(par, noise, progress, "lorcana")
 
 
+def test_the_shared_index_scan_gives_the_same_records_as_one_index_per_process(world):
+    """Os mesmos frames, o `_analyze` de cada processo (um índice por processo) e o `shared_records` (um índice só, busca em
+    threads) têm de dar o mesmo resultado, frame a frame."""
+    settings, arts = world
+    frames = [arts["2"], arts["1"], np.roll(arts["2"], 3, axis=1), arts["3"], arts["2"], arts["1"]]
+    scan._init_worker(str(settings.root), ["1", "2", "3"], None, False)
+    base = [scan._analyze((i, f)) for i, f in enumerate(frames)]
+    matcher = scan._worker["matcher"]
+    got = scan.shared_records(iter(frames), matcher, False, 2, lambda n: None)
+    assert [r["i"] for r in got] == list(range(len(frames)))
+    key = lambda rec: [(m["card"], m["inliers"], m["quad"]) for m in rec["matches"]]  # noqa: E731
+    assert [key(r) for r in got] == [key(r) for r in base]
+    assert [("crop" in r) for r in got] == [("crop" in r) for r in base]
+    assert any(r["matches"] for r in got)  # o teste não é vazio
+
 def test_the_hnsw_index_leaves_the_memory_when_the_detection_is_over(world):
     settings, _ = world
     ann.build(settings, "lorcana", log=lambda *_: None)
     assert ann.open_engine(settings, "lorcana", ["1", "2", "3"]) is not None and ann._CACHE
     ann.release()
     assert not ann._CACHE  # o scan, depois da detecção, conta com essa memória
+
+
+def test_cards_seen_in_the_video_keep_all_their_keypoints_and_the_rest_is_capped(world):
+    from cardline.index import load_index
+
+    settings, _ = world
+    capped = load_index(settings, ["1", "2", "3"], per_card=10)
+    kept = load_index(settings, ["1", "2", "3"], per_card=10, full=frozenset({"2-a"}))
+    count = lambda ref: dict(zip(ref.card_ids, np.bincount(ref.owner, minlength=len(ref.card_ids)).tolist()))  # noqa: E731
+    assert set(count(capped).values()) == {10}
+    assert count(kept)["1-a"] == count(kept)["3-a"] == 10 and count(kept)["2-a"] > 10  # só a carta vista fica inteira
+    # e o plano da memória conta os pontos a mais dela
+    few = scan.plan_workers(settings, ["1", "2", "3"], available=64 << 30, shared=True)
+    assert few[0] is None  # com folga, o índice todo cabe
