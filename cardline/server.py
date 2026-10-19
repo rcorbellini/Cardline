@@ -759,9 +759,10 @@ def create_app(settings: Settings) -> FastAPI:
         """As configurações com as credenciais (YouTube, Instagram, logos) de um usuário (por padrão, de quem usa)."""
         return dataclasses.replace(settings, account=me() if user_id is None else user_id)
 
-    def run_row(run_id: int, write: bool = False, admin: bool = False):
-        """A pipeline, se ela é do usuário (ou, só para ver, de quem compartilhou com ele). Com `admin`, o administrador
-        também alcança a de outra conta (só nas rotas que o permitem: corrigir uma carta)."""
+    def run_row(run_id: int, write: bool = False, admin: bool = True):
+        """A pipeline, se ela é do usuário (ou, só para ver, de quem compartilhou com ele). Para mudar (`write`), o administrador
+        também alcança a de qualquer conta, com todas as funções (corrigir, reprocessar, mudar as opções, excluir); só ficam de
+        fora (`admin=False`) as rotas que usam as redes sociais da pessoa (postar, vincular, atualizar os números)."""
         run = con().execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         if run is None:
             raise HTTPException(404, "Pipeline não encontrada.")
@@ -934,6 +935,10 @@ def create_app(settings: Settings) -> FastAPI:
                                    "candidates": [o for o in x.get("candidates", []) if o.get("card_id") in rows
                                                   or "product_id" in o]}
             out["unsure_items"] = [item_json(x) for x in unsure]
+            video = Path(run["video"] or "")
+            if (folder / video.name).is_file() and (run["user_id"] == viewer().user.id
+                                                    or auth.is_admin(c, settings, viewer().user)):
+                out["original"] = f"{url}/{video.name}"  # o que foi enviado (só o dono e o administrador abrem)
             out["foil_hints"] = [{"uid": card_uid(x), "card": x["card_id"], "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
                                   "t": x.get("t")} for x in foil_hints(scan)] if scan and run["kind"] != "lacrados" else []
             out["set_hint"] = run["set_hint"].split(",") if run["set_hint"] else []  # escolhidos pela pessoa
@@ -1753,15 +1758,43 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/runs/{run_id}/rerun")
     def rerun(run_id: int, body: RerunBody):
-        run_row(run_id, write=True)
+        """Reprocessa. O administrador também reprocessa a pipeline de outra conta (o dono recebe um aviso)."""
+        run = run_row(run_id, write=True)
         try:
             pipeline.enqueue(settings, run_id, body.from_step)
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         except (RuntimeError, ValueError) as e:
             raise HTTPException(409, str(e)) from e
+        notify_admin_reprocess(run)
         runner.wake()
         return {"ok": True}
+
+    def admin_touched(run_id: int) -> None:
+        """O administrador mexeu na pipeline de outra pessoa: anota (o dono vê na página e recebe o aviso quando ela for reprocessada)."""
+        if con().execute("SELECT user_id FROM runs WHERE id = ?", (run_id,)).fetchone()[0] not in (None, me()):
+            note_admin_edit(run_id)
+
+    def notify_admin_reprocess(run) -> None:
+        """Quando o administrador reprocessa a pipeline de outra pessoa: anota na pipeline (`options.admin_reprocessed`) e avisa o
+        dono, junto com as correções feitas antes."""
+        if run["user_id"] in (None, me()):  # a anotação e o aviso só valem quando a pipeline é de outra pessoa
+            return
+        c = con()
+        run_id = run["id"]
+        options = json.loads(c.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0] or "{}")
+        note = options.get("admin_reprocessed") or {"count": 0}
+        options["admin_reprocessed"] = {"at": db.now(), "count": note["count"] + 1}
+        edited = options.get("admin_edited") or {}
+        n = edited.get("pending", 0)
+        if n:  # as correções feitas antes saem no mesmo aviso
+            options["admin_edited"] = {**edited, "pending": 0}
+        with c:
+            c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+        text = (f"O administrador fez {n} {'alteração' if n == 1 else 'alterações'} na pipeline #{run_id} e a reprocessou."
+                if n else f"A pipeline #{run_id} foi reprocessada pelo administrador.")
+        notify.add(c, run["user_id"], "pipeline", text, f"#/pipelines/{run_id}", run_id=run_id)
+        push_job.wake()
 
     def note_admin_edit(run_id: int) -> None:
         """Anota na pipeline que o administrador corrigiu uma carta (a página do dono mostra), e quantas correções ainda
@@ -1788,26 +1821,11 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, str(e)) from e
         except (RuntimeError, ValueError) as e:
             raise HTTPException(409, str(e)) from e
-        if run["user_id"] not in (None, me()):  # a anotação e o aviso só valem quando a pipeline é de outra pessoa
-            options = json.loads(run["options"] or "{}")
-            note = options.get("admin_reprocessed") or {"count": 0}
-            options["admin_reprocessed"] = {"at": db.now(), "count": note["count"] + 1}
-            with c:
-                c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
-            edited = options.get("admin_edited") or {}
-            n = edited.get("pending", 0)
-            if n:  # as correções feitas antes saem no mesmo aviso
-                options["admin_edited"] = {**edited, "pending": 0}
-                with c:
-                    c.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
-            text = (f"O administrador corrigiu {n} {'carta' if n == 1 else 'cartas'} da pipeline #{run_id} e a reprocessou."
-                    if n else f"A pipeline #{run_id} foi reprocessada pelo administrador.")
-            notify.add(c, run["user_id"], "pipeline", text, f"#/pipelines/{run_id}", run_id=run_id)
-            push_job.wake()
+        notify_admin_reprocess(run)
         runner.wake()
         return {"ok": True}
 
-    def editable_run(run_id: int, admin: bool = False):
+    def editable_run(run_id: int, admin: bool = True):
         run = run_row(run_id, write=True, admin=admin)
         if run["status"] in ("queued", "running"):
             raise HTTPException(409, "A pipeline está rodando; espere terminar para editar.")
@@ -1829,6 +1847,7 @@ def create_app(settings: Settings) -> FastAPI:
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.patch("/api/runs/{run_id}/cards/{uid}")
@@ -1903,6 +1922,7 @@ def create_app(settings: Settings) -> FastAPI:
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.delete("/api/runs/{run_id}/unsure/{uid}")
@@ -1913,6 +1933,7 @@ def create_app(settings: Settings) -> FastAPI:
                 col_mod.dismiss_unsure(editable_run(run_id), uid)
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.post("/api/runs/{run_id}/unsure/{uid}/restore")
@@ -1922,6 +1943,7 @@ def create_app(settings: Settings) -> FastAPI:
                 col_mod.dismiss_unsure(editable_run(run_id), uid, restore=True)
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.post("/api/runs/{run_id}/cards/{uid}/restore")
@@ -1932,6 +1954,7 @@ def create_app(settings: Settings) -> FastAPI:
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True}
 
     def set_name(code: str) -> str:
@@ -1955,6 +1978,7 @@ def create_app(settings: Settings) -> FastAPI:
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.post("/api/runs/{run_id}/packs/{uid}/restore")
@@ -1965,6 +1989,7 @@ def create_app(settings: Settings) -> FastAPI:
             except LookupError as e:
                 raise HTTPException(404, str(e)) from e
             pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.patch("/api/runs/{run_id}/packs/{uid}")
@@ -1983,6 +2008,7 @@ def create_app(settings: Settings) -> FastAPI:
                 raise HTTPException(400, str(e)) from e
             if changed:
                 pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True, "changed": changed}
 
     @app.post("/api/runs/{run_id}/packs")
@@ -1993,6 +2019,7 @@ def create_app(settings: Settings) -> FastAPI:
         with edit_lock:
             uid = packs_mod.add_pack(pack_run(run_id), body.set, set_name(body.set), body.t)
             pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"ok": True, "uid": uid}
 
     @app.post("/api/runs/{run_id}/sanitize")
@@ -2002,6 +2029,7 @@ def create_app(settings: Settings) -> FastAPI:
             gone = remove_repeated(settings, editable_run(run_id))
             if gone:
                 pipeline.mark_stale(settings, run_id, "prices")
+        admin_touched(run_id)
         return {"removed": len(gone)}
 
     @app.patch("/api/runs/{run_id}")
@@ -2049,6 +2077,7 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, str(e)) from e
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
+        admin_touched(run_id)
         return {"ok": True}
 
     @app.put("/api/runs/{run_id}/narration")
@@ -2183,14 +2212,14 @@ def create_app(settings: Settings) -> FastAPI:
         que isso (ou sem leitura): ler um post não deixa os outros parecendo atualizados."""
         c = con()
         if run is not None:
-            run_row(run, write=True)
+            run_row(run, write=True, admin=False)
         reads = last_reads(c, me(), run)
         if max_age and reads and all(r and time.time() - datetime.fromisoformat(r).timestamp() < max_age for r in reads):
             return {"updated": 0, "fresh": True}
         return {"updated": refresh_numbers(c, me(), run)}
 
     def opening(run_id: int):
-        run = run_row(run_id, write=True)
+        run = run_row(run_id, write=True, admin=False)  # postar usa as redes de quem é dono
         if run["kind"] not in pipeline.VIDEO_KINDS:
             raise HTTPException(400, "Só aberturas de booster e registros de selados têm vídeo para postar.")
         return run
@@ -2363,7 +2392,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.delete("/api/runs/{run_id}/scheduled/{network}")
     def cancel_scheduled(run_id: int, network: str):
         """Cancela a publicação que o cardline faria na hora marcada (ou descarta a que falhou)."""
-        run_row(run_id, write=True)
+        run_row(run_id, write=True, admin=False)
         c = con()
         if (social.scheduled(c, run_id).get(network) or {}).get("status") == "sending":
             raise HTTPException(409, "A publicação já começou; espere terminar.")
@@ -2402,7 +2431,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/runs/{run_id}/posts/{network}")
     def post_numbers(run_id: int, network: str, body: StatsBody):
         """Números informados à mão (o TikTok não dá os números sem a aprovação do app)."""
-        run_row(run_id, write=True)
+        run_row(run_id, write=True, admin=False)
         c = con()
         if network not in social.posts(c, run_id):
             raise HTTPException(404, "Vincule o post antes de informar os números.")
@@ -2415,7 +2444,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.delete("/api/runs/{run_id}/posts/{network}")
     def unlink_post(run_id: int, network: str):
         """Desvincula o post desta abertura (ele continua na rede)."""
-        run_row(run_id, write=True)
+        run_row(run_id, write=True, admin=False)
         c = con()
         with c:
             c.execute("DELETE FROM posts WHERE run_id = ? AND network = ?", (run_id, network))
@@ -2628,13 +2657,17 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.delete("/api/runs/{run_id}")
     def delete(run_id: int):
-        run_row(run_id, write=True)
+        """Exclui a pipeline. O administrador também exclui a de outra conta, e o dono recebe um aviso."""
+        run = run_row(run_id, write=True)
         try:
             pipeline.delete_run(settings, run_id)
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
+        if run["user_id"] not in (None, me()):
+            notify.add(con(), run["user_id"], "pipeline", f"O administrador excluiu a pipeline #{run_id}.", "#/pipelines")
+            push_job.wake()
         return {"ok": True}
 
     @app.get("/api/sets")
@@ -2978,12 +3011,9 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, "Arquivo não encontrado.")
         if not auth.signed(settings, f"{run_id}/{path}", k):
             user = file_user(request) or auth.ANONYMOUS  # sem entrar: só de perfil público
-            if user.id != row["user_id"]:
-                # o dono liberou a abertura para os parceiros: o administrador vê também o vídeo original (é ele que o
-                # termo libera); os outros, só o que a página mostra
-                partners = json.loads(row["options"] or "{}").get("partners") and auth.is_admin(con(), settings, user)
-                if not (partners and path == Path(row["video"]).name or SHOWN_FILES.fullmatch(path) and (
-                        partners or auth.can_see(con(), settings, user, row["user_id"]))):
+            if user.id != row["user_id"] and not auth.is_admin(con(), settings, user):  # o administrador vê tudo da pipeline
+                # os outros veem só o que a página mostra (o vídeo com overlay, o narrado, a capa e os recortes)
+                if not (SHOWN_FILES.fullmatch(path) and auth.can_see(con(), settings, user, row["user_id"])):
                     raise HTTPException(404, "Arquivo não encontrado.")
         folder = (settings.root / row["dir"]).resolve()
         target = (folder / path).resolve()

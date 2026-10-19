@@ -128,7 +128,7 @@ def test_admin_panel_and_partner_videos(settings, videos):
         video = stats["partner_videos"][0]
         assert video["video"] == f"/runs/{shared}/a.mp4" and video["terms"] == plans.terms_version()
         assert boss.get(video["video"]).content == (pipeline.run_folder(settings, shared) / "a.mp4").read_bytes()
-        assert boss.get(f"/runs/{private}/b.mp4").status_code == 404
+        assert boss.get(f"/runs/{private}/b.mp4").status_code == 200  # o administrador abre o original de qualquer pipeline (a política diz)
         # cada conta tem a pasta dela no servidor
         assert pipeline.run_folder(settings, shared) == settings.runs_dir / f"u{free.id}" / str(shared)
 

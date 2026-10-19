@@ -254,7 +254,6 @@ def test_the_admin_fixes_the_foil_of_another_accounts_card_and_reprocesses_the_c
         # o administrador corrige o acabamento, mas as listas e a remoção continuam só do dono
         assert client.patch(path, json={"lists": []}).status_code == 403
         assert client.patch(path, json={"lists_auto": True}).status_code == 403
-        assert client.delete(path).status_code == 404
         assert client.get(f"{path}/options").status_code == 200
         assert client.patch(path, json={"foil": True}).json() == {"ok": True, "changed": True}
         run = client.get(f"/api/runs/{run_id}", headers={"X-Cardline-Owner": str(friend.id)}).json()  # a página abre assim
@@ -265,7 +264,7 @@ def test_the_admin_fixes_the_foil_of_another_accounts_card_and_reprocesses_the_c
         assert notify.of(con, friend.id) == []
         assert client.post(f"/api/runs/{run_id}/admin-rerun", json={"from_step": None}).status_code == 200
         assert [n["text"] for n in notify.of(con, friend.id)] == [
-            f"O administrador corrigiu 1 carta da pipeline #{run_id} e a reprocessou."]
+            f"O administrador fez 1 alteração na pipeline #{run_id} e a reprocessou."]
         assert con.execute("SELECT status FROM runs WHERE id = ?", (run_id,)).fetchone()[0] == "queued"
     # o passo que registra na coleção refaz o registro com a carta como foil
     pipeline._prices(RunContext(settings, con, run_id))
@@ -273,3 +272,36 @@ def test_the_admin_fixes_the_foil_of_another_accounts_card_and_reprocesses_the_c
     assert foils() == [0, 1]
     options = json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])
     assert options["admin_edited"]["pending"] == 0 and options["admin_edited"]["count"] == 1
+
+
+@pytest.mark.contas
+def test_the_admin_can_change_reprocess_and_delete_any_pipeline_but_not_post_with_the_owners_networks(settings, world, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from cardline import notify
+    from cardline.server import create_app
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    con, boss = world
+    friend = auth.upsert_user(con, "amiga@teste.dev", "Amiga")
+    run_id = new_run(settings, friend, [])
+    commit(settings, con, run_id, [card(1, "a"), card(2, "b")])
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        path = f"/api/runs/{run_id}"
+        # tudo o que o dono faz na pipeline, o administrador faz na de outra conta
+        assert client.patch(path, json={"detect_foil": True}).status_code == 200
+        assert client.post(f"{path}/rerun", json={"from_step": None}).status_code == 200  # o dono recebe o aviso
+        assert [n["text"] for n in notify.of(con, friend.id)][-1].startswith("O administrador fez 1 alteração")
+        with con:
+            con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+        assert client.delete(f"{path}/cards/01").status_code == 200
+        assert client.post(f"{path}/cards/01/restore").status_code == 200
+        # as redes são de quem é dono: o administrador não posta o vídeo dela com as próprias contas
+        assert client.put(f"{path}/posts", json={"url": "https://youtu.be/abcdefghijk"}).status_code == 404
+        assert client.delete(path).status_code == 200
+        assert [n["text"] for n in notify.of(con, friend.id)][0] == f"O administrador excluiu a pipeline #{run_id}."
+    assert con.execute("SELECT COUNT(*) FROM runs WHERE id = ?", (run_id,)).fetchone()[0] == 0
