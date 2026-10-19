@@ -832,9 +832,9 @@ def scan_video(
         "weak_sets": weak_sets,  # sets que apareceram de leve e não firmaram: a pessoa pode incluir e reprocessar
     }
     (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
-    track = [
+    trail = [
         {"t": round(r["i"] / fps, 2), "matches": [{**m, "card": ref.card_ids[m["card"]]} for m in r["matches"]]}
         for r in records
     ]
-    (run_dir / "track.json").write_text(json.dumps(track))
+    (run_dir / "track.json").write_text(json.dumps(trail))
     return result
