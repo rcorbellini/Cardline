@@ -52,7 +52,7 @@ def cmd_process(s: Settings, a: argparse.Namespace) -> None:
         run_id = create_run(
             s, Path(a.video), paid=a.paid, paid_currency=a.paid_currency, set_hint=sets,
             overlay=not a.no_overlay, verify=a.verify, currency=a.currency,
-            kind="cadastro" if a.cadastro else "abertura", narration=a.narrar, game=a.game,
+            kind="cadastro" if a.cadastro else "abertura", narration=a.narrar, game=a.game, detect_foil=a.detect_foil,
         )
     except DuplicateVideo as e:
         raise SystemExit(f"{e} Para reprocessar: cardline run {e.run_id} --from scan") from e
@@ -174,6 +174,7 @@ def main(argv: list[str] | None = None) -> None:
                     help="confere as cartas com o modelo de visão do Ollama (padrão: verify_model do cardline.toml)")
     sp.add_argument("--currency", choices=["USD", "BRL"], help="moeda do overlay (padrão: cardline.toml)")
     sp.add_argument("--narrar", action="store_true", help="narra o vídeo com overlay (precisa do extra narracao)")
+    sp.add_argument("--detect-foil", action="store_true", help="sugere quais cartas parecem foil (precisa do extra foil)")
     sp.add_argument("--game", choices=["lorcana", "magic", "pokemon"], default="lorcana", help="o jogo (padrão: lorcana)")
     sp.set_defaults(func=cmd_process)
 

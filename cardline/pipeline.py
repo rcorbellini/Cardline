@@ -4,6 +4,7 @@ Cada run tem uma pasta (`runs/<id>/`) com os artefatos dos passos:
 
     scan     scan.json, track.json, crops/   identifica as cartas e quando cada uma aparece
     verify   scan.json → check               (opcional) confere cada carta com um modelo de visão local
+    foil     scan.json → foil_score          (opcional) sugere quais cartas parecem foil (a pessoa confirma)
     prices   scan.json → price_usd           atualiza os preços do set e precifica cada carta
     commit   tabela collection (run_id)      registra as cartas na coleção, substituindo as anteriores do run
     overlay  overlay.mp4                     vídeo com os preços sobrepostos
@@ -43,6 +44,7 @@ from .money import money_for, to_usd
 STEPS = [
     ("scan", "Identificar cartas"),
     ("verify", "Conferir com IA local"),
+    ("foil", "Detectar foil"),
     ("prices", "Atualizar preços"),
     ("commit", "Registrar na coleção"),
     ("overlay", "Gerar vídeo com overlay"),
@@ -53,7 +55,7 @@ LABELS = dict(STEPS)
 KINDS = {
     "abertura": ("Abertura de booster", STEP_NAMES),
     "cadastro": ("Cadastro de coleção", [n for n in STEP_NAMES if n not in ("overlay", "narrate")]),
-    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n != "verify"]),
+    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n not in ("verify", "foil")]),
 }
 KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"}}
 VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay (e podem ir para as redes)
@@ -171,6 +173,7 @@ def create_run(
     lists: list[int] | None = None,
     list_progress: bool = False,
     brand: bool = True,
+    detect_foil: bool = False,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -179,7 +182,8 @@ def create_run(
     `overlay.parse_colors`; vazio = as padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
     booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos. `list_progress`: o vídeo da
     abertura mostra a evolução das listas quando sai uma carta nova para elas. `brand`: o logo do cardline no canto do
-    vídeo (ligado por padrão; só os planos pagos tiram)."""
+    vídeo (ligado por padrão; só os planos pagos tiram). `detect_foil`: depois de identificar, o passo "Detectar foil" sugere
+    quais cartas parecem foil (a pessoa confirma em "Para conferir"; nos selados não há cartas)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -192,7 +196,7 @@ def create_run(
     if photo:  # sem vídeo, não há vídeo com overlay (nem narração, logo e cores)
         overlay = False
     if kind == "lacrados":
-        verify = False  # a conferência com IA lê cartas
+        verify = detect_foil = False  # a conferência com IA e a detecção de foil leem cartas
     narration = narration and overlay  # narra o vídeo com overlay
     con = db.connect(settings.db_path)
     sha1 = sha1 or sha1_file(video)
@@ -218,6 +222,8 @@ def create_run(
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if overlay and mute:
         options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
+    if detect_foil:
+        options["detect_foil"] = True
     if overlay and not brand:
         options["brand"] = False  # sem o logo do cardline no canto (só os planos pagos; o servidor confere)
     if overlay and list_progress and kind == "abertura":
@@ -348,6 +354,33 @@ def _verify(ctx: RunContext) -> str:
     save_scan(ctx.dir, scan)
     summary = f"{model}: {len(scan['cards']) - len(warnings)} ok, {len(warnings)} para conferir"
     return "\n".join([summary, *warnings])
+
+
+def _foil(ctx: RunContext) -> str:
+    """Sugere quais cartas parecem foil: grava a nota de cada uma (`foil_score`) e a página mostra as altas em "Para
+    conferir". Só sugere: o acabamento (e o preço) muda quando a pessoa confirma."""
+    from . import foilvision
+
+    run = ctx.run
+    if not ctx.options.get("detect_foil"):
+        raise Skip("desligada")
+    if run["kind"] == "abertura" and run["game"] == "lorcana":
+        raise Skip("o booster de Lorcana já indica a foil pela estrutura")
+    scan = load_scan(ctx.dir)
+    try:
+        scores = foilvision.score_cards(ctx.settings.root / run["video"], scan, ctx.progress)
+    except foilvision.Unavailable as e:
+        raise Skip(str(e)) from e
+    for c in scan["cards"]:
+        note = scores.get(card_uid(c))
+        if note is None:
+            c.pop("foil_score", None)
+        else:
+            c["foil_score"] = round(note, 4)
+    scan["foil_scan"] = {"model": foilvision.MODEL, "threshold": foilvision.THRESHOLD}
+    save_scan(ctx.dir, scan)
+    n = sum(foilvision.hint(scan, c) for c in scan["cards"])
+    return f"{n} {'parece foil' if n == 1 else 'parecem foil'} · para conferir" if n else "nenhuma carta com cara de foil"
 
 
 def opening_day(run: sqlite3.Row) -> str:
@@ -518,7 +551,7 @@ def _narrate(ctx: RunContext) -> str:
     return narrate(ctx.settings, ctx.run, ctx.dir, ctx.progress)
 
 
-STEP_FUNCS = {"scan": _scan, "verify": _verify, "prices": _prices, "commit": _commit, "overlay": _overlay,
+STEP_FUNCS = {"scan": _scan, "verify": _verify, "foil": _foil, "prices": _prices, "commit": _commit, "overlay": _overlay,
               "narrate": _narrate}
 
 
@@ -803,6 +836,43 @@ def update_narration(settings: Settings, run_id: int, enabled: bool) -> None:
         con.execute("UPDATE run_steps SET status = 'skipped', message = 'desligada', started_at = NULL, finished_at = NULL"
                     " WHERE run_id = ? AND name = 'narrate'", (run_id,))
         if run["status"] == "stale" and run["resume_from"] == "narrate":  # só faltava narrar
+            con.execute("UPDATE runs SET status = 'done', resume_from = NULL WHERE id = ?", (run_id,))
+
+
+def update_detect_foil(settings: Settings, run_id: int, enabled: bool) -> None:
+    """Liga ou desliga a detecção de foil. Ligar deixa o passo pendente (e os seguintes desatualizados); desligar tira as
+    sugestões, sem mexer no acabamento que a pessoa já escolheu."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] == "lacrados":
+        raise ValueError("Os selados não têm cartas para detectar foil.")
+    if run["kind"] == "abertura" and run["game"] == "lorcana":
+        raise ValueError("O booster de Lorcana já indica a foil pela estrutura.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar a detecção de foil.")
+    options = json.loads(run["options"])
+    if bool(options.get("detect_foil")) == enabled:
+        return
+    options["detect_foil"] = enabled
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    _ensure_steps(con, run_id, run["kind"])
+    if enabled:
+        mark_stale(settings, run_id, "foil")
+        return
+    folder = settings.root / run["dir"]
+    if (folder / "scan.json").exists():
+        scan = load_scan(folder)
+        for c in scan["cards"]:
+            c.pop("foil_score", None)
+        scan.pop("foil_scan", None)
+        save_scan(folder, scan)
+    with con:
+        con.execute("UPDATE run_steps SET status = 'skipped', message = 'desligada', started_at = NULL, finished_at = NULL"
+                    " WHERE run_id = ? AND name = 'foil'", (run_id,))
+        if run["status"] == "stale" and run["resume_from"] == "foil":  # só faltava detectar
             con.execute("UPDATE runs SET status = 'done', resume_from = NULL WHERE id = ?", (run_id,))
 
 

@@ -191,6 +191,18 @@ def _fill(c: dict, row) -> None:
     )
 
 
+def foil_hints(scan: dict) -> list[dict]:
+    """As cartas que a detecção de foil sugere (ainda sem acabamento decidido): vão para "Para conferir"."""
+    from .foilvision import hint
+
+    return [c for c in scan.get("cards", []) if hint(scan, c)]
+
+
+def to_review(scan: dict) -> int:
+    """Quantos itens esperam a pessoa conferir: o que o reconhecimento viu sem certeza e as sugestões de foil."""
+    return len(scan.get("unsure", [])) + len(foil_hints(scan))
+
+
 def card_uid(c: dict) -> str:
     """Identificador estável da carta no scan (a posição muda quando outra carta sai ou entra)."""
     if c.get("uid"):

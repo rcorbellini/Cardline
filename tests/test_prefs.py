@@ -32,7 +32,7 @@ def test_the_next_pipeline_starts_with_the_options_of_the_last_one(client, tmp_p
     r = client.post("/api/runs?filename=a.mp4&kind=abertura&currency=BRL&paid_currency=BRL&narration=false&partners=true"
                     "&colors=%23112233,%23ff0000,%23FFFFFF", content=first).json()
     colors = {"panel": "#112233", "accent": "#FF0000", "text": "#FFFFFF"}
-    assert r["prefs"] == {"verify": False, "currency": "BRL", "overlay": True, "narration": False, "logo": False,
+    assert r["prefs"] == {"verify": False, "detect_foil": False, "currency": "BRL", "overlay": True, "narration": False, "logo": False,
                           "logo_name": None, "colors": colors, "mute": False, "top_cards": False, "list_progress": False, "brand": True}  # os parceiros: vale por vídeo
     assert client.get("/api/auth/me").json()["prefs"] == r["prefs"]
     assert client.get(f"/api/runs/{r['id']}").json()["options"]["colors"] == colors

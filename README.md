@@ -35,11 +35,13 @@ Para a **narração** (opcional), instale o extra da voz. Ele é pesado: torch (
 a voz XTTS-v2 (1,9 GB), que usa a [licença CPML](https://coqui.ai/cpml), só para uso não comercial:
 
 ```bash
-uv sync --extra narracao
+uv sync --extra narracao --extra foil
 COQUI_TOS_AGREED=1 uv run cardline voz   # aceita a licença, baixa a voz e lista as 58 vozes disponíveis
 ```
 
-Depois disso, rode sempre `uv sync --extra narracao`: um `uv sync` sem o extra desinstala a voz.
+Depois disso, rode sempre `uv sync --extra narracao --extra foil`: um `uv sync` sem os extras desinstala a voz. O extra `foil`
+(torch e transformers, só CPU) é o da **detecção de foil**; ele reaproveita o torch da narração e, na primeira vez, baixa o
+modelo CLIP (~600 MB).
 `uv run cardline voz --amostras` grava uma amostra de cada voz (~6 min), para ouvir e escolher na página. As piadas do
 roteiro são escritas por um modelo do Ollama (`gemma3:4b` por padrão); sem Ollama, o roteiro sai sem elas.
 
@@ -333,9 +335,14 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **Tirar o som original** (abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
    etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, **Som original do vídeo** (Com/Sem) muda depois,
    e vale ao reprocessar.
-5. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
+5. **Sugerir quais cartas são foil** (abertura de Magic e Pokémon, e cadastro) olha o brilho de cada carta no vídeo e põe
+   em **Para conferir** as que parecem foil, com **Marcar como foil** e **Não é**. Só sugere: o acabamento (e o preço) muda
+   quando você confirma, e a nota da carta fica guardada. Acerta ~3 de cada 4 sugestões e acha só uma parte das foil (o
+   limiar é conservador). Na pipeline, a seção **Foil** liga ou desliga depois (vale ao reprocessar). Na abertura de
+   Lorcana a foil vem da estrutura do booster, então a opção não aparece. Precisa do extra `foil`.
+6. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
    `verify_model` no `cardline.toml`, ele já vem marcado.
-6. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
+7. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
    pipeline e acompanha o progresso sozinha.
 
 Um vídeo que já foi processado é recusado, com um link para a pipeline original.
@@ -732,11 +739,11 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
 | GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
-| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa; `mute=true`: sem o som original); o corpo da requisição é o vídeo (no cadastro e nos selados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
+| POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa; `detect_foil=true`: sugere as cartas que parecem foil; `mute=true`: sem o som original); o corpo da requisição é o vídeo (no cadastro e nos selados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |
-| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original); só o que for enviado muda |
+| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil); só o que for enviado muda |
 | POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção (o preço na abertura não muda) |
 | GET / POST | `/api/sealed` | selados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |

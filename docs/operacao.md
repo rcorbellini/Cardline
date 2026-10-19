@@ -97,6 +97,9 @@ uma versão mais nova do cardline").
 - **Narração:** precisa de `uv sync --extra narracao`, porque um `uv sync` sem o extra apaga as dependências. Na
   primeira vez, rode `cardline voz` (baixa o modelo; pede `COQUI_TOS_AGREED=1`). Roda na CPU e leva ~2 min por
   vídeo.
+- **Detecção de foil:** precisa do extra `foil` (`uv sync --extra narracao --extra foil`) e do modelo CLIP no disco
+  (`~/.cache/huggingface`, ~600 MB; baixa na primeira vez). Sem eles, o passo é pulado e a mensagem diz o que falta. Leva
+  ~30 s numa pipeline de 85 s, na CPU.
 - **Conferência com IA:** precisa do Ollama rodando com o modelo do `verify_model`.
 
 ## Reconhecimento mais rápido (chaves e HNSW)

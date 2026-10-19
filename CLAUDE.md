@@ -35,7 +35,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Para | Comando |
 |---|---|
 | Rodar os testes | `uv run -q pytest -q` (um arquivo: `uv run -q pytest -q tests/test_overlay.py -k cover`) |
-| Instalar | `uv sync --extra narracao` (sem o extra, o `uv sync` **remove** as dependências da narração) |
+| Instalar | `uv sync --extra narracao --extra foil` (sem os extras, o `uv sync` **remove** as dependências da narração e da detecção de foil) |
 | Servidor local | `uv run cardline serve` (127.0.0.1:8000; `--host 0.0.0.0` libera a rede de casa) |
 | Servidor de teste para o navegador | `uv run python scripts/qa_server.py /tmp/qa --cartas 10` (`docs/qa.md`) |
 | Catálogo e preços | `uv run cardline sync` (ou `--game magic --sets fra`) |
@@ -59,15 +59,16 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
     de sets, guardada no banco), `Task` (preços e números das redes, por conta), `PostJobs` (publicação nas
     redes) e a agenda das publicações programadas.
 - `cardline/pipeline.py`: cria e executa as pipelines. Os passos, com estado em `run_steps`, são:
-  `scan → verify → prices → commit → overlay → narrate`.
+  `scan → verify → foil → prices → commit → overlay → narrate`.
   - As opções de cada pipeline ficam em `runs.options` (JSON).
   - `update_*` muda uma opção depois de criada e marca o resto como desatualizado (`mark_stale`).
   - Há três tipos: `abertura`, `cadastro` (sem vídeo nem valor pago) e `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados").
 - Reconhecimento: `index.py` (SIFT das imagens oficiais), `matcher.py`, `scan.py`, `foil.py` (a foil é deduzida
   pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama).
 - Vídeo: `overlay.py`, com o tema de cores, a capa, o painel do topo, as etiquetas e o resumo. `cards3d.py`
-  desenha as cartas em 2,5D da capa. Completam `audio.py`, `video.py` (ffmpeg) e `narration.py` (roteiro, voz
-  XTTS e conferência das falas com o Whisper).
+  desenha as cartas em 2,5D da capa. Completam `audio.py`, `video.py` (ffmpeg), `narration.py` (roteiro, voz
+  XTTS e conferência das falas com o Whisper) e `foilvision.py` (o passo opcional `foil`: CLIP sugere quais cartas parecem foil;
+  a pessoa confirma em "Para conferir").
 - Catálogo e preços:
   - `catalog.py`, `lorcast.py`, `scryfall.py` e `tcgdex.py`: as cartas e o preço de mercado do TCGplayer;
   - `sealed.py`: os selados e o booster avulso, pelo tcgcsv;

@@ -176,7 +176,7 @@ def test_api_rejects_unknown_kind_and_paid_on_cadastro(settings, tmp_path):
     with TestClient(create_app(settings)) as client:
         assert client.post("/api/runs?filename=x.mp4&kind=troca", content=b"x").status_code == 400
         assert client.patch(f"/api/runs/{run_id}", json={"paid": 10}).status_code == 400
-        assert [s["name"] for s in client.get(f"/api/runs/{run_id}").json()["steps"]] == ["scan", "verify", "prices", "commit"]
+        assert [s["name"] for s in client.get(f"/api/runs/{run_id}").json()["steps"]] == ["scan", "verify", "foil", "prices", "commit"]
 
 
 def test_api_detail_of_a_cadastro_without_boosters(settings, tmp_path):

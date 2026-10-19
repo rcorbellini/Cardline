@@ -26,6 +26,12 @@ narracao = [
     "transformers>=4.57,<5",  # o XTTS do coqui-tts ainda usa APIs que saíram na versão 5
 ]
 
+# detecção de foil (CLIP em CPU, ~600 MB de modelo): sugere as cartas que parecem foil. Com a narração, repartem o torch
+foil = [
+    "torch>=2.9",
+    "transformers>=4.57,<5",
+]
+
 [project.scripts]
 cardline = "cardline.cli:main"
 
@@ -45,7 +51,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-# torch só de CPU: bem menor que o pacote com CUDA, e a narração roda bem na CPU
+# torch só de CPU: bem menor que o pacote com CUDA, e a narração e a detecção de foil rodam bem na CPU
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu" }]
 torchaudio = [{ index = "pytorch-cpu" }]

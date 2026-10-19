@@ -1018,7 +1018,7 @@ function runSkeleton() {
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div><div class="sectionhead"><h3 id="r-cards-title">Cartas</h3><span class="secside"><span class="muted" id="r-cards-sub"></span><span id="r-sanitize"></span></span></div>
-        <div id="r-sets"></div><div id="r-listpick"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
+        <div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side"><div class="panel"><ul class="steps" id="r-steps"></ul></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
@@ -1148,6 +1148,7 @@ function renderRun() {
   renderUnsure(r, editable);
   renderRunSets(r, editable);
   renderRunLists(r, editable);
+  renderRunFoil(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
@@ -1310,17 +1311,37 @@ async function changeRunLists(r, ids) {
   try { await api(`/api/runs/${r.id}`, json({ lists: ids }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
 function renderUnsure(r, editable) {
-  const items = r.unsure_items || [], gone = r.dismissed || [];
+  const items = r.unsure_items || [], gone = r.dismissed || [], hints = r.foil_hints || [];
   const thumb = u => u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : '<span class="noimg" aria-hidden="true">?</span>';
-  patch($('#r-unsure'), items.length ? `<section class="unsure" aria-labelledby="unsure-title">
-    <h4 id="unsure-title">Para conferir (${items.length})</h4>
-    <p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : 'da coleção'} até você dizer o que é.</p>
+  const unsure = items.length ? `<p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : 'da coleção'} até você dizer o que é.</p>
     <ul>${items.map(u => { const t = unsureText(r, u); return `<li>${thumb(u)}<span><b>${esc(t.title)}</b><small>${esc(t.text)}</small></span>
       ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
-        <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button></span>` : ''}</li>`; }).join('')}</ul></section>` : '');
+        <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button></span>` : ''}</li>`; }).join('')}</ul>` : '';
+  // a detecção de foil só sugere: a carta já está na pipeline, e o acabamento muda quando a pessoa confirma
+  const foils = hints.length ? `<p>Estas cartas parecem ${esc(G(r.game).foil_label.toLowerCase())} pelo brilho ${r.photo ? 'na foto' : 'no vídeo'}. Confirme para o preço e a coleção valerem como ${esc(G(r.game).foil_label.toLowerCase())}.</p>
+    <ul>${hints.map(h => { const c = r.card_info[h.card]; return `<li>${thumb(h)}<span><b>Parece ${esc(G(r.game).foil_label.toLowerCase())}: ${esc(cardName(c))}</b><small>${esc(c.version || shortCode(c.set) + '/' + c.number)}</small></span>
+      ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="foil-yes" data-uid="${esc(h.uid)}">Marcar como ${esc(G(r.game).foil_label.toLowerCase())}</button>
+        <button class="linkbtn" data-action="foil-no" data-uid="${esc(h.uid)}">Não é</button></span>` : ''}</li>`; }).join('')}</ul>` : '';
+  patch($('#r-unsure'), unsure || foils ? `<section class="unsure" aria-labelledby="unsure-title">
+    <h4 id="unsure-title">Para conferir (${items.length + hints.length})</h4>${unsure}${foils}</section>` : '');
   patch($('#r-dismissed'), gone.length ? `<div class="removed"><b>Descartados (${gone.length})</b><ul>${gone.map(u =>
     `<li>${thumb(u)}<span>${esc(unsureText(r, u).title)}</span>
       ${editable ? `<button class="btn ghost small" data-action="unsure-restore" data-uid="${esc(u.uid)}">Restaurar</button>` : ''}</li>`).join('')}</ul></div>` : '');
+}
+// a detecção de foil de uma pipeline que já existe: ligar deixa o passo para reprocessar (o botão "Reprocessar" já aparece)
+function renderRunFoil(r, editable) {
+  const box = $('#r-foil'), step = r.steps.find(s => s.name === 'foil');
+  if (!editable || r.kind === 'lacrados' || (r.kind === 'abertura' && r.game === 'lorcana') || !step) { patch(box, ''); return; }
+  const on = !!r.options?.detect_foil, why = S.meta.foil.unavailable;
+  const note = on && step.status === 'skipped' && step.message ? step.message : on && step.status === 'done' ? step.message
+    : why ? `Para isso, ${why}` : 'Sugere em Para conferir as cartas que parecem foil. Ligar pede reprocessar.';
+  patch(box, `<section class="runsets" aria-labelledby="runfoil-title"><h4 id="runfoil-title">Foil${infoBtn('Olha o brilho de cada carta no vídeo e sugere as que parecem foil. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.')}</h4>
+    <label class="switchrow"><span><b>Sugerir quais cartas são foil</b><small>${esc(note)}</small></span>
+      <input type="checkbox" role="switch" class="switch" id="run-foil" ${on ? 'checked' : ''} ${why && !on ? 'disabled' : ''}></label></section>`);
+  const sw = $('#run-foil');
+  if (sw) sw.onchange = async () => {
+    try { await api(`/api/runs/${r.id}`, json({ detect_foil: sw.checked }, 'PATCH')); await refresh(); } catch (e) { sw.checked = !sw.checked; notice(e.message); }
+  };
 }
 function pickUnsure(uid) {
   const r = S.run, u = (r.unsure_items || []).find(x => x.uid === uid);
@@ -1672,6 +1693,10 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'video-colors') { editColors(S.run); return; }
     if (action === 'edit-card') { editCard(target.dataset.uid); return; }
     if (action === 'unsure-pick') { pickUnsure(target.dataset.uid); return; }
+    if (action === 'foil-yes' || action === 'foil-no') {  // "Não é" também grava o acabamento (manual): a sugestão não volta
+      target.disabled = true;
+      await api(`/api/runs/${id}/cards/${encodeURIComponent(target.dataset.uid)}`, json({ foil: action === 'foil-yes' }, 'PATCH'));
+    }
     if (action === 'set-remove' || action === 'set-add') {
       const r = S.run, chosen = r.set_hint.length ? r.set_hint : r.sets;
       changeRunSets(r, action === 'set-add' ? [...chosen, target.dataset.code] : chosen.filter(c => c !== target.dataset.code));
@@ -2145,6 +2170,10 @@ function prepareNew() {
   $('#opt-overlay').checked = last.overlay ?? true;
   $('#opt-mute').checked = !!last.mute;
   $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
+  const fm = S.meta.foil;
+  $('#opt-foil').checked = !fm.unavailable && !!last.detect_foil;
+  $('#opt-foil').disabled = !!fm.unavailable;
+  $('#foil-label').textContent = fm.unavailable ? `Para isso, ${fm.unavailable}` : 'Sugere em Para conferir as cartas que parecem foil (cerca de 30 s a mais)';
   const nm = S.meta.narration;
   $('#opt-narration').checked = !nm.unavailable && !!last.narration;
   $('#narration-label').textContent = nm.unavailable ? `Para isso, ${nm.unavailable}`
@@ -2265,6 +2294,7 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   const kind = newKind();
   document.querySelectorAll('#new-form [data-kinds]').forEach(el => { el.hidden = !el.dataset.kinds.split(' ').includes(kind); });
   if (!sealedBoosters.length) $('#from-sealed-box').hidden = true;
+  $('#foil-row').hidden = $('#foil-row').hidden || (kind === 'abertura' && S.game === 'lorcana');  // a foil do Lorcana vem da estrutura do booster
   const selados = kind === 'lacrados';
   $('#paid-label').textContent = selados ? 'Valor pago pelos boosters (total)' : 'Valor pago pelo(s) booster(s)';
   $('#overlay-label').textContent = selados ? 'A etiqueta de cada booster, o total da pilha e o resumo por set'
@@ -2395,6 +2425,7 @@ $('#new-form').onsubmit = async ev => {
   if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
   const kind = newKind();
   const params = new URLSearchParams({ filename: S.file.name, kind, verify: $('#opt-verify').checked, game: S.game,
+    detect_foil: $('#opt-foil').checked && !$('#foil-row').hidden,
     partners: kind === 'abertura' && $('#opt-partners').checked });
   if (kind === 'abertura' || kind === 'lacrados') {
     params.set('paid_currency', newCurrency);

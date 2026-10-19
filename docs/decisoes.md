@@ -300,6 +300,24 @@ problema jurídico.
 - **Editar a carta:** hoje a edição só marca a foil. Trocar por outra carta ainda é só pela linha de comando
   (`cardline edit ID N --card SET/NÚM`), e o próximo passo é levar isso para o diálogo de edição.
 
+## Detecção de foil (19/10/2026)
+
+- **Opcional e só sugere.** Uma chave "Sugerir quais cartas são foil" liga um passo próprio (`foil`) depois da conferência
+  com IA. Quem não tem foil não paga nada (o passo é pulado). A sugestão vai para "Para conferir", e só a confirmação da
+  pessoa muda o acabamento, porque a foil muda o preço e a precisão medida não chega a ponto de marcar sozinho.
+- **Como:** CLIP (openai/clip-vit-base-patch32) sem treino, comparando cada carta com frases sobre foil e carta comum, a
+  nota é a média de até 8 quadros. Escolhido porque as medidas à mão (cor, variação entre quadros) ficaram com AUC ≤ 0,72.
+- **Medida na pipeline #80** (deck de Commander, 55 cartas conferidas à mão, 15 foil): AUC entre 0,81 e 0,90 conforme os
+  quadros sorteados (poucos exemplos: o número é incerto). Com o limiar 0,025: 6 sugestões, 5 certas (83%), 5 das 15 foil
+  achadas (33%). Em 0,02 a precisão cai para 75% e acha 40%; em 0,03 sobe a 100% e acha só 20%. O limiar é conservador de
+  propósito: uma sugestão errada custa um clique, uma foil errada muda o preço.
+- **Para melhorar:** cada "Marcar como foil" / "Não é" deixa a carta com `foil_score` e o acabamento manual, o material para
+  ajustar o limiar (ou treinar um ajuste leve sobre os embeddings: validado deixando um de fora, deu AUC 0,92 na #80, mas
+  é um deck só). Ficam para depois: levar para a revisão as cartas que o reconhecimento não identificou (muitas são foil
+  com brilho forte) e a busca por embeddings para as holos.
+- **Não roda** na abertura de Lorcana (a foil vem da estrutura do booster) nem nos selados.
+- **Custo:** o extra `foil` (torch e transformers, só CPU, os mesmos da narração) e o modelo de ~600 MB no disco.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

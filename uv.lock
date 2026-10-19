@@ -270,6 +270,11 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+foil = [
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
+    { name = "transformers" },
+]
 narracao = [
     { name = "coqui-tts" },
     { name = "faster-whisper" },
@@ -301,13 +306,15 @@ requires-dist = [
     { name = "opencv-python-headless", specifier = ">=5.0.0.93" },
     { name = "pillow", specifier = ">=12.3.0" },
     { name = "pywebpush", specifier = ">=2.5.0" },
+    { name = "torch", marker = "extra == 'foil'", specifier = ">=2.9", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torch", marker = "extra == 'narracao'", specifier = ">=2.9", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torchaudio", marker = "extra == 'narracao'", specifier = ">=2.9", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torchcodec", marker = "extra == 'narracao'", specifier = ">=0.8", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "transformers", marker = "extra == 'foil'", specifier = ">=4.57,<5" },
     { name = "transformers", marker = "extra == 'narracao'", specifier = ">=4.57,<5" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
-provides-extras = ["narracao"]
+provides-extras = ["narracao", "foil"]
 
 [package.metadata.requires-dev]
 dev = [

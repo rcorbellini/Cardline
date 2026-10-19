@@ -444,6 +444,9 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   confiança em conceitos que a pessoa entende).
 - **Corrigir a correção:** "Voltar à reconhecida" desfaz a troca antes de salvar.
 - O grupo abre sozinho só quando a IA discordou da carta, e aí a busca não abre o teclado.
+- **Sugestão de foil** (detecção de foil): usa a mesma seção Para conferir, com o recorte, "Parece foil: nome", o botão
+  secundário "Marcar como foil" e o `linkbtn` "Não é". A carta já está na pipeline; a sugestão só pede a confirmação. A chave
+  que liga o passo é um `.switchrow` na seção `.runsets` "Foil", como as listas do cadastro.
 - **Para conferir** (`.unsure`): com confiança baixa, a Apple pede que a pessoa confirme antes de usar o resultado
   ("Confidence"). Um painel no topo da lista, com o recorte (ou "?"), o que aconteceu numa frase ("Falta uma carta
   comum", "Carta sem certeza") e **Escolher** / **Descartar**. Escolher abre o mesmo molde da troca: sugestões e

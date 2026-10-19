@@ -37,9 +37,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
-from . import collection as col_mod, lists as lists_mod, packs as packs_mod, trades
+from . import collection as col_mod, foilvision, lists as lists_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
-from .collection import card_uid, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil, swap_card
+from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
+                         swap_card, to_review)
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, to_usd, usd_brl
@@ -126,7 +127,7 @@ class Runner:
             try:  # o aviso para o dono: terminou ou falhou (o resto, como "aguardando", não avisa)
                 scan = self.settings.root / row["dir"] / "scan.json"
                 try:
-                    unsure = len(json.loads(scan.read_text()).get("unsure", [])) if scan.exists() else 0
+                    unsure = to_review(json.loads(scan.read_text())) if scan.exists() else 0
                 except (OSError, ValueError):
                     unsure = 0
                 boss = auth.admin(con, self.settings, create=False)
@@ -442,6 +443,7 @@ class RunPatch(BaseModel):
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
     list_progress: bool | None = None  # na abertura: o vídeo mostra a evolução das listas
     brand: bool | None = None  # o logo do cardline no canto do vídeo (só os planos pagos tiram)
+    detect_foil: bool | None = None  # o passo que sugere quais cartas parecem foil
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
 
@@ -884,7 +886,7 @@ def create_app(settings: Settings) -> FastAPI:
             "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None,
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
-            "unsure": len(unsure),
+            "unsure": to_review(scan) if scan else 0,
             "steps": [{"name": n, "label": pipeline.label(run["kind"], n), **{k: steps.get(n, {}).get(k) for k in
                        ("status", "message", "started_at", "finished_at")}} for n in pipeline.steps_for(run["kind"])],
         }
@@ -927,6 +929,8 @@ def create_app(settings: Settings) -> FastAPI:
                                    "candidates": [o for o in x.get("candidates", []) if o.get("card_id") in rows
                                                   or "product_id" in o]}
             out["unsure_items"] = [item_json(x) for x in unsure]
+            out["foil_hints"] = [{"uid": card_uid(x), "card": x["card_id"], "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
+                                  "t": x.get("t")} for x in foil_hints(scan)] if scan and run["kind"] != "lacrados" else []
             out["set_hint"] = run["set_hint"].split(",") if run["set_hint"] else []  # escolhidos pela pessoa
             out["weak_sets"] = [w for w in (scan or {}).get("weak_sets", []) if w["code"] not in (scan or {}).get("sets", [])]
             out["dismissed"] = [item_json(x) for x in dismissed]
@@ -987,6 +991,7 @@ def create_app(settings: Settings) -> FastAPI:
                           "voices": [{**v, "sample": f"/vozes/{v['file']}" if v.get("file") else None}
                                      for v in narration.voices(settings)],
                           "writer": settings.narration_writer or None},
+            "foil": {"unavailable": foilvision.unavailable()},
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
                        "available": ollama_available()},
@@ -1457,7 +1462,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
-        list_progress: bool = False, brand: bool = True, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
+        list_progress: bool = False, brand: bool = True, detect_foil: bool = False, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou selados.")
@@ -1553,7 +1558,7 @@ def create_app(settings: Settings) -> FastAPI:
                     currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
-                    lists=list_ids or None, list_progress=list_progress, brand=brand,
+                    lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -1571,7 +1576,7 @@ def create_app(settings: Settings) -> FastAPI:
             tmp.unlink(missing_ok=True)
         # a próxima pipeline começa com as opções desta (a liberação para os parceiros não: ela vale por vídeo e
         # precisa ser ligada de novo a cada envio)
-        used = {"verify": bool(verify)} if kind != "lacrados" else {}
+        used = {"verify": bool(verify), "detect_foil": detect_foil} if kind != "lacrados" else {}
         if kind in pipeline.VIDEO_KINDS and not photo:  # a foto não gera vídeo: as opções dele ficam como estavam
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
                         logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute, brand=brand)
@@ -2021,6 +2026,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "top_cards", True if body.top_cards else None)
             if "mute" in sent and body.mute is not None:
                 pipeline.update_video_option(settings, run_id, "mute", True if body.mute else None)
+            if "detect_foil" in sent and body.detect_foil is not None:
+                pipeline.update_detect_foil(settings, run_id, body.detect_foil)
             if "lists" in sent and body.lists is not None:
                 pipeline.update_lists(settings, run_id, body.lists)
             if "brand" in sent and body.brand is not None:
