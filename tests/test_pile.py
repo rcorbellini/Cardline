@@ -112,3 +112,35 @@ def test_frames_still_without_a_card_are_searched_in_the_other_sets_and_only_a_c
     assert pile.attach_found(recs, found, {"ecl-1": 7}.get) == 1
     assert recs[2]["grid"][0]["card"] == 7 and recs[2]["grid"][0]["recovered"]
     assert not recs[4]["grid"]
+
+
+def test_fewer_search_processes_when_the_memory_is_short(monkeypatch):
+    seen = {}
+
+    class Pool:
+        def __init__(self, n, ctx):
+            seen["n"] = n
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def map(self, fn, *args):
+            return [[[] for _ in args[2][0]] for _ in args[0]]
+
+    import concurrent.futures
+    monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", Pool)
+
+    from pathlib import Path
+    from cardline.config import Settings
+
+    settings = Settings(root=Path("/nao-existe"))
+    codes = [f"s{i}" for i in range(8)]
+    monkeypatch.setattr(pile, "mem_available", lambda: 8 * 10**9)  # cabem 2 processos de 3,5 GB
+    pile._search_sets(settings, codes, [np.zeros((4, 4), np.uint8)], 100, 6, lambda f, m: None, "x")
+    assert seen["n"] == 2
+    monkeypatch.setattr(pile, "mem_available", lambda: 1 * 10**9)  # quase sem memória: um só
+    pile._search_sets(settings, codes, [np.zeros((4, 4), np.uint8)], 100, 6, lambda f, m: None, "x")
+    assert seen["n"] == 1

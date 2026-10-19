@@ -32,6 +32,7 @@ MORE_MIN = 25  # pontos para valer uma carta achada num set que o scan não olha
 RECOVER_PAIR = 13  # ...ou estes, se o quadro conferido vizinho achou a mesma carta com pelo menos isso
 SET_BUDGET = 3_000_000  # descritores por set no índice de conferência (~1,5 GB): um set enorme (The List, 5,7 mil cartas) fica com menos pontos por carta
 MIN_PER_CARD = 200
+WORKER_BYTES = 3_500_000_000  # memória de cada processo da conferência (o índice completo de um set, no teto de `SET_BUDGET`)
 CROP = (420, 588)  # tamanho do lugar da pilha endireitado (largura, altura)
 BLUR_KEEP = 0.25  # o quadro conferido de novo precisa ter pelo menos esta fração da nitidez mediana das cartas firmes
 
@@ -177,6 +178,18 @@ def sharpness(gray: np.ndarray) -> float:
     return float(cv2.Laplacian(gray, cv2.CV_32F).var())
 
 
+def mem_available() -> int:
+    """A memória livre de agora (MemAvailable), em bytes; sem /proc, um palpite conservador. Uma reconstrução do índice HNSW
+    (~8 GB) ou outra pipeline rodando ao mesmo tempo deixa menos processos de conferência, em vez de estourar a memória."""
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return 8 << 30
+
+
 def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int):
     """No processo de trabalho: cada recorte contra o índice COMPLETO de cada set de `codes`, um set por vez. Devolve, por
     recorte, as melhores cartas [(pontos, card_id, idioma)]."""
@@ -239,6 +252,7 @@ def _search_sets(settings, codes: list[str], gray: list[np.ndarray], features: i
         except OSError:
             return 0
 
+    workers = max(1, min(workers, int(mem_available() // WORKER_BYTES)))  # cada processo carrega o índice de um set: ~3 GB
     ordered = sorted(codes, key=size, reverse=True)  # os grandes em processos diferentes
     parts = [ordered[k::workers] for k in range(workers) if ordered[k::workers]]
     results: list[list[list[tuple[int, str, str]]]] = []
