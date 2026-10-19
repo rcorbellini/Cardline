@@ -1526,3 +1526,39 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .setsedit dt .seticon { vertical-align: -3px; margin-right: 2px; }
 .setsedit dd { flex: none; }
 .picksets button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+
+/* o leque das cópias (detalhe da carta): a imagem oficial na frente, as fotos das cópias atrás, e as setas as trazem para a frente */
+.artfan { position: relative; align-self: start; }
+.fanstage { position: relative; width: 78%; margin: 0 auto; aspect-ratio: 488 / 681; touch-action: pan-y; }
+.fanstage:focus-visible { outline: 2px solid var(--accent); outline-offset: 8px; border-radius: 14px; }
+.dlg .fancard { position: absolute; inset: 0; max-width: none; margin: 0; aspect-ratio: auto; transform-origin: 50% 100%; cursor: default;
+  transform: translateX(calc(var(--d, 0) * 15%)) rotate(calc(var(--d, 0) * 4.5deg)) scale(calc(1 - var(--ad, 0) * .05));
+  z-index: calc(10 - var(--ad, 0)); opacity: calc(1 - var(--ad, 0) * .2); box-shadow: 0 6px 18px rgb(0 0 0 / .28);
+  transition: transform .28s ease, opacity .28s ease; }
+.dlg .fancard[style*="--ad: 3"] { opacity: 0; pointer-events: none; }
+.dlg .fancard.front { cursor: zoom-in; }
+.fanbtn { position: absolute; top: 38%; z-index: 20; width: 34px; height: 34px; border-radius: 50%; padding: 0; font-size: 22px; line-height: 1;
+  display: grid; place-items: center; border: .5px solid var(--lens-rim, rgb(255 255 255 / .3)); background: var(--lens, rgb(255 255 255 / .16));
+  color: var(--text); backdrop-filter: blur(8px); cursor: pointer; }
+.fanbtn.prev { left: 0; } .fanbtn.next { right: 0; }
+.fancap { text-align: center; font-size: 13px; color: var(--muted); margin: 12px 0 6px; min-height: 1.3em; }
+.fandots { display: flex; justify-content: center; gap: 4px; }
+.fandots button { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.fandots button::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.fandots button[aria-current="true"]::after { background: var(--text); }
+.fancount { text-align: center; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .dlg .fancard { transition: none; } }
+.copies li.hasthumb { display: flex; gap: 12px; align-items: flex-start; }
+.copythumb { flex: none; width: 54px; aspect-ratio: 488 / 681; padding: 0; overflow: hidden; border-radius: 8px; cursor: pointer;
+  border: 2px solid transparent; background: var(--panel-2); }
+.copythumb.on { border-color: var(--accent); }
+.copythumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.copybody { min-width: 0; flex: 1; }
+.photozoom { max-width: min(94vw, 520px); }
+.photozoom .zoomscroll { overflow: auto; max-height: 76vh; border-radius: 12px; }
+.photozoom .zoomscroll img { width: 100%; display: block; }
+.photozoom.zoomed .zoomscroll img { width: 200%; max-width: none; }
+.photozoom p { margin: 8px 0 0; text-align: center; }
+
+.tradeitem.hasphoto { grid-template-columns: 52px 52px minmax(0, 1fr) auto; }
+.tradeitem .tradephoto { width: 52px; border-color: color-mix(in srgb, var(--text) 18%, transparent); }

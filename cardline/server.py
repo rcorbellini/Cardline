@@ -719,6 +719,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(_: FastAPI):
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
         col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
+        col_mod.backfill_crops(con(), settings.root)  # e o recorte dela, para a foto da cópia
         pipeline.move_to_owner_folders(settings)  # as pipelines de antes das pastas por conta: runs/u<dono>/<id>
         for part in (settings.runs_dir / "_incoming").glob("*.part"):  # envios de antes de reiniciar: não continuam
             part.unlink(missing_ok=True)
@@ -1028,6 +1029,7 @@ def create_app(settings: Settings) -> FastAPI:
                                            "price": db.price_usd(card_rows[r["card_id"]], key[1])})
             entry["qty"] += 1
             entry["copies"].append({"id": r["id"], "run": r["run_id"], "pack": r["pack"], "slot": r["slot"],
+                                    "crop": f"/runs/{r['run_id']}/{r['crop']}" if r["crop"] and r["run_id"] else None,  # a foto da cópia
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
                                     "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,

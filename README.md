@@ -335,18 +335,25 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **Tirar o som original** (abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
    etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, **Som original do vídeo** (Com/Sem) muda depois,
    e vale ao reprocessar.
-5. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
+5. Na pipeline, **Original enviado** mostra o vídeo ou a foto que você mandou, para saber qual pipeline é qual (só o dono e o
+   administrador abrem). O administrador também pode, em qualquer pipeline, corrigir, mudar as opções, reprocessar e excluir
+   (o dono recebe um aviso); postar nas redes continua de quem é dono.
+6. No **detalhe de uma carta**, quando há cópias vindas de uma pipeline, o topo vira um leque: a imagem oficial na frente e as
+   fotos das cópias (o recorte do vídeo ou da foto) atrás; as setas (ou o teclado, ou arrastar) trazem a próxima para a frente, e
+   tocar na da frente a abre ampliada. Cada cópia da lista mostra a miniatura da foto dela, e a negociação também, para ver o
+   estado da carta.
+7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
    detecta a pilha sozinho, conta uma cópia por carta virada e procura também nos sets que a detecção não achou. Na pipeline,
    Os sets ficam num editor como o das listas: a linha **Automático** e uma linha com chave por set (os achados no vídeo entram
    ligados; o campo acima da lista põe outro, já ligado). Desligar o Automático faz o scan procurar só nos sets ligados.
-6. **Sugerir quais cartas são foil** (abertura de Magic e Pokémon, e cadastro) olha o brilho de cada carta no vídeo e põe
+8. **Sugerir quais cartas são foil** (abertura de Magic e Pokémon, e cadastro) olha o brilho de cada carta no vídeo e põe
    em **Para conferir** as que parecem foil, com **Marcar como foil** e **Não é**. Só sugere: o acabamento (e o preço) muda
    quando você confirma, e a nota da carta fica guardada. Acerta ~3 de cada 4 sugestões e acha só uma parte das foil (o
    limiar é conservador). Na pipeline, a seção **Foil** liga ou desliga depois (vale ao reprocessar). Na abertura de
    Lorcana a foil vem da estrutura do booster, então a opção não aparece. Precisa do extra `foil`.
-7. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
+9. **Conferir com IA local** só fica habilitado com o Ollama rodando, e não faz parte do plano grátis. Com
    `verify_model` no `cardline.toml`, ele já vem marcado.
-8. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
+10. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
    pipeline e acompanha o progresso sozinha.
 
 Um vídeo que já foi processado é recusado, com um link para a pipeline original.

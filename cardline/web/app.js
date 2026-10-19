@@ -574,6 +574,11 @@ function tileBadge(e) {  // a quantidade e o cadeado das cópias reservadas por 
   const locked = e.copies.filter(x => x.lists?.length || x.locked).length;
   return e.qty > 1 || locked ? `<span class="qty"${locked ? ` title="${locked === e.qty ? (e.qty === 1 ? 'Reservada' : 'Todas reservadas') : `${locked} de ${e.qty} reservadas`} numa lista"` : ''}>${e.qty > 1 ? `×${e.qty}` : ''}${locked ? LOCK : ''}</span>` : '';
 }
+// a foto da cópia numa negociação: abre ampliada, para ver o estado dela
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-trade-photo]');
+  if (b) photoZoom(b.dataset.tradePhoto, b.dataset.tradeWho || 'Foto da cópia');
+});
 $('#results').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-interest-entry]');
   if (b) {  // o botão da listagem: põe a carta na negociação sem abrir o detalhe
@@ -617,9 +622,89 @@ async function cardChart(e) {
 // destaca a linha que vale para a cópia (o preço do acabamento dela)
 const kv = (k, v, strong = false) => `<div${strong ? ' class="on"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`;
 const kvHead = (title, extra = '') => `<div class="kvhead"><b>${title}</b>${extra}</div>`;
+// ---- o leque das cópias: a imagem oficial na frente e as fotos das cópias (o recorte do scan) atrás, em leque; as setas, o
+// teclado e o arrastar trazem a próxima para a frente, como um carrossel. Tocar na da frente a abre ampliada (HIG: páginas com
+// o indicador de página, até ~10 pontos; mais que isso, o contador) ----
+function fanShots(e) { return e.copies.filter(x => x.crop); }
+function fanCaption(e, shots, i) {
+  if (!i) return 'Imagem oficial';
+  const x = shots[i - 1], run = S.runsAll?.find(r => r.id === x.run);
+  const where = run ? ` · ${run.kind === 'cadastro' ? 'cadastro' : 'abertura'} #${x.run}${x.t != null && !run.photo ? `, ${nf.format(x.t)} s` : ''}` : '';
+  return `${RO() ? `Cópia de @${S.viewAs.handle}` : 'Sua cópia'}${where}`;
+}
+function fanHtml(e, shots) {
+  const n = shots.length + 1, c = e.c;
+  const dots = n <= 10 ? `<div class="fandots">${Array.from({ length: n }, (_, i) => `<button type="button" data-fan-go="${i}" aria-label="Foto ${i + 1} de ${n}"></button>`).join('')}</div>`
+    : '<p class="fancount muted small"></p>';
+  return `<div class="artfan" data-fan="0" data-fan-n="${n}">
+    <div class="fanstage" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="A imagem oficial e as fotos das cópias: use as setas para trocar">
+      <div class="art fancard${e.foil ? ' foil' : ''}" data-fan-i="0">${img(c, true, e.lang)}</div>
+      ${shots.map((x, i) => `<div class="art fancard" data-fan-i="${i + 1}"><img src="${esc(x.crop)}" alt="Foto da cópia ${i + 1}" loading="lazy" draggable="false"></div>`).join('')}
+    </div>
+    <button type="button" class="fanbtn prev" data-fan-step="-1" aria-label="Foto anterior">‹</button>
+    <button type="button" class="fanbtn next" data-fan-step="1" aria-label="Próxima foto">›</button>
+    <p class="fancap" aria-live="polite"></p>${dots}</div>`;
+}
+function fanShow(root, e, shots, i) {  // põe a foto `i` na frente; as outras vão para os lados, até duas de cada lado
+  const n = +root.dataset.fanN;
+  i = ((i % n) + n) % n;
+  root.dataset.fan = i;
+  root.querySelectorAll('.fancard').forEach(card => {
+    let d = +card.dataset.fanI - i;
+    if (d > n / 2) d -= n; else if (d < -n / 2) d += n;
+    card.style.setProperty('--d', d);
+    card.style.setProperty('--ad', Math.min(Math.abs(d), 3));
+    card.classList.toggle('front', d === 0);
+    card.toggleAttribute('inert', d !== 0);
+    card.setAttribute('aria-hidden', d !== 0);
+  });
+  root.querySelector('.fancap').textContent = fanCaption(e, shots, i);
+  root.querySelectorAll('[data-fan-go]').forEach(b => b.setAttribute('aria-current', +b.dataset.fanGo === i));
+  const count = root.querySelector('.fancount');
+  if (count) count.textContent = `${i + 1} de ${n}`;
+  document.querySelectorAll('.copythumb').forEach(b => b.classList.toggle('on', +b.dataset.fanGo === i));
+}
+function wireFan(root, e, shots) {
+  fanShow(root, e, shots, 0);
+  const stage = root.querySelector('.fanstage');
+  const step = k => fanShow(root, e, shots, +root.dataset.fan + k);
+  root.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-fan-step], [data-fan-go]');
+    if (b) { b.dataset.fanStep ? step(+b.dataset.fanStep) : fanShow(root, e, shots, +b.dataset.fanGo); return; }
+    const front = ev.target.closest('.fancard.front');
+    if (front && !stage.dataset.dragged) photoZoom(front.querySelector('img').src, root.querySelector('.fancap').textContent);
+    stage.dataset.dragged = '';
+  });
+  stage.addEventListener('keydown', ev => {
+    if (ev.key === 'ArrowLeft') { ev.preventDefault(); step(-1); } else if (ev.key === 'ArrowRight') { ev.preventDefault(); step(1); }
+    else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); root.querySelector('.fancard.front')?.click(); }
+  });
+  let x0 = null;  // arrastar: só ao soltar (sem animar durante o arrasto)
+  stage.addEventListener('pointerdown', ev => { x0 = ev.clientX; stage.dataset.dragged = ''; });
+  stage.addEventListener('pointerup', ev => {
+    if (x0 !== null && Math.abs(ev.clientX - x0) > 40) { stage.dataset.dragged = '1'; step(ev.clientX < x0 ? 1 : -1); }
+    x0 = null;
+  });
+  return i => fanShow(root, e, shots, i);
+}
+// a foto ampliada: rola e dá para ampliar com o toque duplo, até o dobro (HIG: limites de ampliação)
+function photoZoom(src, caption) {
+  const z = document.createElement('dialog');
+  z.className = 'dlg photozoom';
+  z.innerHTML = `<button class="iconbtn close" type="button" aria-label="Fechar">✕</button>
+    <div class="zoomscroll"><img src="${esc(src)}" alt="${esc(caption)}" draggable="false"></div><p class="muted small">${esc(caption)} · toque duas vezes para ampliar</p>`;
+  document.body.appendChild(z);
+  const img = z.querySelector('img');
+  img.ondblclick = () => z.classList.toggle('zoomed');
+  z.querySelector('.close').onclick = () => z.close();
+  z.addEventListener('click', ev => { if (ev.target === z) z.close(); });
+  z.addEventListener('close', () => z.remove());
+  z.showModal();
+}
 function openCard(e) {
   openEntry = e;
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
+  const shots = fanShots(e);  // as cópias com foto (o recorte do scan)
   const copies = e.copies.map(x => {
     const run = S.runsAll.find(r => r.id === x.run);
     const cadastro = run?.kind === 'cadastro';
@@ -630,14 +715,16 @@ function openCard(e) {
       : `Adicionada à mão em ${dt(x.added)}`;
     const dealing = x.trade ? `<br><span class="tradenote">Na ${tradeLink(x.trade)}</span>` : '';
     const d = x.paid != null && e.price != null ? e.price - x.paid : 0;
-    return `<li>${where}${x.edited ? ' <span class="muted">· corrigida na coleção</span>' : ''}${dealing}${own ? copyLock(x) : ''}<br><span class="muted">${cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebida' : 'Quando adicionada'}: ${money(x.paid)} → hoje ${money(e.price)}</span>${x.paid ? ` <span class="${cls(d)}">${pctTxt(e.price, x.paid)}</span>` : ''}
+    const shotIdx = shots.indexOf(x) + 1;
+    const thumb = shotIdx ? `<button type="button" class="copythumb" data-fan-go="${shotIdx}" aria-label="Ver a foto desta cópia"><img src="${esc(x.crop)}" alt="" loading="lazy" draggable="false"></button>` : '';
+    return `<li class="${shotIdx ? 'hasthumb' : ''}">${thumb}<div class="copybody">${where}${x.edited ? ' <span class="muted">· corrigida na coleção</span>' : ''}${dealing}${own ? copyLock(x) : ''}<br><span class="muted">${cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebida' : 'Quando adicionada'}: ${money(x.paid)} → hoje ${money(e.price)}</span>${x.paid ? ` <span class="${cls(d)}">${pctTxt(e.price, x.paid)}</span>` : ''}
       ${own ? `<span class="copyactions"><button class="linkbtn" data-copy-edit="${x.id}">Editar</button>
-        <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : ''}</li>`;
+        <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : ''}</div></li>`;
   }).join('');
   $('#dlgbody').innerHTML = `
     <button class="iconbtn close" onclick="document.getElementById('dlg').close()" aria-label="Fechar">✕</button>
     <div class="body">
-      <div class="art${e.foil ? ' foil' : ''}">${img(c, true, e.lang)}</div>
+      ${shots.length ? fanHtml(e, shots) : `<div class="art${e.foil ? ' foil' : ''}">${img(c, true, e.lang)}</div>`}
       <div>
         <h2>${esc(cardName(c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
         <p class="sub">${esc(c.version || (e.lang === 'pt' && c.name_pt && c.name_pt !== c.name ? `em inglês: ${c.name}` : ''))}</p>
@@ -668,6 +755,7 @@ function openCard(e) {
   if (!$('#dlg').open) $('#dlg').showModal();
   syncUrl();
   cardChart(e);
+  const fanGo = shots.length ? wireFan($('#dlgbody .artfan'), e, shots) : null;
   $('#dlgbody').onchange = async ev => {  // a chave de uma das suas listas: põe a carta (uma cópia) ou tira
     const sw = ev.target.closest('[data-list-toggle]');
     if (!sw) return;
@@ -676,6 +764,8 @@ function openCard(e) {
     catch (err) { sw.checked = !sw.checked; sw.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
   };
   $('#dlgbody').onclick = async ev => {
+    const th = ev.target.closest('.copythumb');  // a miniatura da cópia traz a foto dela para a frente do leque
+    if (th && fanGo) { fanGo(+th.dataset.fanGo); $('#dlgbody .artfan').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); return; }
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty]');
     if (!b) return;
     const fail = err => { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; };
@@ -5288,8 +5378,9 @@ function tradeItem(t, i) {
       <div class="line"><span class="origin">${origin}</span>${state}</div>
       ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>
     <span class="price num">${money(i.price)}</span></li>`;
-  return `<li class="tradeitem${i.refused || (!i.available && open) ? ' out' : ''}">
-    ${c ? img(c, false, i.lang) : ''}
+  const photo = i.crop ? `<button type="button" class="copythumb tradephoto" data-trade-photo="${esc(i.crop)}" data-trade-who="${mine ? 'Sua cópia' : `Cópia de ${who}`}" aria-label="Ver a foto desta cópia"><img src="${esc(i.crop)}" alt="" loading="lazy" draggable="false"></button>` : '';
+  return `<li class="tradeitem${i.crop ? ' hasphoto' : ''}${i.refused || (!i.available && open) ? ' out' : ''}">
+    ${c ? img(c, false, i.lang) : ''}${photo}
     <div class="info"><div><b>${esc(c ? cardName(c, i.lang) : i.card)}</b>${i.lang === 'pt' ? ` ${LANG_PT}` : ''}${i.foil ? ` <span class="foilpill">${foilTag(c?.game)}</span>` : ''}</div>
       <div class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)}` : ''}</div>
       <div class="line"><span class="origin">${origin}</span>${state}</div>

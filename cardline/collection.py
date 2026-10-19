@@ -53,21 +53,41 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
             if row is None:
                 con.execute(
                     "INSERT INTO collection(card_id, foil, lang, price_usd, added_at, pack, slot, video_time, scan_uid,"
-                    " run_id, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    " run_id, user_id, crop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
-                     run_id, user_id))
+                     run_id, user_id, c.get("crop")))
                 continue
             kept.add(row["id"])
             if row["edited_at"] and row["card_id"] == c["card_id"]:
-                con.execute("UPDATE collection SET pack = ?, slot = ?, video_time = ?, scan_uid = ? WHERE id = ?",
-                            (*place, row["id"]))
+                con.execute("UPDATE collection SET pack = ?, slot = ?, video_time = ?, scan_uid = ?, crop = ? WHERE id = ?",
+                            (*place, c.get("crop"), row["id"]))
             else:
                 con.execute(
                     "UPDATE collection SET card_id = ?, foil = ?, lang = ?, price_usd = ?, added_at = ?, edited_at = NULL,"
-                    " pack = ?, slot = ?, video_time = ?, scan_uid = ? WHERE id = ?",
+                    " pack = ?, slot = ?, video_time = ?, scan_uid = ?, crop = ? WHERE id = ?",
                     (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
-                     row["id"]))
+                     c.get("crop"), row["id"]))
         con.executemany("DELETE FROM collection WHERE id = ?", [(r["id"],) for r in rows if r["id"] not in kept])
+
+
+def backfill_crops(con: sqlite3.Connection, root: Path) -> int:
+    """As cópias de antes do recorte (`collection.crop`) ganham o recorte do scan da pipeline delas. Roda na partida do servidor
+    e só mexe no que ainda não tem; devolve quantas cópias preencheu."""
+    todo = con.execute("SELECT DISTINCT c.run_id, r.dir FROM collection c JOIN runs r ON r.id = c.run_id"
+                       " WHERE c.crop IS NULL AND c.scan_uid IS NOT NULL").fetchall()
+    filled = 0
+    for run_id, folder in todo:
+        try:
+            scan = load_scan(root / folder)
+        except (OSError, ValueError):
+            continue
+        crops = {card_uid(c): c["crop"] for c in scan.get("cards", []) if c.get("crop")}
+        with con:
+            for uid, crop in crops.items():
+                if (root / folder / crop).is_file():
+                    filled += con.execute("UPDATE collection SET crop = ? WHERE run_id = ? AND scan_uid = ? AND crop IS NULL",
+                                          (crop, run_id, uid)).rowcount
+    return filled
 
 
 # --- a coleção editada pelo dono: cópias avulsas, acabamento, idioma, carta e remoção ---------------------------

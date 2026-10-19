@@ -366,3 +366,24 @@ def test_a_negotiation_does_not_start_with_yourself_a_missing_or_a_private_profi
         assert client.get("/api/trades").json() == []
         auth.share(con, third.id, friend.email)  # compartilhada, ela passa a valer
         assert client.post("/api/trades", json={"handle": "outra"}).status_code == 201
+
+
+def test_a_negotiation_item_carries_the_photo_of_the_copy_and_the_other_person_can_open_it(settings, people):
+    """O recorte do scan da cópia aparece na negociação, para a outra pessoa ver o estado da carta."""
+    con, boss, friend, third, run_id, scan = people
+    folder = pipeline.run_folder(settings, run_id)
+    (folder / "crops").mkdir(exist_ok=True)
+    (folder / "crops" / "01.jpg").write_bytes(b"foto")
+    with con:
+        con.execute("UPDATE collection SET crop = 'crops/01.jpg' WHERE run_id = ?", (run_id,))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        trade = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "share": True}).json()["trade"]
+        detail = client.get(f"/api/trades/{trade}").json()
+        photos = [i["crop"] for i in detail["items"] if i["card"] == "crd_1"]
+        assert photos == [f"/runs/{run_id}/crops/01.jpg"]
+        assert client.get(photos[0]).content == b"foto"  # o perfil do dono é público: quem negocia abre o recorte
+        # a cópia avulsa (sem scan) não tem foto
+        client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"})
+        detail = client.get(f"/api/trades/{trade}").json()
+        assert sorted(i["crop"] is None for i in detail["items"]) == [False, True]

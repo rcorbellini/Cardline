@@ -806,7 +806,7 @@ mesmo em todos os gráficos:
   (`set_hint`), e ligá-lo de novo volta a achar sozinho. Uma só chamada (`PATCH scan_sets`) muda tudo e deixa a pipeline para
   reprocessar (o aviso de que as correções se perdem sai uma vez por pipeline).
 
-### Leque das cópias: a foto de cada cópia e o carrossel no detalhe da carta (19/10/2026, projeto, ainda não feito)
+### Leque das cópias: a foto de cada cópia e o carrossel no detalhe da carta (19/10/2026)
 - **O pedido do dono:** (1) na linha de cada cópia, no detalhe da carta e na negociação, a foto da própria cópia (o recorte do
   scan) para ver o estado dela; (2) no alto do detalhe, a imagem oficial na frente e as cópias em leque atrás, com setas
   laterais que trazem a próxima cópia para a frente, como um carrossel.
@@ -830,5 +830,9 @@ mesmo em todos os gráficos:
   - Na negociação o leque mostra só as cópias oferecidas, em modo só leitura; quem vê é quem participa da negociação.
   - Privacidade: o recorte é do que já é mostrado nas pipelines (`SHOWN_FILES`); a página de outra pessoa mostra o recorte só
     das cópias que ela deixou à vista.
-- **Dados:** cada cópia guarda de que carta do scan veio (`scan_uid`); falta guardar o caminho do recorte na própria cópia
-  (coluna `crop` em `collection`, com migração e preenchimento das cópias que já existem).
+- **Dados:** cada cópia guarda o recorte do scan (`collection.crop`, esquema 33); `collection.backfill_crops` preenche as cópias
+  de antes ao iniciar o servidor. A coleção devolve `crop` em cada cópia e a negociação, em cada item.
+- **Como ficou:** `fanHtml`/`fanShow`/`wireFan` (o leque, com `--d` e `--ad` em cada carta: o deslocamento até a da frente), setas,
+  teclado, arrastar (só ao soltar), pontos (até 10) ou o contador "3 de 12", a miniatura em cada cópia da lista (liga a que está na
+  frente) e `photoZoom` (um `<dialog>` à parte, na frente do detalhe: toque duplo amplia até o dobro). Na negociação, cada item com
+  foto ganha a miniatura (`.tradephoto`), que abre ampliada.

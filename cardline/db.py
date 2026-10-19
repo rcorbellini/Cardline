@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 32
+SCHEMA_VERSION = 33
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -114,7 +114,8 @@ CREATE TABLE IF NOT EXISTS collection (
     scan_uid   TEXT,                          -- a carta no scan.json da pipeline (reprocessar atualiza a cópia no lugar)
     edited_at  TEXT,                          -- acabamento ou idioma corrigido na coleção: reprocessar não desfaz
     trade_id   INTEGER,                       -- recebida nesta negociação
-    tradable   INTEGER                        -- 1: o dono liberou para troca, mesmo completando uma lista
+    tradable   INTEGER,                       -- 1: o dono liberou para troca, mesmo completando uma lista
+    crop       TEXT                           -- o recorte da cópia no scan da pipeline (crops/NN.jpg), para ver o estado dela
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
 
@@ -451,6 +452,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    33: lambda con: _add_column(con, "collection", "crop", "TEXT"),  # o recorte vem do scan (`collection.backfill_crops` preenche as cópias de antes)
     32: lambda con: con.execute("CREATE TABLE IF NOT EXISTS run_lists (run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,"
                                 " list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE, card_id TEXT NOT NULL,"
                                 " qty INTEGER NOT NULL, PRIMARY KEY (run_id, list_id, card_id))"),  # o que cada pipeline pôs nas listas

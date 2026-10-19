@@ -194,3 +194,39 @@ def test_identifying_again_keeps_what_the_person_edited(settings, run):
     other = {**old, "sets": ["2"]}
     save_scan(folder, other)
     assert carry_edits(settings, folder, edited) == 0 and len(load_scan(folder)["cards"]) == 3
+
+
+def test_each_copy_keeps_the_crop_of_its_scan_card_and_the_old_ones_get_it_at_startup(tmp_path, monkeypatch):
+    """A foto da cópia (o recorte do scan) aparece no detalhe da carta e na negociação, para ver o estado dela."""
+    from cardline import collection, db, pipeline
+    from cardline.collection import save_scan
+    from cardline.config import Settings
+    from cardline.pipeline import run_folder
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-19"))
+    settings = Settings(root=tmp_path)
+    con = db.connect(settings.db_path)
+    with con:
+        con.execute("INSERT INTO cards(id, set_code, number, sort_number, name, rarity, usd) VALUES ('a', '1', '1', 1, 'Mickey', 'Common', 1.0)")
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"fake")
+    run_id = pipeline.create_run(settings, video, kind="cadastro")
+    folder = run_folder(settings, run_id)
+    (folder / "crops").mkdir(exist_ok=True)
+    (folder / "crops" / "01.jpg").write_bytes(b"jpg")
+    card = {"uid": "01", "card_id": "a", "foil": False, "t": 1.0, "pack": None, "slot": 1, "price_usd": 1.0, "crop": "crops/01.jpg"}
+    scan = {"kind": "cadastro", "duration": 3.0, "sets": ["1"], "scanned_at": "2026-10-19T12:00:00-03:00", "cards": [card]}
+    save_scan(folder, scan)
+    collection.register(con, run_id, scan)
+    assert con.execute("SELECT crop FROM collection").fetchone()[0] == "crops/01.jpg"
+    # as de antes: sem o recorte guardado, o servidor o acha no scan ao iniciar
+    with con:
+        con.execute("UPDATE collection SET crop = NULL")
+    assert collection.backfill_crops(con, tmp_path) == 1
+    assert con.execute("SELECT crop FROM collection").fetchone()[0] == "crops/01.jpg"
+    assert collection.backfill_crops(con, tmp_path) == 0  # só o que ainda não tem
+    from fastapi.testclient import TestClient
+    from cardline.server import create_app
+    with TestClient(create_app(settings)) as client:
+        copy = client.get("/api/collection").json()["owned"][0]["copies"][0]
+        assert copy["crop"] == f"/runs/{run_id}/crops/01.jpg"
+        assert client.get(copy["crop"]).content == b"jpg"

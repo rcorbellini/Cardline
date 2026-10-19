@@ -211,7 +211,8 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
     sem a cópia, os de quando ela entrou. Um selado vale enquanto houver unidade fechada para ele (as primeiras
     unidades pedidas ficam com o estoque que sobrou)."""
     rows = con.execute(
-        "SELECT i.*, c.card_id AS live_card, c.foil AS live_foil, c.lang AS live_lang, s.qty - s.opened AS stock,"
+        "SELECT i.*, c.card_id AS live_card, c.foil AS live_foil, c.lang AS live_lang, c.crop AS live_crop,"
+        " c.run_id AS live_run, s.qty - s.opened AS stock,"
         " s.usd AS sealed_usd FROM trade_items i LEFT JOIN collection c ON c.id = i.collection_id"
         " LEFT JOIN sealed s ON s.id = i.sealed_id WHERE i.trade_id = ? ORDER BY i.id", (trade_id,)).fetchall()
     out, used = [], {}
@@ -228,7 +229,9 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
         out.append({"id": r["id"], "copy": r["collection_id"], "owner": r["owner_id"], "added_by": r["added_by"],
                     "card": r["live_card"] if live else r["card_id"],
                     "foil": bool(r["live_foil"] if live else r["foil"]), "lang": r["live_lang"] if live else r["lang"],
-                    "refused": bool(r["refused"]), "available": live, "added_at": r["added_at"]})
+                    "refused": bool(r["refused"]), "available": live, "added_at": r["added_at"],
+                    # a foto da cópia (o recorte do scan), para a outra pessoa ver o estado dela
+                    "crop": f"/runs/{r['live_run']}/{r['live_crop']}" if live and r["live_crop"] and r["live_run"] else None})
     return out
 
 

@@ -48,3 +48,16 @@ def test_ambiguous_name_lists_candidates(con):
 def test_price_falls_back_between_finishes(con):
     assert db.price_usd(db.card(con, "crd_a"), foil=True) == 0.5
     assert db.price_usd(db.card(con, "crd_c"), foil=False) == 3.0
+
+
+def test_schema_33_adds_the_crop_of_each_copy(tmp_path):
+    import sqlite3
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE collection (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, foil INTEGER NOT NULL DEFAULT 0,"
+                " run_id INTEGER, added_at TEXT NOT NULL, user_id INTEGER, scan_uid TEXT)")
+    old.execute("PRAGMA user_version = 32")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    assert "crop" in {r[1] for r in con.execute("PRAGMA table_info(collection)")}
