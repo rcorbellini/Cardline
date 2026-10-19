@@ -46,6 +46,15 @@ def test_the_same_card_seen_again_after_a_long_pause_is_another_copy():
     assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12)) == 2
 
 
+def test_the_pause_that_still_counts_as_the_same_copy_follows_the_pace_of_the_video():
+    # um vídeo lento (uma carta a cada ~3 s): a mão cobre a carta por 1,2 s e a cópia continua a mesma
+    slow = [("a", 40)] * 5 + [None] * 25 + [("b", 40)] * 5 + [None] * 12 + [("b", 40)] * 5 + [None] * 20 + [("c", 40)] * 5
+    assert [e["card"] for e in pile.segment(records(slow), 10, lambda card: card, PLACE, 12)] == ["a", "b", "c"]
+    # um rápido (uma carta a cada ~1 s): uma pausa de 1,5 s já é outra cópia
+    fast = [("a", 40)] * 5 + [None] * 5 + [("b", 40)] * 5 + [None] * 15 + [("b", 40)] * 5 + [None] * 5 + [("c", 40)] * 5
+    assert [e["card"] for e in pile.segment(records(fast), 10, lambda card: card, PLACE, 12)] == ["a", "b", "b", "c"]
+
+
 def test_the_same_card_in_two_printings_next_to_each_other_is_one_copy():
     seq = [("a-en", 40)] * 4 + [("a-promo", 30)] * 3
     events = pile.segment(records(seq), 10, lambda card: card.split("-")[0], PLACE, 12)

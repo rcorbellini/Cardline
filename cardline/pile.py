@@ -22,7 +22,9 @@ MIN_CARDS = 8  # cartas achadas para falar em pilha
 SHARE = 0.7  # fração delas no mesmo lugar do quadro
 SAME_PLACE = 0.5  # IoU das caixas para ser "o mesmo lugar"
 ON_PILE = 0.3  # IoU mínimo de um match com o lugar da pilha para contar como a carta de cima
-MERGE_GAP_S = 0.3  # a mesma carta que volta em até isso (sem outra no meio) é a mesma cópia
+MERGE_GAP_S = 0.3  # a pausa mínima tolerada: a mesma carta que volta em até isso (sem outra no meio) é a mesma cópia
+MAX_PAUSE_S = 2.0  # ...e a máxima, qualquer que seja o ritmo do vídeo
+PAUSE_OF_PERIOD = 0.6  # a pausa tolerada é esta fração do intervalo típico entre uma carta e a seguinte
 MIN_RUN_S = 0.3  # tempo à vista para a cópia valer (a carta de passagem, ao virar, não conta)
 RECOVER_EVERY = 2  # quadros conferidos de novo: 1 a cada tantos dos que ficaram sem carta firme
 RECOVER_MIN = 20  # pontos no índice completo para uma carta achada de novo valer sozinha
@@ -93,14 +95,15 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
             weak: list | None = None) -> list[dict]:
     """As cópias da pilha, no formato de `scan._segment_grid` (`key`: a identidade da carta; o nome, para a mesma carta em
     duas impressões vistas em quadros vizinhos contar como uma cópia só). Uma cópia dura enquanto a mesma carta continua em
-    cima; outra carta firmando no lugar abre a seguinte. A cópia de poucos quadros (ruído, ou a carta virando) é descartada,
-    e a mesma carta dos dois lados dela continua a mesma cópia se a pausa for curta. O `card` de cada cópia é a entrada
-    do índice que mais pontuou nela."""
+    cima; outra carta firmando no lugar abre a seguinte. A cópia de poucos quadros (ruído, ou a carta virando) é descartada, e
+    a mesma carta dos dois lados dela é a mesma cópia se a pausa for curta, e "curta" é relativa ao ritmo do vídeo
+    (`pause_s`): uma pilha virada em 1 s por carta tolera meio segundo sem ver a carta, uma virada em 3 s tolera quase dois.
+    O `card` de cada cópia é a entrada do índice que mais pontuou nela."""
     runs: list[dict] = []
-    gap = round(MERGE_GAP_S * fps)  # sem ver a carta por mais que isso, a que volta é outra cópia (duas Tauros viradas com 3 s de intervalo)
+    cap = round(MERGE_GAP_S * fps)  # a falha curta (brilho, a mão) fica dentro da cópia; a pausa maior é decidida depois, pelo ritmo
     for i, (ident, m) in sorted(labels(records, quad, key, 8).items()):
         frame = {"i": i, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}
-        if runs and runs[-1]["ident"] == ident and i - runs[-1]["frames"][-1]["i"] <= gap:
+        if runs and runs[-1]["ident"] == ident and i - runs[-1]["frames"][-1]["i"] <= cap:
             runs[-1]["frames"].append(frame)
         else:
             runs.append({"ident": ident, "frames": [frame]})
@@ -110,10 +113,11 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     if weak is not None:  # parada à vista, mas sem firmar: para conferir
         weak += [{**run, "card": best(run)} for run in runs if len(run["frames"]) >= min_run and not firm_in(run)]
     runs = [run for run in runs if len(run["frames"]) >= min_run and firm_in(run)]
+    gap = round(pause_s(runs, fps) * fps)
     merged: list[dict] = []
     for run in runs:
         last = merged[-1] if merged else None
-        if last and last["ident"] == run["ident"] and run["frames"][0]["i"] - last["frames"][-1]["i"] <= MERGE_GAP_S * fps:
+        if last and last["ident"] == run["ident"] and run["frames"][0]["i"] - last["frames"][-1]["i"] <= gap:
             last["frames"] += run["frames"]
         else:
             merged.append(run)
@@ -121,6 +125,15 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
         run["start"] = run["frames"][0]["i"]
         run["card"] = best(run)
     return merged
+
+
+def pause_s(runs: list[dict], fps: float) -> float:
+    """Quanto tempo sem ver a carta ainda é a mesma cópia: `PAUSE_OF_PERIOD` do intervalo típico entre uma carta e a seguinte
+    (a mediana dos começos), entre `MERGE_GAP_S` e `MAX_PAUSE_S`."""
+    starts = [run["frames"][0]["i"] / fps for run in runs]
+    gaps = [b - a for a, b in zip(starts, starts[1:]) if b > a]
+    period = float(np.median(gaps)) if gaps else 0.0
+    return min(MAX_PAUSE_S, max(MERGE_GAP_S, PAUSE_OF_PERIOD * period))
 
 
 def straighten(frame: np.ndarray, quad) -> np.ndarray:
