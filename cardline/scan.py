@@ -667,7 +667,7 @@ def _lang_of(frames: list[dict], lang_of_entry) -> str:
 
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
-    kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None,
+    kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
 ) -> dict:
     """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`.
 
@@ -691,6 +691,8 @@ def scan_video(
     set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
                               else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets,
                                                seen_cards=seen_cards))
+    if skip_sets:  # os achados sozinhos que a pessoa desligou (só vale sem lista escolhida)
+        set_codes = [c for c in set_codes if c not in skip_sets] or set_codes
     if extra_sets:  # sets que a pessoa incluiu além dos achados sozinhos (os que não têm índice ficam de fora)
         have = set(indexed_sets(settings, game))
         set_codes = [*set_codes, *(c for c in dict.fromkeys(extra_sets) if c not in set_codes and c in have)]

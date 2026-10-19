@@ -242,10 +242,11 @@
           <span class="inline"><span class="curtag" id="paid-cur">R$</span><input type="text" id="paid" inputmode="decimal" placeholder="ex.: 34,90"></span>
           <small class="muted" id="paid-note">Se o vídeo tiver mais de um booster, informe o total. Pode deixar em branco e preencher depois.</small>
         </label>
-        <label data-kinds="abertura cadastro"><span id="new-set-label">Set das cartas</span>
+        <label data-kinds="abertura"><span id="new-set-label">Set das cartas</span>
           <select id="new-set"><option value="">Detectar automaticamente</option></select>
         </label>
-        <div class="wide newsets" id="new-sets" data-kinds="cadastro"></div>
+        <div class="wide listpick" data-kinds="cadastro"><span data-infotext="Automático: o scan acha os sets pelo vídeo (demora um pouco mais). Os sets que você adicionar entram a mais. Sem o Automático, o scan procura só nos sets da lista, e vai direto.">Sets das cartas</span>
+          <div class="newsets" id="new-sets"></div></div>
         <div class="wide listpick" data-kinds="cadastro"><span data-infotext="As cartas entram nas listas escolhidas, além da coleção. Uma lista exclusiva fica sozinha; várias, só as compartilhadas. Se você excluir a pipeline, as listas voltam como estavam.">Adicionar as cartas a listas</span>
           <div class="newsets" id="new-lists"></div></div>
       </div>

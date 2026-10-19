@@ -1257,9 +1257,102 @@ function unsureText(r, u) {
   const c = r.card_info[u.candidates[0]?.card_id];
   return { title: 'Carta sem certeza', text: c ? `Parece ${cardName(c)}${c.version ? `, ${c.version}` : ''}, mas casou pouco com a imagem oficial.` : 'Casou pouco com a imagem oficial.' };
 }
+// ---- o editor de sets do cadastro, no padrão das listas (deck e coleção): a 1ª linha é o Automático e as outras são os sets, cada
+// um com a sua chave. Os sets achados no vídeo entram ligados; um autocomplete acima da lista põe outro set, já ligado. Desligar
+// um set achado o tira do scan; desligar um que você pôs o tira da lista. Os sets que apareceram de leve no vídeo ficam
+// desligados, para ligar ----
+function setsEditorHtml({ auto, rows, disabled }) {
+  const row = x => kv(`<span class="setname">${setIcon(x.code, 'seticon small')} ${esc(setTitle(x.code))}</span><small>${esc(x.sub)}</small>`,
+    `<input type="checkbox" role="switch" class="switch" data-set-toggle="${esc(x.code)}" ${x.on ? 'checked' : ''} ${disabled ? 'disabled' : ''}
+      aria-label="Procurar cartas de ${esc(setTitle(x.code))}">`);
+  return `<div class="setsedit"><div class="setadd" data-set-add></div>
+    ${cardListsDl([kv('<span class="setname">Automático</span><small>o scan acha os sets pelo vídeo</small>',
+      `<input type="checkbox" role="switch" class="switch" data-sets-auto ${auto ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Achar os sets automaticamente">`),
+      ...rows.map(row)])}</div>`;
+}
+// o autocomplete de sets (como a busca de pessoas): digite o nome ou o código e escolha; `taken()` são os que já estão na lista
+function setPicker(box, game, taken, onPick) {
+  box.innerHTML = `<input type="search" class="personq" placeholder="Adicionar set (nome ou código)" aria-label="Adicionar um set" autocomplete="off" spellcheck="false">
+    <ul class="pickcards picksets" aria-live="polite"></ul>`;
+  const input = box.querySelector('input'), list = box.querySelector('ul');
+  let found = [];
+  const search = () => {
+    const q = norm(input.value.trim());
+    if (q.length < 2) { found = []; list.innerHTML = ''; return; }
+    const have = new Set(taken());
+    found = S.meta.sets.filter(x => x.game === game && x.indexed && !have.has(x.code) && norm(`${x.name} ${x.name_pt || ''} ${x.short} ${x.code}`).includes(q)).slice(0, 8);
+    list.innerHTML = found.length ? found.map((x, i) => `<li><button type="button" data-pick="${i}">${setIcon(x.code, 'seticon small')}
+      <span class="pickinfo"><b>${esc(x.name)}</b><span class="muted small">${esc(x.short)}${x.released_at ? ` · ${esc(String(x.released_at).slice(0, 4))}` : ''}</span></span></button></li>`).join('')
+      : '<li class="muted">Nenhum set baixado com esse nome. Baixe o set em Admin → Sets.</li>';
+  };
+  const pick = x => { input.value = ''; found = []; list.innerHTML = ''; onPick(x.code); };
+  input.oninput = search;
+  input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (found.length) pick(found[0]); } };
+  list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) pick(found[+b.dataset.pick]); };
+}
 // ---- os sets em que o scan procurou as cartas: dá para tirar, pôr outro e reprocessar (identifica de novo). Os sets
 // que apareceram de leve e não firmaram ficam para conferir, com "Incluir" ----
+// o estado do editor de sets de uma pipeline de cadastro: o automático, as linhas (cada uma com a chave) e o que fica nas opções
+function runSetRows(r) {
+  const hint = r.set_hint || [], auto = !hint.length, more = r.options?.more_sets || [], skip = r.options?.skip_sets || [];
+  const found = r.sets || [], rows = [];
+  const add = (code, on, sub) => { if (!rows.some(x => x.code === code)) rows.push({ code, on, sub }); };
+  if (auto) {
+    found.forEach(c => add(c, !skip.includes(c), more.includes(c) ? 'incluído por você' : 'achado no vídeo'));
+    more.forEach(c => add(c, true, 'incluído por você'));
+    skip.forEach(c => add(c, false, 'achado no vídeo, desligado'));
+  } else hint.forEach(c => add(c, true, 'escolhido por você'));
+  (r.weak_sets || []).forEach(w => add(w.code, false, 'apareceu de leve no vídeo'));
+  return { auto, hint, more, skip, rows };
+}
+const setsWarned = new Set();  // as pipelines em que já avisei que mudar os sets descarta as correções
+async function saveRunSets(r, auto, sets, more, skip) {
+  const fixes = (r.cards || []).filter(x => x.manual).length + (r.removed || []).length + (r.dismissed || []).length;
+  if (fixes && !setsWarned.has(r.id)) {
+    if (!await ask('Identificar as cartas de novo?', { ok: 'Mudar os sets',
+      text: `Com outros sets, o reprocessamento tira as cartas do vídeo de novo, e ${fixes === 1 ? 'a correção feita nas cartas se perde' : `as ${fixes} correções feitas nas cartas se perdem`}.` })) {
+      renderRunSets(S.run, true); return;
+    }
+    setsWarned.add(r.id);
+  }
+  try { await api(`/api/runs/${r.id}`, json({ scan_sets: { auto, sets, more, skip } }, 'PATCH')); await refresh(); }
+  catch (e) { notice(e.message); renderRunSets(S.run, true); }
+}
+function toggleRunSet(r, code, on) {
+  const m = runSetRows(r);
+  if (m.auto) {  // desligar um achado o tira do scan; desligar um que você pôs o tira da lista
+    let more = [...m.more], skip = [...m.skip];
+    if (on) { if (skip.includes(code)) skip = skip.filter(c => c !== code); else if (!more.includes(code)) more.push(code); }
+    else if (more.includes(code)) more = more.filter(c => c !== code);
+    else if (!skip.includes(code)) skip.push(code);
+    return saveRunSets(r, true, [], more, skip);
+  }
+  const sets = on ? [...m.hint, code] : m.hint.filter(c => c !== code);
+  if (!sets.length) { notice('Escolha pelo menos um set, ou ligue o Automático.'); renderRunSets(r, true); return; }
+  return saveRunSets(r, false, sets, [], []);
+}
+function toggleRunSetsAuto(r, on) {
+  const m = runSetRows(r), onCodes = m.rows.filter(x => x.on).map(x => x.code), found = r.sets || [];
+  if (!on) {  // desligar: a lista de agora vira a lista escolhida
+    if (!onCodes.length) { notice('Ligue pelo menos um set antes de desligar o Automático.'); renderRunSets(r, true); return; }
+    return saveRunSets(r, false, onCodes, [], []);
+  }
+  return saveRunSets(r, true, [], onCodes.filter(c => !found.includes(c)), found.filter(c => !onCodes.includes(c)));
+}
+function renderRunSetsEditor(r, editable) {
+  const box = $('#r-sets'), m = runSetRows(r);
+  patch(box, `<section class="runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. Os sets achados aparecem ligados e dá para desligar; o campo acima da lista põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
+    ${setsEditorHtml({ auto: m.auto, rows: m.rows, disabled: !editable })}</section>`);
+  if (!editable) return;
+  if (!box.querySelector('[data-set-add] input')) setPicker(box.querySelector('[data-set-add]'), r.game, () => runSetRows(S.run).rows.map(x => x.code), code => toggleRunSet(S.run, code, true));
+  box.onchange = ev => {
+    const t = ev.target;
+    if (t.matches('[data-sets-auto]')) toggleRunSetsAuto(S.run, t.checked);
+    else if (t.matches('[data-set-toggle]')) toggleRunSet(S.run, t.dataset.setToggle, t.checked);
+  };
+}
 function renderRunSets(r, editable) {
+  if (r.kind === 'cadastro') { renderRunSetsEditor(r, editable); return; }
   if (r.kind === 'lacrados' || !r.sets) { patch($('#r-sets'), ''); return; }
   // sem lista escolhida, o scan acha os sets sozinho; o que a pessoa inclui entra a mais (`more_sets`), sem fixar a lista
   const auto = !r.set_hint.length, more = r.options?.more_sets || [], one = r.kind === 'abertura';
@@ -2104,27 +2197,29 @@ function editColors(r) {
 // ---- nova pipeline ----
 // no cadastro (uma coleção, um fichário), as cartas podem ser de vários sets: o seletor vai somando sets; sem nenhum,
 // o scan detecta todos os sets do vídeo ou da foto. Na abertura, é um set só (o do booster).
-let newSets = [];
+let newSets = [], newSetsAuto = true;
+// abertura: um set só (o select). Cadastro: o mesmo editor de sets da pipeline: o Automático e uma linha ligada por set que
+// você adicionar (com o Automático ligado entram a mais; sem ele, o scan procura só nesses)
 function renderNewSets() {
   const cadastro = newKind() === 'cadastro', sets = gameSets().filter(s => s.booster).reverse();
-  const free = sets.filter(s => !cadastro || !newSets.includes(s.code));
-  const first = cadastro && newSets.length ? '+ Adicionar outro set' : cadastro ? 'Detectar todos os sets' : 'Detectar automaticamente';
-  const keep = cadastro ? '' : $('#new-set').value;
-  $('#new-set').innerHTML = `<option value="">${first}</option>` + free.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
-  $('#new-set').value = keep;
-  $('#new-set-label').textContent = cadastro ? 'Sets das cartas' : 'Set das cartas';
-  patch($('#new-sets'), !cadastro ? '' : newSets.length ? `<span class="muted small">O scan procura só nestes sets:</span>${newSets.map(c => `<span class="chip setchip">${esc(setTitle(c))}
-      <button type="button" class="linkbtn" data-unset="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button></span>`).join('')}`
-    : '<span class="muted small">Sem escolher, o scan acha sozinho todos os sets das cartas (demora um pouco mais). Escolha um ou mais sets para ir direto.</span>');
+  if (!cadastro) {
+    const keep = $('#new-set').value;
+    $('#new-set').innerHTML = '<option value="">Detectar automaticamente</option>' + sets.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
+    $('#new-set').value = keep;
+    $('#new-set-label').textContent = 'Set das cartas';
+  }
+  const box = $('#new-sets');
+  patch(box, !cadastro ? '' : setsEditorHtml({ auto: newSetsAuto, rows: newSets.map(code => ({ code, on: true, sub: newSetsAuto ? 'incluído por você' : 'escolhido por você' })) }));
+  if (cadastro && !box.querySelector('[data-set-add] input')) setPicker(box.querySelector('[data-set-add]'), S.game, () => newSets, code => { if (!newSets.includes(code)) newSets.push(code); renderNewSets(); });
 }
-$('#new-set').addEventListener('change', () => {
-  if (newKind() !== 'cadastro' || !$('#new-set').value) return;
-  if (!newSets.includes($('#new-set').value)) newSets.push($('#new-set').value);
+$('#new-sets').addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.matches('[data-sets-auto]')) {
+    if (!t.checked && !newSets.length) { t.checked = true; notice('Adicione pelo menos um set antes de desligar o Automático.'); return; }
+    newSetsAuto = t.checked;
+  } else if (t.matches('[data-set-toggle]') && !t.checked) newSets = newSets.filter(c => c !== t.dataset.setToggle);
+  else return;
   renderNewSets();
-});
-$('#new-sets').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-unset]');
-  if (b) { newSets = newSets.filter(c => c !== b.dataset.unset); renderNewSets(); }
 });
 // as listas em que o cadastro põe as cartas (além da coleção): chips que se ligam e desligam, e uma lista nova, que só
 // nasce com o envio. Uma lista exclusiva fica sozinha ('new' é a lista nova)
@@ -2172,7 +2267,7 @@ $('#new-lists').addEventListener('click', ev => {
 function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
   $('#new-game').textContent = G().short;
-  newSets = []; newLists = []; newListDraft = null; newListOpen = false;
+  newSets = []; newSetsAuto = true; newLists = []; newListDraft = null; newListOpen = false;
   renderNewSets();
   renderNewLists();
   loadLists().then(renderNewLists);
@@ -2458,7 +2553,7 @@ $('#new-form').onsubmit = async ev => {
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }
   const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
-  if (hint) params.set('set_hint', hint);
+  if (hint) params.set(kind === 'cadastro' && newSetsAuto ? 'more_sets' : 'set_hint', hint);  // no cadastro automático, os sets entram a mais
   if (kind === 'cadastro') {  // as listas em que as cartas entram, além da coleção
     const ids = newLists.filter(k => k !== 'new');
     if (ids.length) params.set('lists', ids.join(','));

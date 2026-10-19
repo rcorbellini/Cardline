@@ -174,6 +174,7 @@ def create_run(
     list_progress: bool = False,
     brand: bool = True,
     detect_foil: bool = False,
+    more_sets: list[str] | None = None,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -224,6 +225,8 @@ def create_run(
         options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
     if detect_foil:
         options["detect_foil"] = True
+    if more_sets and kind == "cadastro" and not set_hint:  # sets a mais, além dos que o scan acha sozinho
+        options["more_sets"] = list(dict.fromkeys(more_sets))
     if overlay and not brand:
         options["brand"] = False  # sem o logo do cardline no canto (só os planos pagos; o servidor confere)
     if overlay and list_progress and kind == "abertura":
@@ -325,7 +328,7 @@ def _scan(ctx: RunContext) -> str:
     except (OSError, ValueError):
         before = None
     result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
-                        run["game"], extra_sets=ctx.options.get("more_sets"))
+                        run["game"], extra_sets=ctx.options.get("more_sets"), skip_sets=ctx.options.get("skip_sets"))
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
@@ -694,6 +697,40 @@ def update_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
         return
     with con:
         con.execute("UPDATE runs SET set_hint = ? WHERE id = ?", (hint, run_id))
+    mark_stale(settings, run_id, "scan")
+
+
+def update_scan_sets(settings: Settings, run_id: int, auto: bool, sets: list[str], more: list[str], skip: list[str]) -> None:
+    """Os sets do cadastro, de uma vez (o editor de sets da página). `auto`: o scan acha os sets pelo vídeo; os `more` entram
+    a mais e os `skip` (achados sozinhos) saem. Sem `auto`, vale só a lista `sets` (o scan procura só neles)."""
+    from .index import indexed_sets
+
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT kind, game, status, set_hint, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] != "cadastro":
+        raise ValueError("Só o cadastro de coleção procura as cartas em vários sets.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar os sets.")
+    clean = lambda codes: list(dict.fromkeys(c.strip() for c in codes if c.strip()))  # noqa: E731
+    sets, more, skip = clean(sets), clean(more), clean(skip)
+    have = set(indexed_sets(settings, run["game"]))
+    if missing := [c for c in [*sets, *more] if c not in have]:
+        raise ValueError(f"Set {', '.join(missing)} não é reconhecido em vídeo: baixe o set antes.")
+    if not auto and not sets:
+        raise ValueError("Escolha pelo menos um set, ou deixe o automático ligado.")
+    options = json.loads(run["options"])
+    hint = None if auto else ",".join(sets)
+    for key, codes in (("more_sets", more if auto else []), ("skip_sets", skip if auto else [])):
+        if codes:
+            options[key] = codes
+        else:
+            options.pop(key, None)
+    if hint == run["set_hint"] and options == json.loads(run["options"]):
+        return
+    with con:
+        con.execute("UPDATE runs SET set_hint = ?, options = ? WHERE id = ?", (hint, json.dumps(options), run_id))
     mark_stale(settings, run_id, "scan")
 
 

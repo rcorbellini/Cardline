@@ -337,7 +337,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    e vale ao reprocessar.
 5. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
    detecta a pilha sozinho, conta uma cópia por carta virada e procura também nos sets que a detecção não achou. Na pipeline,
-   **Incluir** um set que apareceu de leve acrescenta aos sets achados sozinhos, sem fixar a lista.
+   Os sets ficam num editor como o das listas: a linha **Automático** e uma linha com chave por set (os achados no vídeo entram
+   ligados; o campo acima da lista põe outro, já ligado). Desligar o Automático faz o scan procurar só nos sets ligados.
 6. **Sugerir quais cartas são foil** (abertura de Magic e Pokémon, e cadastro) olha o brilho de cada carta no vídeo e põe
    em **Para conferir** as que parecem foil, com **Marcar como foil** e **Não é**. Só sugere: o acabamento (e o preço) muda
    quando você confirma, e a nota da carta fica guardada. Acerta ~3 de cada 4 sugestões e acha só uma parte das foil (o
@@ -747,7 +748,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |
-| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil) e `{"more_sets": ["mtg-ecl"]}` (sets a mais no cadastro, além dos achados sozinhos); só o que for enviado muda |
+| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil) e `{"scan_sets": {"auto": true, "sets": [], "more": ["mtg-ecl"], "skip": ["mtg-hob"]}}` (os sets do cadastro: automático, a lista escolhida, os a mais e os desligados); só o que for enviado muda |
 | POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção (o preço na abertura não muda) |
 | GET / POST | `/api/sealed` | selados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |

@@ -206,3 +206,33 @@ def test_a_weak_card_is_swapped_for_the_one_that_clearly_wins_in_the_full_set_in
     assert (swapped["card_id"], swapped["name"], swapped["inliers"]) == ("b", "Bofur", 22)
     assert swapped["alternatives"] == [{"card_id": "a", "inliers": 8}] and swapped["rechecked"] == {"from": "a", "inliers": 8}
     assert [c["card_id"] for c in cards[1:]] == ["c", "c", "a"]
+
+
+def test_the_sets_editor_changes_auto_extra_and_skipped_sets_at_once(settings):
+    for code in ("pkm-sv01", "pkm-sv02", "pkm-sv03"):
+        fake_index(settings, code, 2, 10)
+    video = settings.root / "colecao.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=1",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    with TestClient(create_app(settings)) as client:
+        # no formulário: o automático ligado e um set a mais (não fixa a lista)
+        run = client.post("/api/runs", params={"filename": "colecao.mp4", "kind": "cadastro", "game": "pokemon",
+                                               "more_sets": "pkm-sv02"}, content=video.read_bytes()).json()["id"]
+        assert client.get(f"/api/runs/{run}").json()["options"]["more_sets"] == ["pkm-sv02"]
+        assert client.post("/api/runs", params={"filename": "colecao.mp4", "kind": "cadastro", "game": "pokemon",
+                                                "more_sets": "pkm-zzz"}, content=video.read_bytes() + b"1").status_code == 400
+        con = db.connect(settings.db_path)
+        with con:
+            con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run,))
+            con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run,))
+        edit = lambda **body: client.patch(f"/api/runs/{run}", json={"scan_sets": body})  # noqa: E731
+        assert edit(auto=True, sets=[], more=["pkm-sv02", "pkm-sv03"], skip=["pkm-sv01"]).status_code == 200
+        o = client.get(f"/api/runs/{run}").json()
+        assert o["options"]["more_sets"] == ["pkm-sv02", "pkm-sv03"] and o["options"]["skip_sets"] == ["pkm-sv01"]
+        assert o["set_hint"] == [] and o["status"] == "stale"
+        # desligar o automático fixa a lista; as listas a mais e as desligadas saem das opções
+        assert edit(auto=False, sets=["pkm-sv01", "pkm-sv02"], more=["pkm-sv03"], skip=[]).status_code == 200
+        o = client.get(f"/api/runs/{run}").json()
+        assert o["set_hint"] == ["pkm-sv01", "pkm-sv02"] and "more_sets" not in o["options"] and "skip_sets" not in o["options"]
+        assert edit(auto=False, sets=[], more=[], skip=[]).status_code == 400  # sem automático, pelo menos um set
+        assert edit(auto=True, sets=[], more=["pkm-zzz"], skip=[]).status_code == 400  # sem índice

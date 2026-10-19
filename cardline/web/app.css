@@ -1515,3 +1515,14 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .newsets .listkv { flex: 1 1 100%; min-width: 0; margin: 0; }
 #r-listpick .listkv { margin-top: 6px; }
 .listkv dd { flex-wrap: nowrap; white-space: nowrap; }  /* o estado e a chave ficam na mesma linha; o nome da lista é que quebra */
+
+/* o editor de sets do cadastro: o Automático e uma linha com chave por set (como as listas), com o autocomplete em cima */
+.setsedit { flex: 1 1 100%; min-width: 0; width: 100%; }
+.setsedit .setadd { margin-bottom: 8px; }
+.setsedit .setadd input { width: 100%; }
+.setsedit dt { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; color: var(--text); }
+.setsedit dt small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.setsedit dt .setname { overflow-wrap: anywhere; }
+.setsedit dt .seticon { vertical-align: -3px; margin-right: 2px; }
+.setsedit dd { flex: none; }
+.picksets button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }

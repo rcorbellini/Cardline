@@ -792,6 +792,20 @@ mesmo em todos os gráficos:
 - **Nome:** "Vidro líquido" é o nome que o site já usa (veja o começo deste documento); o dono pediu para ver um nome
   melhor, então fica uma sugestão aberta: "Vidro" ou "Efeito vidro".
 
+### Editor de sets do cadastro, no padrão das listas (19/10/2026)
+- **O pedido do dono:** o editor de sets deve ser como as listas (deck e coleção): a 1ª linha é o **Automático** e as outras são
+  os sets, cada um com a sua chave; os sets não aparecem todos, então acima da lista fica um autocomplete, e o set escolhido
+  entra na lista já ligado, podendo ser desligado; o que o reconhecimento achar no vídeo também aparece ligado.
+- **Como ficou:** `setsEditorHtml` (as linhas com `kv()` e `cardListsDl`, como `cardListRow`, com o nome do set e uma linha
+  pequena embaixo: "achado no vídeo", "incluído por você", "escolhido por você", "apareceu de leve no vídeo") e `setPicker`
+  (o mesmo padrão da busca de pessoas: `input[type=search]` e `ul.pickcards`; filtra no navegador os sets baixados, mostra até 8,
+  e Enter escolhe o primeiro). Vale na página da pipeline de cadastro e no formulário da nova pipeline; a abertura continua com o
+  seletor de um set só.
+- **O que cada chave faz:** com o Automático ligado, o set achado desligado sai do scan (`skip_sets`) e o set que você pôs entra a
+  mais (`more_sets`); desligar um que você pôs o tira da lista. Desligar o Automático fixa a lista com os sets ligados
+  (`set_hint`), e ligá-lo de novo volta a achar sozinho. Uma só chamada (`PATCH scan_sets`) muda tudo e deixa a pipeline para
+  reprocessar (o aviso de que as correções se perdem sai uma vez por pipeline).
+
 ### Leque das cópias: a foto de cada cópia e o carrossel no detalhe da carta (19/10/2026, projeto, ainda não feito)
 - **O pedido do dono:** (1) na linha de cada cópia, no detalhe da carta e na negociação, a foto da própria cópia (o recorte do
   scan) para ver o estado dela; (2) no alto do detalhe, a imagem oficial na frente e as cópias em leque atrás, com setas

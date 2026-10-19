@@ -447,6 +447,7 @@ class RunPatch(BaseModel):
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
     more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
+    scan_sets: dict | None = None  # o editor de sets: {"auto": bool, "sets": [...], "more": [...], "skip": [...]}; identifica de novo
 
 
 class DownloadBody(BaseModel):
@@ -1472,7 +1473,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
-        list_progress: bool = False, brand: bool = True, detect_foil: bool = False, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
+        list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou selados.")
@@ -1484,6 +1485,10 @@ def create_app(settings: Settings) -> FastAPI:
             if missing:
                 raise HTTPException(400, f"Set {', '.join(missing)} não é reconhecido em vídeo: baixe o set antes.")
             set_hint = ",".join(dict.fromkeys(codes))
+        if more_sets:  # sets a mais, além dos que o scan acha sozinho
+            extra = [c.strip() for c in more_sets.split(",") if c.strip()]
+            if missing := [c for c in extra if c not in indexed_sets(settings, game)]:
+                raise HTTPException(400, f"Set {', '.join(missing)} não é reconhecido em vídeo: baixe o set antes.")
         user = viewer().user
         if kind == "abertura" and not partners and plans.partners_required(con(), settings, user):
             raise HTTPException(400, f"No plano {plans.NAMES[plans.plan(con(), settings, user)].lower()}, a abertura de "
@@ -1569,6 +1574,7 @@ def create_app(settings: Settings) -> FastAPI:
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
+                    more_sets=[c.strip() for c in more_sets.split(",") if c.strip()] if more_sets else None,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -2045,6 +2051,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_sets(settings, run_id, body.sets)
             if "more_sets" in sent and body.more_sets is not None:
                 pipeline.update_more_sets(settings, run_id, body.more_sets)
+            if "scan_sets" in sent and body.scan_sets is not None:
+                ed = body.scan_sets
+                pipeline.update_scan_sets(settings, run_id, bool(ed.get("auto", True)), ed.get("sets") or [], ed.get("more") or [],
+                                          ed.get("skip") or [])
             if "currency" in sent and body.currency:
                 pipeline.update_overlay_currency(settings, run_id, body.currency.upper())
             if "narration" in sent and body.narration is not None:
