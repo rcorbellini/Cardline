@@ -23,8 +23,8 @@ SHARE = 0.7  # fração delas no mesmo lugar do quadro
 SAME_PLACE = 0.5  # IoU das caixas para ser "o mesmo lugar"
 ON_PILE = 0.3  # IoU mínimo de um match com o lugar da pilha para contar como a carta de cima
 MERGE_GAP_S = 0.3  # a mesma carta que volta em até isso (sem outra no meio) é a mesma cópia
-MAX_PAUSE_S = 2.0  # ...e em até isso, se voltar no mesmo lugar (a mão cobriu a carta)
-POSE_SAME = 0.02  # o mesmo lugar: os cantos mudaram menos que esta fração da largura da carta
+MAX_PAUSE_S = 1.5  # ...e em até isso, se for a mesma ilustração (a mão cobriu a carta, o reconhecimento alternou de impressão)
+SAME_LOOK = 40  # pontos entre os recortes de duas cópias de mesmo nome para serem a mesma ilustração
 MIN_RUN_S = 0.3  # tempo à vista para a cópia valer (a carta de passagem, ao virar, não conta)
 RECOVER_EVERY = 2  # quadros conferidos de novo: 1 a cada tantos dos que ficaram sem carta firme
 RECOVER_MIN = 20  # pontos no índice completo para uma carta achada de novo valer sozinha
@@ -93,16 +93,19 @@ def labels(records: list[dict], quad, key: Callable[[int], object], firm: int) -
 
 def segment(records: list[dict], fps: float, key: Callable[[int], object], quad, firm: int,
             weak: list | None = None, same_name: Callable[[int, int], bool] | None = None) -> list[dict]:
-    """As cópias da pilha, no formato de `scan._segment_grid`. `key` é a arte da carta (a impressão: a mesma arte em outro
-    idioma conta como uma). Uma cópia dura enquanto a mesma arte continua em cima; outra arte firmando no lugar abre a
-    seguinte, mesmo de uma carta de mesmo nome (duas Mountain de artes diferentes viradas em sequência são duas cartas).
-    A cópia de poucos quadros (ruído, ou a carta virando) é descartada, e a mesma arte dos dois lados dela é a mesma cópia se a
-    pausa for curta (`MERGE_GAP_S`) ou se, numa pausa de até `MAX_PAUSE_S`, ela voltou no mesmo lugar (`pose_shift`): a mão
-    cobrindo a carta não a move, e outra cópia virada em cima cai um pouco fora do lugar. Duas impressões da MESMA carta
-    (`same_name`) coladas no tempo e no lugar são uma cópia só: o reconhecimento alternou entre elas no mesmo cartão.
+    """As cópias da pilha, no formato de `scan._segment_grid`. `key` é o grupo de arte da carta (reimpressões com a mesma
+    imagem, e a mesma arte em outro idioma, são um grupo só). Uma cópia dura enquanto a mesma arte continua em cima; outra
+    arte firmando no lugar abre a seguinte, mesmo de uma carta de mesmo nome (duas Mountain de artes diferentes viradas em
+    sequência são duas cartas). A cópia de poucos quadros (ruído, ou a carta virando) é descartada.
+
+    Duas cópias coladas da MESMA ilustração são uma só quando a pausa entre elas é curta (`MERGE_GAP_S`: o brilho) ou de até
+    `MAX_PAUSE_S`: a mão cobrindo a carta, e o reconhecimento alternando entre as impressões dela (um Hill Giant da 7ª e da 8ª
+    edição). Mesma ilustração = o mesmo grupo de arte ou, sendo a mesma carta (`same_name`) em grupos diferentes, os recortes
+    casando forte entre si (`look_alike`). Não dá para separar, só pelo vídeo, duas cópias de mesma ilustração viradas
+    uma sobre a outra de uma coberta pela mão: a posição não distingue (medido na #65), então vale a pausa.
     O `card` de cada cópia é a entrada do índice que mais pontuou nela."""
     runs: list[dict] = []
-    cap = round(MERGE_GAP_S * fps)  # a falha curta (brilho, a mão) fica dentro da cópia; a pausa maior é decidida depois
+    cap = round(MERGE_GAP_S * fps)  # a falha curta (brilho, a mão) fica dentro da cópia
     for i, (art, m) in sorted(labels(records, quad, key, 8).items()):
         frame = {"i": i, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}
         if runs and runs[-1]["art"] == art and i - runs[-1]["frames"][-1]["i"] <= cap:
@@ -111,24 +114,22 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
             runs.append({"art": art, "frames": [frame]})
     min_run = max(2, round(MIN_RUN_S * fps))
     firm_in = lambda run: max(f["matches"][0]["inliers"] for f in run["frames"]) >= firm  # noqa: E731
-    best = lambda run: max(run["frames"], key=lambda f: f["matches"][0]["inliers"])["matches"][0]["card"]  # noqa: E731
+    best_frame = lambda run: max(run["frames"], key=lambda f: f["matches"][0]["inliers"])  # noqa: E731
+    best = lambda run: best_frame(run)["matches"][0]["card"]  # noqa: E731
     if weak is not None:  # parada à vista, mas sem firmar: para conferir
         weak += [{**run, "card": best(run)} for run in runs if len(run["frames"]) >= min_run and not firm_in(run)]
     runs = [run for run in runs if len(run["frames"]) >= min_run and firm_in(run)]
-    short = round(MERGE_GAP_S * fps)
     long_ = round(MAX_PAUSE_S * fps)
-    tight = max(1, round(0.1 * fps))
     merged: list[dict] = []
     for run in runs:
         last = merged[-1] if merged else None
         ok = False
         if last:
             gap = run["frames"][0]["i"] - last["frames"][-1]["i"]
-            shift = pose_shift(last["frames"][-3:], run["frames"][:3])
             if last["art"] == run["art"]:
-                ok = gap <= short or (gap <= long_ and shift <= POSE_SAME)
-            elif same_name is not None and gap <= tight and shift <= POSE_SAME:
-                ok = same_name(best(last), best(run))
+                ok = gap <= long_
+            elif same_name is not None and gap <= long_ and same_name(best(last), best(run)):
+                ok = look_alike(best_frame(last)["crop"], best_frame(run)["crop"]) >= SAME_LOOK
         if ok:
             last["frames"] += run["frames"]
         else:
@@ -139,13 +140,29 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     return merged
 
 
-def pose_shift(before: list[dict], after: list[dict]) -> float:
-    """Quanto a carta mudou de lugar entre dois trechos (deslocamento médio dos cantos, em largura de carta). A mesma carta
-    coberta pela mão não se mexe; outra cópia virada em cima cai um pouco fora do lugar."""
-    a = np.median([f["matches"][0]["quad"] for f in before], axis=0)
-    b = np.median([f["matches"][0]["quad"] for f in after], axis=0)
-    width = float(np.linalg.norm(a[1] - a[0])) or 1.0
-    return float(np.mean(np.linalg.norm(a - b, axis=1)) / width)
+def look_alike(jpg_a, jpg_b) -> int:
+    """Quantos pontos dois recortes (JPEG) da pilha casam entre si: a mesma ilustração casa dezenas, e duas ilustrações
+    diferentes (duas Mountain de artes diferentes) quase nada."""
+    sift = cv2.SIFT_create(nfeatures=1200)
+    found = []
+    for jpg in (jpg_a, jpg_b):
+        gray = cv2.imdecode(np.asarray(jpg, np.uint8), cv2.IMREAD_GRAYSCALE)
+        if gray is None:
+            return 0
+        gray = cv2.resize(gray, (300, 420), interpolation=cv2.INTER_AREA)
+        # só a ilustração: a moldura, o texto e o símbolo de mana são iguais em cartas diferentes (duas Mountain de artes
+        # diferentes casariam pela moldura)
+        found.append(sift.detectAndCompute(gray[42:231, 21:279], None))
+    (k1, d1), (k2, d2) = found
+    if d1 is None or d2 is None or len(k1) < 8 or len(k2) < 8:
+        return 0
+    good = [m for m, n in cv2.BFMatcher().knnMatch(d1, d2, k=2) if m.distance < 0.75 * n.distance]
+    if len(good) < 8:
+        return len(good) // 2
+    src = np.float32([k1[m.queryIdx].pt for m in good])
+    dst = np.float32([k2[m.trainIdx].pt for m in good])
+    _, mask = cv2.findHomography(src, dst, cv2.RANSAC, 6.0)
+    return int(mask.sum()) if mask is not None else 0
 
 
 def straighten(frame: np.ndarray, quad) -> np.ndarray:

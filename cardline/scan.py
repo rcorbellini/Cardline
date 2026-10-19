@@ -617,7 +617,7 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
             names[entry] = ((row["name"] or "").casefold(), (row["version"] or "").casefold()) if row else (str(entry), "")
         return names[entry]
 
-    art = lambda entry: base[ref.card_ids[entry]]  # noqa: E731  (a impressão; o idioma não separa)
+    art = lambda entry: int(ref.groups[entry])  # noqa: E731  (a arte: reimpressões com a mesma imagem são o mesmo grupo)
     labelled = set(pile.labels(records, quad, art, MIN_INLIERS))
     pile.recover(settings, info, records, quad, labelled, set_codes, base.get, fps, GRID_SHORT_SIDE, GRID_FEATURES, progress,
                  workers=min(4, settings.workers))

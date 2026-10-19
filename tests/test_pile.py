@@ -1,4 +1,5 @@
 """Cadastro de uma pilha: as cartas viradas uma a uma no mesmo lugar do vídeo."""
+import cv2
 import numpy as np
 
 from cardline import pile
@@ -46,35 +47,39 @@ def test_the_same_card_seen_again_after_a_long_pause_is_another_copy():
     assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12)) == 2
 
 
-def moved(quad, dx):
-    return [[x + dx, y] for x, y in quad]
+def test_the_same_art_back_after_a_short_pause_is_one_copy_and_after_a_long_one_is_another():
+    key = lambda card: card  # noqa: E731
+    short = [("a", 40)] * 5 + [None] * 10 + [("a", 40)] * 5  # 1 s: a mão cobriu a carta
+    assert len(pile.segment(records(short), 10, key, PLACE, 12)) == 1
+    long = [("a", 40)] * 5 + [None] * 30 + [("a", 40)] * 5  # 3 s
+    assert len(pile.segment(records(long), 10, key, PLACE, 12)) == 2
 
 
-def test_the_same_card_back_in_the_same_place_is_one_copy_and_back_a_bit_off_is_another():
-    def with_pose(seq, dx_second):
-        recs = records(seq)
-        for rec in recs[len(seq) - 5:]:  # os 5 últimos quadros: a segunda aparição
-            for m in rec["grid"]:
-                m["quad"] = moved(PLACE, dx_second)
-        return recs
-
-    seq = [("a", 40)] * 5 + [None] * 10 + [("a", 40)] * 5  # 1 s sem ver a carta
-    same_place = pile.segment(with_pose(seq, 0.004), 10, lambda card: card, PLACE, 12)  # 0,7% da largura
-    assert len(same_place) == 1  # a mão cobriu a carta, que não se mexeu
-    new_copy = pile.segment(with_pose(seq, 0.03), 10, lambda card: card, PLACE, 12)  # 5% da largura
-    assert len(new_copy) == 2  # outra cópia, virada em cima
-    long_pause = [("a", 40)] * 5 + [None] * 30 + [("a", 40)] * 5  # 3 s: mesmo lugar, mas passou demais
-    assert len(pile.segment(with_pose(long_pause, 0.0), 10, lambda card: card, PLACE, 12)) == 2
-
-
-def test_the_same_card_in_two_printings_stuck_together_is_one_copy_but_two_arts_of_one_basic_are_two():
+def test_two_printings_of_one_card_join_only_when_the_pictures_match(monkeypatch):
     same_name = lambda a, b: a.split("-")[0] == b.split("-")[0]  # noqa: E731
-    seq = [("a-en", 40)] * 4 + [("a-promo", 30)] * 3  # o reconhecimento alternou entre duas impressões no mesmo cartão
+    seq = [("hill-7ed", 40)] * 4 + [None] * 4 + [("hill-8ed", 30)] * 4  # o reconhecimento alternou entre duas impressões
+    monkeypatch.setattr(pile, "look_alike", lambda a, b: 120)  # a mesma ilustração
     events = pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)
-    assert len(events) == 1 and events[0]["card"] == "a-en"  # a de mais pontos representa a cópia
-    # duas Mountain de artes diferentes viradas em sequência (uma pausa de 0,4 s): duas cartas, não uma de 7 s
+    assert len(events) == 1 and events[0]["card"] == "hill-7ed"  # a de mais pontos representa a cópia
+    # duas Mountain de artes diferentes viradas em sequência (0,4 s de intervalo): duas cartas, não uma de 7 s
     seq = [("mountain-1", 60)] * 8 + [None] * 4 + [("mountain-2", 60)] * 8
-    assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)] == ["mountain-1", "mountain-2"]
+    monkeypatch.setattr(pile, "look_alike", lambda a, b: 3)  # outra ilustração
+    events = pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)
+    assert [e["card"] for e in events] == ["mountain-1", "mountain-2"]
+    # sem ser a mesma carta (outro nome), nem se olha a imagem
+    seq = [("a-1", 40)] * 4 + [("b-1", 40)] * 4
+    monkeypatch.setattr(pile, "look_alike", lambda a, b: 999)
+    assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)) == 2
+
+
+def test_the_look_alike_of_two_crops_counts_the_points_they_share():
+    rng = np.random.default_rng(3)
+    art = (rng.random((420, 300)) * 255).astype(np.uint8)
+    art = cv2.GaussianBlur(art, (0, 0), 2)  # uma "ilustração" com textura
+    other = cv2.GaussianBlur((rng.random((420, 300)) * 255).astype(np.uint8), (0, 0), 2)
+    jpg = lambda img: cv2.imencode(".jpg", img)[1]  # noqa: E731
+    assert pile.look_alike(jpg(art), jpg(art)) >= pile.SAME_LOOK
+    assert pile.look_alike(jpg(art), jpg(other)) < pile.SAME_LOOK
 
 
 def test_a_card_found_again_in_the_full_index_needs_enough_points_or_a_neighbour_that_agrees():
