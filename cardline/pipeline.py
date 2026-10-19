@@ -325,7 +325,7 @@ def _scan(ctx: RunContext) -> str:
     except (OSError, ValueError):
         before = None
     result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
-                        run["game"])
+                        run["game"], extra_sets=ctx.options.get("more_sets"))
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
@@ -694,6 +694,35 @@ def update_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
         return
     with con:
         con.execute("UPDATE runs SET set_hint = ? WHERE id = ?", (hint, run_id))
+    mark_stale(settings, run_id, "scan")
+
+
+def update_more_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
+    """Sets a mais, além dos que o scan acha sozinho (vazio tira): quem inclui um set que apareceu de leve não fixa a lista
+    de sets (o scan continua procurando os outros). Marca para identificar de novo, como `update_sets`."""
+    from .index import indexed_sets
+
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT kind, game, status, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] != "cadastro":
+        raise ValueError("Só o cadastro de coleção procura as cartas em vários sets.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar os sets.")
+    codes = list(dict.fromkeys(c.strip() for c in codes if c.strip()))
+    missing = [c for c in codes if c not in indexed_sets(settings, run["game"])]
+    if missing:
+        raise ValueError(f"Set {', '.join(missing)} não é reconhecido em vídeo: baixe o set antes.")
+    options = json.loads(run["options"])
+    if options.get("more_sets", []) == codes:
+        return
+    if codes:
+        options["more_sets"] = codes
+    else:
+        options.pop("more_sets", None)
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
     mark_stale(settings, run_id, "scan")
 
 

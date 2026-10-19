@@ -61,3 +61,18 @@ def test_a_card_in_another_place_of_the_frame_is_not_the_one_on_top():
     recs = records(seq)
     recs[2]["grid"].append(match("b", 90, [[0.0, 0.0], [0.1, 0.0], [0.1, 0.1], [0.0, 0.1]]))  # um cantinho do quadro
     assert [e["card"] for e in pile.segment(recs, 10, lambda card: card, PLACE, 12)] == ["a"]
+
+
+def test_frames_still_without_a_card_are_searched_in_the_other_sets_and_only_a_clear_match_adds_its_set(monkeypatch):
+    recs = records([("a", 40), None, None, None, None, None])
+    gray = [np.zeros((4, 4), np.uint8)] * 2
+    color = {2: np.zeros((4, 4, 3), np.uint8), 4: np.zeros((4, 4, 3), np.uint8)}
+    seen = {}
+    monkeypatch.setattr(pile, "_crops", lambda settings, info, quad, wanted, *rest: (seen.setdefault("wanted", sorted(wanted)) and sorted(wanted), gray, color))
+    monkeypatch.setattr(pile, "_search_sets", lambda settings, codes, gray, features, workers, progress, message: [[(31, "ecl-1", "en")], [(14, "x-9", "en")]])
+    sets, found = pile.discover_sets(None, None, recs, PLACE, {0}, ["ecl", "x"], lambda cid: cid.split("-")[0], 10, 100, 100, lambda f, m: None)
+    assert seen["wanted"] == [2, 4]  # só os quadros sem carta, de 2 em 2
+    assert sets == ["ecl"]  # 14 pontos não bastam para um set que o scan não olhava
+    assert pile.attach_found(recs, found, {"ecl-1": 7}.get) == 1
+    assert recs[2]["grid"][0]["card"] == 7 and recs[2]["grid"][0]["recovered"]
+    assert not recs[4]["grid"]

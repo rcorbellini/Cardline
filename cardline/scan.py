@@ -601,13 +601,14 @@ def _recheck(settings: Settings, con, cards: list[dict], run_dir: Path, progress
 
 
 def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
-                 ref, base: dict, set_codes: list[str], fps: float, progress: Progress) -> list[dict]:
+                 ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress) -> tuple[list[dict], list[str], object, dict]:
     """Se o vídeo é uma pilha de cartas viradas no mesmo lugar (`pile.detect`), troca a segmentação de página pela de pilha: uma
-    cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets. Senão,
-    devolve os eventos como estavam."""
+    cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets e, com
+    `pile_more_sets`, também com os sets que o scan não estava olhando (os que acharem carta entram nos sets do scan). Devolve
+    os eventos, os sets, o índice de nomes e o mapa carta → entrada (os mesmos, se o vídeo não é uma pilha)."""
     quad = pile.detect(events)
     if quad is None:
-        return events
+        return events, set_codes, ref, base
     names: dict[int, tuple[str, str]] = {}
 
     def ident(entry: int) -> tuple[str, str]:  # a mesma carta em outra impressão é a mesma cópia
@@ -619,8 +620,21 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
     labelled = set(pile.labels(records, quad, ident, MIN_INLIERS))
     pile.recover(settings, info, records, quad, labelled, set_codes, base.get, fps, GRID_SHORT_SIDE, GRID_FEATURES, progress,
                  workers=min(4, settings.workers))
+    if settings.pile_more_sets:
+        labelled = set(pile.labels(records, quad, ident, MIN_INLIERS))
+        others = [c for c in indexed_sets(settings, game) if c not in set_codes]
+        card_set = lambda cid: (db.card(con, cid) or {"set_code": None})["set_code"]  # noqa: E731
+        extra, found = pile.discover_sets(settings, info, records, quad, labelled, others, card_set, fps, GRID_SHORT_SIDE, GRID_FEATURES,
+                                          progress, workers=min(6, settings.workers))
+        if extra:  # os sets entram no fim: as entradas que os quadros já guardam continuam valendo
+            set_codes = [*set_codes, *extra]
+            ref = load_index(settings, set_codes, per_card=1)
+            base = {}
+            for i, cid in enumerate(ref.card_ids):
+                base.setdefault(cid, i)
+            pile.attach_found(records, found, base.get)
     weak_events.clear()
-    return pile.segment(records, fps, ident, quad, MIN_INLIERS, weak_events)
+    return pile.segment(records, fps, ident, quad, MIN_INLIERS, weak_events), set_codes, ref, base
 
 
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
@@ -636,7 +650,7 @@ def _lang_of(frames: list[dict], lang_of_entry) -> str:
 
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
-    kind: str = "abertura", game: str = "lorcana",
+    kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None,
 ) -> dict:
     """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`.
 
@@ -660,6 +674,9 @@ def scan_video(
     set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
                               else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets,
                                                seen_cards=seen_cards))
+    if extra_sets:  # sets que a pessoa incluiu além dos achados sozinhos (os que não têm índice ficam de fora)
+        have = set(indexed_sets(settings, game))
+        set_codes = [*set_codes, *(c for c in dict.fromkeys(extra_sets) if c not in set_codes and c in have)]
     full = frozenset(seen_cards) or None
     ann.release()  # a detecção dos sets acabou: o índice HNSW sai da memória antes de o scan contar com ela
     per_card, workers = plan_workers(settings, set_codes, shared=settings.shared_scan_index and still is None, full=full)
@@ -713,7 +730,8 @@ def scan_video(
     events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
               if grid else _segment(records, fps, key))
     if settings.pile_mode and grid and still is None:
-        events = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, fps, progress)
+        events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
+                                                    progress)
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]

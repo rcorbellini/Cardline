@@ -33,6 +33,10 @@ shared_scan_index = true
 # índice COMPLETO de cada set, em vários processos (~2 a 3 min a mais). Medido na #88 (deck de Commander): 51 para 72 cartas.
 # Com `false` volta à segmentação de página. Vídeo que não é pilha não muda.
 pile_mode = true
+# No modo pilha, os quadros que continuam sem carta também são conferidos com o índice completo dos OUTROS sets indexados (a
+# detecção dos sets olha ~20 candidatos entre ~120, e uma carta de um set que ela não viu ficava de fora); o set onde algo casa
+# com folga entra nos sets do scan. Custa alguns minutos a mais num vídeo de ~90 s. Com `false`, só os sets do scan.
+pile_more_sets = true
 # shared_index_budget = 4000000
 
 # Lado menor do vídeo com overlay: 1080 → 1080x1920 em retrato; 2160 → 4K.

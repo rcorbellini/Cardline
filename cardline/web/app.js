@@ -1263,7 +1263,9 @@ function unsureText(r, u) {
 // que apareceram de leve e não firmaram ficam para conferir, com "Incluir" ----
 function renderRunSets(r, editable) {
   if (r.kind === 'lacrados' || !r.sets) { patch($('#r-sets'), ''); return; }
-  const chosen = r.set_hint.length ? r.set_hint : r.sets, one = r.kind === 'abertura';
+  // sem lista escolhida, o scan acha os sets sozinho; o que a pessoa inclui entra a mais (`more_sets`), sem fixar a lista
+  const auto = !r.set_hint.length, more = r.options?.more_sets || [], one = r.kind === 'abertura';
+  const chosen = [...(r.set_hint.length ? r.set_hint : r.sets), ...more.filter(c => !(r.set_hint.length ? r.set_hint : r.sets).includes(c))];
   const free = S.meta.sets.filter(x => x.game === r.game && x.indexed && !chosen.includes(x.code)).reverse();
   const weak = (r.weak_sets || []).filter(w => !chosen.includes(w.code));
   patch($('#r-sets'), `<section class="runsets" aria-labelledby="runsets-title">
@@ -1275,18 +1277,24 @@ function renderRunSets(r, editable) {
     ${weak.length ? `<p class="muted small">Para conferir: ${weak.length === 1 ? 'este set apareceu' : 'estes sets apareceram'} de leve no vídeo, sem firmar uma carta.</p>
       <div class="newsets">${weak.map(w => `<span class="chip setchip">${setIcon(w.code, 'seticon small')}${esc(setTitle(w.code))}${editable
         ? `<button type="button" class="linkbtn" data-action="set-add" data-code="${esc(w.code)}">Incluir</button>` : ''}</span>`).join('')}</div>` : ''}
-    ${editable ? `<p class="muted small">${r.set_hint.length ? 'Escolhidos por você.' : 'Achados pelo reconhecimento.'} Mudar os sets identifica as
+    ${editable ? `<p class="muted small">${!auto ? 'Escolhidos por você.' : more.length ? 'Achados pelo reconhecimento, mais os que você incluiu.' : 'Achados pelo reconhecimento.'} Mudar os sets identifica as
       cartas de novo quando você reprocessar.</p>` : ''}</section>`);
   const add = $('#run-set-add');
-  if (add) add.onchange = () => { if (add.value) changeRunSets(r, one ? [add.value] : [...chosen, add.value]); };
+  if (add) add.onchange = () => { if (add.value) addRunSet(r, add.value); };
 }
-async function changeRunSets(r, codes) {
+// incluir um set (da lista ou um que apareceu de leve): no cadastro sem lista escolhida, entra a mais, sem fixar a lista
+function addRunSet(r, code) {
+  const more = r.options?.more_sets || [];
+  if (r.kind === 'cadastro' && !r.set_hint.length) return changeRunSets(r, null, [...more, code]);
+  return changeRunSets(r, r.kind === 'abertura' ? [code] : [...(r.set_hint.length ? r.set_hint : r.sets), code]);
+}
+async function changeRunSets(r, codes, more) {
   const fixes = (r.cards || []).filter(x => x.manual).length + (r.removed || []).length + (r.dismissed || []).length;
   if (fixes && !await ask('Identificar as cartas de novo?', { ok: 'Mudar os sets',
     text: `Com outros sets, o reprocessamento tira as cartas do vídeo de novo, e ${fixes === 1 ? 'a correção feita nas cartas se perde' : `as ${fixes} correções feitas nas cartas se perdem`}.` })) {
     renderRunSets(S.run, true); return;
   }
-  try { await api(`/api/runs/${r.id}`, json({ sets: codes }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
+  try { await api(`/api/runs/${r.id}`, json(more ? { more_sets: more } : { sets: codes }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
 // as listas em que o cadastro põe as cartas: dá para tirar e pôr outra; mudar reprocessa o registro (as cartas saem das
 // listas antigas e entram nas novas)
@@ -1698,8 +1706,10 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}/cards/${encodeURIComponent(target.dataset.uid)}`, json({ foil: action === 'foil-yes' }, 'PATCH'));
     }
     if (action === 'set-remove' || action === 'set-add') {
-      const r = S.run, chosen = r.set_hint.length ? r.set_hint : r.sets;
-      changeRunSets(r, action === 'set-add' ? [...chosen, target.dataset.code] : chosen.filter(c => c !== target.dataset.code));
+      const r = S.run, chosen = r.set_hint.length ? r.set_hint : r.sets, more = r.options?.more_sets || [], code = target.dataset.code;
+      if (action === 'set-add') addRunSet(r, code);
+      else if (more.includes(code)) changeRunSets(r, null, more.filter(c => c !== code));  // um que a pessoa incluiu: só sai dela
+      else changeRunSets(r, chosen.filter(c => c !== code));
       return;
     }
     if (action === 'unsure-dismiss' || action === 'unsure-restore') {

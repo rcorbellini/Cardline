@@ -446,6 +446,7 @@ class RunPatch(BaseModel):
     detect_foil: bool | None = None  # o passo que sugere quais cartas parecem foil
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
+    more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
 
 
 class ScriptBody(BaseModel):
@@ -2010,6 +2011,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_paid(settings, run_id, body.paid, body.paid_currency or "BRL")
             if "sets" in sent and body.sets is not None:
                 pipeline.update_sets(settings, run_id, body.sets)
+            if "more_sets" in sent and body.more_sets is not None:
+                pipeline.update_more_sets(settings, run_id, body.more_sets)
             if "currency" in sent and body.currency:
                 pipeline.update_overlay_currency(settings, run_id, body.currency.upper())
             if "narration" in sent and body.narration is not None:

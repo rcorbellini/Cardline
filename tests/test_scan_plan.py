@@ -60,6 +60,28 @@ def test_a_collection_pipeline_takes_several_sets_and_refuses_unknown_ones(setti
     assert con.execute("SELECT set_hint FROM runs WHERE id = ?", (ok.json()["id"],)).fetchone()[0] == "pkm-sv01,pkm-sv02"
 
 
+def test_including_a_set_adds_to_the_automatic_ones_instead_of_freezing_the_list(settings):
+    for code in ("pkm-sv01", "pkm-sv02"):
+        fake_index(settings, code, 2, 10)
+    video = settings.root / "colecao.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=1",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    with TestClient(create_app(settings)) as client:
+        run = client.post("/api/runs", params={"filename": "colecao.mp4", "kind": "cadastro", "game": "pokemon"},
+                          content=video.read_bytes()).json()["id"]
+        con = db.connect(settings.db_path)
+        with con:
+            con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run,))
+            con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run,))
+        assert client.patch(f"/api/runs/{run}", json={"more_sets": ["pkm-sv09"]}).status_code == 400  # sem índice
+        assert client.patch(f"/api/runs/{run}", json={"more_sets": ["pkm-sv02", "pkm-sv02"]}).status_code == 200
+        detail = client.get(f"/api/runs/{run}").json()
+        # a lista não ficou fixa: o set a mais vai nas opções, o scan continua achando os outros sozinho
+        assert detail["options"]["more_sets"] == ["pkm-sv02"] and detail["set_hint"] == [] and detail["status"] == "stale"
+        assert client.patch(f"/api/runs/{run}", json={"more_sets": []}).status_code == 200
+        assert "more_sets" not in client.get(f"/api/runs/{run}").json()["options"]
+
+
 def test_light_index_is_split_into_batches_that_fit_the_budget(tmp_path):
     settings = Settings(root=tmp_path)
     for code in ("1", "2", "3", "4"):

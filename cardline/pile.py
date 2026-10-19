@@ -26,6 +26,7 @@ MERGE_GAP_S = 0.3  # a mesma carta que volta em até isso (sem outra no meio) é
 MIN_RUN_S = 0.3  # tempo à vista para a cópia valer (a carta de passagem, ao virar, não conta)
 RECOVER_EVERY = 2  # quadros conferidos de novo: 1 a cada tantos dos que ficaram sem carta firme
 RECOVER_MIN = 20  # pontos no índice completo para uma carta achada de novo valer sozinha
+MORE_MIN = 25  # pontos para valer uma carta achada num set que o scan não olhava (são muitos sets: mais exigente)
 RECOVER_PAIR = 13  # ...ou estes, se o quadro conferido vizinho achou a mesma carta com pelo menos isso
 SET_BUDGET = 3_000_000  # descritores por set no índice de conferência (~1,5 GB): um set enorme (The List, 5,7 mil cartas) fica com menos pontos por carta
 MIN_PER_CARD = 200
@@ -160,36 +161,33 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
     return [sorted(b, reverse=True)[:3] for b in best]
 
 
-def recover(settings, info, records: list[dict], quad, labelled: set[int], set_codes: list[str], entry_of: Callable[[str], int | None],
-            fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None], workers: int = 4) -> int:
-    """Confere de novo os quadros em que nenhuma carta firmou (a foil que perde a arte no índice leve, a carta virada rápido):
-    o lugar da pilha é endireitado e casado com o índice completo de cada set. A carta achada entra no registro do quadro
-    como um match (`recovered`), e `segment` decide se ela vale. Devolve quantos quadros ganharam carta."""
-    from concurrent.futures import ProcessPoolExecutor
-    import multiprocessing
-
+def _crops(settings, info, quad, wanted: set[int], fps: float, short_side: int, progress) -> tuple[list[int], list[np.ndarray], dict[int, np.ndarray]]:
+    """O lugar da pilha endireitado nos quadros `wanted`: índices, os recortes em cinza e em cores."""
     from .video import read_frames
 
-    todo = {rec["i"] for rec in records if rec["i"] not in labelled and rec["i"] % RECOVER_EVERY == 0}
-    if not todo:
-        return 0
     crops: dict[int, np.ndarray] = {}
     color: dict[int, np.ndarray] = {}
-    last = max(todo)
+    last = max(wanted)
     for i, frame in enumerate(read_frames(info, short_side, fps=fps)):
-        if i in todo:
-            gray = straighten(frame, quad)
-            crops[i] = gray
+        if i in wanted:
             h, w = frame.shape[:2]
             src = (np.float32(quad) * [w, h]).astype(np.float32)
             dst = np.float32([[0, 0], [CROP[0], 0], [CROP[0], CROP[1]], [0, CROP[1]]])
             color[i] = cv2.warpPerspective(frame, cv2.getPerspectiveTransform(src, dst), CROP)
+            crops[i] = cv2.cvtColor(color[i], cv2.COLOR_RGB2GRAY)
         if i >= last:
             break
         progress(0.05 * i / max(1, last), "Lendo os quadros sem carta")
     ids = sorted(crops)
-    gray = [crops[i] for i in ids]
-    spawn = multiprocessing.get_context("spawn")
+    return ids, [crops[i] for i in ids], color
+
+
+def _search_sets(settings, codes: list[str], gray: list[np.ndarray], features: int, workers: int, progress, message: str
+                 ) -> list[list[tuple[int, str, str]]]:
+    """Cada recorte contra o índice completo de `codes`, em vários processos: as melhores cartas por recorte."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
     from .index import index_path
 
     def size(code: str) -> int:
@@ -198,20 +196,25 @@ def recover(settings, info, records: list[dict], quad, labelled: set[int], set_c
         except OSError:
             return 0
 
-    ordered = sorted(set_codes, key=size, reverse=True)  # os grandes em processos diferentes
+    ordered = sorted(codes, key=size, reverse=True)  # os grandes em processos diferentes
     parts = [ordered[k::workers] for k in range(workers) if ordered[k::workers]]
     results: list[list[list[tuple[int, str, str]]]] = []
-    with ProcessPoolExecutor(len(parts), spawn) as ex:
+    with ProcessPoolExecutor(len(parts), multiprocessing.get_context("spawn")) as ex:
         for n, part in enumerate(ex.map(_search, [str(settings.root)] * len(parts), parts, [gray] * len(parts), [features] * len(parts))):
             results.append(part)
-            progress(0.05 + 0.9 * (n + 1) / len(parts), "Conferindo os quadros sem carta com o índice completo")
+            progress(0.05 + 0.9 * (n + 1) / len(parts), message)
+    return [sorted((hit for part in results for hit in part[k]), reverse=True)[:3] for k in range(len(gray))]
+
+
+def _attach(records: list[dict], ids: list[int], gray: list[np.ndarray], color: dict[int, np.ndarray], tops, quad,
+            entry_of: Callable[[str], int | None], need: int) -> int:
+    """A melhor carta de cada quadro conferido entra no registro dele como um match (`recovered`)."""
     by_i = {rec["i"]: rec for rec in records}
     found = 0
     for k, i in enumerate(ids):
-        top = sorted((hit for part in results for hit in part[k]), reverse=True)
-        if not top or top[0][0] < 8:
+        if not tops[k] or tops[k][0][0] < need:
             continue
-        n, card_id, lang = top[0]
+        n, card_id, lang = tops[k][0]
         entry = entry_of(card_id)
         if entry is None:
             continue
@@ -220,3 +223,40 @@ def recover(settings, info, records: list[dict], quad, labelled: set[int], set_c
                                                "sharpness": sharpness(gray[k]), "langs": {lang: n}, "recovered": True})
         found += 1
     return found
+
+
+def recover(settings, info, records: list[dict], quad, labelled: set[int], set_codes: list[str], entry_of: Callable[[str], int | None],
+            fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None], workers: int = 4) -> int:
+    """Confere de novo os quadros em que nenhuma carta firmou (a foil que perde a arte no índice leve, a carta virada rápido):
+    o lugar da pilha é endireitado e casado com o índice completo de cada set. A carta achada entra no registro do quadro
+    como um match (`recovered`), e `segment` decide se ela vale. Devolve quantos quadros ganharam carta."""
+    todo = {rec["i"] for rec in records if rec["i"] not in labelled and rec["i"] % RECOVER_EVERY == 0}
+    if not todo:
+        return 0
+    ids, gray, color = _crops(settings, info, quad, todo, fps, short_side, progress)
+    tops = _search_sets(settings, set_codes, gray, features, workers, progress, "Conferindo os quadros sem carta com o índice completo")
+    return _attach(records, ids, gray, color, tops, quad, entry_of, 8)
+
+
+def discover_sets(settings, info, records: list[dict], quad, labelled: set[int], other_sets: list[str], card_set: Callable[[str], str | None],
+                  fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None], workers: int = 4
+                  ) -> tuple[list[str], tuple]:
+    """Para os quadros que continuam sem carta, procura nos sets que o scan NÃO estava olhando (a carta de um set que o
+    reconhecimento dos sets não achou). Só vale o que casa com folga (`MORE_MIN` pontos). Devolve os sets onde algo foi achado
+    e o que é preciso para guardar as cartas depois que o scan os incluir (`attach_found`)."""
+    todo = {rec["i"] for rec in records if rec["i"] not in labelled and rec["i"] % RECOVER_EVERY == 0}
+    if not todo or not other_sets:
+        return [], ()
+    ids, gray, color = _crops(settings, info, quad, todo, fps, short_side, progress)
+    tops = _search_sets(settings, other_sets, gray, features, workers, progress, "Procurando em outros sets")
+    tops = [[hit for hit in top if hit[0] >= MORE_MIN][:1] for top in tops]
+    sets = sorted({card_set(hit[1]) for top in tops for hit in top if card_set(hit[1])})
+    return sets, (ids, gray, color, tops, quad)
+
+
+def attach_found(records: list[dict], found: tuple, entry_of: Callable[[str], int | None]) -> int:
+    """Guarda as cartas achadas em outros sets (`discover_sets`), já com os sets no índice do scan."""
+    if not found:
+        return 0
+    ids, gray, color, tops, quad = found
+    return _attach(records, ids, gray, color, tops, quad, entry_of, MORE_MIN)
