@@ -449,6 +449,10 @@ class RunPatch(BaseModel):
     more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
 
 
+class DownloadBody(BaseModel):
+    codes: list[str]  # os sets de Magic ou Pokémon a baixar numa sincronização só
+
+
 class ScriptBody(BaseModel):
     lines: list[dict]  # [{"t": segundos, "texto": "..."}]
     voz: str | None = None  # voz do XTTS-v2 desta narração
@@ -2668,6 +2672,20 @@ def create_app(settings: Settings) -> FastAPI:
         if con().execute("SELECT 1 FROM sets WHERE code = ?", (code,)).fetchone() is None:
             raise HTTPException(404, "Set não encontrado; sincronize a lista de sets antes.")
         sync_job.start(me(), [code])
+        return sync_job.status()
+
+    @app.post("/api/sets/download")
+    def sets_download(body: DownloadBody):
+        """Baixa vários sets de Magic ou Pokémon de uma vez: um pedido só, com uma única reconstrução do índice HNSW no fim
+        (um pedido por set refaz o índice a cada um: ~5 min de cada vez). Com outra sincronização rodando, entra na fila."""
+        require_admin()
+        codes = list(dict.fromkeys(c.strip() for c in body.codes if c.strip()))
+        if not codes:
+            raise HTTPException(400, "Escolha pelo menos um set.")
+        known = {r["code"] for r in con().execute(f"SELECT code FROM sets WHERE code IN ({','.join('?' * len(codes))})", codes)}
+        if missing := [c for c in codes if c not in known]:
+            raise HTTPException(404, f"Set não encontrado: {', '.join(missing[:5])}; sincronize a lista de sets antes.")
+        sync_job.start(me(), codes)
         return sync_job.status()
 
     @app.get("/api/sets/sync")

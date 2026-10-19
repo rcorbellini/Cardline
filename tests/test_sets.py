@@ -289,3 +289,18 @@ def test_the_search_also_finds_sets_that_are_not_boosters_to_download(settings):
         assert codes(q="ss3") == {"mtg-m21", "mtg-ss3"}  # também pelo código
         found = next(x for x in client.get("/api/sets", params={"game": "magic", "q": "jace"}).json() if x["code"] == "mtg-ss1")
         assert found["cards"] == 0 and found["booster"] is False  # a página mostra "Baixar"
+
+
+def test_several_sets_are_downloaded_in_one_request_with_one_sync(settings, fake_sync):
+    con = db.connect(settings.db_path)
+    with con:
+        con.executemany("INSERT INTO sets(code, id, name, released_at, game, booster) VALUES (?, ?, ?, '1995-01-01', 'magic', 1)",
+                        [("mtg-ice", "ice", "Ice Age"), ("mtg-all", "all", "Alliances"), ("mtg-hml", "hml", "Homelands")])
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/sets/download", json={"codes": []}).status_code == 400
+        missing = client.post("/api/sets/download", json={"codes": ["mtg-ice", "mtg-zzz"]})
+        assert missing.status_code == 404 and "mtg-zzz" in missing.json()["detail"]
+        assert client.post("/api/sets/download", json={"codes": ["mtg-ice", "mtg-all", "mtg-hml", "mtg-ice"]}).status_code == 200
+        wait_sync(client)
+    # um processo só para os três (e, no de verdade, uma reconstrução do índice HNSW só)
+    assert fake_sync == [["--sets", "mtg-all,mtg-hml,mtg-ice"]]
