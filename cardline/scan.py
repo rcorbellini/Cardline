@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import ann, db, games, photo as photos
+from . import ann, db, games, photo as photos, pile
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -600,6 +600,29 @@ def _recheck(settings: Settings, con, cards: list[dict], run_dir: Path, progress
     return swapped
 
 
+def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
+                 ref, base: dict, set_codes: list[str], fps: float, progress: Progress) -> list[dict]:
+    """Se o vídeo é uma pilha de cartas viradas no mesmo lugar (`pile.detect`), troca a segmentação de página pela de pilha: uma
+    cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets. Senão,
+    devolve os eventos como estavam."""
+    quad = pile.detect(events)
+    if quad is None:
+        return events
+    names: dict[int, tuple[str, str]] = {}
+
+    def ident(entry: int) -> tuple[str, str]:  # a mesma carta em outra impressão é a mesma cópia
+        if entry not in names:
+            row = db.card(con, ref.card_ids[entry])
+            names[entry] = ((row["name"] or "").casefold(), (row["version"] or "").casefold()) if row else (str(entry), "")
+        return names[entry]
+
+    labelled = set(pile.labels(records, quad, ident, MIN_INLIERS))
+    pile.recover(settings, info, records, quad, labelled, set_codes, base.get, fps, GRID_SHORT_SIDE, GRID_FEATURES, progress,
+                 workers=min(4, settings.workers))
+    weak_events.clear()
+    return pile.segment(records, fps, ident, quad, MIN_INLIERS, weak_events)
+
+
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
     """O idioma da carta: o das imagens que mais casaram com os frames dela (no fichário, as duas imagens da mesma
     carta no mesmo lugar contam)."""
@@ -689,6 +712,8 @@ def scan_video(
     weak_events: list[dict] = []
     events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
               if grid else _segment(records, fps, key))
+    if settings.pile_mode and grid and still is None:
+        events = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, fps, progress)
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]

@@ -27,6 +27,12 @@ parallel_photo_sets = true
 # `shared_index_budget` descritores (~2,3 KB cada). Resultado medido: a #80, um Reel gravado na tela, foi de 19 para 53 cartas.
 # Com `false` volta ao jeito antigo (um índice por processo).
 shared_scan_index = true
+# Cadastro em vídeo de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"): o scan
+# detecta a pilha pelo lugar das cartas já achadas, abre uma cópia nova a cada troca de carta (antes, a mesma carta que voltava
+# em até 3 s virava uma cópia só: cinco Mountain em sequência saíam como uma) e reconfere os quadros sem carta firme com o
+# índice COMPLETO de cada set, em vários processos (~2 a 3 min a mais). Medido na #88 (deck de Commander): 51 para 72 cartas.
+# Com `false` volta à segmentação de página. Vídeo que não é pilha não muda.
+pile_mode = true
 # shared_index_budget = 4000000
 
 # Lado menor do vídeo com overlay: 1080 → 1080x1920 em retrato; 2160 → 4K.
