@@ -41,6 +41,10 @@ GRID_MIN_INLIERS = 8  # cadastro: um match fraco conta se a carta firmar (MIN_IN
 GRID_CARDS = 9  # cadastro: até quantas cartas por frame (uma página de fichário de 9 bolsos)
 GRID_MIN_RUN = 5  # cadastro: frames para a carta valer (a página parada); de passagem, ao virar a página, não conta
 GRID_GAP_S = 3.0  # cadastro: a carta que some por mais que isso e volta é outra cópia (a página virou)
+RECHECK_BELOW = 60  # a carta que firmou com menos pontos que isso é conferida de novo com o índice completo do set
+RECHECK_RATIO = 1.5  # a outra carta só toma o lugar com pelo menos isso vezes os pontos da escolhida...
+RECHECK_MARGIN = 6  # ...e pelo menos esta diferença de pontos
+RECHECK_MIN = 12  # ...e pontos suficientes para valer sozinha
 GRID_OVERLAP = 0.3  # cadastro: dois matches no mesmo lugar do frame são a mesma carta (reimpressão, outra arte)
 PHOTO_CARDS = 20  # foto: até quantas cartas (as cartas espalhadas na mesa passam das 9 de uma página)
 PHOTO_SET_INLIERS = 15  # foto: o set entra se uma carta dele firmar com folga (sozinho, um set acha parecidas fracas)
@@ -553,6 +557,49 @@ def _weak_video_cards(events: list[dict], known: set[str], card_of, fps: float, 
     return out
 
 
+def _rank_in_set(settings: Settings, set_code: str, crops: list[np.ndarray]) -> list[list[tuple[str, str, int]]]:
+    """Para cada recorte (uma carta já endireitada, em cinza), as cartas do set que mais casam com ele no índice
+    COMPLETO do set (todos os pontos de cada carta): [(card_id, idioma, pontos)], a mais visível primeiro."""
+    cv2.setRNGSeed(0)  # as árvores do FLANN saem iguais a cada vez
+    matcher = Matcher(load_index(settings, [set_code]), nfeatures=GRID_FEATURES)
+    ref = matcher.ref
+    return [[(ref.card_ids[m.card], ref.lang(m.card), m.inliers) for m in matcher.match(gray, candidates=4)] for gray in crops]
+
+
+def _recheck(settings: Settings, con, cards: list[dict], run_dir: Path, progress: Progress) -> int:
+    """Confere de novo as cartas que firmaram com poucos pontos. No vídeo, o índice é leve (poucos pontos por carta), e uma
+    foil com brilho forte perde a arte: o que sobra é a moldura, igual em várias cartas do set (uma Bofur foil saiu como
+    "My Precious", 21 pontos). Com o recorte da carta contra o índice completo do set, a certa aparece com folga (22 contra 8)
+    e as outras cartas (50 de 51 na #88) continuam as mesmas. Troca só quando a outra carta tem bem mais pontos que a
+    escolhida; a escolhida passa a ser alternativa. Devolve quantas trocou."""
+    weak = [c for c in cards if c["inliers"] < RECHECK_BELOW and c.get("crop") and (run_dir / c["crop"]).exists()]
+    if not weak:
+        return 0
+    swapped = 0
+    sets = sorted({c["set"] for c in weak})
+    for k, code in enumerate(sets):
+        progress(0.97 + 0.02 * k / len(sets), f"Conferindo as cartas com pouca certeza ({code})")
+        group = [c for c in weak if c["set"] == code]
+        crops = [cv2.imread(str(run_dir / c["crop"]), cv2.IMREAD_GRAYSCALE) for c in group]
+        for c, ranked in zip(group, _rank_in_set(settings, code, crops)):
+            if not ranked:
+                continue
+            own = max((n for cid, _, n in ranked if cid == c["card_id"]), default=0)
+            cid, lang, n = ranked[0]
+            if cid == c["card_id"] or n < RECHECK_MIN or n < RECHECK_RATIO * own or n - own < RECHECK_MARGIN:
+                continue
+            row = db.card(con, cid)
+            if row is None:
+                continue
+            old = c["card_id"]
+            c.update(card_id=row["id"], number=row["number"], name=row["name"], name_pt=row["name_pt"], version=row["version"],
+                     rarity=row["rarity"], ink=row["ink"], lang=lang if lang != "en" else None, inliers=n,
+                     rechecked={"from": old, "inliers": own})
+            c["alternatives"] = [{"card_id": old, "inliers": own}] + [a for a in c["alternatives"] if a["card_id"] not in (old, cid)][:2]
+            swapped += 1
+    return swapped
+
+
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
     """O idioma da carta: o das imagens que mais casaram com os frames dela (no fichário, as duas imagens da mesma
     carta no mesmo lugar contam)."""
@@ -681,6 +728,7 @@ def scan_video(
                 for c, n in sorted(alternatives.items(), key=lambda kv: -kv[1])[:3]
             ],
         })
+    _recheck(settings, con, cards, run_dir, progress)
     if kind == "abertura":
         assign_foils(cards, pack_size, game)
     else:

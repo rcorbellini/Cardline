@@ -300,6 +300,15 @@ problema jurídico.
 - **Editar a carta:** hoje a edição só marca a foil. Trocar por outra carta ainda é só pela linha de comando
   (`cardline edit ID N --card SET/NÚM`), e o próximo passo é levar isso para o diálogo de edição.
 
+## Reconferência das cartas de pouca certeza (19/10/2026)
+
+- **O problema:** na #88, a foil Bofur saiu como "My Precious" (21 pontos): o índice leve do vídeo tem poucos pontos por carta, o
+  brilho apaga a arte e sobra a moldura de showcase, igual em várias cartas do set.
+- **A saída:** a carta com menos de 60 pontos é conferida de novo com o recorte contra o índice completo do set, e só troca quando a
+  outra tem pelo menos 1,5x os pontos e 6 a mais. Na #88, 50 das 51 cartas foram confirmadas e a errada, corrigida (22 pontos contra 8).
+  Na replay, outra "My Precious" (17 pontos, 52 s) virou Orcrist (42 pontos). Custo: carregar o índice completo dos sets que têm
+  carta fraca, uns segundos.
+
 ## Detecção de foil (19/10/2026)
 
 - **Opcional e só sugere.** Uma chave "Sugerir quais cartas são foil" liga um passo próprio (`foil`) depois da conferência

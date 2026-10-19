@@ -149,3 +149,38 @@ def test_the_shared_index_gives_more_keypoints_per_card_and_every_process(tmp_pa
     # com a memória curta, o orçamento do índice único encolhe, mas nunca abaixo do antigo, e os processos continuam todos
     per_card, workers = scan.plan_workers(settings, sets, available=2 * gb, shared=True)
     assert workers == 8 and per_card == scan.DESC_BUDGET // 2500
+
+
+def test_a_weak_card_is_swapped_for_the_one_that_clearly_wins_in_the_full_set_index(tmp_path, monkeypatch):
+    """Uma foil com brilho forte perde a arte no índice leve e sai como outra carta da mesma moldura: o recorte contra o
+    índice completo do set mostra a certa com folga."""
+    settings = Settings(root=tmp_path)
+    con = db.connect(settings.db_path)
+    with con:
+        con.executemany("INSERT INTO cards(id, set_code, number, sort_number, name, rarity) VALUES (?, 's', ?, ?, ?, 'rare')",
+                        [("a", "1", 1, "My Precious"), ("b", "2", 2, "Bofur"), ("c", "3", 3, "Ori")])
+    (tmp_path / "crops").mkdir()
+    for n in (1, 2, 3, 4):
+        cv2.imwrite(str(tmp_path / "crops" / f"0{n}.jpg"), np.zeros((20, 14), np.uint8))
+
+    def card(n, cid, inliers, **kw):
+        return {"uid": f"0{n}", "card_id": cid, "set": "s", "number": "1", "name": cid, "name_pt": None, "version": None,
+                "rarity": "rare", "ink": None, "lang": None, "inliers": inliers, "crop": f"crops/0{n}.jpg", "alternatives": [], **kw}
+
+    cards = [card(1, "a", 21),  # a Bofur foil, lida como My Precious
+             card(2, "c", 30),  # a certa, e o recheck concorda
+             card(3, "c", 100),  # firme: nem é conferida
+             card(4, "a", 25)]  # a outra tem pontos, mas não com folga
+    seen = []
+
+    def rank(settings, code, crops):
+        seen.append(len(crops))
+        return [[("b", "en", 22), ("a", "en", 8)], [("c", "en", 35), ("b", "en", 5)], [("a", "en", 30), ("c", "en", 20)]]
+
+    monkeypatch.setattr(scan, "_rank_in_set", rank)
+    assert scan._recheck(settings, con, cards, tmp_path, lambda f, m: None) == 1
+    assert seen == [3]  # só as de pouca certeza, de uma vez por set
+    swapped = cards[0]
+    assert (swapped["card_id"], swapped["name"], swapped["inliers"]) == ("b", "Bofur", 22)
+    assert swapped["alternatives"] == [{"card_id": "a", "inliers": 8}] and swapped["rechecked"] == {"from": "a", "inliers": 8}
+    assert [c["card_id"] for c in cards[1:]] == ["c", "c", "a"]
