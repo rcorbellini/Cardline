@@ -487,7 +487,8 @@ ficam com um selo hexagonal com o código do set.
   sincronização por vez: com outra rodando, **Sincronizar** e **Baixar** continuam liberados, e o pedido entra
   na fila (aparece como "Na fila" na aba Pipelines) e começa sozinho quando a anterior termina. **Tirar da fila**
   cancela um pedido que ainda não começou, e a fila continua depois de reiniciar o servidor.
-- **Magic e Pokémon:** a aba lista os sets de booster (com busca), e **Baixar** traz as cartas, os preços, as
+- **Magic e Pokémon:** a aba lista os sets de booster e os baixados (com busca; digitar 2 letras ou mais procura também os outros: promos,
+  Commander, Signature Spellbook...), e **Baixar** traz as cartas, os preços, as
   imagens nas duas línguas e o reconhecimento de um set (1 a 3 minutos). Só os sets baixados aparecem na nova
   pipeline e nos selados; Sincronizar mantém os baixados em dia. Pela linha de comando:
   `uv run cardline sync --game magic --sets fra,blb` ou `--game pokemon --sets sv01`.

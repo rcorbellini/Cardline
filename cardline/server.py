@@ -2634,9 +2634,11 @@ def create_app(settings: Settings) -> FastAPI:
         return {"ok": True}
 
     @app.get("/api/sets")
-    def sets_list(game: str = "lorcana"):
+    def sets_list(game: str = "lorcana", q: str = ""):
         """Sets do jogo com ícone, cartas no catálogo, na coleção e se já são reconhecidos em vídeo. De Magic e Pokémon,
-        os de booster e os já baixados (os outros são centenas: promos, tokens, kits...)."""
+        os de booster e os já baixados (os outros são centenas: promos, tokens, kits...); com `q`, também os que casam com o
+        texto (nome, nome em português ou código), para achar um Signature Spellbook ou um Commander e baixar."""
+        find = q.strip().casefold()
         c = con()
         catalog = {r["set_code"]: r["n"] for r in c.execute("SELECT set_code, COUNT(*) AS n FROM cards GROUP BY set_code")}
         owned = {r["set_code"]: (r["copies"], r["unique_cards"]) for r in c.execute(
@@ -2646,7 +2648,8 @@ def create_app(settings: Settings) -> FastAPI:
         indexed = set(indexed_sets(settings, game))
         out = []
         for r in c.execute("SELECT * FROM sets WHERE game = ? ORDER BY released_at DESC, code", (game,)):
-            if game != "lorcana" and not r["booster"] and not catalog.get(r["code"]):
+            if game != "lorcana" and not r["booster"] and not catalog.get(r["code"]) and not (
+                    find and find in f"{r['name']} {r['name_pt'] or ''} {r['code']}".casefold()):
                 continue
             icon = icon_url(r)
             copies, unique = owned.get(r["code"], (0, 0))

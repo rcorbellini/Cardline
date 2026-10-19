@@ -3135,14 +3135,29 @@ function renderSets() {
       monta o reconhecimento em vídeo (1 a 3 minutos por set).${S.game === 'magic' ? ' Magic só saiu em português até Modern Horizons 3 (2024).' : ''}</p></div>`;
   const groups = lorcana
     ? [['Sets de booster', shown.filter(x => x.booster)], ['Promos e outros', shown.filter(x => !x.booster)]]
-    : [['Baixados', shown.filter(x => x.cards)], ['Sets de booster', shown.filter(x => !x.cards)]];
+    : [['Baixados', shown.filter(x => x.cards)], ['Sets de booster', shown.filter(x => !x.cards && x.booster)],
+       ['Outros sets (promos, Commander, Signature Spellbook...)', shown.filter(x => !x.cards && !x.booster)]];
   const html = groups.filter(([, list]) => list.length).map(([title, list]) =>
     `<h3 class="setsgroup">${title}</h3><div class="setsgrid-inner">${list.map(card).join('')}</div>`).join('');
   const grid = $('#sets-grid'), focused = document.activeElement?.id === 'sets-q', caret = focused ? document.activeElement.selectionStart : 0;
   patch(grid, intro + (html || '<p class="empty">Nenhum set com esse nome.</p>'));
   if (focused) { const el = $('#sets-q'); el.focus(); el.setSelectionRange(caret, caret); }  // a busca não perde o foco
 }
-$('#sets-grid').addEventListener('input', ev => { if (ev.target.id === 'sets-q') { setsQuery = ev.target.value; renderSets(); } });
+// Magic e Pokémon: a lista só traz os sets de booster e os baixados; com 2 letras ou mais, a busca também pede ao servidor os
+// outros (promos, Commander, Signature Spellbook...), para achar e baixar
+let setsFetchTimer = null;
+async function refetchSets() {
+  const game = S.game, q = setsQuery.trim();
+  try {
+    const list = await api(`/api/sets?game=${game}${q.length >= 2 ? `&q=${encodeURIComponent(q)}` : ''}`);
+    if (game === S.game && q === setsQuery.trim()) { S.sets = list; S.setsGame = game; renderSets(); }
+  } catch (e) { console.warn(e); }
+}
+$('#sets-grid').addEventListener('input', ev => {
+  if (ev.target.id !== 'sets-q') return;
+  setsQuery = ev.target.value; renderSets();
+  if (S.game !== 'lorcana') { clearTimeout(setsFetchTimer); setsFetchTimer = setTimeout(refetchSets, 250); }
+});
 async function pollSync() {
   clearTimeout(syncTimer);
   let st;

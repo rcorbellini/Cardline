@@ -272,3 +272,20 @@ def test_existing_database_gets_the_sync_queue(tmp_path):
     old.close()
     row = db.connect(path).execute("SELECT * FROM jobs").fetchone()
     assert row["status"] == "done" and row["params"] is None
+
+
+
+def test_the_search_also_finds_sets_that_are_not_boosters_to_download(settings):
+    """Signature Spellbook, Commander e promos não são set de booster: a lista de Magic só os traz com a busca (`q`)."""
+    con = db.connect(settings.db_path)
+    with con:
+        con.executemany("INSERT INTO sets(code, id, name, released_at, game, booster) VALUES (?, ?, ?, '2020-06-26', 'magic', ?)",
+                        [("mtg-m21", "m21", "Core Set 2021", 1), ("mtg-ss3", "ss3", "Signature Spellbook: Chandra", 0),
+                         ("mtg-ss1", "ss1", "Signature Spellbook: Jace", 0), ("mtg-c21", "c21", "Commander 2021", 0)])
+    with TestClient(create_app(settings)) as client:
+        codes = lambda **params: {x["code"] for x in client.get("/api/sets", params={"game": "magic", **params}).json()}  # noqa: E731
+        assert codes() == {"mtg-m21"}  # sem a busca, só os de booster (e os baixados)
+        assert codes(q="spellbook") == {"mtg-m21", "mtg-ss1", "mtg-ss3"}
+        assert codes(q="ss3") == {"mtg-m21", "mtg-ss3"}  # também pelo código
+        found = next(x for x in client.get("/api/sets", params={"game": "magic", "q": "jace"}).json() if x["code"] == "mtg-ss1")
+        assert found["cards"] == 0 and found["booster"] is False  # a página mostra "Baixar"
