@@ -67,10 +67,14 @@ def test_the_same_card_back_in_the_same_place_is_one_copy_and_back_a_bit_off_is_
     assert len(pile.segment(with_pose(long_pause, 0.0), 10, lambda card: card, PLACE, 12)) == 2
 
 
-def test_the_same_card_in_two_printings_next_to_each_other_is_one_copy():
-    seq = [("a-en", 40)] * 4 + [("a-promo", 30)] * 3
-    events = pile.segment(records(seq), 10, lambda card: card.split("-")[0], PLACE, 12)
+def test_the_same_card_in_two_printings_stuck_together_is_one_copy_but_two_arts_of_one_basic_are_two():
+    same_name = lambda a, b: a.split("-")[0] == b.split("-")[0]  # noqa: E731
+    seq = [("a-en", 40)] * 4 + [("a-promo", 30)] * 3  # o reconhecimento alternou entre duas impressões no mesmo cartão
+    events = pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)
     assert len(events) == 1 and events[0]["card"] == "a-en"  # a de mais pontos representa a cópia
+    # duas Mountain de artes diferentes viradas em sequência (uma pausa de 0,4 s): duas cartas, não uma de 7 s
+    seq = [("mountain-1", 60)] * 8 + [None] * 4 + [("mountain-2", 60)] * 8
+    assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)] == ["mountain-1", "mountain-2"]
 
 
 def test_a_card_found_again_in_the_full_index_needs_enough_points_or_a_neighbour_that_agrees():

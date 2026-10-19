@@ -611,17 +611,18 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
         return events, set_codes, ref, base
     names: dict[int, tuple[str, str]] = {}
 
-    def ident(entry: int) -> tuple[str, str]:  # a mesma carta em outra impressão é a mesma cópia
+    def ident(entry: int) -> tuple[str, str]:  # a mesma carta em outra impressão
         if entry not in names:
             row = db.card(con, ref.card_ids[entry])
             names[entry] = ((row["name"] or "").casefold(), (row["version"] or "").casefold()) if row else (str(entry), "")
         return names[entry]
 
-    labelled = set(pile.labels(records, quad, ident, MIN_INLIERS))
+    art = lambda entry: base[ref.card_ids[entry]]  # noqa: E731  (a impressão; o idioma não separa)
+    labelled = set(pile.labels(records, quad, art, MIN_INLIERS))
     pile.recover(settings, info, records, quad, labelled, set_codes, base.get, fps, GRID_SHORT_SIDE, GRID_FEATURES, progress,
                  workers=min(4, settings.workers))
     if settings.pile_more_sets:
-        labelled = set(pile.labels(records, quad, ident, MIN_INLIERS))
+        labelled = set(pile.labels(records, quad, art, MIN_INLIERS))
         others = [c for c in indexed_sets(settings, game) if c not in set_codes]
         card_set = lambda cid: (db.card(con, cid) or {"set_code": None})["set_code"]  # noqa: E731
         extra, found = pile.discover_sets(settings, info, records, quad, labelled, others, card_set, fps, GRID_SHORT_SIDE, GRID_FEATURES,
@@ -634,7 +635,8 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
                 base.setdefault(cid, i)
             pile.attach_found(records, found, base.get)
     weak_events.clear()
-    return pile.segment(records, fps, ident, quad, MIN_INLIERS, weak_events), set_codes, ref, base
+    same_name = lambda a, b: ident(a) == ident(b)  # noqa: E731
+    return pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name), set_codes, ref, base
 
 
 def _lang_of(frames: list[dict], lang_of_entry) -> str:

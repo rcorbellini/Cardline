@@ -92,21 +92,23 @@ def labels(records: list[dict], quad, key: Callable[[int], object], firm: int) -
 
 
 def segment(records: list[dict], fps: float, key: Callable[[int], object], quad, firm: int,
-            weak: list | None = None) -> list[dict]:
-    """As cópias da pilha, no formato de `scan._segment_grid` (`key`: a identidade da carta; o nome, para a mesma carta em
-    duas impressões vistas em quadros vizinhos contar como uma cópia só). Uma cópia dura enquanto a mesma carta continua em
-    cima; outra carta firmando no lugar abre a seguinte. A cópia de poucos quadros (ruído, ou a carta virando) é descartada, e
-    a mesma carta dos dois lados dela é a mesma cópia se a pausa for curta, e "curta" é relativa ao ritmo do vídeo
-    (`pause_s`): uma pilha virada em 1 s por carta tolera meio segundo sem ver a carta, uma virada em 3 s tolera quase dois.
+            weak: list | None = None, same_name: Callable[[int, int], bool] | None = None) -> list[dict]:
+    """As cópias da pilha, no formato de `scan._segment_grid`. `key` é a arte da carta (a impressão: a mesma arte em outro
+    idioma conta como uma). Uma cópia dura enquanto a mesma arte continua em cima; outra arte firmando no lugar abre a
+    seguinte, mesmo de uma carta de mesmo nome (duas Mountain de artes diferentes viradas em sequência são duas cartas).
+    A cópia de poucos quadros (ruído, ou a carta virando) é descartada, e a mesma arte dos dois lados dela é a mesma cópia se a
+    pausa for curta (`MERGE_GAP_S`) ou se, numa pausa de até `MAX_PAUSE_S`, ela voltou no mesmo lugar (`pose_shift`): a mão
+    cobrindo a carta não a move, e outra cópia virada em cima cai um pouco fora do lugar. Duas impressões da MESMA carta
+    (`same_name`) coladas no tempo e no lugar são uma cópia só: o reconhecimento alternou entre elas no mesmo cartão.
     O `card` de cada cópia é a entrada do índice que mais pontuou nela."""
     runs: list[dict] = []
-    cap = round(MERGE_GAP_S * fps)  # a falha curta (brilho, a mão) fica dentro da cópia; a pausa maior é decidida depois, pelo ritmo
-    for i, (ident, m) in sorted(labels(records, quad, key, 8).items()):
+    cap = round(MERGE_GAP_S * fps)  # a falha curta (brilho, a mão) fica dentro da cópia; a pausa maior é decidida depois
+    for i, (art, m) in sorted(labels(records, quad, key, 8).items()):
         frame = {"i": i, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}
-        if runs and runs[-1]["ident"] == ident and i - runs[-1]["frames"][-1]["i"] <= cap:
+        if runs and runs[-1]["art"] == art and i - runs[-1]["frames"][-1]["i"] <= cap:
             runs[-1]["frames"].append(frame)
         else:
-            runs.append({"ident": ident, "frames": [frame]})
+            runs.append({"art": art, "frames": [frame]})
     min_run = max(2, round(MIN_RUN_S * fps))
     firm_in = lambda run: max(f["matches"][0]["inliers"] for f in run["frames"]) >= firm  # noqa: E731
     best = lambda run: max(run["frames"], key=lambda f: f["matches"][0]["inliers"])["matches"][0]["card"]  # noqa: E731
@@ -115,13 +117,19 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     runs = [run for run in runs if len(run["frames"]) >= min_run and firm_in(run)]
     short = round(MERGE_GAP_S * fps)
     long_ = round(MAX_PAUSE_S * fps)
+    tight = max(1, round(0.1 * fps))
     merged: list[dict] = []
     for run in runs:
         last = merged[-1] if merged else None
-        gap = run["frames"][0]["i"] - last["frames"][-1]["i"] if last else 0
-        same = bool(last) and last["ident"] == run["ident"] and (
-            gap <= short or (gap <= long_ and pose_shift(last["frames"][-3:], run["frames"][:3]) <= POSE_SAME))
-        if same:
+        ok = False
+        if last:
+            gap = run["frames"][0]["i"] - last["frames"][-1]["i"]
+            shift = pose_shift(last["frames"][-3:], run["frames"][:3])
+            if last["art"] == run["art"]:
+                ok = gap <= short or (gap <= long_ and shift <= POSE_SAME)
+            elif same_name is not None and gap <= tight and shift <= POSE_SAME:
+                ok = same_name(best(last), best(run))
+        if ok:
             last["frames"] += run["frames"]
         else:
             merged.append(run)
