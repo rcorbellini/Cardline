@@ -791,3 +791,30 @@ mesmo em todos os gráficos:
   Pokémon azul e amarelo).
 - **Nome:** "Vidro líquido" é o nome que o site já usa (veja o começo deste documento); o dono pediu para ver um nome
   melhor, então fica uma sugestão aberta: "Vidro" ou "Efeito vidro".
+
+### Leque das cópias: a foto de cada cópia e o carrossel no detalhe da carta (19/10/2026, projeto, ainda não feito)
+- **O pedido do dono:** (1) na linha de cada cópia, no detalhe da carta e na negociação, a foto da própria cópia (o recorte do
+  scan) para ver o estado dela; (2) no alto do detalhe, a imagem oficial na frente e as cópias em leque atrás, com setas
+  laterais que trazem a próxima cópia para a frente, como um carrossel.
+- **Pesquisa (Apple HIG, lida em 19/10/2026 pelo JSON da documentação, porque a página renderiza com JavaScript):**
+  - *Page controls* (`developer.apple.com/design/human-interface-guidelines/page-controls`): "Use page controls to represent
+    movement between an ordered list of pages"; "More than about 10 dots are hard to count at a glance"; "Center a page control
+    at the bottom of the view"; toque é interação discreta e arrastar é contínua; "Avoid animating page transitions during
+    scrubbing". Com mais de ~10 cópias, o contador "3 de 12" no lugar dos pontos.
+  - *Scroll views* (`.../scroll-views`): "Consider supporting page-by-page scrolling if it makes sense for your content";
+    "Consider showing a page control when a scroll view is in page-by-page mode"; "displaying partial content at the edge of a
+    view indicates that there's more content in that direction". O leque já faz isso: a borda das cartas de trás mostra que há mais.
+  - *Zoom:* "If you support zoom, set appropriate maximum and minimum scale values" e o toque duplo amplia e reduz (Fotos, em
+    `UIScrollView`/"Zooming by Tapping"). A foto da cópia abre ampliada ao tocar, com limites de ampliação.
+- **Decisões:**
+  - A imagem oficial é a primeira do leque e as cópias com foto vêm depois, na ordem em que entraram. Cópia sem foto (posta
+    à mão) não entra no leque; sem nenhuma cópia com foto, nada muda no detalhe.
+  - As setas são botões de verdade (`aria-label` "Cópia anterior" e "Próxima cópia") e também respondem às setas do teclado
+    e ao arrastar (sem animar durante o arrasto). A legenda embaixo diz de onde veio: "Imagem oficial" ou "Sua cópia · pipeline
+    #89, aos 24 s" (num cadastro de foto, sem os segundos). Quem muda o "prefers-reduced-motion" não vê a transição.
+  - Tocar numa linha da lista de cópias traz aquela cópia para a frente do leque, e tocar na carta da frente abre a foto grande.
+  - Na negociação o leque mostra só as cópias oferecidas, em modo só leitura; quem vê é quem participa da negociação.
+  - Privacidade: o recorte é do que já é mostrado nas pipelines (`SHOWN_FILES`); a página de outra pessoa mostra o recorte só
+    das cópias que ela deixou à vista.
+- **Dados:** cada cópia guarda de que carta do scan veio (`scan_uid`); falta guardar o caminho do recorte na própria cópia
+  (coluna `crop` em `collection`, com migração e preenchimento das cópias que já existem).
