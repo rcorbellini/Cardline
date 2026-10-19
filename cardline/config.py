@@ -24,6 +24,7 @@ class Settings:
     matcher_engine: str = "flann"  # busca das cartas na detecção dos sets: "flann" (lotes) ou "hnsw" (índice único, `cardline hnsw`)
     shared_index_budget: int = 4_000_000  # descritores do índice único do scan (~2,3 KB cada: 4 milhões ≈ 9 GB); o antigo era 1,2 milhão por processo
     shared_scan_index: bool = False  # o scan do vídeo tem UM índice (no processo principal) e os processos só fazem o SIFT
+    track_cards: bool = False  # cadastro em vídeo: cada carta física é um rastro pela posição dela na mesa (duas cópias iguais lado a lado, a câmera passeando)
     pile_more_sets: bool = False  # no modo pilha, os quadros ainda sem carta também são conferidos nos outros sets indexados (acha carta de um set que a detecção não viu)
     pile_mode: bool = False  # cadastro em vídeo de uma pilha de cartas viradas no mesmo lugar: segmenta por troca de carta e reconfere os quadros sem carta com o índice completo
     hnsw_ef: int = 64  # precisão da busca HNSW: maior acha mais (e demora mais); 64 = ~0,4 s por frame em Magic

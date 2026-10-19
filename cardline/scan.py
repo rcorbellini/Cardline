@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import ann, db, games, photo as photos, pile
+from . import ann, db, games, photo as photos, pile, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -600,6 +600,21 @@ def _recheck(settings: Settings, con, cards: list[dict], run_dir: Path, progress
     return swapped
 
 
+def _track_events(con, records: list[dict], fps: float, ref, weak_events: list) -> list[dict]:
+    """Os rastros das cartas de um cadastro em vídeo (`track.segment`): a identidade é a arte (o grupo do índice) e a posição
+    na mesa; a mesma carta em outra impressão, no mesmo lugar, é o mesmo rastro."""
+    names: dict[int, tuple[str, str]] = {}
+
+    def ident(entry: int) -> tuple[str, str]:
+        if entry not in names:
+            row = db.card(con, ref.card_ids[entry])
+            names[entry] = ((row["name"] or "").casefold(), (row["version"] or "").casefold()) if row else (str(entry), "")
+        return names[entry]
+
+    return track.segment(records, fps, lambda entry: int(ref.groups[entry]), MIN_INLIERS, GRID_MIN_RUN, weak_events,
+                         lambda a, b: ident(a) == ident(b))
+
+
 def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
                  ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress) -> tuple[list[dict], list[str], object, dict]:
     """Se o vídeo é uma pilha de cartas viradas no mesmo lugar (`pile.detect`), troca a segmentação de página pela de pilha: uma
@@ -689,6 +704,7 @@ def scan_video(
 
     fps = settings.analysis_fps
     expected = int(info.duration * fps) + 1
+    pans: dict[int, tuple[float, float]] = {}  # o quanto a imagem andou a cada frame (cadastro em vídeo, com `track_cards`)
     records: list[dict] = []
     pending: deque = deque()
     # spawn, não fork: o processo principal já usou o pool de threads do OpenCV (detecção de set),
@@ -709,15 +725,17 @@ def scan_video(
         cv2.setNumThreads(1)  # a concorrência é das nossas threads de busca, não de dentro do OpenCV
         try:
             matcher = Matcher(load_index(settings, set_codes, per_card, full=full), nfeatures=GRID_FEATURES if grid else FRAME_FEATURES)
+            frames = read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)
             records = shared_records(
-                read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps), matcher, grid, settings.workers,
+                track.with_pans(frames, pans) if settings.track_cards and grid else frames, matcher, grid, settings.workers,
                 lambda n: progress(0.1 + 0.9 * n / expected, f"Analisando frames ({n}/{expected})"))
         finally:
             cv2.setNumThreads(threads)
         del matcher
     else:
         with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid, GRID_CARDS, full)) as ex:
-            for job in enumerate(read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)):
+            frames = read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)
+            for job in enumerate(track.with_pans(frames, pans) if settings.track_cards and grid else frames):
                 pending.append(ex.submit(_analyze, job))
                 while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória
                     records.append(pending.popleft().result())
@@ -729,8 +747,13 @@ def scan_video(
     con = db.connect(settings.db_path)
     key = lambda entry: base[ref.card_ids[entry]]  # noqa: E731
     weak_events: list[dict] = []
-    events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
-              if grid else _segment(records, fps, key))
+    if pans:  # a câmera passeando: cada carta física é um rastro pela posição dela na mesa (`track.py`)
+        for rec in records:
+            rec["pan"] = pans.get(rec["i"], (0.0, 0.0))
+        events = _track_events(con, records, fps, ref, weak_events)
+    else:
+        events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
+                  if grid else _segment(records, fps, key))
     if settings.pile_mode and grid and still is None:
         events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
                                                     progress)
