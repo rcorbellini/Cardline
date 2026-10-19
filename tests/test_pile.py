@@ -46,13 +46,25 @@ def test_the_same_card_seen_again_after_a_long_pause_is_another_copy():
     assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12)) == 2
 
 
-def test_the_pause_that_still_counts_as_the_same_copy_follows_the_pace_of_the_video():
-    # um vídeo lento (uma carta a cada ~3 s): a mão cobre a carta por 1,2 s e a cópia continua a mesma
-    slow = [("a", 40)] * 5 + [None] * 25 + [("b", 40)] * 5 + [None] * 12 + [("b", 40)] * 5 + [None] * 20 + [("c", 40)] * 5
-    assert [e["card"] for e in pile.segment(records(slow), 10, lambda card: card, PLACE, 12)] == ["a", "b", "c"]
-    # um rápido (uma carta a cada ~1 s): uma pausa de 1,5 s já é outra cópia
-    fast = [("a", 40)] * 5 + [None] * 5 + [("b", 40)] * 5 + [None] * 15 + [("b", 40)] * 5 + [None] * 5 + [("c", 40)] * 5
-    assert [e["card"] for e in pile.segment(records(fast), 10, lambda card: card, PLACE, 12)] == ["a", "b", "b", "c"]
+def moved(quad, dx):
+    return [[x + dx, y] for x, y in quad]
+
+
+def test_the_same_card_back_in_the_same_place_is_one_copy_and_back_a_bit_off_is_another():
+    def with_pose(seq, dx_second):
+        recs = records(seq)
+        for rec in recs[len(seq) - 5:]:  # os 5 últimos quadros: a segunda aparição
+            for m in rec["grid"]:
+                m["quad"] = moved(PLACE, dx_second)
+        return recs
+
+    seq = [("a", 40)] * 5 + [None] * 10 + [("a", 40)] * 5  # 1 s sem ver a carta
+    same_place = pile.segment(with_pose(seq, 0.004), 10, lambda card: card, PLACE, 12)  # 0,7% da largura
+    assert len(same_place) == 1  # a mão cobriu a carta, que não se mexeu
+    new_copy = pile.segment(with_pose(seq, 0.03), 10, lambda card: card, PLACE, 12)  # 5% da largura
+    assert len(new_copy) == 2  # outra cópia, virada em cima
+    long_pause = [("a", 40)] * 5 + [None] * 30 + [("a", 40)] * 5  # 3 s: mesmo lugar, mas passou demais
+    assert len(pile.segment(with_pose(long_pause, 0.0), 10, lambda card: card, PLACE, 12)) == 2
 
 
 def test_the_same_card_in_two_printings_next_to_each_other_is_one_copy():
