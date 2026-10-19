@@ -981,6 +981,12 @@ a.netbadge:hover { background: var(--panel-2); }
 .tipcard .tipicon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .tipcard .tipicon svg .dot { fill: currentColor; }
 .tipcard .tiptitle { display: block; font-size: 16px; }
+/* o aviso da lista: o mesmo card de informação, com o véu da cor de aviso (como o .viewbanner) e sem o ✕ */
+.tipcard.alert { grid-template-columns: auto 1fr; background: var(--glass), color-mix(in srgb, var(--busy) 14%, transparent), var(--panel); }
+.tipcard.alert .tipicon { color: var(--busy); }
+.tipcard.alert p b { color: var(--text); }
+.tipcard.alert p a { font-weight: 600; }
+.tipcard.alert .alertlist { display: block; }
 .tipcard p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; color: var(--muted); }  /* o texto informativo: o mesmo em todos os cards */
 @media (prefers-reduced-motion: reduce) { .tipcard { transition: none; } }
 .tipclose { position: relative; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 22px; cursor: pointer; }
@@ -1396,7 +1402,6 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .tileint.locked { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; cursor: default; }
 .locknote { font-size: 13px; color: var(--muted); }
 .locknote .linkbtn { font-size: 13px; }
-.listwarn { margin: 4px 0 8px; padding: 10px 14px 10px 30px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; }
 .listbar { gap: 8px 16px; }
 .toolbar.listbar .linkbtn { margin-left: 0; }
 .stepper { display: inline-flex; align-items: center; gap: 8px; }
@@ -1464,14 +1469,16 @@ dialog.dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
 .lpill { font-size: 11px; font-weight: 750; border-radius: 999px; padding: 3px 8px; background: rgb(0 0 0 / .72); color: rgb(255 255 255 / .85); }
 .lpill.have { background: var(--on); color: #fff; }
 .lpill.busy { display: inline-flex; align-items: center; gap: 4px; background: var(--busy); color: #fff; }
-.lpill.busy .lockico { width: 11px; height: 11px; vertical-align: 0; }
+.lpill.busy .lockico { width: 11px; height: 11px; vertical-align: 0; flex: none; }
+.lpill.busy { max-width: 100%; min-width: 0; }
+.lpill.busy .busyname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }  /* o nome de uma lista longa não invade a coluna do lado */
+.listcards td.chave .lpill.busy { max-width: 130px; vertical-align: middle; }
 /* "tem, mas a cópia está noutra lista": colorida (você tem) e com contorno tracejado laranja, sem apagar como a que falta */
 .tile.busy { outline: 2px dashed var(--busy); outline-offset: -2px; border-radius: 12px; }
-.listcards tr.busy .cmain { box-shadow: inset 3px 0 0 var(--busy); }
+.tile.busy .art img { filter: grayscale(1); opacity: .8; }  /* sem cor, como a que falta, mas menos apagada e com a borda: você a tem */
+.listcards tr.busy .cthumb img { filter: grayscale(1); opacity: .8; outline: 2px dashed var(--busy); outline-offset: 1px; border-radius: 4px; }  /* o mesmo da grade */
 .busytxt { color: var(--busy); font-weight: 650; white-space: nowrap; }
 .busytxt .lockico { width: 12px; height: 12px; margin-right: 3px; }
-.warnbox.busynote { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; border: 1px solid color-mix(in srgb, var(--busy) 55%, transparent); background: color-mix(in srgb, var(--busy) 12%, transparent); }
-.warnbox.busynote .lockico { margin-top: 3px; color: var(--busy); }
 p.center { text-align: center; margin: -32px 0 40px; }
 .formdel { margin: 0; text-align: center; }  /* "Excluir a lista", embaixo do rodapé do formulário: só o espaço da grade, sem a margem negativa do p.center */
 /* a visão geral das listas: arrastar pelo ⠿ muda a ordem (que vale para a reserva das exclusivas) */

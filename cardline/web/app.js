@@ -216,6 +216,7 @@ const setRow = (k, v, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><span cl
 const setNote = text => `<p class="kvnote">${text}</p>`;
 // o "i" ao lado de um rótulo ou título: abre um popover curto, com a seta no botão (docs/design.md, "O botão de informação")
 const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle class="dot" cx="12" cy="7.6" r=".6"/></svg>';
+const ALERT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2 3.4 19h17.2z"/><path d="M12 10v4.4"/><circle class="dot" cx="12" cy="16.9" r=".9"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
 // o card de explicação de uma tela (docs/design.md, "Card de explicação"): o ícone "i", um título, uma ou mais linhas de
 // texto (todas do mesmo tamanho e cor) e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
@@ -4502,13 +4503,22 @@ function listSub(total, left, busy, l, done, empty = 'vazio') {
   const miss = left - busy;
   return [busy ? `${busy} ${busyWhereOf(l)}` : '', miss > 0 ? (miss === 1 ? 'falta 1 carta' : `faltam ${miss} cartas`) : ''].filter(Boolean).join(' · ');
 }
-// o aviso do topo: quando duas listas exclusivas pedem a mesma carta, a de cima na ordem fica com a cópia
-function busyNote(l) {
-  const n = l.busy + (l.has_side ? l.side.busy : 0);
-  if (!n) return '';
-  const names = (l.busy_in || []).map(b => `“${esc(b.name)}”`).join(', ');
-  return `<p class="warnbox busynote">${LOCK}<span><b>${n === 1 ? '1 carta está' : `${n} cartas estão`} com outra lista.</b> Você tem ${n === 1 ? 'a cópia' : 'as cópias'}, mas ${n === 1 ? 'ela é' : 'elas são'} de ${names}:
-    entre duas listas exclusivas, a de cima na ordem fica com a cópia.${RO() ? '' : ` <a href="#/colecao/listas?jogo=${S.game}">Mudar a ordem das listas</a>`}</span></p>`;
+// os avisos da lista, no padrão dos cards de informação (ícone, título em negrito, texto), na cor de aviso e sem o ✕ (são o
+// estado de agora, não uma dica que se dispensa). docs/design.md, "Avisos da lista"
+const listAlert = (title, ...lines) => `<aside class="tipcard alert" role="note"><span class="tipicon">${ALERT}</span>
+  <div><b class="tiptitle">${title}</b>${lines.filter(Boolean).map(x => `<p>${x}</p>`).join('')}</div></aside>`;
+function listAlerts(l) {
+  const out = [], n = l.busy + (l.has_side ? l.side.busy : 0);
+  if (n) {  // quando duas listas exclusivas pedem a mesma carta, a de cima na ordem fica com a cópia
+    const names = (l.busy_in || []).map(b => `“${esc(b.name)}”`).join(', ');
+    out.push(listAlert(`${n === 1 ? '1 carta está' : `${n} cartas estão`} com outra lista`,
+      `Você tem ${n === 1 ? 'a cópia' : 'as cópias'}, mas ${n === 1 ? 'ela é' : 'elas são'} de ${names}. Entre duas listas <b>exclusivas</b>, a de cima na ordem fica com a cópia.`,
+      RO() ? '' : `<a href="#/colecao/listas?jogo=${S.game}">Mudar a ordem das listas</a>`));
+  }
+  const w = l.warnings || [];  // a regra do deck ("O deck tem 9 cartas: o mínimo é 60."): o começo vira o título
+  if (w.length === 1 && w[0].includes(': ')) { const [head, ...rest] = w[0].split(': '); out.push(listAlert(esc(head), esc(rest.join(': ')))); }
+  else if (w.length) out.push(listAlert(w.length === 1 ? esc(w[0]) : `${w.length} avisos do deck`, w.length === 1 ? '' : `<span class="alertlist">${w.map(esc).join('<br>')}</span>`));
+  return out.length > 1 ? `<div class="tipgroup">${out.join('')}</div>` : out.join('');
 }
 function renderList() {
   const box = $('#col-listas'), l = S.lists.lists.find(x => x.id === S.listId);
@@ -4535,13 +4545,12 @@ function renderList() {
   patch($('#list-head'), `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a>
     <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
     <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar o texto</button>' : ''}</p>
+    ${listAlerts(l)}
     <div class="stats">${l.has_side
       ? `${statCard('Deck', `${l.have} de ${l.total}`, listSub(l.total, left, l.busy, l, 'completo'))}
       ${statCard('Side', `${l.side.have} de ${l.side.total}`, listSub(l.side.total, sideLeft, l.side.busy, l, 'completo'))}`
       : statCard('Tenho', `${l.have} de ${l.total}`, listSub(l.total, left, l.busy, l, 'completa', 'lista vazia'))}
       ${statCard('Para completar', money(l.missing_usd), 'pelo preço de hoje')}</div>
-    ${busyNote(l)}
-    ${l.warnings.length ? `<ul class="listwarn">${l.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${RO() ? (S.me?.user ? `<div class="listcta"><button type="button" class="btn ghost" data-list-dup title="Cria uma lista sua com as mesmas cartas">Copiar para as minhas listas</button></div>` : '')
       : `<div class="listcta"><a class="btn" href="${listUrl(l, true)}">+ Adicionar ${addLabel(l)}</a>
       <button type="button" class="btn ghost" data-list-edit>Editar a lista</button></div>`}
@@ -4613,7 +4622,7 @@ function listState(l, x) {
   const pill = inl && many ? `${x.have}/${x.qty}` : inl && !x.have && x.own && !busy ? 'em outra lista' : '';
   return { inl, ok, busy: !ok && busy > 0, mark: LV.add && inl, pills: [pill, busy ? busyPill(x.busy_in, busy) : ''].filter(Boolean) };
 }
-const busyPill = (ids, n) => `${LOCK}${busyWhere(ids, n)}`;  // a pílula "🔒 em Moxfield"
+const busyPill = (ids, n) => `${LOCK}<span class="busyname">${esc(busyWhere(ids, n))}</span>`;  // a pílula "🔒 em Moxfield"
 const pillHtml = (p, ok) => `<span class="lpill${p.includes('lockico') ? ' busy' : ok ? ' have' : ''}">${p}</span>`;
 const listWhat = st => st.ok ? 'você tem' : st.busy ? 'você tem, mas a cópia está em outra lista' : 'falta';
 function browseTile(l, x, c) {
@@ -4654,7 +4663,7 @@ function listGroups(l, g) {  // os cartões da lista em grupos; com a lista só 
   return [...map.values()].sort((a, b) => a.order - b.order).map(gr => ({ ...gr, n: whole ? gr.n : null, usd: whole ? gr.usd : null }));
 }
 function browseTable(l, g, fixed = false) {  // fixed: as colunas na mesma largura em todos os blocos de grupo
-  const cols = fixed ? `<colgroup>${['64px', '', '110px', '130px', '130px', '90px', '110px'].map(w => `<col${w ? ` style="width:${w}"` : ''}>`).join('')}</colgroup>` : '';
+  const cols = fixed ? `<colgroup>${['64px', '', '110px', '110px', '100px', '180px', '110px'].map(w => `<col${w ? ` style="width:${w}"` : ''}>`).join('')}</colgroup>` : '';
   return `<div class="tablewrap"><table class="list cardlist listcards${fixed ? ' fixedcols' : ''}">${cols}<thead><tr>${LV.add ? '<th><span class="sr">Na lista</span></th>' : ''}<th colspan="2">Carta</th><th>Set/Nº</th><th>Raridade</th>
     <th>${esc(G(l.game).color_label)}</th><th class="r"><span class="sr">Tenho</span></th><th class="r">Preço</th></tr></thead><tbody>${g.items.map(x => {
     const c = g.cards[x.card], st = listState(l, x), r = rar(c.rarity, l.game), code = `${esc(shortCode(c.set))}/${esc(c.number)}`;

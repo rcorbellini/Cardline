@@ -296,8 +296,12 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   - **Falta:** o dono não tem. Apagada e sem cor, como antes (`.tile.missing`).
   - **A barra** (`listBar`, `.bar.stack`) tem três trechos: o que tem (azul), o que está em outra lista (**laranja listrado**,
     `--busy`) e o que falta (vazio). O texto diz o mesmo e **só chama de "falta" o que o dono não tem**: "3 de 9 · 🔒 4 em
-    Moxfield · faltam 2" (visão geral e cartão "Tenho"/"Deck"). Na página da lista, um aviso (`.warnbox.busynote`) explica a regra
-    ("entre duas listas exclusivas, a de cima na ordem fica com a cópia") e leva para mudar a ordem.
+    Moxfield · faltam 2" (visão geral e cartão "Tenho"/"Deck"). Na página da lista, os avisos ficam **no topo** (abaixo do título, antes dos cartões de número), no padrão dos cards de informação
+    (`.tipcard.alert`: ícone de aviso, título em negrito e o texto, com o véu da cor de aviso como o `.viewbanner`, e **sem ✕**,
+    porque é o estado de agora e não uma dica que se dispensa). O de cartas em outra lista diz "4 cartas estão com outra lista",
+    explica que, entre listas **exclusivas** (em negrito, a palavra do formulário "Cópias") a de cima na ordem fica com a cópia, e
+    leva para mudar a ordem. A regra do deck ("O deck tem 9 cartas: o mínimo é 60.") foi para o mesmo formato (o começo vira o
+    título); vários avisos ficam num `.tipgroup`.
   - **Fontes** (pesquisa antes de desenhar, como o projeto pede): a HIG de cor e acessibilidade diz para **não usar só a cor**
     para diferenciar objetos ou estados: dar a mesma informação por texto ou forma, e testar em escala de cinza
     (<https://developer.apple.com/help/app-store-connect/manage-app-accessibility/differentiate-without-color-alone-evaluation-criteria>);
