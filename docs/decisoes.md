@@ -309,10 +309,20 @@ problema jurídico.
   (3) cartas de sets que o scan não olhava (a detecção olha ~20 candidatos entre ~120 sets) e de um set que nem estava
   sincronizado (The Hobbit Eternal, `hoc`).
 - **O modo pilha** (`pile_mode`, `cardline/pile.py`): detecta a pilha quando quase todas as cartas achadas ficam no mesmo lugar do
-  quadro; abre uma cópia a cada troca de carta (a mesma carta volta a ser a mesma cópia só se a pausa for ≤ 0,3 s); reconfere os
-  quadros sem carta com o índice COMPLETO de cada set (recorte endireitado, em até 4 processos); e, com `pile_more_sets`, procura
-  nos outros sets indexados e acrescenta ao scan os que casam com folga (≥ 25 pontos). Vídeo que não é pilha (fichário, foto,
-  abertura) não muda.
+  quadro; reconfere os quadros sem carta com o índice COMPLETO de cada set (recorte endireitado, em até 4 processos); e, com
+  `pile_more_sets`, procura nos outros sets indexados e acrescenta ao scan os que casam com folga (≥ 25 pontos). Vídeo que não é
+  pilha (fichário, foto, abertura) não muda.
+- **O que define uma cópia** (medido na #65 com o vídeo ao lado): a cópia só se parte quando a ILUSTRAÇÃO muda. Duas Mountain de
+  artes diferentes viradas em sequência são duas cartas; a mesma ilustração de volta em até 1,5 s é a mesma cópia (a mão cobriu a
+  carta, ou o reconhecimento alternou entre duas impressões, como um Hill Giant da 7ª e da 8ª edição). "Mesma ilustração" é o mesmo
+  grupo de arte do índice ou, sendo a mesma carta, recortes que casam entre si na região da ilustração. A posição da carta NÃO
+  distingue: a mesma cópia coberta pela mão desloca 9 a 15% da largura, e uma troca real 10 a 27%. O nome também não serve de
+  identidade (os terrenos básicos têm várias artes com o mesmo nome). **Limite conhecido:** duas cópias de mesma arte viradas uma
+  sobre a outra (as Plains B e C da #65, que só diferem por um risco) saem como uma, como no segmentador de página; o contrário
+  (partir uma carta em duas) a página avisa com "repete a #n" e tem o Sanitizar.
+- **Resultado nas pipelines de teste:** #88 51 → 86; #82 18 → 25 (com o Signature Spellbook, `ss1`); #66 (Pokémon) 11 → 11; #65 52 → 49
+  (a produção partia o mesmo Forest em dois e juntava as Mountain, o que o vídeo desmente); #57 (fichário) 32 → 32; #64 11 → 10 (uma
+  Trained Armodon vista em dois pedaços).
 - **Medido na #88:** 51 → 85 cartas (o set `hoc` baixado, 7 sets acrescentados pelo scan). Custo: ~14 min no total em modo isolado
   (a produção tem toda a CPU). Para voltar: `pile_mode = false` / `pile_more_sets = false` no `cardline.toml`.
 - **A busca leve em todos os sets não serve:** o índice HNSW sobre o recorte endireitado não achou nem cartas que o scan já tinha
