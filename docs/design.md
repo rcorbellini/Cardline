@@ -836,3 +836,9 @@ mesmo em todos os gráficos:
   teclado, arrastar (só ao soltar), pontos (até 10) ou o contador "3 de 12", a miniatura em cada cópia da lista (liga a que está na
   frente) e `photoZoom` (um `<dialog>` à parte, na frente do detalhe: toque duplo amplia até o dobro). Na negociação, cada item com
   foto ganha a miniatura (`.tradephoto`), que abre ampliada.
+- **Da cópia para a pipeline (19/10/2026):** o "Abertura #N" / "Cadastro #N" da cópia abre a pipeline com `?t=SEGUNDOS` (só vídeo):
+  o player do "Original enviado" vai ao instante da carta, meio segundo antes, e a tela rola até ele (`runSeek`, `seekOriginal`;
+  espera o `loadedmetadata`, porque o navegador ignora `currentTime` antes dele). Foto não leva o `t`.
+- **Outro idioma:** a coleção separa a carta por idioma (cada um com o seu nome e a sua imagem); quando há cópias do mesmo
+  acabamento em outro idioma, o detalhe ganha a linha "Em outro idioma" (em "Preço de hoje", embaixo de "Na coleção") com um botão
+  "Português · 1 ×" que abre aquela entrada. Sem isso, o detalhe mostrava uma cópia e a estatística, duas.

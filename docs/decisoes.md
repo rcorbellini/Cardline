@@ -356,6 +356,19 @@ problema jurídico.
   Na replay, outra "My Precious" (17 pontos, 52 s) virou Orcrist (42 pontos). Custo: carregar o índice completo dos sets que têm
   carta fraca, uns segundos.
 
+## Idioma da carta de Magic pelo título (19/10/2026)
+
+- **O problema:** na #91 (31 cartas, idioma conferido a olho) o voto do reconhecimento acertou 22: 8 cartas em inglês saíram como
+  português (e uma em português como inglesa). A imagem oficial em inglês e a em português têm a mesma arte e quase empatam. Efeito
+  para quem usa: a mesma carta aparece separada por idioma na coleção ("Cripta" com 1 cópia no detalhe, 2 no total).
+- **A saída (`titlelang.py`):** a faixa do título do recorte é comparada com a da imagem em inglês e com a em português (correlação
+  normalizada). Só vale para Magic, quando a carta tem as duas imagens e se vê 70% ou mais do título; português só se passar a inglês por
+  0,05 ou mais. Nos demais casos fica o voto. Na #91: 28 certas de 31 (a que falta, uma carta em português de uma impressão sem imagem
+  em português). Os limiares saíram de uma pipeline só: se aparecer erro, meça de novo antes de mexer.
+- **Não resolvido:** a impressão exata (na #91, uma Tormod's Crypt do DMR sai como M15, e a Cryptic Serpent do CMM como AKH): só o
+  rodapé (set e número) distingue, e é a ideia do OCR do rodapé, ainda não feita.
+- **O detalhe da carta** avisa "Em outro idioma" quando há cópias da mesma carta em outro idioma, com o botão para abrir.
+
 ## Detecção de foil (19/10/2026)
 
 - **Opcional e só sugere.** Uma chave "Sugerir quais cartas são foil" liga um passo próprio (`foil`) depois da conferência

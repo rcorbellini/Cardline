@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import ann, db, games, photo as photos, pile, track
+from . import ann, db, games, photo as photos, pile, titlelang, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -787,11 +787,11 @@ def scan_video(
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
-        lang = _lang_of(frames, ref.lang)
         best = max(frames, key=lambda r: r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
+        row = db.card(con, ref.card_ids[ev["card"]])
+        lang = titlelang.refine(settings, game, row["set_code"], row["id"], best["crop"], _lang_of(frames, ref.lang))
         crop_rel = f"crops/{n + 1:02d}.jpg"
         (run_dir / crop_rel).write_bytes(best["crop"].tobytes())
-        row = db.card(con, ref.card_ids[ev["card"]])
         alternatives = {}
         for rec in frames:
             for m in rec["matches"][1:]:

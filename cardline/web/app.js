@@ -705,10 +705,13 @@ function openCard(e) {
   openEntry = e;
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
   const shots = fanShots(e);  // as cópias com foto (o recorte do scan)
+  // a coleção separa a carta por idioma (cada uma tem o seu nome e a sua imagem): as outras avisam que há mais cópias
+  const others = entries.filter(o => o !== e && o.card === e.card && o.foil === e.foil);
   const copies = e.copies.map(x => {
     const run = S.runsAll.find(r => r.id === x.run);
     const cadastro = run?.kind === 'cadastro';
-    const link = `<a href="#/pipelines/${x.run}" onclick="document.getElementById('dlg').close()">${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}</a>`;
+    const at = x.t != null && !run?.photo ? `?t=${x.t}` : '';  // o vídeo abre no instante da carta
+    const link = `<a href="#/pipelines/${x.run}${at}" onclick="document.getElementById('dlg').close()" title="Ver a carta no vídeo original">${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}</a>`;
     const where = x.run
       ? `${link} · ${dt(run?.recorded_at || run?.created_at)} · ${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${run?.photo ? '' : ` (${nf.format(x.t)}s)`}`
       : x.received ? `Recebida ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}`
@@ -740,6 +743,7 @@ function openCard(e) {
           ${kv('Normal', money(c.usd), !e.foil)}
           ${kv(esc(fl), money(c.usd_foil), e.foil)}
           ${e.qty ? kv('Na coleção', `${e.qty} × · ${money(e.value)}`) : ''}
+          ${others.length ? kv('Em outro idioma', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${o.lang === 'pt' ? 'Português' : 'Inglês'} · ${o.qty} ×</button>`).join(' · ')) : ''}
         </dl>
         ${own || !e.qty ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
         ${listsSection(e)}
@@ -766,8 +770,9 @@ function openCard(e) {
   $('#dlgbody').onclick = async ev => {
     const th = ev.target.closest('.copythumb');  // a miniatura da cópia traz a foto dela para a frente do leque
     if (th && fanGo) { fanGo(+th.dataset.fanGo); $('#dlgbody .artfan').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); return; }
-    const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty]');
+    const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty], [data-other-entry]');
     if (!b) return;
+    if (b.dataset.otherEntry) { openCard(entries[+b.dataset.otherEntry]); return; }
     const fail = err => { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; };
     if (b.dataset.copyFree || b.dataset.copyLock) {  // liberar para troca a cópia que completa uma lista, ou reservar de novo
       try { await api(`/api/collection/${b.dataset.copyFree || b.dataset.copyLock}/tradable`, json({ tradable: !!b.dataset.copyFree }, 'PUT')); await reopenCard(e); }
@@ -1727,6 +1732,17 @@ function renderOriginal(r) {
         onerror="this.replaceWith(Object.assign(document.createElement('p'),{className:'muted small',textContent:'Este navegador não mostra este formato de foto: abra ou baixe o original.'}))"></a>`
       : `<video class="player origvideo" controls preload="metadata" playsinline src="${esc(r.original)}#t=0.1"></video>`}
     <p class="muted small">${name} · <a href="${esc(r.original)}" download="${name}">Baixar o original</a></p></section>`);
+  if (runSeek && runSeek.run === r.id) seekOriginal(box);
+}
+// o link de uma cópia (`#/pipelines/ID?t=SEGUNDOS`): o player do original abre na carta, meio segundo antes
+let runSeek = null;
+function seekOriginal(box) {
+  const video = box.querySelector('video'), at = runSeek.t;
+  runSeek = null;
+  if (!video) return;
+  const go = () => { video.currentTime = Math.max(0, at - 0.5); };
+  if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go, { once: true });
+  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 function renderNarration(r) {
   const box = $('#r-narr'), nm = S.meta.narration || {};
@@ -5623,6 +5639,8 @@ async function route() {
   });
   const m = location.hash.match(/^#\/pipelines\/(\d+)/);
   const runId = m ? +m[1] : null;
+  const at = m && hashQuery()?.get('t');
+  runSeek = at && isFinite(+at) ? { run: runId, t: +at } : null;
   if (runId !== S.runId) { S.runId = runId; S.run = null; editingPaid = false; if (runId) runSkeleton(); }
   const lm = location.hash.match(/^#\/colecao\/listas\/(\d+)(\/adicionar)?/);
   S.listId = lm ? +lm[1] : null; S.listAdd = !!lm?.[2];
