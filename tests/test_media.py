@@ -174,6 +174,11 @@ def test_the_interest_goes_to_the_chosen_copy_and_the_negotiation_shows_its_phot
         assert (item["copy"], item["condition"]) == (second, "LP")
         assert [m["id"] for m in item["media"]] == [shot["id"]]
         assert client.get(item["media"][0]["poster"]).status_code == 200  # quem negocia abre a foto
+        # o detalhe do item diz de onde o exemplar veio, sem a pipeline e o valor pago, que são do dono
+        assert set(item["origin"]) == {"kind", "at", "photo", "received"} and item["origin"]["kind"] is None
+        as_(boss)
+        assert client.get(f"/api/trades/{trade}").json()["items"][0]["origin"]["paid"] == pytest.approx(10)
+        as_(friend)
         # o mesmo exemplar não entra duas vezes, e um exemplar de outra carta (ou que não existe) não serve
         assert client.post("/api/trades/items", json=body).status_code == 409
         assert client.post("/api/trades/items", json={**body, "copy_id": 999}).status_code == 404

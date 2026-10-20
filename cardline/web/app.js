@@ -87,12 +87,16 @@ const STEP_ICON = { pending: '', running: '•', done: '✓', skipped: '–', fa
 const active = r => r.status === 'queued' || r.status === 'running';
 // ---- jogos: Lorcana, Magic e Pokémon; raridades, cores e rótulos de cada um vêm de /api/meta ----
 let GAMES = {};
-const G = (g = S.game) => GAMES[g] || GAMES.lorcana;
+// o detalhe aberto numa negociação: {t, i} (só leitura, com o exemplar que está nela). A carta pode ser de outro jogo que o
+// escolhido na coleção, então os rótulos do detalhe (raridade, cor, foil) vêm do jogo dela
+let tradeView = null;
+const curGame = () => tradeView?.game || S.game;
+const G = (g = curGame()) => GAMES[g] || GAMES.lorcana;
 const gameOf = code => /^mtg-/.test(code || '') ? 'magic' : /^pkm-/.test(code || '') ? 'pokemon' : 'lorcana';
 const ofGame = r => (r.game || 'lorcana') === S.game;
-const rar = (r, g = S.game) => G(g).rar[r] || { label: r || '?', color: '#999', rank: -1 };
-const inkLabel = (ink, g = S.game) => (ink || '—').split('/').map(i => G(g).ink[i]?.label || i).join(' / ');
-const foilTag = (g = S.game) => G(g).foil_label === 'Foil' ? 'FOIL' : 'REVERSE';
+const rar = (r, g = curGame()) => G(g).rar[r] || { label: r || '?', color: '#999', rank: -1 };
+const inkLabel = (ink, g = curGame()) => (ink || '—').split('/').map(i => G(g).ink[i]?.label || i).join(' / ');
+const foilTag = (g = curGame()) => G(g).foil_label === 'Foil' ? 'FOIL' : 'REVERSE';
 const cardName = (c, lang) => lang === 'pt' && c.name_pt ? c.name_pt : c.name;  // a cópia em português, com o nome dela
 const langLabel = lang => lang === 'pt' ? 'Português' : 'Inglês';  // a cópia sem idioma é a inglesa
 const yearOf = code => (S.meta.sets.find(x => x.code === code)?.released_at || '').slice(0, 4);  // o ano em que o set saiu
@@ -103,7 +107,7 @@ const condFactor = code => condOf(code)?.factor ?? 1;
 const condPill = code => code ? `<span class="condpill" title="${esc(condOf(code)?.label || code)}">${esc(code)}</span>` : '';
 const TYPE_PT = { Pokemon: 'Pokémon', Trainer: 'Treinador', Energy: 'Energia', Basic: 'Básico', Stage1: 'Estágio 1', Stage2: 'Estágio 2',
   Supporter: 'Apoiador', Tool: 'Ferramenta', Stadium: 'Estádio', Special: 'Especial', Normal: 'Básica', MEGA: 'Mega', VMAX: 'VMAX', VSTAR: 'VSTAR' };
-const typeLabel = t => (t || '—').split(' · ').map(x => S.game === 'pokemon' ? TYPE_PT[x] || x : x).join(' · ');
+const typeLabel = t => (t || '—').split(' · ').map(x => curGame() === 'pokemon' ? TYPE_PT[x] || x : x).join(' · ');
 function img(c, large, lang) {
   const pt = lang === 'pt' && (c.img_pt || c.local_pt);
   const src = pt ? (c.img_pt || c.local_pt) : large ? (c.img_large || c.img) : c.img;
@@ -590,32 +594,49 @@ function tileBadge(e) {  // a quantidade e o cadeado das cópias reservadas por 
   const locked = e.copies.filter(x => x.lists?.length || x.locked).length;
   return e.qty > 1 || locked ? `<span class="qty"${locked ? ` title="${locked === e.qty ? (e.qty === 1 ? 'Reservada' : 'Todas reservadas') : `${locked} de ${e.qty} reservadas`} numa lista"` : ''}>${e.qty > 1 ? `×${e.qty}` : ''}${locked ? LOCK : ''}</span>` : '';
 }
-// a foto da cópia numa negociação: abre ampliada, para ver o estado dela; com mais de uma, a grade delas
-document.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-trade-item]');
-  if (!b) return;
-  const i = S.trade?.items?.find(x => String(x.id) === b.dataset.tradeItem);
-  if (!i) return;
-  const all = copyShots(i), who = b.dataset.tradeWho || 'Foto da cópia';
-  if (all.length === 1) { mediaZoom(all[0], `${who} · ${mediaLabel(all[0])}`); return; }
-  shotsDialog(all, who);
-});
-function shotsDialog(all, title) {  // a grade das fotos e dos clipes de uma cópia, fora do detalhe (na negociação)
-  const z = document.createElement('dialog');
-  z.className = 'dlg narrow shotsdlg';
-  z.innerHTML = `<button class="iconbtn close" type="button" aria-label="Fechar">✕</button><h2>${esc(title)}</h2>
-    <p class="muted small">Fotos e clipes desta cópia: toque para ampliar.</p>
-    <ul class="mediagrid">${all.map((m, k) => `<li><button type="button" class="mediathumb" data-k="${k}" aria-label="${esc(mediaLabel(m))}">
-      <img src="${esc(m.poster || m.url)}" alt="" loading="lazy" draggable="false">${m.kind === 'clip' ? `<span class="mediabadge">${PLAY}${clipTime(m.duration)}</span>` : ''}</button></li>`).join('')}</ul>`;
-  document.body.appendChild(z);
-  z.addEventListener('click', ev => {
-    if (ev.target === z || ev.target.closest('.close')) { z.close(); return; }
-    const t = ev.target.closest('[data-k]');
-    if (t) mediaZoom(all[+t.dataset.k], `${title} · ${mediaLabel(all[+t.dataset.k])}`);
-  });
-  z.addEventListener('close', () => z.remove());
-  z.showModal();
+// ---- o detalhe de uma carta da negociação: o mesmo da coleção (o leque, a referência e o exemplar), só com o exemplar que
+// está nela (a referência sempre aparece). Só para ver: editar, as fotos e as listas ficam na coleção do dono ----
+function tradeCopy(t, i) {  // o item como um exemplar da coleção, com a origem que a negociação manda
+  const c = t.card_info[i.card], o = i.origin || {};
+  const e = { card: i.card, foil: i.foil, lang: i.lang, c, qty: 1, price: i.foil ? c.usd_foil : c.usd };
+  const x = { id: i.copy, crop: i.crop, media: i.media || [], condition: i.condition, e,
+    run: o.run || null, pack: o.pack, slot: o.slot, t: o.t ?? null, uid: o.uid, paid: o.paid ?? null, added: o.at,
+    received: o.kind ? null : o.received || null, runInfo: o.kind ? { kind: o.kind, recorded_at: o.at, photo: o.photo } : null };
+  e.copies = [x];
+  return { e, x };
 }
+function tradeSide(t, i) {  // "Na negociação": de que lado o exemplar está e quem o pôs
+  const mine = i.owner !== t.other.id, who = `@${esc(t.other.handle)}`;
+  const origin = i.added_by === i.owner ? (mine ? 'oferta sua' : `oferta de ${who}`) : (mine ? `interesse de ${who}` : 'interesse seu');
+  return kv(mine ? 'Você entrega' : 'Você recebe', origin)
+    + (i.refused ? kv('Situação', `<span class="warn">${mine ? 'Você não negocia esta' : `${who} não negocia esta`}</span>`) : '')
+    + (!i.available && t.status === 'open' ? kv('Situação', `<span class="warn">${mine ? 'Saiu da sua coleção' : `Saiu da coleção de ${who}`}</span>`) : '');
+}
+function openTradeCard(t, i, front = 1) {
+  const c = t.card_info[i.card];
+  if (!c) return;
+  tradeView = { t, i, game: c.game || gameOf(i.card) };
+  const { e, x } = tradeCopy(t, i), xs = [x];
+  chartPrices.clear();
+  $('#dlgbody').innerHTML = `
+    <button class="iconbtn close" onclick="document.getElementById('dlg').close()" aria-label="Fechar">✕</button>
+    <div class="body">${fanHtml(e, xs)}<div id="cardpane"></div></div>`;
+  $('#dlg').className = 'dlg';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const show = k => {
+    $('#cardpane').innerHTML = k ? copyPane(e, xs, 1) : refPane(e, xs);
+    cardChart(e.card, e.foil, k ? xs : []);
+  };
+  const fanGo = wireFan($('#dlgbody .artfan'), xs, show, front);
+  $('#dlgbody').onchange = null;
+  $('#dlgbody').onclick = ev => {
+    const pick = ev.target.closest('[data-copy-go]');
+    if (pick) { fanGo(+pick.dataset.copyGo); $('#dlgbody .artfan').scrollIntoView({ behavior: calmMotion() ? 'auto' : 'smooth', block: 'nearest' }); return; }
+    const shot = ev.target.closest('[data-media-open]');
+    if (shot) openShot(e, x, +shot.dataset.mediaOpen);
+  };
+}
+$('#dlg').addEventListener('close', () => { tradeView = null; });
 $('#results').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-interest-entry]');
   if (b) {  // o botão da listagem, com um exemplar livre: põe ele na negociação sem abrir o detalhe
@@ -688,7 +709,7 @@ function printCopies(e) {
 }
 const copyTags = x => `${x.e.lang === 'pt' ? ' · PT' : ''}${x.e.foil ? ` · ${esc(G().foil_label)}` : ''}${x.condition ? ` · ${esc(x.condition)}` : ''}`;
 const copyValue = x => x.e.price == null ? null : x.e.price * condFactor(x.condition);  // o exemplar no estado dele
-const copyRun = x => x.run && S.runsAll.find(r => r.id === x.run);
+const copyRun = x => x.runInfo || (x.run && S.runsAll.find(r => r.id === x.run));  // na negociação, a origem vem com o item
 // ---- o leque: a imagem oficial na frente e os exemplares atrás; as setas, o teclado e o arrastar trazem o próximo para a
 // frente, como um carrossel. Tocar no da frente o abre ampliado (HIG: páginas com o indicador de página, até ~10 pontos; mais
 // que isso, o contador). O exemplar sem foto aparece com a imagem oficial do idioma dele ----
@@ -704,7 +725,7 @@ function noMediaCard(x, n) {
     <span class="nomediaicon" aria-hidden="true">${CAMERA}</span>
     <b>Sem foto deste exemplar</b>
     <span class="muted small">${esc(cardName(x.e.c, x.e.lang))}${copyTags(x)}</span>
-    ${RO() ? '' : '<button type="button" class="btn ghost small" data-media-add>+ Foto ou clipe</button>'}</div>`;
+    ${RO() || tradeView ? '' : '<button type="button" class="btn ghost small" data-media-add>+ Foto ou clipe</button>'}</div>`;
 }
 function fanHtml(e, xs) {
   const n = xs.length + 1, c = e.c;
@@ -843,7 +864,7 @@ function mediaSection(x, own) {  // "Fotos e clipes" no exemplar: a grade, como 
         (só a carta, endireitada e sem som).</p>` : '');
 }
 function openShot(e, x, k) {  // a mídia ampliada; o dono escolhe a capa ou tira a mídia ali
-  const all = copyShots(x), m = all[k], cov = copyCover(x), own = !RO();
+  const all = copyShots(x), m = all[k], cov = copyCover(x), own = !RO() && !tradeView;
   const acts = !own ? [] : [
     ...(m === cov ? [] : [{ label: 'Usar como capa', run: async () => { await api(`/api/collection/${x.id}/cover`, json({ media: m.id }, 'PUT')); await reopenCard(e, x.id); } }]),
     ...(m.scan ? [] : [{ label: 'Remover', danger: true, run: async () => {
@@ -902,7 +923,8 @@ function mediaForm(e, x) {  // mandar uma foto ou um clipe do exemplar: o arquiv
 // tocar leva ao exemplar
 function copyRow(x, n) {
   const run = copyRun(x);
-  const from = x.run ? `${run?.kind === 'cadastro' ? 'Cadastro' : 'Abertura'} #${x.run}` : x.received ? 'Recebido numa troca' : 'Posto à mão';
+  const from = x.run ? `${run?.kind === 'cadastro' ? 'Cadastro' : 'Abertura'} #${x.run}` : run ? (run.kind === 'cadastro' ? 'Cadastro' : 'Abertura')
+    : x.received ? 'Recebido numa troca' : 'Posto à mão';
   const state = x.trade ? 'na negociação' : x.lists?.length || x.locked ? `${LOCK} reservado` : '';
   return `<li><button type="button" class="copypick" data-copy-go="${n}" aria-label="Ver o exemplar ${n}">
     <span class="copythumb${copyCover(x) ? '' : ' nomedia'}">${copyCover(x) ? `<img src="${esc(copyCover(x).poster || copyCover(x).url)}" alt="" loading="lazy" draggable="false">` : CAMERA}</span>
@@ -911,10 +933,11 @@ function copyRow(x, n) {
     <span class="num copyval">${money(copyValue(x))}</span></button></li>`;
 }
 function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), igual para todos os exemplares
-  const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
-  // o deck conta pelo nome: as outras impressões da mesma carta aparecem aqui, com a quantidade de cada uma
+  const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO() && !tradeView;
+  // o deck conta pelo nome: as outras impressões da mesma carta aparecem aqui, com a quantidade de cada uma (na negociação,
+  // não: o detalhe mostra só o exemplar que está nela)
   const same = o => o.c.name === c.name && (o.c.version || '') === (c.version || '');
-  const others = entries.filter(o => o.card !== e.card && same(o));
+  const others = tradeView ? [] : entries.filter(o => o.card !== e.card && same(o));
   const total = xs.reduce((s, x) => s + (copyValue(x) ?? 0), 0);
   return `<h2>${esc(cardName(c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
     <p class="sub">${esc(c.version || (e.lang === 'pt' && c.name_pt && c.name_pt !== c.name ? `em inglês: ${c.name}` : ''))}</p>
@@ -924,40 +947,44 @@ function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), ig
       ${yearOf(c.set) ? kv('Ano', yearOf(c.set)) : ''}
       ${kv('Raridade', `<span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>`)}
       ${kv(esc(G().color_label), esc(inkLabel(c.ink)))}
-      ${kv(S.game === 'pokemon' ? 'Categoria' : 'Tipo', `${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}`)}
+      ${kv(curGame() === 'pokemon' ? 'Categoria' : 'Tipo', `${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}`)}
     </dl>
     ${kvHead('Preço de hoje', c.tcg ? `<a class="linkbtn" href="${esc(c.tcg)}" target="_blank" rel="noopener">TCGplayer ↗</a>` : '')}
     <dl class="kv">
       ${kv('Normal', money(c.usd), !xs.length && !e.foil)}
       ${kv(esc(fl), money(c.usd_foil), !xs.length && e.foil)}
-      ${xs.length ? kv('Na coleção', `${xs.length} × · ${money(total)}`) : ''}
+      ${xs.length && !tradeView ? kv('Na coleção', `${xs.length} × · ${money(total)}`) : ''}
       ${others.length ? kv('Outras impressões', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${esc(shortCode(o.c.set))} ${esc(o.c.number)}${o.lang === 'pt' ? ' · PT' : ''}${o.foil ? ` · ${esc(fl)}` : ''} · ${o.qty} ×</button>`).join('<br>')) : ''}
       ${others.length ? kv('Ao todo, pelo nome', `${xs.length + others.reduce((n, o) => n + o.qty, 0)} ×`) : ''}
     </dl>
-    ${own ? '' : refInterest(xs)}
-    ${openFrom ? listHere(e) : ''}
+    ${own || tradeView ? '' : refInterest(xs)}
+    ${openFrom && !tradeView ? listHere(e) : ''}
     <p class="error" id="copy-error" hidden></p>
     ${chartSection(`Valor da carta${e.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}
-    ${xs.length || own ? kvHead('Exemplares', own ? '<button class="btn ghost small" data-copy-more>+ Mais um</button>' : '') : ''}
+    ${xs.length || own ? kvHead(tradeView ? 'Na negociação' : 'Exemplares', own ? '<button class="btn ghost small" data-copy-more>+ Mais um</button>' : '') : ''}
     ${xs.length ? `<ul class="copies">${xs.map((x, i) => copyRow(x, i + 1)).join('')}</ul>` : ''}`;
 }
 function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
-  const x = xs[i - 1], o = x.e, c = o.c, own = !RO(), fl = G().foil_label, run = copyRun(x), cadastro = run?.kind === 'cadastro';
+  const x = xs[i - 1], o = x.e, c = o.c, own = !RO() && !tradeView, fl = G().foil_label, run = copyRun(x), cadastro = run?.kind === 'cadastro';
   const inVideo = x.t != null && !run?.photo;
+  // na negociação, o exemplar da outra pessoa diz de onde veio, sem a pipeline dela (o link seria para uma das suas)
   // o vídeo abre parado na carta: no instante em que ela aparece inteira (pela carta do scan) ou, sem ela, no começo da carta
   const toRun = label => `<a href="#/pipelines/${x.run}${inVideo ? `?t=${x.t}${x.uid ? `&carta=${encodeURIComponent(x.uid)}` : ''}` : ''}"
     onclick="document.getElementById('dlg').close()" title="${inVideo ? 'Ver a carta no vídeo original' : 'Ver a pipeline'}">${label}</a>`;
   const where = x.run ? `${toRun(`${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}`)} · ${dt(run?.recorded_at || run?.created_at)}`
+    : run ? `${run.kind === 'cadastro' ? 'Cadastro' : run.kind === 'lacrados' ? 'Selados' : 'Abertura'} · ${dt(run.recorded_at)}`
     : x.received ? `Recebido ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}` : `Posto à mão em ${dt(x.added)}`;
   const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${inVideo ? ` · ${toRun(`▶ ${nf.format(x.t)} s`)}` : ''}` : '';
   const d = x.paid != null && o.price != null ? o.price - x.paid : 0;
-  const trade = own
+  const trade = tradeView ? tradeSide(tradeView.t, tradeView.i)
+    : own
     ? x.lists?.length ? kv('Troca', `<span class="nowrap">${LOCK} Reservado</span> <button class="linkbtn" data-copy-free="${x.id}">Liberar</button>`)
       : x.freed ? kv('Troca', `Liberado, mesmo numa lista <button class="linkbtn" data-copy-lock="${x.id}">Reservar</button>`)
       : kv('Troca', 'Livre')
     : kv('Situação', x.locked ? `${LOCK} Reservado numa lista` : 'Livre');
   return `<h2>${esc(cardName(c, o.lang))}${o.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
-    <p class="sub">${c.version ? `${esc(c.version)} · ` : ''}Exemplar ${i} de ${xs.length}${own ? '' : ` · de @${esc(S.viewAs.handle)}`}</p>
+    <p class="sub">${c.version ? `${esc(c.version)} · ` : ''}${tradeView ? (tradeView.i.owner === tradeView.t.other.id ? `Exemplar de @${esc(tradeView.t.other.handle)}` : 'O seu exemplar')
+      : `Exemplar ${i} de ${xs.length}${own ? '' : ` · de @${esc(S.viewAs.handle)}`}`}</p>
     ${mediaSection(x, own)}
     ${kvHead('Este exemplar', own ? `<span class="copyactions"><button class="linkbtn" data-copy-edit="${x.id}">Editar</button>
       <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : '')}
@@ -971,15 +998,17 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
       ${x.edited ? kv('Corrigido', `na coleção em ${dt(x.edited)}`) : ''}
     </dl>
     ${own ? copyLists(x) : ''}
-    ${kvHead('Troca')}
-    <dl class="kv">${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
-    ${own ? '' : copyInterest(x)}
+    ${kvHead(tradeView ? 'Na negociação' : 'Troca')}
+    <dl class="kv">${trade}${x.trade && !tradeView ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
+    ${own || tradeView ? '' : copyInterest(x)}
+    ${tradeView && tradeView.i.owner !== tradeView.t.other.id && x.id ? `<p class="kvnote"><a href="#/colecao?jogo=${esc(curGame())}&carta=${encodeURIComponent(o.card)}${o.foil ? '&foil=1' : ''}${o.lang ? `&idioma=${esc(o.lang)}` : ''}&exemplar=${x.id}"
+      onclick="document.getElementById('dlg').close()">Abrir na sua coleção</a> para editar o exemplar, as fotos e as listas.</p>` : ''}
     <p class="error" id="copy-error" hidden></p>
     ${kvHead('Valor')}
     <dl class="kv">
       ${x.condition && x.condition !== 'NM' ? kv(`Hoje, ${esc(x.condition)}`, `<span class="muted small">estimado</span> ${money(copyValue(x))}`, true) + kv('Mercado (NM)', money(o.price))
         : kv('Hoje', money(o.price), true)}
-      ${kv(cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebido' : 'Quando posto', `${money(x.paid)}${x.paid ? ` <span class="${cls(d)}">${pctTxt(o.price, x.paid)}</span>` : ''}`)}
+      ${tradeView && x.paid == null ? '' : kv(cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebido' : 'Quando posto', `${money(x.paid)}${x.paid ? ` <span class="${cls(d)}">${pctTxt(o.price, x.paid)}</span>` : ''}`)}
     </dl>
     ${chartSection(`Valor da carta${o.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}`;
 }
@@ -6019,9 +6048,9 @@ function tradeItem(t, i) {
       ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>
     <span class="price num">${money(i.price)}</span></li>`;
   const cov = copyCover(i), n = copyShots(i).length;
-  const photo = cov ? `<button type="button" class="copythumb tradephoto" data-trade-item="${i.id}" data-trade-who="${mine ? 'Sua cópia' : `Cópia de ${who}`}" aria-label="Ver ${n > 1 ? `as ${n} fotos e clipes` : 'a foto'} desta cópia"><img src="${esc(cov.poster || cov.url)}" alt="" loading="lazy" draggable="false">${n > 1 ? `<span class="mediabadge">${n}</span>` : cov.kind === 'clip' ? `<span class="mediabadge">${PLAY}</span>` : ''}</button>` : '';
-  return `<li class="tradeitem${cov ? ' hasphoto' : ''}${i.refused || (!i.available && open) ? ' out' : ''}">
-    ${c ? img(c, false, i.lang) : ''}${photo}
+  const photo = cov ? `<button type="button" class="copythumb tradephoto" data-trade-open="${i.id}" aria-label="Ver ${mine ? 'a sua cópia' : `a cópia de ${who}`}${n > 1 ? `, com ${n} fotos e clipes` : ''}"><img src="${esc(cov.poster || cov.url)}" alt="" loading="lazy" draggable="false">${n > 1 ? `<span class="mediabadge">${n}</span>` : cov.kind === 'clip' ? `<span class="mediabadge">${PLAY}</span>` : ''}</button>` : '';
+  return `<li class="tradeitem${cov ? ' hasphoto' : ''}${i.refused || (!i.available && open) ? ' out' : ''}"${c ? ` data-trade-open="${i.id}" data-front="1"` : ''}>
+    ${c ? `<button type="button" class="tradeart" data-trade-open="${i.id}" data-front="0" aria-label="Ver ${esc(cardName(c, i.lang))}: a carta e o exemplar">${img(c, false, i.lang)}</button>` : ''}${photo}
     <div class="info"><div><b>${esc(c ? cardName(c, i.lang) : i.card)}</b>${i.lang === 'pt' ? ` ${LANG_PT}` : ''}${i.foil ? ` <span class="foilpill">${foilTag(c?.game)}</span>` : ''}${i.condition ? ` ${condPill(i.condition)}` : ''}</div>
       <div class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)}` : ''}</div>
       <div class="line"><span class="origin">${origin}</span>${state}</div>
@@ -6078,6 +6107,13 @@ function renderTrade() {
 $('#view-trade').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-trade-del], [data-trade-refuse], [data-trade-agree], [data-trade-end], [data-trade-pick]');
   const t = S.trade;
+  // tocar na carta abre o detalhe: a imagem oficial na referência; a foto e o resto da linha, no exemplar
+  const card = !b && !ev.target.closest('a') && ev.target.closest('[data-trade-open]');
+  if (card && t) {
+    const i = t.items.find(x => String(x.id) === card.dataset.tradeOpen);
+    if (i) openTradeCard(t, i, +(card.dataset.front ?? 1));
+    return;
+  }
   if (!b || !t) return;
   if (b.dataset.tradePick) { pickTradeCards(t, b.dataset.tradePick === 'mine'); return; }
   try {

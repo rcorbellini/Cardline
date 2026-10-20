@@ -927,8 +927,15 @@ mesmo em todos os gráficos:
 - **Escolher o exemplar (etapa 5):** o "Fica em" (um `select`) saiu no mesmo dia: as chaves das listas foram para o exemplar
   (veja "No detalhe da carta", acima), e "Troca" virou um grupo à parte, só com "Reservado · Liberar". No perfil de outra pessoa, o
   exemplar tem o principal "Tenho interesse neste" (a única cor da tela), com a frase do que acontece embaixo; reservado,
-  só a frase. Na negociação, a miniatura de cada cópia é a capa dela, com o número de fotos e clipes no selo; tocar abre a
-  grade (`shotsDialog`) ou, com uma só, a mídia ampliada.
+  só a frase. Na negociação, a miniatura de cada cópia é a capa dela, com o número de fotos e clipes no selo.
+  Desde 20/10/2026 (pedido do dono), tocar na carta da negociação abre **o mesmo detalhe da coleção** (`openTradeCard`): o leque
+  com a imagem oficial e só o exemplar que está na negociação, a referência inteira (sem "Na coleção" e "Outras impressões",
+  que são da coleção de alguém) e o exemplar só para ver, com "Na negociação" (de que lado e quem pôs) no lugar de "Troca". A
+  imagem oficial abre na referência; a foto e o resto da linha, no exemplar. O seu exemplar tem a pipeline, o instante no vídeo
+  e o valor de quando pegou, e o link "Abrir na sua coleção" (para editar); o da outra pessoa diz só o tipo e a data de onde
+  veio. A carta pode ser de outro jogo que o escolhido, então os rótulos do detalhe saem do jogo dela (`tradeView`, `curGame`).
+  **Armadilha:** no celular o `.dlg .body` era `1fr`, que não encolhe abaixo do conteúdo: aos 320 px o detalhe (da coleção
+  também) saía pela direita. Virou `minmax(0, 1fr)`, e o gráfico aceita até 200 px.
   **Armadilha:** o detalhe aberto pelo endereço chega antes das listas, e as chaves sumiam; o `loadLists` redesenha o painel
   aberto (`redrawPane`). E um `<dialog>` novo precisa de `dialog.dlg.classe` para o `padding`: o `dialog.dlg` (padding 0) ganha
   de uma classe só.

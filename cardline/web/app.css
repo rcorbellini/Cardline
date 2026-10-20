@@ -1283,6 +1283,10 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .tradeitem .copyactions { margin-top: 4px; }
 .tradeitem.out .price { text-decoration: line-through; color: var(--muted); }
 .tradeitem.out img { opacity: .5; }
+/* a linha da carta abre o detalhe dela (a imagem oficial, na referência; a foto e o resto, no exemplar) */
+.tradeitem[data-trade-open] { cursor: pointer; }
+@media (hover: hover) { .tradeitem[data-trade-open]:hover { background: color-mix(in srgb, var(--text) 7%, var(--panel-2)); } }
+.tradeitem .tradeart { padding: 0; border: 0; background: none; border-radius: 5px; cursor: pointer; display: block; }
 .tradeagree { padding: 6px 16px 16px; margin-bottom: 40px; }
 .tradeagree .steps { padding: 4px 0; }
 .tradeagree .tradestate { font-weight: 650; margin: 8px 0 12px; }
@@ -1670,8 +1674,6 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .photozoom .zoomclip { width: 100%; max-height: 76vh; display: block; border-radius: 12px; background: #000; }
 .zoomacts { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 12px; }
 .mediapick { display: grid; place-items: center; margin: 12px 0; }
-dialog.dlg.shotsdlg { padding: 22px; }  /* o dialog.dlg (padding 0) ganharia de uma classe só */
-.shotsdlg h2 { margin-right: 48px; }
 .tradephoto { position: relative; }
 .tradephoto .mediabadge { right: 3px; bottom: 3px; }
 .mediachoose { text-align: center; margin: 4px 0 14px; }  /* não é o p.center: a margem negativa dele subia o botão sobre o vídeo */

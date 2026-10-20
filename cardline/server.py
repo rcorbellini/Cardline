@@ -1144,7 +1144,31 @@ def create_app(settings: Settings) -> FastAPI:
             out["card_info"] = {cid: card_json(r) for cid, r in cards.items()}
         if detail:
             out["items"] = its
+            trade_origins(c, its, uid)
         return out
+
+    def trade_origins(c, its, uid: int) -> None:
+        """De onde veio cada exemplar da negociação, para o detalhe dele: o tipo e a data da pipeline (ou de quando entrou
+        na coleção). Os do próprio, também a pipeline, o lugar e o instante no vídeo (o link para ela) e o valor de quando
+        pegou; os da outra pessoa, não: a pipeline e o valor pago são dela."""
+        ids = [i["copy"] for i in its if i.get("copy")]
+        if not ids:
+            return
+        rows = {r["id"]: r for r in c.execute(
+            "SELECT c.id, c.run_id, c.pack, c.slot, c.video_time, c.scan_uid, c.added_at, c.price_usd, c.trade_id,"
+            " r.kind, r.video, r.recorded_at, r.created_at AS run_at FROM collection c LEFT JOIN runs r ON r.id = c.run_id"
+            f" WHERE c.id IN ({','.join('?' * len(ids))})", ids)}
+        for i in its:
+            r = rows.get(i.get("copy"))
+            if r is None:
+                continue
+            ran = r["run_id"] is not None and r["kind"] is not None
+            i["origin"] = {"kind": r["kind"] if ran else None, "at": (r["recorded_at"] or r["run_at"]) if ran else r["added_at"],
+                           "photo": ran and Path(r["video"] or "").suffix.lower() in photos.SUFFIXES,
+                           "received": r["trade_id"] is not None}
+            if i["owner"] == uid:
+                i["origin"].update({"run": r["run_id"], "pack": r["pack"], "slot": r["slot"], "t": r["video_time"],
+                                    "uid": r["scan_uid"], "paid": r["price_usd"]})
 
     @app.get("/api/push")
     def push_info():
