@@ -100,6 +100,8 @@ def test_the_clip_can_be_made_on_demand_and_the_collection_says_when(settings, r
     with TestClient(create_app(settings)) as client:
         copies = {c["id"]: c for o in client.get("/api/collection").json()["owned"] for c in o["copies"]}
         assert sorted(c["clip_ok"] for c in copies.values()) == [True, True]
+        # a carta de cada cópia no scan: o link do exemplar abre o original parado nela
+        assert sorted(c["uid"] for c in copies.values()) == ["01", "02"]
         elsa = con.execute("SELECT id FROM collection WHERE card_id = 'crd_1'").fetchone()[0]
         stitch = con.execute("SELECT id FROM collection WHERE card_id = 'crd_2'").fetchone()[0]
         r = client.post(f"/api/collection/{elsa}/clip")

@@ -943,10 +943,13 @@ function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), ig
 }
 function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
   const x = xs[i - 1], o = x.e, c = o.c, own = !RO(), fl = G().foil_label, run = copyRun(x), cadastro = run?.kind === 'cadastro';
-  const at = x.t != null && !run?.photo ? `?t=${x.t}` : '';  // o vídeo abre no instante da carta
-  const where = x.run ? `<a href="#/pipelines/${x.run}${at}" onclick="document.getElementById('dlg').close()" title="Ver a carta no vídeo original">${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}</a> · ${dt(run?.recorded_at || run?.created_at)}`
+  const inVideo = x.t != null && !run?.photo;
+  // o vídeo abre parado na carta: no instante em que ela aparece inteira (pela carta do scan) ou, sem ela, no começo da carta
+  const toRun = label => `<a href="#/pipelines/${x.run}${inVideo ? `?t=${x.t}${x.uid ? `&carta=${encodeURIComponent(x.uid)}` : ''}` : ''}"
+    onclick="document.getElementById('dlg').close()" title="${inVideo ? 'Ver a carta no vídeo original' : 'Ver a pipeline'}">${label}</a>`;
+  const where = x.run ? `${toRun(`${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}`)} · ${dt(run?.recorded_at || run?.created_at)}`
     : x.received ? `Recebido ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}` : `Posto à mão em ${dt(x.added)}`;
-  const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${run?.photo || x.t == null ? '' : ` (${nf.format(x.t)} s)`}` : '';
+  const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${inVideo ? ` · ${toRun(`▶ ${nf.format(x.t)} s`)}` : ''}` : '';
   const d = x.paid != null && o.price != null ? o.price - x.paid : 0;
   const trade = own
     ? x.lists?.length ? kv('Troca', `<span class="nowrap">${LOCK} Reservado</span> <button class="linkbtn" data-copy-free="${x.id}">Liberar</button>`)
@@ -2165,21 +2168,25 @@ function renderOriginal(r) {
       : ' · <button type="button" class="linkbtn" data-action="orig-big">Ampliar o vídeo</button>'}</p></section>`);
   const video = box.querySelector('video');
   if (video && !video.dataset.wired) wireCheck(r, video, $('#orig-now'));
-  if (runSeek && runSeek.run === r.id) seekOriginal(box);
+  if (runSeek && runSeek.run === r.id) seekOriginal(box, r);
 }
 // ---- a conferência no original: enquanto o vídeo toca, o contorno de cada carta que o scan viu naquele quadro aparece por
 // cima dele, com o nome (a carta escolhida em destaque; as outras que ele viu, tracejadas), e "Neste momento" mostra a carta
 // identificada ali, com o recorte. Tocar nela leva à linha da lista. O rastro (track.json) vem uma vez por pipeline ----
 const checkTrack = new Map();  // pipeline → {frames, names} (ou null, sem rastro)
+const trackLoads = new Map();  // pipeline → a busca do rastro
+function trackOf(runId) {
+  if (!trackLoads.has(runId)) {
+    checkTrack.set(runId, null);
+    trackLoads.set(runId, api(`/api/runs/${runId}/track`).then(d => { checkTrack.set(runId, d); return d; }, () => null));
+  }
+  return trackLoads.get(runId);
+}
 function wireCheck(r, video, nowBox) {
   video.dataset.wired = '1';
   const runId = r.id, svg = video.parentElement.querySelector('.origmarks');
   let raf = 0, lastKey = '';
-  const load = () => {
-    if (checkTrack.has(runId)) return;
-    checkTrack.set(runId, null);
-    api(`/api/runs/${runId}/track`).then(d => { checkTrack.set(runId, d); draw(true); }, () => {});
-  };
+  const load = () => { if (!trackLoads.has(runId)) trackOf(runId).then(() => draw(true)); };
   const draw = (force = false) => {
     if (!video.isConnected || S.run?.id !== runId) return;
     const t = video.currentTime, key = `${t.toFixed(2)}|${video.clientWidth}`;
@@ -2262,15 +2269,36 @@ function checkNow(cards, t, box) {  // "Neste momento": a carta identificada no 
         <span class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)} · ` : ''}${fmtT(x.t)}–${fmtT(x.t_end ?? x.t)} s${x.foil ? ` · ${esc(G(r.game).foil_label)}` : ''}</span></span></button>`; }).join('')
     : `<p class="muted small">Neste momento (${fmtT(t)} s), nenhuma carta identificada.</p>`));
 }
-// o link de uma cópia (`#/pipelines/ID?t=SEGUNDOS`): o player do original abre na carta, meio segundo antes
+// o link de um exemplar (`#/pipelines/ID?t=SEGUNDOS&carta=UID`): o player do original abre parado na carta, com o contorno
+// e "Neste momento" mostrando-a. Com a carta do scan, para no quadro em que ela aparece inteira e mais firme (o do recorte;
+// o começo dela pode ser a carta entrando, cortada); sem ela, no instante do link
 let runSeek = null;
-function seekOriginal(box) {
-  const video = box.querySelector('video'), at = runSeek.t;
+function seekOriginal(box, r) {
+  const video = box.querySelector('video'), { t, uid } = runSeek;
   runSeek = null;
   if (!video) return;
-  const go = () => { video.currentTime = Math.max(0, at - 0.5); };
-  if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go, { once: true });
-  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  box.scrollIntoView({ block: 'center', behavior: calmMotion() ? 'auto' : 'smooth' });
+  const x = uid && (r.cards || []).find(c => c.uid === uid);
+  const when = x ? trackOf(r.id).then(track => wholeMoment(track, x)) : Promise.resolve(t);
+  const ready = new Promise(ok => { if (video.readyState >= 1) ok(); else video.addEventListener('loadedmetadata', ok, { once: true }); });
+  Promise.all([when, ready]).then(([at]) => {
+    if (video.isConnected && video.paused && !video.played.length) video.currentTime = Math.max(0, at);  // quem já deu play manda
+  });
+}
+function wholeMoment(track, x) {  // o quadro da carta, na janela dela, com os quatro cantos à vista e mais pontos
+  const t0 = x.t - 0.05, t1 = (x.t_end ?? x.t + 1.5) + 0.05, ok = v => v >= -0.01 && v <= 1.01;
+  let best = x.t, score = -1;
+  for (const [t, ms] of track?.frames || []) {
+    if (t < t0) continue;
+    if (t > t1) break;
+    for (const [card, pts, q] of ms) {
+      if (card !== x.card) continue;
+      const inside = [0, 2, 4, 6].filter(i => ok(q[i]) && ok(q[i + 1])).length;
+      const s = (pts || 1) * (inside / 4) ** 3;
+      if (s > score) { score = s; best = t; }
+    }
+  }
+  return best;
 }
 function renderNarration(r) {
   const box = $('#r-narr'), nm = S.meta.narration || {};
@@ -6215,7 +6243,8 @@ function openWantedCard() {  // o link de uma carta: abre o detalhe dela quando 
 }
 $('#dlg').addEventListener('close', () => {
   openFrom = null;
-  if (openEntry) { openEntry = openCopy = null; syncUrl(); }
+  // um link do detalhe (a pipeline, o instante no vídeo) já trocou o endereço: arrumá-lo aqui tiraria o `?t=` dele
+  if (openEntry) { openEntry = openCopy = null; if (currentView() === 'colecao') syncUrl(); }
   if (listsWait.changes.size) flushListsNow?.();  // fechar não perde as trocas que esperavam o envio
 });
 function currentView() {
@@ -6263,7 +6292,7 @@ async function route() {
   const m = location.hash.match(/^#\/pipelines\/(\d+)/);
   const runId = m ? +m[1] : null;
   const at = m && hashQuery()?.get('t');
-  runSeek = at && isFinite(+at) ? { run: runId, t: +at } : null;
+  runSeek = at && isFinite(+at) ? { run: runId, t: +at, uid: hashQuery().get('carta') } : null;
   if (runId !== S.runId) { S.runId = runId; S.run = null; editingPaid = false; if (runId) runSkeleton(); }
   const lm = location.hash.match(/^#\/colecao\/listas\/(\d+)(\/adicionar)?/);
   S.listId = lm ? +lm[1] : null; S.listAdd = !!lm?.[2];

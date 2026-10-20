@@ -869,6 +869,11 @@ mesmo em todos os gráficos:
 - **Da cópia para a pipeline (19/10/2026):** o "Abertura #N" / "Cadastro #N" da cópia abre a pipeline com `?t=SEGUNDOS` (só vídeo):
   o player do "Original enviado" vai ao instante da carta, meio segundo antes, e a tela rola até ele (`runSeek`, `seekOriginal`;
   espera o `loadedmetadata`, porque o navegador ignora `currentTime` antes dele). Foto não leva o `t`.
+  Desde 20/10/2026, o horário de "No vídeo" ("carta 6 · ▶ 11,8 s") também é esse link, e ele leva `&carta=UID` (a carta no scan): o
+  player abre **parado** no quadro do rastro em que a carta tem os quatro cantos à vista e mais pontos (`wholeMoment`, o mesmo
+  critério do recorte), porque o começo dela pode ser a carta entrando, cortada. Parado, o contorno e "Neste momento" já a mostram.
+  Armadilha: o `close` do `<dialog>` chega depois da navegação do link, e o `syncUrl` dele tirava o `?t=`; ele só arruma o
+  endereço se a tela ainda é a Coleção.
 - **Outras impressões (20/10/2026):** a coleção separa a carta por impressão, acabamento e idioma, mas o deck conta pelo nome. Quando
   há outras entradas da mesma carta (mesmo nome e subtítulo), o detalhe ganha, em "Preço de hoje", embaixo de "Na coleção", a linha
   "Outras impressões" (um botão por entrada: "AKH 48 · PT · foil · 2 ×", que abre aquela entrada) e "Ao todo, pelo nome", a soma que
