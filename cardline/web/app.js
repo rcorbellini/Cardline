@@ -224,10 +224,11 @@ const INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12
 const ALERT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2 3.4 19h17.2z"/><path d="M12 10v4.4"/><circle class="dot" cx="12" cy="16.9" r=".9"/></svg>';
 const infoBtn = (text, label = 'Mais informações') => `<button type="button" class="infobtn" data-info="${esc(text)}" aria-label="${esc(label)}" aria-expanded="false">${INFO}</button>`;
 // o card de explicação de uma tela (docs/design.md, "Card de explicação"): o ícone "i", um título, uma ou mais linhas de
-// texto (todas do mesmo tamanho e cor) e o ✕, que guarda na sessão do navegador (sessionStorage) que a pessoa já leu.
+// texto (todas do mesmo tamanho e cor) e o ✕, que guarda no navegador (localStorage) que a pessoa já leu: fechar o
+// navegador não traz o card de volta.
 // Mais de uma explicação na tela são cards separados, juntos num `tipGroup`, cada um com o seu ✕.
 // `lines` são HTML: escape o que vem de fora
-const tipClosed = id => { try { return sessionStorage.getItem('cardline:tip:' + id) === '1'; } catch { return false; } };
+const tipClosed = id => store.get('tip:' + id, false) === true;
 const tipCard = (id, title, ...lines) => tipClosed(id) ? '' : `<aside class="tipcard" data-tip="${esc(id)}" aria-label="${esc(title)}">
   <span class="tipicon">${INFO}</span>
   <div><b class="tiptitle">${esc(title)}</b>${lines.filter(Boolean).map(x => `<p>${x}</p>`).join('')}</div>
@@ -236,7 +237,7 @@ const tipGroup = (...cards) => cards.join('') ? `<div class="tipgroup">${cards.j
 document.addEventListener('click', ev => {
   const card = ev.target.closest('[data-tip-close]')?.closest('.tipcard');
   if (!card) return;
-  try { sessionStorage.setItem('cardline:tip:' + card.dataset.tip, '1'); } catch {}
+  store.set('tip:' + card.dataset.tip, true);
   const group = card.parentElement;
   card.classList.add('out');
   setTimeout(() => { card.remove(); if (group.classList.contains('tipgroup') && !group.children.length) group.remove(); }, 220);

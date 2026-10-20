@@ -350,9 +350,10 @@ de todas as telas: o primeiro foi a aba Selados, e as outras (Listas, Estatísti
   objetivo no fim ("Use a pipeline… para cadastrar vários de uma vez."), sem negrito. Nada de fonte de preço nem de
   detalhe técnico. Em perfil de outra pessoa, um card só, que diz o que a tela mostra. Nomes de botão e de opção no
   texto não quebram no meio (`&nbsp;`). Um parágrafo de cinco linhas no celular foi reprovado pelo dono.
-- **Fechar:** o ✕ guarda `cardline:tip:<id>` no `sessionStorage`: fecha de vez nesta aba e volta numa sessão nova,
-  porque quem volta depois de um tempo pode ter esquecido. O card some com um desvanecer de 0,2 s, e o grupo some
-  junto quando fecha o último.
+- **Fechar:** o ✕ guarda `cardline:tip:<id>` no `localStorage` (pelo `store`): fecha de vez neste navegador, mesmo
+  depois de fechá-lo e abrir de novo, e só volta se a pessoa limpar os dados do site. Antes ficava no
+  `sessionStorage`, e o dono reprovou: o card voltava toda vez que o navegador abria. O card some com um desvanecer
+  de 0,2 s, e o grupo some junto quando fecha o último.
 - **Aparência:** o vidro puro do painel (`.panel`: mesmo fundo, raio de 28 px, sombra e desfoque), sem véu de cor. O
   aviso de perfil de outra pessoa (`.viewbanner`) é o único card com o véu da cor do destaque, porque diz em que modo
   a pessoa está olhando. Um card de explicação com véu parecia outro fundo ao lado das listas (o dono notou em
