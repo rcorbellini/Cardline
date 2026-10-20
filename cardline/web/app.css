@@ -213,6 +213,10 @@ input, select {
   height: 38px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
   border-radius: 10px; padding: 0 10px; font: inherit; min-width: 0;
 }
+/* o campo que abre um diálogo de escolha (as listas do filtro): a cara do select, com o ">" no fim */
+.fieldbtn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; height: 38px; min-width: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.fieldbtn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fieldbtn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .filters input[type="search"] { flex: 1 1 240px; }
 .filters input[type="number"] { width: 120px; }
 @media (max-width: 560px) {  /* no celular: a busca numa linha; a ordem encolhe para a grade/lista e o filtro caberem ao lado */
@@ -251,6 +255,7 @@ input, select {
   .morefilters #min { grid-column: span 5; order: 2; width: auto; }
   .morefilters #rarity { order: 3; }
   .morefilters #foil, .morefilters #lang { order: 4; }
+  .morefilters #listf { order: 4; }
   .morefilters .inkchips { grid-column: 1 / -1; order: 5; }
 }
 .logoopt img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: var(--panel-2); flex: none; }
@@ -562,6 +567,7 @@ video.origvideo { margin-top: 0; max-height: 320px; }
 .runsets .newsets { margin: 0; }
 .runsets .setchip .seticon { margin-right: 2px; }
 .runsets select { width: auto; max-width: 100%; height: 30px; font-size: 13px; }
+.runsets > .btn { justify-self: start; }  /* ação da seção: do tamanho do texto, não esticada */
 /* o modo de gravação do cadastro: cartinhas em carrossel (a borda da próxima à vista mostra que há mais); a marcada fica sem cor */
 .modes { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; padding: 2px 2px 8px; margin: 0 -2px;
   scrollbar-width: thin; }
@@ -1530,7 +1536,8 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .editcard .listkv .k, .pulllists .listkv .k { color: var(--text); }
 .newsets .listkv { flex: 1 1 100%; min-width: 0; margin: 0; }
 #r-listpick .listkv { margin-top: 6px; }
-.listkv dd { flex-wrap: nowrap; white-space: nowrap; }  /* o estado e a chave ficam na mesma linha; o nome da lista é que quebra */
+.listkv dt { flex: 1 1 auto; min-width: 0; }  /* o nome quebra em vez de esbarrar no estado */
+.listkv dd { flex: none; flex-wrap: nowrap; white-space: nowrap; }  /* o estado e a chave ficam na mesma linha; o nome da lista é que quebra */
 
 /* o editor de sets do cadastro: o Automático e uma linha com chave por set (como as listas), com o autocomplete em cima */
 .setsedit { flex: 1 1 100%; min-width: 0; width: 100%; }

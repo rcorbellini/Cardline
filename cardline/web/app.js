@@ -434,8 +434,10 @@ document.querySelectorAll('[data-stattab]').forEach(b => b.onclick = () => {
 });
 
 // ---- coleção ----
-const defaults = { q: '', set: '', rarity: '', foil: 'all', lang: '', min: '', sort: 'value', view: 'grid', inks: [], list: '' };
+const defaults = { q: '', set: '', rarity: '', foil: 'all', lang: '', min: '', sort: 'value', view: 'grid', inks: [], lists: [] };
 let F = { ...defaults, ...store.get('filters', {}) };
+if (F.list) F.lists = [+F.list];  // o filtro guardado de antes tinha uma lista só
+delete F.list;
 const sorters = {
   'value': (a, b) => (b.price ?? -1) - (a.price ?? -1),
   'value-asc': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9),
@@ -486,16 +488,20 @@ function setupFilters() {
   });
 }
 for (const k of ['q', 'set', 'rarity', 'foil', 'lang', 'min', 'sort']) $('#' + k).addEventListener('input', e => { F[k] = e.target.value; renderCollection(); });
-$('#listf').addEventListener('input', e => { F.list = e.target.value; renderCollection(); });
-// o filtro "Lista": as cartas que estão numa das SUAS listas, também na coleção de outra pessoa (o que ela tem para você)
+// o filtro "Lista": as cartas que estão em alguma das SUAS listas, também na coleção de outra pessoa (o que ela tem para você).
+// O botão abre o diálogo de escolher listas (o componente do detalhe da carta, só com as chaves) e dá para marcar mais de uma
 const myList = id => S.myLists?.lists.find(l => l.id === id);
 function renderListFilter() {
-  const ls = S.myLists?.lists || [];
+  const ls = S.myLists?.lists || [], on = F.lists.map(myList).filter(Boolean);
   $('#listf').hidden = !ls.length;
-  patch($('#listf'), `<option value="">Todas as listas</option><optgroup label="${RO() ? 'Nas suas listas' : 'Suas listas'}">${ls.map(l =>
-    `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</optgroup>`);
-  if ($('#listf').value !== String(F.list || '')) $('#listf').value = F.list || '';
+  patch($('#listf'), `<span>${on.length === 0 ? 'Todas as listas' : on.length === 1 ? esc(on[0].name) : `${on.length} listas`}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`);
+  $('#listf').setAttribute('aria-label', on.length ? `Listas: ${on.map(l => l.name).join(', ')}` : 'Filtrar pelas listas');
 }
+$('#listf').onclick = async () => {
+  const done = await chooseLists({ title: RO() ? 'Nas suas listas' : 'Filtrar pelas listas', ok: 'Filtrar', lists: S.myLists?.lists || [], keys: F.lists, clear: true,
+    note: 'Mostra as cartas que estão em alguma das listas marcadas.', label: l => `Mostrar as cartas de ${l.name}` });
+  if (done) { F.lists = done.keys; renderCollection(); }
+};
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { F.view = b.dataset.view; renderCollection(); });
 $('#clear').onclick = () => { F = { ...defaults, view: F.view, sort: F.sort }; renderCollection(); };  // a lista também sai  // a ordem não é filtro: fica
 $('#filter-toggle').onclick = () => { filtersOpen = !filtersOpen; store.set('filtersOpen', filtersOpen); renderCollection(); };
@@ -521,10 +527,10 @@ function renderCollection() {
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === F.view));
   document.querySelectorAll('[data-ink]').forEach(b => b.setAttribute('aria-pressed', F.inks.includes(b.dataset.ink)));
   // os filtros escondidos que estão valendo aparecem no funil, para não sumirem cartas sem explicação
-  const lf = F.list && myList(+F.list);
-  if (F.list && S.myLists && !lf) F.list = '';  // a lista saiu (ou é de outro jogo)
+  if (S.myLists) F.lists = F.lists.filter(myList);  // a lista saiu (ou é de outro jogo)
+  const lfs = F.lists.map(myList).filter(Boolean);
   renderListFilter();
-  const hidden = [F.set, F.rarity, F.foil !== 'all', F.lang, F.min !== '', F.inks.length, F.list].filter(Boolean).length;
+  const hidden = [F.set, F.rarity, F.foil !== 'all', F.lang, F.min !== '', F.inks.length, F.lists.length].filter(Boolean).length;
   $('#morefilters').hidden = !filtersOpen;
   $('#filter-toggle').setAttribute('aria-expanded', filtersOpen);
   $('#filter-toggle').title = `${filtersOpen ? 'Esconder' : 'Mostrar'} os filtros${hidden ? ` (${hidden} valendo)` : ''}`;
@@ -536,7 +542,7 @@ function renderCollection() {
     (!q || e.text.includes(q)) && (!F.set || e.c.set === F.set) && (!F.rarity || e.c.rarity === F.rarity) &&
     (F.foil === 'all' || (F.foil === 'foil') === e.foil) && (!F.lang || (e.lang || 'en') === F.lang) &&
     (!F.inks.length || (e.c.ink || '').split('/').some(i => F.inks.includes(i))) &&
-    (isNaN(min) || (e.price ?? 0) * rate >= min) && (!lf || listMember(lf, e.card, e.c, S.myLists.cards)));
+    (isNaN(min) || (e.price ?? 0) * rate >= min) && (!lfs.length || lfs.some(l => listMember(l, e.card, e.c, S.myLists.cards))));
   list.sort((a, b) => sorters[F.sort](a, b) || a.c.name.localeCompare(b.c.name));
   const qty = list.reduce((s, e) => s + e.qty, 0), val = list.reduce((s, e) => s + e.value, 0);
   // a listagem é um bloco com cabeçalho, como os selados e os grupos da negociação: a quantidade, as únicas e o total
@@ -1557,18 +1563,17 @@ function renderRunLists(r, editable) {
   const box = $('#r-listpick');
   if (r.kind !== 'cadastro' || !S.lists) { patch(box, ''); return; }
   const all = S.lists.lists.filter(l => l.game === r.game), ids = r.options.lists || [];
-  const shown = editable ? all : all.filter(l => ids.includes(l.id));  // sem editar, só as listas escolhidas
-  if (!shown.length) { patch(box, ''); return; }
-  // o mesmo componente de lista dos outros lugares: o nome (link), o progresso e a chave de pôr as cartas na lista
-  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas${infoBtn('As cartas entram nas listas ligadas, além da coleção. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
-    ${cardListsDl(shown.map(l => cardListRow(l, null, false, { link: true, sub: `${listKind(l).toLowerCase()}${l.exclusive ? ', exclusiva' : ''}`, state: `<span class="num">${l.have} de ${l.total}</span>`,
-      switchAttrs: `data-runlist="${l.id}" ${editable ? '' : 'disabled'}`, checked: ids.includes(l.id), switchLabel: `Pôr as cartas em ${l.name}` })))}</section>`);
-  box.querySelectorAll('[data-runlist]').forEach(sw => sw.onchange = () => {
-    const l = all.find(x => x.id === +sw.dataset.runlist);
-    const next = !sw.checked ? ids.filter(i => i !== l.id)
-      : l.exclusive ? [l.id] : [...ids.filter(i => !all.find(x => x.id === i)?.exclusive), l.id];
-    changeRunLists(r, next);
-  });
+  if (!all.length || (!editable && !all.some(l => ids.includes(l.id)))) { patch(box, ''); return; }  // sem editar, só as listas escolhidas
+  // o componente de lista dos outros lugares: o nome (link) e o progresso; trocar é no diálogo de escolher listas
+  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas${infoBtn('As cartas entram nas listas escolhidas, além da coleção. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
+    ${chosenListsHtml(all, ids, null, true) || '<p class="muted small">Nenhuma: as cartas entram só na coleção.</p>'}${editable ? listsButton('data-runlists-open', ids.length) : ''}</section>`);
+  box.onclick = async ev => {
+    if (!ev.target.closest('[data-runlists-open]')) return;
+    const run = S.run, now = run.options.lists || [];
+    const done = await chooseLists({ title: 'Listas das cartas', ok: 'Salvar', note: 'Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. ' + NEW_LISTS_NOTE,
+      exclusive: true, lists: all, keys: now });
+    if (done && [...done.keys].sort().join() !== [...now].sort().join()) changeRunLists(run, done.keys);
+  };
 }
 async function changeRunLists(r, ids) {
   try { await api(`/api/runs/${r.id}`, json({ lists: ids }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
@@ -2400,53 +2405,96 @@ function renderNewMode() {
   patchModes($('#new-mode'), modePickerHtml(newMode, false, 'new-video-mode'));
 }
 bindModePicker($('#new-mode'), mode => { newMode = mode; });
-// as listas em que o cadastro põe as cartas (além da coleção): chips que se ligam e desligam, e uma lista nova, que só
-// nasce com o envio. Uma lista exclusiva fica sozinha ('new' é a lista nova)
-let newLists = [], newListDraft = null, newListOpen = false;
+// ---- escolher listas: um diálogo com o componente de lista (`cardListRow`), só com as chaves (docs/design.md, "Escolher listas") ----
+// O filtro da coleção e as pipelines de cadastro abrem o mesmo diálogo. `keys` são os ids das listas ligadas ('new' é a lista nova do
+// cadastro, que só nasce quando a pipeline é enviada). O ✕ cancela; o botão principal confirma. Devolve {keys, draft} ou null.
+// Opções: title, ok, lists, keys, draft; `exclusive` (a regra da lista exclusiva), `canCreate` (a "+ Nova lista"), `clear` ("Limpar
+// a escolha"), note (a frase do rodapé) e label (o rótulo da chave, para o leitor de tela).
 function pickLists(keys, key, exclusive) {  // liga ou desliga uma lista, respeitando a regra da exclusiva
   if (keys.includes(key)) return keys.filter(k => k !== key);
   return exclusive(key) ? [key] : [...keys.filter(k => !exclusive(k)), key];
 }
-// as listas em que a pipeline põe as cartas: o mesmo componente de lista dos outros lugares (linhas com o nome, o progresso
-// e a chave; docs/design.md, "Carta em listas"). `attr` é o atributo que diz de que lista é cada chave
-const listPickRow = (l, on, attr, o = {}) => cardListRow(l, null, false, { link: o.link, sub: `${listKind(l).toLowerCase()}${l.exclusive ? ', exclusiva' : ''}`,
-  state: `<span class="num">${l.have} de ${l.total}</span>`, switchAttrs: `${attr}="${l.id}"`, checked: on, switchLabel: `Pôr as cartas em ${l.name}` });
-function listPickerHtml(ls, keys, draft, open) {
-  const rows = ls.map(l => listPickRow(l, keys.includes(l.id), 'data-newlist'));
+const pickSub = l => `${listKind(l).toLowerCase()}${l.exclusive ? ', exclusiva' : ''}`;
+const listProgress = l => `<span class="num">${l.have} de ${l.total}</span>`;
+function listPickerHtml(keys, draft, open, o) {
+  const rows = o.lists.map(l => cardListRow(l, null, false, { link: false, sub: pickSub(l), state: listProgress(l), switchAttrs: `data-pick="${l.id}"`,
+    checked: keys.includes(l.id), switchLabel: o.label ? o.label(l) : `Pôr as cartas em ${l.name}` }));
   if (draft) rows.push(kv(`${esc(draft.name)} <span class="muted">· ${draft.kind === 'deck' ? 'deck, exclusivo' : 'coleção'}, nova</span>`,
-    `<button type="button" class="linkbtn" data-newlist-drop aria-label="Tirar a lista nova">Tirar</button><input type="checkbox" role="switch" class="switch" data-newlist="new" ${keys.includes('new') ? 'checked' : ''} aria-label="Pôr as cartas na lista nova">`));
+    `<button type="button" class="linkbtn" data-newlist-drop aria-label="Tirar a lista nova">Tirar</button><input type="checkbox" role="switch" class="switch" data-pick="new" ${keys.includes('new') ? 'checked' : ''} aria-label="Pôr as cartas na lista nova">`));
   return (rows.length ? cardListsDl(rows) : '<p class="kvnote">Você ainda não tem listas deste jogo.</p>')
     + (open ? `<span class="inline newlistform"><input id="newlist-name" maxlength="60" placeholder="Nome da lista" aria-label="Nome da lista nova">
         <span class="seg" role="group" aria-label="Tipo"><button type="button" data-newlist-kind="colecao" aria-pressed="true">Coleção</button><button type="button" data-newlist-kind="deck" aria-pressed="false">Deck</button></span>
         <button type="button" class="btn ghost small" data-newlist-save>Criar</button></span>`
-      : draft ? '' : '<button type="button" class="linkbtn" data-newlist-make>+ Nova lista</button>');
+      : o.canCreate && !draft ? '<button type="button" class="linkbtn" data-newlist-make>+ Nova lista</button>' : '')
+    + (o.clear && keys.length ? ' <button type="button" class="linkbtn" data-pick-clear>Limpar a escolha</button>' : '');
 }
+function chooseLists(o) {
+  return new Promise(resolve => {
+    let keys = [...(o.keys || [])], draft = o.draft || null, open = false, done = false;
+    const exclusive = k => k === 'new' ? draft?.kind === 'deck' : !!(o.exclusive && o.lists.find(l => l.id === +k)?.exclusive);
+    $('#dlgbody').innerHTML = `<form class="editcard" id="lists-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>${esc(o.title)}</h2>
+      <div id="lists-rows"></div>
+      ${o.note ? `<p class="kvnote">${esc(o.note)}</p>` : ''}
+      <div class="actions"><button class="btn" type="submit">${esc(o.ok || 'Escolher')}</button></div>
+    </form>`;
+    const form = $('#lists-form'), draw = () => patch($('#lists-rows'), listPickerHtml(keys, o.canCreate ? draft : null, open, o));
+    const save = () => {  // a lista nova só ganha o nome e o tipo aqui: ela nasce com a pipeline
+      const name = $('#newlist-name').value.trim();
+      if (!name) { $('#newlist-name').focus(); return; }
+      draft = { name, kind: form.querySelector('[data-newlist-kind][aria-pressed="true"]').dataset.newlistKind }; open = false;
+      keys = pickLists(keys.filter(k => k !== 'new'), 'new', exclusive);
+      draw();
+    };
+    form.onclick = ev => {
+      const t = ev.target.closest('[data-pick], [data-pick-clear], [data-newlist-make], [data-newlist-drop], [data-newlist-kind], [data-newlist-save]');
+      if (!t) return;
+      if (t.dataset.pick) keys = pickLists(keys, t.dataset.pick === 'new' ? 'new' : +t.dataset.pick, exclusive);
+      else if (t.dataset.pickClear !== undefined) keys = [];
+      else if (t.dataset.newlistMake !== undefined) { open = true; draw(); $('#newlist-name')?.focus(); return; }
+      else if (t.dataset.newlistDrop !== undefined) { draft = null; keys = keys.filter(k => k !== 'new'); }
+      else if (t.dataset.newlistKind) { form.querySelectorAll('[data-newlist-kind]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+      else if (t.dataset.newlistSave !== undefined) { save(); return; }
+      draw();
+    };
+    form.onsubmit = ev => {
+      ev.preventDefault();
+      if (open && document.activeElement?.id === 'newlist-name') { save(); return; }  // o Enter no nome cria a lista, não fecha o diálogo
+      done = true;
+      $('#dlg').close();
+    };
+    draw();
+    $('#dlg').className = 'dlg narrow';
+    $('#dlg').addEventListener('close', () => resolve(done ? { keys, draft } : null), { once: true });
+    if (!$('#dlg').open) $('#dlg').showModal();
+  });
+}
+// as listas escolhidas, como linhas só para ver (o nome, o tipo e o progresso); quem muda é o botão que abre o diálogo
+function chosenListsHtml(lists, keys, draft, link = false) {
+  const rows = lists.filter(l => keys.includes(l.id)).map(l => cardListRow(l, null, false, { link, sub: pickSub(l), state: listProgress(l) }));
+  if (draft && keys.includes('new')) rows.push(kv(`${esc(draft.name)} <span class="muted">· ${draft.kind === 'deck' ? 'deck, exclusivo' : 'coleção'}, nova</span>`, ''));
+  return rows.length ? cardListsDl(rows) : '';
+}
+const listsButton = (attr, n, none = 'Escolher listas') => `<button type="button" class="btn ghost small" ${attr}>${n ? 'Mudar as listas' : none}</button>`;
+let newLists = [], newListDraft = null;
+const NEW_LISTS_NOTE = 'As cartas entram nas listas marcadas, além da coleção. Uma lista exclusiva fica sozinha; várias, só as compartilhadas.';
 function renderNewLists() {
   const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
-  patch($('#new-lists'), newKind() === 'cadastro' ? listPickerHtml(ls, newLists, newListDraft, newListOpen) : '');
+  patch($('#new-lists'), newKind() === 'cadastro' ? chosenListsHtml(ls, newLists, newListDraft)
+    + listsButton('data-lists-open', newLists.length, ls.length ? 'Escolher listas' : 'Criar uma lista') : '');
 }
-$('#new-lists').addEventListener('click', ev => {
-  const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
-  const exclusive = k => k === 'new' ? newListDraft?.kind === 'deck' : !!ls.find(l => l.id === +k)?.exclusive;
-  const t = ev.target.closest('[data-newlist], [data-newlist-make], [data-newlist-drop], [data-newlist-kind], [data-newlist-save]');
-  if (!t) return;
-  if (t.dataset.newlist) newLists = pickLists(newLists, t.dataset.newlist === 'new' ? 'new' : +t.dataset.newlist, exclusive);
-  else if (t.dataset.newlistMake !== undefined) { newListOpen = true; renderNewLists(); $('#newlist-name')?.focus(); return; }
-  else if (t.dataset.newlistDrop !== undefined) { newListDraft = null; newLists = newLists.filter(k => k !== 'new'); }
-  else if (t.dataset.newlistKind) { document.querySelectorAll('[data-newlist-kind]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
-  else if (t.dataset.newlistSave !== undefined) {
-    const name = $('#newlist-name').value.trim();
-    if (!name) { $('#newlist-name').focus(); return; }
-    const kind = document.querySelector('[data-newlist-kind][aria-pressed="true"]').dataset.newlistKind;
-    newListDraft = { name, kind }; newListOpen = false;
-    newLists = pickLists(newLists.filter(k => k !== 'new'), 'new', exclusive);
-  }
+$('#new-lists').addEventListener('click', async ev => {
+  if (!ev.target.closest('[data-lists-open]')) return;
+  const done = await chooseLists({ title: 'Adicionar as cartas a listas', ok: 'Escolher', note: NEW_LISTS_NOTE, exclusive: true, canCreate: true,
+    lists: (S.lists?.lists || []).filter(l => l.game === S.game), keys: newLists, draft: newListDraft });
+  if (done) { newLists = done.keys; newListDraft = done.draft; }
   renderNewLists();
 });
 function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
   $('#new-game').textContent = G().short;
-  newSets = []; newSetsAuto = true; newMode = ''; newLists = []; newListDraft = null; newListOpen = false;
+  newSets = []; newSetsAuto = true; newMode = ''; newLists = []; newListDraft = null;
   renderNewSets();
   renderNewMode();
   renderNewLists();
@@ -4688,7 +4736,7 @@ async function loadLists() {
     // as suas listas, para o filtro da coleção: no seu perfil são as mesmas; no de outra pessoa, vêm à parte
     S.myLists = !RO() ? S.lists : S.me?.user ? await api(`/api/my-lists?game=${S.game}`) : null;
   } catch (e) { console.warn(e); return; }
-  if (currentView() === 'colecao' && colTab === 'cartas' && F.list) renderCollection();
+  if (currentView() === 'colecao' && colTab === 'cartas' && F.lists.length) renderCollection();
   if (currentView() === 'colecao') renderLists();
   if (currentView() === 'run') renderRun();
   renderColTabs();
@@ -5620,7 +5668,7 @@ function applyUrl() {
     if (!path.startsWith('#/colecao/listas')) F = { ...defaults, view: F.view, q: p.get('busca') || '', set: p.get('set') || '', rarity: p.get('raridade') || '',
           foil: ['foil', 'normal'].includes(p.get('acabamento')) ? p.get('acabamento') : 'all', lang: ['en', 'pt'].includes(p.get('lingua')) ? p.get('lingua') : '', min: p.get('min') || '',
           sort: SORTS.has(p.get('ordem')) ? p.get('ordem') : defaults.sort, inks: (p.get('cores') || '').split(',').filter(Boolean),
-          list: /^\d+$/.test(p.get('lista') || '') ? p.get('lista') : '' };
+          lists: (p.get('lista') || '').split(',').filter(x => /^\d+$/.test(x)).map(Number) };
     const card = p.get('carta');
     wantCard = card ? { card, foil: p.get('foil') === '1', lang: p.get('idioma') || null } : null;
     if (!card && openEntry && $('#dlg').open) $('#dlg').close();
@@ -5649,7 +5697,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
     if (F.min !== '') p.set('min', F.min);
     if (F.sort !== defaults.sort) p.set('ordem', F.sort);
     if (F.inks.length) p.set('cores', F.inks.join(','));
-    if (F.list) p.set('lista', F.list);
+    if (F.lists.length) p.set('lista', F.lists.join(','));
   }
   if (view === 'colecao' && openEntry) {
     p.set('carta', openEntry.card);

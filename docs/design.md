@@ -325,7 +325,9 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   (`.formgroup`): Tipo (só ao criar) e Cópias (`Compartilhadas | Exclusivas`; o deck nasce exclusivo). Sem chave de
   visibilidade: a lista tem a da conta, e uma nota curta diz isso.
 - **O filtro "Lista" da coleção** fica no funil e usa sempre as listas de quem olha (`S.myLists`), também no perfil de
-  outra pessoa.
+  outra pessoa. É um botão (`.fieldbtn`, a cara do select, com o ">" no fim) que mostra "Todas as listas", o nome da lista ou "2 listas"
+  e abre o diálogo "Escolher listas" (abaixo): dá para marcar mais de uma, e a coleção mostra as cartas que estão em alguma delas
+  (`lista=1,3` no endereço).
 - **No detalhe da carta**, o grupo "Listas" ("Nas suas listas" no perfil de outra pessoa): cada uma das suas listas é
   uma linha com o nome e a chave (`.switch`) de pôr ou tirar; dentro dela, "tem/falta" ou, no deck, o `.stepper`
   (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
@@ -738,9 +740,23 @@ mesmo em todos os gráficos:
   (o dono pediu o componente padrão em 16/10/2026). "+ Nova lista" abre o nome e o tipo ali mesmo e vira uma linha
   "nova" com "Tirar": a lista só nasce com o envio (se o envio falhar, ela não sobra). Uma lista exclusiva (o deck
   nasce assim) fica sozinha: ligar uma troca as outras, e ligar uma compartilhada tira a exclusiva.
-- **Na página da pipeline**, a seção "Listas" usa o mesmo componente: todas as listas do jogo, com a chave ligada nas
-  escolhidas (só as escolhidas, sem editar). Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
-- **Sem pesquisa da Apple:** é o molde dos sets do cadastro (`.newsets` + chip), aplicado às listas.
+- **Na página da pipeline**, a seção "Listas" mostra as escolhidas como linhas só para ver (nome com link e progresso) e, para
+  quem pode editar, o botão "Mudar as listas" (ou "Escolher listas"), que abre o mesmo diálogo "Escolher listas". Salvar com outra
+  escolha reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
+- **Pedido do dono de 20/10/2026:** a escolha deixou de ser uma lista de chaves aberta na página (formulário e pipeline) e virou um
+  botão que abre o diálogo, o mesmo do filtro da coleção, que também aceita mais de uma lista.
+
+### Escolher listas (diálogo, 20/10/2026)
+- **Um diálogo só** (`chooseLists`) para o filtro da coleção, a nova pipeline de cadastro e a página da pipeline: o componente
+  "Carta em listas" (`cardListRow`/`cardListsDl`, o do detalhe da carta) em modo de escolha, ou seja, só as chaves: o nome sem link
+  (um link tiraria a pessoa do diálogo), o tipo em cinza, o progresso e a chave. Várias listas podem ficar ligadas.
+- **Como fecha:** o ✕ cancela (nada muda) e o botão principal, largo no fim, confirma ("Filtrar", "Escolher", "Salvar"). Ele devolve
+  as escolhidas só no fim, então a página de trás não redesenha a cada chave (na pipeline, uma chave só reprocessa uma vez).
+- **Só no cadastro:** "+ Nova lista" abre o nome e o tipo no diálogo e vira uma linha "nova" com "Tirar"; no filtro, "Limpar a escolha".
+  A regra da exclusiva vale (uma exclusiva fica sozinha), menos no filtro, que só olha.
+- **O botão que abre** é do tamanho do texto: `.btn.ghost.small` na seção da pipeline e no formulário, e `.fieldbtn` entre os campos
+  do funil. O nome da lista quebra em vez de esbarrar no estado (`.listkv dt { flex: 1 1 auto; min-width: 0 }`).
+- **Sem pesquisa da Apple** (pedido do dono): reaproveita o componente e o molde de diálogo dos formulários, sem controle novo.
 
 ### Abertura: a marca de lista nas cartas (16/10/2026)
 - **Um componente só, "Carta em listas" (`cardListRow` + `cardListsDl`)**, nos três lugares onde uma carta aparece

@@ -110,7 +110,7 @@ A coleção é editável pelo dono:
   pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
   no dia da abertura.
 
-O funil dos filtros da Coleção tem também **Lista**: mostra só as cartas que estão numa das **suas** listas. Na
+O funil dos filtros da Coleção tem também **Lista**: um botão que abre a escolha de listas (as chaves do detalhe da carta), e mostra só as cartas que estão em alguma das **suas** listas marcadas (pode ser mais de uma). Na
 coleção de outra pessoa, ele usa as suas listas também, para ver o que ela tem do que você procura.
 
 **Selados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, boxes e outros produtos
