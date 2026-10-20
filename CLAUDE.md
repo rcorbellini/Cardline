@@ -172,5 +172,6 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   pixel.
 - `docs/operacao.md`: publicar, backup, migração, fila, logs e problemas comuns.
 - `docs/decisoes.md`: decisões de produto e jurídicas, com o porquê, e o que ainda está em aberto.
+- `docs/aprendizados-cadastro-video.md`: o que deu certo e o que não deu no rastreio do cadastro em vídeo (pilha, mesa, fichário), com os números.
 - `cardline/web/CLAUDE.md` e `tests/CLAUDE.md`: as convenções da página e dos testes.
 - `CLAUDE.local.md` (fora do git): o servidor de produção deste PC, as contas e as pendências do dono.
