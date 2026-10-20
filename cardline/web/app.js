@@ -604,16 +604,24 @@ $('#results').addEventListener('click', async ev => {
 });
 
 // ---- detalhe da carta ----
-// o preço de mercado da carta em cada coleta de preços, com o valor de cada cópia quando você pegou (no dia da
-// abertura, do cadastro, da troca ou de quando adicionou)
-async function cardChart(e) {
-  const wrap = $('#card-chart');
-  let prices;
-  try { prices = await api(`/api/cards/${encodeURIComponent(e.card)}/prices?foil=${!!e.foil}`); }
-  catch (err) { patch(wrap, `<p class="muted chartempty">${esc(err.message)}</p>`); return; }
-  if (!wrap.isConnected) return;  // o diálogo já mostra outra carta
+// O detalhe é da impressão: o leque traz a imagem oficial na frente e, atrás, cada exemplar que você tem dela (de qualquer
+// idioma ou acabamento), com a foto dele. O painel ao lado troca junto com a da frente: com a imagem oficial, a referência (o
+// que é da carta, do catálogo); com um exemplar, o que é só daquela cópia (idioma, acabamento, de onde veio, o valor, as listas
+// e a troca).
+// o preço de mercado da carta num acabamento em cada coleta de preços, com o valor de cada exemplar quando você pegou (no dia
+// da abertura, do cadastro, da troca ou de quando adicionou)
+const chartPrices = new Map();  // os preços já buscados neste detalhe: trocar de exemplar não busca de novo
+async function cardChart(card, foil, copies) {
+  const wrap = $('#card-chart'), key = `${card}|${!!foil}`;
+  let prices = chartPrices.get(key);
+  if (!prices) {
+    try { prices = await api(`/api/cards/${encodeURIComponent(card)}/prices?foil=${!!foil}`); }
+    catch (err) { if (wrap.isConnected) patch(wrap, `<p class="muted chartempty">${esc(err.message)}</p>`); return; }
+    chartPrices.set(key, prices);
+  }
+  if (!wrap.isConnected) return;  // o diálogo já mostra outro exemplar ou outra carta
   const days = new Map(prices.map(p => [p.day, { market: p.usd }]));
-  for (const x of e.copies || []) {
+  for (const x of copies) {
     const run = x.run && S.runsAll.find(r => r.id === x.run);
     const when = (run ? run.recorded_at || run.created_at : x.added || '').slice(0, 10);
     if (!when || x.paid == null) continue;
@@ -630,34 +638,46 @@ async function cardChart(e) {
   const rate = () => S.meta.rates[S.cur] ?? 1;
   timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor da carta' });
 }
+const chartSection = title => `<section class="cardchart"><div class="charthead"><b class="copieshead">${title}</b>
+    <ul class="legend" id="card-legend"></ul></div>
+    <div class="chartwrap" id="card-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>`;
 // a lista de chave e valor dos detalhes (como os ajustes do iOS): o rótulo à esquerda, o valor à direita; `strong`
 // destaca a linha que vale para a cópia (o preço do acabamento dela)
 const kv = (k, v, strong = false) => `<div${strong ? ' class="on"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`;
 const kvHead = (title, extra = '') => `<div class="kvhead"><b>${title}</b>${extra}</div>`;
-// ---- o leque das cópias: a imagem oficial na frente e as fotos das cópias (o recorte do scan) atrás, em leque; as setas, o
-// teclado e o arrastar trazem a próxima para a frente, como um carrossel. Tocar na da frente a abre ampliada (HIG: páginas com
-// o indicador de página, até ~10 pontos; mais que isso, o contador) ----
-function fanShots(e) { return e.copies.filter(x => x.crop); }
-function fanCaption(e, shots, i) {
-  if (!i) return 'Imagem oficial';
-  const x = shots[i - 1], run = S.runsAll?.find(r => r.id === x.run);
-  const where = run ? ` · ${run.kind === 'cadastro' ? 'cadastro' : 'abertura'} #${x.run}${x.t != null && !run.photo ? `, ${nf.format(x.t)} s` : ''}` : '';
-  return `${RO() ? `Cópia de @${S.viewAs.handle}` : 'Sua cópia'}${where}`;
+// os exemplares da impressão: as cópias de todas as entradas da carta (cada entrada é um acabamento e um idioma), na ordem em
+// que entraram; cada um leva a entrada dele em `e`
+function printCopies(e) {
+  const group = e.card ? entries.filter(o => o.card === e.card) : [];
+  if (!group.some(o => o.foil === e.foil && o.lang === e.lang)) group.push(e);  // a carta de uma lista ou de uma pipeline, que não está na coleção
+  return group.flatMap(o => o.copies.map(x => ({ ...x, e: o })))
+    .sort((a, b) => (a.added || '').localeCompare(b.added || '') || a.id - b.id);
 }
-function fanHtml(e, shots) {
-  const n = shots.length + 1, c = e.c;
-  const dots = n <= 10 ? `<div class="fandots">${Array.from({ length: n }, (_, i) => `<button type="button" data-fan-go="${i}" aria-label="Foto ${i + 1} de ${n}"></button>`).join('')}</div>`
+const copyTags = x => `${x.e.lang === 'pt' ? ' · PT' : ''}${x.e.foil ? ` · ${esc(G().foil_label)}` : ''}`;
+const copyRun = x => x.run && S.runsAll.find(r => r.id === x.run);
+// ---- o leque: a imagem oficial na frente e os exemplares atrás; as setas, o teclado e o arrastar trazem o próximo para a
+// frente, como um carrossel. Tocar no da frente o abre ampliado (HIG: páginas com o indicador de página, até ~10 pontos; mais
+// que isso, o contador). O exemplar sem foto aparece com a imagem oficial do idioma dele ----
+function fanCaption(xs, i) {
+  if (!i) return 'Imagem oficial';
+  const x = xs[i - 1];
+  return `Exemplar ${i} de ${xs.length}${copyTags(x)}${x.crop ? '' : ' · sem foto'}`.replace(/&amp;/g, '&');
+}
+function fanHtml(e, xs) {
+  const n = xs.length + 1, c = e.c;
+  const dots = n <= 10 ? `<div class="fandots">${Array.from({ length: n }, (_, i) => `<button type="button" data-fan-go="${i}" aria-label="${i ? `Exemplar ${i}` : 'Imagem oficial'}"></button>`).join('')}</div>`
     : '<p class="fancount muted small"></p>';
   return `<div class="artfan" data-fan="0" data-fan-n="${n}">
-    <div class="fanstage" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="A imagem oficial e as fotos das cópias: use as setas para trocar">
+    <div class="fanstage" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="A imagem oficial e os seus exemplares: use as setas para trocar">
       <div class="art fancard${e.foil ? ' foil' : ''}" data-fan-i="0">${img(c, true, e.lang)}</div>
-      ${shots.map((x, i) => `<div class="art fancard" data-fan-i="${i + 1}"><img src="${esc(x.crop)}" alt="Foto da cópia ${i + 1}" loading="lazy" draggable="false"></div>`).join('')}
+      ${xs.map((x, i) => `<div class="art fancard${x.crop || !x.e.foil ? '' : ' foil'}" data-fan-i="${i + 1}">${x.crop
+        ? `<img src="${esc(x.crop)}" alt="Foto do exemplar ${i + 1}" loading="lazy" draggable="false">` : img(c, true, x.e.lang)}</div>`).join('')}
     </div>
-    <button type="button" class="fanbtn prev" data-fan-step="-1" aria-label="Foto anterior">‹</button>
-    <button type="button" class="fanbtn next" data-fan-step="1" aria-label="Próxima foto">›</button>
+    <button type="button" class="fanbtn prev" data-fan-step="-1" aria-label="Anterior">‹</button>
+    <button type="button" class="fanbtn next" data-fan-step="1" aria-label="Próximo">›</button>
     <p class="fancap" aria-live="polite"></p>${dots}</div>`;
 }
-function fanShow(root, e, shots, i) {  // põe a foto `i` na frente; as outras vão para os lados, até duas de cada lado
+function fanShow(root, xs, i, onShow) {  // põe a foto `i` na frente; as outras vão para os lados, até duas de cada lado
   const n = +root.dataset.fanN;
   i = ((i % n) + n) % n;
   root.dataset.fan = i;
@@ -670,19 +690,20 @@ function fanShow(root, e, shots, i) {  // põe a foto `i` na frente; as outras v
     card.toggleAttribute('inert', d !== 0);
     card.setAttribute('aria-hidden', d !== 0);
   });
-  root.querySelector('.fancap').textContent = fanCaption(e, shots, i);
+  root.querySelector('.fancap').textContent = fanCaption(xs, i);
   root.querySelectorAll('[data-fan-go]').forEach(b => b.setAttribute('aria-current', +b.dataset.fanGo === i));
   const count = root.querySelector('.fancount');
   if (count) count.textContent = `${i + 1} de ${n}`;
-  document.querySelectorAll('.copythumb').forEach(b => b.classList.toggle('on', +b.dataset.fanGo === i));
+  onShow(i);
 }
-function wireFan(root, e, shots) {
-  fanShow(root, e, shots, 0);
+function wireFan(root, xs, onShow, start = 0) {
+  const go = i => { if (i !== +root.dataset.fan || !root.dataset.shown) fanShow(root, xs, i, onShow); root.dataset.shown = '1'; };
+  go(start);
   const stage = root.querySelector('.fanstage');
-  const step = k => fanShow(root, e, shots, +root.dataset.fan + k);
+  const step = k => go((+root.dataset.fan + k + xs.length + 1) % (xs.length + 1));
   root.addEventListener('click', ev => {
     const b = ev.target.closest('[data-fan-step], [data-fan-go]');
-    if (b) { b.dataset.fanStep ? step(+b.dataset.fanStep) : fanShow(root, e, shots, +b.dataset.fanGo); return; }
+    if (b) { b.dataset.fanStep ? step(+b.dataset.fanStep) : go(+b.dataset.fanGo); return; }
     const front = ev.target.closest('.fancard.front');
     if (front && !stage.dataset.dragged) photoZoom(front.querySelector('img').src, root.querySelector('.fancap').textContent);
     stage.dataset.dragged = '';
@@ -697,7 +718,7 @@ function wireFan(root, e, shots) {
     if (x0 !== null && Math.abs(ev.clientX - x0) > 40) { stage.dataset.dragged = '1'; step(ev.clientX < x0 ? 1 : -1); }
     x0 = null;
   });
-  return i => fanShow(root, e, shots, i);
+  return go;
 }
 // a foto ampliada: rola e dá para ampliar com o toque duplo, até o dobro (HIG: limites de ampliação)
 function photoZoom(src, caption) {
@@ -713,70 +734,110 @@ function photoZoom(src, caption) {
   z.addEventListener('close', () => z.remove());
   z.showModal();
 }
-function openCard(e) {
-  openEntry = e;
+// um exemplar na lista da referência: a foto, o idioma e o acabamento, de onde veio, se está reservado e o valor de hoje;
+// tocar leva ao exemplar
+function copyRow(x, n) {
+  const run = copyRun(x);
+  const from = x.run ? `${run?.kind === 'cadastro' ? 'Cadastro' : 'Abertura'} #${x.run}` : x.received ? 'Recebido numa troca' : 'Posto à mão';
+  const state = x.trade ? 'na negociação' : x.lists?.length || x.locked ? `${LOCK} reservado` : '';
+  return `<li><button type="button" class="copypick" data-copy-go="${n}" aria-label="Ver o exemplar ${n}">
+    <span class="copythumb">${x.crop ? `<img src="${esc(x.crop)}" alt="" loading="lazy" draggable="false">` : img(x.e.c, false, x.e.lang)}</span>
+    <span class="copybody"><span><b>Exemplar ${n}</b>${copyTags(x)}</span>
+      <span class="muted small">${from} · ${dt(run ? run.recorded_at || run.created_at : x.added).slice(0, 10)}${state ? ` · ${state}` : ''}</span></span>
+    <span class="num copyval">${money(x.e.price)}</span></button></li>`;
+}
+function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), igual para todos os exemplares
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
-  const shots = fanShots(e);  // as cópias com foto (o recorte do scan)
-  // a coleção separa a carta por impressão, acabamento e idioma, mas o deck conta pelo nome: as outras entradas da mesma carta
-  // aparecem no detalhe, com a quantidade de cada uma
+  // o deck conta pelo nome: as outras impressões da mesma carta aparecem aqui, com a quantidade de cada uma
   const same = o => o.c.name === c.name && (o.c.version || '') === (c.version || '');
-  const others = entries.filter(o => o !== e && same(o));
-  const copies = e.copies.map(x => {
-    const run = S.runsAll.find(r => r.id === x.run);
-    const cadastro = run?.kind === 'cadastro';
-    const at = x.t != null && !run?.photo ? `?t=${x.t}` : '';  // o vídeo abre no instante da carta
-    const link = `<a href="#/pipelines/${x.run}${at}" onclick="document.getElementById('dlg').close()" title="Ver a carta no vídeo original">${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}</a>`;
-    const where = x.run
-      ? `${link} · ${dt(run?.recorded_at || run?.created_at)} · ${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${run?.photo ? '' : ` (${nf.format(x.t)}s)`}`
-      : x.received ? `Recebida ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}`
-      : `Adicionada à mão em ${dt(x.added)}`;
-    const dealing = x.trade ? `<br><span class="tradenote">Na ${tradeLink(x.trade)}</span>` : '';
-    const d = x.paid != null && e.price != null ? e.price - x.paid : 0;
-    const shotIdx = shots.indexOf(x) + 1;
-    const thumb = shotIdx ? `<button type="button" class="copythumb" data-fan-go="${shotIdx}" aria-label="Ver a foto desta cópia"><img src="${esc(x.crop)}" alt="" loading="lazy" draggable="false"></button>` : '';
-    return `<li class="${shotIdx ? 'hasthumb' : ''}">${thumb}<div class="copybody">${where}${x.edited ? ' <span class="muted">· corrigida na coleção</span>' : ''}${dealing}${own ? copyLock(x) : ''}<br><span class="muted">${cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebida' : 'Quando adicionada'}: ${money(x.paid)} → hoje ${money(e.price)}</span>${x.paid ? ` <span class="${cls(d)}">${pctTxt(e.price, x.paid)}</span>` : ''}
-      ${own ? `<span class="copyactions"><button class="linkbtn" data-copy-edit="${x.id}">Editar</button>
-        <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : ''}</div></li>`;
-  }).join('');
+  const others = entries.filter(o => o.card !== e.card && same(o));
+  const total = xs.reduce((s, x) => s + (x.e.price ?? 0), 0);
+  return `<h2>${esc(cardName(c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
+    <p class="sub">${esc(c.version || (e.lang === 'pt' && c.name_pt && c.name_pt !== c.name ? `em inglês: ${c.name}` : ''))}</p>
+    <dl class="kv">
+      ${kv('Set', `<span class="setref">${setIcon(c.set, 'seticon small')}${esc(setTitle(c.set))}</span>`)}
+      ${kv('Número', `<span class="num">${esc(c.number)}</span>`)}
+      ${yearOf(c.set) ? kv('Ano', yearOf(c.set)) : ''}
+      ${kv('Raridade', `<span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>`)}
+      ${kv(esc(G().color_label), esc(inkLabel(c.ink)))}
+      ${kv(S.game === 'pokemon' ? 'Categoria' : 'Tipo', `${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}`)}
+    </dl>
+    ${kvHead('Preço de hoje', c.tcg ? `<a class="linkbtn" href="${esc(c.tcg)}" target="_blank" rel="noopener">TCGplayer ↗</a>` : '')}
+    <dl class="kv">
+      ${kv('Normal', money(c.usd), !xs.length && !e.foil)}
+      ${kv(esc(fl), money(c.usd_foil), !xs.length && e.foil)}
+      ${xs.length ? kv('Na coleção', `${xs.length} × · ${money(total)}`) : ''}
+      ${others.length ? kv('Outras impressões', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${esc(shortCode(o.c.set))} ${esc(o.c.number)}${o.lang === 'pt' ? ' · PT' : ''}${o.foil ? ` · ${esc(fl)}` : ''} · ${o.qty} ×</button>`).join('<br>')) : ''}
+      ${others.length ? kv('Ao todo, pelo nome', `${xs.length + others.reduce((n, o) => n + o.qty, 0)} ×`) : ''}
+    </dl>
+    ${own || !e.qty ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
+    ${listsSection(e)}
+    <p class="error" id="copy-error" hidden></p>
+    ${chartSection(`Valor da carta${e.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}
+    ${xs.length || own ? kvHead('Exemplares', own ? '<button class="btn ghost small" data-copy-more>+ Mais um</button>' : '') : ''}
+    ${xs.length ? `<ul class="copies">${xs.map((x, i) => copyRow(x, i + 1)).join('')}</ul>` : ''}`;
+}
+function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
+  const x = xs[i - 1], o = x.e, c = o.c, own = !RO(), fl = G().foil_label, run = copyRun(x), cadastro = run?.kind === 'cadastro';
+  const at = x.t != null && !run?.photo ? `?t=${x.t}` : '';  // o vídeo abre no instante da carta
+  const where = x.run ? `<a href="#/pipelines/${x.run}${at}" onclick="document.getElementById('dlg').close()" title="Ver a carta no vídeo original">${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}</a> · ${dt(run?.recorded_at || run?.created_at)}`
+    : x.received ? `Recebido ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}` : `Posto à mão em ${dt(x.added)}`;
+  const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${run?.photo || x.t == null ? '' : ` (${nf.format(x.t)} s)`}` : '';
+  const d = x.paid != null && o.price != null ? o.price - x.paid : 0;
+  const names = (x.lists || []).map(id => S.lists?.lists.find(l => l.id === id)?.name).filter(Boolean);
+  const trade = own
+    ? x.lists?.length ? kv('Troca', `${LOCK} Reservado${names.length ? ` para ${names.map(esc).join(', ')}` : ' numa lista'} · <button class="linkbtn" data-copy-free="${x.id}">Liberar</button>`)
+      : x.freed ? kv('Troca', `Liberado, mesmo completando uma lista · <button class="linkbtn" data-copy-lock="${x.id}">Reservar</button>`)
+      : kv('Troca', 'Livre')
+    : kv('Situação', x.locked ? `${LOCK} Reservado numa lista` : 'Livre');
+  return `<h2>${esc(cardName(c, o.lang))}${o.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
+    <p class="sub">${c.version ? `${esc(c.version)} · ` : ''}Exemplar ${i} de ${xs.length}${own ? '' : ` · de @${esc(S.viewAs.handle)}`}</p>
+    ${kvHead('Este exemplar', own ? `<span class="copyactions"><button class="linkbtn" data-copy-edit="${x.id}">Editar</button>
+      <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : '')}
+    <dl class="kv">
+      ${G().langs.includes('pt') ? kv('Idioma', langLabel(o.lang)) : ''}
+      ${kv('Acabamento', o.foil ? `<span class="foilpill">${foilTag()}</span> ${esc(fl)}` : 'Normal')}
+      ${kv('Origem', where)}
+      ${place ? kv(run?.photo ? 'Na foto' : 'No vídeo', place) : ''}
+      ${x.edited ? kv('Corrigido', `na coleção em ${dt(x.edited)}`) : ''}
+    </dl>
+    ${kvHead('Valor')}
+    <dl class="kv">
+      ${kv('Hoje', money(o.price), true)}
+      ${kv(cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebido' : 'Quando posto', `${money(x.paid)}${x.paid ? ` <span class="${cls(d)}">${pctTxt(o.price, x.paid)}</span>` : ''}`)}
+    </dl>
+    ${kvHead(own ? 'Listas e troca' : 'Troca')}
+    <dl class="kv">${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
+    ${own ? '' : `<div class="cardactions">${interestButton(o)}</div>${interestHint(o)}`}
+    <p class="error" id="copy-error" hidden></p>
+    ${chartSection(`Valor da carta${o.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}`;
+}
+function openCard(e, copyId = null) {
+  // a entrada de agora: a atualização da coleção refaz as entradas, e a que veio pode ser a de antes
+  e = entries.find(o => o.card === e.card && o.foil === e.foil && o.lang === e.lang) || e;
+  if (openEntry?.card !== e.card) chartPrices.clear();
+  openEntry = e;
+  const c = e.c;
+  const xs = printCopies(e);
   $('#dlgbody').innerHTML = `
     <button class="iconbtn close" onclick="document.getElementById('dlg').close()" aria-label="Fechar">✕</button>
     <div class="body">
-      ${shots.length ? fanHtml(e, shots) : `<div class="art${e.foil ? ' foil' : ''}">${img(c, true, e.lang)}</div>`}
-      <div>
-        <h2>${esc(cardName(c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
-        <p class="sub">${esc(c.version || (e.lang === 'pt' && c.name_pt && c.name_pt !== c.name ? `em inglês: ${c.name}` : ''))}</p>
-        <dl class="kv">
-          ${kv('Set', `<span class="setref">${setIcon(c.set, 'seticon small')}${esc(setTitle(c.set))}</span>`)}
-          ${kv('Número', `<span class="num">${esc(c.number)}</span>`)}
-          ${yearOf(c.set) ? kv('Ano', yearOf(c.set)) : ''}
-          ${G().langs.includes('pt') ? kv('Idioma', langLabel(e.lang)) : ''}
-          ${kv('Raridade', `${e.foil ? `<span class="foilpill">${foilTag()}</span> ` : ''}<span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>`)}
-          ${kv(esc(G().color_label), esc(inkLabel(c.ink)))}
-          ${kv(S.game === 'pokemon' ? 'Categoria' : 'Tipo', `${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}`)}
-        </dl>
-        ${kvHead('Preço de hoje', c.tcg ? `<a class="linkbtn" href="${esc(c.tcg)}" target="_blank" rel="noopener">TCGplayer ↗</a>` : '')}
-        <dl class="kv">
-          ${kv('Normal', money(c.usd), !e.foil)}
-          ${kv(esc(fl), money(c.usd_foil), e.foil)}
-          ${e.qty ? kv('Na coleção', `${e.qty} × · ${money(e.value)}`) : ''}
-          ${others.length ? kv('Outras impressões', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${esc(shortCode(o.c.set))} ${esc(o.c.number)}${o.lang === 'pt' ? ' · PT' : ''}${o.foil ? ` · ${esc(fl)}` : ''} · ${o.qty} ×</button>`).join('<br>')) : ''}
-          ${others.length ? kv('Ao todo, pelo nome', `${e.qty + others.reduce((n, o) => n + o.qty, 0)} ×`) : ''}
-        </dl>
-        ${own || !e.qty ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
-        ${listsSection(e)}
-        <p class="error" id="copy-error" hidden></p>
-        <section class="cardchart"><div class="charthead"><b class="copieshead">Valor da carta</b>
-          <ul class="legend" id="card-legend"></ul></div>
-          <div class="chartwrap" id="card-chart"><p class="muted chartempty">Carregando os preços…</p></div></section>
-        ${copies || own ? kvHead('Cópias', own ? '<button class="btn ghost small" data-copy-more>+ Mais uma</button>' : '') : ''}
-        ${copies ? `<ul class="copies">${copies}</ul>` : ''}
-      </div>
+      ${xs.length ? fanHtml(e, xs) : `<div class="art${e.foil ? ' foil' : ''}">${img(c, true, e.lang)}</div>`}
+      <div id="cardpane"></div>
     </div>`;
   $('#dlg').className = 'dlg';
   if (!$('#dlg').open) $('#dlg').showModal();
-  syncUrl();
-  cardChart(e);
-  const fanGo = shots.length ? wireFan($('#dlgbody .artfan'), e, shots) : null;
+  const show = i => {  // o painel da frente do leque: a referência (0) ou o exemplar i
+    openCopy = i ? xs[i - 1] : null;
+    $('#cardpane').innerHTML = i ? copyPane(e, xs, i) : refPane(e, xs);
+    syncUrl();
+    if (openCopy) cardChart(e.card, openCopy.e.foil, [openCopy]);
+    else cardChart(e.card || c.id, e.foil, xs.filter(y => y.e.foil === e.foil));
+  };
+  const start = xs.findIndex(x => x.id === copyId) + 1;
+  const fanGo = xs.length ? wireFan($('#dlgbody .artfan'), xs, show, start) : (show(0), null);
+  const toFan = () => $('#dlgbody .artfan').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  const reopen = () => reopenCard(e, openCopy?.id);
   $('#dlgbody').onchange = async ev => {  // a chave de uma das suas listas: põe a carta (uma cópia) ou tira
     const sw = ev.target.closest('[data-list-toggle]');
     if (!sw) return;
@@ -785,14 +846,15 @@ function openCard(e) {
     catch (err) { sw.checked = !sw.checked; sw.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
   };
   $('#dlgbody').onclick = async ev => {
-    const th = ev.target.closest('.copythumb');  // a miniatura da cópia traz a foto dela para a frente do leque
-    if (th && fanGo) { fanGo(+th.dataset.fanGo); $('#dlgbody .artfan').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); return; }
+    const pick = ev.target.closest('[data-copy-go]');  // o exemplar da lista vem para a frente do leque, com os dados dele
+    if (pick && fanGo) { fanGo(+pick.dataset.copyGo); toFan(); return; }
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty], [data-other-entry]');
     if (!b) return;
     if (b.dataset.otherEntry) { openCard(entries[+b.dataset.otherEntry]); return; }
     const fail = err => { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; };
-    if (b.dataset.copyFree || b.dataset.copyLock) {  // liberar para troca a cópia que completa uma lista, ou reservar de novo
-      try { await api(`/api/collection/${b.dataset.copyFree || b.dataset.copyLock}/tradable`, json({ tradable: !!b.dataset.copyFree }, 'PUT')); await reopenCard(e); }
+    const copy = id => xs.find(x => String(x.id) === id);
+    if (b.dataset.copyFree || b.dataset.copyLock) {  // liberar para troca o exemplar que completa uma lista, ou reservar de novo
+      try { await api(`/api/collection/${b.dataset.copyFree || b.dataset.copyLock}/tradable`, json({ tradable: !!b.dataset.copyFree }, 'PUT')); await reopen(); }
       catch (err) { fail(err); }
       return;
     }
@@ -801,34 +863,38 @@ function openCard(e) {
       catch (err) { fail(err); }
       return;
     }
-    if (b.dataset.interest !== undefined) {
+    if (b.dataset.interest !== undefined) {  // no exemplar, o interesse vai para o acabamento e o idioma dele
       b.disabled = true;
       try {
-        if (await addInterest(e)) await reopenCard(e);
+        if (await addInterest(openCopy?.e || e)) await reopen();
       } catch (err) { fail(err); b.disabled = false; }
       return;
     }
-    if (b.dataset.copyEdit) { editCopy(e, e.copies.find(x => String(x.id) === b.dataset.copyEdit)); return; }
+    if (b.dataset.copyEdit) { const x = copy(b.dataset.copyEdit); editCopy(x.e, x); return; }
     try {
       if (b.dataset.copyDel) {
-        const x = e.copies.find(x => String(x.id) === b.dataset.copyDel);
-        if (!await ask(`Remover esta cópia de “${cardName(c, e.lang)}” da coleção?`, { ok: 'Remover', danger: true,
-          text: x.run ? 'A pipeline e o vídeo continuam com ela; reprocessar não traz a carta de volta.' : '' })) return;
+        const x = copy(b.dataset.copyDel);
+        if (!await ask(`Remover este exemplar de “${cardName(c, x.e.lang)}” da coleção?`, { ok: 'Remover', danger: true,
+          text: x.run ? 'A pipeline e o vídeo continuam com ele; reprocessar não traz a carta de volta.' : '' })) return;
         await api(`/api/collection/${x.id}`, { method: 'DELETE' });
-      } else await api('/api/collection', json({ card: e.card, foil: e.foil, lang: e.lang }));
-      await reopenCard(e);
+        await reopenCard(e);
+      } else {  // mais um exemplar, no acabamento e no idioma da carta aberta: abre nele, para corrigir o que for preciso
+        const { ids } = await api('/api/collection', json({ card: e.card, foil: e.foil, lang: e.lang }));
+        await reopenCard(e, ids?.[0]);
+      }
     } catch (err) { fail(err); }
   };
 }
 async function listsChanged(e) {  // a carta entrou ou saiu de uma lista: o detalhe e a página da lista aberta se atualizam
   await loadLists();
-  if ($('#dlg').open && openEntry === e) openCard(e);
+  if ($('#dlg').open && openEntry === e) openCard(e, openCopy?.id);
   if (LV) loadBrowse();
 }
-async function reopenCard(e) {  // depois de mudar a coleção: o detalhe mostra a carta como ficou (ou fecha, se ela saiu)
+// depois de mudar a coleção: o detalhe mostra a carta como ficou, no mesmo exemplar (ou fecha, se a carta saiu)
+async function reopenCard(e, copyId = null) {
   await refresh(true);
-  const now = entries.find(x => x.card === e.card && x.foil === e.foil && x.lang === e.lang);
-  if (now) openCard(now);
+  const now = entries.find(x => x.card === e.card && x.foil === e.foil && x.lang === e.lang) || entries.find(x => x.card === e.card);
+  if (now) openCard(now, copyId);
   else if (e.c && !e.qty) openCard(e);  // a carta de uma lista, que você ainda não tem
   else $('#dlg').close();
 }
@@ -929,7 +995,7 @@ function editCopy(e, x) {
   const render = () => {
     $('#dlgbody').innerHTML = `<form class="editcard" id="copy-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-        <h2>Editar cópia</h2>
+        <h2>Editar exemplar</h2>
         ${copyPreview(card, e.lang)}
         <details class="swapcard"${card.id !== e.card ? ' open' : ''}><summary>${card.id !== e.card ? 'Carta trocada' : 'É outra carta? Trocar'}</summary><div id="copy-search"></div></details>
         ${finishFields(game, card, e.foil, e.lang)}
@@ -939,7 +1005,7 @@ function editCopy(e, x) {
         <p class="error" id="copy-error" hidden></p>
       </form>`;
     $('#dlg').className = 'dlg narrow';
-    $('#copy-back').onclick = () => openCard(e);
+    $('#copy-back').onclick = () => openCard(e, x.id);
     $('#dlgbody').onclick = null;
     const swap = () => { if ($('.swapcard').open && !$('#copy-search').childElementCount) cardSearch($('#copy-search'), game, c => { card = c; render(); }); };
     $('.swapcard').ontoggle = swap;
@@ -950,7 +1016,7 @@ function editCopy(e, x) {
       try {
         const body = { foil: $('#copy-foil').checked, ...($('#copy-lang') ? { lang: $('#copy-lang').value } : {}), ...(card.id !== e.card ? { card: card.id } : {}) };
         const done = await api(`/api/collection/${x.id}`, json(body, 'PATCH'));
-        await reopenCard({ card: done.card, foil: done.foil, lang: done.lang });
+        await reopenCard({ card: done.card, foil: done.foil, lang: done.lang }, x.id);
       } catch (err) { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; $('#copy-save').disabled = false; }
     };
   };
@@ -1913,7 +1979,7 @@ $('#view-run').addEventListener('click', async ev => {
     if (pull) {
       const e = entries.find(x => x.card === pull.dataset.card && String(x.foil) === pull.dataset.foil);
       const c = S.run.card_info[pull.dataset.card];
-      openCard(e || { c, foil: pull.dataset.foil === 'true', qty: 0, copies: [], value: 0, price: null });
+      openCard(e || { card: pull.dataset.card, c, foil: pull.dataset.foil === 'true', qty: 0, copies: [], value: 0, price: null });
     }
     return;
   }
@@ -5361,14 +5427,6 @@ function listsSection(e) {  // no detalhe da carta: as suas listas, cada uma com
   };
   return kvHead(RO() ? 'Nas suas listas' : 'Listas') + cardListsDl(ls.flatMap(l => l.has_side ? [row(l, false), row(l, true)] : [row(l, false)]));
 }
-function copyLock(x) {  // a reserva da cópia, no detalhe da carta: as listas que ela completa, ou liberada para troca
-  if (x.lists?.length) {
-    const names = x.lists.map(id => S.lists?.lists.find(l => l.id === id)?.name).filter(Boolean);
-    return `<br><span class="locknote">${LOCK} Reservada${names.length ? ` para ${names.map(esc).join(', ')}` : ' numa lista'}: fora das negociações ·
-      <button class="linkbtn" data-copy-free="${x.id}">Liberar para troca</button></span>`;
-  }
-  return x.freed ? `<br><span class="locknote">Liberada para troca, mesmo completando uma lista · <button class="linkbtn" data-copy-lock="${x.id}">Reservar de novo</button></span>` : '';
-}
 
 // ---- negociação: cartas entre duas contas, até os dois aceitarem (as regras ficam em trades.py) ----
 const myHome = () => S.me?.user ? `/@${S.me.user.handle}` : '/';
@@ -5712,7 +5770,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma co
 // mesma coisa para qualquer pessoa. Sem eles (as abas, os links internos), a tela abre como você deixou.
 const GAME_VIEWS = ['colecao', 'resumo', 'pipelines', 'nova', 'sets'];  // as telas que seguem o jogo escolhido
 const SORTS = new Set(['value', 'value-asc', 'name', 'number', 'recent', 'qty']);
-let openEntry = null, wantCard = null;  // a carta aberta no detalhe; a que o endereço pede para abrir
+let openEntry = null, openCopy = null, wantCard = null;  // a carta aberta no detalhe, o exemplar da frente; a que o endereço pede para abrir
 function hashQuery() { const i = location.hash.indexOf('?'); return i < 0 ? null : new URLSearchParams(location.hash.slice(i + 1)); }
 function applyUrl() {
   const view = currentView(), path = (location.hash || '').split('?')[0], p = hashQuery();
@@ -5728,7 +5786,7 @@ function applyUrl() {
           sort: SORTS.has(p.get('ordem')) ? p.get('ordem') : defaults.sort, inks: (p.get('cores') || '').split(',').filter(Boolean),
           lists: (p.get('lista') || '').split(',').filter(x => /^\d+$/.test(x)).map(Number) };
     const card = p.get('carta');
-    wantCard = card ? { card, foil: p.get('foil') === '1', lang: p.get('idioma') || null } : null;
+    wantCard = card ? { card, foil: p.get('foil') === '1', lang: p.get('idioma') || null, copy: +p.get('exemplar') || null } : null;
     if (!card && openEntry && $('#dlg').open) $('#dlg').close();
   }
   if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
@@ -5761,6 +5819,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
     p.set('carta', openEntry.card);
     if (openEntry.foil) p.set('foil', '1');
     if (openEntry.lang) p.set('idioma', openEntry.lang);
+    if (openCopy) p.set('exemplar', openCopy.id);
   }
   if (view === 'pipelines' && runKind !== 'todas') p.set('tipo', runKind);
   if (view === 'trades' && tradeTab === 'encerradas') p.set('situacao', 'encerradas');
@@ -5773,10 +5832,11 @@ function openWantedCard() {  // o link de uma carta: abre o detalhe dela quando 
   if (!wantCard || currentView() !== 'colecao' || !S.col) return;
   const e = entries.find(x => x.card === wantCard.card && x.foil === wantCard.foil && (x.lang || null) === wantCard.lang)
     || entries.find(x => x.card === wantCard.card);
+  const copy = wantCard.copy;
   wantCard = null;
-  if (e && !(openEntry === e && $('#dlg').open)) openCard(e);
+  if (e && !(openEntry === e && $('#dlg').open)) openCard(e, copy);
 }
-$('#dlg').addEventListener('close', () => { if (openEntry) { openEntry = null; syncUrl(); } });
+$('#dlg').addEventListener('close', () => { if (openEntry) { openEntry = openCopy = null; syncUrl(); } });
 function currentView() {
   const h = location.hash || '#/colecao';  // a página abre na Coleção
   if (h.startsWith('#/estatisticas') || h.startsWith('#/resumo')) return 'resumo';  // #/resumo: os links de antes

@@ -871,6 +871,31 @@ mesmo em todos os gráficos:
   "Outras impressões" (um botão por entrada: "AKH 48 · PT · foil · 2 ×", que abre aquela entrada) e "Ao todo, pelo nome", a soma que
   o deck usa. Sem isso, o detalhe aberto pelo deck dizia "3 de 3" na lista e "1 ×" na coleção.
 
+### Detalhe por exemplar: referência e exemplar (20/10/2026)
+- **O pedido do dono:** o carrossel trocava só a imagem. Ele quer que troque também os dados, separando o que é da carta (a
+  referência) do que é de cada exemplar: "posso ter 5x o mesmo Jafar, cada um num idioma, estado, foil ou não, em decks
+  diferentes", e cada exemplar terá várias fotos e, depois, clipes (o plano das próximas etapas está em `docs/decisoes.md`).
+- **Decisões:**
+  - O detalhe é da **impressão** (`card_id`): o leque junta os exemplares de todas as entradas da carta (cada entrada da grade é
+    um acabamento e um idioma), na ordem em que entraram. A grade continua separando por foil e idioma.
+  - Todo exemplar entra no leque, com ou sem foto; sem foto, aparece a imagem oficial do idioma dele (com o brilho de foil, se
+    for), e a legenda diz "Exemplar 2 de 5 · PT · Foil · sem foto". Antes, a cópia sem foto ficava fora do leque.
+  - **O painel ao lado acompanha a carta da frente** (`refPane`/`copyPane`, trocados pelo `show` do `openCard`): com a imagem
+    oficial, a referência (set, número, ano, raridade, cor, tipo, "Preço de hoje", outras impressões, as suas listas, o gráfico e
+    a lista "Exemplares"); com um exemplar, "Este exemplar" (idioma, acabamento, origem, onde no vídeo, Editar e Remover no
+    título do grupo), "Valor" (hoje e na entrada) e "Listas e troca" (reservado para quais listas, com Liberar/Reservar), com o
+    gráfico do acabamento dele e só o ponto dele. O título fica com o nome no idioma do exemplar e o subtítulo
+    "Versão · Exemplar 2 de 5".
+  - A lista "Exemplares" da referência é uma linha por exemplar (`.copypick`: miniatura, "Exemplar 2 · PT · Foil", origem,
+    data, reservado ou na negociação e o valor de hoje). Tocar traz o exemplar para a frente do leque e rola até ele. As
+    ações moram no exemplar, não na linha: uma por lugar.
+  - No perfil de outra pessoa, o exemplar mostra "Situação" (livre ou reservado) e o "Tenho interesse" do acabamento e do
+    idioma dele.
+  - O endereço guarda o exemplar (`&exemplar=ID`), e editar ou liberar volta ao mesmo exemplar.
+- **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
+  `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
+  (mesma carta, acabamento e idioma).
+
 ### Modo de gravação do cadastro: cartinhas em carrossel (20/10/2026)
 - **O pedido do dono:** escolher o algoritmo (como o vídeo foi gravado) na criação e na edição da pipeline, em cartinhas num carrossel;
   depois, cada uma ganha uma animação de como gravar.

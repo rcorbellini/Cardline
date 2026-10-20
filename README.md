@@ -80,7 +80,7 @@ da foto, em **Preferências**, e valem neste aparelho. Quem visita um perfil sem
 O endereço acompanha a navegação, então dá para mandar o link de onde você está. Ele guarda a aba, o jogo, a sub-aba
 da coleção, a busca e os filtros, o tipo de pipeline e a carta aberta no detalhe. Por exemplo,
 `cardline.com.br/@nome#/colecao/lacrados?jogo=pokemon` abre os selados de Pokémon, e
-`…#/colecao?jogo=lorcana&busca=elsa&carta=…` abre o detalhe da carta. Quem recebe o link vê a mesma tela (se o
+`…#/colecao?jogo=lorcana&busca=elsa&carta=…` abre o detalhe da carta (com `&exemplar=ID`, já num exemplar). Quem recebe o link vê a mesma tela (se o
 perfil é público ou foi compartilhado com a pessoa). Se a pessoa precisar entrar para negociar, ela volta para o
 mesmo lugar depois de entrar.
 
@@ -103,7 +103,7 @@ A coleção é editável pelo dono:
   (compra, troca fora do cardline), com acabamento, idioma (Magic e Pokémon) e quantidade, pelo preço de hoje. Para
   muitas cartas, o link **Tente pela pipeline de cadastro** abre a nova pipeline já no cadastro de coleção
   (`#/nova?tipo=cadastro`).
-- No detalhe da carta, **+ Mais uma** (no título **Cópias**) repete a carta, e cada cópia tem **Editar** (foil ou
+- No detalhe da carta, **+ Mais um** (no título **Exemplares**) repete a carta, e cada exemplar tem **Editar** (foil ou
   não, idioma, ou trocar por outra carta) e **Remover**. O link do TCGplayer fica no título **Preço de hoje**.
 - Corrigir ou remover uma cópia de pipeline muda só a coleção: a pipeline e o vídeo continuam como foram
   identificados, e reprocessar a pipeline não desfaz a correção nem traz de volta a carta removida (na lista da
@@ -173,8 +173,8 @@ entram em cada lista.
 
 - **Reserva:** as cópias que completam uma lista ganham um cadeado e ficam fora das negociações: ninguém pede, e
   você não oferece. Nas listas compartilhadas, a mesma cópia serve a todas em que a carta aparece (uma épica do Jafar
-  conta na coleção de épicas e num deck compartilhado). Quer trocar mesmo assim? **Liberar para troca**, nas cópias do detalhe da carta (e
-  **Reservar de novo** desfaz). A cópia liberada continua contando na lista.
+  conta na coleção de épicas e num deck compartilhado). Quer trocar mesmo assim? **Liberar**, na linha Troca do exemplar no detalhe da carta (e
+  **Reservar** desfaz). A cópia liberada continua contando na lista.
 - **Procura:** quem vê a sua coleção vê as suas listas e o que falta nelas. No fim
   da sua lista, **@fulano tem N cartas que faltam** mostra as cópias livres de quem você vê (perfis públicos e quem
   compartilha com você), com **Pedir**, que põe a carta na negociação. Na lista de outra pessoa, **Você tem** mostra
@@ -338,10 +338,13 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
 5. Na pipeline, **Original enviado** mostra o vídeo ou a foto que você mandou, para saber qual pipeline é qual (só o dono e o
    administrador abrem). O administrador também pode, em qualquer pipeline, corrigir, mudar as opções, reprocessar e excluir
    (o dono recebe um aviso); postar nas redes continua de quem é dono.
-6. No **detalhe de uma carta**, quando há cópias vindas de uma pipeline, o topo vira um leque: a imagem oficial na frente e as
-   fotos das cópias (o recorte do vídeo ou da foto) atrás; as setas (ou o teclado, ou arrastar) trazem a próxima para a frente, e
-   tocar na da frente a abre ampliada. Cada cópia da lista mostra a miniatura da foto dela, e a negociação também, para ver o
-   estado da carta.
+6. O **detalhe de uma carta** é da impressão e junta todos os seus exemplares, de qualquer idioma ou acabamento (5 Jafar,
+   cada um num idioma ou foil, aparecem juntos). O topo é um leque: a imagem oficial na frente e cada exemplar atrás, com a foto
+   dele (o recorte do vídeo ou da foto; sem foto, a imagem oficial do idioma dele). As setas (ou o teclado, ou arrastar) trazem o
+   próximo para a frente, e tocar no da frente o abre ampliado. **O painel ao lado troca junto:** com a imagem oficial, a
+   referência (set, número, raridade, o preço de hoje, as outras impressões, as suas listas e a lista dos exemplares); com um
+   exemplar, o que é só dele (idioma, acabamento, de onde veio, o valor na entrada e hoje, a reserva e a troca, Editar e
+   Remover). O endereço guarda o exemplar aberto (`&exemplar=ID`). A negociação também mostra a foto de cada cópia.
 7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
    detecta a pilha sozinho, conta uma cópia por carta virada e procura também nos sets que a detecção não achou. Na pipeline,
    Os sets ficam num editor como o das listas: a linha **Automático** e uma linha com chave por set (os achados no vídeo entram

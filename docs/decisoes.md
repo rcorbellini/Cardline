@@ -451,6 +451,33 @@ problema jurídico.
 - **Não roda** na abertura de Lorcana (a foil vem da estrutura do booster) nem nos selados.
 - **Custo:** o extra `foil` (torch e transformers, só CPU, os mesmos da narração) e o modelo de ~600 MB no disco.
 
+## Exemplares: referência, estado e mídia (20/10/2026)
+
+O dono pediu que o detalhe da carta separasse os dados da referência (a carta do catálogo) dos de cada exemplar: a mesma carta
+pode estar 5 vezes na coleção, cada uma num idioma, num estado, foil ou não, em decks diferentes, uma para troca e outra não, e
+cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (um commit cada):
+
+1. **O detalhe é da impressão** e junta todos os exemplares; o painel troca com a carta da frente do leque (feito em
+   20/10/2026; o desenho está em `docs/design.md`). A grade continua separando por acabamento e idioma, para não mexer nos
+   filtros nem nos totais.
+2. **Estado de conservação** na escala do TCGplayer (de onde vem o preço), com nome em português: NM quase nova, LP pouco
+   usada (o SP da LigaMagic), MP usada, HP muito usada, DMG danificada. O valor de hoje do exemplar é o mercado × um fator
+   (100, 85, 70, 50 e 35%), mostrado como estimado. **Sem estado conta como NM**, para nenhum valor mudar sem a pessoa mexer.
+   A valorização compara mercado com mercado (o estado não aparece como perda) e o preço da abertura não muda. O estado
+   guarda quem o deu (`condition_by`: a pessoa ou a IA), para a pipeline de qualidade só sugerir.
+3. **Mídia do exemplar**, não só foto: fotos e clipes. O clipe mostra o que a foto não mostra (o brilho da foil e os riscos
+   com a luz passando), e os defeitos identificam o exemplar numa troca. Formato MP4 mudo em loop, não GIF (o GIF tem 256
+   cores, estraga o degradê da foil e pesa umas 10 vezes mais). Quem vê a coleção vê a mídia; o EXIF (a posição GPS) sai.
+4. **Clipe automático do scan:** uns 2 a 3 s em volta do instante da carta, estabilizado e recortado nela (sem mão, fundo nem
+   som). Automático na abertura; no cadastro, sob demanda (um fichário de 500 cartas daria uns 250 MB, e a página parada quase
+   não mostra reflexo).
+5. Escolher o exemplar: fixar um exemplar numa lista, o interesse por exemplar e a mídia na negociação.
+6. **Pipeline de qualidade:** um vídeo só da carta (frente inclinando, virar, verso), que gera frente, verso, cantos, o clipe
+   do reflexo, a centralização e a sugestão de estado.
+
+- **Sem limite por plano** para a mídia: o dono vai trocar os limites por créditos de uso.
+- Os idiomas além de inglês e português ficam para depois da etapa 3 (mexem também no cadastro e no vídeo).
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.
