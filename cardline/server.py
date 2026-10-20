@@ -3089,6 +3089,12 @@ def create_app(settings: Settings) -> FastAPI:
             return RedirectResponse(f"/@{user.handle}" + (f"?{query}" if query else ""), 302)
         return HTMLResponse(page_html(WEB / "index.html"), headers={"Cache-Control": "private, no-cache"})
 
+    @app.post("/compartilhar")
+    def share_fallback():
+        """O "Compartilhar" do celular entrega o vídeo ao service worker (web/sw.js), que o guarda no aparelho. Se o
+        POST chegou aqui, o service worker ainda não estava ativo: o vídeo não veio, e a página avisa."""
+        return RedirectResponse("/?compartilhado=erro", 303)
+
     @app.get("/termos")
     def terms_page():
         """O termo de uso dos vídeos pelos perfis parceiros: a página aberta a todos e o popup da chave usam o mesmo

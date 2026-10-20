@@ -356,6 +356,12 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
 10. **Enviar e processar** (ou **Enviar e cadastrar**): a barra mostra o envio. Ao terminar, a página abre a
    pipeline e acompanha o progresso sozinha.
 
+**Pelo "Compartilhar" do celular:** com o cardline instalado na tela de início (Android, Chrome), abra um vídeo na
+galeria, toque em **Compartilhar** e escolha **Cardline**: o app abre na Nova pipeline com o vídeo já escolhido, e
+você só confere as opções e envia. Vale um vídeo por vez. Quem ainda não entrou vê a entrada primeiro, e o vídeo
+espera no aparelho (por até 6 h). Se o app foi instalado antes dessa função, o Chrome atualiza o ícone sozinho em
+até um dia; reinstalar adianta. O iPhone não tem esse recurso.
+
 Um vídeo que já foi processado é recusado, com um link para a pipeline original.
 
 ### Pipelines

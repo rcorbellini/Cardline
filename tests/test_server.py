@@ -175,3 +175,16 @@ def test_an_old_domain_goes_to_the_public_address(tmp_path, monkeypatch):
         assert via("www.cardline.com.br").headers["location"] == "https://cardline.com.br/api/auth/me?x=1"
         assert via("cardline.com.br").status_code == 200
         assert client.get("/api/auth/me").status_code == 200  # pela rede de casa, nada muda
+
+
+def test_the_installed_app_is_a_share_target_for_videos(client):
+    """O "Compartilhar" do celular lista o cardline instalado: o manifesto aponta o POST para /compartilhar, e o
+    service worker (que guarda o vídeo no aparelho) atende esse endereço."""
+    share = client.get("/manifest.json").json()["share_target"]
+    assert share["action"] == "/compartilhar" and share["method"] == "POST"
+    assert share["enctype"] == "multipart/form-data"
+    assert share["params"]["files"][0]["accept"] == ["video/*"]
+    assert "'/compartilhar'" in client.get("/sw.js").text
+    # sem o service worker ativo, o POST cai no servidor, que manda de volta para a página com o aviso
+    r = client.post("/compartilhar", files={"video": ("a.mp4", b"x", "video/mp4")}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/?compartilhado=erro"

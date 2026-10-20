@@ -2854,6 +2854,25 @@ $('#new-form').onsubmit = async ev => {
   }
 };
 window.addEventListener('beforeunload', e => { if (S.uploading) e.preventDefault(); });
+// "Compartilhar" um vídeo da galeria para o cardline instalado: o service worker (sw.js) o guardou no aparelho, e aqui
+// ele vira o arquivo escolhido da Nova pipeline. Vale por 6 h (o mesmo prazo dos envios pela metade).
+async function takeSharedVideo() {
+  if (!('caches' in window) || RO()) return false;
+  let file = null;
+  try {
+    const cache = await caches.open('cardline-compartilhado'), res = await cache.match('/compartilhado');
+    if (!res) return false;
+    await cache.delete('/compartilhado');
+    if (Date.now() - Number(res.headers.get('X-Hora')) < 6 * 3600e3) {
+      file = new File([await res.blob()], decodeURIComponent(res.headers.get('X-Nome') || 'video.mp4'), { type: res.headers.get('Content-Type') || 'video/mp4' });
+    }
+  } catch (e) { console.warn(e); }
+  if (!file) return false;
+  history.replaceState(null, '', location.pathname + location.search + '#/nova');
+  await route();
+  pickFile(file);
+  return true;
+}
 
 // ---- gráfico: gasto vs valor das cartas ----
 const SERIES = [  // cor segue a série (slots validados), nunca a posição
@@ -5950,6 +5969,9 @@ async function refresh(collectionToo = false) {
   applyAccount();
   $('#app').hidden = false;
   pushInit();
+  if (S.me?.user && 'serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});  // também recebe o "Compartilhar" do sistema, sem os avisos ligados
+  }
   S.meta = await api('/api/meta');
   GAMES = Object.fromEntries(S.meta.games.map(g => [g.key, { ...g,
     rar: Object.fromEntries(g.rarities.map(([k, label, color], rank) => [k, { label, color, rank }])),
@@ -5968,7 +5990,13 @@ async function refresh(collectionToo = false) {
     if (main && GAMES[main]) { S.game = main; renderGameSwitch(); }
   }
   buildEntries(); setupFilters();
-  await route();
+  const share = new URLSearchParams(location.search).get('compartilhado');
+  if (share) history.replaceState(null, '', location.pathname + location.hash);
+  if (share === 'erro') {  // o vídeo compartilhado não chegou (o service worker ainda não estava ativo)
+    history.replaceState(null, '', location.pathname + '#/nova');
+    await route();
+    newError('Não deu para receber o vídeo compartilhado. Escolha o arquivo aqui.');
+  } else if (!(await takeSharedVideo())) await route();
   await refresh();
   if (RO() && !GAMES[urlGame] && !S.runs.length && !entries.length && S.runsAll.length) {  // perfil alheio: abre no jogo que o dono mais usa
     const count = {};

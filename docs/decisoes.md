@@ -219,6 +219,17 @@ problema jurídico.
     e os ícones (`scripts/make_brand.py`);
   - sair da conta no aparelho desativa os avisos dele.
 
+- **Compartilhar um vídeo para o cardline** (pedido do dono, 20/10/2026), pelo `share_target` do `manifest.json`
+  (Android/Chrome, com o app instalado; o iOS não tem):
+  - o POST do sistema vai para `/compartilhar` e o service worker (`web/sw.js`) o atende: guarda o vídeo no Cache
+    API do aparelho e redireciona para `/?compartilhado=1`. O servidor nunca recebe o arquivo (o túnel recusa mais
+    de 100 MB); a rota `POST /compartilhar` do servidor só cobre o service worker ainda inativo e avisa na página;
+  - a página pega o vídeo ao abrir (`takeSharedVideo`), em qualquer entrada, e o põe como o arquivo da Nova
+    pipeline. Vale por 6 h, o que cobre a ida pela tela de entrada do Google. O envio segue o de sempre, em partes;
+  - o service worker passou a ser registrado em toda abertura de quem entrou, não só ao ativar os avisos;
+  - só vídeo, e só o primeiro se vierem vários. A foto fica de fora para o cardline não aparecer em todo
+    compartilhamento de imagem.
+
 - **Cadastro de vários sets e de fichário** (pedido do dono, 12/10/2026, com o vídeo de cadastro de Pokémon, a
   pipeline #16, de teste). O vídeo folheava um fichário de 4 cartas por página, de 5 sets, e o cadastro registrava
   só 3 cartas. Havia três problemas:
