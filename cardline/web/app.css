@@ -1627,3 +1627,4 @@ dialog.dlg.shotsdlg { padding: 22px; }  /* o dialog.dlg (padding 0) ganharia de 
 
 .tradeitem.hasphoto { grid-template-columns: 52px 52px minmax(0, 1fr) auto; }
 .tradeitem .tradephoto { width: 52px; border-color: color-mix(in srgb, var(--text) 18%, transparent); }
+.nowrap { white-space: nowrap; }

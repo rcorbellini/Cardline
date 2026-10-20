@@ -463,47 +463,63 @@ def test_a_card_the_owner_has_but_another_exclusive_list_holds_is_busy_not_missi
     assert (items["sol"]["busy"], items["stone"]["own"], items["stone"]["busy"]) == (0, 0, 0)
 
 
-def test_a_copy_pinned_to_a_list_goes_to_it_and_the_others_take_the_rest(settings, people):
-    """Dois decks pedem 1 Jafar comum cada; dos 3 que o dono tem, ele fixa o terceiro (o mais novo) no segundo deck."""
+def test_each_copy_says_which_lists_it_stays_in(settings, people):
+    """Nas listas, o dono escolhe o exemplar: o Jafar comum mais novo vai para o deck; o mais antigo sai da coleção."""
     con, boss, friend = people
     with TestClient(create_app(settings)) as client:
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
-        one = client.post("/api/lists", json={"game": "lorcana", "name": "Deck 1", "kind": "deck", "exclusive": True}).json()["id"]
-        two = client.post("/api/lists", json={"game": "lorcana", "name": "Deck 2", "kind": "deck", "exclusive": True}).json()["id"]
-        for lst in (one, two):
-            client.put(f"/api/lists/{lst}/cards/jafar", json={"qty": 1})
+        deck = client.post("/api/lists", json={"game": "lorcana", "name": "Deck", "kind": "deck", "exclusive": True}).json()["id"]
+        album = client.post("/api/lists", json={"game": "lorcana", "name": "Coleção", "exclusive": False}).json()["id"]
         jafars = [r[0] for r in con.execute("SELECT id FROM collection WHERE card_id = 'jafar' ORDER BY id")]
 
-        def holder() -> dict[int, list]:
+        def placed() -> dict[int, list]:
             mine = client.get("/api/collection").json()["owned"]
-            return {x["id"]: x["lists"] for o in mine for x in o["copies"] if x["id"] in jafars}
+            return {x["id"]: x["placed"] for o in mine for x in o["copies"] if x["id"] in jafars}
 
-        # automático: o deck conta pelo nome, então o Jafar épico (o mais antigo) vai para o primeiro deck e o comum
-        # mais antigo, para o segundo
-        before = holder()
-        assert before == {jafars[0]: [two], jafars[1]: None, jafars[2]: None}
-        assert client.put(f"/api/collection/{jafars[2]}/list", json={"list": two}).status_code == 200
-        # fixado, o terceiro fica no segundo deck, e o mais antigo fica livre
-        assert holder() == {jafars[0]: None, jafars[1]: None, jafars[2]: [two]}
+        def want(lst) -> dict[str, int]:
+            got = next(x for x in client.get("/api/lists?game=lorcana").json()["lists"] if x["id"] == lst)
+            return {x["card"]: x["qty"] for x in got["cards"]}
+
+        # pôr o terceiro no deck: a carta entra no deck, com uma cópia, e é este exemplar que fica nela
+        assert client.put(f"/api/collection/{jafars[2]}/lists/{deck}", json={"inside": True}).status_code == 200
+        assert want(deck) == {"jafar": 1}
+        assert placed() == {jafars[0]: [], jafars[1]: [], jafars[2]: [deck]}
+        # pôr outro no deck cheio: o deck ganha mais uma cópia (este exemplar), em vez de trocar
+        client.put(f"/api/collection/{jafars[1]}/lists/{deck}", json={"inside": True})
+        assert want(deck) == {"jafar": 2}
+        assert placed() == {jafars[0]: [], jafars[1]: [deck], jafars[2]: [deck]}
+        # na coleção a completar (uma de cada), o escolhido toma o lugar do que a reserva automática daria
+        client.put(f"/api/collection/{jafars[0]}/lists/{album}", json={"inside": True})
+        assert placed()[jafars[0]] == [album]
+        # tirar do deck: a lista continua pedindo 2 e pega outro, nunca este. O deck conta pelo nome, então vem o Jafar
+        # épico (livre), antes do comum que o dono pôs na coleção
+        client.put(f"/api/collection/{jafars[1]}/lists/{deck}", json={"inside": False})
+        assert want(deck) == {"jafar": 2}
+        assert placed() == {jafars[0]: [album], jafars[1]: [], jafars[2]: [deck]}
+        epic = con.execute("SELECT id FROM collection WHERE card_id = 'jafar_epic'").fetchone()[0]
         mine = client.get("/api/collection").json()["owned"]
-        assert [x["pin"] for o in mine for x in o["copies"] if x["id"] == jafars[2]] == [two]
-        # a lista de outra conta, de outro jogo ou de ninguém não serve; sem lista, volta ao automático
-        assert client.put(f"/api/collection/{jafars[2]}/list", json={"list": 999}).status_code == 404
-        client.put(f"/api/collection/{jafars[2]}/list", json={"list": None})
-        assert holder() == before
-        # excluir a lista solta o exemplar
-        client.put(f"/api/collection/{jafars[2]}/list", json={"list": two})
-        client.delete(f"/api/lists/{two}")
-        assert con.execute("SELECT list_pin FROM collection WHERE id = ?", (jafars[2],)).fetchone()[0] is None
+        assert [x["placed"] for o in mine for x in o["copies"] if x["id"] == epic] == [[deck]]
+        # a lista de outra conta ou de outro jogo não serve
+        other = client.post("/api/lists", json={"game": "magic", "name": "Magic"}).json()["id"]
+        assert client.put(f"/api/collection/{jafars[0]}/lists/{other}", json={"inside": True}).status_code == 400
+        assert client.put(f"/api/collection/{jafars[0]}/lists/999", json={"inside": True}).status_code == 404
+        # excluir a lista leva junto a escolha
+        client.delete(f"/api/lists/{deck}")
+        assert con.execute("SELECT COUNT(*) FROM copy_lists WHERE list_id = ?", (deck,)).fetchone()[0] == 0
 
 
-def test_old_database_gets_the_list_pin_of_each_copy(tmp_path):
+def test_old_database_moves_the_pinned_list_to_the_copy_lists(tmp_path):
     path = tmp_path / "antigo.db"
     old = sqlite3.connect(path)
+    old.execute("CREATE TABLE lists (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, game TEXT NOT NULL,"
+                " name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
     old.execute("CREATE TABLE collection (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, foil INTEGER NOT NULL DEFAULT 0,"
-                " run_id INTEGER, added_at TEXT NOT NULL, user_id INTEGER, scan_uid TEXT, crop TEXT, condition TEXT, condition_by TEXT)")
-    old.execute("PRAGMA user_version = 35")
+                " run_id INTEGER, added_at TEXT NOT NULL, user_id INTEGER, scan_uid TEXT, crop TEXT, condition TEXT, condition_by TEXT,"
+                " list_pin INTEGER)")
+    old.execute("INSERT INTO lists(user_id, game, name, created_at, updated_at) VALUES (1, 'lorcana', 'Deck', '', '')")
+    old.execute("INSERT INTO collection(card_id, added_at, user_id, list_pin) VALUES ('jafar', '2026-10-20', 1, 1)")
+    old.execute("PRAGMA user_version = 36")
     old.commit()
     old.close()
     con = db.connect(path)
-    assert "list_pin" in {r[1] for r in con.execute("PRAGMA table_info(collection)")}
+    assert [tuple(r) for r in con.execute("SELECT collection_id, list_id, pin FROM copy_lists")] == [(1, 1, 1)]

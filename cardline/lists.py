@@ -47,6 +47,8 @@ class Plan:
     have_side: dict[int, dict[str, int]] = field(default_factory=dict)  # o mesmo, no sideboard do deck
     reserved: dict[int, list[int]] = field(default_factory=dict)  # cópia → listas que ela completa
     used: set[int] = field(default_factory=set)  # as cópias que contam em alguma lista (as liberadas também)
+    placed: dict[int, list[int]] = field(default_factory=dict)  # cópia → listas em que ela conta (reservada ou liberada)
+    placed_side: set[tuple[int, int]] = field(default_factory=set)  # (cópia, lista): ela conta no sideboard do deck
     # o que a lista pede e o dono TEM, mas está reservado por outra lista exclusiva: lista → carta → {outra lista: cópias}
     busy: dict[int, dict[str, dict[int, int]]] = field(default_factory=dict)
     busy_side: dict[int, dict[str, dict[int, int]]] = field(default_factory=dict)
@@ -566,17 +568,22 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
 def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None = None, exclude_run: int | None = None) -> Plan:
     """Quais cópias completam cada lista da conta. As exclusivas vêm primeiro, na ordem das listas, e cada cópia que
     uma delas pega é só dela. Depois as compartilhadas dividem o que sobrou: a mesma cópia serve a todas. Cada carta
-    da lista pega as cópias dela (a carta exata na coleção, o nome no deck) nesta ordem: a que o dono fixou nela
-    (`list_pin`), as não liberadas, as que já contam noutra lista compartilhada e as mais antigas; a fixada em outra lista
-    vem por último (só se não houver outra). As liberadas contam no progresso, mas não ficam reservadas.
+    da lista pega as cópias dela (a carta exata na coleção, o nome no deck) nesta ordem: a que o dono pôs nela no
+    exemplar (`copy_lists`), as não liberadas, as que já contam noutra lista compartilhada e as mais antigas; a que o dono
+    pôs só em outra lista vem por último, e a que ele tirou desta nunca entra. As liberadas contam no progresso, mas não
+    ficam reservadas.
     Com `exclude_run`, a coleção é a de antes daquela pipeline (sem as cópias dela)."""
     lists = of(con, user_id) if lists is None else lists
     out = Plan()
     if not lists:
         return out
-    copies = con.execute("SELECT c.id, c.card_id, c.foil, c.tradable, c.list_pin, k.game, k.name, k.version FROM collection c"
+    copies = con.execute("SELECT c.id, c.card_id, c.foil, c.tradable, k.game, k.name, k.version FROM collection c"
                          " JOIN cards k ON k.id = c.card_id WHERE c.user_id = ? AND (c.run_id IS NULL OR c.run_id IS NOT ?)"
                          " ORDER BY c.id", (user_id, exclude_run)).fetchall()
+    pins = {(r[0], r[1]): r[2] for r in con.execute(
+        "SELECT p.collection_id, p.list_id, p.pin FROM copy_lists p JOIN collection c ON c.id = p.collection_id"
+        " WHERE c.user_id = ?", (user_id,))}
+    pinned = {cid for (cid, _), p in pins.items() if p}  # as cópias que o dono pôs em alguma lista
     by_card, by_name = defaultdict(list), defaultdict(list)
     for c in copies:
         by_card[c["card_id"]].append(c)
@@ -598,10 +605,11 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
             have = out.have_side.setdefault(lst["id"], {}) if side else out.have[lst["id"]]
             for card_id, qty in want.items():
                 pool = by_name.get(names.get(card_id), []) if lst["kind"] == "deck" else by_card.get(card_id, [])
-                pool = [c for c in pool if c["id"] not in taken and (c["foil"] or not lst["foil_only"])]
+                pool = [c for c in pool if c["id"] not in taken and (c["foil"] or not lst["foil_only"])
+                        and pins.get((c["id"], lst["id"])) != 0]  # o dono tirou este exemplar desta lista
                 theirs = [c for c in pool if claimed.get(c["id"], lst["id"]) != lst["id"]]  # já são de outra lista exclusiva
                 pool = [c for c in pool if c["id"] not in claimed]
-                pin = lambda c: 0 if c["list_pin"] == lst["id"] else 2 if c["list_pin"] else 1  # noqa: E731
+                pin = lambda c: 0 if pins.get((c["id"], lst["id"])) else 2 if c["id"] in pinned else 1  # noqa: E731
                 chosen = sorted(pool, key=lambda c: (pin(c), bool(c["tradable"]), c["id"] not in out.used, c["id"]))[:qty]
                 have[card_id] = len(chosen)
                 if theirs and len(chosen) < qty:  # falta cópia para esta lista, mas o dono a tem: está noutra lista
@@ -609,6 +617,10 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
                     (out.busy_side if side else out.busy).setdefault(lst["id"], {})[card_id] = dict(counts)
                 for c in chosen:
                     out.used.add(c["id"])
+                    if lst["id"] not in out.placed.setdefault(c["id"], []):
+                        out.placed[c["id"]].append(lst["id"])
+                    if side:
+                        out.placed_side.add((c["id"], lst["id"]))
                     taken.add(c["id"])
                     if lst["exclusive"]:
                         claimed[c["id"]] = lst["id"]
@@ -622,21 +634,31 @@ def reserved(con: sqlite3.Connection, user_id: int) -> dict[int, list[int]]:
     return plan(con, user_id).reserved
 
 
-def set_pin(con: sqlite3.Connection, user_id: int, copy_id: int, list_id: int | None) -> None:
-    """Fixa o exemplar numa lista da conta: ela fica com ele quando há escolha (o foil no deck, o quase novo na coleção).
-    Sem `list_id`, a escolha volta a ser automática."""
-    row = con.execute("SELECT c.id, k.game FROM collection c JOIN cards k ON k.id = c.card_id WHERE c.id = ? AND c.user_id = ?",
-                      (copy_id, user_id)).fetchone()
+def place(con: sqlite3.Connection, user_id: int, copy_id: int, list_id: int, inside: bool) -> None:
+    """O dono diz, no exemplar, se ele fica na lista. Dentro: a lista pega este antes dos outros; sem a carta, ela entra
+    na lista, e no deck cheio ganha mais uma cópia (na coleção a completar, este toma o lugar do outro). Fora: a lista
+    nunca pega este, e continua pedindo a carta (fica com outro exemplar, se houver, ou falta)."""
+    row = con.execute("SELECT c.id, c.card_id, k.game FROM collection c JOIN cards k ON k.id = c.card_id"
+                      " WHERE c.id = ? AND c.user_id = ?", (copy_id, user_id)).fetchone()
     if row is None:
         raise LookupError("Esse exemplar não está na sua coleção.")
-    if list_id is not None:
-        lst = con.execute("SELECT game FROM lists WHERE id = ? AND user_id = ?", (list_id, user_id)).fetchone()
-        if lst is None:
-            raise LookupError("Essa lista não é sua.")
-        if lst["game"] != row["game"]:
-            raise ValueError("A lista é de outro jogo.")
+    lst = get(con, user_id, list_id)
+    if lst["game"] != row["game"]:
+        raise ValueError("A lista é de outro jogo.")
+    want = members(con, lst)
+    card = db.card(con, row["card_id"])
+    member = row["card_id"] if row["card_id"] in want else next(
+        (cid for cid in want if lst["kind"] == "deck" and (c := db.card(con, cid)) and _key(c) == _key(card)), None)
+    before = plan(con, user_id) if inside and member and lst["kind"] == "deck" else None
     with con:
-        con.execute("UPDATE collection SET list_pin = ? WHERE id = ?", (list_id, copy_id))
+        con.execute("INSERT INTO copy_lists(collection_id, list_id, pin) VALUES (?, ?, ?)"
+                    " ON CONFLICT(collection_id, list_id) DO UPDATE SET pin = excluded.pin", (copy_id, list_id, int(inside)))
+    if not inside:
+        return
+    if member is None:
+        set_card(con, user_id, list_id, row["card_id"], 1)
+    elif before and list_id not in before.placed.get(copy_id, []) and before.have[list_id].get(member, 0) >= want[member]:
+        set_card(con, user_id, list_id, member, want[member] + 1)  # o deck estava cheio: mais uma cópia, a deste
 
 
 def set_tradable(con: sqlite3.Connection, user_id: int, copy_id: int, tradable: bool) -> None:

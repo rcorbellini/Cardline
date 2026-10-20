@@ -484,7 +484,8 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
    segurando a carta às vezes; o rosto e o fundo, nunca. As aberturas de antes ganham o clipe com "Rodar de novo daqui"
    no passo ou no exemplar, sob demanda.
 5. Escolher o exemplar: fixar um exemplar numa lista, o interesse por exemplar e a mídia na negociação. Feito em 20/10/2026
-   (esquema 36, `collection.list_pin`): fixar é preferência, não trava. A lista fixada pega o exemplar primeiro, e as
+   (esquema 36, `collection.list_pin`; trocado no mesmo dia pela tabela `copy_lists`, esquema 37, quando as listas foram para o
+   exemplar: uma chave por lista, ligar = fica, desligar = a lista nunca usa este): fixar é preferência, não trava. A lista fixada pega o exemplar primeiro, e as
    outras só o pegam se não houver outro; assim uma lista exclusiva de cima não fica sem a carta por causa de um "Fica
    em" de outra lista. O interesse leva `copy_id`; sem ele, continua a primeira cópia livre (o botão da grade).
 6. **Pipeline de qualidade:** um vídeo só da carta (frente inclinando, virar, verso), que gera frente, verso, cantos, o clipe

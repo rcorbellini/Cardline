@@ -110,7 +110,7 @@ A coleção é editável pelo dono:
   pipeline, ela aparece como "fora da coleção"). O preço de quando a cópia entrou passa a ser o do acabamento certo
   no dia da abertura.
 
-O funil dos filtros da Coleção tem também **Lista**: um botão que abre a escolha de listas (as chaves do detalhe da carta), e mostra só as cartas que estão em alguma das **suas** listas marcadas (pode ser mais de uma). Na
+O funil dos filtros da Coleção tem também **Lista**: um botão que abre a escolha de listas, e mostra só as cartas que estão em alguma das **suas** listas marcadas (pode ser mais de uma). Na
 coleção de outra pessoa, ele usa as suas listas também, para ver o que ela tem do que você procura.
 
 **Selados** (ao lado de **Cartas**, no topo da Coleção) guarda boosters, caixas, decks, boxes e outros produtos
@@ -136,7 +136,7 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
   todas ao deck** e **Adicionar todas ao side**, e uma lista colada com `SIDEBOARD:` aparece separada: cada botão põe
   só a sua seção (sem a seção, os dois põem todas; o que vem depois da linha em branco, como o comandante, volta para
   o deck). Na coleção o botão é **+ Adicionar à coleção**, e no deck de Lorcana e Pokémon, **+ Adicionar ao deck**. No
-  detalhe da carta, cada deck de Magic tem uma linha para o deck e outra para o side. As cópias do side também ficam
+  detalhe aberto pela página do deck, o grupo "Na lista" vale para o board que está na tela (deck ou side). As cópias do side também ficam
   reservadas, e são outras cópias que as do deck. Nos outros jogos, a seção do sideboard colada é avisada e fica de
   fora.
 
@@ -160,7 +160,8 @@ ordem e, no funil, o set, a raridade, **Tenho e falta**, as tintas, as cópias q
 para **colar uma lista** em texto (as linhas não reconhecidas são avisadas; a seção `SIDEBOARD:` ou `Maybeboard` fica de fora, até a linha em branco, e o que vem depois dela, como o comandante, volta para o deck). Ali, as cartas que você tem aparecem
 coloridas, e as que já estão na lista têm o ✓. O catálogo só aparece com uma busca ou um filtro.
 
-**Tocar numa carta abre o detalhe**, e lá a chave de cada lista põe ou tira a carta. **Adicionar todas (N)** (na
+**Tocar numa carta abre o detalhe**, e lá o grupo **Na lista “…”** muda a quantidade dela nesta lista (− e +, no deck) ou a tira.
+Em qual lista cada exemplar fica é no próprio exemplar (abaixo). **Adicionar todas (N)** (na
 busca) e **Remover todas (N)** (na lista) valem para o que o filtro mostra, sempre com a quantidade. A lista nova abre
 já em **Adicionar cartas**. Quem vê a sua coleção vê também as listas: elas têm a mesma visibilidade da conta. No
 perfil de outra pessoa, **Copiar para as minhas listas** cria uma lista sua com as mesmas cartas (conta no limite do
@@ -357,8 +358,10 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    Tocar numa miniatura amplia (o clipe, no player do navegador), e ali ficam **Usar como capa** (a capa aparece no leque e
    na lista dos exemplares; o clipe da capa toca sozinho só na frente do leque, com o botão de pausar, e fica parado com o
    "reduzir movimento") e **Remover**. Quem vê a sua coleção vê a mídia, e numa troca ela vai junto com a carta.
-   **Escolher o exemplar:** em "Listas e troca", **Fica em** fixa o exemplar numa das listas que têm a carta (o foil no
-   deck, o quase novo na coleção): ela fica com ele quando há escolha, e as outras pegam os demais. No perfil de outra
+   **As listas são do exemplar:** a referência não mostra listas. Em cada exemplar, o grupo **Listas** tem uma chave por lista
+   sua: ligada, a lista fica com este exemplar (a carta entra nela, se faltar; no deck cheio, mais uma cópia; na coleção a
+   completar, ele toma o lugar do outro). Desligada, a lista não usa este exemplar: continua pedindo a carta e pega outro,
+   se houver. A quantidade de cada carta numa lista muda na página da lista. No perfil de outra
    pessoa, **Tenho interesse neste** põe na negociação aquele exemplar, com o estado e as fotos dele, e a negociação mostra
    a capa de cada cópia (tocar abre as fotos e os clipes dela). A negociação também mostra a foto de cada cópia.
 7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
@@ -760,13 +763,13 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}`, `{"condition": "MP"}` (`""` tira o estado) e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | POST | `/api/collection/{id}/media` | `{"upload": "…", "role": "frente"}`: uma foto ou um clipe do exemplar, enviado antes em partes (`/api/uploads`); a foto sai sem EXIF e o clipe sem som, com até 15 s |
 | POST | `/api/collection/{id}/clip` | tira o clipe do exemplar do vídeo da pipeline dele (o cadastro e as aberturas de antes do passo "Clipe de cada carta"); 409 quando a carta aparece pouco ou o vídeo não está mais aqui |
-| PUT | `/api/collection/{id}/list` | `{"list": 7}` fixa o exemplar numa lista sua (ela fica com ele quando há escolha); `null` volta ao automático |
+| PUT | `/api/collection/{id}/lists/{lista}` | `{"inside": true}` põe o exemplar na lista (a carta entra nela, se faltar; no deck cheio, mais uma cópia); `false` tira só este exemplar (a lista continua pedindo a carta) |
 | PUT | `/api/collection/{id}/cover` | `{"media": 12}` escolhe a capa do exemplar; `null` volta ao recorte do scan (ou à primeira mídia) |
 | DELETE | `/api/media/{id}` | tira a foto ou o clipe (o arquivo sai) |
 | GET | `/media/{arquivo}` | a foto, o clipe ou a miniatura, para quem vê a coleção do dono |
 | PUT | `/api/collection/{id}/tradable` | `{"tradable": true}` libera para troca a cópia que completa uma lista; `false` reserva de novo |
 | GET / POST | `/api/lists?game=lorcana` | as listas do dono da página, na ordem dele (têm a visibilidade da conta), cada uma com as cartas (`qty` e `have`), `exclusive`, o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "exclusive", "foil_only", "text"}` cria no fim da ordem (403 passou do limite do plano; o deck nasce exclusivo); devolve as linhas do `text` não reconhecidas em `unknown` |
-| GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção e as chaves do detalhe da carta) |
+| GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção) |
 | PATCH / DELETE | `/api/lists/{id}` | `{"name", "foil_only", "exclusive"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown`, `ignored` e as fotos (`side=true` olha o sideboard; `both=true`, no deck de Magic, traz o deck e o side juntos, com `add` e `add_side`) em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |

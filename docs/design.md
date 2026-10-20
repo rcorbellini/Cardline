@@ -328,9 +328,12 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
   outra pessoa. É um botão (`.fieldbtn`, a cara do select, com o ">" no fim) que mostra "Todas as listas", o nome da lista ou "2 listas"
   e abre o diálogo "Escolher listas" (abaixo): dá para marcar mais de uma, e a coleção mostra as cartas que estão em alguma delas
   (`lista=1,3` no endereço).
-- **No detalhe da carta**, o grupo "Listas" ("Nas suas listas" no perfil de outra pessoa): cada uma das suas listas é
-  uma linha com o nome e a chave (`.switch`) de pôr ou tirar; dentro dela, "tem/falta" ou, no deck, o `.stepper`
-  (− 2 de 4 +). Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
+- **No detalhe da carta** (20/10/2026, pedido do dono: "é o exemplar que fica alocado em um deck"), as listas ficam no
+  **exemplar**, não na referência: o grupo "Listas" tem uma linha por lista sua, com o nome e a chave (`.switch`) que diz
+  se ESTE exemplar fica nela (`copyLists`). A referência não mostra listas, nem no perfil de outra pessoa. Aberto pela
+  página de uma lista (`openFrom`), o detalhe ganha só o grupo "Na lista “nome”", com o `.stepper` do deck (− 2 de 4 +) ou
+  "Tirar"/"Pôr na lista" da coleção: é o controle da lista de onde a pessoa veio, e o único lugar para mudar a quantidade
+  de uma carta. Uma chave por lista é mais clara que um seletor "+ Adicionar a uma lista".
 
 ### Card de explicação da tela (`tipCard`, 16/10/2026)
 O texto que explica para que serve uma tela (e como encher) fica em cards, nunca solto no meio da página. É o padrão
@@ -913,12 +916,12 @@ mesmo em todos os gráficos:
 - **Clipe do vídeo sob demanda (etapa 4):** quando o exemplar veio de um vídeo que ainda está no cardline e não tem o clipe
   do scan, "Fotos e clipes" ganha a nota "O vídeo da pipeline #N ainda está aqui: Tirar o clipe da carta do vídeo" (`linkbtn`,
   ação terciária junto do que ela muda); durante o recorte, o texto vira "Recortando o clipe…".
-- **Escolher o exemplar (etapa 5):** "Fica em" é a primeira linha de "Listas e troca", um `select` ("Automático" e as listas
-  que têm a carta) com o "i" explicando a escolha; só aparece quando alguma lista tem a carta. No perfil de outra pessoa, o
+- **Escolher o exemplar (etapa 5):** o "Fica em" (um `select`) saiu no mesmo dia: as chaves das listas foram para o exemplar
+  (veja "No detalhe da carta", acima), e "Troca" virou um grupo à parte, só com "Reservado · Liberar". No perfil de outra pessoa, o
   exemplar tem o principal "Tenho interesse neste" (a única cor da tela), com a frase do que acontece embaixo; reservado,
   só a frase. Na negociação, a miniatura de cada cópia é a capa dela, com o número de fotos e clipes no selo; tocar abre a
   grade (`shotsDialog`) ou, com uma só, a mídia ampliada.
-  **Armadilha:** o detalhe aberto pelo endereço chega antes das listas, e o "Fica em" sumia; o `loadLists` redesenha o painel
+  **Armadilha:** o detalhe aberto pelo endereço chega antes das listas, e as chaves sumiam; o `loadLists` redesenha o painel
   aberto (`redrawPane`). E um `<dialog>` novo precisa de `dialog.dlg.classe` para o `padding`: o `dialog.dlg` (padding 0) ganha
   de uma classe só.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em

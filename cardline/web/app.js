@@ -918,7 +918,7 @@ function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), ig
       ${others.length ? kv('Ao todo, pelo nome', `${xs.length + others.reduce((n, o) => n + o.qty, 0)} ×`) : ''}
     </dl>
     ${own || !e.qty ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
-    ${listsSection(e)}
+    ${openFrom ? listHere(e) : ''}
     <p class="error" id="copy-error" hidden></p>
     ${chartSection(`Valor da carta${e.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}
     ${xs.length || own ? kvHead('Exemplares', own ? '<button class="btn ghost small" data-copy-more>+ Mais um</button>' : '') : ''}
@@ -931,10 +931,9 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
     : x.received ? `Recebido ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}` : `Posto à mão em ${dt(x.added)}`;
   const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${run?.photo || x.t == null ? '' : ` (${nf.format(x.t)} s)`}` : '';
   const d = x.paid != null && o.price != null ? o.price - x.paid : 0;
-  const names = (x.lists || []).map(id => S.lists?.lists.find(l => l.id === id)?.name).filter(Boolean);
   const trade = own
-    ? x.lists?.length ? kv('Troca', `${LOCK} Reservado${names.length ? ` para ${names.map(esc).join(', ')}` : ' numa lista'} · <button class="linkbtn" data-copy-free="${x.id}">Liberar</button>`)
-      : x.freed ? kv('Troca', `Liberado, mesmo completando uma lista · <button class="linkbtn" data-copy-lock="${x.id}">Reservar</button>`)
+    ? x.lists?.length ? kv('Troca', `<span class="nowrap">${LOCK} Reservado</span> <button class="linkbtn" data-copy-free="${x.id}">Liberar</button>`)
+      : x.freed ? kv('Troca', `Liberado, mesmo numa lista <button class="linkbtn" data-copy-lock="${x.id}">Reservar</button>`)
       : kv('Troca', 'Livre')
     : kv('Situação', x.locked ? `${LOCK} Reservado numa lista` : 'Livre');
   return `<h2>${esc(cardName(c, o.lang))}${o.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
@@ -956,8 +955,9 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
         : kv('Hoje', money(o.price), true)}
       ${kv(cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebido' : 'Quando posto', `${money(x.paid)}${x.paid ? ` <span class="${cls(d)}">${pctTxt(o.price, x.paid)}</span>` : ''}`)}
     </dl>
-    ${kvHead(own ? 'Listas e troca' : 'Troca')}
-    <dl class="kv">${own ? copyPin(x) : ''}${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
+    ${own ? copyLists(x) : ''}
+    ${kvHead('Troca')}
+    <dl class="kv">${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
     ${own ? '' : copyInterest(x)}
     ${mediaSection(x, own)}
     <p class="error" id="copy-error" hidden></p>
@@ -972,12 +972,31 @@ function copyInterest(x) {
   return `<div class="cardactions"><button class="btn" data-interest>Tenho interesse neste</button></div>
     <p class="muted small tradehint">Põe este exemplar na sua negociação com @${who}, com o estado e as fotos dele.</p>`;
 }
-// "Fica em": fixar o exemplar numa das listas que têm a carta (o foil no deck, o quase novo na coleção); sem, automático
-function copyPin(x) {
-  const ls = (S.lists?.lists || []).filter(l => listMember(l, x.e.card, x.e.c) || (l.has_side && listMember(l, x.e.card, x.e.c, S.lists.cards, true)));
-  if (!ls.length && !x.pin) return '';
-  return kv(`<label for="copy-pin">Fica em</label>${infoBtn('Com mais de um exemplar da carta, a lista escolhida fica com este, e as outras pegam os demais. Em Automático, as listas pegam primeiro os que não estão liberados para troca e os mais antigos.')}`,
-    `<select id="copy-pin" data-copy-pin="${x.id}"><option value="">Automático</option>${ls.map(l => `<option value="${l.id}" ${x.pin === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`);
+// o detalhe aberto pela página de uma lista: a quantidade desta carta nela (o − e o + do deck; na coleção, pôr ou tirar).
+// É o controle da lista de onde a pessoa veio; em qual lista cada exemplar fica é no exemplar
+function listHere(e) {
+  const l = S.lists?.lists.find(x => x.id === openFrom.list);
+  if (!l) return '';
+  const side = openFrom.side, m = listMember(l, e.card, e.c, S.lists.cards, side), card = esc(m ? m.card : e.card);
+  const btn = (n, label, text) => `<button type="button" class="iconbtn small" data-here-qty="${n}" data-card="${card}" aria-label="${label}">${text}</button>`;
+  const value = l.kind === 'deck'
+    ? `<span class="stepper">${m ? btn(m.qty - 1, 'Uma cópia a menos', '−') : ''}<span class="num">${m ? `${m.have} de ${m.qty}` : 'fora'}</span>${btn((m?.qty || 0) + 1, 'Uma cópia a mais', '+')}</span>`
+    : m ? `<span class="muted">${m.have ? 'tem' : 'falta'}</span> <button type="button" class="linkbtn danger" data-here-qty="0" data-card="${card}">Tirar</button>`
+      : `<button type="button" class="linkbtn" data-here-qty="1" data-card="${card}">Pôr na lista</button>`;
+  return kvHead(`Na lista “${esc(l.name)}”${side ? ' · side' : ''}`) + `<dl class="kv">${kv(l.kind === 'deck' ? 'Cópias no deck' : 'Na coleção', value)}</dl>`;
+}
+// as suas listas, no exemplar: a chave diz se ESTE exemplar fica na lista. Ligar põe a carta na lista, se faltar (no deck
+// cheio, mais uma cópia), e a lista pega este antes dos outros; desligar tira só este: a lista continua pedindo a carta
+// e fica com outro exemplar, se houver
+function copyLists(x) {
+  const ls = S.lists?.lists || [];
+  const info = infoBtn('Ligada, a lista fica com este exemplar (a carta entra nela, se faltar). Desligada, a lista não usa este exemplar: continua pedindo a carta e pega outro, se você tiver. A quantidade de cada carta muda na página da lista.');
+  if (!ls.length) return kvHead('Listas') + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr este exemplar nela. <a class="linkbtn" href="#/colecao/listas?jogo=' + S.game + '" data-close>+ Nova lista</a></p>';
+  return kvHead(`Listas${info}`) + cardListsDl(ls.map(l => {
+    const on = (x.placed || []).includes(l.id), side = (x.side || []).includes(l.id);
+    return kv(`<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${side ? ' <span class="muted">· side</span>' : ''}`,
+      `<input type="checkbox" role="switch" class="switch" data-copy-list="${l.id}" ${on ? 'checked' : ''} aria-label="Este exemplar fica em ${esc(l.name)}">`);
+  }));
 }
 function openCard(e, copyId = null) {
   // a entrada de agora: a atualização da coleção refaz as entradas, e a que veio pode ser a de antes
@@ -1006,18 +1025,11 @@ function openCard(e, copyId = null) {
   redrawPane = () => show(openCopy ? xs.indexOf(openCopy) + 1 : 0);  // as listas chegaram depois (o detalhe aberto pelo endereço)
   const toFan = () => $('#dlgbody .artfan').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   const reopen = () => reopenCard(e, openCopy?.id);
-  $('#dlgbody').onchange = async ev => {  // a chave de uma das suas listas: põe a carta (uma cópia) ou tira
-    const pin = ev.target.closest('[data-copy-pin]');
-    if (pin) {  // o exemplar fixado numa lista
-      pin.disabled = true;
-      try { await api(`/api/collection/${pin.dataset.copyPin}/list`, json({ list: pin.value ? +pin.value : null }, 'PUT')); S.offers = null; await loadLists(); await reopen(); }
-      catch (err) { pin.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
-      return;
-    }
-    const sw = ev.target.closest('[data-list-toggle]');
-    if (!sw) return;
+  $('#dlgbody').onchange = async ev => {  // a chave de uma das suas listas, no exemplar: ele fica nela ou não
+    const sw = ev.target.closest('[data-copy-list]');
+    if (!sw || !openCopy) return;
     sw.disabled = true;
-    try { await api(`/api/lists/${sw.dataset.listToggle}/cards/${encodeURIComponent(sw.dataset.card)}`, json({ qty: sw.checked ? 1 : 0, side: !!sw.dataset.side }, 'PUT')); S.offers = null; await listsChanged(e); }
+    try { await api(`/api/collection/${openCopy.id}/lists/${sw.dataset.copyList}`, json({ inside: sw.checked }, 'PUT')); S.offers = null; await loadLists(); await reopen(); }
     catch (err) { sw.checked = !sw.checked; sw.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
   };
   $('#dlgbody').onclick = async ev => {
@@ -1035,18 +1047,20 @@ function openCard(e, copyId = null) {
       catch (err) { mk.disabled = false; mk.textContent = 'Tirar o clipe da carta do vídeo'; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
       return;
     }
-    const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty], [data-other-entry]');
+    const here = ev.target.closest('[data-here-qty]');
+    if (here && openFrom) {  // a quantidade da carta na lista de onde o detalhe veio
+      here.disabled = true;
+      try { await api(`/api/lists/${openFrom.list}/cards/${encodeURIComponent(here.dataset.card)}`, json({ qty: Math.max(0, +here.dataset.hereQty), side: openFrom.side }, 'PUT')); S.offers = null; await loadLists(); if (LV) loadBrowse(); await reopen(); }
+      catch (err) { here.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
+      return;
+    }
+    const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-other-entry]');
     if (!b) return;
     if (b.dataset.otherEntry) { openCard(entries[+b.dataset.otherEntry]); return; }
     const fail = err => { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; };
     const copy = id => xs.find(x => String(x.id) === id);
     if (b.dataset.copyFree || b.dataset.copyLock) {  // liberar para troca o exemplar que completa uma lista, ou reservar de novo
       try { await api(`/api/collection/${b.dataset.copyFree || b.dataset.copyLock}/tradable`, json({ tradable: !!b.dataset.copyFree }, 'PUT')); await reopen(); }
-      catch (err) { fail(err); }
-      return;
-    }
-    if (b.dataset.listQty) {  // mais ou menos cópias no deck, ou tirar da coleção
-      try { await api(`/api/lists/${b.dataset.listQty}/cards/${encodeURIComponent(b.dataset.card)}`, json({ qty: Math.max(0, +b.dataset.n), side: !!b.dataset.side }, 'PUT')); S.offers = null; await listsChanged(e); }
       catch (err) { fail(err); }
       return;
     }
@@ -1071,11 +1085,6 @@ function openCard(e, copyId = null) {
       }
     } catch (err) { fail(err); }
   };
-}
-async function listsChanged(e) {  // a carta entrou ou saiu de uma lista: o detalhe e a página da lista aberta se atualizam
-  await loadLists();
-  if ($('#dlg').open && openEntry === e) openCard(e, openCopy?.id);
-  if (LV) loadBrowse();
 }
 // depois de mudar a coleção: o detalhe mostra a carta como ficou, no mesmo exemplar (ou fecha, se a carta saiu)
 async function reopenCard(e, copyId = null) {
@@ -5054,7 +5063,7 @@ async function loadLists() {
     // as suas listas, para o filtro da coleção: no seu perfil são as mesmas; no de outra pessoa, vêm à parte
     S.myLists = !RO() ? S.lists : S.me?.user ? await api(`/api/my-lists?game=${S.game}`) : null;
   } catch (e) { console.warn(e); return; }
-  if (openEntry && $('#dlg').open && $('#cardpane')) redrawPane?.();  // as listas e o "Fica em" do detalhe aberto
+  if (openEntry && $('#dlg').open && $('#cardpane')) redrawPane?.();  // as listas do exemplar no detalhe aberto
   if (currentView() === 'colecao' && colTab === 'cartas' && F.lists.length) renderCollection();
   if (currentView() === 'colecao') renderLists();
   if (currentView() === 'run') renderRun();
@@ -5212,7 +5221,7 @@ async function loadOffers(l) {
 }
 // a página da lista é um carrinho: as cartas da lista (coloridas as que você tem, apagadas as que faltam) e, em
 // "Adicionar cartas", o catálogo dos sets com os filtros da coleção (coloridas as que você tem, ✓ nas que já estão na
-// lista). Tocar numa carta abre o detalhe, com a chave de cada lista; "Adicionar todas" e "Remover todas" valem para o
+// lista). Tocar numa carta abre o detalhe, com a quantidade dela nesta lista ("Na lista"); "Adicionar todas" e "Remover todas" valem para o
 // que o filtro mostra. Os filtros nascem uma vez por página, para não perder o que se digita
 let LV = null;  // o estado da página da lista aberta: os filtros e as cartas que vieram
 // "5 em Moxfield · faltam 2" no cartão de número: o que o dono tem preso noutra lista não conta como falta
@@ -5458,6 +5467,7 @@ async function listBulk(l, action, btn) {  // "Adicionar todas" (ao deck ou ao s
   } catch (e) { LV.err = e.message; btn.disabled = false; drawList(l); }
 }
 function openListCard(l, cardId, c) {  // o detalhe da carta da lista: a cópia que você tem, ou a carta do catálogo
+  openFrom = RO() ? null : { list: l.id, side: !!LV?.side };  // o detalhe ganha o grupo "Na lista": a quantidade desta carta nela
   const e = entries.find(y => y.card === cardId && (!l.foil_only || y.foil)) || entries.find(y => y.card === cardId)
     || (l.kind === 'deck' && entries.find(y => sameName(y.c, c)));
   openCard(e || { card: cardId, c: { ...c, game: l.game }, foil: !!l.foil_only, lang: null, qty: 0, copies: [], price: listPrice(l, c), value: 0 });
@@ -5548,7 +5558,7 @@ $('#col-listas').addEventListener('click', async ev => {
     } catch (e) { $('#list-dup-error').textContent = e.message; $('#list-dup-error').hidden = false; b.disabled = false; }
     return;
   }
-  if (b.dataset.lt) {  // a carta abre o detalhe: lá ficam a chave de cada lista e as cópias
+  if (b.dataset.lt) {  // a carta abre o detalhe: lá ficam a quantidade nesta lista e os exemplares
     const x = LV?.got?.items.find(y => y.card === b.dataset.lt);
     if (x) openListCard(l, x.card, LV.got.cards[x.card]);
     return;
@@ -5596,32 +5606,18 @@ $('#col-listas').addEventListener('click', async ev => {
     } catch (e) { notice(e.message); b.disabled = false; }
   }
 });
-// uma carta numa lista, o mesmo componente em três lugares (docs/design.md, "Carta em listas"): no detalhe da carta (com o
-// passo − 1 + e a chave de pôr ou tirar), na linha da pipeline (só ver) e no editar da carta (a chave marca a lista). Cada
+// uma carta numa lista, o mesmo componente em dois lugares (docs/design.md, "Carta em listas"): na linha da pipeline (só
+// ver) e no editar da carta (a chave marca a lista). Cada
 // linha: o nome da lista (e "deck" ou "side" no Magic), o estado (tem 2 de 4, ou tem/falta na coleção) e, se pedido, a chave
 function cardListRow(l, m, side, o = {}) {
   const tag = (l.has_side ? ` <span class="muted">· ${side ? 'side' : 'deck'}</span>` : '') + (o.sub ? ` <span class="muted">· ${o.sub}</span>` : '');
   const name = (o.link === false ? esc(l.name) : `<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>`) + tag;
-  const where = side ? ' no side' : '';
-  const state = o.state !== undefined ? o.state : !m ? '' : l.kind === 'deck' ? (o.stepper ? `<span class="stepper"><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty - 1}" aria-label="Uma cópia a menos${where}">−</button>
-      <span class="num">${m.have} de ${m.qty}</span><button type="button" class="iconbtn small" data-list-qty="${l.id}" data-card="${esc(m.card)}"${side ? ' data-side="1"' : ''} data-n="${m.qty + 1}" aria-label="Uma cópia a mais${where}">+</button></span>`
-      : `<span class="num">${m.have} de ${m.qty}</span>`)
+  const state = o.state !== undefined ? o.state : !m ? '' : l.kind === 'deck' ? `<span class="num">${m.have} de ${m.qty}</span>`
     : `<span class="muted">${m.have ? 'tem' : 'falta'}</span>`;
   const sw = o.switchAttrs ? `<input type="checkbox" role="switch" class="switch" ${o.switchAttrs} ${o.checked ? 'checked' : ''} aria-label="${esc(o.switchLabel || `${side ? 'No side de' : 'Na lista'} ${l.name}`)}">` : '';
   return kv(name, state + sw);
 }
 const cardListsDl = rows => `<dl class="kv listkv">${rows.join('')}</dl>`;
-function listsSection(e) {  // no detalhe da carta: as suas listas, cada uma com a chave de pôr ou tirar a carta (também na coleção de outra pessoa)
-  if (!S.me?.user || !S.myLists) return '';
-  const ls = S.myLists.lists;
-  if (!ls.length) return RO() ? '' : kvHead('Listas', `<a class="linkbtn" href="#/colecao/listas?jogo=${S.game}" data-close>+ Nova lista</a>`)
-    + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr a carta nela.</p>';
-  const row = (l, side) => {  // uma linha por lista; no deck de Magic, uma para o deck e outra para o sideboard
-    const m = listMember(l, e.card, e.c, S.myLists.cards, side);
-    return cardListRow(l, m, side, { link: !RO(), stepper: !RO() || undefined, switchAttrs: `data-list-toggle="${l.id}" data-card="${esc(m ? m.card : e.card)}"${side ? ' data-side="1"' : ''}`, checked: !!m });
-  };
-  return kvHead(RO() ? 'Nas suas listas' : 'Listas') + cardListsDl(ls.flatMap(l => l.has_side ? [row(l, false), row(l, true)] : [row(l, false)]));
-}
 
 // ---- negociação: cartas entre duas contas, até os dois aceitarem (as regras ficam em trades.py) ----
 const myHome = () => S.me?.user ? `/@${S.me.user.handle}` : '/';
@@ -5967,7 +5963,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma co
 // mesma coisa para qualquer pessoa. Sem eles (as abas, os links internos), a tela abre como você deixou.
 const GAME_VIEWS = ['colecao', 'resumo', 'pipelines', 'nova', 'sets'];  // as telas que seguem o jogo escolhido
 const SORTS = new Set(['value', 'value-asc', 'name', 'number', 'recent', 'qty']);
-let openEntry = null, openCopy = null, wantCard = null, redrawPane = null;  // a carta aberta no detalhe, o exemplar da frente; a que o endereço pede para abrir
+let openEntry = null, openCopy = null, wantCard = null, redrawPane = null, openFrom = null;  // a carta aberta no detalhe, o exemplar da frente; a que o endereço pede para abrir
 function hashQuery() { const i = location.hash.indexOf('?'); return i < 0 ? null : new URLSearchParams(location.hash.slice(i + 1)); }
 function applyUrl() {
   const view = currentView(), path = (location.hash || '').split('?')[0], p = hashQuery();
@@ -6033,7 +6029,7 @@ function openWantedCard() {  // o link de uma carta: abre o detalhe dela quando 
   wantCard = null;
   if (e && !(openEntry === e && $('#dlg').open)) openCard(e, copy);
 }
-$('#dlg').addEventListener('close', () => { if (openEntry) { openEntry = openCopy = null; syncUrl(); } });
+$('#dlg').addEventListener('close', () => { openFrom = null; if (openEntry) { openEntry = openCopy = null; syncUrl(); } });
 function currentView() {
   const h = location.hash || '#/colecao';  // a página abre na Coleção
   if (h.startsWith('#/estatisticas') || h.startsWith('#/resumo')) return 'resumo';  // #/resumo: os links de antes

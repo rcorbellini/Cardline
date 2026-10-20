@@ -393,8 +393,8 @@ class MediaBody(BaseModel):
     role: str | None = None  # frente | verso | detalhe | reflexo
 
 
-class PinBody(BaseModel):
-    list: int | None = None  # a lista que fica com o exemplar; vazio: automático
+class PlaceBody(BaseModel):
+    inside: bool  # o exemplar fica na lista (ou não fica)
 
 
 class CoverBody(BaseModel):
@@ -1073,7 +1073,9 @@ def create_app(settings: Settings) -> FastAPI:
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
                                     "condition": r["condition"], "condition_by": r["condition_by"],
                                     "media": shots.get(r["id"], []),  # as fotos e os clipes do exemplar
-                                    **({"clip_ok": clip_ok(r), "pin": r["list_pin"]} if own_view else {}),
+                                    **({"clip_ok": clip_ok(r), "placed": lplan.placed.get(r["id"], []),
+                                        "side": [lid for lid in lplan.placed.get(r["id"], []) if (r["id"], lid) in lplan.placed_side]}
+                                       if own_view else {}),
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
                                     "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,
                                     # o dono vê as listas que a cópia completa e se ele a liberou; os outros, só se ela é reservada
@@ -1472,10 +1474,11 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(409, f"Não deu para tirar o clipe: {e}.") from e
         return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
 
-    @app.put("/api/collection/{copy_id}/list")
-    def collection_pin(copy_id: int, body: PinBody):
+    @app.put("/api/collection/{copy_id}/lists/{list_id}")
+    def collection_place(copy_id: int, list_id: int, body: PlaceBody):
+        """Põe o exemplar numa lista sua (a carta entra nela, se faltar) ou o tira dela (lists.place)."""
         try:
-            lists_mod.set_pin(con(), me(), copy_id, body.list)
+            lists_mod.place(con(), me(), copy_id, list_id, body.inside)
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         except ValueError as e:

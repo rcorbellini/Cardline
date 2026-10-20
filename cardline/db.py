@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 36
+SCHEMA_VERSION = 37
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS collection (
     crop       TEXT,                          -- o recorte da cópia no scan da pipeline (crops/NN.jpg), para ver o estado dela
     condition  TEXT,                          -- o estado de conservação (NM, LP, MP, HP, DMG); vazio = não informado, vale como NM
     condition_by TEXT,                        -- quem deu o estado: pessoa | ia (a IA só sugere)
-    list_pin   INTEGER REFERENCES lists(id) ON DELETE SET NULL  -- a lista que fica com este exemplar quando há escolha
+    list_pin   INTEGER REFERENCES lists(id) ON DELETE SET NULL  -- sem uso desde a 37: a escolha da lista está em copy_lists
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
 
@@ -141,6 +141,13 @@ CREATE TABLE IF NOT EXISTS copy_media (  -- as fotos e os clipes de um exemplar 
     created_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS copy_media_copy ON copy_media(collection_id);
+
+CREATE TABLE IF NOT EXISTS copy_lists (  -- o dono escolheu, no exemplar, se ele fica numa lista (lists.place)
+    collection_id INTEGER NOT NULL REFERENCES collection(id) ON DELETE CASCADE,
+    list_id       INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    pin           INTEGER NOT NULL,  -- 1: fica (a lista pega este antes dos outros); 0: não fica (a lista nunca pega este)
+    PRIMARY KEY (collection_id, list_id)
+);
 
 CREATE TABLE IF NOT EXISTS collection_out (  -- cartas de uma pipeline que saíram da coleção: reprocessar não traz de volta
     run_id   INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -476,6 +483,8 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    37: lambda con: con.execute("INSERT OR IGNORE INTO copy_lists(collection_id, list_id, pin)"
+                                " SELECT id, list_pin, 1 FROM collection WHERE list_pin IS NOT NULL"),  # a tabela nasce pelo SCHEMA
     36: lambda con: _add_column(con, "collection", "list_pin", "INTEGER REFERENCES lists(id) ON DELETE SET NULL"),  # fixar o exemplar numa lista
     35: lambda con: None,  # a mídia dos exemplares (copy_media) nasce pelo SCHEMA
     34: lambda con: (_add_column(con, "collection", "condition", "TEXT"), _add_column(con, "collection", "condition_by", "TEXT"),
