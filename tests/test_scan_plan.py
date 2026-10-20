@@ -319,3 +319,18 @@ def test_the_mode_the_scan_used_is_kept_and_sent_to_the_page(settings):
         (run_folder(settings, run_id) / "scan.json").write_text(json.dumps({"cards": [], "sets": [], "video_mode": "pilha"}))
         detail = client.get(f"/api/runs/{run_id}").json()
         assert detail["video_mode_scan"] == "pilha" and "video_mode" not in detail["options"]  # no automático, a opção segue vazia
+
+
+def test_the_crop_of_a_card_comes_from_a_frame_where_it_is_whole():
+    """Na mesa, a câmera passa pela carta duas vezes: na primeira, metade dela fica fora do quadro, ainda com muitos pontos
+    na parte que aparece; na volta, ela está inteira. O recorte vem da volta, mesmo com menos pontos."""
+    inside = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.9], [0.2, 0.9]]
+    half_out = [[-0.3, 0.2], [0.3, 0.2], [0.3, 0.9], [-0.3, 0.9]]
+    assert scan._visible(inside) == pytest.approx(1.0) and scan._visible(half_out) == pytest.approx(0.5)
+    first = {"i": 3, "matches": [{"inliers": 120, "quad": half_out}], "sharpness": 400.0, "crop": b"cortado"}
+    back = {"i": 90, "matches": [{"inliers": 70, "quad": inside}], "sharpness": 300.0, "crop": b"inteiro"}
+    assert scan._best_frame([first, back])["crop"] == b"inteiro"
+    # inteira nos dois: vale o de antes (mais pontos e mais nítido)
+    assert scan._best_frame([{**first, "matches": [{"inliers": 120, "quad": inside}]}, back])["crop"] == b"cortado"
+    # o quadro sem contorno (o que o modo pilha recupera) entra pela conta de antes
+    assert scan._best_frame([{"i": 1, "matches": [{"inliers": 50}], "sharpness": 100.0, "crop": b"sem"}])["crop"] == b"sem"

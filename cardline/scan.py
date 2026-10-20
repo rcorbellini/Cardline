@@ -81,6 +81,31 @@ def _crop(frame: np.ndarray, m, ref=None) -> tuple[np.ndarray, float]:
     return jpg, float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), cv2.CV_32F).var())
 
 
+FULL = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])  # o quadro, nas frações em que os contornos ficam
+
+
+def _visible(quad) -> float:
+    """A parte da carta que está dentro do quadro (0 a 1), pelo contorno dela em fração do quadro."""
+    q = np.float32(quad)
+    area = abs(cv2.contourArea(q))
+    if area <= 1e-6:
+        return 0.0
+    try:
+        inter, _ = cv2.intersectConvexConvex(q, FULL)
+    except cv2.error:  # contorno torto (não convexo): vale o que está dentro, pelos cantos
+        return float(np.mean([(0 <= x <= 1) and (0 <= y <= 1) for x, y in q]))
+    return float(min(1.0, inter / area))
+
+
+def _best_frame(frames: list[dict]) -> dict:
+    """O quadro do recorte da carta: muitos pontos casados, nítido e com a carta inteira à vista. Sem o último critério, a
+    primeira passada da câmera pela carta (metade dela fora do quadro, ainda com muitos pontos na parte que aparece)
+    ganhava da volta, com a carta inteira: o recorte saía cortado, com a faixa preta de fora do quadro."""
+    return max(frames, key=lambda f: f["matches"][0]["inliers"] * np.sqrt(f["sharpness"])
+               * _visible(f["matches"][0]["quad"]) ** 3 if f["matches"][0].get("quad") is not None
+               else f["matches"][0]["inliers"] * np.sqrt(f["sharpness"]))
+
+
 def _overlap(a: np.ndarray, b: np.ndarray) -> float:
     """Quanto dois quadriláteros se cobrem, sobre a área do menor."""
     a, b = np.float32(a), np.float32(b)
@@ -580,7 +605,7 @@ def _weak_video_cards(events: list[dict], known: set[str], card_of, fps: float, 
         cid = card_of(ev["card"])
         if cid in known or any(u["candidates"][0]["card_id"] == cid for u in out):
             continue
-        best = max(ev["frames"], key=lambda f: f["matches"][0]["inliers"] * np.sqrt(f["sharpness"]))
+        best = _best_frame(ev["frames"])
         crop = f"crops/f{len(out) + 1:02d}.jpg"
         (run_dir / crop).write_bytes(best["crop"].tobytes())
         out.append({"uid": f"f{len(out) + 1}", "reason": "weak", "t": round(ev["frames"][0]["i"] / fps, 2), "crop": crop,
@@ -844,9 +869,13 @@ def scan_video(
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
-        best = max(frames, key=lambda r: r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
+        best = _best_frame(frames)
         row = db.card(con, ref.card_ids[ev["card"]])
-        lang = titlelang.refine(settings, game, row["set_code"], row["id"], best["crop"], _lang_of(frames, ref.lang))
+        # o idioma continua lido no quadro de antes (o de mais pontos e nitidez, mesmo cortado): com o recorte inteiro, o
+        # título passa a ser comparado em cartas que antes ficavam com o voto, e um título parecido nas duas línguas
+        # ("Considerar" e "Consider") empata e cai para o inglês. O reconhecimento fica como estava; o recorte, inteiro
+        legacy = max(frames, key=lambda r: r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
+        lang = titlelang.refine(settings, game, row["set_code"], row["id"], legacy["crop"], _lang_of(frames, ref.lang))
         crop_rel = f"crops/{n + 1:02d}.jpg"
         (run_dir / crop_rel).write_bytes(best["crop"].tobytes())
         alternatives = {}

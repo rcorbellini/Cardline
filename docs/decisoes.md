@@ -343,6 +343,16 @@ problema jurídico.
   Cryptic Serpent 3, Counterspell 3); #89 e #90 de 35 para 33. Os dois últimos ainda contam a mesma Tormod's Crypt em português
   duas vezes (a câmera borra numa subida rápida e o rastro quebra), e não está resolvido. O scan completo da #91 (rastreio e modo
   pilha ligados): 31 cartas, Tormod's Crypt 3, Cryptic Serpent 3, Counterspell 3.
+- **O recorte da carta inteira (20/10/2026, pedido do dono):** o rastreio junta a primeira passada da câmera pela carta e a
+  volta, e o recorte saía do quadro de mais pontos × nitidez, que muitas vezes era a primeira passada, com parte da carta
+  fora do quadro (a faixa preta). Agora a nota do quadro do recorte é multiplicada pela fração da carta à vista ao cubo
+  (`scan._visible`, `scan._best_frame`): 90% à vista vale 73%. Medido numa pipeline de cadastro na mesa (vídeo 4K, 27
+  cartas), rodando o scan isolado com o código de antes e com o novo, nos mesmos sets: as mesmas 27 cartas, na mesma ordem;
+  16 recortes vieram de outro quadro, e a parte preta deles caiu de 6 a 39% para 0 a 2%.
+  - **O idioma ficou no quadro de antes.** Com o recorte inteiro, o `titlelang` passava a comparar o título de cartas que
+    antes ficavam com o voto (o título aparecia em menos de 70%), e "Considerar"/"Consider" deu português por 0,023, abaixo
+    da folga de 0,05: a carta, em português, saiu inglesa. Para o reconhecimento não mudar, o idioma é lido no quadro de
+    antes; o recorte gravado é o novo. Rever a folga do título com o recorte inteiro precisa de outra medição.
 
 ## Cadastro de uma pilha de cartas (19/10/2026)
 
