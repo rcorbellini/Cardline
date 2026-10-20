@@ -662,7 +662,7 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 /* a chave da lista exclusiva: o roxo do sistema da Apple (systemPurple), porque ligar uma tira o exemplar das outras;
    a palavra "exclusiva" ao lado do nome diz o mesmo sem depender da cor */
 .switch.excl:checked { background: var(--on-excl); }
-.excltag { font-size: 12px; font-weight: 600; color: var(--on-excl); }
+.excltag { font-size: 12px; font-weight: 600; color: var(--on-excl); }  /* à direita, junto da chave (o dd é flex) */
 .switch:checked::before { transform: translateX(18px); }
 .switch:disabled { opacity: .45; cursor: not-allowed; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -943,8 +943,8 @@ mesmo em todos os gráficos:
   "Salvando…" e "Salvo" (`#lists-state`, `aria-live`). **Armadilha:** o `Map` guarda a ordem do primeiro toque de cada
   chave; a ordem que vale é a do último (a exclusiva tira das outras), então a troca repetida sai e entra de novo no fim.
 - **A chave da lista exclusiva (20/10/2026, pedido do dono):** é roxa quando ligada (`.switch.excl`, `--on-excl`: o
-  systemPurple da Apple, rgb(175 82 222) no claro e rgb(191 90 242) no escuro), com a palavra "exclusiva" na cor ao lado do
-  nome (`.excltag`), para não depender só da cor. A tela aplica a regra no toque, antes de salvar: ligar a exclusiva
+  systemPurple da Apple, rgb(175 82 222) no claro e rgb(191 90 242) no escuro), com a palavra "exclusiva" na cor à direita,
+  junto da chave (`.excltag`, no `dd`: o nome da lista é que quebra; o dono pediu assim), para não depender só da cor. A tela aplica a regra no toque, antes de salvar: ligar a exclusiva
   desliga as outras, e ligar outra desliga a exclusiva; o servidor faz o mesmo ao salvar. É a única exceção ao "estado
   sem cor" além do verde da chave: a cor avisa que essa chave mexe nas outras.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em

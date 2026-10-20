@@ -1011,8 +1011,8 @@ function copyLists(x) {
   if (!ls.length) return kvHead('Listas') + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr este exemplar nela. <a class="linkbtn" href="#/colecao/listas?jogo=' + S.game + '" data-close>+ Nova lista</a></p>';
   return kvHead(`Listas${info}`, '<span class="muted small" id="lists-state" aria-live="polite"></span>') + cardListsDl(ls.map(l => {
     const on = (x.placed || []).includes(l.id), side = (x.side || []).includes(l.id);
-    return kv(`<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${l.exclusive ? ' <span class="excltag">exclusiva</span>' : ''}${side ? ' <span class="muted">· side</span>' : ''}`,
-      `<input type="checkbox" role="switch" class="switch${l.exclusive ? ' excl' : ''}" data-copy-list="${l.id}" data-excl="${l.exclusive ? 1 : 0}" ${on ? 'checked' : ''} aria-label="Este exemplar fica em ${esc(l.name)}${l.exclusive ? ' (exclusiva: sai das outras)' : ''}">`);
+    return kv(`<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${side ? ' <span class="muted">· side</span>' : ''}`,
+      `${l.exclusive ? '<span class="excltag">exclusiva</span>' : ''}<input type="checkbox" role="switch" class="switch${l.exclusive ? ' excl' : ''}" data-copy-list="${l.id}" data-excl="${l.exclusive ? 1 : 0}" ${on ? 'checked' : ''} aria-label="Este exemplar fica em ${esc(l.name)}${l.exclusive ? ' (exclusiva: sai das outras)' : ''}">`);
   }));
 }
 function openCard(e, copyId = null) {
