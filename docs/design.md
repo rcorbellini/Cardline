@@ -855,4 +855,4 @@ mesmo em todos os gráficos:
   ✓, sem cor (princípio 2). Escolher rola o carrossel até ela, e redesenhar (`patchModes`) guarda a posição da rolagem.
 - **Onde:** "Como foi gravado" no formulário do cadastro (some com foto) e antes dos sets na página da pipeline (desabilitado
   enquanto roda ou para quem só vê). Na pipeline, mudar descarta as correções, então avisa uma vez (`confirmRescan`, o mesmo aviso dos
-  sets). Os desenhos são SVG de traço (`MODE_ART`); a animação de cada modo entra no lugar deles.
+  sets). No automático, a marcada é o jeito que o scan usou (`scan.json`, `video_mode`), com uma linha que diz que foi identificado sozinho; o carrossel abre já mostrando a marcada. Os desenhos são SVG de traço (`MODE_ART`); a animação de cada modo entra no lugar deles.

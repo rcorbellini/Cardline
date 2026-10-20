@@ -616,6 +616,12 @@ def _track_events(con, records: list[dict], fps: float, ref, weak_events: list) 
                          lambda a, b: ident(a) == ident(b))
 
 
+def recording_mode(chosen: str | None, piled: bool, tracking: bool) -> str:
+    """O jeito de ler o cadastro em vídeo que valeu: o que a pessoa escolheu ou, no automático, o que o scan decidiu (pilha se as
+    cartas ficaram no mesmo lugar; senão o rastreio pela mesa, ou, sem ele, a segmentação de página do fichário)."""
+    return chosen or ("pilha" if piled else "mesa" if tracking else "fichario")
+
+
 def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
                  ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress,
                  force: bool = False) -> tuple[list[dict], list[str], object, dict]:
@@ -789,9 +795,14 @@ def scan_video(
     else:
         events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
                   if grid else _segment(records, fps, key))
+    piled = False
     if grid and still is None and (mode == "pilha" or (mode is None and settings.pile_mode)):
+        before = events
         events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
                                                     progress, force=mode == "pilha")
+        piled = events is not before  # sem pilha, o `_pile_events` devolve os mesmos eventos
+    # o jeito de ler que valeu: o escolhido ou, no automático, o que o scan decidiu (a página o deixa marcado ao editar)
+    used = None if not grid or still is not None else recording_mode(mode, piled, tracking)
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]
@@ -858,6 +869,7 @@ def scan_video(
         "recorded_at": info.creation_time,
         "duration": round(info.duration, 2),
         "photo": still is not None,
+        "video_mode": used,  # só no cadastro em vídeo (`VIDEO_MODES`)
         "size": [info.width, info.height],
         "analysis_fps": fps,
         "sets": set_codes,

@@ -1428,7 +1428,13 @@ function bindModePicker(box, onPick) {
 }
 function patchModes(box, html) {  // redesenhar não pode levar o carrossel de volta ao começo
   const keep = box.querySelector('.modes')?.scrollLeft || 0;
-  if (patch(box, html) && keep) box.querySelector('.modes').scrollLeft = keep;
+  if (!patch(box, html)) return;
+  const row = box.querySelector('.modes'), on = row?.querySelector('input:checked')?.closest('.modecard');
+  if (keep) row.scrollLeft = keep;
+  else if (on) {  // abriu agora: a marcada (a do fichário fica no fim) já vem à vista, sem mexer na rolagem da página
+    const r = row.getBoundingClientRect(), c = on.getBoundingClientRect();
+    if (c.right > r.right || c.left < r.left) row.scrollLeft += c.left - r.left;
+  }
 }
 let newMode = '';
 async function confirmRescan(r, change, ok) {  // mudar o scan descarta as correções feitas nas cartas: avisa uma vez por pipeline
@@ -1442,9 +1448,11 @@ async function confirmRescan(r, change, ok) {  // mudar o scan descarta as corre
 function renderRunMode(r, editable) {
   const box = $('#r-mode');
   if (r.kind !== 'cadastro' || r.photo) { patch(box, ''); return; }
-  const value = r.options?.video_mode || '';
+  // no automático, a cartinha marcada é o jeito que o scan usou (guardado no scan.json), para quem edita ver o que ele decidiu
+  const chosen = r.options?.video_mode || '', found = chosen ? '' : r.video_mode_scan || '';
+  const auto = found ? `<p class="muted small">O cardline identificou sozinho: ${VIDEO_MODES.find(m => m.id === found)?.name || found}. Se ele errou, escolha o seu.</p>` : '';
   patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
-    ${modePickerHtml(value, !editable, `run-mode-${r.id}`)}${editable ? '<p class="muted small">Mudar o modo identifica as cartas de novo quando você reprocessar.</p>' : ''}</section>`);
+    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${auto}${editable ? '<p class="muted small">Mudar o modo identifica as cartas de novo quando você reprocessar.</p>' : ''}</section>`);
   if (!editable) return;
   bindModePicker(box, async mode => {
     const undo = () => { box._html = null; renderRunMode(S.run, true); }  // a escolha não valeu: a cartinha volta para a de antes

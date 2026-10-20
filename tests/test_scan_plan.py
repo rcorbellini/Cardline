@@ -300,3 +300,22 @@ def test_the_recording_mode_of_a_video_cadastro_is_chosen_on_create_and_changed_
         opening = client.post("/api/runs", params={"filename": "a.mp4", "kind": "abertura", "game": "pokemon", "partners": True},
                               content=video.read_bytes() + b"2").json()["id"]
         assert client.patch(f"/api/runs/{opening}", json={"video_mode": "pilha"}).status_code == 400  # só o cadastro
+
+
+def test_the_mode_the_scan_used_is_kept_and_sent_to_the_page(settings):
+    import json
+    from cardline import pipeline
+    from cardline.pipeline import run_folder
+
+    assert scan.recording_mode("mesa", True, False) == "mesa"  # o que a pessoa escolheu vale sempre
+    assert scan.recording_mode(None, True, True) == "pilha"
+    assert scan.recording_mode(None, False, True) == "mesa"
+    assert scan.recording_mode(None, False, False) == "fichario"
+    video = settings.root / "colecao.mp4"
+    video.write_bytes(b"x")
+    run_id = pipeline.create_run(settings, video, kind="cadastro", game="pokemon")
+    with TestClient(create_app(settings)) as client:
+        assert client.get(f"/api/runs/{run_id}").json()["video_mode_scan"] is None  # ainda sem scan
+        (run_folder(settings, run_id) / "scan.json").write_text(json.dumps({"cards": [], "sets": [], "video_mode": "pilha"}))
+        detail = client.get(f"/api/runs/{run_id}").json()
+        assert detail["video_mode_scan"] == "pilha" and "video_mode" not in detail["options"]  # no automático, a opção segue vazia
