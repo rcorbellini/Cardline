@@ -216,7 +216,8 @@ def set_refused(con: sqlite3.Connection, user_id: int, trade_id: int, item_id: i
 
 def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
     """Os itens como estão agora: a carta, o acabamento e o idioma da cópia na coleção (o dono pode ter corrigido);
-    sem a cópia, os de quando ela entrou. Um selado vale enquanto houver unidade fechada para ele (as primeiras
+    sem a cópia, os de quando ela entrou. As fotos e os clipes são os do exemplar (depois da troca, os do exemplar na
+    coleção de quem recebeu). Um selado vale enquanto houver unidade fechada para ele (as primeiras
     unidades pedidas ficam com o estoque que sobrou)."""
     rows = con.execute(
         "SELECT i.*, c.card_id AS live_card, c.foil AS live_foil, c.lang AS live_lang, c.crop AS live_crop,"
@@ -242,13 +243,15 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
                     "refused": bool(r["refused"]), "available": live, "added_at": r["added_at"],
                     # a foto da cópia (o recorte do scan) e as fotos e os clipes dela, para a outra pessoa ver o estado
                     "crop": f"/runs/{r['live_run']}/{r['live_crop']}" if live and r["live_crop"] and r["live_run"] else None,
-                    "media": []})
-    live_ids = [i["copy"] for i in out if i.get("copy")]
+                    "media": [], "_shots": r["collection_id"] or r["received_copy"]})  # fechada: o exemplar de quem recebeu
+    live_ids = [i["_shots"] for i in out if i.get("_shots")]
     if live_ids:
-        by_copy = {i["copy"]: i for i in out if i.get("copy")}
+        by_copy = {i["_shots"]: i for i in out if i.get("_shots")}
         for r in con.execute(f"SELECT * FROM copy_media WHERE file != '' AND collection_id IN ({','.join('?' * len(live_ids))})"
                              " ORDER BY id", live_ids):
             by_copy[r["collection_id"]]["media"].append(media.as_json(r))
+    for i in out:
+        i.pop("_shots", None)
     return out
 
 
@@ -266,9 +269,10 @@ def active(item: dict) -> bool:
     return item["available"] and not item["refused"]
 
 
-def agree(con: sqlite3.Connection, user_id: int, trade_id: int, seen: str) -> bool:
+def agree(con: sqlite3.Connection, user_id: int, trade_id: int, seen: str, settings=None) -> bool:
     """Aceita a negociação como ela estava na tela (`seen`). Com o aceite dos dois na mesma versão, as cartas mudam de
-    coleção. Devolve se concluiu."""
+    coleção. Com `settings`, o recorte do scan de cada exemplar trocado vira uma foto dele na coleção de quem recebe (o
+    recorte mora na pasta da pipeline de quem entregou). Devolve se concluiu."""
     with con:
         con.execute("BEGIN IMMEDIATE")  # o aceite e a troca das cartas acontecem juntos, ou nada acontece
         t = _open(con, user_id, trade_id)
@@ -282,17 +286,31 @@ def agree(con: sqlite3.Connection, user_id: int, trade_id: int, seen: str) -> bo
         if t[theirs] != current:
             _tell(con, trade_id, user_id, other(t, user_id), "aceitou a troca: falta o seu aceite.")
             return False
-        _exchange(con, t, user_id)
+        crops = _exchange(con, t, user_id)
         _tell(con, trade_id, user_id, other(t, user_id), "aceitou, e a troca foi concluída: as cartas já mudaram de coleção.")
+    if settings is not None:  # depois da transação: gravar a mídia abre as dela
+        for copy_id, to, folder, crop in crops:
+            path = settings.root / folder / crop
+            if not path.is_file():
+                continue
+            try:
+                shot = media.add(settings, con, to, copy_id, path, role="frente", source="scan", kind="photo")
+            except (ValueError, OSError):
+                continue  # sem a foto do scan, o exemplar continua com a mídia que já tinha
+            with con:  # o recorte era a capa quando o dono não tinha escolhido outra: continua sendo
+                con.execute("UPDATE copy_media SET cover = 1 WHERE id = ? AND NOT EXISTS"
+                            " (SELECT 1 FROM copy_media WHERE collection_id = ? AND cover = 1)", (shot, copy_id))
     for uid in (t["user_a"], t["user_b"]):
         db.record_value(con, uid)
     return True
 
 
-def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> None:
+def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> list:
     """Cada carta sai da coleção de quem entrega e entra na de quem recebe, pelo preço de mercado de hoje (o preço da
-    abertura fica com a pipeline de quem abriu). Os itens sem a cópia saem da negociação."""
+    abertura fica com a pipeline de quem abriu), com o estado, as fotos e os clipes. Os itens sem a cópia saem da
+    negociação. Devolve (exemplar novo, quem recebe, o arquivo do recorte do scan) de cada carta que tinha recorte."""
     now = db.now()
+    crops = []
     for i in items(con, t["id"]):
         if not i["available"]:
             con.execute("DELETE FROM trade_items WHERE id = ?", (i["id"],))
@@ -313,9 +331,15 @@ def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> None:
                           (row["card_id"], row["foil"], row["lang"], db.price_usd(card, bool(row["foil"])), now,
                            to, t["id"], row["condition"], row["condition_by"])).lastrowid
         media.move(con, row["id"], new, to)  # as fotos e os clipes vão junto com o exemplar
+        con.execute("UPDATE trade_items SET received_copy = ? WHERE id = ?", (new, i["id"]))
+        if row["crop"] and row["run_id"]:
+            run = con.execute("SELECT dir FROM runs WHERE id = ?", (row["run_id"],)).fetchone()
+            if run and run["dir"]:
+                crops.append((new, to, run["dir"], row["crop"]))
         leave(con, row, "troca")
     con.execute("UPDATE trades SET status = 'done', closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?",
                 (closer, now, now, t["id"]))
+    return crops
 
 
 def _give_sealed(con: sqlite3.Connection, sealed_id: int, to: int, now: str) -> None:

@@ -94,7 +94,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 37)
+## O banco (SQLite, `data/cardline.db`, esquema 38)
 
 | Tabela | Guarda |
 |---|---|

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 37
+SCHEMA_VERSION = 38
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -225,7 +225,8 @@ CREATE TABLE IF NOT EXISTS trade_items (  -- o que entra numa negociação: uma 
     sealed_name   TEXT,              -- o produto, o set e a foto: o histórico quando o selado não existe mais
     sealed_set    TEXT,
     sealed_image  TEXT,
-    condition     TEXT               -- o estado da cópia quando a troca fechou (o histórico, como a carta e o acabamento)
+    condition     TEXT,              -- o estado da cópia quando a troca fechou (o histórico, como a carta e o acabamento)
+    received_copy INTEGER REFERENCES collection(id) ON DELETE SET NULL  -- a troca fechou: o exemplar na coleção de quem recebeu (as fotos dele)
 );
 CREATE INDEX IF NOT EXISTS trade_items_trade ON trade_items(trade_id);
 
@@ -483,6 +484,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    38: lambda con: _add_column(con, "trade_items", "received_copy", "INTEGER REFERENCES collection(id) ON DELETE SET NULL"),
     37: lambda con: con.execute("INSERT OR IGNORE INTO copy_lists(collection_id, list_id, pin)"
                                 " SELECT id, list_pin, 1 FROM collection WHERE list_pin IS NOT NULL"),  # a tabela nasce pelo SCHEMA
     36: lambda con: _add_column(con, "collection", "list_pin", "INTEGER REFERENCES lists(id) ON DELETE SET NULL"),  # fixar o exemplar numa lista

@@ -927,6 +927,12 @@ mesmo em todos os gráficos:
   **Armadilha:** o detalhe aberto pelo endereço chega antes das listas, e as chaves sumiam; o `loadLists` redesenha o painel
   aberto (`redrawPane`). E um `<dialog>` novo precisa de `dialog.dlg.classe` para o `padding`: o `dialog.dlg` (padding 0) ganha
   de uma classe só.
+- **Interesse por exemplar (20/10/2026, pedido do dono):** quem pede escolhe o exemplar, porque o estado e as fotos mudam
+  de um para outro. O botão do card na grade do perfil de outra pessoa diz "Tenho interesse" com um exemplar livre e
+  "Escolher exemplar" com mais de um (abre o detalhe no primeiro livre). A referência não tem botão de interesse: uma frase
+  "Para negociar, escolha o exemplar" com o `linkbtn` "Ver o exemplar livre"/"Ver os N livres" (`refInterest`). No "+ Pedir" e
+  "+ Oferecer" da negociação, a linha da carta com mais de um exemplar livre abre (aria-expanded) as linhas dos exemplares,
+  recuadas (`.picksub`): a capa ou a câmera tracejada, o estado, a origem, quantas fotos e o valor no estado.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).

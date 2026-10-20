@@ -618,10 +618,18 @@ function shotsDialog(all, title) {  // a grade das fotos e dos clipes de uma có
 }
 $('#results').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-interest-entry]');
-  if (b) {  // o botão da listagem: põe a carta na negociação sem abrir o detalhe
+  if (b) {  // o botão da listagem, com um exemplar livre: põe ele na negociação sem abrir o detalhe
     ev.stopPropagation();
     b.disabled = true;
-    try { await addInterest(entries[+b.dataset.interestEntry]); } catch (e) { notice(e.message); b.disabled = false; }
+    const e = entries[+b.dataset.interestEntry];
+    try { await addInterest(e, freeOf(e)[0]?.id); } catch (err) { notice(err.message); b.disabled = false; }
+    return;
+  }
+  const pick = ev.target.closest('[data-choose-entry]');
+  if (pick) {  // com mais de um exemplar livre: o detalhe abre no primeiro, e a pessoa escolhe qual quer
+    ev.stopPropagation();
+    const e = entries[+pick.dataset.chooseEntry];
+    openCard(e, freeOf(e)[0]?.id);
     return;
   }
   const el = ev.target.closest('[data-entry]');
@@ -926,7 +934,7 @@ function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), ig
       ${others.length ? kv('Outras impressões', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${esc(shortCode(o.c.set))} ${esc(o.c.number)}${o.lang === 'pt' ? ' · PT' : ''}${o.foil ? ` · ${esc(fl)}` : ''} · ${o.qty} ×</button>`).join('<br>')) : ''}
       ${others.length ? kv('Ao todo, pelo nome', `${xs.length + others.reduce((n, o) => n + o.qty, 0)} ×`) : ''}
     </dl>
-    ${own || !e.qty ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
+    ${own ? '' : refInterest(xs)}
     ${openFrom ? listHere(e) : ''}
     <p class="error" id="copy-error" hidden></p>
     ${chartSection(`Valor da carta${e.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}
@@ -5656,26 +5664,25 @@ async function addInterest(e, copyId = null) {
   await refresh(true);
   return true;
 }
-const freeCopies = e => e.copies.filter(x => !x.locked).length;  // as que o dono não reservou numa lista
-function tileInterest(e, size = '') {  // o botão do card na listagem do perfil de outra pessoa
-  const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id);
-  if (!n && !freeCopies(e)) return `<span class="tileint locked ${size}" title="O dono guarda esta carta numa lista">${LOCK} Reservada</span>`;
+const freeOf = e => e.copies.filter(x => !x.locked && !x.trade);  // os exemplares que o dono não reservou e que não estão na sua negociação
+// o botão do card na listagem do perfil de outra pessoa: com um exemplar livre, põe ele na negociação; com mais de um, a
+// pessoa escolhe qual no detalhe (o estado e as fotos mudam de um para outro)
+function tileInterest(e, size = '') {
+  const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id), free = freeOf(e);
+  if (!n && !free.length) return `<span class="tileint locked ${size}" title="O dono guarda esta carta numa lista">${LOCK} Reservada</span>`;
   if (n && t) return `<a class="btn ghost ${size} tileint on" href="${tradeHref(t.id)}" title="Ver a negociação">✓ Na negociação${e.qty > 1 ? ` (${n}/${e.qty})` : ''}</a>`;
+  if (free.length > 1) return `<button class="btn ghost ${size} tileint" data-choose-entry="${entries.indexOf(e)}" title="${free.length} exemplares: escolha qual">Escolher exemplar</button>`;
   return `<button class="btn ghost ${size} tileint" data-interest-entry="${entries.indexOf(e)}">Tenho interesse</button>`;
 }
-function interestButton(e) {  // no detalhe da carta, ao lado do TCGplayer
-  const n = inTrade(e), t = S.viewAs && openTradeWith(S.viewAs.id);
-  if (!S.me?.user) return '<button class="btn" data-interest>Entrar para negociar</button>';
-  if (n >= e.qty && t) return `<a class="btn ghost tileint on" href="${tradeHref(t.id)}">✓ Na negociação</a>`;
-  if (n >= freeCopies(e)) return `<span class="tileint locked">${LOCK} Reservada numa lista</span>`;
-  return `<button class="btn" data-interest>${n ? '+ Mais uma cópia' : 'Tenho interesse'}</button>`;
-}
-function interestHint(e) {
-  const n = inTrade(e), t = openTradeWith(S.viewAs.id);
-  if (!n && !freeCopies(e)) return `<p class="muted small tradehint">@${esc(S.viewAs.handle)} guarda esta carta numa lista (uma coleção ou um deck): ela não entra em negociação.</p>`;
-  return n && t ? `<p class="muted small tradehint">${n === e.qty ? (n === 1 ? 'Esta carta está' : 'Todas as cópias estão') : n === 1 ? '1 cópia está' : `${n} cópias estão`} na sua
-      <a href="${tradeHref(t.id)}" onclick="document.getElementById('dlg').close()">negociação com @${esc(S.viewAs.handle)}</a>.</p>`
-    : `<p class="muted small tradehint">Tenho interesse põe a carta na sua negociação com @${esc(S.viewAs.handle)}: vocês combinam a troca lá.</p>`;
+// na referência, no perfil de outra pessoa: o interesse é por exemplar, então a referência só leva a eles
+function refInterest(xs) {
+  if (!xs.length) return '';
+  const free = xs.filter(x => !x.locked && !x.trade), t = S.viewAs && openTradeWith(S.viewAs.id), who = esc(S.viewAs.handle);
+  if (!free.length) return xs.some(x => x.trade) && t
+    ? `<p class="muted small tradehint">${xs.length === 1 ? 'O exemplar está' : 'Os exemplares livres estão'} na sua <a href="${tradeHref(t.id)}" onclick="document.getElementById('dlg').close()">negociação com @${who}</a>.</p>`
+    : `<p class="muted small tradehint">@${who} guarda ${xs.length === 1 ? 'o exemplar' : 'os exemplares'} desta carta em listas: não entram em negociação.</p>`;
+  return `<p class="muted small tradehint">Para negociar, escolha o exemplar: cada um tem o estado e as fotos dele.
+    <button type="button" class="linkbtn" data-copy-go="${xs.indexOf(free[0]) + 1}">${free.length === 1 ? 'Ver o exemplar livre' : `Ver os ${free.length} livres`}</button></p>`;
 }
 const TRADE_STATUS = { open: ['running', 'Aberta'], done: ['done', 'Concluída'], refused: ['failed', 'Encerrada'] };
 const tradeChip = t => `<span class="status ${TRADE_STATUS[t.status][0]}">${TRADE_STATUS[t.status][1]}</span>`;
@@ -5923,6 +5930,9 @@ async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma co
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
   let col, lots;
+  const opened = new Set();  // as cartas com mais de um exemplar livre, abertas para escolher qual
+  // os exemplares que ainda podem entrar: fora das listas do dono e fora desta negociação
+  const freeIn = o => o.copies.filter(x => !(x.lists?.length || x.locked) && x.trade !== t.id);
   const load = async () => {
     const opts = mine ? {} : { headers: { 'X-Cardline-Owner': String(owner) } };
     [col, lots] = await Promise.all([api('/api/collection', opts), api('/api/sealed', opts).then(d => d.items).catch(() => [])]);
@@ -5939,9 +5949,17 @@ async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma co
       locked: o.copies.filter(x => (x.lists?.length || x.locked) && x.trade !== t.id).length }))
       .filter(r => !q || norm(`${r.c.name} ${r.c.name_pt || ''} ${r.c.version || ''} ${shortCode(r.c.set)}/${r.c.number}`).includes(q))
       .sort((a, b) => (b.o.price ?? -1) - (a.o.price ?? -1)).slice(0, 80);
-    $('#pick-list').innerHTML = sealedHtml + (rows.length ? rows.map(({ o, i, c, here, locked }) => `<li><button type="button" data-add="${i}" ${here >= o.qty - locked ? 'disabled' : ''}>${img(c, false, o.lang)}
+    // com mais de um exemplar livre, a linha abre os exemplares (o estado e as fotos de cada um) para escolher qual
+    const sub = (o, i) => freeIn(o).map(x => { const cov = copyCover(x), run = copyRun(x);
+      return `<li class="picksub"><button type="button" data-add-copy="${i}:${x.id}">
+        <span class="copythumb${cov ? '' : ' nomedia'}">${cov ? `<img src="${esc(cov.poster || cov.url)}" alt="" loading="lazy">` : CAMERA}</span>
+        <span class="pickinfo"><b>${x.condition ? `${condPill(x.condition)} ${esc(condOf(x.condition)?.label || '')}` : 'Estado não informado'}</b>
+          <span class="muted small">${x.run ? `${run?.kind === 'cadastro' ? 'Cadastro' : 'Abertura'} #${x.run}` : x.received ? 'Recebido numa troca' : 'Posto à mão'}
+            · ${copyShots(x).length ? `${copyShots(x).length} ${copyShots(x).length === 1 ? 'foto' : 'fotos e clipes'}` : 'sem mídia'} · ${money(o.price == null ? null : o.price * condFactor(x.condition))}</span></span></button></li>`; }).join('');
+    $('#pick-list').innerHTML = sealedHtml + (rows.length ? rows.map(({ o, i, c, here, locked }) => { const many = freeIn(o).length > 1;
+      return `<li><button type="button" data-add="${i}" ${here >= o.qty - locked ? 'disabled' : ''}${many ? ` aria-expanded="${opened.has(i)}"` : ''}>${img(c, false, o.lang)}
       <span class="pickinfo"><b>${esc(cardName(c, o.lang))}${o.foil ? ` <span class="foilpill">${foilTag(c.game)}</span>` : ''}</b>
-        <span class="muted small">${esc(G(c.game).short)} · ${esc(shortCode(c.set))}/${esc(c.number)} · ${money(o.price)} · ${here ? `${here} de ${o.qty} na negociação` : `${o.qty} na coleção`}${locked ? ` · ${locked === o.qty ? (o.qty === 1 ? 'reservada' : 'reservadas') : `${locked} ${locked === 1 ? 'reservada' : 'reservadas'}`} numa lista` : ''}</span></span></button></li>`).join('')
+        <span class="muted small">${esc(G(c.game).short)} · ${esc(shortCode(c.set))}/${esc(c.number)} · ${money(o.price)} · ${here ? `${here} de ${o.qty} na negociação` : `${o.qty} na coleção`}${locked ? ` · ${locked === o.qty ? (o.qty === 1 ? 'reservada' : 'reservadas') : `${locked} ${locked === 1 ? 'reservada' : 'reservadas'}`} numa lista` : ''}${many ? ` · ${opened.has(i) ? 'escolha o exemplar' : `${freeIn(o).length} exemplares: toque para escolher`}` : ''}</span></span></button></li>${many && opened.has(i) ? sub(o, i) : ''}`; }).join('')
       : `<li class="muted">${col.owned.length ? 'Nenhuma carta com essa busca.' : 'A coleção está vazia.'}</li>`);
   };
   try { await load(); draw(); }
@@ -5951,10 +5969,17 @@ async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma co
   }
   $('#pick-q').oninput = draw;
   $('#pick-list').onclick = async ev => {
-    const b = ev.target.closest('[data-add], [data-add-sealed]');
+    const b = ev.target.closest('[data-add], [data-add-sealed], [data-add-copy]');
     if (!b) return;
-    const o = b.dataset.add !== undefined && col.owned[+b.dataset.add];
-    const body = o ? { owner, card: o.card, foil: o.foil, lang: o.lang, partner: t.other.id }
+    if (b.dataset.add !== undefined && freeIn(col.owned[+b.dataset.add]).length > 1) {  // abre (ou fecha) os exemplares
+      const i = +b.dataset.add;
+      if (!opened.delete(i)) opened.add(i);
+      draw();
+      return;
+    }
+    const [ci, copyId] = b.dataset.addCopy ? b.dataset.addCopy.split(':').map(Number) : [+b.dataset.add, freeIn(col.owned[+b.dataset.add] || { copies: [] })[0]?.id];
+    const o = (b.dataset.add !== undefined || b.dataset.addCopy) && col.owned[ci];
+    const body = o ? { owner, card: o.card, foil: o.foil, lang: o.lang, partner: t.other.id, ...(copyId ? { copy_id: copyId } : {}) }
       : { owner, sealed: lots[+b.dataset.addSealed].id, partner: t.other.id };
     b.disabled = true;
     try {

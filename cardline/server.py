@@ -1239,7 +1239,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/api/trades/{trade_id}/agree")
     def trade_agree(trade_id: int, body: AgreeBody):
         try:
-            done = trades.agree(con(), me(), trade_id, body.version)
+            done = trades.agree(con(), me(), trade_id, body.version, settings)
         except (LookupError, ValueError, trades.Conflict) as e:
             raise trade_error(e) from e
         push_job.wake()  # o aviso da outra pessoa vai para o celular dela

@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -414,3 +416,46 @@ def test_the_condition_goes_with_the_copy_and_changing_it_asks_for_a_new_agreeme
     assert tuple(con.execute(got, (friend.id,)).fetchone()) == ("MP", "pessoa")
     con.execute("UPDATE collection SET condition = 'DMG' WHERE user_id = ? AND trade_id IS NOT NULL", (friend.id,))
     assert con.execute("SELECT condition FROM trade_items WHERE trade_id = ?", (trade,)).fetchone()[0] == "MP"
+
+
+def test_after_the_trade_the_copy_keeps_its_scan_photo_and_the_closed_negotiation_still_shows_it(settings, people):
+    """O recorte do scan mora na pasta da pipeline de quem entregou: na troca, ele vira uma foto do exemplar de quem recebe."""
+    from PIL import Image
+
+    con, boss, friend, third, run_id, scan = people
+    folder = pipeline.run_folder(settings, run_id)
+    (folder / "crops").mkdir(exist_ok=True)
+    Image.new("RGB", (120, 168), (30, 90, 200)).save(folder / "crops" / "01.jpg")
+    with con:
+        con.execute("UPDATE collection SET crop = 'crops/01.jpg' WHERE run_id = ?", (run_id,))
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        as_(friend)
+        copy = con.execute("SELECT id FROM collection WHERE run_id = ?", (run_id,)).fetchone()[0]
+        trade = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "copy_id": copy, "share": True}).json()["trade"]
+        version = client.get(f"/api/trades/{trade}").json()["version"]
+        client.post(f"/api/trades/{trade}/agree", json={"version": version})
+        as_(boss)
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": version}).json() == {"done": True}
+        # a negociação concluída continua mostrando a foto do exemplar (agora na coleção da amiga), para os dois
+        shots = client.get(f"/api/trades/{trade}").json()["items"][0]["media"]
+        assert [(m["kind"], m["source"], m["cover"]) for m in shots] == [("photo", "scan", True)]
+        assert client.get(shots[0]["url"]).status_code == 200
+        as_(friend)
+        mine = [x for o in client.get("/api/collection").json()["owned"] for x in o["copies"] if x["received"]]
+        assert [m["id"] for m in mine[0]["media"]] == [shots[0]["id"]] and mine[0]["crop"] is None
+
+
+def test_old_database_gets_the_received_copy_of_each_trade_item(tmp_path):
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE trade_items (id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER NOT NULL, collection_id INTEGER,"
+                " owner_id INTEGER NOT NULL, added_by INTEGER NOT NULL, card_id TEXT NOT NULL, foil INTEGER NOT NULL DEFAULT 0,"
+                " lang TEXT, refused INTEGER NOT NULL DEFAULT 0, added_at TEXT NOT NULL, condition TEXT)")
+    old.execute("PRAGMA user_version = 37")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    assert "received_copy" in {r[1] for r in con.execute("PRAGMA table_info(trade_items)")}

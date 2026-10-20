@@ -1202,6 +1202,9 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .cardq { width: 100%; min-width: 0; }
 .pickcards { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-height: min(46vh, 420px); overflow-y: auto; }
 .pickcards li.muted { font-size: 13px; padding: 8px 2px; }
+/* os exemplares de uma carta, abertos para escolher qual entra na negociação: recuados embaixo dela */
+.pickcards li.picksub { margin-left: 28px; }
+.picksub .copythumb { width: 38px; flex: none; border: 0; cursor: inherit; }
 .pickpeople button { grid-template-columns: 44px minmax(0, 1fr); }
 .pickpeople .avatar.row, .pickedperson .avatar.row { flex: none; }  /* a foto de quem se busca pelo @, no lugar da carta */
 .pickedperson { display: flex; align-items: center; gap: 12px; }

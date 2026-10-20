@@ -361,7 +361,13 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **As listas são do exemplar:** a referência não mostra listas. Em cada exemplar, o grupo **Listas** tem uma chave por lista
    sua: ligada, a lista fica com este exemplar (a carta entra nela, se faltar; no deck cheio, mais uma cópia; na coleção a
    completar, ele toma o lugar do outro). Desligada, a lista não usa este exemplar: continua pedindo a carta e pega outro,
-   se houver. A quantidade de cada carta numa lista muda na página da lista. No perfil de outra
+   se houver. A quantidade de cada carta numa lista muda na página da lista.
+   **Interesse por exemplar:** no perfil de outra pessoa, o interesse vai sempre para um exemplar escolhido. O botão do card
+   põe direto quando só há um exemplar livre; com mais de um, ele vira **Escolher exemplar** e abre o detalhe no primeiro
+   livre. A imagem oficial não tem botão: diz "Para negociar, escolha o exemplar" e leva até ele. No **+ Pedir** e no
+   **+ Oferecer** da negociação, a carta com mais de um exemplar livre abre os exemplares (estado, fotos e valor de cada um)
+   para escolher. Depois da troca, a negociação concluída continua mostrando as fotos do exemplar, e o recorte do scan vira
+   uma foto dele na coleção de quem recebeu. No perfil de outra
    pessoa, **Tenho interesse neste** põe na negociação aquele exemplar, com o estado e as fotos dele, e a negociação mostra
    a capa de cada cópia (tocar abre as fotos e os clipes dela). A negociação também mostra a foto de cada cópia.
 7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline

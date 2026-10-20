@@ -487,7 +487,11 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
    (esquema 36, `collection.list_pin`; trocado no mesmo dia pela tabela `copy_lists`, esquema 37, quando as listas foram para o
    exemplar: uma chave por lista, ligar = fica, desligar = a lista nunca usa este): fixar é preferência, não trava. A lista fixada pega o exemplar primeiro, e as
    outras só o pegam se não houver outro; assim uma lista exclusiva de cima não fica sem a carta por causa de um "Fica
-   em" de outra lista. O interesse leva `copy_id`; sem ele, continua a primeira cópia livre (o botão da grade).
+   em" de outra lista. O interesse leva `copy_id`; sem ele, continua a primeira cópia livre. Desde 20/10/2026 a página sempre
+   manda o exemplar: o botão da grade só põe direto com um livre, e com mais de um leva ao detalhe para escolher; o "+ Pedir"
+   da negociação também abre os exemplares. Só a procura das listas ("Pedir" em quem tem a carta que falta) ainda pega a
+   primeira cópia livre. Na troca concluída, `trade_items.received_copy` (esquema 38) aponta o exemplar de quem recebeu, para
+   o histórico mostrar as fotos, e o recorte do scan de quem entregou vira uma foto desse exemplar (`trades.agree`).
 6. **Pipeline de qualidade:** um vídeo só da carta (frente inclinando, virar, verso), que gera frente, verso, cantos, o clipe
    do reflexo, a centralização e a sugestão de estado.
 
