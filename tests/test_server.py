@@ -152,6 +152,23 @@ def test_each_page_asks_for_the_current_css_and_js(client):
         assert client.get(f"/{name}?v={version}").status_code == 200
 
 
+def test_a_page_that_does_not_exist_gets_a_proper_page_and_the_api_keeps_json(client):
+    import hashlib
+
+    from cardline.server import WEB
+
+    page = client.get("/uma/pagina/que/nao/existe", headers={"accept": "text/html,application/xhtml+xml"})
+    assert page.status_code == 404 and "text/html" in page.headers["content-type"]
+    assert "Esta carta não está no baralho" in page.text and 'href="/"' in page.text
+    # o estilo vem pelo endereço absoluto, com a versão: o caminho errado pode ter várias pastas
+    version = hashlib.md5((WEB / "app.css").read_bytes()).hexdigest()[:10]
+    assert f'href="/app.css?v={version}"' in page.text
+    # a API e quem não pede página (um fetch, um vídeo) continuam com o JSON de sempre
+    api = client.get("/api/nao-existe", headers={"accept": "text/html"})
+    assert api.status_code == 404 and api.json() == {"detail": "Not Found"}
+    assert client.get("/nao-existe.png").json() == {"detail": "Not Found"}
+
+
 def test_cloudflare_visitors_go_to_https_on_the_bare_domain(client):
     def via_cloudflare(url, scheme, host):
         return client.get(url, headers={"cf-visitor": f'{{"scheme":"{scheme}"}}', "host": host}, follow_redirects=False)

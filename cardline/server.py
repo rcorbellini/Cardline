@@ -34,6 +34,8 @@ from http.cookies import SimpleCookie
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
@@ -3241,6 +3243,15 @@ def create_app(settings: Settings) -> FastAPI:
         """O "Compartilhar" do celular entrega o vídeo ao service worker (web/sw.js), que o guarda no aparelho. Se o
         POST chegou aqui, o service worker ainda não estava ativo: o vídeo não veio, e a página avisa."""
         return RedirectResponse("/?compartilhado=erro", 303)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def not_found(request: Request, exc: StarletteHTTPException):
+        """O endereço que não existe: quem pede uma página (o navegador) recebe a página "não encontrada" com o 404; a API,
+        os arquivos e o resto continuam com a resposta de antes (JSON)."""
+        if (exc.status_code == 404 and request.method == "GET" and not request.url.path.startswith("/api/")
+                and "text/html" in request.headers.get("accept", "")):
+            return HTMLResponse(page_html(WEB / "naoencontrada.html"), status_code=404, headers={"Cache-Control": "no-cache"})
+        return await http_exception_handler(request, exc)
 
     @app.get("/termos")
     def terms_page():

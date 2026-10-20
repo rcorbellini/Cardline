@@ -972,6 +972,15 @@ mesmo em todos os gráficos:
 
 ### Modo de gravação do cadastro: cartinhas em carrossel (20/10/2026)
 - **O pedido do dono:** escolher o algoritmo (como o vídeo foi gravado) na criação e na edição da pipeline, em cartinhas num carrossel;
+### Página de endereço que não existe (404, 20/10/2026)
+- **O pedido do dono:** um caminho errado mostrava o JSON `{"detail":"Not Found"}`. Agora quem pede uma página (o navegador,
+  `Accept: text/html`, fora de `/api/`) recebe `web/naoencontrada.html` com o 404: o fundo do vidro, um cartão no meio com uma
+  carta virada e o "?", "404" pequeno, o título "Esta carta não está no baralho", uma frase do que pode ter acontecido, a
+  ação principal "Ir para o cardline" e os links do termo, da política e do contato. A API e os arquivos continuam com o JSON.
+- **Armadilha:** o arquivo não se chama `404.html`: o `StaticFiles(html=True)` serve um `404.html` sozinho, cru, sem a versão
+  do CSS e com o endereço relativo (num caminho com pastas, o `app.css` relativo quebra). Com outro nome, o 404 chega ao
+  tratamento do servidor, que passa a página pelo `page_html`.
+
   depois, cada uma ganha uma animação de como gravar.
 - **Pesquisa:** as mesmas notas do leque (HIG, *Scroll views*: "displaying partial content at the edge of a view indicates that
   there's more content in that direction"; não é paginação, porque as cartinhas são mais estreitas que a tela, então sem page control).
