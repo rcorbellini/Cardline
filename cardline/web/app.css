@@ -548,6 +548,10 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .origmarks .other text { font-weight: 500; fill: rgb(255 255 255 / .85); }
 .orignow { display: grid; gap: 6px; margin-top: 8px; min-height: 22px; }
 .orignow p { margin: 0; }
+.checkcount { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.checkcount b { color: var(--text); font-size: 15px; }
+.checkbar { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
+.checkbar i { display: block; height: 100%; background: rgb(255 214 10); }
 .nowcard { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; text-align: left;
   padding: 6px 8px; border: 1px solid rgb(255 214 10 / .6); border-radius: 10px; background: var(--panel-2); color: var(--text);
   font: inherit; cursor: pointer; }

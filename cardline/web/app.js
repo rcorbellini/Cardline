@@ -2251,12 +2251,16 @@ function checkNow(cards, t, box) {  // "Neste momento": a carta identificada no 
   const r = S.run;
   document.querySelectorAll('#r-cards li.now').forEach(li => { if (!cards.some(x => x.uid === li.dataset.uid)) li.classList.remove('now'); });
   cards.forEach(x => document.querySelector(`#r-cards li[data-uid="${CSS.escape(x.uid)}"]`)?.classList.add('now'));
-  patch(box, cards.length ? cards.map(x => { const c = r.card_info[x.card];
+  // o contador: quantas cartas o vídeo já mostrou até este instante, de quantas a pipeline identificou
+  const all = (r.cards || []).filter(x => x.t != null), seen = all.filter(x => x.t <= t + 0.05).length;
+  const count = all.length ? `<p class="checkcount"><b class="num">${seen}</b> de ${all.length} ${all.length === 1 ? 'carta identificada' : 'cartas identificadas'} até aqui
+    <span class="checkbar" aria-hidden="true"><i style="width:${(seen / all.length * 100).toFixed(1)}%"></i></span></p>` : '';
+  patch(box, count + (cards.length ? cards.map(x => { const c = r.card_info[x.card];
     return `<button type="button" class="nowcard" data-action="orig-goto" data-uid="${esc(x.uid)}" aria-label="Ver a carta #${x.n} na lista">
       ${x.crop ? `<img src="${esc(x.crop)}" alt="" loading="lazy">` : ''}${c ? img(c, false, x.lang) : ''}
       <span class="nowinfo"><b>#${x.n} ${esc(c ? cardName(c, x.lang) : x.card)}</b>
         <span class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)} · ` : ''}${fmtT(x.t)}–${fmtT(x.t_end ?? x.t)} s${x.foil ? ` · ${esc(G(r.game).foil_label)}` : ''}</span></span></button>`; }).join('')
-    : `<p class="muted small">Neste momento (${fmtT(t)} s), nenhuma carta identificada.</p>`);
+    : `<p class="muted small">Neste momento (${fmtT(t)} s), nenhuma carta identificada.</p>`));
 }
 // o link de uma cópia (`#/pipelines/ID?t=SEGUNDOS`): o player do original abre na carta, meio segundo antes
 let runSeek = null;

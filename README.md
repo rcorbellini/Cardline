@@ -343,7 +343,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    quadro aparece por cima dele, com o nome e os pontos casados: em amarelo a carta identificada ali, tracejadas as outras
    que ele viu. Embaixo, **Neste momento** mostra a carta identificada no instante, com o recorte e a imagem oficial, e a
    linha dela na lista fica marcada (tocar leva até ela). Em cada carta da lista, o tempo (**▶ 12,4s**) leva o vídeo àquele
-   instante. **Ampliar o vídeo** abre a conferência grande, com "Neste momento" ao lado.
+   instante. **Ampliar o vídeo** abre a conferência grande, com "Neste momento" ao lado. Em cima de "Neste momento", o
+   contador diz quantas cartas o vídeo já mostrou até ali ("12 de 31 cartas identificadas até aqui"), com uma barra.
 6. O **detalhe de uma carta** é da impressão e junta todos os seus exemplares, de qualquer idioma ou acabamento (5 Jafar,
    cada um num idioma ou foil, aparecem juntos). O topo é um leque: a imagem oficial na frente e cada exemplar atrás, com a foto
    dele (o recorte do vídeo ou da foto, ou a capa escolhida; sem mídia, uma carta modelo "Sem foto deste exemplar", com o atalho **+ Foto ou clipe**). As setas (ou o teclado, ou arrastar) trazem o
