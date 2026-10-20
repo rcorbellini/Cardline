@@ -77,10 +77,10 @@ def test_a_dark_copy_that_never_firms_counts_when_an_equal_card_firmed_one_card_
     assert len(events(records)) == 3
 
 
-def test_a_weak_track_near_a_firm_equal_card_is_that_card_again_not_a_copy():
-    # a mesma carta firme e, ao lado (meia largura), uma leitura fraca: é a panorâmica errando a posição, não outra cópia
+def test_a_weak_track_near_a_firm_equal_card_and_never_with_it_is_that_card_again_not_a_copy():
+    # a mesma carta firme e, depois, uma leitura fraca ao lado (0,55 de largura): é a panorâmica errando a posição, não outra cópia
     weak = []
-    records = [rec(i, [match("crypt", 0.2, 0.5, 14), match("crypt", 0.31, 0.5, 9)]) for i in range(8)]
+    records = [rec(i, [match("crypt", 0.2, 0.5, 14)]) for i in range(8)] + [rec(i, [match("crypt", 0.31, 0.5, 9)]) for i in range(12, 20)]
     assert len(track.segment(records, 10, lambda card: card, 12, 5, weak)) == 1
 
 
@@ -88,3 +88,9 @@ def test_a_weak_card_with_no_firm_equal_stays_weak():
     weak = []
     records = [rec(i, [match("crypt", 0.2, 0.5, 9)]) for i in range(8)]
     assert track.segment(records, 10, lambda card: card, 12, 5, weak) == [] and len(weak) == 1
+
+
+def test_a_weak_track_seen_in_the_same_frame_as_a_firm_equal_card_is_another_copy_however_close():
+    # uma carta não está em dois lugares: duas leituras do mesmo desenho no mesmo quadro são duas cartas, mesmo a meia largura
+    records = [rec(i, [match("crypt", 0.2, 0.5, 14), match("crypt", 0.35, 0.5, 9)]) for i in range(8)]
+    assert len(track.segment(records, 10, lambda card: card, 12, 5, [])) == 2

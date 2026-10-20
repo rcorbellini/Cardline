@@ -5,7 +5,9 @@ O segmentador de página (`scan._segment_grid`) juntava todos os quadros da mesm
 sumisse por mais de 3 s: quatro cópias iguais lado a lado, no mesmo quadro, viravam uma. Aqui:
 
 * `Pan` estima, quadro a quadro, quanto a imagem andou (correlação de fase numa miniatura em cinza): a câmera passeando;
-* a posição de cada carta é convertida para coordenadas da mesa (posição no quadro menos o quanto a câmera andou até ali);
+* a posição de cada carta é convertida para coordenadas da mesa, em LARGURAS DE CARTA (a posição no quadro, contada a partir do
+  centro e dividida pela largura da carta naquele quadro, menos o quanto a câmera andou até ali, também em larguras): a câmera
+  chega perto e se afasta, e uma medida em fração do quadro mudaria de escala a cada zoom;
 * uma carta casada é a continuação de um rastro da mesma arte que está no mesmo lugar da mesa (a menos de meia largura de
   carta); sem rastro por perto, é uma carta nova. Duas cópias iguais lado a lado são dois rastros, e a mesma carta que sai
   do quadro e volta (a câmera passa de novo) continua o dela, se voltar em até `GAP_S`;
@@ -21,11 +23,12 @@ import cv2
 import numpy as np
 
 GAP_S = 3.0  # o rastro que some por mais que isso e reaparece NO MESMO ENQUADRAMENTO é outra cópia (a página virou)
-REVISIT = 0.35  # ...mas se a câmera se afastou mais que isso (fração do quadro) de onde o rastro foi visto, a carta saiu do quadro
+REVISIT = 0.55  # ...mas se a câmera se afastou mais que isso (larguras de carta) de onde o rastro foi visto, a carta saiu do quadro
 #                 e voltou: continua o rastro dela, com folga maior (`REVISIT_PLACE`) pelo erro acumulado da panorâmica
 REVISIT_PLACE = 0.9
 SAME_PLACE = 0.5  # a menos de tanta largura de carta do rastro, na mesa, é a mesma carta
 APART = 1.0  # o rastro fraco só vale por uma carta firme igual a no mínimo tantas larguras de distância (outra cópia, não a mesma)
+DEFAULT_WIDTH = 0.6  # a largura da carta no quadro (fração) enquanto nenhuma carta foi vista
 THUMB = 192  # largura da miniatura em que se estima o deslocamento
 MIN_RESPONSE = 0.05  # abaixo disso a correlação não é confiável (a mão cobrindo tudo): vale o deslocamento anterior
 
@@ -75,17 +78,19 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], firm:
     traz `pan` (o quanto a imagem andou desde o quadro anterior); sem ele a câmera é tratada como parada. `key` é a arte; a
     mesma carta (`same_name`) em outra impressão, no mesmo lugar da mesa, é o mesmo rastro (o reconhecimento alternou)."""
     tracks: list[dict] = []
-    camera = np.zeros(2, np.float32)  # o quanto a imagem andou desde o começo
+    camera = np.zeros(2, np.float32)  # o quanto a câmera andou desde o começo, em larguras de carta
     gap = round(GAP_S * fps)
+    scale = DEFAULT_WIDTH  # a largura da carta no quadro: muda com o zoom
     for rec in sorted(records, key=lambda r: r["i"]):
         i = rec["i"]
-        camera += np.asarray(rec.get("pan", (0.0, 0.0)), np.float32)
         matches = sorted(rec.get("grid", []), key=lambda m: -m["inliers"])
+        if matches:
+            scale = float(np.median([_width(m["quad"]) for m in matches]))
+        camera += np.asarray(rec.get("pan", (0.0, 0.0)), np.float32) / scale
         used: set[int] = set()
         links: list[tuple[dict, dict, np.ndarray]] = []
         for m in matches:
-            place = _center(m["quad"]) - camera
-            width = _width(m["quad"])
+            place = (_center(m["quad"]) - 0.5) / scale - camera  # o centro do quadro é a origem: o zoom o mantém no lugar
             best, best_d = None, 9.0
             for t in tracks:
                 if id(t) in used:
@@ -99,15 +104,14 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], firm:
                     limit = REVISIT_PLACE  # saiu do quadro e voltou
                 else:
                     continue  # a página virou: outra cópia
-                d = float(np.linalg.norm(place - t["place"])) / width
+                d = float(np.linalg.norm(place - t["place"]))
                 if d < limit and d - (0.0 if same_art else 0.1) < best_d:  # a mesma arte ganha de uma impressão parecida
                     best, best_d = t, d - (0.0 if same_art else 0.1)
             if best is not None:
                 used.add(id(best))
                 links.append((best, m, place))
             else:
-                t = {"art": key(m["card"]), "entry": m["card"], "place": place, "frames": [], "last": i, "camera": camera.copy(), "away": 0.0,
-                     "width": width}
+                t = {"art": key(m["card"]), "entry": m["card"], "place": place, "frames": [], "last": i, "camera": camera.copy(), "away": 0.0}
                 tracks.append(t)
                 used.add(id(t))
                 links.append((t, m, place))
@@ -133,11 +137,17 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], firm:
     firm_tracks = [t for t in long_enough if firm_in(t)]
 
     def twin(t: dict) -> bool:
-        """Uma cópia a mais de uma carta firme: o mesmo desenho (ou o mesmo nome) noutro lugar da mesa, longe de TODAS as firmes
-        iguais (perto de uma, é ela de novo, com a panorâmica errando a posição). Cartas escuras, de capa preta, leem fraco (8 a 11
-        pontos) mesmo paradas: a vizinha igual que firmou prova a carta, e a distância prova que é outra."""
+        """Uma cópia a mais de uma carta firme: o mesmo desenho (ou o mesmo nome) noutro lugar da mesa. Cartas escuras, de capa
+        preta, leem fraco (8 a 11 pontos) mesmo paradas: a vizinha igual que firmou prova a carta. E é outra cópia, não a mesma
+        com a posição errada pela panorâmica, se as duas aparecem NO MESMO QUADRO (uma carta não está em dois lugares) ou se
+        o rastro está a `APART` larguras ou mais de TODAS as firmes iguais."""
         same = [f for f in firm_tracks if f is not t and (f["art"] == t["art"] or (same_name is not None and same_name(f["entry"], t["entry"])))]
-        return bool(same) and all(float(np.linalg.norm(f["place"] - t["place"])) >= APART * t["width"] for f in same)
+        if not same:
+            return False
+        mine = {fr["i"] for fr in t["frames"]}
+        if any(len(mine & {fr["i"] for fr in f["frames"]}) >= 2 for f in same):
+            return True
+        return all(float(np.linalg.norm(f["place"] - t["place"])) >= APART for f in same)
 
     firm_set = {id(t) for t in firm_tracks} | {id(t) for t in long_enough if twin(t)}
     if weak is not None:  # à vista, mas sem firmar

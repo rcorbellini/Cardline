@@ -313,12 +313,19 @@ problema jurídico.
 - **Medido** (replay, com o modo pilha): #89 23 → 31; #82 18 → 35; #88 86 → 87; #66 11 → 11; #57 30; #65 52; #64 13. Fichário e pilha
   não pioram (nos fichários, duas cópias iguais na mesma página passam a contar como duas). Voltar ao jeito antigo: `track_cards = false`.
 - **Limite:** duas cópias de mesma arte uma sobre a outra, no mesmo lugar, ainda saem como uma.
+- **Mesa em larguras de carta, não em fração do quadro (20/10/2026):** a câmera da #91 chega perto e se afasta (a carta ocupa 0,6 do
+  quadro numas fileiras e quase 0,9 noutras), e uma posição em fração do quadro muda de escala a cada zoom: a mesma Counterspell,
+  vista em duas fileiras, ficava a 0,9 de si mesma e contava duas vezes. Agora a posição é contada a partir do centro do quadro e
+  dividida pela largura da carta naquele quadro (a mediana das cartas lidas nele), e o deslocamento da câmera também sai em larguras.
+  Variar a estimativa do deslocamento (miniatura de 128 a 480 px, sem janela, com desfoque) não mudou nada: o erro era a escala.
 - **Cópia escura que nunca firma (20/10/2026):** na #91, três Tormod's Crypt lado a lado (capa preta, arte escura): duas liam 14 e 28
   pontos, a do meio só 8 a 11, abaixo do mínimo de 12, e ficava de fora (2 de 3). Agora um rastro fraco (5 quadros ou mais) vale
-  quando há uma carta firme igual (o mesmo desenho ou nome) e ele está a uma largura de carta ou mais de **todas** as firmes iguais:
-  a vizinha firme prova a carta e a distância prova que é outra cópia (`APART`). Perto de uma firme, é ela de novo com a panorâmica
-  errando a posição. Replay: #91 31 → 32 (Tormod's Crypt 2 → 3), #89 e #90 iguais. Fica só no rastreio por posição: no resto do
-  cadastro (fichário e pilha) a carta fraca continua fraca.
+  quando há uma carta firme igual (o mesmo desenho ou nome) e ele é outra cópia: aparece NO MESMO QUADRO que ela (uma carta não
+  está em dois lugares) ou está a uma largura de carta ou mais de TODAS as firmes iguais (`APART`). Perto de uma firme e nunca com
+  ela no mesmo quadro, é ela de novo com a panorâmica errando a posição, e continua fraco.
+- **Medido** (registros do scan, sem o resto da pipeline): #91 31 cartas, com a composição conferida na mesa (Tormod's Crypt 3,
+  Cryptic Serpent 3, Counterspell 3); #89 e #90 de 35 para 33. Os dois últimos ainda contam a mesma Tormod's Crypt em português
+  duas vezes (a câmera borra numa subida rápida e o rastro quebra), e não está resolvido.
 
 ## Cadastro de uma pilha de cartas (19/10/2026)
 
