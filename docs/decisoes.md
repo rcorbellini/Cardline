@@ -300,6 +300,20 @@ problema jurídico.
 - **Editar a carta:** hoje a edição só marca a foil. Trocar por outra carta ainda é só pela linha de comando
   (`cardline edit ID N --card SET/NÚM`), e o próximo passo é levar isso para o diálogo de edição.
 
+## Rastreio das cartas pela posição na mesa (19/10/2026)
+
+- **O caso:** a #89 (mono-azul pauper): a câmera passeia de lado sobre cartas abertas em fileiras, com várias cópias iguais lado a lado.
+  O segmentador de página juntava todos os quadros da mesma carta num evento só (4 cópias lado a lado viravam uma) e a câmera
+  voltando sobre as mesmas cartas as contava de novo.
+- **A saída** (`track_cards`, `cardline/track.py`): estima o quanto a imagem andou a cada quadro (correlação de fase numa miniatura),
+  põe cada carta em coordenadas da mesa e faz de cada carta física um rastro; a cópia só se une ao rastro da mesma arte que está
+  no mesmo lugar da mesa (a menos de meia largura de carta), e a que sai do quadro e volta (a câmera se afastou mais de 0,35 do
+  quadro) continua o dela. A mesma carta alternando entre impressões, no mesmo lugar, é um rastro só. O deslocamento é refeito com
+  as cartas já rastreadas, o que segura o erro de uma panorâmica longa.
+- **Medido** (replay, com o modo pilha): #89 23 → 31; #82 18 → 35; #88 86 → 87; #66 11 → 11; #57 30; #65 52; #64 13. Fichário e pilha
+  não pioram (nos fichários, duas cópias iguais na mesma página passam a contar como duas). Voltar ao jeito antigo: `track_cards = false`.
+- **Limite:** duas cópias de mesma arte uma sobre a outra, no mesmo lugar, ainda saem como uma.
+
 ## Cadastro de uma pilha de cartas (19/10/2026)
 
 - **O caso:** um Reel "todas as cartas do meu deck" (Commander, 100 cartas, 85 s): as cartas são viradas uma a uma sobre o mesmo

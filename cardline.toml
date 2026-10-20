@@ -37,7 +37,7 @@ pile_mode = true
 # rastro, identificado pela posição NA MESA (o quanto a câmera andou é estimado a cada quadro). Duas ou quatro cópias iguais
 # lado a lado são cartas diferentes, e a carta que sai do quadro e volta continua a mesma. Com `false`, volta a juntar todos os
 # quadros da mesma carta (uma cópia nova só se ela sumir por mais de 3 s).
-track_cards = false  # ligar depois de validar nas pipelines de teste
+track_cards = true
 # No modo pilha, os quadros que continuam sem carta também são conferidos com o índice completo dos OUTROS sets indexados (a
 # detecção dos sets olha ~20 candidatos entre ~120, e uma carta de um set que ela não viu ficava de fora); o set onde algo casa
 # com folga entra nos sets do scan. Custa alguns minutos a mais num vídeo de ~90 s. Com `false`, só os sets do scan.
