@@ -174,8 +174,8 @@ def clean_name(name: str | None) -> str | None:
 def upsert_user(con, email: str, name: str | None = None, picture: str | None = None) -> User:
     email = email.strip().lower()
     name = clean_name(name)
-    with con:
-        con.execute("INSERT INTO users(email, name, picture, created_at, last_login, last_seen) VALUES (?, ?, ?, ?, ?, ?)"
+    with con:  # `public` explícito: num banco migrado a coluna tem DEFAULT 0 (o SQLite não troca o padrão de uma coluna)
+        con.execute("INSERT INTO users(email, name, picture, created_at, last_login, last_seen, public) VALUES (?, ?, ?, ?, ?, ?, 1)"
                     " ON CONFLICT(email) DO UPDATE SET name = CASE WHEN name_edited = 1 THEN name ELSE COALESCE(excluded.name, name) END,"
                     " picture = COALESCE(excluded.picture, picture), last_login = excluded.last_login, last_seen = excluded.last_login",
                     (email, name, picture, db.now(), db.now(), db.now()))

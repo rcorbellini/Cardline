@@ -189,3 +189,13 @@ def test_the_admin_sees_the_last_access_and_the_schema_29_migrates(settings):
     con = db.connect(settings.db_path)
     row = con.execute("SELECT last_seen, last_login, name_edited FROM users WHERE id = ?", (boss.id,)).fetchone()
     assert row["last_seen"] == row["last_login"] and row["name_edited"] == 0
+
+
+def test_a_new_account_is_public_even_in_a_migrated_database(settings):
+    con = db.connect(settings.db_path)
+    # o banco que passou pela migração 14 tem a coluna com DEFAULT 0 (o SQLite não troca o padrão depois)
+    with con:
+        con.execute("ALTER TABLE users DROP COLUMN public")
+        con.execute("ALTER TABLE users ADD COLUMN public INTEGER NOT NULL DEFAULT 0")
+    user = auth.upsert_user(con, "novo@teste.dev", "Novo")
+    assert user.public and auth.is_public(con, user.id)
