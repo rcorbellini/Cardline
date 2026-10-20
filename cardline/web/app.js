@@ -666,7 +666,7 @@ const copyRun = x => x.run && S.runsAll.find(r => r.id === x.run);
 function fanCaption(xs, i) {
   if (!i) return 'Imagem oficial';
   const x = xs[i - 1];
-  return `Exemplar ${i} de ${xs.length}${copyTags(x)}${x.crop ? '' : ' · sem foto'}`.replace(/&amp;/g, '&');
+  return `Exemplar ${i} de ${xs.length}${copyTags(x)}${copyCover(x) ? '' : ' · sem foto'}`.replace(/&amp;/g, '&');
 }
 function fanHtml(e, xs) {
   const n = xs.length + 1, c = e.c;
@@ -675,8 +675,10 @@ function fanHtml(e, xs) {
   return `<div class="artfan" data-fan="0" data-fan-n="${n}">
     <div class="fanstage" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="A imagem oficial e os seus exemplares: use as setas para trocar">
       <div class="art fancard${e.foil ? ' foil' : ''}" data-fan-i="0">${img(c, true, e.lang)}</div>
-      ${xs.map((x, i) => `<div class="art fancard${x.crop || !x.e.foil ? '' : ' foil'}" data-fan-i="${i + 1}">${x.crop
-        ? `<img src="${esc(x.crop)}" alt="Foto do exemplar ${i + 1}" loading="lazy" draggable="false">` : img(c, true, x.e.lang)}</div>`).join('')}
+      ${xs.map((x, i) => { const cov = copyCover(x); return `<div class="art fancard${cov || !x.e.foil ? '' : ' foil'}" data-fan-i="${i + 1}">${!cov ? img(c, true, x.e.lang)
+        : cov.kind === 'clip' ? `<video src="${esc(cov.url)}" poster="${esc(cov.poster || '')}" muted loop playsinline preload="none" aria-label="Clipe do exemplar ${i + 1}"></video>
+          <button type="button" class="fanplay" data-fan-play aria-label="Pausar o clipe">${PAUSE}</button>`
+        : `<img src="${esc(cov.url)}" alt="Foto do exemplar ${i + 1}" loading="lazy" draggable="false">`}</div>`; }).join('')}
     </div>
     <button type="button" class="fanbtn prev" data-fan-step="-1" aria-label="Anterior">‹</button>
     <button type="button" class="fanbtn next" data-fan-step="1" aria-label="Próximo">›</button>
@@ -694,6 +696,8 @@ function fanShow(root, xs, i, onShow) {  // põe a foto `i` na frente; as outras
     card.classList.toggle('front', d === 0);
     card.toggleAttribute('inert', d !== 0);
     card.setAttribute('aria-hidden', d !== 0);
+    const v = card.querySelector('video');  // o clipe toca só na frente, e não sozinho com o "reduzir movimento"
+    if (v) { if (d === 0 && !calmMotion()) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); clipButton(card); }
   });
   root.querySelector('.fancap').textContent = fanCaption(xs, i);
   root.querySelectorAll('[data-fan-go]').forEach(b => b.setAttribute('aria-current', +b.dataset.fanGo === i));
@@ -709,8 +713,14 @@ function wireFan(root, xs, onShow, start = 0) {
   root.addEventListener('click', ev => {
     const b = ev.target.closest('[data-fan-step], [data-fan-go]');
     if (b) { b.dataset.fanStep ? step(+b.dataset.fanStep) : go(+b.dataset.fanGo); return; }
+    const play = ev.target.closest('[data-fan-play]');  // o controle de parar e tocar o clipe (HIG: nada toca sem ele)
+    if (play) { const v = play.parentElement.querySelector('video'); v.paused ? v.play().catch(() => {}) : v.pause(); clipButton(play.parentElement); return; }
     const front = ev.target.closest('.fancard.front');
-    if (front && !stage.dataset.dragged) photoZoom(front.querySelector('img').src, root.querySelector('.fancap').textContent);
+    if (front && !stage.dataset.dragged) {
+      const v = front.querySelector('video'), cap = root.querySelector('.fancap').textContent;
+      if (v) { v.pause(); clipButton(front); mediaZoom({ kind: 'clip', url: v.getAttribute('src'), poster: v.getAttribute('poster') }, cap); }
+      else photoZoom(front.querySelector('img').src, cap);
+    }
     stage.dataset.dragged = '';
   });
   stage.addEventListener('keydown', ev => {
@@ -725,19 +735,128 @@ function wireFan(root, xs, onShow, start = 0) {
   });
   return go;
 }
-// a foto ampliada: rola e dá para ampliar com o toque duplo, até o dobro (HIG: limites de ampliação)
-function photoZoom(src, caption) {
+// a foto ampliada (rola e dá para ampliar com o toque duplo, até o dobro: HIG, limites de ampliação) ou o clipe no player do
+// navegador, com os controles (HIG, Playing video: o player do sistema, na proporção original). `acts` são as ações do dono
+// embaixo (Usar como capa, Remover), cada uma `{ label, danger, run }`
+function mediaZoom(m, caption, acts = []) {
   const z = document.createElement('dialog');
   z.className = 'dlg photozoom';
+  const clip = m.kind === 'clip';
   z.innerHTML = `<button class="iconbtn close" type="button" aria-label="Fechar">✕</button>
-    <div class="zoomscroll"><img src="${esc(src)}" alt="${esc(caption)}" draggable="false"></div><p class="muted small">${esc(caption)} · toque duas vezes para ampliar</p>`;
+    ${clip ? `<video class="zoomclip" src="${esc(m.url)}" poster="${esc(m.poster || '')}" controls muted loop playsinline${calmMotion() ? '' : ' autoplay'}></video>`
+      : `<div class="zoomscroll"><img src="${esc(m.url)}" alt="${esc(caption)}" draggable="false"></div>`}
+    <p class="muted small">${esc(caption)}${clip ? '' : ' · toque duas vezes para ampliar'}</p>
+    ${acts.length ? `<div class="zoomacts">${acts.map((a, i) => `<button type="button" class="${a.danger ? 'linkbtn danger' : 'btn ghost small'}" data-act="${i}">${a.label}</button>`).join('')}</div>
+      <p class="error" hidden></p>` : ''}`;
   document.body.appendChild(z);
   const img = z.querySelector('img');
-  img.ondblclick = () => z.classList.toggle('zoomed');
+  if (img) img.ondblclick = () => z.classList.toggle('zoomed');
   z.querySelector('.close').onclick = () => z.close();
-  z.addEventListener('click', ev => { if (ev.target === z) z.close(); });
+  z.addEventListener('click', async ev => {
+    if (ev.target === z) { z.close(); return; }
+    const b = ev.target.closest('[data-act]');
+    if (!b) return;
+    b.disabled = true;
+    try { await acts[+b.dataset.act].run(); z.close(); }
+    catch (err) {  // sem mensagem: a pessoa desistiu na confirmação
+      b.disabled = false;
+      if (err.message) { const p = z.querySelector('.error'); p.textContent = err.message; p.hidden = false; }
+    }
+  });
   z.addEventListener('close', () => z.remove());
   z.showModal();
+}
+const photoZoom = (src, caption) => mediaZoom({ kind: 'photo', url: src }, caption);
+// ---- a mídia do exemplar: o recorte do scan, as fotos e os clipes (media.py). O clipe é um MP4 mudo em loop ----
+const ROLE_LABEL = { frente: 'Frente', verso: 'Verso', detalhe: 'Detalhe', reflexo: 'Reflexo' };
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
+function clipButton(card) {  // o botão do clipe do leque diz o que ele faz agora: pausar ou tocar
+  const v = card.querySelector('video'), b = card.querySelector('[data-fan-play]');
+  if (!v || !b) return;
+  const playing = !v.paused || (v.autoplay && v.readyState < 2 && card.classList.contains('front') && !calmMotion());
+  b.innerHTML = playing ? PAUSE : PLAY;
+  b.setAttribute('aria-label', playing ? 'Pausar o clipe' : 'Tocar o clipe');
+  v.onplay = v.onpause = () => clipButton(card);
+}
+// tudo o que mostra o exemplar, na ordem: o recorte do scan (a primeira foto dele, que não sai), depois as fotos e os clipes
+function copyShots(x) {
+  const media = x.media || [];
+  const scan = x.crop ? [{ id: null, kind: 'photo', url: x.crop, poster: x.crop, scan: true, cover: !media.some(m => m.cover) }] : [];
+  return [...scan, ...media];
+}
+function copyCover(x) {  // a capa: a escolhida, o recorte do scan ou a primeira mídia
+  const all = copyShots(x);
+  return all.find(m => m.cover) || all[0] || null;
+}
+const clipTime = s => `0:${String(Math.max(1, Math.round(s || 0))).padStart(2, '0')}`;
+const mediaLabel = m => `${m.kind === 'clip' ? 'Clipe' : 'Foto'}${m.scan ? ' do scan' : ''}${m.role ? ` · ${ROLE_LABEL[m.role] || m.role}` : ''}`;
+function mediaSection(x, own) {  // "Fotos e clipes" no exemplar: a grade, como a do app Fotos, e o "+ Adicionar" do dono
+  const all = copyShots(x), cov = copyCover(x);
+  if (!all.length && !own) return '';
+  return kvHead('Fotos e clipes', own ? '<button class="btn ghost small" data-media-add>+ Adicionar</button>' : '')
+    + (all.length ? `<ul class="mediagrid">${all.map((m, k) => `<li><button type="button" class="mediathumb" data-media-open="${k}" aria-label="${esc(mediaLabel(m))}${m === cov ? ', a capa' : ''}">
+        <img src="${esc(m.poster || m.url)}" alt="" loading="lazy" draggable="false">
+        ${m.kind === 'clip' ? `<span class="mediabadge">${PLAY}${clipTime(m.duration)}</span>` : ''}
+        ${m === cov && all.length > 1 ? '<span class="mediacover">Capa</span>' : ''}</button></li>`).join('')}</ul>`
+      : '<p class="kvnote">Ainda sem fotos deste exemplar. A frente, o verso e um clipe da carta inclinando mostram o estado: o brilho da foil e os riscos aparecem com a luz.</p>');
+}
+function openShot(e, x, k) {  // a mídia ampliada; o dono escolhe a capa ou tira a mídia ali
+  const all = copyShots(x), m = all[k], cov = copyCover(x), own = !RO();
+  const acts = !own ? [] : [
+    ...(m === cov ? [] : [{ label: 'Usar como capa', run: async () => { await api(`/api/collection/${x.id}/cover`, json({ media: m.id }, 'PUT')); await reopenCard(e, x.id); } }]),
+    ...(m.scan ? [] : [{ label: 'Remover', danger: true, run: async () => {
+      if (!await ask(`Remover ${m.kind === 'clip' ? 'este clipe' : 'esta foto'} do exemplar?`, { ok: 'Remover', danger: true })) throw new Error('');
+      await api(`/api/media/${m.id}`, { method: 'DELETE' }); await reopenCard(e, x.id); } }])];
+  mediaZoom(m, `${mediaLabel(m)}${m === cov ? ' · capa' : ''}`, acts);
+}
+function mediaForm(e, x) {  // mandar uma foto ou um clipe do exemplar: o arquivo, o que ele mostra e o envio
+  let file = null;
+  $('#dlgbody').innerHTML = `<form class="editcard" id="media-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Foto ou clipe do exemplar</h2>
+      ${copyPreview(e.c, e.lang, `<div class="muted">${esc(langLabel(e.lang))}${e.foil ? ` · ${esc(G().foil_label)}` : ''}${x.condition ? ` · ${esc(x.condition)}` : ''}</div>`)}
+      <div class="mediapick" id="media-preview" hidden></div>
+      <p class="mediachoose"><button type="button" class="btn ghost" id="media-choose">Escolher foto ou vídeo</button></p>
+      <input type="file" id="media-file" accept="image/*,video/*" hidden>
+      <div class="kv formrows">${setRow('<label for="media-role">Mostra</label>', `<select id="media-role"><option value="">Não dizer</option>
+        ${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`)}</div>
+      <p class="muted">Quem vê a sua coleção vê a mídia. A foto sai sem a localização e os dados da câmera, e o clipe sem som,
+        com até 15 segundos. Para mostrar o estado, filme a carta inclinando devagar perto de uma luz.</p>
+      <p class="muted small" id="media-progress" aria-live="polite" hidden></p>
+      <div class="actions"><button class="btn ghost" type="button" id="media-back">Voltar</button>
+        <button class="btn" id="media-save" disabled>Enviar</button></div>
+      <p class="error" id="media-error" hidden></p>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = null;
+  $('#media-back').onclick = () => openCard(e, x.id);
+  $('#media-choose').onclick = () => $('#media-file').click();
+  $('#media-file').onchange = () => {
+    file = $('#media-file').files[0] || null;
+    if (!file) return;
+    const url = URL.createObjectURL(file), clip = file.type.startsWith('video/');
+    $('#media-preview').innerHTML = clip ? `<video src="${url}" muted loop playsinline autoplay controls></video>` : `<img src="${url}" alt="A foto escolhida">`;
+    $('#media-preview').hidden = false;
+    $('#media-choose').textContent = 'Escolher outro arquivo';
+    if (!$('#media-role').value) $('#media-role').value = clip ? 'reflexo' : '';
+    $('#media-save').disabled = false;
+  };
+  $('#media-form').onsubmit = async ev => {
+    ev.preventDefault();
+    if (!file) return;
+    $('#media-save').disabled = true;
+    $('#media-error').hidden = true;
+    const prog = $('#media-progress');
+    prog.hidden = false;
+    try {
+      const id = await uploadVideo(file, n => { prog.textContent = `Enviando… ${Math.round(n / file.size * 100)}%`; });
+      prog.textContent = file.type.startsWith('video/') ? 'Preparando o clipe…' : 'Preparando a foto…';
+      await api(`/api/collection/${x.id}/media`, json({ upload: id, role: $('#media-role').value || null }));
+      await reopenCard(e, x.id);
+    } catch (err) { prog.hidden = true; $('#media-error').textContent = err.message; $('#media-error').hidden = false; $('#media-save').disabled = false; }
+  };
 }
 // um exemplar na lista da referência: a foto, o idioma e o acabamento, de onde veio, se está reservado e o valor de hoje;
 // tocar leva ao exemplar
@@ -746,7 +865,7 @@ function copyRow(x, n) {
   const from = x.run ? `${run?.kind === 'cadastro' ? 'Cadastro' : 'Abertura'} #${x.run}` : x.received ? 'Recebido numa troca' : 'Posto à mão';
   const state = x.trade ? 'na negociação' : x.lists?.length || x.locked ? `${LOCK} reservado` : '';
   return `<li><button type="button" class="copypick" data-copy-go="${n}" aria-label="Ver o exemplar ${n}">
-    <span class="copythumb">${x.crop ? `<img src="${esc(x.crop)}" alt="" loading="lazy" draggable="false">` : img(x.e.c, false, x.e.lang)}</span>
+    <span class="copythumb">${copyCover(x) ? `<img src="${esc(copyCover(x).poster || copyCover(x).url)}" alt="" loading="lazy" draggable="false">` : img(x.e.c, false, x.e.lang)}</span>
     <span class="copybody"><span><b>Exemplar ${n}</b>${copyTags(x)}</span>
       <span class="muted small">${from} · ${dt(run ? run.recorded_at || run.created_at : x.added).slice(0, 10)}${state ? ` · ${state}` : ''}</span></span>
     <span class="num copyval">${money(copyValue(x))}</span></button></li>`;
@@ -817,6 +936,7 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
     ${kvHead(own ? 'Listas e troca' : 'Troca')}
     <dl class="kv">${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
     ${own ? '' : `<div class="cardactions">${interestButton(o)}</div>${interestHint(o)}`}
+    ${mediaSection(x, own)}
     <p class="error" id="copy-error" hidden></p>
     ${chartSection(`Valor da carta${o.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}`;
 }
@@ -856,6 +976,9 @@ function openCard(e, copyId = null) {
   $('#dlgbody').onclick = async ev => {
     const pick = ev.target.closest('[data-copy-go]');  // o exemplar da lista vem para a frente do leque, com os dados dele
     if (pick && fanGo) { fanGo(+pick.dataset.copyGo); toFan(); return; }
+    const shot = ev.target.closest('[data-media-open]');
+    if (shot && openCopy) { openShot(e, openCopy, +shot.dataset.mediaOpen); return; }
+    if (ev.target.closest('[data-media-add]') && openCopy) { mediaForm(openCopy.e, openCopy); return; }
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty], [data-other-entry]');
     if (!b) return;
     if (b.dataset.otherEntry) { openCard(entries[+b.dataset.otherEntry]); return; }

@@ -350,7 +350,13 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    quase nova; nos outros estados, o exemplar vale uma estimativa (LP 85%, MP 70%, HP 50%, DMG 35% do mercado), que entra no
    valor da coleção, nas Estatísticas e na negociação. Sem estado, vale como NM. A valorização ("Na abertura … +23%") compara
    o mercado de hoje com o da entrada. Na negociação, o estado aparece em cada carta, vai junto para quem recebe, e mudar o
-   estado pede o aceite de novo. A negociação também mostra a foto de cada cópia.
+   estado pede o aceite de novo.
+   **Fotos e clipes:** cada exemplar tem o grupo "Fotos e clipes", com o recorte do scan e o que você mandar em
+   **+ Adicionar**: fotos (frente, verso, um detalhe) e clipes curtos da carta inclinando, que mostram o brilho da foil e os
+   riscos com a luz. A foto sai sem a localização e os dados da câmera; o vídeo vira um clipe MP4 mudo de até 15 segundos.
+   Tocar numa miniatura amplia (o clipe, no player do navegador), e ali ficam **Usar como capa** (a capa aparece no leque e
+   na lista dos exemplares; o clipe da capa toca sozinho só na frente do leque, com o botão de pausar, e fica parado com o
+   "reduzir movimento") e **Remover**. Quem vê a sua coleção vê a mídia, e numa troca ela vai junto com a carta. A negociação também mostra a foto de cada cópia.
 7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
    detecta a pilha sozinho, conta uma cópia por carta virada e procura também nos sets que a detecção não achou. Na pipeline,
    Os sets ficam num editor como o das listas: a linha **Automático** e uma linha com chave por set (os achados no vídeo entram
@@ -748,6 +754,10 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias (cada uma com o `id` e o `condition`) |
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "condition": "LP", "qty": 2}`: cópias avulsas, pelo preço de hoje |
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}`, `{"condition": "MP"}` (`""` tira o estado) e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
+| POST | `/api/collection/{id}/media` | `{"upload": "…", "role": "frente"}`: uma foto ou um clipe do exemplar, enviado antes em partes (`/api/uploads`); a foto sai sem EXIF e o clipe sem som, com até 15 s |
+| PUT | `/api/collection/{id}/cover` | `{"media": 12}` escolhe a capa do exemplar; `null` volta ao recorte do scan (ou à primeira mídia) |
+| DELETE | `/api/media/{id}` | tira a foto ou o clipe (o arquivo sai) |
+| GET | `/media/{arquivo}` | a foto, o clipe ou a miniatura, para quem vê a coleção do dono |
 | PUT | `/api/collection/{id}/tradable` | `{"tradable": true}` libera para troca a cópia que completa uma lista; `false` reserva de novo |
 | GET / POST | `/api/lists?game=lorcana` | as listas do dono da página, na ordem dele (têm a visibilidade da conta), cada uma com as cartas (`qty` e `have`), `exclusive`, o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "exclusive", "foil_only", "text"}` cria no fim da ordem (403 passou do limite do plano; o deck nasce exclusivo); devolve as linhas do `text` não reconhecidas em `unknown` |
 | GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção e as chaves do detalhe da carta) |

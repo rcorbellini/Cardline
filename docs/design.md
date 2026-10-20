@@ -897,6 +897,19 @@ mesmo em todos os gráficos:
   com estado abaixo de NM, a linha destacada é "Hoje, LP: estimado US$ 0,31" e embaixo "Mercado (NM)"; sem estado, só "Hoje".
   O campo é um `select` no formulário (Editar e Adicionar), com o "i" explicando os fatores. A etiqueta aparece também na
   lista dos exemplares, na legenda do leque e em cada carta da negociação.
+- **Fotos e clipes (etapa 3):** pesquisa no HIG (lida em 20/10/2026 pelo JSON da documentação):
+  - *Accessibility* (`.../accessibility`): "Avoid autoplaying audio and video content without also providing controls to start
+    and stop it"; com o Reduce Motion, "reducing automatic and repetitive animations".
+  - *Playing video* (`.../playing-video`): "Use the system video player"; "Always display video content at its original aspect
+    ratio".
+  - Decisões: o clipe da capa só toca na frente do leque, mudo e em loop, com um botão redondo de pausar/tocar no canto
+    (`.fanplay`); com o "reduzir movimento", fica no pôster. Ampliado (`mediaZoom`, o antigo `photoZoom`), é o `<video controls>`
+    do navegador, na proporção do arquivo. A grade (`.mediagrid`, como a do app Fotos) tem miniaturas na proporção da carta,
+    o selo "▶ 0:03" do clipe e "Capa" na capa (só com mais de uma mídia). As ações do dono (Usar como capa, Remover) ficam no
+    ampliado, não na grade: uma por lugar. O "+ Adicionar" fica no título do grupo (`kvHead`), como o "+ Mais um".
+  - O formulário de envio mostra a prévia do arquivo escolhido e o "Mostra" (frente, verso, detalhe, reflexo; o vídeo já vem
+    em reflexo). **Armadilha:** o botão "Escolher outro arquivo" num `p.center` subiu 32 px sobre o vídeo (a margem negativa
+    dele); ficou num `.mediachoose`.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).

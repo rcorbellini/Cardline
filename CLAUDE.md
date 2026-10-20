@@ -73,7 +73,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   - `catalog.py`, `lorcast.py`, `scryfall.py` e `tcgdex.py`: as cartas e o preço de mercado do TCGplayer;
   - `sealed.py`: os selados e o booster avulso, pelo tcgcsv;
   - `money.py`: a cotação do dólar, guardada por dia.
-- Coleção e negociação: `collection.py` (registrar as cartas de uma pipeline e as edições do dono na coleção) e
+- Coleção e negociação: `collection.py` (registrar as cartas de uma pipeline e as edições do dono na coleção), `media.py`
+  (as fotos e os clipes de cada exemplar, em `data/media/`, sem EXIF nem som) e
   `trades.py` (a negociação entre duas contas, até os dois aceitarem). `lists.py` guarda as listas (coleções para
   completar e decks), a reserva das cópias que as completam e quem tem o que falta. `notify.py` guarda os avisos do sino
   (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
@@ -119,7 +120,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   - o banco e os backups `cardline-antes-v*.db`;
   - os tokens (`data/youtube/client.json`, `data/youtube/u*/`, `data/instagram/u*/`, `data/google/web.json`);
   - `data/segredo.key`, `data/push/vapid.pem` (a chave do Web Push) e `data/config.toml`;
-  - os logos (`data/logos/`, que podem ter imagens pessoais), `data/avatars/`, `data/narracao/` e o log.
+  - os logos (`data/logos/`, que podem ter imagens pessoais), as fotos e os clipes dos exemplares (`data/media/`),
+    `data/avatars/`, `data/narracao/` e o log.
 - As credenciais do túnel ficam em `~/.cloudflared/` e nunca vêm para o projeto. Nunca mostre na conversa o
   conteúdo de tokens, chaves ou do `data/config.toml`.
 - **E-mail:** nenhuma página, perfil público, commit ou documento mostra o e-mail de alguém.

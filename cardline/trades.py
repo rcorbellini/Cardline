@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 
-from . import auth, db, lists, notify
+from . import auth, db, lists, media, notify
 from .collection import leave
 
 
@@ -292,11 +292,13 @@ def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> None:
             continue
         row = con.execute("SELECT * FROM collection WHERE id = ?", (i["copy"],)).fetchone()
         card = db.card(con, row["card_id"])
+        to = other(t, row["user_id"])
+        new = con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id, trade_id, condition,"
+                          " condition_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                          (row["card_id"], row["foil"], row["lang"], db.price_usd(card, bool(row["foil"])), now,
+                           to, t["id"], row["condition"], row["condition_by"])).lastrowid
+        media.move(con, row["id"], new, to)  # as fotos e os clipes vão junto com o exemplar
         leave(con, row, "troca")
-        con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id, trade_id, condition,"
-                    " condition_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (row["card_id"], row["foil"], row["lang"], db.price_usd(card, bool(row["foil"])), now,
-                     other(t, row["user_id"]), t["id"], row["condition"], row["condition_by"]))
     con.execute("UPDATE trades SET status = 'done', closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?",
                 (closer, now, now, t["id"]))
 

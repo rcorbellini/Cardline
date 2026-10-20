@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 34
+SCHEMA_VERSION = 35
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -120,6 +120,26 @@ CREATE TABLE IF NOT EXISTS collection (
     condition_by TEXT                         -- quem deu o estado: pessoa | ia (a IA só sugere)
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
+
+CREATE TABLE IF NOT EXISTS copy_media (  -- as fotos e os clipes de um exemplar (media.py); o recorte do scan fica em collection.crop
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    collection_id INTEGER NOT NULL REFERENCES collection(id) ON DELETE CASCADE,
+    user_id       INTEGER NOT NULL,  -- o dono do exemplar (muda junto com ele numa troca)
+    kind          TEXT NOT NULL,     -- photo | clip
+    role          TEXT,              -- frente | verso | detalhe | reflexo; vazio = livre
+    source        TEXT NOT NULL,     -- envio | scan | qualidade
+    run_id        INTEGER REFERENCES runs(id) ON DELETE SET NULL,  -- a pipeline que gerou (scan, qualidade)
+    file          TEXT NOT NULL,     -- em data/media/ ('' enquanto é gravada)
+    poster        TEXT,              -- a miniatura (o quadro do meio, no clipe)
+    width         INTEGER,
+    height        INTEGER,
+    duration      REAL,              -- segundos, no clipe
+    bytes         INTEGER,
+    cover         INTEGER NOT NULL DEFAULT 0,  -- a capa do exemplar; sem nenhuma, o recorte do scan ou a primeira
+    metrics       TEXT,              -- JSON da pipeline de qualidade (nitidez, centralização...)
+    created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS copy_media_copy ON copy_media(collection_id);
 
 CREATE TABLE IF NOT EXISTS collection_out (  -- cartas de uma pipeline que saíram da coleção: reprocessar não traz de volta
     run_id   INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -455,6 +475,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    35: lambda con: None,  # a mídia dos exemplares (copy_media) nasce pelo SCHEMA
     34: lambda con: (_add_column(con, "collection", "condition", "TEXT"), _add_column(con, "collection", "condition_by", "TEXT"),
                      _add_column(con, "trade_items", "condition", "TEXT")),  # o estado de conservação de cada exemplar
     33: lambda con: _add_column(con, "collection", "crop", "TEXT"),  # o recorte vem do scan (`collection.backfill_crops` preenche as cópias de antes)

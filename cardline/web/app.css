@@ -1599,6 +1599,27 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .photozoom .zoomscroll img { width: 100%; display: block; }
 .photozoom.zoomed .zoomscroll img { width: 200%; max-width: none; }
 .photozoom p { margin: 8px 0 0; text-align: center; }
+/* a mídia do exemplar: o clipe no leque (toca só na frente, com o botão de parar), a grade de fotos e clipes, o player */
+.art video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.fanplay { position: absolute; right: 8px; bottom: 8px; z-index: 2; width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; border: .5px solid rgb(255 255 255 / .35); background: rgb(0 0 0 / .45); color: #fff;
+  backdrop-filter: blur(6px); cursor: pointer; }
+.fancard:not(.front) .fanplay { display: none; }
+.fanplay svg, .mediabadge svg { width: 14px; height: 14px; fill: currentColor; }
+.mediagrid { list-style: none; padding: 0; margin: 8px 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.mediathumb { position: relative; display: block; width: 100%; aspect-ratio: 488 / 681; padding: 0; border: 0; border-radius: 8px;
+  overflow: hidden; background: var(--panel-2); cursor: zoom-in; }
+.mediathumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mediabadge, .mediacover { position: absolute; display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 5px;
+  font: 700 10.5px/15px system-ui, sans-serif; color: #fff; background: rgb(0 0 0 / .55); }
+.mediabadge { right: 4px; bottom: 4px; }
+.mediabadge svg { width: 10px; height: 10px; }
+.mediacover { left: 4px; top: 4px; }
+.photozoom .zoomclip { width: 100%; max-height: 76vh; display: block; border-radius: 12px; background: #000; }
+.zoomacts { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 12px; }
+.mediapick { display: grid; place-items: center; margin: 12px 0; }
+.mediachoose { text-align: center; margin: 4px 0 14px; }  /* não é o p.center: a margem negativa dele subia o botão sobre o vídeo */
+.mediapick img, .mediapick video { max-width: 100%; max-height: 46vh; border-radius: 10px; display: block; }
 
 .tradeitem.hasphoto { grid-template-columns: 52px 52px minmax(0, 1fr) auto; }
 .tradeitem .tradephoto { width: 52px; border-color: color-mix(in srgb, var(--text) 18%, transparent); }

@@ -37,7 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
-from . import collection as col_mod, foilvision, lists as lists_mod, packs as packs_mod, trades
+from . import collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
                          swap_card, to_review)
@@ -387,6 +387,15 @@ class AccountDeleteBody(BaseModel):
     confirm: str  # o endereço do perfil, digitado para confirmar
 
 
+class MediaBody(BaseModel):
+    upload: str  # o envio em partes (/api/uploads) com a foto ou o vídeo
+    role: str | None = None  # frente | verso | detalhe | reflexo
+
+
+class CoverBody(BaseModel):
+    media: int | None = None  # vazio: a capa de sempre (o recorte do scan ou a primeira mídia)
+
+
 class UploadBody(BaseModel):
     filename: str
     size: int  # bytes do vídeo inteiro
@@ -599,6 +608,8 @@ class CacheRules:
             return "private, no-cache"  # a raiz leva quem entrou para o endereço dele: nunca num cache compartilhado
         if path.startswith(("/runs/", "/logos/")):
             return "private, no-cache"
+        if path.startswith("/media/"):
+            return "private, max-age=604800"  # a mídia de um exemplar não muda (outra foto é outro arquivo)"
         if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/", "/lacrados/")):
             return None  # catálogo público e fotos de perfil (o nome muda a cada foto): o cache comum serve
         return "no-cache"  # a página: index.html, app.js, app.css
@@ -723,6 +734,7 @@ def create_app(settings: Settings) -> FastAPI:
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
         col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
         col_mod.backfill_crops(con(), settings.root)  # e o recorte dela, para a foto da cópia
+        media_mod.purge(settings, con())  # a mídia dos exemplares que saíram enquanto o servidor estava fora
         pipeline.move_to_owner_folders(settings)  # as pipelines de antes das pastas por conta: runs/u<dono>/<id>
         for part in (settings.runs_dir / "_incoming").glob("*.part"):  # envios de antes de reiniciar: não continuam
             part.unlink(missing_ok=True)
@@ -1035,6 +1047,7 @@ def create_app(settings: Settings) -> FastAPI:
             " AND ? IN (t.user_a, t.user_b) AND i.collection_id IS NOT NULL", (me_id,))} if me_id else {}
         mine = {r[0] for r in c.execute("SELECT id FROM trades WHERE ? IN (user_a, user_b)", (me_id,))} if me_id else set()
         lplan = lists_mod.plan(c, owner())  # as cópias que completam uma lista ficam fora das negociações
+        shots = media_mod.of_user(c, owner())
         own_view = owner() == me_id
         owned: dict = {}
         for r in rows:
@@ -1046,6 +1059,7 @@ def create_app(settings: Settings) -> FastAPI:
                                     "crop": f"/runs/{r['run_id']}/{r['crop']}" if r["crop"] and r["run_id"] else None,  # a foto da cópia
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
                                     "condition": r["condition"], "condition_by": r["condition_by"],
+                                    "media": shots.get(r["id"], []),  # as fotos e os clipes do exemplar
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
                                     "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,
                                     # o dono vê as listas que a cópia completa e se ele a liberou; os outros, só se ela é reservada
@@ -1413,6 +1427,42 @@ def create_app(settings: Settings) -> FastAPI:
         return {"id": row["id"], "card": row["card_id"], "foil": bool(row["foil"]), "lang": row["lang"],
                 "condition": row["condition"]}
 
+    @app.post("/api/collection/{copy_id}/media", status_code=201)
+    def collection_media_add(copy_id: int, body: MediaBody):
+        """Uma foto ou um clipe do exemplar, que chegou em partes (/api/uploads). A foto sai sem o EXIF e o clipe sem
+        som nem metadados (media.py)."""
+        up = my_upload(body.upload)
+        if up["size"] != up["total"]:
+            raise HTTPException(400, "O envio ainda não terminou.")
+        if up["total"] > media_mod.MAX_UPLOAD:
+            raise HTTPException(400, "O arquivo passa de 300 MB: grave um clipe mais curto (até 15 segundos).")
+        uploads.pop(body.upload)
+        try:
+            media_id = media_mod.add(settings, con(), me(), copy_id, up["path"], body.role)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        finally:
+            up["path"].unlink(missing_ok=True)
+        return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
+
+    @app.put("/api/collection/{copy_id}/cover")
+    def collection_cover(copy_id: int, body: CoverBody):
+        try:
+            media_mod.set_cover(con(), me(), copy_id, body.media)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"ok": True}
+
+    @app.delete("/api/media/{media_id}")
+    def media_remove(media_id: int):
+        try:
+            media_mod.remove(settings, con(), me(), media_id)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"ok": True}
+
     @app.delete("/api/collection/{copy_id}")
     def collection_remove(copy_id: int):
         c = con()
@@ -1420,6 +1470,7 @@ def create_app(settings: Settings) -> FastAPI:
             col_mod.remove_copy(c, me(), copy_id)
         except LookupError as e:
             raise copy_error(e) from e
+        media_mod.purge(settings, c)  # as fotos e os clipes saem com o exemplar
         db.record_value(c, me())
         return {"ok": True}
 
@@ -2704,6 +2755,7 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, str(e)) from e
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
+        media_mod.purge(settings, con())  # os exemplares da pipeline saíram com a mídia deles
         if run["user_id"] not in (None, me()):
             notify.add(con(), run["user_id"], "pipeline", f"O administrador excluiu a pipeline #{run_id}.", "#/pipelines")
             push_job.wake()
@@ -3007,6 +3059,7 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(409, str(e)) from e
         for key in [k for k, v in uploads.items() if v["user"] == user.id]:  # envios pela metade
             uploads.pop(key)["path"].unlink(missing_ok=True)
+        media_mod.purge(settings, con())  # as fotos e os clipes dos exemplares dela
         yt.forget(user.id)
         for key in [k for k, t in task_list.items() if k[1] == user.id and not t.state["running"]]:
             task_list.pop(key)
@@ -3046,6 +3099,18 @@ def create_app(settings: Settings) -> FastAPI:
     def file_user(request: Request) -> auth.User | None:
         """Arquivos (vídeos, recortes, logos) ficam fora da API: a sessão é conferida aqui."""
         return auth.request_user(con(), settings, session_cookie(request.headers.get("cookie")))
+
+    @app.get("/media/{name}")
+    def media_file(name: str, request: Request):
+        """Uma foto, um clipe ou uma miniatura de um exemplar: para quem vê a coleção do dono."""
+        owner_id = media_mod.file_owner(con(), name)
+        user = file_user(request) or auth.ANONYMOUS
+        if owner_id is None or not auth.can_see(con(), settings, user, owner_id):
+            raise HTTPException(404, "Arquivo não encontrado.")
+        path = media_mod.media_dir(settings) / name
+        if not path.is_file():
+            raise HTTPException(404, "Arquivo não encontrado.")
+        return FileResponse(path)
 
     @app.get("/runs/{run_id}/{path:path}")
     def run_file(run_id: int, path: str, request: Request, k: str | None = None):

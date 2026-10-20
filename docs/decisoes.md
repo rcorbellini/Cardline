@@ -470,6 +470,10 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 3. **Mídia do exemplar**, não só foto: fotos e clipes. O clipe mostra o que a foto não mostra (o brilho da foil e os riscos
    com a luz passando), e os defeitos identificam o exemplar numa troca. Formato MP4 mudo em loop, não GIF (o GIF tem 256
    cores, estraga o degradê da foil e pesa umas 10 vezes mais). Quem vê a coleção vê a mídia; o EXIF (a posição GPS) sai.
+   Feito em 20/10/2026 (esquema 35, `copy_media` e `media.py`): os arquivos ficam em `data/media/` pelo número da mídia (a
+   troca passa o exemplar sem mexer no arquivo), e o `media.purge` apaga os que ficaram sem linha. O envio do celular usa
+   as partes de `/api/uploads` (até 300 MB); o clipe sai em 720 px no lado menor, 30 quadros por segundo. Por enquanto o
+   envio não reconhece nem recorta a carta (fica para a etapa 4, junto com o clipe do scan).
 4. **Clipe automático do scan:** uns 2 a 3 s em volta do instante da carta, estabilizado e recortado nela (sem mão, fundo nem
    som). Automático na abertura; no cadastro, sob demanda (um fichário de 500 cartas daria uns 250 MB, e a página parada quase
    não mostra reflexo).
