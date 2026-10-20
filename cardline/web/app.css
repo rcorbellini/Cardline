@@ -709,7 +709,7 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 
 @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .cols > .side { order: -1; } }
 @media (max-width: 720px) {
-  .dlg .body { grid-template-columns: 1fr; }
+  .dlg .body { grid-template-columns: minmax(0, 1fr); }  /* 1fr não encolhe abaixo do conteúdo: aos 320 px o detalhe saía pela direita */
   .dlg .art { max-width: 280px; margin: 0 auto; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 }

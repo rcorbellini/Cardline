@@ -3479,7 +3479,8 @@ function areaUnder(id, pts, color, base) {
 function timeChart({ wrap, rows, series, display, fmt, axis, what, minStep = 0 }) {
   const width = chartWidths.get(wrap);
   if (!width) return false;
-  const W = Math.max(280, width), H = 210, m = { l: 66, r: 92, t: 12, b: 28 };
+  // no mínimo 200 px: o detalhe da carta, no celular de 320 px, tem uns 240 px
+  const W = Math.max(200, width), H = 210, m = { l: 66, r: 92, t: 12, b: 28 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const t0 = dayTime(rows[0].day), span = dayTime(rows.at(-1).day) - t0 || 1;
   const x = i => rows.length === 1 ? m.l + pw / 2 : m.l + (dayTime(rows[i].day) - t0) / span * pw;
