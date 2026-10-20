@@ -121,6 +121,8 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     firm_in = lambda run: max(f["matches"][0]["inliers"] for f in run["frames"]) >= firm  # noqa: E731
     best_frame = lambda run: max(run["frames"], key=lambda f: f["matches"][0]["inliers"])  # noqa: E731
     best = lambda run: best_frame(run)["matches"][0]["card"]  # noqa: E731
+    if same_name is not None:
+        runs = _join_printings(runs, same_name, best, cap, min_run)
     if weak is not None:  # parada à vista, mas sem firmar: para conferir
         weak += [{**run, "card": best(run)} for run in runs if len(run["frames"]) >= min_run and not firm_in(run)]
     runs = [run for run in runs if len(run["frames"]) >= min_run and firm_in(run)]
@@ -143,6 +145,28 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
         run["start"] = run["frames"][0]["i"]
         run["card"] = best(run)
     return merged
+
+
+def _join_printings(runs: list[dict], same_name: Callable[[int, int], bool], best: Callable[[dict], int], cap: int,
+                    min_run: int) -> list[dict]:
+    """Pedaços colados da mesma carta em grupos de arte diferentes, com pelo menos um curto (menos de `min_run` quadros),
+    são um pedaço só. É o reconhecimento alternando quadro a quadro entre impressões: a carta da pilha é de um set que o
+    scan não tem (o Path to Exile da NCC, na #88), e cada quadro casa com a MM3 ou com a TSR. Sozinho, nenhum pedaço chega a
+    `min_run` e a carta some. Dois pedaços longos continuam separados (duas Mountain de artes diferentes, uma após a outra).
+    O pedaço fica com a arte que somou mais quadros."""
+    out: list[dict] = []
+    for run in runs:
+        last = out[-1] if out else None
+        if (last and run["frames"][0]["i"] - last["frames"][-1]["i"] <= cap
+                and min(len(last["frames"]), len(run["frames"])) < min_run and same_name(best(last), best(run))):
+            last["frames"] += run["frames"]
+            last["count"][run["art"]] = last["count"].get(run["art"], 0) + len(run["frames"])
+            last["art"] = max(last["count"], key=last["count"].get)
+        else:
+            out.append({**run, "count": {run["art"]: len(run["frames"])}})
+    for run in out:
+        del run["count"]
+    return out
 
 
 def look_alike(jpg_a, jpg_b) -> int:

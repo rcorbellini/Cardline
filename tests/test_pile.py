@@ -72,6 +72,20 @@ def test_two_printings_of_one_card_join_only_when_the_pictures_match(monkeypatch
     assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)) == 2
 
 
+def test_a_card_that_flickers_between_printings_frame_by_frame_is_still_one_copy():
+    # a #88: um Path to Exile da NCC (set fora do scan) casava ora com a MM3, ora com a TSR, um quadro de cada; a
+    # reconferência achou a MM3 no meio do pedaço da TSR, e nenhum pedaço chegou aos 3 quadros: a carta sumia
+    same_name = lambda a, b: a.split("-")[0] == b.split("-")[0]  # noqa: E731
+    seq = ([("settle-hob", 30)] * 7 + [None] * 3 + [("path-mm3", 26), ("path-tsr", 24), ("path-mm3", 25), ("path-tsr", 22),
+           ("path-mm3", 41), ("path-tsr", 12)] + [None] * 2 + [("signet-ltc", 40)] * 5)
+    events = pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)
+    assert [e["card"] for e in events] == ["settle-hob", "path-mm3", "signet-ltc"]
+    assert len(events[1]["frames"]) == 6
+    # dois pedaços longos de artes diferentes continuam duas cartas (duas Mountain, uma após a outra)
+    seq = [("mountain-1", 60)] * 8 + [("mountain-2", 60)] * 8
+    assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)) == 2
+
+
 def test_the_look_alike_of_two_crops_counts_the_points_they_share():
     rng = np.random.default_rng(3)
     art = (rng.random((420, 300)) * 255).astype(np.uint8)
