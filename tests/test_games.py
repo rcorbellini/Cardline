@@ -134,6 +134,8 @@ def test_api_speaks_games(settings):
         assert all(len(x) == 2 for x in examples.values()) and len({tuple(x) for x in examples.values()}) == 3
         assert "Épicas" in examples["lorcana"][0] and "Míticas" in examples["magic"][0] and "Ultra" in examples["pokemon"][0]
         assert [s["code"] for s in meta["sets"]] == ["pkm-sv01"]  # só os sets já baixados de Pokémon
+        assert meta["sets"][0]["released_at"] == "2023-03-31"  # a página mostra o ano da carta por ele
+        assert next(g for g in meta["games"] if g["key"] == "pokemon")["langs"] == ["en", "pt"]  # e só filtra idioma onde há português
         sets = client.get("/api/sets?game=pokemon").json()
         assert [(s["short"], s["name_pt"], s["cards"]) for s in sets] == [("sv01", "Escarlate e Violeta", 1)]
         assert client.get("/api/sets?game=lorcana").json() == []

@@ -94,6 +94,8 @@ const rar = (r, g = S.game) => G(g).rar[r] || { label: r || '?', color: '#999', 
 const inkLabel = (ink, g = S.game) => (ink || '—').split('/').map(i => G(g).ink[i]?.label || i).join(' / ');
 const foilTag = (g = S.game) => G(g).foil_label === 'Foil' ? 'FOIL' : 'REVERSE';
 const cardName = (c, lang) => lang === 'pt' && c.name_pt ? c.name_pt : c.name;  // a cópia em português, com o nome dela
+const langLabel = lang => lang === 'pt' ? 'Português' : 'Inglês';  // a cópia sem idioma é a inglesa
+const yearOf = code => (S.meta.sets.find(x => x.code === code)?.released_at || '').slice(0, 4);  // o ano em que o set saiu
 const LANG_PT = '<span class="langtag" title="Cópia em português">PT</span>';
 const TYPE_PT = { Pokemon: 'Pokémon', Trainer: 'Treinador', Energy: 'Energia', Basic: 'Básico', Stage1: 'Estágio 1', Stage2: 'Estágio 2',
   Supporter: 'Apoiador', Tool: 'Ferramenta', Stadium: 'Estádio', Special: 'Especial', Normal: 'Básica', MEGA: 'Mega', VMAX: 'VMAX', VSTAR: 'VSTAR' };
@@ -432,7 +434,7 @@ document.querySelectorAll('[data-stattab]').forEach(b => b.onclick = () => {
 });
 
 // ---- coleção ----
-const defaults = { q: '', set: '', rarity: '', foil: 'all', min: '', sort: 'value', view: 'grid', inks: [], list: '' };
+const defaults = { q: '', set: '', rarity: '', foil: 'all', lang: '', min: '', sort: 'value', view: 'grid', inks: [], list: '' };
 let F = { ...defaults, ...store.get('filters', {}) };
 const sorters = {
   'value': (a, b) => (b.price ?? -1) - (a.price ?? -1),
@@ -474,13 +476,16 @@ function setupFilters() {
   const fl = G().foil_label.toLowerCase();
   $('#q').placeholder = `Buscar nome${S.game === 'lorcana' ? ', subtítulo' : ''} ou número (ex.: ${{ lorcana: '1/169', magic: 'FRA/12', pokemon: 'sv01/25' }[S.game]})`;
   $('#foil').innerHTML = `<option value="all">Normal e ${fl}</option><option value="foil">Só ${fl}</option><option value="normal">Só normal</option>`;
+  const hasPt = G().langs.includes('pt');  // sem português no jogo, não há o que filtrar
+  $('#lang').hidden = !hasPt;
+  $('#lang').innerHTML = `<option value="">Todos os idiomas</option><option value="en">${langLabel('en')}</option><option value="pt">${langLabel('pt')}</option>`;
   $('#inks').setAttribute('aria-label', G().color_label);
   $('#inks').innerHTML = G().colors.map(([k, label, color]) => `<button class="inkchip" data-ink="${esc(k)}" aria-pressed="false" aria-label="${esc(label)}" title="${esc(label)}">${inkIcon(k, color, label)}</button>`).join('');
   document.querySelectorAll('[data-ink]').forEach(b => b.onclick = () => {
     const k = b.dataset.ink; F.inks = F.inks.includes(k) ? F.inks.filter(x => x !== k) : [...F.inks, k]; renderCollection();
   });
 }
-for (const k of ['q', 'set', 'rarity', 'foil', 'min', 'sort']) $('#' + k).addEventListener('input', e => { F[k] = e.target.value; renderCollection(); });
+for (const k of ['q', 'set', 'rarity', 'foil', 'lang', 'min', 'sort']) $('#' + k).addEventListener('input', e => { F[k] = e.target.value; renderCollection(); });
 $('#listf').addEventListener('input', e => { F.list = e.target.value; renderCollection(); });
 // o filtro "Lista": as cartas que estão numa das SUAS listas, também na coleção de outra pessoa (o que ela tem para você)
 const myList = id => S.myLists?.lists.find(l => l.id === id);
@@ -512,14 +517,14 @@ function renderCollection() {
   store.set('filters', F);
   renderCardsTip();
   syncUrl();
-  for (const k of ['q', 'set', 'rarity', 'foil', 'min', 'sort']) if ($('#' + k).value !== F[k]) $('#' + k).value = F[k];
+  for (const k of ['q', 'set', 'rarity', 'foil', 'lang', 'min', 'sort']) if ($('#' + k).value !== F[k]) $('#' + k).value = F[k];
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === F.view));
   document.querySelectorAll('[data-ink]').forEach(b => b.setAttribute('aria-pressed', F.inks.includes(b.dataset.ink)));
   // os filtros escondidos que estão valendo aparecem no funil, para não sumirem cartas sem explicação
   const lf = F.list && myList(+F.list);
   if (F.list && S.myLists && !lf) F.list = '';  // a lista saiu (ou é de outro jogo)
   renderListFilter();
-  const hidden = [F.set, F.rarity, F.foil !== 'all', F.min !== '', F.inks.length, F.list].filter(Boolean).length;
+  const hidden = [F.set, F.rarity, F.foil !== 'all', F.lang, F.min !== '', F.inks.length, F.list].filter(Boolean).length;
   $('#morefilters').hidden = !filtersOpen;
   $('#filter-toggle').setAttribute('aria-expanded', filtersOpen);
   $('#filter-toggle').title = `${filtersOpen ? 'Esconder' : 'Mostrar'} os filtros${hidden ? ` (${hidden} valendo)` : ''}`;
@@ -529,7 +534,7 @@ function renderCollection() {
   const q = norm(F.q.trim()), min = parseFloat(F.min), rate = S.meta.rates[S.cur] ?? 1;
   const list = entries.filter(e =>
     (!q || e.text.includes(q)) && (!F.set || e.c.set === F.set) && (!F.rarity || e.c.rarity === F.rarity) &&
-    (F.foil === 'all' || (F.foil === 'foil') === e.foil) &&
+    (F.foil === 'all' || (F.foil === 'foil') === e.foil) && (!F.lang || (e.lang || 'en') === F.lang) &&
     (!F.inks.length || (e.c.ink || '').split('/').some(i => F.inks.includes(i))) &&
     (isNaN(min) || (e.price ?? 0) * rate >= min) && (!lf || listMember(lf, e.card, e.c, S.myLists.cards)));
   list.sort((a, b) => sorters[F.sort](a, b) || a.c.name.localeCompare(b.c.name));
@@ -736,6 +741,8 @@ function openCard(e) {
         <dl class="kv">
           ${kv('Set', `<span class="setref">${setIcon(c.set, 'seticon small')}${esc(setTitle(c.set))}</span>`)}
           ${kv('Número', `<span class="num">${esc(c.number)}</span>`)}
+          ${yearOf(c.set) ? kv('Ano', yearOf(c.set)) : ''}
+          ${G().langs.includes('pt') ? kv('Idioma', langLabel(e.lang)) : ''}
           ${kv('Raridade', `${e.foil ? `<span class="foilpill">${foilTag()}</span> ` : ''}<span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>`)}
           ${kv(esc(G().color_label), esc(inkLabel(c.ink)))}
           ${kv(S.game === 'pokemon' ? 'Categoria' : 'Tipo', `${esc(typeLabel(c.type))}${c.cost != null ? ` · custo ${c.cost}` : ''}`)}
@@ -5603,7 +5610,7 @@ function applyUrl() {
   if (view === 'colecao') {
     if (path === '#/colecao') colTab = 'cartas';
     if (!path.startsWith('#/colecao/listas')) F = { ...defaults, view: F.view, q: p.get('busca') || '', set: p.get('set') || '', rarity: p.get('raridade') || '',
-          foil: ['foil', 'normal'].includes(p.get('acabamento')) ? p.get('acabamento') : 'all', min: p.get('min') || '',
+          foil: ['foil', 'normal'].includes(p.get('acabamento')) ? p.get('acabamento') : 'all', lang: ['en', 'pt'].includes(p.get('lingua')) ? p.get('lingua') : '', min: p.get('min') || '',
           sort: SORTS.has(p.get('ordem')) ? p.get('ordem') : defaults.sort, inks: (p.get('cores') || '').split(',').filter(Boolean),
           list: /^\d+$/.test(p.get('lista') || '') ? p.get('lista') : '' };
     const card = p.get('carta');
@@ -5630,6 +5637,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
     if (F.set) p.set('set', F.set);
     if (F.rarity) p.set('raridade', F.rarity);
     if (F.foil !== 'all') p.set('acabamento', F.foil);
+    if (F.lang) p.set('lingua', F.lang);
     if (F.min !== '') p.set('min', F.min);
     if (F.sort !== defaults.sort) p.set('ordem', F.sort);
     if (F.inks.length) p.set('cores', F.inks.join(','));

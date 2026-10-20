@@ -998,6 +998,7 @@ def create_app(settings: Settings) -> FastAPI:
             # Lorcana inteiro; de Magic e Pokémon, os sets já baixados (são centenas)
             "sets": [{"code": r["code"], "game": r["game"], "short": games.short_code(r["code"]), "name": r["name"],
                       "name_pt": r["name_pt"], "booster": set_booster(r), "icon": icon_url(r),
+                      "released_at": r["released_at"],
                       "indexed": r["code"] in indexed}  # reconhecido em vídeo (tem o índice)
                      for r in c.execute("SELECT * FROM sets WHERE game = 'lorcana' OR code IN"
                                         " (SELECT DISTINCT set_code FROM cards WHERE game != 'lorcana')"

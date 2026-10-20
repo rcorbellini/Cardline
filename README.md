@@ -86,13 +86,13 @@ mesmo lugar depois de entrar.
 
 ### Coleção
 
-![Coleção: grade de cartas com quantidade, selo foil, raridade e preço, e filtros por busca, set, raridade, acabamento, preço mínimo e tinta](docs/pagina-colecao.jpg)
+![Coleção: grade de cartas com quantidade, selo foil, raridade e preço, e filtros por busca, set, raridade, acabamento, idioma, preço mínimo e tinta](docs/pagina-colecao.jpg)
 
 Busca por nome, subtítulo ou número (`1/169`), várias ordenações e visualização em grade ou lista ficam sempre à
-vista. O funil mostra os outros filtros (set, raridade, foil, preço mínimo e tinta) e, fechado, conta quantos
+vista. O funil mostra os outros filtros (set, raridade, foil, idioma, preço mínimo e tinta) e, fechado, conta quantos
 estão valendo. A tinta é escolhida pelo ícone de cada uma, desenhado a partir do símbolo oficial: escudo (Âmbar),
 vórtice (Ametista), onda (Esmeralda), fogo (Rubi), olho (Safira) e fortaleza (Aço). Clicar numa carta abre a
-imagem grande, os preços normal e foil, o link do TCGplayer, o gráfico **Valor da carta** e cada cópia: de qual
+imagem grande, o ano do set e o idioma da cópia, os preços normal e foil, o link do TCGplayer, o gráfico **Valor da carta** e cada cópia: de qual
 pipeline veio (com link) e quanto valia na abertura e hoje. O gráfico, no estilo dos das Estatísticas, mostra o
 preço de mercado da carta (no acabamento da cópia) em cada coleta de preços, até hoje, e um marcador com o valor
 de cada cópia no dia em que você pegou (abertura, cadastro, troca ou adicionada à mão).

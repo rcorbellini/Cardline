@@ -250,7 +250,7 @@ input, select {
   .morefilters #set { grid-column: span 7; order: 1; }
   .morefilters #min { grid-column: span 5; order: 2; width: auto; }
   .morefilters #rarity { order: 3; }
-  .morefilters #foil { order: 4; }
+  .morefilters #foil, .morefilters #lang { order: 4; }
   .morefilters .inkchips { grid-column: 1 / -1; order: 5; }
 }
 .logoopt img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: var(--panel-2); flex: none; }
