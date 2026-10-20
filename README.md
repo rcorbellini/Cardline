@@ -481,6 +481,11 @@ carta é uma só (o mesmo número no set), e a cópia fica marcada com o idioma 
 ela aparece com o selo **PT**, o nome e a imagem em português. O preço é o do TCGplayer, que cota a versão em
 inglês. No Pokémon, o "foil" é o **reverse holo**.
 
+**Fichas e emblemas (Magic):** entram no set de origem (as do `tbfz` no BFZ), com a raridade **Ficha** e o número
+com um T na frente (`T6`). O cadastro as reconhece e elas entram na coleção com o preço delas. Ficam fora do total
+do set na aba Sets, das coleções para completar (a não ser que o filtro peça a raridade Ficha) e da abertura: a
+ficha que vem no booster não é uma das 14 cartas.
+
 **Ainda sem dedução:** em Lorcana a foil de cada booster é deduzida pela estrutura dele. Em Magic e Pokémon, o
 booster tem mais de um slot especial e a ordem varia; por enquanto a foil (reverse holo) é marcada na edição da
 carta, até haver vídeos de verdade para calibrar.
@@ -791,7 +796,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/runs/{id}/packs/{uid}` | registro de selados: `{"set": "9"}` corrige o set e `{"value": 40, "currency": "BRL"}` fixa o valor do booster (`null` volta ao mercado); DELETE tira (`/restore` devolve) |
 | POST | `/api/runs/{id}/packs` | `{"set": "9", "t": 48.5}`: inclui um booster que a identificação não pegou |
 | PATCH / DELETE | `/api/runs/{id}/posts/{rede}` | `{"views": 1500, "likes": 120, …}` informa os números à mão; DELETE desvincula |
-| GET | `/api/sets?game=pokemon` | sets do jogo com ícone, cartas no catálogo e na coleção, e se já são reconhecidos em vídeo (Magic e Pokémon: os de booster e os já baixados) |
+| GET | `/api/sets?game=pokemon` | sets do jogo com ícone, cartas no catálogo e na coleção (sem as fichas, que vêm à parte em `tokens`), e se já são reconhecidos em vídeo (Magic e Pokémon: os de booster e os já baixados) |
 | POST | `/api/sets/{code}/download` | baixa um set de Magic ou Pokémon (cartas, preços, imagens e reconhecimento), em segundo plano |
 | POST | `/api/sets/sync` | inicia o `cardline sync` em segundo plano (um por vez); `GET` na mesma rota mostra o andamento e o log |
 | POST | `/api/sets/{code}/icon` | troca o ícone do set; o corpo da requisição é a imagem |

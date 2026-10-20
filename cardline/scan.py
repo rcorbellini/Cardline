@@ -837,6 +837,8 @@ def scan_video(
         events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
                                                     progress, force=mode == "pilha")
         piled = events is not before  # sem pilha, o `_pile_events` devolve os mesmos eventos
+    if kind == "abertura":  # a ficha que vem no booster não é uma das cartas dele (nem conta no tamanho do booster)
+        events = [ev for ev in events if db.card(con, ref.card_ids[ev["card"]])["rarity"] != games.TOKEN]
     # o jeito de ler que valeu: o escolhido ou, no automático, o que o scan decidiu (a página o deixa marcado ao editar)
     used = None if not grid or still is not None else recording_mode(mode, piled, tracking)
     cards = []

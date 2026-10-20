@@ -3502,7 +3502,7 @@ function renderSets() {
       <div class="setinfo">
         <h3>${esc(x.name)}</h3>${x.name_pt && x.name_pt !== x.name ? `<p class="setpt">${esc(x.name_pt)}</p>` : ''}
         <p class="muted">Set ${esc(x.short)} · ${x.released_at > new Date().toISOString().slice(0, 10) ? 'lança em ' : ''}${fmtDay(x.released_at)}${x.booster ? '' : ' · promo/outros'}${!lorcana && !x.cards && x.official ? ` · ${x.official} cartas` : ''}</p>
-        ${lorcana || x.cards ? `<p class="setstats"><span>${x.cards} cartas no catálogo</span>
+        ${lorcana || x.cards ? `<p class="setstats"><span>${x.cards} cartas no catálogo${x.tokens ? ` e ${x.tokens} ${x.tokens === 1 ? 'ficha' : 'fichas'}` : ''}</span>
           <span>${x.owned ? `${x.owned} na coleção (${x.owned_unique} únicas)` : 'nenhuma na coleção'}</span></p>
         <p class="${x.recognized ? 'ok' : 'muted'}">${x.recognized ? '✓ reconhecido em vídeo' : x.booster ? 'ainda não reconhecido em vídeo: sincronize' : 'não reconhecido em vídeo (sem booster)'}</p>
         <div class="seticonactions">

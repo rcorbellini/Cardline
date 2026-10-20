@@ -29,6 +29,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from . import auth, db, games
+from .games import TOKEN
 
 KINDS = ("colecao", "deck")
 RULE_KEYS = ("sets", "rarities", "inks")  # e "q", o texto
@@ -181,8 +182,12 @@ def delete(con: sqlite3.Connection, user_id: int, list_id: int) -> None:
 
 def catalog(con: sqlite3.Connection, game: str, flt: dict, ids=None) -> list[sqlite3.Row]:
     """As cartas do catálogo que o filtro pega (só entre `ids`, quando vem), das que mais valem para as que menos
-    valem. O texto procura cada palavra no nome (em inglês ou português), no subtítulo e no texto da carta."""
+    valem. O texto procura cada palavra no nome (em inglês ou português), no subtítulo e no texto da carta. As fichas
+    só entram quando o filtro pede a raridade delas: completar um set é ter as cartas dele."""
     sql, args = "SELECT * FROM cards WHERE game = ?", [game]
+    if TOKEN not in (flt.get("rarities") or []):
+        sql += " AND rarity IS NOT ?"
+        args.append(TOKEN)
     if ids is not None:
         ids = list(ids)
         if not ids:
@@ -317,9 +322,11 @@ def _find(con: sqlite3.Connection, game: str, text: str) -> sqlite3.Row | None:
     text = re.sub(r"\s*\((\w+)\)\s*\w*$", "", text)  # o "(SET) 123" do fim, como o Magic exporta
     name, _, version = (p.strip() for p in text.partition(" - "))
     rows = con.execute("SELECT * FROM cards WHERE game = ? AND (name = ? COLLATE NOCASE OR name_pt = ? COLLATE NOCASE)"
-                       " AND COALESCE(version, '') = ? COLLATE NOCASE", (game, name, name, version)).fetchall()
+                       " AND COALESCE(version, '') = ? COLLATE NOCASE AND rarity IS NOT ?",
+                       (game, name, name, version, TOKEN)).fetchall()
     if not rows and version:  # o nome inteiro, quando o próprio nome tem " - "
-        rows = con.execute("SELECT * FROM cards WHERE game = ? AND name = ? COLLATE NOCASE", (game, text)).fetchall()
+        rows = con.execute("SELECT * FROM cards WHERE game = ? AND name = ? COLLATE NOCASE AND rarity IS NOT ?",
+                           (game, text, TOKEN)).fetchall()
     g = games.get(game)
     return min(rows, key=lambda r: (g.rarity_rank(r["rarity"]) if g.rarity_rank(r["rarity"]) >= 0 else 99,
                                     r["set_code"], r["sort_number"] or 0), default=None)

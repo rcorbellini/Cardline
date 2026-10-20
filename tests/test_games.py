@@ -32,6 +32,7 @@ def test_magic_cards_come_with_the_portuguese_print(monkeypatch):
         return [scry("1", "Ugin, the Spirit Dragon", "mythic", (), "12.23", None), scry("2", "Bolt", colors=("R", "U"))]
 
     monkeypatch.setattr(scryfall, "_search", search)
+    monkeypatch.setattr(scryfall, "_all_sets", lambda: [])  # sem set de fichas
     ugin, bolt = scryfall.fetch_set_cards("m21")
     assert ugin["id"] == "mtg-id-en-1" and ugin["set_code"] == "mtg-m21" and ugin["game"] == "magic"
     assert ugin["name_pt"] == "Ugin, o Dragão Espírito" and ugin["image_pt"] == "pt.jpg"

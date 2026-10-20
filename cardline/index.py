@@ -73,13 +73,38 @@ def _pairs(entries: list) -> list[tuple[str, str]]:
     return [(e, "en") if isinstance(e, str) else (e[0], e[1]) for e in entries]
 
 
+def _indexed_features(settings: Settings, set_code: str) -> dict[tuple[str, str], tuple]:
+    """Os pontos de cada imagem que já está no índice do set, para não refazer o SIFT dela quando o set ganha cartas
+    (as fichas que entraram num set já indexado). A imagem baixada de novo depois do índice fica de fora."""
+    path = index_path(settings, set_code)
+    if not path.exists():
+        return {}
+    built = path.stat().st_mtime
+    with np.load(path) as z:
+        if int(z["version"]) != INDEX_VERSION:
+            return {}
+        ids, counts, kp, desc, sizes, hashes = (z[k] for k in ("card_ids", "counts", "kp", "desc", "sizes", "hashes"))
+        langs = z["langs"].tolist() if "langs" in z.files else ["en"] * len(ids)
+    ends = np.cumsum(counts)
+    out = {}
+    for i, (cid, lang) in enumerate(zip(ids.tolist(), langs)):
+        image = image_path(settings, set_code, cid, lang)
+        if image.exists() and image.stat().st_mtime <= built:
+            a, b = ends[i] - counts[i], ends[i]
+            out[(cid, lang)] = (kp[a:b], desc[a:b], tuple(int(v) for v in sizes[i]), hashes[i])
+    return out
+
+
 def build_set_index(settings: Settings, set_code: str, entries: list) -> Path:
     """O índice do set: uma entrada por imagem (a mesma carta pode ter a imagem em inglês e a em português)."""
     entries = _pairs(entries)
     paths = [image_path(settings, set_code, cid, lang) for cid, lang in entries]
     keep = [i for i, p in enumerate(paths) if p.exists()]
-    with ProcessPoolExecutor(os.cpu_count(), multiprocessing.get_context("spawn")) as ex:
-        feats = list(ex.map(_features, [paths[i] for i in keep], chunksize=8))
+    old = _indexed_features(settings, set_code)
+    new = [i for i in keep if entries[i] not in old]
+    with ProcessPoolExecutor(min(os.cpu_count(), max(1, len(new))), multiprocessing.get_context("spawn")) as ex:
+        computed = dict(zip(new, ex.map(_features, [paths[i] for i in new], chunksize=8)))
+    feats = [computed[i] if i in computed else old[entries[i]] for i in keep]
     out = index_path(settings, set_code)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".part")  # a sincronização pela página pode rodar junto com um scan

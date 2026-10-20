@@ -403,6 +403,22 @@ problema jurídico.
   para quem precisar). `cardline sync` continua buscando tudo. A mensagem da tarefa diz "Os preços de hoje já estavam atualizados".
 - **Sem preço novo no dia seguinte?** O set só conta como "de hoje" com a data de hoje: amanhã a primeira atualização busca de novo.
 
+## Fichas e emblemas de Magic (20/10/2026)
+
+- **Por quê:** na #78 (foto de cadastro), as duas fichas sumiram sem ir para conferir: o catálogo só tinha os sets de booster, e as
+  fichas ficam em sets à parte no Scryfall (`tbfz`). Pior: o emblema do Gideon usa a arte do planeswalker e casava como a carta
+  mítica.
+- **Como:** as fichas entram no set de origem (`scryfall.token_row`), com a raridade `token` ("Ficha") e o número `T6` (`PBFZ-6`
+  quando um segundo set de fichas repete o número). No mesmo set, e não como 137 sets a mais, porque a foto procura set a set: o
+  passo "Detectar coleções" de uma foto passaria de ~2 para ~3 min. Medido no BFZ: a ficha casa com 92 pontos, o emblema com 76, e
+  a carta Gideon de verdade cai de 131 para 123 (a arte agora também é do emblema).
+- **Peso:** 1.974 fichas nos 119 sets baixados que têm fichas, ~0,5 GB (2% do cache). O índice do set reaproveita os pontos das
+  imagens que já estavam nele (`index._indexed_features`): só as fichas passam pelo SIFT.
+- **Fora da conta:** o total do set na aba Sets, as coleções para completar (a não ser que o filtro peça a raridade Ficha), a
+  importação de deck e a abertura (a ficha do booster não é uma das 14 cartas). Na coleção elas entram com o preço delas.
+- **Fora de propósito:** os sets "memorabilia" (art cards, cartas grandes, minijogos): a arte deles repete a das cartas e confunde mais
+  do que ajuda.
+
 ## Idioma da carta de Magic pelo título (19/10/2026)
 
 - **O problema:** na #91 (31 cartas, idioma conferido a olho) o voto do reconhecimento acertou 22: 8 cartas em inglês saíram como

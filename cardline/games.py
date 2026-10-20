@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 
 from .config import Settings
 
+TOKEN = "token"  # a raridade das fichas e dos emblemas (Magic): ficam fora das coleções para completar e da abertura
+
 
 @dataclass(frozen=True)
 class Game:
@@ -97,6 +99,7 @@ MAGIC = Game(
     key="magic", name="Magic: The Gathering", short="Magic", prefix="mtg-", tcg_category=1, pack_size=14,
     langs=("en", "pt"), color_label="Cor", foil_label="Foil",
     rarities={
+        TOKEN: ("Ficha", "#8A94A0"),  # fichas e emblemas: abaixo da comum
         "common": ("Comum", "#AEB7C2"),
         "uncommon": ("Incomum", "#B8C7D9"),
         "rare": ("Rara", "#E5C55A"),

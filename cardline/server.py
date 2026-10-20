@@ -2709,11 +2709,15 @@ def create_app(settings: Settings) -> FastAPI:
         texto (nome, nome em português ou código), para achar um Signature Spellbook ou um Commander e baixar."""
         find = q.strip().casefold()
         c = con()
-        catalog = {r["set_code"]: r["n"] for r in c.execute("SELECT set_code, COUNT(*) AS n FROM cards GROUP BY set_code")}
+        # as fichas ficam fora da conta do set (o total oficial dele não as tem) e aparecem à parte
+        catalog, tokens = {}, {}
+        for r in c.execute("SELECT set_code, rarity IS ? AS token, COUNT(*) AS n FROM cards GROUP BY set_code, token",
+                           (games.TOKEN,)):
+            (tokens if r["token"] else catalog)[r["set_code"]] = r["n"]
         owned = {r["set_code"]: (r["copies"], r["unique_cards"]) for r in c.execute(
             "SELECT cards.set_code, COUNT(*) AS copies, COUNT(DISTINCT collection.card_id) AS unique_cards"
-            " FROM collection JOIN cards ON cards.id = collection.card_id WHERE collection.user_id = ?"
-            " GROUP BY cards.set_code", (owner(),))}
+            " FROM collection JOIN cards ON cards.id = collection.card_id WHERE collection.user_id = ? AND cards.rarity IS NOT ?"
+            " GROUP BY cards.set_code", (owner(), games.TOKEN))}
         indexed = set(indexed_sets(settings, game))
         out = []
         for r in c.execute("SELECT * FROM sets WHERE game = ? ORDER BY released_at DESC, code", (game,)):
@@ -2725,6 +2729,7 @@ def create_app(settings: Settings) -> FastAPI:
             out.append({"code": r["code"], "short": games.short_code(r["code"]), "name": r["name"], "name_pt": r["name_pt"],
                         "released_at": r["released_at"], "booster": set_booster(r), "icon": icon,
                         "icon_source": r["icon_source"] if icon else None, "cards": catalog.get(r["code"], 0),
+                        "tokens": tokens.get(r["code"], 0),
                         "official": r["card_count"], "symbol": r["symbol"], "owned": copies, "owned_unique": unique,
                         "recognized": r["code"] in indexed})
         return out
