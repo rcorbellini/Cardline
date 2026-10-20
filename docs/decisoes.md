@@ -476,7 +476,13 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
    envio não reconhece nem recorta a carta (fica para a etapa 4, junto com o clipe do scan).
 4. **Clipe automático do scan:** uns 2 a 3 s em volta do instante da carta, estabilizado e recortado nela (sem mão, fundo nem
    som). Automático na abertura; no cadastro, sob demanda (um fichário de 500 cartas daria uns 250 MB, e a página parada quase
-   não mostra reflexo).
+   não mostra reflexo). Feito em 20/10/2026 (`clips.py`, passo `clips` depois do `commit`): o `track.json` já tinha o
+   contorno de cada carta a cada 0,1 s, então não precisa de novo reconhecimento. Medido nas pipelines #51 (abertura de
+   Lorcana, 4K HDR) e #92 (pilha de Magic): uns 2 s por carta na abertura, 0,4 s no cadastro em 1080p, 130 a 550 KB por
+   clipe. O trecho é o contínuo em que a carta está firme (pontos ≥ 30% do melhor; duas leituras fracas seguidas fecham),
+   porque usar do primeiro ao último instante bom pegava a troca de carta (borrão, a próxima chegando). Fica um dedo
+   segurando a carta às vezes; o rosto e o fundo, nunca. As aberturas de antes ganham o clipe com "Rodar de novo daqui"
+   no passo ou no exemplar, sob demanda.
 5. Escolher o exemplar: fixar um exemplar numa lista, o interesse por exemplar e a mídia na negociação.
 6. **Pipeline de qualidade:** um vídeo só da carta (frente inclinando, virar, verso), que gera frente, verso, cantos, o clipe
    do reflexo, a centralização e a sugestão de estado.

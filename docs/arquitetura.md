@@ -40,6 +40,7 @@ vídeo pronto, e onde cada coisa mora.
    | `foil` | (opcional) `foilvision.py`: recorta cada carta em até 8 quadros do intervalo em que aparece, compara com frases sobre foil e carta comum (CLIP, sem treino) e grava a média em `foil_score`. As notas acima de `foil_scan.threshold`, em carta sem acabamento definido, viram sugestões em "Para conferir"; só a confirmação da pessoa muda o `foil`. Não roda na abertura de Lorcana (a estrutura do booster já diz) | `scan.json` (`foil_score`, `foil_scan`) |
    | `prices` | Busca os preços de hoje dos sets (o set já buscado hoje fica como está) e fixa o preço da abertura de cada carta: `price_usd` e `price_key`, que não mudam mais. Sem valor pago, usa o preço de mercado do booster (`paid_market`). | `scan.json`, `price_history`, `runs.paid*` |
    | `commit` | Põe as cartas na coleção, atualizando no lugar as que esta pipeline tinha posto (o id da cópia não muda), sem trazer de volta as que saíram da coleção nem desfazer o acabamento corrigido nela, e grava o valor do dia. Os selados vão para `sealed`. Vídeo de parceiro não registra nada. | `collection`, `sealed`, `user_values` |
+   | `clips` | (só abertura) `clips.py`: o clipe de cada carta registrada. Usa o trecho contínuo em que a carta aparece firme no `track.json` (até 3 s; duas leituras fracas seguidas ou um buraco no rastro fecham o trecho), lê o vídeo a 30 fps e endireita a carta em cada quadro (`warpPerspective` com a média dos contornos vistos perto, pesada pelos pontos). Sai um MP4 mudo de 512×714, com o quadro mais nítido de pôster, na mídia do exemplar (`copy_media`, `source = scan`). A carta que já tem clipe não é refeita; a que aparece pouco fica sem. O cadastro faz o clipe sob demanda (`POST /api/collection/{id}/clip`) | `data/media/` |
    | `overlay` | Gera o vídeo com a capa, as etiquetas, o painel do topo, o resumo e o som | `overlay.mp4`, `overlay.jpg` (capa), `overlay.json` (tempos, sons, cartas da capa) |
    | `narrate` | (opcional) Escreve o roteiro, grava as falas com o XTTS, confere com o Whisper e mistura | `narrado.mp4`, `narracao/` |
 
@@ -93,15 +94,16 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 27)
+## O banco (SQLite, `data/cardline.db`, esquema 35)
 
 | Tabela | Guarda |
 |---|---|
 | `sets`, `cards` | catálogo dos três jogos (Lorcana sem prefixo; Magic `mtg-`, Pokémon `pkm-`), com preço de hoje (`usd`, `usd_foil`) |
 | `price_history` | preço de cada carta por dia (o "preço na abertura" sai daqui) |
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
-| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura; a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`); `tradable` marca a cópia liberada para troca mesmo completando uma lista |
+| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura e o estado de conservação (`condition`, `condition_by`); a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`); `tradable` marca a cópia liberada para troca mesmo completando uma lista |
 | `lists`, `list_cards` | as listas de cada conta (coleção a completar, pela carta; ou deck, pelo nome), compartilhada ou exclusiva (`exclusive`), na ordem do dono (`position`); e as cartas de cada uma. `live`, `rule` e `public` ficaram sem uso na migração 27 (a lista viva saiu, e a lista tem a visibilidade da conta) |
+| `copy_media` | as fotos e os clipes de cada exemplar (`media.py`): tipo (`photo`, `clip`), o que mostra (`role`), de onde veio (`envio`, `scan`, `qualidade`), a capa e as medidas. Os arquivos ficam em `data/media/<id>.jpg|.mp4` e `<id>-poster.jpg`, sem a conta no caminho (a troca move só a linha); `media.purge` apaga os que ficaram sem linha |
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |
 | `push_subscriptions` | os aparelhos que recebem os avisos com o site fechado (Web Push): o endereço do serviço de push e as chaves de cada um |
 | `notifications` | os avisos de cada conta (pipeline que terminou ou falhou, mudança numa negociação), até 100 por conta; os não lidos da mesma negociação viram um só (`count`); `pushed_at` marca o que já foi para os celulares |

@@ -800,7 +800,9 @@ function mediaSection(x, own) {  // "Fotos e clipes" no exemplar: a grade, como 
         <img src="${esc(m.poster || m.url)}" alt="" loading="lazy" draggable="false">
         ${m.kind === 'clip' ? `<span class="mediabadge">${PLAY}${clipTime(m.duration)}</span>` : ''}
         ${m === cov && all.length > 1 ? '<span class="mediacover">Capa</span>' : ''}</button></li>`).join('')}</ul>`
-      : '<p class="kvnote">Ainda sem fotos deste exemplar. A frente, o verso e um clipe da carta inclinando mostram o estado: o brilho da foil e os riscos aparecem com a luz.</p>');
+      : '<p class="kvnote">Ainda sem fotos deste exemplar. A frente, o verso e um clipe da carta inclinando mostram o estado: o brilho da foil e os riscos aparecem com a luz.</p>')
+    + (own && x.clip_ok ? `<p class="kvnote">O vídeo da ${x.run ? `pipeline #${x.run}` : 'pipeline'} ainda está aqui: <button type="button" class="linkbtn" data-clip-make>Tirar o clipe da carta do vídeo</button>
+        (só a carta, endireitada e sem som).</p>` : '');
 }
 function openShot(e, x, k) {  // a mídia ampliada; o dono escolhe a capa ou tira a mídia ali
   const all = copyShots(x), m = all[k], cov = copyCover(x), own = !RO();
@@ -979,6 +981,15 @@ function openCard(e, copyId = null) {
     const shot = ev.target.closest('[data-media-open]');
     if (shot && openCopy) { openShot(e, openCopy, +shot.dataset.mediaOpen); return; }
     if (ev.target.closest('[data-media-add]') && openCopy) { mediaForm(openCopy.e, openCopy); return; }
+    const mk = ev.target.closest('[data-clip-make]');
+    if (mk && openCopy) {  // o clipe do vídeo da pipeline, sob demanda (o cadastro e as aberturas de antes do passo clips)
+      const x = openCopy;
+      mk.disabled = true;
+      mk.textContent = 'Recortando o clipe…';
+      try { await api(`/api/collection/${x.id}/clip`, { method: 'POST' }); await reopenCard(x.e, x.id); }
+      catch (err) { mk.disabled = false; mk.textContent = 'Tirar o clipe da carta do vídeo'; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
+      return;
+    }
     const b = ev.target.closest('[data-copy-edit], [data-copy-del], [data-copy-more], [data-interest], [data-copy-free], [data-copy-lock], [data-list-qty], [data-other-entry]');
     if (!b) return;
     if (b.dataset.otherEntry) { openCard(entries[+b.dataset.otherEntry]); return; }

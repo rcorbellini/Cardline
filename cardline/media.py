@@ -94,6 +94,15 @@ def is_video(src: Path) -> bool:
 def add(settings: Settings, con: sqlite3.Connection, user_id: int, copy_id: int, src: Path, role: str | None = None,
         source: str = "envio", run_id: int | None = None, kind: str | None = None) -> int:
     """Guarda a foto ou o clipe `src` no exemplar (o arquivo de origem não é mexido). Devolve o número da mídia."""
+    kind = kind or ("clip" if is_video(src) else "photo")
+    make = (lambda out, poster: _clip(src, out, poster)) if kind == "clip" else (lambda out, poster: (*_photo(src, out, poster), None))
+    return store(settings, con, user_id, copy_id, kind, make, role, source, run_id)
+
+
+def store(settings: Settings, con: sqlite3.Connection, user_id: int, copy_id: int, kind: str, make, role: str | None = None,
+          source: str = "envio", run_id: int | None = None) -> int:
+    """Grava uma mídia do exemplar: `make(arquivo, pôster)` escreve os dois e devolve (largura, altura, duração ou None).
+    Se `make` falha, nada fica (nem a linha, nem os arquivos)."""
     row = con.execute("SELECT id FROM collection WHERE id = ? AND user_id = ?", (copy_id, user_id)).fetchone()
     if row is None:
         raise LookupError("Esse exemplar não está na sua coleção.")
@@ -101,7 +110,6 @@ def add(settings: Settings, con: sqlite3.Connection, user_id: int, copy_id: int,
         raise ValueError("A mídia mostra a frente, o verso, um detalhe ou o reflexo.")
     if source not in SOURCES:
         raise ValueError("Origem de mídia desconhecida.")
-    kind = kind or ("clip" if is_video(src) else "photo")
     folder = media_dir(settings)
     folder.mkdir(parents=True, exist_ok=True)
     with con:
@@ -111,10 +119,7 @@ def add(settings: Settings, con: sqlite3.Connection, user_id: int, copy_id: int,
     out = folder / f"{media_id}.{'mp4' if kind == 'clip' else 'jpg'}"
     poster = folder / f"{media_id}-poster.jpg"
     try:
-        if kind == "clip":
-            w, h, duration = _clip(src, out, poster)
-        else:
-            (w, h), duration = _photo(src, out, poster), None
+        w, h, duration = make(out, poster)
     except BaseException:
         with con:
             con.execute("DELETE FROM copy_media WHERE id = ?", (media_id,))

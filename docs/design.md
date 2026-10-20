@@ -910,6 +910,9 @@ mesmo em todos os gráficos:
   - O formulário de envio mostra a prévia do arquivo escolhido e o "Mostra" (frente, verso, detalhe, reflexo; o vídeo já vem
     em reflexo). **Armadilha:** o botão "Escolher outro arquivo" num `p.center` subiu 32 px sobre o vídeo (a margem negativa
     dele); ficou num `.mediachoose`.
+- **Clipe do vídeo sob demanda (etapa 4):** quando o exemplar veio de um vídeo que ainda está no cardline e não tem o clipe
+  do scan, "Fotos e clipes" ganha a nota "O vídeo da pipeline #N ainda está aqui: Tirar o clipe da carta do vídeo" (`linkbtn`,
+  ação terciária junto do que ela muda); durante o recorte, o texto vira "Recortando o clipe…".
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).

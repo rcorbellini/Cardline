@@ -37,7 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
-from . import collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
+from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
                          swap_card, to_review)
@@ -1048,6 +1048,14 @@ def create_app(settings: Settings) -> FastAPI:
         mine = {r[0] for r in c.execute("SELECT id FROM trades WHERE ? IN (user_a, user_b)", (me_id,))} if me_id else set()
         lplan = lists_mod.plan(c, owner())  # as cópias que completam uma lista ficam fora das negociações
         shots = media_mod.of_user(c, owner())
+        clip_runs: dict[int, bool] = {}  # o dono pode tirar o clipe do vídeo da pipeline (o vídeo e o rastro ainda estão aqui)
+
+        def clip_ok(r) -> bool:
+            if not r["run_id"] or not r["scan_uid"] or any(m["source"] == "scan" and m["kind"] == "clip" for m in shots.get(r["id"], [])):
+                return False
+            if r["run_id"] not in clip_runs:
+                clip_runs[r["run_id"]] = clips_mod.available(settings, c, r)
+            return clip_runs[r["run_id"]]
         own_view = owner() == me_id
         owned: dict = {}
         for r in rows:
@@ -1060,6 +1068,7 @@ def create_app(settings: Settings) -> FastAPI:
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
                                     "condition": r["condition"], "condition_by": r["condition_by"],
                                     "media": shots.get(r["id"], []),  # as fotos e os clipes do exemplar
+                                    **({"clip_ok": clip_ok(r)} if own_view else {}),
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
                                     "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,
                                     # o dono vê as listas que a cópia completa e se ele a liberou; os outros, só se ela é reservada
@@ -1445,6 +1454,17 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, str(e)) from e
         finally:
             up["path"].unlink(missing_ok=True)
+        return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
+
+    @app.post("/api/collection/{copy_id}/clip", status_code=201)
+    def collection_clip(copy_id: int):
+        """Tira o clipe do exemplar do vídeo da pipeline dele (o cadastro faz sob demanda; a abertura, no passo clips)."""
+        try:
+            media_id = clips_mod.for_copy(settings, con(), copy_id, me())
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except clips_mod.NoClip as e:
+            raise HTTPException(409, f"Não deu para tirar o clipe: {e}.") from e
         return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
 
     @app.put("/api/collection/{copy_id}/cover")

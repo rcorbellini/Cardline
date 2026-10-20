@@ -49,6 +49,7 @@ STEPS = [
     ("foil", "Detectar foil"),
     ("prices", "Atualizar preços"),
     ("commit", "Registrar na coleção"),
+    ("clips", "Clipe de cada carta"),
     ("overlay", "Gerar vídeo com overlay"),
     ("narrate", "Narrar o vídeo"),
 ]
@@ -56,8 +57,9 @@ STEP_NAMES = [name for name, _ in STEPS]
 LABELS = dict(STEPS)
 KINDS = {
     "abertura": ("Abertura de booster", STEP_NAMES),
-    "cadastro": ("Cadastro de coleção", [n for n in STEP_NAMES if n not in ("overlay", "narrate")]),
-    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n not in ("sets", "verify", "foil")]),
+    # o cadastro faz o clipe sob demanda, no exemplar (um fichário inteiro daria centenas de MB, quase sem reflexo)
+    "cadastro": ("Cadastro de coleção", [n for n in STEP_NAMES if n not in ("clips", "overlay", "narrate")]),
+    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n not in ("sets", "verify", "foil", "clips")]),
 }
 KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"}}
 VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay (e podem ir para as redes)
@@ -543,6 +545,24 @@ def _commit(ctx: RunContext) -> str:
     return msg
 
 
+def _clips(ctx: RunContext) -> str:
+    """O clipe de cada carta registrada (clips.py): os segundos em que ela aparece, recortados nela e endireitados. Uma
+    carta sem clipe (apareceu pouco) não para a pipeline; a que já tem clipe não é refeita."""
+    from .clips import for_run
+
+    if ctx.options.get("partner_video"):
+        raise Skip("vídeo de parceiro: as cartas não são suas")
+    if photos.is_photo(ctx.settings.root / ctx.run["video"]):
+        raise Skip("foi uma foto, sem vídeo")
+    made, missed = for_run(ctx.settings, ctx.con, ctx.run_id, lambda f: ctx.progress(f, "Recortando o clipe de cada carta"))
+    if not made and not missed:
+        return "todas as cartas já tinham o clipe"
+    parts = [f"{made} {'clipe' if made == 1 else 'clipes'}"] if made else []
+    if missed:
+        parts.append(f"{missed} {'carta aparece' if missed == 1 else 'cartas aparecem'} pouco no vídeo, sem clipe")
+    return " · ".join(parts)
+
+
 def _overlay(ctx: RunContext) -> str:
     from .overlay import render, timing
 
@@ -593,7 +613,7 @@ def _narrate(ctx: RunContext) -> str:
     return narrate(ctx.settings, ctx.run, ctx.dir, ctx.progress)
 
 
-STEP_FUNCS = {"sets": _sets, "scan": _scan, "verify": _verify, "foil": _foil, "prices": _prices, "commit": _commit, "overlay": _overlay,
+STEP_FUNCS = {"sets": _sets, "scan": _scan, "verify": _verify, "foil": _foil, "prices": _prices, "commit": _commit, "clips": _clips, "overlay": _overlay,
               "narrate": _narrate}
 
 

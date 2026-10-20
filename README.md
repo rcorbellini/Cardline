@@ -755,6 +755,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "condition": "LP", "qty": 2}`: cópias avulsas, pelo preço de hoje |
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}`, `{"condition": "MP"}` (`""` tira o estado) e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | POST | `/api/collection/{id}/media` | `{"upload": "…", "role": "frente"}`: uma foto ou um clipe do exemplar, enviado antes em partes (`/api/uploads`); a foto sai sem EXIF e o clipe sem som, com até 15 s |
+| POST | `/api/collection/{id}/clip` | tira o clipe do exemplar do vídeo da pipeline dele (o cadastro e as aberturas de antes do passo "Clipe de cada carta"); 409 quando a carta aparece pouco ou o vídeo não está mais aqui |
 | PUT | `/api/collection/{id}/cover` | `{"media": 12}` escolhe a capa do exemplar; `null` volta ao recorte do scan (ou à primeira mídia) |
 | DELETE | `/api/media/{id}` | tira a foto ou o clipe (o arquivo sai) |
 | GET | `/media/{arquivo}` | a foto, o clipe ou a miniatura, para quem vê a coleção do dono |
@@ -831,10 +832,12 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | Conferir com IA local | (opcional) um modelo de visão do Ollama lê nome e número de cada recorte | `scan.json` |
 | Atualizar preços | busca os preços de hoje do set (no mesmo dia, usa os que já tem) e fixa o preço da abertura de cada carta (foil ou não); ao reprocessar, o preço da abertura é mantido, e uma carta nova recebe o preço do dia da abertura | `scan.json` |
 | Registrar na coleção | substitui as cartas que esta pipeline tinha registrado | banco |
+| Clipe de cada carta | os segundos em que cada carta aparece firme, recortados nela e endireitados quadro a quadro (MP4 mudo, até 3 s), na mídia do exemplar; a carta que aparece pouco fica sem | `data/media/` |
 | Gerar vídeo com overlay | vídeo 1080×1920: capa (o primeiro frame parado, com o booster e o valor pago, e, se pedido, as 3 cartas mais valiosas do set), etiquetas com um "ka-ching" de caixa registradora a cada carta, aplausos quando a soma alcança o valor pago, painel do booster (ícone do set e total animado) e resumo (com valor pago e resultado) | `overlay.mp4`, `overlay.jpg` (a capa), `overlay.json` (tempos) |
 | Narrar o vídeo | (opcional) escreve o roteiro, grava cada fala com a voz e mistura com o som do vídeo | `narrado.mp4`, `narracao/` |
 
-Uma abertura passa pelos cinco passos; um **cadastro** para em "Registrar na coleção" (não tem vídeo). Um
+Uma abertura passa pelos passos; um **cadastro** para em "Registrar na coleção" (não tem vídeo, e o clipe de uma carta
+sai sob demanda, em **Tirar o clipe da carta do vídeo**, no exemplar). Um
 **registro de selados** troca os três primeiros por "Identificar boosters" (cada booster colocado na pilha,
 contra as fotos dos boosters de cada set), "Preço dos boosters" (o preço de mercado do booster avulso do set no
 TCGplayer, fixado no registro) e "Registrar nos selados" (um item por set, com a quantidade; os já abertos numa
