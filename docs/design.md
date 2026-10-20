@@ -740,11 +740,11 @@ mesmo em todos os gráficos:
   (o dono pediu o componente padrão em 16/10/2026). "+ Nova lista" abre o nome e o tipo ali mesmo e vira uma linha
   "nova" com "Tirar": a lista só nasce com o envio (se o envio falhar, ela não sobra). Uma lista exclusiva (o deck
   nasce assim) fica sozinha: ligar uma troca as outras, e ligar uma compartilhada tira a exclusiva.
-- **Na página da pipeline**, a seção "Listas" mostra as escolhidas como linhas só para ver (nome com link e progresso) e, para
-  quem pode editar, o botão "Mudar as listas" (ou "Escolher listas"), que abre o mesmo diálogo "Escolher listas". Salvar com outra
+- **Na página da pipeline**, a seção "Listas" tem, para quem pode editar, o campo da escolha (`.fieldbtn`, o mesmo do filtro da
+  coleção), que abre o diálogo "Escolher listas"; quem só vê as escolhidas tem linhas com o nome (link) e o progresso. Salvar com outra
   escolha reprocessa o registro: as cartas saem das listas antigas e entram nas novas.
 - **Pedido do dono de 20/10/2026:** a escolha deixou de ser uma lista de chaves aberta na página (formulário e pipeline) e virou um
-  botão que abre o diálogo, o mesmo do filtro da coleção, que também aceita mais de uma lista.
+  campo com cara de seletor (não um botão), igual ao do filtro da coleção, que abre o diálogo e aceita mais de uma lista.
 
 ### Escolher listas (diálogo, 20/10/2026)
 - **Um diálogo só** (`chooseLists`) para o filtro da coleção, a nova pipeline de cadastro e a página da pipeline: o componente
@@ -754,8 +754,8 @@ mesmo em todos os gráficos:
   as escolhidas só no fim, então a página de trás não redesenha a cada chave (na pipeline, uma chave só reprocessa uma vez).
 - **Só no cadastro:** "+ Nova lista" abre o nome e o tipo no diálogo e vira uma linha "nova" com "Tirar"; no filtro, "Limpar a escolha".
   A regra da exclusiva vale (uma exclusiva fica sozinha), menos no filtro, que só olha.
-- **O botão que abre** é do tamanho do texto: `.btn.ghost.small` na seção da pipeline e no formulário, e `.fieldbtn` entre os campos
-  do funil. O nome da lista quebra em vez de esbarrar no estado (`.listkv dt { flex: 1 1 auto; min-width: 0 }`).
+- **O campo que abre** é sempre o `.fieldbtn` (`listsField`/`listsFieldBtn`): cara de seletor, com o ">" no fim, e diz o que está
+  escolhido ("Todas as listas" no filtro, "Nenhuma lista" na pipeline, o nome da lista ou "2 listas"). Nada de botão `.btn` para isso. O nome da lista quebra em vez de esbarrar no estado (`.listkv dt { flex: 1 1 auto; min-width: 0 }`).
 - **Sem pesquisa da Apple** (pedido do dono): reaproveita o componente e o molde de diálogo dos formulários, sem controle novo.
 
 ### Abertura: a marca de lista nas cartas (16/10/2026)

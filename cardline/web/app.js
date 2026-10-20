@@ -492,10 +492,10 @@ for (const k of ['q', 'set', 'rarity', 'foil', 'lang', 'min', 'sort']) $('#' + k
 // O botão abre o diálogo de escolher listas (o componente do detalhe da carta, só com as chaves) e dá para marcar mais de uma
 const myList = id => S.myLists?.lists.find(l => l.id === id);
 function renderListFilter() {
-  const ls = S.myLists?.lists || [], on = F.lists.map(myList).filter(Boolean);
+  const ls = S.myLists?.lists || [], f = listsField(F.lists, ls, null, 'Todas as listas');
   $('#listf').hidden = !ls.length;
-  patch($('#listf'), `<span>${on.length === 0 ? 'Todas as listas' : on.length === 1 ? esc(on[0].name) : `${on.length} listas`}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`);
-  $('#listf').setAttribute('aria-label', on.length ? `Listas: ${on.map(l => l.name).join(', ')}` : 'Filtrar pelas listas');
+  patch($('#listf'), f.html);
+  $('#listf').setAttribute('aria-label', f.names.length ? `Listas: ${f.names.join(', ')}` : 'Filtrar pelas listas');
 }
 $('#listf').onclick = async () => {
   const done = await chooseLists({ title: RO() ? 'Nas suas listas' : 'Filtrar pelas listas', ok: 'Filtrar', lists: S.myLists?.lists || [], keys: F.lists, clear: true,
@@ -1564,9 +1564,10 @@ function renderRunLists(r, editable) {
   if (r.kind !== 'cadastro' || !S.lists) { patch(box, ''); return; }
   const all = S.lists.lists.filter(l => l.game === r.game), ids = r.options.lists || [];
   if (!all.length || (!editable && !all.some(l => ids.includes(l.id)))) { patch(box, ''); return; }  // sem editar, só as listas escolhidas
-  // o componente de lista dos outros lugares: o nome (link) e o progresso; trocar é no diálogo de escolher listas
+  // quem edita vê o campo da escolha (o mesmo do filtro da coleção); quem só vê, as listas escolhidas como linhas, com o link e o progresso
+  const field = listsFieldBtn('data-runlists-open', listsField(ids, all, null, 'Nenhuma lista'), 'Listas das cartas');
   patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas${infoBtn('As cartas entram nas listas escolhidas, além da coleção. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
-    ${chosenListsHtml(all, ids, null, true) || '<p class="muted small">Nenhuma: as cartas entram só na coleção.</p>'}${editable ? listsButton('data-runlists-open', ids.length) : ''}</section>`);
+    ${editable ? field : chosenListsHtml(all, ids, null, true)}</section>`);
   box.onclick = async ev => {
     if (!ev.target.closest('[data-runlists-open]')) return;
     const run = S.run, now = run.options.lists || [];
@@ -2476,13 +2477,18 @@ function chosenListsHtml(lists, keys, draft, link = false) {
   if (draft && keys.includes('new')) rows.push(kv(`${esc(draft.name)} <span class="muted">· ${draft.kind === 'deck' ? 'deck, exclusivo' : 'coleção'}, nova</span>`, ''));
   return rows.length ? cardListsDl(rows) : '';
 }
-const listsButton = (attr, n, none = 'Escolher listas') => `<button type="button" class="btn ghost small" ${attr}>${n ? 'Mudar as listas' : none}</button>`;
+// o campo que abre o diálogo, com cara de seletor e dizendo o que está escolhido: "Todas as listas" ou "Nenhuma lista", o nome da
+// lista ou "2 listas". É o mesmo do filtro da coleção (`.fieldbtn`); devolve o miolo (`html`) e os nomes
+function listsField(keys, lists, draft, none) {
+  const names = keys.map(k => k === 'new' ? draft?.name : lists.find(l => l.id === k)?.name).filter(Boolean);
+  return { names, html: `<span>${esc(names.length === 0 ? none : names.length === 1 ? names[0] : `${names.length} listas`)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>` };
+}
+const listsFieldBtn = (attr, f, label) => `<button type="button" class="fieldbtn" ${attr} aria-haspopup="dialog" aria-label="${esc(f.names.length ? `${label}: ${f.names.join(', ')}` : label)}">${f.html}</button>`;
 let newLists = [], newListDraft = null;
 const NEW_LISTS_NOTE = 'As cartas entram nas listas marcadas, além da coleção. Uma lista exclusiva fica sozinha; várias, só as compartilhadas.';
 function renderNewLists() {
   const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
-  patch($('#new-lists'), newKind() === 'cadastro' ? chosenListsHtml(ls, newLists, newListDraft)
-    + listsButton('data-lists-open', newLists.length, ls.length ? 'Escolher listas' : 'Criar uma lista') : '');
+  patch($('#new-lists'), newKind() === 'cadastro' ? listsFieldBtn('data-lists-open', listsField(newLists, ls, newListDraft, 'Nenhuma lista'), 'Adicionar as cartas a listas') : '');
 }
 $('#new-lists').addEventListener('click', async ev => {
   if (!ev.target.closest('[data-lists-open]')) return;

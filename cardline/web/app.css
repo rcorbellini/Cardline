@@ -567,7 +567,8 @@ video.origvideo { margin-top: 0; max-height: 320px; }
 .runsets .newsets { margin: 0; }
 .runsets .setchip .seticon { margin-right: 2px; }
 .runsets select { width: auto; max-width: 100%; height: 30px; font-size: 13px; }
-.runsets > .btn { justify-self: start; }  /* ação da seção: do tamanho do texto, não esticada */
+.runsets > .fieldbtn { width: 100%; }
+.newsets .fieldbtn { flex: 1 1 100%; }
 /* o modo de gravação do cadastro: cartinhas em carrossel (a borda da próxima à vista mostra que há mais); a marcada fica sem cor */
 .modes { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; padding: 2px 2px 8px; margin: 0 -2px;
   scrollbar-width: thin; }
