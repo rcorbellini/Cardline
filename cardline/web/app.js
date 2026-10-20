@@ -97,6 +97,10 @@ const cardName = (c, lang) => lang === 'pt' && c.name_pt ? c.name_pt : c.name;  
 const langLabel = lang => lang === 'pt' ? 'Português' : 'Inglês';  // a cópia sem idioma é a inglesa
 const yearOf = code => (S.meta.sets.find(x => x.code === code)?.released_at || '').slice(0, 4);  // o ano em que o set saiu
 const LANG_PT = '<span class="langtag" title="Cópia em português">PT</span>';
+// o estado de conservação do exemplar (NM, LP...) e quanto do mercado ele vale nele; sem estado, vale como NM
+const condOf = code => S.meta.conditions.find(k => k.code === code);
+const condFactor = code => condOf(code)?.factor ?? 1;
+const condPill = code => code ? `<span class="condpill" title="${esc(condOf(code)?.label || code)}">${esc(code)}</span>` : '';
 const TYPE_PT = { Pokemon: 'Pokémon', Trainer: 'Treinador', Energy: 'Energia', Basic: 'Básico', Stage1: 'Estágio 1', Stage2: 'Estágio 2',
   Supporter: 'Apoiador', Tool: 'Ferramenta', Stadium: 'Estádio', Special: 'Especial', Normal: 'Básica', MEGA: 'Mega', VMAX: 'VMAX', VSTAR: 'VSTAR' };
 const typeLabel = t => (t || '—').split(' · ').map(x => S.game === 'pokemon' ? TYPE_PT[x] || x : x).join(' · ');
@@ -363,7 +367,7 @@ let entries = [];
 function buildEntries() {
   entries = S.col.owned.filter(o => (S.col.cards[o.card].game || 'lorcana') === S.game).map(o => {
     const c = S.col.cards[o.card], code = shortCode(c.set);
-    return { ...o, c, value: (o.price ?? 0) * o.qty, last: o.copies.reduce((m, x) => x.added > m ? x.added : m, ''),
+    return { ...o, c, value: o.copies.reduce((s, x) => s + (o.price ?? 0) * condFactor(x.condition), 0), last: o.copies.reduce((m, x) => x.added > m ? x.added : m, ''),
              text: norm(`${c.name} ${c.name_pt || ''} ${c.version || ''} ${code}/${c.number} ${code}-${c.number}`) };
   });
 }
@@ -653,7 +657,8 @@ function printCopies(e) {
   return group.flatMap(o => o.copies.map(x => ({ ...x, e: o })))
     .sort((a, b) => (a.added || '').localeCompare(b.added || '') || a.id - b.id);
 }
-const copyTags = x => `${x.e.lang === 'pt' ? ' · PT' : ''}${x.e.foil ? ` · ${esc(G().foil_label)}` : ''}`;
+const copyTags = x => `${x.e.lang === 'pt' ? ' · PT' : ''}${x.e.foil ? ` · ${esc(G().foil_label)}` : ''}${x.condition ? ` · ${esc(x.condition)}` : ''}`;
+const copyValue = x => x.e.price == null ? null : x.e.price * condFactor(x.condition);  // o exemplar no estado dele
 const copyRun = x => x.run && S.runsAll.find(r => r.id === x.run);
 // ---- o leque: a imagem oficial na frente e os exemplares atrás; as setas, o teclado e o arrastar trazem o próximo para a
 // frente, como um carrossel. Tocar no da frente o abre ampliado (HIG: páginas com o indicador de página, até ~10 pontos; mais
@@ -744,14 +749,14 @@ function copyRow(x, n) {
     <span class="copythumb">${x.crop ? `<img src="${esc(x.crop)}" alt="" loading="lazy" draggable="false">` : img(x.e.c, false, x.e.lang)}</span>
     <span class="copybody"><span><b>Exemplar ${n}</b>${copyTags(x)}</span>
       <span class="muted small">${from} · ${dt(run ? run.recorded_at || run.created_at : x.added).slice(0, 10)}${state ? ` · ${state}` : ''}</span></span>
-    <span class="num copyval">${money(x.e.price)}</span></button></li>`;
+    <span class="num copyval">${money(copyValue(x))}</span></button></li>`;
 }
 function refPane(e, xs) {  // a referência: o que é da carta (o catálogo), igual para todos os exemplares
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
   // o deck conta pelo nome: as outras impressões da mesma carta aparecem aqui, com a quantidade de cada uma
   const same = o => o.c.name === c.name && (o.c.version || '') === (c.version || '');
   const others = entries.filter(o => o.card !== e.card && same(o));
-  const total = xs.reduce((s, x) => s + (x.e.price ?? 0), 0);
+  const total = xs.reduce((s, x) => s + (copyValue(x) ?? 0), 0);
   return `<h2>${esc(cardName(c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</h2>
     <p class="sub">${esc(c.version || (e.lang === 'pt' && c.name_pt && c.name_pt !== c.name ? `em inglês: ${c.name}` : ''))}</p>
     <dl class="kv">
@@ -797,13 +802,16 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
     <dl class="kv">
       ${G().langs.includes('pt') ? kv('Idioma', langLabel(o.lang)) : ''}
       ${kv('Acabamento', o.foil ? `<span class="foilpill">${foilTag()}</span> ${esc(fl)}` : 'Normal')}
+      ${kv('Estado', x.condition ? `${condPill(x.condition)} ${esc(condOf(x.condition)?.label || '')}${x.condition_by === 'ia' ? ' <span class="muted">· sugerido pela IA</span>' : ''}`
+        : '<span class="muted">Não informado</span>')}
       ${kv('Origem', where)}
       ${place ? kv(run?.photo ? 'Na foto' : 'No vídeo', place) : ''}
       ${x.edited ? kv('Corrigido', `na coleção em ${dt(x.edited)}`) : ''}
     </dl>
     ${kvHead('Valor')}
     <dl class="kv">
-      ${kv('Hoje', money(o.price), true)}
+      ${x.condition && x.condition !== 'NM' ? kv(`Hoje, ${esc(x.condition)}`, `<span class="muted small">estimado</span> ${money(copyValue(x))}`, true) + kv('Mercado (NM)', money(o.price))
+        : kv('Hoje', money(o.price), true)}
       ${kv(cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebido' : 'Quando posto', `${money(x.paid)}${x.paid ? ` <span class="${cls(d)}">${pctTxt(o.price, x.paid)}</span>` : ''}`)}
     </dl>
     ${kvHead(own ? 'Listas e troca' : 'Troca')}
@@ -930,14 +938,20 @@ document.addEventListener('click', ev => {  // o − e o + da quantidade
   const input = b.parentElement.querySelector('input');
   input.value = Math.min(+input.max || 99, Math.max(+input.min || 1, (parseInt(input.value, 10) || 1) + +b.dataset.step));
 });
-function finishFields(game, c, foil, lang, qty) {  // acabamento, idioma (e a quantidade, ao adicionar) de uma cópia
+// acabamento, idioma, estado de conservação (e a quantidade, ao adicionar) de um exemplar
+function finishFields(game, c, foil, lang, qty, cond = '') {
   const g = G(game), fixed = g.foil_only.includes(c.rarity);
   return `<div class="kv formrows">${formSwitch('copy-foil', esc(g.foil_label), foil || fixed, fixed)}
     ${g.langs.includes('pt') ? setRow('<label for="copy-lang">Idioma</label>', `<select id="copy-lang"><option value="en">Inglês</option>
       <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select>`) : ''}
+    ${setRow(`<label for="copy-cond">Estado</label>${infoBtn(condInfo())}`, `<select id="copy-cond"><option value="">Não informado</option>
+      ${S.meta.conditions.map(k => `<option value="${k.code}" ${cond === k.code ? 'selected' : ''}>${k.code} · ${esc(k.label)}</option>`).join('')}</select>`)}
     ${qty ? setRow('<label for="add-qty">Quantidade</label>', qtyStepper('add-qty')) : ''}</div>
     ${fixed ? `<p class="muted">${esc(rar(c.rarity, game).label)} é sempre ${esc(g.foil_label.toLowerCase())}.</p>` : ''}`;
 }
+const condInfo = () => `O preço do TCGplayer é o de uma carta quase nova (NM). Nos outros estados, o valor estimado do exemplar é uma parte dele:
+  ${S.meta.conditions.filter(k => k.factor < 1).map(k => `${k.code} ${Math.round(k.factor * 100)}%`).join(', ')}. Sem estado, o exemplar vale como NM.
+  LP é o SP da LigaMagic.`;
 const copyPreview = (c, lang, extra = '') => `<div class="editpreview pick">${img(c, false, lang)}<div><b>${esc(cardName(c, lang))}</b>${lang === 'pt' ? ` ${LANG_PT}` : ''}
   <div class="muted">${esc(c.version || '')}</div><div class="muted">${esc(rar(c.rarity, c.game).label)} · ${esc(shortCode(c.set))}/${esc(c.number)}</div>${extra}</div></div>`;
 function addCards() {
@@ -976,7 +990,7 @@ function addCards() {
     $('#add-save').disabled = true;
     try {
       const foil = $('#copy-foil').checked, lang = $('#copy-lang')?.value === 'pt' ? 'pt' : null;
-      await api('/api/collection', json({ card: chosen.id, foil, lang, qty: Math.max(1, parseInt($('#add-qty').value, 10) || 1) }));
+      await api('/api/collection', json({ card: chosen.id, foil, lang, condition: $('#copy-cond').value || null, qty: Math.max(1, parseInt($('#add-qty').value, 10) || 1) }));
       $('#dlg').close();
       await refresh(true);
     } catch (e) { $('#add-error').textContent = e.message; $('#add-error').hidden = false; $('#add-save').disabled = false; }
@@ -991,14 +1005,15 @@ $('#cards-tip').addEventListener('click', ev => {  // o link do card abre o mesm
 });
 function editCopy(e, x) {
   const game = e.c.game || 'lorcana';
-  let card = { ...e.c, id: e.card };
+  let card = { ...e.c, id: e.card }, cond = x.condition || '';
   const render = () => {
+    if ($('#copy-cond')) cond = $('#copy-cond').value;  // trocar a carta redesenha o formulário: o estado escolhido fica
     $('#dlgbody').innerHTML = `<form class="editcard" id="copy-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
         <h2>Editar exemplar</h2>
         ${copyPreview(card, e.lang)}
         <details class="swapcard"${card.id !== e.card ? ' open' : ''}><summary>${card.id !== e.card ? 'Carta trocada' : 'É outra carta? Trocar'}</summary><div id="copy-search"></div></details>
-        ${finishFields(game, card, e.foil, e.lang)}
+        ${finishFields(game, card, e.foil, e.lang, false, cond)}
         <p class="muted">${x.run ? 'Muda só a coleção: a pipeline e o vídeo continuam como foram identificados (para corrigir o vídeo, edite a carta na pipeline). ' : ''}O preço de quando a cópia entrou passa a ser o da carta e do acabamento certos naquele dia.</p>
         <div class="actions"><button class="btn ghost" type="button" id="copy-back">Voltar</button>
           <button class="btn" id="copy-save">Salvar</button></div>
@@ -1014,7 +1029,7 @@ function editCopy(e, x) {
       ev.preventDefault();
       $('#copy-save').disabled = true;
       try {
-        const body = { foil: $('#copy-foil').checked, ...($('#copy-lang') ? { lang: $('#copy-lang').value } : {}), ...(card.id !== e.card ? { card: card.id } : {}) };
+        const body = { foil: $('#copy-foil').checked, condition: $('#copy-cond').value, ...($('#copy-lang') ? { lang: $('#copy-lang').value } : {}), ...(card.id !== e.card ? { card: card.id } : {}) };
         const done = await api(`/api/collection/${x.id}`, json(body, 'PATCH'));
         await reopenCard({ card: done.card, foil: done.foil, lang: done.lang }, x.id);
       } catch (err) { $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; $('#copy-save').disabled = false; }
@@ -5636,7 +5651,7 @@ function tradeItem(t, i) {
   const photo = i.crop ? `<button type="button" class="copythumb tradephoto" data-trade-photo="${esc(i.crop)}" data-trade-who="${mine ? 'Sua cópia' : `Cópia de ${who}`}" aria-label="Ver a foto desta cópia"><img src="${esc(i.crop)}" alt="" loading="lazy" draggable="false"></button>` : '';
   return `<li class="tradeitem${i.crop ? ' hasphoto' : ''}${i.refused || (!i.available && open) ? ' out' : ''}">
     ${c ? img(c, false, i.lang) : ''}${photo}
-    <div class="info"><div><b>${esc(c ? cardName(c, i.lang) : i.card)}</b>${i.lang === 'pt' ? ` ${LANG_PT}` : ''}${i.foil ? ` <span class="foilpill">${foilTag(c?.game)}</span>` : ''}</div>
+    <div class="info"><div><b>${esc(c ? cardName(c, i.lang) : i.card)}</b>${i.lang === 'pt' ? ` ${LANG_PT}` : ''}${i.foil ? ` <span class="foilpill">${foilTag(c?.game)}</span>` : ''}${i.condition ? ` ${condPill(i.condition)}` : ''}</div>
       <div class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)}` : ''}</div>
       <div class="line"><span class="origin">${origin}</span>${state}</div>
       ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>

@@ -230,3 +230,51 @@ def test_each_copy_keeps_the_crop_of_its_scan_card_and_the_old_ones_get_it_at_st
         copy = client.get("/api/collection").json()["owned"][0]["copies"][0]
         assert copy["crop"] == f"/runs/{run_id}/crops/01.jpg"
         assert client.get(copy["crop"]).content == b"jpg"
+
+
+def test_each_copy_has_its_condition_and_the_collection_value_follows_it(settings, run):
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        meta = client.get("/api/meta").json()["conditions"]
+        assert [(k["code"], k["factor"]) for k in meta] == [("NM", 1.0), ("LP", 0.85), ("MP", 0.7), ("HP", 0.5), ("DMG", 0.35)]
+        stitch = owned(client)[("crd_3", False, None)][0]
+        assert (stitch["condition"], stitch["condition_by"]) == (None, None)
+        # sem estado, o exemplar vale como NM: o valor da coleção não muda até a pessoa dizer o estado
+        before = db.collection_value(con, 1)[0]
+        assert before == 6.0
+        done = client.patch(f"/api/collection/{stitch['id']}", json={"condition": "HP"}).json()
+        assert done["condition"] == "HP"
+        assert db.collection_value(con, 1)[0] == 1.0 + 2.0 + 3.0 * 0.5
+        # o estado é da pessoa, e o preço da abertura não muda com ele (a valorização compara mercado com mercado)
+        now = owned(client)[("crd_3", False, None)][0]
+        assert (now["condition"], now["condition_by"], now["paid"]) == ("HP", "pessoa", stitch["paid"])
+        assert client.patch(f"/api/collection/{stitch['id']}", json={"condition": "SP"}).status_code == 400
+        # "" tira o estado
+        client.patch(f"/api/collection/{stitch['id']}", json={"condition": ""})
+        assert owned(client)[("crd_3", False, None)][0]["condition"] is None
+        # mudar outra coisa não mexe no estado
+        client.patch(f"/api/collection/{stitch['id']}", json={"condition": "LP"})
+        client.patch(f"/api/collection/{stitch['id']}", json={"foil": True})
+        assert owned(client)[("crd_3", True, None)][0]["condition"] == "LP"
+        # a carta posta à mão já pode vir com o estado
+        ids = client.post("/api/collection", json={"card": "crd_1", "condition": "MP", "qty": 2}).json()["ids"]
+        assert {c["condition"] for c in owned(client)[("crd_1", False, None)] if c["id"] in ids} == {"MP"}
+        assert client.post("/api/collection", json={"card": "crd_1", "condition": "X"}).status_code == 400
+
+
+def test_old_database_gets_the_condition_of_each_copy(tmp_path):
+    path = tmp_path / "antigo.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE collection (id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, foil INTEGER NOT NULL DEFAULT 0,"
+                " run_id INTEGER, added_at TEXT NOT NULL, user_id INTEGER, scan_uid TEXT, crop TEXT)")
+    old.execute("CREATE TABLE trade_items (id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER NOT NULL, collection_id INTEGER,"
+                " owner_id INTEGER NOT NULL, added_by INTEGER NOT NULL, card_id TEXT NOT NULL, foil INTEGER NOT NULL DEFAULT 0,"
+                " lang TEXT, refused INTEGER NOT NULL DEFAULT 0, added_at TEXT NOT NULL)")
+    old.execute("INSERT INTO collection(card_id, added_at) VALUES ('crd_1', '2026-10-01')")
+    old.execute("PRAGMA user_version = 33")
+    old.commit()
+    old.close()
+    con = db.connect(path)
+    assert {"condition", "condition_by"} <= {r[1] for r in con.execute("PRAGMA table_info(collection)")}
+    assert "condition" in {r[1] for r in con.execute("PRAGMA table_info(trade_items)")}
+    assert con.execute("SELECT condition FROM collection").fetchone()[0] is None  # a de antes fica sem estado

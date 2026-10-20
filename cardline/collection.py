@@ -112,7 +112,8 @@ def _finish(card: sqlite3.Row, foil: bool, lang: str | None) -> tuple[bool, str 
     return foil, lang
 
 
-def add_copies(con: sqlite3.Connection, user_id: int, card_id: str, foil: bool, lang: str | None, qty: int) -> list[int]:
+def add_copies(con: sqlite3.Connection, user_id: int, card_id: str, foil: bool, lang: str | None, qty: int,
+               condition: str | None = None) -> list[int]:
     """Cartas avulsas (compra, troca fora do cardline...), pelo preço de mercado de hoje."""
     card = db.card(con, card_id)
     if card is None:
@@ -120,9 +121,13 @@ def add_copies(con: sqlite3.Connection, user_id: int, card_id: str, foil: bool, 
     if not 1 <= qty <= 99:
         raise ValueError("Adicione de 1 a 99 cópias por vez.")
     foil, lang = _finish(card, foil or card["rarity"] in games.get(card["game"]).foil_only, lang)
+    if condition and condition not in db.CONDITIONS:
+        raise ValueError("Escolha o estado entre NM, LP, MP, HP e DMG.")
     with con:
-        ids = [con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id) VALUES (?, ?, ?, ?, ?, ?)",
-                           (card_id, int(foil), lang, db.price_usd(card, foil), db.now(), user_id)).lastrowid
+        ids = [con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id, condition, condition_by)"
+                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                           (card_id, int(foil), lang, db.price_usd(card, foil), db.now(), user_id, condition or None,
+                            "pessoa" if condition else None)).lastrowid
                for _ in range(qty)]
     return ids
 
@@ -137,10 +142,18 @@ def _day_of(con: sqlite3.Connection, row: sqlite3.Row) -> str:
 
 
 def edit_copy(con: sqlite3.Connection, user_id: int, copy_id: int, card_id: str | None = None,
-              foil: bool | None = None, lang: str | None = None) -> sqlite3.Row:
+              foil: bool | None = None, lang: str | None = None, condition: str | None = None) -> sqlite3.Row:
     """Corrige uma cópia na coleção. O preço de quando ela entrou passa a ser o do acabamento certo naquele dia; a
-    pipeline e o vídeo continuam como foram (a correção de lá é na página da pipeline)."""
+    pipeline e o vídeo continuam como foram (a correção de lá é na página da pipeline). `condition` é o estado de
+    conservação ("" tira o estado); dado aqui, é da pessoa, mesmo que a IA tenha sugerido o mesmo."""
     row = copy_of(con, user_id, copy_id)
+    if condition is not None:
+        if condition and condition not in db.CONDITIONS:
+            raise ValueError("Escolha o estado entre NM, LP, MP, HP e DMG.")
+        if (condition or None, "pessoa" if condition else None) != (row["condition"], row["condition_by"]):
+            with con:
+                con.execute("UPDATE collection SET condition = ?, condition_by = ? WHERE id = ?",
+                            (condition or None, "pessoa" if condition else None, copy_id))
     card = db.card(con, card_id or row["card_id"])
     if card is None:
         raise LookupError("Essa carta não está no catálogo.")

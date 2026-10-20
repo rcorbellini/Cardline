@@ -892,6 +892,11 @@ mesmo em todos os gráficos:
   - No perfil de outra pessoa, o exemplar mostra "Situação" (livre ou reservado) e o "Tenho interesse" do acabamento e do
     idioma dele.
   - O endereço guarda o exemplar (`&exemplar=ID`), e editar ou liberar volta ao mesmo exemplar.
+- **Estado de conservação (etapa 2):** a linha "Estado" do exemplar tem a etiqueta neutra `.condpill` ("LP", sem cor: é dado,
+  não estado da tela, como o `.langtag` mas cinza) e o nome ("Pouco usada"; "· sugerido pela IA" quando a IA deu). Em "Valor",
+  com estado abaixo de NM, a linha destacada é "Hoje, LP: estimado US$ 0,31" e embaixo "Mercado (NM)"; sem estado, só "Hoje".
+  O campo é um `select` no formulário (Editar e Adicionar), com o "i" explicando os fatores. A etiqueta aparece também na
+  lista dos exemplares, na legenda do leque e em cada carta da negociação.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).

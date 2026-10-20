@@ -464,7 +464,9 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
    usada (o SP da LigaMagic), MP usada, HP muito usada, DMG danificada. O valor de hoje do exemplar é o mercado × um fator
    (100, 85, 70, 50 e 35%), mostrado como estimado. **Sem estado conta como NM**, para nenhum valor mudar sem a pessoa mexer.
    A valorização compara mercado com mercado (o estado não aparece como perda) e o preço da abertura não muda. O estado
-   guarda quem o deu (`condition_by`: a pessoa ou a IA), para a pipeline de qualidade só sugerir.
+   guarda quem o deu (`condition_by`: a pessoa ou a IA), para a pipeline de qualidade só sugerir. Feito em 20/10/2026 (esquema 34): o valor da
+   coleção (`db.collection_value`) e o da negociação usam o fator; o das pipelines não (é o da abertura, mercado com
+   mercado). Na negociação, o estado entra na versão que os dois aceitam e vai junto para quem recebe.
 3. **Mídia do exemplar**, não só foto: fotos e clipes. O clipe mostra o que a foto não mostra (o brilho da foil e os riscos
    com a luz passando), e os defeitos identificam o exemplar numa troca. Formato MP4 mudo em loop, não GIF (o GIF tem 256
    cores, estraga o degradê da foil e pesa umas 10 vezes mais). Quem vê a coleção vê a mídia; o EXIF (a posição GPS) sai.

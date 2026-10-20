@@ -287,12 +287,14 @@ class CopyBody(BaseModel):
     foil: bool = False
     lang: str | None = None  # pt; vazio = inglês
     qty: int = 1
+    condition: str | None = None  # o estado de conservação (NM, LP, MP, HP, DMG); vazio = não informado
 
 
 class CopyPatch(BaseModel):
     card: str | None = None
     foil: bool | None = None
     lang: str | None = None  # "en" volta para o inglês
+    condition: str | None = None  # NM, LP, MP, HP ou DMG; "" tira o estado
 
 
 class TradableBody(BaseModel):
@@ -996,6 +998,8 @@ def create_app(settings: Settings) -> FastAPI:
             "steps": [{"name": n, "label": label} for n, label in pipeline.STEPS],
             "kinds": [{"name": k, "label": label, "steps": names} for k, (label, names) in pipeline.KINDS.items()],
             "games": [game_json(g, c) for g in games.GAMES.values()],
+            # o estado de conservação de um exemplar e quanto do preço de mercado ele vale nele
+            "conditions": [{"code": k, "label": db.CONDITION_LABELS[k], "factor": f} for k, f in db.CONDITIONS.items()],
             # Lorcana inteiro; de Magic e Pokémon, os sets já baixados (são centenas)
             "sets": [{"code": r["code"], "game": r["game"], "short": games.short_code(r["code"]), "name": r["name"],
                       "name_pt": r["name_pt"], "booster": set_booster(r), "icon": icon_url(r),
@@ -1041,6 +1045,7 @@ def create_app(settings: Settings) -> FastAPI:
             entry["copies"].append({"id": r["id"], "run": r["run_id"], "pack": r["pack"], "slot": r["slot"],
                                     "crop": f"/runs/{r['run_id']}/{r['crop']}" if r["crop"] and r["run_id"] else None,  # a foto da cópia
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
+                                    "condition": r["condition"], "condition_by": r["condition_by"],
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
                                     "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,
                                     # o dono vê as listas que a cópia completa e se ele a liberou; os outros, só se ela é reservada
@@ -1073,8 +1078,9 @@ def create_app(settings: Settings) -> FastAPI:
         cards = {r["id"]: r for r in c.execute(
             f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
         for i in its:
-            if i["card"]:  # o selado já vem com o preço de mercado dele
-                i["price"] = db.price_usd(cards[i["card"]], i["foil"]) if i["card"] in cards else None
+            if i["card"]:  # o selado já vem com o preço de mercado dele; a carta, no estado do exemplar
+                price = db.price_usd(cards[i["card"]], i["foil"]) if i["card"] in cards else None
+                i["price"] = None if price is None else price * db.condition_factor(i["condition"])
         live = [i for i in its if trades.active(i) or t["status"] == "done" and not i["refused"]]
         version = trades.version(c, t["id"])
         mine, theirs = (t["agreed_a"], t["agreed_b"]) if t["user_a"] == uid else (t["agreed_b"], t["agreed_a"])
@@ -1389,7 +1395,7 @@ def create_app(settings: Settings) -> FastAPI:
     def collection_add(body: CopyBody):
         c = con()
         try:
-            ids = col_mod.add_copies(c, me(), body.card, body.foil, body.lang, body.qty)
+            ids = col_mod.add_copies(c, me(), body.card, body.foil, body.lang, body.qty, body.condition)
         except (LookupError, ValueError) as e:
             raise copy_error(e) from e
         db.record_value(c, me())
@@ -1400,11 +1406,12 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         lang = None if body.lang is None else "" if body.lang == "en" else body.lang
         try:
-            row = col_mod.edit_copy(c, me(), copy_id, body.card, body.foil, lang)
+            row = col_mod.edit_copy(c, me(), copy_id, body.card, body.foil, lang, body.condition)
         except (LookupError, ValueError) as e:
             raise copy_error(e) from e
         db.record_value(c, me())
-        return {"id": row["id"], "card": row["card_id"], "foil": bool(row["foil"]), "lang": row["lang"]}
+        return {"id": row["id"], "card": row["card_id"], "foil": bool(row["foil"]), "lang": row["lang"],
+                "condition": row["condition"]}
 
     @app.delete("/api/collection/{copy_id}")
     def collection_remove(copy_id: int):

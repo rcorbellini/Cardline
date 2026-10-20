@@ -1111,6 +1111,11 @@ a.netbadge:hover { background: var(--panel-2); }
   display: inline-block; padding: 0 5px; border-radius: 5px; font: 700 11px/16px system-ui, sans-serif; letter-spacing: .04em;
   vertical-align: 2px; background: color-mix(in srgb, var(--info) 18%, transparent); color: var(--info);
 }
+/* o estado de conservação do exemplar (NM, LP...): uma etiqueta neutra, como a do idioma, mas sem cor (é dado, não estado) */
+.condpill {
+  display: inline-block; padding: 0 5px; border-radius: 5px; font: 700 11px/16px system-ui, sans-serif; letter-spacing: .04em;
+  vertical-align: 1px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text);
+}
 .gamechip { font-size: 14px; font-weight: 650; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); vertical-align: 3px; }
 .setpt { margin: -2px 0 2px; color: var(--muted); font-size: 13px; }
 .seticonbox img.setsymbol { width: 64px; height: 64px; object-fit: contain; padding: 6px; }

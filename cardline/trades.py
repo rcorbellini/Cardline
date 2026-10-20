@@ -212,6 +212,7 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
     unidades pedidas ficam com o estoque que sobrou)."""
     rows = con.execute(
         "SELECT i.*, c.card_id AS live_card, c.foil AS live_foil, c.lang AS live_lang, c.crop AS live_crop,"
+        " c.condition AS live_condition,"
         " c.run_id AS live_run, s.qty - s.opened AS stock,"
         " s.usd AS sealed_usd FROM trade_items i LEFT JOIN collection c ON c.id = i.collection_id"
         " LEFT JOIN sealed s ON s.id = i.sealed_id WHERE i.trade_id = ? ORDER BY i.id", (trade_id,)).fetchall()
@@ -229,6 +230,7 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
         out.append({"id": r["id"], "copy": r["collection_id"], "owner": r["owner_id"], "added_by": r["added_by"],
                     "card": r["live_card"] if live else r["card_id"],
                     "foil": bool(r["live_foil"] if live else r["foil"]), "lang": r["live_lang"] if live else r["lang"],
+                    "condition": r["live_condition"] if live else r["condition"],
                     "refused": bool(r["refused"]), "available": live, "added_at": r["added_at"],
                     # a foto da cópia (o recorte do scan), para a outra pessoa ver o estado dela
                     "crop": f"/runs/{r['live_run']}/{r['live_crop']}" if live and r["live_crop"] and r["live_run"] else None})
@@ -237,8 +239,9 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
 
 def version(con: sqlite3.Connection, trade_id: int) -> str:
     """A impressão digital dos itens: o aceite vale para ela, então qualquer mudança (carta posta ou tirada, recusada,
-    corrigida ou que saiu da coleção do dono) pede o aceite de novo."""
+    corrigida, com outro estado de conservação ou que saiu da coleção do dono) pede o aceite de novo."""
     parts = [f"{i['id']}:{i['copy']}:{i['card']}:{int(i['foil'])}:{i['lang'] or ''}:{int(i['refused'])}"
+             + (f":{i['condition']}" if i.get("condition") else "")  # o estado também (sem ele, a versão de antes)
              + (f":s{i['sealed']}:{int(i['available'])}" if i.get("name") else "") for i in items(con, trade_id)]
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
@@ -283,17 +286,17 @@ def _exchange(con: sqlite3.Connection, t: sqlite3.Row, closer: int) -> None:
             if not i["refused"]:
                 _give_sealed(con, i["sealed"], other(t, i["owner"]), now)
             continue
-        con.execute("UPDATE trade_items SET card_id = ?, foil = ?, lang = ? WHERE id = ?",
-                    (i["card"], int(i["foil"]), i["lang"], i["id"]))
+        con.execute("UPDATE trade_items SET card_id = ?, foil = ?, lang = ?, condition = ? WHERE id = ?",
+                    (i["card"], int(i["foil"]), i["lang"], i["condition"], i["id"]))
         if i["refused"]:
             continue
         row = con.execute("SELECT * FROM collection WHERE id = ?", (i["copy"],)).fetchone()
         card = db.card(con, row["card_id"])
         leave(con, row, "troca")
-        con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id, trade_id)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        con.execute("INSERT INTO collection(card_id, foil, lang, price_usd, added_at, user_id, trade_id, condition,"
+                    " condition_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (row["card_id"], row["foil"], row["lang"], db.price_usd(card, bool(row["foil"])), now,
-                     other(t, row["user_id"]), t["id"]))
+                     other(t, row["user_id"]), t["id"], row["condition"], row["condition_by"]))
     con.execute("UPDATE trades SET status = 'done', closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?",
                 (closer, now, now, t["id"]))
 

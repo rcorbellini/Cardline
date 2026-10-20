@@ -344,7 +344,13 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    próximo para a frente, e tocar no da frente o abre ampliado. **O painel ao lado troca junto:** com a imagem oficial, a
    referência (set, número, raridade, o preço de hoje, as outras impressões, as suas listas e a lista dos exemplares); com um
    exemplar, o que é só dele (idioma, acabamento, de onde veio, o valor na entrada e hoje, a reserva e a troca, Editar e
-   Remover). O endereço guarda o exemplar aberto (`&exemplar=ID`). A negociação também mostra a foto de cada cópia.
+   Remover). O endereço guarda o exemplar aberto (`&exemplar=ID`).
+   **Estado de conservação:** cada exemplar pode ter o estado, na escala do TCGplayer (NM quase nova, LP pouco usada, que é o
+   SP da LigaMagic, MP usada, HP muito usada, DMG danificada), em Editar ou já ao adicionar. O preço do TCGplayer é o de uma
+   quase nova; nos outros estados, o exemplar vale uma estimativa (LP 85%, MP 70%, HP 50%, DMG 35% do mercado), que entra no
+   valor da coleção, nas Estatísticas e na negociação. Sem estado, vale como NM. A valorização ("Na abertura … +23%") compara
+   o mercado de hoje com o da entrada. Na negociação, o estado aparece em cada carta, vai junto para quem recebe, e mudar o
+   estado pede o aceite de novo. A negociação também mostra a foto de cada cópia.
 7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
    detecta a pilha sozinho, conta uma cópia por carta virada e procura também nos sets que a detecção não achou. Na pipeline,
    Os sets ficam num editor como o das listas: a linha **Automático** e uma linha com chave por set (os achados no vídeo entram
@@ -739,9 +745,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
 | GET | `/api/meta` | moedas e cotação, passos, sets, raridades e se o Ollama está disponível |
-| GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias (cada uma com o `id`) |
-| POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "qty": 2}`: cópias avulsas, pelo preço de hoje |
-| PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}` e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
+| GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias (cada uma com o `id` e o `condition`) |
+| POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "condition": "LP", "qty": 2}`: cópias avulsas, pelo preço de hoje |
+| PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}`, `{"condition": "MP"}` (`""` tira o estado) e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | PUT | `/api/collection/{id}/tradable` | `{"tradable": true}` libera para troca a cópia que completa uma lista; `false` reserva de novo |
 | GET / POST | `/api/lists?game=lorcana` | as listas do dono da página, na ordem dele (têm a visibilidade da conta), cada uma com as cartas (`qty` e `have`), `exclusive`, o progresso, `missing_usd` e os avisos do deck; `limit` e `count` do plano. POST `{"game", "name", "kind": "colecao" \| "deck", "exclusive", "foil_only", "text"}` cria no fim da ordem (403 passou do limite do plano; o deck nasce exclusivo); devolve as linhas do `text` não reconhecidas em `unknown` |
 | GET | `/api/my-lists?game=lorcana` | as suas listas, mesmo vendo o perfil de outra pessoa (o filtro "Lista" da coleção e as chaves do detalhe da carta) |

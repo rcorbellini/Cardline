@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 33
+SCHEMA_VERSION = 34
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -115,7 +115,9 @@ CREATE TABLE IF NOT EXISTS collection (
     edited_at  TEXT,                          -- acabamento ou idioma corrigido na coleção: reprocessar não desfaz
     trade_id   INTEGER,                       -- recebida nesta negociação
     tradable   INTEGER,                       -- 1: o dono liberou para troca, mesmo completando uma lista
-    crop       TEXT                           -- o recorte da cópia no scan da pipeline (crops/NN.jpg), para ver o estado dela
+    crop       TEXT,                          -- o recorte da cópia no scan da pipeline (crops/NN.jpg), para ver o estado dela
+    condition  TEXT,                          -- o estado de conservação (NM, LP, MP, HP, DMG); vazio = não informado, vale como NM
+    condition_by TEXT                         -- quem deu o estado: pessoa | ia (a IA só sugere)
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
 
@@ -194,7 +196,8 @@ CREATE TABLE IF NOT EXISTS trade_items (  -- o que entra numa negociação: uma 
     sealed_id     INTEGER REFERENCES sealed(id) ON DELETE SET NULL,  -- um selado (uma unidade); vazio: saiu da coleção
     sealed_name   TEXT,              -- o produto, o set e a foto: o histórico quando o selado não existe mais
     sealed_set    TEXT,
-    sealed_image  TEXT
+    sealed_image  TEXT,
+    condition     TEXT               -- o estado da cópia quando a troca fechou (o histórico, como a carta e o acabamento)
 );
 CREATE INDEX IF NOT EXISTS trade_items_trade ON trade_items(trade_id);
 
@@ -452,6 +455,8 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    34: lambda con: (_add_column(con, "collection", "condition", "TEXT"), _add_column(con, "collection", "condition_by", "TEXT"),
+                     _add_column(con, "trade_items", "condition", "TEXT")),  # o estado de conservação de cada exemplar
     33: lambda con: _add_column(con, "collection", "crop", "TEXT"),  # o recorte vem do scan (`collection.backfill_crops` preenche as cópias de antes)
     32: lambda con: con.execute("CREATE TABLE IF NOT EXISTS run_lists (run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,"
                                 " list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE, card_id TEXT NOT NULL,"
@@ -648,6 +653,17 @@ def price_on(con: sqlite3.Connection, card_id: str, foil: bool, day: str) -> flo
     return price_usd(current, foil) if current else None
 
 
+# O estado de conservação, na escala do TCGplayer (de onde vem o preço de mercado, que é o da carta quase nova), e quanto
+# do mercado o exemplar vale nele. Os fatores são uma estimativa: o exemplar sem estado vale como NM, então nenhum valor
+# muda até a pessoa dizer o estado.
+CONDITIONS = {"NM": 1.0, "LP": 0.85, "MP": 0.70, "HP": 0.50, "DMG": 0.35}
+CONDITION_LABELS = {"NM": "Quase nova", "LP": "Pouco usada", "MP": "Usada", "HP": "Muito usada", "DMG": "Danificada"}
+
+
+def condition_factor(condition: str | None) -> float:
+    return CONDITIONS.get(condition or "NM", 1.0)
+
+
 def price_usd(row: sqlite3.Row | dict, foil: bool) -> float | None:
     """Preço de mercado; foil sem cotação própria cai no preço normal (e vice-versa)."""
     if foil:
@@ -685,13 +701,14 @@ def _sealed_origin(con: sqlite3.Connection) -> None:
 
 
 def collection_value(con: sqlite3.Connection, user_id: int, game: str = "lorcana") -> tuple[float, float | None, int]:
-    """(cartas pelo preço de mercado atual, selados ou None, quantas cartas) da coleção do usuário num jogo."""
-    rows = con.execute("SELECT c.foil, k.usd, k.usd_foil FROM collection c JOIN cards k ON k.id = c.card_id"
+    """(cartas pelo preço de mercado atual, no estado de cada exemplar; selados ou None; quantas cartas) da coleção do
+    usuário num jogo."""
+    rows = con.execute("SELECT c.foil, c.condition, k.usd, k.usd_foil FROM collection c JOIN cards k ON k.id = c.card_id"
                        " WHERE c.user_id = ? AND k.game = ?", (user_id, game)).fetchall()
     sealed = con.execute("SELECT SUM((x.qty - x.opened) * x.usd) FROM sealed x JOIN sets s ON s.code = x.set_code"
                          " WHERE x.usd IS NOT NULL AND x.qty > x.opened AND x.user_id = ? AND s.game = ?",
                          (user_id, game)).fetchone()[0]
-    return sum(price_usd(r, bool(r["foil"])) or 0 for r in rows), sealed, len(rows)
+    return sum((price_usd(r, bool(r["foil"])) or 0) * condition_factor(r["condition"]) for r in rows), sealed, len(rows)
 
 
 def _games(con: sqlite3.Connection) -> None:

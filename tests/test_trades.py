@@ -387,3 +387,30 @@ def test_a_negotiation_item_carries_the_photo_of_the_copy_and_the_other_person_c
         client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"})
         detail = client.get(f"/api/trades/{trade}").json()
         assert sorted(i["crop"] is None for i in detail["items"]) == [False, True]
+
+
+def test_the_condition_goes_with_the_copy_and_changing_it_asks_for_a_new_agreement(settings, people):
+    con, boss, friend, third, run_id, scan = people
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        as_(friend)
+        trade = client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "share": True}).json()["trade"]
+        as_(boss)
+        detail = client.get(f"/api/trades/{trade}").json()
+        item = detail["items"][0]
+        assert item["condition"] is None and detail["give"]["usd"] == 10.0
+        # o dono diz o estado da cópia: a negociação mostra o estado e o valor nele, e o aceite de antes não vale
+        client.patch(f"/api/collection/{item['copy']}", json={"condition": "MP"})
+        now = client.get(f"/api/trades/{trade}").json()
+        assert now["items"][0]["condition"] == "MP" and now["give"]["usd"] == 7.0
+        assert now["version"] != detail["version"]
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": now["version"]}).json() == {"done": False}
+        as_(friend)
+        assert client.post(f"/api/trades/{trade}/agree", json={"version": now["version"]}).json() == {"done": True}
+    # o exemplar chega à amiga no mesmo estado, e o histórico da negociação guarda o estado de quando ela fechou
+    got = "SELECT condition, condition_by FROM collection WHERE user_id = ? AND trade_id IS NOT NULL"
+    assert tuple(con.execute(got, (friend.id,)).fetchone()) == ("MP", "pessoa")
+    con.execute("UPDATE collection SET condition = 'DMG' WHERE user_id = ? AND trade_id IS NOT NULL", (friend.id,))
+    assert con.execute("SELECT condition FROM trade_items WHERE trade_id = ?", (trade,)).fetchone()[0] == "MP"
