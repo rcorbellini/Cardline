@@ -1119,7 +1119,7 @@ function runSkeleton() {
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div><div class="sectionhead"><h3 id="r-cards-title">Cartas</h3><span class="secside"><span class="muted" id="r-cards-sub"></span><span id="r-sanitize"></span></span></div>
-        <div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
+        <div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side"><div id="r-orig"></div><div class="panel"><ul class="steps" id="r-steps"></ul></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
@@ -1243,6 +1243,7 @@ function renderRun() {
   const editable = !active(r) && !RORUN();  // o administrador edita também a pipeline de outra conta
   $('#r-cards-title').textContent = r.kind === 'lacrados' ? 'Boosters' : 'Cartas';
   renderUnsure(r, editable);
+  renderRunMode(r, editable);
   renderRunSets(r, editable);
   renderRunLists(r, editable);
   renderRunFoil(r, editable);
@@ -1388,6 +1389,63 @@ function setPicker(box, game, taken, onPick) {
   input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (found.length) pick(found[0]); } };
   list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) pick(found[+b.dataset.pick]); };
 }
+// ---- como o cadastro em vídeo foi gravado: cartinhas em carrossel. O scan tem um jeito de ler para cada modo; no Automático ele
+// escolhe sozinho. Cada cartinha vai ganhar uma animação de como gravar (hoje, um desenho) ----
+const MODE_ART = {
+  '': '<rect x="26" y="7" width="22" height="32" rx="3"/><path d="M52 8v8M48 12h8M14 28v6M11 31h6"/>',
+  pilha: '<rect x="20" y="16" width="26" height="30" rx="3"/><rect x="24" y="12" width="26" height="30" rx="3"/><rect x="28" y="8" width="26" height="30" rx="3"/><path d="M58 4v10m-4-4 4 4 4-4"/>',
+  mesa: '<rect x="6" y="6" width="14" height="19" rx="2"/><rect x="24" y="6" width="14" height="19" rx="2"/><rect x="42" y="6" width="14" height="19" rx="2"/><rect x="15" y="29" width="14" height="16" rx="2"/><rect x="33" y="29" width="14" height="16" rx="2"/><path d="M60 8c5 6 5 22 0 30m-3-3 3 4 4-3" stroke-dasharray="3 3"/>',
+  fichario: '<rect x="12" y="3" width="48" height="42" rx="4"/><rect x="17" y="8" width="11" height="10" rx="1.5"/><rect x="30" y="8" width="11" height="10" rx="1.5"/><rect x="43" y="8" width="11" height="10" rx="1.5"/><rect x="17" y="20" width="11" height="10" rx="1.5"/><rect x="30" y="20" width="11" height="10" rx="1.5"/><rect x="43" y="20" width="11" height="10" rx="1.5"/><rect x="17" y="32" width="11" height="9" rx="1.5"/><rect x="30" y="32" width="11" height="9" rx="1.5"/><rect x="43" y="32" width="11" height="9" rx="1.5"/>',
+};
+const VIDEO_MODES = [
+  { id: '', name: 'Automático', text: 'O cardline olha o vídeo e escolhe o jeito de ler.' },
+  { id: 'pilha', name: 'Pilha', text: 'Vire as cartas uma a uma no mesmo lugar, com a câmera parada.' },
+  { id: 'mesa', name: 'Mesa', text: 'Cartas abertas na mesa e a câmera passeando por cima.' },
+  { id: 'fichario', name: 'Fichário', text: 'Uma página por vez: pare uns segundos e vire a página.' },
+];
+const MODE_INFO = 'Como o vídeo foi gravado. Automático: o cardline escolhe pelo que vê (cartas sempre no mesmo lugar com a câmera parada é pilha). Se ele errar o jeito, escolha o seu. Mudar o modo identifica as cartas de novo quando você reprocessar.';
+function modePickerHtml(value, disabled, name = 'video-mode') {
+  return `<div class="modes" role="radiogroup" aria-label="Como foi gravado">${VIDEO_MODES.map(m => `<label class="modecard">
+    <input type="radio" name="${name}" value="${m.id}" ${m.id === (value || '') ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+    <svg viewBox="0 0 72 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MODE_ART[m.id]}</svg>
+    <b>${m.name}</b><small>${esc(m.text)}</small></label>`).join('')}</div>`;
+}
+// a cartinha marcada vem para a vista (o carrossel rola); `onPick(valor)` recebe a escolha
+function bindModePicker(box, onPick) {
+  box.onchange = ev => {
+    const t = ev.target;
+    if (!t.matches('input[type=radio]')) return;
+    t.closest('.modecard').scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    onPick(t.value);
+  };
+}
+function patchModes(box, html) {  // redesenhar não pode levar o carrossel de volta ao começo
+  const keep = box.querySelector('.modes')?.scrollLeft || 0;
+  if (patch(box, html) && keep) box.querySelector('.modes').scrollLeft = keep;
+}
+let newMode = '';
+async function confirmRescan(r, change, ok) {  // mudar o scan descarta as correções feitas nas cartas: avisa uma vez por pipeline
+  const fixes = (r.cards || []).filter(x => x.manual).length + (r.removed || []).length + (r.dismissed || []).length;
+  if (!fixes || setsWarned.has(r.id)) return true;
+  if (!await ask('Identificar as cartas de novo?', { ok,
+    text: `${change}, o reprocessamento tira as cartas do vídeo de novo, e ${fixes === 1 ? 'a correção feita nas cartas se perde' : `as ${fixes} correções feitas nas cartas se perdem`}.` })) return false;
+  setsWarned.add(r.id);
+  return true;
+}
+function renderRunMode(r, editable) {
+  const box = $('#r-mode');
+  if (r.kind !== 'cadastro' || r.photo) { patch(box, ''); return; }
+  const value = r.options?.video_mode || '';
+  patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
+    ${modePickerHtml(value, !editable, `run-mode-${r.id}`)}${editable ? '<p class="muted small">Mudar o modo identifica as cartas de novo quando você reprocessar.</p>' : ''}</section>`);
+  if (!editable) return;
+  bindModePicker(box, async mode => {
+    const undo = () => { box._html = null; renderRunMode(S.run, true); }  // a escolha não valeu: a cartinha volta para a de antes
+    if (!await confirmRescan(S.run, 'Com outro modo de leitura', 'Mudar o modo')) { undo(); return; }
+    try { await api(`/api/runs/${r.id}`, json({ video_mode: mode }, 'PATCH')); await refresh(); }
+    catch (e) { notice(e.message); undo(); }
+  });
+}
 // ---- os sets em que o scan procurou as cartas: dá para tirar, pôr outro e reprocessar (identifica de novo). Os sets
 // que apareceram de leve e não firmaram ficam para conferir, com "Incluir" ----
 // o estado do editor de sets de uma pipeline de cadastro: o automático, as linhas (cada uma com a chave) e o que fica nas opções
@@ -1405,14 +1463,7 @@ function runSetRows(r) {
 }
 const setsWarned = new Set();  // as pipelines em que já avisei que mudar os sets descarta as correções
 async function saveRunSets(r, auto, sets, more, skip) {
-  const fixes = (r.cards || []).filter(x => x.manual).length + (r.removed || []).length + (r.dismissed || []).length;
-  if (fixes && !setsWarned.has(r.id)) {
-    if (!await ask('Identificar as cartas de novo?', { ok: 'Mudar os sets',
-      text: `Com outros sets, o reprocessamento tira as cartas do vídeo de novo, e ${fixes === 1 ? 'a correção feita nas cartas se perde' : `as ${fixes} correções feitas nas cartas se perdem`}.` })) {
-      renderRunSets(S.run, true); return;
-    }
-    setsWarned.add(r.id);
-  }
+  if (!await confirmRescan(r, 'Com outros sets', 'Mudar os sets')) { renderRunSets(S.run, true); return; }
   try { await api(`/api/runs/${r.id}`, json({ scan_sets: { auto, sets, more, skip } }, 'PATCH')); await refresh(); }
   catch (e) { notice(e.message); renderRunSets(S.run, true); }
 }
@@ -2330,6 +2381,10 @@ $('#new-sets').addEventListener('change', ev => {
   else return;
   renderNewSets();
 });
+function renderNewMode() {
+  patchModes($('#new-mode'), modePickerHtml(newMode, false, 'new-video-mode'));
+}
+bindModePicker($('#new-mode'), mode => { newMode = mode; });
 // as listas em que o cadastro põe as cartas (além da coleção): chips que se ligam e desligam, e uma lista nova, que só
 // nasce com o envio. Uma lista exclusiva fica sozinha ('new' é a lista nova)
 let newLists = [], newListDraft = null, newListOpen = false;
@@ -2376,8 +2431,9 @@ $('#new-lists').addEventListener('click', ev => {
 function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
   $('#new-game').textContent = G().short;
-  newSets = []; newSetsAuto = true; newLists = []; newListDraft = null; newListOpen = false;
+  newSets = []; newSetsAuto = true; newMode = ''; newLists = []; newListDraft = null; newListOpen = false;
   renderNewSets();
+  renderNewMode();
   renderNewLists();
   loadLists().then(renderNewLists);
   $('#new-nosets').hidden = sets.length > 0;
@@ -2663,6 +2719,7 @@ $('#new-form').onsubmit = async ev => {
   }
   const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
   if (hint) params.set(kind === 'cadastro' && newSetsAuto ? 'more_sets' : 'set_hint', hint);  // no cadastro automático, os sets entram a mais
+  if (kind === 'cadastro' && newMode && !photoPicked()) params.set('video_mode', newMode);
   if (kind === 'cadastro') {  // as listas em que as cartas entram, além da coleção
     const ids = newLists.filter(k => k !== 'new');
     if (ids.length) params.set('lists', ids.join(','));

@@ -447,6 +447,7 @@ class RunPatch(BaseModel):
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
     more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
+    video_mode: str | None = None  # no cadastro em vídeo: "pilha", "mesa" ou "fichario" ("" volta ao automático); identifica de novo
     scan_sets: dict | None = None  # o editor de sets: {"auto": bool, "sets": [...], "more": [...], "skip": [...]}; identifica de novo
 
 
@@ -1482,7 +1483,8 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
-        list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
+        list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
+        lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou selados.")
@@ -1584,6 +1586,7 @@ def create_app(settings: Settings) -> FastAPI:
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
                     more_sets=[c.strip() for c in more_sets.split(",") if c.strip()] if more_sets else None,
+                    video_mode=video_mode or None,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -2064,6 +2067,8 @@ def create_app(settings: Settings) -> FastAPI:
                 ed = body.scan_sets
                 pipeline.update_scan_sets(settings, run_id, bool(ed.get("auto", True)), ed.get("sets") or [], ed.get("more") or [],
                                           ed.get("skip") or [])
+            if "video_mode" in sent:
+                pipeline.update_video_mode(settings, run_id, body.video_mode or None)
             if "currency" in sent and body.currency:
                 pipeline.update_overlay_currency(settings, run_id, body.currency.upper())
             if "narration" in sent and body.narration is not None:

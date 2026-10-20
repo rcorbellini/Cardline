@@ -177,6 +177,7 @@ def create_run(
     brand: bool = True,
     detect_foil: bool = False,
     more_sets: list[str] | None = None,
+    video_mode: str | None = None,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -186,7 +187,8 @@ def create_run(
     booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos. `list_progress`: o vídeo da
     abertura mostra a evolução das listas quando sai uma carta nova para elas. `brand`: o logo do cardline no canto do
     vídeo (ligado por padrão; só os planos pagos tiram). `detect_foil`: depois de identificar, o passo "Detectar foil" sugere
-    quais cartas parecem foil (a pessoa confirma em "Para conferir"; nos selados não há cartas)."""
+    quais cartas parecem foil (a pessoa confirma em "Para conferir"; nos selados não há cartas). `video_mode`: como o cadastro
+    em vídeo foi gravado (`scan.VIDEO_MODES`); vazio, o scan decide sozinho."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -227,6 +229,8 @@ def create_run(
         options["mute"] = True  # sem o som original: só os efeitos (e a narração, se ligada)
     if detect_foil:
         options["detect_foil"] = True
+    if video_mode and kind == "cadastro" and not photo:  # a foto não tem como ser gravada: o arquivo já diz o que é
+        options["video_mode"] = _check_video_mode(video_mode)
     if more_sets and kind == "cadastro" and not set_hint:  # sets a mais, além dos que o scan acha sozinho
         options["more_sets"] = list(dict.fromkeys(more_sets))
     if overlay and not brand:
@@ -361,7 +365,7 @@ def _scan(ctx: RunContext) -> str:
         before = None
     result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
                         run["game"], extra_sets=ctx.options.get("more_sets"), skip_sets=ctx.options.get("skip_sets"),
-                        detected=_detected_sets(ctx))
+                        detected=_detected_sets(ctx), mode=ctx.options.get("video_mode"))
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
@@ -800,6 +804,40 @@ def update_more_sets(settings: Settings, run_id: int, codes: list[str]) -> None:
         options["more_sets"] = codes
     else:
         options.pop("more_sets", None)
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    mark_stale(settings, run_id, "scan")
+
+
+def _check_video_mode(mode: str) -> str:
+    from .scan import VIDEO_MODES
+
+    if mode not in VIDEO_MODES:
+        raise ValueError(f"Modo de gravação deve ser pilha, mesa ou fichário (recebi {mode}).")
+    return mode
+
+
+def update_video_mode(settings: Settings, run_id: int, mode: str | None) -> None:
+    """Como o cadastro em vídeo foi gravado (pilha, mesa ou fichário; vazio: o scan decide). Deixa para identificar as cartas
+    de novo, como a troca de sets."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT kind, status, video, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] != "cadastro":
+        raise ValueError("Só o cadastro de coleção tem modo de gravação.")
+    if photos.is_photo(settings.root / run["video"]):
+        raise ValueError("A foto não tem modo de gravação.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar o modo de gravação.")
+    mode = _check_video_mode(mode) if mode else None
+    options = json.loads(run["options"])
+    if options.get("video_mode") == mode:
+        return
+    if mode:
+        options["video_mode"] = mode
+    else:
+        options.pop("video_mode", None)
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
     mark_stale(settings, run_id, "scan")

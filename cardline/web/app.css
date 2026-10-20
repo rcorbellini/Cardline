@@ -562,6 +562,22 @@ video.origvideo { margin-top: 0; max-height: 320px; }
 .runsets .newsets { margin: 0; }
 .runsets .setchip .seticon { margin-right: 2px; }
 .runsets select { width: auto; max-width: 100%; height: 30px; font-size: 13px; }
+/* o modo de gravação do cadastro: cartinhas em carrossel (a borda da próxima à vista mostra que há mais); a marcada fica sem cor */
+.modes { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; padding: 2px 2px 8px; margin: 0 -2px;
+  scrollbar-width: thin; }
+.modecard { position: relative; flex: 1 0 150px; max-width: 220px; scroll-snap-align: start; display: grid; gap: 4px; align-content: start; padding: 10px;
+  border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); cursor: pointer; transition: transform .15s; }
+.modecard:active { transform: scale(.97); }
+@media (max-width: 600px) { .modecard { flex-basis: 132px; } }  /* no celular a terceira aparece pela borda: há mais */
+.modecard input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.modecard svg { width: 100%; height: 64px; color: var(--muted); }
+.modecard b { font-size: 14px; }
+.modecard small { color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+.modecard:has(input:checked) { border-color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.modecard:has(input:checked) svg { color: var(--text); }
+.modecard:has(input:checked)::after { content: "✓"; position: absolute; top: 8px; right: 10px; font-size: 13px; font-weight: 700; }
+.modecard:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.modecard:has(input:disabled) { opacity: .6; cursor: default; }
 .unsure { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .unsure h4 { margin: 0; font-size: 15px; }
 .unsure > p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }

@@ -843,3 +843,16 @@ mesmo em todos os gráficos:
   há outras entradas da mesma carta (mesmo nome e subtítulo), o detalhe ganha, em "Preço de hoje", embaixo de "Na coleção", a linha
   "Outras impressões" (um botão por entrada: "AKH 48 · PT · foil · 2 ×", que abre aquela entrada) e "Ao todo, pelo nome", a soma que
   o deck usa. Sem isso, o detalhe aberto pelo deck dizia "3 de 3" na lista e "1 ×" na coleção.
+
+### Modo de gravação do cadastro: cartinhas em carrossel (20/10/2026)
+- **O pedido do dono:** escolher o algoritmo (como o vídeo foi gravado) na criação e na edição da pipeline, em cartinhas num carrossel;
+  depois, cada uma ganha uma animação de como gravar.
+- **Pesquisa:** as mesmas notas do leque (HIG, *Scroll views*: "displaying partial content at the edge of a view indicates that
+  there's more content in that direction"; não é paginação, porque as cartinhas são mais estreitas que a tela, então sem page control).
+- **Como ficou:** `modePickerHtml`/`bindModePicker`: um `radiogroup` de verdade (cada cartinha é um `label` com `input[type=radio]`
+  invisível por cima, então teclado, leitor de tela e o grupo vêm do navegador). Cartinhas de 132 px no celular (a terceira aparece
+  pela borda) e de 150 a 220 px no computador; `scroll-snap-type: x proximity`. A marcada é uma borda e um fundo mais cheios, com um
+  ✓, sem cor (princípio 2). Escolher rola o carrossel até ela, e redesenhar (`patchModes`) guarda a posição da rolagem.
+- **Onde:** "Como foi gravado" no formulário do cadastro (some com foto) e antes dos sets na página da pipeline (desabilitado
+  enquanto roda ou para quem só vê). Na pipeline, mudar descarta as correções, então avisa uma vez (`confirmRescan`, o mesmo aviso dos
+  sets). Os desenhos são SVG de traço (`MODE_ART`); a animação de cada modo entra no lugar deles.

@@ -341,6 +341,13 @@ problema jurídico.
   viradas em sequência saíam como uma, de 51 quadros); (2) a foil com brilho e a carta virada rápido não casavam no índice leve;
   (3) cartas de sets que o scan não olhava (a detecção olha ~20 candidatos entre ~120 sets) e de um set que nem estava
   sincronizado (The Hobbit Eternal, `hoc`).
+- **Modo de gravação escolhido pela pessoa (20/10/2026):** o scan do cadastro em vídeo decide sozinho entre rastreio pela mesa e pilha
+  (limiares de lugar e de câmera). Isso não vira um passo antes do scan: a decisão usa as cartas já reconhecidas (`pile.detect`) e o
+  deslocamento medido na mesma leitura dos quadros. Em vez disso, `options.video_mode` (`pilha`, `mesa` ou `fichario`; vazio =
+  automático) na criação e na página da pipeline, e o scan obedece. `pilha` ignora o limite da câmera e o "quase todas no mesmo
+  lugar"; `mesa` não liga a pilha; `fichario` volta ao segmentador de página de antes do rastreio (ainda não comparado com um vídeo de
+  fichário de verdade: o Automático continua como estava). Foto não tem modo (o tipo do arquivo já diz). Cada cartinha vai ganhar uma
+  animação de como gravar.
 - **O modo pilha** (`pile_mode`, `cardline/pile.py`): detecta a pilha quando quase todas as cartas achadas ficam no mesmo lugar do
   quadro; reconfere os quadros sem carta com o índice COMPLETO de cada set (recorte endireitado, em até 4 processos); e, com
   `pile_more_sets`, procura nos outros sets indexados e acrescenta ao scan os que casam com folga (≥ 25 pontos). Vídeo que não é

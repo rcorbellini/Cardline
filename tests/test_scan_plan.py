@@ -272,3 +272,31 @@ def test_the_sets_step_finds_the_sets_first_and_the_scan_reuses_them_while_they_
     with TestClient(create_app(settings)) as client:
         detail = client.get(f"/api/runs/{run_id}").json()
         assert detail["sets"] == ["pkm-sv02"] and detail["weak_sets"] == [{"code": "pkm-sv03", "frames": 2}]
+
+
+def test_the_recording_mode_of_a_video_cadastro_is_chosen_on_create_and_changed_later(settings):
+    video = settings.root / "colecao.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=1",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    with TestClient(create_app(settings)) as client:
+        post = lambda extra, body=b"": client.post("/api/runs", params={"filename": "colecao.mp4", "kind": "cadastro", "game": "pokemon",  # noqa: E731
+                                                                      **extra}, content=video.read_bytes() + body)
+        run = post({"video_mode": "pilha"}).json()["id"]
+        assert client.get(f"/api/runs/{run}").json()["options"]["video_mode"] == "pilha"
+        assert post({"video_mode": "voando"}, b"1").status_code == 400
+        con = db.connect(settings.db_path)
+        with con:
+            con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run,))
+            con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run,))
+        assert client.patch(f"/api/runs/{run}", json={"video_mode": "voando"}).status_code == 400
+        assert client.patch(f"/api/runs/{run}", json={"video_mode": "mesa"}).status_code == 200
+        o = client.get(f"/api/runs/{run}").json()
+        assert o["options"]["video_mode"] == "mesa" and o["status"] == "stale" and o["resume_from"] == "scan"
+        with con:
+            con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run,))
+            con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run,))
+        assert client.patch(f"/api/runs/{run}", json={"video_mode": ""}).status_code == 200  # volta ao automático
+        assert "video_mode" not in client.get(f"/api/runs/{run}").json()["options"]
+        opening = client.post("/api/runs", params={"filename": "a.mp4", "kind": "abertura", "game": "pokemon", "partners": True},
+                              content=video.read_bytes() + b"2").json()["id"]
+        assert client.patch(f"/api/runs/{opening}", json={"video_mode": "pilha"}).status_code == 400  # só o cadastro

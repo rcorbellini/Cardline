@@ -39,6 +39,7 @@ GRID_SHORT_SIDE = 1620  # cadastro: as cartas são menores no frame (4 ou 9 por 
 GRID_FEATURES = 12000
 GRID_MIN_INLIERS = 8  # cadastro: um match fraco conta se a carta firmar (MIN_INLIERS) em algum frame da sequência
 GRID_CARDS = 9  # cadastro: até quantas cartas por frame (uma página de fichário de 9 bolsos)
+VIDEO_MODES = ("pilha", "mesa", "fichario")  # como o cadastro em vídeo foi gravado (sem escolha: o scan decide)
 GRID_MIN_RUN = 5  # cadastro: frames para a carta valer (a página parada); de passagem, ao virar a página, não conta
 GRID_GAP_S = 3.0  # cadastro: a carta que some por mais que isso e volta é outra cópia (a página virou)
 RECHECK_BELOW = 60  # a carta que firmou com menos pontos que isso é conferida de novo com o índice completo do set
@@ -616,12 +617,15 @@ def _track_events(con, records: list[dict], fps: float, ref, weak_events: list) 
 
 
 def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
-                 ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress) -> tuple[list[dict], list[str], object, dict]:
+                 ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress,
+                 force: bool = False) -> tuple[list[dict], list[str], object, dict]:
     """Se o vídeo é uma pilha de cartas viradas no mesmo lugar (`pile.detect`), troca a segmentação de página pela de pilha: uma
     cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets e, com
     `pile_more_sets`, também com os sets que o scan não estava olhando (os que acharem carta entram nos sets do scan). Devolve
-    os eventos, os sets, o índice de nomes e o mapa carta → entrada (os mesmos, se o vídeo não é uma pilha)."""
-    quad = pile.detect(events) if track.travel(records) < pile.MAX_PAN else None  # câmera passeando: cartas espalhadas na mesa
+    os eventos, os sets, o índice de nomes e o mapa carta → entrada (os mesmos, se o vídeo não é uma pilha). Com `force` (a
+    pessoa escolheu "pilha"), o lugar da pilha vale mesmo que a câmera tenha andado ou que as cartas não fiquem juntas."""
+    # câmera passeando: cartas espalhadas na mesa
+    quad = pile.detect(events, force=True) if force else pile.detect(events) if track.travel(records) < pile.MAX_PAN else None
     if quad is None:
         return events, set_codes, ref, base
     names: dict[int, tuple[str, str]] = {}
@@ -697,13 +701,16 @@ def find_sets(settings: Settings, video: Path, progress: Progress, kind: str = "
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
     kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
-    detected: dict | None = None,
+    detected: dict | None = None, mode: str | None = None,
 ) -> dict:
     """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`.
 
     Numa abertura as cartas são agrupadas em boosters e a foil é deduzida pela estrutura do booster (Lorcana);
     num cadastro não há booster: só as raridades que existem apenas em foil já entram como foil. Quando o set tem as
     imagens em inglês e em português, a carta é uma só e o idioma da cópia é o da imagem que casou melhor.
+
+    `mode` é como o cadastro em vídeo foi gravado, escolhido pela pessoa (`VIDEO_MODES`); sem ele (automático) o scan decide:
+    rastreio pela mesa e, se as cartas ficaram no mesmo lugar com a câmera parada, o modo pilha.
     """
     still, info = _load_media(video, kind)
     (run_dir / "crops").mkdir(parents=True, exist_ok=True)
@@ -738,6 +745,7 @@ def scan_video(
     # e um fork nesse estado deixa os workers travados num mutex herdado
     spawn = multiprocessing.get_context("spawn")
     grid = kind == "cadastro"
+    tracking = grid and mode != "fichario" and (settings.track_cards or mode == "mesa")  # o rastreio pela mesa (`track.py`)
     if still is not None:  # um quadro só: no próprio processo, sem o pool
         progress(0.8, "Lendo as cartas da foto")
         _init_worker(str(settings.root), set_codes, per_card, grid=True, cards=PHOTO_CARDS)
@@ -754,7 +762,7 @@ def scan_video(
             matcher = Matcher(load_index(settings, set_codes, per_card, full=full), nfeatures=GRID_FEATURES if grid else FRAME_FEATURES)
             frames = read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)
             records = shared_records(
-                track.with_pans(frames, pans) if settings.track_cards and grid else frames, matcher, grid, settings.workers,
+                track.with_pans(frames, pans) if tracking else frames, matcher, grid, settings.workers,
                 lambda n: progress(0.1 + 0.9 * n / expected, f"Analisando frames ({n}/{expected})"))
         finally:
             cv2.setNumThreads(threads)
@@ -762,7 +770,7 @@ def scan_video(
     else:
         with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid, GRID_CARDS, full)) as ex:
             frames = read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)
-            for job in enumerate(track.with_pans(frames, pans) if settings.track_cards and grid else frames):
+            for job in enumerate(track.with_pans(frames, pans) if tracking else frames):
                 pending.append(ex.submit(_analyze, job))
                 while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória
                     records.append(pending.popleft().result())
@@ -781,9 +789,9 @@ def scan_video(
     else:
         events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
                   if grid else _segment(records, fps, key))
-    if settings.pile_mode and grid and still is None:
+    if grid and still is None and (mode == "pilha" or (mode is None and settings.pile_mode)):
         events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
-                                                    progress)
+                                                    progress, force=mode == "pilha")
     cards = []
     for n, ev in enumerate(events):
         frames = ev["frames"]

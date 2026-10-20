@@ -54,12 +54,15 @@ def iou(a, b) -> float:
     return inter / ((ax1 - ax0) * (ay1 - ay0) + (bx1 - bx0) * (by1 - by0) - inter)
 
 
-def detect(events: list[dict]) -> list | None:
-    """O lugar da pilha (quadrilátero normalizado), se as cartas achadas ficaram quase todas nele; senão None."""
+def detect(events: list[dict], force: bool = False) -> list | None:
+    """O lugar da pilha (quadrilátero normalizado), se as cartas achadas ficaram quase todas nele; senão None. Com `force`
+    (a pessoa disse que é uma pilha), vale o lugar mediano de qualquer quantidade de cartas."""
     quads = [ev["frames"][len(ev["frames"]) // 2]["matches"][0]["quad"] for ev in events]
-    if len(quads) < MIN_CARDS:
+    if not quads or (len(quads) < MIN_CARDS and not force):
         return None
     median = np.median(np.float32(quads), axis=0).tolist()
+    if force:
+        return median
     share = sum(iou(q, median) >= SAME_PLACE for q in quads) / len(quads)
     return median if share >= SHARE else None
 

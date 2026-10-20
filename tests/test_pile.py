@@ -144,3 +144,25 @@ def test_fewer_search_processes_when_the_memory_is_short(monkeypatch):
     monkeypatch.setattr(pile, "mem_available", lambda: 1 * 10**9)  # quase sem memória: um só
     pile._search_sets(settings, codes, [np.zeros((4, 4), np.uint8)], 100, 6, lambda f, m: None, "x")
     assert seen["n"] == 1
+
+
+def test_a_forced_pile_takes_the_median_place_of_any_number_of_cards():
+    spread = [[[0.1 * k, 0.1], [0.1 * k + 0.08, 0.1], [0.1 * k + 0.08, 0.3], [0.1 * k, 0.3]] for k in range(3)]
+    assert pile.detect([event(n, q) for n, q in enumerate(spread)]) is None
+    assert pile.detect([event(n, q) for n, q in enumerate(spread)], force=True) is not None
+    assert pile.detect([], force=True) is None  # sem nenhuma carta não há lugar
+
+
+def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic_one_does_not(monkeypatch):
+    from types import SimpleNamespace
+
+    from cardline import scan
+
+    moving = [{"i": i, "pan": (0.5, 0.0)} for i in range(6)]  # a câmera andou 3 larguras: a mesa, não uma pilha
+    events = [event(n) for n in range(10)]
+    monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
+    monkeypatch.setattr(pile, "segment", lambda *a, **k: ["pilha"])
+    settings = SimpleNamespace(pile_more_sets=False, workers=1)
+    args = (settings, None, None, moving, events, [], SimpleNamespace(groups=[0] * 10), {}, [], "magic", 10.0, lambda *a: None)
+    assert scan._pile_events(*args)[0] is events
+    assert scan._pile_events(*args, force=True)[0] == ["pilha"]
