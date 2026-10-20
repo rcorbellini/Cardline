@@ -1543,6 +1543,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* o editor de sets do cadastro: o Automático e uma linha com chave por set (como as listas), com o autocomplete em cima */
 .setsedit { flex: 1 1 100%; min-width: 0; width: 100%; }
 .setsedit .setadd { margin-bottom: 8px; }
+.setsedit > .fieldbtn { width: 100%; margin-bottom: 8px; }
 .setsedit .setadd input { width: 100%; }
 .setsedit dt { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; color: var(--text); }
 .setsedit dt small { color: var(--muted); font-size: 12px; font-weight: 400; }

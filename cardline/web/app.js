@@ -1373,14 +1373,51 @@ function unsureText(r, u) {
 // um com a sua chave. Os sets achados no vídeo entram ligados; um autocomplete acima da lista põe outro set, já ligado. Desligar
 // um set achado o tira do scan; desligar um que você pôs o tira da lista. Os sets que apareceram de leve no vídeo ficam
 // desligados, para ligar ----
+const setRowHtml = (x, disabled) => kv(`<span class="setname">${setIcon(x.code, 'seticon small')} ${esc(setTitle(x.code))}</span><small>${esc(x.sub)}</small>`,
+  `<input type="checkbox" role="switch" class="switch" data-set-toggle="${esc(x.code)}" ${x.on ? 'checked' : ''} ${disabled ? 'disabled' : ''}
+    aria-label="Procurar cartas de ${esc(setTitle(x.code))}">`);
+const setsAutoRow = (auto, disabled) => kv('<span class="setname">Automático</span><small>o scan acha os sets pelo vídeo</small>',
+  `<input type="checkbox" role="switch" class="switch" data-sets-auto ${auto ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Achar os sets automaticamente">`);
+// quem edita vê o campo dos sets (o mesmo do filtro de listas, `.fieldbtn`, que diz o que está ligado) e o Automático embaixo; a lista
+// de sets e o autocomplete ficam no diálogo (`chooseSets`). Quem só vê, o Automático e os sets como linhas
 function setsEditorHtml({ auto, rows, disabled }) {
-  const row = x => kv(`<span class="setname">${setIcon(x.code, 'seticon small')} ${esc(setTitle(x.code))}</span><small>${esc(x.sub)}</small>`,
-    `<input type="checkbox" role="switch" class="switch" data-set-toggle="${esc(x.code)}" ${x.on ? 'checked' : ''} ${disabled ? 'disabled' : ''}
-      aria-label="Procurar cartas de ${esc(setTitle(x.code))}">`);
-  return `<div class="setsedit"><div class="setadd" data-set-add></div>
-    ${cardListsDl([kv('<span class="setname">Automático</span><small>o scan acha os sets pelo vídeo</small>',
-      `<input type="checkbox" role="switch" class="switch" data-sets-auto ${auto ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Achar os sets automaticamente">`),
-      ...rows.map(row)])}</div>`;
+  if (disabled) return `<div class="setsedit">${cardListsDl([setsAutoRow(auto, true), ...rows.map(x => setRowHtml(x, true))])}</div>`;
+  const f = fieldInner(rows.filter(x => x.on).map(x => setTitle(x.code)), 'Nenhum set', 'sets');
+  return `<div class="setsedit">${listsFieldBtn('data-sets-open', f, 'Sets das cartas')}${cardListsDl([setsAutoRow(auto, false)])}</div>`;
+}
+// o diálogo dos sets: o autocomplete no alto (o set escolhido entra já ligado) e a lista de sets, cada um com a chave. O ✕ cancela e o
+// botão principal confirma; devolve os códigos ligados, ou null. `rows` são {code, on, sub}; `auto` diz se o Automático está ligado
+// (desligado, o scan procura só nos sets ligados, então precisa de pelo menos um)
+function chooseSets({ game, rows, auto, ok = 'Escolher' }) {
+  return new Promise(resolve => {
+    let list = rows.map(x => ({ ...x })), done = false;
+    $('#dlgbody').innerHTML = `<form class="editcard" id="sets-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Sets das cartas</h2>
+      <div class="setsedit"><div class="setadd" data-set-add></div><div id="sets-rows"></div></div>
+      <p class="kvnote">${auto ? 'Os sets achados no vídeo aparecem ligados; desligue o que não é da coleção. Um set que você busca entra ligado.'
+        : 'O scan procura só nos sets ligados. Um set que você busca entra ligado.'}</p>
+      <p class="error" id="sets-error" hidden></p>
+      <div class="actions"><button class="btn" type="submit">${esc(ok)}</button></div>
+    </form>`;
+    const form = $('#sets-form');
+    const draw = () => patch($('#sets-rows'), list.length ? cardListsDl(list.map(x => setRowHtml(x, false))) : '<p class="kvnote">Nenhum set ainda: busque um acima.</p>');
+    form.onchange = ev => {
+      const t = ev.target.closest('[data-set-toggle]');
+      if (t) { list.find(x => x.code === t.dataset.setToggle).on = t.checked; $('#sets-error').hidden = true; }
+    };
+    form.onsubmit = ev => {
+      ev.preventDefault();
+      if (!auto && !list.some(x => x.on)) { $('#sets-error').textContent = 'Ligue pelo menos um set, ou deixe o Automático ligado.'; $('#sets-error').hidden = false; return; }
+      done = true;
+      $('#dlg').close();
+    };
+    draw();
+    setPicker(form.querySelector('[data-set-add]'), game, () => list.map(x => x.code), code => { list.unshift({ code, on: true, sub: 'incluído por você' }); draw(); });
+    $('#dlg').className = 'dlg narrow';
+    $('#dlg').addEventListener('close', () => resolve(done ? list.filter(x => x.on).map(x => x.code) : null), { once: true });
+    if (!$('#dlg').open) $('#dlg').showModal();
+  });
 }
 // o autocomplete de sets (como a busca de pessoas): digite o nome ou o código e escolha; `taken()` são os que já estão na lista
 function setPicker(box, game, taken, onPick) {
@@ -1488,38 +1525,28 @@ async function saveRunSets(r, auto, sets, more, skip) {
   try { await api(`/api/runs/${r.id}`, json({ scan_sets: { auto, sets, more, skip } }, 'PATCH')); await refresh(); }
   catch (e) { notice(e.message); renderRunSets(S.run, true); }
 }
-function toggleRunSet(r, code, on) {
-  const m = runSetRows(r);
-  if (m.auto) {  // desligar um achado o tira do scan; desligar um que você pôs o tira da lista
-    let more = [...m.more], skip = [...m.skip];
-    if (on) { if (skip.includes(code)) skip = skip.filter(c => c !== code); else if (!more.includes(code)) more.push(code); }
-    else if (more.includes(code)) more = more.filter(c => c !== code);
-    else if (!skip.includes(code)) skip.push(code);
-    return saveRunSets(r, true, [], more, skip);
-  }
-  const sets = on ? [...m.hint, code] : m.hint.filter(c => c !== code);
-  if (!sets.length) { notice('Escolha pelo menos um set, ou ligue o Automático.'); renderRunSets(r, true); return; }
-  return saveRunSets(r, false, sets, [], []);
+function saveRunSetsFrom(r, auto, codes) {  // os sets ligados viram a lista (sem o Automático) ou o que entra a mais e o que sai
+  const found = r.sets || [];
+  return auto ? saveRunSets(r, true, [], codes.filter(c => !found.includes(c)), found.filter(c => !codes.includes(c))) : saveRunSets(r, false, codes, [], []);
 }
 function toggleRunSetsAuto(r, on) {
-  const m = runSetRows(r), onCodes = m.rows.filter(x => x.on).map(x => x.code), found = r.sets || [];
-  if (!on) {  // desligar: a lista de agora vira a lista escolhida
-    if (!onCodes.length) { notice('Ligue pelo menos um set antes de desligar o Automático.'); renderRunSets(r, true); return; }
-    return saveRunSets(r, false, onCodes, [], []);
-  }
-  return saveRunSets(r, true, [], onCodes.filter(c => !found.includes(c)), found.filter(c => !onCodes.includes(c)));
+  const m = runSetRows(r), onCodes = m.rows.filter(x => x.on).map(x => x.code);
+  if (!on && !onCodes.length) { notice('Ligue pelo menos um set antes de desligar o Automático.'); renderRunSets(r, true); return; }  // desligar: a lista de agora vira a escolhida
+  return saveRunSetsFrom(r, on, onCodes);
 }
 function renderRunSetsEditor(r, editable) {
   const box = $('#r-sets'), m = runSetRows(r);
-  patch(box, `<section class="runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. Os sets achados aparecem ligados e dá para desligar; o campo acima da lista põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
+  patch(box, `<section class="runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. O campo abre a lista: os sets achados aparecem ligados e dá para desligar, e a busca põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
     ${setsEditorHtml({ auto: m.auto, rows: m.rows, disabled: !editable })}</section>`);
   if (!editable) return;
-  if (!box.querySelector('[data-set-add] input')) setPicker(box.querySelector('[data-set-add]'), r.game, () => runSetRows(S.run).rows.map(x => x.code), code => toggleRunSet(S.run, code, true));
-  box.onchange = ev => {
-    const t = ev.target;
-    if (t.matches('[data-sets-auto]')) toggleRunSetsAuto(S.run, t.checked);
-    else if (t.matches('[data-set-toggle]')) toggleRunSet(S.run, t.dataset.setToggle, t.checked);
+  box.onclick = async ev => {
+    if (!ev.target.closest('[data-sets-open]')) return;
+    const run = S.run, now = runSetRows(run);
+    const codes = await chooseSets({ game: run.game, rows: now.rows, auto: now.auto, ok: 'Salvar' });
+    const before = now.rows.filter(x => x.on).map(x => x.code);
+    if (codes && [...codes].sort().join() !== [...before].sort().join()) saveRunSetsFrom(run, now.auto, codes);
   };
+  box.onchange = ev => { if (ev.target.matches('[data-sets-auto]')) toggleRunSetsAuto(S.run, ev.target.checked); };
 }
 function renderRunSets(r, editable) {
   if (r.kind === 'cadastro') { renderRunSetsEditor(r, editable); return; }
@@ -2391,15 +2418,18 @@ function renderNewSets() {
   }
   const box = $('#new-sets');
   patch(box, !cadastro ? '' : setsEditorHtml({ auto: newSetsAuto, rows: newSets.map(code => ({ code, on: true, sub: newSetsAuto ? 'incluído por você' : 'escolhido por você' })) }));
-  if (cadastro && !box.querySelector('[data-set-add] input')) setPicker(box.querySelector('[data-set-add]'), S.game, () => newSets, code => { if (!newSets.includes(code)) newSets.push(code); renderNewSets(); });
 }
 $('#new-sets').addEventListener('change', ev => {
   const t = ev.target;
-  if (t.matches('[data-sets-auto]')) {
-    if (!t.checked && !newSets.length) { t.checked = true; notice('Adicione pelo menos um set antes de desligar o Automático.'); return; }
-    newSetsAuto = t.checked;
-  } else if (t.matches('[data-set-toggle]') && !t.checked) newSets = newSets.filter(c => c !== t.dataset.setToggle);
-  else return;
+  if (!t.matches('[data-sets-auto]')) return;
+  if (!t.checked && !newSets.length) { t.checked = true; notice('Adicione pelo menos um set antes de desligar o Automático.'); return; }
+  newSetsAuto = t.checked;
+  renderNewSets();
+});
+$('#new-sets').addEventListener('click', async ev => {
+  if (!ev.target.closest('[data-sets-open]')) return;
+  const codes = await chooseSets({ game: S.game, auto: newSetsAuto, rows: newSets.map(code => ({ code, on: true, sub: newSetsAuto ? 'incluído por você' : 'escolhido por você' })) });
+  if (codes) newSets = codes;
   renderNewSets();
 });
 function renderNewMode() {
@@ -2479,10 +2509,10 @@ function chosenListsHtml(lists, keys, draft, link = false) {
 }
 // o campo que abre o diálogo, com cara de seletor e dizendo o que está escolhido: "Todas as listas" ou "Nenhuma lista", o nome da
 // lista ou "2 listas". É o mesmo do filtro da coleção (`.fieldbtn`); devolve o miolo (`html`) e os nomes
-function listsField(keys, lists, draft, none) {
-  const names = keys.map(k => k === 'new' ? draft?.name : lists.find(l => l.id === k)?.name).filter(Boolean);
-  return { names, html: `<span>${esc(names.length === 0 ? none : names.length === 1 ? names[0] : `${names.length} listas`)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>` };
+function fieldInner(names, none, unit) {
+  return { names, html: `<span>${esc(names.length === 0 ? none : names.length === 1 ? names[0] : `${names.length} ${unit}`)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>` };
 }
+const listsField = (keys, lists, draft, none) => fieldInner(keys.map(k => k === 'new' ? draft?.name : lists.find(l => l.id === k)?.name).filter(Boolean), none, 'listas');
 const listsFieldBtn = (attr, f, label) => `<button type="button" class="fieldbtn" ${attr} aria-haspopup="dialog" aria-label="${esc(f.names.length ? `${label}: ${f.names.join(', ')}` : label)}">${f.html}</button>`;
 let newLists = [], newListDraft = null;
 const NEW_LISTS_NOTE = 'As cartas entram nas listas marcadas, além da coleção. Uma lista exclusiva fica sozinha; várias, só as compartilhadas.';

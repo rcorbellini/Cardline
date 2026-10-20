@@ -455,7 +455,7 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   busca, e o principal "Incluir na pipeline" só habilita com uma carta escolhida. Com uma sugestão só, numa foto,
   ela já vem escolhida ("select the first option by default"). A sugestão escolhida tem o contorno na cor do texto,
   sem cor de destaque. O descartado vai para "Descartados", com Restaurar.
-- **Sets das cartas** (`.runsets`, na pipeline): os mesmos chips do formulário de nova pipeline (`.setchip`, com ✕) e
+- **Sets das cartas** (`.runsets`, na pipeline de abertura e de selados; o cadastro usa o campo e o diálogo de "Editor de sets"): os mesmos chips do formulário de nova pipeline (`.setchip`, com ✕) e
   o "+ Adicionar set" num select; os sets que apareceram de leve ficam embaixo, como "Para conferir", com
   **Incluir**. Mudar pede confirmação (`ask`) só quando há correções nas cartas que se perderiam.
 - **Qual é este selado?** (selado da foto que não é booster): o recorte ao lado da foto oficial do escolhido, para
@@ -821,6 +821,16 @@ mesmo em todos os gráficos:
   mais (`more_sets`); desligar um que você pôs o tira da lista. Desligar o Automático fixa a lista com os sets ligados
   (`set_hint`), e ligá-lo de novo volta a achar sozinho. Uma só chamada (`PATCH scan_sets`) muda tudo e deixa a pipeline para
   reprocessar (o aviso de que as correções se perdem sai uma vez por pipeline).
+
+### Editor de sets: o campo e o diálogo (20/10/2026)
+- **O pedido do dono:** os sets seguem o conceito das listas da pipeline: um campo com cara de seletor (`.fieldbtn`) que diz o que está
+  ligado ("Nenhum set", o nome do set ou "3 sets") e abre um diálogo. O **Automático fica fora**, como estava: a linha com a chave
+  logo abaixo do campo. O **autocomplete e a lista de sets vão para dentro** do diálogo.
+- **Como ficou:** `setsEditorHtml` (o campo + a linha do Automático; só para ver, as linhas de antes) e `chooseSets` (o diálogo:
+  `setPicker` no alto, a lista com uma chave por set, "achado no vídeo", "incluído por você" etc.). O set buscado entra no alto da
+  lista, já ligado. O ✕ cancela e o botão principal confirma ("Escolher" no formulário, "Salvar" na pipeline), então a pipeline
+  recebe uma escolha só (`saveRunSetsFrom`) e o aviso de reprocessar sai uma vez. Sem o Automático, o diálogo exige um set ligado.
+- **Sem pesquisa da Apple:** reaproveita o campo e o molde do diálogo "Escolher listas".
 
 ### Leque das cópias: a foto de cada cópia e o carrossel no detalhe da carta (19/10/2026)
 - **O pedido do dono:** (1) na linha de cada cópia, no detalhe da carta e na negociação, a foto da própria cópia (o recorte do
