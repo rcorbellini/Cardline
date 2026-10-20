@@ -18,6 +18,17 @@ _API_INTERVAL = 0.1  # a documentação pede 50–100 ms entre chamadas
 _last_api_call = 0.0
 
 
+RETRY_AFTER_MAX = 60.0  # a espera mais longa que um "muitas requisições" (429) pede e o cardline aceita
+
+
+def _retry_after(e: urllib.error.HTTPError) -> float:
+    """Quanto esperar depois de um 429: o que a fonte pede no Retry-After (o Scryfall manda), ou 10 s."""
+    try:
+        return min(RETRY_AFTER_MAX, max(1.0, float(e.headers.get("Retry-After") or 10)))
+    except (TypeError, ValueError):
+        return 10.0
+
+
 def _fetch(url: str, *, timeout: float = 30, retries: int = 3, headers: dict | None = None) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     for attempt in range(retries):
@@ -27,7 +38,7 @@ def _fetch(url: str, *, timeout: float = 30, retries: int = 3, headers: dict | N
         except urllib.error.HTTPError as e:
             if e.code < 500 and e.code != 429 or attempt == retries - 1:  # 404 e afins não melhoram tentando de novo
                 raise
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(_retry_after(e) if e.code == 429 else 1.5 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError):
             if attempt == retries - 1:
                 raise

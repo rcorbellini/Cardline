@@ -23,7 +23,8 @@ from .games import TOKEN  # no Scryfall as fichas são "common"
 
 API = "https://api.scryfall.com"
 HEADERS = {"Accept": "application/json"}  # o Scryfall pede User-Agent e Accept em toda chamada
-_INTERVAL = 0.1  # a documentação pede 50–100 ms entre chamadas
+_INTERVAL = 0.1  # a documentação pede 50–100 ms entre chamadas...
+_SEARCH_INTERVAL = 0.5  # ...e no máximo 2 por segundo na busca de cartas (com as fichas, 3 buscas seguidas por set davam 429)
 _last = 0.0
 PREFIX = "mtg-"
 # tipos de set que saem em booster (os outros: commander, promos, tokens, digitais...)
@@ -35,7 +36,7 @@ _sets_cache: tuple[float, list[dict]] | None = None
 
 def _api(url: str) -> dict:
     global _last
-    wait = _INTERVAL - (time.monotonic() - _last)
+    wait = (_SEARCH_INTERVAL if "/cards/search" in url else _INTERVAL) - (time.monotonic() - _last)
     if wait > 0:
         time.sleep(wait)
     _last = time.monotonic()

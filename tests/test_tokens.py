@@ -115,3 +115,28 @@ class _Inline:
 
     def map(self, fn, items, chunksize=1):
         return map(fn, items)
+
+
+def test_too_many_requests_waits_what_the_source_asks_and_tries_again(monkeypatch):
+    """Com as fichas, cada set faz 3 buscas seguidas no Scryfall, e a sincronização dos sets já baixados levou um 429
+    no 9º set. A espera curta de antes não bastava: agora vale o Retry-After que a fonte manda."""
+    import email.message
+    import io
+    import urllib.error
+
+    from cardline import lorcast
+
+    calls, waits = [], []
+
+    def urlopen(req, timeout):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            headers = email.message.Message()
+            headers["Retry-After"] = "7"
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", headers, None)
+        return io.BytesIO(b'{"ok": true}')
+
+    monkeypatch.setattr(lorcast.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(lorcast.time, "sleep", waits.append)
+    assert lorcast.fetch("https://api.scryfall.com/cards/search?q=e%3Abfz") == b'{"ok": true}'
+    assert len(calls) == 2 and waits == [7.0]
