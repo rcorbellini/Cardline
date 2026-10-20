@@ -1007,12 +1007,12 @@ function listHere(e) {
 // e fica com outro exemplar, se houver
 function copyLists(x) {
   const ls = S.lists?.lists || [];
-  const info = infoBtn('Ligada, a lista fica com este exemplar (a carta entra nela, se faltar). Desligada, a lista não usa este exemplar: continua pedindo a carta e pega outro, se você tiver. Numa lista exclusiva o exemplar fica só nela, então ligar uma tira da outra. A quantidade de cada carta muda na página da lista.');
+  const info = infoBtn('Ligada, a lista fica com este exemplar (a carta entra nela, se faltar). Desligada, a lista não usa este exemplar: continua pedindo a carta e pega outro, se você tiver. Numa lista exclusiva (a chave roxa) o exemplar fica só nela, então ligar uma desliga as outras. A quantidade de cada carta muda na página da lista.');
   if (!ls.length) return kvHead('Listas') + '<p class="kvnote">Crie uma lista (uma coleção para completar ou um deck) para pôr este exemplar nela. <a class="linkbtn" href="#/colecao/listas?jogo=' + S.game + '" data-close>+ Nova lista</a></p>';
   return kvHead(`Listas${info}`, '<span class="muted small" id="lists-state" aria-live="polite"></span>') + cardListsDl(ls.map(l => {
     const on = (x.placed || []).includes(l.id), side = (x.side || []).includes(l.id);
-    return kv(`<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${side ? ' <span class="muted">· side</span>' : ''}`,
-      `<input type="checkbox" role="switch" class="switch" data-copy-list="${l.id}" ${on ? 'checked' : ''} aria-label="Este exemplar fica em ${esc(l.name)}">`);
+    return kv(`<a href="#/colecao/listas/${l.id}?jogo=${S.game}" data-close>${esc(l.name)}</a>${l.exclusive ? ' <span class="excltag">exclusiva</span>' : ''}${side ? ' <span class="muted">· side</span>' : ''}`,
+      `<input type="checkbox" role="switch" class="switch${l.exclusive ? ' excl' : ''}" data-copy-list="${l.id}" data-excl="${l.exclusive ? 1 : 0}" ${on ? 'checked' : ''} aria-label="Este exemplar fica em ${esc(l.name)}${l.exclusive ? ' (exclusiva: sai das outras)' : ''}">`);
   }));
 }
 function openCard(e, copyId = null) {
@@ -1074,6 +1074,12 @@ function openCard(e, copyId = null) {
     listsWait.copy = openCopy.id;
     listsWait.changes.delete(+sw.dataset.copyList);  // a ordem é a do último toque (a exclusiva tira das outras)
     listsWait.changes.set(+sw.dataset.copyList, sw.checked);
+    if (sw.checked) {  // a tela já mostra a regra da exclusiva: ligar uma exclusiva desliga as outras; ligar outra desliga a exclusiva
+      const excl = sw.dataset.excl === '1';
+      $('#dlgbody').querySelectorAll('[data-copy-list]').forEach(o => {
+        if (o !== sw && o.checked && (excl || o.dataset.excl === '1')) o.checked = false;  // o servidor faz o mesmo ao salvar
+      });
+    }
     listState('…');
     clearTimeout(listsWait.timer);
     listsWait.timer = setTimeout(flushLists, 700);

@@ -361,7 +361,8 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **As listas são do exemplar:** a referência não mostra listas. Em cada exemplar, o grupo **Listas** tem uma chave por lista
    sua: ligada, a lista fica com este exemplar (a carta entra nela, se faltar; no deck cheio, mais uma cópia; na coleção a
    completar, ele toma o lugar do outro). Desligada, a lista não usa este exemplar: continua pedindo a carta e pega outro,
-   se houver. Numa lista exclusiva o exemplar fica só nela: ligar uma tira da outra, e vale o último toque. As chaves mudam
+   se houver. Numa lista exclusiva (a chave roxa, com "exclusiva" ao lado do nome) o exemplar fica só nela: ligar uma desliga as outras
+   na hora, e vale o último toque. As chaves mudam
    na hora e vão juntas para o servidor um pouco depois do último toque ("Salvando…", "Salvo"). A quantidade de cada carta numa lista muda na página da lista.
    **Interesse por exemplar:** no perfil de outra pessoa, o interesse vai sempre para um exemplar escolhido. O botão do card
    põe direto quando só há um exemplar livre; com mais de um, ele vira **Escolher exemplar** e abre o detalhe no primeiro
