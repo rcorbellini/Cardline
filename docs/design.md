@@ -913,6 +913,14 @@ mesmo em todos os gráficos:
 - **Clipe do vídeo sob demanda (etapa 4):** quando o exemplar veio de um vídeo que ainda está no cardline e não tem o clipe
   do scan, "Fotos e clipes" ganha a nota "O vídeo da pipeline #N ainda está aqui: Tirar o clipe da carta do vídeo" (`linkbtn`,
   ação terciária junto do que ela muda); durante o recorte, o texto vira "Recortando o clipe…".
+- **Escolher o exemplar (etapa 5):** "Fica em" é a primeira linha de "Listas e troca", um `select` ("Automático" e as listas
+  que têm a carta) com o "i" explicando a escolha; só aparece quando alguma lista tem a carta. No perfil de outra pessoa, o
+  exemplar tem o principal "Tenho interesse neste" (a única cor da tela), com a frase do que acontece embaixo; reservado,
+  só a frase. Na negociação, a miniatura de cada cópia é a capa dela, com o número de fotos e clipes no selo; tocar abre a
+  grade (`shotsDialog`) ou, com uma só, a mídia ampliada.
+  **Armadilha:** o detalhe aberto pelo endereço chega antes das listas, e o "Fica em" sumia; o `loadLists` redesenha o painel
+  aberto (`redrawPane`). E um `<dialog>` novo precisa de `dialog.dlg.classe` para o `padding`: o `dialog.dlg` (padding 0) ganha
+  de uma classe só.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).

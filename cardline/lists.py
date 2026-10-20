@@ -566,14 +566,15 @@ def bulk(con: sqlite3.Connection, user_id: int, list_id: int, action: str, flt: 
 def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None = None, exclude_run: int | None = None) -> Plan:
     """Quais cópias completam cada lista da conta. As exclusivas vêm primeiro, na ordem das listas, e cada cópia que
     uma delas pega é só dela. Depois as compartilhadas dividem o que sobrou: a mesma cópia serve a todas. Cada carta
-    da lista pega as cópias dela (a carta exata na coleção, o nome no deck) nesta ordem: as não liberadas, as que já
-    contam noutra lista compartilhada e as mais antigas. As liberadas contam no progresso, mas não ficam reservadas.
+    da lista pega as cópias dela (a carta exata na coleção, o nome no deck) nesta ordem: a que o dono fixou nela
+    (`list_pin`), as não liberadas, as que já contam noutra lista compartilhada e as mais antigas; a fixada em outra lista
+    vem por último (só se não houver outra). As liberadas contam no progresso, mas não ficam reservadas.
     Com `exclude_run`, a coleção é a de antes daquela pipeline (sem as cópias dela)."""
     lists = of(con, user_id) if lists is None else lists
     out = Plan()
     if not lists:
         return out
-    copies = con.execute("SELECT c.id, c.card_id, c.foil, c.tradable, k.game, k.name, k.version FROM collection c"
+    copies = con.execute("SELECT c.id, c.card_id, c.foil, c.tradable, c.list_pin, k.game, k.name, k.version FROM collection c"
                          " JOIN cards k ON k.id = c.card_id WHERE c.user_id = ? AND (c.run_id IS NULL OR c.run_id IS NOT ?)"
                          " ORDER BY c.id", (user_id, exclude_run)).fetchall()
     by_card, by_name = defaultdict(list), defaultdict(list)
@@ -600,7 +601,8 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
                 pool = [c for c in pool if c["id"] not in taken and (c["foil"] or not lst["foil_only"])]
                 theirs = [c for c in pool if claimed.get(c["id"], lst["id"]) != lst["id"]]  # já são de outra lista exclusiva
                 pool = [c for c in pool if c["id"] not in claimed]
-                chosen = sorted(pool, key=lambda c: (bool(c["tradable"]), c["id"] not in out.used, c["id"]))[:qty]
+                pin = lambda c: 0 if c["list_pin"] == lst["id"] else 2 if c["list_pin"] else 1  # noqa: E731
+                chosen = sorted(pool, key=lambda c: (pin(c), bool(c["tradable"]), c["id"] not in out.used, c["id"]))[:qty]
                 have[card_id] = len(chosen)
                 if theirs and len(chosen) < qty:  # falta cópia para esta lista, mas o dono a tem: está noutra lista
                     counts = Counter(claimed[c["id"]] for c in theirs[: qty - len(chosen)])
@@ -618,6 +620,23 @@ def plan(con: sqlite3.Connection, user_id: int, lists: list[sqlite3.Row] | None 
 def reserved(con: sqlite3.Connection, user_id: int) -> dict[int, list[int]]:
     """As cópias da conta que não entram em negociação, e as listas que cada uma completa."""
     return plan(con, user_id).reserved
+
+
+def set_pin(con: sqlite3.Connection, user_id: int, copy_id: int, list_id: int | None) -> None:
+    """Fixa o exemplar numa lista da conta: ela fica com ele quando há escolha (o foil no deck, o quase novo na coleção).
+    Sem `list_id`, a escolha volta a ser automática."""
+    row = con.execute("SELECT c.id, k.game FROM collection c JOIN cards k ON k.id = c.card_id WHERE c.id = ? AND c.user_id = ?",
+                      (copy_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Esse exemplar não está na sua coleção.")
+    if list_id is not None:
+        lst = con.execute("SELECT game FROM lists WHERE id = ? AND user_id = ?", (list_id, user_id)).fetchone()
+        if lst is None:
+            raise LookupError("Essa lista não é sua.")
+        if lst["game"] != row["game"]:
+            raise ValueError("A lista é de outro jogo.")
+    with con:
+        con.execute("UPDATE collection SET list_pin = ? WHERE id = ?", (list_id, copy_id))
 
 
 def set_tradable(con: sqlite3.Connection, user_id: int, copy_id: int, tradable: bool) -> None:

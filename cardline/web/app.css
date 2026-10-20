@@ -1618,6 +1618,10 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .photozoom .zoomclip { width: 100%; max-height: 76vh; display: block; border-radius: 12px; background: #000; }
 .zoomacts { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 12px; }
 .mediapick { display: grid; place-items: center; margin: 12px 0; }
+dialog.dlg.shotsdlg { padding: 22px; }  /* o dialog.dlg (padding 0) ganharia de uma classe só */
+.shotsdlg h2 { margin-right: 48px; }
+.tradephoto { position: relative; }
+.tradephoto .mediabadge { right: 3px; bottom: 3px; }
 .mediachoose { text-align: center; margin: 4px 0 14px; }  /* não é o p.center: a margem negativa dele subia o botão sobre o vídeo */
 .mediapick img, .mediapick video { max-width: 100%; max-height: 46vh; border-radius: 10px; display: block; }
 

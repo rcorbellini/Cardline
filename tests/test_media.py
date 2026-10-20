@@ -154,3 +154,29 @@ def test_old_database_gets_the_media_of_the_copies(tmp_path):
     old.close()
     con = db.connect(path)
     assert {"collection_id", "kind", "role", "source", "cover", "metrics"} <= {r[1] for r in con.execute("PRAGMA table_info(copy_media)")}
+
+
+def test_the_interest_goes_to_the_chosen_copy_and_the_negotiation_shows_its_photos(settings, people):
+    """O dono tem duas Elsas; a amiga quer a segunda (a das fotos), não a primeira cópia livre."""
+    con, boss, friend, third, first = people
+    second = collection.add_copies(con, boss.id, "crd_1", False, None, 1)[0]
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        as_(boss)
+        shot = send(client, second, photo_with_gps(), "a.jpg", "frente").json()
+        client.patch(f"/api/collection/{second}", json={"condition": "LP"})
+        as_(friend)
+        body = {"owner": boss.id, "card": "crd_1", "copy_id": second, "share": True}
+        trade = client.post("/api/trades/items", json=body).json()["trade"]
+        item = client.get(f"/api/trades/{trade}").json()["items"][0]
+        assert (item["copy"], item["condition"]) == (second, "LP")
+        assert [m["id"] for m in item["media"]] == [shot["id"]]
+        assert client.get(item["media"][0]["poster"]).status_code == 200  # quem negocia abre a foto
+        # o mesmo exemplar não entra duas vezes, e um exemplar de outra carta (ou que não existe) não serve
+        assert client.post("/api/trades/items", json=body).status_code == 409
+        assert client.post("/api/trades/items", json={**body, "copy_id": 999}).status_code == 404
+        # sem escolher, vem a primeira cópia livre (a outra Elsa)
+        client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1"})
+        assert sorted(i["copy"] for i in client.get(f"/api/trades/{trade}").json()["items"]) == sorted([first, second])

@@ -80,10 +80,12 @@ def _label(con: sqlite3.Connection, item: sqlite3.Row) -> str:
 
 
 def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str | None, foil: bool, lang: str | None,
-             partner_id: int | None = None, share: bool = False, sealed_id: int | None = None) -> tuple[int, int]:
+             partner_id: int | None = None, share: bool = False, sealed_id: int | None = None,
+             copy_id: int | None = None) -> tuple[int, int]:
     """Põe uma cópia da carta na negociação aberta entre os dois (abre uma, se não houver): uma carta do outro é
     interesse, uma sua é oferta (aí `partner_id` diz para quem). Se o outro não vê a sua coleção, só com `share`, que
-    compartilha a sua conta com essa pessoa. Com `sealed_id` (no lugar da carta), põe uma unidade desse selado.
+    compartilha a sua conta com essa pessoa. Com `sealed_id` (no lugar da carta), põe uma unidade desse selado. Com
+    `copy_id`, é aquele exemplar (o estado e as fotos dele); sem, a primeira cópia livre.
     Devolve (negociação, item)."""
     user = auth.get_user(con, user_id)
     partner = partner_id if owner_id == user_id else owner_id
@@ -121,6 +123,12 @@ def add_item(con: sqlite3.Connection, user_id: int, owner_id: int, card_id: str 
             copies = [r["id"] for r in con.execute(
                 "SELECT id FROM collection WHERE user_id = ? AND card_id = ? AND foil = ? AND COALESCE(lang, '') = ?"
                 " ORDER BY run_id IS NULL, id", (owner_id, card_id, int(foil), lang or ""))]
+            if copy_id is not None:
+                if copy_id not in copies:
+                    raise LookupError("Esse exemplar não está mais na coleção.")
+                if copy_id in taken:
+                    raise Conflict("Esse exemplar já está na negociação.")
+                copies = [copy_id]
             locked = lists.reserved(con, owner_id)  # as cópias que completam uma lista do dono não entram
             free = [i for i in copies if i not in taken and i not in locked]
             if not free:
@@ -232,8 +240,15 @@ def items(con: sqlite3.Connection, trade_id: int) -> list[dict]:
                     "foil": bool(r["live_foil"] if live else r["foil"]), "lang": r["live_lang"] if live else r["lang"],
                     "condition": r["live_condition"] if live else r["condition"],
                     "refused": bool(r["refused"]), "available": live, "added_at": r["added_at"],
-                    # a foto da cópia (o recorte do scan), para a outra pessoa ver o estado dela
-                    "crop": f"/runs/{r['live_run']}/{r['live_crop']}" if live and r["live_crop"] and r["live_run"] else None})
+                    # a foto da cópia (o recorte do scan) e as fotos e os clipes dela, para a outra pessoa ver o estado
+                    "crop": f"/runs/{r['live_run']}/{r['live_crop']}" if live and r["live_crop"] and r["live_run"] else None,
+                    "media": []})
+    live_ids = [i["copy"] for i in out if i.get("copy")]
+    if live_ids:
+        by_copy = {i["copy"]: i for i in out if i.get("copy")}
+        for r in con.execute(f"SELECT * FROM copy_media WHERE file != '' AND collection_id IN ({','.join('?' * len(live_ids))})"
+                             " ORDER BY id", live_ids):
+            by_copy[r["collection_id"]]["media"].append(media.as_json(r))
     return out
 
 

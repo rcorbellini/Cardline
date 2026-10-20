@@ -590,11 +590,32 @@ function tileBadge(e) {  // a quantidade e o cadeado das cópias reservadas por 
   const locked = e.copies.filter(x => x.lists?.length || x.locked).length;
   return e.qty > 1 || locked ? `<span class="qty"${locked ? ` title="${locked === e.qty ? (e.qty === 1 ? 'Reservada' : 'Todas reservadas') : `${locked} de ${e.qty} reservadas`} numa lista"` : ''}>${e.qty > 1 ? `×${e.qty}` : ''}${locked ? LOCK : ''}</span>` : '';
 }
-// a foto da cópia numa negociação: abre ampliada, para ver o estado dela
+// a foto da cópia numa negociação: abre ampliada, para ver o estado dela; com mais de uma, a grade delas
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-trade-photo]');
-  if (b) photoZoom(b.dataset.tradePhoto, b.dataset.tradeWho || 'Foto da cópia');
+  const b = ev.target.closest('[data-trade-item]');
+  if (!b) return;
+  const i = S.trade?.items?.find(x => String(x.id) === b.dataset.tradeItem);
+  if (!i) return;
+  const all = copyShots(i), who = b.dataset.tradeWho || 'Foto da cópia';
+  if (all.length === 1) { mediaZoom(all[0], `${who} · ${mediaLabel(all[0])}`); return; }
+  shotsDialog(all, who);
 });
+function shotsDialog(all, title) {  // a grade das fotos e dos clipes de uma cópia, fora do detalhe (na negociação)
+  const z = document.createElement('dialog');
+  z.className = 'dlg narrow shotsdlg';
+  z.innerHTML = `<button class="iconbtn close" type="button" aria-label="Fechar">✕</button><h2>${esc(title)}</h2>
+    <p class="muted small">Fotos e clipes desta cópia: toque para ampliar.</p>
+    <ul class="mediagrid">${all.map((m, k) => `<li><button type="button" class="mediathumb" data-k="${k}" aria-label="${esc(mediaLabel(m))}">
+      <img src="${esc(m.poster || m.url)}" alt="" loading="lazy" draggable="false">${m.kind === 'clip' ? `<span class="mediabadge">${PLAY}${clipTime(m.duration)}</span>` : ''}</button></li>`).join('')}</ul>`;
+  document.body.appendChild(z);
+  z.addEventListener('click', ev => {
+    if (ev.target === z || ev.target.closest('.close')) { z.close(); return; }
+    const t = ev.target.closest('[data-k]');
+    if (t) mediaZoom(all[+t.dataset.k], `${title} · ${mediaLabel(all[+t.dataset.k])}`);
+  });
+  z.addEventListener('close', () => z.remove());
+  z.showModal();
+}
 $('#results').addEventListener('click', async ev => {
   const b = ev.target.closest('[data-interest-entry]');
   if (b) {  // o botão da listagem: põe a carta na negociação sem abrir o detalhe
@@ -936,11 +957,27 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
       ${kv(cadastro ? 'No cadastro' : x.run ? 'Na abertura' : x.received ? 'Quando recebido' : 'Quando posto', `${money(x.paid)}${x.paid ? ` <span class="${cls(d)}">${pctTxt(o.price, x.paid)}</span>` : ''}`)}
     </dl>
     ${kvHead(own ? 'Listas e troca' : 'Troca')}
-    <dl class="kv">${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
-    ${own ? '' : `<div class="cardactions">${interestButton(o)}</div>${interestHint(o)}`}
+    <dl class="kv">${own ? copyPin(x) : ''}${trade}${x.trade ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
+    ${own ? '' : copyInterest(x)}
     ${mediaSection(x, own)}
     <p class="error" id="copy-error" hidden></p>
     ${chartSection(`Valor da carta${o.foil ? ` (${esc(fl.toLowerCase())})` : ''}`)}`;
+}
+// no perfil de outra pessoa: o interesse vai para este exemplar (o estado e as fotos dele), não para qualquer cópia
+function copyInterest(x) {
+  const t = S.viewAs && openTradeWith(S.viewAs.id), who = esc(S.viewAs.handle);
+  if (!S.me?.user) return '<div class="cardactions"><button class="btn" data-interest>Entrar para negociar</button></div>';
+  if (x.trade && t) return `<div class="cardactions"><a class="btn ghost tileint on" href="${tradeHref(t.id)}">✓ Na negociação</a></div>`;
+  if (x.locked) return `<p class="muted small tradehint">@${who} guarda este exemplar numa lista: ele não entra em negociação.</p>`;
+  return `<div class="cardactions"><button class="btn" data-interest>Tenho interesse neste</button></div>
+    <p class="muted small tradehint">Põe este exemplar na sua negociação com @${who}, com o estado e as fotos dele.</p>`;
+}
+// "Fica em": fixar o exemplar numa das listas que têm a carta (o foil no deck, o quase novo na coleção); sem, automático
+function copyPin(x) {
+  const ls = (S.lists?.lists || []).filter(l => listMember(l, x.e.card, x.e.c) || (l.has_side && listMember(l, x.e.card, x.e.c, S.lists.cards, true)));
+  if (!ls.length && !x.pin) return '';
+  return kv(`<label for="copy-pin">Fica em</label>${infoBtn('Com mais de um exemplar da carta, a lista escolhida fica com este, e as outras pegam os demais. Em Automático, as listas pegam primeiro os que não estão liberados para troca e os mais antigos.')}`,
+    `<select id="copy-pin" data-copy-pin="${x.id}"><option value="">Automático</option>${ls.map(l => `<option value="${l.id}" ${x.pin === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`);
 }
 function openCard(e, copyId = null) {
   // a entrada de agora: a atualização da coleção refaz as entradas, e a que veio pode ser a de antes
@@ -966,9 +1003,17 @@ function openCard(e, copyId = null) {
   };
   const start = xs.findIndex(x => x.id === copyId) + 1;
   const fanGo = xs.length ? wireFan($('#dlgbody .artfan'), xs, show, start) : (show(0), null);
+  redrawPane = () => show(openCopy ? xs.indexOf(openCopy) + 1 : 0);  // as listas chegaram depois (o detalhe aberto pelo endereço)
   const toFan = () => $('#dlgbody .artfan').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   const reopen = () => reopenCard(e, openCopy?.id);
   $('#dlgbody').onchange = async ev => {  // a chave de uma das suas listas: põe a carta (uma cópia) ou tira
+    const pin = ev.target.closest('[data-copy-pin]');
+    if (pin) {  // o exemplar fixado numa lista
+      pin.disabled = true;
+      try { await api(`/api/collection/${pin.dataset.copyPin}/list`, json({ list: pin.value ? +pin.value : null }, 'PUT')); S.offers = null; await loadLists(); await reopen(); }
+      catch (err) { pin.disabled = false; $('#copy-error').textContent = err.message; $('#copy-error').hidden = false; }
+      return;
+    }
     const sw = ev.target.closest('[data-list-toggle]');
     if (!sw) return;
     sw.disabled = true;
@@ -1008,7 +1053,7 @@ function openCard(e, copyId = null) {
     if (b.dataset.interest !== undefined) {  // no exemplar, o interesse vai para o acabamento e o idioma dele
       b.disabled = true;
       try {
-        if (await addInterest(openCopy?.e || e)) await reopen();
+        if (await addInterest(openCopy?.e || e, openCopy?.id)) await reopen();
       } catch (err) { fail(err); b.disabled = false; }
       return;
     }
@@ -5009,6 +5054,7 @@ async function loadLists() {
     // as suas listas, para o filtro da coleção: no seu perfil são as mesmas; no de outra pessoa, vêm à parte
     S.myLists = !RO() ? S.lists : S.me?.user ? await api(`/api/my-lists?game=${S.game}`) : null;
   } catch (e) { console.warn(e); return; }
+  if (openEntry && $('#dlg').open && $('#cardpane')) redrawPane?.();  // as listas e o "Fica em" do detalhe aberto
   if (currentView() === 'colecao' && colTab === 'cartas' && F.lists.length) renderCollection();
   if (currentView() === 'colecao') renderLists();
   if (currentView() === 'run') renderRun();
@@ -5598,9 +5644,10 @@ async function tradeAdd(body, handle) {  // põe a carta na negociação; com o 
     return true;
   }
 }
-async function addInterest(e) {  // põe uma cópia na negociação com o dono do perfil; sem entrar, leva para a entrada
+// põe uma cópia na negociação com o dono do perfil (com `copyId`, aquele exemplar); sem entrar, leva para a entrada
+async function addInterest(e, copyId = null) {
   if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return false; }  // entra e volta para o perfil
-  if (!await tradeAdd({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang }, S.viewAs.handle)) return false;
+  if (!await tradeAdd({ owner: S.viewAs.id, card: e.card, foil: e.foil, lang: e.lang, ...(copyId ? { copy_id: copyId } : {}) }, S.viewAs.handle)) return false;
   await refresh(true);
   return true;
 }
@@ -5782,8 +5829,9 @@ function tradeItem(t, i) {
       <div class="line"><span class="origin">${origin}</span>${state}</div>
       ${acts ? `<div class="copyactions">${acts}</div>` : ''}</div>
     <span class="price num">${money(i.price)}</span></li>`;
-  const photo = i.crop ? `<button type="button" class="copythumb tradephoto" data-trade-photo="${esc(i.crop)}" data-trade-who="${mine ? 'Sua cópia' : `Cópia de ${who}`}" aria-label="Ver a foto desta cópia"><img src="${esc(i.crop)}" alt="" loading="lazy" draggable="false"></button>` : '';
-  return `<li class="tradeitem${i.crop ? ' hasphoto' : ''}${i.refused || (!i.available && open) ? ' out' : ''}">
+  const cov = copyCover(i), n = copyShots(i).length;
+  const photo = cov ? `<button type="button" class="copythumb tradephoto" data-trade-item="${i.id}" data-trade-who="${mine ? 'Sua cópia' : `Cópia de ${who}`}" aria-label="Ver ${n > 1 ? `as ${n} fotos e clipes` : 'a foto'} desta cópia"><img src="${esc(cov.poster || cov.url)}" alt="" loading="lazy" draggable="false">${n > 1 ? `<span class="mediabadge">${n}</span>` : cov.kind === 'clip' ? `<span class="mediabadge">${PLAY}</span>` : ''}</button>` : '';
+  return `<li class="tradeitem${cov ? ' hasphoto' : ''}${i.refused || (!i.available && open) ? ' out' : ''}">
     ${c ? img(c, false, i.lang) : ''}${photo}
     <div class="info"><div><b>${esc(c ? cardName(c, i.lang) : i.card)}</b>${i.lang === 'pt' ? ` ${LANG_PT}` : ''}${i.foil ? ` <span class="foilpill">${foilTag(c?.game)}</span>` : ''}${i.condition ? ` ${condPill(i.condition)}` : ''}</div>
       <div class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)}` : ''}</div>
@@ -5919,7 +5967,7 @@ async function pickTradeCards(t, mine) {  // escolher cartas e selados de uma co
 // mesma coisa para qualquer pessoa. Sem eles (as abas, os links internos), a tela abre como você deixou.
 const GAME_VIEWS = ['colecao', 'resumo', 'pipelines', 'nova', 'sets'];  // as telas que seguem o jogo escolhido
 const SORTS = new Set(['value', 'value-asc', 'name', 'number', 'recent', 'qty']);
-let openEntry = null, openCopy = null, wantCard = null;  // a carta aberta no detalhe, o exemplar da frente; a que o endereço pede para abrir
+let openEntry = null, openCopy = null, wantCard = null, redrawPane = null;  // a carta aberta no detalhe, o exemplar da frente; a que o endereço pede para abrir
 function hashQuery() { const i = location.hash.indexOf('?'); return i < 0 ? null : new URLSearchParams(location.hash.slice(i + 1)); }
 function applyUrl() {
   const view = currentView(), path = (location.hash || '').split('?')[0], p = hashQuery();

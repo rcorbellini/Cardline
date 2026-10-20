@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 35
+SCHEMA_VERSION = 36
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -117,7 +117,8 @@ CREATE TABLE IF NOT EXISTS collection (
     tradable   INTEGER,                       -- 1: o dono liberou para troca, mesmo completando uma lista
     crop       TEXT,                          -- o recorte da cópia no scan da pipeline (crops/NN.jpg), para ver o estado dela
     condition  TEXT,                          -- o estado de conservação (NM, LP, MP, HP, DMG); vazio = não informado, vale como NM
-    condition_by TEXT                         -- quem deu o estado: pessoa | ia (a IA só sugere)
+    condition_by TEXT,                        -- quem deu o estado: pessoa | ia (a IA só sugere)
+    list_pin   INTEGER REFERENCES lists(id) ON DELETE SET NULL  -- a lista que fica com este exemplar quando há escolha
 );
 CREATE INDEX IF NOT EXISTS collection_run ON collection(run_id);
 
@@ -475,6 +476,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    36: lambda con: _add_column(con, "collection", "list_pin", "INTEGER REFERENCES lists(id) ON DELETE SET NULL"),  # fixar o exemplar numa lista
     35: lambda con: None,  # a mídia dos exemplares (copy_media) nasce pelo SCHEMA
     34: lambda con: (_add_column(con, "collection", "condition", "TEXT"), _add_column(con, "collection", "condition_by", "TEXT"),
                      _add_column(con, "trade_items", "condition", "TEXT")),  # o estado de conservação de cada exemplar

@@ -349,6 +349,7 @@ class TradeItemBody(BaseModel):
     lang: str | None = None
     partner: int | None = None  # na oferta: com quem negociar
     share: bool = False         # confirmou compartilhar a sua conta com o outro (perfil privado)
+    copy_id: int | None = None  # um exemplar exato (o estado e as fotos dele); sem, a primeira cópia livre
 
 
 class TradeOpenBody(BaseModel):
@@ -390,6 +391,10 @@ class AccountDeleteBody(BaseModel):
 class MediaBody(BaseModel):
     upload: str  # o envio em partes (/api/uploads) com a foto ou o vídeo
     role: str | None = None  # frente | verso | detalhe | reflexo
+
+
+class PinBody(BaseModel):
+    list: int | None = None  # a lista que fica com o exemplar; vazio: automático
 
 
 class CoverBody(BaseModel):
@@ -1068,7 +1073,7 @@ def create_app(settings: Settings) -> FastAPI:
                                     "t": r["video_time"], "paid": r["price_usd"], "added": r["added_at"],
                                     "condition": r["condition"], "condition_by": r["condition_by"],
                                     "media": shots.get(r["id"], []),  # as fotos e os clipes do exemplar
-                                    **({"clip_ok": clip_ok(r)} if own_view else {}),
+                                    **({"clip_ok": clip_ok(r), "pin": r["list_pin"]} if own_view else {}),
                                     "edited": r["edited_at"], "trade": in_trade.get(r["id"]),
                                     "received": (r["trade_id"] if r["trade_id"] in mine else True) if r["trade_id"] else None,
                                     # o dono vê as listas que a cópia completa e se ele a liberou; os outros, só se ela é reservada
@@ -1205,7 +1210,7 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         try:
             trade_id, item_id = trades.add_item(c, me(), body.owner, body.card, body.foil, body.lang, body.partner,
-                                                body.share, body.sealed)
+                                                body.share, body.sealed, body.copy_id)
         except (LookupError, PermissionError, ValueError, trades.Conflict, trades.ShareNeeded) as e:
             raise trade_error(e) from e
         push_job.wake()  # o aviso da outra pessoa vai para o celular dela
@@ -1466,6 +1471,16 @@ def create_app(settings: Settings) -> FastAPI:
         except clips_mod.NoClip as e:
             raise HTTPException(409, f"Não deu para tirar o clipe: {e}.") from e
         return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
+
+    @app.put("/api/collection/{copy_id}/list")
+    def collection_pin(copy_id: int, body: PinBody):
+        try:
+            lists_mod.set_pin(con(), me(), copy_id, body.list)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"ok": True}
 
     @app.put("/api/collection/{copy_id}/cover")
     def collection_cover(copy_id: int, body: CoverBody):

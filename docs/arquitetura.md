@@ -94,14 +94,14 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 35)
+## O banco (SQLite, `data/cardline.db`, esquema 36)
 
 | Tabela | Guarda |
 |---|---|
 | `sets`, `cards` | catálogo dos três jogos (Lorcana sem prefixo; Magic `mtg-`, Pokémon `pkm-`), com preço de hoje (`usd`, `usd_foil`) |
 | `price_history` | preço de cada carta por dia (o "preço na abertura" sai daqui) |
 | `runs`, `run_steps` | pipelines (tipo, jogo, dono, valor pago, `options` JSON, status) e o estado de cada passo |
-| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura e o estado de conservação (`condition`, `condition_by`); a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`); `tradable` marca a cópia liberada para troca mesmo completando uma lista |
+| `collection` | cópias de cartas de cada conta (da pipeline ou à mão), com o preço da abertura e o estado de conservação (`condition`, `condition_by`) e a lista em que o dono o fixou (`list_pin`, preferência na reserva); a de pipeline guarda a carta do scan (`scan_uid`) e se foi corrigida na coleção (`edited_at`); `tradable` marca a cópia liberada para troca mesmo completando uma lista |
 | `lists`, `list_cards` | as listas de cada conta (coleção a completar, pela carta; ou deck, pelo nome), compartilhada ou exclusiva (`exclusive`), na ordem do dono (`position`); e as cartas de cada uma. `live`, `rule` e `public` ficaram sem uso na migração 27 (a lista viva saiu, e a lista tem a visibilidade da conta) |
 | `copy_media` | as fotos e os clipes de cada exemplar (`media.py`): tipo (`photo`, `clip`), o que mostra (`role`), de onde veio (`envio`, `scan`, `qualidade`), a capa e as medidas. Os arquivos ficam em `data/media/<id>.jpg|.mp4` e `<id>-poster.jpg`, sem a conta no caminho (a troca move só a linha); `media.purge` apaga os que ficaram sem linha |
 | `collection_out` | cartas de pipeline que saíram da coleção (removidas ou trocadas): reprocessar não as traz de volta |

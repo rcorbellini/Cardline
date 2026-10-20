@@ -356,7 +356,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    riscos com a luz. A foto sai sem a localização e os dados da câmera; o vídeo vira um clipe MP4 mudo de até 15 segundos.
    Tocar numa miniatura amplia (o clipe, no player do navegador), e ali ficam **Usar como capa** (a capa aparece no leque e
    na lista dos exemplares; o clipe da capa toca sozinho só na frente do leque, com o botão de pausar, e fica parado com o
-   "reduzir movimento") e **Remover**. Quem vê a sua coleção vê a mídia, e numa troca ela vai junto com a carta. A negociação também mostra a foto de cada cópia.
+   "reduzir movimento") e **Remover**. Quem vê a sua coleção vê a mídia, e numa troca ela vai junto com a carta.
+   **Escolher o exemplar:** em "Listas e troca", **Fica em** fixa o exemplar numa das listas que têm a carta (o foil no
+   deck, o quase novo na coleção): ela fica com ele quando há escolha, e as outras pegam os demais. No perfil de outra
+   pessoa, **Tenho interesse neste** põe na negociação aquele exemplar, com o estado e as fotos dele, e a negociação mostra
+   a capa de cada cópia (tocar abre as fotos e os clipes dela). A negociação também mostra a foto de cada cópia.
 7. No **cadastro** de uma pilha de cartas viradas uma a uma no mesmo lugar (um Reel "todas as cartas do meu deck"), o cardline
    detecta a pilha sozinho, conta uma cópia por carta virada e procura também nos sets que a detecção não achou. Na pipeline,
    Os sets ficam num editor como o das listas: a linha **Automático** e uma linha com chave por set (os achados no vídeo entram
@@ -756,6 +760,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/collection/{id}` | `{"foil": true}`, `{"lang": "en"}`, `{"condition": "MP"}` (`""` tira o estado) e/ou `{"card": "crd_…"}` corrigem a cópia; DELETE tira da coleção |
 | POST | `/api/collection/{id}/media` | `{"upload": "…", "role": "frente"}`: uma foto ou um clipe do exemplar, enviado antes em partes (`/api/uploads`); a foto sai sem EXIF e o clipe sem som, com até 15 s |
 | POST | `/api/collection/{id}/clip` | tira o clipe do exemplar do vídeo da pipeline dele (o cadastro e as aberturas de antes do passo "Clipe de cada carta"); 409 quando a carta aparece pouco ou o vídeo não está mais aqui |
+| PUT | `/api/collection/{id}/list` | `{"list": 7}` fixa o exemplar numa lista sua (ela fica com ele quando há escolha); `null` volta ao automático |
 | PUT | `/api/collection/{id}/cover` | `{"media": 12}` escolhe a capa do exemplar; `null` volta ao recorte do scan (ou à primeira mídia) |
 | DELETE | `/api/media/{id}` | tira a foto ou o clipe (o arquivo sai) |
 | GET | `/media/{arquivo}` | a foto, o clipe ou a miniatura, para quem vê a coleção do dono |
@@ -777,7 +782,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/people?q=ana` | a busca de @ da nova negociação: quem tem o endereço começando por `q` (duas letras ou mais, até seis) e é público ou compartilhado com você: `handle`, `name`, `picture`, `cards`, `sealed` (nunca o e-mail) |
 | POST | `/api/trades` | `{"handle": "ana"}`: abre uma negociação sem cartas com essa pessoa, ou devolve a que já está aberta (`{"trade": 7, "created": true}`); 404 para quem não existe ou não está aberto para você |
 | GET | `/api/trades`, `/api/trades/{id}` | as negociações de quem entrou (com quem, totais, de quem é a vez) e o detalhe, com os itens e a `version` |
-| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"sealed": 12` no lugar de `card`, uma unidade do selado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
+| POST | `/api/trades/items` | `{"owner": 7, "card": "crd_…", "foil": false, "lang": null}`: uma cópia da carta na negociação aberta com o dono (interesse); com `owner` = você e `"partner": 7`, oferta. Com `"copy_id": 31`, aquele exemplar (sem, a primeira cópia livre). Com `"sealed": 12` no lugar de `card`, uma unidade do selado. Se o outro não vê a sua coleção, responde 428 (`{"share": true}`) até vir `"share": true`, que compartilha a sua conta com essa conta |
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
