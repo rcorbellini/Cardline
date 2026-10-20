@@ -69,3 +69,22 @@ def test_the_pan_of_a_moving_image_is_measured_by_phase_correlation():
         pass
     assert pans[0] == (0.0, 0.0)
     assert all(abs(pans[k][0] - (-12 / 480)) < 0.006 and abs(pans[k][1]) < 0.006 for k in (1, 2, 3)), pans
+
+
+def test_a_dark_copy_that_never_firms_counts_when_an_equal_card_firmed_one_card_apart():
+    # a #91: três Tormod's Crypt lado a lado, de capa preta; a do meio lê 8 a 11 pontos, abaixo do mínimo (12), mas as vizinhas firmam
+    records = [rec(i, [match("crypt", 0.2, 0.5, 14), match("crypt", 0.45, 0.5, 9), match("crypt", 0.7, 0.5, 14)]) for i in range(8)]
+    assert len(events(records)) == 3
+
+
+def test_a_weak_track_near_a_firm_equal_card_is_that_card_again_not_a_copy():
+    # a mesma carta firme e, ao lado (meia largura), uma leitura fraca: é a panorâmica errando a posição, não outra cópia
+    weak = []
+    records = [rec(i, [match("crypt", 0.2, 0.5, 14), match("crypt", 0.31, 0.5, 9)]) for i in range(8)]
+    assert len(track.segment(records, 10, lambda card: card, 12, 5, weak)) == 1
+
+
+def test_a_weak_card_with_no_firm_equal_stays_weak():
+    weak = []
+    records = [rec(i, [match("crypt", 0.2, 0.5, 9)]) for i in range(8)]
+    assert track.segment(records, 10, lambda card: card, 12, 5, weak) == [] and len(weak) == 1

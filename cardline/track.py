@@ -25,6 +25,7 @@ REVISIT = 0.35  # ...mas se a câmera se afastou mais que isso (fração do quad
 #                 e voltou: continua o rastro dela, com folga maior (`REVISIT_PLACE`) pelo erro acumulado da panorâmica
 REVISIT_PLACE = 0.9
 SAME_PLACE = 0.5  # a menos de tanta largura de carta do rastro, na mesa, é a mesma carta
+APART = 1.0  # o rastro fraco só vale por uma carta firme igual a no mínimo tantas larguras de distância (outra cópia, não a mesma)
 THUMB = 192  # largura da miniatura em que se estima o deslocamento
 MIN_RESPONSE = 0.05  # abaixo disso a correlação não é confiável (a mão cobrindo tudo): vale o deslocamento anterior
 
@@ -105,7 +106,8 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], firm:
                 used.add(id(best))
                 links.append((best, m, place))
             else:
-                t = {"art": key(m["card"]), "entry": m["card"], "place": place, "frames": [], "last": i, "camera": camera.copy(), "away": 0.0}
+                t = {"art": key(m["card"]), "entry": m["card"], "place": place, "frames": [], "last": i, "camera": camera.copy(), "away": 0.0,
+                     "width": width}
                 tracks.append(t)
                 used.add(id(t))
                 links.append((t, m, place))
@@ -128,10 +130,20 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], firm:
     best = lambda t: max(t["frames"], key=lambda f: f["matches"][0]["inliers"])["matches"][0]["card"]  # noqa: E731
     firm_in = lambda t: max(f["matches"][0]["inliers"] for f in t["frames"]) >= firm  # noqa: E731
     long_enough = [t for t in tracks if len(t["frames"]) >= min_run]
+    firm_tracks = [t for t in long_enough if firm_in(t)]
+
+    def twin(t: dict) -> bool:
+        """Uma cópia a mais de uma carta firme: o mesmo desenho (ou o mesmo nome) noutro lugar da mesa, longe de TODAS as firmes
+        iguais (perto de uma, é ela de novo, com a panorâmica errando a posição). Cartas escuras, de capa preta, leem fraco (8 a 11
+        pontos) mesmo paradas: a vizinha igual que firmou prova a carta, e a distância prova que é outra."""
+        same = [f for f in firm_tracks if f is not t and (f["art"] == t["art"] or (same_name is not None and same_name(f["entry"], t["entry"])))]
+        return bool(same) and all(float(np.linalg.norm(f["place"] - t["place"])) >= APART * t["width"] for f in same)
+
+    firm_set = {id(t) for t in firm_tracks} | {id(t) for t in long_enough if twin(t)}
     if weak is not None:  # à vista, mas sem firmar
-        weak += [{"card": best(t), "frames": t["frames"]} for t in long_enough if not firm_in(t)]
+        weak += [{"card": best(t), "frames": t["frames"]} for t in long_enough if id(t) not in firm_set]
     events = []
     for t in long_enough:
-        if firm_in(t):
+        if id(t) in firm_set:
             events.append({"card": best(t), "frames": t["frames"], "start": t["frames"][0]["i"], "place": t["place"]})
     return sorted(events, key=lambda e: (e["start"], e["place"][1], e["place"][0]))

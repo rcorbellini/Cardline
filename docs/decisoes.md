@@ -313,6 +313,12 @@ problema jurídico.
 - **Medido** (replay, com o modo pilha): #89 23 → 31; #82 18 → 35; #88 86 → 87; #66 11 → 11; #57 30; #65 52; #64 13. Fichário e pilha
   não pioram (nos fichários, duas cópias iguais na mesma página passam a contar como duas). Voltar ao jeito antigo: `track_cards = false`.
 - **Limite:** duas cópias de mesma arte uma sobre a outra, no mesmo lugar, ainda saem como uma.
+- **Cópia escura que nunca firma (20/10/2026):** na #91, três Tormod's Crypt lado a lado (capa preta, arte escura): duas liam 14 e 28
+  pontos, a do meio só 8 a 11, abaixo do mínimo de 12, e ficava de fora (2 de 3). Agora um rastro fraco (5 quadros ou mais) vale
+  quando há uma carta firme igual (o mesmo desenho ou nome) e ele está a uma largura de carta ou mais de **todas** as firmes iguais:
+  a vizinha firme prova a carta e a distância prova que é outra cópia (`APART`). Perto de uma firme, é ela de novo com a panorâmica
+  errando a posição. Replay: #91 31 → 32 (Tormod's Crypt 2 → 3), #89 e #90 iguais. Fica só no rastreio por posição: no resto do
+  cadastro (fichário e pilha) a carta fraca continua fraca.
 
 ## Cadastro de uma pilha de cartas (19/10/2026)
 
