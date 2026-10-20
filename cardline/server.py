@@ -950,7 +950,7 @@ def create_app(settings: Settings) -> FastAPI:
                     "lists_edited": bool(x.get("lists_edited")),
                     "n": n, "uid": card_uid(x), "card": x["card_id"], "foil": x["foil"], "foil_reason": x.get("foil_reason"),
                     "lang": x.get("lang"),
-                    "pack": x["pack"], "slot": x["slot"], "t": x["t"], "price_open": x.get("price_usd"),
+                    "pack": x["pack"], "slot": x["slot"], "t": x["t"], "t_end": x.get("t_end"), "price_open": x.get("price_usd"),
                     "price_now": db.price_usd(rows[x["card_id"]], x["foil"]),
                     "crop": f"{url}/{x['crop']}" if x.get("crop") else None, "inliers": x.get("inliers"),
                     "manual": x.get("manual", False), "check": x.get("check"),
@@ -1535,6 +1535,25 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: int):
         return run_json(con(), run_row(run_id), detail=True)
+
+    @app.get("/api/runs/{run_id}/track")
+    def run_track(run_id: int):
+        """O que o scan viu em cada quadro analisado (`track.json`): a carta, os pontos e o contorno (em fração do quadro),
+        para o player do original desenhar a carta reconhecida por cima do vídeo, na conferência. Só o dono e o
+        administrador, como o original. `frames` traz só os quadros com carta: [t, [[carta, pontos, [x1, y1, … x4, y4]], …]]."""
+        run = run_row(run_id)
+        if run["user_id"] != viewer().user.id and not auth.is_admin(con(), settings, viewer().user):
+            raise HTTPException(404, "Pipeline não encontrada.")
+        path = settings.root / run["dir"] / "track.json" if run["dir"] else None
+        if path is None or not path.is_file():
+            raise HTTPException(404, "Esta pipeline não tem o rastro das cartas (foto, ou identificada antes dele existir).")
+        track = json.loads(path.read_text())
+        frames = [[f["t"], [[m["card"], m.get("inliers"), [round(v, 4) for p in m["quad"] for v in p]]
+                            for m in f.get("matches", []) if m.get("quad")]] for f in track if f.get("matches")]
+        ids = sorted({m[0] for _, ms in frames for m in ms})
+        names = {r["id"]: r["name"] for r in con().execute(
+            f"SELECT id, name FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
+        return {"frames": frames, "names": names}
 
     uploads: dict[str, dict] = {}  # vídeos chegando em partes: id → dono, arquivo, bytes recebidos, sha1
 

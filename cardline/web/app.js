@@ -1610,7 +1610,9 @@ function renderRun() {
           ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
           ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
         ${removedMark ? '<div class="line"><span title="Você tirou a marcação de lista desta carta">· sem marca de lista</span></div>' : ''}
-        <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null ? x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's' : '—'}`}</div>
+        <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null
+          ? (r.original ? `<button type="button" class="linkbtn tseek" data-action="orig-seek" data-t="${x.t}" title="Ver a carta no vídeo original" aria-label="Ver a carta #${x.n} no vídeo, aos ${fmtT(x.t)} segundos">▶ ${x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</button>`
+            : x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's') : '—'}`}</div>
       </div>${listsBlock ? `<div class="pulllists">${listsBlock}</div>` : ''}</div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
 
@@ -2156,9 +2158,105 @@ function renderOriginal(r) {
   patch(box, `<section class="origbox" aria-labelledby="orig-title"><h4 id="orig-title">Original enviado</h4>
     ${r.photo ? `<a href="${esc(r.original)}" target="_blank" rel="noopener"><img class="origphoto" src="${esc(r.original)}" alt="Foto enviada: ${name}" loading="lazy"
         onerror="this.replaceWith(Object.assign(document.createElement('p'),{className:'muted small',textContent:'Este navegador não mostra este formato de foto: abra ou baixe o original.'}))"></a>`
-      : `<video class="player origvideo" controls preload="metadata" playsinline src="${esc(r.original)}#t=0.1"></video>`}
-    <p class="muted small">${name} · <a href="${esc(r.original)}" download="${name}">Baixar o original</a></p></section>`);
+      : `<div class="origstage"><video class="player origvideo" controls preload="metadata" playsinline src="${esc(r.original)}#t=0.1"></video>
+          <svg class="origmarks" aria-hidden="true"></svg></div>
+        <div class="orignow" id="orig-now" aria-live="polite"></div>`}
+    <p class="muted small">${name} · <a href="${esc(r.original)}" download="${name}">Baixar o original</a>${r.photo ? ''
+      : ' · <button type="button" class="linkbtn" data-action="orig-big">Ampliar o vídeo</button>'}</p></section>`);
+  const video = box.querySelector('video');
+  if (video && !video.dataset.wired) wireCheck(r, video, $('#orig-now'));
   if (runSeek && runSeek.run === r.id) seekOriginal(box);
+}
+// ---- a conferência no original: enquanto o vídeo toca, o contorno de cada carta que o scan viu naquele quadro aparece por
+// cima dele, com o nome (a carta escolhida em destaque; as outras que ele viu, tracejadas), e "Neste momento" mostra a carta
+// identificada ali, com o recorte. Tocar nela leva à linha da lista. O rastro (track.json) vem uma vez por pipeline ----
+const checkTrack = new Map();  // pipeline → {frames, names} (ou null, sem rastro)
+function wireCheck(r, video, nowBox) {
+  video.dataset.wired = '1';
+  const runId = r.id, svg = video.parentElement.querySelector('.origmarks');
+  let raf = 0, lastKey = '';
+  const load = () => {
+    if (checkTrack.has(runId)) return;
+    checkTrack.set(runId, null);
+    api(`/api/runs/${runId}/track`).then(d => { checkTrack.set(runId, d); draw(true); }, () => {});
+  };
+  const draw = (force = false) => {
+    if (!video.isConnected || S.run?.id !== runId) return;
+    const t = video.currentTime, key = `${t.toFixed(2)}|${video.clientWidth}`;
+    if (!force && key === lastKey) return;
+    lastKey = key;
+    const cards = (S.run.cards || []).filter(x => x.t != null && t >= x.t - 0.05 && t <= (x.t_end ?? x.t + 1.5) + 0.05);
+    checkMarks(svg, video, checkTrack.get(runId), t, new Set(cards.map(x => x.card)));
+    checkNow(cards, t, nowBox);
+  };
+  const loop = () => { draw(); raf = video.paused ? 0 : requestAnimationFrame(loop); };
+  video.addEventListener('play', () => { load(); if (!raf) raf = requestAnimationFrame(loop); });
+  for (const ev of ['seeked', 'loadedmetadata', 'pause', 'timeupdate']) video.addEventListener(ev, () => { load(); draw(); });
+  new ResizeObserver(() => draw(true)).observe(video);
+}
+function checkMarks(svg, video, track, t, chosen) {  // os contornos do quadro mais perto do instante (até 0,15 s), em px do vídeo
+  const w = video.clientWidth, h = video.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
+  if (!track || !vw || !w) { svg.innerHTML = ''; return; }
+  let best = null, gap = 0.15;
+  for (const f of track.frames) { const d = Math.abs(f[0] - t); if (d <= gap) { gap = d; best = f; } else if (f[0] > t + 0.15) break; }
+  const k = Math.min(w / vw, h / vh), ox = (w - vw * k) / 2, oy = (h - vh * k) / 2;  // o vídeo dentro do player (as faixas pretas)
+  const pt = (x, y) => [ox + x * vw * k, oy + y * vh * k];
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const named = new Set();  // a mesma carta (ou outra impressão dela) vista duas vezes no quadro: o nome vai uma vez só, na de mais pontos
+  const ms = best ? [...best[1]].sort((a, b) => (b[1] || 0) - (a[1] || 0)) : [];
+  svg.innerHTML = ms.map(([card, pts, q]) => {
+    const p = [0, 2, 4, 6].map(i => pt(q[i], q[i + 1])), on = chosen.has(card);
+    const top = p.reduce((a, b) => (b[1] < a[1] ? b : a));
+    const name = track.names[card] || 'Carta', label = named.has(name) ? '' : `${name}${pts ? ` · ${pts}` : ''}`;
+    named.add(name);
+    return `<g class="${on ? 'on' : 'other'}"><polygon points="${p.map(x => x.map(v => v.toFixed(1)).join(',')).join(' ')}"/>
+      ${label ? `<text x="${Math.max(4, Math.min(w - 4, top[0])).toFixed(1)}" y="${Math.max(14, top[1] - 6).toFixed(1)}">${esc(label)}</text>` : ''}</g>`;
+  }).join('');
+}
+// "Ampliar o vídeo": a conferência num diálogo grande (no computador, a coluna do lado é estreita), com o vídeo e os
+// contornos à esquerda e "Neste momento" à direita (no celular, embaixo). Começa e termina no instante do player pequeno
+function bigCheck(r) {
+  const small = $('#r-orig video');
+  if (!small || !r?.original) return;
+  const at = small.currentTime || 0;
+  small.pause();
+  const z = document.createElement('dialog');
+  z.className = 'dlg checkdlg';
+  z.innerHTML = `<button class="iconbtn close" type="button" aria-label="Fechar">✕</button>
+    <div class="checkbody"><div class="origstage"><video class="player checkvideo" controls playsinline preload="auto" src="${esc(r.original)}"></video>
+      <svg class="origmarks" aria-hidden="true"></svg></div>
+      <div><h3 class="checkhead">Neste momento</h3><div class="orignow" aria-live="polite"></div>
+        <p class="muted small">O contorno amarelo é a carta que o cardline identificou ali; os tracejados, as outras que ele viu no quadro.
+        Tocar na carta leva à linha dela na lista.</p></div></div>`;
+  document.body.appendChild(z);
+  const v = z.querySelector('video');
+  v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true });
+  wireCheck(r, v, z.querySelector('.orignow'));
+  z.addEventListener('click', ev => {
+    if (ev.target === z || ev.target.closest('.close')) { z.close(); return; }
+    const card = ev.target.closest('[data-action="orig-goto"]');
+    if (card) { ev.stopPropagation(); z.close(); goRow(card.dataset.uid); }
+  });
+  z.addEventListener('close', () => { small.currentTime = v.currentTime; v.pause(); z.remove(); });
+  z.showModal();
+}
+function goRow(uid) {  // a linha da carta na lista da pipeline, piscando
+  const li = document.querySelector(`#r-cards li[data-uid="${CSS.escape(uid)}"]`);
+  if (!li) return;
+  li.scrollIntoView({ block: 'center', behavior: calmMotion() ? 'auto' : 'smooth' });
+  li.classList.remove('flash'); void li.offsetWidth; li.classList.add('flash');
+}
+function checkNow(cards, t, box) {  // "Neste momento": a carta identificada no instante do vídeo
+  if (!box?.isConnected) return;
+  const r = S.run;
+  document.querySelectorAll('#r-cards li.now').forEach(li => { if (!cards.some(x => x.uid === li.dataset.uid)) li.classList.remove('now'); });
+  cards.forEach(x => document.querySelector(`#r-cards li[data-uid="${CSS.escape(x.uid)}"]`)?.classList.add('now'));
+  patch(box, cards.length ? cards.map(x => { const c = r.card_info[x.card];
+    return `<button type="button" class="nowcard" data-action="orig-goto" data-uid="${esc(x.uid)}" aria-label="Ver a carta #${x.n} na lista">
+      ${x.crop ? `<img src="${esc(x.crop)}" alt="" loading="lazy">` : ''}${c ? img(c, false, x.lang) : ''}
+      <span class="nowinfo"><b>#${x.n} ${esc(c ? cardName(c, x.lang) : x.card)}</b>
+        <span class="muted small">${c ? `${esc(c.version ? c.version + ' · ' : '')}${esc(shortCode(c.set))}/${esc(c.number)} · ` : ''}${fmtT(x.t)}–${fmtT(x.t_end ?? x.t)} s${x.foil ? ` · ${esc(G(r.game).foil_label)}` : ''}</span></span></button>`; }).join('')
+    : `<p class="muted small">Neste momento (${fmtT(t)} s), nenhuma carta identificada.</p>`);
 }
 // o link de uma cópia (`#/pipelines/ID?t=SEGUNDOS`): o player do original abre na carta, meio segundo antes
 let runSeek = null;
@@ -2310,6 +2408,17 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'voice-play') { playVoice($('#r-voice').value, target); return; }
+    if (action === 'orig-big') { bigCheck(S.run); return; }  // a conferência num diálogo grande
+    if (action === 'orig-goto') { goRow(target.dataset.uid); return; }  // a carta de "Neste momento" na lista (a linha pisca)
+    if (action === 'orig-seek') {  // o instante da carta no original (meio segundo antes), tocando
+      const video = $('#r-orig video');
+      if (video) {
+        video.currentTime = Math.max(0, +target.dataset.t - 0.3);
+        video.closest('.origbox').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
+        video.play().catch(() => {});
+      }
+      return;
+    }
     if (action === 'script-seek') {
       const video = $('#r-video video'), line = narr.draft[+target.dataset.i];
       if (video && line) { video.currentTime = Math.max(0, line.t - 0.5); video.play(); }

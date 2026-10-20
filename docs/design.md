@@ -951,6 +951,25 @@ mesmo em todos os gráficos:
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).
 
+### Conferência no original (20/10/2026)
+- **O pedido do dono:** conferir as cartas de uma pipeline era baixar a carta e procurar no vídeo. Agora o player do
+  "Original enviado" desenha por cima do vídeo o que o scan viu em cada quadro (o `track.json`, por `GET /api/runs/{id}/track`,
+  pedido uma vez, na primeira vez que o vídeo toca ou muda de instante).
+- **Como ficou:** um `<svg class="origmarks">` sobre o `<video>`, com `pointer-events: none` (os controles do navegador
+  continuam funcionando), nas coordenadas do vídeo dentro do player (`checkMarks` desconta as faixas pretas do
+  `object-fit`). O contorno da carta identificada no instante é amarelo e cheio, e as outras que o scan viu ficam
+  tracejadas e brancas; o nome e os pontos vão em cima, com contorno escuro no texto para ler sobre qualquer imagem. A cor
+  é fixa, como a prévia do overlay, porque fica sobre o vídeo. O desenho segue o `requestAnimationFrame` enquanto toca e
+  o `seeked`/`timeupdate` parado.
+  - "Neste momento" (`checkNow`), embaixo do player: a carta cuja janela (`t` a `t_end`) contém o instante, com o recorte, a
+    imagem oficial, o número, o set e a janela; tocar leva à linha dela na lista (`goRow`, a linha pisca). A linha da carta
+    do instante ganha a borda amarela (`li.now`).
+  - Na lista, o tempo de cada carta virou o botão "▶ 12,4s" (`orig-seek`), que leva o original a meio segundo antes e toca.
+  - "Ampliar o vídeo" abre um `<dialog>` à parte (`bigCheck`): o vídeo à esquerda e "Neste momento" à direita (no celular,
+    embaixo), começando e terminando no instante do player pequeno. No computador, a coluna do lado era estreita demais.
+- **Armadilha:** o mesmo nome em duas impressões no mesmo quadro sobrepunha os rótulos; o nome vai uma vez só, na de mais
+  pontos.
+
 ### Modo de gravação do cadastro: cartinhas em carrossel (20/10/2026)
 - **O pedido do dono:** escolher o algoritmo (como o vídeo foi gravado) na criação e na edição da pipeline, em cartinhas num carrossel;
   depois, cada uma ganha uma animação de como gravar.

@@ -339,6 +339,11 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
 5. Na pipeline, **Original enviado** mostra o vídeo ou a foto que você mandou, para saber qual pipeline é qual (só o dono e o
    administrador abrem). O administrador também pode, em qualquer pipeline, corrigir, mudar as opções, reprocessar e excluir
    (o dono recebe um aviso); postar nas redes continua de quem é dono.
+   **Conferência no original:** enquanto o vídeo toca (ou ao arrastar), o contorno de cada carta que o cardline viu naquele
+   quadro aparece por cima dele, com o nome e os pontos casados: em amarelo a carta identificada ali, tracejadas as outras
+   que ele viu. Embaixo, **Neste momento** mostra a carta identificada no instante, com o recorte e a imagem oficial, e a
+   linha dela na lista fica marcada (tocar leva até ela). Em cada carta da lista, o tempo (**▶ 12,4s**) leva o vídeo àquele
+   instante. **Ampliar o vídeo** abre a conferência grande, com "Neste momento" ao lado.
 6. O **detalhe de uma carta** é da impressão e junta todos os seus exemplares, de qualquer idioma ou acabamento (5 Jafar,
    cada um num idioma ou foil, aparecem juntos). O topo é um leque: a imagem oficial na frente e cada exemplar atrás, com a foto
    dele (o recorte do vídeo ou da foto, ou a capa escolhida; sem mídia, uma carta modelo "Sem foto deste exemplar", com o atalho **+ Foto ou clipe**). As setas (ou o teclado, ou arrastar) trazem o
@@ -797,7 +802,8 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/trades/{id}/items/{item}` | `{"refused": true}`: o dono não negocia a carta; DELETE: quem pôs tira |
 | POST | `/api/trades/{id}/agree`, `/api/trades/{id}/refuse` | `{"version": "…"}` aceita a versão que estava na tela (409 se mudou); com os dois aceites, as cartas mudam de coleção. `refuse` encerra sem troca |
 | GET | `/api/runs` | pipelines com status, progresso e valores; `duplicates` lista as pipelines com as mesmas cartas e `repeated` conta as cartas repetidas |
-| GET | `/api/runs/{id}` | detalhe: passos, cartas e log |
+| GET | `/api/runs/{id}` | detalhe: passos, cartas (com `t` e `t_end`, quando a carta aparece) e log |
+| GET | `/api/runs/{id}/track` | o que o scan viu em cada quadro analisado (`frames`: [t, [[carta, pontos, [x1, y1, … x4, y4]]]], em fração do quadro; `names`): a conferência no player do original. Só o dono e o administrador |
 | POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa; `detect_foil=true`: sugere as cartas que parecem foil; `mute=true`: sem o som original); o corpo da requisição é o vídeo (no cadastro e nos selados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |

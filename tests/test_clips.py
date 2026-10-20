@@ -111,3 +111,24 @@ def test_the_clip_can_be_made_on_demand_and_the_collection_says_when(settings, r
         # a carta posta à mão não veio de vídeo
         hand = client.post("/api/collection", json={"card": "crd_1"}).json()["ids"][0]
         assert client.post(f"/api/collection/{hand}/clip").status_code == 409
+
+
+@pytest.mark.contas
+def test_the_original_player_gets_the_track_of_the_cards_for_the_check(settings, run):
+    """O player do original desenha a carta reconhecida em cada quadro: o rastro vem compacto, com o nome das cartas, só
+    para o dono (e o administrador)."""
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, 1))
+        got = client.get(f"/api/runs/{run}/track").json()
+        assert got["names"] == {"crd_1": "Elsa"}
+        first = got["frames"][0]
+        assert first[0] == 0.5 and first[1][0][0] == "crd_1" and len(first[1][0][2]) == 8  # [x1, y1, … x4, y4]
+        assert all(0 < v < 1 for v in first[1][0][2])
+        assert len(got["frames"]) == 21  # só os quadros com carta (0,5 a 2,5 s)
+        detail = client.get(f"/api/runs/{run}").json()
+        assert [(c["t"], c["t_end"]) for c in detail["cards"]] == [(0.5, 2.5), (2.9, 3.0)]
+        # outra conta não vê o rastro (como o vídeo original)
+        other = auth.upsert_user(con, "outra@teste.dev", "Outra Lima")
+        client.cookies.set(auth.COOKIE, auth.new_session(con, other.id))
+        assert client.get(f"/api/runs/{run}/track").status_code == 404
