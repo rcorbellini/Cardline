@@ -881,12 +881,15 @@ mesmo em todos os gráficos:
 - **Decisões:**
   - O detalhe é da **impressão** (`card_id`): o leque junta os exemplares de todas as entradas da carta (cada entrada da grade é
     um acabamento e um idioma), na ordem em que entraram. A grade continua separando por foil e idioma.
-  - Todo exemplar entra no leque, com ou sem foto; sem foto, aparece a imagem oficial do idioma dele (com o brilho de foil, se
-    for), e a legenda diz "Exemplar 2 de 5 · PT · Foil · sem foto". Antes, a cópia sem foto ficava fora do leque.
+  - Todo exemplar entra no leque, com ou sem foto. Sem foto nem clipe, aparece uma **carta modelo** (`noMediaCard`, 20/10/2026,
+    pedido do dono): no tamanho da carta, fundo opaco (`--bg`: o `--panel` do vidro é translúcido e deixava ver as cartas de trás)
+    com um tom raso do texto, borda tracejada, o ícone da câmera, "Sem foto deste exemplar", o nome e as marcas e, para o dono,
+    "+ Foto ou clipe". A imagem oficial ali passaria por foto do exemplar. A carta modelo não amplia ao tocar, e a miniatura
+    da lista "Exemplares" é a mesma ideia (a câmera num quadro tracejado). A legenda diz "· sem mídia".
   - **O painel ao lado acompanha a carta da frente** (`refPane`/`copyPane`, trocados pelo `show` do `openCard`): com a imagem
-    oficial, a referência (set, número, ano, raridade, cor, tipo, "Preço de hoje", outras impressões, as suas listas, o gráfico e
+    oficial, a referência (set, número, ano, raridade, cor, tipo, "Preço de hoje", outras impressões, o gráfico e
     a lista "Exemplares"); com um exemplar, "Este exemplar" (idioma, acabamento, origem, onde no vídeo, Editar e Remover no
-    título do grupo), "Valor" (hoje e na entrada) e "Listas e troca" (reservado para quais listas, com Liberar/Reservar), com o
+    título do grupo), "Valor" (hoje e na entrada) e "Listas" (a chave de cada lista sua) e "Troca" (Reservado · Liberar), com o
     gráfico do acabamento dele e só o ponto dele. O título fica com o nome no idioma do exemplar e o subtítulo
     "Versão · Exemplar 2 de 5".
   - A lista "Exemplares" da referência é uma linha por exemplar (`.copypick`: miniatura, "Exemplar 2 · PT · Foil", origem,

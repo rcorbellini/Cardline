@@ -1601,6 +1601,19 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .photozoom p { margin: 8px 0 0; text-align: center; }
 /* a mídia do exemplar: o clipe no leque (toca só na frente, com o botão de parar), a grade de fotos e clipes, o player */
 .art video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+/* a carta modelo do exemplar sem mídia: no tamanho da carta, um preenchimento raso com borda tracejada (nada de vidro
+   sobre vidro), o ícone da câmera, o aviso e, para o dono, o atalho para adicionar */
+/* opaca: o --panel do vidro é translúcido, e as cartas de trás do leque apareciam por baixo */
+.dlg .fancard.nomedia { background: var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
+.nomediacard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 16px; text-align: center; border-radius: inherit; border: 1.5px dashed color-mix(in srgb, var(--text) 24%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, var(--bg)); }
+.nomediacard b { font-size: 15px; }
+.nomediacard .small { overflow-wrap: anywhere; }
+.nomediaicon svg, .copythumb.nomedia svg { width: 34px; height: 34px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
+.nomediacard .btn { margin-top: 6px; }
+.copythumb.nomedia { display: grid; place-items: center; border: 1px dashed color-mix(in srgb, var(--text) 24%, transparent); }
+.copythumb.nomedia svg { width: 18px; height: 18px; }
 .fanplay { position: absolute; right: 8px; bottom: 8px; z-index: 2; width: 32px; height: 32px; padding: 0; border-radius: 50%;
   display: grid; place-items: center; border: .5px solid rgb(255 255 255 / .35); background: rgb(0 0 0 / .45); color: #fff;
   backdrop-filter: blur(6px); cursor: pointer; }

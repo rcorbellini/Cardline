@@ -341,7 +341,7 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    (o dono recebe um aviso); postar nas redes continua de quem é dono.
 6. O **detalhe de uma carta** é da impressão e junta todos os seus exemplares, de qualquer idioma ou acabamento (5 Jafar,
    cada um num idioma ou foil, aparecem juntos). O topo é um leque: a imagem oficial na frente e cada exemplar atrás, com a foto
-   dele (o recorte do vídeo ou da foto; sem foto, a imagem oficial do idioma dele). As setas (ou o teclado, ou arrastar) trazem o
+   dele (o recorte do vídeo ou da foto, ou a capa escolhida; sem mídia, uma carta modelo "Sem foto deste exemplar", com o atalho **+ Foto ou clipe**). As setas (ou o teclado, ou arrastar) trazem o
    próximo para a frente, e tocar no da frente o abre ampliado. **O painel ao lado troca junto:** com a imagem oficial, a
    referência (set, número, raridade, o preço de hoje, as outras impressões, as suas listas e a lista dos exemplares); com um
    exemplar, o que é só dele (idioma, acabamento, de onde veio, o valor na entrada e hoje, a reserva e a troca, Editar e

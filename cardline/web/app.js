@@ -687,7 +687,16 @@ const copyRun = x => x.run && S.runsAll.find(r => r.id === x.run);
 function fanCaption(xs, i) {
   if (!i) return 'Imagem oficial';
   const x = xs[i - 1];
-  return `Exemplar ${i} de ${xs.length}${copyTags(x)}${copyCover(x) ? '' : ' · sem foto'}`.replace(/&amp;/g, '&');
+  return `Exemplar ${i} de ${xs.length}${copyTags(x)}${copyCover(x) ? '' : ' · sem mídia'}`.replace(/&amp;/g, '&');
+}
+// o exemplar sem foto nem clipe: uma carta modelo, no tamanho da carta, que diz que falta a mídia. A imagem oficial ali
+// passaria por foto do exemplar (o leque mostra as cópias de verdade); o dono já tem o atalho para adicionar
+function noMediaCard(x, n) {
+  return `<div class="nomediacard" role="img" aria-label="Exemplar ${n} sem foto nem clipe">
+    <span class="nomediaicon" aria-hidden="true">${CAMERA}</span>
+    <b>Sem foto deste exemplar</b>
+    <span class="muted small">${esc(cardName(x.e.c, x.e.lang))}${copyTags(x)}</span>
+    ${RO() ? '' : '<button type="button" class="btn ghost small" data-media-add>+ Foto ou clipe</button>'}</div>`;
 }
 function fanHtml(e, xs) {
   const n = xs.length + 1, c = e.c;
@@ -696,7 +705,7 @@ function fanHtml(e, xs) {
   return `<div class="artfan" data-fan="0" data-fan-n="${n}">
     <div class="fanstage" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="A imagem oficial e os seus exemplares: use as setas para trocar">
       <div class="art fancard${e.foil ? ' foil' : ''}" data-fan-i="0">${img(c, true, e.lang)}</div>
-      ${xs.map((x, i) => { const cov = copyCover(x); return `<div class="art fancard${cov || !x.e.foil ? '' : ' foil'}" data-fan-i="${i + 1}">${!cov ? img(c, true, x.e.lang)
+      ${xs.map((x, i) => { const cov = copyCover(x); return `<div class="art fancard${cov ? '' : ' nomedia'}" data-fan-i="${i + 1}">${!cov ? noMediaCard(x, i + 1)
         : cov.kind === 'clip' ? `<video src="${esc(cov.url)}" poster="${esc(cov.poster || '')}" muted loop playsinline preload="none" aria-label="Clipe do exemplar ${i + 1}"></video>
           <button type="button" class="fanplay" data-fan-play aria-label="Pausar o clipe">${PAUSE}</button>`
         : `<img src="${esc(cov.url)}" alt="Foto do exemplar ${i + 1}" loading="lazy" draggable="false">`}</div>`; }).join('')}
@@ -736,7 +745,7 @@ function wireFan(root, xs, onShow, start = 0) {
     if (b) { b.dataset.fanStep ? step(+b.dataset.fanStep) : go(+b.dataset.fanGo); return; }
     const play = ev.target.closest('[data-fan-play]');  // o controle de parar e tocar o clipe (HIG: nada toca sem ele)
     if (play) { const v = play.parentElement.querySelector('video'); v.paused ? v.play().catch(() => {}) : v.pause(); clipButton(play.parentElement); return; }
-    const front = ev.target.closest('.fancard.front');
+    const front = ev.target.closest('.fancard.front:not(.nomedia)');  // a carta modelo não amplia: não há o que ver
     if (front && !stage.dataset.dragged) {
       const v = front.querySelector('video'), cap = root.querySelector('.fancap').textContent;
       if (v) { v.pause(); clipButton(front); mediaZoom({ kind: 'clip', url: v.getAttribute('src'), poster: v.getAttribute('poster') }, cap); }
@@ -888,7 +897,7 @@ function copyRow(x, n) {
   const from = x.run ? `${run?.kind === 'cadastro' ? 'Cadastro' : 'Abertura'} #${x.run}` : x.received ? 'Recebido numa troca' : 'Posto à mão';
   const state = x.trade ? 'na negociação' : x.lists?.length || x.locked ? `${LOCK} reservado` : '';
   return `<li><button type="button" class="copypick" data-copy-go="${n}" aria-label="Ver o exemplar ${n}">
-    <span class="copythumb">${copyCover(x) ? `<img src="${esc(copyCover(x).poster || copyCover(x).url)}" alt="" loading="lazy" draggable="false">` : img(x.e.c, false, x.e.lang)}</span>
+    <span class="copythumb${copyCover(x) ? '' : ' nomedia'}">${copyCover(x) ? `<img src="${esc(copyCover(x).poster || copyCover(x).url)}" alt="" loading="lazy" draggable="false">` : CAMERA}</span>
     <span class="copybody"><span><b>Exemplar ${n}</b>${copyTags(x)}</span>
       <span class="muted small">${from} · ${dt(run ? run.recorded_at || run.created_at : x.added).slice(0, 10)}${state ? ` · ${state}` : ''}</span></span>
     <span class="num copyval">${money(copyValue(x))}</span></button></li>`;
