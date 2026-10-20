@@ -49,6 +49,9 @@ RECHECK_MIN = 12  # ...e pontos suficientes para valer sozinha
 GRID_OVERLAP = 0.3  # cadastro: dois matches no mesmo lugar do frame são a mesma carta (reimpressão, outra arte)
 PHOTO_CARDS = 20  # foto: até quantas cartas (as cartas espalhadas na mesa passam das 9 de uma página)
 PHOTO_SET_INLIERS = 15  # foto: o set entra se uma carta dele firmar com folga (sozinho, um set acha parecidas fracas)
+PHOTO_MIN_INLIERS = 6  # foto: o menor match verificado vai para conferir (num quadro só, a carta não tem outros frames para firmar)
+PHOTO_CANDIDATES = 60  # foto: as candidatas casadas no scan (as reimpressões da mesma arte dividem os votos e tomam as vagas)
+PHOTO_SIZE_RATIO = 2.2  # foto: um match com a área tanto assim maior ou menor que a mediana das cartas firmes não é uma carta
 SCAN_VERSION = 1
 # memória de cada processo de trabalho: os descritores (128 floats) mais as árvores do FLANN, ~2,3 GB por milhão
 BYTES_PER_DESC = 128 * 4 * 4.5
@@ -62,12 +65,12 @@ _worker: dict = {}
 
 
 def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, grid: bool = False,
-                 cards: int = GRID_CARDS, full: frozenset | None = None) -> None:
+                 cards: int = GRID_CARDS, full: frozenset | None = None, photo: bool = False) -> None:
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
     ref = load_index(settings, set_codes, per_card, full=full)
     _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES), grid=grid,
-                   cards=cards)
+                   cards=cards, photo=photo)
 
 
 def _crop(frame: np.ndarray, m, ref=None) -> tuple[np.ndarray, float]:
@@ -90,11 +93,27 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
     grid = _worker["grid"]
     matches = _worker["matcher"].match(gray, candidates=_worker["cards"] if grid else 4)
+    if _worker["photo"]:
+        return _record(i, frame, _card_sized(matches), _worker["ref"], grid, PHOTO_MIN_INLIERS)
     return _record(i, frame, matches, _worker["ref"], grid)
 
 
-def _record(i: int, frame: np.ndarray, matches: list, ref, grid: bool) -> dict:
-    """O que o scan guarda de um frame: as cartas casadas (e, no cadastro, o recorte de cada uma)."""
+def _card_sized(matches: list) -> list:
+    """Foto: tira os matches com um tamanho que nenhuma carta da foto tem. As cartas de uma foto têm quase o mesmo
+    tamanho; a arte de uma carta repetida noutro objeto (o emblema com a arte do planeswalker, na #78) dá uma "carta"
+    com o dobro do tamanho, por cima das vizinhas, que tomaria o lugar delas. Com menos de 3 cartas firmes não há
+    mediana em que confiar."""
+    areas = [cv2.contourArea(np.float32(m.quad)) for m in matches]
+    firm = [a for m, a in zip(matches, areas) if m.inliers >= MIN_INLIERS]
+    if len(firm) < 3:
+        return matches
+    mid = float(np.median(firm))
+    return [m for m, a in zip(matches, areas) if mid / PHOTO_SIZE_RATIO < a < mid * PHOTO_SIZE_RATIO]
+
+
+def _record(i: int, frame: np.ndarray, matches: list, ref, grid: bool, floor: int = GRID_MIN_INLIERS) -> dict:
+    """O que o scan guarda de um frame: as cartas casadas (e, no cadastro, o recorte de cada uma, a partir de `floor`
+    pontos)."""
     h, w = frame.shape[:2]
     rec: dict = {
         "i": i,
@@ -107,7 +126,7 @@ def _record(i: int, frame: np.ndarray, matches: list, ref, grid: bool) -> dict:
         kept: list = []
         langs: list[dict[str, int]] = []  # a mesma carta na imagem do outro idioma, no mesmo lugar: diz o idioma
         for m in matches:
-            if m.inliers < GRID_MIN_INLIERS:
+            if m.inliers < floor:
                 continue
             same = next((k for k, x in enumerate(kept) if _overlap(m.quad, x.quad) >= GRID_OVERLAP), None)
             if same is None:
@@ -387,16 +406,26 @@ def _init_photo(root: str, gray: np.ndarray) -> None:
     _photo.update(settings=load_settings(Path(root)), gray=gray)
 
 
-def _photo_hit(code: str) -> bool:
-    """Um set tem alguma carta firme na foto (no processo de trabalho: o índice inteiro só dele)."""
-    matcher = Matcher(load_index(_photo["settings"], [code]), nfeatures=GRID_FEATURES)
-    return any(m.inliers >= PHOTO_SET_INLIERS for m in matcher.match(_photo["gray"], candidates=PHOTO_CARDS))
+def _photo_hits(code: str, settings: Settings | None = None, gray: np.ndarray | None = None) -> list[tuple[str, int]]:
+    """As cartas de um set casadas na foto, com os pontos, pelo índice inteiro só dele (no processo de trabalho, a
+    foto e a configuração vêm do `_init_photo`)."""
+    settings = settings or _photo["settings"]
+    matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
+    found = matcher.match(_photo["gray"] if gray is None else gray, candidates=PHOTO_CARDS)
+    return [(matcher.ref.card_ids[m.card], m.inliers) for m in found]
 
 
-def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: str = "lorcana") -> list[str]:
+def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: str = "lorcana",
+               seen_cards: set | None = None, codes: list[str] | None = None) -> list[str]:
     """Os sets das cartas de uma foto. O índice leve com todos os sets, que no vídeo soma dezenas de frames, num
-    quadro só acha uma carta ou duas: aqui cada set é procurado com o índice dele, inteiro (~2 s por set)."""
+    quadro só acha uma carta ou duas: aqui cada set é procurado com o índice dele, inteiro (~2 s por set).
+
+    `seen_cards` recebe as cartas casadas nos sets que entraram: com muitos sets, o scan usa o índice leve, e a carta
+    que aqui casou com 67 pontos lá casava com 7 e sumia (na #78). Com elas inteiras no índice do scan, firmam.
+    `codes` limita a busca a esses sets (os escolhidos pela pessoa)."""
     available = indexed_sets(settings, game)
+    if codes is not None:
+        available = [c for c in available if c in codes]
     if not available:
         raise RuntimeError(f"Nenhum set de {games.get(game).short} reconhecido ainda: baixe os sets na aba Sets "
                            "(ou `cardline sync`).")
@@ -404,23 +433,24 @@ def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: 
         return available
     gray = cv2.cvtColor(still, cv2.COLOR_RGB2GRAY)
     found = []
+
+    def take(n: int, code: str, hits: list[tuple[str, int]]) -> None:
+        progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n}/{len(available)})")
+        if any(inliers >= PHOTO_SET_INLIERS for _, inliers in hits):
+            found.append(code)
+            if seen_cards is not None:
+                seen_cards.update(card for card, inliers in hits if inliers >= SET_CANDIDATE_INLIERS)
+
     if settings.parallel_photo_sets and len(available) > 1:
         # todos os sets, como no varrimento de sempre (um atalho por candidatos perdia os sets fracos de uma página com
         # cartas de vários sets), mas em vários processos, cada um com o índice inteiro de um set por vez
         spawn = multiprocessing.get_context("spawn")
         with ProcessPoolExecutor(min(settings.workers, len(available)), spawn, _init_photo, (str(settings.root), gray)) as ex:
-            for n, (code, hit) in enumerate(zip(available, ex.map(_photo_hit, available)), 1):
-                progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n}/{len(available)})")
-                if hit:
-                    found.append(code)
-        if not found:
-            raise RuntimeError(f"Nenhuma carta reconhecida na foto. {NO_MATCH_HINT}")
-        return found
-    for n, code in enumerate(available):
-        progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n + 1}/{len(available)})")
-        matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
-        if any(m.inliers >= PHOTO_SET_INLIERS for m in matcher.match(gray, candidates=PHOTO_CARDS)):
-            found.append(code)
+            for n, (code, hits) in enumerate(zip(available, ex.map(_photo_hits, available)), 1):
+                take(n, code, hits)
+    else:
+        for n, code in enumerate(available, 1):
+            take(n, code, _photo_hits(code, settings, gray))
     if not found:
         raise RuntimeError(f"Nenhuma carta reconhecida na foto. {NO_MATCH_HINT}")
     return found
@@ -530,7 +560,7 @@ def _missing_cards(cards: list[dict], records: list[dict], card_of, pack_size: i
 
 
 def _weak_photo_cards(rec: dict, card_of, run_dir: Path) -> list[dict]:
-    """Foto: as cartas que casaram de leve (entre GRID_MIN_INLIERS e MIN_INLIERS pontos). Numa foto não há outros
+    """Foto: as cartas que casaram de leve (entre PHOTO_MIN_INLIERS e MIN_INLIERS pontos). Numa foto não há outros
     quadros para elas firmarem, então vão para conferir, com o recorte, em vez de entrar ou sumir."""
     weak = [m for m in rec.get("grid", []) if m["inliers"] < MIN_INLIERS]
     out = []
@@ -686,11 +716,17 @@ def _load_media(video: Path, kind: str):
 def _detect(settings: Settings, still, info: VideoInfo, kind: str, game: str, progress: Progress, hint: list[str] | None) -> dict:
     """A detecção dos sets: com a lista escolhida pela pessoa, é ela; senão o reconhecimento acha os sets pelo vídeo (ou pela foto)
     e guarda os sets que apareceram de leve e as cartas que viu (que ficam com todos os pontos no índice do scan)."""
-    if hint:
-        return {"auto": False, "sets": list(hint), "weak_sets": [], "seen_cards": []}
     weak: list[dict] = []
     seen: set[str] = set()
-    codes = (photo_sets(settings, still, progress, game) if still is not None
+    if hint:
+        if still is not None and plan_workers(settings, list(hint))[0] is not None:
+            # muitos sets escolhidos: o scan vai usar o índice leve, e as cartas da foto precisam dos pontos todos
+            try:
+                photo_sets(settings, still, progress, game, seen, codes=list(hint))
+            except RuntimeError:
+                pass  # nada firme em nenhum set: o scan diz isso com as palavras dele
+        return {"auto": False, "sets": list(hint), "weak_sets": [], "seen_cards": sorted(seen)}
+    codes = (photo_sets(settings, still, progress, game, seen) if still is not None
              else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak, seen_cards=seen))
     ann.release()  # a detecção dos sets acabou: o índice HNSW sai da memória antes do que vem
     return {"auto": True, "sets": codes, "weak_sets": weak, "seen_cards": sorted(seen)}
@@ -754,7 +790,7 @@ def scan_video(
     tracking = grid and mode != "fichario" and (settings.track_cards or mode == "mesa")  # o rastreio pela mesa (`track.py`)
     if still is not None:  # um quadro só: no próprio processo, sem o pool
         progress(0.8, "Lendo as cartas da foto")
-        _init_worker(str(settings.root), set_codes, per_card, grid=True, cards=PHOTO_CARDS)
+        _init_worker(str(settings.root), set_codes, per_card, grid=True, cards=PHOTO_CANDIDATES, full=full, photo=True)
         records.append(_analyze((0, still)))
     elif settings.shared_scan_index:
         # O FLANN monta árvores aleatórias com o gerador de números do OpenCV. Um processo de trabalho novo parte sempre do mesmo

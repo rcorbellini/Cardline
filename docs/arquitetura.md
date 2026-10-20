@@ -46,7 +46,13 @@ vídeo pronto, e onde cada coisa mora.
    - O **cadastro** para no `commit`: não tem valor pago nem vídeo. Ele aceita uma foto no lugar do vídeo
      (`photo.py`): o scan lê um quadro só, e cada carta firme nele é uma cópia (`scan._photo_events`). Sem os sets
      escolhidos, `scan.photo_sets` procura a foto em cada set com o índice inteiro dele, porque o índice leve com todos
-     os sets, que no vídeo soma dezenas de quadros, num quadro só acha uma carta ou duas.
+     os sets, que no vídeo soma dezenas de quadros, num quadro só acha uma carta ou duas. As cartas que essa busca
+     casou (`seen_cards`) ficam com todos os pontos no índice do scan: com muitos sets o scan usa o índice leve, e na
+     #78 uma carta que casava com 67 pontos no set dela casava com 7 nele e sumia. Com os sets escolhidos e muitos
+     deles, a busca roda só nos escolhidos, para achar essas cartas.
+     No scan da foto, as reimpressões da mesma arte dividem os votos, então ele casa `PHOTO_CANDIDATES` candidatas
+     (não só `PHOTO_CARDS`), e `scan._card_sized` tira o match com um tamanho que nenhuma carta da foto tem (a arte do
+     planeswalker num emblema dava uma "carta" com o dobro do tamanho, por cima das vizinhas).
    - Os **selados** trocam `scan`, `prices` e `commit` por versões para boosters fechados (`packs.py` e
      `sealed.py`). Eles também aceitam uma foto: `packs.photo_boosters` acha o booster mais visível, tapa ele de
      cinza e busca de novo, até não sobrar nenhum, porque o matcher acha um booster por set em cada busca. A foto
@@ -64,7 +70,8 @@ vídeo pronto, e onde cada coisa mora.
      escolher. Na abertura, `scan._missing_cards` cria um item por carta que falta para fechar o booster (até 2; mais
      que isso é carta repetida), no maior intervalo entre duas cartas, com as cartas que passaram de leve como
      sugestões e, em Lorcana, a raridade que falta (`foil.missing_rarity`). Na foto, `scan._weak_photo_cards` cria um
-     item, com o recorte, para cada carta que casou entre `GRID_MIN_INLIERS` e `MIN_INLIERS`. `collection.resolve_unsure`
+     item, com o recorte, para cada carta que casou entre `PHOTO_MIN_INLIERS` (6, o menor match verificado) e `MIN_INLIERS`:
+     sem outros quadros para firmar, o que casou de leve vai para conferir em vez de sumir. `collection.resolve_unsure`
      transforma o item na carta escolhida (`manual`, `from_unsure`), e `dismiss_unsure` o descarta para `dismissed`.
      No cadastro em vídeo, `scan._weak_video_cards` cria um item para a carta que ficou `GRID_MIN_RUN` frames à vista
      sem firmar.
