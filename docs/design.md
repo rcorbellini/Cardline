@@ -839,6 +839,7 @@ mesmo em todos os gráficos:
 - **Da cópia para a pipeline (19/10/2026):** o "Abertura #N" / "Cadastro #N" da cópia abre a pipeline com `?t=SEGUNDOS` (só vídeo):
   o player do "Original enviado" vai ao instante da carta, meio segundo antes, e a tela rola até ele (`runSeek`, `seekOriginal`;
   espera o `loadedmetadata`, porque o navegador ignora `currentTime` antes dele). Foto não leva o `t`.
-- **Outro idioma:** a coleção separa a carta por idioma (cada um com o seu nome e a sua imagem); quando há cópias do mesmo
-  acabamento em outro idioma, o detalhe ganha a linha "Em outro idioma" (em "Preço de hoje", embaixo de "Na coleção") com um botão
-  "Português · 1 ×" que abre aquela entrada. Sem isso, o detalhe mostrava uma cópia e a estatística, duas.
+- **Outras impressões (20/10/2026):** a coleção separa a carta por impressão, acabamento e idioma, mas o deck conta pelo nome. Quando
+  há outras entradas da mesma carta (mesmo nome e subtítulo), o detalhe ganha, em "Preço de hoje", embaixo de "Na coleção", a linha
+  "Outras impressões" (um botão por entrada: "AKH 48 · PT · foil · 2 ×", que abre aquela entrada) e "Ao todo, pelo nome", a soma que
+  o deck usa. Sem isso, o detalhe aberto pelo deck dizia "3 de 3" na lista e "1 ×" na coleção.

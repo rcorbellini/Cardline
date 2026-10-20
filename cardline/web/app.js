@@ -705,8 +705,10 @@ function openCard(e) {
   openEntry = e;
   const c = e.c, r = rar(c.rarity), fl = G().foil_label, own = !RO();
   const shots = fanShots(e);  // as cópias com foto (o recorte do scan)
-  // a coleção separa a carta por idioma (cada uma tem o seu nome e a sua imagem): as outras avisam que há mais cópias
-  const others = entries.filter(o => o !== e && o.card === e.card && o.foil === e.foil);
+  // a coleção separa a carta por impressão, acabamento e idioma, mas o deck conta pelo nome: as outras entradas da mesma carta
+  // aparecem no detalhe, com a quantidade de cada uma
+  const same = o => o.c.name === c.name && (o.c.version || '') === (c.version || '');
+  const others = entries.filter(o => o !== e && same(o));
   const copies = e.copies.map(x => {
     const run = S.runsAll.find(r => r.id === x.run);
     const cadastro = run?.kind === 'cadastro';
@@ -743,7 +745,8 @@ function openCard(e) {
           ${kv('Normal', money(c.usd), !e.foil)}
           ${kv(esc(fl), money(c.usd_foil), e.foil)}
           ${e.qty ? kv('Na coleção', `${e.qty} × · ${money(e.value)}`) : ''}
-          ${others.length ? kv('Em outro idioma', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${o.lang === 'pt' ? 'Português' : 'Inglês'} · ${o.qty} ×</button>`).join(' · ')) : ''}
+          ${others.length ? kv('Outras impressões', others.map(o => `<button type="button" class="linkbtn" data-other-entry="${entries.indexOf(o)}">${esc(shortCode(o.c.set))} ${esc(o.c.number)}${o.lang === 'pt' ? ' · PT' : ''}${o.foil ? ` · ${esc(fl)}` : ''} · ${o.qty} ×</button>`).join('<br>')) : ''}
+          ${others.length ? kv('Ao todo, pelo nome', `${e.qty + others.reduce((n, o) => n + o.qty, 0)} ×`) : ''}
         </dl>
         ${own || !e.qty ? '' : `<div class="cardactions">${interestButton(e)}</div>${interestHint(e)}`}
         ${listsSection(e)}

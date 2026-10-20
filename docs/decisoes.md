@@ -367,7 +367,8 @@ problema jurídico.
   em português). Os limiares saíram de uma pipeline só: se aparecer erro, meça de novo antes de mexer.
 - **Não resolvido:** a impressão exata (na #91, uma Tormod's Crypt do DMR sai como M15, e a Cryptic Serpent do CMM como AKH): só o
   rodapé (set e número) distingue, e é a ideia do OCR do rodapé, ainda não feita.
-- **O detalhe da carta** avisa "Em outro idioma" quando há cópias da mesma carta em outro idioma, com o botão para abrir.
+- **O detalhe da carta** mostra "Outras impressões" e "Ao todo, pelo nome" quando há cópias da mesma carta em outra impressão ou
+  idioma. O deck já contava pelo nome (a #91 fechava 31 de 31, com as 3 Cryptic Serpent); a tela é que mostrava só a impressão exata.
 
 ## Detecção de foil (19/10/2026)
 
