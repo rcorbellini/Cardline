@@ -63,6 +63,15 @@ def with_pans(frames: Iterable[np.ndarray], pans: dict[int, tuple[float, float]]
         yield frame
 
 
+def travel(records: list[dict]) -> float:
+    """O quanto a câmera andou de um lado a outro do vídeo, em larguras do quadro (o maior entre x e y). Uma pilha filmada de
+    cima quase não anda (a #88: 0,05); a mesa com a câmera passeando anda várias larguras (a #91: 6,3)."""
+    if not any("pan" in r for r in records):
+        return 0.0
+    path = np.cumsum([np.asarray(r.get("pan", (0.0, 0.0)), np.float32) for r in sorted(records, key=lambda r: r["i"])], axis=0)
+    return float((path.max(axis=0) - path.min(axis=0)).max())
+
+
 def _center(quad) -> np.ndarray:
     return np.asarray(quad, np.float32).mean(axis=0)
 

@@ -621,7 +621,7 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
     cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets e, com
     `pile_more_sets`, também com os sets que o scan não estava olhando (os que acharem carta entram nos sets do scan). Devolve
     os eventos, os sets, o índice de nomes e o mapa carta → entrada (os mesmos, se o vídeo não é uma pilha)."""
-    quad = pile.detect(events)
+    quad = pile.detect(events) if track.travel(records) < pile.MAX_PAN else None  # câmera passeando: cartas espalhadas na mesa
     if quad is None:
         return events, set_codes, ref, base
     names: dict[int, tuple[str, str]] = {}

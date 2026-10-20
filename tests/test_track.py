@@ -94,3 +94,11 @@ def test_a_weak_track_seen_in_the_same_frame_as_a_firm_equal_card_is_another_cop
     # uma carta não está em dois lugares: duas leituras do mesmo desenho no mesmo quadro são duas cartas, mesmo a meia largura
     records = [rec(i, [match("crypt", 0.2, 0.5, 14), match("crypt", 0.35, 0.5, 9)]) for i in range(8)]
     assert len(track.segment(records, 10, lambda card: card, 12, 5, [])) == 2
+
+
+def test_travel_tells_a_still_camera_from_one_walking_over_the_table():
+    still = [rec(i, [], pan=(0.002, -0.001) if i % 2 else (-0.002, 0.001)) for i in range(100)]
+    walking = [rec(i, [], pan=(-0.08, 0.0)) for i in range(100)]
+    assert track.travel(still) < 0.1
+    assert track.travel(walking) > 5
+    assert track.travel([{"i": 0, "matches": [], "grid": []}]) == 0.0  # sem o deslocamento (rastreio desligado): não trava nada

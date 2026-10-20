@@ -18,6 +18,7 @@ from collections.abc import Callable
 import cv2
 import numpy as np
 
+MAX_PAN = 1.0  # a câmera passeou mais que isso (larguras do quadro, `track.travel`): é a mesa, não uma pilha
 MIN_CARDS = 8  # cartas achadas para falar em pilha
 SHARE = 0.7  # fração delas no mesmo lugar do quadro
 SAME_PLACE = 0.5  # IoU das caixas para ser "o mesmo lugar"

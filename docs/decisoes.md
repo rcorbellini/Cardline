@@ -323,9 +323,15 @@ problema jurídico.
   quando há uma carta firme igual (o mesmo desenho ou nome) e ele é outra cópia: aparece NO MESMO QUADRO que ela (uma carta não
   está em dois lugares) ou está a uma largura de carta ou mais de TODAS as firmes iguais (`APART`). Perto de uma firme e nunca com
   ela no mesmo quadro, é ela de novo com a panorâmica errando a posição, e continua fraco.
+- **O modo pilha não liga com a câmera passeando (20/10/2026):** com a mesa em larguras de carta a #91 ficou em 0,74 de cartas "no mesmo
+  lugar do quadro" (o mínimo é 0,70; antes, 0,69: o detector estava no limite), entrou no modo pilha, juntou as cópias iguais e saíram
+  19 cartas. Agora o modo pilha só vale se a câmera andou menos de uma largura de quadro de um lado a outro do vídeo
+  (`track.travel`, `pile.MAX_PAN`). Medido: a pilha #88 andou 0,05; a mesa #91, #82 e #65 andaram 6 a 7; #60 2,3; #63 1,9; #64 1,0.
+  Sem o deslocamento (rastreio desligado) o limite não trava nada.
 - **Medido** (registros do scan, sem o resto da pipeline): #91 31 cartas, com a composição conferida na mesa (Tormod's Crypt 3,
   Cryptic Serpent 3, Counterspell 3); #89 e #90 de 35 para 33. Os dois últimos ainda contam a mesma Tormod's Crypt em português
-  duas vezes (a câmera borra numa subida rápida e o rastro quebra), e não está resolvido.
+  duas vezes (a câmera borra numa subida rápida e o rastro quebra), e não está resolvido. O scan completo da #91 (rastreio e modo
+  pilha ligados): 31 cartas, Tormod's Crypt 3, Cryptic Serpent 3, Counterspell 3.
 
 ## Cadastro de uma pilha de cartas (19/10/2026)
 
