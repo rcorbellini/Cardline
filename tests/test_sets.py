@@ -60,6 +60,22 @@ def tcgcsv(monkeypatch):
     return calls
 
 
+def test_quest_sets_the_lorcast_does_not_list_come_from_the_tcgplayer_groups(settings, monkeypatch):
+    groups = {"results": [
+        {"groupId": 1, "abbreviation": "1", "name": "The First Chapter"},
+        {"groupId": 7, "abbreviation": "Q1", "name": "Illumineer's Quest: Deep Trouble", "publishedOn": "2024-05-17T00:00:00"},
+        {"groupId": 8, "abbreviation": "P1", "name": "Illumineer's Quest: Promo (já existe)"},
+        {"groupId": 9, "abbreviation": None, "name": "Illumineer's Quest: sem sigla"}]}
+    monkeypatch.setattr(catalog.lorcast, "fetch", lambda url, timeout=60: json.dumps(groups).encode())
+    con = db.connect(settings.db_path)
+    assert catalog.sync_quest_sets(con) == 1
+    row = con.execute("SELECT * FROM sets WHERE code = 'Q1'").fetchone()
+    assert (row["name"], row["released_at"], row["tcg_group_id"], row["booster"], row["game"]) == (
+        "Illumineer's Quest: Deep Trouble", "2024-05-17", 7, 0, "lorcana")
+    assert con.execute("SELECT name FROM sets WHERE code = 'P1'").fetchone()["name"] == "Promo Set 1"
+    assert catalog.sync_quest_sets(con) == 0
+
+
 def icon_row(settings, code):
     return db.connect(settings.db_path).execute("SELECT * FROM sets WHERE code = ?", (code,)).fetchone()
 

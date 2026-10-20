@@ -78,6 +78,9 @@ def sync(settings: Settings, set_codes: list[str] | None = None, images: bool = 
         (_sync_lorcana if key == "lorcana" else _sync_other)(settings, con, key, codes, images)
     db.record_value(con)  # preços novos: um ponto no gráfico de valor da coleção por data
     try:
+        quests = sync_quest_sets(con)
+        if quests:
+            print(f"Lorcana: {quests} sets de Illumineer's Quest vindos do TCGplayer")
         synced = sync_set_icons(settings, con)
         print(f"Ícones de set: {synced} novos" if synced else "Ícones de set: em dia")
     except (OSError, ValueError, KeyError) as e:  # tcgcsv fora do ar não invalida o catálogo já sincronizado
@@ -228,6 +231,24 @@ def sync_set_icons(settings: Settings, con, only: list[str] | None = None, force
         if rows:
             done += _sync_icons(settings, con, game, rows, bool(only), force)
     return done
+
+
+def sync_quest_sets(con) -> int:
+    """Os "Illumineer's Quest" (jogo cooperativo, um kit por set) que o Lorcast não lista: entram pelo grupo do TCGplayer,
+    para os selados deles poderem ser reconhecidos e registrados. Sem cartas e sem foto de booster."""
+    groups = json.loads(lorcast.fetch(f"{tcgcsv('lorcana')}/groups"))["results"]
+    known = {r["code"] for r in con.execute("SELECT code FROM sets")}
+    added = 0
+    with con:
+        for g in groups:
+            code = g.get("abbreviation")
+            if not code or code in known or not g["name"].startswith("Illumineer's Quest"):
+                continue
+            db.upsert_set(con, {"code": code, "id": code, "name": g["name"], "released_at": (g.get("publishedOn") or "")[:10] or None,
+                                "game": "lorcana", "booster": False, "abbr": code})
+            con.execute("UPDATE sets SET tcg_group_id = ? WHERE code = ?", (g["groupId"], code))
+            added += 1
+    return added
 
 
 def _sync_icons(settings: Settings, con, game: str, sets: list, strict: bool, force: bool) -> int:

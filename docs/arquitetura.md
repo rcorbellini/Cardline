@@ -52,7 +52,10 @@ vídeo pronto, e onde cada coisa mora.
      cinza e busca de novo, até não sobrar nenhum, porque o matcher acha um booster por set em cada busca. A foto
      não gera vídeo: o `create_run` desliga o overlay, e os passos dele e da narração ficam pulados. Com os
      boosters tapados, `packs.photo_products` compara a foto com as fotos dos outros selados dos sets
-     (`product_refs`, índice em `data/cache/index/products-<jogo>.npz`). O lugar de cada objeto vem dos pontos que
+     (`product_refs`, índice em `data/cache/index/products-<jogo>.npz`). Entram os sets com a foto do booster e os que
+     só têm produtos no TCGplayer: os Illumineer's Quest (o kit é o selado do set) entram pelo grupo do tcgcsv
+     (`catalog.sync_quest_sets`), porque o Lorcast só lista o Q3. A proporção do objeto é conferida contra a da foto
+     oficial dele (`Matcher(relative_aspect=True)`), senão um kit largo seria descartado como "não é uma carta". O lugar de cada objeto vem dos pontos que
      casaram (`Match.points`), e o que casa com outra parte do mesmo objeto vira mais uma sugestão dele. Cada objeto
      vai para `unsure` (`reason: "product"`); `packs.resolve_product` o transforma num item com `product: true`, que
      `sealed.price_packs` cota pelo produto e `register_packs` registra à parte dos boosters do set.

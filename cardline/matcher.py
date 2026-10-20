@@ -45,8 +45,13 @@ def detect(sift, gray: np.ndarray, compact: bool = False) -> Features | None:
 
 
 class Matcher:
-    def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES):
+    relative_aspect = False  # (as subclasses com outro índice não passam pelo __init__)
+
+    def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES, relative_aspect: bool = False):
+        """`relative_aspect`: a proporção do objeto no quadro é comparada com a da foto de referência dele, não com a de uma
+        carta. Para selados (caixas e kits largos), que não têm a proporção de carta."""
         self.ref = ref
+        self.relative_aspect = relative_aspect
         self.sift = cv2.SIFT_create(nfeatures=nfeatures)
         self.flann = cv2.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 64})
         self.flann.add([ref.desc])
@@ -87,15 +92,16 @@ class Matcher:
             cw, ch = ref.sizes[card]
             corners = np.float32([[0, 0], [cw, 0], [cw, ch], [0, ch]]).reshape(-1, 1, 2)
             quad = cv2.perspectiveTransform(corners, H).reshape(4, 2)
-            if not _plausible(quad, w * h):
+            if not _plausible(quad, w * h, cw / ch if self.relative_aspect else None):
                 continue
             out.append(Match(int(card), int(mask.sum()), int(votes[card]), H, quad, dst[mask.ravel() == 1]))
         out.sort(key=lambda m: -m.inliers)
         return out
 
 
-def _plausible(quad: np.ndarray, frame_area: float) -> bool:
-    """Descarta homografias degeneradas: a carta precisa ser um quadrilátero convexo e razoável."""
+def _plausible(quad: np.ndarray, frame_area: float, aspect: float | None = None) -> bool:
+    """Descarta homografias degeneradas: a carta precisa ser um quadrilátero convexo e razoável. `aspect`: a proporção
+    (largura/altura) da imagem de referência, quando não é a de uma carta."""
     if not cv2.isContourConvex(quad.astype(np.float32).reshape(-1, 1, 2)):
         return False
     area = cv2.contourArea(quad.astype(np.float32))
@@ -103,4 +109,5 @@ def _plausible(quad: np.ndarray, frame_area: float) -> bool:
         return False
     sides = np.linalg.norm(quad - np.roll(quad, -1, axis=0), axis=1)
     top, right, bottom, left = sides
-    return 0.6 < top / bottom < 1.6 and 0.6 < left / right < 1.6 and 0.45 < (top + bottom) / (left + right) < 1.1
+    low, high = (0.45, 1.1) if aspect is None else (aspect * 0.62, aspect * 1.53)  # os limites de carta, em torno de 0,72
+    return 0.6 < top / bottom < 1.6 and 0.6 < left / right < 1.6 and low < (top + bottom) / (left + right) < high

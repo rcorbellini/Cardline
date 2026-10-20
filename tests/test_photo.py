@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from cardline import packs, photo
+from cardline import db, packs, photo
 from cardline.config import Settings
 from cardline.scan import _photo_events
 from cardline.server import create_app
@@ -97,6 +97,34 @@ def test_a_photo_finds_every_booster_even_two_of_the_same_set(tmp_path):
     assert [f["set"] for f in found] == ["A", "A", "B"]
     assert found[0]["quad"][0][0] < found[1]["quad"][0][0]  # na ordem de leitura: o da esquerda primeiro
     assert all(f["inliers"] >= packs.MIN_INLIERS for f in found)
+
+
+def test_a_wide_kit_is_found_even_though_it_is_not_card_shaped(tmp_path):
+    """O kit do Illumineer's Quest: Deep Trouble é mais largo que alto; a proporção vale em relação à foto oficial."""
+    wide = cv2.resize(booster_art(9), (330, 240))
+    path = tmp_path / "601.png"
+    Image.fromarray(np.dstack([wide, np.full(wide.shape[:2], 255, np.uint8)])).save(path)
+    refs = [{"product_id": 601, "set": "Q1", "name": "Kit largo", "path": path}]
+    ref = packs.load_product_index(Settings(root=tmp_path), refs, "lorcana")
+    table = np.full((900, 1000, 3), 150, np.uint8)
+    kit = cv2.resize(wide, None, fx=1.6, fy=1.6)
+    table[300:300 + kit.shape[0], 200:200 + kit.shape[1]] = kit
+    found = packs.photo_products(ref, refs, table, boosters=[])
+    assert len(found) == 1 and found[0]["candidates"][0]["set"] == "Q1"
+
+
+def test_the_products_to_look_for_include_sets_that_only_have_a_kit(tmp_path, monkeypatch):
+    settings = Settings(root=tmp_path)
+    con = db.connect(settings.db_path)
+    for code, group, icon, booster in (("1", 101, "data/cache/sets/1.png", 1), ("Q1", 102, None, 0), ("P1", None, None, 0)):
+        db.upsert_set(con, {"code": code, "id": code, "name": code, "released_at": "2024-05-17", "booster": bool(booster)})
+        con.execute("UPDATE sets SET tcg_group_id = ?, icon = ?, icon_source = ? WHERE code = ?",
+                    (group, icon, "tcgplayer" if icon else None, code))
+    con.commit()
+    monkeypatch.setattr(packs.sealed, "products", lambda settings, con, code, stale_ok=False: [
+        {"product_id": {"1": 1, "Q1": 2}[code], "name": f"Kit {code}"}, {"product_id": 9, "name": "Booster Pack"}])
+    monkeypatch.setattr(packs.sealed, "image_file", lambda settings, product_id, width: tmp_path / f"{product_id}.webp")
+    assert [(r["set"], r["product_id"]) for r in packs.product_refs(settings, con, "lorcana")] == [("1", 1), ("Q1", 2)]
 
 
 def test_the_collection_signup_takes_a_photo_and_the_opening_does_not(client, tmp_path):

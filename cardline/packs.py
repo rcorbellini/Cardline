@@ -162,9 +162,12 @@ def photo_boosters(ref: RefIndex, still: np.ndarray, progress: Progress | None =
 
 
 def product_refs(settings: Settings, con, game: str, progress: Progress | None = None) -> list[dict]:
-    """Os selados que não são o booster avulso, dos sets com a foto do booster, com a foto (baixada uma vez)."""
+    """Os selados que não são o booster avulso, com a foto (baixada uma vez). Dos sets com a foto do booster e dos que só
+    têm produtos no TCGplayer (Illumineer's Quest: o kit é o selado do set)."""
     out = []
-    codes = [code for code, _ in reference_sets(con, game)]
+    codes = [r["code"] for r in con.execute(
+        "SELECT code FROM sets WHERE game = ? AND tcg_group_id IS NOT NULL AND (icon_source = 'tcgplayer' AND icon IS NOT NULL"
+        " OR booster = 0 AND icon IS NULL) ORDER BY released_at, code", (game,))]
     for k, code in enumerate(codes):
         if progress:
             progress(None, f"Preparando as fotos dos selados ({k + 1}/{len(codes)} sets)")
@@ -229,7 +232,7 @@ def photo_products(ref: RefIndex, refs: list[dict], still: np.ndarray, boosters:
     for b in boosters:
         cv2.fillConvexPoly(work, (np.asarray(b["quad"]) * [w, h]).astype(np.int32), (128, 128, 128))
     by_id = {str(r["product_id"]): r for r in refs}
-    matcher, found = Matcher(ref), []
+    matcher, found = Matcher(ref, relative_aspect=True), []  # caixas e kits largos não têm a proporção de uma carta
     for _ in range(PHOTO_PRODUCTS):
         hits = matcher.match(cv2.cvtColor(work, cv2.COLOR_RGB2GRAY), candidates=PRODUCT_CANDIDATES + 2)
         if not hits or hits[0].inliers < PRODUCT_MIN_INLIERS:
