@@ -46,6 +46,23 @@ def test_sealed_products_come_from_the_set_group_without_the_cards(settings, tcg
         assert client.get("/api/sealed/products?set=99").status_code == 404
 
 
+def test_sealed_prices_loaded_today_are_not_fetched_again(settings, tcg, monkeypatch):
+    calls = []
+    real = sealed.lorcast.fetch
+    monkeypatch.setattr(sealed.lorcast, "fetch", lambda url, timeout=60: (calls.append(url), real(url, timeout))[1])
+    with TestClient(create_app(settings)) as client:
+        client.get("/api/sealed/products?set=1")
+        client.get("/api/sealed/products?set=1")
+        assert sum(u.endswith("/prices") for u in calls) == 1  # no mesmo dia, o que já veio vale
+        client.post("/api/sealed", json={"set_code": "1", "product_id": 2, "qty": 1})
+        tcg[2] = 20.0
+        con = db.connect(settings.db_path)
+        sealed.refresh_prices(settings, con)
+        assert sum(u.endswith("/prices") for u in calls) == 1
+        sealed.refresh_prices(settings, con, force=True)
+        assert sum(u.endswith("/prices") for u in calls) == 2
+
+
 def test_sealed_items_have_value_paid_and_follow_the_prices(settings, tcg):
     with TestClient(create_app(settings)) as client:
         r = client.post("/api/sealed", json={"set_code": "1", "product_id": 2, "qty": 3, "paid": 40, "paid_currency": "BRL"})
@@ -62,7 +79,7 @@ def test_sealed_items_have_value_paid_and_follow_the_prices(settings, tcg):
         assert item["qty"] == 2 and item["paid"] is None
         tcg[2] = 20.0  # o preço de mercado mudou
         con = db.connect(settings.db_path)
-        assert sealed.refresh_prices(settings, con) == 1
+        assert sealed.refresh_prices(settings, con, force=True) == 1
         assert client.get("/api/sealed").json()["value_usd"] == 40.0
         day = client.get("/api/history").json()["value"][-1]
         assert day["sealed_usd"] == 40.0  # o gráfico de valor por data ganha a linha dos selados
@@ -145,7 +162,7 @@ def test_the_sealed_price_history_grows_with_each_update(settings, tcg):
             con.execute("INSERT INTO sealed_prices(product_id, day, usd) VALUES (2, '2026-01-01', 15.0)")
         assert [p["usd"] for p in client.get("/api/sealed/prices?product=2").json()] == [15.0, 17.23]
         tcg[2] = 21.5
-        sealed.refresh_prices(settings, con)
+        sealed.refresh_prices(settings, con, force=True)
         series = client.get("/api/sealed/prices?product=2").json()
         assert [p["usd"] for p in series] == [15.0, 21.5]  # o dia de hoje fica com o último preço
         assert series[-1]["day"] == db.now()[:10]

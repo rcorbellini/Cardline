@@ -756,7 +756,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |
 | PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil) e `{"scan_sets": {"auto": true, "sets": [], "more": ["mtg-ecl"], "skip": ["mtg-hob"]}}` (os sets do cadastro: automático, a lista escolhida, os a mais e os desligados); só o que for enviado muda |
-| POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção (o preço na abertura não muda) |
+| POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção; o set já atualizado hoje fica como está (o preço na abertura não muda) |
 | GET / POST | `/api/sealed` | selados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |
 | GET | `/api/sealed/boosters` | os boosters fechados, para escolher numa abertura (`sealed_id` e `sealed_qty` na criação) |
@@ -799,7 +799,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 |---|---|---|
 | Identificar cartas | casa os frames com as imagens oficiais e acha quando cada carta aparece | `scan.json`, `crops/` |
 | Conferir com IA local | (opcional) um modelo de visão do Ollama lê nome e número de cada recorte | `scan.json` |
-| Atualizar preços | busca os preços de hoje do set e fixa o preço da abertura de cada carta (foil ou não); ao reprocessar, o preço da abertura é mantido, e uma carta nova recebe o preço do dia da abertura | `scan.json` |
+| Atualizar preços | busca os preços de hoje do set (no mesmo dia, usa os que já tem) e fixa o preço da abertura de cada carta (foil ou não); ao reprocessar, o preço da abertura é mantido, e uma carta nova recebe o preço do dia da abertura | `scan.json` |
 | Registrar na coleção | substitui as cartas que esta pipeline tinha registrado | banco |
 | Gerar vídeo com overlay | vídeo 1080×1920: capa (o primeiro frame parado, com o booster e o valor pago, e, se pedido, as 3 cartas mais valiosas do set), etiquetas com um "ka-ching" de caixa registradora a cada carta, aplausos quando a soma alcança o valor pago, painel do booster (ícone do set e total animado) e resumo (com valor pago e resultado) | `overlay.mp4`, `overlay.jpg` (a capa), `overlay.json` (tempos) |
 | Narrar o vídeo | (opcional) escreve o roteiro, grava cada fala com a voz e mistura com o som do vídeo | `narrado.mp4`, `narracao/` |

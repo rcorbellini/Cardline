@@ -448,10 +448,12 @@ def _prices(ctx: RunContext) -> str:
         if missing:
             msg += f" · sem preço agora para o set {', '.join(missing)}"
         return msg
-    from .catalog import fetch_cards
+    from .catalog import fetch_cards, prices_fresh
 
     fetched_at, offline = db.now(), []
     for code in sorted({c["set"] for c in scan["cards"]}):
+        if prices_fresh(ctx.con, code):  # já buscados hoje: a fonte só muda uma vez por dia
+            continue
         ctx.progress(None, f"Buscando preços atuais do set {games.short_code(code)}")
         try:
             rows = fetch_cards(ctx.con, code, langs=())  # só os preços

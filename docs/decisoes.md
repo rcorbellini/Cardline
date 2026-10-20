@@ -369,6 +369,16 @@ problema jurídico.
   Na replay, outra "My Precious" (17 pontos, 52 s) virou Orcrist (42 pontos). Custo: carregar o índice completo dos sets que têm
   carta fraca, uns segundos.
 
+## Preços: uma busca por dia (20/10/2026)
+
+- **A regra:** o set cujos preços já foram buscados hoje (`prices_updated_at` com a data de hoje, `catalog.prices_fresh`) não vai de novo
+  à fonte, em nenhum caminho: o passo `prices` da pipeline, o botão e a tarefa "Atualizar preços" e a atualização dos selados
+  (`sealed._fetch(daily=True)`: o cache do tcgcsv de hoje vale). Motivo: Scryfall, Lorcast, TCGdex e tcgcsv mudam os preços uma vez por dia,
+  o histórico guarda um ponto por dia, e reprocessar ou clicar de novo só gastava rede e a cota das fontes.
+- **Forçar:** `catalog.refresh_prices(..., force=True)` e `sealed.refresh_prices(..., force=True)` (só no código, para os testes e
+  para quem precisar). `cardline sync` continua buscando tudo. A mensagem da tarefa diz "Os preços de hoje já estavam atualizados".
+- **Sem preço novo no dia seguinte?** O set só conta como "de hoje" com a data de hoje: amanhã a primeira atualização busca de novo.
+
 ## Idioma da carta de Magic pelo título (19/10/2026)
 
 - **O problema:** na #91 (31 cartas, idioma conferido a olho) o voto do reconhecimento acertou 22: 8 cartas em inglês saíram como

@@ -2628,7 +2628,8 @@ def create_app(settings: Settings) -> FastAPI:
             before = everything(c, uid)
             names = {r["code"]: r["name"] for r in c.execute("SELECT code, name FROM sets")}
             try:
-                done = refresh_prices(settings, collection_sets(uid), lambda f, m=None: progress(0.8 * f, m))["sets"]
+                got = refresh_prices(settings, collection_sets(uid), lambda f, m=None: progress(0.8 * f, m))
+                done, skipped = got["sets"], got["skipped"]  # o set já atualizado hoje não vai de novo à fonte
             except OSError as e:
                 raise RuntimeError(f"Não consegui buscar os preços agora ({e}).") from e
             note, n = "", 0
@@ -2637,10 +2638,15 @@ def create_app(settings: Settings) -> FastAPI:
             except (OSError, ValueError, KeyError, LookupError) as e:
                 note = f"; os dos selados não vieram ({e})"
             after = everything(c, uid)
-            result = {"sets": [names.get(x, x) for x in done], "sealed": n, "cards_before": before[0],
+            every = done + skipped
+            result = {"sets": [names.get(x, x) for x in every], "sealed": n, "cards_before": before[0],
                       "cards_after": after[0], "sealed_before": before[1], "sealed_after": after[1]}
-            return (f"Preços de hoje atualizados ({len(done)} {'set' if len(done) == 1 else 'sets'}"
-                    + (f" e {n} {'selado' if n == 1 else 'selados'}" if n else "") + f"){note}.", result)
+            count = f"{len(every)} {'set' if len(every) == 1 else 'sets'}"
+            extra = f" e {n} {'selado' if n == 1 else 'selados'}" if n else ""
+            if not done and skipped:
+                return f"Os preços de hoje já estavam atualizados ({count}{extra}){note}.", result
+            return (f"Preços de hoje atualizados ({count}{extra}"
+                    + (f"; {len(skipped)} já estavam em dia" if skipped else "") + f"){note}.", result)
 
         try:
             return task("prices", uid).start(work)

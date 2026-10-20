@@ -81,6 +81,23 @@ def test_reprocessing_keeps_the_price_at_opening(settings, run, monkeypatch):
     assert db.card(ctx.con, "crd_a")["usd"] == 3.0  # o valor de hoje foi atualizado
 
 
+def test_the_pipeline_does_not_fetch_prices_already_fetched_today(settings, run, monkeypatch):
+    ctx = pipeline.RunContext(settings, db.connect(settings.db_path), run)
+    fetched = []
+
+    def fetch(set_id):
+        fetched.append(set_id)
+        return [lorcast_card("crd_a", "1", 1.0, 5.0), lorcast_card("crd_b", "2", 2.0, 6.0)]
+
+    monkeypatch.setattr("cardline.lorcast.fetch_set_cards", fetch)
+    pipeline._prices(ctx)
+    pipeline._prices(ctx)  # reprocessar no mesmo dia: os preços de hoje já estão no banco
+    assert len(fetched) == 1
+    monkeypatch.setattr(db, "now", lambda: "2026-10-27T12:00:00-03:00")  # outro dia: busca de novo
+    pipeline._prices(ctx)
+    assert len(fetched) == 2
+
+
 def test_changing_the_video_currency_keeps_paid_and_marks_the_video_stale(settings, run):
     con = db.connect(settings.db_path)
     with con:
@@ -167,18 +184,30 @@ def test_value_history_backfills_the_days_with_saved_prices(settings):
     assert rows == [("2026-10-06", 1.0, 1), ("2026-10-07", 7.5, 2)]
 
 
-def test_each_update_is_one_point_per_day(settings, run, monkeypatch):
+def test_prices_already_fetched_today_are_not_fetched_again(settings, run, monkeypatch):
     con = db.connect(settings.db_path)
     with con:
         con.execute("INSERT INTO collection(card_id, run_id, price_usd, added_at) VALUES ('crd_a', ?, 1.0, 'x')", (run,))
-    monkeypatch.setattr("cardline.catalog.lorcast.fetch_set_cards", lambda set_id: [lorcast_card("crd_a", "1", 3.0, 7.0)])
+    fetched = []
+
+    def fetch(set_id):
+        fetched.append(set_id)
+        return [lorcast_card("crd_a", "1", 2.0 + len(fetched), 7.0)]
+
+    monkeypatch.setattr("cardline.catalog.lorcast.fetch_set_cards", fetch)
     with TestClient(create_app(settings)) as client:
         client.post("/api/prices/refresh")
-        monkeypatch.setattr("cardline.catalog.lorcast.fetch_set_cards", lambda set_id: [lorcast_card("crd_a", "1", 4.0, 7.0)])
-        client.post("/api/prices/refresh")
+        client.post("/api/prices/refresh")  # no mesmo dia: usa o que tem
+        assert len(fetched) == 1
         value = client.get("/api/history").json()["value"]
+        with con:  # amanhã: o set já não é de hoje, e a atualização busca de novo (um ponto por dia: o último vale)
+            con.execute("UPDATE cards SET prices_updated_at = '2026-01-01T10:00:00-03:00'")
+        client.post("/api/prices/refresh")
+        assert len(fetched) == 2
+        later = client.get("/api/history").json()["value"]
     today = db.now()[:10]
-    assert [(p["day"], p["cards_usd"], p["cards"]) for p in value] == [(today, 4.0, 1)]  # a última do dia vale
+    assert [(p["day"], p["cards_usd"], p["cards"]) for p in value] == [(today, 3.0, 1)]
+    assert [(p["day"], p["cards_usd"], p["cards"]) for p in later] == [(today, 4.0, 1)]
 
 
 def test_sets_sync_is_recorded_with_its_log(settings, monkeypatch):

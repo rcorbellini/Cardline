@@ -168,7 +168,7 @@ def test_a_booster_value_can_be_edited_and_stays_fixed(settings, run):
     rows = {(r["set_code"], r["product_id"]): (r["qty"], r["usd"]) for r in con.execute("SELECT * FROM sealed")}
     assert rows == {("9", None): (1, 10.0), ("9", 91): (1, 6.5), ("7", 71): (1, 5.0)}  # o editado é um item à parte
     settings.prices[24348][91] = 9.0
-    sealed.refresh_prices(settings, con)
+    sealed.refresh_prices(settings, con, force=True)
     assert {r["product_id"]: r["usd"] for r in con.execute("SELECT * FROM sealed WHERE set_code = '9'")} == {None: 10.0, 91: 9.0}
     with TestClient(create_app(settings)) as client:  # apagar o valor volta ao preço de mercado
         assert client.patch(f"/api/runs/{run}/packs/01", json={"value": None}).json()["changed"] is True

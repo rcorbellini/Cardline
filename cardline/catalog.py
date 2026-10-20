@@ -288,17 +288,30 @@ def reset_icon(settings: Settings, code: str) -> None:
     sync_set_icons(settings, con, only=[code], force=True)
 
 
-def refresh_prices(settings: Settings, set_codes: list[str], progress=lambda fraction, message=None: None) -> dict:
-    """Atualiza os preços de hoje dos sets; o preço de cada carta na abertura fica como estava.
+def prices_fresh(con, code: str) -> bool:
+    """Os preços do set já foram buscados hoje. A fonte (Scryfall, Lorcast, TCGdex) muda os preços uma vez por dia, e o histórico
+    guarda um ponto por dia: buscar de novo no mesmo dia gasta a rede e a fonte e não traz nada. Cada set é gravado de uma vez, então
+    uma carta com a data de hoje diz que o set inteiro foi."""
+    last = con.execute("SELECT MAX(prices_updated_at) FROM cards WHERE set_code = ?", (code,)).fetchone()[0]
+    return bool(last) and last[:10] == db.now()[:10]
+
+
+def refresh_prices(settings: Settings, set_codes: list[str], progress=lambda fraction, message=None: None,
+                   force: bool = False) -> dict:
+    """Atualiza os preços de hoje dos sets; o preço de cada carta na abertura fica como estava. O set que já foi atualizado hoje
+    fica como está (`skipped`), a menos que `force`.
 
     Lorcana e Magic: uma consulta por set (ela traz todas as cartas do set com o preço), não uma por carta. Pokémon:
     o TCGdex dá o preço carta a carta (em paralelo)."""
     con = db.connect(settings.db_path)
     fetched_at = db.now()
-    done = []
+    done, skipped = [], []
     for i, code in enumerate(set_codes):
         row = con.execute("SELECT id, name FROM sets WHERE code = ?", (code,)).fetchone()
         if row is None:
+            continue
+        if not force and prices_fresh(con, code):
+            skipped.append(code)
             continue
         progress(i / max(1, len(set_codes)), f"Set {i + 1} de {len(set_codes)}: {row['name']}")
         rows = fetch_cards(con, code, langs=())  # só os preços: o nome e a imagem em português ficam como estão
@@ -306,4 +319,4 @@ def refresh_prices(settings: Settings, set_codes: list[str], progress=lambda fra
             db.upsert_card_rows(con, rows, fetched_at)
         done.append(code)
     db.record_value(con)  # um ponto no gráfico de valor da coleção por data
-    return {"updated_at": fetched_at, "sets": done}
+    return {"updated_at": fetched_at, "sets": done, "skipped": skipped}

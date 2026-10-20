@@ -10,6 +10,7 @@ import io
 import json
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
 from . import db, games, lorcast
@@ -25,10 +26,12 @@ def _cache(settings: Settings, group: int, what: str):
 
 
 def _fetch(settings: Settings, group: int, what: str, ttl: float = 0, game: str = "lorcana",
-           stale_ok: bool = False) -> list[dict]:
-    """Uma lista do tcgcsv, guardada em cache. `stale_ok`: sem conexão, vale a última que foi carregada."""
+           stale_ok: bool = False, daily: bool = False) -> list[dict]:
+    """Uma lista do tcgcsv, guardada em cache. `stale_ok`: sem conexão, vale a última que foi carregada. `daily`: o que já foi
+    carregado hoje vale (o tcgcsv atualiza os preços uma vez por dia)."""
     path = _cache(settings, group, what)
-    if ttl and path.exists() and time.time() - path.stat().st_mtime < ttl:
+    if path.exists() and (ttl and time.time() - path.stat().st_mtime < ttl
+                          or daily and datetime.fromtimestamp(path.stat().st_mtime).astimezone().date().isoformat() == db.now()[:10]):
         return json.loads(path.read_text())
     try:
         results = json.loads(lorcast.fetch(f"{tcgcsv(game)}/{group}/{what}"))["results"]
@@ -61,7 +64,7 @@ def products(settings: Settings, con, set_code: str, stale_ok: bool = False) -> 
     """Os selados do set à venda no TCGplayer, com o preço de mercado de hoje (o booster avulso primeiro).
     `stale_ok`: sem conexão, os preços da última vez que foram carregados."""
     group, set_name, game = group_of(con, set_code)
-    prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game, stale_ok=stale_ok)
+    prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game, stale_ok=stale_ok, daily=True)
               if p.get("subTypeName") in (None, "Normal")}
     out = [{"product_id": p["productId"], "name": short_name(p["name"], set_name, game), "full_name": p["name"],
             "image": p.get("imageUrl"), "usd": prices.get(p["productId"])}
@@ -219,15 +222,16 @@ def remove(con, item_id: int) -> None:
 
 
 def refresh_prices(settings: Settings, con, progress=lambda fraction, message=None: None,
-                   user_id: int | None = None) -> int:
-    """Preço de mercado de hoje dos selados (de um usuário, ou de todos): uma consulta ao tcgcsv por set."""
+                   user_id: int | None = None, force: bool = False) -> int:
+    """Preço de mercado de hoje dos selados (de um usuário, ou de todos): uma consulta ao tcgcsv por set. O set que já foi
+    carregado hoje usa o que está guardado (a fonte muda uma vez por dia), a menos que `force`."""
     sets = [r[0] for r in con.execute("SELECT DISTINCT set_code FROM sealed WHERE product_id IS NOT NULL"
                                       " AND (? IS NULL OR user_id = ?)", (user_id, user_id))]
     n = 0
     for i, code in enumerate(sets):
         group, set_name, game = group_of(con, code)
         progress(i / max(1, len(sets)), f"Selados {i + 1} de {len(sets)}: {set_name}")
-        prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game)
+        prices = {p["productId"]: p.get("marketPrice") for p in _fetch(settings, group, "prices", game=game, daily=not force)
                   if p.get("subTypeName") in (None, "Normal")}
         with con:
             for r in con.execute("SELECT id, product_id FROM sealed WHERE set_code = ?", (code,)).fetchall():
