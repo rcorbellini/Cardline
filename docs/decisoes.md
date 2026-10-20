@@ -485,7 +485,9 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
    no passo ou no exemplar, sob demanda.
 5. Escolher o exemplar: fixar um exemplar numa lista, o interesse por exemplar e a mídia na negociação. Feito em 20/10/2026
    (esquema 36, `collection.list_pin`; trocado no mesmo dia pela tabela `copy_lists`, esquema 37, quando as listas foram para o
-   exemplar: uma chave por lista, ligar = fica, desligar = a lista nunca usa este): fixar é preferência, não trava. A lista fixada pega o exemplar primeiro, e as
+   exemplar: uma chave por lista, ligar = fica, desligar = a lista nunca usa este): fixar é preferência, não trava. A lista
+   exclusiva fica sozinha com o exemplar: ligar uma exclusiva tira o exemplar das outras, e ligar outra tira da exclusiva
+   (vale o último toque); sem isso, a chave ligada voltava desligada sem explicação. A lista fixada pega o exemplar primeiro, e as
    outras só o pegam se não houver outro; assim uma lista exclusiva de cima não fica sem a carta por causa de um "Fica
    em" de outra lista. O interesse leva `copy_id`; sem ele, continua a primeira cópia livre. Desde 20/10/2026 a página sempre
    manda o exemplar: o botão da grade só põe direto com um livre, e com mais de um leva ao detalhe para escolher; o "+ Pedir"

@@ -636,8 +636,10 @@ def reserved(con: sqlite3.Connection, user_id: int) -> dict[int, list[int]]:
 
 def place(con: sqlite3.Connection, user_id: int, copy_id: int, list_id: int, inside: bool) -> None:
     """O dono diz, no exemplar, se ele fica na lista. Dentro: a lista pega este antes dos outros; sem a carta, ela entra
-    na lista, e no deck cheio ganha mais uma cópia (na coleção a completar, este toma o lugar do outro). Fora: a lista
-    nunca pega este, e continua pedindo a carta (fica com outro exemplar, se houver, ou falta)."""
+    na lista, e no deck cheio ganha mais uma cópia (na coleção a completar, este toma o lugar do outro). Uma lista
+    exclusiva fica sozinha com o exemplar: pôr numa exclusiva tira das outras, e pôr noutra tira da exclusiva em que ele
+    estava (vale o último toque). Fora: a lista nunca pega este, e continua pedindo a carta (fica com outro exemplar, se
+    houver, ou falta)."""
     row = con.execute("SELECT c.id, c.card_id, k.game FROM collection c JOIN cards k ON k.id = c.card_id"
                       " WHERE c.id = ? AND c.user_id = ?", (copy_id, user_id)).fetchone()
     if row is None:
@@ -649,15 +651,21 @@ def place(con: sqlite3.Connection, user_id: int, copy_id: int, list_id: int, ins
     card = db.card(con, row["card_id"])
     member = row["card_id"] if row["card_id"] in want else next(
         (cid for cid in want if lst["kind"] == "deck" and (c := db.card(con, cid)) and _key(c) == _key(card)), None)
-    before = plan(con, user_id) if inside and member and lst["kind"] == "deck" else None
+    before = plan(con, user_id) if inside else None
+    leave = []
+    if inside:  # a exclusiva fica sozinha com o exemplar
+        excl = {r["id"]: bool(r["exclusive"]) for r in of(con, user_id, lst["game"])}
+        leave = [lid for lid in before.placed.get(copy_id, []) if lid != list_id and (excl.get(lid) or lst["exclusive"])]
     with con:
         con.execute("INSERT INTO copy_lists(collection_id, list_id, pin) VALUES (?, ?, ?)"
                     " ON CONFLICT(collection_id, list_id) DO UPDATE SET pin = excluded.pin", (copy_id, list_id, int(inside)))
+        con.executemany("INSERT INTO copy_lists(collection_id, list_id, pin) VALUES (?, ?, 0)"
+                        " ON CONFLICT(collection_id, list_id) DO UPDATE SET pin = 0", [(copy_id, lid) for lid in leave])
     if not inside:
         return
     if member is None:
         set_card(con, user_id, list_id, row["card_id"], 1)
-    elif before and list_id not in before.placed.get(copy_id, []) and before.have[list_id].get(member, 0) >= want[member]:
+    elif lst["kind"] == "deck" and list_id not in before.placed.get(copy_id, []) and before.have[list_id].get(member, 0) >= want[member]:
         set_card(con, user_id, list_id, member, want[member] + 1)  # o deck estava cheio: mais uma cópia, a deste
 
 

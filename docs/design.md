@@ -933,6 +933,15 @@ mesmo em todos os gráficos:
   "Para negociar, escolha o exemplar" com o `linkbtn` "Ver o exemplar livre"/"Ver os N livres" (`refInterest`). No "+ Pedir" e
   "+ Oferecer" da negociação, a linha da carta com mais de um exemplar livre abre (aria-expanded) as linhas dos exemplares,
   recuadas (`.picksub`): a capa ou a câmera tracejada, o estado, a origem, quantas fotos e o valor no estado.
+- **A ordem do exemplar (20/10/2026, pedido do dono):** o nome, as "Fotos e clipes" logo embaixo dele, "Este exemplar",
+  "Listas", "Troca" (e o interesse, no perfil de outra pessoa) e, no fim, "Valor" junto com o gráfico.
+- **As chaves das listas no exemplar (20/10/2026):** o dono trocava rápido entre elas, e cada toque mandava um pedido e
+  redesenhava o detalhe inteiro; o redesenho no meio voltava as chaves e os pedidos se atropelavam. Agora a chave muda na
+  hora (o estado é do `<input>`), as trocas esperam 0,7 s depois do último toque e vão num envio só (`listsWait`,
+  `PUT /api/collection/{id}/lists`), um envio por vez; o que muda enquanto ele vai segue no próximo, e o detalhe só se
+  redesenha quando nada falta enviar. Trocar de exemplar ou fechar o detalhe manda na hora. O título do grupo diz "…",
+  "Salvando…" e "Salvo" (`#lists-state`, `aria-live`). **Armadilha:** o `Map` guarda a ordem do primeiro toque de cada
+  chave; a ordem que vale é a do último (a exclusiva tira das outras), então a troca repetida sai e entra de novo no fim.
 - **Armadilha:** a atualização da coleção (o polling) refaz as entradas. Uma entrada guardada antes não está mais em
   `entries`, e o `printCopies` a juntava de novo ("Exemplar 1 de 5" com 3). O `openCard` troca a entrada recebida pela de agora
   (mesma carta, acabamento e idioma).

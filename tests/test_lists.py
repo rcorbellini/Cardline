@@ -481,19 +481,19 @@ def test_each_copy_says_which_lists_it_stays_in(settings, people):
             return {x["card"]: x["qty"] for x in got["cards"]}
 
         # pôr o terceiro no deck: a carta entra no deck, com uma cópia, e é este exemplar que fica nela
-        assert client.put(f"/api/collection/{jafars[2]}/lists/{deck}", json={"inside": True}).status_code == 200
+        assert client.put(f"/api/collection/{jafars[2]}/lists", json={"changes": [{"list": deck, "inside": True}]}).status_code == 200
         assert want(deck) == {"jafar": 1}
         assert placed() == {jafars[0]: [], jafars[1]: [], jafars[2]: [deck]}
         # pôr outro no deck cheio: o deck ganha mais uma cópia (este exemplar), em vez de trocar
-        client.put(f"/api/collection/{jafars[1]}/lists/{deck}", json={"inside": True})
+        client.put(f"/api/collection/{jafars[1]}/lists", json={"changes": [{"list": deck, "inside": True}]})
         assert want(deck) == {"jafar": 2}
         assert placed() == {jafars[0]: [], jafars[1]: [deck], jafars[2]: [deck]}
         # na coleção a completar (uma de cada), o escolhido toma o lugar do que a reserva automática daria
-        client.put(f"/api/collection/{jafars[0]}/lists/{album}", json={"inside": True})
+        client.put(f"/api/collection/{jafars[0]}/lists", json={"changes": [{"list": album, "inside": True}]})
         assert placed()[jafars[0]] == [album]
         # tirar do deck: a lista continua pedindo 2 e pega outro, nunca este. O deck conta pelo nome, então vem o Jafar
         # épico (livre), antes do comum que o dono pôs na coleção
-        client.put(f"/api/collection/{jafars[1]}/lists/{deck}", json={"inside": False})
+        client.put(f"/api/collection/{jafars[1]}/lists", json={"changes": [{"list": deck, "inside": False}]})
         assert want(deck) == {"jafar": 2}
         assert placed() == {jafars[0]: [album], jafars[1]: [], jafars[2]: [deck]}
         epic = con.execute("SELECT id FROM collection WHERE card_id = 'jafar_epic'").fetchone()[0]
@@ -501,8 +501,15 @@ def test_each_copy_says_which_lists_it_stays_in(settings, people):
         assert [x["placed"] for o in mine for x in o["copies"] if x["id"] == epic] == [[deck]]
         # a lista de outra conta ou de outro jogo não serve
         other = client.post("/api/lists", json={"game": "magic", "name": "Magic"}).json()["id"]
-        assert client.put(f"/api/collection/{jafars[0]}/lists/{other}", json={"inside": True}).status_code == 400
-        assert client.put(f"/api/collection/{jafars[0]}/lists/999", json={"inside": True}).status_code == 404
+        assert client.put(f"/api/collection/{jafars[0]}/lists", json={"changes": [{"list": other, "inside": True}]}).status_code == 400
+        assert client.put(f"/api/collection/{jafars[0]}/lists", json={"changes": [{"list": 999, "inside": True}]}).status_code == 404
+        # vários toques rápidos chegam juntos, e vale o último de cada lista. O deck é exclusivo (fica sozinho com o
+        # exemplar): pôr na coleção depois tira do deck
+        r = client.put(f"/api/collection/{jafars[0]}/lists", json={"changes": [
+            {"list": album, "inside": False}, {"list": deck, "inside": True}, {"list": album, "inside": True}]})
+        assert r.status_code == 200 and placed()[jafars[0]] == [album]
+        client.put(f"/api/collection/{jafars[0]}/lists", json={"changes": [{"list": deck, "inside": True}]})
+        assert placed()[jafars[0]] == [deck]  # e o contrário: no deck, sai da coleção
         # excluir a lista leva junto a escolha
         client.delete(f"/api/lists/{deck}")
         assert con.execute("SELECT COUNT(*) FROM copy_lists WHERE list_id = ?", (deck,)).fetchone()[0] == 0

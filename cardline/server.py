@@ -393,8 +393,13 @@ class MediaBody(BaseModel):
     role: str | None = None  # frente | verso | detalhe | reflexo
 
 
-class PlaceBody(BaseModel):
+class PlaceChange(BaseModel):
+    list: int
     inside: bool  # o exemplar fica na lista (ou não fica)
+
+
+class PlaceBody(BaseModel):
+    changes: list[PlaceChange]  # as chaves que a pessoa mexeu, na ordem: a última de cada lista vale
 
 
 class CoverBody(BaseModel):
@@ -1474,11 +1479,19 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(409, f"Não deu para tirar o clipe: {e}.") from e
         return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
 
-    @app.put("/api/collection/{copy_id}/lists/{list_id}")
-    def collection_place(copy_id: int, list_id: int, body: PlaceBody):
-        """Põe o exemplar numa lista sua (a carta entra nela, se faltar) ou o tira dela (lists.place)."""
+    @app.put("/api/collection/{copy_id}/lists")
+    def collection_place(copy_id: int, body: PlaceBody):
+        """Põe o exemplar nas listas suas (a carta entra nelas, se faltar) ou o tira delas (lists.place), uma troca por vez:
+        a página junta os toques rápidos num envio só."""
+        last: dict[int, bool] = {}
+        for ch in body.changes:  # a última troca de cada lista vale, na ordem em que ela aconteceu
+            last.pop(ch.list, None)
+            last[ch.list] = ch.inside
+        if len(last) > 200:
+            raise HTTPException(400, "Mude no máximo 200 listas por vez.")
         try:
-            lists_mod.place(con(), me(), copy_id, list_id, body.inside)
+            for list_id, inside in last.items():
+                lists_mod.place(con(), me(), copy_id, list_id, inside)
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
         except ValueError as e:
