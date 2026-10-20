@@ -2,6 +2,7 @@
 
 Cada run tem uma pasta (`runs/<id>/`) com os artefatos dos passos:
 
+    sets     sets.json                       acha os sets (as coleções) do vídeo ou da foto, antes de identificar as cartas
     scan     scan.json, track.json, crops/   identifica as cartas e quando cada uma aparece
     verify   scan.json → check               (opcional) confere cada carta com um modelo de visão local
     foil     scan.json → foil_score          (opcional) sugere quais cartas parecem foil (a pessoa confirma)
@@ -42,6 +43,7 @@ from .config import Settings
 from .money import money_for, to_usd
 
 STEPS = [
+    ("sets", "Detectar coleções"),
     ("scan", "Identificar cartas"),
     ("verify", "Conferir com IA local"),
     ("foil", "Detectar foil"),
@@ -55,7 +57,7 @@ LABELS = dict(STEPS)
 KINDS = {
     "abertura": ("Abertura de booster", STEP_NAMES),
     "cadastro": ("Cadastro de coleção", [n for n in STEP_NAMES if n not in ("overlay", "narrate")]),
-    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n not in ("verify", "foil")]),
+    "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n not in ("sets", "verify", "foil")]),
 }
 KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"}}
 VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay (e podem ir para as redes)
@@ -308,6 +310,36 @@ class RunContext:
             print(f"\r  {message}".ljust(72), end="", flush=True)
 
 
+def _sets(ctx: RunContext) -> str:
+    """O passo "Detectar coleções": acha os sets do vídeo ou da foto (ou usa os que a pessoa escolheu) e guarda em `sets.json`;
+    a página já mostra os sets antes da identificação das cartas terminar, e o scan não detecta de novo."""
+    from .scan import find_sets
+
+    run = ctx.run
+    hint = [s.strip() for s in run["set_hint"].split(",")] if run["set_hint"] else None
+    result = find_sets(ctx.settings, ctx.settings.root / run["video"], ctx.progress, run["kind"], run["game"], hint)
+    (ctx.dir / "sets.json").write_text(json.dumps(result, ensure_ascii=False))
+    n = len(result["sets"])
+    if not n:
+        return "nenhum set achado"
+    names = ", ".join(games.short_code(c) for c in result["sets"][:6]) + ("…" if n > 6 else "")
+    weak = len(result["weak_sets"])
+    return f"{n} {'set' if n == 1 else 'sets'}: {names}" + (f" · {weak} de leve no vídeo" if weak else "")
+
+
+def _detected_sets(ctx: RunContext) -> dict | None:
+    """Os sets do passo anterior, se ainda valem: a detecção automática vale sem lista escolhida, e a lista escolhida vale se for a
+    mesma de quando o passo rodou. Senão (a pessoa mudou de modo depois), o scan detecta de novo."""
+    path = ctx.dir / "sets.json"
+    try:
+        found = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    hint = ctx.run["set_hint"] or ""
+    ok = (found["auto"] and not hint) or (not found["auto"] and ",".join(found["sets"]) == hint)
+    return found if ok else None
+
+
 def _scan(ctx: RunContext) -> str:
     from .scan import scan_video
 
@@ -328,7 +360,8 @@ def _scan(ctx: RunContext) -> str:
     except (OSError, ValueError):
         before = None
     result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
-                        run["game"], extra_sets=ctx.options.get("more_sets"), skip_sets=ctx.options.get("skip_sets"))
+                        run["game"], extra_sets=ctx.options.get("more_sets"), skip_sets=ctx.options.get("skip_sets"),
+                        detected=_detected_sets(ctx))
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
@@ -554,15 +587,22 @@ def _narrate(ctx: RunContext) -> str:
     return narrate(ctx.settings, ctx.run, ctx.dir, ctx.progress)
 
 
-STEP_FUNCS = {"scan": _scan, "verify": _verify, "foil": _foil, "prices": _prices, "commit": _commit, "overlay": _overlay,
+STEP_FUNCS = {"sets": _sets, "scan": _scan, "verify": _verify, "foil": _foil, "prices": _prices, "commit": _commit, "overlay": _overlay,
               "narrate": _narrate}
 
 
-def _ensure_steps(con: sqlite3.Connection, run_id: int, kind: str) -> None:
-    """Runs criados antes de um passo existir ganham a linha dele (ex.: narrar, nas aberturas antigas)."""
+def _ensure_steps(settings: Settings, con: sqlite3.Connection, run_id: int, kind: str) -> None:
+    """Runs criados antes de um passo existir ganham a linha dele (ex.: narrar, nas aberturas antigas). A detecção dos sets de uma
+    pipeline que já identificou as cartas conta como feita junto com a identificação (o scan detecta quando falta o `sets.json`)."""
+    run = con.execute("SELECT dir FROM runs WHERE id = ?", (run_id,)).fetchone()
+    identified = run is not None and bool(run["dir"]) and (settings.root / run["dir"] / "scan.json").exists()
     with con:
-        con.executemany("INSERT OR IGNORE INTO run_steps(run_id, name, status) VALUES (?, ?, 'pending')",
-                        [(run_id, n) for n in steps_for(kind)])
+        for n in steps_for(kind):
+            if n == "sets" and identified:
+                con.execute("INSERT OR IGNORE INTO run_steps(run_id, name, status, message) VALUES (?, 'sets', 'skipped',"
+                            " 'feito junto com a identificação')", (run_id,))
+            else:
+                con.execute("INSERT OR IGNORE INTO run_steps(run_id, name, status) VALUES (?, ?, 'pending')", (run_id, n))
 
 
 def first_step_to_run(con: sqlite3.Connection, run: sqlite3.Row) -> str:
@@ -580,7 +620,7 @@ def execute(settings: Settings, run_id: int, from_step: str | None = None) -> bo
     run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
     if run is None:
         raise SystemExit(f"Pipeline #{run_id} não existe.")
-    _ensure_steps(con, run_id, run["kind"])
+    _ensure_steps(settings, con, run_id, run["kind"])
     start = from_step or first_step_to_run(con, run)
     names = steps_for(run["kind"])
     todo = names[names.index(start):]
@@ -660,7 +700,7 @@ def mark_stale(settings: Settings, run_id: int, from_step: str) -> None:
     names = steps_for(run["kind"])
     if from_step not in names:
         return
-    _ensure_steps(con, run_id, run["kind"])
+    _ensure_steps(settings, con, run_id, run["kind"])
     if run["resume_from"] in names and names.index(run["resume_from"]) < names.index(from_step):
         from_step = run["resume_from"]  # já havia uma correção antes: continua de lá, senão ela se perde
     with con:
@@ -893,7 +933,7 @@ def update_narration(settings: Settings, run_id: int, enabled: bool) -> None:
     options["narration"] = enabled
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
-    _ensure_steps(con, run_id, run["kind"])
+    _ensure_steps(settings, con, run_id, run["kind"])
     if enabled:
         mark_stale(settings, run_id, "narrate")
         return
@@ -924,7 +964,7 @@ def update_detect_foil(settings: Settings, run_id: int, enabled: bool) -> None:
     options["detect_foil"] = enabled
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
-    _ensure_steps(con, run_id, run["kind"])
+    _ensure_steps(settings, con, run_id, run["kind"])
     if enabled:
         mark_stale(settings, run_id, "foil")
         return

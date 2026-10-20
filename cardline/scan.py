@@ -665,9 +665,39 @@ def _lang_of(frames: list[dict], lang_of_entry) -> str:
     return max(votes, key=votes.get)
 
 
+def _load_media(video: Path, kind: str):
+    """O que se analisa: uma foto de cadastro (um quadro só: `still`) ou o vídeo (`probe`)."""
+    if kind == "cadastro" and photos.is_photo(video):
+        still, taken = photos.load(video, GRID_SHORT_SIDE)
+        return still, VideoInfo(video, still.shape[1], still.shape[0], 0.0, 1.0, None, taken, False)
+    return None, probe(video)
+
+
+def _detect(settings: Settings, still, info: VideoInfo, kind: str, game: str, progress: Progress, hint: list[str] | None) -> dict:
+    """A detecção dos sets: com a lista escolhida pela pessoa, é ela; senão o reconhecimento acha os sets pelo vídeo (ou pela foto)
+    e guarda os sets que apareceram de leve e as cartas que viu (que ficam com todos os pontos no índice do scan)."""
+    if hint:
+        return {"auto": False, "sets": list(hint), "weak_sets": [], "seen_cards": []}
+    weak: list[dict] = []
+    seen: set[str] = set()
+    codes = (photo_sets(settings, still, progress, game) if still is not None
+             else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak, seen_cards=seen))
+    ann.release()  # a detecção dos sets acabou: o índice HNSW sai da memória antes do que vem
+    return {"auto": True, "sets": codes, "weak_sets": weak, "seen_cards": sorted(seen)}
+
+
+def find_sets(settings: Settings, video: Path, progress: Progress, kind: str = "abertura", game: str = "lorcana",
+              hint: list[str] | None = None) -> dict:
+    """O passo "Detectar coleções": acha os sets do vídeo ou da foto, antes de identificar as cartas. Devolve
+    {auto, sets, weak_sets, seen_cards}; o passo seguinte (o scan) usa isso em vez de detectar de novo."""
+    still, info = _load_media(video, kind)
+    return _detect(settings, still, info, kind, game, progress, hint)
+
+
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
     kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
+    detected: dict | None = None,
 ) -> dict:
     """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`.
 
@@ -675,29 +705,24 @@ def scan_video(
     num cadastro não há booster: só as raridades que existem apenas em foil já entram como foil. Quando o set tem as
     imagens em inglês e em português, a carta é uma só e o idioma da cópia é o da imagem que casou melhor.
     """
-    still = None
-    if kind == "cadastro" and photos.is_photo(video):  # uma foto: um quadro só
-        still, taken = photos.load(video, GRID_SHORT_SIDE)
-        info = VideoInfo(video, still.shape[1], still.shape[0], 0.0, 1.0, None, taken, False)
-    else:
-        info = probe(video)
+    still, info = _load_media(video, kind)
     (run_dir / "crops").mkdir(parents=True, exist_ok=True)
     for old in (run_dir / "crops").glob("*.jpg"):  # de uma execução anterior
         old.unlink()
     g = games.get(game)
     pack_size = games.pack_size(settings, g)
-    weak_sets: list[dict] = []  # sets vistos de leve que não firmaram: para conferir na página
-    seen_cards: set[str] = set()
-    set_codes = set_codes or (photo_sets(settings, still, progress, game) if still is not None
-                              else detect_sets(settings, info, progress, game, every=kind == "cadastro", weak=weak_sets,
-                                               seen_cards=seen_cards))
-    if skip_sets:  # os achados sozinhos que a pessoa desligou (só vale sem lista escolhida)
+    # os sets: os do passo "Detectar coleções" (`detected`), ou, sem ele, a detecção feita aqui mesmo
+    detected = detected or _detect(settings, still, info, kind, game, progress, set_codes)
+    set_codes = list(detected["sets"])
+    weak_sets: list[dict] = detected["weak_sets"]  # sets vistos de leve que não firmaram: para conferir na página
+    seen_cards = set(detected["seen_cards"])
+    if skip_sets and detected["auto"]:  # os achados sozinhos que a pessoa desligou (só vale sem lista escolhida)
         set_codes = [c for c in set_codes if c not in skip_sets] or set_codes
     if extra_sets:  # sets que a pessoa incluiu além dos achados sozinhos (os que não têm índice ficam de fora)
         have = set(indexed_sets(settings, game))
         set_codes = [*set_codes, *(c for c in dict.fromkeys(extra_sets) if c not in set_codes and c in have)]
     full = frozenset(seen_cards) or None
-    ann.release()  # a detecção dos sets acabou: o índice HNSW sai da memória antes de o scan contar com ela
+    ann.release()  # (de novo, por garantia) o índice HNSW sai da memória antes de o scan contar com ela
     per_card, workers = plan_workers(settings, set_codes, shared=settings.shared_scan_index and still is None, full=full)
     ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
     base = {}

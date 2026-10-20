@@ -67,7 +67,7 @@ def test_failure_stops_and_resume_continues_from_the_failed_step(settings, video
     run_id = pipeline.create_run(settings, video)
     fail.add("commit")
     assert pipeline.execute(settings, run_id) is False
-    assert calls == ["scan", "verify", "foil", "prices", "commit"]
+    assert calls == ["sets", "scan", "verify", "foil", "prices", "commit"]
     assert run_row(settings, run_id)["status"] == "failed"
     assert run_row(settings, run_id)["resume_from"] == "commit"
 
@@ -84,7 +84,7 @@ def test_editing_marks_the_rest_stale_and_rerun_only_redoes_it(settings, video, 
     pipeline.execute(settings, run_id)
     pipeline.mark_stale(settings, run_id, "prices")
     assert run_row(settings, run_id)["status"] == "stale"
-    assert steps(settings, run_id) == {"scan": "done", "verify": "done", "foil": "done", "prices": "stale", "commit": "stale",
+    assert steps(settings, run_id) == {"sets": "done", "scan": "done", "verify": "done", "foil": "done", "prices": "stale", "commit": "stale",
                                        "overlay": "stale", "narrate": "stale"}
 
     calls.clear()
@@ -116,9 +116,9 @@ def test_cadastro_has_no_paid_value_and_no_video_step(settings, video, fake_step
     run_id = pipeline.create_run(settings, video, kind="cadastro", paid=35.0)
     run = run_row(settings, run_id)
     assert run["kind"] == "cadastro" and run["paid"] is None
-    assert set(steps(settings, run_id)) == {"scan", "verify", "foil", "prices", "commit"}
+    assert set(steps(settings, run_id)) == {"sets", "scan", "verify", "foil", "prices", "commit"}
     assert pipeline.execute(settings, run_id) is True
-    assert calls == ["scan", "verify", "foil", "prices", "commit"]
+    assert calls == ["sets", "scan", "verify", "foil", "prices", "commit"]
     with pytest.raises(ValueError):
         pipeline.update_paid(settings, run_id, 10.0, "BRL")
 

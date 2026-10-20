@@ -236,3 +236,39 @@ def test_the_sets_editor_changes_auto_extra_and_skipped_sets_at_once(settings):
         assert o["set_hint"] == ["pkm-sv01", "pkm-sv02"] and "more_sets" not in o["options"] and "skip_sets" not in o["options"]
         assert edit(auto=False, sets=[], more=[], skip=[]).status_code == 400  # sem automático, pelo menos um set
         assert edit(auto=True, sets=[], more=["pkm-zzz"], skip=[]).status_code == 400  # sem índice
+
+
+def test_the_sets_step_finds_the_sets_first_and_the_scan_reuses_them_while_they_still_hold(settings, monkeypatch):
+    import json
+    from cardline import pipeline
+    from cardline.pipeline import RunContext, run_folder
+    video = settings.root / "colecao.mp4"
+    video.write_bytes(b"x")
+    run_id = pipeline.create_run(settings, video, kind="cadastro", game="pokemon")
+    con = db.connect(settings.db_path)
+    ctx = RunContext(settings, con, run_id)
+    calls = {}
+
+    def fake_find(settings_, path, progress, kind, game, hint):
+        calls["hint"] = hint
+        return {"auto": hint is None, "sets": ["pkm-sv01", "pkm-sv02"] if hint is None else hint,
+                "weak_sets": [{"code": "pkm-sv03", "frames": 2}], "seen_cards": ["pkm-sv01-1"]}
+
+    monkeypatch.setattr("cardline.scan.find_sets", fake_find)
+    message = pipeline._sets(ctx)
+    assert message == "2 sets: sv01, sv02 · 1 de leve no vídeo" and calls["hint"] is None
+    assert json.loads((run_folder(settings, run_id) / "sets.json").read_text())["sets"] == ["pkm-sv01", "pkm-sv02"]
+    # o scan usa o que o passo achou (sem detectar de novo), enquanto a pessoa não trocar de modo
+    assert pipeline._detected_sets(ctx)["sets"] == ["pkm-sv01", "pkm-sv02"]
+    with con:
+        con.execute("UPDATE runs SET set_hint = 'pkm-sv02' WHERE id = ?", (run_id,))  # escolheu a lista: a detecção antiga não vale
+    assert pipeline._detected_sets(RunContext(settings, con, run_id)) is None
+    pipeline._sets(RunContext(settings, con, run_id))  # com a lista escolhida o passo só a registra
+    assert calls["hint"] == ["pkm-sv02"]
+    assert pipeline._detected_sets(RunContext(settings, con, run_id))["sets"] == ["pkm-sv02"]
+    # o que a página mostra antes do scan: os sets do passo
+    from fastapi.testclient import TestClient
+    from cardline.server import create_app
+    with TestClient(create_app(settings)) as client:
+        detail = client.get(f"/api/runs/{run_id}").json()
+        assert detail["sets"] == ["pkm-sv02"] and detail["weak_sets"] == [{"code": "pkm-sv03", "frames": 2}]

@@ -859,6 +859,13 @@ def create_app(settings: Settings) -> FastAPI:
         folder = settings.root / run["dir"]
         url = f"/runs/{folder.name}"
         scan = load_scan(folder) if (folder / "scan.json").exists() else None
+        # os sets: os do passo "Detectar coleções" (já na página antes de as cartas terminarem), se ele é mais novo que o scan
+        sets_info = scan
+        if (folder / "sets.json").exists() and (scan is None or (folder / "sets.json").stat().st_mtime >= (folder / "scan.json").stat().st_mtime):
+            try:
+                sets_info = json.loads((folder / "sets.json").read_text())
+            except ValueError:
+                pass
         cards = scan["cards"] if scan else []
         boosters = scan.get("packs", []) if scan else []  # registro de selados: os boosters da pilha
         repeats = repeated(cards)
@@ -879,7 +886,7 @@ def create_app(settings: Settings) -> FastAPI:
             "photo": Path(run["video"] or "").suffix.lower() in photos.SUFFIXES,
             "started_at": run["started_at"], "finished_at": run["finished_at"], "resume_from": run["resume_from"],
             "paid": run["paid"], "paid_currency": run["paid_currency"], "paid_usd": run["paid_usd"],
-            "options": json.loads(run["options"]), "sets": scan["sets"] if scan else None,
+            "options": json.loads(run["options"]), "sets": sets_info["sets"] if sets_info else None,
             "n_cards": len(cards), "packs": max((x["pack"] or 0 for x in cards), default=0),  # cadastro: sem booster
             "value_open": sum(x.get("price_usd") or 0 for x in cards) if priced else None,
             "value_now": sum(db.price_usd(rows[x["card_id"]], x["foil"]) or 0 for x in cards) if cards else None,
@@ -944,7 +951,7 @@ def create_app(settings: Settings) -> FastAPI:
             out["foil_hints"] = [{"uid": card_uid(x), "card": x["card_id"], "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
                                   "t": x.get("t")} for x in foil_hints(scan)] if scan and run["kind"] != "lacrados" else []
             out["set_hint"] = run["set_hint"].split(",") if run["set_hint"] else []  # escolhidos pela pessoa
-            out["weak_sets"] = [w for w in (scan or {}).get("weak_sets", []) if w["code"] not in (scan or {}).get("sets", [])]
+            out["weak_sets"] = [w for w in (sets_info or {}).get("weak_sets", []) if w["code"] not in (sets_info or {}).get("sets", [])]
             out["dismissed"] = [item_json(x) for x in dismissed]
             out["card_info"] = {cid: card_json(r) for cid, r in rows.items()}
             if run["kind"] == "lacrados":
