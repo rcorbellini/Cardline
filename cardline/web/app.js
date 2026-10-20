@@ -1690,6 +1690,8 @@ function pickUnsure(uid) {
 // "Adicionar selado". A mais parecida já vem escolhida, com o recorte ao lado da foto oficial para comparar
 function pickProduct(r, u) {
   const sets = gameSets().reverse().sort((a, b) => (b.booster ? 1 : 0) - (a.booster ? 1 : 0));
+  // o set de uma sugestão que a página ainda não conhecia (a aba abriu antes de o set entrar no catálogo) vem dela mesma
+  for (const c of u.candidates) if (!sets.some(x => x.code === c.set)) sets.push({ code: c.set, name: c.set_name || c.set });
   $('#dlgbody').innerHTML = `<form class="editcard" id="sealed-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Qual é este selado?</h2>
