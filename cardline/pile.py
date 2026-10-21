@@ -36,6 +36,18 @@ TRACE_LEAVE = 2  # quadros fora do lugar antes do salto: a carta saindo, não um
 TRACE_STAY = 3  # quadros no lugar depois do salto: a carta de baixo, parada
 TRACE_DIP = 0.5  # o quadro com menos que isso dos pontos do vizinho mais forte (a troca, ou a mão por cima) é olhado de perto
 TRACE_MARGIN = 2  # quadros do scan de cada lado da queda: a carta começa a sair antes dela
+HOLE_MIN_S = 0.4  # sem carta firme por isso, entre duas cartas da pilha, pode ser uma carta que o reconhecimento não viu
+HOLE_FRAMES = 3  # os quadros mais nítidos do buraco: neles o título é lido e a carta candidata é conferida
+TITLE_BAND = (0.03, 0.12, 0.04, 0.80)  # o título na carta endireitada: y0, y1, x0, x1 (frações)
+TITLE_MIN = 0.85  # semelhança mínima do título lido com o nome (o reflexo da foil troca letras: "Fabled Dassage", 0,92)
+TITLE_MARGIN = 0.1  # ...e a folga sobre o segundo nome mais parecido
+TITLE_HINT = 0.8  # um título lido com menos que TITLE_MIN ainda vira sugestão a partir disso (0,7 trazia lixo: "ective inier" virava Scrivener)
+HINT_MARGIN = 0.05  # ...com essa folga sobre o segundo nome
+HOLE_SETS = 4  # sets conferidos por buraco no índice completo (os do scan primeiro)
+IMAGE_HINT = 8  # pontos no índice leve para uma candidata virar sugestão sem confirmar no completo (5 trazia lixo)
+CHECK_MIN = 20  # pontos no índice completo para a carta candidata valer sozinha (a Path of Ancestry da #88: 45)
+NAME_CHECK_MIN = 6  # pontos que confirmam a impressão de um nome lido no título (a Fabled Passage foil da #88: 10)
+SUGGESTIONS = 5  # sugestões de uma carta não identificada, a mais provável primeiro
 RECOVER_EVERY = 2  # quadros conferidos de novo: 1 a cada tantos dos que ficaram sem carta firme
 RECOVER_MIN = 20  # pontos no índice completo para uma carta achada de novo valer sozinha
 MORE_MIN = 25  # pontos para valer uma carta achada num set que o scan não olhava (são muitos sets: mais exigente)
@@ -489,3 +501,218 @@ def trace_cuts(settings, info, windows: list[dict], quad, card_of: Callable[[int
             progress(None, f"Seguindo as cartas iguais na pilha ({done}/{len(windows)})")
         del matcher
     return cuts
+
+
+def holes(events: list[dict], fps: float) -> list[tuple[int, int]]:
+    """Os trechos sem carta firme entre duas cartas da pilha (o primeiro e o último quadro do scan), de `HOLE_MIN_S` ou mais:
+    uma carta que passou sem o reconhecimento firmar (a foil com o polegar em cima) ou só a troca demorada."""
+    need = max(2, round(HOLE_MIN_S * fps))
+    spans = sorted((ev["frames"][0]["i"], ev["frames"][-1]["i"]) for ev in events)
+    return [(end + 1, start - 1) for (_, end), (start, _) in zip(spans, spans[1:]) if start - end - 1 >= need]
+
+
+def norm_name(name: str) -> str:
+    """O nome para comparar com o título lido: só letras e números, sem acento, da face da frente."""
+    import unicodedata
+
+    face = name.split(" // ")[0]
+    return "".join(ch for ch in unicodedata.normalize("NFKD", face).encode("ascii", "ignore").decode().lower() if ch.isalnum())
+
+
+def name_of(text: str, names: dict[str, str]) -> tuple[str, float, float] | None:
+    """O nome de carta (de `names`, nome normalizado → nome) mais parecido com o título lido: (nome, semelhança, folga sobre
+    o segundo mais parecido)."""
+    import difflib
+
+    key = norm_name(text)
+    if len(key) < 4:
+        return None
+    near = sorted(((difflib.SequenceMatcher(None, key, k).ratio(), n) for k, n in names.items() if abs(len(k) - len(key)) <= 4),
+                  reverse=True)[:2]
+    if not near:
+        return None
+    return near[0][1], near[0][0], near[0][0] - (near[1][0] if len(near) > 1 else 0.0)
+
+
+def read_title(crop: np.ndarray) -> str:
+    """O título da carta endireitada (RGB), lido pelo OCR do rodapé (`footer`)."""
+    from . import footer
+
+    h, w = crop.shape[:2]
+    y0, y1, x0, x1 = TITLE_BAND
+    gray = cv2.cvtColor(crop[int(h * y0):int(h * y1), int(w * x0):int(w * x1)], cv2.COLOR_RGB2GRAY)
+    big = cv2.resize(cv2.createCLAHE(2.0, (8, 8)).apply(gray), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    return " ".join(r[1] for r in (footer._ocr()(cv2.cvtColor(big, cv2.COLOR_GRAY2BGR), use_cls=False)[0] or []))
+
+
+def card_points(settings, code: str, crops: list[np.ndarray], features: int, cache: dict | None = None) -> dict[str, int]:
+    """Os pontos de cada carta do set no índice COMPLETO dele, o melhor entre os recortes (em cinza): a reconferência da carta
+    candidata, que o índice leve viu com poucos pontos. `cache` guarda os índices montados (os dois últimos), para o próximo
+    buraco do mesmo set não montar de novo."""
+    from .index import index_path, load_index
+    from .matcher import Matcher
+
+    matcher = cache.pop(code, None) if cache is not None else None
+    if matcher is None:
+        try:
+            with np.load(index_path(settings, code)) as z:
+                counts = z["counts"]
+            per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
+            cv2.setRNGSeed(0)  # as árvores do FLANN de cada set não dependem dos sets de antes
+            matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
+        except (SystemExit, OSError):  # set sem índice
+            return {}
+    if cache is not None:
+        cache[code] = matcher  # o mais recente por último
+        while len(cache) > 2:
+            cache.pop(next(iter(cache)))
+    out: dict[str, int] = {}
+    for gray in crops:
+        for m in matcher.match(gray, candidates=6):
+            cid = matcher.ref.card_ids[m.card]
+            out[cid] = max(out.get(cid, 0), m.inliers)
+    return out
+
+
+def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int], points: dict[str, int],
+           printings_of: Callable[[str], list[str]], name_of_card: Callable[[str], str], neighbors: set[str]) -> dict | None:
+    """O que um buraco da pilha é. `titles`: o nome lido em cada quadro (nome, semelhança, folga) ou None; `light`: as cartas
+    que o índice leve viu ali (card_id → pontos); `points`: as mesmas e as impressões do nome lido no índice completo (a
+    reconferência); `printings_of`: nome → impressões, as preferidas primeiro; `neighbors`: os nomes das cartas antes e depois.
+
+    - o mesmo nome lido em 2 quadros ou mais, com folga, e uma impressão dele confirmada pela imagem: a carta, "título";
+    - senão, a candidata com `CHECK_MIN` pontos no índice completo: a carta, "reconferência";
+    - senão, as sugestões (os nomes lidos e as candidatas, a mais provável primeiro), para a pessoa dizer qual é;
+    - o buraco que é a mesma carta de antes ou de depois (a mão por cima), ou sem nada, não vira nada."""
+    good = [t[0] for t in titles if t and t[1] >= TITLE_MIN and t[2] >= TITLE_MARGIN]
+    title = max(good, key=good.count) if good and max(good.count(n) for n in good) >= 2 else None
+    ranked = sorted(set(light) | set(points), key=lambda c: (-points.get(c, 0), -light.get(c, 0)))
+    if title in neighbors or (not title and ranked and name_of_card(ranked[0]) in neighbors):
+        return None
+    if title:
+        prints = printings_of(title)
+        best = max(prints, key=lambda c: points.get(c, 0), default=None)
+        if best is not None and points.get(best, 0) >= NAME_CHECK_MIN:
+            return {"card_id": best, "by": "título", "points": points[best]}
+    if ranked and points.get(ranked[0], 0) >= CHECK_MIN:
+        return {"card_id": ranked[0], "by": "reconferência", "points": points[ranked[0]]}
+    suggestions: list[dict] = []
+    seen_names: set[str] = set()
+    hinted = sorted((t for t in titles if t and t[1] >= TITLE_HINT and t[2] >= HINT_MARGIN), key=lambda t: -t[1])
+    for name in ([title] if title else []) + [t[0] for t in hinted]:
+        prints = printings_of(name)
+        if name not in seen_names and name not in neighbors and prints:
+            seen_names.add(name)
+            suggestions.append({"card_id": max(prints, key=lambda c: points.get(c, 0)), "by": "título"})
+    for cid in ranked:
+        name = name_of_card(cid)
+        if points.get(cid, 0) < NAME_CHECK_MIN and light.get(cid, 0) < IMAGE_HINT:
+            continue  # parecida de leve demais para sugerir
+        if name not in seen_names and name not in neighbors:
+            seen_names.add(name)
+            suggestions.append({"card_id": cid, "by": "imagem"})
+    return {"suggestions": suggestions[:SUGGESTIONS]} if suggestions else None
+
+
+def inspect_holes(settings, info, con, game: str, records: list[dict], events: list[dict], quad, card_of: Callable[[int], tuple[str, str | None]],
+                  set_codes: list[str], fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None]) -> list[dict]:
+    """Cada buraco da pilha (`holes`) olhado de perto: os quadros mais nítidos dele são endireitados no lugar da pilha, o título
+    é lido e comparado com os nomes do catálogo, e as cartas candidatas (as que o índice leve viu ali com poucos pontos e as
+    impressões do nome lido) são conferidas no índice completo do set delas (`decide`). Devolve, por buraco que vira algo, o
+    resultado de `decide` com o trecho, o melhor quadro e o recorte dele (JPEG)."""
+    from .index import index_path
+
+    spans = holes(events, fps)
+    if not spans:
+        return []
+    recs = {r["i"]: r for r in records}
+    names: dict[str, str] = {}
+    for (name,) in con.execute("SELECT DISTINCT name FROM cards WHERE game = ?", (game,)):
+        names.setdefault(norm_name(name), name)
+    known: dict[str, str] = {}
+
+    def name_of_card(cid: str) -> str:
+        if cid not in known:
+            row = con.execute("SELECT name FROM cards WHERE id = ?", (cid,)).fetchone()
+            known[cid] = row[0] if row else cid
+        return known[cid]
+
+    def printings_of(name: str) -> list[str]:
+        rows = con.execute("SELECT id, set_code FROM cards WHERE game = ? AND name = ?", (game, name)).fetchall()
+        return [cid for cid, _ in sorted(rows, key=lambda r: (r[1] not in set_codes, not index_path(settings, r[1]).exists()))]
+
+    ordered = sorted(events, key=lambda ev: ev["frames"][0]["i"])
+    matchers: dict = {}
+    out = []
+    for n, (a, b) in enumerate(spans):
+        progress(None, f"Olhando os buracos da pilha ({n + 1}/{len(spans)})")
+        place = local_place(records, quad, a, b)
+        gray, color = _hole_crops(info, place, a, b, fps, short_side)
+        before = [ev for ev in ordered if ev["frames"][-1]["i"] < a]
+        after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
+        neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
+        sharpest = sorted(gray, key=lambda i: -sharpness(gray[i]))[:2 * HOLE_FRAMES]
+        texts = {i: read_title(color[i]) for i in sharpest}
+        reads = {i: name_of(texts[i], names) for i in sharpest}
+        near = [norm_name(n) for n in neighbors]
+
+        def neighbor_read(i: int) -> bool:
+            """O quadro mostra a carta de antes ou de depois (a troca): o nome lido é o dela, ou o texto é um pedaço do nome dela
+            ("Dragon" de Dragonlord Atarka, na #105)."""
+            key = norm_name(texts[i])
+            return bool(reads[i] and reads[i][1] >= TITLE_MIN and reads[i][0] in neighbors) or (len(key) >= 4 and any(key in n for n in near))
+
+        frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]
+        if not frames:
+            continue
+        titles = [reads[i] for i in frames]
+        light: dict[str, int] = {}
+        sets: dict[str, None] = {}
+        for i in range(a, b + 1):
+            for m in recs.get(i, {}).get("grid", []):
+                if iou(m["quad"], place) >= ON_PILE and m["inliers"] >= 5:
+                    cid, code = card_of(m["card"])
+                    if name_of_card(cid) not in neighbors:
+                        light[cid] = max(light.get(cid, 0), m["inliers"])
+                        if code:
+                            sets[code] = None
+        for t in sorted((t for t in titles if t and t[1] >= TITLE_HINT and t[2] >= HINT_MARGIN), key=lambda t: -t[1]):
+            for cid in printings_of(t[0])[:6]:  # as impressões nos sets do scan primeiro
+                code = con.execute("SELECT set_code FROM cards WHERE id = ?", (cid,)).fetchone()[0]
+                if index_path(settings, code).exists():
+                    sets[code] = None
+        points: dict[str, int] = {}
+        for code in list(sets)[:HOLE_SETS]:
+            for cid, p in card_points(settings, code, [gray[i] for i in frames], features, matchers).items():
+                points[cid] = max(points.get(cid, 0), p)
+        result = decide(titles, light, points, printings_of, name_of_card, neighbors)
+        if result:
+            jpg = cv2.imencode(".jpg", cv2.cvtColor(color[frames[0]], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+            out.append({**result, "start": a, "end": b, "best": frames[0], "crop": jpg, "quad": np.asarray(place).round(4).tolist()})
+    return out
+
+
+def local_place(records: list[dict], quad, a: int, b: int, reach: int = 6) -> list:
+    """Onde a carta de cima está perto do buraco: a mediana dos contornos das cartas firmes nos `reach` quadros antes e depois
+    dele. O lugar da pilha é a mediana do vídeo inteiro, e a pilha anda: na #88, perto da Fabled Passage, o recorte pelo
+    lugar geral começava abaixo do título e pegava a mesa."""
+    near = [m["quad"] for r in records if a - reach <= r["i"] < a or b < r["i"] <= b + reach
+            for m in r.get("grid", []) if m["inliers"] >= 12 and not m.get("recovered") and iou(m["quad"], quad) >= ON_PILE]
+    return np.median(np.float32(near), axis=0).tolist() if near else quad
+
+
+def _hole_crops(info, place, a: int, b: int, fps: float, short_side: int) -> tuple[dict[int, np.ndarray], dict[int, np.ndarray]]:
+    """Os quadros do buraco (só o trecho dele, sem ler o vídeo do começo) endireitados em `place`: em cinza e em cores (RGB)."""
+    from .video import read_frames
+
+    gray: dict[int, np.ndarray] = {}
+    color: dict[int, np.ndarray] = {}
+    for j, frame in enumerate(read_frames(info, short_side, fps=fps, start=a / fps, duration=(b - a + 1) / fps)):
+        if a + j > b:
+            break
+        h, w = frame.shape[:2]
+        src = (np.float32(place) * [w, h]).astype(np.float32)
+        dst = np.float32([[0, 0], [CROP[0], 0], [CROP[0], CROP[1]], [0, CROP[1]]])
+        color[a + j] = cv2.warpPerspective(frame, cv2.getPerspectiveTransform(src, dst), CROP)
+        gray[a + j] = cv2.cvtColor(color[a + j], cv2.COLOR_RGB2GRAY)
+    return gray, color

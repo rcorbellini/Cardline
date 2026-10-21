@@ -20,6 +20,7 @@ cartas). As decisões de produto estão em `decisoes.md`; aqui ficam o caminho, 
 | **Pilha: o quadro reconferido conta pelos vizinhos** | A reconferência (e a busca em outros sets) olha 1 quadro a cada 2. Na #88, a Shared Animosity era do MOR, que só entrou pela busca em outros sets, e firmou em 2 quadros (58 e 33 pontos): 0,4 s à vista, mas abaixo do mínimo de 3 quadros. O quadro reconferido passou a valer `RECOVER_EVERY` quadros; dois quadros soltos do índice leve continuam sem valer. | `pile.seen` |
 | **Pilha: a carta firme em 2 quadros seguidos** | O mínimo de 3 quadros (0,3 s) protege da carta de passagem, que lê em quadros soltos. O Clifftop Retreat da #88 ficou ~0,3 s à vista, com o polegar em cima, e firmou em 2 quadros seguidos (12 e 11 pontos): a carta parada lê em quadros seguidos. Dois quadros soltos continuam sem valer. | `pile.segment` (`SHORT_RUN_S`) |
 | **Pilha: o rastro da carta que sai** | Duas Mountain iguais em sequência eram a mesma arte continuando em cima. Relendo na taxa cheia só os trechos em que a leitura cai, a carta de cima sai do lugar aos poucos e, no quadro seguinte, a mesma arte está de volta no lugar: é a carta de baixo. A mão por cima não tira a carta do lugar, e a carta ajeitada volta aos poucos. Na #88: as 3 Mountain que faltavam, nos instantes certos, e nenhuma carta partida a mais. | `pile.trace_windows`, `pile.jump_back`, `pile.trace_cuts` |
+| **Pilha: o título lido no trecho sem carta** | A carta que passa entre duas outras sem firmar (foil com o polegar em cima, a carta tirada rápido) não tem pontos, mas tem o título legível: o OCR lê "Fabled Dassage" e o catálogo acha Fabled Passage (0,92, folga de 0,23). Recortado onde as cartas vizinhas estavam, não no lugar geral da pilha, que anda. | `pile.inspect_holes`, `pile.decide` |
 | **Reconferência repetível: a semente do FLANN a cada set** | O FLANN monta árvores aleatórias. Semeado uma vez por processo, cada set dependia dos que o processo montou antes, e o resultado, de quantos processos rodavam (o número sai da memória livre). No replay da #88 com 3 processos, a The Misty Mountains Cold (a certa) virou The Brothers' War: a mesma busca, com os sets em outra ordem, dava 9 pontos na certa ou 17 na errada. Semeado antes de cada set, o resultado não muda com a ordem. | `pile._search` |
 | **Modo de gravação escolhido pela pessoa** | Em vez de limiares sem nome, a pessoa corrige quando o algoritmo erra. O Automático continua igual; `pilha`, `mesa` e `fichario` são opções da pipeline. | `options.video_mode` |
 
@@ -46,6 +47,8 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
 
 - **Duas cópias da mesma arte no mesmo quadro** (a ideia do rastreio da mesa ao pé da letra): a carta que sai está borrada e lê 4 a 6 pontos. O que separa as cópias é o salto de volta da posição, não um segundo contorno.
 - **O desvio mediano da posição, sem o salto:** cortava a carta saindo da pilha e a carta ajeitada (a Reprieve da #88).
+
+- **Sugestão de baixa confiança vira lixo na tela:** o título lido com 0,7 de semelhança e a candidata de 5 pontos no índice leve enchiam a carta não identificada de nomes errados. Cada sugestão tem de ter o próprio sinal mínimo.
 
 ## Erros de método (para não repetir)
 

@@ -158,6 +158,8 @@ def test_fewer_search_processes_when_the_memory_is_short(monkeypatch):
             return [[[] for _ in args[2][0]] for _ in args[0]]
 
     import concurrent.futures
+
+    import cardline.index  # noqa: F401  (antes do pool falso: importado durante o teste, o índice guardaria o falso de vez)
     monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", Pool)
 
     from pathlib import Path
@@ -300,3 +302,170 @@ def test_each_set_of_the_full_index_search_builds_its_trees_from_a_fresh_seed(mo
     monkeypatch.setattr(cardline.matcher, "Matcher", Recorder)
     pile._search("/tmp", ["a", "b", "c"], [np.zeros((4, 4), np.uint8)], 100)
     assert events == ["semente", "a", "semente", "b", "semente", "c"]
+
+
+def test_a_hole_is_a_long_stretch_without_a_firm_card_between_two_cards():
+    events = [{"frames": [{"i": 0}, {"i": 5}]}, {"frames": [{"i": 12}, {"i": 20}]}, {"frames": [{"i": 22}, {"i": 30}]}]
+    assert pile.holes(events, 10) == [(6, 11)]  # 6 quadros sem carta; os 1 de 20 a 22 são só a troca
+
+
+def test_the_title_read_finds_the_name_even_with_a_letter_wrong():
+    names = {pile.norm_name(n): n for n in ("Fabled Passage", "Honorable Passage", "Path of Ancestry", "Slate of Ancestry",
+                                            "Glóin the Mighty // Easy Pickings")}
+    name, ratio, margin = pile.name_of("Fabled Dassage", names)  # a #88: o reflexo da foil virou o P num D
+    assert name == "Fabled Passage" and ratio >= pile.TITLE_MIN and margin >= pile.TITLE_MARGIN
+    assert pile.name_of("Path | ofAncestry", names)[0] == "Path of Ancestry"
+    assert pile.name_of("Gloin the Mighty", names)[0] == "Glóin the Mighty // Easy Pickings"  # a face da frente, sem acento
+    assert pile.name_of("7", names) is None  # pouco texto
+
+
+def test_what_a_hole_is_by_its_title_its_candidates_and_their_check():
+    names = {"fab-eld": "Fabled Passage", "fab-blb": "Fabled Passage", "path": "Path of Ancestry", "tower": "Command Tower",
+             "plains": "Plains"}
+    printings = {"Fabled Passage": ["fab-eld", "fab-blb"], "Path of Ancestry": ["path"], "Command Tower": ["tower"], "Plains": ["plains"]}
+    decide = lambda titles, light, points, neighbors=(): pile.decide(titles, light, points, lambda n: printings.get(n, []),  # noqa: E731
+                                                                      names.get, set(neighbors))
+    fab = ("Fabled Passage", 0.92, 0.23)
+    # o título em 2 quadros e a imagem confirmando uma impressão: a carta, pelo título (a Fabled Passage foil da #88)
+    assert decide([fab, fab, None], {}, {"fab-eld": 10, "fab-blb": 0}) == {"card_id": "fab-eld", "by": "título", "points": 10}
+    # sem título, a candidata que firma no índice completo (a Path of Ancestry da #88: 7 e 8 pontos no leve, 45 no completo)
+    assert decide([None, None, None], {"path": 8}, {"path": 45}) == {"card_id": "path", "by": "reconferência", "points": 45}
+    # o título sem a imagem confirmar, ou a candidata sem firmar: sugestões, o título primeiro
+    out = decide([fab, fab, ("Plains", 0.82, 0.1)], {"tower": 7}, {"fab-eld": 3, "tower": 9})
+    assert out == {"suggestions": [{"card_id": "fab-eld", "by": "título"}, {"card_id": "plains", "by": "título"},
+                                   {"card_id": "tower", "by": "imagem"}]}
+    # um título lido pela metade não vira sugestão (a #88: "ective inier" virava Scrivener, 0,7 com folga de 0,03)
+    names["scrivener"] = "Scrivener"
+    printings["Scrivener"] = ["scrivener"]
+    assert decide([("Scrivener", 0.7, 0.03), None, None], {}, {}) is None
+    # um título lido só uma vez não basta para valer sozinho
+    assert "suggestions" in decide([fab, None, None], {}, {"fab-eld": 10})
+    # o buraco que é a carta de antes ou de depois (a mão por cima) não vira nada, nem a candidata que é ela
+    assert decide([fab, fab, fab], {}, {"fab-eld": 30}, neighbors={"Fabled Passage"}) is None
+    assert decide([None, None, None], {"tower": 8}, {"tower": 40}, neighbors={"Command Tower"}) is None
+    # e sem nada lido nem visto, nada; nem com uma candidata parecida de leve demais (a #105: Explore com 5 pontos)
+    assert decide([None, None, None], {}, {}) is None
+    assert decide([None, None, None], {"tower": 5}, {}) is None
+
+
+def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch):
+    """A ligação dentro da pilha: os quadros do buraco são lidos, as candidatas vistas ali e as impressões do nome lido são
+    conferidas, e o resultado traz o trecho e o recorte."""
+    from cardline import db as dbm
+    from cardline.config import Settings
+
+    settings = Settings(root=tmp_path)
+    con = dbm.connect(tmp_path / "c.db")
+    dbm.upsert_card_rows(con, [{"id": "path-ltc", "game": "magic", "set_code": "mtg-ltc", "number": "322", "name": "Path of Ancestry"},
+                               {"id": "tower-ltc", "game": "magic", "set_code": "mtg-ltc", "number": "301", "name": "Command Tower"},
+                               {"id": "expanse-ltc", "game": "magic", "set_code": "mtg-ltc", "number": "337", "name": "Terramorphic Expanse"}],
+                         "2026-10-21T00:00:00")
+    gray = {3 + k: np.full((40, 30), k * 10, np.uint8) for k in range(6)}  # os quadros 3 a 8, o último o mais nítido
+    color = {3 + k: np.zeros((40, 30, 3), np.uint8) for k in range(6)}
+    places = []
+    monkeypatch.setattr(pile, "_hole_crops", lambda info, place, a, b, fps, side: places.append((place, a, b)) or (gray, color))
+    monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
+    monkeypatch.setattr(pile, "read_title", lambda crop: "Path | ofAncestry")
+    checked = []
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: checked.append((code, len(crops))) or {"path-ltc": 45})
+    entries = {0: ("tower-ltc", "mtg-ltc"), 1: ("path-ltc", "mtg-ltc"), 2: ("expanse-ltc", "mtg-ltc")}
+    events = [{"card": 0, "frames": [{"i": 0}, {"i": 2}]}, {"card": 2, "frames": [{"i": 9}, {"i": 12}]}]
+    records = [{"i": i, "grid": [match(1, 7)] if i in (4, 5) else []} for i in range(13)]
+    out = pile.inspect_holes(settings, None, con, "magic", records, events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
+                             lambda f, m: None)
+    assert [(h["card_id"], h["by"], h["start"], h["end"]) for h in out] == [("path-ltc", "título", 3, 8)]
+    assert checked == [("mtg-ltc", pile.HOLE_FRAMES)] and out[0]["best"] == 8  # o mais nítido
+    assert places == [(PLACE, 3, 8)]  # sem carta firme por perto, o lugar geral da pilha
+
+
+def test_the_place_of_a_hole_is_where_the_cards_next_to_it_sat():
+    # a #88: a pilha anda, e o lugar geral (a mediana do vídeo) cortava o título da Fabled Passage
+    low = [[0.2, 0.40], [0.8, 0.40], [0.8, 0.77], [0.2, 0.77]]
+    recs = [{"i": i, "grid": [match("a", 40, low)]} for i in (1, 2)] + [{"i": i, "grid": [match("b", 40, low)]} for i in (9, 10)]
+    recs.append({"i": 0, "grid": [match("z", 40, [[0.0, 0.0], [0.1, 0.0], [0.1, 0.1], [0.0, 0.1]])]})  # fora da pilha
+    assert np.allclose(pile.local_place(recs, PLACE, 3, 8), low)
+    assert pile.local_place([], PLACE, 3, 8) == PLACE
+
+
+def test_what_the_holes_reveal_reaches_the_scan_as_a_card_and_as_an_unidentified_card(tmp_path, monkeypatch):
+    """A ligação de ponta a ponta: um vídeo de pilha de verdade, e o que os buracos acharam (aqui, simulado) chega ao scan.json:
+    a carta achada entra na lista, no lugar dela, e a não identificada vira item para a pessoa dizer qual é."""
+    import dataclasses
+    import subprocess
+
+    from PIL import Image
+
+    from cardline import db as dbm
+    from cardline import scan
+    from cardline.config import Settings
+    from cardline.index import build_set_index, image_path
+    from cardline.video import ffmpeg_exe
+
+    settings = Settings(root=tmp_path, pile_holes=True)
+    rng = np.random.default_rng(8)
+    art = np.full((700, 500, 3), 128, np.uint8)
+    for _ in range(160):  # formas com cantos fortes: os pontos sobrevivem à compressão do vídeo
+        x, y = int(rng.integers(0, 460)), int(rng.integers(0, 660))
+        cv2.rectangle(art, (x, y), (x + int(rng.integers(8, 60)), y + int(rng.integers(8, 60))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+    path = image_path(settings, "mtg-aaa", "mtg-aaa-1")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(art).save(path, "JPEG", quality=95)
+    build_set_index(settings, "mtg-aaa", ["mtg-aaa-1"])
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = dbm.connect(settings.db_path)
+    dbm.upsert_card_rows(con, [{"id": "mtg-aaa-1", "game": "magic", "set_code": "mtg-aaa", "number": "1", "name": "Uma", "rarity": "rare"},
+                               {"id": "mtg-bbb-7", "game": "magic", "set_code": "mtg-bbb", "number": "7", "name": "Outra", "rarity": "rare"}],
+                         "2026-10-21T00:00:00")
+    con.commit()
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    for k in range(30):  # 3 s a 10 quadros por segundo, a carta parada no mesmo lugar
+        canvas = np.full((900, 700, 3), 60, np.uint8)
+        canvas[100:800, 100:600] = art
+        Image.fromarray(canvas).save(frames / f"{k:03d}.png")
+    video = tmp_path / "pilha.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-framerate", "10", "-i", str(frames / "%03d.png"), "-crf", "5",  # a textura sobrevive
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    jpg = cv2.imencode(".jpg", art)[1]
+    found = [{"card_id": "mtg-bbb-7", "by": "título", "points": 10, "start": 12, "end": 15, "best": 13, "crop": jpg, "quad": PLACE},
+             {"suggestions": [{"card_id": "mtg-aaa-1", "by": "imagem"}], "start": 20, "end": 24, "best": 22, "crop": jpg, "quad": PLACE}]
+    monkeypatch.setattr(pile, "recover", lambda *a, **k: 0)
+    monkeypatch.setattr(pile, "inspect_holes", lambda *a, **k: list(found))
+    progress = lambda f, m: None  # noqa: E731
+    res = scan.scan_video(settings, video, tmp_path / "r1", ["mtg-aaa"], progress, "cadastro", "magic", mode="pilha")
+    hole = next(c for c in res["cards"] if c["uid"] == "h1")
+    assert (hole["card_id"], hole["found_by"], hole["t"]) == ("mtg-bbb-7", "título", 1.2)
+    assert [c["slot"] for c in res["cards"]] == list(range(1, len(res["cards"]) + 1))  # a ordem do vídeo
+    assert [(u["uid"], u["reason"], u["candidates"]) for u in res["unsure"]] == [("u1", "unknown", [{"card_id": "mtg-aaa-1", "by": "imagem"}])]
+    assert (tmp_path / "r1" / hole["crop"]).exists() and (tmp_path / "r1" / res["unsure"][0]["crop"]).exists()
+    off = scan.scan_video(dataclasses.replace(settings, pile_holes=False), video, tmp_path / "r2", ["mtg-aaa"], progress, "cadastro",
+                          "magic", mode="pilha")
+    assert not any(c["uid"].startswith("h") for c in off["cards"]) and off["unsure"] == []
+
+
+def test_a_hole_frame_showing_a_piece_of_the_next_card_does_not_decide(tmp_path, monkeypatch):
+    """A troca: o quadro mais nítido do buraco pode ser a carta seguinte chegando, lida pela metade ("Dragon", de Dragonlord
+    Atarka, na #105). Ele não decide nem vira sugestão; os outros quadros decidem."""
+    from cardline import db as dbm
+    from cardline.config import Settings
+
+    con = dbm.connect(tmp_path / "c.db")
+    dbm.upsert_card_rows(con, [{"id": "atarka", "game": "magic", "set_code": "mtg-sld", "number": "1", "name": "Dragonlord Atarka"},
+                               {"id": "dragon", "game": "magic", "set_code": "mtg-unk", "number": "2", "name": "Dragon"},
+                               {"id": "path", "game": "magic", "set_code": "mtg-ltc", "number": "322", "name": "Path of Ancestry"},
+                               {"id": "tower", "game": "magic", "set_code": "mtg-ltc", "number": "301", "name": "Command Tower"}],
+                         "2026-10-21T00:00:00")
+    gray = {3 + k: np.full((40, 30), k * 10, np.uint8) for k in range(6)}
+    color = {3 + k: np.full((40, 30, 3), k, np.uint8) for k in range(6)}
+    monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
+    monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
+    # os quadros mais nítidos (8 e 7) mostram a carta seguinte chegando; os outros, a do buraco
+    monkeypatch.setattr(pile, "read_title", lambda crop: "Dragon" if crop[0, 0, 0] >= 4 else "Path of Ancestry")
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: {"path": 30} if code == "mtg-ltc" else {})
+    import cardline.index
+    monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)  # todo set tem índice
+    entries = {0: ("tower", "mtg-ltc"), 2: ("atarka", "mtg-sld")}
+    events = [{"card": 0, "frames": [{"i": 0}, {"i": 2}]}, {"card": 2, "frames": [{"i": 9}, {"i": 12}]}]
+    out = pile.inspect_holes(Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
+                             lambda f, m: None)
+    assert [(h["card_id"], h["by"]) for h in out] == [("path", "título")]

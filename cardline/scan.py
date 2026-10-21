@@ -615,6 +615,30 @@ def _weak_video_cards(events: list[dict], known: set[str], card_of, fps: float, 
     return out
 
 
+def _hole_items(con, found: list[dict], fps: float, run_dir: Path) -> tuple[list[dict], list[dict]]:
+    """O que os buracos da pilha revelaram (`pile.inspect_holes`): as cartas achadas, no formato das outras (com `found_by`:
+    "título" ou "reconferência"), e as não identificadas, para a pessoa dizer qual é (as sugestões, a mais provável primeiro)."""
+    cards: list[dict] = []
+    unsure: list[dict] = []
+    for h in found:
+        t = round(h["start"] / fps, 2)
+        row = db.card(con, h["card_id"]) if "card_id" in h else None
+        if row is not None:
+            uid = f"h{len(cards) + 1}"
+            (run_dir / f"crops/{uid}.jpg").write_bytes(h["crop"].tobytes())
+            cards.append({"uid": uid, "slot": 0, "pack": None, "card_id": row["id"], "lang": None, "set": row["set_code"],
+                          "number": row["number"], "name": row["name"], "name_pt": row["name_pt"], "version": row["version"],
+                          "rarity": row["rarity"], "ink": row["ink"], "foil": False, "foil_reason": None, "t": t,
+                          "inliers": h.get("points"), "frames": h["end"] - h["start"] + 1, "quad": h["quad"],
+                          "crop": f"crops/{uid}.jpg", "alternatives": [], "found_by": h["by"]})
+        elif h.get("suggestions"):
+            uid = f"u{len(unsure) + 1}"
+            (run_dir / f"crops/{uid}.jpg").write_bytes(h["crop"].tobytes())
+            unsure.append({"uid": uid, "reason": "unknown", "t": t, "crop": f"crops/{uid}.jpg", "quad": h["quad"],
+                           "candidates": h["suggestions"]})
+    return cards, unsure
+
+
 def _rank_in_set(settings: Settings, set_code: str, crops: list[np.ndarray]) -> list[list[tuple[str, str, int]]]:
     """Para cada recorte (uma carta já endireitada, em cinza), as cartas do set que mais casam com ele no índice
     COMPLETO do set (todos os pontos de cada carta): [(card_id, idioma, pontos)], a mais visível primeiro."""
@@ -681,7 +705,7 @@ def recording_mode(chosen: str | None, piled: bool, tracking: bool) -> str:
 
 def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
                  ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress,
-                 force: bool = False) -> tuple[list[dict], list[str], object, dict]:
+                 force: bool = False, holes_out: list | None = None) -> tuple[list[dict], list[str], object, dict]:
     """Se o vídeo é uma pilha de cartas viradas no mesmo lugar (`pile.detect`), troca a segmentação de página pela de pilha: uma
     cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets e, com
     `pile_more_sets`, também com os sets que o scan não estava olhando (os que acharem carta entram nos sets do scan). Devolve
@@ -718,12 +742,17 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
             pile.attach_found(records, found, base.get)
     weak_events.clear()
     same_name = lambda a, b: ident(a) == ident(b)  # noqa: E731
+    set_of = lambda entry: (db.card(con, ref.card_ids[entry]) or {"set_code": None})["set_code"]  # noqa: E731
+    card_of = lambda entry: (ref.card_ids[entry], set_of(entry))  # noqa: E731
     cuts: set[int] = set()
     if settings.pile_trace:  # duas cartas iguais em sequência: a de cima saiu e a de baixo, igual, ficou à vista
-        set_of = lambda entry: (db.card(con, ref.card_ids[entry]) or {"set_code": None})["set_code"]  # noqa: E731
-        cuts = pile.trace_cuts(settings, info, pile.trace_windows(records, quad, art, fps), quad,
-                               lambda entry: (ref.card_ids[entry], set_of(entry)), fps, GRID_SHORT_SIDE, GRID_FEATURES, progress)
-    return pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name, cuts), set_codes, ref, base
+        cuts = pile.trace_cuts(settings, info, pile.trace_windows(records, quad, art, fps), quad, card_of, fps, GRID_SHORT_SIDE,
+                               GRID_FEATURES, progress)
+    piled = pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name, cuts)
+    if holes_out is not None and settings.pile_holes:  # o que passou entre duas cartas sem firmar: o título e a reconferência
+        holes_out += pile.inspect_holes(settings, info, con, game, records, piled, quad, card_of, set_codes, fps, GRID_SHORT_SIDE,
+                                        GRID_FEATURES, progress)
+    return piled, set_codes, ref, base
 
 
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
@@ -864,10 +893,11 @@ def scan_video(
         events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
                   if grid else _segment(records, fps, key))
     piled = False
+    holes_found: list[dict] = []  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
     if grid and still is None and (mode == "pilha" or (mode is None and settings.pile_mode)):
         before = events
         events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
-                                                    progress, force=mode == "pilha")
+                                                    progress, force=mode == "pilha", holes_out=holes_found)
         piled = events is not before  # sem pilha, o `_pile_events` devolve os mesmos eventos
     if kind == "abertura":  # a ficha que vem no booster não é uma das cartas dele (nem conta no tamanho do booster)
         events = [ev for ev in events if db.card(con, ref.card_ids[ev["card"]])["rarity"] != games.TOKEN]
@@ -917,6 +947,11 @@ def scan_video(
             ],
         })
     _recheck(settings, con, cards, run_dir, progress)
+    hole_cards, hole_unsure = _hole_items(con, holes_found, fps, run_dir)
+    if hole_cards:  # as cartas que passaram entre duas outras sem firmar entram no lugar delas no vídeo
+        cards = sorted(cards + hole_cards, key=lambda c: c["t"])
+        for n, c in enumerate(cards):
+            c["slot"] = n + 1
     if game == "magic" and settings.footer_ocr:  # o rodapé: a impressão exata (set e número) e a foil (a estrela)
         footer.apply(con, cards, run_dir, progress)
     if kind == "abertura":
@@ -931,7 +966,10 @@ def scan_video(
     if still is not None:
         unsure = _weak_photo_cards(records[0], card_of, run_dir)
     elif grid:
-        unsure = _weak_video_cards(weak_events, {c["card_id"] for c in cards}, card_of, fps, run_dir)
+        # o pedaço fraco dentro de um buraco já olhado de perto não volta como item à parte
+        inside = lambda ev: any(h["start"] <= ev["frames"][0]["i"] <= h["end"] for h in holes_found)  # noqa: E731
+        unsure = sorted(_weak_video_cards([ev for ev in weak_events if not inside(ev)], {c["card_id"] for c in cards}, card_of, fps,
+                                          run_dir) + hole_unsure, key=lambda u: u["t"])
     elif kind == "abertura":
         unsure = _missing_cards(cards, records, card_of, pack_size, game, info.duration)
     else:

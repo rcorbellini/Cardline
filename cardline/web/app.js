@@ -1621,7 +1621,28 @@ function renderRun() {
   const nrep = r.repeated || 0;
   patch($('#r-sanitize'), cards.length && !RORUN() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
     title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : '');
-  patch($('#r-cards'), cards.length ? cards.map(x => {
+  // as cartas que o reconhecimento viu sem firmar entram na lista, no lugar delas no vídeo, como "Carta não identificada":
+  // a pessoa identifica (as sugestões, a mais provável primeiro) ou descarta
+  const unknown = unknownItems(r);
+  const tline = t => r.photo || t == null ? '' : r.original
+    ? `<button type="button" class="linkbtn tseek" data-action="orig-seek" data-t="${t}" title="Ver a carta no vídeo original" aria-label="Ver a carta no vídeo, aos ${fmtT(t)} segundos">▶ ${t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</button>`
+    : t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's';
+  const unknownRow = u => {
+    const c = r.card_info[u.candidates[0]?.card_id];
+    return `<li class="swipe" data-unsure="${esc(u.uid)}"${editable ? '' : ' data-noremove'}>
+      ${editable ? `<div class="swipe-act left"><button data-action="unsure-pick" data-uid="${esc(u.uid)}" aria-label="Identificar a carta">${PENCIL}<span>Identificar</span></button></div>
+      <div class="swipe-act right"><button data-action="unsure-dismiss" data-uid="${esc(u.uid)}" aria-label="Descartar a carta não identificada">${TRASH}<span>Descartar</span></button></div>` : ''}
+      <div class="pull unknown${editable ? ' draggable' : ''}" title="Fica fora da coleção até você dizer qual é">
+      <span class="n">?</span>
+      ${u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}" draggable="false">` : '<span class="noimg">sem recorte</span>'}
+      <div class="info"><div class="unknowntitle"><b>Carta não identificada</b></div><div class="ver">${c ? `Pode ser ${esc(cardName(c))}` : 'Diga qual é'}</div>
+        ${editable ? `<div class="line"><button type="button" class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Identificar</button></div>` : ''}
+        ${tline(u.t) ? `<div class="line">${tline(u.t)}</div>` : ''}
+      </div></div></li>`;
+  };
+  const rowsBefore = t => { const out = []; while (unknown.length && (t == null || (unknown[0].t ?? 0) <= t)) out.push(unknownRow(unknown.shift())); return out.join(''); };
+  patch($('#r-cards'), cards.length || unknown.length ? cards.map(x => {
+    const lead = rowsBefore(x.t);
     const c = r.card_info[x.card], rr = rar(c.rarity, r.game);
     const check = x.check?.status === 'divergente'
       ? `<span class="warn" title="${esc(x.check.model)} leu: ${esc(x.check.name)} · ${esc(x.check.number)}">⚠ conferir</span>` : '';
@@ -1629,7 +1650,7 @@ function renderRun() {
     const marks = (x.lists || []).map(id => S.lists?.lists.find(l => l.id === id)).filter(Boolean);
     const listsBlock = marks.length ? cardListsDl(marks.map(l => cardListRow(l, listMember(l, x.card, c), false, { link: true }))) : '';
     const removedMark = x.lists_edited && !marks.length && (x.lists_auto || []).length;
-    return `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}"${editable ? '' : ' data-noremove'}>
+    return lead + `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}"${editable ? '' : ' data-noremove'}>
       ${editable ? `<div class="swipe-act left"><button data-action="edit-card" data-uid="${esc(x.uid)}" aria-label="Editar a carta ${name}">${PENCIL}<span>Editar</span></button></div>` : ''}
       ${editable ? `<div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
       <div class="pull${editable ? ' draggable' : ''}" data-card="${esc(x.card)}" data-foil="${x.foil}" title="${x === best ? 'Melhor carta' : ''}">
@@ -1646,7 +1667,7 @@ function renderRun() {
           ? (r.original ? `<button type="button" class="linkbtn tseek" data-action="orig-seek" data-t="${x.t}" title="Ver a carta no vídeo original" aria-label="Ver a carta #${x.n} no vídeo, aos ${fmtT(x.t)} segundos">▶ ${x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</button>`
             : x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's') : '—'}`}</div>
       </div>${listsBlock ? `<div class="pulllists">${listsBlock}</div>` : ''}</div></li>`;
-  }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
+  }).join('') + rowsBefore(null) : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
 
   const removed = r.removed || [];
   const pending = r.status === 'stale';
@@ -1723,7 +1744,8 @@ function unsureText(r, u) {
     title: u.rarity ? `Falta uma carta ${u.rarity}` : 'Falta uma carta',
     text: `Um booster tem ${u.pack_size} cartas e o vídeo mostrou ${u.shown}.${u.candidates.length ? '' : ' O reconhecimento não viu qual foi.'}` };
   const c = r.card_info[u.candidates[0]?.card_id];
-  return { title: 'Carta sem certeza', text: c ? `Parece ${cardName(c)}${c.version ? `, ${c.version}` : ''}, mas casou pouco com a imagem oficial.` : 'Casou pouco com a imagem oficial.' };
+  return { title: 'Carta não identificada', text: c ? `Pode ser ${cardName(c)}${c.version ? `, ${c.version}` : ''}: confirme ou escolha outra.`
+    : 'O reconhecimento não firmou nenhuma carta aqui.' };
 }
 // ---- o editor de sets do cadastro, no padrão das listas (deck e coleção): a 1ª linha é o Automático e as outras são os sets, cada
 // um com a sua chave. Os sets achados no vídeo entram ligados; um autocomplete acima da lista põe outro set, já ligado. Desligar
@@ -1962,8 +1984,13 @@ function renderRunLists(r, editable) {
 async function changeRunLists(r, ids) {
   try { await api(`/api/runs/${r.id}`, json({ lists: ids }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
+// as cartas vistas sem firmar (no vídeo ou na foto) vão para a lista, como "Carta não identificada", na ordem do vídeo; o painel
+// Para conferir fica com o resto (a carta que falta num booster, o selado que não é booster, a sugestão de foil)
+const unknownItems = r => r.kind === 'lacrados' ? [] : (r.unsure_items || []).filter(u => u.reason === 'weak' || u.reason === 'unknown')
+  .sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
 function renderUnsure(r, editable) {
-  const items = r.unsure_items || [], gone = r.dismissed || [], hints = r.foil_hints || [];
+  const listed = new Set(unknownItems(r).map(u => u.uid));
+  const items = (r.unsure_items || []).filter(u => !listed.has(u.uid)), gone = r.dismissed || [], hints = r.foil_hints || [];
   const thumb = u => u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : '<span class="noimg" aria-hidden="true">?</span>';
   const unsure = items.length ? `<p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : 'da coleção'} até você dizer o que é.</p>
     <ul>${items.map(u => { const t = unsureText(r, u); return `<li>${thumb(u)}<span><b>${esc(t.title)}</b><small>${esc(t.text)}</small></span>
@@ -2000,8 +2027,9 @@ function pickUnsure(uid) {
   if (!u) return;
   if (u.reason === 'product') { pickProduct(r, u); return; }
   const g = G(r.game), t = unsureText(r, u), from = r.photo ? 'da foto' : 'do vídeo';
-  const options = u.candidates.map(o => ({ ...r.card_info[o.card_id], id: o.card_id, why: u.reason === 'missing' ? `Apareceu de leve ${from}` : `Casou pouco ${from}` }));
-  let card = u.reason === 'weak' && options.length === 1 ? options[0] : null, foil = false;  // a única sugestão já vem escolhida
+  const why = o => u.reason === 'missing' ? `Apareceu de leve ${from}` : o.by === 'título' ? `Pelo título lido ${from}` : `Parecida com o recorte ${from}`;
+  const options = u.candidates.map(o => ({ ...r.card_info[o.card_id], id: o.card_id, why: why(o) }));
+  let card = (u.reason === 'weak' || u.reason === 'unknown') && options.length === 1 ? options[0] : null, foil = false;  // a única sugestão já vem escolhida
   const render = () => {
     const fixed = card && g.foil_only.includes(card.rarity);
     $('#dlgbody').innerHTML = `

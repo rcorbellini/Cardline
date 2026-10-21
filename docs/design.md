@@ -453,9 +453,16 @@ busca de carta do "Adicionar carta" (`.pickcards`).
 - **Sugestão de foil** (detecção de foil): usa a mesma seção Para conferir, com o recorte, "Parece foil: nome", o botão
   secundário "Marcar como foil" e o `linkbtn` "Não é". A carta já está na pipeline; a sugestão só pede a confirmação. A chave
   que liga o passo é um `.switchrow` na seção `.runsets` "Foil", como as listas do cadastro.
+- **Carta não identificada** (21/10/2026, pedido do dono): a carta que o reconhecimento viu sem firmar, num cadastro (no
+  vídeo ou na foto), entra NA LISTA de cartas, no lugar dela no vídeo, e não no painel: assim ela não fica esquecida fora da
+  ordem. A linha (`.pull.unknown`) tem o "?" no lugar do número, o recorte, a borda tracejada (sem cor de destaque e sem a
+  imagem oficial, que ainda não existe), "Carta não identificada", "Pode ser" a sugestão mais provável, o botão secundário
+  **Identificar** e o instante. Deslizar para a direita identifica e para a esquerda descarta, como as outras cartas.
+  Identificar abre o molde de Escolher (abaixo), com as sugestões na ordem do mais provável e o porquê em frase ("Pelo título
+  lido do vídeo", "Parecida com o recorte do vídeo").
 - **Para conferir** (`.unsure`): com confiança baixa, a Apple pede que a pessoa confirme antes de usar o resultado
   ("Confidence"). Um painel no topo da lista, com o recorte (ou "?"), o que aconteceu numa frase ("Falta uma carta
-  comum", "Carta sem certeza") e **Escolher** / **Descartar**. Escolher abre o mesmo molde da troca: sugestões e
+  comum", a sugestão de foil, o selado que não é booster) e **Escolher** / **Descartar**. Escolher abre o mesmo molde da troca: sugestões e
   busca, e o principal "Incluir na pipeline" só habilita com uma carta escolhida. Com uma sugestão só, numa foto,
   ela já vem escolhida ("select the first option by default"). A sugestão escolhida tem o contorno na cor do texto,
   sem cor de destaque. O descartado vai para "Descartados", com Restaurar.

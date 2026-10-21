@@ -99,7 +99,8 @@ uma versão mais nova do cardline").
   vídeo.
 - **Cadastro de pilha:** `pile_mode`, `pile_more_sets` e `pile_trace` (cardline.toml) ligam o modo pilha, a busca nos outros sets e
   o rastro das cartas iguais em sequência. A busca com o índice completo usa até 6 processos de ~3 GB cada e cresce com o catálogo:
-  com ~300 sets de Magic (21/10/2026), o scan da #105 (118 s de vídeo) levou 34 min. O rastro soma uns 4 min num vídeo de ~90 s.
+  com ~300 sets de Magic (21/10/2026), o scan da #105 (118 s de vídeo) levou 34 min. O rastro soma uns 4 min num vídeo de ~90 s, e
+  os trechos sem carta (`pile_holes`: o título lido e a reconferência) mais 2 a 6 min.
   Vídeo que não é pilha não muda. Set sem cartas no catálogo não é reconhecido: baixe pela página (Admin → Sets) antes.
 - **Detecção de foil:** precisa do extra `foil` (`uv sync --extra narracao --extra foil`) e do modelo CLIP no disco
   (`~/.cache/huggingface`, ~600 MB; baixa na primeira vez). Sem eles, o passo é pulado e a mensagem diz o que falta. Leva

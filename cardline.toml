@@ -49,6 +49,11 @@ pile_more_sets = true
 # nenhuma carta partida a mais. Custa ~4 min num vídeo de ~90 s (18 trechos). Com `false`, a mesma arte em sequência
 # continua uma cópia.
 pile_trace = true
+# No modo pilha, a carta que passa entre duas outras sem firmar (a foil com o polegar em cima, a carta tirada rápido) sumia sem
+# aviso. Agora o trecho sem carta firme é olhado de perto: o título é lido (o OCR do extra `ocr`) e comparado com os nomes do
+# catálogo, e as cartas candidatas são conferidas no índice completo do set delas. O que firma entra na lista; o que não firma
+# entra como carta não identificada, com as sugestões, para a pessoa dizer qual é. Com `false`, o trecho fica de fora.
+pile_holes = true
 # Magic: o rodapé de cada carta ("R 0166" e "MSC • EN") lido por OCR. O índice casa a arte, e a reimpressão com a mesma arte em
 # outro set empatava com ela (a Cryptic Serpent da AKH e da CMM): o rodapé diz o set e o número, e a impressão muda quando ele
 # aponta outra impressão da mesma carta. Na foil, o ponto entre o set e o idioma é uma estrela: a carta fica marcada como foil.

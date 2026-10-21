@@ -640,6 +640,9 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .pull .n { color: var(--muted); font-size: 12px; text-align: center; }
 .pull img, .pull .noimg { width: 64px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 6px; display: block; background: var(--line); }
 .pull .noimg { display: grid; place-items: center; color: var(--muted); font-size: 10px; text-align: center; }
+/* a carta não identificada: na lista, com a borda tracejada, sem cor de destaque e sem a imagem oficial (o "?" vai no número) */
+.pull.unknown { border-style: dashed; grid-template-columns: 28px 64px minmax(0, 1fr); }
+.pull.unknown .info > .unknowntitle { white-space: normal; }  /* "Carta não identificada" quebra a linha em vez de cortar */
 .pull .info { min-width: 0; }
 .pull .info div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pull .info .ver { color: var(--muted); font-size: 12px; }

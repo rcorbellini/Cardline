@@ -550,6 +550,32 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 - **Não resolvido:** o Path of Ancestry (7 e 8 pontos) e o Fabled Passage (nenhum casamento); a carta que alterna de impressão
   (a Steel Hellkite da #105 saiu duas vezes, CLB e BRC, com os dois pedaços longos).
 
+## Pilha: o que passa entre duas cartas sem firmar, e a carta não identificada na lista (21/10/2026)
+
+- **O caso:** na #88, a Path of Ancestry (7 e 8 pontos no índice leve) e a Fabled Passage (foil, com o polegar na arte, nenhum
+  casamento) sumiam sem aviso; na #105 (deck do Ureni), terrenos como Breeding Pool, Stomping Ground, Wooded Foothills e a
+  Cavern of Souls assinada. A reconferência olhava 1 quadro a cada 2 e perdeu a Path of Ancestry por paridade: os quadros sem
+  carta dela eram os ímpares.
+- **A saída (`pile.inspect_holes`, chave `pile_holes`):** cada trecho de 0,4 s ou mais sem carta firme entre duas cartas é
+  olhado de perto, recortado onde as cartas vizinhas estavam (o lugar geral da pilha cortava o título da Fabled Passage):
+  - o título é lido nos 6 quadros mais nítidos, pelo OCR do rodapé, e comparado com os nomes do catálogo. Vale o nome lido
+    em 2 quadros ou mais, com 0,85 de semelhança e 0,1 de folga sobre o segundo. O quadro que mostra a carta de antes ou de
+    depois, mesmo pela metade ("Dragon", de Dragonlord Atarka), é a troca e não conta;
+  - as candidatas (as que o índice leve viu ali e as impressões do nome lido, as dos sets do scan primeiro) são conferidas
+    no índice completo do set delas (a alternativa 3 do dono). O nome lido entra com 6 pontos numa impressão; a candidata
+    sem título, com 20;
+  - o que não firma vira **Carta não identificada** (decisão do dono): entra na lista, no lugar dela no vídeo, e a pessoa
+    identifica com as sugestões (até 5, a mais provável primeiro: os nomes lidos com 0,8 e as candidatas com 6 pontos no
+    completo ou 8 no leve) ou descarta.
+- **Medido nos artefatos das pipelines (sem refazer o scan):** na #88, Path of Ancestry (título, 48 pontos), Fabled Passage
+  (título, ELD 244, a impressão certa) e The Misty Mountains Cold, sem nenhuma carta a mais; na #105, Breeding Pool e Cavern of
+  Souls achadas sozinhas, e Stomping Ground, Wooded Foothills e Forest como a primeira sugestão. Custo: 2 a 6 min num vídeo
+  de 85 a 118 s (cada trecho lê o título e monta o índice completo de até 4 sets), com o Ollama do Loreforge disputando a CPU.
+- **O que não deu certo no caminho:** sugestões pelo título com 0,7 de semelhança ("ective inier" virava Scrivener) e pela
+  imagem com 5 pontos (Explore, Nature's Lore) eram lixo; o lugar geral da pilha recortava a carta abaixo do título.
+- **Não resolvido:** a carta errada com poucos pontos não é um trecho vazio (o Submerged Boneyard no lugar da Breeding Pool, na
+  #105): o título ainda não confere o nome das cartas que firmaram fraco. E o FCA, já baixado, não entrou nos sets da #105.
+
 ## Rodapé por OCR: a impressão exata e a foil (21/10/2026)
 
 - **O problema:** o índice casa a ARTE, e a reimpressão com a mesma arte em outro set empata com ela: o scan ficava com uma

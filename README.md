@@ -441,12 +441,18 @@ No detalhe de uma pipeline:
     outra do mesmo booster. Encantada, Épica e Icônica são sempre foil.
   - **Remover** tira uma carta identificada errada ou duplicada; ela vai para "Removidas", de onde pode ser
     restaurada.
-  - **Para conferir**, no topo das cartas: o que o reconhecimento viu sem certeza e que, por isso, fica fora da
-    coleção até você dizer o que é. Numa abertura, quando a contagem não fecha o booster ("Falta uma carta comum":
-    em Lorcana a estrutura diz a raridade); numa foto, ou parada à vista num cadastro em vídeo, a carta que casou pouco com a imagem oficial
-    ("Carta sem certeza", com o recorte). **Escolher** abre as sugestões e a busca; a carta escolhida entra na pipeline como
-    corrigida, e vale ao reprocessar. **Descartar** tira o item, que fica em "Descartados" para restaurar. A lista
-    de pipelines e o aviso do fim mostram quantos itens há para conferir.
+  - **Carta não identificada**, na lista de cartas, no lugar dela no vídeo: num cadastro (vídeo ou foto), a carta que o
+    reconhecimento viu sem firmar fica fora da coleção até você dizer qual é. A linha mostra o recorte e "Pode ser" a
+    sugestão mais provável. **Identificar** (ou deslizar para a direita) abre as sugestões, a mais provável primeiro e
+    com o porquê ("Pelo título lido do vídeo"), e a busca; a carta escolhida entra na pipeline como corrigida, e vale
+    ao reprocessar. Deslizar para a esquerda descarta. Numa pilha, antes disso o scan olha de perto o trecho sem carta
+    firme entre duas cartas: lê o título e confere as candidatas no índice completo do set delas, e o que firma já
+    entra na lista.
+  - **Para conferir**, no topo das cartas: o resto do que pede a sua confirmação. Numa abertura, quando a contagem
+    não fecha o booster ("Falta uma carta comum": em Lorcana a estrutura diz a raridade); a sugestão de foil; o
+    selado da foto que não é booster. **Escolher** abre as sugestões e a busca; **Descartar** tira o item, que fica em
+    "Descartados" para restaurar. A lista de pipelines e o aviso do fim mostram quantos itens há para conferir,
+    contando as cartas não identificadas.
   - **Sanitizar**, no topo das cartas, fica disponível quando a mesma carta aparece mais de uma vez (foil ou
     não; "↺ repete a #N" marca as que saem). Tira as repetidas de uma vez, deixando a primeira aparição de cada
     carta no vídeo; as tiradas também vão para "Removidas".
