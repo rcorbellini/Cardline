@@ -510,6 +510,20 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 - **Sem limite por plano** para a mídia: o dono vai trocar os limites por créditos de uso.
 - Os idiomas além de inglês e português ficam para depois da etapa 3 (mexem também no cadastro e no vídeo).
 
+## Índice HNSW mapeado do disco (21/10/2026)
+
+- **O caso:** o cadastro #88 de Magic morreu duas vezes pelo OOM killer (código -9, 19,5 GB), logo depois de baixar 92 sets de
+  Commander e de tokens. O índice HNSW de Magic foi de 15 para 27,3 milhões de descritores (306 sets, 10,9 GB no disco), e o
+  `faiss.read_index` o copiava inteiro para a memória do processo. Na detecção, a conferência dos sets candidatos carrega o
+  índice inteiro de cada um, e o do PLST (The List) sozinho passa de 8 GB. Os dois juntos, mais o Ollama do PC, não cabiam.
+- **O que mudou:** (1) o índice abre mapeado (`IO_FLAG_MMAP_IFC`): as páginas ficam no cache de arquivos, que o kernel devolve
+  quando falta memória, em vez de matar o processo; (2) o `detect_sets` solta o HNSW antes da conferência dos sets.
+- **Medido:** a memória do processo com o índice aberto caiu de 10,4 GB para 0,3 GB, e a busca dá os mesmos vizinhos e as
+  mesmas distâncias, no mesmo tempo (3.000 buscas, 0,10 s). A detecção da #88 achou os mesmos 26 sets e os mesmos 3 fracos,
+  com pico de 10,7 GB (antes, perto de 20 GB).
+- **O que ainda pesa:** a conferência do PLST (~8 GB para um set só). Diminuir isso muda o que a conferência vê, e precisa do
+  replay antes.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

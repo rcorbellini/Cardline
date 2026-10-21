@@ -104,8 +104,8 @@ _CACHE: dict[tuple[str, str], Engine] = {}
 
 
 def release() -> None:
-    """Solta o índice HNSW da memória (~6 GB em Magic). O scan escolhe quantos processos usar e quantos pontos por carta
-    pela memória livre: com o índice ainda carregado depois da detecção dos sets, ele via 6 GB a menos."""
+    """Solta o índice HNSW (o mapa do arquivo, ~11 GB em Magic com 306 sets). O scan escolhe quantos processos usar e quantos
+    pontos por carta pela memória livre: com o índice ainda aberto depois da detecção dos sets, ele via menos memória."""
     import gc
 
     _CACHE.clear()
@@ -130,7 +130,10 @@ def open_engine(settings: Settings, game: str, codes: list[str]) -> Engine | Non
             return None
         ref = RefIndex(card_ids=z["ids"].tolist(), card_sets=z["sets"].tolist(), kp=z["kp"], desc=None, owner=z["owner"],
                        offsets=None, sizes=z["sizes"], groups=z["groups"], langs=z["langs"].tolist())
-    index = faiss.read_index(str(faiss_path))
+    # mapeado do disco, não copiado: as páginas ficam no cache de arquivos, que o kernel devolve quando falta memória. Lido
+    # inteiro para a RAM, eram ~10 GB de memória do processo em Magic, e junto com a conferência do PLST (~8 GB) o OOM
+    # killer matava a pipeline (#88). A busca dá os mesmos vizinhos e leva o mesmo tempo com as páginas no cache.
+    index = faiss.read_index(str(faiss_path), getattr(faiss, "IO_FLAG_MMAP_IFC", 0))
     index.hnsw.efSearch = settings.hnsw_ef
     _CACHE.clear()  # um jogo de cada vez na memória
     from .scan import light_batches

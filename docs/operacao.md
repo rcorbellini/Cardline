@@ -119,10 +119,11 @@ uma chave vale para a próxima pipeline, sem reiniciar. Para desfazer só neste 
 
 - **O HNSW só vale para o jogo com índice** e **em dia**: sem o arquivo, ou com um set novo depois dele, a detecção cai no
   FLANN em lotes (mais lenta, mesmo resultado). O `cardline sync` refaz sozinho o índice que já existe e ficou velho (Magic:
-  ~5 min a mais, com ~8 GB de memória). Para construir à mão: `cardline hnsw --game magic`.
+  minutos a mais, que crescem com os sets). O índice abre mapeado do disco: ocupa o cache de arquivos (~11 GB em Magic com
+  306 sets), não a memória do processo. Para construir à mão: `cardline hnsw --game magic`.
 - **Pokémon não tem índice HNSW de propósito**: no replay ele ainda perdia sets (`pkm-sv04.5`, `pkm-xy12`, `pkm-lc`).
   Não construa o dele sem antes repetir `scripts/perf/replay.py`.
-- **Desfazer o HNSW de vez:** `matcher_engine = "flann"` e, se quiser o espaço (5,6 GB em Magic), apague `data/cache/hnsw/`.
+- **Desfazer o HNSW de vez:** `matcher_engine = "flann"` e, se quiser o espaço (10,9 GB em Magic), apague `data/cache/hnsw/`.
 - **Ver o que mudou:** `docs/experimento-desempenho.md` tem os números do replay e a ferramenta para repetir
   (`scripts/perf/replay.py`, `preparar_dados.sh`, `isolado.sh`).
 

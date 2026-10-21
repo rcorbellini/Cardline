@@ -359,6 +359,8 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
             for m in matcher.match(f, candidates=(GRID_CARDS if every else 4) * n_cand):
                 hits[n].append((m.inliers, ref.card_sets[m.card], int(ref.groups[m.card]), ref.card_ids[m.card]))
         del matcher, ref
+    engine = None
+    ann.release()  # a conferência dos sets carrega o índice inteiro de cada candidato (o PLST passa de 8 GB): sem o HNSW junto
     if seen_cards is not None:  # as cartas que apareceram no vídeo (mesmo de leve): o scan guarda todos os pontos delas
         seen_cards.update(card for found in hits for inliers, _, _, card in found if inliers >= SET_CANDIDATE_INLIERS)
     tally: dict[str, int] = {}

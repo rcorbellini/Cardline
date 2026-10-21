@@ -105,3 +105,30 @@ def test_cards_seen_in_the_video_keep_all_their_keypoints_and_the_rest_is_capped
     # e o plano da memória conta os pontos a mais dela
     few = scan.plan_workers(settings, ["1", "2", "3"], available=64 << 30, shared=True)
     assert few[0] is None  # com folga, o índice todo cabe
+
+
+def test_the_hnsw_index_is_mapped_from_disk_not_copied_into_memory(world, monkeypatch):
+    """Lido inteiro, o índice de Magic eram ~10 GB do processo, e com a conferência do PLST o OOM killer matava a pipeline."""
+    import faiss
+
+    settings, _ = world
+    ann.build(settings, "lorcana", log=lambda *_: None)
+    flags = []
+    real = faiss.read_index
+    monkeypatch.setattr(faiss, "read_index", lambda path, *a: flags.append(a) or real(path, *a))
+    ann._CACHE.clear()
+    assert ann.open_engine(settings, "lorcana", ["1", "2", "3"]) is not None
+    assert flags == [(faiss.IO_FLAG_MMAP_IFC,)]
+
+
+def test_the_set_check_runs_without_the_hnsw_index_open(world, monkeypatch):
+    """A conferência carrega o índice inteiro de cada set candidato (o PLST passa de 8 GB): o HNSW já tem de ter saído."""
+    settings, arts = world
+    ann.build(settings, "lorcana", log=lambda *_: None)
+    monkeypatch.setattr(scan, "read_frames", lambda info, side, fps=None: iter([arts["2"]] * 6))
+    open_during_check = []
+    real = scan._confirm_sets
+    monkeypatch.setattr(scan, "_confirm_sets", lambda *a, **kw: open_during_check.append(bool(ann._CACHE)) or real(*a, **kw))
+    info = VideoInfo(settings.root / "v.mp4", 500, 700, 3.0, 2.0, None, None, False)
+    assert scan.detect_sets(settings, info, lambda frac, msg: None, game="lorcana", every=True) == ["2"]
+    assert open_during_check == [False]
