@@ -193,3 +193,30 @@ def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic
     args = (settings, None, None, moving, events, [], SimpleNamespace(groups=[0] * 10), {}, [], "magic", 10.0, lambda *a: None)
     assert scan._pile_events(*args)[0] is events
     assert scan._pile_events(*args, force=True)[0] == ["pilha"]
+
+
+def test_each_set_of_the_full_index_search_builds_its_trees_from_a_fresh_seed(monkeypatch):
+    """O FLANN monta árvores aleatórias. Semeado uma vez por processo, o set dependia dos que o processo montou antes, e a
+    reconferência, de quantos processos rodavam: na #88, com 3 em vez de 6, a The Misty Mountains Cold (a certa) virou The
+    Brothers' War (medido: a mesma busca, com os sets em outra ordem, achava 9 pontos na certa ou 17 na errada). Com cartas
+    sintéticas o FLANN acha os vizinhos exatos e o efeito não aparece; aqui fica a regra: a semente vem antes de cada set."""
+    import cardline.index
+    import cardline.matcher
+
+    events = []
+    monkeypatch.setattr(pile.cv2, "setRNGSeed", lambda seed: events.append("semente"))
+    monkeypatch.setattr(pile.np, "load", lambda path: type("Z", (), {"__enter__": lambda s: {"counts": np.ones(3)},
+                                                                       "__exit__": lambda s, *a: None})())
+    monkeypatch.setattr(cardline.index, "load_index", lambda settings, codes, per_card=None: codes[0])
+
+    class Recorder:
+        def __init__(self, ref, nfeatures):
+            events.append(ref)
+            self.ref = ref
+
+        def match(self, gray, candidates):
+            return []
+
+    monkeypatch.setattr(cardline.matcher, "Matcher", Recorder)
+    pile._search("/tmp", ["a", "b", "c"], [np.zeros((4, 4), np.uint8)], 100)
+    assert events == ["semente", "a", "semente", "b", "semente", "c"]

@@ -235,7 +235,6 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
     from .matcher import Matcher
 
     cv2.setNumThreads(1)
-    cv2.setRNGSeed(0)  # as árvores do FLANN saem iguais a cada vez
     settings = load_settings(Path(root))
     best: list[list[tuple[int, str, str]]] = [[] for _ in crops]
     for code in codes:
@@ -243,6 +242,10 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
             with np.load(index_path(settings, code)) as z:
                 counts = z["counts"]
             per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
+            # as árvores do FLANN saem iguais a cada vez, a CADA set: semeado uma vez por processo, o set dependia dos que o
+            # processo montou antes, e o resultado, de quantos processos rodavam (na #88, com 3 em vez de 6, a The Misty
+            # Mountains Cold virou The Brothers' War)
+            cv2.setRNGSeed(0)
             matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
         except (SystemExit, OSError):  # set sem índice
             continue
