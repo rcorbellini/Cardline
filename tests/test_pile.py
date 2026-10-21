@@ -86,6 +86,19 @@ def test_a_card_that_flickers_between_printings_frame_by_frame_is_still_one_copy
     assert len(pile.segment(records(seq), 10, lambda card: card, PLACE, 12, same_name=same_name)) == 2
 
 
+def test_a_card_found_again_in_two_checked_frames_counts_the_frames_in_between():
+    # a #88: a Shared Animosity só firmou na reconferência, que olha 1 quadro a cada 2: dois quadros achados são 0,4 s
+    # à vista, e não 2 quadros abaixo do mínimo
+    seq = [("inferno", 60)] * 5 + [None] * 4 + [("animosity", 58, PLACE, {"recovered": True}), None,
+                                                ("animosity", 33, PLACE, {"recovered": True})] + [None] * 4 + [("party", 49)] * 5
+    recs = [{"i": i, "matches": [], "grid": [match(*item[:3], **(item[3] if len(item) > 3 else {}))] if item else []}
+            for i, item in enumerate(seq)]
+    assert [e["card"] for e in pile.segment(recs, 10, lambda card: card, PLACE, 12)] == ["inferno", "animosity", "party"]
+    # dois quadros soltos do índice leve continuam abaixo do mínimo (a carta de passagem, ao virar)
+    seq = [("inferno", 60)] * 5 + [None] * 4 + [("animosity", 58), None, ("animosity", 33)] + [None] * 4 + [("party", 49)] * 5
+    assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12)] == ["inferno", "party"]
+
+
 def test_the_look_alike_of_two_crops_counts_the_points_they_share():
     rng = np.random.default_rng(3)
     art = (rng.random((420, 300)) * 255).astype(np.uint8)

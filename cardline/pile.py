@@ -124,8 +124,8 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     if same_name is not None:
         runs = _join_printings(runs, same_name, best, cap, min_run)
     if weak is not None:  # parada à vista, mas sem firmar: para conferir
-        weak += [{**run, "card": best(run)} for run in runs if len(run["frames"]) >= min_run and not firm_in(run)]
-    runs = [run for run in runs if len(run["frames"]) >= min_run and firm_in(run)]
+        weak += [{**run, "card": best(run)} for run in runs if seen(run) >= min_run and not firm_in(run)]
+    runs = [run for run in runs if seen(run) >= min_run and firm_in(run)]
     long_ = round(MAX_PAUSE_S * fps)
     merged: list[dict] = []
     for run in runs:
@@ -147,9 +147,16 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     return merged
 
 
+def seen(run: dict) -> int:
+    """Os quadros em que a carta ficou à vista. O quadro achado na reconferência vale `RECOVER_EVERY`: só 1 a cada tantos
+    é conferido, então ele responde também pelos vizinhos que ficaram sem conferir. Na #88, a Shared Animosity (de um set
+    achado em "outros sets") firmou em 2 quadros conferidos, 0,4 s à vista, e caía no mínimo de 3 quadros."""
+    return sum(RECOVER_EVERY if f["matches"][0].get("recovered") else 1 for f in run["frames"])
+
+
 def _join_printings(runs: list[dict], same_name: Callable[[int, int], bool], best: Callable[[dict], int], cap: int,
                     min_run: int) -> list[dict]:
-    """Pedaços colados da mesma carta em grupos de arte diferentes, com pelo menos um curto (menos de `min_run` quadros),
+    """Pedaços colados da mesma carta em grupos de arte diferentes, com pelo menos um curto (`seen` abaixo de `min_run`),
     são um pedaço só. É o reconhecimento alternando quadro a quadro entre impressões: a carta da pilha é de um set que o
     scan não tem (o Path to Exile da NCC, na #88), e cada quadro casa com a MM3 ou com a TSR. Sozinho, nenhum pedaço chega a
     `min_run` e a carta some. Dois pedaços longos continuam separados (duas Mountain de artes diferentes, uma após a outra).
@@ -158,7 +165,7 @@ def _join_printings(runs: list[dict], same_name: Callable[[int, int], bool], bes
     for run in runs:
         last = out[-1] if out else None
         if (last and run["frames"][0]["i"] - last["frames"][-1]["i"] <= cap
-                and min(len(last["frames"]), len(run["frames"])) < min_run and same_name(best(last), best(run))):
+                and min(seen(last), seen(run)) < min_run and same_name(best(last), best(run))):
             last["frames"] += run["frames"]
             last["count"][run["art"]] = last["count"].get(run["art"], 0) + len(run["frames"])
             last["art"] = max(last["count"], key=last["count"].get)
