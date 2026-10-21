@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from cardline import db, footer, scan
+from cardline import db, footer, scan, scryfall
 from cardline.config import Settings
 from cardline.index import build_set_index, image_path
 
@@ -18,6 +18,16 @@ SWORDS = "099 | &02021 Wardofthe Coast | 099 | 099 | VOCENIESERDIG"
 PATH = "208 | u&c | 2022WizandoftheCoast | 208 | 5 | 2CC·ENTODDLoCKWOOD"
 BANNER = "&2017 WardoftheCst | 251/279R | XLN·EN MILIVOI CERAN"
 GLOIN_PRINTINGS = [("ltr-132", "mtg-ltr", "132"), ("ltr-360", "mtg-ltr", "360"), ("ltr-583", "mtg-ltr", "583")]
+
+
+def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
+    """O OCR divide a CPU com o resto da pipeline: os três modelos (detecção, orientação, leitura) ficam no limite."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    monkeypatch.setattr(footer, "_engine", None)
+    eng = footer._ocr()
+    for model in (eng.text_det, eng.text_cls, eng.text_rec):
+        opts = (getattr(model, "infer", None) or model.session).session.get_session_options()
+        assert (opts.intra_op_num_threads, opts.inter_op_num_threads) == (footer.THREADS, 1)
 
 
 def test_the_collector_numbers_leave_out_power_toughness_set_size_and_year():
@@ -63,6 +73,45 @@ def test_the_star_between_the_set_and_the_language_is_a_foil():
     assert footer.foil("099 | VOC★EN", "mtg-plst", "VOC-99") is True  # na The List, o set do rodapé é o original
 
 
+def test_the_number_with_the_printed_set_size_points_to_the_printing():
+    """O "235/261" das cartas de 2015 a 2022: o 235 é de duas impressões, mas 261 é o tamanho impresso só de uma delas."""
+    crypt = [("m15-237", "mtg-m15", "237"), ("dmr-235", "mtg-dmr", "235"), ("mb2-235", "mtg-mb2", "235")]
+    sizes = {"M15": 269, "DMR": 261}
+    assert footer.pick("235/261U | 235261 | REG", crypt, "m15-237", sizes=sizes) == "dmr-235"
+    assert footer.pick("235/261U | 235261 | REG", crypt, "m15-237") is None  # sem os tamanhos, o 235 é de duas
+    assert footer.pick("235/269U", crypt, "m15-237", sizes=sizes) is None  # o par de nenhuma: só o número, de duas
+    scour = [("dka-52", "mtg-dka", "52"), ("plst-ima", "mtg-plst", "IMA-76"), ("ima-76", "mtg-ima", "76")]
+    assert footer.pick("076/249 C", scour, "dka-52", sizes={"IMA": 249, "DKA": 158}) == "ima-76"  # na The List, o do original
+
+
+def test_the_printed_set_size_goes_from_scryfall_to_the_footer(tmp_path, monkeypatch):
+    """A ligação: o tamanho impresso que o Scryfall informa chega ao banco (num banco de antes também) e à escolha do rodapé."""
+    path = tmp_path / "old.db"
+    con = db.connect(path)
+    con.execute("ALTER TABLE sets DROP COLUMN printed_size")
+    con.execute("PRAGMA user_version = 38")
+    con.commit()
+    con.close()
+    con = db.connect(path)
+    monkeypatch.setattr(scryfall, "_all_sets", lambda: [
+        {"code": "dmr", "id": "1", "name": "Dominaria Remastered", "set_type": "masters", "card_count": 457, "printed_size": 261},
+        {"code": "mb2", "id": "2", "name": "Mystery Booster 2", "set_type": "masters", "card_count": 385},
+        {"code": "m15", "id": "3", "name": "Magic 2015", "set_type": "core", "card_count": 284, "printed_size": 269}])
+    for s in scryfall.fetch_sets():
+        db.upsert_set(con, s)
+    db.upsert_card_rows(con, [{"id": cid, "game": "magic", "set_code": code, "number": n, "name": "Tormod's Crypt", "rarity": "uncommon"}
+                              for cid, code, n in (("m15-237", "mtg-m15", "237"), ("dmr-235", "mtg-dmr", "235"),
+                                                   ("mb2-235", "mtg-mb2", "235"))], "2026-10-21T00:00:00")
+    assert footer._printed_sizes(con) == {"DMR": 261, "M15": 269}
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.zeros((68, 49, 3), np.uint8))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "235/261U | 235261 | REG")
+    cards = [{"uid": "01", "crop": "crops/01.jpg", "name": "Tormod's Crypt", "card_id": "m15-237", "set": "mtg-m15",
+              "number": "237", "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
+    assert footer.apply(con, cards, tmp_path, progress) == (1, 0) and cards[0]["card_id"] == "dmr-235"
+
+
 @pytest.fixture
 def twin(tmp_path):
     """A mesma carta, com a mesma arte, em dois sets de Magic, e uma foto dela: o reconhecimento não tem como escolher."""
@@ -106,3 +155,138 @@ def test_the_scan_takes_the_printing_and_the_foil_from_the_footer(twin, monkeypa
 
     monkeypatch.setattr(footer, "_ocr", missing)
     assert scan.scan_video(settings, photo, settings.root / "r3", sets, progress, "cadastro", "magic")["cards"][0]["card_id"] == chosen
+
+
+def test_the_list_reprint_with_the_same_footer_does_not_block_the_only_printing_of_a_set():
+    # o set lido sem o número certo ("IMA·EN" e "72"): a IMA só tem uma impressão (a da The List tem o mesmo rodapé)
+    scour = [("dka-52", "mtg-dka", "52"), ("ima-76", "mtg-ima", "76"), ("plst-ima", "mtg-plst", "IMA-76"), ("2x2-65", "mtg-2x2", "65")]
+    assert footer.pick("72 | IMA·END KAG", scour, "dka-52") == "ima-76"
+
+
+def test_a_footer_that_points_to_several_printings_is_settled_by_the_picture_against_the_current_one():
+    crypt = [("m15-237", "mtg-m15", "237"), ("dmr-235", "mtg-dmr", "235"), ("mb2-235", "mtg-mb2", "235")]
+    asked = []
+
+    def tie(winner):
+        return lambda ids: asked.append(sorted(ids)) or winner
+
+    # o número de duas impressões: a imagem decide entre elas e a atual (o número lido pode estar errado)
+    assert footer.pick("235/261U | 235261", crypt, "m15-237", tie("dmr-235")) == "dmr-235"
+    assert asked[-1] == ["dmr-235", "m15-237", "mb2-235"]
+    assert footer.pick("235/261U", crypt, "m15-237", tie("m15-237")) is None  # a atual ganhou: fica
+    assert footer.pick("235/261U", crypt, "m15-237", tie(None)) is None  # sem folga: fica
+    assert footer.pick("235/261U", crypt, "m15-237") is None  # sem quem desempate: fica
+    # o set sem o número, com duas versões nele: a imagem decide entre as dele
+    seize = [("msc-166", "mtg-msc", "166"), ("msc-371", "mtg-msc", "371"), ("uma-147", "mtg-uma", "147")]
+    assert footer.pick("MSC·EN MICHAEL", seize, "msc-371", tie("msc-166")) == "msc-166"
+    assert asked[-1] == ["msc-166", "msc-371"]
+
+
+def test_the_picture_tiebreak_compares_with_the_official_image_in_the_language_of_the_card(tmp_path):
+    """A imagem em português do catálogo é mais borrada e parece mais com o vídeo de qualquer impressão: a carta em inglês é
+    comparada com as imagens em inglês (e a em português com as em português, ou a em inglês quando falta a dela)."""
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(9)
+    base = rng.integers(0, 256, (680, 488), dtype=np.uint8)
+    mine, other = (cv2.GaussianBlur(rng.integers(0, 256, (680, 488), dtype=np.uint8), (0, 0), 1.5) for _ in range(2))
+
+    def card(line, blur=0.0):
+        img = base.copy()
+        img[600:680] = line[600:680]  # a linha de coleção (e o resto do pé da carta)
+        return cv2.GaussianBlur(img, (0, 0), blur) if blur else img
+
+    photo = card(mine)
+    for code, cid, lang, img in (("mtg-aaa", "aaa-1", "en", card(mine, 1.2)), ("mtg-bbb", "bbb-7", "en", card(other)),
+                                 ("mtg-bbb", "bbb-7", "pt", photo)):
+        path = image_path(settings, code, cid, lang)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(img).save(path, "PNG")
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [{"id": "aaa-1", "game": "magic", "set_code": "mtg-aaa", "number": "1", "name": "Twin", "rarity": "rare"},
+                              {"id": "bbb-7", "game": "magic", "set_code": "mtg-bbb", "number": "7", "name": "Twin", "rarity": "rare"}],
+                        "2026-10-21T00:00:00")
+    crop = cv2.cvtColor(photo, cv2.COLOR_GRAY2BGR)
+    assert footer.tiebreak_by_image(settings, con, crop, ["aaa-1", "bbb-7"]) == "aaa-1"  # inglês: a bbb-7 em inglês não é
+    assert footer.tiebreak_by_image(settings, con, crop, ["aaa-1", "bbb-7"], "pt") == "bbb-7"  # a aaa-1 sem a portuguesa: a inglesa
+
+
+@pytest.fixture
+def copies(tmp_path, monkeypatch):
+    """A mesma carta em três sets: dois com a mesma arte (aaa e bbb) e um com outra (ccc). O OCR lê no rodapé dos recortes
+    claros a impressão bbb-7, nos cinza a aaa-1, e nada nos escuros."""
+    settings = Settings(root=tmp_path, footer_ocr=True)
+    rng = np.random.default_rng(5)
+    art, other = (cv2.GaussianBlur(rng.integers(0, 256, (700, 500, 3), dtype=np.uint8), (0, 0), 2) for _ in range(2))
+    for code, cid, image in (("mtg-aaa", "aaa-1", art), ("mtg-bbb", "bbb-7", art), ("mtg-ccc", "ccc-3", other)):
+        path = image_path(settings, code, cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(image).save(path, "JPEG", quality=95)
+        build_set_index(settings, code, [cid])
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [{"id": cid, "game": "magic", "set_code": code, "number": n, "name": "Twin", "rarity": "rare"}
+                              for cid, code, n in (("aaa-1", "mtg-aaa", "1"), ("bbb-7", "mtg-bbb", "7"), ("ccc-3", "mtg-ccc", "3"))],
+                        "2026-10-21T00:00:00")
+    (tmp_path / "crops").mkdir()
+    for name, value in (("clear", 200), ("gray", 120), ("dark", 0)):
+        cv2.imwrite(str(tmp_path / f"crops/{name}.jpg"), np.full((68, 49, 3), value, np.uint8))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "R 0007 | BBB·EN" if crop.mean() > 150 else "R 0001 | AAA·EN" if crop.mean() > 60 else "")
+
+    def card(uid, crop, cid, lang=None):
+        return {"uid": uid, "crop": f"crops/{crop}.jpg", "name": "Twin", "card_id": cid, "set": "mtg-" + cid[:3],
+                "number": cid.split("-")[1], "lang": lang, "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}
+
+    return settings, con, card
+
+
+def test_a_copy_with_an_unreadable_footer_follows_the_printing_the_other_copies_confirmed(copies, tmp_path):
+    settings, con, card = copies
+    cards = [card("01", "clear", "aaa-1"), card("02", "dark", "aaa-1")]
+    assert footer.apply(con, cards, tmp_path, progress, settings=settings) == (2, 0)
+    assert [c["card_id"] for c in cards] == ["bbb-7", "bbb-7"]
+    assert cards[1]["footer"] == {"from": "aaa-1", "copies": ["01"]} and cards[1]["alternatives"][0]["card_id"] == "aaa-1"
+    # sem as configurações (sem os índices), a cópia fica como o reconhecimento escolheu
+    cards = [card("01", "clear", "aaa-1"), card("02", "dark", "aaa-1")]
+    assert footer.apply(con, cards, tmp_path, progress) == (1, 0) and cards[1]["card_id"] == "aaa-1"
+
+
+def test_a_copy_does_not_follow_another_art_another_language_or_copies_that_disagree(copies, tmp_path):
+    settings, con, card = copies
+    other_art = [card("01", "clear", "aaa-1"), card("02", "dark", "ccc-3")]  # a outra arte foi reconhecida pela arte: fica
+    other_lang = [card("01", "clear", "aaa-1"), card("02", "dark", "aaa-1", lang="pt")]
+    disagree = [card("01", "clear", "aaa-1"), card("02", "gray", "bbb-7"), card("03", "dark", "aaa-1")]  # bbb-7 e aaa-1
+    for cards in (other_art, other_lang, disagree):
+        footer.apply(con, cards, tmp_path, progress, settings=settings)
+        assert cards[0]["card_id"] == "bbb-7" and "footer" not in cards[-1]
+    assert disagree[1]["card_id"] == "aaa-1"
+
+
+def test_the_language_printed_next_to_the_set_corrects_the_language_of_the_card(copies, tmp_path, monkeypatch):
+    """O idioma do título compara as imagens da impressão escolhida; com a impressão errada, a carta em inglês saía em
+    português, e a cópia ilegível não seguia a confirmada (o idioma não batia)."""
+    settings, con, card = copies
+    monkeypatch.setattr(footer, "read", lambda crop: {200: "R 0007 | BBB·EN", 120: "R 0007 | BBB·PT"}.get(int(crop.mean()), ""))
+    cards = [card("01", "clear", "aaa-1", lang="pt"), card("02", "gray", "aaa-1"), card("03", "dark", "aaa-1")]
+    footer.apply(con, cards, tmp_path, progress, settings=settings)
+    assert [c["lang"] for c in cards] == [None, "pt", None]
+    assert cards[2]["footer"]["copies"] == ["01"]  # a confirmada em inglês, como a ilegível
+
+
+def test_the_other_frames_of_a_card_are_read_when_the_best_one_says_nothing(tmp_path, monkeypatch):
+    """O rodapé borrado ou fora do quadro no melhor recorte: os outros quadros da carta (os que o scan passa) são lidos."""
+    con = db.connect(tmp_path / "c.db")
+    db.upsert_card_rows(con, [{"id": "aaa-1", "game": "magic", "set_code": "mtg-aaa", "number": "1", "name": "Twin", "rarity": "rare"},
+                              {"id": "bbb-7", "game": "magic", "set_code": "mtg-bbb", "number": "7", "name": "Twin", "rarity": "rare"}],
+                        "2026-10-21T00:00:00")
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.zeros((68, 49, 3), np.uint8))
+    other = cv2.imencode(".jpg", np.full((68, 49, 3), 200, np.uint8))[1]
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "R 0007 | BBB·EN" if crop.mean() > 100 else "")
+    cards = [{"uid": "01", "crop": "crops/01.jpg", "name": "Twin", "card_id": "aaa-1", "set": "mtg-aaa", "number": "1",
+              "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
+    assert footer.apply(con, cards, tmp_path, lambda *a: None) == (0, 0)  # sem os outros quadros, nada
+    assert footer.apply(con, cards, tmp_path, lambda *a: None, extra={"01": [other]}) == (1, 0)
+    assert cards[0]["card_id"] == "bbb-7"

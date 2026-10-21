@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 38
+SCHEMA_VERSION = 39
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS sets (
     name_pt      TEXT,     -- o nome do set em português, quando ele saiu em português
     abbr         TEXT,     -- a sigla do set no TCGplayer
     symbol       TEXT,     -- endereço do símbolo do set na fonte
-    card_count   INTEGER
+    card_count   INTEGER,
+    printed_size INTEGER   -- o tamanho impresso no rodapé ("235/261"), quando o set imprime (Magic, pelo Scryfall)
 );
 
 CREATE TABLE IF NOT EXISTS cards (
@@ -484,6 +485,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    39: lambda con: _add_column(con, "sets", "printed_size", "INTEGER"),  # o "235/261" do rodapé (o próximo sync de Magic preenche)
     38: lambda con: _add_column(con, "trade_items", "received_copy", "INTEGER REFERENCES collection(id) ON DELETE SET NULL"),
     37: lambda con: con.execute("INSERT OR IGNORE INTO copy_lists(collection_id, list_id, pin)"
                                 " SELECT id, list_pin, 1 FROM collection WHERE list_pin IS NOT NULL"),  # a tabela nasce pelo SCHEMA
@@ -541,15 +543,15 @@ def now() -> str:
 def upsert_set(con: sqlite3.Connection, s: dict) -> None:
     """Um set de qualquer jogo; o que a fonte não informa desta vez (sigla, nome em português...) fica como estava."""
     con.execute(
-        "INSERT INTO sets(code, id, name, released_at, game, booster, name_pt, abbr, symbol, card_count)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET id=excluded.id, name=excluded.name,"
+        "INSERT INTO sets(code, id, name, released_at, game, booster, name_pt, abbr, symbol, card_count, printed_size)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(code) DO UPDATE SET id=excluded.id, name=excluded.name,"
         " released_at=COALESCE(excluded.released_at, released_at), game=excluded.game,"
         " booster=COALESCE(excluded.booster, booster), name_pt=COALESCE(excluded.name_pt, name_pt),"
         " abbr=COALESCE(excluded.abbr, abbr), symbol=COALESCE(excluded.symbol, symbol),"
-        " card_count=COALESCE(excluded.card_count, card_count)",
+        " card_count=COALESCE(excluded.card_count, card_count), printed_size=COALESCE(excluded.printed_size, printed_size)",
         (s["code"], s["id"], s["name"], s.get("released_at"), s.get("game", "lorcana"),
          None if s.get("booster") is None else int(s["booster"]), s.get("name_pt"), s.get("abbr"), s.get("symbol"),
-         s.get("card_count")),
+         s.get("card_count"), s.get("printed_size")),
     )
 
 

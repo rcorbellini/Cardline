@@ -67,6 +67,7 @@ def fetch_sets() -> list[dict]:
             "code": PREFIX + s["code"], "id": s["id"], "name": s["name"], "released_at": s.get("released_at"),
             "game": "magic", "booster": s.get("set_type") in BOOSTER_TYPES and not s.get("parent_set_code"),
             "abbr": s["code"].upper(), "symbol": s.get("icon_svg_uri"), "card_count": s.get("card_count"),
+            "printed_size": s.get("printed_size"),
         })
     return out
 

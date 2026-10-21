@@ -431,8 +431,14 @@ def test_what_the_holes_reveal_reaches_the_scan_as_a_card_and_as_an_unidentified
              {"suggestions": [{"card_id": "mtg-aaa-1", "by": "imagem"}], "start": 20, "end": 24, "best": 22, "crop": jpg, "quad": PLACE}]
     monkeypatch.setattr(pile, "recover", lambda *a, **k: 0)
     monkeypatch.setattr(pile, "inspect_holes", lambda *a, **k: list(found))
+    from cardline import footer
+    given = {}
+    monkeypatch.setattr(footer, "apply", lambda con, cards, run_dir, progress, extra=None, settings=None: given.update(extra=extra) or (0, 0))
     progress = lambda f, m: None  # noqa: E731
-    res = scan.scan_video(settings, video, tmp_path / "r1", ["mtg-aaa"], progress, "cadastro", "magic", mode="pilha")
+    res = scan.scan_video(dataclasses.replace(settings, footer_ocr=True), video, tmp_path / "r1", ["mtg-aaa"], progress, "cadastro",
+                          "magic", mode="pilha")
+    # o rodapé recebe os outros quadros de cada carta, para quando o melhor não disser nada
+    assert given["extra"]["01"] and all(isinstance(j, np.ndarray) for j in given["extra"]["01"])
     hole = next(c for c in res["cards"] if c["uid"] == "h1")
     assert (hole["card_id"], hole["found_by"], hole["t"]) == ("mtg-bbb-7", "título", 1.2)
     assert [c["slot"] for c in res["cards"]] == list(range(1, len(res["cards"]) + 1))  # a ordem do vídeo

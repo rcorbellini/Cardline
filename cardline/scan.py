@@ -904,6 +904,7 @@ def scan_video(
     # o jeito de ler que valeu: o escolhido ou, no automático, o que o scan decidiu (a página o deixa marcado ao editar)
     used = None if not grid or still is not None else recording_mode(mode, piled, tracking)
     cards = []
+    extra_crops: dict[str, list] = {}  # uid → recortes de outros quadros da carta (o rodapé lê quando o melhor não diz nada)
     for n, ev in enumerate(events):
         frames = ev["frames"]
         best = _best_frame(frames)
@@ -915,6 +916,9 @@ def scan_video(
         lang = titlelang.refine(settings, game, row["set_code"], row["id"], legacy["crop"], _lang_of(frames, ref.lang))
         crop_rel = f"crops/{n + 1:02d}.jpg"
         (run_dir / crop_rel).write_bytes(best["crop"].tobytes())
+        # outros quadros da carta, para o rodapé: no melhor ele pode estar borrado ou fora do quadro
+        others = sorted((f for f in frames if f is not best), key=lambda r: -r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
+        extra_crops[f"{n + 1:02d}"] = [f["crop"] for f in others[:3]]
         alternatives = {}
         for rec in frames:
             for m in rec["matches"][1:]:
@@ -953,7 +957,7 @@ def scan_video(
         for n, c in enumerate(cards):
             c["slot"] = n + 1
     if game == "magic" and settings.footer_ocr:  # o rodapé: a impressão exata (set e número) e a foil (a estrela)
-        footer.apply(con, cards, run_dir, progress)
+        footer.apply(con, cards, run_dir, progress, extra=extra_crops, settings=settings)
     if kind == "abertura":
         assign_foils(cards, pack_size, game)
     else:
