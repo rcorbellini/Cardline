@@ -524,6 +524,35 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 - **O que ainda pesa:** a conferência do PLST (~8 GB para um set só). Diminuir isso muda o que a conferência vê, e precisa do
   replay antes.
 
+## Rodapé por OCR: a impressão exata e a foil (21/10/2026)
+
+- **O problema:** o índice casa a ARTE, e a reimpressão com a mesma arte em outro set empata com ela: o scan ficava com uma
+  delas quase por sorte, muitas vezes de um set que nem estava entre os detectados. Com o rodapé lido a olho em cada carta:
+  na #88 (deck de Commander, vídeo de 1008 px), 10 das 87 cartas legíveis estavam com a impressão errada (Glóin LTR 132 em
+  vez de 360, as duas Seize the Day MSC 371 em vez de 166, Reaver Cleaver DMC em vez de M3C, Vanquisher's Banner TSR em vez
+  de XLN, Radiant Summit SOC em vez de EOC, Path to Exile MMA em vez de NCC, Swords to Plowshares da The List em vez da VOC);
+  na #91, 6 de 31 (Tormod's Crypt M15 em vez de DMR, Cryptic Serpent AKH em vez de CMM, Tolarian Terror DMU em vez de FDN).
+- **A saída (`footer.py`, chave `footer_ocr`, extra `ocr`):** o RapidOCR (~16 MB de modelo, CPU) lê o rodapé do recorte de
+  cada carta de Magic. A impressão só muda para outra impressão DA MESMA CARTA: pelo set e pelo número lidos, ou só pelo
+  número quando ele é de uma impressão só (decisão do dono). No empate com a reimpressão da The List, fica a original (o
+  rodapé é o mesmo; só o símbolo da List muda). A carta trocada guarda de onde veio (`footer`) e a anterior fica nas
+  alternativas.
+- **A foil pela estrela:** na carta foil, o ponto entre o set e o idioma é uma estrela ("HOB ★ EN"); a carta fica marcada
+  como foil (`foil_reason` "rodapé"; decisão do dono: marca, não só sugere). A carta antiga não tem a estrela mesmo sendo foil:
+  sem estrela não quer dizer comum, e o CLIP continua sugerindo as outras.
+- **Medido (gabarito lido a olho):** #88, a impressão certa foi de 77 para 87 das 87 cartas (10 consertos, nenhuma certa
+  trocada); #92 (478 px, as 42 já certas), nenhuma trocada; #91 (464 px, câmera passeando), nada muda: o rodapé tem 5 a 6
+  px no vídeo e não se lê. A estrela, na #88: 16 lidas, todas certas; 17 foils ficaram sem a estrela lida (o CLIP, na mesma
+  pipeline, sugeriu 13, duas erradas, e deixou 22 de fora).
+- **Custo:** ~2 s por carta na CPU (2 threads; 4 não acelerou), uns 3 min num deck de 100. São três leituras: sem a da faixa
+  inteira (1 s das 2) os consertos continuavam 10 de 10, mas a estrela caía de 16 para 14; sem as linhas lidas direto, 9 de 10.
+- **O que não deu certo:** comparar o rodapé com o da imagem oficial (sem OCR, como o título no `titlelang`) piorou a #91 de
+  25 para 22: no texto de 5 px, o que pesa na correlação é a moldura, igual em todas as impressões. O classificador de
+  orientação do OCR virava "099" em "660", e a detecção perdia a linha "VOC • EN" das cartas de 2021 e 2022: as duas linhas
+  da coleção passaram a ser lidas direto, sem a detecção.
+- **Não resolvido:** vídeo de pouca resolução; Lorcana e Pokémon (o rodapé tem outro formato); o idioma do rodapé ("M15 • PT")
+  ainda não é usado.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

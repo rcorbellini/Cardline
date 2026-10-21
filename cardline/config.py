@@ -27,6 +27,7 @@ class Settings:
     track_cards: bool = False  # cadastro em vídeo: cada carta física é um rastro pela posição dela na mesa (duas cópias iguais lado a lado, a câmera passeando)
     pile_more_sets: bool = False  # no modo pilha, os quadros ainda sem carta também são conferidos nos outros sets indexados (acha carta de um set que a detecção não viu)
     pile_mode: bool = False  # cadastro em vídeo de uma pilha de cartas viradas no mesmo lugar: segmenta por troca de carta e reconfere os quadros sem carta com o índice completo
+    footer_ocr: bool = False  # Magic: o rodapé de cada carta lido por OCR confere a impressão exata (set e número) e marca a foil pela estrela (`uv sync --extra ocr`)
     hnsw_ef: int = 64  # precisão da busca HNSW: maior acha mais (e demora mais); 64 = ~0,4 s por frame em Magic
     parallel_photo_sets: bool = False  # a busca dos sets de uma foto roda em vários processos (o mesmo resultado, ~8x mais rápido)
     detect_keyframes: bool = False  # a detecção do set de um booster usa só os quadros-chave do vídeo (bem mais rápido de ler)

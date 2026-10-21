@@ -32,6 +32,11 @@ foil = [
     "transformers>=4.57,<5",
 ]
 
+# o rodapé da carta de Magic por OCR (~16 MB de modelo, em CPU): a impressão exata (set e número) e a foil (a estrela)
+ocr = [
+    "rapidocr-onnxruntime>=1.4.4",
+]
+
 [project.scripts]
 cardline = "cardline.cli:main"
 
@@ -50,6 +55,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# o rapidocr pede o opencv-python, que briga com o opencv-python-headless pelo mesmo `cv2`: a versão sem interface basta
+[tool.uv]
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
 
 # torch só de CPU: bem menor que o pacote com CUDA, e a narração e a detecção de foil rodam bem na CPU
 [tool.uv.sources]

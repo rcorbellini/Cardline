@@ -42,6 +42,11 @@ track_cards = true
 # detecção dos sets olha ~20 candidatos entre ~120, e uma carta de um set que ela não viu ficava de fora); o set onde algo casa
 # com folga entra nos sets do scan. Custa alguns minutos a mais num vídeo de ~90 s. Com `false`, só os sets do scan.
 pile_more_sets = true
+# Magic: o rodapé de cada carta ("R 0166" e "MSC • EN") lido por OCR. O índice casa a arte, e a reimpressão com a mesma arte em
+# outro set empatava com ela (a Cryptic Serpent da AKH e da CMM): o rodapé diz o set e o número, e a impressão muda quando ele
+# aponta outra impressão da mesma carta. Na foil, o ponto entre o set e o idioma é uma estrela: a carta fica marcada como foil.
+# Precisa do extra `ocr` (uv sync --extra ocr); sem ele, nada muda. Com `false`, fica a impressão que o reconhecimento escolheu.
+footer_ocr = true
 # shared_index_budget = 4000000
 
 # Lado menor do vídeo com overlay: 1080 → 1080x1920 em retrato; 2160 → 4K.

@@ -103,6 +103,9 @@ uma versão mais nova do cardline").
 - **Detecção de foil:** precisa do extra `foil` (`uv sync --extra narracao --extra foil`) e do modelo CLIP no disco
   (`~/.cache/huggingface`, ~600 MB; baixa na primeira vez). Sem eles, o passo é pulado e a mensagem diz o que falta. Leva
   ~30 s numa pipeline de 85 s, na CPU.
+- **Rodapé por OCR (Magic):** precisa do extra `ocr` (`uv sync --extra narracao --extra foil --extra ocr`); sem ele, o scan
+  segue sem ler o rodapé e nada muda. Lê o set, o número e a estrela da foil de cada carta: ~2 s por carta na CPU (3 leituras,
+  2 threads), uns 3 min num deck de 100. Desliga com `footer_ocr = false`.
 - **Conferência com IA:** precisa do Ollama rodando com o modelo do `verify_model`.
 
 ## Reconhecimento mais rápido (chaves e HNSW)

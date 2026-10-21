@@ -35,7 +35,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Para | Comando |
 |---|---|
 | Rodar os testes | `uv run -q pytest -q` (um arquivo: `uv run -q pytest -q tests/test_overlay.py -k cover`) |
-| Instalar | `uv sync --extra narracao --extra foil` (sem os extras, o `uv sync` **remove** as dependências da narração e da detecção de foil) |
+| Instalar | `uv sync --extra narracao --extra foil --extra ocr` (sem os extras, o `uv sync` **remove** as dependências da narração, da detecção de foil e do OCR do rodapé) |
 | Servidor local | `uv run cardline serve` (127.0.0.1:8000; `--host 0.0.0.0` libera a rede de casa) |
 | Servidor de teste para o navegador | `uv run python scripts/qa_server.py /tmp/qa --cartas 10` (`docs/qa.md`) |
 | Catálogo e preços | `uv run cardline sync` (ou `--game magic --sets fra`) |

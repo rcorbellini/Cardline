@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import ann, db, games, photo as photos, pile, titlelang, track
+from . import ann, db, footer, games, photo as photos, pile, titlelang, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -912,6 +912,8 @@ def scan_video(
             ],
         })
     _recheck(settings, con, cards, run_dir, progress)
+    if game == "magic" and settings.footer_ocr:  # o rodapé: a impressão exata (set e número) e a foil (a estrela)
+        footer.apply(con, cards, run_dir, progress)
     if kind == "abertura":
         assign_foils(cards, pack_size, game)
     else:
