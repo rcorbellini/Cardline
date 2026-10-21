@@ -18,6 +18,8 @@ cartas). As decisões de produto estão em `decisoes.md`; aqui ficam o caminho, 
 | **Link da cópia para a pipeline, no momento do vídeo** | Quem confere a carta quer ver o instante em que ela apareceu: `#/pipelines/ID?t=SEGUNDOS`. | `app.js` (`runSeek`) |
 | **Pilha: pedaços curtos da mesma carta em impressões diferentes viram um só** | Na #88, o Path to Exile era da NCC, que não estava no scan, e cada quadro casava ora com a MM3, ora com a TSR (grupos de arte diferentes: o hash difere 66 a 73 bits). A reconferência ainda achou a MM3 no meio do pedaço da TSR, nenhum pedaço chegou a 3 quadros e a carta sumiu. Juntar os pedaços colados de mesmo nome, quando um deles é curto, trouxe a carta (6 quadros). Dois pedaços longos continuam duas cartas. | `pile._join_printings` |
 | **Pilha: o quadro reconferido conta pelos vizinhos** | A reconferência (e a busca em outros sets) olha 1 quadro a cada 2. Na #88, a Shared Animosity era do MOR, que só entrou pela busca em outros sets, e firmou em 2 quadros (58 e 33 pontos): 0,4 s à vista, mas abaixo do mínimo de 3 quadros. O quadro reconferido passou a valer `RECOVER_EVERY` quadros; dois quadros soltos do índice leve continuam sem valer. | `pile.seen` |
+| **Pilha: a carta firme em 2 quadros seguidos** | O mínimo de 3 quadros (0,3 s) protege da carta de passagem, que lê em quadros soltos. O Clifftop Retreat da #88 ficou ~0,3 s à vista, com o polegar em cima, e firmou em 2 quadros seguidos (12 e 11 pontos): a carta parada lê em quadros seguidos. Dois quadros soltos continuam sem valer. | `pile.segment` (`SHORT_RUN_S`) |
+| **Pilha: o rastro da carta que sai** | Duas Mountain iguais em sequência eram a mesma arte continuando em cima. Relendo na taxa cheia só os trechos em que a leitura cai, a carta de cima sai do lugar aos poucos e, no quadro seguinte, a mesma arte está de volta no lugar: é a carta de baixo. A mão por cima não tira a carta do lugar, e a carta ajeitada volta aos poucos. Na #88: as 3 Mountain que faltavam, nos instantes certos, e nenhuma carta partida a mais. | `pile.trace_windows`, `pile.jump_back`, `pile.trace_cuts` |
 | **Reconferência repetível: a semente do FLANN a cada set** | O FLANN monta árvores aleatórias. Semeado uma vez por processo, cada set dependia dos que o processo montou antes, e o resultado, de quantos processos rodavam (o número sai da memória livre). No replay da #88 com 3 processos, a The Misty Mountains Cold (a certa) virou The Brothers' War: a mesma busca, com os sets em outra ordem, dava 9 pontos na certa ou 17 na errada. Semeado antes de cada set, o resultado não muda com a ordem. | `pile._search` |
 | **Modo de gravação escolhido pela pessoa** | Em vez de limiares sem nome, a pessoa corrige quando o algoritmo erra. O Automático continua igual; `pilha`, `mesa` e `fichario` são opções da pipeline. | `options.video_mode` |
 
@@ -42,6 +44,9 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
   21/10 com o OCR do rodapé (`footer.py`), mas só onde o rodapé se lê: na #91 (464 px) ele tem 5 a 6 px e nada muda. Comparar o
   rodapé com a imagem oficial, sem OCR, piorou (a moldura pesa mais que o texto).
 
+- **Duas cópias da mesma arte no mesmo quadro** (a ideia do rastreio da mesa ao pé da letra): a carta que sai está borrada e lê 4 a 6 pontos. O que separa as cópias é o salto de volta da posição, não um segundo contorno.
+- **O desvio mediano da posição, sem o salto:** cortava a carta saindo da pilha e a carta ajeitada (a Reprieve da #88).
+
 ## Erros de método (para não repetir)
 
 - **Ler o pedido pelo que parece, não pelo que é:** "cripta" era o Tormod's Crypt, e não uma carta com "cripta" no nome. Antes de
@@ -53,13 +58,14 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
   ignora o cgroup, então não protege nesse ambiente.
 - **Dados de experimento antigos mudam de formato:** um pickle da #89 não tinha a chave `firm`; use `d.get('firm', 12)`.
 - **Editar por trecho de texto falha com pequenas diferenças:** nos arquivos grandes, aplicar por linha.
+- **Regra medida em poucos trechos de um vídeo passa no limite:** a regra do rastro acertou os 8 trechos reais da #88 e mesmo assim deixava passar a carta ajeitada, que volta aos poucos (um teste sintético mostrou; entrou o salto mínimo). Escreva os casos de controle como teste antes de confiar na medição.
+- **Replay com outro número de processos não é o mesmo experimento:** a reconferência dependia da ordem dos sets em cada processo. Antes de atribuir uma diferença à mudança, repita a busca com a ordem trocada.
 - **Mudar uma medida (em larguras) muda o comportamento dos limiares vizinhos:** o detector da pilha estava no limite e ninguém
   tinha reparado. Depois de trocar uma coordenada, rode o replay de TODOS os vídeos (pilha, mesa e fichário), não só o que motivou.
 
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.
-- O scan da pilha (#88) completo com o corte pela câmera: só medi o deslocamento (0,05). Falta o replay inteiro.
 - Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") ainda não é usado.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.

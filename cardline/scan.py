@@ -718,7 +718,12 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
             pile.attach_found(records, found, base.get)
     weak_events.clear()
     same_name = lambda a, b: ident(a) == ident(b)  # noqa: E731
-    return pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name), set_codes, ref, base
+    cuts: set[int] = set()
+    if settings.pile_trace:  # duas cartas iguais em sequência: a de cima saiu e a de baixo, igual, ficou à vista
+        set_of = lambda entry: (db.card(con, ref.card_ids[entry]) or {"set_code": None})["set_code"]  # noqa: E731
+        cuts = pile.trace_cuts(settings, info, pile.trace_windows(records, quad, art, fps), quad,
+                               lambda entry: (ref.card_ids[entry], set_of(entry)), fps, GRID_SHORT_SIDE, GRID_FEATURES, progress)
+    return pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name, cuts), set_codes, ref, base
 
 
 def _lang_of(frames: list[dict], lang_of_entry) -> str:

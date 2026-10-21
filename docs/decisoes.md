@@ -524,6 +524,32 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 - **O que ainda pesa:** a conferência do PLST (~8 GB para um set só). Diminuir isso muda o que a conferência vê, e precisa do
   replay antes.
 
+## Pilha: a carta firme de passagem e as cartas iguais em sequência (21/10/2026)
+
+- **O caso:** a #88 conferida com a lista do deck (100 cartas, sem o side). Faltavam 6: o Clifftop Retreat, reconhecido em 2
+  quadros seguidos (12 e 11 pontos), abaixo do mínimo de 3; o Path of Ancestry, que só leu 7 e 8 pontos; o Fabled Passage
+  (foil, com o polegar na arte), que não casou em nenhum quadro; e 3 das 10 Mountain, todas HOB 197, porque, para o
+  reconhecimento, era a mesma arte continuando em cima. As 3 a mais (Seize the Day e Mind Stone que voltam à vista quando a
+  pessoa recoloca a carta, o comandante mostrado de novo no fim) o dono tira à mão: não são o foco.
+- **A carta firme em 2 quadros seguidos vale** (`SHORT_RUN_S`): o mínimo de 0,3 s (3 quadros) protege da carta de passagem,
+  que lê em quadros soltos; a carta parada lê em quadros seguidos. Dois quadros soltos continuam sem valer (o teste da outra
+  sessão, da carta de passagem ao virar).
+- **O rastro (`pile_trace`):** neste vídeo a pessoa TIRA a carta de cima, e a de baixo, igual, fica à vista no lugar. Onde a
+  leitura cai no meio de um pedaço da mesma arte (`trace_windows`), o vídeo é relido na taxa cheia (62,8 fps) e a carta é
+  seguida quadro a quadro (`trace_cuts`): se ela sai do lugar (0,12 largura de carta ou mais, por 2 quadros) e, no quadro
+  seguinte, a mesma arte está de volta no lugar, num salto de 0,12 ou mais, e fica, é a carta de baixo, outra cópia
+  (`jump_back`). A mão por cima não tira a carta do lugar, e a carta ajeitada volta aos poucos (~0,04 por quadro). Medido em
+  8 trechos da #88: as três trocas de Mountain, nos instantes certos (62,08, 62,62 e 72,71 s), e nenhum corte nas seis cartas
+  de controle (mão por cima, carta ajeitada, carta saindo).
+- **O que não deu certo:** a ideia do rastreio da mesa ao pé da letra (duas cópias da mesma arte no MESMO quadro): a carta que
+  sai está borrada e lê 4 a 6 pontos. E o desvio mediano da posição, sem o salto, cortava a carta saindo e a ajeitada. O salto
+  mínimo (`TRACE_JUMP`) entrou depois que um teste sintético mostrou a volta aos poucos passando na regra.
+- **Medido no replay:** na #88, de 97 para 101 cartas: voltaram o Clifftop Retreat e as 3 Mountain (10, como a lista), sem
+  nenhuma carta partida a mais. A #105 (deck do Ureni) fica para conferir na rodada da produção. Custo do rastro: ~4 min na
+  #88 (18 trechos relidos na taxa cheia).
+- **Não resolvido:** o Path of Ancestry (7 e 8 pontos) e o Fabled Passage (nenhum casamento); a carta que alterna de impressão
+  (a Steel Hellkite da #105 saiu duas vezes, CLB e BRC, com os dois pedaços longos).
+
 ## Rodapé por OCR: a impressão exata e a foil (21/10/2026)
 
 - **O problema:** o índice casa a ARTE, e a reimpressão com a mesma arte em outro set empata com ela: o scan ficava com uma

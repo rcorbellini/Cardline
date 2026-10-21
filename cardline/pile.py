@@ -27,6 +27,15 @@ MERGE_GAP_S = 0.3  # a mesma carta que volta em até isso (sem outra no meio) é
 MAX_PAUSE_S = 1.5  # ...e em até isso, se for a mesma ilustração (a mão cobriu a carta, o reconhecimento alternou de impressão)
 SAME_LOOK = 40  # pontos entre os recortes de duas cópias de mesmo nome para serem a mesma ilustração
 MIN_RUN_S = 0.3  # tempo à vista para a cópia valer (a carta de passagem, ao virar, não conta)
+SHORT_RUN_S = 0.2  # ...ou isso em quadros seguidos, se a carta firmou: tirada rápido, com o polegar em cima (o Clifftop Retreat da #88)
+TRACE_AWAY = 0.12  # larguras de carta fora do lugar da pilha: a carta de cima está saindo...
+TRACE_HOME = 0.08  # ...e no quadro seguinte a mesma arte está no lugar: é a carta de baixo, outra cópia
+TRACE_JUMP = 0.12  # larguras de carta de um quadro para o seguinte: o salto de volta (a carta ajeitada volta ~0,04 por quadro)
+TRACE_MIN = 7  # pontos de cada quadro do rastro (a carta saindo, borrada, lê pouco)
+TRACE_LEAVE = 2  # quadros fora do lugar antes do salto: a carta saindo, não um quadro solto
+TRACE_STAY = 3  # quadros no lugar depois do salto: a carta de baixo, parada
+TRACE_DIP = 0.5  # o quadro com menos que isso dos pontos do vizinho mais forte (a troca, ou a mão por cima) é olhado de perto
+TRACE_MARGIN = 2  # quadros do scan de cada lado da queda: a carta começa a sair antes dela
 RECOVER_EVERY = 2  # quadros conferidos de novo: 1 a cada tantos dos que ficaram sem carta firme
 RECOVER_MIN = 20  # pontos no índice completo para uma carta achada de novo valer sozinha
 MORE_MIN = 25  # pontos para valer uma carta achada num set que o scan não olhava (são muitos sets: mais exigente)
@@ -97,7 +106,8 @@ def labels(records: list[dict], quad, key: Callable[[int], object], firm: int) -
 
 
 def segment(records: list[dict], fps: float, key: Callable[[int], object], quad, firm: int,
-            weak: list | None = None, same_name: Callable[[int, int], bool] | None = None) -> list[dict]:
+            weak: list | None = None, same_name: Callable[[int, int], bool] | None = None,
+            cuts: set[int] | frozenset[int] = frozenset()) -> list[dict]:
     """As cópias da pilha, no formato de `scan._segment_grid`. `key` é o grupo de arte da carta (reimpressões com a mesma
     imagem, e a mesma arte em outro idioma, são um grupo só). Uma cópia dura enquanto a mesma arte continua em cima; outra
     arte firmando no lugar abre a seguinte, mesmo de uma carta de mesmo nome (duas Mountain de artes diferentes viradas em
@@ -107,17 +117,23 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     `MAX_PAUSE_S`: a mão cobrindo a carta, e o reconhecimento alternando entre as impressões dela (um Hill Giant da 7ª e da 8ª
     edição). Mesma ilustração = o mesmo grupo de arte ou, sendo a mesma carta (`same_name`) em grupos diferentes, os recortes
     casando forte entre si (`look_alike`). Não dá para separar, só pelo vídeo, duas cópias de mesma ilustração viradas
-    uma sobre a outra de uma coberta pela mão: a posição não distingue (medido na #65), então vale a pausa.
+    uma sobre a outra de uma coberta pela mão: a posição não distingue (medido na #65), então vale a pausa. A não ser pelo
+    rastro: `cuts` são os quadros em que a carta de cima saiu e a de baixo, igual, ficou à vista (`trace_cuts`), e ali a
+    cópia muda mesmo sem outra arte no meio.
     O `card` de cada cópia é a entrada do índice que mais pontuou nela."""
     runs: list[dict] = []
     cap = round(MERGE_GAP_S * fps)  # a falha curta (brilho, a mão) fica dentro da cópia
+    cut_between = lambda a, b: any(a < c <= b for c in cuts)  # noqa: E731
     for i, (art, m) in sorted(labels(records, quad, key, 8).items()):
         frame = {"i": i, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}
-        if runs and runs[-1]["art"] == art and i - runs[-1]["frames"][-1]["i"] <= cap:
-            runs[-1]["frames"].append(frame)
+        last = runs[-1] if runs else None
+        cut = last is not None and last["art"] == art and cut_between(last["frames"][-1]["i"], i)
+        if last and last["art"] == art and i - last["frames"][-1]["i"] <= cap and not cut:
+            last["frames"].append(frame)
         else:
-            runs.append({"art": art, "frames": [frame]})
+            runs.append({"art": art, "frames": [frame], "cut": cut})
     min_run = max(2, round(MIN_RUN_S * fps))
+    min_short = max(2, round(SHORT_RUN_S * fps))
     firm_in = lambda run: max(f["matches"][0]["inliers"] for f in run["frames"]) >= firm  # noqa: E731
     best_frame = lambda run: max(run["frames"], key=lambda f: f["matches"][0]["inliers"])  # noqa: E731
     best = lambda run: best_frame(run)["matches"][0]["card"]  # noqa: E731
@@ -125,13 +141,16 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
         runs = _join_printings(runs, same_name, best, cap, min_run)
     if weak is not None:  # parada à vista, mas sem firmar: para conferir
         weak += [{**run, "card": best(run)} for run in runs if seen(run) >= min_run and not firm_in(run)]
-    runs = [run for run in runs if seen(run) >= min_run and firm_in(run)]
+    # a carta firme parada pouco tempo vale com menos quadros, desde que seguidos: a que passa borrada (ao virar, saindo) lê em
+    # quadros soltos
+    short = lambda run: len(run["frames"]) >= min_short and run["frames"][-1]["i"] - run["frames"][0]["i"] == len(run["frames"]) - 1  # noqa: E731
+    runs = [run for run in runs if (seen(run) >= min_run or short(run)) and firm_in(run)]
     long_ = round(MAX_PAUSE_S * fps)
     merged: list[dict] = []
     for run in runs:
         last = merged[-1] if merged else None
         ok = False
-        if last:
+        if last and not run["cut"]:
             gap = run["frames"][0]["i"] - last["frames"][-1]["i"]
             if last["art"] == run["art"]:
                 ok = gap <= long_
@@ -164,7 +183,7 @@ def _join_printings(runs: list[dict], same_name: Callable[[int, int], bool], bes
     out: list[dict] = []
     for run in runs:
         last = out[-1] if out else None
-        if (last and run["frames"][0]["i"] - last["frames"][-1]["i"] <= cap
+        if (last and not run.get("cut") and run["frames"][0]["i"] - last["frames"][-1]["i"] <= cap
                 and min(seen(last), seen(run)) < min_run and same_name(best(last), best(run))):
             last["frames"] += run["frames"]
             last["count"][run["art"]] = last["count"].get(run["art"], 0) + len(run["frames"])
@@ -173,6 +192,71 @@ def _join_printings(runs: list[dict], same_name: Callable[[int, int], bool], bes
             out.append({**run, "count": {run["art"]: len(run["frames"])}})
     for run in out:
         del run["count"]
+    return out
+
+
+def _center(quad) -> np.ndarray:
+    return np.asarray(quad, np.float32).mean(axis=0)
+
+
+def _width(quad) -> float:
+    q = np.asarray(quad, np.float32)
+    return float(np.linalg.norm(q[1] - q[0])) or 1e-3
+
+
+def trace_windows(records: list[dict], quad, key: Callable[[int], object], fps: float) -> list[dict]:
+    """Os trechos em que a carta de cima pode ter saído e deixado à vista outra igual: dentro de um pedaço da mesma arte, um
+    quadro que lê bem menos que o vizinho mais forte (`TRACE_DIP`) ou um quadro sem carta. Pode ser a troca de carta ou a mão
+    por cima: `trace_cuts` olha cada trecho na taxa cheia do vídeo para saber qual foi. Cada trecho traz o primeiro e o último
+    quadro (do scan), a entrada do índice que mais pontuou no pedaço e o lugar e a largura da carta parada (as medianas do
+    pedaço, em fração do quadro)."""
+    cap = round(MERGE_GAP_S * fps)
+    runs: list[list[tuple[int, object, dict]]] = []
+    for i, (art, m) in sorted(labels(records, quad, key, 8).items()):
+        if runs and runs[-1][-1][1] == art and i - runs[-1][-1][0] <= cap:
+            runs[-1].append((i, art, m))
+        else:
+            runs.append([(i, art, m)])
+    out = []
+    for run in runs:
+        spans: list[list[int]] = []
+        for k in range(TRACE_MARGIN, len(run) - TRACE_MARGIN):
+            i, _, m = run[k]
+            if m["inliers"] < TRACE_DIP * max(run[k - 1][2]["inliers"], run[k + 1][2]["inliers"]) or i - run[k - 1][0] > 1:
+                lo, hi = run[k - TRACE_MARGIN][0], run[k + TRACE_MARGIN][0]
+                if spans and lo <= spans[-1][1]:
+                    spans[-1][1] = max(spans[-1][1], hi)
+                else:
+                    spans.append([lo, hi])
+        if spans:
+            entry = max(run, key=lambda f: f[2]["inliers"])[2]["card"]
+            home = np.median([_center(m["quad"]) for _, _, m in run], axis=0).tolist()
+            width = float(np.median([_width(m["quad"]) for _, _, m in run]))
+            out += [{"start": lo, "end": hi, "entry": entry, "home": home, "width": width} for lo, hi in spans]
+    return out
+
+
+def jump_back(track: list[tuple[float, object, float, int]], home, width: float, frame_s: float) -> list[float]:
+    """Os instantes em que a carta de cima saiu e a de baixo, com a mesma arte, ficou à vista. `track` é a carta quadro a
+    quadro, na taxa cheia do vídeo: (instante, centro, largura, pontos). A carta estava fora do lugar da pilha (`TRACE_AWAY`)
+    por `TRACE_LEAVE` quadros e, no quadro seguinte, está no lugar (`TRACE_HOME`, num salto de `TRACE_JUMP`) e fica
+    (`TRACE_STAY`). Uma carta não
+    salta de volta em um quadro: a mão por cima não a tira do lugar, e a carta ajeitada volta aos poucos. Medido na #88: as
+    três trocas de Mountain iguais, nos instantes certos, e nenhum corte em seis cartas com a mão por cima, ajeitadas ou
+    saindo da pilha."""
+    good = [(t, np.asarray(c, np.float32)) for t, c, _, n in track if n >= TRACE_MIN]
+    dist = [float(np.linalg.norm(c - np.asarray(home, np.float32))) / width for _, c in good]
+    out = []
+    for k in range(TRACE_LEAVE, len(good) - TRACE_STAY + 1):
+        if good[k][0] - good[k - 1][0] > 2.5 * frame_s:  # o salto é de um quadro para o seguinte
+            continue
+        if float(np.linalg.norm(good[k][1] - good[k - 1][1])) / width < TRACE_JUMP:
+            continue  # voltou aos poucos: a carta ajeitada
+        if dist[k - 1] < TRACE_AWAY or any(d < TRACE_AWAY / 2 for d in dist[k - TRACE_LEAVE:k]):
+            continue  # vinha de fora do lugar: a carta saindo, não um quadro solto
+        if any(d > TRACE_HOME for d in dist[k:k + TRACE_STAY]):
+            continue  # e fica no lugar
+        out.append(good[k][0])
     return out
 
 
@@ -355,3 +439,53 @@ def attach_found(records: list[dict], found: tuple, entry_of: Callable[[str], in
         return 0
     ids, gray, color, tops, quad = found
     return _attach(records, ids, gray, color, tops, quad, entry_of, MORE_MIN)
+
+
+def trace_cuts(settings, info, windows: list[dict], quad, card_of: Callable[[int], tuple[str, str | None]], fps: float,
+               short_side: int, features: int, progress: Callable[[float | None, str], None]) -> set[int]:
+    """Os quadros (do scan) em que começa outra cópia da mesma arte. Cada trecho de `trace_windows` é lido de novo na taxa
+    cheia do vídeo (a troca dura uns 0,2 s, dois quadros do scan), e a carta é seguida quadro a quadro com o índice completo
+    do set dela (`jump_back`). Só a faixa do quadro em volta da pilha é casada: a carta saindo vai para o lado."""
+    import math
+
+    from .index import index_path, load_index
+    from .matcher import Matcher
+    from .video import read_frames
+
+    by_set: dict[str, list[dict]] = {}
+    for w in windows:
+        card_id, code = card_of(w["entry"])
+        if code:
+            by_set.setdefault(code, []).append({**w, "card_id": card_id})
+    ys = [p[1] for p in quad]
+    top, bottom = min(ys), max(ys)
+    band = (max(0.0, top - 0.25 * (bottom - top)), min(1.0, bottom + 0.25 * (bottom - top)))
+    cuts: set[int] = set()
+    done = 0
+    for code, group in by_set.items():
+        try:
+            with np.load(index_path(settings, code)) as z:
+                counts = z["counts"]
+            per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
+            cv2.setRNGSeed(0)  # as árvores do FLANN de cada set não dependem dos sets de antes
+            matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
+        except (SystemExit, OSError):  # set sem índice
+            continue
+        ref = matcher.ref
+        for w in group:
+            arts = {int(ref.groups[e]) for e, cid in enumerate(ref.card_ids) if cid == w["card_id"]}
+            t0 = w["start"] / fps
+            track = []
+            for j, frame in enumerate(read_frames(info, short_side, start=t0, duration=(w["end"] - w["start"]) / fps)):
+                h, wd = frame.shape[:2]
+                y0, y1 = round(band[0] * h), round(band[1] * h)
+                found = [m for m in matcher.match(cv2.cvtColor(frame[y0:y1], cv2.COLOR_RGB2GRAY), candidates=4)
+                         if int(ref.groups[m.card]) in arts]
+                if found:
+                    q = (found[0].quad + [0, y0]) / np.float32([wd, h])
+                    track.append((t0 + j / info.fps, _center(q), _width(q), found[0].inliers))
+            cuts |= {math.ceil(t * fps - 1e-6) for t in jump_back(track, w["home"], w["width"], 1 / info.fps)}
+            done += 1
+            progress(None, f"Seguindo as cartas iguais na pilha ({done}/{len(windows)})")
+        del matcher
+    return cuts

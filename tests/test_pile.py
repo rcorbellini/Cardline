@@ -189,10 +189,90 @@ def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic
     events = [event(n) for n in range(10)]
     monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
     monkeypatch.setattr(pile, "segment", lambda *a, **k: ["pilha"])
-    settings = SimpleNamespace(pile_more_sets=False, workers=1)
+    settings = SimpleNamespace(pile_more_sets=False, pile_trace=False, workers=1)
     args = (settings, None, None, moving, events, [], SimpleNamespace(groups=[0] * 10), {}, [], "magic", 10.0, lambda *a: None)
     assert scan._pile_events(*args)[0] is events
     assert scan._pile_events(*args, force=True)[0] == ["pilha"]
+
+
+def test_a_firm_card_seen_in_two_frames_in_a_row_counts():
+    # a #88: o Clifftop Retreat ficou ~0,3 s à vista, com o polegar em cima, e firmou em 2 quadros seguidos (12 e 11 pontos)
+    seq = [("inferno", 60)] * 5 + [None] * 4 + [("clifftop", 12), ("clifftop", 11)] + [None] * 4 + [("party", 49)] * 5
+    assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12)] == ["inferno", "clifftop", "party"]
+    # sem firmar, 2 quadros continuam pouco
+    seq = [("inferno", 60)] * 5 + [None] * 4 + [("clifftop", 11), ("clifftop", 10)] + [None] * 4 + [("party", 49)] * 5
+    assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12)] == ["inferno", "party"]
+    # e um quadro só também
+    seq = [("inferno", 60)] * 5 + [None] * 4 + [("clifftop", 40)] + [None] * 4 + [("party", 49)] * 5
+    assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12)] == ["inferno", "party"]
+
+
+def test_a_cut_from_the_trace_splits_two_copies_of_the_same_art_and_nothing_joins_them_back():
+    seq = [("mountain", 60)] * 6 + [("mountain", 8)] + [("mountain", 60)] * 6  # duas Mountain iguais, a troca no meio
+    key = lambda card: card  # noqa: E731
+    assert len(pile.segment(records(seq), 10, key, PLACE, 12)) == 1  # sem o rastro, a mesma arte continua uma cópia
+    events = pile.segment(records(seq), 10, key, PLACE, 12, cuts={7})
+    assert [(e["start"], len(e["frames"])) for e in events] == [(0, 7), (7, 6)]
+    # nem a pausa curta da mesma arte nem a junção de impressões juntam de volta o que o rastro separou
+    seq = [("mountain", 60)] * 6 + [None] * 3 + [("mountain", 60)] * 2
+    same_name = lambda a, b: True  # noqa: E731
+    assert len(pile.segment(records(seq), 10, key, PLACE, 12, same_name=same_name, cuts={9})) == 2
+    # o corte numa troca de arte não muda nada
+    seq = [("a", 60)] * 5 + [("b", 60)] * 5
+    assert len(pile.segment(records(seq), 10, key, PLACE, 12, cuts={5})) == 2
+
+
+def _trace(xs, n=40, y=0.5):
+    """O rastro de uma carta a 60 quadros por segundo: x de cada quadro (None = não achada)."""
+    return [(k / 60, (x, y), 0.5, n) for k, x in enumerate(xs) if x is not None]
+
+
+def test_the_card_jumping_back_into_place_after_leaving_is_the_one_below():
+    # a carta de cima sai para a esquerda (até 0,2 largura de carta) e, no quadro seguinte, a mesma arte está no lugar
+    leave = [0.5] * 6 + [0.48, 0.46, 0.44, 0.42, 0.40] + [0.5] * 6
+    assert pile.jump_back(_trace(leave), (0.5, 0.5), 0.5, 1 / 60) == [11 / 60]
+    # a mão por cima: os pontos caem, a carta não sai do lugar
+    hand = [(k / 60, (0.5, 0.5), 0.5, 40 if k < 6 or k > 10 else 9) for k in range(17)]
+    assert pile.jump_back(hand, (0.5, 0.5), 0.5, 1 / 60) == []
+    # a carta saindo sem outra igual embaixo: o rastro acaba fora do lugar
+    assert pile.jump_back(_trace([0.5] * 6 + [0.46, 0.42, 0.38, 0.34] + [None] * 6), (0.5, 0.5), 0.5, 1 / 60) == []
+    # a carta ajeitada: sai e volta aos poucos
+    assert pile.jump_back(_trace([0.5] * 6 + [0.46, 0.42, 0.40, 0.42, 0.44, 0.46, 0.48] + [0.5] * 6), (0.5, 0.5), 0.5, 1 / 60) == []
+    # um quadro solto fora do lugar (a homografia errou) não é a carta saindo
+    assert pile.jump_back(_trace([0.5] * 6 + [0.40] + [0.5] * 6), (0.5, 0.5), 0.5, 1 / 60) == []
+    # e quadros com poucos pontos não contam
+    weak = [(t, c, w, 5 if 6 <= k <= 10 else 40) for k, (t, c, w, n) in enumerate(_trace(leave))]
+    assert pile.jump_back(weak, (0.5, 0.5), 0.5, 1 / 60) == []
+
+
+def test_only_the_drops_inside_one_art_are_looked_at_up_close():
+    seq = [("mountain", 60)] * 6 + [("mountain", 12)] + [("mountain", 60)] * 6 + [("plains", 50)] * 8
+    wins = pile.trace_windows(records(seq), PLACE, lambda card: card, 10)
+    assert [(w["start"], w["end"], w["entry"]) for w in wins] == [(4, 8, "mountain")]
+    assert np.allclose(wins[0]["home"], [0.5, 0.535]) and abs(wins[0]["width"] - 0.6) < 1e-6
+    # um quadro sem carta no meio do pedaço também
+    seq = [("mountain", 60)] * 6 + [None] + [("mountain", 60)] * 6
+    assert [(w["start"], w["end"]) for w in pile.trace_windows(records(seq), PLACE, lambda card: card, 10)] == [(4, 9)]
+    # a carta lendo sempre igual, ou caindo só na beirada do pedaço, não tem o que olhar
+    assert pile.trace_windows(records([("a", 60)] * 10 + [("a", 10)]), PLACE, lambda card: card, 10) == []
+
+
+def test_the_pile_events_split_where_the_trace_says_a_copy_starts(monkeypatch):
+    """A ligação: os cortes do rastro chegam ao `segment` (com a chave desligada, não)."""
+    from types import SimpleNamespace
+
+    from cardline import scan
+
+    recs = records([(0, 60)] * 6 + [(0, 8)] + [(0, 60)] * 6)
+    events = [event(n) for n in range(10)]
+    monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
+    monkeypatch.setattr(pile, "trace_cuts", lambda settings, info, windows, *rest: {7} if windows else set())
+    monkeypatch.setattr(scan.db, "card", lambda con, cid: {"set_code": "x", "name": "m", "version": None})
+    ref = SimpleNamespace(groups=[0] * 10, card_ids=["m"] * 10)
+    for on, copies in ((True, 2), (False, 1)):
+        settings = SimpleNamespace(pile_more_sets=False, pile_trace=on, workers=1)
+        out = scan._pile_events(settings, None, None, recs, events, [], ref, {}, [], "magic", 10.0, lambda *a: None, force=True)[0]
+        assert len(out) == copies
 
 
 def test_each_set_of_the_full_index_search_builds_its_trees_from_a_fresh_seed(monkeypatch):
