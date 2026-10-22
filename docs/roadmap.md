@@ -29,7 +29,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Achar todas: pilha | Magic: #88 100 de 100, #92 42 de 42, #105 97 de 100, #106 92 de 94 (+5 de sets que faltavam sincronizar); o título lido acerta a carta que a imagem trocou, mesmo com o recorte deslocado | O que vem de sets fora do scan e sem sincronizar; a carta do buraco que o título lê e a imagem não confirma; Pokémon e Lorcana; pilha reversa |
 | Achar todas: mesa | #91: 31 de 31; a lista não muda mais com a memória | Poucos vídeos |
 | Achar todas: álbum | #16 (Pokémon): 36 de 36, com os votos somados, o relance e os bolsos vazios | Álbum de Magic e de Lorcana |
-| Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some; o pedaço fraco e curto com o título da vizinha é a vizinha | O formato do deck (Commander) para decidir a volta sem prova e o comandante mostrado duas vezes |
+| Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some; o pedaço fraco e curto com o título da vizinha é a vizinha | O formato do deck (Commander, adiado pelo dono em 22/10) para decidir a volta sem prova e o comandante mostrado duas vezes |
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
 | Melhor quadro | O recorte refeito na resolução do vídeo; o do buraco, no quadro em que a carta casou | O critério visual (dedo, reflexo) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
@@ -46,8 +46,6 @@ Por cima, sem nunca afetar a detecção (inegociável):
   recomeço sem ler o vídeo), a arte que não é carta na abertura (a embalagem e a carta de arte), o terreno básico pela linha de
   tipo, o título no recorte deslocado, o cadastro fora da coleção (a want-list de deck). Publicado às 18:50, com a bancada
   inteira sem nenhuma carta a menos.
-- **P1, o formato do deck:** marcar uma lista como Commander (uma de cada, fora os básicos) resolve a volta sem prova e o
-  comandante mostrado no começo e no fim (decisão do dono).
 - **P1, as cartas de sets fora do scan:** na #105 e na #106 boa parte das que faltam é de um set que a detecção não carregou (ou
   que nem está sincronizado: Transformers e Doctor Who na #106). O título lido já diz o nome; falta trazer a impressão de
   qualquer set (e sincronizar o set que falta, com o aval do dono).
@@ -75,6 +73,9 @@ Por cima, sem nunca afetar a detecção (inegociável):
   - **C: a GPU** (uma RTX 3060 Ti parada; o driver descasado pede um reinício): o SIFT, o OCR e a decodificação. Muda os pontos do
     SIFT e pede revalidar tudo; fica para depois de A e B.
 - **P3, ao vivo:** quando o dono decidir.
+- **Adiado (decisão do dono, 22/10), o formato do deck:** marcar uma lista como Commander (uma de cada, fora os básicos) resolve
+  a volta sem prova e o comandante mostrado no começo e no fim. A proposta, com os formatos de cada jogo, o papel de comandante e
+  o leque com ele no centro, está em `docs/decisoes.md` ("Formatos de deck e o comandante").
 
 ## Vídeos-chave que faltam gravar
 

@@ -847,6 +847,74 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   mas cabe no quadro; a carta saindo de cena sai do quadro, mas tem o tamanho das outras. Com menos de 3 cartas para comparar,
   nada sai. Sai sem ir para conferir, como a ficha: não é carta de jogo.
 
+## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
+
+- **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
+  forma vamos precisar marcar a carta como comandante", no Lorcana "no máximo duas cores, menos quando for de franquia", em
+  Pokémon uma proposta (o dono não conhece os formatos), e "no comandante é importante ele aparecer no leque de cartas da lista
+  como a carta principal do centro". **Adiado no mesmo dia** ("deixa anotado, não vamos mexer nisso agora"): nada disto está feito.
+- **A lista de deck ganha um formato** do jogo dela (`lists.format`), escolhido ao criar e trocado depois. "Livre" é o de hoje: as
+  regras gerais do jogo (`games.Game.deck`).
+- **A carta ganha um papel na lista** (`list_cards.role`): o comandante (um, ou dois com Partner ou Background), o companheiro
+  (fora das 100) e, no Oathbreaker, o planeswalker e o feitiço assinatura. O papel se marca no detalhe da carta, dentro da lista,
+  e só aparece no formato que o tem e na carta que pode tê-lo.
+- **As regras do formato são aviso** (`lists.warnings`), como as 60 cartas e as 2 tintas de hoje: nunca travam, a pessoa monta aos
+  poucos.
+- **O leque da lista:** com comandante, ele é a carta do centro, na frente. `lists.cover_of` passa a devolvê-lo primeiro (o
+  `listFan` da página já desenha o primeiro no centro), e as outras duas continuam as mais valiosas. Na página do deck, o
+  comandante abre a lista, numa seção só dele.
+- **No cadastro de um deck de Commander:** o comandante mostrado no começo e no fim conta uma vez (o caso da #106), e a volta sem
+  prova da pilha se decide pelo formato (uma de cada, fora os básicos). Sem comandante marcado, a pipeline sugere a lendária
+  mostrada primeiro ou duas vezes, e a pessoa confirma.
+
+**Magic**
+
+| Formato | Cartas | Cópias | Regras |
+|---|---|---|---|
+| Commander | 100 exatas, com o comandante | 1 (básicos livres) | a identidade de cor do comandante; ele é criatura lendária ou carta que diz que pode ser comandante; as banidas |
+| Oathbreaker | 60, com os dois | 1 | o planeswalker e o feitiço assinatura, na identidade dele |
+| Brawl | 60 no Standard Brawl, 100 no Brawl | 1 | comandante; a legalidade do formato |
+| Standard, Pioneer, Modern, Legacy | 60 ou mais, side até 15 | 4 (básicos livres) | a legalidade do formato |
+| Vintage | idem | 4; a restrita, 1 | a legalidade |
+| Pauper | idem | 4 | só as impressas como comum (pela legalidade) |
+| Limitado (selado, draft) | 40 ou mais | sem limite | — |
+
+- **Os dados que faltam:** a Scryfall manda a legalidade por formato (`legalities`, com "restricted" no Vintage), a identidade de
+  cor (`color_identity`) e as palavras-chave (`keywords`: Partner, Background). O `scryfall.to_row` de hoje não guarda nenhuma
+  das três (as cores em `ink` não são a identidade); basta uma sincronização de Magic depois da mudança. As poucas cartas de
+  "qualquer número de cópias" (Relentless Rats e afins) e as que "podem ser seu comandante" pedem o texto da carta ou uma lista
+  curta.
+
+**Lorcana**
+
+| Formato | Cartas | Cópias | Regras |
+|---|---|---|---|
+| Core Constructed | 60 ou mais | 4 (pelo nome completo) | até 2 tintas, e a carta de duas tintas conta as duas; só os sets do Core; as banidas |
+| Infinity Constructed | 60 ou mais | 4 | até 2 tintas; todos os sets; as banidas |
+| Limitado (selado, draft) | 40 ou mais | sem limite | — |
+
+- **Os dados já estão no catálogo:** a legalidade de Core e Infinity, com as banidas (`raw.legalities` do Lorcast), e as tintas
+  (`raw.inks`).
+- **A franquia:** o dono pediu a exceção às 2 tintas, mas não achamos esse formato nem um campo de franquia no Lorcast. Falta a
+  regra; se for "todas as cartas de uma mesma franquia, sem o limite de tintas", o catálogo precisa de um mapa de personagem para
+  franquia.
+
+**Pokémon** (a proposta, porque o dono não conhece os formatos)
+
+| Formato | Cartas | Cópias | Regras |
+|---|---|---|---|
+| Standard | exatas 60 | 4 por nome (Energia básica livre) | ao menos 1 Pokémon Básico; até 1 ACE SPEC; até 1 Radiante; só as marcas de regulação atuais (H, I e J em 2026, numa configuração trocada na rotação de abril) |
+| Expandido | exatas 60 | 4 | as mesmas regras, de Black & White (2011) em diante; as banidas |
+| Gym Leader Challenge (da comunidade) | 60 | 1 (Energia básica livre) | um tipo de Pokémon só; sem Pokémon de caixa de regra (ex, V, GX, Radiante…); sem ACE SPEC |
+| Pré-lançamento (limitado) | 40 | sem limite | — |
+| Livre | — | — | — |
+
+- **Os dados já estão no catálogo:** a marca de regulação (D a J, `raw.regulationMark`) e a categoria (`type`, como
+  "Pokemon · Basic"). ACE SPEC, Radiante e caixa de regra saem do nome e da raridade.
+- **A ordem, quando voltar:** (1) os formatos e os avisos de Lorcana e Pokémon, só com o que o catálogo já tem; (2) Magic: a
+  legalidade, a identidade de cor e as palavras-chave no catálogo, depois os formatos; (3) o comandante: o papel, o leque e o
+  "conta uma vez" no cadastro; (4) a sugestão do comandante pelo vídeo.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.
@@ -855,3 +923,4 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - Vídeos reais de Magic e Pokémon, para calibrar o reconhecimento e a foil.
 - Uma voz com licença comercial para os vídeos monetizados.
 - A revisão do termo e da política por um advogado.
+- Os formatos de deck (a proposta adiada, acima): a regra da franquia no Lorcana e se a lista de formatos de Magic serve.
