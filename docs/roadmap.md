@@ -25,15 +25,15 @@ Por cima, sem nunca afetar a detecção (inegociável):
 
 | Objetivo | Estado | O que falta |
 |---|---|---|
-| Achar todas: abertura de booster | Lorcana atingido (26 aberturas); Magic: a #107 (Collector Booster de The Hobbit), 16 de 16 | Pokémon: nenhum vídeo |
-| Achar todas: pilha | Magic: #88, #92, #105 e #106 na bancada; o nome pelo título acerta a carta que a imagem trocou | As cartas de sets que o scan não carregou; Pokémon e Lorcana; pilha reversa |
+| Achar todas: abertura de booster | Lorcana atingido (26 aberturas; a embalagem da #51 não conta mais); Magic: a #107 (Collector Booster de The Hobbit), 15 de 15, a carta de arte fora | Pokémon: nenhum vídeo |
+| Achar todas: pilha | Magic: #88 100 de 100, #92 42 de 42, #105 97 de 100, #106 92 de 94 (+5 de sets que faltavam sincronizar); o título lido acerta a carta que a imagem trocou, mesmo com o recorte deslocado | O que vem de sets fora do scan e sem sincronizar; a carta do buraco que o título lê e a imagem não confirma; Pokémon e Lorcana; pilha reversa |
 | Achar todas: mesa | #91: 31 de 31; a lista não muda mais com a memória | Poucos vídeos |
-| Achar todas: álbum | #16 (Pokémon): os votos somados, o relance e os bolsos vazios | Álbum de Magic e de Lorcana |
-| Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some | O formato do deck (Commander) para decidir a volta sem prova |
-| Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número | Os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
+| Achar todas: álbum | #16 (Pokémon): 36 de 36, com os votos somados, o relance e os bolsos vazios | Álbum de Magic e de Lorcana |
+| Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some; o pedaço fraco e curto com o título da vizinha é a vizinha | O formato do deck (Commander) para decidir a volta sem prova e o comandante mostrado duas vezes |
+| Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
 | Melhor quadro | O recorte refeito na resolução do vídeo; o do buraco, no quadro em que a carta casou | O critério visual (dedo, reflexo) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
-| Velocidade | O SIFT dos recortes reaproveitado na reconferência | A reconferência dos quadros sem carta continua a etapa mais cara |
+| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado | A classe A em prova de identidade; depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
 
 ## O que fazer, na ordem
@@ -42,7 +42,10 @@ Por cima, sem nunca afetar a detecção (inegociável):
   dono), o mesmo resultado com o PC livre ou ocupado, a receita de etapas por jogo e jeito de gravar (`scan.RECIPE`), as
   repetidas fantasma, o tempo em tela, o recorte na resolução do vídeo, as imagens da mesma carta somando os votos nos quadros,
   a impressão pela imagem e pelo símbolo (Magic), o idioma pelo pé (Pokémon), os buracos nas pontas do vídeo e duas cartas num
-  buraco, o nome pelo título (Magic), o relance e os bolsos vazios do álbum.
+  buraco, o nome pelo título (Magic), o relance e os bolsos vazios do álbum, a pipeline em etapas (as barras que não zeram e o
+  recomeço sem ler o vídeo), a arte que não é carta na abertura (a embalagem e a carta de arte), o terreno básico pela linha de
+  tipo, o título no recorte deslocado, o cadastro fora da coleção (a want-list de deck). Publicado às 18:50, com a bancada
+  inteira sem nenhuma carta a menos.
 - **P1, o formato do deck:** marcar uma lista como Commander (uma de cada, fora os básicos) resolve a volta sem prova e o
   comandante mostrado no começo e no fim (decisão do dono).
 - **P1, as cartas de sets fora do scan:** na #105 e na #106 boa parte das que faltam é de um set que a detecção não carregou (ou
