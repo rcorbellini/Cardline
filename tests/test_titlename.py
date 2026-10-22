@@ -101,6 +101,18 @@ def test_the_card_whose_title_is_the_neighbouring_hole_is_that_same_card(catalog
     assert cards == [hole] and (hole["t"], hole["t_end"]) == (1.0, 2.2)
 
 
+def test_the_hole_whose_title_is_the_card_before_is_that_same_card(catalog, monkeypatch):
+    """Na #92, o buraco depois da Song of Eärendil virou "The Brothers' War" na reconferência; o recorte dele (o quadro em que
+    ela casou) mostra a Song of Eärendil: era o fim da mesma carta."""
+    con, root = catalog
+    song = card("01", 1.0, "lan-9", "Chromatic Lantern", root) | {"t_end": 1.6}
+    hole = card("02", 1.6, "sol-1", "Sol Ring", root) | {"t_end": 2.2, "found_by": "reconferência"}
+    cards = [song, hole]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern", 1.6: "Chromatic Lantern"}))
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 1)
+    assert cards == [song] and (song["t"], song["t_end"]) == (1.0, 2.2)
+
+
 def test_without_the_ocr_nothing_changes(catalog, monkeypatch):
     con, root = catalog
     cards = [card("01", 1.0, "sol-1", "Sol Ring", root)]

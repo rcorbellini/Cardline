@@ -8,10 +8,11 @@ Onslaught como Sardian Avenger), e na #105 a Stomping Ground saía como Urza's W
 
 Só troca com prova forte: o título parece pouco o nome da carta (em inglês e nos nomes em português dela) e muito outro nome do
 catálogo, com folga. O título lido que é o da carta de antes ou de depois não troca nada: o recorte do buraco da pilha pode ser
-de um quadro em que a vizinha aparece (na #105, a Misty Rainforest certa, com o recorte mostrando a Maelstrom seguinte). Mas a
-carta da imagem cujo título é o do buraco ao lado é a mesma carta, e as duas viram uma: o buraco leu o título no trecho em que a
-imagem não firmou, e no resto a imagem tinha casado outra carta (na #106, a "Nezahal" era a Gold-Forged Thopteryx do buraco
-seguinte). Duas cópias seguidas de verdade vêm as duas da imagem e não se juntam. O nome impresso diferente do oficial (o Dragon
+de um quadro em que a vizinha aparece (na #105, a Misty Rainforest certa, com o recorte mostrando a Maelstrom seguinte). Mas, com
+um buraco da pilha envolvido, a carta cujo título é o da vizinha é a mesma carta, e as duas viram uma (fica a do nome certo): na
+#106, a "Nezahal" da imagem era a Gold-Forged Thopteryx que o buraco seguinte leu; na #92, o buraco "The Brothers' War" era o fim
+da Song of Eärendil de antes (o recorte do buraco é o quadro em que a carta decidida casou, `pile.inspect_holes`, então o título
+da vizinha nele quer dizer que a carta é a vizinha). Duas cópias seguidas de verdade vêm as duas da imagem e não se juntam. O nome impresso diferente do oficial (o Dragon
 of Mount Gulg da Ancient Copper Dragon) não está no catálogo e não acha outro nome com folga: fica.
 """
 
@@ -75,12 +76,12 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
         if not got or got[1] < OTHER_MIN or got[2] < OTHER_MARGIN or got[0] == c["name"]:
             continue
         near = {x["name"]: x for x in order[max(0, k - 1):k] + order[k + 1:k + 2] if x not in merged}
-        if got[0] in near:  # o recorte mostra a carta de antes ou de depois
-            hole = near[got[0]]
-            if hole.get("found_by") and not c.get("found_by"):  # a mesma carta: o buraco leu o título dela
-                hole["t"], hole["t_end"] = min(hole["t"], c["t"]), max(hole.get("t_end") or hole["t"], c.get("t_end") or c["t"])
+        if got[0] in near:  # o título é o da carta de antes ou de depois
+            other = near[got[0]]
+            if other.get("found_by") or c.get("found_by"):  # com um buraco no meio, é a mesma carta: fica a do nome certo
+                other["t"], other["t_end"] = min(other["t"], c["t"]), max(other.get("t_end") or other["t"], c.get("t_end") or c["t"])
                 merged.append(c)
-            continue
+            continue  # duas da imagem: podem ser duas cópias, e ficam
         rows = con.execute("SELECT id, set_code FROM cards WHERE game = 'magic' AND name = ?", (got[0],)).fetchall()
         rows.sort(key=lambda r: (r[1] not in sets, not indexed(r[1])))
         row = db.card(con, rows[0][0])

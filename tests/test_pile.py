@@ -413,7 +413,7 @@ def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch)
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
     monkeypatch.setattr(pile, "read_title", lambda crop, band: "Path | ofAncestry")
     checked = []
-    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: checked.append((code, len(crops))) or {"path-ltc": 45})
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: checked.append((code, len(crops))) or {"path-ltc": 45})
     entries = {0: ("tower-ltc", "mtg-ltc"), 1: ("path-ltc", "mtg-ltc"), 2: ("expanse-ltc", "mtg-ltc")}
     events = [{"card": 0, "frames": [{"i": 0}, {"i": 2}]}, {"card": 2, "frames": [{"i": 9}, {"i": 12}]}]
     records = [{"i": i, "grid": [match(1, 7)] if i in (4, 5) else []} for i in range(13)]
@@ -422,6 +422,34 @@ def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch)
     assert [(h["card_id"], h["by"], h["start"], h["end"]) for h in out] == [("path-ltc", "título", 3, 8)]
     assert checked == [("mtg-ltc", pile.HOLE_FRAMES)] and out[0]["best"] == 8  # o mais nítido
     assert places == [(PLACE, 3, 8)]  # sem carta firme por perto, o lugar geral da pilha
+    # o recorte é o quadro em que a carta decidida casou (o mais nítido podia mostrar a vizinha: a Misty Rainforest da #105)
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None:
+                        (where.update({"path-ltc": 2}) if where is not None else None) or {"path-ltc": 45})
+    out = pile.inspect_holes(settings, None, con, "magic", records, events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
+                             lambda f, m: None)
+    assert out[0]["best"] == 6  # o terceiro dos mais nítidos (8, 7, 6)
+
+
+def test_the_full_index_check_says_in_which_crop_each_card_matched(tmp_path):
+    from PIL import Image
+
+    from cardline.config import Settings
+    from cardline.index import build_set_index, image_path
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(4)
+    art = np.full((700, 500, 3), 128, np.uint8)
+    for _ in range(160):
+        x, y = int(rng.integers(0, 460)), int(rng.integers(0, 660))
+        cv2.rectangle(art, (x, y), (x + int(rng.integers(8, 60)), y + int(rng.integers(8, 60))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+    path = image_path(settings, "mtg-aaa", "mtg-aaa-1")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(art).save(path, "JPEG", quality=95)
+    build_set_index(settings, "mtg-aaa", ["mtg-aaa-1"])
+    gray = cv2.cvtColor(cv2.resize(art, (420, 588)), cv2.COLOR_RGB2GRAY)
+    where: dict = {}
+    points = pile.card_points(settings, "mtg-aaa", [np.zeros_like(gray), gray, cv2.GaussianBlur(gray, (0, 0), 3)], 4000, None, where)
+    assert points["mtg-aaa-1"] >= 12 and where == {"mtg-aaa-1": 1}
 
 
 def test_the_place_of_a_hole_is_where_the_cards_next_to_it_sat():
@@ -520,7 +548,7 @@ def test_a_hole_frame_showing_a_piece_of_the_next_card_does_not_decide(tmp_path,
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
     # os quadros mais nítidos (8 e 7) mostram a carta seguinte chegando; os outros, a do buraco
     monkeypatch.setattr(pile, "read_title", lambda crop, band: "Dragon" if crop[0, 0, 0] >= 4 else "Path of Ancestry")
-    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: {"path": 30} if code == "mtg-ltc" else {})
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"path": 30} if code == "mtg-ltc" else {})
     import cardline.index
     monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)  # todo set tem índice
     entries = {0: ("tower", "mtg-ltc"), 2: ("atarka", "mtg-sld")}
@@ -583,7 +611,7 @@ def test_two_cards_passing_in_one_hole_are_two_cards(tmp_path, monkeypatch):
     monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
     monkeypatch.setattr(pile, "read_title", lambda crop, band: "Riverpyre Verge" if crop[0, 0, 0] <= 6 else "" if crop[0, 0, 0] == 7 else "Cavern of Souls")
-    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: {"riverpyre": 30, "cavern": 30})
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"riverpyre": 30, "cavern": 30})
     import cardline.index
     monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)
     entries = {0: ("tower", "mtg-ltc"), 2: ("sulfur", "mtg-dmr")}

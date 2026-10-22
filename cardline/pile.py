@@ -615,10 +615,11 @@ def read_title(crop: np.ndarray, band: tuple[float, float, float, float]) -> str
     return ocr.read_band(crop, band)
 
 
-def card_points(settings, code: str, crops: list[np.ndarray], features: int, cache: dict | None = None) -> dict[str, int]:
+def card_points(settings, code: str, crops: list[np.ndarray], features: int, cache: dict | None = None,
+                where: dict[str, int] | None = None) -> dict[str, int]:
     """Os pontos de cada carta do set no índice COMPLETO dele, o melhor entre os recortes (em cinza): a reconferência da carta
     candidata, que o índice leve viu com poucos pontos. `cache` guarda os índices montados (os dois últimos), para o próximo
-    buraco do mesmo set não montar de novo."""
+    buraco do mesmo set não montar de novo. `where` recebe, de cada carta, qual recorte deu os pontos dela."""
     from .index import index_path, load_index
     from .matcher import Matcher
 
@@ -637,10 +638,13 @@ def card_points(settings, code: str, crops: list[np.ndarray], features: int, cac
         while len(cache) > 2:
             cache.pop(next(iter(cache)))
     out: dict[str, int] = {}
-    for gray in crops:
+    for k, gray in enumerate(crops):
         for m in matcher.match(gray, candidates=6):
             cid = matcher.ref.card_ids[m.card]
-            out[cid] = max(out.get(cid, 0), m.inliers)
+            if m.inliers > out.get(cid, 0):
+                out[cid] = m.inliers
+                if where is not None:
+                    where[cid] = k
     return out
 
 
@@ -755,8 +759,11 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
                         sets[code] = None
             points: dict[str, int] = {}
             for code in list(sets)[:HOLE_SETS]:
-                for cid, p in card_points(settings, code, [gray[i] for i in frames], features, matchers).items():
-                    points[cid] = max(points.get(cid, 0), p)
+                where: dict[str, int] = {}
+                for cid, p in card_points(settings, code, [gray[i] for i in frames], features, matchers, where).items():
+                    if p > points.get(cid, 0):
+                        points[cid] = p
+                        shown[cid] = frames[where.get(cid, 0)]
             return decide(titles, light, points, printings_of, name_of_card, neighbors)
 
         # duas cartas no buraco (a troca rápida de duas, uma atrás da outra): dois nomes lidos com firmeza, cada um em dois quadros
@@ -777,10 +784,14 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]
             pieces = [(a, b, frames)] if frames else []
         for lo, hi, frames in pieces:
+            shown: dict[str, int] = {}  # carta → o quadro em que a reconferência deu os pontos dela
             result = decide_frames(frames, lo, hi)
             if result:
-                jpg = cv2.imencode(".jpg", cv2.cvtColor(color[frames[0]], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
-                out.append({**result, "start": lo, "end": hi, "best": frames[0], "crop": jpg, "quad": np.asarray(place).round(4).tolist()})
+                # o recorte é o quadro em que a carta decidida casou, não o mais nítido: esse podia mostrar a vizinha (na #105, a
+                # Misty Rainforest certa saía com o recorte da Maelstrom seguinte)
+                best = shown.get(result.get("card_id"), frames[0])
+                jpg = cv2.imencode(".jpg", cv2.cvtColor(color[best], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+                out.append({**result, "start": lo, "end": hi, "best": best, "crop": jpg, "quad": np.asarray(place).round(4).tolist()})
     return out
 
 
