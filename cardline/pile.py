@@ -57,6 +57,7 @@ RECOVER_PAIR = 13  # ...ou estes, se o quadro conferido vizinho achou a mesma ca
 SET_BUDGET = 3_000_000  # descritores por set no índice de conferência (~1,5 GB): um set enorme (The List, 5,7 mil cartas) fica com menos pontos por carta
 MIN_PER_CARD = 200
 WORKER_BYTES = 3_500_000_000  # memória de cada processo da conferência (o índice completo de um set, no teto de `SET_BUDGET`)
+TRACE_WORKERS = 4  # quantos sets as iguais em sequência seguem juntos (cada um no seu processo)
 CROP = (420, 588)  # tamanho do lugar da pilha endireitado (largura, altura)
 AT_HOME = 0.2  # larguras de carta do lugar da pilha: a carta está na pilha (a de passagem fica de lado, a mais de meia carta)
 STILL = 0.05  # larguras de carta de um quadro para o seguinte: a carta está parada (a que passa na mão anda 0,1 a 0,3)
@@ -544,16 +545,54 @@ def attach_found(records: list[dict], found: tuple, entry_of: Callable[[str], in
     return _attach(records, ids, gray, color, tops, quad, entry_of, MORE_MIN)
 
 
+def _trace_set(root: str, code: str, group: list[dict], info, band: tuple[float, float], fps: float, short_side: int,
+               features: int) -> set[int]:
+    """No processo de trabalho: as janelas de um set seguidas com o índice completo dele (`trace_cuts`), as árvores do FLANN da
+    mesma semente de sempre: o resultado é o mesmo de um set por vez no processo principal."""
+    import math
+    from pathlib import Path
+
+    from .config import load_settings
+    from .index import index_path, load_index
+    from .matcher import Matcher
+    from .video import read_frames
+
+    settings = load_settings(Path(root))
+    try:
+        with np.load(index_path(settings, code)) as z:
+            counts = z["counts"]
+        per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
+        cv2.setRNGSeed(0)  # as árvores do FLANN de cada set não dependem dos sets de antes
+        matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
+    except (SystemExit, OSError):  # set sem índice
+        return set()
+    ref = matcher.ref
+    cuts: set[int] = set()
+    for w in group:
+        arts = {int(ref.groups[e]) for e, cid in enumerate(ref.card_ids) if cid == w["card_id"]}
+        t0 = w["start"] / fps
+        track = []
+        for j, frame in enumerate(read_frames(info, short_side, start=t0, duration=(w["end"] - w["start"]) / fps)):
+            h, wd = frame.shape[:2]
+            y0, y1 = round(band[0] * h), round(band[1] * h)
+            found = [m for m in matcher.match(cv2.cvtColor(frame[y0:y1], cv2.COLOR_RGB2GRAY), candidates=4)
+                     if int(ref.groups[m.card]) in arts]
+            if found:
+                q = (found[0].quad + [0, y0]) / np.float32([wd, h])
+                track.append((t0 + j / info.fps, _center(q), _width(q), found[0].inliers))
+        cuts |= {math.ceil(t * fps - 1e-6) for t in jump_back(track, w["home"], w["width"], 1 / info.fps)}
+    return cuts
+
+
 def trace_cuts(settings, info, windows: list[dict], quad, card_of: Callable[[int], tuple[str, str | None]], fps: float,
                short_side: int, features: int, progress: Callable[[float | None, str], None]) -> set[int]:
     """Os quadros (do scan) em que começa outra cópia da mesma arte. Cada trecho de `trace_windows` é lido de novo na taxa
     cheia do vídeo (a troca dura uns 0,2 s, dois quadros do scan), e a carta é seguida quadro a quadro com o índice completo
-    do set dela (`jump_back`). Só a faixa do quadro em volta da pilha é casada: a carta saindo vai para o lado."""
-    import math
-
-    from .index import index_path, load_index
-    from .matcher import Matcher
-    from .video import read_frames
+    do set dela (`jump_back`). Só a faixa do quadro em volta da pilha é casada: a carta saindo vai para o lado. Os sets rodam em
+    processos separados (`TRACE_WORKERS`, no limite da memória), cada um com as árvores da mesma semente: o resultado não depende
+    de quantos rodam juntos."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor, as_completed
 
     by_set: dict[str, list[dict]] = {}
     for w in windows:
@@ -564,33 +603,17 @@ def trace_cuts(settings, info, windows: list[dict], quad, card_of: Callable[[int
     top, bottom = min(ys), max(ys)
     band = (max(0.0, top - 0.25 * (bottom - top)), min(1.0, bottom + 0.25 * (bottom - top)))
     cuts: set[int] = set()
+    if not by_set:
+        return cuts
+    workers = max(1, min(TRACE_WORKERS, len(by_set), int(mem_available() // WORKER_BYTES)))
     done = 0
-    for code, group in by_set.items():
-        try:
-            with np.load(index_path(settings, code)) as z:
-                counts = z["counts"]
-            per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
-            cv2.setRNGSeed(0)  # as árvores do FLANN de cada set não dependem dos sets de antes
-            matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
-        except (SystemExit, OSError):  # set sem índice
-            continue
-        ref = matcher.ref
-        for w in group:
-            arts = {int(ref.groups[e]) for e, cid in enumerate(ref.card_ids) if cid == w["card_id"]}
-            t0 = w["start"] / fps
-            track = []
-            for j, frame in enumerate(read_frames(info, short_side, start=t0, duration=(w["end"] - w["start"]) / fps)):
-                h, wd = frame.shape[:2]
-                y0, y1 = round(band[0] * h), round(band[1] * h)
-                found = [m for m in matcher.match(cv2.cvtColor(frame[y0:y1], cv2.COLOR_RGB2GRAY), candidates=4)
-                         if int(ref.groups[m.card]) in arts]
-                if found:
-                    q = (found[0].quad + [0, y0]) / np.float32([wd, h])
-                    track.append((t0 + j / info.fps, _center(q), _width(q), found[0].inliers))
-            cuts |= {math.ceil(t * fps - 1e-6) for t in jump_back(track, w["home"], w["width"], 1 / info.fps)}
-            done += 1
+    with ProcessPoolExecutor(workers, multiprocessing.get_context("spawn")) as ex:
+        futures = {ex.submit(_trace_set, str(settings.root), code, group, info, band, fps, short_side, features): len(group)
+                   for code, group in by_set.items()}
+        for future in as_completed(futures):
+            cuts |= future.result()
+            done += futures[future]
             progress(done / len(windows), f"Seguindo as cartas iguais na pilha ({done}/{len(windows)})")
-        del matcher
     return cuts
 
 

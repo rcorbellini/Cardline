@@ -707,6 +707,7 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path, prefix: str =
 HD_MAX_WIDTH = 1000  # o recorte em alta resolução: até essa largura (a carta num vídeo 4K tem uns 1000 px)
 HD_MIN_GAIN = 1.2  # só refaz quando a carta no vídeo é pelo menos tantas vezes mais larga que o recorte da análise
 HD_THREADS = 4  # quantas cartas o recorte em alta resolução lê de cada vez
+RECOVER_WORKERS = 6  # pilha: os processos da reconferência dos quadros sem carta (cada set com as árvores da mesma semente; no limite da memória)
 
 
 def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progress) -> int:
@@ -1038,7 +1039,7 @@ def _pile_recover(s: Scan) -> None:
     """Os quadros em que nenhuma carta firmou, conferidos de novo com o índice completo dos sets (`pile.recover`)."""
     labelled = set(pile.labels(s.records, s.pile_quad, _art(s), MIN_INLIERS))
     pile.recover(s.settings, s.info, s.records, s.pile_quad, labelled, s.set_codes, s.base.get, s.fps, GRID_SHORT_SIDE, GRID_FEATURES,
-                 s.progress, workers=min(4, s.settings.workers))
+                 s.progress, workers=min(RECOVER_WORKERS, s.settings.workers))
 
 
 def _pile_discover(s: Scan) -> None:
