@@ -1,0 +1,102 @@
+1 Adarkar Wastes
+1 Aerid Konstrari
+1 Alibou, Ancient Witness
+1 Ancient Cornucopia
+1 Ancient Den
+1 Arcane Signet
+1 Baleful Strix
+1 Battlefield Forge
+1 Botanical Sanctum
+1 Breya, Etherium Shaper
+1 Buried Ruin
+1 Chromatic Lantern
+1 Clifftop Retreat
+1 Coalstoke Gearhulk
+1 Command Tower
+1 Conjurer's Closet
+1 Craterclaw Colossus
+1 Cult of Skaro
+1 Cyberdrive Awakener
+1 Darkslick Shores
+1 Deserted Beach
+1 Devastating Onslaught
+1 Dispatch
+1 Dreamroot Cascade
+1 Enthusiastic Mechanaut
+1 Essence Flux
+1 Etherium Sculptor
+1 Evolving Wilds
+1 Exotic Orchard
+1 Fabled Passage
+1 Fateful Discovery
+1 Forest
+1 Glacial Fortress
+1 Glimmervoid
+1 Gold-Forged Thopteryx
+1 Herd Heirloom
+1 Infinite Guideline Station
+1 Inspirit, Flagship Vessel
+3 Island
+1 Jan Jansen, Chaos Crafter
+1 Jhoira, Weatherlight Captain
+1 Lich's Relic
+1 Llanowar Wastes
+1 Master Transmuter
+1 Megatron, Tyrant
+1 Mendicant Core, Guidelight
+1 Mountain
+1 Mystic Monastery
+1 Oildeep Gearhulk
+1 Optimus Prime, Hero
+1 Organic Extinction
+1 Ornithopter of Paradise
+1 Overgrown Tomb
+1 Phyrexian Metamorph
+1 Pillar of the Paruns
+1 Pinnacle Emissary
+1 Plains
+1 Prairie Stream
+1 Pyrewood Gearhulk
+1 Radiant Summit
+1 Repurposing Bay
+1 Riptide Gearhulk
+1 Rockfall Vale
+1 Saheeli, the Sun's Brilliance
+1 Sai, Master Thopterist
+1 Scrap Trawler
+1 Seat of the Synod
+1 Sharuum the Hegemon
+1 Shipwreck Marsh
+1 Shivan Reef
+1 Skrelv, Defector Mite
+1 Sol Ring
+1 Soul-Guide Lantern
+1 Soundwave, Sonic Spy
+1 Sphinx Summoner
+1 Spire of Industry
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Swamp
+1 Swan Song
+1 Swords to Plowshares
+1 Thirst for Knowledge
+1 Thopter Foundry
+1 Thopter Spy Network
+1 Thoughtcast
+1 Timeless Lotus
+1 Turbulent Shore
+1 Twitching Doll
+1 Ultra Magnus, Tactician
+1 Underground River
+1 Uthros Research Craft
+1 Vision Quest
+1 Voyage Home
+1 Voyager Quickwelder
+1 Wake the Past
+1 Wayfarer's Bauble
+SIDEBOARD:
+1 Phyrexian Altar
+1 Wishclaw Talisman
+COMMANDER:
+1 Karn, Gilded Guardian

@@ -1,0 +1,88 @@
+1 An Unexpected Party
+1 Arcane Signet
+1 Balin, Loremaster
+1 Battlefield Forge
+1 Bifur, Melodic Rider
+1 Bilbo's Gambit
+1 Blasphemous Act
+1 Bofur, Reliable Guardian
+1 Bombur, Gentle Dreamer
+1 Boros Charm
+1 Cavern-Hoard Dragon
+1 Chaos Warp
+1 Clifftop Retreat
+1 Collective Inferno
+1 Command Tower
+1 Dáin Ironfoot
+1 Dáin, Lord of the Iron Hills
+1 Dáin's Company
+1 Dawn of a New Age
+1 Dawn's Truce
+1 Desert Were-Worm
+1 Dragon-Cursed Halls
+1 Dwarven Mauler
+1 Dwarven Recruiter
+1 Fabled Passage
+1 Fíli and Kíli, Joyous
+1 Fíli the Pathfinder
+1 Flowering of the White Tree
+1 Galadriel's Dismissal
+1 Gimli of the Glittering Caves
+1 Gimli, Counter of Kills
+1 Giott, King of the Dwarves
+1 Gleaming Splendor
+1 Glóin the Mighty
+1 Glóin, Dwarf Emissary
+1 Hammers of Moradin
+1 Inspiring Vantage
+1 Iron Hills
+1 Iron Hills Stalwart
+1 Kíli the Resourceful
+1 Legion Leadership
+1 Magda, Brazen Outlaw
+1 Minas Tirith
+1 Mind Stone
+10 Mountain
+1 Needleverge Pathway
+1 Nori, Teller of Tales
+1 Óin the Brave
+1 Orcrist, Goblin-cleaver
+1 Ori, Keeper of Songs
+1 Ori, Plate Stacker
+1 Overpowering Attack
+1 Path of Ancestry
+1 Path to Exile
+7 Plains
+1 Radiant Summit
+1 Reprieve
+1 Sacred Foundry
+1 Seize the Day
+1 Settle the Wreckage
+1 Shared Animosity
+1 Smaug the Magnificent
+1 Sol Ring
+1 Sundering Eruption
+1 Sundown Pass
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Talisman of Conviction
+1 Tataru Taru
+1 Terramorphic Expanse
+1 The Arkenstone
+1 The Grey Havens
+1 The Lonely Mountain
+1 The Misty Mountains Cold
+1 The Reaver Cleaver
+1 Thorin Oakenshield
+1 Thorin, Company's Leader
+1 Thorin, King of Durin's Folk
+1 Thorin, Mountain-king
+1 Torbran, Thane of Red Fell
+1 Treasure Vault
+1 Turbulent Steppe
+1 Vanquisher's Banner
+1 Windcrag Siege
+SIDEBOARD:
+1 Lórien Brooch
+COMMANDER:
+1 Dáin of the Ancient Halls

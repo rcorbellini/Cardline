@@ -1,0 +1,95 @@
+1 Ancient Bronze Dragon
+1 Ancient Silver Dragon
+1 Balefire Dragon
+1 Bloomvine Regent
+1 Breeding Pool
+1 Broodcaller Scourge
+1 Cavern of Souls
+1 Cavern-Hoard Dragon
+1 Cinder Glade
+1 Command Tower
+1 Commercial District
+1 Deflecting Swat
+1 Dragon of Mount Gulg
+1 Dragon Tempest
+1 Dragonhawk, Fate's Tempest
+1 Dragonlord Atarka
+1 Dreamroot Cascade
+1 Earthquake Dragon
+1 Entish Restoration
+1 Essence Flux
+1 Fanatic of Rhonas
+1 Fierce Guardianship
+3 Forest
+1 Frostcliff Siege
+1 Ganax, Astral Hunter
+1 Garruk's Uprising
+1 Hammerhead Tyrant
+1 Haven of the Spirit Dragon
+1 Hellkite Charger
+1 Hellkite Courser
+1 Heroic Intervention
+1 Horizon of Progress
+1 Hraesvelgr of the First Brood
+1 Island
+1 Iymrith, Desert Doom
+1 Ketria Triome
+1 Klauth, Unrivaled Ancient
+1 Last March of the Ents
+1 Lathliss, Dragon Queen
+1 Maelstrom of the Spirit Dragon
+1 Magmatic Hellkite
+1 Mana Drain
+1 Marang River Regent
+1 Miirym, Sentinel Wyrm
+1 Mistrise Village
+1 Misty Rainforest
+5 Mountain
+1 Mox Jasper
+1 Nature's Lore
+1 Newfound Adventure
+1 Niv-Mizzet, Parun
+1 Open the Way
+1 Path of Ancestry
+1 Pongify
+1 Raise the Palisade
+1 Rampant Growth
+1 Rejuvenating Springs
+1 Rhythm of the Wild
+1 Rishkar's Expertise
+1 Riverpyre Verge
+1 Roaming Throne
+1 Rockfall Vale
+1 Rootbound Crag
+1 Sarkhan Unbroken
+1 Scalding Tarn
+1 Scourge of Valkas
+1 Skyshroud Claim
+1 Smuggler's Surprise
+1 Sol Ring
+1 Spire Garden
+1 Steam Vents
+1 Steel Hellkite
+1 Stomping Ground
+1 Stormcarved Coast
+1 Stubborn Denial
+1 Stump Stomp
+1 Sulfur Falls
+1 Summon: Bahamut
+1 Swan Song
+1 Temur Ascendancy
+1 Terror of the Peaks
+1 The Fire Crystal
+1 Thornspire Verge
+1 Training Center
+1 Ureni, the Song Unending
+1 Urza's Incubator
+1 Utvara Hellkite
+1 We Want . . . A SHRUBBERY!
+1 Will of the Temur
+1 Windfall
+1 Wooded Foothills
+1 Worldly Tutor
+1 Yavimaya Coast
+COMMANDER:
+1 Ureni of the Unwritten

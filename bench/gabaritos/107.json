@@ -3,9 +3,9 @@
  "game": "magic",
  "kind": "abertura",
  "mode": null,
- "total": 16,
- "note": "Collector Booster de The Hobbit, gravado da tela (reel). 16 cartas, todas em inglês; o cartão da Art Series (Gleaming Splendor 4/54, aos 2,9 s) não é carta de jogo e fica fora.",
- "origin": "cartas lidas no vídeo, a impressão pelo rodapé de cada uma (a Gleaming Splendor sem moldura, pela arte) (22/10/2026)",
+ "total": 15,
+ "note": "Collector Booster de The Hobbit, gravado da tela (reel). 15 cartas, todas em inglês. A carta de arte (Art Series da Gleaming Splendor, 4/54) não é carta de jogo e fica fora: o verso dela aparece aos 2,9 s, e a frente (só a ilustração, sem moldura) fecha o booster aos 32,7 s.",
+ "origin": "cartas lidas no vídeo, a impressão pelo rodapé de cada uma (22/10/2026); a carta final, que o gabarito contava como a Gleaming Splendor, é a frente da carta de arte (apontado pelo dono, 22/10/2026)",
  "cards": [
   {
    "name": "Giant's Boulder",
@@ -94,12 +94,6 @@
   {
    "name": "Beorn the Fierce",
    "printing": "HOB 266",
-   "lang": "en",
-   "count": 1
-  },
-  {
-   "name": "Gleaming Splendor",
-   "printing": "HOB 15",
    "lang": "en",
    "count": 1
   }
