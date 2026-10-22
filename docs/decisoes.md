@@ -599,8 +599,9 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 - **Custo:** ~2 s por carta na CPU, uns 3 min num deck de 100. São três leituras: sem a da faixa inteira (1 s das 2) os
   consertos continuavam 10 de 10, mas a estrela caía de 16 para 14; sem as linhas lidas direto, 9 de 10. (Essa medida foi com
   todos os núcleos, sem querer: ver "as cópias", abaixo.)
-- **O que não deu certo:** comparar o rodapé com o da imagem oficial (sem OCR, como o título no `titlelang`) piorou a #91 de
-  25 para 22: no texto de 5 px, o que pesa na correlação é a moldura, igual em todas as impressões. O classificador de
+- **O que não deu certo:** comparar o rodapé com o da imagem oficial (sem OCR, como o título no `titlelang`) piorou a #91
+  (as Hydroblast iam para a MB2; a terceira troca contada, a Thought Scour para a IMA, estava certa, o gabarito dela é que
+  estava errado): no texto de 5 px, o que pesa na correlação é a moldura, igual em todas as impressões. O classificador de
   orientação do OCR virava "099" em "660", e a detecção perdia a linha "VOC • EN" das cartas de 2021 e 2022: as duas linhas
   da coleção passaram a ser lidas direto, sem a detecção.
 - **Não resolvido:** vídeo de pouca resolução; Lorcana e Pokémon (o rodapé tem outro formato); o idioma do rodapé ("M15 • PT")
@@ -650,10 +651,11 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   gabarito), as 81 certas continuam certas, nenhuma troca; #91 e #92, nada muda (na #91 o rodapé não se lê em quase nenhuma,
   e as cópias também não). Os testes cobrem cada trava das cópias (outra arte, outro idioma, cópias que discordam), o idioma
   impresso, o desempate por idioma e o par número/tamanho, cada um quebrando a ligação de propósito.
-- **O que não deu certo:** comparar o recorte inteiro com a imagem oficial de cada impressão (SIFT, sem OCR) para decidir
-  sozinho. Nos gabaritos da #88, #91 e #92, com folga de 1,3 vez sobre a segunda, acertava casos que o rodapé não lê (as Seize
-  the Day, as Tormod's Crypt da DMR), mas a Thought Scour da DKA saía IMA com folga de 1,42, e o Bofur HOB 251 saía 215 por
-  1,27, logo abaixo da folga: fica de fora.
+- **Ainda não entrou, mas mediu bem:** comparar o recorte inteiro com a imagem oficial de cada impressão (SIFT, sem OCR) e o
+  símbolo da coleção. Com folga de 1,3 vez sobre a segunda (o SIFT) e, quando ele não decide, o símbolo com nota de pelo menos
+  0,7 e folga de 0,15: 144 de 183 cartas com mais de uma impressão decididas nos gabaritos, nenhuma errada; com folgas
+  menores, o Bofur HOB 251 vira 215 (outra versão do mesmo set). Primeiro pareceu que o SIFT errava a Thought Scour da #91 (saía
+  IMA): o gabarito é que estava errado, ela é IMA. É o P2 do `docs/roadmap.md`.
 - **Não resolvido:** a cópia ilegível de uma carta sem cópia confirmada continua com a escolha do reconhecimento. E a
   lista de cartas depende da memória livre na hora do scan: o orçamento de pontos por carta do índice único sai dela
   (`scan.plan_workers`), e a mesma pipeline, com os mesmos sets, achou 60 cartas com 10 GB livres e 59 com a memória
