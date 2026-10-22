@@ -362,3 +362,36 @@ def test_a_card_without_footer_or_copies_takes_the_printing_from_the_picture(pri
     cards[0].update(card_id="aaa-1", set="mtg-aaa", number="1")
     del cards[0]["footer"]
     assert footer.apply(con, cards, tmp_path, progress) == (0, 0)  # sem as configurações (sem as imagens), fica
+
+
+def test_a_number_read_on_a_card_without_a_collector_number_does_not_move_it():
+    """A 5ª edição não imprime o número de coleção (só a partir de Exodus, 1998): o "165" lido no rodapé dela era lixo do OCR e
+    levava a Hydroblast para a da MB2, a única com esse número."""
+    hydro = [("5ed-94", "mtg-5ed", "94"), ("ema-55", "mtg-ema", "55"), ("ice-72", "mtg-ice", "72"), ("mb2-165", "mtg-mb2", "165")]
+    assert footer.pick("165", hydro, "5ed-94") == "mb2-165"  # antes
+    assert footer.pick("165", hydro, "5ed-94", unnumbered={"5ED", "ICE"}) is None
+    assert footer.pick("MB2·EN 165", hydro, "5ed-94", unnumbered={"5ED", "ICE"}) == "mb2-165"  # com o set lido, vale
+    assert footer.numbers("Illus. Kaja Foglio © 1997 Wizards of the Coast") == set()  # o ano do copyright de antes de 2000
+
+
+def test_the_sets_before_exodus_print_no_collector_number(tmp_path):
+    con = db.connect(tmp_path / "c.db")
+    for code, day in (("mtg-5ed", "1997-03-24"), ("mtg-exo", "1998-06-15"), ("mtg-ice", "1995-06-03"), ("1", "1990-01-01")):
+        db.upsert_set(con, {"code": code, "id": code, "name": code, "released_at": day, "game": "magic" if code != "1" else "lorcana"})
+    assert footer._unnumbered(con) == {"5ED", "ICE"}
+
+
+def test_the_scan_keeps_a_card_without_a_collector_number_when_the_footer_reads_a_number(tmp_path, monkeypatch):
+    """A ligação: o apply sabe pelo banco quais sets não imprimem o número, e o "165" lido não move a carta."""
+    con = db.connect(tmp_path / "c.db")
+    for code, day in (("mtg-5ed", "1997-03-24"), ("mtg-mb2", "2024-08-02")):
+        db.upsert_set(con, {"code": code, "id": code, "name": code, "released_at": day, "game": "magic"})
+    db.upsert_card_rows(con, [{"id": cid, "game": "magic", "set_code": code, "number": n, "name": "Hydroblast", "rarity": "common"}
+                              for cid, code, n in (("5ed-94", "mtg-5ed", "94"), ("mb2-165", "mtg-mb2", "165"))], "2026-10-22T00:00:00")
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.zeros((68, 49, 3), np.uint8))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "165")
+    cards = [{"uid": "01", "crop": "crops/01.jpg", "name": "Hydroblast", "card_id": "5ed-94", "set": "mtg-5ed", "number": "94",
+              "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
+    assert footer.apply(con, cards, tmp_path, progress) == (0, 0) and cards[0]["card_id"] == "5ed-94"

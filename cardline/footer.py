@@ -80,7 +80,7 @@ PAIR = r"(?<!\d)(\d{1,4})\s*/\s*(\d{2,4})(?!\d)"  # "251/279": o número e o tam
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"20\d\d\s*W", " ", _norm(text))  # sem o ano do copyright ("2023 Wizards")
+    return re.sub(r"(?:19|20)\d\d\s*W", " ", _norm(text))  # sem o ano do copyright ("2023 Wizards", "1997 Wizards")
 
 
 def pairs(text: str) -> set[tuple[int, int]]:
@@ -114,11 +114,14 @@ def _identity(code: str, number: str) -> tuple[str, int]:
 
 
 def pick(text: str, printings: list[tuple[str, str, str]], chosen: str,
-         tiebreak: Callable[[list[str]], str | None] | None = None, sizes: dict[str, int] | None = None) -> str | None:
+         tiebreak: Callable[[list[str]], str | None] | None = None, sizes: dict[str, int] | None = None,
+         unnumbered: set[str] | frozenset[str] = frozenset()) -> str | None:
     """A impressão (card_id) que o rodapé aponta, se não for `chosen`; None para ficar como está. `printings` são as
     impressões da mesma carta: (card_id, set_code, number). Quando o rodapé lido aponta mais de uma impressão (o número que
     duas têm, ou o set sem o número e com duas versões nele), `tiebreak` escolhe entre elas (ou None, sem certeza). `sizes`
-    são os tamanhos impressos dos sets (`evidence`)."""
+    são os tamanhos impressos dos sets (`evidence`). `unnumbered` são os sets sem o número impresso na carta (antes de
+    Exodus, 1998): com a escolhida de um deles, um número lido no rodapé é lixo do OCR e não vale (a Hydroblast da 5ª
+    edição virava a da MB2 pelo "165" lido)."""
     scored = []
     for cid, code, number in printings:
         s, n = evidence(text, code, number, sizes)
@@ -152,7 +155,7 @@ def pick(text: str, printings: list[tuple[str, str, str]], chosen: str,
             return best[5] if best[5] != chosen and (mine is None or best[0] > mine[0] or (best[0] == mine[0] and not mine[1] and best[1])) else None
         return settle(one_each(in_set))  # o set sem o número: a única impressão dele, ou o desempate entre as dele
     read = numbers(text)
-    if mine is None or not read or mine[4]:
+    if mine is None or not read or mine[4] or _identity(mine[6], mine[7])[0] in unnumbered:
         return None
     hits = [x for x in scored if x[4] and _identity(x[6], x[7])[1] in read]
     return settle(one_each(hits)) if hits else None
@@ -347,6 +350,15 @@ def by_picture(settings, con, crop: np.ndarray, printings: list[tuple[str, str, 
     return None
 
 
+UNNUMBERED_BEFORE = "1998-06-15"  # Exodus: o primeiro set com o número de coleção impresso na carta
+
+
+def _unnumbered(con) -> set[str]:
+    """Os sets de Magic sem o número de coleção impresso na carta (os de antes de Exodus): o código impresso ("5ED")."""
+    return {code.split("-", 1)[-1].upper() for (code,) in
+            con.execute("SELECT code FROM sets WHERE game = 'magic' AND released_at < ?", (UNNUMBERED_BEFORE,))}
+
+
 def _printed_sizes(con) -> dict[str, int]:
     """O tamanho impresso de cada set de Magic ("DMR" → 261), o do par "235/261" do rodapé."""
     return {code.split("-", 1)[-1].upper(): size for code, size in
@@ -366,6 +378,7 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
     blind: list[dict] = []
     confirmed: dict[str, list[dict]] = {}  # nome → as cartas cuja impressão o rodapé confirmou (pelo set lido)
     sizes = _printed_sizes(con)
+    unnumbered = _unnumbered(con)
     for k, c in enumerate(cards):
         progress(None, f"Lendo o rodapé das cartas ({k + 1}/{len(cards)})")
         crop = cv2.imread(str(run_dir / c["crop"]))
@@ -385,7 +398,7 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
             blind.append(c)
             continue
         tie = (lambda ids: tiebreak_by_image(settings, con, crop, ids, c.get("lang"))) if settings is not None else None
-        new = pick(text, printings, c["card_id"], tie, sizes)
+        new = pick(text, printings, c["card_id"], tie, sizes, unnumbered)
         row = db.card(con, new) if new else None
         if row is not None:
             _swap(c, row, {"from": c["card_id"], "read": text[:160]})
