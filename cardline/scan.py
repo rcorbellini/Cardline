@@ -143,7 +143,8 @@ def _record(i: int, frame: np.ndarray, matches: list, ref, grid: bool, floor: in
     rec: dict = {
         "i": i,
         "matches": [
-            {"card": m.card, "inliers": m.inliers, "votes": m.votes, "quad": (m.quad / [w, h]).round(4).tolist()}
+            {"card": m.card, "inliers": m.inliers, "votes": m.votes, "quad": (m.quad / [w, h]).round(4).tolist(),
+             **({"langs": m.langs} if m.langs and len(m.langs) > 1 else {})}
             for m in matches[:3]
         ],
     }
@@ -156,9 +157,10 @@ def _record(i: int, frame: np.ndarray, matches: list, ref, grid: bool, floor: in
             same = next((k for k, x in enumerate(kept) if _overlap(m.quad, x.quad) >= GRID_OVERLAP), None)
             if same is None:
                 kept.append(m)
-                langs.append({ref.lang(m.card): m.inliers})
+                langs.append(dict(m.langs) if m.langs else {ref.lang(m.card): m.inliers})
             elif ref.card_ids[kept[same].card] == ref.card_ids[m.card]:
-                langs[same][ref.lang(m.card)] = max(langs[same].get(ref.lang(m.card), 0), m.inliers)
+                for lang, n in (m.langs or {ref.lang(m.card): m.inliers}).items():
+                    langs[same][lang] = max(langs[same].get(lang, 0), n)
         rec["grid"] = []
         for m, lang in zip(kept, langs):
             jpg, sharp = _crop(frame, m, ref)

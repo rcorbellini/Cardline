@@ -1,0 +1,40 @@
+"""O matcher: as imagens da mesma carta (inglês e português) somam os votos."""
+import cv2
+import numpy as np
+from PIL import Image
+
+from cardline.config import Settings
+from cardline.index import build_set_index, image_path, load_index
+from cardline.matcher import Matcher
+
+
+def art(seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    img = np.full((680, 488, 3), 128, np.uint8)
+    for _ in range(140):  # formas com cantos fortes: muitos pontos
+        x, y = int(rng.integers(0, 440)), int(rng.integers(0, 640))
+        cv2.rectangle(img, (x, y), (x + int(rng.integers(8, 50)), y + int(rng.integers(8, 50))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+    return img
+
+
+def test_the_two_images_of_a_card_add_their_votes_and_tell_the_language(tmp_path):
+    """Com as duas imagens separadas, cada uma tinha parte dos votos (e a carta fraca não chegava ao mínimo em nenhuma)."""
+    settings = Settings(root=tmp_path)
+    card = art(1)
+    noisy = lambda seed: np.clip(card.astype(np.int16) + np.random.default_rng(seed).integers(-12, 13, card.shape), 0, 255).astype(np.uint8)  # noqa: E731
+    for lang, img in (("en", noisy(2)), ("pt", noisy(3))):
+        path = image_path(settings, "mtg-aaa", "aaa-1", lang)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(img).save(path, "PNG")
+    other = image_path(settings, "mtg-aaa", "aaa-2")
+    Image.fromarray(art(9)).save(other, "PNG")
+    build_set_index(settings, "mtg-aaa", [("aaa-1", "en"), ("aaa-1", "pt"), "aaa-2"])
+    ref = load_index(settings, ["mtg-aaa"])
+    frame = np.full((1000, 900), 60, np.uint8)
+    frame[150:830, 200:688] = cv2.cvtColor(card, cv2.COLOR_RGB2GRAY)
+    found = Matcher(ref).match(frame, candidates=4)
+    mine = [m for m in found if ref.card_ids[m.card] == "aaa-1"]
+    assert len(mine) == 1  # uma carta, não uma por imagem
+    m = mine[0]
+    assert set(m.langs) == {"en", "pt"} and sum(m.langs.values()) == m.inliers  # os votos das duas, e de qual imagem veio cada um
+    assert np.allclose(m.quad, [[200, 150], [688, 150], [688, 830], [200, 830]], atol=6)  # o contorno certo, com as duas imagens

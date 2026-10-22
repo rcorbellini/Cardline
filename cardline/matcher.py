@@ -23,6 +23,7 @@ class Match:
     H: np.ndarray  # homografia imagem oficial → frame
     quad: np.ndarray  # (4, 2) cantos da carta no frame: sup-esq, sup-dir, inf-dir, inf-esq
     points: np.ndarray | None = None  # (n, 2) os pontos do frame que casaram (os inliers da homografia)
+    langs: dict[str, int] | None = None  # os inliers em cada imagem da carta (inglês, português): diz o idioma
 
 
 @dataclass
@@ -56,6 +57,10 @@ class Matcher:
         self.flann = cv2.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 64})
         self.flann.add([ref.desc])
         self.flann.train()
+        # as imagens da mesma carta (inglês e português) somam os votos: separadas, cada uma tinha metade, e a carta fraca (cortada
+        # na borda do quadro, com reflexo) ficava abaixo de `MIN_VOTES` nas duas e nem era conferida
+        ids = {cid: n for n, cid in enumerate(dict.fromkeys(ref.card_ids))}
+        self.same_card = np.array([ids[cid] for cid in ref.card_ids], np.int64)
 
     def match(self, gray: np.ndarray | Features | None, candidates: int = 4) -> list[Match]:
         """Cartas verificadas no frame (a imagem ou os pontos dela), da mais visível (mais inliers) para a menos."""
@@ -77,24 +82,37 @@ class Matcher:
             return []
         good_q, good_t = np.array(good_q), np.array(good_t)
         owners = ref.owner[good_t]
-        votes = np.bincount(owners, minlength=len(ref.card_ids))
+        same_card = getattr(self, "same_card", None)
+        cards = same_card[owners] if same_card is not None else owners  # a carta de cada voto (as imagens dela juntas)
+        votes = np.bincount(cards)
         frame_pts = feats.pts
+        sizes = np.asarray(ref.sizes, np.float32)
         h, w = feats.shape
         out = []
         for card in np.argsort(-votes)[:candidates]:
             if votes[card] < MIN_VOTES:
                 break
-            sel = owners == card
-            src, dst = ref.kp[good_t[sel]], frame_pts[good_q[sel]]
+            sel = cards == card
+            entries = owners[sel]
+            # os pontos de cada imagem em frações dela: as duas imagens da carta têm a arte no mesmo lugar, mas podem ter
+            # tamanhos diferentes
+            src, dst = ref.kp[good_t[sel]] / sizes[entries], frame_pts[good_q[sel]]
             H, mask = cv2.findHomography(src, dst, cv2.RANSAC, RANSAC_PX, maxIters=2000, confidence=0.995)
             if H is None:
                 continue
-            cw, ch = ref.sizes[card]
+            inlier = mask.ravel() == 1
+            per_entry = np.bincount(entries[inlier], minlength=len(ref.card_ids))
+            entry = int(np.argmax(per_entry)) if inlier.any() else int(entries[0])  # a imagem que mais casou
+            cw, ch = ref.sizes[entry]
+            H = H @ np.diag([1.0 / cw, 1.0 / ch, 1.0])  # da imagem dessa entrada (em pixels) para o quadro
             corners = np.float32([[0, 0], [cw, 0], [cw, ch], [0, ch]]).reshape(-1, 1, 2)
             quad = cv2.perspectiveTransform(corners, H).reshape(4, 2)
             if not _plausible(quad, w * h, cw / ch if self.relative_aspect else None):
                 continue
-            out.append(Match(int(card), int(mask.sum()), int(votes[card]), H, quad, dst[mask.ravel() == 1]))
+            langs: dict[str, int] = {}
+            for e in np.nonzero(per_entry)[0]:
+                langs[ref.lang(int(e))] = langs.get(ref.lang(int(e)), 0) + int(per_entry[e])
+            out.append(Match(entry, int(mask.sum()), int(votes[card]), H, quad, dst[inlier], langs or None))
         out.sort(key=lambda m: -m.inliers)
         return out
 
