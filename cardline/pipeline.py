@@ -38,7 +38,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import auth, db, games, lists as lists_mod, photo as photos, plans
-from .collection import card_uid, carry_edits, load_scan, register, save_scan
+from .collection import card_uid, carry_edits, load_scan, register, save_scan, unregister
 from .config import Settings
 from .money import money_for, to_usd
 
@@ -180,6 +180,7 @@ def create_run(
     detect_foil: bool = False,
     more_sets: list[str] | None = None,
     video_mode: str | None = None,
+    collection: bool = True,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -190,7 +191,9 @@ def create_run(
     abertura mostra a evolução das listas quando sai uma carta nova para elas. `brand`: o logo do cardline no canto do
     vídeo (ligado por padrão; só os planos pagos tiram). `detect_foil`: depois de identificar, o passo "Detectar foil" sugere
     quais cartas parecem foil (a pessoa confirma em "Para conferir"; nos selados não há cartas). `video_mode`: como o cadastro
-    em vídeo foi gravado (`scan.VIDEO_MODES`); vazio, o scan decide sozinho."""
+    em vídeo foi gravado (`scan.VIDEO_MODES`); vazio, o scan decide sozinho. `collection`: as cartas do cadastro entram na coleção
+    do dono (o padrão); desligado, ficam só na pipeline e nas listas escolhidas (o deck do vídeo de outra pessoa vira a lista do
+    que falta)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -239,6 +242,10 @@ def create_run(
         options["brand"] = False  # sem o logo do cardline no canto (só os planos pagos; o servidor confere)
     if overlay and list_progress and kind == "abertura":
         options["list_progress"] = True  # o vídeo mostra a evolução das listas quando sai uma carta nova para elas
+    if not collection:  # as cartas ficam fora da coleção: só na pipeline e nas listas
+        if kind != "cadastro":
+            raise ValueError("Só o cadastro de coleção pode deixar as cartas fora da coleção.")
+        options["collection"] = False
     if lists:  # as listas em que o cadastro põe as cartas (além de pôr na coleção)
         if kind != "cadastro":
             raise ValueError("Só o cadastro de coleção põe as cartas em listas.")
@@ -534,11 +541,16 @@ def _commit(ctx: RunContext) -> str:
         if any(p.get("product") for p in scan["packs"]):
             return f"{n} {'item registrado' if n == 1 else 'itens registrados'} nos selados"
         return f"{n} {'booster registrado' if n == 1 else 'boosters registrados'} nos selados"
-    register(ctx.con, ctx.run_id, scan)
-    db.record_value(ctx.con, ctx.run["user_id"])
+    outside = ctx.options.get("collection") is False  # o deck de outra pessoa: só a pipeline e as listas (o que falta)
+    if outside:
+        if unregister(ctx.con, ctx.run_id):  # o registro estava ligado antes: as cópias dela saem da coleção
+            db.record_value(ctx.con, ctx.run["user_id"])
+    else:
+        register(ctx.con, ctx.run_id, scan)
+        db.record_value(ctx.con, ctx.run["user_id"])
     out = {r[0] for r in ctx.con.execute("SELECT scan_uid FROM collection_out WHERE run_id = ?", (ctx.run_id,))}
     gone = lists_mod.apply_run(ctx.con, ctx.run_id, [c for c in scan["cards"] if card_uid(c) not in out])
-    msg = f"{len(scan['cards'])} cartas registradas na coleção"
+    msg = f"fora da coleção: {len(scan['cards'])} cartas só na pipeline" if outside else f"{len(scan['cards'])} cartas registradas na coleção"
     if gone:
         names = {r["id"]: r["name"] for r in ctx.con.execute("SELECT id, name FROM lists")}
         msg += " · " + ", ".join(f"{n} em “{names.get(i, '?')}”" for i, n in gone.items())
@@ -882,6 +894,31 @@ def update_lists(settings: Settings, run_id: int, ids: list[int]) -> None:
         options["lists"] = ids
     else:
         options.pop("lists", None)
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    step = con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'commit'", (run_id,)).fetchone()
+    if step and step["status"] in ("done", "stale"):
+        mark_stale(settings, run_id, "commit")
+
+
+def update_collection(settings: Settings, run_id: int, enabled: bool) -> None:
+    """Liga ou desliga o registro das cartas do cadastro na coleção. Se ele já registrou, fica para reprocessar: desligado, as
+    cartas saem da coleção e ficam só na pipeline e nas listas; ligado, voltam."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] != "cadastro":
+        raise ValueError("Só o cadastro de coleção pode deixar as cartas fora da coleção.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar o registro na coleção.")
+    options = json.loads(run["options"])
+    if (options.get("collection") is not False) == enabled:
+        return
+    if enabled:
+        options.pop("collection", None)
+    else:
+        options["collection"] = False
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
     step = con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'commit'", (run_id,)).fetchone()

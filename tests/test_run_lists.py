@@ -305,3 +305,39 @@ def test_the_admin_can_change_reprocess_and_delete_any_pipeline_but_not_post_wit
         assert client.delete(path).status_code == 200
         assert [n["text"] for n in notify.of(con, friend.id)][0] == f"O administrador excluiu a pipeline #{run_id}."
     assert con.execute("SELECT COUNT(*) FROM runs WHERE id = ?", (run_id,)).fetchone()[0] == 0
+
+
+def test_a_cadastro_outside_the_collection_only_fills_its_lists(settings, world):
+    """O deck do vídeo de outra pessoa: as cartas vão para a lista (o que falta) e não entram na coleção. Ligar o registro
+    depois traz as cartas para a coleção; desligar de novo tira, e a lista continua igual."""
+    con, boss = world
+    deck = lists.create(con, boss.id, "lorcana", "Deck do vídeo", "deck")
+    video = settings.root / "deck.mp4"
+    video.write_bytes(b"fake")
+    run_id = pipeline.create_run(settings, video, kind="cadastro", user_id=boss.id, lists=[deck], collection=False)
+    options = lambda: json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])  # noqa: E731
+    copies = lambda: con.execute("SELECT COUNT(*) FROM collection WHERE run_id = ?", (run_id,)).fetchone()[0]  # noqa: E731
+    assert options()["collection"] is False
+    cards = [card(1, "a"), card(2, "a2"), card(3, "b")]
+    msg = commit(settings, con, run_id, cards)
+    assert msg.startswith("fora da coleção") and "em “Deck do vídeo”" in msg
+    assert copies() == 0 and lists.members(con, lists.get(con, boss.id, deck)) == {"a": 2, "b": 1}
+    assert not any(lists.plan(con, boss.id).have[deck].values())  # nada do deck está na coleção: ele inteiro é o que falta
+    with con:
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ? AND name = 'commit'", (run_id,))
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+    pipeline.update_collection(settings, run_id, True)
+    assert "collection" not in options()
+    assert con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'commit'", (run_id,)).fetchone()[0] == "stale"
+    assert "registradas na coleção" in commit(settings, con, run_id, cards)
+    assert copies() == 3 and lists.members(con, lists.get(con, boss.id, deck)) == {"a": 2, "b": 1}
+    assert lists.plan(con, boss.id).have[deck] == {"a": 2, "b": 1}
+    pipeline.update_collection(settings, run_id, False)
+    commit(settings, con, run_id, cards)
+    assert copies() == 0 and lists.members(con, lists.get(con, boss.id, deck)) == {"a": 2, "b": 1}
+    with pytest.raises(ValueError, match="Só o cadastro"):
+        pipeline.create_run(settings, settings.root / "deck.mp4", kind="abertura", user_id=boss.id, collection=False, sha1="x")
+    opening = settings.root / "abertura.mp4"
+    opening.write_bytes(b"outro")
+    with pytest.raises(ValueError, match="Só o cadastro"):
+        pipeline.update_collection(settings, pipeline.create_run(settings, opening, kind="abertura", user_id=boss.id), False)

@@ -1330,7 +1330,9 @@ const setTitle = code => S.meta.sets.find(x => x.code === code)?.name || `set ${
 const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic e Pokémon, os já baixados
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', selados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
-  ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>' : '';
+  ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>'
+  : r.options?.collection === false  // o cadastro que não registra: o deck de outra pessoa, só na pipeline e nas listas
+    ? '<span class="kindchip partnervideo" title="As cartas ficam só na pipeline e nas listas escolhidas: não entram na coleção">Fora da coleção</span>' : '';
 function kindChip(r) { return `<span class="kindchip ${r.kind}">${KIND_LABEL[r.kind] || r.kind}</span>` + partnerChip(r); }
 const unsureChip = r => r.unsure && r.status !== 'running' ? `<span class="dupchip" title="O reconhecimento viu ${r.unsure === 1 ? 'um item' : `${r.unsure} itens`} sem certeza: abra para dizer o que ${r.unsure === 1 ? 'é' : 'são'}">${r.unsure} para conferir</span>` : '';
 function dupChip(r) {  // as mesmas cartas de outra pipeline (ordem, foil e repetidas não contam)
@@ -1966,17 +1968,27 @@ async function changeRunSets(r, codes, more) {
   }
   try { await api(`/api/runs/${r.id}`, json(more ? { more_sets: more } : { sets: codes }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
-// as listas em que o cadastro põe as cartas: dá para tirar e pôr outra; mudar reprocessa o registro (as cartas saem das
-// listas antigas e entram nas novas)
+// onde as cartas do cadastro entram: a coleção (a chave) e as listas, que dá para tirar e pôr outra. Mudar reprocessa o
+// registro: as cartas saem das listas antigas e entram nas novas; desligada a coleção, saem dela e ficam na pipeline e nas listas
 function renderRunLists(r, editable) {
   const box = $('#r-listpick');
   if (r.kind !== 'cadastro' || !S.lists) { patch(box, ''); return; }
-  const all = S.lists.lists.filter(l => l.game === r.game), ids = r.options.lists || [];
-  if (!all.length || (!editable && !all.some(l => ids.includes(l.id)))) { patch(box, ''); return; }  // sem editar, só as listas escolhidas
+  const all = S.lists.lists.filter(l => l.game === r.game), ids = r.options.lists || [], inside = r.options.collection !== false;
+  const chosen = all.some(l => ids.includes(l.id));
+  if (!editable && !chosen && inside) { patch(box, ''); return; }  // sem editar, só o que foi escolhido
+  const where = inside ? 'As cartas estão na sua coleção.' : 'Fora da coleção: as cartas ficam só na pipeline e nas listas.';
+  const sw = editable ? `<label class="switchrow"><span><b>Registrar na coleção</b><small>${where} Mudar pede reprocessar.</small></span>
+      <input type="checkbox" role="switch" class="switch" id="run-collection" ${inside ? 'checked' : ''}></label>`
+    : inside ? '' : `<p class="muted small">${where}</p>`;
   // quem edita vê o campo da escolha (o mesmo do filtro da coleção); quem só vê, as listas escolhidas como linhas, com o link e o progresso
-  const field = listsFieldBtn('data-runlists-open', listsField(ids, all, null, 'Nenhuma lista'), 'Listas das cartas');
-  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Listas${infoBtn('As cartas entram nas listas escolhidas, além da coleção. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
-    ${editable ? field : chosenListsHtml(all, ids, null, true)}</section>`);
+  const field = !all.length ? '' : editable ? listsFieldBtn('data-runlists-open', listsField(ids, all, null, 'Nenhuma lista'), 'Listas das cartas')
+    : chosenListsHtml(all, ids, null, true);
+  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Coleção e listas${infoBtn('As cartas entram na coleção e nas listas escolhidas. Desligada a coleção, ficam só na pipeline e nas listas: o deck do vídeo de outra pessoa vira a lista do que falta. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
+    ${sw}${field}</section>`);
+  const toggle = $('#run-collection');
+  if (toggle) toggle.onchange = async () => {
+    try { await api(`/api/runs/${r.id}`, json({ collection: toggle.checked }, 'PATCH')); await refresh(); } catch (e) { toggle.checked = !toggle.checked; notice(e.message); }
+  };
   box.onclick = async ev => {
     if (!ev.target.closest('[data-runlists-open]')) return;
     const run = S.run, now = run.options.lists || [];
@@ -1996,7 +2008,7 @@ function renderUnsure(r, editable) {
   const listed = new Set(unknownItems(r).map(u => u.uid));
   const items = (r.unsure_items || []).filter(u => !listed.has(u.uid)), gone = r.dismissed || [], hints = r.foil_hints || [];
   const thumb = u => u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : '<span class="noimg" aria-hidden="true">?</span>';
-  const unsure = items.length ? `<p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : 'da coleção'} até você dizer o que é.</p>
+  const unsure = items.length ? `<p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : r.options?.collection === false ? 'das listas' : 'da coleção'} até você dizer o que é.</p>
     <ul>${items.map(u => { const t = unsureText(r, u); return `<li>${thumb(u)}<span><b>${esc(t.title)}</b><small>${esc(t.text)}</small></span>
       ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
         <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button></span>` : ''}</li>`; }).join('')}</ul>` : '';
@@ -3042,13 +3054,20 @@ const listsField = (keys, lists, draft, none) => fieldInner(keys.map(k => k === 
 const listsFieldBtn = (attr, f, label) => `<button type="button" class="fieldbtn" ${attr} aria-haspopup="dialog" aria-label="${esc(f.names.length ? `${label}: ${f.names.join(', ')}` : label)}">${f.html}</button>`;
 let newLists = [], newListDraft = null;
 const NEW_LISTS_NOTE = 'As cartas entram nas listas marcadas, além da coleção. Uma lista exclusiva fica sozinha; várias, só as compartilhadas.';
+const OUTSIDE_LISTS_NOTE = 'Fora da coleção, as cartas entram só nas listas marcadas: um deck vira a lista do que falta. Uma lista exclusiva fica sozinha; várias, só as compartilhadas.';
+function syncCollectionOption() {  // desligada, as cartas ficam só na pipeline e nas listas (o deck de outra pessoa)
+  const inside = $('#opt-collection').checked;
+  $('#collection-label').textContent = inside ? 'As cartas entram na sua coleção e nas listas escolhidas'
+    : 'As cartas ficam só na pipeline e nas listas escolhidas: escolha ou crie um deck para ver o que falta';
+}
+$('#opt-collection').addEventListener('change', syncCollectionOption);
 function renderNewLists() {
   const ls = (S.lists?.lists || []).filter(l => l.game === S.game);
   patch($('#new-lists'), newKind() === 'cadastro' ? listsFieldBtn('data-lists-open', listsField(newLists, ls, newListDraft, 'Nenhuma lista'), 'Adicionar as cartas a listas') : '');
 }
 $('#new-lists').addEventListener('click', async ev => {
   if (!ev.target.closest('[data-lists-open]')) return;
-  const done = await chooseLists({ title: 'Adicionar as cartas a listas', ok: 'Escolher', note: NEW_LISTS_NOTE, exclusive: true, canCreate: true,
+  const done = await chooseLists({ title: 'Adicionar as cartas a listas', ok: 'Escolher', note: $('#opt-collection').checked ? NEW_LISTS_NOTE : OUTSIDE_LISTS_NOTE, exclusive: true, canCreate: true,
     lists: (S.lists?.lists || []).filter(l => l.game === S.game), keys: newLists, draft: newListDraft });
   if (done) { newLists = done.keys; newListDraft = done.draft; }
   renderNewLists();
@@ -3057,6 +3076,8 @@ function prepareNew() {
   const sets = gameSets().filter(s => s.booster).reverse();
   $('#new-game').textContent = G().short;
   newSets = []; newSetsAuto = true; newMode = ''; newLists = []; newListDraft = null;
+  $('#opt-collection').checked = true;  // sempre ligada: desligar vale para um vídeo (o deck de outra pessoa), não fica lembrado
+  syncCollectionOption();
   renderNewSets();
   renderNewMode();
   renderNewLists();
@@ -3345,7 +3366,8 @@ $('#new-form').onsubmit = async ev => {
   const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
   if (hint) params.set(kind === 'cadastro' && newSetsAuto ? 'more_sets' : 'set_hint', hint);  // no cadastro automático, os sets entram a mais
   if (kind === 'cadastro' && newMode && !photoPicked()) params.set('video_mode', newMode);
-  if (kind === 'cadastro') {  // as listas em que as cartas entram, além da coleção
+  if (kind === 'cadastro') {  // as listas em que as cartas entram, além da coleção (ou só elas, com a coleção desligada)
+    if (!$('#opt-collection').checked) params.set('collection', 'false');
     const ids = newLists.filter(k => k !== 'new');
     if (ids.length) params.set('lists', ids.join(','));
     if (newListDraft && newLists.includes('new')) { params.set('new_list', newListDraft.name); params.set('new_list_kind', newListDraft.kind); }

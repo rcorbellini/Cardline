@@ -70,6 +70,13 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
         con.executemany("DELETE FROM collection WHERE id = ?", [(r["id"],) for r in rows if r["id"] not in kept])
 
 
+def unregister(con: sqlite3.Connection, run_id: int) -> int:
+    """Tira da coleção as cópias que a pipeline registrou (o cadastro passou a ficar fora da coleção). Sem a marca de
+    `collection_out`: ligar o registro de novo traz as cartas de volta. Devolve quantas saíram."""
+    with con:
+        return con.execute("DELETE FROM collection WHERE run_id = ?", (run_id,)).rowcount
+
+
 def backfill_crops(con: sqlite3.Connection, root: Path) -> int:
     """As cópias de antes do recorte (`collection.crop`) ganham o recorte do scan da pipeline delas. Roda na partida do servidor
     e só mexe no que ainda não tem; devolve quantas cópias preencheu."""

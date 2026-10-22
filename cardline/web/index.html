@@ -250,10 +250,12 @@
           <div class="newsets" id="new-sets"></div></div>
         <div class="wide listpick" data-kinds="cadastro" data-video><span data-infotext="Como o vídeo foi gravado. Automático: o cardline escolhe pelo que vê (cartas sempre no mesmo lugar com a câmera parada é pilha). Se ele errar o jeito, escolha o seu.">Como foi gravado</span>
           <div id="new-mode"></div></div>
-        <div class="wide listpick" data-kinds="cadastro"><span data-infotext="As cartas entram nas listas escolhidas, além da coleção. Uma lista exclusiva fica sozinha; várias, só as compartilhadas. Se você excluir a pipeline, as listas voltam como estavam.">Adicionar as cartas a listas</span>
+        <div class="wide listpick" data-kinds="cadastro"><span data-infotext="As cartas entram nas listas escolhidas, além da coleção (com o registro na coleção desligado, só nas listas). Uma lista exclusiva fica sozinha; várias, só as compartilhadas. Se você excluir a pipeline, as listas voltam como estavam.">Adicionar as cartas a listas</span>
           <div class="newsets" id="new-lists"></div></div>
       </div>
       <div class="options">
+        <label class="switchrow" data-kinds="cadastro"><span><b data-infotext="Desligado, as cartas ficam só na pipeline e nas listas escolhidas, sem entrar na sua coleção: o deck do vídeo de outra pessoa vira a lista do que falta. Dá para mudar depois, na pipeline.">Registrar na coleção</b><small id="collection-label">As cartas entram na sua coleção e nas listas escolhidas</small></span>
+          <input type="checkbox" role="switch" class="switch" id="opt-collection" checked></label>
         <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Vídeo com overlay de preços</b><small id="overlay-label">As etiquetas de cada carta, o total do booster e o resumo</small></span>
           <input type="checkbox" role="switch" class="switch" id="opt-overlay" checked></label>
         <div class="switchrow colorsopt" id="colors-box">

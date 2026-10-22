@@ -204,6 +204,13 @@ problema jurídico.
   - **O detalhe da carta põe a carta em qualquer lista sua** (pedido do dono), com uma chave por lista, também na
     coleção de outra pessoa.
   - **O filtro "Lista" da coleção usa as listas de quem olha**, também no perfil de outra pessoa (pedido do dono).
+  - **O cadastro pode ficar fora da coleção** (pedido do dono, 22/10/2026: "por um vídeo de outra pessoa, criar uma lista de deck
+    e não registrar na coleção, aí vira apenas uma want-list de deck"). A chave "Registrar na coleção" do cadastro, desligada,
+    deixa as cartas só na pipeline e nas listas escolhidas: o deck do vídeo vira a lista do que falta. Ela começa sempre ligada
+    e não fica lembrada para a próxima pipeline, como a liberação para os parceiros: esquecer desligada faria o próximo cadastro
+    seu sumir da coleção sem aviso. Muda depois na página da pipeline (o registro fica para reprocessar); desligar tira da
+    coleção as cópias da pipeline sem a marca de "removida", então ligar de novo traz as cartas de volta. Só no cadastro: as
+    listas também são só dele.
 
 - **Avisos** (pedido do dono, 13/10/2026), em `notify.py`. Avisam quando uma pipeline termina ou falha (o `Runner`
   avisa depois do processo, então vale para toda pipeline da fila) e cada mudança que a outra pessoa faz numa

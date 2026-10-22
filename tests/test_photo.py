@@ -203,3 +203,21 @@ def test_the_cadastro_signup_puts_the_cards_in_a_new_list_created_with_the_uploa
     assert deck.status_code == 400 and "exclusiva" in deck.json()["detail"]
     aber = client.post("/api/runs?filename=d.jpg&kind=abertura&new_list=X", content=jpeg(330, 200))
     assert aber.status_code == 400
+
+
+def test_the_cadastro_outside_the_collection_is_chosen_on_upload_and_changed_later(client, tmp_path):
+    """A ligação: a chave do envio chega às opções da pipeline, e a página muda depois (o registro fica para reprocessar)."""
+    out = client.post("/api/runs?filename=a.jpg&kind=cadastro&collection=false", content=jpeg(311, 200))
+    assert out.status_code == 201
+    rid = out.json()["id"]
+    assert client.get(f"/api/runs/{rid}").json()["options"]["collection"] is False
+    con = db.connect(Settings(root=tmp_path).db_path)
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (rid,))
+    assert client.patch(f"/api/runs/{rid}", json={"collection": True}).status_code == 200
+    assert "collection" not in client.get(f"/api/runs/{rid}").json()["options"]
+    assert client.patch(f"/api/runs/{rid}", json={"collection": False}).status_code == 200
+    assert client.get(f"/api/runs/{rid}").json()["options"]["collection"] is False
+    usual = client.post("/api/runs?filename=b.jpg&kind=cadastro", content=jpeg(312, 200)).json()["id"]
+    assert "collection" not in client.get(f"/api/runs/{usual}").json()["options"]  # o padrão: entra na coleção
+    assert client.post("/api/runs?filename=c.jpg&kind=lacrados&collection=false", content=jpeg(313, 200)).status_code == 400

@@ -468,6 +468,7 @@ class RunPatch(BaseModel):
     brand: bool | None = None  # o logo do cardline no canto do vídeo (só os planos pagos tiram)
     detect_foil: bool | None = None  # o passo que sugere quais cartas parecem foil
     lists: list[int] | None = None  # no cadastro: as listas em que as cartas entram (além da coleção)
+    collection: bool | None = None  # no cadastro: as cartas entram na coleção (desligado: só na pipeline e nas listas)
     sets: list[str] | None = None  # os sets em que o scan procura as cartas ([] = achar sozinho); identifica de novo
     more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
     video_mode: str | None = None  # no cadastro em vídeo: "pilha", "mesa" ou "fichario" ("" volta ao automático); identifica de novo
@@ -1644,7 +1645,7 @@ def create_app(settings: Settings) -> FastAPI:
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
         list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
-        lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao",
+        lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao", collection: bool = True,
     ):
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou selados.")
@@ -1746,7 +1747,7 @@ def create_app(settings: Settings) -> FastAPI:
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
                     more_sets=[c.strip() for c in more_sets.split(",") if c.strip()] if more_sets else None,
-                    video_mode=video_mode or None,
+                    video_mode=video_mode or None, collection=collection,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -2249,6 +2250,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_detect_foil(settings, run_id, body.detect_foil)
             if "lists" in sent and body.lists is not None:
                 pipeline.update_lists(settings, run_id, body.lists)
+            if "collection" in sent and body.collection is not None:
+                pipeline.update_collection(settings, run_id, body.collection)
             if "brand" in sent and body.brand is not None:
                 if not body.brand and not plans.brand_removable(con(), settings, viewer().user):
                     raise ValueError("No plano grátis o logo do cardline fica sempre no vídeo.")
