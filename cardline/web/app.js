@@ -1506,7 +1506,7 @@ function partsHtml(r, s) {
   const shown = (s.parts || []).filter(x => x.status !== 'skipped');
   if (!shown.length) return '';
   const key = `${r.id}:${s.name}`, open = partsOpen.get(key) ?? s.status === 'running';
-  const done = shown.filter(x => x.status === 'done').length;
+  const done = shown.filter(x => x.status === 'done').length, now = !open && shown.find(x => x.status === 'running');  // recolhida: a etapa de agora na linha
   const list = open ? `<ol class="parts">${shown.map(x => {
     const msg = x.status === 'running' ? x.message : x.status === 'done' && !x.started_at ? x.message : '';
     return `<li class="${x.status}"><span class="ico">${STEP_ICON[x.status] ?? ''}</span>
@@ -1515,7 +1515,7 @@ function partsHtml(r, s) {
       <span class="dur">${x.started_at ? dur(x.started_at, x.finished_at) : ''}</span></li>`;
   }).join('')}</ol>` : '';
   return `<div class="partsline"><button type="button" class="disclose" data-action="parts" data-step="${esc(s.name)}" aria-expanded="${open}"
-    aria-label="${open ? 'Recolher' : 'Expandir'} as etapas de ${esc(s.label)}">${CHEVRON}</button><span>${done} de ${shown.length} etapas</span></div>${list}`;
+    aria-label="${open ? 'Recolher' : 'Expandir'} as etapas de ${esc(s.label)}">${CHEVRON}</button><span>${done} de ${shown.length} etapas${now ? ` · ${esc(capFirst(now.label))}` : ''}</span></div>${list}`;
 }
 // "Rodar de novo daqui": os passos e, embaixo da identificação, os pontos guardados dela (recomeça sem ler o vídeo de novo)
 function fromOptions(r) {
