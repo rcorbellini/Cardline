@@ -263,11 +263,12 @@ def plan_workers(settings: Settings, set_codes: list[str], available: int | None
 
     Com `shared` (o scan com um índice só, no processo principal) a memória é de uma cópia só: o orçamento de descritores
     pode ser bem maior (mais pontos por carta acham mais cartas pequenas ou borradas, como numa gravação de tela) e todos
-    os processos de trabalho podem rodar, porque eles só fazem o SIFT."""
+    os processos de trabalho podem rodar, porque eles só fazem o SIFT. O orçamento do índice único é fixo
+    (`shared_index_budget`): tirado da memória livre, a mesma pipeline, com os mesmos sets, achou 60 cartas com o PC ocupado
+    e 59 com ele livre. Com pouca memória, o scan espera (`wait_for_memory`) em vez de encolher o índice."""
     budget = DESC_BUDGET
     if shared:
-        free_now = (_mem_available() if available is None else available) * 0.6
-        budget = max(DESC_BUDGET, min(settings.shared_index_budget, int(free_now // BYTES_PER_DESC)))
+        budget = settings.shared_index_budget
     entries = total = extra = 0
     counts_by_set = []
     for code in set_codes:
@@ -291,6 +292,42 @@ def plan_workers(settings: Settings, set_codes: list[str], available: int | None
     return per_card, max(1, min(settings.workers, int(free // per_worker)))
 
 
+
+
+MEMORY_WAIT_S = 600  # quanto o scan espera a memória livre chegar ao que o índice único precisa, antes de seguir assim mesmo
+MEMORY_POLL_S = 10
+
+
+def shared_index_bytes(settings: Settings, set_codes: list[str], per_card: int | None, full: frozenset | None = None) -> int:
+    """A memória do índice único do scan, com os pontos por carta do plano (as cartas de `full` ficam inteiras)."""
+    total = 0
+    for code in set_codes:
+        with np.load(index_path(settings, code)) as z:
+            counts, ids = z["counts"], (z["card_ids"] if full else None)
+        if per_card is None:
+            total += int(counts.sum())
+        else:
+            total += int(np.minimum(counts, per_card).sum())
+            if full:
+                total += int(sum(max(0, int(n) - per_card) for n, cid in zip(counts, ids) if str(cid) in full))
+    return int(total * BYTES_PER_DESC)
+
+
+def wait_for_memory(need: int, progress: Progress, sleep=None) -> bool:
+    """Espera a memória livre chegar a `need` bytes (mais 1 GB para o resto do scan), até `MEMORY_WAIT_S`. Devolve se chegou:
+    o índice não encolhe com o PC ocupado (o resultado mudaria), e passado o tempo o scan segue assim mesmo."""
+    import time
+
+    sleep = sleep or time.sleep
+    want = need + (1 << 30)
+    waited = 0
+    while _mem_available() < want:
+        if waited >= MEMORY_WAIT_S:
+            return False
+        progress(None, f"Esperando memória livre para o reconhecimento ({want / 2**30:.0f} GB; livre: {_mem_available() / 2**30:.0f} GB)")
+        sleep(MEMORY_POLL_S)
+        waited += MEMORY_POLL_S
+    return True
 
 
 GRID_DETECT_FPS = 4.0  # cadastro: frames por segundo na detecção dos sets...
@@ -858,6 +895,7 @@ def scan_video(
         # estado (por isso o scan antigo é repetível); este processo já gastou o gerador montando outros índices (a detecção dos
         # sets), e as árvores saíam diferentes: ~1/3 dos frames com pontos diferentes e cartas limítrofes trocadas. Restaurar o
         # estado inicial dá o mesmo resultado do jeito antigo (medido: 0 de 40 frames diferentes).
+        wait_for_memory(shared_index_bytes(settings, set_codes, per_card, full), progress)
         cv2.setRNGSeed(0)
         threads = cv2.getNumThreads()
         cv2.setNumThreads(1)  # a concorrência é das nossas threads de busca, não de dentro do OpenCV

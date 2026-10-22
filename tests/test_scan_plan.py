@@ -1,3 +1,4 @@
+import dataclasses
 import subprocess
 
 import cv2
@@ -168,9 +169,23 @@ def test_the_shared_index_gives_more_keypoints_per_card_and_every_process(tmp_pa
     per_card, workers = scan.plan_workers(settings, sets, available=25 * gb)
     assert per_card == scan.DESC_BUDGET // 2500 and workers < 8  # um índice por processo: poucos pontos e poucos processos
     assert scan.plan_workers(settings, sets, available=25 * gb, shared=True) == (None, 8)  # um índice só: tudo, e todos os processos
-    # com a memória curta, o orçamento do índice único encolhe, mas nunca abaixo do antigo, e os processos continuam todos
-    per_card, workers = scan.plan_workers(settings, sets, available=2 * gb, shared=True)
-    assert workers == 8 and per_card == scan.DESC_BUDGET // 2500
+    # com a memória curta, o orçamento do índice único é o mesmo (a mesma lista de cartas com o PC livre ou ocupado)
+    assert scan.plan_workers(settings, sets, available=2 * gb, shared=True) == (None, 8)
+    small = dataclasses.replace(settings, shared_index_budget=1_000_000)
+    assert scan.plan_workers(small, sets, available=2 * gb, shared=True) == scan.plan_workers(small, sets, available=64 * gb, shared=True)
+    assert scan.plan_workers(small, sets, shared=True)[0] == 1_000_000 // 2500
+
+
+def test_the_scan_waits_for_free_memory_instead_of_shrinking_the_index(monkeypatch):
+    free = iter([2, 2, 12, 12])
+    monkeypatch.setattr(scan, "_mem_available", lambda: next(free) << 30)
+    said, slept = [], []
+    assert scan.wait_for_memory(10 << 30, lambda f, m: said.append(m), slept.append) is True
+    assert len(slept) == 1 and "Esperando memória livre" in said[0]
+    monkeypatch.setattr(scan, "_mem_available", lambda: 2 << 30)
+    monkeypatch.setattr(scan, "MEMORY_WAIT_S", 30)
+    slept.clear()
+    assert scan.wait_for_memory(10 << 30, lambda f, m: None, slept.append) is False and len(slept) == 3  # passado o tempo, segue
 
 
 def test_a_weak_card_is_swapped_for_the_one_that_clearly_wins_in_the_full_set_index(tmp_path, monkeypatch):
