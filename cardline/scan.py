@@ -679,6 +679,42 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path) -> tuple[list
     return cards, unsure
 
 
+HD_MAX_WIDTH = 1000  # o recorte em alta resolução: até essa largura (a carta num vídeo 4K tem uns 1000 px)
+HD_MIN_GAIN = 1.2  # só refaz quando a carta no vídeo é pelo menos tantas vezes mais larga que o recorte da análise
+
+
+def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progress) -> int:
+    """O recorte de cada carta refeito no quadro do vídeo na resolução original, no tamanho que a carta tem nele (até
+    `HD_MAX_WIDTH`): a análise lê o vídeo reduzido (o 4K a 1620 px) e corta no tamanho da imagem oficial (488 px de largura em
+    Magic), e o exemplar ficava com uma foto pior que o vídeo. Vem depois da reconferência (que compara o recorte com o
+    índice, no tamanho de sempre) e antes do rodapé (que lê melhor com mais pixels). Devolve quantos refez."""
+    native = min(info.width, info.height)
+    todo = [c for c in cards if c.get("best_quad") is not None and c.get("best_t") is not None and c.get("crop")]
+    done = 0
+    for k, c in enumerate(sorted(todo, key=lambda c: c["best_t"])):
+        progress(None, f"Recortando as cartas na resolução do vídeo ({k + 1}/{len(todo)})")
+        path = run_dir / c["crop"]
+        old = cv2.imread(str(path))
+        if old is None:
+            continue
+        try:
+            frame = read_frame_at(info, c["best_t"], native)
+        except StopIteration:
+            continue
+        h, w = frame.shape[:2]
+        q = np.float32(c["best_quad"]) * np.float32([w, h])
+        width = (np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3])) / 2
+        out_w = int(min(HD_MAX_WIDTH, width))
+        if out_w < HD_MIN_GAIN * old.shape[1]:
+            continue
+        out_h = round(out_w * old.shape[0] / old.shape[1])
+        rect = np.float32([[0, 0], [out_w, 0], [out_w, out_h], [0, out_h]])
+        crop = cv2.warpPerspective(frame, cv2.getPerspectiveTransform(q, rect), (out_w, out_h), flags=cv2.INTER_AREA)
+        cv2.imwrite(str(path), cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
+        done += 1
+    return done
+
+
 def _rank_in_set(settings: Settings, set_code: str, crops: list[np.ndarray]) -> list[list[tuple[str, str, int]]]:
     """Para cada recorte (uma carta já endireitada, em cinza), as cartas do set que mais casam com ele no índice
     COMPLETO do set (todos os pontos de cada carta): [(card_id, idioma, pontos)], a mais visível primeiro."""
@@ -1013,6 +1049,8 @@ def scan_video(
         cards = sorted(cards + hole_cards, key=lambda c: c["t"])
         for n, c in enumerate(cards):
             c["slot"] = n + 1
+    if still is None and settings.hd_crops:  # a foto do exemplar e o rodapé com a resolução do vídeo
+        _hd_crops(info, cards, run_dir, progress)
     if game == "magic" and settings.footer_ocr:  # o rodapé: a impressão exata (set e número) e a foil (a estrela)
         footer.apply(con, cards, run_dir, progress, extra=extra_crops, settings=settings)
     if kind == "abertura":
