@@ -64,6 +64,12 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
 - **Editar por trecho de texto falha com pequenas diferenças:** nos arquivos grandes, aplicar por linha.
 - **Regra medida em poucos trechos de um vídeo passa no limite:** a regra do rastro acertou os 8 trechos reais da #88 e mesmo assim deixava passar a carta ajeitada, que volta aos poucos (um teste sintético mostrou; entrou o salto mínimo). Escreva os casos de controle como teste antes de confiar na medição.
 - **Replay com outro número de processos não é o mesmo experimento:** a reconferência dependia da ordem dos sets em cada processo. Antes de atribuir uma diferença à mudança, repita a busca com a ordem trocada.
+- **Gabarito lido a olho também erra:** a Thought Scour da #91 estava anotada como DKA e é IMA (moldura de 2015, "076/249 C
+  IMA • EN"). Três sinais diferentes (bordas do rodapé, recorte inteiro, símbolo) "erravam" essa carta com folga grande, e o
+  recorte inteiro chegou a ser descartado por isso. Quando um sinal novo erra com folga grande, olhe a carta inteira antes.
+- **A lista que muda com a memória livre:** o mesmo vídeo, com os mesmos sets, deu 60 ou 59 cartas conforme o PC estava
+  ocupado (o orçamento de pontos por carta sai da memória livre). Antes de comparar duas versões, fixe a memória do replay
+  (`replay_pilha.py --memoria`) ou compare pelo mesmo orçamento.
 - **Mudar uma medida (em larguras) muda o comportamento dos limiares vizinhos:** o detector da pilha estava no limite e ninguém
   tinha reparado. Depois de trocar uma coordenada, rode o replay de TODOS os vídeos (pilha, mesa e fichário), não só o que motivou.
 
