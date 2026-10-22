@@ -15,6 +15,7 @@ from __future__ import annotations
 import collections
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -68,15 +69,24 @@ def run_case(rid: int, out: Path) -> None:
     video = settings.root / "prod-runs" / Path(run["video"]).relative_to("runs")
     t0 = time.time()
     last = [0.0]
+    stages: list[list] = []  # [etapa, início em s]: onde o tempo vai
 
     def progress(fraction, message):
+        stage = re.sub(r"\s*\([^)]*\)\s*$", "", message).strip()
+        if not stages or stages[-1][0] != stage:
+            stages.append([stage, round(time.time() - t0, 1)])
         if time.time() - last[0] >= 30:
             last[0] = time.time()
             print(f"  [#{rid} {time.time() - t0:5.0f}s] {message}", flush=True)
 
     scan.scan_video(settings, video, out, hint, progress, run["kind"], run["game"], extra_sets=options.get("more_sets"),
                     skip_sets=options.get("skip_sets"), detected=detected, mode=options.get("video_mode"))
-    (out / "tempo.json").write_text(json.dumps({"seconds": round(time.time() - t0, 1)}))
+    total = round(time.time() - t0, 1)
+    spans: dict[str, float] = {}
+    for k, (stage, start) in enumerate(stages):  # a mesma etapa pode voltar (a reconferência e os buracos se alternam)
+        end = stages[k + 1][1] if k + 1 < len(stages) else total
+        spans[stage] = round(spans.get(stage, 0) + end - start, 1)
+    (out / "tempo.json").write_text(json.dumps({"seconds": total, "stages": spans}, ensure_ascii=False))
 
 
 def score(gt: dict, result: dict, name_of=None) -> dict:

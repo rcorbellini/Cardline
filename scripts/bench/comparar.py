@@ -44,6 +44,13 @@ def main() -> None:
             if new_missing: print(f"     PERDEU: {sorted(new_missing)}")
             ex_a, ex_b = x["score"]["extra"], y["score"]["extra"]
             if ex_a != ex_b: print(f"     sobrando: {ex_a} -> {ex_b}")
+        ta, tb = a / str(rid) / "tempo.json", b / str(rid) / "tempo.json"
+        if ta.exists() and tb.exists():
+            sa = json.loads(ta.read_text()).get("stages", {})
+            sb = json.loads(tb.read_text()).get("stages", {})
+            top = sorted(set(sa) | set(sb), key=lambda k: -max(sa.get(k, 0), sb.get(k, 0)))[:5]
+            if top:
+                print("     etapas: " + "; ".join(f"{k} {sa.get(k, 0) / 60:.1f}->{sb.get(k, 0) / 60:.1f}min" for k in top))
         pa, pb = a / str(rid) / "scan.json", b / str(rid) / "scan.json"
         if pa.exists() and pb.exists():
             ca, cb = cards(pa), cards(pb)
