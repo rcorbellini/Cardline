@@ -1242,6 +1242,12 @@ def _title_trace(s: Scan) -> None:
             c["slot"] = n + 1
 
 
+def _basic_type(s: Scan) -> None:
+    """Magic: o terreno básico fraco cuja linha de tipo diz outro tipo (`titlename.basic_type`): a Forest de arte inteira que
+    saía como Mountain. Antes do rodapé, que acerta a impressão da carta trocada."""
+    titlename.basic_type(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+
+
 def _footer_stage(s: Scan) -> None:
     """Magic: o rodapé (a impressão exata, a foil pela estrela), as cópias e a imagem quando ele não lê (`footer.py`)."""
     footer.apply(s.con, s.cards, s.run_dir, s.progress, extra=s.extra_crops, settings=s.settings)
@@ -1358,6 +1364,7 @@ RECIPE: tuple[Step, ...] = (
     Step("o nome pelo título", _title_check, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o título ao longo da carta", _title_trace, when=lambda s: s.settings.footer_ocr and _is_pile(s), games=frozenset({"magic"}),
          ready=lambda s: s.piled),
+    Step("o tipo do terreno básico", _basic_type, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o idioma pelas palavras fixas", _pokemon_lang, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),

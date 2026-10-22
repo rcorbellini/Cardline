@@ -18,6 +18,7 @@ of Mount Gulg da Ancient Copper Dragon) não está no catálogo e não acha outr
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -211,6 +212,59 @@ def split(con, cards: list[dict], info, run_dir: Path, progress, sets: list[str]
     cards += added
     cards.sort(key=lambda c: c["t"])
     return len(added)
+
+
+BASIC_WEAK = 60  # o terreno básico firmado com menos pontos que isso tem a linha de tipo conferida
+TYPE_BAND = (0.50, 0.97, 0.04, 0.96)  # a metade de baixo do recorte: a linha de tipo do básico comum e a do de arte inteira
+BASIC_TYPES = {"plains": "Plains", "island": "Island", "swamp": "Swamp", "mountain": "Mountain", "forest": "Forest",
+               "planicie": "Plains", "ilha": "Island", "pantano": "Swamp", "montanha": "Mountain", "floresta": "Forest"}
+TYPE_LINE = re.compile(r"(?:basic(snow)?land|terrenobasico(daneve)?)(" + "|".join(BASIC_TYPES) + ")")
+
+
+def basic_of(name: str) -> tuple[str, bool] | None:
+    """O tipo do terreno básico pelo nome da carta ("Snow-Covered Forest" → ("Forest", True)), ou None."""
+    snow = name.startswith("Snow-Covered ")
+    kind = name.removeprefix("Snow-Covered ")
+    return (kind, snow) if kind in BASIC_TYPES.values() else None
+
+
+def type_line(text: str) -> tuple[str, bool] | None:
+    """O tipo do terreno básico na linha de tipo lida ("Basic Land — Forest", "Terreno Básico da Neve — Floresta"), ou None."""
+    m = TYPE_LINE.search(ocr.norm_name(text))
+    return (BASIC_TYPES[m.group(3)], bool(m.group(1) or m.group(2))) if m else None
+
+
+def basic_type(con, cards: list[dict], run_dir: Path, progress, sets: list[str], indexed: Callable[[str], bool]) -> int:
+    """O terreno básico fraco cuja linha de tipo diz outro tipo passa a ser o básico dela. Na #105, uma Forest de arte inteira (a
+    promo da Judge Academy, de um set fora do catálogo) saía como a Mountain de arte inteira do Year of the Dragon, com 19 pontos:
+    o estilo é parecido, ela não tem título no alto (o nome só está na linha de tipo, "Basic Land — Forest") e o rodapé só escolhe
+    entre as impressões do mesmo nome. A impressão nova é uma dos sets do scan, senão de set com índice: o rodapé, que vem depois,
+    acerta pelo set e pelo número. Só o básico com menos de `BASIC_WEAK` pontos: o firme não muda. Devolve quantas trocou."""
+    todo = [c for c in cards if basic_of(c["name"]) and (c.get("inliers") or 0) < BASIC_WEAK and c.get("crop")]
+    changed = 0
+    for k, c in enumerate(todo):
+        progress(k / len(todo), f"Conferindo o tipo dos terrenos básicos ({k + 1}/{len(todo)})")
+        crop = cv2.imread(str(run_dir / c["crop"]))
+        if crop is None:
+            continue
+        try:
+            text = ocr.read_band(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), TYPE_BAND)
+        except ocr.Unavailable:
+            break
+        read = type_line(text)
+        if read is None or read == basic_of(c["name"]):
+            continue
+        name = f"Snow-Covered {read[0]}" if read[1] else read[0]
+        if not con.execute("SELECT 1 FROM cards WHERE game = 'magic' AND name = ? LIMIT 1", (name,)).fetchone():
+            continue
+        row = _printing(con, name, sets, indexed)
+        old = c["card_id"]
+        c.update(card_id=row["id"], set=row["set_code"], number=row["number"], name=row["name"], name_pt=row["name_pt"],
+                 version=row["version"], rarity=row["rarity"], ink=row["ink"], renamed={"from": old, "type_line": text[:80]})
+        c["alternatives"] = [{"card_id": old, "inliers": c.get("inliers")}] + [
+            a for a in c.get("alternatives", []) if a["card_id"] not in (old, row["id"])][:2]
+        changed += 1
+    return changed
 
 
 def _printing(con, name: str, sets: list[str], indexed: Callable[[str], bool]):
