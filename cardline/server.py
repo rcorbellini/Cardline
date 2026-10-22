@@ -1080,7 +1080,7 @@ def create_app(settings: Settings) -> FastAPI:
             entry["qty"] += 1
             entry["copies"].append({"id": r["id"], "run": r["run_id"], "pack": r["pack"], "slot": r["slot"],
                                     "crop": f"/runs/{r['run_id']}/{r['crop']}" if r["crop"] and r["run_id"] else None,  # a foto da cópia
-                                    "t": r["video_time"], "uid": r["scan_uid"],  # a carta no scan da pipeline (o link para o vídeo)
+                                    "t": r["video_time"], "t_end": r["video_end"], "uid": r["scan_uid"],  # a carta no scan da pipeline (o link para o vídeo)
                                     "paid": r["price_usd"], "added": r["added_at"],
                                     "condition": r["condition"], "condition_by": r["condition_by"],
                                     "media": shots.get(r["id"], []),  # as fotos e os clipes do exemplar

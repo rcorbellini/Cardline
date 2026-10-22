@@ -49,22 +49,22 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
                 same = next((r for r in rows if r["id"] not in kept and r["card_id"] == c["card_id"]
                              and r["video_time"] == c["t"]), None)
                 row = same or (row if row is not None and row["id"] not in kept else None)
-            place = (c["pack"], c["slot"], c["t"], uid)
+            place = (c["pack"], c["slot"], c["t"], c.get("t_end"), uid)
             if row is None:
                 con.execute(
-                    "INSERT INTO collection(card_id, foil, lang, price_usd, added_at, pack, slot, video_time, scan_uid,"
-                    " run_id, user_id, crop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO collection(card_id, foil, lang, price_usd, added_at, pack, slot, video_time, video_end, scan_uid,"
+                    " run_id, user_id, crop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
                      run_id, user_id, c.get("crop")))
                 continue
             kept.add(row["id"])
             if row["edited_at"] and row["card_id"] == c["card_id"]:
-                con.execute("UPDATE collection SET pack = ?, slot = ?, video_time = ?, scan_uid = ?, crop = ? WHERE id = ?",
+                con.execute("UPDATE collection SET pack = ?, slot = ?, video_time = ?, video_end = ?, scan_uid = ?, crop = ? WHERE id = ?",
                             (*place, c.get("crop"), row["id"]))
             else:
                 con.execute(
                     "UPDATE collection SET card_id = ?, foil = ?, lang = ?, price_usd = ?, added_at = ?, edited_at = NULL,"
-                    " pack = ?, slot = ?, video_time = ?, scan_uid = ?, crop = ? WHERE id = ?",
+                    " pack = ?, slot = ?, video_time = ?, video_end = ?, scan_uid = ?, crop = ? WHERE id = ?",
                     (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
                      c.get("crop"), row["id"]))
         con.executemany("DELETE FROM collection WHERE id = ?", [(r["id"],) for r in rows if r["id"] not in kept])

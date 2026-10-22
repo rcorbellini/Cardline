@@ -974,7 +974,10 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
   const where = x.run ? `${toRun(`${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}`)} · ${dt(run?.recorded_at || run?.created_at)}`
     : run ? `${run.kind === 'cadastro' ? 'Cadastro' : run.kind === 'lacrados' ? 'Selados' : 'Abertura'} · ${dt(run.recorded_at)}`
     : x.received ? `Recebido ${x.received === true ? 'numa troca' : `na ${tradeLink(x.received)}`} em ${dt(x.added)}` : `Posto à mão em ${dt(x.added)}`;
-  const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${inVideo ? ` · ${toRun(`▶ ${nf.format(x.t)} s`)}` : ''}` : '';
+  // o trecho em que a carta aparece no vídeo: do primeiro ao último quadro em que foi vista
+  const sec = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const span = x.t_end != null && x.t_end - x.t >= 0.05 ? `${sec(x.t)}–${sec(x.t_end)}` : nf.format(x.t);
+  const place = x.run ? `${x.pack ? `booster ${x.pack}, ` : ''}carta ${x.slot}${inVideo ? ` · ${toRun(`▶ ${span} s`)}` : ''}` : '';
   const d = x.paid != null && o.price != null ? o.price - x.paid : 0;
   const trade = tradeView ? tradeSide(tradeView.t, tradeView.i)
     : own

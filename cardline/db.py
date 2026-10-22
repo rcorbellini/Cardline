@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 39
+SCHEMA_VERSION = 40
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS collection (
     pack       INTEGER,
     slot       INTEGER,
     video_time REAL,
+    video_end REAL,      -- o fim do trecho em que a carta aparece no vídeo (o último quadro em que foi vista)
     price_usd  REAL,                          -- preço no momento da abertura
     added_at   TEXT NOT NULL,
     user_id    INTEGER,                       -- dono (o da pipeline; à mão, quem adicionou)
@@ -485,6 +486,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    40: lambda con: _add_column(con, "collection", "video_end", "REAL"),  # o fim do trecho da carta no vídeo (o exemplar mostra início e fim)
     39: lambda con: _add_column(con, "sets", "printed_size", "INTEGER"),  # o "235/261" do rodapé (o próximo sync de Magic preenche)
     38: lambda con: _add_column(con, "trade_items", "received_copy", "INTEGER REFERENCES collection(id) ON DELETE SET NULL"),
     37: lambda con: con.execute("INSERT OR IGNORE INTO copy_lists(collection_id, list_id, pin)"

@@ -213,11 +213,11 @@ def test_each_copy_keeps_the_crop_of_its_scan_card_and_the_old_ones_get_it_at_st
     folder = run_folder(settings, run_id)
     (folder / "crops").mkdir(exist_ok=True)
     (folder / "crops" / "01.jpg").write_bytes(b"jpg")
-    card = {"uid": "01", "card_id": "a", "foil": False, "t": 1.0, "pack": None, "slot": 1, "price_usd": 1.0, "crop": "crops/01.jpg"}
+    card = {"uid": "01", "card_id": "a", "foil": False, "t": 1.0, "t_end": 2.5, "pack": None, "slot": 1, "price_usd": 1.0, "crop": "crops/01.jpg"}
     scan = {"kind": "cadastro", "duration": 3.0, "sets": ["1"], "scanned_at": "2026-10-19T12:00:00-03:00", "cards": [card]}
     save_scan(folder, scan)
     collection.register(con, run_id, scan)
-    assert con.execute("SELECT crop FROM collection").fetchone()[0] == "crops/01.jpg"
+    assert tuple(con.execute("SELECT crop, video_time, video_end FROM collection").fetchone()) == ("crops/01.jpg", 1.0, 2.5)
     # as de antes: sem o recorte guardado, o servidor o acha no scan ao iniciar
     with con:
         con.execute("UPDATE collection SET crop = NULL")
@@ -229,6 +229,7 @@ def test_each_copy_keeps_the_crop_of_its_scan_card_and_the_old_ones_get_it_at_st
     with TestClient(create_app(settings)) as client:
         copy = client.get("/api/collection").json()["owned"][0]["copies"][0]
         assert copy["crop"] == f"/runs/{run_id}/crops/01.jpg"
+        assert (copy["t"], copy["t_end"]) == (1.0, 2.5)  # o trecho da carta no vídeo: o exemplar mostra início e fim
         assert client.get(copy["crop"]).content == b"jpg"
 
 
@@ -278,3 +279,19 @@ def test_old_database_gets_the_condition_of_each_copy(tmp_path):
     assert {"condition", "condition_by"} <= {r[1] for r in con.execute("PRAGMA table_info(collection)")}
     assert "condition" in {r[1] for r in con.execute("PRAGMA table_info(trade_items)")}
     assert con.execute("SELECT condition FROM collection").fetchone()[0] is None  # a de antes fica sem estado
+
+
+def test_the_end_of_the_card_in_the_video_is_kept_in_an_old_database(tmp_path):
+    """Migração 40: o banco de antes ganha o fim do trecho de cada cópia no vídeo (vazio nas cópias de antes)."""
+    path = tmp_path / "old.db"
+    con = db.connect(path)
+    with con:
+        con.execute("INSERT INTO cards(id, set_code, number, sort_number, name, rarity) VALUES ('crd_1', '1', '1', 1, 'Mickey', 'Common')")
+        con.execute("INSERT INTO collection(card_id, added_at, video_time) VALUES ('crd_1', '2026-10-01', 4.2)")
+    con.execute("ALTER TABLE collection DROP COLUMN video_end")
+    con.execute("PRAGMA user_version = 39")
+    con.commit()
+    con.close()
+    con = db.connect(path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    assert tuple(con.execute("SELECT video_time, video_end FROM collection").fetchone()) == (4.2, None)
