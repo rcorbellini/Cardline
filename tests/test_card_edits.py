@@ -211,11 +211,12 @@ def test_sanitize_keeps_the_first_appearance_of_each_card(settings, tmp_path):
 def test_api_sanitize_marks_the_pipeline_pending(settings, run):
     folder = run_folder(settings, run)
     scan = load_scan(folder)
-    scan["cards"].append({**card(1, 9.0), "uid": "01b"})
+    scan["cards"].append({**card(1, 9.0), "uid": "01b", "maybe_same_as": "01"})  # a pilha viu a carta sair e voltar ao lugar
     save_scan(folder, scan)
     with TestClient(create_app(settings)) as client:
         detail = client.get(f"/api/runs/{run}").json()
         assert detail["repeated"] == 1 and [c["repeat_of"] for c in detail["cards"]] == [None, None, 1]
+        assert [c["maybe_same"] for c in detail["cards"]] == [None, None, 1]
         assert client.post(f"/api/runs/{run}/sanitize").json() == {"removed": 1}
         detail = client.get(f"/api/runs/{run}").json()
         assert detail["repeated"] == 0 and detail["status"] == "stale" and [c["uid"] for c in detail["removed"]] == ["01b"]

@@ -1660,7 +1660,8 @@ function renderRun() {
       <div class="info"><div><b>${esc(cardName(c, x.lang))}</b>${x.lang === 'pt' ? ` ${LANG_PT}` : ''}</div><div class="ver">${esc(c.version || ' ')}</div>
         <div class="line"><span class="rar" style="--c:${rr.color}"><i></i>${esc(rr.label)}</span>${x.foil ? `<span class="foilpill">${foilTag(r.game)}</span>` : ''}
           <span class="price num" style="color:var(--text)">${money(x.price_now ?? x.price_open)}</span>${x.manual ? '<span>· corrigida</span>' : ''}${check}
-          ${x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
+          ${x.maybe_same ? `<span class="warn" title="Ela saiu de vista e voltou ao mesmo lugar logo depois de outra carta: pode ser a mesma da #${x.maybe_same}. Se for, remova esta.">↺ pode ser a #${x.maybe_same}</span>`
+            : x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
           ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
         ${removedMark ? '<div class="line"><span title="Você tirou a marcação de lista desta carta">· sem marca de lista</span></div>' : ''}
         <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null

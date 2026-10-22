@@ -191,10 +191,56 @@ def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic
     events = [event(n) for n in range(10)]
     monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
     monkeypatch.setattr(pile, "segment", lambda *a, **k: ["pilha"])
+    monkeypatch.setattr(pile, "merge_phantoms", lambda runs, *a, **k: runs)
     settings = SimpleNamespace(pile_more_sets=False, pile_trace=False, workers=1)
     args = (settings, None, None, moving, events, [], SimpleNamespace(groups=[0] * 10), {}, [], "magic", 10.0, lambda *a: None)
     assert scan._pile_events(*args)[0] is events
     assert scan._pile_events(*args, force=True)[0] == ["pilha"]
+
+
+def shifted(dx: float, dy: float = 0.0) -> list:
+    return [[x + dx, y + dy] for x, y in PLACE]
+
+
+def test_a_card_in_transit_over_the_pile_is_not_another_copy():
+    """A #88: a Reprieve saiu da pilha, passou de volta por cima na mão (andando) e partia em duas a Legion de baixo."""
+    seq = ([("reprieve", 80)] * 6 + [("legion", 30)] * 3 + [None] * 4 + [("legion", 60)] * 6)
+    recs = records(seq)
+    for k, dx in zip(range(9, 13), (-0.22, -0.26, -0.3, -0.34)):  # a Reprieve passando de lado, longe do lugar, e andando
+        recs[k]["grid"] = [match("reprieve", 30, shifted(dx, 0.03))]
+    events = pile.segment(recs, 10, lambda card: card, PLACE, 12)
+    assert [e["card"] for e in events] == ["reprieve", "legion", "reprieve", "legion"]  # antes
+    assert [e["card"] for e in pile.merge_phantoms(events, recs, PLACE, lambda card: card, 10)] == ["reprieve", "legion"]
+
+
+def test_the_card_covered_by_another_and_seen_again_is_the_same_copy():
+    """A #88: a Sundering Eruption chegou de lado por cima da Seize the Day, que ainda aparecia (fraca) no lugar, e saiu."""
+    seq = [("seize", 50)] * 5 + [None] * 2 + [("sundering", 40)] * 8 + [None] * 2 + [("seize", 50)] * 6
+    recs = records(seq)
+    for k in range(7, 10):  # a Sundering chegando, e a Seize ainda vista embaixo
+        recs[k]["grid"].append(match("seize", 7))
+    key = lambda card: card  # noqa: E731
+    events = pile.merge_phantoms(pile.segment(recs, 10, key, PLACE, 12), recs, PLACE, key, 10)
+    assert [e["card"] for e in events] == ["seize", "sundering"]
+    # sem a de baixo aparecendo, não dá para saber: as duas ficam, a segunda marcada
+    recs = records(seq)
+    events = pile.merge_phantoms(pile.segment(recs, 10, key, PLACE, 12), recs, PLACE, key, 10)
+    assert [e["card"] for e in events] == ["seize", "sundering", "seize"] and events[2]["maybe_same"] is events[0]
+
+
+def test_a_real_copy_after_another_card_is_kept_and_not_flagged_when_the_first_left_in_sight():
+    """A #105: a Mountain saiu andando para a direita; a seguinte revelou outra carta, e mais tarde outra Mountain."""
+    seq = [("mountain", 90)] * 5 + [("mountain", 40)] * 2 + [None] * 2 + [("path", 70)] * 6 + [None] * 2 + [("mountain", 90)] * 6
+    recs = records(seq)
+    recs[5]["grid"] = [match("mountain", 40, shifted(0.08))]
+    recs[6]["grid"] = [match("mountain", 30, shifted(0.18))]  # saindo, à vista
+    key = lambda card: card  # noqa: E731
+    events = pile.merge_phantoms(pile.segment(recs, 10, key, PLACE, 12), recs, PLACE, key, 10)
+    assert [e["card"] for e in events] == ["mountain", "path", "mountain"] and "maybe_same" not in events[2]
+    # e duas iguais seguidas, separadas pelo rastro, continuam duas
+    seq = [("mountain", 60)] * 6 + [("mountain", 8)] + [("mountain", 60)] * 6
+    events = pile.segment(records(seq), 10, key, PLACE, 12, cuts={6})
+    assert len(pile.merge_phantoms(events, records(seq), PLACE, key, 10, cuts={6})) == 2
 
 
 def test_a_firm_card_seen_in_two_frames_in_a_row_counts():
@@ -428,7 +474,9 @@ def test_what_the_holes_reveal_reaches_the_scan_as_a_card_and_as_an_unidentified
                     "-pix_fmt", "yuv420p", str(video)], check=True)
     jpg = cv2.imencode(".jpg", art)[1]
     found = [{"card_id": "mtg-bbb-7", "by": "título", "points": 10, "start": 12, "end": 15, "best": 13, "crop": jpg, "quad": PLACE},
-             {"suggestions": [{"card_id": "mtg-aaa-1", "by": "imagem"}], "start": 20, "end": 24, "best": 22, "crop": jpg, "quad": PLACE}]
+             {"suggestions": [{"card_id": "mtg-aaa-1", "by": "imagem"}], "start": 20, "end": 24, "best": 22, "crop": jpg, "quad": PLACE},
+             # o buraco que leu a própria carta que está ali (a reconferência a acertou depois): não é outra cópia
+             {"card_id": "mtg-aaa-1", "by": "título", "points": 10, "start": 5, "end": 8, "best": 6, "crop": jpg, "quad": PLACE}]
     monkeypatch.setattr(pile, "recover", lambda *a, **k: 0)
     monkeypatch.setattr(pile, "inspect_holes", lambda *a, **k: list(found))
     from cardline import footer
@@ -440,7 +488,12 @@ def test_what_the_holes_reveal_reaches_the_scan_as_a_card_and_as_an_unidentified
     # o rodapé recebe os outros quadros de cada carta, para quando o melhor não disser nada
     assert given["extra"]["01"] and all(isinstance(j, np.ndarray) for j in given["extra"]["01"])
     hole = next(c for c in res["cards"] if c["uid"] == "h1")
-    assert (hole["card_id"], hole["found_by"], hole["t"]) == ("mtg-bbb-7", "título", 1.2)
+    assert (hole["card_id"], hole["found_by"], hole["t"], hole["t_end"]) == ("mtg-bbb-7", "título", 1.2, 1.5)
+    assert [c["name"] for c in res["cards"]].count("Uma") == 1  # o buraco que repetia a carta parada saiu
+    # o tempo em tela de verdade (o último quadro em que a carta foi vista, não o começo da seguinte) e onde ela estava
+    card = next(c for c in res["cards"] if c["uid"] == "01")
+    assert card["t"] == 0.0 and 2.5 <= card["t_end"] <= 2.9 and card["t"] <= card["best_t"] <= card["t_end"]
+    assert len(card["best_quad"]) == 4
     assert [c["slot"] for c in res["cards"]] == list(range(1, len(res["cards"]) + 1))  # a ordem do vídeo
     assert [(u["uid"], u["reason"], u["candidates"]) for u in res["unsure"]] == [("u1", "unknown", [{"card_id": "mtg-aaa-1", "by": "imagem"}])]
     assert (tmp_path / "r1" / hole["crop"]).exists() and (tmp_path / "r1" / res["unsure"][0]["crop"]).exists()

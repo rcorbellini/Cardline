@@ -666,6 +666,7 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path) -> tuple[list
             cards.append({"uid": uid, "slot": 0, "pack": None, "card_id": row["id"], "lang": None, "set": row["set_code"],
                           "number": row["number"], "name": row["name"], "name_pt": row["name_pt"], "version": row["version"],
                           "rarity": row["rarity"], "ink": row["ink"], "foil": False, "foil_reason": None, "t": t,
+                          "t_end": max(t, round(h["end"] / fps, 2)),
                           "inliers": h.get("points"), "frames": h["end"] - h["start"] + 1, "quad": h["quad"],
                           "crop": f"crops/{uid}.jpg", "alternatives": [], "found_by": h["by"]})
         elif h.get("suggestions"):
@@ -786,6 +787,7 @@ def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], 
         cuts = pile.trace_cuts(settings, info, pile.trace_windows(records, quad, art, fps), quad, card_of, fps, GRID_SHORT_SIDE,
                                GRID_FEATURES, progress)
     piled = pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name, cuts)
+    piled = pile.merge_phantoms(piled, records, quad, art, fps, cuts)  # a carta que foi e voltou não conta duas vezes
     if holes_out is not None and settings.pile_holes:  # o que passou entre duas cartas sem firmar: o título e a reconferência
         holes_out += pile.inspect_holes(settings, info, con, game, records, piled, quad, card_of, set_codes, fps, GRID_SHORT_SIDE,
                                         GRID_FEATURES, progress)
@@ -943,6 +945,7 @@ def scan_video(
     used = None if not grid or still is not None else recording_mode(mode, piled, tracking)
     cards = []
     extra_crops: dict[str, list] = {}  # uid → recortes de outros quadros da carta (o rodapé lê quando o melhor não diz nada)
+    uid_of: dict[int, str] = {}  # id do evento → uid da carta (para `maybe_same_as`)
     for n, ev in enumerate(events):
         frames = ev["frames"]
         best = _best_frame(frames)
@@ -982,6 +985,11 @@ def scan_video(
             "foil": False,
             "foil_reason": None,
             "t": round(ev["start"] / fps, 2),
+            # o fim é o último quadro em que a carta foi vista (antes era o começo da carta seguinte, errado na mesa e no álbum,
+            # com várias cartas à vista juntas); o quadro do recorte e o contorno nele dizem onde ela estava no vídeo
+            "t_end": max(round(ev["start"] / fps, 2), round(frames[-1]["i"] / fps, 2)),
+            "best_t": round(best["i"] / fps, 2),
+            "best_quad": np.round(best["matches"][0]["quad"], 4).tolist() if best["matches"][0].get("quad") is not None else None,
             "inliers": max(r["matches"][0]["inliers"] for r in frames),
             "frames": len(frames),
             "quad": np.median([r["matches"][0]["quad"] for r in frames], axis=0).round(4).tolist(),
@@ -991,8 +999,14 @@ def scan_video(
                 for c, n in sorted(alternatives.items(), key=lambda kv: -kv[1])[:3]
             ],
         })
+        uid_of[id(ev)] = cards[-1]["uid"]
+        if ev.get("maybe_same") is not None and id(ev["maybe_same"]) in uid_of:  # pode ser a mesma carta que voltou (`pile.merge_phantoms`)
+            cards[-1]["maybe_same_as"] = uid_of[id(ev["maybe_same"])]
     _recheck(settings, con, cards, run_dir, progress)
     hole_cards, hole_unsure = _hole_items(con, holes_found, fps, run_dir)
+    # o buraco que leu a carta vizinha: os buracos são olhados antes da reconferência, que pode acertar a vizinha para a mesma
+    # carta (na #88, a vizinha era "My Precious" até a reconferência, o buraco leu "Bofur" pelo título, e o Bofur saía duas vezes)
+    hole_cards = [h for h in hole_cards if not any(c["name"] == h["name"] and c["t"] <= h["t_end"] and h["t"] <= c["t_end"] for c in cards)]
     if hole_cards:  # as cartas que passaram entre duas outras sem firmar entram no lugar delas no vídeo
         cards = sorted(cards + hole_cards, key=lambda c: c["t"])
         for n, c in enumerate(cards):
@@ -1006,7 +1020,8 @@ def scan_video(
             if c["rarity"] in g.foil_only:
                 c["foil"], c["foil_reason"] = True, "raridade"
     for i, c in enumerate(cards):
-        c["t_end"] = cards[i + 1]["t"] if i + 1 < len(cards) else round(info.duration, 2)
+        if c.get("t_end") is None:  # a carta sem os quadros dela (não acontece hoje): até a seguinte, como antes
+            c["t_end"] = cards[i + 1]["t"] if i + 1 < len(cards) else round(info.duration, 2)
     card_of = lambda entry: ref.card_ids[key(entry)]  # noqa: E731
     if still is not None:
         unsure = _weak_photo_cards(records[0], card_of, run_dir)

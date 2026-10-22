@@ -58,6 +58,13 @@ SET_BUDGET = 3_000_000  # descritores por set no índice de conferência (~1,5 G
 MIN_PER_CARD = 200
 WORKER_BYTES = 3_500_000_000  # memória de cada processo da conferência (o índice completo de um set, no teto de `SET_BUDGET`)
 CROP = (420, 588)  # tamanho do lugar da pilha endireitado (largura, altura)
+AT_HOME = 0.2  # larguras de carta do lugar da pilha: a carta está na pilha (a de passagem fica de lado, a mais de meia carta)
+STILL = 0.05  # larguras de carta de um quadro para o seguinte: a carta está parada (a que passa na mão anda 0,1 a 0,3)
+TRANSIT_JOIN_S = 1.0  # a carta em trânsito é a cópia de mesma arte que está a até isso dela
+RETURN_S = 3.0  # a carta que volta ao lugar em até isso (com outra no meio) pode ser a mesma
+COVERED_MIN = 5  # pontos da carta ainda vista no lugar enquanto a outra chega por cima: ela foi coberta, não saiu
+COVERED_FRAMES = 4  # os primeiros quadros da carta que chega, em que a de baixo ainda aparece
+RETURN_PLACE = 0.15  # larguras de carta entre onde a carta estava e onde voltou, para a volta ambígua ser marcada
 BLUR_KEEP = 0.25  # o quadro conferido de novo precisa ter pelo menos esta fração da nitidez mediana das cartas firmes
 
 
@@ -177,6 +184,85 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     for run in merged:
         run["start"] = run["frames"][0]["i"]
         run["card"] = best(run)
+    return merged
+
+
+def merge_phantoms(runs: list[dict], records: list[dict], quad, key: Callable[[int], object], fps: float,
+                   cuts: set[int] | frozenset[int] = frozenset()) -> list[dict]:
+    """As repetidas fantasma da pilha: a carta que "foi e voltou" contava duas vezes. Só junta com prova física, para não perder a
+    cópia de verdade (duas Mountain iguais seguidas são do rastro, `trace_cuts`, e ficam):
+
+    * a carta em trânsito (nunca parada no lugar da pilha), com uma cópia de mesma arte a até `TRANSIT_JOIN_S`, é essa cópia: a
+      Reprieve da #88 saiu girando, voltou por cima na mão, e partia em duas a Legion Leadership que estava embaixo;
+    * a carta que outra cobriu ao chegar e que volta ao lugar: enquanto a de cima chegava, a de baixo ainda aparecia no lugar
+      (`COVERED_MIN` pontos), então ela não saiu (a Seize the Day da #88, com a Sundering Eruption passando por cima, de lado).
+
+    A volta sem essa prova (outra carta mostrada por cima e tirada, e a de antes de novo no mesmo lugar, em até `RETURN_S`) não
+    se separa de uma segunda cópia revelada no mesmo lugar: a cópia fica, marcada com `maybe_same` (a cópia anterior), para a
+    pessoa conferir. Se a anterior saiu andando à vista (os últimos quadros dela indo embora do lugar), a de agora é outra cópia
+    e não leva a marca. Devolve as cópias, na ordem."""
+    home, width = _center(quad), _width(quad)
+    pos = lambda f: _center(f["matches"][0]["quad"])  # noqa: E731
+    away = lambda c: float(np.linalg.norm(c - home)) / width  # noqa: E731
+
+    def still(run: dict) -> bool:
+        fr = run["frames"]
+        return any(fr[k]["i"] - fr[k - 1]["i"] == 1 and away(pos(fr[k])) < AT_HOME
+                   and float(np.linalg.norm(pos(fr[k]) - pos(fr[k - 1]))) / width < STILL for k in range(1, len(fr)))
+
+    def left(run: dict) -> bool:
+        """A carta saiu andando à vista: num dos últimos quadros, fora do lugar e em movimento."""
+        fr = run["frames"][-3:]
+        return any(fr[k]["i"] - fr[k - 1]["i"] == 1 and away(pos(fr[k])) >= AT_HOME
+                   and float(np.linalg.norm(pos(fr[k]) - pos(fr[k - 1]))) / width >= STILL for k in range(1, len(fr)))
+
+    def rest(run: dict) -> np.ndarray:
+        """Onde a carta ficou parada no lugar da pilha (a mediana dos quadros no lugar)."""
+        at = [pos(f) for f in run["frames"] if away(pos(f)) < AT_HOME] or [pos(f) for f in run["frames"]]
+        return np.median(at, axis=0)
+
+    first = lambda run: run["frames"][0]["i"]  # noqa: E731
+    last = lambda run: run["frames"][-1]["i"]  # noqa: E731
+    cut_between = lambda a, b: any(a < c <= b for c in cuts)  # noqa: E731
+    out = list(runs)
+    # 1. a carta em trânsito é a cópia de mesma arte vizinha
+    join = round(TRANSIT_JOIN_S * fps)
+    for run in [r for r in out if not still(r)]:
+        near = [r for r in out if r is not run and r["art"] == run["art"] and still(r)
+                and min(abs(first(run) - last(r)), abs(first(r) - last(run))) <= join]
+        if near:
+            out.remove(run)
+    # 2. e 3. a carta que volta: coberta (junta) ou sem prova (marca)
+    by_frame = {rec["i"]: rec for rec in records}
+    reach = round(RETURN_S * fps)
+    merged: list[dict] = []
+    for run in out:
+        back = next((k for k in range(len(merged) - 1, max(-1, len(merged) - 3), -1) if merged[k]["art"] == run["art"]), None)
+        if back is None or first(run) - last(merged[back]) > reach or cut_between(last(merged[back]), first(run)):
+            merged.append(run)
+            continue
+        prev = merged[back]
+        between = merged[back + 1:]
+        if not between:  # a mesma arte de novo, sem outra no meio: a pausa curta já foi juntada em `segment`
+            if first(run) - last(prev) <= round(MAX_PAUSE_S * fps):
+                prev["frames"] += run["frames"]
+                continue
+            merged.append(run)
+            continue
+        arriving = [i for i in range(last(prev) + 1, first(between[0]) + COVERED_FRAMES) if i in by_frame]
+        covered = any(key(m["card"]) == run["art"] and m["inliers"] >= COVERED_MIN and away(_center(m["quad"])) < AT_HOME
+                      for i in arriving for m in by_frame[i].get("grid", []))
+        if covered:
+            prev["frames"] += run["frames"]
+            continue
+        if (len(between) == 1 and not left(prev)
+                and float(np.linalg.norm(rest(run) - rest(prev))) / width < RETURN_PLACE):
+            run["maybe_same"] = prev
+        merged.append(run)
+    for run in merged:
+        run["frames"].sort(key=lambda f: f["i"])
+        run["start"] = run["frames"][0]["i"]
+        run["card"] = max(run["frames"], key=lambda f: f["matches"][0]["inliers"])["matches"][0]["card"]
     return merged
 
 

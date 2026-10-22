@@ -499,7 +499,8 @@ def _renumber(scan: dict, pack_size: int) -> None:
     booster = scan.get("kind", "abertura") == "abertura"
     for i, c in enumerate(cards):
         c["pack"], c["slot"] = (i // pack_size + 1, i % pack_size + 1) if booster else (None, i + 1)
-        c["t_end"] = cards[i + 1]["t"] if i + 1 < len(cards) else scan["duration"]
+        if c.get("t_end") is None or c["t_end"] < c["t"]:  # o fim de verdade vem do scan; a carta posta à mão vai até a seguinte
+            c["t_end"] = cards[i + 1]["t"] if i + 1 < len(cards) else scan["duration"]
     if not booster:  # cadastro: sem booster, a foil é só por raridade ou à mão
         return
     manual = {c["pack"] for c in cards if c.get("foil_reason") == "manual"}  # escolha manual vale para o booster

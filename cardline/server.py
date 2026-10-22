@@ -946,6 +946,7 @@ def create_app(settings: Settings) -> FastAPI:
             marks = (lists_mod.run_marks(c, run["user_id"], run["game"], run["id"], cards)  # só o dono vê as suas listas
                      if run["kind"] == "abertura" and run["user_id"] == viewer().user.id
                      and not json.loads(run["options"]).get("partner_video") else [[] for _ in cards])
+            number_of = {card_uid(x): n for n, x in enumerate(cards, 1)}
             out["cards"] = [
                 {
                     "lists": x["lists"] if x.get("lists_edited") else marks[n - 1], "lists_auto": marks[n - 1],
@@ -957,6 +958,8 @@ def create_app(settings: Settings) -> FastAPI:
                     "crop": f"{url}/{x['crop']}" if x.get("crop") else None, "inliers": x.get("inliers"),
                     "manual": x.get("manual", False), "check": x.get("check"),
                     "repeat_of": repeats[n - 1] + 1 if n - 1 in repeats else None,  # nº da 1ª aparição da carta
+                    # a carta que saiu de vista e voltou ao mesmo lugar logo depois de outra: pode ser a mesma (`pile.merge_phantoms`)
+                    "maybe_same": number_of.get(x.get("maybe_same_as")),
                     "out": gone.get(card_uid(x)),
                 }
                 for n, x in enumerate(cards, 1)
