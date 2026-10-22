@@ -615,6 +615,10 @@ def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
 
 UNSURE_CANDIDATES = 4  # as sugestões de cada item para conferir
 MAX_MISSING = 2  # abertura: até quantas cartas faltando o reconhecimento aponta
+ART_RATIO = 2.0  # abertura: o contorno da carta 2 vezes o das cartas vizinhas, ou mais...
+ART_INSIDE = 0.8  # ...e menos que isso dele dentro do quadro: a imagem casou só a arte (a embalagem, a carta de arte)
+ART_NEIGHBORS = 6  # as cartas mais perto no tempo, que dão o tamanho de comparação
+UNIT_SQUARE = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])
 
 
 def _missing_cards(cards: list[dict], records: list[dict], card_of, pack_size: int, game: str,
@@ -1082,6 +1086,35 @@ def _drop_tokens(s: Scan) -> None:
     s.events = [ev for ev in s.events if db.card(s.con, s.ref.card_ids[ev["card"]])["rarity"] != games.TOKEN]
 
 
+def _outline(ev: dict) -> tuple[float, float] | None:
+    """O contorno da carta de uma cópia: o tamanho (em fração do quadro) e quanto dele cai dentro do quadro, as medianas dos
+    quadros dela."""
+    quads = [cv2.convexHull(np.float32(f["matches"][0]["quad"])) for f in ev["frames"]
+             if f["matches"] and f["matches"][0].get("quad") is not None]
+    if not quads:
+        return None
+    areas = [abs(cv2.contourArea(q)) for q in quads]
+    inside = [cv2.intersectConvexConvex(q, UNIT_SQUARE)[0] / a if a > 0 else 0.0 for q, a in zip(quads, areas)]
+    return float(np.median(areas)), float(np.median(inside))
+
+
+def _drop_art(s: Scan) -> None:
+    """A arte que não é carta, na abertura: a embalagem do booster (a Stitch da #51) e a carta de arte que vem no booster de
+    Magic (a frente da Art Series da Gleaming Splendor, que fecha a #107) mostram só a ilustração de uma carta, e a imagem
+    oficial casa nela. Como a arte é cerca de um terço da carta, o contorno projetado sai 2,7 vezes maior que o das cartas
+    vizinhas, e metade dele fica fora do quadro. A carta de verdade cabe no quadro, mesmo perto da câmera (nas aberturas da
+    bancada: até 1,45 vez as vizinhas, e 83% ou mais dentro do quadro)."""
+    sizes = [_outline(ev) for ev in s.events]
+    keep = []
+    for k, ev in enumerate(s.events):
+        near = [size[0] for _, size in sorted((abs(s.events[j]["start"] - ev["start"]), sizes[j]) for j in range(len(s.events))
+                                              if j != k and sizes[j])[:ART_NEIGHBORS]]
+        if sizes[k] and len(near) >= 3 and sizes[k][0] >= ART_RATIO * float(np.median(near)) and sizes[k][1] < ART_INSIDE:
+            continue
+        keep.append(ev)
+    s.events = keep
+
+
 def _assemble(s: Scan) -> None:
     """Uma carta por cópia: o quadro do recorte, o idioma, os outros quadros (para o rodapé), as alternativas, o trecho em que
     ela aparece e onde estava."""
@@ -1316,6 +1349,7 @@ RECIPE: tuple[Step, ...] = (
     Step("uma cópia por troca de carta", _pile_segment, when=_is_pile, ready=_piling),
     Step("os buracos da pilha", _pile_holes, when=_pile_with("pile_holes"), ready=_piling),
     Step("a ficha do booster fora", _drop_tokens, when=lambda s: s.kind == "abertura"),
+    Step("a arte que não é carta", _drop_art, when=lambda s: s.kind == "abertura"),
     Step("as cartas", _assemble, resume=True),
     Step("a reconferência das fracas", _recheck_stage),
     Step("as cartas dos buracos", _holes, when=_pile_with("pile_holes"), ready=lambda s: bool(s.holes_found)),

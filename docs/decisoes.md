@@ -813,6 +813,19 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **Fica para depois:** a detecção dos sets e a narração têm fases, mas a barra delas já é contínua (vai de uma faixa à outra,
   sem zerar); "as cópias pelo jeito de gravar" (página, mesa ou foto) continua uma etapa, sem barra própria.
 
+## A arte que não é carta, na abertura (22/10/2026)
+
+- **O defeito (apontado pelo dono):** a embalagem do booster (a Stitch da #51) e a carta de arte do booster de Magic (a frente
+  da Art Series da Gleaming Splendor, que fecha a #107) mostram só a ilustração de uma carta, e a imagem oficial casa nela: a
+  pipeline contava a carta. O gabarito da #107 contava a carta de arte como a Gleaming Splendor; corrigido, são 15 cartas.
+- **O sinal:** a arte é cerca de um terço da carta, então o contorno projetado da carta sai 2,7 vezes maior que o das cartas
+  vizinhas, e metade dele fica fora do quadro (a Stitch: 1,15 do quadro e 66% dentro; a carta de arte: 1,45 e 50%). Nas três
+  aberturas da bancada, as cartas de verdade ficam em até 1,45 vez as vizinhas e com 83% ou mais dentro do quadro.
+- **A regra (`scan._drop_art`, etapa da abertura, ao lado da ficha):** sai a cópia com o contorno 2 vezes o das 6 cartas mais
+  perto no tempo, ou mais, e com menos de 80% dentro do quadro. As duas condições juntas: a carta rara mostrada de perto cresce,
+  mas cabe no quadro; a carta saindo de cena sai do quadro, mas tem o tamanho das outras. Com menos de 3 cartas para comparar,
+  nada sai. Sai sem ir para conferir, como a ficha: não é carta de jogo.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.
