@@ -90,7 +90,10 @@ def _filter(info: VideoInfo, size: tuple[int, int], fps: float | None) -> str:
 def read_frames(
     info: VideoInfo, short_side: int, fps: float | None = None, start: float | None = None, duration: float | None = None
 ) -> Iterator[np.ndarray]:
-    """Frames RGB (uint8, HxWx3) já em SDR; com `fps`, o frame i está em start + i/fps segundos."""
+    """Frames RGB (uint8, HxWx3) já em SDR; com `fps`, o frame i está em start + i/fps segundos. Sem `fps`, a taxa do
+    próprio vídeo, no máximo um pouco acima da média medida: a gravação de tela do celular declara a taxa da base de tempo
+    (a #108: 120 quadros por segundo, declarados 90 mil), e o ffmpeg repetia cada quadro para encher os 90 mil (36 mil
+    quadros em 0,4 s, cada um casado com o índice). No vídeo comum o limite não muda nada (conferido byte a byte na bancada)."""
     size = info.scaled(short_side)
     cmd = [ffmpeg_exe(), "-v", "error"]
     if start:
@@ -98,7 +101,10 @@ def read_frames(
     cmd += ["-i", str(info.path)]
     if duration:
         cmd += ["-t", f"{duration:.3f}"]
-    cmd += ["-vf", _filter(info, size, fps), "-f", "rawvideo", "pipe:1"]
+    cmd += ["-vf", _filter(info, size, fps)]
+    if not fps:
+        cmd += ["-fpsmax", f"{info.fps * 1.01 + 1:.3f}"]
+    cmd += ["-f", "rawvideo", "pipe:1"]
     w, h = size
     nbytes = w * h * 3
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
