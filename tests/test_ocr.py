@@ -1,4 +1,6 @@
 """O OCR comum (`ocr.py`): o motor, a faixa lida e o idioma pelo título lido (`titlelang.by_text`)."""
+import threading
+
 import cv2
 import numpy as np
 import pytest
@@ -9,11 +11,36 @@ from cardline import games, ocr, titlelang
 def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
     """O OCR divide a CPU com o resto da pipeline: os três modelos (detecção, orientação, leitura) ficam no limite."""
     pytest.importorskip("rapidocr_onnxruntime")
-    monkeypatch.setattr(ocr, "_engine", None)
+    monkeypatch.setattr(ocr, "_local", threading.local())
     eng = ocr.engine()
     for model in (eng.text_det, eng.text_cls, eng.text_rec):
         opts = (getattr(model, "infer", None) or model.session).session.get_session_options()
         assert (opts.intra_op_num_threads, opts.inter_op_num_threads) == (ocr.THREADS, 1)
+
+
+def test_each_thread_reads_with_its_own_engine_and_the_results_keep_the_order(monkeypatch):
+    """As leituras de cartas diferentes saem em paralelo (`map_cards`), cada thread com o seu motor (o RapidOCR não é para dividir
+    entre threads), e quem decide recebe os resultados na ordem das cartas."""
+    import time
+
+    made = []
+    monkeypatch.setattr(ocr, "_local", threading.local())
+
+    class Fake:
+        def __init__(self, *a, **k):
+            made.append(threading.get_ident())
+
+    import types
+    monkeypatch.setitem(__import__("sys").modules, "rapidocr_onnxruntime", types.SimpleNamespace(RapidOCR=Fake))
+
+    def work(n):
+        ocr.engine()
+        ocr.engine()  # a mesma thread reaproveita o motor dela
+        time.sleep(0.01 * (5 - n))  # as primeiras terminam por último
+        return n * n
+
+    assert ocr.map_cards(work, list(range(6))) == [0, 1, 4, 9, 16, 25]
+    assert len(made) == len(set(made)) <= ocr.PARALLEL  # um motor por thread, nunca dois na mesma
 
 
 def test_the_words_of_a_band_come_from_left_to_right(monkeypatch):

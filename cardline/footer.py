@@ -379,13 +379,18 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
     confirmed: dict[str, list[dict]] = {}  # nome → as cartas cuja impressão o rodapé confirmou (pelo set lido)
     sizes = _printed_sizes(con)
     unnumbered = _unnumbered(con)
-    for k, c in enumerate(cards):
-        progress(k / len(cards), f"Lendo o rodapé das cartas ({k + 1}/{len(cards)})")
+    jobs = []  # o banco só no processo principal: as impressões de cada carta vão prontas para a leitura
+    for c in cards:
         crop = cv2.imread(str(run_dir / c["crop"]))
-        if crop is None:
-            continue
         printings = [tuple(r) for r in con.execute("SELECT id, set_code, number FROM cards WHERE game = 'magic' AND name = ?",
-                                                   (c["name"],))]
+                                                   (c["name"],))] if crop is not None else []
+        jobs.append((c, crop, printings))
+
+    def text_of(job) -> str | None:
+        """O rodapé lido de uma carta: o recorte e, se ele não diz nada, os outros quadros dela (os mesmos, na mesma ordem)."""
+        c, crop, printings = job
+        if crop is None:
+            return None
         text = read(crop)
         said = lambda txt: any(any(evidence(txt, code, number, sizes)) for _, code, number in printings)  # noqa: E731
         for jpg in (extra or {}).get(c["uid"], [])[:3]:
@@ -394,6 +399,13 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
             other = cv2.imdecode(np.frombuffer(jpg, np.uint8) if isinstance(jpg, bytes) else jpg, cv2.IMREAD_COLOR)
             if other is not None:
                 text = " | ".join(t for t in (text, read(other)) if t)
+        return text
+
+    texts = ocr.map_cards(text_of, jobs, progress, "Lendo o rodapé das cartas")
+    for (c, crop, printings), text in zip(jobs, texts):
+        if text is None:
+            continue
+        said = lambda txt: any(any(evidence(txt, code, number, sizes)) for _, code, number in printings)  # noqa: E731
         if not said(text):
             blind.append(c)
             continue

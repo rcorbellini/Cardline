@@ -6,32 +6,50 @@ aqui fica o motor, a leitura de uma faixa e a comparação do texto lido com os 
 from __future__ import annotations
 
 import difflib
+import threading
 import unicodedata
 
 import cv2
 import numpy as np
 
 THREADS = 2  # o OCR, sem limite, abre uma thread por núcleo e disputa a CPU com o resto da pipeline
+PARALLEL = 4  # quantas leituras de cartas diferentes rodam juntas (cada uma com o seu motor e `THREADS` threads)
 
 
 class Unavailable(RuntimeError):
     """O OCR não está instalado (`uv sync --extra ocr`)."""
 
 
-_engine = None
+_local = threading.local()
 
 
 def engine():
-    global _engine
-    if _engine is None:
+    """O motor do OCR desta thread: as leituras em paralelo (`map_cards`) não dividem o mesmo."""
+    eng = getattr(_local, "engine", None)
+    if eng is None:
         try:
             from rapidocr_onnxruntime import RapidOCR
         except ImportError as e:
             raise Unavailable("o OCR precisa do extra: uv sync --extra ocr") from e
         # o limite vai no global: no RapidOCR 1.4.4, o global (-1, todos os núcleos) passa por cima do `det_`/`rec_`/`cls_`
         # de cada modelo (com os três em 2, o OCR usava 13 núcleos em média; com o global, 2, e o mesmo texto)
-        _engine = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1)
-    return _engine
+        eng = _local.engine = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1)
+    return eng
+
+
+def map_cards(fn, items: list, progress=None, message: str = ""):
+    """`fn` em cada item, `PARALLEL` de cada vez, na ordem dos itens: as leituras do OCR de cartas diferentes não dependem umas
+    das outras, e quem decide depois decide na ordem de sempre (o resultado é o mesmo de uma por vez). Sem o OCR, levanta
+    `Unavailable`, como a leitura de uma por vez."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    out = []
+    with ThreadPoolExecutor(PARALLEL) as pool:
+        for k, result in enumerate(pool.map(fn, items)):
+            if progress is not None:
+                progress(k / max(1, len(items)), f"{message} ({k + 1}/{len(items)})")
+            out.append(result)
+    return out
 
 
 def read_band(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:

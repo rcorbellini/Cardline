@@ -52,14 +52,15 @@ def names_pt(con, name: str) -> list[str]:
                                       (name,))]
 
 
-def title_reads(crop: np.ndarray, band: tuple[float, float, float, float]):
+def title_reads(crop: np.ndarray, band: tuple[float, float, float, float], first: str | None = None):
     """As leituras do título da carta endireitada (RGB), uma de cada vez: a faixa, `RETRY_SHIFT` abaixo e acima. O recorte do
     buraco e o da carta fraca são endireitados pelo contorno da carta que a imagem decidiu, e a errada desloca o título: na #92,
     o "Song of Eärendil" ficou logo abaixo da faixa (a carta decidida era outra Saga); na #105, o "Rockfall Vale" colado na borda
-    de cima (a decidida era a Submerged Boneyard). Quem lê para na primeira leitura que conclui algo."""
+    de cima (a decidida era a Submerged Boneyard). Quem lê para na primeira leitura que conclui algo. `first`: a leitura da faixa,
+    já feita (as primeiras de todas as cartas saem juntas, em paralelo)."""
     y0, y1, x0, x1 = band
     for dy in (0.0, RETRY_SHIFT, -min(RETRY_SHIFT, y0)):
-        yield ocr.read_band(crop, (y0 + dy, y1 + dy, x0, x1))
+        yield first if dy == 0.0 and first is not None else ocr.read_band(crop, (y0 + dy, y1 + dy, x0, x1))
 
 
 TOP_EXTRA = 0.15  # o título cortado: a carta recortada de novo com essa folga acima (em alturas de carta)...
@@ -92,11 +93,24 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
     order = sorted(cards, key=lambda c: c["t"])
     renamed = 0
     merged: list[dict] = []
-    for k, c in enumerate(order):
-        progress(k / len(order), f"Conferindo o nome pelo título ({k + 1}/{len(order)})")
+
+    def first_read(c: dict):  # o recorte e a leitura da faixa de cada carta, em paralelo (não dependem das outras)
         crop = cv2.imread(str(run_dir / c["crop"])) if c.get("crop") else None
         if crop is None:
+            return None, None
+        rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+        try:
+            return rgb, ocr.read_band(rgb, band)
+        except ocr.Unavailable:
+            return rgb, None
+
+    firsts = ocr.map_cards(first_read, order, progress, "Conferindo o nome pelo título")
+    for k, c in enumerate(order):
+        rgb, first = firsts[k]
+        if rgb is None:
             continue
+        if first is None:  # sem o OCR, nada muda
+            break
         own = [c["name"], *names_pt(con, c["name"])]
         got, text, done = None, "", False
         try:
@@ -113,7 +127,7 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
                     return True
                 return False
 
-            done = any(judge(read) for read in title_reads(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), band))
+            done = any(judge(read) for read in title_reads(rgb, band, first))
             if not done and recut is not None and (strip := recut(c)) is not None:
                 done = any(judge(line) for line in ocr.read_lines(strip, (0.0, 1.0, 0.04, 0.80)))
         except ocr.Unavailable:
@@ -191,26 +205,31 @@ def split(con, cards: list[dict], info, run_dir: Path, progress, sets: list[str]
             and (c.get("t_end") or c["t"]) - c["t"] >= TRACE_MIN_S]  # a do buraco também: ele pode ter tido duas
     side = min(info.width, info.height)
     added: list[dict] = []
-    for n, c in enumerate(todo):
-        progress(n / len(todo), f"Lendo o título ao longo das cartas fracas ({n + 1}/{len(todo)})")
+    if not todo:
+        return 0
+    names = catalog_names(con)  # o banco só no processo principal
+
+    def trace(c: dict) -> tuple[list[tuple[float, str]], dict[str, np.ndarray]]:
+        """Os nomes lidos ao longo do trecho de uma carta (em paralelo com as outras: não dependem umas das outras)."""
         span = c["t_end"] - c["t"]
         count = int(min(TRACE_MAX, max(3, round(span * TRACE_RATE))))
         reads: list[tuple[float, str]] = []
         crops: dict[str, np.ndarray] = {}
-        try:
-            for j, frame in enumerate(read_frames(info, side, fps=count / span, start=c["t"], duration=span)):
-                if j >= count:
-                    break
-                crop = _warp(frame, c["best_quad"])
-                text = ocr.read_band(crop, band)
-                names = names if names is not None else catalog_names(con)
-                got = ocr.name_of(text, names)
-                if got and got[1] >= OTHER_MIN and got[2] >= OTHER_MARGIN:
-                    t = round(c["t"] + j * span / count, 2)
-                    reads.append((t, got[0]))
-                    crops.setdefault(got[0], crop)
-        except ocr.Unavailable:
-            return len(added)
+        for j, frame in enumerate(read_frames(info, side, fps=count / span, start=c["t"], duration=span)):
+            if j >= count:
+                break
+            crop = _warp(frame, c["best_quad"])
+            got = ocr.name_of(ocr.read_band(crop, band), names)
+            if got and got[1] >= OTHER_MIN and got[2] >= OTHER_MARGIN:
+                reads.append((round(c["t"] + j * span / count, 2), got[0]))
+                crops.setdefault(got[0], crop)
+        return reads, crops
+
+    try:
+        traced = ocr.map_cards(trace, todo, progress, "Lendo o título ao longo das cartas fracas")
+    except ocr.Unavailable:
+        return 0
+    for c, (reads, crops) in zip(todo, traced):
         k = order.index(c)
         near = {x["name"] for x in order[max(0, k - 1):k] + order[k + 1:k + 2]}
         found = runs_of(reads, c["name"], near)

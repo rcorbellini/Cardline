@@ -706,37 +706,45 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path, prefix: str =
 
 HD_MAX_WIDTH = 1000  # o recorte em alta resolução: até essa largura (a carta num vídeo 4K tem uns 1000 px)
 HD_MIN_GAIN = 1.2  # só refaz quando a carta no vídeo é pelo menos tantas vezes mais larga que o recorte da análise
+HD_THREADS = 4  # quantas cartas o recorte em alta resolução lê de cada vez
 
 
 def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progress) -> int:
     """O recorte de cada carta refeito no quadro do vídeo na resolução original, no tamanho que a carta tem nele (até
     `HD_MAX_WIDTH`): a análise lê o vídeo reduzido (o 4K a 1620 px) e corta no tamanho da imagem oficial (488 px de largura em
     Magic), e o exemplar ficava com uma foto pior que o vídeo. Vem depois da reconferência (que compara o recorte com o
-    índice, no tamanho de sempre) e antes do rodapé (que lê melhor com mais pixels). Devolve quantos refez."""
+    índice, no tamanho de sempre) e antes do rodapé (que lê melhor com mais pixels). As cartas são lidas `HD_THREADS` de cada vez
+    (cada uma é um ffmpeg que vai ao quadro dela; uma de cada vez, era um terço do tempo do álbum da #16). Devolve quantos refez."""
     native = min(info.width, info.height)
-    todo = [c for c in cards if c.get("best_quad") is not None and c.get("best_t") is not None and c.get("crop")]
-    done = 0
-    for k, c in enumerate(sorted(todo, key=lambda c: c["best_t"])):
-        progress(k / len(todo), f"Recortando as cartas na resolução do vídeo ({k + 1}/{len(todo)})")
+    todo = sorted((c for c in cards if c.get("best_quad") is not None and c.get("best_t") is not None and c.get("crop")),
+                  key=lambda c: c["best_t"])
+
+    def recut(c: dict) -> bool:
         path = run_dir / c["crop"]
         old = cv2.imread(str(path))
         if old is None:
-            continue
+            return False
         try:
             frame = read_frame_at(info, c["best_t"], native)
         except StopIteration:
-            continue
+            return False
         h, w = frame.shape[:2]
         q = np.float32(c["best_quad"]) * np.float32([w, h])
         width = (np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3])) / 2
         out_w = int(min(HD_MAX_WIDTH, width))
         if out_w < HD_MIN_GAIN * old.shape[1]:
-            continue
+            return False
         out_h = round(out_w * old.shape[0] / old.shape[1])
         rect = np.float32([[0, 0], [out_w, 0], [out_w, out_h], [0, out_h]])
         crop = cv2.warpPerspective(frame, cv2.getPerspectiveTransform(q, rect), (out_w, out_h), flags=cv2.INTER_AREA)
         cv2.imwrite(str(path), cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
-        done += 1
+        return True
+
+    done = 0
+    with ThreadPoolExecutor(HD_THREADS) as pool:
+        for k, made in enumerate(pool.map(recut, todo)):
+            progress(k / len(todo), f"Recortando as cartas na resolução do vídeo ({k + 1}/{len(todo)})")
+            done += made
     return done
 
 

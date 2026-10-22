@@ -27,23 +27,23 @@ def catalog(tmp_path):
     return con, tmp_path
 
 
+def shade(t: float) -> int:
+    """O tom de cinza do recorte da carta no tempo `t`: o OCR de mentira lê pelo conteúdo, como o de verdade (as leituras saem
+    em paralelo, fora de ordem)."""
+    return 20 + round(t * 10) % 220
+
+
 def card(uid: str, t: float, cid: str, name: str, root) -> dict:
-    cv2.imwrite(str(root / f"crops/{uid}.jpg"), np.full((680, 488, 3), 128, np.uint8))
+    cv2.imwrite(str(root / f"crops/{uid}.jpg"), np.full((680, 488, 3), shade(t), np.uint8))
     return {"uid": uid, "t": t, "card_id": cid, "name": name, "set": cid.split("-")[0], "number": "1", "crop": f"crops/{uid}.jpg",
             "inliers": 40, "alternatives": [], "lang": None}
 
 
 def reading(titles: dict[float, str]):
-    """O OCR que lê, no recorte de cada carta, o título dado pelo tempo dela (pela ordem em que os recortes são lidos). A segunda
-    leitura, um pouco abaixo ou acima (`titlename.title_reads`), é do mesmo recorte: o mesmo título."""
-    order = iter(titles[t] for t in sorted(titles))
-    last = [""]
-
-    def read(crop, band):
-        if band == games.get("magic").title_band:
-            last[0] = next(order)
-        return last[0]
-    return read
+    """O OCR que lê, no recorte de cada carta, o título dado pelo tempo dela (pelo tom do recorte). A segunda leitura, um pouco
+    abaixo ou acima (`titlename.title_reads`), é do mesmo recorte: o mesmo título."""
+    by_shade = {shade(t): title for t, title in titles.items()}
+    return lambda crop, band: by_shade.get(int(round(float(crop.mean()))), "")
 
 
 def test_the_card_the_picture_swapped_takes_the_name_of_its_title(catalog, monkeypatch):
@@ -128,19 +128,21 @@ def test_a_title_just_below_the_band_is_read_again_lower(catalog, monkeypatch):
     song = card("01", 1.0, "lan-9", "Chromatic Lantern", root) | {"t_end": 1.6}
     hole = card("02", 1.6, "sol-1", "Sol Ring", root) | {"t_end": 2.2, "found_by": "reconferência"}
     asked = []
+    band = games.get("magic").title_band
 
-    def read_band(crop, band):
-        asked.append(band)
-        if len(asked) == 1:
+    def read_band(crop, b):
+        mine = int(round(float(crop.mean())))
+        asked.append((mine, b))
+        if mine == shade(1.0):
             return "Chromatic Lantern"  # a carta de antes: lida de primeira
-        return "" if len(asked) == 2 else "Chromatic Lantern"  # o buraco: vazio na faixa, o título logo abaixo
+        return "" if b == band else "Chromatic Lantern"  # o buraco: vazio na faixa, o título logo abaixo
 
     monkeypatch.setattr(ocr, "read_band", read_band)
     cards = [song, hole]
     assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 1)
     assert cards == [song] and (song["t"], song["t_end"]) == (1.0, 2.2)
-    band = games.get("magic").title_band
-    assert asked == [band, band, (band[0] + titlename.RETRY_SHIFT, band[1] + titlename.RETRY_SHIFT, band[2], band[3])]
+    lower = (band[0] + titlename.RETRY_SHIFT, band[1] + titlename.RETRY_SHIFT, band[2], band[3])
+    assert sorted(asked) == sorted([(shade(1.0), band), (shade(1.6), band), (shade(1.6), lower)])
 
 
 def test_a_title_stuck_to_the_top_edge_is_read_a_little_higher(catalog, monkeypatch):
@@ -254,11 +256,23 @@ class _Info:
     width, height = 600, 900
 
 
+def _code(start: float, j: int) -> int:
+    """O tom do quadro `j` do trecho que começa em `start`: o OCR de mentira sabe de que carta e de que quadro é a leitura (as
+    cartas são lidas em paralelo, fora de ordem)."""
+    return 10 + round(start * 10) * 2 + j
+
+
 def _frames(n):
     def read(info, side, fps=None, start=None, duration=None):
-        for _ in range(n):
-            yield np.full((900, 600, 3), 120, np.uint8)
+        for j in range(n):
+            yield np.full((900, 600, 3), _code(start, j), np.uint8)
     return read
+
+
+def _along(titles: dict[float, list[str]]):
+    """O OCR que lê, em cada quadro do trecho de cada carta (pelo começo dele), o título dado."""
+    by_code = {_code(start, j): title for start, seq in titles.items() for j, title in enumerate(seq)}
+    return lambda crop, band: by_code.get(int(round(float(crop.mean()))), "")
 
 
 def test_two_cards_the_picture_matched_as_one_become_two(catalog, monkeypatch):
@@ -272,14 +286,14 @@ def test_two_cards_the_picture_matched_as_one_become_two(catalog, monkeypatch):
     after = card("03", 2.2, "pil-3", "Pillar of the Paruns", root) | {"t_end": 3.0, "inliers": 25, "best_quad": quad}
     cards = [before, merged, after]
     monkeypatch.setattr(video, "read_frames", _frames(6))
-    titles = iter(["Chromatic Lantern", "Chromatic Lantern", "Chromatic Lanfern", "Exotic Orchard", "Exotic Orchard", "Exotic Orchard",
-                   "Pillar of the Paruns", "Pillar of the Paruns", "Pillar of the Paruns"])
-    monkeypatch.setattr(ocr, "read_band", lambda crop, band: next(titles, ""))
+    monkeypatch.setattr(ocr, "read_band", _along({
+        1.0: ["Chromatic Lantern", "Chromatic Lantern", "Chromatic Lanfern", "Exotic Orchard", "Exotic Orchard", "Exotic Orchard"],
+        2.2: ["Pillar of the Paruns"] * 3}))
     # a do meio: "Chromatic Lantern" e depois "Exotic Orchard" (a de antes, chegando de volta? não: a vizinha não conta)
     assert titlename.split(con, cards, _Info(), root, progress, ["mtg-lan"], lambda code: True) == 0
-    titles = iter(["Chromatic Lantern", "Chromatic Lantern", "Chromatic Lanfern", "Pillow Fort", "Anel Solar", "Anel Solar",
-                   "Pillar of the Paruns"])
-    monkeypatch.setattr(ocr, "read_band", lambda crop, band: next(titles, ""))
+    monkeypatch.setattr(ocr, "read_band", _along({
+        1.0: ["Chromatic Lantern", "Chromatic Lantern", "Chromatic Lanfern", "Pillow Fort", "Anel Solar", "Anel Solar"],
+        2.2: ["Pillar of the Paruns"]}))
     assert titlename.split(con, cards, _Info(), root, progress, ["mtg-lan"], lambda code: True) == 1
     assert [c["name"] for c in cards] == ["Exotic Orchard", "Chromatic Lantern", "Sol Ring", "Pillar of the Paruns"]
     lantern, ring = cards[1], cards[2]
