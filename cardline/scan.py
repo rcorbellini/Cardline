@@ -1125,6 +1125,23 @@ def _hd_stage(s: Scan) -> None:
     _hd_crops(s.info, s.cards, s.run_dir, s.progress)
 
 
+def _pokemon_lang(s: Scan) -> None:
+    """Pokémon: o idioma pelas palavras fixas do pé da carta (a fraqueza, a resistência, o recuo), que o título não dá (o nome
+    do Pokémon é o mesmo nas duas línguas). Sem leitura que decida, fica o idioma de antes."""
+    from . import ocr
+
+    for c in s.cards:
+        crop = cv2.imread(str(s.run_dir / c["crop"])) if c.get("crop") else None
+        if crop is None:
+            continue
+        try:
+            lang = titlelang.by_fixed_words(ocr.read_band(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), titlelang.FIXED_BAND))
+        except ocr.Unavailable:
+            return
+        if lang:
+            c["lang"] = None if lang == "en" else "pt"
+
+
 def _footer_stage(s: Scan) -> None:
     """Magic: o rodapé (a impressão exata, a foil pela estrela), as cópias e a imagem quando ele não lê (`footer.py`)."""
     footer.apply(s.con, s.cards, s.run_dir, s.progress, extra=s.extra_crops, settings=s.settings)
@@ -1217,6 +1234,7 @@ RECIPE: tuple[Step, ...] = (
     Step("os buracos da pilha", _holes),
     Step("o recorte na resolução do vídeo", _hd_stage, when=lambda s: s.still is None and s.settings.hd_crops),
     Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
+    Step("o idioma pelas palavras fixas", _pokemon_lang, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),
     Step("a foil pela raridade", _rarity_foils, when=lambda s: s.kind != "abertura"),
     Step("o fim de cada carta", _ends),

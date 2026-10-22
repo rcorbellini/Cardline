@@ -94,3 +94,26 @@ def refine(settings: Settings, game: str, set_code: str, card_id: str, crop_jpg:
     if not in_en or not in_pt or in_en[1] < MIN_VISIBLE:
         return vote
     return "pt" if in_pt[0] - in_en[0] >= MARGIN else "en"
+
+
+# Pokémon: as palavras fixas do pé de toda carta de Pokémon, em cada idioma. O nome do Pokémon é o mesmo nas duas línguas
+# (Vaporeon, Dolliv), e o título não diz o idioma; o pé diz. A resistência fica de fora: "resistencia" e "resistance" se parecem
+# demais para separar.
+FIXED_WORDS = {"pt": ("fraqueza", "recuo"), "en": ("weakness", "retreat")}
+FIXED_BAND = (0.84, 0.93, 0.03, 0.97)  # o pé da carta de Pokémon, onde ficam essas palavras
+WORD_LIKE = 0.75  # a palavra lida parece a fixa (o OCR troca letras: "Fraqueta", "Resistenda")
+
+
+def by_fixed_words(text: str) -> str | None:
+    """O idioma pelas palavras fixas lidas no pé da carta de Pokémon: o de alguma delas, sem nenhuma do outro."""
+    import difflib
+    import re
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    words = [w for w in re.findall(r"[a-z]+", plain) if len(w) >= 5]
+    votes = {lang: sum(any(difflib.SequenceMatcher(None, w, f).ratio() >= WORD_LIKE for w in words) for f in fixed)
+             for lang, fixed in FIXED_WORDS.items()}
+    winner = max(votes, key=votes.get)
+    other = min(votes, key=votes.get)
+    return winner if votes[winner] >= 1 and votes[other] == 0 else None

@@ -20,3 +20,26 @@ def test_each_game_and_recording_mode_runs_its_own_steps_on_top_of_the_common_on
     assert not {"a pilha", "o recorte na resolução do vídeo"} & photo
     # a etapa desligada na configuração sai da receita
     assert "o rodapé (impressão, foil e idioma)" not in steps_for(Settings(root=tmp_path), "magic", "cadastro", "mesa")
+
+
+def test_the_language_by_the_fixed_words_is_a_pokemon_step(tmp_path):
+    settings = Settings(root=tmp_path, footer_ocr=True)
+    assert "o idioma pelas palavras fixas" in steps_for(settings, "pokemon", "cadastro", "fichario")
+    assert "o idioma pelas palavras fixas" not in steps_for(settings, "magic", "cadastro", "pilha")
+
+
+def test_the_pokemon_language_step_reads_the_foot_of_each_card(tmp_path, monkeypatch):
+    """A ligação: o pé lido muda o idioma da carta; sem leitura que decida, fica o de antes."""
+    import cv2
+    import numpy as np
+
+    from cardline import ocr, scan
+
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.full((68, 49, 3), 200, np.uint8))
+    cv2.imwrite(str(tmp_path / "crops/02.jpg"), np.full((68, 49, 3), 20, np.uint8))
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Fraqueza x2 Recuo" if crop.mean() > 100 else "")
+    s = scan.Scan(Settings(root=tmp_path), tmp_path, tmp_path, lambda *a: None, "cadastro", "pokemon", "fichario")
+    s.cards = [{"uid": "01", "crop": "crops/01.jpg", "lang": None}, {"uid": "02", "crop": "crops/02.jpg", "lang": "pt"}]
+    scan._pokemon_lang(s)
+    assert [c["lang"] for c in s.cards] == ["pt", "pt"]

@@ -61,3 +61,13 @@ def test_the_title_read_decides_the_language_before_the_pictures(tmp_path, monke
     monkeypatch.setattr(ocr, "read_band", missing)
     assert titlelang.refine(settings, "magic", "mtg-akh", "x", jpg, "pt", read=names) == "pt"
     assert titlelang.refine(settings, "lorcana", "1", "x", jpg, "pt", read=names) == "pt"  # só Magic
+
+
+def test_the_fixed_words_at_the_foot_of_a_pokemon_card_tell_the_language():
+    """O nome do Pokémon é o mesmo nas duas línguas; o pé (fraqueza, resistência, recuo) não. Leituras de verdade do OCR."""
+    assert titlelang.by_fixed_words("Fraqueza llust.riko 4x2 Resistencia Recuo") == "pt"
+    assert titlelang.by_fixed_words("Fraqueta HUSL MNAMUrLAAU Tak 4x2 Resstenca Ubrrarn") == "pt"  # letras trocadas
+    assert titlelang.by_fixed_words("weakness x2 resistance retreat") == "en"
+    assert titlelang.by_fixed_words("Voce so pode Jogar carta de Apoiador") is None  # a carta de Apoiador não tem o pé
+    assert titlelang.by_fixed_words("lotcalingmusak cquea 7x2 Recuo") == "pt"  # uma basta
+    assert titlelang.by_fixed_words("x2 Resistencia") is None  # "resistencia" e "resistance" se parecem demais
