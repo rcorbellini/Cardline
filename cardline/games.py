@@ -41,6 +41,9 @@ class Game:
     deck: dict = field(default_factory=lambda: {"size": 60, "copies": 4})
     sideboard: bool = False  # o deck tem a lista do sideboard, à parte (Magic)
     list_examples: tuple[str, ...] = ()  # exemplos de coleção para completar, no texto da aba Listas (uma raridade e um set)
+    # onde o nome da carta fica na carta endireitada (y0, y1, x0, x1, em frações), para o OCR ler o título (`ocr.read_band`):
+    # os buracos da pilha e o idioma pelo título. None: ainda não medido neste jogo, o título não é lido
+    title_band: tuple[float, float, float, float] | None = None
     extra: dict = field(default_factory=dict)
 
     def rarity_label(self, rarity: str | None) -> str:
@@ -97,7 +100,7 @@ LORCANA = Game(
 
 MAGIC = Game(
     key="magic", name="Magic: The Gathering", short="Magic", prefix="mtg-", tcg_category=1, pack_size=14,
-    langs=("en", "pt"), color_label="Cor", foil_label="Foil",
+    langs=("en", "pt"), color_label="Cor", foil_label="Foil", title_band=(0.03, 0.12, 0.04, 0.80),
     rarities={
         TOKEN: ("Ficha", "#8A94A0"),  # fichas e emblemas: abaixo da comum
         "common": ("Comum", "#AEB7C2"),

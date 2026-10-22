@@ -913,7 +913,10 @@ def scan_video(
         # título passa a ser comparado em cartas que antes ficavam com o voto, e um título parecido nas duas línguas
         # ("Considerar" e "Consider") empata e cai para o inglês. O reconhecimento fica como estava; o recorte, inteiro
         legacy = max(frames, key=lambda r: r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
-        lang = titlelang.refine(settings, game, row["set_code"], row["id"], legacy["crop"], _lang_of(frames, ref.lang))
+        names_pt = [r[0] for r in con.execute("SELECT DISTINCT name_pt FROM cards WHERE game = ? AND name = ? AND name_pt IS NOT NULL",
+                                              (game, row["name"]))]
+        lang = titlelang.refine(settings, game, row["set_code"], row["id"], legacy["crop"], _lang_of(frames, ref.lang),
+                                read=(best["crop"], row["name"], names_pt))
         crop_rel = f"crops/{n + 1:02d}.jpg"
         (run_dir / crop_rel).write_bytes(best["crop"].tobytes())
         # outros quadros da carta, para o rodapé: no melhor ele pode estar borrado ou fora do quadro

@@ -365,7 +365,7 @@ def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch)
     places = []
     monkeypatch.setattr(pile, "_hole_crops", lambda info, place, a, b, fps, side: places.append((place, a, b)) or (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
-    monkeypatch.setattr(pile, "read_title", lambda crop: "Path | ofAncestry")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Path | ofAncestry")
     checked = []
     monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: checked.append((code, len(crops))) or {"path-ltc": 45})
     entries = {0: ("tower-ltc", "mtg-ltc"), 1: ("path-ltc", "mtg-ltc"), 2: ("expanse-ltc", "mtg-ltc")}
@@ -466,7 +466,7 @@ def test_a_hole_frame_showing_a_piece_of_the_next_card_does_not_decide(tmp_path,
     monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
     # os quadros mais nítidos (8 e 7) mostram a carta seguinte chegando; os outros, a do buraco
-    monkeypatch.setattr(pile, "read_title", lambda crop: "Dragon" if crop[0, 0, 0] >= 4 else "Path of Ancestry")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Dragon" if crop[0, 0, 0] >= 4 else "Path of Ancestry")
     monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: {"path": 30} if code == "mtg-ltc" else {})
     import cardline.index
     monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)  # todo set tem índice

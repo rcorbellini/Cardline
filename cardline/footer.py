@@ -22,34 +22,20 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import db
+from . import db, ocr
 
 LANGS = "EN|PT|SP|ES|FR|DE|IT|JP|JA|KO|RU|CS|CT|PH"
 STAR = "*+★☆✦"  # como o OCR lê a estrela do rodapé da foil
 DOT = "·•."
 BAND = 0.88  # o rodapé: daqui até o pé da carta (fração da altura do recorte)
 LINES = ((0.925, 0.955), (0.950, 0.985))  # as duas linhas da coleção (número; set, idioma e artista), na carta moderna
-THREADS = 2  # o OCR, sem limite, abre uma thread por núcleo e disputa a CPU com o resto da pipeline
 
 
-class Unavailable(RuntimeError):
-    """O OCR não está instalado (`uv sync --extra ocr`)."""
-
-
-_engine = None
+Unavailable = ocr.Unavailable
 
 
 def _ocr():
-    global _engine
-    if _engine is None:
-        try:
-            from rapidocr_onnxruntime import RapidOCR
-        except ImportError as e:
-            raise Unavailable("o OCR do rodapé precisa do extra: uv sync --extra ocr") from e
-        # o limite vai no global: no RapidOCR 1.4.4, o global (-1, todos os núcleos) passa por cima do `det_`/`rec_`/`cls_`
-        # de cada modelo (com os três em 2, o OCR usava 13 núcleos em média; com o global, 2, e o mesmo texto)
-        _engine = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1)
-    return _engine
+    return ocr.engine()
 
 
 def read(crop: np.ndarray) -> str:

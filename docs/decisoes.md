@@ -623,6 +623,16 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   carta guarda `footer: {"from", "copies"}`.
 - **O idioma impresso:** quando o set é lido ("CMM • EN"), o idioma ao lado corrige o da carta. O do título compara as
   imagens da impressão escolhida e, com a impressão errada, uma carta em inglês saía em português (e não seguia as cópias).
+- **O idioma pelo título lido (`titlelang.by_text`):** o título é lido pelo OCR no recorte inteiro da carta e comparado com o
+  nome em inglês e com os nomes em português das impressões dela; com folga de 0,1, ele decide, antes da comparação das
+  imagens. A ordem das palavras também conta ("Cryptic Serpent" contra "Serpente Críptica"), e por isso as palavras lidas
+  saem da esquerda para a direita (o OCR ordena as caixas de cima para baixo, e numa linha torta trocava a ordem). Medido na
+  #91, com o idioma conferido a olho: a comparação das imagens errou 3 de 31 (a Explosão Hídrica e o Considerar em inglês, a
+  Spell Pierce em português); o título lido decidiu 27, todas certas, e sobrou 1 erro (a Explosão Hídrica, que ele não leu).
+  O nome igual nas duas línguas (Delver of Secrets) fica com a comparação das imagens.
+- **O OCR comum (`ocr.py`) e o título como dado do jogo (`Game.title_band`):** o motor, a leitura de uma faixa e a comparação
+  com os nomes saíram do rodapé e da pilha para um módulo só. Onde o título fica é do jogo: Magic tem a faixa; Lorcana e
+  Pokémon ainda não (não medido), e nos buracos da pilha deles o título não é lido (antes, lia a faixa de Magic).
 - **O desempate pela imagem no idioma da carta:** as imagens em português do catálogo são mais borradas (uns 50 KB contra
   80 a 150 KB) e parecem mais com o vídeo borrado de qualquer impressão: com elas, uma carta em inglês empatava as duas
   impressões que o número lido apontava. A comparação passou a ser com a imagem no idioma da carta.
@@ -644,8 +654,10 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   sozinho. Nos gabaritos da #88, #91 e #92, com folga de 1,3 vez sobre a segunda, acertava casos que o rodapé não lê (as Seize
   the Day, as Tormod's Crypt da DMR), mas a Thought Scour da DKA saía IMA com folga de 1,42, e o Bofur HOB 251 saía 215 por
   1,27, logo abaixo da folga: fica de fora.
-- **Não resolvido:** a cópia ilegível de uma carta sem cópia confirmada (ou marcada no idioma errado pelo título) continua
-  com a escolha do reconhecimento.
+- **Não resolvido:** a cópia ilegível de uma carta sem cópia confirmada continua com a escolha do reconhecimento. E a
+  lista de cartas depende da memória livre na hora do scan: o orçamento de pontos por carta do índice único sai dela
+  (`scan.plan_workers`), e a mesma pipeline, com os mesmos sets, achou 60 cartas com 10 GB livres e 59 com a memória
+  cheia (uma carta fraca, de 12 pontos, some com mais pontos por carta). Ver o roadmap.
 
 ## Em aberto (do dono)
 

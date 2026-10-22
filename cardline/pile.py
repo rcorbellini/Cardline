@@ -18,6 +18,9 @@ from collections.abc import Callable
 import cv2
 import numpy as np
 
+from . import games, ocr
+from .ocr import name_of, norm_name  # noqa: F401  (os buracos comparam o título lido com os nomes do catálogo)
+
 MAX_PAN = 1.0  # a câmera passeou mais que isso (larguras do quadro, `track.travel`): é a mesa, não uma pilha
 MIN_CARDS = 8  # cartas achadas para falar em pilha
 SHARE = 0.7  # fração delas no mesmo lugar do quadro
@@ -38,7 +41,6 @@ TRACE_DIP = 0.5  # o quadro com menos que isso dos pontos do vizinho mais forte 
 TRACE_MARGIN = 2  # quadros do scan de cada lado da queda: a carta começa a sair antes dela
 HOLE_MIN_S = 0.4  # sem carta firme por isso, entre duas cartas da pilha, pode ser uma carta que o reconhecimento não viu
 HOLE_FRAMES = 3  # os quadros mais nítidos do buraco: neles o título é lido e a carta candidata é conferida
-TITLE_BAND = (0.03, 0.12, 0.04, 0.80)  # o título na carta endireitada: y0, y1, x0, x1 (frações)
 TITLE_MIN = 0.85  # semelhança mínima do título lido com o nome (o reflexo da foil troca letras: "Fabled Dassage", 0,92)
 TITLE_MARGIN = 0.1  # ...e a folga sobre o segundo nome mais parecido
 TITLE_HINT = 0.8  # um título lido com menos que TITLE_MIN ainda vira sugestão a partir disso (0,7 trazia lixo: "ective inier" virava Scrivener)
@@ -511,38 +513,9 @@ def holes(events: list[dict], fps: float) -> list[tuple[int, int]]:
     return [(end + 1, start - 1) for (_, end), (start, _) in zip(spans, spans[1:]) if start - end - 1 >= need]
 
 
-def norm_name(name: str) -> str:
-    """O nome para comparar com o título lido: só letras e números, sem acento, da face da frente."""
-    import unicodedata
-
-    face = name.split(" // ")[0]
-    return "".join(ch for ch in unicodedata.normalize("NFKD", face).encode("ascii", "ignore").decode().lower() if ch.isalnum())
-
-
-def name_of(text: str, names: dict[str, str]) -> tuple[str, float, float] | None:
-    """O nome de carta (de `names`, nome normalizado → nome) mais parecido com o título lido: (nome, semelhança, folga sobre
-    o segundo mais parecido)."""
-    import difflib
-
-    key = norm_name(text)
-    if len(key) < 4:
-        return None
-    near = sorted(((difflib.SequenceMatcher(None, key, k).ratio(), n) for k, n in names.items() if abs(len(k) - len(key)) <= 4),
-                  reverse=True)[:2]
-    if not near:
-        return None
-    return near[0][1], near[0][0], near[0][0] - (near[1][0] if len(near) > 1 else 0.0)
-
-
-def read_title(crop: np.ndarray) -> str:
-    """O título da carta endireitada (RGB), lido pelo OCR do rodapé (`footer`)."""
-    from . import footer
-
-    h, w = crop.shape[:2]
-    y0, y1, x0, x1 = TITLE_BAND
-    gray = cv2.cvtColor(crop[int(h * y0):int(h * y1), int(w * x0):int(w * x1)], cv2.COLOR_RGB2GRAY)
-    big = cv2.resize(cv2.createCLAHE(2.0, (8, 8)).apply(gray), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-    return " ".join(r[1] for r in (footer._ocr()(cv2.cvtColor(big, cv2.COLOR_GRAY2BGR), use_cls=False)[0] or []))
+def read_title(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:
+    """O título da carta endireitada (RGB), na faixa do jogo (`games.Game.title_band`)."""
+    return ocr.read_band(crop, band)
 
 
 def card_points(settings, code: str, crops: list[np.ndarray], features: int, cache: dict | None = None) -> dict[str, int]:
@@ -644,6 +617,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
     ordered = sorted(events, key=lambda ev: ev["frames"][0]["i"])
     matchers: dict = {}
     out = []
+    band = games.get(game).title_band
     for n, (a, b) in enumerate(spans):
         progress(None, f"Olhando os buracos da pilha ({n + 1}/{len(spans)})")
         place = local_place(records, quad, a, b)
@@ -652,7 +626,8 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
         neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
         sharpest = sorted(gray, key=lambda i: -sharpness(gray[i]))[:2 * HOLE_FRAMES]
-        texts = {i: read_title(color[i]) for i in sharpest}
+        # o título só onde o jogo diz onde ele fica (`Game.title_band`); sem isso, os buracos ficam só com a reconferência
+        texts = {i: read_title(color[i], band) if band else "" for i in sharpest}
         reads = {i: name_of(texts[i], names) for i in sharpest}
         near = [norm_name(n) for n in neighbors]
 

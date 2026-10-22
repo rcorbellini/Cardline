@@ -20,16 +20,6 @@ BANNER = "&2017 WardoftheCst | 251/279R | XLN·EN MILIVOI CERAN"
 GLOIN_PRINTINGS = [("ltr-132", "mtg-ltr", "132"), ("ltr-360", "mtg-ltr", "360"), ("ltr-583", "mtg-ltr", "583")]
 
 
-def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
-    """O OCR divide a CPU com o resto da pipeline: os três modelos (detecção, orientação, leitura) ficam no limite."""
-    pytest.importorskip("rapidocr_onnxruntime")
-    monkeypatch.setattr(footer, "_engine", None)
-    eng = footer._ocr()
-    for model in (eng.text_det, eng.text_cls, eng.text_rec):
-        opts = (getattr(model, "infer", None) or model.session).session.get_session_options()
-        assert (opts.intra_op_num_threads, opts.inter_op_num_threads) == (footer.THREADS, 1)
-
-
 def test_the_collector_numbers_leave_out_power_toughness_set_size_and_year():
     assert footer.numbers(GLOIN) == {360}  # sem o 3/3 e sem o 2023 do copyright
     assert footer.numbers(BANNER) == {251}  # sem o 279, o tamanho do set
@@ -155,6 +145,23 @@ def test_the_scan_takes_the_printing_and_the_foil_from_the_footer(twin, monkeypa
 
     monkeypatch.setattr(footer, "_ocr", missing)
     assert scan.scan_video(settings, photo, settings.root / "r3", sets, progress, "cadastro", "magic")["cards"][0]["card_id"] == chosen
+
+
+def test_the_title_read_by_the_ocr_sets_the_language_of_the_scanned_card(twin, monkeypatch):
+    """A ligação: o título lido no recorte inteiro da carta chega ao idioma gravado no scan.json (o nome em português vem
+    das impressões da carta no catálogo)."""
+    from cardline import ocr
+
+    settings, photo = twin
+    con = db.connect(settings.db_path)
+    con.execute("UPDATE cards SET name_pt = 'Gêmea' WHERE name = 'Twin'")
+    con.commit()
+    sets = ["mtg-aaa", "mtg-bbb"]
+    off = dataclasses.replace(settings, footer_ocr=False)
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Gemea" if crop.shape[0] > 600 else "")
+    assert scan.scan_video(off, photo, settings.root / "r1", sets, progress, "cadastro", "magic")["cards"][0]["lang"] == "pt"
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Twin")
+    assert scan.scan_video(off, photo, settings.root / "r2", sets, progress, "cadastro", "magic")["cards"][0]["lang"] is None
 
 
 def test_the_list_reprint_with_the_same_footer_does_not_block_the_only_printing_of_a_set():

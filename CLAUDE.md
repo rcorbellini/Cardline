@@ -64,7 +64,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   - `update_*` muda uma opção depois de criada e marca o resto como desatualizado (`mark_stale`).
   - Há três tipos: `abertura`, `cadastro` (sem vídeo nem valor pago) e `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados").
 - Reconhecimento: `index.py` (SIFT das imagens oficiais), `matcher.py`, `scan.py`, `foil.py` (a foil é deduzida
-  pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama).
+  pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama). Os modos do cadastro em
+  vídeo: `pile.py` (pilha) e `track.py` (mesa); o fichário é o `scan._segment_grid`. A impressão e o idioma de Magic:
+  `footer.py` (rodapé) e `titlelang.py` (título), com o OCR comum em `ocr.py`.
 - Vídeo: `clips.py` (o clipe de cada carta, tirado do vídeo da pipeline e endireitado, para a mídia do exemplar), `overlay.py`, com o tema de cores, a capa, o painel do topo, as etiquetas e o resumo. `cards3d.py`
   desenha as cartas em 2,5D da capa. Completam `audio.py`, `video.py` (ffmpeg), `narration.py` (roteiro, voz
   XTTS e conferência das falas com o Whisper) e `foilvision.py` (o passo opcional `foil`: CLIP sugere quais cartas parecem foil;

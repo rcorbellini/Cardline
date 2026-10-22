@@ -3,7 +3,10 @@
 Usa os sets que a produção já detectou (`sets.json`) e as opções da pipeline (modo de gravação, sets incluídos e
 desligados), como a pipeline faz, e grava a saída em data/replay-scan/<id><sufixo>, sem tocar na produção.
 
-    scripts/perf/isolado.sh env PYTHONPATH=$PWD ~/cardline/.venv/bin/python scripts/perf/replay_pilha.py 88 [--sem-rastro]
+    scripts/perf/isolado.sh env PYTHONPATH=$PWD ~/cardline/.venv/bin/python scripts/perf/replay_pilha.py 88 [--sem-rastro] [--memoria GB]
+
+`--memoria GB` faz o scan enxergar só tanta memória livre: o orçamento de pontos por carta do índice único sai da memória livre
+na hora (`scan.plan_workers`), e o PC ocupado (outro processo, o Ollama) dá menos pontos por carta.
 """
 
 from __future__ import annotations
@@ -25,6 +28,10 @@ if __name__ == "__main__":
     if "--sem-rastro" in sys.argv:
         settings = dataclasses.replace(settings, pile_trace=False)
         suffix = "-sem-rastro"
+    if "--memoria" in sys.argv:
+        gb = float(sys.argv[sys.argv.index("--memoria") + 1])
+        scan._mem_available = lambda: int(gb * 2**30)
+        suffix += f"-mem{gb:g}"
     db = sqlite3.connect(f"file:{settings.db_path}?mode=ro", uri=True)
     db.row_factory = sqlite3.Row
     run = db.execute("SELECT user_id, kind, game, video, set_hint, options FROM runs WHERE id = ?", (rid,)).fetchone()
