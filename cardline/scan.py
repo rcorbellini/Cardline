@@ -687,6 +687,8 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path, prefix: str =
                           "rarity": row["rarity"], "ink": row["ink"], "foil": False, "foil_reason": None, "t": t,
                           "t_end": max(t, round(h["end"] / fps, 2)),
                           "inliers": h.get("points"), "frames": h["end"] - h["start"] + 1, "quad": h["quad"],
+                          # o quadro do recorte e o lugar: o recorte é refeito na resolução do vídeo (`_hd_crops`), como os outros
+                          "best_t": round(h["best"] / fps, 2) if "best" in h else None, "best_quad": h["quad"],
                           "crop": f"crops/{uid}.jpg", "alternatives": [], "found_by": h["by"]})
         elif h.get("suggestions"):
             uid = f"u{len(unsure) + 1}"
@@ -1174,8 +1176,13 @@ def _pokemon_lang(s: Scan) -> None:
 
 def _title_stage(s: Scan) -> None:
     """Magic: o nome pelo título lido (`titlename.py`): a carta que a imagem trocou por outra (a certa num set fora do scan,
-    ou fora do catálogo). Antes do rodapé, que acerta a impressão da carta trocada."""
-    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+    ou fora do catálogo) e, na pilha, as duas cartas que a imagem casou como uma. Antes do rodapé, que acerta a impressão da
+    carta trocada."""
+    indexed = lambda code: index_path(s.settings, code).exists()  # noqa: E731
+    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, indexed)
+    if s.piled and titlename.split(s.con, s.cards, s.info, s.run_dir, s.progress, s.set_codes, indexed):
+        for n, c in enumerate(s.cards):
+            c["slot"] = n + 1
 
 
 def _footer_stage(s: Scan) -> None:

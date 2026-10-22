@@ -517,6 +517,7 @@ def test_what_the_holes_reveal_reaches_the_scan_as_a_card_and_as_an_unidentified
     assert given["extra"]["01"] and all(isinstance(j, np.ndarray) for j in given["extra"]["01"])
     hole = next(c for c in res["cards"] if c["uid"] == "h1")
     assert (hole["card_id"], hole["found_by"], hole["t"], hole["t_end"]) == ("mtg-bbb-7", "título", 1.2, 1.5)
+    assert (hole["best_t"], hole["best_quad"]) == (1.3, PLACE)  # o quadro do recorte: refeito na resolução do vídeo, como os outros
     assert [c["name"] for c in res["cards"]].count("Uma") == 1  # o buraco que repetia a carta parada saiu
     # o tempo em tela de verdade (o último quadro em que a carta foi vista, não o começo da seguinte) e onde ela estava
     card = next(c for c in res["cards"] if c["uid"] == "01")

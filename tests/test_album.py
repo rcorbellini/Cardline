@@ -98,6 +98,7 @@ def test_the_album_scan_writes_the_card_of_the_pocket(tmp_path, monkeypatch):
     assert [c["uid"] for c in s.cards] == ["01", "b1", "02"] and [c["slot"] for c in s.cards] == [1, 2, 3]
     pocket = s.cards[1]
     assert (pocket["card_id"], pocket["found_by"], pocket["t"], pocket["t_end"], pocket["inliers"]) == ("pkm-sv07-030", "bolso", 3.7, 4.0, 233)
+    assert pocket["best_t"] == 3.9 and pocket["best_quad"] == card_at(0, 0).tolist()
     assert (tmp_path / pocket["crop"]).exists()
     steps = scan.steps_for(settings, "pokemon", "cadastro", "fichario")
     assert "os bolsos vazios do álbum" in steps and "os bolsos vazios do álbum" not in scan.steps_for(settings, "magic", "cadastro", "pilha")

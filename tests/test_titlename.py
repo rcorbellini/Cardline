@@ -152,3 +152,78 @@ def test_the_scan_writes_the_card_of_the_title(tmp_path, monkeypatch):
     assert (got["card_id"], got["name"], got["renamed"]["from"]) == ("mtg-zzz-4", "Gold-Forged Thopteryx", "mtg-aaa-1")
     off = dataclasses.replace(settings, footer_ocr=False)
     assert scan.scan_video(off, tmp_path / "foto.jpg", tmp_path / "r2", ["mtg-aaa"], progress, "cadastro", "magic")["cards"][0]["card_id"] == "mtg-aaa-1"
+
+
+def test_the_names_read_along_a_card_are_the_cards_in_it():
+    reads = [(1.0, "Breeding Pool"), (1.2, "Breeding Pool"), (1.4, "Scalding Tarn"), (1.6, "Scalding Tarn"), (1.8, "Scalding Tarn")]
+    assert titlename.runs_of(reads, "Submerged Boneyard", set()) == [["Breeding Pool", 1.0, 1.2], ["Scalding Tarn", 1.4, 1.8]]
+    # um nome lido uma vez só é pedaço de outro título; o da própria carta basta uma vez; o da vizinha (chegando) não conta
+    reads = [(1.0, "Glimmervoid"), (1.2, "Glimmervoid"), (1.4, "Pillow Fort"), (1.6, "Pillar of the Paruns"), (1.8, "Spire of Industry"),
+             (2.0, "Spire of Industry")]
+    assert titlename.runs_of(reads, "Pillar of the Paruns", {"Spire of Industry"}) == [["Glimmervoid", 1.0, 1.2],
+                                                                                         ["Pillar of the Paruns", 1.6, 1.6]]
+
+
+class _Info:
+    width, height = 600, 900
+
+
+def _frames(n):
+    def read(info, side, fps=None, start=None, duration=None):
+        for _ in range(n):
+            yield np.full((900, 600, 3), 120, np.uint8)
+    return read
+
+
+def test_two_cards_the_picture_matched_as_one_become_two(catalog, monkeypatch):
+    from cardline import video
+
+    con, root = catalog
+    quad = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
+    before = card("01", 0.0, "orc-5", "Exotic Orchard", root) | {"t_end": 1.0, "inliers": 90, "best_quad": quad}
+    merged = card("02", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 2.2, "inliers": 28, "best_quad": quad}
+    after = card("03", 2.2, "pil-3", "Pillar of the Paruns", root) | {"t_end": 3.0, "inliers": 25, "best_quad": quad}
+    cards = [before, merged, after]
+    monkeypatch.setattr(video, "read_frames", _frames(6))
+    titles = iter(["Chromatic Lantern", "Chromatic Lantern", "Chromatic Lanfern", "Exotic Orchard", "Exotic Orchard", "Exotic Orchard",
+                   "Pillar of the Paruns", "Pillar of the Paruns", "Pillar of the Paruns"])
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: next(titles, ""))
+    # a do meio: "Chromatic Lantern" e depois "Exotic Orchard" (a de antes, chegando de volta? não: a vizinha não conta)
+    assert titlename.split(con, cards, _Info(), root, progress, ["mtg-lan"], lambda code: True) == 0
+    titles = iter(["Chromatic Lantern", "Chromatic Lantern", "Chromatic Lanfern", "Pillow Fort", "Anel Solar", "Anel Solar",
+                   "Pillar of the Paruns"])
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: next(titles, ""))
+    assert titlename.split(con, cards, _Info(), root, progress, ["mtg-lan"], lambda code: True) == 1
+    assert [c["name"] for c in cards] == ["Exotic Orchard", "Chromatic Lantern", "Sol Ring", "Pillar of the Paruns"]
+    lantern, ring = cards[1], cards[2]
+    assert (lantern["uid"], lantern["t"], lantern["t_end"], lantern["found_by"], lantern["set"]) == ("t1", 1.0, 1.8, "título", "mtg-lan")
+    assert (ring["uid"], ring["t"], ring["t_end"]) == ("02", 1.8, 2.2)  # a da imagem, que o título confirmou, fica com o resto
+    assert (root / "crops/t1.jpg").exists()
+
+
+def test_when_the_picture_got_both_wrong_the_card_takes_the_first_name(catalog, monkeypatch):
+    from cardline import video
+
+    con, root = catalog
+    quad = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
+    wrong = card("01", 1.0, "orc-5", "Exotic Orchard", root) | {"t_end": 2.2, "inliers": 28, "best_quad": quad}
+    cards = [wrong]
+    monkeypatch.setattr(video, "read_frames", _frames(6))
+    titles = iter(["Chromatic Lantern"] * 3 + ["Pillar of the Paruns"] * 3)
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: next(titles, ""))
+    assert titlename.split(con, cards, _Info(), root, progress, [], lambda code: True) == 1
+    assert [(c["name"], c["t"], c["t_end"]) for c in cards] == [("Chromatic Lantern", 1.0, 1.6), ("Pillar of the Paruns", 1.6, 2.2)]
+    assert cards[0]["renamed"]["from"] == "orc-5"
+
+
+def test_strong_short_or_hole_cards_are_not_read_along(catalog, monkeypatch):
+    from cardline import video
+
+    con, root = catalog
+    quad = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
+    cards = [card("01", 1.0, "orc-5", "Exotic Orchard", root) | {"t_end": 2.2, "inliers": 90, "best_quad": quad},
+             card("02", 3.0, "sol-1", "Sol Ring", root) | {"t_end": 3.4, "inliers": 20, "best_quad": quad},
+             card("03", 5.0, "pil-3", "Pillar of the Paruns", root) | {"t_end": 6.4, "inliers": 20, "best_quad": quad, "found_by": "título"}]
+    read = []
+    monkeypatch.setattr(video, "read_frames", lambda *a, **k: read.append(1) or iter([]))
+    assert titlename.split(con, cards, _Info(), root, progress, [], lambda code: True) == 0 and read == []

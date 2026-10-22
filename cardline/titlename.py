@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 import cv2
+import numpy as np
 
 from . import db, games, ocr, titlelang
 
@@ -96,3 +97,109 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
         renamed += 1
     cards[:] = [c for c in cards if c not in merged]
     return renamed, len(merged)
+
+
+TRACE_WEAK = 60  # pilha: a carta firmada com menos pontos que isso é lida ao longo do trecho dela (pode ser duas)...
+TRACE_MIN_S = 0.6  # ...se ficou à vista pelo menos isso (duas cartas no mesmo trecho)
+TRACE_RATE = 5.0  # leituras do título por segundo do trecho...
+TRACE_MAX = 8  # ...até tantas
+TRACE_READS = 2  # leituras seguidas para um nome valer como carta (uma leitura só pode ser um pedaço de outro título)
+SIDE = 680  # o recorte lido, em pixels de altura (o da análise de Magic)
+
+
+def _warp(frame: np.ndarray, quad) -> np.ndarray:
+    h, w = frame.shape[:2]
+    width = round(SIDE * 488 / 680)
+    rect = np.float32([[0, 0], [width, 0], [width, SIDE], [0, SIDE]])
+    return cv2.warpPerspective(frame, cv2.getPerspectiveTransform(np.float32(quad) * np.float32([w, h]), rect), (width, SIDE),
+                               flags=cv2.INTER_AREA)
+
+
+def runs_of(reads: list[tuple[float, str]], own: str, near: set[str]) -> list[list]:
+    """As cartas que as leituras do título mostram, em ordem: [nome, primeira leitura, última leitura]. O nome da carta de antes ou
+    de depois (ela chegando ou saindo) não conta; um nome precisa de `TRACE_READS` leituras seguidas, menos o da própria carta, que
+    já tem a imagem (ou o título do recorte) por ela."""
+    runs: list[list] = []
+    for t, name in reads:
+        if runs and runs[-1][0] == name:
+            runs[-1][2], runs[-1][3] = t, runs[-1][3] + 1
+        else:
+            runs.append([name, t, t, 1])
+    return [r[:3] for r in runs if r[0] not in near and (r[3] >= TRACE_READS or r[0] == own)]
+
+
+def split(con, cards: list[dict], info, run_dir: Path, progress, sets: list[str], indexed: Callable[[str], bool]) -> int:
+    """Pilha: a carta fraca e longa pode ser duas, que a imagem casou como uma (a mesma carta errada nas duas: a Breeding Pool e a
+    Scalding Tarn da #105 viravam uma Submerged Boneyard; a Glimmervoid e a Pillar of the Paruns da #106, uma Exotic Orchard). O
+    título lido em alguns quadros ao longo do trecho dela diz quantas são (`runs_of`): a carta fica com o nome da primeira (ou
+    com o dela, se ele está entre os lidos) e as outras entram depois dela, cada uma no trecho em que foi lida. Devolve quantas
+    entraram; sem o OCR, nenhuma."""
+    from .video import read_frames
+
+    band = games.get("magic").title_band
+    names: dict[str, str] | None = None
+    order = sorted(cards, key=lambda c: c["t"])
+    todo = [c for c in order if not c.get("found_by") and (c.get("inliers") or 0) < TRACE_WEAK and c.get("best_quad") is not None
+            and (c.get("t_end") or c["t"]) - c["t"] >= TRACE_MIN_S]
+    side = min(info.width, info.height)
+    added: list[dict] = []
+    for n, c in enumerate(todo):
+        progress(None, f"Lendo o título ao longo das cartas fracas ({n + 1}/{len(todo)})")
+        span = c["t_end"] - c["t"]
+        count = int(min(TRACE_MAX, max(3, round(span * TRACE_RATE))))
+        reads: list[tuple[float, str]] = []
+        crops: dict[str, np.ndarray] = {}
+        try:
+            for j, frame in enumerate(read_frames(info, side, fps=count / span, start=c["t"], duration=span)):
+                if j >= count:
+                    break
+                crop = _warp(frame, c["best_quad"])
+                text = ocr.read_band(crop, band)
+                names = names if names is not None else catalog_names(con)
+                got = ocr.name_of(text, names)
+                if got and got[1] >= OTHER_MIN and got[2] >= OTHER_MARGIN:
+                    t = round(c["t"] + j * span / count, 2)
+                    reads.append((t, got[0]))
+                    crops.setdefault(got[0], crop)
+        except ocr.Unavailable:
+            return len(added)
+        k = order.index(c)
+        near = {x["name"] for x in order[max(0, k - 1):k] + order[k + 1:k + 2]}
+        found = runs_of(reads, c["name"], near)
+        if len(found) < 2:
+            continue
+        keep = next((r for r in found if r[0] == c["name"]), found[0])
+        if keep[0] != c["name"]:  # a imagem errou as duas: a carta fica com a primeira lida
+            row = _printing(con, keep[0], sets, indexed)
+            old = c["card_id"]
+            c.update(card_id=row["id"], set=row["set_code"], number=row["number"], name=row["name"], name_pt=row["name_pt"],
+                     version=row["version"], rarity=row["rarity"], ink=row["ink"], renamed={"from": old, "title": keep[0]})
+            c["alternatives"] = [{"card_id": old, "inliers": c.get("inliers")}] + [
+                a for a in c.get("alternatives", []) if a["card_id"] not in (old, row["id"])][:2]
+            cv2.imwrite(str(run_dir / c["crop"]), cv2.cvtColor(crops[keep[0]], cv2.COLOR_RGB2BGR))
+        end = c["t_end"]
+        end_of = lambda i: found[i + 1][1] if i + 1 < len(found) else end  # noqa: E731  (até o título seguinte)
+        for i, r in enumerate(found):
+            if r is keep:
+                continue
+            row = _printing(con, r[0], sets, indexed)
+            uid = f"t{len(added) + 1}"
+            cv2.imwrite(str(run_dir / f"crops/{uid}.jpg"), cv2.cvtColor(crops[r[0]], cv2.COLOR_RGB2BGR))
+            added.append({**{key: v for key, v in c.items() if key not in ("renamed", "footer", "maybe_same_as")},
+                          "uid": uid, "card_id": row["id"], "set": row["set_code"], "number": row["number"], "name": row["name"],
+                          "name_pt": row["name_pt"], "version": row["version"], "rarity": row["rarity"], "ink": row["ink"],
+                          "t": r[1], "t_end": end_of(i), "best_t": r[1], "crop": f"crops/{uid}.jpg", "inliers": None,
+                          "alternatives": [], "found_by": "título"})
+        at = found.index(keep)  # a carta que ficou: o trecho dela, sem o das que entraram
+        if at > 0:
+            c["t"] = keep[1]
+        c["t_end"] = end_of(at)
+    cards += added
+    cards.sort(key=lambda c: c["t"])
+    return len(added)
+
+
+def _printing(con, name: str, sets: list[str], indexed: Callable[[str], bool]):
+    rows = con.execute("SELECT id, set_code FROM cards WHERE game = 'magic' AND name = ?", (name,)).fetchall()
+    rows.sort(key=lambda r: (r[1] not in sets, not indexed(r[1])))
+    return db.card(con, rows[0][0])
