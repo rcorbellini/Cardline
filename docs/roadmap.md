@@ -52,8 +52,25 @@ Por cima, sem nunca afetar a detecção (inegociável):
   em Lorcana, "23/204 · EN · 2"); o símbolo da coleção é só de Magic.
 - **P2, os sets antigos de Magic:** sem número; a cor da borda, o símbolo (os básicos até a 5ª não têm), o ano do copyright (1995
   na 4ª, 1997 na 5ª) e o canto da Alpha separam as impressões. Precisa de um vídeo com cartas antigas.
-- **P3, velocidade:** a reconferência dos quadros sem carta monta o índice completo de cada set: buscar antes no índice HNSW
-  quais sets valem a pena, com a bancada provando que nenhuma carta se perde.
+- **P3, velocidade** (análise de 22/10, nas rodadas inteiras da bancada e nos passos da produção):
+  - **Onde o tempo vai, na pilha** (#88, #92, #105: 21 a 42 min): os quadros sem carta de novo, 27–30% (cada recorte buscado no
+    índice completo de cada set, 0,28 s por busca; montar o índice de um set leva 2 a 5 s); a leitura do vídeo, 21–29%; as iguais
+    em sequência, 11–17%; os buracos, 9–10%; o OCR do rodapé e dos títulos, ~20%, em série. **Na abertura e no álbum:** a leitura,
+    40–77%, e o recorte em alta resolução, 18–33% (um ffmpeg por carta, em série). **Fora da bancada:** "Detectar coleções" leva
+    1,3 a 5,7 min por pipeline (na #16, mais que a identificação). A decodificação do vídeo pesa 2%.
+  - **O achado maior:** os vídeos de pilha da bancada têm de 464 a 1008 px no lado menor e são ampliados para 1620 antes do SIFT
+    (2,6 vezes mais pixels na #105 e na #106, 12 vezes na #91 e na #92), sem informação nova.
+  - **A: o mesmo resultado, garantido** (prova: `comparar.py --identico` contra a rodada anterior): o OCR em paralelo (rodapé,
+    títulos, buracos); a reconferência e os outros sets com mais processos (o limite de 4 conta 3,5 GB por processo, e o índice
+    de um set ocupa ~1,5 GB); as janelas das iguais em sequência em paralelo; as leituras do recorte em alta resolução em paralelo;
+    na detecção dos sets, as consultas ao HNSW em threads e a confirmação dos candidatos em processos; o índice completo de cada
+    set montado uma vez por pipeline (hoje, até cinco etapas o montam de novo). Estimado: a pilha 35 a 45% mais rápida e a
+    detecção dos sets em ~1 a 2 min.
+  - **B: deve dar o mesmo, pede a bancada** (nenhuma carta a menos): o SIFT na resolução do próprio vídeo, sem ampliar (a leitura
+    das pilhas 2 a 5 vezes mais rápida); as iguais em sequência a no máximo 30 quadros por segundo (as gravações de tela têm 120);
+    o HNSW escolhendo os sets candidatos antes da busca completa, na reconferência e nos outros sets.
+  - **C: a GPU** (uma RTX 3060 Ti parada; o driver descasado pede um reinício): o SIFT, o OCR e a decodificação. Muda os pontos do
+    SIFT e pede revalidar tudo; fica para depois de A e B.
 - **P3, ao vivo:** quando o dono decidir.
 
 ## Vídeos-chave que faltam gravar
