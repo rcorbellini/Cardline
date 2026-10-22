@@ -4,7 +4,7 @@
  "kind": "cadastro",
  "mode": "pilha",
  "total": 100,
- "note": "Reel de um deck de Commander (Ureni), o baralho na mão, a carta da frente passa para o lado. Gabarito só de nomes.",
+ "note": "Reel de um deck de Commander (Ureni), o baralho na mão, a carta da frente passa para o lado. Gabarito só de nomes, da decklist, conferida no vídeo: três cartas têm outro nome impresso (Dragon of Mount Gulg, Newfound Adventure, We Want... A SHRUBBERY!) e entram pelo nome oficial.",
  "origin": "decklist do deck",
  "cards": [
   {
@@ -60,7 +60,7 @@
    "count": 1
   },
   {
-   "name": "Dragon of Mount Gulg",
+   "name": "Ancient Copper Dragon",
    "count": 1
   },
   {
@@ -204,7 +204,7 @@
    "count": 1
   },
   {
-   "name": "Newfound Adventure",
+   "name": "Farseek",
    "count": 1
   },
   {
@@ -360,7 +360,7 @@
    "count": 1
   },
   {
-   "name": "We Want . . . A SHRUBBERY!",
+   "name": "Three Visits",
    "count": 1
   },
   {
@@ -383,10 +383,5 @@
    "name": "Yavimaya Coast",
    "count": 1
   }
- ],
- "outside_catalog": [
-  "Dragon of Mount Gulg",
-  "Newfound Adventure",
-  "We Want . . . A SHRUBBERY!"
  ]
 }

@@ -79,8 +79,9 @@ def run_case(rid: int, out: Path) -> None:
     (out / "tempo.json").write_text(json.dumps({"seconds": round(time.time() - t0, 1)}))
 
 
-def score(gt: dict, result: dict) -> dict:
-    """A nota de um scan contra o gabarito."""
+def score(gt: dict, result: dict, name_of=None) -> dict:
+    """A nota de um scan contra o gabarito. `name_of` (card_id → nome) conta as cartas que faltam mas estão para conferir com a
+    sugestão certa (a pessoa confirma num toque)."""
     want = collections.Counter()
     shown: dict[str, str] = {}
     for c in gt["cards"]:
@@ -99,6 +100,16 @@ def score(gt: dict, result: dict) -> dict:
     out = {"total": sum(want.values()), "reachable": reachable, "found": found,
            "missing": {n: k for n, k in missing.items() if key(n) not in outside}, "outside": {n: k for n, k in missing.items() if key(n) in outside},
            "extra": extra, "unsure": len(result.get("unsure", []))}
+    if name_of is not None:
+        lacking = {key(n): k for n, k in out["missing"].items()}
+        hinted = 0
+        for u in result.get("unsure", []):
+            top = (u.get("candidates") or [{}])[0].get("card_id")
+            k = key(name_of(top)) if top else None
+            if k and lacking.get(k, 0) > 0:
+                lacking[k] -= 1
+                hinted += 1
+        out["hinted"] = hinted
     for field in ("printing", "lang"):
         lines = [c for c in gt["cards"] if c.get(field)]
         if not lines:
@@ -138,8 +149,9 @@ def table(rows: list[dict], before: dict[int, dict] | None = None) -> str:
         pr = f"{s['printing']['right']} de {s['printing']['checked']}{delta(r['run'], 'printing', s['printing']['right'])}" if "printing" in s else "—"
         lg = f"{s['lang']['right']} de {s['lang']['checked']}{delta(r['run'], 'lang', s['lang']['right'])}" if "lang" in s else "—"
         outside = f" (+{sum(s['outside'].values())} fora do catálogo)" if s["outside"] else ""
+        hint = f" ({s['hinted']} com a sugestão certa)" if s.get("hinted") else ""
         lines.append(f"| #{r['run']} {r['label']} | {s['found']} de {s['reachable']}{outside}{delta(r['run'], 'found', s['found'])} | {miss} | {extra} | "
-                     f"{pr} | {lg} | {s['unsure']} | {r.get('seconds', 0) / 60:.1f} min | {r.get('peak_gb', 0):.1f} GB |")
+                     f"{pr} | {lg} | {s['unsure']}{hint} | {r.get('seconds', 0) / 60:.1f} min | {r.get('peak_gb', 0):.1f} GB |")
     return "\n".join(lines)
 
 
@@ -155,6 +167,12 @@ def main() -> None:
     cases = [g for g in cases if not ids or g["run"] in ids]
     out = only_score or ROOT / "data" / "bench" / datetime.now().strftime("%Y%m%d-%H%M")
     out.mkdir(parents=True, exist_ok=True)
+    import sqlite3
+
+    from cardline.config import load_settings
+
+    db = sqlite3.connect(f"file:{load_settings().db_path}?mode=ro", uri=True)
+    name_of = lambda cid: (db.execute("SELECT name FROM cards WHERE id = ?", (cid,)).fetchone() or ("",))[0]  # noqa: E731
     rows = []
     for gt in cases:
         rid = gt["run"]
@@ -171,7 +189,7 @@ def main() -> None:
         seconds = json.loads((case_dir / "tempo.json").read_text())["seconds"] if (case_dir / "tempo.json").exists() else 0
         peak = json.loads((case_dir / "memoria.json").read_text())["peak_gb"] if (case_dir / "memoria.json").exists() else 0
         label = f"{gt['game']} {gt.get('mode') or gt['kind']}"
-        rows.append({"run": rid, "label": label, "score": score(gt, result), "seconds": seconds, "peak_gb": peak})
+        rows.append({"run": rid, "label": label, "score": score(gt, result, name_of), "seconds": seconds, "peak_gb": peak})
         print(table(rows[-1:]), flush=True)
     before = None
     if against and (against / "resultado.json").exists():
