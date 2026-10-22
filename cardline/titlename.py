@@ -101,8 +101,8 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
 
 TRACE_WEAK = 60  # pilha: a carta firmada com menos pontos que isso é lida ao longo do trecho dela (pode ser duas)...
 TRACE_MIN_S = 0.6  # ...se ficou à vista pelo menos isso (duas cartas no mesmo trecho)
-TRACE_RATE = 5.0  # leituras do título por segundo do trecho...
-TRACE_MAX = 8  # ...até tantas
+TRACE_RATE = 8.0  # leituras do título por segundo do trecho (a carta da troca rápida fica à vista uns 0,4 s: a Fabled Passage da
+TRACE_MAX = 10  # #88, num buraco com a Battlefield Forge, saía 1 vez com 5 por segundo e 3 com 8)...; até tantas
 TRACE_READS = 2  # leituras seguidas para um nome valer como carta (uma leitura só pode ser um pedaço de outro título)
 SIDE = 680  # o recorte lido, em pixels de altura (o da análise de Magic)
 
@@ -130,7 +130,8 @@ def runs_of(reads: list[tuple[float, str]], own: str, near: set[str]) -> list[li
 
 def split(con, cards: list[dict], info, run_dir: Path, progress, sets: list[str], indexed: Callable[[str], bool]) -> int:
     """Pilha: a carta fraca e longa pode ser duas, que a imagem casou como uma (a mesma carta errada nas duas: a Breeding Pool e a
-    Scalding Tarn da #105 viravam uma Submerged Boneyard; a Glimmervoid e a Pillar of the Paruns da #106, uma Exotic Orchard). O
+    Scalding Tarn da #105 viravam uma Submerged Boneyard; a Glimmervoid e a Pillar of the Paruns da #106, uma Exotic Orchard; e o
+    buraco da #88 que leu a Battlefield Forge tinha antes a Fabled Passage, lida na resolução do vídeo). O
     título lido em alguns quadros ao longo do trecho dela diz quantas são (`runs_of`): a carta fica com o nome da primeira (ou
     com o dela, se ele está entre os lidos) e as outras entram depois dela, cada uma no trecho em que foi lida. Devolve quantas
     entraram; sem o OCR, nenhuma."""
@@ -139,8 +140,8 @@ def split(con, cards: list[dict], info, run_dir: Path, progress, sets: list[str]
     band = games.get("magic").title_band
     names: dict[str, str] | None = None
     order = sorted(cards, key=lambda c: c["t"])
-    todo = [c for c in order if not c.get("found_by") and (c.get("inliers") or 0) < TRACE_WEAK and c.get("best_quad") is not None
-            and (c.get("t_end") or c["t"]) - c["t"] >= TRACE_MIN_S]
+    todo = [c for c in order if (c.get("inliers") or 0) < TRACE_WEAK and c.get("best_quad") is not None
+            and (c.get("t_end") or c["t"]) - c["t"] >= TRACE_MIN_S]  # a do buraco também: ele pode ter tido duas
     side = min(info.width, info.height)
     added: list[dict] = []
     for n, c in enumerate(todo):

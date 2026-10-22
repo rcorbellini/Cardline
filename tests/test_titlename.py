@@ -179,6 +179,7 @@ def test_two_cards_the_picture_matched_as_one_become_two(catalog, monkeypatch):
     from cardline import video
 
     con, root = catalog
+    monkeypatch.setattr(titlename, "TRACE_RATE", 5.0)  # 6 leituras em 1,2 s: uma a cada 0,2 s
     quad = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
     before = card("01", 0.0, "orc-5", "Exotic Orchard", root) | {"t_end": 1.0, "inliers": 90, "best_quad": quad}
     merged = card("02", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 2.2, "inliers": 28, "best_quad": quad}
@@ -205,6 +206,7 @@ def test_when_the_picture_got_both_wrong_the_card_takes_the_first_name(catalog, 
     from cardline import video
 
     con, root = catalog
+    monkeypatch.setattr(titlename, "TRACE_RATE", 5.0)
     quad = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]
     wrong = card("01", 1.0, "orc-5", "Exotic Orchard", root) | {"t_end": 2.2, "inliers": 28, "best_quad": quad}
     cards = [wrong]
@@ -216,7 +218,7 @@ def test_when_the_picture_got_both_wrong_the_card_takes_the_first_name(catalog, 
     assert cards[0]["renamed"]["from"] == "orc-5"
 
 
-def test_strong_short_or_hole_cards_are_not_read_along(catalog, monkeypatch):
+def test_strong_or_short_cards_are_not_read_along_but_holes_are(catalog, monkeypatch):
     from cardline import video
 
     con, root = catalog
@@ -225,5 +227,5 @@ def test_strong_short_or_hole_cards_are_not_read_along(catalog, monkeypatch):
              card("02", 3.0, "sol-1", "Sol Ring", root) | {"t_end": 3.4, "inliers": 20, "best_quad": quad},
              card("03", 5.0, "pil-3", "Pillar of the Paruns", root) | {"t_end": 6.4, "inliers": 20, "best_quad": quad, "found_by": "título"}]
     read = []
-    monkeypatch.setattr(video, "read_frames", lambda *a, **k: read.append(1) or iter([]))
-    assert titlename.split(con, cards, _Info(), root, progress, [], lambda code: True) == 0 and read == []
+    monkeypatch.setattr(video, "read_frames", lambda info, side, fps=None, start=None, duration=None: read.append(start) or iter([]))
+    assert titlename.split(con, cards, _Info(), root, progress, [], lambda code: True) == 0 and read == [5.0]  # só o buraco
