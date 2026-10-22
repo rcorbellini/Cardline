@@ -23,7 +23,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import ann, db, footer, games, photo as photos, pile, titlelang, track
+from . import ann, db, footer, games, photo as photos, pile, titlelang, titlename, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -1159,6 +1159,12 @@ def _pokemon_lang(s: Scan) -> None:
             c["lang"] = None if lang == "en" else "pt"
 
 
+def _title_stage(s: Scan) -> None:
+    """Magic: o nome pelo título lido (`titlename.py`): a carta que a imagem trocou por outra (a certa num set fora do scan,
+    ou fora do catálogo). Antes do rodapé, que acerta a impressão da carta trocada."""
+    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+
+
 def _footer_stage(s: Scan) -> None:
     """Magic: o rodapé (a impressão exata, a foil pela estrela), as cópias e a imagem quando ele não lê (`footer.py`)."""
     footer.apply(s.con, s.cards, s.run_dir, s.progress, extra=s.extra_crops, settings=s.settings)
@@ -1250,6 +1256,7 @@ RECIPE: tuple[Step, ...] = (
     Step("a reconferência das fracas", _recheck_stage),
     Step("os buracos da pilha", _holes),
     Step("o recorte na resolução do vídeo", _hd_stage, when=lambda s: s.still is None and s.settings.hd_crops),
+    Step("o nome pelo título", _title_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o idioma pelas palavras fixas", _pokemon_lang, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),

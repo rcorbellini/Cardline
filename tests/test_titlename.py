@@ -1,0 +1,142 @@
+"""O nome da carta de Magic pelo título impresso: a carta que a imagem trocou por outra volta a ser a do título."""
+import dataclasses
+
+import cv2
+import numpy as np
+import pytest
+
+from cardline import db, footer, ocr, scan, titlename
+from cardline.config import Settings
+
+progress = lambda frac, msg: None  # noqa: E731
+
+
+@pytest.fixture
+def catalog(tmp_path):
+    """Um catálogo pequeno de Magic e um recorte para cada carta do scan (o OCR é trocado pelo título que o teste quer)."""
+    settings = Settings(root=tmp_path)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    rows = [("sol-1", "mtg-sol", "1", "Sol Ring", "Anel Solar"), ("lan-9", "mtg-lan", "9", "Chromatic Lantern", None),
+            ("lan-2", "mtg-old", "2", "Chromatic Lantern", None), ("orc-5", "mtg-sol", "5", "Exotic Orchard", None),
+            ("pil-3", "mtg-pil", "3", "Pillar of the Paruns", None)]
+    db.upsert_card_rows(con, [{"id": cid, "game": "magic", "set_code": code, "number": n, "name": name, "name_pt": pt, "rarity": "rare"}
+                              for cid, code, n, name, pt in rows], "2026-10-22T00:00:00")
+    con.commit()
+    (tmp_path / "crops").mkdir()
+    return con, tmp_path
+
+
+def card(uid: str, t: float, cid: str, name: str, root) -> dict:
+    cv2.imwrite(str(root / f"crops/{uid}.jpg"), np.full((680, 488, 3), 128, np.uint8))
+    return {"uid": uid, "t": t, "card_id": cid, "name": name, "set": cid.split("-")[0], "number": "1", "crop": f"crops/{uid}.jpg",
+            "inliers": 40, "alternatives": [], "lang": None}
+
+
+def reading(titles: dict[float, str]):
+    """O OCR que lê, no recorte de cada carta, o título dado pelo tempo dela (pela ordem em que os recortes são lidos)."""
+    order = iter(titles[t] for t in sorted(titles))
+    return lambda crop, band: next(order)
+
+
+def test_the_card_the_picture_swapped_takes_the_name_of_its_title(catalog, monkeypatch):
+    con, root = catalog
+    cards = [card("01", 1.0, "sol-1", "Sol Ring", root), card("02", 2.0, "orc-5", "Exotic Orchard", root)]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lanfern", 2.0: "Exotic Orchard"}))
+    assert titlename.check(con, cards, root, progress, ["mtg-lan"], lambda code: True) == (1, 0)
+    first = cards[0]
+    assert (first["card_id"], first["name"], first["set"]) == ("lan-9", "Chromatic Lantern", "mtg-lan")  # a dos sets do scan
+    assert first["renamed"] == {"from": "sol-1", "title": "Chromatic Lanfern"}
+    assert first["alternatives"][0]["card_id"] == "sol-1"
+    assert cards[1]["card_id"] == "orc-5"  # o título confirma: fica
+
+
+def test_without_a_printing_in_the_scan_sets_it_takes_one_with_an_index(catalog, monkeypatch):
+    con, root = catalog
+    cards = [card("01", 1.0, "sol-1", "Sol Ring", root)]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern"}))
+    titlename.check(con, cards, root, progress, ["mtg-sol"], lambda code: code == "mtg-old")
+    assert cards[0]["card_id"] == "lan-2"
+
+
+def test_the_title_in_portuguese_confirms_the_card_and_a_new_name_in_portuguese_sets_the_language(catalog, monkeypatch):
+    con, root = catalog
+    cards = [card("01", 1.0, "sol-1", "Sol Ring", root)]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Anel Solar"}))
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 0)
+    cards = [card("02", 1.0, "orc-5", "Exotic Orchard", root)]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Anel Solar"}))
+    titlename.check(con, cards, root, progress, [], lambda code: True)
+    assert (cards[0]["name"], cards[0]["lang"]) == ("Sol Ring", "pt")
+
+
+def test_nothing_changes_without_strong_proof(catalog, monkeypatch):
+    con, root = catalog
+    for title in ("Chrom", "Chromatic Lumen Spire", "Pillar of Paruns Sol"):  # curto; parecido demais com nada; sem folga
+        cards = [card("01", 1.0, "sol-1", "Sol Ring", root)]
+        monkeypatch.setattr(ocr, "read_band", reading({1.0: title}))
+        assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 0), title
+        assert cards[0]["card_id"] == "sol-1"
+
+
+def test_the_title_of_the_card_before_or_after_changes_nothing(catalog, monkeypatch):
+    """O recorte do buraco da pilha pode ser de um quadro em que a carta vizinha aparece (na #105, a Misty Rainforest certa,
+    com o recorte mostrando a Maelstrom seguinte)."""
+    con, root = catalog
+    cards = [card("01", 1.0, "orc-5", "Exotic Orchard", root), card("02", 2.0, "lan-9", "Chromatic Lantern", root)]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern", 2.0: "Chromatic Lantern"}))
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 0)
+    assert [c["card_id"] for c in cards] == ["orc-5", "lan-9"]  # duas cartas da imagem: podem ser duas cópias
+
+
+def test_the_card_whose_title_is_the_neighbouring_hole_is_that_same_card(catalog, monkeypatch):
+    """Na #106, a imagem casou a Nezahal no começo da Gold-Forged Thopteryx, e o buraco logo depois leu o título dela: era uma
+    carta só."""
+    con, root = catalog
+    swapped = card("01", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 1.6}
+    hole = card("02", 1.6, "lan-9", "Chromatic Lantern", root) | {"t_end": 2.2, "found_by": "título"}
+    cards = [swapped, hole]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern", 1.6: "Chromatic Lantern"}))
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 1)
+    assert cards == [hole] and (hole["t"], hole["t_end"]) == (1.0, 2.2)
+
+
+def test_without_the_ocr_nothing_changes(catalog, monkeypatch):
+    con, root = catalog
+    cards = [card("01", 1.0, "sol-1", "Sol Ring", root)]
+
+    def missing(crop, band):
+        raise ocr.Unavailable("sem o extra")
+
+    monkeypatch.setattr(ocr, "read_band", missing)
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 0) and cards[0]["card_id"] == "sol-1"
+
+
+def test_the_scan_writes_the_card_of_the_title(tmp_path, monkeypatch):
+    """A ligação: a carta que o título trocou chega ao scan.json (com a chave do OCR desligada, não)."""
+    from PIL import Image
+
+    from cardline.index import build_set_index, image_path
+
+    settings = Settings(root=tmp_path, footer_ocr=True)
+    art = cv2.GaussianBlur(np.random.default_rng(5).integers(0, 256, (700, 500, 3), dtype=np.uint8), (0, 0), 2)
+    path = image_path(settings, "mtg-aaa", "mtg-aaa-1")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(art).save(path, "JPEG", quality=95)
+    build_set_index(settings, "mtg-aaa", ["mtg-aaa-1"])
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [{"id": "mtg-aaa-1", "game": "magic", "set_code": "mtg-aaa", "number": "1", "name": "Twin", "rarity": "rare"},
+                              {"id": "mtg-zzz-4", "game": "magic", "set_code": "mtg-zzz", "number": "4", "name": "Gold-Forged Thopteryx",
+                               "rarity": "uncommon"}], "2026-10-22T00:00:00")
+    con.commit()
+    photo = np.full((800, 700, 3), 90, np.uint8)
+    photo[50:750, 100:600] = art
+    Image.fromarray(photo).save(tmp_path / "foto.jpg", "JPEG", quality=95)
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Gold-Forged Thopteryx")
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "")
+    got = scan.scan_video(settings, tmp_path / "foto.jpg", tmp_path / "r1", ["mtg-aaa"], progress, "cadastro", "magic")["cards"][0]
+    assert (got["card_id"], got["name"], got["renamed"]["from"]) == ("mtg-zzz-4", "Gold-Forged Thopteryx", "mtg-aaa-1")
+    off = dataclasses.replace(settings, footer_ocr=False)
+    assert scan.scan_video(off, tmp_path / "foto.jpg", tmp_path / "r2", ["mtg-aaa"], progress, "cadastro", "magic")["cards"][0]["card_id"] == "mtg-aaa-1"
