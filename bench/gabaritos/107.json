@@ -1,0 +1,107 @@
+{
+ "run": 107,
+ "game": "magic",
+ "kind": "abertura",
+ "mode": null,
+ "total": 16,
+ "note": "Collector Booster de The Hobbit, gravado da tela (reel). 16 cartas, todas em inglês; o cartão da Art Series (Gleaming Splendor 4/54, aos 2,9 s) não é carta de jogo e fica fora.",
+ "origin": "cartas lidas no vídeo, a impressão pelo rodapé de cada uma (a Gleaming Splendor sem moldura, pela arte) (22/10/2026)",
+ "cards": [
+  {
+   "name": "Giant's Boulder",
+   "printing": "HOB 173",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Uneasy Partings",
+   "printing": "HOB 58",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Old Thrush",
+   "printing": "HOB 2",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Esgaroth Garrison",
+   "printing": "HOB 13",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Goblin-town",
+   "printing": "HOB 183",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Desolation Prowler",
+   "printing": "HOB 64",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Eagle of the Great Shelf",
+   "printing": "HOB 11",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Thrór's Map",
+   "printing": "HOB 179",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dreaded Bat-Cloud",
+   "printing": "HOB 206",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Swamp",
+   "printing": "HOB 196",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Along the Crooked Way",
+   "printing": "HOB 60",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "The Great Goblin",
+   "printing": "HOB 158",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Supper for Spiders",
+   "printing": "HOB 300",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Orcrist, Goblin-cleaver",
+   "printing": "HOB 236",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Beorn the Fierce",
+   "printing": "HOB 266",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Gleaming Splendor",
+   "printing": "HOB 15",
+   "lang": "en",
+   "count": 1
+  }
+ ]
+}

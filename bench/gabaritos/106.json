@@ -1,0 +1,410 @@
+{
+ "run": 106,
+ "game": "magic",
+ "kind": "cadastro",
+ "mode": null,
+ "total": 100,
+ "note": "Deck de Commander (Karn, Gilded Guardian), gravado da tela. Gabarito de nomes, da decklist; as duas do sideboard (Phyrexian Altar, Wishclaw Talisman) ficam fora até a conferência no vídeo. Cinco cartas são de sets não sincronizados (Transformers e Doctor Who): fora do catálogo.",
+ "origin": "decklist do deck, enviada pelo dono (22/10/2026); falta conferir no vídeo",
+ "cards": [
+  {
+   "name": "Adarkar Wastes",
+   "count": 1
+  },
+  {
+   "name": "Aerid Konstrari",
+   "count": 1
+  },
+  {
+   "name": "Alibou, Ancient Witness",
+   "count": 1
+  },
+  {
+   "name": "Ancient Cornucopia",
+   "count": 1
+  },
+  {
+   "name": "Ancient Den",
+   "count": 1
+  },
+  {
+   "name": "Arcane Signet",
+   "count": 1
+  },
+  {
+   "name": "Baleful Strix",
+   "count": 1
+  },
+  {
+   "name": "Battlefield Forge",
+   "count": 1
+  },
+  {
+   "name": "Botanical Sanctum",
+   "count": 1
+  },
+  {
+   "name": "Breya, Etherium Shaper",
+   "count": 1
+  },
+  {
+   "name": "Buried Ruin",
+   "count": 1
+  },
+  {
+   "name": "Chromatic Lantern",
+   "count": 1
+  },
+  {
+   "name": "Clifftop Retreat",
+   "count": 1
+  },
+  {
+   "name": "Coalstoke Gearhulk",
+   "count": 1
+  },
+  {
+   "name": "Command Tower",
+   "count": 1
+  },
+  {
+   "name": "Conjurer's Closet",
+   "count": 1
+  },
+  {
+   "name": "Craterclaw Colossus",
+   "count": 1
+  },
+  {
+   "name": "Cult of Skaro",
+   "count": 1
+  },
+  {
+   "name": "Cyberdrive Awakener",
+   "count": 1
+  },
+  {
+   "name": "Darkslick Shores",
+   "count": 1
+  },
+  {
+   "name": "Deserted Beach",
+   "count": 1
+  },
+  {
+   "name": "Devastating Onslaught",
+   "count": 1
+  },
+  {
+   "name": "Dispatch",
+   "count": 1
+  },
+  {
+   "name": "Dreamroot Cascade",
+   "count": 1
+  },
+  {
+   "name": "Enthusiastic Mechanaut",
+   "count": 1
+  },
+  {
+   "name": "Essence Flux",
+   "count": 1
+  },
+  {
+   "name": "Etherium Sculptor",
+   "count": 1
+  },
+  {
+   "name": "Evolving Wilds",
+   "count": 1
+  },
+  {
+   "name": "Exotic Orchard",
+   "count": 1
+  },
+  {
+   "name": "Fabled Passage",
+   "count": 1
+  },
+  {
+   "name": "Fateful Discovery",
+   "count": 1
+  },
+  {
+   "name": "Forest",
+   "count": 1
+  },
+  {
+   "name": "Glacial Fortress",
+   "count": 1
+  },
+  {
+   "name": "Glimmervoid",
+   "count": 1
+  },
+  {
+   "name": "Gold-Forged Thopteryx",
+   "count": 1
+  },
+  {
+   "name": "Herd Heirloom",
+   "count": 1
+  },
+  {
+   "name": "Infinite Guideline Station",
+   "count": 1
+  },
+  {
+   "name": "Inspirit, Flagship Vessel",
+   "count": 1
+  },
+  {
+   "name": "Island",
+   "count": 3
+  },
+  {
+   "name": "Jan Jansen, Chaos Crafter",
+   "count": 1
+  },
+  {
+   "name": "Jhoira, Weatherlight Captain",
+   "count": 1
+  },
+  {
+   "name": "Karn, Gilded Guardian",
+   "count": 1
+  },
+  {
+   "name": "Lich's Relic",
+   "count": 1
+  },
+  {
+   "name": "Llanowar Wastes",
+   "count": 1
+  },
+  {
+   "name": "Master Transmuter",
+   "count": 1
+  },
+  {
+   "name": "Megatron, Tyrant",
+   "count": 1
+  },
+  {
+   "name": "Mendicant Core, Guidelight",
+   "count": 1
+  },
+  {
+   "name": "Mountain",
+   "count": 1
+  },
+  {
+   "name": "Mystic Monastery",
+   "count": 1
+  },
+  {
+   "name": "Oildeep Gearhulk",
+   "count": 1
+  },
+  {
+   "name": "Optimus Prime, Hero",
+   "count": 1
+  },
+  {
+   "name": "Organic Extinction",
+   "count": 1
+  },
+  {
+   "name": "Ornithopter of Paradise",
+   "count": 1
+  },
+  {
+   "name": "Overgrown Tomb",
+   "count": 1
+  },
+  {
+   "name": "Phyrexian Metamorph",
+   "count": 1
+  },
+  {
+   "name": "Pillar of the Paruns",
+   "count": 1
+  },
+  {
+   "name": "Pinnacle Emissary",
+   "count": 1
+  },
+  {
+   "name": "Plains",
+   "count": 1
+  },
+  {
+   "name": "Prairie Stream",
+   "count": 1
+  },
+  {
+   "name": "Pyrewood Gearhulk",
+   "count": 1
+  },
+  {
+   "name": "Radiant Summit",
+   "count": 1
+  },
+  {
+   "name": "Repurposing Bay",
+   "count": 1
+  },
+  {
+   "name": "Riptide Gearhulk",
+   "count": 1
+  },
+  {
+   "name": "Rockfall Vale",
+   "count": 1
+  },
+  {
+   "name": "Saheeli, the Sun's Brilliance",
+   "count": 1
+  },
+  {
+   "name": "Sai, Master Thopterist",
+   "count": 1
+  },
+  {
+   "name": "Scrap Trawler",
+   "count": 1
+  },
+  {
+   "name": "Seat of the Synod",
+   "count": 1
+  },
+  {
+   "name": "Sharuum the Hegemon",
+   "count": 1
+  },
+  {
+   "name": "Shipwreck Marsh",
+   "count": 1
+  },
+  {
+   "name": "Shivan Reef",
+   "count": 1
+  },
+  {
+   "name": "Skrelv, Defector Mite",
+   "count": 1
+  },
+  {
+   "name": "Sol Ring",
+   "count": 1
+  },
+  {
+   "name": "Soul-Guide Lantern",
+   "count": 1
+  },
+  {
+   "name": "Soundwave, Sonic Spy",
+   "count": 1
+  },
+  {
+   "name": "Sphinx Summoner",
+   "count": 1
+  },
+  {
+   "name": "Spire of Industry",
+   "count": 1
+  },
+  {
+   "name": "Stormcarved Coast",
+   "count": 1
+  },
+  {
+   "name": "Sulfur Falls",
+   "count": 1
+  },
+  {
+   "name": "Sulfurous Springs",
+   "count": 1
+  },
+  {
+   "name": "Swamp",
+   "count": 1
+  },
+  {
+   "name": "Swan Song",
+   "count": 1
+  },
+  {
+   "name": "Swords to Plowshares",
+   "count": 1
+  },
+  {
+   "name": "Thirst for Knowledge",
+   "count": 1
+  },
+  {
+   "name": "Thopter Foundry",
+   "count": 1
+  },
+  {
+   "name": "Thopter Spy Network",
+   "count": 1
+  },
+  {
+   "name": "Thoughtcast",
+   "count": 1
+  },
+  {
+   "name": "Timeless Lotus",
+   "count": 1
+  },
+  {
+   "name": "Turbulent Shore",
+   "count": 1
+  },
+  {
+   "name": "Twitching Doll",
+   "count": 1
+  },
+  {
+   "name": "Ultra Magnus, Tactician",
+   "count": 1
+  },
+  {
+   "name": "Underground River",
+   "count": 1
+  },
+  {
+   "name": "Uthros Research Craft",
+   "count": 1
+  },
+  {
+   "name": "Vision Quest",
+   "count": 1
+  },
+  {
+   "name": "Voyage Home",
+   "count": 1
+  },
+  {
+   "name": "Voyager Quickwelder",
+   "count": 1
+  },
+  {
+   "name": "Wake the Past",
+   "count": 1
+  },
+  {
+   "name": "Wayfarer's Bauble",
+   "count": 1
+  }
+ ],
+ "outside_catalog": [
+  "Cult of Skaro",
+  "Megatron, Tyrant",
+  "Optimus Prime, Hero",
+  "Soundwave, Sonic Spy",
+  "Ultra Magnus, Tactician"
+ ]
+}

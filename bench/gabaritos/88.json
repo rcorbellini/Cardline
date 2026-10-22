@@ -5,7 +5,7 @@
  "mode": "pilha",
  "total": 100,
  "note": "Deck de Commander (singleton, mais os básicos). As 6 cartas que o dono removeu eram repetidas fantasma.",
- "origin": "lista conferida pelo dono no site (21/10/2026)",
+ "origin": "lista conferida pelo dono no site (21/10/2026) e a decklist do deck (22/10/2026), conferidas no vídeo: a The Brothers' War da lista do site era a The Misty Mountains Cold contada duas vezes (60,2 s), e a Fabled Passage (SLD 727, moldura retrô, 79,6 s) faltava; a carta do sideboard (Lórien Brooch) não aparece",
  "cards": [
   {
    "name": "An Unexpected Party // At the Door",
@@ -154,6 +154,12 @@
   {
    "name": "Dáin, Lord of the Iron Hills",
    "printing": "HOB 8",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Fabled Passage",
+   "printing": "SLD 727",
    "lang": "en",
    "count": 1
   },
@@ -449,12 +455,6 @@
    "name": "The Arkenstone // Seek the Heart",
    "printing": "HOB 170",
    "lang": "en",
-   "count": 1
-  },
-  {
-   "name": "The Brothers' War",
-   "printing": "BRC 22",
-   "lang": "pt",
    "count": 1
   },
   {
