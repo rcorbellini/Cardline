@@ -48,19 +48,24 @@ def detect(sift, gray: np.ndarray, compact: bool = False) -> Features | None:
 class Matcher:
     relative_aspect = False  # (as subclasses com outro índice não passam pelo __init__)
 
-    def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES, relative_aspect: bool = False):
+    def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES, relative_aspect: bool = False, pool: bool = False):
         """`relative_aspect`: a proporção do objeto no quadro é comparada com a da foto de referência dele, não com a de uma
-        carta. Para selados (caixas e kits largos), que não têm a proporção de carta."""
+        carta. Para selados (caixas e kits largos), que não têm a proporção de carta.
+
+        `pool`: as imagens da mesma carta (inglês e português) somam os votos. Separadas, cada uma tinha metade, e a carta fraca
+        (cortada na borda do quadro, com reflexo) ficava abaixo de `MIN_VOTES` nas duas e nem era conferida: vale nos quadros
+        casados com o índice leve (as cartas do álbum da #16). Mas a carta com as duas imagens fica com quase o dobro de pontos
+        de referência, e onde uma carta é escolhida contra outra pelos pontos (a reconferência com o índice completo, a busca em
+        outros sets) isso pesa contra a carta só em inglês: na #88, uma carta da MOM (que não estava na mesa) tomou o quadro da
+        Sundown Pass, de um set sem imagens em português, e ela sumiu. Por isso só soma quem pede."""
         self.ref = ref
         self.relative_aspect = relative_aspect
         self.sift = cv2.SIFT_create(nfeatures=nfeatures)
         self.flann = cv2.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 64})
         self.flann.add([ref.desc])
         self.flann.train()
-        # as imagens da mesma carta (inglês e português) somam os votos: separadas, cada uma tinha metade, e a carta fraca (cortada
-        # na borda do quadro, com reflexo) ficava abaixo de `MIN_VOTES` nas duas e nem era conferida
         ids = {cid: n for n, cid in enumerate(dict.fromkeys(ref.card_ids))}
-        self.same_card = np.array([ids[cid] for cid in ref.card_ids], np.int64)
+        self.same_card = np.array([ids[cid] for cid in ref.card_ids], np.int64) if pool else None
 
     def match(self, gray: np.ndarray | Features | None, candidates: int = 4) -> list[Match]:
         """Cartas verificadas no frame (a imagem ou os pontos dela), da mais visível (mais inliers) para a menos."""

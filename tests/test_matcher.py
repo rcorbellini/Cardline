@@ -32,9 +32,19 @@ def test_the_two_images_of_a_card_add_their_votes_and_tell_the_language(tmp_path
     ref = load_index(settings, ["mtg-aaa"])
     frame = np.full((1000, 900), 60, np.uint8)
     frame[150:830, 200:688] = cv2.cvtColor(card, cv2.COLOR_RGB2GRAY)
-    found = Matcher(ref).match(frame, candidates=4)
+    found = Matcher(ref, pool=True).match(frame, candidates=4)
     mine = [m for m in found if ref.card_ids[m.card] == "aaa-1"]
     assert len(mine) == 1  # uma carta, não uma por imagem
     m = mine[0]
     assert set(m.langs) == {"en", "pt"} and sum(m.langs.values()) == m.inliers  # os votos das duas, e de qual imagem veio cada um
     assert np.allclose(m.quad, [[200, 150], [688, 150], [688, 830], [200, 830]], atol=6)  # o contorno certo, com as duas imagens
+    # sem pedir, cada imagem conta sozinha: onde uma carta é escolhida contra outra pelos pontos, a de duas imagens não leva
+    # vantagem sobre a carta só em inglês (a Sundown Pass da #88)
+    alone = [m for m in Matcher(ref).match(frame, candidates=4) if ref.card_ids[m.card] == "aaa-1"]
+    assert alone and all(len(m.langs) == 1 for m in alone)
+    # e os quadros do scan (o índice leve) somam
+    from cardline import scan
+
+    scan._init_worker(str(settings.root), ["mtg-aaa"])
+    assert scan._worker["matcher"].same_card is not None
+

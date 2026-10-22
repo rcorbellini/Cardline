@@ -71,7 +71,7 @@ def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, g
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
     ref = load_index(settings, set_codes, per_card, full=full)
-    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES), grid=grid,
+    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES, pool=True), grid=grid,
                    cards=cards, photo=photo)
 
 
@@ -997,7 +997,8 @@ def _frames(s: Scan) -> None:
         threads = cv2.getNumThreads()
         cv2.setNumThreads(1)  # a concorrência é das nossas threads de busca, não de dentro do OpenCV
         try:
-            matcher = Matcher(load_index(settings, s.set_codes, s.per_card, full=s.full), nfeatures=GRID_FEATURES if s.grid else FRAME_FEATURES)
+            matcher = Matcher(load_index(settings, s.set_codes, s.per_card, full=s.full), nfeatures=GRID_FEATURES if s.grid else FRAME_FEATURES,
+                              pool=True)  # os quadros com o índice leve: as imagens da mesma carta somam (`Matcher`)
             frames = read_frames(info, GRID_SHORT_SIDE if s.grid else ANALYSIS_SHORT_SIDE, fps=fps)
             s.records = shared_records(
                 track.with_pans(frames, s.pans) if s.tracking else frames, matcher, s.grid, settings.workers,
