@@ -763,6 +763,10 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   Brothers' War" da #92 era o fim da Song of Eärendil. Duas cartas da imagem com o mesmo título continuam podendo ser duas cópias.
 - **O recorte do buraco** passou a ser o quadro em que a carta decidida casou na reconferência, não o mais nítido: esse podia
   mostrar a vizinha (a Misty Rainforest certa da #105 saía com a foto da Maelstrom), e o título dele enganaria a regra acima.
+- **A leitura vazia lê de novo, um pouco abaixo:** o recorte do buraco é endireitado pelo contorno da carta que a reconferência
+  decidiu, e a carta errada desloca o título. Na #92, o buraco que virou "The Brothers' War" (outra Saga, 24 pontos) tinha o
+  "Song of Eärendil" logo abaixo da faixa: a leitura saía vazia e o buraco ficava como carta a mais. Sem leitura, a faixa desce
+  0,03 e lê de novo (a que já acha o título não muda), e o buraco volta a ser o fim da carta de antes.
 - **Nos recortes gravados:** #106 com 5 trocas e 1 junção, todas certas (as cartas a mais caem de 19 para 13); #105 com a Stomping
   Ground de volta; #88, #91 e #92 sem nenhuma troca.
 
