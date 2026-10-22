@@ -2,10 +2,17 @@
  "run": 106,
  "game": "magic",
  "kind": "cadastro",
- "mode": null,
- "total": 100,
- "note": "Deck de Commander (Karn, Gilded Guardian), gravado da tela. Gabarito de nomes, da decklist; as duas do sideboard (Phyrexian Altar, Wishclaw Talisman) ficam fora até a conferência no vídeo. Cinco cartas são de sets não sincronizados (Transformers e Doctor Who): fora do catálogo.",
- "origin": "decklist do deck, enviada pelo dono (22/10/2026); falta conferir no vídeo",
+ "mode": "pilha",
+ "total": 99,
+ "note": "Deck de Commander (Karn, Gilded Guardian), gravado da tela (reel). O vídeo não é a decklist do dono: 8 cartas do vídeo não estão nela (Enigma Sphinx, Kappa Cannoneer, Research Thief, Cloud Key, Shorikai, Choked Estuary, The Mycosynth Gardens, Deathcap Glade) e 10 dela não aparecem. Karn e Aerid Konstrari aparecem no começo e no fim (uma cada); a Seat of the Synod é coberta pela Shivan Reef e volta (uma). Cinco cartas são de sets não sincronizados (Transformers e Doctor Who).",
+ "origin": "o vídeo inteiro conferido (as cartas da produção pelo título, os trechos sem carta firme a olho, e o título lido a cada 0,25 s), com a decklist de guia (22/10/2026)",
+ "outside_catalog": [
+  "Cult of Skaro",
+  "Megatron, Tyrant",
+  "Optimus Prime, Hero",
+  "Soundwave, Sonic Spy",
+  "Ultra Magnus, Tactician"
+ ],
  "cards": [
   {
    "name": "Adarkar Wastes",
@@ -32,10 +39,6 @@
    "count": 1
   },
   {
-   "name": "Baleful Strix",
-   "count": 1
-  },
-  {
    "name": "Battlefield Forge",
    "count": 1
   },
@@ -52,11 +55,19 @@
    "count": 1
   },
   {
+   "name": "Choked Estuary",
+   "count": 1
+  },
+  {
    "name": "Chromatic Lantern",
    "count": 1
   },
   {
    "name": "Clifftop Retreat",
+   "count": 1
+  },
+  {
+   "name": "Cloud Key",
    "count": 1
   },
   {
@@ -72,10 +83,6 @@
    "count": 1
   },
   {
-   "name": "Craterclaw Colossus",
-   "count": 1
-  },
-  {
    "name": "Cult of Skaro",
    "count": 1
   },
@@ -88,7 +95,7 @@
    "count": 1
   },
   {
-   "name": "Deserted Beach",
+   "name": "Deathcap Glade",
    "count": 1
   },
   {
@@ -101,6 +108,10 @@
   },
   {
    "name": "Dreamroot Cascade",
+   "count": 1
+  },
+  {
+   "name": "Enigma Sphinx",
    "count": 1
   },
   {
@@ -172,11 +183,11 @@
    "count": 1
   },
   {
-   "name": "Karn, Gilded Guardian",
+   "name": "Kappa Cannoneer",
    "count": 1
   },
   {
-   "name": "Lich's Relic",
+   "name": "Karn, Gilded Guardian",
    "count": 1
   },
   {
@@ -216,10 +227,6 @@
    "count": 1
   },
   {
-   "name": "Ornithopter of Paradise",
-   "count": 1
-  },
-  {
    "name": "Overgrown Tomb",
    "count": 1
   },
@@ -256,11 +263,11 @@
    "count": 1
   },
   {
-   "name": "Riptide Gearhulk",
+   "name": "Research Thief",
    "count": 1
   },
   {
-   "name": "Rockfall Vale",
+   "name": "Riptide Gearhulk",
    "count": 1
   },
   {
@@ -284,11 +291,11 @@
    "count": 1
   },
   {
-   "name": "Shipwreck Marsh",
+   "name": "Shivan Reef",
    "count": 1
   },
   {
-   "name": "Shivan Reef",
+   "name": "Shorikai, Genesis Engine",
    "count": 1
   },
   {
@@ -340,6 +347,10 @@
    "count": 1
   },
   {
+   "name": "The Mycosynth Gardens",
+   "count": 1
+  },
+  {
    "name": "Thirst for Knowledge",
    "count": 1
   },
@@ -357,10 +368,6 @@
   },
   {
    "name": "Timeless Lotus",
-   "count": 1
-  },
-  {
-   "name": "Turbulent Shore",
    "count": 1
   },
   {
@@ -394,17 +401,6 @@
   {
    "name": "Wake the Past",
    "count": 1
-  },
-  {
-   "name": "Wayfarer's Bauble",
-   "count": 1
   }
- ],
- "outside_catalog": [
-  "Cult of Skaro",
-  "Megatron, Tyrant",
-  "Optimus Prime, Hero",
-  "Soundwave, Sonic Spy",
-  "Ultra Magnus, Tactician"
  ]
 }
