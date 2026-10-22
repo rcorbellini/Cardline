@@ -763,10 +763,27 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   Brothers' War" da #92 era o fim da Song of Eärendil. Duas cartas da imagem com o mesmo título continuam podendo ser duas cópias.
 - **O recorte do buraco** passou a ser o quadro em que a carta decidida casou na reconferência, não o mais nítido: esse podia
   mostrar a vizinha (a Misty Rainforest certa da #105 saía com a foto da Maelstrom), e o título dele enganaria a regra acima.
-- **A leitura vazia lê de novo, um pouco abaixo:** o recorte do buraco é endireitado pelo contorno da carta que a reconferência
-  decidiu, e a carta errada desloca o título. Na #92, o buraco que virou "The Brothers' War" (outra Saga, 24 pontos) tinha o
-  "Song of Eärendil" logo abaixo da faixa: a leitura saía vazia e o buraco ficava como carta a mais. Sem leitura, a faixa desce
-  0,03 e lê de novo (a que já acha o título não muda), e o buraco volta a ser o fim da carta de antes.
+- **O recorte deslocado:** o recorte do buraco e o da carta fraca são endireitados pelo contorno da carta que a imagem decidiu, e a
+  carta errada desloca o título. Na #92, o buraco que virou "The Brothers' War" (outra Saga, 24 pontos) tinha o "Song of Eärendil"
+  logo abaixo da faixa; na #105, a Rockfall Vale e a Scalding Tarn (casadas como Submerged Boneyard) e a Cavern of Souls (como
+  Spire of Industry) tinham o título colado ou cortado na borda de cima. A leitura tenta a faixa, 0,03 abaixo e 0,03 acima, até
+  concluir algo; sem conclusão, a faixa de cima da carta é recortada de novo do vídeo, com folga acima (`top_strip`), e cada
+  linha é lida. A leitura que já conclui no recorte não muda nem relê o vídeo.
+- **O pedaço da vizinha:** a carta da imagem com menos de 20 pontos e à vista até 0,5 s, com o título da vizinha, é um pedaço
+  dela (a troca de carta): a "Explore" de 13 pontos da #105 era o começo da Open the Way seguinte. Duas cartas firmes com o mesmo
+  título continuam podendo ser duas cópias.
+
+## Magic: o terreno básico pela linha de tipo (22/10/2026)
+
+- **O defeito (apontado pelo dono):** na #105, a carta 96 saía como Mountain e o recorte mostrava uma Forest. Era uma Forest de
+  arte inteira da Judge Academy (um set fora do catálogo), casada com a Mountain de arte inteira do Year of the Dragon 2024 (19
+  pontos, o mesmo estilo). O básico de arte inteira não tem título no alto, e o rodapé só escolhe entre impressões do mesmo nome.
+- **A regra (`titlename.basic_type`, antes do rodapé):** o terreno básico com menos de 60 pontos tem a metade de baixo lida; se a
+  linha de tipo ("Basic Land — Forest", "Terreno Básico — Floresta", o da neve também) diz outro tipo, a carta passa a ser o
+  básico dela, e o rodapé acerta a impressão. A linha de terreno não básico ("Land — Forest Island") e o básico firme não mudam.
+- **O buraco que é um básico (`titlename.basic_holes`):** a Island da mesma série ia para conferir, sugerida como a mesma
+  Mountain; a linha de tipo a põe na lista. Com o mesmo básico logo antes ou depois, o buraco pode ser o fim dele, e fica para
+  conferir.
 - **Nos recortes gravados:** #106 com 5 trocas e 1 junção, todas certas (as cartas a mais caem de 19 para 13); #105 com a Stomping
   Ground de volta; #88, #91 e #92 sem nenhuma troca.
 
