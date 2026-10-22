@@ -23,7 +23,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import ann, db, footer, games, photo as photos, pile, titlelang, titlename, track
+from . import album, ann, db, footer, games, photo as photos, pile, titlelang, titlename, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -671,7 +671,7 @@ def _weak_video_cards(events: list[dict], known: set[str], card_of, fps: float, 
     return out
 
 
-def _hole_items(con, found: list[dict], fps: float, run_dir: Path) -> tuple[list[dict], list[dict]]:
+def _hole_items(con, found: list[dict], fps: float, run_dir: Path, prefix: str = "h") -> tuple[list[dict], list[dict]]:
     """O que os buracos da pilha revelaram (`pile.inspect_holes`): as cartas achadas, no formato das outras (com `found_by`:
     "título" ou "reconferência"), e as não identificadas, para a pessoa dizer qual é (as sugestões, a mais provável primeiro)."""
     cards: list[dict] = []
@@ -680,7 +680,7 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path) -> tuple[list
         t = round(h["start"] / fps, 2)
         row = db.card(con, h["card_id"]) if "card_id" in h else None
         if row is not None:
-            uid = f"h{len(cards) + 1}"
+            uid = f"{prefix}{len(cards) + 1}"
             (run_dir / f"crops/{uid}.jpg").write_bytes(h["crop"].tobytes())
             cards.append({"uid": uid, "slot": 0, "pack": None, "card_id": row["id"], "lang": None, "set": row["set_code"],
                           "number": row["number"], "name": row["name"], "name_pt": row["name_pt"], "version": row["version"],
@@ -1137,6 +1137,18 @@ def _holes(s: Scan) -> None:
             c["slot"] = n + 1
 
 
+def _pockets(s: Scan) -> None:
+    """O álbum: os bolsos vazios da página olhados de perto (`album.inspect`): a carta que a imagem não firmou em quadro nenhum
+    (a holo com reflexo) entra pelo bolso, com o título e a comparação com a imagem oficial."""
+    found = album.inspect(s.settings, s.con, s.info, s.records, s.fps, s.game, s.set_codes, {c["name"] for c in s.cards},
+                          GRID_SHORT_SIDE, MIN_INLIERS, s.progress)
+    cards, _ = _hole_items(s.con, found, s.fps, s.run_dir, prefix="b")
+    if cards:
+        s.cards = sorted(s.cards + cards, key=lambda c: c["t"])
+        for n, c in enumerate(s.cards):
+            c["slot"] = n + 1
+
+
 def _hd_stage(s: Scan) -> None:
     """A foto do exemplar e o que o rodapé lê, com a resolução do vídeo (`_hd_crops`)."""
     _hd_crops(s.info, s.cards, s.run_dir, s.progress)
@@ -1255,6 +1267,7 @@ RECIPE: tuple[Step, ...] = (
     Step("as cartas", _assemble),
     Step("a reconferência das fracas", _recheck_stage),
     Step("os buracos da pilha", _holes),
+    Step("os bolsos vazios do álbum", _pockets, when=lambda s: s.mode == "fichario" and s.still is None),
     Step("o recorte na resolução do vídeo", _hd_stage, when=lambda s: s.still is None and s.settings.hd_crops),
     Step("o nome pelo título", _title_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),

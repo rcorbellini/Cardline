@@ -1,0 +1,225 @@
+"""O álbum: os bolsos vazios da página olhados de perto. A carta holo com reflexo não casa com o índice (na #16, a Blastoise ex
+de Stellar Crown: o brilho muda a arte, e o texto, igual em muitas cartas, não passa no teste da razão), e a página mostra onde
+ela está: as cartas firmes do quadro dão a grade dos bolsos, e o bolso cercado de cartas sem nenhuma firme nele é recortado.
+O título lido no recorte traz as candidatas (as cartas com aquele nome; o nome lido pode vir sem o dono, "Liepard da Marine"),
+e a comparação do recorte com a imagem oficial de cada uma decide.
+
+Só preenche falta: a carta de um bolso que o vídeo já achou em outro quadro (ou outra impressão com o mesmo nome) não entra de
+novo, para o bolso que a imagem não firmou num quadro nunca virar uma segunda cópia.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+import cv2
+import numpy as np
+
+from . import ocr
+
+# onde fica o título, por jogo, no recorte com folga (`MARGIN`): o de Magic é o do `Game`; o de Pokémon pega o estágio
+# ("ESTÁGIO 2") e o nome, e as palavras do estágio saem antes de comparar (medido nos 34 recortes da #16: 25 nomes certos e 4
+# sem leitura; os 5 "errados" eram o Pokémon sem o dono, que a comparação da imagem resolve)
+TITLE_BANDS = {"magic": (0.03, 0.13, 0.04, 0.80), "pokemon": (0.02, 0.13, 0.03, 0.80)}
+STAGE_WORDS = {"basico", "basic", "estagio", "estagio1", "estagio2", "stage", "stage1", "stage2", "apoiador", "supporter",
+               "item", "estadio", "stadium", "treinador", "trainer", "ps", "hp", "evolui", "evolves", "de", "from"}
+EVERY = 3  # de quantos em quantos quadros analisados os bolsos são procurados
+MIN_CARDS = 3  # cartas firmes no quadro para a grade valer
+LATTICE_TOL = 0.25  # cartas fora da grade por mais que isso (em larguras de carta): não é uma página de bolsos
+PITCH = (1.06, 1.06)  # o passo da grade sem duas cartas vizinhas para medir (a carta mais o espaço entre os bolsos)
+MARGIN = 0.04  # folga em volta do bolso previsto, para o título não sair cortado
+NAME_MIN = 0.8  # o nome lido tem de parecer pelo menos isso com um nome do catálogo
+VERIFY_MIN = 25  # pontos da comparação com a imagem oficial para a carta valer
+VERIFY_RATIO = 1.3  # ...e quantas vezes os pontos da melhor candidata de outro nome
+SIDE = 1000  # o recorte do bolso, em pixels de altura
+
+
+def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Centro, vetor da largura e vetor da altura de uma carta (cantos: sup-esq, sup-dir, inf-dir, inf-esq)."""
+    q = np.asarray(quad, np.float64)
+    return q.mean(axis=0), ((q[1] - q[0]) + (q[2] - q[3])) / 2, ((q[3] - q[0]) + (q[2] - q[1])) / 2
+
+
+def holes(quads: list) -> list[np.ndarray]:
+    """Os bolsos sem carta dentro da página: a grade sai das cartas (o passo medido entre vizinhas, nos eixos da carta), e só
+    os bolsos cercados por cartas achadas (dentro do retângulo das posições delas na grade) contam: a borda da página não se
+    adivinha. Sem grade (cartas fora dela, ou poucas), nada."""
+    if len(quads) < MIN_CARDS:
+        return []
+    axes = [_axes(q) for q in quads]
+    u = np.median([a[1] for a in axes], axis=0)
+    v = np.median([a[2] for a in axes], axis=0)
+    basis = np.column_stack([u, v])
+    if abs(np.linalg.det(basis)) < 1e-9:
+        return []
+    inv = np.linalg.inv(basis)
+    pos = np.array([inv @ (a[0] - axes[0][0]) for a in axes])  # em larguras e alturas de carta
+    pitch = []
+    for k in (0, 1):
+        steps = [abs(p[k] - r[k]) for i, p in enumerate(pos) for r in pos[i + 1:] if abs(p[1 - k] - r[1 - k]) < 0.5 and 0.9 < abs(p[k] - r[k]) < 1.4]
+        pitch.append(float(np.median(steps)) if steps else PITCH[k])
+    cells = np.rint(pos / pitch)
+    if np.abs(pos - cells * pitch).max() > LATTICE_TOL:
+        return []
+    taken = {(int(a), int(b)) for a, b in cells}
+    out = []
+    for a in range(int(cells[:, 0].min()), int(cells[:, 0].max()) + 1):
+        for b in range(int(cells[:, 1].min()), int(cells[:, 1].max()) + 1):
+            if (a, b) in taken:
+                continue
+            c = axes[0][0] + basis @ (a * pitch[0], b * pitch[1])
+            out.append(np.float32([c - u / 2 - v / 2, c + u / 2 - v / 2, c + u / 2 + v / 2, c - u / 2 + v / 2]))
+    return out
+
+
+def crop(frame: np.ndarray, quad: np.ndarray) -> np.ndarray:
+    """O bolso endireitado, com `MARGIN` de folga em volta (o bolso previsto pela grade pode sair um pouco deslocado)."""
+    h, w = frame.shape[:2]
+    c, u, v = _axes(quad)
+    big = np.float32([c - u * (0.5 + MARGIN) - v * (0.5 + MARGIN), c + u * (0.5 + MARGIN) - v * (0.5 + MARGIN),
+                      c + u * (0.5 + MARGIN) + v * (0.5 + MARGIN), c - u * (0.5 + MARGIN) + v * (0.5 + MARGIN)])
+    out_w = round(SIDE * float(np.linalg.norm(u)) * w / max(float(np.linalg.norm(v)) * h, 1e-6))
+    rect = np.float32([[0, 0], [out_w, 0], [out_w, SIDE], [0, SIDE]])
+    return cv2.warpPerspective(frame, cv2.getPerspectiveTransform(big * np.float32([w, h]), rect), (out_w, SIDE), flags=cv2.INTER_AREA)
+
+
+def inside(quad: np.ndarray, edge: float = 0.01) -> bool:
+    return bool((np.asarray(quad) >= edge).all() and (np.asarray(quad) <= 1 - edge).all())
+
+
+def read_name(rgb: np.ndarray, band, names: dict[str, str]) -> tuple[str, float] | None:
+    """O nome de carta mais parecido com algum trecho do título lido (sem as palavras do estágio): (nome, semelhança)."""
+    words = [w for w in (ocr.norm_name(x) for x in ocr.read_band(rgb, band).split()) if w and w not in STAGE_WORDS and not w.isdigit()]
+    best = None
+    for i in range(len(words)):
+        for j in range(i + 1, min(len(words), i + 4) + 1):
+            got = ocr.name_of(" ".join(words[i:j]), names)
+            # no empate, o nome mais comprido ("Blastoise ex" e não "Blastoise", os dois lidos inteiros)
+            if got and (best is None or (got[1], len(got[0])) > (best[1], len(best[0]))):
+                best = got[:2]
+    return best if best and best[1] >= NAME_MIN else None
+
+
+def verify(gray: np.ndarray, images: list[tuple[str, np.ndarray]], sift=None) -> list[tuple[int, str]]:
+    """Os pontos de cada imagem oficial (card_id, imagem em cinza) casados com o recorte: SIFT com o teste da razão no recorte
+    e a homografia (RANSAC). Da mais casada para a menos."""
+    sift = sift or cv2.SIFT_create(4000)
+    kc, dc = sift.detectAndCompute(gray, None)
+    if dc is None or len(kc) < 8:
+        return []
+    matcher = cv2.BFMatcher()
+    out = []
+    for cid, ref in images:
+        ref = cv2.resize(ref, (gray.shape[1], gray.shape[0]), interpolation=cv2.INTER_AREA)
+        kr, dr = sift.detectAndCompute(ref, None)
+        if dr is None or len(kr) < 8:
+            continue
+        good = [m for m, n in (p for p in matcher.knnMatch(dr, dc, k=2) if len(p) == 2) if m.distance < 0.75 * n.distance]
+        if len(good) < 8:
+            out.append((0, cid))
+            continue
+        H, mask = cv2.findHomography(np.float32([kr[m.queryIdx].pt for m in good]), np.float32([kc[m.trainIdx].pt for m in good]),
+                                     cv2.RANSAC, 6.0)
+        out.append((int(mask.sum()) if H is not None else 0, cid))
+    return sorted(out, reverse=True)
+
+
+def decide(scores: list[tuple[int, str]], name_of: Callable[[str], str]) -> tuple[str, int] | None:
+    """A carta do bolso: a imagem mais casada, com `VERIFY_MIN` pontos e `VERIFY_RATIO` vezes a melhor de outro nome (outra
+    impressão do mesmo nome pode empatar: o rodapé escolhe depois)."""
+    if not scores or scores[0][0] < VERIFY_MIN:
+        return None
+    best, cid = scores[0]
+    other = max((n for n, c in scores[1:] if name_of(c) != name_of(cid)), default=0)
+    return (cid, best) if best >= VERIFY_RATIO * other else None
+
+
+def inspect(settings, con, info, records: list[dict], fps: float, game: str, set_codes: list[str], known: set[str],
+            short_side: int, firm: int, progress: Callable[[float | None, str], None]) -> list[dict]:
+    """Os bolsos vazios do vídeo do álbum, olhados de perto (`holes`, o título, `verify`). `known` são os nomes das cartas já
+    achadas: só entra carta nova. Devolve, por carta achada, o formato dos buracos da pilha (`scan._hole_items`): card_id,
+    pontos, o trecho (quadros), o recorte (JPEG) e o contorno do bolso."""
+    from PIL import Image
+
+    from .index import image_path
+    from .video import read_frames
+
+    band = TITLE_BANDS.get(game)
+    if band is None:
+        return []
+    plan: dict[int, list[np.ndarray]] = {}
+    for n, rec in enumerate(r for r in records if sum(m["inliers"] >= firm for m in r.get("grid", [])) >= MIN_CARDS):
+        if n % EVERY:
+            continue
+        cards = [np.float32(m["quad"]) for m in rec["grid"] if m["inliers"] >= firm]
+        spots = [q for q in holes(cards) if inside(q) and not any(_iou(q, c) >= 0.3 for c in cards)]
+        if spots:
+            plan[rec["i"]] = spots
+    if not plan:
+        return []
+    rows = con.execute("SELECT id, name, name_pt, set_code FROM cards WHERE game = ?", (game,)).fetchall()
+    names: dict[str, str] = {}
+    for _, name, pt, _ in rows:
+        names.setdefault(ocr.norm_name(name), name)
+        if pt:
+            names.setdefault(ocr.norm_name(pt), name)
+    known_keys = {ocr.norm_name(n) for n in known}
+    name_by_id = {r[0]: r[1] for r in rows}
+    images: dict[str, list[tuple[str, np.ndarray]]] = {}
+
+    def candidates(base: str) -> list[tuple[str, np.ndarray]]:
+        key = ocr.norm_name(base)
+        if key not in images:
+            found = [r for r in rows if key in ocr.norm_name(r[1]) or (r[2] and key in ocr.norm_name(r[2]))]
+            found.sort(key=lambda r: r[3] not in set_codes)
+            out = []
+            for cid, _, _, code in found:
+                for lang in ("en", "pt"):
+                    path = image_path(settings, code, cid, lang)
+                    if path.exists():
+                        out.append((cid, np.asarray(Image.open(path).convert("L"))))
+                if len(out) >= 24:
+                    break
+            images[key] = out
+        return images[key]
+
+    sift = cv2.SIFT_create(4000)
+    best: dict[str, dict] = {}
+    todo = sorted(plan)
+    for i, frame in enumerate(read_frames(info, short_side, fps=fps)):
+        if i > todo[-1]:
+            break
+        if i not in plan:
+            continue
+        progress(None, f"Olhando os bolsos vazios do álbum ({todo.index(i) + 1}/{len(todo)})")
+        for quad in plan[i]:
+            pocket = crop(frame, quad)
+            read = read_name(pocket, band, names)
+            if read is None or ocr.norm_name(read[0]) in known_keys:
+                continue
+            got = decide(verify(cv2.cvtColor(pocket, cv2.COLOR_RGB2GRAY), candidates(read[0]), sift), name_by_id.get)
+            if got is None or ocr.norm_name(name_by_id[got[0]]) in known_keys:
+                continue
+            cid, points = got
+            seen = best.get(cid)
+            if seen is None or points > seen["points"]:
+                jpg = cv2.imencode(".jpg", cv2.cvtColor(pocket, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+                best[cid] = {"card_id": cid, "points": points, "start": min(i, seen["start"]) if seen else i,
+                             "end": max(i, seen["end"]) if seen else i, "best": i, "crop": jpg,
+                             "quad": np.asarray(quad).round(4).tolist(), "by": "bolso"}
+            else:
+                seen["start"], seen["end"] = min(i, seen["start"]), max(i, seen["end"])
+    # duas impressões do mesmo nome no mesmo bolso: fica a mais casada (o rodapé acerta a impressão depois)
+    by_name: dict[str, dict] = {}
+    for found in best.values():
+        key = ocr.norm_name(name_by_id[found["card_id"]])
+        if key not in by_name or found["points"] > by_name[key]["points"]:
+            by_name[key] = found
+    return sorted(by_name.values(), key=lambda f: f["start"])
+
+
+def _iou(a: np.ndarray, b: np.ndarray) -> float:
+    a, b = np.asarray(a, np.float32), np.asarray(b, np.float32)
+    inter, _ = cv2.intersectConvexConvex(a, b)
+    union = cv2.contourArea(a) + cv2.contourArea(b) - inter
+    return float(inter / union) if union > 0 else 0.0

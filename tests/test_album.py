@@ -1,0 +1,157 @@
+"""O álbum: os bolsos vazios da página, achados pela grade das cartas firmes e olhados de perto."""
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from cardline import album, ocr, scan
+from cardline.config import Settings
+
+
+def card_at(col: int, row: int, x0: float = 0.05, y0: float = 0.05, w: float = 0.25, h: float = 0.35, gap: float = 0.015) -> np.ndarray:
+    """O contorno da carta no bolso (coluna, linha) de uma página, em fração do quadro."""
+    x, y = x0 + col * (w + gap), y0 + row * (h + gap)
+    return np.float32([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])
+
+
+def test_the_pocket_without_a_card_inside_the_page_is_found():
+    page = [card_at(1, 0), card_at(0, 1), card_at(1, 1)]  # a de cima à esquerda não firmou (a holo da #16)
+    holes = album.holes(page)
+    assert len(holes) == 1 and np.abs(holes[0] - card_at(0, 0)).max() < 0.01
+
+
+def test_the_pocket_in_the_middle_of_a_nine_pocket_page_is_found():
+    page = [card_at(c, r) for r in range(3) for c in range(3) if (c, r) != (1, 1)]
+    holes = album.holes(page)
+    assert len(holes) == 1 and np.abs(holes[0] - card_at(1, 1)).max() < 0.01
+
+
+def test_a_tilted_page_keeps_its_grid():
+    angle = np.deg2rad(8)
+    rot = np.float32([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    turn = lambda q: (q - 0.4) @ rot.T + 0.4  # noqa: E731
+    holes = album.holes([turn(card_at(1, 0)), turn(card_at(0, 1)), turn(card_at(1, 1))])
+    assert len(holes) == 1 and np.abs(holes[0] - turn(card_at(0, 0))).max() < 0.01
+
+
+def test_no_guess_beyond_the_cards_or_without_a_grid():
+    assert album.holes([card_at(0, 0), card_at(1, 0), card_at(2, 0)]) == []  # a fileira completa: a borda não se adivinha
+    assert album.holes([card_at(0, 0), card_at(1, 1)]) == []  # poucas cartas
+    scattered = [card_at(0, 0), card_at(1, 0) + np.float32([0.1, 0.0]), card_at(0, 1) + np.float32([0.0, 0.12])]
+    assert album.holes(scattered) == []  # cartas espalhadas, fora de uma grade
+
+
+def test_the_name_is_read_without_the_stage_words(monkeypatch):
+    names = {"blastoise": "Blastoise", "blastoiseex": "Blastoise ex", "wartortle": "Wartortle"}
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "ESTAGIO2 Blastoise ex PS 330")
+    assert album.read_name(np.zeros((10, 10, 3), np.uint8), (0, 1, 0, 1), names)[0] == "Blastoise ex"
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Evolui de Wartortle")
+    assert album.read_name(np.zeros((10, 10, 3), np.uint8), (0, 1, 0, 1), names)[0] == "Wartortle"
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "PS 330")
+    assert album.read_name(np.zeros((10, 10, 3), np.uint8), (0, 1, 0, 1), names) is None
+
+
+def test_the_pocket_card_needs_points_and_room_over_other_names():
+    name = {"a1": "Blastoise ex", "a2": "Blastoise ex", "b": "Blastoise"}.get
+    assert album.decide([(233, "a1"), (40, "b")], name) == ("a1", 233)
+    assert album.decide([(100, "a1"), (98, "a2"), (40, "b")], name) == ("a1", 100)  # a outra impressão do mesmo nome pode empatar
+    assert album.decide([(30, "a1"), (28, "b")], name) is None  # outro nome perto demais
+    assert album.decide([(20, "a1")], name) is None  # poucos pontos
+    assert album.decide([], name) is None
+
+
+def test_the_picture_comparison_tells_the_card_apart():
+    rng = np.random.default_rng(3)
+    art = cv2.GaussianBlur(rng.integers(0, 256, (700, 500), dtype=np.uint8), (0, 0), 2)
+    other = cv2.GaussianBlur(rng.integers(0, 256, (700, 500), dtype=np.uint8), (0, 0), 2)
+    seen = cv2.warpPerspective(art, cv2.getPerspectiveTransform(np.float32([[0, 0], [500, 0], [500, 700], [0, 700]]),
+                                                                np.float32([[12, 8], [490, 0], [500, 690], [0, 700]])), (500, 700))
+    scores = album.verify(seen, [("other", other), ("art", art)])
+    assert scores[0][1] == "art" and scores[0][0] >= album.VERIFY_MIN and scores[1][0] < album.VERIFY_MIN
+
+
+def test_the_album_scan_writes_the_card_of_the_pocket(tmp_path, monkeypatch):
+    """A ligação: o que os bolsos acharam entra na lista, no lugar dele no vídeo, como as cartas dos buracos."""
+    from cardline import db
+
+    settings = Settings(root=tmp_path)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [{"id": "pkm-sv07-030", "game": "pokemon", "set_code": "pkm-sv07", "number": "030", "name": "Blastoise ex",
+                               "rarity": "Double rare"}], "2026-10-22T00:00:00")
+    con.commit()
+    (tmp_path / "crops").mkdir()
+    jpg = cv2.imencode(".jpg", np.zeros((20, 14, 3), np.uint8))[1]
+    asked = {}
+
+    def inspect(*args):
+        asked["known"] = args[7]
+        return [{"card_id": "pkm-sv07-030", "points": 233, "start": 37, "end": 40, "best": 39, "crop": jpg,
+                 "quad": card_at(0, 0).tolist(), "by": "bolso"}]
+
+    monkeypatch.setattr(album, "inspect", inspect)
+    s = scan.Scan(settings, Path("."), tmp_path, lambda *a: None, "cadastro", "pokemon", "fichario", fps=10.0)
+    s.con = con
+    s.cards = [{"uid": "01", "t": 0.0, "t_end": 1.5, "name": "Marill", "slot": 1}, {"uid": "02", "t": 5.0, "t_end": 6.0, "name": "Lapras", "slot": 2}]
+    scan._pockets(s)
+    assert asked["known"] == {"Marill", "Lapras"}
+    assert [c["uid"] for c in s.cards] == ["01", "b1", "02"] and [c["slot"] for c in s.cards] == [1, 2, 3]
+    pocket = s.cards[1]
+    assert (pocket["card_id"], pocket["found_by"], pocket["t"], pocket["t_end"], pocket["inliers"]) == ("pkm-sv07-030", "bolso", 3.7, 4.0, 233)
+    assert (tmp_path / pocket["crop"]).exists()
+    steps = scan.steps_for(settings, "pokemon", "cadastro", "fichario")
+    assert "os bolsos vazios do álbum" in steps and "os bolsos vazios do álbum" not in scan.steps_for(settings, "magic", "cadastro", "pilha")
+
+
+def test_the_pocket_card_is_found_in_the_video_and_only_when_it_is_new(tmp_path, monkeypatch):
+    """De ponta a ponta no vídeo: três cartas firmes numa página de 4 bolsos e a quarta, que o índice não firmou, num bolso. O
+    título lido traz a candidata e a imagem oficial confirma; a carta que o vídeo já achou não entra de novo."""
+    import subprocess
+
+    from PIL import Image
+
+    from cardline import db
+    from cardline.index import image_path
+    from cardline.video import ffmpeg_exe, probe
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(11)
+
+    def art() -> np.ndarray:
+        a = np.full((700, 500, 3), 128, np.uint8)
+        for _ in range(160):
+            x, y = int(rng.integers(0, 460)), int(rng.integers(0, 660))
+            cv2.rectangle(a, (x, y), (x + int(rng.integers(8, 60)), y + int(rng.integers(8, 60))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+        return a
+
+    hidden, others = art(), [art() for _ in range(3)]
+    path = image_path(settings, "pkm-hid", "pkm-hid-1")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(hidden).save(path)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [{"id": "pkm-hid-1", "game": "pokemon", "set_code": "pkm-hid", "number": "1", "name": "Hidden Card",
+                               "rarity": "Rare"}], "2026-10-22T00:00:00")
+    con.commit()
+    W, H = 1100, 1400
+    spots = [card_at(c, r, x0=0.05, y0=0.05, w=0.42, h=0.42, gap=0.03) for r in range(2) for c in range(2)]
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    for k in range(12):
+        canvas = np.full((H, W, 3), 30, np.uint8)
+        for quad, img in zip(spots, [hidden, *others]):
+            x0, y0 = int(quad[0][0] * W), int(quad[0][1] * H)
+            x1, y1 = int(quad[2][0] * W), int(quad[2][1] * H)
+            canvas[y0:y1, x0:x1] = cv2.resize(img, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
+        Image.fromarray(canvas).save(frames / f"{k:03d}.png")
+    video = tmp_path / "album.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-framerate", "10", "-i", str(frames / "%03d.png"), "-crf", "10",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    records = [{"i": k, "grid": [{"card": n, "inliers": 40, "quad": q.tolist()} for n, q in enumerate(spots[1:])]} for k in range(12)]
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "BASICO Hidden Card PS 60")
+    info = probe(video)
+    found = album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None)
+    assert [f["card_id"] for f in found] == ["pkm-hid-1"] and found[0]["points"] >= album.VERIFY_MIN
+    assert found[0]["by"] == "bolso" and np.abs(np.float32(found[0]["quad"]) - spots[0]).max() < 0.02
+    assert album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None) == []
+    assert album.inspect(settings, con, info, records, 10.0, "lorcana", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []  # sem título
