@@ -15,6 +15,7 @@ import json
 import multiprocessing
 import os
 from collections import deque
+from dataclasses import dataclass, field
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -878,113 +879,173 @@ def find_sets(settings: Settings, video: Path, progress: Progress, kind: str = "
     return _detect(settings, still, info, kind, game, progress, hint)
 
 
-def scan_video(
-    settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
-    kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
-    detected: dict | None = None, mode: str | None = None,
-) -> dict:
-    """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`.
+@dataclass
+class Scan:
+    """Um reconhecimento em andamento: as entradas e o que cada etapa da receita (`RECIPE`) deixa para as seguintes."""
 
-    Numa abertura as cartas são agrupadas em boosters e a foil é deduzida pela estrutura do booster (Lorcana);
-    num cadastro não há booster: só as raridades que existem apenas em foil já entram como foil. Quando o set tem as
-    imagens em inglês e em português, a carta é uma só e o idioma da cópia é o da imagem que casou melhor.
+    settings: Settings
+    video: Path
+    run_dir: Path
+    progress: Progress
+    kind: str
+    game: str
+    mode: str | None
+    hint: list[str] | None = None
+    extra_sets: list[str] | None = None
+    skip_sets: list[str] | None = None
+    detected: dict | None = None
+    still: np.ndarray | None = None  # a foto (um quadro só), ou None no vídeo
+    info: VideoInfo | None = None
+    pack_size: int = 0
+    set_codes: list[str] = field(default_factory=list)
+    weak_sets: list[dict] = field(default_factory=list)
+    full: frozenset | None = None  # as cartas que a detecção dos sets já viu: ficam com todos os pontos no índice
+    per_card: int | None = None
+    workers: int = 1
+    ref: object = None  # o índice (só os nomes das entradas: os descritores ficam onde casam)
+    base: dict = field(default_factory=dict)  # carta → a 1ª entrada dela no índice (as outras são os outros idiomas)
+    fps: float = 10.0
+    grid: bool = False  # cadastro: várias cartas por quadro (a página, a mesa, a pilha)
+    tracking: bool = False  # o rastreio pela mesa (`track.py`)
+    pans: dict = field(default_factory=dict)  # o quanto a imagem andou a cada quadro (com o rastreio)
+    records: list[dict] = field(default_factory=list)
+    con: object = None
+    events: list[dict] = field(default_factory=list)  # as cópias, cada uma com os quadros dela
+    weak_events: list[dict] = field(default_factory=list)
+    piled: bool = False
+    holes_found: list[dict] = field(default_factory=list)  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
+    hole_unsure: list[dict] = field(default_factory=list)
+    cards: list[dict] = field(default_factory=list)
+    extra_crops: dict = field(default_factory=dict)  # uid → recortes de outros quadros da carta (o rodapé lê quando o melhor não diz nada)
+    unsure: list[dict] = field(default_factory=list)
+    result: dict = field(default_factory=dict)
 
-    `mode` é como o cadastro em vídeo foi gravado, escolhido pela pessoa (`VIDEO_MODES`); sem ele (automático) o scan decide:
-    rastreio pela mesa e, se as cartas ficaram no mesmo lugar com a câmera parada, o modo pilha.
-    """
-    still, info = _load_media(video, kind)
-    (run_dir / "crops").mkdir(parents=True, exist_ok=True)
-    for old in (run_dir / "crops").glob("*.jpg"):  # de uma execução anterior
+    def key(self, entry: int) -> int:
+        """A 1ª entrada da carta de uma entrada do índice (a mesma carta em outro idioma é a mesma cópia)."""
+        return self.base[self.ref.card_ids[entry]]
+
+    def card_of(self, entry: int) -> str:
+        return self.ref.card_ids[self.key(entry)]
+
+
+def _prepare(s: Scan) -> None:
+    """Os sets (os da detecção, menos os desligados e mais os incluídos pela pessoa) e o plano: quantos pontos por carta e
+    quantos processos cabem."""
+    s.still, s.info = _load_media(s.video, s.kind)
+    (s.run_dir / "crops").mkdir(parents=True, exist_ok=True)
+    for old in (s.run_dir / "crops").glob("*.jpg"):  # de uma execução anterior
         old.unlink()
-    g = games.get(game)
-    pack_size = games.pack_size(settings, g)
+    s.pack_size = games.pack_size(s.settings, games.get(s.game))
     # os sets: os do passo "Detectar coleções" (`detected`), ou, sem ele, a detecção feita aqui mesmo
-    detected = detected or _detect(settings, still, info, kind, game, progress, set_codes)
-    set_codes = list(detected["sets"])
-    weak_sets: list[dict] = detected["weak_sets"]  # sets vistos de leve que não firmaram: para conferir na página
+    detected = s.detected or _detect(s.settings, s.still, s.info, s.kind, s.game, s.progress, s.hint)
+    s.set_codes = list(detected["sets"])
+    s.weak_sets = detected["weak_sets"]  # sets vistos de leve que não firmaram: para conferir na página
     seen_cards = set(detected["seen_cards"])
-    if skip_sets and detected["auto"]:  # os achados sozinhos que a pessoa desligou (só vale sem lista escolhida)
-        set_codes = [c for c in set_codes if c not in skip_sets] or set_codes
-    if extra_sets:  # sets que a pessoa incluiu além dos achados sozinhos (os que não têm índice ficam de fora)
-        have = set(indexed_sets(settings, game))
-        set_codes = [*set_codes, *(c for c in dict.fromkeys(extra_sets) if c not in set_codes and c in have)]
-    full = frozenset(seen_cards) or None
+    if s.skip_sets and detected["auto"]:  # os achados sozinhos que a pessoa desligou (só vale sem lista escolhida)
+        s.set_codes = [c for c in s.set_codes if c not in s.skip_sets] or s.set_codes
+    if s.extra_sets:  # sets que a pessoa incluiu além dos achados sozinhos (os que não têm índice ficam de fora)
+        have = set(indexed_sets(s.settings, s.game))
+        s.set_codes = [*s.set_codes, *(c for c in dict.fromkeys(s.extra_sets) if c not in s.set_codes and c in have)]
+    s.full = frozenset(seen_cards) or None
     ann.release()  # (de novo, por garantia) o índice HNSW sai da memória antes de o scan contar com ela
-    per_card, workers = plan_workers(settings, set_codes, shared=settings.shared_scan_index and still is None, full=full)
-    ref = load_index(settings, set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
-    base = {}
-    for i, cid in enumerate(ref.card_ids):
-        base.setdefault(cid, i)  # a primeira entrada de cada carta representa as outras (os outros idiomas)
+    s.per_card, s.workers = plan_workers(s.settings, s.set_codes, shared=s.settings.shared_scan_index and s.still is None, full=s.full)
+    s.ref = load_index(s.settings, s.set_codes, per_card=1)  # aqui só os nomes das entradas: os descritores ficam nos processos
+    s.base = {}
+    for i, cid in enumerate(s.ref.card_ids):
+        s.base.setdefault(cid, i)  # a primeira entrada de cada carta representa as outras (os outros idiomas)
+    s.fps = s.settings.analysis_fps
+    s.grid = s.kind == "cadastro"
+    s.tracking = s.grid and s.mode != "fichario" and (s.settings.track_cards or s.mode == "mesa")
 
-    fps = settings.analysis_fps
+
+def _frames(s: Scan) -> None:
+    """Cada quadro casado com o índice: a foto num quadro só; o vídeo com um índice só no processo principal
+    (`shared_scan_index`, os processos só fazem o SIFT) ou com um índice por processo."""
+    settings, info, fps, progress = s.settings, s.info, s.fps, s.progress
     expected = int(info.duration * fps) + 1
-    pans: dict[int, tuple[float, float]] = {}  # o quanto a imagem andou a cada frame (cadastro em vídeo, com `track_cards`)
-    records: list[dict] = []
-    pending: deque = deque()
+    if s.still is not None:  # um quadro só: no próprio processo, sem o pool
+        progress(0.8, "Lendo as cartas da foto")
+        _init_worker(str(settings.root), s.set_codes, s.per_card, grid=True, cards=PHOTO_CANDIDATES, full=s.full, photo=True)
+        s.records = [_analyze((0, s.still))]
+        return
     # spawn, não fork: o processo principal já usou o pool de threads do OpenCV (detecção de set),
     # e um fork nesse estado deixa os workers travados num mutex herdado
     spawn = multiprocessing.get_context("spawn")
-    grid = kind == "cadastro"
-    tracking = grid and mode != "fichario" and (settings.track_cards or mode == "mesa")  # o rastreio pela mesa (`track.py`)
-    if still is not None:  # um quadro só: no próprio processo, sem o pool
-        progress(0.8, "Lendo as cartas da foto")
-        _init_worker(str(settings.root), set_codes, per_card, grid=True, cards=PHOTO_CANDIDATES, full=full, photo=True)
-        records.append(_analyze((0, still)))
-    elif settings.shared_scan_index:
+    if settings.shared_scan_index:
         # O FLANN monta árvores aleatórias com o gerador de números do OpenCV. Um processo de trabalho novo parte sempre do mesmo
         # estado (por isso o scan antigo é repetível); este processo já gastou o gerador montando outros índices (a detecção dos
         # sets), e as árvores saíam diferentes: ~1/3 dos frames com pontos diferentes e cartas limítrofes trocadas. Restaurar o
         # estado inicial dá o mesmo resultado do jeito antigo (medido: 0 de 40 frames diferentes).
-        wait_for_memory(shared_index_bytes(settings, set_codes, per_card, full), progress)
+        wait_for_memory(shared_index_bytes(settings, s.set_codes, s.per_card, s.full), progress)
         cv2.setRNGSeed(0)
         threads = cv2.getNumThreads()
         cv2.setNumThreads(1)  # a concorrência é das nossas threads de busca, não de dentro do OpenCV
         try:
-            matcher = Matcher(load_index(settings, set_codes, per_card, full=full), nfeatures=GRID_FEATURES if grid else FRAME_FEATURES)
-            frames = read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)
-            records = shared_records(
-                track.with_pans(frames, pans) if tracking else frames, matcher, grid, settings.workers,
+            matcher = Matcher(load_index(settings, s.set_codes, s.per_card, full=s.full), nfeatures=GRID_FEATURES if s.grid else FRAME_FEATURES)
+            frames = read_frames(info, GRID_SHORT_SIDE if s.grid else ANALYSIS_SHORT_SIDE, fps=fps)
+            s.records = shared_records(
+                track.with_pans(frames, s.pans) if s.tracking else frames, matcher, s.grid, settings.workers,
                 lambda n: progress(0.1 + 0.9 * n / expected, f"Analisando frames ({n}/{expected})"))
         finally:
             cv2.setNumThreads(threads)
         del matcher
-    else:
-        with ProcessPoolExecutor(workers, spawn, _init_worker, (str(settings.root), set_codes, per_card, grid, GRID_CARDS, full)) as ex:
-            frames = read_frames(info, GRID_SHORT_SIDE if grid else ANALYSIS_SHORT_SIDE, fps=fps)
-            for job in enumerate(track.with_pans(frames, pans) if tracking else frames):
-                pending.append(ex.submit(_analyze, job))
-                while len(pending) >= workers * 3 or (pending and pending[0].done()):  # limita frames em memória
-                    records.append(pending.popleft().result())
-                    progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
-            while pending:
+        return
+    records: list[dict] = []
+    pending: deque = deque()
+    with ProcessPoolExecutor(s.workers, spawn, _init_worker, (str(settings.root), s.set_codes, s.per_card, s.grid, GRID_CARDS, s.full)) as ex:
+        frames = read_frames(info, GRID_SHORT_SIDE if s.grid else ANALYSIS_SHORT_SIDE, fps=fps)
+        for job in enumerate(track.with_pans(frames, s.pans) if s.tracking else frames):
+            pending.append(ex.submit(_analyze, job))
+            while len(pending) >= s.workers * 3 or (pending and pending[0].done()):  # limita frames em memória
                 records.append(pending.popleft().result())
                 progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
+        while pending:
+            records.append(pending.popleft().result())
+            progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
+    s.records = records
 
-    con = db.connect(settings.db_path)
-    key = lambda entry: base[ref.card_ids[entry]]  # noqa: E731
-    weak_events: list[dict] = []
-    if pans:  # a câmera passeando: cada carta física é um rastro pela posição dela na mesa (`track.py`)
-        for rec in records:
-            rec["pan"] = pans.get(rec["i"], (0.0, 0.0))
-        events = _track_events(con, records, fps, ref, weak_events)
+
+def _events(s: Scan) -> None:
+    """As cópias, pelo jeito de gravar: o rastro pela posição na mesa (a câmera passeando, `track.py`), a foto, a página do
+    fichário ou a sequência do booster."""
+    s.con = db.connect(s.settings.db_path)
+    if s.pans:
+        for rec in s.records:
+            rec["pan"] = s.pans.get(rec["i"], (0.0, 0.0))
+        s.events = _track_events(s.con, s.records, s.fps, s.ref, s.weak_events)
+    elif s.still is not None:
+        s.events = _photo_events(s.records[0], s.key)
+    elif s.grid:
+        s.events = _segment_grid(s.records, s.fps, s.key, s.weak_events)
     else:
-        events = (_photo_events(records[0], key) if still is not None else _segment_grid(records, fps, key, weak_events)
-                  if grid else _segment(records, fps, key))
-    piled = False
-    holes_found: list[dict] = []  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
-    if grid and still is None and (mode == "pilha" or (mode is None and settings.pile_mode)):
-        before = events
-        events, set_codes, ref, base = _pile_events(settings, con, info, records, events, weak_events, ref, base, set_codes, game, fps,
-                                                    progress, force=mode == "pilha", holes_out=holes_found)
-        piled = events is not before  # sem pilha, o `_pile_events` devolve os mesmos eventos
-    if kind == "abertura":  # a ficha que vem no booster não é uma das cartas dele (nem conta no tamanho do booster)
-        events = [ev for ev in events if db.card(con, ref.card_ids[ev["card"]])["rarity"] != games.TOKEN]
-    # o jeito de ler que valeu: o escolhido ou, no automático, o que o scan decidiu (a página o deixa marcado ao editar)
-    used = None if not grid or still is not None else recording_mode(mode, piled, tracking)
-    cards = []
-    extra_crops: dict[str, list] = {}  # uid → recortes de outros quadros da carta (o rodapé lê quando o melhor não diz nada)
+        s.events = _segment(s.records, s.fps, s.key)
+
+
+def _is_pile(s: Scan) -> bool:
+    return s.grid and s.still is None and (s.mode == "pilha" or (s.mode is None and s.settings.pile_mode))
+
+
+def _pile_stage(s: Scan) -> None:
+    """A pilha (`pile.py`): uma cópia por troca de carta, os quadros sem carta conferidos de novo, as iguais em sequência, as
+    repetidas fantasma e os buracos. Sem pilha (o automático viu a câmera andar), as cópias ficam como estavam."""
+    before = s.events
+    s.events, s.set_codes, s.ref, s.base = _pile_events(s.settings, s.con, s.info, s.records, s.events, s.weak_events, s.ref, s.base,
+                                                       s.set_codes, s.game, s.fps, s.progress, force=s.mode == "pilha",
+                                                       holes_out=s.holes_found)
+    s.piled = s.events is not before  # sem pilha, o `_pile_events` devolve os mesmos eventos
+
+
+def _drop_tokens(s: Scan) -> None:
+    """A ficha que vem no booster não é uma das cartas dele (nem conta no tamanho do booster)."""
+    s.events = [ev for ev in s.events if db.card(s.con, s.ref.card_ids[ev["card"]])["rarity"] != games.TOKEN]
+
+
+def _assemble(s: Scan) -> None:
+    """Uma carta por cópia: o quadro do recorte, o idioma, os outros quadros (para o rodapé), as alternativas, o trecho em que
+    ela aparece e onde estava."""
+    settings, con, ref, fps, game, kind = s.settings, s.con, s.ref, s.fps, s.game, s.kind
     uid_of: dict[int, str] = {}  # id do evento → uid da carta (para `maybe_same_as`)
-    for n, ev in enumerate(events):
+    for n, ev in enumerate(s.events):
         frames = ev["frames"]
         best = _best_frame(frames)
         row = db.card(con, ref.card_ids[ev["card"]])
@@ -997,20 +1058,20 @@ def scan_video(
         lang = titlelang.refine(settings, game, row["set_code"], row["id"], legacy["crop"], _lang_of(frames, ref.lang),
                                 read=(best["crop"], row["name"], names_pt))
         crop_rel = f"crops/{n + 1:02d}.jpg"
-        (run_dir / crop_rel).write_bytes(best["crop"].tobytes())
+        (s.run_dir / crop_rel).write_bytes(best["crop"].tobytes())
         # outros quadros da carta, para o rodapé: no melhor ele pode estar borrado ou fora do quadro
         others = sorted((f for f in frames if f is not best), key=lambda r: -r["matches"][0]["inliers"] * np.sqrt(r["sharpness"]))
-        extra_crops[f"{n + 1:02d}"] = [f["crop"] for f in others[:3]]
+        s.extra_crops[f"{n + 1:02d}"] = [f["crop"] for f in others[:3]]
         alternatives = {}
         for rec in frames:
             for m in rec["matches"][1:]:
                 if ref.card_ids[m["card"]] != row["id"]:  # a mesma carta em outro idioma não é alternativa
-                    alt = base[ref.card_ids[m["card"]]]
+                    alt = s.base[ref.card_ids[m["card"]]]
                     alternatives[alt] = max(alternatives.get(alt, 0), m["inliers"])
-        cards.append({
+        s.cards.append({
             "uid": f"{n + 1:02d}",
-            "slot": n % pack_size + 1 if kind == "abertura" else n + 1,
-            "pack": n // pack_size + 1 if kind == "abertura" else None,
+            "slot": n % s.pack_size + 1 if kind == "abertura" else n + 1,
+            "pack": n // s.pack_size + 1 if kind == "abertura" else None,
             "card_id": row["id"],
             "lang": lang if lang != "en" else None,
             "set": row["set_code"],
@@ -1033,69 +1094,165 @@ def scan_video(
             "quad": np.median([r["matches"][0]["quad"] for r in frames], axis=0).round(4).tolist(),
             "crop": crop_rel,
             "alternatives": [
-                {"card_id": ref.card_ids[c], "inliers": n}
-                for c, n in sorted(alternatives.items(), key=lambda kv: -kv[1])[:3]
+                {"card_id": ref.card_ids[c], "inliers": k}
+                for c, k in sorted(alternatives.items(), key=lambda kv: -kv[1])[:3]
             ],
         })
-        uid_of[id(ev)] = cards[-1]["uid"]
+        uid_of[id(ev)] = s.cards[-1]["uid"]
         if ev.get("maybe_same") is not None and id(ev["maybe_same"]) in uid_of:  # pode ser a mesma carta que voltou (`pile.merge_phantoms`)
-            cards[-1]["maybe_same_as"] = uid_of[id(ev["maybe_same"])]
-    _recheck(settings, con, cards, run_dir, progress)
-    hole_cards, hole_unsure = _hole_items(con, holes_found, fps, run_dir)
+            s.cards[-1]["maybe_same_as"] = uid_of[id(ev["maybe_same"])]
+
+
+def _recheck_stage(s: Scan) -> None:
+    """A carta que firmou com poucos pontos, conferida pelo recorte no índice completo do set (`_recheck`)."""
+    _recheck(s.settings, s.con, s.cards, s.run_dir, s.progress)
+
+
+def _holes(s: Scan) -> None:
+    """O que os buracos da pilha revelaram entra na lista, no lugar dele no vídeo; o não identificado vai para conferir."""
+    hole_cards, s.hole_unsure = _hole_items(s.con, s.holes_found, s.fps, s.run_dir)
     # o buraco que leu a carta vizinha: os buracos são olhados antes da reconferência, que pode acertar a vizinha para a mesma
     # carta (na #88, a vizinha era "My Precious" até a reconferência, o buraco leu "Bofur" pelo título, e o Bofur saía duas vezes)
-    hole_cards = [h for h in hole_cards if not any(c["name"] == h["name"] and c["t"] <= h["t_end"] and h["t"] <= c["t_end"] for c in cards)]
+    hole_cards = [h for h in hole_cards if not any(c["name"] == h["name"] and c["t"] <= h["t_end"] and h["t"] <= c["t_end"] for c in s.cards)]
     if hole_cards:  # as cartas que passaram entre duas outras sem firmar entram no lugar delas no vídeo
-        cards = sorted(cards + hole_cards, key=lambda c: c["t"])
-        for n, c in enumerate(cards):
+        s.cards = sorted(s.cards + hole_cards, key=lambda c: c["t"])
+        for n, c in enumerate(s.cards):
             c["slot"] = n + 1
-    if still is None and settings.hd_crops:  # a foto do exemplar e o rodapé com a resolução do vídeo
-        _hd_crops(info, cards, run_dir, progress)
-    if game == "magic" and settings.footer_ocr:  # o rodapé: a impressão exata (set e número) e a foil (a estrela)
-        footer.apply(con, cards, run_dir, progress, extra=extra_crops, settings=settings)
-    if kind == "abertura":
-        assign_foils(cards, pack_size, game)
-    else:
-        for c in cards:
-            if c["rarity"] in g.foil_only:
-                c["foil"], c["foil_reason"] = True, "raridade"
-    for i, c in enumerate(cards):
-        if c.get("t_end") is None:  # a carta sem os quadros dela (não acontece hoje): até a seguinte, como antes
-            c["t_end"] = cards[i + 1]["t"] if i + 1 < len(cards) else round(info.duration, 2)
-    card_of = lambda entry: ref.card_ids[key(entry)]  # noqa: E731
-    if still is not None:
-        unsure = _weak_photo_cards(records[0], card_of, run_dir)
-    elif grid:
-        # o pedaço fraco dentro de um buraco já olhado de perto não volta como item à parte
-        inside = lambda ev: any(h["start"] <= ev["frames"][0]["i"] <= h["end"] for h in holes_found)  # noqa: E731
-        unsure = sorted(_weak_video_cards([ev for ev in weak_events if not inside(ev)], {c["card_id"] for c in cards}, card_of, fps,
-                                          run_dir) + hole_unsure, key=lambda u: u["t"])
-    elif kind == "abertura":
-        unsure = _missing_cards(cards, records, card_of, pack_size, game, info.duration)
-    else:
-        unsure = []
 
-    result = {
+
+def _hd_stage(s: Scan) -> None:
+    """A foto do exemplar e o que o rodapé lê, com a resolução do vídeo (`_hd_crops`)."""
+    _hd_crops(s.info, s.cards, s.run_dir, s.progress)
+
+
+def _footer_stage(s: Scan) -> None:
+    """Magic: o rodapé (a impressão exata, a foil pela estrela), as cópias e a imagem quando ele não lê (`footer.py`)."""
+    footer.apply(s.con, s.cards, s.run_dir, s.progress, extra=s.extra_crops, settings=s.settings)
+
+
+def _booster_foils(s: Scan) -> None:
+    """Lorcana: a foil de cada booster pela estrutura dele (`foil.assign_foils`)."""
+    assign_foils(s.cards, s.pack_size, s.game)
+
+
+def _rarity_foils(s: Scan) -> None:
+    """Fora do booster: só as raridades que existem apenas em foil já entram como foil."""
+    foil_only = games.get(s.game).foil_only
+    for c in s.cards:
+        if c["rarity"] in foil_only:
+            c["foil"], c["foil_reason"] = True, "raridade"
+
+
+def _ends(s: Scan) -> None:
+    for i, c in enumerate(s.cards):
+        if c.get("t_end") is None:  # a carta sem os quadros dela (não acontece hoje): até a seguinte, como antes
+            c["t_end"] = s.cards[i + 1]["t"] if i + 1 < len(s.cards) else round(s.info.duration, 2)
+
+
+def _unsure_stage(s: Scan) -> None:
+    """O que o reconhecimento viu sem certeza: a carta fraca da foto ou do vídeo, o buraco não identificado da pilha e, na
+    abertura, a carta que falta para fechar o booster."""
+    if s.still is not None:
+        s.unsure = _weak_photo_cards(s.records[0], s.card_of, s.run_dir)
+    elif s.grid:
+        # o pedaço fraco dentro de um buraco já olhado de perto não volta como item à parte
+        inside = lambda ev: any(h["start"] <= ev["frames"][0]["i"] <= h["end"] for h in s.holes_found)  # noqa: E731
+        s.unsure = sorted(_weak_video_cards([ev for ev in s.weak_events if not inside(ev)], {c["card_id"] for c in s.cards}, s.card_of,
+                                            s.fps, s.run_dir) + s.hole_unsure, key=lambda u: u["t"])
+    elif s.kind == "abertura":
+        s.unsure = _missing_cards(s.cards, s.records, s.card_of, s.pack_size, s.game, s.info.duration)
+
+
+def _write(s: Scan) -> None:
+    """O scan.json (as cartas, o que conferir, os sets) e o track.json (as cartas casadas em cada quadro)."""
+    # o jeito de ler que valeu: o escolhido ou, no automático, o que o scan decidiu (a página o deixa marcado ao editar)
+    used = None if not s.grid or s.still is not None else recording_mode(s.mode, s.piled, s.tracking)
+    s.result = {
         "version": SCAN_VERSION,
-        "kind": kind,
-        "game": game,
-        "video": os.path.relpath(video.resolve(), settings.root),
-        "recorded_at": info.creation_time,
-        "duration": round(info.duration, 2),
-        "photo": still is not None,
+        "kind": s.kind,
+        "game": s.game,
+        "video": os.path.relpath(s.video.resolve(), s.settings.root),
+        "recorded_at": s.info.creation_time,
+        "duration": round(s.info.duration, 2),
+        "photo": s.still is not None,
         "video_mode": used,  # só no cadastro em vídeo (`VIDEO_MODES`)
-        "size": [info.width, info.height],
-        "analysis_fps": fps,
-        "sets": set_codes,
+        "size": [s.info.width, s.info.height],
+        "analysis_fps": s.fps,
+        "sets": s.set_codes,
         "scanned_at": db.now(),
-        "cards": cards,
-        "unsure": unsure,  # o que o reconhecimento viu sem certeza: fica fora até a pessoa escolher a carta
-        "weak_sets": weak_sets,  # sets que apareceram de leve e não firmaram: a pessoa pode incluir e reprocessar
+        "cards": s.cards,
+        "unsure": s.unsure,  # o que o reconhecimento viu sem certeza: fica fora até a pessoa escolher a carta
+        "weak_sets": s.weak_sets,  # sets que apareceram de leve e não firmaram: a pessoa pode incluir e reprocessar
     }
-    (run_dir / "scan.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
+    (s.run_dir / "scan.json").write_text(json.dumps(s.result, indent=2, ensure_ascii=False))
     trail = [
-        {"t": round(r["i"] / fps, 2), "matches": [{**m, "card": ref.card_ids[m["card"]]} for m in r["matches"]]}
-        for r in records
+        {"t": round(r["i"] / s.fps, 2), "matches": [{**m, "card": s.ref.card_ids[m["card"]]} for m in r["matches"]]}
+        for r in s.records
     ]
-    (run_dir / "track.json").write_text(json.dumps(trail))
-    return result
+    (s.run_dir / "track.json").write_text(json.dumps(trail))
+
+
+@dataclass(frozen=True)
+class Step:
+    """Uma etapa do reconhecimento: o que faz, quando vale (`when`) e para quais jogos (`games`; None, os três)."""
+
+    name: str
+    run: Callable[[Scan], None]
+    when: Callable[[Scan], bool] = lambda s: True
+    games: frozenset[str] | None = None
+
+
+# A receita do reconhecimento, na ordem. As etapas comuns valem para os três jogos e para todos os jeitos de gravar; as
+# exclusivas dizem de quem são (o rodapé é de Magic; a foil pela estrutura do booster, de Lorcana) e quando entram (a pilha só
+# no cadastro em vídeo gravado em pilha). Um algoritmo novo de um jogo entra aqui como uma etapa dele, sem `if` no meio das
+# outras. `steps_for` diz quais etapas valem para uma combinação.
+RECIPE: tuple[Step, ...] = (
+    Step("os sets e o plano", _prepare),
+    Step("os quadros casados com o índice", _frames),
+    Step("as cópias pelo jeito de gravar", _events),
+    Step("a pilha", _pile_stage, when=_is_pile),
+    Step("a ficha do booster fora", _drop_tokens, when=lambda s: s.kind == "abertura"),
+    Step("as cartas", _assemble),
+    Step("a reconferência das fracas", _recheck_stage),
+    Step("os buracos da pilha", _holes),
+    Step("o recorte na resolução do vídeo", _hd_stage, when=lambda s: s.still is None and s.settings.hd_crops),
+    Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
+    Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),
+    Step("a foil pela raridade", _rarity_foils, when=lambda s: s.kind != "abertura"),
+    Step("o fim de cada carta", _ends),
+    Step("o que conferir", _unsure_stage),
+    Step("o scan.json", _write),
+)
+
+
+def _applies(step: Step, s: Scan) -> bool:
+    return (step.games is None or s.game in step.games) and step.when(s)
+
+
+def steps_for(settings: Settings, game: str, kind: str, mode: str | None = None, photo: bool = False) -> list[str]:
+    """As etapas da receita que valem para um jogo, um tipo de pipeline e um jeito de gravar (para conferir e documentar)."""
+    s = Scan(settings, Path("."), Path("."), lambda *a: None, kind, game, mode, grid=kind == "cadastro",
+             still=np.zeros((1, 1, 3), np.uint8) if photo else None)
+    return [step.name for step in RECIPE if _applies(step, s)]
+
+
+def scan_video(
+    settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
+    kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
+    detected: dict | None = None, mode: str | None = None,
+) -> dict:
+    """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`, pelas etapas de `RECIPE`.
+
+    Numa abertura as cartas são agrupadas em boosters e a foil é deduzida pela estrutura do booster (Lorcana);
+    num cadastro não há booster: só as raridades que existem apenas em foil já entram como foil. Quando o set tem as
+    imagens em inglês e em português, a carta é uma só e o idioma da cópia é o da imagem que casou melhor.
+
+    `mode` é como o cadastro em vídeo foi gravado, escolhido pela pessoa (`VIDEO_MODES`); sem ele (automático) o scan decide:
+    rastreio pela mesa e, se as cartas ficaram no mesmo lugar com a câmera parada, o modo pilha.
+    """
+    s = Scan(settings, video, run_dir, progress, kind, game, mode, hint=set_codes, extra_sets=extra_sets, skip_sets=skip_sets,
+             detected=detected)
+    for step in RECIPE:
+        if _applies(step, s):
+            step.run(s)
+    return s.result
