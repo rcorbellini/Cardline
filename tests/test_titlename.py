@@ -35,7 +35,7 @@ def card(uid: str, t: float, cid: str, name: str, root) -> dict:
 
 def reading(titles: dict[float, str]):
     """O OCR que lê, no recorte de cada carta, o título dado pelo tempo dela (pela ordem em que os recortes são lidos). A segunda
-    leitura, um pouco abaixo (`titlename.read_title`), é do mesmo recorte: o mesmo título."""
+    leitura, um pouco abaixo ou acima (`titlename.title_reads`), é do mesmo recorte: o mesmo título."""
     order = iter(titles[t] for t in sorted(titles))
     last = [""]
 
@@ -141,6 +141,62 @@ def test_a_title_just_below_the_band_is_read_again_lower(catalog, monkeypatch):
     assert cards == [song] and (song["t"], song["t_end"]) == (1.0, 2.2)
     band = games.get("magic").title_band
     assert asked == [band, band, (band[0] + titlename.RETRY_SHIFT, band[1] + titlename.RETRY_SHIFT, band[2], band[3])]
+
+
+def test_a_title_stuck_to_the_top_edge_is_read_a_little_higher(catalog, monkeypatch):
+    """Na #105, a Rockfall Vale (um buraco que a reconferência decidiu como Submerged Boneyard) tinha o título colado na borda de
+    cima: a faixa lia "ockian", e logo acima, "Rockfall Vale"."""
+    con, root = catalog
+    hole = card("01", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 1.6, "found_by": "reconferência"}
+    reads = iter(["ockian", "", "Pillar of the Paruns"])
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: next(reads))
+    assert titlename.check(con, [hole], root, progress, [], lambda code: True) == (1, 0)
+    assert hole["name"] == "Pillar of the Paruns"
+
+
+def test_a_weak_short_piece_with_the_title_of_the_next_card_is_that_card(catalog, monkeypatch):
+    """Na #105, a "Explore" (13 pontos em 0,3 s) era o começo da Open the Way seguinte, que a imagem firmou: o pedaço fraco e curto
+    com o título da vizinha é a vizinha. Duas cartas firmes com o mesmo título continuam podendo ser duas cópias."""
+    con, root = catalog
+    piece = card("01", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 1.3, "inliers": 13}
+    lantern = card("02", 1.4, "lan-9", "Chromatic Lantern", root) | {"t_end": 2.4, "inliers": 74}
+    cards = [piece, lantern]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern", 1.4: "Chromatic Lantern"}))
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 1)
+    assert cards == [lantern] and (lantern["t"], lantern["t_end"]) == (1.0, 2.4)
+    firm = card("01", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 2.0, "inliers": 45}  # firme e longa: pode ser outra cópia
+    lantern = card("02", 2.1, "lan-9", "Chromatic Lantern", root) | {"t_end": 3.1, "inliers": 74}
+    cards = [firm, lantern]
+    monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern", 2.1: "Chromatic Lantern"}))
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 0) and len(cards) == 2
+
+
+def test_a_title_cut_off_the_crop_is_read_again_from_the_video_with_room_above(catalog, monkeypatch):
+    """Na #105, a Scalding Tarn (casada como Submerged Boneyard) tinha o título cortado na borda de cima do recorte: nenhuma faixa
+    lia nada. O quadro do vídeo, recortado de novo com folga acima (`top_strip`), mostra o título inteiro, e cada linha é lida."""
+    con, root = catalog
+    weak = card("01", 1.0, "sol-1", "Sol Ring", root) | {"t_end": 1.6, "inliers": 27, "best_t": 1.2, "best_quad": [[0, 0]] * 4}
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "")
+    monkeypatch.setattr(ocr, "read_lines", lambda strip, band: ["a mesa", "Pillar of the Paruns"])
+    asked = []
+    assert titlename.check(con, [weak], root, progress, [], lambda code: True, recut=lambda c: asked.append(c["uid"]) or np.zeros((8, 8, 3), np.uint8)) == (1, 0)
+    assert weak["name"] == "Pillar of the Paruns" and asked == ["01"]
+    # a leitura que conclui no recorte não relê o vídeo
+    asked.clear()
+    ok = card("02", 2.0, "sol-1", "Sol Ring", root)
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Sol Ring")
+    titlename.check(con, [ok], root, progress, [], lambda code: True, recut=lambda c: asked.append(c["uid"]))
+    assert asked == []
+
+
+def test_the_strip_above_the_card_holds_what_the_shifted_outline_left_out():
+    frame = np.zeros((1000, 800, 3), np.uint8)
+    frame[150:200, 200:600] = 255  # o título de verdade, acima do contorno deslocado
+    quad = np.float32([[200, 220], [600, 220], [600, 780], [200, 780]]) / np.float32([800, 1000])  # o contorno da carta errada
+    strip = titlename.top_strip(frame, quad)
+    assert strip.shape[0] == round(titlename.SIDE * (titlename.TOP_EXTRA + titlename.TOP_DOWN))
+    rows = np.where(strip[:, strip.shape[1] // 2, 0] > 128)[0]
+    assert len(rows) and rows.max() < strip.shape[0] * titlename.TOP_EXTRA / (titlename.TOP_EXTRA + titlename.TOP_DOWN)  # acima da carta
 
 
 def test_without_the_ocr_nothing_changes(catalog, monkeypatch):

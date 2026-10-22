@@ -698,7 +698,8 @@ def _hole_items(con, found: list[dict], fps: float, run_dir: Path, prefix: str =
         elif h.get("suggestions"):
             uid = f"u{len(unsure) + 1}"
             (run_dir / f"crops/{uid}.jpg").write_bytes(h["crop"].tobytes())
-            unsure.append({"uid": uid, "reason": "unknown", "t": t, "crop": f"crops/{uid}.jpg", "quad": h["quad"],
+            unsure.append({"uid": uid, "reason": "unknown", "t": t, "t_end": max(t, round(h["end"] / fps, 2)),
+                           "best_t": round(h["best"] / fps, 2) if "best" in h else None, "crop": f"crops/{uid}.jpg", "quad": h["quad"],
                            "candidates": h["suggestions"]})
     return cards, unsure
 
@@ -1231,8 +1232,19 @@ def _pokemon_lang(s: Scan) -> None:
 
 def _title_check(s: Scan) -> None:
     """Magic: o nome pelo título lido (`titlename.check`): a carta que a imagem trocou por outra (a certa num set fora do scan, ou
-    fora do catálogo). Antes do rodapé, que acerta a impressão da carta trocada."""
-    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+    fora do catálogo). Antes do rodapé, que acerta a impressão da carta trocada. O título cortado no recorte é lido de novo no
+    quadro do vídeo, com folga acima (`titlename.top_strip`)."""
+    native = min(s.info.width, s.info.height) if s.info is not None and s.still is None else None
+
+    def recut(c: dict):
+        if native is None or c.get("best_quad") is None or c.get("best_t") is None:
+            return None
+        try:
+            return titlename.top_strip(read_frame_at(s.info, c["best_t"], native), c["best_quad"])
+        except StopIteration:
+            return None
+
+    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists(), recut=recut)
 
 
 def _title_trace(s: Scan) -> None:
@@ -1243,9 +1255,29 @@ def _title_trace(s: Scan) -> None:
 
 
 def _basic_type(s: Scan) -> None:
-    """Magic: o terreno básico fraco cuja linha de tipo diz outro tipo (`titlename.basic_type`): a Forest de arte inteira que
-    saía como Mountain. Antes do rodapé, que acerta a impressão da carta trocada."""
-    titlename.basic_type(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+    """Magic: o terreno básico fraco cuja linha de tipo diz outro tipo (`titlename.basic_type`: a Forest de arte inteira que saía
+    como Mountain) e o buraco não identificado que é um básico (`titlename.basic_holes`: a Island de arte inteira que ia para
+    conferir), que entra na lista no lugar dele, se as cartas de antes e de depois não são o mesmo básico (aí ele pode ser o fim
+    de uma delas). Antes do rodapé, que acerta a impressão."""
+    indexed = lambda code: index_path(s.settings, code).exists()  # noqa: E731
+    titlename.basic_type(s.con, s.cards, s.run_dir, s.progress, s.set_codes, indexed)
+    added = 0
+    for u, row in titlename.basic_holes(s.con, s.hole_unsure, s.run_dir, s.set_codes, indexed):
+        by_time = sorted(s.cards, key=lambda c: c["t"])
+        before, after = [c for c in by_time if c["t"] <= u["t"]], [c for c in by_time if c["t"] > u["t"]]
+        if row["name"] in {x["name"] for x in before[-1:] + after[:1]}:
+            continue
+        added += 1
+        s.cards.append({"uid": f"k{added}", "slot": 0, "pack": None, "card_id": row["id"], "lang": None, "set": row["set_code"],
+                        "number": row["number"], "name": row["name"], "name_pt": row["name_pt"], "version": row["version"],
+                        "rarity": row["rarity"], "ink": row["ink"], "foil": False, "foil_reason": None, "t": u["t"],
+                        "t_end": u.get("t_end", u["t"]), "inliers": None, "frames": None, "quad": u["quad"], "best_t": u.get("best_t"),
+                        "best_quad": u["quad"], "crop": u["crop"], "alternatives": [], "found_by": "tipo"})
+        s.hole_unsure.remove(u)
+    if added:
+        s.cards.sort(key=lambda c: c["t"])
+        for n, c in enumerate(s.cards):
+            c["slot"] = n + 1
 
 
 def _footer_stage(s: Scan) -> None:

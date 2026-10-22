@@ -69,3 +69,31 @@ def test_the_basic_type_step_is_a_magic_step_before_the_footer(tmp_path):
     steps = scan.steps_for(Settings(root=tmp_path, footer_ocr=True), "magic", "cadastro", "pilha")
     assert steps.index("o tipo do terreno básico") < steps.index("o rodapé (impressão, foil e idioma)")
     assert "o tipo do terreno básico" not in scan.steps_for(Settings(root=tmp_path, footer_ocr=True), "pokemon", "cadastro", "fichario")
+
+
+def test_an_unidentified_hole_that_is_a_basic_land_enters_the_list(catalog, monkeypatch):
+    """A ligação: o buraco não identificado da #105 era a Island de arte inteira da Judge Academy (sem título no alto, sugerida como
+    a Mountain de outra promo); a linha de tipo diz Island, e ela entra na lista no lugar dela. Com o mesmo básico logo antes ou
+    depois, o buraco pode ser o fim dele, e continua para conferir."""
+    from pathlib import Path
+
+    con, root = catalog
+    db.upsert_card_rows(con, [{"id": "isl-7", "game": "magic", "set_code": "mtg-aaa", "number": "7", "name": "Island",
+                               "rarity": "common"}], "2026-10-22T00:00:00")
+    con.commit()
+    cv2.imwrite(str(root / "crops/u1.jpg"), np.full((680, 488, 3), 128, np.uint8))
+    cv2.imwrite(str(root / "crops/u2.jpg"), np.full((680, 488, 3), 128, np.uint8))
+    s = scan.Scan(Settings(root=root, footer_ocr=True), Path("."), root, progress, "cadastro", "magic", "pilha")
+    s.con = con
+    s.cards = [card("01", "aaa-10", "Forest", 120, root) | {"t": 1.0, "slot": 1}, card("02", "pl24-5", "Mountain", 90, root) | {"t": 5.0, "slot": 2},
+               card("03", "isl-7", "Island", 80, root) | {"t": 8.0, "slot": 3}]
+    s.hole_unsure = [{"uid": "u1", "reason": "unknown", "t": 3.0, "t_end": 3.8, "best_t": 3.4, "crop": "crops/u1.jpg", "quad": [[0, 0]] * 4,
+                      "candidates": [{"card_id": "pl24-5", "by": "imagem"}]},
+                     {"uid": "u2", "reason": "unknown", "t": 7.0, "t_end": 7.5, "crop": "crops/u2.jpg", "quad": [[0, 0]] * 4,
+                      "candidates": []}]
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Basic Land — Island" if band == titlename.TYPE_BAND else "")
+    scan._basic_type(s)
+    assert [(c["name"], c["slot"]) for c in s.cards] == [("Forest", 1), ("Island", 2), ("Mountain", 3), ("Island", 4)]
+    island = s.cards[1]
+    assert (island["found_by"], island["t"], island["t_end"], island["crop"]) == ("tipo", 3.0, 3.8, "crops/u1.jpg")
+    assert [u["uid"] for u in s.hole_unsure] == ["u2"]  # logo antes da Island da imagem: pode ser o começo dela

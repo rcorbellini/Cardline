@@ -45,6 +45,24 @@ def read_band(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:
     return " ".join(r[1] for r in sorted(boxes, key=lambda r: min(p[0] for p in r[0])))
 
 
+def read_lines(crop: np.ndarray, band: tuple[float, float, float, float]) -> list[str]:
+    """As linhas de texto de uma faixa da carta endireitada (RGB), de cima para baixo, cada uma com as palavras da esquerda para a
+    direita: numa faixa alta, o título não se mistura com o que está acima e abaixo dele."""
+    h, w = crop.shape[:2]
+    y0, y1, x0, x1 = band
+    gray = cv2.cvtColor(crop[int(h * y0):int(h * y1), int(w * x0):int(w * x1)], cv2.COLOR_RGB2GRAY)
+    big = cv2.resize(cv2.createCLAHE(2.0, (8, 8)).apply(gray), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    boxes = engine()(cv2.cvtColor(big, cv2.COLOR_GRAY2BGR), use_cls=False)[0] or []
+    lines: list[list] = []
+    for pts, text, _ in sorted(boxes, key=lambda r: np.mean([p[1] for p in r[0]])):
+        cy, height = np.mean([p[1] for p in pts]), max(p[1] for p in pts) - min(p[1] for p in pts)
+        if lines and abs(cy - lines[-1][0]) < 0.5 * max(height, 1):
+            lines[-1][1].append((min(p[0] for p in pts), text))
+        else:
+            lines.append([cy, [(min(p[0] for p in pts), text)]])
+    return [" ".join(t for _, t in sorted(words)) for _, words in lines]
+
+
 def norm_name(name: str) -> str:
     """O nome para comparar com o texto lido: só letras e números, sem acento, da face da frente."""
     face = name.split(" // ")[0]

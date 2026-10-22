@@ -31,7 +31,9 @@ OWN_MIN = 0.6  # o título lido parece pelo menos isso com um nome da carta: con
 OTHER_MIN = 0.85  # para trocar, ele tem de parecer pelo menos isso com outro nome do catálogo...
 OTHER_MARGIN = 0.1  # ...com essa folga sobre o segundo nome mais parecido
 MIN_LETTERS = 6  # a leitura curta (um pedaço do título, a carta cortada na borda) não troca nada
-RETRY_SHIFT = 0.03  # sem leitura, a faixa do título desce isso e lê de novo: o contorno do recorte pode vir deslocado
+RETRY_SHIFT = 0.03  # sem leitura que conclua, a faixa do título desce e sobe isso: o contorno do recorte pode vir deslocado
+PIECE_WEAK = 20  # a carta da imagem com menos pontos que isso...
+PIECE_S = 0.5  # ...e à vista até isso, com o título da vizinha, é um pedaço dela (a troca de carta), não outra cópia
 
 
 def catalog_names(con) -> dict[str, str]:
@@ -50,24 +52,41 @@ def names_pt(con, name: str) -> list[str]:
                                       (name,))]
 
 
-def read_title(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:
-    """O título da carta endireitada (RGB). Sem leitura, a faixa desce `RETRY_SHIFT` e lê de novo: o recorte do buraco da pilha é
-    endireitado pelo contorno da carta que a reconferência decidiu, e a errada desloca o título (na #92, o buraco que a
-    reconferência leu como The Brothers' War, outra Saga, tinha o título "Song of Eärendil" logo abaixo da faixa). A leitura que
-    já acha o título não muda."""
-    text = ocr.read_band(crop, band)
-    if len(ocr.norm_name(text)) >= MIN_LETTERS:
-        return text
+def title_reads(crop: np.ndarray, band: tuple[float, float, float, float]):
+    """As leituras do título da carta endireitada (RGB), uma de cada vez: a faixa, `RETRY_SHIFT` abaixo e acima. O recorte do
+    buraco e o da carta fraca são endireitados pelo contorno da carta que a imagem decidiu, e a errada desloca o título: na #92,
+    o "Song of Eärendil" ficou logo abaixo da faixa (a carta decidida era outra Saga); na #105, o "Rockfall Vale" colado na borda
+    de cima (a decidida era a Submerged Boneyard). Quem lê para na primeira leitura que conclui algo."""
     y0, y1, x0, x1 = band
-    return ocr.read_band(crop, (y0 + RETRY_SHIFT, y1 + RETRY_SHIFT, x0, x1)) or text
+    for dy in (0.0, RETRY_SHIFT, -min(RETRY_SHIFT, y0)):
+        yield ocr.read_band(crop, (y0 + dy, y1 + dy, x0, x1))
 
 
-def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], indexed: Callable[[str], bool]) -> tuple[int, int]:
+TOP_EXTRA = 0.15  # o título cortado: a carta recortada de novo com essa folga acima (em alturas de carta)...
+TOP_DOWN = 0.20  # ...até essa altura dela
+
+
+def top_strip(frame: np.ndarray, quad) -> np.ndarray:
+    """A faixa de cima da carta, com folga acima, endireitada do quadro (RGB): o título que o contorno deslocado deixou fora do
+    recorte (na #105, a Scalding Tarn e a Cavern of Souls tinham o título cortado na borda de cima)."""
+    h, w = frame.shape[:2]
+    q = np.float32(quad) * np.float32([w, h])
+    top_l, top_r = q[0] + (q[0] - q[3]) * TOP_EXTRA, q[1] + (q[1] - q[2]) * TOP_EXTRA
+    low_l, low_r = q[0] + (q[3] - q[0]) * TOP_DOWN, q[1] + (q[2] - q[1]) * TOP_DOWN
+    width, height = round(SIDE * 488 / 680), round(SIDE * (TOP_EXTRA + TOP_DOWN))
+    rect = np.float32([[0, 0], [width, 0], [width, height], [0, height]])
+    return cv2.warpPerspective(frame, cv2.getPerspectiveTransform(np.float32([top_l, top_r, low_r, low_l]), rect), (width, height),
+                               flags=cv2.INTER_AREA)
+
+
+def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], indexed: Callable[[str], bool],
+          recut: Callable[[dict], np.ndarray | None] | None = None) -> tuple[int, int]:
     """Confere o nome de cada carta pelo título do recorte e troca a carta quando o título diz, com folga, que é outra. A
     impressão nova é uma dos sets do scan, senão uma de set com índice (`indexed`), senão qualquer uma: o rodapé, que vem
     depois, acerta a impressão pelo set e pelo número. A carta trocada guarda de onde veio (`renamed`) e fica com a antiga
     nas alternativas; a que é o buraco vizinho sai de `cards`, e o trecho dela passa ao buraco. Devolve (trocadas, juntadas);
-    sem o OCR, nada muda."""
+    sem o OCR, nada muda. Sem leitura que conclua no recorte, `recut` (a carta) dá a faixa de cima dela recortada de novo do vídeo,
+    com folga (`top_strip`), e cada linha dela é lida."""
     band = games.get("magic").title_band
     names: dict[str, str] | None = None
     order = sorted(cards, key=lambda c: c["t"])
@@ -78,22 +97,36 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
         crop = cv2.imread(str(run_dir / c["crop"])) if c.get("crop") else None
         if crop is None:
             continue
+        own = [c["name"], *names_pt(con, c["name"])]
+        got, text, done = None, "", False
         try:
-            text = read_title(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), band)
+            def judge(read: str) -> bool:  # a leitura conclui algo: o título confirma a carta ou é outro nome, com folga
+                nonlocal got, text, names
+                if len(ocr.norm_name(read)) < MIN_LETTERS:
+                    return False
+                if max(ocr.likeness(read, n) for n in own) >= OWN_MIN:
+                    return True
+                names = names if names is not None else catalog_names(con)
+                found = ocr.name_of(read, names)
+                if found and found[1] >= OTHER_MIN and found[2] >= OTHER_MARGIN and found[0] != c["name"]:
+                    got, text = found, read
+                    return True
+                return False
+
+            done = any(judge(read) for read in title_reads(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), band))
+            if not done and recut is not None and (strip := recut(c)) is not None:
+                done = any(judge(line) for line in ocr.read_lines(strip, (0.0, 1.0, 0.04, 0.80)))
         except ocr.Unavailable:
             break
-        if len(ocr.norm_name(text)) < MIN_LETTERS:
-            continue
-        if max(ocr.likeness(text, n) for n in [c["name"], *names_pt(con, c["name"])]) >= OWN_MIN:
-            continue
-        names = names if names is not None else catalog_names(con)
-        got = ocr.name_of(text, names)
-        if not got or got[1] < OTHER_MIN or got[2] < OTHER_MARGIN or got[0] == c["name"]:
+        if got is None:
             continue
         near = {x["name"]: x for x in order[max(0, k - 1):k] + order[k + 1:k + 2] if x not in merged}
         if got[0] in near:  # o título é o da carta de antes ou de depois
             other = near[got[0]]
-            if other.get("found_by") or c.get("found_by"):  # com um buraco no meio, é a mesma carta: fica a do nome certo
+            # com um buraco no meio, ou sendo um pedaço fraco e curto da vizinha (a "Explore" de 13 pontos em 0,3 s da #105 era o
+            # começo da Open the Way seguinte), é a mesma carta: fica a do nome certo
+            piece = (c.get("inliers") or 0) < PIECE_WEAK and (c.get("t_end") or c["t"]) - c["t"] <= PIECE_S
+            if other.get("found_by") or c.get("found_by") or piece:
                 other["t"], other["t_end"] = min(other["t"], c["t"]), max(other.get("t_end") or other["t"], c.get("t_end") or c["t"])
                 merged.append(c)
             continue  # duas da imagem: podem ser duas cópias, e ficam
@@ -265,6 +298,28 @@ def basic_type(con, cards: list[dict], run_dir: Path, progress, sets: list[str],
             a for a in c.get("alternatives", []) if a["card_id"] not in (old, row["id"])][:2]
         changed += 1
     return changed
+
+
+def basic_holes(con, items: list[dict], run_dir: Path, sets: list[str], indexed: Callable[[str], bool]) -> list[tuple[dict, object]]:
+    """Os buracos não identificados (`items`, os itens para conferir da pilha) cujo recorte é um terreno básico: o básico de arte
+    inteira não tem título no alto, e a imagem o confunde com o básico de arte inteira de outra promo (na #105, a Island da Judge
+    Academy ia para conferir com a sugestão da Mountain do Year of the Dragon). A linha de tipo diz qual é. Devolve (item, a
+    impressão escolhida), para o scan pôr a carta na lista."""
+    out = []
+    for u in items:
+        crop = cv2.imread(str(run_dir / u["crop"])) if u.get("crop") else None
+        if crop is None:
+            continue
+        try:
+            read = type_line(ocr.read_band(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), TYPE_BAND))
+        except ocr.Unavailable:
+            break
+        if read is None:
+            continue
+        name = f"Snow-Covered {read[0]}" if read[1] else read[0]
+        if con.execute("SELECT 1 FROM cards WHERE game = 'magic' AND name = ? LIMIT 1", (name,)).fetchone():
+            out.append((u, _printing(con, name, sets, indexed)))
+    return out
 
 
 def _printing(con, name: str, sets: list[str], indexed: Callable[[str], bool]):
