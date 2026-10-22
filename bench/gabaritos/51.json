@@ -1,0 +1,71 @@
+{
+ "run": 51,
+ "game": "lorcana",
+ "kind": "abertura",
+ "mode": null,
+ "total": 12,
+ "note": "Abertura de booster de Lorcana.",
+ "origin": "o resultado publicado (conferido pelo dono ao publicar)",
+ "cards": [
+  {
+   "name": "Alice - Savvy Sailor",
+   "printing": "6 161",
+   "count": 1
+  },
+  {
+   "name": "Dawson - Basil's Assistant",
+   "printing": "6 77",
+   "count": 1
+  },
+  {
+   "name": "Go Go Tomago - Darting Dynamo",
+   "printing": "6 73",
+   "count": 1
+  },
+  {
+   "name": "I'm Still Here",
+   "printing": "6 196",
+   "count": 1
+  },
+  {
+   "name": "Magic Carpet - Amazing Flier",
+   "printing": "6 51",
+   "count": 1
+  },
+  {
+   "name": "Mr. Litwak - Arcade Owner",
+   "printing": "6 24",
+   "count": 1
+  },
+  {
+   "name": "Prince Phillip - Royal Explorer",
+   "printing": "6 83",
+   "count": 1
+  },
+  {
+   "name": "The Islands I Pulled From the Sea",
+   "printing": "6 216",
+   "count": 1
+  },
+  {
+   "name": "The White Rose - Jewel of the Garden",
+   "printing": "6 40",
+   "count": 1
+  },
+  {
+   "name": "Thievery",
+   "printing": "6 128",
+   "count": 1
+  },
+  {
+   "name": "Wasabi - Methodical Engineer",
+   "printing": "6 149",
+   "count": 1
+  },
+  {
+   "name": "Yokai - Professor Callaghan",
+   "printing": "6 158",
+   "count": 1
+  }
+ ]
+}

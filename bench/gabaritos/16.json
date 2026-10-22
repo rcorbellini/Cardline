@@ -1,0 +1,191 @@
+{
+ "run": 16,
+ "game": "pokemon",
+ "kind": "cadastro",
+ "mode": "fichario",
+ "total": 36,
+ "note": "Álbum de 4 bolsos, 9 páginas, todas as cartas em português.",
+ "origin": "páginas do vídeo lidas a olho (22/10/2026)",
+ "cards": [
+  {
+   "name": "Absol ex",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Arven's Maschiff",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Baxcalibur",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Blastoise ex",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Butterfree",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Delibird",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Dolliv",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Froakie",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Glaceon ex",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Great Tusk",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Hawlucha",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Houndoom",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Houndour",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Jumpluff",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Lapras",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Lechonk",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Lillie's Ribombee",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Luvdisc",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Marill",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Marnie's Liepard",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Marnie's Morpeko",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Marnie's Purrloin",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Minccino",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Nosepass",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Pupitar",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Rellor",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Riolu",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Saguaro",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Tarountula",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Tauros",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Team Rocket's Muk",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Team Rocket's Nidorina",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Team Rocket's Tarountula",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Trevenant",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Vaporeon",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Venusaur ex",
+   "lang": "pt",
+   "count": 1
+  }
+ ]
+}

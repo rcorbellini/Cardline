@@ -1,0 +1,101 @@
+{
+ "run": 91,
+ "game": "magic",
+ "kind": "cadastro",
+ "mode": "mesa",
+ "total": 31,
+ "note": "Cartas abertas na mesa, câmera passeando (464 px).",
+ "origin": "rodapé e título lidos a olho em cada recorte",
+ "cards": [
+  {
+   "name": "Blue Elemental Blast",
+   "printing": "A25 43",
+   "lang": "en",
+   "count": 4
+  },
+  {
+   "name": "Consider",
+   "printing": "MID 44",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Counterspell",
+   "printing": "SS1 4",
+   "lang": "en",
+   "count": 3
+  },
+  {
+   "name": "Cryptic Serpent",
+   "printing": "CMM 83",
+   "lang": "en",
+   "count": 3
+  },
+  {
+   "name": "Deem Inferior",
+   "printing": "MH3 57",
+   "lang": "en",
+   "count": 2
+  },
+  {
+   "name": "Hydroblast",
+   "printing": "5ED 94",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Hydroblast",
+   "printing": "5ED 94",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "Lórien Revealed",
+   "printing": "LTR 60",
+   "lang": "en",
+   "count": 3
+  },
+  {
+   "name": "Sleep of the Dead",
+   "printing": "THB 66",
+   "lang": "pt",
+   "count": 3
+  },
+  {
+   "name": "Spell Pierce",
+   "printing": "ZEN 67",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Steel Sabotage",
+   "printing": "MBS 33",
+   "lang": "pt",
+   "count": 4
+  },
+  {
+   "name": "Thought Scour",
+   "printing": "IMA 76",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Tolarian Terror",
+   "printing": "FDN 167",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Tormod's Crypt",
+   "printing": "DMR 235",
+   "lang": "en",
+   "count": 2
+  },
+  {
+   "name": "Tormod's Crypt",
+   "printing": "M15 237",
+   "lang": "pt",
+   "count": 1
+  }
+ ]
+}

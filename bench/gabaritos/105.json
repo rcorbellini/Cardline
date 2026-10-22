@@ -1,0 +1,392 @@
+{
+ "run": 105,
+ "game": "magic",
+ "kind": "cadastro",
+ "mode": "pilha",
+ "total": 100,
+ "note": "Reel de um deck de Commander (Ureni), o baralho na mão, a carta da frente passa para o lado. Gabarito só de nomes.",
+ "origin": "decklist do deck",
+ "cards": [
+  {
+   "name": "Ancient Bronze Dragon",
+   "count": 1
+  },
+  {
+   "name": "Ancient Silver Dragon",
+   "count": 1
+  },
+  {
+   "name": "Balefire Dragon",
+   "count": 1
+  },
+  {
+   "name": "Bloomvine Regent",
+   "count": 1
+  },
+  {
+   "name": "Breeding Pool",
+   "count": 1
+  },
+  {
+   "name": "Broodcaller Scourge",
+   "count": 1
+  },
+  {
+   "name": "Cavern of Souls",
+   "count": 1
+  },
+  {
+   "name": "Cavern-Hoard Dragon",
+   "count": 1
+  },
+  {
+   "name": "Cinder Glade",
+   "count": 1
+  },
+  {
+   "name": "Command Tower",
+   "count": 1
+  },
+  {
+   "name": "Commercial District",
+   "count": 1
+  },
+  {
+   "name": "Deflecting Swat",
+   "count": 1
+  },
+  {
+   "name": "Dragon Tempest",
+   "count": 1
+  },
+  {
+   "name": "Dragon of Mount Gulg",
+   "count": 1
+  },
+  {
+   "name": "Dragonhawk, Fate's Tempest",
+   "count": 1
+  },
+  {
+   "name": "Dragonlord Atarka",
+   "count": 1
+  },
+  {
+   "name": "Dreamroot Cascade",
+   "count": 1
+  },
+  {
+   "name": "Earthquake Dragon",
+   "count": 1
+  },
+  {
+   "name": "Entish Restoration",
+   "count": 1
+  },
+  {
+   "name": "Essence Flux",
+   "count": 1
+  },
+  {
+   "name": "Fanatic of Rhonas",
+   "count": 1
+  },
+  {
+   "name": "Fierce Guardianship",
+   "count": 1
+  },
+  {
+   "name": "Forest",
+   "count": 3
+  },
+  {
+   "name": "Frostcliff Siege",
+   "count": 1
+  },
+  {
+   "name": "Ganax, Astral Hunter",
+   "count": 1
+  },
+  {
+   "name": "Garruk's Uprising",
+   "count": 1
+  },
+  {
+   "name": "Hammerhead Tyrant",
+   "count": 1
+  },
+  {
+   "name": "Haven of the Spirit Dragon",
+   "count": 1
+  },
+  {
+   "name": "Hellkite Charger",
+   "count": 1
+  },
+  {
+   "name": "Hellkite Courser",
+   "count": 1
+  },
+  {
+   "name": "Heroic Intervention",
+   "count": 1
+  },
+  {
+   "name": "Horizon of Progress",
+   "count": 1
+  },
+  {
+   "name": "Hraesvelgr of the First Brood",
+   "count": 1
+  },
+  {
+   "name": "Island",
+   "count": 1
+  },
+  {
+   "name": "Iymrith, Desert Doom",
+   "count": 1
+  },
+  {
+   "name": "Ketria Triome",
+   "count": 1
+  },
+  {
+   "name": "Klauth, Unrivaled Ancient",
+   "count": 1
+  },
+  {
+   "name": "Last March of the Ents",
+   "count": 1
+  },
+  {
+   "name": "Lathliss, Dragon Queen",
+   "count": 1
+  },
+  {
+   "name": "Maelstrom of the Spirit Dragon",
+   "count": 1
+  },
+  {
+   "name": "Magmatic Hellkite",
+   "count": 1
+  },
+  {
+   "name": "Mana Drain",
+   "count": 1
+  },
+  {
+   "name": "Marang River Regent",
+   "count": 1
+  },
+  {
+   "name": "Miirym, Sentinel Wyrm",
+   "count": 1
+  },
+  {
+   "name": "Mistrise Village",
+   "count": 1
+  },
+  {
+   "name": "Misty Rainforest",
+   "count": 1
+  },
+  {
+   "name": "Mountain",
+   "count": 5
+  },
+  {
+   "name": "Mox Jasper",
+   "count": 1
+  },
+  {
+   "name": "Nature's Lore",
+   "count": 1
+  },
+  {
+   "name": "Newfound Adventure",
+   "count": 1
+  },
+  {
+   "name": "Niv-Mizzet, Parun",
+   "count": 1
+  },
+  {
+   "name": "Open the Way",
+   "count": 1
+  },
+  {
+   "name": "Path of Ancestry",
+   "count": 1
+  },
+  {
+   "name": "Pongify",
+   "count": 1
+  },
+  {
+   "name": "Raise the Palisade",
+   "count": 1
+  },
+  {
+   "name": "Rampant Growth",
+   "count": 1
+  },
+  {
+   "name": "Rejuvenating Springs",
+   "count": 1
+  },
+  {
+   "name": "Rhythm of the Wild",
+   "count": 1
+  },
+  {
+   "name": "Rishkar's Expertise",
+   "count": 1
+  },
+  {
+   "name": "Riverpyre Verge",
+   "count": 1
+  },
+  {
+   "name": "Roaming Throne",
+   "count": 1
+  },
+  {
+   "name": "Rockfall Vale",
+   "count": 1
+  },
+  {
+   "name": "Rootbound Crag",
+   "count": 1
+  },
+  {
+   "name": "Sarkhan Unbroken",
+   "count": 1
+  },
+  {
+   "name": "Scalding Tarn",
+   "count": 1
+  },
+  {
+   "name": "Scourge of Valkas",
+   "count": 1
+  },
+  {
+   "name": "Skyshroud Claim",
+   "count": 1
+  },
+  {
+   "name": "Smuggler's Surprise",
+   "count": 1
+  },
+  {
+   "name": "Sol Ring",
+   "count": 1
+  },
+  {
+   "name": "Spire Garden",
+   "count": 1
+  },
+  {
+   "name": "Steam Vents",
+   "count": 1
+  },
+  {
+   "name": "Steel Hellkite",
+   "count": 1
+  },
+  {
+   "name": "Stomping Ground",
+   "count": 1
+  },
+  {
+   "name": "Stormcarved Coast",
+   "count": 1
+  },
+  {
+   "name": "Stubborn Denial",
+   "count": 1
+  },
+  {
+   "name": "Stump Stomp",
+   "count": 1
+  },
+  {
+   "name": "Sulfur Falls",
+   "count": 1
+  },
+  {
+   "name": "Summon: Bahamut",
+   "count": 1
+  },
+  {
+   "name": "Swan Song",
+   "count": 1
+  },
+  {
+   "name": "Temur Ascendancy",
+   "count": 1
+  },
+  {
+   "name": "Terror of the Peaks",
+   "count": 1
+  },
+  {
+   "name": "The Fire Crystal",
+   "count": 1
+  },
+  {
+   "name": "Thornspire Verge",
+   "count": 1
+  },
+  {
+   "name": "Training Center",
+   "count": 1
+  },
+  {
+   "name": "Ureni of the Unwritten",
+   "count": 1
+  },
+  {
+   "name": "Ureni, the Song Unending",
+   "count": 1
+  },
+  {
+   "name": "Urza's Incubator",
+   "count": 1
+  },
+  {
+   "name": "Utvara Hellkite",
+   "count": 1
+  },
+  {
+   "name": "We Want . . . A SHRUBBERY!",
+   "count": 1
+  },
+  {
+   "name": "Will of the Temur",
+   "count": 1
+  },
+  {
+   "name": "Windfall",
+   "count": 1
+  },
+  {
+   "name": "Wooded Foothills",
+   "count": 1
+  },
+  {
+   "name": "Worldly Tutor",
+   "count": 1
+  },
+  {
+   "name": "Yavimaya Coast",
+   "count": 1
+  }
+ ],
+ "outside_catalog": [
+  "Dragon of Mount Gulg",
+  "Newfound Adventure",
+  "We Want . . . A SHRUBBERY!"
+ ]
+}

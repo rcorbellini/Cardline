@@ -1,0 +1,263 @@
+{
+ "run": 92,
+ "game": "magic",
+ "kind": "cadastro",
+ "mode": "pilha",
+ "total": 42,
+ "note": "Deck de Commander (LTC), vídeo pequeno (478 px). A Song of Eärendil o dono incluiu à mão.",
+ "origin": "lista conferida pelo dono; impressões conferidas no rodapé a olho",
+ "cards": [
+  {
+   "name": "Arcane Signet",
+   "printing": "LTC 273",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Arwen, Weaver of Hope",
+   "printing": "LTC 35",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Asceticism",
+   "printing": "LTC 233",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Ash Barrens",
+   "printing": "LTC 295",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Barad-dûr",
+   "printing": "LTR 425",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Colossal Whale",
+   "printing": "LTC 186",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Command Tower",
+   "printing": "LTC 301",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Commander's Sphere",
+   "printing": "LTC 276",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Círdan the Shipwright",
+   "printing": "LTC 50",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Devastation Tide",
+   "printing": "LTC 189",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Elrond of the White Council",
+   "printing": "LTC 51",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Elvish Archdruid",
+   "printing": "LTC 237",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Elvish Piper",
+   "printing": "LTC 239",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Erestor of the Council",
+   "printing": "LTC 53",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Field of Ruin",
+   "printing": "LTC 308",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Galadhrim Ambush",
+   "printing": "LTC 38",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Growth Spiral",
+   "printing": "LTC 267",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Haldir, Lórien Lieutenant",
+   "printing": "LTC 39",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Legolas Greenleaf",
+   "printing": "LTC 40",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Lightning Greaves",
+   "printing": "LTC 281",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Lonely Sandbar",
+   "printing": "LTC 319",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Lothlórien Blade",
+   "printing": "LTC 77",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Mirkwood Elk",
+   "printing": "LTC 41",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Mirkwood Trapper",
+   "printing": "LTC 62",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Model of Unity",
+   "printing": "LTC 78",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Radagast, Wizard of Wilds",
+   "printing": "LTC 66",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Raise the Palisade",
+   "printing": "LTC 23",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Rampant Growth",
+   "printing": "LTC 257",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Reclamation Sage",
+   "printing": "LTC 259",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Rosie Cotton of South Lane",
+   "printing": "LTR 440",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Sail into the West",
+   "printing": "LTC 68",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Sol Ring",
+   "printing": "LTC 284",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Song of Eärendil",
+   "printing": "LTC 69",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Swan Song",
+   "printing": "LTC 197",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Thornwood Falls",
+   "printing": "LTC 338",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Tranquil Thicket",
+   "printing": "LTC 341",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Trap the Trespassers",
+   "printing": "LTC 25",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Travel Through Caradhras",
+   "printing": "LTC 44",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Whispersilk Cloak",
+   "printing": "LTC 292",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Windswift Slice",
+   "printing": "LTC 45",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Wood Elves",
+   "printing": "LTC 263",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Woodland Stream",
+   "printing": "LTC 347",
+   "lang": "en",
+   "count": 1
+  }
+ ]
+}

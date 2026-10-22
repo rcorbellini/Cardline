@@ -1,0 +1,71 @@
+{
+ "run": 33,
+ "game": "lorcana",
+ "kind": "abertura",
+ "mode": null,
+ "total": 12,
+ "note": "Abertura de booster de Lorcana.",
+ "origin": "o resultado publicado (conferido pelo dono ao publicar)",
+ "cards": [
+  {
+   "name": "Basil - Of Baker Street",
+   "printing": "2 139",
+   "count": 1
+  },
+  {
+   "name": "Belle - Bookworm",
+   "printing": "2 71",
+   "count": 1
+  },
+  {
+   "name": "Card Soldiers - Full Deck",
+   "printing": "2 105",
+   "count": 1
+  },
+  {
+   "name": "Fairy Godmother - Here to Help",
+   "printing": "2 40",
+   "count": 1
+  },
+  {
+   "name": "Felicia - Always Hungry",
+   "printing": "2 107",
+   "count": 1
+  },
+  {
+   "name": "Goofy - Knight for a Day",
+   "printing": "2 180",
+   "count": 1
+  },
+  {
+   "name": "Jafar - Dreadnought",
+   "printing": "2 183",
+   "count": 1
+  },
+  {
+   "name": "Prince John - Greediest of All",
+   "printing": "2 89",
+   "count": 1
+  },
+  {
+   "name": "Prince Naveen - Penniless Royal",
+   "printing": "2 191",
+   "count": 1
+  },
+  {
+   "name": "Queen of Hearts - Quick-Tempered",
+   "printing": "2 90",
+   "count": 1
+  },
+  {
+   "name": "Snow White - Lost in the Forest",
+   "printing": "2 23",
+   "count": 1
+  },
+  {
+   "name": "Winnie the Pooh - Hunny Wizard",
+   "printing": "2 59",
+   "count": 1
+  }
+ ]
+}

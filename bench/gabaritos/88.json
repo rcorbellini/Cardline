@@ -1,0 +1,545 @@
+{
+ "run": 88,
+ "game": "magic",
+ "kind": "cadastro",
+ "mode": "pilha",
+ "total": 100,
+ "note": "Deck de Commander (singleton, mais os básicos). As 6 cartas que o dono removeu eram repetidas fantasma.",
+ "origin": "lista conferida pelo dono no site (21/10/2026)",
+ "cards": [
+  {
+   "name": "An Unexpected Party // At the Door",
+   "printing": "HOB 289",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Arcane Signet",
+   "printing": "LTC 273",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Balin, Loremaster",
+   "printing": "HOB 301",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Battlefield Forge",
+   "printing": "C21 278",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Bifur, Melodic Rider",
+   "printing": "HOB 147",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Bilbo's Gambit",
+   "printing": "HOB 5",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Blasphemous Act",
+   "printing": "LTC 211",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Bofur, Reliable Guardian // Concerted Care",
+   "printing": "HOB 251",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Bombur, Gentle Dreamer",
+   "printing": "HOB 88",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Boros Charm",
+   "printing": "CMR 687",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Cavern-Hoard Dragon",
+   "printing": "LTC 31",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Chaos Warp",
+   "printing": "BRC 114",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Clifftop Retreat",
+   "printing": "MSC 466",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Collective Inferno",
+   "printing": "ECL 132",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Command Tower",
+   "printing": "LTC 301",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dawn of a New Age",
+   "printing": "HOC 13",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dawn's Truce",
+   "printing": "BLB 295",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Desert Were-Worm",
+   "printing": "HOB 225",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dragon-Cursed Halls",
+   "printing": "HOC 8",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dwarven Mauler",
+   "printing": "HOB 95",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dwarven Recruiter",
+   "printing": "ODY 186",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dáin Ironfoot",
+   "printing": "HOB 91",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dáin of the Ancient Halls",
+   "printing": "HOC 104",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dáin's Company",
+   "printing": "HOB 212",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Dáin, Lord of the Iron Hills",
+   "printing": "HOB 8",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Flowering of the White Tree",
+   "printing": "HOC 14",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Fíli and Kíli, Joyous",
+   "printing": "HOC 1",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Fíli the Pathfinder",
+   "printing": "HOB 286",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Galadriel's Dismissal",
+   "printing": "HOC 16",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Gimli of the Glittering Caves",
+   "printing": "LTC 115",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Gimli, Counter of Kills",
+   "printing": "LTR 804",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Giott, King of the Dwarves",
+   "printing": "FIN 223",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Gleaming Splendor",
+   "printing": "HOB 239",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Glóin the Mighty // Easy Pickings",
+   "printing": "HOB 227",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Glóin, Dwarf Emissary",
+   "printing": "LTR 360",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Hammers of Moradin",
+   "printing": "CLB 25",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Inspiring Vantage",
+   "printing": "KLD 246",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Iron Hills",
+   "printing": "HOB 185",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Iron Hills Stalwart",
+   "printing": "HOB 102",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Kíli the Resourceful",
+   "printing": "HOB 17",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Legion Leadership // Legion Stronghold",
+   "printing": "MH3 255",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Magda, Brazen Outlaw",
+   "printing": "KHM 142",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Minas Tirith",
+   "printing": "HOC 49",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Mind Stone",
+   "printing": "LTC 282",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Mountain",
+   "printing": "HOB 197",
+   "lang": "en",
+   "count": 10
+  },
+  {
+   "name": "Needleverge Pathway // Pillarverge Pathway",
+   "printing": "ZNR 288",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Nori, Teller of Tales",
+   "printing": "HOB 161",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Orcrist, Goblin-cleaver",
+   "printing": "HOB 236",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Ori, Keeper of Songs",
+   "printing": "HOB 23",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Ori, Plate Stacker",
+   "printing": "HOC 6",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Overpowering Attack",
+   "printing": "ACR 37",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Path of Ancestry",
+   "printing": "LTC 322",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Path to Exile",
+   "printing": "NCC 208",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Plains",
+   "printing": "HOB 194",
+   "lang": "en",
+   "count": 3
+  },
+  {
+   "name": "Plains",
+   "printing": "HOB 313",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Plains",
+   "printing": "HOB 314",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Plains",
+   "printing": "HOB 315",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Plains",
+   "printing": "HOB 316",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Radiant Summit",
+   "printing": "EOC 23",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Reprieve",
+   "printing": "HOC 17",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Sacred Foundry",
+   "printing": "EOE 256",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Seize the Day",
+   "printing": "MSC 166",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Settle the Wreckage",
+   "printing": "HOB 288",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Shared Animosity",
+   "printing": "MOR 104",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Smaug the Magnificent",
+   "printing": "HOB 229",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Sol Ring",
+   "printing": "LTC 284",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Sundering Eruption // Volcanic Fissure",
+   "printing": "MH3 248",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Sundown Pass",
+   "printing": "SOS 264",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Swiftfoot Boots",
+   "printing": "C15 271",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Swords to Plowshares",
+   "printing": "VOC 99",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Talisman of Conviction",
+   "printing": "FIC 363",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Tataru Taru",
+   "printing": "FIC 30",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Terramorphic Expanse",
+   "printing": "LTC 337",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "The Arkenstone // Seek the Heart",
+   "printing": "HOB 170",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "The Brothers' War",
+   "printing": "BRC 22",
+   "lang": "pt",
+   "count": 1
+  },
+  {
+   "name": "The Grey Havens",
+   "printing": "LTR 255",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "The Lonely Mountain",
+   "printing": "HOB 248",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "The Misty Mountains Cold",
+   "printing": "HOB 321",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "The Reaver Cleaver",
+   "printing": "M3C 217",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Thorin Oakenshield",
+   "printing": "HOB 202",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Thorin, Company's Leader",
+   "printing": "HOC 100",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Thorin, King of Durin's Folk",
+   "printing": "HOC 3",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Thorin, Mountain-king",
+   "printing": "HOB 114",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Torbran, Thane of Red Fell",
+   "printing": "ELD 147",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Treasure Vault",
+   "printing": "AFR 261",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Turbulent Steppe",
+   "printing": "SOC 106",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Vanquisher's Banner",
+   "printing": "XLN 251",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Windcrag Siege",
+   "printing": "TDM 392",
+   "lang": "en",
+   "count": 1
+  },
+  {
+   "name": "Óin the Brave",
+   "printing": "HOB 106",
+   "lang": "en",
+   "count": 1
+  }
+ ]
+}
