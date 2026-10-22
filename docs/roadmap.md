@@ -21,37 +21,42 @@ Por cima, sem nunca afetar a detecção (inegociável):
 - a velocidade da pipeline;
 - o reconhecimento ao vivo pela câmera do celular.
 
-## O estado em 21/10/2026
+## O estado em 22/10/2026
 
 | Objetivo | Estado | O que falta |
 |---|---|---|
-| Achar todas: abertura de booster | Lorcana atingido (26 aberturas) | Magic e Pokémon: nenhum vídeo |
-| Achar todas: pilha | Magic quase (#88: as 100 do deck) | Pokémon e Lorcana; pilha reversa |
-| Achar todas: mesa | Parcial (#91: 31 de 31) | A lista muda com a memória livre (ver P0) |
-| Achar todas: álbum | Não medido | Gravar álbuns |
-| Repetidas | Parcial (rastro da pilha, posição na mesa) | Um caso aberto (#89/#90); álbum |
-| Versão certa | Magic parcial (rodapé, cópias, idioma) | Sem rodapé legível; Pokémon e Lorcana |
-| Melhor quadro | Parcial | Resolução do vídeo original; critério visual |
-| Lugar e tempo em tela | Parcial | `t_end` real (hoje é o início da próxima carta) |
-| Velocidade | Em andamento | Pilha de Magic: 30 a 37 min para 85 a 118 s de vídeo |
-| Ao vivo | Não iniciado | Achar as cartas no aparelho e buscar candidatas em milissegundos |
+| Achar todas: abertura de booster | Lorcana atingido (26 aberturas); Magic: a #107 (Collector Booster de The Hobbit), 16 de 16 | Pokémon: nenhum vídeo |
+| Achar todas: pilha | Magic: #88, #92, #105 e #106 na bancada; o nome pelo título acerta a carta que a imagem trocou | As cartas de sets que o scan não carregou; Pokémon e Lorcana; pilha reversa |
+| Achar todas: mesa | #91: 31 de 31; a lista não muda mais com a memória | Poucos vídeos |
+| Achar todas: álbum | #16 (Pokémon): os votos somados, o relance e os bolsos vazios | Álbum de Magic e de Lorcana |
+| Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some | O formato do deck (Commander) para decidir a volta sem prova |
+| Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número | Os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
+| Melhor quadro | O recorte refeito na resolução do vídeo; o do buraco, no quadro em que a carta casou | O critério visual (dedo, reflexo) |
+| Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
+| Velocidade | O SIFT dos recortes reaproveitado na reconferência | A reconferência dos quadros sem carta continua a etapa mais cara |
+| Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
 
 ## O que fazer, na ordem
 
-- **P0, o mesmo vídeo dá a mesma lista:** o orçamento de pontos por carta do índice único sai da memória livre
-  (`scan.plan_workers`), e a mesma pipeline achou 60 ou 59 cartas conforme o PC estava ocupado (replay com
-  `scripts/perf/replay_pilha.py --memoria`). Orçamento fixo, escolhido pela bancada.
-- **P0, a bancada de vídeos-chave:** vídeos com gabarito (cartas, quantidades, impressão, idioma, início e fim) e um comando
-  que dá as notas da versão atual. Toda mudança no reconhecimento passa por ela antes do merge. Começa com #88, #91 e #92;
-  só vídeos do dono (os de contas grátis ficam fora de testes e textos).
-- **P1, a receita de cada jogo × modo:** `scan_video` vira o executor de uma lista de etapas com um contrato comum, e o que é
-  do jogo (título, rodapé, símbolo) vira dado do `Game` (o título já é: `Game.title_band`). Uma etapa de cada vez.
-- **P1, tempo em tela e lugar de verdade;** **P1, o melhor quadro para mostrar,** recortado no vídeo original.
-- **P2, versão certa sem rodapé legível:** o recorte inteiro contra a imagem oficial (SIFT, folga 1,3×) e, quando ele não
-  decide, o símbolo da coleção (nota ≥ 0,7, folga 0,15): nos gabaritos, 144 de 183 cartas decididas, nenhuma errada.
-- **P3, velocidade** e **ao vivo**, sempre com a bancada de guarda.
+- **Feito em 22/10:** a bancada de vídeos-chave (`scripts/bench/`, 9 vídeos com gabarito, 3 deles conferidos com a decklist do
+  dono), o mesmo resultado com o PC livre ou ocupado, a receita de etapas por jogo e jeito de gravar (`scan.RECIPE`), as
+  repetidas fantasma, o tempo em tela, o recorte na resolução do vídeo, as imagens da mesma carta somando os votos nos quadros,
+  a impressão pela imagem e pelo símbolo (Magic), o idioma pelo pé (Pokémon), os buracos nas pontas do vídeo e duas cartas num
+  buraco, o nome pelo título (Magic), o relance e os bolsos vazios do álbum.
+- **P1, o formato do deck:** marcar uma lista como Commander (uma de cada, fora os básicos) resolve a volta sem prova e o
+  comandante mostrado no começo e no fim (decisão do dono).
+- **P1, as cartas de sets fora do scan:** na #105 e na #106 boa parte das que faltam é de um set que a detecção não carregou (ou
+  que nem está sincronizado: Transformers e Doctor Who na #106). O título lido já diz o nome; falta trazer a impressão de
+  qualquer set (e sincronizar o set que falta, com o aval do dono).
+- **P2, a versão certa em Pokémon e Lorcana:** o rodapé de cada jogo (em Pokémon, "DRI PT 124/182": o set, o idioma e o número;
+  em Lorcana, "23/204 · EN · 2"); o símbolo da coleção é só de Magic.
+- **P2, os sets antigos de Magic:** sem número; a cor da borda, o símbolo (os básicos até a 5ª não têm), o ano do copyright (1995
+  na 4ª, 1997 na 5ª) e o canto da Alpha separam as impressões. Precisa de um vídeo com cartas antigas.
+- **P3, velocidade:** a reconferência dos quadros sem carta monta o índice completo de cada set: buscar antes no índice HNSW
+  quais sets valem a pena, com a bancada provando que nenhuma carta se perde.
+- **P3, ao vivo:** quando o dono decidir.
 
 ## Vídeos-chave que faltam gravar
 
-Um de cada modo por jogo, com a lista do que foi filmado: abertura de Magic e de Pokémon; pilha de Pokémon e de Lorcana; mesa
-de Pokémon e de Lorcana; álbum dos três jogos; pilha reversa.
+Um de cada modo por jogo, com a lista do que foi filmado: abertura de Pokémon; pilha de Pokémon e de Lorcana; mesa de Pokémon e
+de Lorcana; álbum de Magic e de Lorcana; pilha reversa; cartas antigas de Magic (Alpha a 5ª edição).

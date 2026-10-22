@@ -722,6 +722,68 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
 - **Pokémon, o idioma pelo pé da carta:** o nome do Pokémon é o mesmo nas duas línguas, mas o pé de toda carta diz "Fraqueza...
   Recuo" ou "weakness... retreat". Na #16, decidiu 24 das 32 cartas, todas certas.
 
+## O álbum: o relance e os bolsos vazios (22/10/2026)
+
+- **O que faltava na #16** (álbum de Pokémon de 4 bolsos, 36 cartas em português): 6 cartas, por três motivos. Quatro (Butterfree,
+  Houndour, Jumpluff, Muk da Equipe Rocket) eram a carta fraca com os votos divididos entre a imagem em inglês e a em português: o
+  matcher agora soma (acima). A Tarountula da Equipe Rocket firmou com 31 pontos, mas em 3 quadros só (a página virou depressa,
+  com a mão na frente). A Blastoise ex de Stellar Crown (holo) nem aparecia entre as candidatas: o brilho muda a arte, e o texto,
+  igual em muitas cartas, não passa no teste da razão (com 3.000 pontos dela no índice, ainda 5 a 9 pontos).
+- **O relance (`scan._segment_grid`, só no modo fichário):** a carta firme vista em menos de 5 quadros entra se nem ela nem outra
+  impressão com a mesma arte aparecem de outro jeito no vídeo. Preenche a falta e nunca vira uma segunda cópia da carta da página
+  parada (nos quadros da #16, as 3 cópias fantasma que um relance de carta já achada criaria ficam de fora). Dois relances da
+  mesma carta contam uma vez; a carta que não firmou vai para conferir com 2 quadros.
+- **Os bolsos (`album.py`):** as cartas firmes de cada quadro dão a grade dos bolsos (o passo medido entre vizinhas, nos eixos da
+  carta, então a página torta serve); o bolso cercado de cartas achadas e sem nenhuma firme é recortado, com folga. O título lido
+  traz as candidatas (as cartas que têm o nome lido, sem as palavras do estágio: "Liepard da Marine" traz a Marnie's Liepard), e a
+  comparação do recorte com a imagem oficial de cada uma decide (25 pontos, e 1,3 vez a melhor de outro nome). Só entra carta
+  nova; a borda da página não se adivinha. O título de Pokémon (o estágio e o nome no alto) foi medido nos 34 recortes da #16:
+  25 nomes certos, 4 sem leitura e 5 com o Pokémon sem o dono, que a imagem resolve. Nos quadros da #16, a Blastoise ex entra
+  com 233 pontos e na impressão certa (SCR 030, a do pé da carta).
+
+## Magic: o nome pelo título (22/10/2026)
+
+- **O problema:** a imagem às vezes casa outra carta, quando a impressão certa está num set que o scan não carregou. Na #106 (deck
+  de Commander gravado da tela), a Chromatic Lantern saía como Sol Ring, a Ancient Den como Plains, a Pillar of the Paruns como
+  Exotic Orchard, a Devastating Onslaught como Sardian Avenger, a Glacial Fortress como Deathcap Glade e a Gold-Forged Thopteryx
+  como Nezahal; na #105, a Stomping Ground como Urza's Workshop.
+- **A saída (`titlename.py`, depois do recorte na resolução do vídeo e antes do rodapé):** o título de cada carta é lido e, quando
+  parece pouco o nome dela (menos de 0,6, em inglês e nos nomes em português) e muito outro nome do catálogo (0,85, com folga de
+  0,1), a carta passa a ser a do título; o rodapé, logo depois, acerta a impressão. O nome impresso diferente do oficial (o Dragon
+  of Mount Gulg da Ancient Copper Dragon) não está no catálogo e não acha outro nome com folga: fica.
+- **A vizinha:** o título que é o da carta de antes ou de depois não troca nada; com um buraco da pilha no meio, as duas são a mesma
+  carta e viram uma (fica a do nome certo): a "Nezahal" da #106 era a Gold-Forged Thopteryx do buraco seguinte, e o buraco "The
+  Brothers' War" da #92 era o fim da Song of Eärendil. Duas cartas da imagem com o mesmo título continuam podendo ser duas cópias.
+- **O recorte do buraco** passou a ser o quadro em que a carta decidida casou na reconferência, não o mais nítido: esse podia
+  mostrar a vizinha (a Misty Rainforest certa da #105 saía com a foto da Maelstrom), e o título dele enganaria a regra acima.
+- **Nos recortes gravados:** #106 com 5 trocas e 1 junção, todas certas (as cartas a mais caem de 19 para 13); #105 com a Stomping
+  Ground de volta; #88, #91 e #92 sem nenhuma troca.
+
+## A versão certa em cada jogo (22/10/2026)
+
+O que vale para Magic não vale igual para os outros jogos (pergunta do dono). Medido no catálogo e nos vídeos:
+
+- **Magic:** o rodapé (set, número e idioma) nas cartas desde 2014; a imagem e o símbolo da coleção quando ele não lê. Os sets
+  antigos pedem outro caminho: 48 sets antes do Exodus (21 sincronizados, 5.156 impressões), sem número impresso, e 728 nomes
+  aparecem em mais de um deles, quase sempre com a mesma arte (Alpha, Beta, Unlimited, Revised, 4ª e 5ª edições, Chronicles). O
+  que os separa: a cor da borda (preta na Alpha e na Beta), o símbolo (os básicos até a 5ª não têm), o ano do copyright no pé
+  (1995 na 4ª, 1997 na 5ª; a Unlimited e a Revised, nenhum) e o canto mais redondo da Alpha. Falta um vídeo com cartas antigas.
+- **Pokémon:** tem reimpressão: 7% das 19.744 cartas têm outra impressão com a mesma arte, quase todas em outro set (do Base Set
+  para o Base Set 2 e a Legendary Collection, por exemplo). O pé das cartas da era Scarlet & Violet traz o código do set com o
+  idioma e o número ("DRI PT 124/182"), legível na resolução nativa de um vídeo 4K: é o rodapé de Pokémon. O símbolo da coleção
+  não entra.
+- **Lorcana:** 16% das 3.206 cartas têm outra impressão com a mesma arte (as reimpressões entre sets). O pé traz o número, o
+  idioma e o set ("23/204 · EN · 2"). Na abertura, o set do booster já decide; no cadastro de coleção, o pé decidiria.
+
+## Os gabaritos conferidos com as decklists (22/10/2026)
+
+O dono mandou as listas dos decks da #105, da #88 e da #106. A da #105 bate com o gabarito (as três cartas de nome impresso já
+estavam pelo nome oficial). Na #88, a The Brothers' War da lista do site era a The Misty Mountains Cold contada duas vezes, e
+faltava a Fabled Passage (SLD 727, moldura retrô, de um set que o scan não carregou). Na #106, o vídeo não é a lista: pelo menos 7
+cartas do vídeo não estão nela (Enigma Sphinx, Kappa Cannoneer, Research Thief, Cloud Key, Shorikai, Choked Estuary, The Mycosynth
+Gardens), e cinco da lista são de sets que o catálogo conhece mas não sincronizou (Transformers e Doctor Who). A #107 é a
+primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas no vídeo, com a impressão pelo rodapé.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.
