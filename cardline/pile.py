@@ -594,12 +594,20 @@ def trace_cuts(settings, info, windows: list[dict], quad, card_of: Callable[[int
     return cuts
 
 
-def holes(events: list[dict], fps: float) -> list[tuple[int, int]]:
+def holes(events: list[dict], fps: float, last: int | None = None) -> list[tuple[int, int]]:
     """Os trechos sem carta firme entre duas cartas da pilha (o primeiro e o último quadro do scan), de `HOLE_MIN_S` ou mais:
-    uma carta que passou sem o reconhecimento firmar (a foil com o polegar em cima) ou só a troca demorada."""
+    uma carta que passou sem o reconhecimento firmar (a foil com o polegar em cima) ou só a troca demorada. Com `last` (o
+    último quadro do vídeo), também antes da primeira carta e depois da última: a última carta do deck da #105, mostrada
+    por 0,7 s antes do fim, ficava de fora."""
     need = max(2, round(HOLE_MIN_S * fps))
     spans = sorted((ev["frames"][0]["i"], ev["frames"][-1]["i"]) for ev in events)
-    return [(end + 1, start - 1) for (_, end), (start, _) in zip(spans, spans[1:]) if start - end - 1 >= need]
+    out = [(end + 1, start - 1) for (_, end), (start, _) in zip(spans, spans[1:]) if start - end - 1 >= need]
+    if last is not None and spans:
+        if spans[0][0] >= need:
+            out.insert(0, (0, spans[0][0] - 1))
+        if last - spans[-1][1] >= need:
+            out.append((spans[-1][1] + 1, last))
+    return out
 
 
 def read_title(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:
@@ -684,7 +692,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
     resultado de `decide` com o trecho, o melhor quadro e o recorte dele (JPEG)."""
     from .index import index_path
 
-    spans = holes(events, fps)
+    spans = holes(events, fps, int(info.duration * fps) - 1 if info is not None else None)
     if not spans:
         return []
     recs = {r["i"]: r for r in records}
@@ -715,9 +723,11 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
         neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
         sharpest = sorted(gray, key=lambda i: -sharpness(gray[i]))[:2 * HOLE_FRAMES]
+        # o título nos mais nítidos e ao longo do buraco (um quadro a cada dois): pode ter passado mais de uma carta
+        sampled = sorted(set(sharpest) | set(sorted(gray)[::2]))
         # o título só onde o jogo diz onde ele fica (`Game.title_band`); sem isso, os buracos ficam só com a reconferência
-        texts = {i: read_title(color[i], band) if band else "" for i in sharpest}
-        reads = {i: name_of(texts[i], names) for i in sharpest}
+        texts = {i: read_title(color[i], band) if band else "" for i in sampled}
+        reads = {i: name_of(texts[i], names) for i in sampled}
         near = [norm_name(n) for n in neighbors]
 
         def neighbor_read(i: int) -> bool:
@@ -726,33 +736,51 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             key = norm_name(texts[i])
             return bool(reads[i] and reads[i][1] >= TITLE_MIN and reads[i][0] in neighbors) or (len(key) >= 4 and any(key in n for n in near))
 
-        frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]
-        if not frames:
-            continue
-        titles = [reads[i] for i in frames]
-        light: dict[str, int] = {}
-        sets: dict[str, None] = {}
-        for i in range(a, b + 1):
-            for m in recs.get(i, {}).get("grid", []):
-                if iou(m["quad"], place) >= ON_PILE and m["inliers"] >= 5:
-                    cid, code = card_of(m["card"])
-                    if name_of_card(cid) not in neighbors:
-                        light[cid] = max(light.get(cid, 0), m["inliers"])
-                        if code:
-                            sets[code] = None
-        for t in sorted((t for t in titles if t and t[1] >= TITLE_HINT and t[2] >= HINT_MARGIN), key=lambda t: -t[1]):
-            for cid in printings_of(t[0])[:6]:  # as impressões nos sets do scan primeiro
-                code = con.execute("SELECT set_code FROM cards WHERE id = ?", (cid,)).fetchone()[0]
-                if index_path(settings, code).exists():
-                    sets[code] = None
-        points: dict[str, int] = {}
-        for code in list(sets)[:HOLE_SETS]:
-            for cid, p in card_points(settings, code, [gray[i] for i in frames], features, matchers).items():
-                points[cid] = max(points.get(cid, 0), p)
-        result = decide(titles, light, points, printings_of, name_of_card, neighbors)
-        if result:
-            jpg = cv2.imencode(".jpg", cv2.cvtColor(color[frames[0]], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
-            out.append({**result, "start": a, "end": b, "best": frames[0], "crop": jpg, "quad": np.asarray(place).round(4).tolist()})
+        def decide_frames(frames: list[int], lo: int, hi: int) -> dict | None:
+            titles = [reads[i] for i in frames]
+            light: dict[str, int] = {}
+            sets: dict[str, None] = {}
+            for i in range(lo, hi + 1):
+                for m in recs.get(i, {}).get("grid", []):
+                    if iou(m["quad"], place) >= ON_PILE and m["inliers"] >= 5:
+                        cid, code = card_of(m["card"])
+                        if name_of_card(cid) not in neighbors:
+                            light[cid] = max(light.get(cid, 0), m["inliers"])
+                            if code:
+                                sets[code] = None
+            for t in sorted((t for t in titles if t and t[1] >= TITLE_HINT and t[2] >= HINT_MARGIN), key=lambda t: -t[1]):
+                for cid in printings_of(t[0])[:6]:  # as impressões nos sets do scan primeiro
+                    code = con.execute("SELECT set_code FROM cards WHERE id = ?", (cid,)).fetchone()[0]
+                    if index_path(settings, code).exists():
+                        sets[code] = None
+            points: dict[str, int] = {}
+            for code in list(sets)[:HOLE_SETS]:
+                for cid, p in card_points(settings, code, [gray[i] for i in frames], features, matchers).items():
+                    points[cid] = max(points.get(cid, 0), p)
+            return decide(titles, light, points, printings_of, name_of_card, neighbors)
+
+        # duas cartas no buraco (a troca rápida de duas, uma atrás da outra): dois nomes lidos com firmeza, cada um em dois quadros
+        # ou mais, em trechos seguidos; cada uma decide com os quadros dela (na #105, a Riverpyre Verge e a Cavern of Souls)
+        groups: list[tuple[str, list[int]]] = []
+        for i in sorted(reads):
+            r = reads[i]
+            if not r or r[1] < TITLE_MIN or r[2] < TITLE_MARGIN or neighbor_read(i):
+                continue
+            if groups and groups[-1][0] == r[0]:
+                groups[-1][1].append(i)
+            else:
+                groups.append((r[0], [i]))
+        named = [g for g in groups if len(g[1]) >= 2]
+        if len({g[0] for g in named}) >= 2:
+            pieces = [(min(f), max(f), sorted(f, key=lambda i: -sharpness(gray[i]))[:HOLE_FRAMES]) for _, f in named]
+        else:
+            frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]
+            pieces = [(a, b, frames)] if frames else []
+        for lo, hi, frames in pieces:
+            result = decide_frames(frames, lo, hi)
+            if result:
+                jpg = cv2.imencode(".jpg", cv2.cvtColor(color[frames[0]], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+                out.append({**result, "start": lo, "end": hi, "best": frames[0], "crop": jpg, "quad": np.asarray(place).round(4).tolist()})
     return out
 
 

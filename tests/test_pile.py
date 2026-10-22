@@ -554,3 +554,45 @@ def test_the_points_of_each_crop_are_found_once_for_every_set_of_the_full_index_
     pile._search("/tmp", ["a", "b", "c"], crops, 100)
     assert len(found) == 2  # uma vez por recorte, não por set
     assert seen == [("pontos", 1), ("pontos", 2)] * 3  # os mesmos pontos em cada set
+
+
+def test_the_stretches_before_the_first_card_and_after_the_last_are_holes_too():
+    """A última carta do deck da #105 ficou 0,7 s à vista antes do fim e não estava entre duas cartas: ninguém olhava."""
+    events = [{"frames": [{"i": 0}, {"i": 5}]}, {"frames": [{"i": 12}, {"i": 20}]}, {"frames": [{"i": 22}, {"i": 30}]}]
+    assert pile.holes(events, 10, last=45) == [(6, 11), (31, 45)]
+    late = [{"frames": [{"i": 10}, {"i": 15}]}, {"frames": [{"i": 30}, {"i": 40}]}]
+    assert pile.holes(late, 10, last=40) == [(0, 9), (16, 29)]
+    assert pile.holes(late, 10) == [(16, 29)]  # sem saber o fim do vídeo, só entre as cartas
+
+
+def test_two_cards_passing_in_one_hole_are_two_cards(tmp_path, monkeypatch):
+    """A troca rápida de duas cartas, uma atrás da outra, sem nenhuma firmar (a Riverpyre Verge e a Cavern of Souls da #105): o
+    título lido ao longo do buraco muda de nome, e cada carta decide com os quadros dela."""
+    from cardline import db as dbm
+    from cardline.config import Settings
+
+    con = dbm.connect(tmp_path / "c.db")
+    dbm.upsert_card_rows(con, [{"id": "riverpyre", "game": "magic", "set_code": "mtg-dft", "number": "1", "name": "Riverpyre Verge"},
+                               {"id": "cavern", "game": "magic", "set_code": "mtg-lci", "number": "2", "name": "Cavern of Souls"},
+                               {"id": "tower", "game": "magic", "set_code": "mtg-ltc", "number": "301", "name": "Command Tower"},
+                               {"id": "sulfur", "game": "magic", "set_code": "mtg-dmr", "number": "3", "name": "Sulfur Falls"}],
+                         "2026-10-21T00:00:00")
+    frames = range(3, 13)
+    gray = {i: np.full((40, 30), i, np.uint8) for i in frames}
+    color = {i: np.full((40, 30, 3), i, np.uint8) for i in frames}
+    monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
+    monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
+    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Riverpyre Verge" if crop[0, 0, 0] <= 6 else "" if crop[0, 0, 0] == 7 else "Cavern of Souls")
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None: {"riverpyre": 30, "cavern": 30})
+    import cardline.index
+    monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)
+    entries = {0: ("tower", "mtg-ltc"), 2: ("sulfur", "mtg-dmr")}
+    events = [{"card": 0, "frames": [{"i": 0}, {"i": 2}]}, {"card": 2, "frames": [{"i": 13}, {"i": 15}]}]
+    out = pile.inspect_holes(Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
+                             lambda f, m: None)
+    assert [(h["card_id"], h["start"], h["end"]) for h in out] == [("riverpyre", 3, 5), ("cavern", 8, 12)]
+    # um nome só no buraco: uma carta, como antes
+    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Cavern of Souls")
+    out = pile.inspect_holes(Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
+                             lambda f, m: None)
+    assert [(h["card_id"], h["start"], h["end"]) for h in out] == [("cavern", 3, 12)]
