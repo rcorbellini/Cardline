@@ -63,6 +63,10 @@ footer_ocr = true
 # a carta tem nele (até 1000 px de largura): a análise lê o vídeo reduzido e cortava no tamanho da imagem oficial (488 px em Magic).
 # Custa ~0,3 s por carta (o quadro é lido de novo). Com `false`, o recorte fica o da análise.
 hd_crops = true
+# O estado do reconhecimento fica guardado na pasta da pipeline (etapas/) antes das etapas de onde dá para recomeçar: as cópias,
+# logo depois de ler o vídeo, e as cartas, depois da pilha. "Rodar de novo daqui" numa delas, ou a pipeline que caiu no meio,
+# não lê o vídeo de novo. Custa o espaço do estado (os quadros casados, com os recortes). Com `false`, nada fica guardado.
+scan_checkpoints = true
 # shared_index_budget = 4000000
 
 # Lado menor do vídeo com overlay: 1080 → 1080x1920 em retrato; 2160 → 4K.

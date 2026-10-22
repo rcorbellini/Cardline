@@ -5,21 +5,35 @@ from cardline.scan import steps_for
 
 
 def test_each_game_and_recording_mode_runs_its_own_steps_on_top_of_the_common_ones(tmp_path):
-    settings = Settings(root=tmp_path, footer_ocr=True, hd_crops=True, pile_mode=True)
+    settings = Settings(root=tmp_path, footer_ocr=True, hd_crops=True, pile_mode=True, pile_holes=True)
     common = {"os sets e o plano", "os quadros casados com o índice", "as cópias pelo jeito de gravar", "as cartas",
-              "a reconferência das fracas", "o fim de cada carta", "o que conferir", "o scan.json"}
+              "a reconferência das fracas", "o fim de cada carta", "o que conferir", "o resultado"}
     pile = set(steps_for(settings, "magic", "cadastro", "pilha"))
-    assert common <= pile and {"a pilha", "os buracos da pilha", "o rodapé (impressão, foil e idioma)", "a foil pela raridade"} <= pile
+    assert common <= pile and {"o lugar da pilha", "uma cópia por troca de carta", "os buracos da pilha", "as cartas dos buracos",
+                               "o título ao longo da carta", "o rodapé (impressão, foil e idioma)", "a foil pela raridade"} <= pile
     assert not {"a foil pela estrutura do booster", "a ficha do booster fora"} & pile
     booster = set(steps_for(settings, "lorcana", "abertura"))
     assert common <= booster and {"a ficha do booster fora", "a foil pela estrutura do booster"} <= booster
-    assert not {"a pilha", "o rodapé (impressão, foil e idioma)", "a foil pela raridade"} & booster
+    assert not {"o lugar da pilha", "o rodapé (impressão, foil e idioma)", "a foil pela raridade"} & booster
     album = set(steps_for(settings, "pokemon", "cadastro", "fichario"))
-    assert "a pilha" not in album and "o rodapé (impressão, foil e idioma)" not in album  # o rodapé é de Magic
+    assert "o lugar da pilha" not in album and "o rodapé (impressão, foil e idioma)" not in album  # o rodapé é de Magic
+    assert "o título ao longo da carta" not in steps_for(settings, "magic", "cadastro", "mesa")  # o título ao longo é da pilha
     photo = set(steps_for(settings, "magic", "cadastro", photo=True))
-    assert not {"a pilha", "o recorte na resolução do vídeo"} & photo
+    assert not {"o lugar da pilha", "o recorte na resolução do vídeo"} & photo
     # a etapa desligada na configuração sai da receita
     assert "o rodapé (impressão, foil e idioma)" not in steps_for(Settings(root=tmp_path), "magic", "cadastro", "mesa")
+
+
+def test_each_algorithm_of_the_pile_is_a_step_and_the_switched_off_ones_leave(tmp_path):
+    """A pilha não é um bloco: o lugar, os quadros sem carta, os outros sets, as iguais em sequência, uma cópia por troca e os
+    buracos são etapas, cada uma com a barra dela na página; a chave da configuração tira a etapa da receita."""
+    on = Settings(root=tmp_path, pile_more_sets=True, pile_trace=True, pile_holes=True)
+    steps = steps_for(on, "magic", "cadastro", "pilha")
+    pile = ["o lugar da pilha", "os quadros sem carta, de novo", "as cartas de outros sets", "as iguais em sequência",
+            "uma cópia por troca de carta", "os buracos da pilha"]
+    assert [n for n in steps if n in pile] == pile
+    off = steps_for(Settings(root=tmp_path), "magic", "cadastro", "pilha")
+    assert [n for n in off if n in pile] == ["o lugar da pilha", "os quadros sem carta, de novo", "uma cópia por troca de carta"]
 
 
 def test_the_language_by_the_fixed_words_is_a_pokemon_step(tmp_path):

@@ -63,6 +63,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
     redes) e a agenda das publicações programadas.
 - `cardline/pipeline.py`: cria e executa as pipelines. Os passos, com estado em `run_steps`, são:
   `scan → verify → foil → prices → commit → clips → overlay → narrate`.
+  - O passo pode ter etapas dentro (`run_steps.parts`): o `RunContext` é o `scan.Stages` do reconhecimento e grava cada
+    etapa com a barra e o tempo dela; `resume_from = "scan:<etapa>"` recomeça a identificação num ponto guardado
+    (`resume.py`, `scan.RECIPE` com `resume`).
   - As opções de cada pipeline ficam em `runs.options` (JSON).
   - `update_*` muda uma opção depois de criada e marca o resto como desatualizado (`mark_stale`).
   - Há três tipos: `abertura`, `cadastro` (sem vídeo nem valor pago) e `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados").

@@ -274,13 +274,13 @@ def test_the_sets_step_finds_the_sets_first_and_the_scan_reuses_them_while_they_
     assert message == "2 sets: sv01, sv02 · 1 de leve no vídeo" and calls["hint"] is None
     assert json.loads((run_folder(settings, run_id) / "sets.json").read_text())["sets"] == ["pkm-sv01", "pkm-sv02"]
     # o scan usa o que o passo achou (sem detectar de novo), enquanto a pessoa não trocar de modo
-    assert pipeline._detected_sets(ctx)["sets"] == ["pkm-sv01", "pkm-sv02"]
+    assert pipeline._detected_sets(ctx.dir, ctx.run)["sets"] == ["pkm-sv01", "pkm-sv02"]
     with con:
         con.execute("UPDATE runs SET set_hint = 'pkm-sv02' WHERE id = ?", (run_id,))  # escolheu a lista: a detecção antiga não vale
-    assert pipeline._detected_sets(RunContext(settings, con, run_id)) is None
+    assert pipeline._detected_sets(ctx.dir, ctx.run) is None
     pipeline._sets(RunContext(settings, con, run_id))  # com a lista escolhida o passo só a registra
     assert calls["hint"] == ["pkm-sv02"]
-    assert pipeline._detected_sets(RunContext(settings, con, run_id))["sets"] == ["pkm-sv02"]
+    assert pipeline._detected_sets(ctx.dir, ctx.run)["sets"] == ["pkm-sv02"]
     # o que a página mostra antes do scan: os sets do passo
     from fastapi.testclient import TestClient
     from cardline.server import create_app

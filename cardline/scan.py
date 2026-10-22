@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import multiprocessing
 import os
+import shutil
 from collections import deque
 from dataclasses import dataclass, field
 from collections.abc import Callable
@@ -23,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import album, ann, db, footer, games, photo as photos, pile, titlelang, titlename, track
+from . import album, ann, db, footer, games, photo as photos, pile, resume as resume_mod, titlelang, titlename, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, index_path, indexed_sets, load_index
@@ -379,7 +380,7 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     sift = cv2.SIFT_create(nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
     feats = []  # os pontos de cada frame: achados uma vez, casados com cada lote
     for n, frame in enumerate(frames if frames is not None else read_frames(info, side, fps=fps), 1):
-        progress(0.1 * n / work, f"Detectando os sets das cartas ({n}/{expected})" if every
+        progress(0.9 * n / work, f"Detectando os sets das cartas ({n}/{expected})" if every
                  else f"Detectando o set do booster ({n}/{expected})")
         feats.append(detect(sift, cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), compact=True))
     # cada lote de sets tem o índice leve na memória só enquanto é casado: todos juntos (115 sets de Magic) passavam de 26 GB
@@ -394,7 +395,7 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
             first = last
             matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
         for n, f in enumerate(feats):
-            progress(0.1 * (expected * b + n + 1) / work, f"Detectando os sets das cartas (lote {b}/{len(batches)})"
+            progress(0.9 * (expected * b + n + 1) / work, f"Detectando os sets das cartas (lote {b}/{len(batches)})"
                      if len(batches) > 1 else f"Detectando os sets das cartas ({n + 1}/{expected})" if every
                      else f"Detectando o set do booster ({n + 1}/{expected})")
             for m in matcher.match(f, candidates=(GRID_CARDS if every else 4) * n_cand):
@@ -450,7 +451,7 @@ def _confirm_sets(settings: Settings, info: VideoInfo, progress: Progress, seen:
                          and max(v)[0] >= SET_CANDIDATE_INLIERS), reverse=True)[:SET_CANDIDATES]
     confirmed = []
     for k, (best, code) in enumerate(candidates):
-        progress(0.1, f"Conferindo o set {games.short_code(code)} ({k + 1}/{len(candidates)})")
+        progress(0.9 + 0.1 * k / len(candidates), f"Conferindo o set {games.short_code(code)} ({k + 1}/{len(candidates)})")
         matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
         moments = [t for _, t in sorted(seen[code], reverse=True)[:SET_CHECK_FRAMES]]
         hit = 0
@@ -503,7 +504,7 @@ def photo_sets(settings: Settings, still: np.ndarray, progress: Progress, game: 
     found = []
 
     def take(n: int, code: str, hits: list[tuple[str, int]]) -> None:
-        progress(0.6 * n / len(available), f"Procurando as cartas da foto nos sets ({n}/{len(available)})")
+        progress(n / len(available), f"Procurando as cartas da foto nos sets ({n}/{len(available)})")
         if any(inliers >= PHOTO_SET_INLIERS for _, inliers in hits):
             found.append(code)
             if seen_cards is not None:
@@ -711,7 +712,7 @@ def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progr
     todo = [c for c in cards if c.get("best_quad") is not None and c.get("best_t") is not None and c.get("crop")]
     done = 0
     for k, c in enumerate(sorted(todo, key=lambda c: c["best_t"])):
-        progress(None, f"Recortando as cartas na resolução do vídeo ({k + 1}/{len(todo)})")
+        progress(k / len(todo), f"Recortando as cartas na resolução do vídeo ({k + 1}/{len(todo)})")
         path = run_dir / c["crop"]
         old = cv2.imread(str(path))
         if old is None:
@@ -755,7 +756,7 @@ def _recheck(settings: Settings, con, cards: list[dict], run_dir: Path, progress
     swapped = 0
     sets = sorted({c["set"] for c in weak})
     for k, code in enumerate(sets):
-        progress(0.97 + 0.02 * k / len(sets), f"Conferindo as cartas com pouca certeza ({code})")
+        progress(k / len(sets), f"Conferindo as cartas com pouca certeza ({code})")
         group = [c for c in weak if c["set"] == code]
         crops = [cv2.imread(str(run_dir / c["crop"]), cv2.IMREAD_GRAYSCALE) for c in group]
         for c, ranked in zip(group, _rank_in_set(settings, code, crops)):
@@ -796,59 +797,6 @@ def recording_mode(chosen: str | None, piled: bool, tracking: bool) -> str:
     """O jeito de ler o cadastro em vídeo que valeu: o que a pessoa escolheu ou, no automático, o que o scan decidiu (pilha se as
     cartas ficaram no mesmo lugar; senão o rastreio pela mesa, ou, sem ele, a segmentação de página do fichário)."""
     return chosen or ("pilha" if piled else "mesa" if tracking else "fichario")
-
-
-def _pile_events(settings: Settings, con, info: VideoInfo, records: list[dict], events: list[dict], weak_events: list,
-                 ref, base: dict, set_codes: list[str], game: str, fps: float, progress: Progress,
-                 force: bool = False, holes_out: list | None = None) -> tuple[list[dict], list[str], object, dict]:
-    """Se o vídeo é uma pilha de cartas viradas no mesmo lugar (`pile.detect`), troca a segmentação de página pela de pilha: uma
-    cópia por troca de carta, e os quadros sem carta firme são conferidos de novo com o índice completo dos sets e, com
-    `pile_more_sets`, também com os sets que o scan não estava olhando (os que acharem carta entram nos sets do scan). Devolve
-    os eventos, os sets, o índice de nomes e o mapa carta → entrada (os mesmos, se o vídeo não é uma pilha). Com `force` (a
-    pessoa escolheu "pilha"), o lugar da pilha vale mesmo que a câmera tenha andado ou que as cartas não fiquem juntas."""
-    # câmera passeando: cartas espalhadas na mesa
-    quad = pile.detect(events, force=True) if force else pile.detect(events) if track.travel(records) < pile.MAX_PAN else None
-    if quad is None:
-        return events, set_codes, ref, base
-    names: dict[int, tuple[str, str]] = {}
-
-    def ident(entry: int) -> tuple[str, str]:  # a mesma carta em outra impressão
-        if entry not in names:
-            row = db.card(con, ref.card_ids[entry])
-            names[entry] = ((row["name"] or "").casefold(), (row["version"] or "").casefold()) if row else (str(entry), "")
-        return names[entry]
-
-    art = lambda entry: int(ref.groups[entry])  # noqa: E731  (a arte: reimpressões com a mesma imagem são o mesmo grupo)
-    labelled = set(pile.labels(records, quad, art, MIN_INLIERS))
-    pile.recover(settings, info, records, quad, labelled, set_codes, base.get, fps, GRID_SHORT_SIDE, GRID_FEATURES, progress,
-                 workers=min(4, settings.workers))
-    if settings.pile_more_sets:
-        labelled = set(pile.labels(records, quad, art, MIN_INLIERS))
-        others = [c for c in indexed_sets(settings, game) if c not in set_codes]
-        card_set = lambda cid: (db.card(con, cid) or {"set_code": None})["set_code"]  # noqa: E731
-        extra, found = pile.discover_sets(settings, info, records, quad, labelled, others, card_set, fps, GRID_SHORT_SIDE, GRID_FEATURES,
-                                          progress, workers=min(6, settings.workers))
-        if extra:  # os sets entram no fim: as entradas que os quadros já guardam continuam valendo
-            set_codes = [*set_codes, *extra]
-            ref = load_index(settings, set_codes, per_card=1)
-            base = {}
-            for i, cid in enumerate(ref.card_ids):
-                base.setdefault(cid, i)
-            pile.attach_found(records, found, base.get)
-    weak_events.clear()
-    same_name = lambda a, b: ident(a) == ident(b)  # noqa: E731
-    set_of = lambda entry: (db.card(con, ref.card_ids[entry]) or {"set_code": None})["set_code"]  # noqa: E731
-    card_of = lambda entry: (ref.card_ids[entry], set_of(entry))  # noqa: E731
-    cuts: set[int] = set()
-    if settings.pile_trace:  # duas cartas iguais em sequência: a de cima saiu e a de baixo, igual, ficou à vista
-        cuts = pile.trace_cuts(settings, info, pile.trace_windows(records, quad, art, fps), quad, card_of, fps, GRID_SHORT_SIDE,
-                               GRID_FEATURES, progress)
-    piled = pile.segment(records, fps, art, quad, MIN_INLIERS, weak_events, same_name, cuts)
-    piled = pile.merge_phantoms(piled, records, quad, art, fps, cuts)  # a carta que foi e voltou não conta duas vezes
-    if holes_out is not None and settings.pile_holes:  # o que passou entre duas cartas sem firmar: o título e a reconferência
-        holes_out += pile.inspect_holes(settings, info, con, game, records, piled, quad, card_of, set_codes, fps, GRID_SHORT_SIDE,
-                                        GRID_FEATURES, progress)
-    return piled, set_codes, ref, base
 
 
 def _lang_of(frames: list[dict], lang_of_entry) -> str:
@@ -931,6 +879,8 @@ class Scan:
     events: list[dict] = field(default_factory=list)  # as cópias, cada uma com os quadros dela
     weak_events: list[dict] = field(default_factory=list)
     piled: bool = False
+    pile_quad: object = None  # o lugar da pilha (`_pile_place`); None: o vídeo não é uma pilha
+    pile_cuts: set = field(default_factory=set)  # os quadros em que começa outra cópia igual (`_pile_trace`)
     holes_found: list[dict] = field(default_factory=list)  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
     hole_unsure: list[dict] = field(default_factory=list)
     cards: list[dict] = field(default_factory=list)
@@ -1004,7 +954,7 @@ def _frames(s: Scan) -> None:
             frames = read_frames(info, GRID_SHORT_SIDE if s.grid else ANALYSIS_SHORT_SIDE, fps=fps)
             s.records = shared_records(
                 track.with_pans(frames, s.pans) if s.tracking else frames, matcher, s.grid, settings.workers,
-                lambda n: progress(0.1 + 0.9 * n / expected, f"Analisando frames ({n}/{expected})"))
+                lambda n: progress(n / expected, f"Analisando frames ({n}/{expected})"))
         finally:
             cv2.setNumThreads(threads)
         del matcher
@@ -1017,10 +967,10 @@ def _frames(s: Scan) -> None:
             pending.append(ex.submit(_analyze, job))
             while len(pending) >= s.workers * 3 or (pending and pending[0].done()):  # limita frames em memória
                 records.append(pending.popleft().result())
-                progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
+                progress(len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
         while pending:
             records.append(pending.popleft().result())
-            progress(0.1 + 0.9 * len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
+            progress(len(records) / expected, f"Analisando frames ({len(records)}/{expected})")
     s.records = records
 
 
@@ -1045,14 +995,86 @@ def _is_pile(s: Scan) -> bool:
     return s.grid and s.still is None and (s.mode == "pilha" or (s.mode is None and s.settings.pile_mode))
 
 
-def _pile_stage(s: Scan) -> None:
-    """A pilha (`pile.py`): uma cópia por troca de carta, os quadros sem carta conferidos de novo, as iguais em sequência, as
-    repetidas fantasma e os buracos. Sem pilha (o automático viu a câmera andar), as cópias ficam como estavam."""
-    before = s.events
-    s.events, s.set_codes, s.ref, s.base = _pile_events(s.settings, s.con, s.info, s.records, s.events, s.weak_events, s.ref, s.base,
-                                                       s.set_codes, s.game, s.fps, s.progress, force=s.mode == "pilha",
-                                                       holes_out=s.holes_found)
-    s.piled = s.events is not before  # sem pilha, o `_pile_events` devolve os mesmos eventos
+def _piling(s: Scan) -> bool:
+    """A pilha achou o lugar das cartas: as outras etapas da pilha valem."""
+    return s.pile_quad is not None
+
+
+def _art(s: Scan) -> Callable[[int], int]:
+    """A arte de uma entrada do índice: as reimpressões com a mesma imagem são o mesmo grupo."""
+    return lambda entry: int(s.ref.groups[entry])
+
+
+def _card_and_set(s: Scan) -> Callable[[int], tuple[str, str | None]]:
+    """Uma entrada do índice → (a carta, o set dela)."""
+    set_of = lambda entry: (db.card(s.con, s.ref.card_ids[entry]) or {"set_code": None})["set_code"]  # noqa: E731
+    return lambda entry: (s.ref.card_ids[entry], set_of(entry))
+
+
+def _pile_place(s: Scan) -> None:
+    """O lugar da pilha (`pile.detect`): as cartas viradas sempre no mesmo lugar. No automático, a câmera passeando (cartas
+    espalhadas na mesa) não é pilha, e as cópias ficam como estavam; com o modo escolhido ("pilha"), o lugar vale mesmo que a
+    câmera tenha andado ou que as cartas não fiquem juntas."""
+    if s.mode == "pilha":
+        s.pile_quad = pile.detect(s.events, force=True)
+    else:
+        s.pile_quad = pile.detect(s.events) if track.travel(s.records) < pile.MAX_PAN else None
+
+
+def _pile_recover(s: Scan) -> None:
+    """Os quadros em que nenhuma carta firmou, conferidos de novo com o índice completo dos sets (`pile.recover`)."""
+    labelled = set(pile.labels(s.records, s.pile_quad, _art(s), MIN_INLIERS))
+    pile.recover(s.settings, s.info, s.records, s.pile_quad, labelled, s.set_codes, s.base.get, s.fps, GRID_SHORT_SIDE, GRID_FEATURES,
+                 s.progress, workers=min(4, s.settings.workers))
+
+
+def _pile_discover(s: Scan) -> None:
+    """Os quadros que continuam sem carta, procurados nos sets que o scan não estava olhando (`pile.discover_sets`): os sets em que
+    algo casa com folga entram no scan, no fim (as entradas que os quadros já guardam continuam valendo)."""
+    labelled = set(pile.labels(s.records, s.pile_quad, _art(s), MIN_INLIERS))
+    others = [c for c in indexed_sets(s.settings, s.game) if c not in s.set_codes]
+    card_set = lambda cid: (db.card(s.con, cid) or {"set_code": None})["set_code"]  # noqa: E731
+    extra, found = pile.discover_sets(s.settings, s.info, s.records, s.pile_quad, labelled, others, card_set, s.fps, GRID_SHORT_SIDE,
+                                      GRID_FEATURES, s.progress, workers=min(6, s.settings.workers))
+    if extra:
+        s.set_codes = [*s.set_codes, *extra]
+        s.ref = load_index(s.settings, s.set_codes, per_card=1)
+        s.base = {}
+        for i, cid in enumerate(s.ref.card_ids):
+            s.base.setdefault(cid, i)
+        pile.attach_found(s.records, found, s.base.get)
+
+
+def _pile_trace(s: Scan) -> None:
+    """Duas cartas iguais em sequência (a de cima saiu e a de baixo, igual, ficou à vista): o trecho lido na taxa cheia do vídeo
+    diz onde começa a outra cópia (`pile.trace_cuts`)."""
+    s.pile_cuts = pile.trace_cuts(s.settings, s.info, pile.trace_windows(s.records, s.pile_quad, _art(s), s.fps), s.pile_quad,
+                                  _card_and_set(s), s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress)
+
+
+def _pile_segment(s: Scan) -> None:
+    """Uma cópia por troca de carta (`pile.segment`), cortada onde o rastro viu outra cópia igual, e a carta que foi e voltou para
+    a tela contada uma vez (`pile.merge_phantoms`). A carta que não firmou vai para conferir (`weak_events`)."""
+    names: dict[int, tuple[str, str]] = {}
+
+    def ident(entry: int) -> tuple[str, str]:  # a mesma carta em outra impressão
+        if entry not in names:
+            row = db.card(s.con, s.ref.card_ids[entry])
+            names[entry] = ((row["name"] or "").casefold(), (row["version"] or "").casefold()) if row else (str(entry), "")
+        return names[entry]
+
+    art = _art(s)
+    s.weak_events.clear()
+    piled = pile.segment(s.records, s.fps, art, s.pile_quad, MIN_INLIERS, s.weak_events, lambda a, b: ident(a) == ident(b), s.pile_cuts)
+    s.events = pile.merge_phantoms(piled, s.records, s.pile_quad, art, s.fps, s.pile_cuts)
+    s.piled = True
+
+
+def _pile_holes(s: Scan) -> None:
+    """O que passou entre duas cartas da pilha sem firmar (a foil com o polegar em cima, a troca rápida): o título e a
+    reconferência olham cada buraco (`pile.inspect_holes`); a lista recebe o que eles acharam depois das cartas (`_holes`)."""
+    s.holes_found += pile.inspect_holes(s.settings, s.info, s.con, s.game, s.records, s.events, s.pile_quad, _card_and_set(s), s.set_codes,
+                                        s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress)
 
 
 def _drop_tokens(s: Scan) -> None:
@@ -1174,13 +1196,15 @@ def _pokemon_lang(s: Scan) -> None:
             c["lang"] = None if lang == "en" else "pt"
 
 
-def _title_stage(s: Scan) -> None:
-    """Magic: o nome pelo título lido (`titlename.py`): a carta que a imagem trocou por outra (a certa num set fora do scan,
-    ou fora do catálogo) e, na pilha, as duas cartas que a imagem casou como uma. Antes do rodapé, que acerta a impressão da
-    carta trocada."""
-    indexed = lambda code: index_path(s.settings, code).exists()  # noqa: E731
-    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, indexed)
-    if s.piled and titlename.split(s.con, s.cards, s.info, s.run_dir, s.progress, s.set_codes, indexed):
+def _title_check(s: Scan) -> None:
+    """Magic: o nome pelo título lido (`titlename.check`): a carta que a imagem trocou por outra (a certa num set fora do scan, ou
+    fora do catálogo). Antes do rodapé, que acerta a impressão da carta trocada."""
+    titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+
+
+def _title_trace(s: Scan) -> None:
+    """Magic, na pilha: o título lido ao longo da carta fraca separa as duas cartas que a imagem casou como uma (`titlename.split`)."""
+    if titlename.split(s.con, s.cards, s.info, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists()):
         for n, c in enumerate(s.cards):
             c["slot"] = n + 1
 
@@ -1254,55 +1278,146 @@ def _write(s: Scan) -> None:
 
 @dataclass(frozen=True)
 class Step:
-    """Uma etapa do reconhecimento: o que faz, quando vale (`when`) e para quais jogos (`games`; None, os três)."""
+    """Uma etapa do reconhecimento: o que faz, quando vale (`when`, pelo jogo, o tipo, o jeito de gravar e a configuração, que
+    se sabem antes de começar) e para quais jogos (`games`; None, os três). `ready` é o que só se sabe no meio do caminho (a
+    pilha achou o lugar das cartas?): sem ele, a etapa do plano fica pulada. `resume`: o estado de antes dela fica guardado, e o
+    reconhecimento pode recomeçar dali sem refazer o que veio antes (`scan_video(resume=...)`)."""
 
     name: str
     run: Callable[[Scan], None]
     when: Callable[[Scan], bool] = lambda s: True
     games: frozenset[str] | None = None
+    ready: Callable[[Scan], bool] | None = None
+    resume: bool = False
+
+    @property
+    def key(self) -> str:
+        """O nome estável da etapa (o da função, sem o "_"): é o que fica guardado na pipeline."""
+        return self.run.__name__.lstrip("_")
+
+
+def _pile_with(flag: str) -> Callable[[Scan], bool]:
+    return lambda s: _is_pile(s) and getattr(s.settings, flag)
 
 
 # A receita do reconhecimento, na ordem. As etapas comuns valem para os três jogos e para todos os jeitos de gravar; as
 # exclusivas dizem de quem são (o rodapé é de Magic; a foil pela estrutura do booster, de Lorcana) e quando entram (a pilha só
 # no cadastro em vídeo gravado em pilha). Um algoritmo novo de um jogo entra aqui como uma etapa dele, sem `if` no meio das
-# outras. `steps_for` diz quais etapas valem para uma combinação.
+# outras. `steps_for` diz quais etapas valem para uma combinação. Cada etapa aparece na página, com a barra dela; as marcadas
+# com `resume` são os pontos de onde dá para reprocessar sem ler o vídeo de novo.
 RECIPE: tuple[Step, ...] = (
     Step("os sets e o plano", _prepare),
     Step("os quadros casados com o índice", _frames),
-    Step("as cópias pelo jeito de gravar", _events),
-    Step("a pilha", _pile_stage, when=_is_pile),
+    Step("as cópias pelo jeito de gravar", _events, resume=True),
+    Step("o lugar da pilha", _pile_place, when=_is_pile),
+    Step("os quadros sem carta, de novo", _pile_recover, when=_is_pile, ready=_piling),
+    Step("as cartas de outros sets", _pile_discover, when=_pile_with("pile_more_sets"), ready=_piling),
+    Step("as iguais em sequência", _pile_trace, when=_pile_with("pile_trace"), ready=_piling),
+    Step("uma cópia por troca de carta", _pile_segment, when=_is_pile, ready=_piling),
+    Step("os buracos da pilha", _pile_holes, when=_pile_with("pile_holes"), ready=_piling),
     Step("a ficha do booster fora", _drop_tokens, when=lambda s: s.kind == "abertura"),
-    Step("as cartas", _assemble),
+    Step("as cartas", _assemble, resume=True),
     Step("a reconferência das fracas", _recheck_stage),
-    Step("os buracos da pilha", _holes),
+    Step("as cartas dos buracos", _holes, when=_pile_with("pile_holes"), ready=lambda s: bool(s.holes_found)),
     Step("os bolsos vazios do álbum", _pockets, when=lambda s: s.mode == "fichario" and s.still is None),
     Step("o recorte na resolução do vídeo", _hd_stage, when=lambda s: s.still is None and s.settings.hd_crops),
-    Step("o nome pelo título", _title_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
+    Step("o nome pelo título", _title_check, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
+    Step("o título ao longo da carta", _title_trace, when=lambda s: s.settings.footer_ocr and _is_pile(s), games=frozenset({"magic"}),
+         ready=lambda s: s.piled),
     Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o idioma pelas palavras fixas", _pokemon_lang, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),
     Step("a foil pela raridade", _rarity_foils, when=lambda s: s.kind != "abertura"),
     Step("o fim de cada carta", _ends),
     Step("o que conferir", _unsure_stage),
-    Step("o scan.json", _write),
+    Step("o resultado", _write),
 )
+STEP_BY_KEY = {step.key: step for step in RECIPE}
+STATE_SKIP = ("settings", "progress", "con", "video", "run_dir", "still")  # refeitos a cada execução
 
 
-def _applies(step: Step, s: Scan) -> bool:
-    return (step.games is None or s.game in step.games) and step.when(s)
+def _applies(step: Step, s: Scan, planning: bool = False) -> bool:
+    """A etapa vale para este reconhecimento. No plano (`planning`), o que só se sabe no meio do caminho (`ready`) ainda não conta."""
+    return (step.games is None or s.game in step.games) and step.when(s) and (planning or step.ready is None or step.ready(s))
+
+
+def plan_for(settings: Settings, game: str, kind: str, mode: str | None = None, photo: bool = False) -> list[Step]:
+    """As etapas da receita que valem para um jogo, um tipo de pipeline e um jeito de gravar."""
+    s = Scan(settings, Path("."), Path("."), lambda *a: None, kind, game, mode, grid=kind == "cadastro",
+             still=np.zeros((1, 1, 3), np.uint8) if photo else None)
+    return [step for step in RECIPE if _applies(step, s, planning=True)]
 
 
 def steps_for(settings: Settings, game: str, kind: str, mode: str | None = None, photo: bool = False) -> list[str]:
-    """As etapas da receita que valem para um jogo, um tipo de pipeline e um jeito de gravar (para conferir e documentar)."""
-    s = Scan(settings, Path("."), Path("."), lambda *a: None, kind, game, mode, grid=kind == "cadastro",
-             still=np.zeros((1, 1, 3), np.uint8) if photo else None)
-    return [step.name for step in RECIPE if _applies(step, s)]
+    """Os nomes das etapas que valem para uma combinação (para conferir e documentar)."""
+    return [step.name for step in plan_for(settings, game, kind, mode, photo)]
+
+
+def _fingerprint(s: Scan) -> dict:
+    return resume_mod.fingerprint(s.video, s.kind, s.game, s.mode, s.hint, s.extra_sets, s.skip_sets, s.detected)
+
+
+def _save_state(s: Scan, step: Step) -> None:
+    """Guarda o estado de antes de `step` (os quadros casados, as cópias, os sets, o índice dos nomes), para recomeçar dali. Ao
+    lado, um JSON pequeno com o nome, a ordem e o que ele depende (`resume.py`): a página confere sem abrir o estado."""
+    import pickle
+
+    folder = resume_mod.state_dir(s.run_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    state = {f: getattr(s, f) for f in s.__dataclass_fields__ if f not in STATE_SKIP}
+    tmp = folder / f"{step.key}.pkl.tmp"
+    with open(tmp, "wb") as fh:
+        pickle.dump(state, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, folder / f"{step.key}.pkl")
+    resume_mod.write_meta(s.run_dir, step.key, step.name, RECIPE.index(step), _fingerprint(s), db.now())
+
+
+def _load_state(s: Scan, key: str) -> bool:
+    """Põe no reconhecimento o estado guardado antes da etapa `key`, se ele vale para estas entradas."""
+    import pickle
+
+    if (resume_mod.meta(s.run_dir, key) or {}).get("fingerprint") != _fingerprint(s):
+        return False
+    try:
+        with open(resume_mod.state_dir(s.run_dir) / f"{key}.pkl", "rb") as fh:
+            state = pickle.load(fh)
+    except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError):
+        return False
+    for name, value in state.items():
+        if name in s.__dataclass_fields__:
+            setattr(s, name, value)
+    if s.info is not None:
+        s.info.path = s.video  # a pasta da pipeline pode ter mudado de lugar (`pipeline.move_to_owner_folders`)
+    return True
+
+
+def resume_points(settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, kind: str = "abertura",
+                  game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
+                  detected: dict | None = None, mode: str | None = None) -> list[str]:
+    """As etapas de onde este reconhecimento pode recomeçar (o estado de antes delas está guardado e vale), na ordem da receita."""
+    fp = resume_mod.fingerprint(video, kind, game, mode, set_codes, extra_sets, skip_sets, detected)
+    return [key for key, _ in resume_mod.points(run_dir, fp) if key in STEP_BY_KEY and STEP_BY_KEY[key].resume]
+
+
+class Stages:
+    """Quem acompanha as etapas (a pipeline mostra cada uma na página): o plano, o começo de cada etapa e a que ficou pulada."""
+
+    def plan(self, items: list[tuple[str, str]]) -> None: ...
+
+    def start(self, key: str, label: str) -> None: ...
+
+    def skip(self, key: str) -> None: ...
+
+    def reuse(self, key: str) -> None:
+        """A etapa não roda de novo: o que ela fez vem do estado guardado (`resume`)."""
+
+    def end(self) -> None: ...
 
 
 def scan_video(
     settings: Settings, video: Path, run_dir: Path, set_codes: list[str] | None, progress: Progress,
     kind: str = "abertura", game: str = "lorcana", extra_sets: list[str] | None = None, skip_sets: list[str] | None = None,
-    detected: dict | None = None, mode: str | None = None,
+    detected: dict | None = None, mode: str | None = None, stages: Stages | None = None, resume: str | None = None,
 ) -> dict:
     """Identifica as cartas do vídeo; grava `scan.json`, `track.json` e `crops/` em `run_dir`, pelas etapas de `RECIPE`.
 
@@ -1312,10 +1427,39 @@ def scan_video(
 
     `mode` é como o cadastro em vídeo foi gravado, escolhido pela pessoa (`VIDEO_MODES`); sem ele (automático) o scan decide:
     rastreio pela mesa e, se as cartas ficaram no mesmo lugar com a câmera parada, o modo pilha.
+
+    `stages` acompanha as etapas (o plano, o começo de cada uma e as puladas). Antes de cada etapa marcada com `resume`, o estado
+    fica guardado em `run_dir/etapas/`; com `resume` (a chave da etapa), o reconhecimento recomeça dali, sem ler o vídeo de novo.
     """
     s = Scan(settings, video, run_dir, progress, kind, game, mode, hint=set_codes, extra_sets=extra_sets, skip_sets=skip_sets,
              detected=detected)
-    for step in RECIPE:
-        if _applies(step, s):
-            step.run(s)
+    stages = stages or Stages()
+    plan = plan_for(settings, game, kind, mode, photo=kind == "cadastro" and photos.is_photo(video))
+    stages.plan([(step.key, step.name) for step in plan])
+    first = 0
+    if resume is not None:
+        if resume not in STEP_BY_KEY or not STEP_BY_KEY[resume].resume or not _load_state(s, resume):
+            raise ValueError(f"O reconhecimento não tem o ponto guardado para recomeçar de “{STEP_BY_KEY[resume].name if resume in STEP_BY_KEY else resume}”: "
+                             "rode a identificação inteira.")
+        first = RECIPE.index(STEP_BY_KEY[resume])
+        s.con = db.connect(settings.db_path)
+        crops = run_dir / "crops"  # os recortes saem das etapas daqui em diante: os da execução de antes não valem
+        crops.mkdir(parents=True, exist_ok=True)
+        for old in crops.glob("*.jpg"):
+            old.unlink()
+        for step in RECIPE[:first]:
+            if step in plan:
+                stages.reuse(step.key)
+    else:
+        shutil.rmtree(resume_mod.state_dir(run_dir), ignore_errors=True)  # o guardado de uma execução anterior não vale mais
+    for step in RECIPE[first:]:
+        if not _applies(step, s):
+            if step in plan:
+                stages.skip(step.key)
+            continue
+        if step.resume and s.still is None and settings.scan_checkpoints and resume != step.key:
+            _save_state(s, step)
+        stages.start(step.key, step.name)
+        step.run(s)
+    stages.end()
     return s.result

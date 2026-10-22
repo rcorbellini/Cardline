@@ -191,7 +191,7 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
             break
         if i not in plan:
             continue
-        progress(None, f"Olhando os bolsos vazios do álbum ({todo.index(i) + 1}/{len(todo)})")
+        progress(todo.index(i) / len(todo), f"Olhando os bolsos vazios do álbum ({todo.index(i) + 1}/{len(todo)})")
         for quad in plan[i]:
             pocket = crop(frame, quad)
             read = read_name(pocket, band, names)

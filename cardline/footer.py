@@ -380,7 +380,7 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
     sizes = _printed_sizes(con)
     unnumbered = _unnumbered(con)
     for k, c in enumerate(cards):
-        progress(None, f"Lendo o rodapé das cartas ({k + 1}/{len(cards)})")
+        progress(k / len(cards), f"Lendo o rodapé das cartas ({k + 1}/{len(cards)})")
         crop = cv2.imread(str(run_dir / c["crop"]))
         if crop is None:
             continue

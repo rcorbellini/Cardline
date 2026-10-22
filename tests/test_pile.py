@@ -182,20 +182,39 @@ def test_a_forced_pile_takes_the_median_place_of_any_number_of_cards():
     assert pile.detect([], force=True) is None  # sem nenhuma carta não há lugar
 
 
-def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic_one_does_not(monkeypatch):
-    from types import SimpleNamespace
+def run_pile(s):
+    """As etapas da pilha da receita, na ordem e só as que valem, como o scan roda."""
+    from cardline import scan
+
+    for step in scan.RECIPE:
+        if step.key.startswith("pile_") and scan._applies(step, s):
+            step.run(s)
+
+
+def pile_scan(settings, mode, records, events, ref):
+    from pathlib import Path
 
     from cardline import scan
 
+    return scan.Scan(settings, Path("."), Path("."), lambda *a: None, "cadastro", "magic", mode, grid=True, records=records,
+                     events=events, ref=ref)
+
+
+def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic_one_does_not(monkeypatch):
+    from types import SimpleNamespace
+
     moving = [{"i": i, "pan": (0.5, 0.0)} for i in range(6)]  # a câmera andou 3 larguras: a mesa, não uma pilha
-    events = [event(n) for n in range(10)]
     monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
     monkeypatch.setattr(pile, "segment", lambda *a, **k: ["pilha"])
     monkeypatch.setattr(pile, "merge_phantoms", lambda runs, *a, **k: runs)
-    settings = SimpleNamespace(pile_more_sets=False, pile_trace=False, workers=1)
-    args = (settings, None, None, moving, events, [], SimpleNamespace(groups=[0] * 10), {}, [], "magic", 10.0, lambda *a: None)
-    assert scan._pile_events(*args)[0] is events
-    assert scan._pile_events(*args, force=True)[0] == ["pilha"]
+    settings = SimpleNamespace(pile_mode=True, pile_more_sets=False, pile_trace=False, pile_holes=False, workers=1)
+    events = [event(n) for n in range(10)]
+    auto = pile_scan(settings, None, moving, events, SimpleNamespace(groups=[0] * 10))
+    run_pile(auto)
+    assert auto.events is events and not auto.piled and auto.pile_quad is None
+    chosen = pile_scan(settings, "pilha", moving, list(events), SimpleNamespace(groups=[0] * 10))
+    run_pile(chosen)
+    assert chosen.events == ["pilha"] and chosen.piled
 
 
 def shifted(dx: float, dy: float = 0.0) -> list:
@@ -312,15 +331,15 @@ def test_the_pile_events_split_where_the_trace_says_a_copy_starts(monkeypatch):
     from cardline import scan
 
     recs = records([(0, 60)] * 6 + [(0, 8)] + [(0, 60)] * 6)
-    events = [event(n) for n in range(10)]
     monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
     monkeypatch.setattr(pile, "trace_cuts", lambda settings, info, windows, *rest: {7} if windows else set())
     monkeypatch.setattr(scan.db, "card", lambda con, cid: {"set_code": "x", "name": "m", "version": None})
     ref = SimpleNamespace(groups=[0] * 10, card_ids=["m"] * 10)
     for on, copies in ((True, 2), (False, 1)):
-        settings = SimpleNamespace(pile_more_sets=False, pile_trace=on, workers=1)
-        out = scan._pile_events(settings, None, None, recs, events, [], ref, {}, [], "magic", 10.0, lambda *a: None, force=True)[0]
-        assert len(out) == copies
+        settings = SimpleNamespace(pile_mode=False, pile_more_sets=False, pile_trace=on, pile_holes=False, workers=1)
+        s = pile_scan(settings, "pilha", recs, [event(n) for n in range(10)], ref)
+        run_pile(s)
+        assert len(s.events) == copies
 
 
 def test_each_set_of_the_full_index_search_builds_its_trees_from_a_fresh_seed(monkeypatch):

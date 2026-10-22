@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 40
+SCHEMA_VERSION = 41
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS run_steps (
     message     TEXT,
     started_at  TEXT,
     finished_at TEXT,
+    parts       TEXT,                         -- as etapas de dentro do passo (JSON: chave, nome, estado, fração, tempos)
     PRIMARY KEY (run_id, name)
 );
 
@@ -486,6 +487,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    41: lambda con: _add_column(con, "run_steps", "parts", "TEXT"),  # as etapas de dentro do passo, cada uma com a barra dela
     40: lambda con: _add_column(con, "collection", "video_end", "REAL"),  # o fim do trecho da carta no vídeo (o exemplar mostra início e fim)
     39: lambda con: _add_column(con, "sets", "printed_size", "INTEGER"),  # o "235/261" do rodapé (o próximo sync de Magic preenche)
     38: lambda con: _add_column(con, "trade_items", "received_copy", "INTEGER REFERENCES collection(id) ON DELETE SET NULL"),

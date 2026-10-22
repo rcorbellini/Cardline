@@ -27,12 +27,18 @@ vídeo pronto, e onde cada coisa mora.
    `python -m cardline run ID` num subprocesso, uma por vez, com o log em `pipeline.log`.
    - O processo grava o progresso em `runs.progress` e `runs.message` (até ~3 vezes por segundo) e o estado de cada
      passo em `run_steps`.
-   - Se o servidor cair, a pipeline vira `interrupted` e continua de onde parou.
+   - **As etapas de dentro do passo** (`run_steps.parts`, JSON): o "Identificar cartas" avisa cada etapa da receita
+     (`scan.Stages`: o plano, o começo de cada uma, as puladas e as que vieram do estado guardado), e o `RunContext` grava a
+     fração, a mensagem e os tempos de cada uma. A página mostra as etapas embaixo do passo, cada uma com a barra dela; a barra
+     do passo (`runs.progress`) soma as etapas pelo peso de cada uma (a mediana do tempo dela nas últimas pipelines do mesmo
+     jogo e tipo, `pipeline.part_weights`), então anda e não zera.
+   - Se o servidor cair, a pipeline vira `interrupted` e continua de onde parou. Na identificação, "de onde parou" é o último
+     ponto guardado (abaixo), sem ler o vídeo de novo; vale também para o processo que o sistema matou sem memória.
 4. **Passos** (`pipeline.STEP_FUNCS`):
 
    | Passo | O que faz | Grava |
    |---|---|---|
-   | `scan` | Lê frames a 10 fps e casa cada um com o índice SIFT dos sets (homografia e RANSAC). Separa a carta do topo da pilha, agrupa em boosters, deduz a foil pela estrutura (Lorcana) e o idioma pela imagem que casou melhor. | `scan.json`, `track.json`, `crops/`, `runs.recorded_at` |
+   | `scan` | A receita de etapas (`scan.RECIPE`): as comuns aos três jogos e as de cada jogo e jeito de gravar (a pilha em seis etapas, o álbum, o título e o rodapé de Magic, o idioma de Pokémon). Antes das etapas marcadas com `resume` (as cópias, logo depois de ler o vídeo, e as cartas, depois da pilha), o estado fica guardado em `etapas/` (`scan._save_state`; o que ele depende, em `<etapa>.json`, pelo `resume.py`). "Rodar de novo daqui" num desses pontos (`resume_from = "scan:events"`) recomeça ali; se o vídeo, os sets ou o jeito de gravar mudaram, o guardado não vale e a fila recusa. Lê frames a 10 fps e casa cada um com o índice SIFT dos sets (homografia e RANSAC). Separa a carta do topo da pilha, agrupa em boosters, deduz a foil pela estrutura (Lorcana) e o idioma pela imagem que casou melhor. | `scan.json`, `track.json`, `crops/`, `runs.recorded_at` |
    | | **Reconferência** (no fim do `scan`): a carta que firmou com menos de 60 pontos é comparada de novo, pelo recorte, com o índice completo do set (`scan._recheck`). Se outra carta do set tem bem mais pontos (1,5x e pelo menos 6 a mais), ela toma o lugar e a escolhida vira alternativa (`rechecked` na carta). Corrige a foil com brilho forte lida como outra carta de mesma moldura | |
    | | **Modo de gravação** (`options.video_mode`, só cadastro em vídeo; vazio = automático): `pilha` liga o modo pilha mesmo com a câmera andando, `mesa` fica só no rastreio, `fichario` usa o segmentador de página (`_segment_grid`), sem o rastreio nem a pilha. O modo que valeu (o escolhido ou, no automático, o que o scan decidiu) fica em `scan.json` (`video_mode`) e a página o deixa marcado ao editar | |
 | | **Pilha** (`pile.py`, só cadastro em vídeo): se quase todas as cartas achadas estão no mesmo lugar do quadro, o scan troca a segmentação de página (uma cópia por carta que some por mais de 3 s) pela de pilha (uma cópia por ilustração, que se junta de volta em até 1,5 s), reconfere os quadros sem carta com o índice completo dos sets do scan e, com `pile_more_sets`, dos outros sets indexados (os que casam com folga entram nos sets do scan) | |

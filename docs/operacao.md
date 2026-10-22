@@ -129,6 +129,10 @@ uma chave vale para a próxima pipeline, sem reiniciar. Para desfazer só neste 
   306 sets), não a memória do processo. Para construir à mão: `cardline hnsw --game magic`.
 - **Pokémon não tem índice HNSW de propósito**: no replay ele ainda perdia sets (`pkm-sv04.5`, `pkm-xy12`, `pkm-lc`).
   Não construa o dele sem antes repetir `scripts/perf/replay.py`.
+- **O estado guardado do reconhecimento** (`runs/u<conta>/<id>/etapas/`, com `scan_checkpoints = true`): os pontos de
+  onde a identificação recomeça sem ler o vídeo. Cada um guarda os quadros casados, com os recortes; a próxima leitura
+  inteira apaga os de antes, e excluir a pipeline apaga a pasta. Para ver o espaço:
+  `du -ch runs/u*/*/etapas | tail -1`; para liberar, apague as pastas `etapas/` (a pipeline volta a recomeçar do vídeo).
 - **Desfazer o HNSW de vez:** `matcher_engine = "flann"` e, se quiser o espaço (10,9 GB em Magic), apague `data/cache/hnsw/`.
 - **Ver o que mudou:** `docs/experimento-desempenho.md` tem os números do replay e a ferramenta para repetir
   (`scripts/perf/replay.py`, `preparar_dados.sh`, `isolado.sh`).

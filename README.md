@@ -472,8 +472,12 @@ No detalhe de uma pipeline:
   novo; **Desligar** apaga o vídeo narrado (as falas gravadas ficam guardadas).
 
   <img src="docs/pagina-narracao.jpg" width="360" alt="Painel da narração: vídeo com a escolha com ou sem narração e o roteiro com o instante e o texto de cada fala, editáveis">
-- Ações: **Continuar** (depois de falha ou interrupção), **Rodar de novo daqui** (a partir de qualquer passo)
-  e **Excluir** (remove a pipeline e as cartas que ela registrou na coleção).
+- Os passos, com o tempo de cada um. O **Identificar cartas** mostra embaixo as etapas do reconhecimento (os quadros casados,
+  as etapas da pilha, as cartas, o rodapé...), cada uma com a barra e o tempo dela; a barra do passo soma as etapas e não
+  zera. Abertas enquanto ele roda; depois, o triângulo recolhe e expande.
+- Ações: **Continuar** (depois de falha ou interrupção; na identificação, do último ponto guardado), **Rodar de novo daqui**
+  (a partir de qualquer passo e, embaixo de "Identificar cartas", dos pontos guardados dele: "As cópias pelo jeito de gravar"
+  e "As cartas", sem ler o vídeo de novo) e **Excluir** (remove a pipeline e as cartas que ela registrou na coleção).
 
 ### Avisos
 
@@ -815,7 +819,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/runs?filename=…&kind=abertura&game=magic&paid=…&paid_currency=BRL&narration=true&logo=padrao.png` | cria a pipeline (`kind`: `abertura`, `cadastro` ou `lacrados`; `game`: `lorcana`, `magic` ou `pokemon`; `logo` vazio = sem logo; `colors=#0C1126,#F2C14E,#FFFFFF`: fundo, destaque e texto do overlay; `top_cards=true`: as 3 cartas mais valiosas na capa; `detect_foil=true`: sugere as cartas que parecem foil; `mute=true`: sem o som original; no cadastro, `collection=false`: as cartas ficam só na pipeline e nas listas, fora da coleção, e não fica guardado para a próxima); o corpo da requisição é o vídeo (no cadastro e nos selados, também uma foto JPEG, PNG ou WebP), ou `upload={id}` usa o que chegou em partes. As opções usadas ficam guardadas na conta (`prefs` no `/api/auth/me`) para a próxima |
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
-| POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou |
+| POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou; `"scan:events"` ou `"scan:assemble"` recomeça a identificação num ponto guardado (os de `resume_points` no detalhe da pipeline), sem ler o vídeo de novo |
 | PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil) e `{"scan_sets": {"auto": true, "sets": [], "more": ["mtg-ecl"], "skip": ["mtg-hob"]}}` (os sets do cadastro: automático, a lista escolhida, os a mais e os desligados) e `{"video_mode": "pilha"}` (como o cadastro em vídeo foi gravado: `pilha`, `mesa` ou `fichario`; `""` volta ao automático) e `{"collection": false}` (no cadastro: as cartas saem da coleção e ficam na pipeline e nas listas; `true` traz de volta; o registro fica para reprocessar); só o que for enviado muda |
 | POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção; o set já atualizado hoje fica como está (o preço na abertura não muda) |
 | GET / POST | `/api/sealed` | selados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |

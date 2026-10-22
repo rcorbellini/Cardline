@@ -589,7 +589,7 @@ def trace_cuts(settings, info, windows: list[dict], quad, card_of: Callable[[int
                     track.append((t0 + j / info.fps, _center(q), _width(q), found[0].inliers))
             cuts |= {math.ceil(t * fps - 1e-6) for t in jump_back(track, w["home"], w["width"], 1 / info.fps)}
             done += 1
-            progress(None, f"Seguindo as cartas iguais na pilha ({done}/{len(windows)})")
+            progress(done / len(windows), f"Seguindo as cartas iguais na pilha ({done}/{len(windows)})")
         del matcher
     return cuts
 
@@ -720,7 +720,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
     out = []
     band = games.get(game).title_band
     for n, (a, b) in enumerate(spans):
-        progress(None, f"Olhando os buracos da pilha ({n + 1}/{len(spans)})")
+        progress(n / len(spans), f"Olhando os buracos da pilha ({n + 1}/{len(spans)})")
         place = local_place(records, quad, a, b)
         gray, color = _hole_crops(info, place, a, b, fps, short_side)
         before = [ev for ev in ordered if ev["frames"][-1]["i"] < a]

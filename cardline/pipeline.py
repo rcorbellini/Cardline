@@ -33,7 +33,7 @@ import sys
 import time
 import traceback
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -291,13 +291,45 @@ def create_run(
 # --- execução ---------------------------------------------------------------------------------
 
 
+# o peso de cada etapa de dentro do passo na barra dele, enquanto a pipeline não tem histórico (o tempo das execuções de antes
+# do mesmo jogo e tipo vale mais): medido na bancada, a leitura do vídeo leva metade do reconhecimento
+PART_WEIGHTS = {"frames": 50.0, "pile_recover": 12.0, "pile_discover": 12.0, "pile_holes": 10.0, "pile_trace": 5.0, "hd_stage": 8.0,
+                "pockets": 5.0, "footer_stage": 5.0, "title_check": 3.0, "title_trace": 3.0, "recheck_stage": 3.0}
+PART_HISTORY = 5  # quantas execuções de antes dão o tempo de cada etapa
+
+
+def part_weights(con: sqlite3.Connection, run: sqlite3.Row, step: str, keys: list[str]) -> dict[str, float]:
+    """O peso de cada etapa de dentro de um passo na barra dele: a mediana do tempo que ela levou nas últimas execuções do mesmo
+    jogo e tipo (as de mesma receita primeiro); sem histórico, `PART_WEIGHTS`. A barra do passo anda no ritmo do tempo, sem zerar."""
+    rows = con.execute("SELECT s.parts FROM run_steps s JOIN runs r ON r.id = s.run_id WHERE s.name = ? AND s.parts IS NOT NULL"
+                       " AND r.game = ? AND r.kind = ? AND r.id != ? ORDER BY r.id DESC LIMIT 40",
+                       (step, run["game"], run["kind"], run["id"])).fetchall()
+    history = [json.loads(r["parts"]) for r in rows]
+    same = [h for h in history if [x["key"] for x in h] == keys] or history
+    times: dict[str, list[float]] = {}
+    for parts in same[:PART_HISTORY]:
+        for x in parts:
+            if x.get("status") == "done" and x.get("started_at") and x.get("finished_at"):
+                took = (datetime.fromisoformat(x["finished_at"]) - datetime.fromisoformat(x["started_at"])).total_seconds()
+                times.setdefault(x["key"], []).append(took)
+    if not times:
+        return {k: PART_WEIGHTS.get(k, 1.0) for k in keys}
+    return {k: max(1.0, sorted(times[k])[len(times[k]) // 2]) if k in times else 1.0 for k in keys}
+
+
 @dataclass
 class RunContext:
+    """O run em execução: o passo de agora, o progresso dele no banco (a página acompanha) e as etapas de dentro do passo,
+    quando ele tem (o reconhecimento avisa cada uma: `scan.Stages`)."""
+
     settings: Settings
     con: sqlite3.Connection
     run_id: int
     step: str = ""
     _last: float = 0.0
+    resume_part: str | None = None  # a etapa de dentro do passo de onde recomeçar (o "events" de "scan:events")
+    parts: list[dict] | None = None
+    _weights: dict = field(default_factory=dict)
 
     @property
     def run(self) -> sqlite3.Row:
@@ -312,15 +344,91 @@ class RunContext:
         return json.loads(self.run["options"])
 
     def progress(self, fraction: float | None, message: str) -> None:
-        """Atualiza o progresso do passo no banco (a página acompanha por ele), no máximo ~3x/s."""
+        """Atualiza o progresso do passo no banco (a página acompanha por ele), no máximo ~3x/s. Com etapas, a fração é da
+        etapa de agora (a barra dela), e a do passo soma as etapas pelo peso de cada uma: ela anda e não zera."""
         now = time.monotonic()
         if now - self._last < 0.33 and (fraction is None or fraction < 1):
             return
         self._last = now
+        current = next((x for x in self.parts or [] if x["status"] == "running"), None)
+        if current is not None:
+            current["progress"] = None if fraction is None else round(min(1.0, max(0.0, fraction)), 4)
+            current["message"] = message
+        overall = self._overall() if self.parts else fraction
         with self.con:
-            self.con.execute("UPDATE runs SET progress = ?, message = ? WHERE id = ?", (fraction, message, self.run_id))
+            self.con.execute("UPDATE runs SET progress = ?, message = ? WHERE id = ?", (overall, message, self.run_id))
+            if self.parts:
+                self._write_parts()
         if sys.stdout.isatty():
             print(f"\r  {message}".ljust(72), end="", flush=True)
+
+    # --- as etapas de dentro do passo (`scan.Stages`) ---
+
+    def _overall(self) -> float:
+        """A fração do passo: as etapas feitas inteiras, a de agora pela fração dela, cada uma pelo peso; as puladas não contam."""
+        counted = [x for x in self.parts if x["status"] != "skipped"]
+        total = sum(self._weights.get(x["key"], 1.0) for x in counted) or 1.0
+        done = sum(self._weights.get(x["key"], 1.0) * (1.0 if x["status"] == "done" else (x.get("progress") or 0.0)
+                                                         if x["status"] == "running" else 0.0) for x in counted)
+        return round(min(1.0, done / total), 4)
+
+    def _write_parts(self) -> None:
+        self.con.execute("UPDATE run_steps SET parts = ? WHERE run_id = ? AND name = ?",
+                         (json.dumps(self.parts, ensure_ascii=False), self.run_id, self.step))
+
+    def _save_parts(self) -> None:
+        with self.con:
+            self._write_parts()
+            self.con.execute("UPDATE runs SET progress = ? WHERE id = ?", (self._overall(), self.run_id))
+
+    def _part(self, key: str, label: str | None = None) -> dict:
+        part = next((x for x in self.parts if x["key"] == key), None)
+        if part is None:  # uma etapa fora do plano (não deveria acontecer): entra no fim
+            part = {"key": key, "label": label or key, "status": "pending"}
+            self.parts.append(part)
+        return part
+
+    def _close(self, status: str = "done") -> None:
+        for x in self.parts or []:
+            if x["status"] == "running":
+                x.update(status=status, finished_at=db.now(), progress=1.0 if status == "done" else x.get("progress"))
+
+    def plan(self, items: list[tuple[str, str]]) -> None:
+        self.parts = [{"key": k, "label": label, "status": "pending"} for k, label in items]
+        self._weights = part_weights(self.con, self.run, self.step, [k for k, _ in items])
+        self._save_parts()
+
+    def start(self, key: str, label: str) -> None:
+        if self.parts is None:
+            self.parts = []
+        self._close()
+        self._part(key, label).update(status="running", started_at=db.now(), finished_at=None, progress=0.0, message=None)
+        self._last = 0.0
+        self._save_parts()
+
+    def skip(self, key: str) -> None:
+        if self.parts is not None:
+            self._part(key).update(status="skipped")
+            self._save_parts()
+
+    def reuse(self, key: str) -> None:
+        if self.parts is not None:
+            self._part(key).update(status="done", message="da execução anterior", started_at=None, finished_at=None, progress=1.0)
+            self._save_parts()
+
+    def end(self) -> None:
+        if self.parts is not None:
+            self._close()
+            for x in self.parts:
+                if x["status"] == "pending":
+                    x["status"] = "skipped"
+            self._save_parts()
+
+    def fail(self) -> None:
+        """O passo falhou: a etapa de agora fica marcada (a página mostra onde parou)."""
+        if self.parts is not None:
+            self._close("failed")
+            self._save_parts()
 
 
 def _sets(ctx: RunContext) -> str:
@@ -340,17 +448,40 @@ def _sets(ctx: RunContext) -> str:
     return f"{n} {'set' if n == 1 else 'sets'}: {names}" + (f" · {weak} de leve no vídeo" if weak else "")
 
 
-def _detected_sets(ctx: RunContext) -> dict | None:
+def _detected_sets(folder: Path, run: sqlite3.Row) -> dict | None:
     """Os sets do passo anterior, se ainda valem: a detecção automática vale sem lista escolhida, e a lista escolhida vale se for a
     mesma de quando o passo rodou. Senão (a pessoa mudou de modo depois), o scan detecta de novo."""
-    path = ctx.dir / "sets.json"
+    path = folder / "sets.json"
     try:
         found = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
-    hint = ctx.run["set_hint"] or ""
+    hint = run["set_hint"] or ""
     ok = (found["auto"] and not hint) or (not found["auto"] and ",".join(found["sets"]) == hint)
     return found if ok else None
+
+
+def scan_inputs(settings: Settings, run: sqlite3.Row) -> dict:
+    """As entradas do reconhecimento de uma pipeline (as do `scan.scan_video` e as que o estado guardado confere)."""
+    options = json.loads(run["options"] or "{}")
+    folder = settings.root / run["dir"]
+    return {"video": settings.root / run["video"], "run_dir": folder,
+            "set_codes": [c.strip() for c in run["set_hint"].split(",")] if run["set_hint"] else None, "kind": run["kind"],
+            "game": run["game"], "extra_sets": options.get("more_sets"), "skip_sets": options.get("skip_sets"),
+            "detected": _detected_sets(folder, run), "mode": options.get("video_mode")}
+
+
+def scan_resume_points(settings: Settings, run: sqlite3.Row) -> list[tuple[str, str]]:
+    """As etapas do reconhecimento de onde a pipeline pode recomeçar sem ler o vídeo de novo (o estado guardado vale): a chave e o
+    nome de cada uma, na ordem da receita. Leve: não abre o estado (`resume.py`)."""
+    from . import resume
+
+    if run["kind"] not in ("abertura", "cadastro") or not run["dir"] or photos.is_photo(settings.root / run["video"]):
+        return []
+    given = scan_inputs(settings, run)
+    fp = resume.fingerprint(given["video"], given["kind"], given["game"], given["mode"], given["set_codes"], given["extra_sets"],
+                            given["skip_sets"], given["detected"])
+    return resume.points(given["run_dir"], fp)
 
 
 def _scan(ctx: RunContext) -> str:
@@ -367,14 +498,13 @@ def _scan(ctx: RunContext) -> str:
         msg = f"{n} {'booster' if n == 1 else 'boosters'} · {len(result['sets'])} {'set' if len(result['sets']) == 1 else 'sets'}"
         unsure = len(result.get("unsure", []))
         return msg + (f" · {unsure} para conferir" if unsure else "")
-    sets = [s.strip() for s in run["set_hint"].split(",")] if run["set_hint"] else None
     try:
         before = load_scan(ctx.dir)  # a identificação de antes: as edições dela voltam na nova
     except (OSError, ValueError):
         before = None
-    result = scan_video(ctx.settings, ctx.settings.root / run["video"], ctx.dir, sets, ctx.progress, run["kind"],
-                        run["game"], extra_sets=ctx.options.get("more_sets"), skip_sets=ctx.options.get("skip_sets"),
-                        detected=_detected_sets(ctx), mode=ctx.options.get("video_mode"))
+    given = scan_inputs(ctx.settings, run)
+    result = scan_video(ctx.settings, given.pop("video"), given.pop("run_dir"), given.pop("set_codes"), ctx.progress, **given,
+                        stages=ctx, resume=ctx.resume_part)
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
@@ -659,7 +789,7 @@ def execute(settings: Settings, run_id: int, from_step: str | None = None) -> bo
     if run is None:
         raise SystemExit(f"Pipeline #{run_id} não existe.")
     _ensure_steps(settings, con, run_id, run["kind"])
-    start = from_step or first_step_to_run(con, run)
+    start, _, part = (from_step or first_step_to_run(con, run)).partition(":")  # "scan:events": a etapa de dentro do passo
     names = steps_for(run["kind"])
     todo = names[names.index(start):]
     with con:
@@ -667,11 +797,13 @@ def execute(settings: Settings, run_id: int, from_step: str | None = None) -> bo
             "UPDATE runs SET status = 'running', pid = ?, started_at = ?, finished_at = NULL, error = NULL,"
             " resume_from = NULL WHERE id = ?", (os.getpid(), db.now(), run_id))
         con.executemany(
-            "UPDATE run_steps SET status = 'pending', message = NULL, started_at = NULL, finished_at = NULL"
+            "UPDATE run_steps SET status = 'pending', message = NULL, started_at = NULL, finished_at = NULL, parts = NULL"
             " WHERE run_id = ? AND name = ?", [(run_id, n) for n in todo])
-    ctx = RunContext(settings, con, run_id)
+    ctx = RunContext(settings, con, run_id, resume_part=part or None)
     for name in todo:
-        ctx.step, ctx._last = name, 0.0
+        ctx.step, ctx._last, ctx.parts = name, 0.0, None
+        if name != start:
+            ctx.resume_part = None
         with con:
             con.execute("UPDATE runs SET step = ?, progress = 0, message = ? WHERE id = ?",
                         (name, label(run["kind"], name), run_id))
@@ -683,12 +815,14 @@ def execute(settings: Settings, run_id: int, from_step: str | None = None) -> bo
         except Skip as e:
             message, status = str(e), "skipped"
         except Exception as e:  # qualquer falha vira estado do run, para a página mostrar e permitir retomar
+            ctx.fail()
+            resume = resume_after_crash(settings, con, run_id, name)  # a identificação continua do último ponto guardado
             with con:
                 con.execute("UPDATE run_steps SET status = 'failed', message = ?, finished_at = ?"
                             " WHERE run_id = ? AND name = ?", (str(e), db.now(), run_id, name))
                 con.execute("UPDATE runs SET status = 'failed', error = ?, message = ?, resume_from = ?,"
                             " finished_at = ?, pid = NULL WHERE id = ?",
-                            (traceback.format_exc(), str(e), name, db.now(), run_id))
+                            (traceback.format_exc(), str(e), resume, db.now(), run_id))
             print(f"\n✗ {label(run['kind'], name)}: {e}", flush=True)
             traceback.print_exc()
             return False
@@ -722,8 +856,12 @@ def enqueue(settings: Settings, run_id: int, from_step: str | None = None) -> No
         raise LookupError(f"Pipeline #{run_id} não existe.")
     if run["status"] == "held":
         raise RuntimeError(f"A pipeline #{run_id} aguarda o limite do dia: use \"Rodar agora\" quando ele liberar.")
-    if from_step is not None and from_step not in steps_for(run["kind"]):
+    base, _, part = (from_step or "").partition(":")
+    if from_step is not None and base not in steps_for(run["kind"]):
         raise ValueError(f"Passo desconhecido para esta pipeline: {from_step}")
+    if part and (base != "scan" or part not in {key for key, _ in scan_resume_points(settings, run)}):
+        raise ValueError("Esse ponto do reconhecimento não está guardado (o vídeo, os sets ou o jeito de gravar mudaram): "
+                         "rode a identificação inteira.")
     if run["status"] in ("queued", "running"):
         raise RuntimeError(f"A pipeline #{run_id} já está na fila ou rodando.")
     with con:
@@ -739,12 +877,13 @@ def mark_stale(settings: Settings, run_id: int, from_step: str) -> None:
     if from_step not in names:
         return
     _ensure_steps(settings, con, run_id, run["kind"])
-    if run["resume_from"] in names and names.index(run["resume_from"]) < names.index(from_step):
+    before = (run["resume_from"] or "").partition(":")[0]
+    if before in names and names.index(before) < names.index(from_step):
         from_step = run["resume_from"]  # já havia uma correção antes: continua de lá, senão ela se perde
     with con:
         con.executemany(
             "UPDATE run_steps SET status = 'stale' WHERE run_id = ? AND name = ? AND status != 'pending'",
-            [(run_id, n) for n in names[names.index(from_step):]],
+            [(run_id, n) for n in names[names.index(from_step.partition(":")[0]):]],
         )
         con.execute("UPDATE runs SET status = 'stale', resume_from = ? WHERE id = ?"
                     " AND status NOT IN ('queued', 'running', 'held')",  # a que aguarda o limite continua aguardando
@@ -1102,15 +1241,32 @@ def delete_run(settings: Settings, run_id: int) -> None:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _safe_resume_points(settings: Settings, con: sqlite3.Connection, run_id: int) -> list[str]:
+    """Os pontos de recomeço da identificação, sem deixar a falha de agora virar outra (a pasta pode nem existir)."""
+    try:
+        return scan_resume_points(settings, con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
+    except Exception:  # noqa: BLE001  (só uma conveniência: sem ela, a identificação recomeça inteira)
+        return []
+
+
+def resume_after_crash(settings: Settings, con: sqlite3.Connection, run_id: int, step: str | None) -> str | None:
+    """De onde continua a pipeline cujo processo morreu no meio do passo `step` (sem memória, o servidor reiniciado): do passo, ou,
+    na identificação, do último ponto guardado, sem ler o vídeo de novo."""
+    if step == "scan" and (points := _safe_resume_points(settings, con, run_id)):
+        return f"scan:{points[-1][0]}"
+    return step
+
+
 def recover_interrupted(settings: Settings) -> None:
     """Runs marcados como rodando cujo processo não existe mais viram 'interrupted' (retomáveis)."""
     con = db.connect(settings.db_path)
     for run in con.execute("SELECT id, pid, step FROM runs WHERE status = 'running'").fetchall():
         if run["pid"] and _alive(run["pid"]):
             continue
+        resume = resume_after_crash(settings, con, run["id"], run["step"])
         with con:
             con.execute("UPDATE runs SET status = 'interrupted', resume_from = ?, pid = NULL WHERE id = ?",
-                        (run["step"], run["id"]))
+                        (resume, run["id"]))
             con.execute("UPDATE run_steps SET status = 'failed', message = 'interrompido'"
                         " WHERE run_id = ? AND status = 'running'", (run["id"],))
 

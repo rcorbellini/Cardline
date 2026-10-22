@@ -515,14 +515,21 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .steps li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
 .steps li:last-child { border-bottom: 0; }
 .steps .ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--panel-2); color: var(--muted); }
-.steps .done .ico { background: var(--up); color: #fff; }
-.steps .failed .ico { background: var(--down); color: #fff; }
-.steps .running .ico { background: var(--info); color: #fff; }
-.steps .stale .ico { background: var(--accent); color: var(--accent-ink); }
+.steps li.done > .ico { background: var(--up); color: #fff; }
+.steps li.failed > .ico { background: var(--down); color: #fff; }
+.steps li.running > .ico { background: var(--info); color: #fff; }
+.steps li.stale > .ico { background: var(--accent); color: var(--accent-ink); }  /* `>`: as etapas de dentro do passo têm as cores delas */
 .steps .label { font-weight: 600; }
 .steps .msg { color: var(--muted); font-size: 13px; white-space: pre-wrap; }
 .steps .dur { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .steps .bar { margin: 6px 0 0; }
+/* as etapas de dentro do passo (o reconhecimento): a mesma linha, menor, embaixo do passo */
+.steps .partsline { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 13px; }
+.steps ol.parts { list-style: none; margin: 4px 0 0; padding: 0; }
+.steps ol.parts li { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.steps ol.parts li:last-child { border-bottom: 0; }
+.steps ol.parts .ico { width: 16px; height: 16px; font-size: 10px; }
+.steps ol.parts .label { font-weight: 500; font-size: 14px; }
 .sectionhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 22px 0 10px; }
 .sectionhead h3 { margin: 0; font-size: 17px; }
 .secside { display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; text-align: right; }

@@ -63,8 +63,10 @@ def cmd_process(s: Settings, a: argparse.Namespace) -> None:
 
 
 def cmd_run(s: Settings, a: argparse.Namespace) -> None:
-    from .pipeline import execute
+    from .pipeline import STEP_NAMES, execute
 
+    if a.from_step and a.from_step.partition(":")[0] not in STEP_NAMES:
+        raise SystemExit(f"Passo desconhecido: {a.from_step} (os passos: {', '.join(STEP_NAMES)}).")
     if not execute(s, a.id, a.from_step):
         raise SystemExit(1)
 
@@ -141,8 +143,6 @@ def cmd_google(s: Settings, a: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    from .pipeline import STEP_NAMES
-
     p = argparse.ArgumentParser(prog="cardline", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True, metavar="comando")
 
@@ -180,7 +180,7 @@ def main(argv: list[str] | None = None) -> None:
 
     sp = sub.add_parser("run", help="executa uma pipeline existente, de onde parou ou a partir de um passo")
     sp.add_argument("id", type=int)
-    sp.add_argument("--from", dest="from_step", choices=STEP_NAMES, help="passo inicial")
+    sp.add_argument("--from", dest="from_step", help="passo inicial (ou o ponto guardado da identificação: scan:events, scan:assemble)")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("list", help="lista as pipelines")

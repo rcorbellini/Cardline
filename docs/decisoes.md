@@ -791,6 +791,28 @@ cartas do vídeo não estão nela (Enigma Sphinx, Kappa Cannoneer, Research Thie
 Gardens), e cinco da lista são de sets que o catálogo conhece mas não sincronizou (Transformers e Doctor Who). A #107 é a
 primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas no vídeo, com a impressão pelo rodapé.
 
+## A pipeline em etapas: as barras que não zeram e o recomeço (22/10/2026)
+
+- **O pedido do dono:** "os steps e suas barras não deveriam zerar; se temos várias barras para um step, temos vários sub-steps,
+  e eles deveriam estar visíveis e poder ser reprocessados do ponto em diante onde faz sentido".
+- **Por que zerava:** três etapas da receita eram blocos com vários algoritmos dentro. A pilha tinha seis (o lugar, os quadros sem
+  carta, os outros sets, as iguais em sequência, uma cópia por troca, os buracos), ligados por chaves da configuração; o título,
+  dois. Cada algoritmo recomeçava a barra do passo, e vários avisavam "(3/12)" com a barra parada em 0 (a fração ia vazia).
+- **O que mudou:** cada algoritmo é uma etapa da receita (`scan.RECIPE`), e a etapa que só se sabe no meio do caminho (a pilha
+  achou o lugar das cartas?) fica pulada, sem `if` dentro das outras. A página mostra as etapas embaixo do passo, cada uma
+  com a barra (de 0 a 1 dentro dela) e o tempo. A barra do passo soma as etapas pelo tempo que cada uma levou nas últimas
+  pipelines do mesmo jogo e tipo; sem histórico, os pesos medidos na bancada (a leitura do vídeo, metade do reconhecimento).
+- **Recomeçar onde faz sentido:** dois pontos guardados, antes das cópias (logo depois de ler o vídeo: o que vem depois são
+  algoritmos sobre os quadros casados, e a leitura é a parte mais cara) e antes das cartas (depois da pilha: o título, o rodapé,
+  os buracos e os bolsos rodam em minutos). Não em toda etapa: cada ponto guarda os quadros casados com os recortes, o pedaço
+  maior do estado. "Rodar de novo daqui" oferece os pontos que valem; a pipeline que falha, ou cujo processo morre sem memória,
+  continua do último. Na bancada, `--de` faz o mesmo com a rodada anterior: o experimento numa etapa do fim leva minutos.
+- **Quando o guardado não vale:** outro vídeo, tipo, jogo, jeito de gravar ou sets (a impressão digital em `etapas/<etapa>.json`):
+  a fila recusa e pede a identificação inteira. O código do reconhecimento mudar não invalida: reprocessar "das cartas" depois
+  de publicar uma melhoria no rodapé é justamente o caso que se quer.
+- **Fica para depois:** a detecção dos sets e a narração têm fases, mas a barra delas já é contínua (vai de uma faixa à outra,
+  sem zerar); "as cópias pelo jeito de gravar" (página, mesa ou foto) continua uma etapa, sem barra própria.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

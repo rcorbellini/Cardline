@@ -7,7 +7,10 @@ a impressão, o idioma, os itens para conferir, o tempo e o pico de memória.
 Cada caso roda num processo próprio (o tempo e a memória são dele, e o reconhecimento parte sempre do mesmo estado), com os
 sets que a produção detectou (`sets.json`) e as opções da pipeline, como o replay. A saída fica em data/bench/<data-hora>/:
 o scan.json de cada caso e o resultado.md com a tabela. `--contra` compara com uma rodada anterior. `--nota DIR` só refaz a
-nota de uma rodada (sem rodar o scan de novo). Só vídeos do dono: os de contas grátis ficam fora de testes e textos.
+nota de uma rodada (sem rodar o scan de novo). `--de ETAPA --origem DIR` recomeça cada caso no ponto guardado de uma rodada
+anterior (`scan.RECIPE`, as etapas com `resume`: `events`, logo depois de ler o vídeo, ou `assemble`, depois da pilha): o
+experimento no título, no rodapé ou nos buracos roda em minutos. Ele mede só o que vem depois do ponto: a validação de uma
+mudança continua sendo a rodada inteira. Só vídeos do dono: os de contas grátis ficam fora de testes e textos.
 """
 
 from __future__ import annotations
@@ -45,8 +48,9 @@ def printing(code: str, number: str) -> str:
     return f"{c.upper()} {number}"
 
 
-def run_case(rid: int, out: Path) -> None:
-    """Roda o scan de um caso (no processo de agora) e grava o scan.json e o tempo em `out`."""
+def run_case(rid: int, out: Path, begin: str | None = None, origin: Path | None = None) -> None:
+    """Roda o scan de um caso (no processo de agora) e grava o scan.json e o tempo em `out`. Com `begin`, recomeça no estado que
+    a rodada `origin` guardou antes daquela etapa."""
     import sqlite3
 
     from cardline import scan
@@ -79,8 +83,14 @@ def run_case(rid: int, out: Path) -> None:
             last[0] = time.time()
             print(f"  [#{rid} {time.time() - t0:5.0f}s] {message}", flush=True)
 
+    if begin:  # o estado guardado da rodada de origem vem para a pasta deste caso
+        import shutil
+
+        from cardline import resume
+
+        shutil.copytree(resume.state_dir(origin / str(rid)), resume.state_dir(out), dirs_exist_ok=True)
     scan.scan_video(settings, video, out, hint, progress, run["kind"], run["game"], extra_sets=options.get("more_sets"),
-                    skip_sets=options.get("skip_sets"), detected=detected, mode=options.get("video_mode"))
+                    skip_sets=options.get("skip_sets"), detected=detected, mode=options.get("video_mode"), resume=begin)
     total = round(time.time() - t0, 1)
     spans: dict[str, float] = {}
     for k, (stage, start) in enumerate(stages):  # a mesma etapa pode voltar (a reconferência e os buracos se alternam)
@@ -167,12 +177,16 @@ def table(rows: list[dict], before: dict[int, dict] | None = None) -> str:
 
 def main() -> None:
     args = sys.argv[1:]
+    start = args[args.index("--de") + 1] if "--de" in args else None
+    origin = Path(args[args.index("--origem") + 1]).resolve() if "--origem" in args else None
+    if start and origin is None:
+        raise SystemExit("--de pede a rodada de onde vem o estado guardado: --origem data/bench/<data-hora>")
     if "--um" in args:  # o processo de um caso
-        run_case(int(args[args.index("--um") + 1]), Path(args[args.index("--saida") + 1]))
+        run_case(int(args[args.index("--um") + 1]), Path(args[args.index("--saida") + 1]), start, origin)
         return
     against = Path(args[args.index("--contra") + 1]) if "--contra" in args else None
     only_score = Path(args[args.index("--nota") + 1]) if "--nota" in args else None
-    ids = [int(a) for a in args if a.isdigit()]
+    ids = [int(a) for k, a in enumerate(args) if a.isdigit() and (k == 0 or args[k - 1] not in ("--de", "--origem"))]
     cases = sorted((json.loads(p.read_text()) for p in GABARITOS.glob("*.json")), key=lambda g: g["run"])
     cases = [g for g in cases if not ids or g["run"] in ids]
     out = only_score or ROOT / "data" / "bench" / datetime.now().strftime("%Y%m%d-%H%M")
@@ -189,7 +203,8 @@ def main() -> None:
         case_dir = out / str(rid)
         if not only_score:
             print(f"#{rid}: {gt['game']} {gt['kind']} {gt.get('mode') or ''}", flush=True)
-            proc = subprocess.Popen([sys.executable, __file__, "--um", str(rid), "--saida", str(case_dir)], env=os.environ.copy())
+            extra = ["--de", start, "--origem", str(origin)] if start else []
+            proc = subprocess.Popen([sys.executable, __file__, "--um", str(rid), "--saida", str(case_dir), *extra], env=os.environ.copy())
             _, status, usage = os.wait4(proc.pid, 0)
             if status != 0:
                 print(f"#{rid}: o scan falhou (saída {status})", flush=True)

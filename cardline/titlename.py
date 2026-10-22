@@ -60,7 +60,7 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
     renamed = 0
     merged: list[dict] = []
     for k, c in enumerate(order):
-        progress(None, f"Conferindo o nome pelo título ({k + 1}/{len(order)})")
+        progress(k / len(order), f"Conferindo o nome pelo título ({k + 1}/{len(order)})")
         crop = cv2.imread(str(run_dir / c["crop"])) if c.get("crop") else None
         if crop is None:
             continue
@@ -145,7 +145,7 @@ def split(con, cards: list[dict], info, run_dir: Path, progress, sets: list[str]
     side = min(info.width, info.height)
     added: list[dict] = []
     for n, c in enumerate(todo):
-        progress(None, f"Lendo o título ao longo das cartas fracas ({n + 1}/{len(todo)})")
+        progress(n / len(todo), f"Lendo o título ao longo das cartas fracas ({n + 1}/{len(todo)})")
         span = c["t_end"] - c["t"]
         count = int(min(TRACE_MAX, max(3, round(span * TRACE_RATE))))
         reads: list[tuple[float, str]] = []

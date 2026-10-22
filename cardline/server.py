@@ -121,11 +121,14 @@ class Runner:
                 _, wait_status, usage = os.wait4(proc.pid, 0)  # além do código, o pico de memória do processo
                 code = proc.returncode = os.waitstatus_to_exitcode(wait_status)
             dev_note = exit_note(code, usage.ru_maxrss, _ram_total_kb())
-            status = con.execute("SELECT status FROM runs WHERE id = ?", (row["id"],)).fetchone()
+            status = con.execute("SELECT status, step FROM runs WHERE id = ?", (row["id"],)).fetchone()
             if status and status["status"] in ("queued", "running"):  # o processo morreu sem registrar o fim
+                resume = pipeline.resume_after_crash(self.settings, con, row["id"], status["step"])
                 with con:
-                    con.execute("UPDATE runs SET status = 'failed', pid = NULL, finished_at = ?, error = ? WHERE id = ?",
-                                (db.now(), f"O processo da pipeline terminou com código {code}.", row["id"]))
+                    con.execute("UPDATE runs SET status = 'failed', pid = NULL, finished_at = ?, error = ?, resume_from = ? WHERE id = ?",
+                                (db.now(), f"O processo da pipeline terminou com código {code}.", resume, row["id"]))
+                    con.execute("UPDATE run_steps SET status = 'failed', message = 'interrompido' WHERE run_id = ? AND status = 'running'",
+                                (row["id"],))
             try:  # o aviso para o dono: terminou ou falhou (o resto, como "aguardando", não avisa)
                 scan = self.settings.root / row["dir"] / "scan.json"
                 try:
@@ -931,7 +934,9 @@ def create_app(settings: Settings) -> FastAPI:
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
             "unsure": to_review(scan) if scan else 0,
             "steps": [{"name": n, "label": pipeline.label(run["kind"], n), **{k: steps.get(n, {}).get(k) for k in
-                       ("status", "message", "started_at", "finished_at")}} for n in pipeline.steps_for(run["kind"])],
+                       ("status", "message", "started_at", "finished_at")},
+                       "parts": json.loads(steps[n]["parts"]) if steps.get(n, {}).get("parts") else None}  # as etapas de dentro do passo
+                      for n in pipeline.steps_for(run["kind"])],
         }
         if run["kind"] == "lacrados":
             market = {r["product_id"]: r["usd"] for r in c.execute(  # o booster e os outros selados de um set: por produto
@@ -942,6 +947,9 @@ def create_app(settings: Settings) -> FastAPI:
                        value_open=sum(p.get("price_usd") or 0 for p in boosters) if any("price_usd" in p for p in boosters) else None,
                        value_now=sum(now_of(p) or 0 for p in boosters) if boosters else None)
         if detail:
+            # de onde a identificação pode recomeçar sem ler o vídeo de novo (o estado guardado vale): "Rodar de novo daqui"
+            out["resume_points"] = [{"value": f"scan:{key}", "label": label} for key, label in pipeline.scan_resume_points(settings, run)
+                                    ] if run["status"] not in ("queued", "running") else []
             gone = {r["scan_uid"]: r["reason"] for r in c.execute(  # as que saíram da coleção (removidas ou trocadas)
                 "SELECT scan_uid, reason FROM collection_out WHERE run_id = ?", (run["id"],))}
             marks = (lists_mod.run_marks(c, run["user_id"], run["game"], run["id"], cards)  # só o dono vê as suas listas

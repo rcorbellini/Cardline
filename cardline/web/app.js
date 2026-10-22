@@ -1497,6 +1497,38 @@ function runSkeleton() {
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
 }
 let editingPaid = false;
+// as etapas de dentro de um passo (o reconhecimento: os quadros, a pilha, o rodapé...), cada uma com a barra e o tempo dela; a
+// barra do passo soma as etapas e não zera. Abertas enquanto o passo roda; o triângulo recolhe e expande (vale enquanto a página
+// da pipeline está aberta). As etapas que não valeram para este vídeo (a pilha, num álbum) não aparecem
+const partsOpen = new Map();
+const capFirst = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+function partsHtml(r, s) {
+  const shown = (s.parts || []).filter(x => x.status !== 'skipped');
+  if (!shown.length) return '';
+  const key = `${r.id}:${s.name}`, open = partsOpen.get(key) ?? s.status === 'running';
+  const done = shown.filter(x => x.status === 'done').length;
+  const list = open ? `<ol class="parts">${shown.map(x => {
+    const msg = x.status === 'running' ? x.message : x.status === 'done' && !x.started_at ? x.message : '';
+    return `<li class="${x.status}"><span class="ico">${STEP_ICON[x.status] ?? ''}</span>
+      <div><div class="label">${esc(capFirst(x.label))}</div>${msg ? `<div class="msg">${esc(msg)}</div>` : ''}
+        ${x.status === 'running' ? `<div class="bar"><i style="width:${Math.round((x.progress ?? 0) * 100)}%"></i></div>` : ''}</div>
+      <span class="dur">${x.started_at ? dur(x.started_at, x.finished_at) : ''}</span></li>`;
+  }).join('')}</ol>` : '';
+  return `<div class="partsline"><button type="button" class="disclose" data-action="parts" data-step="${esc(s.name)}" aria-expanded="${open}"
+    aria-label="${open ? 'Recolher' : 'Expandir'} as etapas de ${esc(s.label)}">${CHEVRON}</button><span>${done} de ${shown.length} etapas</span></div>${list}`;
+}
+// "Rodar de novo daqui": os passos e, embaixo da identificação, os pontos guardados dela (recomeça sem ler o vídeo de novo)
+function fromOptions(r) {
+  return r.steps.map(s => `<option value="${s.name}">${esc(s.label)}</option>` + (s.name === 'scan' ? (r.resume_points || []).map(p =>
+    `<option value="${esc(p.value)}">↳ ${esc(capFirst(p.label))}, sem ler o vídeo</option>`).join('') : '')).join('');
+}
+function fromLabel(r, from) {  // "Identificar cartas" ou "Identificar cartas › As cópias pelo jeito de gravar"
+  const [base] = (from || '').split(':'), step = r.steps.find(s => s.name === base);
+  if (!step) return '';
+  const part = from.includes(':') && ((r.resume_points || []).find(p => p.value === from)?.label
+    || step.parts?.find(x => `${base}:${x.key}` === from)?.label);
+  return part ? `${step.label} › ${capFirst(part)}` : step.label;
+}
 function renderRun() {
   const r = S.run;
   if (!r || r.id !== S.runId) return;
@@ -1504,10 +1536,10 @@ function renderRun() {
   const cadastro = r.kind === 'cadastro';
   const held = r.status === 'held';  // passou do limite do dia (plano grátis): espera o "Rodar agora"
   const canRun = !active(r) && !RORUN() && !held;
-  const resumeLabel = steps.find(s => s.name === r.resume_from)?.label;
+  const resumeLabel = fromLabel(r, r.resume_from);
   patch($('#r-title'), `<div class="runtitle"><h2>Pipeline #${r.id}</h2>${kindChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
     ${canRun && r.resume_from && r.status !== 'done' ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : ''}
-    ${canRun ? `<span class="rerun"><select id="r-from" aria-label="Passo inicial">${steps.map(s => `<option value="${s.name}">${esc(s.label)}</option>`).join('')}</select>
+    ${canRun ? `<span class="rerun"><select id="r-from" aria-label="Passo inicial">${fromOptions(r)}</select>
       <button class="btn ghost" data-action="rerun">Rodar de novo daqui</button></span>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}
     ${held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
@@ -1559,11 +1591,11 @@ function renderRun() {
   patch($('#r-steps'), r.steps.map(s => {
     const running = s.status === 'running';
     const p = running ? Math.round((r.progress ?? 0) * 100) : 0;
-    const msg = running ? r.message : s.message;
+    const msg = running ? (s.parts ? '' : r.message) : s.message;  // com etapas, a mensagem de agora fica na etapa
     return `<li class="${s.status}"><span class="ico">${STEP_ICON[s.status] ?? ''}</span>
       <div><div class="label">${esc(s.label)}</div>${msg ? `<div class="msg">${esc(msg)}</div>` : ''}
         ${s.status === 'stale' ? '<div class="msg">desatualizado: reprocesse para aplicar as edições</div>' : ''}
-        ${running ? `<div class="bar"><i style="width:${p}%"></i></div>` : ''}</div>
+        ${running ? `<div class="bar"><i style="width:${p}%"></i></div>` : ''}${partsHtml(r, s)}</div>
       <span class="dur">${s.started_at && s.status !== 'skipped' ? dur(s.started_at, s.finished_at) : ''}</span></li>`;
   }).join(''));
 
@@ -2442,6 +2474,13 @@ $('#view-run').addEventListener('click', async ev => {
     return;
   }
   const id = S.runId;
+  if (action === 'parts') {  // recolher ou expandir as etapas de um passo
+    const key = `${id}:${target.dataset.step}`;
+    partsOpen.set(key, target.getAttribute('aria-expanded') !== 'true');
+    renderRun();
+    if (!ev.detail) $(`#r-steps [data-action="parts"][data-step="${CSS.escape(target.dataset.step)}"]`)?.focus();  // pelo teclado, o foco fica no triângulo
+    return;
+  }
   try {
     if (action === 'remove-card' || action === 'restore-card') {
       target.disabled = true;
@@ -2478,7 +2517,7 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'rerun') {
       const from = $('#r-from').value, lost = lostEdits(S.run, from);
       if ((lost || RO()) && !await ask(`Rodar a pipeline #${id} de novo?`, { ok: 'Rodar de novo', danger: !!lost,
-        text: `Roda de novo a partir de “${S.run.steps.find(x => x.name === from)?.label}”.${adminNote}${lost ? lostText(lost) : ''}` })) return;
+        text: `Roda de novo a partir de “${fromLabel(S.run, from)}”.${adminNote}${lost ? lostText(lost) : ''}` })) return;
       await api(`/api/runs/${id}/rerun`, json({ from_step: from }));
     }
     if (action === 'delete') {
@@ -2741,7 +2780,7 @@ function editCard(uid) {
 // com dúvida resolvida, e as removidas); de um passo depois do scan, as correções ficam.
 const lostEdits = (r, from) => {
   if (!from) return 0;  // continuar de onde as correções pedem: elas ficam
-  if (r.steps.findIndex(x => x.name === from) > r.steps.findIndex(x => x.name === 'scan')) return 0;
+  if (r.steps.findIndex(x => x.name === from.split(':')[0]) > r.steps.findIndex(x => x.name === 'scan')) return 0;  // "scan:events" refaz as cartas
   return (r.cards || []).filter(c => c.manual).length + (r.removed || []).length;
 };
 const lostText = n => ` Atenção: isso descarta ${n} ${n === 1 ? 'correção' : 'correções'} já feita${n === 1 ? '' : 's'} nas cartas (trocadas, inseridas à mão, resolvidas ou removidas).`;
