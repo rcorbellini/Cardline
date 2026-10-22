@@ -43,7 +43,8 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
 - **O replay do #89/#90** ainda conta o Tormod em português duas vezes (33 em vez de 31). Causa não investigada; a #91 não sofre disso.
 - **Impressão exata** (DMR contra M15, CMM contra AKH): a imagem da arte é a mesma, então o índice não distingue. Resolvido em
   21/10 com o OCR do rodapé (`footer.py`), mas só onde o rodapé se lê: na #91 (464 px) ele tem 5 a 6 px e nada muda. Comparar o
-  rodapé com a imagem oficial, sem OCR, piorou (a moldura pesa mais que o texto).
+  rodapé com a imagem oficial, sem OCR, piorou (a moldura pesa mais que o texto). Onde ele não se lê, a carta segue a
+  impressão que o rodapé confirmou nas outras cópias dela no vídeo (mesmo idioma, mesma arte).
 
 - **Duas cópias da mesma arte no mesmo quadro** (a ideia do rastreio da mesa ao pé da letra): a carta que sai está borrada e lê 4 a 6 pontos. O que separa as cópias é o salto de volta da posição, não um segundo contorno.
 - **O desvio mediano da posição, sem o salto:** cortava a carta saindo da pilha e a carta ajeitada (a Reprieve da #88).
@@ -69,7 +70,7 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.
-- Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") ainda não é usado.
+- Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") já corrige o da carta quando o set é lido.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.

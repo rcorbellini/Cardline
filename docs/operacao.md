@@ -107,7 +107,8 @@ uma versão mais nova do cardline").
   ~30 s numa pipeline de 85 s, na CPU.
 - **Rodapé por OCR (Magic):** precisa do extra `ocr` (`uv sync --extra narracao --extra foil --extra ocr`); sem ele, o scan
   segue sem ler o rodapé e nada muda. Lê o set, o número e a estrela da foil de cada carta: ~2 s por carta na CPU (3 leituras,
-  2 threads), uns 3 min num deck de 100. Desliga com `footer_ocr = false`.
+  2 núcleos; a carta sem nada legível lê até 3 outros quadros), uns 3 min num deck de 100. A carta ilegível segue a impressão
+  que o rodapé confirmou nas outras cópias dela. Desliga com `footer_ocr = false`.
 - **Conferência com IA:** precisa do Ollama rodando com o modelo do `verify_model`.
 
 ## Reconhecimento mais rápido (chaves e HNSW)

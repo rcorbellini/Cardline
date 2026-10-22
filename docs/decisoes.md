@@ -596,14 +596,56 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   trocada); #92 (478 px, as 42 já certas), nenhuma trocada; #91 (464 px, câmera passeando), nada muda: o rodapé tem 5 a 6
   px no vídeo e não se lê. A estrela, na #88: 16 lidas, todas certas; 17 foils ficaram sem a estrela lida (o CLIP, na mesma
   pipeline, sugeriu 13, duas erradas, e deixou 22 de fora).
-- **Custo:** ~2 s por carta na CPU (2 threads; 4 não acelerou), uns 3 min num deck de 100. São três leituras: sem a da faixa
-  inteira (1 s das 2) os consertos continuavam 10 de 10, mas a estrela caía de 16 para 14; sem as linhas lidas direto, 9 de 10.
+- **Custo:** ~2 s por carta na CPU, uns 3 min num deck de 100. São três leituras: sem a da faixa inteira (1 s das 2) os
+  consertos continuavam 10 de 10, mas a estrela caía de 16 para 14; sem as linhas lidas direto, 9 de 10. (Essa medida foi com
+  todos os núcleos, sem querer: ver "as cópias", abaixo.)
 - **O que não deu certo:** comparar o rodapé com o da imagem oficial (sem OCR, como o título no `titlelang`) piorou a #91 de
   25 para 22: no texto de 5 px, o que pesa na correlação é a moldura, igual em todas as impressões. O classificador de
   orientação do OCR virava "099" em "660", e a detecção perdia a linha "VOC • EN" das cartas de 2021 e 2022: as duas linhas
   da coleção passaram a ser lidas direto, sem a detecção.
 - **Não resolvido:** vídeo de pouca resolução; Lorcana e Pokémon (o rodapé tem outro formato); o idioma do rodapé ("M15 • PT")
-  ainda não é usado.
+  ainda não é usado (passou a ser: ver abaixo).
+
+## Rodapé: as cópias, os outros quadros e o idioma impresso (21/10/2026)
+
+- **O problema:** no vídeo com a câmera passeando sobre as cartas, o rodapé sai borrado em parte delas, e o OCR não lê nada,
+  nem procurando a linha em outras alturas do recorte (lida linha a linha, devolve uma ou duas letras): o texto tem uns 7 px
+  e o borrão do movimento. Sem leitura, fica a impressão que o reconhecimento escolhe entre as de mesma arte, quase sempre
+  a mesma e muitas vezes a errada (na #91: Cryptic Serpent AKH no lugar da CMM, Tolarian Terror DMU no lugar da FDN).
+- **Os outros quadros:** quando o melhor recorte não diz nada, o rodapé de até três outros quadros da carta é lido (no
+  melhor, ele pode estar borrado ou fora do quadro).
+- **As cópias (`footer.follow_copies`):** sem nada legível em nenhum quadro, a carta segue a impressão que o rodapé confirmou,
+  pelo set lido, nas outras cópias dela no mesmo vídeo: num deck, as cópias de uma carta são quase sempre da mesma impressão.
+  Só contam as cópias no idioma dela (a Tormod's Crypt em inglês da #91 é da DMR; a em português, da M15), só quando são
+  todas de uma impressão, e só com a arte igual à da escolhida: até 48 bits no hash da arte do índice. A moldura de outra
+  época desloca a região da arte (a Thought Scour da DKA e a da IMA: 35 bits); arte diferente da mesma carta fica perto de
+  128 (medido em 175 mil pares do catálogo). A versão de outra arte (a borderless) foi reconhecida pela arte e fica. A
+  carta guarda `footer: {"from", "copies"}`.
+- **O idioma impresso:** quando o set é lido ("CMM • EN"), o idioma ao lado corrige o da carta. O do título compara as
+  imagens da impressão escolhida e, com a impressão errada, uma carta em inglês saía em português (e não seguia as cópias).
+- **O desempate pela imagem no idioma da carta:** as imagens em português do catálogo são mais borradas (uns 50 KB contra
+  80 a 150 KB) e parecem mais com o vídeo borrado de qualquer impressão: com elas, uma carta em inglês empatava as duas
+  impressões que o número lido apontava. A comparação passou a ser com a imagem no idioma da carta.
+- **The List e o desempate:** a reimpressão da The List (o mesmo rodapé da original) não conta como segunda impressão do
+  set ("IMA • EN" sem o número aponta a única da IMA). E, quando o número lido aponta mais de uma impressão, a escolhida
+  também concorre no desempate: o número pode ter sido lido errado ("0107" no lugar de "0197" levava a Mountain da HOB
+  para a ACR).
+- **O par número/tamanho:** "235/261" conta como o set lido quando 261 é o tamanho impresso do set (`sets.printed_size`, do
+  Scryfall; migração 39, o próximo sync de Magic preenche). Ajuda menos do que parecia: o Scryfall não informa o tamanho de
+  DMR, CMM, FDN, THB, LTR e outros (163 sets têm).
+- **O OCR usava todos os núcleos:** no RapidOCR 1.4.4, o limite de cada modelo (`det_intra_op_num_threads`) é sobrescrito
+  pelo global, que é -1. Com o limite no global: 2 núcleos em vez de 13 em média, o mesmo texto, e até mais rápido com a
+  máquina ocupada. Vale também para o título lido nos buracos da pilha (o mesmo motor).
+- **Medido (gabarito a olho, só a regra nova sobre o que o OCR leu):** #88 (refeita com os buracos, 81 cartas com
+  gabarito), as 81 certas continuam certas, nenhuma troca; #91 e #92, nada muda (na #91 o rodapé não se lê em quase nenhuma,
+  e as cópias também não). Os testes cobrem cada trava das cópias (outra arte, outro idioma, cópias que discordam), o idioma
+  impresso, o desempate por idioma e o par número/tamanho, cada um quebrando a ligação de propósito.
+- **O que não deu certo:** comparar o recorte inteiro com a imagem oficial de cada impressão (SIFT, sem OCR) para decidir
+  sozinho. Nos gabaritos da #88, #91 e #92, com folga de 1,3 vez sobre a segunda, acertava casos que o rodapé não lê (as Seize
+  the Day, as Tormod's Crypt da DMR), mas a Thought Scour da DKA saía IMA com folga de 1,42, e o Bofur HOB 251 saía 215 por
+  1,27, logo abaixo da folga: fica de fora.
+- **Não resolvido:** a cópia ilegível de uma carta sem cópia confirmada (ou marcada no idioma errado pelo título) continua
+  com a escolha do reconhecimento.
 
 ## Em aberto (do dono)
 

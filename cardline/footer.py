@@ -210,8 +210,8 @@ def tiebreak_by_image(settings, con, crop: np.ndarray, ids: list[str], lang: str
     bordas, que pesam menos que a luz), na imagem oficial do idioma da carta (`lang`; a de inglês quando não há a dele);
     None sem folga. Sozinha, essa comparação erra (molduras parecidas de outras impressões); entre as que o texto lido já
     deixou, ela separa (o 235 da Tormod's Crypt: DMR ou MB2). A imagem em português do catálogo é mais borrada que a em
-    inglês e, por isso, parece mais com o vídeo borrado de qualquer impressão: comparar uma carta em inglês com ela empatava a
-    DMR com a M15."""
+    inglês e, por isso, parece mais com o vídeo borrado de qualquer impressão: com ela, a carta em inglês empatava as duas
+    impressões que o número lido apontava."""
     from PIL import Image
 
     from .index import image_path
