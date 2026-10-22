@@ -297,3 +297,68 @@ def test_the_other_frames_of_a_card_are_read_when_the_best_one_says_nothing(tmp_
     assert footer.apply(con, cards, tmp_path, lambda *a: None) == (0, 0)  # sem os outros quadros, nada
     assert footer.apply(con, cards, tmp_path, lambda *a: None, extra={"01": [other]}) == (1, 0)
     assert cards[0]["card_id"] == "bbb-7"
+
+
+@pytest.fixture
+def printings(tmp_path):
+    """Três impressões da mesma carta: duas com a mesma arte e símbolos diferentes (aaa, bbb) e uma com outra arte (ccc)."""
+    settings = Settings(root=tmp_path, footer_ocr=True)
+
+    def picture(seed, symbol=None):
+        rng = np.random.default_rng(seed)
+        img = np.full((680, 488, 3), 128, np.uint8)
+        for _ in range(140):
+            x, y = int(rng.integers(0, 440)), int(rng.integers(0, 330))  # a arte: a metade de cima
+            cv2.rectangle(img, (x, y), (x + int(rng.integers(8, 50)), y + int(rng.integers(8, 50))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+        cv2.rectangle(img, (20, 370), (468, 420), (235, 235, 235), -1)  # a linha de tipo
+        if symbol == "circle":
+            cv2.circle(img, (430, 395), 16, (20, 20, 20), -1)
+        elif symbol == "triangle":
+            cv2.fillPoly(img, [np.int32([[414, 410], [446, 410], [430, 380]])], (20, 20, 20))
+        return img
+
+    images = {"aaa-1": picture(1, "circle"), "bbb-7": picture(1, "triangle"), "ccc-3": picture(9, "circle")}
+    for cid, img in images.items():
+        code = "mtg-" + cid[:3]
+        path = image_path(settings, code, cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(img).save(path, "PNG")
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [{"id": cid, "game": "magic", "set_code": "mtg-" + cid[:3], "number": cid.split("-")[1], "name": "Twin", "rarity": "rare"}
+                              for cid in images], "2026-10-21T00:00:00")
+    noisy = lambda img: cv2.cvtColor(np.clip(img.astype(np.int16) + np.random.default_rng(4).integers(-10, 11, img.shape), 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)  # noqa: E731
+    return settings, con, images, noisy
+
+
+def test_without_a_readable_footer_the_picture_and_then_the_set_symbol_pick_the_printing(printings):
+    settings, con, images, noisy = printings
+    rows = [("aaa-1", "mtg-aaa", "1"), ("bbb-7", "mtg-bbb", "7"), ("ccc-3", "mtg-ccc", "3")]
+    # a outra arte: o recorte inteiro decide
+    assert footer.by_picture(settings, con, noisy(images["ccc-3"]), rows, None) == ("ccc-3", "recorte")
+    # a mesma arte em dois sets: o recorte empata, e o símbolo decide
+    assert footer.by_picture(settings, con, noisy(images["bbb-7"]), rows[:2], None) == ("bbb-7", "símbolo")
+    assert footer.by_picture(settings, con, noisy(images["aaa-1"]), rows[:2], None) == ("aaa-1", "símbolo")
+    # nos sets antigos o símbolo não é impresso: sem ele, não decide (as mesmas imagens, nos sets de antes do símbolo)
+    old = [("aaa-1", "mtg-4ed", "1"), ("bbb-7", "mtg-5ed", "7")]
+    for cid, code, _ in old:
+        path = image_path(settings, code, cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(images[cid]).save(path, "PNG")
+    assert footer.by_picture(settings, con, noisy(images["bbb-7"]), old, None) is None
+
+
+def test_a_card_without_footer_or_copies_takes_the_printing_from_the_picture(printings, tmp_path, monkeypatch):
+    """A ligação: a carta sem nada legível no rodapé e sem cópia confirmada passa pela imagem e guarda de onde veio."""
+    settings, con, images, noisy = printings
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), noisy(images["bbb-7"]))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "")
+    cards = [{"uid": "01", "crop": "crops/01.jpg", "name": "Twin", "card_id": "aaa-1", "set": "mtg-aaa", "number": "1",
+              "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
+    assert footer.apply(con, cards, tmp_path, progress, settings=settings) == (1, 0)
+    assert cards[0]["card_id"] == "bbb-7" and cards[0]["footer"] == {"from": "aaa-1", "picture": "símbolo"}
+    cards[0].update(card_id="aaa-1", set="mtg-aaa", number="1")
+    del cards[0]["footer"]
+    assert footer.apply(con, cards, tmp_path, progress) == (0, 0)  # sem as configurações (sem as imagens), fica

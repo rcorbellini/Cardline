@@ -272,6 +272,81 @@ def follow_copies(con, settings, blind: list[dict], confirmed: dict[str, list[di
     return swapped
 
 
+PICTURE_MARGIN = 1.3  # o recorte inteiro casa com a imagem dessa impressão pelo menos tantas vezes mais que com a segunda
+SYMBOL_MIN = 0.7  # a nota mínima do símbolo da coleção (correlação)...
+SYMBOL_MARGIN = 0.15  # ...e a folga sobre a segunda impressão
+NO_SYMBOL = {"lea", "leb", "2ed", "3ed", "4ed", "5ed", "ced", "cei", "fbb", "4bb", "sum", "chr"}  # sets sem o símbolo impresso
+SYMBOL_WIN = (0.52, 0.65, 0.74, 0.98)  # onde procurar o símbolo no recorte (o fim da linha de tipo, com folga)
+SYMBOL_REF = (0.545, 0.62, 0.82, 0.95)  # o símbolo na imagem oficial
+
+
+def _region(img: np.ndarray, r: tuple[float, float, float, float]) -> np.ndarray:
+    h, w = img.shape[:2]
+    return img[int(h * r[0]):int(h * r[1]), int(w * r[2]):int(w * r[3])]
+
+
+def _inliers(a, b) -> int:
+    (ka, da), (kb, db_) = a, b
+    if da is None or db_ is None or len(ka) < 8 or len(kb) < 8:
+        return 0
+    pairs = cv2.BFMatcher().knnMatch(da, db_, k=2)
+    good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < 0.75 * p[1].distance]
+    if len(good) < 8:
+        return len(good)
+    src = np.float32([ka[g.queryIdx].pt for g in good])
+    dst = np.float32([kb[g.trainIdx].pt for g in good])
+    _, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+    return int(mask.sum()) if mask is not None else 0
+
+
+def by_picture(settings, con, crop: np.ndarray, printings: list[tuple[str, str, str]], lang: str | None,
+               cache: dict | None = None) -> tuple[str, str] | None:
+    """A impressão de uma carta sem rodapé legível pela imagem: o recorte inteiro contra a imagem oficial de cada impressão
+    (SIFT, folga de `PICTURE_MARGIN` sobre a segunda) e, sem folga, o símbolo da coleção (`SYMBOL_MIN`, `SYMBOL_MARGIN`; não
+    nos sets antigos sem o símbolo impresso, `NO_SYMBOL`: esses pedem outro caminho, o ano do copyright e a borda). Medido nos
+    gabaritos (183 cartas com mais de uma impressão, 4 vídeos): 144 decididas, nenhuma errada; com folgas menores, o Bofur HOB
+    251 virava 215 (outra versão do mesmo set). Devolve (card_id, "recorte" ou "símbolo") ou None. A reimpressão da The List
+    (a mesma imagem da original) conta como a original."""
+    from PIL import Image
+
+    from .index import image_path
+
+    cache = {} if cache is None else cache
+    sift = cache.setdefault("sift", cv2.SIFT_create(4000))
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    mine = sift.detectAndCompute(gray, None)
+    scores: dict[tuple[str, int], dict] = {}
+    for cid, code, number in sorted(printings, key=lambda p: p[1].endswith("plst")):  # a original antes da The List
+        paths = [image_path(settings, code, cid, x) for x in dict.fromkeys((lang or "en", "en"))]
+        path = next((p for p in paths if p.exists()), None)
+        if path is None:
+            continue
+        key = (str(path), crop.shape)
+        if key not in cache:
+            ref = cv2.cvtColor(np.asarray(Image.open(path).convert("RGB")), cv2.COLOR_RGB2BGR)
+            ref = cv2.resize(ref, (crop.shape[1], crop.shape[0]), interpolation=cv2.INTER_AREA)
+            cache[key] = (ref, sift.detectAndCompute(cv2.cvtColor(ref, cv2.COLOR_BGR2GRAY), None))
+        ref, feats = cache[key]
+        ident = _identity(code, number)
+        if ident in scores:
+            continue
+        symbol = None
+        if code.split("-", 1)[-1] not in NO_SYMBOL:
+            a, t = _region(gray, SYMBOL_WIN), cv2.cvtColor(_region(ref, SYMBOL_REF), cv2.COLOR_BGR2GRAY)
+            symbol = float(cv2.matchTemplate(a.astype(np.float32), t.astype(np.float32), cv2.TM_CCOEFF_NORMED).max())
+        scores[ident] = {"cid": cid, "picture": _inliers(mine, feats), "symbol": symbol}
+    if len(scores) < 2:
+        return None
+    ranked = sorted(scores.values(), key=lambda s: -s["picture"])
+    if ranked[0]["picture"] >= 20 and ranked[0]["picture"] >= PICTURE_MARGIN * max(1, ranked[1]["picture"]):
+        return ranked[0]["cid"], "recorte"
+    marked = sorted((s for s in scores.values() if s["symbol"] is not None), key=lambda s: -s["symbol"])
+    if (len(marked) == len(scores) and marked[0]["symbol"] >= SYMBOL_MIN
+            and marked[0]["symbol"] - marked[1]["symbol"] >= SYMBOL_MARGIN):
+        return marked[0]["cid"], "símbolo"
+    return None
+
+
 def _printed_sizes(con) -> dict[str, int]:
     """O tamanho impresso de cada set de Magic ("DMR" → 261), o do par "235/261" do rodapé."""
     return {code.split("-", 1)[-1].upper(): size for code, size in
@@ -327,4 +402,17 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
             foils += 1
     if settings is not None:
         swapped += follow_copies(con, settings, blind, confirmed)
+        # sem rodapé e sem cópia confirmada: a imagem (o recorte inteiro e o símbolo da coleção)
+        cache: dict = {}
+        for c in blind:
+            if c.get("footer"):  # seguiu as cópias
+                continue
+            crop = cv2.imread(str(run_dir / c["crop"]))
+            printings = [tuple(r) for r in con.execute("SELECT id, set_code, number FROM cards WHERE game = 'magic' AND name = ?",
+                                                       (c["name"],))]
+            found = by_picture(settings, con, crop, printings, c.get("lang"), cache) if crop is not None and len(printings) > 1 else None
+            row = db.card(con, found[0]) if found and found[0] != c["card_id"] else None
+            if row is not None:
+                _swap(c, row, {"from": c["card_id"], "picture": found[1]})
+                swapped += 1
     return swapped, foils
