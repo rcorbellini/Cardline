@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from cardline import db, footer, ocr, scan, titlename
+from cardline import db, footer, games, ocr, scan, titlename
 from cardline.config import Settings
 
 progress = lambda frac, msg: None  # noqa: E731
@@ -34,9 +34,16 @@ def card(uid: str, t: float, cid: str, name: str, root) -> dict:
 
 
 def reading(titles: dict[float, str]):
-    """O OCR que lê, no recorte de cada carta, o título dado pelo tempo dela (pela ordem em que os recortes são lidos)."""
+    """O OCR que lê, no recorte de cada carta, o título dado pelo tempo dela (pela ordem em que os recortes são lidos). A segunda
+    leitura, um pouco abaixo (`titlename.read_title`), é do mesmo recorte: o mesmo título."""
     order = iter(titles[t] for t in sorted(titles))
-    return lambda crop, band: next(order)
+    last = [""]
+
+    def read(crop, band):
+        if band == games.get("magic").title_band:
+            last[0] = next(order)
+        return last[0]
+    return read
 
 
 def test_the_card_the_picture_swapped_takes_the_name_of_its_title(catalog, monkeypatch):
@@ -111,6 +118,29 @@ def test_the_hole_whose_title_is_the_card_before_is_that_same_card(catalog, monk
     monkeypatch.setattr(ocr, "read_band", reading({1.0: "Chromatic Lantern", 1.6: "Chromatic Lantern"}))
     assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 1)
     assert cards == [song] and (song["t"], song["t_end"]) == (1.0, 2.2)
+
+
+def test_a_title_just_below_the_band_is_read_again_lower(catalog, monkeypatch):
+    """Na #92, o recorte do buraco veio endireitado pelo contorno da carta errada (outra Saga), e o título "Song of Eärendil" ficou
+    logo abaixo da faixa: a leitura vazia tenta de novo um pouco abaixo, e o buraco volta a ser a carta de antes. A leitura que
+    já acha o título não lê duas vezes."""
+    con, root = catalog
+    song = card("01", 1.0, "lan-9", "Chromatic Lantern", root) | {"t_end": 1.6}
+    hole = card("02", 1.6, "sol-1", "Sol Ring", root) | {"t_end": 2.2, "found_by": "reconferência"}
+    asked = []
+
+    def read_band(crop, band):
+        asked.append(band)
+        if len(asked) == 1:
+            return "Chromatic Lantern"  # a carta de antes: lida de primeira
+        return "" if len(asked) == 2 else "Chromatic Lantern"  # o buraco: vazio na faixa, o título logo abaixo
+
+    monkeypatch.setattr(ocr, "read_band", read_band)
+    cards = [song, hole]
+    assert titlename.check(con, cards, root, progress, [], lambda code: True) == (0, 1)
+    assert cards == [song] and (song["t"], song["t_end"]) == (1.0, 2.2)
+    band = games.get("magic").title_band
+    assert asked == [band, band, (band[0] + titlename.RETRY_SHIFT, band[1] + titlename.RETRY_SHIFT, band[2], band[3])]
 
 
 def test_without_the_ocr_nothing_changes(catalog, monkeypatch):

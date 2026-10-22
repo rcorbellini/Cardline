@@ -30,6 +30,7 @@ OWN_MIN = 0.6  # o título lido parece pelo menos isso com um nome da carta: con
 OTHER_MIN = 0.85  # para trocar, ele tem de parecer pelo menos isso com outro nome do catálogo...
 OTHER_MARGIN = 0.1  # ...com essa folga sobre o segundo nome mais parecido
 MIN_LETTERS = 6  # a leitura curta (um pedaço do título, a carta cortada na borda) não troca nada
+RETRY_SHIFT = 0.03  # sem leitura, a faixa do título desce isso e lê de novo: o contorno do recorte pode vir deslocado
 
 
 def catalog_names(con) -> dict[str, str]:
@@ -46,6 +47,18 @@ def names_pt(con, name: str) -> list[str]:
     """Os nomes em português das impressões da carta (as traduções podem mudar de uma impressão para outra)."""
     return [r[0] for r in con.execute("SELECT DISTINCT name_pt FROM cards WHERE game = 'magic' AND name = ? AND name_pt IS NOT NULL",
                                       (name,))]
+
+
+def read_title(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:
+    """O título da carta endireitada (RGB). Sem leitura, a faixa desce `RETRY_SHIFT` e lê de novo: o recorte do buraco da pilha é
+    endireitado pelo contorno da carta que a reconferência decidiu, e a errada desloca o título (na #92, o buraco que a
+    reconferência leu como The Brothers' War, outra Saga, tinha o título "Song of Eärendil" logo abaixo da faixa). A leitura que
+    já acha o título não muda."""
+    text = ocr.read_band(crop, band)
+    if len(ocr.norm_name(text)) >= MIN_LETTERS:
+        return text
+    y0, y1, x0, x1 = band
+    return ocr.read_band(crop, (y0 + RETRY_SHIFT, y1 + RETRY_SHIFT, x0, x1)) or text
 
 
 def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], indexed: Callable[[str], bool]) -> tuple[int, int]:
@@ -65,7 +78,7 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
         if crop is None:
             continue
         try:
-            text = ocr.read_band(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), band)
+            text = read_title(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB), band)
         except ocr.Unavailable:
             break
         if len(ocr.norm_name(text)) < MIN_LETTERS:
