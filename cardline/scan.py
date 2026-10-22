@@ -43,6 +43,7 @@ GRID_CARDS = 9  # cadastro: até quantas cartas por frame (uma página de fichá
 VIDEO_MODES = ("pilha", "mesa", "fichario")  # como o cadastro em vídeo foi gravado (sem escolha: o scan decide)
 GRID_MIN_RUN = 5  # cadastro: frames para a carta valer (a página parada); de passagem, ao virar a página, não conta
 GRID_GAP_S = 3.0  # cadastro: a carta que some por mais que isso e volta é outra cópia (a página virou)
+GLIMPSE_WEAK_RUN = 2  # álbum: frames para a carta que não firmou ir para conferir, quando ela não aparece de outro jeito
 RECHECK_BELOW = 60  # a carta que firmou com menos pontos que isso é conferida de novo com o índice completo do set
 RECHECK_RATIO = 1.5  # a outra carta só toma o lugar com pelo menos isso vezes os pontos da escolhida...
 RECHECK_MARGIN = 6  # ...e pelo menos esta diferença de pontos
@@ -558,10 +559,15 @@ def _segment(records: list[dict], fps: float, key=lambda card: card) -> list[dic
     return events
 
 
-def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: list | None = None) -> list[dict]:
+def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: list | None = None,
+                  glimpses: bool = False, art=lambda card: card) -> list[dict]:
     """Cadastro com várias cartas por frame: cada carta vira uma cópia enquanto continua à vista; se ela some por mais
     de `GRID_GAP_S` e volta, é outra cópia (a página seguinte tem a mesma carta). Os eventos saem no formato do
-    `_segment` (cada frame com a carta como `matches[0]`), na ordem em que as cartas aparecem."""
+    `_segment` (cada frame com a carta como `matches[0]`), na ordem em que as cartas aparecem.
+
+    `glimpses` (o álbum): a carta vista só de relance (a página virando, a mão na frente) vale se firmou e se ela, nem outra
+    impressão com a mesma arte (`art`), não aparece de outro jeito no vídeo: preenche uma falta e nunca vira uma segunda cópia
+    da carta que a página parada mostra. A que não firmou vai para conferir com menos frames (`GLIMPSE_WEAK_RUN`)."""
     hits: dict[int, list[dict]] = {}
     for rec in records:
         for m in rec.get("grid", []):
@@ -576,10 +582,20 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: 
                 run = []
             run.append(f)
         events.append({"card": card, "frames": run})
-    firm = lambda ev: max(f["matches"][0]["inliers"] for f in ev["frames"]) >= MIN_INLIERS  # noqa: E731
+    peak = lambda ev: max(f["matches"][0]["inliers"] for f in ev["frames"])  # noqa: E731
+    firm = lambda ev: peak(ev) >= MIN_INLIERS  # noqa: E731
     if weak is not None:  # parada à vista, mas sem firmar (reflexo do holo, carta torta): para conferir
-        weak += [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN and not firm(ev)]
-    events = [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN and firm(ev)]
+        weak += [ev for ev in events if len(ev["frames"]) >= (GLIMPSE_WEAK_RUN if glimpses else GRID_MIN_RUN) and not firm(ev)]
+    kept = [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN and firm(ev)]
+    if glimpses:
+        seen = {art(ev["card"]) for ev in kept}
+        best: dict = {}  # um relance por arte: dois relances da mesma carta não se separam de uma cópia só
+        for ev in events:
+            if len(ev["frames"]) < GRID_MIN_RUN and firm(ev) and art(ev["card"]) not in seen:
+                if art(ev["card"]) not in best or peak(ev) > peak(best[art(ev["card"])]):
+                    best[art(ev["card"])] = ev
+        kept += best.values()
+    events = kept
     for ev in events:
         ev["start"] = ev["frames"][0]["i"]
     return sorted(events, key=lambda ev: (ev["start"], ev["frames"][0]["matches"][0]["quad"][0][1],
@@ -1016,7 +1032,8 @@ def _events(s: Scan) -> None:
     elif s.still is not None:
         s.events = _photo_events(s.records[0], s.key)
     elif s.grid:
-        s.events = _segment_grid(s.records, s.fps, s.key, s.weak_events)
+        s.events = _segment_grid(s.records, s.fps, s.key, s.weak_events, glimpses=s.mode == "fichario",
+                                 art=lambda card: int(s.ref.groups[card]))
     else:
         s.events = _segment(s.records, s.fps, s.key)
 

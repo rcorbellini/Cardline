@@ -79,3 +79,41 @@ def test_the_same_card_on_a_later_page_is_another_copy():
     records = [page(i, (1, 40, 0, 0)) for i in range(20)] + [page(20 + i, (2, 40, 0, 0)) for i in range(40)]
     records += [page(60 + i, (1, 40, 0, 0)) for i in range(20)]
     assert cards_of(_segment_grid(records, fps=10)) == [1, 2, 1]
+
+
+def test_an_album_card_seen_only_in_a_glimpse_counts_when_nothing_else_shows_it():
+    from cardline.scan import _segment_grid
+
+    # a página virando: a carta 2 firma em 2 frames só (a mão na frente, a página não parou)
+    records = [page(i, (1, 40, 0, 0)) for i in range(20)] + [page(20 + i, (2, 18, 0, 1)) for i in range(2)]
+    assert cards_of(_segment_grid(records, fps=10)) == [1]
+    assert cards_of(_segment_grid(records, fps=10, glimpses=True)) == [1, 2]
+
+
+def test_a_glimpse_of_a_card_the_still_page_shows_is_not_a_second_copy():
+    from cardline.scan import _segment_grid
+
+    records = [page(i, (1, 40, 0, 0)) for i in range(20)]
+    records += [page(60 + i, (1, 30, 0, 0)) for i in range(2)]  # a mesma carta de relance, 4 s depois (voltando a página)
+    records += [page(90 + i, (7, 30, 0, 1)) for i in range(2)]  # outra impressão com a mesma arte, de relance
+    same_art = lambda card: 1 if card in (1, 7) else card  # noqa: E731
+    assert cards_of(_segment_grid(records, fps=10, glimpses=True, art=same_art)) == [1]
+
+
+def test_two_glimpses_of_the_same_card_count_once():
+    from cardline.scan import _segment_grid
+
+    records = [page(i, (2, 20, 0, 0)) for i in range(3)] + [page(100 + i, (2, 14, 0, 0)) for i in range(2)]
+    events = _segment_grid(records, fps=10, glimpses=True)
+    assert cards_of(events) == [2] and events[0]["start"] == 0  # o relance mais firme, não o último
+
+
+def test_an_album_card_that_never_firms_goes_to_check_with_fewer_frames():
+    from cardline.scan import _segment_grid
+
+    records = [page(i, (1, 40, 0, 0)) for i in range(20)] + [page(20 + i, (3, 10, 0, 1)) for i in range(2)]
+    weak: list = []
+    _segment_grid(records, fps=10, weak=weak)
+    assert weak == []
+    _segment_grid(records, fps=10, weak=weak, glimpses=True)
+    assert [ev["card"] for ev in weak] == [3]
