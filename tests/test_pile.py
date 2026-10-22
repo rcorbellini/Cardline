@@ -528,3 +528,29 @@ def test_a_hole_frame_showing_a_piece_of_the_next_card_does_not_decide(tmp_path,
     out = pile.inspect_holes(Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
                              lambda f, m: None)
     assert [(h["card_id"], h["by"]) for h in out] == [("path", "título")]
+
+
+def test_the_points_of_each_crop_are_found_once_for_every_set_of_the_full_index_search(monkeypatch):
+    """O SIFT de um recorte dá sempre os mesmos pontos: achados uma vez, servem para todos os sets (eram refeitos a cada set)."""
+    import cardline.index
+    import cardline.matcher
+
+    monkeypatch.setattr(pile.np, "load", lambda path: type("Z", (), {"__enter__": lambda s: {"counts": np.ones(3)},
+                                                                       "__exit__": lambda s, *a: None})())
+    monkeypatch.setattr(cardline.index, "load_index", lambda settings, codes, per_card=None: codes[0])
+    found, seen = [], []
+    monkeypatch.setattr(cardline.matcher, "detect", lambda sift, gray: found.append(gray) or ("pontos", len(found)))
+
+    class Recorder:
+        def __init__(self, ref, nfeatures):
+            self.ref = ref
+
+        def match(self, feats, candidates):
+            seen.append(feats)
+            return []
+
+    monkeypatch.setattr(cardline.matcher, "Matcher", Recorder)
+    crops = [np.zeros((4, 4), np.uint8), np.ones((4, 4), np.uint8)]
+    pile._search("/tmp", ["a", "b", "c"], crops, 100)
+    assert len(found) == 2  # uma vez por recorte, não por set
+    assert seen == [("pontos", 1), ("pontos", 2)] * 3  # os mesmos pontos em cada set

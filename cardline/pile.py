@@ -416,11 +416,14 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
 
     from .config import load_settings
     from .index import index_path, load_index
-    from .matcher import Matcher
+    from .matcher import Matcher, detect
 
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
     best: list[list[tuple[int, str, str]]] = [[] for _ in crops]
+    # os pontos de cada recorte uma vez só (o SIFT dá sempre os mesmos): eram refeitos a cada set, 33 vezes por recorte na #88
+    sift = cv2.SIFT_create(nfeatures=features)
+    feats = [detect(sift, gray) for gray in crops]
     for code in codes:
         try:
             with np.load(index_path(settings, code)) as z:
@@ -433,8 +436,8 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
             matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
         except (SystemExit, OSError):  # set sem índice
             continue
-        for k, gray in enumerate(crops):
-            best[k] += [(m.inliers, matcher.ref.card_ids[m.card], matcher.ref.lang(m.card)) for m in matcher.match(gray, candidates=2)]
+        for k, f in enumerate(feats):
+            best[k] += [(m.inliers, matcher.ref.card_ids[m.card], matcher.ref.lang(m.card)) for m in matcher.match(f, candidates=2)]
         del matcher
     return [sorted(b, reverse=True)[:3] for b in best]
 

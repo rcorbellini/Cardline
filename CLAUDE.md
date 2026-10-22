@@ -21,7 +21,10 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    O resto você decide e conta na resposta.
 2. Implemente com testes. O que muda na página segue `docs/design.md` (a skill `layout` traz o roteiro) e você
    confere no navegador, no celular e no computador (`docs/qa.md`, `scripts/qa_shots.py`).
-3. Rode `uv run -q pytest -q`: todos passando (são ~180, levam ~20 s).
+3. Rode `uv run -q pytest -q`: todos passando (são ~420, levam ~2 min).
+   Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
+   (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
+   (`scripts/bench/comparar.py`): nenhuma carta a menos. A detecção não se negocia (`docs/roadmap.md`).
 4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê), e o push
    logo depois. Termine a mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra
    (veja Segurança).
@@ -63,7 +66,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   - As opções de cada pipeline ficam em `runs.options` (JSON).
   - `update_*` muda uma opção depois de criada e marca o resto como desatualizado (`mark_stale`).
   - Há três tipos: `abertura`, `cadastro` (sem vídeo nem valor pago) e `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados").
-- Reconhecimento: `index.py` (SIFT das imagens oficiais), `matcher.py`, `scan.py`, `foil.py` (a foil é deduzida
+- Reconhecimento: `index.py` (SIFT das imagens oficiais), `matcher.py`, `scan.py` (a receita de etapas `RECIPE`, cada uma
+  para os jogos e os jeitos de gravar dela), `foil.py` (a foil é deduzida
   pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama). Os modos do cadastro em
   vídeo: `pile.py` (pilha) e `track.py` (mesa); o fichário é o `scan._segment_grid`. A impressão e o idioma de Magic:
   `footer.py` (rodapé) e `titlelang.py` (título), com o OCR comum em `ocr.py`.

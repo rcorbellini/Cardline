@@ -661,6 +661,67 @@ cada uma com fotos próprias. Ele aceitou as recomendações abaixo, em etapas (
   (`scan.plan_workers`), e a mesma pipeline, com os mesmos sets, achou 60 cartas com 10 GB livres e 59 com a memória
   cheia (uma carta fraca, de 12 pontos, some com mais pontos por carta). Ver o roadmap.
 
+## O núcleo: a bancada, a mesma lista e as etapas do reconhecimento (22/10/2026)
+
+- **A bancada de vídeos-chave (`scripts/bench/bancada.py`, `bench/gabaritos/`):** roda o "Identificar cartas" do código de um
+  worktree nos vídeos do dono que têm gabarito e dá a nota de cada um (as cartas achadas, as que faltam e as que sobram, a
+  impressão, o idioma, o que vai para conferir, o tempo e a memória). Cada caso roda num processo próprio, com a memória livre
+  fixa; `scripts/bench/comparar.py` põe duas rodadas lado a lado e, com `--identico`, prova um refactor. Os casos: #88, #92 e
+  #105 (pilha de Magic), #91 (mesa de Magic), #16 (álbum de Pokémon) e duas aberturas de Lorcana. Só vídeos do dono: os de
+  contas grátis ficam fora de testes e textos. Toda mudança no reconhecimento passa por ela antes de ir para a produção.
+- **A mesma lista para o mesmo vídeo:** o orçamento de pontos por carta do índice único é fixo (`shared_index_budget`); com
+  pouca memória, o scan espera até 10 min por ela em vez de encolher o índice. Antes, saía da memória livre, e a mesma pipeline
+  achou 60 cartas com o PC ocupado e 59 com ele livre (confirmado com replay; uma carta de 12 pontos sumia com mais pontos por
+  carta: mais pontos não é sempre melhor).
+- **As etapas do reconhecimento (`scan.RECIPE`):** o `scan_video` virou o executor de uma receita: as etapas na ordem, cada
+  uma dizendo quando vale e para quais jogos, sobre o que todas compartilham (`scan.Scan`). As exclusivas ficam marcadas: o
+  rodapé é de Magic, a foil pela estrutura do booster é de Lorcana, o idioma pelas palavras fixas do pé é de Pokémon, a pilha
+  é do cadastro gravado em pilha. `scan.steps_for` diz quais etapas valem para uma combinação. O que é do jogo (onde fica o
+  título) mora no `Game`. Um algoritmo novo de um jogo entra como uma etapa dele, sem `if` no meio das outras.
+
+## Pilha: as repetidas fantasma (22/10/2026)
+
+- **O problema:** a carta que "foi e voltou" contava duas vezes. Na #88, as 6 que o dono removeu eram isso: a Seize the Day e a
+  Mind Stone reaparecendo depois de outra carta, a Reprieve e a Legion Leadership num pisca-pisca na troca, o Bofur lido de novo
+  num buraco e o Dáin, o comandante, mostrado de novo no fim. Na #105, a Path of Ancestry, do mesmo jeito.
+- **O que se viu nos quadros:** nos dois vídeos (Reels com o baralho na mão), a carta da frente passa para o lado e revela a de
+  trás. A fantasma aparece quando a carta seguinte é mostrada por cima e tirada: a de baixo volta ao mesmo lugar, na mesma pose,
+  sem nunca ter saído. Numa cópia de verdade, a anterior sai andando antes (a Mountain da #105 vai para a direita).
+- **A saída (`pile.merge_phantoms`), só com prova física:** a carta em trânsito (nunca parada no lugar da pilha) é a cópia de
+  mesma arte vizinha; a carta que outra cobriu ao chegar, e que ainda aparecia no lugar, é a mesma quando volta; o buraco que
+  leu a carta vizinha (a reconferência, depois dos buracos, acertou a vizinha) não conta. A volta sem prova (outra carta
+  mostrada por cima e tirada, e a de antes no mesmo lugar) não se separa de uma segunda cópia revelada no mesmo lugar: fica, com
+  "↺ pode ser a #N" na página. As cópias reais continuam: as iguais seguidas, pelo rastro, e a que vem depois de a anterior
+  sair andando à vista.
+- **O que ainda depende do dono:** o comandante mostrado no começo e no fim, e a carta mostrada fora de ordem e tirada, só se
+  separam de uma segunda cópia sabendo o formato do deck (no Commander, uma de cada, fora os básicos). Ver o roadmap.
+
+## O tempo em tela, o lugar e o melhor quadro (22/10/2026)
+
+- **O fim de cada carta** é o último quadro em que ela foi vista (antes, o começo da carta seguinte: errado na mesa e no álbum,
+  com várias cartas à vista juntas, que saíam com "0,0–0,0"). A carta guarda também o quadro do recorte e o contorno nele
+  (`best_t`, `best_quad`). O exemplar mostra o trecho ("▶ 46,7–48,8 s", `collection.video_end`, migração 40) no link que abre
+  o vídeo original parado na carta.
+- **O recorte na resolução do vídeo (`scan._hd_crops`, chave `hd_crops`):** a análise lê o vídeo reduzido e cortava no tamanho
+  da imagem oficial (488 px em Magic). Depois da reconferência e dos buracos, e antes do rodapé, o recorte é refeito no quadro
+  original, no tamanho da carta no vídeo (até 1000 px): a foto do exemplar e o OCR do rodapé ficam com mais pixels.
+
+## O matcher: as imagens da mesma carta somam os votos (22/10/2026)
+
+- **O problema:** com as imagens em inglês e em português no índice, os votos de uma carta se dividiam entre as duas, e a carta
+  fraca (cortada na borda, com o reflexo da capa do álbum) ficava abaixo do mínimo de 6 votos nas duas: nem era conferida.
+- **A saída:** as candidatas são as cartas, com os pontos das duas imagens numa homografia só (em frações de cada imagem, que
+  podem ter tamanhos diferentes); o match diz quantos pontos vieram de cada idioma, e o voto do idioma continua.
+
+## A versão certa: a imagem quando o rodapé não lê, e o idioma de Pokémon (22/10/2026)
+
+- **Magic, sem rodapé legível nem cópia confirmada (`footer.by_picture`):** o recorte inteiro contra a imagem oficial de cada
+  impressão (SIFT, folga de 1,3 vez) e, sem folga, o símbolo da coleção (nota 0,7, folga 0,15). Nos gabaritos: 144 de 183 cartas
+  com mais de uma impressão decididas, nenhuma errada. O símbolo fica de fora nos sets sem o símbolo impresso (Alpha a 5ª edição,
+  Chronicles), que pedem outro caminho.
+- **Pokémon, o idioma pelo pé da carta:** o nome do Pokémon é o mesmo nas duas línguas, mas o pé de toda carta diz "Fraqueza...
+  Recuo" ou "weakness... retreat". Na #16, decidiu 24 das 32 cartas, todas certas.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.
