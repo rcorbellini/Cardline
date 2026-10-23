@@ -53,7 +53,7 @@ def run_case(rid: int, out: Path, begin: str | None = None, origin: Path | None 
     a rodada `origin` guardou antes daquela etapa."""
     import sqlite3
 
-    from cardline import scan
+    from cardline import resume, scan
     from cardline.config import load_settings
 
     gb = float(os.environ.get("BANCADA_MEMORIA_GB", MEMORY_GB))
@@ -64,7 +64,10 @@ def run_case(rid: int, out: Path, begin: str | None = None, origin: Path | None 
     run = db.execute("SELECT user_id, kind, game, video, set_hint, options FROM runs WHERE id = ?", (rid,)).fetchone()
     options = json.loads(run["options"] or "{}")
     prod = settings.root / "prod-runs" / f"u{run['user_id']}" / str(rid)
-    if (prod / "sets.json").exists():
+    saved = resume.meta(origin / str(rid), begin) if begin else None
+    if saved is not None:  # os sets do estado guardado: a pipeline reprocessada na produção reescreve o sets.json (a #88 em 22/10)
+        detected = saved["fingerprint"]["detected"]
+    elif (prod / "sets.json").exists():
         detected = json.loads((prod / "sets.json").read_text())
     else:  # pipeline de antes do passo "Detectar coleções": os sets que o scan dela usou
         old = json.loads((prod / "scan.json").read_text())
@@ -85,8 +88,6 @@ def run_case(rid: int, out: Path, begin: str | None = None, origin: Path | None 
 
     if begin:  # o estado guardado da rodada de origem vem para a pasta deste caso
         import shutil
-
-        from cardline import resume
 
         shutil.copytree(resume.state_dir(origin / str(rid)), resume.state_dir(out), dirs_exist_ok=True)
     scan.scan_video(settings, video, out, hint, progress, run["kind"], run["game"], extra_sets=options.get("more_sets"),
