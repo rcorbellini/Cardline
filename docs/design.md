@@ -745,10 +745,21 @@ mesmo em todos os gráficos:
   `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.
 
 ### A página da pipeline (22/10/2026, pedido do dono)
-- **Ordem:** o título, o subtítulo (o arquivo, a data e a contagem; os sets saíram dele, porque o bloco dos sets logo abaixo já
-  os mostra, menos no registro de selados, que não tem esse bloco), as estatísticas e, **logo abaixo delas, os passos**
-  (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar as cartas). Embaixo, as duas colunas:
-  os ajustes e as listas à esquerda, o original e o vídeo à direita.
+- **Ordem:** o título (só o Excluir de ação), o subtítulo (a data e a contagem; os sets saíram dele, porque o bloco dos sets
+  logo abaixo já os mostra, menos no registro de selados, que não tem esse bloco), as estatísticas e, **logo abaixo delas, os
+  passos** (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar as cartas). Embaixo, a
+  coluna principal: **os ajustes num card só**, **o original** e as listas (Para conferir, Cartas...). A coluna do lado (o vídeo
+  com overlay, a narração e as redes) só existe na abertura; sem ela (`.cols.single`), a principal ocupa a largura toda.
+- **Rodar de novo fica com os passos** (`.stepsfoot`, o rodapé do card dos passos, 22/10/2026): o principal "Continuar de…" ou
+  "Reprocessar com as edições" e "Rodar de novo a partir de" [passo ou etapa guardada] + "Rodar". Saiu do título.
+- **Os ajustes da identificação num card só** (`#r-opts`, 22/10/2026): Como foi gravado, Sets, Coleção e listas e Foil são
+  seções do mesmo `.panel`, separadas por uma linha, em vez de um card cada.
+- **O original num card só** (`.panel.origbox`): o vídeo com os contornos e, ao lado (embaixo, quando não cabe), a barra das
+  cartas que o vídeo já mostrou e a carta do momento. "Ampliar" e "Baixar o vídeo" ficam no cabeçalho. Ele vem **antes** de Para
+  conferir e das Cartas. O nome do arquivo saiu de toda a página (o subtítulo, o original, a pipeline repetida): não diz nada
+  a quem confere.
+- **"Para as suas listas"**, a linha no topo com as listas que as cartas tocam, saiu: as listas aparecem em cada carta e na
+  seção Coleção e listas.
 - **Estatísticas do cadastro:** só "Cartas" e "Valor no cadastro". O valor de hoje fica na coleção e nas Estatísticas.
 - **Um tom só:** os ajustes (Como foi gravado, Sets, Coleção e listas, Foil) são `.panel.runsets`, o mesmo vidro dos grupos.
   Antes eram caixas com o `--panel` chapado ao lado das cartas em vidro: dois tons. As linhas de dentro (a chave, o campo, as
@@ -757,6 +768,10 @@ mesmo em todos os gráficos:
   recolhe (vale enquanto a página está aberta, `runGroupsClosed`), o título, a contagem na pílula, o total à direita e a
   ação (Sanitizar). São quatro: **Para conferir**, **Cartas** (ou Boosters/Selados), **Removidas** e **Descartadas**. As linhas
   são a `.pull` de sempre (o deslizar continua); nas linhas fixas (`staticPull`) o recorte e a carta ficam num botão só.
+- **Identificar e editar a carta comparam pelo leque** (`compareFanHtml`/`wireCompareFan`, 22/10/2026): o mesmo leque do
+  detalhe da carta, com duas cartas, a referência escolhida e o exemplar capturado (o recorte). As setas, o arrastar e os pontos
+  trocam a da frente, e tocar amplia. Escolher outra sugestão traz a referência para a frente. Sem carta escolhida, a referência
+  é a carta modelo "Escolha a carta" e o exemplar vem na frente. Antes eram duas miniaturas de 64 px lado a lado.
 - **Ver de perto (Para conferir):** tocar no recorte abre `inspectUnsure`, um diálogo com o recorte e a carta (ou a sugestão)
   grandes, lado a lado, e as mesmas ações da linha (Não é / Marcar como foil; Descartar / Escolher). Para decidir se uma carta é
   foil, 64 px não bastavam.

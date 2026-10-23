@@ -534,8 +534,6 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .sectionhead h3 { margin: 0; font-size: 17px; }
 .secside { display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 6px 12px; text-align: right; }
 video.player { width: 100%; max-height: 80vh; border-radius: 14px; background: #000; display: block; margin-top: 16px; }
-.origbox { margin-bottom: 16px; }
-.origbox h4 { margin: 0 0 8px; }
 video.origvideo { margin-top: 0; max-height: 320px; }
 /* a conferência no original: os contornos das cartas que o scan viu, por cima do vídeo (cor fixa, como o overlay: precisa
    aparecer sobre qualquer imagem), e "Neste momento" embaixo */
@@ -570,7 +568,6 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 @media (prefers-reduced-motion: reduce) { #r-cards li.flash > .pull { animation: none; } }
 .tseek { font-size: inherit; }
 .origphoto { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 14px; background: #000; }
-.origbox p { margin: 8px 0 0; overflow-wrap: anywhere; }
 .pulls { list-style: none; margin: 0; padding: 0 0 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
 .pull { display: grid; grid-template-columns: 28px 64px 64px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); cursor: pointer; }
 .swipe { position: relative; border-radius: 12px; overflow: hidden; }
@@ -601,7 +598,26 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .runsteps { margin: 0 0 16px; }
 .runmain { min-width: 0; }  /* no celular a coluna é 1fr: sem isto, o select dos sets (nomes longos) alarga a página */
 .runmain > div > .panel, .runmain > .listgroup { margin: 0 0 14px; }
-.runsets { padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.runsets { padding: 14px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* os ajustes da identificação num card só (como foi gravado, sets, coleção e listas, foil), separados por uma linha */
+.runmain > .runopts { margin: 0 0 14px; padding: 2px 16px; }
+.runopts > div:has(> .runsets) ~ div > .runsets { border-top: 1px solid var(--line); }
+.cols.single { grid-template-columns: minmax(0, 1fr); }  /* sem vídeo com overlay (cadastro), as listas ocupam a largura toda */
+/* rodar de novo, no rodapé dos passos */
+.stepsfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 16px 14px; border-top: 1px solid var(--line); }
+.stepsfoot .rerun { flex: 1 1 320px; gap: 8px 10px; }
+.stepsfoot .rerun label { font-size: 14px; color: var(--muted); }
+.rerunpick { flex: 1 1 260px; display: flex; gap: 8px; min-width: 0; }
+.stepsfoot .rerunpick select { flex: 1; width: 0; min-width: 0; }
+/* o original num card só: o vídeo e, ao lado, a barra das cartas e a carta do momento (embaixo, quando não cabe) */
+.panel.origbox { padding: 14px 16px; margin: 0 0 14px; }
+.origlinks { margin-left: auto; display: flex; gap: 14px; align-items: center; font-size: 14px; }
+.origbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px 16px; align-items: start; }
+.origbody .orignow { margin-top: 0; }
+/* comparar a carta no diálogo de identificar ou editar: o leque com a referência e o exemplar, e o nome embaixo */
+.comparefan .fanstage { width: min(58%, 250px); }
+.compareinfo { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.compareinfo > div { display: grid; justify-items: center; gap: 2px; }
 .runsets h4 { margin: 0; font-size: 16px; }
 .runsets .switchrow { border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }  /* a linha da chave tem o fundo das linhas .kv */
 /* os passos, logo abaixo das estatísticas: no computador, em colunas, para não empurrar as cartas para baixo */

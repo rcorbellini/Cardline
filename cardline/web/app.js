@@ -758,7 +758,7 @@ function fanShow(root, xs, i, onShow) {  // põe a foto `i` na frente; as outras
     const v = card.querySelector('video');  // o clipe toca só na frente, e não sozinho com o "reduzir movimento"
     if (v) { if (d === 0 && !calmMotion()) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); clipButton(card); }
   });
-  root.querySelector('.fancap').textContent = fanCaption(xs, i);
+  root.querySelector('.fancap').textContent = root._caption ? root._caption(i) : fanCaption(xs, i);
   root.querySelectorAll('[data-fan-go]').forEach(b => b.setAttribute('aria-current', +b.dataset.fanGo === i));
   const count = root.querySelector('.fancount');
   if (count) count.textContent = `${i + 1} de ${n}`;
@@ -793,6 +793,25 @@ function wireFan(root, xs, onShow, start = 0) {
     x0 = null;
   });
   return go;
+}
+// comparar ao identificar ou trocar uma carta: o mesmo leque, com duas cartas, a referência escolhida e o exemplar capturado (o
+// recorte do vídeo ou da foto). As setas, o arrastar e os pontos trocam a da frente; tocar nela amplia. Sem carta escolhida, a
+// referência é uma carta modelo que pede a escolha
+function compareFanHtml(card, lang, crop, from) {
+  const ref = card ? img(card, true, lang) : `<div class="nomediacard"><b>Escolha a carta</b><span class="muted small">numa sugestão ou pela busca</span></div>`;
+  return `<div class="artfan comparefan" data-fan="0" data-fan-n="2">
+    <div class="fanstage" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="A referência e o exemplar capturado: use as setas para trocar">
+      <div class="art fancard${card ? '' : ' nomedia'}" data-fan-i="0">${ref}</div>
+      <div class="art fancard" data-fan-i="1"><img src="${esc(crop)}" alt="Recorte ${from}" draggable="false"></div>
+    </div>
+    <button type="button" class="fanbtn prev" data-fan-step="-1" aria-label="Anterior">‹</button>
+    <button type="button" class="fanbtn next" data-fan-step="1" aria-label="Próximo">›</button>
+    <p class="fancap" aria-live="polite"></p><div class="fandots"><button type="button" data-fan-go="0" aria-label="A referência"></button><button type="button" data-fan-go="1" aria-label="O exemplar capturado"></button></div></div>`;
+}
+function wireCompareFan(root, card, lang, from, start, onShow) {
+  if (!root) return;
+  root._caption = i => i ? `O exemplar capturado ${from}` : card ? 'A referência escolhida' : 'A referência';
+  wireFan(root, [null], onShow, start);
 }
 // a foto ampliada (rola e dá para ampliar com o toque duplo, até o dobro: HIG, limites de ampliação) ou o clipe no player do
 // navegador, com os controles (HIG, Playing video: o player do sistema, na proporção original). `acts` são as ações do dono
@@ -1486,15 +1505,16 @@ $('#view-pipelines').addEventListener('click', ev => {
 function runSkeleton() {
   patch($('#view-run'), `
     <a class="back" href="#/pipelines">← Pipelines</a>
-    <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="runsub listhits" id="r-lists" hidden></p><p class="warnbox" id="r-held" hidden></p><p class="warnbox" id="r-dup" hidden></p>
+    <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="warnbox" id="r-held" hidden></p><p class="warnbox" id="r-dup" hidden></p>
     <div class="kpis"><div class="panel kpi" id="r-paid"></div><div id="r-kpis" style="display:contents"></div></div>
-    <div class="panel runsteps"><ul class="steps" id="r-steps"></ul></div>
+    <div class="panel runsteps"><ul class="steps" id="r-steps"></ul><div class="stepsfoot" id="r-rerun" hidden></div></div>
     <p class="error" id="r-error"></p>
     <div class="cols">
-      <div class="runmain"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div><div id="r-unsure"></div>
+      <div class="runmain"><section class="panel runopts" id="r-opts" aria-label="Como identificar as cartas"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div></section>
+        <div id="r-orig"></div><div id="r-unsure"></div>
         <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul></section>
         <div id="r-edits"></div><div id="r-dismissed"></div></div>
-      <div class="side"><div id="r-orig"></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
+      <div class="side" id="r-side"><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
 }
@@ -1558,24 +1578,17 @@ function renderRun() {
   const canRun = !active(r) && !RORUN() && !held;
   const resumeLabel = fromLabel(r, r.resume_from);
   patch($('#r-title'), `<div class="runtitle"><h2>Pipeline #${r.id}</h2>${kindChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
-    ${canRun && r.resume_from && r.status !== 'done' ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : ''}
-    ${canRun ? `<span class="rerun"><select id="r-from" aria-label="Passo inicial">${fromOptions(r)}</select>
-      <button class="btn ghost" data-action="rerun">Rodar de novo daqui</button></span>
-      <button class="btn danger" data-action="delete">Excluir</button>` : ''}
+    ${canRun ? '<button class="btn danger" data-action="delete">Excluir</button>' : ''}
     ${held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
   const adm = r.options?.admin_reprocessed, admEdit = r.options?.admin_edited;
-  patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets && r.kind === 'lacrados' ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
+  patch($('#r-sub'), `${r.photo ? 'Foto de' : 'Gravado em'} ${dt(r.recorded_at || r.created_at)}${r.sets && r.kind === 'lacrados' ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster selado' : 'boosters selados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
     (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos selados (${esc(setTitle(r.options.sealed.set))})` : '') +
     (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : '') +
     (adm ? ` · <span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : '') +
     (admEdit ? ` · <span class="admnote" title="Um administrador corrigiu a carta ou o acabamento a pedido">${admEdit.count === 1 ? 'uma carta corrigida' : `${admEdit.count} correções`} por um administrador em ${dt(admEdit.at)}</span>` : ''));
-  const hits = RO() || !S.lists || r.kind === 'lacrados' ? [] : S.lists.lists.map(l => ({ l,  // as cartas desta pipeline que entram nas suas listas
-    n: (r.cards || []).filter(x => !x.out && r.card_info?.[x.card] && listMember(l, x.card, r.card_info[x.card])).length })).filter(x => x.n);
-  $('#r-lists').hidden = !hits.length;
-  patch($('#r-lists'), hits.length ? `${LOCK} Para as suas listas: ${hits.map(({ l, n }) => `<a href="#/colecao/listas/${l.id}?jogo=${S.game}">${esc(l.name)}</a> (${n})`).join(' · ')}` : '');
   $('#r-held').hidden = !held;
   patch($('#r-held'), held ? `<b>Aguardando o limite do dia.</b> ${esc(quotaText(r.kind))}
     ${quotaLeft(r.kind) ? 'O limite de hoje já permite: clique em <b>Rodar agora</b>.' : `Libera ${S.quota?.resets_at ? `em ${dt(S.quota.resets_at)}` : 'amanhã'}: volte e clique em <b>Rodar agora</b>.`}` : '');
@@ -1583,7 +1596,7 @@ function renderRun() {
   const twins = (r.duplicates || []).map(id => S.runsAll.find(x => x.id === id) || { id });
   $('#r-dup').hidden = !twins.length;
   patch($('#r-dup'), twins.length ? `<b>Pipeline repetida:</b> as cartas identificadas são as mesmas da ${twins.map(o =>
-    `<a href="#/pipelines/${o.id}">#${o.id}</a>${o.video_name ? ` (${esc(o.video_name)}, ${dt(o.recorded_at || o.created_at)})` : ''}`).join(' e da ')}.
+    `<a href="#/pipelines/${o.id}">#${o.id}</a>${o.created_at ? ` (${dt(o.recorded_at || o.created_at)})` : ''}`).join(' e da ')}.
     Ordem, foil e cartas repetidas não contam. Se for o mesmo booster, exclua uma delas para a coleção não contar as cartas em dobro.` : '');
   $('#r-paid').hidden = cadastro;
   if (!editingPaid && !cadastro) {
@@ -1606,6 +1619,12 @@ function renderRun() {
       ${d != null ? `<div class="${cls(d)}" style="font-size:13px">${pctTxt(r.value_now, r.paid_usd)} sobre o valor pago</div>` : ''}</div>`);
   patch($('#r-error'), r.status === 'failed' || r.status === 'interrupted' ? esc(r.error?.[0] || 'A execução foi interrompida.') : '');
 
+  // rodar de novo fica com os passos: o principal (continuar ou reprocessar) e "a partir de" um passo ou etapa guardada
+  const resume = canRun && r.resume_from && r.status !== 'done'
+    ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : '';
+  $('#r-rerun').hidden = !canRun;
+  patch($('#r-rerun'), canRun ? `${resume}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
+    <span class="rerunpick"><select id="r-from">${fromOptions(r)}</select><button class="btn ghost" data-action="rerun">Rodar</button></span></div>` : '');
   patch($('#r-steps'), r.steps.map(s => {
     const running = s.status === 'running';
     const p = running ? Math.round((r.progress ?? 0) * 100) : 0;
@@ -1668,6 +1687,9 @@ function renderRun() {
   renderRunSets(r, editable);
   renderRunLists(r, editable);
   renderRunFoil(r, editable);
+  $('#r-opts').hidden = !['#r-mode', '#r-sets', '#r-listpick', '#r-foil'].some(id => $(id).innerHTML.trim());  // os ajustes são um card só
+  $('#r-side').hidden = !['#r-video', '#r-narr', '#r-yt'].some(id => $(id).innerHTML.trim());  // sem vídeo com overlay (cadastro), a coluna do lado some
+  $('#view-run .cols').classList.toggle('single', $('#r-side').hidden);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
@@ -1924,7 +1946,7 @@ function renderRunMode(r, editable) {
   // no automático, a cartinha marcada é o jeito que o scan usou (guardado no scan.json), para quem edita ver o que ele decidiu
   const chosen = r.options?.video_mode || '', found = chosen ? '' : r.video_mode_scan || '';
   const auto = found ? `<p class="muted small">O cardline identificou sozinho: ${VIDEO_MODES.find(m => m.id === found)?.name || found}. Se ele errou, escolha o seu.</p>` : '';
-  patchModes(box, `<section class="panel runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
+  patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
     ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${auto}${editable ? '<p class="muted small">Mudar o modo identifica as cartas de novo quando você reprocessar.</p>' : ''}</section>`);
   if (!editable) return;
   bindModePicker(box, async mode => {
@@ -1966,7 +1988,7 @@ function toggleRunSetsAuto(r, on) {
 }
 function renderRunSetsEditor(r, editable) {
   const box = $('#r-sets'), m = runSetRows(r);
-  patch(box, `<section class="panel runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. O campo abre a lista: os sets achados aparecem ligados e dá para desligar, e a busca põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
+  patch(box, `<section class="runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. O campo abre a lista: os sets achados aparecem ligados e dá para desligar, e a busca põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
     ${setsEditorHtml({ auto: m.auto, rows: m.rows, disabled: !editable })}</section>`);
   if (!editable) return;
   box.onclick = async ev => {
@@ -1986,7 +2008,7 @@ function renderRunSets(r, editable) {
   const chosen = [...(r.set_hint.length ? r.set_hint : r.sets), ...more.filter(c => !(r.set_hint.length ? r.set_hint : r.sets).includes(c))];
   const free = S.meta.sets.filter(x => x.game === r.game && x.indexed && !chosen.includes(x.code)).reverse();
   const weak = (r.weak_sets || []).filter(w => !chosen.includes(w.code));
-  patch($('#r-sets'), `<section class="panel runsets" aria-labelledby="runsets-title">
+  patch($('#r-sets'), `<section class="runsets" aria-labelledby="runsets-title">
     <h4 id="runsets-title">${one ? 'Set das cartas' : 'Sets das cartas'}</h4>
     <div class="newsets">${chosen.map(c => `<span class="chip setchip">${setIcon(c, 'seticon small')}${esc(setTitle(c))}${editable && !one
       ? `<button type="button" class="linkbtn" data-action="set-remove" data-code="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button>` : ''}</span>`).join('')}
@@ -2029,7 +2051,7 @@ function renderRunLists(r, editable) {
   // quem edita vê o campo da escolha (o mesmo do filtro da coleção); quem só vê, as listas escolhidas como linhas, com o link e o progresso
   const field = !all.length ? '' : editable ? listsFieldBtn('data-runlists-open', listsField(ids, all, null, 'Nenhuma lista'), 'Listas das cartas')
     : chosenListsHtml(all, ids, null, true);
-  patch(box, `<section class="panel runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Coleção e listas${infoBtn('As cartas entram na coleção e nas listas escolhidas. Desligada a coleção, ficam só na pipeline e nas listas: o deck do vídeo de outra pessoa vira a lista do que falta. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
+  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Coleção e listas${infoBtn('As cartas entram na coleção e nas listas escolhidas. Desligada a coleção, ficam só na pipeline e nas listas: o deck do vídeo de outra pessoa vira a lista do que falta. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
     ${sw}${field}</section>`);
   const toggle = $('#run-collection');
   if (toggle) toggle.onchange = async () => {
@@ -2127,7 +2149,7 @@ function renderRunFoil(r, editable) {
   const on = !!r.options?.detect_foil, why = S.meta.foil.unavailable;
   const note = on && step.status === 'skipped' && step.message ? step.message : on && step.status === 'done' ? step.message
     : why ? `Para isso, ${why}` : 'Sugere em Para conferir as cartas que parecem foil. Ligar pede reprocessar.';
-  patch(box, `<section class="panel runsets" aria-labelledby="runfoil-title"><h4 id="runfoil-title">Foil${infoBtn('Olha o brilho de cada carta no vídeo e sugere as que parecem foil. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.')}</h4>
+  patch(box, `<section class="runsets" aria-labelledby="runfoil-title"><h4 id="runfoil-title">Foil${infoBtn('Olha o brilho de cada carta no vídeo e sugere as que parecem foil. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.')}</h4>
     <label class="switchrow"><span><b>Sugerir quais cartas são foil</b><small>${esc(note)}</small></span>
       <input type="checkbox" role="switch" class="switch" id="run-foil" ${on ? 'checked' : ''} ${why && !on ? 'disabled' : ''}></label></section>`);
   const sw = $('#run-foil');
@@ -2143,18 +2165,18 @@ function pickUnsure(uid) {
   const why = o => u.reason === 'missing' ? `Apareceu de leve ${from}` : o.by === 'título' ? `Pelo título lido ${from}` : `Parecida com o recorte ${from}`;
   const options = u.candidates.map(o => ({ ...r.card_info[o.card_id], id: o.card_id, why: why(o) }));
   let card = (u.reason === 'weak' || u.reason === 'unknown') && options.length === 1 ? options[0] : null, foil = false;  // a única sugestão já vem escolhida
+  let fanAt = card ? 0 : 1;  // qual fica na frente do leque; sem carta escolhida, o exemplar
   const render = () => {
     const fixed = card && g.foil_only.includes(card.rarity);
     $('#dlgbody').innerHTML = `
       <form class="editcard" id="unsure-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
         <h2>${esc(t.title)}</h2>
-        ${u.crop || card ? `<div class="editpreview${u.crop && card ? '' : ' pick'}">
-          ${u.crop ? `<img src="${esc(u.crop)}" alt="Recorte ${from}">` : ''}${card ? img(card) : ''}
-          <div>${card ? `<b>${esc(cardName(card))}</b><div class="muted">${esc(card.version || '')}</div>
-            <div class="muted">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div>`
-            : '<span class="muted">Escolha a carta numa sugestão ou pela busca.</span>'}</div>
-        </div>` : `<p class="muted">${esc(t.text)} Escolha a carta${options.length ? ' numa sugestão ou' : ''} pela busca.</p>`}
+        ${u.crop ? `${compareFanHtml(card, null, u.crop, from)}${card ? `<div class="compareinfo"><b>${esc(cardName(card))}</b>${card.version ? `<span class="muted">${esc(card.version)}</span>` : ''}
+            <span class="muted small">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</span></div>` : ''}`
+          : card ? `<div class="editpreview pick">${img(card)}<div><b>${esc(cardName(card))}</b><div class="muted">${esc(card.version || '')}</div>
+            <div class="muted">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div></div></div>`
+          : `<p class="muted">${esc(t.text)} Escolha a carta${options.length ? ' numa sugestão ou' : ''} pela busca.</p>`}
         <ul class="pickcards" id="unsure-options">${options.length ? `<li class="pickhead">Sugestões</li>${options.map((c, i) => `<li><button type="button" data-opt="${i}" ${card?.id === c.id ? 'aria-pressed="true"' : ''}>${img(c)}
           <span class="pickinfo"><b>${esc(c.name)}</b>${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}
             <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
@@ -2166,9 +2188,10 @@ function pickUnsure(uid) {
         <div class="actions"><button class="btn" id="unsure-save" ${card ? '' : 'disabled'}>Incluir na pipeline</button></div>
         <p class="error" id="unsure-error" hidden></p>
       </form>`;
+    wireCompareFan($('#unsure-form .comparefan'), card, null, from, fanAt, i => { fanAt = i; });
     if ($('#unsure-foil')) $('#unsure-foil').onchange = ev => { foil = ev.target.checked; };
-    $('#unsure-options').onclick = ev => { const b = ev.target.closest('[data-opt]'); if (b) { card = options[+b.dataset.opt]; render(); } };
-    cardSearch($('#unsure-search'), r.game, c => { card = c; render(); }, false);
+    $('#unsure-options').onclick = ev => { const b = ev.target.closest('[data-opt]'); if (b) { card = options[+b.dataset.opt]; fanAt = 0; render(); } };
+    cardSearch($('#unsure-search'), r.game, c => { card = c; fanAt = 0; render(); }, false);
     $('#unsure-form').onsubmit = async ev => {
       ev.preventDefault();
       $('#unsure-save').disabled = true;
@@ -2324,18 +2347,20 @@ function scriptRows() {
     <textarea class="txt" rows="2" maxlength="160" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}">${esc(l.texto)}</textarea></li>`).join('');
 }
 // o que foi enviado, para saber qual pipeline é qual (só o dono e o administrador abrem)
+// o original num card só: o vídeo (com os contornos) e, ao lado (embaixo, no celular), a barra das cartas que o vídeo já mostrou e
+// a carta do momento. O nome do arquivo não aparece: não diz nada a quem confere
 function renderOriginal(r) {
   const box = $('#r-orig');
   if (!r.original) { patch(box, ''); return; }
-  const name = esc(r.video_name || '');
-  patch(box, `<section class="origbox" aria-labelledby="orig-title"><h4 id="orig-title">Original enviado</h4>
-    ${r.photo ? `<a href="${esc(r.original)}" target="_blank" rel="noopener"><img class="origphoto" src="${esc(r.original)}" alt="Foto enviada: ${name}" loading="lazy"
+  const what = r.photo ? 'a foto' : 'o vídeo';
+  patch(box, `<section class="panel origbox${r.photo ? ' photo' : ''}" aria-labelledby="orig-title"><div class="blockhead"><h3 id="orig-title">${r.photo ? 'Foto enviada' : 'Vídeo enviado'}</h3>
+      <span class="origlinks">${r.photo ? '' : '<button type="button" class="linkbtn" data-action="orig-big">Ampliar</button>'}
+        <a class="linkbtn" href="${esc(r.original)}" download>Baixar ${what}</a></span></div>
+    ${r.photo ? `<a href="${esc(r.original)}" target="_blank" rel="noopener"><img class="origphoto" src="${esc(r.original)}" alt="Foto enviada" loading="lazy"
         onerror="this.replaceWith(Object.assign(document.createElement('p'),{className:'muted small',textContent:'Este navegador não mostra este formato de foto: abra ou baixe o original.'}))"></a>`
-      : `<div class="origstage"><video class="player origvideo" controls preload="metadata" playsinline src="${esc(r.original)}#t=0.1"></video>
+      : `<div class="origbody"><div class="origstage"><video class="player origvideo" controls preload="metadata" playsinline src="${esc(r.original)}#t=0.1"></video>
           <svg class="origmarks" aria-hidden="true"></svg></div>
-        <div class="orignow" id="orig-now" aria-live="polite"></div>`}
-    <p class="muted small">${name} · <a href="${esc(r.original)}" download="${name}">Baixar o original</a>${r.photo ? ''
-      : ' · <button type="button" class="linkbtn" data-action="orig-big">Ampliar o vídeo</button>'}</p></section>`);
+        <div class="orignow" id="orig-now" aria-live="polite"></div></div>`}</section>`);
   const video = box.querySelector('video');
   if (video && !video.dataset.wired) wireCheck(r, video, $('#orig-now'));
   if (runSeek && runSeek.run === r.id) seekOriginal(box, r);
@@ -2773,7 +2798,7 @@ function editCard(uid) {
   const r = S.run, x = r.cards.find(card => card.uid === uid);
   if (!x) return;
   const g = G(r.game), fl = g.foil_label, from = r.photo ? 'da foto' : 'do vídeo';
-  let card = { ...r.card_info[x.card], id: x.card }, options = null, foil = x.foil;
+  let card = { ...r.card_info[x.card], id: x.card }, options = null, foil = x.foil, fanAt = 0;
   let lists = [...(x.lists || [])];
   // as listas que a carta toca: as que a têm e as que a pessoa marcou
   const editRows = r.kind === 'abertura' && !RO() ? (S.lists?.lists || []).filter(l => l.game === r.game && (lists.includes(l.id) || listMember(l, x.card, r.card_info[x.card]))) : [];
@@ -2789,10 +2814,10 @@ function editCard(uid) {
       <form class="editcard" id="edit-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
         <h2>Editar carta #${x.n}</h2>
-        <div class="editpreview${x.crop ? '' : ' pick'}">
-          ${x.crop ? `<img src="${esc(x.crop)}" alt="Recorte ${from}">` : ''}${img(card, false, x.lang)}
+        ${x.crop ? compareFanHtml(card, x.lang, x.crop, from) : ''}
+        <div class="${x.crop ? 'compareinfo' : 'editpreview pick'}">${x.crop ? '' : img(card, false, x.lang)}
           <div><b>${esc(cardName(card, x.lang))}</b>${x.lang === 'pt' && card.img_pt ? ` ${LANG_PT}` : ''}<div class="muted">${esc(card.version || '')}</div>
-            <div class="muted">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div>
+            <div class="muted small">${esc(rar(card.rarity, r.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div>
             ${swapped ? '<button type="button" class="linkbtn" id="edit-undo">Voltar à reconhecida</button>' : ''}</div>
         </div>
         <details class="swapcard"${!swapped && x.check?.status === 'divergente' ? ' open' : ''}><summary>${swapped ? 'Carta trocada' : 'É outra carta? Trocar'}</summary>
@@ -2808,6 +2833,7 @@ function editCard(uid) {
         <div class="actions"><button class="btn" id="edit-save">Salvar</button></div>
         <p class="error" id="edit-error" hidden></p>
       </form>`;
+    wireCompareFan($('#edit-form .comparefan'), card, x.lang, from, fanAt, i => { fanAt = i; });
     $('#edit-foil').onchange = ev => { foil = ev.target.checked; };
     document.querySelectorAll('#edit-form [id^="edit-list-"]:not(#edit-lists-auto)').forEach(sw => {
       sw.onchange = () => { const id = +sw.id.slice(10); lists = sw.checked ? [...lists, id] : lists.filter(i => i !== id); };
@@ -2816,13 +2842,13 @@ function editCard(uid) {
       try { await api(`/api/runs/${r.id}/cards/${encodeURIComponent(uid)}`, json({ lists_auto: true }, 'PATCH')); $('#dlg').close(); closeSwipe(); await refresh(); }
       catch (e) { $('#edit-error').textContent = e.message; $('#edit-error').hidden = false; }
     };
-    if ($('#edit-undo')) $('#edit-undo').onclick = () => { card = { ...r.card_info[x.card], id: x.card }; render(); };
+    if ($('#edit-undo')) $('#edit-undo').onclick = () => { card = { ...r.card_info[x.card], id: x.card }; fanAt = 0; render(); };
     $('#edit-options').onclick = ev => {
       const b = ev.target.closest('[data-opt]');
-      if (b) { card = options[+b.dataset.opt]; render(); }
+      if (b) { card = options[+b.dataset.opt]; fanAt = 0; render(); }
     };
     // aberta pela pessoa, a busca já fica pronta para digitar; aberta sozinha (a IA discordou), sem abrir o teclado
-    const search = focus => { if ($('.swapcard').open && !$('#edit-search').childElementCount) cardSearch($('#edit-search'), r.game, c => { card = c; render(); }, focus); };
+    const search = focus => { if ($('.swapcard').open && !$('#edit-search').childElementCount) cardSearch($('#edit-search'), r.game, c => { card = c; fanAt = 0; render(); }, focus); };
     $('.swapcard').ontoggle = () => search(true);
     search(false);
     $('#edit-form').onsubmit = async ev => {
