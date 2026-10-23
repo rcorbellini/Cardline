@@ -177,6 +177,21 @@ def test_an_image_the_backup_source_does_not_have_leaves_the_catalog(settings, m
     assert built == [[("pkm-xyz-1", "en")]]
 
 
+def test_two_tcgplayer_groups_with_the_same_abbreviation_go_to_the_set_with_the_closest_name():
+    """A 30th Celebration e a Classic Collection dela são "30C" no TCGplayer: cada set fica com o grupo do nome dele."""
+    groups = [{"groupId": 24722, "name": "ME: 30th Celebration", "abbreviation": "30C"},
+              {"groupId": 24837, "name": "ME: 30th Celebration Classic Collection", "abbreviation": "30C"},
+              {"groupId": 1, "name": "Destined Rivals", "abbreviation": "DRI"}]
+    by_abbr: dict = {}
+    for g in groups:
+        by_abbr.setdefault(g["abbreviation"].lower(), []).append(g)
+    row = lambda code, name, abbr: {"code": code, "name": name, "abbr": abbr}  # noqa: E731
+    assert catalog.group_for(row("pkm-30th", "30th Celebration", "30C"), by_abbr)["groupId"] == 24722
+    assert catalog.group_for(row("pkm-30th-c", "30th Classic Collection", "30C"), by_abbr)["groupId"] == 24837
+    assert catalog.group_for(row("pkm-sv10", "Destined Rivals", "DRI"), by_abbr)["groupId"] == 1
+    assert catalog.group_for(row("pkm-x", "Nada", "ZZZ"), by_abbr) is None
+
+
 def test_codes_and_images_by_game(settings):
     assert games.of_code("mtg-fra") is games.MAGIC and games.of_code("pkm-sv01-001") is games.POKEMON
     assert games.of_code("P1") is games.LORCANA and games.short_code("mtg-fra") == "FRA"

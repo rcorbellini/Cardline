@@ -278,12 +278,27 @@ def sync_quest_sets(con) -> int:
     return added
 
 
+def group_for(s, by_abbr: dict[str, list[dict]]) -> dict | None:
+    """O grupo do set no TCGplayer, pela sigla. Com mais de um grupo com a mesma sigla (a 30th Celebration e a Classic
+    Collection dela são "30C" lá), o de nome mais parecido com o do set: antes, os dois sets ficavam com o último grupo da
+    lista, e a 30th Celebration buscava preço e ícone na Classic Collection."""
+    found = by_abbr.get((s["abbr"] or s["code"]).lower(), [])
+    if len(found) <= 1:
+        return found[0] if found else None
+    words = lambda name: set(re.findall(r"[a-z0-9]+", name.lower()))  # noqa: E731
+    mine = words(s["name"])
+    return max(found, key=lambda g: len(mine & words(g["name"])) / max(1, len(mine | words(g["name"]))))
+
+
 def _sync_icons(settings: Settings, con, game: str, sets: list, strict: bool, force: bool) -> int:
     groups = json.loads(lorcast.fetch(f"{tcgcsv(game)}/groups"))["results"]
-    by_abbr = {g["abbreviation"].lower(): g for g in groups if g.get("abbreviation")}
+    by_abbr: dict[str, list[dict]] = {}
+    for g in groups:
+        if g.get("abbreviation"):
+            by_abbr.setdefault(g["abbreviation"].lower(), []).append(g)
     done = 0
     for s in sets:
-        group = by_abbr.get((s["abbr"] or s["code"]).lower())
+        group = group_for(s, by_abbr)
         if group is None:
             continue
         with con:
