@@ -1393,6 +1393,10 @@ function setIcon(code, cls = 'seticon') {
 }
 const setTitle = code => S.meta.sets.find(x => x.code === code)?.name || `set ${shortCode(code)}`;
 const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic e Pokémon, os já baixados
+// a trilha do topo das páginas de dentro (docs/design.md, "A trilha do topo"): os links até aqui, cinza, e por último o título
+// da página, que é o h2. Os rótulos são HTML: escape o que vem de fora
+const crumbs = (links, title) => `<nav class="crumbs" aria-label="Caminho"><ol>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}
+  <li><h2 aria-current="page">${title}</h2></li></ol></nav>`;
 const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados' };  // o tipo na trilha do topo da pipeline
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', selados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
@@ -1502,8 +1506,7 @@ function renderJob() {
   if (j.kind === 'precos' && j.result) rows.push(['Sets', (r.sets || []).map(esc).join(', ') || '—'], ['Cartas', `${money(r.cards_before)} → ${money(r.cards_after)}${pctDelta(r.cards_before, r.cards_after)}`],
     ...(r.sealed ? [['Selados', `${money(r.sealed_before)} → ${money(r.sealed_after)} (${r.sealed} ${r.sealed === 1 ? 'item' : 'itens'})`]] : []));
   if (j.kind === 'redes' && j.result) rows.push(['Vídeos lidos', r.videos], ['Visualizações', `${fmtInt(r.views_before)} → ${fmtInt(r.views_after)}`]);
-  patch($('#view-job'), `<a class="back" href="#/pipelines">← Pipelines</a>
-    <div class="runtitle"><h2>Atualização #${j.id}</h2><span class="kindchip job">${esc(j.label)}</span>${statusChip(j)}</div>
+  patch($('#view-job'), `<div class="runtitle">${crumbs([['#/pipelines', 'Pipelines'], ['#/pipelines?tipo=atualizacao', 'Atualizações']], `#${j.id}`)}<span class="kindchip job">${esc(j.label)}</span>${statusChip(j)}</div>
     ${j.status === 'running' && j.kind !== 'sync' ? `<div class="bar"><i style="width:${Math.round((j.progress ?? 0) * 100)}%"></i></div>` : ''}
     <p class="${j.status === 'failed' ? 'error' : 'runsub'}">${esc(j.message || '')}</p>
     <div class="panel jobinfo"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
@@ -1515,7 +1518,7 @@ function renderRuns() {
   const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Selados']];
   const upd = runKind === 'atualizacao', base = `#/pipelines?jogo=${S.game}`;
   const head = upd
-    ? `<a class="back" href="${base}">← Pipelines</a><div class="toolbar"><h2>Atualizações</h2></div>`
+    ? `<div class="runtitle">${crumbs([[base, 'Pipelines']], 'Atualizações')}</div>`
     : `<div class="toolbar"><h2>Pipelines</h2>
       <div class="seg" role="group" aria-label="Tipo de pipeline">${filters.map(([k, label]) =>
         `<button data-runkind="${k}" aria-pressed="${runKind === k}">${label}</button>`).join('')}</div>
@@ -1626,11 +1629,8 @@ function renderRun() {
   const resumeLabel = fromLabel(r, r.resume_from);
   // o topo é a trilha (docs/design.md, "A trilha do topo"): Pipelines › o tipo (a lista filtrada nele) › #id, que é o título.
   // O tipo está na trilha, então o chip do tipo sai do título (fica só o dos parceiros)
-  const crumbs = `<nav class="crumbs" aria-label="Caminho"><ol>
-    <li><a href="#/pipelines?jogo=${r.game}">Pipelines</a></li>
-    <li><a href="#/pipelines?jogo=${r.game}&tipo=${r.kind}">${KIND_CRUMB[r.kind] || esc(r.kind)}</a></li>
-    <li><h2 aria-current="page">#${r.id}</h2></li></ol></nav>`;
-  patch($('#r-title'), `<div class="runtitle">${crumbs}${partnerChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}</div>`);
+  const trail = crumbs([[`#/pipelines?jogo=${r.game}`, 'Pipelines'], [`#/pipelines?jogo=${r.game}&tipo=${r.kind}`, KIND_CRUMB[r.kind] || esc(r.kind)]], `#${r.id}`);
+  patch($('#r-title'), `<div class="runtitle">${trail}${partnerChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}</div>`);
   const adm = r.options?.admin_reprocessed, admEdit = r.options?.admin_edited;
   // a data e as contagens saíram daqui: a data da execução fica no bloco dos passos, e as contagens nos números e nas listas
   const sub = [
@@ -1679,8 +1679,10 @@ function renderRun() {
   // quem passou do limite do dia) e o Excluir, junto do botão principal
   const del = '<button class="btn danger" data-action="delete">Excluir</button>';
   $('#r-rerun').hidden = !canRun && !(held && !RORUN());
-  patch($('#r-rerun'), held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>${del}` : canRun ? `${resume}${del}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
-    <span class="rerunpick"><select id="r-from">${fromOptions(r)}</select><button class="btn ghost" data-action="rerun">Rodar</button></span></div>` : '');
+  patch($('#r-rerun'), held && !RORUN() ? `<span class="stepsacts"><button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>${del}</span>`
+    : canRun ? `<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
+    <span class="rerunpick"><select id="r-from">${fromOptions(r)}</select><button class="btn ghost" data-action="rerun">Rodar</button></span></div>
+    <span class="stepsacts">${resume}${del}</span>` : '');
   // a data da última execução (a de quando foi gravado saiu do topo). Sem a duração: depois de um "rodar a partir de", ela é só do trecho
   patch($('#r-stepshead'), `<h3>Execução</h3>${r.started_at ? `<span class="muted runwhen">${active(r) ? 'desde ' : ''}<time datetime="${esc(r.started_at)}" title="${active(r) ? 'Começou' : 'Executada'} em ${dt(r.started_at)}">${dt(r.started_at)}</time></span>`
     : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}`);
@@ -5738,7 +5740,7 @@ function listAlerts(l) {
 }
 function renderList() {
   const box = $('#col-listas'), l = S.lists.lists.find(x => x.id === S.listId);
-  if (!l) { box.dataset.list = ''; LV = null; patch(box, `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a><p class="empty">Lista não encontrada: ela pode ser de outro jogo.</p>`); return; }
+  if (!l) { box.dataset.list = ''; LV = null; patch(box, `<div class="runtitle">${crumbs([[`#/colecao/listas?jogo=${S.game}`, 'Listas']], 'Não encontrada')}</div><p class="empty">Lista não encontrada: ela pode ser de outro jogo.</p>`); return; }
   const add = S.listAdd && !RO(), page = `${l.id}${add ? '+' : ''}`;
   if (box.dataset.list !== page || !LV) {
     box.innerHTML = '<div id="list-head"></div><div id="list-filters"></div><div id="list-body"></div>';
@@ -5746,8 +5748,7 @@ function renderList() {
     listFilters(l, add);
   }
   if (add) {
-    patch($('#list-head'), `<a class="back" href="${listUrl(l)}">← ${esc(l.name)}</a>
-      <div class="runtitle"><h2>Adicionar ${addLabel(l)}</h2><span class="spacer"></span>
+    patch($('#list-head'), `<div class="runtitle">${crumbs([[`#/colecao/listas?jogo=${S.game}`, 'Listas'], [listUrl(l), esc(l.name)]], 'Adicionar')}<span class="spacer"></span>
         <a class="btn ghost small" href="${listUrl(l)}">Ver a lista (${nint(l.cards.length + (l.has_side ? l.side.cards.length : 0))})</a></div>
       <p class="runsub">Procure no catálogo dos sets. As que você tem aparecem coloridas, e as que já estão na lista têm o ✓.
         Toque numa carta para ver o detalhe e pôr na lista.</p>`);
@@ -5758,8 +5759,7 @@ function renderList() {
   const left = l.total - l.have, sideLeft = l.has_side ? l.side.total - l.side.have : 0;
   const sub = l.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam).'
     : `Uma de cada carta${l.foil_only ? `, só cópias ${esc(G().foil_label.toLowerCase())}` : ''}.`;
-  patch($('#list-head'), `<a class="back" href="#/colecao/listas?jogo=${S.game}">← Listas</a>
-    <div class="runtitle"><h2>${esc(l.name)}</h2><span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
+  patch($('#list-head'), `<div class="runtitle">${crumbs([[`#/colecao/listas?jogo=${S.game}`, 'Listas']], esc(l.name))}<span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
     <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar o texto</button>' : ''}</p>
     ${listAlerts(l)}
     <div class="stats">${l.has_side
@@ -6346,9 +6346,8 @@ function renderTrade() {
   const section = (title, sub, list, usd, add) => `<section class="panel tradeside"><div class="blockhead"><h3>${title}</h3><span class="kindchip">${list.length}</span><span class="muted small">${sub}</span><span class="sum num">${money(usd)}</span>${add}</div>
     ${list.length ? `<ul class="tradeitems">${list.map(i => tradeItem(t, i)).join('')}</ul>` : '<p class="muted small">Nada ainda.</p>'}</section>`;
   patch($('#view-trade'), `
-    <a class="back" href="#/negociacoes">← Negociações</a>
-    <div class="tradetitle">${avatar(t.other)}<div><h2>Negociação com ${esc(t.other.name || who)}</h2>
-      <a class="muted" href="/@${esc(t.other.handle)}">${who}</a></div><span class="spacer"></span>${tradeChip(t)}</div>
+    <div class="runtitle">${crumbs([['#/negociacoes', 'Negociações']], esc(t.other.name || who))}</div>
+    <div class="tradewho">${avatar(t.other, 'small')}<span>${who}</span>${tradeChip(t)}</div>
     ${tradeProfile(t, who)}
     <div class="stats tradestats">
       ${statCard('Você recebe', money(t.receive.usd), `${t.receive.n} ${t.receive.n === 1 ? 'item' : 'itens'}`)}

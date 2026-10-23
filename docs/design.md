@@ -752,16 +752,19 @@ mesmo em todos os gráficos:
   Cartas...). A coluna do lado (o vídeo com overlay, a narração e as redes) só existe na abertura; sem ela
   (`.cols.single`), a principal ocupa a largura toda.
 - **A trilha do topo (23/10/2026):** no lugar do "← Pipelines" e do "Pipeline #112", o título é uma trilha:
-  **Pipelines › Coleção › #112** (`nav.crumbs`, uma `ol`). "Pipelines" leva à lista, o tipo (Abertura, Coleção ou Selados,
+  **Pipelines › Coleção › #112** (`crumbs(links, título)`, um `nav.crumbs` com uma `ol`). Vale para **toda página de
+  dentro**, no lugar do antigo "← Voltar" (`.back`, que saiu): Pipelines › Atualizações (› #377), Listas › Teste
+  (› Adicionar), Negociações › o nome da pessoa (embaixo, a foto, o @ e o estado da negociação, em `.tradewho`). O último
+  item é curto, para a trilha caber numa linha no celular. "Pipelines" leva à lista, o tipo (Abertura, Coleção ou Selados,
   `KIND_CRUMB`) leva à lista já filtrada nele (`?tipo=`), e o número é o `h2` (`aria-current="page"`). Os links são
   cinza e do tamanho de 20 px, o número tem 24 px, e a seta "›" é cinza. O chip do tipo saiu do título, porque a trilha
   já diz; os outros chips (status, repetida, parceiros, redes) ficam na mesma linha e quebram para baixo no celular.
 - **A data fica nos passos (23/10/2026):** "Gravado em… · 92 cartas" saiu do topo. O bloco dos passos ganhou o
   cabeçalho **Execução**, com a data e a hora da última execução à direita (`started_at` da pipeline; "desde" enquanto
   roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho.
-- **As ações da execução ficam no rodapé dos passos** (`.stepsfoot`, 22/10 e 23/10/2026): o principal "Continuar de…" ou
-  "Reprocessar com as edições", **o Excluir logo ao lado dele**, e "Rodar de novo a partir de" [passo ou etapa guardada] +
-  "Rodar". Com a pipeline esperando o limite do dia, o rodapé tem o "Rodar agora" e o Excluir. Nada disso fica no título.
+- **As ações da execução ficam no rodapé dos passos** (`.stepsfoot`, 22/10 e 23/10/2026): primeiro "Rodar de novo a
+  partir de" [passo ou etapa guardada] + "Rodar"; depois, juntos (`.stepsacts`), o principal "Continuar de…" ou
+  "Reprocessar com as edições" e **o Excluir logo ao lado dele**. Com a pipeline esperando o limite do dia, o rodapé tem o "Rodar agora" e o Excluir. Nada disso fica no título.
   Em 23/10 o Excluir foi para o cabeçalho Execução, ao lado da data, e o dono reprovou: o lugar dele é junto do Reprocessar.
 - **Os ajustes da identificação num card só** (`#r-opts`, 22/10/2026): Como foi gravado, Sets, Coleção e listas e Foil são
   seções do mesmo `.panel`, separadas por uma linha, em vez de um card cada.

@@ -497,10 +497,9 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .bar.stack i:only-child { border-radius: 999px; }
 .thumbs { display: flex; gap: 4px; margin: 12px 0 10px; overflow: hidden; }
 .thumbs img { width: 40px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px; flex: none; background: var(--panel-2); }
-.back { display: inline-block; margin: 18px 0 4px; text-decoration: none; font-size: 14px; }
 .runtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 18px 0 4px; }
 .runtitle h2 { margin: 0; font-size: 24px; }
-/* a trilha do topo da pipeline: Pipelines › Coleção › #112. Os dois primeiros são links cinza, o último é o título */
+/* a trilha do topo das páginas de dentro (crumbs()): Pipelines › Coleção › #112, Negociações › Fulano... Os links são cinza, o último é o título */
 .crumbs ol { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; margin: 0; padding: 0; list-style: none; }
 .crumbs li { display: flex; align-items: baseline; min-width: 0; }
 .crumbs li + li::before { content: "›"; margin: 0 10px; color: var(--muted); font-size: 20px; }
@@ -639,6 +638,7 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 /* rodar de novo, no rodapé dos passos */
 .stepsfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 16px 14px; border-top: 1px solid var(--line); }
 .stepsfoot .rerun { flex: 1 1 320px; gap: 8px 10px; }
+.stepsacts { display: flex; flex-wrap: wrap; gap: 10px 12px; }  /* o Reprocessar e o Excluir, juntos, depois do rodar de novo */
 .stepsfoot .rerun label { font-size: 14px; color: var(--muted); }
 .rerunpick { flex: 1 1 260px; display: flex; gap: 8px; min-width: 0; }
 .stepsfoot .rerunpick select { flex: 1; width: 0; min-width: 0; }
@@ -1359,10 +1359,8 @@ nav.tabs a { white-space: nowrap; flex: none; }
 .runrow.traderow { grid-template-columns: 44px minmax(0, 1fr) 64px; }
 .avatar.row { width: 44px; height: 44px; font-size: 18px; }
 .traderow .tline { color: var(--text); }
-.tradetitle { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; min-width: 0; }
-.tradetitle > div { display: grid; min-width: 0; }
-.tradetitle h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
-.tradetitle .spacer { flex: 1; }
+.tradewho { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 4px; color: var(--muted); font-size: 14px; }  /* a foto, o @ e o estado da negociação, embaixo da trilha */
+.crumbs h2 { overflow-wrap: anywhere; }
 /* no computador, as três lado a lado; no celular, as duas colunas de sempre e a diferença na linha inteira */
 @media (min-width: 561px) { .tradestats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .tradestats .stat:last-child { grid-column: 1 / -1; } }
