@@ -1766,28 +1766,8 @@ function renderRun() {
   const nrep = r.repeated || 0;
   runCardsHead('Cartas', cards.length, `<span class="sum num">${money(cards.reduce((s, x) => s + (x.price_now ?? x.price_open ?? 0), 0))}</span>${cards.length && !RORUN() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
     title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : ''}`);
-  // as cartas que o reconhecimento viu sem firmar entram na lista, no lugar delas no vídeo, como "Carta não identificada":
-  // a pessoa identifica (as sugestões, a mais provável primeiro) ou descarta
-  const unknown = unknownItems(r);
-  const tline = t => r.photo || t == null ? '' : r.original
-    ? `<button type="button" class="linkbtn tseek" data-action="orig-seek" data-t="${t}" title="Ver a carta no vídeo original" aria-label="Ver a carta no vídeo, aos ${fmtT(t)} segundos">▶ ${t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</button>`
-    : t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's';
-  const unknownRow = u => {
-    const c = r.card_info[u.candidates[0]?.card_id];
-    return `<li class="swipe" data-unsure="${esc(u.uid)}"${editable ? '' : ' data-noremove'}>
-      ${editable ? `<div class="swipe-act left"><button data-action="unsure-pick" data-uid="${esc(u.uid)}" aria-label="Identificar a carta">${PENCIL}<span>Identificar</span></button></div>
-      <div class="swipe-act right"><button data-action="unsure-dismiss" data-uid="${esc(u.uid)}" aria-label="Descartar a carta não identificada">${TRASH}<span>Descartar</span></button></div>` : ''}
-      <div class="pull unknown${editable ? ' draggable' : ''}" title="Fica fora da coleção até você dizer qual é">
-      <span class="n">?</span>
-      ${u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}" draggable="false">` : '<span class="noimg">sem recorte</span>'}
-      <div class="info"><div class="unknowntitle"><b>Carta não identificada</b></div><div class="ver">${c ? `Pode ser ${esc(cardName(c))}` : 'Diga qual é'}</div>
-        ${editable ? `<div class="line"><button type="button" class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Identificar</button></div>` : ''}
-        ${tline(u.t) ? `<div class="line">${tline(u.t)}</div>` : ''}
-      </div></div></li>`;
-  };
-  const rowsBefore = t => { const out = []; while (unknown.length && (t == null || (unknown[0].t ?? 0) <= t)) out.push(unknownRow(unknown.shift())); return out.join(''); };
-  patch($('#r-cards'), cards.length || unknown.length ? cards.map(x => {
-    const lead = rowsBefore(x.t);
+  // a carta que o reconhecimento viu sem firmar fica em Para conferir (`renderUnsure`), não na lista: aqui só as identificadas
+  patch($('#r-cards'), cards.length ? cards.map(x => {
     const c = r.card_info[x.card], rr = rar(c.rarity, r.game);
     const check = x.check?.status === 'divergente'
       ? `<span class="warn" title="${esc(x.check.model)} leu: ${esc(x.check.name)} · ${esc(x.check.number)}">⚠ conferir</span>` : '';
@@ -1795,7 +1775,7 @@ function renderRun() {
     const marks = (x.lists || []).map(id => S.lists?.lists.find(l => l.id === id)).filter(Boolean);
     const listsBlock = marks.length ? cardListsDl(marks.map(l => cardListRow(l, listMember(l, x.card, c), false, { link: true }))) : '';
     const removedMark = x.lists_edited && !marks.length && (x.lists_auto || []).length;
-    return lead + `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}"${editable ? '' : ' data-noremove'}>
+    return `<li class="swipe${x === best ? ' best' : ''}" data-uid="${esc(x.uid)}"${editable ? '' : ' data-noremove'}>
       ${editable ? `<div class="swipe-act left"><button data-action="edit-card" data-uid="${esc(x.uid)}" aria-label="Editar a carta ${name}">${PENCIL}<span>Editar</span></button></div>` : ''}
       ${editable ? `<div class="swipe-act right"><button data-action="remove-card" data-uid="${esc(x.uid)}" aria-label="Remover a carta ${name}">${TRASH}<span>Remover</span></button></div>` : ''}
       <div class="pull${editable ? ' draggable' : ''}" data-card="${esc(x.card)}" data-foil="${x.foil}" title="${x === best ? 'Melhor carta' : ''}">
@@ -1813,7 +1793,7 @@ function renderRun() {
           ? (r.original ? `<button type="button" class="linkbtn tseek" data-action="orig-seek" data-t="${x.t}" title="Ver a carta no vídeo original" aria-label="Ver a carta #${x.n} no vídeo, aos ${fmtT(x.t)} segundos">▶ ${x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</button>`
             : x.t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's') : '—'}`}</div>
       </div>${listsBlock ? `<div class="pulllists">${listsBlock}</div>` : ''}</div></li>`;
-  }).join('') + rowsBefore(null) : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
+  }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando a identificação terminar.' : 'Nenhuma carta identificada.'}</p>`);
 
   const removed = r.removed || [];
   const pending = r.status === 'stale';
@@ -1846,7 +1826,7 @@ const boosterSets = () => gameSets().filter(x => x.booster).slice().reverse();
 // o card que ensina o gesto da lista: a carta de mentira desliza para um lado e para o outro, mostrando os dois botões
 // (docs/design.md, "O card do deslizar"). Só com o que editar na lista; fechado pelo ✕, não volta
 function renderSwipeTip(r, editable) {
-  const packs = r.kind === 'lacrados', has = packs ? (r.pack_items || []).length : (r.cards || []).length || unknownItems(r).length;
+  const packs = r.kind === 'lacrados', has = packs ? (r.pack_items || []).length : (r.cards || []).length;
   const what = packs ? 'o booster' : 'a carta';
   patch($('#r-cardstip'), editable && has ? tipCard('pipeline-deslizar', 'Deslize para editar',
     `<span class="swipedemo" aria-hidden="true"><span class="sd-act l">${PENCIL}Editar</span><span class="sd-act r">${TRASH}Remover</span>
@@ -2169,25 +2149,31 @@ function renderRunLists(r, editable) {
 async function changeRunLists(r, ids) {
   try { await api(`/api/runs/${r.id}`, json({ lists: ids }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 }
-// as cartas vistas sem firmar (no vídeo ou na foto) vão para a lista, como "Carta não identificada", na ordem do vídeo; o painel
-// Para conferir fica com o resto (a carta que falta num booster, o selado que não é booster, a sugestão de foil)
+// as cartas vistas sem firmar (no vídeo ou na foto), na ordem do vídeo: ficam em Para conferir, como "Carta não identificada", com
+// o palpite (pedido do dono, 23/10/2026; antes ficavam no meio da lista de cartas), antes do resto (a carta que falta num
+// booster, o selado que não é booster, a sugestão de foil)
 const unknownItems = r => r.kind === 'lacrados' ? [] : (r.unsure_items || []).filter(u => u.reason === 'weak' || u.reason === 'unknown')
   .sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+// o instante da carta no vídeo: com o original à mão, leva até ele
+const seekLine = (r, t) => r.photo || t == null ? '' : r.original
+  ? `<button type="button" class="linkbtn tseek" data-action="orig-seek" data-t="${t}" title="Ver a carta no vídeo original" aria-label="Ver a carta no vídeo, aos ${fmtT(t)} segundos">▶ ${t.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}s</button>`
+  : t.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 's';
 // uma linha fixa dos grupos (Para conferir, Removidas, Descartadas): o mesmo desenho da linha da carta, sem deslizar. O recorte
 // e a imagem oficial abrem a comparação grande (`inspect`)
-function staticPull(r, { n = '', crop, c, lang, title, sub = '', acts = '', cls = '', inspect = '' }) {
+function staticPull(r, { n = '', crop, c, lang, title, sub = '', when = '', acts = '', cls = '', inspect = '' }) {
   const from = r.photo ? 'da foto' : 'do vídeo';
   const pics = `${crop ? `<img loading="lazy" src="${esc(crop)}" alt="Recorte ${from}">` : '<span class="noimg">sem recorte</span>'}${c ? img(c, false, lang) : ''}`;
   return `<li><div class="pull${c ? '' : ' unknown'}${cls ? ' ' + cls : ''}"><span class="n">${n}</span>
     ${inspect ? `<button type="button" class="pullpics" data-action="inspect" ${inspect} aria-label="Ver o recorte ${from}${c ? ' ao lado da carta' : ''} em tamanho grande">${pics}</button>` : `<span class="pullpics">${pics}</span>`}
-    <div class="info"><div class="ptitle"><b>${title}</b></div>${sub ? `<div class="ver">${sub}</div>` : ''}${acts ? `<div class="line pullacts">${acts}</div>` : ''}</div></div></li>`;
+    <div class="info"><div class="ptitle"><b>${title}</b></div>${sub ? `<div class="ver">${sub}</div>` : ''}${when ? `<div class="line">${when}</div>` : ''}${acts ? `<div class="line pullacts">${acts}</div>` : ''}</div></div></li>`;
 }
 function renderUnsure(r, editable) {
-  const listed = new Set(unknownItems(r).map(u => u.uid));
-  const items = (r.unsure_items || []).filter(u => !listed.has(u.uid)), gone = r.dismissed || [], hints = r.foil_hints || [];
+  const seen = unknownItems(r), listed = new Set(seen.map(u => u.uid));
+  const items = [...seen, ...(r.unsure_items || []).filter(u => !listed.has(u.uid))], gone = r.dismissed || [], hints = r.foil_hints || [];
   const foilWord = esc(G(r.game).foil_label.toLowerCase());
   const unsureRows = items.map(u => { const t = unsureText(r, u), c = r.card_info?.[u.candidates[0]?.card_id];
     return staticPull(r, { n: '?', crop: u.crop, c, title: esc(t.title), sub: esc(t.text), inspect: `data-kind="unsure" data-uid="${esc(u.uid)}"`,
+      when: listed.has(u.uid) ? seekLine(r, u.t) : '',
       acts: editable ? `<button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
         <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button>` : '' }); });
   // a detecção de foil só sugere: a carta já está na pipeline, e o acabamento muda quando a pessoa confirma
