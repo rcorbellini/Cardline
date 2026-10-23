@@ -591,6 +591,30 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .swipe-act.left button { opacity: var(--swl); }
 .swipe-act.right button { opacity: var(--swr); }
 @media (prefers-reduced-motion: reduce) { .pull.draggable, .swipe { transition: none; } }
+/* o card do deslizar (renderSwipeTip): uma linha de mentira, no tamanho de verdade da altura, que vai para a direita
+   (Editar) e para a esquerda (Remover) e volta, em 4,8 s. Sem animação, fica parada mostrando os dois botões ao lado */
+#r-cardstip .tipcard { margin: 0 0 14px; }
+.swipedemo { position: relative; display: block; height: 56px; margin: 8px 0 2px; max-width: 360px; border-radius: 12px; overflow: hidden; }
+.swipedemo .sd-act { position: absolute; top: 0; bottom: 0; width: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font: 650 12px/1 system-ui, sans-serif; opacity: 0; animation: sd-l 4.8s ease-in-out infinite; }
+.swipedemo .sd-act svg { width: 18px; height: 18px; }
+.swipedemo .sd-act.l { left: 0; background: var(--accent); color: var(--accent-ink); }
+.swipedemo .sd-act.r { right: 0; background: var(--danger); color: #fff; animation-name: sd-r; }
+.swipedemo .sd-row { position: absolute; inset: 0; display: grid; grid-template-columns: 14px 30px 30px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 10px;
+  border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); animation: sd-move 4.8s ease-in-out infinite; }
+.swipedemo .sd-n { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.swipedemo .sd-img { height: 42px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+.swipedemo .sd-lines { display: grid; gap: 6px; }
+.swipedemo .sd-lines i { display: block; height: 8px; width: 70%; border-radius: 4px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.swipedemo .sd-lines i + i { width: 45%; }
+@keyframes sd-move { 0%, 8% { transform: none; } 20%, 36% { transform: translateX(72px); } 48%, 56% { transform: none; } 68%, 84% { transform: translateX(-72px); } 96%, 100% { transform: none; } }
+@keyframes sd-l { 0%, 8% { opacity: 0; } 20%, 36% { opacity: 1; } 48%, 100% { opacity: 0; } }
+@keyframes sd-r { 0%, 56% { opacity: 0; } 68%, 84% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .swipedemo .sd-act, .swipedemo .sd-row { animation: none; }
+  .swipedemo .sd-act { opacity: 1; }
+  .swipedemo .sd-row { left: 72px; right: 72px; }
+}
 .btn.small { height: 30px; padding: 0 10px; font-size: 13px; }
 /* a página da pipeline: os ajustes (como foi gravado, sets, coleção e listas, foil) são painéis, e as cartas, o Para conferir, as
    removidas e as descartadas são grupos das listas (.listgroup), todos no mesmo vidro. As linhas dentro deles não são vidro

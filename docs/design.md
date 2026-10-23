@@ -785,6 +785,15 @@ mesmo em todos os gráficos:
   baixo das imagens. A coluna (`.runmain`) e os `.runsets` têm `min-width: 0`/`minmax(0, 1fr)`: o select dos sets, com nomes
   longos, alargava a página na abertura.
 
+### O card do deslizar (23/10/2026, pedido do dono)
+Acima do bloco das cartas (ou dos boosters) da pipeline, um `tipCard` ("Deslize para editar", id
+`pipeline-deslizar`) ensina o gesto da lista: uma linha de mentira (o número, as duas imagens e duas barras de
+texto, no fundo raso das linhas) desliza para a direita mostrando o Editar, volta, desliza para a esquerda
+mostrando o Remover e volta, em 4,8 s, sem parar. Os botões têm as cores de verdade (destaque e perigo). Embaixo,
+uma linha: "Arraste a carta para a direita para editar, ou para a esquerda para remover." Só aparece quando a lista
+tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo card de explicação. Com
+"reduzir movimento", a linha fica parada no meio, com os dois botões à mostra.
+
 ### Seletor em menu (22/10/2026, pedido do dono)
 - **Nenhum `<select>` nativo na página da pipeline e nos diálogos dela:** cada um vira um botão no estilo do "+ Adicionar"
   (`.btn.ghost.menusel`, o escolhido e o chevron) que abre as opções no mesmo menu do botão (`.menupop`), com a escolhida

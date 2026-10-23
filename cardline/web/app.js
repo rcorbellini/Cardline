@@ -1558,6 +1558,7 @@ function runSkeleton() {
     <div class="cols">
       <div class="runmain"><section class="panel runopts" id="r-opts" aria-label="Como identificar as cartas"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div></section>
         <div id="r-orig"></div><div id="r-unsure"></div>
+        <div id="r-cardstip"></div>
         <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul><div id="r-cardsfoot"></div></section>
         <div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side" id="r-side"><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
@@ -1737,6 +1738,7 @@ function renderRun() {
   $('#r-opts').hidden = !['#r-mode', '#r-sets', '#r-listpick', '#r-foil'].some(id => $(id).innerHTML.trim());  // os ajustes são um card só
   $('#r-side').hidden = !['#r-video', '#r-narr', '#r-yt'].some(id => $(id).innerHTML.trim());  // sem vídeo com overlay (cadastro), a coluna do lado some
   $('#view-run .cols').classList.toggle('single', $('#r-side').hidden);
+  renderSwipeTip(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   patch($('#r-cardsfoot'), '');
@@ -1821,6 +1823,16 @@ function renderRun() {
 
 // ---- registro de selados: os boosters da pilha, com correção de set, remoção e inclusão ----
 const boosterSets = () => gameSets().filter(x => x.booster).slice().reverse();
+// o card que ensina o gesto da lista: a carta de mentira desliza para um lado e para o outro, mostrando os dois botões
+// (docs/design.md, "O card do deslizar"). Só com o que editar na lista; fechado pelo ✕, não volta
+function renderSwipeTip(r, editable) {
+  const packs = r.kind === 'lacrados', has = packs ? (r.pack_items || []).length : (r.cards || []).length || unknownItems(r).length;
+  const what = packs ? 'o booster' : 'a carta';
+  patch($('#r-cardstip'), editable && has ? tipCard('pipeline-deslizar', 'Deslize para editar',
+    `<span class="swipedemo" aria-hidden="true"><span class="sd-act l">${PENCIL}Editar</span><span class="sd-act r">${TRASH}Remover</span>
+      <span class="sd-row"><span class="sd-n"></span><span class="sd-img"></span><span class="sd-img"></span><span class="sd-lines"><i></i><i></i></span></span></span>`,
+    `Arraste ${what} para a direita para editar, ou para a esquerda para remover.`) : '');
+}
 function renderPacks(r, editable) {
   const packs = r.pack_items || [], removed = r.removed || [], pending = r.status === 'stale';
   runCardsHead(packs.some(p => p.product) ? 'Selados' : 'Boosters', packs.length, `<span class="sum num">${money(packs.reduce((s, p) => s + (p.price_now ?? p.price_open ?? 0), 0))}</span>`);
