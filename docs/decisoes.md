@@ -993,6 +993,35 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **Conferido nas fontes de verdade:** o MEP fica com 88 de 89 imagens em inglês e 88 em português, e a Mega Evolution Energy
   com as 8, todas com o nome batendo; a 30th Classic Collection fica sem (no Limitless, o set dela não tem lista própria).
 
+## O fichário: o bolso sem carta vai para conferir, e a conta das páginas (23/10/2026)
+
+- **O problema (apontado pelo dono):** num vídeo de fichário de 9 bolsos por página, as cartas que o reconhecimento não firmava
+  sumiam sem aviso, e o resultado saía com 0 itens a conferir: uma página inteira de um set sem imagem no catálogo, e cartas
+  de sets que a detecção não escolheu. Os bolsos vazios do álbum já eram olhados de perto (o título e a imagem oficial), mas
+  o bolso que não firmava era jogado fora.
+- **O que mudou:**
+  - o bolso que leu um nome novo no título sem a imagem confirmar, ou em que o índice leve viu uma carta nova de leve, vai
+    para conferir, com as sugestões (o nome lido primeiro, na impressão que a imagem mais casou; depois as vistas de leve). As
+    vistas do mesmo bolso em quadros seguidos são um item só, e o pedaço fraco no lugar dele não vira um segundo item;
+  - a candidata de outro nome que o lido (as candidatas trazem o nome lido sem o dono, "Liepard" de "Marnie's Liepard")
+    precisa de 50 pontos: a Mega Absol ex casava 35 com a Absol ex e entrava no lugar dela; a mesma arte dá 101 a 233;
+  - as páginas são os trechos com cartas firmes entre as viradas, e a página nova começa também quando as cartas firmes
+    mudam todas (na #16, o relance da página 3 aparece em dois quadros entre a 1 e a 2, sem quadro vazio no meio); o trecho
+    com menos de meio segundo é relance. O bolso só some com uma carta firme no mesmo lugar da mesma página;
+  - a conta das páginas (pedido do dono): quantas páginas o vídeo mostrou, os bolsos de cada uma (a grade que mais páginas
+    mostram) e quantos ficaram sem carta identificada, e em que páginas (`scan.json`, `album`; uma linha em "Como foi
+    gravado").
+- **A bancada (a #16, 9 páginas de 4 bolsos):** recomeçada de "as cartas", idêntica carta a carta (36 de 36, nada a
+  conferir; só a Blastoise ex holo achada pelo bolso, como antes), e a conta dá 9 páginas, nenhum bolso sem carta. Na
+  simulação (o sv03 fora do scan e sem as imagens, só no worktree da bancada; as cartas dele são uma por página), antes a
+  Absol ex entrava como Mega Absol ex e a Trevenant sumia, com 0 a conferir; agora a Absol ex vai para conferir com o nome
+  certo, a Mega Absol ex errada sai, a Lechonk entra pela reimpressão de mesma arte, e a conta aponta o bolso da Trevenant
+  (a página de 0:11). Ela não vira item porque a página dela tinha só duas cartas firmes: sem grade, não há bolso previsto.
+- **O que fica:** a página sem nenhuma carta reconhecida (sem grade) não tem conta nem bolsos; o bolso da borda da página não
+  se adivinha (a grade só vai até as cartas achadas); o bolso com carta cujo título não se lê e que o índice não viu conta
+  como sem carta identificada, sem item. Próximos: o rodapé do Pokémon (o set, o idioma e o número das cartas recentes) e as
+  cartas de outros sets no bolso sem título legível.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
