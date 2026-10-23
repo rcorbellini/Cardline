@@ -58,6 +58,10 @@ def test_the_pocket_card_needs_points_and_room_over_other_names():
     assert album.decide([(30, "a1"), (28, "b")], name) is None  # outro nome perto demais
     assert album.decide([(20, "a1")], name) is None  # poucos pontos
     assert album.decide([], name) is None
+    # o nome lido é o de uma carta, e a candidata é de outro nome (lido "Blastoise", casou a "Blastoise ex"): só com folga
+    assert album.decide([(35, "a1")], name, read="Blastoise") is None
+    assert album.decide([(album.OTHER_NAME_MIN, "a1")], name, read="Blastoise") == ("a1", album.OTHER_NAME_MIN)
+    assert album.decide([(30, "a1")], name, read="Blastoise ex") == ("a1", 30)  # o mesmo nome: o mínimo de sempre
 
 
 def test_the_picture_comparison_tells_the_card_apart():

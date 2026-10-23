@@ -36,6 +36,9 @@ MARGIN = 0.04  # folga em volta do bolso previsto, para o título não sair cort
 NAME_MIN = 0.8  # o nome lido tem de parecer pelo menos isso com um nome do catálogo
 VERIFY_MIN = 25  # pontos da comparação com a imagem oficial para a carta valer
 VERIFY_RATIO = 1.3  # ...e quantas vezes os pontos da melhor candidata de outro nome
+# a candidata com outro nome que o lido (as candidatas trazem o nome lido sem o dono, "Liepard" de "Marnie's Liepard") precisa
+# de tantos pontos: a Mega Absol ex casou 35 com a Absol ex, de outra arte; a mesma arte dá 101 (a Lechonk reimpressa) a 233
+OTHER_NAME_MIN = 50
 SIDE = 1000  # o recorte do bolso, em pixels de altura
 GROUP_GAP = 15  # quadros analisados entre duas vistas do mesmo bolso sem carta: mais longe que isso (1,5 s), é outra vista da página
 SAME_POCKET = 0.3  # IoU dos contornos de duas vistas do mesmo bolso (ou do bolso e da carta firme no lugar dele)
@@ -131,12 +134,15 @@ def verify(gray: np.ndarray, images: list[tuple[str, np.ndarray]], sift=None) ->
     return sorted(out, reverse=True)
 
 
-def decide(scores: list[tuple[int, str]], name_of: Callable[[str], str]) -> tuple[str, int] | None:
+def decide(scores: list[tuple[int, str]], name_of: Callable[[str], str], read: str | None = None) -> tuple[str, int] | None:
     """A carta do bolso: a imagem mais casada, com `VERIFY_MIN` pontos e `VERIFY_RATIO` vezes a melhor de outro nome (outra
-    impressão do mesmo nome pode empatar: o rodapé escolhe depois)."""
+    impressão do mesmo nome pode empatar: o rodapé escolhe depois). Com o nome lido (`read`), a carta de outro nome precisa de
+    `OTHER_NAME_MIN` pontos."""
     if not scores or scores[0][0] < VERIFY_MIN:
         return None
     best, cid = scores[0]
+    if read is not None and name_of(cid) != read and best < OTHER_NAME_MIN:
+        return None
     other = max((n for n, c in scores[1:] if name_of(c) != name_of(cid)), default=0)
     return (cid, best) if best >= VERIFY_RATIO * other else None
 
@@ -269,7 +275,7 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
                 continue
             gray = cv2.cvtColor(pocket, cv2.COLOR_RGB2GRAY)
             scores = verify(gray, candidates(read[0]), sift) if read else []
-            got = decide(scores, name_by_id.get)
+            got = decide(scores, name_by_id.get, read[0] if read else None)
             if got is None:
                 seen_here = light(i, quad)
                 if read is not None or seen_here:  # sem título nem imagem: o bolso vazio, ou nada que dê para sugerir
