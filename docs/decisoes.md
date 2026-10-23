@@ -855,7 +855,7 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   (`pile.TRACE_WORKERS`); a reconferência com 6 processos (`scan.RECOVER_WORKERS`, eram 4).
 - **A prova:** os 9 casos da bancada recomeçados de "as cópias" com o código novo, contra a rodada do dia com o código publicado
   (`comparar.py --identico`): idênticos carta a carta (a carta, a impressão, o idioma, a foil, o início e o fim, e as de pouca
-  certeza). Publicado às 21:39.
+  certeza). Publicado às 21:40.
 - **Medido:** o tempo das etapas caiu de 113,7 para 103,9 min nos 9 (−9%). A pilha, −5 a −11% (as iguais em sequência pela metade
   na #88, de 228 para 109 s, mas −9% na #92, de poucos sets); a abertura e o álbum, −4 a −11%. As etapas de leitura (o título, o
   título ao longo e o rodapé) caíram 9 a 22%, e o recorte em alta resolução, ~20% (a #16, de 1,5 para 1,2 min).
