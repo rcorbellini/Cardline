@@ -1504,6 +1504,12 @@ def _footer_stage(s: Scan) -> None:
     footer.apply(s.con, s.cards, s.run_dir, s.progress, extra=s.extra_crops, settings=s.settings)
 
 
+def _pokemon_footer(s: Scan) -> None:
+    """Pokémon: o rodapé das cartas recentes (a sigla do set, o idioma e o número, "DRI PT 010/182"): a impressão exata e o
+    idioma. Vem depois das palavras fixas: o idioma ao lado do set confirmado vale mais (`footer.py`)."""
+    footer.apply(s.con, s.cards, s.run_dir, s.progress, extra=s.extra_crops, settings=s.settings, game="pokemon")
+
+
 def _booster_foils(s: Scan) -> None:
     """Lorcana: a foil de cada booster pela estrutura dele (`foil.assign_foils`)."""
     assign_foils(s.cards, s.pack_size, s.game)
@@ -1624,6 +1630,7 @@ RECIPE: tuple[Step, ...] = (
     Step("o tipo do terreno básico", _basic_type, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o rodapé (impressão, foil e idioma)", _footer_stage, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o idioma pelas palavras fixas", _pokemon_lang, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
+    Step("o rodapé (impressão e idioma)", _pokemon_footer, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),
     Step("a foil pela raridade", _rarity_foils, when=lambda s: s.kind != "abertura"),
     Step("o fim de cada carta", _ends),

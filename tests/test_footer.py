@@ -395,3 +395,53 @@ def test_the_scan_keeps_a_card_without_a_collector_number_when_the_footer_reads_
     cards = [{"uid": "01", "crop": "crops/01.jpg", "name": "Hydroblast", "card_id": "5ed-94", "set": "mtg-5ed", "number": "94",
               "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
     assert footer.apply(con, cards, tmp_path, progress) == (0, 0) and cards[0]["card_id"] == "5ed-94"
+
+
+# leituras de verdade do OCR na #16 (Pokémon em português)
+RIBOMBEE = "Ribombeeconsegueperceberquando | llust.saino misaki | JTG PT | 164/159"
+VAPOREON = "GPREPI | iostkirisAk | GPREPI | aumccoh | 032/131 | hetene"  # o rodapé diz "G PRE PT 022/131": o 2 lido como 3
+TUSK = "llUsI.GIDORA | HPREPI | 055/131 | Fraqueza"
+LAPRAS = "llust.rika | SCRPT | nas costas.Ele entendeafala humana | H | 031/142"
+
+
+def test_the_pokemon_footer_points_to_the_printing_by_the_set_abbreviation_and_number():
+    """O Pokémon recente: a sigla do set, o idioma e o número com o tamanho oficial ("G PRE PT 032/131"). O Vaporeon do 151
+    (MEW 134) que o rodapé diz ser o da Prismatic Evolutions passa para ele; a letra da marca de regulamento vem colada."""
+    sizes = {"MEW": 165, "PRE": 131, "TEF": 162}
+    tusk = [("pkm-sv05-096", "TEF", "096"), ("pkm-sv05-097", "TEF", "097"), ("pkm-sv08.5-055", "PRE", "055")]
+    assert footer.pick(TUSK, tusk, "pkm-sv05-097", sizes=sizes, mark=True) == "pkm-sv08.5-055"
+    # o número lido errado: o tamanho do set (131, o da PRE) aponta a única impressão do nome nele
+    vaporeon = [("pkm-sv03.5-134", "MEW", "134"), ("pkm-sv08.5-022", "PRE", "022")]
+    assert footer.pick(VAPOREON, vaporeon, "pkm-sv03.5-134", sizes=sizes, mark=True) == "pkm-sv08.5-022"
+    assert footer.pick(VAPOREON, vaporeon, "pkm-sv03.5-134", sizes=sizes) is None  # no Magic, o número errado não troca
+    lapras = [("pkm-sv07-031", "SCR", "031"), ("pkm-sv01-050", "SVI", "050")]
+    assert footer.pick(LAPRAS, lapras, "pkm-sv07-031", sizes={"SCR": 142, "SVI": 198}, mark=True) is None  # já é a certa
+    assert footer.printed_lang(LAPRAS, "SCR", "031", mark=True) == "pt" and footer.printed_lang(RIBOMBEE, "JTG", "164", mark=True) == "pt"
+    assert footer.printed_lang("JMEPPT | 046", "MEP", "046", mark=True) == "pt"  # a promo, sem o tamanho do set
+    assert footer.printed_lang("JMEPPT | 046", "MEP", "046") is None  # no Magic, a letra colada antes não vale
+
+
+def test_the_pokemon_scan_takes_the_printing_and_the_language_from_the_footer(tmp_path, monkeypatch):
+    """A ligação: no Pokémon, o rodapé troca a impressão pela sigla do set e põe o idioma; a estrela da raridade não vira foil.
+    A etapa é do Pokémon, depois das palavras fixas."""
+    settings = Settings(root=tmp_path)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    with con:
+        con.executemany("INSERT INTO sets(code, id, name, game, abbr, card_count) VALUES (?, ?, ?, 'pokemon', ?, ?)",
+                        [("pkm-sv03.5", "sv03.5", "151", "MEW", 165), ("pkm-sv08.5", "sv08.5", "Prismatic Evolutions", "PRE", 131)])
+    db.upsert_card_rows(con, [{"id": cid, "game": "pokemon", "set_code": code, "number": n, "name": "Vaporeon", "rarity": "Rare"}
+                              for cid, code, n in (("pkm-sv03.5-134", "pkm-sv03.5", "134"), ("pkm-sv08.5-032", "pkm-sv08.5", "032"))],
+                        "2026-10-23T00:00:00")
+    con.commit()
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.zeros((68, 49, 3), np.uint8))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "GPREPT | 032/131 ★")
+    cards = [{"uid": "01", "crop": "crops/01.jpg", "name": "Vaporeon", "card_id": "pkm-sv03.5-134", "set": "pkm-sv03.5",
+              "number": "134", "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None, "lang": None}]
+    assert footer.apply(con, cards, tmp_path, progress, game="pokemon") == (1, 0)
+    assert (cards[0]["card_id"], cards[0]["lang"], cards[0]["foil"]) == ("pkm-sv08.5-032", "pt", False)
+    steps = scan.steps_for(Settings(root=tmp_path, footer_ocr=True), "pokemon", "cadastro", "fichario")
+    assert steps.index("o rodapé (impressão e idioma)") == steps.index("o idioma pelas palavras fixas") + 1
+    assert "o rodapé (impressão e idioma)" not in scan.steps_for(Settings(root=tmp_path, footer_ocr=True), "magic", "cadastro", "pilha")

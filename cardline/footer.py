@@ -6,6 +6,10 @@ muitas vezes de um set que nem estava entre os detectados. O que muda de uma imp
 coleção ("R 0166" e "MSC • EN"): o código do set e o número. E, na carta foil, o ponto entre o set e o idioma é uma estrela
 ("HOB ★ EN"), um sinal bem mais firme que o brilho no vídeo.
 
+O Pokémon recente (de 2023 em diante) tem o mesmo no rodapé: a sigla oficial do set, o idioma e o número ("DRI PT 010/182",
+"MEP PT 046"). Ali o código impresso é a sigla do set (`sets.abbr`), o tamanho impresso é o oficial (`card_count`), e a
+estrela é a raridade, não a foil.
+
 A impressão só muda quando o rodapé aponta outra impressão DA MESMA CARTA (o nome não muda): pelo set e pelo número lidos, ou
 só pelo número, se nenhum set foi lido e o número é de uma impressão só. Um número lido errado raramente cai justo no de
 outra impressão do mesmo nome. Sem nada legível (vídeo de pouca resolução, o rodapé fora do recorte), a carta segue a
@@ -94,16 +98,26 @@ def numbers(text: str) -> set[int]:
     return {a for a, _ in pairs(text)} | {int(n) for n in re.findall(r"(?<!\d)(\d{3,4})(?!\d)", re.sub(PAIR, " ", _clean(text)))}
 
 
-def evidence(text: str, set_code: str, number: str, sizes: dict[str, int] | None = None) -> tuple[bool, bool]:
+def _before(mark: bool) -> str:
+    """O que pode vir colado antes do código: nada no Magic; no Pokémon, a letra da marca de regulamento ("G PRE PT" sai
+    "GPREPI", "J MEP PT" sai "JMEPPT")."""
+    return r"(?<![A-Z0-9])[A-Z]?" if mark else r"(?<![A-Z0-9])"
+
+
+def evidence(text: str, set_code: str, number: str, sizes: dict[str, int] | None = None, mark: bool = False) -> tuple[bool, bool]:
     """(o set aparece no rodapé, o número aparece) para uma impressão. O par número/tamanho ("235/261") conta como o set lido
     quando o tamanho é o impresso no set dela (`sizes`: código impresso → tamanho): as cartas de 2015 a 2022 têm o par na
-    primeira linha, mais fácil de ler que a do set."""
+    primeira linha, mais fácil de ler que a do set. `mark`: o Pokémon (`_before`)."""
     code, num = _code_number(set_code, number)
     digits = re.sub(r"\D", "", num)
     size = (sizes or {}).get(code)
-    if digits and size and (int(digits), size) in pairs(text):
+    read = pairs(text)
+    if digits and size and (int(digits), size) in read:
         return True, True
-    set_hit = bool(re.search(rf"(?<![A-Z0-9]){re.escape(code)}\W?(?:{LANGS})", _norm(text)))
+    # no Pokémon, o tamanho do set lido vale como o set mesmo com o número lido errado ("032/131" no lugar de "022/131" no
+    # Vaporeon da PRE): a impressão sai do set, se a carta tem uma só nele (`pick`)
+    set_hit = bool(mark and size and any(b == size for _, b in read)) or \
+        bool(re.search(rf"{_before(mark)}{re.escape(code)}\W?(?:{LANGS})", _norm(text)))
     return set_hit, bool(digits) and int(digits) in numbers(text)
 
 
@@ -115,7 +129,7 @@ def _identity(code: str, number: str) -> tuple[str, int]:
 
 def pick(text: str, printings: list[tuple[str, str, str]], chosen: str,
          tiebreak: Callable[[list[str]], str | None] | None = None, sizes: dict[str, int] | None = None,
-         unnumbered: set[str] | frozenset[str] = frozenset()) -> str | None:
+         unnumbered: set[str] | frozenset[str] = frozenset(), mark: bool = False) -> str | None:
     """A impressão (card_id) que o rodapé aponta, se não for `chosen`; None para ficar como está. `printings` são as
     impressões da mesma carta: (card_id, set_code, number). Quando o rodapé lido aponta mais de uma impressão (o número que
     duas têm, ou o set sem o número e com duas versões nele), `tiebreak` escolhe entre elas (ou None, sem certeza). `sizes`
@@ -124,7 +138,7 @@ def pick(text: str, printings: list[tuple[str, str, str]], chosen: str,
     edição virava a da MB2 pelo "165" lido)."""
     scored = []
     for cid, code, number in printings:
-        s, n = evidence(text, code, number, sizes)
+        s, n = evidence(text, code, number, sizes, mark)
         # empate: a impressão original antes da reimpressão da The List (o rodapé é o mesmo, só muda o símbolo da List)
         scored.append((2 * s + n, code.split("-", 1)[-1] != "plst", cid == chosen, s, n, cid, code, number))
     if not scored:
@@ -161,10 +175,10 @@ def pick(text: str, printings: list[tuple[str, str, str]], chosen: str,
     return settle(one_each(hits)) if hits else None
 
 
-def printed_lang(text: str, set_code: str, number: str) -> str | None:
-    """O idioma impresso depois do set ("CMM • EN" → "en", "MID • PT" → "pt"), ou None sem ler."""
+def printed_lang(text: str, set_code: str, number: str, mark: bool = False) -> str | None:
+    """O idioma impresso depois do set ("CMM • EN" → "en", "MID • PT" → "pt", "SCR PT" no Pokémon), ou None sem ler."""
     code = re.escape(_code_number(set_code, number)[0])
-    m = re.search(rf"(?<![A-Z0-9]){code}\W?({LANGS})", _norm(text))
+    m = re.search(rf"{_before(mark)}{code}\W?({LANGS})", _norm(text))
     return m.group(1).lower() if m else None
 
 
@@ -359,17 +373,32 @@ def _unnumbered(con) -> set[str]:
             con.execute("SELECT code FROM sets WHERE game = 'magic' AND released_at < ?", (UNNUMBERED_BEFORE,))}
 
 
-def _printed_sizes(con) -> dict[str, int]:
-    """O tamanho impresso de cada set de Magic ("DMR" → 261), o do par "235/261" do rodapé."""
+def _printed_sizes(con, game: str = "magic") -> dict[str, int]:
+    """O tamanho impresso de cada set ("DMR" → 261), o do par "235/261" do rodapé. No Pokémon, pela sigla do set e pelo número
+    oficial de cartas dele ("DRI" → 182)."""
+    if game == "pokemon":
+        return {abbr.upper(): size for abbr, size in
+                con.execute("SELECT abbr, card_count FROM sets WHERE game = 'pokemon' AND abbr IS NOT NULL AND card_count IS NOT NULL")}
     return {code.split("-", 1)[-1].upper(): size for code, size in
             con.execute("SELECT code, printed_size FROM sets WHERE game = 'magic' AND printed_size IS NOT NULL")}
 
 
-def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list] | None = None, settings=None) -> tuple[int, int]:
-    """Confere a impressão e a foil de cada carta de Magic pelo rodapé do recorte dela. Quando o recorte não diz nada (o rodapé
+def _printed_codes(con, game: str) -> Callable[[str], str]:
+    """O código que o rodapé imprime para um set: no Magic, o do próprio set (`_code_number`); no Pokémon, a sigla oficial dele
+    ("pkm-sv10" → "DRI"), e o set sem sigla fica com o código (o rodapé não o mostra)."""
+    if game != "pokemon":
+        return lambda code: code
+    abbr = {code: a.upper() for code, a in con.execute("SELECT code, abbr FROM sets WHERE game = 'pokemon' AND abbr IS NOT NULL")}
+    return lambda code: abbr.get(code, code)
+
+
+def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list] | None = None, settings=None,
+          game: str = "magic") -> tuple[int, int]:
+    """Confere a impressão e a foil de cada carta pelo rodapé do recorte dela. Quando o recorte não diz nada (o rodapé
     borrado ou fora do quadro), lê os outros recortes da carta (`extra`: uid → JPEGs de outros quadros); sem nada legível em
     nenhum, a carta segue as outras cópias dela (`follow_copies`). A impressão trocada guarda de onde veio (`footer`) e fica
-    nas alternativas. Devolve (impressões trocadas, foils marcadas); sem o OCR, (0, 0)."""
+    nas alternativas. No Pokémon (`game`), o código impresso é a sigla do set, e a estrela (a raridade) não marca foil nem
+    há o símbolo da coleção para conferir. Devolve (impressões trocadas, foils marcadas); sem o OCR, (0, 0)."""
     try:
         _ocr()
     except Unavailable:
@@ -377,14 +406,19 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
     swapped = foils = 0
     blind: list[dict] = []
     confirmed: dict[str, list[dict]] = {}  # nome → as cartas cuja impressão o rodapé confirmou (pelo set lido)
-    sizes = _printed_sizes(con)
-    unnumbered = _unnumbered(con)
+    sizes = _printed_sizes(con, game)
+    unnumbered = _unnumbered(con) if game == "magic" else set()
+    printed = _printed_codes(con, game)
+    mark = game == "pokemon"  # a letra da marca de regulamento colada antes da sigla (`_before`)
+
+    def printings_of(name: str) -> list[tuple[str, str, str]]:
+        return [(cid, printed(code), number) for cid, code, number in
+                con.execute("SELECT id, set_code, number FROM cards WHERE game = ? AND name = ?", (game, name))]
+
     jobs = []  # o banco só no processo principal: as impressões de cada carta vão prontas para a leitura
     for c in cards:
         crop = cv2.imread(str(run_dir / c["crop"]))
-        printings = [tuple(r) for r in con.execute("SELECT id, set_code, number FROM cards WHERE game = 'magic' AND name = ?",
-                                                   (c["name"],))] if crop is not None else []
-        jobs.append((c, crop, printings))
+        jobs.append((c, crop, printings_of(c["name"]) if crop is not None else []))
 
     def text_of(job) -> str | None:
         """O rodapé lido de uma carta: o recorte e, se ele não diz nada, os outros quadros dela (os mesmos, na mesma ordem)."""
@@ -392,7 +426,7 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
         if crop is None:
             return None
         text = read(crop)
-        said = lambda txt: any(any(evidence(txt, code, number, sizes)) for _, code, number in printings)  # noqa: E731
+        said = lambda txt: any(any(evidence(txt, code, number, sizes, mark)) for _, code, number in printings)  # noqa: E731
         for jpg in (extra or {}).get(c["uid"], [])[:3]:
             if said(text):
                 break
@@ -405,27 +439,29 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
     for (c, crop, printings), text in zip(jobs, texts):
         if text is None:
             continue
-        said = lambda txt: any(any(evidence(txt, code, number, sizes)) for _, code, number in printings)  # noqa: E731
+        said = lambda txt: any(any(evidence(txt, code, number, sizes, mark)) for _, code, number in printings)  # noqa: E731
         if not said(text):
             blind.append(c)
             continue
         tie = (lambda ids: tiebreak_by_image(settings, con, crop, ids, c.get("lang"))) if settings is not None else None
-        new = pick(text, printings, c["card_id"], tie, sizes, unnumbered)
+        new = pick(text, printings, c["card_id"], tie, sizes, unnumbered, mark)
         row = db.card(con, new) if new else None
         if row is not None:
             _swap(c, row, {"from": c["card_id"], "read": text[:160]})
             swapped += 1
-        if pick(text, printings, "", sizes=sizes) == c["card_id"]:  # o set lido aponta a impressão que ficou
+        if pick(text, printings, "", sizes=sizes, mark=mark) == c["card_id"]:  # o set lido aponta a impressão que ficou
             # e o idioma impresso ao lado dele vale mais que o do título (que compara as imagens da impressão escolhida: com a
             # impressão errada, uma carta em inglês saía em português)
-            lang = printed_lang(text, c["set"], c["number"])
+            lang = printed_lang(text, printed(c["set"]), c["number"], mark)
             if lang in ("en", "pt"):
                 c["lang"] = None if lang == "en" else "pt"
             confirmed.setdefault(c["name"], []).append(c)
-        if foil(text, c["set"], c["number"]):
+        if game == "magic" and foil(text, c["set"], c["number"]):
             c["foil"], c["foil_reason"] = True, "rodapé"
             foils += 1
-    if settings is not None:
+    if settings is not None and game == "pokemon":
+        swapped += follow_copies(con, settings, blind, confirmed)
+    elif settings is not None:
         swapped += follow_copies(con, settings, blind, confirmed)
         # sem rodapé e sem cópia confirmada: a imagem (o recorte inteiro e o símbolo da coleção)
         cache: dict = {}
