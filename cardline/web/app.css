@@ -498,8 +498,15 @@ dialog.dlg::backdrop { background: rgb(5 8 20 / .6); }
 .thumbs { display: flex; gap: 4px; margin: 12px 0 10px; overflow: hidden; }
 .thumbs img { width: 40px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px; flex: none; background: var(--panel-2); }
 .back { display: inline-block; margin: 18px 0 4px; text-decoration: none; font-size: 14px; }
-.runtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 6px 0 4px; }
+.runtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 18px 0 4px; }
 .runtitle h2 { margin: 0; font-size: 24px; }
+/* a trilha do topo da pipeline: Pipelines › Coleção › #112. Os dois primeiros são links cinza, o último é o título */
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; margin: 0; padding: 0; list-style: none; }
+.crumbs li { display: flex; align-items: baseline; min-width: 0; }
+.crumbs li + li::before { content: "›"; margin: 0 10px; color: var(--muted); font-size: 20px; }
+.crumbs a { color: var(--muted); text-decoration: none; font-size: 20px; font-weight: 600; }
+.crumbs a:hover { color: var(--text); text-decoration: underline; }
+.crumbs h2 { font-variant-numeric: tabular-nums; }
 .runtitle .spacer { flex: 1; }
 .runsub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -620,6 +627,8 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
    removidas e as descartadas são grupos das listas (.listgroup), todos no mesmo vidro. As linhas dentro deles não são vidro
    (nada de vidro sobre vidro): o fundo raso da linha da negociação (.tradeitem) */
 .runsteps { margin: 0 0 16px; }
+.runsteps > .blockhead { margin: 0; padding: 14px 16px 0; }
+.runsteps .runwhen { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; }
 .runmain { min-width: 0; }  /* no celular a coluna é 1fr: sem isto, o select dos sets (nomes longos) alarga a página */
 .runmain > div > .panel, .runmain > .listgroup { margin: 0 0 14px; }
 .runsets { padding: 14px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

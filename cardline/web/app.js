@@ -1393,6 +1393,7 @@ function setIcon(code, cls = 'seticon') {
 }
 const setTitle = code => S.meta.sets.find(x => x.code === code)?.name || `set ${shortCode(code)}`;
 const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic e Pokémon, os já baixados
+const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados' };  // o tipo na trilha do topo da pipeline
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', selados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
   ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>'
@@ -1550,10 +1551,9 @@ $('#view-pipelines').addEventListener('click', ev => {
 // ---- detalhe da pipeline ----
 function runSkeleton() {
   patch($('#view-run'), `
-    <a class="back" href="#/pipelines">← Pipelines</a>
     <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="warnbox" id="r-held" hidden></p><p class="warnbox" id="r-dup" hidden></p>
     <div class="kpis"><div class="panel kpi" id="r-paid"></div><div id="r-kpis" style="display:contents"></div></div>
-    <div class="panel runsteps"><ul class="steps" id="r-steps"></ul><div class="stepsfoot" id="r-rerun" hidden></div></div>
+    <div class="panel runsteps"><div class="blockhead" id="r-stepshead"></div><ul class="steps" id="r-steps"></ul><div class="stepsfoot" id="r-rerun" hidden></div></div>
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div class="runmain"><section class="panel runopts" id="r-opts" aria-label="Como identificar as cartas"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div></section>
@@ -1624,18 +1624,27 @@ function renderRun() {
   const held = r.status === 'held';  // passou do limite do dia (plano grátis): espera o "Rodar agora"
   const canRun = !active(r) && !RORUN() && !held;
   const resumeLabel = fromLabel(r, r.resume_from);
-  patch($('#r-title'), `<div class="runtitle"><h2>Pipeline #${r.id}</h2>${kindChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
+  // o topo é a trilha (docs/design.md, "A trilha do topo"): Pipelines › o tipo (a lista filtrada nele) › #id, que é o título.
+  // O tipo está na trilha, então o chip do tipo sai do título (fica só o dos parceiros)
+  const crumbs = `<nav class="crumbs" aria-label="Caminho"><ol>
+    <li><a href="#/pipelines?jogo=${r.game}">Pipelines</a></li>
+    <li><a href="#/pipelines?jogo=${r.game}&tipo=${r.kind}">${KIND_CRUMB[r.kind] || esc(r.kind)}</a></li>
+    <li><h2 aria-current="page">#${r.id}</h2></li></ol></nav>`;
+  patch($('#r-title'), `<div class="runtitle">${crumbs}${partnerChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
     ${canRun ? '<button class="btn danger" data-action="delete">Excluir</button>' : ''}
     ${held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
   const adm = r.options?.admin_reprocessed, admEdit = r.options?.admin_edited;
-  patch($('#r-sub'), `${r.photo ? 'Foto de' : 'Gravado em'} ${dt(r.recorded_at || r.created_at)}${r.sets && r.kind === 'lacrados' ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
-    (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster selado' : 'boosters selados'}` : '')
-      : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
-    (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos selados (${esc(setTitle(r.options.sealed.set))})` : '') +
-    (r.options?.partners ? ' · <button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : '') +
-    (adm ? ` · <span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : '') +
-    (admEdit ? ` · <span class="admnote" title="Um administrador corrigiu a carta ou o acabamento a pedido">${admEdit.count === 1 ? 'uma carta corrigida' : `${admEdit.count} correções`} por um administrador em ${dt(admEdit.at)}</span>` : ''));
+  // a data e as contagens saíram daqui: a data da execução fica no bloco dos passos, e as contagens nos números e nas listas
+  const sub = [
+    r.sets && r.kind === 'lacrados' ? r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ') : '',
+    r.options?.sealed ? `${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'Booster'} dos selados (${esc(setTitle(r.options.sealed.set))})` : '',
+    r.options?.partners ? '<button type="button" class="linkbtn partnertag" data-terms title="Ler o termo de uso">vídeo liberado para os parceiros</button>' : '',
+    adm ? `<span class="admnote" title="Um administrador rodou esta pipeline de novo">reprocessada por um administrador em ${dt(adm.at)}${adm.count > 1 ? ` (${adm.count} vezes)` : ''}</span>` : '',
+    admEdit ? `<span class="admnote" title="Um administrador corrigiu a carta ou o acabamento a pedido">${admEdit.count === 1 ? 'uma carta corrigida' : `${admEdit.count} correções`} por um administrador em ${dt(admEdit.at)}</span>` : '',
+  ].filter(Boolean).join(' · ');
+  $('#r-sub').hidden = !sub;
+  patch($('#r-sub'), sub);
   $('#r-held').hidden = !held;
   patch($('#r-held'), held ? `<b>Aguardando o limite do dia.</b> ${esc(quotaText(r.kind))}
     ${quotaLeft(r.kind) ? 'O limite de hoje já permite: clique em <b>Rodar agora</b>.' : `Libera ${S.quota?.resets_at ? `em ${dt(S.quota.resets_at)}` : 'amanhã'}: volte e clique em <b>Rodar agora</b>.`}` : '');
@@ -1672,6 +1681,9 @@ function renderRun() {
   $('#r-rerun').hidden = !canRun;
   patch($('#r-rerun'), canRun ? `${resume}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
     <span class="rerunpick"><select id="r-from">${fromOptions(r)}</select><button class="btn ghost" data-action="rerun">Rodar</button></span></div>` : '');
+  // a data da última execução (a de quando foi gravado saiu do topo). Sem a duração: depois de um "rodar a partir de", ela é só do trecho
+  patch($('#r-stepshead'), `<h3>Execução</h3>${r.started_at ? `<span class="muted runwhen">${active(r) ? 'desde ' : ''}<time datetime="${esc(r.started_at)}" title="${active(r) ? 'Começou' : 'Executada'} em ${dt(r.started_at)}">${dt(r.started_at)}</time></span>`
+    : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}`);
   patch($('#r-steps'), r.steps.map(s => {
     const running = s.status === 'running';
     const p = running ? Math.round((r.progress ?? 0) * 100) : 0;

@@ -745,9 +745,19 @@ mesmo em todos os gráficos:
   `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.
 
 ### A página da pipeline (22/10/2026, pedido do dono)
-- **Ordem:** o título (só o Excluir de ação), o subtítulo (a data e a contagem; os sets saíram dele, porque o bloco dos sets
-  logo abaixo já os mostra, menos no registro de selados, que não tem esse bloco), as estatísticas e, **logo abaixo delas, os
-  passos** (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar as cartas). Embaixo, a
+- **Ordem:** o título (só o Excluir de ação), o subtítulo (só o que não está em outro lugar: os sets no registro de
+  selados, o booster dos selados, os parceiros e as notas do administrador; sem nada disso, ele some), as estatísticas e,
+  **logo abaixo delas, os passos** (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar
+  as cartas).
+- **A trilha do topo (23/10/2026):** no lugar do "← Pipelines" e do "Pipeline #112", o título é uma trilha:
+  **Pipelines › Coleção › #112** (`nav.crumbs`, uma `ol`). "Pipelines" leva à lista, o tipo (Abertura, Coleção ou Selados,
+  `KIND_CRUMB`) leva à lista já filtrada nele (`?tipo=`), e o número é o `h2` (`aria-current="page"`). Os links são
+  cinza e do tamanho de 20 px, o número tem 24 px, e a seta "›" é cinza. O chip do tipo saiu do título, porque a trilha
+  já diz; os outros chips (status, repetida, parceiros, redes) e o Excluir ficam na mesma linha e quebram para baixo no
+  celular.
+- **A data fica nos passos (23/10/2026):** "Gravado em… · 92 cartas" saiu do topo. O bloco dos passos ganhou o
+  cabeçalho **Execução**, com a data e a hora da última execução à direita (`started_at` da pipeline; "desde" enquanto
+  roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho. Embaixo, a
   coluna principal: **os ajustes num card só**, **o original** e as listas (Para conferir, Cartas...). A coluna do lado (o vídeo
   com overlay, a narração e as redes) só existe na abertura; sem ela (`.cols.single`), a principal ocupa a largura toda.
 - **Rodar de novo fica com os passos** (`.stepsfoot`, o rodapé do card dos passos, 22/10/2026): o principal "Continuar de…" ou
