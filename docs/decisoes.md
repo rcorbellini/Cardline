@@ -931,6 +931,49 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que mudou:** `collection.carry_edits` leva também essas decisões, no item do mesmo número e do mesmo instante (como as
   outras edições), e a mensagem do passo conta os itens para conferir depois delas. Com outros sets, nada volta, como antes.
 
+## As cartas de outros sets com o HNSW na frente (23/10/2026)
+
+- **O problema:** a etapa "as cartas de outros sets" da pilha procura cada quadro sem carta no índice completo de cada um dos
+  ~300 sets fora do scan (0,28 s por busca): 7–8 min na #108 e na #112, a maior etapa da pilha.
+- **O que mudou** (chave `pile_more_sets_hnsw`, ligada): antes da busca, os pontos de cada quadro votam no índice HNSW
+  (`ann.votes`, com o teste de razão contra outra arte), e o quadro é procurado só nos 3 sets fora do scan com 5 votos ou mais e
+  nos sets com impressões dos 2 nomes com 3 votos ou mais, contando os sets do scan (`scan._hnsw_lists`; o Command Tower da #112
+  tem o nome mais votado na impressão de um set do scan). A carta achada num quadro também é procurada no set dela nos quadros a
+  até 4 quadros de distância, e quem a acha espalha de novo (`pile._spread`). A conta de cada quadro × set é a mesma da busca em
+  todos: muda só quais pares são procurados. Sem o índice HNSW em dia (logo depois de um sync, até o último da fila refazê-lo),
+  procura em todos, como antes.
+- **A vizinhança veio da bancada:** a primeira versão, sem ela, deixou um item a mais para conferir na #105. Nas pontas da
+  Dragonhawk, Fate's Tempest, o HNSW vota pouco no set dela (blb), e o pedaço que sobrou virou carta não identificada aos
+  26,7 s. Com a vizinhança, a #105 sai idêntica à rodada sem o filtro.
+- **A bancada** (as 6 pilhas recomeçadas de "as cópias", com e sem a chave, o mesmo código e os mesmos índices; a #108 e a #112
+  sem gabarito):
+
+  | Pilha | Sem o filtro | Com o filtro | Tempo |
+  |---|---|---|---|
+  | #88 | 100 de 100, 1 a conferir | idêntica carta a carta | 23,5 → 19,4 min |
+  | #92 | 42 de 42, 1 a conferir | 42 de 42, 0 a conferir | 14,8 → 11,3 min |
+  | #105 | 97 de 100, 3 a conferir | idêntica carta a carta | 31,6 → 24,7 min |
+  | #106 | 92 de 94, 5 a conferir | 91 de 94, 5 a conferir | 30,9 → 22,9 min |
+  | #108 | 62 cartas, 4 a conferir | as mesmas cartas (dois fins 0,1 s diferentes) | 26,4 → 13,9 min |
+  | #112 | 92 cartas, 6 a conferir | interrompida pela fila da produção; refazendo | 27,7 min → … |
+
+  Os quadros sem carta e as cartas de outros sets juntos (a bancada mede os dois sob "Lendo os quadros sem carta"): de 9,3 para
+  5,2 min na #88, de 6,5 para 2,9 na #92, de 13,1 para 6,0 na #105, de 12,4 para 5,6 na #106 e de 14,8 para 3,0 na #108.
+- **A #106 tem uma carta a menos na conta da bancada, a Chromatic Lantern, e foi publicada assim por decisão do dono** ("Pode
+  subir mesmo assim, vamos por em produção", 23/10). A carta do vídeo é a promo da Love Your LGS 2025 (plg25 nº 1), de um set
+  fora do catálogo: nenhuma das duas rodadas casa a arte dela. Sem o filtro, o recorte casou por engano com a Sol Ring da
+  Commander Collection: Green (54 pontos), e o título trocou o nome para Chromatic Lantern, na impressão do ltc (errada); o resto
+  da mesma carta foi para conferir aos 49,7 s (aceitar a sugestão daria duas). Com o filtro, o engano não acontece, e a carta
+  inteira vai para conferir com a Chromatic Lantern como primeira sugestão.
+- **Na #92, um item a conferir a menos:** o recorte dos 56,0 s é a própria Song of Eärendil, que sem o filtro casava com The
+  Brothers' War (outra saga, do brc), um set que o filtro não procura ali. A Song passa a começar aos 56,6 s (eram 57,2) e a
+  terminar aos 57,9 (eram 58,8).
+- **Na #108 e na #112,** a rodada sem o filtro saiu igual ao que a produção achou em 22/10 antes da revisão do dono: os 4 itens a
+  conferir da #108 são proxies Marvel customizados, sem impressão oficial (o título já sugere o nome certo); na #112, a segunda
+  Y'shtola (o recorte é a mesa vazia) e o item aos 25,5 s (a Drannith Magistrate) são os que o dono excluiu e resolveu.
+- **Próximo:** sincronizar o plg25 e refazer a #106; o mesmo filtro na reconferência dos quadros sem carta (os sets do scan),
+  que hoje leva 0,5 a 2 min.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

@@ -42,6 +42,14 @@ track_cards = true
 # detecção dos sets olha ~20 candidatos entre ~120, e uma carta de um set que ela não viu ficava de fora); o set onde algo casa
 # com folga entra nos sets do scan. Custa alguns minutos a mais num vídeo de ~90 s. Com `false`, só os sets do scan.
 pile_more_sets = true
+# As cartas de outros sets (a chave acima) com o índice HNSW na frente: os pontos de cada quadro sem carta votam no HNSW, e o
+# quadro é procurado só nos 3 sets fora do scan com 5 votos ou mais e nos sets com impressões dos 2 nomes com 3 votos ou mais; a
+# carta achada num quadro também é procurada no set dela nos quadros vizinhos. A conta de cada quadro × set é a mesma da busca em
+# todos, muda só quais pares são procurados. Sem o índice HNSW em dia (logo depois de um sync), procura em todos, como antes.
+# Medido em 23/10 nas pilhas da bancada: 17 a 47% menos tempo, com as mesmas cartas e uma a menos na #106 (a Chromatic Lantern
+# promo, de um set fora do catálogo, que sem o filtro entrava por engano); publicado assim por decisão do dono. Com `false`,
+# procura em todos os sets indexados.
+pile_more_sets_hnsw = true
 # No modo pilha, duas cartas iguais em sequência (as Mountain de um deck) saíam como uma só: para o reconhecimento é a mesma
 # arte que continua em cima. Onde a leitura da carta cai no meio do pedaço, o vídeo é relido na taxa cheia e a carta é seguida
 # quadro a quadro: se ela sai do lugar e, no quadro seguinte, a mesma arte está de volta no lugar, é a carta de baixo, outra

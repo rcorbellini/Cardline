@@ -33,7 +33,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
 | Melhor quadro | O recorte refeito na resolução do vídeo; a foto do exemplar no quadro com a carta parada, com o contorno conferido com a imagem oficial, depois de tudo o que decide a lista (as fotos fora do lugar, de 43 para 5 na bancada, com a lista idêntica) | O reflexo; a foto da carta com a impressão chutada (o título, a linha de tipo, a reconferência) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
-| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas); o sync refaz o índice HNSW só no último da fila (23/10: 18 sets pedidos um a um davam ~13 min de índice cada) | O resto da A (a busca do nome pelo título com poda exata: 0,3 s para 13 ms por leitura, o mesmo resultado em 260; os buracos em paralelo; os preços durante o scan; a detecção dos sets); depois a B, uma por vez |
+| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas); o sync refaz o índice HNSW só no último da fila (23/10: 18 sets pedidos um a um davam ~13 min de índice cada); as cartas de outros sets com o HNSW na frente (23/10: a pilha 17 a 47% mais rápida na bancada, com uma carta a menos na #106 aceita pelo dono) | O resto da A (a busca do nome pelo título com poda exata: 0,3 s para 13 ms por leitura, o mesmo resultado em 260; os buracos em paralelo; os preços durante o scan; a detecção dos sets); depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
 
 ## O que fazer, na ordem
@@ -86,7 +86,11 @@ Por cima, sem nunca afetar a detecção (inegociável):
     Command Tower da #112 (o nome é o mais votado, mas na impressão de um set do scan: procurar também nos sets com impressões
     desse nome) e o Sol Ring da #106 (a carta de cima leva os votos; o índice completo o achou pelo texto e pela moldura, que o
     HNSW não tem). Os "de leve" da detecção não serviriam: só 6 das 19 eram de set "de leve". O teste de razão dentro de cada
-    set e contra outro nome não ajudaram.
+    set e contra outro nome não ajudaram. **Publicado em 23/10 nas cartas de outros sets** (com os sets dos 2 nomes mais
+    votados e a busca nos quadros vizinhos da carta achada): na bancada, a pilha 17 a 47% mais rápida, as mesmas cartas em 4
+    pilhas, um item falso a menos na #92 e uma carta a menos na #106 (a Chromatic Lantern promo, fora do catálogo, que sem o
+    filtro entrava por engano), publicada assim por decisão do dono. Falta o mesmo na reconferência. Os números em
+    `docs/decisoes.md` ("As cartas de outros sets com o HNSW na frente").
   - **C: a GPU** (uma RTX 3060 Ti parada; o driver descasado pede um reinício): o SIFT, o OCR e a decodificação. Muda os pontos do
     SIFT e pede revalidar tudo; fica para depois de A e B.
 - **P3, ao vivo:** quando o dono decidir.
