@@ -992,6 +992,17 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   carta que tem, na lista do set lá (`tcgdex.backup_names`), o mesmo nome no mesmo número.
 - **Conferido nas fontes de verdade:** o MEP fica com 88 de 89 imagens em inglês e 88 em português, e a Mega Evolution Energy
   com as 8, todas com o nome batendo; a 30th Classic Collection fica sem (no Limitless, o set dela não tem lista própria).
+- **As subcoleções e as promos (pedido do dono, 23/10):** a varredura dos sets de Pokémon achou 48 baixados sem nenhuma imagem
+  e 16 com cartas sem imagem. As subcoleções não estão dentro do set principal (a Galarian Gallery do Crown Zenith, as
+  Trainer Gallery de Brilliant Stars, Astral Radiance, Lost Origin e Silver Tempest, a Shiny Vault do Shining Fates e a
+  Classic Collection do Celebrations): eram 337 cartas, várias das mais procuradas, sem como reconhecer. No Limitless elas
+  estão na lista do set delas, com prefixo e sem os zeros ("BRS TG1"), e a reserva passou a achá-las assim (`_backup_entry`:
+  a sigla "BRS:TG" busca no set "BRS"; as promos do Sun & Moon são "SM01" aqui e "1" lá). Baixados 19 sets: as subcoleções
+  com todas as imagens (a Classic Collection com 24 de 25), o Dragon Majesty com 76 de 78, a Scarlet & Violet Energy com as
+  24, e as cartas que faltavam nas promos (67 das SM, 25 das SV) e em mais oito sets, a maioria também em português.
+- **De fora, de propósito:** os kits de treinador e as coleções do McDonald's reimprimem a arte das cartas normais e não
+  têm a sigla no rodapé: no índice, empatariam com a impressão normal e confundiriam a impressão escolhida. O My First
+  Battle, a 30th Classic Collection e as holo de Aquapolis e Skyridge não estão no Limitless (ou os números não batem).
 
 ## O fichário: o bolso sem carta vai para conferir, e a conta das páginas (23/10/2026)
 
