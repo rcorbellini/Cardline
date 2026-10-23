@@ -726,6 +726,13 @@ button.pullpics:focus-visible { outline: 2px solid var(--accent); outline-offset
 .modecard:has(input:checked)::after { content: "✓"; position: absolute; top: 8px; right: 10px; font-size: 13px; font-weight: 700; }
 .modecard:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .modecard:has(input:disabled) { opacity: .6; cursor: default; }
+/* a recomendada (a Pilha): a borda e o selo na cor do destaque, mesmo sem estar marcada */
+.modecard.rec { border-color: color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.modename { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.rectag, .betatag { font-size: 10.5px; font-weight: 700; line-height: 1; padding: 3px 7px; border-radius: 999px; white-space: nowrap; vertical-align: 2px; letter-spacing: .02em; }
+.rectag { background: var(--accent); color: var(--accent-ink); }
+/* o selo de beta: recurso que ainda erra; cinza com contorno, informação e não ação */
+.betatag { display: inline-block; margin-left: 2px; color: var(--muted); box-shadow: inset 0 0 0 1.2px color-mix(in srgb, var(--muted) 60%, transparent); text-transform: uppercase; }
 .pickcards button[aria-pressed="true"] { border-color: var(--text); }
 .reprocess { margin: 14px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
   display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }

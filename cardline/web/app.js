@@ -1981,18 +1981,21 @@ const MODE_ART = {
   mesa: '<rect x="6" y="6" width="14" height="19" rx="2"/><rect x="24" y="6" width="14" height="19" rx="2"/><rect x="42" y="6" width="14" height="19" rx="2"/><rect x="15" y="29" width="14" height="16" rx="2"/><rect x="33" y="29" width="14" height="16" rx="2"/><path d="M60 8c5 6 5 22 0 30m-3-3 3 4 4-3" stroke-dasharray="3 3"/>',
   fichario: '<rect x="12" y="3" width="48" height="42" rx="4"/><rect x="17" y="8" width="11" height="10" rx="1.5"/><rect x="30" y="8" width="11" height="10" rx="1.5"/><rect x="43" y="8" width="11" height="10" rx="1.5"/><rect x="17" y="20" width="11" height="10" rx="1.5"/><rect x="30" y="20" width="11" height="10" rx="1.5"/><rect x="43" y="20" width="11" height="10" rx="1.5"/><rect x="17" y="32" width="11" height="9" rx="1.5"/><rect x="30" y="32" width="11" height="9" rx="1.5"/><rect x="43" y="32" width="11" height="9" rx="1.5"/>',
 };
+// o selo dos recursos em beta (docs/design.md, "Selo de beta")
+const BETA = '<span class="betatag">Beta</span>';
 const VIDEO_MODES = [
   { id: '', name: 'Automático', text: 'O cardline olha o vídeo e escolhe o jeito de ler.' },
-  { id: 'pilha', name: 'Pilha', text: 'Vire as cartas uma a uma no mesmo lugar, com a câmera parada.' },
+  { id: 'pilha', name: 'Pilha', rec: true, text: 'Vire as cartas uma a uma no mesmo lugar, com a câmera parada.' },
   { id: 'mesa', name: 'Mesa', text: 'Cartas abertas na mesa e a câmera passeando por cima.' },
   { id: 'fichario', name: 'Fichário', text: 'Uma página por vez: pare uns segundos e vire a página.' },
 ];
 const MODE_INFO = 'Como o vídeo foi gravado. Automático: o cardline escolhe pelo que vê (cartas sempre no mesmo lugar com a câmera parada é pilha). Se ele errar o jeito, escolha o seu. Mudar o modo identifica as cartas de novo quando você reprocessar.';
 function modePickerHtml(value, disabled, name = 'video-mode') {
-  return `<div class="modes" role="radiogroup" aria-label="Como foi gravado">${VIDEO_MODES.map(m => `<label class="modecard">
+  // a Pilha é o jeito que o scan lê melhor: vem em destaque, com o selo "Recomendado"
+  return `<div class="modes" role="radiogroup" aria-label="Como foi gravado">${VIDEO_MODES.map(m => `<label class="modecard${m.rec ? ' rec' : ''}">
     <input type="radio" name="${name}" value="${m.id}" ${m.id === (value || '') ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
     <svg viewBox="0 0 72 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MODE_ART[m.id]}</svg>
-    <b>${m.name}</b><small>${esc(m.text)}</small></label>`).join('')}</div>`;
+    <b class="modename">${m.name}${m.rec ? '<span class="rectag">Recomendado</span>' : ''}</b><small>${esc(m.text)}</small></label>`).join('')}</div>`;
 }
 // a cartinha marcada vem para a vista (o carrossel rola); `onPick(valor)` recebe a escolha
 function bindModePicker(box, onPick) {
@@ -2231,7 +2234,7 @@ function renderRunFoil(r, editable) {
   const note = on && step.status === 'skipped' && step.message ? step.message : on && step.status === 'done' ? step.message
     : why ? `Para isso, ${why}` : 'Sugere em Para conferir as cartas que parecem foil. Ligar pede reprocessar.';
   patch(box, `<section class="runsets" aria-labelledby="runfoil-title"><h4 id="runfoil-title">Foil${infoBtn('Olha o brilho de cada carta no vídeo e sugere as que parecem foil. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.')}</h4>
-    <label class="switchrow"><span><b>Sugerir quais cartas são foil</b><small>${esc(note)}</small></span>
+    <label class="switchrow"><span><b>Sugerir quais cartas são foil ${BETA}</b><small>${esc(note)}</small></span>
       <input type="checkbox" role="switch" class="switch" id="run-foil" ${on ? 'checked' : ''} ${why && !on ? 'disabled' : ''}></label></section>`);
   const sw = $('#run-foil');
   if (sw) sw.onchange = async () => {
@@ -4994,7 +4997,7 @@ function newPartnerRun(source) {
         as redes dela. As cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia.</p>
       <div class="kv formrows">${setRow('<label for="prun-user">Conta</label>', `<select id="prun-user">${S.admin.users.map(u => `<option value="${u.id}"${u.plan === 'admin' ? ' selected' : ''}>${
         esc(u.name || u.email)}${u.plan === 'admin' ? ' (você)' : ''}</option>`).join('')}</select>`)}
-        ${formSwitch('prun-narration', 'Narrar o vídeo', !nm.unavailable, !!nm.unavailable)}</div>
+        ${formSwitch('prun-narration', `Narrar o vídeo ${BETA}`, !nm.unavailable, !!nm.unavailable)}</div>
       ${nm.unavailable ? `<p class="muted small">Narração indisponível: ${esc(nm.unavailable)}</p>` : ''}
       <div class="actions"><button class="btn" id="prun-save">Criar pipeline</button></div>
       <p class="error" id="prun-error" hidden></p>

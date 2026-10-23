@@ -811,6 +811,15 @@ uma linha: "Arraste a carta para a direita para editar, ou para a esquerda para 
 tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo card de explicação. Com
 "reduzir movimento", a linha fica parada no meio, com os dois botões à mostra.
 
+### Selo de beta e o modo recomendado (23/10/2026, pedido do dono)
+- **Beta:** os recursos que ainda erram muito levam o selo **BETA** (`BETA`, `.betatag`) logo depois do nome da chave:
+  **Conferir cada carta com IA local**, **Sugerir quais cartas são foil** e **Narrar o vídeo**. É informação, não ação:
+  cinza, com contorno, em maiúsculas, 10,5 px. Na nova pipeline essas três chaves ficam **por último**, depois de todas as
+  outras (até a dos parceiros). O selo também vai na chave de foil da pipeline e na de narração da pipeline do parceiro.
+- **Recomendado:** em "Como foi gravado", a **Pilha** é o jeito que o scan lê melhor: a cartinha dela tem a borda e o fundo
+  leve na cor do destaque, mesmo sem estar marcada, e o selo **Recomendado** (`.rectag`, cheio na cor do destaque) ao lado do
+  nome. Marcada, ela fica com a borda da marcada e o ✓, como as outras; o selo continua.
+
 ### Seletor em menu (22/10/2026, pedido do dono)
 - **Nenhum `<select>` nativo na página da pipeline e nos diálogos dela:** cada um vira um botão
   com a cara do campo dos sets e das listas (`.fieldbtn.menusel`: o poço raso, o escolhido em texto normal e o chevron
