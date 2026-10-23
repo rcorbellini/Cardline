@@ -1061,6 +1061,8 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   - Na lista, o tempo de cada carta virou o botão "▶ 12,4s" (`orig-seek`), que leva o original a meio segundo antes e toca.
   - "Ampliar o vídeo" abre um `<dialog>` à parte (`bigCheck`): o vídeo à esquerda e "Neste momento" à direita (no celular,
     embaixo), começando e terminando no instante do player pequeno. No computador, a coluna do lado era estreita demais.
+    No celular o vídeo tem a largura toda e escondia o ✕ do canto (23/10/2026): o ✕ fica por cima (`z-index`) e o diálogo
+    ganha uma faixa de 58 px no alto só para ele.
 - **O contador (20/10/2026, pedido do dono):** em cima de "Neste momento", "12 de 31 cartas identificadas até aqui" (as cartas
   com `t` até o instante) e uma barra fina na cor dos contornos.
 - **Armadilha:** o mesmo nome em duas impressões no mesmo quadro sobrepunha os rótulos; o nome vai uma vez só, na de mais

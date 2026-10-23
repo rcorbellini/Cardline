@@ -549,7 +549,9 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .checkbody { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 20px; }
 .checkbody video.checkvideo { margin: 0; max-height: calc(100dvh - 120px); }
 .checkhead { margin: 4px 48px 8px 0; font-size: 16px; }
-@media (max-width: 760px) { .checkbody { grid-template-columns: 1fr; padding: 14px; } .checkbody video.checkvideo { max-height: 62dvh; } }
+/* o ✕ fica por cima do vídeo e, no celular, com uma faixa só dele no alto: sem ela o vídeo ocupava o canto e escondia o ✕ */
+dialog.dlg.checkdlg > .close { z-index: 3; }
+@media (max-width: 760px) { .checkbody { grid-template-columns: 1fr; padding: 58px 14px 14px; } .checkbody video.checkvideo { max-height: 58dvh; } }
 .origmarks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .origmarks polygon { fill: none; stroke-width: 3; stroke-linejoin: round; }
 .origmarks .on polygon { stroke: rgb(255 214 10); }
