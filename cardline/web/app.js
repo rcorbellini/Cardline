@@ -1345,13 +1345,18 @@ $('#cards-tip').addEventListener('click', ev => {  // o link do card abre o mesm
 });
 function editCopy(e, x) {
   const game = e.c.game || 'lorcana';
-  let card = { ...e.c, id: e.card }, cond = x.condition || '';
+  let card = { ...e.c, id: e.card }, cond = x.condition || '', fanAt = 0;
+  // com foto do exemplar (o recorte do scan ou a capa), o leque de comparar da pipeline: a referência e o exemplar, para ver se é
+  // outra carta (docs/design.md, "Comparar ao trocar a carta"). Sem foto, só a referência
+  const cov = copyCover(x), shot = cov && (cov.poster || cov.url), from = cov?.scan ? 'pela pipeline' : 'na sua foto';
   const render = () => {
     if ($('#copy-cond')) cond = $('#copy-cond').value;  // trocar a carta redesenha o formulário: o estado escolhido fica
     $('#dlgbody').innerHTML = `<form class="editcard" id="copy-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
         <h2>Editar exemplar</h2>
-        ${copyPreview(card, e.lang)}
+        ${shot ? `${compareFanHtml(card, e.lang, shot, from)}<div class="compareinfo"><div><b>${esc(cardName(card, e.lang))}</b>${e.lang === 'pt' ? ` ${LANG_PT}` : ''}
+          <div class="muted">${esc(card.version || '')}</div><div class="muted small">${esc(rar(card.rarity, card.game).label)} · ${esc(shortCode(card.set))}/${esc(card.number)}</div></div></div>`
+          : copyPreview(card, e.lang)}
         <details class="swapcard"${card.id !== e.card ? ' open' : ''}><summary>${card.id !== e.card ? 'Carta trocada' : 'É outra carta? Trocar'}</summary><div id="copy-search"></div></details>
         ${finishFields(game, card, e.foil, e.lang, false, cond)}
         <p class="muted">${x.run ? 'Muda só a coleção: a pipeline e o vídeo continuam como foram identificados (para corrigir o vídeo, edite a carta na pipeline). ' : ''}O preço de quando a cópia entrou passa a ser o da carta e do acabamento certos naquele dia.</p>
@@ -1360,9 +1365,10 @@ function editCopy(e, x) {
         <p class="error" id="copy-error" hidden></p>
       </form>`;
     $('#dlg').className = 'dlg narrow';
+    wireCompareFan($('#copy-form .comparefan'), card, e.lang, from, fanAt, i => { fanAt = i; });
     $('#copy-back').onclick = () => openCard(e, x.id);
     $('#dlgbody').onclick = null;
-    const swap = () => { if ($('.swapcard').open && !$('#copy-search').childElementCount) cardSearch($('#copy-search'), game, c => { card = c; render(); }); };
+    const swap = () => { if ($('.swapcard').open && !$('#copy-search').childElementCount) cardSearch($('#copy-search'), game, c => { card = c; fanAt = 0; render(); }); };  // a carta nova vem para a frente
     $('.swapcard').ontoggle = swap;
     swap();
     $('#copy-form').onsubmit = async ev => {

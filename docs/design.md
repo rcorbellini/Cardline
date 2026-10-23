@@ -792,6 +792,9 @@ mesmo em todos os gráficos:
   detalhe da carta, com duas cartas, a referência escolhida e o exemplar capturado (o recorte). As setas, o arrastar e os pontos
   trocam a da frente, e tocar amplia. Escolher outra sugestão traz a referência para a frente. Sem carta escolhida, a referência
   é a carta modelo "Escolha a carta" e o exemplar vem na frente. Antes eram duas miniaturas de 64 px lado a lado.
+  **Na coleção também** (23/10/2026, pedido do dono): "Editar exemplar" (`editCopy`, do detalhe da carta), onde fica o "É outra
+  carta? Trocar", mostra o mesmo leque quando o exemplar tem foto: o recorte do scan ("capturado pela pipeline") ou a capa que
+  a pessoa pôs ("na sua foto"). Trocar a carta traz a nova referência para a frente. Sem foto, fica só a referência.
 - **Ver de perto (Para conferir):** tocar no recorte abre `inspectUnsure`, um diálogo com o recorte e a carta (ou a sugestão)
   grandes, lado a lado, e as mesmas ações da linha (Não é / Marcar como foil; Descartar / Escolher). Para decidir se uma carta é
   foil, 64 px não bastavam.
