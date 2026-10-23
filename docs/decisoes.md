@@ -893,10 +893,13 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   os cantos foram extrapolados (8,5% contra 0,15% dos pontos casados), e a foto certa ficou 7% deslocada. O roadmap já dizia: o
   melhor quadro do exemplar fica por cima, sem nunca afetar a detecção.
 - **A prova:** os 9 casos recomeçados de "as cartas" com o código novo, contra a rodada de velocidade publicada: idênticos carta
-  a carta (`comparar.py --identico`: a carta, a impressão, o idioma, a foil, o início e o fim, e as de pouca certeza). As fotos
-  fora do lugar caíram de 43 para 6 (de 9 para 2 na #88, de 15 para 1 na #105, de 15 para 3 na #106; nenhuma nas outras); 61
-  melhoraram mais de 2 pontos e nenhuma piorou, e a mediana do deslocamento caiu em todos os casos (a #107, de 1,2% para 0,4%;
-  a #16, de 0,9% para 0,3%). A etapa leva de 2 a 24 s por pipeline (88 s nos 9; o recorte em alta resolução, 140 s).
+  a carta (`comparar.py --identico`: a carta, a impressão, o idioma, a foil, o início e o fim, e as de pouca certeza). Na
+  primeira versão, as fotos fora do lugar caíram de 43 para 6 (de 9 para 2 na #88, de 15 para 1 na #105, de 15 para 3 na
+  #106; nenhuma nas outras); 61 melhoraram mais de 2 pontos e nenhuma piorou, e a mediana do deslocamento caiu em todos os
+  casos (a #107, de 1,2% para 0,4%; a #16, de 0,9% para 0,3%). A etapa leva de 2 a 24 s por pipeline (88 s nos 9; o recorte em
+  alta resolução, 140 s). Na versão final (abaixo), de novo idênticos carta a carta, e as fotos fora do lugar de 43 para 5 (61
+  melhores, nenhuma pior); contra a primeira versão, a Swiftfoot Boots fica certa e a Houndour da #16 fica inteira (a medida
+  diz 0,6% para 2,9%, mas a da primeira versão cortava a borda direita: a medida não vê a carta cortada pela borda do vídeo).
 - **A carta parada, contra o normal dela:** publicada a primeira versão (o critério dividido por 1 + (anda/5%)²), a #88 de
   produção, reprocessada, ainda saiu com o polegar na Terramorphic Expanse: nos quadros parados a carta casou 12 pontos, no do
   dedo 33, com o dobro da nitidez (o tapete), e a divisão não bastou. Pesando mais o quanto anda (até 2% não conta, acima pesa
@@ -906,11 +909,17 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   mínimo 2%), e cada 2% além dela divide o critério por dois. Contra a primeira versão, nenhuma foto das pilhas da bancada muda;
   das 27 que mudam (a mesa, as aberturas, o álbum e a Terramorphic da #88 de produção), vistas lado a lado, 7 melhoram (5 da
   mesa sem a borda preta, a Butterfree e a Terramorphic, sem o polegar), 1 piora (a Rellor da #16, cortada na borda) e as
-  outras ficam iguais.
+  outras ficam iguais. Nas 26 da bancada, nenhuma fica fora do lugar nas duas versões, e as com mais de 2% da carta fora do
+  quadro do vídeo (a borda preta) caem de 13 para 6.
+- **O quadro só troca com o contorno conferido nele:** a mesma #88 trocou a foto certa da Swiftfoot Boots (0,9% fora do lugar)
+  pela do quadro parado, em que o contorno da análise cobria só o meio da carta, e a conferência não valeu (o contorno certo
+  tinha 1,69 vez a área do da análise, e o limite era 1,6): 19,2% fora do lugar. Agora, sem o contorno conferido no quadro
+  novo, fica a foto do recorte de antes; e o conferido pode ter até o dobro da área do de antes. Reprocessada de novo, a #88 de
+  produção ficou com a lista igual e as fotos fora do lugar de 11 para 1 (14 melhores, nenhuma pior).
 - **O que ficou:** quatro cartas com a impressão chutada (a Fabled Passage da #88, pelo título; a Island da #105, pela linha de
   tipo; The Blackjack e o Karox Bladewing da #106, pela reconferência): a conferência não casa, e a foto fica como estava. A
-  Swiftfoot Boots da #88: o contorno da análise cobria só o meio da carta, e o conferido, certo, tem 1,69 vez a área dele (a regra
-  barra acima de 1,6; é a única da bancada nesse limite). E a Essence Flux da #106, com 6,7%. O rodapé lendo a foto conferida
+  Essence Flux da #106, com 6,7%. A Rellor da #16, que a carta parada contra o normal dela trocou por um quadro com a carta
+  cortada na borda (o critério mede a borda pelo contorno da análise, não pelo conferido). O rodapé lendo a foto conferida
   (na primeira versão, +2 impressões na #91 e +2 idiomas na #16) fica para um experimento à parte, com a bancada.
 
 ## Reprocessar não desfaz o que a pessoa decidiu nos itens para conferir (23/10/2026)

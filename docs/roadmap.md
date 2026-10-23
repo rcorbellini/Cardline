@@ -31,7 +31,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Achar todas: álbum | #16 (Pokémon): 36 de 36, com os votos somados, o relance e os bolsos vazios | Álbum de Magic e de Lorcana |
 | Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some; o pedaço fraco e curto com o título da vizinha é a vizinha | O formato do deck (Commander, adiado pelo dono em 22/10) para decidir a volta sem prova e o comandante mostrado duas vezes |
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
-| Melhor quadro | O recorte refeito na resolução do vídeo; a foto do exemplar no quadro com a carta parada, com o contorno conferido com a imagem oficial, depois de tudo o que decide a lista (as fotos fora do lugar, de 43 para 6 na bancada, com a lista idêntica) | O reflexo; a foto da carta com a impressão chutada (o título, a linha de tipo, a reconferência) |
+| Melhor quadro | O recorte refeito na resolução do vídeo; a foto do exemplar no quadro com a carta parada, com o contorno conferido com a imagem oficial, depois de tudo o que decide a lista (as fotos fora do lugar, de 43 para 5 na bancada, com a lista idêntica) | O reflexo; a foto da carta com a impressão chutada (o título, a linha de tipo, a reconferência) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
 | Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas) | O resto da A (o índice de cada set montado uma vez, a detecção dos sets, o OCR em processos); depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
@@ -47,7 +47,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
   tipo, o título no recorte deslocado, o cadastro fora da coleção (a want-list de deck). Publicado às 18:50, com a bancada
   inteira sem nenhuma carta a menos.
 - **Feito em 23/10:** a foto do exemplar (o quadro com a carta parada e o contorno conferido com a imagem oficial), no fim, depois
-  de tudo o que decide a lista: a bancada idêntica carta a carta, e as fotos fora do lugar de 43 para 6. O porquê em
+  de tudo o que decide a lista: a bancada idêntica carta a carta, e as fotos fora do lugar de 43 para 5. O porquê em
   `docs/decisoes.md` ("A foto do exemplar").
 - **P1, as cartas de sets fora do scan:** na #105 e na #106 boa parte das que faltam é de um set que a detecção não carregou (ou
   que nem está sincronizado: Transformers e Doctor Who na #106). O título lido já diz o nome; falta trazer a impressão de
