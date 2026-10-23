@@ -847,6 +847,29 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   mas cabe no quadro; a carta saindo de cena sai do quadro, mas tem o tamanho das outras. Com menos de 3 cartas para comparar,
   nada sai. Sai sem ir para conferir, como a ficha: não é carta de jogo.
 
+## Velocidade sem mudar o resultado: a primeira parte da classe A (22/10/2026)
+
+- **O que entrou:** as leituras do OCR de cartas diferentes em paralelo, 4 de cada vez, cada thread com o seu motor
+  (`ocr.map_cards`: o título, o título ao longo das cartas fracas e o rodapé; quem decide depois decide na ordem de sempre); o
+  recorte em alta resolução de 4 em 4 (`scan.HD_THREADS`); as iguais em sequência de cada set num processo
+  (`pile.TRACE_WORKERS`); a reconferência com 6 processos (`scan.RECOVER_WORKERS`, eram 4).
+- **A prova:** os 9 casos da bancada recomeçados de "as cópias" com o código novo, contra a rodada do dia com o código publicado
+  (`comparar.py --identico`): idênticos carta a carta (a carta, a impressão, o idioma, a foil, o início e o fim, e as de pouca
+  certeza). Publicado às 21:39.
+- **Medido:** o tempo das etapas caiu de 113,7 para 103,9 min nos 9 (−9%). A pilha, −5 a −11% (as iguais em sequência pela metade
+  na #88, de 228 para 109 s, mas −9% na #92, de poucos sets); a abertura e o álbum, −4 a −11%. As etapas de leitura (o título, o
+  título ao longo e o rodapé) caíram 9 a 22%, e o recorte em alta resolução, ~20% (a #16, de 1,5 para 1,2 min).
+- **Por que rendeu menos que o estimado** (35 a 45% na pilha): a etapa mais pesada da pilha, reler os quadros sem carta (37 a 43%
+  do tempo), não estava nesta parte; o OCR em threads escala pouco (a hipótese: o pré e o pós-processamento do RapidOCR são
+  Python e não andam juntos); e o recorte em alta resolução já usa vários núcleos em cada ffmpeg (hipótese). Abrir os motores do
+  OCR não pesa: 0,15 s cada, os 4 juntos em 0,56 s.
+- **Um efeito na barra:** a conferência do título lê a faixa de todas as cartas em paralelo e depois decide uma a uma sem avançar
+  a barra, que fica parada no fim das leituras (na #88 e na #106, 78 e 83 s até a etapa seguinte mostrar progresso). A corrigir
+  com a próxima parte.
+- **Próximo:** o índice de cada set montado uma vez por pipeline e as buscas dos quadros sem carta; a detecção dos sets com as
+  consultas em threads e a confirmação em processos (pede fixar a semente do OpenCV); o OCR em processos no lugar de threads;
+  depois a classe B, uma por vez, com a bancada.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

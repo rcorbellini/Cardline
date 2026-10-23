@@ -33,7 +33,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
 | Melhor quadro | O recorte refeito na resolução do vídeo; o do buraco, no quadro em que a carta casou | O critério visual (dedo, reflexo) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
-| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado | A classe A em prova de identidade; depois a B, uma por vez |
+| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas) | O resto da A (o índice de cada set montado uma vez, a detecção dos sets, o OCR em processos); depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
 
 ## O que fazer, na ordem
@@ -66,7 +66,9 @@ Por cima, sem nunca afetar a detecção (inegociável):
     de um set ocupa ~1,5 GB); as janelas das iguais em sequência em paralelo; as leituras do recorte em alta resolução em paralelo;
     na detecção dos sets, as consultas ao HNSW em threads e a confirmação dos candidatos em processos; o índice completo de cada
     set montado uma vez por pipeline (hoje, até cinco etapas o montam de novo). Estimado: a pilha 35 a 45% mais rápida e a
-    detecção dos sets em ~1 a 2 min.
+    detecção dos sets em ~1 a 2 min. **A primeira parte, publicada em 22/10** (o OCR, o recorte em alta resolução, as iguais em
+    sequência e a reconferência em paralelo): as 9 idênticas carta a carta e −9% no tempo das etapas (113,7 para 103,9 min); a
+    etapa mais pesada da pilha não estava nela. Os números e o porquê em `docs/decisoes.md` ("Velocidade sem mudar o resultado").
   - **B: deve dar o mesmo, pede a bancada** (nenhuma carta a menos): o SIFT na resolução do próprio vídeo, sem ampliar (a leitura
     das pilhas 2 a 5 vezes mais rápida); as iguais em sequência a no máximo 30 quadros por segundo (as gravações de tela têm 120);
     o HNSW escolhendo os sets candidatos antes da busca completa, na reconferência e nos outros sets.
