@@ -100,7 +100,8 @@ def _visible(quad) -> float:
     return float(min(1.0, inter / area))
 
 
-STILL_SCALE = 0.05  # o quadro do exemplar: a carta que anda isso (em tamanhos de carta) por quadro da análise vale a metade
+STILL_NOISE = 0.02  # o quadro do exemplar: o contorno da carta parada treme até isso (em tamanhos de carta por quadro)
+STILL_SCALE = 0.02  # e o quadro que anda isso além do normal da carta vale a metade
 
 
 def _best_frame(frames: list[dict]) -> dict:
@@ -132,20 +133,26 @@ def _motion(frames: list[dict]) -> list[float | None]:
 
 
 def _view_frame(frames: list[dict]) -> dict:
-    """O quadro da foto do exemplar: o do `_best_frame` com a carta parada. Sem isso, ganhava o quadro do dedo tirando a carta
-    da pilha, com o contorno torto (o tapete que entra no recorte conta como nitidez): a Terramorphic Expanse da #88 saiu
-    deslocada e com o polegar na arte, com o quadro limpo um décimo de segundo antes. Só a foto: o reconhecimento continua no
-    quadro do `_best_frame` (o título e o rodapé lidos em outro quadro mudavam a lista: a bancada perdeu uma carta)."""
-    def score(f: dict, moving: float | None) -> float:
+    """O quadro da foto do exemplar: o do `_best_frame`, contra o quadro em que a carta anda bem mais que nos outros dela. Sem
+    isso, ganhava o quadro do dedo tirando a carta da pilha, com o contorno torto (o tapete que entra no recorte conta como
+    nitidez): a Terramorphic Expanse da #88 saiu deslocada e com o polegar na arte, com o quadro limpo um décimo de segundo
+    antes. Pesa só o que o quadro anda além do normal da carta (a mediana dos quadros dela, no mínimo a tremida do contorno):
+    pesando o quanto ele anda, a mesa (a câmera anda o tempo todo) escolhia quadros com a carta saindo pela borda. Só a foto:
+    o reconhecimento continua no quadro do `_best_frame` (o título e o rodapé lidos em outro quadro mudavam a lista)."""
+    moving = _motion(frames)
+    known = [m for m in moving if m is not None]
+    usual = max(STILL_NOISE, float(np.median(known))) if known else STILL_NOISE
+
+    def score(f: dict, m: float | None) -> float:
         top = f["matches"][0]
         s = top["inliers"] * np.sqrt(f["sharpness"])
         if top.get("quad") is not None:
             s *= _visible(top["quad"]) ** 3
-        if moving is not None:
-            s /= 1 + (moving / STILL_SCALE) ** 2
+        if m is not None and m > usual:
+            s /= 1 + ((m - usual) / STILL_SCALE) ** 2
         return s
 
-    return max(zip(frames, _motion(frames)), key=lambda fm: score(*fm))[0]
+    return max(zip(frames, moving), key=lambda fm: score(*fm))[0]
 
 
 def _overlap(a: np.ndarray, b: np.ndarray) -> float:

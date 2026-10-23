@@ -880,9 +880,9 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   recorte conta como nitidez); e a carta achada num buraco da pilha tem como contorno o lugar da pilha, não a carta. Não era o
   tempo do quadro: a leitura e a análise diferem em no máximo 2 quadros do vídeo.
 - **O que mudou:** uma etapa no fim, "a foto do exemplar" (`scan._view_stage`), depois de tudo o que decide a lista. O quadro é o
-  de sempre com a carta parada (o critério dividido pelo quanto a carta anda até os quadros vizinhos, `_view_frame`); o contorno
-  é conferido nesse quadro com a imagem oficial da impressão achada (`_refine_quad`: SIFT e homografia na vizinhança do contorno,
-  com folga), e a foto é recortada de novo. A conferência vale com 25 pontos ou mais, espalhados por 22% da carta ou mais, com
+  de sempre contra o quadro em que a carta anda bem mais que nos outros dela (`_view_frame`: o critério dividido pelo que o
+  quadro anda além do normal da carta, abaixo); o contorno é conferido nesse quadro com a imagem oficial da impressão achada
+  (`_refine_quad`: SIFT e homografia na vizinhança do contorno, com folga), e a foto é recortada de novo. A conferência vale com 25 pontos ou mais, espalhados por 22% da carta ou mais, com
   um contorno que parece carta e anda até 35% dela; abaixo de 1%, fica o de antes.
 - **Por que no fim, e não no recorte de antes do rodapé:** a primeira versão conferia o contorno no recorte em alta resolução e
   escolhia o quadro parado na montagem, e a bancada mudou a lista. Perdeu a Fabled Passage da #88: o título lido ao longo da
@@ -897,6 +897,16 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   fora do lugar caíram de 43 para 6 (de 9 para 2 na #88, de 15 para 1 na #105, de 15 para 3 na #106; nenhuma nas outras); 61
   melhoraram mais de 2 pontos e nenhuma piorou, e a mediana do deslocamento caiu em todos os casos (a #107, de 1,2% para 0,4%;
   a #16, de 0,9% para 0,3%). A etapa leva de 2 a 24 s por pipeline (88 s nos 9; o recorte em alta resolução, 140 s).
+- **A carta parada, contra o normal dela:** publicada a primeira versão (o critério dividido por 1 + (anda/5%)²), a #88 de
+  produção, reprocessada, ainda saiu com o polegar na Terramorphic Expanse: nos quadros parados a carta casou 12 pontos, no do
+  dedo 33, com o dobro da nitidez (o tapete), e a divisão não bastou. Pesando mais o quanto anda (até 2% não conta, acima pesa
+  forte), a Terramorphic saía limpa, mas a mesa piorava: lá a câmera anda o tempo todo (7,5% por quadro, a mediana; na pilha, a
+  carta parada treme 0,2 a 0,7%), e o quadro um pouco mais lento, com a carta saindo pela borda, ganhava. O que denuncia o
+  quadro do dedo é a carta andar bem mais que nos outros quadros dela: pesa só o que passa da mediana dos quadros da carta (no
+  mínimo 2%), e cada 2% além dela divide o critério por dois. Contra a primeira versão, nenhuma foto das pilhas da bancada muda;
+  das 27 que mudam (a mesa, as aberturas, o álbum e a Terramorphic da #88 de produção), vistas lado a lado, 7 melhoram (5 da
+  mesa sem a borda preta, a Butterfree e a Terramorphic, sem o polegar), 1 piora (a Rellor da #16, cortada na borda) e as
+  outras ficam iguais.
 - **O que ficou:** quatro cartas com a impressão chutada (a Fabled Passage da #88, pelo título; a Island da #105, pela linha de
   tipo; The Blackjack e o Karox Bladewing da #106, pela reconferência): a conferência não casa, e a foto fica como estava. A
   Swiftfoot Boots da #88: o contorno da análise cobria só o meio da carta, e o conferido, certo, tem 1,69 vez a área dele (a regra

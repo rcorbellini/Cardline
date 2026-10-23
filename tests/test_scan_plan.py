@@ -357,8 +357,9 @@ def test_the_photo_of_a_card_comes_from_a_frame_where_it_is_still():
     deslocada e com o polegar na arte, com o quadro limpo um décimo de segundo antes. Só a foto do exemplar: o reconhecimento
     continua no quadro de antes (o título e o rodapé lidos em outro quadro mudavam a lista)."""
     still = [[0.24, 0.32], [0.78, 0.32], [0.75, 0.64], [0.25, 0.63]]
-    frames = [{"i": 748 + k, "matches": [{"inliers": 30, "quad": still}], "sharpness": 400.0, "crop": b"parada"} for k in range(2)]
-    frames.append({"i": 750, "matches": [{"inliers": 33, "quad": (np.float32(still) + [0, 0.05]).tolist()}], "sharpness": 600.0,
+    # os números da #88: parada, 12 pontos casados; no quadro do dedo, 33, e o dobro da nitidez
+    frames = [{"i": 748 + k, "matches": [{"inliers": 12, "quad": still}], "sharpness": 123.0, "crop": b"parada"} for k in range(2)]
+    frames.append({"i": 750, "matches": [{"inliers": 33, "quad": (np.float32(still) + [0, 0.05]).tolist()}], "sharpness": 250.0,
                    "crop": b"dedo"})
     frames.append({"i": 751, "matches": [{"inliers": 25, "quad": (np.float32(still) - [0, 0.06]).tolist()}], "sharpness": 300.0,
                    "crop": b"saindo"})
@@ -367,3 +368,8 @@ def test_the_photo_of_a_card_comes_from_a_frame_where_it_is_still():
     # sem vizinhos (a carta que volta depois de muito tempo), a conta é a do reconhecimento
     alone = [{**frames[0], "i": 10}, {**frames[2], "i": 300}]
     assert scan._view_frame(alone)["crop"] == b"dedo"
+    # na mesa a câmera anda o tempo todo, e o que anda um pouco menos que os outros quadros não ganha por isso: aqui ela freia
+    # com a carta saindo pela borda (pesando o quanto anda, e não o que anda além do normal da carta, a #91 escolhia esses)
+    pan = [{"i": 20 + k, "matches": [{"inliers": 28 if k == 1 else 20, "quad": (np.float32(still) + [0.2 + x, 0]).tolist()}],
+            "sharpness": 400.0, "crop": b"inteira" if k == 1 else b"outro"} for k, x in enumerate((0.0, 0.03, 0.06, 0.075))]
+    assert scan._view_frame(pan)["crop"] == b"inteira"
