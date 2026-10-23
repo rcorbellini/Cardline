@@ -84,7 +84,7 @@ def test_the_album_scan_writes_the_card_of_the_pocket(tmp_path, monkeypatch):
     jpg = cv2.imencode(".jpg", np.zeros((20, 14, 3), np.uint8))[1]
     asked = {}
 
-    def inspect(*args):
+    def inspect(*args, **kwargs):
         asked["known"] = args[7]
         return [{"card_id": "pkm-sv07-030", "points": 233, "start": 37, "end": 40, "best": 39, "crop": jpg,
                  "quad": card_at(0, 0).tolist(), "by": "bolso"}]
@@ -104,9 +104,9 @@ def test_the_album_scan_writes_the_card_of_the_pocket(tmp_path, monkeypatch):
     assert "os bolsos vazios do álbum" in steps and "os bolsos vazios do álbum" not in scan.steps_for(settings, "magic", "cadastro", "pilha")
 
 
-def test_the_pocket_card_is_found_in_the_video_and_only_when_it_is_new(tmp_path, monkeypatch):
-    """De ponta a ponta no vídeo: três cartas firmes numa página de 4 bolsos e a quarta, que o índice não firmou, num bolso. O
-    título lido traz a candidata e a imagem oficial confirma; a carta que o vídeo já achou não entra de novo."""
+def album_video(tmp_path, with_image: bool = True):
+    """Uma página de 4 bolsos em vídeo: três cartas firmes (os registros) e a quarta, "Hidden Card", que o índice não firmou, no
+    bolso de cima à esquerda; a imagem oficial dela no cache só com `with_image`. Devolve (settings, con, info, records, bolsos)."""
     import subprocess
 
     from PIL import Image
@@ -126,9 +126,10 @@ def test_the_pocket_card_is_found_in_the_video_and_only_when_it_is_new(tmp_path,
         return a
 
     hidden, others = art(), [art() for _ in range(3)]
-    path = image_path(settings, "pkm-hid", "pkm-hid-1")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(hidden).save(path)
+    if with_image:
+        path = image_path(settings, "pkm-hid", "pkm-hid-1")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(hidden).save(path)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     con = db.connect(settings.db_path)
     db.upsert_card_rows(con, [{"id": "pkm-hid-1", "game": "pokemon", "set_code": "pkm-hid", "number": "1", "name": "Hidden Card",
@@ -149,10 +150,79 @@ def test_the_pocket_card_is_found_in_the_video_and_only_when_it_is_new(tmp_path,
     subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-framerate", "10", "-i", str(frames / "%03d.png"), "-crf", "10",
                     "-pix_fmt", "yuv420p", str(video)], check=True)
     records = [{"i": k, "grid": [{"card": n, "inliers": 40, "quad": q.tolist()} for n, q in enumerate(spots[1:])]} for k in range(12)]
+    return settings, con, probe(video), records, spots
+
+
+def test_the_pocket_card_is_found_in_the_video_and_only_when_it_is_new(tmp_path, monkeypatch):
+    """De ponta a ponta no vídeo: três cartas firmes numa página de 4 bolsos e a quarta, que o índice não firmou, num bolso. O
+    título lido traz a candidata e a imagem oficial confirma; a carta que o vídeo já achou não entra de novo."""
+    settings, con, info, records, spots = album_video(tmp_path)
     monkeypatch.setattr(ocr, "read_band", lambda crop, band: "BASICO Hidden Card PS 60")
-    info = probe(video)
     found = album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None)
     assert [f["card_id"] for f in found] == ["pkm-hid-1"] and found[0]["points"] >= album.VERIFY_MIN
     assert found[0]["by"] == "bolso" and np.abs(np.float32(found[0]["quad"]) - spots[0]).max() < 0.02
     assert album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None) == []
     assert album.inspect(settings, con, info, records, 10.0, "lorcana", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []  # sem título
+
+
+def test_the_pocket_with_a_new_card_that_does_not_confirm_goes_to_review(tmp_path, monkeypatch):
+    """O bolso com carta nova que a imagem oficial não confirma (aqui, o set dela não tem imagem) vira um item para conferir, com
+    o nome lido como sugestão, em vez de sumir; as vistas do bolso nos quadros do vídeo são um item só. A carta já achada e o
+    bolso em que uma carta firmou perto dali não viram item."""
+    settings, con, info, records, spots = album_video(tmp_path, with_image=False)
+    monkeypatch.setattr(ocr, "read_band", lambda crop, band: "BASICO Hidden Card PS 60")
+    found = album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None)
+    assert len(found) == 1 and "card_id" not in found[0]
+    assert found[0]["suggestions"] == [{"card_id": "pkm-hid-1", "by": "título"}] and found[0]["by"] == "bolso"
+    assert (found[0]["start"], found[0]["end"]) == (0, 9) and np.abs(np.float32(found[0]["quad"]) - spots[0]).max() < 0.02
+    assert album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None) == []
+    firm_later = [*records[:11], {"i": 11, "grid": records[11]["grid"] + [{"card": 9, "inliers": 40, "quad": spots[0].tolist()}]}]
+    assert album.inspect(settings, con, info, firm_later, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []
+
+
+def test_the_views_of_one_pocket_make_one_item():
+    a, b = card_at(0, 0), card_at(1, 0)
+    views = [{"i": 0, "quad": a, "name": None}, {"i": 3, "quad": a, "name": "X"}, {"i": 3, "quad": b, "name": None},
+             {"i": 6, "quad": a, "name": None}, {"i": 9, "quad": a, "name": "Y"}, {"i": 40, "quad": a, "name": "X"}]
+    groups = [[(v["i"], v["name"]) for v in g] for g in album.group_views(views)]
+    # a outra posição é outro bolso; o outro nome no mesmo lugar é outra carta (a página virou); longe demais, outra vista
+    assert groups == [[(0, None), (3, "X"), (6, None)], [(3, None)], [(9, "Y")], [(40, "X")]]
+
+
+def test_the_suggestions_put_the_name_read_on_the_title_first():
+    prints = {"New Card": ["c-scan", "c-other"], "Seen": ["s-1"]}
+    names = {"c-scan": "New Card", "c-other": "New Card", "s-1": "Seen", "w-1": "Weak One", "w-2": "Weak Two"}
+    group = [{"name": "New Card", "scores": [(12, "c-other"), (3, "c-scan")], "light": {"w-1": 9}},
+             {"name": None, "scores": [], "light": {"w-2": 15, "c-scan": 10}}]
+    got = album.suggest(group, lambda n: prints.get(n, []), names.get)
+    # o nome lido, na impressão que a imagem mais casou; depois as vistas de leve, um nome uma vez
+    assert got == [{"card_id": "c-other", "by": "título"}, {"card_id": "w-2", "by": "imagem"}, {"card_id": "w-1", "by": "imagem"}]
+    assert album.suggest([{"name": "New Card", "scores": [], "light": {}}], lambda n: prints.get(n, []), names.get) == [
+        {"card_id": "c-scan", "by": "título"}]  # sem comparação: a impressão de um set do scan, a primeira
+
+
+def test_the_album_scan_sends_the_pocket_it_could_not_tell_to_review(tmp_path, monkeypatch):
+    """A ligação: o bolso que o álbum não identificou chega à lista do que conferir, com as sugestões, e o pedaço fraco no lugar
+    dele não vira um segundo item; o pedaço fraco em outro lugar continua."""
+    from types import SimpleNamespace
+
+    from cardline import db
+
+    settings = Settings(root=tmp_path)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    (tmp_path / "crops").mkdir()
+    jpg = cv2.imencode(".jpg", np.zeros((20, 14, 3), np.uint8))[1]
+    monkeypatch.setattr(album, "inspect", lambda *a, **k: [{"suggestions": [{"card_id": "pkm-x-2", "by": "título"}], "start": 20,
+                                                            "end": 29, "best": 25, "crop": jpg, "quad": card_at(0, 0).tolist(), "by": "bolso"}])
+    s = scan.Scan(settings, Path("."), tmp_path, lambda *a: None, "cadastro", "pokemon", "fichario", fps=10.0)
+    s.con, s.grid = con, True
+    s.ref, s.base = SimpleNamespace(card_ids=["pkm-x-7", "pkm-x-8"]), {"pkm-x-7": 0, "pkm-x-8": 1}
+    weak = lambda card, i, quad: {"card": card, "frames": [{"i": i, "crop": jpg, "sharpness": 1.0,  # noqa: E731
+                                                            "matches": [{"card": card, "inliers": 9, "quad": quad.tolist()}]}]}
+    s.weak_events = [weak(0, 24, card_at(0, 0)), weak(1, 24, card_at(1, 1))]
+    scan._pockets(s)
+    scan._unsure_stage(s)
+    assert [(u["reason"], u["candidates"]) for u in s.unsure] == [("unknown", [{"card_id": "pkm-x-2", "by": "título"}]),
+                                                                    ("weak", [{"card_id": "pkm-x-8", "inliers": 9}])]
+    assert s.unsure[0]["t"] == 2.0 and s.unsure[0]["t_end"] == 2.9 and (tmp_path / s.unsure[0]["crop"]).exists()

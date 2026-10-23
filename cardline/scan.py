@@ -1018,6 +1018,8 @@ class Scan:
     pile_cuts: set = field(default_factory=set)  # os quadros em que começa outra cópia igual (`_pile_trace`)
     holes_found: list[dict] = field(default_factory=list)  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
     hole_unsure: list[dict] = field(default_factory=list)
+    pockets_found: list[dict] = field(default_factory=list)  # o que os bolsos vazios do álbum revelaram (`album.inspect`)
+    pocket_unsure: list[dict] = field(default_factory=list)
     cards: list[dict] = field(default_factory=list)
     extra_crops: dict = field(default_factory=dict)  # uid → recortes de outros quadros da carta (o rodapé lê quando o melhor não diz nada)
     views: dict = field(default_factory=dict)  # uid → (o tempo, o contorno) do quadro da foto do exemplar (`_view_frame`)
@@ -1397,10 +1399,11 @@ def _holes(s: Scan) -> None:
 
 def _pockets(s: Scan) -> None:
     """O álbum: os bolsos vazios da página olhados de perto (`album.inspect`): a carta que a imagem não firmou em quadro nenhum
-    (a holo com reflexo) entra pelo bolso, com o título e a comparação com a imagem oficial."""
-    found = album.inspect(s.settings, s.con, s.info, s.records, s.fps, s.game, s.set_codes, {c["name"] for c in s.cards},
-                          GRID_SHORT_SIDE, MIN_INLIERS, s.progress)
-    cards, _ = _hole_items(s.con, found, s.fps, s.run_dir, prefix="b")
+    (a holo com reflexo) entra pelo bolso, com o título e a comparação com a imagem oficial; o bolso com carta nova que não
+    firma vai para conferir, com as sugestões (antes, sumia sem aviso)."""
+    s.pockets_found = album.inspect(s.settings, s.con, s.info, s.records, s.fps, s.game, s.set_codes, {c["name"] for c in s.cards},
+                                    GRID_SHORT_SIDE, MIN_INLIERS, s.progress, card_of=s.card_of)
+    cards, s.pocket_unsure = _hole_items(s.con, s.pockets_found, s.fps, s.run_dir, prefix="b")
     if cards:
         s.cards = sorted(s.cards + cards, key=lambda c: c["t"])
         for n, c in enumerate(s.cards):
@@ -1528,8 +1531,12 @@ def _unsure_stage(s: Scan) -> None:
     elif s.grid:
         # o pedaço fraco dentro de um buraco já olhado de perto não volta como item à parte
         inside = lambda ev: any(h["start"] <= ev["frames"][0]["i"] <= h["end"] for h in s.holes_found)  # noqa: E731
-        s.unsure = sorted(_weak_video_cards([ev for ev in s.weak_events if not inside(ev)], {c["card_id"] for c in s.cards}, s.card_of,
-                                            s.fps, s.run_dir) + s.hole_unsure, key=lambda u: u["t"])
+        # nem o pedaço fraco no lugar de um bolso do álbum que já vai para conferir (com as sugestões dele)
+        pocketed = lambda ev: any("suggestions" in p and p["start"] - album.GROUP_GAP <= ev["frames"][0]["i"] <= p["end"] + album.GROUP_GAP  # noqa: E731
+                                  and pile.iou(ev["frames"][0]["matches"][0]["quad"], p["quad"]) >= album.SAME_POCKET for p in s.pockets_found)
+        weak = [ev for ev in s.weak_events if not inside(ev) and not pocketed(ev)]
+        s.unsure = sorted(_weak_video_cards(weak, {c["card_id"] for c in s.cards}, s.card_of, s.fps, s.run_dir) + s.hole_unsure
+                          + s.pocket_unsure, key=lambda u: u["t"])
     elif s.kind == "abertura":
         s.unsure = _missing_cards(s.cards, s.records, s.card_of, s.pack_size, s.game, s.info.duration)
 

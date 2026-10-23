@@ -6,6 +6,10 @@ e a comparação do recorte com a imagem oficial de cada uma decide.
 
 Só preenche falta: a carta de um bolso que o vídeo já achou em outro quadro (ou outra impressão com o mesmo nome) não entra de
 novo, para o bolso que a imagem não firmou num quadro nunca virar uma segunda cópia.
+
+O bolso que mostra uma carta nova e não firma (o título lido não confirma pela imagem oficial, ou o índice leve viu uma carta ali
+de leve) vira carta não identificada, com as sugestões, em vez de sumir: as vistas do mesmo bolso em quadros seguidos são um
+item só, e o bolso em que alguma carta firmou num quadro perto não vira item.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import cv2
 import numpy as np
 
 from . import ocr
+from .pile import IMAGE_HINT, SUGGESTIONS, sharpness
 
 # onde fica o título, por jogo, no recorte com folga (`MARGIN`): o de Magic é o do `Game`; o de Pokémon pega o estágio
 # ("ESTÁGIO 2") e o nome, e as palavras do estágio saem antes de comparar (medido nos 34 recortes da #16: 25 nomes certos e 4
@@ -32,6 +37,8 @@ NAME_MIN = 0.8  # o nome lido tem de parecer pelo menos isso com um nome do cat�
 VERIFY_MIN = 25  # pontos da comparação com a imagem oficial para a carta valer
 VERIFY_RATIO = 1.3  # ...e quantas vezes os pontos da melhor candidata de outro nome
 SIDE = 1000  # o recorte do bolso, em pixels de altura
+GROUP_GAP = 15  # quadros analisados entre duas vistas do mesmo bolso sem carta: mais longe que isso (1,5 s), é outra vista da página
+SAME_POCKET = 0.3  # IoU dos contornos de duas vistas do mesmo bolso (ou do bolso e da carta firme no lugar dele)
 
 
 def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -134,11 +141,57 @@ def decide(scores: list[tuple[int, str]], name_of: Callable[[str], str]) -> tupl
     return (cid, best) if best >= VERIFY_RATIO * other else None
 
 
+def group_views(views: list[dict], gap: int = GROUP_GAP) -> list[list[dict]]:
+    """As vistas dos bolsos que não firmaram (`i`, `quad`, `name`) juntadas por bolso: o mesmo lugar no quadro (`SAME_POCKET`) em
+    vistas seguidas, até `gap` quadros uma da outra, sem dois nomes diferentes lidos no título (a página virou, e outra carta
+    ocupa o lugar)."""
+    groups: list[list[dict]] = []
+    for v in sorted(views, key=lambda v: v["i"]):
+        for g in reversed(groups):
+            names = {x["name"] for x in g if x["name"]}
+            if v["i"] - g[-1]["i"] <= gap and _iou(v["quad"], g[-1]["quad"]) >= SAME_POCKET and not (v["name"] and names and v["name"] not in names):
+                g.append(v)
+                break
+        else:
+            groups.append([v])
+    return groups
+
+
+def suggest(group: list[dict], printings_of: Callable[[str], list[str]], name_of: Callable[[str], str | None]) -> list[dict]:
+    """As sugestões de um bolso que não firmou, a mais provável primeiro: os nomes lidos no título (o mais lido primeiro), cada um
+    na impressão que a imagem oficial mais casou (sem comparação, a primeira de `printings_of`: as dos sets do scan); depois as
+    cartas que o índice leve viu ali (`light`: card_id → pontos), as mais casadas primeiro, um nome uma vez."""
+    points: dict[str, int] = {}
+    light: dict[str, int] = {}
+    for v in group:
+        for p, cid in v["scores"]:
+            points[cid] = max(points.get(cid, 0), p)
+        for cid, p in v["light"].items():
+            light[cid] = max(light.get(cid, 0), p)
+    names = [v["name"] for v in group if v["name"]]
+    out: list[dict] = []
+    seen: set[str] = set()
+    for name in sorted(set(names), key=lambda n: (-names.count(n), n)):
+        prints = printings_of(name)
+        if prints:
+            seen.add(name)
+            out.append({"card_id": max(prints, key=lambda c: points.get(c, 0)), "by": "título"})
+    for cid in sorted(light, key=lambda c: -light[c]):
+        name = name_of(cid)
+        if name and name not in seen:
+            seen.add(name)
+            out.append({"card_id": cid, "by": "imagem"})
+    return out[:SUGGESTIONS]
+
+
 def inspect(settings, con, info, records: list[dict], fps: float, game: str, set_codes: list[str], known: set[str],
-            short_side: int, firm: int, progress: Callable[[float | None, str], None]) -> list[dict]:
+            short_side: int, firm: int, progress: Callable[[float | None, str], None],
+            card_of: Callable[[int], str] | None = None) -> list[dict]:
     """Os bolsos vazios do vídeo do álbum, olhados de perto (`holes`, o título, `verify`). `known` são os nomes das cartas já
-    achadas: só entra carta nova. Devolve, por carta achada, o formato dos buracos da pilha (`scan._hole_items`): card_id,
-    pontos, o trecho (quadros), o recorte (JPEG) e o contorno do bolso."""
+    achadas: só entra carta nova. Devolve, no formato dos buracos da pilha (`scan._hole_items`), por carta achada: card_id,
+    pontos, o trecho (quadros), o recorte (JPEG) e o contorno do bolso; e, por bolso que mostra carta nova sem firmar, as
+    sugestões no lugar do card_id (`suggest`). `card_of` (entrada do índice → card_id) traz as cartas que o índice leve viu de
+    leve no bolso."""
     from PIL import Image
 
     from .index import image_path
@@ -183,8 +236,25 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
             images[key] = out
         return images[key]
 
+    by_name_rows: dict[str, list[tuple[str, str]]] = {}
+    for cid, name, _, code in rows:
+        by_name_rows.setdefault(name, []).append((cid, code))
+    printings_of = lambda name: [c for c, code in sorted(by_name_rows.get(name, []), key=lambda r: r[1] not in set_codes)]  # noqa: E731
+    recs = {r["i"]: r for r in records}
+
+    def light(i: int, quad) -> dict[str, int]:
+        """As cartas novas que o índice leve viu de leve no bolso, naquele quadro (card_id → pontos)."""
+        out: dict[str, int] = {}
+        for m in recs.get(i, {}).get("grid", []) if card_of else []:
+            if IMAGE_HINT <= m["inliers"] < firm and _iou(m["quad"], quad) >= SAME_POCKET:
+                cid = card_of(m["card"])
+                if ocr.norm_name(name_by_id.get(cid, "")) not in known_keys:
+                    out[cid] = max(out.get(cid, 0), m["inliers"])
+        return out
+
     sift = cv2.SIFT_create(4000)
     best: dict[str, dict] = {}
+    views: list[dict] = []  # os bolsos com carta nova que não firmou, cada vista com o que se leu e se viu nela
     todo = sorted(plan)
     for i, frame in enumerate(read_frames(info, short_side, fps=fps)):
         if i > todo[-1]:
@@ -195,10 +265,19 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
         for quad in plan[i]:
             pocket = crop(frame, quad)
             read = read_name(pocket, band, names)
-            if read is None or ocr.norm_name(read[0]) in known_keys:
+            if read is not None and ocr.norm_name(read[0]) in known_keys:
                 continue
-            got = decide(verify(cv2.cvtColor(pocket, cv2.COLOR_RGB2GRAY), candidates(read[0]), sift), name_by_id.get)
-            if got is None or ocr.norm_name(name_by_id[got[0]]) in known_keys:
+            gray = cv2.cvtColor(pocket, cv2.COLOR_RGB2GRAY)
+            scores = verify(gray, candidates(read[0]), sift) if read else []
+            got = decide(scores, name_by_id.get)
+            if got is None:
+                seen_here = light(i, quad)
+                if read is not None or seen_here:  # sem título nem imagem: o bolso vazio, ou nada que dê para sugerir
+                    views.append({"i": i, "quad": quad, "name": read[0] if read else None, "scores": scores, "light": seen_here,
+                                  "sharp": sharpness(gray),
+                                  "crop": cv2.imencode(".jpg", cv2.cvtColor(pocket, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]})
+                continue
+            if ocr.norm_name(name_by_id[got[0]]) in known_keys:
                 continue
             cid, points = got
             seen = best.get(cid)
@@ -215,7 +294,21 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
         key = ocr.norm_name(name_by_id[found["card_id"]])
         if key not in by_name or found["points"] > by_name[key]["points"]:
             by_name[key] = found
-    return sorted(by_name.values(), key=lambda f: f["start"])
+    found = list(by_name.values())
+    unknown = []
+    for group in group_views(views):
+        lo, hi = group[0]["i"], group[-1]["i"]
+        quad = np.median(np.float32([v["quad"] for v in group]), axis=0)
+        near = [m["quad"] for r in records if lo - GROUP_GAP <= r["i"] <= hi + GROUP_GAP for m in r.get("grid", []) if m["inliers"] >= firm]
+        near += [f["quad"] for f in found if f["start"] - GROUP_GAP <= hi and lo <= f["end"] + GROUP_GAP]
+        if any(_iou(q, quad) >= SAME_POCKET for q in near):
+            continue  # alguma carta firmou nesse lugar perto dali: o bolso é dela, só não firmou nessas vistas
+        suggestions = suggest(group, printings_of, name_by_id.get)
+        if suggestions:
+            top = max(group, key=lambda v: v["sharp"])
+            unknown.append({"suggestions": suggestions, "start": lo, "end": hi, "best": top["i"], "crop": top["crop"],
+                            "quad": quad.round(4).tolist(), "by": "bolso"})
+    return sorted(found + unknown, key=lambda f: f["start"])
 
 
 def _iou(a: np.ndarray, b: np.ndarray) -> float:
