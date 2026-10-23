@@ -151,6 +151,7 @@ def prepare_set(settings: Settings, con, code: str) -> None:
         if r["image_pt"]:
             entries.append((r["id"], "pt", r["image_pt"]))
     missing = [e for e in entries if not image_path(settings, code, e[0], e[1]).exists()]
+    failed: list[tuple[str, str, str]] = []
     if missing:
         print(f"Set {code}: baixando {len(missing)} imagens...", flush=True)
 
@@ -162,9 +163,19 @@ def prepare_set(settings: Settings, con, code: str) -> None:
                     lorcast.download(e[2], image_path(settings, code, e[0], e[1]))
             except OSError as err:  # uma imagem que falha não derruba o set (ela fica de fora do índice)
                 print(f"  imagem de {e[0]} ({e[1]}): {err}", flush=True)
+                if tcgdex.is_backup(e[2]):
+                    failed.append(e)
 
         with ThreadPoolExecutor(max_workers=6) as ex:
             list(ex.map(get, missing))
+    if failed:  # a imagem da fonte reserva que não veio (o endereço de lá não existe): sai do catálogo, a página a mostraria quebrada
+        with con:
+            for cid, lang, _ in failed:
+                if lang == "en":
+                    con.execute("UPDATE cards SET image_small = NULL, image_normal = NULL, image_large = NULL WHERE id = ?", (cid,))
+                else:
+                    con.execute("UPDATE cards SET image_pt = NULL WHERE id = ?", (cid,))
+        entries = [e for e in entries if e not in failed]
     pairs = [(cid, lang) for cid, lang, _ in entries]
     if not any(image_path(settings, code, cid, lang).exists() for cid, lang in pairs):
         print(f"Set {code}: a fonte não tem as imagens das cartas; o set fica no catálogo, sem reconhecimento em vídeo.",

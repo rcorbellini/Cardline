@@ -110,6 +110,32 @@ def test_the_image_from_the_backup_source_is_saved_in_the_format_of_the_cache(tm
         assert im.format == "WEBP" and im.size == (40, 56)
 
 
+def test_an_image_the_backup_source_does_not_have_leaves_the_catalog(settings, monkeypatch):
+    """O endereço da fonte reserva que não existe (403) sai do catálogo: a página mostraria a imagem quebrada. A imagem que
+    veio fica, e o set é indexado com ela."""
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    good, bad = tcgdex.backup_image("XYZ", "1"), tcgdex.backup_image("XYZ", "2")
+    db.upsert_card_rows(con, [{"id": f"pkm-xyz-{n}", "game": "pokemon", "set_code": "pkm-xyz", "number": n, "name": f"Card {n}",
+                               "rarity": "Rare", "image_normal": url, "image_large": url, "image_small": url} for n, url in (("1", good), ("2", bad))],
+                        "2026-10-23T00:00:00")
+    con.commit()
+
+    def download(url, dest):
+        if url == bad:
+            raise OSError("HTTP Error 403: Forbidden")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (40, 56), (90, 140, 200)).save(dest, "WEBP")
+
+    built = []
+    monkeypatch.setattr(catalog, "download_converted", download)
+    monkeypatch.setattr(catalog, "build_set_index", lambda settings, code, pairs: built.append(pairs))
+    catalog.prepare_set(settings, con, "pkm-xyz")
+    rows = {r["id"]: r for r in con.execute("SELECT id, image_normal, image_small FROM cards WHERE set_code = 'pkm-xyz'")}
+    assert rows["pkm-xyz-1"]["image_normal"] == good and rows["pkm-xyz-2"]["image_normal"] is None and rows["pkm-xyz-2"]["image_small"] is None
+    assert built == [[("pkm-xyz-1", "en")]]
+
+
 def test_codes_and_images_by_game(settings):
     assert games.of_code("mtg-fra") is games.MAGIC and games.of_code("pkm-sv01-001") is games.POKEMON
     assert games.of_code("P1") is games.LORCANA and games.short_code("mtg-fra") == "FRA"
