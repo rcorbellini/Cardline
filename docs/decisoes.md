@@ -903,6 +903,15 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   barra acima de 1,6; é a única da bancada nesse limite). E a Essence Flux da #106, com 6,7%. O rodapé lendo a foto conferida
   (na primeira versão, +2 impressões na #91 e +2 idiomas na #16) fica para um experimento à parte, com a bancada.
 
+## Reprocessar não desfaz o que a pessoa decidiu nos itens para conferir (23/10/2026)
+
+- **O defeito:** identificar as cartas de novo trazia as edições de volta (a carta removida, a trocada, a foil marcada à mão, as
+  listas), mas não as decisões sobre os itens para conferir: o resolvido, o descartado e o resolvido e depois removido voltavam
+  para conferir, e a carta que a pessoa disse sumia. Apareceu na #88, reprocessada das cartas para refazer as fotos: o buraco
+  dos 60,3 s, que o dono tinha dito ser The Brothers' War e removido, voltou para conferir.
+- **O que mudou:** `collection.carry_edits` leva também essas decisões, no item do mesmo número e do mesmo instante (como as
+  outras edições), e a mensagem do passo conta os itens para conferir depois delas. Com outros sets, nada volta, como antes.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

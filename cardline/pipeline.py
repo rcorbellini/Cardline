@@ -508,10 +508,11 @@ def _scan(ctx: RunContext) -> str:
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
     with ctx.con:
         ctx.con.execute("UPDATE runs SET recorded_at = ? WHERE id = ?", (result["recorded_at"], ctx.run_id))
-    n, size = len(load_scan(ctx.dir)["cards"]) if kept else len(result["cards"]), games.pack_size(ctx.settings, run["game"])
+    now = load_scan(ctx.dir) if kept else result  # com as edições de antes
+    n, size = len(now["cards"]), games.pack_size(ctx.settings, run["game"])
     msg = f"{n} cartas · set {', '.join(games.short_code(c) for c in result['sets'])}"
     msg += f" · {kept} {'edição mantida' if kept == 1 else 'edições mantidas'}" if kept else ""
-    unsure = len(result.get("unsure", []))
+    unsure = len(now.get("unsure", []))
     if unsure:
         msg += f" · {unsure} para conferir"
     elif run["kind"] == "abertura" and n % size:

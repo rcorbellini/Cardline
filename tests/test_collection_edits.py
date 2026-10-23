@@ -196,6 +196,29 @@ def test_identifying_again_keeps_what_the_person_edited(settings, run):
     assert carry_edits(settings, folder, edited) == 0 and len(load_scan(folder)["cards"]) == 3
 
 
+def test_identifying_again_keeps_what_the_person_decided_about_the_items_to_check(settings, run):
+    """O item para conferir que a pessoa resolveu (mesmo que depois tenha removido a carta) ou descartou não volta para conferir
+    quando a pipeline é identificada de novo (a #88 em 23/10: o buraco que o dono disse ser The Brothers' War e removeu voltou)."""
+    from cardline.collection import carry_edits, load_scan
+    folder = run_folder(settings, run)
+    scan = load_scan(folder)
+    scan["unsure"] = [{"uid": f"u{k}", "reason": "unknown", "t": 2.0 * k, "crop": None, "candidates": [{"card_id": "crd_2"}]}
+                      for k in range(1, 5)]
+    save_scan(folder, scan)
+    old = load_scan(folder)
+    collection.resolve_unsure(settings, folder, "u1", "crd_2")  # a carta que ela disse
+    collection.resolve_unsure(settings, folder, "u2", "crd_3")
+    collection.remove_card(settings, folder, "u2")  # disse e depois removeu
+    collection.dismiss_unsure(folder, "u3")  # descartou
+    edited = load_scan(folder)
+    save_scan(folder, old)  # identificar de novo: os itens voltam como saíram do vídeo
+    assert carry_edits(settings, folder, edited) == 3
+    again = load_scan(folder)
+    assert [u["uid"] for u in again["unsure"]] == ["u4"]  # só o que ela não decidiu
+    assert next(c for c in again["cards"] if c["uid"] == "u1")["card_id"] == "crd_2"
+    assert [c["uid"] for c in again["removed"]] == ["u2"] and [u["uid"] for u in again["dismissed"]] == ["u3"]
+
+
 def test_each_copy_keeps_the_crop_of_its_scan_card_and_the_old_ones_get_it_at_startup(tmp_path, monkeypatch):
     """A foto da cópia (o recorte do scan) aparece no detalhe da carta e na negociação, para ver o estado dela."""
     from cardline import collection, db, pipeline

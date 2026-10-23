@@ -311,13 +311,22 @@ def set_card_lists(run_dir: Path, uid: str, ids: list[int] | None) -> bool:
 def carry_edits(settings: Settings, run_dir: Path, old: dict) -> int:
     """Identificar as cartas de novo (reprocessar do começo) não joga fora o que a pessoa fez na identificação anterior:
     a carta removida, a trocada por outra, o acabamento marcado à mão e as listas marcadas voltam na carta do mesmo número
-    e do mesmo instante do vídeo. Só vale com os mesmos sets (outros sets são outra identificação: aí as correções se
-    perdem, como a página avisa). Devolve quantas edições voltaram."""
+    e do mesmo instante do vídeo; e o item para conferir que ela resolveu (a carta que ela disse, mesmo que depois removida)
+    ou descartou não volta para conferir (a #88 em 23/10: o buraco que o dono disse ser The Brothers' War e removeu voltou).
+    Só vale com os mesmos sets (outros sets são outra identificação: aí as correções se perdem, como a página avisa).
+    Devolve quantas edições voltaram."""
     new = load_scan(run_dir)
     if sorted(old.get("sets", [])) != sorted(new.get("sets", [])):
         return 0
     same = lambda a, b: card_uid(a) == card_uid(b) and abs(a["t"] - b["t"]) < 0.4  # noqa: E731
     con, n = db.connect(settings.db_path), 0
+    decided = [(o, "removed" if o.get("removed_at") else "cards") for o in old["cards"] + old.get("removed", []) if o.get("from_unsure")]
+    for o, where in decided + [(o, "dismissed") for o in old.get("dismissed", [])]:
+        u = next((u for u in new.get("unsure", []) if same(o, u)), None)
+        if u is not None:
+            new["unsure"].remove(u)
+            new.setdefault(where, []).append(o)
+            n += 1
     for gone in old.get("removed", []):
         c = next((c for c in new["cards"] if same(gone, c)), None)
         if c is not None:
