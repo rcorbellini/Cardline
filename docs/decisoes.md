@@ -1051,6 +1051,21 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que fica:** o Pokémon antigo, que imprime só o símbolo do set e o número; o OCR que lê o "PT" como "PI", "NI" ou "N"
   (aí o idioma fica o das palavras fixas).
 
+## O preço do Pokémon pelo TCGplayer quando o TCGdex não tem (23/10/2026)
+
+- **O problema (apontado pelo dono):** cartas sem preço na pipeline de Pokémon. O preço vem do TCGdex (o do TCGplayer que
+  ele repassa), e ele não tem o de muitas cartas: as promos MEP (89 de 89), as SV (226 de 226), 37 do Generations; no
+  catálogo, 2.999 das 21.256 cartas de Pokémon estavam sem preço.
+- **O que mudou:** a carta sem preço no TCGdex fica com o do TCGplayer, pelo tcgcsv.com (o mesmo espelho dos selados e dos
+  ícones dos sets), no grupo do set lá (`tcg_group_id`), no mesmo número e com o mesmo nome (`tcgdex.tcgplayer_prices`). O
+  TCGplayer põe o número e a variante no nome ("Bulbasaur - 037", "Chikorita (Cosmos Holo)"): com a comum e uma variante no
+  mesmo número, fica a comum; com outra carta no número, nada. Como no TCGdex, a rara que só sai holo tem o holo como preço
+  normal, e o "foil" é o reverse holo. O preço do TCGdex, quando existe, não muda.
+- **Nas fontes de verdade:** o MEP fica com 73 de 89 preços, as SV com 185 de 226, o Generations com 112 de 117. Os preços
+  desses três foram atualizados na hora (as cartas de uma pipeline que estava rodando); os outros sets ganham o preço na
+  próxima atualização deles. A pipeline já feita só mostra o preço novo quando o passo de preços roda de novo (ele usa o
+  preço do dia do cadastro ou, sem ele, o primeiro depois).
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
