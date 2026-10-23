@@ -42,7 +42,8 @@ COQUI_TOS_AGREED=1 uv run cardline voz   # aceita a licença, baixa a voz e list
 Depois disso, rode sempre `uv sync --extra narracao --extra foil --extra ocr`: um `uv sync` sem os extras desinstala a voz. O
 extra `foil` (torch e transformers, só CPU) é o da **detecção de foil**; ele reaproveita o torch da narração e, na primeira vez,
 baixa o modelo CLIP (~600 MB). O extra `ocr` (~16 MB de modelo, CPU) lê o **rodapé** das cartas de Magic: a impressão exata (set
-e número) e a foil (a estrela no lugar do ponto).
+e número) e a foil (a estrela no lugar do ponto). No Pokémon de 2023 em diante, o rodapé dá a impressão exata (a sigla do
+set e o número) e o idioma.
 `uv run cardline voz --amostras` grava uma amostra de cada voz (~6 min), para ouvir e escolher na página. As piadas do
 roteiro são escritas por um modelo do Ollama (`gemma3:4b` por padrão); sem Ollama, o roteiro sai sem elas.
 

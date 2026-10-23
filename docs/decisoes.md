@@ -1022,6 +1022,24 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   como sem carta identificada, sem item. Próximos: o rodapé do Pokémon (o set, o idioma e o número das cartas recentes) e as
   cartas de outros sets no bolso sem título legível.
 
+## O rodapé do Pokémon: a impressão e o idioma das cartas recentes (23/10/2026)
+
+- **A ideia (do dono):** o OCR quase não entrava nas pipelines de Pokémon (só no título dos bolsos do fichário e nas palavras
+  fixas do idioma). As cartas de 2023 em diante imprimem no rodapé o mesmo que as de Magic: a sigla oficial do set, o idioma
+  e o número ("G PRE PT 022/131"; nas promos, sem o tamanho: "J MEP PT 046").
+- **O que mudou:** o rodapé que lia o Magic (`footer.apply`) lê também o Pokémon, numa etapa depois das palavras fixas (o
+  idioma ao lado do set confirmado vale mais que elas). O código impresso é a sigla do set (`sets.abbr`), e o tamanho
+  impresso é o oficial (`card_count`). A letra da marca de regulamento vem colada antes da sigla ("GPREPI"), e o tamanho do
+  set lido vale como o set mesmo com o número lido errado: o Vaporeon da PRE saía "032/131" no OCR e tem uma impressão só
+  nela. A estrela do rodapé é a raridade e não marca foil, e não há o símbolo da coleção para conferir. Como no Magic, a
+  impressão só troca dentro do mesmo nome.
+- **A bancada (a #16, todas em português, recomeçada de "as cartas"):** 36 de 36, nada a conferir; o Vaporeon passa do 151
+  (MEW 134) para o da Prismatic Evolutions 022, e o Great Tusk do Temporal Forces 097 para o da Prismatic Evolutions 055, os
+  dois conferidos no rodapé do recorte. O idioma fica como estava (34 de 36: no rodapé da Blastoise ex e da Houndour o OCR
+  não lê o "PT"). A etapa leva ~73 s nas 36 cartas (~2 s por carta).
+- **O que fica:** o Pokémon antigo, que imprime só o símbolo do set e o número; o OCR que lê o "PT" como "PI", "NI" ou "N"
+  (aí o idioma fica o das palavras fixas).
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
