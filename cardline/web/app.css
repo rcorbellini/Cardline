@@ -629,6 +629,9 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .runsteps { margin: 0 0 16px; }
 .runsteps > .blockhead { margin: 0; padding: 14px 16px 0; }
 .runsteps .runwhen { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; }
+.runsteps > .blockhead .btn { margin-left: 4px; }  /* o Excluir, logo depois da data */
+.rundel { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 420px) { .rundel { width: 30px; padding: 0; justify-content: center; } .rundel span { display: none; } }  /* no celular estreito, só a lixeira, na linha da data */
 .runmain { min-width: 0; }  /* no celular a coluna é 1fr: sem isto, o select dos sets (nomes longos) alarga a página */
 .runmain > div > .panel, .runmain > .listgroup { margin: 0 0 14px; }
 .runsets { padding: 14px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

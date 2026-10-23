@@ -745,7 +745,7 @@ mesmo em todos os gráficos:
   `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.
 
 ### A página da pipeline (22/10/2026, pedido do dono)
-- **Ordem:** o título (só o Excluir de ação), o subtítulo (só o que não está em outro lugar: os sets no registro de
+- **Ordem:** o título (a trilha e os chips, sem ação nenhuma), o subtítulo (só o que não está em outro lugar: os sets no registro de
   selados, o booster dos selados, os parceiros e as notas do administrador; sem nada disso, ele some), as estatísticas e,
   **logo abaixo delas, os passos** (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar
   as cartas).
@@ -753,11 +753,13 @@ mesmo em todos os gráficos:
   **Pipelines › Coleção › #112** (`nav.crumbs`, uma `ol`). "Pipelines" leva à lista, o tipo (Abertura, Coleção ou Selados,
   `KIND_CRUMB`) leva à lista já filtrada nele (`?tipo=`), e o número é o `h2` (`aria-current="page"`). Os links são
   cinza e do tamanho de 20 px, o número tem 24 px, e a seta "›" é cinza. O chip do tipo saiu do título, porque a trilha
-  já diz; os outros chips (status, repetida, parceiros, redes) e o Excluir ficam na mesma linha e quebram para baixo no
-  celular.
+  já diz; os outros chips (status, repetida, parceiros, redes) ficam na mesma linha e quebram para baixo no celular.
 - **A data fica nos passos (23/10/2026):** "Gravado em… · 92 cartas" saiu do topo. O bloco dos passos ganhou o
   cabeçalho **Execução**, com a data e a hora da última execução à direita (`started_at` da pipeline; "desde" enquanto
-  roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho. Embaixo, a
+  roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho.
+- **As ações da execução ficam no bloco dos passos (23/10/2026):** o **Excluir** (`.rundel`, perigo, pequeno, com a
+  lixeira) vai no cabeçalho Execução, logo depois da data; até 420 px fica só a lixeira (com `aria-label`), para caber na
+  linha da data. O **Rodar agora** (passou do limite do dia) vai no rodapé, no lugar do "Rodar de novo a partir de". Embaixo, a
   coluna principal: **os ajustes num card só**, **o original** e as listas (Para conferir, Cartas...). A coluna do lado (o vídeo
   com overlay, a narração e as redes) só existe na abertura; sem ela (`.cols.single`), a principal ocupa a largura toda.
 - **Rodar de novo fica com os passos** (`.stepsfoot`, o rodapé do card dos passos, 22/10/2026): o principal "Continuar de…" ou

@@ -1630,10 +1630,7 @@ function renderRun() {
     <li><a href="#/pipelines?jogo=${r.game}">Pipelines</a></li>
     <li><a href="#/pipelines?jogo=${r.game}&tipo=${r.kind}">${KIND_CRUMB[r.kind] || esc(r.kind)}</a></li>
     <li><h2 aria-current="page">#${r.id}</h2></li></ol></nav>`;
-  patch($('#r-title'), `<div class="runtitle">${crumbs}${partnerChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}<span class="spacer"></span>
-    ${canRun ? '<button class="btn danger" data-action="delete">Excluir</button>' : ''}
-    ${held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
-      <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
+  patch($('#r-title'), `<div class="runtitle">${crumbs}${partnerChip(r)}${dupChip(r)}${statusChip(r)}${netBadges(r, true)}</div>`);
   const adm = r.options?.admin_reprocessed, admEdit = r.options?.admin_edited;
   // a data e as contagens saíram daqui: a data da execução fica no bloco dos passos, e as contagens nos números e nas listas
   const sub = [
@@ -1678,12 +1675,14 @@ function renderRun() {
   // rodar de novo fica com os passos: o principal (continuar ou reprocessar) e "a partir de" um passo ou etapa guardada
   const resume = canRun && r.resume_from && r.status !== 'done'
     ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : '';
-  $('#r-rerun').hidden = !canRun;
-  patch($('#r-rerun'), canRun ? `${resume}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
+  // as ações da execução ficam no bloco dos passos: o Excluir no cabeçalho, ao lado da data, e o "Rodar agora" (passou do limite do dia) no rodapé
+  const canDelete = canRun || (held && !RORUN());
+  $('#r-rerun').hidden = !canRun && !(held && !RORUN());
+  patch($('#r-rerun'), held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>` : canRun ? `${resume}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
     <span class="rerunpick"><select id="r-from">${fromOptions(r)}</select><button class="btn ghost" data-action="rerun">Rodar</button></span></div>` : '');
   // a data da última execução (a de quando foi gravado saiu do topo). Sem a duração: depois de um "rodar a partir de", ela é só do trecho
   patch($('#r-stepshead'), `<h3>Execução</h3>${r.started_at ? `<span class="muted runwhen">${active(r) ? 'desde ' : ''}<time datetime="${esc(r.started_at)}" title="${active(r) ? 'Começou' : 'Executada'} em ${dt(r.started_at)}">${dt(r.started_at)}</time></span>`
-    : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}`);
+    : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}${canDelete ? `<button class="btn danger small rundel" data-action="delete" aria-label="Excluir a pipeline">${TRASH}<span>Excluir</span></button>` : ''}`);
   patch($('#r-steps'), r.steps.map(s => {
     const running = s.status === 'running';
     const p = running ? Math.round((r.progress ?? 0) * 100) : 0;
