@@ -314,6 +314,9 @@ nav.tabs a[aria-current="page"] { color: var(--text); background: var(--lens); b
   -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
 }
 
+/* o menu aberto dentro de um diálogo fica sobre outro vidro: um fundo mais cheio, senão o texto de trás atravessa */
+dialog .menupop { background: color-mix(in srgb, var(--bg) 78%, transparent); }
+
 /* ---- o popover do "i": o vidro do aviso de perfil de outra pessoa (.viewbanner), sem seta: sem fundo, só o desfoque
    e a borda acesa (um color-mix não vale como camada de `background` antes da última, então o aviso fica sem fundo) ---- */
 .infopop, .menupop {

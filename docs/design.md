@@ -758,6 +758,12 @@ mesmo em todos os gráficos:
   cartas que o vídeo já mostrou e a carta do momento. "Ampliar" e "Baixar o vídeo" ficam no cabeçalho. Ele vem **antes** de Para
   conferir e das Cartas. O nome do arquivo saiu de toda a página (o subtítulo, o original, a pipeline repetida): não diz nada
   a quem confere.
+- **Nada solto fora de card** (22/10/2026): o vídeo com overlay e as opções dele são o card "Vídeo com overlay"
+  (`.panel.videobox`); o "Faltou um booster?" fica no rodapé do bloco dos boosters (`#r-cardsfoot`); o log da execução é um
+  card e **só o administrador o vê** (é para quem cuida do servidor). Os textos de ajuda viram o "i": o de Para conferir fica no
+  título do grupo, e "O cardline identificou sozinho…" e "Mudar o modo identifica…" saíram (o "i" de Como foi gravado já diz).
+- **A borda amarela numa carta da lista** é a carta que o vídeo original mostra agora (`li.now`, a mesma cor dos contornos
+  do vídeo); o contorno na cor do destaque é a carta que mais vale (`.swipe.best`, "Melhor carta").
 - **"Para as suas listas"**, a linha no topo com as listas que as cartas tocam, saiu: as listas aparecem em cada carta e na
   seção Coleção e listas.
 - **Estatísticas do cadastro:** só "Cartas" e "Valor no cadastro". O valor de hoje fica na coleção e nas Estatísticas.
@@ -778,6 +784,16 @@ mesmo em todos os gráficos:
 - **No celular** (≤ 480 px) o bloco tira largura: as imagens da linha caem para 52 px, e na linha com ações o texto desce para
   baixo das imagens. A coluna (`.runmain`) e os `.runsets` têm `min-width: 0`/`minmax(0, 1fr)`: o select dos sets, com nomes
   longos, alargava a página na abertura.
+
+### Seletor em menu (22/10/2026, pedido do dono)
+- **Nenhum `<select>` nativo na página da pipeline e nos diálogos dela:** cada um vira um botão no estilo do "+ Adicionar"
+  (`.btn.ghost.menusel`, o escolhido e o chevron) que abre as opções no mesmo menu do botão (`.menupop`), com a escolhida
+  marcada (✓, fundo raso, sem cor). Lista longa (os sets) rola por dentro (`.menupop.long`); dentro de um diálogo o menu ganha
+  fundo mais cheio, senão o texto de trás atravessa o vidro.
+- **Como foi feito:** `menuSelect(sel)` põe o botão ao lado do select e o esconde; o select continua dono do valor (ler e
+  mudar `.value`, trocar as opções, `disabled` e o `change` funcionam como antes), então os formulários não mudaram. Um
+  `MutationObserver` aplica a troca a todo select que entra em `#view-run` ou no `#dlg` aberto da pipeline. Para levar a
+  outra tela, amplie o `menuSelectScope`.
 
 ### Cadastro: as listas da pipeline (16/10/2026)
 - **Na nova pipeline (tipo cadastro)**, "Adicionar as cartas a listas" (com o "i") usa o componente "Carta em

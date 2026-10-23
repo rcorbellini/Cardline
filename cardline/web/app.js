@@ -305,16 +305,18 @@ function openMenu(btn) {
   const same = menuOpen === btn;
   closeMenu(); closeInfo();
   if (same) return;
-  const items = MENUS[btn.dataset.menu]();
+  const items = MENUS[btn.dataset.menu](btn);
   const pop = document.createElement('div');
   pop.className = 'menupop'; pop.setAttribute('role', 'menu'); pop.id = 'menupop'; pop.setAttribute('popover', 'manual');
   pop.setAttribute('aria-label', btn.textContent.trim());
   pop.innerHTML = items.map((x, i) => {
-    const inner = `<b>${esc(x.title)}</b><small>${esc(x.text)}</small>`;
+    const inner = `<b>${esc(x.title)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}`;
+    if (x.on != null) return `<button type="button" class="menuitem${x.on ? ' on' : ''}" role="menuitemradio" aria-checked="${x.on}" data-run="${i}">${inner}</button>`;
     return x.href ? `<a class="menuitem" role="menuitem" href="${esc(x.href)}">${inner}</a>`
       : `<button type="button" class="menuitem" role="menuitem" data-run="${i}">${inner}</button>`;
   }).join('');
   pop._items = items;
+  pop.classList.toggle('long', items.length > 7);  // muitas opções (os sets): o menu rola por dentro
   (btn.closest('dialog') || document.body).append(pop);
   pop.showPopover();
   const b = btn.getBoundingClientRect(), w = Math.min(300, innerWidth - 24);
@@ -324,7 +326,8 @@ function openMenu(btn) {
   pop.style.setProperty('--ax', `${Math.min(w - 24, b.right - 24 - left)}px`); pop.style.setProperty('--ay', up ? 'calc(100% + 8px)' : '-8px');
   btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', 'menupop');
   menuOpen = btn; menuAt = Date.now();
-  if (!menuByPointer) pop.querySelector('.menuitem').focus();  // pelo teclado, o foco já cai na primeira opção
+  if (!menuByPointer) (pop.querySelector('.menuitem.on') || pop.querySelector('.menuitem')).focus();  // pelo teclado, o foco cai na escolhida ou na primeira
+  pop.querySelector('.menuitem.on')?.scrollIntoView({ block: 'nearest' });
 }
 let menuByPointer = true;
 document.addEventListener('click', ev => {
@@ -346,7 +349,50 @@ document.addEventListener('keydown', ev => {
     items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
   } else if (ev.key === 'Tab') closeMenu();
 }, true);
-document.addEventListener('scroll', () => { if (menuOpen && Date.now() - menuAt > 400) closeMenu(); }, true);
+document.addEventListener('scroll', ev => { if (menuOpen && Date.now() - menuAt > 400 && !ev.target.closest?.('.menupop')) closeMenu(); }, true);
+// o seletor em menu (docs/design.md, "Seletor em menu"): na página da pipeline e nos diálogos dela, cada <select> vira um botão no
+// estilo do "+ Adicionar" (o escolhido e o chevron) que abre as opções no mesmo menu, com a escolhida marcada. O select fica
+// escondido e continua dono do valor: ler e mudar `.value`, trocar as opções e o `change` funcionam como antes
+const SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+let menuSelectN = 0;
+MENUS.select = btn => {
+  const sel = btn._select;
+  return [...sel.options].filter(o => o.value !== '' && !o.disabled).map(o => ({ title: o.textContent.trim(), text: o.dataset.text || '', on: o.selected && sel.value !== '',
+    run: () => { SELECT_VALUE.set.call(sel, o.value); syncMenuSelect(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); } }));
+};
+function syncMenuSelect(sel) {
+  const btn = sel._menuBtn, o = sel.selectedOptions[0];
+  if (!btn) return;
+  btn.querySelector('span').textContent = o ? o.textContent.trim() : sel.options[0]?.textContent.trim() || 'Escolher';
+  btn.disabled = sel.disabled || ![...sel.options].some(x => x.value !== '');
+}
+function menuSelect(sel) {
+  if (sel._menuBtn || sel.multiple) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `btn ghost menusel${sel.classList.contains('grow') ? ' grow' : ''}`;
+  btn.id = sel.id ? `${sel.id}-menu` : `menusel-${++menuSelectN}`;
+  btn.dataset.menu = 'select';
+  btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
+  const label = sel.getAttribute('aria-label') || (sel.id && document.querySelector(`label[for="${CSS.escape(sel.id)}"]`)?.textContent.trim());
+  if (label) btn.setAttribute('aria-label', label);
+  btn.innerHTML = `<span></span>${MENU_CHEVRON}`;
+  btn._select = sel; sel._menuBtn = btn;
+  sel.hidden = true;
+  sel.after(btn);
+  if (sel.id) document.querySelectorAll(`label[for="${CSS.escape(sel.id)}"]`).forEach(l => { l.htmlFor = btn.id; });
+  Object.defineProperty(sel, 'value', { configurable: true, get() { return SELECT_VALUE.get.call(this); },
+    set(v) { SELECT_VALUE.set.call(this, v); syncMenuSelect(this); } });
+  new MutationObserver(() => syncMenuSelect(sel)).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  syncMenuSelect(sel);
+}
+const menuSelectScope = sel => sel.closest('#view-run') || (sel.closest('#dlg') && currentView() === 'run');
+new MutationObserver(muts => {
+  for (const m of muts) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    for (const sel of n.matches('select') ? [n] : n.querySelectorAll('select')) if (menuSelectScope(sel)) menuSelect(sel);
+  }
+}).observe(document.body, { childList: true, subtree: true });
 function prefsSection() {  // a moeda e o tema, no menu da foto: valem neste aparelho
   const curs = Object.keys(S.meta.rates), theme = store.get('theme', null);
   const curName = { USD: 'US$', BRL: 'R$' };
@@ -1512,11 +1558,11 @@ function runSkeleton() {
     <div class="cols">
       <div class="runmain"><section class="panel runopts" id="r-opts" aria-label="Como identificar as cartas"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div></section>
         <div id="r-orig"></div><div id="r-unsure"></div>
-        <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul></section>
+        <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul><div id="r-cardsfoot"></div></section>
         <div id="r-edits"></div><div id="r-dismissed"></div></div>
       <div class="side" id="r-side"><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
-    <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
+    <details class="panel log" id="r-logbox" hidden><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
 }
 let editingPaid = false;
 // as etapas de dentro de um passo (o reconhecimento: os quadros, a pilha, o rodapé...), cada uma com a barra e o tempo dela; a
@@ -1555,13 +1601,13 @@ function fromLabel(r, from) {  // "Identificar cartas" ou "Identificar cartas �
 // o triângulo recolhe, o título, a contagem numa pílula e, à direita, o total e a ação. Recolhido vale enquanto a página está aberta
 const runGroupsClosed = new Set();
 const runGroupClosed = key => runGroupsClosed.has(`${S.runId}:${key}`);
-function runGroupHead(key, title, n, side = '') {
+function runGroupHead(key, title, n, side = '', info = '') {
   const closed = runGroupClosed(key);
-  return `<button type="button" class="disclose" aria-expanded="${!closed}" aria-label="${closed ? 'Expandir' : 'Recolher'} ${esc(title)}">${CHEVRON}</button><h3>${title}</h3><span class="kindchip">${n}</span>${side}`;
+  return `<button type="button" class="disclose" aria-expanded="${!closed}" aria-label="${closed ? 'Expandir' : 'Recolher'} ${esc(title)}">${CHEVRON}</button><h3>${title}${info ? infoBtn(info) : ''}</h3><span class="kindchip">${n}</span>${side}`;
 }
-function runGroup(key, title, n, side, body) {
+function runGroup(key, title, n, side, body, info = '') {
   const closed = runGroupClosed(key);
-  return `<section class="panel listgroup${closed ? ' closed' : ''}"><div class="blockhead" data-action="rgroup" data-group="${key}">${runGroupHead(key, title, n, side)}</div>${closed ? '' : body}</section>`;
+  return `<section class="panel listgroup${closed ? ' closed' : ''}"><div class="blockhead" data-action="rgroup" data-group="${key}">${runGroupHead(key, title, n, side, info)}</div>${closed ? '' : body}</section>`;
 }
 function runCardsHead(title, n, side) {  // o bloco das cartas (ou dos boosters) já está no esqueleto: aqui só o cabeçalho e o recolher
   const closed = runGroupClosed('cards');
@@ -1672,10 +1718,11 @@ function renderRun() {
   const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
-  patch($('#r-video'), curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  const videoBody = curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
-       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
+       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : '');
+  patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">Vídeo com overlay</h3></div>${videoBody}</section>` : '');
   renderOriginal(r);
   renderNarration(r);
   renderSocial(r);
@@ -1692,6 +1739,7 @@ function renderRun() {
   $('#view-run .cols').classList.toggle('single', $('#r-side').hidden);
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
+  patch($('#r-cardsfoot'), '');
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
   const nrep = r.repeated || 0;
   runCardsHead('Cartas', cards.length, `<span class="sum num">${money(cards.reduce((s, x) => s + (x.price_now ?? x.price_open ?? 0), 0))}</span>${cards.length && !RORUN() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
@@ -1762,6 +1810,7 @@ function renderRun() {
     </div>`}` : '');
   }
 
+  $('#r-logbox').hidden = !S.me?.admin;  // o log é para quem cuida do servidor: só o administrador vê
   const log = $('#r-log');
   if (log.textContent !== (r.log || '')) {
     const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
@@ -1792,14 +1841,15 @@ function renderPacks(r, editable) {
         </div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'Os boosters aparecem aqui quando a identificação terminar.' : 'Nenhum booster identificado.'}</p>`);
   const options = sel => boosterSets().map(x => `<option value="${esc(x.code)}" ${x.code === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  patch($('#r-cardsfoot'), editable && !runGroupClosed('cards') ? `<div class="packadd"><b>Faltou um booster?</b>
+      <select id="pack-add-set" aria-label="Set do booster que faltou">${options(packs.at(-1)?.set)}</select>
+      ${r.photo ? '' : '<input type="number" id="pack-add-t" min="0" step="0.1" placeholder="aos … s" aria-label="Instante do vídeo, em segundos">'}
+      <button class="btn ghost small" data-action="add-pack">Incluir</button></div>` : '');
   patch($('#r-edits'), `
     ${removed.length ? runGroup('removed', 'Removidos', removed.length, '', `<ul class="pulls">${removed.map(p =>
       staticPull(r, { n: p.n ? `#${p.n}` : '', crop: p.crop, cls: 'out packpull', title: esc(p.set_name || setTitle(p.set)),
         acts: editable ? `<button class="btn ghost small" data-action="restore-pack" data-uid="${esc(p.uid)}">Restaurar</button>` : '' })).join('')}</ul>`) : ''}
-    ${editable ? `<div class="packadd"><b>Faltou um booster?</b>
-      <select id="pack-add-set" aria-label="Set do booster que faltou">${options(packs.at(-1)?.set)}</select>
-      ${r.photo ? '' : '<input type="number" id="pack-add-t" min="0" step="0.1" placeholder="aos … s" aria-label="Instante do vídeo, em segundos">'}
-      <button class="btn ghost small" data-action="add-pack">Incluir</button></div>` : ''}
+
     ${RORUN() ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
       <p>${active(r) ? 'A pipeline está rodando; os boosters ficam editáveis quando ela terminar.'
         : pending ? 'Edições pendentes: preços, selados e vídeo só mudam depois de reprocessar.'
@@ -1945,9 +1995,8 @@ function renderRunMode(r, editable) {
   if (r.kind !== 'cadastro' || r.photo) { patch(box, ''); return; }
   // no automático, a cartinha marcada é o jeito que o scan usou (guardado no scan.json), para quem edita ver o que ele decidiu
   const chosen = r.options?.video_mode || '', found = chosen ? '' : r.video_mode_scan || '';
-  const auto = found ? `<p class="muted small">O cardline identificou sozinho: ${VIDEO_MODES.find(m => m.id === found)?.name || found}. Se ele errou, escolha o seu.</p>` : '';
   patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
-    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${auto}${editable ? '<p class="muted small">Mudar o modo identifica as cartas de novo quando você reprocessar.</p>' : ''}</section>`);
+    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}</section>`);
   if (!editable) return;
   bindModePicker(box, async mode => {
     const undo = () => { box._html = null; renderRunMode(S.run, true); }  // a escolha não valeu: a cartinha volta para a de antes
@@ -2099,7 +2148,7 @@ function renderUnsure(r, editable) {
   const note = [items.length ? `O que o reconhecimento viu sem certeza fica fora ${where} até você dizer o que é.` : '',
     hints.length ? `Confirme ${foilWord} para o preço e a coleção valerem como ${foilWord}.` : ''].filter(Boolean).join(' ');
   patch($('#r-unsure'), items.length || hints.length ? runGroup('unsure', 'Para conferir', items.length + hints.length, '',
-    `<p class="kvnote groupnote">${note} Toque na imagem para ver de perto.</p><ul class="pulls">${unsureRows.join('')}${foilRows.join('')}</ul>`) : '');
+    `<ul class="pulls">${unsureRows.join('')}${foilRows.join('')}</ul>`, `${note} Toque na imagem para ver de perto.`) : '');
   patch($('#r-dismissed'), gone.length ? runGroup('dismissed', 'Descartadas', gone.length, '', `<ul class="pulls">${gone.map(u =>
     staticPull(r, { n: '?', crop: u.crop, title: esc(unsureText(r, u).title), cls: 'out',
       acts: editable ? `<button class="btn ghost small" data-action="unsure-restore" data-uid="${esc(u.uid)}">Restaurar</button>` : '' })).join('')}</ul>`) : '');
