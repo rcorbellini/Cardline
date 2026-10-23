@@ -61,8 +61,9 @@ def fetch_cards(con, code: str, langs: tuple[str, ...] = ("en", "pt")) -> list[d
     game = games.of_code(code)
     if game is games.MAGIC:
         return scryfall.fetch_set_cards(code.removeprefix(game.prefix), langs)
-    if game is games.POKEMON:
-        return tcgdex.fetch_set_cards(code.removeprefix(game.prefix), langs)
+    if game is games.POKEMON:  # com o grupo do set no TCGplayer, para o preço que o TCGdex não tem
+        row = con.execute("SELECT tcg_group_id FROM sets WHERE code = ?", (code,)).fetchone()
+        return tcgdex.fetch_set_cards(code.removeprefix(game.prefix), langs, group=row[0] if row else None)
     row = con.execute("SELECT id FROM sets WHERE code = ?", (code,)).fetchone()
     return [db.lorcast_row(c) for c in lorcast.fetch_set_cards(row["id"] if row else code)]
 

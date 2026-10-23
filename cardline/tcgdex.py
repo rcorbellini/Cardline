@@ -20,6 +20,7 @@ from . import lorcast
 API = "https://api.tcgdex.net/v2"
 BACKUP = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci"  # as imagens que o TCGdex não tem (Limitless TCG)
 BACKUP_LIST = "https://limitlesstcg.com/cards/{abbr}?display=list"  # a lista do set lá: o número e o nome de cada carta
+TCGPLAYER = "https://tcgcsv.com/tcgplayer/3"  # os produtos e os preços do TCGplayer (Pokémon é a categoria 3), via tcgcsv.com
 PREFIX = "pkm-"
 SKIP_SERIES = {"tcgp"}  # Pokémon TCG Pocket: só digital
 LOOSE_SERIES = {"misc", "tk", "mc"}  # promos, kits de treinador, McDonald's: não saem em booster
@@ -159,10 +160,43 @@ def _backup_entry(names: dict[tuple[str, int], tuple[str, str]], number: str) ->
     return names.get(key) or (names.get(("", key[1])) if key[0] and not any(k[0] == key[0] for k in names) else None)
 
 
-def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[dict]:
+def tcgplayer_prices(group: int) -> dict[tuple[str, int], list[tuple[str, int, dict[str, float]]]]:
+    """Os produtos do grupo do set no TCGplayer (tcgcsv) com o preço de mercado de cada acabamento ("Normal", "Holofoil",
+    "Reverse Holofoil"): (prefixo, número) → [(nome, productId, preços)]. Fora do ar, nada."""
+    try:
+        products = json.loads(lorcast.fetch(f"{TCGPLAYER}/{group}/products", timeout=60))["results"]
+        prices = json.loads(lorcast.fetch(f"{TCGPLAYER}/{group}/prices", timeout=60))["results"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    by_product: dict[int, dict[str, float]] = {}
+    for p in prices:
+        value = p.get("marketPrice") if p.get("marketPrice") is not None else p.get("midPrice")
+        if value is not None:
+            by_product.setdefault(p["productId"], {})[p.get("subTypeName") or "Normal"] = value
+    out: dict[tuple[str, int], list] = {}
+    for product in products:
+        number = next((d.get("value") for d in product.get("extendedData", []) if d.get("name") == "Number"), None)
+        key = _backup_key(str(number).split("/")[0]) if number else None  # "046/198" → ("", 46)
+        if key is not None and product["productId"] in by_product:
+            out.setdefault(key, []).append((product["name"], product["productId"], by_product[product["productId"]]))
+    return out
+
+
+def _tcgplayer_entry(entries: list[tuple[str, int, dict[str, float]]], name: str) -> tuple[str, int, dict[str, float]] | None:
+    """O produto da carta no número dela: com o nome dela (o TCGplayer põe o número e a variante no nome: "Bulbasaur - 037",
+    "Chikorita (Cosmos Holo)"); com a carta comum e uma variante no mesmo número, a comum; sem um só, nenhum."""
+    base = lambda title: _plain(re.sub(r"\s*[-–]\s*[A-Za-z]*\d+.*$|\s*\(.*?\)", "", title))  # noqa: E731
+    same = [e for e in entries if base(e[0]) == _plain(name)]
+    plain = [e for e in same if "(" not in e[0]]
+    chosen = plain or same
+    return chosen[0] if len(chosen) == 1 else None
+
+
+def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt"), group: int | None = None) -> list[dict]:
     """As cartas do set (id do TCGdex, sem o prefixo): uma consulta por carta, em paralelo. A carta sem imagem no TCGdex fica
     com a da fonte reserva, se lá o mesmo número é a carta do mesmo nome (`backup_names`); a impressão em português só se o
-    TCGdex conhece a carta em português."""
+    TCGdex conhece a carta em português. A carta sem preço no TCGdex (as promos MEP) fica com o do TCGplayer, pelo grupo do set
+    lá (`group`, o tcg_group_id), no mesmo número e com o mesmo nome (`tcgplayer_prices`)."""
     en = _api(f"/en/sets/{set_id}")
     pt = {}
     if "pt" in langs:
@@ -181,4 +215,17 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[
             r["image_small"], r["image_normal"], r["image_large"] = backup_image(abbr, there[1], size="SM"), url, url
         if not r["image_pt"] and r["name_pt"] and (url := backup_image(abbr, there[1], "pt")):
             r["image_pt"] = url
+    unpriced = [r for r in rows if r["usd"] is None and r["usd_foil"] is None]
+    offers = tcgplayer_prices(group) if group and unpriced else {}
+    for r in unpriced:
+        key = _backup_key(r["number"])
+        found = _tcgplayer_entry(offers.get(key, []) if key else [], r["name"])
+        if found is None:
+            continue
+        _, product, price = found
+        normal, holo, reverse = price.get("Normal"), price.get("Holofoil"), price.get("Reverse Holofoil")
+        # como o do TCGdex: a rara que só sai holo tem o holo como preço normal; o "foil" do Pokémon é o reverse holo
+        r["usd"] = normal if normal is not None else holo
+        r["usd_foil"] = reverse if reverse is not None else (holo if normal is not None else None)
+        r["tcgplayer_url"] = r["tcgplayer_url"] or f"https://www.tcgplayer.com/product/{product}"
     return rows

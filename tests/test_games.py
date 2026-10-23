@@ -100,6 +100,47 @@ def test_the_backup_source_finds_the_subset_and_the_promo_numbers_of_its_list(mo
     assert tcgdex.backup_image("SMP", "1").endswith("/SMP/SMP_001_R_EN_LG.png")
 
 
+def test_a_pokemon_card_without_a_price_takes_the_tcgplayer_one_by_number_and_name(monkeypatch):
+    """A carta sem preço no TCGdex (as promos MEP) fica com o do TCGplayer, pelo grupo do set lá, no mesmo número e com o mesmo
+    nome; com a comum e uma variante no mesmo número, a comum. A carta com preço no TCGdex fica com o dele, e a de outro nome
+    no número, sem preço."""
+    def api(path):
+        return {"abbreviation": {"official": "XYZ"}, "cards": [{"id": f"xyz-{n}"} for n in ("023", "037", "046", "050")]}
+
+    names = {"023": "Mega Charizard X ex", "037": "Bulbasaur", "046": "Chikorita", "050": "Tepig"}
+
+    def maybe(path):
+        if path.startswith("/pt/"):
+            return None
+        local = path.rsplit("-", 1)[-1]
+        priced = {"pricing": {"tcgplayer": {"holofoil": {"marketPrice": 1.5}}}} if local == "050" else {}
+        return {"id": f"xyz-{local}", "localId": local, "name": names[local], "set": {"id": "xyz"}, "image": "https://assets.tcgdex.net/x", **priced}
+
+    products = [{"productId": 1, "name": "Mega Charizard X ex - 023", "extendedData": [{"name": "Number", "value": "023"}]},
+                {"productId": 2, "name": "Bulbasaur - 037", "extendedData": [{"name": "Number", "value": "037"}]},
+                {"productId": 3, "name": "Bulbasaur - 037 (Cosmos Holo)", "extendedData": [{"name": "Number", "value": "037"}]},
+                {"productId": 4, "name": "Cyndaquil - 046", "extendedData": [{"name": "Number", "value": "046"}]},
+                {"productId": 5, "name": "Tepig - 050", "extendedData": [{"name": "Number", "value": "050"}]}]
+    prices = [{"productId": 1, "subTypeName": "Holofoil", "marketPrice": 25.56}, {"productId": 2, "subTypeName": "Holofoil", "marketPrice": 19.22},
+              {"productId": 3, "subTypeName": "Holofoil", "marketPrice": 2.0}, {"productId": 4, "subTypeName": "Holofoil", "marketPrice": 9.0},
+              {"productId": 5, "subTypeName": "Holofoil", "marketPrice": 3.0}]
+
+    def fetch(url, timeout=60):
+        assert url.startswith(f"{tcgdex.TCGPLAYER}/777/")
+        return json.dumps({"results": products if url.endswith("/products") else prices}).encode()
+
+    monkeypatch.setattr(tcgdex, "_api", api)
+    monkeypatch.setattr(tcgdex, "_maybe", maybe)
+    monkeypatch.setattr(tcgdex.lorcast, "fetch", fetch)
+    monkeypatch.setattr(tcgdex, "backup_names", lambda abbr: {})
+    mega, bulba, chiko, tepig = tcgdex.fetch_set_cards("xyz", langs=(), group=777)
+    assert (mega["usd"], mega["usd_foil"], mega["tcgplayer_url"]) == (25.56, None, "https://www.tcgplayer.com/product/1")
+    assert bulba["usd"] == 19.22  # a comum, não a Cosmos Holo do mesmo número
+    assert chiko["usd"] is None  # no 046 do TCGplayer está outra carta
+    assert tepig["usd"] == 1.5  # o preço do TCGdex fica
+    assert tcgdex.fetch_set_cards("xyz", langs=())[0]["usd"] is None  # sem o grupo do set, nada
+
+
 def test_the_image_from_the_backup_source_is_saved_in_the_format_of_the_cache(tmp_path, monkeypatch):
     png = io.BytesIO()
     Image.new("RGBA", (40, 56), (200, 30, 30, 255)).save(png, "PNG")
