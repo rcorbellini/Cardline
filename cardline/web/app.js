@@ -1974,12 +1974,19 @@ function setPicker(box, game, taken, onPick) {
   list.onclick = ev => { const b = ev.target.closest('[data-pick]'); if (b) pick(found[+b.dataset.pick]); };
 }
 // ---- como o cadastro em vídeo foi gravado: cartinhas em carrossel. O scan tem um jeito de ler para cada modo; no Automático ele
-// escolhe sozinho. Cada cartinha vai ganhar uma animação de como gravar (hoje, um desenho) ----
-const MODE_ART = {
-  '': '<rect x="26" y="7" width="22" height="32" rx="3"/><path d="M52 8v8M48 12h8M14 28v6M11 31h6"/>',
-  pilha: '<rect x="20" y="16" width="26" height="30" rx="3"/><rect x="24" y="12" width="26" height="30" rx="3"/><rect x="28" y="8" width="26" height="30" rx="3"/><path d="M58 4v10m-4-4 4 4 4-4"/>',
-  mesa: '<rect x="6" y="6" width="14" height="19" rx="2"/><rect x="24" y="6" width="14" height="19" rx="2"/><rect x="42" y="6" width="14" height="19" rx="2"/><rect x="15" y="29" width="14" height="16" rx="2"/><rect x="33" y="29" width="14" height="16" rx="2"/><path d="M60 8c5 6 5 22 0 30m-3-3 3 4 4-3" stroke-dasharray="3 3"/>',
-  fichario: '<rect x="12" y="3" width="48" height="42" rx="4"/><rect x="17" y="8" width="11" height="10" rx="1.5"/><rect x="30" y="8" width="11" height="10" rx="1.5"/><rect x="43" y="8" width="11" height="10" rx="1.5"/><rect x="17" y="20" width="11" height="10" rx="1.5"/><rect x="30" y="20" width="11" height="10" rx="1.5"/><rect x="43" y="20" width="11" height="10" rx="1.5"/><rect x="17" y="32" width="11" height="9" rx="1.5"/><rect x="30" y="32" width="11" height="9" rx="1.5"/><rect x="43" y="32" width="11" height="9" rx="1.5"/>',
+// escolhe sozinho. Cada cartinha tem uma animação de como gravar (docs/design.md, "A animação de cada modo"): a carta é a do
+// fundo do site (a moldura e o losango, nas cores do jogo, --g1 a --g4) e o visor da câmera são os quatro cantos. Só CSS ----
+const MC = (cls = '') => `<i class="mc${cls ? ` ${cls}` : ''}"></i>`;
+const MODE_ANIM = {
+  // o visor parado, uma carta e a varredura do scan: o cardline olha e escolhe
+  '': `<span class="vf"></span>${MC('c1')}<span class="scanbeam"></span><span class="spark">✦</span>`,
+  // a câmera parada e as cartas trocando no mesmo lugar: a de cima sai e a próxima aparece
+  pilha: `${MC('c1 p1')}${MC('c2 p2')}${MC('c4 p3')}<span class="vf"></span>`,
+  // as cartas abertas na mesa e o visor passeando de uma em uma
+  mesa: `${['c1', 'c2', 'c4', 'c3', 'c1', 'c2'].map((c, k) => MC(`${c} t${k}`)).join('')}<span class="vf"></span>`,
+  // a página parada no visor e, de tempo em tempo, a folha virando para a próxima
+  fichario: `<span class="page pa">${MC('c1').repeat(9)}</span><span class="page pb">${MC('c2').repeat(9)}</span>
+    <span class="page leaf la">${MC('c1').repeat(9)}</span><span class="page leaf lb">${MC('c2').repeat(9)}</span><span class="vf"></span>`,
 };
 // o selo dos recursos em beta (docs/design.md, "Selo de beta")
 const BETA = '<span class="betatag">Beta</span>';
@@ -1994,7 +2001,7 @@ function modePickerHtml(value, disabled, name = 'video-mode') {
   // a Pilha é o jeito que o scan lê melhor: vem em destaque, com o selo "Recomendado"
   return `<div class="modes" role="radiogroup" aria-label="Como foi gravado">${VIDEO_MODES.map(m => `<label class="modecard${m.rec ? ' rec' : ''}">
     <input type="radio" name="${name}" value="${m.id}" ${m.id === (value || '') ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
-    <svg viewBox="0 0 72 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MODE_ART[m.id]}</svg>
+    <span class="modeanim m-${m.id || 'auto'}" aria-hidden="true">${MODE_ANIM[m.id]}</span>
     <b class="modename">${m.name}${m.rec ? '<span class="rectag">Recomendado</span>' : ''}</b><small>${esc(m.text)}</small></label>`).join('')}</div>`;
 }
 // a cartinha marcada vem para a vista (o carrossel rola); `onPick(valor)` recebe a escolha

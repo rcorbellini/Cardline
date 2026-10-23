@@ -1100,4 +1100,12 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   ✓, sem cor (princípio 2). Escolher rola o carrossel até ela, e redesenhar (`patchModes`) guarda a posição da rolagem.
 - **Onde:** "Como foi gravado" no formulário do cadastro (some com foto) e antes dos sets na página da pipeline (desabilitado
   enquanto roda ou para quem só vê). Na pipeline, mudar descarta as correções, então avisa uma vez (`confirmRescan`, o mesmo aviso dos
-  sets). No automático, a marcada é o jeito que o scan usou (`scan.json`, `video_mode`), com uma linha que diz que foi identificado sozinho; o carrossel abre já mostrando a marcada. Os desenhos são SVG de traço (`MODE_ART`); a animação de cada modo entra no lugar deles.
+  sets). No automático, a marcada é o jeito que o scan usou (`scan.json`, `video_mode`), com uma linha que diz que foi identificado sozinho; o carrossel abre já mostrando a marcada. Os desenhos de traço saíram: cada cartinha tem a animação do seu modo (veja abaixo).
+- **A animação de cada modo** (`MODE_ANIM`, `.modeanim`, 23/10/2026, pedido do dono): só CSS, em laço, 64 px de altura. A carta
+  é a do fundo do site em miniatura (`.mc`: o degradê, a moldura por dentro e o losango), **nas cores do jogo** (`--g1` a
+  `--g4`, de `html[data-game]`: vermelho e laranja no Magic, azul e amarelo no Pokémon, azul e rosa no Lorcana), e a câmera é
+  o visor de quatro cantos (`.vf`). **Automático:** o visor numa carta e a varredura descendo, com um ✦ que pisca (o
+  cardline olhando). **Pilha:** o visor parado e três cartas revezando no mesmo lugar: a de cima sai de lado e volta para o
+  fundo. **Mesa:** seis cartas abertas e o visor passando de uma em uma. **Fichário:** a página de 3×3 parada no visor e, de
+  tempo em tempo, a folha virando para a página de outra cor. Com "reduzir movimento", fica a cena parada. A animação não
+  recebe toque (`pointer-events: none`): o toque é do rádio da cartinha.
