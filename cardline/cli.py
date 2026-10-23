@@ -29,8 +29,13 @@ def cmd_sync(s: Settings, a: argparse.Namespace) -> None:
 
     sync(s, _sets_arg(a.sets), images=not a.no_images, game=a.game)
     if s.matcher_engine == "hnsw":  # os índices HNSW já construídos que ficaram velhos com os sets novos são refeitos
-        from . import ann
+        from . import ann, db
 
+        # com outro sync esperando na fila, quem refaz é o último: cada vez leva ~13 min em Magic (os 27 milhões de pontos de
+        # todos os sets), por menor que seja o set baixado; 17 sets pedidos um a um eram 3,5 h de índice refeito
+        if db.connect(s.db_path).execute("SELECT 1 FROM jobs WHERE kind = 'sync' AND status = 'queued' LIMIT 1").fetchone():
+            print("O índice HNSW fica para o último sync da fila.", flush=True)
+            return
         for game in ("lorcana", "magic", "pokemon"):
             if a.game in (None, game) and ann.paths(s, game)[0].exists() and not ann.is_fresh(s, game):
                 print(f"Refazendo o índice HNSW de {game} (os sets mudaram)...", flush=True)

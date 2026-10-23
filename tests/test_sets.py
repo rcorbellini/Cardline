@@ -320,3 +320,25 @@ def test_several_sets_are_downloaded_in_one_request_with_one_sync(settings, fake
         wait_sync(client)
     # um processo só para os três (e, no de verdade, uma reconstrução do índice HNSW só)
     assert fake_sync == [["--sets", "mtg-all,mtg-hml,mtg-ice"]]
+
+
+def test_the_hnsw_index_is_rebuilt_by_the_last_sync_in_line(settings, monkeypatch, capsys):
+    """Cada sync refazia o índice HNSW inteiro (~13 min em Magic), por menor que fosse o set: com outro sync na fila, fica
+    para o último dela."""
+    from argparse import Namespace
+
+    from cardline import ann, cli, jobs
+
+    built = []
+    monkeypatch.setattr("cardline.catalog.sync", lambda *a, **kw: None)
+    monkeypatch.setattr(ann, "paths", lambda s, game: (settings.root if game == "magic" else settings.root / "nada", None))
+    monkeypatch.setattr(ann, "is_fresh", lambda s, game: False)  # o set baixado deixou o índice de Magic velho
+    monkeypatch.setattr(ann, "build", lambda s, game: built.append(game))
+    settings = Settings(root=settings.root, matcher_engine="hnsw")
+    con = db.connect(settings.db_path)
+    later = jobs.create(con, "sync", queued=True, params={"sets": ["2"]})
+    cli.cmd_sync(settings, Namespace(sets="1", no_images=True, game=None))
+    assert built == [] and "último sync da fila" in capsys.readouterr().out
+    jobs.begin(con, later)  # o da fila começou: é o último
+    cli.cmd_sync(settings, Namespace(sets="2", no_images=True, game=None))
+    assert built == ["magic"]
