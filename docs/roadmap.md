@@ -60,8 +60,10 @@ Por cima, sem nunca afetar a detecção (inegociável):
 - **P2, os sets antigos de Magic:** sem número; a cor da borda, o símbolo (os básicos até a 5ª não têm), o ano do copyright (1995
   na 4ª, 1997 na 5ª) e o canto da Alpha separam as impressões. Precisa de um vídeo com cartas antigas.
 - **P3, velocidade** (análise de 22/10, nas rodadas inteiras da bancada e nos passos da produção):
-  - **Onde o tempo vai, na pilha** (#88, #92, #105: 21 a 42 min): os quadros sem carta de novo, 27–30% (cada recorte buscado no
-    índice completo de cada set, 0,28 s por busca; montar o índice de um set leva 2 a 5 s); a leitura do vídeo, 21–29%; as iguais
+  - **Onde o tempo vai, na pilha** (#88, #92, #105: 21 a 42 min): os quadros sem carta de novo e as cartas de outros sets,
+    27–30% juntas (a bancada mede as duas sob "Lendo os quadros sem carta"; pela página, na #108 e na #112, as cartas de outros
+    sets levam 7–8 min, a maior etapa, e os quadros sem carta de novo, 0,5–2 min: cada recorte buscado no índice completo de
+    cada um dos ~300 sets fora do scan, 0,28 s por busca; montar o índice de um set leva 2 a 5 s); a leitura do vídeo, 21–29%; as iguais
     em sequência, 11–17%; os buracos, 9–10%; o OCR do rodapé e dos títulos, ~20%, em série. **Na abertura e no álbum:** a leitura,
     40–77%, e o recorte em alta resolução, 18–33% (um ffmpeg por carta, em série). **Fora da bancada:** "Detectar coleções" leva
     1,3 a 5,7 min por pipeline (na #16, mais que a identificação). A decodificação do vídeo pesa 2%.
@@ -77,7 +79,14 @@ Por cima, sem nunca afetar a detecção (inegociável):
     etapa mais pesada da pilha não estava nela. Os números e o porquê em `docs/decisoes.md` ("Velocidade sem mudar o resultado").
   - **B: deve dar o mesmo, pede a bancada** (nenhuma carta a menos): o SIFT na resolução do próprio vídeo, sem ampliar (a leitura
     das pilhas 2 a 5 vezes mais rápida); as iguais em sequência a no máximo 30 quadros por segundo (as gravações de tela têm 120);
-    o HNSW escolhendo os sets candidatos antes da busca completa, na reconferência e nos outros sets.
+    o HNSW escolhendo os sets candidatos antes da busca completa, na reconferência e nos outros sets. **Medido em 23/10, nas
+    cartas de outros sets** (6 pilhas, os recortes que ela procurou consultados no HNSW, o teste de razão contra outra arte):
+    das 19 cartas da lista que só ela achou, 17 têm o set certo (ou um com a mesma arte) entre os 3 primeiros, com 5 votos ou
+    mais; com esse corte, cada pipeline procuraria 1 a 20 sets em vez de ~300 (de 7–8 min para menos de 1 min). Faltam duas: o
+    Command Tower da #112 (o nome é o mais votado, mas na impressão de um set do scan: procurar também nos sets com impressões
+    desse nome) e o Sol Ring da #106 (a carta de cima leva os votos; o índice completo o achou pelo texto e pela moldura, que o
+    HNSW não tem). Os "de leve" da detecção não serviriam: só 6 das 19 eram de set "de leve". O teste de razão dentro de cada
+    set e contra outro nome não ajudaram.
   - **C: a GPU** (uma RTX 3060 Ti parada; o driver descasado pede um reinício): o SIFT, o OCR e a decodificação. Muda os pontos do
     SIFT e pede revalidar tudo; fica para depois de A e B.
 - **P3, ao vivo:** quando o dono decidir.
