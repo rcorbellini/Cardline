@@ -761,6 +761,8 @@ REFINE_MIN = 25  # pontos casados com a imagem oficial para o contorno conferido
 # da #105, uma promo da Judge Academy conferida com a de Dominaria United: 19%, e o recorte piorava); a mesma arte, 23 a 95%
 REFINE_SPREAD = 0.22
 REFINE_MAX_MOVE = 0.35  # e ele anda no máximo isso (em alturas de carta): mais que isso, a conferência casou outra coisa
+REFINE_MAX_GROW = 2.0  # e fica com até tantas vezes a área do de antes (a Swiftfoot Boots da #88: o contorno da análise cobria
+# só o meio da carta, e o conferido, certo, tinha 1,69 vez a área dele)
 REFINE_MIN_MOVE = 0.01  # abaixo disso, fica o contorno de antes (o recorte não muda à toa)
 
 
@@ -795,7 +797,7 @@ def _refine_quad(frame: np.ndarray, quad: np.ndarray, ref: np.ndarray) -> np.nda
     if cv2.contourArea(cv2.convexHull(inliers)) < REFINE_SPREAD * rw * rh:
         return None
     corners = cv2.perspectiveTransform(np.float32([[0, 0], [rw, 0], [rw, rh], [0, rh]])[None], H)[0]
-    if not cv2.isContourConvex(corners) or not 0.6 <= cv2.contourArea(corners) / (rw * rh) <= 1.6:
+    if not cv2.isContourConvex(corners) or not 0.6 <= cv2.contourArea(corners) / (rw * rh) <= REFINE_MAX_GROW:
         return None
     if np.linalg.norm(corners - rect, axis=1).mean() / rh > REFINE_MAX_MOVE:
         return None
@@ -813,7 +815,9 @@ def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progr
 
     A foto do exemplar (`_view_stage`) passa `views` (uid → o quadro e o contorno da carta parada, `_view_frame`) e `ref_of` (a
     imagem oficial da impressão achada, RGB): o contorno é conferido no quadro (`_refine_quad`), e a carta é recortada de novo
-    no tamanho do recorte que ela já tem, quando o quadro ou o contorno mudou. Devolve quantos refez."""
+    no tamanho do recorte que ela já tem, quando o contorno mudou ou o quadro mudou. O quadro só muda com o contorno conferido
+    nele: a Swiftfoot Boots da #88 trocou o recorte certo pelo do quadro parado, em que o contorno da análise cobria só o meio
+    da carta e a conferência não valeu. Devolve quantos refez."""
     native = min(info.width, info.height)
     views = views or {}
 
@@ -838,11 +842,14 @@ def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progr
         q = np.float32(quad) * np.float32([w, h])
         changed = t != c.get("best_t")
         ref = ref_of(c) if ref_of is not None else None
+        better = None
         if ref is not None:
             better = _refine_quad(frame, q, cv2.resize(ref, (old.shape[1], old.shape[0]), interpolation=cv2.INTER_AREA))
-            height = (np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])) / 2
-            if better is not None and np.linalg.norm(better - q, axis=1).mean() / height >= REFINE_MIN_MOVE:
-                q, changed = better, True
+        if changed and better is None:  # outro quadro só com o contorno conferido nele: o da análise pode ser pior que o do recorte
+            return False
+        height = (np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])) / 2
+        if better is not None and np.linalg.norm(better - q, axis=1).mean() / height >= REFINE_MIN_MOVE:
+            q, changed = better, True
         width = (np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3])) / 2
         out_w = int(min(HD_MAX_WIDTH, width))
         if out_w < HD_MIN_GAIN * old.shape[1]:

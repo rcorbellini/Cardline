@@ -57,6 +57,14 @@ def test_the_outline_of_the_chosen_frame_is_corrected_by_the_official_image():
     assert got is not None and np.abs(got - TRUE).max() < 3  # pixels
 
 
+def test_an_outline_that_covers_only_the_middle_of_the_card_is_corrected():
+    """O contorno da análise que cobre só o meio da carta (a Swiftfoot Boots da #88): o conferido tem 1,7 vez a área dele."""
+    card = texture(1, CARD)
+    middle = (TRUE - TRUE.mean(0)) * 0.77 + TRUE.mean(0)
+    got = scan._refine_quad(scene(card, TRUE), middle, card)
+    assert got is not None and np.abs(got - TRUE).max() < 3
+
+
 def test_an_unrelated_image_or_another_art_with_the_same_frame_leaves_the_outline():
     """Casar outra carta não move o contorno; nem a impressão de outra arte com a mesma moldura e o mesmo texto (a Island de
     arte inteira da #105, uma promo conferida com a de Dominaria United: os pontos ficavam só na linha de tipo, e o recorte
@@ -137,11 +145,17 @@ def test_the_photo_comes_from_the_frame_where_the_card_is_still_inside_its_own_s
     cv2.circle(thumb, (360, 560), 110, (205, 160, 130), -1)  # o polegar sobre a arte
     place = (TRUE / [W, H]).round(4).tolist()
     cards = [{"uid": "01", "crop": "crops/01.jpg", "t": 0.0, "t_end": 0.9, "best_t": 0.7, "best_quad": place},
-             {"uid": "02", "crop": "crops/02.jpg", "t": 0.5, "t_end": 0.9, "best_t": 0.7, "best_quad": place}]
-    s = scan_of(tmp_path, video_of(tmp_path, [clean] * 5 + [thumb] * 5), catalog(tmp_path, card), cards,
-                views={"01": (0.2, place), "02": (0.2, place)})
+             {"uid": "02", "crop": "crops/02.jpg", "t": 0.5, "t_end": 0.9, "best_t": 0.7, "best_quad": place},
+             {"uid": "03", "crop": "crops/03.jpg", "t": 0.0, "t_end": 0.9, "best_t": 0.7, "best_quad": place}]
+    settings = catalog(tmp_path, card)
+    s = scan_of(tmp_path, video_of(tmp_path, [clean] * 5 + [thumb] * 5), settings, cards,
+                views={"01": (0.2, place), "02": (0.2, place), "03": (0.2, place)})
+    other = image_path(settings, "mtg-tst", "mtg-y")  # a terceira com a imagem oficial de outra carta: não confere
+    cv2.imwrite(str(other), cv2.cvtColor(texture(2, CARD), cv2.COLOR_RGB2BGR))
+    cards[2]["card_id"] = "mtg-y"
     scan._hd_stage(s)
     before = [crop_of(s, c) for c in cards]
     scan._view_stage(s)
     assert far(crop_of(s, cards[0]), card) < 0.5 * far(before[0], card)  # o quadro limpo, sem o polegar
     assert np.array_equal(crop_of(s, cards[1]), before[1])  # o quadro guardado ficou fora do trecho dela: a foto fica
+    assert np.array_equal(crop_of(s, cards[2]), before[2])  # o contorno não conferiu no quadro guardado: a foto fica
