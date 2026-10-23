@@ -1488,11 +1488,13 @@ function runSkeleton() {
     <a class="back" href="#/pipelines">← Pipelines</a>
     <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="runsub listhits" id="r-lists" hidden></p><p class="warnbox" id="r-held" hidden></p><p class="warnbox" id="r-dup" hidden></p>
     <div class="kpis"><div class="panel kpi" id="r-paid"></div><div id="r-kpis" style="display:contents"></div></div>
+    <div class="panel runsteps"><ul class="steps" id="r-steps"></ul></div>
     <p class="error" id="r-error"></p>
     <div class="cols">
-      <div><div class="sectionhead"><h3 id="r-cards-title">Cartas</h3><span class="secside"><span class="muted" id="r-cards-sub"></span><span id="r-sanitize"></span></span></div>
-        <div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div><div id="r-unsure"></div><ul class="pulls" id="r-cards"></ul><div id="r-edits"></div><div id="r-dismissed"></div></div>
-      <div class="side"><div id="r-orig"></div><div class="panel"><ul class="steps" id="r-steps"></ul></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
+      <div class="runmain"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div><div id="r-unsure"></div>
+        <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul></section>
+        <div id="r-edits"></div><div id="r-dismissed"></div></div>
+      <div class="side"><div id="r-orig"></div><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
     </div>
     <details class="log"><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
 }
@@ -1529,6 +1531,24 @@ function fromLabel(r, from) {  // "Identificar cartas" ou "Identificar cartas �
     || step.parts?.find(x => `${base}:${x.key}` === from)?.label);
   return part ? `${step.label} › ${capFirst(part)}` : step.label;
 }
+// os grupos da página da pipeline (Cartas, Para conferir, Removidas, Descartadas) são o bloco das listas (`.listgroup`, docs/design.md):
+// o triângulo recolhe, o título, a contagem numa pílula e, à direita, o total e a ação. Recolhido vale enquanto a página está aberta
+const runGroupsClosed = new Set();
+const runGroupClosed = key => runGroupsClosed.has(`${S.runId}:${key}`);
+function runGroupHead(key, title, n, side = '') {
+  const closed = runGroupClosed(key);
+  return `<button type="button" class="disclose" aria-expanded="${!closed}" aria-label="${closed ? 'Expandir' : 'Recolher'} ${esc(title)}">${CHEVRON}</button><h3>${title}</h3><span class="kindchip">${n}</span>${side}`;
+}
+function runGroup(key, title, n, side, body) {
+  const closed = runGroupClosed(key);
+  return `<section class="panel listgroup${closed ? ' closed' : ''}"><div class="blockhead" data-action="rgroup" data-group="${key}">${runGroupHead(key, title, n, side)}</div>${closed ? '' : body}</section>`;
+}
+function runCardsHead(title, n, side) {  // o bloco das cartas (ou dos boosters) já está no esqueleto: aqui só o cabeçalho e o recolher
+  const closed = runGroupClosed('cards');
+  $('#r-cardsblock').classList.toggle('closed', closed);
+  $('#r-cards').hidden = closed;
+  patch($('#r-cards-head'), runGroupHead('cards', title, n, side));
+}
 function renderRun() {
   const r = S.run;
   if (!r || r.id !== S.runId) return;
@@ -1545,7 +1565,7 @@ function renderRun() {
     ${held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>
       <button class="btn danger" data-action="delete">Excluir</button>` : ''}</div>`);
   const adm = r.options?.admin_reprocessed, admEdit = r.options?.admin_edited;
-  patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
+  patch($('#r-sub'), `${esc(r.video_name)} · ${r.photo ? 'foto de' : 'gravado'} ${dt(r.recorded_at || r.created_at)}${r.sets && r.kind === 'lacrados' ? ` · ${r.sets.map(c => `<span class="setref">${setIcon(c, 'seticon small')}${esc(setTitle(c))}</span>`).join(', ')}` : ''}` +
     (r.kind === 'lacrados' ? (r.packs ? ` · ${r.packs} ${r.packs === 1 ? 'booster selado' : 'boosters selados'}` : '')
       : `${r.n_cards ? ` · ${r.n_cards} cartas${cadastro ? '' : ` · ${r.packs} ${r.packs === 1 ? 'booster' : 'boosters'}`}` : ''}`) +
     (r.options?.sealed ? ` · ${r.options.sealed.qty > 1 ? `${r.options.sealed.qty} boosters` : 'booster'} dos selados (${esc(setTitle(r.options.sealed.set))})` : '') +
@@ -1577,9 +1597,7 @@ function renderRun() {
   const d = r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
   if (cadastro) patch($('#r-kpis'), `
     <div class="panel kpi"><small>Cartas</small><b class="num">${r.n_cards || '—'}</b></div>
-    <div class="panel kpi"><small>Valor no cadastro</small><b class="num">${money(r.value_open)}</b></div>
-    <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
-      ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde o cadastro</div>` : ''}</div>`);
+    <div class="panel kpi"><small>Valor no cadastro</small><b class="num">${money(r.value_open)}</b></div>`);
   else patch($('#r-kpis'), `
     <div class="panel kpi"><small>${r.kind === 'lacrados' ? (r.pack_items?.some(p => p.product) ? 'Selados no registro' : 'Boosters no registro') : 'Cartas na abertura'}</small><b class="num">${money(r.value_open)}</b></div>
     <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
@@ -1645,7 +1663,6 @@ function renderRun() {
 
   const cards = r.cards || [];
   const editable = !active(r) && !RORUN();  // o administrador edita também a pipeline de outra conta
-  $('#r-cards-title').textContent = r.kind === 'lacrados' ? 'Boosters' : 'Cartas';
   renderUnsure(r, editable);
   renderRunMode(r, editable);
   renderRunSets(r, editable);
@@ -1654,10 +1671,9 @@ function renderRun() {
   if (r.kind === 'lacrados') renderPacks(r, editable);
   else {
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
-  patch($('#r-cards-sub'), !cards.length ? '' : editable ? 'deslize uma carta para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'} ao lado da imagem oficial`);
   const nrep = r.repeated || 0;
-  patch($('#r-sanitize'), cards.length && !RORUN() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
-    title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : '');
+  runCardsHead('Cartas', cards.length, `<span class="sum num">${money(cards.reduce((s, x) => s + (x.price_now ?? x.price_open ?? 0), 0))}</span>${cards.length && !RORUN() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
+    title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : ''}`);
   // as cartas que o reconhecimento viu sem firmar entram na lista, no lugar delas no vídeo, como "Carta não identificada":
   // a pessoa identifica (as sugestões, a mais provável primeiro) ou descarta
   const unknown = unknownItems(r);
@@ -1710,12 +1726,12 @@ function renderRun() {
   const removed = r.removed || [];
   const pending = r.status === 'stale';
   patch($('#r-edits'), (cards.length || removed.length) ? `
-    ${removed.length ? `<div class="removed"><b>Removidas (${removed.length})</b><ul>${removed.map(x => {
+    ${removed.length ? runGroup('removed', 'Removidas', removed.length, '', `<ul class="pulls">${removed.map(x => {
       const c = r.card_info[x.card];
-      return `<li>${x.crop ? `<img loading="lazy" src="${esc(x.crop)}" alt="">` : '<span class="noimg"></span>'}
-        <span>${esc(c.name)}${c.version ? ` <span class="muted">${esc(c.version)}</span>` : ''}${x.foil ? ` <span class="foilpill">${foilTag(r.game)}</span>` : ''}</span>
-        ${editable ? `<button class="btn ghost small" data-action="restore-card" data-uid="${esc(x.uid)}">Restaurar</button>` : ''}</li>`;
-    }).join('')}</ul></div>` : ''}
+      return staticPull(r, { n: x.n ? `#${x.n}` : '', crop: x.crop, c, lang: x.lang, cls: 'out',
+        title: `${esc(cardName(c, x.lang))}${x.foil ? ` <span class="foilpill">${foilTag(r.game)}</span>` : ''}`, sub: esc(c.version || `${shortCode(c.set)}/${c.number}`),
+        acts: editable ? `<button class="btn ghost small" data-action="restore-card" data-uid="${esc(x.uid)}">Restaurar</button>` : '' });
+    }).join('')}</ul>`) : ''}
     ${RORUN() ? '' : `<div class="reprocess${pending ? ' pending' : ''}">
       <p>${active(r) ? 'A pipeline está rodando; as cartas ficam editáveis quando ela terminar.'
         : pending ? `Edições pendentes: preços${cadastro ? ' e coleção' : ', coleção e vídeo'} só mudam depois de reprocessar.`
@@ -1736,9 +1752,7 @@ function renderRun() {
 const boosterSets = () => gameSets().filter(x => x.booster).slice().reverse();
 function renderPacks(r, editable) {
   const packs = r.pack_items || [], removed = r.removed || [], pending = r.status === 'stale';
-  patch($('#r-cards-sub'), packs.length ? (editable ? 'deslize um booster para editar ou remover' : `recorte ${r.photo ? 'da foto' : 'do vídeo'}`) : '');
-  patch($('#r-sanitize'), '');
-  $('#r-cards-title').textContent = packs.some(p => p.product) ? 'Selados' : 'Boosters';
+  runCardsHead(packs.some(p => p.product) ? 'Selados' : 'Boosters', packs.length, `<span class="sum num">${money(packs.reduce((s, p) => s + (p.price_now ?? p.price_open ?? 0), 0))}</span>`);
   patch($('#r-cards'), packs.length ? packs.map(p => {
     const name = esc(p.product ? p.name : p.set_name || setTitle(p.set)), label = `#${p.n}, ${name}`;
     return `<li class="swipe" data-uid="${esc(p.uid)}">
@@ -1757,9 +1771,9 @@ function renderPacks(r, editable) {
   }).join('') : `<p class="muted">${active(r) ? 'Os boosters aparecem aqui quando a identificação terminar.' : 'Nenhum booster identificado.'}</p>`);
   const options = sel => boosterSets().map(x => `<option value="${esc(x.code)}" ${x.code === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   patch($('#r-edits'), `
-    ${removed.length ? `<div class="removed"><b>Removidos (${removed.length})</b><ul>${removed.map(p => `<li>
-      ${p.crop ? `<img loading="lazy" src="${esc(p.crop)}" alt="">` : '<span class="noimg"></span>'}<span>${esc(p.set_name || setTitle(p.set))}</span>
-      ${editable ? `<button class="btn ghost small" data-action="restore-pack" data-uid="${esc(p.uid)}">Restaurar</button>` : ''}</li>`).join('')}</ul></div>` : ''}
+    ${removed.length ? runGroup('removed', 'Removidos', removed.length, '', `<ul class="pulls">${removed.map(p =>
+      staticPull(r, { n: p.n ? `#${p.n}` : '', crop: p.crop, cls: 'out packpull', title: esc(p.set_name || setTitle(p.set)),
+        acts: editable ? `<button class="btn ghost small" data-action="restore-pack" data-uid="${esc(p.uid)}">Restaurar</button>` : '' })).join('')}</ul>`) : ''}
     ${editable ? `<div class="packadd"><b>Faltou um booster?</b>
       <select id="pack-add-set" aria-label="Set do booster que faltou">${options(packs.at(-1)?.set)}</select>
       ${r.photo ? '' : '<input type="number" id="pack-add-t" min="0" step="0.1" placeholder="aos … s" aria-label="Instante do vídeo, em segundos">'}
@@ -1794,12 +1808,12 @@ const setRowHtml = (x, disabled) => kv(`<span class="setname">${setIcon(x.code, 
     aria-label="Procurar cartas de ${esc(setTitle(x.code))}">`);
 const setsAutoRow = (auto, disabled) => kv('<span class="setname">Automático</span><small>o scan acha os sets pelo vídeo</small>',
   `<input type="checkbox" role="switch" class="switch" data-sets-auto ${auto ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Achar os sets automaticamente">`);
-// quem edita vê o campo dos sets (o mesmo do filtro de listas, `.fieldbtn`, que diz o que está ligado) e o Automático embaixo; a lista
+// quem edita vê o Automático e, embaixo, o campo dos sets (o mesmo do filtro de listas, `.fieldbtn`, que diz o que está ligado); a lista
 // de sets e o autocomplete ficam no diálogo (`chooseSets`). Quem só vê, o Automático e os sets como linhas
 function setsEditorHtml({ auto, rows, disabled }) {
   if (disabled) return `<div class="setsedit">${cardListsDl([setsAutoRow(auto, true), ...rows.map(x => setRowHtml(x, true))])}</div>`;
   const f = fieldInner(rows.filter(x => x.on).map(x => setTitle(x.code)), 'Nenhum set', 'sets');
-  return `<div class="setsedit">${listsFieldBtn('data-sets-open', f, 'Sets das cartas')}${cardListsDl([setsAutoRow(auto, false)])}</div>`;
+  return `<div class="setsedit">${cardListsDl([setsAutoRow(auto, false)])}${listsFieldBtn('data-sets-open', f, 'Sets das cartas')}</div>`;
 }
 // o diálogo dos sets: o autocomplete no alto (o set escolhido entra já ligado) e a lista de sets, cada um com a chave. O ✕ cancela e o
 // botão principal confirma; devolve os códigos ligados, ou null. `rows` são {code, on, sub}; `auto` diz se o Automático está ligado
@@ -1910,7 +1924,7 @@ function renderRunMode(r, editable) {
   // no automático, a cartinha marcada é o jeito que o scan usou (guardado no scan.json), para quem edita ver o que ele decidiu
   const chosen = r.options?.video_mode || '', found = chosen ? '' : r.video_mode_scan || '';
   const auto = found ? `<p class="muted small">O cardline identificou sozinho: ${VIDEO_MODES.find(m => m.id === found)?.name || found}. Se ele errou, escolha o seu.</p>` : '';
-  patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
+  patchModes(box, `<section class="panel runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
     ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${auto}${editable ? '<p class="muted small">Mudar o modo identifica as cartas de novo quando você reprocessar.</p>' : ''}</section>`);
   if (!editable) return;
   bindModePicker(box, async mode => {
@@ -1952,7 +1966,7 @@ function toggleRunSetsAuto(r, on) {
 }
 function renderRunSetsEditor(r, editable) {
   const box = $('#r-sets'), m = runSetRows(r);
-  patch(box, `<section class="runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. O campo abre a lista: os sets achados aparecem ligados e dá para desligar, e a busca põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
+  patch(box, `<section class="panel runsets" aria-labelledby="runsets-title"><h4 id="runsets-title">Sets das cartas${infoBtn('Automático: o cardline acha os sets pelo vídeo. O campo abre a lista: os sets achados aparecem ligados e dá para desligar, e a busca põe outro set, já ligado. Sem o Automático, o scan procura só nos sets ligados. Mudar os sets identifica as cartas de novo quando você reprocessar.')}</h4>
     ${setsEditorHtml({ auto: m.auto, rows: m.rows, disabled: !editable })}</section>`);
   if (!editable) return;
   box.onclick = async ev => {
@@ -1972,7 +1986,7 @@ function renderRunSets(r, editable) {
   const chosen = [...(r.set_hint.length ? r.set_hint : r.sets), ...more.filter(c => !(r.set_hint.length ? r.set_hint : r.sets).includes(c))];
   const free = S.meta.sets.filter(x => x.game === r.game && x.indexed && !chosen.includes(x.code)).reverse();
   const weak = (r.weak_sets || []).filter(w => !chosen.includes(w.code));
-  patch($('#r-sets'), `<section class="runsets" aria-labelledby="runsets-title">
+  patch($('#r-sets'), `<section class="panel runsets" aria-labelledby="runsets-title">
     <h4 id="runsets-title">${one ? 'Set das cartas' : 'Sets das cartas'}</h4>
     <div class="newsets">${chosen.map(c => `<span class="chip setchip">${setIcon(c, 'seticon small')}${esc(setTitle(c))}${editable && !one
       ? `<button type="button" class="linkbtn" data-action="set-remove" data-code="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button>` : ''}</span>`).join('')}
@@ -2015,7 +2029,7 @@ function renderRunLists(r, editable) {
   // quem edita vê o campo da escolha (o mesmo do filtro da coleção); quem só vê, as listas escolhidas como linhas, com o link e o progresso
   const field = !all.length ? '' : editable ? listsFieldBtn('data-runlists-open', listsField(ids, all, null, 'Nenhuma lista'), 'Listas das cartas')
     : chosenListsHtml(all, ids, null, true);
-  patch(box, `<section class="runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Coleção e listas${infoBtn('As cartas entram na coleção e nas listas escolhidas. Desligada a coleção, ficam só na pipeline e nas listas: o deck do vídeo de outra pessoa vira a lista do que falta. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
+  patch(box, `<section class="panel runsets" aria-labelledby="runlists-title"><h4 id="runlists-title">Coleção e listas${infoBtn('As cartas entram na coleção e nas listas escolhidas. Desligada a coleção, ficam só na pipeline e nas listas: o deck do vídeo de outra pessoa vira a lista do que falta. Mudar reprocessa o registro: as cartas saem das listas antigas e entram nas novas. Excluir a pipeline devolve as listas como estavam. Uma lista exclusiva fica sozinha.')}</h4>
     ${sw}${field}</section>`);
   const toggle = $('#run-collection');
   if (toggle) toggle.onchange = async () => {
@@ -2036,24 +2050,75 @@ async function changeRunLists(r, ids) {
 // Para conferir fica com o resto (a carta que falta num booster, o selado que não é booster, a sugestão de foil)
 const unknownItems = r => r.kind === 'lacrados' ? [] : (r.unsure_items || []).filter(u => u.reason === 'weak' || u.reason === 'unknown')
   .sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+// uma linha fixa dos grupos (Para conferir, Removidas, Descartadas): o mesmo desenho da linha da carta, sem deslizar. O recorte
+// e a imagem oficial abrem a comparação grande (`inspect`)
+function staticPull(r, { n = '', crop, c, lang, title, sub = '', acts = '', cls = '', inspect = '' }) {
+  const from = r.photo ? 'da foto' : 'do vídeo';
+  const pics = `${crop ? `<img loading="lazy" src="${esc(crop)}" alt="Recorte ${from}">` : '<span class="noimg">sem recorte</span>'}${c ? img(c, false, lang) : ''}`;
+  return `<li><div class="pull${c ? '' : ' unknown'}${cls ? ' ' + cls : ''}"><span class="n">${n}</span>
+    ${inspect ? `<button type="button" class="pullpics" data-action="inspect" ${inspect} aria-label="Ver o recorte ${from}${c ? ' ao lado da carta' : ''} em tamanho grande">${pics}</button>` : `<span class="pullpics">${pics}</span>`}
+    <div class="info"><div class="ptitle"><b>${title}</b></div>${sub ? `<div class="ver">${sub}</div>` : ''}${acts ? `<div class="line pullacts">${acts}</div>` : ''}</div></div></li>`;
+}
 function renderUnsure(r, editable) {
   const listed = new Set(unknownItems(r).map(u => u.uid));
   const items = (r.unsure_items || []).filter(u => !listed.has(u.uid)), gone = r.dismissed || [], hints = r.foil_hints || [];
-  const thumb = u => u.crop ? `<img loading="lazy" src="${esc(u.crop)}" alt="Recorte ${r.photo ? 'da foto' : 'do vídeo'}">` : '<span class="noimg" aria-hidden="true">?</span>';
-  const unsure = items.length ? `<p>O reconhecimento viu isto sem certeza. Fica fora ${r.kind === 'lacrados' ? 'dos selados' : r.options?.collection === false ? 'das listas' : 'da coleção'} até você dizer o que é.</p>
-    <ul>${items.map(u => { const t = unsureText(r, u); return `<li>${thumb(u)}<span><b>${esc(t.title)}</b><small>${esc(t.text)}</small></span>
-      ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
-        <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button></span>` : ''}</li>`; }).join('')}</ul>` : '';
+  const foilWord = esc(G(r.game).foil_label.toLowerCase());
+  const unsureRows = items.map(u => { const t = unsureText(r, u), c = r.card_info?.[u.candidates[0]?.card_id];
+    return staticPull(r, { n: '?', crop: u.crop, c, title: esc(t.title), sub: esc(t.text), inspect: `data-kind="unsure" data-uid="${esc(u.uid)}"`,
+      acts: editable ? `<button class="btn ghost small" data-action="unsure-pick" data-uid="${esc(u.uid)}">Escolher</button>
+        <button class="linkbtn" data-action="unsure-dismiss" data-uid="${esc(u.uid)}">Descartar</button>` : '' }); });
   // a detecção de foil só sugere: a carta já está na pipeline, e o acabamento muda quando a pessoa confirma
-  const foils = hints.length ? `<p>Estas cartas parecem ${esc(G(r.game).foil_label.toLowerCase())} pelo brilho ${r.photo ? 'na foto' : 'no vídeo'}. Confirme para o preço e a coleção valerem como ${esc(G(r.game).foil_label.toLowerCase())}.</p>
-    <ul>${hints.map(h => { const c = r.card_info[h.card]; return `<li>${thumb(h)}<span><b>Parece ${esc(G(r.game).foil_label.toLowerCase())}: ${esc(cardName(c))}</b><small>${esc(c.version || shortCode(c.set) + '/' + c.number)}</small></span>
-      ${editable ? `<span class="unsureactions"><button class="btn ghost small" data-action="foil-yes" data-uid="${esc(h.uid)}">Marcar como ${esc(G(r.game).foil_label.toLowerCase())}</button>
-        <button class="linkbtn" data-action="foil-no" data-uid="${esc(h.uid)}">Não é</button></span>` : ''}</li>`; }).join('')}</ul>` : '';
-  patch($('#r-unsure'), unsure || foils ? `<section class="unsure" aria-labelledby="unsure-title">
-    <h4 id="unsure-title">Para conferir (${items.length + hints.length})</h4>${unsure}${foils}</section>` : '');
-  patch($('#r-dismissed'), gone.length ? `<div class="removed"><b>Descartados (${gone.length})</b><ul>${gone.map(u =>
-    `<li>${thumb(u)}<span>${esc(unsureText(r, u).title)}</span>
-      ${editable ? `<button class="btn ghost small" data-action="unsure-restore" data-uid="${esc(u.uid)}">Restaurar</button>` : ''}</li>`).join('')}</ul></div>` : '');
+  const foilRows = hints.map(h => { const c = r.card_info[h.card], x = (r.cards || []).find(y => y.uid === h.uid);
+    return staticPull(r, { n: x ? `#${x.n}` : '', crop: h.crop, c, title: `${esc(cardName(c))}`, sub: `Parece ${foilWord} pelo brilho ${r.photo ? 'na foto' : 'no vídeo'} · ${esc(shortCode(c.set))}/${esc(c.number)}`,
+      inspect: `data-kind="foil" data-uid="${esc(h.uid)}"`,
+      acts: editable ? `<button class="btn ghost small" data-action="foil-yes" data-uid="${esc(h.uid)}">Marcar como ${foilWord}</button>
+        <button class="linkbtn" data-action="foil-no" data-uid="${esc(h.uid)}">Não é</button>` : '' }); });
+  const where = r.kind === 'lacrados' ? 'dos selados' : r.options?.collection === false ? 'das listas' : 'da coleção';
+  const note = [items.length ? `O que o reconhecimento viu sem certeza fica fora ${where} até você dizer o que é.` : '',
+    hints.length ? `Confirme ${foilWord} para o preço e a coleção valerem como ${foilWord}.` : ''].filter(Boolean).join(' ');
+  patch($('#r-unsure'), items.length || hints.length ? runGroup('unsure', 'Para conferir', items.length + hints.length, '',
+    `<p class="kvnote groupnote">${note} Toque na imagem para ver de perto.</p><ul class="pulls">${unsureRows.join('')}${foilRows.join('')}</ul>`) : '');
+  patch($('#r-dismissed'), gone.length ? runGroup('dismissed', 'Descartadas', gone.length, '', `<ul class="pulls">${gone.map(u =>
+    staticPull(r, { n: '?', crop: u.crop, title: esc(unsureText(r, u).title), cls: 'out',
+      acts: editable ? `<button class="btn ghost small" data-action="unsure-restore" data-uid="${esc(u.uid)}">Restaurar</button>` : '' })).join('')}</ul>`) : '');
+}
+// ver de perto um item de Para conferir: o recorte e a carta sugerida grandes, lado a lado, com as mesmas ações da linha
+function inspectUnsure(kind, uid) {
+  const r = S.run, editable = !active(r) && !RORUN(), from = r.photo ? 'da foto' : 'do vídeo';
+  const foilWord = esc(G(r.game).foil_label.toLowerCase());
+  let crop, c, title, text, acts;
+  if (kind === 'foil') {
+    const h = (r.foil_hints || []).find(x => x.uid === uid);
+    if (!h) return;
+    c = r.card_info[h.card]; crop = h.crop;
+    title = `Parece ${foilWord}?`; text = `${cardName(c)}${c.version ? `, ${c.version}` : ''} · ${shortCode(c.set)}/${c.number}. Compare o brilho do recorte com a carta.`;
+    acts = editable ? `<button class="btn ghost" type="button" data-close data-dlg-act="foil-no" data-uid="${esc(uid)}">Não é</button>
+      <button class="btn" type="button" data-close data-dlg-act="foil-yes" data-uid="${esc(uid)}">Marcar como ${foilWord}</button>` : '';
+  } else {
+    const u = (r.unsure_items || []).find(x => x.uid === uid);
+    if (!u) return;
+    const t = unsureText(r, u);
+    c = r.card_info?.[u.candidates[0]?.card_id]; crop = u.crop; title = t.title; text = t.text;
+    acts = editable ? `<button class="btn ghost" type="button" data-close data-dlg-act="unsure-dismiss" data-uid="${esc(uid)}">Descartar</button>
+      <button class="btn" type="button" data-dlg-act="unsure-pick" data-uid="${esc(uid)}">Escolher</button>` : '';
+  }
+  $('#dlgbody').innerHTML = `<div class="editcard inspect">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>${esc(title)}</h2>
+    <div class="inspectpics">
+      <figure>${crop ? `<img src="${esc(crop)}" alt="Recorte ${from}">` : '<span class="noimg">sem recorte</span>'}<figcaption>Recorte ${from}</figcaption></figure>
+      ${c ? `<figure>${img(c, true)}<figcaption>${kind === 'foil' ? 'A carta' : 'A sugestão'}</figcaption></figure>` : ''}
+    </div>
+    <p class="muted">${esc(text)}</p>
+    ${acts ? `<div class="actions">${acts}</div>` : ''}</div>`;
+  $('#dlgbody').querySelector('.inspect').onclick = ev => {
+    const b = ev.target.closest('[data-dlg-act]');
+    if (!b) return;
+    if (b.dataset.dlgAct === 'unsure-pick') { pickUnsure(b.dataset.uid); return; }  // a escolha abre no mesmo diálogo
+    $(`#view-run [data-action="${b.dataset.dlgAct}"][data-uid="${CSS.escape(b.dataset.uid)}"]`)?.click();  // a mesma ação da linha
+  };
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
 }
 // a detecção de foil de uma pipeline que já existe: ligar deixa o passo para reprocessar (o botão "Reprocessar" já aparece)
 function renderRunFoil(r, editable) {
@@ -2062,7 +2127,7 @@ function renderRunFoil(r, editable) {
   const on = !!r.options?.detect_foil, why = S.meta.foil.unavailable;
   const note = on && step.status === 'skipped' && step.message ? step.message : on && step.status === 'done' ? step.message
     : why ? `Para isso, ${why}` : 'Sugere em Para conferir as cartas que parecem foil. Ligar pede reprocessar.';
-  patch(box, `<section class="runsets" aria-labelledby="runfoil-title"><h4 id="runfoil-title">Foil${infoBtn('Olha o brilho de cada carta no vídeo e sugere as que parecem foil. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.')}</h4>
+  patch(box, `<section class="panel runsets" aria-labelledby="runfoil-title"><h4 id="runfoil-title">Foil${infoBtn('Olha o brilho de cada carta no vídeo e sugere as que parecem foil. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.')}</h4>
     <label class="switchrow"><span><b>Sugerir quais cartas são foil</b><small>${esc(note)}</small></span>
       <input type="checkbox" role="switch" class="switch" id="run-foil" ${on ? 'checked' : ''} ${why && !on ? 'disabled' : ''}></label></section>`);
   const sw = $('#run-foil');
@@ -2474,6 +2539,14 @@ $('#view-run').addEventListener('click', async ev => {
     return;
   }
   const id = S.runId;
+  if (action === 'rgroup') {  // recolher ou expandir um grupo (Cartas, Para conferir...)
+    if (ev.target.closest('button:not(.disclose)')) return;  // um botão desabilitado no cabeçalho (o Sanitizar) não recolhe
+    const key = `${id}:${target.dataset.group}`;
+    if (runGroupsClosed.has(key)) runGroupsClosed.delete(key); else runGroupsClosed.add(key);
+    renderRun();
+    return;
+  }
+  if (action === 'inspect') { inspectUnsure(target.dataset.kind, target.dataset.uid); return; }
   if (action === 'parts') {  // recolher ou expandir as etapas de um passo
     const key = `${id}:${target.dataset.step}`;
     partsOpen.set(key, target.getAttribute('aria-expanded') !== 'true');

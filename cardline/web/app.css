@@ -595,13 +595,50 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .swipe-act.right button { opacity: var(--swr); }
 @media (prefers-reduced-motion: reduce) { .pull.draggable, .swipe { transition: none; } }
 .btn.small { height: 30px; padding: 0 10px; font-size: 13px; }
-.removed { margin: 14px 0 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; }
-.removed ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.removed li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
-.removed img, .removed .noimg { width: 34px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 4px; opacity: .55; background: var(--line); }
-.runsets { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
-  display: grid; gap: 8px; }
-.runsets h4 { margin: 0; font-size: 15px; }
+/* a página da pipeline: os ajustes (como foi gravado, sets, coleção e listas, foil) são painéis, e as cartas, o Para conferir, as
+   removidas e as descartadas são grupos das listas (.listgroup), todos no mesmo vidro. As linhas dentro deles não são vidro
+   (nada de vidro sobre vidro): o fundo raso da linha da negociação (.tradeitem) */
+.runsteps { margin: 0 0 16px; }
+.runmain { min-width: 0; }  /* no celular a coluna é 1fr: sem isto, o select dos sets (nomes longos) alarga a página */
+.runmain > div > .panel, .runmain > .listgroup { margin: 0 0 14px; }
+.runsets { padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.runsets h4 { margin: 0; font-size: 16px; }
+.runsets .switchrow { border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }  /* a linha da chave tem o fundo das linhas .kv */
+/* os passos, logo abaixo das estatísticas: no computador, em colunas, para não empurrar as cartas para baixo */
+@media (min-width: 861px) {
+  .runsteps .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 28px; }
+  .runsteps .steps > li:nth-last-child(-n+3):nth-child(3n+1), .runsteps .steps > li:nth-last-child(-n+2):nth-child(3n+2), .runsteps .steps > li:last-child { border-bottom: 0; }
+}
+#r-unsure .pulls, #r-edits .pulls, #r-dismissed .pulls { grid-template-columns: minmax(0, 1fr); }  /* as linhas com ações vão de ponta a ponta */
+.pull:has(> .pullpics) .info div.ver { white-space: normal; }
+/* no celular o bloco já tira largura: imagens menores, e na linha com ações o texto desce para baixo das imagens */
+@media (max-width: 480px) {
+  .listgroup.runcards, #r-unsure .listgroup, #r-edits .listgroup, #r-dismissed .listgroup { padding: 12px 10px; }
+  .listgroup .pull { grid-template-columns: 20px 52px 52px minmax(0, 1fr); gap: 8px; padding: 8px 6px; }
+  .listgroup .pull.unknown, .listgroup .pull.packpull { grid-template-columns: 20px 52px minmax(0, 1fr); }
+  .listgroup .pull img, .listgroup .pull .noimg { width: 52px; }
+  .listgroup .pull:has(> .pullpics) { grid-template-columns: 20px minmax(0, 1fr); }
+  .listgroup .pull:has(> .pullpics) .info { grid-column: 2; }
+}
+.listgroup .pulls { padding: 0; }
+.listgroup .pull { background: var(--panel-2); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; }
+.listgroup .pull.unknown { box-shadow: inset 0 0 0 1px var(--line); }
+.listgroup .swipe { border-radius: 12px; }
+.listgroup .pull.out img, .listgroup .pull.out .noimg { opacity: .55; }
+.groupnote { margin: -4px 0 10px; }
+/* a linha fixa (Para conferir, removidas): o recorte e a carta num botão só, que abre a comparação grande */
+.pull:has(> .pullpics) { grid-template-columns: 28px auto minmax(0, 1fr); }
+.pullpics { display: flex; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+button.pullpics { cursor: zoom-in; border-radius: 6px; }
+button.pullpics:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pull .info .ptitle { white-space: normal; }
+.pull .pullacts { margin-top: 6px; gap: 12px; }
+.inspectpics { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; }
+.inspectpics figure { margin: 0; display: grid; gap: 6px; justify-items: center; min-width: 0; }
+.inspectpics img, .inspectpics .noimg { width: 100%; max-width: 300px; aspect-ratio: 488 / 681; object-fit: contain; border-radius: 12px; display: grid; place-items: center;
+  background: var(--panel-2); color: var(--muted); }
+.inspectpics figcaption { font-size: 12.5px; color: var(--muted); }
+.inspect p { font-size: 14px; }
 .runsets p { margin: 0; }
 .runsets .newsets { margin: 0; }
 .runsets .setchip .seticon { margin-right: 2px; }
@@ -624,21 +661,7 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .modecard:has(input:checked)::after { content: "✓"; position: absolute; top: 8px; right: 10px; font-size: 13px; font-weight: 700; }
 .modecard:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .modecard:has(input:disabled) { opacity: .6; cursor: default; }
-.unsure { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
-.unsure h4 { margin: 0; font-size: 15px; }
-.unsure > p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.unsure ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
-.unsure li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
-.unsure li > span:nth-child(2) { display: grid; min-width: 0; }
-.unsure small { color: var(--muted); font-size: 13px; }
-.unsure img, .unsure .noimg { width: 44px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 5px; display: grid;
-  place-items: center; background: var(--panel-2); color: var(--muted); font-weight: 700; }
 .pickcards button[aria-pressed="true"] { border-color: var(--text); }
-.unsureactions { display: flex; gap: 10px; align-items: center; }
-@media (max-width: 480px) {
-  .unsure li { grid-template-columns: 44px minmax(0, 1fr); }
-  .unsureactions { grid-column: 2; }
-}
 .reprocess { margin: 14px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
   display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .reprocess p { margin: 0; color: var(--muted); font-size: 14px; flex: 1 1 260px; }
@@ -1601,7 +1624,8 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* o editor de sets do cadastro: o Automático e uma linha com chave por set (como as listas), com o autocomplete em cima */
 .setsedit { flex: 1 1 100%; min-width: 0; width: 100%; }
 .setsedit .setadd { margin-bottom: 8px; }
-.setsedit > .fieldbtn { width: 100%; margin-bottom: 8px; }
+.setsedit > .fieldbtn { width: 100%; }
+.setsedit > .kv + .fieldbtn { margin-top: 8px; }
 .setsedit .setadd input { width: 100%; }
 .setsedit dt { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; color: var(--text); }
 .setsedit dt small { color: var(--muted); font-size: 12px; font-weight: 400; }

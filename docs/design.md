@@ -460,7 +460,7 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   **Identificar** e o instante. Deslizar para a direita identifica e para a esquerda descarta, como as outras cartas.
   Identificar abre o molde de Escolher (abaixo), com as sugestões na ordem do mais provável e o porquê em frase ("Pelo título
   lido do vídeo", "Parecida com o recorte do vídeo").
-- **Para conferir** (`.unsure`): com confiança baixa, a Apple pede que a pessoa confirme antes de usar o resultado
+- **Para conferir** (um grupo `.listgroup`, desde 22/10/2026): com confiança baixa, a Apple pede que a pessoa confirme antes de usar o resultado
   ("Confidence"). Um painel no topo da lista, com o recorte (ou "?"), o que aconteceu numa frase ("Falta uma carta
   comum", a sugestão de foil, o selado que não é booster) e **Escolher** / **Descartar**. Escolher abre o mesmo molde da troca: sugestões e
   busca, e o principal "Incluir na pipeline" só habilita com uma carta escolhida. Com uma sugestão só, numa foto,
@@ -744,6 +744,26 @@ mesmo em todos os gráficos:
 - **A home das negociações** (`#/negociacoes`) usa o mesmo bloco: "Sua vez", "Esperando" e "Encerradas" são
   `.panel.tradegroup`, com o título, a quantidade de negociações na pílula e as linhas de ponta a ponta dentro do bloco.
 
+### A página da pipeline (22/10/2026, pedido do dono)
+- **Ordem:** o título, o subtítulo (o arquivo, a data e a contagem; os sets saíram dele, porque o bloco dos sets logo abaixo já
+  os mostra, menos no registro de selados, que não tem esse bloco), as estatísticas e, **logo abaixo delas, os passos**
+  (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar as cartas). Embaixo, as duas colunas:
+  os ajustes e as listas à esquerda, o original e o vídeo à direita.
+- **Estatísticas do cadastro:** só "Cartas" e "Valor no cadastro". O valor de hoje fica na coleção e nas Estatísticas.
+- **Um tom só:** os ajustes (Como foi gravado, Sets, Coleção e listas, Foil) são `.panel.runsets`, o mesmo vidro dos grupos.
+  Antes eram caixas com o `--panel` chapado ao lado das cartas em vidro: dois tons. As linhas de dentro (a chave, o campo, as
+  cartas) são o fundo raso das linhas `.kv`/`.tradeitem`, nunca vidro sobre vidro.
+- **As listas são o grupo das listas** (`.listgroup`, como os grupos de uma lista e as metades da negociação): o triângulo
+  recolhe (vale enquanto a página está aberta, `runGroupsClosed`), o título, a contagem na pílula, o total à direita e a
+  ação (Sanitizar). São quatro: **Para conferir**, **Cartas** (ou Boosters/Selados), **Removidas** e **Descartadas**. As linhas
+  são a `.pull` de sempre (o deslizar continua); nas linhas fixas (`staticPull`) o recorte e a carta ficam num botão só.
+- **Ver de perto (Para conferir):** tocar no recorte abre `inspectUnsure`, um diálogo com o recorte e a carta (ou a sugestão)
+  grandes, lado a lado, e as mesmas ações da linha (Não é / Marcar como foil; Descartar / Escolher). Para decidir se uma carta é
+  foil, 64 px não bastavam.
+- **No celular** (≤ 480 px) o bloco tira largura: as imagens da linha caem para 52 px, e na linha com ações o texto desce para
+  baixo das imagens. A coluna (`.runmain`) e os `.runsets` têm `min-width: 0`/`minmax(0, 1fr)`: o select dos sets, com nomes
+  longos, alargava a página na abertura.
+
 ### Cadastro: as listas da pipeline (16/10/2026)
 - **Na nova pipeline (tipo cadastro)**, "Adicionar as cartas a listas" (com o "i") usa o componente "Carta em
   listas" (`cardListRow`/`cardListsDl`, o mesmo do detalhe da carta): uma linha por lista do jogo, com o nome (link),
@@ -835,8 +855,8 @@ mesmo em todos os gráficos:
 
 ### Editor de sets: o campo e o diálogo (20/10/2026)
 - **O pedido do dono:** os sets seguem o conceito das listas da pipeline: um campo com cara de seletor (`.fieldbtn`) que diz o que está
-  ligado ("Nenhum set", o nome do set ou "3 sets") e abre um diálogo. O **Automático fica fora**, como estava: a linha com a chave
-  logo abaixo do campo. O **autocomplete e a lista de sets vão para dentro** do diálogo.
+  ligado ("Nenhum set", o nome do set ou "3 sets") e abre um diálogo. O **Automático fica fora**: a linha com a chave
+  logo ACIMA do campo (pedido do dono de 22/10/2026: primeiro o modo, depois os sets). O **autocomplete e a lista de sets vão para dentro** do diálogo.
 - **Como ficou:** `setsEditorHtml` (o campo + a linha do Automático; só para ver, as linhas de antes) e `chooseSets` (o diálogo:
   `setPicker` no alto, a lista com uma chave por set, "achado no vídeo", "incluído por você" etc.). O set buscado entra no alto da
   lista, já ligado. O ✕ cancela e o botão principal confirma ("Escolher" no formulário, "Salvar" na pipeline), então a pipeline
