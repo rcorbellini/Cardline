@@ -26,6 +26,7 @@ class Settings:
     shared_scan_index: bool = False  # o scan do vídeo tem UM índice (no processo principal) e os processos só fazem o SIFT
     track_cards: bool = False  # cadastro em vídeo: cada carta física é um rastro pela posição dela na mesa (duas cópias iguais lado a lado, a câmera passeando)
     pile_more_sets: bool = False  # no modo pilha, os quadros ainda sem carta também são conferidos nos outros sets indexados (acha carta de um set que a detecção não viu)
+    pile_more_sets_hnsw: bool = False  # nos outros sets, cada quadro só nos sets que o índice HNSW aponta para ele (e nos do nome mais votado), não em todos
     pile_mode: bool = False  # cadastro em vídeo de uma pilha de cartas viradas no mesmo lugar: segmenta por troca de carta e reconfere os quadros sem carta com o índice completo
     footer_ocr: bool = False  # Magic: o rodapé de cada carta lido por OCR confere a impressão exata (set e número) e marca a foil pela estrela (`uv sync --extra ocr`)
     hd_crops: bool = False  # o recorte de cada carta refeito no quadro do vídeo na resolução original (`scan._hd_crops`)

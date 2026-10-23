@@ -132,9 +132,11 @@ def test_frames_still_without_a_card_are_searched_in_the_other_sets_and_only_a_c
     color = {2: np.zeros((4, 4, 3), np.uint8), 4: np.zeros((4, 4, 3), np.uint8)}
     seen = {}
     monkeypatch.setattr(pile, "_crops", lambda settings, info, quad, wanted, *rest: (seen.setdefault("wanted", sorted(wanted)) and sorted(wanted), gray, color))
-    monkeypatch.setattr(pile, "_search_sets", lambda settings, codes, gray, features, workers, progress, message: [[(31, "ecl-1", "en")], [(14, "x-9", "en")]])
+    monkeypatch.setattr(pile, "_search_sets", lambda settings, codes, gray, features, workers, progress, message, lists:
+                        seen.setdefault("lists", lists) or [[(31, "ecl-1", "en")], [(14, "x-9", "en")]])
     sets, found = pile.discover_sets(None, None, recs, PLACE, {0}, ["ecl", "x"], lambda cid: cid.split("-")[0], 10, 100, 100, lambda f, m: None)
     assert seen["wanted"] == [2, 4]  # só os quadros sem carta, de 2 em 2
+    assert seen["lists"] is None  # sem quem escolha os sets de cada quadro, cada um em todos
     assert sets == ["ecl"]  # 14 pontos não bastam para um set que o scan não olhava
     assert pile.attach_found(recs, found, {"ecl-1": 7}.get) == 1
     assert recs[2]["grid"][0]["card"] == 7 and recs[2]["grid"][0]["recovered"]
@@ -644,3 +646,46 @@ def test_two_cards_passing_in_one_hole_are_two_cards(tmp_path, monkeypatch):
     out = pile.inspect_holes(Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
                              lambda f, m: None)
     assert [(h["card_id"], h["start"], h["end"]) for h in out] == [("cavern", 3, 12)]
+
+
+def test_the_sets_chosen_for_each_frame_go_to_the_search():
+    """Com quem escolha (o índice HNSW, `scan._hnsw_lists`), a busca recebe os sets de cada recorte."""
+    import pytest
+
+    recs = records([("a", 40), None, None, None])
+    seen = {}
+    mp = pytest.MonkeyPatch()
+    mp.setattr(pile, "_crops", lambda *a: ([2], [np.zeros((4, 4), np.uint8)], {2: np.zeros((4, 4, 3), np.uint8)}))
+    mp.setattr(pile, "_search_sets", lambda settings, codes, gray, features, workers, progress, message, lists: seen.setdefault("lists", lists) and [[]])
+    try:
+        pile.discover_sets(None, None, recs, PLACE, {0}, ["ecl", "x"], lambda cid: cid, 10, 100, 100, lambda f, m: None,
+                           choose=lambda gray: [["ecl"]] * len(gray))
+    finally:
+        mp.undo()
+    assert seen["lists"] == [["ecl"]]
+
+
+def test_each_crop_is_searched_only_in_its_sets_with_the_same_points_as_in_all(tmp_path):
+    """A busca com os sets de cada recorte faz, em cada par recorte × set, a mesma conta da busca em todos os sets."""
+    from PIL import Image
+
+    from cardline.config import Settings
+    from cardline.index import build_set_index, image_path
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(11)
+    arts = {}
+    for code in ("1", "2", "3"):
+        path = image_path(settings, code, f"{code}-a")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        arts[code] = cv2.GaussianBlur(rng.integers(0, 256, (588, 420, 3), dtype=np.uint8), (0, 0), 2)
+        Image.fromarray(arts[code]).save(path, "PNG")
+        build_set_index(settings, code, [f"{code}-a"])
+    crops = [cv2.cvtColor(arts[c], cv2.COLOR_RGB2GRAY) for c in ("1", "2", "3")]
+    progress = lambda f, m: None  # noqa: E731
+    every = pile._search_sets(settings, ["1", "2", "3"], crops, 2000, 2, progress, "x")
+    assert [top[0][1] for top in every] == ["1-a", "2-a", "3-a"]
+    some = pile._search_sets(settings, ["1", "2", "3"], crops, 2000, 2, progress, "x", [["2"], ["2", "3"], []])
+    assert some[1] == every[1]  # o set dele estava na lista: a mesma carta, com os mesmos pontos
+    assert all(hit[1] != "1-a" for hit in some[0]) and some[2] == []  # o set certo fora da lista: não acha (e sem lista, nada)
+    assert pile._search_sets(settings, ["1", "2", "3"], crops, 2000, 2, progress, "x", [[], [], []]) == [[], [], []]

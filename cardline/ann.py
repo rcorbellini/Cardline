@@ -18,7 +18,7 @@ import numpy as np
 
 from .config import Settings
 from .index import RefIndex, all_art_groups, index_path, indexed_sets, load_index
-from .matcher import Matcher
+from .matcher import RATIO, Matcher
 
 M = 32  # vizinhos por nó do grafo
 TRAIN_SAMPLE = 300_000  # descritores para treinar o quantizador de 8 bits
@@ -141,6 +141,29 @@ def open_engine(settings: Settings, game: str, codes: list[str]) -> Engine | Non
     to_batch = {code: b for b, batch in enumerate(light_batches(settings, codes)) for code in batch}
     _CACHE[key] = Engine(index, ref, np.array([to_batch[c] for c in ref.card_sets], np.int32))
     return _CACHE[key]
+
+
+def votes(engine: Engine, desc: np.ndarray, k: int = 16) -> tuple[dict[str, int], dict[str, int]]:
+    """Os votos de um recorte em todos os sets do jogo: cada ponto vota no set e na carta do vizinho mais próximo, se passa no
+    teste de razão contra o melhor vizinho de outra arte (o do `Matcher`). `desc`: os descritores do recorte, já em RootSIFT.
+    Devolve os votos por set e por carta. Medido nas cartas de outros sets (6 pilhas): das 19 cartas que só aquela etapa achou,
+    17 tinham o set delas (ou um set com a mesma arte) entre os 3 mais votados, com 5 votos ou mais."""
+    dist, ids = engine.index.search(np.ascontiguousarray(desc, dtype=np.float32), k)
+    dist = np.sqrt(np.maximum(dist, 0))
+    owner = engine.ref.owner[np.maximum(ids, 0)]
+    art = np.asarray(engine.ref.groups)[owner]
+    other = (art != art[:, :1]) & (ids >= 0)
+    other[:, 0] = False
+    first = np.argmax(other, axis=1)  # o melhor vizinho de outra arte (sem nenhum entre os k, o ponto vota)
+    beaten = other.any(axis=1) & (dist[:, 0] >= RATIO * dist[np.arange(len(ids)), first])
+    by_set: dict[str, int] = {}
+    by_card: dict[str, int] = {}
+    entries, counts = np.unique(owner[(ids[:, 0] >= 0) & ~beaten, 0], return_counts=True)
+    for e, n in zip(entries.tolist(), counts.tolist()):
+        code, cid = engine.ref.card_sets[e], engine.ref.card_ids[e]
+        by_set[code] = by_set.get(code, 0) + n
+        by_card[cid] = by_card.get(cid, 0) + n
+    return by_set, by_card
 
 
 class _Match:  # o que o Matcher lê de um DMatch do OpenCV

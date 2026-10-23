@@ -410,9 +410,9 @@ def mem_available() -> int:
     return 8 << 30
 
 
-def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int):
-    """No processo de trabalho: cada recorte contra o índice COMPLETO de cada set de `codes`, um set por vez. Devolve, por
-    recorte, as melhores cartas [(pontos, card_id, idioma)]."""
+def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int, wanted: dict[str, list[int]] | None = None):
+    """No processo de trabalho: cada recorte contra o índice COMPLETO de cada set de `codes`, um set por vez (com `wanted`, só os
+    recortes que pediram aquele set). Devolve, por recorte, as melhores cartas [(pontos, card_id, idioma)]."""
     from pathlib import Path
 
     from .config import load_settings
@@ -424,7 +424,8 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
     best: list[list[tuple[int, str, str]]] = [[] for _ in crops]
     # os pontos de cada recorte uma vez só (o SIFT dá sempre os mesmos): eram refeitos a cada set, 33 vezes por recorte na #88
     sift = cv2.SIFT_create(nfeatures=features)
-    feats = [detect(sift, gray) for gray in crops]
+    todo = {code: wanted[code] if wanted is not None else range(len(crops)) for code in codes}
+    feats = {k: detect(sift, crops[k]) for k in sorted({k for ks in todo.values() for k in ks})}
     for code in codes:
         try:
             with np.load(index_path(settings, code)) as z:
@@ -437,8 +438,8 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int)
             matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
         except (SystemExit, OSError):  # set sem índice
             continue
-        for k, f in enumerate(feats):
-            best[k] += [(m.inliers, matcher.ref.card_ids[m.card], matcher.ref.lang(m.card)) for m in matcher.match(f, candidates=2)]
+        for k in todo[code]:
+            best[k] += [(m.inliers, matcher.ref.card_ids[m.card], matcher.ref.lang(m.card)) for m in matcher.match(feats[k], candidates=2)]
         del matcher
     return [sorted(b, reverse=True)[:3] for b in best]
 
@@ -464,9 +465,10 @@ def _crops(settings, info, quad, wanted: set[int], fps: float, short_side: int, 
     return ids, [crops[i] for i in ids], color
 
 
-def _search_sets(settings, codes: list[str], gray: list[np.ndarray], features: int, workers: int, progress, message: str
-                 ) -> list[list[tuple[int, str, str]]]:
-    """Cada recorte contra o índice completo de `codes`, em vários processos: as melhores cartas por recorte."""
+def _search_sets(settings, codes: list[str], gray: list[np.ndarray], features: int, workers: int, progress, message: str,
+                 lists: list[list[str]] | None = None) -> list[list[tuple[int, str, str]]]:
+    """Cada recorte contra o índice completo de `codes`, em vários processos: as melhores cartas por recorte. Com `lists` (os sets
+    de cada recorte), cada recorte só nos sets da lista dele: a conta de cada par recorte × set é a mesma da busca em todos."""
     import multiprocessing
     from concurrent.futures import ProcessPoolExecutor
 
@@ -478,12 +480,23 @@ def _search_sets(settings, codes: list[str], gray: list[np.ndarray], features: i
         except OSError:
             return 0
 
+    wanted: dict[str, list[int]] | None = None
+    if lists is not None:
+        wanted = {}
+        for k, chosen in enumerate(lists):
+            for code in chosen:
+                wanted.setdefault(code, []).append(k)
+        codes = [c for c in codes if c in wanted]
+        if not codes:
+            return [[] for _ in gray]
     workers = max(1, min(workers, int(mem_available() // WORKER_BYTES)))  # cada processo carrega o índice de um set: ~3 GB
     ordered = sorted(codes, key=size, reverse=True)  # os grandes em processos diferentes
     parts = [ordered[k::workers] for k in range(workers) if ordered[k::workers]]
+    each = [None if wanted is None else {c: wanted[c] for c in part} for part in parts]
     results: list[list[list[tuple[int, str, str]]]] = []
     with ProcessPoolExecutor(len(parts), multiprocessing.get_context("spawn")) as ex:
-        for n, part in enumerate(ex.map(_search, [str(settings.root)] * len(parts), parts, [gray] * len(parts), [features] * len(parts))):
+        for n, part in enumerate(ex.map(_search, [str(settings.root)] * len(parts), parts, [gray] * len(parts), [features] * len(parts),
+                                        each)):
             results.append(part)
             progress(0.05 + 0.9 * (n + 1) / len(parts), message)
     return [sorted((hit for part in results for hit in part[k]), reverse=True)[:3] for k in range(len(gray))]
@@ -522,16 +535,18 @@ def recover(settings, info, records: list[dict], quad, labelled: set[int], set_c
 
 
 def discover_sets(settings, info, records: list[dict], quad, labelled: set[int], other_sets: list[str], card_set: Callable[[str], str | None],
-                  fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None], workers: int = 4
-                  ) -> tuple[list[str], tuple]:
+                  fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None], workers: int = 4,
+                  choose: Callable[[list[np.ndarray]], list[list[str]] | None] | None = None) -> tuple[list[str], tuple]:
     """Para os quadros que continuam sem carta, procura nos sets que o scan NÃO estava olhando (a carta de um set que o
     reconhecimento dos sets não achou). Só vale o que casa com folga (`MORE_MIN` pontos). Devolve os sets onde algo foi achado
-    e o que é preciso para guardar as cartas depois que o scan os incluir (`attach_found`)."""
+    e o que é preciso para guardar as cartas depois que o scan os incluir (`attach_found`). `choose` dá os sets de cada recorte
+    (o índice HNSW de todos os sets, `scan._hnsw_lists`); sem ele, ou quando ele devolve None, cada recorte em todos."""
     todo = {rec["i"] for rec in records if rec["i"] not in labelled and rec["i"] % RECOVER_EVERY == 0}
     if not todo or not other_sets:
         return [], ()
     ids, gray, color = _crops(settings, info, quad, todo, fps, short_side, progress)
-    tops = _search_sets(settings, other_sets, gray, features, workers, progress, "Procurando em outros sets")
+    lists = choose(gray) if choose is not None else None
+    tops = _search_sets(settings, other_sets, gray, features, workers, progress, "Procurando em outros sets", lists)
     tops = [[hit for hit in top if hit[0] >= MORE_MIN][:1] for top in tops]
     sets = sorted({card_set(hit[1]) for top in tops for hit in top if card_set(hit[1])})
     return sets, (ids, gray, color, tops, quad)

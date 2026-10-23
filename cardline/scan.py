@@ -27,7 +27,7 @@ import numpy as np
 from . import album, ann, db, footer, games, photo as photos, pile, resume as resume_mod, titlelang, titlename, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
-from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb
+from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb, root_sift
 from .matcher import FRAME_FEATURES, Matcher, detect
 from .video import VideoInfo, probe, read_frame_at, read_frames, read_keyframes
 
@@ -1164,14 +1164,79 @@ def _pile_recover(s: Scan) -> None:
                  s.progress, workers=min(RECOVER_WORKERS, s.settings.workers))
 
 
+HNSW_SETS = 3  # as cartas de outros sets, com o índice HNSW: cada quadro procurado nos sets que mais votaram nele...
+HNSW_VOTES = 5  # ...com pelo menos tantos votos (pontos do recorte que casam com a arte de uma carta do set; `ann.votes`)...
+HNSW_NAMES = 2  # ...e nos sets com impressões dos nomes mais votados, contando todos os sets (a etapa acha a carta em outro set
+HNSW_NAME_VOTES = 3  # pelo texto e pela moldura: o Command Tower da #112 pelo 1º nome; o Sol Ring da #106, coberto, só pelo 2º)
+
+
+def _hnsw_lists(s: Scan, others: list[str]) -> Callable[[list[np.ndarray]], list[list[str]] | None]:
+    """Os sets de cada recorte para as cartas de outros sets (`pile.discover_sets`): os mais votados no índice HNSW de todos os
+    sets e os das impressões do nome mais votado. Sem o índice HNSW em dia, None: cada recorte em todos os sets, como sempre.
+    Medido em 6 pilhas (23/10), nas 19 cartas da lista que só aquela etapa achou: com os 3 sets mais votados, 17 (1 a 21 sets por
+    pipeline); com o nome mais votado, 18 (39 a 129 sets); com os 2 nomes mais votados, as 19 (83 a 159 sets, em vez de ~300). O
+    Sol Ring da #106, com outra carta por cima, só entra pelo 2º nome."""
+
+    def choose(gray: list[np.ndarray]) -> list[list[str]] | None:
+        import threading
+
+        engine = ann.open_engine(s.settings, s.game, indexed_sets(s.settings, s.game))
+        if engine is None:
+            return None
+        local = threading.local()
+
+        def one(crop: np.ndarray) -> tuple[dict[str, int], dict[str, int]]:
+            if getattr(local, "sift", None) is None:
+                local.sift = cv2.SIFT_create(nfeatures=GRID_FEATURES)
+            feats = detect(local.sift, crop)
+            return ann.votes(engine, root_sift(feats.desc)) if feats is not None else ({}, {})
+
+        try:
+            with ThreadPoolExecutor(s.settings.workers) as ex:
+                votes = list(ex.map(one, gray))
+        finally:
+            ann.release()  # a busca nos sets carrega o índice completo de cada um: sem o HNSW junto
+        allowed = set(others)
+        names: dict[str, str] = {}
+        printings: dict[str, list[str]] = {}
+
+        def name_of(cid: str) -> str:
+            if cid not in names:
+                row = db.card(s.con, cid)
+                names[cid] = row["name"] if row else cid
+            return names[cid]
+
+        def sets_of(name: str) -> list[str]:
+            if name not in printings:
+                printings[name] = [r[0] for r in s.con.execute(
+                    "SELECT DISTINCT set_code FROM cards WHERE game = ? AND name = ? ORDER BY set_code", (s.game, name))]
+            return printings[name]
+
+        lists = []
+        for by_set, by_card in votes:
+            chosen = [c for c, n in sorted(by_set.items(), key=lambda cn: (-cn[1], cn[0])) if c in allowed and n >= HNSW_VOTES][:HNSW_SETS]
+            by_name: dict[str, int] = {}
+            for cid, n in by_card.items():
+                by_name[name_of(cid)] = by_name.get(name_of(cid), 0) + n
+            for name, n in sorted(by_name.items(), key=lambda nn: (-nn[1], nn[0]))[:HNSW_NAMES]:
+                if n >= HNSW_NAME_VOTES:
+                    chosen += [c for c in sets_of(name) if c in allowed and c not in chosen]
+            lists.append(chosen)
+        return lists
+
+    return choose
+
+
 def _pile_discover(s: Scan) -> None:
     """Os quadros que continuam sem carta, procurados nos sets que o scan não estava olhando (`pile.discover_sets`): os sets em que
-    algo casa com folga entram no scan, no fim (as entradas que os quadros já guardam continuam valendo)."""
+    algo casa com folga entram no scan, no fim (as entradas que os quadros já guardam continuam valendo). Com `pile_more_sets_hnsw`,
+    cada quadro só nos sets que o índice HNSW aponta para ele (`_hnsw_lists`)."""
     labelled = set(pile.labels(s.records, s.pile_quad, _art(s), MIN_INLIERS))
     others = [c for c in indexed_sets(s.settings, s.game) if c not in s.set_codes]
     card_set = lambda cid: (db.card(s.con, cid) or {"set_code": None})["set_code"]  # noqa: E731
+    choose = _hnsw_lists(s, others) if s.settings.pile_more_sets_hnsw else None
     extra, found = pile.discover_sets(s.settings, s.info, s.records, s.pile_quad, labelled, others, card_set, s.fps, GRID_SHORT_SIDE,
-                                      GRID_FEATURES, s.progress, workers=min(6, s.settings.workers))
+                                      GRID_FEATURES, s.progress, workers=min(6, s.settings.workers), choose=choose)
     if extra:
         s.set_codes = [*s.set_codes, *extra]
         s.ref = load_index(s.settings, s.set_codes, per_card=1)

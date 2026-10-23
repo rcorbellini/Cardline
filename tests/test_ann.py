@@ -132,3 +132,15 @@ def test_the_set_check_runs_without_the_hnsw_index_open(world, monkeypatch):
     info = VideoInfo(settings.root / "v.mp4", 500, 700, 3.0, 2.0, None, None, False)
     assert scan.detect_sets(settings, info, lambda frac, msg: None, game="lorcana", every=True) == ["2"]
     assert open_during_check == [False]
+
+
+def test_the_points_of_a_crop_vote_for_the_set_and_the_card_of_its_art(world):
+    """`ann.votes`: o voto de cada ponto vai para o set e a carta do vizinho mais próximo (o que as cartas de outros sets usam para
+    escolher onde procurar cada quadro)."""
+    settings, arts = world
+    ann.build(settings, "lorcana", log=lambda *_: None)
+    engine = ann.open_engine(settings, "lorcana", ["1", "2", "3"])
+    feats = scan.detect(cv2.SIFT_create(nfeatures=2000), cv2.cvtColor(arts["2"], cv2.COLOR_RGB2GRAY))
+    by_set, by_card = ann.votes(engine, scan.root_sift(feats.desc))
+    assert set(by_set) == {"2"} and by_set["2"] >= scan.HNSW_VOTES  # os outros sets, de outra arte, não levam voto
+    assert by_card == {"2-a": by_set["2"]}
