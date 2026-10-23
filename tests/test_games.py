@@ -77,12 +77,27 @@ def test_pokemon_cards_without_an_image_get_the_one_from_the_backup_source(monke
     seven, trainer_gallery, eight, nine = tcgdex.fetch_set_cards("xyz")
     assert asked == ["https://limitlesstcg.com/cards/XYZ?display=list"]
     assert nine["image_normal"] is None  # lá, o número 9 é outra carta (a sigla de outro set): a imagem de lá não serve
-    assert tcgdex.backup_names("XYZ") == {7: "Card 007", 9: "Another 'Card"}
+    assert tcgdex.backup_names("XYZ") == {("", 7): ("Card 007", "7"), ("", 9): ("Another 'Card", "9")}
     assert seven["image_normal"] == seven["image_large"] == f"{tcgdex.BACKUP}/XYZ/XYZ_007_R_EN_LG.png"
     assert seven["image_small"].endswith("/XYZ_007_R_EN_SM.png") and seven["image_pt"].endswith("/XYZ_007_R_PT_LG.png")
-    assert trainer_gallery["image_normal"] is None  # o número que não é só dígitos não tem na fonte reserva
+    assert trainer_gallery["image_normal"] is None  # o TG01 não está na lista de lá
     assert eight["image_normal"] == "https://assets.tcgdex.net/en/x/xyz/008/high.webp"  # a do TCGdex fica
     assert eight["image_pt"] is None  # o TCGdex não conhece a carta em português: a reserva em português nem é tentada
+
+
+def test_the_backup_source_finds_the_subset_and_the_promo_numbers_of_its_list(monkeypatch):
+    """A subcoleção ("BRS:TG", a Trainer Gallery) está na lista do set dela com o prefixo e sem os zeros ("TG1"); as promos do
+    Sun & Moon são "SM01" aqui e "1" lá. O nome continua tendo de bater."""
+    lists = {"BRS": '<a href="/cards/BRS/1">1</a><a href="/cards/BRS/1">Exeggcute</a>'
+                    '<a href="/cards/BRS/TG1">TG1</a><a href="/cards/BRS/TG1">Flareon</a>',
+             "SMP": '<a href="/cards/SMP/1">1</a><a href="/cards/SMP/1">Rowlet</a>'}
+    monkeypatch.setattr(tcgdex.lorcast, "fetch", lambda url, timeout=60: lists[url.split("/cards/")[1].split("?")[0]].encode())
+    trainer = tcgdex.backup_names("BRS:TG")
+    assert tcgdex._backup_entry(trainer, "TG01") == ("Flareon", "TG1")
+    assert tcgdex._backup_entry(trainer, "TG02") is None  # o 2 do set principal não serve: lá o prefixo existe
+    assert tcgdex.backup_image("BRS:TG", "TG1", "pt").endswith("/BRS/BRS_TG1_R_PT_LG.png")
+    assert tcgdex._backup_entry(tcgdex.backup_names("SMP"), "SM01") == ("Rowlet", "1")
+    assert tcgdex.backup_image("SMP", "1").endswith("/SMP/SMP_001_R_EN_LG.png")
 
 
 def test_the_image_from_the_backup_source_is_saved_in_the_format_of_the_cache(tmp_path, monkeypatch):

@@ -105,12 +105,22 @@ def to_row(card: dict, pt: dict | None = None) -> dict:
     }
 
 
+def _backup_key(number: str) -> tuple[str, int] | None:
+    """O número da carta como chave na fonte reserva: o prefixo e o número sem os zeros ("046" → ("", 46), "TG01" → ("TG", 1)).
+    Número com outra forma (com letra no fim), None."""
+    m = re.fullmatch(r"([A-Za-z]*)0*(\d+)", number)
+    return (m.group(1).upper(), int(m.group(2))) if m else None
+
+
 def backup_image(abbr: str | None, number: str, lang: str = "en", size: str = "LG") -> str | None:
-    """A imagem da carta na fonte reserva, para a carta que o TCGdex tem sem imagem (as promos MEP, a 30th Classic Collection):
-    a sigla oficial do set e o número com três dígitos ("MEP/MEP_046_R_PT_LG.png"). Só número puro, e com a sigla."""
-    if not abbr or not number.isdigit():
+    """A imagem da carta na fonte reserva, pela sigla do set (a da subcoleção, "BRS:TG", está no set dela, "BRS") e o número como
+    está lá: só dígitos com três ("MEP/MEP_046_R_PT_LG.png"); com prefixo, sem os zeros ("BRS/BRS_TG1_R_EN_LG.png")."""
+    key = _backup_key(number)
+    if not abbr or key is None:
         return None
-    return f"{BACKUP}/{abbr}/{abbr}_{int(number):03d}_R_{lang.upper()}_{size}.png"
+    code = abbr.split(":", 1)[0]
+    shown = f"{key[0]}{key[1]}" if key[0] else f"{key[1]:03d}"
+    return f"{BACKUP}/{code}/{code}_{shown}_R_{lang.upper()}_{size}.png"
 
 
 def is_backup(url: str | None) -> bool:
@@ -121,20 +131,32 @@ def _plain(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower())
 
 
-def backup_names(abbr: str) -> dict[int, str]:
-    """Número → nome das cartas do set na lista da fonte reserva. A sigla pode ser a de outro set lá (a 30th Classic Collection
-    tem "30C", e o "30C" do Limitless é a 30th Celebration: a 001 dela é a Exeggcute, não o Charizard), então a imagem de lá só
-    vale para a carta com o mesmo nome no mesmo número. Sem a lista (fora do ar), nada."""
+def backup_names(abbr: str) -> dict[tuple[str, int], tuple[str, str]]:
+    """As cartas do set na lista da fonte reserva: (prefixo, número) → (nome, o número como está lá). A sigla pode ser a de
+    outro set lá (a 30th Classic Collection tem "30C", e o "30C" do Limitless é a 30th Celebration: a 001 dela é a Exeggcute,
+    não o Charizard), então a imagem de lá só vale para a carta com o mesmo nome no mesmo número. A subcoleção ("BRS:TG", a
+    Trainer Gallery) está na lista do set dela, com o prefixo ("TG1"). Sem a lista (fora do ar), nada."""
+    code = abbr.split(":", 1)[0]
     try:
-        page = lorcast.fetch(BACKUP_LIST.format(abbr=urllib.parse.quote(abbr)), timeout=60)
+        page = lorcast.fetch(BACKUP_LIST.format(abbr=urllib.parse.quote(code)), timeout=60)
     except OSError:
         return {}
     page = page.decode("utf-8", "replace") if isinstance(page, bytes) else page
-    out: dict[int, str] = {}
-    for number, text in re.findall(rf'<a href="/cards/{re.escape(abbr)}/(\d+)">([^<]+)</a>', page):
-        if text.strip() != number:  # a 1ª coluna é o número, a 2ª, o nome
-            out.setdefault(int(number), html.unescape(text.strip()))
+    out: dict[tuple[str, int], tuple[str, str]] = {}
+    for number, text in re.findall(rf'<a href="/cards/{re.escape(code)}/([A-Za-z]*\d+)">([^<]+)</a>', page):
+        key = _backup_key(number)
+        if key is not None and text.strip() != number:  # a 1ª coluna é o número, a 2ª, o nome
+            out.setdefault(key, (html.unescape(text.strip()), number))
     return out
+
+
+def _backup_entry(names: dict[tuple[str, int], tuple[str, str]], number: str) -> tuple[str, str] | None:
+    """A carta da lista da fonte reserva no número da nossa: com o mesmo prefixo ou, se lá o set não tem esse prefixo, só pelo
+    número (as promos do Sun & Moon são "SM01" aqui e "1" lá)."""
+    key = _backup_key(number)
+    if key is None:
+        return None
+    return names.get(key) or (names.get(("", key[1])) if key[0] and not any(k[0] == key[0] for k in names) else None)
 
 
 def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[dict]:
@@ -152,10 +174,11 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[
     lacking = any(not r["image_normal"] or (r["name_pt"] and not r["image_pt"]) for r in rows)
     names = backup_names(abbr) if abbr and lacking else {}
     for r in rows:
-        if not r["number"].isdigit() or _plain(names.get(int(r["number"]), "")) != _plain(r["name"]):
+        there = _backup_entry(names, r["number"])
+        if there is None or _plain(there[0]) != _plain(r["name"]):
             continue  # lá, o número é de outra carta (ou o set não está na lista): sem a reserva
-        if not r["image_normal"] and (url := backup_image(abbr, r["number"])):
-            r["image_small"], r["image_normal"], r["image_large"] = backup_image(abbr, r["number"], size="SM"), url, url
-        if not r["image_pt"] and r["name_pt"] and (url := backup_image(abbr, r["number"], "pt")):
+        if not r["image_normal"] and (url := backup_image(abbr, there[1])):
+            r["image_small"], r["image_normal"], r["image_large"] = backup_image(abbr, there[1], size="SM"), url, url
+        if not r["image_pt"] and r["name_pt"] and (url := backup_image(abbr, there[1], "pt")):
             r["image_pt"] = url
     return rows
