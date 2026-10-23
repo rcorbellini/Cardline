@@ -629,9 +629,6 @@ dialog.dlg.checkdlg { width: min(1100px, calc(100vw - 32px)); }
 .runsteps { margin: 0 0 16px; }
 .runsteps > .blockhead { margin: 0; padding: 14px 16px 0; }
 .runsteps .runwhen { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; }
-.runsteps > .blockhead .btn { margin-left: 4px; }  /* o Excluir, logo depois da data */
-.rundel { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 420px) { .rundel { width: 30px; padding: 0; justify-content: center; } .rundel span { display: none; } }  /* no celular estreito, só a lixeira, na linha da data */
 .runmain { min-width: 0; }  /* no celular a coluna é 1fr: sem isto, o select dos sets (nomes longos) alarga a página */
 .runmain > div > .panel, .runmain > .listgroup { margin: 0 0 14px; }
 .runsets { padding: 14px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -658,9 +655,9 @@ details.panel.log { padding: 12px 16px; }
 details.panel.log pre { margin: 10px 0 0; }
 #r-cardsfoot .packadd { margin: 12px 0 0; }
 /* o seletor em menu: o botão do "+ Adicionar" com o escolhido; no menu, a escolhida tem o ✓ (sem cor, como a opção marcada) */
-.btn.menusel { justify-content: space-between; gap: 8px; max-width: 100%; min-width: 0; }
-.btn.menusel > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.btn.menusel.grow, .rerunpick .btn.menusel { flex: 1; }
+.fieldbtn.menusel { max-width: 100%; }  /* o seletor em menu tem a cara do campo dos sets e das listas (.fieldbtn), com o chevron para baixo */
+.fieldbtn.menusel:disabled { opacity: .5; cursor: default; }
+.fieldbtn.menusel.grow, .rerunpick .fieldbtn.menusel { flex: 1; }
 .menupop.long { max-height: min(50vh, 440px); overflow-y: auto; overscroll-behavior: contain; }
 .menuitem.on { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .menuitem.on b::after { content: " ✓"; }

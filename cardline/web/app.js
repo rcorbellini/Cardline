@@ -370,7 +370,7 @@ function menuSelect(sel) {
   if (sel._menuBtn || sel.multiple) return;
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `btn ghost menusel${sel.classList.contains('grow') ? ' grow' : ''}`;
+  btn.className = `fieldbtn menusel${sel.classList.contains('grow') ? ' grow' : ''}`;
   btn.id = sel.id ? `${sel.id}-menu` : `menusel-${++menuSelectN}`;
   btn.dataset.menu = 'select';
   btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
@@ -1675,14 +1675,15 @@ function renderRun() {
   // rodar de novo fica com os passos: o principal (continuar ou reprocessar) e "a partir de" um passo ou etapa guardada
   const resume = canRun && r.resume_from && r.status !== 'done'
     ? `<button class="btn" data-action="resume">${r.status === 'stale' ? 'Reprocessar com as edições' : `Continuar de “${esc(resumeLabel)}”`}</button>` : '';
-  // as ações da execução ficam no bloco dos passos: o Excluir no cabeçalho, ao lado da data, e o "Rodar agora" (passou do limite do dia) no rodapé
-  const canDelete = canRun || (held && !RORUN());
+  // as ações da execução ficam no rodapé dos passos: rodar (continuar, reprocessar, a partir de um passo, ou o "Rodar agora" de
+  // quem passou do limite do dia) e o Excluir, junto do botão principal
+  const del = '<button class="btn danger" data-action="delete">Excluir</button>';
   $('#r-rerun').hidden = !canRun && !(held && !RORUN());
-  patch($('#r-rerun'), held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>` : canRun ? `${resume}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
+  patch($('#r-rerun'), held && !RORUN() ? `<button class="btn" data-action="release" ${quotaLeft(r.kind) ? '' : 'disabled'}>Rodar agora</button>${del}` : canRun ? `${resume}${del}<div class="rerun"><label for="r-from">Rodar de novo a partir de</label>
     <span class="rerunpick"><select id="r-from">${fromOptions(r)}</select><button class="btn ghost" data-action="rerun">Rodar</button></span></div>` : '');
   // a data da última execução (a de quando foi gravado saiu do topo). Sem a duração: depois de um "rodar a partir de", ela é só do trecho
   patch($('#r-stepshead'), `<h3>Execução</h3>${r.started_at ? `<span class="muted runwhen">${active(r) ? 'desde ' : ''}<time datetime="${esc(r.started_at)}" title="${active(r) ? 'Começou' : 'Executada'} em ${dt(r.started_at)}">${dt(r.started_at)}</time></span>`
-    : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}${canDelete ? `<button class="btn danger small rundel" data-action="delete" aria-label="Excluir a pipeline">${TRASH}<span>Excluir</span></button>` : ''}`);
+    : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}`);
   patch($('#r-steps'), r.steps.map(s => {
     const running = s.status === 'running';
     const p = running ? Math.round((r.progress ?? 0) * 100) : 0;

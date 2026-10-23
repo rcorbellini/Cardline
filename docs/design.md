@@ -748,7 +748,9 @@ mesmo em todos os gráficos:
 - **Ordem:** o título (a trilha e os chips, sem ação nenhuma), o subtítulo (só o que não está em outro lugar: os sets no registro de
   selados, o booster dos selados, os parceiros e as notas do administrador; sem nada disso, ele some), as estatísticas e,
   **logo abaixo delas, os passos** (`.panel.runsteps`, de largura inteira; no computador, em três colunas, para não empurrar
-  as cartas).
+  as cartas). Embaixo, a coluna principal: **os ajustes num card só**, **o original** e as listas (Para conferir,
+  Cartas...). A coluna do lado (o vídeo com overlay, a narração e as redes) só existe na abertura; sem ela
+  (`.cols.single`), a principal ocupa a largura toda.
 - **A trilha do topo (23/10/2026):** no lugar do "← Pipelines" e do "Pipeline #112", o título é uma trilha:
   **Pipelines › Coleção › #112** (`nav.crumbs`, uma `ol`). "Pipelines" leva à lista, o tipo (Abertura, Coleção ou Selados,
   `KIND_CRUMB`) leva à lista já filtrada nele (`?tipo=`), e o número é o `h2` (`aria-current="page"`). Os links são
@@ -757,13 +759,10 @@ mesmo em todos os gráficos:
 - **A data fica nos passos (23/10/2026):** "Gravado em… · 92 cartas" saiu do topo. O bloco dos passos ganhou o
   cabeçalho **Execução**, com a data e a hora da última execução à direita (`started_at` da pipeline; "desde" enquanto
   roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho.
-- **As ações da execução ficam no bloco dos passos (23/10/2026):** o **Excluir** (`.rundel`, perigo, pequeno, com a
-  lixeira) vai no cabeçalho Execução, logo depois da data; até 420 px fica só a lixeira (com `aria-label`), para caber na
-  linha da data. O **Rodar agora** (passou do limite do dia) vai no rodapé, no lugar do "Rodar de novo a partir de". Embaixo, a
-  coluna principal: **os ajustes num card só**, **o original** e as listas (Para conferir, Cartas...). A coluna do lado (o vídeo
-  com overlay, a narração e as redes) só existe na abertura; sem ela (`.cols.single`), a principal ocupa a largura toda.
-- **Rodar de novo fica com os passos** (`.stepsfoot`, o rodapé do card dos passos, 22/10/2026): o principal "Continuar de…" ou
-  "Reprocessar com as edições" e "Rodar de novo a partir de" [passo ou etapa guardada] + "Rodar". Saiu do título.
+- **As ações da execução ficam no rodapé dos passos** (`.stepsfoot`, 22/10 e 23/10/2026): o principal "Continuar de…" ou
+  "Reprocessar com as edições", **o Excluir logo ao lado dele**, e "Rodar de novo a partir de" [passo ou etapa guardada] +
+  "Rodar". Com a pipeline esperando o limite do dia, o rodapé tem o "Rodar agora" e o Excluir. Nada disso fica no título.
+  Em 23/10 o Excluir foi para o cabeçalho Execução, ao lado da data, e o dono reprovou: o lugar dele é junto do Reprocessar.
 - **Os ajustes da identificação num card só** (`#r-opts`, 22/10/2026): Como foi gravado, Sets, Coleção e listas e Foil são
   seções do mesmo `.panel`, separadas por uma linha, em vez de um card cada.
 - **O original num card só** (`.panel.origbox`): o vídeo com os contornos e, ao lado (embaixo, quando não cabe), a barra das
@@ -807,8 +806,9 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 "reduzir movimento", a linha fica parada no meio, com os dois botões à mostra.
 
 ### Seletor em menu (22/10/2026, pedido do dono)
-- **Nenhum `<select>` nativo na página da pipeline e nos diálogos dela:** cada um vira um botão no estilo do "+ Adicionar"
-  (`.btn.ghost.menusel`, o escolhido e o chevron) que abre as opções no mesmo menu do botão (`.menupop`), com a escolhida
+- **Nenhum `<select>` nativo na página da pipeline e nos diálogos dela:** cada um vira um botão
+  com a cara do campo dos sets e das listas (`.fieldbtn.menusel`: o poço raso, o escolhido em texto normal e o chevron
+  para baixo; até 23/10/2026 era `.btn.ghost`, e o dono reprovou por destoar do campo dos sets) que abre as opções no menu do "+ Adicionar" (`.menupop`), com a escolhida
   marcada (✓, fundo raso, sem cor). Lista longa (os sets) rola por dentro (`.menupop.long`); dentro de um diálogo o menu ganha
   fundo mais cheio, senão o texto de trás atravessa o vidro.
 - **Como foi feito:** `menuSelect(sel)` põe o botão ao lado do select e o esconde; o select continua dono do valor (ler e
