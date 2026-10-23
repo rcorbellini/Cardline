@@ -130,6 +130,18 @@ def _sync_other(settings: Settings, con, game: str, set_codes: list[str] | None,
             prepare_set(settings, con, code)
 
 
+FORMATS = {".webp": "WEBP", ".jpg": "JPEG", ".png": "PNG", ".avif": "AVIF"}
+
+
+def download_converted(url: str, dest: Path) -> None:
+    """Baixa a imagem e grava no formato do cache do jogo (a fonte reserva de Pokémon manda PNG; o cache é WebP)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    with Image.open(io.BytesIO(lorcast._fetch(url, timeout=60))) as im:
+        (im.convert("RGBA") if im.mode in ("P", "LA") else im).save(tmp, format=FORMATS[dest.suffix], quality=90)
+    tmp.replace(dest)
+
+
 def prepare_set(settings: Settings, con, code: str) -> None:
     """Baixa as imagens do set (as duas línguas, quando há) e monta o índice de reconhecimento."""
     entries = []
@@ -144,7 +156,10 @@ def prepare_set(settings: Settings, con, code: str) -> None:
 
         def get(e):
             try:
-                lorcast.download(e[2], image_path(settings, code, e[0], e[1]))
+                if tcgdex.is_backup(e[2]):
+                    download_converted(e[2], image_path(settings, code, e[0], e[1]))
+                else:
+                    lorcast.download(e[2], image_path(settings, code, e[0], e[1]))
             except OSError as err:  # uma imagem que falha não derruba o set (ela fica de fora do índice)
                 print(f"  imagem de {e[0]} ({e[1]}): {err}", flush=True)
 

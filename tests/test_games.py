@@ -1,10 +1,12 @@
+import io
 import json
 import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
-from cardline import catalog, db, games, scryfall, sealed, tcgdex
+from cardline import catalog, db, games, lorcast, scryfall, sealed, tcgdex
 from cardline.config import Settings
 from cardline.index import image_path
 from cardline.scan import _segment
@@ -52,6 +54,38 @@ def test_pokemon_prices_holo_and_reverse():
     assert row["tcgplayer_url"] == "https://www.tcgplayer.com/product/7" and row["type"] == "Pokemon · Basic"
     common = tcgdex.to_row({**card, "pricing": {"tcgplayer": {"normal": {"marketPrice": 0.1}, "holofoil": {"marketPrice": 2}}}})
     assert common["usd"] == 0.1 and common["usd_foil"] == 2 and common["name_pt"] is None
+
+
+def test_pokemon_cards_without_an_image_get_the_one_from_the_backup_source(monkeypatch):
+    def api(path):
+        assert path == "/en/sets/xyz"
+        return {"abbreviation": {"official": "XYZ"}, "cards": [{"id": "xyz-007"}, {"id": "xyz-TG01"}, {"id": "xyz-008"}]}
+
+    def maybe(path):
+        if path == "/pt/sets/xyz":
+            return {"cards": [{"id": "xyz-007", "name": "Carta Sete"}]}
+        local = path.rsplit("-", 1)[-1]
+        return {"id": path.rsplit("/", 1)[-1], "localId": local, "name": f"Card {local}", "set": {"id": "xyz"},
+                **({"image": "https://assets.tcgdex.net/en/x/xyz/008"} if local == "008" else {})}
+
+    monkeypatch.setattr(tcgdex, "_api", api)
+    monkeypatch.setattr(tcgdex, "_maybe", maybe)
+    seven, trainer_gallery, eight = tcgdex.fetch_set_cards("xyz")
+    assert seven["image_normal"] == seven["image_large"] == f"{tcgdex.BACKUP}/XYZ/XYZ_007_R_EN_LG.png"
+    assert seven["image_small"].endswith("/XYZ_007_R_EN_SM.png") and seven["image_pt"].endswith("/XYZ_007_R_PT_LG.png")
+    assert trainer_gallery["image_normal"] is None  # o número que não é só dígitos não tem na fonte reserva
+    assert eight["image_normal"] == "https://assets.tcgdex.net/en/x/xyz/008/high.webp"  # a do TCGdex fica
+    assert eight["image_pt"] is None  # o TCGdex não conhece a carta em português: a reserva em português nem é tentada
+
+
+def test_the_image_from_the_backup_source_is_saved_in_the_format_of_the_cache(tmp_path, monkeypatch):
+    png = io.BytesIO()
+    Image.new("RGBA", (40, 56), (200, 30, 30, 255)).save(png, "PNG")
+    monkeypatch.setattr(lorcast, "_fetch", lambda url, timeout=30: png.getvalue())
+    dest = tmp_path / "pkm-xyz" / "pkm-xyz-007.webp"
+    catalog.download_converted(f"{tcgdex.BACKUP}/XYZ/XYZ_007_R_EN_LG.png", dest)
+    with Image.open(dest) as im:
+        assert im.format == "WEBP" and im.size == (40, 56)
 
 
 def test_codes_and_images_by_game(settings):

@@ -107,6 +107,27 @@ def test_edits_respect_the_rules_of_the_game(settings, run):
         assert swapped["card"] == "crd_2"
 
 
+def test_the_card_from_the_backup_source_shows_our_copy_once_it_is_downloaded(settings, run):
+    from cardline import tcgdex
+    from cardline.index import image_path
+
+    backup, backup_pt = tcgdex.backup_image("XYZ", "7"), tcgdex.backup_image("XYZ", "7", "pt")
+    con = db.connect(settings.db_path)
+    with con:
+        con.execute("INSERT INTO cards(id, set_code, number, sort_number, name, game, image_normal, image_large, image_pt)"
+                    " VALUES ('pkm-xyz-007', 'pkm-xyz', '007', 7, 'Card 7', 'pokemon', ?, ?, ?)", (backup, backup, backup_pt))
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/collection", json={"card": "pkm-xyz-007"}).status_code == 201
+        info = lambda: client.get("/api/collection").json()["cards"]["pkm-xyz-007"]  # noqa: E731
+        assert info()["img"] == backup  # ainda sem a cópia: a de lá
+        path = image_path(settings, "pkm-xyz", "pkm-xyz-007")
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"webp")
+        shown = info()
+        assert shown["img"] == shown["img_large"] == shown["local"] and shown["img"].startswith("/img/pkm-xyz/")
+        assert shown["img_pt"] == backup_pt  # a cópia em português ainda não veio
+
+
 def test_the_catalog_search_finds_by_name_subtitle_or_number(settings, run):
     with TestClient(create_app(settings)) as client:
         find = lambda q: [c["id"] for c in client.get("/api/cards", params={"q": q, "game": "lorcana"}).json()]  # noqa: E731

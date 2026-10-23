@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import lorcast
 
 API = "https://api.tcgdex.net/v2"
+BACKUP = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci"  # as imagens que o TCGdex não tem (Limitless TCG)
 PREFIX = "pkm-"
 SKIP_SERIES = {"tcgp"}  # Pokémon TCG Pocket: só digital
 LOOSE_SERIES = {"misc", "tk", "mc"}  # promos, kits de treinador, McDonald's: não saem em booster
@@ -101,12 +102,32 @@ def to_row(card: dict, pt: dict | None = None) -> dict:
     }
 
 
+def backup_image(abbr: str | None, number: str, lang: str = "en", size: str = "LG") -> str | None:
+    """A imagem da carta na fonte reserva, para a carta que o TCGdex tem sem imagem (as promos MEP, a 30th Classic Collection):
+    a sigla oficial do set e o número com três dígitos ("MEP/MEP_046_R_PT_LG.png"). Só número puro, e com a sigla."""
+    if not abbr or not number.isdigit():
+        return None
+    return f"{BACKUP}/{abbr}/{abbr}_{int(number):03d}_R_{lang.upper()}_{size}.png"
+
+
+def is_backup(url: str | None) -> bool:
+    return bool(url) and url.startswith(BACKUP + "/")
+
+
 def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[dict]:
-    """As cartas do set (id do TCGdex, sem o prefixo): uma consulta por carta, em paralelo."""
+    """As cartas do set (id do TCGdex, sem o prefixo): uma consulta por carta, em paralelo. A carta sem imagem no TCGdex fica
+    com a da fonte reserva (a impressão em português só se o TCGdex conhece a carta em português)."""
     en = _api(f"/en/sets/{set_id}")
     pt = {}
     if "pt" in langs:
         pt = {c["id"]: c for c in (_maybe(f"/pt/sets/{set_id}") or {}).get("cards", [])}
     with ThreadPoolExecutor(WORKERS) as ex:
         cards = list(ex.map(lambda c: _maybe(f"/en/cards/{c['id']}"), en.get("cards", [])))
-    return [to_row(c, pt.get(c["id"])) for c in cards if c]
+    rows = [to_row(c, pt.get(c["id"])) for c in cards if c]
+    abbr = (en.get("abbreviation") or {}).get("official")
+    for r in rows:
+        if not r["image_normal"] and (url := backup_image(abbr, r["number"])):
+            r["image_small"], r["image_normal"], r["image_large"] = backup_image(abbr, r["number"], size="SM"), url, url
+        if not r["image_pt"] and r["name_pt"] and (url := backup_image(abbr, r["number"], "pt")):
+            r["image_pt"] = url
+    return rows

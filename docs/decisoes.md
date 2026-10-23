@@ -974,6 +974,21 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **Próximo:** sincronizar o plg25 e refazer a #106; o mesmo filtro na reconferência dos quadros sem carta (os sets do scan),
   que hoje leva 0,5 a 2 min.
 
+## As imagens de Pokémon que o TCGdex não tem vêm da fonte reserva (23/10/2026)
+
+- **O problema:** três sets recentes de Pokémon estão no catálogo, mas o TCGdex (a fonte das cartas de Pokémon) não tem a
+  imagem de nenhuma carta deles: as promos MEP (89 cartas, entre elas a série dos iniciais com o selo de 30 anos), a 30th
+  Classic Collection (30) e a Mega Evolution Energy (8). Sem imagem não há índice, e o sync avisava "a fonte não tem as imagens
+  das cartas; o set fica no catálogo, sem reconhecimento em vídeo": as cartas desses sets sumiam do vídeo sem aviso.
+- **A decisão do dono:** "Pode baixar de fonte reserva se não tem na nossa oficial" (23/10).
+- **O que mudou:** a carta que o TCGdex traz sem imagem fica com a do Limitless TCG (`tcgdex.backup_image`: a sigla oficial do
+  set e o número com três dígitos, como `MEP/MEP_046_R_PT_LG.png`), em inglês e, se o TCGdex conhece a carta em português, em
+  português. O número que não é só dígitos fica sem (a "Pikachu at the Museum" do MEP). A imagem da reserva vem em PNG e é
+  gravada no formato do cache (WebP, `catalog.download_converted`); a página mostra a nossa cópia, e não a de lá, assim que ela
+  é baixada (`card_json`). A carta que o TCGdex tem com imagem não muda.
+- **Conferido nas fontes de verdade:** o MEP fica com 88 de 89 imagens em inglês e 88 em português; a 30th Classic Collection e
+  a Mega Evolution Energy, com todas.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

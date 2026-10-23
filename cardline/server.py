@@ -38,7 +38,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
-from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, youtube
+from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -821,10 +821,13 @@ def create_app(settings: Settings) -> FastAPI:
         local = image_path(settings, r["set_code"], r["id"])
         local_pt = image_path(settings, r["set_code"], r["id"], "pt")
         img = lambda p: f"/img/{p.relative_to(settings.images_dir).as_posix()}" if p.exists() else None  # noqa: E731
+        # a imagem da fonte reserva aparece da nossa cópia (baixada no sync), não do site de lá
+        shown = lambda url, p: (img(p) or url) if tcgdex.is_backup(url) else url  # noqa: E731
         return {
             "game": r["game"], "name": r["name"], "name_pt": r["name_pt"], "version": r["version"], "set": r["set_code"],
             "number": r["number"], "sort": r["sort_number"], "rarity": r["rarity"], "ink": r["ink"], "type": r["type"],
-            "cost": r["cost"], "img": r["image_normal"], "img_large": r["image_large"], "img_pt": r["image_pt"],
+            "cost": r["cost"], "img": shown(r["image_normal"], local), "img_large": shown(r["image_large"], local),
+            "img_pt": shown(r["image_pt"], local_pt),
             "local": img(local), "local_pt": img(local_pt),
             "tcg": r["tcgplayer_url"], "usd": r["usd"], "usd_foil": r["usd_foil"],
         }
