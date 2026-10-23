@@ -689,3 +689,31 @@ def test_each_crop_is_searched_only_in_its_sets_with_the_same_points_as_in_all(t
     assert some[1] == every[1]  # o set dele estava na lista: a mesma carta, com os mesmos pontos
     assert all(hit[1] != "1-a" for hit in some[0]) and some[2] == []  # o set certo fora da lista: não acha (e sem lista, nada)
     assert pile._search_sets(settings, ["1", "2", "3"], crops, 2000, 2, progress, "x", [[], [], []]) == [[], [], []]
+
+
+def test_a_card_found_in_a_frame_is_also_searched_in_its_set_in_the_neighbouring_frames(monkeypatch):
+    """Com os sets de cada recorte: o recorte vizinho de um que achou a carta também a procura no set dela, e o achado espalha de
+    vizinho em vizinho (a Dragonhawk da #105 perdia as pontas, onde o índice HNSW vota pouco). Quadros longe não entram."""
+    recs = records([("a", 40)] + [None] * 20)
+    ids = [2, 4, 6, 8, 10, 30]
+    gray = [np.full((4, 4), k, np.uint8) for k in range(len(ids))]
+    color = {i: np.zeros((4, 4, 3), np.uint8) for i in ids}
+    # o que a busca completa acharia em cada par recorte × set: a carta "blb-1" em todos os recortes, mas o índice HNSW só aponta
+    # o set dela no recorte do quadro 4
+    table = {(k, "blb"): (40 + k, "blb-1", "en") for k in range(len(ids))}
+    calls = []
+
+    def search(settings, codes, gray, features, workers, progress, message, lists):
+        calls.append(lists)
+        return [[table[(k, c)] for c in chosen if (k, c) in table] for k, chosen in enumerate(lists)]
+
+    monkeypatch.setattr(pile, "_crops", lambda *a: (ids, gray, color))
+    monkeypatch.setattr(pile, "_search_sets", search)
+    sets, found = pile.discover_sets(None, None, recs, PLACE, {0}, ["blb", "x"], lambda cid: cid.split("-")[0], 10, 100, 100,
+                                     lambda f, m: None, choose=lambda g: [[], ["blb"], [], [], [], []])
+    assert sets == ["blb"]
+    assert [bool(top) for top in found[3]] == [True, True, True, True, True, False]  # o 30 está longe dos outros: fica sem
+    assert calls[0] == [[], ["blb"], [], [], [], []]
+    assert calls[1] == [["blb"], [], ["blb"], ["blb"], [], []]  # do 4 para o 2, o 6 e o 8 (até 4 quadros)
+    assert calls[2] == [[], [], [], [], ["blb"], []]  # e do 6 e do 8 para o 10
+    assert len(calls) == 3  # cada par recorte × set uma vez só

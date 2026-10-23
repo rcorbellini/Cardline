@@ -53,6 +53,7 @@ SUGGESTIONS = 5  # sugestões de uma carta não identificada, a mais provável p
 RECOVER_EVERY = 2  # quadros conferidos de novo: 1 a cada tantos dos que ficaram sem carta firme
 RECOVER_MIN = 20  # pontos no índice completo para uma carta achada de novo valer sozinha
 MORE_MIN = 25  # pontos para valer uma carta achada num set que o scan não olhava (são muitos sets: mais exigente)
+NEAR = 2 * RECOVER_EVERY  # quadros: com os sets de cada recorte, a carta achada num recorte também é procurada nos vizinhos
 RECOVER_PAIR = 13  # ...ou estes, se o quadro conferido vizinho achou a mesma carta com pelo menos isso
 SET_BUDGET = 3_000_000  # descritores por set no índice de conferência (~1,5 GB): um set enorme (The List, 5,7 mil cartas) fica com menos pontos por carta
 MIN_PER_CARD = 200
@@ -534,6 +535,40 @@ def recover(settings, info, records: list[dict], quad, labelled: set[int], set_c
     return _attach(records, ids, gray, color, tops, quad, entry_of, 8)
 
 
+def _spread(settings, codes: list[str], ids: list[int], gray: list[np.ndarray], features: int, workers: int, progress,
+            lists: list[list[str]], tops: list[list[tuple[int, str, str]]], card_set: Callable[[str], str | None]
+            ) -> list[list[tuple[int, str, str]]]:
+    """Com os sets escolhidos por recorte: a carta achada num recorte também é procurada, no set dela, nos recortes vizinhos (até
+    `NEAR` quadros), e de novo a partir de cada vizinho que a achar. A carta fica à vista em quadros seguidos, e no começo e no
+    fim dela o índice HNSW vota pouco: a Dragonhawk da #105 perdia as pontas, e a sobra virava uma carta não identificada. Cada
+    par recorte × set é procurado uma vez só, com a mesma conta da busca em todos os sets."""
+    searched = [set(chosen) for chosen in lists]
+    tops = [list(top) for top in tops]
+    frontier = [k for k, top in enumerate(tops) if top and top[0][0] >= MORE_MIN]
+    while frontier:
+        more: list[list[str]] = [[] for _ in gray]
+        for k in frontier:
+            code = card_set(tops[k][0][1])
+            if code not in codes:
+                continue
+            for j in range(len(gray)):
+                if j != k and abs(ids[j] - ids[k]) <= NEAR and code not in searched[j]:
+                    searched[j].add(code)
+                    more[j].append(code)
+        if not any(more):
+            break
+        found = _search_sets(settings, codes, gray, features, workers, progress, "Procurando em outros sets", more)
+        frontier = []
+        for j, hits in enumerate(found):
+            if not hits:
+                continue
+            before = tops[j][0] if tops[j] else None
+            tops[j] = sorted(tops[j] + hits, reverse=True)[:3]
+            if tops[j][0][0] >= MORE_MIN and tops[j][0] != before:
+                frontier.append(j)
+    return tops
+
+
 def discover_sets(settings, info, records: list[dict], quad, labelled: set[int], other_sets: list[str], card_set: Callable[[str], str | None],
                   fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None], workers: int = 4,
                   choose: Callable[[list[np.ndarray]], list[list[str]] | None] | None = None) -> tuple[list[str], tuple]:
@@ -547,6 +582,8 @@ def discover_sets(settings, info, records: list[dict], quad, labelled: set[int],
     ids, gray, color = _crops(settings, info, quad, todo, fps, short_side, progress)
     lists = choose(gray) if choose is not None else None
     tops = _search_sets(settings, other_sets, gray, features, workers, progress, "Procurando em outros sets", lists)
+    if lists is not None:
+        tops = _spread(settings, other_sets, ids, gray, features, workers, progress, lists, tops, card_set)
     tops = [[hit for hit in top if hit[0] >= MORE_MIN][:1] for top in tops]
     sets = sorted({card_set(hit[1]) for top in tops for hit in top if card_set(hit[1])})
     return sets, (ids, gray, color, tops, quad)
