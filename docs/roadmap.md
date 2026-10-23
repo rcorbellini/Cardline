@@ -33,7 +33,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
 | Melhor quadro | O recorte refeito na resolução do vídeo; a foto do exemplar no quadro com a carta parada, com o contorno conferido com a imagem oficial, depois de tudo o que decide a lista (as fotos fora do lugar, de 43 para 5 na bancada, com a lista idêntica) | O reflexo; a foto da carta com a impressão chutada (o título, a linha de tipo, a reconferência) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
-| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas) | O resto da A (o índice de cada set montado uma vez, a detecção dos sets, o OCR em processos); depois a B, uma por vez |
+| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas); o sync refaz o índice HNSW só no último da fila (23/10: 18 sets pedidos um a um davam ~13 min de índice cada) | O resto da A (a busca do nome pelo título com poda exata: 0,3 s para 13 ms por leitura, o mesmo resultado em 260; os buracos em paralelo; os preços durante o scan; a detecção dos sets); depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
 
 ## O que fazer, na ordem
