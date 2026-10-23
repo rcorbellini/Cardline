@@ -27,7 +27,7 @@ import numpy as np
 from . import album, ann, db, footer, games, photo as photos, pile, resume as resume_mod, titlelang, titlename, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
-from .index import all_art_groups, index_path, indexed_sets, load_index
+from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb
 from .matcher import FRAME_FEATURES, Matcher, detect
 from .video import VideoInfo, probe, read_frame_at, read_frames, read_keyframes
 
@@ -100,6 +100,9 @@ def _visible(quad) -> float:
     return float(min(1.0, inter / area))
 
 
+STILL_SCALE = 0.05  # o quadro do exemplar: a carta que anda isso (em tamanhos de carta) por quadro da análise vale a metade
+
+
 def _best_frame(frames: list[dict]) -> dict:
     """O quadro do recorte da carta: muitos pontos casados, nítido e com a carta inteira à vista. Sem o último critério, a
     primeira passada da câmera pela carta (metade dela fora do quadro, ainda com muitos pontos na parte que aparece)
@@ -107,6 +110,42 @@ def _best_frame(frames: list[dict]) -> dict:
     return max(frames, key=lambda f: f["matches"][0]["inliers"] * np.sqrt(f["sharpness"])
                * _visible(f["matches"][0]["quad"]) ** 3 if f["matches"][0].get("quad") is not None
                else f["matches"][0]["inliers"] * np.sqrt(f["sharpness"]))
+
+
+def _motion(frames: list[dict]) -> list[float | None]:
+    """Quanto a carta anda em cada quadro, em tamanhos de carta por quadro da análise: a menor distância do contorno dele aos
+    contornos dos quadros vizinhos (até 2 quadros de distância). None: sem contorno, ou nenhum vizinho com contorno."""
+    quads = {f["i"]: np.float32(f["matches"][0]["quad"]) for f in frames if f["matches"][0].get("quad") is not None}
+    out: list[float | None] = []
+    for f in frames:
+        steps = []
+        if f["matches"][0].get("quad") is not None:
+            q = np.float32(f["matches"][0]["quad"])
+            size = np.array([np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3]),
+                             np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])]) / 2
+            for d in (-2, -1, 1, 2):
+                other = quads.get(f["i"] + d)
+                if other is not None:
+                    steps.append(float(np.linalg.norm((other - q) / np.maximum(size, 1e-6), axis=1).mean()) / abs(d))
+        out.append(min(steps) if steps else None)
+    return out
+
+
+def _view_frame(frames: list[dict]) -> dict:
+    """O quadro da foto do exemplar: o do `_best_frame` com a carta parada. Sem isso, ganhava o quadro do dedo tirando a carta
+    da pilha, com o contorno torto (o tapete que entra no recorte conta como nitidez): a Terramorphic Expanse da #88 saiu
+    deslocada e com o polegar na arte, com o quadro limpo um décimo de segundo antes. Só a foto: o reconhecimento continua no
+    quadro do `_best_frame` (o título e o rodapé lidos em outro quadro mudavam a lista: a bancada perdeu uma carta)."""
+    def score(f: dict, moving: float | None) -> float:
+        top = f["matches"][0]
+        s = top["inliers"] * np.sqrt(f["sharpness"])
+        if top.get("quad") is not None:
+            s *= _visible(top["quad"]) ** 3
+        if moving is not None:
+            s /= 1 + (moving / STILL_SCALE) ** 2
+        return s
+
+    return max(zip(frames, _motion(frames)), key=lambda fm: score(*fm))[0]
 
 
 def _overlap(a: np.ndarray, b: np.ndarray) -> float:
@@ -708,33 +747,101 @@ HD_MAX_WIDTH = 1000  # o recorte em alta resolução: até essa largura (a carta
 HD_MIN_GAIN = 1.2  # só refaz quando a carta no vídeo é pelo menos tantas vezes mais larga que o recorte da análise
 HD_THREADS = 4  # quantas cartas o recorte em alta resolução lê de cada vez
 RECOVER_WORKERS = 6  # pilha: os processos da reconferência dos quadros sem carta (cada set com as árvores da mesma semente; no limite da memória)
+REFINE_PAD = 0.25  # o contorno conferido: a carta é procurada com essa folga (em tamanhos de carta) em volta do contorno
+REFINE_FEATURES = 3000
+REFINE_MIN = 25  # pontos casados com a imagem oficial para o contorno conferido valer
+# ...espalhados por essa fração da carta, ou mais (o fecho deles): a impressão de outra arte casa só a moldura e o texto (a Island
+# da #105, uma promo da Judge Academy conferida com a de Dominaria United: 19%, e o recorte piorava); a mesma arte, 23 a 95%
+REFINE_SPREAD = 0.22
+REFINE_MAX_MOVE = 0.35  # e ele anda no máximo isso (em alturas de carta): mais que isso, a conferência casou outra coisa
+REFINE_MIN_MOVE = 0.01  # abaixo disso, fica o contorno de antes (o recorte não muda à toa)
 
 
-def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progress) -> int:
+def _refine_quad(frame: np.ndarray, quad: np.ndarray, ref: np.ndarray) -> np.ndarray | None:
+    """O contorno da carta conferido com a imagem oficial no próprio quadro (em pixels do quadro): a vizinhança do contorno é
+    endireitada com folga, a imagem oficial (RGB, no tamanho do recorte) é casada nela (SIFT e homografia) e os cantos dela voltam
+    ao quadro. O contorno do quadro escolhido pode sair torto (a carta passando rápido, o dedo na frente), e o da carta achada num
+    buraco da pilha é o lugar da pilha, não a carta (a Fabled Passage da #88 saía com metade dela fora do recorte). A imagem tem
+    de ser a da impressão certa: a mesma arte em outra moldura casa só a arte, e os cantos saem extrapolados (a Temur Ascendancy
+    da #105, conferida com a de moldura antiga do Time Spiral Remastered antes de o rodapé achar a do Tarkir Dragonstorm
+    Commander, ficou 7% deslocada). None: casou pouco, os pontos ficam numa parte só da carta (outra arte) ou o contorno
+    conferido não parece uma carta (fica o de antes)."""
+    rh, rw = ref.shape[:2]
+    px, py = rw * REFINE_PAD, rh * REFINE_PAD
+    rect = np.float32([[px, py], [px + rw, py], [px + rw, py + rh], [px, py + rh]])
+    to_view = cv2.getPerspectiveTransform(np.float32(quad), rect)
+    view = cv2.warpPerspective(frame, to_view, (round(rw + 2 * px), round(rh + 2 * py)), flags=cv2.INTER_AREA)
+    sift = cv2.SIFT_create(REFINE_FEATURES)
+    kr, dr = sift.detectAndCompute(cv2.cvtColor(ref, cv2.COLOR_RGB2GRAY), None)
+    kv, dv = sift.detectAndCompute(cv2.cvtColor(view, cv2.COLOR_RGB2GRAY), None)
+    if dr is None or dv is None or len(kr) < 2 or len(kv) < 2:
+        return None
+    good = [m for m, n in (p for p in cv2.BFMatcher().knnMatch(dr, dv, k=2) if len(p) == 2) if m.distance < 0.75 * n.distance]
+    if len(good) < REFINE_MIN:
+        return None
+    cv2.setRNGSeed(0)  # o RANSAC sorteia: a mesma carta dá o mesmo contorno a cada vez
+    H, mask = cv2.findHomography(np.float32([kr[m.queryIdx].pt for m in good]), np.float32([kv[m.trainIdx].pt for m in good]),
+                                 cv2.RANSAC, 0.01 * rh)
+    if H is None or int(mask.sum()) < REFINE_MIN:
+        return None
+    inliers = np.float32([kr[m.queryIdx].pt for m, ok in zip(good, mask.ravel()) if ok])
+    if cv2.contourArea(cv2.convexHull(inliers)) < REFINE_SPREAD * rw * rh:
+        return None
+    corners = cv2.perspectiveTransform(np.float32([[0, 0], [rw, 0], [rw, rh], [0, rh]])[None], H)[0]
+    if not cv2.isContourConvex(corners) or not 0.6 <= cv2.contourArea(corners) / (rw * rh) <= 1.6:
+        return None
+    if np.linalg.norm(corners - rect, axis=1).mean() / rh > REFINE_MAX_MOVE:
+        return None
+    return cv2.perspectiveTransform(corners[None], np.linalg.inv(to_view))[0]
+
+
+def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progress,
+              ref_of: Callable[[dict], np.ndarray | None] | None = None, views: dict | None = None,
+              label: str = "Recortando as cartas na resolução do vídeo") -> int:
     """O recorte de cada carta refeito no quadro do vídeo na resolução original, no tamanho que a carta tem nele (até
     `HD_MAX_WIDTH`): a análise lê o vídeo reduzido (o 4K a 1620 px) e corta no tamanho da imagem oficial (488 px de largura em
     Magic), e o exemplar ficava com uma foto pior que o vídeo. Vem depois da reconferência (que compara o recorte com o
     índice, no tamanho de sempre) e antes do rodapé (que lê melhor com mais pixels). As cartas são lidas `HD_THREADS` de cada vez
-    (cada uma é um ffmpeg que vai ao quadro dela; uma de cada vez, era um terço do tempo do álbum da #16). Devolve quantos refez."""
+    (cada uma é um ffmpeg que vai ao quadro dela; uma de cada vez, era um terço do tempo do álbum da #16).
+
+    A foto do exemplar (`_view_stage`) passa `views` (uid → o quadro e o contorno da carta parada, `_view_frame`) e `ref_of` (a
+    imagem oficial da impressão achada, RGB): o contorno é conferido no quadro (`_refine_quad`), e a carta é recortada de novo
+    no tamanho do recorte que ela já tem, quando o quadro ou o contorno mudou. Devolve quantos refez."""
     native = min(info.width, info.height)
-    todo = sorted((c for c in cards if c.get("best_quad") is not None and c.get("best_t") is not None and c.get("crop")),
-                  key=lambda c: c["best_t"])
+    views = views or {}
+
+    def at(c: dict) -> tuple[float | None, list | None]:
+        return views.get(c.get("uid")) or (c.get("best_t"), c.get("best_quad"))
+
+    todo = sorted((c for c in cards if c.get("crop") and at(c)[0] is not None and at(c)[1] is not None), key=lambda c: at(c)[0])
 
     def recut(c: dict) -> bool:
+        t, quad = at(c)
+        if ref_of is not None and not c["t"] <= t <= c["t_end"]:  # a foto: o título lido ao longo da carta tirou o quadro do trecho dela
+            return False
         path = run_dir / c["crop"]
         old = cv2.imread(str(path))
         if old is None:
             return False
         try:
-            frame = read_frame_at(info, c["best_t"], native)
+            frame = read_frame_at(info, t, native)
         except StopIteration:
             return False
         h, w = frame.shape[:2]
-        q = np.float32(c["best_quad"]) * np.float32([w, h])
+        q = np.float32(quad) * np.float32([w, h])
+        changed = t != c.get("best_t")
+        ref = ref_of(c) if ref_of is not None else None
+        if ref is not None:
+            better = _refine_quad(frame, q, cv2.resize(ref, (old.shape[1], old.shape[0]), interpolation=cv2.INTER_AREA))
+            height = (np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])) / 2
+            if better is not None and np.linalg.norm(better - q, axis=1).mean() / height >= REFINE_MIN_MOVE:
+                q, changed = better, True
         width = (np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3])) / 2
         out_w = int(min(HD_MAX_WIDTH, width))
         if out_w < HD_MIN_GAIN * old.shape[1]:
-            return False
+            if not changed:
+                return False
+            out_w = old.shape[1]  # o vídeo não tem mais pixels que o recorte de agora, mas o quadro ou o contorno mudou
         out_h = round(out_w * old.shape[0] / old.shape[1])
         rect = np.float32([[0, 0], [out_w, 0], [out_w, out_h], [0, out_h]])
         crop = cv2.warpPerspective(frame, cv2.getPerspectiveTransform(q, rect), (out_w, out_h), flags=cv2.INTER_AREA)
@@ -744,7 +851,7 @@ def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progr
     done = 0
     with ThreadPoolExecutor(HD_THREADS) as pool:
         for k, made in enumerate(pool.map(recut, todo)):
-            progress(k / len(todo), f"Recortando as cartas na resolução do vídeo ({k + 1}/{len(todo)})")
+            progress(k / len(todo), f"{label} ({k + 1}/{len(todo)})")
             done += made
     return done
 
@@ -899,6 +1006,7 @@ class Scan:
     hole_unsure: list[dict] = field(default_factory=list)
     cards: list[dict] = field(default_factory=list)
     extra_crops: dict = field(default_factory=dict)  # uid → recortes de outros quadros da carta (o rodapé lê quando o melhor não diz nada)
+    views: dict = field(default_factory=dict)  # uid → (o tempo, o contorno) do quadro da foto do exemplar (`_view_frame`)
     unsure: list[dict] = field(default_factory=list)
     result: dict = field(default_factory=dict)
 
@@ -1133,6 +1241,9 @@ def _assemble(s: Scan) -> None:
     for n, ev in enumerate(s.events):
         frames = ev["frames"]
         best = _best_frame(frames)
+        view = _view_frame(frames)
+        if view["matches"][0].get("quad") is not None:
+            s.views[f"{n + 1:02d}"] = (round(view["i"] / fps, 2), np.round(view["matches"][0]["quad"], 4).tolist())
         row = db.card(con, ref.card_ids[ev["card"]])
         # o idioma continua lido no quadro de antes (o de mais pontos e nitidez, mesmo cortado): com o recorte inteiro, o
         # título passa a ser comparado em cartas que antes ficavam com o voto, e um título parecido nas duas línguas
@@ -1218,8 +1329,25 @@ def _pockets(s: Scan) -> None:
 
 
 def _hd_stage(s: Scan) -> None:
-    """A foto do exemplar e o que o rodapé lê, com a resolução do vídeo (`_hd_crops`)."""
+    """O que o rodapé lê, com a resolução do vídeo (`_hd_crops`)."""
     _hd_crops(s.info, s.cards, s.run_dir, s.progress)
+
+
+def _view_stage(s: Scan) -> None:
+    """A foto do exemplar: no quadro com a carta parada (`_view_frame`), com o contorno conferido com a imagem oficial da
+    impressão achada (`_refine_quad`). Depois de tudo o que decide a lista: o título, o rodapé e a foil leram o recorte do
+    `_hd_stage` e o contorno do quadro dele (lidos no recorte novo, a bancada perdeu uma carta e trocou impressões)."""
+    def ref_of(c: dict) -> np.ndarray | None:
+        for lang in dict.fromkeys((c.get("lang") or "en", "en")):
+            path = image_path(s.settings, c["set"], c["card_id"], lang)
+            if path.exists():
+                try:
+                    return load_rgb(path)
+                except OSError:
+                    return None
+        return None
+
+    _hd_crops(s.info, s.cards, s.run_dir, s.progress, ref_of, s.views, "Recortando a foto do exemplar")
 
 
 def _pokemon_lang(s: Scan) -> None:
@@ -1412,6 +1540,7 @@ RECIPE: tuple[Step, ...] = (
     Step("a foil pela raridade", _rarity_foils, when=lambda s: s.kind != "abertura"),
     Step("o fim de cada carta", _ends),
     Step("o que conferir", _unsure_stage),
+    Step("a foto do exemplar", _view_stage, when=lambda s: s.still is None and s.settings.hd_crops),
     Step("o resultado", _write),
 )
 STEP_BY_KEY = {step.key: step for step in RECIPE}

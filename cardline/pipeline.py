@@ -294,7 +294,7 @@ def create_run(
 # o peso de cada etapa de dentro do passo na barra dele, enquanto a pipeline não tem histórico (o tempo das execuções de antes
 # do mesmo jogo e tipo vale mais): medido na bancada, a leitura do vídeo leva metade do reconhecimento
 PART_WEIGHTS = {"frames": 50.0, "pile_recover": 12.0, "pile_discover": 12.0, "pile_holes": 10.0, "pile_trace": 5.0, "hd_stage": 8.0,
-                "pockets": 5.0, "footer_stage": 5.0, "title_check": 3.0, "title_trace": 3.0, "recheck_stage": 3.0}
+                "view_stage": 8.0, "pockets": 5.0, "footer_stage": 5.0, "title_check": 3.0, "title_trace": 3.0, "recheck_stage": 3.0}
 PART_HISTORY = 5  # quantas execuções de antes dão o tempo de cada etapa
 
 

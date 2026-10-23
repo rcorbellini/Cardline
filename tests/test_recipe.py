@@ -18,8 +18,9 @@ def test_each_game_and_recording_mode_runs_its_own_steps_on_top_of_the_common_on
     album = set(steps_for(settings, "pokemon", "cadastro", "fichario"))
     assert "o lugar da pilha" not in album and "o rodapé (impressão, foil e idioma)" not in album  # o rodapé é de Magic
     assert "o título ao longo da carta" not in steps_for(settings, "magic", "cadastro", "mesa")  # o título ao longo é da pilha
+    assert all("a foto do exemplar" in steps for steps in (pile, booster, album))  # do vídeo: o quadro com a carta parada
     photo = set(steps_for(settings, "magic", "cadastro", photo=True))
-    assert not {"o lugar da pilha", "o recorte na resolução do vídeo"} & photo
+    assert not {"o lugar da pilha", "o recorte na resolução do vídeo", "a foto do exemplar"} & photo
     # a etapa desligada na configuração sai da receita
     assert "o rodapé (impressão, foil e idioma)" not in steps_for(Settings(root=tmp_path), "magic", "cadastro", "mesa")
 
