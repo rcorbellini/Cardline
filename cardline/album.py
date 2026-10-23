@@ -45,6 +45,7 @@ GROUP_GAP = 15  # quadros analisados entre duas vistas do mesmo bolso sem carta:
 SAME_POCKET = 0.3  # IoU dos contornos de duas vistas do mesmo bolso (ou do bolso e da carta firme no lugar dele)
 PAGE_MIN = 2  # cartas firmes num quadro para ele mostrar uma página
 PAGE_GAP = 4  # quadros seguidos sem página: mais que isso, a página virou
+PAGE_FRAMES = 5  # quadros (meio segundo) para o trecho ser uma página: menos que isso é o relance de outra, na virada
 
 
 def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -94,29 +95,35 @@ def holes(quads: list) -> list[np.ndarray]:
     return out
 
 
-def page_views(records: list[dict], firm: int, min_cards: int = PAGE_MIN, gap: int = PAGE_GAP) -> list[tuple[int, int]]:
+def page_views(records: list[dict], firm: int, key: Callable = lambda entry: entry, min_cards: int = PAGE_MIN, gap: int = PAGE_GAP,
+               frames: int = PAGE_FRAMES) -> list[tuple[int, int]]:
     """Os trechos (o primeiro e o último quadro) em que uma página fica à vista: os quadros com `min_cards` cartas firmes ou mais,
-    juntados quando a falta entre eles é de até `gap` quadros (a mão passa, um quadro tremido); a página virando deixa mais que
-    isso sem carta firme. A página vazia, sem carta nenhuma, não aparece."""
-    spans: list[list[int]] = []
+    juntados quando a falta entre eles é de até `gap` quadros (a mão passa, um quadro tremido) e eles têm alguma carta em comum
+    (`key`: a carta de uma entrada do índice); a página virando deixa mais que isso sem carta firme, ou mostra outras cartas. O
+    trecho com menos de `frames` quadros é o relance de outra página na virada (na #16, as cartas da página 3 entre a 1 e a 2)
+    e não conta. A página vazia, sem carta nenhuma, não aparece."""
+    spans: list[list] = []
     for r in sorted(records, key=lambda r: r["i"]):
-        if sum(m["inliers"] >= firm for m in r.get("grid", [])) < min_cards:
+        cards = {key(m["card"]) for m in r.get("grid", []) if m["inliers"] >= firm}
+        if len(cards) < min_cards:
             continue
-        if spans and r["i"] - spans[-1][1] <= gap:
+        if spans and r["i"] - spans[-1][1] <= gap and cards & spans[-1][2]:
             spans[-1][1] = r["i"]
+            spans[-1][2] |= cards
         else:
-            spans.append([r["i"], r["i"]])
-    return [(a, b) for a, b in spans]
+            spans.append([r["i"], r["i"], cards])
+    return [(a, b) for a, b, _ in spans if b - a + 1 >= frames]
 
 
-def page_summary(records: list[dict], firm: int, fps: float, cards: list[dict], unsure: list[dict]) -> dict | None:
+def page_summary(records: list[dict], firm: int, fps: float, cards: list[dict], unsure: list[dict],
+                 key: Callable = lambda entry: entry) -> dict | None:
     """A conta das páginas do álbum: quantas o vídeo mostrou (`page_views`), quantos bolsos tem a página (a grade das cartas
     firmes: a extensão maior de cada página, e a que mais páginas mostram vale para o álbum, 3 × 3 num fichário de 9 bolsos) e,
     por página, quantos lugares têm carta: os lugares distintos (`SAME_POCKET`) em que alguma carta firmou nos quadros dela, mais
     os das cartas e dos itens para conferir daquele trecho que não estão num desses lugares (o bolso olhado de perto; o item sem
     lugar, como o pedaço fraco, conta um). A página com menos lugares que bolsos tem bolsos sem carta identificada: vazios, fora
     do quadro ou sem leitura. Sem grade em página nenhuma, None."""
-    views = page_views(records, firm)
+    views = page_views(records, firm, key)
     by_i = {r["i"]: r for r in records}
     extents, places = [], []
     for a, b in views:
@@ -375,13 +382,16 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
             by_name[key] = found
     found = list(by_name.values())
     unknown = []
+    pages = page_views(records, firm, card_of or (lambda entry: entry))
     for group in group_views(views):
         lo, hi = group[0]["i"], group[-1]["i"]
         quad = np.median(np.float32([v["quad"] for v in group]), axis=0)
-        near = [m["quad"] for r in records if lo - GROUP_GAP <= r["i"] <= hi + GROUP_GAP for m in r.get("grid", []) if m["inliers"] >= firm]
-        near += [f["quad"] for f in found if f["start"] - GROUP_GAP <= hi and lo <= f["end"] + GROUP_GAP]
+        # a página das vistas: no mesmo lugar da mesma página, a carta é a mesma (na virada, o relance de outra não conta)
+        a, b = next(((a, b) for a, b in pages if a <= lo <= b), (lo, hi))
+        near = [m["quad"] for r in records if a <= r["i"] <= max(b, hi) for m in r.get("grid", []) if m["inliers"] >= firm]
+        near += [f["quad"] for f in found if f["start"] <= max(b, hi) and a <= f["end"]]
         if any(_iou(q, quad) >= SAME_POCKET for q in near):
-            continue  # alguma carta firmou nesse lugar perto dali: o bolso é dela, só não firmou nessas vistas
+            continue  # alguma carta firmou nesse lugar da página: o bolso é dela, só não firmou nessas vistas
         suggestions = suggest(group, printings_of, name_by_id.get)
         if suggestions:
             top = max(group, key=lambda v: v["sharp"])

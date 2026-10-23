@@ -183,6 +183,10 @@ def test_the_pocket_with_a_new_card_that_does_not_confirm_goes_to_review(tmp_pat
     assert album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None) == []
     firm_later = [*records[:11], {"i": 11, "grid": records[11]["grid"] + [{"card": 9, "inliers": 40, "quad": spots[0].tolist()}]}]
     assert album.inspect(settings, con, info, firm_later, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []
+    # a página virou: na seguinte, outras cartas, uma delas no lugar do bolso; o bolso da página de antes continua
+    turned = records + [{"i": i, "grid": [{"card": 5 + n, "inliers": 40, "quad": q.tolist()} for n, q in enumerate(spots)]} for i in range(12, 20)]
+    got = album.inspect(settings, con, info, turned, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None)
+    assert [f["suggestions"] for f in got] == [[{"card_id": "pkm-hid-1", "by": "título"}]]
 
 
 def test_the_views_of_one_pocket_make_one_item():
@@ -247,6 +251,10 @@ def test_the_pages_are_the_stretches_with_firm_cards_between_the_turns():
     records.insert(12, {"i": 12, "grid": [{"card": 0, "inliers": 40, "quad": full[0].tolist()}]})  # uma carta só: não é página
     records = [r for r in records if r["i"] != 20]  # um quadro tremido no meio da página não a parte em duas
     assert album.page_views(records, 12) == [(0, 9), (16, 30)]
+    # a virada sem quadro vazio: as cartas mudam todas (outra página); o relance de três quadros não conta como página
+    other = [{"i": i, "grid": [{"card": 10 + n, "inliers": 40, "quad": q.tolist()} for n, q in enumerate(full)]} for i in range(31, 46)]
+    glimpse = [{"i": i, "grid": [{"card": 20 + n, "inliers": 40, "quad": q.tolist()} for n, q in enumerate(full)]} for i in range(46, 49)]
+    assert album.page_views(records + other + glimpse, 12) == [(0, 9), (16, 30), (31, 45)]
 
 
 def test_the_album_count_finds_the_page_with_a_pocket_without_a_card():
@@ -272,7 +280,7 @@ def test_the_album_scan_writes_the_page_count(tmp_path):
         s = scan.Scan(settings, tmp_path / "v.mp4", tmp_path, lambda *a: None, "cadastro", "pokemon", mode, fps=10.0)
         s.grid, s.records = True, page_records([(0, 9, full)])
         s.info = SimpleNamespace(creation_time=None, duration=1.0, width=1080, height=1920)
-        s.ref = SimpleNamespace(card_ids=["c0", "c1", "c2", "c3"])
+        s.ref, s.base = SimpleNamespace(card_ids=["c0", "c1", "c2", "c3"]), {"c0": 0, "c1": 1, "c2": 2, "c3": 3}
         (tmp_path / "v.mp4").write_bytes(b"x")
         for r in s.records:
             r["matches"] = []

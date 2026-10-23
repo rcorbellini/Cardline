@@ -1563,7 +1563,7 @@ def _write(s: Scan) -> None:
         "weak_sets": s.weak_sets,  # sets que apareceram de leve e não firmaram: a pessoa pode incluir e reprocessar
     }
     if used == "fichario":  # as páginas que o vídeo mostrou, os bolsos de cada uma e os sem carta identificada
-        s.result["album"] = album.page_summary(s.records, MIN_INLIERS, s.fps, s.cards, s.unsure)
+        s.result["album"] = album.page_summary(s.records, MIN_INLIERS, s.fps, s.cards, s.unsure, s.key)
     (s.run_dir / "scan.json").write_text(json.dumps(s.result, indent=2, ensure_ascii=False))
     trail = [
         {"t": round(r["i"] / s.fps, 2), "matches": [{**m, "card": s.ref.card_ids[m["card"]]} for m in r["matches"]]}
