@@ -59,7 +59,7 @@ def test_pokemon_prices_holo_and_reverse():
 def test_pokemon_cards_without_an_image_get_the_one_from_the_backup_source(monkeypatch):
     def api(path):
         assert path == "/en/sets/xyz"
-        return {"abbreviation": {"official": "XYZ"}, "cards": [{"id": "xyz-007"}, {"id": "xyz-TG01"}, {"id": "xyz-008"}]}
+        return {"abbreviation": {"official": "XYZ"}, "cards": [{"id": "xyz-007"}, {"id": "xyz-TG01"}, {"id": "xyz-008"}, {"id": "xyz-009"}]}
 
     def maybe(path):
         if path == "/pt/sets/xyz":
@@ -68,9 +68,16 @@ def test_pokemon_cards_without_an_image_get_the_one_from_the_backup_source(monke
         return {"id": path.rsplit("/", 1)[-1], "localId": local, "name": f"Card {local}", "set": {"id": "xyz"},
                 **({"image": "https://assets.tcgdex.net/en/x/xyz/008"} if local == "008" else {})}
 
+    listing = ('<td><a href="/cards/XYZ/7">7</a></td><td><a href="/cards/XYZ/7">Card 007</a></td>'
+               '<td><a href="/cards/XYZ/9">9</a></td><td><a href="/cards/XYZ/9">Another &#039;Card</a></td>')
+    asked = []
     monkeypatch.setattr(tcgdex, "_api", api)
     monkeypatch.setattr(tcgdex, "_maybe", maybe)
-    seven, trainer_gallery, eight = tcgdex.fetch_set_cards("xyz")
+    monkeypatch.setattr(tcgdex.lorcast, "fetch", lambda url, timeout=60: asked.append(url) or listing.encode())
+    seven, trainer_gallery, eight, nine = tcgdex.fetch_set_cards("xyz")
+    assert asked == ["https://limitlesstcg.com/cards/XYZ?display=list"]
+    assert nine["image_normal"] is None  # lá, o número 9 é outra carta (a sigla de outro set): a imagem de lá não serve
+    assert tcgdex.backup_names("XYZ") == {7: "Card 007", 9: "Another 'Card"}
     assert seven["image_normal"] == seven["image_large"] == f"{tcgdex.BACKUP}/XYZ/XYZ_007_R_EN_LG.png"
     assert seven["image_small"].endswith("/XYZ_007_R_EN_SM.png") and seven["image_pt"].endswith("/XYZ_007_R_PT_LG.png")
     assert trainer_gallery["image_normal"] is None  # o número que não é só dígitos não tem na fonte reserva

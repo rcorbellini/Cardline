@@ -986,8 +986,12 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   português. O número que não é só dígitos fica sem (a "Pikachu at the Museum" do MEP). A imagem da reserva vem em PNG e é
   gravada no formato do cache (WebP, `catalog.download_converted`); a página mostra a nossa cópia, e não a de lá, assim que ela
   é baixada (`card_json`). A carta que o TCGdex tem com imagem não muda.
-- **Conferido nas fontes de verdade:** o MEP fica com 88 de 89 imagens em inglês e 88 em português; a 30th Classic Collection e
-  a Mega Evolution Energy, com todas.
+- **O mesmo nome no mesmo número:** a primeira versão confiava na sigla, e a da 30th Classic Collection ("30C") é, no Limitless,
+  a da 30th Celebration: as 30 cartas ficaram com as imagens de outras (a 001, Charizard, com a da Exeggcute 001/128). Foi
+  desfeito em seguida (as imagens, o índice e os endereços), antes de qualquer pipeline usar. Agora a imagem de lá só vale para a
+  carta que tem, na lista do set lá (`tcgdex.backup_names`), o mesmo nome no mesmo número.
+- **Conferido nas fontes de verdade:** o MEP fica com 88 de 89 imagens em inglês e 88 em português, e a Mega Evolution Energy
+  com as 8, todas com o nome batendo; a 30th Classic Collection fica sem (no Limitless, o set dela não tem lista própria).
 
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 

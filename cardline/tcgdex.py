@@ -7,8 +7,10 @@ TCGdex traz em cada carta: normal (ou holo, nas raras que só saem holo) e rever
 
 from __future__ import annotations
 
+import html
 import json
 import re
+import unicodedata
 import urllib.error
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +19,7 @@ from . import lorcast
 
 API = "https://api.tcgdex.net/v2"
 BACKUP = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci"  # as imagens que o TCGdex não tem (Limitless TCG)
+BACKUP_LIST = "https://limitlesstcg.com/cards/{abbr}?display=list"  # a lista do set lá: o número e o nome de cada carta
 PREFIX = "pkm-"
 SKIP_SERIES = {"tcgp"}  # Pokémon TCG Pocket: só digital
 LOOSE_SERIES = {"misc", "tk", "mc"}  # promos, kits de treinador, McDonald's: não saem em booster
@@ -114,9 +117,30 @@ def is_backup(url: str | None) -> bool:
     return bool(url) and url.startswith(BACKUP + "/")
 
 
+def _plain(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower())
+
+
+def backup_names(abbr: str) -> dict[int, str]:
+    """Número → nome das cartas do set na lista da fonte reserva. A sigla pode ser a de outro set lá (a 30th Classic Collection
+    tem "30C", e o "30C" do Limitless é a 30th Celebration: a 001 dela é a Exeggcute, não o Charizard), então a imagem de lá só
+    vale para a carta com o mesmo nome no mesmo número. Sem a lista (fora do ar), nada."""
+    try:
+        page = lorcast.fetch(BACKUP_LIST.format(abbr=urllib.parse.quote(abbr)), timeout=60)
+    except OSError:
+        return {}
+    page = page.decode("utf-8", "replace") if isinstance(page, bytes) else page
+    out: dict[int, str] = {}
+    for number, text in re.findall(rf'<a href="/cards/{re.escape(abbr)}/(\d+)">([^<]+)</a>', page):
+        if text.strip() != number:  # a 1ª coluna é o número, a 2ª, o nome
+            out.setdefault(int(number), html.unescape(text.strip()))
+    return out
+
+
 def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[dict]:
     """As cartas do set (id do TCGdex, sem o prefixo): uma consulta por carta, em paralelo. A carta sem imagem no TCGdex fica
-    com a da fonte reserva (a impressão em português só se o TCGdex conhece a carta em português)."""
+    com a da fonte reserva, se lá o mesmo número é a carta do mesmo nome (`backup_names`); a impressão em português só se o
+    TCGdex conhece a carta em português."""
     en = _api(f"/en/sets/{set_id}")
     pt = {}
     if "pt" in langs:
@@ -125,7 +149,11 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt")) -> list[
         cards = list(ex.map(lambda c: _maybe(f"/en/cards/{c['id']}"), en.get("cards", [])))
     rows = [to_row(c, pt.get(c["id"])) for c in cards if c]
     abbr = (en.get("abbreviation") or {}).get("official")
+    lacking = any(not r["image_normal"] or (r["name_pt"] and not r["image_pt"]) for r in rows)
+    names = backup_names(abbr) if abbr and lacking else {}
     for r in rows:
+        if not r["number"].isdigit() or _plain(names.get(int(r["number"]), "")) != _plain(r["name"]):
+            continue  # lá, o número é de outra carta (ou o set não está na lista): sem a reserva
         if not r["image_normal"] and (url := backup_image(abbr, r["number"])):
             r["image_small"], r["image_normal"], r["image_large"] = backup_image(abbr, r["number"], size="SM"), url, url
         if not r["image_pt"] and r["name_pt"] and (url := backup_image(abbr, r["number"], "pt")):
