@@ -21,7 +21,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 - a velocidade da pipeline;
 - o reconhecimento ao vivo pela câmera do celular.
 
-## O estado em 22/10/2026
+## O estado em 23/10/2026
 
 | Objetivo | Estado | O que falta |
 |---|---|---|
@@ -31,7 +31,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Achar todas: álbum | #16 (Pokémon): 36 de 36, com os votos somados, o relance e os bolsos vazios | Álbum de Magic e de Lorcana |
 | Repetidas | As fantasma da pilha juntadas com prova física (a volta sem prova, marcada); o buraco que é a carta vizinha some; o pedaço fraco e curto com o título da vizinha é a vizinha | O formato do deck (Commander, adiado pelo dono em 22/10) para decidir a volta sem prova e o comandante mostrado duas vezes |
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé de Pokémon e de Lorcana |
-| Melhor quadro | O recorte refeito na resolução do vídeo; o do buraco, no quadro em que a carta casou | O critério visual (dedo, reflexo) |
+| Melhor quadro | O recorte refeito na resolução do vídeo; a foto do exemplar no quadro com a carta parada, com o contorno conferido com a imagem oficial, depois de tudo o que decide a lista (as fotos fora do lugar, de 43 para 6 na bancada, com a lista idêntica) | O reflexo; a foto da carta com a impressão chutada (o título, a linha de tipo, a reconferência) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
 | Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas) | O resto da A (o índice de cada set montado uma vez, a detecção dos sets, o OCR em processos); depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
@@ -46,11 +46,17 @@ Por cima, sem nunca afetar a detecção (inegociável):
   recomeço sem ler o vídeo), a arte que não é carta na abertura (a embalagem e a carta de arte), o terreno básico pela linha de
   tipo, o título no recorte deslocado, o cadastro fora da coleção (a want-list de deck). Publicado às 18:50, com a bancada
   inteira sem nenhuma carta a menos.
+- **Feito em 23/10:** a foto do exemplar (o quadro com a carta parada e o contorno conferido com a imagem oficial), no fim, depois
+  de tudo o que decide a lista: a bancada idêntica carta a carta, e as fotos fora do lugar de 43 para 6. O porquê em
+  `docs/decisoes.md` ("A foto do exemplar").
 - **P1, as cartas de sets fora do scan:** na #105 e na #106 boa parte das que faltam é de um set que a detecção não carregou (ou
   que nem está sincronizado: Transformers e Doctor Who na #106). O título lido já diz o nome; falta trazer a impressão de
   qualquer set (e sincronizar o set que falta, com o aval do dono).
 - **P2, a versão certa em Pokémon e Lorcana:** o rodapé de cada jogo (em Pokémon, "DRI PT 124/182": o set, o idioma e o número;
   em Lorcana, "23/204 · EN · 2"); o símbolo da coleção é só de Magic.
+- **P2, o rodapé na foto conferida:** na primeira versão da foto do exemplar (o contorno conferido antes do rodapé), a #91 ganhou
+  2 impressões e a #16, 2 idiomas; mas o contorno novo no título lido ao longo da carta perdeu uma carta da #88, e a impressão
+  ainda não decidida desloca a foto. Testar só o rodapé lendo a foto conferida, com a bancada (nenhuma carta a menos).
 - **P2, os sets antigos de Magic:** sem número; a cor da borda, o símbolo (os básicos até a 5ª não têm), o ano do copyright (1995
   na 4ª, 1997 na 5ª) e o canto da Alpha separam as impressões. Precisa de um vídeo com cartas antigas.
 - **P3, velocidade** (análise de 22/10, nas rodadas inteiras da bancada e nos passos da produção):

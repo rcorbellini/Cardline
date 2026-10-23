@@ -870,6 +870,39 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   consultas em threads e a confirmação em processos (pede fixar a semente do OpenCV); o OCR em processos no lugar de threads;
   depois a classe B, uma por vez, com a bancada.
 
+## A foto do exemplar: o quadro com a carta parada e o contorno conferido (23/10/2026)
+
+- **O defeito (apontado pelo dono):** a foto de algumas cartas saía deslocada, com o tapete dentro e o título ou o rodapé de fora.
+  A Terramorphic Expanse da #88 tinha o polegar na arte e um quadro limpo aos 1:15. Na bancada, 43 fotos fora do lugar (mais de
+  5% da altura da carta, pela foto casada com a imagem oficial), quase todas nas pilhas (9 na #88, 15 na #105, 15 na #106), nas
+  trocas rápidas do fim dos vídeos.
+- **As causas:** o quadro do dedo tirando a carta ganhava (o contorno dele sai torto, 15% abaixo e maior, e o tapete que entra no
+  recorte conta como nitidez); e a carta achada num buraco da pilha tem como contorno o lugar da pilha, não a carta. Não era o
+  tempo do quadro: a leitura e a análise diferem em no máximo 2 quadros do vídeo.
+- **O que mudou:** uma etapa no fim, "a foto do exemplar" (`scan._view_stage`), depois de tudo o que decide a lista. O quadro é o
+  de sempre com a carta parada (o critério dividido pelo quanto a carta anda até os quadros vizinhos, `_view_frame`); o contorno
+  é conferido nesse quadro com a imagem oficial da impressão achada (`_refine_quad`: SIFT e homografia na vizinhança do contorno,
+  com folga), e a foto é recortada de novo. A conferência vale com 25 pontos ou mais, espalhados por 22% da carta ou mais, com
+  um contorno que parece carta e anda até 35% dela; abaixo de 1%, fica o de antes.
+- **Por que no fim, e não no recorte de antes do rodapé:** a primeira versão conferia o contorno no recorte em alta resolução e
+  escolhia o quadro parado na montagem, e a bancada mudou a lista. Perdeu a Fabled Passage da #88: o título lido ao longo da
+  carta usa o contorno em todos os quadros dela, e o contorno ajustado à Battlefield Forge, no mesmo buraco, deixou de cobrir o
+  título da outra. Trocou impressões na #105 e na #106 e foils na #88, na #105 e na #107 (umas para melhor: +2 impressões na
+  #91 e +2 idiomas na #16). E a impressão ainda não estava decidida: a Temur Ascendancy da #105 foi conferida com a de moldura
+  antiga do Time Spiral Remastered, de mesma arte (o rodapé só depois acha a do Tarkir Dragonstorm Commander); casou só a arte,
+  os cantos foram extrapolados (8,5% contra 0,15% dos pontos casados), e a foto certa ficou 7% deslocada. O roadmap já dizia: o
+  melhor quadro do exemplar fica por cima, sem nunca afetar a detecção.
+- **A prova:** os 9 casos recomeçados de "as cartas" com o código novo, contra a rodada de velocidade publicada: idênticos carta
+  a carta (`comparar.py --identico`: a carta, a impressão, o idioma, a foil, o início e o fim, e as de pouca certeza). As fotos
+  fora do lugar caíram de 43 para 6 (de 9 para 2 na #88, de 15 para 1 na #105, de 15 para 3 na #106; nenhuma nas outras); 61
+  melhoraram mais de 2 pontos e nenhuma piorou, e a mediana do deslocamento caiu em todos os casos (a #107, de 1,2% para 0,4%;
+  a #16, de 0,9% para 0,3%). A etapa leva de 2 a 24 s por pipeline (88 s nos 9; o recorte em alta resolução, 140 s).
+- **O que ficou:** quatro cartas com a impressão chutada (a Fabled Passage da #88, pelo título; a Island da #105, pela linha de
+  tipo; The Blackjack e o Karox Bladewing da #106, pela reconferência): a conferência não casa, e a foto fica como estava. A
+  Swiftfoot Boots da #88: o contorno da análise cobria só o meio da carta, e o conferido, certo, tem 1,69 vez a área dele (a regra
+  barra acima de 1,6; é a única da bancada nesse limite). E a Essence Flux da #106, com 6,7%. O rodapé lendo a foto conferida
+  (na primeira versão, +2 impressões na #91 e +2 idiomas na #16) fica para um experimento à parte, com a bancada.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
