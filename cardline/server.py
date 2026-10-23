@@ -994,6 +994,7 @@ def create_app(settings: Settings) -> FastAPI:
                                   "t": x.get("t")} for x in foil_hints(scan)] if scan and run["kind"] != "lacrados" else []
             out["set_hint"] = run["set_hint"].split(",") if run["set_hint"] else []  # escolhidos pela pessoa
             out["video_mode_scan"] = (scan or {}).get("video_mode")  # o jeito de ler que o último scan usou (o automático decide)
+            out["album"] = (scan or {}).get("album")  # o fichário: as páginas, os bolsos de cada uma e os sem carta identificada
             out["weak_sets"] = [w for w in (sets_info or {}).get("weak_sets", []) if w["code"] not in (sets_info or {}).get("sets", [])]
             out["dismissed"] = [item_json(x) for x in dismissed]
             out["card_info"] = {cid: card_json(r) for cid, r in rows.items()}

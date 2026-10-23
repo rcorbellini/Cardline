@@ -1,4 +1,5 @@
 """O álbum: os bolsos vazios da página, achados pela grade das cartas firmes e olhados de perto."""
+import json
 from pathlib import Path
 
 import cv2
@@ -230,3 +231,53 @@ def test_the_album_scan_sends_the_pocket_it_could_not_tell_to_review(tmp_path, m
     assert [(u["reason"], u["candidates"]) for u in s.unsure] == [("unknown", [{"card_id": "pkm-x-2", "by": "título"}]),
                                                                     ("weak", [{"card_id": "pkm-x-8", "inliers": 9}])]
     assert s.unsure[0]["t"] == 2.0 and s.unsure[0]["t_end"] == 2.9 and (tmp_path / s.unsure[0]["crop"]).exists()
+
+
+def page_records(pages: list[tuple[int, int, list]], firm: int = 40) -> list[dict]:
+    """Registros de um vídeo de álbum: cada página (primeiro quadro, último quadro, contornos das cartas firmes nela)."""
+    out = []
+    for a, b, quads in pages:
+        out += [{"i": i, "grid": [{"card": n, "inliers": firm, "quad": q.tolist()} for n, q in enumerate(quads)]} for i in range(a, b + 1)]
+    return sorted(out, key=lambda r: r["i"])
+
+
+def test_the_pages_are_the_stretches_with_firm_cards_between_the_turns():
+    full = [card_at(c, r) for r in range(2) for c in range(2)]
+    records = page_records([(0, 9, full), (16, 30, full)])
+    records.insert(12, {"i": 12, "grid": [{"card": 0, "inliers": 40, "quad": full[0].tolist()}]})  # uma carta só: não é página
+    records = [r for r in records if r["i"] != 20]  # um quadro tremido no meio da página não a parte em duas
+    assert album.page_views(records, 12) == [(0, 9), (16, 30)]
+
+
+def test_the_album_count_finds_the_page_with_a_pocket_without_a_card():
+    """A conta das páginas: o álbum de 4 bolsos, três páginas; na segunda falta uma carta (o bolso de baixo à direita) e na
+    terceira a carta que falta foi para conferir (o bolso olhado de perto). A carta vista de relance na virada fica de fora, e a
+    que firmou em duas páginas seguidas (o evento longo) conta na página em que está."""
+    full = [card_at(c, r) for r in range(2) for c in range(2)]
+    records = page_records([(0, 9, full), (16, 30, full[:3]), (40, 50, full[:3])])
+    cards = [{"t": 0.0, "t_end": 5.0, "quad": full[0].tolist()}, {"t": 1.2, "t_end": 1.2, "quad": full[3].tolist()}]
+    unsure = [{"t": 4.2, "t_end": 4.9, "quad": full[3].tolist()}]
+    got = album.page_summary(records, 12, 10.0, cards, unsure)
+    assert got == {"pages": 3, "layout": [2, 2], "pockets": 4, "blank": 1, "short_pages": [{"t": 1.6, "t_end": 3.1, "missing": 1}]}
+    assert album.page_summary(page_records([(0, 9, full[:2])]), 12, 10.0, [], []) is None  # sem grade (duas cartas), sem conta
+
+
+def test_the_album_scan_writes_the_page_count(tmp_path):
+    """A ligação: o scan.json do fichário leva a conta das páginas; o da pilha, não."""
+    from types import SimpleNamespace
+
+    settings = Settings(root=tmp_path)
+    full = [card_at(c, r) for r in range(2) for c in range(2)]
+    for mode, expected in (("fichario", True), ("pilha", False)):
+        s = scan.Scan(settings, tmp_path / "v.mp4", tmp_path, lambda *a: None, "cadastro", "pokemon", mode, fps=10.0)
+        s.grid, s.records = True, page_records([(0, 9, full)])
+        s.info = SimpleNamespace(creation_time=None, duration=1.0, width=1080, height=1920)
+        s.ref = SimpleNamespace(card_ids=["c0", "c1", "c2", "c3"])
+        (tmp_path / "v.mp4").write_bytes(b"x")
+        for r in s.records:
+            r["matches"] = []
+        scan._write(s)
+        written = json.loads((tmp_path / "scan.json").read_text())
+        assert ("album" in written) is expected
+        if expected:
+            assert written["album"] == {"pages": 1, "layout": [2, 2], "pockets": 4, "blank": 0, "short_pages": []}

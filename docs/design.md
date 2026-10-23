@@ -766,6 +766,9 @@ mesmo em todos os gráficos:
   partir de" [passo ou etapa guardada] + "Rodar"; depois, juntos (`.stepsacts`), o principal "Continuar de…" ou
   "Reprocessar com as edições" e **o Excluir logo ao lado dele**. Com a pipeline esperando o limite do dia, o rodapé tem o "Rodar agora" e o Excluir. Nada disso fica no título.
   Em 23/10 o Excluir foi para o cabeçalho Execução, ao lado da data, e o dono reprovou: o lugar dele é junto do Reprocessar.
+- **O fichário conta as páginas** (`albumLine`, 23/10/2026, pedido do dono): em Como foi gravado, embaixo das cartinhas, uma
+  linha `muted small` com o que o scan contou (`scan.json`, `album`): "9 páginas de 9 bolsos · 3 bolsos sem carta
+  identificada (vazio, fora do quadro ou sem leitura), nas páginas de 0:11, 1:11", ou ", todos com carta". Sem botão nem cor.
 - **Os ajustes da identificação num card só** (`#r-opts`, 22/10/2026): Como foi gravado, Sets, Coleção e listas e Foil são
   seções do mesmo `.panel`, separadas por uma linha, em vez de um card cada.
 - **O original num card só** (`.panel.origbox`): o vídeo com os contornos e, ao lado (embaixo, quando não cabe), a barra das

@@ -2032,13 +2032,23 @@ async function confirmRescan(r, change, ok) {  // mudar o scan descarta as corre
   setsWarned.add(r.id);
   return true;
 }
+// o fichário: as páginas que o vídeo mostrou, os bolsos de cada uma e os sem carta identificada (scan.json, `album`)
+function albumLine(a) {
+  if (!a) return '';
+  const at = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const short = a.short_pages || [];
+  const where = short.length ? `, ${short.length === 1 ? 'na página de' : 'nas páginas de'} ${short.map(p => at(p.t)).join(', ')}` : '';
+  const blank = a.blank ? ` · ${a.blank} ${a.blank === 1 ? 'bolso' : 'bolsos'} sem carta identificada (vazio, fora do quadro ou sem leitura)${where}`
+    : ', todos com carta';
+  return `<p class="muted small">${a.pages} ${a.pages === 1 ? 'página' : 'páginas'} de ${a.pockets} bolsos${blank}.</p>`;
+}
 function renderRunMode(r, editable) {
   const box = $('#r-mode');
   if (r.kind !== 'cadastro' || r.photo) { patch(box, ''); return; }
   // no automático, a cartinha marcada é o jeito que o scan usou (guardado no scan.json), para quem edita ver o que ele decidiu
   const chosen = r.options?.video_mode || '', found = chosen ? '' : r.video_mode_scan || '';
   patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
-    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}</section>`);
+    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${albumLine(r.album)}</section>`);
   if (!editable) return;
   bindModePicker(box, async mode => {
     const undo = () => { box._html = null; renderRunMode(S.run, true); }  // a escolha não valeu: a cartinha volta para a de antes

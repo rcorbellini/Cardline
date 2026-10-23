@@ -276,7 +276,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    - **Cadastro de coleção**: para cartas que você já tem. Identifica, precifica e registra na coleção, sem
      valor pago e sem vídeo. Como não há booster, a foil não é deduzida: marque as foils pela edição. Vale
      mostrar uma carta por vez ou folhear um fichário: cada carta à vista na página conta (até 9 por página), e
-     as cartas podem ser de vários sets. No lugar do vídeo, vale uma **foto** (JPEG, PNG ou WebP) de uma página
+     as cartas podem ser de vários sets. No fichário, a pipeline conta as páginas que o vídeo mostrou e os bolsos de cada
+     uma, e diz quantos bolsos ficaram sem carta identificada e em que páginas (em "Como foi gravado"); o bolso com uma
+     carta que ela não identificou vai para **Para conferir**, com as sugestões. No lugar do vídeo, vale uma **foto** (JPEG, PNG ou WebP) de uma página
      do fichário ou das cartas na mesa (até 20): cada carta firme na foto é uma cópia, na ordem de leitura (duas cópias iguais na mesma
      foto contam uma: a outra entra pela edição). Sem os
      sets escolhidos, o scan procura a foto set por set (~2 s por set baixado). Numa foto não há outros quadros

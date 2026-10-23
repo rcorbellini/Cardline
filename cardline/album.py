@@ -14,6 +14,7 @@ item só, e o bolso em que alguma carta firmou num quadro perto não vira item.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Callable
 
 import cv2
@@ -42,6 +43,8 @@ OTHER_NAME_MIN = 50
 SIDE = 1000  # o recorte do bolso, em pixels de altura
 GROUP_GAP = 15  # quadros analisados entre duas vistas do mesmo bolso sem carta: mais longe que isso (1,5 s), é outra vista da página
 SAME_POCKET = 0.3  # IoU dos contornos de duas vistas do mesmo bolso (ou do bolso e da carta firme no lugar dele)
+PAGE_MIN = 2  # cartas firmes num quadro para ele mostrar uma página
+PAGE_GAP = 4  # quadros seguidos sem página: mais que isso, a página virou
 
 
 def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -50,18 +53,17 @@ def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return q.mean(axis=0), ((q[1] - q[0]) + (q[2] - q[3])) / 2, ((q[3] - q[0]) + (q[2] - q[1])) / 2
 
 
-def holes(quads: list) -> list[np.ndarray]:
-    """Os bolsos sem carta dentro da página: a grade sai das cartas (o passo medido entre vizinhas, nos eixos da carta), e só
-    os bolsos cercados por cartas achadas (dentro do retângulo das posições delas na grade) contam: a borda da página não se
-    adivinha. Sem grade (cartas fora dela, ou poucas), nada."""
+def lattice(quads: list):
+    """A grade da página pelas cartas firmes do quadro: (a casa de cada carta na grade, o centro e os eixos da primeira carta, o
+    passo). O passo é medido entre vizinhas, nos eixos da carta. Sem grade (poucas cartas, ou cartas fora dela), None."""
     if len(quads) < MIN_CARDS:
-        return []
+        return None
     axes = [_axes(q) for q in quads]
     u = np.median([a[1] for a in axes], axis=0)
     v = np.median([a[2] for a in axes], axis=0)
     basis = np.column_stack([u, v])
     if abs(np.linalg.det(basis)) < 1e-9:
-        return []
+        return None
     inv = np.linalg.inv(basis)
     pos = np.array([inv @ (a[0] - axes[0][0]) for a in axes])  # em larguras e alturas de carta
     pitch = []
@@ -70,16 +72,87 @@ def holes(quads: list) -> list[np.ndarray]:
         pitch.append(float(np.median(steps)) if steps else PITCH[k])
     cells = np.rint(pos / pitch)
     if np.abs(pos - cells * pitch).max() > LATTICE_TOL:
+        return None
+    return cells, axes[0][0], u, v, basis, pitch
+
+
+def holes(quads: list) -> list[np.ndarray]:
+    """Os bolsos sem carta dentro da página (`lattice`): só os bolsos cercados por cartas achadas (dentro do retângulo das
+    posições delas na grade) contam: a borda da página não se adivinha. Sem grade, nada."""
+    grid = lattice(quads)
+    if grid is None:
         return []
+    cells, origin, u, v, basis, pitch = grid
     taken = {(int(a), int(b)) for a, b in cells}
     out = []
     for a in range(int(cells[:, 0].min()), int(cells[:, 0].max()) + 1):
         for b in range(int(cells[:, 1].min()), int(cells[:, 1].max()) + 1):
             if (a, b) in taken:
                 continue
-            c = axes[0][0] + basis @ (a * pitch[0], b * pitch[1])
+            c = origin + basis @ (a * pitch[0], b * pitch[1])
             out.append(np.float32([c - u / 2 - v / 2, c + u / 2 - v / 2, c + u / 2 + v / 2, c - u / 2 + v / 2]))
     return out
+
+
+def page_views(records: list[dict], firm: int, min_cards: int = PAGE_MIN, gap: int = PAGE_GAP) -> list[tuple[int, int]]:
+    """Os trechos (o primeiro e o último quadro) em que uma página fica à vista: os quadros com `min_cards` cartas firmes ou mais,
+    juntados quando a falta entre eles é de até `gap` quadros (a mão passa, um quadro tremido); a página virando deixa mais que
+    isso sem carta firme. A página vazia, sem carta nenhuma, não aparece."""
+    spans: list[list[int]] = []
+    for r in sorted(records, key=lambda r: r["i"]):
+        if sum(m["inliers"] >= firm for m in r.get("grid", [])) < min_cards:
+            continue
+        if spans and r["i"] - spans[-1][1] <= gap:
+            spans[-1][1] = r["i"]
+        else:
+            spans.append([r["i"], r["i"]])
+    return [(a, b) for a, b in spans]
+
+
+def page_summary(records: list[dict], firm: int, fps: float, cards: list[dict], unsure: list[dict]) -> dict | None:
+    """A conta das páginas do álbum: quantas o vídeo mostrou (`page_views`), quantos bolsos tem a página (a grade das cartas
+    firmes: a extensão maior de cada página, e a que mais páginas mostram vale para o álbum, 3 × 3 num fichário de 9 bolsos) e,
+    por página, quantos lugares têm carta: os lugares distintos (`SAME_POCKET`) em que alguma carta firmou nos quadros dela, mais
+    os das cartas e dos itens para conferir daquele trecho que não estão num desses lugares (o bolso olhado de perto; o item sem
+    lugar, como o pedaço fraco, conta um). A página com menos lugares que bolsos tem bolsos sem carta identificada: vazios, fora
+    do quadro ou sem leitura. Sem grade em página nenhuma, None."""
+    views = page_views(records, firm)
+    by_i = {r["i"]: r for r in records}
+    extents, places = [], []
+    for a, b in views:
+        best, seen = None, []
+        for i in range(a, b + 1):
+            quads = [np.float32(m["quad"]) for m in by_i.get(i, {}).get("grid", []) if m["inliers"] >= firm]
+            seen += [q for q in quads if not any(_iou(q, o) >= SAME_POCKET for o in seen)]
+            grid = lattice(quads)
+            if grid is not None:
+                cells = grid[0]
+                ext = (int(cells[:, 0].max() - cells[:, 0].min()) + 1, int(cells[:, 1].max() - cells[:, 1].min()) + 1)
+                if best is None or ext[0] * ext[1] > best[0] * best[1]:
+                    best = ext
+        extents.append(best)
+        places.append(seen)
+    counts = Counter(e for e in extents if e)
+    if not counts:
+        return None
+    layout = max(counts, key=lambda e: (counts[e], e[0] * e[1]))
+    pockets = layout[0] * layout[1]
+    loose = [0] * len(views)
+    for c in [*cards, *unsure]:
+        t = c.get("t") or 0.0
+        k = next((k for k, (a, b) in enumerate(views) if a / fps <= t <= (b + 1) / fps), None)
+        if k is None:
+            continue  # a carta de relance na virada da página: fora das páginas
+        quad = c.get("quad")
+        if quad is None:
+            loose[k] += 1
+        elif not any(_iou(np.float32(quad), o) >= SAME_POCKET for o in places[k]):
+            places[k].append(np.float32(quad))
+    filled = [len(p) + n for p, n in zip(places, loose)]
+    short = [{"t": round(a / fps, 1), "t_end": round((b + 1) / fps, 1), "missing": pockets - f}
+             for (a, b), f in zip(views, filled) if f < pockets]
+    return {"pages": len(views), "layout": list(layout), "pockets": pockets, "blank": sum(p["missing"] for p in short),
+            "short_pages": short}
 
 
 def crop(frame: np.ndarray, quad: np.ndarray) -> np.ndarray:
