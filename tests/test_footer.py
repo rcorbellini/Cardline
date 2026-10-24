@@ -61,6 +61,10 @@ def test_the_star_between_the_set_and_the_language_is_a_foil():
     assert footer.foil("HOBEN", "mtg-hob", "212") is None  # sem ler o que há entre o set e o idioma
     assert footer.foil("287★ | 40K·EN", "mtg-40k", "287★") is False  # a estrela no número de uma promo não é a da foil
     assert footer.foil("099 | VOC★EN", "mtg-plst", "VOC-99") is True  # na The List, o set do rodapé é o original
+    # o "+" pode ser o ponto mal lido: só vale sem o ponto em outra leitura (a #92, com o OCR na faixa do tamanho dela)
+    assert footer.foil("Bilbo | .067# | LTC+ENYYCHLLO | Bibo | .0078 | LTC·ENYYCIIO", "mtg-ltc", "78") is False  # Model of Unity
+    assert footer.foil("U04A0 | LTR+ENMAEAEA | U04A0 | LTNEN", "mtg-ltr", "440") is True  # Rosie Cotton, foil
+    assert footer.foil("HOB★EN | HOB·EN", "mtg-hob", "196") is True  # a estrela de verdade vale mesmo com o ponto noutra leitura
 
 
 def test_the_number_with_the_printed_set_size_points_to_the_printing():
