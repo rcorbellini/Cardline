@@ -1145,6 +1145,20 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   do recorte de 0,16 para 0,40 s) e a pipeline também (a #16 igual, a #112 30 s mais lenta). O ffmpeg novo, por si, muda os
   pixels do HDR (±2): trocar o binário seria classe B sem ganho. Os números em `gpu.md` ("Medido depois do reinício").
 
+## O OCR na placa da NVIDIA (24/10/2026)
+
+- **O pedido do dono:** a ordem do `gpu.md` (o OCR no onnxruntime-gpu, num ambiente à parte, a bancada inteira, nenhuma carta a
+  menos); depois, "carta branca pra mudar tudo que for necessário, desde que não perdemos" a melhor imagem, a carta e a versão
+  (a coleção, a foil).
+- **O que ficou:** o extra `ocr-gpu` (o `onnxruntime-gpu` 1.30.0 com o CUDA e o cuDNN do pip), em conflito declarado com o `ocr`
+  (os dois instalam o módulo `onnxruntime`; o `onnxruntime` que o rapidocr pede sai pelo `override-dependencies`, como o
+  `opencv-python`); `CARDLINE_OCR=cuda` no serviço; três sessões na placa divididas pelas threads; a volta para a CPU por
+  pipeline, nunca alternando.
+- **Por quê:** a bancada inteira saiu idêntica campo a campo nos 11 casos, com as pipelines de Magic 23 a 59% mais rápidas (a
+  #112 de 15,6 para 9,9 min); o rodapé, 4 a 7 vezes mais rápido. Os números em `gpu.md` ("Medido depois do reinício").
+- **O que o OCR rápido abre (para medir):** o rodapé lido em mais quadros por carta (hoje até 3 outros só quando nada é legível)
+  e o rodapé sem cortar a ampliação: o reconhecimento da impressão e da foil nas pilhas pequenas.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

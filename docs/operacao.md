@@ -109,6 +109,11 @@ uma versão mais nova do cardline").
   segue sem ler o rodapé e nada muda. Lê o set, o número e a estrela da foil de cada carta: ~2 s por carta na CPU (3 leituras,
   2 núcleos; a carta sem nada legível lê até 3 outros quadros), uns 3 min num deck de 100. A carta ilegível segue a impressão
   que o rodapé confirmou nas outras cópias dela. Desliga com `footer_ocr = false`.
+- **OCR na placa da NVIDIA (desde 24/10/2026, na produção):** o extra `ocr-gpu` no lugar do `ocr` (`uv sync --extra narracao
+  --extra foil --extra ocr-gpu`; os dois brigam pelo mesmo módulo e o uv recusa juntos) e `CARDLINE_OCR=cuda` (está no
+  `deploy/cardline.service`). O rodapé passa a ~0,4 s por carta, o mesmo texto (bancada de 24/10 em `gpu.md`). Três sessões na
+  placa (~2,2 GB), divididas pelas leituras; antes, a pipeline descarrega os modelos do Ollama. O log da pipeline diz "OCR na
+  GPU"; se a placa não abrir ou falhar no meio, diz "OCR na GPU indisponível/falhou" e a pipeline segue inteira na CPU.
 - **Conferência com IA:** precisa do Ollama rodando com o modelo do `verify_model`.
 
 ## Reconhecimento mais rápido (chaves e HNSW)

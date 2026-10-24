@@ -61,6 +61,8 @@ class _Gpu:
 
         self.path, self.lock, self.cpu = path, threading.Lock(), None
         self.session = ort.InferenceSession(path, _options(), providers=[("CUDAExecutionProvider", CUDA)])
+        if "CUDAExecutionProvider" not in self.session.get_providers():  # o onnxruntime de CPU abre na CPU, só com um aviso
+            raise RuntimeError(f"sem o provedor CUDA (há {', '.join(ort.get_available_providers())})")
 
     def __getattr__(self, name):
         return getattr(self.session, name)
@@ -83,19 +85,54 @@ class _Gpu:
         return self.cpu.run(names, feed, options)
 
 
-def _on_gpu(eng) -> None:
-    """Troca as três sessões de CPU do motor pelas da placa (uma de cada modelo para o processo inteiro)."""
-    with _gpu_lock:
-        if not _gpu:
-            import onnxruntime
+def _free_ollama() -> None:
+    """Descarrega os modelos do Ollama da placa (a narração e a conferência com IA o recarregam quando precisarem): a placa de
+    8 GB não cabe um modelo de 5 GB e o OCR juntos, e a pipeline tem a prioridade."""
+    import json
+    import urllib.request
 
-            onnxruntime.preload_dlls()  # o CUDA e o cuDNN vêm do pip (os pacotes nvidia-*)
+    host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+    try:
+        loaded = json.loads(urllib.request.urlopen(f"{host}/api/ps", timeout=2).read()).get("models", [])
+        for m in loaded:
+            body = json.dumps({"model": m["name"], "keep_alive": 0}).encode()
+            urllib.request.urlopen(urllib.request.Request(f"{host}/api/generate", body, {"Content-Type": "application/json"}),
+                                   timeout=10).close()
+    except (OSError, ValueError):
+        pass
+
+
+def _on_gpu(eng) -> None:
+    """Troca as três sessões de CPU do motor pelas da placa (uma de cada modelo para o processo inteiro). Se a placa não abrir
+    (sem o onnxruntime-gpu, sem o driver), o motor fica com as de CPU, e a pipeline inteira também."""
+    with _gpu_lock:
+        if _on_cpu.is_set():
+            return
         holders = ((eng.text_det.infer, "session"), (eng.text_cls.infer, "session"), (eng.text_rec.session, "session"))
-        for holder, attr in holders:
-            path = getattr(holder, attr)._model_path
-            if path not in _gpu:
-                _gpu[path] = _Gpu(path)
-            setattr(holder, attr, _gpu[path])
+        try:
+            if not _gpu:
+                import onnxruntime
+
+                onnxruntime.set_default_logger_severity(3)  # sem o aviso de "plugin EP" a cada sessão
+                if "CUDAExecutionProvider" not in onnxruntime.get_available_providers():
+                    raise RuntimeError("o onnxruntime instalado é o de CPU (o extra é o ocr-gpu)")
+                _free_ollama()
+                onnxruntime.preload_dlls()  # o CUDA e o cuDNN vêm do pip (os pacotes nvidia-*)
+            sessions = []
+            for holder, attr in holders:
+                path = getattr(holder, attr)._model_path
+                if path not in _gpu:
+                    _gpu[path] = _Gpu(path)
+                sessions.append(_gpu[path])
+        except Exception as e:  # noqa: BLE001 - a placa que não abre é a pipeline na CPU, registrada
+            _on_cpu.set()
+            print(f"  OCR na GPU indisponível ({str(e).splitlines()[0][:160]}): a pipeline lê na CPU", flush=True)
+            return
+        if len(_gpu) == 3 and not getattr(_on_gpu, "told", False):
+            _on_gpu.told = True
+            print("  OCR na GPU", flush=True)
+        for (holder, attr), session in zip(holders, sessions):
+            setattr(holder, attr, session)
 
 
 class Unavailable(RuntimeError):

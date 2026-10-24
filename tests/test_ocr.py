@@ -145,3 +145,88 @@ def test_the_fixed_words_at_the_foot_of_a_pokemon_card_tell_the_language():
     assert titlelang.by_fixed_words("Voce so pode Jogar carta de Apoiador") is None  # a carta de Apoiador não tem o pé
     assert titlelang.by_fixed_words("lotcalingmusak cquea 7x2 Recuo") == "pt"  # uma basta
     assert titlelang.by_fixed_words("x2 Resistencia") is None  # "resistencia" e "resistance" se parecem demais
+
+
+def _fresh_gpu_state(monkeypatch):
+    monkeypatch.setattr(ocr, "_local", threading.local())
+    monkeypatch.setattr(ocr, "_gpu", {})
+    monkeypatch.setattr(ocr, "_on_cpu", threading.Event())
+    monkeypatch.setattr(ocr, "DEVICE", "cuda")
+    monkeypatch.setattr(ocr, "_free_ollama", lambda: None)
+
+
+def _text_image() -> np.ndarray:
+    img = np.full((60, 360, 3), 255, np.uint8)
+    cv2.putText(img, "DMU 0271 EN", (10, 42), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 0), 2)
+    return img
+
+
+def test_without_the_gpu_package_the_ocr_reads_on_the_cpu_and_says_so(monkeypatch, capsys):
+    """CARDLINE_OCR=cuda com o onnxruntime de CPU (o extra `ocr`, não o `ocr-gpu`): a pipeline lê na CPU e o log diz. O
+    onnxruntime de CPU abriria a sessão "na GPU" na CPU, só com um aviso, e o log diria GPU."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    import onnxruntime
+
+    _fresh_gpu_state(monkeypatch)
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: ["CPUExecutionProvider"])
+    eng = ocr.engine("rodapé")
+    assert type(eng.text_det.infer.session) is onnxruntime.InferenceSession and ocr._on_cpu.is_set()
+    assert "OCR na GPU indisponível" in capsys.readouterr().out
+    assert type(ocr.engine().text_det.infer.session) is onnxruntime.InferenceSession  # o outro motor também fica na CPU
+
+
+def test_a_failure_on_the_gpu_redoes_the_reading_on_the_cpu_for_the_rest_of_the_pipeline(monkeypatch, capsys):
+    """A placa que falha no meio (a memória acabou, o driver caiu) não quebra a pipeline: a inferência que falhou é refeita na
+    CPU, com as opções que o RapidOCR usa lá, e todos os modelos ficam na CPU dali em diante (a pipeline não alterna)."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    import onnxruntime
+
+    monkeypatch.setattr(ocr, "_local", threading.local())
+    expected = ocr.engine("rodapé")(_text_image(), use_cls=False)[0]
+    _fresh_gpu_state(monkeypatch)
+    calls = []
+
+    class Broken:  # uma sessão "da placa" que responde as entradas e saídas, mas falha ao rodar
+        def __init__(self, path):
+            self.real = onnxruntime.InferenceSession(path, providers=["CPUExecutionProvider"])
+
+        def __getattr__(self, name):
+            return getattr(self.real, name)
+
+        def run(self, *a):
+            calls.append(1)
+            raise RuntimeError("Failed to allocate memory for requested buffer")
+
+    real = ocr._Gpu
+
+    def fake_gpu(path):
+        g = object.__new__(real)
+        g.path, g.lock, g.cpu, g.session = path, threading.Lock(), None, Broken(path)
+        return g
+
+    monkeypatch.setattr(onnxruntime, "get_available_providers", lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"])
+    monkeypatch.setattr(onnxruntime, "preload_dlls", lambda: None, raising=False)
+    monkeypatch.setattr(ocr, "_Gpu", fake_gpu)
+    eng = ocr.engine("rodapé")
+    assert type(eng.text_det.infer.session).__name__ == "_Gpu"
+    assert eng(_text_image(), use_cls=False)[0] == expected
+    assert ocr._on_cpu.is_set() and len(calls) == 1  # uma falha só: o resto já foi direto para a CPU
+    assert capsys.readouterr().out.count("OCR na GPU falhou") == 1
+
+
+def test_on_the_gpu_the_text_read_is_the_one_read_on_the_cpu(monkeypatch):
+    """A ligação de verdade, só onde há a placa e o onnxruntime-gpu: o mesmo texto nos dois (na bancada de 24/10, os 565
+    rodapés e as 11 pipelines saíram iguais campo a campo). A confiança da leitura muda na 6ª casa: as contas da placa."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    import onnxruntime
+
+    if "CUDAExecutionProvider" not in onnxruntime.get_available_providers():
+        pytest.skip("sem o onnxruntime-gpu")
+    monkeypatch.setattr(ocr, "_local", threading.local())
+    monkeypatch.setattr(ocr, "DEVICE", "cpu")
+    on_cpu = ocr.engine("rodapé")(_text_image(), use_cls=False)[0]
+    _fresh_gpu_state(monkeypatch)
+    eng = ocr.engine("rodapé")
+    assert isinstance(eng.text_det.infer.session, ocr._Gpu) and "CUDAExecutionProvider" in eng.text_det.infer.session.get_providers()
+    on_gpu = eng(_text_image(), use_cls=False)[0]
+    assert on_cpu and [(box, text) for box, text, _ in on_gpu] == [(box, text) for box, text, _ in on_cpu]  # a confiança muda

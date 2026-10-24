@@ -6,8 +6,9 @@ este trabalho estão em `aprendizados-cadastro-video.md` ("Velocidade e OCR") e 
 com menos ampliação"); as medições de 17/10 (a narração, o overlay, o FLANN contra a busca exata), em
 `experimento-desempenho.md`.
 
-Depois do reinício (24/10), o driver, o Ollama e o NVDEC foram medidos: veja "Medido depois do reinício", logo abaixo. O NVDEC
-não vale; o próximo é o OCR na GPU.
+Depois do reinício (24/10), o driver, o Ollama, o NVDEC e o OCR foram medidos: veja "Medido depois do reinício", logo abaixo.
+O NVDEC não vale; o OCR na GPU foi publicado (as pipelines de Magic 23 a 59% mais rápidas, o mesmo resultado campo a campo). O
+próximo é a foil e a narração com o torch CUDA.
 
 ## Medido depois do reinício (24/10/2026)
 
@@ -46,6 +47,35 @@ não vale; o próximo é o OCR na GPU.
   não nos três 4K HDR (#16, #33, #51): no máximo ±2 num punhado de pixels (arredonda para 100% iguais). Na bancada inteira da #16
   muda o texto lido de um rodapé (Vaporeon), três quadriláteros e o melhor quadro de uma carta, sem nenhuma carta mudar. O
   binário de hoje fica.
+- **O OCR na GPU: o mesmo resultado, publicado.** O `onnxruntime-gpu` 1.30.0 (a versão do de CPU), com o CUDA 13 e o cuDNN 9
+  pelo pip, no extra `ocr-gpu`; a chave é `CARDLINE_OCR=cuda` (`ocr.DEVICE`).
+  - *O desenho:* as faixas e o rodapé usam os mesmos três modelos, então há uma sessão de cada na placa para o processo
+    inteiro, dividida pelas threads, com uma inferência por vez (`ocr._Gpu`). Com uma sessão por thread (o primeiro desenho),
+    4 threads chegaram a 7,6 GB e estouraram a placa na #88; dividindo, o pico é 2,2 GB. O RapidOCR 1.4.4 abriria o CUDA com a
+    busca EXHAUSTIVE do cuDNN, refeita a cada tamanho de imagem: as sessões são do cardline, com a heurística, sem o TF32 e com
+    um teto de 3 GB cada. Antes de abrir, a pipeline descarrega os modelos do Ollama.
+  - *A volta para a CPU:* sem o onnxruntime-gpu ou sem a placa, a pipeline lê na CPU ("OCR na GPU indisponível"); uma falha
+    no meio refaz a leitura na CPU e deixa o resto da pipeline lá ("OCR na GPU falhou"), nunca alternando. O onnxruntime de CPU
+    abre uma sessão pedida no CUDA na CPU com só um aviso: a sessão confere o provedor de verdade.
+  - *O rodapé* nos 565 recortes de Magic da bancada: o mesmo texto em todos; 883 s em 4 threads na CPU, 126 s na GPU (0,34 a
+    0,38 s por carta, contra 1,5 a 1,95). A confiança da leitura muda na 6ª casa decimal: é classe B, mas o texto não mudou.
+  - *A bancada* (os 11 casos recomeçados de `events`, o mesmo ponto da `20261024-final`): todos idênticos campo a campo.
+
+    | Caso | Tempo (publicado → OCR na GPU) | O rodapé | O nome pelo título |
+    |---|---|---|---|
+    | #112 pilha | 15,6 → 9,9 min | 257 → 56 s | |
+    | #105 pilha | 19,2 → 14,3 min | 250 → 80 s | 55 → 16 s |
+    | #106 pilha | 16,1 → 11,1 min | 220 → 42 s | 53 → 16 s |
+    | #108 pilha | 9,7* → 6,7 min | 102 → 18 s | 36 → 12 s |
+    | #92 pilha | 8,0* → 6,2 min | 67 → 10 s | 27 → 6 s |
+    | #91 mesa | 3,9 → 1,6 min | 122 → 21 s | 35 → 8 s |
+    | #16 álbum | 3,3 → 1,7 min | 75 → 13 s | |
+    | #107 abertura | 0,8 → 0,3 min | 16 → 3 s | 20 → 5 s |
+    | #33, #51 (Lorcana) | 0,3 → 0,3 min | | |
+
+    (*) a referência rodou ao lado de outro teste. A #88 não se compara: a referência dela recomeçou de "as cartas". Os buracos
+    também caem pela metade (o título lido neles: a #105 de 88 para 45 s).
+  - *O que sobra nas pilhas,* agora: os quadros sem carta (~5 min na #112: o SIFT e o FLANN) e a leitura do vídeo (~4,5 min).
 - **Para baratear a leitura do HDR** (o fichário e as aberturas de Lorcana): o tonemap na GPU (libplacebo) ou um filtro mais
   barato. É B: pede a bancada.
 

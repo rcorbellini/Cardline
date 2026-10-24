@@ -127,6 +127,10 @@ em `gpu.md`.
   mostra o ffmpeg com o cano quebrado. Rode com `MEM=24G` (a memória que a bancada assume).
 - **Uma referência recomeçada (`--de`) não serve para comparar uma rodada inteira:** a #112 inteira saiu diferente da
   `20261024-final` em quadriláteros e instantes, e idêntica a outra rodada inteira. Compare inteira com inteira.
+- **Uma sessão do OCR por thread estoura a placa:** com 4 threads (cada uma com os três modelos), 7,6 GB e a #88 caiu sem
+  memória; o onnxruntime não devolve a memória da arena. Uma sessão por modelo, dividida, fica em 2,2 GB e no mesmo tempo.
+- **O onnxruntime de CPU aceita o provedor CUDA em silêncio:** abre na CPU com um aviso. Confira `get_providers()` da sessão
+  antes de dizer no log que está na GPU.
 - **Os casos sem gabarito (#108, #112) não rodam pela lista da bancada:** `bancada.py 112` sai com a tabela vazia; use
   `--um 112 --saida DIR`.
 
@@ -136,5 +140,5 @@ em `gpu.md`.
 - Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") já corrige o da carta quando o set é lido.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.
-- A GPU: o NVDEC medido e descartado em 24/10; o próximo é o OCR na GPU (`gpu.md`).
+- A GPU: o NVDEC descartado e o OCR na GPU publicado em 24/10; o próximo é a foil e a narração com o torch CUDA (`gpu.md`).
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.

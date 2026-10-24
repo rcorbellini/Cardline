@@ -45,7 +45,7 @@ baixa o modelo CLIP (~600 MB). O extra `ocr` (~16 MB de modelo, CPU) lê o **rod
 e número) e a foil (a estrela no lugar do ponto). No Pokémon de 2023 em diante, o rodapé dá a impressão exata (a sigla do
 set e o número) e o idioma.
 `uv run cardline voz --amostras` grava uma amostra de cada voz (~6 min), para ouvir e escolher na página. As piadas do
-roteiro são escritas por um modelo do Ollama (`gemma3:4b` por padrão); sem Ollama, o roteiro sai sem elas.
+roteiro são escritas por um modelo do Ollama (`gemma3:4b` por padrão); sem Ollama, o roteiro sai sem elas. Com uma placa da NVIDIA, use o extra `ocr-gpu` no lugar do `ocr`, com `CARDLINE_OCR=cuda` (`docs/operacao.md`).
 
 `uv run cardline sync --sets 1,2` indexa só os sets que você abre. Os preços das cartas de cada pipeline
 são atualizados no próprio passo de preços, então o `sync` só precisa rodar de novo quando sair um set novo

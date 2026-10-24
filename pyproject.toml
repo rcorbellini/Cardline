@@ -34,6 +34,14 @@ foil = [
 
 # o rodapé da carta de Magic por OCR (~16 MB de modelo, em CPU): a impressão exata (set e número) e a foil (a estrela)
 ocr = [
+    "onnxruntime>=1.30",
+    "rapidocr-onnxruntime>=1.4.4",
+]
+
+# o mesmo OCR na placa da NVIDIA (CARDLINE_OCR=cuda; ~3 GB de CUDA e cuDNN pelo pip): o mesmo texto na bancada, 4 a 7 vezes
+# mais rápido. No lugar do extra `ocr`, nunca junto: os dois pacotes instalam o mesmo módulo `onnxruntime`
+ocr-gpu = [
+    "onnxruntime-gpu[cuda,cudnn]==1.30.0",  # o da bancada de 24/10
     "rapidocr-onnxruntime>=1.4.4",
 ]
 
@@ -56,9 +64,11 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-# o rapidocr pede o opencv-python, que briga com o opencv-python-headless pelo mesmo `cv2`: a versão sem interface basta
+# o rapidocr pede o opencv-python, que briga com o opencv-python-headless pelo mesmo `cv2`: a versão sem interface basta; e
+# pede o onnxruntime, que os extras `ocr` e `ocr-gpu` escolhem (o de CPU ou o da placa)
 [tool.uv]
-override-dependencies = ["opencv-python; sys_platform == 'never'"]
+override-dependencies = ["opencv-python; sys_platform == 'never'", "onnxruntime; sys_platform == 'never'"]
+conflicts = [[{ extra = "ocr" }, { extra = "ocr-gpu" }]]
 
 # torch só de CPU: bem menor que o pacote com CUDA, e a narração e a detecção de foil rodam bem na CPU
 [tool.uv.sources]
