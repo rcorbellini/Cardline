@@ -384,6 +384,7 @@ def wait_for_memory(need: int, progress: Progress, sleep=None) -> bool:
 
 GRID_DETECT_FPS = 4.0  # cadastro: frames por segundo na detecção dos sets...
 GRID_DETECT_FRAMES = 160  # ...e o máximo de frames do vídeo todo (um vídeo longo analisa menos por segundo)
+DETECT_THREADS = 8  # as threads da detecção dos sets (no máximo metade dos núcleos)
 SET_CANDIDATE_INLIERS = 6  # cadastro: um set visto com pelo menos isso, no índice leve, é conferido com o índice dele
 SET_CANDIDATES = 20  # até quantos sets candidatos conferir (com 6, os sets de um vídeo com muitos sets de poucas cartas ficavam de fora: na #80, 4 sets perdidos)
 SET_CHECK_FRAMES = 3  # os frames em que o candidato apareceu melhor
@@ -424,10 +425,13 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     frames = _keyframes(settings, info, side) if settings.detect_keyframes and not every else None
     expected = len(frames) if frames is not None else int(info.duration * fps) + 1
     work = expected * (1 + len(batches))
-    threads = max(1, settings.workers)
+    # as threads dos pontos e da busca (pouca memória cada: o frame e os pontos dele; o `workers` limita os processos que montam
+    # índices inteiros), cada uma num núcleo: na #88, o SIFT de 24 frames levava 16,4 s com o OpenCV em todos os núcleos, 9,4 s
+    # em 8 threads de um núcleo e 26,5 s em 3 (os mesmos pontos em todos)
+    threads = max(1, min(DETECT_THREADS, (os.cpu_count() or 2) // 2))
     cv_threads = cv2.getNumThreads()
     if threads > 1:
-        cv2.setNumThreads(1)  # a concorrência é das nossas threads (os pontos e a busca), não de dentro do OpenCV
+        cv2.setNumThreads(1)
     try:
         local = threading.local()
 
@@ -474,7 +478,7 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
                 import faiss
 
                 omp = faiss.omp_get_max_threads()
-                faiss.omp_set_num_threads(1)  # cada busca no HNSW num núcleo
+                faiss.omp_set_num_threads(1)
             try:
                 with ThreadPoolExecutor(threads) as pool:
                     for n, got in enumerate(pool.map(found, feats)):

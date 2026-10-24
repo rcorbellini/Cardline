@@ -48,10 +48,8 @@ def test_the_hnsw_index_gives_the_same_sets_as_the_batches(world, monkeypatch):
 
 
 def test_the_detection_in_threads_finds_what_one_frame_at_a_time_finds(world, monkeypatch):
-    """Os pontos de cada frame e a busca no índice HNSW em threads (`detect_sets`): os sets, os de leve e as cartas vistas são os
-    de um frame por vez, na ordem dos frames."""
-    import dataclasses
-
+    """Os pontos de cada frame e a busca (no índice HNSW ou nos lotes do FLANN) em threads (`detect_sets`): os sets, os de leve e
+    as cartas vistas são os de um frame por vez, na ordem dos frames."""
     settings, arts = world
     blank = np.full_like(arts["1"], 128)
     frames = [arts["2"], blank, arts["1"], arts["2"], arts["3"], arts["2"], blank, arts["1"], arts["2"], arts["2"]]
@@ -60,10 +58,11 @@ def test_the_detection_in_threads_finds_what_one_frame_at_a_time_finds(world, mo
     monkeypatch.setattr(scan, "LIGHT_BUDGET", 1)  # sem o HNSW, um set por lote do FLANN
     info = VideoInfo(settings.root / "v.mp4", 500, 700, 5.0, 2.0, None, None, False)
 
-    def detect(workers: int):
+    def detect(threads: int):
+        monkeypatch.setattr(scan, "DETECT_THREADS", threads)
+        monkeypatch.setattr(scan.os, "cpu_count", lambda: 16)
         weak, seen = [], set()
-        sets = scan.detect_sets(dataclasses.replace(settings, workers=workers), info, lambda frac, msg: None, game="lorcana",
-                                every=True, weak=weak, seen_cards=seen)
+        sets = scan.detect_sets(settings, info, lambda frac, msg: None, game="lorcana", every=True, weak=weak, seen_cards=seen)
         return sets, weak, sorted(seen)
 
     batches = detect(1)
