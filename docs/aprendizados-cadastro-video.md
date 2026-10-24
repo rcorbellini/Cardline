@@ -88,6 +88,7 @@ em `gpu.md`.
 | **Os buracos conferidos por set, em processos** | Idêntico porque a homografia tem um gerador próprio e as árvores do FLANN são semeadas por set: montar o índice uma vez para todos os buracos dá os mesmos pontos | `pile.points_by_set` |
 | **A detecção dos sets em 8 threads** | O SIFT e a busca não sorteiam pelo gerador do OpenCV; as árvores dos lotes ficam no processo principal, na sequência de sempre. Idêntica nos 9 vídeos | `scan.detect_sets` |
 | **Os preços buscados durante o scan** | Buscar não é gravar: o passo dos preços grava o que veio na hora dele, e o banco muda quando mudava | `pipeline.PricesAhead` |
+| **A foil pela forma da estrela no rodapé** (24/10) | A estrela que o OCR engole está nítida na imagem: o vão entre o código e o idioma (pelas caixas de cada letra) mede estrela ou ponto. Com o fundo escuro e a confirmação em outro quadro, 18 foil a mais na bancada, nenhum ponto virou foil | `footer.star` |
 | **A prova campo a campo, não só pelas cartas** | Comparar todos os campos de cada carta e de cada item para conferir pegou o que a nota não mostra: o texto guardado de um título com um espaço a mais e o fim de uma carta 0,1 s antes | `scripts/bench/identico.py` |
 
 ### O que não deu certo (e o motivo)

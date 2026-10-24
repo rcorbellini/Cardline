@@ -1170,6 +1170,23 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que não foi:** a foil na GPU (17,6 s por pipeline, pouco a ganhar) e a busca exata na GPU (muda o resultado; projeto à
   parte, ver `gpu.md`).
 
+## A foil pela forma da estrela do rodapé (24/10/2026)
+
+- **O pedido do dono:** reconhecer mais (a carta e a versão: a coleção, foil e não foil), sem perder o que já funciona.
+- **O achado:** o OCR engole ou lê errado a estrela entre o set e o idioma ("HOBEN"); a #88 tinha 10 foil marcadas à mão pelo
+  dono com a estrela nítida no recorte. O CLIP sozinho não serve para marcar (AUC 0,71, 59% de precisão).
+- **O que ficou (`footer.star`, `footer.apply`):** o vão entre a última letra do código e a primeira do idioma, pelas caixas de
+  cada letra do OCR; o maior borrão claro nele, na altura da linha: estrela (largura 0,40 a 0,65, área 0,12 a 0,30), ponto ou sem
+  certeza. Só no fundo escuro (a carta sem borda sobre a arte clara fica sem certeza), e só marca foil se o recorte lido mostra a
+  estrela, outro quadro da carta confirma e nenhum mostra o ponto. Só soma: o ponto visto não tira a foil lida.
+- **A bancada** (os 11 casos de `events`, contra a publicada): só a foil mudou, 18 cartas de comum para foil, conferidas uma a uma
+  no recorte ampliado (a estrela em todas; a da Jan Jansen, nos quadros do vídeo em resolução original). Nenhuma carta, impressão
+  ou idioma mudou. Custo: 4 a 14 s a mais no rodapé por pipeline.
+- **O que foi descartado no caminho:** a forma num quadro só (na primeira bancada, o "LTC • EN" da #88 virou foil: o ponto borrado
+  num quadro) e sem a trava do fundo (a Red Hulk da #108: o ponto sobre a arte clara mede como estrela em todos os quadros).
+- **O que sobra:** a foil vista num quadro só (a Rampant Growth da #105, a Rosie Cotton da #92) não é marcada; 17 foil têm o rodapé
+  borrado demais para o texto e para a forma.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
