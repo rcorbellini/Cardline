@@ -6,6 +6,7 @@ aqui fica o motor, a leitura de uma faixa e a comparação do texto lido com os 
 from __future__ import annotations
 
 import difflib
+import os
 import threading
 import unicodedata
 
@@ -24,6 +25,77 @@ PARALLEL = 4  # quantas leituras de cartas diferentes rodam juntas (cada uma com
 #   nos vídeos pequenos, saíam de outro jeito: a #88 perdeu a impressão da Swiftfoot Boots (o "271" do rodapé) e trocou 6 foils
 #   (3 certas a mais, 3 certas a menos: a estrela lida como "+", "*", "·" ou nada, nos dois motores).
 DETECTION = {"faixa": {"det_limit_type": "min", "det_limit_side_len": 480}, "rodapé": {}}
+
+
+# O OCR na GPU (CARDLINE_OCR=cuda, com o onnxruntime-gpu): as contas em float da GPU não são as da CPU, então o texto pode mudar
+# (a bancada decide). As faixas e o rodapé usam os mesmos três modelos: uma sessão de cada na placa, dividida por todas as
+# threads, com uma inferência por vez (a memória da placa fica a de uma leitura; o resto da leitura segue em paralelo na CPU). O
+# RapidOCR 1.4.4 abriria a sua com a busca EXHAUSTIVE do cuDNN, refeita a cada tamanho de imagem (cada faixa tem o seu): aqui, a
+# heurística, sem o TF32 da Ampere (menos precisão). Se a placa falhar, a pipeline segue inteira na CPU dali em diante (`_Gpu`).
+DEVICE = os.environ.get("CARDLINE_OCR", "cpu")
+CUDA = {"device_id": 0, "cudnn_conv_algo_search": "HEURISTIC", "use_tf32": 0, "arena_extend_strategy": "kSameAsRequested",
+        "gpu_mem_limit": int(os.environ.get("CARDLINE_OCR_MB", "3072")) * 2**20}
+_gpu: dict[str, _Gpu] = {}
+_gpu_lock = threading.Lock()
+_on_cpu = threading.Event()  # a placa falhou: tudo na CPU daqui em diante
+
+
+def _options():
+    """As opções de sessão que o RapidOCR usa na CPU (`OrtInferSession`), com o limite de threads do `engine`."""
+    import onnxruntime as ort
+
+    opt = ort.SessionOptions()
+    opt.log_severity_level = 4
+    opt.enable_cpu_mem_arena = False
+    opt.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    opt.intra_op_num_threads, opt.inter_op_num_threads = THREADS, 1
+    return opt
+
+
+class _Gpu:
+    """Um modelo do OCR na placa, no lugar da sessão de CPU de cada motor. Uma inferência por vez; a primeira falha (a memória
+    da placa, o driver) passa este e os outros modelos para a CPU até o fim do processo, e refaz a inferência lá."""
+
+    def __init__(self, path: str):
+        import onnxruntime as ort
+
+        self.path, self.lock, self.cpu = path, threading.Lock(), None
+        self.session = ort.InferenceSession(path, _options(), providers=[("CUDAExecutionProvider", CUDA)])
+
+    def __getattr__(self, name):
+        return getattr(self.session, name)
+
+    def run(self, names, feed, options=None):
+        if not _on_cpu.is_set():
+            try:
+                with self.lock:
+                    return self.session.run(names, feed, options)
+            except Exception as e:  # noqa: BLE001 - qualquer falha da placa vira a leitura na CPU, registrada
+                if not _on_cpu.is_set():
+                    _on_cpu.set()
+                    print(f"  OCR na GPU falhou ({str(e).splitlines()[0][:160]}): o resto da pipeline lê na CPU", flush=True)
+        with self.lock:
+            if self.cpu is None:
+                import onnxruntime as ort
+
+                self.cpu = ort.InferenceSession(self.path, _options(), providers=[("CPUExecutionProvider",
+                                                                                   {"arena_extend_strategy": "kSameAsRequested"})])
+        return self.cpu.run(names, feed, options)
+
+
+def _on_gpu(eng) -> None:
+    """Troca as três sessões de CPU do motor pelas da placa (uma de cada modelo para o processo inteiro)."""
+    with _gpu_lock:
+        if not _gpu:
+            import onnxruntime
+
+            onnxruntime.preload_dlls()  # o CUDA e o cuDNN vêm do pip (os pacotes nvidia-*)
+        holders = ((eng.text_det.infer, "session"), (eng.text_cls.infer, "session"), (eng.text_rec.session, "session"))
+        for holder, attr in holders:
+            path = getattr(holder, attr)._model_path
+            if path not in _gpu:
+                _gpu[path] = _Gpu(path)
+            setattr(holder, attr, _gpu[path])
 
 
 class Unavailable(RuntimeError):
@@ -47,6 +119,8 @@ def engine(kind: str = "faixa"):
         # o limite vai no global: no RapidOCR 1.4.4, o global (-1, todos os núcleos) passa por cima do `det_`/`rec_`/`cls_`
         # de cada modelo (com os três em 2, o OCR usava 13 núcleos em média; com o global, 2, e o mesmo texto)
         eng = engines[kind] = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1, **DETECTION[kind])
+        if DEVICE == "cuda" and not _on_cpu.is_set():
+            _on_gpu(eng)
     return eng
 
 
