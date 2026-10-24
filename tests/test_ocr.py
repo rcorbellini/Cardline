@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from cardline import games, ocr, titlelang
+from cardline import footer, games, ocr, titlelang
 
 
 def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
@@ -18,13 +18,16 @@ def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
         assert (opts.intra_op_num_threads, opts.inter_op_num_threads) == (ocr.THREADS, 1)
 
 
-def test_the_text_is_looked_for_in_the_band_as_it_is(monkeypatch):
+def test_each_reading_enlarges_the_band_its_own_way_before_looking_for_the_text(monkeypatch):
     """No padrão, o RapidOCR amplia a imagem até 736 px no lado menor antes de procurar o texto: a faixa do título (154×936)
-    virava ~4500×736, e cada leitura levava 1 s. A faixa vai como é (só arredondada aos múltiplos de 32 que o modelo pede)."""
+    virava ~4500×736, e cada leitura levava 1 a 1,3 s. As faixas (o título) vão até 480 px, e o rodapé vai como é (só
+    arredondado aos múltiplos de 32 que o modelo pede)."""
     pytest.importorskip("rapidocr_onnxruntime")
     monkeypatch.setattr(ocr, "_local", threading.local())
-    det = ocr.engine().text_det
-    assert det.get_preprocess(936)(np.zeros((154, 936, 3), np.uint8)).shape == (1, 3, 160, 928)
+    band = np.zeros((154, 936, 3), np.uint8)
+    assert ocr.engine().text_det.get_preprocess(936)(band).shape == (1, 3, 480, 2912)
+    assert ocr.engine("rodapé").text_det.get_preprocess(936)(band).shape == (1, 3, 160, 928)
+    assert footer._ocr() is ocr.engine("rodapé") and ocr.engine() is not ocr.engine("rodapé")
 
 
 def test_each_thread_reads_with_its_own_engine_and_the_results_keep_the_order(monkeypatch):

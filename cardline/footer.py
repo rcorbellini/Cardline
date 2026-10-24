@@ -42,7 +42,7 @@ Unavailable = ocr.Unavailable
 
 
 def _ocr():
-    return ocr.engine()
+    return ocr.engine("rodapé")
 
 
 def read(crop: np.ndarray) -> str:

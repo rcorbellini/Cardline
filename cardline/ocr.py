@@ -14,10 +14,15 @@ import numpy as np
 
 THREADS = 2  # o OCR, sem limite, abre uma thread por núcleo e disputa a CPU com o resto da pipeline
 PARALLEL = 4  # quantas leituras de cartas diferentes rodam juntas (cada uma com o seu motor e `THREADS` threads)
-# a detecção procura o texto na faixa do tamanho que ela tem (só o que passa de 2000 px é reduzido). No padrão do RapidOCR ("min",
-# 736 px), a imagem era ampliada até 736 px no lado menor: a faixa do título (154×936) virava ~4500×736, e a leitura levava 1 s
-# (32 ms no tamanho dela, com o mesmo texto; o rodapé, de 1,8 para 0,38 s por carta: medido em 23/10)
-DET_LIMIT = "max"
+# Antes de procurar o texto, o RapidOCR amplia a imagem até 736 px no lado menor (o padrão): a faixa do título (154×936) virava
+# ~4500×736, e a leitura levava 1 a 1,3 s. Cada motor amplia de um jeito (`engine`, medido em 23 e 24/10):
+# - as faixas (o título, a linha de tipo, as palavras fixas): até 480 px. No tamanho dela (32 ms), o título com o reflexo da
+#   foil saía errado ("Eabled Dassaze" em vez de "Fabled Dassage", e a Fabled Passage da #88 sumia); com 480, nas 235 leituras
+#   do título ao longo das cartas fracas da #88 e da #92, 10 títulos a mais e 1 a menos que com 736, nenhum trocado, na metade
+#   do tempo;
+# - o rodapé: no tamanho dele (só o que passa de 2000 px é reduzido), de 1,8 para 0,38 s por carta, e na bancada as impressões,
+#   os idiomas e as foils que mudaram ficaram certos (o "+" que é o ponto mal lido: `footer.WEAK_STAR`).
+DETECTION = {"faixa": {"det_limit_type": "min", "det_limit_side_len": 480}, "rodapé": {"det_limit_type": "max"}}
 
 
 class Unavailable(RuntimeError):
@@ -27,9 +32,12 @@ class Unavailable(RuntimeError):
 _local = threading.local()
 
 
-def engine():
-    """O motor do OCR desta thread: as leituras em paralelo (`map_cards`) não dividem o mesmo."""
-    eng = getattr(_local, "engine", None)
+def engine(kind: str = "faixa"):
+    """O motor do OCR desta thread para `kind` (`DETECTION`): as leituras em paralelo (`map_cards`) não dividem o mesmo."""
+    engines = getattr(_local, "engines", None)
+    if engines is None:
+        engines = _local.engines = {}
+    eng = engines.get(kind)
     if eng is None:
         try:
             from rapidocr_onnxruntime import RapidOCR
@@ -37,7 +45,7 @@ def engine():
             raise Unavailable("o OCR precisa do extra: uv sync --extra ocr") from e
         # o limite vai no global: no RapidOCR 1.4.4, o global (-1, todos os núcleos) passa por cima do `det_`/`rec_`/`cls_`
         # de cada modelo (com os três em 2, o OCR usava 13 núcleos em média; com o global, 2, e o mesmo texto)
-        eng = _local.engine = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1, det_limit_type=DET_LIMIT)
+        eng = engines[kind] = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1, **DETECTION[kind])
     return eng
 
 
