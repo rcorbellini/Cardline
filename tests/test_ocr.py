@@ -20,13 +20,14 @@ def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
 
 def test_each_reading_enlarges_the_band_its_own_way_before_looking_for_the_text(monkeypatch):
     """No padrão, o RapidOCR amplia a imagem até 736 px no lado menor antes de procurar o texto: a faixa do título (154×936)
-    virava ~4500×736, e cada leitura levava 1 a 1,3 s. As faixas (o título) vão até 480 px, e o rodapé vai como é (só
-    arredondado aos múltiplos de 32 que o modelo pede)."""
+    virava ~4500×736, e cada leitura levava 1 a 1,3 s. As faixas (o título) vão até 480 px; o rodapé fica como sempre (no
+    tamanho dele, a #88 perdia uma impressão e trocava foils). As medidas saem arredondadas aos múltiplos de 32 que o modelo
+    pede."""
     pytest.importorskip("rapidocr_onnxruntime")
     monkeypatch.setattr(ocr, "_local", threading.local())
     band = np.zeros((154, 936, 3), np.uint8)
     assert ocr.engine().text_det.get_preprocess(936)(band).shape == (1, 3, 480, 2912)
-    assert ocr.engine("rodapé").text_det.get_preprocess(936)(band).shape == (1, 3, 160, 928)
+    assert ocr.engine("rodapé").text_det.get_preprocess(936)(band).shape == (1, 3, 736, 4480)
     assert footer._ocr() is ocr.engine("rodapé") and ocr.engine() is not ocr.engine("rodapé")
 
 

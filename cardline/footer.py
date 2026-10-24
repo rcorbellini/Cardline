@@ -29,10 +29,7 @@ import numpy as np
 from . import db, ocr
 
 LANGS = "EN|PT|SP|ES|FR|DE|IT|JP|JA|KO|RU|CS|CT|PH"
-STAR = "*★☆✦"  # como o OCR lê a estrela do rodapé da foil
-# ...e o "+", que pode ser a estrela ou o ponto mal lido: só vale sem o ponto lido em outra leitura (a Model of Unity da #92,
-# com o OCR na faixa do tamanho dela, saía "LTC+EN" numa leitura e "LTC·EN" em outra; a carta não é foil)
-WEAK_STAR = "+"
+STAR = "*+★☆✦"  # como o OCR lê a estrela do rodapé da foil
 DOT = "·•."
 BAND = 0.88  # o rodapé: daqui até o pé da carta (fração da altura do recorte)
 LINES = ((0.925, 0.955), (0.950, 0.985))  # as duas linhas da coleção (número; set, idioma e artista), na carta moderna
@@ -190,12 +187,11 @@ def foil(text: str, set_code: str, number: str) -> bool | None:
     tem a estrela mesmo sendo foil: None não diz que ela é comum."""
     code = re.escape(_code_number(set_code, number)[0])
     t = text.upper()
-    between = lambda marks: re.search(rf"(?<![A-Z0-9]){code}\s*[{re.escape(marks)}]\s*(?:{LANGS})", t)  # noqa: E731
-    if between(STAR):
+    if re.search(rf"(?<![A-Z0-9]){code}\s*[{re.escape(STAR)}]\s*(?:{LANGS})", t):
         return True
-    if between(DOT):
+    if re.search(rf"(?<![A-Z0-9]){code}\s*[{re.escape(DOT)}]\s*(?:{LANGS})", t):
         return False
-    return True if between(WEAK_STAR) else None
+    return None
 
 
 TIE_MARGIN = 0.05  # o desempate pela imagem só escolhe com essa folga sobre a segunda (na correlação das bordas do rodapé)

@@ -20,9 +20,10 @@ PARALLEL = 4  # quantas leituras de cartas diferentes rodam juntas (cada uma com
 #   foil saía errado ("Eabled Dassaze" em vez de "Fabled Dassage", e a Fabled Passage da #88 sumia); com 480, nas 235 leituras
 #   do título ao longo das cartas fracas da #88 e da #92, 10 títulos a mais e 1 a menos que com 736, nenhum trocado, na metade
 #   do tempo;
-# - o rodapé: no tamanho dele (só o que passa de 2000 px é reduzido), de 1,8 para 0,38 s por carta, e na bancada as impressões,
-#   os idiomas e as foils que mudaram ficaram certos (o "+" que é o ponto mal lido: `footer.WEAK_STAR`).
-DETECTION = {"faixa": {"det_limit_type": "min", "det_limit_side_len": 480}, "rodapé": {"det_limit_type": "max"}}
+# - o rodapé: como sempre (736). No tamanho dele, 4,7 vezes mais rápido, mas o separador e o número do rodapé, de poucos pixels
+#   nos vídeos pequenos, saíam de outro jeito: a #88 perdeu a impressão da Swiftfoot Boots (o "271" do rodapé) e trocou 6 foils
+#   (3 certas a mais, 3 certas a menos: a estrela lida como "+", "*", "·" ou nada, nos dois motores).
+DETECTION = {"faixa": {"det_limit_type": "min", "det_limit_side_len": 480}, "rodapé": {}}
 
 
 class Unavailable(RuntimeError):
