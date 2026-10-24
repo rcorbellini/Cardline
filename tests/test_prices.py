@@ -98,6 +98,45 @@ def test_the_pipeline_does_not_fetch_prices_already_fetched_today(settings, run,
     assert len(fetched) == 2
 
 
+def test_the_prices_of_the_detected_sets_come_while_the_cards_are_identified(settings, run, monkeypatch):
+    """A ligação: o passo de identificar as cartas começa a buscar os preços dos sets da detecção (`PricesAhead`); enquanto ele
+    roda, o banco fica como estava (a identificação vê o catálogo de antes), e o passo dos preços grava o que veio, sem buscar de
+    novo. O set que só aparece depois (aqui, nenhum) o passo busca na hora, como antes."""
+    import json
+
+    from cardline import scan as scan_mod
+
+    fetched = []
+    came = threading.Event()
+
+    def fetch(set_id):
+        fetched.append(set_id)
+        came.set()
+        return [lorcast_card("crd_a", "1", 3.0, 7.0), lorcast_card("crd_b", "2", 4.0, 8.0)]
+
+    monkeypatch.setattr("cardline.lorcast.fetch_set_cards", fetch)
+    monkeypatch.setattr(db, "now", lambda: "2026-10-27T12:00:00-03:00")  # outro dia: os preços do set não estão em dia
+    ctx = pipeline.RunContext(settings, db.connect(settings.db_path), run)
+    (ctx.dir / "sets.json").write_text(json.dumps({"auto": True, "sets": ["1"], "weak_sets": [], "seen_cards": []}))
+    seen = []
+
+    def identify(settings_, video, run_dir, set_codes, progress, **kw):
+        assert came.wait(5)  # a busca dos preços já foi à fonte...
+        ctx.prices_ahead._thread.join(5)
+        seen.append(db.card(ctx.con, "crd_a")["usd"])  # ...e nada mudou no banco
+        result = load_scan(run_dir)
+        result["recorded_at"] = None
+        save_scan(run_dir, result)
+        return result
+
+    monkeypatch.setattr(scan_mod, "scan_video", identify)
+    pipeline._scan(ctx)
+    assert seen == [1.0] and fetched == ["set_1"]
+    pipeline._prices(ctx)
+    assert fetched == ["set_1"]  # o passo dos preços não buscou de novo
+    assert db.card(ctx.con, "crd_a")["usd"] == 3.0  # e gravou o que veio
+
+
 def test_changing_the_video_currency_keeps_paid_and_marks_the_video_stale(settings, run):
     con = db.connect(settings.db_path)
     with con:

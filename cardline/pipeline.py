@@ -30,6 +30,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import threading
 import time
 import traceback
 from collections import Counter
@@ -317,6 +318,37 @@ def part_weights(con: sqlite3.Connection, run: sqlite3.Row, step: str, keys: lis
     return {k: max(1.0, sorted(times[k])[len(times[k]) // 2]) if k in times else 1.0 for k in keys}
 
 
+class PricesAhead:
+    """Os preços de hoje dos sets da detecção, buscados na fonte enquanto as cartas são identificadas (a rede levava de 0,7 a 2
+    min no fim das pilhas). Só busca: quem grava é o passo dos preços, na hora dele (`take`), e o banco muda quando mudava antes."""
+
+    def __init__(self, settings: Settings, codes: list[str]):
+        self._rows: dict[str, tuple[str, list[dict]]] = {}  # set → (quando veio, as linhas da fonte)
+        self._thread = threading.Thread(target=self._fetch, args=(settings, list(dict.fromkeys(codes))), daemon=True)
+        self._thread.start()
+
+    def _fetch(self, settings: Settings, codes: list[str]) -> None:
+        from .catalog import fetch_cards, prices_fresh
+
+        con = db.connect(settings.db_path)
+        try:
+            for code in codes:
+                try:
+                    if not prices_fresh(con, code):
+                        at = db.now()
+                        self._rows[code] = (at, fetch_cards(con, code, langs=()))
+                except Exception:  # sem rede ou a fonte fora: o passo dos preços busca de novo, como antes
+                    continue
+        finally:
+            con.close()
+
+    def take(self, code: str, timeout: float = 180) -> tuple[str, list[dict]] | None:
+        """O que veio do set hoje, esperando a busca acabar (até `timeout`); None: o passo busca, como antes."""
+        self._thread.join(timeout)
+        got = self._rows.get(code)
+        return got if got is not None and got[0][:10] == db.now()[:10] else None
+
+
 @dataclass
 class RunContext:
     """O run em execução: o passo de agora, o progresso dele no banco (a página acompanha) e as etapas de dentro do passo,
@@ -330,6 +362,7 @@ class RunContext:
     resume_part: str | None = None  # a etapa de dentro do passo de onde recomeçar (o "events" de "scan:events")
     parts: list[dict] | None = None
     _weights: dict = field(default_factory=dict)
+    prices_ahead: PricesAhead | None = None  # os preços dos sets buscados durante a identificação (`_scan`, `_prices`)
 
     @property
     def run(self) -> sqlite3.Row:
@@ -503,6 +536,9 @@ def _scan(ctx: RunContext) -> str:
     except (OSError, ValueError):
         before = None
     given = scan_inputs(ctx.settings, run)
+    known = (given["detected"] or {}).get("sets") or given["set_codes"] or []
+    if known and ctx.prices_ahead is None:  # os preços dos sets já conhecidos vêm da fonte enquanto as cartas são identificadas
+        ctx.prices_ahead = PricesAhead(ctx.settings, [*known, *(given["extra_sets"] or [])])
     result = scan_video(ctx.settings, given.pop("video"), given.pop("run_dir"), given.pop("set_codes"), ctx.progress, **given,
                         stages=ctx, resume=ctx.resume_part)
     kept = carry_edits(ctx.settings, ctx.dir, before) if before else 0
@@ -598,14 +634,16 @@ def _prices(ctx: RunContext) -> str:
     for code in sorted({c["set"] for c in scan["cards"]}):
         if prices_fresh(ctx.con, code):  # já buscados hoje: a fonte só muda uma vez por dia
             continue
-        ctx.progress(None, f"Buscando preços atuais do set {games.short_code(code)}")
-        try:
-            rows = fetch_cards(ctx.con, code, langs=())  # só os preços
-        except OSError:
-            offline.append(games.short_code(code))
-            continue
+        got = ctx.prices_ahead.take(code) if ctx.prices_ahead is not None else None  # buscados durante a identificação
+        if got is None:
+            ctx.progress(None, f"Buscando preços atuais do set {games.short_code(code)}")
+            try:
+                got = fetched_at, fetch_cards(ctx.con, code, langs=())  # só os preços
+            except OSError:
+                offline.append(games.short_code(code))
+                continue
         with ctx.con:
-            db.upsert_card_rows(ctx.con, rows, fetched_at)
+            db.upsert_card_rows(ctx.con, got[1], got[0])
     day, kept = opening_day(ctx.run), 0
     for c in scan["cards"]:
         key = f"{c['card_id']}:{int(c['foil'])}"
