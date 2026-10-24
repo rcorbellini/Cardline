@@ -18,6 +18,15 @@ def test_the_ocr_runs_on_the_threads_it_was_given(monkeypatch):
         assert (opts.intra_op_num_threads, opts.inter_op_num_threads) == (ocr.THREADS, 1)
 
 
+def test_the_text_is_looked_for_in_the_band_as_it_is(monkeypatch):
+    """No padrão, o RapidOCR amplia a imagem até 736 px no lado menor antes de procurar o texto: a faixa do título (154×936)
+    virava ~4500×736, e cada leitura levava 1 s. A faixa vai como é (só arredondada aos múltiplos de 32 que o modelo pede)."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    monkeypatch.setattr(ocr, "_local", threading.local())
+    det = ocr.engine().text_det
+    assert det.get_preprocess(936)(np.zeros((154, 936, 3), np.uint8)).shape == (1, 3, 160, 928)
+
+
 def test_each_thread_reads_with_its_own_engine_and_the_results_keep_the_order(monkeypatch):
     """As leituras de cartas diferentes saem em paralelo (`map_cards`), cada thread com o seu motor (o RapidOCR não é para dividir
     entre threads), e quem decide recebe os resultados na ordem das cartas."""

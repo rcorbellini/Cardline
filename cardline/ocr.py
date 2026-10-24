@@ -14,6 +14,10 @@ import numpy as np
 
 THREADS = 2  # o OCR, sem limite, abre uma thread por núcleo e disputa a CPU com o resto da pipeline
 PARALLEL = 4  # quantas leituras de cartas diferentes rodam juntas (cada uma com o seu motor e `THREADS` threads)
+# a detecção procura o texto na faixa do tamanho que ela tem (só o que passa de 2000 px é reduzido). No padrão do RapidOCR ("min",
+# 736 px), a imagem era ampliada até 736 px no lado menor: a faixa do título (154×936) virava ~4500×736, e a leitura levava 1 s
+# (32 ms no tamanho dela, com o mesmo texto; o rodapé, de 1,8 para 0,38 s por carta: medido em 23/10)
+DET_LIMIT = "max"
 
 
 class Unavailable(RuntimeError):
@@ -33,7 +37,7 @@ def engine():
             raise Unavailable("o OCR precisa do extra: uv sync --extra ocr") from e
         # o limite vai no global: no RapidOCR 1.4.4, o global (-1, todos os núcleos) passa por cima do `det_`/`rec_`/`cls_`
         # de cada modelo (com os três em 2, o OCR usava 13 núcleos em média; com o global, 2, e o mesmo texto)
-        eng = _local.engine = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1)
+        eng = _local.engine = RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1, det_limit_type=DET_LIMIT)
     return eng
 
 
