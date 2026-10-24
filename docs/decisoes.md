@@ -1135,6 +1135,16 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   vários juntos não cabem); abrir o índice HNSW de Magic custa ~20 s (o `faiss.read_index` lê o grafo inteiro, mesmo
   mapeado), e a pilha abre duas vezes; a classe B, uma por vez.
 
+## A decodificação na GPU (NVDEC): exata, mais lenta, desligada (24/10/2026)
+
+- **O pedido do dono:** seguir a ordem do `gpu.md` depois do reinício, começando pelo NVDEC com o mesmo filtro, provado byte a
+  byte; "não podemos perder qualidade". O loreforge parado: a placa é do cardline.
+- **O que ficou:** a chave `CARDLINE_HWACCEL` (desligada), o filtro que volta ao formato da fonte quando a GPU decodifica, e a
+  prova (`scripts/bench/nvdec.py`). O binário continua o 7.0.2 do imageio.
+- **Por que não ligar:** a prova saiu exata nos 11 vídeos, mas a leitura ficou mais lenta (a #112 de 5,2 para 10,4 s, o quadro
+  do recorte de 0,16 para 0,40 s) e a pipeline também (a #16 igual, a #112 30 s mais lenta). O ffmpeg novo, por si, muda os
+  pixels do HDR (±2): trocar o binário seria classe B sem ganho. Os números em `gpu.md` ("Medido depois do reinício").
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

@@ -120,6 +120,15 @@ em `gpu.md`.
 - **O roteiro do bash que já está rodando é lido do arquivo antigo:** trocá-lo com `sed -i` (que cria outro arquivo) não muda o
   processo. Mate pelo grupo do processo certo (`ps -o pgid`) e relance. A busca pelo nome também pega o shell que lançou o
   roteiro.
+- **O NVDEC parecia ganhar metade da leitura, e perdeu (24/10):** a estimativa comparava a decodificação sozinha com a
+  leitura com filtro. No 4K HDR quem pesa é o tonemap; nas pilhas, a CPU decodifica mais depressa. Meça a etapa inteira, como
+  o código a chama, antes de estimar o ganho de trocar uma parte dela.
+- **A bancada inteira morre no limite de memória padrão do `isolado.sh` (8 GB):** o OOM killer derruba em 20 s, e o log só
+  mostra o ffmpeg com o cano quebrado. Rode com `MEM=24G` (a memória que a bancada assume).
+- **Uma referência recomeçada (`--de`) não serve para comparar uma rodada inteira:** a #112 inteira saiu diferente da
+  `20261024-final` em quadriláteros e instantes, e idêntica a outra rodada inteira. Compare inteira com inteira.
+- **Os casos sem gabarito (#108, #112) não rodam pela lista da bancada:** `bancada.py 112` sai com a tabela vazia; use
+  `--um 112 --saida DIR`.
 
 ## Em aberto
 
@@ -127,5 +136,5 @@ em `gpu.md`.
 - Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") já corrige o da carta quando o set é lido.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.
-- A GPU, depois do reinício que conserta o driver: a análise e a ordem em `gpu.md`.
+- A GPU: o NVDEC medido e descartado em 24/10; o próximo é o OCR na GPU (`gpu.md`).
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.

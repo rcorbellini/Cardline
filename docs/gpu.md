@@ -6,6 +6,49 @@ este trabalho estão em `aprendizados-cadastro-video.md` ("Velocidade e OCR") e 
 com menos ampliação"); as medições de 17/10 (a narração, o overlay, o FLANN contra a busca exata), em
 `experimento-desempenho.md`.
 
+Depois do reinício (24/10), o driver, o Ollama e o NVDEC foram medidos: veja "Medido depois do reinício", logo abaixo. O NVDEC
+não vale; o próximo é o OCR na GPU.
+
+## Medido depois do reinício (24/10/2026)
+
+- **O driver:** o 580.178.04 carregado, a placa responde (CUDA 13.0, que roda os runtimes do CUDA 12). Os pacotes do 570 (e um
+  `nvidia-kernel-common-535`) continuam instalados sem atrapalhar; o dono pode tirá-los com sudo, para o descasamento não voltar.
+  Em repouso, a VRAM ocupada é 164 MiB (o gnome-shell nas duas telas).
+- **O Ollama na GPU:** o `gemma3:4b` como o cardline chama (o contexto padrão do serviço, 32.768) ocupa 2,8 GB, 100% na GPU,
+  110 tokens/s; o `qwen3:8b` como o conector do loreforge chama (`num_ctx` 8192), 6,2 GB, 74 tokens/s. Os dois não cabem
+  juntos: o Ollama descarrega um para carregar o outro, sozinho.
+- **A convivência, decidida:** o loreforge está parado (o dono, 24/10: foco 100% no cardline), então a placa é do cardline. Ele
+  pode descarregar o Ollama (`keep_alive: 0`) antes de uma etapa na GPU. O dispositivo do OCR e do CLIP (classe B) se decide uma
+  vez no começo da pipeline e não muda no meio: se cada etapa caísse para a CPU por conta própria, a mesma pipeline sairia
+  diferente conforme a placa estivesse ocupada. A volta para a CPU fica para a falha de verdade, registrada no log.
+- **O NVDEC: exato, e não vale (não publicado).** O ffmpeg é o estático do BtbN (n8.1.3, de 30/09/2026, em `~/opt/ffmpeg-8.1.3`,
+  checksum conferido); a chave é `CARDLINE_HWACCEL=cuda` (`video._decode`), desligada.
+  - *A prova* (`scripts/bench/nvdec.py`): nos 11 vídeos da bancada, todas as leituras do código (o vídeo inteiro por taxa em
+    720, 1080 e 1620 px, os quadros-chave, a taxa do vídeo, trechos com `-ss`, `read_frame_at`) saem iguais byte a byte com e
+    sem o NVDEC no mesmo binário. Só depois de um conserto: o NVDEC devolve o quadro em nv12/p010, e no tamanho nativo (a #107,
+    818 px no lado menor) o swscale convertia por outro caminho e arredondava diferente. O filtro agora volta ao formato da
+    fonte (`format=yuv420p` ou `yuv420p10le`) logo depois do `fps`; sem o formato conhecido, a leitura nem usa a GPU.
+  - *A #91* (464×832): o NVDEC recusa (`cuvidCreateDecoder` com argumento inválido) e o ffmpeg decodifica na CPU, igual.
+  - *O tempo* (máquina livre, duas rodadas):
+
+    | Leitura | CPU | NVDEC |
+    |---|---|---|
+    | #16 (4K HDR), inteira a 1620 px e 10 por segundo | 14,2 s (185 s de CPU) | 15,4 s (171 s de CPU) |
+    | #112 (pilha), inteira a 1080 px e 10 por segundo | 5,2 s (58 s de CPU) | 10,4 s (19 s de CPU) |
+    | Um quadro por `-ss` (o recorte) | 0,16 s | 0,40 s |
+
+  - *A bancada inteira* (sem `--de`), campo a campo: a #16 idêntica, 318,7 s contra 320,6 s; a #112 idêntica, 20,5 contra
+    21,0 min (os recortes de 6,5 para 19,2 s e a foto de 12,8 para 19,9 s: cada leitura curta paga ~0,25 s para abrir a GPU).
+  - *Por quê:* no 4K HDR o custo da leitura é o tonemap em float (o zscale), não a decodificação; nas pilhas, as 11 threads da
+    CPU decodificam o H.264 mais depressa que o NVDEC devolve os quadros. A estimativa de "metade da CPU" estava errada: a
+    decodificação sozinha do vídeo inteiro (8,5 s) era medida sem o filtro.
+- **O ffmpeg novo muda o HDR mesmo na CPU (classe B):** o 8.1.3 sai igual ao 7.0.2 de hoje byte a byte nos vídeos SDR, mas
+  não nos três 4K HDR (#16, #33, #51): no máximo ±2 num punhado de pixels (arredonda para 100% iguais). Na bancada inteira da #16
+  muda o texto lido de um rodapé (Vaporeon), três quadriláteros e o melhor quadro de uma carta, sem nenhuma carta mudar. O
+  binário de hoje fica.
+- **Para baratear a leitura do HDR** (o fichário e as aberturas de Lorcana): o tonemap na GPU (libplacebo) ou um filtro mais
+  barato. É B: pede a bancada.
+
 ## A máquina em 24/10
 
 - **A placa:** GeForce RTX 3060 Ti LHR (GA104, compute capability 8.6), 8 GB. As duas telas (HDMI) estão ligadas nela, não na
@@ -53,7 +96,8 @@ com menos ampliação"); as medições de 17/10 (a narração, o overlay, o FLAN
 Classe A: o mesmo resultado, provado byte a byte ou carta a carta. Classe B: pode mudar o resultado; pede a bancada, sem
 nenhuma carta a menos. Os ganhos são estimados.
 
-1. **Decodificar no NVDEC, com o mesmo filtro na CPU** (A). A decodificação do H.264 e do HEVC é exata pela norma, então os
+1. **Decodificar no NVDEC, com o mesmo filtro na CPU** (A). *Medido em 24/10: exato e mais lento; não publicado (acima).*
+   A decodificação do H.264 e do HEVC é exata pela norma, então os
    pixels têm de sair iguais, e a prova é comparar byte a byte.
    - *Ganho:* nos vídeos 4K HDR (fichário, aberturas de Lorcana), metade da CPU de cada leitura: a detecção, a análise, cada
      recorte e cada foto. Na #16, ~1 a 1,5 min. Nas pilhas gravadas da tela (H.264 pequeno), quase nada.
@@ -123,6 +167,8 @@ Antes de ligar qualquer coisa do cardline na GPU, decidir com o dono:
 
 O reinício em si: `systemctl reboot` não pede senha na sessão ativa; o cardline, o túnel da Cloudflare, o Ollama e o Claude
 Code remoto ("Corbs automático") voltam sozinhos. O que pede sudo (a senha do dono): tirar o driver 570 e o `apt install`.
+
+Os passos 1, 2 e 4 foram feitos em 24/10 (veja "Medido depois do reinício").
 
 1. **O driver.** O `nvidia-smi` tem de mostrar o 580.178.04 e a placa. Se não mostrar, `dpkg -l | grep nvidia-driver`: o 570 e
    o 580 estão instalados juntos; fica o 580, e o dono remove o 570 (pede sudo).
