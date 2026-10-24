@@ -147,6 +147,11 @@ Code remoto ("Corbs automático") voltam sozinhos. O que pede sudo (a senha do d
 
 ## O que vale de hoje para esse trabalho
 
+- **As ferramentas da bancada** (no `~/cardline-bench`, que tem o `data/` e o `prod-runs`): o `bancada.py --um ID --saida DIR
+  --de events --origem data/bench/20261024-final` recomeça qualquer um dos 11 casos de "as cópias" (os pontos guardados de
+  todos estão lá), o `identico.py` compara campo a campo, o `mudancas.py` recorta o rodapé do que mudou e o `detecta.py`
+  compara a detecção dos sets (o NVDEC também muda a leitura dela). As referências do código publicado em 24/10 estão em
+  `data/bench/20261024-base` e as do código final em `data/bench/20261024-final`.
 - **A bancada é o critério** (`scripts/bench/bancada.py`, 11 casos, com e sem gabarito): nenhuma carta a menos, e o que mudar de
   impressão, idioma ou foil, conferido no recorte. Uma comparação offline perfeita nos recortes não basta. Em 24/10, o OCR sem
   ampliação acertava tudo nos recortes da #112 e perdeu a Fabled Passage da #88 na leitura ao longo do buraco: outros
