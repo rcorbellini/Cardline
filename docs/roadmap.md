@@ -21,7 +21,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 - a velocidade da pipeline;
 - o reconhecimento ao vivo pela câmera do celular.
 
-## O estado em 23/10/2026
+## O estado em 24/10/2026
 
 | Objetivo | Estado | O que falta |
 |---|---|---|
@@ -33,7 +33,7 @@ Por cima, sem nunca afetar a detecção (inegociável):
 | Versão certa | Magic: rodapé, cópias, imagem e símbolo, idioma pelo título e pelo rodapé, sets sem número; o terreno básico pela linha de tipo. Pokémon: o rodapé das cartas recentes (a sigla do set, o idioma e o número, 23/10) | A impressão da carta achada pelo título (preferir as de mesma arte); os sets antigos de Magic; o rodapé do Pokémon antigo (só o símbolo e o número) e o de Lorcana |
 | Melhor quadro | O recorte refeito na resolução do vídeo; a foto do exemplar no quadro com a carta parada, com o contorno conferido com a imagem oficial, depois de tudo o que decide a lista (as fotos fora do lugar, de 43 para 5 na bancada, com a lista idêntica) | O reflexo; a foto da carta com a impressão chutada (o título, a linha de tipo, a reconferência) |
 | Lugar e tempo em tela | O fim real, o quadro e o contorno; o exemplar mostra o trecho | — |
-| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A publicada (as 9 idênticas, −9% no tempo das etapas); o sync refaz o índice HNSW só no último da fila (23/10: 18 sets pedidos um a um davam ~13 min de índice cada); as cartas de outros sets com o HNSW na frente (23/10: a pilha 17 a 47% mais rápida na bancada, com uma carta a menos na #106 aceita pelo dono) | O resto da A (a busca do nome pelo título com poda exata: 0,3 s para 13 ms por leitura, o mesmo resultado em 260; os buracos em paralelo; os preços durante o scan; a detecção dos sets); depois a B, uma por vez |
+| Velocidade | A análise de 22/10 (abaixo); a leitura do vídeo com a taxa declarada absurda (a #108) não trava mais; recomeçar do ponto guardado; a primeira parte da classe A (22/10: as 9 idênticas, −9% no tempo das etapas); o sync refaz o índice HNSW só no último da fila; as cartas de outros sets com o HNSW na frente (23/10: a pilha 17 a 47% mais rápida); o título lido com ampliação até 480 px (o OCR ampliava até 736) e o resto da classe A: a busca do nome com a poda exata, os buracos da pilha por set, a detecção dos sets em threads e os preços durante o scan (24/10: as 11 da bancada iguais à publicada, a #108 com 2 cartas a mais para conferir com o nome certo; as pilhas 23 a 29% mais rápidas, e a detecção dos sets idêntica nos 9 vídeos) | A estrela do rodapé pela forma, na imagem (com ela, o rodapé lido sem ampliar, 4,7 vezes mais rápido); a conferência dos candidatos da detecção em processos (pede a bancada, e cabe na memória só sem vários índices inteiros juntos, como o da The List); abrir o índice HNSW uma vez por pipeline (~20 s, duas vezes na pilha); depois a B, uma por vez |
 | Ao vivo | Fica no roadmap (decisão do dono, 22/10) | — |
 
 ## O que fazer, na ordem
@@ -91,6 +91,13 @@ Por cima, sem nunca afetar a detecção (inegociável):
     pilhas, um item falso a menos na #92 e uma carta a menos na #106 (a Chromatic Lantern promo, fora do catálogo, que sem o
     filtro entrava por engano), publicada assim por decisão do dono. Falta o mesmo na reconferência. Os números em
     `docs/decisoes.md` ("As cartas de outros sets com o HNSW na frente").
+  - **O resto da A e o OCR, publicados em 24/10** (o dono liberou a madrugada, "sem perder qualidade"): o título e as outras
+    faixas lidos com ampliação até 480 px (o RapidOCR ampliava até 736 antes de procurar o texto: 1 a 1,3 s por título); a
+    busca do nome com a poda exata; os buracos da pilha por set, cada índice montado uma vez; a detecção dos sets em threads;
+    os preços durante o scan. O OCR sem ampliação nenhuma perdeu a Fabled Passage da #88, e o rodapé sem ampliação trocou
+    uma impressão e foils: os dois ficaram de fora. Nas 11 da bancada, a lista igual à publicada (a #108 com 2 cartas a mais
+    para conferir, com o nome certo); as pilhas 23 a 29% mais rápidas. Os números em `docs/decisoes.md` ("Velocidade: o título lido
+    com menos ampliação").
   - **C: a GPU** (uma RTX 3060 Ti parada; o driver descasado pede um reinício): o SIFT, o OCR e a decodificação. Muda os pontos do
     SIFT e pede revalidar tudo; fica para depois de A e B.
 - **P3, ao vivo:** quando o dono decidir.

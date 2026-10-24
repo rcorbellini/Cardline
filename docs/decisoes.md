@@ -1066,6 +1066,75 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   próxima atualização deles. A pipeline já feita só mostra o preço novo quando o passo de preços roda de novo (ele usa o
   preço do dia do cadastro ou, sem ele, o primeiro depois).
 
+## Velocidade: o título lido com menos ampliação e o resto da classe A (24/10/2026)
+
+- **O pedido do dono:** "O que mais podemos fazer pra otimizar as pipeline de coleção? Sem perder qualidade"; liberando a
+  madrugada, "não podemos perder qualidade".
+- **O achado (o OCR):** antes de procurar o texto, o RapidOCR amplia a imagem até 736 px no lado menor (o padrão,
+  `limit_type` "min"). A faixa do título (154×936) virava ~4500×736 (o teste mostra), e a detecção do texto levava quase todo o
+  tempo da leitura: 1 a 1,3 s por título.
+- **Sem ampliação nenhuma, não deu (não publicado):** nos recortes da #112, o título caía para 32 ms e o rodapé de 1,8 para
+  0,38 s por carta, com o mesmo texto ou melhor; na bancada, a #88 perdeu a Fabled Passage foil. No reflexo, o título lido ao
+  longo do buraco saía "Eabled Dassaze" e "Fauled Dassaye" (0,77, abaixo dos 0,85) em vez de "Fabled Dassage" (0,92): com uma
+  leitura aceita, e não as duas seguidas que a leitura ao longo pede, a carta sumia. A detecção no tamanho da faixa traça a
+  caixa do texto com menos precisão, e o recorte que vai para a leitura muda.
+- **O rodapé sem ampliação também não (não publicado):** o separador e o número do rodapé têm poucos pixels nos vídeos
+  pequenos, e saíam de outro jeito. A #88 perdeu a impressão da Swiftfoot Boots (o "271" do rodapé, que trocava para a C15) e
+  trocou 6 foils, 3 certas a mais e 3 certas a menos (conferidas no recorte: as seis são foil). A estrela da foil sai como "★",
+  "*", "+", "·" ou nada, nos dois motores; nenhuma regra só com o texto separa a estrela do ponto nesse tamanho (o "+" que
+  só valeria sem o ponto acertava a Model of Unity da #92 e errava a Iron Hills e a The Lonely Mountain da #88).
+- **O que ficou (`ocr.DETECTION`):** as faixas (o título, a linha de tipo, as palavras fixas do Pokémon, o idioma pelo título)
+  ampliadas até 480 px; o rodapé como sempre. Nas 235 leituras do título ao longo das cartas fracas da #88 e da #92, 480 px
+  leu 10 títulos a mais e 1 a menos que 736, nenhum trocado, na metade do tempo (256 px: 13 a mais e 4 a menos; 192 px
+  perdia a Fabled Passage).
+- **A classe A, o mesmo resultado:**
+  - **A busca do nome lido no título** (`ocr.name_of`) calcula a semelhança do difflib só nos nomes que ainda podem ficar entre
+    os dois primeiros: as letras em comum (a `quick_ratio` do difflib, contada de uma vez para a lista inteira) nunca ficam
+    abaixo dela, e os nomes vão do maior teto para o menor até o teto não alcançar o segundo. Nos ~34 mil nomes de Magic, 16
+    vezes mais rápida (era 0,33 s por busca), o mesmo resultado em 1.200 textos com erros de leitura e no teste.
+  - **Os buracos da pilha:** os trechos lidos do vídeo 4 de cada vez, os títulos de todos os buracos lidos juntos, e o índice
+    completo de cada set montado uma vez para todos os buracos que o pedem, em processos (`pile.points_by_set`); eram até 4
+    montagens por buraco, um buraco por vez. A homografia sorteia com um gerador próprio (conferido: o mesmo resultado em
+    qualquer thread e com qualquer semente global), e as árvores do FLANN de cada set saem da mesma semente: cada buraco decide
+    depois, na ordem de sempre, com os mesmos pontos. Idêntico campo a campo (cada carta e cada item para conferir) nos 7 casos
+    em que rodou por cima do OCR sem ampliação.
+  - **A detecção dos sets:** os pontos de cada frame e a busca de cada um (no HNSW ou nos lotes do FLANN) em 8 threads de um
+    núcleo, na ordem dos frames; as árvores do FLANN de cada lote e dos candidatos continuam montadas no processo principal, na
+    sequência de sempre (o gerador do OpenCV é dela). Na conferência dos candidatos, os quadros do seguinte são lidos enquanto o
+    índice deste é montado. Os sets, os de leve e as cartas vistas idênticos nos 9 vídeos. O SIFT de 24 frames da #88: 16,4 s
+    com o OpenCV em todos os núcleos, 9,4 s em 8 threads de um núcleo, 26,5 s em 3 (os mesmos pontos em todos): por isso a
+    detecção não segue o `workers`, que limita os processos com índice inteiro (e é 3 na bancada).
+  - **Os preços** dos sets da detecção são buscados na fonte durante a identificação das cartas (`pipeline.PricesAhead`); o
+    passo dos preços grava o que veio, na hora dele (o banco muda quando mudava antes), e busca na hora só os sets que
+    apareceram depois.
+- **A bancada do código final** (os 11 casos contra o publicado, recomeçados de "as cópias"; a #88 de "as cartas", com o estado
+  da rodada anterior, em que o código até ali era o mesmo), campo a campo. Nenhuma carta mudou (a carta, a impressão, o idioma
+  e a foil, nos 11); as diferenças, todas abaixo, são 2 itens a mais para conferir na #108 e detalhes de tempo na #106.
+
+  | Caso | O publicado contra o final | Tempo (bancada, 3 processos) |
+  |---|---|---|
+  | #88 pilha | idêntico (100 de 100, 1 a conferir) | os buracos de 224 para 70 s, o nome pelo título de 172 para 53 s, o título ao longo de 132 para 31 s (de 22,3 para ~16 min) |
+  | #92 pilha | idêntico (42 de 42) | 13,2 → 8,0 min* |
+  | #105 pilha | idêntico (97 de 100, 3 a conferir) | 25,0 → 19,2 min |
+  | #106 pilha | a mesma nota (91 de 94, +5 fora do catálogo, 5 a conferir); o fim da Deathcap Glade 0,1 s antes (um quadro a menos, a carta seguinte começa onde começava) e outro quadro mostrado num item para conferir | 22,7 → 16,1 min |
+  | #108 pilha | as mesmas 62 cartas; 2 itens a mais para conferir, e com o nome certo: dois proxies Marvel (Counterspell e Relentless Assault, a arte customizada não casa com nenhuma impressão) que as duas versões não reconhecem pela imagem, e que o publicado deixava sumir sem aviso | 16,9 → 9,7 min* |
+  | #112 pilha | idêntico (92 cartas, 6 a conferir; muda só o texto guardado de um título lido, com um espaço a mais) | 21,8 → 15,6 min |
+  | #91 mesa | idêntico (31 de 31) | 4,7 → 3,9 min |
+  | #107 abertura | idêntico (15 de 15) | 1,3 → 0,8 min |
+  | #16 álbum | idêntico (36 de 36) | 4,1 → 3,3 min |
+  | #33 e #51 aberturas (Lorcana) | idênticos | 0,3 e 0,4 → 0,3 min |
+
+  (*) a referência rodou ao lado da comparação da detecção dos sets: o tempo dela está inflado. Nas que rodaram sozinhas, a
+  pilha ficou 23 a 29% mais rápida (os buracos, o nome pelo título e o título ao longo, de 3 a 4 vezes); o rodapé (250 s na
+  #105) continua igual. A detecção dos sets, que vem antes e não entra na bancada, foi comparada à parte: idêntica nos 9
+  vídeos (com a bancada rodando ao lado, a da #16, nos lotes do FLANN do Pokémon, de 617 para 210 s; nas pilhas de Magic,
+  menos, porque pesam a conferência dos candidatos e a abertura do índice HNSW).
+- **O que fica para depois:** a estrela do rodapé pela forma, na imagem (o OCR não separa o ponto da estrela nos vídeos
+  pequenos; com isso, o rodapé poderia ser lido no tamanho dele, 4,7 vezes mais rápido); a conferência dos candidatos da
+  detecção em processos (as árvores de cada um da semente fixa: pede a bancada, e o índice inteiro da The List passa de 8 GB,
+  vários juntos não cabem); abrir o índice HNSW de Magic custa ~20 s (o `faiss.read_index` lê o grafo inteiro, mesmo
+  mapeado), e a pilha abre duas vezes; a classe B, uma por vez.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
