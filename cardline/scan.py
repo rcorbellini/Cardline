@@ -15,6 +15,7 @@ import json
 import multiprocessing
 import os
 import shutil
+import threading
 from collections import deque
 from dataclasses import dataclass, field
 from collections.abc import Callable
@@ -28,7 +29,7 @@ from . import album, ann, db, footer, games, photo as photos, pile, resume as re
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb, root_sift
-from .matcher import FRAME_FEATURES, Matcher, detect
+from .matcher import FRAME_FEATURES, Features, Matcher, detect
 from .video import VideoInfo, probe, read_frame_at, read_frames, read_keyframes
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
@@ -423,30 +424,70 @@ def detect_sets(settings: Settings, info: VideoInfo, progress: Progress, game: s
     frames = _keyframes(settings, info, side) if settings.detect_keyframes and not every else None
     expected = len(frames) if frames is not None else int(info.duration * fps) + 1
     work = expected * (1 + len(batches))
-    sift = cv2.SIFT_create(nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
-    feats = []  # os pontos de cada frame: achados uma vez, casados com cada lote
-    for n, frame in enumerate(frames if frames is not None else read_frames(info, side, fps=fps), 1):
-        progress(0.9 * n / work, f"Detectando os sets das cartas ({n}/{expected})" if every
-                 else f"Detectando o set do booster ({n}/{expected})")
-        feats.append(detect(sift, cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), compact=True))
-    # cada lote de sets tem o índice leve na memória só enquanto é casado: todos juntos (115 sets de Magic) passavam de 26 GB
-    hits: list[list[tuple[int, str, int, str]]] = [[] for _ in feats]  # por frame: (pontos, set, grupo de arte, carta)
-    first = 0  # os lotes são sets seguidos: a fatia dos grupos de arte é a deles
-    for b, batch in enumerate(batches, 1):
-        if engine is not None:
-            ref, matcher = engine.ref, ann.AnnMatcher(engine, GRID_FEATURES if every else FRAME_FEATURES)
-        else:
-            last = first + sum(sizes[available.index(code)] for code in batch)
-            ref = load_index(settings, batch, per_card=LIGHT_PER_CARD, groups=groups[first:last])
-            first = last
-            matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
-        for n, f in enumerate(feats):
-            progress(0.9 * (expected * b + n + 1) / work, f"Detectando os sets das cartas (lote {b}/{len(batches)})"
-                     if len(batches) > 1 else f"Detectando os sets das cartas ({n + 1}/{expected})" if every
-                     else f"Detectando o set do booster ({n + 1}/{expected})")
-            for m in matcher.match(f, candidates=(GRID_CARDS if every else 4) * n_cand):
-                hits[n].append((m.inliers, ref.card_sets[m.card], int(ref.groups[m.card]), ref.card_ids[m.card]))
-        del matcher, ref
+    threads = max(1, settings.workers)
+    cv_threads = cv2.getNumThreads()
+    if threads > 1:
+        cv2.setNumThreads(1)  # a concorrência é das nossas threads (os pontos e a busca), não de dentro do OpenCV
+    try:
+        local = threading.local()
+
+        def points(frame: np.ndarray) -> Features | None:
+            """Os pontos de um frame, cada thread com o seu SIFT (o mesmo resultado de um só: o SIFT não sorteia nada)."""
+            if getattr(local, "sift", None) is None:
+                local.sift = cv2.SIFT_create(nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
+            return detect(local.sift, cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), compact=True)
+
+        feats = []  # os pontos de cada frame: achados uma vez (em `threads` threads, na ordem dos frames), casados com cada lote
+
+        def take(pending: deque) -> None:
+            feats.append(pending.popleft().result())
+            progress(0.9 * len(feats) / work, f"Detectando os sets das cartas ({len(feats)}/{expected})" if every
+                     else f"Detectando o set do booster ({len(feats)}/{expected})")
+
+        with ThreadPoolExecutor(threads) as pool:
+            pending: deque = deque()
+            for frame in frames if frames is not None else read_frames(info, side, fps=fps):
+                pending.append(pool.submit(points, frame))
+                while len(pending) > 2 * threads or (pending and pending[0].done()):  # poucos frames na memória
+                    take(pending)
+            while pending:
+                take(pending)
+        # cada lote de sets tem o índice leve na memória só enquanto é casado: todos juntos (115 sets de Magic) passavam de 26 GB
+        hits: list[list[tuple[int, str, int, str]]] = [[] for _ in feats]  # por frame: (pontos, set, grupo de arte, carta)
+        first = 0  # os lotes são sets seguidos: a fatia dos grupos de arte é a deles
+        for b, batch in enumerate(batches, 1):
+            if engine is not None:
+                ref, matcher = engine.ref, ann.AnnMatcher(engine, GRID_FEATURES if every else FRAME_FEATURES)
+            else:
+                last = first + sum(sizes[available.index(code)] for code in batch)
+                ref = load_index(settings, batch, per_card=LIGHT_PER_CARD, groups=groups[first:last])
+                first = last
+                matcher = Matcher(ref, nfeatures=GRID_FEATURES if every else FRAME_FEATURES)
+
+            def found(f: Features | None, matcher=matcher, ref=ref) -> list[tuple[int, str, int, str]]:
+                return [(m.inliers, ref.card_sets[m.card], int(ref.groups[m.card]), ref.card_ids[m.card])
+                        for m in matcher.match(f, candidates=(GRID_CARDS if every else 4) * n_cand)]
+
+            # os frames casados em `threads` threads (cada frame sozinho, e nem a busca nem a homografia sorteiam pelo gerador
+            # do OpenCV: o resultado de um por vez; as árvores do FLANN de cada lote são montadas aqui, na sequência de sempre)
+            if engine is not None and threads > 1:
+                import faiss
+
+                omp = faiss.omp_get_max_threads()
+                faiss.omp_set_num_threads(1)  # cada busca no HNSW num núcleo
+            try:
+                with ThreadPoolExecutor(threads) as pool:
+                    for n, got in enumerate(pool.map(found, feats)):
+                        progress(0.9 * (expected * b + n + 1) / work, f"Detectando os sets das cartas (lote {b}/{len(batches)})"
+                                 if len(batches) > 1 else f"Detectando os sets das cartas ({n + 1}/{expected})" if every
+                                 else f"Detectando o set do booster ({n + 1}/{expected})")
+                        hits[n] += got
+            finally:
+                if engine is not None and threads > 1:
+                    faiss.omp_set_num_threads(omp)
+            del matcher, ref
+    finally:
+        cv2.setNumThreads(cv_threads)
     engine = None
     ann.release()  # a conferência dos sets carrega o índice inteiro de cada candidato (o PLST passa de 8 GB): sem o HNSW junto
     if seen_cards is not None:  # as cartas que apareceram no vídeo (mesmo de leve): o scan guarda todos os pontos delas
@@ -496,20 +537,27 @@ def _confirm_sets(settings: Settings, info: VideoInfo, progress: Progress, seen:
     candidates = sorted(((max(v)[0], code) for code, v in seen.items() if code not in found
                          and max(v)[0] >= SET_CANDIDATE_INLIERS), reverse=True)[:SET_CANDIDATES]
     confirmed = []
-    for k, (best, code) in enumerate(candidates):
-        progress(0.9 + 0.1 * k / len(candidates), f"Conferindo o set {games.short_code(code)} ({k + 1}/{len(candidates)})")
-        matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
-        moments = [t for _, t in sorted(seen[code], reverse=True)[:SET_CHECK_FRAMES]]
-        hit = 0
-        for t in moments:
-            frame = cv2.cvtColor(read_frame_at(info, t, GRID_SHORT_SIDE), cv2.COLOR_RGB2GRAY)
-            hit = max([hit] + [m.inliers for m in matcher.match(frame, candidates=GRID_CARDS)])
+    moments = [[t for _, t in sorted(seen[code], reverse=True)[:SET_CHECK_FRAMES]] for _, code in candidates]
+    # os quadros do candidato seguinte são lidos do vídeo enquanto o índice deste é montado (aqui, um por vez: as árvores do
+    # FLANN de cada um saem do gerador do OpenCV na mesma sequência de sempre)
+    with ThreadPoolExecutor(SET_CHECK_FRAMES) as pool:
+        def read(k: int) -> list:
+            return [pool.submit(read_frame_at, info, t, GRID_SHORT_SIDE) for t in moments[k]] if k < len(candidates) else []
+
+        ahead = read(0)
+        for k, (best, code) in enumerate(candidates):
+            progress(0.9 + 0.1 * k / len(candidates), f"Conferindo o set {games.short_code(code)} ({k + 1}/{len(candidates)})")
+            frames, ahead = ahead, read(k + 1)
+            matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
+            hit = 0
+            for frame in frames:
+                hit = max([hit] + [m.inliers for m in matcher.match(cv2.cvtColor(frame.result(), cv2.COLOR_RGB2GRAY), candidates=GRID_CARDS)])
+                if hit >= MIN_INLIERS:
+                    break
             if hit >= MIN_INLIERS:
-                break
-        if hit >= MIN_INLIERS:
-            confirmed.append(code)
-        elif weak is not None:
-            weak.append({"code": code, "inliers": int(max(best, hit))})
+                confirmed.append(code)
+            elif weak is not None:
+                weak.append({"code": code, "inliers": int(max(best, hit))})
     return confirmed
 
 
