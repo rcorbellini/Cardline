@@ -26,6 +26,17 @@ def ffmpeg_exe() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def _hwaccel(info: VideoInfo) -> str | None:
+    """A decodificação na GPU (CARDLINE_HWACCEL=cuda, com um ffmpeg que tenha o NVDEC). Os quadros voltam para a memória e
+    passam pelo mesmo filtro na CPU, então saem iguais byte a byte: a decodificação do H.264 e do HEVC é exata pela norma.
+    Sem a placa, o próprio ffmpeg decodifica na CPU. Só com o formato da fonte conhecido (ver `_filter`)."""
+    return os.environ.get("CARDLINE_HWACCEL") if info.pix_fmt else None
+
+
+def _decode(info: VideoInfo) -> list[str]:
+    return ["-hwaccel", hw] if (hw := _hwaccel(info)) else []
+
+
 @dataclass
 class VideoInfo:
     path: Path
@@ -36,6 +47,7 @@ class VideoInfo:
     transfer: str | None
     creation_time: str | None
     has_audio: bool
+    pix_fmt: str | None = None  # o formato dos quadros decodificados na CPU (yuv420p, yuv420p10le...)
 
     @property
     def hdr(self) -> bool:
@@ -61,6 +73,7 @@ def probe(path: Path) -> VideoInfo:
     transfer = (color.group(2) or color.group(1)) if color else None
     fps = re.search(r"([\d.]+) fps", line)
     created = re.search(r"creation_time\s*:\s*(\S+)", err)
+    pix_fmt = re.search(r"\), ([a-z]\w*)[(,]", line)
     return VideoInfo(
         path=Path(path),
         width=w,
@@ -70,12 +83,16 @@ def probe(path: Path) -> VideoInfo:
         transfer=transfer,
         creation_time=created.group(1) if created else None,
         has_audio=bool(re.search(r"Stream #\d+:\d+.*?: Audio:", err)),
+        pix_fmt=pix_fmt.group(1) if pix_fmt else None,
     )
 
 
 def _filter(info: VideoInfo, size: tuple[int, int], fps: float | None) -> str:
     w, h = size
+    # O NVDEC devolve o quadro em outro arranjo (nv12, p010) com os mesmos valores. Sem voltar ao da CPU, o swscale troca de
+    # caminho e arredonda diferente quando não redimensiona (a #107 no tamanho nativo); a volta não perde nada.
     chain = [f"fps={fps}"] if fps else []
+    chain += [f"format={info.pix_fmt}"] if _hwaccel(info) else []
     if info.hdr:
         chain.append(
             f"zscale=w={w}:h={h}:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
@@ -98,7 +115,7 @@ def read_frames(
     cmd = [ffmpeg_exe(), "-v", "error"]
     if start:
         cmd += ["-ss", f"{start:.3f}"]
-    cmd += ["-i", str(info.path)]
+    cmd += [*_decode(info), "-i", str(info.path)]
     if duration:
         cmd += ["-t", f"{duration:.3f}"]
     cmd += ["-vf", _filter(info, size, fps)]
@@ -121,7 +138,7 @@ def read_keyframes(info: VideoInfo, short_side: int, limit: int = 120) -> list[n
     """Os quadros-chave do vídeo (em geral 1 por segundo), em RGB e já em SDR. Decodificar só eles é muito mais rápido
     que ler o vídeo inteiro (4K HDR: 2 s contra 13 s). Devolve None se passar de `limit` (um vídeo longo: use `read_frames`)."""
     size = info.scaled(short_side)
-    cmd = [ffmpeg_exe(), "-v", "error", "-skip_frame", "nokey", "-i", str(info.path), "-an", "-vf", _filter(info, size, None),
+    cmd = [ffmpeg_exe(), "-v", "error", "-skip_frame", "nokey", *_decode(info), "-i", str(info.path), "-an", "-vf", _filter(info, size, None),
            "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"]
     w, h = size
     nbytes = w * h * 3
