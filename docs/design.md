@@ -792,6 +792,15 @@ mesmo em todos os gráficos:
   recolhe (vale enquanto a página está aberta, `runGroupsClosed`), o título, a contagem na pílula, o total à direita e a
   ação (Sanitizar). São quatro: **Para conferir**, **Cartas** (ou Boosters/Selados), **Removidas** e **Descartadas**. As linhas
   são a `.pull` de sempre (o deslizar continua); nas linhas fixas (`staticPull`) o recorte e a carta ficam num botão só.
+- **Linhas de lista, não um card por carta** (24/10/2026, pedido do dono): dentro dos grupos, as linhas vão de ponta a ponta
+  do bloco, uma embaixo da outra, separadas por uma linha fina e sem fundo, como as das listas e da negociação
+  (`.tradegroup .slist`). Antes cada carta era uma caixa arredondada com fundo dentro do bloco, fora do padrão. A melhor carta
+  ganha a faixa do destaque na borda esquerda (era um contorno em volta), e a carta do momento do vídeo a faixa amarela com um
+  fundo leve (era um anel). Arrastando, a linha ganha o fundo da página por baixo, para o botão que surge não aparecer através
+  do texto.
+- **O Sanitizar é a vassoura** (`BROOM`, `.btn.broom`), com o número de repetidas ao lado ("🧹 5") e, colado nela, o "i" que diz
+  o que ela faz (tira as repetidas, deixando a primeira aparição de cada carta, e pede reprocessar). O nome continua no
+  `aria-label` e no `title`. Os dois ficam num `.sanit`, para nunca se separarem quando o cabeçalho quebra no celular.
 - **Identificar e editar a carta comparam pelo leque** (`compareFanHtml`/`wireCompareFan`, 22/10/2026): o mesmo leque do
   detalhe da carta, com duas cartas, a referência escolhida e o exemplar capturado (o recorte). As setas, o arrastar e os pontos
   trocam a da frente, e tocar amplia. Escolher outra sugestão traz a referência para a frente. Sem carta escolhida, a referência

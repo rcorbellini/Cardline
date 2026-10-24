@@ -679,17 +679,35 @@ details.panel.log pre { margin: 10px 0 0; }
 /* no celular o bloco já tira largura: imagens menores, e na linha com ações o texto desce para baixo das imagens */
 @media (max-width: 480px) {
   .listgroup.runcards, #r-unsure .listgroup, #r-edits .listgroup, #r-dismissed .listgroup { padding: 12px 10px; }
-  .listgroup .pull { grid-template-columns: 20px 52px 52px minmax(0, 1fr); gap: 8px; padding: 8px 6px; }
+  .listgroup .pulls { margin: 0 -10px -12px; }
+  .listgroup .pulls > p { padding: 0 10px 12px; }
+  .listgroup .pull { grid-template-columns: 20px 52px 52px minmax(0, 1fr); gap: 8px; padding: 9px 10px; }
   .listgroup .pull.unknown, .listgroup .pull.packpull { grid-template-columns: 20px 52px minmax(0, 1fr); }
   .listgroup .pull img, .listgroup .pull .noimg { width: 52px; }
   .listgroup .pull:has(> .pullpics) { grid-template-columns: 20px minmax(0, 1fr); }
   .listgroup .pull:has(> .pullpics) .info { grid-column: 2; }
 }
-.listgroup .pulls { padding: 0; }
-.listgroup .pull { background: var(--panel-2); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; }
-.listgroup .pull.unknown { box-shadow: inset 0 0 0 1px var(--line); }
-.listgroup .swipe { border-radius: 12px; }
+/* as linhas dos grupos da pipeline são linhas de lista, como as da negociação e das listas (.tradegroup .slist): de ponta a
+   ponta do bloco, uma embaixo da outra e separadas por uma linha fina, sem um card por carta */
+.listgroup .pulls { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -16px -14px; padding: 0; }
+.listgroup .pulls > li { border-bottom: 1px solid var(--line); }
+.listgroup .pulls > li:last-child { border-bottom: 0; border-radius: 0 0 22px 22px; }
+.listgroup .pulls > p { margin: 0; padding: 0 16px 14px; }
+.listgroup .pulls:has(+ #r-cardsfoot:not(:empty)) { margin-bottom: 0; }  /* o "Faltou um booster?" vem embaixo, dentro do bloco */
+.listgroup .pulls:has(+ #r-cardsfoot:not(:empty)) > li:last-child { border-bottom: 1px solid var(--line); border-radius: 0; }
+.listgroup .pull { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; padding: 10px 16px; }
+.listgroup .swipe { border-radius: 0; }
+.listgroup .swipe.best { outline: 0; box-shadow: inset 3px 0 0 var(--accent); }  /* a melhor carta: a faixa do destaque na borda da linha */
+#r-cards.pulls li.now > .pull { box-shadow: inset 3px 0 0 rgb(255 214 10); background-color: rgb(255 214 10 / .1); }  /* a carta do momento do vídeo: a faixa amarela e um fundo leve, sem anel em volta da linha */
+/* arrastando, a linha ganha o fundo da página por baixo do conteúdo, para o botão que surge não aparecer através dela */
+.listgroup .swipe > .pull.draggable { background: color-mix(in srgb, var(--bg) calc(min(1, (var(--swl) + var(--swr)) * 8) * 92%), transparent); }
 .listgroup .pull.out img, .listgroup .pull.out .noimg { opacity: .55; }
+/* o Sanitizar é a vassoura, com o número de repetidas ao lado; o "i" depois dela diz o que ele faz */
+.blockhead .btn.broom { gap: 4px; padding: 0 9px; }
+.btn.broom svg { width: 17px; height: 17px; flex: none; }
+.blockhead .sanit { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }  /* a vassoura e o "i" nunca se separam */
+.blockhead .sum + .sanit { margin-left: 0; }
+.blockhead .sanit .btn, .blockhead .sanit .infobtn { margin-left: 0; }
 .groupnote { margin: -4px 0 10px; }
 /* a linha fixa (Para conferir, removidas): o recorte e a carta num botão só, que abre a comparação grande */
 .pull:has(> .pullpics) { grid-template-columns: 28px auto minmax(0, 1fr); }

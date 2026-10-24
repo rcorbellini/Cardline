@@ -80,6 +80,7 @@ function dur(a, b) {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}min ${s % 60}s`;
 }
 const TRASH = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+const BROOM = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10V4a2 2 0 0 1 4 0v6"/><path d="M5 14v-1a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v1"/><path d="M5 14h14l1.5 6.5a1 1 0 0 1-1 1.5h-15a1 1 0 0 1-1-1.5Z"/><path d="M9 22l.8-4M15 22l-.8-4"/></svg>';  // a vassoura do Sanitizar
 const PENCIL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const STATUS = { queued: 'Na fila', running: 'Rodando', done: 'Concluída', failed: 'Falhou', interrupted: 'Interrompida', stale: 'Desatualizada',
   held: 'Aguardando limite' };
@@ -1764,8 +1765,10 @@ function renderRun() {
   patch($('#r-cardsfoot'), '');
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
   const nrep = r.repeated || 0;
-  runCardsHead('Cartas', cards.length, `<span class="sum num">${money(cards.reduce((s, x) => s + (x.price_now ?? x.price_open ?? 0), 0))}</span>${cards.length && !RORUN() ? `<button class="btn ghost small" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
-    title="${nrep ? `Tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}, deixando a primeira aparição de cada uma` : 'Nenhuma carta repetida'}">Sanitizar${nrep ? ` (${nrep})` : ''}</button>` : ''}`);
+  runCardsHead('Cartas', cards.length, `<span class="sum num">${money(cards.reduce((s, x) => s + (x.price_now ?? x.price_open ?? 0), 0))}</span>${cards.length && !RORUN() ? `<span class="sanit"><button class="btn ghost small broom" data-action="sanitize" ${nrep && editable ? '' : 'disabled'}
+    aria-label="Sanitizar: ${nrep ? `tirar ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}` : 'nenhuma carta repetida'}"
+    title="${nrep ? `Sanitizar: tira ${nrep === 1 ? 'a carta repetida' : `as ${nrep} cartas repetidas`}` : 'Sanitizar: nenhuma carta repetida'}">${BROOM}${nrep ? `<span class="num">${nrep}</span>` : ''}</button>${
+    infoBtn('Sanitizar (a vassoura) tira as cartas repetidas: a mesma carta que apareceu mais de uma vez no vídeo fica só na primeira aparição. O número ao lado é quantas saem. Depois, reprocesse.', 'O que o Sanitizar faz')}</span>` : ''}`);
   // a carta que o reconhecimento viu sem firmar fica em Para conferir (`renderUnsure`), não na lista: aqui só as identificadas
   patch($('#r-cards'), cards.length ? cards.map(x => {
     const c = r.card_info[x.card], rr = rar(c.rarity, r.game);
@@ -1786,7 +1789,7 @@ function renderRun() {
         <div class="line"><span class="rar" style="--c:${rr.color}"><i></i>${esc(rr.label)}</span>${x.foil ? `<span class="foilpill">${foilTag(r.game)}</span>` : ''}
           <span class="price num" style="color:var(--text)">${money(x.price_now ?? x.price_open)}</span>${x.manual ? '<span>· corrigida</span>' : ''}${check}
           ${x.maybe_same ? `<span class="warn" title="Ela saiu de vista e voltou ao mesmo lugar logo depois de outra carta: pode ser a mesma da #${x.maybe_same}. Se for, remova esta.">↺ pode ser a #${x.maybe_same}</span>`
-            : x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
+            : x.repeat_of ? `<span class="warn" title="A mesma carta já apareceu antes no vídeo; Sanitizar (a vassoura) tira esta e deixa a #${x.repeat_of}">↺ repete a #${x.repeat_of}</span>` : ''}
           ${x.out ? `<span title="A carta continua no vídeo, mas não está mais na coleção">· ${x.out === 'troca' ? 'trocada' : 'fora da coleção'}</span>` : ''}</div>
         ${removedMark ? '<div class="line"><span title="Você tirou a marcação de lista desta carta">· sem marca de lista</span></div>' : ''}
         <div class="line" title="${x.inliers ? `${x.inliers} pontos casados com a imagem oficial` : 'inserida manualmente'}">${esc(shortCode(c.set))}/${esc(c.number)}${r.photo ? '' : ` · ${x.t != null
