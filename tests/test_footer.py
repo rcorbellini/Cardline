@@ -12,6 +12,13 @@ from cardline.index import build_set_index, image_path
 
 progress = lambda frac, msg: None  # noqa: E731
 
+
+@pytest.fixture(autouse=True)
+def _no_shape(monkeypatch, request):
+    """O `apply` também olha a forma da estrela (`star`, com o OCR de verdade): nos testes do texto, ela não vê nada."""
+    if "star_shape" not in request.keywords:
+        monkeypatch.setattr(footer, "star", lambda crop, set_code, number: None)
+
 # leituras de verdade do OCR na #88, como o RapidOCR devolve o rodapé
 GLOIN = "3/3 | R0360 | OMEE | LTR·EN TOMASDUCHEK | &02023Wizards ofhe Coast"
 SWORDS = "099 | &02021 Wardofthe Coast | 099 | 099 | VOCENIESERDIG"
@@ -445,3 +452,66 @@ def test_the_pokemon_scan_takes_the_printing_and_the_language_from_the_footer(tm
     steps = scan.steps_for(Settings(root=tmp_path, footer_ocr=True), "pokemon", "cadastro", "fichario")
     assert steps.index("o rodapé (impressão e idioma)") == steps.index("o idioma pelas palavras fixas") + 1
     assert "o rodapé (impressão e idioma)" not in scan.steps_for(Settings(root=tmp_path, footer_ocr=True), "magic", "cadastro", "pilha")
+
+
+def _footer_crop(sep: str) -> np.ndarray:
+    """Um recorte de carta (488×680) com o rodapé de uma carta moderna, "C 0023" e "HOB<sep>EN", em letras claras no fundo escuro.
+    O símbolo é desenhado à mão no tamanho do Magic, medido na altura das letras (a estrela ~0,52 de largura, o ponto ~0,28):
+    os da fonte são maiores."""
+    from PIL import ImageDraw, ImageFont
+
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 15)
+    img = Image.new("RGB", (488, 680), (20, 20, 22))
+    draw = ImageDraw.Draw(img)
+    light = (200, 200, 200)
+    draw.text((22, 622), "C 0023", fill=light, font=font)
+    draw.text((22, 642), "HOB", fill=light, font=font)
+    x0, top, x1, bottom = draw.textbbox((22, 642), "HOB", font=font)
+    cap = bottom - top
+    cx, cy = x1 + 0.45 * cap, top + cap / 2
+    if sep == "★":
+        r = 0.3 * cap
+        pts = [(cx + (r if k % 2 == 0 else 0.5 * r) * np.sin(np.pi * k / 5), cy - (r if k % 2 == 0 else 0.5 * r) * np.cos(np.pi * k / 5))
+               for k in range(10)]
+        draw.polygon(pts, fill=light)
+    else:
+        r = 0.14 * cap
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=light)
+    draw.text((x1 + 0.9 * cap, 642), "EN", fill=light, font=font)
+    draw.text((x1 + 3.2 * cap, 642), "YIGIT KOROGLU", fill=light, font=font)
+    return cv2.GaussianBlur(cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR), (3, 3), 0)  # o vídeo borra um pouco
+
+
+@pytest.mark.star_shape
+def test_the_foil_star_is_seen_by_its_shape_even_when_the_text_misses_it(monkeypatch):
+    """O OCR lê a estrela do rodapé como "★", "*", "+", "·" ou nada ("HOBEN" nas foil da #88, com a estrela nítida no recorte):
+    a forma do símbolo no vão entre o set e o idioma diz estrela ou ponto, medida na altura da linha."""
+    pytest.importorskip("rapidocr_onnxruntime")
+    import os
+
+    if not os.path.exists("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        pytest.skip("sem a fonte com a estrela")
+    assert footer.star(_footer_crop("★"), "mtg-hob", "23") is True
+    assert footer.star(_footer_crop("•"), "mtg-hob", "23") is False
+    assert footer.star(_footer_crop("★"), "mtg-ltr", "23") is None  # outro set: o vão não é achado
+
+
+@pytest.mark.star_shape
+def test_the_star_seen_marks_the_foil_and_the_dot_never_unmarks_it(tmp_path, monkeypatch):
+    """A carta vira foil pelo rodapé com a estrela lida OU vista; o ponto visto não tira a foil lida (só soma)."""
+    path = tmp_path / "c.db"
+    con = db.connect(path)
+    db.upsert_card_rows(con, [{"id": "hob-23", "game": "magic", "set_code": "mtg-hob", "number": "23", "name": "Ori", "rarity": "common"}],
+                        "2026-10-21T00:00:00")
+    (tmp_path / "crops").mkdir()
+    cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.zeros((68, 49, 3), np.uint8))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    card = lambda: [{"uid": "01", "crop": "crops/01.jpg", "name": "Ori", "card_id": "hob-23", "set": "mtg-hob", "number": "23",  # noqa: E731
+                     "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
+    for text, shape, expected in (("C0023 | HOBEN YIGIT", True, True), ("C0023 | HOB★EN YIGIT", False, True),
+                                  ("C0023 | HOB·EN YIGIT", None, False), ("C0023 | HOBEN YIGIT", False, False)):
+        monkeypatch.setattr(footer, "read", lambda crop, t=text: t)
+        monkeypatch.setattr(footer, "star", lambda crop, set_code, number, s=shape: s)
+        cards = card()
+        footer.apply(con, cards, tmp_path, progress)
+        assert cards[0]["foil"] is expected and (cards[0]["foil_reason"] == "rodapé") is expected, (text, shape)

@@ -194,6 +194,70 @@ def foil(text: str, set_code: str, number: str) -> bool | None:
     return None
 
 
+# A estrela pela forma (`star`), na altura da linha do rodapé: medidas em 24/10 nos 526 recortes de Magic da bancada, a estrela
+# que o OCR leu tem 0,47 a 0,62 de largura e 0,16 a 0,27 de área (10% a 90%); o ponto, 0,24 a 0,34 e 0,05 a 0,11. Fora das duas
+# faixas (um risco ou um reflexo sobre o símbolo), não diz nada.
+STAR_SHAPE = ((0.40, 0.65), (0.12, 0.30))  # (largura, área) da estrela
+DOT_SHAPE = (0.36, 0.11)  # abaixo das duas, o ponto
+
+
+def star(crop: np.ndarray, set_code: str, number: str) -> bool | None:
+    """A foil pela FORMA do símbolo entre o set e o idioma ("HOB★EN" ou "HOB·EN"): True a estrela, False o ponto, None sem
+    achar ou sem certeza. O OCR lê a estrela de muitos jeitos ou a engole ("HOBEN"): nas foil da #88, a estrela estava nítida
+    na imagem e o texto não a tinha. As caixas de cada letra (do OCR) dão o vão entre a última letra do código e a primeira do
+    idioma; o maior borrão claro nele, medido na altura da linha, é a estrela ou o ponto."""
+    code = _code_number(set_code, number)[0]
+    h = crop.shape[0]
+    band = cv2.resize(crop[int(h * BAND):h], None, fx=2.5, fy=2.5, interpolation=cv2.INTER_CUBIC)
+    gray = cv2.cvtColor(band, cv2.COLOR_BGR2GRAY)
+    for line in _letter_lines(_ocr()(band, use_cls=False, return_word_box=True)[0] or []):
+        t = "".join(ch for ch, _ in line).upper()
+        for m in re.finditer(rf"(?<![A-Z0-9]){re.escape(code)}([^A-Z]{{0,2}})(?:{LANGS})", t) if code else ():  # a estrela vira "3★", "+", "#"...
+            last, first = line[m.start() + len(code) - 1][1], line[m.end(1)][1]  # a última letra do código, a 1ª do idioma
+            return _shape(gray, last, first, line[m.start()][1])
+    return None
+
+
+def _letter_lines(found) -> list[list[tuple[str, np.ndarray]]]:
+    """As letras do OCR (com a caixa de cada uma) em linhas, da esquerda para a direita: o código, a estrela e o idioma às vezes
+    saem em palavras separadas ("HOB", "★", "EN")."""
+    letters = [(ch, np.asarray(box, np.float32)) for _, _, _, boxes, chars, _ in found for ch, box in zip(chars, boxes) if ch.strip()]
+    letters.sort(key=lambda lb: lb[1][:, 1].mean())
+    lines: list[list[tuple[str, np.ndarray]]] = []
+    for ch, box in letters:
+        y, hh = box[:, 1].mean(), np.ptp(box[:, 1])
+        if lines and abs(lines[-1][-1][1][:, 1].mean() - y) < 0.5 * hh:
+            lines[-1].append((ch, box))
+        else:
+            lines.append([(ch, box)])
+    return [sorted(line, key=lambda lb: lb[1][:, 0].min()) for line in lines]
+
+
+def _shape(gray: np.ndarray, last: np.ndarray, first: np.ndarray, start: np.ndarray) -> bool | None:
+    """O maior borrão claro no vão entre `last` e `first` (as caixas das letras), medido na altura da linha: estrela, ponto ou
+    sem certeza (`STAR_SHAPE`, `DOT_SHAPE`)."""
+    x0, x1 = int(last[:, 0].max()), int(first[:, 0].min())
+    y0, y1 = int(last[:, 1].min()), int(last[:, 1].max())
+    line_h = y1 - y0
+    if x1 - x0 < 2 or line_h < 6:
+        return None
+    line = gray[y0:y1, int(start[:, 0].min()):int(first[:, 0].max())]
+    if line.size == 0:
+        return None
+    cut, _ = cv2.threshold(line, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    n, _, stats, _ = cv2.connectedComponentsWithStats((gray[y0:y1, x0:x1] > cut).astype(np.uint8))
+    if n < 2:
+        return None
+    j = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    width, area = stats[j, cv2.CC_STAT_WIDTH] / line_h, stats[j, cv2.CC_STAT_AREA] / line_h**2
+    (w0, w1), (a0, a1) = STAR_SHAPE
+    if w0 <= width <= w1 and a0 <= area <= a1:
+        return True
+    if width < DOT_SHAPE[0] and area < DOT_SHAPE[1]:
+        return False
+    return None
+
+
 TIE_MARGIN = 0.05  # o desempate pela imagem só escolhe com essa folga sobre a segunda (na correlação das bordas do rodapé)
 
 
@@ -420,11 +484,15 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
         crop = cv2.imread(str(run_dir / c["crop"]))
         jobs.append((c, crop, printings_of(c["name"]) if crop is not None else []))
 
-    def text_of(job) -> str | None:
-        """O rodapé lido de uma carta: o recorte e, se ele não diz nada, os outros quadros dela (os mesmos, na mesma ordem)."""
+    def text_of(job) -> tuple[str, bool | None] | None:
+        """O rodapé lido de uma carta (o recorte e, se ele não diz nada, os outros quadros dela, os mesmos, na mesma ordem) e, no
+        Magic, a estrela pela forma no recorte (`star`)."""
         c, crop, printings = job
         if crop is None:
             return None
+        return _text(c, crop, printings), star(crop, c["set"], c["number"]) if game == "magic" else None
+
+    def _text(c, crop, printings) -> str:
         text = read(crop)
         said = lambda txt: any(any(evidence(txt, code, number, sizes, mark)) for _, code, number in printings)  # noqa: E731
         for jpg in (extra or {}).get(c["uid"], [])[:3]:
@@ -436,9 +504,10 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
         return text
 
     texts = ocr.map_cards(text_of, jobs, progress, "Lendo o rodapé das cartas")
-    for (c, crop, printings), text in zip(jobs, texts):
-        if text is None:
+    for (c, crop, printings), got in zip(jobs, texts):
+        if got is None:
             continue
+        text, shape = got
         said = lambda txt: any(any(evidence(txt, code, number, sizes, mark)) for _, code, number in printings)  # noqa: E731
         if not said(text):
             blind.append(c)
@@ -456,7 +525,7 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
             if lang in ("en", "pt"):
                 c["lang"] = None if lang == "en" else "pt"
             confirmed.setdefault(c["name"], []).append(c)
-        if game == "magic" and foil(text, c["set"], c["number"]):
+        if game == "magic" and (foil(text, c["set"], c["number"]) or shape):  # a estrela lida ou vista; o ponto não desmarca
             c["foil"], c["foil_reason"] = True, "rodapé"
             foils += 1
     if settings is not None and game == "pokemon":

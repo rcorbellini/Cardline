@@ -236,6 +236,7 @@ def test_the_scan_writes_the_card_of_the_title(tmp_path, monkeypatch):
     monkeypatch.setattr(ocr, "read_band", lambda crop, band: "Gold-Forged Thopteryx")
     monkeypatch.setattr(footer, "_ocr", lambda: None)
     monkeypatch.setattr(footer, "read", lambda crop: "")
+    monkeypatch.setattr(footer, "star", lambda crop, set_code, number: None)
     got = scan.scan_video(settings, tmp_path / "foto.jpg", tmp_path / "r1", ["mtg-aaa"], progress, "cadastro", "magic")["cards"][0]
     assert (got["card_id"], got["name"], got["renamed"]["from"]) == ("mtg-zzz-4", "Gold-Forged Thopteryx", "mtg-aaa-1")
     off = dataclasses.replace(settings, footer_ocr=False)
