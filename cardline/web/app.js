@@ -310,24 +310,39 @@ function openMenu(btn) {
   const pop = document.createElement('div');
   pop.className = 'menupop'; pop.setAttribute('role', 'menu'); pop.id = 'menupop'; pop.setAttribute('popover', 'manual');
   pop.setAttribute('aria-label', btn.textContent.trim());
-  pop.innerHTML = items.map((x, i) => {
+  const choices = items.filter(x => !x.head).length;
+  pop.innerHTML = (choices > 12 ? '<input type="search" class="menusearch" placeholder="Buscar" aria-label="Buscar nas opções">' : '') + items.map((x, i) => {
+    if (x.head) return `<div class="menuhead" role="presentation">${esc(x.head)}</div>`;
     const inner = `<b>${esc(x.title)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}`;
-    if (x.on != null) return `<button type="button" class="menuitem${x.on ? ' on' : ''}" role="menuitemradio" aria-checked="${x.on}" data-run="${i}">${inner}</button>`;
-    return x.href ? `<a class="menuitem" role="menuitem" href="${esc(x.href)}">${inner}</a>`
-      : `<button type="button" class="menuitem" role="menuitem" data-run="${i}">${inner}</button>`;
+    const body = x.icon ? `${x.icon}<span>${inner}</span>` : inner, cls = x.icon ? ' withicon' : '';
+    if (x.on != null) return `<button type="button" class="menuitem${cls}${x.on ? ' on' : ''}" role="menuitemradio" aria-checked="${x.on}" data-run="${i}">${body}</button>`;
+    return x.href ? `<a class="menuitem${cls}" role="menuitem" href="${esc(x.href)}">${body}</a>`
+      : `<button type="button" class="menuitem${cls}" role="menuitem" data-run="${i}">${body}</button>`;
   }).join('');
   pop._items = items;
   pop.classList.toggle('long', items.length > 7);  // muitas opções (os sets): o menu rola por dentro
+  const search = pop.querySelector('.menusearch');
+  if (search) search.oninput = () => {  // com muitas opções, o campo de cima filtra pelo texto (como digitar no select)
+    const q = norm(search.value.trim());
+    pop.querySelectorAll('.menuitem').forEach(el => { el.hidden = !!q && !norm(el.textContent).includes(q); });
+    pop.querySelectorAll('.menuhead').forEach(h => {  // o título do grupo some junto com as opções dele
+      let n = h.nextElementSibling, any = false;
+      for (; n && !n.classList.contains('menuhead'); n = n.nextElementSibling) any ||= !n.hidden;
+      h.hidden = !any;
+    });
+  };
   (btn.closest('dialog') || document.body).append(pop);
   pop.showPopover();
-  const b = btn.getBoundingClientRect(), w = Math.min(300, innerWidth - 24);
-  const left = Math.max(12, Math.min(innerWidth - w - 12, b.right - w));  // alinhado ao fim do botão, que fica no lado final
+  // o seletor (e o jogo) abre a partir do começo do botão, com pelo menos a largura dele; os outros menus, alinhados ao fim
+  const b = btn.getBoundingClientRect(), fromStart = btn.dataset.menu === 'select' || btn.dataset.menuStart != null;
+  const w = Math.min(fromStart ? Math.max(b.width, 240) : 300, 400, innerWidth - 24);
+  const left = Math.max(12, Math.min(innerWidth - w - 12, fromStart ? b.left : b.right - w));
   const up = b.bottom + 8 + pop.offsetHeight > innerHeight - 12 && b.top - 8 - pop.offsetHeight > 12;
   Object.assign(pop.style, { width: `${w}px`, left: `${left}px`, top: `${up ? b.top - 8 - pop.offsetHeight : b.bottom + 8}px` });
-  pop.style.setProperty('--ax', `${Math.min(w - 24, b.right - 24 - left)}px`); pop.style.setProperty('--ay', up ? 'calc(100% + 8px)' : '-8px');
+  pop.style.setProperty('--ax', `${fromStart ? Math.max(24, b.left + 24 - left) : Math.min(w - 24, b.right - 24 - left)}px`); pop.style.setProperty('--ay', up ? 'calc(100% + 8px)' : '-8px');
   btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-controls', 'menupop');
   menuOpen = btn; menuAt = Date.now();
-  if (!menuByPointer) (pop.querySelector('.menuitem.on') || pop.querySelector('.menuitem')).focus();  // pelo teclado, o foco cai na escolhida ou na primeira
+  if (!menuByPointer) (search || pop.querySelector('.menuitem.on') || pop.querySelector('.menuitem')).focus();  // pelo teclado, o foco cai na busca, na escolhida ou na primeira
   pop.querySelector('.menuitem.on')?.scrollIntoView({ block: 'nearest' });
 }
 let menuByPointer = true;
@@ -343,35 +358,48 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('keydown', ev => {
   if (!menuOpen) return;
-  const items = [...document.querySelectorAll('.menupop:not(.out) .menuitem')], i = items.indexOf(document.activeElement);
+  const items = [...document.querySelectorAll('.menupop:not(.out) .menuitem:not([hidden])')], i = items.indexOf(document.activeElement);
   if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(true); }
   else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
     ev.preventDefault();
-    items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+    if (items.length) items[i < 0 && ev.key === 'ArrowUp' ? items.length - 1 : (i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
   } else if (ev.key === 'Tab') closeMenu();
 }, true);
 document.addEventListener('scroll', ev => { if (menuOpen && Date.now() - menuAt > 400 && !ev.target.closest?.('.menupop')) closeMenu(); }, true);
-// o seletor em menu (docs/design.md, "Seletor em menu"): na página da pipeline e nos diálogos dela, cada <select> vira um botão no
-// estilo do "+ Adicionar" (o escolhido e o chevron) que abre as opções no mesmo menu, com a escolhida marcada. O select fica
-// escondido e continua dono do valor: ler e mudar `.value`, trocar as opções e o `change` funcionam como antes
+// o seletor em menu (docs/design.md, "Seletor em menu"): em todo o app, cada <select> vira um botão no estilo do "+ Adicionar"
+// (o escolhido e o chevron) que abre as opções no mesmo menu, com a escolhida marcada; nada do seletor do sistema. O select fica
+// escondido e continua dono do valor: ler e mudar `.value`, trocar as opções, o `hidden`, o `input` e o `change` funcionam como
+// antes. A opção de valor vazio é uma escolha ("Todos os sets"), menos no select com `data-ph`, onde ela só dá o nome ao botão
 const SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
 let menuSelectN = 0;
+const menuChoice = (sel, o) => !o.disabled && !o.hidden && !(o.value === '' && sel.dataset.ph != null);
 MENUS.select = btn => {
-  const sel = btn._select;
-  return [...sel.options].filter(o => o.value !== '' && !o.disabled).map(o => ({ title: o.textContent.trim(), text: o.dataset.text || '', on: o.selected && sel.value !== '',
-    run: () => { SELECT_VALUE.set.call(sel, o.value); syncMenuSelect(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); } }));
+  const sel = btn._select, items = [];
+  const opt = o => ({ title: o.textContent.trim(), text: o.dataset.text || '', on: o.selected && menuChoice(sel, o),
+    run: () => {
+      SELECT_VALUE.set.call(sel, o.value); syncMenuSelect(sel);
+      sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+    } });
+  for (const el of sel.children) {
+    if (el.tagName === 'OPTGROUP') {
+      const os = [...el.children].filter(o => menuChoice(sel, o));
+      if (os.length) items.push({ head: el.label }, ...os.map(opt));
+    } else if (menuChoice(sel, el)) items.push(opt(el));
+  }
+  return items;
 };
 function syncMenuSelect(sel) {
   const btn = sel._menuBtn, o = sel.selectedOptions[0];
   if (!btn) return;
   btn.querySelector('span').textContent = o ? o.textContent.trim() : sel.options[0]?.textContent.trim() || 'Escolher';
-  btn.disabled = sel.disabled || ![...sel.options].some(x => x.value !== '');
+  btn.disabled = sel.disabled || ![...sel.options].some(x => menuChoice(sel, x));
+  btn.hidden = sel.hidden;
 }
 function menuSelect(sel) {
   if (sel._menuBtn || sel.multiple) return;
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `fieldbtn menusel${sel.classList.contains('grow') ? ' grow' : ''}`;
+  btn.className = `fieldbtn menusel ${sel.className}`.trim();  // as classes do select (grow, cur) valem no botão
   btn.id = sel.id ? `${sel.id}-menu` : `menusel-${++menuSelectN}`;
   btn.dataset.menu = 'select';
   btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
@@ -379,21 +407,21 @@ function menuSelect(sel) {
   if (label) btn.setAttribute('aria-label', label);
   btn.innerHTML = `<span></span>${MENU_CHEVRON}`;
   btn._select = sel; sel._menuBtn = btn;
-  sel.hidden = true;
+  sel.classList.add('menusrc');  // escondido pela classe: o `hidden` do select é de quem o usa, e o botão o segue
   sel.after(btn);
   if (sel.id) document.querySelectorAll(`label[for="${CSS.escape(sel.id)}"]`).forEach(l => { l.htmlFor = btn.id; });
   Object.defineProperty(sel, 'value', { configurable: true, get() { return SELECT_VALUE.get.call(this); },
     set(v) { SELECT_VALUE.set.call(this, v); syncMenuSelect(this); } });
-  new MutationObserver(() => syncMenuSelect(sel)).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  new MutationObserver(() => syncMenuSelect(sel)).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
   syncMenuSelect(sel);
 }
-const menuSelectScope = sel => sel.closest('#view-run') || (sel.closest('#dlg') && currentView() === 'run');
 new MutationObserver(muts => {
   for (const m of muts) for (const n of m.addedNodes) {
     if (n.nodeType !== 1) continue;
-    for (const sel of n.matches('select') ? [n] : n.querySelectorAll('select')) if (menuSelectScope(sel)) menuSelect(sel);
+    for (const sel of n.matches('select') ? [n] : n.querySelectorAll('select')) menuSelect(sel);
   }
 }).observe(document.body, { childList: true, subtree: true });
+document.querySelectorAll('select').forEach(menuSelect);  // os da página (os filtros da coleção, a nova pipeline)
 function prefsSection() {  // a moeda e o tema, no menu da foto: valem neste aparelho
   const curs = Object.keys(S.meta.rates), theme = store.get('theme', null);
   const curName = { USD: 'US$', BRL: 'R$' };
@@ -2096,7 +2124,7 @@ function renderRunSets(r, editable) {
     <h4 id="runsets-title">${one ? 'Set das cartas' : 'Sets das cartas'}</h4>
     <div class="newsets">${chosen.map(c => `<span class="chip setchip">${setIcon(c, 'seticon small')}${esc(setTitle(c))}${editable && !one
       ? `<button type="button" class="linkbtn" data-action="set-remove" data-code="${esc(c)}" aria-label="Tirar ${esc(setTitle(c))}">✕</button>` : ''}</span>`).join('')}
-      ${editable && free.length ? `<select id="run-set-add" aria-label="${one ? 'Trocar o set' : 'Adicionar um set'}"><option value="">${one ? 'Trocar o set' : '+ Adicionar set'}</option>
+      ${editable && free.length ? `<select id="run-set-add" data-ph aria-label="${one ? 'Trocar o set' : 'Adicionar um set'}"><option value="">${one ? 'Trocar o set' : '+ Adicionar set'}</option>
         ${free.map(x => `<option value="${esc(x.code)}">${esc(x.short)} · ${esc(x.name)}</option>`).join('')}</select>` : ''}</div>
     ${weak.length ? `<p class="muted small">Para conferir: ${weak.length === 1 ? 'este set apareceu' : 'estes sets apareceram'} de leve no vídeo, sem firmar uma carta.</p>
       <div class="newsets">${weak.map(w => `<span class="chip setchip">${setIcon(w.code, 'seticon small')}${esc(setTitle(w.code))}${editable
@@ -6636,31 +6664,14 @@ function renderGameSwitch() {
   $('#game-pick').setAttribute('aria-label', `Jogo: ${G().name}. Trocar de jogo`);
   renderBrand();
 }
-function gameMenu(open) {  // o menu dos jogos, com o ícone de cada um e quantas cartas a coleção tem dele
-  const menu = $('#game-menu'), pick = $('#game-pick');
-  if (!open) { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); return; }
-  const qty = {};
+// o menu dos jogos: o mesmo menu dos seletores, com o ícone de cada jogo e quantas cartas a coleção tem dele
+MENUS.game = () => {
+  const qty = {}, theme = shownTheme();
   for (const o of S.col?.owned || []) { const g = S.col.cards[o.card].game || 'lorcana'; qty[g] = (qty[g] || 0) + o.qty; }
-  const theme = shownTheme();
-  menu.innerHTML = S.meta.games.map(g => `<button type="button" role="menuitemradio" data-game="${g.key}"
-      aria-checked="${g.key === S.game}"><img src="/brand/${g.key}-${theme}-icon.png" alt="">
-      <span><b>${esc(g.name)}</b><small>${qty[g.key] ? `${qty[g.key].toLocaleString('pt-BR')} ${qty[g.key] === 1 ? 'carta' : 'cartas'}` : 'nenhuma carta ainda'}</small></span>
-      ${g.key === S.game ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>' : ''}</button>`).join('');
-  menu.hidden = false;
-  menu.style.translate = '';
-  const over = menu.getBoundingClientRect().right - (innerWidth - 12);  // em tela estreita, puxa para dentro
-  if (over > 0) menu.style.translate = `${-over}px 0`;
-  pick.setAttribute('aria-expanded', 'true');
-  menu.querySelector('[aria-checked="true"]')?.focus();
-}
-$('#game-pick').onclick = () => gameMenu($('#game-menu').hidden);
-$('#game-menu').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; gameMenu(false); $('#game-pick').focus(); setGame(b.dataset.game); };
-$('#game-menu').onkeydown = e => {  // setas andam entre os jogos; Esc fecha e volta para a pílula
-  const items = [...$('#game-menu').querySelectorAll('[data-game]')], i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') { e.stopPropagation(); gameMenu(false); $('#game-pick').focus(); }
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+  return S.meta.games.map(g => ({ title: g.name, on: g.key === S.game, icon: `<img src="/brand/${g.key}-${theme}-icon.png" alt="">`,
+    text: qty[g.key] ? `${qty[g.key].toLocaleString('pt-BR')} ${qty[g.key] === 1 ? 'carta' : 'cartas'}` : 'nenhuma carta ainda',
+    run: () => setGame(g.key) }));
 };
-document.addEventListener('pointerdown', e => { if (!$('#game-menu').hidden && !e.target.closest('#game-menu, #game-pick')) gameMenu(false); });
 function setGame(key, quiet = false) {
   if (!GAMES[key] || key === S.game) return;
   S.game = key;

@@ -834,15 +834,30 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   nome. Marcada, ela fica com a borda da marcada e o ✓, como as outras; o selo continua.
 
 ### Seletor em menu (22/10/2026, pedido do dono)
-- **Nenhum `<select>` nativo na página da pipeline e nos diálogos dela:** cada um vira um botão
+- **Nenhum `<select>` nativo (começou na página da pipeline e nos diálogos dela):** cada um vira um botão
   com a cara do campo dos sets e das listas (`.fieldbtn.menusel`: o poço raso, o escolhido em texto normal e o chevron
   para baixo; até 23/10/2026 era `.btn.ghost`, e o dono reprovou por destoar do campo dos sets) que abre as opções no menu do "+ Adicionar" (`.menupop`), com a escolhida
   marcada (✓, fundo raso, sem cor). Lista longa (os sets) rola por dentro (`.menupop.long`); dentro de um diálogo o menu ganha
   fundo mais cheio, senão o texto de trás atravessa o vidro.
-- **Como foi feito:** `menuSelect(sel)` põe o botão ao lado do select e o esconde; o select continua dono do valor (ler e
-  mudar `.value`, trocar as opções, `disabled` e o `change` funcionam como antes), então os formulários não mudaram. Um
-  `MutationObserver` aplica a troca a todo select que entra em `#view-run` ou no `#dlg` aberto da pipeline. Para levar a
-  outra tela, amplie o `menuSelectScope`.
+- **No app inteiro desde 24/10/2026** (pedido do dono, com o print do seletor do Android na nova pipeline e na ordem da
+  coleção): os filtros da coleção (ordem, set, raridade, acabamento, idioma), os da página da lista, a nova pipeline (set
+  das cartas, booster dos selados), os diálogos (estado e idioma do exemplar, moeda, selados, mídia, YouTube, conta do
+  administrador) e o valor pago. Não sobra seletor do sistema em lugar nenhum.
+- **O menu do seletor abre do começo do botão**, com pelo menos a largura dele (240 a 400 px); os menus de ação (o "+
+  Adicionar") seguem alinhados ao fim. **Com mais de 12 opções** (os sets) o menu ganha um campo "Buscar" no topo, que
+  filtra pelo texto sem acento e fica parado enquanto a lista rola; as setas andam só pelas opções que sobraram. Opções
+  em grupo (`<optgroup>`, as vozes da narração) ganham o título do grupo em cinza. O ✓ da escolhida não desce sozinho de
+  linha.
+- **A opção de valor vazio é uma escolha** ("Todos os sets", "Detectar automaticamente", "Não informado"); só no select com
+  `data-ph` (o "+ Adicionar set" da pipeline) ela é o nome do botão e fica fora do menu.
+- **O jogo usa o mesmo menu** (`MENUS.game`, 24/10/2026): a pílula embaixo da marca abre o `.menupop`, com o ícone do jogo
+  (`.menuitem.withicon`), o nome, quantas cartas a coleção tem dele e o ✓. Antes era um painel próprio (`.gamemenu`), com
+  outro vidro, outra borda e outro marcador; o dono pediu os dois iguais.
+- **Como foi feito:** `menuSelect(sel)` põe o botão ao lado do select e o esconde pela classe `.menusrc`; o select continua
+  dono do valor (ler e mudar `.value`, trocar as opções, `disabled`, `hidden`, o `input` e o `change` funcionam como antes),
+  então os formulários não mudaram. O botão leva as classes do select (`grow`, `cur`) e o id dele com `-menu`, e o CSS que
+  mirava o select mira também o `.menusel` (ou o `#id-menu`). Um `MutationObserver` aplica a troca a todo select que entra
+  na página, e os do `index.html` são trocados na carga.
 
 ### Cadastro: as listas da pipeline (16/10/2026)
 - **Na nova pipeline (tipo cadastro)**, "Adicionar as cartas a listas" (com o "i") usa o componente "Carta em

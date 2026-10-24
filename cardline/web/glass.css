@@ -244,17 +244,10 @@ select option { background: var(--bg); color: var(--text); }
 }
 .seg > .glider { background: var(--lens), color-mix(in srgb, var(--text) 9%, transparent); }
 
-/* o jogo: embaixo da marca, só o texto e a seta (uma lente ali brigaria com o logo); o menu é um painel de vidro */
+/* o jogo: embaixo da marca, só o texto e a seta (uma lente ali brigaria com o logo); o menu é o dos seletores (.menupop) */
 .gamepick { margin-left: 0; padding: 0 2px; height: 24px; }
 .gamepick svg { color: var(--accent); }
 .gamepick:hover, .gamepick[aria-expanded="true"] { background: none; color: var(--text); }
-.gamemenu {
-  left: 0; border: 0; background: var(--glass), color-mix(in srgb, var(--bg) 92%, transparent);
-  box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 24px 50px rgb(0 0 0 / .3);
-  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
-}
-.gamemenu button[aria-checked="true"] { background: var(--lens), color-mix(in srgb, var(--tint) 12%, transparent); box-shadow: var(--lens-rim); }
-.gamemenu button:hover:not([aria-checked="true"]), .gamemenu button:focus-visible:not([aria-checked="true"]) { background: color-mix(in srgb, var(--text) 7%, transparent); }
 
 /* ---- as abas: uma cápsula de vidro, a aba atual numa lente ---- */
 nav.tabs {
@@ -297,7 +290,7 @@ nav.tabs a[aria-current="page"] { color: var(--text); background: var(--lens); b
 .inkchip[aria-pressed="true"] { background: var(--lens); border: 0; box-shadow: var(--lens-rim), var(--lens-glow); }
 .inkchip:active { transform: scale(.92); }
 /* os selects dos filtros extras, com menos folga (cabem "Todas as raridades" e "Normal e reverse holo") */
-.morefilters select, .morefilters .fieldbtn { padding: 0 8px 0 14px; text-overflow: ellipsis; }
+.morefilters select, .morefilters .fieldbtn, .morefilters .menusel { padding: 0 8px 0 14px; text-overflow: ellipsis; }
 /* o número de filtros valendo é o único ponto de cor da barra */
 .filtertoggle .fcount { box-shadow: 0 0 0 2px var(--bg); }
 /* a terciária: texto na cor do texto, sublinhado leve (a cor fica para a principal) */
