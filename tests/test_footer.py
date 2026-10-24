@@ -497,21 +497,32 @@ def test_the_foil_star_is_seen_by_its_shape_even_when_the_text_misses_it(monkeyp
 
 
 @pytest.mark.star_shape
-def test_the_star_seen_marks_the_foil_and_the_dot_never_unmarks_it(tmp_path, monkeypatch):
-    """A carta vira foil pelo rodapé com a estrela lida OU vista; o ponto visto não tira a foil lida (só soma)."""
+def test_the_star_seen_marks_the_foil_only_when_another_frame_confirms_it(tmp_path, monkeypatch):
+    """A carta vira foil pelo rodapé com a estrela lida, ou VISTA no recorte e confirmada em outro quadro dela sem nenhum ponto
+    (num quadro só, o ponto borrado do "LTC • EN" da #88 mediu como estrela). O ponto visto não tira a foil lida."""
     path = tmp_path / "c.db"
     con = db.connect(path)
     db.upsert_card_rows(con, [{"id": "hob-23", "game": "magic", "set_code": "mtg-hob", "number": "23", "name": "Ori", "rarity": "common"}],
                         "2026-10-21T00:00:00")
     (tmp_path / "crops").mkdir()
     cv2.imwrite(str(tmp_path / "crops/01.jpg"), np.zeros((68, 49, 3), np.uint8))
+    other, third = (cv2.imencode(".jpg", np.zeros((rows, 50, 3), np.uint8))[1].tobytes() for rows in (70, 72))  # outros quadros
     monkeypatch.setattr(footer, "_ocr", lambda: None)
     card = lambda: [{"uid": "01", "crop": "crops/01.jpg", "name": "Ori", "card_id": "hob-23", "set": "mtg-hob", "number": "23",  # noqa: E731
                      "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}]
-    for text, shape, expected in (("C0023 | HOBEN YIGIT", True, True), ("C0023 | HOB★EN YIGIT", False, True),
-                                  ("C0023 | HOB·EN YIGIT", None, False), ("C0023 | HOBEN YIGIT", False, False)):
+    cases = (  # o texto lido, a forma no recorte, a forma nos outros quadros, quantos outros quadros, a foil esperada
+        ("C0023 | HOBEN YIGIT", True, True, True, True),
+        ("C0023 | HOBEN YIGIT", True, None, True, False),  # só o recorte viu
+        ("C0023 | HOBEN YIGIT", True, True, False, False),  # sem outro quadro para confirmar
+        ("C0023 | HOBEN YIGIT", True, False, True, False),  # o outro quadro viu o ponto
+        ("C0023 | HOBEN YIGIT", True, (True, False), 2, False),  # um confirma, outro viu o ponto: o ponto veta
+        ("C0023 | HOBEN YIGIT", None, True, True, False),  # o recorte não viu: não procura nos outros
+        ("C0023 | HOB★EN YIGIT", False, False, True, True),  # a estrela lida vale; o ponto visto não a tira
+        ("C0023 | HOB·EN YIGIT", None, None, True, False))
+    for text, mine, theirs, has_other, expected in cases:
         monkeypatch.setattr(footer, "read", lambda crop, t=text: t)
-        monkeypatch.setattr(footer, "star", lambda crop, set_code, number, s=shape: s)
+        seen = {68: mine, 70: theirs[0] if isinstance(theirs, tuple) else theirs, 72: theirs[1] if isinstance(theirs, tuple) else theirs}
+        monkeypatch.setattr(footer, "star", lambda crop, set_code, number, seen=seen: seen[crop.shape[0]])
         cards = card()
-        footer.apply(con, cards, tmp_path, progress)
-        assert cards[0]["foil"] is expected and (cards[0]["foil_reason"] == "rodapé") is expected, (text, shape)
+        footer.apply(con, cards, tmp_path, progress, extra={"01": [other, third][:int(has_other)]} if has_other else None)
+        assert cards[0]["foil"] is expected and (cards[0]["foil_reason"] == "rodapé") is expected, (text, mine, theirs, has_other)

@@ -199,6 +199,9 @@ def foil(text: str, set_code: str, number: str) -> bool | None:
 # faixas (um risco ou um reflexo sobre o símbolo), não diz nada.
 STAR_SHAPE = ((0.40, 0.65), (0.12, 0.30))  # (largura, área) da estrela
 DOT_SHAPE = (0.36, 0.11)  # abaixo das duas, o ponto
+# O rodapé sobre a arte clara (a carta sem borda, um reflexo): o ponto gruda no fundo e mede como estrela (a Red Hulk da #108, em
+# 3 quadros). Nas estrelas de verdade, o fundo da linha fica abaixo de 43 (95%) e as letras claras, abaixo de 41% da linha.
+DARK_BACKGROUND, LIGHT_SHARE = 60, 0.45
 
 
 def star(crop: np.ndarray, set_code: str, number: str) -> bool | None:
@@ -245,6 +248,8 @@ def _shape(gray: np.ndarray, last: np.ndarray, first: np.ndarray, start: np.ndar
     if line.size == 0:
         return None
     cut, _ = cv2.threshold(line, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if np.median(line[line <= cut]) > DARK_BACKGROUND or (line > cut).mean() > LIGHT_SHARE:
+        return None
     n, _, stats, _ = cv2.connectedComponentsWithStats((gray[y0:y1, x0:x1] > cut).astype(np.uint8))
     if n < 2:
         return None
@@ -490,7 +495,19 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
         c, crop, printings = job
         if crop is None:
             return None
-        return _text(c, crop, printings), star(crop, c["set"], c["number"]) if game == "magic" else None
+        return _text(c, crop, printings), _seen_star(c, crop) if game == "magic" else None
+
+    def _seen_star(c, crop) -> bool | None:
+        """A estrela vista no recorte E confirmada em outro quadro da carta, sem nenhum quadro com o ponto: num quadro só, o
+        ponto borrado do "LTC • EN" da #88 mediu como estrela (e nos outros, ponto)."""
+        if not star(crop, c["set"], c["number"]):
+            return None
+        votes = []
+        for jpg in (extra or {}).get(c["uid"], [])[:3]:
+            other = cv2.imdecode(np.frombuffer(jpg, np.uint8) if isinstance(jpg, bytes) else jpg, cv2.IMREAD_COLOR)
+            if other is not None:
+                votes.append(star(other, c["set"], c["number"]))
+        return True if True in votes and False not in votes else None
 
     def _text(c, crop, printings) -> str:
         text = read(crop)
