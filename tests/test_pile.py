@@ -473,6 +473,38 @@ def test_the_full_index_check_says_in_which_crop_each_card_matched(tmp_path):
     assert points["mtg-aaa-1"] >= 12 and where == {"mtg-aaa-1": 1}
 
 
+def test_the_holes_check_each_set_once_and_the_points_go_back_to_each_hole(tmp_path):
+    """A conferência dos buracos por set (`points_by_set`): o índice de cada set é montado uma vez para todos os pedidos que o
+    querem, em processos, e cada pedido recebe os pontos (e o recorte de cada carta) que teria conferindo sozinho, aqui mesmo."""
+    from PIL import Image
+
+    from cardline.config import Settings
+    from cardline.index import build_set_index, image_path
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(5)
+    arts = {}
+    for code, cid in (("mtg-aaa", "mtg-aaa-1"), ("mtg-aaa", "mtg-aaa-2"), ("mtg-bbb", "mtg-bbb-1")):
+        art = np.full((700, 500, 3), 128, np.uint8)
+        for _ in range(160):
+            x, y = int(rng.integers(0, 460)), int(rng.integers(0, 660))
+            cv2.rectangle(art, (x, y), (x + int(rng.integers(8, 60)), y + int(rng.integers(8, 60))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+        path = image_path(settings, code, cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(art).save(path, "JPEG", quality=95)
+        arts[cid] = cv2.cvtColor(cv2.resize(art, (420, 588)), cv2.COLOR_RGB2GRAY)
+    build_set_index(settings, "mtg-aaa", ["mtg-aaa-1", "mtg-aaa-2"])
+    build_set_index(settings, "mtg-bbb", ["mtg-bbb-1"])
+    blank = np.zeros_like(arts["mtg-aaa-1"])
+    asks = [(["mtg-aaa"], [blank, arts["mtg-aaa-2"]]), (["mtg-bbb", "mtg-aaa"], [arts["mtg-bbb-1"], arts["mtg-aaa-1"]]),
+            (["mtg-zzz"], [arts["mtg-aaa-1"]])]  # o mtg-zzz não tem índice
+    alone = pile.points_by_set(settings, asks, 4000, workers=1)
+    assert pile.points_by_set(settings, asks, 4000, workers=2) == alone
+    assert alone[0]["mtg-aaa"][0]["mtg-aaa-2"] >= 12 and alone[0]["mtg-aaa"][1]["mtg-aaa-2"] == 1
+    assert alone[1]["mtg-bbb"][1] == {"mtg-bbb-1": 0} and alone[1]["mtg-aaa"][1]["mtg-aaa-1"] == 1
+    assert alone[2] == {"mtg-zzz": ({}, {})}
+
+
 def test_the_place_of_a_hole_is_where_the_cards_next_to_it_sat():
     # a #88: a pilha anda, e o lugar geral (a mediana do vídeo) cortava o título da Fabled Passage
     low = [[0.2, 0.40], [0.8, 0.40], [0.8, 0.77], [0.2, 0.77]]

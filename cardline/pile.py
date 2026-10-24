@@ -13,6 +13,7 @@ não enxerga (foil com brilho, virada rápido) some. Aqui:
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
 
 import cv2
@@ -46,6 +47,7 @@ TITLE_MARGIN = 0.1  # ...e a folga sobre o segundo nome mais parecido
 TITLE_HINT = 0.8  # um título lido com menos que TITLE_MIN ainda vira sugestão a partir disso (0,7 trazia lixo: "ective inier" virava Scrivener)
 HINT_MARGIN = 0.05  # ...com essa folga sobre o segundo nome
 HOLE_SETS = 4  # sets conferidos por buraco no índice completo (os do scan primeiro)
+HOLE_THREADS = 4  # trechos de buraco lidos do vídeo ao mesmo tempo (cada um é um ffmpeg que vai ao trecho dele)
 IMAGE_HINT = 8  # pontos no índice leve para uma candidata virar sugestão sem confirmar no completo (5 trazia lixo)
 CHECK_MIN = 20  # pontos no índice completo para a carta candidata valer sozinha (a Path of Ancestry da #88: 45)
 NAME_CHECK_MIN = 6  # pontos que confirmam a impressão de um nome lido no título (a Fabled Passage foil da #88: 10)
@@ -723,6 +725,68 @@ def card_points(settings, code: str, crops: list[np.ndarray], features: int, cac
     return out
 
 
+def _set_points(root: str, code: str, groups: list[list[np.ndarray]], features: int) -> list[tuple[dict[str, int], dict[str, int]]]:
+    """No processo de trabalho: `card_points` de um set em cada grupo de recortes que o pediu, com o índice completo montado uma
+    vez para todos (as árvores da mesma semente de sempre: os pontos são os de montar o índice para cada grupo)."""
+    from pathlib import Path
+
+    from .config import load_settings
+
+    cv2.setNumThreads(1)
+    settings = load_settings(Path(root))
+    cache: dict = {}
+    out = []
+    for crops in groups:
+        where: dict[str, int] = {}
+        out.append((card_points(settings, code, crops, features, cache, where), where))
+    return out
+
+
+def points_by_set(settings, asks: list[tuple[list[str], list[np.ndarray]]], features: int, workers: int = 1,
+                  progress: Callable[[int, int], None] | None = None) -> list[dict[str, tuple[dict[str, int], dict[str, int]]]]:
+    """`card_points` de cada pedido (os sets dele e os recortes em cinza), agrupado por set: o índice completo de cada set é montado
+    uma vez para todos os pedidos que o querem, em até `workers` processos (no limite da memória; com um só, aqui mesmo). Devolve,
+    por pedido, set → (os pontos de cada carta, o recorte em que cada uma casou)."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    from .index import index_path
+
+    by_code: dict[str, list[int]] = {}
+    for k, (codes, _) in enumerate(asks):
+        for code in codes:
+            by_code.setdefault(code, []).append(k)
+    out: list[dict] = [{} for _ in asks]
+    workers = max(1, min(workers, len(by_code), int(mem_available() // WORKER_BYTES)))
+    if workers == 1:
+        cache: dict = {}
+        for n, (code, ks) in enumerate(by_code.items()):
+            for k in ks:
+                where: dict[str, int] = {}
+                out[k][code] = (card_points(settings, code, asks[k][1], features, cache, where), where)
+            if progress is not None:
+                progress(n + 1, len(by_code))
+        return out
+
+    def size(code: str) -> int:
+        try:
+            return index_path(settings, code).stat().st_size
+        except OSError:
+            return 0
+
+    ordered = sorted(by_code, key=size, reverse=True)  # os maiores primeiro, cada um num processo
+    with ProcessPoolExecutor(workers, multiprocessing.get_context("spawn")) as ex:
+        futures = {ex.submit(_set_points, str(settings.root), code, [asks[k][1] for k in by_code[code]], features): code
+                   for code in ordered}
+        for n, future in enumerate(as_completed(futures)):
+            code = futures[future]
+            for k, got in zip(by_code[code], future.result()):
+                out[k][code] = got
+            if progress is not None:
+                progress(n + 1, len(ordered))
+    return out
+
+
 def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int], points: dict[str, int],
            printings_of: Callable[[str], list[str]], name_of_card: Callable[[str], str], neighbors: set[str]) -> dict | None:
     """O que um buraco da pilha é. `titles`: o nome lido em cada quadro (nome, semelhança, folga) ou None; `light`: as cartas
@@ -764,11 +828,19 @@ def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int],
 
 
 def inspect_holes(settings, info, con, game: str, records: list[dict], events: list[dict], quad, card_of: Callable[[int], tuple[str, str | None]],
-                  set_codes: list[str], fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None]) -> list[dict]:
+                  set_codes: list[str], fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None],
+                  workers: int = 1) -> list[dict]:
     """Cada buraco da pilha (`holes`) olhado de perto: os quadros mais nítidos dele são endireitados no lugar da pilha, o título
     é lido e comparado com os nomes do catálogo, e as cartas candidatas (as que o índice leve viu ali com poucos pontos e as
     impressões do nome lido) são conferidas no índice completo do set delas (`decide`). Devolve, por buraco que vira algo, o
-    resultado de `decide` com o trecho, o melhor quadro e o recorte dele (JPEG)."""
+    resultado de `decide` com o trecho, o melhor quadro e o recorte dele (JPEG).
+
+    Os buracos são lidos do vídeo `HOLE_THREADS` de cada vez, os títulos de todos saem juntos (`ocr.map_cards`) e a conferência
+    é por set (`points_by_set`, em até `workers` processos): o índice completo de cada set é montado uma vez para todos os buracos
+    que o pedem (eram até `HOLE_SETS` montagens por buraco, um buraco por vez). Cada buraco decide depois, na ordem de sempre e
+    com os mesmos pontos."""
+    from concurrent.futures import ThreadPoolExecutor
+
     from .index import index_path
 
     spans = holes(events, fps, int(info.duration * fps) - 1 if info is not None else None)
@@ -791,21 +863,41 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         return [cid for cid, _ in sorted(rows, key=lambda r: (r[1] not in set_codes, not index_path(settings, r[1]).exists()))]
 
     ordered = sorted(events, key=lambda ev: ev["frames"][0]["i"])
-    matchers: dict = {}
-    out = []
     band = games.get(game).title_band
-    for n, (a, b) in enumerate(spans):
-        progress(n / len(spans), f"Olhando os buracos da pilha ({n + 1}/{len(spans)})")
-        place = local_place(records, quad, a, b)
-        gray, color = _hole_crops(info, place, a, b, fps, short_side)
+    places = [local_place(records, quad, a, b) for a, b in spans]
+    looks: list[dict] = []  # por buraco: os quadros onde o título é lido (em cinza, em cores e a nitidez) e os mais nítidos
+    with ThreadPoolExecutor(HOLE_THREADS) as pool:
+        reading: deque = deque()
+        for n in range(len(spans) + HOLE_THREADS):
+            if n < len(spans):  # os trechos lidos à frente, no máximo `HOLE_THREADS` por vez (a memória não cresce com os buracos)
+                reading.append(pool.submit(_hole_crops, info, places[n], spans[n][0], spans[n][1], fps, short_side))
+            if len(reading) <= HOLE_THREADS and n < len(spans):
+                continue
+            if not reading:
+                break
+            k = len(looks)
+            progress(0.4 * k / len(spans), f"Olhando os buracos da pilha ({k + 1}/{len(spans)})")
+            gray, color = reading.popleft().result()
+            sharp = {i: sharpness(gray[i]) for i in gray}
+            sharpest = sorted(gray, key=lambda i: -sharp[i])[:2 * HOLE_FRAMES]
+            # o título nos mais nítidos e ao longo do buraco (um quadro a cada dois): pode ter passado mais de uma carta
+            sampled = sorted(set(sharpest) | set(sorted(gray)[::2]))
+            looks.append({"sampled": sampled, "sharpest": sharpest, "gray": {i: gray[i] for i in sampled},
+                          "color": {i: color[i] for i in sampled}, "sharp": {i: sharp[i] for i in sampled}})
+    # o título só onde o jogo diz onde ele fica (`Game.title_band`); sem isso, os buracos ficam só com a reconferência
+    jobs = [(look, i) for look in looks for i in look["sampled"]]
+    read = ocr.map_cards(lambda job: read_title(job[0]["color"][job[1]], band) if band else "", jobs,
+                         lambda f, m: progress(0.4 + 0.1 * f, "Olhando os buracos da pilha"), "Olhando os buracos da pilha")
+    for (look, i), text in zip(jobs, read):
+        look.setdefault("texts", {})[i] = text
+    asks: list[tuple[list[str], list[np.ndarray]]] = []  # por carta possível num buraco: os sets a conferir e os recortes dela
+    pieces_of: list[dict] = []  # ...e o que ela precisa para decidir depois da conferência
+    for (a, b), place, look in zip(spans, places, looks):
+        gray, color, sharp, texts = look["gray"], look["color"], look["sharp"], look.get("texts", {})
+        sharpest, sampled = look["sharpest"], look["sampled"]
         before = [ev for ev in ordered if ev["frames"][-1]["i"] < a]
         after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
         neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
-        sharpest = sorted(gray, key=lambda i: -sharpness(gray[i]))[:2 * HOLE_FRAMES]
-        # o título nos mais nítidos e ao longo do buraco (um quadro a cada dois): pode ter passado mais de uma carta
-        sampled = sorted(set(sharpest) | set(sorted(gray)[::2]))
-        # o título só onde o jogo diz onde ele fica (`Game.title_band`); sem isso, os buracos ficam só com a reconferência
-        texts = {i: read_title(color[i], band) if band else "" for i in sampled}
         reads = {i: name_of(texts[i], names) for i in sampled}
         near = [norm_name(n) for n in neighbors]
 
@@ -815,7 +907,8 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             key = norm_name(texts[i])
             return bool(reads[i] and reads[i][1] >= TITLE_MIN and reads[i][0] in neighbors) or (len(key) >= 4 and any(key in n for n in near))
 
-        def decide_frames(frames: list[int], lo: int, hi: int) -> dict | None:
+        def candidates(frames: list[int], lo: int, hi: int) -> tuple[list, dict[str, int], list[str]]:
+            """Os títulos lidos, as cartas que o índice leve viu ali e os sets a conferir no índice completo (`HOLE_SETS`)."""
             titles = [reads[i] for i in frames]
             light: dict[str, int] = {}
             sets: dict[str, None] = {}
@@ -832,14 +925,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
                     code = con.execute("SELECT set_code FROM cards WHERE id = ?", (cid,)).fetchone()[0]
                     if index_path(settings, code).exists():
                         sets[code] = None
-            points: dict[str, int] = {}
-            for code in list(sets)[:HOLE_SETS]:
-                where: dict[str, int] = {}
-                for cid, p in card_points(settings, code, [gray[i] for i in frames], features, matchers, where).items():
-                    if p > points.get(cid, 0):
-                        points[cid] = p
-                        shown[cid] = frames[where.get(cid, 0)]
-            return decide(titles, light, points, printings_of, name_of_card, neighbors)
+            return titles, light, list(sets)[:HOLE_SETS]
 
         # duas cartas no buraco (a troca rápida de duas, uma atrás da outra): dois nomes lidos com firmeza, cada um em dois quadros
         # ou mais, em trechos seguidos; cada uma decide com os quadros dela (na #105, a Riverpyre Verge e a Cavern of Souls)
@@ -854,19 +940,34 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
                 groups.append((r[0], [i]))
         named = [g for g in groups if len(g[1]) >= 2]
         if len({g[0] for g in named}) >= 2:
-            pieces = [(min(f), max(f), sorted(f, key=lambda i: -sharpness(gray[i]))[:HOLE_FRAMES]) for _, f in named]
+            pieces = [(min(f), max(f), sorted(f, key=lambda i: -sharp[i])[:HOLE_FRAMES]) for _, f in named]
         else:
             frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]
             pieces = [(a, b, frames)] if frames else []
         for lo, hi, frames in pieces:
-            shown: dict[str, int] = {}  # carta → o quadro em que a reconferência deu os pontos dela
-            result = decide_frames(frames, lo, hi)
-            if result:
-                # o recorte é o quadro em que a carta decidida casou, não o mais nítido: esse podia mostrar a vizinha (na #105, a
-                # Misty Rainforest certa saía com o recorte da Maelstrom seguinte)
-                best = shown.get(result.get("card_id"), frames[0])
-                jpg = cv2.imencode(".jpg", cv2.cvtColor(color[best], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
-                out.append({**result, "start": lo, "end": hi, "best": best, "crop": jpg, "quad": np.asarray(place).round(4).tolist()})
+            titles, light, codes = candidates(frames, lo, hi)
+            asks.append((codes, [gray[i] for i in frames]))
+            pieces_of.append({"lo": lo, "hi": hi, "frames": frames, "titles": titles, "light": light, "neighbors": neighbors,
+                              "place": place, "color": {i: color[i] for i in frames}})
+    checked = points_by_set(settings, asks, features, workers, lambda k, total: progress(0.5 + 0.5 * k / total, "Olhando os buracos da pilha"))
+    out = []
+    for piece, (codes, _), by_code in zip(pieces_of, asks, checked):
+        points: dict[str, int] = {}
+        shown: dict[str, int] = {}  # carta → o quadro em que a reconferência deu os pontos dela
+        for code in codes:
+            got, where = by_code.get(code, ({}, {}))
+            for cid, p in got.items():
+                if p > points.get(cid, 0):
+                    points[cid] = p
+                    shown[cid] = piece["frames"][where.get(cid, 0)]
+        result = decide(piece["titles"], piece["light"], points, printings_of, name_of_card, piece["neighbors"])
+        if result:
+            # o recorte é o quadro em que a carta decidida casou, não o mais nítido: esse podia mostrar a vizinha (na #105, a
+            # Misty Rainforest certa saía com o recorte da Maelstrom seguinte)
+            best = shown.get(result.get("card_id"), piece["frames"][0])
+            jpg = cv2.imencode(".jpg", cv2.cvtColor(piece["color"][best], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+            out.append({**result, "start": piece["lo"], "end": piece["hi"], "best": best, "crop": jpg,
+                        "quad": np.asarray(piece["place"]).round(4).tolist()})
     return out
 
 

@@ -59,6 +59,40 @@ def test_the_words_of_a_band_come_from_left_to_right(monkeypatch):
     assert ocr.read_band(np.zeros((100, 70, 3), np.uint8), (0.0, 0.2, 0.0, 1.0)) == "Cryptic Serpent"
 
 
+def test_the_name_search_gives_what_comparing_with_every_name_gives():
+    """A busca do nome só calcula a semelhança dos nomes que ainda podem ficar entre os dois primeiros (`name_of`): o resultado
+    (o nome, a semelhança e a folga) tem de ser o da comparação com todos, também com o mesmo nome em duas chaves (o inglês e o
+    português) e com empates."""
+    import difflib
+    import random
+
+    def every(text, names):
+        key = ocr.norm_name(text)
+        if len(key) < 4:
+            return None
+        near = sorted(((difflib.SequenceMatcher(None, key, k).ratio(), n) for k, n in names.items() if abs(len(k) - len(key)) <= 4),
+                      reverse=True)[:2]
+        return (near[0][1], near[0][0], near[0][0] - (near[1][0] if len(near) > 1 else 0.0)) if near else None
+
+    rng = random.Random(3)
+    words = ["dragon", "storm", "of the", "angel", "serpent", "elf", "tower", "ring", "bolt", "ancestry", "path", "sol", "mox"]
+    names: dict[str, str] = {}
+    for _ in range(400):
+        name = " ".join(rng.choice(words) for _ in range(rng.randint(1, 4))).title()
+        names.setdefault(ocr.norm_name(name), name)
+        if rng.random() < 0.2:  # o nome em português aponta para o inglês
+            names.setdefault(ocr.norm_name(name[::-1]), name)
+    names[ocr.norm_name("Mox Ruby")], names[ocr.norm_name("Mox Rubi")] = "Mox Ruby", "Mox Rubi"  # empate a um passo
+    pool = list(names.values())
+    texts = ["Mox Rub", "Moxruby", "x", "", "Elf Tower Ring"]
+    for _ in range(300):
+        s = list(rng.choice(pool))
+        for _ in range(rng.randint(0, 3)):
+            s.insert(rng.randrange(len(s) + 1), rng.choice("aeiou rst|,."))
+        texts.append("".join(s)[rng.randrange(3):])
+    assert [ocr.name_of(t, names) for t in texts] == [every(t, names) for t in texts]
+
+
 def test_the_language_comes_from_the_title_read():
     serpent = ("Cryptic Serpent", ["Serpente Críptica"])
     assert titlelang.by_text("Cryptic Serpent", *serpent) == "en"

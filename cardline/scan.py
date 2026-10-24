@@ -1275,9 +1275,10 @@ def _pile_segment(s: Scan) -> None:
 
 def _pile_holes(s: Scan) -> None:
     """O que passou entre duas cartas da pilha sem firmar (a foil com o polegar em cima, a troca rápida): o título e a
-    reconferência olham cada buraco (`pile.inspect_holes`); a lista recebe o que eles acharam depois das cartas (`_holes`)."""
+    reconferência olham cada buraco (`pile.inspect_holes`, a conferência dos sets em processos, como a reconferência dos quadros
+    sem carta); a lista recebe o que eles acharam depois das cartas (`_holes`)."""
     s.holes_found += pile.inspect_holes(s.settings, s.info, s.con, s.game, s.records, s.events, s.pile_quad, _card_and_set(s), s.set_codes,
-                                        s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress)
+                                        s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress, workers=min(RECOVER_WORKERS, s.settings.workers))
 
 
 def _drop_tokens(s: Scan) -> None:

@@ -98,14 +98,59 @@ def likeness(text: str, name: str) -> float:
     return difflib.SequenceMatcher(None, key, norm_name(name)).ratio() if key else 0.0
 
 
+LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"  # o que sobra de um nome em `norm_name` (o resto cai numa casa só)
+_SLOT = {ch: k for k, ch in enumerate(LETTERS)}
+_KEPT = 4  # as listas de nomes guardadas com as contagens de letras (cada etapa monta a dela)
+_counted: dict[int, tuple] = {}
+_counting = threading.Lock()
+
+
+def _letters(key: str) -> np.ndarray:
+    return np.bincount([_SLOT.get(ch, len(LETTERS)) for ch in key], minlength=len(LETTERS) + 1)
+
+
+def _counts(names: dict[str, str]) -> tuple[list[str], list[str], np.ndarray, np.ndarray]:
+    """Os nomes de `names` com o comprimento e as letras de cada um contados, uma vez por lista (a lista fica guardada junto:
+    o mesmo id não volta para outra enquanto ela estiver aqui)."""
+    with _counting:
+        got = _counted.get(id(names))
+        if got is not None and got[0] is names and got[1] == len(names):
+            return got[2:]
+        keys = list(names)
+        shown = [names[k] for k in keys]
+        lens = np.array([len(k) for k in keys], np.int64)
+        counts = np.array([_letters(k) for k in keys], np.int64).reshape(len(keys), len(LETTERS) + 1)
+        _counted[id(names)] = (names, len(names), keys, shown, lens, counts)
+        while len(_counted) > _KEPT:
+            _counted.pop(next(iter(_counted)))
+        return keys, shown, lens, counts
+
+
 def name_of(text: str, names: dict[str, str]) -> tuple[str, float, float] | None:
     """O nome de carta (de `names`, nome normalizado → nome) mais parecido com o texto lido: (nome, semelhança, folga sobre
-    o segundo mais parecido)."""
+    o segundo mais parecido).
+
+    A semelhança é a do difflib, só que calculada nos nomes que ainda podem ficar entre os dois primeiros: as letras em comum
+    (a `quick_ratio` do difflib, contada de uma vez para a lista inteira) nunca ficam abaixo dela, e os nomes vão do maior teto
+    para o menor, até o teto não alcançar o segundo. O resultado é o de comparar com todos (era 0,33 s por leitura nos ~34 mil
+    nomes de Magic)."""
     key = norm_name(text)
     if len(key) < 4:
         return None
-    near = sorted(((difflib.SequenceMatcher(None, key, k).ratio(), n) for k, n in names.items() if abs(len(k) - len(key)) <= 4),
-                  reverse=True)[:2]
-    if not near:
+    keys, shown, lens, counts = _counts(names)
+    rows = np.flatnonzero(np.abs(lens - len(key)) <= 4)
+    if not len(rows):
         return None
+    ceiling = 2.0 * np.minimum(counts[rows], _letters(key)).sum(axis=1) / (len(key) + lens[rows])
+    near: list[tuple[float, str]] = []  # os dois primeiros (semelhança, nome), como na ordem de `sorted(..., reverse=True)`
+    for j in np.argsort(-ceiling, kind="stable"):
+        top = float(ceiling[j])
+        if len(near) == 2 and top < near[1][0]:
+            break
+        name = shown[rows[j]]
+        if len(near) == 2 and (top, name) <= near[1]:
+            continue
+        found = (difflib.SequenceMatcher(None, key, keys[rows[j]]).ratio(), name)
+        if len(near) < 2 or found > near[1]:
+            near = sorted([*near, found], reverse=True)[:2]
     return near[0][1], near[0][0], near[0][0] - (near[1][0] if len(near) > 1 else 0.0)
