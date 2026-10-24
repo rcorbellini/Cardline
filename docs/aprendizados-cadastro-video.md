@@ -107,6 +107,32 @@ em `gpu.md`.
 - **Abrir o índice HNSW de Magic:** custa ~20 s (o `faiss.read_index` lê o grafo inteiro, mesmo mapeado), e a pilha abre duas
   vezes. Ficou para depois.
 
+### A foil pela estrela do rodapé (24/10)
+
+- **O gabarito da foil:** os gabaritos da bancada não têm a foil (só o nome, a impressão e o idioma). A foil final dos
+  `scan.json` da produção, revisada pelo dono, serve, mas é incompleta: o dono confirma as sugestões e não revisa carta por
+  carta. Na conta, 11 "comuns" tinham a estrela nítida no recorte: eram foil que ninguém marcou. Conferir no recorte antes de
+  chamar algo de falso positivo.
+- **O `footer` do `scan.json` só guarda o texto lido quando o rodapé troca a impressão.** Para medir a foil do rodapé, releia o
+  rodapé de cada recorte (`footer.read`); o campo gravado deixa ~90% das cartas "sem leitura".
+- **O CLIP sozinho não marca foil:** nas 534 cartas revisadas (55 foil), AUC 0,71 e 59% de precisão no limiar de 0,025 (as notas
+  mais altas sem ser foil: Command Tower, Sol Ring). Serve como sugestão (pega 15 das 17 foil que o rodapé não viu).
+- **O OCR engole a estrela ou a separa:** "HOBEN" com a estrela nítida no recorte; ou "HOB", "★", "EN" em palavras
+  diferentes; ou "3★". As caixas de cada letra (`return_word_box=True` no RapidOCR) dão o vão entre o código e o idioma; junte
+  as letras da linha de todas as palavras (`footer._letter_lines`).
+- **A forma no vão separa bem estrela e ponto** (na altura da linha: estrela 0,47 a 0,62 de largura, ponto 0,24 a 0,34), mas
+  erra em dois casos: o ponto borrado num quadro só (o "LTC • EN" da #88) e o ponto sobre a arte clara da carta sem borda (a
+  Red Hulk da #108: o ponto gruda no fundo, em todos os quadros). Daí as travas: o fundo da linha escuro, e a estrela vista
+  confirmada em outro quadro sem nenhum ponto.
+- **O recorte que a pipeline lê não é o recorte final:** o rodapé lê o recorte na resolução do vídeo (`_hd_stage`), e a foto do
+  exemplar (`_view_stage`) depois troca o arquivo por outro quadro. A avaliação offline nos recortes finais não viu o erro do
+  LTC; só a bancada (e os votos de cada quadro gravados durante ela) mostrou.
+- **A fonte do teste não é a do Magic:** o "★" e o "•" da DejaVu são bem maiores que os do rodapé. No teste sintético, o
+  símbolo é desenhado à mão no tamanho medido, e a imagem levemente borrada (como o vídeo).
+- **Para conferir a olho, amplie a região do código:** os recortes do `mudancas.py` mostram o rodapé inteiro, pequeno demais
+  para distinguir estrela de ponto. Corte o canto do código e amplie; ou tire quadros do vídeo na resolução original ao longo da
+  janela da carta (`video.read_frame_at` + `warpPerspective` pelo `best_quad`).
+
 ### Erros de método (para não repetir)
 
 - **A comparação longa em segundo plano morreu no limite de tempo da tarefa,** na conta final, e os textos lidos não estavam em
@@ -134,6 +160,20 @@ em `gpu.md`.
 - **Perfil antes de otimizar:** a conta pelos tempos das etapas enganava (o rótulo da etapa só muda no próximo aviso de
   progresso, e "Lendo os quadros sem carta" incluía a busca nos processos). O py-spy com `--subprocesses --idle` deu o tempo de
   cada coisa em cada processo, e o maior custo repetido era montar as árvores do FLANN, não a busca.
+- **`comando | tail` engole a falha:** o commit saiu com 2 testes falhando porque o `pytest ... | tail -1 && git commit` olha o
+  código do `tail`. Leia o resultado antes de commitar (ou `set -o pipefail`).
+- **O teste da quebra tem de mudar o resultado:** o primeiro teste do veto do ponto tinha um quadro extra só (com o ponto), e a
+  regra quebrada também não marcava foil: passou com a quebra. Monte o caso em que a regra certa e a quebrada divergem (aqui, um
+  quadro com a estrela e outro com o ponto) e confira que a quebra derruba o teste.
+- **Leitor novo no `footer.apply` precisa ser trocado nos testes que trocam o `_ocr`:** `test_footer.py` (fixture automática) e
+  `test_titlename.py`. Procure `footer, "_ocr"` nos testes.
+- **Suposição sobre uma biblioteca, confira antes:** o FLANN do OpenCV devolve a distância L2 (não ao quadrado), ao contrário do
+  que eu supunha; o `argpartition` do CuPy vira uma ordenação inteira (estoura a memória com 4.700 × 64 mil); o faiss-gpu do pip
+  é de 2024 e trocaria o módulo `faiss` do HNSW.
+- **Duas rodadas da bancada no mesmo minuto dividem a pasta** (`data/bench/AAAAMMDD-HHMM`): a segunda escreve por cima. Dê a
+  pasta com `--um ID --saida DIR`.
+- **As linhas "Broken pipe" do ffmpeg no log da bancada são normais:** a leitura para antes do fim do vídeo e o ffmpeg é
+  encerrado.
 - **Os casos sem gabarito (#108, #112) não rodam pela lista da bancada:** `bancada.py 112` sai com a tabela vazia; use
   `--um 112 --saida DIR`.
 
@@ -144,4 +184,7 @@ em `gpu.md`.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.
 - A velocidade: o NVDEC descartado, o OCR na GPU e as árvores do FLANN guardadas publicados em 24/10; o que sobra e a busca exata em `gpu.md`.
+- Um teste da suíte falha de vez em quando (1 em ~4 rodadas inteiras, 24/10; não se repetiu rodando o arquivo sozinho e não
+  ficou identificado). Pela regra dos testes, é corrida no código: rodar a suíte em laço com `-rf` até pegar o nome.
+- As 17 foil da bancada com o rodapé borrado demais para o texto e para a forma (as Mountain e Plains da #88): outro sinal.
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.
