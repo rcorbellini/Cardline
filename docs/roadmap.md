@@ -98,8 +98,11 @@ Por cima, sem nunca afetar a detecção (inegociável):
     uma impressão e foils: os dois ficaram de fora. Nas 11 da bancada, a lista igual à publicada (a #108 com 2 cartas a mais
     para conferir, com o nome certo); as pilhas 23 a 29% mais rápidas. Os números em `docs/decisoes.md` ("Velocidade: o título lido
     com menos ampliação").
-  - **C: a GPU** (uma RTX 3060 Ti parada; o driver descasado pede um reinício): o SIFT, o OCR e a decodificação. Muda os pontos do
-    SIFT e pede revalidar tudo; fica para depois de A e B.
+  - **C: a GPU** (uma RTX 3060 Ti; o driver descasado pede um reinício): a análise de 24/10, com o que precisa e a ordem, está
+    em `docs/gpu.md`. Primeiro a decodificação no NVDEC com o mesmo filtro (o mesmo resultado, provado byte a byte); depois o
+    OCR na GPU (pede a bancada; deixaria o rodapé rápido sem perder a precisão); a foil e a narração com o torch CUDA; por
+    último a busca exata no lugar do FLANN (grande). O SIFT na GPU não vale: refaria os índices de todos os sets. Antes de
+    tudo, decidir com o dono a convivência com o Ollama nos 8 GB.
 - **P3, ao vivo:** quando o dono decidir.
 - **Adiado (decisão do dono, 22/10), o formato do deck:** marcar uma lista como Commander (uma de cada, fora os básicos) resolve
   a volta sem prova e o comandante mostrado no começo e no fim. A proposta, com os formatos de cada jogo, o papel de comandante e

@@ -73,10 +73,59 @@ Tolarian Terror), idiomas: 23 sem idioma e 8 em português. O replay de 19/10 (#
 - **Mudar uma medida (em larguras) muda o comportamento dos limiares vizinhos:** o detector da pilha estava no limite e ninguém
   tinha reparado. Depois de trocar uma coordenada, rode o replay de TODOS os vídeos (pilha, mesa e fichário), não só o que motivou.
 
+## Velocidade e OCR (23 e 24/10/2026)
+
+O dono pediu para otimizar as pipelines "sem perder qualidade". A pilha ficou 23 a 29% mais rápida com a lista igual à
+publicada; os números e as decisões estão em `decisoes.md` ("Velocidade: o título lido com menos ampliação"), e o plano da GPU,
+em `gpu.md`.
+
+### O que deu certo
+
+| O que | Por que funcionou | Onde |
+|---|---|---|
+| **O título com ampliação até 480 px** (o RapidOCR ampliava até 736 por padrão) | A detecção do texto numa imagem de ~4500×736 era quase todo o custo da leitura. Com 480, os títulos difíceis saem iguais ou melhores (235 leituras: 10 a mais, 1 a menos, nenhum trocado), e as etapas do título ficaram 3 a 4 vezes mais rápidas | `ocr.DETECTION` |
+| **A busca do nome com a poda exata** | As letras em comum (a `quick_ratio` do difflib) são um teto da semelhança: os nomes vão do maior teto para o menor, e o difflib só roda nos que ainda podem entrar entre os dois primeiros. O mesmo resultado, 16 vezes mais rápido | `ocr.name_of` |
+| **Os buracos conferidos por set, em processos** | Idêntico porque a homografia tem um gerador próprio e as árvores do FLANN são semeadas por set: montar o índice uma vez para todos os buracos dá os mesmos pontos | `pile.points_by_set` |
+| **A detecção dos sets em 8 threads** | O SIFT e a busca não sorteiam pelo gerador do OpenCV; as árvores dos lotes ficam no processo principal, na sequência de sempre. Idêntica nos 9 vídeos | `scan.detect_sets` |
+| **Os preços buscados durante o scan** | Buscar não é gravar: o passo dos preços grava o que veio na hora dele, e o banco muda quando mudava | `pipeline.PricesAhead` |
+| **A prova campo a campo, não só pelas cartas** | Comparar todos os campos de cada carta e de cada item para conferir pegou o que a nota não mostra: o texto guardado de um título com um espaço a mais e o fim de uma carta 0,1 s antes | `scripts/bench/identico.py` |
+
+### O que não deu certo (e o motivo)
+
+- **O OCR sem ampliação nenhuma:** 30 vezes mais rápido e perfeito nos recortes da #112, mas perdeu a Fabled Passage foil da
+  #88. No reflexo, o título saía "Eabled Dassaze", e a leitura ao longo do buraco precisa de duas leituras aceitas seguidas.
+- **O rodapé sem ampliação:** 4,7 vezes mais rápido, com 3 foils e 2 impressões a mais certas, mas perdeu a impressão da
+  Swiftfoot Boots (o "271" do rodapé) e 3 foils certas. Nos vídeos pequenos, a estrela da foil sai como "★", "*", "+", "·" ou
+  nada, nos dois motores. Uma regra só com o texto (o "+" fraco) consertou a Model of Unity e quebrou a Iron Hills e a The
+  Lonely Mountain. O rodapé ficou como era; a saída é olhar a forma da estrela na imagem.
+- **A conferência dos candidatos da detecção em processos:** a semente fixa por candidato mudaria as árvores (classe B), e
+  vários índices inteiros juntos não cabem na memória (o da The List passa de 8 GB). Ficou em série, com os quadros do
+  candidato seguinte lidos à frente.
+- **O SIFT em poucas threads de um núcleo:** com 3 threads (a configuração da bancada), a fase dos pontos ficou mais lenta que
+  um SIFT só com o OpenCV em todos os núcleos (26,5 contra 16,4 s); com 8, mais rápida (9,4 s). A detecção não segue o
+  `workers`.
+- **Abrir o índice HNSW de Magic:** custa ~20 s (o `faiss.read_index` lê o grafo inteiro, mesmo mapeado), e a pilha abre duas
+  vezes. Ficou para depois.
+
+### Erros de método (para não repetir)
+
+- **A comparação longa em segundo plano morreu no limite de tempo da tarefa,** na conta final, e os textos lidos não estavam em
+  disco. Grave o resultado intermediário de toda comparação longa.
+- **A comparação offline nos recortes não viu a perda que a bancada viu:** a perda estava em outra entrada (os quadros ao longo
+  do buraco). O critério é a bancada inteira.
+- **Uma regra feita para um caso parecia certa e quebrou outros** (o "+" fraco). Confira no recorte cada decisão que muda, em
+  todos os casos, antes de manter.
+- **Tempos de rodadas feitas ao lado de outro teste não se comparam:** as referências da #88, da #92 e da #108 saíram
+  infladas.
+- **O roteiro do bash que já está rodando é lido do arquivo antigo:** trocá-lo com `sed -i` (que cria outro arquivo) não muda o
+  processo. Mate pelo grupo do processo certo (`ps -o pgid`) e relance. A busca pelo nome também pega o shell que lançou o
+  roteiro.
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.
 - Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") já corrige o da carta quando o set é lido.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.
+- A GPU, depois do reinício que conserta o driver: a análise e a ordem em `gpu.md`.
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.
