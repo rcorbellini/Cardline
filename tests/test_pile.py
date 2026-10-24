@@ -348,27 +348,24 @@ def test_each_set_of_the_full_index_search_builds_its_trees_from_a_fresh_seed(mo
     """O FLANN monta árvores aleatórias. Semeado uma vez por processo, o set dependia dos que o processo montou antes, e a
     reconferência, de quantos processos rodavam: na #88, com 3 em vez de 6, a The Misty Mountains Cold (a certa) virou The
     Brothers' War (medido: a mesma busca, com os sets em outra ordem, achava 9 pontos na certa ou 17 na errada). Com cartas
-    sintéticas o FLANN acha os vizinhos exatos e o efeito não aparece; aqui fica a regra: a semente vem antes de cada set."""
-    import cardline.index
+    sintéticas o FLANN acha os vizinhos exatos e o efeito não aparece; aqui fica a regra: cada set pelo `set_matcher`, que semeia
+    antes de montar (ou lê as árvores dessa semente: `test_matcher`)."""
     import cardline.matcher
 
     events = []
-    monkeypatch.setattr(pile.cv2, "setRNGSeed", lambda seed: events.append("semente"))
     monkeypatch.setattr(pile.np, "load", lambda path: type("Z", (), {"__enter__": lambda s: {"counts": np.ones(3)},
                                                                        "__exit__": lambda s, *a: None})())
-    monkeypatch.setattr(cardline.index, "load_index", lambda settings, codes, per_card=None: codes[0])
 
     class Recorder:
-        def __init__(self, ref, nfeatures):
-            events.append(ref)
+        def __init__(self, ref):
             self.ref = ref
 
         def match(self, gray, candidates):
             return []
 
-    monkeypatch.setattr(cardline.matcher, "Matcher", Recorder)
+    monkeypatch.setattr(cardline.matcher, "set_matcher", lambda settings, code, per_card, features: events.append(code) or Recorder(code))
     pile._search("/tmp", ["a", "b", "c"], [np.zeros((4, 4), np.uint8)], 100)
-    assert events == ["semente", "a", "semente", "b", "semente", "c"]
+    assert events == ["a", "b", "c"]
 
 
 def test_a_hole_is_a_long_stretch_without_a_firm_card_between_two_cards():
@@ -614,24 +611,22 @@ def test_a_hole_frame_showing_a_piece_of_the_next_card_does_not_decide(tmp_path,
 
 def test_the_points_of_each_crop_are_found_once_for_every_set_of_the_full_index_search(monkeypatch):
     """O SIFT de um recorte dá sempre os mesmos pontos: achados uma vez, servem para todos os sets (eram refeitos a cada set)."""
-    import cardline.index
     import cardline.matcher
 
     monkeypatch.setattr(pile.np, "load", lambda path: type("Z", (), {"__enter__": lambda s: {"counts": np.ones(3)},
                                                                        "__exit__": lambda s, *a: None})())
-    monkeypatch.setattr(cardline.index, "load_index", lambda settings, codes, per_card=None: codes[0])
     found, seen = [], []
     monkeypatch.setattr(cardline.matcher, "detect", lambda sift, gray: found.append(gray) or ("pontos", len(found)))
 
     class Recorder:
-        def __init__(self, ref, nfeatures):
+        def __init__(self, ref):
             self.ref = ref
 
         def match(self, feats, candidates):
             seen.append(feats)
             return []
 
-    monkeypatch.setattr(cardline.matcher, "Matcher", Recorder)
+    monkeypatch.setattr(cardline.matcher, "set_matcher", lambda settings, code, per_card, features: Recorder(code))
     crops = [np.zeros((4, 4), np.uint8), np.ones((4, 4), np.uint8)]
     pile._search("/tmp", ["a", "b", "c"], crops, 100)
     assert len(found) == 2  # uma vez por recorte, não por set
