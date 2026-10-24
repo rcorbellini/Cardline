@@ -131,6 +131,9 @@ em `gpu.md`.
   memória; o onnxruntime não devolve a memória da arena. Uma sessão por modelo, dividida, fica em 2,2 GB e no mesmo tempo.
 - **O onnxruntime de CPU aceita o provedor CUDA em silêncio:** abre na CPU com um aviso. Confira `get_providers()` da sessão
   antes de dizer no log que está na GPU.
+- **Perfil antes de otimizar:** a conta pelos tempos das etapas enganava (o rótulo da etapa só muda no próximo aviso de
+  progresso, e "Lendo os quadros sem carta" incluía a busca nos processos). O py-spy com `--subprocesses --idle` deu o tempo de
+  cada coisa em cada processo, e o maior custo repetido era montar as árvores do FLANN, não a busca.
 - **Os casos sem gabarito (#108, #112) não rodam pela lista da bancada:** `bancada.py 112` sai com a tabela vazia; use
   `--um 112 --saida DIR`.
 
@@ -140,5 +143,5 @@ em `gpu.md`.
 - Os dois Tormod em idiomas diferentes (#89/#90); o idioma do rodapé ("M15 • PT") já corrige o da carta quando o set é lido.
 - A animação de como gravar cada modo (hoje há um desenho por cartinha).
 - Limpeza: o worktree `~/cardline-track` e os pickles do scratchpad; o disco está em 98%.
-- A GPU: o NVDEC descartado e o OCR na GPU publicado em 24/10; o próximo é a foil e a narração com o torch CUDA (`gpu.md`).
+- A velocidade: o NVDEC descartado, o OCR na GPU e as árvores do FLANN guardadas publicados em 24/10; o que sobra e a busca exata em `gpu.md`.
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.

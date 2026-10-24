@@ -109,6 +109,9 @@ uma versão mais nova do cardline").
   segue sem ler o rodapé e nada muda. Lê o set, o número e a estrela da foil de cada carta: ~2 s por carta na CPU (3 leituras,
   2 núcleos; a carta sem nada legível lê até 3 outros quadros), uns 3 min num deck de 100. A carta ilegível segue a impressão
   que o rodapé confirmou nas outras cópias dela. Desliga com `footer_ocr = false`.
+- **As árvores do FLANN (desde 24/10/2026):** cada set casado com o índice inteiro dele (os quadros sem carta, os outros sets,
+  os buracos, a reconferência) guarda as árvores em `data/cache/flann` e lê nas próximas pipelines, com o mesmo resultado. Até
+  30 GB (`matcher.TREES_GB`; as usadas há mais tempo saem). Pode apagar a pasta a qualquer hora: as árvores são montadas de novo.
 - **OCR na placa da NVIDIA (desde 24/10/2026, na produção):** o extra `ocr-gpu` no lugar do `ocr` (`uv sync --extra narracao
   --extra foil --extra ocr-gpu`; os dois brigam pelo mesmo módulo e o uv recusa juntos) e `CARDLINE_OCR=cuda` (está no
   `deploy/cardline.service`). O rodapé passa a ~0,4 s por carta, o mesmo texto (bancada de 24/10 em `gpu.md`). Três sessões na

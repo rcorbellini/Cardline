@@ -7,8 +7,8 @@ com menos ampliação"); as medições de 17/10 (a narração, o overlay, o FLAN
 `experimento-desempenho.md`.
 
 Depois do reinício (24/10), o driver, o Ollama, o NVDEC e o OCR foram medidos: veja "Medido depois do reinício", logo abaixo.
-O NVDEC não vale; o OCR na GPU foi publicado (as pipelines de Magic 23 a 59% mais rápidas, o mesmo resultado campo a campo). O
-próximo é a foil e a narração com o torch CUDA.
+O NVDEC não vale; o OCR na GPU e as árvores do FLANN guardadas foram publicados (as pilhas de 9,9 a 15,6 min viraram 6,5 a 11,1,
+o mesmo resultado campo a campo). A narração fica fora (o dono, 24/10); a foil na GPU não paga.
 
 ## Medido depois do reinício (24/10/2026)
 
@@ -76,6 +76,38 @@ próximo é a foil e a narração com o torch CUDA.
     (*) a referência rodou ao lado de outro teste. A #88 não se compara: a referência dela recomeçou de "as cartas". Os buracos
     também caem pela metade (o título lido neles: a #105 de 88 para 45 s).
   - *O que sobra nas pilhas,* agora: os quadros sem carta (~5 min na #112: o SIFT e o FLANN) e a leitura do vídeo (~4,5 min).
+- **As árvores do FLANN guardadas em disco (classe A, publicado).** O perfil da #112 (py-spy em todos os processos, na
+  bancada com o OCR na GPU): a análise ~280 s (o SIFT e a busca, já em paralelo), os outros sets ~200 s, os quadros sem carta
+  ~120 s, a reconferência das fracas 94 s (84 s montando árvores, em série), o seguimento das iguais 56 s e os buracos 48 s.
+  Montar as árvores do FLANN somava 651 s de CPU, a busca 568 s, o RANSAC quase nada; ler os índices do disco é rápido (1,8 s
+  o maior, em uint8). Toda montagem de um set inteiro semeia antes (`setRNGSeed(0)`), então as árvores são sempre as mesmas: o
+  `matcher.set_matcher` as monta uma vez, guarda em `data/cache/flann` (o nome muda com o índice do set e com o OpenCV) e lê nas
+  próximas, ~0,8 s contra ~5 s num set grande. Ler dá os mesmos vizinhos e as mesmas distâncias (conferido em 20 mil buscas e
+  nos recortes da #112). Só entra onde a montagem semeia logo antes: a detecção dos sets e a foto, que dependem da ordem do
+  gerador, continuam montando. O teste de razão passou a ser feito em arrays (a mesma conta, em float64).
+  - *A bancada* (os 11 casos de `events`, contra a do OCR na GPU): idênticos campo a campo nas duas rodadas, a que monta e
+    guarda e a que lê.
+
+    | Caso | Antes | Montando (1ª) | Lendo (2ª) |
+    |---|---|---|---|
+    | #112 pilha | 9,9 min | 6,6 | 6,5 |
+    | #106 pilha | 11,1 | 7,7 | 7,6 |
+    | #105 pilha | 14,3 | 11,4 | 11,1 |
+    | #88 pilha | 10,1 | 9,4 | 7,4 |
+    | #92 pilha | 6,2 | 5,0 | 5,0 |
+    | #91 mesa | 1,6 | 1,2 | 0,8 |
+    | #16 álbum | 1,7 | 1,7 | 1,5 |
+    | #108 pilha | 6,7 | 6,3 | 6,7 |
+
+    A reconferência das fracas caiu de 98 para 20 s na #112; os quadros sem carta, 30 a 40%; os buracos, 30 a 45%.
+  - *O disco:* a busca em outros sets passa por quase todos os sets, e as árvores de Magic na bancada chegaram a 18 GB (~180
+    bytes por descritor). O teto é `matcher.TREES_GB` (30 GB): as usadas há mais tempo saem.
+- **A foil na GPU: não vale pela velocidade.** Na #112, o passo inteiro leva 17,6 s (o CLIP, 12,6 s). O problema da foil é o
+  reconhecimento (achava 5 das 15 foil na #80): é outro trabalho.
+- **A busca exata na GPU (no lugar do FLANN):** pela conta, a força bruta contra um índice de 4 milhões de descritores (a
+  análise) custa ~5 TFLOP por quadro: em float32 empata com o FLANN, em float16 seria ~2 vezes mais rápida. O ganho de verdade
+  seria o reconhecimento (o FLANN acha o vizinho certo em 22 a 31% das vezes), mas muda o resultado e os limiares: projeto
+  à parte. O faiss-gpu do pip é de 2024 e trocaria o módulo do HNSW; o CuPy pede a seleção dos vizinhos escrita à mão.
 - **Para baratear a leitura do HDR** (o fichário e as aberturas de Lorcana): o tonemap na GPU (libplacebo) ou um filtro mais
   barato. É B: pede a bancada.
 

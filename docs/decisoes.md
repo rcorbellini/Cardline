@@ -1159,6 +1159,17 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que o OCR rápido abre (para medir):** o rodapé lido em mais quadros por carta (hoje até 3 outros só quando nada é legível)
   e o rodapé sem cortar a ampliação: o reconhecimento da impressão e da foil nas pilhas pequenas.
 
+## As árvores do FLANN guardadas em disco (24/10/2026)
+
+- **O pedido do dono:** reconhecer mais e mais rápido, com carta branca, sem perder a imagem, a carta e a versão.
+- **O que ficou:** `matcher.set_matcher` (as árvores da semente 0 de cada set, guardadas em `data/cache/flann` até 30 GB) nas
+  montagens que já semeavam: `pile._search`, `pile._trace_set`, `pile.card_points` e `scan._rank_in_set`; e o teste de razão em
+  arrays.
+- **Por quê:** classe A. A bancada saiu idêntica campo a campo nos 11 casos, e as pilhas 25 a 34% mais rápidas (a #112 de 9,9
+  para 6,5 min). Medido por perfil (py-spy) antes de mexer: montar as árvores era o maior custo que se repete.
+- **O que não foi:** a foil na GPU (17,6 s por pipeline, pouco a ganhar) e a busca exata na GPU (muda o resultado; projeto à
+  parte, ver `gpu.md`).
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
