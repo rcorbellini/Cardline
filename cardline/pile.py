@@ -419,8 +419,8 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int,
     from pathlib import Path
 
     from .config import load_settings
-    from .index import index_path, load_index
-    from .matcher import Matcher, detect
+    from .index import index_path
+    from .matcher import detect, set_matcher
 
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
@@ -437,8 +437,7 @@ def _search(root: str, codes: list[str], crops: list[np.ndarray], features: int,
             # as árvores do FLANN saem iguais a cada vez, a CADA set: semeado uma vez por processo, o set dependia dos que o
             # processo montou antes, e o resultado, de quantos processos rodavam (na #88, com 3 em vez de 6, a The Misty
             # Mountains Cold virou The Brothers' War)
-            cv2.setRNGSeed(0)
-            matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
+            matcher = set_matcher(settings, code, per_card, features)
         except (SystemExit, OSError):  # set sem índice
             continue
         for k in todo[code]:
@@ -607,8 +606,8 @@ def _trace_set(root: str, code: str, group: list[dict], info, band: tuple[float,
     from pathlib import Path
 
     from .config import load_settings
-    from .index import index_path, load_index
-    from .matcher import Matcher
+    from .index import index_path
+    from .matcher import set_matcher
     from .video import read_frames
 
     settings = load_settings(Path(root))
@@ -616,8 +615,7 @@ def _trace_set(root: str, code: str, group: list[dict], info, band: tuple[float,
         with np.load(index_path(settings, code)) as z:
             counts = z["counts"]
         per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
-        cv2.setRNGSeed(0)  # as árvores do FLANN de cada set não dependem dos sets de antes
-        matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
+        matcher = set_matcher(settings, code, per_card, features)  # as árvores do FLANN de cada set não dependem dos sets de antes
     except (SystemExit, OSError):  # set sem índice
         return set()
     ref = matcher.ref
@@ -697,8 +695,8 @@ def card_points(settings, code: str, crops: list[np.ndarray], features: int, cac
     """Os pontos de cada carta do set no índice COMPLETO dele, o melhor entre os recortes (em cinza): a reconferência da carta
     candidata, que o índice leve viu com poucos pontos. `cache` guarda os índices montados (os dois últimos), para o próximo
     buraco do mesmo set não montar de novo. `where` recebe, de cada carta, qual recorte deu os pontos dela."""
-    from .index import index_path, load_index
-    from .matcher import Matcher
+    from .index import index_path
+    from .matcher import set_matcher
 
     matcher = cache.pop(code, None) if cache is not None else None
     if matcher is None:
@@ -706,8 +704,7 @@ def card_points(settings, code: str, crops: list[np.ndarray], features: int, cac
             with np.load(index_path(settings, code)) as z:
                 counts = z["counts"]
             per_card = None if counts.sum() <= SET_BUDGET else max(MIN_PER_CARD, SET_BUDGET // len(counts))
-            cv2.setRNGSeed(0)  # as árvores do FLANN de cada set não dependem dos sets de antes
-            matcher = Matcher(load_index(settings, [code], per_card=per_card), nfeatures=features)
+            matcher = set_matcher(settings, code, per_card, features)  # as árvores de cada set não dependem dos sets de antes
         except (SystemExit, OSError):  # set sem índice
             return {}
     if cache is not None:

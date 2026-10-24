@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -13,6 +15,9 @@ FRAME_FEATURES = 4000
 RATIO = 0.8  # teste de Lowe (contra o melhor vizinho de *outra* arte)
 MIN_VOTES = 6
 RANSAC_PX = 6.0
+FLANN_INDEX = {"algorithm": 1, "trees": 4}  # kd-trees aleatórias
+FLANN_SEARCH = {"checks": 64}
+TREES_GB = 30.0  # o teto das árvores guardadas em disco (`set_matcher`): as usadas há mais tempo saem
 
 
 @dataclass
@@ -48,7 +53,8 @@ def detect(sift, gray: np.ndarray, compact: bool = False) -> Features | None:
 class Matcher:
     relative_aspect = False  # (as subclasses com outro índice não passam pelo __init__)
 
-    def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES, relative_aspect: bool = False, pool: bool = False):
+    def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES, relative_aspect: bool = False, pool: bool = False,
+                 trees: Path | None = None):
         """`relative_aspect`: a proporção do objeto no quadro é comparada com a da foto de referência dele, não com a de uma
         carta. Para selados (caixas e kits largos), que não têm a proporção de carta.
 
@@ -57,13 +63,18 @@ class Matcher:
         casados com o índice leve (as cartas do álbum da #16). Mas a carta com as duas imagens fica com quase o dobro de pontos
         de referência, e onde uma carta é escolhida contra outra pelos pontos (a reconferência com o índice completo, a busca em
         outros sets) isso pesa contra a carta só em inglês: na #88, uma carta da MOM (que não estava na mesa) tomou o quadro da
-        Sundown Pass, de um set sem imagens em português, e ela sumiu. Por isso só soma quem pede."""
+        Sundown Pass, de um set sem imagens em português, e ela sumiu. Por isso só soma quem pede.
+
+        `trees`: o arquivo das árvores do FLANN deste índice (`set_matcher`), lidas em vez de montadas, ou montadas e guardadas."""
         self.ref = ref
         self.relative_aspect = relative_aspect
         self.sift = cv2.SIFT_create(nfeatures=nfeatures)
-        self.flann = cv2.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 64})
-        self.flann.add([ref.desc])
-        self.flann.train()
+        if trees is not None:
+            self.flann = _SavedTrees(ref.desc, trees)
+        else:
+            self.flann = cv2.FlannBasedMatcher(FLANN_INDEX, FLANN_SEARCH)
+            self.flann.add([ref.desc])
+            self.flann.train()
         ids = {cid: n for n, cid in enumerate(dict.fromkeys(ref.card_ids))}
         self.same_card = np.array([ids[cid] for cid in ref.card_ids], np.int64) if pool else None
 
@@ -73,19 +84,9 @@ class Matcher:
         if feats is None:
             return []
         ref = self.ref
-        good_q, good_t = [], []
-        for nbrs in self.flann.knnMatch(root_sift(feats.desc), k=3):
-            if not nbrs:
-                continue
-            best = nbrs[0]
-            group = ref.groups[ref.owner[best.trainIdx]]
-            other = next((n for n in nbrs[1:] if ref.groups[ref.owner[n.trainIdx]] != group), None)
-            if other is None or best.distance < RATIO * other.distance:
-                good_q.append(best.queryIdx)
-                good_t.append(best.trainIdx)
+        good_q, good_t = _ratio_test(self.flann, root_sift(feats.desc), ref.groups[ref.owner])
         if len(good_t) < MIN_VOTES:
             return []
-        good_q, good_t = np.array(good_q), np.array(good_t)
         owners = ref.owner[good_t]
         same_card = getattr(self, "same_card", None)
         cards = same_card[owners] if same_card is not None else owners  # a carta de cada voto (as imagens dela juntas)
@@ -134,3 +135,76 @@ def _plausible(quad: np.ndarray, frame_area: float, aspect: float | None = None)
     top, right, bottom, left = sides
     low, high = (0.45, 1.1) if aspect is None else (aspect * 0.62, aspect * 1.53)  # os limites de carta, em torno de 0,72
     return 0.6 < top / bottom < 1.6 and 0.6 < left / right < 1.6 and low < (top + bottom) / (left + right) < high
+
+
+def _ratio_test(flann, desc: np.ndarray, group_of: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Os 3 vizinhos de cada ponto e o teste de Lowe contra o melhor vizinho de OUTRA arte (`group_of`, por descritor do índice):
+    os pontos do frame que passam e o descritor que cada um casou. A conta é a de sempre, em float64 como o Python fazia com o
+    `DMatch` (a distância vem em float32)."""
+    if isinstance(flann, _SavedTrees):
+        idx, dist = flann.search(desc, 3)
+    else:
+        rows = flann.knnMatch(desc, k=3)
+        idx = np.full((len(rows), 3), -1, np.int64)
+        dist = np.full((len(rows), 3), np.inf, np.float32)
+        for q, nbrs in enumerate(rows):
+            for j, n in enumerate(nbrs):
+                idx[q, j], dist[q, j] = n.trainIdx, n.distance
+    has = idx[:, 0] >= 0
+    grp = np.where(idx >= 0, group_of[np.maximum(idx, 0)], -1)
+    other = (grp[:, 1:] != grp[:, :1]) & (idx[:, 1:] >= 0)  # vizinhos de outra arte
+    first = np.argmax(other, axis=1)
+    found = other.any(axis=1)
+    d = dist.astype(np.float64)
+    d_other = d[np.arange(len(d)), 1 + first]
+    keep = has & (~found | (d[:, 0] < RATIO * d_other))
+    q = np.nonzero(keep)[0]
+    return q, idx[q, 0]
+
+
+class _SavedTrees:
+    """As árvores do FLANN de um índice lidas do disco, ou montadas (do gerador do OpenCV de agora) e guardadas. As mesmas árvores
+    dão os mesmos vizinhos, com as mesmas distâncias, que o `FlannBasedMatcher` montado da mesma semente: ler as de um set grande
+    leva ~0,5 s, montar, ~5 s (medido em 24/10)."""
+
+    def __init__(self, desc: np.ndarray, path: Path):
+        self.desc = desc  # o FLANN guarda só o ponteiro para os dados: eles ficam vivos aqui
+        self.index = cv2.flann_Index()
+        try:
+            if not self.index.load(desc, str(path)):
+                raise OSError(path)
+            os.utime(path)  # o mais recente fica por último na fila do teto
+        except (OSError, cv2.error):
+            self.index = cv2.flann_Index(desc, FLANN_INDEX)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f".{path.name}.{os.getpid()}")
+            self.index.save(str(tmp))
+            os.replace(tmp, path)  # outro processo pode estar montando o mesmo set: o arquivo aparece inteiro
+            _trim(path.parent, TREES_GB)
+
+    def search(self, query: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
+        idx, dist = self.index.knnSearch(query, k, params=FLANN_SEARCH)
+        return idx.astype(np.int64), np.sqrt(dist)  # o FLANN dá a distância ao quadrado; o FlannBasedMatcher, a raiz
+
+
+def _trim(folder: Path, gb: float) -> None:
+    files = sorted((p for p in folder.glob("*.flann")), key=lambda p: p.stat().st_mtime)
+    total = sum(p.stat().st_size for p in files)
+    while files and total > gb * 2**30:
+        old = files.pop(0)
+        total -= old.stat().st_size
+        old.unlink(missing_ok=True)
+
+
+def set_matcher(settings, code: str, per_card: int | None = None, nfeatures: int = FRAME_FEATURES) -> Matcher:
+    """O índice de um set (`per_card` pontos por carta, ou todos) com as árvores do FLANN da semente 0: as mesmas a cada vez, então
+    guardadas em disco (`data/cache/flann`) e lidas nas próximas. O arquivo muda com o índice do set (um sync que o refaz) e com o
+    OpenCV. Quem monta da semente 0 não depende do gerador de antes; o gerador de depois fica diferente (ler não sorteia), então só
+    serve onde a próxima montagem também semeia."""
+    from .index import index_path, load_index
+
+    cv2.setRNGSeed(0)
+    ref = load_index(settings, [code], per_card=per_card)  # sem o índice, o SystemExit de sempre
+    stat = index_path(settings, code).stat()
+    name = f"{code}-{per_card or 'todos'}-{stat.st_size}-{stat.st_mtime_ns}-cv{cv2.__version__}.flann"
+    return Matcher(ref, nfeatures=nfeatures, trees=settings.cache_dir / "flann" / name)

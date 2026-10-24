@@ -48,3 +48,33 @@ def test_the_two_images_of_a_card_add_their_votes_and_tell_the_language(tmp_path
     scan._init_worker(str(settings.root), ["mtg-aaa"])
     assert scan._worker["matcher"].same_card is not None
 
+
+
+def test_the_saved_trees_find_what_the_trees_built_from_the_same_seed_find(tmp_path):
+    """`set_matcher` lê do disco as árvores do FLANN que a semente 0 monta (ou monta e guarda): as mesmas cartas, com os mesmos
+    pontos e o mesmo contorno, que o `Matcher` montado na hora. O arquivo muda quando o índice do set é refeito."""
+    from cardline.index import build_set_index
+    from cardline.matcher import set_matcher
+
+    settings = Settings(root=tmp_path)
+    for n in range(4):
+        path = image_path(settings, "mtg-aaa", f"aaa-{n}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(art(n)).save(path, "PNG")
+    build_set_index(settings, "mtg-aaa", [f"aaa-{n}" for n in range(4)])
+    frame = np.full((1000, 900), 60, np.uint8)
+    frame[150:830, 200:688] = cv2.cvtColor(art(2), cv2.COLOR_RGB2GRAY)
+
+    def seen(m):
+        return [(m.ref.card_ids[x.card], x.inliers, x.votes, x.quad.round(2).tolist()) for x in m.match(frame, candidates=4)]
+
+    cv2.setRNGSeed(0)
+    expected = seen(Matcher(load_index(settings, ["mtg-aaa"])))
+    assert expected and expected[0][0] == "aaa-2"
+    built = set_matcher(settings, "mtg-aaa")  # monta e guarda
+    saved = list((settings.cache_dir / "flann").glob("mtg-aaa-*.flann"))
+    assert len(saved) == 1 and seen(built) == expected
+    cv2.setRNGSeed(123)  # ler não depende do gerador de agora: a semente 0 é a das árvores guardadas
+    assert seen(set_matcher(settings, "mtg-aaa")) == expected
+    saved[0].write_bytes(b"lixo")  # um arquivo estragado é montado de novo
+    assert seen(set_matcher(settings, "mtg-aaa")) == expected

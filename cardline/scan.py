@@ -29,7 +29,7 @@ from . import album, ann, db, footer, games, photo as photos, pile, resume as re
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb, root_sift
-from .matcher import FRAME_FEATURES, Features, Matcher, detect
+from .matcher import FRAME_FEATURES, Features, Matcher, detect, set_matcher
 from .video import VideoInfo, probe, read_frame_at, read_frames, read_keyframes
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
@@ -925,8 +925,7 @@ def _hd_crops(info: VideoInfo, cards: list[dict], run_dir: Path, progress: Progr
 def _rank_in_set(settings: Settings, set_code: str, crops: list[np.ndarray]) -> list[list[tuple[str, str, int]]]:
     """Para cada recorte (uma carta já endireitada, em cinza), as cartas do set que mais casam com ele no índice
     COMPLETO do set (todos os pontos de cada carta): [(card_id, idioma, pontos)], a mais visível primeiro."""
-    cv2.setRNGSeed(0)  # as árvores do FLANN saem iguais a cada vez
-    matcher = Matcher(load_index(settings, [set_code]), nfeatures=GRID_FEATURES)
+    matcher = set_matcher(settings, set_code, nfeatures=GRID_FEATURES)  # as árvores do FLANN saem iguais a cada vez
     ref = matcher.ref
     return [[(ref.card_ids[m.card], ref.lang(m.card), m.inliers) for m in matcher.match(gray, candidates=4)] for gray in crops]
 
