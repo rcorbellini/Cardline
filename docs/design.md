@@ -497,21 +497,33 @@ busca de carta do "Adicionar carta" (`.pickcards`).
 A aba Estatísticas virou o **Início**, a primeira aba e onde a página abre. O título leva o seletor **Feed | Rankings |
 Seus números** (`#home-tabs`); "Seus números" são as Estatísticas, com o seletor delas numa segunda linha (`.toolbar.stattabs`).
 No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Números** (os rankings são só do seu Início).
-- **O card do feed** (`.feedcard`, um `.panel` por acontecimento, como a atividade do Strava): em cima, a foto, o nome,
-  "@endereço · há 2 h" e o ícone do jogo à direita; o título em uma frase ("Abriu 3 boosters de…", "A lista “X” chegou a
-  50%"); a capa do vídeo (16:9, `.fcposter`) ou o leque dos recortes; os números em colunas sem vidro (`.fcstats`: rótulo
-  pequeno em caixa alta e o número embaixo, como os da Fitness da Apple e do Strava); embaixo, a reação e o link
-  "Ver a pipeline" (`.linkbtn`). Um card por pipeline, nunca um por carta.
-- **O vídeo nas redes** (`netMedia()`): no card, a capa do vídeo com o botão de play redondo no meio e a pílula
-  "Assistir no YouTube" no canto (`.netplay`); o toque troca pelo player da rede (`.netframe`, na proporção da capa: em pé,
-  até 360 px de largura; Instagram e TikTok com 640 px de altura). Com mais de uma rede, botões `ghost small` ("▶ Instagram")
-  embaixo. Na pipeline, a linha "Onde assistir" com o seletor Aqui | YouTube | Instagram | TikTok, que desce para a linha
-  de baixo quando não cabe (320 px).
+- **O card de uma pipeline é um story** (`storyCard()`, pedido do dono, 25/10/2026: "dar mais foco no conteúdo,
+  semelhante a um Reels/Shorts/TikTok"; a primeira versão, com a capa e as colunas de números embaixo, ocupava espaço
+  demais). Em pé (2:3, até 680 px de altura), sobre a superfície escura de mídia (`--story-bg`, igual nos dois temas, como
+  o vídeo), com o conteúdo ocupando o card e o resto por cima: em cima, a foto, o nome, "@endereço · há 2 h", o contador
+  "1/12" e o ícone do jogo, sobre um degradê; embaixo, o título (até duas linhas) e uma linha de números ("Pago … · Saiu …
+  (+…)"); à direita, a coluna de ações (`.rail`): o 🔥, "›" (abre a pipeline) e "▶" (vai ao vídeo das redes, se houver).
+  - **O conteúdo é um carrossel** (`.slides`, `scroll-snap`): as cartas da que mais vale para a que menos vale (a primeira
+    é a do meio do leque), até 24 e um slide "+N cartas" que abre a pipeline; o vídeo das redes, quando publicado, é o
+    último slide. Cada carta é a imagem de referência em 2,5D, como as da capa do vídeo (`.c3d`: a espessura nas sombras
+    de baixo e da direita, o meio mais claro, a borda acesa, o balanço lento e o reflexo que passa; na foil, com as cores
+    do arco-íris). Só o slide à vista anima (`.live`), e tudo para com o "reduzir movimento". Embaixo da carta, o nome, o
+    preço e o "Tenho interesse" (`ghost small`), que põe aquele exemplar na negociação com o dono; já na negociação, vira
+    "✓ Na negociação" (link); reservado numa lista, "Reservada" (texto); a sua carta ou a que já saiu da coleção, nada.
+  - **O redesenho volta ao mesmo slide** (`S.slideAt`, `syncStories()`): o polling e a reação redesenham o feed. Com um
+    vídeo das redes tocando, o feed não se redesenha (pararia o vídeo). No computador, setas ‹ › aparecem no hover.
+  - **O vídeo nas redes** (`netMedia()`), no último slide: a capa do vídeo com o play redondo no meio e a pílula
+    "Assistir no YouTube" no canto (`.netplay`); o toque troca pelo player da rede, que ocupa o slide e esconde o que vai
+    por cima (o player tem os controles dele). Com mais de uma rede, botões `ghost small` ("▶ Instagram") em cima. Na
+    pipeline, a linha "Onde assistir" com o seletor Aqui | YouTube | Instagram | TikTok, que desce para a linha de baixo
+    quando não cabe (320 px); fora do story, o player fica na proporção da capa (em pé, até 360 px de largura).
+  - Os cards sem mídia (a lista que avançou, os marcos, a troca) continuam um `.panel`, com o 🔥 no fim da linha de quem.
 - **A troca concluída** (`.fctrade`): as duas pessoas lado a lado, cada uma com "Fulano entregou", o leque do que
   entregou, o total e os nomes (até três, depois "e mais N"). "Ver a troca" só aparece para quem participou.
-- **A reação é um botão que alterna** (`.btn.ghost.small.react`, com `aria-pressed`): marcada, ganha a lente mais cheia
-  da opção marcada, sem cor (o estado não é ação), e o número ao lado muda. Pela Apple (HIG Toggles), o botão que alterna
-  muda a aparência, em geral o fundo, e não depende só da cor. Ela responde na hora e volta se o servidor recusar.
+- **A reação é um botão que alterna** (`.react`, com `aria-pressed`): o 🔥 apagado (cinza) e, marcado, aceso e um pouco
+  maior, com o número embaixo. Pela Apple (HIG Toggles), o botão que alterna muda a aparência e não depende só da cor
+  (aqui, a cor e o tamanho). Fica à direita, como as ações dos vídeos curtos. Responde na hora e volta se o servidor
+  recusar. A primeira reação de cada pessoa avisa o dono no sino.
 - **O cartão "Você"** (`.youcard`) no topo do feed: o valor da coleção do jogo (o rótulo em caixa alta, como o `statCard`),
   a mudança em 7 dias em `--up`/`--down`, uma **linha pequena sem eixos** (`sparkline()`, 120×40, `--s-now` com a área do
   `areaUnder` e o ponto de hoje) e, embaixo, "N seguidores · N seguindo" (abre o diálogo Seguir), a sua posição no valor

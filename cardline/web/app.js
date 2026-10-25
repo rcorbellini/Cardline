@@ -545,7 +545,7 @@ async function loadRankings() {
 function renderHome() {
   renderHomeTabs();
   if (currentView() !== 'resumo' || !S.meta) return;
-  if (homeTab === 'feed') renderFeed();
+  if (homeTab === 'feed' && !feedPlaying()) renderFeed();  // com um vídeo tocando, o redesenho do polling o pararia
   if (homeTab === 'rankings') renderRankings();
 }
 
@@ -644,6 +644,8 @@ function embedOf(p) {
 const embedsOf = posts => NETS_ORDER.map(n => embedOf(posts?.[n])).filter(Boolean);
 S.playing = new Map();  // onde a pessoa tocou para assistir: o card (ou a pipeline) → a rede
 S.playRatio = new Map();  // a proporção da capa (vídeo em pé ou deitado), para o player do YouTube
+S.slideAt = new Map();  // o story → o slide à vista (o redesenho do feed volta a ele)
+const feedPlaying = () => [...S.playing.keys()].some(k => k.startsWith('ev'));
 function netFrame(e, ratio) {
   const style = e.tall ? '' : ` style="--ar:${ratio || 16 / 9}"`;
   return `<div class="netframe${e.tall ? ' tall' : ratio && ratio < 1 ? ' upright' : ''}"${style}><iframe src="${esc(e.src)}" title="Vídeo no ${e.label}"
@@ -665,7 +667,7 @@ document.addEventListener('click', ev => {  // tocar para assistir: carrega o pl
   const img = b.querySelector('img');
   if (img?.naturalWidth) S.playRatio.set(b.dataset.netplay, img.naturalWidth / img.naturalHeight);
   S.playing.set(b.dataset.netplay, b.dataset.net);
-  if (currentView() === 'run') renderRun(); else renderHome();
+  if (currentView() === 'run') renderRun(); else renderFeed();
 });
 
 // um card do feed: quem, quando e o jogo em cima; o que aconteceu (título, a capa ou o leque); os números em colunas, como
@@ -673,6 +675,11 @@ document.addEventListener('click', ev => {  // tocar para assistir: carrega o pl
 function feedTitle(x) {
   const sets = (x.sets || []).map(setTitle).join(', ');
   if (x.kind === 'run' && x.run_kind === 'abertura') return x.packs ? `Abriu ${plural(x.packs, 'booster', 'boosters')}${sets ? ` de ${esc(sets)}` : ''}` : `Abriu boosters${sets ? ` de ${esc(sets)}` : ''}`;
+  if (x.kind === 'run' && x.run_kind === 'cadastro' && x.lists?.length === 1) {  // direto numa lista: "cadastrou o deck “X” com 60 cartas"
+    const l = x.lists[0];
+    return `Cadastrou ${l.kind === 'deck' ? 'o deck' : 'a coleção'} “${esc(l.name)}” com ${plural(x.cards, 'carta', 'cartas')}`;
+  }
+  if (x.kind === 'run' && x.run_kind === 'cadastro' && x.lists?.length) return `Cadastrou ${plural(x.cards, 'carta', 'cartas')} em ${x.lists.map(l => `“${esc(l.name)}”`).join(', ').replace(/, ([^,]*)$/, ' e $1')}`;
   if (x.kind === 'run' && x.run_kind === 'cadastro') return `Cadastrou ${plural(x.cards, 'carta', 'cartas')}${sets ? ` de ${esc(sets)}` : ''}`;
   if (x.kind === 'run') return `Registrou ${plural(x.items, 'selado', 'selados')}${x.names?.length ? `: ${x.names.map(([n, k]) => `${k}× ${esc(n)}`).join(', ')}` : ''}`;
   const what = x.list_kind === 'deck' ? 'o deck' : 'a lista';
@@ -713,21 +720,84 @@ function feedBody(x, href) {
   }
   return '';
 }
+// ---- o card de uma pipeline como um story (Reels, Shorts, TikTok): o conteúdo ocupa o card, em pé; quem e o que vão por
+// cima, em cima e embaixo, e as ações numa coluna à direita. O conteúdo é um carrossel das cartas, da que mais vale para a
+// que menos vale (como o leque), em 2,5D como as cartas da capa do vídeo, e o vídeo das redes, quando publicado, no fim ----
+const reactBtn = x => `<button type="button" class="react" data-react="${x.id}" aria-pressed="${x.reacted}"
+  aria-label="${x.reacted ? 'Tirar a sua reação' : 'Reagir com fogo'}${x.reactions ? ` (${x.reactions})` : ''}" ${S.me?.user ? '' : 'disabled'}><span class="fire" aria-hidden="true">🔥</span>${x.reactions ? `<span class="n">${nint(x.reactions)}</span>` : ''}</button>`;
+function slideInterest(x, sl, i) {  // o "Tenho interesse" da carta, no estado que o servidor mandou
+  if (sl.state === 'free') return `<button type="button" class="btn ghost small" data-feed-interest="${x.id}:${i}">Tenho interesse</button>`;
+  if (sl.state === 'trade') { const t = openTradeWith(x.user.id); return `<a class="btn ghost small on" href="${t ? tradeHref(t.id) : myHome() + '#/negociacoes'}">✓ Na negociação</a>`; }
+  if (sl.state === 'locked') return `<span class="slidelock">${LOCK} Reservada</span>`;
+  return '';
+}
+function cardSlide(x, sl, i) {
+  if (sl.sealed) return `<div class="slide pack">${sl.crop ? `<img loading="lazy" src="${esc(sl.crop)}" alt="">` : ''}
+    <div class="slidecap"><b>${esc(sl.name)}</b><span>${money(sl.price)}</span></div></div>`;
+  const img = sl.img || sl.crop;
+  return `<div class="slide">${img ? `<div class="c3d${sl.foil ? ' foil' : ''}"><img loading="lazy" src="${esc(img)}" alt="${esc(sl.name)}"></div>` : ''}
+    <div class="slidecap"><b>${esc(sl.name)}</b><span>${money(sl.price)}${sl.foil ? ` · ${esc(G().foil_label)}` : ''}</span>${slideInterest(x, sl, i)}</div></div>`;
+}
+function storyMeta(x) {  // a linha dos números embaixo do título
+  if (x.run_kind === 'abertura') {
+    const res = x.paid_usd && x.value_open != null ? ` <span class="${cls(x.value_open - x.paid_usd)}">(${money(x.value_open - x.paid_usd, true)})</span>` : '';
+    return `${x.paid_usd != null ? `Pago ${money(x.paid_usd)} · ` : ''}Saiu ${money(x.value_open)}${res}`;
+  }
+  if (x.run_kind === 'cadastro') return `${plural(x.cards, 'carta', 'cartas')} · ${money(x.value_now)} hoje`;
+  return `${plural(x.items, 'item', 'itens')}${x.value_open != null ? ` · ${money(x.value_open)}` : ''}`;
+}
+function storyCard(x, href) {
+  const key = `ev${x.id}`, nets = embedsOf(x.posts), playing = nets.some(e => e.net === S.playing.get(key));
+  const slides = (x.slides || []).map((sl, i) => cardSlide(x, sl, i));
+  if (x.more) slides.push(`<a class="slide more" href="${href}"><b>+${nint(x.more)}</b><span>${x.more === 1 ? 'carta' : 'cartas'}: ver a pipeline</span></a>`);
+  if (nets.length) slides.push(`<div class="slide video">${netMedia(key, nets, x.poster)}</div>`);
+  const total = slides.length, at = Math.min(S.slideAt.get(key) || 0, total - 1);
+  return `<article class="feedcard storycard" data-ev="${x.id}">
+    <div class="story${playing ? ' playing' : ''}" data-story="${key}">
+      <div class="slides" tabindex="0" aria-label="${esc(x.run_kind === 'lacrados' ? 'Os selados' : 'As cartas')}, da que mais vale para a que menos vale">${slides.join('')}</div>
+      <header class="ov top"><a class="fcwho" href="${esc(userHref(x.user))}">${avatar(x.user, 'small')}<span><b>${esc(x.user.name || '@' + x.user.handle)}</b>
+        <small>@${esc(x.user.handle)} · ${ago(x.at)}</small></span></a>
+        ${total > 1 ? `<span class="count" aria-hidden="true">${at + 1}/${total}</span>` : ''}${gameIcon(x.game)}</header>
+      <div class="ov bot"><h3 class="fctitle">${feedTitle(x)}</h3><p class="storymeta">${storyMeta(x)}</p></div>
+      <div class="rail">${reactBtn(x)}<a class="railbtn" href="${href}" aria-label="Ver a pipeline" title="Ver a pipeline">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>${nets.length ? `<button type="button" class="railbtn" data-story-video="${key}" aria-label="Ir para o vídeo no ${nets[0].label}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>` : ''}</div>
+      ${total > 1 ? `<button type="button" class="slnav prev" data-slnav="-1" aria-label="Anterior">‹</button><button type="button" class="slnav next" data-slnav="1" aria-label="Próxima">›</button>` : ''}
+    </div></article>`;
+}
+// o carrossel: o slide à vista anima a carta (só ele, para não animar o feed inteiro), o contador acompanha, e o redesenho
+// do feed (o polling, uma reação) volta ao mesmo slide
+function storyAt(el) {
+  const slides = el.querySelector('.slides'), w = slides.clientWidth || 1, i = Math.round(slides.scrollLeft / w);
+  S.slideAt.set(el.dataset.story, i);
+  const count = el.querySelector('.count');
+  if (count) count.textContent = `${i + 1}/${slides.children.length}`;
+  [...slides.children].forEach((sl, k) => sl.classList.toggle('live', k === i));
+}
+function syncStories(box) {
+  box.querySelectorAll('.story').forEach(el => {
+    const slides = el.querySelector('.slides'), want = (S.slideAt.get(el.dataset.story) || 0) * slides.clientWidth;
+    if (Math.abs(slides.scrollLeft - want) > 2) slides.scrollTo({ left: want, behavior: 'instant' });
+    storyAt(el);
+  });
+}
+document.addEventListener('scroll', ev => {  // o scroll não sobe: o ouvinte de captura pega o de cada carrossel
+  if (ev.target.classList?.contains('slides')) storyAt(ev.target.closest('.story'));
+}, true);
 function feedItem(x) {
   const hash = x.kind === 'run' ? `#/pipelines/${x.run}` : x.kind === 'list' ? `#/colecao/listas/${x.list}` : '';
   const href = esc(hash ? userHref(x.user, `${hash}${hash.includes('?') ? '&' : '?'}jogo=${x.game}`) : userHref(x.user));
   // a troca abre só para quem participou (as negociações ficam no seu endereço)
   const mine = x.kind === 'trade' && S.me?.user && x.sides.some(sd => sd.user.id === S.me.user.id);
+  if (x.kind === 'run' && x.slides?.length) return storyCard(x, href);
   const link = x.kind === 'run' ? `<a class="linkbtn" href="${href}">Ver a pipeline</a>` : x.kind === 'list' ? `<a class="linkbtn" href="${href}">Ver a lista</a>`
     : mine ? `<a class="linkbtn" href="/@${esc(S.me.user.handle)}#/negociacoes/${x.trade}">Ver a troca</a>` : '';
   return `<article class="panel feedcard" data-ev="${x.id}">
     <header class="fchead"><a class="fcwho" href="${esc(userHref(x.user))}">${avatar(x.user, 'row')}<span><b>${esc(x.user.name || '@' + x.user.handle)}</b>
-      <small class="muted">@${esc(x.user.handle)} · ${ago(x.at)}</small></span></a>${gameIcon(x.game)}</header>
+      <small class="muted">@${esc(x.user.handle)} · ${ago(x.at)}</small></span></a>${gameIcon(x.game)}${reactBtn(x)}</header>
     <h3 class="fctitle">${feedTitle(x)}</h3>
     ${feedBody(x, href)}
-    <footer class="fcfoot"><button type="button" class="btn ghost small react" data-react="${x.id}" aria-pressed="${x.reacted}"
-        aria-label="${x.reacted ? 'Tirar a sua reação' : 'Reagir com fogo'}${x.reactions ? ` (${x.reactions})` : ''}" ${S.me?.user ? '' : 'disabled'}>🔥${x.reactions ? ` <span>${nint(x.reactions)}</span>` : ''}</button>
-      ${link}</footer></article>`;
+    ${link ? `<footer class="fcfoot">${link}</footer>` : ''}</article>`;
 }
 function renderFeed() {
   const box = $('#home-feed'), f = S.feed;
@@ -737,6 +807,7 @@ function renderFeed() {
   if (RO()) {
     const empty = ready && !f.items.length ? `<p class="empty">Nada por aqui ainda: as aberturas, os cadastros, as listas e os marcos de @${esc(S.viewAs.handle)} aparecem aqui.</p>` : '';
     patch(box, `${profileCard()}<div class="feed">${items}${empty}</div>${more}`);
+    syncStories(box);
     return;
   }
   const tip = tipCard('inicio-feed', 'Feed', 'Aqui aparecem as aberturas, os cadastros, as trocas, as listas e os marcos de quem você segue, de todos os jogos.',
@@ -750,6 +821,7 @@ function renderFeed() {
       <button data-feedscope="seguindo" aria-pressed="${feedScope === 'seguindo'}">Seguindo</button><button data-feedscope="todos" aria-pressed="${feedScope === 'todos'}">Todos</button></div>
       <button type="button" class="linkbtn" data-people-find>Encontrar pessoas</button></div>
     ${following < 3 ? suggestionsCard() : ''}<div class="feed">${items}${empty}</div>${more}`);
+  syncStories(box);
 }
 
 // ---- os rankings: um bloco por ranking, com o seu lugar marcado (e "só você vê" se você não ligou a chave) ----
@@ -843,6 +915,26 @@ $('#view-resumo').addEventListener('click', async ev => {
   if (ev.target.closest('[data-account-open]')) { openAccount(); return; }
   const back = ev.target.closest('[data-return]');
   if (back) { store.set('return', back.dataset.return); return; }
+  const nav = ev.target.closest('[data-slnav]'), jump = ev.target.closest('[data-story-video]'), want = ev.target.closest('[data-feed-interest]');
+  if (nav || jump) {  // as setas (computador) e o "▶" da coluna, que leva ao vídeo no fim do carrossel
+    const slides = (nav || jump).closest('.story').querySelector('.slides');
+    slides.scrollTo({ left: jump ? slides.scrollWidth : slides.scrollLeft + +nav.dataset.slnav * slides.clientWidth, behavior: 'smooth' });
+    return;
+  }
+  if (want) {  // "Tenho interesse" na carta do carrossel: entra na negociação com o dono (a página pede para compartilhar, se for o caso)
+    const [id, i] = want.dataset.feedInterest.split(':').map(Number), x = S.feed?.items.find(it => it.id === id), sl = x?.slides[i];
+    if (!sl) return;
+    if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
+    want.disabled = true;
+    try {
+      if (await tradeAdd({ owner: x.user.id, card: sl.card, foil: sl.foil, lang: sl.lang, ...(sl.copy ? { copy_id: sl.copy } : {}) }, x.user.handle)) {
+        sl.state = 'trade';
+        S.trades = await api('/api/trades');
+      }
+    } catch (e) { notice(e.message); }
+    renderFeed();
+    return;
+  }
   const react = ev.target.closest('[data-react]');
   if (react) {  // na hora, sem esperar o servidor; volta se der erro
     const x = S.feed?.items.find(i => i.id === +react.dataset.react);
@@ -7240,7 +7332,7 @@ async function refresh(collectionToo = false) {
     if (S.me?.user) { S.trades = await api('/api/trades'); await loadNotes(); }
     if (S.tradeId) S.trade = await api(`/api/trades/${S.tradeId}`);
     if (currentView() === 'resumo') S.history = await api(`/api/history?game=${S.game}`);
-    if (currentView() === 'resumo' && homeTab === 'feed' && Date.now() - S.feedAt > 60e3) loadFeed();  // o feed, a cada minuto
+    if (currentView() === 'resumo' && homeTab === 'feed' && Date.now() - S.feedAt > 60e3 && !feedPlaying()) loadFeed();  // o feed, a cada minuto
     if (['resumo', 'colecao'].includes(currentView())) S.sealed = await api(`/api/sealed?game=${S.game}`);
     renderAll();
   } catch (e) { console.warn(e); }

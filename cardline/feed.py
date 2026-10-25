@@ -156,10 +156,35 @@ def _person(con: sqlite3.Connection, user_id: int, cache: dict) -> dict:
     return cache[user_id]
 
 
-def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row) -> dict | None:
+SLIDES = 24  # cartas no carrossel do card; o resto vira "+N cartas" (abre a pipeline)
+
+
+def _card_img(settings, set_code: str, card_id: str, fallback: str | None) -> str | None:
+    """A imagem de referência da carta: a cópia local, se o sync baixou; senão a da fonte."""
+    from .index import image_path
+
+    local = image_path(settings, set_code, card_id)
+    return f"/img/{local.relative_to(settings.images_dir).as_posix()}" if local.exists() else fallback
+
+
+def _interest(con: sqlite3.Connection, owner: int, viewer: int, memo: dict) -> tuple[dict, set]:
+    """O que o dono reservou nas listas (não entra em negociação) e as cópias dele que já estão numa negociação aberta com
+    quem vê, para o "Tenho interesse" de cada carta do carrossel. Uma vez por dono em cada leitura do feed."""
+    from . import lists as lists_mod
+
+    if owner not in memo:
+        trading = {r[0] for r in con.execute(
+            "SELECT i.collection_id FROM trade_items i JOIN trades t ON t.id = i.trade_id WHERE t.status = 'open'"
+            " AND ? IN (t.user_a, t.user_b) AND i.owner_id = ? AND i.collection_id IS NOT NULL", (viewer, owner))}
+        memo[owner] = (lists_mod.reserved(con, owner), trading)
+    return memo[owner]
+
+
+def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | None = None, memo: dict | None = None) -> dict | None:
     """O que o card de uma pipeline mostra: quantas cartas ou selados, o pago, o valor na abertura e o de hoje, a melhor
-    carta e as três que mais valem (os recortes do vídeo). None: a pipeline não tem nada para mostrar."""
-    from .collection import load_scan
+    carta, as listas em que o cadastro pôs as cartas e o carrossel (as cartas da que mais vale para a que menos vale, com a
+    imagem de referência e se quem vê pode pedir a carta numa negociação). None: a pipeline não tem nada para mostrar."""
+    from .collection import card_uid, load_scan
 
     folder = settings.root / run["dir"]
     try:
@@ -170,12 +195,18 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row) -> dict | None
     options = json.loads(run["options"] or "{}")
     out = {"run": run["id"], "run_kind": run["kind"], "paid_usd": run["paid_usd"],
            "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None, "posts": posts(con, run["id"])}
+    ids = [i for i in options.get("lists") or [] if isinstance(i, int)]  # o cadastro direto numa lista: "cadastrou o deck X"
+    out["lists"] = [{"id": r["id"], "name": r["name"], "kind": r["kind"]} for r in con.execute(
+        f"SELECT id, name, kind FROM lists WHERE id IN ({','.join('?' * len(ids))}) ORDER BY position, id", ids)] if ids else []
     if run["kind"] == "lacrados":
         packs = scan.get("packs", [])
         if not packs:
             return None
         names = Counter(p.get("name") or "Booster Pack" for p in packs)
         out.update(items=len(packs), names=[[n, k] for n, k in names.most_common(3)],
+                   slides=[{"name": p.get("name") or "Booster Pack", "crop": f"{url}/{p['crop']}" if p.get("crop") else None,
+                            "price": p.get("price_usd"), "sealed": True}
+                           for p in sorted(packs, key=lambda p: -(p.get("price_usd") or 0))[:SLIDES]],
                    sets=sorted({p["set"] for p in packs if p.get("set")}),
                    value_open=sum(p.get("price_usd") or 0 for p in packs) if any("price_usd" in p for p in packs) else None,
                    cover=[f"{url}/{p['crop']}" for p in packs if p.get("crop")][:3])
@@ -201,14 +232,29 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row) -> dict | None
               "crop": f"{url}/{best['crop']}" if best.get("crop") else None},
         cover=[f"{url}/{x['crop']}" for x in sorted((x for x in cards if x.get("crop")),
                                                     key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))[:3]])
+    owner = run["user_id"]
+    copies = {r["scan_uid"]: r["id"] for r in con.execute("SELECT id, scan_uid FROM collection WHERE run_id = ?", (run["id"],))}
+    reserved, trading = _interest(con, owner, viewer, memo if memo is not None else {}) if viewer and viewer != owner else ({}, set())
+
+    def state(copy: int | None) -> str:  # o "Tenho interesse": a sua, já saiu da coleção, reservada, na negociação ou livre
+        if not viewer or viewer == owner:
+            return "own"
+        return "gone" if copy is None else "trade" if copy in trading else "locked" if copy in reserved else "free"
+
+    order = sorted(cards, key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))
+    out["slides"] = [{"card": x["card_id"], "name": db.display_name(rows[x["card_id"]]) if x["card_id"] in rows else x["card_id"],
+                      "foil": bool(x["foil"]), "lang": x.get("lang"), "price": (x.get("price_usd") if priced else now(x)),
+                      "img": _card_img(settings, rows[x["card_id"]]["set_code"], x["card_id"], rows[x["card_id"]]["image_normal"])
+                      if x["card_id"] in rows else None,
+                      "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
+                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x)))} for x in order[:SLIDES]]
+    out["more"] = max(0, len(cards) - SLIDES)
     return out
 
 
 def trade_card(settings, con: sqlite3.Connection, trade_id: int, people: dict) -> dict | None:
     """O que cada pessoa entregou numa troca concluída: a carta (ou o selado), a imagem do catálogo e o preço de mercado
     do dia da troca (o do exemplar que a outra pessoa recebeu)."""
-    from .index import image_path
-
     t = con.execute("SELECT * FROM trades WHERE id = ? AND status = 'done'", (trade_id,)).fetchone()
     if t is None:
         return None
@@ -220,8 +266,7 @@ def trade_card(settings, con: sqlite3.Connection, trade_id: int, people: dict) -
         if r["sealed_name"] is not None:
             item = {"name": r["sealed_name"], "set": r["sealed_set"], "img": r["sealed_image"], "sealed": True, "price": None}
         else:
-            local = image_path(settings, r["set_code"], r["card_id"]) if r["set_code"] else None
-            img = f"/img/{local.relative_to(settings.images_dir).as_posix()}" if local and local.exists() else r["image_normal"]
+            img = _card_img(settings, r["set_code"], r["card_id"], r["image_normal"]) if r["set_code"] else None
             price = r["paid_usd"] if r["paid_usd"] is not None else (db.price_usd(r, bool(r["foil"])) if r["name"] else None)
             item = {"card": r["card_id"], "name": db.display_name(r) if r["name"] else r["card_id"], "foil": bool(r["foil"]),
                     "img": img, "price": price}
@@ -240,14 +285,15 @@ def posts(con: sqlite3.Connection, run_id: int) -> dict[str, dict]:
             if r["privacy"] != "private" and not later(r["scheduled_at"])}
 
 
-def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict) -> dict | None:
+def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict, viewer: int | None = None,
+             memo: dict | None = None) -> dict | None:
     data = json.loads(ev["data"]) if ev["data"] else {}
     if ev["kind"] == "run":
         run = con.execute("SELECT * FROM runs WHERE id = ?", (ev["run_id"],)).fetchone()
         options = json.loads(run["options"] or "{}") if run else {}
         if run is None or options.get("partner_video") or options.get("collection") is False:
             return None  # mudou depois: o cadastro saiu da coleção
-        return run_card(settings, con, run)
+        return run_card(settings, con, run, viewer, memo)
     if ev["kind"] == "trade":
         return trade_card(settings, con, int(ev["ref"]), people)
     if ev["kind"] == "list":
@@ -258,8 +304,8 @@ def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict) -
     return data
 
 
-def _event_json(settings, con: sqlite3.Connection, ev: sqlite3.Row, me: int, people: dict) -> dict | None:
-    payload = _payload(settings, con, ev, people)
+def _event_json(settings, con: sqlite3.Connection, ev: sqlite3.Row, me: int, people: dict, memo: dict | None = None) -> dict | None:
+    payload = _payload(settings, con, ev, people, me or None, memo)
     if payload is None:
         return None
     count = con.execute("SELECT COUNT(*) FROM reactions WHERE event_id = ?", (ev["id"],)).fetchone()[0]
@@ -281,7 +327,7 @@ def feed(settings, con: sqlite3.Connection, user: auth.User, scope: str = "segui
         authors = set(seen)
         if scope != "todos":
             authors &= following(con, user.id) | {user.id}
-    out, people, pos = [], {}, offset
+    out, people, memo, pos = [], {}, {}, offset
     marks = ",".join("?" * len(authors))
     # a troca é das duas pessoas: entra pelo dono do card ou pela outra
     where = (f"silent = 0 AND (user_id IN ({marks}) OR (kind = 'trade' AND json_extract(data, '$.other') IN ({marks})))")
@@ -294,7 +340,7 @@ def feed(settings, con: sqlite3.Connection, user: auth.User, scope: str = "segui
             pos += 1
             if ev["kind"] == "trade" and not {ev["user_id"], json.loads(ev["data"])["other"]} <= seen:
                 continue  # a troca só aparece para quem vê as duas pessoas
-            if (item := _event_json(settings, con, ev, user.id, people)) is not None:
+            if (item := _event_json(settings, con, ev, user.id, people, memo)) is not None:
                 out.append(item)
             if len(out) == limit:
                 break

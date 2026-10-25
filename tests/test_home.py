@@ -133,6 +133,13 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
         assert (card["value_open"], card["value_now"]) == (11.0, 14.0)
         assert (card["best"]["name"], card["best"]["price"]) == ("Elsa", 8.0)
         assert list(card["posts"]) == ["youtube"] and card["posts"]["youtube"]["post_id"] == "abcdefghijk"
+        # o carrossel começa pela carta que mais valia na abertura, e cada uma diz se dá para pedir numa negociação
+        assert [(x["name"], x["price"], x["state"]) for x in card["slides"]] == [("Elsa", 8.0, "free"), ("Stitch", 3.0, "free")]
+        assert card["lists"] == [] and card["more"] == 0
+        elsa = card["slides"][0]
+        assert client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "copy_id": elsa["copy"]}).status_code == 201
+        again = client.get("/api/feed", params={"scope": "todos"}).json()["items"][0]
+        assert [x["state"] for x in again["slides"]] == ["trade", "free"]
         assert card["cover"][0].endswith("crops/01.jpg") and card["user"] == {
             "id": boss.id, "handle": "dono", "name": "Dono Silva", "picture": None}
         client.post("/api/follow/dono")
@@ -149,6 +156,7 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
         assert [x["run"] for x in client.get("/api/activity", headers={"X-Cardline-Owner": str(boss.id)}).json()["items"]] == [opened]
 
         as_(boss)
+        assert {x["state"] for x in client.get("/api/feed").json()["items"][0]["slides"]} == {"own"}  # as suas: sem botão
         notes = [n for n in client.get("/api/notifications").json()["items"] if n["kind"] == "reaction"]
         assert [(n["text"], n["link"]) for n in notes] == [
             (f"@outra reagiu com 🔥 à sua abertura #{opened} de Lorcana.", f"#/pipelines/{opened}")]
@@ -164,6 +172,16 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
     with con:
         con.execute("DELETE FROM runs WHERE id = ?", (opened,))
     assert con.execute("SELECT COUNT(*) FROM events WHERE run_id = ?", (opened,)).fetchone()[0] == 0
+
+
+def test_a_registration_into_a_list_names_the_list(settings, people):
+    con, boss, friend, third = people
+    deck = lists_mod.create(con, boss.id, "lorcana", "Charizard", "deck")
+    done_run(settings, con, boss.id, [("crd_1", 0, 8.0)], kind="cadastro", lists=[deck])
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, third.id))
+        [card] = client.get("/api/feed", params={"scope": "todos"}).json()["items"]
+        assert (card["run_kind"], card["cards"], card["lists"]) == ("cadastro", 1, [{"id": deck, "name": "Charizard", "kind": "deck"}])
 
 
 def test_milestones_and_list_progress_become_cards_once(settings, people):

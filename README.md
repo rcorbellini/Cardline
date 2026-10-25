@@ -222,8 +222,10 @@ booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings** e **Seus números** (`#/inicio`,
 `#/inicio/rankings`, `#/inicio/numeros`).
 
-- **Feed:** um card por acontecimento de quem você segue, de todos os jogos: a abertura (a capa do vídeo, o pago, o que
-  saiu e a melhor carta), o cadastro, o registro de selados, a lista que chegou a 25, 50, 75 ou 100%, os marcos da
+- **Feed:** um card por acontecimento de quem você segue, de todos os jogos. A abertura, o cadastro e o registro de
+  selados são um story em pé: um carrossel das cartas, da que mais vale para a que menos vale, em 2,5D, com "Tenho
+  interesse" em cada uma, e por cima quem, o título e os números (o pago e o que saiu). O cadastro direto numa lista diz o
+  nome dela ("Cadastrou o deck “Charizard” com 60 cartas"). Também entram a lista que chegou a 25, 50, 75 ou 100%, os marcos da
   coleção (100, 500, 1.000 cartas; US$ 100, 500, 1.000) e a troca concluída, com o que cada pessoa entregou (só para
   quem vê as duas). A abertura publicada no YouTube, no Instagram ou no TikTok toca ali mesmo: a capa com o play carrega o
   player da rede só no toque, e a visualização vai para o vídeo de lá. Na página da pipeline, "Onde assistir" escolhe
