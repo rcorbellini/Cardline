@@ -106,7 +106,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 43)
+## O banco (SQLite, `data/cardline.db`, esquema 45)
 
 | Tabela | Guarda |
 |---|---|
@@ -131,6 +131,7 @@ vídeo pronto, e onde cada coisa mora.
 | `follows` | quem segue quem (`status`: `ok`, ou `pending`, o pedido para seguir um perfil privado); o seguidor aceito vê o perfil (`auth.can_view`) |
 | `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), troca concluída (`trade`, de `sync_trades`, com a outra pessoa em `data.other`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
 | `reactions` | a reação 🔥 de cada conta num card |
+| `comments` | os comentários de cada card do feed (até 280 caracteres); apagam quem escreveu, o dono do card e o administrador |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
 `data/cardline-antes-v<N>.db`.

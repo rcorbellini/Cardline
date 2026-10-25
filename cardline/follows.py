@@ -9,6 +9,7 @@ esse acesso a qualquer momento removendo o seguidor (sem mexer em compartilhamen
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timedelta
 
 from . import auth, db, notify
 
@@ -90,3 +91,19 @@ def suggestions(con: sqlite3.Connection, user: auth.User, limit: int = 6) -> lis
         " ORDER BY n DESC, u.id LIMIT ?", (user.id, user.id, limit)).fetchall()
     return [{"id": r["id"], "handle": r["handle"], "name": r["name"], "picture": auth.picture_of(r), "cards": r["n"]}
             for r in rows if r["n"]]
+
+
+def recent(con: sqlite3.Connection, user: auth.User, limit: int = 12) -> list[dict]:
+    """Quem acessou nos últimos 30 dias, do mais recente (o "Encontrar pessoas", antes de digitar): só perfis que você pode
+    ver (públicos, compartilhados com você ou que aceitaram o seu pedido), sem a hora do acesso, com quantas cartas tem e
+    se você já segue."""
+    since = (datetime.now().astimezone() - timedelta(days=30)).isoformat(timespec="seconds")
+    rows = con.execute(
+        "SELECT u.*, (SELECT COUNT(*) FROM collection c WHERE c.user_id = u.id) AS n,"
+        " (SELECT status FROM follows f WHERE f.follower_id = ? AND f.followee_id = u.id) AS follow FROM users u"
+        " WHERE u.id != ? AND u.handle IS NOT NULL AND u.last_seen > ? AND (u.public = 1"
+        " OR EXISTS (SELECT 1 FROM shares s WHERE s.owner_id = u.id AND s.email = ?)"
+        " OR EXISTS (SELECT 1 FROM follows f WHERE f.followee_id = u.id AND f.follower_id = ? AND f.status = 'ok'))"
+        " ORDER BY u.last_seen DESC LIMIT ?", (user.id, user.id, since, user.email, user.id, limit)).fetchall()
+    return [{"id": r["id"], "handle": r["handle"], "name": r["name"], "picture": auth.picture_of(r), "cards": r["n"],
+             "follow": r["follow"]} for r in rows]

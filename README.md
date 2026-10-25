@@ -225,7 +225,9 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
 - **Feed:** um card por acontecimento de quem você segue, de todos os jogos. A abertura, o cadastro e o registro de
   selados são um story em pé: um carrossel das cartas, da que mais vale para a que menos vale, em 2,5D, com "Tenho
   interesse" em cada uma, e por cima quem, o título e os números (o pago e o que saiu). O cadastro direto numa lista diz o
-  nome dela ("Cadastrou o deck “Charizard” com 60 cartas"). Também entram a lista que chegou a 25, 50, 75 ou 100%, os marcos da
+  nome dela ("Cadastrou o deck “Charizard” com 60 cartas"). Tocar na carta abre o detalhe dela. O 💬 abre os comentários,
+  e os últimos sobem por cima do story; o 🔥 acende no toque. O marco da coleção ("passou de US$ 2.500") é um story com a
+  linha do valor por cima das cartas da pessoa. Também entram a lista que chegou a 25, 50, 75 ou 100%, os marcos da
   coleção (100, 500, 1.000 cartas; US$ 100, 500, 1.000) e a troca concluída, com o que cada pessoa entregou (só para
   quem vê as duas). A abertura publicada no YouTube, no Instagram ou no TikTok toca ali mesmo: a capa com o play carrega o
   player da rede só no toque, e a visualização vai para o vídeo de lá. Na página da pipeline, "Onde assistir" escolhe
@@ -233,7 +235,7 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
   os perfis que você pode ver, mesmo sem seguir. No topo ficam os pedidos para seguir o seu perfil (se ele é privado), o
   cartão **Você** (o valor da coleção do jogo, a mudança em 7 dias, a linha dos últimos dias e a sua posição entre quem
   você segue) e, enquanto você segue pouca gente, sugestões de quem seguir. "N seguidores · N seguindo" abre a lista,
-  com a busca pelo @.
+  com a busca pelo @ e quem acessou nos últimos 30 dias.
 - **Seguir:** num perfil público, segue na hora. Num perfil privado, o link dele oferece **Pedir para seguir**: aceito o
   pedido, você vê o perfil. Quem aceita tira o seguidor quando quiser, e ele deixa de ver.
 - **Rankings** do jogo, entre quem você segue ou todos: valor da coleção, sorte nas aberturas do mês (o valor das cartas
@@ -816,6 +818,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/followers/{id}/accept` | aceita o pedido para seguir |
 | DELETE | `/api/followers/{id}` | recusa o pedido ou tira o seguidor (no perfil privado, ele deixa de ver) |
 | GET | `/api/people/suggested` | quem seguir: perfis públicos que você ainda não segue, dos que têm mais cartas |
+| GET / POST | `/api/events/{id}/comments` | os comentários do card (com `can_delete`) e `{"text": "…"}` para comentar (até 280 caracteres, dez por minuto; avisa o dono) |
+| DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
+| GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |

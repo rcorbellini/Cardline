@@ -334,3 +334,66 @@ def test_a_finished_trade_shows_both_sides_to_who_can_see_both_people(settings, 
         assert trade_cards() == [] and trade_cards(scope="todos") == []
         mine = {"X-Cardline-Owner": str(third.id)}
         assert [x for x in client.get("/api/activity", headers=mine).json()["items"] if x["kind"] == "trade"] == []
+
+
+def test_comments_float_on_the_card_notify_the_owner_and_can_be_removed(settings, people):
+    con, boss, friend, third = people
+    opened = done_run(settings, con, boss.id, [("crd_1", 1, 8.0)])
+    hidden = done_run(settings, con, friend.id, [("crd_2", 1, 4.0)], name="amiga.mp4")
+    feed.sync_runs(con)
+    ev = con.execute("SELECT id FROM events WHERE run_id = ?", (opened,)).fetchone()["id"]
+    private = con.execute("SELECT id FROM events WHERE run_id = ?", (hidden,)).fetchone()["id"]
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        as_(third)
+        assert client.post(f"/api/events/{ev}/comments", json={"text": "   "}).status_code == 400
+        assert client.post(f"/api/events/{ev}/comments", json={"text": "x" * 281}).status_code == 400
+        said = client.post(f"/api/events/{ev}/comments", json={"text": "Que  Elsa linda!"}).json()
+        assert [(c["text"], c["user"]["handle"], c["can_delete"]) for c in said] == [("Que Elsa linda!", "outra", True)]
+        assert client.post(f"/api/events/{private}/comments", json={"text": "oi"}).status_code == 404  # perfil privado
+        # o card leva a contagem e os últimos comentários (os balões)
+        card = client.get("/api/feed", params={"scope": "todos"}).json()["items"][0]
+        assert card["comments"] == 1 and [c["text"] for c in card["recent"]] == ["Que Elsa linda!"]
+        for n in range(9):  # dez por minuto, no máximo
+            client.post(f"/api/events/{ev}/comments", json={"text": f"mais {n}"})
+        assert client.post(f"/api/events/{ev}/comments", json={"text": "demais"}).status_code == 429
+
+        as_(boss)  # o dono soube e apaga o comentário de outra pessoa no card dele
+        notes = [n["text"] for n in client.get("/api/notifications").json()["items"] if n["kind"] == "comment"]
+        assert notes[-1] == f"@outra comentou na sua abertura #{opened} de Lorcana: “Que Elsa linda!”"
+        first = client.get(f"/api/events/{ev}/comments").json()[0]
+        assert first["can_delete"] is True
+        assert len(client.delete(f"/api/comments/{first['id']}").json()) == 9
+
+        as_(friend)  # quem não é dono nem escreveu não apaga
+        other = client.get(f"/api/events/{ev}/comments").json()[0]
+        assert other["can_delete"] is False and client.delete(f"/api/comments/{other['id']}").status_code == 403
+
+    accounts.delete(settings, con, third.id)  # a conta excluída leva os comentários dela
+    assert con.execute("SELECT COUNT(*) FROM comments").fetchone()[0] == 0
+
+
+def test_find_people_lists_who_was_here_recently_and_milestones_bring_the_chart_and_the_cards(settings, people):
+    con, boss, friend, third = people
+    with con:  # a amiga (privada) e a terceira acessaram; o dono vê só quem ele pode ver
+        con.execute("UPDATE users SET last_seen = ? WHERE id IN (?, ?)", (db.now(), friend.id, third.id))
+        con.execute("UPDATE users SET last_seen = '2020-01-01T00:00:00+00:00' WHERE id = ?", (boss.id,))
+    collection.add_copies(con, boss.id, "crd_1", True, None, 1)
+    with con:
+        con.execute("UPDATE cards SET image_normal = 'https://cartas.example/elsa.avif' WHERE id = 'crd_1'")
+    day = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+    with con:
+        con.executemany("INSERT INTO user_values(user_id, game, day, cards_usd, cards, recorded_at) VALUES (?, 'lorcana', ?, ?, ?, ?)",
+                        [(boss.id, day(2), 80.0, 1, day(2)), (boss.id, day(1), 120.0, 1, day(1))])
+    feed.value_milestones(con, boss.id, "lorcana", day(1))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        recent = client.get("/api/people/recent").json()
+        assert [(p["handle"], p["follow"]) for p in recent] == [("outra", None)] and "last_seen" not in recent[0]
+        client.post("/api/follow/outra")
+        assert client.get("/api/people/recent").json()[0]["follow"] == "ok"
+        # o marco vem com a linha do valor até o dia dele e as cartas da pessoa ao fundo
+        [card] = [x for x in client.get("/api/feed").json()["items"] if x["kind"] == "value"]
+        assert card["usd"] == 100 and [p["v"] for p in card["chart"]] == [80.0, 120.0] and card["bg"] == ["https://cartas.example/elsa.avif"]

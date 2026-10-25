@@ -12,7 +12,8 @@
   pode ver as duas contas, e a negociação em andamento nunca entra.
 
 O card só aparece para quem pode ver a conta (`auth.can_view`, sem o acesso do administrador), e a reação de um
-toque (🔥) avisa o dono do card no sino (na troca, as duas pessoas).
+toque (🔥) avisa o dono do card no sino (na troca, as duas pessoas). Os comentários (`comment`) também avisam, e quem
+escreveu, o dono do card e o administrador apagam.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import auth, db, games, notify
 
@@ -301,7 +302,79 @@ def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict, v
         if lst is None:
             return None
         return {"list": lst["id"], "name": lst["name"], "list_kind": lst["kind"], **data}
+    if ev["kind"] in ("cards", "value"):
+        return {**data, **milestone(settings, con, ev)}
     return data
+
+
+def milestone(settings, con: sqlite3.Connection, ev: sqlite3.Row) -> dict:
+    """O marco da coleção como story: a linha do valor (ou das cartas) até o dia do marco e, ao fundo, as cartas da pessoa
+    naquele jogo que mais valem hoje."""
+    key = "cards" if ev["kind"] == "cards" else "usd"
+    rows = con.execute("SELECT day, cards, cards_usd + COALESCE(sealed_usd, 0) AS usd FROM user_values WHERE user_id = ?"
+                       " AND game = ? AND day <= ? ORDER BY day DESC LIMIT 60",
+                       (ev["user_id"], ev["game"], ev["created_at"][:10])).fetchall()
+    cards = con.execute("SELECT DISTINCT k.id, k.set_code, k.image_normal, COALESCE(k.usd_foil, k.usd, 0) AS v FROM collection c"
+                        " JOIN cards k ON k.id = c.card_id WHERE c.user_id = ? AND k.game = ? ORDER BY v DESC LIMIT 9",
+                        (ev["user_id"], ev["game"])).fetchall()
+    return {"chart": [{"day": r["day"], "v": r[key]} for r in reversed(rows)],
+            "bg": [img for r in cards if (img := _card_img(settings, r["set_code"], r["id"], r["image_normal"]))]}
+
+
+# --- os comentários: os balões que passam por cima do story e a lista no toque ------------------------------
+
+COMMENT_MAX = 280
+COMMENT_BURST = 10  # comentários por minuto, de uma pessoa: mais que isso é abuso
+
+
+def comment_json(con: sqlite3.Connection, r: sqlite3.Row, people: dict) -> dict:
+    return {"id": r["id"], "text": r["text"], "at": r["created_at"], "user": _person(con, r["user_id"], people)}
+
+
+def recent_comments(con: sqlite3.Connection, event_id: int, people: dict, n: int = 5) -> list[dict]:
+    """Os últimos comentários do card, do mais velho para o mais novo (os balões sobem nessa ordem)."""
+    rows = con.execute("SELECT * FROM comments WHERE event_id = ? ORDER BY id DESC LIMIT ?", (event_id, n)).fetchall()
+    return [comment_json(con, r, people) for r in reversed(rows)]
+
+
+def comments(con: sqlite3.Connection, ev: sqlite3.Row, user: auth.User, admin: bool = False) -> list[dict]:
+    """Todos os comentários do card (até 200), com quem pode apagar cada um: quem escreveu, o dono do card e o administrador."""
+    people: dict = {}
+    mod = admin or user.id in owners(ev)
+    return [{**comment_json(con, r, people), "can_delete": mod or r["user_id"] == user.id} for r in con.execute(
+        "SELECT * FROM comments WHERE event_id = ? ORDER BY id LIMIT 200", (ev["id"],))]
+
+
+def add_comment(con: sqlite3.Connection, ev: sqlite3.Row, user: auth.User, text: str) -> None:
+    """Grava o comentário e avisa o dono do card (na troca, as duas pessoas), menos quem escreveu."""
+    text = " ".join((text or "").split())
+    if not text:
+        raise ValueError("Escreva o comentário.")
+    if len(text) > COMMENT_MAX:
+        raise ValueError(f"Use até {COMMENT_MAX} caracteres no comentário.")
+    minute = (datetime.now().astimezone() - timedelta(minutes=1)).isoformat(timespec="seconds")
+    if con.execute("SELECT COUNT(*) FROM comments WHERE user_id = ? AND created_at > ?", (user.id, minute)).fetchone()[0] >= COMMENT_BURST:
+        raise PermissionError("Muitos comentários seguidos: espere um minuto para comentar de novo.")
+    short = text if len(text) <= 60 else text[:57].rstrip() + "…"
+    with con:
+        con.execute("INSERT INTO comments(event_id, user_id, text, created_at) VALUES (?, ?, ?, ?)", (ev["id"], user.id, text, db.now()))
+        for owner in owners(ev):
+            if owner != user.id:
+                notify.add(con, owner, "comment", f"@{user.handle} comentou {_what(con, ev, owner, True)}: “{short}”", _link(con, ev))
+
+
+def delete_comment(con: sqlite3.Connection, comment_id: int, user: auth.User, admin: bool = False) -> int:
+    """Apaga o comentário (quem escreveu, o dono do card ou o administrador). Devolve o card dele."""
+    row = con.execute("SELECT c.*, e.id AS ev FROM comments c JOIN events e ON e.id = c.event_id WHERE c.id = ?",
+                      (comment_id,)).fetchone()
+    if row is None:
+        raise LookupError("Esse comentário não existe mais.")
+    ev = con.execute("SELECT * FROM events WHERE id = ?", (row["ev"],)).fetchone()
+    if not (admin or row["user_id"] == user.id or user.id in owners(ev)):
+        raise PermissionError("Só quem escreveu e o dono do card apagam o comentário.")
+    with con:
+        con.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+    return ev["id"]
 
 
 def _event_json(settings, con: sqlite3.Connection, ev: sqlite3.Row, me: int, people: dict, memo: dict | None = None) -> dict | None:
@@ -310,8 +383,10 @@ def _event_json(settings, con: sqlite3.Connection, ev: sqlite3.Row, me: int, peo
         return None
     count = con.execute("SELECT COUNT(*) FROM reactions WHERE event_id = ?", (ev["id"],)).fetchone()[0]
     mine = con.execute("SELECT 1 FROM reactions WHERE event_id = ? AND user_id = ?", (ev["id"], me)).fetchone() is not None
+    said = con.execute("SELECT COUNT(*) FROM comments WHERE event_id = ?", (ev["id"],)).fetchone()[0]
     return {"id": ev["id"], "kind": ev["kind"], "game": ev["game"], "at": ev["created_at"],
-            "user": _person(con, ev["user_id"], people), "reactions": count, "reacted": mine, **payload}
+            "user": _person(con, ev["user_id"], people), "reactions": count, "reacted": mine,
+            "comments": said, "recent": recent_comments(con, ev["id"], people) if said else [], **payload}
 
 
 def feed(settings, con: sqlite3.Connection, user: auth.User, scope: str = "seguindo", offset: int = 0,
@@ -375,21 +450,23 @@ def owners(ev: sqlite3.Row) -> list[int]:
     return [ev["user_id"], *([json.loads(ev["data"])["other"]] if ev["kind"] == "trade" else [])]
 
 
-def _what(con: sqlite3.Connection, ev: sqlite3.Row, owner: int) -> str:
-    """O card nas palavras do aviso: "à sua abertura #33 de Lorcana"."""
+def _what(con: sqlite3.Connection, ev: sqlite3.Row, owner: int, into: bool = False) -> str:
+    """O card nas palavras do aviso: "à sua abertura #33 de Lorcana" (reação) ou, com `into`, "na sua abertura…"
+    (comentário)."""
     short = games.get(ev["game"]).short
+    fem, masc = ("na sua", "no seu") if into else ("à sua", "ao seu")
     if ev["kind"] == "trade":
         other = auth.get_user(con, next(u for u in owners(ev) if u != owner))
-        return f"à sua troca com @{other.handle if other else '?'}"
+        return f"{fem} troca com @{other.handle if other else '?'}"
     if ev["kind"] == "run":
         kind = con.execute("SELECT kind FROM runs WHERE id = ?", (ev["run_id"],)).fetchone()
-        name = {"abertura": "à sua abertura", "cadastro": "ao seu cadastro", "lacrados": "ao seu registro de selados"}.get(
-            kind["kind"] if kind else "", "à sua pipeline")
+        name = {"abertura": f"{fem} abertura", "cadastro": f"{masc} cadastro", "lacrados": f"{masc} registro de selados"}.get(
+            kind["kind"] if kind else "", f"{fem} pipeline")
         return f"{name} #{ev['run_id']} de {short}"
     if ev["kind"] == "list":
         lst = con.execute("SELECT name FROM lists WHERE id = ?", (ev["list_id"],)).fetchone()
-        return f"à sua lista “{lst['name'] if lst else '?'}”"
-    return f"ao marco da sua coleção de {short}"
+        return f"{fem} lista “{lst['name'] if lst else '?'}”"
+    return f"{masc} marco da coleção de {short}"
 
 
 def _link(con: sqlite3.Connection, ev: sqlite3.Row) -> str:

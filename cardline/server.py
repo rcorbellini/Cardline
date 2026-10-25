@@ -441,6 +441,10 @@ class ReactionBody(BaseModel):
     on: bool = True
 
 
+class CommentBody(BaseModel):
+    text: str
+
+
 class AccountDeleteBody(BaseModel):
     confirm: str  # o endereço do perfil, digitado para confirmar
 
@@ -1322,12 +1326,53 @@ def create_app(settings: Settings) -> FastAPI:
     def event_react(event_id: int, body: ReactionBody):
         """A reação de um toque (🔥). Só em card de quem você pode ver; a primeira avisa o dono no sino."""
         c, user = con(), viewer().user
-        ev = feed.event_owner(c, event_id)
-        if ev is None or not all(auth.can_view(c, user, uid) for uid in feed.owners(ev)):
-            raise HTTPException(404, "Esse card não existe mais.")
-        out = feed.react(c, ev, user, body.on)
+        out = feed.react(c, visible_event(c, event_id), user, body.on)
         push_job.wake()
         return out
+
+    def visible_event(c, event_id: int):
+        """O card, se quem usa pode ver as contas dele (na troca, as duas); senão 404."""
+        ev = feed.event_owner(c, event_id)
+        if ev is None or not all(auth.can_view(c, viewer().user, uid) for uid in feed.owners(ev)):
+            raise HTTPException(404, "Esse card não existe mais.")
+        return ev
+
+    @app.get("/api/events/{event_id}/comments")
+    def event_comments(event_id: int):
+        c = con()
+        return feed.comments(c, visible_event(c, event_id), viewer().user, auth.is_admin(c, settings, viewer().user))
+
+    @app.post("/api/events/{event_id}/comments", status_code=201)
+    def event_comment_add(event_id: int, body: CommentBody):
+        """Um comentário no card: aparece para quem vê o card e avisa o dono (na troca, as duas pessoas)."""
+        c = con()
+        ev = visible_event(c, event_id)
+        try:
+            feed.add_comment(c, ev, viewer().user, body.text)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        except PermissionError as e:
+            raise HTTPException(429, str(e)) from e
+        push_job.wake()
+        return feed.comments(c, ev, viewer().user, auth.is_admin(c, settings, viewer().user))
+
+    @app.delete("/api/comments/{comment_id}")
+    def comment_remove(comment_id: int):
+        """Apaga o comentário: quem escreveu, o dono do card ou o administrador."""
+        c, user = con(), viewer().user
+        admin = auth.is_admin(c, settings, user)
+        try:
+            event_id = feed.delete_comment(c, comment_id, user, admin)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        return feed.comments(c, feed.event_owner(c, event_id), user, admin)
+
+    @app.get("/api/people/recent")
+    def people_recent():
+        """Quem acessou nos últimos 30 dias (o "Encontrar pessoas"): só perfis que você pode ver, sem a hora do acesso."""
+        return follows.recent(con(), viewer().user)
 
     @app.get("/api/follows")
     def follows_list():

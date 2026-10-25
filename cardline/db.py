@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 44
+SCHEMA_VERSION = 45
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -410,6 +410,15 @@ CREATE TABLE IF NOT EXISTS events (  -- o que aparece no feed do Início: uma pi
 );
 CREATE INDEX IF NOT EXISTS events_time ON events(created_at);
 
+CREATE TABLE IF NOT EXISTS comments (  -- os comentários de um card do feed (os balões que passam por cima do story)
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    text       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_event ON comments(event_id);
+
 CREATE TABLE IF NOT EXISTS reactions (  -- a reação de um toque (🔥) num card do feed
     event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -542,6 +551,7 @@ MIGRATIONS = {
     28: lambda con: con.execute("UPDATE users SET public = 1"),  # o perfil passa a nascer público, e os de hoje também
     43: lambda con: _social(con),  # seguir, o feed e os rankings (as tabelas nascem pelo SCHEMA)
     44: lambda con: con.execute("UPDATE users SET ranked = 1"),  # aparecer nos rankings passa a vir ligado (pedido do dono)
+    45: lambda con: None,  # os comentários do feed (comments) nascem pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
 

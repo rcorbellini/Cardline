@@ -2011,7 +2011,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 }
 /* a carta em 2,5D, como as da capa do vídeo: espessura, o meio mais claro, relevo nas bordas, um balanço leve e um reflexo */
 .c3d {
-  position: relative; height: min(100%, 300px); aspect-ratio: 488 / 681; flex: 0 1 auto; min-height: 0; border-radius: 4.6% / 3.3%;
+  display: block; position: relative; height: min(100%, 300px); aspect-ratio: 488 / 681; flex: 0 1 auto; min-height: 0; border-radius: 4.6% / 3.3%;
   transform: perspective(900px) rotateY(-6deg) rotateX(3deg);
   box-shadow: 1px 1px 0 var(--card-edge), 2px 2px 0 color-mix(in srgb, var(--card-edge) 85%, #000), 3px 3px 0 color-mix(in srgb, var(--card-edge) 70%, #000),
     0 22px 36px -14px rgb(0 0 0 / .7);
@@ -2099,3 +2099,72 @@ p.center { text-align: center; margin: -32px 0 40px; }
 @media (max-width: 380px) { .story .slide { padding: 60px 56px 124px; } .story .ov.bot { padding-right: 64px; } }
 .fchead .react { flex: none; margin: -6px -8px -6px 0; }  /* nos cards sem mídia, o fogo fica no fim da linha de quem */
 .story .railbtn svg path[fill="none"] { fill: none; }
+
+a.c3d { color: inherit; -webkit-tap-highlight-color: transparent; }
+a.c3d:active { transform: perspective(900px) scale(.97); }
+/* o botão dos comentários: o balão no lugar do fogo, do mesmo tamanho */
+.react.talk .fire { filter: none; opacity: .9; display: grid; place-items: center; }
+.react.talk .fire svg { width: 24px; height: 24px; }
+.fchead .react.talk { margin-right: -4px; }
+/* acender o fogo: cresce, brilha e assenta; um anel de calor se abre atrás (uma vez, no toque) */
+.react.ignite .fire { animation: ignite .7s cubic-bezier(.34, 1.56, .64, 1); }
+.react.ignite { position: relative; }
+.react.ignite::after {
+  content: ''; position: absolute; left: 50%; top: 18px; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  pointer-events: none; background: radial-gradient(circle, rgb(255 170 60 / .55), rgb(255 90 20 / .25) 45%, transparent 70%);
+  animation: ignitering .7s ease-out forwards;
+}
+@keyframes ignite {
+  0% { transform: scale(.5); filter: grayscale(1) brightness(.8); }
+  35% { transform: scale(1.5) rotate(-8deg); filter: drop-shadow(0 0 8px rgb(255 140 30 / .9)) brightness(1.35); }
+  60% { transform: scale(.95) rotate(5deg); }
+  80% { transform: scale(1.18) rotate(-2deg); filter: drop-shadow(0 0 4px rgb(255 140 30 / .6)); }
+  100% { transform: scale(1.12); filter: none; }
+}
+@keyframes ignitering { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .react.ignite .fire, .react.ignite::after { animation: none; } }
+/* os comentários sobem por cima do story, como numa live: três balões, um de cada vez, e somem no alto */
+.story .bubbles { position: absolute; left: 12px; right: 72px; bottom: 228px; height: 130px; z-index: 2; pointer-events: none; overflow: hidden; }
+.story .bubble {
+  position: absolute; left: 0; bottom: 0; max-width: 100%; display: flex; align-items: flex-start; gap: 6px; padding: 6px 10px 6px 6px;
+  border-radius: 16px; background: rgb(0 0 0 / .45); font-size: 13px; line-height: 1.3; opacity: 0;
+  animation: bubbleup calc(var(--n) * 3.2s) linear infinite; animation-delay: calc(var(--i) * 3.2s);
+}
+.story .bubble > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.story .bubble .avatar.small { width: 22px; height: 22px; font-size: 11px; }
+@keyframes bubbleup {
+  0% { transform: translateY(0); opacity: 0; }
+  6% { opacity: 1; }
+  28% { opacity: 1; }
+  36% { transform: translateY(-110px); opacity: 0; }
+  100% { transform: translateY(-110px); opacity: 0; }
+}
+.story.playing .bubbles { display: none; }
+@media (prefers-reduced-motion: reduce) {  /* parados: os dois últimos, um em cima do outro */
+  .story .bubble { animation: none; opacity: 1; position: static; margin-top: 6px; }
+  .story .bubbles { display: flex; flex-direction: column; justify-content: flex-end; }
+  .story .bubble:not(:nth-last-child(-n + 2)) { display: none; }
+}
+/* o diálogo dos comentários */
+.commentlist { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 14px; max-height: 50dvh; overflow-y: auto; }
+.commentlist li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.commentlist b { font-size: 14px; margin-right: 6px; }
+.commentlist small { font-size: 12px; }
+.commentlist p { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.commentrow { margin-top: 8px; }
+.commentrow input { flex: 1; width: 0; min-width: 0; }
+/* o marco: um monte das cartas da pessoa ao fundo (paradas), escurecido, e na frente o número e a linha */
+.slide.milestone { position: relative; padding: 64px 20px 118px; justify-content: center; }
+.slide.milestone .pile {
+  position: absolute; inset: -6% -10%; display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; gap: 4%;
+  transform: rotate(-8deg); opacity: .55;
+}
+.slide.milestone .pile .c3d.still { height: auto; width: 82%; transform: perspective(900px) rotateY(calc((var(--k) - 4) * 3deg)) rotateX(6deg); }
+.slide.milestone .pile .c3d.still:nth-child(even) { margin-top: 18%; }
+.slide.milestone::after { content: ''; position: absolute; inset: 0; background: radial-gradient(85% 60% at 50% 50%, rgb(10 8 18 / .55), rgb(10 8 18 / .88)); }
+.msfront { position: relative; z-index: 1; width: 100%; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.msfront small { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--story-dim); }
+.msfront b { font-size: 38px; letter-spacing: -.01em; }
+.mschart { width: 100%; height: 120px; overflow: visible; }
+.mschart .msgoal { stroke: var(--story-dim); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.msnow { font-size: 13px; color: var(--story-dim); }
