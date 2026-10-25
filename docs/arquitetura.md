@@ -106,7 +106,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 38)
+## O banco (SQLite, `data/cardline.db`, esquema 43)
 
 | Tabela | Guarda |
 |---|---|
@@ -128,6 +128,9 @@ vídeo pronto, e onde cada coisa mora.
 | `users`, `sessions`, `shares` | contas (plano, `@nome`, público/privado, `prefs`), sessões (só o hash do cookie) e compartilhamentos por e-mail (ou pela conta, quando vêm de uma negociação: `user_id`) |
 | `jobs` | atualizações disparadas na página (preços, números das redes, sincronização de sets, com fila) |
 | `partner_runs` | pipelines criadas no Admin com um vídeo liberado para os parceiros |
+| `follows` | quem segue quem (`status`: `ok`, ou `pending`, o pedido para seguir um perfil privado); o seguidor aceito vê o perfil (`auth.can_view`) |
+| `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
+| `reactions` | a reação 🔥 de cada conta num card |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
 `data/cardline-antes-v<N>.db`.
@@ -218,6 +221,10 @@ Veja `cardline/web/CLAUDE.md`.
   `trades.add_item`, e `offers()` acha as cópias livres de quem a pessoa vê para o que falta.
 - **Liberação para os parceiros:** a chave da abertura, com o termo versionado em `options.partners_terms`. O
   Admin baixa o original e roda "Nova pipeline" numa conta escolhida (`partner_runs`, `options.partner_video`).
+- **Seguir, feed e rankings** (`follows.py`, `feed.py`, `rankings.py`): seguir é de mão única; no perfil privado vira
+  pedido. O feed junta os cards (`events`) das contas que quem vê pode ver (`feed.visible`, sem o acesso do
+  administrador). `db.record_value` confere os marcos da coleção e o avanço das listas a cada mudança. Os rankings são
+  calculados na hora, por jogo, só com quem ligou `users.ranked` (mais quem vê, marcado como só dele).
 - **Excluir a conta** (`accounts.py`): apaga tudo o que é dela. A conta do administrador não sai por ali.
 - **`users.prefs`:** as opções da última pipeline criada, menos a liberação para os parceiros.
 

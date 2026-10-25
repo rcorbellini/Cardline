@@ -48,7 +48,8 @@ def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(setti
         view = {"X-Cardline-Owner": str(owner.id)}
         assert client.get("/@dono").text.startswith("<!doctype html>")
         private = client.get("/api/profiles/dono").json()
-        assert private == {"handle": "dono", "public": False, "can_view": False, "own": False, "logged_in": False}
+        assert private == {"handle": "dono", "public": False, "can_view": False, "own": False, "logged_in": False,
+                           "follow": None, "follows_me": False}
         assert client.get("/api/runs", headers=view).status_code == 401
         assert client.get(f"/runs/{run_id}/overlay.mp4").status_code == 404
         auth.set_profile(con, owner.id, public=True)
@@ -71,7 +72,8 @@ def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(setti
         assert client.get("/api/profiles/dono").json()["own"] is True
         assert "log" in client.get(f"/api/runs/{run_id}").json()
         assert client.get(f"/runs/{run_id}/pipeline.log").status_code == 200
-        assert client.patch("/api/profile", json={"public": False}).json() == {"handle": "dono", "public": False, "name": "Dono Silva"}
+        assert client.patch("/api/profile", json={"public": False}).json() == {"handle": "dono", "public": False, "name": "Dono Silva",
+                                                                               "ranked": False}
         assert client.patch("/api/profile", json={"handle": "a b"}).status_code == 400
 
 

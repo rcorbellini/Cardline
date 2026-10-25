@@ -38,7 +38,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
-from . import accounts, auth, db, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rarity, sealed, social, tcgdex, youtube
+from . import accounts, auth, db, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -434,6 +434,11 @@ class ProfileBody(BaseModel):
     handle: str | None = None  # o endereço: cardline.com.br/@handle
     name: str | None = None  # o nome que aparece no perfil
     public: bool | None = None
+    ranked: bool | None = None  # aparecer nos rankings do Início
+
+
+class ReactionBody(BaseModel):
+    on: bool = True
 
 
 class AccountDeleteBody(BaseModel):
@@ -619,7 +624,7 @@ def session_cookie(header: str | None) -> str | None:
 
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
-PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
 
@@ -1294,6 +1299,81 @@ def create_app(settings: Settings) -> FastAPI:
     def people(q: str = ""):
         """A busca de @ da nova negociação (só perfis abertos ou compartilhados com você)."""
         return auth.search_people(con(), viewer().user, q)
+
+    # --- o Início: seguir, o feed e os rankings ---
+
+    def handle_user(handle: str) -> auth.User:
+        target = auth.by_handle(con(), handle)
+        if target is None:
+            raise HTTPException(404, "Esse perfil não existe.")
+        return target
+
+    @app.get("/api/feed")
+    def feed_list(scope: str = "seguindo", offset: int = 0):
+        """O feed de quem entrou: você e quem você segue (`seguindo`) ou todas as contas que você pode ver (`todos`)."""
+        return feed.feed(settings, con(), viewer().user, scope, max(0, offset))
+
+    @app.get("/api/activity")
+    def activity(offset: int = 0):
+        """Os cards de uma conta só (o perfil dela, no Início de quem visita): o porteiro já conferiu que dá para ver."""
+        return feed.feed(settings, con(), viewer().user, offset=max(0, offset), author=owner())
+
+    @app.post("/api/events/{event_id}/reaction")
+    def event_react(event_id: int, body: ReactionBody):
+        """A reação de um toque (🔥). Só em card de quem você pode ver; a primeira avisa o dono no sino."""
+        c, user = con(), viewer().user
+        ev = feed.event_owner(c, event_id)
+        if ev is None or not auth.can_view(c, user, ev["user_id"]):
+            raise HTTPException(404, "Esse card não existe mais.")
+        out = feed.react(c, ev, user, body.on)
+        push_job.wake()
+        return out
+
+    @app.get("/api/follows")
+    def follows_list():
+        """Quem segue você, quem você segue, os pedidos esperando o seu aceite e os seus pedidos."""
+        return follows.of(con(), me())
+
+    @app.post("/api/follow/{handle}")
+    def follow_add(handle: str):
+        """Segue (perfil público) ou pede para seguir (privado): a pessoa recebe um aviso."""
+        try:
+            state = follows.follow(con(), viewer().user, handle_user(handle))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        push_job.wake()
+        return {"follow": state}
+
+    @app.delete("/api/follow/{handle}")
+    def follow_remove(handle: str):
+        follows.unfollow(con(), me(), handle_user(handle).id)
+        return {"follow": None}
+
+    @app.post("/api/followers/{user_id}/accept")
+    def follower_accept(user_id: int):
+        try:
+            follows.accept(con(), viewer().user, user_id)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        push_job.wake()
+        return follows.of(con(), me())
+
+    @app.delete("/api/followers/{user_id}")
+    def follower_remove(user_id: int):
+        """Recusa o pedido ou tira o seguidor (num perfil privado, ele deixa de ver)."""
+        follows.remove(con(), me(), user_id)
+        return follows.of(con(), me())
+
+    @app.get("/api/people/suggested")
+    def people_suggested():
+        """Quem seguir: perfis públicos que você ainda não segue."""
+        return follows.suggestions(con(), viewer().user)
+
+    @app.get("/api/rankings")
+    def rankings_list(game: str = "lorcana", scope: str = "seguindo", board: str | None = None):
+        if game not in games.GAMES:
+            raise HTTPException(400, "Jogo desconhecido.")
+        return rankings.boards(settings, con(), viewer().user, game, scope, board)
 
     @app.post("/api/trades", status_code=201)
     def trade_open(body: TradeOpenBody):
@@ -3136,7 +3216,8 @@ def create_app(settings: Settings) -> FastAPI:
             public = settings.public_url if settings.public_url and auth.web_client(settings) else None
             return {"user": None, "google": youtube.client(settings) is not None, "web": web_ready(request),
                     **({"public": public} if public and not web_ready(request) else {})}
-        return {"user": {**user_json(user), "public": user.public}, "admin": auth.is_admin(c, settings, user),
+        return {"user": {**user_json(user), "public": user.public, "ranked": rankings.opt(c, user.id), **follows.counts(c, user.id)},
+                "admin": auth.is_admin(c, settings, user),
                 "plan": plans.plan(c, settings, user), "prefs": auth.prefs(c, user.id),
                 "my_shares": share_list(c, user.id),
                 "shared_with_me": [person(c, u.id) for u in auth.shared_with(c, user)]}
@@ -3255,20 +3336,24 @@ def create_app(settings: Settings) -> FastAPI:
         user = auth.request_user(c, settings, session_cookie(request.headers.get("cookie")))
         can = auth.can_see(c, settings, user or auth.ANONYMOUS, owner.id)
         out = {"handle": owner.handle, "public": owner.public, "can_view": can, "own": bool(user and user.id == owner.id),
-               "logged_in": user is not None}
+               "logged_in": user is not None,
+               # seguir: o seu pedido (ok, pending ou nada) e se a pessoa segue você; os números só de quem você vê
+               "follow": follows.status(c, user.id, owner.id) if user else None,
+               "follows_me": bool(user and follows.status(c, owner.id, user.id) == "ok")}
         if can:
-            out.update(id=owner.id, name=owner.name, picture=owner.picture)
+            out.update(id=owner.id, name=owner.name, picture=owner.picture, **follows.counts(c, owner.id),
+                       champions=rankings.champions(settings, c, owner.id))
         return out
 
     @app.patch("/api/profile")
     def profile_edit(body: ProfileBody):
         """O endereço do perfil e se ele é público (qualquer um com o link vê a coleção e as pipelines, sem ações)."""
         try:
-            auth.set_profile(con(), me(), body.handle, body.public, body.name)
+            auth.set_profile(con(), me(), body.handle, body.public, body.name, body.ranked)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         u = auth.get_user(con(), me())
-        return {"handle": u.handle, "public": u.public, "name": u.name}
+        return {"handle": u.handle, "public": u.public, "name": u.name, "ranked": rankings.opt(con(), me())}
 
     @app.delete("/api/account")
     def account_delete(body: AccountDeleteBody):

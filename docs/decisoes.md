@@ -168,9 +168,10 @@ problema jurídico.
 
 ## Abas da página
 
-- **Ordem** (pedido do dono, 12/10/2026): Coleção, Negociações, Estatísticas, Pipelines e Admin. A página abre na
-  Coleção. O Resumo virou **Estatísticas** (`#/estatisticas`; o `#/resumo` antigo continua abrindo). Pipelines não
-  estava no pedido e ficou depois de Estatísticas.
+- **Ordem** (pedido do dono, 24/10/2026): Início, Coleção, Negociações, Pipelines e Admin. A página abre no **Início**
+  (`#/inicio`), que juntou o feed, os rankings e as Estatísticas de antes ("Seus números", `#/inicio/numeros`; o
+  `#/estatisticas` e o `#/resumo` antigos abrem nele). Antes (12/10/2026) eram Coleção, Negociações, Estatísticas,
+  Pipelines e Admin, com a página abrindo na Coleção.
 - **Sets só para o administrador**, como sub-aba do Admin (`#/admin/sets`): só ele sincroniza e baixa, e a base é
   uma só para todas as contas.
 
@@ -1255,7 +1256,7 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   legalidade, a identidade de cor e as palavras-chave no catálogo, depois os formatos; (3) o comandante: o papel, o leque e o
   "conta uma vez" no cadastro; (4) a sugestão do comandante pelo vídeo.
 
-## Início, seguir e rankings (proposta de 24/10/2026, aprovada, ainda não feita)
+## Início, seguir e rankings (proposta de 24/10/2026, aprovada e feita no mesmo dia)
 
 **O pedido do dono:** a aba Estatísticas vira a home, com cara de rede social: seguir outras pessoas, acompanhar as
 pipelines, as cartas e a evolução das coleções e listas delas, com o valor, e ter rankings.
@@ -1305,10 +1306,33 @@ o progresso das listas e as atividades recentes.
 sem repetir por `ref`, `reactions(event_id, user_id)` e a chave dos rankings na conta. Com poucas contas, o feed se monta
 na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidores, feed, rankings).
 
-**Fases** (cada uma publicada):
-1. Seguir (com o pedido no perfil privado), o perfil com a evolução, o Início com o feed das pipelines e Seus números.
-2. Rankings, a chave para aparecer, as reações e os avisos (seguiu você, pedido, reação).
-3. Marcos de listas e da coleção, campeão do mês (um selo no perfil) e, talvez, comentários.
+**Fases:** o dono pediu tudo de uma vez ("Pode fazer tudo"). Ficaram de fora só os comentários (trazem moderação).
+
+**Como ficou (24/10/2026), com o que mudou da proposta** (código em `follows.py`, `feed.py` e `rankings.py`):
+- **O seguidor aceito vê pela regra de quem segue, não por um compartilhamento** (`auth.can_view` olha `follows`). A
+  proposta dizia "aprovar cria o compartilhamento"; para quem usa é igual (o perfil abre), mas tirar o seguidor tira o
+  acesso sem mexer num compartilhamento que veio de uma negociação. O perfil privado que fica público aceita os pedidos
+  que esperavam. O pedido sai do link do perfil privado ("Pedir para seguir"): a busca pelo @ continua estreita (veja
+  "Nova negociação pelo @").
+- **Os cards das pipelines nascem da tabela `runs`** (`feed.sync_runs`, a cada leitura do feed), na primeira vez que a
+  pipeline fica pronta: reprocessar não cria outro card nem muda a hora. Cópia para os parceiros e cadastro fora da
+  coleção ficam de fora. Na estreia, a migração 43 criou os cards das pipelines de antes e os marcos pelo histórico de
+  valor.
+- **Os marcos** são de cartas (100, 250, 500, 1.000…) e de valor em dólar (US$ 100, 250, 500, 1.000…), como os preços.
+  O primeiro dia da pessoa num jogo só marca (o card da pipeline já conta o cadastro), e só o maior número que passou
+  vira card. **A lista** vira card em 25, 50, 75 e 100%, a partir de 10 cartas; na primeira vez que o cardline vê a lista,
+  o que ela já tinha só fica marcado.
+- **"Sorte nas aberturas" usa o valor pago** (o valor das cartas na abertura ÷ o pago), não o preço de mercado do booster
+  da época: o cardline não guarda o preço de mercado de antes, e buscar agora seria a rede no meio do ranking. Como o
+  valor pago em branco já é o preço de mercado do booster, para a maioria é a sorte de verdade; quem informa um valor
+  baixo sobe, e isso é palavra de cada um, como o valor da coleção.
+- **O selo de campeão** sai de quem ficou em primeiro na Sorte ou na Maior puxada do mês passado, entre todos os que
+  aparecem nos rankings, e aparece no perfil.
+- **A reação** avisa o dono do card só na primeira vez de cada pessoa (tirar e pôr de novo não avisa outra vez).
+- **No perfil de outra pessoa** o Início vira "Perfil": a foto, quem segue, os selos, o Seguir, o valor com a linha dos
+  últimos dias e os cards dela ("Atividade"), e os "Números" dela (as Estatísticas). Os rankings ficam só no seu Início.
+- **Em aberto:** comentários nos cards; o feed "Todos" e as sugestões mostram os perfis públicos a quem está com a
+  conta aberta (como a busca pelo @, mas sem digitar), o que a política de privacidade diz.
 
 ## Em aberto (do dono)
 

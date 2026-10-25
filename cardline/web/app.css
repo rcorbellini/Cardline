@@ -1880,3 +1880,82 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .runrow.queuerow { grid-template-columns: 44px minmax(0, 1fr); }
 .listrows > li > .qact { flex: none; margin: 0 12px 0 4px; }
 @media (max-width: 380px) { .runrow.queuerow { grid-template-columns: 40px minmax(0, 1fr); } .listrows > li > .qact { margin-right: 8px; } }
+
+/* ---- o Início: o feed, o cartão "Você", o perfil de outra pessoa e os rankings (docs/design.md, "O Início") ---- */
+.stattabs { margin-top: 4px; }  /* o seletor de Seus números, embaixo do Feed | Rankings | Seus números */
+.youcard, .profilecard { padding: 16px; margin: 0 0 14px; display: grid; gap: 12px; }
+.youtop { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.youvalue { display: grid; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
+.youvalue small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.youvalue b { font-size: 28px; letter-spacing: -.01em; }
+.spark { flex: none; overflow: visible; }
+.youfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.youfoot > .linkbtn:last-child { margin-left: auto; }
+.followcounts { font-size: 13px; color: var(--muted); }
+.followcounts b { color: var(--text); }
+.yourank { white-space: nowrap; }
+.champs { display: flex; flex-wrap: wrap; gap: 6px; }
+.proftop { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.proftop .avatar.big { width: 64px; height: 64px; font-size: 26px; }
+.profwho { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.profwho b { font-size: 18px; overflow-wrap: anywhere; }
+.profwho > .muted { font-size: 13px; overflow-wrap: anywhere; }
+.profact { flex: none; }
+@media (max-width: 420px) {
+  .proftop { flex-wrap: wrap; }
+  .profact { width: 100%; }
+  .profact .btn { width: 100%; }
+  .youvalue b { font-size: 24px; }
+}
+.feedbar { padding: 4px 0 10px; }
+.feed { display: grid; gap: 12px; padding-bottom: 12px; }
+.feedcard { padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.fchead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fcwho { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; color: inherit; text-decoration: none; }
+.fcwho > span { display: grid; min-width: 0; }
+.fcwho b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fcwho small { font-size: 13px; }
+.gameicon { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.fctitle { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.fcbody { display: block; color: inherit; text-decoration: none; }
+.fcmedia { display: grid; place-items: center; padding: 6px 0 0; }
+.fcmedia .runfan { transform: scale(1.5); transform-origin: center top; height: 108px; }
+.fcmedia.poster { padding: 0; }
+.fcposter { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; background: var(--panel-2); }
+.fclist .bar { margin: 2px 0 6px; }
+/* os números do card em colunas, como a atividade do Strava: o rótulo pequeno em cima, o número embaixo (sem vidro) */
+.fcstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px 14px; }
+.fcstats > div { display: grid; gap: 1px; align-content: start; min-width: 0; font-size: 13px; }
+.fcstats small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.fcstats b { font-size: 17px; }
+.fcstats span { color: var(--muted); overflow-wrap: anywhere; }
+.fcstats .up { color: var(--up); } .fcstats .down { color: var(--down); }
+.fcfoot { display: flex; align-items: center; gap: 12px; }
+.fcfoot .linkbtn { margin-left: auto; }
+.btn.react { min-width: 52px; gap: 4px; font-variant-numeric: tabular-nums; }
+.fcmore { margin: 4px 0 24px; }
+.rowacts { flex: none; display: flex; align-items: center; gap: 10px; margin: 0 14px 0 4px; }
+.runrow.personrow { grid-template-columns: 44px minmax(0, 1fr); cursor: pointer; }
+.runrow.personrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rankopt { margin: 0; }
+.rankboard { margin: 0 0 14px; }
+.runrow.rankrow { grid-template-columns: 34px 44px minmax(0, 1fr) auto; gap: 10px; }
+.rankrow .rank { font-size: 15px; text-align: center; color: var(--muted); }
+.rankboard li.me .rank, .rankboard li.me .rtitle b { color: var(--text); }
+.rankboard li.me { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.rankboard .rankgap { text-align: center; color: var(--muted); padding: 2px 0; }
+.rankrow .sval b { font-size: 15px; white-space: nowrap; }
+.followlist { margin: 14px 0; padding: 0; list-style: none; }
+.follows .seg { margin: 4px 0 0; }
+@media (max-width: 380px) {
+  .runrow.rankrow { grid-template-columns: 26px 40px minmax(0, 1fr) auto; gap: 8px; }
+  .rowacts { margin-right: 8px; gap: 8px; }
+}
+/* no computador o feed é uma coluna só, como nas redes (uma imagem de 1200 px de largura ocupava a tela inteira) */
+#home-feed { max-width: 680px; margin: 0 auto; }
+#home-feed > .panel, #home-feed > .tipgroup { margin: 0 0 12px; }
+@media (min-width: 900px) {  /* os rankings lado a lado, dois por linha */
+  #home-rankings .rankboards { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
+}
+/* o nome da carta da maior puxada pode ser longo: o pedaço quebra (e não passa por cima do número) */
+.rankrow .rinfo > small > span { white-space: normal; overflow-wrap: anywhere; }

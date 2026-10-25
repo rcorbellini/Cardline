@@ -948,8 +948,10 @@ def apply_run(con: sqlite3.Connection, run_id: int, cards: list[dict]) -> dict[i
 
 
 def visible_people(con: sqlite3.Connection, user: auth.User) -> list[int]:
-    """As contas cuja coleção a pessoa vê: os perfis públicos e quem compartilhou com ela."""
+    """As contas cuja coleção a pessoa vê: os perfis públicos, quem compartilhou com ela e quem aceitou o pedido dela
+    para seguir."""
     ids = {r[0] for r in con.execute("SELECT id FROM users WHERE public = 1")}
     ids |= {u.id for u in auth.shared_with(con, user)}
+    ids |= {r[0] for r in con.execute("SELECT followee_id FROM follows WHERE follower_id = ? AND status = 'ok'", (user.id,))}
     ids.discard(user.id)
     return sorted(ids)

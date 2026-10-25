@@ -19,7 +19,10 @@ Os testes não rodam o JavaScript da página.
 - **A marca do topo** troca com o jogo e o tema (`renderBrand()`): `brand/<jogo>-<tema>-icon.png` e `-word.png`,
   gerados por `scripts/make_brand.py` a partir de `docs/marca/`.
 - **As rotas ficam no hash**, e `currentView()` decide a tela:
-  - `#/colecao` (onde a página abre), `#/estatisticas` (a view `resumo`; `#/resumo` ainda funciona), `#/pipelines`,
+  - `#/inicio` (onde a página abre: a view `resumo`, com `homeTab` = Feed, `#/inicio/rankings` e `#/inicio/numeros`, as
+    Estatísticas de antes; `#/estatisticas` e `#/resumo` abrem os números). No perfil de outra pessoa, o Início é o perfil
+    dela (Atividade e Números). O feed, os rankings e seguir são sempre de quem entrou (`OWN`); a atividade de outra
+    pessoa vem de `/api/activity`, com o `X-Cardline-Owner`. `#/colecao`, `#/pipelines`,
     `#/pipelines/ID`, `#/nova`, `#/admin`, `#/admin/fila` (a view `fila`: a fila do servidor) e `#/admin/sets` (a view `sets`;
     as duas só para o administrador; `#/sets` leva para lá);
   - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 42
+SCHEMA_VERSION = 43
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -298,7 +298,8 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     last_login TEXT,
     last_seen  TEXT,                          -- o último acesso ao site (a sessão renova, então não é só o login)
     name_edited INTEGER NOT NULL DEFAULT 0,   -- o nome foi escolhido no cardline: o do Google não o troca mais
-    prefs      TEXT                           -- JSON: as opções da última pipeline criada (moeda, chaves, cores)
+    prefs      TEXT,                          -- JSON: as opções da última pipeline criada (moeda, chaves, cores)
+    ranked     INTEGER NOT NULL DEFAULT 0     -- aparece nos rankings (a pessoa liga; nunca vem ligado)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -384,6 +385,36 @@ CREATE TABLE IF NOT EXISTS post_stats (  -- uma linha por leitura: dá para ver 
     manual     INTEGER NOT NULL DEFAULT 0,  -- números informados à mão (rede sem API, como o TikTok)
     PRIMARY KEY (run_id, network, fetched_at),
     FOREIGN KEY (run_id, network) REFERENCES posts(run_id, network) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS follows (  -- quem segue quem (de mão única). Perfil privado: o pedido espera o aceite
+    follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status      TEXT NOT NULL DEFAULT 'ok',  -- ok | pending (o pedido para seguir um perfil privado)
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (follower_id, followee_id)
+);
+
+CREATE TABLE IF NOT EXISTS events (  -- o que aparece no feed do Início: uma pipeline concluída, uma lista que avançou, um marco
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    game       TEXT NOT NULL,
+    kind       TEXT NOT NULL,     -- run | list | cards | value
+    ref        TEXT NOT NULL,     -- o que não se repete: a pipeline, "lista:25", o marco
+    run_id     INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+    list_id    INTEGER REFERENCES lists(id) ON DELETE CASCADE,
+    data       TEXT,              -- JSON: o marco, a porcentagem da lista
+    silent     INTEGER NOT NULL DEFAULT 0,  -- só marca o que já tinha acontecido (não aparece no feed)
+    created_at TEXT NOT NULL,
+    UNIQUE (user_id, kind, ref)
+);
+CREATE INDEX IF NOT EXISTS events_time ON events(created_at);
+
+CREATE TABLE IF NOT EXISTS reactions (  -- a reação de um toque (🔥) num card do feed
+    event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, user_id)
 );
 """
 
@@ -509,8 +540,17 @@ MIGRATIONS = {
     29: lambda con: (_add_column(con, "users", "last_seen", "TEXT"), _add_column(con, "users", "name_edited", "INTEGER NOT NULL DEFAULT 0"),
                      con.execute("UPDATE users SET last_seen = last_login WHERE last_seen IS NULL")),
     28: lambda con: con.execute("UPDATE users SET public = 1"),  # o perfil passa a nascer público, e os de hoje também
+    43: lambda con: _social(con),  # seguir, o feed e os rankings (as tabelas nascem pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
+
+
+def _social(con: sqlite3.Connection) -> None:
+    """Seguir, o feed e os rankings: a chave de aparecer nos rankings (desligada) e os cards do que já aconteceu."""
+    from . import feed
+
+    _add_column(con, "users", "ranked", "INTEGER NOT NULL DEFAULT 0")
+    feed.backfill(con)
 
 
 def _list_modes(con: sqlite3.Connection) -> None:
@@ -719,6 +759,7 @@ def record_value(con: sqlite3.Connection, user_id: int | None = None) -> None:
     Chamado quando os preços mudam (atualizar preços, sincronizar: aí sem `user_id`, para todos) e quando a coleção
     de alguém muda (pipeline registrada ou excluída, carta avulsa, selado), para o último ponto do gráfico ser o
     valor que as Estatísticas mostram. Um jogo que a pessoa nunca usou não ganha pontos zerados."""
+    from . import feed
     from .games import GAMES
 
     users = [user_id] if user_id is not None else [r[0] for r in con.execute("SELECT id FROM users")]
@@ -733,6 +774,9 @@ def record_value(con: sqlite3.Connection, user_id: int | None = None) -> None:
                             " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, game, day) DO UPDATE SET"
                             " cards_usd = excluded.cards_usd, sealed_usd = excluded.sealed_usd, cards = excluded.cards,"
                             " recorded_at = excluded.recorded_at", (uid, game, now()[:10], cards_usd, sealed, n, now()))
+            feed.value_milestones(con, uid, game)  # passou de um número redondo: um card no feed
+    if user_id is not None:  # a coleção mudou (não só os preços): as listas podem ter avançado
+        feed.check_lists(con, user_id)
 
 
 def _sealed_origin(con: sqlite3.Connection) -> None:

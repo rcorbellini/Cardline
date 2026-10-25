@@ -73,7 +73,7 @@ A página fica em `cardline/web/` (HTML, CSS e JavaScript puros, sem build) e é
 `cardline/server.py` (FastAPI). O mesmo servidor expõe a API, recebe os uploads e roda as pipelines em fila,
 uma por vez, cada uma num processo próprio.
 
-A página tem as abas **Coleção** (onde ela abre), **Negociações**, **Estatísticas**, **Pipelines** e, para o administrador,
+A página tem as abas **Início** (onde ela abre), **Coleção**, **Negociações**, **Pipelines** e, para o administrador,
 **Admin** (com os **Sets** dentro). No topo ficam a marca, com o jogo numa pílula embaixo dela (toque
 para trocar entre Lorcana, Magic e Pokémon), o botão **+ Nova pipeline**, o sino dos avisos e a sua foto. A moeda (US$ ou R$, pela cotação do dia) e o tema (automático, claro ou escuro) ficam no menu
 da foto, em **Preferências**, e valem neste aparelho. Quem visita um perfil sem entrar tem os dois no topo (veja
@@ -217,13 +217,35 @@ Os **selados** também entram: na aba Selados da coleção de outra pessoa, cada
 de quem entrega e vira um selado de quem recebe, pelo preço de mercado do dia (sem valor pago). Se o dono abrir o
 booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
-### Estatísticas
+### Início: feed, rankings e seus números
+
+O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings** e **Seus números** (`#/inicio`,
+`#/inicio/rankings`, `#/inicio/numeros`).
+
+- **Feed:** um card por acontecimento de quem você segue, de todos os jogos: a abertura (a capa do vídeo, o pago, o que
+  saiu e a melhor carta), o cadastro, o registro de selados, a lista que chegou a 25, 50, 75 ou 100% e os marcos da
+  coleção (100, 500, 1.000 cartas; US$ 100, 500, 1.000). Toque em 🔥 para reagir: a pessoa recebe um aviso. "Todos" mostra
+  os perfis que você pode ver, mesmo sem seguir. No topo ficam os pedidos para seguir o seu perfil (se ele é privado), o
+  cartão **Você** (o valor da coleção do jogo, a mudança em 7 dias, a linha dos últimos dias e a sua posição entre quem
+  você segue) e, enquanto você segue pouca gente, sugestões de quem seguir. "N seguidores · N seguindo" abre a lista,
+  com a busca pelo @.
+- **Seguir:** num perfil público, segue na hora. Num perfil privado, o link dele oferece **Pedir para seguir**: aceito o
+  pedido, você vê o perfil. Quem aceita tira o seguidor quando quiser, e ele deixa de ver.
+- **Rankings** do jogo, entre quem você segue ou todos: valor da coleção, sorte nas aberturas do mês (o valor das cartas
+  na abertura ÷ o pago, a partir de 3 boosters), maior puxada do mês, valorização da semana (só o preço, nas cartas que
+  você já tinha) e set mais completo. Só aparece quem liga **Aparecer nos rankings** (ali ou no menu da foto); desligada,
+  só você vê onde ficaria. Quem fica em primeiro num ranking do mês ganha um selo no perfil.
+- **Seus números:** as estatísticas de antes (abaixo).
+- **No perfil de outra pessoa**, o Início é o perfil dela: a foto, quem segue, os selos, o botão **Seguir**, o valor da
+  coleção com a linha dos últimos dias e os cards dela (**Atividade**), e os **Números** dela.
+
+### Seus números (as Estatísticas)
 
 ![Aba Estatísticas: valor da coleção, cartas, únicas, foils, investido em boosters e resultado, com o gráfico de gasto vs valor das cartas](docs/pagina-resumo.jpg)
 
 A aba tem quatro tipos, num seletor ao lado do título: **Coleção**, **Selados**, **Aberturas** e **Redes**, cada
 um com um card que explica o que ele mostra e a mesma barra de atualizar (**↻ Atualizar preços** nos três primeiros,
-**↻ Atualizar números** em Redes). O tipo escolhido fica lembrado e vai no endereço (`#/estatisticas?tipo=redes`).
+**↻ Atualizar números** em Redes). O tipo escolhido fica lembrado e vai no endereço (`#/inicio/numeros?tipo=redes`; o `#/estatisticas` de antes abre aqui).
 
 Na Coleção, o valor (somando tudo, com o detalhe de quanto vem de aberturas, de cadastros e de cartas avulsas);
 nas Aberturas,
@@ -780,7 +802,16 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}`, `/api/shares/user/{id}` | com quem você compartilha (`{"email": "…"}` adiciona; o que veio de uma negociação vem como `{"user": {…}}`, sem o e-mail, e sai por `user/{id}`) e quem compartilha com você |
 | GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
-| PATCH | `/api/profile` | `{"handle": "rafael", "name": "Rafael", "public": true}`: o endereço, o nome que aparece e se o perfil é público |
+| PATCH | `/api/profile` | `{"handle": "rafael", "name": "Rafael", "public": true, "ranked": true}`: o endereço, o nome que aparece, se o perfil é público e se aparece nos rankings |
+| GET | `/api/feed?scope=seguindo&offset=0` | o feed do Início: os cards de você e de quem você segue (`todos`: das contas que você pode ver), 20 por vez, com `next` para continuar |
+| GET | `/api/activity` | os cards de uma conta só (com o `X-Cardline-Owner`: o perfil de outra pessoa) |
+| POST | `/api/events/{id}/reaction` | `{"on": true}`: a reação 🔥 num card de quem você pode ver (a primeira avisa o dono) |
+| GET | `/api/follows` | quem segue você, quem você segue, os pedidos esperando o seu aceite e os seus pedidos (nunca o e-mail) |
+| POST / DELETE | `/api/follow/{handle}` | seguir (perfil público: `ok`; privado: `pending`, o pedido) e deixar de seguir ou cancelar o pedido |
+| POST | `/api/followers/{id}/accept` | aceita o pedido para seguir |
+| DELETE | `/api/followers/{id}` | recusa o pedido ou tira o seguidor (no perfil privado, ele deixa de ver) |
+| GET | `/api/people/suggested` | quem seguir: perfis públicos que você ainda não segue, dos que têm mais cartas |
+| GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |

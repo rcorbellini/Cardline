@@ -43,7 +43,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|feed|follow|events|rankings|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   // o administrador mexe na pipeline de outra pessoa: o que muda vai como ele (sem o cabeçalho de "ver como"), o resto vai com ele
   const own = OWN.test(path) || (S.me?.admin && /^(POST|PUT|PATCH|DELETE)$/i.test(opts.method || 'GET') && /^\/api\/runs\/\d+/.test(path));
@@ -483,7 +483,341 @@ function renderStats() {
   $('#dock-active-badge').hidden = !n;
 }
 
-// ---- as abas das Estatísticas: Coleção, Selados, Aberturas e Redes, como os tipos em Pipelines ----
+// ---- o Início: o feed de quem você segue, os rankings e os seus números (docs/decisoes.md, "Início, seguir e rankings") ----
+// No seu endereço: Feed | Rankings | Seus números. No perfil de outra pessoa: a atividade dela (o cartão do perfil com o
+// Seguir e os cards dela) e os números dela. O feed e os rankings são sempre de quem entrou (as rotas ficam no OWN).
+let homeTab = store.get('hometab', 'feed');
+const HOME_TABS = ['feed', 'rankings', 'numeros'];
+let feedScope = store.get('feedscope', 'seguindo'), rankScope = store.get('rankscope', 'seguindo');
+S.feed = null; S.ranks = null; S.youRank = null; S.follows = null; S.suggested = null; S.feedAt = 0;
+const pageOwner = () => RO() ? S.viewAs.id : S.me?.user?.id;
+// o link de algo de outra conta abre no endereço dela; o da própria página, aqui mesmo
+const userHref = (u, hash = '') => u.id === pageOwner() ? (hash || '#/inicio') : `/@${encodeURIComponent(u.handle)}${hash}`;
+const gameShort = key => S.meta.games.find(g => g.key === key)?.short || key;
+const gameIcon = key => `<img class="gameicon" src="/brand/${esc(key)}-${shownTheme()}-icon.png" alt="${esc(gameShort(key))}" title="${esc(gameShort(key))}">`;
+const plural = (n, one, many) => `${nint(n)} ${n === 1 ? one : many}`;
+
+function renderHomeTabs() {
+  if (RO() && homeTab === 'rankings') homeTab = 'feed';
+  const labels = RO() ? { feed: 'Atividade', numeros: 'Números' } : { feed: 'Feed', numeros: 'Seus números' };
+  document.querySelectorAll('#home-tabs [data-hometab]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.hometab === homeTab));
+    if (labels[b.dataset.hometab]) b.textContent = labels[b.dataset.hometab];
+  });
+  document.querySelectorAll('#view-resumo [data-home]').forEach(el => { el.hidden = el.dataset.home !== homeTab; });
+  $('#home-title').textContent = RO() ? 'Perfil' : 'Início';
+  const n = RO() ? 0 : S.follows?.requests?.length || 0;  // os pedidos para seguir esperando o seu aceite
+  $('#home-badge').hidden = !n; $('#home-badge').textContent = n || '';
+  $('#dock-home-badge').hidden = !n;
+}
+function setHomeTab(tab) {
+  homeTab = HOME_TABS.includes(tab) ? tab : 'feed';
+  if (!RO()) store.set('hometab', homeTab);
+  renderHomeTabs(); syncUrl(); loadHome();
+}
+async function loadHome() {  // o que a aba do Início precisa: o feed (e quem segue), os rankings ou os números
+  if (currentView() !== 'resumo') return;
+  if (homeTab === 'numeros') { refreshSocialStats(1800); pollTasks(); loadHistory(); return; }
+  if (homeTab === 'rankings') return loadRankings();
+  loadHistory();  // a linha do valor no cartão "Você" (ou no da pessoa)
+  return loadFeed();
+}
+async function loadFeed(more = false) {
+  S.feedAt = Date.now();
+  try {
+    const offset = more && S.feed?.next ? S.feed.next : 0;
+    const page = await api(RO() ? `/api/activity?offset=${offset}` : `/api/feed?scope=${feedScope}&offset=${offset}`);
+    S.feed = { key: RO() ? `u${S.viewAs.id}` : feedScope, items: more ? [...(S.feed?.items || []), ...page.items] : page.items, next: page.next };
+    if (S.me?.user && !RO()) {
+      S.follows = await api('/api/follows');
+      Object.assign(S.me.user, { followers: S.follows.followers.length, following: S.follows.following.length });
+      S.suggested = S.follows.following.length < 3 ? await api('/api/people/suggested') : [];
+      S.youRank = S.follows.following.length ? (await api(`/api/rankings?game=${S.game}&scope=seguindo&board=valor`)).boards[0] : null;
+    }
+  } catch (e) { S.feed = { key: '', items: [], next: null, error: e.message }; }
+  renderHome();
+}
+async function loadRankings() {
+  try { S.ranks = await api(`/api/rankings?game=${S.game}&scope=${rankScope}`); }
+  catch (e) { S.ranks = { error: e.message }; }
+  renderHome();
+}
+function renderHome() {
+  renderHomeTabs();
+  if (currentView() !== 'resumo' || !S.meta) return;
+  if (homeTab === 'feed') renderFeed();
+  if (homeTab === 'rankings') renderRankings();
+}
+
+// o valor de hoje, a mudança em 7 dias e a linha dos últimos 30 dias (do mesmo histórico do "Valor da coleção por data")
+function valueTrend() {
+  const rows = (S.history?.value || []).map(p => ({ day: p.day, v: (p.cards_usd || 0) + (p.sealed_usd || 0) }));
+  if (!rows.length) return null;
+  const last = rows.at(-1), week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const base = rows.filter(r => r.day <= week).at(-1) || rows[0];
+  return { now: last.v, change: last.v - base.v, since: base.day <= week ? null : base.day, rows: rows.slice(-30) };
+}
+// a linha pequena do valor, sem eixos (como a da lista de ações do iPhone): o desenho mostra a tendência, o número está ao lado
+function sparkline(rows, id) {
+  if (rows.length < 2) return '';
+  const W = 120, H = 40, min = Math.min(...rows.map(r => r.v)), max = Math.max(...rows.map(r => r.v)), span = max - min || 1;
+  const pts = rows.map((r, i) => [i / (rows.length - 1) * (W - 4) + 2, H - 4 - (r.v - min) / span * (H - 8)]);
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${areaUnder(id, pts, 'var(--s-now)', H)}
+    <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="none" stroke="var(--s-now)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${pts.at(-1)[0].toFixed(1)}" cy="${pts.at(-1)[1].toFixed(1)}" r="3" fill="var(--s-now)"/></svg>`;
+}
+function valueBlock(label) {  // o valor da coleção do jogo com a mudança da semana e a linha
+  const t = valueTrend();
+  if (!t) return `<div class="youvalue"><small>${label}</small><b class="num">${money(0)}</b><span class="muted">Nenhuma carta de ${esc(G().short)} ainda.</span></div>`;
+  const ch = `<span class="${cls(t.change)}">${money(t.change, true)}</span> ${t.since ? `desde ${dayShort(t.since)}` : 'em 7 dias'}`;
+  return `<div class="youvalue"><small>${label}</small><b class="num">${money(t.now)}</b><span>${ch}</span></div>${sparkline(t.rows, 'spark-value')}`;
+}
+const followCounts = (followers, following, own) => {
+  const txt = `<b>${nint(followers || 0)}</b> ${followers === 1 ? 'seguidor' : 'seguidores'} · <b>${nint(following || 0)}</b> seguindo`;
+  return own ? `<button type="button" class="linkbtn followcounts" data-follows-open>${txt}</button>` : `<span class="followcounts">${txt}</span>`;
+};
+function youCard() {  // o seu resumo no topo do feed: o valor, a semana, a sua posição e quem segue
+  const u = S.me.user, r = S.youRank?.me;
+  const rank = r && S.youRank.count > 1 ? `<span class="yourank">${r.rank}º no valor entre quem você segue${r.hidden ? ' (só você vê)' : ''}</span>` : '';
+  return `<section class="panel youcard"><div class="youtop">${valueBlock(`Valor da coleção de ${esc(G().short)}`)}</div>
+    ${S.prof?.champions?.length ? `<div class="champs">${champBadges(S.prof.champions)}</div>` : ''}
+    <div class="youfoot">${followCounts(u.followers, u.following, true)}${rank}
+      <button type="button" class="linkbtn" data-hometab="numeros">Seus números ›</button></div></section>`;
+}
+function followButton(p) {  // o Seguir do perfil: segue, pedido enviado (perfil privado) ou seguindo
+  if (!S.me?.user) return `<a class="btn" href="/" data-return="/@${esc(p.handle)}${esc(location.hash)}">Entrar para seguir</a>`;
+  if (p.follow === 'ok') return '<button type="button" class="btn ghost" data-follow="off">Seguindo</button>';
+  if (p.follow === 'pending') return '<button type="button" class="btn ghost" data-follow="off">Pedido enviado</button>';
+  return '<button type="button" class="btn" data-follow="on">Seguir</button>';
+}
+const CHAMP_MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const champBadges = list => (list || []).map(c => `<span class="kindchip champ" title="Primeiro lugar no ranking “${esc(c.title)}” de ${esc(gameShort(c.game))}">🏆 ${esc(c.title)} · ${CHAMP_MONTHS[+c.month.slice(5) - 1]}</span>`).join('');
+function profileCard() {  // o perfil de outra pessoa: a foto, o nome, quem segue, os selos e o Seguir
+  const p = S.prof, v = S.viewAs;
+  return `<section class="panel profilecard">
+    <div class="proftop">${avatar(v, 'big')}<div class="profwho"><b>${esc(v.name || '@' + v.handle)}</b>
+      <span class="muted">@${esc(v.handle)}${p.follows_me ? ' · segue você' : ''}</span>${followCounts(p.followers, p.following, false)}</div>
+      <div class="profact">${followButton(p)}</div></div>
+    ${p.champions?.length ? `<div class="champs">${champBadges(p.champions)}</div>` : ''}
+    <div class="youtop">${valueBlock(`Valor da coleção de ${esc(G().short)}`)}</div></section>`;
+}
+function requestsCard() {  // os pedidos para seguir o seu perfil privado, no topo do feed
+  const reqs = S.follows?.requests || [];
+  if (!reqs.length) return '';
+  return `<section class="panel tradegroup"><div class="blockhead"><h3>Pedidos para seguir</h3><span class="kindchip">${reqs.length}</span></div>
+    <ul class="slist listrows">${reqs.map(p => `<li>${personRow(p, `pediu ${ago(p.since)}`)}
+      <span class="rowacts"><button type="button" class="btn ghost small" data-accept="${p.id}">Aceitar</button>
+      <button type="button" class="linkbtn" data-refuse="${p.id}">Recusar</button></span></li>`).join('')}</ul>
+    <p class="kvnote">Quem você aceitar vê o seu perfil, como num compartilhamento. Dá para tirar depois, em seguidores.</p></section>`;
+}
+const personRow = (p, sub) => `<a class="runrow userrow personrow" href="/@${encodeURIComponent(p.handle)}">${avatar(p, 'row')}
+  <span class="rinfo"><span class="rtitle"><b>${esc(p.name || '@' + p.handle)}</b></span><small><span>@${esc(p.handle)}</span>${sub ? ` · <span>${esc(sub)}</span>` : ''}</small></span></a>`;
+function suggestionsCard() {
+  const list = S.suggested || [];
+  if (!list.length) return '';
+  return `<section class="panel tradegroup"><div class="blockhead"><h3>Quem seguir</h3></div>
+    <ul class="slist listrows">${list.map(p => `<li>${personRow(p, plural(p.cards, 'carta', 'cartas'))}
+      <span class="rowacts"><button type="button" class="btn ghost small" data-follow-id="${esc(p.handle)}">Seguir</button></span></li>`).join('')}</ul></section>`;
+}
+
+// um card do feed: quem, quando e o jogo em cima; o que aconteceu (título, a capa ou o leque); os números em colunas, como
+// a atividade do Strava; e a reação de um toque embaixo
+function feedTitle(x) {
+  const sets = (x.sets || []).map(setTitle).join(', ');
+  if (x.kind === 'run' && x.run_kind === 'abertura') return x.packs ? `Abriu ${plural(x.packs, 'booster', 'boosters')}${sets ? ` de ${esc(sets)}` : ''}` : `Abriu boosters${sets ? ` de ${esc(sets)}` : ''}`;
+  if (x.kind === 'run' && x.run_kind === 'cadastro') return `Cadastrou ${plural(x.cards, 'carta', 'cartas')}${sets ? ` de ${esc(sets)}` : ''}`;
+  if (x.kind === 'run') return `Registrou ${plural(x.items, 'selado', 'selados')}${x.names?.length ? `: ${x.names.map(([n, k]) => `${k}× ${esc(n)}`).join(', ')}` : ''}`;
+  const what = x.list_kind === 'deck' ? 'o deck' : 'a lista';
+  if (x.kind === 'list') return x.pct >= 100 ? `Completou ${what} “${esc(x.name)}”` : `${what[0].toUpperCase()}${what.slice(1)} “${esc(x.name)}” chegou a ${x.pct}%`;
+  if (x.kind === 'cards') return `A coleção de ${esc(gameShort(x.game))} passou de ${plural(x.n, 'carta', 'cartas')}`;
+  if (x.kind === 'value') return `A coleção de ${esc(gameShort(x.game))} passou de US$ ${nint(x.usd)}`;
+  return '';
+}
+const feedStat = (label, value, sub = '') => `<div><small>${label}</small><b class="num">${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+function feedBody(x, href) {
+  if (x.kind === 'run') {
+    const media = x.poster ? `<img class="fcposter" loading="lazy" src="${esc(x.poster)}" alt="">`
+      : x.cover?.length ? `<span class="runfan n${x.cover.length}${x.run_kind === 'lacrados' ? ' packs' : ''}">${x.cover.map(t => `<img loading="lazy" src="${esc(t)}" alt=""${x.run_kind === 'lacrados' ? ' class="pack"' : ''}>`).reverse().join('')}</span>` : '';
+    const best = x.best ? feedStat('Melhor carta', money(x.best.price), `${esc(x.best.name)}${x.best.foil ? ` (${esc(G().foil_label)})` : ''}`) : '';
+    const stats = x.run_kind === 'abertura'
+      ? feedStat('Pago', x.paid_usd != null ? money(x.paid_usd) : '—', x.paid_market ? 'preço de mercado' : '')
+        + feedStat('Saiu', money(x.value_open), x.paid_usd ? `<span class="${cls(x.value_open - x.paid_usd)}">${money(x.value_open - x.paid_usd, true)}</span>` : '') + best
+      : x.run_kind === 'cadastro' ? feedStat('Cartas', nint(x.cards)) + feedStat('Valor hoje', money(x.value_now)) + best
+      : feedStat('Itens', nint(x.items)) + feedStat('Valor no registro', money(x.value_open));
+    return `<a class="fcbody" href="${href}">${media ? `<div class="fcmedia${x.poster ? ' poster' : ''}">${media}</div>` : ''}</a><div class="fcstats">${stats}</div>`;
+  }
+  if (x.kind === 'list') {
+    const p = Math.min(100, Math.round(x.have / x.total * 100));
+    return `<a class="fcbody fclist" href="${href}"><div class="bar"><i style="width:${p}%"></i></div><small class="muted">${nint(x.have)} de ${plural(x.total, 'carta', 'cartas')}</small></a>`;
+  }
+  return '';
+}
+function feedItem(x) {
+  const hash = x.kind === 'run' ? `#/pipelines/${x.run}` : x.kind === 'list' ? `#/colecao/listas/${x.list}` : '';
+  const href = esc(hash ? userHref(x.user, `${hash}${hash.includes('?') ? '&' : '?'}jogo=${x.game}`) : userHref(x.user));
+  const link = x.kind === 'run' ? 'Ver a pipeline' : x.kind === 'list' ? 'Ver a lista' : '';
+  return `<article class="panel feedcard" data-ev="${x.id}">
+    <header class="fchead"><a class="fcwho" href="${esc(userHref(x.user))}">${avatar(x.user, 'row')}<span><b>${esc(x.user.name || '@' + x.user.handle)}</b>
+      <small class="muted">@${esc(x.user.handle)} · ${ago(x.at)}</small></span></a>${gameIcon(x.game)}</header>
+    <h3 class="fctitle">${feedTitle(x)}</h3>
+    ${feedBody(x, href)}
+    <footer class="fcfoot"><button type="button" class="btn ghost small react" data-react="${x.id}" aria-pressed="${x.reacted}"
+        aria-label="${x.reacted ? 'Tirar a sua reação' : 'Reagir com fogo'}${x.reactions ? ` (${x.reactions})` : ''}" ${S.me?.user ? '' : 'disabled'}>🔥${x.reactions ? ` <span>${nint(x.reactions)}</span>` : ''}</button>
+      ${link ? `<a class="linkbtn" href="${href}">${link}</a>` : ''}</footer></article>`;
+}
+function renderFeed() {
+  const box = $('#home-feed'), f = S.feed;
+  const ready = f && f.key === (RO() ? `u${S.viewAs.id}` : feedScope);
+  const items = ready ? f.items.map(feedItem).join('') : '<p class="empty">Carregando…</p>';
+  const more = ready && f.next != null ? '<p class="center fcmore"><button type="button" class="btn ghost" data-feed-more>Carregar mais</button></p>' : '';
+  if (RO()) {
+    const empty = ready && !f.items.length ? `<p class="empty">Nada por aqui ainda: as aberturas, os cadastros, as listas e os marcos de @${esc(S.viewAs.handle)} aparecem aqui.</p>` : '';
+    patch(box, `${profileCard()}<div class="feed">${items}${empty}</div>${more}`);
+    return;
+  }
+  const tip = tipCard('inicio-feed', 'Feed', 'Aqui aparecem as aberturas, os cadastros, as listas e os marcos de quem você segue, de todos os jogos.',
+    'Toque em 🔥 para reagir: a pessoa recebe um aviso.');
+  const following = S.follows?.following.length || 0;
+  const empty = !ready || f.items.length ? '' : feedScope === 'seguindo' && !following
+    ? '<p class="empty">Você ainda não segue ninguém. Siga colecionadores (abaixo, ou em “Todos”) para ver as aberturas deles aqui.</p>'
+    : '<p class="empty">Nada por aqui ainda.</p>';
+  patch(box, `${tipGroup(tip)}${requestsCard()}${youCard()}
+    <div class="toolbar feedbar"><div class="seg" role="group" aria-label="De quem é o feed">
+      <button data-feedscope="seguindo" aria-pressed="${feedScope === 'seguindo'}">Seguindo</button><button data-feedscope="todos" aria-pressed="${feedScope === 'todos'}">Todos</button></div>
+      <button type="button" class="linkbtn" data-people-find>Encontrar pessoas</button></div>
+    ${following < 3 ? suggestionsCard() : ''}<div class="feed">${items}${empty}</div>${more}`);
+}
+
+// ---- os rankings: um bloco por ranking, com o seu lugar marcado (e "só você vê" se você não ligou a chave) ----
+const RANK_EMPTY = {
+  valor: 'Ninguém com cartas deste jogo ainda.',
+  sorte: 'Ninguém abriu 3 boosters com valor pago este mês ainda.',
+  puxada: 'Nenhuma abertura este mês ainda.',
+  valorizacao: 'Sem preços de uma semana atrás para comparar ainda.',
+  set: 'Ninguém tem cartas de um set de booster ainda.',
+};
+function rankValue(b, r) {  // o número da direita e a linha de baixo, em cada ranking
+  if (b.key === 'valor') return [money(r.score), [plural(r.cards || 0, 'carta', 'cartas')]];
+  if (b.key === 'sorte') return [`${r.score.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`, [plural(r.packs, 'booster', 'boosters'), `pagou ${money(r.paid)}`, `saiu ${money(r.value)}`]];
+  if (b.key === 'puxada') return [money(r.score), [`${r.name}${r.foil ? ` (${G().foil_label})` : ''}`]];
+  if (b.key === 'valorizacao') return [`<span class="${cls(r.score)}">${r.score >= 0 ? '+' : '−'}${Math.abs(r.score * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span>`, [`${money(r.change, true)} em 7 dias`]];
+  return [`${Math.round(r.score * 100)}%`, [r.name, `${nint(r.have)} de ${nint(r.total)}`]];
+}
+function rankBoard(b) {
+  const rows = b.rows.map((r, i) => {
+    const [value, sub] = rankValue(b, r), gap = i && r.rank > b.rows[i - 1].rank + 1 ? '<li class="rankgap" aria-hidden="true">⋯</li>' : '';
+    return `${gap}<li class="${r.me ? 'me' : ''}"><a class="runrow rankrow" href="${esc(userHref(r.user, r.me ? '#/inicio' : ''))}">
+      <b class="rank num">${r.rank}º</b>${avatar(r.user, 'row')}<span class="rinfo"><span class="rtitle"><b>${r.me ? 'Você' : esc(r.user.name || '@' + r.user.handle)}</b></span>
+      <small>${[...sub, ...(r.me && b.me?.hidden ? ['só você vê'] : [])].map(x => `<span>${esc(x)}</span>`).join(' · ')}</small></span><span class="sval"><b class="num">${value}</b></span></a></li>`;
+  }).join('');
+  return `<section class="panel tradegroup rankboard"><div class="blockhead"><h3>${esc(b.title)}</h3><span class="kindchip">${esc(b.period)}</span></div>
+    ${rows ? `<ol class="slist listrows">${rows}</ol>` : `<p class="kvnote">${RANK_EMPTY[b.key]}</p>`}</section>`;
+}
+function renderRankings() {
+  const box = $('#home-rankings'), d = S.ranks;
+  const tip = tipCard('inicio-rankings', 'Rankings', `Os rankings de ${esc(G().short)} entre você e quem você segue, ou entre todos os perfis que você vê.`,
+    'Os do mês e da semana recomeçam: dá para chegar ao topo.');
+  const head = `${tipGroup(tip)}<div class="kv formrows rankopt">${formSwitch('rank-opt', 'Aparecer nos rankings', !!S.me?.user?.ranked)}</div>
+    <p class="kvnote">${S.me?.user?.ranked ? 'Quem pode ver o seu perfil vê a sua posição e os seus números.' : 'Desligado, ninguém vê você aqui; só você vê onde ficaria.'}</p>
+    <div class="toolbar feedbar"><div class="seg" role="group" aria-label="Quem entra nos rankings">
+      <button data-rankscope="seguindo" aria-pressed="${rankScope === 'seguindo'}">Seguindo</button><button data-rankscope="todos" aria-pressed="${rankScope === 'todos'}">Todos</button></div></div>`;
+  if (!d || d.game !== S.game || d.scope !== rankScope) { patch(box, `${head}<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); return; }
+  const lonely = rankScope === 'seguindo' && !d.following ? '<p class="kvnote">Você ainda não segue ninguém: aqui só aparece você. Veja “Todos” ou siga colecionadores no Feed.</p>' : '';
+  patch(box, `${head}${lonely}<div class="rankboards">${d.boards.map(rankBoard).join('')}</div>`);
+}
+
+// ---- seguir: o botão do perfil, os pedidos, o diálogo de seguidores e a busca de pessoas ----
+async function followAct(handle, on) {
+  return api(`/api/follow/${encodeURIComponent(handle)}`, { method: on ? 'POST' : 'DELETE' });
+}
+function openFollows(tab = 'followers') {  // quem segue você e quem você segue, com a busca pelo @ para achar mais gente
+  const f = S.follows || { followers: [], following: [], requests: [], asked: [] };
+  const rows = tab === 'followers'
+    ? f.followers.map(p => `<li>${personRow(p, `desde ${dayShort(p.since.slice(0, 10))}`)}<span class="rowacts"><button type="button" class="linkbtn" data-unfollower="${p.id}" data-handle="${esc(p.handle)}">Remover</button></span></li>`)
+    : [...f.asked.map(p => `<li>${personRow(p, 'pedido enviado')}<span class="rowacts"><button type="button" class="linkbtn" data-unfollow="${esc(p.handle)}">Cancelar</button></span></li>`),
+      ...f.following.map(p => `<li>${personRow(p, `desde ${dayShort(p.since.slice(0, 10))}`)}<span class="rowacts"><button type="button" class="linkbtn" data-unfollow="${esc(p.handle)}">Deixar de seguir</button></span></li>`)];
+  $('#dlgbody').innerHTML = `<div class="editcard follows">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Seguir</h2>
+    <div class="seg" role="group" aria-label="Seguidores ou seguindo"><button data-ftab="followers" aria-pressed="${tab === 'followers'}">Seguidores (${f.followers.length})</button><button data-ftab="following" aria-pressed="${tab === 'following'}">Seguindo (${f.following.length})</button></div>
+    ${rows.length ? `<ul class="slist listrows followlist">${rows.join('')}</ul>` : `<p class="kvnote">${tab === 'followers' ? 'Ninguém segue você ainda.' : 'Você ainda não segue ninguém.'}</p>`}
+    ${kvHead('Encontrar pessoas')}<div id="follow-search"></div>
+    <p class="error" id="follow-error" hidden></p></div>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  personSearch($('#follow-search'), p => { location.href = `/@${encodeURIComponent(p.handle)}`; });
+  const fail = msg => { $('#follow-error').textContent = msg; $('#follow-error').hidden = !msg; };
+  $('#dlgbody').querySelector('.follows').onclick = async ev => {
+    const t = ev.target.closest('[data-ftab]'), un = ev.target.closest('[data-unfollow]'), rm = ev.target.closest('[data-unfollower]');
+    if (t) openFollows(t.dataset.ftab);
+    try {
+      if (un) { await followAct(un.dataset.unfollow, false); S.follows = await api('/api/follows'); openFollows('following'); refreshFeedSoon(); }
+      if (rm && await ask(`Remover @${rm.dataset.handle} dos seguidores?`, { ok: 'Remover', text: S.me.user.public ? '' : 'O perfil é privado: a pessoa deixa de ver a sua coleção.' })) {
+        S.follows = await api(`/api/followers/${rm.dataset.unfollower}`, { method: 'DELETE' }); openFollows('followers');
+      }
+    } catch (e) { fail(e.message); }
+  };
+}
+function findPeople() {  // "Encontrar pessoas": a mesma busca pelo @ da nova negociação, que abre o perfil
+  $('#dlgbody').innerHTML = `<div class="editcard"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Encontrar pessoas</h2><div id="find-search"></div>
+    <p class="muted small">Digite o @ da pessoa. Só aparecem perfis abertos ou compartilhados com você; o perfil privado se segue pelo link dele.</p></div>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  personSearch($('#find-search'), p => { location.href = `/@${encodeURIComponent(p.handle)}`; });
+}
+const refreshFeedSoon = () => { S.feedAt = 0; if (currentView() === 'resumo') loadHome(); };
+$('#view-resumo').addEventListener('click', async ev => {
+  const tab = ev.target.closest('[data-hometab]'), scope = ev.target.closest('[data-feedscope]'), rscope = ev.target.closest('[data-rankscope]');
+  if (tab) { setHomeTab(tab.dataset.hometab); return; }
+  if (scope && scope.dataset.feedscope !== feedScope) { feedScope = scope.dataset.feedscope; store.set('feedscope', feedScope); renderFeed(); loadFeed(); return; }
+  if (rscope && rscope.dataset.rankscope !== rankScope) { rankScope = rscope.dataset.rankscope; store.set('rankscope', rankScope); renderRankings(); loadRankings(); return; }
+  if (ev.target.closest('[data-feed-more]')) { ev.target.closest('[data-feed-more]').disabled = true; loadFeed(true); return; }
+  if (ev.target.closest('[data-follows-open]')) { openFollows(); return; }
+  if (ev.target.closest('[data-people-find]')) { findPeople(); return; }
+  const back = ev.target.closest('[data-return]');
+  if (back) { store.set('return', back.dataset.return); return; }
+  const react = ev.target.closest('[data-react]');
+  if (react) {  // na hora, sem esperar o servidor; volta se der erro
+    const x = S.feed?.items.find(i => i.id === +react.dataset.react);
+    if (!x) return;
+    const on = !x.reacted;
+    Object.assign(x, { reacted: on, reactions: x.reactions + (on ? 1 : -1) });
+    renderFeed();
+    try { Object.assign(x, await api(`/api/events/${x.id}/reaction`, json({ on }))); }
+    catch (e) { Object.assign(x, { reacted: !on, reactions: x.reactions + (on ? -1 : 1) }); notice(e.message); }
+    renderFeed();
+    return;
+  }
+  const fol = ev.target.closest('[data-follow]'), sug = ev.target.closest('[data-follow-id]');
+  const acc = ev.target.closest('[data-accept]'), ref = ev.target.closest('[data-refuse]');
+  try {
+    if (fol) {
+      const p = S.prof, on = fol.dataset.follow === 'on';
+      if (!on && !(await ask(p.follow === 'pending' ? `Cancelar o pedido para seguir @${p.handle}?` : `Deixar de seguir @${p.handle}?`,
+        { ok: p.follow === 'pending' ? 'Cancelar o pedido' : 'Deixar de seguir', cancel: 'Voltar' }))) return;
+      fol.disabled = true;
+      const r = await followAct(p.handle, on);
+      p.follow = r.follow;
+      if (on && r.follow === 'ok') p.followers = (p.followers || 0) + 1;
+      if (!on && !r.follow) p.followers = Math.max(0, (p.followers || 0) - 1);
+      renderFeed();
+    }
+    if (sug) { sug.disabled = true; await followAct(sug.dataset.followId, true); refreshFeedSoon(); }
+    if (acc) { acc.disabled = true; S.follows = await api(`/api/followers/${acc.dataset.accept}/accept`, { method: 'POST' }); renderHome(); }
+    if (ref) { S.follows = await api(`/api/followers/${ref.dataset.refuse}`, { method: 'DELETE' }); renderHome(); }
+  } catch (e) { notice(e.message); renderHome(); }
+});
+$('#view-resumo').addEventListener('change', async ev => {
+  if (ev.target.id !== 'rank-opt') return;
+  try {
+    S.me.user.ranked = (await api('/api/profile', json({ ranked: ev.target.checked }, 'PATCH'))).ranked;
+    loadRankings();
+  } catch (e) { ev.target.checked = !ev.target.checked; notice(e.message); }
+  renderRankings();
+});
+
+// ---- as abas de Seus números (as Estatísticas de antes): Coleção, Selados, Aberturas e Redes, como os tipos em Pipelines ----
 let statTab = store.get('stattab', 'colecao');
 const STAT_TABS = ['colecao', 'selados', 'aberturas', 'redes'];
 function statTip() {  // o card de explicação de cada tipo (docs/design.md, "Card de explicação")
@@ -1562,7 +1896,7 @@ function renderRuns() {
   const list = [...runs.map(r => ({ r, t: new Date(r.created_at) })), ...jobs.map(j => ({ j, t: new Date(j.started_at) }))]
     .sort((a, b) => b.t - a.t);  // da mais nova
   if (!list.length) {
-    patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? `Nenhuma atualização ainda: use ↻ Atualizar preços nas Estatísticas${S.me?.admin ? ' ou Sincronizar em Admin → Sets' : ''}.`
+    patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? `Nenhuma atualização ainda: use ↻ Atualizar preços em Início → Seus números${S.me?.admin ? ' ou Sincronizar em Admin → Sets' : ''}.`
       : S.runs.length ? 'Nenhuma pipeline deste tipo.' : RO() ? `Nenhuma pipeline de ${esc(G().short)}.`
       : `Nenhuma pipeline de ${esc(G().short)} ainda. Envie um vídeo em <a href="#/nova">Nova pipeline</a>.`}</p>`);
     return;
@@ -5395,14 +5729,26 @@ function showNotice(html) {  // perfil privado ou inexistente: a página vira um
 }
 function showPrivate(prof, who) {
   const email = who?.user?.email;
+  const asked = prof.follow === 'pending';
+  // entrou: o pedido para seguir (como no Instagram); aceito, o perfil abre para você
+  const follow = who?.user ? `<p>${asked ? `Você pediu para seguir <b>@${esc(prof.handle)}</b>. Quando o pedido for aceito, o perfil abre aqui.`
+      : 'Ou peça para seguir: aceito o pedido, você vê o perfil e acompanha a atividade no seu Início.'}</p>
+    <div class="actions"><a class="btn ghost" href="/@${esc(who.user.handle)}">Ir para a minha coleção</a>
+      <button type="button" class="btn${asked ? ' ghost' : ''}" id="private-follow">${asked ? 'Cancelar o pedido' : 'Pedir para seguir'}</button></div>
+    <p class="error" id="private-error" hidden></p>` : '';
   showNotice(`<h2 class="noticetitle">Perfil privado</h2>
     <p>O perfil <b>@${esc(prof.handle)}</b> é privado. Para ver a coleção e as pipelines, peça para o dono
       <b>tornar o perfil público</b> ou <b>compartilhar com você</b>${email ? ` (com o e-mail ${esc(email)})` : ''}: as duas opções
       ficam no menu da foto do perfil, no canto de cima da página.</p>
-    ${who?.user ? `<a class="btn" href="/@${esc(who.user.handle)}">Ir para a minha coleção</a>`
+    ${who?.user ? follow
       : `<p class="muted small">Se ele já compartilhou com você, entre com a sua conta do Google.</p>
          <a class="btn googlebtn" href="/" data-return="/@${esc(prof.handle)}${esc(location.hash)}">${GOOGLE_G}Entrar</a>`}`);
   $('#login-body [data-return]')?.addEventListener('click', ev => store.set('return', ev.currentTarget.dataset.return));
+  if ($('#private-follow')) $('#private-follow').onclick = async ev => {
+    ev.target.disabled = true;
+    try { prof.follow = (await api(`/api/follow/${encodeURIComponent(prof.handle)}`, { method: asked ? 'DELETE' : 'POST' })).follow; showPrivate(prof, who); }
+    catch (e) { ev.target.disabled = false; $('#private-error').textContent = e.message; $('#private-error').hidden = false; }
+  };
 }
 function renderShares() {  // o e-mail que você digitou, ou a conta com quem negocia (dela, só o nome e o endereço)
   const mine = S.me.my_shares;
@@ -5449,6 +5795,7 @@ function openAccount() {
       <form class="kvform" id="handle-form" hidden><span class="handleat">@</span><input id="handle-input" value="${esc(u.handle)}"
           autocomplete="off" spellcheck="false" aria-label="Endereço do perfil"><button class="btn ghost small">Salvar</button></form>
       ${setRow(`<label for="profile-public">Perfil público</label>${infoBtn('', 'O que o perfil público mostra')}`, `<input type="checkbox" role="switch" class="switch" id="profile-public" ${u.public ? 'checked' : ''}>`)}
+      ${formSwitch('profile-ranked', 'Aparecer nos rankings', u.ranked, false, 'Ligado, quem pode ver o seu perfil vê a sua posição e os seus números nos rankings do Início. Desligado, só você vê onde ficaria.')}
     </div><p class="error" id="profile-error" hidden></p></section>
     <section>${kvHead('Compartilhado com' + infoBtn('Mesmo com o perfil privado, quem você adicionar entra com a conta do Google e vê a sua coleção, os selados, as pipelines e as estatísticas, sem poder mudar nada.'))}<div class="kv"><div class="rows" id="share-list"></div>
       <form class="kvform" id="share-form"><input type="email" id="share-email" placeholder="e-mail do Google"
@@ -5499,13 +5846,17 @@ function openAccount() {
   const perr = msg => { $('#profile-error').textContent = msg; $('#profile-error').hidden = !msg; };
   const publicLabel = () => { $('#profile-public').closest('div').querySelector('.infobtn').dataset.info = $('#profile-public').checked
     ? 'Público: qualquer pessoa com o link vê a sua coleção, os selados e as pipelines.'
-    : 'Privado: só você e quem está em "Compartilhado com". Quem abrir o link vê como pedir acesso.';
+    : 'Privado: só você, quem está em "Compartilhado com" e os seguidores que você aceitou. Quem abrir o link pode pedir para seguir.';
     if (infoOpen) { const b = infoOpen; closeInfo(); openInfo(b); } };
   publicLabel();
   $('#profile-public').onchange = async ev => {
     try { S.me.user.public = (await api('/api/profile', json({ public: ev.target.checked }, 'PATCH'))).public; perr(''); }
     catch (e) { ev.target.checked = !ev.target.checked; perr(e.message); }
     publicLabel();
+  };
+  $('#profile-ranked').onchange = async ev => {
+    try { S.me.user.ranked = (await api('/api/profile', json({ ranked: ev.target.checked }, 'PATCH'))).ranked; perr(''); S.ranks = null; }
+    catch (e) { ev.target.checked = !ev.target.checked; perr(e.message); }
   };
   $('#profile-copy').onclick = async ev => { if (await copyText(`https://${profileUrl(S.me.user.handle)}`)) ev.target.textContent = 'Copiado'; };
   $('#profile-edit').onclick = () => { $('#handle-form').hidden = false; $('#handle-input').focus(); };
@@ -6607,6 +6958,11 @@ function applyUrl() {
   const view = currentView(), path = (location.hash || '').split('?')[0], p = hashQuery();
   if (view === 'colecao' && path === '#/colecao/lacrados') colTab = 'lacrados';
   if (view === 'colecao' && path.startsWith('#/colecao/listas')) colTab = 'listas';
+  if (view === 'resumo') {  // #/inicio sozinho (o link da aba) fica na aba de antes; os outros dizem qual
+    if (path === '#/inicio/rankings') homeTab = 'rankings';
+    if (['#/inicio/numeros', '#/estatisticas', '#/resumo'].includes(path)) homeTab = 'numeros';
+    if (path === '#/inicio/feed') homeTab = 'feed';
+  }
   if (!p) return;
   const game = p.get('jogo');
   if (game && GAMES[game] && game !== S.game) setGame(game, true);
@@ -6633,7 +6989,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
   const view = currentView(), p = new URLSearchParams();
   let path = (location.hash || '#/colecao').split('?')[0];
   if (view === 'colecao') path = colTab === 'lacrados' ? '#/colecao/lacrados' : colTab === 'listas' ? `#/colecao/listas${S.listId ? `/${S.listId}${S.listAdd ? '/adicionar' : ''}` : ''}` : '#/colecao';
-  if (view === 'resumo') path = '#/estatisticas';
+  if (view === 'resumo') path = homeTab === 'feed' ? '#/inicio' : `#/inicio/${homeTab}`;
   if (GAME_VIEWS.includes(view)) p.set('jogo', S.game);
   if (view === 'colecao' && colTab === 'cartas') {
     if (F.q) p.set('busca', F.q);
@@ -6654,7 +7010,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
   }
   if (view === 'pipelines' && runKind !== 'todas') p.set('tipo', runKind);
   if (view === 'trades' && tradeTab === 'encerradas') p.set('situacao', 'encerradas');
-  if (view === 'resumo' && statTab !== 'colecao') p.set('tipo', statTab);
+  if (view === 'resumo' && homeTab === 'numeros' && statTab !== 'colecao') p.set('tipo', statTab);
   if (view === 'nova' && newKind() !== 'abertura') p.set('tipo', newKind());
   const q = p.toString(), hash = path + (q ? `?${q}` : '');
   if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);
@@ -6674,8 +7030,8 @@ $('#dlg').addEventListener('close', () => {
   if (listsWait.changes.size) flushListsNow?.();  // fechar não perde as trocas que esperavam o envio
 });
 function currentView() {
-  const h = location.hash || '#/colecao';  // a página abre na Coleção
-  if (h.startsWith('#/estatisticas') || h.startsWith('#/resumo')) return 'resumo';  // #/resumo: os links de antes
+  const h = location.hash || '#/inicio';  // a página abre no Início
+  if (h.startsWith('#/inicio') || h.startsWith('#/estatisticas') || h.startsWith('#/resumo')) return 'resumo';  // os links de antes: os números
   if (/^#\/pipelines\/\d+/.test(h)) return 'run';
   if (/^#\/atualizacoes\/\d+/.test(h)) return 'job';
   if (h.startsWith('#/pipelines')) return 'pipelines';
@@ -6706,7 +7062,7 @@ async function route() {
   loadQueue();  // só busca com a fila aberta (e para de atualizar ao sair dela)
   if (['resumo', 'nova', 'run', 'pipelines'].includes(view)) loadQuota();
   if (!RO()) ytSync();
-  if (view === 'resumo') { refreshSocialStats(1800); pollTasks(); loadHistory(); }
+  if (view === 'resumo') loadHome();
   if (view === 'resumo' || view === 'colecao') loadSealed();
   document.querySelectorAll('nav.tabs a, .docktabs a').forEach(a => {
     const on = a.dataset.tab === view || (a.dataset.tab === 'pipelines' && ['run', 'job', 'nova'].includes(view))
@@ -6762,7 +7118,7 @@ function setGame(key, quiet = false) {
   if (!RO()) store.set('game', key);  // visitando o perfil de outra pessoa, o jogo escolhido lá não muda o da sua coleção
   F = { ...F, set: '', rarity: '', inks: [], list: '' };  // os filtros de um jogo não valem no outro
   S.runs = S.runsAll.filter(ofGame);
-  S.history = null; S.sealed = null; S.sets = null; S.lists = null; S.myLists = null; S.offers = null;
+  S.history = null; S.sealed = null; S.sets = null; S.lists = null; S.myLists = null; S.offers = null; S.ranks = null; S.youRank = null;
   buildEntries(); setupFilters(); renderGameSwitch();
   if (quiet) return;
   if (['run', 'job'].includes(currentView())) { location.hash = '#/pipelines'; return; }
@@ -6772,7 +7128,7 @@ function setGame(key, quiet = false) {
 
 function renderAll() {
   buildEntries();
-  renderCurrency(); renderStats(); renderStatTabs(); renderChart(); renderValueChart(); renderSetChart(); renderSocialChart(); renderViewsChart();
+  renderCurrency(); renderStats(); renderStatTabs(); renderHome(); renderChart(); renderValueChart(); renderSetChart(); renderSocialChart(); renderViewsChart();
   renderSealed(); renderSealedResumo(); renderColTabs();
   const view = currentView();
   if (view === 'colecao') { renderCollection(); renderLists(); }
@@ -6812,6 +7168,7 @@ async function refresh(collectionToo = false) {
     if (S.me?.user) { S.trades = await api('/api/trades'); await loadNotes(); }
     if (S.tradeId) S.trade = await api(`/api/trades/${S.tradeId}`);
     if (currentView() === 'resumo') S.history = await api(`/api/history?game=${S.game}`);
+    if (currentView() === 'resumo' && homeTab === 'feed' && Date.now() - S.feedAt > 60e3) loadFeed();  // o feed, a cada minuto
     if (['resumo', 'colecao'].includes(currentView())) S.sealed = await api(`/api/sealed?game=${S.game}`);
     renderAll();
   } catch (e) { console.warn(e); }
@@ -6845,11 +7202,13 @@ async function refresh(collectionToo = false) {
   let prof;  // cardline.com.br/@handle: o seu perfil ou o de outra pessoa (aí só para ver)
   try { prof = await api(`/api/profiles/${encodeURIComponent(PROFILE)}`); }
   catch (e) { showNotice(`<h2 class="noticetitle">Perfil não encontrado</h2><p>${esc(e.message)}</p><a class="btn" href="/">Ir para o cardline</a>`); return; }
+  S.prof = prof;  // quem segue, os selos do ranking e (no de outra pessoa) o seu Seguir
   if (prof.own) S.me = who;  // o seu: a página com todas as ações
   else {
     if (!prof.can_view) { showPrivate(prof, who); return; }
     S.me = who.user ? who : null;
     S.viewAs = { id: prof.id, name: prof.name, picture: prof.picture, handle: prof.handle };
+    if (!/^#\/inicio\/numeros/.test(location.hash)) homeTab = 'feed';  // o perfil de outra pessoa abre na atividade dela
   }
   applyAccount();
   $('#app').hidden = false;

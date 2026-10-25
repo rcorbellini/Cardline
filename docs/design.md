@@ -493,6 +493,40 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   círculo de 80%). Sem o "maskable", o Android encolhe o ícone dentro de um círculo branco. Os dois saem do
   `scripts/make_brand.py`.
 
+### O Início: feed, rankings e perfil (24/10/2026, pedido do dono)
+A aba Estatísticas virou o **Início**, a primeira aba e onde a página abre. O título leva o seletor **Feed | Rankings |
+Seus números** (`#home-tabs`); "Seus números" são as Estatísticas, com o seletor delas numa segunda linha (`.toolbar.stattabs`).
+No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Números** (os rankings são só do seu Início).
+- **O card do feed** (`.feedcard`, um `.panel` por acontecimento, como a atividade do Strava): em cima, a foto, o nome,
+  "@endereço · há 2 h" e o ícone do jogo à direita; o título em uma frase ("Abriu 3 boosters de…", "A lista “X” chegou a
+  50%"); a capa do vídeo (16:9, `.fcposter`) ou o leque dos recortes; os números em colunas sem vidro (`.fcstats`: rótulo
+  pequeno em caixa alta e o número embaixo, como os da Fitness da Apple e do Strava); embaixo, a reação e o link
+  "Ver a pipeline" (`.linkbtn`). Um card por pipeline, nunca um por carta.
+- **A reação é um botão que alterna** (`.btn.ghost.small.react`, com `aria-pressed`): marcada, ganha a lente mais cheia
+  da opção marcada, sem cor (o estado não é ação), e o número ao lado muda. Pela Apple (HIG Toggles), o botão que alterna
+  muda a aparência, em geral o fundo, e não depende só da cor. Ela responde na hora e volta se o servidor recusar.
+- **O cartão "Você"** (`.youcard`) no topo do feed: o valor da coleção do jogo (o rótulo em caixa alta, como o `statCard`),
+  a mudança em 7 dias em `--up`/`--down`, uma **linha pequena sem eixos** (`sparkline()`, 120×40, `--s-now` com a área do
+  `areaUnder` e o ponto de hoje) e, embaixo, "N seguidores · N seguindo" (abre o diálogo Seguir), a sua posição no valor
+  entre quem você segue e "Seus números ›". A linha sem eixos é a da lista de ações do iPhone: mostra a tendência, e o
+  número fica ao lado. A Apple (HIG Charting data) aceita o gráfico simples "para olhar de relance" e pede o tamanho de
+  acordo com a função; o gráfico completo continua em Seus números.
+- **O perfil de outra pessoa** (`.profilecard`): a foto de 64 px, o nome, "@endereço · segue você", os números de quem
+  segue, os selos de campeão (`.kindchip.champ`) e o **Seguir** como a ação principal da tela (`.btn`, a única com cor).
+  Seguindo, ele vira "Seguindo" (`ghost`); no perfil privado, "Pedido enviado". Desfazer pede confirmação no `ask()`. No
+  celular de até 420 px, o botão desce e ocupa a linha.
+- **Pedidos para seguir** e **Quem seguir** são blocos com linhas (`.panel.tradegroup` com `.listrows`), a ação no fim da
+  linha (`.rowacts`): "Aceitar" (`ghost small`, repete por linha) e "Recusar" (`.linkbtn`). O diálogo **Seguir** (o número
+  de seguidores) tem o seletor Seguidores | Seguindo, as linhas com "Remover" ou "Deixar de seguir" (texto) e a busca pelo @
+  (`personSearch`), que abre o perfil.
+- **Os rankings**: a chave "Aparecer nos rankings" no topo (`.kv.formrows` com o rodapé que muda com ela), o seletor
+  Seguindo | Todos e um bloco por ranking (`.panel.tradegroup.rankboard`): o título, o período numa pílula ("este mês") e
+  as linhas com a posição, a foto, o nome e o número à direita. A sua linha diz "Você", tem um fundo raso e, sem a chave,
+  "só você vê"; fora do top 10, ela vem depois de um "⋯". No computador, dois rankings por linha.
+- **No computador o feed é uma coluna de até 680 px**, centrada: a capa do vídeo na largura toda (1200 px) ocupava a tela.
+- **Cada pedaço da linha de baixo é um `<span>`** (o ranking da sorte tem três): os spans não quebram, e um texto só
+  ("3 boosters · pagou … · saiu …") saía do bloco no celular.
+
 ### Estatísticas (por tipo, 16/10/2026)
 - **O título leva o seletor** `Coleção | Selados | Aberturas | Redes` (`Estatísticas` + `.seg`, como os tipos em Pipelines),
   e cada tipo mostra só o que é dele: **Coleção** (os números da coleção e o valor por data), **Selados** (o painel dos
@@ -607,6 +641,10 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Apple, HIG Toggles (o botão que alterna muda a aparência, em geral o fundo, sem depender só da cor):
+  <https://developer.apple.com/design/human-interface-guidelines/toggles>. HIG Charting data (o gráfico simples, de
+  relance, no tamanho da função): <https://developer.apple.com/design/human-interface-guidelines/charting-data>. Usados
+  na reação do feed e na linha pequena do cartão "Você" (24/10/2026).
 - Apple, TipKit: [Highlighting app features with TipKit](https://developer.apple.com/documentation/tipkit/highlightingappfeatureswithtipkit)
   (a dica em linha, `TipView`, vai dentro da tela e não cobre o que está embaixo, e a pessoa a dispensa no botão de
   fechar no canto de cima à direita; o desenho das dicas está no HIG, "Offering help").

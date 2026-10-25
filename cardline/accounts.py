@@ -46,6 +46,9 @@ def delete(settings: Settings, con, user_id: int) -> None:
                     (user_id,))  # o aviso de uma negociação que some, para a outra pessoa
         con.execute("DELETE FROM trades WHERE ? IN (user_a, user_b)", (user_id,))  # os itens vão junto
         con.execute("DELETE FROM shares WHERE ? IN (owner_id, user_id)", (user_id,))  # os que ela fez e os que recebeu numa negociação
+        con.execute("DELETE FROM follows WHERE ? IN (follower_id, followee_id)", (user_id,))  # quem ela seguia e quem a seguia
+        con.execute("DELETE FROM reactions WHERE user_id = ?", (user_id,))  # as reações dela nos cards dos outros
+        con.execute("DELETE FROM events WHERE user_id = ?", (user_id,))  # os cards dela no feed (com as reações)
         con.execute("DELETE FROM notifications WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM push_subscriptions WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

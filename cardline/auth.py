@@ -76,6 +76,11 @@ def _user(row) -> User:
                 bool(row["public"]) if "public" in keys else False, bool(photo))
 
 
+def picture_of(row) -> str | None:
+    """A foto de uma linha de `users`: a enviada no cardline vale mais que a do Google."""
+    return _user(row).picture
+
+
 RESERVED = {"admin", "api", "app", "cardline", "suporte", "ajuda", "contato", "login", "entrar", "sair", "perfil",
             "colecao", "pipelines", "sets", "resumo", "nova", "www", "root", "sistema"}
 HANDLE = re.compile(r"[a-z0-9][a-z0-9_-]{2,29}")
@@ -104,8 +109,10 @@ def make_handle(con, name: str | None) -> str:
     return candidate
 
 
-def set_profile(con, user_id: int, handle: str | None = None, public: bool | None = None, name: str | None = None) -> None:
-    """Muda o endereço (validado e livre), o nome que aparece e/ou se o perfil é público."""
+def set_profile(con, user_id: int, handle: str | None = None, public: bool | None = None, name: str | None = None,
+                ranked: bool | None = None) -> None:
+    """Muda o endereço (validado e livre), o nome que aparece, se o perfil é público e/ou se aparece nos rankings. O
+    perfil que fica público aceita os pedidos para seguir que esperavam (agora qualquer um segue na hora)."""
     with con:
         if name is not None:
             name = " ".join(name.split())
@@ -126,6 +133,10 @@ def set_profile(con, user_id: int, handle: str | None = None, public: bool | Non
             con.execute("UPDATE users SET handle = ? WHERE id = ?", (handle, user_id))
         if public is not None:
             con.execute("UPDATE users SET public = ? WHERE id = ?", (int(public), user_id))
+            if public:
+                con.execute("UPDATE follows SET status = 'ok' WHERE followee_id = ? AND status = 'pending'", (user_id,))
+        if ranked is not None:
+            con.execute("UPDATE users SET ranked = ? WHERE id = ?", (int(ranked), user_id))
 
 
 def prefs(con, user_id: int) -> dict:
@@ -482,9 +493,11 @@ def shared_with(con, user: User) -> list[User]:
 
 
 def can_view(con, user: User, owner_id: int) -> bool:
-    """Ver (sem nenhuma ação) os dados de alguém: os seus, os de quem compartilhou com você e os de perfil público."""
+    """Ver (sem nenhuma ação) os dados de alguém: os seus, os de quem compartilhou com você, os de perfil público e os
+    de quem aceitou o seu pedido para seguir (`follows.py`)."""
     return owner_id == user.id or is_public(con, owner_id) or con.execute(
-        "SELECT 1 FROM shares WHERE owner_id = ? AND email = ?", (owner_id, user.email)).fetchone() is not None
+        "SELECT 1 FROM shares WHERE owner_id = ? AND email = ?", (owner_id, user.email)).fetchone() is not None or con.execute(
+        "SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ? AND status = 'ok'", (user.id, owner_id)).fetchone() is not None
 
 
 def search_people(con, user: User, q: str, limit: int = 6) -> list[dict]:
@@ -497,9 +510,10 @@ def search_people(con, user: User, q: str, limit: int = 6) -> list[dict]:
     like = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     rows = con.execute(
         "SELECT * FROM users WHERE id != ? AND handle IS NOT NULL AND handle LIKE ? ESCAPE '\\'"
-        " AND (public = 1 OR EXISTS (SELECT 1 FROM shares s WHERE s.owner_id = users.id AND s.email = ?))"
-        " ORDER BY handle LIMIT ?", (user.id, like, user.email, limit)).fetchall()
-    return [{"id": r["id"], "handle": r["handle"], "name": r["name"], "picture": r["picture"],
+        " AND (public = 1 OR EXISTS (SELECT 1 FROM shares s WHERE s.owner_id = users.id AND s.email = ?)"
+        " OR EXISTS (SELECT 1 FROM follows f WHERE f.followee_id = users.id AND f.follower_id = ? AND f.status = 'ok'))"
+        " ORDER BY handle LIMIT ?", (user.id, like, user.email, user.id, limit)).fetchall()
+    return [{"id": r["id"], "handle": r["handle"], "name": r["name"], "picture": picture_of(r),
              "cards": con.execute("SELECT COUNT(*) FROM collection WHERE user_id = ?", (r["id"],)).fetchone()[0],
              "sealed": con.execute("SELECT COALESCE(SUM(qty - opened), 0) FROM sealed WHERE user_id = ?",
                                    (r["id"],)).fetchone()[0]} for r in rows]
