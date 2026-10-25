@@ -129,7 +129,7 @@ vídeo pronto, e onde cada coisa mora.
 | `jobs` | atualizações disparadas na página (preços, números das redes, sincronização de sets, com fila) |
 | `partner_runs` | pipelines criadas no Admin com um vídeo liberado para os parceiros |
 | `follows` | quem segue quem (`status`: `ok`, ou `pending`, o pedido para seguir um perfil privado); o seguidor aceito vê o perfil (`auth.can_view`) |
-| `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
+| `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), troca concluída (`trade`, de `sync_trades`, com a outra pessoa em `data.other`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
 | `reactions` | a reação 🔥 de cada conta num card |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em

@@ -631,6 +631,7 @@ function feedTitle(x) {
   if (x.kind === 'list') return x.pct >= 100 ? `Completou ${what} “${esc(x.name)}”` : `${what[0].toUpperCase()}${what.slice(1)} “${esc(x.name)}” chegou a ${x.pct}%`;
   if (x.kind === 'cards') return `A coleção de ${esc(gameShort(x.game))} passou de ${plural(x.n, 'carta', 'cartas')}`;
   if (x.kind === 'value') return `A coleção de ${esc(gameShort(x.game))} passou de US$ ${nint(x.usd)}`;
+  if (x.kind === 'trade') { const o = x.sides.find(sd => sd.user.id !== x.user.id)?.user; return `Fechou uma troca com ${esc(o ? o.name || '@' + o.handle : '?')}`; }
   return '';
 }
 const feedStat = (label, value, sub = '') => `<div><small>${label}</small><b class="num">${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
@@ -646,6 +647,15 @@ function feedBody(x, href) {
       : feedStat('Itens', nint(x.items)) + feedStat('Valor no registro', money(x.value_open));
     return `<a class="fcbody" href="${href}">${media ? `<div class="fcmedia${x.poster ? ' poster' : ''}">${media}</div>` : ''}</a><div class="fcstats">${stats}</div>`;
   }
+  if (x.kind === 'trade') {  // as duas pessoas lado a lado: o leque do que cada uma entregou, o total e os nomes
+    return `<div class="fctrade">${x.sides.map(sd => {
+      const imgs = sd.gives.filter(i => i.img).slice(0, 3);
+      const names = sd.gives.slice(0, 3).map(i => `${esc(i.name)}${i.foil ? ` (${esc(G().foil_label)})` : ''}`).join(', ') + (sd.gives.length > 3 ? ` e mais ${sd.gives.length - 3}` : '');
+      return `<div><small>${esc(sd.user.name || '@' + sd.user.handle)} entregou</small>
+        ${imgs.length ? `<span class="runfan n${imgs.length}">${imgs.map(i => `<img loading="lazy" src="${esc(i.img)}" alt=""${i.sealed ? ' class="pack"' : ''}>`).reverse().join('')}</span>` : ''}
+        <b class="num">${money(sd.usd)}</b><span>${plural(sd.gives.length, 'item', 'itens')}: ${names || 'nada'}</span></div>`;
+    }).join('')}</div>`;
+  }
   if (x.kind === 'list') {
     const p = Math.min(100, Math.round(x.have / x.total * 100));
     return `<a class="fcbody fclist" href="${href}"><div class="bar"><i style="width:${p}%"></i></div><small class="muted">${nint(x.have)} de ${plural(x.total, 'carta', 'cartas')}</small></a>`;
@@ -655,7 +665,10 @@ function feedBody(x, href) {
 function feedItem(x) {
   const hash = x.kind === 'run' ? `#/pipelines/${x.run}` : x.kind === 'list' ? `#/colecao/listas/${x.list}` : '';
   const href = esc(hash ? userHref(x.user, `${hash}${hash.includes('?') ? '&' : '?'}jogo=${x.game}`) : userHref(x.user));
-  const link = x.kind === 'run' ? 'Ver a pipeline' : x.kind === 'list' ? 'Ver a lista' : '';
+  // a troca abre só para quem participou (as negociações ficam no seu endereço)
+  const mine = x.kind === 'trade' && S.me?.user && x.sides.some(sd => sd.user.id === S.me.user.id);
+  const link = x.kind === 'run' ? `<a class="linkbtn" href="${href}">Ver a pipeline</a>` : x.kind === 'list' ? `<a class="linkbtn" href="${href}">Ver a lista</a>`
+    : mine ? `<a class="linkbtn" href="/@${esc(S.me.user.handle)}#/negociacoes/${x.trade}">Ver a troca</a>` : '';
   return `<article class="panel feedcard" data-ev="${x.id}">
     <header class="fchead"><a class="fcwho" href="${esc(userHref(x.user))}">${avatar(x.user, 'row')}<span><b>${esc(x.user.name || '@' + x.user.handle)}</b>
       <small class="muted">@${esc(x.user.handle)} · ${ago(x.at)}</small></span></a>${gameIcon(x.game)}</header>
@@ -663,7 +676,7 @@ function feedItem(x) {
     ${feedBody(x, href)}
     <footer class="fcfoot"><button type="button" class="btn ghost small react" data-react="${x.id}" aria-pressed="${x.reacted}"
         aria-label="${x.reacted ? 'Tirar a sua reação' : 'Reagir com fogo'}${x.reactions ? ` (${x.reactions})` : ''}" ${S.me?.user ? '' : 'disabled'}>🔥${x.reactions ? ` <span>${nint(x.reactions)}</span>` : ''}</button>
-      ${link ? `<a class="linkbtn" href="${href}">${link}</a>` : ''}</footer></article>`;
+      ${link}</footer></article>`;
 }
 function renderFeed() {
   const box = $('#home-feed'), f = S.feed;
@@ -675,7 +688,7 @@ function renderFeed() {
     patch(box, `${profileCard()}<div class="feed">${items}${empty}</div>${more}`);
     return;
   }
-  const tip = tipCard('inicio-feed', 'Feed', 'Aqui aparecem as aberturas, os cadastros, as listas e os marcos de quem você segue, de todos os jogos.',
+  const tip = tipCard('inicio-feed', 'Feed', 'Aqui aparecem as aberturas, os cadastros, as trocas, as listas e os marcos de quem você segue, de todos os jogos.',
     'Toque em 🔥 para reagir: a pessoa recebe um aviso.');
   const following = S.follows?.following.length || 0;
   const empty = !ready || f.items.length ? '' : feedScope === 'seguindo' && !following

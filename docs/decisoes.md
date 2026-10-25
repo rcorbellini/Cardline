@@ -1332,6 +1332,10 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **O selo de campeão** sai de quem ficou em primeiro na Sorte ou na Maior puxada do mês passado, entre todos os que
   aparecem nos rankings, e aparece no perfil.
 - **A reação** avisa o dono do card só na primeira vez de cada pessoa (tirar e pôr de novo não avisa outra vez).
+- **A troca concluída entra no feed, com as cartas** (pedido do dono, 25/10/2026, entre "só a concluída", "concluída, com
+  as cartas" e "nenhuma"; a recomendação era sem as cartas). Um card só para as duas pessoas (`feed.sync_trades`, o dono
+  do card é quem abriu a negociação): o que cada uma entregou, com a imagem e o preço de mercado do dia da troca. Aparece
+  só para quem vê as duas contas, e a negociação em andamento nunca entra. A reação avisa as duas.
 - **No perfil de outra pessoa** o Início vira "Perfil": a foto, quem segue, os selos, o Seguir, o valor com a linha dos
   últimos dias e os cards dela ("Atividade"), e os "Números" dela (as Estatísticas). Os rankings ficam só no seu Início.
 - **Em aberto:** comentários nos cards; o feed "Todos" e as sugestões mostram os perfis públicos a quem está com a

@@ -502,6 +502,8 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   50%"); a capa do vídeo (16:9, `.fcposter`) ou o leque dos recortes; os números em colunas sem vidro (`.fcstats`: rótulo
   pequeno em caixa alta e o número embaixo, como os da Fitness da Apple e do Strava); embaixo, a reação e o link
   "Ver a pipeline" (`.linkbtn`). Um card por pipeline, nunca um por carta.
+- **A troca concluída** (`.fctrade`): as duas pessoas lado a lado, cada uma com "Fulano entregou", o leque do que
+  entregou, o total e os nomes (até três, depois "e mais N"). "Ver a troca" só aparece para quem participou.
 - **A reação é um botão que alterna** (`.btn.ghost.small.react`, com `aria-pressed`): marcada, ganha a lente mais cheia
   da opção marcada, sem cor (o estado não é ação), e o número ao lado muda. Pela Apple (HIG Toggles), o botão que alterna
   muda a aparência, em geral o fundo, e não depende só da cor. Ela responde na hora e volta se o servidor recusar.

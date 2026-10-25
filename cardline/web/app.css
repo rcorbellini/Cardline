@@ -1959,3 +1959,9 @@ p.center { text-align: center; margin: -32px 0 40px; }
 }
 /* o nome da carta da maior puxada pode ser longo: o pedaço quebra (e não passa por cima do número) */
 .rankrow .rinfo > small > span { white-space: normal; overflow-wrap: anywhere; }
+/* a troca concluída: o que cada pessoa entregou, lado a lado */
+.fctrade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fctrade > div { display: grid; gap: 4px; justify-items: start; align-content: start; min-width: 0; font-size: 13px; }
+.fctrade small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; overflow-wrap: anywhere; }
+.fctrade b { font-size: 17px; }
+.fctrade > div > span:not(.runfan) { color: var(--muted); overflow-wrap: anywhere; }

@@ -7,9 +7,12 @@
   vez que uma lista é vista, o que ela já tinha fica só marcado (`silent`), para não aparecer como conquista.
 - **Marcos da coleção** (cartas e valor): quando passa de um número redondo pela primeira vez. O primeiro dia da
   pessoa no jogo também só marca (o card da pipeline já conta o cadastro).
+- **Troca concluída** (`sync_trades`): um card só para as duas pessoas (o dono do card é quem abriu a negociação, e a
+  outra fica em `data.other`), com o que cada uma entregou e o preço de mercado do dia da troca. Aparece só para quem
+  pode ver as duas contas, e a negociação em andamento nunca entra.
 
 O card só aparece para quem pode ver a conta (`auth.can_view`, sem o acesso do administrador), e a reação de um
-toque (🔥) avisa o dono do card no sino.
+toque (🔥) avisa o dono do card no sino (na troca, as duas pessoas).
 """
 
 from __future__ import annotations
@@ -38,6 +41,20 @@ def sync_runs(con: sqlite3.Connection) -> None:
             " AND COALESCE(json_extract(options, '$.partner_video'), 0) = 0"
             " AND COALESCE(json_extract(options, '$.collection'), 1) != 0"
             " AND id NOT IN (SELECT run_id FROM partner_runs)", RUN_KINDS)
+
+
+def sync_trades(con: sqlite3.Connection) -> None:
+    """Cria o card de cada troca concluída que ainda não tem, com a hora em que ela fechou e o jogo das cartas trocadas."""
+    rows = con.execute("SELECT * FROM trades t WHERE status = 'done' AND NOT EXISTS (SELECT 1 FROM events e"
+                       " WHERE e.kind = 'trade' AND e.ref = CAST(t.id AS TEXT))").fetchall()
+    for t in rows:
+        found = Counter(r[0] for r in con.execute(
+            "SELECT COALESCE(k.game, s.game) FROM trade_items i LEFT JOIN cards k ON k.id = i.card_id"
+            " LEFT JOIN sets s ON s.code = i.sealed_set WHERE i.trade_id = ? AND i.refused = 0", (t["id"],)) if r[0])
+        with con:
+            con.execute("INSERT OR IGNORE INTO events(user_id, game, kind, ref, data, created_at) VALUES (?, ?, 'trade', ?, ?, ?)",
+                        (t["user_a"], found.most_common(1)[0][0] if found else "lorcana", str(t["id"]),
+                         json.dumps({"other": t["user_b"]}), t["closed_at"] or t["updated_at"]))
 
 
 def _add(con: sqlite3.Connection, user_id: int, game: str, kind: str, ref: str, data: dict | None = None,
@@ -186,7 +203,33 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row) -> dict | None
     return out
 
 
-def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row) -> dict | None:
+def trade_card(settings, con: sqlite3.Connection, trade_id: int, people: dict) -> dict | None:
+    """O que cada pessoa entregou numa troca concluída: a carta (ou o selado), a imagem do catálogo e o preço de mercado
+    do dia da troca (o do exemplar que a outra pessoa recebeu)."""
+    from .index import image_path
+
+    t = con.execute("SELECT * FROM trades WHERE id = ? AND status = 'done'", (trade_id,)).fetchone()
+    if t is None:
+        return None
+    rows = con.execute("SELECT i.*, k.name, k.version, k.set_code, k.image_normal, k.usd, k.usd_foil, r.price_usd AS paid_usd"
+                       " FROM trade_items i LEFT JOIN cards k ON k.id = i.card_id LEFT JOIN collection r ON r.id = i.received_copy"
+                       " WHERE i.trade_id = ? AND i.refused = 0 ORDER BY i.id", (trade_id,)).fetchall()
+    sides = {t["user_a"]: [], t["user_b"]: []}
+    for r in rows:
+        if r["sealed_name"] is not None:
+            item = {"name": r["sealed_name"], "set": r["sealed_set"], "img": r["sealed_image"], "sealed": True, "price": None}
+        else:
+            local = image_path(settings, r["set_code"], r["card_id"]) if r["set_code"] else None
+            img = f"/img/{local.relative_to(settings.images_dir).as_posix()}" if local and local.exists() else r["image_normal"]
+            price = r["paid_usd"] if r["paid_usd"] is not None else (db.price_usd(r, bool(r["foil"])) if r["name"] else None)
+            item = {"card": r["card_id"], "name": db.display_name(r) if r["name"] else r["card_id"], "foil": bool(r["foil"]),
+                    "img": img, "price": price}
+        sides.setdefault(r["owner_id"], []).append(item)
+    return {"trade": trade_id, "sides": [{"user": _person(con, uid, people), "gives": items,
+                                          "usd": sum(i["price"] or 0 for i in items)} for uid, items in sides.items()]}
+
+
+def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict) -> dict | None:
     data = json.loads(ev["data"]) if ev["data"] else {}
     if ev["kind"] == "run":
         run = con.execute("SELECT * FROM runs WHERE id = ?", (ev["run_id"],)).fetchone()
@@ -194,6 +237,8 @@ def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row) -> dict | None:
         if run is None or options.get("partner_video") or options.get("collection") is False:
             return None  # mudou depois: o cadastro saiu da coleção
         return run_card(settings, con, run)
+    if ev["kind"] == "trade":
+        return trade_card(settings, con, int(ev["ref"]), people)
     if ev["kind"] == "list":
         lst = con.execute("SELECT id, name, kind FROM lists WHERE id = ?", (ev["list_id"],)).fetchone()
         if lst is None:
@@ -203,7 +248,7 @@ def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row) -> dict | None:
 
 
 def _event_json(settings, con: sqlite3.Connection, ev: sqlite3.Row, me: int, people: dict) -> dict | None:
-    payload = _payload(settings, con, ev)
+    payload = _payload(settings, con, ev, people)
     if payload is None:
         return None
     count = con.execute("SELECT COUNT(*) FROM reactions WHERE event_id = ?", (ev["id"],)).fetchone()[0]
@@ -217,27 +262,32 @@ def feed(settings, con: sqlite3.Connection, user: auth.User, scope: str = "segui
     """Os cards, do mais novo. `seguindo`: você e quem você segue; `todos`: todas as contas que você pode ver; `author`:
     só uma conta (o perfil dela: quem chama já conferiu que pode ver)."""
     sync_runs(con)
+    sync_trades(con)
+    seen = visible(con, user)
     if author is not None:
         authors = {author}
     else:
-        authors = visible(con, user)
+        authors = set(seen)
         if scope != "todos":
             authors &= following(con, user.id) | {user.id}
     out, people, pos = [], {}, offset
     marks = ",".join("?" * len(authors))
+    # a troca é das duas pessoas: entra pelo dono do card ou pela outra
+    where = (f"silent = 0 AND (user_id IN ({marks}) OR (kind = 'trade' AND json_extract(data, '$.other') IN ({marks})))")
     while len(out) < limit:  # um card que sumiu (a pipeline excluída, a lista apagada) não conta no limite
-        rows = con.execute(f"SELECT * FROM events WHERE silent = 0 AND user_id IN ({marks})"
-                           " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (*authors, limit, pos)).fetchall()
+        rows = con.execute(f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                           (*authors, *authors, limit, pos)).fetchall()
         if not rows:
             break
         for ev in rows:
             pos += 1
+            if ev["kind"] == "trade" and not {ev["user_id"], json.loads(ev["data"])["other"]} <= seen:
+                continue  # a troca só aparece para quem vê as duas pessoas
             if (item := _event_json(settings, con, ev, user.id, people)) is not None:
                 out.append(item)
             if len(out) == limit:
                 break
-    more = con.execute(f"SELECT 1 FROM events WHERE silent = 0 AND user_id IN ({marks}) LIMIT 1 OFFSET ?",
-                       (*authors, pos)).fetchone() is not None
+    more = con.execute(f"SELECT 1 FROM events WHERE {where} LIMIT 1 OFFSET ?", (*authors, *authors, pos)).fetchone() is not None
     return {"items": out, "next": pos if more else None}
 
 
@@ -252,19 +302,28 @@ def react(con: sqlite3.Connection, ev: sqlite3.Row, user: auth.User, on: bool) -
         if on:
             cur = con.execute("INSERT OR IGNORE INTO reactions(event_id, user_id, created_at) VALUES (?, ?, ?)",
                               (ev["id"], user.id, db.now()))
-            if cur.rowcount and ev["user_id"] != user.id and not con.execute(
-                    "SELECT 1 FROM notifications WHERE user_id = ? AND kind = 'reaction' AND link = ? AND text LIKE ?",
-                    (ev["user_id"], _link(con, ev), f"@{user.handle} %")).fetchone():
-                notify.add(con, ev["user_id"], "reaction", f"@{user.handle} reagiu com 🔥 {_what(con, ev)}.", _link(con, ev))
+            for owner in owners(ev):  # na troca, as duas pessoas
+                if cur.rowcount and owner != user.id and not con.execute(
+                        "SELECT 1 FROM notifications WHERE user_id = ? AND kind = 'reaction' AND link = ? AND text LIKE ?",
+                        (owner, _link(con, ev), f"@{user.handle} %")).fetchone():
+                    notify.add(con, owner, "reaction", f"@{user.handle} reagiu com 🔥 {_what(con, ev, owner)}.", _link(con, ev))
         else:
             con.execute("DELETE FROM reactions WHERE event_id = ? AND user_id = ?", (ev["id"], user.id))
     count = con.execute("SELECT COUNT(*) FROM reactions WHERE event_id = ?", (ev["id"],)).fetchone()[0]
     return {"reactions": count, "reacted": on}
 
 
-def _what(con: sqlite3.Connection, ev: sqlite3.Row) -> str:
+def owners(ev: sqlite3.Row) -> list[int]:
+    """De quem é o card: o dono e, na troca, a outra pessoa também."""
+    return [ev["user_id"], *([json.loads(ev["data"])["other"]] if ev["kind"] == "trade" else [])]
+
+
+def _what(con: sqlite3.Connection, ev: sqlite3.Row, owner: int) -> str:
     """O card nas palavras do aviso: "à sua abertura #33 de Lorcana"."""
     short = games.get(ev["game"]).short
+    if ev["kind"] == "trade":
+        other = auth.get_user(con, next(u for u in owners(ev) if u != owner))
+        return f"à sua troca com @{other.handle if other else '?'}"
     if ev["kind"] == "run":
         kind = con.execute("SELECT kind FROM runs WHERE id = ?", (ev["run_id"],)).fetchone()
         name = {"abertura": "à sua abertura", "cadastro": "ao seu cadastro", "lacrados": "ao seu registro de selados"}.get(
@@ -281,4 +340,6 @@ def _link(con: sqlite3.Connection, ev: sqlite3.Row) -> str:
         return f"#/pipelines/{ev['run_id']}"
     if ev["kind"] == "list":
         return f"#/colecao/listas/{ev['list_id']}"
+    if ev["kind"] == "trade":
+        return f"#/negociacoes/{ev['ref']}"
     return "#/inicio"

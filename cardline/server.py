@@ -1323,7 +1323,7 @@ def create_app(settings: Settings) -> FastAPI:
         """A reação de um toque (🔥). Só em card de quem você pode ver; a primeira avisa o dono no sino."""
         c, user = con(), viewer().user
         ev = feed.event_owner(c, event_id)
-        if ev is None or not auth.can_view(c, user, ev["user_id"]):
+        if ev is None or not all(auth.can_view(c, user, uid) for uid in feed.owners(ev)):
             raise HTTPException(404, "Esse card não existe mais.")
         out = feed.react(c, ev, user, body.on)
         push_job.wake()

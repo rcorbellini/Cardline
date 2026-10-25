@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, collection, db, feed, lists as lists_mod, pipeline
+from cardline import accounts, auth, collection, db, feed, lists as lists_mod, pipeline, trades
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -270,3 +270,43 @@ def test_old_database_gets_the_rankings_switch_on_and_the_cards_of_what_already_
         ("run", str(run_id), con.execute("SELECT finished_at FROM runs WHERE id = ?", (run_id,)).fetchone()[0]),
         ("value", "500", "2026-10-02T10:00:00-03:00")]
     assert isinstance(con, sqlite3.Connection)
+
+
+def test_a_finished_trade_shows_both_sides_to_who_can_see_both_people(settings, people):
+    con, boss, friend, third = people
+    collection.add_copies(con, boss.id, "crd_1", False, None, 1)
+    collection.add_copies(con, third.id, "crd_2", True, None, 1)
+    trade, _ = trades.add_item(con, third.id, boss.id, "crd_1", False, None)  # a terceira quer a Elsa do dono
+    trades.add_item(con, third.id, third.id, "crd_2", True, None, partner_id=boss.id)  # e oferece o Stitch foil
+    for who in (third, boss):
+        trades.agree(con, who.id, trade, trades.version(con, trade))
+    with TestClient(create_app(settings)) as client:
+        def as_(user):
+            client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+
+        def trade_cards(**params):
+            return [x for x in client.get("/api/feed", params=params).json()["items"] if x["kind"] == "trade"]
+
+        # a amiga segue só a terceira (a outra ponta da troca): o card aparece, com o que cada um entregou
+        as_(friend)
+        client.post("/api/follow/outra")
+        [card] = trade_cards()
+        assert card["trade"] == trade and card["user"]["handle"] == "outra"
+        sides = {sd["user"]["handle"]: sd for sd in card["sides"]}
+        assert [(i["name"], i["price"]) for i in sides["dono"]["gives"]] == [("Elsa", 10.0)]
+        assert [(i["name"], i["foil"], i["price"]) for i in sides["outra"]["gives"]] == [("Stitch", True, 9.0)]
+        assert sides["outra"]["usd"] == 9.0
+        # a reação avisa as duas pessoas da troca
+        assert client.post(f"/api/events/{card['id']}/reaction", json={"on": True}).json()["reactions"] == 1
+        for who in (boss, third):
+            as_(who)
+            texts = [n["text"] for n in client.get("/api/notifications").json()["items"] if n["kind"] == "reaction"]
+            other = "outra" if who is boss else "dono"
+            assert texts == [f"@amiga reagiu com 🔥 à sua troca com @{other}."]
+
+        # o dono fica privado: quem não o vê não vê a troca, nem pelo perfil da terceira
+        auth.set_profile(con, boss.id, public=False)
+        as_(friend)
+        assert trade_cards() == [] and trade_cards(scope="todos") == []
+        mine = {"X-Cardline-Owner": str(third.id)}
+        assert [x for x in client.get("/api/activity", headers=mine).json()["items"] if x["kind"] == "trade"] == []

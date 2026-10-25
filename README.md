@@ -223,8 +223,9 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
 `#/inicio/rankings`, `#/inicio/numeros`).
 
 - **Feed:** um card por acontecimento de quem você segue, de todos os jogos: a abertura (a capa do vídeo, o pago, o que
-  saiu e a melhor carta), o cadastro, o registro de selados, a lista que chegou a 25, 50, 75 ou 100% e os marcos da
-  coleção (100, 500, 1.000 cartas; US$ 100, 500, 1.000). Toque em 🔥 para reagir: a pessoa recebe um aviso. "Todos" mostra
+  saiu e a melhor carta), o cadastro, o registro de selados, a lista que chegou a 25, 50, 75 ou 100%, os marcos da
+  coleção (100, 500, 1.000 cartas; US$ 100, 500, 1.000) e a troca concluída, com o que cada pessoa entregou (só para
+  quem vê as duas). Toque em 🔥 para reagir: a pessoa recebe um aviso. "Todos" mostra
   os perfis que você pode ver, mesmo sem seguir. No topo ficam os pedidos para seguir o seu perfil (se ele é privado), o
   cartão **Você** (o valor da coleção do jogo, a mudança em 7 dias, a linha dos últimos dias e a sua posição entre quem
   você segue) e, enquanto você segue pouca gente, sugestões de quem seguir. "N seguidores · N seguindo" abre a lista,
