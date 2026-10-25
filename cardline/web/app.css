@@ -1965,3 +1965,29 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .fctrade small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; overflow-wrap: anywhere; }
 .fctrade b { font-size: 17px; }
 .fctrade > div > span:not(.runfan) { color: var(--muted); overflow-wrap: anywhere; }
+/* o vídeo nas redes: a capa com o play (o player da rede só carrega no toque) e depois o player */
+.netplay {
+  position: relative; display: grid; place-items: center; width: 100%; min-height: 180px; padding: 0; border: 0; border-radius: 16px;
+  overflow: hidden; background: color-mix(in srgb, var(--text) 8%, transparent); color: #fff; cursor: pointer;
+}
+.netplay img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.netplay .playbtn {
+  position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+  background: rgb(0 0 0 / .55); box-shadow: 0 4px 18px rgb(0 0 0 / .35);
+}
+.netplay .playbtn svg { width: 30px; height: 30px; fill: #fff; margin-left: 4px; }
+.netplay .netname {
+  position: absolute; left: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: rgb(0 0 0 / .55);
+}
+.netplay:not(:has(img)) .netname { color: var(--text); background: none; }
+.netplay:active { transform: scale(.98); }
+.netframe { width: 100%; aspect-ratio: var(--ar, 16 / 9); border-radius: 16px; overflow: hidden; background: #000; }
+.netframe.upright { max-width: 360px; margin: 0 auto; }
+.netframe.tall { aspect-ratio: auto; max-width: 360px; height: 640px; margin: 0 auto; background: none; }
+.netframe iframe { display: block; width: 100%; height: 100%; border: 0; }
+.netpick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.videobox .netframe { margin-top: 10px; }
+/* "Onde assistir" com três redes não cabe ao lado do rótulo em 320 px: o seletor desce (à direita) */
+.vidbar:has([aria-label="Onde assistir"]) { flex-wrap: wrap; row-gap: 6px; }
+.vidbar:has([aria-label="Onde assistir"]) .seg { margin-left: auto; }

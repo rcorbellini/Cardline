@@ -95,6 +95,8 @@
     <h2>5. Com quem os dados são compartilhados</h2>
     <ul>
       <li><strong>Google:</strong> o login (você entra com a conta do Google) e o YouTube, se você conectar.</li>
+      <li><strong>YouTube, Instagram e TikTok, quando você toca para assistir</strong> um vídeo publicado no feed ou na página
+        de uma pipeline: o player da rede carrega na página e recebe o seu endereço IP (veja a seção 9).</li>
       <li><strong>Meta:</strong> o Instagram, se você conectar. Para publicar um Reel, o Instagram baixa o vídeo do cardline
         por um link temporário.</li>
       <li><strong>Serviço de notificações do navegador</strong> (Google, Apple ou Mozilla, conforme o aparelho), se você
@@ -169,8 +171,12 @@
       <li><strong>cardline_entrada:</strong> protege a volta do login do Google (10 minutos).</li>
       <li>As preferências da página (jogo, moeda e tema) e as explicações que você fechou ficam só no seu navegador.</li>
       <li>O Cloudflare pode gravar cookies técnicos de segurança.</li>
+      <li><strong>Vídeos das redes:</strong> o feed e a página da pipeline mostram a capa do vídeo publicado no YouTube, no
+        Instagram ou no TikTok, e o player da rede só carrega quando você toca para assistir (no YouTube, pelo domínio sem
+        cookies, youtube-nocookie.com). A partir daí, a rede recebe o seu endereço IP e pode gravar cookies dela, pelas
+        regras dela, como se você abrisse o vídeo lá.</li>
     </ul>
-    <p>Nenhum cookie de anúncio ou de rastreamento.</p>
+    <p>O cardline não grava cookie de anúncio ou de rastreamento, e nenhum player de rede carrega sem o seu toque.</p>
 
     <h2>10. Por quanto tempo</h2>
     <ul>

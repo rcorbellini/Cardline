@@ -620,6 +620,54 @@ function suggestionsCard() {
       <span class="rowacts"><button type="button" class="btn ghost small" data-follow-id="${esc(p.handle)}">Seguir</button></span></li>`).join('')}</ul></section>`;
 }
 
+// ---- o vídeo publicado nas redes, embutido: o player da rede só carrega quando a pessoa toca (até lá, a capa com o
+// play), então quem só rola o feed não recebe cookies das redes. Sem autoplay: o play dentro do player da rede é o que
+// conta como visualização no YouTube (o que começa sozinho não conta) ----
+const NETS_ORDER = ['youtube', 'instagram', 'tiktok'];
+function embedOf(p) {
+  if (!p || p.privacy === 'private') return null;
+  const url = p.url || '';
+  if (p.network === 'youtube') {
+    const id = /^[\w-]{11}$/.test(p.post_id || '') ? p.post_id : url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)?.[1];
+    return id ? { net: 'youtube', label: 'YouTube', src: `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0` } : null;
+  }
+  if (p.network === 'instagram') {
+    const code = url.match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]+)/)?.[1];
+    return code ? { net: 'instagram', label: 'Instagram', src: `https://www.instagram.com/p/${code}/embed/`, tall: true } : null;
+  }
+  if (p.network === 'tiktok') {
+    const id = url.match(/video\/(\d+)/)?.[1] || (/^\d+$/.test(p.post_id || '') ? p.post_id : null);
+    return id ? { net: 'tiktok', label: 'TikTok', src: `https://www.tiktok.com/embed/v2/${id}`, tall: true } : null;
+  }
+  return null;
+}
+const embedsOf = posts => NETS_ORDER.map(n => embedOf(posts?.[n])).filter(Boolean);
+S.playing = new Map();  // onde a pessoa tocou para assistir: o card (ou a pipeline) → a rede
+S.playRatio = new Map();  // a proporção da capa (vídeo em pé ou deitado), para o player do YouTube
+function netFrame(e, ratio) {
+  const style = e.tall ? '' : ` style="--ar:${ratio || 16 / 9}"`;
+  return `<div class="netframe${e.tall ? ' tall' : ratio && ratio < 1 ? ' upright' : ''}"${style}><iframe src="${esc(e.src)}" title="Vídeo no ${e.label}"
+    allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+}
+function netMedia(key, embeds, poster) {  // a capa com o play (ou o player, depois do toque) e, com mais redes, a escolha
+  const on = embeds.find(e => e.net === S.playing.get(key));
+  const first = embeds[0];
+  const main = on ? netFrame(on, S.playRatio.get(key)) : `<button type="button" class="netplay" data-netplay="${esc(key)}" data-net="${first.net}" aria-label="Assistir no ${first.label}">
+      ${poster ? `<img loading="lazy" src="${esc(poster)}" alt="">` : ''}<span class="playbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+      <span class="netname">Assistir no ${first.label}</span></button>`;
+  const others = embeds.length > 1 ? `<div class="netpick">${embeds.filter(e => e !== (on || first)).map(e =>
+    `<button type="button" class="btn ghost small" data-netplay="${esc(key)}" data-net="${e.net}">▶ ${e.label}</button>`).join('')}</div>` : '';
+  return main + others;
+}
+document.addEventListener('click', ev => {  // tocar para assistir: carrega o player da rede no lugar da capa
+  const b = ev.target.closest('[data-netplay]');
+  if (!b) return;
+  const img = b.querySelector('img');
+  if (img?.naturalWidth) S.playRatio.set(b.dataset.netplay, img.naturalWidth / img.naturalHeight);
+  S.playing.set(b.dataset.netplay, b.dataset.net);
+  if (currentView() === 'run') renderRun(); else renderHome();
+});
+
 // um card do feed: quem, quando e o jogo em cima; o que aconteceu (título, a capa ou o leque); os números em colunas, como
 // a atividade do Strava; e a reação de um toque embaixo
 function feedTitle(x) {
@@ -645,7 +693,10 @@ function feedBody(x, href) {
         + feedStat('Saiu', money(x.value_open), x.paid_usd ? `<span class="${cls(x.value_open - x.paid_usd)}">${money(x.value_open - x.paid_usd, true)}</span>` : '') + best
       : x.run_kind === 'cadastro' ? feedStat('Cartas', nint(x.cards)) + feedStat('Valor hoje', money(x.value_now)) + best
       : feedStat('Itens', nint(x.items)) + feedStat('Valor no registro', money(x.value_open));
-    return `<a class="fcbody" href="${href}">${media ? `<div class="fcmedia${x.poster ? ' poster' : ''}">${media}</div>` : ''}</a><div class="fcstats">${stats}</div>`;
+    const nets = embedsOf(x.posts);  // publicado nas redes: a capa vira o player da rede (tocar para assistir)
+    const body = nets.length ? `<div class="fcmedia poster">${netMedia(`ev${x.id}`, nets, x.poster)}</div>`
+      : `<a class="fcbody" href="${href}">${media ? `<div class="fcmedia${x.poster ? ' poster' : ''}">${media}</div>` : ''}</a>`;
+    return `${body}<div class="fcstats">${stats}</div>`;
   }
   if (x.kind === 'trade') {  // as duas pessoas lado a lado: o leque do que cada uma entregou, o total e os nomes
     return `<div class="fctrade">${x.sides.map(sd => {
@@ -2108,10 +2159,22 @@ function renderRun() {
   const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
-  const videoBody = curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  // publicado nas redes: dá para assistir pelo player da rede (a visualização conta para o vídeo de lá). Quem visita o
+  // perfil começa nele; o dono, no vídeo daqui (com as opções)
+  const nets = r.kind === 'abertura' || r.kind === 'cadastro' || r.kind === 'lacrados' ? embedsOf(r.posts) : [];
+  const whereKey = `run${r.id}`, where = nets.find(e => e.net === (videoWhere.get(r.id) ?? (RORUN() ? nets[0]?.net : 'aqui')));
+  if (where && !where.tall && r.poster && !S.playRatio.has(whereKey)) {  // a proporção da capa: o player do YouTube em pé ou deitado
+    const probe = new Image();
+    probe.onload = () => { S.playRatio.set(whereKey, probe.naturalWidth / probe.naturalHeight); renderRun(); };
+    probe.src = r.poster;
+  }
+  const whereControl = nets.length ? `<div class="vidbar"><span>Onde assistir</span>
+    <div class="seg" role="group" aria-label="Onde assistir">${[['aqui', 'Aqui'], ...nets.map(e => [e.net, e.label])].map(([k, label]) =>
+      `<button data-action="video-where" data-where="${k}" aria-pressed="${(where?.net || 'aqui') === k}">${label}</button>`).join('')}</div></div>` : '';
+  const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
-       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : '');
+       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
   patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">Vídeo com overlay</h3></div>${videoBody}</section>` : '');
   renderOriginal(r);
   renderNarration(r);
@@ -2771,6 +2834,7 @@ function editPack(uid) {
 
 // ---- narração: liga/desliga e roteiro editável ----
 let videoMode = 'narrated';  // quando as duas versões existem: com ou sem narração
+const videoWhere = new Map();  // a pipeline → onde assistir (aqui ou uma rede), escolhido na página
 let narr = { runId: null, base: '', draft: [], dirty: false, voice: null };
 function narrSync(r) {  // o rascunho acompanha o servidor enquanto não há edição por salvar
   const lines = r.narration?.lines || [];
@@ -3085,6 +3149,7 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'video-mode') { videoMode = target.dataset.mode; renderRun(); return; }
+    if (action === 'video-where') { videoWhere.set(S.run.id, target.dataset.where); renderRun(); return; }
     if (action === 'narration-on') {
       target.disabled = true;
       await api(`/api/runs/${id}`, json({ narration: true }, 'PATCH'));

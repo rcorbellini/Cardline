@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
+from datetime import datetime
 
 from . import auth, db, games, notify
 
@@ -168,7 +169,7 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row) -> dict | None
     url = f"/runs/{folder.name}"
     options = json.loads(run["options"] or "{}")
     out = {"run": run["id"], "run_kind": run["kind"], "paid_usd": run["paid_usd"],
-           "poster": f"{url}/overlay.jpg" if run["kind"] == "abertura" and (folder / "overlay.jpg").exists() else None}
+           "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None, "posts": posts(con, run["id"])}
     if run["kind"] == "lacrados":
         packs = scan.get("packs", [])
         if not packs:
@@ -227,6 +228,16 @@ def trade_card(settings, con: sqlite3.Connection, trade_id: int, people: dict) -
         sides.setdefault(r["owner_id"], []).append(item)
     return {"trade": trade_id, "sides": [{"user": _person(con, uid, people), "gives": items,
                                           "usd": sum(i["price"] or 0 for i in items)} for uid, items in sides.items()]}
+
+
+def posts(con: sqlite3.Connection, run_id: int) -> dict[str, dict]:
+    """Os vídeos da pipeline nas redes que dá para tocar no card: os que não estão privados (o YouTube enviado pela API
+    fica privado até a auditoria) nem programados para depois. A página monta o player de cada rede."""
+    now = datetime.now().astimezone()
+    later = lambda when: bool(when) and datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone() > now  # noqa: E731
+    return {r["network"]: {"network": r["network"], "post_id": r["post_id"], "url": r["url"], "privacy": r["privacy"]}
+            for r in con.execute("SELECT * FROM posts WHERE run_id = ?", (run_id,))
+            if r["privacy"] != "private" and not later(r["scheduled_at"])}
 
 
 def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict) -> dict | None:

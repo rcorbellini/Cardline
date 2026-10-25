@@ -114,6 +114,11 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
     opened = done_run(settings, con, boss.id, [("crd_1", 1, 8.0), ("crd_2", 1, 3.0)], paid_usd=6.0)
     hidden = done_run(settings, con, friend.id, [("crd_2", 1, 4.0)], name="amiga.mp4")
     partner = done_run(settings, con, boss.id, [("crd_1", 1, 8.0)], name="parceiro.mp4", partner_video=True)
+    with con:  # publicada: no YouTube (dá para tocar no card), no Instagram privado e no TikTok programado para depois
+        con.executemany("INSERT INTO posts(run_id, network, post_id, url, via, privacy, posted_at, scheduled_at) VALUES (?, ?, ?, ?, 'link', ?, ?, ?)",
+                        [(opened, "youtube", "abcdefghijk", "https://youtu.be/abcdefghijk", "public", db.now(), None),
+                         (opened, "instagram", "1", "https://www.instagram.com/reel/XyZ/", "private", db.now(), None),
+                         (opened, "tiktok", "2", "https://www.tiktok.com/@d/video/2", None, db.now(), "2099-01-01T00:00:00Z")])
     with TestClient(create_app(settings)) as client:
         def as_(user):
             client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
@@ -127,6 +132,7 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
         assert (card["kind"], card["run_kind"], card["cards"], card["packs"], card["paid_usd"]) == ("run", "abertura", 2, 1, 6.0)
         assert (card["value_open"], card["value_now"]) == (11.0, 14.0)
         assert (card["best"]["name"], card["best"]["price"]) == ("Elsa", 8.0)
+        assert list(card["posts"]) == ["youtube"] and card["posts"]["youtube"]["post_id"] == "abcdefghijk"
         assert card["cover"][0].endswith("crops/01.jpg") and card["user"] == {
             "id": boss.id, "handle": "dono", "name": "Dono Silva", "picture": None}
         client.post("/api/follow/dono")

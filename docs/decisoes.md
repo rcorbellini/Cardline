@@ -1332,6 +1332,14 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **O selo de campeão** sai de quem ficou em primeiro na Sorte ou na Maior puxada do mês passado, entre todos os que
   aparecem nos rankings, e aparece no perfil.
 - **A reação** avisa o dono do card só na primeira vez de cada pessoa (tirar e pôr de novo não avisa outra vez).
+- **O vídeo publicado toca no card e na pipeline, pelo player da rede** (pedido do dono, 25/10/2026: "dar visualização
+  para ele caso alguém assista"; a recomendação de tocar para carregar foi aceita). A capa do vídeo com o play; o player
+  (YouTube pelo `youtube-nocookie.com`, Instagram e TikTok pelo embed deles) só carrega no toque, para quem só rola o
+  feed não receber cookies das redes (a política promete que o cardline não usa cookies de rastreamento). Sem autoplay: no
+  YouTube, o play iniciado pela pessoa no player embutido conta como visualização e o automático não (fontes de fora do
+  Google; o Instagram e o TikTok não dizem como contam o embed). Só tocam os posts públicos ou não listados e já
+  publicados: o vídeo enviado pela API do YouTube fica privado até a auditoria, então até lá só os vinculados tocam. Na
+  página da pipeline, "Onde assistir" (Aqui | YouTube | …): quem visita começa na rede; o dono, no vídeo daqui.
 - **A troca concluída entra no feed, com as cartas** (pedido do dono, 25/10/2026, entre "só a concluída", "concluída, com
   as cartas" e "nenhuma"; a recomendação era sem as cartas). Um card só para as duas pessoas (`feed.sync_trades`, o dono
   do card é quem abriu a negociação): o que cada uma entregou, com a imagem e o preço de mercado do dia da troca. Aparece

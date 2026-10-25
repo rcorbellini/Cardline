@@ -502,6 +502,11 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   50%"); a capa do vídeo (16:9, `.fcposter`) ou o leque dos recortes; os números em colunas sem vidro (`.fcstats`: rótulo
   pequeno em caixa alta e o número embaixo, como os da Fitness da Apple e do Strava); embaixo, a reação e o link
   "Ver a pipeline" (`.linkbtn`). Um card por pipeline, nunca um por carta.
+- **O vídeo nas redes** (`netMedia()`): no card, a capa do vídeo com o botão de play redondo no meio e a pílula
+  "Assistir no YouTube" no canto (`.netplay`); o toque troca pelo player da rede (`.netframe`, na proporção da capa: em pé,
+  até 360 px de largura; Instagram e TikTok com 640 px de altura). Com mais de uma rede, botões `ghost small` ("▶ Instagram")
+  embaixo. Na pipeline, a linha "Onde assistir" com o seletor Aqui | YouTube | Instagram | TikTok, que desce para a linha
+  de baixo quando não cabe (320 px).
 - **A troca concluída** (`.fctrade`): as duas pessoas lado a lado, cada uma com "Fulano entregou", o leque do que
   entregou, o total e os nomes (até três, depois "e mais N"). "Ver a troca" só aparece para quem participou.
 - **A reação é um botão que alterna** (`.btn.ghost.small.react`, com `aria-pressed`): marcada, ganha a lente mais cheia
