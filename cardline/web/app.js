@@ -1433,7 +1433,7 @@ const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic 
 const crumbs = (links, title) => `<nav class="crumbs" aria-label="Caminho"><ol>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}
   <li><h2 aria-current="page">${title}</h2></li></ol></nav>`;
 const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados' };  // o tipo na trilha do topo da pipeline
-const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', selados: 'Registro de selados' };
+const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', lacrados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
   ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>'
   : r.options?.collection === false  // o cadastro que não registra: o deck de outra pessoa, só na pipeline e nas listas
@@ -1500,7 +1500,7 @@ function jobRow(j) {  // uma atualização na lista: o que rodou, quando, e o qu
       ${j.status === 'failed' ? `<small class="error">${esc(j.message || '')}</small>` : jobSummary(j) ? `<small>${jobSummary(j)}</small>` : ''}
     </span></a></li>`;
 }
-const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', selados: 'Selados' };
+const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Selados' };  // o tipo interno dos selados é 'lacrados'
 function runFan(r) {  // a capa da linha: as cartas que mais valem (ou os boosters), em leque
   const imgs = r.cover || [];
   return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.map(t => `<img loading="lazy" src="${esc(t)}" alt="">`).reverse().join('')}</span>`
@@ -3528,7 +3528,7 @@ document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')
 const isPhoto = f => /^image\//.test(f?.type || '') || /\.(jpe?g|png|webp)$/i.test(f?.name || '');
 const PHOTO_KINDS = ['cadastro', 'lacrados'];
 const photoPicked = () => isPhoto(S.file) && PHOTO_KINDS.includes(newKind());
-const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', selados: 'os boosters lado a lado, sem um cobrir o outro' };
+const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', lacrados: 'os boosters lado a lado, sem um cobrir o outro' };
 function syncDrop() {
   const kind = newKind(), photo = PHOTO_KINDS.includes(kind), f = S.file;
   $('#file').accept = photo ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
@@ -3594,7 +3594,7 @@ async function uploadVideo(file, onProgress) {
 $('#new-form').onsubmit = async ev => {
   ev.preventDefault();
   if (S.uploading) return;
-  if (!S.file) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', selados: 'Escolha o vídeo ou a foto dos boosters.' }[newKind()]
+  if (!S.file) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', lacrados: 'Escolha o vídeo ou a foto dos boosters.' }[newKind()]
     || 'Escolha o vídeo da abertura.'); return; }
   if (isPhoto(S.file) && !PHOTO_KINDS.includes(newKind())) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.'); return; }
   const paidRaw = $('#paid').value.trim();
@@ -4917,7 +4917,7 @@ new ResizeObserver(([entry]) => {
 // ---- plano: o grátis tem um limite por dia de cada tipo de pipeline e de atualizações ----
 S.quota = null;
 const QUOTA_WHAT = { abertura: ['abertura de booster', 'aberturas de booster'], cadastro: ['cadastro de coleção', 'cadastros de coleção'],
-  selados: ['registro de selados', 'registros de selados'], atualizacao: ['atualização', 'atualizações'] };
+  lacrados: ['registro de selados', 'registros de selados'], atualizacao: ['atualização', 'atualizações'] };
 const quotaLeft = what => !S.quota?.limits || (S.quota.used[what] || 0) < S.quota.limits[what];
 function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cadastro de coleção..."
   const q = S.quota;
@@ -4960,14 +4960,14 @@ function renderAdmin() {
   if (!a) { patch($('#view-admin'), '<p class="empty">Carregando…</p>'); return; }
   const sum = o => Object.values(o || {}).reduce((x, n) => x + n, 0);
   const NET = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
-  const KIND = { abertura: ['abertura', 'aberturas'], cadastro: ['cadastro', 'cadastros'], selados: ['registro de selados', 'registros de selados'] };
+  const KIND = { abertura: ['abertura', 'aberturas'], cadastro: ['cadastro', 'cadastros'], lacrados: ['registro de selados', 'registros de selados'] };
   const GAME = Object.fromEntries(S.meta.games.map(g => [g.key, g.short]));
   const name = (nm, n) => Array.isArray(nm) ? nm[n === 1 ? 0 : 1] : nm;  // [singular, plural] ou um nome só
   const list = (o, names) => Object.entries(o || {}).filter(([, n]) => n).map(([k, n]) => `${fmtInt(n)} ${esc(name(names[k], n) || k)}`).join(' · ') || '—';
   // os números em cartões, como os das Estatísticas, e as contas como linhas, no padrão das listas
   const usage = u => u.plan !== 'free' ? 'sem limite'  // o administrador e, por enquanto, o Premium
-    : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, selados: 1, atualizacao: 2 }).map(([k, lim]) =>
-      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', selados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
+    : Object.entries(S.quota?.limits || { abertura: 2, cadastro: 1, lacrados: 1, atualizacao: 2 }).map(([k, lim]) =>
+      `<span class="${u.used_today[k] >= lim ? 'down' : ''}" title="${esc(QUOTA_WHAT[k][1])} hoje">${{ abertura: 'A', cadastro: 'C', lacrados: 'L', atualizacao: 'U' }[k]} ${u.used_today[k]}/${lim}</span>`).join('');
   const plan = p => ({ admin: 'Administrador', free: 'Grátis', premium: 'Premium' }[p] || p);
   const planAction = u => u.plan === 'admin' ? ''
     : u.plan === 'premium' ? `<button type="button" class="linkbtn" data-plan-user="${u.id}" data-plan="free">Voltar ao grátis</button>`
