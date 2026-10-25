@@ -1255,6 +1255,61 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   legalidade, a identidade de cor e as palavras-chave no catálogo, depois os formatos; (3) o comandante: o papel, o leque e o
   "conta uma vez" no cadastro; (4) a sugestão do comandante pelo vídeo.
 
+## Início, seguir e rankings (proposta de 24/10/2026, aprovada, ainda não feita)
+
+**O pedido do dono:** a aba Estatísticas vira a home, com cara de rede social: seguir outras pessoas, acompanhar as
+pipelines, as cartas e a evolução das coleções e listas delas, com o valor, e ter rankings.
+
+**Referências:** o Strava (a atividade vira um card com um "kudos" de um toque; muitos rankings pequenos em vez de um
+só; quem não é público sai dos rankings públicos), o Duolingo (ranking que recomeça toda semana: o topo parece
+alcançável), o Letterboxd (seguir é de mão única; feed "Seguindo" e "Todos"), o Instagram (perfil privado recebe
+pedido para seguir) e o Collectr (feed social e portfólios, mas compartilha por link e não tem ranking).
+
+**Decisões do dono** (as quatro recomendações, aceitas):
+- **Seguir:** perfil público segue na hora. Perfil privado recebe um pedido, e aprovar cria o compartilhamento de hoje
+  (`shares`), então o `can_see` continua sendo a única regra de quem vê o quê.
+- **Rankings só para quem liga a chave** "Aparecer nos rankings", que nunca vem ligada (como a dos parceiros): o ranking
+  mostra o valor da coleção a quem nem tem o link, como a busca por @ (veja "Privacidade e contas"). Quem não liga vê a
+  própria posição entre quem segue, só para si.
+- **O valor aparece exato** no feed e nos rankings: o perfil público já mostra o valor da coleção.
+- **A página abre no Início**, que vira a primeira aba (`#/inicio`; `#/estatisticas` e `#/resumo` continuam abrindo).
+
+**A tela:** o Início tem o seletor **Feed · Rankings · Seus números**. "Seus números" são as Estatísticas de antes, sem
+mudança. No Feed, o card "Você" no topo (o valor de hoje, a variação em 7 dias, a linha do `user_values` e a posição
+entre quem segue) e o feed com "Seguindo | Todos" ("Todos" é o padrão enquanto a pessoa não segue ninguém, com
+sugestões de quem seguir).
+
+**O feed:** um card por acontecimento, nunca um por carta.
+- Abertura: a capa do vídeo, o pago e o que saiu (o preço da abertura, que não muda) e a melhor carta.
+- Cadastro ("adicionou 87 cartas · +R$ 1.200") e selados registrados.
+- Lista que chegou a 25, 50, 75 ou 100%, deck completo.
+- Marcos da coleção (1.000 cartas, R$ 10 mil).
+- Uma reação de um toque (🔥), que vira aviso no sino. Comentários ficam para depois (trazem moderação).
+- Só entra o que quem olha já pode ver (`can_see`, sem o acesso do administrador). Cópia de parceiro e reprocessamento
+  não geram card. Na estreia, os cards nascem também das pipelines antigas, para o feed não abrir vazio.
+
+**Os rankings**, por jogo, com "Seguindo | Todos":
+- Valor da coleção (sempre). Depende da palavra de cada um: um cadastro pode registrar o que a pessoa não tem.
+- Sorte nas aberturas (mês, a partir de 3 boosters): o valor das cartas na abertura ÷ o preço de mercado dos boosters.
+  Sai do vídeo, não depende de quem gasta mais e é o mais difícil de forjar.
+- Maior puxada (mês): a carta mais cara aberta.
+- Valorização (semana): só o efeito do preço nas cartas que a pessoa já tinha no começo da semana (pela
+  `price_history`), para cadastrar 500 cartas não subir ninguém.
+- Set mais completo (sempre).
+Com poucas contas o de valor fica parado; os de semana e de mês é que fazem voltar.
+
+**O perfil de outra pessoa** (`/@nome`) ganha o botão Seguir, seguidores e seguidos, a evolução do valor (`user_values`),
+o progresso das listas e as atividades recentes.
+
+**Dados:** `follows(follower_id, followee_id, status, created_at)`, `events(user_id, game, kind, ref, data, created_at)`
+sem repetir por `ref`, `reactions(event_id, user_id)` e a chave dos rankings na conta. Com poucas contas, o feed se monta
+na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidores, feed, rankings).
+
+**Fases** (cada uma publicada):
+1. Seguir (com o pedido no perfil privado), o perfil com a evolução, o Início com o feed das pipelines e Seus números.
+2. Rankings, a chave para aparecer, as reações e os avisos (seguiu você, pedido, reação).
+3. Marcos de listas e da coleção, campeão do mês (um selo no perfil) e, talvez, comentários.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.
