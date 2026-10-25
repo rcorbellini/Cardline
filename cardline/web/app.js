@@ -717,9 +717,10 @@ function renderRankings() {
   const box = $('#home-rankings'), d = S.ranks;
   const tip = tipCard('inicio-rankings', 'Rankings', `Os rankings de ${esc(G().short)} entre você e quem você segue, ou entre todos os perfis que você vê.`,
     'Os do mês e da semana recomeçam: dá para chegar ao topo.');
-  const head = `${tipGroup(tip)}<div class="kv formrows rankopt">${formSwitch('rank-opt', 'Aparecer nos rankings', !!S.me?.user?.ranked)}</div>
-    <p class="kvnote">${S.me?.user?.ranked ? 'Quem pode ver o seu perfil vê a sua posição e os seus números.' : 'Desligado, ninguém vê você aqui; só você vê onde ficaria.'}</p>
-    <div class="toolbar feedbar"><div class="seg" role="group" aria-label="Quem entra nos rankings">
+  // a chave "Aparecer nos rankings" fica no menu da foto (Perfil); desligada, a tela lembra onde ligar
+  const off = S.me?.user && !S.me.user.ranked ? `<p class="kvnote rankoff">Você não aparece nos rankings: só você vê onde ficaria.
+    <button type="button" class="linkbtn" data-account-open>Mudar no perfil</button></p>` : '';
+  const head = `${tipGroup(tip)}${off}<div class="toolbar feedbar"><div class="seg" role="group" aria-label="Quem entra nos rankings">
       <button data-rankscope="seguindo" aria-pressed="${rankScope === 'seguindo'}">Seguindo</button><button data-rankscope="todos" aria-pressed="${rankScope === 'todos'}">Todos</button></div></div>`;
   if (!d || d.game !== S.game || d.scope !== rankScope) { patch(box, `${head}<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); return; }
   const lonely = rankScope === 'seguindo' && !d.following ? '<p class="kvnote">Você ainda não segue ninguém: aqui só aparece você. Veja “Todos” ou siga colecionadores no Feed.</p>' : '';
@@ -775,6 +776,7 @@ $('#view-resumo').addEventListener('click', async ev => {
   if (ev.target.closest('[data-feed-more]')) { ev.target.closest('[data-feed-more]').disabled = true; loadFeed(true); return; }
   if (ev.target.closest('[data-follows-open]')) { openFollows(); return; }
   if (ev.target.closest('[data-people-find]')) { findPeople(); return; }
+  if (ev.target.closest('[data-account-open]')) { openAccount(); return; }
   const back = ev.target.closest('[data-return]');
   if (back) { store.set('return', back.dataset.return); return; }
   const react = ev.target.closest('[data-react]');
@@ -807,14 +809,6 @@ $('#view-resumo').addEventListener('click', async ev => {
     if (acc) { acc.disabled = true; S.follows = await api(`/api/followers/${acc.dataset.accept}/accept`, { method: 'POST' }); renderHome(); }
     if (ref) { S.follows = await api(`/api/followers/${ref.dataset.refuse}`, { method: 'DELETE' }); renderHome(); }
   } catch (e) { notice(e.message); renderHome(); }
-});
-$('#view-resumo').addEventListener('change', async ev => {
-  if (ev.target.id !== 'rank-opt') return;
-  try {
-    S.me.user.ranked = (await api('/api/profile', json({ ranked: ev.target.checked }, 'PATCH'))).ranked;
-    loadRankings();
-  } catch (e) { ev.target.checked = !ev.target.checked; notice(e.message); }
-  renderRankings();
 });
 
 // ---- as abas de Seus números (as Estatísticas de antes): Coleção, Selados, Aberturas e Redes, como os tipos em Pipelines ----
@@ -5855,7 +5849,7 @@ function openAccount() {
     publicLabel();
   };
   $('#profile-ranked').onchange = async ev => {
-    try { S.me.user.ranked = (await api('/api/profile', json({ ranked: ev.target.checked }, 'PATCH'))).ranked; perr(''); S.ranks = null; }
+    try { S.me.user.ranked = (await api('/api/profile', json({ ranked: ev.target.checked }, 'PATCH'))).ranked; perr(''); S.ranks = S.youRank = null; loadHome(); }
     catch (e) { ev.target.checked = !ev.target.checked; perr(e.message); }
   };
   $('#profile-copy').onclick = async ev => { if (await copyText(`https://${profileUrl(S.me.user.handle)}`)) ev.target.textContent = 'Copiado'; };

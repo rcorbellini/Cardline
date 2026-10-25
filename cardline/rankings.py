@@ -1,8 +1,8 @@
 """Os rankings do Início, por jogo: vários rankings curtos (como os segmentos do Strava) em vez de um só, e os de mês e
 de semana recomeçam (como as ligas do Duolingo), para o topo parecer alcançável.
 
-Só entra quem ligou a chave "Aparecer nos rankings" (`users.ranked`, nunca vem ligada) e quem vê pode ver (`feed.visible`,
-sem o acesso do administrador). Quem não ligou vê a própria posição, marcada como só sua.
+Entra quem está com "Aparecer nos rankings" ligada (`users.ranked`: vem ligada, e a pessoa desliga no menu da foto) e
+quem vê pode ver (`feed.visible`, sem o acesso do administrador). Quem desligou vê a própria posição, marcada como só sua.
 
 - **Valor da coleção** (hoje): cartas e selados, o último ponto do `user_values`.
 - **Sorte nas aberturas** (mês): o valor das cartas na abertura ÷ o valor pago, a partir de 3 boosters. O valor pago em

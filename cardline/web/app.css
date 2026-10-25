@@ -1937,7 +1937,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .rowacts { flex: none; display: flex; align-items: center; gap: 10px; margin: 0 14px 0 4px; }
 .runrow.personrow { grid-template-columns: 44px minmax(0, 1fr); cursor: pointer; }
 .runrow.personrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.rankopt { margin: 0; }
+.rankoff { margin: 12px 4px 10px; }
 .rankboard { margin: 0 0 14px; }
 .runrow.rankrow { grid-template-columns: 34px 44px minmax(0, 1fr) auto; gap: 10px; }
 .rankrow .rank { font-size: 15px; text-align: center; color: var(--muted); }

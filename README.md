@@ -233,8 +233,8 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
   pedido, você vê o perfil. Quem aceita tira o seguidor quando quiser, e ele deixa de ver.
 - **Rankings** do jogo, entre quem você segue ou todos: valor da coleção, sorte nas aberturas do mês (o valor das cartas
   na abertura ÷ o pago, a partir de 3 boosters), maior puxada do mês, valorização da semana (só o preço, nas cartas que
-  você já tinha) e set mais completo. Só aparece quem liga **Aparecer nos rankings** (ali ou no menu da foto); desligada,
-  só você vê onde ficaria. Quem fica em primeiro num ranking do mês ganha um selo no perfil.
+  você já tinha) e set mais completo. A chave **Aparecer nos rankings** vem ligada e fica no menu da foto, em Perfil;
+  desligada, só você vê onde ficaria. Quem fica em primeiro num ranking do mês ganha um selo no perfil.
 - **Seus números:** as estatísticas de antes (abaixo).
 - **No perfil de outra pessoa**, o Início é o perfil dela: a foto, quem segue, os selos, o botão **Seguir**, o valor da
   coleção com a linha dos últimos dias e os cards dela (**Atividade**), e os **Números** dela.

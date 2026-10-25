@@ -224,7 +224,7 @@ Veja `cardline/web/CLAUDE.md`.
 - **Seguir, feed e rankings** (`follows.py`, `feed.py`, `rankings.py`): seguir é de mão única; no perfil privado vira
   pedido. O feed junta os cards (`events`) das contas que quem vê pode ver (`feed.visible`, sem o acesso do
   administrador). `db.record_value` confere os marcos da coleção e o avanço das listas a cada mudança. Os rankings são
-  calculados na hora, por jogo, só com quem ligou `users.ranked` (mais quem vê, marcado como só dele).
+  calculados na hora, por jogo, com quem está com `users.ranked` ligado (vem ligado; mais quem vê, marcado como só dele).
 - **Excluir a conta** (`accounts.py`): apaga tudo o que é dela. A conta do administrador não sai por ali.
 - **`users.prefs`:** as opções da última pipeline criada, menos a liberação para os parceiros.
 

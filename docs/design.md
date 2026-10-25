@@ -519,9 +519,10 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   linha (`.rowacts`): "Aceitar" (`ghost small`, repete por linha) e "Recusar" (`.linkbtn`). O diálogo **Seguir** (o número
   de seguidores) tem o seletor Seguidores | Seguindo, as linhas com "Remover" ou "Deixar de seguir" (texto) e a busca pelo @
   (`personSearch`), que abre o perfil.
-- **Os rankings**: a chave "Aparecer nos rankings" no topo (`.kv.formrows` com o rodapé que muda com ela), o seletor
-  Seguindo | Todos e um bloco por ranking (`.panel.tradegroup.rankboard`): o título, o período numa pílula ("este mês") e
-  as linhas com a posição, a foto, o nome e o número à direita. A sua linha diz "Você", tem um fundo raso e, sem a chave,
+- **Os rankings**: a chave "Aparecer nos rankings" fica no menu da foto, em Perfil (pedido do dono, 25/10/2026: é um
+  ajuste da conta, como "Perfil público"); desligada, o topo dos Rankings tem uma nota com "Mudar no perfil", que abre o
+  menu. Depois vêm o seletor Seguindo | Todos e um bloco por ranking (`.panel.tradegroup.rankboard`): o título, o período numa pílula ("este mês") e
+  as linhas com a posição, a foto, o nome e o número à direita. A sua linha diz "Você", tem um fundo raso e, com a chave desligada,
   "só você vê"; fora do top 10, ela vem depois de um "⋯". No computador, dois rankings por linha.
 - **No computador o feed é uma coluna de até 680 px**, centrada: a capa do vídeo na largura toda (1200 px) ocupava a tela.
 - **Cada pedaço da linha de baixo é um `<span>`** (o ranking da sorte tem três): os spans não quebram, e um texto só

@@ -1269,9 +1269,12 @@ pedido para seguir) e o Collectr (feed social e portfólios, mas compartilha por
 **Decisões do dono** (as quatro recomendações, aceitas):
 - **Seguir:** perfil público segue na hora. Perfil privado recebe um pedido, e aprovar cria o compartilhamento de hoje
   (`shares`), então o `can_see` continua sendo a única regra de quem vê o quê.
-- **Rankings só para quem liga a chave** "Aparecer nos rankings", que nunca vem ligada (como a dos parceiros): o ranking
-  mostra o valor da coleção a quem nem tem o link, como a busca por @ (veja "Privacidade e contas"). Quem não liga vê a
-  própria posição entre quem segue, só para si.
+- **"Aparecer nos rankings" vem ligada, e a chave fica no perfil** (pedido do dono, 25/10/2026, mudando a decisão de
+  24/10, quando ela nunca vinha ligada e ficava também no topo dos Rankings). A migração 44 ligou a chave de todas as
+  contas (só uma tinha ligado; ninguém tinha desligado). A chave fica no menu da foto, em Perfil; os Rankings só avisam
+  quem desligou ("Mudar no perfil"). Quem desliga vê a própria posição, só para si. Com a chave vindo ligada, a base
+  legal dos rankings na política deixou de ser o consentimento e passou a ser o legítimo interesse (só mostram o que
+  quem pode ver o perfil já vê, com a saída a um toque): ponto para a revisão do advogado.
 - **O valor aparece exato** no feed e nos rankings: o perfil público já mostra o valor da coleção.
 - **A página abre no Início**, que vira a primeira aba (`#/inicio`; `#/estatisticas` e `#/resumo` continuam abrindo).
 

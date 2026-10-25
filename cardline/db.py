@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 43
+SCHEMA_VERSION = 44
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -299,7 +299,7 @@ CREATE TABLE IF NOT EXISTS users (  -- contas (entrar com o Google)
     last_seen  TEXT,                          -- o último acesso ao site (a sessão renova, então não é só o login)
     name_edited INTEGER NOT NULL DEFAULT 0,   -- o nome foi escolhido no cardline: o do Google não o troca mais
     prefs      TEXT,                          -- JSON: as opções da última pipeline criada (moeda, chaves, cores)
-    ranked     INTEGER NOT NULL DEFAULT 0     -- aparece nos rankings (a pessoa liga; nunca vem ligado)
+    ranked     INTEGER NOT NULL DEFAULT 1     -- aparece nos rankings (vem ligado; desliga no menu da foto)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -541,12 +541,13 @@ MIGRATIONS = {
                      con.execute("UPDATE users SET last_seen = last_login WHERE last_seen IS NULL")),
     28: lambda con: con.execute("UPDATE users SET public = 1"),  # o perfil passa a nascer público, e os de hoje também
     43: lambda con: _social(con),  # seguir, o feed e os rankings (as tabelas nascem pelo SCHEMA)
+    44: lambda con: con.execute("UPDATE users SET ranked = 1"),  # aparecer nos rankings passa a vir ligado (pedido do dono)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
 
 
 def _social(con: sqlite3.Connection) -> None:
-    """Seguir, o feed e os rankings: a chave de aparecer nos rankings (desligada) e os cards do que já aconteceu."""
+    """Seguir, o feed e os rankings: a chave de aparecer nos rankings e os cards do que já aconteceu."""
     from . import feed
 
     _add_column(con, "users", "ranked", "INTEGER NOT NULL DEFAULT 0")

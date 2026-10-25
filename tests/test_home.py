@@ -194,7 +194,7 @@ def test_milestones_and_list_progress_become_cards_once(settings, people):
         assert got["cards"]["n"] == 100 and got["value"]["usd"] == 250
 
 
-def test_rankings_only_show_who_opted_in_and_mark_your_own_position(settings, people):
+def test_rankings_show_everyone_who_did_not_turn_them_off_and_mark_your_own_position(settings, people):
     con, boss, friend, third = people
     today = date.today()
     with con:
@@ -212,7 +212,7 @@ def test_rankings_only_show_who_opted_in_and_mark_your_own_position(settings, pe
     done_run(settings, con, third.id, [("crd_1", 1, 18.0), ("crd_2", 2, 3.0), ("crd_2", 3, 3.0)], paid_usd=12.0)
     done_run(settings, con, boss.id, [("crd_1", 1, 9.0)], paid_usd=4.0, name="dono.mp4")
     db.record_value(con)
-    auth.set_profile(con, third.id, ranked=True)
+    assert con.execute("SELECT COUNT(*) FROM users WHERE ranked = 1").fetchone()[0] == 3  # a chave vem ligada
     with TestClient(create_app(settings)) as client:
         def as_(user):
             client.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
@@ -221,7 +221,8 @@ def test_rankings_only_show_who_opted_in_and_mark_your_own_position(settings, pe
             data = client.get("/api/rankings", params={"game": "lorcana", "scope": "todos", **params}).json()
             return next(b for b in data["boards"] if b["key"] == key)
 
-        as_(boss)  # o dono não ligou a chave: ele se vê, marcado como só dele; os outros não o veem
+        as_(boss)  # o dono desliga a chave (no menu da foto): ele se vê, marcado como só dele; os outros não o veem
+        assert client.patch("/api/profile", json={"ranked": False}).json()["ranked"] is False
         valor = board("valor")
         assert [(r["user"]["handle"], r["me"]) for r in valor["rows"]] == [("outra", False), ("dono", True)]
         assert valor["me"] == {"rank": 2, "hidden": True}
@@ -240,13 +241,12 @@ def test_rankings_only_show_who_opted_in_and_mark_your_own_position(settings, pe
         assert client.patch("/api/profile", json={"ranked": True}).json()["ranked"] is True
         as_(third)
         assert [r["user"]["handle"] for r in board("puxada")["rows"]] == ["outra", "dono"]
-        # o perfil privado da amiga, mesmo ligando a chave, só aparece para quem a vê
-        auth.set_profile(con, friend.id, ranked=True)
+        # o perfil privado da amiga, com a chave ligada, só aparece para quem a vê
         done_run(settings, con, friend.id, [("crd_1", 1, 50.0)], paid_usd=4.0, name="amiga.mp4")
         assert "amiga" not in [r["user"]["handle"] for r in board("puxada")["rows"]]
 
 
-def test_old_database_gets_the_rankings_switch_and_the_cards_of_what_already_happened(settings, people):
+def test_old_database_gets_the_rankings_switch_on_and_the_cards_of_what_already_happened(settings, people):
     con, boss, *_ = people
     run_id = done_run(settings, con, boss.id, [("crd_1", 1, 8.0)])
     with con:
@@ -264,7 +264,8 @@ def test_old_database_gets_the_rankings_switch_and_the_cards_of_what_already_hap
     con.execute("PRAGMA user_version = 42")
     con.close()
     con = db.connect(settings.db_path)
-    assert "ranked" in {r[1] for r in con.execute("PRAGMA table_info(users)")}
+    # a coluna nasce (43) e todas as contas passam a aparecer nos rankings (44: a chave vem ligada)
+    assert rows(con, "SELECT DISTINCT ranked FROM users") == [(1,)]
     assert rows(con, "SELECT kind, ref, created_at FROM events ORDER BY id") == [
         ("run", str(run_id), con.execute("SELECT finished_at FROM runs WHERE id = ?", (run_id,)).fetchone()[0]),
         ("value", "500", "2026-10-02T10:00:00-03:00")]

@@ -73,7 +73,7 @@ def test_public_profile_is_open_to_view_and_private_explains_how_to_get_in(setti
         assert "log" in client.get(f"/api/runs/{run_id}").json()
         assert client.get(f"/runs/{run_id}/pipeline.log").status_code == 200
         assert client.patch("/api/profile", json={"public": False}).json() == {"handle": "dono", "public": False, "name": "Dono Silva",
-                                                                               "ranked": False}
+                                                                               "ranked": True}
         assert client.patch("/api/profile", json={"handle": "a b"}).status_code == 400
 
 
