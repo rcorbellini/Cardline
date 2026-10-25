@@ -257,7 +257,9 @@ nova ou existente."). Nas Cartas, os mesmos títulos: **Adicionar único** ("Man
 - **Uma lista só, na ordem do dono** (sem grupos por tipo): a ordem decide quem pega as cópias entre as exclusivas. A
   alça ⠿ (`.draghandle`, `touch-action: none`) fica à esquerda, fora do link; o arraste é com pointer events (a linha
   segue o dedo com `transform` e troca de lugar no DOM ao passar a metade da vizinha) e as setas do teclado fazem o
-  mesmo. Durante o arraste, `listDrag` impede o `renderLists()` de redesenhar. Nota curta embaixo explica a ordem.
+  mesmo. O código é o `sortable(caixa, salvar)`, o mesmo da fila do Admin; durante o arraste, `caixa._dragging` impede
+  o redesenho. Os eventos de mover e soltar vêm da janela: trocar a linha de lugar no DOM tira a captura do ponteiro, e o
+  arraste parava na primeira troca (24/10/2026). Nota curta embaixo explica a ordem.
   A lixeira (`.listdel`, cinza, vermelha no hover) fica à direita, fora do link, e pede confirmação (o dono pediu
   excluir dali). Com ela, a coluna "para completar" espremia o nome em 320 px: até 480 px o valor desce para uma
   linha própria (`.svalm`) e a coluna some.
@@ -432,6 +434,12 @@ busca de carta do "Adicionar carta" (`.pickcards`).
 - **As contas como linhas** (`.runrow.userrow`): a foto, o nome, o e-mail, os números e o uso de hoje; o plano e a
   ação à direita. No celular, o plano e a ação descem para baixo dos dados, para o e-mail caber inteiro.
 - **A ação da linha:** "Tornar Premium" é `.btn.ghost small` (repete por linha); "Voltar ao grátis" é `.linkbtn`.
+- **A fila** (`#/admin/fila`, sub-aba entre Painel e Sets, 24/10/2026, pedido do dono): dois blocos `.panel.tradegroup`,
+  "Rodando" e "Na fila", com as linhas das listas (`.listrows`, `.runrow.queuerow`): a foto da conta no lugar do leque,
+  "Cadastro #12", "@nome · jogo · entrou/começou" e, rodando, a barra com o passo. Na fila, a alça ⠿ à esquerda (o
+  mesmo `sortable` das listas, a referência do HIG já anotada lá) e "Tirar" (`.linkbtn`, não apaga nada) à direita;
+  rodando, "Parar" (`.btn.ghost.small.danger`, perde o passo em andamento). As duas ações pedem confirmação no `ask()`.
+  A página se atualiza a cada 2 s com algo na fila, sem redesenhar no meio do arraste.
 
 ### Detalhes (carta, selado)
 - Chave e valor em lista agrupada, como os Ajustes do iOS: `<dl class="kv">` com `kv(rótulo, valor, destacar)`. O

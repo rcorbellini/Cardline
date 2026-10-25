@@ -268,10 +268,11 @@ def create_run(
     with con:
         run_id = con.execute(
             "INSERT INTO runs(kind, video, video_name, video_sha1, dir, status, paid, paid_currency, paid_usd, set_hint,"
-            " options, created_at, user_id, game, released_at) VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " options, created_at, user_id, game, released_at, queue_pos)"
+            f" VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN NULL ELSE {QUEUE_END} END)",
             (kind, _stored_path(settings, video), video_name or video.name, sha1, "held" if hold else "queued", paid,
              paid_currency if paid else None, to_usd(settings, paid, paid_currency), set_hint or None, json.dumps(options),
-             db.now(), user_id, game, None if hold else db.now()),
+             db.now(), user_id, game, None if hold else db.now(), hold),
         ).lastrowid
         folder = owner_folder(settings, user_id) / str(run_id)
         folder.mkdir(parents=True, exist_ok=True)
@@ -882,9 +883,39 @@ def release(settings: Settings, run_id: int) -> None:
     """A pipeline que aguardava o limite do dia entra na fila (e passa a contar no limite de hoje)."""
     con = db.connect(settings.db_path)
     with con:
-        if not con.execute("UPDATE runs SET status = 'queued', released_at = ? WHERE id = ? AND status = 'held'",
+        if not con.execute(f"UPDATE runs SET status = 'queued', released_at = ?, queue_pos = {QUEUE_END} WHERE id = ? AND status = 'held'",
                            (db.now(), run_id)).rowcount:
             raise RuntimeError(f"A pipeline #{run_id} não está aguardando.")
+
+
+# a ordem da fila: a vez de cada uma (`queue_pos`, que o Admin → Fila muda); quem entra na fila vai para o fim. As sem
+# vez (de antes da migração 42) vêm primeiro, como rodavam: pela data
+QUEUE_ORDER = "queue_pos, created_at, id"
+QUEUE_END = "(SELECT COALESCE(MAX(queue_pos), 0) + 1 FROM runs WHERE status = 'queued')"
+
+
+def queue(con: sqlite3.Connection) -> list[sqlite3.Row]:
+    """As pipelines na fila (de todas as contas), na ordem em que vão rodar."""
+    return con.execute(f"SELECT * FROM runs WHERE status = 'queued' ORDER BY {QUEUE_ORDER}").fetchall()
+
+
+def reorder(settings: Settings, ids: list[int]) -> None:
+    """Muda a ordem da fila: as pipelines de `ids` vão na frente, nessa ordem, e as outras da fila (uma que entrou
+    enquanto o administrador arrastava) continuam depois, na ordem de antes."""
+    con = db.connect(settings.db_path)
+    with con:
+        waiting = [r["id"] for r in queue(con)]
+        order = [i for i in dict.fromkeys(ids) if i in waiting] + [i for i in waiting if i not in ids]
+        con.executemany("UPDATE runs SET queue_pos = ? WHERE id = ? AND status = 'queued'",
+                        [(n, run_id) for n, run_id in enumerate(order, 1)])
+
+
+def dequeue(settings: Settings, run_id: int, reason: str) -> bool:
+    """Tira a pipeline da fila sem rodar: ela fica interrompida, para continuar depois de onde ia começar."""
+    con = db.connect(settings.db_path)
+    with con:
+        return con.execute("UPDATE runs SET status = 'interrupted', error = ?, queue_pos = NULL WHERE id = ? AND status = 'queued'",
+                           (reason, run_id)).rowcount > 0
 
 
 def enqueue(settings: Settings, run_id: int, from_step: str | None = None) -> None:
@@ -904,7 +935,7 @@ def enqueue(settings: Settings, run_id: int, from_step: str | None = None) -> No
     if run["status"] in ("queued", "running"):
         raise RuntimeError(f"A pipeline #{run_id} já está na fila ou rodando.")
     with con:
-        con.execute("UPDATE runs SET status = 'queued', resume_from = ?, error = NULL WHERE id = ?",
+        con.execute(f"UPDATE runs SET status = 'queued', resume_from = ?, error = NULL, queue_pos = {QUEUE_END} WHERE id = ?",
                     (from_step or first_step_to_run(con, run), run_id))
 
 

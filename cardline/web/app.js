@@ -1445,9 +1445,8 @@ function dupChip(r) {  // as mesmas cartas de outra pipeline (ordem, foil e repe
 }
 let runKind = store.get('runkind', 'todas');
 if (runKind === 'atualizacao') runKind = 'todas';  // as atualizações abrem pelo link, não ficam lembradas
-function queueLabel(r) {  // o servidor roda uma pipeline por vez, na ordem em que entraram na fila
-  const ahead = S.runsAll.filter(x => x.id !== r.id && (x.status === 'running'
-    || (x.status === 'queued' && (x.created_at < r.created_at || (x.created_at === r.created_at && x.id < r.id))))).length;
+function queueLabel(r) {  // o servidor roda uma pipeline por vez, de todas as contas, na ordem da fila (o administrador pode mudar)
+  const ahead = r.queue_ahead ?? 0;
   return ahead ? `Na fila · ${ahead} na frente` : 'Na fila · começa em seguida';
 }
 // ícones das redes onde a pipeline já tem post vinculado
@@ -5020,6 +5019,84 @@ $('#view-admin').addEventListener('click', async ev => {
   const p = ev.target.closest('[data-partner-run]');
   if (p) newPartnerRun(+p.dataset.partnerRun);
 });
+// ---- a fila do servidor (Admin → Fila): a pipeline rodando e as que esperam, de todas as contas. Arrastar pelo ⠿ muda
+// a ordem; "Tirar" deixa a pipeline interrompida (o dono põe de volta com "Continuar"); "Parar" mata a que está rodando ----
+let queueTimer = null;
+async function loadQueue() {
+  clearTimeout(queueTimer);
+  if (currentView() !== 'fila') return;
+  if (!S.me?.admin) { patch($('#view-fila'), '<p class="empty">Só o administrador vê a fila.</p>'); return; }
+  if (!$('#view-fila')._dragging) {
+    try { S.queue = await api('/api/admin/queue'); } catch (e) { patch($('#view-fila'), `<p class="empty">${esc(e.message)}</p>`); return; }
+    renderQueue();
+  }
+  queueTimer = setTimeout(loadQueue, S.queue?.running.length || S.queue?.queued.length ? 2000 : 8000);
+}
+const since = a => {  // "3min", "1h 05min": há quanto tempo a pipeline roda
+  const m = Math.max(0, Math.round((Date.now() - new Date(a)) / 60e3));
+  return m < 60 ? `${m}min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min`;
+};
+function queueRunRow(r, running) {
+  const href = r.mine || !r.user?.handle ? `#/pipelines/${r.id}` : `/@${encodeURIComponent(r.user.handle)}#/pipelines/${r.id}`;
+  const who = r.user ? (r.mine ? 'você' : r.user.handle ? `@${esc(r.user.handle)}` : esc(r.user.name || '?')) : 'sem dono';
+  const game = S.meta.games.find(g => g.key === r.game)?.short || r.game;
+  const p = Math.round((r.progress ?? 0) * 100);
+  return `<a class="runrow queuerow" href="${href}">
+    ${r.user ? avatar(r.user, 'row') : '<span class="runfan blank"></span>'}
+    <span class="rinfo">
+      <span class="rtitle"><b>${RUN_NAME[r.kind] || r.kind} #${r.id}</b></span>
+      <small><span>${who}</span> · <span>${esc(game)}</span> · ${running ? `<span>começou ${dtShort(r.started_at)}</span> · <span>há ${since(r.started_at)}</span>`
+        : `<span>entrou ${dtShort(r.released_at || r.created_at)}</span>`}</small>
+      ${running ? `<div class="bar"><i style="width:${p}%"></i></div><small>${esc([r.step_label, r.message].filter(Boolean).join(' · '))}</small>`
+        : r.resume_label ? `<small>reprocessa a partir de “${esc(r.resume_label)}”</small>` : ''}
+    </span></a>`;
+}
+function renderQueue() {
+  const q = S.queue, box = $('#view-fila');
+  if (!q) { patch(box, '<p class="empty">Carregando…</p>'); return; }
+  if (box._dragging) return;
+  patch(box, `<div class="toolbar"><h2>Fila</h2></div>
+    <section class="panel tradegroup"><div class="blockhead"><h3>Rodando</h3></div>
+      ${q.running.length ? `<ul class="slist runlist listrows">${q.running.map(r => `<li>${queueRunRow(r, true)}
+        <button type="button" class="btn ghost small danger qact" data-queue-stop="${r.id}">Parar</button></li>`).join('')}</ul>`
+        : '<p class="kvnote">Nenhuma pipeline rodando agora.</p>'}</section>
+    <section class="panel tradegroup"><div class="blockhead"><h3>Na fila</h3>${q.queued.length ? `<span class="kindchip">${q.queued.length}</span>` : ''}</div>
+      ${q.queued.length ? `<ul class="slist runlist listrows" id="queue-list">${q.queued.map(r => `<li data-lid="${r.id}">
+        <button type="button" class="draghandle" data-drag aria-label="Mover a pipeline #${r.id} na fila (setas para cima e para baixo)" title="Arraste para mudar a ordem">${GRIP}</button>
+        ${queueRunRow(r, false)}
+        <button type="button" class="linkbtn qact" data-queue-out="${r.id}">Tirar</button></li>`).join('')}</ul>`
+        : '<p class="kvnote">Nenhuma pipeline esperando.</p>'}</section>
+    ${q.queued.length > 1 ? '<p class="kvnote">Arraste pelo ⠿ para mudar a ordem: a de cima roda primeiro. As que entrarem depois vão para o fim.</p>' : ''}
+    <p class="error" id="queue-error" hidden></p>`);
+}
+async function queueAct(call) {  // a resposta já é a fila nova
+  try { S.queue = await call(); $('#queue-error').hidden = true; }
+  catch (e) { $('#queue-error').textContent = e.message; $('#queue-error').hidden = false; }
+  renderQueue();
+}
+sortable($('#view-fila'), async (ul, focus) => {
+  const ids = [...ul.children].map(li => +li.dataset.lid);
+  if (ids.join() === S.queue.queued.map(r => r.id).join()) return;
+  S.queue.queued.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));  // na hora, sem esperar o servidor
+  await queueAct(() => api('/api/admin/queue', json({ ids }, 'PUT')));
+  if (focus) document.querySelector(`#view-fila [data-lid="${focus}"] [data-drag]`)?.focus();
+});
+$('#view-fila').addEventListener('click', async ev => {
+  const out = ev.target.closest('[data-queue-out]'), stop = ev.target.closest('[data-queue-stop]');
+  const r = (out || stop) && [...S.queue.running, ...S.queue.queued].find(x => x.id === +(out || stop).dataset[out ? 'queueOut' : 'queueStop']);
+  if (!r) return;
+  const other = r.mine ? '' : ' O dono recebe um aviso.';
+  if (out && await ask(`Tirar a pipeline #${r.id} da fila?`, { ok: 'Tirar',
+    text: `Ela fica interrompida e não roda. “Continuar”, na página dela, põe de volta no fim da fila.${other}` })) {
+    out.disabled = true;
+    queueAct(() => api(`/api/admin/queue/${r.id}`, { method: 'DELETE' }));
+  }
+  if (stop && await ask(`Parar a pipeline #${r.id}?`, { ok: 'Parar', danger: true,
+    text: `O que ela está fazendo agora se perde. Ela fica interrompida e “Continuar” recomeça do último ponto guardado.${other}` })) {
+    stop.disabled = true; stop.textContent = 'Parando…';
+    queueAct(() => api(`/api/admin/queue/${r.id}/stop`, { method: 'POST' }));
+  }
+});
 // o vídeo original liberado para os parceiros roda de novo numa conta (a sua ou a de um parceiro), com o logo, a
 // narração e as redes dela; as cartas não entram na coleção dessa conta, e a pipeline não conta no limite do dia
 function newPartnerRun(source) {
@@ -5656,13 +5733,12 @@ function listRow(l) {
     ${left ? `<span class="sval"><b class="num">${money(l.missing_usd)}</b><small>para completar</small></span>` : ''}
   </a>${RO() ? '' : `<button type="button" class="listdel" data-list-del="${l.id}" aria-label="Excluir a lista “${esc(l.name)}”" title="Excluir a lista">${TRASH}</button>`}</li>`;
 }
-let listDrag = null;  // a lista sendo arrastada: a visão geral não se redesenha no meio do arraste
 function renderLists() {
   const box = $('#col-listas');
   if (colTab !== 'listas') return;
   if (!S.lists) { patch(box, '<p class="empty">Carregando as listas…</p>'); return; }
   if (S.listId) { renderList(); return; }
-  if (listDrag) return;
+  if (box._dragging) return;  // no meio do arraste, a visão geral não se redesenha
   box.dataset.list = '';  // a visão geral substitui a página da lista
   LV = null;
   const ls = S.lists.lists, who = RO() ? `@${esc(S.viewAs.handle)}` : '';
@@ -5702,36 +5778,42 @@ async function saveListOrder(ul, focus) {
   await loadLists();
   if (focus) document.querySelector(`#col-listas [data-lid="${focus}"] [data-drag]`)?.focus();
 }
-$('#col-listas').addEventListener('pointerdown', ev => {
-  const h = ev.target.closest('[data-drag]');
-  if (!h || ev.button > 0) return;
-  ev.preventDefault();
-  const li = h.closest('li'), ul = li.parentElement;
-  listDrag = { y: ev.clientY, top: li.offsetTop };
-  li.classList.add('dragging');
-  h.setPointerCapture(ev.pointerId);
-  const move = e => {  // a linha vai para antes da primeira cuja metade fica abaixo do dedo
-    const next = [...ul.children].find(x => x !== li && e.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
-    if (next ? li.nextElementSibling !== next : ul.lastElementChild !== li) ul.insertBefore(li, next || null);
-    li.style.transform = `translateY(${e.clientY - listDrag.y - (li.offsetTop - listDrag.top)}px)`;
-  };
-  const end = () => {
-    h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', end); h.removeEventListener('pointercancel', end);
-    li.style.transform = ''; li.classList.remove('dragging'); listDrag = null;
-    saveListOrder(ul);
-  };
-  h.addEventListener('pointermove', move); h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
-});
-$('#col-listas').addEventListener('keydown', ev => {
-  const h = ev.target.closest('[data-drag]');
-  if (!h || !['ArrowUp', 'ArrowDown'].includes(ev.key)) return;
-  ev.preventDefault();
-  const li = h.closest('li'), ul = li.parentElement;
-  if (ev.key === 'ArrowUp' && li.previousElementSibling) ul.insertBefore(li, li.previousElementSibling);
-  else if (ev.key === 'ArrowDown' && li.nextElementSibling) ul.insertBefore(li.nextElementSibling, li);
-  else return;
-  saveListOrder(ul, li.dataset.lid);
-});
+// arrastar pelo ⠿ para mudar a ordem de uma lista de linhas (as listas da coleção, a fila do Admin); no teclado, as setas.
+// A linha segue o dedo e troca de lugar ao passar a metade da vizinha; `box._dragging` segura o redesenho no meio do arraste
+function sortable(box, save) {
+  box.addEventListener('pointerdown', ev => {
+    const h = ev.target.closest('[data-drag]');
+    if (!h || ev.button > 0) return;
+    ev.preventDefault();
+    const li = h.closest('li'), ul = li.parentElement;
+    const start = { y: ev.clientY, top: li.offsetTop };
+    box._dragging = true;
+    li.classList.add('dragging');
+    const move = e => {  // a linha vai para antes da primeira cuja metade fica abaixo do dedo
+      const next = [...ul.children].find(x => x !== li && e.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+      if (next ? li.nextElementSibling !== next : ul.lastElementChild !== li) ul.insertBefore(li, next || null);
+      li.style.transform = `translateY(${e.clientY - start.y - (li.offsetTop - start.top)}px)`;
+    };
+    // os eventos vêm da janela: trocar a linha de lugar no DOM tira a captura do ponteiro (o arraste parava na primeira troca)
+    const end = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      li.style.transform = ''; li.classList.remove('dragging'); box._dragging = false;
+      save(ul);
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+  box.addEventListener('keydown', ev => {
+    const h = ev.target.closest('[data-drag]');
+    if (!h || !['ArrowUp', 'ArrowDown'].includes(ev.key)) return;
+    ev.preventDefault();
+    const li = h.closest('li'), ul = li.parentElement;
+    if (ev.key === 'ArrowUp' && li.previousElementSibling) ul.insertBefore(li, li.previousElementSibling);
+    else if (ev.key === 'ArrowDown' && li.nextElementSibling) ul.insertBefore(li.nextElementSibling, li);
+    else return;
+    save(ul, li.dataset.lid);
+  });
+}
+sortable($('#col-listas'), saveListOrder);
 function offersHtml(l) {  // quem tem o que falta (na sua lista) ou o que você tem (na lista de outra pessoa)
   if (RO() && !S.me?.user) return `<p class="kvnote">Entre com a sua conta para oferecer a ${'@' + esc(S.viewAs.handle)} as cartas que faltam.</p>`;
   const o = S.offers?.id === l.id ? S.offers.data : null;
@@ -6600,6 +6682,7 @@ function currentView() {
   if (h.startsWith('#/nova')) return 'nova';
   if (h.startsWith('#/colecao')) return 'colecao';
   if (h.startsWith('#/admin/sets') || h.startsWith('#/sets')) return 'sets';  // os sets ficam no painel do administrador
+  if (h.startsWith('#/admin/fila')) return 'fila';
   if (h.startsWith('#/admin')) return 'admin';
   if (/^#\/negociacoes\/\d+/.test(h)) return 'trade';
   if (h.startsWith('#/negociacoes')) return 'trades';
@@ -6609,24 +6692,25 @@ async function route() {
   if (S.meta) applyUrl();
   const view = currentView();
   if (view === 'nova' && RO()) { location.hash = '#/pipelines'; return; }
-  if (view === 'sets' && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets
+  if (['sets', 'fila'].includes(view) && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets e da fila
   if (location.hash.startsWith('#/sets')) { location.hash = '#/admin/sets'; return; }
   if (['trades', 'trade'].includes(view) && RO()) {  // as negociações ficam no seu endereço
     location.href = S.me?.user ? `/@${S.me.user.handle}${location.hash}` : '/';
     return;
   }
-  for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin', 'trades', 'trade']) $('#view-' + v).hidden = v !== view;
-  $('#admin-tabs').hidden = !['admin', 'sets'].includes(view);
-  $('#admin-tabs').querySelectorAll('[data-subtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subtab === (view === 'sets' ? '#/admin/sets' : '#/admin'))));
+  for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin', 'fila', 'trades', 'trade']) $('#view-' + v).hidden = v !== view;
+  $('#admin-tabs').hidden = !['admin', 'fila', 'sets'].includes(view);
+  $('#admin-tabs').querySelectorAll('[data-subtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subtab === ({ sets: '#/admin/sets', fila: '#/admin/fila' }[view] || '#/admin'))));
   if (view === 'sets') loadSets();
   if (view === 'admin') loadAdmin();
+  loadQueue();  // só busca com a fila aberta (e para de atualizar ao sair dela)
   if (['resumo', 'nova', 'run', 'pipelines'].includes(view)) loadQuota();
   if (!RO()) ytSync();
   if (view === 'resumo') { refreshSocialStats(1800); pollTasks(); loadHistory(); }
   if (view === 'resumo' || view === 'colecao') loadSealed();
   document.querySelectorAll('nav.tabs a, .docktabs a').forEach(a => {
     const on = a.dataset.tab === view || (a.dataset.tab === 'pipelines' && ['run', 'job', 'nova'].includes(view))
-      || (a.dataset.tab === 'admin' && view === 'sets')
+      || (a.dataset.tab === 'admin' && ['sets', 'fila'].includes(view))
       || (a.dataset.tab === 'negociacoes' && ['trades', 'trade'].includes(view));
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     const nav = a.parentElement, r = a.getBoundingClientRect(), box = nav.getBoundingClientRect();
@@ -6697,6 +6781,7 @@ function renderAll() {
   if (view === 'job') renderJob();
   if (view === 'sets') renderSets();
   if (view === 'admin') renderAdmin();
+  if (view === 'fila') renderQueue();
   if (view === 'trades') renderTrades();
   if (view === 'trade') renderTrade();
   renderTradeBadge();

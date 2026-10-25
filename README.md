@@ -411,7 +411,7 @@ Um vídeo que já foi processado é recusado, com um link para a pipeline origin
 A lista agrupa as pipelines por mês. Cada linha mostra as três cartas que mais valem hoje (num registro de selados,
 os boosters), o tipo com o número, os sets, as redes onde já saiu, a data e o valor pago (ou, num cadastro, o valor
 no cadastro). À direita ficam o valor de hoje e o resultado; no celular, o resultado aparece só em %. O status só
-aparece quando pede atenção: na fila (com quantas há na frente), rodando (com a barra e o passo), falhou,
+aparece quando pede atenção: na fila (com quantas há na frente, contando as de todas as contas), rodando (com a barra e o passo), falhou,
 interrompida ou desatualizada. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros** e **Selados**.
 
 O link **Atualizações** (só do dono) abre a lista das atualizações: cada **↻ Atualizar preços**, **↻ Atualizar
@@ -785,6 +785,10 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
+| GET | `/api/admin/queue` | só o administrador: a pipeline rodando e as da fila (todas as contas), na ordem em que vão rodar |
+| PUT | `/api/admin/queue` | só o administrador: a ordem nova da fila (`{"ids": [...]}`); as que não vierem continuam depois |
+| DELETE | `/api/admin/queue/{id}` | só o administrador: tira da fila (fica interrompida; o dono recebe um aviso) |
+| POST | `/api/admin/queue/{id}/stop` | só o administrador: para a pipeline que está rodando (fica interrompida, continua do ponto guardado) |
 | GET | `/api/meta` | moedas e cotação, passos, sets, raridades e se o Ollama está disponível |
 | GET | `/api/collection` | cartas da coleção, agrupadas por carta e acabamento, com as cópias (cada uma com o `id` e o `condition`) |
 | POST | `/api/collection` | `{"card": "crd_…", "foil": false, "lang": "pt", "condition": "LP", "qty": 2}`: cópias avulsas, pelo preço de hoje |

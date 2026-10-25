@@ -25,6 +25,12 @@ vídeo pronto, e onde cada coisa mora.
    As opções usadas viram as `prefs` da conta, e o `Runner` acorda.
 3. **Execução** (`server.Runner`, uma thread). Pega a próxima pipeline `queued` e roda
    `python -m cardline run ID` num subprocesso, uma por vez, com o log em `pipeline.log`.
+   - **A ordem da fila** é `runs.queue_pos` (`pipeline.QUEUE_ORDER`): quem entra na fila (criar, liberar, reprocessar)
+     vai para o fim (`QUEUE_END`), de todas as contas. O Admin → Fila muda a ordem (`pipeline.reorder`), tira uma da
+     fila (`Runner.dequeue`: fica `interrupted`, e "Continuar" põe de volta) e para a que está rodando (`Runner.stop`).
+   - O subprocesso abre um grupo de processos próprio (`start_new_session`): parar manda SIGTERM ao grupo (o ffmpeg e a
+     voz vão junto) e, depois de 10 s, SIGKILL. A pipeline parada fica `interrupted`, com o `resume_from` do ponto guardado.
+   - O `Runner` escolhe a próxima e tira uma da fila sob o mesmo lock: a que já saiu da fila só para pelo `stop`.
    - O processo grava o progresso em `runs.progress` e `runs.message` (até ~3 vezes por segundo) e o estado de cada
      passo em `run_steps`.
    - **As etapas de dentro do passo** (`run_steps.parts`, JSON): o "Identificar cartas" avisa cada etapa da receita

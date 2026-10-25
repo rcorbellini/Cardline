@@ -94,6 +94,10 @@ class Runner:
         self.on_notice = on_notice  # um aviso novo foi gravado: manda para os celulares
         self._wake = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="cardline-runner", daemon=True)
+        self.lock = threading.Lock()  # escolher a próxima e tirar uma da fila não podem se cruzar
+        self.current: int | None = None  # a pipeline do processo de agora (do momento em que sai da fila)
+        self.proc: subprocess.Popen | None = None
+        self.stopped: int | None = None  # a pipeline que o administrador mandou parar
 
     def start(self) -> None:
         self._thread.start()
@@ -101,10 +105,45 @@ class Runner:
     def wake(self) -> None:
         self._wake.set()
 
+    def dequeue(self, run_id: int, reason: str) -> bool:
+        """Tira da fila a pipeline que ainda não começou (a que já saiu da fila só para pelo `stop`)."""
+        with self.lock:
+            return run_id != self.current and pipeline.dequeue(self.settings, run_id, reason)
+
+    def stop(self, run_id: int) -> bool:
+        """Para a pipeline que está rodando: o processo e os que ele abriu (ffmpeg, a voz) recebem SIGTERM e, se não saírem
+        em 10 s, SIGKILL. Ela fica interrompida, para continuar do ponto guardado."""
+        with self.lock:
+            proc = self.proc if run_id == self.current else None
+            if proc is None or proc.poll() is not None:
+                return False
+            self.stopped = run_id
+        for sig, wait in ((signal.SIGTERM, 10), (signal.SIGKILL, 5)):
+            try:
+                os.killpg(proc.pid, sig)
+            except ProcessLookupError:
+                break
+            deadline = time.time() + wait
+            while time.time() < deadline and self.current == run_id:
+                time.sleep(0.1)
+            if self.current != run_id:
+                break
+        return True
+
+    def _claim(self, con):
+        """A próxima da fila, já marcada como a de agora (sai da fila escolhida pelo administrador)."""
+        with self.lock:
+            row = con.execute(f"SELECT id, dir FROM runs WHERE status = 'queued' ORDER BY {pipeline.QUEUE_ORDER} LIMIT 1").fetchone()
+            if row is not None:
+                self.current = row["id"]
+                with con:
+                    con.execute("UPDATE runs SET queue_pos = NULL WHERE id = ?", (row["id"],))
+            return row
+
     def _loop(self) -> None:
         con = db.connect(self.settings.db_path)
         while True:
-            row = con.execute("SELECT id, dir FROM runs WHERE status = 'queued' ORDER BY created_at, id LIMIT 1").fetchone()
+            row = self._claim(con)
             if row is None:
                 self._wake.wait(5)
                 self._wake.clear()
@@ -117,18 +156,26 @@ class Runner:
                     [sys.executable, "-m", "cardline", "run", str(row["id"])],
                     cwd=self.settings.root, stdout=log, stderr=subprocess.STDOUT,
                     env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                    start_new_session=True,  # um grupo de processos próprio: parar a pipeline leva junto o ffmpeg e a voz
                 )
+                with self.lock:
+                    self.proc = proc
                 _, wait_status, usage = os.wait4(proc.pid, 0)  # além do código, o pico de memória do processo
                 code = proc.returncode = os.waitstatus_to_exitcode(wait_status)
-            dev_note = exit_note(code, usage.ru_maxrss, _ram_total_kb())
+            stopped = self.stopped == row["id"]
+            dev_note = None if stopped else exit_note(code, usage.ru_maxrss, _ram_total_kb())
             status = con.execute("SELECT status, step FROM runs WHERE id = ?", (row["id"],)).fetchone()
             if status and status["status"] in ("queued", "running"):  # o processo morreu sem registrar o fim
                 resume = pipeline.resume_after_crash(self.settings, con, row["id"], status["step"])
                 with con:
-                    con.execute("UPDATE runs SET status = 'failed', pid = NULL, finished_at = ?, error = ?, resume_from = ? WHERE id = ?",
-                                (db.now(), f"O processo da pipeline terminou com código {code}.", resume, row["id"]))
+                    con.execute("UPDATE runs SET status = ?, pid = NULL, finished_at = ?, error = ?, resume_from = ? WHERE id = ?",
+                                ("interrupted" if stopped else "failed", db.now(),
+                                 "Parada pelo administrador." if stopped else f"O processo da pipeline terminou com código {code}.",
+                                 resume, row["id"]))
                     con.execute("UPDATE run_steps SET status = 'failed', message = 'interrompido' WHERE run_id = ? AND status = 'running'",
                                 (row["id"],))
+            with self.lock:
+                self.current = self.proc = self.stopped = None
             try:  # o aviso para o dono: terminou ou falhou (o resto, como "aguardando", não avisa)
                 scan = self.settings.root / row["dir"] / "scan.json"
                 try:
@@ -425,6 +472,10 @@ class PackBody(BaseModel):
 
 class PlanBody(BaseModel):
     plan: str  # "free" ou "premium"
+
+
+class QueueOrderBody(BaseModel):
+    ids: list[int]  # a fila na ordem nova (Admin → Fila)
 
 
 class PartnerRunBody(BaseModel):
@@ -889,6 +940,11 @@ def create_app(settings: Settings) -> FastAPI:
                 groups.setdefault(ids, []).append(r["id"])
         return {rid: [o for o in g if o != rid] for g in groups.values() if len(g) > 1 for rid in g}
 
+    def queue_ahead(c, run_id: int) -> int:
+        ids = [r["id"] for r in pipeline.queue(c)]
+        running = c.execute("SELECT COUNT(*) FROM runs WHERE status = 'running'").fetchone()[0]
+        return running + (ids.index(run_id) if run_id in ids else 0)
+
     def run_json(c, run, detail: bool = False, dups: dict[int, list[int]] | None = None) -> dict:
         folder = settings.root / run["dir"]
         url = f"/runs/{folder.name}"
@@ -936,6 +992,8 @@ def create_app(settings: Settings) -> FastAPI:
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
             "unsure": to_review(scan) if scan else 0,
+            # quantas rodam antes dela (de todas as contas, na ordem da fila, que o administrador pode mudar)
+            "queue_ahead": queue_ahead(c, run["id"]) if run["status"] == "queued" else None,
             "steps": [{"name": n, "label": pipeline.label(run["kind"], n), **{k: steps.get(n, {}).get(k) for k in
                        ("status", "message", "started_at", "finished_at")},
                        "parts": json.loads(steps[n]["parts"]) if steps.get(n, {}).get("parts") else None}  # as etapas de dentro do passo
@@ -1864,6 +1922,61 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, str(e))
         except (ValueError, PermissionError) as e:
             raise HTTPException(400, str(e))
+
+    def queue_row(c, r, users) -> dict:
+        u = users.get(r["user_id"])
+        return {"id": r["id"], "kind": r["kind"], "game": r["game"], "status": r["status"], "video_name": r["video_name"],
+                "step": r["step"], "step_label": pipeline.label(r["kind"], r["step"]) if r["step"] else None,
+                "progress": r["progress"], "message": r["message"], "created_at": r["created_at"],
+                "released_at": r["released_at"], "started_at": r["started_at"],
+                # de onde ela começa, quando não é do começo (um reprocessamento)
+                "resume_label": pipeline.label(r["kind"], r["resume_from"].partition(":")[0])
+                if r["resume_from"] and r["resume_from"].partition(":")[0] in pipeline.steps_for(r["kind"])[1:] else None,
+                "mine": r["user_id"] == me(),
+                "user": {"id": u["id"], "name": u["name"], "handle": u["handle"], "picture": u["photo"] or u["picture"]} if u else None}
+
+    @app.get("/api/admin/queue")
+    def admin_queue():
+        """A fila do servidor (todas as contas): a pipeline rodando e as que esperam, na ordem em que vão rodar."""
+        require_admin("vê a fila do servidor")
+        c = con()
+        users = {u["id"]: u for u in c.execute("SELECT id, name, handle, photo, picture FROM users")}
+        running = c.execute("SELECT * FROM runs WHERE status = 'running' ORDER BY started_at").fetchall()
+        return {"running": [queue_row(c, r, users) for r in running],
+                "queued": [queue_row(c, r, users) for r in pipeline.queue(c)]}
+
+    @app.put("/api/admin/queue")
+    def admin_queue_order(body: QueueOrderBody):
+        """Muda a ordem da fila (arrastar no Admin → Fila)."""
+        require_admin("muda a ordem da fila")
+        pipeline.reorder(settings, body.ids)
+        return admin_queue()
+
+    def tell_owner(run_id: int, text: str) -> None:
+        """O dono fica sabendo quando o administrador mexe na fila de uma pipeline dele."""
+        owner_id = con().execute("SELECT user_id FROM runs WHERE id = ?", (run_id,)).fetchone()[0]
+        if owner_id not in (None, me()):
+            notify.add(con(), owner_id, "pipeline", text, f"#/pipelines/{run_id}", run_id=run_id)
+            push_job.wake()
+
+    @app.delete("/api/admin/queue/{run_id}")
+    def admin_dequeue(run_id: int):
+        """Tira da fila uma pipeline que ainda não começou. Ela fica interrompida: "Continuar" põe de volta."""
+        require_admin("mexe na fila do servidor")
+        if not runner.dequeue(run_id, "Tirada da fila pelo administrador."):
+            raise HTTPException(409, f"A pipeline #{run_id} não está mais na fila: atualize a página.")
+        tell_owner(run_id, f"O administrador tirou a pipeline #{run_id} da fila. Use “Continuar” para pôr de volta.")
+        return admin_queue()
+
+    @app.post("/api/admin/queue/{run_id}/stop")
+    def admin_stop(run_id: int):
+        """Para a pipeline que está rodando. Ela fica interrompida e continua do último ponto guardado."""
+        require_admin("mexe na fila do servidor")
+        if not runner.stop(run_id):
+            raise HTTPException(409, f"A pipeline #{run_id} não está rodando: atualize a página.")
+        tell_owner(run_id, f"O administrador parou a pipeline #{run_id}. Use “Continuar” para rodar de novo de onde parou.")
+        runner.wake()
+        return admin_queue()
 
     @app.post("/api/admin/partner-runs", status_code=201)
     def partner_run(body: PartnerRunBody):

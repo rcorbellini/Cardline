@@ -88,7 +88,10 @@ uma versão mais nova do cardline").
   - de cada pipeline: `runs/u<conta>/<id>/pipeline.log`, que também aparece na página para o dono;
   - da sincronização de sets: `data/cache/sync.log`, que também fica na linha dela em Pipelines → Atualizações.
 - **Fila e estado:** as tabelas `runs` (status `queued`, `running`, `held`, `failed`, `interrupted`, `stale`,
-  `done`) e `jobs`. A página de cada pipeline mostra o erro e oferece "continuar de onde parou".
+  `done`; a ordem da fila em `queue_pos`) e `jobs`. A página de cada pipeline mostra o erro e oferece "continuar de onde parou".
+- **Admin → Fila** mostra a pipeline rodando e as que esperam, de todas as contas: arrastar pelo ⠿ muda a ordem,
+  **Tirar** deixa uma interrompida sem rodar e **Parar** mata a que está rodando (o processo e os filhos dele). Nos dois
+  casos o dono de outra conta recebe um aviso, e "Continuar" na página da pipeline põe de volta no fim da fila.
 - **Catálogo:** Admin → Sets (só o administrador) sincroniza e baixa sets, com fila. Pela linha de comando:
   `uv run cardline sync`, ou `--game magic --sets fra`. Com o servidor no ar, prefira a página: a fila evita
   duas sincronizações ao mesmo tempo.

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -87,7 +87,8 @@ CREATE TABLE IF NOT EXISTS runs (
     finished_at   TEXT,
     user_id       INTEGER,                    -- dono (contas)
     game          TEXT NOT NULL DEFAULT 'lorcana',
-    released_at   TEXT                        -- quando entrou na fila (conta no limite do dia); vazio = aguardando o limite
+    released_at   TEXT,                       -- quando entrou na fila (conta no limite do dia); vazio = aguardando o limite
+    queue_pos     REAL                        -- a vez na fila: entra no fim, e o administrador muda no Admin → Fila
 );
 
 CREATE TABLE IF NOT EXISTS run_steps (
@@ -487,6 +488,7 @@ MIGRATIONS = {
     25: lambda con: _add_column(con, "collection", "tradable", "INTEGER"),  # as listas nascem pelo SCHEMA
     26: lambda con: _list_modes(con),
     27: lambda con: _close_live_lists(con),
+    42: lambda con: _add_column(con, "runs", "queue_pos", "REAL"),  # a ordem da fila escolhida no Admin → Fila
     41: lambda con: _add_column(con, "run_steps", "parts", "TEXT"),  # as etapas de dentro do passo, cada uma com a barra dela
     40: lambda con: _add_column(con, "collection", "video_end", "REAL"),  # o fim do trecho da carta no vídeo (o exemplar mostra início e fim)
     39: lambda con: _add_column(con, "sets", "printed_size", "INTEGER"),  # o "235/261" do rodapé (o próximo sync de Magic preenche)

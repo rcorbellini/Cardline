@@ -1875,3 +1875,8 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .lostfront { transform: rotate(6deg); display: grid; place-items: center; font: 800 46px/1 system-ui, sans-serif; color: var(--text);
   background: color-mix(in srgb, var(--text) 8%, var(--bg)); border: 1.5px solid color-mix(in srgb, var(--text) 26%, transparent);
   box-shadow: 0 10px 24px rgb(0 0 0 / .25); }
+
+/* a fila do servidor (Admin → Fila): as linhas das listas (⠿, a pipeline e a ação à direita, fora do link) */
+.runrow.queuerow { grid-template-columns: 44px minmax(0, 1fr); }
+.listrows > li > .qact { flex: none; margin: 0 12px 0 4px; }
+@media (max-width: 380px) { .runrow.queuerow { grid-template-columns: 40px minmax(0, 1fr); } .listrows > li > .qact { margin-right: 8px; } }

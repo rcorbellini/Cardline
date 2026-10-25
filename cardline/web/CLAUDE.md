@@ -20,7 +20,8 @@ Os testes não rodam o JavaScript da página.
   gerados por `scripts/make_brand.py` a partir de `docs/marca/`.
 - **As rotas ficam no hash**, e `currentView()` decide a tela:
   - `#/colecao` (onde a página abre), `#/estatisticas` (a view `resumo`; `#/resumo` ainda funciona), `#/pipelines`,
-    `#/pipelines/ID`, `#/nova`, `#/admin` e `#/admin/sets` (a view `sets`: só o administrador; `#/sets` leva para lá);
+    `#/pipelines/ID`, `#/nova`, `#/admin`, `#/admin/fila` (a view `fila`: a fila do servidor) e `#/admin/sets` (a view `sets`;
+    as duas só para o administrador; `#/sets` leva para lá);
   - `#/negociacoes` e `#/negociacoes/ID` são as negociações, sempre no seu endereço (no perfil de outra pessoa, o
     link leva para o seu);
   - `#/atualizacoes/ID` é uma linha de atualização ou de sincronização;
