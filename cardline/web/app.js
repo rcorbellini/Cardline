@@ -3205,7 +3205,7 @@ function editPack(uid) {
 let videoMode = 'narrated';  // quando as duas versões existem: com ou sem narração
 const videoWhere = new Map();  // a pipeline → onde assistir (aqui ou uma rede), escolhido na página
 let narr = { runId: null, base: '', draft: [], dirty: false, voice: null };
-const draftLine = l => ({ t: l.t, texto: l.texto, voz: l.voz !== false, tela: l.tela ? { ...l.tela } : null });
+const draftLine = l => ({ t: l.t, texto: l.texto, voz: l.voz !== false, tela: l.tela ? { ...l.tela } : null, gravacao: l.gravacao || null });
 function narrSync(r) {  // o rascunho acompanha o servidor enquanto não há edição por salvar
   const lines = r.narration?.lines || [];
   const base = JSON.stringify([r.narration?.voz, r.narration?.mode, r.narration?.intro, lines]);
@@ -3309,12 +3309,59 @@ function scriptRows() {
         `<option value="${k}" ${k === anchorOf(anchors, l.t) ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select>` : '<span class="spacer"></span>'}
       <input class="t" type="text" inputmode="decimal" value="${fmtT(l.t)}" data-i="${i}" data-field="t" aria-label="Instante da fala ${i + 1}, em segundos"><span class="muted">s</span>
       <button type="button" class="del" data-action="script-del" data-i="${i}" title="Apagar a fala" aria-label="Apagar a fala ${i + 1}">✕</button></div>
-    <textarea class="txt" rows="2" maxlength="${l.tela ? max : 160}" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}">${esc(l.texto)}</textarea>
+    <textarea class="txt" rows="2" maxlength="${l.tela ? max : 160}" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}"
+      ${l.gravacao && !l.tela ? 'placeholder="Com a sua gravação, o texto é opcional"' : ''}>${esc(l.texto)}</textarea>
     <div class="lways" role="group" aria-label="Como a fala ${i + 1} aparece">
-      <button type="button" class="chip" data-action="line-voice" data-i="${i}" aria-pressed="${l.voz}">Voz</button>
+      <button type="button" class="chip" data-action="line-voice" data-i="${i}" aria-pressed="${l.voz}">${l.gravacao ? 'Sua voz' : 'Voz'}</button>
       <button type="button" class="chip" data-action="line-screen" data-i="${i}" aria-pressed="${!!l.tela}">Na tela</button>
+      ${rec?.i === i ? `<button type="button" class="chip recording" data-action="line-record" data-i="${i}" aria-pressed="true">■ Parar</button>`
+        : l.gravacao ? `<button type="button" class="linkbtn" data-action="line-listen" data-i="${i}">Ouvir</button>
+          <button type="button" class="linkbtn" data-action="line-record" data-i="${i}">Gravar de novo</button>
+          <button type="button" class="linkbtn danger" data-action="line-unrecord" data-i="${i}">Tirar</button>`
+        : `<button type="button" class="chip" data-action="line-record" data-i="${i}" aria-pressed="false" title="Gravar a sua voz para esta fala, no lugar do narrador">🎤 Gravar</button>`}
       ${l.tela && l.texto.length > max ? `<span class="lwarn">No máximo ${max} letras na tela</span>` : ''}</div>
     ${l.tela ? screenControls(l, i) : ''}</li>`).join('');
+}
+// a voz de quem abre: grava pelo microfone (até 1 minuto), envia e põe na fala, no lugar do narrador
+let rec = null;
+async function recordLine(i) {
+  if (rec) { rec.recorder.stop(); return; }  // tocar de novo (em qualquer fala) para a gravação em andamento
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    notice('Este navegador não grava', 'Abra o cardline.com.br (com https) num navegador atualizado.'); return;
+  }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { notice('Sem acesso ao microfone', 'Libere o microfone para o cardline nas permissões do navegador e tente de novo.'); return; }
+  const recorder = new MediaRecorder(stream), chunks = [], started = Date.now();
+  const btn = () => $(`#r-script [data-action="line-record"][data-i="${i}"]`);
+  rec = { i, recorder };
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearInterval(rec.timer);
+    rec = null;
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    try {
+      const r = await api(`/api/runs/${S.run.id}/narration/recording`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } });
+      Object.assign(narr.draft[i], { gravacao: r.gravacao, voz: true });
+      narrEdited();
+    } catch (e) { notice('Não deu para guardar a gravação', e.message); }
+    scriptRows();
+  };
+  recorder.start();
+  rec.timer = setInterval(() => {
+    const secs = (Date.now() - started) / 1000;
+    if (btn()) btn().textContent = `■ Parar · ${Math.floor(secs)} s`;
+    if (secs >= 60 && recorder.state === 'recording') recorder.stop();
+  }, 250);
+  scriptRows();
+}
+let linePlayer = null;
+function listenLine(i) {
+  if (linePlayer) { linePlayer.pause(); linePlayer = null; return; }
+  linePlayer = new Audio(`/api/runs/${S.run.id}/narration/recording/${narr.draft[i].gravacao}`);
+  linePlayer.onended = () => { linePlayer = null; };
+  linePlayer.play().catch(() => { linePlayer = null; });
 }
 function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo
   const l = narr.draft[i];
@@ -3696,6 +3743,14 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'caption-preview') { previewCaption(+target.dataset.i); return; }
+    if (action === 'line-record') { recordLine(+target.dataset.i); return; }
+    if (action === 'line-listen') { listenLine(+target.dataset.i); return; }
+    if (action === 'line-unrecord') {
+      narr.draft[+target.dataset.i].gravacao = null;
+      scriptRows();
+      narrEdited();
+      return;
+    }
     if (action === 'music-play') { playMusic($('#r-music').value, target); return; }
     if (action === 'narration-off') {
       if (!await ask('Desligar a narração?', { ok: 'Desligar',
@@ -3734,8 +3789,9 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'script-save') {
       target.disabled = true;
-      await api(`/api/runs/${id}/narration`, json({ lines: narr.draft.filter(l => l.texto.trim())
-        .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}) })), voz: narr.voice }, 'PUT'));
+      await api(`/api/runs/${id}/narration`, json({ lines: narr.draft.filter(l => l.texto.trim() || l.gravacao)
+        .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}),
+                     ...(l.gravacao ? { gravacao: l.gravacao } : {}) })), voz: narr.voice }, 'PUT'));
       narr.dirty = false; narr.base = '';  // a próxima atualização traz o roteiro como o servidor guardou
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }

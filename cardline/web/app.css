@@ -1020,6 +1020,8 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .lways { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lways .chip { font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; color: var(--text); border: 1px solid var(--line); }
 .lwarn { font-size: 12px; color: var(--down); }
+.lways .linkbtn { font-size: 12px; }
+.lways .chip.recording { color: var(--down); font-variant-numeric: tabular-nums; }
 .screenrow { display: flex; align-items: center; gap: 6px; }
 .screenrow select, .screenrow .menusel { flex: 1; width: 0; }
 .capcolors { gap: 6px; }

@@ -1006,7 +1006,9 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   Resumo; escolher põe o instante logo depois de a carta aparecer) e o instante em segundos para o ajuste fino, o ✕; o
   texto; os dois chips **Voz** e **Na tela** (`.chip` com `aria-pressed`, a lente neutra: estado, não ação; um dos dois
   fica sempre ligado); com Na tela, os menus de estilo e posição, o **Ver** (`.linkbtn`, a prévia num diálogo com o
-  quadro do vídeo) e as bolinhas de cor (`.cpswatch` de 24 px, as do seletor de cores do overlay).
+  quadro do vídeo) e as bolinhas de cor (`.cpswatch` de 24 px, as do seletor de cores do overlay). Depois dos dois chips
+  vem o **🎤 Gravar** (outro `.chip`); gravando, ele vira "■ Parar · 5 s" na cor `--down` (tocar para), e com a gravação
+  feita dá lugar a três `.linkbtn` pequenos: Ouvir, Gravar de novo e Tirar (vermelho). O chip "Voz" passa a dizer "Sua voz".
 - **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
   Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
   motivo.

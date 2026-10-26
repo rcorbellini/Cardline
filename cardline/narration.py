@@ -12,6 +12,8 @@ uma fala refaz só ela. O som original do vídeo abaixa enquanto o narrador fala
 A mesma lista de falas serve aos textos na tela (captions.py): cada fala pode ser dita (`"voz"`, ligada se não vier),
 aparecer escrita (`"tela": {"estilo", "cor", "pos"}`) ou as duas coisas. O modo da pipeline (`narration_mode`: "voz",
 "texto" ou "ambos") decide o que o roteiro automático escreve; o texto na tela não precisa da voz instalada.
+A fala dita pode ser a voz de quem abriu (`"gravacao"`: o arquivo em narracao/gravacoes/, gravado na página): ela
+entra no lugar do narrador, no mesmo volume e abaixando o som do vídeo do mesmo jeito.
 
 A voz depende do extra `narracao` (uv sync --extra narracao). Sem ele, o resto do cardline funciona igual;
 este módulo só importa torch, XTTS e Whisper dentro das funções que narram.
@@ -55,6 +57,8 @@ ATTACK, RELEASE, RAMP = 0.15, 0.35, 0.12
 TAIL = 1.2  # pausa depois da última fala; se o vídeo acabar antes, o último quadro fica mais tempo
 MAX_LINES, MAX_CHARS = 30, 160
 MODES = {"voz": "Narrador", "texto": "Texto na tela", "ambos": "Os dois"}
+RECORDING = re.compile(r"[0-9a-f]{16}\.wav")  # o nome de uma gravação (o começo do sha1 do som)
+MAX_RECORDING = 60.0  # segundos de uma gravação
 LICENSE_MSG = (
     "A voz (XTTS-v2, 1,9 GB) ainda não foi baixada. Ela usa a licença CPML, só para uso não comercial "
     "(https://coqui.ai/cpml). Para aceitar e baixar, rode uma vez: COQUI_TOS_AGREED=1 uv run cardline voz"
@@ -532,15 +536,18 @@ def clean_lines(lines: list[dict]) -> list[dict]:
             t = float(line.get("t", 0))
         except (TypeError, ValueError):
             continue
-        if not (text and math.isfinite(t)):
+        recording = line.get("gravacao") if RECORDING.fullmatch(str(line.get("gravacao") or "")) else None
+        if not ((text or recording) and math.isfinite(t)):  # a gravação dispensa o texto
             continue
         voice, screen = bool(line.get("voz", True)), captions.clean(line.get("tela"))
+        if screen and not text:
+            raise ValueError("O texto na tela precisa de texto: escreva o que aparece.")
         if not (voice or screen):
             raise ValueError(f"A fala “{text[:30]}” precisa da voz ou do texto na tela.")
         if screen and len(text) > captions.MAX_CHARS:
             raise ValueError(f"O texto na tela tem no máximo {captions.MAX_CHARS} letras: encurte “{text[:30]}…”.")
         out.append({"t": round(max(0.0, t), 2), "texto": text, **({} if voice else {"voz": False}),
-                    **({"tela": screen} if screen else {})})
+                    **({"tela": screen} if screen else {}), **({"gravacao": recording} if recording else {})})
     if not out:
         raise ValueError("O roteiro precisa de pelo menos uma fala.")
     if len(out) > MAX_LINES:
@@ -549,8 +556,8 @@ def clean_lines(lines: list[dict]) -> list[dict]:
 
 
 def line_sig(line: dict) -> tuple:
-    """O que a pessoa edita numa fala: o instante, o texto, a voz e o estilo na tela."""
-    return line["t"], line["texto"], speaks(line), captions.clean(line.get("tela"))
+    """O que a pessoa edita numa fala: o instante, o texto, a voz (e a gravação) e o estilo na tela."""
+    return line["t"], line["texto"], speaks(line), captions.clean(line.get("tela")), line.get("gravacao")
 
 
 def edit_script(folder: Path, lines: list[dict], voice: str | None = None) -> None:
@@ -566,6 +573,48 @@ def edit_script(folder: Path, lines: list[dict], voice: str | None = None) -> No
     if voice:
         script["voz"] = voice
     save_script(folder, script)
+
+
+def recordings_dir(folder: Path) -> Path:
+    return folder / "narracao" / "gravacoes"
+
+
+def save_recording(folder: Path, data: bytes) -> dict:
+    """Guarda a voz gravada na página (webm, ogg, m4a...): mono, 48 kHz, sem o silêncio das pontas, até MAX_RECORDING
+    segundos. Devolve {"gravacao": nome, "dur": segundos}."""
+    import tempfile
+
+    with tempfile.NamedTemporaryFile(suffix=".audio") as src:
+        src.write(data)
+        src.flush()
+        r = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", src.name, "-vn", "-ac", "1", "-ar", str(SR), "-t",
+                            str(MAX_RECORDING), "-f", "f32le", "-"], capture_output=True)
+    wav = np.frombuffer(r.stdout, np.float32)
+    if r.returncode or len(wav) < SR // 10:
+        raise ValueError("Não deu para ler a gravação. Grave de novo.")
+    wav = trim(wav, SR)
+    if float(np.abs(wav).max()) < 0.01:
+        raise ValueError("A gravação ficou muda: confira se o microfone está liberado para o cardline.")
+    pcm = (np.clip(wav, -1, 1) * 32767).astype("<i2").tobytes()
+    name = hashlib.sha1(pcm).hexdigest()[:16] + ".wav"
+    out = recordings_dir(folder) / name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(SR)
+        f.writeframes(pcm)
+    return {"gravacao": name, "dur": round(len(wav) / SR, 2)}
+
+
+def recorded(folder: Path, line: dict) -> tuple[Path, float] | None:
+    """A gravação da fala e a duração, se ela tem uma e o arquivo existe."""
+    name = line.get("gravacao")
+    path = recordings_dir(folder) / name if name and RECORDING.fullmatch(name) else None
+    if path is None or not path.exists():
+        return None
+    with wave.open(str(path), "rb") as f:
+        return path, f.getnframes() / f.getframerate()
 
 
 def discard_script(folder: Path) -> None:
@@ -929,23 +978,27 @@ def narrate(settings: Settings, run, folder: Path, progress) -> str:
     mode, talking = options.get("narration_mode") or "voz", bool(options.get("narration"))
     user_id = run["user_id"] if "user_id" in run.keys() else None
     track = music_mod.path(settings, user_id, options.get("music"))
-    if talking and mode != "texto" and (reason := unavailable()):
-        raise RuntimeError(f"Narração indisponível: {reason}")
     tl = timeline(settings, run, folder)
     script = load_script(folder) if talking else {"source": None, "lines": []}  # sem roteiro: só a música
     if script and talking:
         script = follow_intro(folder, script, tl.intro)
-    if talking and script is None or talking and (script["source"] == "auto" and (script.get("fingerprint") != fingerprint(tl)
-                                                          or script.get("modo", "voz") != mode)):
+    if talking and (script is None or script["source"] == "auto" and (script.get("fingerprint") != fingerprint(tl)
+                                                                     or script.get("modo", "voz") != mode)):
+        if mode != "texto" and (reason := unavailable()):  # antes de escrever as piadas para uma voz que não existe
+            raise RuntimeError(f"Narração indisponível: {reason}")
         progress(0.01, "Escrevendo o roteiro")
         seed = script["seed"] if script else run["id"]
         script = (write_sealed_script(tl, seed, mode) if run["kind"] == "lacrados"
                   else write_script(settings, tl, seed, progress, mode))
         save_script(folder, script)
     voiced = [line for line in script["lines"] if speaks(line)]
-    if voiced and (reason := unavailable()):
-        raise RuntimeError(f"Narração indisponível: {reason}. Ou tire a voz das falas e deixe só o texto na tela.")
-    clips = voice_lines(settings, folder, voiced, progress, script.get("voz")) if voiced else []
+    own = {id(line): recorded(folder, line) for line in voiced}  # a voz de quem abriu, no lugar do narrador
+    narrated = [line for line in voiced if not own[id(line)] and line["texto"]]
+    if narrated and (reason := unavailable()):
+        raise RuntimeError(f"Narração indisponível: {reason}. Ou grave a sua voz nessas falas, ou deixe só o texto na tela.")
+    spoken = iter(voice_lines(settings, folder, narrated, progress, script.get("voz")) if narrated else [])
+    voiced = [line for line in voiced if own[id(line)] or line["texto"]]  # gravação que sumiu e sem texto: nada a dizer
+    clips = [own[id(line)] or next(spoken) for line in voiced]
     if None in clips:  # a voz não acertou alguma piada: ela sai do roteiro (a página mostra o que ficou)
         failed = [id(line) for line, clip in zip(voiced, clips) if clip is None]
         script["lines"] = [line for line in script["lines"] if id(line) not in failed or line.get("tela")]

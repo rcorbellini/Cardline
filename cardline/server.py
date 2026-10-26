@@ -2581,6 +2581,27 @@ def create_app(settings: Settings) -> FastAPI:
         pipeline.mark_stale(settings, run_id, "narrate")
         return {"ok": True}
 
+    @app.post("/api/runs/{run_id}/narration/recording", status_code=201)
+    async def save_recording(run_id: int, request: Request):
+        """A voz de quem abre, gravada na página para uma fala (até 1 minuto): devolve o nome para o roteiro."""
+        folder = narrated_run(run_id)
+        data = await request.body()
+        if len(data) > 10 * 1024 * 1024:
+            raise HTTPException(413, "Gravação grande demais: grave trechos de até 1 minuto.")
+        try:
+            return narration.save_recording(folder, data)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/runs/{run_id}/narration/recording/{name}")
+    def recording_file(run_id: int, name: str):
+        """Ouvir uma gravação do roteiro (só o dono da pipeline)."""
+        run = run_row(run_id, write=True)
+        path = narration.recordings_dir(settings.root / run["dir"]) / name
+        if not narration.RECORDING.fullmatch(name) or not path.exists():
+            raise HTTPException(404, "Gravação não encontrada.")
+        return FileResponse(path, media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
+
     @app.get("/api/runs/{run_id}/narration/preview")
     def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,
                         pos: str | None = None):

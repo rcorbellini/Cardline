@@ -1287,7 +1287,11 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   abaixo da fala, mais 9 dB durante a fala; repete com emenda suave e sobe e desce no começo e no fim. A música com
   direitos autorais é responsabilidade de quem envia, e o YouTube e o Instagram podem bloqueá-la; a API do Instagram não
   dá acesso às músicas da biblioteca dele. Música apagada das da conta não quebra a pipeline: o vídeo sai sem ela.
-- **A seguir, na mesma entrega:** a gravação da própria voz por trecho.
+- **A voz de quem abre, por trecho:** cada fala tem o 🎤 Gravar (o `MediaRecorder` do navegador, até 1 minuto). A
+  gravação vai para a pasta da pipeline (`narracao/gravacoes/`, mono, sem o silêncio das pontas, o nome pelo conteúdo)
+  e entra no lugar do narrador naquela fala, no mesmo volume e abaixando o som do vídeo do mesmo jeito; com ela, o texto
+  vira opcional. Um roteiro só de gravações não precisa da voz do XTTS instalada. O microfone só existe com https: na
+  rede de casa (http) a página avisa. A política diz o que se guarda.
 
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 

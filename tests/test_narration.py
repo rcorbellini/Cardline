@@ -484,3 +484,41 @@ def test_the_last_step_mixes_only_the_music_when_the_script_is_off(tmp_path):
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     level = np.frombuffer(pcm, np.float32)[16000:32000]
     assert float(np.sqrt(np.mean(level ** 2))) > 0.01  # o vídeo mudo ganhou a música
+
+
+# --- a voz de quem abre ---------------------------------------------------------------------------
+
+
+def test_a_recorded_line_replaces_the_narrator_and_needs_no_text(settings, monkeypatch):
+    run_id = finished_run(settings, narration=True)
+    take = settings.root / "fala.webm"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=0.5", "-f", "lavfi",
+                    "-i", "sine=frequency=300:duration=1.5", "-filter_complex", "[0][1]concat=n=2:v=0:a=1",
+                    "-c:a", "libopus", str(take)], check=True)
+    with TestClient(create_app(settings)) as client:
+        r = client.post(f"/api/runs/{run_id}/narration/recording", content=take.read_bytes())
+        assert r.status_code == 201 and r.json()["dur"] == pytest.approx(1.6, abs=0.15)  # o silêncio do começo sai
+        name = r.json()["gravacao"]
+        assert client.get(f"/api/runs/{run_id}/narration/recording/{name}").headers["content-type"] == "audio/wav"
+        assert client.get(f"/api/runs/{run_id}/narration/recording/../roteiro.json").status_code == 404
+        assert client.post(f"/api/runs/{run_id}/narration/recording", content=b"isso nao e som").status_code == 400
+        lines = [{"t": 1, "texto": "", "gravacao": name}, {"t": 4, "texto": "", "voz": False}]  # a 2ª não tem nada: sai
+        assert client.put(f"/api/runs/{run_id}/narration", json={"lines": lines}).status_code == 200
+        assert client.get(f"/api/runs/{run_id}").json()["narration"]["lines"] == [{"t": 1.0, "texto": "", "gravacao": name}]
+
+    folder = settings.root / run_row(settings, run_id)["dir"]
+    script = narration.load_script(folder)
+    path, dur = narration.recorded(folder, script["lines"][0])
+    assert path.exists() and dur == pytest.approx(1.6, abs=0.15)
+    monkeypatch.setattr(narration, "unavailable", lambda: "instale a voz")  # só gravações: o narrador não é chamado
+    monkeypatch.setattr(narration, "Voice", None)
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=4",
+                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(folder / "overlay.mp4")], check=True)
+    (folder / "overlay.json").write_text(json.dumps({"intro": 0.0, "summary": 3.0, "end": 4.0}))
+    from cardline.collection import save_scan
+
+    save_scan(folder, {"video": "v.mp4", "cards": [
+        {"card_id": "a", "t": 1.0, "name": "Mickey", "rarity": "Common", "foil": False, "pack": 1, "price_usd": 0.1}]})
+    msg = narration.narrate(settings, run_row(settings, run_id), folder, no_progress)
+    assert msg.startswith("1 fala · roteiro editado")
