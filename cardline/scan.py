@@ -1163,10 +1163,89 @@ def _frames(s: Scan) -> None:
     s.records = records
 
 
+COLOR_REGION = (0.12, 0.25, 0.88, 0.80)  # onde a cor da carta é medida (x0, y0, x1, y1): o fundo da Energia básica, sem a moldura
+
+
+def _color(rgb: np.ndarray) -> np.ndarray:
+    """A cor de uma carta endireitada (RGB): a mediana do a* e do b* do Lab na `COLOR_REGION`. Sem o L*, que muda com a luz."""
+    h, w = rgb.shape[:2]
+    x0, y0, x1, y1 = COLOR_REGION
+    region = np.ascontiguousarray(rgb[int(h * y0):int(h * y1), int(w * x0):int(w * x1)], np.uint8)
+    return np.median(cv2.cvtColor(region, cv2.COLOR_RGB2LAB).reshape(-1, 3)[:, 1:].astype(np.float32), axis=0)
+
+
+def _by_color(s: Scan) -> None:
+    """As cartas de nomes diferentes com a mesma arte em cinza (as Energias básicas: o mesmo redemoinho, só a cor e o símbolo
+    mudam) caem no mesmo grupo de arte, e o índice casa cada quadro ora com uma, ora com outra (a Psíquica da #125 saía
+    Luta, Metal ou Elétrica, com ~10 pontos cada). Em cada quadro, a carta desses grupos passa a ser a do nome cuja imagem
+    oficial tem a cor mais parecida com a do recorte (`_color`); e daqui em diante o grupo de arte separa os nomes: a
+    Psíquica, a Elétrica e a Psíquica seguidas da #125 eram uma cópia só. O casamento dos quadros continua com os grupos
+    de antes (o teste de razão do `Matcher` não descarta o ponto que casa com duas impressões do mesmo grupo)."""
+    ref = s.ref
+    name_of: dict[str, str] = {}
+    for cid in dict.fromkeys(ref.card_ids):
+        row = db.card(s.con, cid)
+        name_of[cid] = row["name"] if row else cid
+    names_in: dict[int, set[str]] = {}
+    for e, cid in enumerate(ref.card_ids):
+        names_in.setdefault(int(ref.groups[e]), set()).add(name_of[cid])
+    mixed = {g for g, names in names_in.items() if len(names) > 1}
+    if not mixed:
+        return
+    entries: dict[tuple[int, str], list[int]] = {}
+    for e, cid in enumerate(ref.card_ids):
+        if int(ref.groups[e]) in mixed:
+            entries.setdefault((int(ref.groups[e]), name_of[cid]), []).append(e)
+    official: dict[str, np.ndarray | None] = {}
+
+    def official_color(e: int) -> np.ndarray | None:
+        cid = ref.card_ids[e]
+        if cid not in official:
+            row = db.card(s.con, cid)
+            path = image_path(s.settings, row["set_code"], cid) if row else None
+            official[cid] = _color(load_rgb(path)) if path is not None and path.exists() else None
+        return official[cid]
+
+    def relabel(m: dict, crop_jpg) -> None:
+        group = int(ref.groups[m["card"]])
+        if group not in mixed or crop_jpg is None:
+            return
+        crop = cv2.imdecode(np.frombuffer(crop_jpg, np.uint8) if isinstance(crop_jpg, bytes) else crop_jpg, cv2.IMREAD_COLOR)
+        if crop is None:
+            return
+        seen = _color(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
+        best: tuple[float, str] | None = None
+        for name in sorted(names_in[group]):
+            dist = [float(np.linalg.norm(seen - c)) for e in entries[(group, name)] if (c := official_color(e)) is not None]
+            if dist and (best is None or min(dist) < best[0]):
+                best = (min(dist), name)
+        if best is None or best[1] == name_of[ref.card_ids[m["card"]]]:
+            return
+        mine = ref.card_sets[m["card"]]
+        m["card"] = min(entries[(group, best[1])], key=lambda e: (ref.card_sets[e] != mine, e))  # a do mesmo set, se houver
+
+    for rec in s.records:
+        for m in rec.get("grid", []):
+            relabel(m, m.get("crop"))
+        if rec.get("crop") is not None and rec.get("matches"):
+            relabel(rec["matches"][0], rec["crop"])
+        for m in rec.get("matches", []):  # o topo do quadro segue a carta do lugar dele na grade
+            same = next((g for g in rec.get("grid", []) if g["quad"] == m["quad"]), None)
+            if same is not None:
+                m["card"] = same["card"]
+    split: dict[str, int] = {}  # nos grupos misturados, o nome é a arte: a Elétrica dourada do 151 e a comum estavam em grupos diferentes
+    groups = ref.groups.copy()
+    for e, cid in enumerate(ref.card_ids):
+        if int(ref.groups[e]) in mixed:
+            groups[e] = split.setdefault(name_of[cid], e)
+    ref.groups = groups
+
+
 def _events(s: Scan) -> None:
     """As cópias, pelo jeito de gravar: o rastro pela posição na mesa (a câmera passeando, `track.py`), a foto, a página do
     fichário ou a sequência do booster."""
     s.con = db.connect(s.settings.db_path)
+    _by_color(s)
     if s.pans:
         for rec in s.records:
             rec["pan"] = s.pans.get(rec["i"], (0.0, 0.0))

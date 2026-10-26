@@ -526,3 +526,39 @@ def test_the_star_seen_marks_the_foil_only_when_another_frame_confirms_it(tmp_pa
         cards = card()
         footer.apply(con, cards, tmp_path, progress, extra={"01": [other, third][:int(has_other)]} if has_other else None)
         assert cards[0]["foil"] is expected and (cards[0]["foil_reason"] == "rodapé") is expected, (text, mine, theirs, has_other)
+
+
+def test_a_pokemon_copy_whose_footer_reads_only_a_shared_number_follows_the_confirmed_copies(tmp_path, monkeypatch):
+    """Na #125, o rodapé de uma Psíquica saiu "SVET 005": o "PT" virou "T", o set não conferiu, e o 005 é o número da SVE, da MEE
+    e de uma carta de kit. Sem decidir, a carta ficava com a dourada do 151 (US$ 3,90) que a imagem escolheu; agora ela segue a
+    impressão que o rodapé das outras cópias confirmou."""
+    settings = Settings(root=tmp_path, footer_ocr=True)
+    rng = np.random.default_rng(7)
+    art = cv2.GaussianBlur(rng.integers(0, 256, (700, 500, 3), dtype=np.uint8), (0, 0), 2)
+    rows = (("pkm-sve-005", "pkm-sve", "005"), ("pkm-mee-005", "pkm-mee", "005"), ("pkm-sv03.5-207", "pkm-sv03.5", "207"))
+    for cid, code, _ in rows:
+        path = image_path(settings, code, cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(art).save(path, "JPEG", quality=95)
+        build_set_index(settings, code, [cid])
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    con = db.connect(settings.db_path)
+    for code, abbr, size in (("pkm-sve", "SVE", 24), ("pkm-mee", "MEE", 8), ("pkm-sv03.5", "MEW", 165)):
+        db.upsert_set(con, {"code": code, "id": code[4:], "name": abbr, "game": "pokemon", "abbr": abbr, "card_count": size})
+    db.upsert_card_rows(con, [{"id": cid, "game": "pokemon", "set_code": code, "number": n, "name": "Psychic Energy", "rarity": "Common"}
+                              for cid, code, n in rows], "2026-10-26T00:00:00")
+    (tmp_path / "crops").mkdir()
+    for name, value in (("clear", 200), ("gray", 120)):
+        cv2.imwrite(str(tmp_path / f"crops/{name}.jpg"), np.full((68, 49, 3), value, np.uint8))
+    monkeypatch.setattr(footer, "_ocr", lambda: None)
+    monkeypatch.setattr(footer, "read", lambda crop: "SVEPT | 005" if crop.mean() > 150 else "SVET | 005")
+    monkeypatch.setattr(footer, "tiebreak_by_image", lambda *a, **k: None)
+
+    def card(uid, crop, cid):
+        return {"uid": uid, "crop": f"crops/{crop}.jpg", "name": "Psychic Energy", "card_id": cid, "set": cid.rsplit("-", 1)[0],
+                "number": cid.rsplit("-", 1)[1], "lang": "pt", "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}
+
+    cards = [card("01", "clear", "pkm-mee-005"), card("02", "gray", "pkm-sv03.5-207")]
+    footer.apply(con, cards, tmp_path, progress, settings=settings, game="pokemon")
+    assert [c["card_id"] for c in cards] == ["pkm-sve-005", "pkm-sve-005"]
+    assert cards[1]["footer"]["copies"] == ["01"]

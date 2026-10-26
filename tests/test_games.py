@@ -141,6 +141,26 @@ def test_a_pokemon_card_without_a_price_takes_the_tcgplayer_one_by_number_and_na
     assert tcgdex.fetch_set_cards("xyz", langs=())[0]["usd"] is None  # sem o grupo do set, nada
 
 
+def test_the_basic_energy_of_special_art_has_the_name_of_the_common_one(monkeypatch):
+    """A "Basic Psychic Energy" dourada do 151 é a Psychic Energy, nos dois idiomas: o nome junta as impressões da mesma carta.
+    O preço é procurado antes, pelo nome que o TCGdex dá. Energia especial ("Telepathic Psychic Energy") fica como está."""
+    names = {"207": "Basic Psychic Energy", "208": "Telepathic Psychic Energy", "209": "Basic Fire Energy"}
+    pt = {"cards": [{"id": "xyz-207", "name": "Energia Psychic Básica"}, {"id": "xyz-209", "name": "Energia Fire Básica"}]}
+
+    def maybe(path):
+        if path.startswith("/pt/"):
+            return pt
+        local = path.rsplit("-", 1)[-1]
+        return {"id": f"xyz-{local}", "localId": local, "name": names[local], "set": {"id": "xyz"}, "image": "https://assets.tcgdex.net/x"}
+
+    monkeypatch.setattr(tcgdex, "_api", lambda path: {"cards": [{"id": f"xyz-{n}"} for n in names]})
+    monkeypatch.setattr(tcgdex, "_maybe", maybe)
+    monkeypatch.setattr(tcgdex, "backup_names", lambda abbr: {})
+    rows = tcgdex.fetch_set_cards("xyz")
+    assert [(r["name"], r["name_pt"]) for r in rows] == [
+        ("Psychic Energy", "Energia Psíquica"), ("Telepathic Psychic Energy", None), ("Fire Energy", "Energia de Fogo")]
+
+
 def test_the_image_from_the_backup_source_is_saved_in_the_format_of_the_cache(tmp_path, monkeypatch):
     png = io.BytesIO()
     Image.new("RGBA", (40, 56), (200, 30, 30, 255)).save(png, "PNG")

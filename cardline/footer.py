@@ -531,6 +531,11 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
             continue
         tie = (lambda ids: tiebreak_by_image(settings, con, crop, ids, c.get("lang"))) if settings is not None else None
         new = pick(text, printings, c["card_id"], tie, sizes, unnumbered, mark)
+        mine = next((p for p in printings if p[0] == c["card_id"]), None)
+        if game == "pokemon" and new is None and mine is not None and not any(evidence(text, mine[1], mine[2], sizes, mark)):
+            # o rodapé leu algo que não é a impressão escolhida e não decidiu outra ("SVET 005": o número de três impressões, sem
+            # o set): a carta segue as cópias confirmadas, como a de rodapé ilegível (a Psíquica dourada da #125 ficava)
+            blind.append(c)
         row = db.card(con, new) if new else None
         if row is not None:
             _swap(c, row, {"from": c["card_id"], "read": text[:160]})

@@ -49,6 +49,8 @@ HINT_MARGIN = 0.05  # ...com essa folga sobre o segundo nome
 HOLE_SETS = 4  # sets conferidos por buraco no índice completo (os do scan primeiro)
 HOLE_THREADS = 4  # trechos de buraco lidos do vídeo ao mesmo tempo (cada um é um ffmpeg que vai ao trecho dele)
 IMAGE_HINT = 8  # pontos no índice leve para uma candidata virar sugestão sem confirmar no completo (5 trazia lixo)
+LOOK_ALIKE_FRAMES = 3  # quadros de uma cópia longa com a arte da cópia curta vizinha entre as candidatas: é a mesma carta
+HOLE_SPREAD = 0.2  # a altura (em fração da carta oficial, do 10º ao 90º percentil) que os pontos casados num buraco têm de cobrir
 CHECK_MIN = 20  # pontos no índice completo para a carta candidata valer sozinha (a Path of Ancestry da #88: 45)
 NAME_CHECK_MIN = 6  # pontos que confirmam a impressão de um nome lido no título (a Fabled Passage foil da #88: 10)
 SUGGESTIONS = 5  # sugestões de uma carta não identificada, a mais provável primeiro
@@ -170,6 +172,7 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
     # quadros soltos
     short = lambda run: len(run["frames"]) >= min_short and run["frames"][-1]["i"] - run["frames"][0]["i"] == len(run["frames"]) - 1  # noqa: E731
     runs = [run for run in runs if (seen(run) >= min_run or short(run)) and firm_in(run)]
+    runs = _drop_look_alikes(runs, records, key, cap, min_run)
     long_ = round(MAX_PAUSE_S * fps)
     merged: list[dict] = []
     for run in runs:
@@ -189,6 +192,24 @@ def segment(records: list[dict], fps: float, key: Callable[[int], object], quad,
         run["start"] = run["frames"][0]["i"]
         run["card"] = best(run)
     return merged
+
+
+def _drop_look_alikes(runs: list[dict], records: list[dict], key: Callable[[int], object], cap: int, min_run: int) -> list[dict]:
+    """A cópia curta (que só vale por firmar em quadros seguidos) colada a uma cópia longa em cujos quadros a arte dela já
+    aparecia entre as candidatas (`LOOK_ALIKE_FRAMES` quadros ou mais) é a carta longa vista de novo, não outra carta: na
+    #125, o Air Balloon de arte inteira era a segunda ou a terceira candidata em 4 quadros da Future Booster Energy Capsule e
+    firmou nos 2 quadros em que ela saía."""
+    arts = {rec["i"]: {key(m["card"]) for m in rec.get("matches", [])} for rec in records}
+    out = []
+    for n, run in enumerate(runs):
+        if seen(run) < min_run:
+            near = [r for r in runs[max(0, n - 1):n] + runs[n + 1:n + 2]
+                    if seen(r) >= min_run and min(abs(run["frames"][0]["i"] - r["frames"][-1]["i"]),
+                                                  abs(r["frames"][0]["i"] - run["frames"][-1]["i"])) <= cap]
+            if any(sum(run["art"] in arts.get(f["i"], ()) for f in r["frames"]) >= LOOK_ALIKE_FRAMES for r in near):
+                continue
+        out.append(run)
+    return out
 
 
 def merge_phantoms(runs: list[dict], records: list[dict], quad, key: Callable[[int], object], fps: float,
@@ -313,8 +334,10 @@ def trace_windows(records: list[dict], quad, key: Callable[[int], object], fps: 
     quadro que lê bem menos que o vizinho mais forte (`TRACE_DIP`) ou um quadro sem carta. Pode ser a troca de carta ou a mão
     por cima: `trace_cuts` olha cada trecho na taxa cheia do vídeo para saber qual foi. Cada trecho traz o primeiro e o último
     quadro (do scan), a entrada do índice que mais pontuou no pedaço e o lugar e a largura da carta parada (as medianas do
-    pedaço, em fração do quadro)."""
-    cap = round(MERGE_GAP_S * fps)
+    pedaço, em fração do quadro). O pedaço vai até onde `segment` junta a mesma arte (a pausa de até `MAX_PAUSE_S`): as duas
+    Iron Valiant seguidas da #125 tinham falhas de 0,4 s na troca, eram três pedaços aqui (nenhum com queda dentro) e uma
+    cópia só lá."""
+    cap = round(MAX_PAUSE_S * fps)
     runs: list[list[tuple[int, object, dict]]] = []
     for i, (art, m) in sorted(labels(records, quad, key, 8).items()):
         if runs and runs[-1][-1][1] == art and i - runs[-1][-1][0] <= cap:
@@ -714,12 +737,26 @@ def card_points(settings, code: str, crops: list[np.ndarray], features: int, cac
     out: dict[str, int] = {}
     for k, gray in enumerate(crops):
         for m in matcher.match(gray, candidates=6):
+            if spread(m, matcher.ref) < HOLE_SPREAD:
+                continue
             cid = matcher.ref.card_ids[m.card]
             if m.inliers > out.get(cid, 0):
                 out[cid] = m.inliers
                 if where is not None:
                     where[cid] = k
     return out
+
+
+def spread(m, ref) -> float:
+    """A altura da carta oficial que os pontos casados cobrem (do 10º ao 90º percentil, em fração da altura). As cartas do mesmo
+    tipo dividem a moldura: os 25 pontos da Cheren no buraco da #125 eram todos a faixa "Você só pode jogar 1 carta de
+    Apoiador" (de 0,91 a 0,96 da altura), a metade de baixo da Professor's Research saindo. A carta de verdade casa pela arte,
+    o título e o texto, de cima a baixo."""
+    if m.points is None or len(m.points) < 2:
+        return 0.0
+    ys = cv2.perspectiveTransform(np.asarray(m.points, np.float64).reshape(-1, 1, 2), np.linalg.inv(m.H)).reshape(-1, 2)[:, 1]
+    lo, hi = np.quantile(ys / float(ref.sizes[m.card][1]), [0.1, 0.9])
+    return float(hi - lo)
 
 
 def _set_points(root: str, code: str, groups: list[list[np.ndarray]], features: int) -> list[tuple[dict[str, int], dict[str, int]]]:
@@ -859,6 +896,15 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         rows = con.execute("SELECT id, set_code FROM cards WHERE game = ? AND name = ?", (game, name)).fetchall()
         return [cid for cid, _ in sorted(rows, key=lambda r: (r[1] not in set_codes, not index_path(settings, r[1]).exists()))]
 
+    def look_alikes(ev: dict) -> set[str]:
+        """Os nomes que aparecem entre as candidatas em `LOOK_ALIKE_FRAMES` quadros ou mais da cópia: a carta parecida com ela
+        (o Air Balloon da #125, nos quadros da Future Booster Energy Capsule) é ela mesma vista de novo no buraco."""
+        seen: dict[str, int] = {}
+        for f in ev["frames"]:
+            for name in {name_of_card(card_of(m["card"])[0]) for m in recs.get(f["i"], {}).get("matches", [])}:
+                seen[name] = seen.get(name, 0) + 1
+        return {name for name, n in seen.items() if n >= LOOK_ALIKE_FRAMES}
+
     ordered = sorted(events, key=lambda ev: ev["frames"][0]["i"])
     band = games.get(game).title_band
     places = [local_place(records, quad, a, b) for a, b in spans]
@@ -895,6 +941,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         before = [ev for ev in ordered if ev["frames"][-1]["i"] < a]
         after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
         neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
+        neighbors |= {name for ev in before[-1:] + after[:1] for name in look_alikes(ev)}  # e as parecidas delas (`_drop_look_alikes`)
         reads = {i: name_of(texts[i], names) for i in sampled}
         near = [norm_name(n) for n in neighbors]
 

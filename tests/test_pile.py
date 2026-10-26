@@ -276,6 +276,19 @@ def test_a_firm_card_seen_in_two_frames_in_a_row_counts():
     assert [e["card"] for e in pile.segment(records(seq), 10, lambda card: card, PLACE, 12)] == ["inferno", "party"]
 
 
+def test_a_short_card_that_was_a_candidate_in_the_long_card_next_to_it_is_that_card():
+    """Na #125, o Air Balloon (outra carta, de arte parecida) era a segunda candidata em vários quadros da Future Booster Energy
+    Capsule e firmou nos 2 quadros em que ela saía: é a capsule vista de novo, não uma carta."""
+    seq = [("capsule", 40)] * 8 + [("balloon", 14), ("balloon", 12)] + [None] * 4 + [("energy", 40)] * 5
+    recs = records(seq)
+    for rec in recs[2:7]:
+        rec["matches"] = [match("capsule", 40), match("balloon", 12)]  # a candidata parecida, por baixo da capsule
+    key = lambda card: card  # noqa: E731
+    assert [e["card"] for e in pile.segment(recs, 10, key, PLACE, 12)] == ["capsule", "energy"]
+    # sem aparecer entre as candidatas da vizinha, a carta curta firme continua sendo outra carta (o Clifftop Retreat da #88)
+    assert [e["card"] for e in pile.segment(records(seq), 10, key, PLACE, 12)] == ["capsule", "balloon", "energy"]
+
+
 def test_a_cut_from_the_trace_splits_two_copies_of_the_same_art_and_nothing_joins_them_back():
     seq = [("mountain", 60)] * 6 + [("mountain", 8)] + [("mountain", 60)] * 6  # duas Mountain iguais, a troca no meio
     key = lambda card: card  # noqa: E731
@@ -324,6 +337,12 @@ def test_only_the_drops_inside_one_art_are_looked_at_up_close():
     assert [(w["start"], w["end"]) for w in pile.trace_windows(records(seq), PLACE, lambda card: card, 10)] == [(4, 9)]
     # a carta lendo sempre igual, ou caindo só na beirada do pedaço, não tem o que olhar
     assert pile.trace_windows(records([("a", 60)] * 10 + [("a", 10)]), PLACE, lambda card: card, 10) == []
+    # a pausa que `segment` junta (até `MAX_PAUSE_S`) também é olhada: as duas Iron Valiant da #125, com 0,4 s sem carta na troca
+    seq = [("valiant", 30)] * 7 + [None] * 3 + [("valiant", 11)] + [None] * 3 + [("valiant", 25)] * 8
+    assert [(w["start"], w["end"]) for w in pile.trace_windows(records(seq), PLACE, lambda card: card, 10)] == [(5, 16)]
+    # e a pausa longa, que `segment` já separa, não
+    seq = [("valiant", 30)] * 7 + [None] * 20 + [("valiant", 25)] * 8
+    assert pile.trace_windows(records(seq), PLACE, lambda card: card, 10) == []
 
 
 def test_the_pile_events_split_where_the_trace_says_a_copy_starts(monkeypatch):
@@ -448,6 +467,35 @@ def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch)
     assert out[0]["best"] == 6  # o terceiro dos mais nítidos (8, 7, 6)
 
 
+def test_a_hole_does_not_take_the_look_alike_of_the_card_next_to_it(tmp_path, monkeypatch):
+    """Na #125, o Air Balloon que a pilha já descartava (a parecida da Future Booster Energy Capsule, candidata em vários quadros
+    dela) voltava pelo buraco logo depois, conferido no índice completo."""
+    from cardline import db as dbm
+    from cardline.config import Settings
+
+    settings = Settings(root=tmp_path)
+    con = dbm.connect(tmp_path / "c.db")
+    dbm.upsert_card_rows(con, [{"id": "capsule", "game": "pokemon", "set_code": "pkm-sv05", "number": "149", "name": "Future Booster Energy Capsule"},
+                               {"id": "balloon", "game": "pokemon", "set_code": "pkm-me01", "number": "166", "name": "Air Balloon"},
+                               {"id": "rod", "game": "pokemon", "set_code": "pkm-sv02", "number": "188", "name": "Super Rod"}],
+                         "2026-10-26T00:00:00")
+    gray = {3 + k: np.full((40, 30), k * 10, np.uint8) for k in range(6)}
+    color = {3 + k: np.zeros((40, 30, 3), np.uint8) for k in range(6)}
+    monkeypatch.setattr(pile, "_hole_crops", lambda info, place, a, b, fps, side: (gray, color))
+    monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
+    monkeypatch.setattr(pile, "read_title", lambda crop, band: "")
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"balloon": 30} if code == "pkm-me01" else {})
+    entries = {0: ("capsule", "pkm-sv05"), 1: ("balloon", "pkm-me01"), 2: ("rod", "pkm-sv02")}
+    events = [{"card": 0, "frames": [{"i": 0}, {"i": 1}, {"i": 2}]}, {"card": 2, "frames": [{"i": 9}, {"i": 12}]}]
+    records = [{"i": i, "matches": [], "grid": [match(1, 7)] if i in (4, 5) else []} for i in range(13)]
+    hole = lambda: pile.inspect_holes(settings, None, con, "pokemon", records, events, PLACE, entries.get, ["pkm-sv05"], 10, 100, 100,  # noqa: E731
+                                      lambda f, m: None)
+    assert [h.get("card_id") for h in hole()] == ["balloon"]  # sem ter sido candidata na vizinha, o buraco é o Air Balloon
+    for i in (0, 1, 2):
+        records[i]["matches"] = [match(0, 40), match(1, 12)]
+    assert hole() == []
+
+
 def test_the_full_index_check_says_in_which_crop_each_card_matched(tmp_path):
     from PIL import Image
 
@@ -468,6 +516,33 @@ def test_the_full_index_check_says_in_which_crop_each_card_matched(tmp_path):
     where: dict = {}
     points = pile.card_points(settings, "mtg-aaa", [np.zeros_like(gray), gray, cv2.GaussianBlur(gray, (0, 0), 3)], 4000, None, where)
     assert points["mtg-aaa-1"] >= 12 and where == {"mtg-aaa-1": 1}
+
+
+def test_points_only_in_a_band_of_the_card_do_not_count_in_a_hole(tmp_path, monkeypatch):
+    """O buraco que mostra só a faixa de baixo da carta (a moldura que as cartas do mesmo tipo dividem) não confirma carta
+    nenhuma: na #125, a Cheren casou 25 pontos só na faixa de Apoiador da Professor's Research que saía."""
+    from PIL import Image
+
+    from cardline.config import Settings
+    from cardline.index import build_set_index, image_path
+
+    settings = Settings(root=tmp_path)
+    rng = np.random.default_rng(4)
+    art = np.full((700, 500, 3), 128, np.uint8)
+    for _ in range(400):
+        x, y = int(rng.integers(0, 480)), int(rng.integers(0, 680))
+        cv2.rectangle(art, (x, y), (x + int(rng.integers(6, 30)), y + int(rng.integers(6, 30))), [int(v) for v in rng.integers(0, 256, 3)], -1)
+    path = image_path(settings, "mtg-aaa", "mtg-aaa-1")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(art).save(path, "JPEG", quality=95)
+    build_set_index(settings, "mtg-aaa", ["mtg-aaa-1"])
+    gray = cv2.cvtColor(cv2.resize(art, (420, 588)), cv2.COLOR_RGB2GRAY)
+    band = np.full_like(gray, 128)
+    band[-90:] = gray[-90:]  # só a faixa de baixo à vista
+    assert pile.card_points(settings, "mtg-aaa", [gray], 4000)["mtg-aaa-1"] >= 12
+    assert pile.card_points(settings, "mtg-aaa", [band], 4000) == {}
+    monkeypatch.setattr(pile, "HOLE_SPREAD", 0.0)
+    assert pile.card_points(settings, "mtg-aaa", [band], 4000).get("mtg-aaa-1", 0) >= 6  # a faixa casa: é a altura que não vale
 
 
 def test_the_holes_check_each_set_once_and_the_points_go_back_to_each_hole(tmp_path):

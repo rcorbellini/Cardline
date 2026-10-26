@@ -26,6 +26,11 @@ SKIP_SERIES = {"tcgp"}  # Pokémon TCG Pocket: só digital
 LOOSE_SERIES = {"misc", "tk", "mc"}  # promos, kits de treinador, McDonald's: não saem em booster
 NOT_BOOSTER = re.compile(r"promo|energ|trainer kit|my first battle|deck", re.I)
 WORKERS = 8
+# a Energia básica com o nome do tipo em português (o do Scarlet & Violet Energy): a versão especial de um set se chama
+# "Basic Psychic Energy" no TCGdex, e "Energia Psychic Básica" em português
+BASIC_ENERGY_PT = {"Grass": "Energia de Grama", "Fire": "Energia de Fogo", "Water": "Energia de Água", "Lightning": "Energia de Raios",
+                   "Psychic": "Energia Psíquica", "Fighting": "Energia de Luta", "Darkness": "Energia de Escuridão",
+                   "Metal": "Energia de Metal"}
 
 
 def _api(path: str):
@@ -228,4 +233,18 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt"), group: i
         r["usd"] = normal if normal is not None else holo
         r["usd_foil"] = reverse if reverse is not None else (holo if normal is not None else None)
         r["tcgplayer_url"] = r["tcgplayer_url"] or f"https://www.tcgplayer.com/product/{product}"
+    for r in rows:  # depois do preço, que procura a carta pelo nome do TCGdex
+        basic_energy_name(r)
     return rows
+
+
+def basic_energy_name(row: dict) -> None:
+    """A Energia básica de arte especial ("Basic Psychic Energy", a Hyper Rare dourada do 151) com o nome da comum ("Psychic
+    Energy"): é a mesma carta, e o nome é o que junta as impressões. Com nomes diferentes, o rodapé lido "SVE PT 005" não
+    trocava a dourada pela do deck (só troca entre impressões da mesma carta), as cópias não se seguiam e a lista do deck
+    contava dois nomes (a pipeline #125)."""
+    m = re.fullmatch(r"Basic (\w+) Energy", row["name"] or "")
+    if m and m.group(1) in BASIC_ENERGY_PT:
+        row["name"] = f"{m.group(1)} Energy"
+        if row.get("name_pt"):
+            row["name_pt"] = BASIC_ENERGY_PT[m.group(1)]

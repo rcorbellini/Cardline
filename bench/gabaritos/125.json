@@ -1,0 +1,143 @@
+{
+ "run": 125,
+ "game": "pokemon",
+ "kind": "cadastro",
+ "mode": "pilha",
+ "total": 61,
+ "note": "Deck de Batalha Deluxe Miraidon ex (Pokémon, em português), carta a carta na pilha. A lista oficial do deck (60) mais o Pingente de Bravura (PAL 173), que o dono pôs no deck; um dos Professor Turo's Scenario é o da PRE (121/131). As energias são da Scarlet & Violet Energy (SVE). Conferido quadro a quadro em 26/10/2026: as 8 Elétricas e as 6 Psíquicas passam no vídeo (a 8ª Elétrica aos 42,0 s, logo depois de outra; as duas Iron Valiant seguidas aos 52 e 53,6 s).",
+ "origin": "lista oficial do Deluxe Battle Deck Miraidon ex (pokewiki.de) conferida no vídeo",
+ "cards": [
+  {
+   "name": "Miraidon ex",
+   "count": 2,
+   "printing": "SV05 122",
+   "lang": "pt"
+  },
+  {
+   "name": "Miraidon",
+   "count": 4,
+   "printing": "SV05 121",
+   "lang": "pt"
+  },
+  {
+   "name": "Iron Hands",
+   "count": 3,
+   "printing": "SV05 061",
+   "lang": "pt"
+  },
+  {
+   "name": "Iron Valiant",
+   "count": 2,
+   "printing": "SV05 079",
+   "lang": "pt"
+  },
+  {
+   "name": "Iron Jugulis",
+   "count": 2,
+   "printing": "SV05 139",
+   "lang": "pt"
+  },
+  {
+   "name": "Iron Valiant ex",
+   "count": 1,
+   "printing": "SV04 089",
+   "lang": "pt"
+  },
+  {
+   "name": "Professor's Research",
+   "count": 4,
+   "printing": "SV01 190",
+   "lang": "pt"
+  },
+  {
+   "name": "Youngster",
+   "count": 4,
+   "printing": "SV01 198",
+   "lang": "pt"
+  },
+  {
+   "name": "Boss's Orders",
+   "count": 2,
+   "printing": "SV02 172",
+   "lang": "pt"
+  },
+  {
+   "name": "Ciphermaniac's Codebreaking",
+   "count": 2,
+   "printing": "SV05 145",
+   "lang": "pt"
+  },
+  {
+   "name": "Professor Turo's Scenario",
+   "count": 1,
+   "printing": "SV04 171",
+   "lang": "pt"
+  },
+  {
+   "name": "Professor Turo's Scenario",
+   "count": 1,
+   "printing": "SV08.5 121",
+   "lang": "pt"
+  },
+  {
+   "name": "Rika",
+   "count": 2,
+   "printing": "SV04 172",
+   "lang": "pt"
+  },
+  {
+   "name": "Switch",
+   "count": 4,
+   "printing": "SV01 194",
+   "lang": "pt"
+  },
+  {
+   "name": "Techno Radar",
+   "count": 3,
+   "printing": "SV04 180",
+   "lang": "pt"
+  },
+  {
+   "name": "Super Rod",
+   "count": 1,
+   "printing": "SV02 188",
+   "lang": "pt"
+  },
+  {
+   "name": "Future Booster Energy Capsule",
+   "count": 4,
+   "printing": "SV05 149",
+   "lang": "pt"
+  },
+  {
+   "name": "Energy Retrieval",
+   "count": 2,
+   "printing": "SV01 171",
+   "lang": "pt"
+  },
+  {
+   "name": "Nest Ball",
+   "count": 2,
+   "printing": "SV01 181",
+   "lang": "pt"
+  },
+  {
+   "name": "Bravery Charm",
+   "count": 1,
+   "printing": "SV02 173",
+   "lang": "pt"
+  },
+  {
+   "name": "Lightning Energy",
+   "count": 8,
+   "printing": "SVE 004",
+   "lang": "pt"
+  },
+  {
+   "name": "Psychic Energy",
+   "count": 6,
+   "printing": "SVE 005",
+   "lang": "pt"
+  }
+ ]
+}
