@@ -137,6 +137,7 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
         assert [(x["name"], x["price"], x["state"]) for x in card["slides"]] == [("Elsa", 8.0, "free"), ("Stitch", 3.0, "free")]
         assert {k: card["slides"][0][k] for k in ("now", "opened", "set", "number", "rarity")} == {
             "now": 10.0, "opened": 8.0, "set": "1", "number": "1", "rarity": "Rare"}
+        assert (card["slides"][0]["condition"], card["slides"][0]["media"]) == (None, [])  # o exemplar: o estado e as fotos
         assert card["lists"] == [] and card["more"] == 0
         elsa = card["slides"][0]
         assert client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "copy_id": elsa["copy"]}).status_code == 201
@@ -212,11 +213,15 @@ def test_milestones_and_list_progress_become_cards_once(settings, people):
     db.record_value(con, boss.id)  # a coleção mudou: confere as listas
     assert rows(con, "SELECT ref, silent FROM events WHERE kind = 'list' ORDER BY id") == [
         (f"{list_id}:0", 1), (f"{list_id}:25", 1), (f"{list_id}:50", 0)]
+    with con:
+        con.execute("UPDATE cards SET image_normal = 'https://cartas.example/' || id WHERE id LIKE 'l_%'")
     with TestClient(create_app(settings)) as client:
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
         items = client.get("/api/feed").json()["items"]
         got = {x["kind"]: x for x in items}
         assert (got["list"]["name"], got["list"]["pct"], got["list"]["have"], got["list"]["total"]) == ("Comuns", 50, 7, 12)
+        # ao fundo do story, até nove cartas da lista: as que a pessoa tem primeiro, depois as que faltam
+        assert [x["have"] for x in got["list"]["bg"]] == [True] * 7 + [False] * 2
         assert got["cards"]["n"] == 100 and got["value"]["usd"] == 250
 
 

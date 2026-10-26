@@ -520,7 +520,10 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   - **A carta abre o detalhe ali mesmo, no Início** (`openFeedCard()`, pedido do dono, 26/10/2026: "não quer dizer abrir lá na
     coleção"): o diálogo do detalhe, com a carta em 2,5D balançando sobre o fundo escuro do story no lugar da imagem, o
     que é da carta (set, número, raridade), "Este exemplar" (de quem, acabamento, idioma, na abertura e hoje), o
-    "Tenho interesse" como a ação principal, o gráfico do preço com o ponto do dia da abertura e "Ver a pipeline".
+    "Tenho interesse" como a ação principal, o gráfico do preço com o ponto do dia da abertura e "Ver a pipeline" ·
+    "Ver na coleção de @fulano". Em cima, o seletor **Carta | Exemplar** (26/10/2026, o dono perguntou como ver o exemplar
+    da pessoa): Carta é a referência em 2,5D; Exemplar são o recorte do vídeo e as fotos e os clipes que o dono enviou,
+    lado a lado para deslizar, sobre o fundo escuro. Abre no Exemplar quando o dono enviou fotos dele.
   - **Os comentários** (`talkBtn`, `bubbles`): o 💬 com a contagem fica na coluna, embaixo do 🔥, e abre o diálogo com a lista
     (a foto, o nome, "@endereço · há 2 min" e o texto; "Apagar" em vermelho para quem pode) e o campo com "Enviar" (a ação
     principal). Por cima do story fica **a bolinha dos comentários** (`chatHead()`, pedido do dono, 26/10/2026, no lugar
@@ -535,7 +538,11 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   - **O marco da coleção** (`milestoneStory()`): o mesmo story, com um slide só: ao fundo, as nove cartas que mais valem da
     pessoa, em 2,5D paradas, inclinadas e escurecidas; na frente, "Valor da coleção" em caixa alta, o número grande, a
     linha dos últimos dias com a área e a linha tracejada do marco, e o último ponto embaixo.
-  - Os cards sem mídia (a lista que avançou, a troca) continuam um `.panel`, com o 💬 e o 🔥 no fim da linha de quem.
+  - **A lista que avançou** (`listStory()`, pedido do dono, 26/10/2026: "no padrão do marco da coleção"): o mesmo story do
+    marco, com "Coleção “Nome”" (ou "Deck") em caixa alta, a porcentagem grande ("Completa" em 100%), a barra do progresso
+    e "11 de 20 cartas", sobre um monte de até nove cartas da lista: as que a pessoa tem primeiro e, apagadas em cinza, as
+    que faltam. As imagens do monte carregam na hora (com `loading="lazy"`, giradas e fora da borda, não carregavam).
+  - Os cards sem mídia (a troca) continuam um `.panel`, com o 💬 e o 🔥 no fim da linha de quem.
 - **A troca concluída** (`.fctrade`): as duas pessoas lado a lado, cada uma com "Fulano entregou", o leque do que
   entregou, o total e os nomes (até três, depois "e mais N"). "Ver a troca" só aparece para quem participou.
 - **A reação é um botão que alterna** (`.react`, com `aria-pressed`): o 🔥 apagado (cinza) e, marcado, aceso e um pouco

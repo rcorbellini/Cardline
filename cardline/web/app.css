@@ -2183,3 +2183,16 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .mschart { width: 100%; height: 120px; overflow: visible; }
 .mschart .msgoal { stroke: var(--story-dim); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .msnow { font-size: 13px; color: var(--story-dim); }
+/* a lista como story: as cartas que faltam ficam apagadas no monte, e a barra do progresso na frente */
+.slide.milestone .pile .c3d.still.miss { filter: grayscale(1) brightness(.5); }
+.msbar { width: min(82%, 300px); height: 10px; border-radius: 999px; background: rgb(255 255 255 / .18); overflow: hidden; margin: 6px 0 2px; }
+.msbar i { display: block; height: 100%; border-radius: inherit; background: var(--story-ink); }
+/* o detalhe da carta no Início: Carta | Exemplar em cima, e o exemplar como as fotos lado a lado (deslizar) */
+.feedartbox { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.feedartbox > .seg { justify-self: center; }
+.exgallery { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 22px; }
+.exgallery::-webkit-scrollbar { display: none; }
+.exshot { flex: 0 0 100%; scroll-snap-align: center; display: grid; place-items: center; border-radius: 22px; overflow: hidden; background: var(--story-bg); aspect-ratio: 3 / 4; }
+.exshot img, .exshot video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.exgallery:has(.exshot + .exshot) .exshot { flex-basis: 88%; }  /* com mais de uma, a próxima aparece na borda */
+.exnone { text-align: center; padding: 40px 0; }

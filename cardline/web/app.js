@@ -845,6 +845,20 @@ function storyCard(x, href) {
     extra: nets.length ? `<button type="button" class="railbtn" data-story-video="${key}" aria-label="Ir para o vídeo no ${nets[0].label}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>` : '' });
 }
+// o monte de cartas paradas ao fundo de um story (o marco, a lista); `miss` apaga a carta que falta
+const cardPile = list => `<div class="pile" aria-hidden="true">${list.map((c, i) => {
+  const src = typeof c === 'string' ? c : c.img, miss = typeof c === 'object' && !c.have;
+  return `<span class="c3d still${miss ? ' miss' : ''}" style="--k:${i}"><img src="${esc(src)}" alt=""></span>`;  // sem lazy: girado e fora da borda, o monte não carregava
+}).join('')}</div>`;
+// a lista que avançou: a porcentagem e a barra por cima das cartas dela (as que a pessoa tem, e apagadas as que faltam)
+function listStory(x, href) {
+  const deck = x.list_kind === 'deck', done = x.pct >= 100, p = Math.min(100, Math.round(x.have / x.total * 100));
+  const slide = `<div class="slide milestone">${cardPile(x.bg || [])}
+    <div class="msfront"><small>${deck ? 'Deck' : 'Coleção'} “${esc(x.name)}”</small><b class="num">${done ? (deck ? 'Completo' : 'Completa') : `${x.pct}%`}</b>
+      <div class="msbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div>
+      <span class="msnow">${nint(x.have)} de ${plural(x.total, 'carta', 'cartas')}</span></div></div>`;
+  return storyShell(x, { slides: [slide], label: `A lista ${x.name}`, href, hrefLabel: 'Ver a lista' });
+}
 // o marco da coleção: o gráfico do valor (ou das cartas) por cima de um monte das cartas da pessoa, em 2,5D e paradas
 function milestoneStory(x) {
   const value = x.kind === 'value', rows = x.chart || [];
@@ -856,9 +870,9 @@ function milestoneStory(x) {
       ${areaUnder(`ms-${x.id}`, pts, 'var(--story-ink)', H)}
       <line x1="0" x2="${W}" y1="${goal.toFixed(1)}" y2="${goal.toFixed(1)}" class="msgoal"/>
       <polyline points="${pts.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')}" fill="none" stroke="var(--story-ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>` : '';
-  const pile = (x.bg || []).map((src, i) => `<span class="c3d still" style="--k:${i}"><img loading="lazy" src="${esc(src)}" alt=""></span>`).join('');
+  const pile = cardPile(x.bg || []);
   const big = value ? `US$ ${nint(x.usd)}` : plural(x.n, 'carta', 'cartas');
-  const slide = `<div class="slide milestone"><div class="pile" aria-hidden="true">${pile}</div>
+  const slide = `<div class="slide milestone">${pile}
     <div class="msfront"><small>${value ? 'Valor da coleção' : 'Cartas na coleção'}</small><b class="num">${big}</b>${chart}
       ${rows.length ? `<span class="msnow">${fmtv(rows.at(-1).v)} em ${dayShort(rows.at(-1).day)}</span>` : ''}</div></div>`;
   return storyShell(x, { slides: [slide], label: 'O marco da coleção', href: esc(userHref(x.user, `#/colecao?jogo=${x.game}`)), hrefLabel: 'Ver a coleção' });
@@ -889,6 +903,7 @@ function feedItem(x) {
   const mine = x.kind === 'trade' && S.me?.user && x.sides.some(sd => sd.user.id === S.me.user.id);
   if (x.kind === 'run' && x.slides?.length) return storyCard(x, href);
   if (x.kind === 'cards' || x.kind === 'value') return milestoneStory(x);
+  if (x.kind === 'list') return listStory(x, href);
   const link = x.kind === 'run' ? `<a class="linkbtn" href="${href}">Ver a pipeline</a>` : x.kind === 'list' ? `<a class="linkbtn" href="${href}">Ver a lista</a>`
     : mine ? `<a class="linkbtn" href="/@${esc(S.me.user.handle)}#/negociacoes/${x.trade}">Ver a troca</a>` : '';
   return `<article class="panel feedcard" data-ev="${x.id}">
@@ -1028,18 +1043,35 @@ async function recentPeople(box) {
 }
 // o detalhe da carta do carrossel, ali mesmo no Início: a carta em 2,5D, o que é dela (set, número, raridade), o exemplar
 // (de quem, o acabamento, o preço na abertura e o de hoje), o gráfico do preço e o "Tenho interesse"
-async function openFeedCard(id, i) {
+// o exemplar no detalhe: a foto dele no vídeo (o recorte) e as fotos e os clipes que o dono enviou, lado a lado
+function exemplarGallery(sl) {
+  const items = [...(sl.crop ? [`<img src="${esc(sl.crop)}" alt="O exemplar no vídeo">`] : []),
+    ...(sl.media || []).map(m => m.kind === 'clip'
+      ? `<video src="${esc(m.url)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} controls playsinline muted loop preload="metadata"></video>`
+      : `<img src="${esc(m.url)}" alt="Foto do exemplar">`)];
+  return items.length ? `<div class="exgallery">${items.map(h => `<div class="exshot">${h}</div>`).join('')}</div>`
+    : '<p class="muted exnone">Sem foto deste exemplar.</p>';
+}
+let feedCardView = 'carta';  // o que o detalhe da carta no Início mostra em cima: a carta (referência) ou o exemplar
+async function openFeedCard(id, i, view = null) {
   const x = S.feed?.items.find(it => it.id === id), sl = x?.slides?.[i];
   if (!sl) return;
+  const hasShots = !!(sl.crop || sl.media?.length);
+  feedCardView = hasShots ? view || (sl.media?.length ? 'exemplar' : 'carta') : 'carta';  // com fotos enviadas, abre nelas
   const g = GAMES[x.game] || G(), r = g.rar?.[sl.rarity] || { label: sl.rarity || '—', color: 'var(--muted)' };
   const who = x.user.id === S.me?.user?.id ? 'Você' : `@${esc(x.user.handle)}`;
   const act = sl.state === 'free' ? `<button type="button" class="btn" data-feed-interest="${x.id}:${i}" data-in-dialog>Tenho interesse</button>`
     : sl.state === 'trade' ? slideInterest(x, sl, i) : sl.state === 'locked' ? `<p class="kvnote">${LOCK} @${esc(x.user.handle)} reservou esta carta numa lista: ela não entra em negociação.</p>`
     : sl.state === 'gone' ? `<p class="kvnote">Esta carta não está mais na coleção de @${esc(x.user.handle)}.</p>` : '';
   const pipe = userHref(x.user, `#/pipelines/${x.run}?jogo=${x.game}`);
+  openFeedCard.last = [id, i];
   $('#dlgbody').innerHTML = `<button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <div class="body feedcarddlg">
-      <div class="feedart"><span class="c3d solo${sl.foil ? ' foil' : ''}"><img src="${esc(sl.img || sl.crop || '')}" alt=""></span></div>
+      <div class="feedartbox">
+        ${hasShots ? `<div class="seg" role="group" aria-label="Ver a carta ou o exemplar">${[['carta', 'Carta'], ['exemplar', 'Exemplar']].map(([k, label]) =>
+          `<button type="button" data-feedcard-view="${k}" aria-pressed="${feedCardView === k}">${label}</button>`).join('')}</div>` : ''}
+        ${feedCardView === 'exemplar' ? exemplarGallery(sl)
+          : `<div class="feedart"><span class="c3d solo${sl.foil ? ' foil' : ''}"><img src="${esc(sl.img || sl.crop || '')}" alt=""></span></div>`}</div>
       <div>
         <h2>${esc(sl.name)}</h2>
         <dl class="kv">
@@ -1052,12 +1084,14 @@ async function openFeedCard(id, i) {
           ${kv('De', who)}
           ${kv('Acabamento', sl.foil ? esc(g.foil_label) : 'Normal')}
           ${sl.lang ? kv('Idioma', sl.lang === 'pt' ? 'Português' : 'Inglês') : ''}
+          ${sl.condition ? kv('Estado', esc(S.meta.conditions.find(c => c.code === sl.condition)?.label || sl.condition)) : ''}
           ${sl.opened != null ? kv(x.run_kind === 'cadastro' ? 'No cadastro' : 'Na abertura', money(sl.opened)) : ''}
           ${kv('Hoje', money(sl.now), true)}
         </dl>
         ${act ? `<div class="actions">${act}</div>` : ''}
         ${chartSection(`Valor da carta${sl.foil ? ` (${esc(g.foil_label.toLowerCase())})` : ''}`)}
-        <p class="center feedcardlinks"><a class="linkbtn" href="${esc(pipe)}">Ver a pipeline</a></p>
+        <p class="center feedcardlinks"><a class="linkbtn" href="${esc(pipe)}">Ver a pipeline</a>${sl.copy && sl.state !== 'gone'
+          ? ` · <a class="linkbtn" href="${esc(userHref(x.user, `#/colecao?jogo=${x.game}&carta=${encodeURIComponent(sl.card)}${sl.foil ? '&foil=1' : ''}${sl.lang ? `&idioma=${sl.lang}` : ''}&exemplar=${sl.copy}`))}">Ver na coleção${x.user.id === S.me?.user?.id ? '' : ` de @${esc(x.user.handle)}`}</a>` : ''}</p>
       </div></div>`;
   $('#dlg').className = 'dlg';
   if (!$('#dlg').open) $('#dlg').showModal();
@@ -1081,6 +1115,8 @@ async function openFeedCard(id, i) {
 document.addEventListener('click', async ev => {  // a bolinha (tocar abre os comentários) e a carta do carrossel (o detalhe)
   // a bolinha inteira (a foto e a fala): com o ponteiro capturado no arraste, o clique chega na moldura, não no botão
   const face = ev.target.closest('.chathead'), card = ev.target.closest('[data-feed-card]'), want = ev.target.closest('[data-in-dialog]');
+  const view = ev.target.closest('[data-feedcard-view]');
+  if (view && openFeedCard.last) { openFeedCard(...openFeedCard.last, view.dataset.feedcardView); return; }
   if (want) {  // o "Tenho interesse" no detalhe: põe o exemplar na negociação e o detalhe mostra "Na negociação"
     const [id, i] = want.dataset.feedInterest.split(':').map(Number), x = S.feed?.items.find(it => it.id === id), sl = x?.slides[i];
     if (!sl) return;

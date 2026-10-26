@@ -1351,7 +1351,9 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
   @ (que pede duas letras): o perfil público aparece sem ninguém digitar nada, e a política diz isso.
 - **A carta do carrossel abre o detalhe dela ali mesmo, no Início** (pedido do dono, 26/10/2026; na primeira versão ela
   levava para a coleção do dono): a carta, o exemplar daquela pipeline, o preço na abertura e o de hoje, o gráfico e o
-  "Tenho interesse".
+  "Tenho interesse". "Carta | Exemplar" mostra a foto do exemplar no vídeo e as fotos e os clipes que o dono enviou, e
+  "Ver na coleção de @fulano" leva ao detalhe completo, na coleção dele.
+- **A lista que avançou também é um story**, no padrão do marco da coleção (pedido do dono, 26/10/2026).
 - **O marco da coleção é um story** (pedido do dono): o número, a linha do valor (ou das cartas) até o dia do marco, com a
   linha tracejada do número, sobre um monte das nove cartas que mais valem da pessoa naquele jogo, em 2,5D e paradas.
 - **A troca concluída entra no feed, com as cartas** (pedido do dono, 25/10/2026, entre "só a concluída", "concluída, com

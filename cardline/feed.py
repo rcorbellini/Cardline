@@ -235,6 +235,16 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
                                                     key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))[:3]])
     owner = run["user_id"]
     copies = {r["scan_uid"]: r["id"] for r in con.execute("SELECT id, scan_uid FROM collection WHERE run_id = ?", (run["id"],))}
+    from . import media as media_mod  # o exemplar no detalhe: o estado e as fotos e os clipes que o dono enviou dele
+
+    ids = list(copies.values())
+    shots: dict[int, list] = {}
+    conds: dict[int, str] = {}
+    if ids:
+        marks = ",".join("?" * len(ids))
+        for r in con.execute(f"SELECT * FROM copy_media WHERE file != '' AND collection_id IN ({marks}) ORDER BY id", ids):
+            shots.setdefault(r["collection_id"], []).append(media_mod.as_json(r))
+        conds = {r["id"]: r["condition"] for r in con.execute(f"SELECT id, condition FROM collection WHERE id IN ({marks})", ids)}
     reserved, trading = _interest(con, owner, viewer, memo if memo is not None else {}) if viewer and viewer != owner else ({}, set())
 
     def state(copy: int | None) -> str:  # o "Tenho interesse": a sua, já saiu da coleção, reservada, na negociação ou livre
@@ -251,7 +261,9 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
                       "img": _card_img(settings, rows[x["card_id"]]["set_code"], x["card_id"], rows[x["card_id"]]["image_normal"])
                       if x["card_id"] in rows else None,
                       "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
-                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x)))} for x in order[:SLIDES]]
+                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x))),
+                      "condition": conds.get(copies.get(card_uid(x))), "media": shots.get(copies.get(card_uid(x)), [])}
+                     for x in order[:SLIDES]]
     out["more"] = max(0, len(cards) - SLIDES)
     return out
 
@@ -301,13 +313,28 @@ def _payload(settings, con: sqlite3.Connection, ev: sqlite3.Row, people: dict, v
     if ev["kind"] == "trade":
         return trade_card(settings, con, int(ev["ref"]), people)
     if ev["kind"] == "list":
-        lst = con.execute("SELECT id, name, kind FROM lists WHERE id = ?", (ev["list_id"],)).fetchone()
+        lst = con.execute("SELECT * FROM lists WHERE id = ?", (ev["list_id"],)).fetchone()
         if lst is None:
             return None
-        return {"list": lst["id"], "name": lst["name"], "list_kind": lst["kind"], **data}
+        return {"list": lst["id"], "name": lst["name"], "list_kind": lst["kind"], **data, "bg": list_cards(settings, con, ev["user_id"], lst)}
     if ev["kind"] in ("cards", "value"):
         return {**data, **milestone(settings, con, ev)}
     return data
+
+
+def list_cards(settings, con: sqlite3.Connection, user_id: int, lst: sqlite3.Row) -> list[dict]:
+    """As cartas da lista ao fundo do story dela: as que a pessoa já tem primeiro (as que mais valem), depois as que faltam
+    (a página apaga essas), até nove."""
+    from . import lists as lists_mod
+
+    want = lists_mod.members(con, lst)
+    have = lists_mod.plan(con, user_id).have.get(lst["id"], {})
+    rows = {r["id"]: r for r in con.execute(
+        f"SELECT id, set_code, image_normal, COALESCE(usd_foil, usd, 0) AS v FROM cards WHERE id IN ({','.join('?' * len(want))})",
+        list(want))} if want else {}
+    order = sorted(rows.values(), key=lambda r: (not have.get(r["id"]), -r["v"]))[:9]
+    return [{"img": img, "have": bool(have.get(r["id"]))} for r in order
+            if (img := _card_img(settings, r["set_code"], r["id"], r["image_normal"]))]
 
 
 def milestone(settings, con: sqlite3.Connection, ev: sqlite3.Row) -> dict:

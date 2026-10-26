@@ -225,7 +225,8 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
 - **Feed:** um card por acontecimento de quem você segue, de todos os jogos. A abertura, o cadastro e o registro de
   selados são um story em pé: um carrossel das cartas, da que mais vale para a que menos vale, em 2,5D, com "Tenho
   interesse" em cada uma, e por cima quem, o título e os números (o pago e o que saiu). O cadastro direto numa lista diz o
-  nome dela ("Cadastrou o deck “Charizard” com 60 cartas"). Tocar na carta abre o detalhe dela ali mesmo. O 💬 abre os comentários,
+  nome dela ("Cadastrou o deck “Charizard” com 60 cartas"). Tocar na carta abre o detalhe dela ali mesmo, com "Carta | Exemplar" (a foto do
+  exemplar no vídeo e as fotos que o dono enviou). O 💬 abre os comentários,
   e uma bolinha com a foto de quem comentou e a fala passa pelos comentários por cima do story (arraste para o lado que
   preferir); o 🔥 acende no toque. O marco da coleção ("passou de US$ 2.500") é um story com a
   linha do valor por cima das cartas da pessoa. Também entram a lista que chegou a 25, 50, 75 ou 100%, os marcos da
