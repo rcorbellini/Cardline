@@ -38,10 +38,15 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
         # um scan_uid repetido não identifica a cópia (um scan com defeito deu o mesmo número a várias cartas)
         by_uid = {r["scan_uid"]: r for r in rows if r["scan_uid"] and seen[r["scan_uid"]] == 1}
         kept: set[int] = set()
+        catalog: dict[str, sqlite3.Row | None] = {}
         for c in scan["cards"]:
             uid = card_uid(c)
             if uid in out:
                 continue
+            # a foil numa impressão que não tem foil não entra na coleção (o scan de antes do catálogo dizer, ou a estrela do
+            # rodapé numa impressão sem foil); a impressão só foil sem foil é a impressão errada, e fica para conferir
+            entry = catalog.setdefault(c["card_id"], db.card(con, c["card_id"]))
+            foil = bool(c["foil"]) and not (entry is not None and db.never_foil(entry))
             row = by_uid.get(uid)
             if row is None or row["id"] in kept or row["card_id"] != c["card_id"]:
                 # a mesma carta no mesmo momento do vídeo é a mesma cópia (as de antes do scan_uid e as de um scan
@@ -54,7 +59,7 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
                 con.execute(
                     "INSERT INTO collection(card_id, foil, lang, price_usd, added_at, pack, slot, video_time, video_end, scan_uid,"
                     " run_id, user_id, crop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
+                    (c["card_id"], int(foil), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
                      run_id, user_id, c.get("crop")))
                 continue
             kept.add(row["id"])
@@ -65,7 +70,7 @@ def register(con: sqlite3.Connection, run_id: int, scan: dict) -> None:
                 con.execute(
                     "UPDATE collection SET card_id = ?, foil = ?, lang = ?, price_usd = ?, added_at = ?, edited_at = NULL,"
                     " pack = ?, slot = ?, video_time = ?, video_end = ?, scan_uid = ?, crop = ? WHERE id = ?",
-                    (c["card_id"], int(c["foil"]), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
+                    (c["card_id"], int(foil), c.get("lang"), c.get("price_usd"), scan["scanned_at"], *place,
                      c.get("crop"), row["id"]))
         con.executemany("DELETE FROM collection WHERE id = ?", [(r["id"],) for r in rows if r["id"] not in kept])
 
@@ -595,6 +600,10 @@ def add(settings: Settings, card_ref: str, foil: bool, qty: int) -> None:
     con = db.connect(settings.db_path)
     row = db.resolve_card(con, card_ref)
     foil = foil or db.always_foil(row)
+    try:
+        check_finish(row, foil)
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
     price = db.price_usd(row, foil)
     from .auth import admin
 
@@ -609,3 +618,49 @@ def add(settings: Settings, card_ref: str, foil: bool, qty: int) -> None:
         db.record_value(con, user_id)
     print(f"Adicionada: {qty}× {db.display_name(row)} ({row['set_code']}/{row['number']}){' foil' if foil else ''}"
           f" — {money_for(settings).fmt(price)} cada")
+
+
+def fix_finishes(settings: Settings, apply: bool = False, to_foil: bool = True) -> list[dict]:
+    """Acerta o acabamento guardado antes de o catálogo dizer quais a impressão tem (`db.valid_foil`): nos scan.json das
+    pipelines (senão o reprocessamento traz de volta) e nas cópias da coleção (com o preço do dia em que ela entrou). Sem
+    `apply`, só diz o que mudaria; aplicando, guarda o que mudou em `data/backups/` (para desfazer à mão). Sem `to_foil`, só tira
+    a foil da impressão que não tem foil: a impressão só foil guardada como normal costuma ser a impressão errada (a promo no
+    lugar da comum), e virar foil mentiria o acabamento."""
+    con = db.connect(settings.db_path)
+    rows: dict[str, sqlite3.Row | None] = {}
+    entry = lambda cid: rows.setdefault(cid, db.card(con, cid))  # noqa: E731
+    changes: list[dict] = []
+    for run in con.execute("SELECT id, dir, user_id FROM runs WHERE dir IS NOT NULL ORDER BY id").fetchall():
+        folder = settings.root / run["dir"]
+        if not (folder / "scan.json").exists():
+            continue
+        scan = load_scan(folder)
+        touched = False
+        for c in scan.get("cards", []):
+            row = entry(c["card_id"])
+            if row is None or db.valid_foil(row, c.get("foil", False)) == bool(c.get("foil", False)) or (not to_foil and not c.get("foil")):
+                continue
+            foil = db.valid_foil(row, c.get("foil", False))
+            changes.append({"where": "pipeline", "run": run["id"], "user": run["user_id"], "uid": card_uid(c), "card": c["card_id"],
+                            "name": db.display_name(row), "foil": (bool(c["foil"]), foil), "reason": c.get("foil_reason")})
+            c["foil"], c["foil_reason"], touched = foil, db.foil_reason(row) if foil else None, True
+        if touched and apply:
+            save_scan(folder, scan)
+    for copy in con.execute("SELECT * FROM collection ORDER BY id").fetchall():
+        row = entry(copy["card_id"])
+        if row is None or db.valid_foil(row, copy["foil"]) == bool(copy["foil"]) or (not to_foil and not copy["foil"]):
+            continue
+        foil = db.valid_foil(row, copy["foil"])
+        changes.append({"where": "coleção", "copy": copy["id"], "user": copy["user_id"], "card": copy["card_id"],
+                        "name": db.display_name(row), "foil": (bool(copy["foil"]), foil), "price_usd": copy["price_usd"]})
+        if apply:
+            with con:
+                con.execute("UPDATE collection SET foil = ?, price_usd = ? WHERE id = ?",
+                            (int(foil), db.price_on(con, copy["card_id"], foil, _day_of(con, copy)) or copy["price_usd"], copy["id"]))
+    if apply and changes:
+        folder = settings.db_path.parent / "backups"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"acabamentos-{db.now()[:19].replace(':', '')}.json").write_text(json.dumps(changes, ensure_ascii=False, indent=1))
+        for user in {c["user"] for c in changes if c["where"] == "coleção" and c["user"] is not None}:
+            db.record_value(con, user)
+    return changes

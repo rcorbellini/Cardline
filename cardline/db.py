@@ -700,6 +700,11 @@ def never_foil(card) -> bool:
     return finish(card) in ("normal", "holo")
 
 
+def valid_foil(card, foil: bool) -> bool:
+    """O acabamento que a impressão pode ter: a que só existe foil é foil, a que nunca é foil não é, e as outras ficam."""
+    return True if always_foil(card) else False if never_foil(card) else bool(foil)
+
+
 def foil_reason(card) -> str:
     """Por que a carta que só sai foil entrou foil: a raridade (Lorcana) ou o catálogo (a impressão só existe assim)."""
     from .games import get as game_of

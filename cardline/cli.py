@@ -127,6 +127,20 @@ def cmd_add(s: Settings, a: argparse.Namespace) -> None:
     add(s, a.card, a.foil, a.qty)
 
 
+def cmd_finishes(s: Settings, a: argparse.Namespace) -> None:
+    from collections import Counter
+
+    from .collection import fix_finishes
+
+    changes = fix_finishes(s, apply=a.aplicar, to_foil=not a.so_tirar)
+    for (where, before, after), n in sorted(Counter((c["where"], c["foil"][0], c["foil"][1]) for c in changes).items()):
+        print(f"{where}: {n} de {'foil' if before else 'normal'} para {'foil' if after else 'normal'}")
+    for c in changes:
+        print(f"  {c['where']} {c.get('run') or c.get('copy')} (conta {c['user']}): {c['name']}")
+    print("Aplicado (o que mudou está em data/backups/)." if a.aplicar and changes else
+          "Nada mudou: rode com --aplicar." if changes else "Tudo certo: nenhum acabamento impossível.")
+
+
 def cmd_google(s: Settings, a: argparse.Namespace) -> None:
     """Salva um cliente OAuth do Google: o de TV (entrar pelo código e conectar o YouTube) ou, com --web, o de
     Aplicativo da Web (o botão "Fazer login com o Google" no endereço público, com https)."""
@@ -215,6 +229,11 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--foil", action="store_true")
     sp.add_argument("--qty", type=int, default=1)
     sp.set_defaults(func=cmd_add)
+
+    sp = sub.add_parser("acabamentos", help="acerta o foil guardado numa impressão que não tem aquele acabamento (o catálogo diz)")
+    sp.add_argument("--aplicar", action="store_true", help="sem isto, só mostra o que mudaria")
+    sp.add_argument("--so-tirar", action="store_true", help="só tira a foil da impressão que não tem foil (não vira foil a impressão só foil)")
+    sp.set_defaults(func=cmd_finishes)
 
     sp = sub.add_parser("google", help="configura o cliente OAuth do Google (entrar na página e conectar o YouTube)")
     sp.add_argument("client_id", nargs="?", help="ID do cliente (a chave secreta é pedida sem aparecer na tela)")

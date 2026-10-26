@@ -1225,8 +1225,14 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que já estava guardado (26/10, na produção):** 8 cópias do dono marcadas como reverse em Pokémon que só saem holo (Blastoise
   ex, Venusaur ex, Glaceon ex...), 8 do dono em impressões de Magic só foil marcadas normais (a impressão errada) e, de outra
   conta, 9 Pokémon sem reverse marcados reverse e 10 Magic só foil (as 8ED com ★) marcados normais. Nada foi mudado sozinho.
+- **26/10, o dono:** "se não é uma combinação válida, não deveria deixar usuário fazer e também precisa ajustar o errado". O
+  registro da pipeline na coleção também não grava a foil numa impressão sem foil, e o `cardline add` recusa. `cardline
+  acabamentos` acerta o que já estava guardado, nos scan.json (senão o reprocessamento traz de volta) e na coleção, com a cópia
+  do que mudou em `data/backups/`. Aplicado com `--so-tirar`: só a foil impossível sai (16 exemplares, nas duas contas). A
+  impressão só foil guardada como normal (18, as promos do dono e as 8ED ★ da outra conta) ficou: virar foil mentiria o
+  acabamento, porque o erro ali é a impressão.
 - **O que fica para depois (fase 2):** o rodapé e o desempate de impressão do Magic preferirem a impressão que existe no
-  acabamento visto (foil ou não).
+  acabamento visto (foil ou não), e as 18 impressões só foil guardadas como normais.
 
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 

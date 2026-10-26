@@ -88,3 +88,40 @@ def test_the_pipeline_marks_the_printing_that_only_exists_foil_and_the_hint_skip
     promo = [{"card_id": "m_promo", "rarity": "rare", "foil": False, "foil_reason": None}]
     scan._catalog_foils(SimpleNamespace(con=con, cards=promo, game="magic"))
     assert promo[0]["foil"] is False and promo[0]["finish"] == "foil"
+
+
+def test_the_finishes_stored_before_are_fixed_in_the_pipelines_and_the_collection(tmp_path):
+    from cardline import collection
+
+    settings = Settings(root=tmp_path)
+    con = db.connect(settings.db_path)
+    db.upsert_card_rows(con, [row("p_blastoise", "pokemon", "Double rare", POKEMON["blastoise"]),
+                              row("m_promo", "magic", "rare", MAGIC["foil"]), row("p_pikachu", "pokemon", "Common", POKEMON["pikachu"])],
+                        db.now())
+    run = con.execute("INSERT INTO runs(video, video_name, video_sha1, dir, status, created_at, kind) VALUES ('v', 'v', 'x', 'runs/u1/9', 'done', ?,"
+                      " 'cadastro')", (db.now(),)).lastrowid
+    con.commit()
+    folder = tmp_path / "runs/u1/9"
+    folder.mkdir(parents=True)
+    scan_json = {"scanned_at": db.now(), "cards": [
+        {"uid": "01", "card_id": "p_blastoise", "foil": True, "foil_reason": "manual", "t": 1.0, "pack": None, "slot": 1},
+        {"uid": "02", "card_id": "m_promo", "foil": False, "foil_reason": None, "t": 2.0, "pack": None, "slot": 2},
+        {"uid": "03", "card_id": "p_pikachu", "foil": True, "foil_reason": "manual", "t": 3.0, "pack": None, "slot": 3}]}
+    collection.save_scan(folder, scan_json)
+    for c in scan_json["cards"]:
+        con.execute("INSERT INTO collection(card_id, foil, price_usd, added_at, run_id, scan_uid) VALUES (?, ?, 1.0, ?, ?, ?)",
+                    (c["card_id"], int(c["foil"]), db.now(), run, c["uid"]))
+    con.commit()
+    preview = collection.fix_finishes(settings)
+    assert sorted((c["where"], c["card"], c["foil"]) for c in preview) == [
+        ("coleção", "m_promo", (False, True)), ("coleção", "p_blastoise", (True, False)),
+        ("pipeline", "m_promo", (False, True)), ("pipeline", "p_blastoise", (True, False))]
+    assert collection.load_scan(folder)["cards"][0]["foil"] is True  # sem aplicar, nada muda
+    assert {c["card"] for c in collection.fix_finishes(settings, to_foil=False)} == {"p_blastoise"}  # só tirar a foil
+    collection.fix_finishes(settings, apply=True)
+    assert [c["foil"] for c in collection.load_scan(folder)["cards"]] == [False, True, True]  # o Pikachu tem reverse: fica
+    assert [r["foil"] for r in con.execute("SELECT foil FROM collection ORDER BY id")] == [0, 1, 1]
+    assert collection.fix_finishes(settings) == [] and list((tmp_path / "data/backups").glob("acabamentos-*.json"))
+    # e o registro da pipeline não grava de novo o acabamento impossível de um scan antigo
+    collection.register(con, run, {**scan_json, "cards": [{**scan_json["cards"][0], "foil": True}]})
+    assert con.execute("SELECT foil FROM collection WHERE card_id = 'p_blastoise'").fetchone()[0] == 0
