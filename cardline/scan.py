@@ -846,6 +846,7 @@ def _weak_video_cards(events: list[dict], known: set[str], card_of, fps: float, 
         crop = f"crops/f{len(out) + 1:02d}.jpg"
         (run_dir / crop).write_bytes(best["crop"].tobytes())
         out.append({"uid": f"f{len(out) + 1}", "reason": "weak", "t": round(ev["frames"][0]["i"] / fps, 2), "crop": crop,
+                    "best_t": round(best["i"] / fps, 2), "best_quad": best["matches"][0].get("quad"),  # o bolso no fichário virtual
                     "candidates": [{"card_id": cid, "inliers": max(f["matches"][0]["inliers"] for f in ev["frames"])}]})
     return out
 
@@ -1813,6 +1814,9 @@ def _write(s: Scan) -> None:
     }
     if used == "fichario":  # as páginas que o vídeo mostrou, os bolsos de cada uma e os sem carta identificada
         s.result["album"] = album.page_summary(s.records, MIN_INLIERS, s.fps, s.cards, s.unsure, s.key)
+        # o fichário virtual: a página e o bolso de cada carta e de cada item para conferir
+        album.places(s.records, MIN_INLIERS, s.fps, [*s.cards, *s.unsure], tuple(s.result["album"]["layout"]) if s.result["album"] else (3, 3),
+                     s.key, s.card_of)
     (s.run_dir / "scan.json").write_text(json.dumps(s.result, indent=2, ensure_ascii=False))
     trail = [
         {"t": round(r["i"] / s.fps, 2), "matches": [{**m, "card": s.ref.card_ids[m["card"]]} for m in r["matches"]]}

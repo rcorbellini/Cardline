@@ -562,6 +562,23 @@ dialog.dlg.checkdlg > .close { z-index: 3; }
 .nowinfo { display: flex; flex-direction: column; min-width: 0; }
 #r-cards li.now > .pull { box-shadow: inset 0 0 0 2px rgb(255 214 10 / .8); }
 #r-cards li.flash > .pull { animation: rowflash 1.2s ease-out; }
+/* o fichário virtual: a página como o vídeo mostrou, um bolso por carta, com o recorte do exemplar (a página da pipeline) */
+.bindernav { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.bindernav .btn { min-width: 32px; padding: 2px 8px; }
+.binderpage { list-style: none; margin: 0 auto 4px; padding: 10px; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 8px; max-width: 460px; background: var(--panel-2); border-radius: 16px; }
+.binderpage .pocket { aspect-ratio: 63 / 88; border-radius: 8px; overflow: hidden; position: relative; background: var(--panel); }
+.binderpage .pocket.empty { border: 1.5px dashed var(--line); background: none; display: grid; place-items: center; }
+.binderpage .pocket.empty span { color: var(--muted); font-size: 11px; }
+.binderpage button { all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; position: relative; }
+.binderpage button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.binderpage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.binderpage .noimg { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--muted); }
+.binderpage .pn, .binderpage .more { position: absolute; top: 4px; left: 4px; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: rgb(0 0 0 / .6); color: #fff; }
+.binderpage .pn.ask { background: rgb(255 159 10 / .9); color: #221a00; }
+.binderpage .more { left: auto; right: 4px; }
+.binderpage .foilpill { position: absolute; bottom: 4px; left: 4px; }
 @keyframes rowflash { from { background: rgb(255 214 10 / .35); } }
 @media (prefers-reduced-motion: reduce) { #r-cards li.flash > .pull { animation: none; } }
 .tseek { font-size: inherit; }

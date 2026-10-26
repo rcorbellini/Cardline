@@ -166,3 +166,17 @@ def test_the_sets_of_a_pipeline_can_change_and_it_identifies_again(settings, run
         assert detail["set_hint"] == ["2"] and detail["status"] == "stale" and detail["resume_from"] == "scan"
         assert client.patch(f"/api/runs/{run}", json={"sets": []}).status_code == 200  # vazio: acha sozinho
         assert client.get(f"/api/runs/{run}").json()["set_hint"] == []
+
+
+def test_the_page_brings_the_page_and_the_pocket_of_each_copy(settings, run):
+    """A ligação do fichário virtual: a página e o bolso de cada carta e de cada item para conferir descem do scan.json à página."""
+    folder = run_folder(settings, run)
+    scan = load_scan(folder)
+    scan["cards"][0].update(page=2, pocket=[1, 3])
+    scan["unsure"][0].update(page=2, pocket=[3, 1])
+    save_scan(folder, scan)
+    with TestClient(create_app(settings)) as client:
+        detail = client.get(f"/api/runs/{run}").json()
+    assert (detail["cards"][0]["page"], detail["cards"][0]["pocket"]) == (2, [1, 3])
+    assert (detail["unsure_items"][0]["page"], detail["unsure_items"][0]["pocket"]) == (2, [3, 1])
+    assert detail["cards"][1]["pocket"] is None

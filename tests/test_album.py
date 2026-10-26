@@ -279,6 +279,7 @@ def test_the_album_scan_writes_the_page_count(tmp_path):
     for mode, expected in (("fichario", True), ("pilha", False)):
         s = scan.Scan(settings, tmp_path / "v.mp4", tmp_path, lambda *a: None, "cadastro", "pokemon", mode, fps=10.0)
         s.grid, s.records = True, page_records([(0, 9, full)])
+        s.cards = [{"uid": "01", "card_id": "c3", "t": 0.0, "t_end": 0.9, "best_t": 0.5, "best_quad": full[3].tolist()}]
         s.info = SimpleNamespace(creation_time=None, duration=1.0, width=1080, height=1920)
         s.ref, s.base = SimpleNamespace(card_ids=["c0", "c1", "c2", "c3"]), {"c0": 0, "c1": 1, "c2": 2, "c3": 3}
         (tmp_path / "v.mp4").write_bytes(b"x")
@@ -289,3 +290,35 @@ def test_the_album_scan_writes_the_page_count(tmp_path):
         assert ("album" in written) is expected
         if expected:
             assert written["album"] == {"pages": 1, "layout": [2, 2], "pockets": 4, "blank": 0, "short_pages": []}
+            assert (written["cards"][0]["page"], written["cards"][0]["pocket"]) == (1, [2, 2])  # o fichário virtual
+        else:
+            assert "pocket" not in written["cards"][0]
+
+
+def test_each_copy_gets_its_page_and_pocket():
+    """O fichário virtual: a câmera mostra a página 3 × 3 em dois pedaços (as duas colunas da esquerda, depois as duas da
+    direita, que no quadro ficam onde as outras estavam); os pedaços se alinham pela coluna do meio, que os dois mostram. Na
+    segunda página, a coluna da esquerda está vazia: a página fica onde os bolsos dela cabem no quadro."""
+    at = lambda c, r: card_at(c, r, w=0.3, h=0.3)  # noqa: E731
+    left = [{"card": 3 * r + c, "inliers": 40, "quad": at(c, r).tolist()} for r in range(3) for c in range(2)]
+    right = [{"card": 3 * r + c + 1, "inliers": 40, "quad": at(c, r).tolist()} for r in range(3) for c in range(2)]
+    second = [{"card": 20 + r, "inliers": 40, "quad": at(c, r).tolist()} for r in range(3) for c in (1, 2) if (c, r) != (2, 2)]
+    records = ([{"i": i, "grid": left} for i in range(0, 10)] + [{"i": i, "grid": right} for i in range(10, 20)]
+               + [{"i": i, "grid": second} for i in range(40, 50)])
+    item = lambda card, t, quad: {"card_id": card, "t": t, "t_end": t, "best_t": t, "best_quad": quad.tolist()}  # noqa: E731
+    cards = [item(0, 0.2, at(0, 0)), item(8, 1.5, at(1, 2)), item(5, 1.2, at(1, 1)), item(21, 4.3, at(1, 1))]
+    unsure = [{"t": 4.5, "best_t": 4.5, "best_quad": at(2, 2).tolist()},  # a carta fraca no bolso que faltava
+              {"t": 3.0}]  # sem contorno: só a página
+    album.places(records, 12, 10.0, cards + unsure)
+    assert [(c["page"], c["pocket"]) for c in cards + unsure] == [(1, [1, 1]), (1, [3, 3]), (1, [2, 3]), (2, [2, 2]), (2, [3, 3]),
+                                                                    (None, None)]
+
+
+def test_two_equal_cards_side_by_side_make_a_page():
+    """Duas cópias da mesma carta lado a lado são duas cartas firmes: a página que só mostra elas conta (as Moana da #126)."""
+    twins = [{"card": 7, "inliers": 40, "quad": card_at(c, 0).tolist()} for c in range(2)]
+    records = [{"i": i, "grid": twins} for i in range(10)]
+    assert album.page_views(records, 12) == [(0, 9)]
+    copies = [{"card_id": 7, "t": 0.0, "t_end": 0.9, "best_t": 0.5, "best_quad": card_at(c, 0).tolist()} for c in (1, 0)]
+    album.places(records, 12, 10.0, copies)
+    assert [c["pocket"] for c in copies] == [[1, 2], [1, 1]]

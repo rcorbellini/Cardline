@@ -2318,7 +2318,7 @@ function runSkeleton() {
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div class="runmain"><section class="panel runopts" id="r-opts" aria-label="Como identificar as cartas"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div></section>
-        <div id="r-orig"></div><div id="r-unsure"></div>
+        <div id="r-orig"></div><div id="r-unsure"></div><div id="r-binder"></div>
         <div id="r-cardstip"></div>
         <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul><div id="r-cardsfoot"></div></section>
         <div id="r-edits"></div><div id="r-dismissed"></div></div>
@@ -2515,6 +2515,7 @@ function renderRun() {
   const cards = r.cards || [];
   const editable = !active(r) && !RORUN();  // o administrador edita também a pipeline de outra conta
   renderUnsure(r, editable);
+  renderBinder(r);
   renderRunMode(r, editable);
   renderRunSets(r, editable);
   renderRunLists(r, editable);
@@ -2787,6 +2788,38 @@ function albumLine(a) {
   const blank = a.blank ? ` · ${a.blank} ${a.blank === 1 ? 'bolso' : 'bolsos'} sem carta identificada (vazio, fora do quadro ou sem leitura)${where}`
     : ', todos com carta';
   return `<p class="muted small">${a.pages} ${a.pages === 1 ? 'página' : 'páginas'} de ${a.pockets} bolsos${blank}.</p>`;
+}
+// o fichário virtual: as páginas como o vídeo mostrou, cada exemplar no bolso dele (scan.json, `page` e `pocket` de cada carta e
+// de cada item para conferir). Uma página por vez, com as setas; o bolso leva à linha da carta na lista (o item, à imagem de perto)
+const binderAt = new Map();  // pipeline → a página aberta
+function renderBinder(r) {
+  const box = $('#r-binder');
+  const cards = (r.cards || []).filter(x => x.page), items = (r.unsure_items || []).filter(u => u.page);
+  if (!r.album || !cards.length) { patch(box, ''); return; }
+  const pages = [...new Set([...cards, ...items].map(x => x.page))].sort((a, b) => a - b);
+  const page = pages.includes(binderAt.get(r.id)) ? binderAt.get(r.id) : pages[0], k = pages.indexOf(page);
+  const [cols, rows] = r.album.layout || [3, 3];
+  const here = [...cards.map(x => ({ x, card: true })), ...items.map(x => ({ x, card: false }))].filter(o => o.x.page === page);
+  const at = (row, col) => here.filter(o => o.x.pocket?.[0] === row && o.x.pocket?.[1] === col);
+  const label = o => o.card ? `#${o.x.n}, ${cardName(r.card_info[o.x.card], o.x.lang)}` : 'Para conferir';
+  const pocket = (row, col) => {
+    const [o, ...more] = at(row, col);
+    if (!o) return '<li class="pocket empty"><span>sem carta</span></li>';
+    const name = label(o);
+    return `<li class="pocket"><button type="button" data-action="binder-go" data-uid="${esc(o.x.uid)}" data-card="${o.card}"
+      title="${esc(name)}${more.length ? ` (e mais ${more.length} no mesmo bolso)` : ''}" aria-label="${esc(name)}, fileira ${row}, coluna ${col}">
+      ${o.x.crop ? `<img loading="lazy" src="${esc(o.x.crop)}" alt="" draggable="false">` : '<span class="noimg">sem recorte</span>'}
+      ${o.card ? `<span class="pn num">#${o.x.n}</span>` : '<span class="pn ask">?</span>'}${o.card && o.x.foil ? `<span class="foilpill">${foilTag(r.game)}</span>` : ''}
+      ${more.length ? `<span class="more num">+${more.length}</span>` : ''}</button></li>`;
+  };
+  const grid = Array.from({ length: rows }, (_, a) => Array.from({ length: cols }, (_, b) => pocket(a + 1, b + 1)).join('')).join('');
+  const loose = here.filter(o => !o.x.pocket);  // na página, sem o lugar dela (o quadro sem a grade da página)
+  const nav = `<span class="bindernav"><button type="button" class="btn ghost small" data-action="binder-page" data-step="-1" ${k ? '' : 'disabled'} aria-label="Página anterior">‹</button>
+    <span class="num">Página ${k + 1} de ${pages.length}</span>
+    <button type="button" class="btn ghost small" data-action="binder-page" data-step="1" ${k < pages.length - 1 ? '' : 'disabled'} aria-label="Próxima página">›</button></span>`;
+  patch(box, runGroup('binder', 'Fichário', pages.length, nav, `<ol class="binderpage" style="--cols:${cols}">${grid}</ol>
+    ${loose.length ? `<p class="muted small">Nesta página, sem o bolso: ${loose.map(o => esc(label(o))).join(', ')}.</p>` : ''}`,
+    'As páginas como o vídeo mostrou, cada exemplar no bolso em que estava. A página que o vídeo não mostrou parada (a virada rápida) fica de fora, e as cartas dela continuam na lista.'));
 }
 function renderRunMode(r, editable) {
   const box = $('#r-mode');
@@ -3425,6 +3458,17 @@ $('#view-run').addEventListener('click', async ev => {
     return;
   }
   if (action === 'inspect') { inspectUnsure(target.dataset.kind, target.dataset.uid); return; }
+  if (action === 'binder-page') {  // a página seguinte ou a anterior do fichário virtual
+    const pages = [...new Set([...(S.run.cards || []), ...(S.run.unsure_items || [])].map(x => x.page).filter(Boolean))].sort((a, b) => a - b);
+    const k = Math.max(pages.indexOf(binderAt.get(id)), 0) + Number(target.dataset.step);
+    if (pages[k]) binderAt.set(id, pages[k]);
+    renderRun();
+    return;
+  }
+  if (action === 'binder-go') {  // o bolso: a carta na lista, ou o item para conferir de perto
+    if (target.dataset.card === 'true') goRow(target.dataset.uid); else inspectUnsure('unsure', target.dataset.uid);
+    return;
+  }
   if (action === 'parts') {  // recolher ou expandir as etapas de um passo
     const key = `${id}:${target.dataset.step}`;
     partsOpen.set(key, target.getAttribute('aria-expanded') !== 'true');

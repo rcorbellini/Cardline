@@ -271,6 +271,34 @@ certa ficaram).
   The Lamp, as ações vermelhas).
 - As duas Moana da coluna da esquerda da página 23 (cortadas pela câmera).
 
+## O fichário virtual: a página e o bolso de cada cópia (#126, 26/10/2026)
+
+Cada carta e cada item para conferir do fichário saem com a página (na ordem do vídeo) e o bolso ([fileira, coluna]), e a
+página da pipeline mostra as páginas como o vídeo leu, um bolso por exemplar (`album.places`). Medido contra o gabarito da #126
+(que tem a página e o bolso de cada carta): das 174 cartas certas pareadas, 174 na página certa e 172 no bolso certo.
+
+### O que deu certo
+
+- **A grade de cada quadro, alinhada pelas cartas em comum:** a câmera anda pela página e cada quadro mostra parte dela. A grade
+  do quadro (`lattice`, a mesma dos bolsos vazios) põe as cartas firmes em casas relativas, e cada quadro novo se encaixa na
+  página pela casa que as cartas já postas mais repetem.
+- **A coluna ou a fileira da borda sem carta vista fica do lado em que a página cabe no quadro:** contar do canto das cartas
+  vistas errava a coluna inteira quando a da esquerda não firmou (a página 7 e a 10 da #126: 11 cartas). A página é posta onde
+  mais bolsos dela caem dentro dos quadros: o bolso de fora da página cai fora do quadro. De 142 para 165.
+- **Duas iguais lado a lado são duas cartas firmes para a página (`page_views`):** a página das Moana Self-Taught Sailor contava
+  como uma carta só e não virava página. Muda o `_by_pocket` (a página de cada aparição) só no fichário; a bancada da #126 diz.
+- **O quadro com duas cartas firmes também põe cartas, se uma já está posta,** e os quadros da beira do trecho (a carta firme um
+  pouco antes ou depois dele) também, se têm carta já posta: as 7 sem bolso (Merlin, Friends on the Other Side, Mulan, Raya...).
+
+### O que sobra
+
+- As duas Moana da coluna da esquerda da página 23 (cortadas pela câmera) saem na página certa e no bolso errado. Na bancada da
+  #126 (de `events`), as mesmas 175 cartas; só uma Moana da página 23 mudou de instante (a página agora conta).
+- O item para conferir pela carta fraca agora leva o quadro e o contorno dela (`best_t`, `best_quad`) para ter o bolso; o que
+  não tem contorno (a falta pela contagem) fica só com a página.
+- Guardar a página e o bolso na coleção (o fichário virtual da coleção, não só da pipeline) fica para depois: hoje o lugar vive
+  no scan.json, e a coleção chega nele pelo `run_id` e o `scan_uid`.
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.

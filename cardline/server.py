@@ -1031,7 +1031,7 @@ def create_app(settings: Settings) -> FastAPI:
                     "lists": x["lists"] if x.get("lists_edited") else marks[n - 1], "lists_auto": marks[n - 1],
                     "lists_edited": bool(x.get("lists_edited")),
                     "n": n, "uid": card_uid(x), "card": x["card_id"], "foil": x["foil"], "foil_reason": x.get("foil_reason"),
-                    "lang": x.get("lang"),
+                    "lang": x.get("lang"), "page": x.get("page"), "pocket": x.get("pocket"),  # o fichário virtual
                     "pack": x["pack"], "slot": x["slot"], "t": x["t"], "t_end": x.get("t_end"), "price_open": x.get("price_usd"),
                     "price_now": db.price_usd(rows[x["card_id"]], x["foil"]),
                     "crop": f"{url}/{x['crop']}" if x.get("crop") else None, "inliers": x.get("inliers"),
@@ -1048,7 +1048,8 @@ def create_app(settings: Settings) -> FastAPI:
                  "crop": f"{url}/{x['crop']}" if x.get("crop") else None, "removed_at": x.get("removed_at")}
                 for x in removed
             ]
-            item_json = lambda x: {**{k: x.get(k) for k in ("uid", "reason", "t", "rarity", "shown", "pack_size")},  # noqa: E731
+            item_json = lambda x: {**{k: x.get(k) for k in ("uid", "reason", "t", "rarity", "shown", "pack_size",
+                                                                                "page", "pocket")},  # noqa: E731
                                    "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
                                    "candidates": [o for o in x.get("candidates", []) if o.get("card_id") in rows
                                                   or "product_id" in o]}

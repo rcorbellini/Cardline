@@ -45,6 +45,7 @@ GROUP_GAP = 15  # quadros analisados entre duas vistas do mesmo bolso sem carta:
 SAME_POCKET = 0.3  # IoU dos contornos de duas vistas do mesmo bolso (ou do bolso e da carta firme no lugar dele)
 PAGE_MIN = 2  # cartas firmes num quadro para ele mostrar uma página
 PAGE_GAP = 4  # quadros seguidos sem página: mais que isso, a página virou
+EDGE = 0.05  # fichário virtual: o centro do bolso até isso fora do quadro ainda é a página à vista
 PAGE_FRAMES = 5  # quadros (meio segundo) para o trecho ser uma página: menos que isso é o relance de outra, na virada
 
 
@@ -54,10 +55,10 @@ def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return q.mean(axis=0), ((q[1] - q[0]) + (q[2] - q[3])) / 2, ((q[3] - q[0]) + (q[2] - q[1])) / 2
 
 
-def lattice(quads: list):
+def lattice(quads: list, least: int = MIN_CARDS):
     """A grade da página pelas cartas firmes do quadro: (a casa de cada carta na grade, o centro e os eixos da primeira carta, o
-    passo). O passo é medido entre vizinhas, nos eixos da carta. Sem grade (poucas cartas, ou cartas fora dela), None."""
-    if len(quads) < MIN_CARDS:
+    passo). O passo é medido entre vizinhas, nos eixos da carta. Sem grade (menos de `least` cartas, ou cartas fora dela), None."""
+    if len(quads) < least:
         return None
     axes = [_axes(q) for q in quads]
     u = np.median([a[1] for a in axes], axis=0)
@@ -104,8 +105,9 @@ def page_views(records: list[dict], firm: int, key: Callable = lambda entry: ent
     e não conta. A página vazia, sem carta nenhuma, não aparece."""
     spans: list[list] = []
     for r in sorted(records, key=lambda r: r["i"]):
-        cards = {key(m["card"]) for m in r.get("grid", []) if m["inliers"] >= firm}
-        if len(cards) < min_cards:
+        firm_ = [key(m["card"]) for m in r.get("grid", []) if m["inliers"] >= firm]
+        cards = set(firm_)
+        if len(firm_) < min_cards:  # duas iguais lado a lado são duas cartas (a página das Moana da #126)
             continue
         if spans and r["i"] - spans[-1][1] <= gap and cards & spans[-1][2]:
             spans[-1][1] = r["i"]
@@ -113,6 +115,83 @@ def page_views(records: list[dict], firm: int, key: Callable = lambda entry: ent
         else:
             spans.append([r["i"], r["i"], cards])
     return [(a, b) for a, b, _ in spans if b - a + 1 >= frames]
+
+
+def places(records: list[dict], firm: int, fps: float, items: list[dict], layout: tuple[int, int] = (3, 3),
+           key: Callable = lambda entry: entry, card_of: Callable = lambda entry: entry) -> None:
+    """O fichário virtual: a página (1, 2, ... na ordem do vídeo, os trechos de `page_views`) e o bolso ([fileira, coluna], a
+    partir de 1, de cima para baixo e da esquerda para a direita) de cada carta e de cada item para conferir. A câmera anda
+    pela página, e cada quadro só mostra parte dela: a grade de cada quadro (`lattice`) põe as cartas firmes dele em casas
+    relativas, e os quadros da página se alinham pelas cartas em comum (a casa que mais cartas repetem). O bolso é a casa na
+    grade da página, contada do canto de cima à esquerda das cartas vistas nela; a fileira ou a coluna da borda sem carta vista
+    fica do lado em que os bolsos da página cabem nos quadros (a câmera mostra a página, e o bolso de fora dela cai fora). Cada item é posto pelo quadro dele (o do recorte, ou os da carta no trecho dela). Sem página, ou sem grade
+    em quadro nenhum dela, fica sem bolso (`pocket` None). `layout`: as colunas e as fileiras da página (`page_summary`)."""
+    views = page_views(records, firm, key)
+    by_i = {r["i"]: r for r in records}
+    frames: dict[int, tuple] = {}  # quadro → (a grade dele, o deslocamento dela na grade da página, a página)
+    cells_of: list[set] = []  # página → as casas em que alguma carta firmou
+    for k, (a, b) in enumerate(views):
+        placed: dict = {}  # carta → as casas da página em que ela já firmou
+        # os quadros da página e os da beira dela (a carta firme um pouco antes ou depois do trecho), estes só com carta já posta
+        for i in [*range(a, b + 1), *range(b + 1, b + PAGE_GAP + 1), *range(a - 1, a - PAGE_GAP - 1, -1)]:
+            marks = [m for m in by_i.get(i, {}).get("grid", []) if m["inliers"] >= firm]
+            lat = lattice([np.float32(m["quad"]) for m in marks], least=2) if i not in frames else None
+            if lat is None:
+                continue
+            cells = [tuple(int(v) for v in c) for c in lat[0]]
+            votes = Counter((p[0] - c[0], p[1] - c[1]) for m, c in zip(marks, cells) for p in placed.get(key(m["card"]), ()))
+            if not votes and (placed or not a <= i <= b):
+                continue  # duas cartas sem nenhuma já posta: não se sabe onde ficam na página
+            shift = votes.most_common(1)[0][0] if votes else (0, 0)
+            frames[i] = (lat, shift, k)
+            for m, c in zip(marks, cells):
+                placed.setdefault(key(m["card"]), set()).add((c[0] + shift[0], c[1] + shift[1]))
+        cells_of.append(set().union(*placed.values()))
+
+    def cell(i: int, quad) -> tuple[int, tuple[int, int]] | None:
+        if i not in frames or quad is None:
+            return None
+        (_, origin, _, _, basis, pitch), shift, k = frames[i]
+        pos = np.linalg.inv(basis) @ (np.float64(quad).mean(axis=0) - origin)
+        return k, (int(np.rint(pos[0] / pitch[0])) + shift[0], int(np.rint(pos[1] / pitch[1])) + shift[1])
+
+    def page_of(t: float) -> int | None:
+        return next((k for k, (a, b) in enumerate(views) if a / fps <= t <= (b + 1) / fps), None)
+
+    found: dict[int, list] = {}
+    for item in items:
+        t, best_t = item.get("t") or 0.0, item.get("best_t")
+        at = cell(int(round(best_t * fps)), item.get("best_quad")) if best_t is not None else None
+        if at is None:  # o quadro do recorte sem grade: os quadros em que a carta firmou no trecho dela
+            first, last = int(round(t * fps)) - PAGE_GAP, int(round((item.get("t_end") or t) * fps)) + PAGE_GAP
+            seen = Counter(cell(i, m["quad"]) for i in range(first, last + 1) for m in by_i.get(i, {}).get("grid", [])
+                           if m["inliers"] >= firm and card_of(m["card"]) == item.get("card_id"))
+            seen.pop(None, None)
+            at = seen.most_common(1)[0][0] if seen else cell(int(round(t * fps)), item.get("quad"))
+        k = at[0] if at is not None else page_of(best_t if best_t is not None else t)
+        item["page"], item["pocket"] = (k + 1 if k is not None else None), None
+        if at is not None:
+            found.setdefault(k, []).append((item, at[1]))
+    for k, got in found.items():
+        used = cells_of[k] | {at for _, at in got}  # as casas das cartas firmes da página e as dos itens
+        col0, row0 = min(c for c, _ in used), min(r for _, r in used)
+        cols, rows = max(c for c, _ in used) - col0 + 1, max(r for _, r in used) - row0 + 1
+        shown = [f for f in frames.values() if f[2] == k]
+
+        def inside(dc: int, dr: int) -> int:  # os bolsos da página, posta assim, que caem dentro dos quadros dela
+            n = 0
+            for (_, origin, _, _, basis, pitch), shift, _ in shown:
+                for c in range(col0 - dc, col0 - dc + layout[0]):
+                    for r in range(row0 - dr, row0 - dr + layout[1]):
+                        x, y = origin + basis @ ((c - shift[0]) * pitch[0], (r - shift[1]) * pitch[1])
+                        n += -EDGE <= x <= 1 + EDGE and -EDGE <= y <= 1 + EDGE
+            return n
+
+        # no empate, a página começa nas cartas vistas
+        options = [(dc, dr) for dc in range(max(layout[0] - cols, 0) + 1) for dr in range(max(layout[1] - rows, 0) + 1)]
+        dc, dr = max(options, key=lambda o: (inside(*o), -o[0], -o[1]))
+        for item, (c, r) in got:
+            item["pocket"] = [r - row0 + dr + 1, c - col0 + dc + 1]
 
 
 def page_summary(records: list[dict], firm: int, fps: float, cards: list[dict], unsure: list[dict],

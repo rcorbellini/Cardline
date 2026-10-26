@@ -1246,6 +1246,16 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **Para o fichário virtual:** cada cópia já sai de um bolso; falta guardar a página e o bolso (linha e coluna, pela grade
   3×3 da página) no scan e na coleção, e a tela que mostra as páginas.
 
+## O fichário virtual na pipeline (26/10/2026)
+
+- **O pedido do dono:** "o quanto distante estamos de fazer um fichário virtual, com os exemplares imitando o fichário real lido
+  (os exemplares no mesmo lugar / mesma página)".
+- **O que ficou:** o scan do fichário dá a cada carta e a cada item para conferir a página e o bolso (`page`, `pocket` no
+  scan.json); a página da pipeline ganhou o bloco "Fichário", uma página por vez, com o recorte de cada exemplar no bolso dele;
+  o bolso leva à linha da carta (o item, à imagem de perto). #126: 174 de 174 na página certa, 172 no bolso certo.
+- **O lugar fica no scan.json, não na coleção:** a coleção acha o exemplar pelo `run_id` e o `scan_uid`; o fichário virtual da
+  coleção inteira (as pastas de várias pipelines, a pessoa arrumando as páginas) é o passo seguinte, se o dono quiser.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
