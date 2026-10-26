@@ -9,6 +9,10 @@ A voz é o XTTS-v2 (Coqui), na CPU. Como é um modelo generativo, uma fala às v
 transcreve cada tomada e fica a que diz o texto certo. As tomadas ficam em cache pelo texto, então editar
 uma fala refaz só ela. O som original do vídeo abaixa enquanto o narrador fala.
 
+A mesma lista de falas serve aos textos na tela (captions.py): cada fala pode ser dita (`"voz"`, ligada se não vier),
+aparecer escrita (`"tela": {"estilo", "cor", "pos"}`) ou as duas coisas. O modo da pipeline (`narration_mode`: "voz",
+"texto" ou "ambos") decide o que o roteiro automático escreve; o texto na tela não precisa da voz instalada.
+
 A voz depende do extra `narracao` (uv sync --extra narracao). Sem ele, o resto do cardline funciona igual;
 este módulo só importa torch, XTTS e Whisper dentro das funções que narram.
 """
@@ -35,7 +39,7 @@ import numpy as np
 
 from .collection import load_scan
 from .config import Settings
-from . import games
+from . import captions, games
 from .video import ffmpeg_exe, probe
 
 XTTS = "tts_models/multilingual/multi-dataset/xtts_v2"
@@ -49,7 +53,8 @@ DUCK_DB = -14.0  # quanto o som original abaixa durante a fala
 EFFECTS_DUCK_DB = -4.0  # e quanto os efeitos de fundo (ka-ching, aplausos) abaixam
 ATTACK, RELEASE, RAMP = 0.15, 0.35, 0.12
 TAIL = 1.2  # pausa depois da última fala; se o vídeo acabar antes, o último quadro fica mais tempo
-MAX_LINES, MAX_CHARS = 20, 160
+MAX_LINES, MAX_CHARS = 30, 160
+MODES = {"voz": "Narrador", "texto": "Texto na tela", "ambos": "Os dois"}
 LICENSE_MSG = (
     "A voz (XTTS-v2, 1,9 GB) ainda não foi baixada. Ela usa a licença CPML, só para uso não comercial "
     "(https://coqui.ai/cpml). Para aceitar e baixar, rode uma vez: COQUI_TOS_AGREED=1 uv run cardline voz"
@@ -150,6 +155,14 @@ ENDINGS = {
     "profit": ["Tá. Dessa vez eu errei.", "Quem diria... a profecia falhou."],
     "even": ["Empatou. Nem a profecia sabia essa."],
     "unknown": ["E assim termina mais uma abertura."],
+}
+# os textos na tela são curtos (de 2 a 4 palavras): a fala explica, o texto grita
+SCREEN_HOPE = ["Será que vem?", "Ainda dá tempo!", "Confia!"]
+SCREEN_ENDINGS = {
+    "loss": [("Não vai!", "manga", "#FFD60A"), ("Não foi dessa vez", "manga", "#FF453A")],
+    "profit": [("Lucrou!", "manga", "#30D158"), ("Pagou o booster!", "manga", "#30D158")],
+    "even": [("Empatou!", "placa", "#FFD60A")],
+    "unknown": [("Que abertura!", "destaque", "#FFD60A")],
 }
 
 def joke_system(game: games.Game) -> str:
@@ -384,7 +397,71 @@ SEALED_ENDINGS = {
 }
 
 
-def write_sealed_script(tl: Timeline, seed: int) -> dict:
+def speaks(line: dict) -> bool:
+    return line.get("voz", True)
+
+
+def short_money(value: float, currency: str | None) -> str:
+    """45 → "R$ 45"; 9,5 USD → "US$ 9,50" (o texto na tela, não a voz)."""
+    symbol = {"BRL": "R$", "USD": "US$", "EUR": "€"}.get(currency or "BRL", currency or "R$")
+    number = f"{value:,.0f}" if abs(value - round(value)) < 0.005 else f"{value:,.2f}"
+    return f"{symbol} " + number.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def screen_plan(tl: Timeline, rng: random.Random, sealed: bool = False) -> list[dict]:
+    """Os textos na tela do roteiro automático: a aposta logo depois da capa, o grito das cartas de raridade alta (a mais
+    alta em mangá), a falsa esperança no meio e o desfecho em cima do resumo. Dois textos nunca se encontram."""
+    placed: list[dict] = []
+
+    def put(t: float, text: str, style: str, color: str, pos: str | None = None, kind: str = "tela",
+            max_delay: float = 1.0, force: bool = False) -> None:
+        dur, start = captions.duration(text), t
+        while start <= t + max_delay or force:
+            clash = next((p for p in placed if start < p["_end"] + GAP and p["t"] < start + dur + GAP), None)
+            if clash is None:
+                placed.append({"t": round(start, 2), "texto": text, "tipo": kind, "voz": False, "_end": start + dur,
+                               "tela": captions.clean({"estilo": style, "cor": color, "pos": pos})})
+                return
+            start = clash["_end"] + GAP
+
+    first = max(0.3, tl.intro + 0.3)
+    n = len(tl.cards) if sealed else tl.packs
+    if tl.paid:
+        put(first, f"{short_money(tl.paid, tl.paid_currency)} em jogo", "placa", "#FFD60A", kind="abertura", force=True)
+    else:
+        put(first, f"{n} boosters selados" if sealed else "Bora abrir!", "placa", "#FFD60A", kind="abertura", force=True)
+    if not sealed:
+        from .overlay import vivid
+
+        seen: dict[str, dict] = {}
+        for c in tl.cards:  # a primeira carta de cada raridade alta
+            if c["rarity"] in tl.game.reactions and c["rarity"] not in seen and len(seen) < 3:
+                seen[c["rarity"]] = c
+        top = max(seen, key=tl.game.rarity_rank, default=None)
+        for rarity, c in seen.items():
+            label = tl.game.rarity_label(rarity) + (" foil" if c["foil"] else "")
+            put(c["t"] + 0.4, f"{label}!", "manga" if rarity == top else "destaque", vivid(tl.game.rarity_color(rarity)),
+                kind="reacao")
+        middle = sorted(range(len(tl.cards)), key=lambda i: abs(i - len(tl.cards) / 2))
+        hope = rng.choice(SCREEN_HOPE)
+        for i in (i for i in middle if tl.cards[i]["t"] > 5):
+            put(tl.cards[i]["t"] + 0.4, hope, "arco", "#FFFFFF", kind="esperanca", max_delay=0.6)
+            if placed[-1]["tipo"] == "esperanca":
+                break
+    text, style, color = rng.choice(SCREEN_ENDINGS[tl.outcome])
+    if sealed:
+        text = {"profit": "Vale mais que o pago!", "loss": "Vale menos que o pago", "even": "Empatou!"}.get(tl.outcome, "Que pilha!")
+    put(tl.summary + 0.5, text, style, color, "alto", kind="desfecho", force=True)
+    return [{k: v for k, v in p.items() if k != "_end"} for p in sorted(placed, key=lambda p: p["t"])]
+
+
+def merge(voice: list[dict], screen: list[dict], mode: str) -> list[dict]:
+    """As falas do modo: só a voz, só o texto ou os dois, na ordem do vídeo."""
+    lines = (voice if mode != "texto" else []) + (screen if mode != "voz" else [])
+    return sorted(lines, key=lambda line: line["t"])
+
+
+def write_sealed_script(tl: Timeline, seed: int, mode: str = "voz") -> dict:
     """Roteiro do registro de selados: a abertura na capa, um comentário a cada poucos boosters e o desfecho."""
     rng = random.Random(seed)
     n = spell(str(len(tl.cards))).capitalize()
@@ -408,11 +485,16 @@ def write_sealed_script(tl: Timeline, seed: int) -> dict:
                 pool.pop(0)
     ending = rng.choice(SEALED_ENDINGS[tl.outcome])
     lines.append({"t": round(max(tl.summary + 0.7, busy + GAP), 2), "texto": ending, "tipo": "desfecho"})
-    return {"source": "auto", "writer": None, "seed": seed, "fingerprint": fingerprint(tl), "intro": tl.intro, "lines": lines}
+    lines = merge(lines, screen_plan(tl, random.Random(seed), sealed=True), mode)
+    return {"source": "auto", "writer": None, "seed": seed, "fingerprint": fingerprint(tl), "intro": tl.intro, "lines": lines,
+            "modo": mode}
 
 
-def write_script(settings: Settings, tl: Timeline, seed: int, progress) -> dict:
+def write_script(settings: Settings, tl: Timeline, seed: int, progress, mode: str = "voz") -> dict:
     rng = random.Random(seed)
+    if mode == "texto":  # sem voz, sem piadas: só os textos curtos
+        return {"source": "auto", "writer": None, "seed": seed, "fingerprint": fingerprint(tl), "intro": tl.intro,
+                "lines": screen_plan(tl, rng), "modo": mode}
     max_jokes = max(2, len(tl.cards) // 3)
     ready = {i for i, c in enumerate(tl.cards) if curated(c, False) and c["rarity"] not in tl.game.reactions and c["t"] > 4.0}
     jokes = write_jokes(settings, tl, sorted(set(joke_candidates(tl, max_jokes + 2)) | ready), seed, progress)
@@ -420,7 +502,7 @@ def write_script(settings: Settings, tl: Timeline, seed: int, progress) -> dict:
     approved = {curated(tl.cards[i], i == len(tl.cards) - 1) for i in jokes}
     wrote = any(line["tipo"] == "piada" and line["texto"] not in approved for line in lines)  # o modelo entrou no roteiro?
     return {"source": "auto", "writer": settings.narration_writer if wrote else None, "seed": seed,
-            "fingerprint": fingerprint(tl), "intro": tl.intro, "lines": lines}
+            "fingerprint": fingerprint(tl), "intro": tl.intro, "lines": merge(lines, screen_plan(tl, rng), mode), "modo": mode}
 
 
 def script_path(folder: Path) -> Path:
@@ -441,7 +523,8 @@ def save_script(folder: Path, script: dict) -> None:
 
 
 def clean_lines(lines: list[dict]) -> list[dict]:
-    """Falas editadas na página: texto sem espaços sobrando, instante válido, na ordem do vídeo."""
+    """Falas editadas na página: texto sem espaços sobrando, instante válido, na ordem do vídeo. Cada fala é dita, aparece
+    na tela ou as duas coisas; a que aparece na tela tem no máximo `captions.MAX_CHARS` letras."""
     out = []
     for line in lines:
         text = " ".join(str(line.get("texto", "")).split())[:MAX_CHARS]
@@ -449,8 +532,15 @@ def clean_lines(lines: list[dict]) -> list[dict]:
             t = float(line.get("t", 0))
         except (TypeError, ValueError):
             continue
-        if text and math.isfinite(t):
-            out.append({"t": round(max(0.0, t), 2), "texto": text})
+        if not (text and math.isfinite(t)):
+            continue
+        voice, screen = bool(line.get("voz", True)), captions.clean(line.get("tela"))
+        if not (voice or screen):
+            raise ValueError(f"A fala “{text[:30]}” precisa da voz ou do texto na tela.")
+        if screen and len(text) > captions.MAX_CHARS:
+            raise ValueError(f"O texto na tela tem no máximo {captions.MAX_CHARS} letras: encurte “{text[:30]}…”.")
+        out.append({"t": round(max(0.0, t), 2), "texto": text, **({} if voice else {"voz": False}),
+                    **({"tela": screen} if screen else {})})
     if not out:
         raise ValueError("O roteiro precisa de pelo menos uma fala.")
     if len(out) > MAX_LINES:
@@ -458,12 +548,17 @@ def clean_lines(lines: list[dict]) -> list[dict]:
     return sorted(out, key=lambda line: line["t"])
 
 
+def line_sig(line: dict) -> tuple:
+    """O que a pessoa edita numa fala: o instante, o texto, a voz e o estilo na tela."""
+    return line["t"], line["texto"], speaks(line), captions.clean(line.get("tela"))
+
+
 def edit_script(folder: Path, lines: list[dict], voice: str | None = None) -> None:
     """Salva o roteiro editado na página. Só trocar a voz não faz dele um roteiro "editado": o automático
     continua sendo reescrito quando as cartas mudam."""
     old = load_script(folder) or {}
     new = clean_lines(lines)
-    same = [(x["t"], x["texto"]) for x in new] == [(x["t"], x["texto"]) for x in old.get("lines", [])]
+    same = [line_sig(x) for x in new] == [line_sig(x) for x in old.get("lines", [])]
     if voice is not None and voice not in VOICE_NAMES:
         raise ValueError(f"A voz {voice!r} não existe no XTTS-v2.")
     script = {**old, "lines": new if not same else old.get("lines", new),
@@ -477,7 +572,8 @@ def discard_script(folder: Path) -> None:
     """Pede um roteiro novo: a próxima narração escreve outro, com outra semente (piadas e frases diferentes)."""
     old = load_script(folder) or {}
     save_script(folder, {"source": "auto", "seed": random.randrange(1, 1 << 30), "fingerprint": None,
-                         "lines": [], "writer": old.get("writer"), **({"voz": old["voz"]} if old.get("voz") else {})})
+                         "lines": [], "writer": old.get("writer"), **({"voz": old["voz"]} if old.get("voz") else {}),
+                         **({"modo": old["modo"]} if old.get("modo") else {})})
 
 
 # --- voz ----------------------------------------------------------------------------------------
@@ -710,8 +806,10 @@ def ducking(n: int, segments: list[tuple[float, float]], sr: int = SR) -> np.nda
 
 
 def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: list[tuple[float, float]], end: float,
-        source: Path | None = None, meta: dict | None = None) -> float:
-    """Narração + som do vídeo (o original abaixa durante a fala); devolve quantos segundos o último quadro ganhou.
+        source: Path | None = None, meta: dict | None = None, screen: list[tuple[float, float, str, dict]] | None = None,
+        progress=lambda p, msg: None) -> float:
+    """Narração + som do vídeo (o original abaixa durante a fala) + os textos na tela (`screen`: início, duração, texto e
+    estilo); devolve quantos segundos o último quadro ganhou.
 
     Vídeo com overlay que tem os "ka-chings" anotados (`meta["sounds"]`): o som é remontado a partir do vídeo
     original, para abaixar só ele e deixar o "ka-ching" inteiro. Vídeos antigos: abaixa o som deles todo.
@@ -719,7 +817,9 @@ def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: lis
     from . import audio
 
     length = max(end, probe(overlay).duration)
-    extra = max(0.0, segments[-1][1] + TAIL - length) if segments else 0.0
+    tails = [segments[-1][1] + TAIL] if segments else []
+    tails += [t + dur + 0.3 for t, dur, _, _ in screen or []]  # o último texto termina de sair antes do fim
+    extra = max(0.0, max(tails, default=0.0) - length)
     n = int(round((length + extra) * SR))
     gain = ducking(n, segments)
     if meta is not None and "sounds" in meta:  # efeitos abaixam só um pouco: ficam de fundo, nunca por cima da voz
@@ -740,19 +840,70 @@ def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: lis
         voice[a:a + len(wav)] += wav[: max(0, len(voice) - a)]
     track = out.with_suffix(".wav")
     audio.write_wav(track, orig + voice[:, None])
-    video = (["-filter_complex", f"[0:v]tpad=stop_mode=clone:stop_duration={extra:.2f}[v]", "-map", "[v]",
-              "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"] if extra
-             else ["-map", "0:v", "-c:v", "copy"])  # sem extensão, a imagem nem é recodificada
+    sound = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-movflags", "+faststart"]
     tmp = out.with_name(out.stem + ".part.mp4")
     try:
-        subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(overlay), "-i", str(track), *video, "-map", "1:a",
-                        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR),
-                        "-movflags", "+faststart", str(tmp)], check=True, capture_output=True)
+        if screen:
+            burn(overlay, track, tmp, extra, screen, sound, progress)
+        else:
+            video = (["-filter_complex", f"[0:v]tpad=stop_mode=clone:stop_duration={extra:.2f}[v]", "-map", "[v]",
+                      "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"] if extra
+                     else ["-map", "0:v", "-c:v", "copy"])  # sem extensão, a imagem nem é recodificada
+            subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(overlay), "-i", str(track), *video, "-map", "1:a",
+                            *sound, str(tmp)], check=True, capture_output=True)
         tmp.replace(out)
     finally:
         track.unlink(missing_ok=True)
         tmp.unlink(missing_ok=True)
     return extra
+
+
+def burn(overlay: Path, track: Path, out: Path, extra: float, screen: list[tuple[float, float, str, dict]],
+         sound: list[str], progress) -> None:
+    """Refaz a imagem com os textos na tela: cada quadro do vídeo com overlay passa por aqui (só os que têm texto são
+    redesenhados) e o último se repete por `extra` segundos, com o som já mixado."""
+    info = probe(overlay)
+    w, h, fps = info.width, info.height, info.fps
+    size = w * h * 3
+    total = max(1, round((info.duration + extra) * fps))
+    dec = subprocess.Popen([ffmpeg_exe(), "-v", "error", "-i", str(overlay), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           stdout=subprocess.PIPE)
+    enc = subprocess.Popen([ffmpeg_exe(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
+                            "-r", f"{fps:g}", "-i", "-", "-i", str(track), "-map", "0:v", "-map", "1:a", "-c:v", "libx264",
+                            "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", *sound, "-shortest", str(out)],
+                           stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def dress(frame: np.ndarray, t: float) -> bytes:
+        shown = [s for s in screen if s[0] <= t < s[0] + s[1]]
+        if not shown:
+            return frame.tobytes()
+        frame = frame.copy()
+        for start, dur, text, style in shown:
+            captions.draw(frame, text, style, t - start, dur)
+        return frame.tobytes()
+
+    try:
+        n, last = 0, None
+        try:
+            while len(buf := dec.stdout.read(size)) == size:
+                last = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+                enc.stdin.write(dress(last, n / fps))
+                n += 1
+                if n % 30 == 0:
+                    progress(0.93 + 0.06 * min(1.0, n / total), "Pondo os textos na tela")
+            for k in range(round(extra * fps) if last is not None else 0):
+                enc.stdin.write(dress(last, (n + k) / fps))
+            enc.stdin.close()
+        except BrokenPipeError:  # o codificador parou: o erro dele diz por quê
+            pass
+        err = enc.stderr.read().decode(errors="replace")
+        if enc.wait() or dec.wait() or last is None:
+            raise RuntimeError(f"O ffmpeg não conseguiu pôr os textos no vídeo: {err.strip()[-300:] or 'sem quadros'}")
+    finally:
+        for proc in (dec, enc):
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
 
 
 def follow_intro(folder: Path, script: dict, intro: float) -> dict:
@@ -767,37 +918,51 @@ def follow_intro(folder: Path, script: dict, intro: float) -> dict:
 
 
 def narrate(settings: Settings, run, folder: Path, progress) -> str:
-    """Passo "narrar": roteiro (escreve se precisar), voz de cada fala e o vídeo narrado (narrado.mp4)."""
-    if reason := unavailable():
+    """Passo "narrar": roteiro (escreve se precisar), voz de cada fala, os textos na tela e o vídeo editado (narrado.mp4)."""
+    mode = json.loads(run["options"] or "{}").get("narration_mode") or "voz"
+    if mode != "texto" and (reason := unavailable()):
         raise RuntimeError(f"Narração indisponível: {reason}")
     tl = timeline(settings, run, folder)
     script = load_script(folder)
     if script:
         script = follow_intro(folder, script, tl.intro)
-    if script is None or (script["source"] == "auto" and script.get("fingerprint") != fingerprint(tl)):
+    if script is None or (script["source"] == "auto" and (script.get("fingerprint") != fingerprint(tl)
+                                                          or script.get("modo", "voz") != mode)):
         progress(0.01, "Escrevendo o roteiro")
         seed = script["seed"] if script else run["id"]
-        script = (write_sealed_script(tl, seed) if run["kind"] == "lacrados"
-                  else write_script(settings, tl, seed, progress))
+        script = (write_sealed_script(tl, seed, mode) if run["kind"] == "lacrados"
+                  else write_script(settings, tl, seed, progress, mode))
         save_script(folder, script)
-    clips = voice_lines(settings, folder, script["lines"], progress, script.get("voz"))
+    voiced = [line for line in script["lines"] if speaks(line)]
+    if voiced and (reason := unavailable()):
+        raise RuntimeError(f"Narração indisponível: {reason}. Ou tire a voz das falas e deixe só o texto na tela.")
+    clips = voice_lines(settings, folder, voiced, progress, script.get("voz")) if voiced else []
     if None in clips:  # a voz não acertou alguma piada: ela sai do roteiro (a página mostra o que ficou)
-        script["lines"] = [line for line, clip in zip(script["lines"], clips) if clip]
+        failed = [id(line) for line, clip in zip(voiced, clips) if clip is None]
+        script["lines"] = [line for line in script["lines"] if id(line) not in failed or line.get("tela")]
+        for line in script["lines"]:
+            if id(line) in failed:  # a que também aparece na tela fica, só sem a voz
+                line["voz"] = False
         save_script(folder, script)
+        voiced = [line for line, clip in zip(voiced, clips) if clip]
     clips = [clip for clip in clips if clip]
     lines = script["lines"]
-    segments = schedule(lines, [dur for _, dur in clips])
-    progress(0.92, "Mixando a narração com o vídeo")
+    segments = schedule(voiced, [dur for _, dur in clips])
+    screen = [(line["t"], captions.duration(line["texto"]), line["texto"], captions.clean(line["tela"]))
+              for line in lines if line.get("tela")]
+    progress(0.92, "Mixando a narração com o vídeo" if voiced else "Pondo os textos na tela")
     from .overlay import timing
 
     scan_video = load_scan(folder).get("video")
     meta = timing(folder / "overlay.mp4")
     source = settings.root / scan_video if scan_video and not meta.get("mute") else None  # sem o som original
-    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta)
+    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta, screen, progress)
     who = ("roteiro editado" if script["source"] == "editado"
            else f"roteiro com piadas do {script['writer']}" if script.get("writer") else "roteiro automático")
-    late = max((start - line["t"] for line, (start, _) in zip(lines, segments)), default=0.0)
-    msg = f"{len(lines)} falas · {who}"
+    late = max((start - line["t"] for line, (start, _) in zip(voiced, segments)), default=0.0)
+    parts = ([f"{len(voiced)} {'fala' if len(voiced) == 1 else 'falas'}"] if voiced else []) + (
+        [f"{len(screen)} {'texto' if len(screen) == 1 else 'textos'} na tela"] if screen else [])
+    msg = f"{' e '.join(parts) or 'sem falas'} · {who}"
     if late > 1.5:
         msg += f" · uma fala atrasou {late:.1f}s (a anterior é longa)"
     return msg + (f" · último quadro +{extra:.1f}s" if extra else "")

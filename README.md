@@ -11,7 +11,8 @@ vídeo abrindo o booster e o cardline
 4. compara com o valor pago pelo booster (resultado da abertura);
 5. renderiza o vídeo de volta com overlay: uma capa com o booster e o valor pago, o preço de cada carta quando
    ela aparece e o total do booster somando, num painel com o ícone do set;
-6. (opcional) narra o vídeo: um narrador de trailer comenta a abertura sem dar spoiler, com voz em português;
+6. (opcional) o roteiro do vídeo: um narrador de trailer comenta a abertura sem dar spoiler, com voz em português,
+   e/ou textos aparecem na tela (destaque, mangá, placa ou arco, na cor que você escolher);
 7. (opcional) posta no YouTube, Instagram e TikTok e acompanha visualizações e reações de cada abertura.
 
 Também dá para **cadastrar cartas que você já tem**: grave as cartas uma por uma e o cardline identifica,
@@ -353,7 +354,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    leve. Identificar as cartas de novo ("Rodar de novo daqui" no passo de identificar) mantém o que você editou (a carta removida ou trocada, o acabamento marcado à mão e as listas marcadas) quando os sets são os mesmos; mudar os sets identifica as cartas de novo ao reprocessar, e as correções feitas nas cartas se perdem (a
    página avisa antes).
    As opções ficam em chaves (liga/desliga):
-   **vídeo com overlay**, **logo no vídeo** e **narrar o vídeo** (precisa do extra `narracao`; ~2 min a mais).
+   **vídeo com overlay**, **logo no vídeo** e **roteiro no vídeo**, com o **Como**: **Narrador** (precisa do extra
+   `narracao`; ~2 min a mais), **Texto na tela** (textos curtos na aposta, nas cartas raras, no meio e no desfecho;
+   não precisa da voz) ou **Os dois**.
    **Logo no vídeo** põe o logo semitransparente num canto, da capa ao resumo: vem marcado com o logo padrão
    (`data/logos/padrao.png`), e **Trocar logo** usa outra imagem só nesta pipeline (PNG com fundo transparente
    fica melhor). Com o overlay ligado, **Cores do overlay** troca o fundo dos painéis, o destaque (títulos,
@@ -499,13 +502,16 @@ No detalhe de uma pipeline:
 - **Vídeo com overlay** para assistir ou baixar, e o **log** da execução. A **moeda do vídeo** (US$ ou R$) e o
   **logo no vídeo** (com/sem; "com" usa o logo padrão) podem ser trocados acima do player; o vídeo é refeito ao
   reprocessar. Com narração, **Com/Sem** escolhe a versão.
-- **Narração**: **Narrar este vídeo** liga a narração numa pipeline já feita. O painel tem a **voz** (as 58 do
-  XTTS-v2, agrupadas em graves, médias e agudas pelo tom; ▶ toca uma amostra) e o roteiro, e
-  cada fala pode ser editada no texto e no instante (▶ leva o vídeo àquele momento), apagada ou criada (**+ Fala**).
-  **Salvar e narrar de novo** grava de novo só as falas que mudaram; **Escrever outro roteiro** troca por um
-  novo; **Desligar** apaga o vídeo narrado (as falas gravadas ficam guardadas).
+- **Roteiro**: **Editar este vídeo** liga o roteiro numa pipeline já feita, no modo escolhido (Narrador, Texto na
+  tela ou Os dois; trocar o modo escreve o roteiro de novo). O painel tem a **voz** (as 58 do XTTS-v2, agrupadas em
+  graves, médias e agudas pelo tom; ▶ toca uma amostra) e as falas. Cada fala fica presa na capa, numa carta ou no
+  resumo (o menu), com o instante em segundos para o ajuste fino (▶ leva o vídeo àquele momento), e pode ser dita
+  (**Voz**), escrita (**Na tela**) ou as duas coisas. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
+  a **posição** (no alto, em cima, no meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
+  refazer nada. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram; **Escrever outro roteiro** troca
+  por um novo; **Desligar** apaga o vídeo editado (as falas gravadas ficam guardadas).
 
-  <img src="docs/pagina-narracao.jpg" width="360" alt="Painel da narração: vídeo com a escolha com ou sem narração e o roteiro com o instante e o texto de cada fala, editáveis">
+  <img src="docs/pagina-narracao.jpg" width="360" alt="Painel do roteiro: o modo, a voz e as falas, cada uma presa numa carta, com Voz e Na tela e, na tela, o estilo, a posição e a cor">
 - Os passos, com o tempo de cada um. O **Identificar cartas** mostra embaixo as etapas do reconhecimento (os quadros casados,
   as etapas da pilha, as cartas, o rodapé...), cada uma com a barra e o tempo dela; a barra do passo soma as etapas e não
   zera. Abertas enquanto ele roda; depois, o triângulo recolhe e expande.
@@ -870,7 +876,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST / PUT / DELETE | `/api/uploads`, `/api/uploads/{id}?offset=…` | envio em partes: `{"filename", "size"}` começa (devolve `id` e o tamanho da parte); cada `PUT` leva uma parte (uma parte repetida ou fora de ordem recebe 409 com o tamanho que já chegou); `DELETE` desiste |
 | POST | `/api/logos` | o corpo é a imagem: guarda o logo (PNG, até 600 px) e devolve o nome para `logo=` na criação |
 | POST | `/api/runs/{id}/rerun` | `{"from_step": "prices"}`, ou `null` para continuar de onde parou; `"scan:events"` ou `"scan:assemble"` recomeça a identificação num ponto guardado (os de `resume_points` no detalhe da pipeline), sem ler o vídeo de novo |
-| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}`, `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil) e `{"scan_sets": {"auto": true, "sets": [], "more": ["mtg-ecl"], "skip": ["mtg-hob"]}}` (os sets do cadastro: automático, a lista escolhida, os a mais e os desligados) e `{"video_mode": "pilha"}` (como o cadastro em vídeo foi gravado: `pilha`, `mesa` ou `fichario`; `""` volta ao automático) e `{"collection": false}` (no cadastro: as cartas saem da coleção e ficam na pipeline e nas listas; `true` traz de volta; o registro fica para reprocessar); só o que for enviado muda |
+| PATCH | `/api/runs/{id}` | `{"paid": 34.9, "paid_currency": "BRL"}`, `{"currency": "BRL"}` (moeda do vídeo), `{"narration": true}` e `{"narration_mode": "texto"}` (o que o roteiro automático escreve: `voz`, `texto` ou `ambos`), `{"logo": "padrao.png"}` (`null` tira), `{"colors": {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF"}}` (`null` volta às padrão) `{"top_cards": true}` (as cartas mais valiosas na capa) e/ou `{"mute": true}` (sem o som original) e `{"detect_foil": true}` (sugerir as cartas foil) e `{"scan_sets": {"auto": true, "sets": [], "more": ["mtg-ecl"], "skip": ["mtg-hob"]}}` (os sets do cadastro: automático, a lista escolhida, os a mais e os desligados) e `{"video_mode": "pilha"}` (como o cadastro em vídeo foi gravado: `pilha`, `mesa` ou `fichario`; `""` volta ao automático) e `{"collection": false}` (no cadastro: as cartas saem da coleção e ficam na pipeline e nas listas; `true` traz de volta; o registro fica para reprocessar); só o que for enviado muda |
 | POST | `/api/prices/refresh` | atualiza os preços de hoje dos sets da coleção; o set já atualizado hoje fica como está (o preço na abertura não muda) |
 | GET / POST | `/api/sealed` | selados com valor de hoje e pago; `{"set_code": "1", "product_id": 482406, "qty": 2, "paid": 35, "paid_currency": "BRL"}` adiciona |
 | PATCH / DELETE | `/api/sealed/{id}` | `{"qty": 3}` e/ou `{"paid": 30}` (`null` apaga o pago); DELETE remove |
@@ -886,7 +892,8 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/runs/{id}/sanitize` | tira as cartas repetidas, deixando a primeira aparição de cada uma (pendente até reprocessar) |
 | POST | `/api/runs/{id}/cards/{uid}/restore` | devolve uma carta removida |
 | DELETE | `/api/runs/{id}` | exclui a pipeline e as cartas dela |
-| PUT | `/api/runs/{id}/narration` | `{"lines": [{"t": 6.2, "texto": "Hakuna matata... sei."}]}`: salva o roteiro editado (vale na próxima narração) |
+| PUT | `/api/runs/{id}/narration` | `{"lines": [{"t": 6.2, "texto": "Hakuna matata... sei."}, {"t": 9, "texto": "Lendária!", "voz": false, "tela": {"estilo": "manga", "cor": "#FFD60A", "pos": "meio"}}]}`: salva o roteiro editado (vale na próxima narração). `voz` vem ligada se faltar; `tela` põe a fala escrita no vídeo (`estilo`: `destaque`, `manga`, `placa` ou `arco`; `pos`: `alto`, `topo`, `meio` ou `baixo`), com até 60 letras |
+| GET | `/api/runs/{id}/narration/preview?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio` | o quadro do vídeo com overlay naquele instante, com o texto na tela (JPEG; só o dono) |
 | POST | `/api/runs/{id}/narration/new` | descarta o roteiro: a próxima narração escreve outro |
 | GET | `/api/youtube` | cliente configurado, canal conectado e a espera do código de conexão |
 | POST | `/api/youtube/client` | `{"client_id": "…", "client_secret": "…"}`: salva o cliente OAuth |
@@ -918,7 +925,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | Registrar na coleção | substitui as cartas que esta pipeline tinha registrado | banco |
 | Clipe de cada carta | os segundos em que cada carta aparece firme, recortados nela e endireitados quadro a quadro (MP4 mudo, até 3 s), na mídia do exemplar; a carta que aparece pouco fica sem | `data/media/` |
 | Gerar vídeo com overlay | vídeo 1080×1920: capa (o primeiro frame parado, com o booster e o valor pago, e, se pedido, as 3 cartas mais valiosas do set), etiquetas com um "ka-ching" de caixa registradora a cada carta, aplausos quando a soma alcança o valor pago, painel do booster (ícone do set e total animado) e resumo (com valor pago e resultado) | `overlay.mp4`, `overlay.jpg` (a capa), `overlay.json` (tempos) |
-| Narrar o vídeo | (opcional) escreve o roteiro, grava cada fala com a voz e mistura com o som do vídeo | `narrado.mp4`, `narracao/` |
+| Roteiro: voz e textos | (opcional) escreve o roteiro, grava cada fala com a voz, mistura com o som do vídeo e põe os textos na tela | `narrado.mp4`, `narracao/` |
 
 Uma abertura passa pelos passos; um **cadastro** para em "Registrar na coleção" (não tem vídeo, e o clipe de uma carta
 sai sob demanda, em **Tirar o clipe da carta do vídeo**, no exemplar). Um
@@ -1006,6 +1013,13 @@ vídeos postados no YouTube (o nome do set entra junto). `admin_email` e `allowe
   na CPU (~1,7 s por segundo de fala). Como ele às vezes troca palavras, o Whisper transcreve cada tomada, e só
   vale a que diz o texto certo, comparando pela pronúncia ("atiçar" = "atissar"). Até 3 tomadas; piada que a voz
   não acerta sai. O som original abaixa enquanto o narrador fala, e o áudio sai em -16 LUFS.
+- **Textos na tela** (`captions.py`): quatro estilos prontos, cada um com uma cor só (o contorno e a letra sobre a
+  placa saem dela): **Destaque** (letra grossa inclinada, contorno escuro), **Mangá** (explosão com raios, fonte
+  Bangers), **Placa** (faixa inclinada com sombra dura) e **Arco** (letra estreita Anton, curvada). Cada estilo tem a
+  sua entrada (pula, chega tremendo, desliza, sobe) e todos saem sumindo; o tempo na tela vem do tamanho do texto
+  (1,8 a 4,5 s). No modo texto o roteiro automático escreve a aposta, o nome das raridades altas (a mais alta em
+  mangá, na cor dela), uma falsa esperança e o desfecho acima do resumo, sem dois textos ao mesmo tempo. Pôr os
+  textos recodifica a imagem (~25 s num vídeo de 40 s em 1080×1920).
 - **Conferência com IA local** (`verify.py`): no vídeo de exemplo o `qwen3.5:4b` acertou 12/12 nomes e
   números (~1 s por carta). Ele só **sinaliza** divergências, nunca troca a carta, porque pode alucinar.
 

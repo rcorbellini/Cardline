@@ -997,6 +997,23 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   sideboard) e a coleção de antes da pipeline ainda não tinha as cópias que a lista pede. A lista exclusiva fica com a
   cópia sozinha; as compartilhadas dividem a mesma. Cada carta que conta vale para as seguintes do vídeo.
 
+### O roteiro do vídeo (26/10/2026, pedido do dono)
+- **O painel "Roteiro"** (antes "Narração"), na coluna do lado da abertura: o título com a origem ("automático",
+  "editado por você") e o Desligar; embaixo, o `.seg` do modo (**Narrador | Texto na tela | Os dois**), a voz e as falas.
+  Trocar o modo com o roteiro editado pede confirmação (`ask`, vermelho porque as edições se perdem). Desligado, o mesmo
+  `.seg` escolhe o modo antes de **Editar este vídeo**.
+- **Cada fala é um bloco separado por uma linha fina** (sem caixa): ▶, o menu **Quando** (Capa, "7 · Nome da carta",
+  Resumo; escolher põe o instante logo depois de a carta aparecer) e o instante em segundos para o ajuste fino, o ✕; o
+  texto; os dois chips **Voz** e **Na tela** (`.chip` com `aria-pressed`, a lente neutra: estado, não ação; um dos dois
+  fica sempre ligado); com Na tela, os menus de estilo e posição, o **Ver** (`.linkbtn`, a prévia num diálogo com o
+  quadro do vídeo) e as bolinhas de cor (`.cpswatch` de 24 px, as do seletor de cores do overlay).
+- **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
+  Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
+  motivo.
+- **Na nova pipeline**, a chave "Roteiro no vídeo" ganha embaixo a linha **Como** com o mesmo `.seg` (visível só com a
+  chave ligada; a visibilidade é do `syncNarrationMode`, não do `data-kinds`). O rodapé da chave muda com o modo. Sem a
+  voz instalada, só "Texto na tela" fica habilitado. Em 320 px os botões do `.seg` perdem um pouco de espaço para caber.
+
 ### Estilo do overlay: cores, vidro líquido e fundo do site (16/10/2026)
 - **Onde:** "Estilo do overlay" (antes "Cores do overlay"), na nova pipeline e na página da abertura. Ao lado do seletor
   de cores ganha o grupo "Estilo", com duas chaves (cada uma com o seu "i"): **Vidro líquido** e **Fundo de cartas do

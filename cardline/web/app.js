@@ -2488,7 +2488,7 @@ function renderRun() {
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
   const [vsrc, vstep] = mode === 'narrated' ? [r.narrated, narrStep] : [r.overlay, overlayStep];
-  const modeControl = narrated ? `<div class="vidbar"><span>Narração no vídeo</span>
+  const modeControl = narrated ? `<div class="vidbar"><span>Roteiro no vídeo</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
   // publicado nas redes: dá para assistir pelo player da rede (a visualização conta para o vídeo de lá). Quem visita o
@@ -3196,17 +3196,31 @@ function editPack(uid) {
   };
 }
 
-// ---- narração: liga/desliga e roteiro editável ----
+// ---- roteiro do vídeo: liga/desliga e as falas editáveis. Cada fala é dita (voz), aparece escrita na tela (estilo, cor e
+// posição) ou as duas coisas; o modo diz o que o roteiro automático escreve ----
 let videoMode = 'narrated';  // quando as duas versões existem: com ou sem narração
 const videoWhere = new Map();  // a pipeline → onde assistir (aqui ou uma rede), escolhido na página
 let narr = { runId: null, base: '', draft: [], dirty: false, voice: null };
+const draftLine = l => ({ t: l.t, texto: l.texto, voz: l.voz !== false, tela: l.tela ? { ...l.tela } : null });
 function narrSync(r) {  // o rascunho acompanha o servidor enquanto não há edição por salvar
   const lines = r.narration?.lines || [];
-  const base = JSON.stringify([r.narration?.voz, lines.map(l => [l.t, l.texto])]);
+  const base = JSON.stringify([r.narration?.voz, r.narration?.mode, r.narration?.intro, lines]);
   if (narr.runId === r.id && (narr.dirty || narr.base === base)) return false;
-  narr = { runId: r.id, base, draft: lines.map(l => ({ t: l.t, texto: l.texto })), dirty: false, voice: r.narration?.voz };
+  narr = { runId: r.id, base, draft: lines.map(draftLine), dirty: false, voice: r.narration?.voz };
   return true;
 }
+// onde uma fala pode ser presa: a capa, cada carta (ou booster) e o resumo, com o instante em que aparecem no vídeo editado
+function narrAnchors(r) {
+  const n = r.narration || {}, intro = n.intro || 0, out = [];
+  if (intro > 0) out.push({ label: 'Capa', t: 0, pad: 0.2 });
+  const items = r.kind === 'lacrados' ? (r.pack_items || []).map(p => ({ t: p.t, name: p.set_name || p.name }))
+    : (r.cards || []).map(x => ({ t: x.t, name: r.card_info?.[x.card] ? cardName(r.card_info[x.card], x.lang) : '' }));
+  items.forEach((x, i) => out.push({ label: `${i + 1} · ${x.name}`, t: x.t + intro, pad: 0.4 }));
+  if (n.summary) out.push({ label: 'Resumo', t: n.summary, pad: 0.5 });
+  return out;
+}
+const anchorOf = (anchors, t) => anchors.reduce((best, a, i) => a.t <= t + 0.05 ? i : best, 0);
+const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos });
 const pitchGroup = v => !v.f0 ? 'Outras vozes' : v.f0 < 140 ? 'Graves' : v.f0 < 190 ? 'Médias' : 'Agudas';
 function voiceOptions(selected) {  // agrupadas pelo tom medido na amostra
   const groups = {};
@@ -3225,12 +3239,49 @@ function playVoice(name, btn) {  // ▶ toca a amostra da voz escolhida; tocar d
   voicePlayer.play().catch(() => { voicePlayer = null; btn.textContent = '▶'; });
 }
 const fmtT = t => (Math.round(t * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posição e a cor (as cores vivas do overlay)
+  const c = S.meta.captions, st = l.tela.estilo, cor = l.tela.cor || c.default_color[st], pos = l.tela.pos || c.default_pos[st];
+  const POS = { alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo' };
+  return `<div class="screenrow">
+      <select data-i="${i}" data-field="estilo" aria-label="Estilo do texto da fala ${i + 1}">${Object.entries(c.styles).map(([k, label]) =>
+        `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
+      <select data-i="${i}" data-field="pos" aria-label="Posição do texto da fala ${i + 1}">${c.positions.map(k =>
+        `<option value="${k}" ${k === pos ? 'selected' : ''}>${POS[k] || k}</option>`).join('')}</select>
+      <button type="button" class="linkbtn" data-action="caption-preview" data-i="${i}">Ver</button></div>
+    <div class="cpswatches capcolors" role="group" aria-label="Cor do texto da fala ${i + 1}">${c.palette.map(x =>
+      `<button type="button" class="cpswatch" style="--c:${x}" data-action="caption-color" data-i="${i}" data-hex="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>`;
+}
 function scriptRows() {
+  const anchors = narrAnchors(S.run), max = S.meta.captions.max_chars;
   $('#r-script').innerHTML = narr.draft.map((l, i) => `<li>
     <div class="lhead"><button type="button" class="seek" data-action="script-seek" data-i="${i}" title="Ver este momento no vídeo" aria-label="Ver o momento da fala ${i + 1} no vídeo">▶</button>
+      ${anchors.length ? `<select class="when" data-i="${i}" data-field="anchor" aria-label="Quando a fala ${i + 1} entra">${anchors.map((a, k) =>
+        `<option value="${k}" ${k === anchorOf(anchors, l.t) ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select>` : '<span class="spacer"></span>'}
       <input class="t" type="text" inputmode="decimal" value="${fmtT(l.t)}" data-i="${i}" data-field="t" aria-label="Instante da fala ${i + 1}, em segundos"><span class="muted">s</span>
-      <span class="spacer"></span><button type="button" class="del" data-action="script-del" data-i="${i}" title="Apagar a fala" aria-label="Apagar a fala ${i + 1}">✕</button></div>
-    <textarea class="txt" rows="2" maxlength="160" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}">${esc(l.texto)}</textarea></li>`).join('');
+      <button type="button" class="del" data-action="script-del" data-i="${i}" title="Apagar a fala" aria-label="Apagar a fala ${i + 1}">✕</button></div>
+    <textarea class="txt" rows="2" maxlength="${l.tela ? max : 160}" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}">${esc(l.texto)}</textarea>
+    <div class="lways" role="group" aria-label="Como a fala ${i + 1} aparece">
+      <button type="button" class="chip" data-action="line-voice" data-i="${i}" aria-pressed="${l.voz}">Voz</button>
+      <button type="button" class="chip" data-action="line-screen" data-i="${i}" aria-pressed="${!!l.tela}">Na tela</button>
+      ${l.tela && l.texto.length > max ? `<span class="lwarn">No máximo ${max} letras na tela</span>` : ''}</div>
+    ${l.tela ? screenControls(l, i) : ''}</li>`).join('');
+}
+function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo
+  const l = narr.draft[i];
+  if (!l?.texto.trim()) { notice('Escreva o texto', 'A prévia mostra o texto da fala no vídeo.'); return; }
+  const q = new URLSearchParams({ t: l.t, texto: l.texto, ...Object.fromEntries(Object.entries(captionOf(l)).filter(([, v]) => v)) });
+  const d = document.createElement('dialog');
+  d.className = 'dlg narrow capprev';
+  d.setAttribute('aria-label', 'Prévia do texto na tela');
+  d.innerHTML = `<button type="button" class="iconbtn close dlgx" aria-label="Fechar">✕</button>
+    <img src="/api/runs/${S.run.id}/narration/preview?${q}" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”">
+    <p class="muted small">Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.</p>`;
+  d.querySelector('img').onerror = ev => ev.target.replaceWith(Object.assign(document.createElement('p'),
+    { className: 'muted', textContent: 'Não deu para gerar a prévia. O vídeo com overlay precisa estar pronto.' }));
+  d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('.dlgx')) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
 }
 // o que foi enviado, para saber qual pipeline é qual (só o dono e o administrador abrem)
 // o original num card só: o vídeo (com os contornos) e, ao lado (embaixo, no celular), a barra das cartas que o vídeo já mostrou e
@@ -3386,36 +3437,44 @@ function renderNarration(r) {
   if (r.kind === 'cadastro' || r.options?.overlay === false || RORUN()) { patch(box, ''); return; }
   const n = r.narration || { enabled: false, lines: [] };
   const busy = active(r);
+  const modes = Object.entries(nm.modes || { voz: 'Narrador' });
+  const modeSeg = (cur, off) => `<div class="seg" role="group" aria-label="O que o roteiro escreve">${modes.map(([k, label]) =>
+    `<button type="button" data-action="narration-mode" data-mode="${k}" aria-pressed="${k === cur}" ${off || (nm.unavailable && k !== 'texto') ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
   if (!n.enabled) {
     narr.runId = null;
-    patch(box, `<div class="panel narr"><h3>Narração</h3>
-      <p class="muted">Um narrador de trailer comenta a abertura: a aposta, a falsa esperança, as raras e o desfecho, sem spoiler. O roteiro fica editável aqui.</p>
-      <div><button class="btn" data-action="narration-on" ${nm.unavailable || busy ? 'disabled' : ''}>Narrar este vídeo</button></div>
-      ${nm.unavailable ? `<p class="muted small">Para narrar, ${esc(nm.unavailable)}.</p>` : ''}</div>`);
+    patch(box, `<div class="panel narr"><h3>Roteiro</h3>
+      <p class="muted">Um narrador de trailer comenta a abertura e textos aparecem na tela nas cartas raras e no desfecho, sem spoiler. O roteiro fica editável aqui.</p>
+      ${modeSeg(nm.unavailable ? 'texto' : narrOff, busy)}
+      <div><button class="btn" data-action="narration-on" ${busy ? 'disabled' : ''}>Editar este vídeo</button></div>
+      ${nm.unavailable ? `<p class="muted small">Para usar o narrador, ${esc(nm.unavailable)}.</p>` : ''}</div>`);
     return;
   }
   if (!box.querySelector('#r-script')) {  // o editor é montado uma vez; depois só muda o que não é digitado
     patch(box, `<div class="panel narr">
-      <div class="narrhead"><h3>Narração</h3><span class="muted narrsrc"></span><span class="spacer"></span>
+      <div class="narrhead"><h3>Roteiro</h3><span class="muted narrsrc"></span><span class="spacer"></span>
         <button class="linkbtn" data-action="narration-off">Desligar</button></div>
+      <div class="narrmode"></div>
       <fieldset class="scriptset"><div class="voicepick"><label for="r-voice">Voz</label><select id="r-voice"></select>
           <button type="button" class="btn ghost small" data-action="voice-play" title="Ouvir esta voz" aria-label="Ouvir a amostra da voz">▶</button></div>
         <ol class="script" id="r-script"></ol><p class="muted small narrempty"></p>
         <div class="narractions"><button type="button" class="linkbtn" data-action="script-add">+ Fala</button><span class="spacer"></span>
           <button type="button" class="linkbtn" data-action="script-new">Escrever outro roteiro</button></div>
-        <button type="button" class="btn" data-action="script-save">Salvar e narrar de novo</button></fieldset>
-      <p class="muted small">Edite o texto ou o instante (em segundos) de cada fala. Ao narrar de novo, só as falas que mudaram são gravadas.</p></div>`);
+        <button type="button" class="btn" data-action="script-save">Salvar e refazer o vídeo</button></fieldset>
+      <p class="muted small">Prenda cada fala numa carta e ajuste o instante em segundos. Ao refazer, só as falas que mudaram são gravadas de novo.</p></div>`);
     narr.runId = null;
   }
   if (narrSync(r)) { scriptRows(); patch($('#r-voice'), voiceOptions(narr.voice)); }
+  patch(box.querySelector('.narrmode'), modeSeg(n.mode || 'voz', busy));
   const empty = !narr.draft.length;
-  box.querySelector('.narrsrc').textContent = n.source === 'editado' ? 'roteiro editado por você'
-    : n.writer ? `piadas do ${n.writer}` : n.lines.length ? 'roteiro automático' : '';
+  box.querySelector('.narrsrc').textContent = n.source === 'editado' ? 'editado por você'
+    : n.writer ? `piadas do ${n.writer}` : n.lines.length ? 'automático' : '';
+  box.querySelector('.voicepick').hidden = !narr.draft.some(l => l.voz) && n.mode === 'texto';
   box.querySelector('.narrempty').hidden = !empty;
-  box.querySelector('.narrempty').textContent = busy ? 'O roteiro aparece aqui quando a narração começar.' : 'Sem falas. Use “Outro roteiro” para escrever um.';
+  box.querySelector('.narrempty').textContent = busy ? 'O roteiro aparece aqui quando a edição começar.' : 'Sem falas. Use “Escrever outro roteiro” ou “+ Fala”.';
   box.querySelector('.scriptset').disabled = busy;
   box.querySelector('[data-action="script-save"]').disabled = !narr.dirty || empty;
 }
+let narrOff = 'voz';  // o modo escolhido antes de ligar o roteiro
 $('#view-run').addEventListener('change', ev => {  // trocar a voz: vale ao narrar de novo
   if (ev.target.id !== 'r-voice') return;
   narr.voice = ev.target.value;
@@ -3424,13 +3483,37 @@ $('#view-run').addEventListener('change', ev => {  // trocar a voz: vale ao narr
   $('#r-narr [data-action="voice-play"]').textContent = '▶';
   $('#r-narr [data-action="script-save"]').disabled = false;
 });
-$('#view-run').addEventListener('input', ev => {
-  const el = ev.target.closest('#r-script [data-field]');
-  if (!el) return;
-  const line = narr.draft[+el.dataset.i];
-  if (el.dataset.field === 't') line.t = Math.max(0, parseFloat(el.value.replace(',', '.')) || 0); else line.texto = el.value;
+function narrEdited() {
   narr.dirty = true;
   $('#r-narr [data-action="script-save"]').disabled = false;
+}
+$('#view-run').addEventListener('input', ev => {
+  const el = ev.target.closest('#r-script [data-field]');
+  if (!el || el.tagName === 'SELECT') return;
+  const line = narr.draft[+el.dataset.i];
+  if (el.dataset.field === 't') {
+    line.t = Math.max(0, parseFloat(el.value.replace(',', '.')) || 0);
+    const when = el.closest('li').querySelector('.when'), anchors = narrAnchors(S.run);
+    if (when) when.value = String(anchorOf(anchors, line.t));
+  } else line.texto = el.value;
+  narrEdited();
+});
+$('#view-run').addEventListener('change', ev => {  // os menus de uma fala: quando entra, o estilo e a posição na tela
+  const el = ev.target.closest('#r-script select[data-field]');
+  if (!el) return;
+  const line = narr.draft[+el.dataset.i];
+  if (el.dataset.field === 'anchor') {
+    const a = narrAnchors(S.run)[+el.value];
+    line.t = Math.round((a.t + a.pad) * 100) / 100;
+    el.closest('li').querySelector('input.t').value = fmtT(line.t);
+  } else if (el.dataset.field === 'estilo') {  // outro estilo: a cor e a posição voltam às dele, se eram as do anterior
+    const c = S.meta.captions, old = line.tela.estilo;
+    if (!line.tela.cor || line.tela.cor === c.default_color[old]) line.tela.cor = c.default_color[el.value];
+    if (!line.tela.pos || line.tela.pos === c.default_pos[old]) line.tela.pos = c.default_pos[el.value];
+    line.tela.estilo = el.value;
+    scriptRows();
+  } else line.tela.pos = el.value;
+  narrEdited();
 });
 
 $('#view-run').addEventListener('click', async ev => {
@@ -3527,9 +3610,35 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'video-where') { videoWhere.set(S.run.id, target.dataset.where); renderRun(); return; }
     if (action === 'narration-on') {
       target.disabled = true;
-      await api(`/api/runs/${id}`, json({ narration: true }, 'PATCH'));
+      await api(`/api/runs/${id}`, json({ narration: true, narration_mode: S.meta.narration.unavailable ? 'texto' : narrOff }, 'PATCH'));
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
+    if (action === 'narration-mode') {
+      const mode = target.dataset.mode, n = S.run.narration || {};
+      if (!n.enabled) { narrOff = mode; renderNarration(S.run); return; }
+      if (mode === (n.mode || 'voz')) return;
+      if ((narr.dirty || n.source === 'editado') && !await ask('Escrever outro roteiro?', { ok: 'Escrever outro', danger: true,
+        text: `No modo “${S.meta.narration.modes[mode]}”, o roteiro é escrito de novo e as suas edições se perdem.` })) return;
+      await api(`/api/runs/${id}`, json({ narration_mode: mode }, 'PATCH'));
+      if (n.source === 'editado' || narr.dirty) await api(`/api/runs/${id}/narration/new`, { method: 'POST' });
+      narr.dirty = false; narr.base = '';
+      await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
+    }
+    if (action === 'line-voice' || action === 'line-screen') {  // cada fala precisa de pelo menos um dos dois
+      const line = narr.draft[+target.dataset.i];
+      if (action === 'line-voice') line.voz = !line.voz; else line.tela = line.tela ? null : { estilo: 'destaque' };
+      if (!line.voz && !line.tela) { if (action === 'line-voice') line.tela = { estilo: 'destaque' }; else line.voz = true; }
+      scriptRows();
+      narrEdited();
+      return;
+    }
+    if (action === 'caption-color') {
+      narr.draft[+target.dataset.i].tela.cor = target.dataset.hex;
+      target.parentElement.querySelectorAll('.cpswatch').forEach(b => b.setAttribute('aria-pressed', String(b === target)));
+      narrEdited();
+      return;
+    }
+    if (action === 'caption-preview') { previewCaption(+target.dataset.i); return; }
     if (action === 'narration-off') {
       if (!await ask('Desligar a narração?', { ok: 'Desligar',
         text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
@@ -3539,7 +3648,8 @@ $('#view-run').addEventListener('click', async ev => {
       if (action === 'script-del') narr.draft.splice(+target.dataset.i, 1);
       else {
         const last = narr.draft[narr.draft.length - 1];
-        narr.draft.push({ t: last ? Math.round((last.t + 2) * 10) / 10 : 0.2, texto: '' });
+        narr.draft.push({ t: last ? Math.round((last.t + 2) * 10) / 10 : 0.2, texto: '',
+                          voz: S.run.narration?.mode !== 'texto', tela: S.run.narration?.mode === 'voz' ? null : { estilo: 'destaque' } });
       }
       narr.dirty = true;
       scriptRows();
@@ -3566,7 +3676,8 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'script-save') {
       target.disabled = true;
-      await api(`/api/runs/${id}/narration`, json({ lines: narr.draft.filter(l => l.texto.trim()), voz: narr.voice }, 'PUT'));
+      await api(`/api/runs/${id}/narration`, json({ lines: narr.draft.filter(l => l.texto.trim())
+        .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}) })), voz: narr.voice }, 'PUT'));
       narr.dirty = false; narr.base = '';  // a próxima atualização traz o roteiro como o servidor guardou
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
@@ -4133,9 +4244,8 @@ function prepareNew() {
   $('#opt-foil').disabled = !!fm.unavailable;
   $('#foil-label').textContent = fm.unavailable ? `Para isso, ${fm.unavailable}` : 'Sugere em Para conferir as cartas que parecem foil (cerca de 30 s a mais)';
   const nm = S.meta.narration;
-  $('#opt-narration').checked = !nm.unavailable && !!last.narration;
-  $('#narration-label').textContent = nm.unavailable ? `Para isso, ${nm.unavailable}`
-    : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
+  $('#opt-narration').checked = !!last.narration;
+  newNarrMode = nm.unavailable ? 'texto' : last.narration_mode || 'voz';
   newLogo = last.logo_name && last.logo_name !== S.meta.logo?.default ? { logo: last.logo_name, url: `/logos/${last.logo_name}` } : null;
   $('#opt-logo').checked = last.logo ?? !!S.meta.logo?.default;
   $('#opt-partners').checked = false;
@@ -4147,9 +4257,32 @@ function prepareNew() {
   syncNarrationOption();
   applyKind();
 }
+let newNarrMode = 'voz';  // o que o roteiro da nova pipeline escreve: o narrador, os textos na tela ou os dois
+const NARR_LABEL = {
+  voz: s => `Um narrador comenta ${s ? 'a pilha de selados' : 'a abertura'} sem dar spoiler (voz em português, ~2 min a mais)`,
+  texto: s => `Textos curtos na tela ${s ? 'na abertura e no desfecho' : 'nas cartas raras e no desfecho'}, no estilo que você escolher depois`,
+  ambos: () => 'O narrador e os textos na tela, juntos (~2 min a mais)',
+};
+function syncNarrationMode() {  // o "Como" só aparece com o roteiro ligado (a chave depende do vídeo e do overlay)
+  if (!S.meta) return;
+  const nm = S.meta.narration, row = $('#narration-mode-row'), sw = $('#opt-narration');
+  row.hidden = sw.closest('.switchrow').hidden || !sw.checked || sw.disabled;
+  patch($('#opt-narration-mode'), Object.entries(nm.modes || {}).map(([k, label]) =>
+    `<button type="button" data-mode="${k}" aria-pressed="${k === newNarrMode}" ${nm.unavailable && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join(''));
+  $('#narration-label').textContent = NARR_LABEL[newNarrMode](newKind() === 'lacrados')
+    + (nm.unavailable && sw.checked ? `. Para o narrador, ${nm.unavailable}` : '');
+}
+$('#opt-narration').addEventListener('change', syncNarrationMode);
+$('#opt-narration-mode').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-mode]');
+  if (!b || b.disabled) return;
+  newNarrMode = b.dataset.mode;
+  syncNarrationMode();
+});
 function syncNarrationOption() {  // a narração, o logo e as cores são do vídeo com overlay
-  $('#opt-narration').disabled = !!S.meta.narration.unavailable || !$('#opt-overlay').checked;
+  $('#opt-narration').disabled = !$('#opt-overlay').checked;
   if ($('#opt-narration').disabled) $('#opt-narration').checked = false;
+  syncNarrationMode();
   $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked || photoPicked();
   $('#opt-topcards').disabled = !$('#opt-overlay').checked;
   if ($('#opt-topcards').disabled) $('#opt-topcards').checked = false;
@@ -4257,9 +4390,6 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   $('#paid-label').textContent = selados ? 'Valor pago pelos boosters (total)' : 'Valor pago pelo(s) booster(s)';
   $('#overlay-label').textContent = selados ? 'A etiqueta de cada booster, o total da pilha e o resumo por set'
     : 'As etiquetas de cada carta, o total do booster e o resumo';
-  if (!S.meta.narration.unavailable) $('#narration-label').textContent = selados
-    ? 'Um narrador comenta a pilha de selados (voz em português, ~2 min a mais)'
-    : 'Um narrador comenta a abertura sem dar spoiler (voz em português, ~2 min a mais)';
   renderNewSets();
   syncDrop();
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : selados ? 'Enviar e registrar' : 'Enviar e processar';
@@ -4322,6 +4452,7 @@ function syncDrop() {
   document.querySelectorAll('#new-form [data-video]').forEach(el => {
     el.hidden = !el.dataset.kinds.split(' ').includes(kind) || photoPicked();
   });
+  syncNarrationMode();
   $('#colors-box').hidden = !['abertura', 'lacrados'].includes(kind) || !$('#opt-overlay').checked || photoPicked();
   if (kind === 'lacrados') syncPaidNote();
 }
@@ -4389,6 +4520,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('paid_currency', newCurrency);
     params.set('overlay', $('#opt-overlay').checked && !photoPicked());
     params.set('narration', $('#opt-narration').checked && !photoPicked());
+    if ($('#opt-narration').checked) params.set('narration_mode', newNarrMode);
     params.set('mute', $('#opt-mute').checked && !photoPicked());
     params.set('brand', $('#opt-brand').checked);
     params.set('currency', newCurrency);

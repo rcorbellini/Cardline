@@ -32,13 +32,13 @@ from pathlib import Path
 from http.cookies import SimpleCookie
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
-from . import accounts, auth, db, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
+from . import accounts, auth, captions, db, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -46,7 +46,7 @@ from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_re
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, to_usd, usd_brl
-from .overlay import parse_colors
+from .overlay import parse_colors, timing
 from .video import probe
 
 WEB = Path(__file__).parent / "web"
@@ -523,6 +523,7 @@ class RunPatch(BaseModel):
     paid_currency: str | None = None
     currency: str | None = None  # moeda do vídeo com overlay
     narration: bool | None = None  # liga/desliga a narração do vídeo
+    narration_mode: str | None = None  # o que o roteiro automático escreve: "voz", "texto" (na tela) ou "ambos"
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
@@ -1075,9 +1076,13 @@ def create_app(settings: Settings) -> FastAPI:
                 out["pack_items"] = [{"n": n, **pack_json(p)} for n, p in enumerate(boosters, 1)]
                 out["removed"] = [pack_json(p) for p in (scan or {}).get("removed", [])]
             script = narration.load_script(folder) or {}
-            out["narration"] = {"enabled": bool(json.loads(run["options"]).get("narration")),
+            run_options = json.loads(run["options"])
+            out["narration"] = {"enabled": bool(run_options.get("narration")), "mode": run_options.get("narration_mode") or "voz",
                                 "lines": script.get("lines", []), "source": script.get("source"),
                                 "writer": script.get("writer"), "voz": script.get("voz") or settings.narration_voice}
+            if out["narration"]["enabled"]:  # para a página prender as falas na capa, nas cartas e no resumo
+                meta = timing(folder / "overlay.mp4")
+                out["narration"].update(intro=meta.get("intro", 0.0), summary=meta.get("summary"))
             if scan and run["kind"] in pipeline.VIDEO_KINDS:
                 names = {r["code"]: r["name"] for r in c.execute("SELECT code, name FROM sets")}
                 site = social.site_name(settings.public_url)  # o convite da legenda: "feito pelo www.cardline.com.br"
@@ -1124,7 +1129,10 @@ def create_app(settings: Settings) -> FastAPI:
             "narration": {"unavailable": narration.unavailable(), "voice": settings.narration_voice,
                           "voices": [{**v, "sample": f"/vozes/{v['file']}" if v.get("file") else None}
                                      for v in narration.voices(settings)],
-                          "writer": settings.narration_writer or None},
+                          "writer": settings.narration_writer or None, "modes": narration.MODES},
+            "captions": {"styles": captions.STYLES, "positions": list(captions.POSITIONS), "palette": captions.PALETTE,
+                         "default_color": captions.DEFAULT_COLOR, "default_pos": captions.DEFAULT_POS,
+                         "max_chars": captions.MAX_CHARS},
             "foil": {"unavailable": foilvision.unavailable()},
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
@@ -1837,7 +1845,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def upload(
         request: Request, filename: str, paid: float | None = None, paid_currency: str = "BRL",
         set_hint: str | None = None, overlay: bool = True, verify: bool | None = None, currency: str | None = None,
-        kind: str = "abertura", narration: bool = False, logo_name: str | None = Query(None, alias="logo"),
+        kind: str = "abertura", narration: bool = False, narration_mode: str | None = None, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
         list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
@@ -1938,7 +1946,8 @@ def create_app(settings: Settings) -> FastAPI:
                 run_id = pipeline.create_run(
                     settings, tmp, video_name=Path(filename).name, sha1=sha1.hexdigest(), paid=paid,
                     paid_currency=paid_currency, set_hint=set_hint, overlay=overlay, verify=verify,
-                    currency=currency, move=True, kind=kind, narration=narration, logo=logo_name or None,
+                    currency=currency, move=True, kind=kind, narration=narration, narration_mode=narration_mode or None,
+                    logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
@@ -1964,6 +1973,7 @@ def create_app(settings: Settings) -> FastAPI:
         used = {"verify": bool(verify), "detect_foil": detect_foil} if kind != "lacrados" else {}
         if kind in pipeline.VIDEO_KINDS and not photo:  # a foto não gera vídeo: as opções dele ficam como estavam
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
+                        narration_mode=narration_mode or "voz",
                         logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute, brand=brand)
         if kind == "abertura":
             used["top_cards"] = top_cards
@@ -2483,8 +2493,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_mode(settings, run_id, body.video_mode or None)
             if "currency" in sent and body.currency:
                 pipeline.update_overlay_currency(settings, run_id, body.currency.upper())
-            if "narration" in sent and body.narration is not None:
-                pipeline.update_narration(settings, run_id, body.narration)
+            if ("narration" in sent and body.narration is not None) or ("narration_mode" in sent and body.narration_mode):
+                enabled = body.narration if body.narration is not None else bool(
+                    json.loads(run_row(run_id, write=True)["options"]).get("narration"))
+                pipeline.update_narration(settings, run_id, enabled, body.narration_mode or None)
             if "logo" in sent:
                 if body.logo and not logo.path(acct(), body.logo):
                     raise HTTPException(400, "Logo não encontrado; envie a imagem de novo.")
@@ -2528,6 +2540,20 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, str(e)) from e
         pipeline.mark_stale(settings, run_id, "narrate")
         return {"ok": True}
+
+    @app.get("/api/runs/{run_id}/narration/preview")
+    def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,
+                        pos: str | None = None):
+        """O quadro do vídeo com overlay no instante `t`, com o texto na tela já inteiro: ver antes de refazer o vídeo."""
+        run = run_row(run_id, write=True)
+        video = settings.root / run["dir"] / "overlay.mp4"
+        text = " ".join(texto.split())[:captions.MAX_CHARS]
+        if not video.exists():
+            raise HTTPException(409, "O vídeo com overlay ainda não existe: espere a pipeline chegar até ele.")
+        if not text:
+            raise HTTPException(400, "Escreva o texto para ver como fica.")
+        jpeg = captions.preview(video, t, text, captions.clean({"estilo": estilo, "cor": cor, "pos": pos}))
+        return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
     @app.post("/api/runs/{run_id}/narration/new")
     def new_script(run_id: int):

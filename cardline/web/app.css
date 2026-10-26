@@ -1012,6 +1012,26 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .script .seek:hover, .script .del:hover { background: var(--panel-2); color: var(--text); }
 .narractions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .scriptset:disabled { opacity: .6; }
+/* roteiro: cada fala presa numa carta, dita (Voz) e/ou escrita (Na tela) com o estilo, a posição e a cor */
+.script li + li { border-top: 1px solid var(--line); padding-top: 8px; }
+.narr { grid-template-columns: minmax(0, 1fr); }
+.script select, .script .menusel { height: 30px; font-size: 13px; min-width: 0; }
+.script .when { flex: 1; width: 0; }
+.lways { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lways .chip { font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; color: var(--text); border: 1px solid var(--line); }
+.lwarn { font-size: 12px; color: var(--down); }
+.screenrow { display: flex; align-items: center; gap: 6px; }
+.screenrow select, .screenrow .menusel { flex: 1; width: 0; }
+.capcolors { gap: 6px; }
+.capcolors .cpswatch { width: 24px; height: 24px; }
+.narrmode .seg button, .narr > .seg button { font-size: 12px; }
+.switchrow.narrmoderow { cursor: default; flex-wrap: wrap; justify-content: flex-end; }
+.switchrow.narrmoderow .seg { flex: none; }
+.switchrow.narrmoderow .seg button { white-space: nowrap; }
+@media (max-width: 360px) { .switchrow.narrmoderow .seg button { padding-inline: 8px; font-size: 12.5px; } }
+dialog.capprev { padding: 44px 16px 16px; }
+dialog.capprev img { display: block; width: 100%; max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); object-fit: contain; border-radius: 10px; }
+dialog.capprev p { margin: 8px 0 0; }
 
 /* YouTube */
 .ytpanel { display: grid; gap: 10px; padding: 14px 16px; margin-top: 16px; }

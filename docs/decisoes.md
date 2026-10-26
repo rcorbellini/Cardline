@@ -1256,6 +1256,32 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O lugar fica no scan.json, não na coleção:** a coleção acha o exemplar pelo `run_id` e o `scan_uid`; o fichário virtual da
   coleção inteira (as pastas de várias pipelines, a pessoa arrumando as páginas) é o passo seguinte, se o dono quiser.
 
+## O roteiro do vídeo: narrador, textos na tela, a voz de quem abre e a música (26/10/2026)
+
+- **O pedido do dono:** algo como a narração, mas com texto na tela (com as fotos de exemplo: o preço grande dos vídeos
+  de abertura, a explosão de anime, a placa e o título em arco), com cores ajustáveis, a gravação da própria voz por
+  trechos e uma música de fundo, "dinâmico e ao mesmo tempo simples de usar".
+- **Um editor só, não quatro ferramentas:** a lista de falas da narração virou o roteiro. Cada fala é dita (Voz),
+  aparece escrita (Na tela) ou as duas coisas, e fica presa na capa, numa carta ou no resumo (o menu), com o instante
+  em segundos para o ajuste fino. Prender na carta é mais fácil no celular que digitar 23,4 s, e quando a capa muda a
+  fala anda junto (o `follow_intro` de sempre). O nome interno continua `narration` (as rotas, `narrado.mp4`, a opção
+  `narration`): só a página mudou de nome.
+- **Quatro estilos fechados, uma cor por fala:** Destaque, Mangá, Placa e Arco, com a animação de cada um já pronta. A
+  pessoa escolhe o estilo, a posição (no alto, em cima, no meio ou embaixo) e uma cor da paleta viva do overlay; o
+  contorno e a letra sobre a placa saem da cor e ficam sempre legíveis. Ficaram de fora o arrastar livre (ruim no
+  celular) e a escolha da animação. O "No alto" nasceu do teste na #51: o "LUCROU!" em cima do resumo tapava o total.
+- **O modo diz o que o roteiro automático escreve** (`narration_mode`: `voz`, o padrão e o de antes; `texto`; `ambos`).
+  O texto na tela é curto, de 2 a 4 palavras ("R$ 45 em jogo", "Lendária!", "Será que vem?", "Lucrou!"): a fala
+  explica, o texto grita. No modo `ambos` a voz diz exatamente o roteiro de antes e os textos entram por cima. O texto
+  na tela não precisa da voz instalada, então quem não tem o extra `narracao` ainda edita o vídeo.
+- **Como o vídeo é feito:** o passo de narração continua o último. Sem texto na tela, a imagem do vídeo com overlay
+  segue copiada como antes (nada muda nos vídeos já narrados); com texto, cada quadro passa pelo `captions.draw` e a
+  imagem é recodificada (~25 s num vídeo de 40 s em 1080×1920). O overlay e o reconhecimento não rodam de novo.
+- **A prévia ("Ver"):** o servidor tira o quadro do vídeo com overlay no instante da fala e desenha o texto já inteiro,
+  para conferir sem refazer o vídeo.
+- **Fontes:** Bangers (mangá) e Anton (arco), as duas na licença OFL, junto da Poppins.
+- **A seguir, na mesma entrega:** a música de fundo e a gravação da própria voz por trecho.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

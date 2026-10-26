@@ -281,8 +281,8 @@ def test_script_routes(settings):
     run_id = finished_run(settings)
     with TestClient(create_app(settings)) as client:
         assert "unavailable" in client.get("/api/meta").json()["narration"]
-        assert client.get(f"/api/runs/{run_id}").json()["narration"] == {"enabled": False, "lines": [], "source": None,
-                                                                          "writer": None, "voz": "Damien Black"}
+        assert client.get(f"/api/runs/{run_id}").json()["narration"] == {"enabled": False, "mode": "voz", "lines": [],
+                                                                          "source": None, "writer": None, "voz": "Damien Black"}
         voices = client.get("/api/meta").json()["narration"]["voices"]
         assert len(voices) == 58 and {"name": "Damien Black", "sample": None} in voices  # sem amostras gravadas ainda
         lines = {"lines": [{"t": 1, "texto": "Uma rara!"}]}
@@ -297,3 +297,113 @@ def test_script_routes(settings):
 
         assert client.post(f"/api/runs/{run_id}/narration/new").status_code == 200
         assert client.get(f"/api/runs/{run_id}").json()["narration"]["lines"] == []
+
+
+# --- textos na tela -----------------------------------------------------------------------------
+
+
+def test_text_mode_writes_short_screen_texts_that_never_meet(tmp_path):
+    from cardline import captions
+
+    tl = timeline()
+    script = narration.write_script(Settings(root=tmp_path), tl, seed=1, progress=no_progress, mode="texto")
+    lines = script["lines"]
+    assert script["modo"] == "texto" and all(line["voz"] is False and line["tela"] for line in lines)  # nada para a voz
+    assert lines[0]["texto"] == "R$ 40 em jogo" and lines[0]["tela"]["estilo"] == "placa"
+    shouts = {line["texto"]: line["tela"]["estilo"] for line in lines if line["tipo"] == "reacao"}
+    assert shouts == {"Rara!": "destaque", "Super Rara!": "manga"}  # a raridade mais alta grita em mangá
+    assert lines[-1]["tipo"] == "desfecho" and lines[-1]["t"] >= tl.summary and lines[-1]["tela"]["pos"] == "alto"
+    spans = [(line["t"], line["t"] + captions.duration(line["texto"])) for line in lines]
+    assert all(a[1] + narration.GAP <= b[0] + 0.01 for a, b in zip(spans, spans[1:]))
+    assert all(len(line["texto"]) <= captions.MAX_CHARS for line in lines)
+
+
+@needs_num2words
+def test_both_mode_keeps_the_spoken_script_and_adds_the_screen_texts(tmp_path, monkeypatch):
+    monkeypatch.setattr(narration.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError("offline")))
+    settings, tl = Settings(root=tmp_path), timeline()
+    spoken = narration.write_script(settings, tl, seed=1, progress=no_progress)["lines"]
+    both = narration.write_script(settings, tl, seed=1, progress=no_progress, mode="ambos")["lines"]
+    assert [line for line in both if narration.speaks(line)] == spoken  # a voz diz o mesmo de sempre
+    assert sum(1 for line in both if line.get("tela")) >= 3
+
+
+def test_screen_style_is_part_of_the_edit_and_is_checked(tmp_path):
+    narration.edit_script(tmp_path, [{"t": 2, "texto": "Não vai!", "voz": False, "tela": {"estilo": "manga", "cor": "ff453a"}},
+                                     {"t": 1, "texto": "Abertura"}])
+    lines = narration.load_script(tmp_path)["lines"]
+    assert lines == [{"t": 1.0, "texto": "Abertura"},  # a fala só dita fica como sempre foi
+                     {"t": 2.0, "texto": "Não vai!", "voz": False, "tela": {"estilo": "manga", "cor": "#FF453A", "pos": "meio"}}]
+    with pytest.raises(ValueError, match="voz ou do texto"):
+        narration.edit_script(tmp_path, [{"t": 1, "texto": "Calada", "voz": False}])
+    with pytest.raises(ValueError, match="no máximo"):
+        narration.edit_script(tmp_path, [{"t": 1, "texto": "palavra " * 10, "tela": {"estilo": "placa"}}])
+    narration.save_script(tmp_path, {"source": "auto", "lines": lines})
+    narration.edit_script(tmp_path, [lines[0], {**lines[1], "tela": {**lines[1]["tela"], "pos": "topo"}}])
+    assert narration.load_script(tmp_path)["source"] == "editado"  # mudar só a posição também é editar
+
+
+def test_screen_texts_are_burned_only_while_they_are_on(tmp_path):
+    from cardline import captions
+
+    video = tmp_path / "overlay.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=2",
+                    "-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(video)], check=True)
+    out = tmp_path / "narrado.mp4"
+    style = captions.clean({"estilo": "placa"})
+    extra = narration.mix(video, out, [], [], 2.0, screen=[(1.0, captions.duration("Será?"), "Será?", style)])
+    assert extra == pytest.approx(1.0 + captions.duration("Será?") + 0.3 - 2.0, abs=0.05)  # o texto sai antes do fim
+
+    def frame(t):
+        raw = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1", "-f", "rawvideo",
+                              "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(320, 180, 3)
+
+    yellow = lambda f: int(((f[..., 0] > 200) & (f[..., 1] > 170) & (f[..., 2] < 80)).sum())  # noqa: E731 (a placa)
+    assert yellow(frame(0.5)) == 0 and yellow(frame(2.2)) > 500
+    info = probe(out)
+    assert info.has_audio and info.duration == pytest.approx(2.0 + extra, abs=0.25)
+
+
+def test_text_mode_narrates_without_the_voice(tmp_path, monkeypatch):
+    from cardline.collection import save_scan
+
+    monkeypatch.setattr(narration, "unavailable", lambda: "instale a voz")
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=6",
+                    "-f", "lavfi", "-i", "sine=frequency=300:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(tmp_path / "overlay.mp4")], check=True)
+    (tmp_path / "overlay.json").write_text(json.dumps({"intro": 0.0, "summary": 4.5, "end": 6.0}))
+    save_scan(tmp_path, {"video": "v.mp4", "cards": [
+        {"card_id": "a", "t": 1.0, "name": "Mickey", "rarity": "Common", "foil": False, "pack": 1, "price_usd": 0.1},
+        {"card_id": "b", "t": 2.5, "name": "Stitch", "rarity": "Legendary", "foil": False, "pack": 1, "price_usd": 9.0}]})
+    run = {"id": 1, "kind": "abertura", "paid": None, "paid_currency": None, "paid_usd": None,
+           "options": json.dumps({"narration": True, "narration_mode": "texto"})}
+    msg = narration.narrate(Settings(root=tmp_path), run, tmp_path, no_progress)
+    assert "textos na tela" in msg and "fala" not in msg and (tmp_path / "narrado.mp4").exists()
+    run["options"] = json.dumps({"narration": True})  # de volta à voz: sem ela instalada, o passo explica
+    with pytest.raises(RuntimeError, match="instale a voz"):
+        narration.narrate(Settings(root=tmp_path), run, tmp_path, no_progress)
+
+
+def test_the_mode_is_an_option_of_the_pipeline_and_the_preview_shows_the_text(settings):
+    with pytest.raises(ValueError):
+        finished_run(settings, "x.mp4", narration=True, narration_mode="mímica")
+    run_id = finished_run(settings, narration=True, narration_mode="texto")
+    assert json.loads(run_row(settings, run_id)["options"])["narration_mode"] == "texto"
+    with TestClient(create_app(settings)) as client:
+        assert client.get(f"/api/runs/{run_id}").json()["narration"]["mode"] == "texto"
+        assert client.get("/api/meta").json()["captions"]["styles"]["manga"] == "Mangá"
+        assert client.patch(f"/api/runs/{run_id}", json={"narration_mode": "ambos"}).status_code == 200
+        run = run_row(settings, run_id)
+        assert json.loads(run["options"])["narration_mode"] == "ambos" and run["resume_from"] == "narrate"
+        assert client.patch(f"/api/runs/{run_id}", json={"narration_mode": "voz"}).status_code == 200
+        assert "narration_mode" not in json.loads(run_row(settings, run_id)["options"])  # o padrão não fica guardado
+
+        url = f"/api/runs/{run_id}/narration/preview"
+        assert client.get(url, params={"t": 1, "texto": "Lucrou!"}).status_code == 409  # sem o vídeo com overlay ainda
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=2",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(settings.root / run["dir"] / "overlay.mp4")], check=True)
+        r = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158"})
+        assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "no-store" in r.headers["cache-control"]
+        assert client.get(url, params={"t": 1, "texto": "  "}).status_code == 400

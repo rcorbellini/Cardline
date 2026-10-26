@@ -52,7 +52,7 @@ STEPS = [
     ("commit", "Registrar na coleção"),
     ("clips", "Clipe de cada carta"),
     ("overlay", "Gerar vídeo com overlay"),
-    ("narrate", "Narrar o vídeo"),
+    ("narrate", "Roteiro: voz e textos"),
 ]
 STEP_NAMES = [name for name, _ in STEPS]
 LABELS = dict(STEPS)
@@ -165,6 +165,7 @@ def create_run(
     move: bool = False,
     kind: str = "abertura",
     narration: bool = False,
+    narration_mode: str | None = None,
     logo: str | None = None,
     sealed: tuple[int, int] | None = None,
     user_id: int | None = None,
@@ -194,7 +195,8 @@ def create_run(
     quais cartas parecem foil (a pessoa confirma em "Para conferir"; nos selados não há cartas). `video_mode`: como o cadastro
     em vídeo foi gravado (`scan.VIDEO_MODES`); vazio, o scan decide sozinho. `collection`: as cartas do cadastro entram na coleção
     do dono (o padrão); desligado, ficam só na pipeline e nas listas escolhidas (o deck do vídeo de outra pessoa vira a lista do
-    que falta)."""
+    que falta). `narration_mode`: com a narração ligada, o que o roteiro automático escreve ("voz", o padrão; "texto", só os
+    textos na tela; "ambos")."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -209,6 +211,7 @@ def create_run(
     if kind == "lacrados":
         verify = detect_foil = False  # a conferência com IA e a detecção de foil leem cartas
     narration = narration and overlay  # narra o vídeo com overlay
+    _check_narration_mode(narration_mode)
     con = db.connect(settings.db_path)
     sha1 = sha1 or sha1_file(video)
     if user_id is None:  # linha de comando: a pipeline é do administrador
@@ -227,6 +230,8 @@ def create_run(
         "logo": logo if overlay else None,  # nome em data/logos; None = vídeo sem logo
         "partners": bool(partners),  # uso do vídeo por perfis parceiros do cardline (autorizado na criação)
     }
+    if narration and narration_mode and narration_mode != "voz":
+        options["narration_mode"] = narration_mode  # o roteiro automático escreve os textos na tela
     if overlay and colors:
         options["colors"] = colors  # fundo dos painéis, destaque e texto do overlay
     if overlay and top_cards and kind == "abertura":
@@ -1221,8 +1226,17 @@ def update_video_option(settings: Settings, run_id: int, key: str, value) -> Non
         mark_stale(settings, run_id, "overlay")
 
 
-def update_narration(settings: Settings, run_id: int, enabled: bool) -> None:
-    """Liga ou desliga a narração. Ligar deixa o passo pendente; desligar apaga o vídeo narrado."""
+def _check_narration_mode(mode: str | None) -> None:
+    from .narration import MODES
+
+    if mode is not None and mode not in MODES:
+        raise ValueError(f"Modo de narração desconhecido: {mode} (use {', '.join(MODES)}).")
+
+
+def update_narration(settings: Settings, run_id: int, enabled: bool, mode: str | None = None) -> None:
+    """Liga ou desliga a narração (a edição do vídeo: voz, textos na tela) e, com `mode`, troca o que o roteiro automático
+    escreve. Ligar ou trocar o modo deixa o passo pendente; desligar apaga o vídeo narrado."""
+    _check_narration_mode(mode)
     con = db.connect(settings.db_path)
     run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
     if run is None:
@@ -1232,11 +1246,16 @@ def update_narration(settings: Settings, run_id: int, enabled: bool) -> None:
     if run["kind"] not in VIDEO_KINDS:
         raise ValueError("Cadastro de coleção não gera vídeo.")
     options = json.loads(run["options"])
-    if bool(options.get("narration")) == enabled:
+    same_mode = mode is None or (options.get("narration_mode") or "voz") == mode
+    if bool(options.get("narration")) == enabled and same_mode:
         return
     if enabled and not options.get("overlay", True):
         raise ValueError("Sem o vídeo com overlay não há o que narrar.")
     options["narration"] = enabled
+    if mode is not None:
+        options.pop("narration_mode", None)
+        if mode != "voz":
+            options["narration_mode"] = mode
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
     _ensure_steps(settings, con, run_id, run["kind"])
