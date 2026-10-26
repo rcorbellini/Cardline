@@ -1280,7 +1280,14 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **A prévia ("Ver"):** o servidor tira o quadro do vídeo com overlay no instante da fala e desenha o texto já inteiro,
   para conferir sem refazer o vídeo.
 - **Fontes:** Bangers (mangá) e Anton (arco), as duas na licença OFL, junto da Poppins.
-- **A seguir, na mesma entrega:** a música de fundo e a gravação da própria voz por trecho.
+- **Música de fundo:** seis faixas livres (CC0, do OpenGameArt, com a origem em `assets/music/LICENSE.md`) vêm com o
+  cardline, e a conta pode enviar as suas, que ficam guardadas para as próximas (em `data/musicas/u<id>`, convertidas
+  para AAC sem os dados do arquivo; saem com a conta). Ela entra no último passo, junto com o roteiro, então trocar a
+  música refaz só a mistura (segundos), sem o overlay; o passo roda com o roteiro ou só com a música. O nível: ~15 dB
+  abaixo da fala, mais 9 dB durante a fala; repete com emenda suave e sobe e desce no começo e no fim. A música com
+  direitos autorais é responsabilidade de quem envia, e o YouTube e o Instagram podem bloqueá-la; a API do Instagram não
+  dá acesso às músicas da biblioteca dele. Música apagada das da conta não quebra a pipeline: o vídeo sai sem ela.
+- **A seguir, na mesma entrega:** a gravação da própria voz por trecho.
 
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 

@@ -2,7 +2,7 @@
 
 Saem a conta, as sessões, as pipelines (com as pastas e os vídeos), a coleção (as fotos e os clipes dos exemplares saem
 no `media.purge` que a rota chama depois), os selados, o histórico de valor, as
-atualizações, as negociações, os avisos (e os aparelhos que os recebiam), os compartilhamentos que ela fez, os logos, a foto do perfil e o acesso ao YouTube (revogado no Google) e
+atualizações, as negociações, os avisos (e os aparelhos que os recebiam), os compartilhamentos que ela fez, os logos, as músicas de fundo enviadas, a foto do perfil e o acesso ao YouTube (revogado no Google) e
 ao Instagram. As cartas que já mudaram de coleção numa troca ficam com quem as recebeu.
 O que foi publicado nas redes fica lá (a pessoa apaga direto na rede), e as cópias dos vídeos já liberados para os
 perfis parceiros seguem o termo de uso deles. A conta do administrador não sai por aqui.
@@ -60,5 +60,5 @@ def delete(settings: Settings, con, user_id: int) -> None:
         folder = folder.resolve()
         if folder.is_relative_to(runs) and folder != runs:
             shutil.rmtree(folder, ignore_errors=True)
-    for service in ("logos", "fotos", "youtube", "instagram"):
+    for service in ("logos", "fotos", "musicas", "youtube", "instagram"):
         shutil.rmtree(auth.account_dir(settings, service, user_id), ignore_errors=True)

@@ -166,6 +166,7 @@ def create_run(
     kind: str = "abertura",
     narration: bool = False,
     narration_mode: str | None = None,
+    music: str | None = None,
     logo: str | None = None,
     sealed: tuple[int, int] | None = None,
     user_id: int | None = None,
@@ -196,7 +197,8 @@ def create_run(
     em vídeo foi gravado (`scan.VIDEO_MODES`); vazio, o scan decide sozinho. `collection`: as cartas do cadastro entram na coleção
     do dono (o padrão); desligado, ficam só na pipeline e nas listas escolhidas (o deck do vídeo de outra pessoa vira a lista do
     que falta). `narration_mode`: com a narração ligada, o que o roteiro automático escreve ("voz", o padrão; "texto", só os
-    textos na tela; "ambos")."""
+    textos na tela; "ambos"). `music`: a música de fundo (o id de `music.py`, já conferido para a conta), que entra no
+    último passo junto com o roteiro."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -230,6 +232,8 @@ def create_run(
         "logo": logo if overlay else None,  # nome em data/logos; None = vídeo sem logo
         "partners": bool(partners),  # uso do vídeo por perfis parceiros do cardline (autorizado na criação)
     }
+    if overlay and music:
+        options["music"] = music  # a música de fundo, misturada no último passo
     if narration and narration_mode and narration_mode != "voz":
         options["narration_mode"] = narration_mode  # o roteiro automático escreve os textos na tela
     if overlay and colors:
@@ -791,7 +795,7 @@ def _overlay(ctx: RunContext) -> str:
 
 
 def _narrate(ctx: RunContext) -> str:
-    if not ctx.options.get("narration"):
+    if not (ctx.options.get("narration") or ctx.options.get("music")):  # o roteiro ou só a música de fundo
         raise Skip("desligada")
     if not (ctx.dir / "overlay.mp4").exists():
         raise Skip("sem vídeo com overlay")
@@ -1259,9 +1263,43 @@ def update_narration(settings: Settings, run_id: int, enabled: bool, mode: str |
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
     _ensure_steps(settings, con, run_id, run["kind"])
-    if enabled:
+    if enabled or options.get("music"):  # sem o roteiro, a música de fundo continua no último passo
         mark_stale(settings, run_id, "narrate")
         return
+    _drop_narrated(settings, con, run)
+
+
+def update_music(settings: Settings, run_id: int, music_id: str | None) -> None:
+    """Troca a música de fundo (None tira; o id já vem conferido para a conta): refaz só o último passo. Sem música e sem
+    roteiro, o vídeo editado sai."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar a música.")
+    if run["kind"] not in VIDEO_KINDS:
+        raise ValueError("Cadastro de coleção não gera vídeo.")
+    options = json.loads(run["options"])
+    if options.get("music") == music_id:
+        return
+    if music_id and not options.get("overlay", True):
+        raise ValueError("Sem o vídeo com overlay não há onde pôr a música.")
+    options.pop("music", None)
+    if music_id:
+        options["music"] = music_id
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    _ensure_steps(settings, con, run_id, run["kind"])
+    if music_id or options.get("narration"):
+        mark_stale(settings, run_id, "narrate")
+        return
+    _drop_narrated(settings, con, run)
+
+
+def _drop_narrated(settings: Settings, con, run) -> None:
+    """Sem roteiro nem música: o vídeo editado sai e o último passo fica pulado."""
+    run_id = run["id"]
     (settings.root / run["dir"] / "narrado.mp4").unlink(missing_ok=True)
     with con:
         con.execute("UPDATE run_steps SET status = 'skipped', message = 'desligada', started_at = NULL, finished_at = NULL"

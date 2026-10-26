@@ -807,9 +807,9 @@ def ducking(n: int, segments: list[tuple[float, float]], sr: int = SR) -> np.nda
 
 def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: list[tuple[float, float]], end: float,
         source: Path | None = None, meta: dict | None = None, screen: list[tuple[float, float, str, dict]] | None = None,
-        progress=lambda p, msg: None) -> float:
+        progress=lambda p, msg: None, music: Path | None = None) -> float:
     """Narração + som do vídeo (o original abaixa durante a fala) + os textos na tela (`screen`: início, duração, texto e
-    estilo); devolve quantos segundos o último quadro ganhou.
+    estilo) + a música de fundo (`music`, que abaixa durante a fala); devolve quantos segundos o último quadro ganhou.
 
     Vídeo com overlay que tem os "ka-chings" anotados (`meta["sounds"]`): o som é remontado a partir do vídeo
     original, para abaixar só ele e deixar o "ka-ching" inteiro. Vídeos antigos: abaixa o som deles todo.
@@ -838,6 +838,10 @@ def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: lis
         wav *= 0.1 / max(1e-6, float(np.sqrt(np.mean(wav ** 2))))  # ~ -20 dBFS: todas as falas no mesmo volume
         a = int(start * SR)
         voice[a:a + len(wav)] += wav[: max(0, len(voice) - a)]
+    if music is not None:
+        from .music import bed
+
+        orig += bed(music, n, gain)
     track = out.with_suffix(".wav")
     audio.write_wav(track, orig + voice[:, None])
     sound = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-movflags", "+faststart"]
@@ -919,14 +923,19 @@ def follow_intro(folder: Path, script: dict, intro: float) -> dict:
 
 def narrate(settings: Settings, run, folder: Path, progress) -> str:
     """Passo "narrar": roteiro (escreve se precisar), voz de cada fala, os textos na tela e o vídeo editado (narrado.mp4)."""
-    mode = json.loads(run["options"] or "{}").get("narration_mode") or "voz"
-    if mode != "texto" and (reason := unavailable()):
+    from . import music as music_mod
+
+    options = json.loads(run["options"] or "{}")
+    mode, talking = options.get("narration_mode") or "voz", bool(options.get("narration"))
+    user_id = run["user_id"] if "user_id" in run.keys() else None
+    track = music_mod.path(settings, user_id, options.get("music"))
+    if talking and mode != "texto" and (reason := unavailable()):
         raise RuntimeError(f"Narração indisponível: {reason}")
     tl = timeline(settings, run, folder)
-    script = load_script(folder)
-    if script:
+    script = load_script(folder) if talking else {"source": None, "lines": []}  # sem roteiro: só a música
+    if script and talking:
         script = follow_intro(folder, script, tl.intro)
-    if script is None or (script["source"] == "auto" and (script.get("fingerprint") != fingerprint(tl)
+    if talking and script is None or talking and (script["source"] == "auto" and (script.get("fingerprint") != fingerprint(tl)
                                                           or script.get("modo", "voz") != mode)):
         progress(0.01, "Escrevendo o roteiro")
         seed = script["seed"] if script else run["id"]
@@ -956,9 +965,13 @@ def narrate(settings: Settings, run, folder: Path, progress) -> str:
     scan_video = load_scan(folder).get("video")
     meta = timing(folder / "overlay.mp4")
     source = settings.root / scan_video if scan_video and not meta.get("mute") else None  # sem o som original
-    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta, screen, progress)
-    who = ("roteiro editado" if script["source"] == "editado"
+    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta, screen, progress, track)
+    who = ("sem roteiro" if not talking else "roteiro editado" if script["source"] == "editado"
            else f"roteiro com piadas do {script['writer']}" if script.get("writer") else "roteiro automático")
+    if track is not None:
+        who += f" · música: {music_mod.name(settings, user_id, options['music'])}"
+    elif options.get("music"):  # apagada das músicas da conta: o vídeo sai sem ela
+        who += " · sem música (a escolhida foi apagada)"
     late = max((start - line["t"] for line, (start, _) in zip(voiced, segments)), default=0.0)
     parts = ([f"{len(voiced)} {'fala' if len(voiced) == 1 else 'falas'}"] if voiced else []) + (
         [f"{len(screen)} {'texto' if len(screen) == 1 else 'textos'} na tela"] if screen else [])

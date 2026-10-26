@@ -38,7 +38,7 @@ from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
-from . import accounts, auth, captions, db, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
+from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -524,6 +524,7 @@ class RunPatch(BaseModel):
     currency: str | None = None  # moeda do vídeo com overlay
     narration: bool | None = None  # liga/desliga a narração do vídeo
     narration_mode: str | None = None  # o que o roteiro automático escreve: "voz", "texto" (na tela) ou "ambos"
+    music: str | None = None  # a música de fundo (id da biblioteca ou de uma enviada); null tira
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
@@ -687,7 +688,7 @@ class CacheRules:
             return "private, no-cache"
         if path.startswith("/media/"):
             return "private, max-age=604800"  # a mídia de um exemplar não muda (outra foto é outro arquivo)"
-        if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/", "/lacrados/")):
+        if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/", "/lacrados/", "/musicas/")):
             return None  # catálogo público e fotos de perfil (o nome muda a cada foto): o cache comum serve
         return "no-cache"  # a página: index.html, app.js, app.css
 
@@ -787,6 +788,11 @@ def local_time(value: str | datetime) -> str:
     """Data e hora no fuso do servidor, para as mensagens ("08/10 às 18:00")."""
     when = datetime.fromisoformat(value) if isinstance(value, str) else value
     return when.astimezone().strftime("%d/%m às %H:%M")
+
+
+def edited(options: dict) -> bool:
+    """A pipeline tem o vídeo editado (narrado.mp4): o roteiro ou a música de fundo."""
+    return bool(options.get("narration") or options.get("music"))
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -996,7 +1002,7 @@ def create_app(settings: Settings) -> FastAPI:
             "cover": [f"{url}/{x['crop']}" for x in sorted((x for x in cards if x.get("crop")),
                       key=lambda x: -(db.price_usd(rows[x["card_id"]], x["foil"]) or 0))[:3]],
             "overlay": f"{url}/overlay.mp4" if (folder / "overlay.mp4").exists() else None,
-            "narrated": f"{url}/narrado.mp4" if json.loads(run["options"]).get("narration")
+            "narrated": f"{url}/narrado.mp4" if edited(json.loads(run["options"]))
                         and (folder / "narrado.mp4").exists() else None,
             "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None,
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
@@ -1130,6 +1136,9 @@ def create_app(settings: Settings) -> FastAPI:
                           "voices": [{**v, "sample": f"/vozes/{v['file']}" if v.get("file") else None}
                                      for v in narration.voices(settings)],
                           "writer": settings.narration_writer or None, "modes": narration.MODES},
+            "music": {"library": [{"id": m["id"], "name": m["name"], "author": m["author"], "url": f"/musicas/{m['file']}"}
+                                  for m in music_mod.library()],
+                      "mine": [{**m, "url": f"/api/music/{m['id']}"} for m in music_mod.mine(settings, owner())]},
             "captions": {"styles": captions.STYLES, "positions": list(captions.POSITIONS), "palette": captions.PALETTE,
                          "default_color": captions.DEFAULT_COLOR, "default_pos": captions.DEFAULT_POS,
                          "max_chars": captions.MAX_CHARS},
@@ -1845,7 +1854,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def upload(
         request: Request, filename: str, paid: float | None = None, paid_currency: str = "BRL",
         set_hint: str | None = None, overlay: bool = True, verify: bool | None = None, currency: str | None = None,
-        kind: str = "abertura", narration: bool = False, narration_mode: str | None = None, logo_name: str | None = Query(None, alias="logo"),
+        kind: str = "abertura", narration: bool = False, narration_mode: str | None = None, music: str | None = None, logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
         game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
         list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
@@ -1947,6 +1956,7 @@ def create_app(settings: Settings) -> FastAPI:
                     settings, tmp, video_name=Path(filename).name, sha1=sha1.hexdigest(), paid=paid,
                     paid_currency=paid_currency, set_hint=set_hint, overlay=overlay, verify=verify,
                     currency=currency, move=True, kind=kind, narration=narration, narration_mode=narration_mode or None,
+                    music=music_mod.valid(settings, me(), music) if music else None,
                     logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
                     hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
@@ -1973,7 +1983,7 @@ def create_app(settings: Settings) -> FastAPI:
         used = {"verify": bool(verify), "detect_foil": detect_foil} if kind != "lacrados" else {}
         if kind in pipeline.VIDEO_KINDS and not photo:  # a foto não gera vídeo: as opções dele ficam como estavam
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
-                        narration_mode=narration_mode or "voz",
+                        narration_mode=narration_mode or "voz", music=music or None,
                         logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute, brand=brand)
         if kind == "abertura":
             used["top_cards"] = top_cards
@@ -2165,6 +2175,33 @@ def create_app(settings: Settings) -> FastAPI:
         """O plano de quem entrou, os limites por dia e o que já foi usado hoje."""
         return plans.quota(con(), settings, viewer().user)
 
+
+    @app.post("/api/music", status_code=201)
+    async def upload_music(request: Request, filename: str = "música"):
+        """Uma música de fundo da conta (MP3, M4A, OGG, WAV...): fica guardada para as próximas pipelines."""
+        data = await request.body()
+        try:
+            item = music_mod.save(settings, me(), data, filename)
+        except ValueError as e:
+            raise HTTPException(413 if len(data) > music_mod.MAX_BYTES else 400, str(e)) from e
+        return {**item, "url": f"/api/music/{item['id']}"}
+
+    @app.get("/api/music/{music_id}")
+    def music_file(music_id: str):
+        """O arquivo de uma música enviada, só para quem enviou (para ouvir antes de escolher)."""
+        path = music_mod.path(settings, me(), music_id) if music_mod.UPLOAD_ID.fullmatch(music_id) else None
+        if path is None:
+            raise HTTPException(404, "Música não encontrada.")
+        return FileResponse(path, media_type="audio/mp4", headers={"Cache-Control": "private, no-store"})
+
+    @app.delete("/api/music/{music_id}")
+    def music_delete(music_id: str):
+        """Apaga uma música enviada (as pipelines que a usam ficam sem música ao refazer o vídeo)."""
+        try:
+            music_mod.delete(settings, me(), music_id)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"ok": True}
 
     @app.post("/api/logos")
     async def upload_logo(request: Request):
@@ -2497,6 +2534,9 @@ def create_app(settings: Settings) -> FastAPI:
                 enabled = body.narration if body.narration is not None else bool(
                     json.loads(run_row(run_id, write=True)["options"]).get("narration"))
                 pipeline.update_narration(settings, run_id, enabled, body.narration_mode or None)
+            if "music" in sent:
+                run = run_row(run_id, write=True)
+                pipeline.update_music(settings, run_id, music_mod.valid(settings, run["user_id"], body.music))
             if "logo" in sent:
                 if body.logo and not logo.path(acct(), body.logo):
                     raise HTTPException(400, "Logo não encontrado; envie a imagem de novo.")
@@ -2691,7 +2731,7 @@ def create_app(settings: Settings) -> FastAPI:
     def video_of(run, variant: str) -> tuple[Path, str]:
         folder = settings.root / run["dir"]
         narrated = folder / "narrado.mp4"
-        if variant == "narrado" and narrated.exists() and json.loads(run["options"]).get("narration"):
+        if variant == "narrado" and narrated.exists() and edited(json.loads(run["options"])):
             return narrated, "narrado"
         if not (folder / "overlay.mp4").exists():
             raise HTTPException(409, "Gere o vídeo com overlay antes de postar.")
@@ -3589,6 +3629,7 @@ def create_app(settings: Settings) -> FastAPI:
     (settings.cache_dir / "sets").mkdir(parents=True, exist_ok=True)
     narration.samples_dir(settings).mkdir(parents=True, exist_ok=True)
     app.mount("/vozes", StaticFiles(directory=narration.samples_dir(settings)), name="vozes")
+    app.mount("/musicas", StaticFiles(directory=music_mod.ASSETS), name="musicas")  # as faixas livres (CC0) da biblioteca
     app.mount("/set-icons", StaticFiles(directory=settings.cache_dir / "sets"), name="set-icons")
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

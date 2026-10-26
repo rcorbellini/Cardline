@@ -2484,11 +2484,15 @@ function renderRun() {
   const muteControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Som original do vídeo</span>
     <div class="seg" role="group" aria-label="Som original do vídeo">${[[false, 'Com'], [true, 'Sem']].map(([on, label]) =>
       `<button data-action="video-mute" data-on="${on}" aria-pressed="${on === muteOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
+  const musicOn = r.options?.music || '';
+  const musicControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Música de fundo</span>
+    <span class="musicpick"><select id="r-music" aria-label="Música de fundo" data-prev="${esc(musicOn)}" ${active(r) ? 'disabled' : ''}>${musicOptions(musicOn)}</select>
+      <button type="button" class="btn ghost small" data-action="music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span></div>`;
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
   const [vsrc, vstep] = mode === 'narrated' ? [r.narrated, narrStep] : [r.overlay, overlayStep];
-  const modeControl = narrated ? `<div class="vidbar"><span>Roteiro no vídeo</span>
+  const modeControl = narrated ? `<div class="vidbar"><span>${r.options?.narration ? 'Roteiro no vídeo' : 'Música no vídeo'}</span>
     <div class="seg" role="group" aria-label="Versão do vídeo">${[['narrated', 'Com'], ['plain', 'Sem']].map(([m, label]) =>
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
   // publicado nas redes: dá para assistir pelo player da rede (a visualização conta para o vídeo de lá). Quem visita o
@@ -2503,10 +2507,10 @@ function renderRun() {
   const whereControl = nets.length ? `<div class="vidbar"><span>Onde assistir</span>
     <div class="seg" role="group" aria-label="Onde assistir">${[['aqui', 'Aqui'], ...nets.map(e => [e.net, e.label])].map(([k, label]) =>
       `<button data-action="video-where" data-where="${k}" aria-pressed="${(where?.net || 'aqui') === k}">${label}</button>`).join('')}</div></div>` : '';
-  const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + musicControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
-       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'narrado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo narrado' : 'vídeo com overlay'}</a></p>` : ''));
+       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : ''));
   patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">Vídeo com overlay</h3></div>${videoBody}</section>` : '');
   renderOriginal(r);
   renderNarration(r);
@@ -3238,6 +3242,52 @@ function playVoice(name, btn) {  // ▶ toca a amostra da voz escolhida; tocar d
   voicePlayer.onended = () => { voicePlayer = null; btn.textContent = '▶'; };
   voicePlayer.play().catch(() => { voicePlayer = null; btn.textContent = '▶'; });
 }
+// ---- música de fundo: as faixas livres (CC0) que vêm com o cardline e as que a conta envia, no formulário e na página ----
+function musicOptions(selected) {
+  const m = S.meta.music || { library: [], mine: [] };
+  const opt = x => `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''}>${esc(x.name)}</option>`;
+  return `<option value="" ${selected ? '' : 'selected'}>Sem música</option>
+    <optgroup label="Livres para usar">${m.library.map(opt).join('')}</optgroup>
+    ${m.mine.length ? `<optgroup label="Suas músicas">${m.mine.map(opt).join('')}</optgroup>` : ''}
+    <option value="__upload">Enviar uma música…</option>`;
+}
+const musicUrl = id => [...(S.meta.music?.library || []), ...(S.meta.music?.mine || [])].find(x => x.id === id)?.url;
+let musicPlayer = null;
+function playMusic(id, btn) {  // ▶ toca a faixa escolhida; tocar de novo para
+  if (musicPlayer) { musicPlayer.pause(); musicPlayer = null; btn.textContent = '▶'; return; }
+  const url = musicUrl(id);
+  if (!url) { notice('Escolha uma música', 'O ▶ toca a música escolhida.'); return; }
+  musicPlayer = new Audio(url);
+  btn.textContent = '■';
+  musicPlayer.onended = () => { musicPlayer = null; btn.textContent = '▶'; };
+  musicPlayer.play().catch(() => { musicPlayer = null; btn.textContent = '▶'; });
+}
+function pickMusicFile() {  // escolhe e envia uma música; resolve com ela (ou null, se desistir ou der erro)
+  return new Promise(resolve => {
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
+    input.onchange = async () => {
+      const f = input.files[0];
+      if (!f) { resolve(null); return; }
+      if (f.size > 30 * 1048576) { notice('Música grande demais', 'Envie um arquivo de até 30 MB.'); resolve(null); return; }
+      try {
+        const item = await api(`/api/music?filename=${encodeURIComponent(f.name)}`, { method: 'POST', body: f });
+        S.meta.music.mine = [item, ...S.meta.music.mine.filter(x => x.id !== item.id)];
+        resolve(item);
+      } catch (e) { notice('Não deu para enviar a música', e.message); resolve(null); }
+    };
+    input.addEventListener('cancel', () => resolve(null));
+    input.click();
+  });
+}
+async function chooseMusic(sel) {  // "Enviar uma música…" no menu: envia e já escolhe; desistir volta à de antes
+  if (sel.value !== '__upload') { sel.dataset.prev = sel.value; return sel.value; }
+  const item = await pickMusicFile();
+  const value = item ? item.id : sel.dataset.prev || '';
+  sel.innerHTML = musicOptions(value);
+  sel.value = value;
+  sel.dataset.prev = value;
+  return item ? value : null;
+}
 const fmtT = t => (Math.round(t * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posição e a cor (as cores vivas do overlay)
   const c = S.meta.captions, st = l.tela.estilo, cor = l.tela.cor || c.default_color[st], pos = l.tela.pos || c.default_pos[st];
@@ -3498,6 +3548,13 @@ $('#view-run').addEventListener('input', ev => {
   } else line.texto = el.value;
   narrEdited();
 });
+$('#view-run').addEventListener('change', async ev => {  // a música de fundo: vale ao reprocessar (refaz só a mistura)
+  if (ev.target.id !== 'r-music') return;
+  const value = await chooseMusic(ev.target);
+  if (value === null) return;
+  try { await api(`/api/runs/${S.run.id}`, json({ music: value || null }, 'PATCH')); await refresh(); }
+  catch (e) { notice(e.message); }
+});
 $('#view-run').addEventListener('change', ev => {  // os menus de uma fala: quando entra, o estilo e a posição na tela
   const el = ev.target.closest('#r-script select[data-field]');
   if (!el) return;
@@ -3639,6 +3696,7 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'caption-preview') { previewCaption(+target.dataset.i); return; }
+    if (action === 'music-play') { playMusic($('#r-music').value, target); return; }
     if (action === 'narration-off') {
       if (!await ask('Desligar a narração?', { ok: 'Desligar',
         text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
@@ -4238,6 +4296,10 @@ function prepareNew() {
   setNewCurrency(last.currency || S.meta.currency);
   $('#opt-overlay').checked = last.overlay ?? true;
   $('#opt-mute').checked = !!last.mute;
+  const lastMusic = musicUrl(last.music) ? last.music : '';  // a enviada que foi apagada não volta
+  $('#opt-music').innerHTML = musicOptions(lastMusic);
+  $('#opt-music').dataset.prev = lastMusic;
+  syncMusicDel();
   $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
   const fm = S.meta.foil;
   $('#opt-foil').checked = !fm.unavailable && !!last.detect_foil;
@@ -4273,6 +4335,19 @@ function syncNarrationMode() {  // o "Como" só aparece com o roteiro ligado (a 
     + (nm.unavailable && sw.checked ? `. Para o narrador, ${nm.unavailable}` : '');
 }
 $('#opt-narration').addEventListener('change', syncNarrationMode);
+const syncMusicDel = () => { $('#opt-music-del').hidden = !/^u[0-9a-f]{12}$/.test($('#opt-music').value); };
+$('#opt-music').addEventListener('change', async ev => { await chooseMusic(ev.target); syncMusicDel(); });
+$('#opt-music-del').addEventListener('click', async () => {  // tira a música enviada da conta (a biblioteca fica)
+  const id = $('#opt-music').value, m = S.meta.music.mine.find(x => x.id === id);
+  if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
+    text: 'Ela sai das suas músicas. As pipelines que a usam ficam sem música quando o vídeo for refeito.' })) return;
+  try { await api(`/api/music/${id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
+  S.meta.music.mine = S.meta.music.mine.filter(x => x.id !== id);
+  $('#opt-music').innerHTML = musicOptions('');
+  $('#opt-music').dataset.prev = '';
+  syncMusicDel();
+});
+$('#opt-music-play').addEventListener('click', ev => playMusic($('#opt-music').value, ev.currentTarget));
 $('#opt-narration-mode').addEventListener('click', ev => {
   const b = ev.target.closest('button[data-mode]');
   if (!b || b.disabled) return;
@@ -4282,6 +4357,7 @@ $('#opt-narration-mode').addEventListener('click', ev => {
 function syncNarrationOption() {  // a narração, o logo e as cores são do vídeo com overlay
   $('#opt-narration').disabled = !$('#opt-overlay').checked;
   if ($('#opt-narration').disabled) $('#opt-narration').checked = false;
+  $('#opt-music').disabled = !$('#opt-overlay').checked;  // a música entra no vídeo com overlay
   syncNarrationMode();
   $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked || photoPicked();
   $('#opt-topcards').disabled = !$('#opt-overlay').checked;
@@ -4522,6 +4598,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('narration', $('#opt-narration').checked && !photoPicked());
     if ($('#opt-narration').checked) params.set('narration_mode', newNarrMode);
     params.set('mute', $('#opt-mute').checked && !photoPicked());
+    if ($('#opt-music').value && $('#opt-overlay').checked && !photoPicked()) params.set('music', $('#opt-music').value);
     params.set('brand', $('#opt-brand').checked);
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);

@@ -289,6 +289,10 @@
           <input type="checkbox" role="switch" class="switch" id="opt-brand" checked></label>
         <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b data-infotext="O vídeo fica só com os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração.">Tirar o som original</b></span>
           <input type="checkbox" role="switch" class="switch" id="opt-mute"></label>
+        <div class="switchrow musicrow" data-video data-kinds="abertura lacrados"><span><b>Música de fundo</b><small>Baixinha do começo ao fim, e abaixa quando alguém fala
+            <button type="button" class="linkbtn danger" id="opt-music-del" hidden>Apagar esta música</button></small></span>
+          <div class="musicpick"><select id="opt-music" aria-label="Música de fundo"></select>
+            <button type="button" class="btn ghost small" id="opt-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></div></div>
         <label class="switchrow partners" data-kinds="abertura"><span><b>Liberar o vídeo para os perfis parceiros do cardline</b>
           <small><span id="partners-label">O vídeo original da abertura pode ser editado e usado em perfis parceiros do cardline.</span>
             <button type="button" class="linkbtn" data-terms>Ler o termo de uso</button></small></span>

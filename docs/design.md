@@ -1010,6 +1010,11 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 - **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
   Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
   motivo.
+- **A música de fundo** é uma linha do vídeo: no formulário (`.switchrow.musicrow`, abaixo de "Tirar o som original") e
+  na página ("Vídeo com overlay", antes do Com/Sem da versão), sempre o menu (`.menusel`) com "Sem música", "Livres
+  para usar", "Suas músicas" e, no fim, "Enviar uma música…", e o ▶ ao lado (`.btn.ghost.small`, o mesmo das vozes).
+  No formulário a linha quebra: o rótulo ocupa o que sobra e o menu vai para a direita (embaixo, no celular).
+  "Apagar esta música" (`.linkbtn.danger`) aparece no rodapé da linha só com uma música enviada escolhida.
 - **Na nova pipeline**, a chave "Roteiro no vídeo" ganha embaixo a linha **Como** com o mesmo `.seg` (visível só com a
   chave ligada; a visibilidade é do `syncNarrationMode`, não do `data-kinds`). O rodapé da chave muda com o modo. Sem a
   voz instalada, só "Texto na tela" fica habilitado. Em 320 px os botões do `.seg` perdem um pouco de espaço para caber.

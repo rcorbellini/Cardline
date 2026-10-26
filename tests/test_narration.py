@@ -407,3 +407,80 @@ def test_the_mode_is_an_option_of_the_pipeline_and_the_preview_shows_the_text(se
         r = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158"})
         assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "no-store" in r.headers["cache-control"]
         assert client.get(url, params={"t": 1, "texto": "  "}).status_code == 400
+
+
+# --- música de fundo ----------------------------------------------------------------------------
+
+
+def test_music_is_kept_per_account_and_mixed_under_the_voice(tmp_path):
+    from cardline import music
+
+    settings = Settings(root=tmp_path)
+    song = tmp_path / "Minha Música_favorita.mp3"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "sine=frequency=500:duration=3", str(song)], check=True)
+    item = music.save(settings, 7, song.read_bytes(), song.name)
+    assert item["name"] == "Minha Música favorita" and music.mine(settings, 7) == [item]
+    assert music.save(settings, 7, song.read_bytes(), song.name) == item and len(music.mine(settings, 7)) == 1  # não duplica
+    assert music.path(settings, 8, item["id"]) is None  # a música de uma conta não serve a outra
+    assert music.path(settings, None, "upbeat-loop").exists() and music.name(settings, 7, "upbeat-loop") == "Upbeat Loop"
+    with pytest.raises(ValueError):
+        music.valid(settings, 8, item["id"])
+    with pytest.raises(ValueError):
+        music.save(settings, 7, b"nada de som aqui", "x.mp3")
+
+    n = 10 * music.SR  # a faixa de 3 s se repete até o fim, abaixa durante a fala e some no começo e no fim
+    duck = narration.ducking(n, [(4.0, 6.0)], sr=music.SR)
+    bed = music.bed(music.path(settings, 7, item["id"]), n, duck)
+    rms = lambda a, b: float(np.sqrt(np.mean(bed[int(a * music.SR):int(b * music.SR)] ** 2)))  # noqa: E731
+    assert bed.shape == (n, 2) and rms(0, 0.05) < rms(1.5, 2.5) / 5 and rms(9.95, 10) < rms(1.5, 2.5) / 5
+    assert rms(7.5, 8.5) == pytest.approx(0.1 * 10 ** (music.MUSIC_DB / 20), rel=0.1)  # ~15 dB abaixo da fala
+    assert rms(4.6, 5.4) < rms(7.5, 8.5) / 2  # durante a fala, mais baixo
+    music.delete(settings, 7, item["id"])
+    assert music.mine(settings, 7) == [] and music.path(settings, 7, item["id"]) is None
+
+
+def test_music_alone_runs_the_last_step_and_the_routes_check_the_owner(settings):
+    run_id = finished_run(settings)
+    with TestClient(create_app(settings)) as client:
+        library = client.get("/api/meta").json()["music"]["library"]
+        assert {"id": "upbeat-loop", "name": "Upbeat Loop", "author": "BenjaTheMaker", "url": "/musicas/upbeat-loop.ogg"} in library
+        assert client.get("/musicas/upbeat-loop.ogg").status_code == 200
+        assert client.patch(f"/api/runs/{run_id}", json={"music": "nao-existe"}).status_code == 400
+        assert client.patch(f"/api/runs/{run_id}", json={"music": "upbeat-loop"}).status_code == 200
+        run = run_row(settings, run_id)
+        assert json.loads(run["options"])["music"] == "upbeat-loop" and run["resume_from"] == "narrate"  # só a mistura
+
+        song = settings.root / "s.mp3"
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "sine=frequency=500:duration=2", str(song)], check=True)
+        up = client.post("/api/music", params={"filename": "s.mp3"}, content=song.read_bytes())
+        assert up.status_code == 201 and client.get(up.json()["url"]).headers["content-type"] == "audio/mp4"
+        assert client.get("/api/meta").json()["music"]["mine"][0]["id"] == up.json()["id"]
+        assert client.patch(f"/api/runs/{run_id}", json={"music": up.json()["id"]}).status_code == 200
+        assert client.delete("/api/music/upbeat-loop").status_code == 400  # a biblioteca não sai
+
+        with db.connect(settings.db_path) as con:
+            con.execute("UPDATE runs SET status = 'done', resume_from = NULL WHERE id = ?", (run_id,))
+        narrated = settings.root / run["dir"] / "narrado.mp4"
+        narrated.write_bytes(b"video")
+        assert client.get(f"/api/runs/{run_id}").json()["narrated"]  # só com a música, o vídeo editado existe
+        assert client.patch(f"/api/runs/{run_id}", json={"music": None}).status_code == 200
+        assert not narrated.exists() and "music" not in json.loads(run_row(settings, run_id)["options"])  # sem nada, sai
+
+
+def test_the_last_step_mixes_only_the_music_when_the_script_is_off(tmp_path):
+    from cardline.collection import save_scan
+
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=4",
+                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(tmp_path / "overlay.mp4")], check=True)
+    (tmp_path / "overlay.json").write_text(json.dumps({"intro": 0.0, "summary": 3.0, "end": 4.0}))
+    save_scan(tmp_path, {"video": "v.mp4", "cards": [
+        {"card_id": "a", "t": 1.0, "name": "Mickey", "rarity": "Common", "foil": False, "pack": 1, "price_usd": 0.1}]})
+    run = {"id": 1, "kind": "abertura", "paid": None, "paid_currency": None, "paid_usd": None, "user_id": 1,
+           "options": json.dumps({"narration": False, "music": "shine-blitz"})}
+    msg = narration.narrate(Settings(root=tmp_path), run, tmp_path, no_progress)
+    assert msg == "sem falas · sem roteiro · música: Shine Blitz" and narration.load_script(tmp_path) is None
+    pcm = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", str(tmp_path / "narrado.mp4"), "-vn", "-ac", "1", "-ar", "16000",
+                          "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    level = np.frombuffer(pcm, np.float32)[16000:32000]
+    assert float(np.sqrt(np.mean(level ** 2))) > 0.01  # o vídeo mudo ganhou a música

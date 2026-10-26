@@ -1025,6 +1025,13 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .capcolors { gap: 6px; }
 .capcolors .cpswatch { width: 24px; height: 24px; }
 .narrmode .seg button, .narr > .seg button { font-size: 12px; }
+.musicpick { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vidbar .musicpick { flex: 0 1 220px; }
+.musicpick .menusel { flex: 1; width: 0; min-width: 0; height: 30px; font-size: 13px; }
+.switchrow.musicrow { cursor: default; flex-wrap: wrap; row-gap: 8px; }
+.switchrow.musicrow > span { flex: 1 1 200px; }
+.switchrow.musicrow .musicpick { flex: 0 1 260px; margin-left: auto; }
+.musicpick .btn.small { flex: none; min-width: 36px; }
 .switchrow.narrmoderow { cursor: default; flex-wrap: wrap; justify-content: flex-end; }
 .switchrow.narrmoderow .seg { flex: none; }
 .switchrow.narrmoderow .seg button { white-space: nowrap; }
