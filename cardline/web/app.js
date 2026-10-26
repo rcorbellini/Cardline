@@ -1041,101 +1041,51 @@ async function recentPeople(box) {
     draw();
   };
 }
-// o detalhe da carta do carrossel, ali mesmo no Início: a carta em 2,5D, o que é dela (set, número, raridade), o exemplar
-// (de quem, o acabamento, o preço na abertura e o de hoje), o gráfico do preço e o "Tenho interesse"
-// o exemplar no detalhe: a foto dele no vídeo (o recorte) e as fotos e os clipes que o dono enviou, lado a lado
-function exemplarGallery(sl) {
-  const items = [...(sl.crop ? [`<img src="${esc(sl.crop)}" alt="O exemplar no vídeo">`] : []),
-    ...(sl.media || []).map(m => m.kind === 'clip'
-      ? `<video src="${esc(m.url)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} controls playsinline muted loop preload="metadata"></video>`
-      : `<img src="${esc(m.url)}" alt="Foto do exemplar">`)];
-  return items.length ? `<div class="exgallery">${items.map(h => `<div class="exshot">${h}</div>`).join('')}</div>`
-    : '<p class="muted exnone">Sem foto deste exemplar.</p>';
+// o detalhe da carta do carrossel, ali mesmo no Início: o MESMO detalhe da coleção (o leque com os exemplares da pessoa
+// daquela carta), já no exemplar daquela pipeline. Enquanto ele está aberto, a página olha a coleção de quem publicou (só
+// ver, como no perfil dela) e o jogo da carta; ao fechar, tudo volta ao que era (`foreignCard`)
+let foreignCard = null;
+async function openOwnerCard(x, sl) {
+  const other = x.user.id !== pageOwner();
+  foreignCard = { col: S.col, viewAs: S.viewAs, game: S.game, runsAll: S.runsAll, runs: S.runs, lists: S.lists, entries, other };
+  try {
+    if (other) S.viewAs = { id: x.user.id, name: x.user.name, picture: x.user.picture, handle: x.user.handle };
+    S.game = GAMES[x.game] ? x.game : S.game;
+    if (other) {  // a coleção, as pipelines (de onde veio cada exemplar) e as listas dela (a reserva)
+      [S.col, S.runsAll, S.lists] = await Promise.all([api('/api/collection'), api('/api/runs'), api(`/api/lists?game=${S.game}`)]);
+    }
+    S.runs = S.runsAll.filter(ofGame);
+    buildEntries();
+  } catch (e) { restoreOwnerCard(); notice(e.message); return; }
+  const e = entries.find(o => o.card === sl.card && o.foil === sl.foil && (o.lang || null) === (sl.lang || null)) || entries.find(o => o.card === sl.card);
+  if (!e) { restoreOwnerCard(); notice(`Esta carta não está mais na coleção${other ? ` de @${x.user.handle}` : ''}.`); return; }
+  chartPrices.clear();
+  openCard(e, sl.copy && sl.state !== 'gone' ? sl.copy : null);
 }
-let feedCardView = 'carta';  // o que o detalhe da carta no Início mostra em cima: a carta (referência) ou o exemplar
-async function openFeedCard(id, i, view = null) {
-  const x = S.feed?.items.find(it => it.id === id), sl = x?.slides?.[i];
-  if (!sl) return;
-  const hasShots = !!(sl.crop || sl.media?.length);
-  feedCardView = hasShots ? view || (sl.media?.length ? 'exemplar' : 'carta') : 'carta';  // com fotos enviadas, abre nelas
-  const g = GAMES[x.game] || G(), r = g.rar?.[sl.rarity] || { label: sl.rarity || '—', color: 'var(--muted)' };
-  const who = x.user.id === S.me?.user?.id ? 'Você' : `@${esc(x.user.handle)}`;
-  const act = sl.state === 'free' ? `<button type="button" class="btn" data-feed-interest="${x.id}:${i}" data-in-dialog>Tenho interesse</button>`
-    : sl.state === 'trade' ? slideInterest(x, sl, i) : sl.state === 'locked' ? `<p class="kvnote">${LOCK} @${esc(x.user.handle)} reservou esta carta numa lista: ela não entra em negociação.</p>`
-    : sl.state === 'gone' ? `<p class="kvnote">Esta carta não está mais na coleção de @${esc(x.user.handle)}.</p>` : '';
-  const pipe = userHref(x.user, `#/pipelines/${x.run}?jogo=${x.game}`);
-  openFeedCard.last = [id, i];
-  $('#dlgbody').innerHTML = `<button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <div class="body feedcarddlg">
-      <div class="feedartbox">
-        ${hasShots ? `<div class="seg" role="group" aria-label="Ver a carta ou o exemplar">${[['carta', 'Carta'], ['exemplar', 'Exemplar']].map(([k, label]) =>
-          `<button type="button" data-feedcard-view="${k}" aria-pressed="${feedCardView === k}">${label}</button>`).join('')}</div>` : ''}
-        ${feedCardView === 'exemplar' ? exemplarGallery(sl)
-          : `<div class="feedart"><span class="c3d solo${sl.foil ? ' foil' : ''}"><img src="${esc(sl.img || sl.crop || '')}" alt=""></span></div>`}</div>
-      <div>
-        <h2>${esc(sl.name)}</h2>
-        <dl class="kv">
-          ${sl.set ? kv('Set', `<span class="setref">${setIcon(sl.set, 'seticon small')}${esc(setTitle(sl.set))}</span>`) : ''}
-          ${sl.number ? kv('Número', `<span class="num">${esc(sl.number)}</span>`) : ''}
-          ${sl.rarity ? kv('Raridade', `<span class="rar" style="--c:${r.color};font-size:14px;color:var(--text)"><i></i>${esc(r.label)}</span>`) : ''}
-        </dl>
-        ${kvHead('Este exemplar')}
-        <dl class="kv">
-          ${kv('De', who)}
-          ${kv('Acabamento', sl.foil ? esc(g.foil_label) : 'Normal')}
-          ${sl.lang ? kv('Idioma', sl.lang === 'pt' ? 'Português' : 'Inglês') : ''}
-          ${sl.condition ? kv('Estado', esc(S.meta.conditions.find(c => c.code === sl.condition)?.label || sl.condition)) : ''}
-          ${sl.opened != null ? kv(x.run_kind === 'cadastro' ? 'No cadastro' : 'Na abertura', money(sl.opened)) : ''}
-          ${kv('Hoje', money(sl.now), true)}
-        </dl>
-        ${act ? `<div class="actions">${act}</div>` : ''}
-        ${chartSection(`Valor da carta${sl.foil ? ` (${esc(g.foil_label.toLowerCase())})` : ''}`)}
-        <p class="center feedcardlinks"><a class="linkbtn" href="${esc(pipe)}">Ver a pipeline</a>${sl.copy && sl.state !== 'gone'
-          ? ` · <a class="linkbtn" href="${esc(userHref(x.user, `#/colecao?jogo=${x.game}&carta=${encodeURIComponent(sl.card)}${sl.foil ? '&foil=1' : ''}${sl.lang ? `&idioma=${sl.lang}` : ''}&exemplar=${sl.copy}`))}">Ver na coleção${x.user.id === S.me?.user?.id ? '' : ` de @${esc(x.user.handle)}`}</a>` : ''}</p>
-      </div></div>`;
-  $('#dlg').className = 'dlg';
-  if (!$('#dlg').open) $('#dlg').showModal();
-  // o gráfico: o preço de mercado em cada coleta e o ponto do dia da abertura
-  const wrap = $('#card-chart');
-  let prices;
-  try { prices = await api(`/api/cards/${encodeURIComponent(sl.card)}/prices?foil=${!!sl.foil}`); }
-  catch (err) { if (wrap.isConnected) patch(wrap, `<p class="muted chartempty">${esc(err.message)}</p>`); return; }
-  if (!wrap.isConnected) return;
-  const days = new Map(prices.map(p => [p.day, { market: p.usd }]));
-  if (sl.opened != null) { const d = x.at.slice(0, 10), v = days.get(d) || {}; v.open = sl.opened; days.set(d, v); }
-  const rows = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, v }));
-  const series = [{ key: 'market', label: 'Mercado', color: 'var(--s-now)' },
-    ...(sl.opened != null ? [{ key: 'open', label: x.run_kind === 'cadastro' ? 'No cadastro' : 'Na abertura', color: 'var(--s-open)', points: true }] : [])];
-  patch($('#card-legend'), series.map(s2 => `<li><i style="--c:${s2.color}"></i>${s2.label}</li>`).join(''));
-  if (!rows.length) { patch(wrap, '<p class="muted chartempty">Ainda não há preço desta carta.</p>'); return; }
-  chartWidths.set(wrap, Math.round(wrap.getBoundingClientRect().width));
-  const rate = () => S.meta.rates[S.cur] ?? 1;
-  timeChart({ wrap, rows, series, display: v => v * rate(), fmt: v => money(v), axis: moneyAxis, what: 'Valor da carta' });
+function restoreOwnerCard() {
+  if (!foreignCard) return;
+  const f = foreignCard;
+  foreignCard = null;
+  Object.assign(S, { col: f.col, viewAs: f.viewAs, game: f.game, runsAll: f.runsAll, runs: f.runs, lists: f.lists });
+  entries = f.entries;
+  syncUrl();
+  refresh(true);  // o que mudou no detalhe (uma carta pedida, um exemplar seu editado) aparece no feed
 }
-document.addEventListener('click', async ev => {  // a bolinha (tocar abre os comentários) e a carta do carrossel (o detalhe)
+$('#dlg').addEventListener('close', restoreOwnerCard);
+// os links do detalhe que levam a uma pipeline: com a coleção de outra pessoa aberta no Início, vão para o endereço dela
+const ownerLink = hash => foreignCard?.other ? `/@${encodeURIComponent(S.viewAs.handle)}${hash}` : hash;
+document.addEventListener('click', ev => {  // a bolinha (tocar abre os comentários) e a carta do carrossel (o detalhe)
   // a bolinha inteira (a foto e a fala): com o ponteiro capturado no arraste, o clique chega na moldura, não no botão
-  const face = ev.target.closest('.chathead'), card = ev.target.closest('[data-feed-card]'), want = ev.target.closest('[data-in-dialog]');
-  const view = ev.target.closest('[data-feedcard-view]');
-  if (view && openFeedCard.last) { openFeedCard(...openFeedCard.last, view.dataset.feedcardView); return; }
-  if (want) {  // o "Tenho interesse" no detalhe: põe o exemplar na negociação e o detalhe mostra "Na negociação"
-    const [id, i] = want.dataset.feedInterest.split(':').map(Number), x = S.feed?.items.find(it => it.id === id), sl = x?.slides[i];
-    if (!sl) return;
-    want.disabled = true;
-    try {
-      if (await tradeAdd({ owner: x.user.id, card: sl.card, foil: sl.foil, lang: sl.lang, ...(sl.copy ? { copy_id: sl.copy } : {}) }, x.user.handle)) {
-        sl.state = 'trade';
-        S.trades = await api('/api/trades');
-      }
-    } catch (e) { want.disabled = false; notice(e.message); return; }
-    renderFeed();
-    openFeedCard(id, i);
-    return;
-  }
+  const face = ev.target.closest('.chathead'), card = ev.target.closest('[data-feed-card]');
+
   if (face) {
     if (face._dragged) return;
     openComments(+face.dataset.ev);
   }
-  if (card) { const [id, i] = card.dataset.feedCard.split(':').map(Number); openFeedCard(id, i); }
+  if (card) {
+    const [id, i] = card.dataset.feedCard.split(':').map(Number), x = S.feed?.items.find(it => it.id === id);
+    if (x?.slides?.[i]) openOwnerCard(x, x.slides[i]);
+  }
 });
 // os comentários de um card: a lista (quem escreveu, o dono do card e o administrador apagam) e o campo para escrever
 async function openComments(id) {
@@ -1197,7 +1147,7 @@ $('#view-resumo').addEventListener('click', async ev => {
     slides.scrollTo({ left: jump ? slides.scrollWidth : slides.scrollLeft + +nav.dataset.slnav * slides.clientWidth, behavior: 'smooth' });
     return;
   }
-  if (want && !want.dataset.inDialog) {  // "Tenho interesse" na carta do carrossel: entra na negociação com o dono (a página pede para compartilhar, se for o caso)
+  if (want) {  // "Tenho interesse" na carta do carrossel: entra na negociação com o dono (a página pede para compartilhar, se for o caso)
     const [id, i] = want.dataset.feedInterest.split(':').map(Number), x = S.feed?.items.find(it => it.id === id), sl = x?.slides[i];
     if (!sl) return;
     if (!S.me?.user) { store.set('return', `/@${PROFILE}${location.hash}`); location.href = '/'; return; }
@@ -1824,7 +1774,7 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
   const inVideo = x.t != null && !run?.photo;
   // na negociação, o exemplar da outra pessoa diz de onde veio, sem a pipeline dela (o link seria para uma das suas)
   // o vídeo abre parado na carta: no instante em que ela aparece inteira (pela carta do scan) ou, sem ela, no começo da carta
-  const toRun = label => `<a href="#/pipelines/${x.run}${inVideo ? `?t=${x.t}${x.uid ? `&carta=${encodeURIComponent(x.uid)}` : ''}` : ''}"
+  const toRun = label => `<a href="${ownerLink(`#/pipelines/${x.run}${inVideo ? `?t=${x.t}${x.uid ? `&carta=${encodeURIComponent(x.uid)}` : ''}` : ''}`)}"
     onclick="document.getElementById('dlg').close()" title="${inVideo ? 'Ver a carta no vídeo original' : 'Ver a pipeline'}">${label}</a>`;
   const where = x.run ? `${toRun(`${cadastro ? 'Cadastro' : 'Abertura'} #${x.run}`)} · ${dt(run?.recorded_at || run?.created_at)}`
     : run ? `${run.kind === 'cadastro' ? 'Cadastro' : run.kind === 'lacrados' ? 'Selados' : 'Abertura'} · ${dt(run.recorded_at)}`
@@ -7589,6 +7539,14 @@ function renderAll() {
 let timer = null, prevActive = new Set();
 async function refresh(collectionToo = false) {
   clearTimeout(timer);
+  if (foreignCard) {  // o detalhe aberto com a coleção de outra pessoa: só ela (o "Tenho interesse" muda o exemplar), sem redesenhar a página
+    try {
+      if (collectionToo) { S.col = await api('/api/collection'); buildEntries(); }
+      if (S.me?.user) S.trades = await api('/api/trades');
+    } catch (e) { console.warn(e); }
+    timer = setTimeout(refresh, 8000);
+    return;
+  }
   try {
     S.runsAll = await api('/api/runs');
     S.runs = S.runsAll.filter(ofGame);  // as pipelines do jogo escolhido

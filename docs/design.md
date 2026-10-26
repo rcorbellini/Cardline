@@ -517,13 +517,12 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
     por cima (o player tem os controles dele). Com mais de uma rede, botões `ghost small` ("▶ Instagram") em cima. Na
     pipeline, a linha "Onde assistir" com o seletor Aqui | YouTube | Instagram | TikTok, que desce para a linha de baixo
     quando não cabe (320 px); fora do story, o player fica na proporção da capa (em pé, até 360 px de largura).
-  - **A carta abre o detalhe ali mesmo, no Início** (`openFeedCard()`, pedido do dono, 26/10/2026: "não quer dizer abrir lá na
-    coleção"): o diálogo do detalhe, com a carta em 2,5D balançando sobre o fundo escuro do story no lugar da imagem, o
-    que é da carta (set, número, raridade), "Este exemplar" (de quem, acabamento, idioma, na abertura e hoje), o
-    "Tenho interesse" como a ação principal, o gráfico do preço com o ponto do dia da abertura e "Ver a pipeline" ·
-    "Ver na coleção de @fulano". Em cima, o seletor **Carta | Exemplar** (26/10/2026, o dono perguntou como ver o exemplar
-    da pessoa): Carta é a referência em 2,5D; Exemplar são o recorte do vídeo e as fotos e os clipes que o dono enviou,
-    lado a lado para deslizar, sobre o fundo escuro. Abre no Exemplar quando o dono enviou fotos dele.
+  - **A carta abre o detalhe da coleção ali mesmo, no Início** (`openOwnerCard()`, pedido do dono, 26/10/2026: "era pra ser
+    o mesmo existente na coleção"): o mesmo `openCard()`, com o leque dos exemplares da pessoa daquela carta e já no
+    exemplar daquela pipeline. Enquanto ele está aberto, a página olha a coleção de quem publicou, só para ver (como no
+    perfil dela), e o jogo da carta; o polling não redesenha a página, e fechar devolve tudo (`restoreOwnerCard()`). Os links
+    do detalhe para a pipeline vão para o endereço da pessoa (`ownerLink()`). Um detalhe próprio do feed, feito antes,
+    foi reprovado: o detalhe da carta é um só no app.
   - **Os comentários** (`talkBtn`, `bubbles`): o 💬 com a contagem fica na coluna, embaixo do 🔥, e abre o diálogo com a lista
     (a foto, o nome, "@endereço · há 2 min" e o texto; "Apagar" em vermelho para quem pode) e o campo com "Enviar" (a ação
     principal). Por cima do story fica **a bolinha dos comentários** (`chatHead()`, pedido do dono, 26/10/2026, no lugar

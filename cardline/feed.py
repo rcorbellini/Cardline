@@ -235,16 +235,6 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
                                                     key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))[:3]])
     owner = run["user_id"]
     copies = {r["scan_uid"]: r["id"] for r in con.execute("SELECT id, scan_uid FROM collection WHERE run_id = ?", (run["id"],))}
-    from . import media as media_mod  # o exemplar no detalhe: o estado e as fotos e os clipes que o dono enviou dele
-
-    ids = list(copies.values())
-    shots: dict[int, list] = {}
-    conds: dict[int, str] = {}
-    if ids:
-        marks = ",".join("?" * len(ids))
-        for r in con.execute(f"SELECT * FROM copy_media WHERE file != '' AND collection_id IN ({marks}) ORDER BY id", ids):
-            shots.setdefault(r["collection_id"], []).append(media_mod.as_json(r))
-        conds = {r["id"]: r["condition"] for r in con.execute(f"SELECT id, condition FROM collection WHERE id IN ({marks})", ids)}
     reserved, trading = _interest(con, owner, viewer, memo if memo is not None else {}) if viewer and viewer != owner else ({}, set())
 
     def state(copy: int | None) -> str:  # o "Tenho interesse": a sua, já saiu da coleção, reservada, na negociação ou livre
@@ -255,15 +245,10 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
     order = sorted(cards, key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))
     out["slides"] = [{"card": x["card_id"], "name": db.display_name(rows[x["card_id"]]) if x["card_id"] in rows else x["card_id"],
                       "foil": bool(x["foil"]), "lang": x.get("lang"), "price": (x.get("price_usd") if priced else now(x)),
-                      "now": now(x), "opened": x.get("price_usd"),  # o detalhe da carta no feed: hoje e na abertura
-                      **({"set": rows[x["card_id"]]["set_code"], "number": rows[x["card_id"]]["number"],
-                          "rarity": rows[x["card_id"]]["rarity"]} if x["card_id"] in rows else {}),
                       "img": _card_img(settings, rows[x["card_id"]]["set_code"], x["card_id"], rows[x["card_id"]]["image_normal"])
                       if x["card_id"] in rows else None,
                       "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
-                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x))),
-                      "condition": conds.get(copies.get(card_uid(x))), "media": shots.get(copies.get(card_uid(x)), [])}
-                     for x in order[:SLIDES]]
+                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x)))} for x in order[:SLIDES]]
     out["more"] = max(0, len(cards) - SLIDES)
     return out
 

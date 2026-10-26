@@ -1349,10 +1349,9 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **"Encontrar pessoas" lista quem acessou nos últimos 30 dias** (pedido do dono, 25/10/2026), do acesso mais recente,
   só entre os perfis que quem procura pode ver e sem mostrar a data nem a hora do acesso. É mais aberto que a busca pelo
   @ (que pede duas letras): o perfil público aparece sem ninguém digitar nada, e a política diz isso.
-- **A carta do carrossel abre o detalhe dela ali mesmo, no Início** (pedido do dono, 26/10/2026; na primeira versão ela
-  levava para a coleção do dono): a carta, o exemplar daquela pipeline, o preço na abertura e o de hoje, o gráfico e o
-  "Tenho interesse". "Carta | Exemplar" mostra a foto do exemplar no vídeo e as fotos e os clipes que o dono enviou, e
-  "Ver na coleção de @fulano" leva ao detalhe completo, na coleção dele.
+- **A carta do carrossel abre o detalhe da coleção ali mesmo, no Início** (pedido do dono, 26/10/2026): o mesmo detalhe da
+  coleção, com o leque dos exemplares da pessoa e já no exemplar daquela pipeline, sem sair do Início. Duas versões antes
+  foram reprovadas: levar para a coleção do dono e um detalhe próprio do feed ("era pra ser o mesmo existente na coleção").
 - **A lista que avançou também é um story**, no padrão do marco da coleção (pedido do dono, 26/10/2026).
 - **O marco da coleção é um story** (pedido do dono): o número, a linha do valor (ou das cartas) até o dia do marco, com a
   linha tracejada do número, sobre um monte das nove cartas que mais valem da pessoa naquele jogo, em 2,5D e paradas.
