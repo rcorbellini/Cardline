@@ -218,6 +218,15 @@ certas, nenhuma inventada, 59 impressões certas; os outros 9 casos da bancada i
 - **A sincronia rodada de um worktree grava no banco da produção os nomes novos:** a sincronia da produção com o código antigo
   desfaz (as 8 energias douradas voltam a "Basic X Energy") até publicar.
 
+## Os acabamentos pelo catálogo (26/10/2026)
+
+- **O dado já estava no banco, sem uso:** o `raw` do Scryfall tem os acabamentos de cada impressão, e o do TCGdex, as variantes.
+  Antes de pedir uma lista nova a alguém, olhar o que a fonte já trouxe.
+- **No Pokémon, holo não é foil:** no cardline o "foil" do Pokémon é o reverse holo, e a holo de nascença (o Blastoise ex) não
+  tem reverse. A detecção de foil via o brilho dela como foil; agora não sugere.
+- **A impressão só foil sem foil no rodapé denuncia a impressão errada:** nos cadastros do dono, 8 das 12 cartas de Magic em
+  impressões só foil não eram foil, todas promos escolhidas no lugar da comum.
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.

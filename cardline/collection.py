@@ -107,12 +107,23 @@ def copy_of(con: sqlite3.Connection, user_id: int, copy_id: int) -> sqlite3.Row:
     return row
 
 
-def _finish(card: sqlite3.Row, foil: bool, lang: str | None) -> tuple[bool, str | None]:
-    """O acabamento e o idioma que valem para a carta (a raridade que só sai foil fica foil)."""
+def check_finish(card, foil: bool) -> None:
+    """Recusa o acabamento que a impressão não tem no catálogo (`db.finish_of`): a que só sai foil não fica normal, e a que
+    nunca sai foil (no Pokémon, a que não tem reverse holo) não fica foil."""
     game = games.get(card["game"])
-    if card["rarity"] in game.foil_only:
-        if not foil:
+    if not foil and db.always_foil(card):
+        if card["rarity"] in game.foil_only:
             raise ValueError(f"{game.rarity_label(card['rarity'])} é sempre {game.foil_label.lower()}.")
+        raise ValueError(f"Esta impressão só existe em {game.foil_label.lower()}.")
+    if foil and db.never_foil(card):
+        raise ValueError(f"Esta impressão não existe em {game.foil_label.lower()}.")
+
+
+def _finish(card: sqlite3.Row, foil: bool, lang: str | None, check: bool = True) -> tuple[bool, str | None]:
+    """O acabamento e o idioma que valem para a carta (`check_finish`; sem `check`, o acabamento que a cópia já tinha fica)."""
+    game = games.get(card["game"])
+    if check:
+        check_finish(card, foil)
     lang = lang or None
     if lang not in (None, "pt") or (lang and lang not in game.langs):
         raise ValueError(f"{game.name} não tem cópia nesse idioma no cardline.")
@@ -127,7 +138,7 @@ def add_copies(con: sqlite3.Connection, user_id: int, card_id: str, foil: bool, 
         raise LookupError("Essa carta não está no catálogo.")
     if not 1 <= qty <= 99:
         raise ValueError("Adicione de 1 a 99 cópias por vez.")
-    foil, lang = _finish(card, foil or card["rarity"] in games.get(card["game"]).foil_only, lang)
+    foil, lang = _finish(card, foil or db.always_foil(card), lang)
     if condition and condition not in db.CONDITIONS:
         raise ValueError("Escolha o estado entre NM, LP, MP, HP e DMG.")
     with con:
@@ -166,7 +177,11 @@ def edit_copy(con: sqlite3.Connection, user_id: int, copy_id: int, card_id: str 
         raise LookupError("Essa carta não está no catálogo.")
     if card["game"] != db.card(con, row["card_id"])["game"]:
         raise ValueError("A carta nova tem de ser do mesmo jogo.")
-    foil, lang = _finish(card, bool(row["foil"]) if foil is None else foil, row["lang"] if lang is None else lang)
+    # a cópia de antes do catálogo dizer o acabamento (a holo do Pokémon marcada como reverse) continua editável no resto
+    same = foil is None and card["id"] == row["card_id"]
+    if foil is None:  # sem pedir outro acabamento, a cópia fica como estava (ou foil, se a carta nova só existe assim)
+        foil = bool(row["foil"]) or db.always_foil(card)
+    foil, lang = _finish(card, foil, row["lang"] if lang is None else lang, check=not same)
     if (card["id"], foil, lang) != (row["card_id"], bool(row["foil"]), row["lang"]):
         price = row["price_usd"]
         if (card["id"], foil) != (row["card_id"], bool(row["foil"])):
@@ -227,7 +242,7 @@ def _pack_size(settings: Settings, scan: dict) -> int:
 def _fill(c: dict, row) -> None:
     c.update(
         card_id=row["id"], set=row["set_code"], number=row["number"], name=row["name"], name_pt=row["name_pt"],
-        version=row["version"], rarity=row["rarity"], ink=row["ink"],
+        version=row["version"], rarity=row["rarity"], ink=row["ink"], finish=db.finish(row),
     )
 
 
@@ -261,11 +276,10 @@ def _forget_price(c: dict) -> None:
     c.pop("price_key", None)
 
 
-def _set_foil(scan: dict, c: dict, foil: bool) -> bool:
-    """Marca ou desmarca a carta como foil à mão; devolve se algum acabamento mudou."""
-    game = _game(scan)
-    if c["rarity"] in game.foil_only and not foil:
-        raise ValueError(f"{game.rarity_label(c['rarity'])} é sempre {game.foil_label.lower()}.")
+def _set_foil(scan: dict, c: dict, foil: bool, row) -> bool:
+    """Marca ou desmarca a carta como foil à mão (`row`: a impressão no catálogo; fora dele, o que o scan guardou); devolve se
+    algum acabamento mudou."""
+    check_finish(row or {"game": _game(scan).key, "rarity": c.get("rarity"), "finish": c.get("finish")}, foil)
     changed = c["foil"] != foil
     c["foil"], c["foil_reason"] = foil, "manual"
     if changed:
@@ -285,7 +299,7 @@ def set_card_foil(settings: Settings, run_dir: Path, uid: str, foil: bool) -> bo
     c = next((c for c in scan["cards"] if card_uid(c) == uid), None)
     if c is None:
         raise LookupError("Carta não encontrada nesta pipeline.")
-    changed = _set_foil(scan, c, foil)
+    changed = _set_foil(scan, c, foil, db.card(db.connect(settings.db_path), c["card_id"]))
     _renumber(scan, _pack_size(settings, scan))
     save_scan(run_dir, scan)
     return changed
@@ -347,7 +361,7 @@ def carry_edits(settings: Settings, run_dir: Path, old: dict) -> int:
             n += 1
         if o.get("foil_reason") == "manual":
             try:
-                _set_foil(new, c, o["foil"])
+                _set_foil(new, c, o["foil"], db.card(con, c["card_id"]))
                 n += 1
             except ValueError:
                 pass
@@ -380,9 +394,9 @@ def swap_card(settings: Settings, run_dir: Path, uid: str, card_id: str) -> bool
     c.pop("lists_edited", None)
     if c.get("lang") and not row["image_pt"]:
         c["lang"] = None
-    if row["rarity"] in game.foil_only:
-        c["foil"], c["foil_reason"] = True, "raridade"
-    elif c.get("foil_reason") == "raridade":  # era foil por ser daquela raridade; a nova não é
+    if db.always_foil(row):
+        c["foil"], c["foil_reason"] = True, db.foil_reason(row)
+    elif c.get("foil_reason") in ("raridade", "catálogo") or (c["foil"] and db.never_foil(row)):  # a nova impressão não tem aquele acabamento
         c["foil"], c["foil_reason"] = False, None
     _forget_price(c)
     _renumber(scan, _pack_size(settings, scan))
@@ -432,10 +446,10 @@ def resolve_unsure(settings: Settings, run_dir: Path, uid: str, card_id: str, fo
     _fill(c, row)
     scan["unsure"].remove(item)
     scan["cards"].append(c)
-    if row["rarity"] in game.foil_only:
-        c["foil"], c["foil_reason"] = True, "raridade"
+    if db.always_foil(row):
+        c["foil"], c["foil_reason"] = True, db.foil_reason(row)
     elif foil:
-        _set_foil(scan, c, True)
+        _set_foil(scan, c, True, row)
     _renumber(scan, _pack_size(settings, scan))
     save_scan(run_dir, scan)
     return c
@@ -564,11 +578,11 @@ def edit_scan(
                 _forget_price(c)
             if foil is not None:
                 try:
-                    _set_foil(scan, c, foil)
+                    _set_foil(scan, c, foil, db.card(con, c["card_id"]))
                 except ValueError as e:
                     raise SystemExit(str(e)) from e
             action = "Corrigida"
-    if c["rarity"] in _game(scan).foil_only:
+    if db.always_foil(db.card(con, c["card_id"])):
         c["foil"] = True
     _renumber(scan, _pack_size(settings, scan))
     save_scan(run_dir, scan)
@@ -580,7 +594,7 @@ def add(settings: Settings, card_ref: str, foil: bool, qty: int) -> None:
     """Carta obtida fora de vídeo (troca, compra avulsa...)."""
     con = db.connect(settings.db_path)
     row = db.resolve_card(con, card_ref)
-    foil = foil or row["rarity"] in games.get(row["game"]).foil_only
+    foil = foil or db.always_foil(row)
     price = db.price_usd(row, foil)
     from .auth import admin
 

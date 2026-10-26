@@ -1204,6 +1204,30 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   os nomes, e `_by_color` passou a refazer a separação depois dela (#125 60 de 61; o resto idêntico).
 - **O que sobra:** a segunda Iron Valiant (a de cima some sob a mão sem aparecer saindo).
 
+## Os acabamentos de cada impressão pelo catálogo (26/10/2026)
+
+- **O pedido do dono:** "uma relação de cartas que sempre são foil / holo ou que nunca podem ser", com o Blastoise ex (sempre
+  holo) de exemplo. Escolhida a opção **(a)** para o Pokémon: a holo de nascença tem selo próprio ("HOLO"), e o "Reverse holo"
+  (o foil do Pokémon no cardline) fica só para quem tem reverse.
+- **A fonte:** as que já vinham no `raw` do catálogo. Scryfall: `finishes` (nonfoil, foil, etched; o etched é foil). TCGdex:
+  `variants` (normal, holo, reverse). A Lorcast não informa: vale a raridade só foil (`Game.foil_only`), e o resto tem as
+  duas. A coluna `cards.finish` (`db.finish_of`): `both`, `foil` (só foil; no Pokémon, só reverse), `normal` (nunca foil) e
+  `holo` (Pokémon só holo, sem reverse); sem o dado, nula. Calculada no sync e, para o que já estava no banco, na migração 46
+  (3,6 s na cópia da produção). Uma atualização que não traz o `raw` não apaga a coluna.
+- **Na coleção e na edição da pipeline:** a impressão só foil entra foil, e a que não tem foil recusa a foil (`collection.check_finish`,
+  no lugar da regra só da raridade); a chave do formulário fica travada com a nota do porquê (`finishRule` na página). A cópia
+  guardada antes, com um acabamento que a impressão não tem, continua editável no resto (estado, idioma) sem ser corrigida
+  sozinha.
+- **Na pipeline (`_catalog_foils`, no lugar de `_rarity_foils`):** a impressão só foil entra foil, menos no Magic: lá o rodapé
+  diz a foil (a estrela), e a impressão só foil sem ela é quase sempre a impressão errada (a Chromatic Lantern plg25, a The One
+  Ring pltr), e marcar foil inflaria o preço do erro. A sugestão da detecção de foil não aparece na impressão sem foil (o brilho
+  da holo do Pokémon não é reverse).
+- **O que já estava guardado (26/10, na produção):** 8 cópias do dono marcadas como reverse em Pokémon que só saem holo (Blastoise
+  ex, Venusaur ex, Glaceon ex...), 8 do dono em impressões de Magic só foil marcadas normais (a impressão errada) e, de outra
+  conta, 9 Pokémon sem reverse marcados reverse e 10 Magic só foil (as 8ED com ★) marcados normais. Nada foi mudado sozinho.
+- **O que fica para depois (fase 2):** o rodapé e o desempate de impressão do Magic preferirem a impressão que existe no
+  acabamento visto (foil ou não).
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

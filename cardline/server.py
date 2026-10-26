@@ -889,7 +889,7 @@ def create_app(settings: Settings) -> FastAPI:
             "cost": r["cost"], "img": shown(r["image_normal"], local), "img_large": shown(r["image_large"], local),
             "img_pt": shown(r["image_pt"], local_pt),
             "local": img(local), "local_pt": img(local_pt),
-            "tcg": r["tcgplayer_url"], "usd": r["usd"], "usd_foil": r["usd_foil"],
+            "tcg": r["tcgplayer_url"], "usd": r["usd"], "usd_foil": r["usd_foil"], "finish": db.finish(r),
         }
 
     def game_json(g: games.Game, c=None) -> dict:

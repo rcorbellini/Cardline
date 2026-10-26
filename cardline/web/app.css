@@ -383,6 +383,7 @@ input, select {
 .foiltag, .foilpill { background: linear-gradient(90deg, #8ff0ff, #c6a8ff, #ffb3e6, #ffe08a); color: #221a33; font-weight: 800; letter-spacing: .04em; }
 .foiltag { left: 8px; }
 .foilpill { font-size: 11px; border-radius: 999px; padding: 1px 7px; }
+.foiltag.holo, .foilpill.holo { background: linear-gradient(90deg, #d9dde3, #f4f6f8, #c4cad3); }  /* a holo do Pokémon: o brilho da carta, não um acabamento à parte */
 .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .meta .name { font-weight: 650; line-height: 1.2; }
 .meta .ver { color: var(--muted); font-size: 13px; line-height: 1.2; }

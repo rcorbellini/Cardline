@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 45
+SCHEMA_VERSION = 46
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS cards (
     usd               REAL,
     usd_foil          REAL,
     prices_updated_at TEXT,
-    raw               TEXT
+    raw               TEXT,
+    finish            TEXT   -- os acabamentos que a impressão tem (`finish_of`): both, foil, normal ou holo
 );
 CREATE INDEX IF NOT EXISTS cards_set_number ON cards(set_code, number);
 
@@ -552,6 +553,7 @@ MIGRATIONS = {
     43: lambda con: _social(con),  # seguir, o feed e os rankings (as tabelas nascem pelo SCHEMA)
     44: lambda con: con.execute("UPDATE users SET ranked = 1"),  # aparecer nos rankings passa a vir ligado (pedido do dono)
     45: lambda con: None,  # os comentários do feed (comments) nascem pelo SCHEMA
+    46: lambda con: _card_finishes(con),
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
 
@@ -613,8 +615,8 @@ def upsert_set(con: sqlite3.Connection, s: dict) -> None:
 
 
 CARD_COLUMNS = ("id", "game", "set_code", "number", "sort_number", "name", "name_pt", "version", "rarity", "ink", "type",
-                "cost", "image_small", "image_normal", "image_large", "image_pt", "tcgplayer_url", "usd", "usd_foil", "raw")
-KEEP_IF_MISSING = ("name_pt", "image_pt")  # uma atualização só de preços não traz a impressão em português
+                "cost", "image_small", "image_normal", "image_large", "image_pt", "tcgplayer_url", "usd", "usd_foil", "raw", "finish")
+KEEP_IF_MISSING = ("name_pt", "image_pt", "finish")  # uma atualização só de preços não traz a impressão em português
 
 
 def upsert_card_rows(con: sqlite3.Connection, rows: list[dict], fetched_at: str) -> None:
@@ -626,6 +628,7 @@ def upsert_card_rows(con: sqlite3.Connection, rows: list[dict], fetched_at: str)
     sql = (f"INSERT INTO cards({names}, prices_updated_at) VALUES ({', '.join('?' * (len(CARD_COLUMNS) + 1))})"
            f" ON CONFLICT(id) DO UPDATE SET {updates}, prices_updated_at=excluded.prices_updated_at")
     for r in rows:
+        r = {**r, "finish": finish_of(r)}
         con.execute(sql, [r.get(c) for c in CARD_COLUMNS] + [fetched_at])
         con.execute("INSERT OR REPLACE INTO price_history(card_id, day, usd, usd_foil) VALUES (?, ?, ?, ?)",
                     (r["id"], day, r.get("usd"), r.get("usd_foil")))
@@ -651,6 +654,57 @@ def lorcast_row(c: dict) -> dict:
 def upsert_cards(con: sqlite3.Connection, cards: list[dict], fetched_at: str) -> None:
     """Cartas do Lorcast (Lorcana)."""
     upsert_card_rows(con, [lorcast_row(c) for c in cards], fetched_at)
+
+
+FINISHES = ("both", "foil", "normal", "holo")
+
+
+def finish_of(card) -> str | None:
+    """Os acabamentos que a impressão tem, pelo que a fonte do catálogo informa: "foil" (só sai foil; no Pokémon, só reverse
+    holo), "normal" (nunca sai foil), "holo" (Pokémon que só sai holo: o brilho é da carta, e ela não tem reverse) ou "both".
+    O Lorcana não informa: só a raridade que sai apenas foil (`Game.foil_only`); o resto tem as duas. Sem informação, None."""
+    from .games import get as game_of
+
+    keys = card.keys()
+    if "rarity" in keys and card["rarity"] in game_of(card["game"]).foil_only:
+        return "foil"
+    raw = json.loads(card["raw"]) if "raw" in keys and card["raw"] else {}
+    if card["game"] == "magic":  # o Scryfall: nonfoil, foil e etched (o etched é foil)
+        kinds = set(raw.get("finishes") or [])
+        if not kinds:
+            return None
+        return ("both" if len(kinds) > 1 else "normal") if "nonfoil" in kinds else "foil"
+    if card["game"] == "pokemon":  # o TCGdex: normal, holo e reverse (o "foil" do Pokémon é o reverse holo)
+        kinds = raw.get("variants")
+        if not kinds:
+            return None
+        if kinds.get("reverse"):
+            return "both" if kinds.get("normal") or kinds.get("holo") else "foil"
+        return "holo" if kinds.get("holo") and not kinds.get("normal") else "normal"
+    return "both"
+
+
+def finish(card) -> str | None:
+    """O acabamento da impressão (a coluna; a carta montada à mão, sem ela, pela mesma conta)."""
+    keys = card.keys()
+    if "finish" in keys and card["finish"] is not None:
+        return card["finish"]
+    return finish_of(card) if {"game", "rarity"} <= set(keys) else None
+
+
+def always_foil(card) -> bool:
+    return finish(card) == "foil"
+
+
+def never_foil(card) -> bool:
+    return finish(card) in ("normal", "holo")
+
+
+def foil_reason(card) -> str:
+    """Por que a carta que só sai foil entrou foil: a raridade (Lorcana) ou o catálogo (a impressão só existe assim)."""
+    from .games import get as game_of
+
+    return "raridade" if card["rarity"] in game_of(card["game"]).foil_only else "catálogo"
 
 
 def card(con: sqlite3.Connection, card_id: str) -> sqlite3.Row | None:
@@ -806,6 +860,13 @@ def collection_value(con: sqlite3.Connection, user_id: int, game: str = "lorcana
                          " WHERE x.usd IS NOT NULL AND x.qty > x.opened AND x.user_id = ? AND s.game = ?",
                          (user_id, game)).fetchone()[0]
     return sum((price_usd(r, bool(r["foil"])) or 0) * condition_factor(r["condition"]) for r in rows), sealed, len(rows)
+
+
+def _card_finishes(con: sqlite3.Connection) -> None:
+    """Os acabamentos de cada impressão, tirados do que a fonte já tinha trazido (`raw`)."""
+    _add_column(con, "cards", "finish", "TEXT")
+    rows = con.execute("SELECT id, game, rarity, raw FROM cards").fetchall()
+    con.executemany("UPDATE cards SET finish = ? WHERE id = ?", [(finish_of(r), r["id"]) for r in rows])
 
 
 def _games(con: sqlite3.Connection) -> None:

@@ -98,6 +98,19 @@ const ofGame = r => (r.game || 'lorcana') === S.game;
 const rar = (r, g = curGame()) => G(g).rar[r] || { label: r || '?', color: '#999', rank: -1 };
 const inkLabel = (ink, g = curGame()) => (ink || '—').split('/').map(i => G(g).ink[i]?.label || i).join(' / ');
 const foilTag = (g = curGame()) => G(g).foil_label === 'Foil' ? 'FOIL' : 'REVERSE';
+// o selo do acabamento: a foil (ou o reverse holo) da cópia, ou a holo que a carta do Pokémon tem de nascença
+const finishTag = (e, cls = 'foiltag') => e.foil ? `<span class="${cls}">${foilTag()}</span>` : e.c?.finish === 'holo' ? `<span class="${cls} holo">HOLO</span>` : '';
+// o acabamento que a impressão tem no catálogo (`db.finish_of`): a que só existe foil fica com a chave ligada, a que nunca é foil
+// (no Pokémon, a que não tem reverse holo) com a chave desligada, e a nota diz por quê
+function finishRule(c, game) {
+  const g = G(game), fl = g.foil_label.toLowerCase();
+  if (c.finish === 'foil' || g.foil_only.includes(c.rarity))
+    return { fixed: true, on: true, note: g.foil_only.includes(c.rarity) ? `${rar(c.rarity, game).label} é sempre ${fl}.` : `Esta impressão só existe em ${fl}.` };
+  if (c.finish === 'holo') return { fixed: true, on: false, note: `Esta carta só sai holo: o brilho é dela, e ela não existe em ${fl}.` };
+  if (c.finish === 'normal') return { fixed: true, on: false, note: `Esta impressão não existe em ${fl}.` };
+  return { fixed: false, on: false, note: '' };
+}
+const finishSwitch = (id, c, game, foil) => { const f = finishRule(c, game); return formSwitch(id, esc(G(game).foil_label), f.fixed ? f.on : foil, f.fixed); };
 const cardName = (c, lang) => lang === 'pt' && c.name_pt ? c.name_pt : c.name;  // a cópia em português, com o nome dela
 const langLabel = lang => lang === 'pt' ? 'Português' : 'Inglês';  // a cópia sem idioma é a inglesa
 const yearOf = code => (S.meta.sets.find(x => x.code === code)?.released_at || '').slice(0, 4);  // o ano em que o set saiu
@@ -1350,7 +1363,7 @@ function renderCollection() {
     patch(out, block('<div class="grid">' + list.map(e => `${RO() ? '<div class="tilecell">' : ''}
       <button class="tile${e.foil ? ' foil' : ''}" data-entry="${entries.indexOf(e)}">
         <div class="art">${img(e.c, false, e.lang)}</div>
-        ${tileBadge(e)}${e.foil ? `<span class="foiltag">${foilTag()}</span>` : ''}
+        ${tileBadge(e)}${finishTag(e)}
         <div class="meta">
           <div class="name">${esc(cardName(e.c, e.lang))}${e.lang === 'pt' ? ` ${LANG_PT}` : ''}</div>${e.c.version ? `<div class="ver">${esc(e.c.version)}</div>` : ''}
           <div class="row"><span class="rar" style="--c:${rar(e.c.rarity).color}"><i></i>${esc(rar(e.c.rarity).label)}</span>
@@ -1365,7 +1378,7 @@ function renderCollection() {
       const r = rar(e.c.rarity), code = `${esc(shortCode(e.c.set))}/${esc(e.c.number)}`;
       return `
       <tr data-entry="${entries.indexOf(e)}"><td class="cthumb">${img(e.c, false, e.lang)}</td>
-      <td class="cmain"><b>${esc(cardName(e.c, e.lang))}</b>${e.lang === 'pt' ? ` ${LANG_PT}` : ''}${e.foil ? ` <span class="foilpill">${foilTag()}</span>` : ''}
+      <td class="cmain"><b>${esc(cardName(e.c, e.lang))}</b>${e.lang === 'pt' ? ` ${LANG_PT}` : ''}${finishTag(e) ? ` ${finishTag(e, 'foilpill')}` : ''}
         ${e.c.version ? `<span class="cver">${esc(e.c.version)}</span>` : ''}
         <span class="csub"><span class="num">${code}</span> · <span class="rar" style="--c:${r.color}"><i></i>${esc(r.label)}</span>${e.c.ink ? ` · ${esc(inkLabel(e.c.ink))}` : ''}</span>
         ${RO() ? `<div class="rowint">${tileInterest(e, 'small')}</div>` : ''}</td>
@@ -1798,7 +1811,7 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
       <button class="linkbtn danger" data-copy-del="${x.id}">Remover</button></span>` : '')}
     <dl class="kv">
       ${G().langs.includes('pt') ? kv('Idioma', langLabel(o.lang)) : ''}
-      ${kv('Acabamento', o.foil ? `<span class="foilpill">${foilTag()}</span> ${esc(fl)}` : 'Normal')}
+      ${kv('Acabamento', o.foil ? `<span class="foilpill">${foilTag()}</span> ${esc(fl)}` : c.finish === 'holo' ? '<span class="foilpill holo">HOLO</span> Holo' : 'Normal')}
       ${kv('Estado', x.condition ? `${condPill(x.condition)} ${esc(condOf(x.condition)?.label || '')}${x.condition_by === 'ia' ? ' <span class="muted">· sugerido pela IA</span>' : ''}`
         : '<span class="muted">Não informado</span>')}
       ${kv('Origem', where)}
@@ -2020,14 +2033,14 @@ document.addEventListener('click', ev => {  // o − e o + da quantidade
 });
 // acabamento, idioma, estado de conservação (e a quantidade, ao adicionar) de um exemplar
 function finishFields(game, c, foil, lang, qty, cond = '') {
-  const g = G(game), fixed = g.foil_only.includes(c.rarity);
-  return `<div class="kv formrows">${formSwitch('copy-foil', esc(g.foil_label), foil || fixed, fixed)}
+  const g = G(game), rule = finishRule(c, game);
+  return `<div class="kv formrows">${finishSwitch('copy-foil', c, game, foil)}
     ${g.langs.includes('pt') ? setRow('<label for="copy-lang">Idioma</label>', `<select id="copy-lang"><option value="en">Inglês</option>
       <option value="pt" ${lang === 'pt' ? 'selected' : ''}>Português</option></select>`) : ''}
     ${setRow(`<label for="copy-cond">Estado</label>${infoBtn(condInfo())}`, `<select id="copy-cond"><option value="">Não informado</option>
       ${S.meta.conditions.map(k => `<option value="${k.code}" ${cond === k.code ? 'selected' : ''}>${k.code} · ${esc(k.label)}</option>`).join('')}</select>`)}
     ${qty ? setRow('<label for="add-qty">Quantidade</label>', qtyStepper('add-qty')) : ''}</div>
-    ${fixed ? `<p class="muted">${esc(rar(c.rarity, game).label)} é sempre ${esc(g.foil_label.toLowerCase())}.</p>` : ''}`;
+    ${rule.note ? `<p class="muted">${esc(rule.note)}</p>` : ''}`;
 }
 const condInfo = () => `O preço do TCGplayer é o de uma carta quase nova (NM). Nos outros estados, o valor estimado do exemplar é uma parte dele:
   ${S.meta.conditions.filter(k => k.factor < 1).map(k => `${k.code} ${Math.round(k.factor * 100)}%`).join(', ')}. Sem estado, o exemplar vale como NM.
@@ -3007,7 +3020,6 @@ function pickUnsure(uid) {
   let card = (u.reason === 'weak' || u.reason === 'unknown') && options.length === 1 ? options[0] : null, foil = false;  // a única sugestão já vem escolhida
   let fanAt = card ? 0 : 1;  // qual fica na frente do leque; sem carta escolhida, o exemplar
   const render = () => {
-    const fixed = card && g.foil_only.includes(card.rarity);
     $('#dlgbody').innerHTML = `
       <form class="editcard" id="unsure-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
@@ -3022,7 +3034,7 @@ function pickUnsure(uid) {
             <span class="muted small">${esc(shortCode(c.set))}/${esc(c.number)} · ${esc(rar(c.rarity, r.game).label)} · ${money(c.usd)}</span>
             <span class="muted small">${esc(c.why)}</span></span></button></li>`).join('')}` : ''}</ul>
         <div id="unsure-search"></div>
-        ${card ? `<div class="kv formrows">${formSwitch('unsure-foil', esc(g.foil_label), foil || fixed, fixed)}</div>` : ''}
+        ${card ? `<div class="kv formrows">${finishSwitch('unsure-foil', card, r.game, foil)}</div>${finishRule(card, r.game).note ? `<p class="muted">${esc(finishRule(card, r.game).note)}</p>` : ''}` : ''}
         <p class="muted">A carta entra na pipeline ${u.reason === 'missing' ? 'no maior intervalo do vídeo sem carta' : 'no lugar em que apareceu'};
           o preço e ${r.kind === 'cadastro' ? 'a coleção' : 'a coleção e o vídeo'} mudam quando você reprocessar.</p>
         <div class="actions"><button class="btn" id="unsure-save" ${card ? '' : 'disabled'}>Incluir na pipeline</button></div>
@@ -3651,7 +3663,7 @@ function editCard(uid) {
   const optionsHtml = () => options === null ? '<li class="muted">Buscando sugestões…</li>'
     : options.length ? `<li class="pickhead">Sugestões</li>${options.map(optionItem).join('')}` : '';
   const render = () => {
-    const fixed = g.foil_only.includes(card.rarity), swapped = card.id !== x.card;
+    const rule = finishRule(card, r.game), fixed = rule.fixed, swapped = card.id !== x.card;
     $('#dlgbody').innerHTML = `
       <form class="editcard" id="edit-form">
         <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
@@ -3665,10 +3677,10 @@ function editCard(uid) {
         <details class="swapcard"${!swapped && x.check?.status === 'divergente' ? ' open' : ''}><summary>${swapped ? 'Carta trocada' : 'É outra carta? Trocar'}</summary>
           <ul class="pickcards" id="edit-options">${optionsHtml()}</ul>
           <div id="edit-search"></div></details>
-        <div class="kv formrows">${formSwitch('edit-foil', esc(fl), foil || fixed, fixed)}</div>
+        <div class="kv formrows">${finishSwitch('edit-foil', card, r.game, foil)}</div>
         ${editRows.length && !swapped ? `<section><div class="kvhead"><b>Listas${infoBtn('As listas em que esta carta é nova para você. No vídeo, com a opção das listas ligada, a carta aparece com a evolução de cada lista marcada. Desligue para tirar a marca.')}</b>${x.lists_edited ? '<button type="button" class="linkbtn" id="edit-lists-auto">Voltar às automáticas</button>' : ''}</div>
           ${cardListsDl(editRows.map(l => cardListRow(l, listMember(l, x.card, r.card_info[x.card]), false, { link: false, switchAttrs: `id="edit-list-${l.id}"`, checked: lists.includes(l.id), switchLabel: `Marcar como nova em ${l.name}` })))}</section>` : ''}
-        <p class="muted">${fixed ? `${esc(rar(card.rarity, r.game).label)} é sempre ${esc(fl.toLowerCase())}.`
+        <p class="muted">${fixed ? esc(rule.note)
           : r.kind === 'cadastro' || r.game !== 'lorcana' ? `Marque se esta cópia é ${esc(fl.toLowerCase())}.`
           : `Um booster tem uma ${esc(fl.toLowerCase())}: marcar esta carta tira a marcação automática de outra do mesmo booster.`}
           O preço ${r.kind === 'cadastro' ? 'do cadastro' : 'da abertura'} é recalculado para a carta e o acabamento escolhidos quando ${RO() ? 'a pipeline for reprocessada' : 'você reprocessar'}.</p>

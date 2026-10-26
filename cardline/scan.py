@@ -1669,12 +1669,17 @@ def _booster_foils(s: Scan) -> None:
     assign_foils(s.cards, s.pack_size, s.game)
 
 
-def _rarity_foils(s: Scan) -> None:
-    """Fora do booster: só as raridades que existem apenas em foil já entram como foil."""
-    foil_only = games.get(s.game).foil_only
+def _catalog_foils(s: Scan) -> None:
+    """Fora do booster: o acabamento que o catálogo diz que a impressão tem (`db.finish_of`). A que só existe foil entra foil;
+    a que nunca é foil fica com isso anotado (`finish`), e a detecção de foil não a sugere (o brilho da holo do Pokémon não é
+    reverse). A foil que o rodapé leu numa impressão que não tem foil fica: o erro ali é a impressão, não a foil. No Magic, o
+    rodapé diz a foil (a estrela): a impressão só foil sem ela é quase sempre a impressão errada (a promo escolhida no lugar da
+    comum), e marcar foil inflaria o preço do erro; ela fica como o rodapé leu."""
     for c in s.cards:
-        if c["rarity"] in foil_only:
-            c["foil"], c["foil_reason"] = True, "raridade"
+        row = db.card(s.con, c["card_id"])
+        c["finish"] = db.finish(row)
+        if db.always_foil(row) and (s.game != "magic" or c["rarity"] in games.get(s.game).foil_only):
+            c["foil"], c["foil_reason"] = True, db.foil_reason(row)
 
 
 def _ends(s: Scan) -> None:
@@ -1786,7 +1791,7 @@ RECIPE: tuple[Step, ...] = (
     Step("o idioma pelas palavras fixas", _pokemon_lang, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("o rodapé (impressão e idioma)", _pokemon_footer, when=lambda s: s.settings.footer_ocr, games=frozenset({"pokemon"})),
     Step("a foil pela estrutura do booster", _booster_foils, when=lambda s: s.kind == "abertura", games=frozenset({"lorcana"})),
-    Step("a foil pela raridade", _rarity_foils, when=lambda s: s.kind != "abertura"),
+    Step("a foil pelo catálogo", _catalog_foils, when=lambda s: s.kind != "abertura"),
     Step("o fim de cada carta", _ends),
     Step("o que conferir", _unsure_stage),
     Step("a foto do exemplar", _view_stage, when=lambda s: s.still is None and s.settings.hd_crops),

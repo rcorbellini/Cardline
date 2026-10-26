@@ -10,11 +10,11 @@ def test_each_game_and_recording_mode_runs_its_own_steps_on_top_of_the_common_on
               "a reconferência das fracas", "o fim de cada carta", "o que conferir", "o resultado"}
     pile = set(steps_for(settings, "magic", "cadastro", "pilha"))
     assert common <= pile and {"o lugar da pilha", "uma cópia por troca de carta", "os buracos da pilha", "as cartas dos buracos",
-                               "o título ao longo da carta", "o rodapé (impressão, foil e idioma)", "a foil pela raridade"} <= pile
+                               "o título ao longo da carta", "o rodapé (impressão, foil e idioma)", "a foil pelo catálogo"} <= pile
     assert not {"a foil pela estrutura do booster", "a ficha do booster fora"} & pile
     booster = set(steps_for(settings, "lorcana", "abertura"))
     assert common <= booster and {"a ficha do booster fora", "a foil pela estrutura do booster"} <= booster
-    assert not {"o lugar da pilha", "o rodapé (impressão, foil e idioma)", "a foil pela raridade"} & booster
+    assert not {"o lugar da pilha", "o rodapé (impressão, foil e idioma)", "a foil pelo catálogo"} & booster
     album = set(steps_for(settings, "pokemon", "cadastro", "fichario"))
     assert "o lugar da pilha" not in album and "o rodapé (impressão, foil e idioma)" not in album  # o rodapé é de Magic
     assert "o título ao longo da carta" not in steps_for(settings, "magic", "cadastro", "mesa")  # o título ao longo é da pilha

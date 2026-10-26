@@ -161,4 +161,5 @@ def score_cards(video: Path, scan: dict, progress: Callable[[float | None, str],
 def hint(scan: dict, card: dict) -> bool:
     """A carta é uma sugestão de foil: tem nota alta e ninguém (nem o booster, nem a pessoa) disse o acabamento."""
     limit = (scan.get("foil_scan") or {}).get("threshold", THRESHOLD)
-    return card.get("foil_score") is not None and card["foil_score"] >= limit and not card["foil"] and not card.get("foil_reason")
+    return (card.get("foil_score") is not None and card["foil_score"] >= limit and not card["foil"] and not card.get("foil_reason")
+            and card.get("finish") not in ("normal", "holo"))  # a impressão que não tem foil (a holo do Pokémon brilha sem ser reverse)
