@@ -517,12 +517,19 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
     por cima (o player tem os controles dele). Com mais de uma rede, botões `ghost small` ("▶ Instagram") em cima. Na
     pipeline, a linha "Onde assistir" com o seletor Aqui | YouTube | Instagram | TikTok, que desce para a linha de baixo
     quando não cabe (320 px); fora do story, o player fica na proporção da capa (em pé, até 360 px de largura).
-  - **A carta abre o detalhe** (`a.c3d`): na coleção do dono, no exemplar; a que saiu da coleção abre a pipeline.
+  - **A carta abre o detalhe ali mesmo, no Início** (`openFeedCard()`, pedido do dono, 26/10/2026: "não quer dizer abrir lá na
+    coleção"): o diálogo do detalhe, com a carta em 2,5D balançando sobre o fundo escuro do story no lugar da imagem, o
+    que é da carta (set, número, raridade), "Este exemplar" (de quem, acabamento, idioma, na abertura e hoje), o
+    "Tenho interesse" como a ação principal, o gráfico do preço com o ponto do dia da abertura e "Ver a pipeline".
   - **Os comentários** (`talkBtn`, `bubbles`): o 💬 com a contagem fica na coluna, embaixo do 🔥, e abre o diálogo com a lista
     (a foto, o nome, "@endereço · há 2 min" e o texto; "Apagar" em vermelho para quem pode) e o campo com "Enviar" (a ação
-    principal). Os três últimos comentários sobem por cima do story, à esquerda, sobre a arte da carta (não sobre o nome
-    e o preço dela), um de cada vez, num balão escuro com a foto e o @, e somem no alto, como os comentários de uma live.
-    Com o "reduzir movimento", os dois últimos ficam parados.
+    principal). Por cima do story fica **a bolinha dos comentários** (`chatHead()`, pedido do dono, 26/10/2026, no lugar
+    dos balões que subiam e ficaram ruins): a foto de quem comentou num círculo com a borda clara, e a fala ao lado num
+    balão escuro de até duas linhas, trocando para o próximo comentário a cada 6 s (com um esmaecer), para dar tempo de
+    ler. A pessoa arrasta a bolinha (o dedo ou o mouse) e, ao soltar, ela gruda na borda esquerda ou direita (do lado
+    direito, a fala fica à esquerda dela), na altura em que foi solta, fora do topo e do rodapé; o lugar vale para todos os
+    cards e fica guardado neste aparelho (é conveniência de quem olha). Tocar abre os comentários. É a cabeça de conversa
+    do Messenger e as fotos de quem reagiu que passam nos Reels do Instagram (janeiro de 2025).
   - **O 🔥 acende** no toque (`.ignite`): cresce, brilha em laranja, balança e assenta, com um anel de calor que se abre
     atrás. Toca uma vez, só ao ligar.
   - **O marco da coleção** (`milestoneStory()`): o mesmo story, com um slide só: ao fundo, as nove cartas que mais valem da

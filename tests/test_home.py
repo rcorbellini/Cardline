@@ -135,6 +135,8 @@ def test_the_feed_shows_finished_pipelines_of_people_you_follow_and_hides_what_y
         assert list(card["posts"]) == ["youtube"] and card["posts"]["youtube"]["post_id"] == "abcdefghijk"
         # o carrossel começa pela carta que mais valia na abertura, e cada uma diz se dá para pedir numa negociação
         assert [(x["name"], x["price"], x["state"]) for x in card["slides"]] == [("Elsa", 8.0, "free"), ("Stitch", 3.0, "free")]
+        assert {k: card["slides"][0][k] for k in ("now", "opened", "set", "number", "rarity")} == {
+            "now": 10.0, "opened": 8.0, "set": "1", "number": "1", "rarity": "Rare"}
         assert card["lists"] == [] and card["more"] == 0
         elsa = card["slides"][0]
         assert client.post("/api/trades/items", json={"owner": boss.id, "card": "crd_1", "copy_id": elsa["copy"]}).status_code == 201

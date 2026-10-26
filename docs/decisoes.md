@@ -1343,13 +1343,15 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **Comentários, com os balões por cima do story** (pedido do dono, 25/10/2026, como os da live do Instagram; na proposta
   de 24/10 eles ficaram para depois por causa da moderação). Até 280 caracteres, dez por minuto por pessoa; avisam o dono
   do card (na troca, as duas pessoas). A moderação é de quem escreveu, do dono do card e do administrador, que apagam; não
-  há denúncia nem filtro de palavras. Os três últimos sobem por cima do story, um de cada vez, e o 💬 da coluna abre a
-  lista com o campo.
+  há denúncia nem filtro de palavras. Por cima do story, uma bolinha arrastável com a foto de quem comentou e a fala ao
+  lado, trocando de comentário a cada 6 s (26/10/2026: a primeira versão, com balões subindo como numa live, ficou ruim
+  para o dono); o 💬 da coluna e o toque na bolinha abrem a lista com o campo.
 - **"Encontrar pessoas" lista quem acessou nos últimos 30 dias** (pedido do dono, 25/10/2026), do acesso mais recente,
   só entre os perfis que quem procura pode ver e sem mostrar a data nem a hora do acesso. É mais aberto que a busca pelo
   @ (que pede duas letras): o perfil público aparece sem ninguém digitar nada, e a política diz isso.
-- **A carta do carrossel abre o detalhe dela** (pedido do dono): na coleção do dono, no exemplar daquela pipeline; a que já
-  saiu da coleção abre a pipeline.
+- **A carta do carrossel abre o detalhe dela ali mesmo, no Início** (pedido do dono, 26/10/2026; na primeira versão ela
+  levava para a coleção do dono): a carta, o exemplar daquela pipeline, o preço na abertura e o de hoje, o gráfico e o
+  "Tenho interesse".
 - **O marco da coleção é um story** (pedido do dono): o número, a linha do valor (ou das cartas) até o dia do marco, com a
   linha tracejada do número, sobre um monte das nove cartas que mais valem da pessoa naquele jogo, em 2,5D e paradas.
 - **A troca concluída entra no feed, com as cartas** (pedido do dono, 25/10/2026, entre "só a concluída", "concluída, com

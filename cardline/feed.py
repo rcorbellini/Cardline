@@ -245,6 +245,9 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
     order = sorted(cards, key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))
     out["slides"] = [{"card": x["card_id"], "name": db.display_name(rows[x["card_id"]]) if x["card_id"] in rows else x["card_id"],
                       "foil": bool(x["foil"]), "lang": x.get("lang"), "price": (x.get("price_usd") if priced else now(x)),
+                      "now": now(x), "opened": x.get("price_usd"),  # o detalhe da carta no feed: hoje e na abertura
+                      **({"set": rows[x["card_id"]]["set_code"], "number": rows[x["card_id"]]["number"],
+                          "rarity": rows[x["card_id"]]["rarity"]} if x["card_id"] in rows else {}),
                       "img": _card_img(settings, rows[x["card_id"]]["set_code"], x["card_id"], rows[x["card_id"]]["image_normal"])
                       if x["card_id"] in rows else None,
                       "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
