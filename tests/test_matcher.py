@@ -78,3 +78,24 @@ def test_the_saved_trees_find_what_the_trees_built_from_the_same_seed_find(tmp_p
     assert seen(set_matcher(settings, "mtg-aaa")) == expected
     saved[0].write_bytes(b"lixo")  # um arquivo estragado é montado de novo
     assert seen(set_matcher(settings, "mtg-aaa")) == expected
+
+
+def test_two_copies_of_a_card_side_by_side_are_two_matches_when_the_frame_can_have_repeats(tmp_path):
+    """O fichário com duas iguais lado a lado (a Pepa Madrigal da #126): a homografia acha uma; a outra sai dos votos que
+    ela não explicou."""
+    settings = Settings(root=tmp_path)
+    card = art(1)
+    for cid, img in (("aaa-1", card), ("aaa-2", art(9))):
+        path = image_path(settings, "mtg-aaa", cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(img).save(path, "PNG")
+    build_set_index(settings, "mtg-aaa", ["aaa-1", "aaa-2"])
+    ref = load_index(settings, ["mtg-aaa"])
+    frame = np.full((900, 1200), 60, np.uint8)
+    gray = cv2.cvtColor(card, cv2.COLOR_RGB2GRAY)
+    frame[100:780, 60:548] = gray
+    frame[100:780, 650:1138] = gray
+    lefts = lambda found: sorted(round(float(m.quad[:, 0].min())) for m in found if ref.card_ids[m.card] == "aaa-1")  # noqa: E731
+    assert len(lefts(Matcher(ref).match(frame, candidates=4))) == 1
+    both = lefts(Matcher(ref).match(frame, candidates=4, repeats=9))
+    assert len(both) == 2 and abs(both[0] - 60) <= 6 and abs(both[1] - 650) <= 6

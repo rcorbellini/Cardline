@@ -227,6 +227,50 @@ certas, nenhuma inventada, 59 impressões certas; os outros 9 casos da bancada i
 - **A impressão só foil sem foil no rodapé denuncia a impressão errada:** nos cadastros do dono, 8 das 12 cartas de Magic em
   impressões só foil não eram foil, todas promos escolhidas no lugar da comum.
 
+## O fichário: as cópias por bolso (#126, 26/10/2026)
+
+O fichário de Lorcana da #126 (27 páginas 3×3, 213 cartas, gabarito por bolso montado dos quadros, `bench/gabaritos/126.json`)
+saía com 164 certas, 8 a mais e 10 para conferir. Depois: 175 certas, nenhuma a mais, 4 para conferir (as 2 com a sugestão
+certa ficaram).
+
+### O que deu certo
+
+- **Várias cópias da mesma carta no quadro (`Matcher.match(repeats=...)`, só no fichário):** a homografia acha uma cópia por
+  carta; a seguinte sai dos votos que a anterior não explicou, num lugar que não cobre o dela. A Pepa Madrigal da esquerda (20
+  pontos), as duas Anna, as duas Mama Odie, os dois Gantu, as duas Vanellope, três das cinco Moana Self-Taught Sailor. Custo:
+  milissegundos por carta (o RANSAC de novo sobre o resto dos votos).
+- **A cópia é o bolso da página, não a carta (`scan._by_pocket`):** as aparições se ligam pelo lugar (a menos de meia carta do
+  quadro anterior), pela página (`album.page_views`) e pelo nome. A reimpressão do set 9 e a versão encantada caem no mesmo
+  bolso e são a mesma cópia (a Rafiki, a Jafar, a One Last Hope 3×, o I Find 'Em, a Tuk Tuk, a Look at This Family, a The
+  Wall saíam dobradas); a impressão da cópia é a que somou mais pontos nela.
+- **A mesma carta noutro bolso logo depois é outra cópia:** a Elsa Storm Chaser da página 5 e a da página 7 (2 s depois, a
+  página 6 quase vazia no meio) eram uma só.
+- **A página que mostra uma carta só não vira trecho de página:** a carta firme de outro nome no bolso diz que a página virou (a
+  Moana Born Leader engolia a Moana Self-Taught Sailor do mesmo lugar da página seguinte). O casamento fraco de outra carta é
+  ruído do bolso só enquanto a carta dele firmou há até meio segundo; depois, é a carta nova que não firma, e vai para
+  conferir (a The Islands I Pulled from the Sea).
+- **A cópia curta ao lado de outra da mesma arte é cópia:** firme em 3 quadros, no mesmo quadro que as outras duas Moana; o
+  relance da virada continua sem virar segunda cópia.
+
+### Erros de método (para não repetir)
+
+- **Juntar qualquer carta no bolso é largo demais:** a primeira versão (só o lugar e a página) deu 171 e perdeu as Moana; o
+  grupo de arte é estreito demais (as impressões da One Last Hope caem em grupos diferentes). O nome é a fronteira certa.
+- **Rodar de `--de events` sobre a etapa guardada mede a segmentação em 3,6 min** em vez dos 10 da #126 inteira; cada ajuste do
+  `_by_pocket` foi medido assim, e só a versão final foi para a bancada inteira.
+- **O áudio não ajuda a achar a troca de carta (#125):** custa 0,06 s, mas há ~3,5 picos por troca e 60 a 90 com a carta
+  parada; nenhuma medida do som (AUC 0,35 a 0,63) separa o da troca.
+
+### O que sobra no fichário
+
+- O reflexo do plástico apaga a carta (a segunda Ariel, o Magic Broom, a Pooh Pirate Ship, o Wreck-It Ralph Admiral
+  Underpants, a segunda Sisu): a carta não casa em quadro nenhum.
+- Os locais guardados deitados (Ursula's Lair, Seven Dwarfs' Mine, Sugar Rush Speedway Starting Line, RLS Legacy, Pride Lands
+  Jungle Oasis).
+- A página com uma carta só (Let the Storm Rage On) e as cartas que não casam (Elsa The Fifth Spirit, Mad Hatter, Mystical Rose,
+  The Lamp, as ações vermelhas).
+- As duas Moana da coluna da esquerda da página 23 (cortadas pela câmera).
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.

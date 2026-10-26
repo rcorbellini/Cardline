@@ -78,8 +78,10 @@ class Matcher:
         ids = {cid: n for n, cid in enumerate(dict.fromkeys(ref.card_ids))}
         self.same_card = np.array([ids[cid] for cid in ref.card_ids], np.int64) if pool else None
 
-    def match(self, gray: np.ndarray | Features | None, candidates: int = 4) -> list[Match]:
-        """Cartas verificadas no frame (a imagem ou os pontos dela), da mais visível (mais inliers) para a menos."""
+    def match(self, gray: np.ndarray | Features | None, candidates: int = 4, repeats: int = 1) -> list[Match]:
+        """Cartas verificadas no frame (a imagem ou os pontos dela), da mais visível (mais inliers) para a menos. `repeats`: até
+        quantas cópias da mesma carta o frame pode ter (o fichário com duas iguais lado a lado): a cópia seguinte sai dos votos
+        da carta que a homografia da anterior não explicou, num lugar que não cobre o dela."""
         feats = detect(self.sift, gray) if isinstance(gray, np.ndarray) else gray
         if feats is None:
             return []
@@ -98,29 +100,42 @@ class Matcher:
         for card in np.argsort(-votes)[:candidates]:
             if votes[card] < MIN_VOTES:
                 break
-            sel = cards == card
-            entries = owners[sel]
-            # os pontos de cada imagem em frações dela: as duas imagens da carta têm a arte no mesmo lugar, mas podem ter
-            # tamanhos diferentes
-            src, dst = ref.kp[good_t[sel]] / sizes[entries], frame_pts[good_q[sel]]
-            H, mask = cv2.findHomography(src, dst, cv2.RANSAC, RANSAC_PX, maxIters=2000, confidence=0.995)
-            if H is None:
-                continue
-            inlier = mask.ravel() == 1
-            per_entry = np.bincount(entries[inlier], minlength=len(ref.card_ids))
-            entry = int(np.argmax(per_entry)) if inlier.any() else int(entries[0])  # a imagem que mais casou
-            cw, ch = ref.sizes[entry]
-            H = H @ np.diag([1.0 / cw, 1.0 / ch, 1.0])  # da imagem dessa entrada (em pixels) para o quadro
-            corners = np.float32([[0, 0], [cw, 0], [cw, ch], [0, ch]]).reshape(-1, 1, 2)
-            quad = cv2.perspectiveTransform(corners, H).reshape(4, 2)
-            if not _plausible(quad, w * h, cw / ch if self.relative_aspect else None):
-                continue
-            langs: dict[str, int] = {}
-            for e in np.nonzero(per_entry)[0]:
-                langs[ref.lang(int(e))] = langs.get(ref.lang(int(e)), 0) + int(per_entry[e])
-            out.append(Match(entry, int(mask.sum()), int(votes[card]), H, quad, dst[inlier], langs or None))
+            left = np.nonzero(cards == card)[0]  # os votos da carta que nenhuma cópia achada explica
+            copies: list[np.ndarray] = []
+            while len(left) >= MIN_VOTES and len(copies) < repeats:
+                entries = owners[left]
+                # os pontos de cada imagem em frações dela: as duas imagens da carta têm a arte no mesmo lugar, mas podem ter
+                # tamanhos diferentes
+                src, dst = ref.kp[good_t[left]] / sizes[entries], frame_pts[good_q[left]]
+                H, mask = cv2.findHomography(src, dst, cv2.RANSAC, RANSAC_PX, maxIters=2000, confidence=0.995)
+                if H is None:
+                    break
+                inlier = mask.ravel() == 1
+                n_votes, left = len(left), left[~inlier]
+                if copies and inlier.sum() < MIN_VOTES:
+                    break
+                per_entry = np.bincount(entries[inlier], minlength=len(ref.card_ids))
+                entry = int(np.argmax(per_entry)) if inlier.any() else int(entries[0])  # a imagem que mais casou
+                cw, ch = ref.sizes[entry]
+                H = H @ np.diag([1.0 / cw, 1.0 / ch, 1.0])  # da imagem dessa entrada (em pixels) para o quadro
+                corners = np.float32([[0, 0], [cw, 0], [cw, ch], [0, ch]]).reshape(-1, 1, 2)
+                quad = cv2.perspectiveTransform(corners, H).reshape(4, 2)
+                if not _plausible(quad, w * h, cw / ch if self.relative_aspect else None) or any(_covers(quad, q) for q in copies):
+                    break
+                copies.append(quad)
+                langs: dict[str, int] = {}
+                for e in np.nonzero(per_entry)[0]:
+                    langs[ref.lang(int(e))] = langs.get(ref.lang(int(e)), 0) + int(per_entry[e])
+                out.append(Match(entry, int(mask.sum()), int(votes[card]) if len(copies) == 1 else n_votes, H, quad, dst[inlier],
+                                 langs or None))
         out.sort(key=lambda m: -m.inliers)
         return out
+
+
+def _covers(a: np.ndarray, b: np.ndarray, most: float = 0.3) -> bool:
+    """Dois quadriláteros que se cobrem em mais que `most` da área do menor: o mesmo lugar do quadro."""
+    inter, _ = cv2.intersectConvexConvex(np.float32(a), np.float32(b))
+    return inter > most * min(cv2.contourArea(np.float32(a)), cv2.contourArea(np.float32(b)))
 
 
 def _plausible(quad: np.ndarray, frame_area: float, aspect: float | None = None) -> bool:

@@ -1,0 +1,2531 @@
+{
+ "run": 126,
+ "game": "lorcana",
+ "kind": "cadastro",
+ "mode": "fichario",
+ "total": 213,
+ "note": "Fichário de Lorcana, 3×3, 27 páginas com carta (uma toda vazia aos 14 s não conta). Gabarito por bolso, montado dos quadros de cada página (26/10/2026) e conferido pelo dono. Os nomes com 'provável' na nota foram identificados pelo custo, tipo e rodapé numa carta apagada pelo reflexo.",
+ "origin": "quadros do vídeo, página por página; o bolso é linha-coluna",
+ "cards": [
+  {
+   "name": "A Pirate's Life",
+   "count": 1
+  },
+  {
+   "name": "Alma Madrigal - Family Matriarch",
+   "count": 1
+  },
+  {
+   "name": "Ambush!",
+   "count": 1
+  },
+  {
+   "name": "Anna - Mystical Majesty",
+   "count": 2
+  },
+  {
+   "name": "Ariel - Singing Mermaid",
+   "count": 1
+  },
+  {
+   "name": "Ariel - Sonic Warrior",
+   "count": 2
+  },
+  {
+   "name": "Arthur - King Victorious",
+   "count": 1
+  },
+  {
+   "name": "Bad-Anon - Villain Support Center",
+   "count": 1
+  },
+  {
+   "name": "Be King Undisputed",
+   "count": 1
+  },
+  {
+   "name": "Beast - Hardheaded",
+   "count": 1
+  },
+  {
+   "name": "Belle - Accomplished Mystic",
+   "count": 1
+  },
+  {
+   "name": "Benja - Guardian of the Dragon Gem",
+   "count": 2
+  },
+  {
+   "name": "Blast from Your Past",
+   "count": 1
+  },
+  {
+   "name": "Brawl",
+   "count": 1
+  },
+  {
+   "name": "Bruno Madrigal - Out of the Shadows",
+   "count": 1
+  },
+  {
+   "name": "Bruno Madrigal - Undetected Uncle",
+   "count": 1
+  },
+  {
+   "name": "Calhoun - Marine Sergeant",
+   "count": 1
+  },
+  {
+   "name": "Camilo Madrigal - Family Copycat",
+   "count": 1
+  },
+  {
+   "name": "Captain Amelia - Commander of the Legacy",
+   "count": 1
+  },
+  {
+   "name": "Chernabog - Evildoer",
+   "count": 1
+  },
+  {
+   "name": "Chip 'n' Dale - Recovery Rangers",
+   "count": 1
+  },
+  {
+   "name": "Cobra Bubbles - Former CIA",
+   "count": 1
+  },
+  {
+   "name": "Denahi - Avenging Brother",
+   "count": 1
+  },
+  {
+   "name": "Doc - Bold Knight",
+   "count": 1
+  },
+  {
+   "name": "Don't Let the Frostbite Bite",
+   "count": 1
+  },
+  {
+   "name": "Donald Duck - Deep-Sea Diver",
+   "count": 1
+  },
+  {
+   "name": "Elsa - Storm Chaser",
+   "count": 2
+  },
+  {
+   "name": "Elsa - The Fifth Spirit",
+   "count": 1
+  },
+  {
+   "name": "Elsa's Ice Palace - Place of Solitude",
+   "count": 1
+  },
+  {
+   "name": "Energy Blast",
+   "count": 1
+  },
+  {
+   "name": "Flotilla - Coconut Armada",
+   "count": 1
+  },
+  {
+   "name": "Flynn Rider - Frenemy",
+   "count": 1
+  },
+  {
+   "name": "Fortisphere",
+   "count": 1
+  },
+  {
+   "name": "Friends on the Other Side",
+   "count": 1
+  },
+  {
+   "name": "Gantu - Captain Crankyhead",
+   "count": 2
+  },
+  {
+   "name": "Gaston - Despicable Dealer",
+   "count": 1
+  },
+  {
+   "name": "Gaston - Pure Paragon",
+   "count": 1
+  },
+  {
+   "name": "Genie - Supportive Friend",
+   "count": 1
+  },
+  {
+   "name": "Genie - Wonderful Trickster",
+   "count": 1
+  },
+  {
+   "name": "Go the Distance",
+   "count": 1
+  },
+  {
+   "name": "Golden Harp - Enchanter of the Land",
+   "count": 1
+  },
+  {
+   "name": "Goofy - Flying Goof",
+   "count": 1
+  },
+  {
+   "name": "Goofy - Knight for a Day",
+   "count": 1
+  },
+  {
+   "name": "Goofy - Musketeer Swordsman",
+   "count": 1
+  },
+  {
+   "name": "Grumpy - Skeptical Knight",
+   "count": 1
+  },
+  {
+   "name": "Gustav the Giant - Terror of the Kingdom",
+   "count": 1
+  },
+  {
+   "name": "Hades - Hotheaded Ruler",
+   "count": 1
+  },
+  {
+   "name": "Hades - Lord of the Dead",
+   "count": 1
+  },
+  {
+   "name": "Hades - Strong Arm",
+   "count": 1
+  },
+  {
+   "name": "Half Hexwell Crown",
+   "count": 2
+  },
+  {
+   "name": "Hercules - Beloved Hero",
+   "count": 1
+  },
+  {
+   "name": "I Find 'Em, I Flatten 'Em",
+   "count": 1
+  },
+  {
+   "name": "Imperial Proclamation",
+   "count": 1
+  },
+  {
+   "name": "Isabela Madrigal - Golden Child",
+   "count": 1
+  },
+  {
+   "name": "Jafar - Dreadnought",
+   "count": 1
+  },
+  {
+   "name": "Jafar - Keeper of Secrets",
+   "count": 1
+  },
+  {
+   "name": "Jafar - Power-Hungry Vizier",
+   "count": 1
+  },
+  {
+   "name": "Jasmine - Rebellious Princess",
+   "count": 1
+  },
+  {
+   "name": "Jim Hawkins - Honorable Pirate",
+   "count": 1
+  },
+  {
+   "name": "John Silver - Stern Captain",
+   "count": 1
+  },
+  {
+   "name": "Kakamora - Pirate Chief",
+   "count": 1
+  },
+  {
+   "name": "Kanga - Nurturing Mother",
+   "count": 1
+  },
+  {
+   "name": "King's Sensor Core",
+   "count": 1
+  },
+  {
+   "name": "Koda - Talkative Cub",
+   "count": 1
+  },
+  {
+   "name": "Kronk - Head of Security",
+   "count": 1
+  },
+  {
+   "name": "Kronk - Junior Chipmunk",
+   "count": 1
+  },
+  {
+   "name": "LeFou - Opportunistic Flunky",
+   "count": 1
+  },
+  {
+   "name": "Let the Storm Rage On",
+   "count": 1
+  },
+  {
+   "name": "Lilo - Escape Artist",
+   "count": 1
+  },
+  {
+   "name": "Look at This Family",
+   "count": 1
+  },
+  {
+   "name": "Luisa Madrigal - Entertaining Muscle",
+   "count": 1
+  },
+  {
+   "name": "Lumiere - Fiery Friend",
+   "count": 1
+  },
+  {
+   "name": "Mad Hatter - Eccentric Host",
+   "count": 1
+  },
+  {
+   "name": "Madam Mim - Elephant",
+   "count": 1
+  },
+  {
+   "name": "Madam Mim - Tiny Adversary",
+   "count": 1
+  },
+  {
+   "name": "Madam Mim - Truly Marvelous",
+   "count": 1
+  },
+  {
+   "name": "Magic Broom - Brigade Commander",
+   "count": 1
+  },
+  {
+   "name": "Magica De Spell - Cruel Sorceress",
+   "count": 1
+  },
+  {
+   "name": "Magica De Spell - The Midas Touch",
+   "count": 1
+  },
+  {
+   "name": "Maleficent - Formidable Queen",
+   "count": 2
+  },
+  {
+   "name": "Maleficent - Mistress of All Evil",
+   "count": 1
+  },
+  {
+   "name": "Maleficent's Staff",
+   "count": 1
+  },
+  {
+   "name": "Mama Odie - Solitary Sage",
+   "count": 2
+  },
+  {
+   "name": "Map of Treasure Planet",
+   "count": 1
+  },
+  {
+   "name": "Maui's Fish Hook",
+   "count": 1
+  },
+  {
+   "name": "Maui's Place of Exile - Hidden Island",
+   "count": 1
+  },
+  {
+   "name": "Maximus - Team Champion",
+   "count": 1
+  },
+  {
+   "name": "Medallion Weights",
+   "count": 1
+  },
+  {
+   "name": "Merlin - Goat",
+   "count": 1
+  },
+  {
+   "name": "Mickey Mouse - Food Fight Defender",
+   "count": 2
+  },
+  {
+   "name": "Mickey Mouse - Pirate Captain",
+   "count": 1
+  },
+  {
+   "name": "Mickey Mouse - Trumpeter",
+   "count": 1
+  },
+  {
+   "name": "Mickey Mouse - Wayward Sorcerer",
+   "count": 1
+  },
+  {
+   "name": "Minnie Mouse - Drum Major",
+   "count": 1
+  },
+  {
+   "name": "Minnie Mouse - Musical Artist",
+   "count": 1
+  },
+  {
+   "name": "Minnie Mouse - Musketeer Champion",
+   "count": 1
+  },
+  {
+   "name": "Minnie Mouse - Pirate Lookout",
+   "count": 2
+  },
+  {
+   "name": "Mirabel Madrigal - Gift of the Family",
+   "count": 1
+  },
+  {
+   "name": "Miracle Candle",
+   "count": 1
+  },
+  {
+   "name": "Moana - Born Leader",
+   "count": 1
+  },
+  {
+   "name": "Moana - Determined Explorer",
+   "count": 1
+  },
+  {
+   "name": "Moana - Kakamora Leader",
+   "count": 1
+  },
+  {
+   "name": "Moana - Self-Taught Sailor",
+   "count": 5
+  },
+  {
+   "name": "Monterey Jack - Good-Hearted Ranger",
+   "count": 1
+  },
+  {
+   "name": "Mr. Big - Shrewd Tycoon",
+   "count": 1
+  },
+  {
+   "name": "Mr. Smee - Bumbling Mate",
+   "count": 1
+  },
+  {
+   "name": "Mr. Smee - Captain of the Jolly Roger",
+   "count": 1
+  },
+  {
+   "name": "Mrs. Potts - Enchanted Teapot",
+   "count": 1
+  },
+  {
+   "name": "Mufasa - Champion of the Pride Lands",
+   "count": 1
+  },
+  {
+   "name": "Mulan - Elite Archer",
+   "count": 1
+  },
+  {
+   "name": "Mystical Rose",
+   "count": 1
+  },
+  {
+   "name": "Mystical Tree - Mama Odie's Home",
+   "count": 1
+  },
+  {
+   "name": "Namaari - Heir of Fang",
+   "count": 1
+  },
+  {
+   "name": "Namaari - Resolute Daughter",
+   "count": 1
+  },
+  {
+   "name": "Nani - Caring Sister",
+   "count": 1
+  },
+  {
+   "name": "Noi - Acrobatic Baby",
+   "count": 1
+  },
+  {
+   "name": "Olaf - Happy Passenger",
+   "count": 1
+  },
+  {
+   "name": "On Your Feet! Now!",
+   "count": 1
+  },
+  {
+   "name": "One Last Hope",
+   "count": 1
+  },
+  {
+   "name": "Pepa Madrigal - Weather Maker",
+   "count": 2
+  },
+  {
+   "name": "Pete - Freebooter",
+   "count": 1
+  },
+  {
+   "name": "Pete - Games Referee",
+   "count": 1
+  },
+  {
+   "name": "Pete - Steamboat Rival",
+   "count": 1
+  },
+  {
+   "name": "Pete - Wrestling Champ",
+   "count": 1
+  },
+  {
+   "name": "Peter Pan - Pirate's Bane",
+   "count": 1
+  },
+  {
+   "name": "Peter Pan - Shadow Finder",
+   "count": 1
+  },
+  {
+   "name": "Philoctetes - No-Nonsense Instructor",
+   "count": 1
+  },
+  {
+   "name": "Pick a Fight",
+   "count": 1
+  },
+  {
+   "name": "Piglet - Sturdy Swordsman",
+   "count": 1
+  },
+  {
+   "name": "Plate Armor",
+   "count": 1
+  },
+  {
+   "name": "Pluto - Determined Defender",
+   "count": 1
+  },
+  {
+   "name": "Pluto - Guard Dog",
+   "count": 1
+  },
+  {
+   "name": "Pooh Pirate Ship",
+   "count": 1
+  },
+  {
+   "name": "Pride Lands - Jungle Oasis",
+   "count": 1
+  },
+  {
+   "name": "Pride Lands - Pride Rock",
+   "count": 1
+  },
+  {
+   "name": "Prince Eric - Expert Helmsman",
+   "count": 1
+  },
+  {
+   "name": "Prince Naveen - Ukulele Player",
+   "count": 1
+  },
+  {
+   "name": "Pyros - Lava Titan",
+   "count": 1
+  },
+  {
+   "name": "RLS Legacy - Solar Galleon",
+   "count": 1
+  },
+  {
+   "name": "RLS Legacy's Cannon",
+   "count": 1
+  },
+  {
+   "name": "Rafiki - Mystical Fighter",
+   "count": 1
+  },
+  {
+   "name": "Rafiki - Shaman Duelist",
+   "count": 1
+  },
+  {
+   "name": "Rajah - Royal Protector",
+   "count": 1
+  },
+  {
+   "name": "Ratigan - Party Crasher",
+   "count": 1
+  },
+  {
+   "name": "Raya - Fierce Protector",
+   "count": 1
+  },
+  {
+   "name": "Raya - Kumandran Rider",
+   "count": 1
+  },
+  {
+   "name": "Raya - Unstoppable Force",
+   "count": 1
+  },
+  {
+   "name": "Revive",
+   "count": 1
+  },
+  {
+   "name": "Robin Hood - Sharpshooter",
+   "count": 2
+  },
+  {
+   "name": "Safe and Sound",
+   "count": 1
+  },
+  {
+   "name": "Scar - Heartless Hunter",
+   "count": 1
+  },
+  {
+   "name": "Scar - Vicious Cheater",
+   "count": 1
+  },
+  {
+   "name": "Second Star to the Right",
+   "count": 1
+  },
+  {
+   "name": "Seeking the Half Crown",
+   "count": 1
+  },
+  {
+   "name": "Seven Dwarfs' Mine - Secure Fortress",
+   "count": 2
+  },
+  {
+   "name": "Simba - Scrappy Cub",
+   "count": 1
+  },
+  {
+   "name": "Sir Ector - Castle Lord",
+   "count": 1
+  },
+  {
+   "name": "Sisu - Daring Visitor",
+   "count": 1
+  },
+  {
+   "name": "Sisu - Emboldened Warrior",
+   "count": 2
+  },
+  {
+   "name": "Sisu - Uniting Dragon",
+   "count": 1
+  },
+  {
+   "name": "Snuggly Duckling - Disreputable Pub",
+   "count": 1
+  },
+  {
+   "name": "Stratos - Tornado Titan",
+   "count": 1
+  },
+  {
+   "name": "Sugar Rush Speedway - Finish Line",
+   "count": 1
+  },
+  {
+   "name": "Sugar Rush Speedway - Starting Line",
+   "count": 1
+  },
+  {
+   "name": "The Bare Necessities",
+   "count": 1
+  },
+  {
+   "name": "The Boss is on a Roll",
+   "count": 1
+  },
+  {
+   "name": "The Islands I Pulled from the Sea",
+   "count": 1
+  },
+  {
+   "name": "The Lamp",
+   "count": 1
+  },
+  {
+   "name": "The Sorcerer's Hat",
+   "count": 1
+  },
+  {
+   "name": "The Sword Released",
+   "count": 1
+  },
+  {
+   "name": "The Underworld - River Styx",
+   "count": 1
+  },
+  {
+   "name": "The Wall - Border Fortress",
+   "count": 1
+  },
+  {
+   "name": "Tigger - In the Crow's Nest",
+   "count": 1
+  },
+  {
+   "name": "Treasure Guardian - Protector of the Cave",
+   "count": 1
+  },
+  {
+   "name": "Treasure Mountain - Azurite Sea Island",
+   "count": 1
+  },
+  {
+   "name": "Tug-of-War",
+   "count": 1
+  },
+  {
+   "name": "Tuk Tuk - Lively Partner",
+   "count": 1
+  },
+  {
+   "name": "Ursula - Eric's Bride",
+   "count": 1
+  },
+  {
+   "name": "Ursula - Sea Witch",
+   "count": 1
+  },
+  {
+   "name": "Ursula's Lair - Eye of the Storm",
+   "count": 1
+  },
+  {
+   "name": "Vanellope von Schweetz - Gutsy Go-Getter",
+   "count": 1
+  },
+  {
+   "name": "Vanellope von Schweetz - Random Roster Racer",
+   "count": 1
+  },
+  {
+   "name": "Vanellope von Schweetz - Sugar Rush Princess",
+   "count": 2
+  },
+  {
+   "name": "Vitalisphere",
+   "count": 1
+  },
+  {
+   "name": "We Know the Way",
+   "count": 1
+  },
+  {
+   "name": "Wendy Darling - Courageous Captain",
+   "count": 1
+  },
+  {
+   "name": "Who's With Me?",
+   "count": 1
+  },
+  {
+   "name": "Winnie the Pooh - Hunny Pirate",
+   "count": 1
+  },
+  {
+   "name": "Wreck-It Ralph - Admiral Underpants",
+   "count": 1
+  },
+  {
+   "name": "Wreck-It Ralph - Demolition Dude",
+   "count": 1
+  },
+  {
+   "name": "Wreck-It Ralph - Ham Hands",
+   "count": 1
+  },
+  {
+   "name": "Yen Sid - Powerful Sorcerer",
+   "count": 1
+  },
+  {
+   "name": "Yzma - Conniving Chemist",
+   "count": 1
+  },
+  {
+   "name": "Yzma - Unjustly Treated",
+   "count": 1
+  }
+ ],
+ "pockets": [
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "1-1",
+   "name": "Yzma - Conniving Chemist",
+   "printing": "6 56",
+   "pipe": "ok"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "1-2",
+   "name": "Camilo Madrigal - Family Copycat",
+   "printing": "5 58",
+   "pipe": "ok"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "1-3",
+   "name": "Genie - Wonderful Trickster",
+   "printing": "6 61",
+   "pipe": "ok"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "2-1",
+   "name": "Yen Sid - Powerful Sorcerer",
+   "pipe": "ok",
+   "note": "rodapé parece 223/204 (encantada?)"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "2-2",
+   "name": "Maleficent - Mistress of All Evil",
+   "printing": "3 51",
+   "pipe": "ok"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "2-3",
+   "name": "Bruno Madrigal - Undetected Uncle",
+   "printing": "4 39",
+   "pipe": "ok"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "3-1",
+   "name": "Maleficent - Formidable Queen",
+   "printing": "5 35",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "3-2",
+   "name": "Maleficent - Formidable Queen",
+   "printing": "5 35",
+   "pipe": "ok"
+  },
+  {
+   "page": 1,
+   "t": 0.6,
+   "pocket": "3-3",
+   "name": "Sisu - Uniting Dragon",
+   "printing": "6 54",
+   "pipe": "ok"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "1-1",
+   "name": "Anna - Mystical Majesty",
+   "printing": "5 46",
+   "pipe": "ok"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "1-2",
+   "name": "Anna - Mystical Majesty",
+   "printing": "5 46",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "1-3",
+   "name": "Rafiki - Shaman Duelist",
+   "printing": "5 55",
+   "pipe": "ok"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "2-1",
+   "name": "Genie - Supportive Friend",
+   "pipe": "ok"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "2-2",
+   "name": "Magica De Spell - The Midas Touch",
+   "printing": "3 49",
+   "pipe": "falta"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "2-3",
+   "name": "Mama Odie - Solitary Sage",
+   "printing": "6 57",
+   "pipe": "ok"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "3-1",
+   "name": "Mama Odie - Solitary Sage",
+   "printing": "6 57",
+   "pipe": "falta",
+   "note": "2ª cópia"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "3-2",
+   "name": "Madam Mim - Tiny Adversary",
+   "printing": "6 37",
+   "pipe": "ok"
+  },
+  {
+   "page": 2,
+   "t": 2.2,
+   "pocket": "3-3",
+   "name": "Seeking the Half Crown",
+   "printing": "6 64",
+   "pipe": "falta"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "1-1",
+   "name": "Elsa - The Fifth Spirit",
+   "printing": "5 48",
+   "pipe": "falta",
+   "note": "borda rosa"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "1-2",
+   "name": "Mad Hatter - Eccentric Host",
+   "printing": "6 59",
+   "pipe": "falta",
+   "note": "11 pontos"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "1-3",
+   "name": "Peter Pan - Shadow Finder",
+   "printing": "4 54",
+   "pipe": "ok"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "2-1",
+   "name": "Madam Mim - Elephant",
+   "printing": "5 44",
+   "pipe": "ok"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "2-2",
+   "name": "Belle - Accomplished Mystic",
+   "printing": "4 36",
+   "pipe": "ok"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "2-3",
+   "name": "The Boss is on a Roll",
+   "printing": "3 63",
+   "pipe": "ok"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "3-1",
+   "name": "Pepa Madrigal - Weather Maker",
+   "printing": "4 53",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "3-2",
+   "name": "Pepa Madrigal - Weather Maker",
+   "printing": "4 53",
+   "pipe": "ok"
+  },
+  {
+   "page": 3,
+   "t": 4.6,
+   "pocket": "3-3",
+   "name": "Madam Mim - Truly Marvelous",
+   "printing": "6 55",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "1-1",
+   "name": "Magica De Spell - Cruel Sorceress",
+   "printing": "5 53",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "1-2",
+   "name": "Isabela Madrigal - Golden Child",
+   "printing": "4 45",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "1-3",
+   "name": "Treasure Guardian - Protector of the Cave",
+   "printing": "3 58",
+   "pipe": "ok",
+   "note": "relance"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "2-1",
+   "name": "We Know the Way",
+   "printing": "5 61",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "2-2",
+   "name": "Hades - Lord of the Dead",
+   "printing": "6 36",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "2-3",
+   "name": "Stratos - Tornado Titan",
+   "printing": "3 55",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "3-1",
+   "name": "Half Hexwell Crown",
+   "printing": "5 65",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "3-2",
+   "name": "Ursula - Sea Witch",
+   "pipe": "ok"
+  },
+  {
+   "page": 4,
+   "t": 6.5,
+   "pocket": "3-3",
+   "name": "Mystical Tree - Mama Odie's Home",
+   "printing": "6 69",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "1-1",
+   "name": "Maleficent's Staff",
+   "printing": "6 65",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "1-2",
+   "name": "Elsa - Storm Chaser",
+   "printing": "4 42",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "1-3",
+   "name": "The Sorcerer's Hat",
+   "printing": "3 65",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "2-1",
+   "name": "Mrs. Potts - Enchanted Teapot",
+   "printing": "4 52",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "2-2",
+   "name": "Second Star to the Right",
+   "printing": "4 61",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "2-3",
+   "name": "Bruno Madrigal - Out of the Shadows",
+   "printing": "4 38",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "3-1",
+   "name": "Luisa Madrigal - Entertaining Muscle",
+   "printing": "5 45",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "3-2",
+   "name": "Olaf - Happy Passenger",
+   "printing": "5 50",
+   "pipe": "ok"
+  },
+  {
+   "page": 5,
+   "t": 9.0,
+   "pocket": "3-3",
+   "name": "Mystical Rose",
+   "printing": "4 64",
+   "pipe": "falta"
+  },
+  {
+   "page": 6,
+   "t": 11.0,
+   "pocket": "1-1",
+   "name": "Merlin - Goat",
+   "printing": "2 51",
+   "pipe": "ok"
+  },
+  {
+   "page": 6,
+   "t": 11.0,
+   "pocket": "1-2",
+   "name": "Friends on the Other Side",
+   "printing": "1 64",
+   "pipe": "ok"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "1-1",
+   "name": "Ursula's Lair - Eye of the Storm",
+   "printing": "4 68",
+   "pipe": "falta",
+   "note": "local deitado"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "1-2",
+   "name": "Elsa's Ice Palace - Place of Solitude",
+   "printing": "5 67",
+   "pipe": "ok"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "1-3",
+   "name": "Rafiki - Mystical Fighter",
+   "printing": "3 54",
+   "pipe": "ok",
+   "note": "saiu 2× (reimpressão 9/36 no mesmo bolso)"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "2-1",
+   "name": "The Lamp",
+   "printing": "3 64",
+   "pipe": "falta"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "2-2",
+   "name": "Half Hexwell Crown",
+   "printing": "5 223",
+   "pipe": "ok",
+   "note": "encantada"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "2-3",
+   "name": "Elsa - Storm Chaser",
+   "printing": "4 42",
+   "pipe": "falta",
+   "note": "2ª cópia do vídeo; juntada com a da página 5"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "3-1",
+   "name": "Mickey Mouse - Wayward Sorcerer",
+   "printing": "1 51",
+   "pipe": "falta"
+  },
+  {
+   "page": 7,
+   "t": 13.0,
+   "pocket": "3-2",
+   "name": "Jafar - Keeper of Secrets",
+   "printing": "1 44",
+   "pipe": "ok",
+   "note": "saiu 2× (reimpressão 9/38)"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "1-1",
+   "name": "Calhoun - Marine Sergeant",
+   "printing": "6 191",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "1-2",
+   "name": "Doc - Bold Knight",
+   "printing": "5 193",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "1-3",
+   "name": "John Silver - Stern Captain",
+   "printing": "6 194",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "2-1",
+   "name": "Mr. Smee - Bumbling Mate",
+   "printing": "3 184",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "2-2",
+   "name": "Arthur - King Victorious",
+   "printing": "5 194",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "2-3",
+   "name": "Pete - Games Referee",
+   "printing": "5 195",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "3-1",
+   "name": "Wreck-It Ralph - Ham Hands",
+   "printing": "6 190",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "3-2",
+   "name": "Piglet - Sturdy Swordsman",
+   "printing": "4 191",
+   "pipe": "ok"
+  },
+  {
+   "page": 8,
+   "t": 17.0,
+   "pocket": "3-3",
+   "name": "Mickey Mouse - Trumpeter",
+   "printing": "3 182",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "1-1",
+   "name": "Fortisphere",
+   "printing": "4 200",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "1-2",
+   "name": "Grumpy - Skeptical Knight",
+   "printing": "5 186",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "1-3",
+   "name": "Pluto - Guard Dog",
+   "printing": "6 186",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "2-1",
+   "name": "Treasure Mountain - Azurite Sea Island",
+   "printing": "6 203",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "2-2",
+   "name": "Jafar - Power-Hungry Vizier",
+   "printing": "6 193",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "2-3",
+   "name": "Captain Amelia - Commander of the Legacy",
+   "printing": "6 192",
+   "pipe": "falta",
+   "note": "provável; carta apagada"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "3-1",
+   "name": "Pyros - Lava Titan",
+   "printing": "3 187",
+   "pipe": "ok"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "3-2",
+   "name": "One Last Hope",
+   "printing": "4 197",
+   "pipe": "ok",
+   "note": "saiu 3× (reimpressão 9/197)"
+  },
+  {
+   "page": 9,
+   "t": 20.0,
+   "pocket": "3-3",
+   "name": "Kronk - Junior Chipmunk",
+   "printing": "2 185",
+   "pipe": "falta"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "1-1",
+   "name": "Gantu - Captain Crankyhead",
+   "printing": "6 189",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "1-2",
+   "name": "Gantu - Captain Crankyhead",
+   "printing": "6 189",
+   "pipe": "ok"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "1-3",
+   "name": "Ariel - Sonic Warrior",
+   "printing": "4 175",
+   "pipe": "ok"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "2-1",
+   "name": "Ariel - Sonic Warrior",
+   "printing": "4 175",
+   "pipe": "falta",
+   "note": "2ª cópia, reflexo forte"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "2-2",
+   "name": "Philoctetes - No-Nonsense Instructor",
+   "printing": "4 190",
+   "pipe": "ok"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "2-3",
+   "name": "Goofy - Knight for a Day",
+   "printing": "2 180",
+   "pipe": "ok"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "3-1",
+   "name": "Magic Broom - Brigade Commander",
+   "printing": "4 186",
+   "pipe": "falta",
+   "note": "reflexo"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "3-2",
+   "name": "Mr. Smee - Captain of the Jolly Roger",
+   "printing": "6 176",
+   "pipe": "ok"
+  },
+  {
+   "page": 10,
+   "t": 22.5,
+   "pocket": "3-3",
+   "name": "Jafar - Dreadnought",
+   "printing": "2 183",
+   "pipe": "ok"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "1-1",
+   "name": "Maui's Place of Exile - Hidden Island",
+   "printing": "3 202",
+   "pipe": "fraca",
+   "note": "9 pontos"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "1-2",
+   "name": "King's Sensor Core",
+   "printing": "6 200",
+   "pipe": "ok"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "2-1",
+   "name": "Kronk - Head of Security",
+   "printing": "5 185",
+   "pipe": "falta",
+   "note": "provável; carta apagada"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "2-2",
+   "name": "Mr. Big - Shrewd Tycoon",
+   "printing": "6 174",
+   "pipe": "ok"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "2-3",
+   "name": "Hades - Hotheaded Ruler",
+   "printing": "3 174",
+   "pipe": "ok"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "3-1",
+   "name": "Raya - Unstoppable Force",
+   "printing": "4 193",
+   "pipe": "ok"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "3-2",
+   "name": "I Find 'Em, I Flatten 'Em",
+   "printing": "4 196",
+   "pipe": "ok",
+   "note": "saiu 2× (reimpressão 9/199)"
+  },
+  {
+   "page": 11,
+   "t": 26.0,
+   "pocket": "3-3",
+   "name": "Namaari - Resolute Daughter",
+   "printing": "5 182",
+   "pipe": "ok"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "1-2",
+   "name": "Ambush!",
+   "printing": "6 198",
+   "pipe": "ok"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "1-3",
+   "name": "Map of Treasure Planet",
+   "printing": "3 201",
+   "pipe": "fraca",
+   "note": "10 pontos"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "2-1",
+   "name": "LeFou - Opportunistic Flunky",
+   "printing": "4 181",
+   "pipe": "ok"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "2-2",
+   "name": "Bad-Anon - Villain Support Center",
+   "printing": "5 203",
+   "pipe": "ok"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "2-3",
+   "name": "Kakamora - Pirate Chief",
+   "printing": "6 172",
+   "pipe": "ok"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "3-1",
+   "name": "Pete - Wrestling Champ",
+   "printing": "5 187",
+   "pipe": "ok"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "3-2",
+   "name": "Plate Armor",
+   "printing": "5 201",
+   "pipe": "falta"
+  },
+  {
+   "page": 12,
+   "t": 29.5,
+   "pocket": "3-3",
+   "name": "Hercules - Beloved Hero",
+   "printing": "4 180",
+   "pipe": "ok"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "1-1",
+   "name": "The Wall - Border Fortress",
+   "printing": "4 203",
+   "pipe": "ok",
+   "note": "saiu 2× (4/203 e 4/222)"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "1-2",
+   "name": "Pick a Fight",
+   "printing": "2 200",
+   "pipe": "ok"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "1-3",
+   "name": "Donald Duck - Deep-Sea Diver",
+   "printing": "2 178",
+   "pipe": "ok"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "2-1",
+   "name": "Benja - Guardian of the Dragon Gem",
+   "printing": "2 174",
+   "pipe": "ok"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "2-2",
+   "name": "Beast - Hardheaded",
+   "printing": "1 172",
+   "pipe": "ok"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "2-3",
+   "name": "Seven Dwarfs' Mine - Secure Fortress",
+   "printing": "5 204",
+   "pipe": "falta",
+   "note": "local deitado"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "3-1",
+   "name": "Seven Dwarfs' Mine - Secure Fortress",
+   "printing": "5 204",
+   "pipe": "fraca",
+   "note": "9 pontos; 2ª cópia"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "3-2",
+   "name": "Mickey Mouse - Food Fight Defender",
+   "printing": "5 176",
+   "pipe": "ok"
+  },
+  {
+   "page": 13,
+   "t": 31.5,
+   "pocket": "3-3",
+   "name": "Mickey Mouse - Food Fight Defender",
+   "printing": "5 176",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "1-1",
+   "name": "Cobra Bubbles - Former CIA",
+   "printing": "6 188",
+   "pipe": "ok"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "1-2",
+   "name": "Mufasa - Champion of the Pride Lands",
+   "printing": "3 185",
+   "pipe": "ok"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "1-3",
+   "name": "RLS Legacy's Cannon",
+   "printing": "4 202",
+   "pipe": "ok"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "2-1",
+   "name": "Tug-of-War",
+   "printing": "5 196",
+   "pipe": "falta"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "2-2",
+   "name": "Benja - Guardian of the Dragon Gem",
+   "printing": "2 174",
+   "pipe": "ok",
+   "note": "2ª do vídeo"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "2-3",
+   "name": "Gustav the Giant - Terror of the Kingdom",
+   "printing": "3 173",
+   "pipe": "ok"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "3-1",
+   "name": "Rajah - Royal Protector",
+   "printing": "4 192",
+   "pipe": "ok"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "3-2",
+   "name": "Yzma - Unjustly Treated",
+   "printing": "5 184",
+   "pipe": "ok"
+  },
+  {
+   "page": 14,
+   "t": 34.0,
+   "pocket": "3-3",
+   "name": "Sir Ector - Castle Lord",
+   "printing": "5 188",
+   "pipe": "ok"
+  },
+  {
+   "page": 15,
+   "t": 35.8,
+   "pocket": "1-1",
+   "name": "Let the Storm Rage On",
+   "printing": "2 199",
+   "pipe": "falta",
+   "note": "página com uma carta só"
+  },
+  {
+   "page": 16,
+   "t": 38.0,
+   "pocket": "2-1",
+   "name": "Robin Hood - Sharpshooter",
+   "printing": "5 118",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 16,
+   "t": 38.0,
+   "pocket": "2-2",
+   "name": "Robin Hood - Sharpshooter",
+   "printing": "5 118",
+   "pipe": "ok"
+  },
+  {
+   "page": 16,
+   "t": 38.0,
+   "pocket": "2-3",
+   "name": "Hades - Strong Arm",
+   "printing": "6 125",
+   "pipe": "ok"
+  },
+  {
+   "page": 16,
+   "t": 38.0,
+   "pocket": "3-2",
+   "name": "Scar - Heartless Hunter",
+   "printing": "6 127",
+   "pipe": "ok"
+  },
+  {
+   "page": 16,
+   "t": 38.0,
+   "pocket": "3-3",
+   "name": "Scar - Vicious Cheater",
+   "printing": "2 125",
+   "pipe": "falta"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "1-1",
+   "name": "Maximus - Team Champion",
+   "printing": "5 105",
+   "pipe": "ok"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "1-2",
+   "name": "Mulan - Elite Archer",
+   "printing": "4 114",
+   "pipe": "ok"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "1-3",
+   "name": "Who's With Me?",
+   "printing": "5 131",
+   "pipe": "falta"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "2-1",
+   "name": "Noi - Acrobatic Baby",
+   "printing": "4 119",
+   "pipe": "ok"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "2-2",
+   "name": "Sugar Rush Speedway - Starting Line",
+   "printing": "5 135",
+   "pipe": "falta",
+   "note": "local deitado"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "2-3",
+   "name": "Raya - Fierce Protector",
+   "printing": "4 121",
+   "pipe": "ok"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "3-2",
+   "name": "Prince Eric - Expert Helmsman",
+   "printing": "3 121",
+   "pipe": "ok"
+  },
+  {
+   "page": 17,
+   "t": 40.0,
+   "pocket": "3-3",
+   "name": "On Your Feet! Now!",
+   "printing": "3 130",
+   "pipe": "falta"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "1-3",
+   "name": "Flynn Rider - Frenemy",
+   "printing": "4 106",
+   "pipe": "ok"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "2-1",
+   "name": "Sisu - Emboldened Warrior",
+   "printing": "4 124",
+   "pipe": "falta",
+   "note": "2ª cópia, reflexo (a pipe deu 2 pela reimpressão 9/118)"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "2-2",
+   "name": "Sisu - Emboldened Warrior",
+   "printing": "4 124",
+   "pipe": "ok"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "2-3",
+   "name": "Minnie Mouse - Pirate Lookout",
+   "printing": "6 120",
+   "pipe": "ok"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "3-1",
+   "name": "Minnie Mouse - Pirate Lookout",
+   "printing": "6 120",
+   "pipe": "falta",
+   "note": "provável; reflexo forte"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "3-2",
+   "name": "Mickey Mouse - Pirate Captain",
+   "printing": "6 103",
+   "pipe": "ok"
+  },
+  {
+   "page": 18,
+   "t": 43.0,
+   "pocket": "3-3",
+   "name": "Pete - Steamboat Rival",
+   "printing": "5 116",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "1-1",
+   "name": "Don't Let the Frostbite Bite",
+   "printing": "5 129",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "1-2",
+   "name": "Goofy - Flying Goof",
+   "printing": "6 123",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "1-3",
+   "name": "Imperial Proclamation",
+   "printing": "4 131",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "2-1",
+   "name": "Namaari - Heir of Fang",
+   "printing": "4 117",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "2-2",
+   "name": "Tuk Tuk - Lively Partner",
+   "printing": "4 127",
+   "pipe": "ok",
+   "note": "saiu 2× (reimpressão 9/129)"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "2-3",
+   "name": "Raya - Kumandran Rider",
+   "printing": "6 107",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "3-1",
+   "name": "The Sword Released",
+   "printing": "5 133",
+   "pipe": "falta"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "3-2",
+   "name": "Be King Undisputed",
+   "printing": "4 129",
+   "pipe": "ok"
+  },
+  {
+   "page": 19,
+   "t": 47.0,
+   "pocket": "3-3",
+   "name": "Tigger - In the Crow's Nest",
+   "printing": "6 126",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "1-1",
+   "name": "Ratigan - Party Crasher",
+   "printing": "5 123",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "1-2",
+   "name": "Energy Blast",
+   "printing": "6 131",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "1-3",
+   "name": "Wendy Darling - Courageous Captain",
+   "printing": "6 108",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "2-1",
+   "name": "Moana - Kakamora Leader",
+   "printing": "6 121",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "2-2",
+   "name": "Lumiere - Fiery Friend",
+   "printing": "4 113",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "2-3",
+   "name": "Gaston - Pure Paragon",
+   "printing": "5 119",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "3-1",
+   "name": "Denahi - Avenging Brother",
+   "printing": "5 115",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "3-2",
+   "name": "Pete - Freebooter",
+   "printing": "6 122",
+   "pipe": "ok"
+  },
+  {
+   "page": 20,
+   "t": 49.0,
+   "pocket": "3-3",
+   "name": "Maui's Fish Hook",
+   "printing": "3 132",
+   "pipe": "ok"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "1-1",
+   "name": "Go the Distance",
+   "printing": "2 129",
+   "pipe": "falta"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "1-2",
+   "name": "Brawl",
+   "printing": "4 130",
+   "pipe": "ok"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "2-1",
+   "name": "Vitalisphere",
+   "printing": "4 134",
+   "pipe": "ok"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "2-2",
+   "name": "Vanellope von Schweetz - Gutsy Go-Getter",
+   "printing": "6 110",
+   "pipe": "ok"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "2-3",
+   "name": "Medallion Weights",
+   "printing": "4 132",
+   "pipe": "falta"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "3-1",
+   "name": "Sisu - Daring Visitor",
+   "printing": "4 123",
+   "pipe": "ok"
+  },
+  {
+   "page": 21,
+   "t": 51.0,
+   "pocket": "3-3",
+   "name": "A Pirate's Life",
+   "printing": "4 128",
+   "pipe": "falta"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "1-1",
+   "name": "Peter Pan - Pirate's Bane",
+   "printing": "3 120",
+   "pipe": "ok"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "1-3",
+   "name": "Flotilla - Coconut Armada",
+   "printing": "6 135",
+   "pipe": "ok"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "2-1",
+   "name": "Simba - Scrappy Cub",
+   "pipe": "ok"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "2-2",
+   "name": "Moana - Born Leader",
+   "printing": "3 116",
+   "pipe": "ok"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "2-3",
+   "name": "Snuggly Duckling - Disreputable Pub",
+   "pipe": "ok"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "3-1",
+   "name": "RLS Legacy - Solar Galleon",
+   "printing": "3 136",
+   "pipe": "falta",
+   "note": "local deitado, reflexo"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "3-2",
+   "name": "Wreck-It Ralph - Demolition Dude",
+   "printing": "5 104",
+   "pipe": "ok"
+  },
+  {
+   "page": 22,
+   "t": 53.5,
+   "pocket": "3-3",
+   "name": "Vanellope von Schweetz - Random Roster Racer",
+   "printing": "5 124",
+   "pipe": "ok"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "1-1",
+   "name": "Jasmine - Rebellious Princess",
+   "printing": "6 106",
+   "pipe": "fraca",
+   "note": "8 pontos"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "2-1",
+   "name": "Moana - Self-Taught Sailor",
+   "printing": "6 117",
+   "pipe": "falta",
+   "note": "5 iguais na página"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "2-2",
+   "name": "Moana - Self-Taught Sailor",
+   "printing": "6 117",
+   "pipe": "ok"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "2-3",
+   "name": "The Islands I Pulled from the Sea",
+   "printing": "6 130",
+   "pipe": "fraca",
+   "note": "11 pontos"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "3-1",
+   "name": "Moana - Self-Taught Sailor",
+   "printing": "6 117",
+   "pipe": "falta",
+   "note": "reflexo"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "3-2",
+   "name": "Moana - Self-Taught Sailor",
+   "printing": "6 117",
+   "pipe": "falta"
+  },
+  {
+   "page": 23,
+   "t": 55.5,
+   "pocket": "3-3",
+   "name": "Moana - Self-Taught Sailor",
+   "printing": "6 117",
+   "pipe": "falta"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "1-1",
+   "name": "Prince Naveen - Ukulele Player",
+   "printing": "5 3",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "1-2",
+   "name": "Ariel - Singing Mermaid",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "1-3",
+   "name": "Lilo - Escape Artist",
+   "printing": "6 2",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "2-1",
+   "name": "Mirabel Madrigal - Gift of the Family",
+   "printing": "4 18",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "2-2",
+   "name": "Sugar Rush Speedway - Finish Line",
+   "printing": "6 35",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "2-3",
+   "name": "Jim Hawkins - Honorable Pirate",
+   "printing": "6 25",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "3-1",
+   "name": "Minnie Mouse - Musketeer Champion",
+   "printing": "4 17",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "3-2",
+   "name": "Blast from Your Past",
+   "printing": "5 28",
+   "pipe": "ok"
+  },
+  {
+   "page": 24,
+   "t": 57.5,
+   "pocket": "3-3",
+   "name": "Gaston - Despicable Dealer",
+   "printing": "4 10",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "1-1",
+   "name": "Minnie Mouse - Drum Major",
+   "printing": "5 15",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "1-2",
+   "name": "Chernabog - Evildoer",
+   "printing": "3 3",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "1-3",
+   "name": "The Underworld - River Styx",
+   "printing": "4 34",
+   "pipe": "ok",
+   "note": "relance"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "2-1",
+   "name": "Kanga - Nurturing Mother",
+   "printing": "6 21",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "2-2",
+   "name": "Safe and Sound",
+   "printing": "6 30",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "2-3",
+   "name": "Winnie the Pooh - Hunny Pirate",
+   "printing": "6 3",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "3-1",
+   "name": "Alma Madrigal - Family Matriarch",
+   "printing": "4 2",
+   "pipe": "falta"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "3-2",
+   "name": "Miracle Candle",
+   "printing": "4 31",
+   "pipe": "ok"
+  },
+  {
+   "page": 25,
+   "t": 60.5,
+   "pocket": "3-3",
+   "name": "Look at This Family",
+   "printing": "4 28",
+   "pipe": "ok",
+   "note": "saiu 2× (reimpressão 9/25)"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "1-1",
+   "name": "Vanellope von Schweetz - Sugar Rush Princess",
+   "printing": "5 19",
+   "pipe": "falta",
+   "note": "2ª cópia, ao lado"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "1-2",
+   "name": "Vanellope von Schweetz - Sugar Rush Princess",
+   "printing": "5 19",
+   "pipe": "ok"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "1-3",
+   "name": "Pluto - Determined Defender",
+   "pipe": "ok"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "2-1",
+   "name": "Ursula - Eric's Bride",
+   "printing": "4 24",
+   "pipe": "ok",
+   "note": "relance"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "2-2",
+   "name": "Nani - Caring Sister",
+   "printing": "6 19",
+   "pipe": "ok"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "2-3",
+   "name": "Koda - Talkative Cub",
+   "printing": "5 1",
+   "pipe": "ok"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "3-1",
+   "name": "Pride Lands - Jungle Oasis",
+   "printing": "5 34",
+   "pipe": "falta",
+   "note": "local deitado, reflexo"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "3-2",
+   "name": "Pride Lands - Pride Rock",
+   "printing": "3 33",
+   "pipe": "ok"
+  },
+  {
+   "page": 26,
+   "t": 63.5,
+   "pocket": "3-3",
+   "name": "Chip 'n' Dale - Recovery Rangers",
+   "printing": "6 14",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "1-1",
+   "name": "Moana - Determined Explorer",
+   "printing": "5 18",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "1-2",
+   "name": "Goofy - Musketeer Swordsman",
+   "printing": "4 12",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "1-3",
+   "name": "The Bare Necessities",
+   "printing": "3 28",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "2-1",
+   "name": "Wreck-It Ralph - Admiral Underpants",
+   "printing": "5 21",
+   "pipe": "falta",
+   "note": "reflexo"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "2-2",
+   "name": "Minnie Mouse - Musical Artist",
+   "printing": "3 9",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "2-3",
+   "name": "Monterey Jack - Good-Hearted Ranger",
+   "printing": "6 13",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "3-1",
+   "name": "Pooh Pirate Ship",
+   "printing": "6 32",
+   "pipe": "falta",
+   "note": "reflexo"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "3-2",
+   "name": "Revive",
+   "printing": "5 27",
+   "pipe": "ok"
+  },
+  {
+   "page": 27,
+   "t": 65.5,
+   "pocket": "3-3",
+   "name": "Golden Harp - Enchanter of the Land",
+   "printing": "4 11",
+   "pipe": "ok"
+  }
+ ]
+}

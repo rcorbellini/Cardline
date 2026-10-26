@@ -1234,6 +1234,18 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que fica para depois (fase 2):** o rodapé e o desempate de impressão do Magic preferirem a impressão que existe no
   acabamento visto (foil ou não), e as 18 impressões só foil guardadas como normais.
 
+## O fichário: duas iguais lado a lado e a cópia por bolso (26/10/2026)
+
+- **O pedido do dono:** "na pipe de pasta, parece que mesmo quando tem duas cartas iguais uma ao lado da outra ela não
+  reconheceu", e "o quanto distante estamos de fazer um fichário virtual, com os exemplares imitando o fichário real lido".
+- **O gabarito da #126** foi montado dos quadros de cada página (27 páginas, 213 cartas, cada uma com página e bolso); as
+  identificadas pelo custo e pelo rodapé numa carta apagada estão marcadas "provável" para o dono conferir.
+- **O que ficou (só no modo fichário):** o matcher acha até 9 cópias da mesma carta por quadro, e a cópia é o bolso da página
+  (lugar, página e nome), com a impressão que mais casou nele. #126: de 164 para 175 de 213, de 8 para 0 a mais; os outros
+  casos da bancada idênticos carta a carta.
+- **Para o fichário virtual:** cada cópia já sai de um bolso; falta guardar a página e o bolso (linha e coluna, pela grade
+  3×3 da página) no scan e na coleção, e a tela que mostra as páginas.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

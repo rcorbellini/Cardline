@@ -16,7 +16,7 @@ import multiprocessing
 import os
 import shutil
 import threading
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -45,6 +45,7 @@ GRID_CARDS = 9  # cadastro: até quantas cartas por frame (uma página de fichá
 VIDEO_MODES = ("pilha", "mesa", "fichario")  # como o cadastro em vídeo foi gravado (sem escolha: o scan decide)
 GRID_MIN_RUN = 5  # cadastro: frames para a carta valer (a página parada); de passagem, ao virar a página, não conta
 GRID_GAP_S = 3.0  # cadastro: a carta que some por mais que isso e volta é outra cópia (a página virou)
+POCKET_MOVE = 0.5  # fichário: quanto (em cartas) a mesma cópia anda entre dois quadros em que aparece; o bolso vizinho fica a uma carta
 GLIMPSE_WEAK_RUN = 2  # álbum: frames para a carta que não firmou ir para conferir, quando ela não aparece de outro jeito
 RECHECK_BELOW = 60  # a carta que firmou com menos pontos que isso é conferida de novo com o índice completo do set
 RECHECK_RATIO = 1.5  # a outra carta só toma o lugar com pelo menos isso vezes os pontos da escolhida...
@@ -69,12 +70,12 @@ _worker: dict = {}
 
 
 def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, grid: bool = False,
-                 cards: int = GRID_CARDS, full: frozenset | None = None, photo: bool = False) -> None:
+                 cards: int = GRID_CARDS, full: frozenset | None = None, photo: bool = False, repeats: int = 1) -> None:
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
     ref = load_index(settings, set_codes, per_card, full=full)
     _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES, pool=True), grid=grid,
-                   cards=cards, photo=photo)
+                   cards=cards, photo=photo, repeats=repeats)
 
 
 def _crop(frame: np.ndarray, m, ref=None) -> tuple[np.ndarray, float]:
@@ -167,7 +168,7 @@ def _analyze(job: tuple[int, np.ndarray]) -> dict:
     i, frame = job
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
     grid = _worker["grid"]
-    matches = _worker["matcher"].match(gray, candidates=_worker["cards"] if grid else 4)
+    matches = _worker["matcher"].match(gray, candidates=_worker["cards"] if grid else 4, repeats=_worker.get("repeats", 1))
     if _worker["photo"]:
         return _record(i, frame, _card_sized(matches), _worker["ref"], grid, PHOTO_MIN_INLIERS)
     return _record(i, frame, matches, _worker["ref"], grid)
@@ -231,7 +232,8 @@ def _sift_job(job: tuple[int, np.ndarray]) -> tuple[int, object]:
     return i, detect(_worker["sift"], cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY))
 
 
-def shared_records(frames, matcher: Matcher, grid: bool, workers: int, progress, cards: int = GRID_CARDS) -> list[dict]:
+def shared_records(frames, matcher: Matcher, grid: bool, workers: int, progress, cards: int = GRID_CARDS,
+                   repeats: int = 1) -> list[dict]:
     """O scan dos frames com UM índice só: os processos fazem o SIFT (sem índice, quase sem memória) e o processo principal
     casa os pontos em threads (o OpenCV solta o GIL na busca). O resultado é o mesmo do `_analyze`, que carrega uma cópia do
     índice por processo: com muitos sets isso limitava o scan a 2 processos pela memória."""
@@ -242,7 +244,7 @@ def shared_records(frames, matcher: Matcher, grid: bool, workers: int, progress,
     matching: deque = deque()  # futuros da busca, na ordem dos frames
 
     def match_job(i: int, frame: np.ndarray, feats) -> dict:
-        return _record(i, frame, matcher.match(feats, candidates=candidates), matcher.ref, grid)
+        return _record(i, frame, matcher.match(feats, candidates=candidates, repeats=repeats), matcher.ref, grid)
 
     with ProcessPoolExecutor(workers, spawn, _init_sift, (grid,)) as procs, ThreadPoolExecutor(workers) as threads:
 
@@ -659,20 +661,29 @@ def _segment(records: list[dict], fps: float, key=lambda card: card) -> list[dic
 
 
 def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: list | None = None,
-                  glimpses: bool = False, art=lambda card: card) -> list[dict]:
+                  glimpses: bool = False, art=lambda card: card, name=None) -> list[dict]:
     """Cadastro com várias cartas por frame: cada carta vira uma cópia enquanto continua à vista; se ela some por mais
     de `GRID_GAP_S` e volta, é outra cópia (a página seguinte tem a mesma carta). Os eventos saem no formato do
     `_segment` (cada frame com a carta como `matches[0]`), na ordem em que as cartas aparecem.
 
     `glimpses` (o álbum): a carta vista só de relance (a página virando, a mão na frente) vale se firmou e se ela, nem outra
     impressão com a mesma arte (`art`), não aparece de outro jeito no vídeo: preenche uma falta e nunca vira uma segunda cópia
-    da carta que a página parada mostra. A que não firmou vai para conferir com menos frames (`GLIMPSE_WEAK_RUN`)."""
+    da carta que a página parada mostra. A que não firmou vai para conferir com menos frames (`GLIMPSE_WEAK_RUN`). No álbum,
+    a cópia é o bolso da página (`_by_pocket`), não a carta: duas iguais lado a lado são duas cópias, e a reimpressão ou a
+    versão encantada que casa no mesmo bolso em alguns quadros é a mesma cópia (`name`: o nome da carta de cada entrada)."""
     hits: dict[int, list[dict]] = {}
+    seen_all: list[dict] = []
     for rec in records:
         for m in rec.get("grid", []):
-            hits.setdefault(key(m["card"]), []).append(
-                {"i": rec["i"], "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]})
+            hit = {"i": rec["i"], "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}
+            hits.setdefault(key(m["card"]), []).append(hit)
+            seen_all.append(hit)
     events = []
+    if glimpses:  # o fichário: uma cópia por bolso da página, com a carta que mais casou nele
+        pages = album.page_views(records, MIN_INLIERS, key)
+        page_of = lambda i: next((n for n, (a, b) in enumerate(pages) if a <= i <= b), None)  # noqa: E731
+        events = [{"card": _main_card(run, key), "frames": run} for run in _by_pocket(seen_all, fps, page_of, name or key)]
+        hits = {}
     for card, frames in hits.items():
         run = [frames[0]]
         for f in frames[1:]:
@@ -688,6 +699,14 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: 
     kept = [ev for ev in events if len(ev["frames"]) >= GRID_MIN_RUN and firm(ev)]
     if glimpses:
         seen = {art(ev["card"]) for ev in kept}
+        at = {}  # arte → os quadros em que uma cópia mantida dela aparece
+        for ev in kept:
+            at.setdefault(art(ev["card"]), set()).update(f["i"] for f in ev["frames"])
+        # a cópia curta que aparece no mesmo quadro que outra da mesma arte é outra cópia (a terceira Moana Self-Taught
+        # Sailor da #126, firme em 3 quadros ao lado das outras duas), não um relance dela
+        beside = [ev for ev in events if len(ev["frames"]) < GRID_MIN_RUN and firm(ev) and art(ev["card"]) in seen
+                  and any(f["i"] in at[art(ev["card"])] for f in ev["frames"])]
+        kept += beside
         best: dict = {}  # um relance por arte: dois relances da mesma carta não se separam de uma cópia só
         for ev in events:
             if len(ev["frames"]) < GRID_MIN_RUN and firm(ev) and art(ev["card"]) not in seen:
@@ -699,6 +718,63 @@ def _segment_grid(records: list[dict], fps: float, key=lambda card: card, weak: 
         ev["start"] = ev["frames"][0]["i"]
     return sorted(events, key=lambda ev: (ev["start"], ev["frames"][0]["matches"][0]["quad"][0][1],
                                           ev["frames"][0]["matches"][0]["quad"][0][0]))  # na página: de cima para baixo
+
+
+def _by_pocket(frames: list[dict], fps: float, page_of=lambda i: None, name=lambda card: card) -> list[list[dict]]:
+    """O fichário: as aparições separadas por lugar, seja qual for a carta casada em cada quadro (a reimpressão, a versão
+    encantada e o casamento errado de um quadro caem no mesmo bolso). Cada aparição continua a cópia que estava a menos de
+    `POCKET_MOVE` carta dela no quadro anterior em que apareceu (até `GRID_GAP_S` antes), na mesma página (`page_of`: o
+    trecho de `album.page_views`; None na virada) e com o mesmo nome (`name`: a reimpressão sim, outra carta não; o casamento
+    fraco, abaixo de `MIN_INLIERS`, é ruído e fica no bolso enquanto a carta dele firmou há até `GRID_MIN_RUN` quadros; depois,
+    é a carta da página seguinte que não firma, e vira a cópia dela, para conferir). A página que mostra uma carta só não vira trecho, e a carta
+    firme de outro nome no bolso diz que ela virou (a Moana Born Leader e a Moana Self-Taught Sailor no meio de duas páginas
+    seguidas da #126). Duas no mesmo quadro são duas cópias. Num quadro, os pares mais perto se ligam primeiro."""
+    runs: list[list[dict]] = []
+    page: dict[int, int | None] = {}  # id da cópia → a página em que ela está
+    named: dict[int, str] = {}  # id da cópia → o nome da carta dela: o da primeira que casou (a fraca também)
+    firmed: dict[int, int] = {}  # id da cópia → o último quadro em que ela firmou
+    by_i: dict[int, list[dict]] = {}
+    for f in frames:
+        by_i.setdefault(f["i"], []).append(f)
+    for i, now in sorted(by_i.items()):
+        here = page_of(i)
+        open_ = [r for r in runs if i - r[-1]["i"] <= GRID_GAP_S * fps and r[-1]["i"] != i
+                 and (here is None or page[id(r)] is None or page[id(r)] == here)]
+        pairs = []
+        for a, f in enumerate(now):
+            q = np.float32(f["matches"][0]["quad"])
+            size = np.ptp(q, axis=0)
+            firm = f["matches"][0]["inliers"] >= MIN_INLIERS
+            mine = name(f["matches"][0]["card"])
+            for b, r in enumerate(open_):
+                if named[id(r)] != mine and (firm or i - firmed[id(r)] > GRID_MIN_RUN):
+                    continue
+                d = float(np.max(np.abs(q.mean(axis=0) - np.float32(r[-1]["matches"][0]["quad"]).mean(axis=0)) / np.maximum(size, 1e-6)))
+                if d <= POCKET_MOVE:
+                    pairs.append((d, a, b))
+        joined: dict[int, int] = {}
+        for _, a, b in sorted(pairs):
+            if a not in joined and b not in joined.values():
+                joined[a] = b
+        for a, f in enumerate(now):
+            r = open_[joined[a]] if a in joined else None
+            if r is None:
+                runs.append(r := [])
+                page[id(r)], named[id(r)], firmed[id(r)] = here, name(f["matches"][0]["card"]), -GRID_GAP_S * fps
+            r.append(f)
+            page[id(r)] = here if here is not None else page[id(r)]
+            if f["matches"][0]["inliers"] >= MIN_INLIERS:
+                firmed[id(r)] = i
+    return runs
+
+
+def _main_card(run: list[dict], key) -> int:
+    """A impressão de uma cópia do fichário: a que somou mais pontos nos quadros dela (a reimpressão com a mesma arte casa
+    no mesmo bolso em alguns quadros)."""
+    score: Counter = Counter()
+    for f in run:
+        score[key(f["matches"][0]["card"])] += f["matches"][0]["inliers"]
+    return score.most_common(1)[0][0]
 
 
 def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
@@ -1117,6 +1193,11 @@ def _prepare(s: Scan) -> None:
     s.tracking = s.grid and s.mode != "fichario" and (s.settings.track_cards or s.mode == "mesa")
 
 
+def _copies(s: Scan) -> int:
+    """Quantas cópias da mesma carta um quadro pode mostrar: no fichário, a página inteira pode ser da mesma carta."""
+    return GRID_CARDS if s.mode == "fichario" else 1
+
+
 def _frames(s: Scan) -> None:
     """Cada quadro casado com o índice: a foto num quadro só; o vídeo com um índice só no processo principal
     (`shared_scan_index`, os processos só fazem o SIFT) ou com um índice por processo."""
@@ -1145,14 +1226,15 @@ def _frames(s: Scan) -> None:
             frames = read_frames(info, GRID_SHORT_SIDE if s.grid else ANALYSIS_SHORT_SIDE, fps=fps)
             s.records = shared_records(
                 track.with_pans(frames, s.pans) if s.tracking else frames, matcher, s.grid, settings.workers,
-                lambda n: progress(n / expected, f"Analisando frames ({n}/{expected})"))
+                lambda n: progress(n / expected, f"Analisando frames ({n}/{expected})"), repeats=_copies(s))
         finally:
             cv2.setNumThreads(threads)
         del matcher
         return
     records: list[dict] = []
     pending: deque = deque()
-    with ProcessPoolExecutor(s.workers, spawn, _init_worker, (str(settings.root), s.set_codes, s.per_card, s.grid, GRID_CARDS, s.full)) as ex:
+    with ProcessPoolExecutor(s.workers, spawn, _init_worker, (str(settings.root), s.set_codes, s.per_card, s.grid, GRID_CARDS, s.full, False,
+                                                       _copies(s))) as ex:
         frames = read_frames(info, GRID_SHORT_SIDE if s.grid else ANALYSIS_SHORT_SIDE, fps=fps)
         for job in enumerate(track.with_pans(frames, s.pans) if s.tracking else frames):
             pending.append(ex.submit(_analyze, job))
@@ -1274,8 +1356,10 @@ def _events(s: Scan) -> None:
     elif s.still is not None:
         s.events = _photo_events(s.records[0], s.key)
     elif s.grid:
+        names: dict[int, str] = {}
+        name = lambda card: names.setdefault(card, db.display_name(db.card(s.con, s.ref.card_ids[card])))  # noqa: E731
         s.events = _segment_grid(s.records, s.fps, s.key, s.weak_events, glimpses=s.mode == "fichario",
-                                 art=lambda card: int(s.ref.groups[card]))
+                                 art=lambda card: int(s.ref.groups[card]), name=name)
     else:
         s.events = _segment(s.records, s.fps, s.key)
 
