@@ -84,7 +84,8 @@ PAIR = r"(?<!\d)(\d{1,4})\s*/\s*(\d{2,4})(?!\d)"  # "251/279": o número e o tam
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"(?:19|20)\d\d\s*W", " ", _norm(text))  # sem o ano do copyright ("2023 Wizards", "1997 Wizards")
+    # sem o ano do copyright ("2023 Wizards", "1997 Wizards", e o "©2023 Pokémon" lido torto: "O2oZJPekeoe", "C202J Pekemoo")
+    return re.sub(r"(?:19|20)\d\d\s*W|(?:19|20)[\dZJ]{1,2}\s*P[0OE]K", " ", _norm(text))
 
 
 def pairs(text: str) -> set[tuple[int, int]]:
@@ -531,16 +532,17 @@ def apply(con, cards: list[dict], run_dir: Path, progress, extra: dict[str, list
             continue
         tie = (lambda ids: tiebreak_by_image(settings, con, crop, ids, c.get("lang"))) if settings is not None else None
         new = pick(text, printings, c["card_id"], tie, sizes, unnumbered, mark)
-        mine = next((p for p in printings if p[0] == c["card_id"]), None)
-        if game == "pokemon" and new is None and mine is not None and not any(evidence(text, mine[1], mine[2], sizes, mark)):
-            # o rodapé leu algo que não é a impressão escolhida e não decidiu outra ("SVET 005": o número de três impressões, sem
-            # o set): a carta segue as cópias confirmadas, como a de rodapé ilegível (a Psíquica dourada da #125 ficava)
-            blind.append(c)
         row = db.card(con, new) if new else None
         if row is not None:
             _swap(c, row, {"from": c["card_id"], "read": text[:160]})
             swapped += 1
-        if pick(text, printings, "", sizes=sizes, mark=mark) == c["card_id"]:  # o set lido aponta a impressão que ficou
+        if pick(text, printings, "", sizes=sizes, mark=mark) != c["card_id"]:
+            if game == "pokemon" and row is None:
+                # o rodapé não confirmou a impressão escolhida nem decidiu outra ("SVET 005", ou só o "004": o número de mais de
+                # uma impressão, sem o set): a carta segue as cópias confirmadas, como a de rodapé ilegível (a Psíquica dourada e
+                # uma Energia de Raios da MEE na #125)
+                blind.append(c)
+        else:  # o set lido aponta a impressão que ficou
             # e o idioma impresso ao lado dele vale mais que o do título (que compara as imagens da impressão escolhida: com a
             # impressão errada, uma carta em inglês saía em português)
             lang = printed_lang(text, printed(c["set"]), c["number"], mark)

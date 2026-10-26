@@ -34,6 +34,14 @@ def test_the_collector_numbers_leave_out_power_toughness_set_size_and_year():
     assert footer.numbers("RO115 | LTC·EN") == {115}  # o O lido no lugar do 0
 
 
+def test_the_pokemon_copyright_year_read_badly_is_not_a_collector_number():
+    """O "©2023 Pokémon" da linha de baixo lido torto ("O2oZJPekeoe", "C202J Pekemoo") dava o 020 e o 202: a Energia de Raios
+    da #125 virava a SVE 020, e com duas impressões confirmadas as cópias de rodapé ilegível não seguiam nenhuma."""
+    read = "C2o23PokemoniNlntendo/CreaturesGAME FREAK | O2oZJPekeoe/NinerdoKreatures/UAMEFRLAK | C202J Pekemoo/Ninlenco"
+    assert footer.numbers(read) == set()
+    assert footer.numbers("SVEPT 004 | ©2023 Pokémon/Nintendo") == {4}
+
+
 def test_the_footer_points_to_another_printing_of_the_same_card_by_set_and_number():
     assert footer.pick(GLOIN, GLOIN_PRINTINGS, "ltr-132") == "ltr-360"
     assert footer.pick(GLOIN, GLOIN_PRINTINGS, "ltr-360") is None  # já é a do rodapé
@@ -531,7 +539,8 @@ def test_the_star_seen_marks_the_foil_only_when_another_frame_confirms_it(tmp_pa
 def test_a_pokemon_copy_whose_footer_reads_only_a_shared_number_follows_the_confirmed_copies(tmp_path, monkeypatch):
     """Na #125, o rodapé de uma Psíquica saiu "SVET 005": o "PT" virou "T", o set não conferiu, e o 005 é o número da SVE, da MEE
     e de uma carta de kit. Sem decidir, a carta ficava com a dourada do 151 (US$ 3,90) que a imagem escolheu; agora ela segue a
-    impressão que o rodapé das outras cópias confirmou."""
+    impressão que o rodapé das outras cópias confirmou. E a que leu só o "005" (o número dela também, sem o set) segue do mesmo jeito:
+    uma Energia de Raios ficava na MEE."""
     settings = Settings(root=tmp_path, footer_ocr=True)
     rng = np.random.default_rng(7)
     art = cv2.GaussianBlur(rng.integers(0, 256, (700, 500, 3), dtype=np.uint8), (0, 0), 2)
@@ -548,17 +557,17 @@ def test_a_pokemon_copy_whose_footer_reads_only_a_shared_number_follows_the_conf
     db.upsert_card_rows(con, [{"id": cid, "game": "pokemon", "set_code": code, "number": n, "name": "Psychic Energy", "rarity": "Common"}
                               for cid, code, n in rows], "2026-10-26T00:00:00")
     (tmp_path / "crops").mkdir()
-    for name, value in (("clear", 200), ("gray", 120)):
+    for name, value in (("clear", 200), ("gray", 120), ("dark", 40)):
         cv2.imwrite(str(tmp_path / f"crops/{name}.jpg"), np.full((68, 49, 3), value, np.uint8))
     monkeypatch.setattr(footer, "_ocr", lambda: None)
-    monkeypatch.setattr(footer, "read", lambda crop: "SVEPT | 005" if crop.mean() > 150 else "SVET | 005")
+    monkeypatch.setattr(footer, "read", lambda crop: "SVEPT | 005" if crop.mean() > 150 else "SVET | 005" if crop.mean() > 80 else "005")
     monkeypatch.setattr(footer, "tiebreak_by_image", lambda *a, **k: None)
 
     def card(uid, crop, cid):
         return {"uid": uid, "crop": f"crops/{crop}.jpg", "name": "Psychic Energy", "card_id": cid, "set": cid.rsplit("-", 1)[0],
                 "number": cid.rsplit("-", 1)[1], "lang": "pt", "inliers": 30, "alternatives": [], "foil": False, "foil_reason": None}
 
-    cards = [card("01", "clear", "pkm-mee-005"), card("02", "gray", "pkm-sv03.5-207")]
+    cards = [card("01", "clear", "pkm-mee-005"), card("02", "gray", "pkm-sv03.5-207"), card("03", "dark", "pkm-mee-005")]
     footer.apply(con, cards, tmp_path, progress, settings=settings, game="pokemon")
-    assert [c["card_id"] for c in cards] == ["pkm-sve-005", "pkm-sve-005"]
-    assert cards[1]["footer"]["copies"] == ["01"]
+    assert [c["card_id"] for c in cards] == ["pkm-sve-005", "pkm-sve-005", "pkm-sve-005"]
+    assert cards[1]["footer"]["copies"] == cards[2]["footer"]["copies"] == ["01"]

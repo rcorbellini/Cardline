@@ -178,6 +178,40 @@ em `gpu.md`.
 - **Os casos sem gabarito (#108, #112) não rodam pela lista da bancada:** `bancada.py 112` sai com a tabela vazia; use
   `--um 112 --saida DIR`.
 
+## O deck de Pokémon com as energias (#125, 25 e 26/10/2026)
+
+O deck deluxe do Miraidon (61 cartas, 14 energias básicas) saiu com 54 certas, 6 inventadas e o valor inflado. Depois: 59
+certas, nenhuma inventada, 59 impressões certas; os outros 9 casos da bancada idênticos carta a carta.
+
+### O que deu certo
+
+- **O nome da energia dourada é o da comum:** o TCGdex chama as energias de arte especial de "Basic Lightning Energy", e o rodapé
+  e as cópias as tratavam como outra carta. `tcgdex.basic_energy_name` dá "Lightning Energy"/"Energia de Raios" (os ids e os
+  preços ficam).
+- **As energias pela cor:** o índice compara em cinza, e todas as energias básicas são o mesmo redemoinho (um grupo de arte
+  só). Três energias seguidas de tipos diferentes viravam uma carta, e um quadro trocava o tipo. Nos grupos de arte com mais de
+  um nome (`scan._by_color`), vale o nome cuja imagem oficial tem a cor (a mediana de a*/b* do Lab no miolo) mais perto da do
+  quadro, e os grupos se separam por nome.
+- **Pontos só numa faixa da carta não confirmam buraco:** a Cheren casava com a Professor's Research só pela barra de Apoiador
+  (25 pontos em y≈0,92). `pile.spread`: os pontos têm de cobrir pelo menos 20% da altura da carta de referência.
+- **A parecida da vizinha não é carta:** o Air Balloon aparecia como segunda opção nos quadros da Future Booster Energy Capsule
+  e virava uma carta curta ao lado dela, ou o buraco o pegava. Uma corrida curta cuja arte está entre os candidatos da corrida
+  longa vizinha em 3 quadros ou mais sai (`pile._drop_look_alikes`), e o buraco não aceita a parecida das vizinhas.
+- **No Pokémon, o rodapé que não confirma a impressão escolhida nem aponta outra** ("SVET 005", ou só o "004": o número de mais
+  de uma impressão, sem o set) deixa a carta seguir as cópias confirmadas, como a de rodapé ilegível.
+- **O ano do copyright do Pokémon não é número de carta:** "©2023 Pokémon" lido "O2oZJPekeoe"/"C202J Pekemoo" dava o 020 e
+  pôs uma Energia de Raios na SVE 020; com duas impressões "confirmadas", as cópias ilegíveis não seguiam nenhuma (uma ficou
+  na MEE 004). `footer._clean` tira o ano antes de "Pok".
+
+### Erros de método (para não repetir)
+
+- **O `mudancas.py` emparelha as cartas pela posição:** com uma carta a mais ou a menos, todas as seguintes aparecem
+  "trocadas". Num caso em que a contagem mudou, compare as listas finais (nome, set, número) em vez do relatório.
+- **O roteiro no scratchpad importa o código da produção:** a pasta do próprio roteiro vem antes no caminho. Rode com
+  `PYTHONPATH=<worktree>`, e o `python -m` com a pasta atual no worktree.
+- **A sincronia rodada de um worktree grava no banco da produção os nomes novos:** a sincronia da produção com o código antigo
+  desfaz (as 8 energias douradas voltam a "Basic X Energy") até publicar.
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.
@@ -189,3 +223,5 @@ em `gpu.md`.
   ficou identificado). Pela regra dos testes, é corrida no código: rodar a suíte em laço com `-rf` até pegar o nome.
 - As 17 foil da bancada com o rodapé borrado demais para o texto e para a forma (as Mountain e Plains da #88): outro sinal.
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.
+- Duas cartas iguais seguidas quando a de cima some de uma vez sob a mão, sem nunca aparecer saindo (a segunda Iron Valiant da
+  #125): o `jump_back` não tem onde cortar. E a Energia de Raios fraca dos 22,7 s da #125 (8 a 11 pontos por quadro).

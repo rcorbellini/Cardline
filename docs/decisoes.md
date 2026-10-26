@@ -1188,6 +1188,20 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **O que sobra:** a foil vista num quadro só (a Rampant Growth da #105, a Rosie Cotton da #92) não é marcada; 17 foil têm o rodapé
   borrado demais para o texto e para a forma.
 
+## As energias do Pokémon e as parecidas na pilha (25 e 26/10/2026)
+
+- **O pedido do dono:** a #125 (o deck deluxe do Miraidon) errou bastante; ajustar a pipeline e reprocessar, sem corrigir à mão.
+- **O que ficou:** o nome comum para as energias douradas no catálogo (`tcgdex.basic_energy_name`); o tipo da energia pela cor
+  nos grupos de arte com mais de um nome (`scan._by_color`); o buraco da pilha só com pontos espalhados pela carta
+  (`pile.spread`, 20% da altura); a corrida curta que é a parecida da vizinha sai (`pile._drop_look_alikes`), e o buraco não a
+  aceita; no Pokémon, o rodapé que não confirma a impressão escolhida nem aponta outra segue as cópias; e o ano do copyright do
+  Pokémon fora dos números do rodapé.
+- **A bancada** (os 10 casos inteiros contra a publicada): só a #125 mudou, de 57 para 59 de 61, sem as 3 inventadas, e as
+  impressões das energias; os outros 9 idênticos carta a carta. O ano do copyright e a regra do rodapé que não confirma passaram
+  na bancada recomeçada depois da pilha (`--de assemble`): só as duas Energias de Raios mudaram, para a SVE 004 (59 de 59
+  impressões).
+- **O que sobra:** a segunda Iron Valiant (a de cima some sob a mão sem aparecer saindo) e uma Energia de Raios fraca.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer
