@@ -206,7 +206,10 @@ def test_the_chosen_mode_pile_runs_even_with_the_camera_moving_and_the_automatic
     from types import SimpleNamespace
 
     moving = [{"i": i, "pan": (0.5, 0.0)} for i in range(6)]  # a câmera andou 3 larguras: a mesa, não uma pilha
+    from cardline import scan
+
     monkeypatch.setattr(pile, "recover", lambda *a, **k: None)
+    monkeypatch.setattr(scan, "_by_color", lambda s: None)
     monkeypatch.setattr(pile, "segment", lambda *a, **k: ["pilha"])
     monkeypatch.setattr(pile, "merge_phantoms", lambda runs, *a, **k: runs)
     settings = SimpleNamespace(pile_mode=True, pile_more_sets=False, pile_trace=False, pile_holes=False, workers=1)

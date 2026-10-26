@@ -1200,7 +1200,9 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   impressões das energias; os outros 9 idênticos carta a carta. O ano do copyright e a regra do rodapé que não confirma passaram
   na bancada recomeçada depois da pilha (`--de assemble`): só as duas Energias de Raios mudaram, para a SVE 004 (59 de 59
   impressões).
-- **O que sobra:** a segunda Iron Valiant (a de cima some sob a mão sem aparecer saindo) e uma Energia de Raios fraca.
+- **26/10:** a Energia de Raios que faltava não era fraca: a recarga do índice na procura de outros sets misturava de novo
+  os nomes, e `_by_color` passou a refazer a separação depois dela (#125 60 de 61; o resto idêntico).
+- **O que sobra:** a segunda Iron Valiant (a de cima some sob a mão sem aparecer saindo).
 
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 

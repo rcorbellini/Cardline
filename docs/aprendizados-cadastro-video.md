@@ -202,6 +202,12 @@ certas, nenhuma inventada, 59 impressões certas; os outros 9 casos da bancada i
 - **O ano do copyright do Pokémon não é número de carta:** "©2023 Pokémon" lido "O2oZJPekeoe"/"C202J Pekemoo" dava o 020 e
   pôs uma Energia de Raios na SVE 020; com duas impressões "confirmadas", as cópias ilegíveis não seguiam nenhuma (uma ficou
   na MEE 004). `footer._clean` tira o ano antes de "Pok".
+- **O índice recarregado desfazia a separação por nome (26/10):** a Energia de Raios limpa dos 22 s da #125 casava (23 a 50
+  pontos), mas sumia. A etapa que procura outros sets (`_pile_discover`) recarrega `s.ref`, e os grupos de arte voltavam
+  misturados: Psíquica → Raios → Psíquica virava uma Psíquica com uma pausa curta. Agora `_by_color` refaz a separação sempre
+  que o índice muda (`Scan.split_ref`) e também passa pelos quadros achados no `_pile_recover` e no `_pile_discover`. #125: 60
+  de 61; os outros 8 casos idênticos carta a carta (os 4 com grupos de mais de um nome — #88, #91, #105, #106 — rodados com o
+  código publicado a partir da mesma etapa `events`; os outros 4 não têm esses grupos).
 
 ### Erros de método (para não repetir)
 
@@ -224,4 +230,4 @@ certas, nenhuma inventada, 59 impressões certas; os outros 9 casos da bancada i
 - As 17 foil da bancada com o rodapé borrado demais para o texto e para a forma (as Mountain e Plains da #88): outro sinal.
 - Reprocessar a #91 pelo site ("Identificar cartas") para confirmar as 31 cartas; isso descarta as correções do dono.
 - Duas cartas iguais seguidas quando a de cima some de uma vez sob a mão, sem nunca aparecer saindo (a segunda Iron Valiant da
-  #125): o `jump_back` não tem onde cortar. E a Energia de Raios fraca dos 22,7 s da #125 (8 a 11 pontos por quadro).
+  #125): o `jump_back` não tem onde cortar.

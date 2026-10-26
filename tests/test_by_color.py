@@ -88,3 +88,20 @@ def test_without_names_sharing_an_art_nothing_changes(setup):
     s.records = [frame(0, 2, PURPLE)]
     scan._by_color(s)
     assert s.records[0]["grid"][0]["card"] == 2 and s.ref.groups.tolist() == [0, 1, 2, 3]
+
+
+def test_the_index_reloaded_with_other_sets_keeps_the_names_apart(setup):
+    """A #125: as cartas de outros sets recarregam o índice (`_pile_discover`), e ele voltava com as Energias num grupo de arte
+    só; a Elétrica entre duas Psíquicas virava a mesma cópia. E o quadro achado na reconferência também passa pela cor."""
+    s = setup
+    s.records = [frame(0, 0, PURPLE)]
+    scan._by_color(s)
+    s.records.append(frame(1, 0, YELLOW))  # a reconferência achou a Elétrica como Psíquica
+    scan._by_color(s)
+    assert s.records[1]["grid"][0]["card"] == 1
+    s.ref = RefIndex(card_ids=list(s.ref.card_ids), card_sets=list(s.ref.card_sets), kp=s.ref.kp, desc=s.ref.desc,
+                     owner=s.ref.owner, offsets=s.ref.offsets, sizes=s.ref.sizes, groups=np.array([0, 0, 0, 3]))
+    s.records.append(frame(2, 2, YELLOW))
+    scan._by_color(s)
+    assert s.records[2]["grid"][0]["card"] == 1
+    assert len({int(g) for g in s.ref.groups[:3]}) == 3
