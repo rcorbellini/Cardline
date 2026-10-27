@@ -1021,7 +1021,7 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   chave ligada; a visibilidade é do `syncNarrationMode`, não do `data-kinds`). O rodapé da chave muda com o modo. Sem a
   voz instalada, só "Texto na tela" fica habilitado. Em 320 px os botões do `.seg` perdem um pouco de espaço para caber.
 
-### Estilo do overlay: cores, vidro líquido e fundo do site (16/10/2026)
+### Estilo do overlay: cores, painéis (caixa, vidro ou sem caixa) e fundo do site (16/10/2026)
 - **Onde:** "Estilo do overlay" (antes "Cores do overlay"), na nova pipeline e na página da abertura. Ao lado do seletor
   de cores ganha o grupo "Estilo", com duas chaves (cada uma com o seu "i"): **Vidro líquido** e **Fundo de cartas do
   site**. A prévia mostra o efeito (`.ovpreview.glass` e `.site`). Os dois valem com o vídeo com overlay ligado.
@@ -1047,6 +1047,15 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   Pokémon azul e amarelo).
 - **Nome:** "Vidro líquido" é o nome que o site já usa (veja o começo deste documento); o dono pediu para ver um nome
   melhor, então fica uma sugestão aberta: "Vidro" ou "Efeito vidro".
+- **Painéis: Caixa | Vidro | Sem caixa (26/10/2026, pedido do dono):** "um mais simples, onde não tem o box de fundo,
+  só o valor indo somando em outro valor". Vidro e sem caixa são jeitos de desenhar o mesmo painel, então a chave do
+  vidro virou um `.seg` de três (com o "i" explicando cada um) e o nome ficou "Vidro", a sugestão em aberto acima. Sem
+  caixa (`"minimal": true`): nenhum painel tem corpo (`Sprite.body` só liga o contorno do texto, 7,5% da letra, escuro;
+  claro num texto escuro). O painel do topo vira só o total, grande, de tudo o que já saiu (um número só, mesmo com
+  vários boosters); a etiqueta vira só o preço, grande, na cor da faixa de preço, e é ele que voa até o total (no
+  painel sólido, a etiqueta fica e uma cópia voa). Na capa, sem o ícone do painel, o booster voa até o total e some no
+  caminho. A prévia (`.ovpreview.minimal`) esconde o resto e põe o contorno com `text-shadow`. O chip da pipeline diz
+  "Sem caixa".
 
 ### Editor de sets do cadastro, no padrão das listas (19/10/2026)
 - **O pedido do dono:** o editor de sets deve ser como as listas (deck e coleção): a 1ª linha é o **Automático** e as outras são

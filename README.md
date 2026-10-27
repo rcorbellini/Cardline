@@ -298,10 +298,12 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      direita). A chave **Logo do cardline no vídeo** (nova pipeline e página da pipeline) vem ligada, e só os planos
      pagos e o administrador a desligam: no plano grátis o logo fica sempre (a chave aparece travada).
    - **Estilo do overlay:** além das três cores (fundo dos painéis, destaque e texto) e das combinações prontas (as de
-     Lorcana, Magic e Pokémon são as do site), há duas chaves: **Vidro líquido** (painéis translúcidos, com o que
-     passa atrás borrado, como o site) e **Fundo de cartas do site** (a capa e o resumo com o fundo do site, nas
-     cores do jogo, no lugar do vídeo desfocado). Na API, `colors` aceita `"fundo,destaque,texto,vidro,fundo"` (as
-     palavras `vidro` e `fundo` depois das cores) e `{"glass": true, "backdrop": "site"}` no `PATCH`.
+     Lorcana, Magic e Pokémon são as do site), há os **Painéis**: **Caixa** (os sólidos de sempre), **Vidro**
+     (translúcidos, com o que passa atrás borrado, como o site) ou **Sem caixa** (só os valores, com contorno: o total
+     no topo e o preço de cada carta, que aparece solto perto dela e voa até o total, que vai somando), e a chave
+     **Fundo de cartas do site** (a capa e o resumo com o fundo do site, nas cores do jogo, no lugar do vídeo
+     desfocado). Na API, `colors` aceita `"fundo,destaque,texto,vidro,fundo"` (as palavras `vidro` ou `simples` e
+     `fundo` depois das cores) e `{"glass": true, "backdrop": "site"}` ou `{"minimal": true}` no `PATCH`.
    - **Evolução das listas no vídeo:** a chave **Evolução das listas no vídeo** (na nova pipeline e na página da
      abertura, desligada por padrão) faz o overlay mostrar, logo depois da etiqueta de cada carta marcada, um cartão
      com cada lista dela: o leque das cartas dela, a barra subindo ("4/10"; "COMPLETA" quando a última carta fecha a lista) e o valor que falta para completar. O ponto de

@@ -43,6 +43,7 @@ WHITE = (255, 255, 255, 255)
 MUTED = (178, 188, 214, 255)
 DIM = (255, 255, 255, 46)
 INK = (14, 18, 34, 255)  # texto escuro sobre uma cor clara (selo da raridade, ícone do set)
+OUTLINE = (10, 12, 22, 255)  # o contorno do texto no estilo sem caixa
 
 POP_IN = 0.35  # duração das animações, em segundos
 FADE_OUT = 0.25
@@ -88,24 +89,29 @@ HEX = re.compile(r"#?[0-9A-Fa-f]{6}")
 
 def parse_colors(value: dict | str | None) -> dict[str, str | bool] | None:
     """O estilo do overlay: as cores {"panel", "accent", "text"} em #RRGGBB (ou "RRGGBB,RRGGBB,RRGGBB", nessa ordem) e,
-    se ligados, `"glass": true` (o vidro líquido) e `"backdrop": "site"` (o fundo de cartas do site na capa e no resumo;
-    na forma de texto, as palavras "vidro" e "fundo" depois das cores). None quando é tudo o padrão (ou não veio);
-    ValueError quando uma cor não é cor."""
+    se ligados, `"glass": true` (o vidro líquido), `"minimal": true` (sem caixa: só os valores, com contorno) e
+    `"backdrop": "site"` (o fundo de cartas do site na capa e no resumo; na forma de texto, as palavras "vidro",
+    "simples" e "fundo" depois das cores). Vidro e sem caixa são jeitos de desenhar o painel: com os dois, fica o sem
+    caixa. None quando é tudo o padrão (ou não veio); ValueError quando uma cor não é cor."""
     if not value:
         return None
     flags: dict[str, str | bool] = {}
     if isinstance(value, str):
         parts = [p.strip() for p in value.split(",")]
         extra, parts = parts[len(DEFAULT_COLORS):], parts[:len(DEFAULT_COLORS)]
-        if len(parts) != len(DEFAULT_COLORS) or any(e not in ("vidro", "fundo") for e in extra):
+        if len(parts) != len(DEFAULT_COLORS) or any(e not in ("vidro", "simples", "fundo") for e in extra):
             raise ValueError("Informe as três cores do overlay: fundo, destaque e texto.")
         value = dict(zip(DEFAULT_COLORS, parts))
-        if "vidro" in extra:
+        if "simples" in extra:
+            flags["minimal"] = True
+        elif "vidro" in extra:
             flags["glass"] = True
         if "fundo" in extra:
             flags["backdrop"] = "site"
     else:
-        if value.get("glass"):
+        if value.get("minimal"):
+            flags["minimal"] = True
+        elif value.get("glass"):
             flags["glass"] = True
         if value.get("backdrop") == "site":
             flags["backdrop"] = "site"
@@ -170,6 +176,7 @@ class Theme:
     text: tuple[int, int, int] = WHITE[:3]
     muted_rgb: tuple[int, int, int] = MUTED[:3]
     glass: bool = False  # o vidro líquido: painéis translúcidos, borrados, com a borda acesa
+    minimal: bool = False  # sem caixa: só o texto, com contorno; no vídeo, o total no topo e o preço que voa até ele
     site_bg: bool = False  # a capa e o resumo com o fundo de cartas do site, no lugar do vídeo desfocado
 
     @classmethod
@@ -179,7 +186,8 @@ class Theme:
             return cls()
         panel, accent, text = (rgba(colors[k])[:3] for k in DEFAULT_COLORS)
         return cls(panel, accent, text, mix(text, panel, 0.3) if (panel, accent, text) != (PANEL[:3], GOLD[:3], WHITE[:3]) else MUTED[:3],
-                   glass=bool(colors.get("glass")), site_bg=colors.get("backdrop") == "site")
+                   glass=bool(colors.get("glass")), site_bg=colors.get("backdrop") == "site",
+                   minimal=bool(colors.get("minimal")))
 
     @property
     def light(self) -> bool:
@@ -249,10 +257,15 @@ class Sprite:
         self.d = ImageDraw.Draw(self.im)
         self.mask: Image.Image | None = None  # o corpo de vidro (o que borra o que passa atrás)
         self.glass_tint: tuple | None = None
+        self.stroke = False  # sem caixa: o texto ganha contorno para ser lido sobre o vídeo
 
     def body(self, box, r, th, fill, outline=None, width=0):
         """O corpo de um painel: sólido (o `fill` e o contorno) ou, no vidro líquido, translúcido, com o reflexo em cima
-        e a borda acesa; o que passa atrás dele sai borrado (`blend_scaled`)."""
+        e a borda acesa; o que passa atrás dele sai borrado (`blend_scaled`). No estilo sem caixa, não há corpo: o texto
+        do painel ganha contorno."""
+        if th.minimal:
+            self.stroke = True
+            return
         if not th.glass:
             self.rrect(box, r, fill=fill, outline=outline, width=width)
             return
@@ -289,7 +302,10 @@ class Sprite:
             self.d.rounded_rectangle(*args, **kw)
 
     def text(self, xy, s, weight, size, fill, anchor="la"):
-        self.d.text((xy[0] * SS, xy[1] * SS), s, font=font(weight, int(size * SS)), fill=fill, anchor=anchor)
+        kw = {}
+        if self.stroke:  # contorno escuro (ou claro, num texto escuro), na proporção da letra
+            kw = {"stroke_width": max(1, round(size * 0.075 * SS)), "stroke_fill": WHITE if luminance(fill) < 0.19 else OUTLINE}
+        self.d.text((xy[0] * SS, xy[1] * SS), s, font=font(weight, int(size * SS)), fill=fill, anchor=anchor, **kw)
 
     def textlen(self, s, weight, size) -> float:
         return self.d.textlength(s, font=font(weight, int(size * SS))) / SS
@@ -500,6 +516,8 @@ class Overlay:
     # ---- sprites ---------------------------------------------------------------------------
 
     def _tag(self, c: dict) -> Image.Image:
+        if self.theme.minimal:  # sem caixa: só o preço, que depois voa até o total
+            return self._loose_price(c)
         u = self.u
         pad = 26 * u
         name = card_name(c)
@@ -551,9 +569,23 @@ class Overlay:
         color = rarity.color(name, self.game)
         return vivid(color) if self.theme.glass else color
 
+    def _loose_price(self, c: dict) -> Image.Image:
+        """O preço solto do estilo sem caixa: grande, na cor da faixa de preço, com contorno."""
+        u = self.u
+        text = self.money.fmt(c.get("price_usd"), sign=c.get("price_usd") is not None)
+        s = Sprite(1, 1)
+        s.stroke = True
+        w = s.textlen(text, "ExtraBold", 64 * u) + 48 * u
+        s = Sprite(w, 110 * u)
+        s.stroke = True
+        s.text((w / 2, 55 * u), text, "ExtraBold", 64 * u, price_color(c.get("price_usd")), anchor="mm")
+        return s.done(shadow=8 * u)
+
     def _flyer(self, c: dict) -> Image.Image | None:
         if c.get("price_usd") is None:
             return None
+        if self.theme.minimal:  # a própria etiqueta voa
+            return self._loose_price(c)
         u = self.u
         text = self.money.fmt(c["price_usd"], sign=True)
         w = Sprite(1, 1).textlen(text, "ExtraBold", 48 * u) + 40 * u
@@ -758,6 +790,35 @@ class Overlay:
             total += p * clamp01((t - self.arrive[k]) / COUNT_UP)
         return total
 
+    def _total_sprite(self, total_text: str) -> Image.Image:
+        """O painel do topo do estilo sem caixa: só o total, grande e com contorno."""
+        key = ("simples", total_text)
+        if key not in self._hud_cache:
+            u = self.u
+            s = Sprite(1, 1)
+            s.stroke = True
+            w = s.textlen(total_text, "ExtraBold", 96 * u) + 60 * u
+            s = Sprite(w, 150 * u)
+            s.stroke = True
+            s.text((w / 2, 75 * u), total_text, "ExtraBold", 96 * u, self.theme.white, anchor="mm")
+            self._hud_cache[key] = s.done(shadow=10 * u)
+        return self._hud_cache[key]
+
+    def _panel_at(self, t: float) -> tuple[Image.Image, float, float, float]:
+        """O painel do topo no instante t: o de cada estilo, ou, sem caixa, só o total de tudo o que já saiu (um número
+        só, que vai somando), com o pulso de cada valor que chega."""
+        if not self.theme.minimal:
+            hud, cx, cy, pulse, _ = self._hud_at(t)
+            return hud, cx, cy, pulse
+        shown = [k for k, c in enumerate(self.cards) if c["t"] <= t]
+        img = self._total_sprite(self.money.fmt(self._total_at(t, shown)))
+        pulse = 1.0
+        for k in shown:
+            x = (t - self.arrive[k]) / PULSE
+            if 0 <= x <= 1 and self.cards[k].get("price_usd"):
+                pulse = 1 + 0.08 * math.sin(math.pi * x)
+        return img, self.W / 2, 40 * self.u + img.height / 2, pulse
+
     def _hud_at(self, t: float) -> tuple[Image.Image, float, float, float, list[int]]:
         """O painel no instante t do vídeo: sprite, centro, escala do pulso e as cartas do booster atual."""
         current = max((k for k, c in enumerate(self.cards) if c["t"] <= t), default=None)
@@ -782,7 +843,7 @@ class Overlay:
 
     def draw(self, frame: np.ndarray, t: float) -> None:
         u = self.u
-        hud, hud_cx, hud_cy, pulse, _ = self._hud_at(t)
+        hud, hud_cx, hud_cy, pulse = self._panel_at(t)
         if not self.intro and t < HUD_IN:  # sem capa, o painel desce do topo; com capa, ele já está no lugar
             e = ease_out(clamp01(t / HUD_IN))
             blend_scaled(frame, hud, hud_cx, hud_cy - (1 - e) * 40 * u, pulse, e)
@@ -798,14 +859,19 @@ class Overlay:
             scale = 0.82 + 0.18 * ease_out_back(x)
             opacity = clamp01(x * 1.6) * (1 - clamp01((t - end) / FADE_OUT))
             cx, cy = self.tag_pos[k]
-            blend_scaled(frame, self.tags[k], cx, cy, scale, opacity)
-
             flyer = self.flyers[k]
             fx = (t - start - POP_IN) / FLY
+            loose = self.theme.minimal and flyer is not None  # sem caixa: o preço aparece e ele mesmo voa
+            if not loose or fx < 0:
+                blend_scaled(frame, self.tags[k], cx, cy, scale * (1.1 if loose else 1.0), opacity)
             if flyer is not None and 0 <= fx <= 1:
                 e = ease_in_out(fx)
-                sx, sy = cx + self.tags[k].width * 0.28, cy
-                tx, ty = hud_cx + hud.width / 2 - 178 * u, hud_cy - 10 * u  # centro do total no painel
+                if loose:
+                    sx, sy = cx, cy
+                    tx, ty = hud_cx, hud_cy
+                else:
+                    sx, sy = cx + self.tags[k].width * 0.28, cy
+                    tx, ty = hud_cx + hud.width / 2 - 178 * u, hud_cy - 10 * u  # centro do total no painel
                 px, py = sx + (tx - sx) * e, sy + (ty - sy) * e - math.sin(math.pi * e) * 120 * u
                 blend_scaled(frame, flyer, px, py, 1.1 - 0.35 * e, 1 - 0.6 * e ** 3)
         if self.list_events:
@@ -961,7 +1027,7 @@ class Overlay:
         blend_scaled(frame, cov["glow"], cx, cy, 1.0, 0.9 * k_bg)
         hud_op = clamp01((x_out - 0.45) / 0.55)  # o painel do topo aparece enquanto o booster chega
         if hud_op > 0:
-            hud, hcx, hcy, _, _ = self._hud_at(0.0)
+            hud, hcx, hcy, _ = self._panel_at(0.0)
             blend_scaled(frame, hud, hcx, hcy, 1.0, hud_op)
         x_txt = clamp01((t - 0.35 * self.intro_in) / (0.75 * self.intro_in))
         txt_op = ease_in_out(x_txt) * (1 - clamp01(x_out * 2.5))
@@ -974,7 +1040,11 @@ class Overlay:
         floating = math.sin(2 * math.pi * max(0.0, t - self.intro_in) / 2.4) * 7 * u * (1 - x_out)
         rise = (1 - ease_out(x_in)) * 150 * u
         pop = 0.6 + 0.4 * ease_out_back(x_in)
-        hx, hy, hh = self._hud_icon()
+        if self.theme.minimal:  # sem caixa não há ícone: o booster voa até o total e some no caminho
+            hud, hx, hy, _ = self._panel_at(0.0)
+            hh = hud.height
+        else:
+            hx, hy, hh = self._hud_icon()
         e = ease_in_out(x_out)
         side = [(-1, 1), (1, 2)] if len(images) == 3 else [(1, 1)] if len(images) == 2 else []
         for offset, i in side:  # os outros boosters, em leque atrás do primeiro
@@ -988,7 +1058,8 @@ class Overlay:
             main = shine(main, sweep)
         scale = pop + (hh / main.height - pop) * e
         px, py = cx + (hx - cx) * e, cy + rise + floating + (hy - cy) * e
-        blend_posed(frame, main, px, py, scale, (-10 + 7 * ease_out(x_in)) * (1 - e), clamp01(x_in * 2.2))
+        fade = 1 - ease_in_out(clamp01((x_out - 0.4) / 0.6)) if self.theme.minimal else 1.0
+        blend_posed(frame, main, px, py, scale, (-10 + 7 * ease_out(x_in)) * (1 - e), clamp01(x_in * 2.2) * fade)
         return frame
 
     def _draw_chase(self, frame: np.ndarray, cards: list[dict], t: float, x_out: float) -> None:
@@ -1044,7 +1115,7 @@ class Overlay:
             s.text((ox + w / 2, oy + head - 34 * u), line, "SemiBold", 25 * u, th.result(diff >= 0), anchor="mm")
         y = oy + head
         for i, c in enumerate(rows):
-            if i == 0:
+            if i == 0 and not th.minimal:  # sem caixa, a faixa da mais valiosa também sai
                 s.rrect([ox + 18 * u, y + 3 * u, ox + w - 18 * u, y + row_h - 3 * u], 18 * u,
                         fill=th.gold(38), outline=th.gold(200), width=2 * u)
             mid = y + row_h / 2
@@ -1199,7 +1270,7 @@ class SealedOverlay(Overlay):
             s.text((ox + w / 2, oy + head - 34 * u), line, "SemiBold", 25 * u, th.result(diff >= 0), anchor="mm")
         y = oy + head
         for i, (code, items) in enumerate(rows):
-            if i == 0:
+            if i == 0 and not th.minimal:  # sem caixa, a faixa da mais valiosa também sai
                 s.rrect([ox + 18 * u, y + 3 * u, ox + w - 18 * u, y + row_h - 3 * u], 18 * u,
                         fill=th.gold(38), outline=th.gold(200), width=2 * u)
             mid = y + row_h / 2

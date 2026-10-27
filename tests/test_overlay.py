@@ -277,6 +277,35 @@ def test_the_style_adds_the_glass_and_the_site_backdrop_to_the_colors():
         parse_colors("060914,E14BD8,FFFFFF,neon")
 
 
+def test_without_boxes_only_the_values_show_and_the_price_flies_into_the_total():
+    """Sem caixa: o painel do topo é só o total (sem fundo), a etiqueta é só o preço, e é ele que voa até o total."""
+    from cardline.overlay import FLY, POP_IN, Theme, parse_colors
+
+    assert parse_colors("0C1126,F2C14E,FFFFFF,simples") == {"panel": "#0C1126", "accent": "#F2C14E", "text": "#FFFFFF",
+                                                           "minimal": True}
+    both = parse_colors({"panel": "#0C1126", "glass": True, "minimal": True})  # vidro e sem caixa: fica o sem caixa
+    assert both["minimal"] and "glass" not in both and not Theme.of(both).glass
+    scan = {"cards": [card(1.0, "Mickey", price=2.5), card(4.0, "Stitch", price=1.0)]}
+    plain = Overlay(scan, Money("USD", 1.0), (360, 640), 12, theme=Theme.of(both))
+    solid = Overlay(scan, Money("USD", 1.0), (360, 640), 12)
+    assert plain.tags[0].height < solid.tags[0].height * 0.7 and plain.tags[0].width < solid.tags[0].width  # só o preço
+    gray = np.full((640, 360, 3), 128, np.uint8)
+    a, b = gray.copy(), gray.copy()
+    plain.draw(a, 3.0)
+    solid.draw(b, 3.0)
+    corner = (slice(20, 40), slice(30, 60))  # onde o painel sólido tem fundo, à esquerda do total
+    assert (a[corner] == 128).all() and not (b[corner] == 128).all()
+    hud, cx, cy, _ = plain._panel_at(3.0)
+    assert hud.width < solid._panel_at(3.0)[0].width and cy < 640 * 0.1
+    # o preço sai do lugar da etiqueta e chega no centro do total: no meio do voo, está entre os dois
+    sx, sy = plain.tag_pos[0]
+    mid = gray.copy()
+    plain.draw(mid, 1.0 + POP_IN + FLY / 2)
+    rows = np.where((np.abs(mid.astype(int) - 128).sum(axis=2) > 60).any(axis=1))[0]
+    assert any(cy + 30 < r < sy - 30 for r in rows)
+    assert plain._total_at(10.0, [0, 1]) == pytest.approx(3.5)  # o total soma tudo, um número só
+
+
 def test_the_glass_blurs_what_is_behind_the_panels_and_solid_keeps_it_untouched():
     from cardline.overlay import Theme, parse_colors, site_backdrop
     scan = {"cards": [card(1.0, "Mickey")]}
