@@ -2505,40 +2505,17 @@ function renderRun() {
 
   const overlayStep = r.steps.find(s => s.name === 'overlay');
   const videoCur = r.options?.currency || 'USD';
-  const curControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Moeda do vídeo com overlay</span>
-    <div class="seg" role="group" aria-label="Moeda do vídeo com overlay">${['USD', 'BRL'].filter(c => c in S.meta.rates).map(c =>
-      `<button data-action="video-currency" data-cur="${c}" aria-pressed="${c === videoCur}" ${active(r) ? 'disabled' : ''}>${sym(c)}</button>`).join('')}</div></div>`;
-  const logoOn = !!r.options?.logo, canLogo = logoOn || !!S.meta.logo?.default;  // ligar usa o logo padrão
-  const logoControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Logo no vídeo</span>
-    <div class="seg" role="group" aria-label="Logo no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
-      `<button data-action="video-logo" data-on="${on}" aria-pressed="${on === logoOn}" ${active(r) || (on && !canLogo) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
-  const cols = ovColors(r.options?.colors);
-  const colorsControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Estilo do overlay</span>
-    <button class="colorchips" data-action="video-colors" ${active(r) ? 'disabled' : ''} title="Mudar o estilo do overlay: cores, painéis e fundo">${
-      Object.values(cols).map(c => `<i style="background:${c}"></i>`).join('')}<span>${ovPanel(r.options?.colors) === 'minimal' ? 'Sem caixa'
-        : isDefaultColors(cols) ? 'Padrão' : 'Personalizadas'}</span></button></div>`;
-  const topOn = !!r.options?.top_cards;
-  const topControl = r.kind !== 'abertura' || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Cartas mais valiosas na capa</span>
-    <div class="seg" role="group" aria-label="Cartas mais valiosas na capa">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
-      `<button data-action="video-topcards" data-on="${on}" aria-pressed="${on === topOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
-  const brandOn = r.options?.brand !== false, canDropBrand = !S.quota || S.quota.brand_removable;
-  const brandControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Logo do cardline no vídeo${canDropBrand ? '' : infoBtn('No plano grátis o logo do cardline fica sempre no vídeo.')}</span>
-    <div class="seg" role="group" aria-label="Logo do cardline no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
-      `<button data-action="video-brand" data-on="${on}" aria-pressed="${on === brandOn}" ${active(r) || (!on && !canDropBrand) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
-  const listOn = !!r.options?.list_progress;
-  const listControl = r.kind !== 'abertura' || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Evolução das listas no vídeo</span>
-    <div class="seg" role="group" aria-label="Evolução das listas no vídeo">${[[true, 'Com'], [false, 'Sem']].map(([on, label]) =>
-      `<button data-action="video-listprog" data-on="${on}" aria-pressed="${on === listOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
-  const muteOn = !!r.options?.mute;
-  const muteControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Som original do vídeo</span>
-    <div class="seg" role="group" aria-label="Som original do vídeo">${[[false, 'Com'], [true, 'Sem']].map(([on, label]) =>
-      `<button data-action="video-mute" data-on="${on}" aria-pressed="${on === muteOn}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
-  const musicOn = r.options?.music || '';
-  const musicControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Música de fundo</span>
-    <span class="musicpick"><select id="r-music" aria-label="Música de fundo" data-prev="${esc(musicOn)}" ${active(r) ? 'disabled' : ''}>${musicOptions(musicOn)}</select>
-      <button type="button" class="btn ghost small" data-action="music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span></div>${
-    musicOn ? `<div class="vidbar"><span>Volume da música</span>${volumeControl('r-music-vol', r.options?.music_volume, active(r),
-      '<button type="button" class="btn ghost small" data-action="music-preview" title="Ouvir 10 s do vídeo com a música neste volume">Ouvir</button>')}</div>` : ''}`;
+  // as opções do vídeo: as mesmas linhas e folhas da nova pipeline (videoRowsHtml), embaixo do player, com a moeda na frente
+  const curSeg = `<span class="seg" role="group" aria-label="Moeda do vídeo">${['USD', 'BRL'].filter(c => c in S.meta.rates).map(c =>
+    `<button data-action="video-currency" data-cur="${c}" aria-pressed="${c === videoCur}" ${active(r) ? 'disabled' : ''}>${sym(c)}</button>`).join('')}</span>`;
+  const optRows = cadastro || r.options?.overlay === false || RORUN() ? ''
+    : `<div class="kv formrows vrows">${videoRowsHtml(runVideoOpts(r), { kind: r.kind, disabled: active(r), top: setRow('Moeda', curSeg) })}</div>`;
+  // mudou uma opção: o vídeo fica desatualizado, e o refazer fica aqui, junto das opções (o mesmo "resume" do rodapé dos passos)
+  const videoOnly = ['overlay', 'narrate'].includes((r.resume_from || '').split(':')[0]);
+  const pend = canRun && r.status === 'stale' && ['overlay', 'narrate'].some(n => r.steps.find(s => s.name === n)?.status === 'stale')
+    ? `<div class="vidpend"><p><b>Vídeo desatualizado.</b> ${videoOnly ? 'As mudanças entram quando ele for refeito, sem identificar as cartas de novo.'
+      : 'As mudanças entram quando a pipeline for reprocessada, junto com as edições das cartas.'}</p>
+      <button class="btn ghost small" data-action="resume">${videoOnly ? 'Refazer o vídeo' : 'Reprocessar'}</button></div>` : '';
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
@@ -2558,10 +2535,10 @@ function renderRun() {
   const whereControl = nets.length ? `<div class="vidbar"><span>Onde assistir</span>
     <div class="seg" role="group" aria-label="Onde assistir">${[['aqui', 'Aqui'], ...nets.map(e => [e.net, e.label])].map(([k, label]) =>
       `<button data-action="video-where" data-where="${k}" aria-pressed="${(where?.net || 'aqui') === k}">${label}</button>`).join('')}</div></div>` : '';
-  const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : curControl + logoControl + colorsControl + topControl + listControl + brandControl + muteControl + musicControl + modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
+  const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
-       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : ''));
+       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + pend + optRows);
   patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">Vídeo com overlay</h3></div>${videoBody}</section>` : '');
   renderOriginal(r);
   renderNarration(r);
@@ -3311,10 +3288,9 @@ const volumeControl = (id, value, disabled, extra = '') => {
     ${disabled ? 'disabled' : ''}><output for="${id}">${v}%</output>${extra}</span>`;
 };
 let soundPreview = null;
-async function previewSound(btn) {  // 10 s do vídeo, a partir de onde ele está, com a música no volume do controle
+async function previewSound(btn, vol) {  // 10 s do vídeo, a partir de onde ele está, com a música no volume do controle
   if (soundPreview) { soundPreview.pause(); soundPreview = null; btn.textContent = 'Ouvir'; return; }
   const video = $('#view-run video'), t = video && !video.ended ? video.currentTime : (S.run.narration?.intro || 0);
-  const vol = $('#r-music-vol').value;
   btn.textContent = '…';
   btn.disabled = true;
   try {
@@ -3796,21 +3772,6 @@ $('#view-run').addEventListener('input', ev => {
   } else line.texto = el.value;
   narrEdited();
 });
-$('#view-run').addEventListener('input', ev => {  // o número do volume acompanha o dedo
-  if (ev.target.id === 'r-music-vol') ev.target.nextElementSibling.textContent = `${ev.target.value}%`;
-});
-$('#view-run').addEventListener('change', async ev => {  // o volume da música: vale ao reprocessar (refaz só a mistura)
-  if (ev.target.id !== 'r-music-vol') return;
-  try { await api(`/api/runs/${S.run.id}`, json({ music_volume: +ev.target.value }, 'PATCH')); await refresh(); }
-  catch (e) { notice(e.message); }
-});
-$('#view-run').addEventListener('change', async ev => {  // a música de fundo: vale ao reprocessar (refaz só a mistura)
-  if (ev.target.id !== 'r-music') return;
-  const value = await chooseMusic(ev.target);
-  if (value === null) return;
-  try { await api(`/api/runs/${S.run.id}`, json({ music: value || null }, 'PATCH')); await refresh(); }
-  catch (e) { notice(e.message); }
-});
 $('#view-run').addEventListener('change', ev => {  // os menus de uma fala: quando entra, o estilo e a posição na tela
   const el = ev.target.closest('#r-script select[data-field]');
   if (!el) return;
@@ -3963,8 +3924,6 @@ $('#view-run').addEventListener('click', async ev => {
       narrEdited();
       return;
     }
-    if (action === 'music-play') { playMusic($('#r-music').value, target); return; }
-    if (action === 'music-preview') { previewSound(target); return; }
     if (action === 'narration-off') {
       if (!await ask('Desligar a narração?', { ok: 'Desligar',
         text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
@@ -4016,7 +3975,6 @@ $('#view-run').addEventListener('click', async ev => {
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
     if (action === 'edit-paid') { editPaid(); return; }
-    if (action === 'video-colors') { editColors(S.run); return; }
     if (action === 'edit-card') { editCard(target.dataset.uid); return; }
     if (action === 'unsure-pick') { pickUnsure(target.dataset.uid); return; }
     if (action === 'foil-yes' || action === 'foil-no') {  // "Não é" também grava o acabamento (manual): a sugestão não volta
@@ -4040,26 +3998,6 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'video-currency') {
       if (target.getAttribute('aria-pressed') === 'true') return;
       await api(`/api/runs/${id}`, json({ currency: target.dataset.cur }, 'PATCH'));
-    }
-    if (action === 'video-mute') {  // vale ao reprocessar (o vídeo é refeito a partir do overlay)
-      if (target.getAttribute('aria-pressed') === 'true') return;
-      await api(`/api/runs/${id}`, json({ mute: target.dataset.on === 'true' }, 'PATCH'));
-    }
-    if (action === 'video-topcards') {  // vale ao reprocessar
-      if (target.getAttribute('aria-pressed') === 'true') return;
-      await api(`/api/runs/${id}`, json({ top_cards: target.dataset.on === 'true' }, 'PATCH'));
-    }
-    if (action === 'video-brand') {  // vale ao reprocessar
-      if (target.getAttribute('aria-pressed') === 'true') return;
-      await api(`/api/runs/${id}`, json({ brand: target.dataset.on === 'true' }, 'PATCH'));
-    }
-    if (action === 'video-listprog') {  // vale ao reprocessar
-      if (target.getAttribute('aria-pressed') === 'true') return;
-      await api(`/api/runs/${id}`, json({ list_progress: target.dataset.on === 'true' }, 'PATCH'));
-    }
-    if (action === 'video-logo') {  // vale ao reprocessar (o vídeo é refeito a partir do overlay)
-      if (target.getAttribute('aria-pressed') === 'true') return;
-      await api(`/api/runs/${id}`, json({ logo: target.dataset.on === 'true' ? S.meta.logo?.default : null }, 'PATCH'));
     }
     await refresh();
   } catch (e) { notice(e.message); }
@@ -4397,29 +4335,183 @@ const colorsParam = colors => {
   const f = ovFlags(colors);
   return [...Object.values(ovColors(colors)), ...(f.minimal ? ['simples'] : f.glass ? ['vidro'] : []), ...(f.backdrop ? ['fundo'] : [])].join(',');
 };
-// na pipeline: muda as cores e deixa o vídeo para reprocessar
-function editColors(r) {
-  $('#dlgbody').innerHTML = `<form class="editcard" id="colors-form">
-    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <h2>Estilo do overlay</h2>
-    <p class="muted">As cores (o fundo dos painéis, o destaque e o texto), o jeito dos painéis e o fundo de cartas do site. O vídeo
-      muda quando a pipeline for reprocessada.</p>
-    <div class="colorsui" id="colors-edit"></div>
-    <p class="error" id="colors-error" hidden></p>
-    <div class="actions"><button type="button" class="btn ghost" id="colors-reset">Voltar às padrão</button>
-      <button class="btn">Salvar</button></div>
-  </form>`;
-  setColors($('#colors-edit'), r.options?.colors);
-  $('#colors-reset').onclick = () => setColors($('#colors-edit'), null);
+// ---- o vídeo com os preços: linhas com o resumo, e cada uma abre uma folha (docs/design.md, "O vídeo com os preços") ----
+// A nova pipeline e a página da pipeline usam as mesmas linhas e as mesmas folhas. `v` são as opções do vídeo, com os nomes de
+// runs.options: overlay, colors, top_cards, list_progress, logo (o arquivo; '' é sem logo), brand, mute, music, music_volume,
+// narration e narration_mode. As folhas devolvem só o que mudou.
+const musicName = id => [...(S.meta.music?.library || []), ...(S.meta.music?.mine || [])].find(x => x.id === id)?.name || 'música';
+const canDropBrand = () => !S.quota || S.quota.brand_removable;  // no plano grátis o logo do cardline fica sempre
+function videoSummary(v) {
+  const c = v.colors;
+  return {
+    style: `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${
+      ovPanel(c) === 'minimal' ? 'Sem caixa' : isDefaultColors(c) ? 'Padrão' : 'Personalizado'}`,
+    extras: v.top_cards && v.list_progress ? '3 mais valiosas e listas' : v.top_cards ? '3 mais valiosas na capa'
+      : v.list_progress ? 'evolução das listas' : 'nenhum',
+    logos: v.logo && v.brand ? 'o seu e o do cardline' : v.logo ? 'só o seu' : v.brand ? 'só o do cardline' : 'nenhum',
+    sound: `${v.mute ? 'sem o original' : 'com o original'} · ${v.music ? esc(musicName(v.music)) : 'sem música'}`,
+    script: v.narration ? esc(S.meta.narration?.modes?.[v.narration_mode || 'voz'] || 'ligado') : 'desligado',
+  };
+}
+const VIDEO_ROWS = [['style', 'Estilo'], ['extras', 'Destaques'], ['logos', 'Logos'], ['sound', 'Som'], ['script', `Roteiro ${BETA}`]];
+// `script`: a linha do roteiro (na pipeline, o roteiro tem o card dele); `top`: as linhas que vêm antes (a chave do vídeo, a moeda)
+function videoRowsHtml(v, { kind, disabled = false, script = false, top = '' }) {
+  if (v.overlay === false) return top;  // sem o vídeo, as linhas somem
+  const sum = videoSummary(v);
+  return top + VIDEO_ROWS.filter(([k]) => (k !== 'extras' || kind === 'abertura') && (k !== 'script' || script)).map(([k, label]) =>
+    `<div class="vrow"><button type="button" data-vsheet="${k}" ${disabled ? 'disabled' : ''}><span class="k">${label}</span>
+      <span class="v">${sum[k]}</span><span class="chev" aria-hidden="true">›</span></button></div>`).join('');
+}
+// na página da pipeline: as opções guardadas (runs.options) no formato das folhas, e a gravação do que mudou num PATCH só
+const runVideoOpts = r => {
+  const o = r.options || {};
+  return { overlay: o.overlay !== false, colors: o.colors || null, top_cards: !!o.top_cards, list_progress: !!o.list_progress,
+    logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
+    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50 };
+};
+async function saveRunVideo(r, changed) {  // vale ao reprocessar: o vídeo fica desatualizado (a música refaz só a mistura)
+  const body = {};
+  for (const k of ['colors', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume']) if (k in changed) body[k] = changed[k];
+  if ('logo' in changed) body.logo = changed.logo || null;
+  if ('music' in changed) body.music = changed.music || null;
+  if (!Object.keys(body).length) return;
+  await api(`/api/runs/${r.id}`, json(body, 'PATCH'));
+  await refresh();
+}
+$('#view-run').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-vsheet]');
+  if (!b || !S.run || b.disabled) return;
+  const r = S.run;
+  videoSheet(b.dataset.vsheet, runVideoOpts(r), { kind: r.kind, ok: 'Salvar', run: r, save: changed => saveRunVideo(r, changed) });
+});
+// a folha de uma linha: o ✕ cancela e o botão principal confirma. `save(mudou)` grava (na pipeline, o PATCH); se ele falhar, a
+// mensagem aparece na folha e ela fica aberta. `run` é a pipeline (o "Ouvir" do volume toca o vídeo dela)
+function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
+  const d = { ...v };
+  const lacrados = kind === 'lacrados', logoDef = S.meta.logo?.default || '';
+  let logoPick = v.logo || v.logo_pick || logoDef;  // o logo que a chave liga (o enviado agora, o da última ou o padrão)
+  const nm = S.meta.narration || {};
+  let mode = nm.unavailable ? 'texto' : v.narration_mode || 'voz';  // o que o roteiro escreve
+  const body = {
+    style: () => `<p class="muted">As cores (o fundo dos painéis, o destaque e o texto), o jeito dos painéis e o fundo de cartas do site.</p>
+      <div class="colorsui" id="vs-colors"></div>`,
+    extras: () => `<div class="kv formrows">${formSwitch('vs-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
+      ${formSwitch('vs-listprog', 'Evolução das listas no vídeo', d.list_progress)}</div>
+      ${setNote('A capa mostra as cartas do set que valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s). Quando uma carta nova faz parte de uma das suas listas, o vídeo mostra a lista com a barra subindo.')}`,
+    logos: () => `<div class="kv formrows"><div><span class="k vlogo"><img id="vs-logo-img" alt="" hidden><label for="vs-logo">O seu logo</label></span>
+        <span class="v"><input type="checkbox" role="switch" class="switch" id="vs-logo" ${d.logo ? 'checked' : ''}></span></div>
+      ${formSwitch('vs-brand', 'Logo do cardline', d.brand || !canDropBrand(), !canDropBrand())}</div>
+      <p class="kvnote">Semitransparentes, nos cantos de cima, da capa ao resumo.${canDropBrand() ? '' : ' No plano grátis o logo do cardline fica sempre.'}
+        <button type="button" class="linkbtn" id="vs-logo-change"></button> <button type="button" class="linkbtn" id="vs-logo-default" hidden>Usar o padrão</button></p>
+      <input type="file" id="vs-logo-file" accept="image/png,image/jpeg,image/webp" hidden>`,
+    sound: () => `<div class="kv formrows">${formSwitch('vs-sound', 'Som original', !d.mute)}
+      ${setRow('<label for="vs-music">Música</label>', `<span class="musicpick"><select id="vs-music" class="grow">${musicOptions(d.music || '')}</select>
+        <button type="button" class="btn ghost small" id="vs-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
+      <div id="vs-vol-row"><span class="k">Volume</span><span class="v">${volumeControl('vs-vol', d.music_volume, false,
+        run ? '<button type="button" class="btn ghost small" id="vs-preview" title="Ouvir 10 s do vídeo com a música neste volume">Ouvir</button>' : '')}</span></div></div>
+      <p class="kvnote">Sem o som original, ficam os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração. A música fica
+        baixinha do começo ao fim e abaixa quando alguém fala. <button type="button" class="linkbtn danger" id="vs-music-del" hidden>Apagar esta música</button></p>`,
+    script: () => `<div class="kv formrows">${formSwitch('vs-narr', `Roteiro no vídeo ${BETA}`, d.narration)}
+      <div id="vs-mode-row"><span class="k">Como</span><span class="v"><span class="seg" role="group" aria-label="Como o roteiro aparece" id="vs-mode"></span></span></div></div>
+      <p class="kvnote" id="vs-narr-note"></p>`,
+  };
+  const title = { style: 'Estilo do overlay', extras: 'Destaques', logos: 'Logos', sound: 'Som', script: 'Roteiro' }[key];
+  $('#dlgbody').innerHTML = `<form class="editcard vsheet" id="vs-form"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>${title}</h2>${body[key]()}<p class="error" id="vs-error" hidden></p>
+    <div class="actions">${key === 'style' ? '<button type="button" class="btn ghost" id="vs-reset">Voltar ao padrão</button>' : ''}<button class="btn">${ok}</button></div></form>`;
+  const q = s => $('#dlgbody').querySelector(s);
+  if (key === 'style') {
+    setColors(q('#vs-colors'), d.colors);
+    q('#vs-reset').onclick = () => setColors(q('#vs-colors'), null);
+  }
+  if (key === 'logos') {
+    const sync = () => {
+      const src = logoPick ? `/logos/${logoPick}` : '';
+      q('#vs-logo').disabled = !src;
+      if (!src) q('#vs-logo').checked = false;
+      q('#vs-logo-img').hidden = !src;
+      if (src && q('#vs-logo-img').getAttribute('src') !== src) q('#vs-logo-img').src = src;
+      q('#vs-logo-change').textContent = src ? 'Trocar o seu logo' : 'Escolher um logo';
+      q('#vs-logo-default').hidden = !logoDef || logoPick === logoDef;
+    };
+    q('#vs-logo-img').onerror = () => { if (logoPick !== logoDef) { logoPick = logoDef; sync(); } };  // o logo da última não existe mais
+    q('#vs-logo-change').onclick = () => { q('#vs-logo-file').value = ''; q('#vs-logo-file').click(); };
+    q('#vs-logo-default').onclick = () => { logoPick = logoDef; q('#vs-logo').checked = true; sync(); };
+    q('#vs-logo-file').onchange = async ev => {
+      const f = ev.target.files[0];
+      if (!f) return;
+      try {
+        logoPick = (await api('/api/logos', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } })).logo;
+        q('#vs-logo').checked = true;
+      } catch (e) { q('#vs-error').textContent = e.message; q('#vs-error').hidden = false; }
+      sync();
+    };
+    sync();
+  }
+  if (key === 'sound') {
+    const sync = () => {
+      const m = q('#vs-music').value;
+      q('#vs-vol-row').hidden = !m;
+      q('#vs-music-del').hidden = !/^u[0-9a-f]{12}$/.test(m);
+      const pre = q('#vs-preview');  // a prévia com o vídeo usa a música já salva na pipeline
+      if (pre) { pre.disabled = m !== (run?.options?.music || ''); pre.title = pre.disabled ? 'Salve a música para ouvir com o vídeo' : 'Ouvir 10 s do vídeo com a música neste volume'; }
+    };
+    q('#vs-music').dataset.prev = d.music || '';
+    q('#vs-music').onchange = async ev => { await chooseMusic(ev.target); sync(); };
+    q('#vs-music-play').onclick = ev => {
+      playMusic(q('#vs-music').value, ev.currentTarget);
+      if (musicPlayer) musicPlayer.volume = Math.min(1, (q('#vs-vol')?.value || 50) / 100);  // sem o vídeo, só uma ideia
+    };
+    q('#vs-vol').oninput = ev => {  // o número acompanha o dedo; a música tocando, também o volume
+      ev.target.nextElementSibling.textContent = `${ev.target.value}%`;
+      if (musicPlayer) musicPlayer.volume = Math.min(1, ev.target.value / 100);
+    };
+    if (q('#vs-preview')) q('#vs-preview').onclick = ev => previewSound(ev.currentTarget, q('#vs-vol').value);
+    q('#vs-music-del').onclick = async () => {  // tira a música enviada da conta (a biblioteca fica)
+      const id = q('#vs-music').value, m = S.meta.music.mine.find(x => x.id === id);
+      if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
+        text: 'Ela sai das suas músicas. As pipelines que a usam ficam sem música quando o vídeo for refeito.' })) return;
+      try { await api(`/api/music/${id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
+      S.meta.music.mine = S.meta.music.mine.filter(x => x.id !== id);
+      q('#vs-music').innerHTML = musicOptions('');
+      q('#vs-music').dataset.prev = '';
+      sync();
+    };
+    sync();
+  }
+  if (key === 'script') {
+    const sync = () => {
+      const on = q('#vs-narr').checked;
+      q('#vs-mode-row').hidden = !on;
+      patch(q('#vs-mode'), Object.entries(nm.modes || {}).map(([k, label]) =>
+        `<button type="button" data-mode="${k}" aria-pressed="${k === mode}" ${nm.unavailable && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join(''));
+      q('#vs-narr-note').textContent = !on ? 'Um narrador comenta, ou textos curtos aparecem na tela, sem dar spoiler. O roteiro fica editável na pipeline.'
+        : NARR_LABEL[mode](lacrados) + (nm.unavailable ? `. Para o narrador, ${nm.unavailable}` : '') + '. O roteiro fica editável na pipeline.';
+    };
+    q('#vs-narr').onchange = sync;
+    q('#vs-mode').onclick = ev => { const b = ev.target.closest('button[data-mode]'); if (b && !b.disabled) { mode = b.dataset.mode; sync(); } };
+    sync();
+  }
   $('#dlg').className = 'dlg narrow';
-  $('#dlg').showModal();
-  $('#colors-form').onsubmit = async ev => {
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlg').addEventListener('close', () => {  // a música e a prévia não continuam tocando com a folha fechada
+    if (musicPlayer) { musicPlayer.pause(); musicPlayer = null; }
+    if (soundPreview) { soundPreview.pause(); soundPreview = null; }
+  }, { once: true });
+  q('#vs-form').onsubmit = async ev => {
     ev.preventDefault();
-    const colors = readColors($('#colors-edit'));
-    try { await api(`/api/runs/${r.id}`, json({ colors: isDefaultColors(colors) ? null : colors }, 'PATCH')); }
-    catch (e) { $('#colors-error').textContent = e.message; $('#colors-error').hidden = false; return; }
+    if (key === 'style') { const c = readColors(q('#vs-colors')); d.colors = isDefaultColors(c) ? null : c; }
+    if (key === 'extras') { d.top_cards = q('#vs-top').checked; d.list_progress = q('#vs-listprog').checked; }
+    if (key === 'logos') { d.logo = q('#vs-logo').checked ? logoPick : ''; d.logo_pick = logoPick; d.brand = q('#vs-brand').checked; }
+    if (key === 'sound') { d.mute = !q('#vs-sound').checked; d.music = q('#vs-music').value; d.music_volume = +q('#vs-vol').value; }
+    if (key === 'script') { d.narration = q('#vs-narr').checked; d.narration_mode = mode; }
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const changed = Object.fromEntries(Object.keys(d).filter(k => !same(d[k], v[k]) && !(k === 'music_volume' && !d.music)).map(k => [k, d[k]]));
+    const btn = ev.submitter || q('#vs-form .actions .btn:last-child');
+    btn.disabled = true;
+    try { if (Object.keys(changed).length) await save(changed); }
+    catch (e) { q('#vs-error').textContent = e.message; q('#vs-error').hidden = false; btn.disabled = false; return; }
     $('#dlg').close();
-    await refresh();
   };
 }
 
@@ -4433,9 +4525,8 @@ function renderNewSets() {
   const cadastro = newKind() === 'cadastro', sets = gameSets().filter(s => s.booster).reverse();
   if (!cadastro) {
     const keep = $('#new-set').value;
-    $('#new-set').innerHTML = '<option value="">Detectar automaticamente</option>' + sets.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
+    $('#new-set').innerHTML = '<option value="">Automático</option>' + sets.map(s => `<option value="${esc(s.code)}">${esc(s.short)} · ${esc(s.name)}</option>`).join('');
     $('#new-set').value = keep;
-    $('#new-set-label').textContent = 'Set das cartas';
   }
   const box = $('#new-sets');
   patch(box, !cadastro ? '' : setsEditorHtml({ auto: newSetsAuto, rows: newSets.map(code => ({ code, on: true, sub: newSetsAuto ? 'incluído por você' : 'escolhido por você' })) }));
@@ -4570,110 +4661,70 @@ function prepareNew() {
     ${S.me?.admin ? 'Baixe os sets que você vai abrir em <a href="#/admin/sets">Admin → Sets</a>.' : 'Peça para o administrador baixar os sets.'}`;
   // começa com as opções da última pipeline criada (guardadas na conta); a liberação para os parceiros, não: ela vale
   // por vídeo e precisa ser ligada a cada envio
-  const last = S.me?.prefs || {};
+  const last = S.me?.prefs || {}, logoDef = S.meta.logo?.default || '', logoName = last.logo_name || logoDef;
   setNewCurrency(last.currency || S.meta.currency);
-  $('#opt-overlay').checked = last.overlay ?? true;
-  $('#opt-mute').checked = !!last.mute;
-  const lastMusic = musicUrl(last.music) ? last.music : '';  // a enviada que foi apagada não volta
-  $('#opt-music').innerHTML = musicOptions(lastMusic);
-  $('#opt-music').dataset.prev = lastMusic;
-  $('#opt-music-vol-box').innerHTML = `<span class="musicvol"><small class="muted">Volume</small>${volumeControl('opt-music-vol', last.music_volume)}</span>`;
-  syncMusicVol();
-  syncMusicDel();
+  newVideo = {
+    overlay: last.overlay ?? true, colors: last.colors || null, top_cards: !!last.top_cards, list_progress: !!last.list_progress,
+    logo: (last.logo ?? !!logoDef) ? logoName : '', logo_pick: logoName, brand: last.brand !== false || !canDropBrand(),
+    mute: !!last.mute, music: musicUrl(last.music) ? last.music : '',  // a enviada que foi apagada não volta
+    music_volume: last.music_volume || S.meta.music?.volume || 50,
+    narration: !!last.narration, narration_mode: S.meta.narration?.unavailable ? 'texto' : last.narration_mode || 'voz',
+  };
+  if (logoName && logoName !== logoDef) {  // o logo da última pode não existir mais: volta ao padrão
+    const probe = new Image();
+    probe.onerror = () => {
+      if (newVideo.logo_pick !== logoName) return;
+      Object.assign(newVideo, { logo_pick: logoDef, logo: newVideo.logo ? logoDef : '' });
+      renderNewVideo();
+    };
+    probe.src = `/logos/${logoName}`;
+  }
   $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
   const fm = S.meta.foil;
   $('#opt-foil').checked = !fm.unavailable && !!last.detect_foil;
   $('#opt-foil').disabled = !!fm.unavailable;
-  $('#foil-label').textContent = fm.unavailable ? `Para isso, ${fm.unavailable}` : 'Sugere em Para conferir as cartas que parecem foil (cerca de 30 s a mais)';
-  const nm = S.meta.narration;
-  $('#opt-narration').checked = !!last.narration;
-  newNarrMode = nm.unavailable ? 'texto' : last.narration_mode || 'voz';
-  newLogo = last.logo_name && last.logo_name !== S.meta.logo?.default ? { logo: last.logo_name, url: `/logos/${last.logo_name}` } : null;
-  $('#opt-logo').checked = last.logo ?? !!S.meta.logo?.default;
   $('#opt-partners').checked = false;
-  $('#opt-topcards').checked = !!last.top_cards;
-  $('#opt-listprog').checked = !!last.list_progress;
-  $('#opt-brand').checked = last.brand !== false;
-  setColors($('#colors-ui'), last.colors);
   loadSealedBoosters();
-  syncNarrationOption();
   applyKind();
 }
-let newNarrMode = 'voz';  // o que o roteiro da nova pipeline escreve: o narrador, os textos na tela ou os dois
 const NARR_LABEL = {
   voz: s => `Um narrador comenta ${s ? 'a pilha de selados' : 'a abertura'} sem dar spoiler (voz em português, ~2 min a mais)`,
   texto: s => `Textos curtos na tela ${s ? 'na abertura e no desfecho' : 'nas cartas raras e no desfecho'}, no estilo que você escolher depois`,
   ambos: () => 'O narrador e os textos na tela, juntos (~2 min a mais)',
 };
-function syncNarrationMode() {  // o "Como" só aparece com o roteiro ligado (a chave depende do vídeo e do overlay)
-  if (!S.meta) return;
-  const nm = S.meta.narration, row = $('#narration-mode-row'), sw = $('#opt-narration');
-  row.hidden = sw.closest('.switchrow').hidden || !sw.checked || sw.disabled;
-  patch($('#opt-narration-mode'), Object.entries(nm.modes || {}).map(([k, label]) =>
-    `<button type="button" data-mode="${k}" aria-pressed="${k === newNarrMode}" ${nm.unavailable && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join(''));
-  $('#narration-label').textContent = NARR_LABEL[newNarrMode](newKind() === 'lacrados')
-    + (nm.unavailable && sw.checked ? `. Para o narrador, ${nm.unavailable}` : '');
+// as opções do vídeo da nova pipeline: as linhas com o resumo e as folhas (videoSheet), as mesmas da página da pipeline
+let newVideo = {};
+function renderNewVideo() {
+  const kind = newKind(), v = newVideo;
+  patch($('#new-video'), videoRowsHtml(v, { kind, script: true, top: formSwitch('opt-overlay', 'Gerar o vídeo', v.overlay) }));
+  $('#new-video-note').textContent = !v.overlay ? 'Sem o vídeo, a pipeline só identifica, precifica e registra.'
+    : `${kind === 'lacrados' ? 'A etiqueta de cada booster, o total da pilha e o resumo por set.' : 'As etiquetas de cada carta, o total do booster e o resumo.'}
+      Começa como na sua última pipeline, e dá para mudar depois, na página da pipeline, sem identificar de novo.`;
 }
-$('#opt-narration').addEventListener('change', syncNarrationMode);
-const syncMusicDel = () => { $('#opt-music-del').hidden = !/^u[0-9a-f]{12}$/.test($('#opt-music').value); };
-const syncMusicVol = () => { $('#opt-music-vol-box').hidden = !$('#opt-music').value; };
-$('#opt-music').addEventListener('change', async ev => { await chooseMusic(ev.target); syncMusicDel(); syncMusicVol(); });
-$('#opt-music-vol-box').addEventListener('input', ev => {  // o número acompanha o dedo; a música tocando, também o volume
-  ev.target.nextElementSibling.textContent = `${ev.target.value}%`;
-  if (musicPlayer) musicPlayer.volume = Math.min(1, ev.target.value / 100);
+$('#new-video').addEventListener('change', ev => {
+  if (ev.target.id !== 'opt-overlay') return;
+  newVideo.overlay = ev.target.checked;
+  renderNewVideo();
 });
-$('#opt-music-del').addEventListener('click', async () => {  // tira a música enviada da conta (a biblioteca fica)
-  const id = $('#opt-music').value, m = S.meta.music.mine.find(x => x.id === id);
-  if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
-    text: 'Ela sai das suas músicas. As pipelines que a usam ficam sem música quando o vídeo for refeito.' })) return;
-  try { await api(`/api/music/${id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
-  S.meta.music.mine = S.meta.music.mine.filter(x => x.id !== id);
-  $('#opt-music').innerHTML = musicOptions('');
-  $('#opt-music').dataset.prev = '';
-  syncMusicDel();
+$('#new-video').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-vsheet]');
+  if (b) videoSheet(b.dataset.vsheet, newVideo, { kind: newKind(), save: async changed => { Object.assign(newVideo, changed); renderNewVideo(); } });
 });
-$('#opt-music-play').addEventListener('click', ev => {
-  playMusic($('#opt-music').value, ev.currentTarget);
-  if (musicPlayer) musicPlayer.volume = Math.min(1, ($('#opt-music-vol')?.value || 50) / 100);  // sem o vídeo, só uma ideia
-});
-$('#opt-narration-mode').addEventListener('click', ev => {
-  const b = ev.target.closest('button[data-mode]');
-  if (!b || b.disabled) return;
-  newNarrMode = b.dataset.mode;
-  syncNarrationMode();
-});
-function syncNarrationOption() {  // a narração, o logo e as cores são do vídeo com overlay
-  $('#opt-narration').disabled = !$('#opt-overlay').checked;
-  if ($('#opt-narration').disabled) $('#opt-narration').checked = false;
-  $('#opt-music').disabled = !$('#opt-overlay').checked;  // a música entra no vídeo com overlay
-  syncNarrationMode();
-  $('#colors-box').hidden = !['abertura', 'lacrados'].includes(newKind()) || !$('#opt-overlay').checked || photoPicked();
-  $('#opt-topcards').disabled = !$('#opt-overlay').checked;
-  if ($('#opt-topcards').disabled) $('#opt-topcards').checked = false;
-  const canDropBrand = !S.quota || S.quota.brand_removable;  // no plano grátis o logo do cardline fica sempre
-  $('#opt-brand').disabled = !$('#opt-overlay').checked || !canDropBrand;
-  if (!canDropBrand) $('#opt-brand').checked = true;
-  $('#opt-listprog').disabled = !$('#opt-overlay').checked;
-  if ($('#opt-listprog').disabled) $('#opt-listprog').checked = false;
-  $('#opt-mute').disabled = !$('#opt-overlay').checked;  // sem vídeo com overlay, não há som para tirar
-  if ($('#opt-mute').disabled) $('#opt-mute').checked = false;
-  syncLogoOption();
-}
-$('#colors-default').onclick = () => setColors($('#colors-ui'), null);
-$('#opt-overlay').addEventListener('change', syncNarrationOption);
 // ---- booster dos selados: o valor de registro e o set vêm dele, e ele sai do estoque ----
 let sealedBoosters = [];
 async function loadSealedBoosters() {
   try { sealedBoosters = await api(`/api/sealed/boosters?game=${S.game}`); } catch { sealedBoosters = []; }
   $('#from-sealed-box').hidden = !sealedBoosters.length || newKind() !== 'abertura';
-  $('#from-sealed').innerHTML = '<option value="">Nenhum: não veio dos selados</option>' + sealedBoosters.map(x =>
-    `<option value="${x.id}">${esc(setTitle(x.set_code))} · ${esc(x.name)} (${x.qty} ${x.qty === 1 ? 'fechado' : 'fechados'})</option>`).join('');
+  $('#from-sealed').innerHTML = '<option value="">Compra nova</option>' + sealedBoosters.map(x =>
+    `<option value="${x.id}">Selado: ${esc(setTitle(x.set_code))} · ${esc(x.name)} (${x.qty} ${x.qty === 1 ? 'fechado' : 'fechados'})</option>`).join('');
   pickSealedBooster();
 }
+const sealedNote = x => `${x.paid != null ? `Registrado por ${sym(x.paid_currency)} ${nf.format(x.paid)} cada` : `Valia ${money(x.registered_usd)} cada quando foi registrado`}; sai do estoque ao enviar (volta se a pipeline for excluída).`;
+const pickedSealed = () => newKind() === 'abertura' ? sealedBoosters.find(b => String(b.id) === $('#from-sealed').value) : null;
 function pickSealedBooster() {
-  const x = sealedBoosters.find(b => String(b.id) === $('#from-sealed').value), qty = $('#from-sealed-qty');
+  const x = pickedSealed(), qty = $('#from-sealed-qty');
   qty.hidden = !x || x.qty < 2;
-  if (!x) { $('#from-sealed-note').textContent = 'Escolha um booster fechado da coleção: o valor pago e o set vêm dele, e ele sai do estoque.'; return; }
+  if (!x) { syncPaidNote(); return; }
   qty.max = x.qty;
   const n = Math.min(x.qty, Math.max(1, parseInt(qty.value, 10) || 1));
   qty.value = n;
@@ -4684,7 +4735,7 @@ function pickSealedBooster() {
     $('#paid').value = nf.format(x.registered_usd * n * (S.meta.rates[newCurrency] ?? 1));
   }
   if ([...$('#new-set').options].some(o => o.value === x.set_code)) $('#new-set').value = x.set_code;
-  $('#from-sealed-note').textContent = `${x.paid != null ? `Registrado por ${sym(x.paid_currency)} ${nf.format(x.paid)} cada` : `Valia ${money(x.registered_usd)} cada quando foi registrado`}; sai do estoque ao enviar (volta se a pipeline for excluída).`;
+  syncPaidNote();
 }
 $('#from-sealed').onchange = pickSealedBooster;
 $('#from-sealed-qty').oninput = pickSealedBooster;
@@ -4693,7 +4744,6 @@ let newCurrency = 'BRL';
 function setNewCurrency(cur) {
   newCurrency = cur === 'USD' ? 'USD' : 'BRL';
   document.querySelectorAll('[data-newcur]').forEach(b => b.setAttribute('aria-pressed', b.dataset.newcur === newCurrency));
-  $('#paid-cur').textContent = sym(newCurrency);
   syncPaidNote();
 }
 document.querySelectorAll('[data-newcur]').forEach(b => b.onclick = () => setNewCurrency(b.dataset.newcur));
@@ -4701,68 +4751,60 @@ document.querySelectorAll('[data-newcur]').forEach(b => b.onclick = () => setNew
 // um por booster, depois de identificar o set; com o set escolhido, a página já mostra quanto é
 const boosterPrices = new Map();  // set → promessa do { usd } (null: sem preço)
 async function syncPaidNote() {
-  const note = $('#paid-note'), code = $('#new-set').value, more = `Se ${photoPicked() ? 'a foto' : 'o vídeo'} tiver mais de um booster, informe o total.`;
-  if (newKind() !== 'abertura') {
-    note.textContent = `${more} Pode deixar em branco e preencher depois.`;
-    $('#paid').placeholder = 'ex.: 34,90';
+  const note = $('#paid-note'), code = $('#new-set').value, kind = newKind(), x = pickedSealed();
+  const more = `Mais de um booster ${photoPicked() ? 'na foto' : 'no vídeo'}? Informe o total. A moeda vale também para o vídeo.`;
+  if (x) { note.textContent = sealedNote(x); return; }
+  if (kind !== 'abertura') {
+    note.textContent = `${more} Dá para deixar em branco e preencher depois.`;
+    $('#paid').placeholder = '34,90';
     return;
   }
   if (code && !boosterPrices.has(code)) boosterPrices.set(code, api(`/api/sealed/booster?set=${encodeURIComponent(code)}`).catch(() => null));
   const price = code ? await boosterPrices.get(code) : null;
-  if (code !== $('#new-set').value || newKind() !== 'abertura') return;  // mudou enquanto carregava
+  if (code !== $('#new-set').value || newKind() !== 'abertura' || pickedSealed()) return;  // mudou enquanto carregava
   const each = price ? price.usd * (S.meta.rates[newCurrency] ?? 1) : null;
-  $('#paid').placeholder = each != null ? `${nf.format(each)} (mercado)` : 'ex.: 34,90';
-  note.textContent = `${more} ${!code ? 'Em branco, vale o preço de mercado do booster no TCGplayer (o último carregado), um por booster do vídeo.'
-    : each != null ? `Em branco, vale o preço de mercado do booster no TCGplayer: ${sym(newCurrency)} ${nf.format(each)} cada (o último carregado).`
-    : 'Este set não tem preço de mercado do booster no TCGplayer: em branco, o valor fica para preencher depois.'}`;
+  $('#paid').placeholder = each != null ? nf.format(each) : '34,90';
+  note.textContent = `${more} ${!code ? 'Em branco, vale o preço de mercado do booster no TCGplayer, um por booster.'
+    : each != null ? `Em branco, vale o preço de mercado do booster: ${sym(newCurrency)} ${nf.format(each)} cada.`
+    : 'Este set não tem preço de mercado do booster: em branco, o valor fica para preencher depois.'}`;
 }
 $('#new-set').addEventListener('change', syncPaidNote);
-// ---- logo do vídeo: o padrão (data/logos/padrao.png) ou um enviado agora ----
-let newLogo = null;  // { logo, url } enviado nesta criação; null = o padrão
-function syncLogoOption() {
-  const def = S.meta.logo?.default, src = newLogo ? newLogo.url : def ? `/logos/${def}` : '';
-  $('#opt-logo').disabled = !$('#opt-overlay').checked || !src;
-  if ($('#opt-logo').disabled) $('#opt-logo').checked = false;
-  $('#logo-preview').hidden = !src;
-  if (src && $('#logo-preview').getAttribute('src') !== src) $('#logo-preview').src = src;
-  $('#logo-change').textContent = src ? 'Trocar logo' : 'Escolher um logo';
-  $('#logo-change').disabled = !$('#opt-overlay').checked;
-  $('#logo-default').hidden = !newLogo || !def;
-}
-$('#opt-logo').addEventListener('change', syncLogoOption);
-$('#logo-preview').onerror = () => { if (newLogo) { newLogo = null; syncLogoOption(); } };  // o logo da última não existe mais
-$('#logo-change').onclick = () => { $('#logo-file').value = ''; $('#logo-file').click(); };
-$('#logo-default').onclick = () => { newLogo = null; $('#opt-logo').checked = true; syncLogoOption(); };
-$('#logo-file').onchange = async ev => {
-  const f = ev.target.files[0];
-  if (!f) return;
-  try {
-    newLogo = await api('/api/logos', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
-    $('#opt-logo').checked = true;
-  } catch (e) { newError(esc(e.message)); }
-  syncLogoOption();
-};
 document.addEventListener('input', ev => { if (ev.target.id === 'sp-when' && S.run) renderSocial(S.run); });
-const newKind = () => document.querySelector('input[name="kind"]:checked').value;
+// o tipo é um seletor (Abertura, Cadastro, Selados), com a frase do que ele faz embaixo
+let newKindValue = 'abertura';
+const newKind = () => newKindValue;
+const KIND_NOTE = {
+  abertura: 'Identifica as cartas do booster, compara com o valor pago e gera o vídeo com os preços.',
+  cadastro: 'Para cartas que você já tem, de vários sets: um vídeo passando as cartas ou as páginas de um fichário, ou uma foto. Identifica, precifica e registra na coleção, sem valor pago e sem vídeo.',
+  lacrados: 'Para boosters fechados: um vídeo colocando um por um na pilha, ou uma foto deles lado a lado. Identifica o set de cada um e registra nos selados com o preço de mercado.',
+};
+const markNewKind = () => $('#new-kind').querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === newKindValue));
+$('#new-kind').onclick = ev => {
+  const b = ev.target.closest('[data-kind]');
+  if (!b || b.dataset.kind === newKindValue) return;
+  newKindValue = b.dataset.kind;
+  markNewKind();
+  applyKind();
+};
 function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (data-kinds)
   if (typeof renderNewLists === 'function') queueMicrotask(renderNewLists);
   const kind = newKind();
+  markNewKind();
   document.querySelectorAll('#new-form [data-kinds]').forEach(el => { el.hidden = !el.dataset.kinds.split(' ').includes(kind); });
   if (!sealedBoosters.length) $('#from-sealed-box').hidden = true;
-  $('#foil-row').hidden = $('#foil-row').hidden || (kind === 'abertura' && S.game === 'lorcana');  // a foil do Lorcana vem da estrutura do booster
+  $('#kind-note').textContent = KIND_NOTE[kind];
+  $('#foil-row').hidden = kind === 'abertura' && S.game === 'lorcana';  // a foil do Lorcana vem da estrutura do booster
   const selados = kind === 'lacrados';
-  $('#paid-label').textContent = selados ? 'Valor pago pelos boosters (total)' : 'Valor pago pelo(s) booster(s)';
-  $('#overlay-label').textContent = selados ? 'A etiqueta de cada booster, o total da pilha e o resumo por set'
-    : 'As etiquetas de cada carta, o total do booster e o resumo';
+  $('#new-pack-title').textContent = selados ? 'Os boosters' : 'O booster';
+  $('#paid-label').textContent = selados ? 'Pago, total' : 'Pago';
   renderNewSets();
   syncDrop();
   $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : selados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
   syncPaidNote();
-  syncNarrationOption();
+  renderNewVideo();
   syncUrl();
 }
-document.querySelectorAll('input[name="kind"]').forEach(r => r.addEventListener('change', applyKind));
 const partnersRequired = () => !!S.quota?.partners;  // grátis e Premium: a abertura só sai com o vídeo liberado para os parceiros
 function syncNewQuota() {
   const kind = newKind(), free = !!S.quota?.limits;
@@ -4770,7 +4812,7 @@ function syncNewQuota() {
   $('#new-quota').textContent = !free ? '' : quotaText(kind) + (quotaLeft(kind) ? ''
     : ' O limite de hoje já foi usado: a nova pipeline vai ficar aguardando, e você coloca para rodar quando ele liberar.');
   const need = kind === 'abertura' && partnersRequired() && !$('#opt-partners').checked;
-  $('#partners-label').textContent = "O vídeo original da abertura pode ser editado e usado em perfis parceiros do cardline, com a"
+  $('#partners-label').textContent = "O vídeo original da abertura pode ser editado e usado nos perfis parceiros do cardline, com a"
     + " narração, a marca d'água e o conteúdo de cada perfil. A chave não muda depois do envio."
     + (partnersRequired() ? ` Obrigatório no plano ${S.quota.name.toLowerCase()}.` : '');
   $('#send').disabled = need || !!S.uploading;
@@ -4778,14 +4820,16 @@ function syncNewQuota() {
   syncVerify();
 }
 function syncVerify() {  // a conferência com IA precisa do Ollama no servidor e não faz parte do plano grátis
-  const v = S.meta.verify, plan = S.quota?.verify !== false, box = $('#opt-verify');
+  const v = S.meta.verify, plan = S.quota?.verify !== false, box = $('#opt-verify'), fm = S.meta.foil;
   box.disabled = !v.available || !plan;
   if (box.disabled) box.checked = false;
-  $('#verify-label').textContent = !plan ? `Não faz parte do plano ${S.quota.name.toLowerCase()}.`
-    : v.available ? `${v.model} lê o nome e o número de cada recorte (~1 s por carta)` : 'Precisa do Ollama rodando (não encontrado)';
+  $('#check-note').textContent = [!plan ? `A IA local não faz parte do plano ${S.quota.name.toLowerCase()}.`
+    : v.available ? `A IA local (${v.model}) lê o nome e o número de cada recorte, ~1 s por carta.` : 'A IA local precisa do Ollama rodando no servidor, e ele não foi encontrado.',
+    $('#foil-row').hidden ? '' : fm.unavailable ? `Para sugerir as foil, ${fm.unavailable}.`
+      : 'As foil sugeridas aparecem em Para conferir, e o acabamento só muda quando você confirma (~30 s a mais).'].filter(Boolean).join(' ');
 }
 $('#opt-partners').onchange = syncNewQuota;
-// o termo de uso dos vídeos pelos perfis parceiros: a mesma página de cardline.com.br/termos, num popup
+// o termo de uso dos vídeos pelos parceiros: a mesma página de cardline.com.br/termos, num popup
 async function showTerms() {
   let article = null;
   try { article = new DOMParser().parseFromString(await (await fetch('/termos')).text(), 'text/html').querySelector('#termo'); }
@@ -4804,20 +4848,36 @@ const isPhoto = f => /^image\//.test(f?.type || '') || /\.(jpe?g|png|webp)$/i.te
 const PHOTO_KINDS = ['cadastro', 'lacrados'];
 const photoPicked = () => isPhoto(S.file) && PHOTO_KINDS.includes(newKind());
 const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', lacrados: 'os boosters lado a lado, sem um cobrir o outro' };
+const DROP_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>';
+let dropUrl = null;  // a miniatura do arquivo escolhido (um blob: do próprio aparelho)
 function syncDrop() {
   const kind = newKind(), photo = PHOTO_KINDS.includes(kind), f = S.file;
   $('#file').accept = photo ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
   $('#drop').classList.toggle('ready', !!f);
-  $('#drop-title').textContent = f ? f.name : photo ? 'Arraste o vídeo ou a foto aqui, ou clique para escolher'
-    : 'Arraste o vídeo aqui ou clique para escolher';
-  $('#drop-sub').textContent = f ? `${(f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0)} MB · clique para trocar`
-    : photo ? `MP4 ou MOV, ou uma foto JPEG ou PNG com ${PHOTO_TIP[kind]}` : 'MP4 ou MOV, como sai da câmera do celular';
-  // a foto não gera vídeo: somem o overlay, as cores, o logo e a narração
+  $('#drop-title').textContent = f ? f.name : photo ? 'Escolher o vídeo ou a foto' : 'Escolher o vídeo';
+  const size = f ? `${(f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0).replace('.', ',')} MB` : '';
+  $('#drop-sub').textContent = f ? size : photo ? `MP4 ou MOV, ou uma foto JPEG ou PNG com ${PHOTO_TIP[kind]}` : 'MP4 ou MOV, como sai da câmera do celular';
+  $('#drop-change').hidden = !f;
+  const icon = $('#drop .dropicon');
+  if (!f && dropUrl) { URL.revokeObjectURL(dropUrl); dropUrl = null; }
+  if (!f) { if (!icon.querySelector('svg')) icon.innerHTML = DROP_ICON; }
+  else if (icon.dataset.file !== f.name + f.size) {  // a miniatura: o primeiro quadro do vídeo (ou a foto) e a duração
+    if (dropUrl) URL.revokeObjectURL(dropUrl);
+    dropUrl = URL.createObjectURL(f);
+    icon.dataset.file = f.name + f.size;
+    icon.innerHTML = isPhoto(f) ? `<img src="${dropUrl}" alt="">` : `<video src="${dropUrl}#t=0.5" muted playsinline preload="metadata"></video>`;
+    const video = icon.querySelector('video');
+    if (video) video.onloadedmetadata = () => {
+      if (S.file !== f || !isFinite(video.duration)) return;
+      const s = Math.round(video.duration);
+      $('#drop-sub').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${size}`;
+    };
+  }
+  if (!f) delete icon.dataset.file;
+  // a foto não gera vídeo: some o grupo do vídeo
   document.querySelectorAll('#new-form [data-video]').forEach(el => {
     el.hidden = !el.dataset.kinds.split(' ').includes(kind) || photoPicked();
   });
-  syncNarrationMode();
-  $('#colors-box').hidden = !['abertura', 'lacrados'].includes(kind) || !$('#opt-overlay').checked || photoPicked();
   if (kind === 'lacrados') syncPaidNote();
 }
 function pickFile(f) {
@@ -4878,23 +4938,23 @@ $('#new-form').onsubmit = async ev => {
   if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
   const kind = newKind();
   const params = new URLSearchParams({ filename: S.file.name, kind, verify: $('#opt-verify').checked, game: S.game,
-    detect_foil: $('#opt-foil').checked && !$('#foil-row').hidden,
+    detect_foil: $('#opt-foil').checked && kind !== 'lacrados' && !$('#foil-row').hidden,
     partners: kind === 'abertura' && $('#opt-partners').checked });
   if (kind === 'abertura' || kind === 'lacrados') {
+    const v = newVideo, video = v.overlay && !photoPicked();  // a foto não gera vídeo
     params.set('paid_currency', newCurrency);
-    params.set('overlay', $('#opt-overlay').checked && !photoPicked());
-    params.set('narration', $('#opt-narration').checked && !photoPicked());
-    if ($('#opt-narration').checked) params.set('narration_mode', newNarrMode);
-    params.set('mute', $('#opt-mute').checked && !photoPicked());
-    if ($('#opt-music').value && $('#opt-overlay').checked && !photoPicked()) params.set('music', $('#opt-music').value);
-    if ($('#opt-music').value && $('#opt-overlay').checked && !photoPicked()) params.set('music_volume', $('#opt-music-vol').value);
-    params.set('brand', $('#opt-brand').checked);
+    params.set('overlay', video);
+    params.set('narration', video && v.narration);
+    if (video && v.narration) params.set('narration_mode', v.narration_mode);
+    params.set('mute', video && v.mute);
+    if (video && v.music) { params.set('music', v.music); params.set('music_volume', v.music_volume); }
+    params.set('brand', v.brand || !canDropBrand());
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);
-    params.set('logo', $('#opt-logo').checked ? newLogo?.logo || S.meta.logo?.default || '' : '');
-    const colors = $('#opt-overlay').checked && colorsParam(readColors($('#colors-ui')));
+    params.set('logo', video ? v.logo || '' : '');
+    const colors = video && colorsParam(v.colors);
     if (colors) params.set('colors', colors);
-    if (kind === 'abertura') { params.set('top_cards', $('#opt-topcards').checked); params.set('list_progress', $('#opt-listprog').checked); }
+    if (kind === 'abertura') { params.set('top_cards', video && v.top_cards); params.set('list_progress', video && v.list_progress); }
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }
   const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
@@ -6225,7 +6285,11 @@ function renderQuota() {
   $('#quota-updates').textContent = free ? quotaText('atualizacao') : '';
   const out = free && !quotaLeft('atualizacao');
   for (const b of ['#refresh-prices', '#yt-refresh']) if (out) { $(b).disabled = true; $(b).title = 'O limite de atualizações de hoje já foi usado'; }
-  if (currentView() === 'nova') { syncNewQuota(); syncNarrationOption(); }
+  if (currentView() === 'nova') {  // no plano grátis o logo do cardline fica sempre
+    syncNewQuota();
+    if (!canDropBrand()) newVideo.brand = true;
+    renderNewVideo();
+  }
 }
 
 // ---- painel do administrador: os números da plataforma, as contas e os vídeos liberados para os parceiros ----
@@ -7925,8 +7989,8 @@ function applyUrl() {
   if (view === 'trades') tradeTab = p.get('situacao') === 'encerradas' ? 'encerradas' : 'abertas';
   if (view === 'resumo') statTab = STAT_TABS.includes(p.get('tipo')) ? p.get('tipo') : 'colecao';
   if (view === 'nova') {  // "+ Adicionar carta" manda para a nova pipeline já no cadastro
-    const radio = document.querySelector(`input[name="kind"][value="${['cadastro', 'lacrados'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura'}"]`);
-    if (radio && !radio.checked) radio.checked = true;
+    newKindValue = ['cadastro', 'lacrados'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura';
+    markNewKind();
   }
 }
 function syncUrl() {  // escreve no endereço o que está na tela, sem criar um passo a mais no "voltar"

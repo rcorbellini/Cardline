@@ -247,9 +247,7 @@ input, select {
   .morefilters #listf { order: 4; }
   .morefilters .inkchips { grid-column: 1 / -1; order: 5; }
 }
-.logoopt img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: var(--panel-2); flex: none; }
 /* cores do overlay: o seletor (uma cor por vez) e, ao lado no computador, a prévia do painel do topo e da etiqueta */
-.switchrow.colorsopt { display: grid; grid-template-columns: minmax(0, 1fr); cursor: default; }
 .colorsui { display: grid; gap: 14px; min-width: 0; }
 @media (min-width: 760px) { .colorsui { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: start; } }
 .cpick { display: grid; gap: 12px; min-width: 0; }
@@ -348,11 +346,6 @@ input, select {
   padding: 1px 8px; justify-self: start; }
 .ovinfo b { font-size: 15px; font-weight: 700; }
 .ovprice { margin-left: auto; font-size: 19px; font-weight: 800; color: var(--ovy); white-space: nowrap; }
-.colorchips { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--panel);
-  color: var(--text); border-radius: 999px; padding: 4px 10px 4px 6px; font: inherit; font-size: 13px; cursor: pointer; }
-.colorchips i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); }
-.colorchips span { margin-left: 4px; }
-.colorchips:disabled { opacity: .55; cursor: default; }
 .inkchip {
   width: 40px; height: 38px; border: 1px solid var(--line); background: var(--panel); border-radius: 10px;
   display: grid; place-items: center; cursor: pointer; padding: 0; opacity: .75;
@@ -862,22 +855,58 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 .form { max-width: 720px; margin: 22px auto 48px; padding: 22px; display: grid; gap: 16px; }
 .form h2 { margin: 0; }
 .form p { margin: 0; }
+/* a nova pipeline (docs/design.md, "Nova pipeline"): o tipo num seletor com a frase embaixo, o vídeo numa linha e os grupos em linhas */
+.newform { gap: 18px; grid-template-columns: minmax(0, 1fr); }  /* sem isso, o carrossel de "Como foi gravado" alarga a coluna */
+.kindpick { display: grid; gap: 0; }
+.kindpick .seg { display: flex; }
+.kindpick .seg button { flex: 1 1 0; min-width: 0; }
+.newform .kvnote { margin: 6px 14px 0; }  /* o .form p zerava a margem */
+.kindpick .kvnote { margin-top: 8px; }
+.newgroup { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.newgroup .kvhead { margin: 4px 14px 6px; }
+.newgroup .kvhead b { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.newgroup .kv { margin: 0; }
+.newgroup .newsets { margin: 0; }
+.newgroup .kv + .newsets { margin-top: 8px; }
 .drop {
-  border: 2px dashed var(--line); border-radius: 16px; padding: 34px 16px; display: grid; gap: 6px; text-align: center;
-  cursor: pointer; background: var(--panel-2);
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 16px; cursor: pointer; min-width: 0;
+  border: 1.5px dashed color-mix(in srgb, var(--text) 28%, transparent); background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 .drop.over, .drop:hover { border-color: var(--accent); }
-.drop.ready { border-style: solid; border-color: var(--up); }
+.drop.ready { border-style: solid; border-color: transparent; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.dropicon { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.drop.ready .dropicon { height: 64px; }
+.dropicon svg { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dropicon video, .dropicon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.droptext { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.droptext strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.droptext small { font-size: 12.5px; }
+/* as linhas do vídeo com os preços: a linha inteira é o botão que abre a folha, com o resumo cinza e a seta */
+.kv > div.vrow { padding: 0; }
+.vrow button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 0; border: 0; background: none;
+  color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; min-width: 0; }
+.vrow button:disabled { cursor: default; opacity: .55; }
+.vrow .k { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.vrow .v { flex: 1 1 0; width: 0; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; text-align: right; }
+.vrow .chev { margin-left: 2px; }
+.vrow button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.vdots { display: inline-flex; gap: 3px; vertical-align: -2px; margin-right: 6px; }
+.vdots i { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
+.vsheet .kv { margin-top: 14px; }
+.vsheet .vlogo img { width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: var(--panel-2); }
+.vsheet .musicpick { flex: 1; min-width: 0; }
+.vsheet .musicpick select, .vsheet .musicpick .menusel { flex: 1; width: 0; min-width: 0; max-width: none; }
+.vsheet #vs-vol-row .v { flex: 1; }
+.vsheet #vs-vol-row .musicvol input { max-width: none; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .fields .wide { grid-column: 1 / -1; }
 .fields label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
 .fields small { font-weight: 400; }
-.fields .curfield { display: grid; gap: 6px; font-weight: 600; font-size: 14px; justify-items: start; }
 .inline { display: flex; gap: 6px; max-width: 320px; }
 .inline input { flex: 1; }
 .check { display: flex; gap: 10px; align-items: center; font-size: 14px; }
 /* opções como as do Google: o texto à esquerda e a chave à direita */
-.options { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .switchrow { display: flex; align-items: center; gap: 14px; padding: 12px 14px; cursor: pointer; }
 .switchrow + .switchrow { border-top: 1px solid var(--line); }
 .switchrow[hidden] { display: none; }
@@ -949,19 +978,6 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
   background: color-mix(in srgb, var(--down) 14%, transparent); color: var(--down); }
 .toolbar .spacer { flex: 1; }
 .stat .breakdown { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
-.kinds { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
-.kinds legend { font-weight: 600; font-size: 14px; margin-bottom: 8px; padding: 0; }
-.kind { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--panel); }
-/* o botão de rádio da Apple: um círculo vazio, ou com o ponto quando marcado; na cor do texto, não na do destaque */
-.kind input {
-  appearance: none; -webkit-appearance: none; margin: 2px 0 0; flex: none; width: 18px; height: 18px; border-radius: 50%;
-  padding: 0; border: 0; min-width: 18px; cursor: inherit;  /* sem o padding de todo input, que deixava o círculo ovalado */ box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 35%, transparent); transition: box-shadow .2s ease;
-}
-.kind input:checked { box-shadow: inset 0 0 0 1.5px var(--text); background: radial-gradient(circle, var(--text) 0 4px, transparent 4.5px); }
-.kind span { display: grid; gap: 4px; }
-.kind small { color: var(--muted); font-size: 13px; line-height: 1.35; }
-.kind:has(input:checked) { border-color: transparent; background: color-mix(in srgb, var(--text) 8%, var(--panel)); }
-.kind:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* sets */
 .seticon { height: 24px; width: auto; vertical-align: middle; border-radius: 2px; }
@@ -1041,17 +1057,7 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .musicvol { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; justify-content: flex-end; }
 .musicvol input { flex: 1; width: 0; min-width: 60px; max-width: 220px; accent-color: var(--accent); }
 .musicvol output { min-width: 3em; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
-.switchrow.musicrow .musicvolrow { flex: 1 1 100%; min-width: 0; }
-.musicvolrow .musicvol { justify-content: stretch; }
-.musicvolrow .musicvol input { max-width: none; }
-.switchrow.musicrow { cursor: default; flex-wrap: wrap; row-gap: 8px; }
-.switchrow.musicrow > span { flex: 1 1 200px; }
-.switchrow.musicrow .musicpick { flex: 0 1 260px; margin-left: auto; }
 .musicpick .btn.small { flex: none; min-width: 36px; }
-.switchrow.narrmoderow { cursor: default; flex-wrap: wrap; justify-content: flex-end; }
-.switchrow.narrmoderow .seg { flex: none; }
-.switchrow.narrmoderow .seg button { white-space: nowrap; }
-@media (max-width: 360px) { .switchrow.narrmoderow .seg button { padding-inline: 8px; font-size: 12.5px; } }
 dialog.capprev { padding: 44px 16px 16px; }
 dialog.capprev img { display: block; width: 100%; max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); object-fit: contain; border-radius: 10px; }
 dialog.capprev p { margin: 8px 0 0; }
@@ -1232,7 +1238,6 @@ a.netbadge:hover { background: var(--panel-2); }
 .sealedtop span { display: grid; min-width: 0; }
 .sealedtop b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-#from-sealed-box .inline { max-width: 560px; }
 #from-sealed-box select, #from-sealed-box .menusel { flex: 1; min-width: 0; }
 #from-sealed-qty { width: 76px; flex: none; }
 
@@ -1438,7 +1443,6 @@ button.partnertag { font-size: inherit; text-decoration: underline dotted; text-
 .terms .actions { margin-top: 20px; }
 dialog.dlg.termsbox { width: min(780px, calc(100vw - 32px)); overflow-y: auto; }
 @media (max-width: 560px) { .terms { padding: 18px; } .terms h1 { font-size: 21px; } }
-.switchrow.partners b { color: var(--text); }
 /* o painel do administrador: os números nos cartões das Estatísticas (.stats); as contas e os vídeos dos parceiros
    como linhas agrupadas */
 .runrow.userrow { grid-template-columns: 44px minmax(0, 1fr) auto; cursor: default; }
@@ -2290,3 +2294,10 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .slide.milestone .pile .c3d.still.miss { filter: grayscale(1) brightness(.5); }
 .msbar { width: min(82%, 300px); height: 10px; border-radius: 999px; background: rgb(255 255 255 / .18); overflow: hidden; margin: 6px 0 2px; }
 .msbar i { display: block; height: 100%; border-radius: inherit; background: var(--story-ink); }
+.kv > div:has(+ div[hidden]:last-child) { border-bottom: 0; }  /* a linha antes de uma última escondida (o volume sem música) fica sem o fio */
+/* o card do vídeo na pipeline: o player, o aviso de vídeo desatualizado (com o refazer) e as linhas das opções */
+.videobox .vrows { margin-top: 12px; }
+.vidpend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding: 10px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 5%, transparent); }
+.vidpend p { margin: 0; flex: 1 1 200px; min-width: 0; font-size: 13.5px; color: var(--muted); }
+.vidpend b { color: var(--text); font-weight: 600; }

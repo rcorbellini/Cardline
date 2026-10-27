@@ -64,14 +64,18 @@ Os testes não rodam o JavaScript da página.
 
 ## Formulário da nova pipeline
 
-- `data-kinds="abertura lacrados"` diz em que tipos o campo aparece, e quem mostra e esconde é o `applyKind()`. Um
-  campo que também depende de outra chave (as cores dependem do overlay) não usa `data-kinds`: a visibilidade fica
-  numa função própria, chamada de `applyKind()` e do `change` da chave.
-- `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa
-  desligada.
-- As cores do overlay usam `setColors(caixa, cores)` e `readColors(caixa)`, no formulário e no diálogo da pipeline: o
-  seletor muda uma cor por vez (quadrado de saturação e brilho, matiz, código, conta-gotas onde o navegador tem),
-  com sugestões, combinações prontas (`OV_THEMES`) e o contraste com o fundo. Os valores ficam nos `[data-ovcolor]`.
+- O tipo é o `.seg` `#new-kind`, e o estado fica em `newKindValue` (`newKind()` lê). `data-kinds="abertura lacrados"` diz em
+  que tipos o campo ou o grupo aparece, e quem mostra e esconde é o `applyKind()`. `data-video` esconde também quando o
+  arquivo é uma foto (`syncDrop()`).
+- `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa desligada.
+- **As opções do vídeo** ficam no objeto `newVideo` (os nomes de `runs.options`: `overlay`, `colors`, `top_cards`,
+  `list_progress`, `logo`, `brand`, `mute`, `music`, `music_volume`, `narration`, `narration_mode`). As linhas saem de
+  `videoRowsHtml(v, …)` e cada uma abre `videoSheet(chave, v, { save })`, a folha que devolve só o que mudou. A página da
+  pipeline usa as mesmas duas funções, e o `save` dela faz o `PATCH /api/runs/{id}`. Opção nova de vídeo entra no
+  resumo (`videoSummary`), numa folha e no envio.
+- As cores do overlay usam `setColors(caixa, cores)` e `readColors(caixa)`, dentro da folha Estilo: o seletor muda uma cor
+  por vez (quadrado de saturação e brilho, matiz, código, conta-gotas onde o navegador tem), com sugestões, combinações
+  prontas (`OV_THEMES`) e o contraste com o fundo. Os valores ficam nos `[data-ovcolor]`.
 - O envio vai em partes (`uploadVideo`, 32 MB cada, por causa do limite do Cloudflare) e depois faz o
   `POST /api/runs?…`. As opções vão na query string, e as cores vão como `colors=#RRGGBB,#RRGGBB,#RRGGBB`.
 
@@ -106,7 +110,7 @@ já quebraram o layout estão em `docs/design.md`. Leia antes de mexer, e atuali
   - Item de flex ou de grid com texto longo precisa de `min-width: 0`.
   - Um `input` dentro de linha flex precisa de `width: 0; flex: 1`, senão o tamanho mínimo dele alarga o diálogo.
 - **Especificidade:** regras como `.switchrow` são declaradas depois de muita coisa. Para mudar uma linha
-  específica, use dois seletores (`.switchrow.colorsopt`).
+  específica, use dois seletores (`.runsets .switchrow`).
 - **Detalhes** (carta, selado): chave e valor com `kv(rótulo, valor)` dentro de `<dl class="kv">`, e o título do
   grupo com `kvHead(título, ação)` (a ação do grupo fica à direita do título, como o "+ Mais uma" das cópias).
 - **Selados:** cada linha de `sealed` é uma compra (quantidade e pago por unidade). A lista junta as compras do mesmo

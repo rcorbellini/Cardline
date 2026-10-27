@@ -169,7 +169,7 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - **Corridas em trabalhos de fundo:** o status precisa dizer "rodando" até o resultado ficar gravado, não só até o
   processo sair (veja `SyncJob.active`). Teste que falha de vez em quando quase sempre é isso.
 - **CSS:** `.switchrow` é declarado depois de muita coisa, então para mudar o layout de uma linha específica use
-  dois seletores (`.switchrow.colorsopt`). Campo dentro de linha flex precisa de `min-width: 0` (e `width: 0` no
+  dois seletores (`.runsets .switchrow`). Campo dentro de linha flex precisa de `min-width: 0` (e `width: 0` no
   `input`), senão alarga o diálogo no celular.
 - **Arquivos enormes:** `grep` em arquivos gigantes (transcrições de sessão) pode travar. Use `head`, `tail` e
   `sed -n` em trechos.

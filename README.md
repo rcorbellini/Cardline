@@ -284,9 +284,10 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
 
 ### Nova pipeline
 
-![Formulário de nova pipeline: área para arrastar o vídeo, valor pago com moeda, set, moeda do vídeo e opções de overlay e conferência com IA local](docs/pagina-nova.jpg)
+![Formulário de nova pipeline: o tipo num seletor, o vídeo, o booster (set e valor pago), as linhas do vídeo com os preços e a conferência](docs/pagina-nova.jpg)
 
-1. Clique em **+ Nova pipeline** e escolha o tipo:
+1. Clique em **+ Nova pipeline** e escolha o tipo no seletor do alto (**Abertura**, **Cadastro** ou **Selados**; a frase
+   embaixo diz o que cada um faz):
    - **Abertura de booster**: identifica, precifica e registra as cartas abertas, compara com o valor pago e
      gera o vídeo com overlay.
    - **Listas na abertura:** cada carta que faz parte de uma das suas listas (do jogo) e que a sua coleção ainda
@@ -338,53 +339,59 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
      TCGplayer costuma mostrar o produto aberto e a arte se repete entre produtos. **Escolher** abre as sugestões e,
      embaixo, o set e o produto (como no **Adicionar único**); o escolhido entra nos selados ao reprocessar,
      num item à parte dos boosters.
-2. Arraste o vídeo (MP4 ou MOV, do jeito que sai do celular).
-3. Na abertura, escolha a **moeda** uma vez (R$ ou US$): ela vale para o **valor pago** pelo(s) booster(s) e para
-   os preços no vídeo. O valor pago é opcional: em branco, a abertura fica com o **preço de mercado do booster** no
+2. **Escolher o vídeo** (MP4 ou MOV, do jeito que sai do celular; no computador, dá para arrastar). Escolhido, ele
+   aparece com a miniatura, a duração, o tamanho e **Trocar**.
+3. **O booster** (abertura e selados), em linhas: **Origem** (só com boosters fechados nos selados), **Set** e **Pago**.
+   A moeda (R$ ou US$) fica na linha do valor pago e vale também para os preços no vídeo. O valor pago é opcional: em
+   branco, a abertura fica com o **preço de mercado do booster** no
    TCGplayer (o último carregado; sem conexão, o da última vez), um por booster do vídeo, convertido para a moeda
    escolhida. Ele entra no passo "Atualizar preços", depois de identificar o set de cada booster, e a pipeline mostra
    "Preço de mercado do booster" embaixo do valor; com o set escolhido no formulário, a página já mostra quanto é.
    Editar o valor depois tira essa marca (apagar deixa em branco de vez). Se o booster estava nos **selados**,
-   escolha-o em **Booster dos selados** (e quantos, se tiver mais de um): o valor pago vem do valor de registro
+   escolha-o em **Origem** (e quantos, se tiver mais de um): o valor pago vem do valor de registro
    dele (o pago informado ou, sem ele, o preço de mercado quando foi registrado) e o set também; ele sai do
    estoque ao enviar e volta se a pipeline for excluída.
-4. **Set das cartas**: deixe em "Detectar automaticamente" ou escolha o set. No cadastro, **Sets das cartas**
+   **Set**: deixe em "Automático" ou escolha o set. No cadastro, **Sets das cartas**
    soma quantos sets você quiser; sem nenhum, o scan acha sozinho todos os sets do vídeo ou da foto (demora um pouco
    mais). No vídeo, um set que aparece só de leve é conferido com o índice inteiro dele, e o que não firmar fica para
    conferir na página da pipeline. Na página, **Sets das cartas** mostra em que sets o scan procurou: dá para tirar
    um (✕), pôr outro (**+ Adicionar set**; na abertura, **Trocar o set**) ou **Incluir** um dos que apareceram de
    leve. Identificar as cartas de novo ("Rodar de novo daqui" no passo de identificar) mantém o que você editou (a carta removida ou trocada, o acabamento marcado à mão e as listas marcadas) quando os sets são os mesmos; mudar os sets identifica as cartas de novo ao reprocessar, e as correções feitas nas cartas se perdem (a
    página avisa antes).
-   As opções ficam em chaves (liga/desliga):
-   **vídeo com overlay**, **logo no vídeo** e **roteiro no vídeo**, com o **Como**: **Narrador** (precisa do extra
-   `narracao`; ~2 min a mais), **Texto na tela** (textos curtos na aposta, nas cartas raras, no meio e no desfecho;
-   não precisa da voz) ou **Os dois**.
-   **Logo no vídeo** põe o logo semitransparente num canto, da capa ao resumo: vem marcado com o logo padrão
-   (`data/logos/padrao.png`), e **Trocar logo** usa outra imagem só nesta pipeline (PNG com fundo transparente
-   fica melhor). Com o overlay ligado, **Cores do overlay** troca o fundo dos painéis, o destaque (títulos,
-   contornos, ícone e o brilho da capa) e o texto, com uma prévia do painel e da etiqueta nas cores escolhidas;
-   raridades, foil e faixas de preço não mudam (num painel claro, os preços escurecem para dar para ler). Na
-   pipeline, **Cores do overlay** muda as cores depois (o vídeo é refeito ao reprocessar).
+4. **O vídeo com os preços** (abertura e selados): a chave **Gerar o vídeo** e, com ela ligada, uma linha para cada
+   parte do vídeo, com o resumo do que está escolhido. Tocar numa linha abre uma folha (o ✕ cancela, **Pronto** guarda):
+   - **Estilo**: as cores do overlay, os painéis e o fundo (veja **Estilo do overlay** acima);
+   - **Destaques** (só na abertura): **As 3 cartas mais valiosas na capa** e **Evolução das listas no vídeo**;
+   - **Logos**: **O seu logo** (vem com o logo padrão, `data/logos/padrao.png`; **Trocar o seu logo** usa outra imagem,
+     PNG com fundo transparente fica melhor) e **Logo do cardline**, os dois semitransparentes, da capa ao resumo;
+   - **Som**: **Som original**, a **Música** de fundo (▶ toca; **Enviar uma música…** usa a sua) e o **Volume**;
+   - **Roteiro** (beta): ligado, com o **Como**: **Narrador** (precisa do extra `narracao`; ~2 min a mais), **Texto
+     na tela** (textos curtos na aposta, nas cartas raras, no meio e no desfecho; não precisa da voz) ou **Os dois**.
+
+   A página da pipeline tem as mesmas linhas e as mesmas folhas, no card do vídeo (veja **Pipelines**).
+5. **Conferência** (beta; abertura e cadastro): **Conferir cada carta com IA local** e **Sugerir quais cartas são
+   foil** (não aparece na abertura de Lorcana, em que a foil vem da estrutura do booster). Na abertura, a última linha é
+   **Liberar o vídeo para os perfis parceiros**, sempre desligada.
 
    A nova pipeline já começa com as opções da **última que você criou** (guardadas na conta, valem em qualquer
    aparelho): a moeda, as chaves ligadas ou desligadas, o logo e as cores. A única que não fica guardada é
    **Liberar o vídeo para os perfis parceiros**: a autorização vale por vídeo e precisa ser ligada a cada envio (um
    consentimento já marcado não vale como consentimento na LGPD).
    **As 3 cartas mais valiosas na capa** (só na abertura, com o overlay) põe na capa as cartas do set que valem
-   mais e podem sair no booster, com o preço, balançando de leve em 3D; na pipeline, **Cartas mais valiosas na
-   capa** liga ou desliga depois (o vídeo é refeito ao reprocessar).
-   **Tirar o som original** (abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
-   etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, **Som original do vídeo** (Com/Sem) muda depois,
-   e vale ao reprocessar.
+   mais e podem sair no booster, com o preço, balançando de leve em 3D; na pipeline, a linha **Destaques** liga ou
+   desliga depois (o vídeo é refeito ao reprocessar).
+   **Som original** desligado (folha Som; abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
+   etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, a folha **Som** muda depois, e vale ao
+   reprocessar.
    **Música de fundo** (abertura e selados, com o overlay): uma das 13 faixas livres que vêm com o cardline, no menu
    por clima: Animadas, Piratas e aventura, Magia e mistério e Épicas (CC0, do OpenGameArt; a lista está em
    `cardline/assets/music/LICENSE.md`) ou uma sua (**Enviar uma música…**: MP3, M4A,
    OGG ou WAV, até 30 MB; fica guardada para as próximas e **Apagar esta música** a tira). ▶ toca a escolhida. Ela
    fica ~15 dB abaixo da fala, abaixa mais quando alguém fala, repete se for curta e entra e sai suave. Na pipeline,
-   **Música de fundo** troca depois e refaz só a mistura (o último passo), sem o overlay. O **volume** (5% a 100%; 50% é
-   o padrão) fica logo abaixo; na pipeline, **Ouvir** toca 10 s do vídeo, de onde ele está, com a música naquele volume,
-   sem refazer nada. Música com direitos autorais pode ser bloqueada ou silenciada pelo YouTube e pelo Instagram.
-5. Na pipeline, **Original enviado** mostra o vídeo ou a foto que você mandou, para saber qual pipeline é qual (só o dono e o
+   a folha **Som** troca a música depois e refaz só a mistura (o último passo), sem o overlay. O **volume** (5% a 100%; 50% é
+   o padrão) fica logo abaixo; na pipeline, **Ouvir** toca 10 s do vídeo, de onde ele está, com a música já salva naquele
+   volume, sem refazer nada. Música com direitos autorais pode ser bloqueada ou silenciada pelo YouTube e pelo Instagram.
+6. Na pipeline, **Original enviado** mostra o vídeo ou a foto que você mandou, para saber qual pipeline é qual (só o dono e o
    administrador abrem). O administrador também pode, em qualquer pipeline, corrigir, mudar as opções, reprocessar e excluir
    (o dono recebe um aviso); postar nas redes continua de quem é dono.
    **Conferência no original:** enquanto o vídeo toca (ou ao arrastar), o contorno de cada carta que o cardline viu naquele
@@ -509,9 +516,11 @@ No detalhe de uma pipeline:
 
   <img src="docs/pagina-editar.jpg" width="560" alt="No celular: carta deslizada para a direita mostrando Editar, outra deslizada para a esquerda mostrando Remover, e a janela de edição com a chave Foil">
 - **Passos** com status, mensagem e tempo de cada um. O passo em andamento mostra a barra de progresso.
-- **Vídeo com overlay** para assistir ou baixar, e o **log** da execução. A **moeda do vídeo** (US$ ou R$) e o
-  **logo no vídeo** (com/sem; "com" usa o logo padrão) podem ser trocados acima do player; o vídeo é refeito ao
-  reprocessar. Com narração, **Com/Sem** escolhe a versão.
+- **Vídeo com overlay** para assistir ou baixar (com narração, **Com/Sem** escolhe a versão) e, embaixo do player, as
+  mesmas linhas da nova pipeline: **Moeda** (US$ ou R$), **Estilo**, **Destaques** (abertura), **Logos** e **Som**. Cada
+  linha abre a mesma folha da nova pipeline, e **Salvar** grava. O vídeo fica desatualizado, e o aviso **Vídeo
+  desatualizado** aparece no card com **Refazer o vídeo** (refaz a partir do overlay, sem identificar as cartas de novo;
+  com edições nas cartas pendentes, **Reprocessar**). O **log** da execução é só do administrador.
 - **Roteiro**: **Editar este vídeo** liga o roteiro numa pipeline já feita, no modo escolhido (Narrador, Texto na
   tela ou Os dois; trocar o modo escreve o roteiro de novo). O painel tem a **voz** (as 58 do XTTS-v2, agrupadas em
   graves, médias e agudas pelo tom; ▶ toca uma amostra) e as falas. Cada fala fica presa na capa, numa carta ou no

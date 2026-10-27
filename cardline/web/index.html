@@ -219,96 +219,83 @@
   <section id="view-job" class="view" hidden></section>
 
   <section id="view-nova" class="view" hidden>
-    <form id="new-form" class="panel form">
+    <form id="new-form" class="panel form newform">
       <h2>Nova pipeline <span class="gamechip" id="new-game"></span></h2>
       <p class="warnbox" id="new-nosets" hidden></p>
       <p class="quotanote" id="new-quota" hidden></p>
-      <fieldset class="kinds">
-        <legend>Tipo</legend>
-        <label class="kind"><input type="radio" name="kind" value="abertura" checked>
-          <span><b>Abertura de booster</b><small>Identifica, precifica e registra as cartas abertas, compara com o valor
-            pago e gera o vídeo com overlay.</small></span></label>
-        <label class="kind"><input type="radio" name="kind" value="cadastro">
-          <span><b>Cadastro de coleção</b><small>Para cartas que você já tem, de vários sets: um vídeo passando as cartas
-            ou as páginas de um fichário, ou uma foto de uma página ou das cartas na mesa. Identifica, precifica e registra
-            na coleção. Sem valor pago e sem vídeo; as foils você marca na edição.</small></span></label>
-        <label class="kind"><input type="radio" name="kind" value="lacrados">
-          <span><b>Registro de selados</b><small>Para boosters fechados: filme colocando um por um na pilha, ou tire uma
-            foto deles lado a lado na mesa. Identifica o set de cada um e registra nos selados com o preço de mercado. Com o
-            vídeo, gera também o vídeo com o painel de valor.</small></span></label>
-      </fieldset>
+      <!-- o tipo é um seletor, como o evento/lembrete da folha de criação do Calendário (docs/design.md, "Nova pipeline") -->
+      <div class="kindpick">
+        <div class="seg" role="group" aria-label="Tipo da pipeline" id="new-kind"><button type="button" data-kind="abertura" aria-pressed="true">Abertura</button><button type="button" data-kind="cadastro" aria-pressed="false">Cadastro</button><button type="button" data-kind="lacrados" aria-pressed="false">Selados</button></div>
+        <p class="kvnote" id="kind-note"></p>
+      </div>
       <label class="drop" id="drop">
         <input type="file" id="file" accept="video/*" hidden>
-        <strong id="drop-title">Arraste o vídeo aqui ou clique para escolher</strong>
-        <span id="drop-sub" class="muted">MP4 ou MOV, como sai da câmera do celular</span>
+        <span class="dropicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg></span>
+        <span class="droptext"><strong id="drop-title">Escolher o vídeo</strong>
+          <small id="drop-sub" class="muted">MP4 ou MOV, como sai da câmera do celular</small></span>
+        <span class="linkbtn" id="drop-change" hidden>Trocar</span>
       </label>
-      <div class="fields">
-        <label class="wide" data-kinds="abertura" id="from-sealed-box" hidden>Booster dos selados
-          <span class="inline"><select id="from-sealed"><option value="">Nenhum: não veio dos selados</option></select>
-          <input type="number" id="from-sealed-qty" min="1" value="1" aria-label="Quantos boosters" hidden></span>
-          <small class="muted" id="from-sealed-note">Escolha um booster fechado da coleção: o valor pago e o set vêm dele, e ele sai do estoque.</small>
-        </label>
-        <div class="wide curfield" data-kinds="abertura lacrados"><span data-infotext="Escolhida uma vez: vale para o valor pago e para os preços no vídeo.">Moeda</span>
-          <span class="seg" role="group" aria-label="Moeda"><button type="button" data-newcur="BRL" aria-pressed="true">R$ (real)</button><button type="button" data-newcur="USD" aria-pressed="false">US$ (dólar)</button></span>
+
+      <section class="newgroup" data-kinds="abertura lacrados" aria-labelledby="new-pack-title">
+        <div class="kvhead"><b id="new-pack-title">O booster</b></div>
+        <div class="kv formrows">
+          <div id="from-sealed-box" data-kinds="abertura" hidden><span class="k"><label for="from-sealed">Origem</label></span>
+            <span class="v"><select id="from-sealed" class="grow"><option value="">Compra nova</option></select>
+              <input type="number" id="from-sealed-qty" min="1" value="1" inputmode="numeric" aria-label="Quantos boosters" hidden></span></div>
+          <div data-kinds="abertura"><span class="k"><label for="new-set">Set</label></span>
+            <span class="v"><select id="new-set" class="grow"><option value="">Automático</option></select></span></div>
+          <div><span class="k"><label for="paid" id="paid-label">Pago</label></span>
+            <span class="v"><span class="seg" role="group" aria-label="Moeda do valor pago e do vídeo"><button type="button" data-newcur="BRL" aria-pressed="true">R$</button><button type="button" data-newcur="USD" aria-pressed="false">US$</button></span>
+              <input type="text" id="paid" class="money" inputmode="decimal" placeholder="34,90"></span></div>
         </div>
-        <label class="wide" data-kinds="abertura lacrados"><span id="paid-label">Valor pago pelo(s) booster(s)</span>
-          <span class="inline"><span class="curtag" id="paid-cur">R$</span><input type="text" id="paid" inputmode="decimal" placeholder="ex.: 34,90"></span>
-          <small class="muted" id="paid-note">Se o vídeo tiver mais de um booster, informe o total. Pode deixar em branco e preencher depois.</small>
-        </label>
-        <label data-kinds="abertura"><span id="new-set-label">Set das cartas</span>
-          <select id="new-set"><option value="">Detectar automaticamente</option></select>
-        </label>
-        <div class="wide listpick" data-kinds="cadastro"><span data-infotext="Automático: o scan acha os sets pelo vídeo (demora um pouco mais). Os sets que você adicionar entram a mais. Sem o Automático, o scan procura só nos sets da lista, e vai direto.">Sets das cartas</span>
-          <div class="newsets" id="new-sets"></div></div>
-        <div class="wide listpick" data-kinds="cadastro" data-video><span data-infotext="Como o vídeo foi gravado. Automático: o cardline escolhe pelo que vê (cartas sempre no mesmo lugar com a câmera parada é pilha). Se ele errar o jeito, escolha o seu.">Como foi gravado</span>
-          <div id="new-mode"></div></div>
-        <div class="wide listpick" data-kinds="cadastro"><span data-infotext="As cartas entram nas listas escolhidas, além da coleção (com o registro na coleção desligado, só nas listas). Uma lista exclusiva fica sozinha; várias, só as compartilhadas. Se você excluir a pipeline, as listas voltam como estavam.">Adicionar as cartas a listas</span>
-          <div class="newsets" id="new-lists"></div></div>
-      </div>
-      <div class="options">
-        <label class="switchrow" data-kinds="cadastro"><span><b data-infotext="Desligado, as cartas ficam só na pipeline e nas listas escolhidas, sem entrar na sua coleção: o deck do vídeo de outra pessoa vira a lista do que falta. Dá para mudar depois, na pipeline.">Registrar na coleção</b><small id="collection-label">As cartas entram na sua coleção e nas listas escolhidas</small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-collection" checked></label>
-        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Vídeo com overlay de preços</b><small id="overlay-label">As etiquetas de cada carta, o total do booster e o resumo</small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-overlay" checked></label>
-        <div class="switchrow colorsopt" id="colors-box">
-          <span><b>Estilo do overlay</b><small>Cores, painéis e fundo ·
-            <button type="button" class="linkbtn" id="colors-default">Voltar às padrão</button></small></span>
-          <div class="colorsui" id="colors-ui"></div>
+        <p class="kvnote" id="paid-note"></p>
+      </section>
+
+      <section class="newgroup" data-kinds="cadastro" aria-labelledby="new-cards-title">
+        <div class="kvhead"><b id="new-cards-title" data-infotext="Automático: o scan acha os sets pelo vídeo (demora um pouco mais). Os sets que você adicionar entram a mais. Sem o Automático, o scan procura só nos sets da lista, e vai direto.">Sets das cartas</b></div>
+        <div class="newsets" id="new-sets"></div>
+      </section>
+      <section class="newgroup" data-kinds="cadastro" data-video aria-labelledby="new-mode-title">
+        <div class="kvhead"><b id="new-mode-title" data-infotext="Como o vídeo foi gravado. Automático: o cardline escolhe pelo que vê (cartas sempre no mesmo lugar com a câmera parada é pilha). Se ele errar o jeito, escolha o seu.">Como foi gravado</b></div>
+        <div id="new-mode"></div>
+      </section>
+      <section class="newgroup" data-kinds="cadastro" aria-labelledby="new-where-title">
+        <div class="kvhead"><b id="new-where-title">Onde as cartas entram</b></div>
+        <div class="kv formrows">
+          <div><span class="k"><label for="opt-collection">Registrar na coleção</label></span>
+            <span class="v"><input type="checkbox" role="switch" class="switch" id="opt-collection" checked></span></div>
         </div>
-        <label class="switchrow" data-kinds="abertura"><span><b data-infotext="As cartas do set que valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s).">As 3 cartas mais valiosas na capa</b></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-topcards"></label>
-        <label class="switchrow" data-video data-kinds="abertura"><span><b data-infotext="Quando uma carta nova faz parte de uma das suas listas, o vídeo mostra a lista com a barra subindo. A marca de cada carta dá para editar na pipeline.">Evolução das listas no vídeo</b></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-listprog"></label>
-        <div class="switchrow logoopt" data-video data-kinds="abertura lacrados">
-          <img id="logo-preview" alt="Logo escolhido" hidden>
-          <span><label for="opt-logo"><b>Logo no vídeo</b></label><small id="logo-label">Semitransparente, num canto, da capa ao resumo ·
-            <button type="button" class="linkbtn" id="logo-change">Trocar logo</button> <button type="button" class="linkbtn" id="logo-default" hidden>Usar o padrão</button></small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-logo">
-          <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp" hidden>
+        <div class="newsets" id="new-lists"></div>
+        <p class="kvnote" id="collection-label"></p>
+      </section>
+
+      <section class="newgroup" data-video data-kinds="abertura lacrados" aria-labelledby="new-video-title">
+        <div class="kvhead"><b id="new-video-title">O vídeo com os preços</b></div>
+        <div class="kv formrows" id="new-video"></div>
+        <p class="kvnote" id="new-video-note">Começa como na sua última pipeline. Dá para mudar depois, na página da pipeline, sem identificar as cartas de novo.</p>
+      </section>
+
+      <!-- os recursos em beta ficam juntos, com o selo no título (docs/design.md, "Selo de beta") -->
+      <section class="newgroup" data-kinds="abertura cadastro" id="new-check" aria-labelledby="new-check-title">
+        <div class="kvhead"><b id="new-check-title">Conferência <span class="betatag">Beta</span></b></div>
+        <div class="kv formrows">
+          <div id="verify-row"><span class="k"><label for="opt-verify">Conferir cada carta com IA local</label></span>
+            <span class="v"><input type="checkbox" role="switch" class="switch" id="opt-verify"></span></div>
+          <div id="foil-row"><span class="k"><label for="opt-foil">Sugerir quais cartas são foil</label></span>
+            <span class="v"><input type="checkbox" role="switch" class="switch" id="opt-foil"></span></div>
         </div>
-        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b id="brand-title" data-infotext="O logo do cardline aparece no canto de cima à esquerda, da capa ao resumo, como o seu logo no canto da direita.">Logo do cardline no vídeo</b></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-brand" checked></label>
-        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b data-infotext="O vídeo fica só com os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração.">Tirar o som original</b></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-mute"></label>
-        <div class="switchrow musicrow" data-video data-kinds="abertura lacrados"><span><b>Música de fundo</b><small>Baixinha do começo ao fim, e abaixa quando alguém fala
-            <button type="button" class="linkbtn danger" id="opt-music-del" hidden>Apagar esta música</button></small></span>
-          <div class="musicpick"><select id="opt-music" aria-label="Música de fundo"></select>
-            <button type="button" class="btn ghost small" id="opt-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></div>
-          <div class="musicvolrow" id="opt-music-vol-box" hidden></div></div>
-        <label class="switchrow partners" data-kinds="abertura"><span><b>Liberar o vídeo para os perfis parceiros do cardline</b>
-          <small><span id="partners-label">O vídeo original da abertura pode ser editado e usado em perfis parceiros do cardline.</span>
-            <button type="button" class="linkbtn" data-terms>Ler o termo de uso</button></small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-partners"></label>
-        <!-- os recursos em beta ficam por último, com o selo (docs/design.md, "Selo de beta") -->
-        <label class="switchrow" data-kinds="abertura cadastro"><span><b>Conferir cada carta com IA local <span class="betatag">Beta</span></b><small id="verify-label"></small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-verify"></label>
-        <label class="switchrow" id="foil-row" data-kinds="abertura cadastro"><span><b data-infotext="Depois de identificar, o cardline olha o brilho de cada carta no vídeo e sugere as que parecem foil, em Para conferir. Só sugere: o acabamento (e o preço) muda quando você confirma. Acerta 3 de cada 4 sugestões e acha só uma parte das foil.">Sugerir quais cartas são foil <span class="betatag">Beta</span></b><small id="foil-label"></small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-foil"></label>
-        <label class="switchrow" data-video data-kinds="abertura lacrados"><span><b>Roteiro no vídeo <span class="betatag">Beta</span></b><small id="narration-label"></small></span>
-          <input type="checkbox" role="switch" class="switch" id="opt-narration"></label>
-        <div class="switchrow narrmoderow" id="narration-mode-row" hidden><span><b>Como</b></span>
-          <div class="seg" role="group" aria-label="Como o roteiro aparece" id="opt-narration-mode"></div></div>
-      </div>
+        <p class="kvnote" id="check-note"></p>
+      </section>
+
+      <!-- consentimento: sempre à vista e desligado (LGPD); vale por vídeo -->
+      <section class="newgroup" data-kinds="abertura" aria-label="Perfis parceiros">
+        <div class="kv formrows">
+          <div><span class="k"><label for="opt-partners">Liberar o vídeo para os perfis parceiros</label></span>
+            <span class="v"><input type="checkbox" role="switch" class="switch" id="opt-partners"></span></div>
+        </div>
+        <p class="kvnote"><span id="partners-label"></span> <button type="button" class="linkbtn" data-terms>Ler o termo de uso</button></p>
+      </section>
+
       <div class="actions">
         <a class="btn ghost" href="#/pipelines">Cancelar</a>
         <button class="btn" type="submit" id="send">Enviar e processar</button>

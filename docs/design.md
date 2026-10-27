@@ -111,9 +111,9 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
     não cabe ao lado (celular de 320 px), ele desce e fica à direita; a linha da chave nunca desce (o rótulo quebra).
   - Os segmentos ficam do tamanho do texto, não da mesma largura como a Apple sugere "em geral": iguais,
     "Compartilhadas | Exclusivas" não cabia ao lado do rótulo num celular de 390 px.
-- **Escolha marcada num formulário também é neutra:** o tipo da nova pipeline (`.kind`) e a cor do overlay que se
-  edita (`.cpslot`) usam a lente mais cheia com um contorno na cor do texto. O círculo do tipo é o botão de rádio da
-  Apple: vazio, ou com o ponto quando marcado, na cor do texto.
+- **Escolha marcada num formulário também é neutra:** a cor do overlay que se edita (`.cpslot`) usa a lente mais cheia
+  com um contorno na cor do texto. O tipo da nova pipeline era um cartão com o botão de rádio (`.kind`) e virou um `.seg`
+  em 27/10/2026 (veja "Nova pipeline e o vídeo com os preços").
 - **Nova lista** e **Adicionar selado** (diálogos) seguem o mesmo molde do adicionar carta: o que vai entrar em cima
   (o produto com a foto e o preço de hoje), as linhas, o rodapé do grupo e o principal largo. A **nova compra** de um
   selado abre dentro do detalhe, com as mesmas linhas.
@@ -385,8 +385,8 @@ busca de carta do "Adicionar carta" (`.pickcards`).
   uma vez. O "i" (`infoBtn(texto)`) vai depois do rótulo da linha ou do título do grupo; tocar nele abre o popover
   (`.infopop`) logo abaixo dele. No menu da foto: "Perfil público", "Compartilhado com", "Preferências", "Plano" e "Excluir minha conta".
   Nos formulários: "Cartas livres para troca" (nova lista), "Produto" e "Pago, cada" (adicionar selado) e "Compras"
-  (detalhe do selado). Na nova pipeline, as de texto fixo: "Moeda", "Tirar o som original" e "As 3 cartas mais
-  valiosas na capa". Como o `index.html` é estático, o texto fica no atributo `data-infotext` do título e o `app.js` põe o "i"
+  (detalhe do selado). Na nova pipeline, os títulos de texto fixo do cadastro: "Sets das cartas" e "Como foi
+  gravado". Como o `index.html` é estático, o texto fica no atributo `data-infotext` do título e o `app.js` põe o "i"
   ao lado (`.rowtitle`). As opções cujo texto muda com o estado (narração, IA, overlay, parceiros) seguem com o texto à vista. `formSwitch(id, rótulo, ligado, desligado, info)` e `paidRow(…, info)` já recebem o texto; o rótulo
   e o "i" ficam lado a lado (`.kv .k:has(.infobtn)`), e o rótulo curto ("Cartas livres para troca") evita o "i" descer.
 - **O que fica à vista:** o que muda com a escolha e precisa ser lido na hora (o rodapé dos formulários). Aviso
@@ -699,6 +699,14 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Apple, HIG Segmented controls, Lists and tables, Disclosure controls e Sheets (lidos em 27/10/2026, pelo
+  `human-interface-guidelines/<página>.json`): o Calendário troca evento/lembrete na folha de criação com um seletor (no
+  máximo cinco no iPhone); o estilo agrupado usa título, rodapé e espaço entre grupos, e a seta abre o detalhe; "Place
+  controls that people are most likely to use at the top of the disclosure hierarchy so they're always visible, with more
+  advanced functionality hidden by default"; a folha serve para "a simple task that they can complete before returning to
+  the parent view". Usados na nova pipeline e no card do vídeo. O resumo do valor na linha é como o Ajustes do iPhone faz;
+  o aviso "Refazer o vídeo" no card é interpretação nossa.
+
 - Apple, HIG Drag and drop (lido em 27/10/2026, `human-interface-guidelines/drag-and-drop`): mostrar a imagem arrastada
   depois de uns três pontos, translúcida para se distinguir do original; dar outro jeito de fazer o mesmo (menu,
   teclado); deixar desfazer; mostrar um marcador no lugar da soltura enquanto o conteúdo demora a chegar. Usado no
@@ -869,6 +877,13 @@ mesmo em todos os gráficos:
   `KIND_CRUMB`) leva à lista já filtrada nele (`?tipo=`), e o número é o `h2` (`aria-current="page"`). Os links são
   cinza e do tamanho de 20 px, o número tem 24 px, e a seta "›" é cinza. O chip do tipo saiu do título, porque a trilha
   já diz; os outros chips (status, repetida, parceiros, redes) ficam na mesma linha e quebram para baixo no celular.
+- **O card do vídeo (27/10/2026):** "Onde assistir" e o Com/Sem da versão em cima, o player e, embaixo dele, as linhas do
+  vídeo (`videoRowsHtml` dentro de `.kv.formrows.vrows`, com a **Moeda** como primeira linha), as mesmas da nova pipeline,
+  e cada uma abre a mesma folha (`videoSheet`, com "Salvar"). Antes eram nove `.vidbar` com Com/Sem antes do player.
+  Com a pipeline desatualizada no overlay ou no roteiro, o aviso **Vídeo desatualizado** (`.vidpend`, o fundo raso das
+  linhas, sem cor) fica entre o player e as linhas, com o `.btn.ghost.small` **Refazer o vídeo** (o mesmo `resume` do
+  rodapé dos passos; com edições nas cartas, "Reprocessar"). É `ghost` porque o rodapé dos passos e o fim das cartas já
+  têm o principal.
 - **A data fica nos passos (23/10/2026):** "Gravado em… · 92 cartas" saiu do topo. O bloco dos passos ganhou o
   cabeçalho **Execução**, com a data e a hora da última execução à direita (`started_at` da pipeline; "desde" enquanto
   roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho.
@@ -924,6 +939,39 @@ mesmo em todos os gráficos:
   baixo das imagens. A coluna (`.runmain`) e os `.runsets` têm `min-width: 0`/`minmax(0, 1fr)`: o select dos sets, com nomes
   longos, alargava a página na abertura.
 
+### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
+O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles
+numa lista só e o seletor de cores aberto no meio. A proposta aprovada (com as telas) está no artifact "Redesenho da nova
+abertura".
+- **A ordem:** o tipo, o vídeo e, depois, um grupo por assunto (`section.newgroup`, com o título em maiúsculas cinza e o
+  rodapé `.kvnote`): **O booster** (Origem, Set, Pago), **O vídeo com os preços**, **Conferência** (beta) e os parceiros,
+  sozinhos e por último. No cadastro: **Sets das cartas**, **Como foi gravado** e **Onde as cartas entram** (a chave da
+  coleção e as listas). Nos selados: **Os boosters** (Pago, total) e o vídeo.
+- **O tipo é um `.seg`** de largura inteira (Abertura, Cadastro, Selados), com a frase do que ele faz embaixo
+  (`#kind-note`). Vem do Calendário, que troca entre evento e lembrete na folha de criação com um seletor (HIG Segmented
+  controls). O estado fica em `newKindValue`, e o `?tipo=` do endereço continua valendo.
+- **O vídeo é uma linha** (`.drop`): o ícone, "Escolher o vídeo" e o formato. Escolhido, o ícone vira a miniatura (o primeiro
+  quadro, por um `blob:` do próprio aparelho), e a linha mostra a duração, o tamanho e "Trocar". Arrastar continua valendo
+  no computador.
+- **Pago é uma linha só:** o `.seg` R$/US$ e o campo. A moeda vale também para o vídeo (o rodapé diz).
+- **O vídeo com os preços** (`videoRowsHtml`): a chave "Gerar o vídeo" e, ligada, uma linha por parte do vídeo, cada uma
+  um botão com o rótulo, o resumo cinza à direita (`.v`, com reticências) e a seta `›`: **Estilo** (as três cores em
+  bolinhas, `.vdots`, e Padrão/Personalizado/Sem caixa), **Destaques** (só na abertura), **Logos**, **Som** e **Roteiro**
+  (só na nova pipeline: na página o roteiro tem o card dele). É a linha com a seta dos Ajustes do iPhone (HIG Lists and
+  tables: a seta abre o detalhe).
+- **Cada linha abre uma folha** (`videoSheet`, no `#dlg` estreito): o título, as linhas (`formrows`), o rodapé e o principal
+  largo ("Pronto" na nova pipeline, "Salvar" na página). O ✕ cancela. A folha devolve só o que mudou: na nova pipeline vai
+  para `newVideo`; na página, um `PATCH` só. A folha não fecha com erro: a mensagem aparece nela.
+- **O que ficou à vista:** o tipo, o vídeo, o valor pago, a chave do vídeo e a dos parceiros (consentimento não se esconde
+  numa folha, pela LGPD). O que fica guardado da última pipeline (estilo, logos, som, roteiro) é o que vai para as folhas
+  (HIG Disclosure controls: o mais usado em cima, o avançado escondido até ser preciso).
+- **Sem o Enviar preso embaixo:** a proposta tinha o rodapé fixo, mas no celular ele ficaria em cima do menu de baixo,
+  que já flutua. Com o formulário curto (perto de duas telas), o Enviar fica no fim.
+- **Armadilha:** `.form` e `.newgroup` são grid; sem `grid-template-columns: minmax(0, 1fr)`, a coluna implícita
+  cresce até o carrossel de "Como foi gravado" e a página rola de lado no celular. E o resumo da linha (`.vrow .v`, sem quebra) precisa de
+  `flex: 1 1 0; width: 0`: só com `min-width: 0`, a largura mínima da linha continua sendo o texto inteiro, e a coluna do
+  lado da página da pipeline alargava em 320 px.
+
 ### O card do deslizar (23/10/2026, pedido do dono)
 Acima do bloco das cartas (ou dos boosters) da pipeline, um `tipCard` ("Deslize para editar", id
 `pipeline-deslizar`) ensina o gesto da lista: uma linha de mentira (o número, as duas imagens e duas barras de
@@ -936,8 +984,8 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 ### Selo de beta e o modo recomendado (23/10/2026, pedido do dono)
 - **Beta:** os recursos que ainda erram muito levam o selo **BETA** (`BETA`, `.betatag`) logo depois do nome da chave:
   **Conferir cada carta com IA local**, **Sugerir quais cartas são foil** e **Narrar o vídeo**. É informação, não ação:
-  cinza, com contorno, em maiúsculas, 10,5 px. Na nova pipeline essas três chaves ficam **por último**, depois de todas as
-  outras (até a dos parceiros). O selo também vai na chave de foil da pipeline e na de narração da pipeline do parceiro.
+  cinza, com contorno, em maiúsculas, 10,5 px. Na nova pipeline, a IA e a foil ficam juntas no grupo
+  **Conferência**, com o selo no título, e o Roteiro é a última linha do vídeo, com o selo no rótulo. O selo também vai na chave de foil da pipeline e na de narração da pipeline do parceiro.
 - **Recomendado:** em "Como foi gravado", a **Pilha** é o jeito que o scan lê melhor: a cartinha dela tem a borda e o fundo
   leve na cor do destaque, mesmo sem estar marcada, e o selo **Recomendado** (`.rectag`, cheio na cor do destaque) ao lado do
   nome. Marcada, ela fica com a borda da marcada e o ✓, como as outras; o selo continua.
@@ -1043,21 +1091,20 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 - **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
   Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
   motivo.
-- **A música de fundo** é uma linha do vídeo: no formulário (`.switchrow.musicrow`, abaixo de "Tirar o som original") e
-  na página ("Vídeo com overlay", antes do Com/Sem da versão), sempre o menu (`.menusel`) com "Sem música", "Livres
-  para usar", "Suas músicas" e, no fim, "Enviar uma música…", e o ▶ ao lado (`.btn.ghost.small`, o mesmo das vozes).
-  No formulário a linha quebra: o rótulo ocupa o que sobra e o menu vai para a direita (embaixo, no celular).
-  "Apagar esta música" (`.linkbtn.danger`) aparece no rodapé da linha só com uma música enviada escolhida.
+- **A música de fundo** fica na folha **Som** (27/10/2026), a mesma na nova pipeline e na página: a linha "Música" com o
+  menu (`.menusel`: "Sem música", "Livres para usar", "Suas músicas" e, no fim, "Enviar uma música…") e o ▶ ao lado
+  (`.btn.ghost.small`, o mesmo das vozes). "Apagar esta música" (`.linkbtn.danger`) aparece no rodapé da folha só com uma
+  música enviada escolhida.
 - **O volume da música (26/10/2026)** vem logo abaixo, só com uma música escolhida: o controle deslizante (`.musicvol`,
   na cor do destaque, como o zoom da foto e o tamanho do texto), o número em % e, na página, o **Ouvir**
-  (`.btn.ghost.small`), que toca 10 s do vídeo com a música naquele volume (vira ■ para parar). Na página ele é uma
-  `.vidbar` "Volume da música"; no formulário, a linha `.musicvolrow` ocupa a largura toda, com "Volume" na frente.
-- **Na nova pipeline**, a chave "Roteiro no vídeo" ganha embaixo a linha **Como** com o mesmo `.seg` (visível só com a
-  chave ligada; a visibilidade é do `syncNarrationMode`, não do `data-kinds`). O rodapé da chave muda com o modo. Sem a
-  voz instalada, só "Texto na tela" fica habilitado. Em 320 px os botões do `.seg` perdem um pouco de espaço para caber.
+  (`.btn.ghost.small`), que toca 10 s do vídeo com a música naquele volume (vira ■ para parar). É a linha "Volume" da
+  folha Som; o Ouvir só existe na página e fica desabilitado enquanto a música escolhida não foi salva (a prévia usa a salva).
+- **Na nova pipeline**, a linha **Roteiro** abre a folha com a chave "Roteiro no vídeo" e, com ela ligada, a linha
+  **Como** com o mesmo `.seg`. O rodapé da folha muda com o modo. Sem a voz instalada, só "Texto na tela" fica habilitado.
 
 ### Estilo do overlay: cores, painéis (caixa, vidro ou sem caixa) e fundo do site (16/10/2026)
-- **Onde:** "Estilo do overlay" (antes "Cores do overlay"), na nova pipeline e na página da abertura. Ao lado do seletor
+- **Onde:** "Estilo do overlay" (antes "Cores do overlay"), na folha da linha **Estilo** (27/10/2026), a mesma na nova
+  pipeline e na página da pipeline. Ao lado do seletor
   de cores ganha o grupo "Estilo", com duas chaves (cada uma com o seu "i"): **Vidro líquido** e **Fundo de cartas do
   site**. A prévia mostra o efeito (`.ovpreview.glass` e `.site`). Os dois valem com o vídeo com overlay ligado.
 - **Vidro líquido:** os painéis do vídeo (o do topo, a etiqueta, o cartão das listas, a capa e o resumo) ficam

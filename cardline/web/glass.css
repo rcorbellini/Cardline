@@ -105,11 +105,11 @@ body { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .bgfx i { animation: none; } }
 
 /* ---- as superfícies: vidro desfocado, com a borda acesa ---- */
-.stat, .panel, .tipcard, dialog.dlg, table.list, .kind, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs, .colorchips,
+.stat, .panel, .tipcard, dialog.dlg, table.list, .pull, .reprocess, .iconbtn, .seg, .btn, nav.tabs,
 .filters, .filtertoggle, .chip {
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
-.stat, .panel, .tipcard, table.list, .kind, .pull, .reprocess {
+.stat, .panel, .tipcard, table.list, .pull, .reprocess {
   background: var(--glass), var(--panel); border-color: transparent;
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), var(--glass-drop);
 }
@@ -120,10 +120,6 @@ dialog.dlg {
   box-shadow: var(--glass-rim), 0 0 0 .5px var(--edge), 0 24px 60px rgb(0 0 0 / .25);
 }
 dialog.dlg::backdrop { background: rgb(5 8 20 / .3); -webkit-backdrop-filter: blur(8px) saturate(140%); backdrop-filter: blur(8px) saturate(140%); }
-.kind:has(input:checked) {  /* o tipo marcado: a lente mais cheia e a borda na cor do texto, sem a cor do destaque */
-  background: var(--lens), color-mix(in srgb, var(--text) 8%, transparent);
-  box-shadow: var(--lens-rim), 0 0 0 1.5px color-mix(in srgb, var(--text) 35%, transparent), var(--glass-drop);
-}
 
 /* o aviso de perfil de outra pessoa: o mesmo vidro dos painéis, com um véu leve da cor do destaque (o card de explicação,
    .tipcard, usa o vidro puro do painel) */
