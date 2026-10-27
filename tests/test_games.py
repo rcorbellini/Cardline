@@ -126,6 +126,8 @@ def test_a_pokemon_card_without_a_price_takes_the_tcgplayer_one_by_number_and_na
               {"productId": 5, "subTypeName": "Holofoil", "marketPrice": 3.0}]
 
     def fetch(url, timeout=60):
+        if url == f"{tcgdex.TCGPLAYER}/groups":
+            return json.dumps({"results": [{"groupId": 777, "name": "XYZ", "abbreviation": "XYZ"}]}).encode()
         assert url.startswith(f"{tcgdex.TCGPLAYER}/777/")
         return json.dumps({"results": products if url.endswith("/products") else prices}).encode()
 
@@ -139,6 +141,48 @@ def test_a_pokemon_card_without_a_price_takes_the_tcgplayer_one_by_number_and_na
     assert chiko["usd"] is None  # no 046 do TCGplayer está outra carta
     assert tepig["usd"] == 1.5  # o preço do TCGdex fica
     assert tcgdex.fetch_set_cards("xyz", langs=())[0]["usd"] is None  # sem o grupo do set, nada
+
+
+def test_the_tcgplayer_price_comes_also_from_the_subgroup_the_unlimited_print_and_the_basic_energy(monkeypatch):
+    """A Radiant Collection do Generations é outro grupo no TCGplayer ("Generations: Radiant Collection", mesma sigla), e as
+    cartas RC do set ficam com o preço de lá; a "30th Celebration Classic Collection", de mesma sigla mas outro set, não entra.
+    Nos sets antigos, a impressão "Unlimited" vale como a comum (a 1ª edição não). A "Basic Lightning Energy" do TCGplayer é a
+    "Lightning Energy" do TCGdex."""
+    names = {"RC6": "Flareon EX", "3": "Flareon", "4": "Lightning Energy", "RC7": "Vaporeon"}
+    monkeypatch.setattr(tcgdex, "_api", lambda path: {"cards": [{"id": f"g1-{n}"} for n in names]})
+    monkeypatch.setattr(tcgdex, "_maybe", lambda path: {"id": path.rsplit("/", 1)[-1], "localId": path.rsplit("-", 1)[-1],
+                                                        "name": names[path.rsplit("-", 1)[-1]], "set": {"id": "g1"}, "image": "https://x"})
+    monkeypatch.setattr(tcgdex, "backup_names", lambda abbr: {})
+    groups = [{"groupId": 1728, "name": "Generations", "abbreviation": "GEN"},
+              {"groupId": 1729, "name": "Generations: Radiant Collection", "abbreviation": "GEN"},
+              {"groupId": 1730, "name": "Generations Classic Collection", "abbreviation": "GEN"},
+              {"groupId": 1731, "name": "Generations: Outra Sigla", "abbreviation": "GNX"}]
+    number = lambda n: [{"name": "Number", "value": n}]  # noqa: E731
+    catalog_of = {
+        1728: ([{"productId": 1, "name": "Flareon (3)", "extendedData": number("3/83")},
+                {"productId": 2, "name": "Basic Lightning Energy - 004", "extendedData": number("4")}],
+               [{"productId": 1, "subTypeName": "1st Edition Holofoil", "marketPrice": 300.0},
+                {"productId": 1, "subTypeName": "Unlimited Holofoil", "marketPrice": 90.0},
+                {"productId": 2, "subTypeName": "Normal", "marketPrice": 0.15}]),
+        1729: ([{"productId": 3, "name": "Flareon EX", "extendedData": number("RC6/RC32")}],
+               [{"productId": 3, "subTypeName": "Holofoil", "marketPrice": 85.0}]),
+        1730: ([{"productId": 4, "name": "Vaporeon", "extendedData": number("RC7")}], [{"productId": 4, "marketPrice": 9.0}]),
+        1731: ([{"productId": 5, "name": "Vaporeon", "extendedData": number("RC7")}], [{"productId": 5, "marketPrice": 9.0}]),
+    }
+
+    def fetch(url, timeout=60):
+        if url.endswith("/groups"):
+            return json.dumps({"results": groups}).encode()
+        products, prices = catalog_of[int(url.split("/")[-2])]
+        return json.dumps({"results": products if url.endswith("/products") else prices}).encode()
+
+    monkeypatch.setattr(tcgdex.lorcast, "fetch", fetch)
+    assert tcgdex.subgroups(1728) == [1729]
+    rows = {r["number"]: r for r in tcgdex.fetch_set_cards("g1", langs=(), group=1728)}
+    assert (rows["RC6"]["usd"], rows["RC6"]["tcgplayer_url"]) == (85.0, "https://www.tcgplayer.com/product/3")
+    assert rows["3"]["usd"] == 90.0  # a Unlimited, não a 1ª edição
+    assert rows["4"]["usd"] == 0.15
+    assert rows["RC7"]["usd"] is None  # só nos grupos que não são parte do set
 
 
 def test_the_basic_energy_of_special_art_has_the_name_of_the_common_one(monkeypatch):

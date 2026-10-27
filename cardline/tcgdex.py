@@ -21,6 +21,7 @@ API = "https://api.tcgdex.net/v2"
 BACKUP = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci"  # as imagens que o TCGdex não tem (Limitless TCG)
 BACKUP_LIST = "https://limitlesstcg.com/cards/{abbr}?display=list"  # a lista do set lá: o número e o nome de cada carta
 TCGPLAYER = "https://tcgcsv.com/tcgplayer/3"  # os produtos e os preços do TCGplayer (Pokémon é a categoria 3), via tcgcsv.com
+UNLIMITED = {"Unlimited": "Normal", "Unlimited Holofoil": "Holofoil"}
 PREFIX = "pkm-"
 SKIP_SERIES = {"tcgp"}  # Pokémon TCG Pocket: só digital
 LOOSE_SERIES = {"misc", "tk", "mc"}  # promos, kits de treinador, McDonald's: não saem em booster
@@ -165,6 +166,27 @@ def _backup_entry(names: dict[tuple[str, int], tuple[str, str]], number: str) ->
     return names.get(key) or (names.get(("", key[1])) if key[0] and not any(k[0] == key[0] for k in names) else None)
 
 
+def _bare(name: str) -> str:
+    """O nome para comparar com o do TCGplayer: sem acento e pontuação, e a Energia básica sem o "Basic"."""
+    return re.sub(r"^basic(?=[a-z]+energy$)", "", _plain(name))
+
+
+def subgroups(group: int) -> list[int]:
+    """Os grupos do TCGplayer que são parte do set do grupo: a Radiant Collection do Generations ("Generations: Radiant
+    Collection", com a mesma sigla, GEN) está no set do Generations no TCGdex, com as cartas RC1 a RC32. O grupo do set é o do
+    nome mais parecido (`catalog.group_for`), e sem os subgrupos as cartas RC ficavam sem preço. Só vale o grupo de mesma sigla
+    cujo nome começa com o do set e dois-pontos: a "30th Celebration Classic Collection" é outro set. Fora do ar, nenhum."""
+    try:
+        groups = json.loads(lorcast.fetch(f"{TCGPLAYER}/groups", timeout=60))["results"]
+    except (OSError, ValueError, KeyError):
+        return []
+    main = next((g for g in groups if g["groupId"] == group), None)
+    if main is None or not main.get("abbreviation"):
+        return []
+    return [g["groupId"] for g in groups if g["groupId"] != group and g.get("abbreviation") == main["abbreviation"]
+            and g["name"].startswith(main["name"] + ":")]
+
+
 def tcgplayer_prices(group: int) -> dict[tuple[str, int], list[tuple[str, int, dict[str, float]]]]:
     """Os produtos do grupo do set no TCGplayer (tcgcsv) com o preço de mercado de cada acabamento ("Normal", "Holofoil",
     "Reverse Holofoil"): (prefixo, número) → [(nome, productId, preços)]. Fora do ar, nada."""
@@ -177,7 +199,9 @@ def tcgplayer_prices(group: int) -> dict[tuple[str, int], list[tuple[str, int, d
     for p in prices:
         value = p.get("marketPrice") if p.get("marketPrice") is not None else p.get("midPrice")
         if value is not None:
-            by_product.setdefault(p["productId"], {})[p.get("subTypeName") or "Normal"] = value
+            # os sets antigos (Jungle, Neo) separam a 1ª edição da "Unlimited", que é a impressão comum: ela vale como a normal
+            finish = UNLIMITED.get(p.get("subTypeName") or "Normal", p.get("subTypeName") or "Normal")
+            by_product.setdefault(p["productId"], {}).setdefault(finish, value)
     out: dict[tuple[str, int], list] = {}
     for product in products:
         number = next((d.get("value") for d in product.get("extendedData", []) if d.get("name") == "Number"), None)
@@ -189,9 +213,10 @@ def tcgplayer_prices(group: int) -> dict[tuple[str, int], list[tuple[str, int, d
 
 def _tcgplayer_entry(entries: list[tuple[str, int, dict[str, float]]], name: str) -> tuple[str, int, dict[str, float]] | None:
     """O produto da carta no número dela: com o nome dela (o TCGplayer põe o número e a variante no nome: "Bulbasaur - 037",
-    "Chikorita (Cosmos Holo)"); com a carta comum e uma variante no mesmo número, a comum; sem um só, nenhum."""
-    base = lambda title: _plain(re.sub(r"\s*[-–]\s*[A-Za-z]*\d+.*$|\s*\(.*?\)", "", title))  # noqa: E731
-    same = [e for e in entries if base(e[0]) == _plain(name)]
+    "Chikorita (Cosmos Holo)"); com a carta comum e uma variante no mesmo número, a comum; sem um só, nenhum. A Energia básica é
+    "Basic Lightning Energy" lá e "Lightning Energy" no TCGdex: o "Basic" não conta."""
+    base = lambda title: _bare(re.sub(r"\s*[-–]\s*[A-Za-z]*\d+.*$|\s*\(.*?\)", "", title))  # noqa: E731
+    same = [e for e in entries if base(e[0]) == _bare(name)]
     plain = [e for e in same if "(" not in e[0]]
     chosen = plain or same
     return chosen[0] if len(chosen) == 1 else None
@@ -201,7 +226,7 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt"), group: i
     """As cartas do set (id do TCGdex, sem o prefixo): uma consulta por carta, em paralelo. A carta sem imagem no TCGdex fica
     com a da fonte reserva, se lá o mesmo número é a carta do mesmo nome (`backup_names`); a impressão em português só se o
     TCGdex conhece a carta em português. A carta sem preço no TCGdex (as promos MEP) fica com o do TCGplayer, pelo grupo do set
-    lá (`group`, o tcg_group_id), no mesmo número e com o mesmo nome (`tcgplayer_prices`)."""
+    lá (`group`, o tcg_group_id) e nos subgrupos dele (`subgroups`), no mesmo número e com o mesmo nome (`tcgplayer_prices`)."""
     en = _api(f"/en/sets/{set_id}")
     pt = {}
     if "pt" in langs:
@@ -221,10 +246,10 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt"), group: i
         if not r["image_pt"] and r["name_pt"] and (url := backup_image(abbr, there[1], "pt")):
             r["image_pt"] = url
     unpriced = [r for r in rows if r["usd"] is None and r["usd_foil"] is None]
-    offers = tcgplayer_prices(group) if group and unpriced else {}
+    offers = [tcgplayer_prices(g) for g in (group, *subgroups(group))] if group and unpriced else []
     for r in unpriced:
         key = _backup_key(r["number"])
-        found = _tcgplayer_entry(offers.get(key, []) if key else [], r["name"])
+        found = next((e for o in offers if key and (e := _tcgplayer_entry(o.get(key, []), r["name"]))), None)
         if found is None:
             continue
         _, product, price = found
