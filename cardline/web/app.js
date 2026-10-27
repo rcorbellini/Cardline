@@ -797,20 +797,26 @@ setInterval(() => {  // a próxima pessoa em cada bolinha à vista (parada enqua
     says.forEach((f, i) => f.classList.toggle('on', i === k));
   });
 }, HEAD_EVERY);
-document.addEventListener('pointerdown', ev => {  // arrastar a bolinha: solta, gruda na borda mais perto
+document.addEventListener('pointerdown', ev => {  // arrastar a bolinha: solta, ela desliza com uma mola até a borda
   const head = ev.target.closest('.chathead');
   if (!head || ev.button > 0) return;
   const story = head.closest('.story'), sr = story.getBoundingClientRect(), hr = head.getBoundingClientRect();
-  const start = { x: ev.clientX, y: ev.clientY, left: hr.left - sr.left, top: hr.top - sr.top };
-  const TOP = 56, BOTTOM = 200;  // fora do topo (quem) e do rodapé (o título e os números)
-  let moved = false;
+  const fr = head.querySelector('.headface').getBoundingClientRect();
+  // o limite é o da foto, não o da bolinha com a fala (que some no arraste): com a fala comprida, ela não passava do meio
+  const start = { x: ev.clientX, y: ev.clientY, face: fr.left - sr.left, offset: fr.left - hr.left, top: hr.top - sr.top };
+  const TOP = 56, BOTTOM = 200, GAP = { left: 10, right: 70 };  // fora do topo (quem), do rodapé e da coluna das ações
+  head._stopSettle?.();  // pegou de novo no meio da mola: continua de onde está
+  let moved = false, last = { x: ev.clientX, t: ev.timeStamp }, vx = 0;
   head.setPointerCapture(ev.pointerId);
   const move = e => {
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (!moved && Math.hypot(dx, dy) < 6) return;
     moved = true;
+    head.style.width = `${hr.width}px`;  // a largura de antes: perto da borda direita, a fala espremida mudaria a bolinha
     head.classList.add('dragging');
-    head.style.left = `${Math.max(4, Math.min(sr.width - hr.width - 4, start.left + dx))}px`;
+    if (e.timeStamp > last.t) vx = .6 * vx + .4 * (e.clientX - last.x) / (e.timeStamp - last.t);  // px/ms, suavizada
+    last = { x: e.clientX, t: e.timeStamp };
+    head.style.left = `${Math.max(4, Math.min(sr.width - fr.width - 4, start.face + dx)) - start.offset}px`;
     head.style.right = 'auto';
     head.style.top = `${Math.max(TOP, Math.min(sr.height - BOTTOM, start.top + dy))}px`;
   };
@@ -821,13 +827,43 @@ document.addEventListener('pointerdown', ev => {  // arrastar a bolinha: solta, 
     if (!moved) return;
     head._dragged = true;  // o clique que vem logo depois do soltar não abre os comentários (o próximo toque, sim)
     setTimeout(() => { head._dragged = false; }, 80);
-    const r = head.getBoundingClientRect();
-    const place = { side: r.left + r.width / 2 - sr.left > sr.width / 2 ? 'right' : 'left',
+    const r = head.getBoundingClientRect(), face = head.querySelector('.headface').getBoundingClientRect();
+    // o lado: onde a bolinha estaria um pouco depois, com o embalo do dedo (jogar para o outro lado funciona)
+    const aim = face.left + face.width / 2 - sr.left + vx * 180;
+    const place = { side: aim > sr.width / 2 ? 'right' : 'left',
       y: Math.min(1, Math.max(0, (r.top - sr.top - TOP) / Math.max(1, sr.height - TOP - BOTTOM))) };
     store.set('chathead', place);
+    // troca o lado sem a foto sair do lugar (a fala passa para o outro lado dela) e desliza com a mola até a borda
+    const faceLeft = face.left - sr.left;
+    head.dataset.side = place.side;
+    head.style.left = `${place.side === 'right' ? faceLeft - (r.width - face.width) : faceLeft}px`;
+    head.classList.remove('dragging');
+    void head.offsetWidth;  // o lugar de partida da mola
+    head.classList.add('settling');
+    head.style.left = `${place.side === 'right' ? sr.width - GAP.right - r.width : GAP.left}px`;
+    const ended = e => { if (e.target === head && e.propertyName === 'left') done(); };
+    const stop = () => {
+      head.removeEventListener('transitionend', ended);
+      clearTimeout(timer);
+      head._stopSettle = null;
+    };
+    const done = () => {
+      stop();
+      head.classList.remove('settling');
+      head.style.left = head.style.right = head.style.top = head.style.width = '';
+      head.style.setProperty('--y', place.y.toFixed(3));
+    };
+    const timer = setTimeout(done, 700);  // com o "reduzir movimento" não há transição
+    head.addEventListener('transitionend', ended);
+    head._stopSettle = () => {
+      stop();
+      const now = head.getBoundingClientRect(), box = story.getBoundingClientRect();
+      head.style.left = `${now.left - box.left}px`;
+      head.style.top = `${now.top - box.top}px`;
+      head.classList.remove('settling');
+    };
     document.querySelectorAll('.chathead').forEach(h => {  // vale para todas as bolinhas da página
-      h.classList.remove('dragging');
-      h.style.left = h.style.right = h.style.top = '';
+      if (h === head) return;
       h.dataset.side = place.side;
       h.style.setProperty('--y', place.y.toFixed(3));
     });

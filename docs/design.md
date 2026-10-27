@@ -526,12 +526,20 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   - **Os comentários** (`talkBtn`, `bubbles`): o 💬 com a contagem fica na coluna, embaixo do 🔥, e abre o diálogo com a lista
     (a foto, o nome, "@endereço · há 2 min" e o texto; "Apagar" em vermelho para quem pode) e o campo com "Enviar" (a ação
     principal). Por cima do story fica **a bolinha dos comentários** (`chatHead()`, pedido do dono, 26/10/2026, no lugar
-    dos balões que subiam e ficaram ruins): a foto de quem comentou num círculo com a borda clara, e a fala ao lado num
-    balão escuro de até duas linhas, trocando para o próximo comentário a cada 6 s (com um esmaecer), para dar tempo de
+    dos balões que subiam e ficaram ruins): a foto de quem comentou num círculo, e a fala ao lado num
+    balão escuro de até duas linhas, trocando para o próximo comentário a cada 6 s, para dar tempo de
     ler. A pessoa arrasta a bolinha (o dedo ou o mouse) e, ao soltar, ela gruda na borda esquerda ou direita (do lado
     direito, a fala fica à esquerda dela), na altura em que foi solta, fora do topo e do rodapé; o lugar vale para todos os
     cards e fica guardado neste aparelho (é conveniência de quem olha). Tocar abre os comentários. É a cabeça de conversa
     do Messenger e as fotos de quem reagiu que passam nos Reels do Instagram (janeiro de 2025).
+    **O movimento** (pedido do dono, 27/10/2026: "a linha branca ao redor do círculo não combina" e "tá muito travado"):
+    sem a borda clara, só um anel fino de vidro (`0 0 0 1px` branco a 16%) e a sombra. Parada, a bolinha boia 4 px para
+    cima e para baixo (4,2 s). No arraste, a foto cresce um pouco e a fala some; ao soltar, a bolinha desliza até a borda
+    com uma mola (`cubic-bezier(.34, 1.56, .64, 1)`, a mesma do 🔥), e o lado sai de onde ela estaria com o embalo do dedo
+    (dá para jogá-la para o outro lado). A troca do lado mantém a foto no lugar (só a fala passa para o outro lado dela),
+    porque `left` para `right` não anima. O limite do arraste é o da foto, não o da bolinha com a fala: antes, com um
+    comentário comprido, ela não passava do meio. Na troca de comentário, a foto nova entra com um pulo e a fala desliza
+    de dentro da bolinha, um pouco depois. Com o "reduzir movimento", nada disso anima.
   - **O 🔥 acende** no toque (`.ignite`): cresce, brilha em laranja, balança e assenta, com um anel de calor que se abre
     atrás. Toca uma vez, só ao ligar.
   - **O marco da coleção** (`milestoneStory()`): o mesmo story, com um slide só: ao fundo, as nove cartas que mais valem da

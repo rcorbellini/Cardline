@@ -2197,31 +2197,51 @@ a.c3d:active { transform: perspective(900px) scale(.97); }
 @keyframes ignitering { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .react.ignite .fire, .react.ignite::after { animation: none; } }
 /* a bolinha dos comentários: a foto de quem comentou, com a fala ao lado; arrastável, gruda na borda (esquerda ou direita),
-   e troca de pessoa a cada 6 s com um esmaecer. Fica acima dos slides, fora do topo e do rodapé do story */
+   e troca de pessoa a cada 6 s. Fica acima dos slides, fora do topo e do rodapé do story. Parada, ela boia devagar; solta,
+   volta para a borda com uma mola (o arraste em JS); a foto nova entra com um pulo e a fala desliza de dentro da bolinha */
 .chathead {
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
   position: absolute; z-index: 4; left: 10px; top: calc(56px + var(--y, .55) * (100% - 256px)); display: flex; align-items: center;
   gap: 8px; max-width: calc(100% - 92px); touch-action: none; user-select: none; -webkit-user-select: none;
-  transition: top .25s ease, left .25s ease, right .25s ease;
+  animation: headfloat 4.2s ease-in-out infinite;
 }
 .chathead[data-side="right"] { left: auto; right: 70px; flex-direction: row-reverse; }
-.chathead.dragging { transition: none; cursor: grabbing; }
-.chathead.dragging .headface { transform: scale(1.08); }
+.chathead.settling { transition: left .55s var(--spring), top .55s var(--spring); }
+.chathead.dragging, .chathead.settling { animation: none; }
+.chathead.dragging { cursor: grabbing; }
+.chathead.dragging .headface { transform: scale(1.1); box-shadow: 0 0 0 1px rgb(255 255 255 / .22), 0 14px 28px rgb(0 0 0 / .5); }
+.chathead.dragging .saying { opacity: 0; transform: scale(.9); }
+@keyframes headfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .headface {
-  position: relative; flex: none; width: 46px; height: 46px; padding: 0; border: 2px solid var(--story-ink); border-radius: 50%;
-  background: var(--story-bg); box-shadow: 0 6px 16px rgb(0 0 0 / .45); cursor: grab; transition: transform .15s ease;
+  position: relative; flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; overflow: hidden;
+  background: var(--story-bg); box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 8px 20px rgb(0 0 0 / .45); cursor: grab;
+  transition: transform .35s var(--spring), box-shadow .35s ease; -webkit-tap-highlight-color: transparent;
 }
-.headface .face { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: scale(.8); transition: opacity .45s ease, transform .45s ease; }
+.headface:active { transform: scale(.92); }
+.headface .face {
+  position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: scale(.6);
+  transition: opacity .35s ease, transform .55s var(--spring);
+}
 .headface .face.on { opacity: 1; transform: none; }
-.avatar.head { width: 42px; height: 42px; font-size: 17px; }
-.saying { position: relative; min-width: 0; max-width: 220px; display: grid; }
+.avatar.head { width: 46px; height: 46px; font-size: 18px; }
+.saying {
+  position: relative; min-width: 0; max-width: 220px; display: grid; transform-origin: left center;
+  transition: opacity .25s ease, transform .35s var(--spring);
+}
+.chathead[data-side="right"] .saying { transform-origin: right center; }
 .saying .say {
   grid-area: 1 / 1; padding: 7px 11px; border-radius: 16px; background: rgb(0 0 0 / .58); color: var(--story-ink); font-size: 13px;
-  line-height: 1.3; opacity: 0; transform: translateY(4px); transition: opacity .45s ease, transform .45s ease;
+  line-height: 1.3; opacity: 0; transform: translateX(-10px) scale(.92); transform-origin: left center;
+  transition: opacity .35s ease, transform .5s var(--spring);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
 }
-.saying .say.on { opacity: 1; transform: none; }
+.chathead[data-side="right"] .saying .say { transform: translateX(10px) scale(.92); transform-origin: right center; }
+.saying .say.on, .chathead[data-side="right"] .saying .say.on { opacity: 1; transform: none; transition-delay: .12s; }
 .story.playing .chathead { display: none; }
-@media (prefers-reduced-motion: reduce) { .headface .face, .saying .say, .chathead { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .chathead { animation: none; }
+  .chathead.settling, .headface, .headface .face, .saying, .saying .say { transition: none; }
+}
 /* a carta do carrossel é um botão (abre o detalhe no Início) */
 button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
 /* o diálogo dos comentários */
