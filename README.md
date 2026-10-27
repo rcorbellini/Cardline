@@ -236,8 +236,7 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
   player da rede só no toque, e a visualização vai para o vídeo de lá. Na página da pipeline, "Onde assistir" escolhe
   entre o vídeo daqui e o das redes. Toque em 🔥 para reagir: a pessoa recebe um aviso. "Todos" mostra
   os perfis que você pode ver, mesmo sem seguir. No topo ficam os pedidos para seguir o seu perfil (se ele é privado), o
-  cartão **Você** (o valor da coleção do jogo, a mudança em 7 dias, a linha dos últimos dias e a sua posição entre quem
-  você segue) e, enquanto você segue pouca gente, sugestões de quem seguir. "N seguidores · N seguindo" abre a lista,
+  cartão **Você** (quem você segue, quem segue você e a sua posição no valor entre quem você segue) e, enquanto você segue pouca gente, sugestões de quem seguir. "N seguidores · N seguindo" abre a lista,
   com a busca pelo @ e quem acessou nos últimos 30 dias.
 - **Seguir:** num perfil público, segue na hora. Num perfil privado, o link dele oferece **Pedir para seguir**: aceito o
   pedido, você vê o perfil. Quem aceita tira o seguidor quando quiser, e ele deixa de ver.
@@ -245,7 +244,8 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
   na abertura ÷ o pago, a partir de 3 boosters), maior puxada do mês, valorização da semana (só o preço, nas cartas que
   você já tinha) e set mais completo. A chave **Aparecer nos rankings** vem ligada e fica no menu da foto, em Perfil;
   desligada, só você vê onde ficaria. Quem fica em primeiro num ranking do mês ganha um selo no perfil.
-- **Seus números:** as estatísticas de antes (abaixo).
+- **Seus números:** no topo, o valor da coleção do jogo (cartas e selados), a mudança em 7 dias e a linha dos últimos
+  dias; embaixo, as estatísticas de antes.
 - **No perfil de outra pessoa**, o Início é o perfil dela: a foto, quem segue, os selos, o botão **Seguir**, o valor da
   coleção com a linha dos últimos dias e os cards dela (**Atividade**), e os **Números** dela.
 
@@ -257,7 +257,7 @@ A aba tem quatro tipos, num seletor ao lado do título: **Coleção**, **Selados
 um com um card que explica o que ele mostra e a mesma barra de atualizar (**↻ Atualizar preços** nos três primeiros,
 **↻ Atualizar números** em Redes). O tipo escolhido fica lembrado e vai no endereço (`#/inicio/numeros?tipo=redes`; o `#/estatisticas` de antes abre aqui).
 
-Na Coleção, o valor (somando tudo, com o detalhe de quanto vem de aberturas, de cadastros e de cartas avulsas);
+Na Coleção, o valor das cartas (com o detalhe de quanto vem de aberturas, de cadastros e de cartas avulsas);
 nas Aberturas,
 o total investido em boosters e o resultado das aberturas. O gráfico **Gasto vs valor das cartas** acumula,
 abertura por abertura, quanto foi pago e quanto as cartas valiam na abertura e valem hoje. Ele tem tooltip

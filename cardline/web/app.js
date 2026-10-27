@@ -480,7 +480,7 @@ function renderStats() {
   const breakdown = parts.length > 1 ? parts.map(([k, label]) => `${money(origin[k])} ${label}`).join(' · ') : '';
   const cards = list => list.map(([c, k, v, sub]) => statCard(k, v, sub, c)).join('');
   patch($('#stats'), cards([  // a aba Coleção
-    ['main', 'Valor da coleção', money(total), breakdown], ['', 'Cartas', qty], ['', 'Únicas', new Set(entries.map(e => e.card)).size],
+    ['main', 'Valor das cartas', money(total), breakdown], ['', 'Cartas', qty], ['', 'Únicas', new Set(entries.map(e => e.card)).size],
     ['', G().foil_label === 'Foil' ? 'Foils' : 'Reverse holos', entries.filter(e => e.foil).reduce((s, e) => s + e.qty, 0)]]));
   patch($('#stats-open'), cards([  // a aba Aberturas
     ['main', 'Investido em boosters', paidRuns.length ? money(invested) : '—'],
@@ -532,7 +532,7 @@ async function loadHome() {  // o que a aba do Início precisa: o feed (e quem s
   if (currentView() !== 'resumo') return;
   if (homeTab === 'numeros') { refreshSocialStats(1800); pollTasks(); loadHistory(); return; }
   if (homeTab === 'rankings') return loadRankings();
-  loadHistory();  // a linha do valor no cartão "Você" (ou no da pessoa)
+  if (RO()) loadHistory();  // a linha do valor no cartão do perfil da pessoa
   return loadFeed();
 }
 async function loadFeed(more = false) {
@@ -589,10 +589,10 @@ const followCounts = (followers, following, own) => {
   const txt = `<b>${nint(followers || 0)}</b> ${followers === 1 ? 'seguidor' : 'seguidores'} · <b>${nint(following || 0)}</b> seguindo`;
   return own ? `<button type="button" class="linkbtn followcounts" data-follows-open>${txt}</button>` : `<span class="followcounts">${txt}</span>`;
 };
-function youCard() {  // o seu resumo no topo do feed: o valor, a semana, a sua posição e quem segue
+function youCard() {  // o seu resumo no topo do feed: quem segue, a sua posição e os selos (o valor fica em Seus números)
   const u = S.me.user, r = S.youRank?.me;
   const rank = r && S.youRank.count > 1 ? `<span class="yourank">${r.rank}º no valor entre quem você segue${r.hidden ? ' (só você vê)' : ''}</span>` : '';
-  return `<section class="panel youcard"><div class="youtop">${valueBlock(`Valor da coleção de ${esc(G().short)}`)}</div>
+  return `<section class="panel youcard">
     ${S.prof?.champions?.length ? `<div class="champs">${champBadges(S.prof.champions)}</div>` : ''}
     <div class="youfoot">${followCounts(u.followers, u.following, true)}${rank}
       <button type="button" class="linkbtn" data-hometab="numeros">Seus números ›</button></div></section>`;
@@ -605,6 +605,10 @@ function followButton(p) {  // o Seguir do perfil: segue, pedido enviado (perfil
 }
 const CHAMP_MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const champBadges = list => (list || []).map(c => `<span class="kindchip champ" title="Primeiro lugar no ranking “${esc(c.title)}” de ${esc(gameShort(c.game))}">🏆 ${esc(c.title)} · ${CHAMP_MONTHS[+c.month.slice(5) - 1]}</span>`).join('');
+function renderHomeValue() {  // o topo de Seus números: o valor da coleção do jogo (cartas e selados), a semana e a linha
+  const box = $('#home-value');
+  if (box) patch(box, S.history ? `<section class="panel youcard"><div class="youtop">${valueBlock(`Valor da coleção de ${esc(G().short)}`)}</div></section>` : '');
+}
 function profileCard() {  // o perfil de outra pessoa: a foto, o nome, quem segue, os selos e o Seguir
   const p = S.prof, v = S.viewAs;
   return `<section class="panel profilecard">
@@ -5177,7 +5181,7 @@ function renderViewsChart() {
 watchWidth($('#views-chart'), renderViewsChart);
 async function loadHistory() {
   try { S.history = await api(`/api/history?game=${S.game}`); } catch (e) { console.warn(e); return; }
-  renderValueChart(); renderViewsChart();
+  renderValueChart(); renderViewsChart(); renderHomeValue();
 }
 
 // ---- tarefas de fundo das Estatísticas: preços e números das redes (rodam no servidor; a página só acompanha) ----
@@ -8033,7 +8037,7 @@ function setGame(key, quiet = false) {
 
 function renderAll() {
   buildEntries();
-  renderCurrency(); renderStats(); renderStatTabs(); renderHome(); renderChart(); renderValueChart(); renderSetChart(); renderSocialChart(); renderViewsChart();
+  renderCurrency(); renderStats(); renderStatTabs(); renderHome(); renderChart(); renderValueChart(); renderHomeValue(); renderSetChart(); renderSocialChart(); renderViewsChart();
   renderSealed(); renderSealedResumo(); renderColTabs();
   const view = currentView();
   if (view === 'colecao') { renderCollection(); renderLists(); }

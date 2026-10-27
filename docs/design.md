@@ -550,12 +550,16 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   maior, com o número embaixo. Pela Apple (HIG Toggles), o botão que alterna muda a aparência e não depende só da cor
   (aqui, a cor e o tamanho). Fica à direita, como as ações dos vídeos curtos. Responde na hora e volta se o servidor
   recusar. A primeira reação de cada pessoa avisa o dono no sino.
-- **O cartão "Você"** (`.youcard`) no topo do feed: o valor da coleção do jogo (o rótulo em caixa alta, como o `statCard`),
-  a mudança em 7 dias em `--up`/`--down`, uma **linha pequena sem eixos** (`sparkline()`, 120×40, `--s-now` com a área do
-  `areaUnder` e o ponto de hoje) e, embaixo, "N seguidores · N seguindo" (abre o diálogo Seguir), a sua posição no valor
-  entre quem você segue e "Seus números ›". A linha sem eixos é a da lista de ações do iPhone: mostra a tendência, e o
-  número fica ao lado. A Apple (HIG Charting data) aceita o gráfico simples "para olhar de relance" e pede o tamanho de
-  acordo com a função; o gráfico completo continua em Seus números.
+- **O cartão "Você"** (`.youcard`) no topo do feed: "N seguidores · N seguindo" (abre o diálogo Seguir), a sua posição
+  no valor entre quem você segue, os selos de campeão e "Seus números ›". O valor saiu do feed (pedido do dono,
+  27/10/2026): o feed é de quem você segue, e o seu valor fica em Seus números.
+- **O valor da coleção do jogo** fica no topo de Seus números (`renderHomeValue()`, `#home-value`, acima do seletor
+  Coleção · Selados · Aberturas · Redes, porque soma cartas e selados): o rótulo em caixa alta, como o `statCard`, a
+  mudança em 7 dias em `--up`/`--down` e uma **linha pequena sem eixos** (`sparkline()`, 120×40, `--s-now` com a área do
+  `areaUnder` e o ponto de hoje). A linha sem eixos é a da lista de ações do iPhone: mostra a tendência, e o número fica
+  ao lado. A Apple (HIG Charting data) aceita o gráfico simples "para olhar de relance" e pede o tamanho de acordo com a
+  função; o gráfico completo vem mais abaixo. Como o topo soma os selados, o cartão da aba Coleção se chama **Valor das
+  cartas**.
 - **O perfil de outra pessoa** (`.profilecard`): a foto de 64 px, o nome, "@endereço · segue você", os números de quem
   segue, os selos de campeão (`.kindchip.champ`) e o **Seguir** como a ação principal da tela (`.btn`, a única com cor).
   Seguindo, ele vira "Seguindo" (`ghost`); no perfil privado, "Pedido enviado". Desfazer pede confirmação no `ask()`. No

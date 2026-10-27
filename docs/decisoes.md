@@ -1420,6 +1420,11 @@ mudança. No Feed, o card "Você" no topo (o valor de hoje, a variação em 7 di
 entre quem segue) e o feed com "Seguindo | Todos" ("Todos" é o padrão enquanto a pessoa não segue ninguém, com
 sugestões de quem seguir).
 
+**O valor saiu do feed (pedido do dono, 27/10/2026):** o card "Você" ficou com quem segue, a posição e os selos. O valor
+de hoje, a variação em 7 dias e a linha foram para o topo de Seus números, acima das abas (soma cartas e selados); o
+cartão da aba Coleção, que conta só as cartas, passou a se chamar "Valor das cartas" para os dois números não se
+confundirem. O perfil de outra pessoa continua com o valor no cartão do perfil.
+
 **O feed:** um card por acontecimento, nunca um por carta.
 - Abertura: a capa do vídeo, o pago e o que saiu (o preço da abertura, que não muda) e a melhor carta.
 - Cadastro ("adicionou 87 cartas · +R$ 1.200") e selados registrados.
