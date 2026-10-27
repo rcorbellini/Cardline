@@ -67,7 +67,7 @@ def test_reprocessing_keeps_the_price_at_opening(settings, run, monkeypatch):
     assert load_scan(ctx.dir)["cards"][0]["price_usd"] == 1.0
 
     # semanas depois o mercado sobe; uma carta é inserida na pipeline e ela é reprocessada
-    monkeypatch.setattr(db, "now", lambda: "2026-10-27T12:00:00-03:00")
+    monkeypatch.setattr(db, "now", lambda: "2099-10-27T12:00:00-03:00")
     monkeypatch.setattr("cardline.lorcast.fetch_set_cards", lambda set_id: [
         lorcast_card("crd_a", "1", 3.0, 7.0), lorcast_card("crd_b", "2", 4.0, 8.0)])
     scan = load_scan(ctx.dir)
@@ -93,7 +93,7 @@ def test_the_pipeline_does_not_fetch_prices_already_fetched_today(settings, run,
     pipeline._prices(ctx)
     pipeline._prices(ctx)  # reprocessar no mesmo dia: os preços de hoje já estão no banco
     assert len(fetched) == 1
-    monkeypatch.setattr(db, "now", lambda: "2026-10-27T12:00:00-03:00")  # outro dia: busca de novo
+    monkeypatch.setattr(db, "now", lambda: "2099-10-27T12:00:00-03:00")  # outro dia: busca de novo
     pipeline._prices(ctx)
     assert len(fetched) == 2
 
@@ -115,7 +115,7 @@ def test_the_prices_of_the_detected_sets_come_while_the_cards_are_identified(set
         return [lorcast_card("crd_a", "1", 3.0, 7.0), lorcast_card("crd_b", "2", 4.0, 8.0)]
 
     monkeypatch.setattr("cardline.lorcast.fetch_set_cards", fetch)
-    monkeypatch.setattr(db, "now", lambda: "2026-10-27T12:00:00-03:00")  # outro dia: os preços do set não estão em dia
+    monkeypatch.setattr(db, "now", lambda: "2099-10-27T12:00:00-03:00")  # outro dia: os preços do set não estão em dia
     ctx = pipeline.RunContext(settings, db.connect(settings.db_path), run)
     (ctx.dir / "sets.json").write_text(json.dumps({"auto": True, "sets": ["1"], "weak_sets": [], "seen_cards": []}))
     seen = []
