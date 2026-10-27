@@ -1282,6 +1282,12 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   controle fica dentro do **Ver**: a prévia refaz quando o dedo para. O texto é desenhado já no tamanho (não ampliado
   depois, para não borrar) e nunca passa da largura do quadro. Com o tamanho escolhido, o "fora da carta" só escolhe a
   faixa e não encolhe mais nada.
+- **Arrastar o texto no Ver (pedido do dono, 27/10/2026):** o arrastar livre tinha ficado de fora por ser ruim no
+  celular, mas dentro do **Ver** ele funciona: o quadro do vídeo inteiro é a área de arraste (o dedo pode estar em
+  qualquer lugar dele, então o texto pequeno não precisa ser acertado), e o texto anda sozinho, transparente, sobre o
+  quadro sem ele. Ao soltar, a fala ganha a posição `livre`, com o centro em `tela.x` e `tela.y` (frações do quadro), e a
+  prévia refaz no servidor. O texto arrastado nunca sai do quadro, nem solto na borda. Os menus continuam: "Arrastado"
+  aparece no menu de posição, e escolher outra posição (ou "Voltar ao lugar automático", no Ver) desfaz o arraste.
 - **O modo diz o que o roteiro automático escreve** (`narration_mode`: `voz`, o padrão e o de antes; `texto`; `ambos`).
   O texto na tela é curto, de 2 a 4 palavras ("R$ 45 em jogo", "Lendária!", "Será que vem?", "Lucrou!"): a fala
   explica, o texto grita. No modo `ambos` a voz diz exatamente o roteiro de antes e os textos entram por cima. O texto

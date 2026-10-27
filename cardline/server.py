@@ -2631,8 +2631,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/runs/{run_id}/narration/preview")
     def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,
-                        pos: str | None = None, tamanho: int | None = None):
-        """O quadro do vídeo com overlay no instante `t`, com o texto na tela já inteiro: ver antes de refazer o vídeo."""
+                        pos: str | None = None, tamanho: int | None = None, x: float | None = None,
+                        y: float | None = None, parte: str = "quadro"):
+        """O quadro do vídeo com overlay no instante `t`, com o texto na tela já inteiro: ver antes de refazer o vídeo.
+        O cabeçalho `X-Caption-Place` diz onde o texto ficou; para arrastar, `parte` pede o quadro sem o texto ("fundo")
+        ou só o texto, transparente ("texto")."""
         run = run_row(run_id, write=True)
         video = settings.root / run["dir"] / "overlay.mp4"
         text = " ".join(texto.split())[:captions.MAX_CHARS]
@@ -2645,9 +2648,12 @@ def create_app(settings: Settings) -> FastAPI:
             layout = narration.scene(narration.timeline(settings, run, folder), folder)
         except (OSError, ValueError, KeyError):
             layout = None
-        jpeg = captions.preview(video, t, text, captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho}),
-                                layout=layout)
-        return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y})
+        if parte not in captions.PARTS:
+            raise HTTPException(400, f"A parte da prévia é uma destas: {', '.join(captions.PARTS)}.")
+        image, place = captions.preview(video, t, text, screen, layout=layout, part=parte)
+        return Response(image, media_type="image/png" if parte == "texto" else "image/jpeg",
+                        headers={"Cache-Control": "private, no-store", "X-Caption-Place": json.dumps(place)})
 
     @app.get("/api/runs/{run_id}/music/preview")
     def preview_music(run_id: int, volume: int = 50, t: float = 0.0):

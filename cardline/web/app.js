@@ -3235,7 +3235,8 @@ function narrAnchors(r) {
   return out;
 }
 const anchorOf = (anchors, t) => anchors.reduce((best, a, i) => a.t <= t + 0.05 ? i : best, 0);
-const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos, tamanho: l.tela?.tamanho });
+const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos, tamanho: l.tela?.tamanho,
+  x: l.tela?.x, y: l.tela?.y });
 const pitchGroup = v => !v.f0 ? 'Outras vozes' : v.f0 < 140 ? 'Graves' : v.f0 < 190 ? 'Médias' : 'Agudas';
 function voiceOptions(selected) {  // agrupadas pelo tom medido na amostra
   const groups = {};
@@ -3327,11 +3328,11 @@ async function chooseMusic(sel) {  // "Enviar uma música…" no menu: envia e j
 const fmtT = t => (Math.round(t * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posição e a cor (as cores vivas do overlay)
   const c = S.meta.captions, st = l.tela.estilo, cor = l.tela.cor || c.default_color[st], pos = l.tela.pos || c.default_pos[st];
-  const POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo' };
+  const POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo', livre: 'Arrastado' };
   return `<div class="screenrow">
       <select data-i="${i}" data-field="estilo" aria-label="Estilo do texto da fala ${i + 1}">${Object.entries(c.styles).map(([k, label]) =>
         `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
-      <select data-i="${i}" data-field="pos" aria-label="Posição do texto da fala ${i + 1}">${c.positions.map(k =>
+      <select data-i="${i}" data-field="pos" aria-label="Posição do texto da fala ${i + 1}">${c.positions.filter(k => k !== 'livre' || k === pos).map(k =>  // "livre" só vem do arraste no Ver
         `<option value="${k}" ${k === pos ? 'selected' : ''}>${POS[k] || k}</option>`).join('')}</select>
       <button type="button" class="linkbtn" data-action="caption-preview" data-i="${i}">Ver</button></div>
     <div class="cpswatches capcolors" role="group" aria-label="Cor do texto da fala ${i + 1}">${c.palette.map(x =>
@@ -3399,37 +3400,146 @@ function listenLine(i) {
   linePlayer.onended = () => { linePlayer = null; };
   linePlayer.play().catch(() => { linePlayer = null; });
 }
-function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo; o tamanho se ajusta aqui
+function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo; o tamanho e o lugar se ajustam aqui
   const l = narr.draft[i];
   if (!l?.texto.trim()) { notice('Escreva o texto', 'A prévia mostra o texto da fala no vídeo.'); return; }
-  const [lo, hi] = S.meta.captions.sizes || [40, 150], size = () => l.tela?.tamanho || 100;
-  const src = () => `/api/runs/${S.run.id}/narration/preview?${new URLSearchParams({ t: l.t, texto: l.texto,
-    ...Object.fromEntries(Object.entries(captionOf(l)).filter(([, v]) => v)) })}`;
+  const c = S.meta.captions, [lo, hi] = c.sizes || [40, 150], size = () => l.tela?.tamanho || 100, pos0 = l.tela?.pos;
+  const src = (extra = {}) => `/api/runs/${S.run.id}/narration/preview?${new URLSearchParams({ t: l.t, texto: l.texto,
+    ...Object.fromEntries(Object.entries(captionOf(l)).filter(([, v]) => v != null && v !== '')), ...extra })}`;
   const d = document.createElement('dialog');
   d.className = 'dlg narrow capprev';
   d.setAttribute('aria-label', 'Prévia do texto na tela');
   d.innerHTML = `<button type="button" class="iconbtn close dlgx" aria-label="Fechar">✕</button>
-    <img src="${src()}" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”">
+    <div class="capstage${l.tela ? ' movable' : ''}" ${l.tela ? 'tabindex="0" role="group" aria-label="Prévia. Arraste o texto, ou use as setas, para mudar o lugar"' : ''}>
+      <img class="loading" draggable="false" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”"><img class="capghost" alt="" draggable="false" hidden></div>
     ${l.tela ? `<label class="capsize"><span>Tamanho</span><input type="range" min="${lo}" max="${hi}" step="5" value="${size()}"
       aria-label="Tamanho do texto"><output>${size()}%</output></label>` : ''}
-    <p class="muted small">Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.</p>`;
-  const img = d.querySelector('img'), range = d.querySelector('.capsize input');
-  img.onload = () => img.classList.remove('loading');
-  img.onerror = () => img.replaceWith(Object.assign(document.createElement('p'),
-    { className: 'muted', textContent: 'Não deu para gerar a prévia. O vídeo com overlay precisa estar pronto.' }));
-  let wait;
+    <p class="muted small">${l.tela ? 'Arraste o texto para mudar o lugar. ' : ''}Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.
+      <button type="button" class="linkbtn capreset" ${l.tela?.pos === 'livre' ? '' : 'hidden'}>Voltar ao lugar automático</button></p>`;
+  const stage = d.querySelector('.capstage'), img = stage.querySelector('img'), ghost = stage.querySelector('.capghost');
+  const range = d.querySelector('.capsize input'), reset = d.querySelector('.capreset');
+  // a prévia vem com onde o texto ficou (X-Caption-Place: o centro e a caixa, em frações do quadro); o arraste usa o
+  // quadro sem o texto (o fundo) e o texto sozinho, transparente, que anda por cima dele
+  let place = null, shot = null, bare = null, layer = null, seq = 0, wait;
+  const urls = [];
+  const blobUrl = async res => { const u = URL.createObjectURL(await res.blob()); urls.push(u); return u; };
+  async function load() {
+    const n = ++seq;
+    img.classList.add('loading');
+    try {
+      const res = await fetch(src());
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail
+        || 'Não deu para gerar a prévia. O vídeo com overlay precisa estar pronto.');
+      const u = await blobUrl(res);
+      if (n !== seq) return;  // outra prévia (o tamanho ou o lugar mudaram de novo) já foi pedida
+      place = JSON.parse(res.headers.get('X-Caption-Place') || 'null');
+      shot = u;
+      img.src = u;
+      await img.decode().catch(() => {});
+      if (n !== seq) return;
+      ghost.hidden = true;
+      img.classList.remove('loading');
+      if (!l.tela) return;
+      const part = parte => fetch(src({ parte })).then(r => r.ok ? blobUrl(r) : null).catch(() => null);
+      if (!bare) part('fundo').then(u => { bare = u; });
+      layer = null;
+      part('texto').then(u => { if (n === seq) layer = u; });
+    } catch (e) {
+      if (n !== seq) return;
+      stage.replaceWith(Object.assign(document.createElement('p'), { className: 'muted',
+        textContent: e.message }));
+    }
+  }
+  const shown = () => {  // onde a imagem aparece de fato na caixa (object-fit: contain), em px
+    const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const w = img.naturalWidth * k, h = img.naturalHeight * k;
+    return { x: img.offsetLeft + (r.width - w) / 2, y: img.offsetTop + (r.height - h) / 2, w, h };
+  };
+  const lift = () => {  // o texto sai do quadro e segue o dedo, um pouco translúcido, sobre o quadro sem ele
+    const v = shown(), [x0, y0, x1, y1] = place.box;
+    Object.assign(ghost.style, { left: `${v.x + x0 * v.w}px`, top: `${v.y + y0 * v.h}px`, width: `${(x1 - x0) * v.w}px`,
+      height: `${(y1 - y0) * v.h}px`, transform: '' });
+    ghost.src = layer;
+    ghost.hidden = false;
+    ghost.classList.add('lifted');
+    img.src = bare;
+    return v;
+  };
+  const ready = () => place?.box && layer && bare && ghost.hidden;  // o arraste espera as partes chegarem
+  const clampMove = (dx, dy) => {  // a caixa do texto não sai do quadro
+    const [x0, y0, x1, y1] = place.box;
+    return [Math.min(Math.max(dx, -x0), 1 - x1), Math.min(Math.max(dy, -y0), 1 - y1)];
+  };
+  const drop = (dx, dy) => {  // o lugar novo vale para a fala; a prévia refaz no servidor, com o recorte ali até chegar
+    Object.assign(l.tela, { pos: 'livre', x: Math.round((place.x + dx) * 1000) / 1000, y: Math.round((place.y + dy) * 1000) / 1000 });
+    ghost.classList.remove('lifted');
+    reset.hidden = false;
+    narrEdited();
+    load();
+  };
+  if (l.tela) {
+    stage.addEventListener('pointerdown', ev => {
+      if (!ready() || ev.button > 0) return;
+      const start = [ev.clientX, ev.clientY];
+      let v = null, dx = 0, dy = 0;
+      stage.setPointerCapture(ev.pointerId);
+      const move = e => {
+        const mx = e.clientX - start[0], my = e.clientY - start[1];
+        if (!v && Math.hypot(mx, my) < 4) return;  // como a Apple: o arraste começa depois de uns 3 pontos
+        v ||= lift();
+        [dx, dy] = clampMove(mx / v.w, my / v.h);
+        ghost.style.transform = `translate(${dx * v.w}px, ${dy * v.h}px)`;
+      };
+      const end = e => {
+        stage.removeEventListener('pointermove', move);
+        stage.removeEventListener('pointerup', end);
+        stage.removeEventListener('pointercancel', end);
+        if (!v) return;
+        if (e.type === 'pointercancel') { ghost.hidden = true; ghost.classList.remove('lifted'); img.src = shot; return; }
+        drop(dx, dy);
+      };
+      stage.addEventListener('pointermove', move);
+      stage.addEventListener('pointerup', end);
+      stage.addEventListener('pointercancel', end);
+    });
+    let nudge = null;  // as setas movem 2% (com Shift, 10%); a prévia refaz quando param
+    stage.addEventListener('keydown', ev => {
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+      if (!dir || !(nudge || ready())) return;
+      ev.preventDefault();
+      nudge ||= { v: lift(), dx: 0, dy: 0 };
+      const step = ev.shiftKey ? 0.1 : 0.02;
+      [nudge.dx, nudge.dy] = clampMove(nudge.dx + dir[0] * step, nudge.dy + dir[1] * step);
+      ghost.style.transform = `translate(${nudge.dx * nudge.v.w}px, ${nudge.dy * nudge.v.h}px)`;
+      clearTimeout(wait);
+      wait = setTimeout(() => { const { dx, dy } = nudge; nudge = null; drop(dx, dy); }, 400);
+    });
+    reset.onclick = () => {  // desfaz o arraste: o texto volta ao lugar que o estilo escolhe
+      l.tela.pos = c.default_pos[l.tela.estilo];
+      delete l.tela.x; delete l.tela.y;
+      reset.hidden = true;
+      narrEdited();
+      load();
+    };
+  }
   if (range) range.oninput = () => {  // o número muda na hora; a imagem, quando o dedo para
     const v = +range.value;
     d.querySelector('output').textContent = `${v}%`;
     if (v === 100) delete l.tela.tamanho; else l.tela.tamanho = v;
     narrEdited();
     clearTimeout(wait);
-    wait = setTimeout(() => { img.classList.add('loading'); img.src = src(); }, 250);
+    wait = setTimeout(load, 250);
   };
   d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('.dlgx')) d.close(); });
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => {
+    seq++;
+    urls.forEach(u => URL.revokeObjectURL(u));
+    d.remove();
+    if (l.tela && l.tela.pos !== pos0) scriptRows();  // o menu de posição da fala mostra o lugar novo
+  });
   document.body.append(d);
   d.showModal();
+  load();
 }
 // o que foi enviado, para saber qual pipeline é qual (só o dono e o administrador abrem)
 // o original num card só: o vídeo (com os contornos) e, ao lado (embaixo, no celular), a barra das cartas que o vídeo já mostrou e
@@ -3675,7 +3785,10 @@ $('#view-run').addEventListener('change', ev => {  // os menus de uma fala: quan
     if (!line.tela.pos || line.tela.pos === c.default_pos[old]) line.tela.pos = c.default_pos[el.value];
     line.tela.estilo = el.value;
     scriptRows();
-  } else line.tela.pos = el.value;
+  } else {
+    line.tela.pos = el.value;
+    if (el.value !== 'livre') { delete line.tela.x; delete line.tela.y; }  // o lugar do arraste só vale com "Arrastado"
+  }
   narrEdited();
 });
 

@@ -687,6 +687,11 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Apple, HIG Drag and drop (lido em 27/10/2026, `human-interface-guidelines/drag-and-drop`): mostrar a imagem arrastada
+  depois de uns três pontos, translúcida para se distinguir do original; dar outro jeito de fazer o mesmo (menu,
+  teclado); deixar desfazer; mostrar um marcador no lugar da soltura enquanto o conteúdo demora a chegar. Usado no
+  arraste do texto no Ver do roteiro.
+
 - Apple, HIG Toggles (o botão que alterna muda a aparência, em geral o fundo, sem depender só da cor):
   <https://developer.apple.com/design/human-interface-guidelines/toggles>. HIG Charting data (o gráfico simples, de
   relance, no tamanho da função): <https://developer.apple.com/design/human-interface-guidelines/charting-data>. Usados
@@ -1014,6 +1019,15 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 - **O tamanho do texto fica no Ver (26/10/2026):** um controle deslizante "Tamanho" (40% a 150%, `.capsize`, na cor do
   destaque como o zoom da foto) embaixo da prévia. O número muda na hora, e a imagem refaz 250 ms depois que o dedo para
   (fica meio apagada enquanto carrega). Na linha da fala não cabe mais um controle no celular de 320 px.
+- **Arrastar o texto no Ver (27/10/2026, pedido do dono):** o quadro inteiro (`.capstage`, `touch-action: none`) é a
+  área de arraste: o dedo pode começar em qualquer ponto, e o texto anda junto com ele. O arraste começa depois de 4 px
+  (a Apple: "about three points") e o texto sai do quadro: a imagem troca pelo quadro sem o texto (`parte=fundo`) e o
+  texto sozinho (`parte=texto`, PNG transparente, `.capghost`) segue o dedo a 85% de opacidade, com sombra (a Apple:
+  "translucent representation of the content"). A caixa do texto não sai do quadro. Ao soltar, o texto fica onde foi
+  solto até a prévia nova chegar (o "placeholder at the drop location"). Alternativas ao arraste, como a Apple pede:
+  as setas movem 2% (com Shift, 10%) com o quadro em foco (contorno na cor do destaque), e o menu de posição continua.
+  Desfazer é o "Voltar ao lugar automático" (`.linkbtn`, embaixo, só depois de arrastar) ou outra posição no menu, que
+  mostra "Arrastado" enquanto vale o lugar do arraste.
 - **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
   Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
   motivo.

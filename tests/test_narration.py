@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import json
 import random
 import subprocess
@@ -6,6 +7,7 @@ import subprocess
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from cardline import db, narration, pipeline
 from cardline.config import Settings
@@ -415,6 +417,35 @@ def test_the_size_of_a_screen_text_is_kept_and_drawn():
     assert ink(50) < ink(100) * 0.65 and ink(150) <= 360
 
 
+def test_a_dragged_text_stays_where_it_was_dropped_and_inside_the_frame():
+    """Arrastado na prévia, o texto guarda o centro ("livre", com `x` e `y`); solto na borda, fica inteiro no quadro;
+    sem o lugar, volta ao do estilo. As posições prontas continuam centradas na largura."""
+    from cardline import captions
+
+    assert captions.clean({"estilo": "manga", "pos": "livre", "x": 0.25, "y": "0.8"}) == {
+        "estilo": "manga", "cor": "#FFD60A", "pos": "livre", "x": 0.25, "y": 0.8}
+    assert {k: v for k, v in captions.clean({"estilo": "manga", "pos": "livre", "x": 3, "y": -1}).items()
+            if k in "xy"} == {"x": 1.0, "y": 0.0}
+    assert captions.clean({"estilo": "manga", "pos": "livre"})["pos"] == "auto"  # sem o lugar
+    assert "x" not in captions.clean({"estilo": "manga", "pos": "meio", "x": 0.2, "y": 0.3})
+    screen = captions.resolve(captions.clean({"estilo": "placa", "pos": "livre", "x": 0.3, "y": 0.4}), "Oi", 5.4, 2.0,
+                              None, (360, 640))
+    assert (screen["x"], screen["y"], screen["escala"]) == (0.3, 0.4, 1.0)
+
+    def ink(screen):
+        frame = np.zeros((640, 360, 3), np.uint8)
+        captions.draw(frame, "Lendária!", captions.clean(screen), 1.0, 2.0)
+        rows, cols = np.nonzero(frame.any(axis=2))
+        return (cols.min() + cols.max()) / 2 / 360, (rows.min() + rows.max()) / 2 / 640, cols.max() - cols.min(), rows.max() - rows.min()
+
+    x, y, w, h = ink({"estilo": "destaque", "pos": "livre", "x": 0.6, "y": 0.3, "tamanho": 50})
+    assert x == pytest.approx(0.6, abs=0.03) and y == pytest.approx(0.3, abs=0.03)
+    x, y, *size = ink({"estilo": "destaque", "pos": "livre", "x": 0.0, "y": 1.0, "tamanho": 50})  # solto no canto
+    assert x > 0.1 and y < 0.95 and size == [w, h]  # inteiro, sem cortar
+    x, *_ = ink({"estilo": "destaque", "pos": "baixo"})
+    assert x == pytest.approx(0.5, abs=0.02)
+
+
 def test_text_mode_narrates_without_the_voice(tmp_path, monkeypatch):
     from cardline.collection import save_scan
 
@@ -455,6 +486,19 @@ def test_the_mode_is_an_option_of_the_pipeline_and_the_preview_shows_the_text(se
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(settings.root / run["dir"] / "overlay.mp4")], check=True)
         r = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158", "tamanho": 60})
         assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "no-store" in r.headers["cache-control"]
+        place = json.loads(r.headers["x-caption-place"])  # onde o texto ficou, para a página arrastar
+        x0, y0, x1, y1 = place["box"]
+        assert 0 <= x0 < place["x"] < x1 <= 1 and 0 <= y0 < place["y"] < y1 <= 1
+        dropped = {"t": 9, "texto": "Lucrou!", "estilo": "manga", "pos": "livre", "x": 0.5, "y": 0.8}
+        moved = json.loads(client.get(url, params=dropped).headers["x-caption-place"])
+        assert moved["y"] == pytest.approx(0.8, abs=0.01)
+        bare = client.get(url, params={**dropped, "parte": "fundo"})  # o fundo, sem o texto, para o arraste
+        assert bare.status_code == 200 and bare.content != r.content
+        layer = client.get(url, params={**dropped, "parte": "texto"})  # e o texto sozinho, transparente
+        assert layer.headers["content-type"] == "image/png"
+        sprite = Image.open(io.BytesIO(layer.content))
+        assert sprite.mode == "RGBA" and sprite.getpixel((0, 0))[3] < 40 and sprite.getchannel("A").getextrema()[1] == 255
+        assert client.get(url, params={**dropped, "parte": "outra"}).status_code == 400
         assert client.get(url, params={"t": 1, "texto": "  "}).status_code == 400
 
 

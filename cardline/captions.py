@@ -1,6 +1,7 @@
 """Textos na tela do vídeo editado: quatro estilos prontos (destaque, mangá, placa e arco), cada um com uma cor só.
 
-Uma fala do roteiro (narration.py) que aparece na tela leva {"estilo", "cor", "pos"}. O texto vira um sprite desenhado
+Uma fala do roteiro (narration.py) que aparece na tela leva {"estilo", "cor", "pos"} (e "x", "y" quando a pessoa arrastou
+o texto na prévia). O texto vira um sprite desenhado
 uma vez; a animação de entrada e de saída é do estilo e só muda a escala, o giro, o deslocamento e a opacidade. O
 contorno e a letra sobre a placa saem da cor, para ficarem sempre legíveis.
 
@@ -32,7 +33,9 @@ POSITIONS = {"alto": 0.12, "topo": 0.25, "meio": 0.5, "baixo": 0.7}
 # "fora da carta" (o padrão): a faixa do quadro que a carta, a etiqueta dela e o painel do topo deixam livre naquele
 # trecho (`Layout`); sem carta na tela, ou sem saber onde ela está, fica onde o estilo ficaria (FALLBACK_POS)
 AUTO = "auto"
-PLACES = (AUTO, *POSITIONS)
+# "livre": onde a pessoa soltou o texto ao arrastar na prévia, com o centro em `x` e `y` (frações da largura e da altura)
+FREE = "livre"
+PLACES = (AUTO, *POSITIONS, FREE)
 DEFAULT_POS = {"destaque": AUTO, "manga": AUTO, "placa": AUTO, "arco": AUTO}
 FALLBACK_POS = {"destaque": "meio", "manga": "meio", "placa": "topo", "arco": "topo"}
 PALETTE = ["#FFFFFF", "#FFD60A", "#FF9230", "#FF453A", "#FF375F", "#BF5AF2", "#0091FF", "#00DAC3", "#30D158"]
@@ -58,7 +61,10 @@ def clean(screen: dict | None) -> dict | None:
     if len(color) != 7 or any(c not in "0123456789ABCDEF" for c in color[1:]):
         color = DEFAULT_COLOR[style]
     pos = screen.get("pos") if screen.get("pos") in PLACES else DEFAULT_POS[style]
-    out = {"estilo": style, "cor": color, "pos": pos}
+    xy = spot(screen) if pos == FREE else None
+    if pos == FREE and not xy:  # arrastado sem o lugar: volta ao do estilo
+        pos = DEFAULT_POS[style]
+    out = {"estilo": style, "cor": color, "pos": pos, **(dict(zip(("x", "y"), xy)) if xy else {})}
     if (size := size_of(screen)) != 100:
         out["tamanho"] = size
     return out
@@ -71,6 +77,17 @@ def size_of(screen: dict) -> int:
     except (TypeError, ValueError):
         return 100
     return max(SIZES[0], min(SIZES[1], size))
+
+
+def spot(screen: dict) -> tuple[float, float] | None:
+    """O centro do texto arrastado (`x`, `y` entre 0 e 1, com três casas), ou None se faltar ou não for número."""
+    try:
+        x, y = float(screen.get("x")), float(screen.get("y"))
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return None
+    return round(min(1.0, max(0.0, x)), 3), round(min(1.0, max(0.0, y)), 3)
 
 
 def duration(text: str) -> float:
@@ -338,6 +355,8 @@ class Layout:
 
 def resolve(screen: dict, text: str, t0: float, dur: float, layout: Layout | None, size: tuple[int, int]) -> dict:
     """O estilo com o lugar já decidido: "fora da carta" vira um centro (`y`) e uma escala (`escala`) para o trecho."""
+    if screen["pos"] == FREE:  # onde a pessoa soltou, no tamanho escolhido
+        return {**screen, "escala": 1.0}
     fixed = POSITIONS[screen["pos"] if screen["pos"] in POSITIONS else FALLBACK_POS[screen["estilo"]]]
     if screen["pos"] != AUTO or layout is None:
         return {**screen, "y": fixed, "escala": 1.0}
@@ -355,12 +374,31 @@ def draw(frame: np.ndarray, text: str, screen: dict, age: float, dur: float) -> 
     img = sprite(text, screen["estilo"], screen["cor"], round(unit * size_of(screen) / 100))  # o tamanho escolhido
     fit = min(1.0, 0.98 * W / img.width)  # grande demais para a largura do quadro: encolhe até caber
     scale, angle, opacity, dx, dy = pose(screen["estilo"], age, dur)
+    cx, cy = center(screen, img.size, (W, H))
+    blend_posed(frame, img, cx + dx * unit, cy + dy * unit, scale * fit * screen.get("escala", 1.0), angle, opacity)
+
+
+def center(screen: dict, sprite_size: tuple[int, int], size: tuple[int, int]) -> tuple[float, float]:
+    """O centro do texto no quadro, em pixels. O arrastado fica inteiro dentro do quadro, mesmo solto na borda."""
+    W, H = size
     y = screen.get("y", POSITIONS.get(screen["pos"], POSITIONS[FALLBACK_POS[screen["estilo"]]]))
-    blend_posed(frame, img, W / 2 + dx * unit, H * y + dy * unit, scale * fit * screen.get("escala", 1.0), angle, opacity)
+    if screen["pos"] != FREE:
+        return W / 2, H * y
+    k = min(1.0, 0.98 * W / sprite_size[0]) * screen.get("escala", 1.0)
+    half_w, half_h = sprite_size[0] * k / 2, sprite_size[1] * k / 2
+    return (min(max(W * screen.get("x", 0.5), half_w), W - half_w),
+            min(max(H * y, half_h), H - half_h))
 
 
-def preview(video: Path, t: float, text: str, screen: dict, width: int = 540, layout: Layout | None = None) -> bytes:
-    """O quadro do vídeo no instante `t` com o texto já inteiro na tela, em JPEG (a prévia da página)."""
+PARTS = ("quadro", "fundo", "texto")
+
+
+def preview(video: Path, t: float, text: str, screen: dict, width: int = 540, layout: Layout | None = None,
+            part: str = "quadro") -> tuple[bytes, dict]:
+    """O quadro do vídeo no instante `t` com o texto já inteiro na tela, em JPEG (a prévia da página), e onde o texto
+    ficou: o centro (`x`, `y`) e a caixa que ele ocupa (`box`), em frações do quadro, para a página arrastar. As outras
+    partes servem ao arraste: o "fundo" é o mesmo quadro sem o texto, e o "texto" é só o texto, num PNG transparente
+    do tamanho da caixa."""
     from .video import ffmpeg_exe, probe
 
     info = probe(video)
@@ -369,10 +407,28 @@ def preview(video: Path, t: float, text: str, screen: dict, width: int = 540, la
     png = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
                           "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, check=True).stdout
     frame = np.asarray(Image.open(io.BytesIO(png)).convert("RGB")).copy()
-    screen = resolve(screen, text, t, dur, layout, (frame.shape[1], frame.shape[0]))
-    draw(frame, text, screen, min(1.0, dur / 2), dur)
-    img = Image.fromarray(frame)
-    img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+    H, W = frame.shape[:2]
+    screen = resolve(screen, text, t, dur, layout, (W, H))
+    cx, cy = center(screen, sprite(text, screen["estilo"], screen["cor"], round(min(W, H) * size_of(screen) / 100)).size, (W, H))
+    place = {"x": round(cx / W, 4), "y": round(cy / H, 4)}
+    # o texto sozinho: desenhado no preto e no branco, a diferença dá a transparência (e a cor, sem o fundo)
+    on_black, on_white, bare = np.zeros_like(frame), np.full_like(frame, 255), frame.copy()
+    for f in (on_black, on_white, frame):
+        draw(f, text, screen, min(1.0, dur / 2), dur)
+    alpha = 1 - (on_white.astype(np.float32) - on_black).mean(axis=2) / 255
+    rows, cols = np.nonzero(alpha > 0.004)
+    box = (cols.min(), rows.min(), cols.max() + 1, rows.max() + 1) if len(rows) else (0, 0, 1, 1)
+    if len(rows):
+        place["box"] = [round(box[0] / W, 4), round(box[1] / H, 4), round(box[2] / W, 4), round(box[3] / H, 4)]
     buf = io.BytesIO()
+    k = width / W
+    if part == "texto":
+        a = np.clip(alpha, 1e-3, 1)[..., None]
+        rgba = np.dstack([np.clip(on_black / a, 0, 255), alpha * 255]).astype(np.uint8)
+        img = Image.fromarray(rgba, "RGBA").crop(box)
+        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+        img.save(buf, "PNG")
+        return buf.getvalue(), place
+    img = Image.fromarray(bare if part == "fundo" else frame).resize((width, round(H * k)), Image.LANCZOS)
     img.save(buf, "JPEG", quality=85)
-    return buf.getvalue()
+    return buf.getvalue(), place

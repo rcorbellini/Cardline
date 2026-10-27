@@ -519,7 +519,8 @@ No detalhe de uma pipeline:
   (**Voz**), escrita (**Na tela**) ou as duas coisas. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
   a **posição** (fora da carta, o padrão, que procura a faixa livre do quadro naquele trecho; ou no alto, em cima, no
   meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
-  refazer nada. **🎤 Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
+  refazer nada, e ali dá para mudar o tamanho e **arrastar o texto** para onde quiser (com o dedo, o mouse ou as setas;
+  a posição vira "Arrastado", e "Voltar ao lugar automático" desfaz). **🎤 Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
   cardline.com.br, com https): ela entra no lugar do narrador, no mesmo volume, e o texto vira opcional. Depois,
   **Ouvir**, **Gravar de novo** ou **Tirar**. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram; **Escrever outro roteiro** troca
   por um novo; **Desligar** apaga o vídeo editado (as falas gravadas ficam guardadas).
@@ -911,7 +912,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PUT | `/api/runs/{id}/narration` | `{"lines": [{"t": 6.2, "texto": "Hakuna matata... sei."}, {"t": 9, "texto": "Lendária!", "voz": false, "tela": {"estilo": "manga", "cor": "#FFD60A", "pos": "meio"}}]}`: salva o roteiro editado (vale na próxima narração). `voz` vem ligada se faltar; `tela` põe a fala escrita no vídeo (`estilo`: `destaque`, `manga`, `placa` ou `arco`; `pos`: `alto`, `topo`, `meio` ou `baixo`), com até 60 letras |
 | POST | `/api/runs/{id}/narration/recording` | o corpo é o áudio gravado na página (webm, ogg, m4a; até 1 minuto): guarda em `narracao/gravacoes/` (mono, sem o silêncio das pontas) e devolve `{"gravacao": "….wav", "dur": 1.6}` para a fala (`"gravacao"` no `PUT` do roteiro) |
 | GET | `/api/runs/{id}/narration/recording/{nome}` | ouvir uma gravação (só o dono) |
-| GET | `/api/runs/{id}/narration/preview?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio&tamanho=70` | o quadro do vídeo com overlay naquele instante, com o texto na tela (JPEG; só o dono; `tamanho` de 40 a 150, em %) |
+| GET | `/api/runs/{id}/narration/preview?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio&tamanho=70` | o quadro do vídeo com overlay naquele instante, com o texto na tela (JPEG; só o dono; `tamanho` de 40 a 150, em %; `pos=livre&x=0.5&y=0.8` põe o centro onde a pessoa arrastou). O cabeçalho `X-Caption-Place` traz o centro e a caixa do texto (frações do quadro); `parte=fundo` devolve o quadro sem o texto, e `parte=texto` só o texto, num PNG transparente |
 | POST | `/api/runs/{id}/narration/new` | descarta o roteiro: a próxima narração escreve outro |
 | GET | `/api/youtube` | cliente configurado, canal conectado e a espera do código de conexão |
 | POST | `/api/youtube/client` | `{"client_id": "…", "client_secret": "…"}`: salva o cliente OAuth |

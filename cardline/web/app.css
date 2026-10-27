@@ -1053,9 +1053,17 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .switchrow.narrmoderow .seg button { white-space: nowrap; }
 @media (max-width: 360px) { .switchrow.narrmoderow .seg button { padding-inline: 8px; font-size: 12.5px; } }
 dialog.capprev { padding: 44px 16px 16px; }
-dialog.capprev img { display: block; width: 100%; max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); object-fit: contain; border-radius: 10px; }
+dialog.capprev img { display: block; width: 100%; max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); object-fit: contain; border-radius: 10px; }
 dialog.capprev p { margin: 8px 0 0; }
 dialog.capprev img.loading { opacity: .55; transition: opacity .2s; }
+.capstage { position: relative; border-radius: 10px; }
+.capstage.movable { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.capstage.movable:active { cursor: grabbing; }
+.capstage:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.capstage img { -webkit-user-drag: none; }
+/* o texto arrastado: só o texto, um pouco translúcido e com sombra enquanto segue o dedo (Apple, HIG Drag and drop) */
+dialog.capprev img.capghost { position: absolute; width: auto; max-height: none; border-radius: 0; pointer-events: none; }
+.capghost.lifted { opacity: .85; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .45)); }
 .capsize { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .capsize input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .capsize output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
