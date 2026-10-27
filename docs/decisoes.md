@@ -1292,13 +1292,20 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
 - **A prévia ("Ver"):** o servidor tira o quadro do vídeo com overlay no instante da fala e desenha o texto já inteiro,
   para conferir sem refazer o vídeo.
 - **Fontes:** Bangers (mangá) e Anton (arco), as duas na licença OFL, junto da Poppins.
-- **Música de fundo:** seis faixas livres (CC0, do OpenGameArt, com a origem em `assets/music/LICENSE.md`) vêm com o
+- **Música de fundo:** treze faixas livres (CC0, do OpenGameArt, com a origem em `assets/music/LICENSE.md`) vêm com o
   cardline, e a conta pode enviar as suas, que ficam guardadas para as próximas (em `data/musicas/u<id>`, convertidas
   para AAC sem os dados do arquivo; saem com a conta). Ela entra no último passo, junto com o roteiro, então trocar a
   música refaz só a mistura (segundos), sem o overlay; o passo roda com o roteiro ou só com a música. O nível: ~15 dB
   abaixo da fala, mais 9 dB durante a fala; repete com emenda suave e sobe e desce no começo e no fim. A música com
   direitos autorais é responsabilidade de quem envia, e o YouTube e o Instagram podem bloqueá-la; a API do Instagram não
   dá acesso às músicas da biblioteca dele. Música apagada das da conta não quebra a pipeline: o vídeo sai sem ela.
+- **Trilhas no clima das famosas (pedido do dono, 26/10/2026):** "estilo Piratas do Caribe, ou Harry Potter". O tema de
+  um filme é protegido, e um arranjo ou cover dele também (é obra derivada): o YouTube identifica a melodia pelo Content
+  ID. Então entram músicas originais em CC0 que lembram o clima: piratas (orquestra com acordeão, uma batalha rápida,
+  um loop de caça ao tesouro), magia (uma valsa de caixinha de música, que é o timbre da celesta do tema do Harry Potter,
+  uma cidade mágica e um loop de conto de fadas) e uma épica com coral. O menu agrupa as livres por clima (`GROUPS`).
+  Faixas CC-BY melhores existem (por exemplo "(Orchestral) Round Glasses"), mas pediriam o crédito em cada vídeo
+  publicado, e a biblioteca fica só com CC0.
 - **O volume da música (pedido do dono, 26/10/2026):** de 5% a 100% (`music_volume`; 50% é o nível de sempre e não fica
   guardado), em linha reta com a amplitude: 100% fica 6 dB acima, 25% 6 dB abaixo. O loudnorm do fim normaliza a
   mistura inteira, então numa música sem voz nem som original (a #20, só com textos na tela) ele desfazia o volume. Fora

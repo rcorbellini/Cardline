@@ -1158,7 +1158,8 @@ def create_app(settings: Settings) -> FastAPI:
                           "voices": [{**v, "sample": f"/vozes/{v['file']}" if v.get("file") else None}
                                      for v in narration.voices(settings)],
                           "writer": settings.narration_writer or None, "modes": narration.MODES},
-            "music": {"volume": music_mod.VOLUME, "volumes": music_mod.VOLUMES, "library": [{"id": m["id"], "name": m["name"], "author": m["author"], "url": f"/musicas/{m['file']}"}
+            "music": {"volume": music_mod.VOLUME, "volumes": music_mod.VOLUMES, "library": [{"id": m["id"], "name": m["name"], "author": m["author"], "group": m["group"],
+                                   "url": f"/musicas/{m['file']}"}
                                   for m in music_mod.library()],
                       "mine": [{**m, "url": f"/api/music/{m['id']}"} for m in music_mod.mine(settings, owner())]},
             "captions": {"styles": captions.STYLES, "positions": list(captions.PLACES), "palette": captions.PALETTE,

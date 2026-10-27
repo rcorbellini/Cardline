@@ -492,7 +492,9 @@ def test_music_alone_runs_the_last_step_and_the_routes_check_the_owner(settings)
     run_id = finished_run(settings)
     with TestClient(create_app(settings)) as client:
         library = client.get("/api/meta").json()["music"]["library"]
-        assert {"id": "upbeat-loop", "name": "Upbeat Loop", "author": "BenjaTheMaker", "url": "/musicas/upbeat-loop.ogg"} in library
+        assert {"id": "upbeat-loop", "name": "Upbeat Loop", "author": "BenjaTheMaker", "group": "Animadas",
+                "url": "/musicas/upbeat-loop.ogg"} in library
+        assert {m["group"] for m in library} == {"Animadas", "Piratas e aventura", "Magia e mistério", "Épicas"}
         assert client.get("/musicas/upbeat-loop.ogg").status_code == 200
         assert client.patch(f"/api/runs/{run_id}", json={"music": "nao-existe"}).status_code == 400
         assert client.patch(f"/api/runs/{run_id}", json={"music": "upbeat-loop"}).status_code == 200

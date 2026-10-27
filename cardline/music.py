@@ -25,13 +25,23 @@ from .config import Settings
 from .video import ffmpeg_exe
 
 ASSETS = Path(__file__).parent / "assets" / "music"
-LIBRARY = {  # id: (nome, autor, arquivo)
-    "upbeat-loop": ("Upbeat Loop", "BenjaTheMaker", "upbeat-loop.ogg"),
-    "shine-blitz": ("Shine Blitz", "Chris Murphy", "shine-blitz.ogg"),
-    "swinging-sweet": ("Swinging Sweet", "hernandack", "swinging-sweet.ogg"),
-    "just-saying-tho": ("Just Saying Tho", "hernandack", "just-saying-tho.ogg"),
-    "a-brand-new-wisdom": ("A Brand New Wisdom", "hernandack", "a-brand-new-wisdom.ogg"),
-    "winter-dust": ("Winter Dust", "hernandack", "winter-dust.ogg"),
+# o clima de cada grupo, na ordem do menu: no estilo das trilhas conhecidas (piratas, magia, épico), mas músicas originais
+# em domínio público; um arranjo do tema de um filme continuaria protegido
+GROUPS = {"animadas": "Animadas", "piratas": "Piratas e aventura", "magia": "Magia e mistério", "epicas": "Épicas"}
+LIBRARY = {  # id: (nome, autor, arquivo, grupo)
+    "upbeat-loop": ("Upbeat Loop", "BenjaTheMaker", "upbeat-loop.ogg", "animadas"),
+    "shine-blitz": ("Shine Blitz", "Chris Murphy", "shine-blitz.ogg", "animadas"),
+    "swinging-sweet": ("Swinging Sweet", "hernandack", "swinging-sweet.ogg", "animadas"),
+    "just-saying-tho": ("Just Saying Tho", "hernandack", "just-saying-tho.ogg", "animadas"),
+    "a-brand-new-wisdom": ("A Brand New Wisdom", "hernandack", "a-brand-new-wisdom.ogg", "animadas"),
+    "winter-dust": ("Winter Dust", "hernandack", "winter-dust.ogg", "animadas"),
+    "pirates-orchestra": ("Pirate's Orchestra", "Dizzy Crow", "pirates-orchestra.ogg", "piratas"),
+    "pirate-indenture": ("Pirate Indenture", "Eldritch Grim", "pirate-indenture.ogg", "piratas"),
+    "treasure-hunter": ("Treasure Hunter", "TAD", "treasure-hunter.ogg", "piratas"),
+    "spooky-waltz": ("Spooky Waltz (caixinha de música)", "Aureolus_Omicron", "spooky-waltz.ogg", "magia"),
+    "magic-town": ("Magic Town", "controllerhead", "magic-town.ogg", "magia"),
+    "once-upon-a-time": ("Once Upon a Time", "TAD", "once-upon-a-time.ogg", "magia"),
+    "fantasy-choir": ("Fantasy Choir", "cesisco", "fantasy-choir.ogg", "epicas"),
 }
 MAX_BYTES = 30 * 1024 * 1024
 MAX_SECONDS = 600  # mais que isso não cabe num vídeo de abertura
@@ -68,7 +78,8 @@ def mine(settings: Settings, user_id: int) -> list[dict]:
 
 
 def library() -> list[dict]:
-    return [{"id": k, "name": name, "author": author, "file": file} for k, (name, author, file) in LIBRARY.items()]
+    return [{"id": k, "name": name, "author": author, "file": file, "group": GROUPS[group]}
+            for k, (name, author, file, group) in LIBRARY.items()]
 
 
 def save(settings: Settings, user_id: int, data: bytes, filename: str) -> dict:

@@ -3250,7 +3250,8 @@ function musicOptions(selected) {
   const m = S.meta.music || { library: [], mine: [] };
   const opt = x => `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''}>${esc(x.name)}</option>`;
   return `<option value="" ${selected ? '' : 'selected'}>Sem música</option>
-    <optgroup label="Livres para usar">${m.library.map(opt).join('')}</optgroup>
+    ${[...new Set(m.library.map(x => x.group || 'Livres para usar'))].map(g =>  // as livres, por clima
+      `<optgroup label="${esc(g)}">${m.library.filter(x => (x.group || 'Livres para usar') === g).map(opt).join('')}</optgroup>`).join('')}
     ${m.mine.length ? `<optgroup label="Suas músicas">${m.mine.map(opt).join('')}</optgroup>` : ''}
     <option value="__upload">Enviar uma música…</option>`;
 }

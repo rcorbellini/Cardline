@@ -376,8 +376,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    **Tirar o som original** (abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
    etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, **Som original do vídeo** (Com/Sem) muda depois,
    e vale ao reprocessar.
-   **Música de fundo** (abertura e selados, com o overlay): uma das faixas livres que vêm com o cardline (CC0, do
-   OpenGameArt; a lista está em `cardline/assets/music/LICENSE.md`) ou uma sua (**Enviar uma música…**: MP3, M4A,
+   **Música de fundo** (abertura e selados, com o overlay): uma das 13 faixas livres que vêm com o cardline, no menu
+   por clima: Animadas, Piratas e aventura, Magia e mistério e Épicas (CC0, do OpenGameArt; a lista está em
+   `cardline/assets/music/LICENSE.md`) ou uma sua (**Enviar uma música…**: MP3, M4A,
    OGG ou WAV, até 30 MB; fica guardada para as próximas e **Apagar esta música** a tira). ▶ toca a escolhida. Ela
    fica ~15 dB abaixo da fala, abaixa mais quando alguém fala, repete se for curta e entra e sai suave. Na pipeline,
    **Música de fundo** troca depois e refaz só a mistura (o último passo), sem o overlay. O **volume** (5% a 100%; 50% é
