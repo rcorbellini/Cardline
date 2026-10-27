@@ -39,6 +39,20 @@ def follow(con: sqlite3.Connection, user: auth.User, target: auth.User) -> str:
     return new
 
 
+def follow_official(con: sqlite3.Connection, settings, user: auth.User) -> bool:
+    """A conta segue o perfil oficial do cardline (o do administrador), para o Início dela já começar com novidades: na conta
+    nova e, uma vez, nas que já existiam. Sem aviso (o administrador já fica sabendo da conta nova) e só se o perfil oficial é
+    público: num privado, seguir daria acesso a ele sem o aceite. Quem deixou de seguir não volta a seguir sozinho, porque
+    só a conta nova passa por aqui. Seguiu: True."""
+    boss = auth.admin(con, settings, create=False)
+    if boss is None or boss.id == user.id or not boss.public or status(con, user.id, boss.id):
+        return False
+    with con:
+        con.execute("INSERT INTO follows(follower_id, followee_id, status, created_at) VALUES (?, ?, 'ok', ?)",
+                    (user.id, boss.id, db.now()))
+    return True
+
+
 def unfollow(con: sqlite3.Connection, user_id: int, target_id: int) -> None:
     """Deixa de seguir (ou desiste do pedido)."""
     with con:

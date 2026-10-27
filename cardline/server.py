@@ -3382,6 +3382,7 @@ def create_app(settings: Settings) -> FastAPI:
             if boss is not None:
                 notify.new_account(c, boss.id, user.id)
                 push_job.wake()
+            follows.follow_official(c, settings, user)
         auth.adopt(c, settings)  # sem administrador definido, o primeiro a entrar fica com os dados de antes
         return user, auth.new_session(c, user.id)
 

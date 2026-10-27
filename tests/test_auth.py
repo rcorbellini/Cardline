@@ -110,6 +110,7 @@ def test_each_one_sees_and_edits_only_their_own_and_shares_are_read_only(setting
         login(friend, google, "amigo@teste.dev")
         pal = auth.by_email(con, "amigo@teste.dev")
         con.execute("UPDATE users SET public = 0"); con.commit()  # o perfil nasce público: aqui o teste quer privados
+        con.execute("DELETE FROM follows"); con.commit()  # a conta nova segue o perfil oficial: aqui, ninguém segue ninguém
         theirs = new_run(settings, "amigo.mp4", pal.id)
         assert [r["id"] for r in owner.get("/api/runs").json()] == [mine]
         assert [r["id"] for r in friend.get("/api/runs").json()] == [theirs]
@@ -281,3 +282,28 @@ def test_the_admin_is_told_when_a_new_account_logs_in_for_the_first_time(setting
         again = TestClient(client.app)
         assert login(again, google, "novo@teste.dev").json()["status"] == "done"  # entrar de novo não avisa de novo
         assert len(notify.of(con, boss.id)) == 1
+
+
+def test_a_new_account_follows_the_official_profile_once_and_can_stop(settings, monkeypatch):
+    """A conta nova segue o perfil oficial (o do administrador), para o Início já ter novidades, sem outro aviso para ele.
+    Quem deixou de seguir não volta a seguir ao entrar de novo. Com o perfil oficial privado, ninguém segue sozinho (seria
+    acesso sem o aceite)."""
+    from cardline import follows, notify
+    google = FakeGoogle(monkeypatch)
+    settings.allowed_emails = ["novo@teste.dev", "outro@teste.dev"]
+    con = db.connect(settings.db_path)
+    with TestClient(create_app(settings)) as client:
+        assert login(client, google, "dono@teste.dev").json()["status"] == "done"
+        boss = auth.by_email(con, "dono@teste.dev")
+        assert follows.counts(con, boss.id)["followers"] == 0  # o próprio administrador não se segue
+        assert login(TestClient(client.app), google, "novo@teste.dev").json()["status"] == "done"
+        new = auth.by_email(con, "novo@teste.dev")
+        assert follows.status(con, new.id, boss.id) == "ok"
+        assert [n["kind"] for n in notify.of(con, boss.id)] == ["admin"]  # só o aviso da conta nova
+        follows.unfollow(con, new.id, boss.id)
+        assert login(TestClient(client.app), google, "novo@teste.dev").json()["status"] == "done"
+        assert follows.status(con, new.id, boss.id) is None
+        con.execute("UPDATE users SET public = 0 WHERE id = ?", (boss.id,))
+        con.commit()
+        assert login(TestClient(client.app), google, "outro@teste.dev").json()["status"] == "done"
+        assert follows.status(con, auth.by_email(con, "outro@teste.dev").id, boss.id) is None
