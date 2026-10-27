@@ -256,6 +256,58 @@ def test_two_tcgplayer_groups_with_the_same_abbreviation_go_to_the_set_with_the_
     assert catalog.group_for(row("pkm-x", "Nada", "ZZZ"), by_abbr) is None
 
 
+def test_a_set_whose_abbreviation_differs_on_tcgplayer_finds_the_group_by_name():
+    """A sigla do TCGdex nem sempre é a do TCGplayer: a Celebrations: Classic Collection é "CEL:CC" aqui e "CCC" lá, os promos
+    do XY são "XY Black Star Promos" aqui e "XY Promos" lá, e o Cosmic Eclipse vem com a série na frente ("SM - Cosmic
+    Eclipse"). A Team Rocket Returns é "TR" aqui, que lá é a Team Rocket: o grupo com o mesmo nome vale mais."""
+    groups = [{"groupId": 2931, "name": "Celebrations: Classic Collection", "abbreviation": "CCC"},
+              {"groupId": 1451, "name": "XY Promos", "abbreviation": "PR"},
+              {"groupId": 1407, "name": "Black and White Promos", "abbreviation": "PR"},
+              {"groupId": 2534, "name": "SM - Cosmic Eclipse", "abbreviation": "SM12"},
+              {"groupId": 1373, "name": "Team Rocket", "abbreviation": "TR"},
+              {"groupId": 1428, "name": "EX Team Rocket Returns", "abbreviation": "RR"},
+              {"groupId": 1, "name": "Dupla", "abbreviation": "D1"}, {"groupId": 2, "name": "Dupla", "abbreviation": "D2"}]
+    by_abbr: dict = {}
+    for g in groups:
+        by_abbr.setdefault(g["abbreviation"].lower(), []).append(g)
+    by_name = catalog.groups_by_name(groups)
+    group = lambda code, name, abbr: (catalog.group_for({"code": code, "name": name, "abbr": abbr}, by_abbr, by_name)  # noqa: E731
+                                      or {}).get("groupId")
+    assert group("pkm-cel25cc", "Celebrations Classic Collection", "CEL:CC") == 2931
+    assert group("pkm-xyp", "XY Black Star Promos", "XYP") == 1451
+    assert group("pkm-bwp", "BW Black Star Promos", "BWP") == 1407
+    assert group("pkm-sm12", "Cosmic Eclipse", "CEC") == 2534
+    assert group("pkm-base5", "Team Rocket", "RO") == 1373
+    assert group("pkm-ex7", "Team Rocket Returns", "TR") == 1428
+    assert group("pkm-dupla", "Dupla", "ZZ") is None  # dois grupos com o mesmo nome: nenhum dos dois
+
+
+def test_a_card_with_another_number_on_tcgplayer_takes_the_price_by_its_unique_name(monkeypatch):
+    """Na Classic Collection, a carta tem lá o número da original ("Charizard 4/102") e aqui o da coleção (CC002): o preço vem
+    pelo nome, se só uma carta do set e um produto do grupo têm esse nome. A "Umbreon ☆" é "Umbreon Star" lá. Nome repetido no
+    set fica sem preço (não dá para saber qual é). Na promo de pré-lançamento, a cópia "[Staff]" é outra carta."""
+    names = {"CC002": "Charizard", "CC015": "Umbreon ☆", "CC030": "Pikachu", "CC031": "Pikachu", "019": "Baxcalibur"}
+    monkeypatch.setattr(tcgdex, "_api", lambda path: {"cards": [{"id": f"cc-{n}"} for n in names]})
+    monkeypatch.setattr(tcgdex, "_maybe", lambda path: {"id": path.rsplit("/", 1)[-1], "localId": path.rsplit("-", 1)[-1],
+                                                        "name": names[path.rsplit("-", 1)[-1]], "set": {"id": "cc"}, "image": "https://x"})
+    monkeypatch.setattr(tcgdex, "backup_names", lambda abbr: {})
+    monkeypatch.setattr(tcgdex, "subgroups", lambda group: [])
+    number = lambda n: [{"name": "Number", "value": n}]  # noqa: E731
+    products = [{"productId": 1, "name": "Charizard", "extendedData": number("4/102")},
+                {"productId": 2, "name": "Umbreon Star", "extendedData": number("17/17")},
+                {"productId": 3, "name": "Pikachu", "extendedData": number("58/102")},
+                {"productId": 4, "name": "Baxcalibur - 019 (Prerelease)", "extendedData": number("019")},
+                {"productId": 5, "name": "Baxcalibur - 019 (Prerelease) [Staff]", "extendedData": number("019")}]
+    prices = [{"productId": i, "subTypeName": "Holofoil", "marketPrice": float(i * 10)} for i in range(1, 6)]
+    monkeypatch.setattr(tcgdex.lorcast, "fetch", lambda url, timeout=60: json.dumps(
+        {"results": products if url.endswith("/products") else prices}).encode())
+    rows = {r["number"]: r for r in tcgdex.fetch_set_cards("cc", langs=(), group=2931)}
+    assert (rows["CC002"]["usd"], rows["CC002"]["tcgplayer_url"]) == (10.0, "https://www.tcgplayer.com/product/1")
+    assert rows["CC015"]["usd"] == 20.0
+    assert rows["CC030"]["usd"] is None and rows["CC031"]["usd"] is None
+    assert rows["019"]["usd"] == 40.0
+
+
 def test_codes_and_images_by_game(settings):
     assert games.of_code("mtg-fra") is games.MAGIC and games.of_code("pkm-sv01-001") is games.POKEMON
     assert games.of_code("P1") is games.LORCANA and games.short_code("mtg-fra") == "FRA"

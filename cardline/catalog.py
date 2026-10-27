@@ -278,16 +278,50 @@ def sync_quest_sets(con) -> int:
     return added
 
 
-def group_for(s, by_abbr: dict[str, list[dict]]) -> dict | None:
+# o nome do set sem o que muda entre o TCGdex e o TCGplayer: "XY Black Star Promos" é "XY Promos" lá, "BW" é "Black and
+# White", e lá o nome vem com a série na frente ("SM - Cosmic Eclipse", "SWSH10: Astral Radiance Trainer Gallery")
+SERIES_PREFIX = re.compile(r"^(?:[A-Za-z]{1,5}\d*\s*(?::|\s-)\s*|EX\s+)")
+NAME_SYNONYMS = {"bw": "black white", "dp": "diamond pearl", "wotc": "wizards", "promos": "promo"}
+
+
+def name_key(name: str) -> frozenset[str]:
+    """As palavras do nome de um set, para comparar o do catálogo com o do TCGplayer."""
+    text = re.sub(r"black star", " ", name.lower().replace("&", " and "))
+    words = " ".join(NAME_SYNONYMS.get(w, w) for w in re.findall(r"[a-z0-9]+", text))
+    return frozenset(words.split()) - {"and", "the", "cards", "card"}
+
+
+def groups_by_name(groups: list[dict]) -> dict[frozenset[str], dict | None]:
+    """Os grupos do TCGplayer pelo nome, com e sem a série na frente. Dois grupos com o mesmo nome: nenhum (None)."""
+    out: dict[frozenset[str], dict | None] = {}
+    for g in groups:
+        for key in group_keys(g) if g.get("name") else ():
+            out[key] = None if key in out else g
+    return out
+
+
+def group_keys(g: dict) -> set[frozenset[str]]:
+    return {k for k in (name_key(g["name"]), name_key(SERIES_PREFIX.sub("", g["name"]))) if k}
+
+
+def group_for(s, by_abbr: dict[str, list[dict]], by_name: dict[frozenset[str], dict | None] | None = None) -> dict | None:
     """O grupo do set no TCGplayer, pela sigla. Com mais de um grupo com a mesma sigla (a 30th Celebration e a Classic
     Collection dela são "30C" lá), o de nome mais parecido com o do set: antes, os dois sets ficavam com o último grupo da
-    lista, e a 30th Celebration buscava preço e ícone na Classic Collection."""
+    lista, e a 30th Celebration buscava preço e ícone na Classic Collection.
+
+    A sigla do TCGdex nem sempre é a do TCGplayer (a Celebrations: Classic Collection é "CEL:CC" aqui e "CCC" lá; a Team
+    Rocket, "RO" aqui e "TR" lá, onde "TR" seria a Team Rocket Returns daqui). Um grupo com o mesmo nome do set
+    (`by_name`) vale mais que o da sigla com outro nome: sem ele, as cartas desses sets ficavam sem preço."""
     found = by_abbr.get((s["abbr"] or s["code"]).lower(), [])
+    mine = name_key(s["name"])
+    named = (by_name or {}).get(mine)
+    if named is not None and not any(mine in group_keys(g) for g in found if g.get("name")):
+        return named
     if len(found) <= 1:
         return found[0] if found else None
     words = lambda name: set(re.findall(r"[a-z0-9]+", name.lower()))  # noqa: E731
-    mine = words(s["name"])
-    return max(found, key=lambda g: len(mine & words(g["name"])) / max(1, len(mine | words(g["name"]))))
+    mine_words = words(s["name"])
+    return max(found, key=lambda g: len(mine_words & words(g["name"])) / max(1, len(mine_words | words(g["name"]))))
 
 
 def _sync_icons(settings: Settings, con, game: str, sets: list, strict: bool, force: bool) -> int:
@@ -296,9 +330,10 @@ def _sync_icons(settings: Settings, con, game: str, sets: list, strict: bool, fo
     for g in groups:
         if g.get("abbreviation"):
             by_abbr.setdefault(g["abbreviation"].lower(), []).append(g)
+    by_name = groups_by_name(groups)
     done = 0
     for s in sets:
-        group = group_for(s, by_abbr)
+        group = group_for(s, by_abbr, by_name)
         if group is None:
             continue
         with con:

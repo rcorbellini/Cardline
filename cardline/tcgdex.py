@@ -13,6 +13,7 @@ import re
 import unicodedata
 import urllib.error
 import urllib.parse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from . import lorcast
@@ -167,8 +168,9 @@ def _backup_entry(names: dict[tuple[str, int], tuple[str, str]], number: str) ->
 
 
 def _bare(name: str) -> str:
-    """O nome para comparar com o do TCGplayer: sem acento e pontuação, e a Energia básica sem o "Basic"."""
-    return re.sub(r"^basic(?=[a-z]+energy$)", "", _plain(name))
+    """O nome para comparar com o do TCGplayer: sem acento e pontuação, a Energia básica sem o "Basic", e a estrela ("Umbreon
+    ☆") escrita, como lá ("Umbreon Star")."""
+    return re.sub(r"^basic(?=[a-z]+energy$)", "", _plain(name.replace("☆", " Star")))
 
 
 def subgroups(group: int) -> list[int]:
@@ -211,15 +213,27 @@ def tcgplayer_prices(group: int) -> dict[tuple[str, int], list[tuple[str, int, d
     return out
 
 
+def _title_name(title: str) -> str:
+    """O nome do produto do TCGplayer sem o número e a variante que vêm nele ("Bulbasaur - 037", "Mew ex (Delta Species)")."""
+    return _bare(re.sub(r"\s*[-–]\s*[A-Za-z]*\d+.*$|\s*[(\[].*?[)\]]", "", title))
+
+
 def _tcgplayer_entry(entries: list[tuple[str, int, dict[str, float]]], name: str) -> tuple[str, int, dict[str, float]] | None:
     """O produto da carta no número dela: com o nome dela (o TCGplayer põe o número e a variante no nome: "Bulbasaur - 037",
     "Chikorita (Cosmos Holo)"); com a carta comum e uma variante no mesmo número, a comum; sem um só, nenhum. A Energia básica é
-    "Basic Lightning Energy" lá e "Lightning Energy" no TCGdex: o "Basic" não conta."""
-    base = lambda title: _bare(re.sub(r"\s*[-–]\s*[A-Za-z]*\d+.*$|\s*\(.*?\)", "", title))  # noqa: E731
-    same = [e for e in entries if base(e[0]) == _bare(name)]
+    "Basic Lightning Energy" lá e "Lightning Energy" no TCGdex: o "Basic" não conta. A cópia dos funcionários ("[Staff]") é
+    outra carta: a promo de pré-lançamento tem as duas no mesmo número."""
+    same = [e for e in entries if _title_name(e[0]) == _bare(name) and "[Staff]" not in e[0]]
     plain = [e for e in same if "(" not in e[0]]
     chosen = plain or same
     return chosen[0] if len(chosen) == 1 else None
+
+
+def _named_entry(offer: dict[tuple[str, int], list], name: str) -> tuple[str, int, dict[str, float]] | None:
+    """O produto da carta pelo nome, em qualquer número do grupo, se só um tem esse nome: na Classic Collection da Celebrations,
+    a carta tem o número da original lá ("Charizard 4/102") e o da coleção aqui (CC002)."""
+    same = [e for entries in offer.values() for e in entries if _title_name(e[0]) == _bare(name)]
+    return same[0] if len(same) == 1 else None
 
 
 def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt"), group: int | None = None) -> list[dict]:
@@ -247,9 +261,12 @@ def fetch_set_cards(set_id: str, langs: tuple[str, ...] = ("en", "pt"), group: i
             r["image_pt"] = url
     unpriced = [r for r in rows if r["usd"] is None and r["usd_foil"] is None]
     offers = [tcgplayer_prices(g) for g in (group, *subgroups(group))] if group and unpriced else []
+    names = Counter(_bare(r["name"]) for r in rows)
     for r in unpriced:
         key = _backup_key(r["number"])
         found = next((e for o in offers if key and (e := _tcgplayer_entry(o.get(key, []), r["name"]))), None)
+        if found is None and offers and names[_bare(r["name"])] == 1:
+            found = _named_entry(offers[0], r["name"])  # o número lá é outro: pelo nome, se a carta é a única com ele
         if found is None:
             continue
         _, product, price = found
