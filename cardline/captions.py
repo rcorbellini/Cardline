@@ -38,6 +38,7 @@ FALLBACK_POS = {"destaque": "meio", "manga": "meio", "placa": "topo", "arco": "t
 PALETTE = ["#FFFFFF", "#FFD60A", "#FF9230", "#FF453A", "#FF375F", "#BF5AF2", "#0091FF", "#00DAC3", "#30D158"]
 DEFAULT_COLOR = {"destaque": "#FFD60A", "manga": "#FFD60A", "placa": "#FFD60A", "arco": "#FFFFFF"}
 MAX_CHARS = 60
+SIZES = (40, 150)  # o tamanho do texto, em % do tamanho do estilo (100 = o do estilo, que não fica guardado)
 FONT_FILES = {"poppins": "Poppins-ExtraBold.ttf", "bangers": "Bangers-Regular.ttf", "anton": "Anton-Regular.ttf"}
 OUTLINE = (12, 14, 24, 255)
 
@@ -57,7 +58,19 @@ def clean(screen: dict | None) -> dict | None:
     if len(color) != 7 or any(c not in "0123456789ABCDEF" for c in color[1:]):
         color = DEFAULT_COLOR[style]
     pos = screen.get("pos") if screen.get("pos") in PLACES else DEFAULT_POS[style]
-    return {"estilo": style, "cor": color, "pos": pos}
+    out = {"estilo": style, "cor": color, "pos": pos}
+    if (size := size_of(screen)) != 100:
+        out["tamanho"] = size
+    return out
+
+
+def size_of(screen: dict) -> int:
+    """O tamanho do texto em %, de 5 em 5, entre `SIZES` (sem valor ou inválido: 100)."""
+    try:
+        size = int(round(float(screen.get("tamanho") or 100) / 5) * 5)
+    except (TypeError, ValueError):
+        return 100
+    return max(SIZES[0], min(SIZES[1], size))
 
 
 def duration(text: str) -> float:
@@ -303,14 +316,16 @@ class Layout:
             out.append((*self._tag_span(c), self.WEIGHTS["tag"]))
         return out
 
-    def place(self, t0: float, dur: float, height: float, fallback: float) -> tuple[float, float]:
+    def place(self, t0: float, dur: float, height: float, fallback: float,
+              scales: tuple[float, ...] = (1.0, 0.85, 0.7, 0.6)) -> tuple[float, float]:
         """O centro (fração da altura) e a escala do texto de altura `height` que aparece de `t0` a `t0 + dur`: a faixa
-        que menos tapa o que está na tela, encolhendo até 60% se ajudar. Sem nada na tela, fica em `fallback`."""
+        que menos tapa o que está na tela, encolhendo até 60% se ajudar (`scales`). Sem nada na tela, fica em
+        `fallback`."""
         blocks = self.obstacles(t0, t0 + dur)
         if t0 >= self.summary or all(w == self.WEIGHTS["hud"] for *_, w in blocks):
             return fallback, 1.0
         best = None
-        for scale in (1.0, 0.85, 0.7, 0.6):
+        for scale in scales:
             h = min(height * scale, 1 - 2 * self.MARGIN)
             for y in np.arange(self.MARGIN + h / 2, 1 - self.MARGIN - h / 2 + 1e-9, 0.005):
                 lo, hi = y - h / 2, y + h / 2
@@ -327,8 +342,9 @@ def resolve(screen: dict, text: str, t0: float, dur: float, layout: Layout | Non
     if screen["pos"] != AUTO or layout is None:
         return {**screen, "y": fixed, "escala": 1.0}
     W, H = size
-    height = sprite(text, screen["estilo"], screen["cor"], min(W, H)).height / H
-    y, scale = layout.place(t0, dur, height, fixed)
+    img = sprite(text, screen["estilo"], screen["cor"], round(min(W, H) * size_of(screen) / 100))
+    height = img.height * min(1.0, 0.98 * W / img.width) / H  # como em `draw`: o que não cabe na largura encolhe
+    y, scale = layout.place(t0, dur, height, fixed, (1.0,) if "tamanho" in screen else (1.0, 0.85, 0.7, 0.6))  # o tamanho escolhido fica
     return {**screen, "y": y, "escala": scale}
 
 
@@ -336,10 +352,11 @@ def draw(frame: np.ndarray, text: str, screen: dict, age: float, dur: float) -> 
     """Desenha o texto no quadro RGB, no instante `age` da animação (o lugar vem de `resolve`, ou da posição fixa)."""
     H, W = frame.shape[:2]
     unit = min(W, H)
-    img = sprite(text, screen["estilo"], screen["cor"], unit)
+    img = sprite(text, screen["estilo"], screen["cor"], round(unit * size_of(screen) / 100))  # o tamanho escolhido
+    fit = min(1.0, 0.98 * W / img.width)  # grande demais para a largura do quadro: encolhe até caber
     scale, angle, opacity, dx, dy = pose(screen["estilo"], age, dur)
     y = screen.get("y", POSITIONS.get(screen["pos"], POSITIONS[FALLBACK_POS[screen["estilo"]]]))
-    blend_posed(frame, img, W / 2 + dx * unit, H * y + dy * unit, scale * screen.get("escala", 1.0), angle, opacity)
+    blend_posed(frame, img, W / 2 + dx * unit, H * y + dy * unit, scale * fit * screen.get("escala", 1.0), angle, opacity)
 
 
 def preview(video: Path, t: float, text: str, screen: dict, width: int = 540, layout: Layout | None = None) -> bytes:

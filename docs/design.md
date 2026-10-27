@@ -1009,6 +1009,9 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   quadro do vídeo) e as bolinhas de cor (`.cpswatch` de 24 px, as do seletor de cores do overlay). Depois dos dois chips
   vem o **🎤 Gravar** (outro `.chip`); gravando, ele vira "■ Parar · 5 s" na cor `--down` (tocar para), e com a gravação
   feita dá lugar a três `.linkbtn` pequenos: Ouvir, Gravar de novo e Tirar (vermelho). O chip "Voz" passa a dizer "Sua voz".
+- **O tamanho do texto fica no Ver (26/10/2026):** um controle deslizante "Tamanho" (40% a 150%, `.capsize`, na cor do
+  destaque como o zoom da foto) embaixo da prévia. O número muda na hora, e a imagem refaz 250 ms depois que o dedo para
+  (fica meio apagada enquanto carrega). Na linha da fala não cabe mais um controle no celular de 320 px.
 - **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
   Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
   motivo.

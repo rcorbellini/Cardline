@@ -396,6 +396,25 @@ def test_texts_out_of_the_card_find_the_free_band_of_the_frame():
     assert captions.resolve(captions.clean({"estilo": "arco"}), "Oi", 5.4, 2.0, None, (1080, 1920))["y"] == 0.25
 
 
+def test_the_size_of_a_screen_text_is_kept_and_drawn():
+    """O tamanho (40% a 150%, de 5 em 5) fica na fala só quando não é o do estilo; o texto sai daquele tamanho e nunca
+    passa da largura do quadro."""
+    from cardline import captions
+
+    assert "tamanho" not in captions.clean({"estilo": "manga", "tamanho": 100})
+    assert captions.clean({"estilo": "manga", "tamanho": 62})["tamanho"] == 60
+    assert captions.clean({"estilo": "manga", "tamanho": 10})["tamanho"] == 40
+    assert captions.clean({"estilo": "manga", "tamanho": "x"}) == captions.clean({"estilo": "manga"})
+
+    def ink(size):
+        frame = np.zeros((640, 360, 3), np.uint8)
+        captions.draw(frame, "Lendária!", captions.clean({"estilo": "destaque", "tamanho": size}), 1.0, 2.0)
+        cols = np.where(frame.any(axis=(0, 2)))[0]
+        return cols.max() - cols.min()
+
+    assert ink(50) < ink(100) * 0.65 and ink(150) <= 360
+
+
 def test_text_mode_narrates_without_the_voice(tmp_path, monkeypatch):
     from cardline.collection import save_scan
 
@@ -434,7 +453,7 @@ def test_the_mode_is_an_option_of_the_pipeline_and_the_preview_shows_the_text(se
         assert client.get(url, params={"t": 1, "texto": "Lucrou!"}).status_code == 409  # sem o vídeo com overlay ainda
         subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=2",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(settings.root / run["dir"] / "overlay.mp4")], check=True)
-        r = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158"})
+        r = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158", "tamanho": 60})
         assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "no-store" in r.headers["cache-control"]
         assert client.get(url, params={"t": 1, "texto": "  "}).status_code == 400
 

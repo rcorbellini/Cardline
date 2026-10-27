@@ -3225,7 +3225,7 @@ function narrAnchors(r) {
   return out;
 }
 const anchorOf = (anchors, t) => anchors.reduce((best, a, i) => a.t <= t + 0.05 ? i : best, 0);
-const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos });
+const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos, tamanho: l.tela?.tamanho });
 const pitchGroup = v => !v.f0 ? 'Outras vozes' : v.f0 < 140 ? 'Graves' : v.f0 < 190 ? 'Médias' : 'Agudas';
 function voiceOptions(selected) {  // agrupadas pelo tom medido na amostra
   const groups = {};
@@ -3364,18 +3364,33 @@ function listenLine(i) {
   linePlayer.onended = () => { linePlayer = null; };
   linePlayer.play().catch(() => { linePlayer = null; });
 }
-function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo
+function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo; o tamanho se ajusta aqui
   const l = narr.draft[i];
   if (!l?.texto.trim()) { notice('Escreva o texto', 'A prévia mostra o texto da fala no vídeo.'); return; }
-  const q = new URLSearchParams({ t: l.t, texto: l.texto, ...Object.fromEntries(Object.entries(captionOf(l)).filter(([, v]) => v)) });
+  const [lo, hi] = S.meta.captions.sizes || [40, 150], size = () => l.tela?.tamanho || 100;
+  const src = () => `/api/runs/${S.run.id}/narration/preview?${new URLSearchParams({ t: l.t, texto: l.texto,
+    ...Object.fromEntries(Object.entries(captionOf(l)).filter(([, v]) => v)) })}`;
   const d = document.createElement('dialog');
   d.className = 'dlg narrow capprev';
   d.setAttribute('aria-label', 'Prévia do texto na tela');
   d.innerHTML = `<button type="button" class="iconbtn close dlgx" aria-label="Fechar">✕</button>
-    <img src="/api/runs/${S.run.id}/narration/preview?${q}" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”">
+    <img src="${src()}" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”">
+    ${l.tela ? `<label class="capsize"><span>Tamanho</span><input type="range" min="${lo}" max="${hi}" step="5" value="${size()}"
+      aria-label="Tamanho do texto"><output>${size()}%</output></label>` : ''}
     <p class="muted small">Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.</p>`;
-  d.querySelector('img').onerror = ev => ev.target.replaceWith(Object.assign(document.createElement('p'),
+  const img = d.querySelector('img'), range = d.querySelector('.capsize input');
+  img.onload = () => img.classList.remove('loading');
+  img.onerror = () => img.replaceWith(Object.assign(document.createElement('p'),
     { className: 'muted', textContent: 'Não deu para gerar a prévia. O vídeo com overlay precisa estar pronto.' }));
+  let wait;
+  if (range) range.oninput = () => {  // o número muda na hora; a imagem, quando o dedo para
+    const v = +range.value;
+    d.querySelector('output').textContent = `${v}%`;
+    if (v === 100) delete l.tela.tamanho; else l.tela.tamanho = v;
+    narrEdited();
+    clearTimeout(wait);
+    wait = setTimeout(() => { img.classList.add('loading'); img.src = src(); }, 250);
+  };
   d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('.dlgx')) d.close(); });
   d.addEventListener('close', () => d.remove());
   document.body.append(d);

@@ -1277,6 +1277,11 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   etiqueta 2 e a carta 1; o texto pode encolher até 60% se isso ajudar, e encolher custa metade do que tapar. Sem carta
   na tela (logo depois da capa) ou no resumo, fica onde o estilo ficaria. A posição fixa escolhida à mão continua
   valendo. A decisão é na hora de pôr o texto no vídeo, então refazer o vídeo já usa o contorno de agora.
+- **O tamanho de cada texto (pedido do dono, 26/10/2026):** o mangá no meio tapava a carta no momento mais importante.
+  Cada fala na tela tem um tamanho de 40% a 150% (`tela.tamanho`, de 5 em 5; o 100% do estilo não fica guardado). O
+  controle fica dentro do **Ver**: a prévia refaz quando o dedo para. O texto é desenhado já no tamanho (não ampliado
+  depois, para não borrar) e nunca passa da largura do quadro. Com o tamanho escolhido, o "fora da carta" só escolhe a
+  faixa e não encolhe mais nada.
 - **O modo diz o que o roteiro automático escreve** (`narration_mode`: `voz`, o padrão e o de antes; `texto`; `ambos`).
   O texto na tela é curto, de 2 a 4 palavras ("R$ 45 em jogo", "Lendária!", "Será que vem?", "Lucrou!"): a fala
   explica, o texto grita. No modo `ambos` a voz diz exatamente o roteiro de antes e os textos entram por cima. O texto
