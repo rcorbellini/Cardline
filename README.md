@@ -513,7 +513,8 @@ No detalhe de uma pipeline:
   graves, médias e agudas pelo tom; ▶ toca uma amostra) e as falas. Cada fala fica presa na capa, numa carta ou no
   resumo (o menu), com o instante em segundos para o ajuste fino (▶ leva o vídeo àquele momento), e pode ser dita
   (**Voz**), escrita (**Na tela**) ou as duas coisas. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
-  a **posição** (no alto, em cima, no meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
+  a **posição** (fora da carta, o padrão, que procura a faixa livre do quadro naquele trecho; ou no alto, em cima, no
+  meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
   refazer nada. **🎤 Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
   cardline.com.br, com https): ela entra no lugar do narrador, no mesmo volume, e o texto vira opcional. Depois,
   **Ouvir**, **Gravar de novo** ou **Tirar**. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram; **Escrever outro roteiro** troca

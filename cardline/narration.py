@@ -959,6 +959,22 @@ def burn(overlay: Path, track: Path, out: Path, extra: float, screen: list[tuple
                 proc.wait()
 
 
+def scene(tl: Timeline, folder: Path) -> captions.Layout | None:
+    """O que ocupa cada trecho do vídeo com overlay (a carta, a etiqueta, o painel), para os textos "fora da carta"."""
+    video = folder / "overlay.mp4"
+    if not video.exists():
+        return None
+    path = folder / "track.json"
+    track = json.loads(path.read_text()) if path.exists() else []
+    info = probe(video)
+    return captions.Layout(tl.cards, track, tl.intro, tl.summary, (info.width, info.height))
+
+
+def placed(screen: list[tuple[float, float, str, dict]], layout: captions.Layout | None,
+           size: tuple[int, int]) -> list[tuple[float, float, str, dict]]:
+    return [(t, dur, text, captions.resolve(style, text, t, dur, layout, size)) for t, dur, text, style in screen]
+
+
 def follow_intro(folder: Path, script: dict, intro: float) -> dict:
     """A capa mudou depois que o roteiro foi editado: as falas andam junto, para cada uma continuar na mesma carta."""
     if script["source"] != "editado" or script.get("intro", 0.0) == intro:
@@ -1012,6 +1028,9 @@ def narrate(settings: Settings, run, folder: Path, progress) -> str:
     segments = schedule(voiced, [dur for _, dur in clips])
     screen = [(line["t"], captions.duration(line["texto"]), line["texto"], captions.clean(line["tela"]))
               for line in lines if line.get("tela")]
+    if screen:  # "fora da carta" vira um lugar no quadro, pelo que está na tela em cada trecho
+        info = probe(folder / "overlay.mp4")
+        screen = placed(screen, scene(tl, folder), (info.width, info.height))
     progress(0.92, "Mixando a narração com o vídeo" if voiced else "Pondo os textos na tela")
     from .overlay import timing
 

@@ -29,7 +29,12 @@ STYLES = {"destaque": "Destaque", "manga": "Mangá", "placa": "Placa", "arco": "
 # o centro do texto, em fração da altura: "topo" fica logo abaixo do painel do topo e "baixo" acima da etiqueta da carta;
 # "alto" passa por cima do painel do topo e serve ao resumo, que ocupa o meio do quadro (o desfecho não tapa o total)
 POSITIONS = {"alto": 0.12, "topo": 0.25, "meio": 0.5, "baixo": 0.7}
-DEFAULT_POS = {"destaque": "meio", "manga": "meio", "placa": "topo", "arco": "topo"}
+# "fora da carta" (o padrão): a faixa do quadro que a carta, a etiqueta dela e o painel do topo deixam livre naquele
+# trecho (`Layout`); sem carta na tela, ou sem saber onde ela está, fica onde o estilo ficaria (FALLBACK_POS)
+AUTO = "auto"
+PLACES = (AUTO, *POSITIONS)
+DEFAULT_POS = {"destaque": AUTO, "manga": AUTO, "placa": AUTO, "arco": AUTO}
+FALLBACK_POS = {"destaque": "meio", "manga": "meio", "placa": "topo", "arco": "topo"}
 PALETTE = ["#FFFFFF", "#FFD60A", "#FF9230", "#FF453A", "#FF375F", "#BF5AF2", "#0091FF", "#00DAC3", "#30D158"]
 DEFAULT_COLOR = {"destaque": "#FFD60A", "manga": "#FFD60A", "placa": "#FFD60A", "arco": "#FFFFFF"}
 MAX_CHARS = 60
@@ -51,7 +56,7 @@ def clean(screen: dict | None) -> dict | None:
     color = "#" + color.lstrip("#").upper()
     if len(color) != 7 or any(c not in "0123456789ABCDEF" for c in color[1:]):
         color = DEFAULT_COLOR[style]
-    pos = screen.get("pos") if screen.get("pos") in POSITIONS else DEFAULT_POS[style]
+    pos = screen.get("pos") if screen.get("pos") in PLACES else DEFAULT_POS[style]
     return {"estilo": style, "cor": color, "pos": pos}
 
 
@@ -239,25 +244,115 @@ def pose(style: str, age: float, dur: float) -> tuple[float, float, float, float
     return 0.3 + 0.7 * ease_out_back(k) + 0.08 * (1 - out), 0.0, min(1.0, age / 0.12) * out, 0.0, 0.0
 
 
+class Layout:
+    """O que já ocupa o quadro do vídeo com overlay em cada trecho, para o texto "fora da carta" achar onde ficar: a
+    carta (o contorno visto pelo scan a cada quadro analisado, no track.json), a etiqueta dela (no lugar que o overlay
+    escolhe: abaixo da carta, ou acima se não couber) e o painel do topo, da capa até o resumo.
+
+    `cards` são as cartas do scan.json com os instantes do vídeo com overlay (a capa já somada); `track`, as entradas do
+    track.json com os instantes do vídeo original (somam `intro` aqui)."""
+
+    HUD = 246  # o fim do painel do topo, em px de um vídeo 1080 (overlay.Overlay.hud_bottom)
+    TAG = 190  # a altura da etiqueta mais alta (com a versão) e o espaço entre ela e a carta
+    TAG_GAP = 8
+    MIN_INLIERS = 20  # menos pontos que isso costuma ser outra carta da mão, ou nenhuma
+    MARGIN = 0.02
+    WEIGHTS = {"hud": 3.0, "tag": 2.0, "card": 1.0}  # tapar o total ou o preço é pior que tapar a borda da carta
+
+    def __init__(self, cards: list[dict], track: list[dict], intro: float, summary: float, size: tuple[int, int]):
+        self.cards = [c for c in cards if c.get("t") is not None]
+        self.track = [{**e, "t": e["t"] + intro} for e in track]
+        self.intro, self.summary = intro, summary
+        self.W, self.H = size
+        self.u = min(size) / 1080
+
+    def _card_span(self, c: dict, t0: float, t1: float) -> tuple[float, float] | None:
+        """De onde a onde a carta vai na altura, no trecho: o lugar típico (sem os 20% mais distantes de cada lado), não
+        o de quando ela ainda está entrando ou chegando perto da câmera."""
+        spans = [(min(p[1] for p in m["quad"]), max(p[1] for p in m["quad"])) for e in self.track if t0 <= e["t"] <= t1
+                 for m in e["matches"] if m["card"] == c["card_id"] and m.get("inliers", 0) >= self.MIN_INLIERS]
+        if not spans and c.get("quad"):
+            spans = [(min(p[1] for p in c["quad"]), max(p[1] for p in c["quad"]))]
+        if not spans:
+            return None
+        top, bottom = np.quantile([a for a, _ in spans], 0.2), np.quantile([b for _, b in spans], 0.8)
+        return max(0.0, float(top)), min(1.0, float(bottom))
+
+    def _tag_span(self, c: dict) -> tuple[float, float]:
+        """Onde a etiqueta da carta fica, do mesmo jeito que `Overlay._anchor`."""
+        h, gap, bottom = self.TAG * self.u / self.H, self.TAG_GAP * self.u / self.H, 1 - 60 * self.u / self.H
+        if c.get("quad"):
+            ys = [p[1] for p in c["quad"]]
+            if max(ys) + gap + h <= 1 - 40 * self.u / self.H:
+                return max(ys) + gap, max(ys) + gap + h
+            if min(ys) - gap - h >= (self.HUD + 20) * self.u / self.H:
+                return min(ys) - gap - h, min(ys) - gap
+        return bottom - h, bottom
+
+    def obstacles(self, t0: float, t1: float) -> list[tuple[float, float, float]]:
+        """As faixas ocupadas (topo, base, peso), em fração da altura, entre `t0` e `t1`."""
+        out = []
+        if t1 > self.intro and t0 < self.summary:
+            out.append((0.0, self.HUD * self.u / self.H, self.WEIGHTS["hud"]))
+        for k, c in enumerate(self.cards):
+            end = self.cards[k + 1]["t"] if k + 1 < len(self.cards) else self.summary
+            if c["t"] >= t1 or end <= t0 or c["t"] >= self.summary:
+                continue
+            if span := self._card_span(c, max(t0, c["t"]), min(t1, end)):
+                out.append((*span, self.WEIGHTS["card"]))
+            out.append((*self._tag_span(c), self.WEIGHTS["tag"]))
+        return out
+
+    def place(self, t0: float, dur: float, height: float, fallback: float) -> tuple[float, float]:
+        """O centro (fração da altura) e a escala do texto de altura `height` que aparece de `t0` a `t0 + dur`: a faixa
+        que menos tapa o que está na tela, encolhendo até 60% se ajudar. Sem nada na tela, fica em `fallback`."""
+        blocks = self.obstacles(t0, t0 + dur)
+        if t0 >= self.summary or all(w == self.WEIGHTS["hud"] for *_, w in blocks):
+            return fallback, 1.0
+        best = None
+        for scale in (1.0, 0.85, 0.7, 0.6):
+            h = min(height * scale, 1 - 2 * self.MARGIN)
+            for y in np.arange(self.MARGIN + h / 2, 1 - self.MARGIN - h / 2 + 1e-9, 0.005):
+                lo, hi = y - h / 2, y + h / 2
+                cost = sum(w * max(0.0, min(hi, b) - max(lo, a)) for a, b, w in blocks) / h
+                cost += 0.5 * (1 - scale) + 0.05 * abs(y - fallback)  # encolher custa menos que tapar; no empate, perto do lugar do estilo
+                if best is None or cost < best[0]:
+                    best = (cost, float(y), scale)
+        return best[1], best[2]
+
+
+def resolve(screen: dict, text: str, t0: float, dur: float, layout: Layout | None, size: tuple[int, int]) -> dict:
+    """O estilo com o lugar já decidido: "fora da carta" vira um centro (`y`) e uma escala (`escala`) para o trecho."""
+    fixed = POSITIONS[screen["pos"] if screen["pos"] in POSITIONS else FALLBACK_POS[screen["estilo"]]]
+    if screen["pos"] != AUTO or layout is None:
+        return {**screen, "y": fixed, "escala": 1.0}
+    W, H = size
+    height = sprite(text, screen["estilo"], screen["cor"], min(W, H)).height / H
+    y, scale = layout.place(t0, dur, height, fixed)
+    return {**screen, "y": y, "escala": scale}
+
+
 def draw(frame: np.ndarray, text: str, screen: dict, age: float, dur: float) -> None:
-    """Desenha o texto no quadro RGB, no instante `age` da animação."""
+    """Desenha o texto no quadro RGB, no instante `age` da animação (o lugar vem de `resolve`, ou da posição fixa)."""
     H, W = frame.shape[:2]
     unit = min(W, H)
     img = sprite(text, screen["estilo"], screen["cor"], unit)
     scale, angle, opacity, dx, dy = pose(screen["estilo"], age, dur)
-    blend_posed(frame, img, W / 2 + dx * unit, H * POSITIONS[screen["pos"]] + dy * unit, scale, angle, opacity)
+    y = screen.get("y", POSITIONS.get(screen["pos"], POSITIONS[FALLBACK_POS[screen["estilo"]]]))
+    blend_posed(frame, img, W / 2 + dx * unit, H * y + dy * unit, scale * screen.get("escala", 1.0), angle, opacity)
 
 
-def preview(video: Path, t: float, text: str, screen: dict, width: int = 540) -> bytes:
+def preview(video: Path, t: float, text: str, screen: dict, width: int = 540, layout: Layout | None = None) -> bytes:
     """O quadro do vídeo no instante `t` com o texto já inteiro na tela, em JPEG (a prévia da página)."""
     from .video import ffmpeg_exe, probe
 
     info = probe(video)
-    t = min(max(0.0, t), max(0.0, info.duration - 0.1))  # depois do fim, o último quadro (o vídeo editado o repete)
-    png = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1",
+    dur = duration(text)
+    at = min(max(0.0, t + min(1.0, dur / 2)), max(0.0, info.duration - 0.1))  # o quadro de quando o texto já está inteiro
+    png = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
                           "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, check=True).stdout
     frame = np.asarray(Image.open(io.BytesIO(png)).convert("RGB")).copy()
-    dur = duration(text)
+    screen = resolve(screen, text, t, dur, layout, (frame.shape[1], frame.shape[0]))
     draw(frame, text, screen, min(1.0, dur / 2), dur)
     img = Image.fromarray(frame)
     img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)

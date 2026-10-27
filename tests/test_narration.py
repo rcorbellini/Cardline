@@ -333,7 +333,7 @@ def test_screen_style_is_part_of_the_edit_and_is_checked(tmp_path):
                                      {"t": 1, "texto": "Abertura"}])
     lines = narration.load_script(tmp_path)["lines"]
     assert lines == [{"t": 1.0, "texto": "Abertura"},  # a fala só dita fica como sempre foi
-                     {"t": 2.0, "texto": "Não vai!", "voz": False, "tela": {"estilo": "manga", "cor": "#FF453A", "pos": "meio"}}]
+                     {"t": 2.0, "texto": "Não vai!", "voz": False, "tela": {"estilo": "manga", "cor": "#FF453A", "pos": "auto"}}]
     with pytest.raises(ValueError, match="voz ou do texto"):
         narration.edit_script(tmp_path, [{"t": 1, "texto": "Calada", "voz": False}])
     with pytest.raises(ValueError, match="no máximo"):
@@ -364,6 +364,36 @@ def test_screen_texts_are_burned_only_while_they_are_on(tmp_path):
     assert yellow(frame(0.5)) == 0 and yellow(frame(2.2)) > 500
     info = probe(out)
     assert info.has_audio and info.duration == pytest.approx(2.0 + extra, abs=0.25)
+
+
+def test_texts_out_of_the_card_find_the_free_band_of_the_frame():
+    """"Fora da carta" (o padrão) não tapa a carta, a etiqueta nem o painel do topo; sem carta na tela, ou no resumo, fica
+    onde o estilo ficaria; a posição escolhida à mão continua onde a pessoa pôs."""
+    from cardline import captions
+
+    quad = [[0.15, 0.3], [0.85, 0.3], [0.85, 0.75], [0.15, 0.75]]
+    cards = [{"card_id": "a", "t": 5.0, "quad": quad}, {"card_id": "b", "t": 9.0, "quad": quad}]
+    track = [{"t": t, "matches": [{"card": "a", "inliers": 80, "quad": quad},
+                                  {"card": "x", "inliers": 5, "quad": [[0, 0], [1, 0], [1, 1], [0, 1]]}]}  # outra, fraca
+             for t in (2.0, 2.5, 3.0)]  # instantes do vídeo original: a capa de 3 s vem antes
+    layout = captions.Layout(cards, track, intro=3.0, summary=12.0, size=(1080, 1920))
+    card = (0.3, 0.75)
+    tag = layout._tag_span(cards[0])
+    assert tag[0] > card[1]  # a etiqueta vai logo abaixo da carta, como no overlay
+    for text, style in (("Lendária!", "manga"), ("Será que vem?", "arco"), ("R$ 45 em jogo", "placa")):
+        screen = captions.resolve(captions.clean({"estilo": style}), text, 5.4, 2.0, layout, (1080, 1920))
+        h = captions.sprite(text, style, screen["cor"], 1080).height / 1920 * screen["escala"]
+        lo, hi = screen["y"] - h / 2, screen["y"] + h / 2
+        overlap = max(0.0, min(hi, card[1]) - max(lo, card[0])) + max(0.0, min(hi, tag[1]) - max(lo, tag[0]))
+        assert overlap < 0.25 * h, (style, screen)
+        assert lo >= layout.HUD / 1920 - 0.01, (style, screen)  # nem por cima do total do painel
+    before = captions.resolve(captions.clean({"estilo": "placa"}), "Bora abrir!", 3.3, 1.5, layout, (1080, 1920))
+    assert (before["y"], before["escala"]) == (captions.POSITIONS["topo"], 1.0)  # a carta ainda não chegou
+    end = captions.resolve(captions.clean({"estilo": "manga"}), "Lucrou!", 12.5, 2.0, layout, (1080, 1920))
+    assert end["y"] == captions.POSITIONS["meio"]
+    fixed = captions.resolve(captions.clean({"estilo": "manga", "pos": "meio"}), "Lendária!", 5.4, 2.0, layout, (1080, 1920))
+    assert (fixed["y"], fixed["escala"]) == (0.5, 1.0)
+    assert captions.resolve(captions.clean({"estilo": "arco"}), "Oi", 5.4, 2.0, None, (1080, 1920))["y"] == 0.25
 
 
 def test_text_mode_narrates_without_the_voice(tmp_path, monkeypatch):

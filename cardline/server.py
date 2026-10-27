@@ -1160,7 +1160,7 @@ def create_app(settings: Settings) -> FastAPI:
             "music": {"library": [{"id": m["id"], "name": m["name"], "author": m["author"], "url": f"/musicas/{m['file']}"}
                                   for m in music_mod.library()],
                       "mine": [{**m, "url": f"/api/music/{m['id']}"} for m in music_mod.mine(settings, owner())]},
-            "captions": {"styles": captions.STYLES, "positions": list(captions.POSITIONS), "palette": captions.PALETTE,
+            "captions": {"styles": captions.STYLES, "positions": list(captions.PLACES), "palette": captions.PALETTE,
                          "default_color": captions.DEFAULT_COLOR, "default_pos": captions.DEFAULT_POS,
                          "max_chars": captions.MAX_CHARS},
             "foil": {"unavailable": foilvision.unavailable()},
@@ -2634,7 +2634,12 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(409, "O vídeo com overlay ainda não existe: espere a pipeline chegar até ele.")
         if not text:
             raise HTTPException(400, "Escreva o texto para ver como fica.")
-        jpeg = captions.preview(video, t, text, captions.clean({"estilo": estilo, "cor": cor, "pos": pos}))
+        folder = settings.root / run["dir"]
+        try:  # "fora da carta" precisa saber onde a carta está; sem o scan, fica no lugar do estilo
+            layout = narration.scene(narration.timeline(settings, run, folder), folder)
+        except (OSError, ValueError, KeyError):
+            layout = None
+        jpeg = captions.preview(video, t, text, captions.clean({"estilo": estilo, "cor": cor, "pos": pos}), layout=layout)
         return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
     @app.post("/api/runs/{run_id}/narration/new")

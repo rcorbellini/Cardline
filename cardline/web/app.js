@@ -3291,7 +3291,7 @@ async function chooseMusic(sel) {  // "Enviar uma música…" no menu: envia e j
 const fmtT = t => (Math.round(t * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posição e a cor (as cores vivas do overlay)
   const c = S.meta.captions, st = l.tela.estilo, cor = l.tela.cor || c.default_color[st], pos = l.tela.pos || c.default_pos[st];
-  const POS = { alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo' };
+  const POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo' };
   return `<div class="screenrow">
       <select data-i="${i}" data-field="estilo" aria-label="Estilo do texto da fala ${i + 1}">${Object.entries(c.styles).map(([k, label]) =>
         `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>

@@ -1270,6 +1270,13 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   pessoa escolhe o estilo, a posição (no alto, em cima, no meio ou embaixo) e uma cor da paleta viva do overlay; o
   contorno e a letra sobre a placa saem da cor e ficam sempre legíveis. Ficaram de fora o arrastar livre (ruim no
   celular) e a escolha da animação. O "No alto" nasceu do teste na #51: o "LUCROU!" em cima do resumo tapava o total.
+- **"Fora da carta" é a posição padrão (pedido do dono, 26/10/2026):** no meio do quadro, o texto tapava a carta que
+  acabou de sair. Agora o lugar sai do que está na tela durante o trecho do texto (`captions.Layout`): o contorno da carta
+  visto pelo scan a cada quadro (`track.json`, sem os 20% de cada ponta, que são a carta entrando ou chegando perto da
+  câmera), a etiqueta dela (no mesmo lugar que o overlay escolhe) e o painel do topo. Tapar o painel pesa 3, a
+  etiqueta 2 e a carta 1; o texto pode encolher até 60% se isso ajudar, e encolher custa metade do que tapar. Sem carta
+  na tela (logo depois da capa) ou no resumo, fica onde o estilo ficaria. A posição fixa escolhida à mão continua
+  valendo. A decisão é na hora de pôr o texto no vídeo, então refazer o vídeo já usa o contorno de agora.
 - **O modo diz o que o roteiro automático escreve** (`narration_mode`: `voz`, o padrão e o de antes; `texto`; `ambos`).
   O texto na tela é curto, de 2 a 4 palavras ("R$ 45 em jogo", "Lendária!", "Será que vem?", "Lucrou!"): a fala
   explica, o texto grita. No modo `ambos` a voz diz exatamente o roteiro de antes e os textos entram por cima. O texto
