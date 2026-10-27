@@ -535,12 +535,14 @@ No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Nú
   - **O 🔥 acende** no toque (`.ignite`): cresce, brilha em laranja, balança e assenta, com um anel de calor que se abre
     atrás. Toca uma vez, só ao ligar.
   - **O marco da coleção** (`milestoneStory()`): o mesmo story, com um slide só: ao fundo, as nove cartas que mais valem da
-    pessoa, em 2,5D paradas, inclinadas e escurecidas; na frente, "Valor da coleção" em caixa alta, o número grande, a
+    pessoa, em 2,5D, inclinadas e escurecidas, cada uma balançando no seu ritmo (pedido do dono, 27/10/2026: "tá tudo
+    mexendo junto"; `sway()` dá a duração e o começo de cada uma, e o "reduzir movimento" para o monte); na frente, "Valor da coleção" em caixa alta, o número grande, a
     linha dos últimos dias com a área e a linha tracejada do marco, e o último ponto embaixo.
   - **A lista que avançou** (`listStory()`, pedido do dono, 26/10/2026: "no padrão do marco da coleção"): o mesmo story do
     marco, com "Coleção “Nome”" (ou "Deck") em caixa alta, a porcentagem grande ("Completa" em 100%), a barra do progresso
     e "11 de 20 cartas", sobre um monte de até nove cartas da lista: as que a pessoa tem primeiro e, apagadas em cinza, as
-    que faltam. As imagens do monte carregam na hora (com `loading="lazy"`, giradas e fora da borda, não carregavam).
+    que faltam. Em cima da porcentagem, o leque das cartas da lista que a pessoa já tem e que mais valem (até três, como a
+    capa da pipeline, `listFront()`; pedido do dono, 27/10/2026), em 2,5D e sem o escurecido do fundo. As imagens do monte carregam na hora (com `loading="lazy"`, giradas e fora da borda, não carregavam).
   - Os cards sem mídia (a troca) continuam um `.panel`, com o 💬 e o 🔥 no fim da linha de quem.
 - **A troca concluída** (`.fctrade`): as duas pessoas lado a lado, cada uma com "Fulano entregou", o leque do que
   entregou, o total e os nomes (até três, depois "e mais N"). "Ver a troca" só aparece para quem participou.

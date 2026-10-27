@@ -858,16 +858,24 @@ function storyCard(x, href) {
     extra: nets.length ? `<button type="button" class="railbtn" data-story-video="${key}" aria-label="Ir para o vídeo no ${nets[0].label}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>` : '' });
 }
-// o monte de cartas paradas ao fundo de um story (o marco, a lista); `miss` apaga a carta que falta
+// o monte de cartas ao fundo de um story (o marco, a lista); `miss` apaga a carta que falta. Cada carta balança no seu
+// ritmo (a duração e o começo saem do lugar dela, sem repetir entre vizinhas), para o monte não mexer todo junto
+const sway = i => `--t:${(6 + (i * 37) % 17 / 4).toFixed(2)}s;--d:-${((i * 53) % 29 / 3).toFixed(2)}s`;
 const cardPile = list => `<div class="pile" aria-hidden="true">${list.map((c, i) => {
   const src = typeof c === 'string' ? c : c.img, miss = typeof c === 'object' && !c.have;
-  return `<span class="c3d still${miss ? ' miss' : ''}" style="--k:${i}"><img src="${esc(src)}" alt=""></span>`;  // sem lazy: girado e fora da borda, o monte não carregava
+  return `<span class="c3d still${miss ? ' miss' : ''}" style="--k:${i};${sway(i)}"><img src="${esc(src)}" alt=""></span>`;  // sem lazy: girado e fora da borda, o monte não carregava
 }).join('')}</div>`;
+// o leque na frente do story da lista: as cartas dela que a pessoa já tem e que mais valem (até três), em 2,5D
+const listFront = list => {
+  const got = list.filter(c => c.have).slice(0, 3);
+  return got.length ? `<div class="msfan n${got.length}" aria-hidden="true">${got.map((c, i) =>
+    `<span class="fanslot"><span class="c3d" style="${sway(i + 3)}"><img src="${esc(c.img)}" alt=""></span></span>`).reverse().join('')}</div>` : '';
+};
 // a lista que avançou: a porcentagem e a barra por cima das cartas dela (as que a pessoa tem, e apagadas as que faltam)
 function listStory(x, href) {
   const deck = x.list_kind === 'deck', done = x.pct >= 100, p = Math.min(100, Math.round(x.have / x.total * 100));
   const slide = `<div class="slide milestone">${cardPile(x.bg || [])}
-    <div class="msfront"><small>${deck ? 'Deck' : 'Coleção'} “${esc(x.name)}”</small><b class="num">${done ? (deck ? 'Completo' : 'Completa') : `${x.pct}%`}</b>
+    <div class="msfront">${listFront(x.bg || [])}<small>${deck ? 'Deck' : 'Coleção'} “${esc(x.name)}”</small><b class="num">${done ? (deck ? 'Completo' : 'Completa') : `${x.pct}%`}</b>
       <div class="msbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div>
       <span class="msnow">${nint(x.have)} de ${plural(x.total, 'carta', 'cartas')}</span></div></div>`;
   return storyShell(x, { slides: [slide], label: `A lista ${x.name}`, href, hrefLabel: 'Ver a lista' });

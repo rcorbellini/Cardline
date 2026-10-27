@@ -2232,6 +2232,25 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 }
 .slide.milestone .pile .c3d.still { height: auto; width: 82%; transform: perspective(900px) rotateY(calc((var(--k) - 4) * 3deg)) rotateX(6deg); }
 .slide.milestone .pile .c3d.still:nth-child(even) { margin-top: 18%; }
+/* o monte balança, mas cada carta no seu ritmo e no seu ângulo (o --t e o --d do sway()), nunca todas juntas */
+.slide.live .pile .c3d.still { animation: pilesway var(--t, 7s) ease-in-out var(--d, 0s) infinite alternate; }
+.slide.live .pile .c3d.still::after { animation: c3dglare calc(var(--t, 7s) * .8) ease-in-out var(--d, 0s) infinite; }
+@keyframes pilesway {
+  from { transform: perspective(900px) rotateY(calc((var(--k) - 4) * 3deg - 6deg)) rotateX(7deg) translateY(0); }
+  to { transform: perspective(900px) rotateY(calc((var(--k) - 4) * 3deg + 6deg)) rotateX(4deg) translateY(-4px); }
+}
+/* o leque da lista, na frente: até três cartas abertas como as da capa da pipeline, cada uma balançando no seu ritmo */
+.msfan { position: relative; width: 100%; height: 150px; margin-bottom: 10px; }
+.msfan .fanslot { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 488 / 681; margin-left: calc(150px * -244 / 681); }
+.msfan .c3d { height: 100%; width: 100%; }
+.slide.live .msfan .c3d { animation-duration: var(--t, 7s); animation-delay: var(--d, 0s); }
+.slide.live .msfan .c3d::after { animation-delay: var(--d, 0s); }
+.msfan.n3 .fanslot:nth-child(1) { transform: translate(34%, 6%) rotate(12deg); }
+.msfan.n3 .fanslot:nth-child(2) { transform: translate(-34%, 6%) rotate(-12deg); }
+.msfan.n2 .fanslot:nth-child(1) { transform: translate(22%, 3%) rotate(8deg); }
+.msfan.n2 .fanslot:nth-child(2) { transform: translate(-22%, 3%) rotate(-8deg); }
+@media (max-width: 380px) { .msfan { height: 124px; } .msfan .fanslot { margin-left: calc(124px * -244 / 681); } }
+@media (prefers-reduced-motion: reduce) { .slide.live .pile .c3d.still, .slide.live .pile .c3d.still::after { animation: none; } }
 .slide.milestone::after { content: ''; position: absolute; inset: 0; background: radial-gradient(85% 60% at 50% 50%, rgb(10 8 18 / .55), rgb(10 8 18 / .88)); }
 .msfront { position: relative; z-index: 1; width: 100%; display: grid; justify-items: center; gap: 6px; text-align: center; }
 .msfront small { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--story-dim); }
