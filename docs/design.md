@@ -1020,6 +1020,10 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   para usar", "Suas músicas" e, no fim, "Enviar uma música…", e o ▶ ao lado (`.btn.ghost.small`, o mesmo das vozes).
   No formulário a linha quebra: o rótulo ocupa o que sobra e o menu vai para a direita (embaixo, no celular).
   "Apagar esta música" (`.linkbtn.danger`) aparece no rodapé da linha só com uma música enviada escolhida.
+- **O volume da música (26/10/2026)** vem logo abaixo, só com uma música escolhida: o controle deslizante (`.musicvol`,
+  na cor do destaque, como o zoom da foto e o tamanho do texto), o número em % e, na página, o **Ouvir**
+  (`.btn.ghost.small`), que toca 10 s do vídeo com a música naquele volume (vira ■ para parar). Na página ele é uma
+  `.vidbar` "Volume da música"; no formulário, a linha `.musicvolrow` ocupa a largura toda, com "Volume" na frente.
 - **Na nova pipeline**, a chave "Roteiro no vídeo" ganha embaixo a linha **Como** com o mesmo `.seg` (visível só com a
   chave ligada; a visibilidade é do `syncNarrationMode`, não do `data-kinds`). O rodapé da chave muda com o modo. Sem a
   voz instalada, só "Texto na tela" fica habilitado. Em 320 px os botões do `.seg` perdem um pouco de espaço para caber.

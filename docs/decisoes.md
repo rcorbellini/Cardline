@@ -1299,6 +1299,13 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   abaixo da fala, mais 9 dB durante a fala; repete com emenda suave e sobe e desce no começo e no fim. A música com
   direitos autorais é responsabilidade de quem envia, e o YouTube e o Instagram podem bloqueá-la; a API do Instagram não
   dá acesso às músicas da biblioteca dele. Música apagada das da conta não quebra a pipeline: o vídeo sai sem ela.
+- **O volume da música (pedido do dono, 26/10/2026):** de 5% a 100% (`music_volume`; 50% é o nível de sempre e não fica
+  guardado), em linha reta com a amplitude: 100% fica 6 dB acima, 25% 6 dB abaixo. O loudnorm do fim normaliza a
+  mistura inteira, então numa música sem voz nem som original (a #20, só com textos na tela) ele desfazia o volume. Fora
+  do padrão, o volume final é medido na mistura com a música a 50% e aplicado em modo linear (o mesmo ganho para a
+  mistura escolhida), com um limitador para os picos: só a música muda. No padrão, o caminho é o de antes. O **Ouvir**
+  da página mistura 10 s a partir de onde o vídeo está (as falas que já têm tomada ou gravação; a que ainda não foi
+  narrada fica de fora) e toca sem refazer o vídeo; no formulário, sem vídeo, o ▶ só toca a música naquele volume.
 - **A voz de quem abre, por trecho:** cada fala tem o 🎤 Gravar (o `MediaRecorder` do navegador, até 1 minuto). A
   gravação vai para a pasta da pipeline (`narracao/gravacoes/`, mono, sem o silêncio das pontas, o nome pelo conteúdo)
   e entra no lugar do narrador naquela fala, no mesmo volume e abaixando o som do vídeo do mesmo jeito; com ela, o texto

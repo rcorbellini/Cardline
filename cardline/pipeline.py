@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, db, games, lists as lists_mod, photo as photos, plans
+from . import auth, db, games, lists as lists_mod, music as music_mod, photo as photos, plans
 from .collection import card_uid, carry_edits, load_scan, register, save_scan, unregister
 from .config import Settings
 from .money import money_for, to_usd
@@ -167,6 +167,7 @@ def create_run(
     narration: bool = False,
     narration_mode: str | None = None,
     music: str | None = None,
+    music_volume: int | None = None,
     logo: str | None = None,
     sealed: tuple[int, int] | None = None,
     user_id: int | None = None,
@@ -198,7 +199,7 @@ def create_run(
     do dono (o padrão); desligado, ficam só na pipeline e nas listas escolhidas (o deck do vídeo de outra pessoa vira a lista do
     que falta). `narration_mode`: com a narração ligada, o que o roteiro automático escreve ("voz", o padrão; "texto", só os
     textos na tela; "ambos"). `music`: a música de fundo (o id de `music.py`, já conferido para a conta), que entra no
-    último passo junto com o roteiro."""
+    último passo junto com o roteiro, no volume `music_volume` (em %; o padrão, 50, não fica guardado)."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -234,6 +235,8 @@ def create_run(
     }
     if overlay and music:
         options["music"] = music  # a música de fundo, misturada no último passo
+        if music_volume is not None and music_mod.volume_of(music_volume) != music_mod.VOLUME:
+            options["music_volume"] = music_mod.volume_of(music_volume)
     if narration and narration_mode and narration_mode != "voz":
         options["narration_mode"] = narration_mode  # o roteiro automático escreve os textos na tela
     if overlay and colors:
@@ -1295,6 +1298,28 @@ def update_music(settings: Settings, run_id: int, music_id: str | None) -> None:
         mark_stale(settings, run_id, "narrate")
         return
     _drop_narrated(settings, con, run)
+
+
+def update_music_volume(settings: Settings, run_id: int, volume: int | None) -> None:
+    """Muda o volume da música de fundo (em %; None volta ao padrão): refaz só o último passo, se há música."""
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar o volume da música.")
+    options = json.loads(run["options"])
+    volume = music_mod.volume_of(volume)
+    if music_mod.volume_of(options.get("music_volume")) == volume:
+        return
+    options.pop("music_volume", None)
+    if volume != music_mod.VOLUME:
+        options["music_volume"] = volume
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    if options.get("music"):
+        _ensure_steps(settings, con, run_id, run["kind"])
+        mark_stale(settings, run_id, "narrate")
 
 
 def _drop_narrated(settings: Settings, con, run) -> None:

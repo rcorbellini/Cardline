@@ -35,7 +35,9 @@ LIBRARY = {  # id: (nome, autor, arquivo)
 }
 MAX_BYTES = 30 * 1024 * 1024
 MAX_SECONDS = 600  # mais que isso não cabe num vídeo de abertura
-MUSIC_DB = -15.0  # abaixo da fala
+MUSIC_DB = -15.0  # abaixo da fala (no volume padrão)
+VOLUME = 50  # o volume da música, em %: 50 é o padrão (MUSIC_DB), 100 fica 6 dB acima e 25, 6 dB abaixo
+VOLUMES = (5, 100)
 MUSIC_DUCK_DB = -9.0  # e quanto abaixa a mais durante a fala
 FADE_IN, FADE_OUT, SEAM = 1.0, 2.0, 0.3
 SR = 48000
@@ -126,6 +128,15 @@ def valid(settings: Settings, user_id: int | None, music_id: str | None) -> str 
     if path(settings, user_id, music_id) is None:
         raise ValueError("Música não encontrada: escolha outra ou envie de novo.")
     return music_id
+
+
+def volume_of(value) -> int:
+    """O volume em %, de 5 em 5, entre `VOLUMES` (sem valor ou inválido: o padrão)."""
+    try:
+        v = int(round(float(value if value is not None else VOLUME) / 5) * 5)
+    except (TypeError, ValueError):
+        return VOLUME
+    return max(VOLUMES[0], min(VOLUMES[1], v))
 
 
 def bed(source: Path, n: int, duck: np.ndarray | None = None, sr: int = SR) -> np.ndarray:

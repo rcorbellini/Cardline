@@ -2488,7 +2488,9 @@ function renderRun() {
   const musicOn = r.options?.music || '';
   const musicControl = cadastro || r.options?.overlay === false || RORUN() ? '' : `<div class="vidbar"><span>Música de fundo</span>
     <span class="musicpick"><select id="r-music" aria-label="Música de fundo" data-prev="${esc(musicOn)}" ${active(r) ? 'disabled' : ''}>${musicOptions(musicOn)}</select>
-      <button type="button" class="btn ghost small" data-action="music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span></div>`;
+      <button type="button" class="btn ghost small" data-action="music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span></div>${
+    musicOn ? `<div class="vidbar"><span>Volume da música</span>${volumeControl('r-music-vol', r.options?.music_volume, active(r),
+      '<button type="button" class="btn ghost small" data-action="music-preview" title="Ouvir 10 s do vídeo com a música neste volume">Ouvir</button>')}</div>` : ''}`;
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
@@ -3252,6 +3254,30 @@ function musicOptions(selected) {
     ${m.mine.length ? `<optgroup label="Suas músicas">${m.mine.map(opt).join('')}</optgroup>` : ''}
     <option value="__upload">Enviar uma música…</option>`;
 }
+// o volume da música (5% a 100%; 50% é o padrão): o controle deslizante, o número e, na pipeline, o "Ouvir" com o vídeo
+const volumeControl = (id, value, disabled, extra = '') => {
+  const [lo, hi] = S.meta.music?.volumes || [5, 100], v = value || S.meta.music?.volume || 50;
+  return `<span class="musicvol"><input type="range" id="${id}" min="${lo}" max="${hi}" step="5" value="${v}" aria-label="Volume da música"
+    ${disabled ? 'disabled' : ''}><output for="${id}">${v}%</output>${extra}</span>`;
+};
+let soundPreview = null;
+async function previewSound(btn) {  // 10 s do vídeo, a partir de onde ele está, com a música no volume do controle
+  if (soundPreview) { soundPreview.pause(); soundPreview = null; btn.textContent = 'Ouvir'; return; }
+  const video = $('#view-run video'), t = video && !video.ended ? video.currentTime : (S.run.narration?.intro || 0);
+  const vol = $('#r-music-vol').value;
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/runs/${S.run.id}/music/preview?volume=${vol}&t=${t.toFixed(2)}`);
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Não deu para gerar a prévia.');
+    video?.pause();
+    soundPreview = new Audio(URL.createObjectURL(await res.blob()));
+    soundPreview.onended = () => { soundPreview = null; btn.textContent = 'Ouvir'; };
+    await soundPreview.play();
+    btn.textContent = '■';
+  } catch (e) { soundPreview = null; btn.textContent = 'Ouvir'; notice('Não deu para ouvir', e.message); }
+  finally { btn.disabled = false; }
+}
 const musicUrl = id => [...(S.meta.music?.library || []), ...(S.meta.music?.mine || [])].find(x => x.id === id)?.url;
 let musicPlayer = null;
 function playMusic(id, btn) {  // ▶ toca a faixa escolhida; tocar de novo para
@@ -3611,6 +3637,14 @@ $('#view-run').addEventListener('input', ev => {
   } else line.texto = el.value;
   narrEdited();
 });
+$('#view-run').addEventListener('input', ev => {  // o número do volume acompanha o dedo
+  if (ev.target.id === 'r-music-vol') ev.target.nextElementSibling.textContent = `${ev.target.value}%`;
+});
+$('#view-run').addEventListener('change', async ev => {  // o volume da música: vale ao reprocessar (refaz só a mistura)
+  if (ev.target.id !== 'r-music-vol') return;
+  try { await api(`/api/runs/${S.run.id}`, json({ music_volume: +ev.target.value }, 'PATCH')); await refresh(); }
+  catch (e) { notice(e.message); }
+});
 $('#view-run').addEventListener('change', async ev => {  // a música de fundo: vale ao reprocessar (refaz só a mistura)
   if (ev.target.id !== 'r-music') return;
   const value = await chooseMusic(ev.target);
@@ -3768,6 +3802,7 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'music-play') { playMusic($('#r-music').value, target); return; }
+    if (action === 'music-preview') { previewSound(target); return; }
     if (action === 'narration-off') {
       if (!await ask('Desligar a narração?', { ok: 'Desligar',
         text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
@@ -4380,6 +4415,8 @@ function prepareNew() {
   const lastMusic = musicUrl(last.music) ? last.music : '';  // a enviada que foi apagada não volta
   $('#opt-music').innerHTML = musicOptions(lastMusic);
   $('#opt-music').dataset.prev = lastMusic;
+  $('#opt-music-vol-box').innerHTML = `<span class="musicvol"><small class="muted">Volume</small>${volumeControl('opt-music-vol', last.music_volume)}</span>`;
+  syncMusicVol();
   syncMusicDel();
   $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
   const fm = S.meta.foil;
@@ -4417,7 +4454,12 @@ function syncNarrationMode() {  // o "Como" só aparece com o roteiro ligado (a 
 }
 $('#opt-narration').addEventListener('change', syncNarrationMode);
 const syncMusicDel = () => { $('#opt-music-del').hidden = !/^u[0-9a-f]{12}$/.test($('#opt-music').value); };
-$('#opt-music').addEventListener('change', async ev => { await chooseMusic(ev.target); syncMusicDel(); });
+const syncMusicVol = () => { $('#opt-music-vol-box').hidden = !$('#opt-music').value; };
+$('#opt-music').addEventListener('change', async ev => { await chooseMusic(ev.target); syncMusicDel(); syncMusicVol(); });
+$('#opt-music-vol-box').addEventListener('input', ev => {  // o número acompanha o dedo; a música tocando, também o volume
+  ev.target.nextElementSibling.textContent = `${ev.target.value}%`;
+  if (musicPlayer) musicPlayer.volume = Math.min(1, ev.target.value / 100);
+});
 $('#opt-music-del').addEventListener('click', async () => {  // tira a música enviada da conta (a biblioteca fica)
   const id = $('#opt-music').value, m = S.meta.music.mine.find(x => x.id === id);
   if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
@@ -4428,7 +4470,10 @@ $('#opt-music-del').addEventListener('click', async () => {  // tira a música e
   $('#opt-music').dataset.prev = '';
   syncMusicDel();
 });
-$('#opt-music-play').addEventListener('click', ev => playMusic($('#opt-music').value, ev.currentTarget));
+$('#opt-music-play').addEventListener('click', ev => {
+  playMusic($('#opt-music').value, ev.currentTarget);
+  if (musicPlayer) musicPlayer.volume = Math.min(1, ($('#opt-music-vol')?.value || 50) / 100);  // sem o vídeo, só uma ideia
+});
 $('#opt-narration-mode').addEventListener('click', ev => {
   const b = ev.target.closest('button[data-mode]');
   if (!b || b.disabled) return;
@@ -4680,6 +4725,7 @@ $('#new-form').onsubmit = async ev => {
     if ($('#opt-narration').checked) params.set('narration_mode', newNarrMode);
     params.set('mute', $('#opt-mute').checked && !photoPicked());
     if ($('#opt-music').value && $('#opt-overlay').checked && !photoPicked()) params.set('music', $('#opt-music').value);
+    if ($('#opt-music').value && $('#opt-overlay').checked && !photoPicked()) params.set('music_volume', $('#opt-music-vol').value);
     params.set('brand', $('#opt-brand').checked);
     params.set('currency', newCurrency);
     if (paid != null) params.set('paid', paid);

@@ -516,6 +516,58 @@ def test_music_alone_runs_the_last_step_and_the_routes_check_the_owner(settings)
         assert not narrated.exists() and "music" not in json.loads(run_row(settings, run_id)["options"])  # sem nada, sai
 
 
+def test_the_music_volume_really_changes_even_when_the_music_is_all_there_is(tmp_path):
+    """Sem voz e sem som original, o loudnorm desfaria o volume: o volume final é o da mistura no padrão, e a música
+    sobe ou desce de verdade. A prévia toca 10 s nesse volume."""
+    from cardline import audio
+    from cardline.collection import save_scan
+
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=12",
+                    "-f", "lavfi", "-i", "sine=frequency=900:duration=12", "-filter_complex", "[1:a]volume=0.02[a]",
+                    "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+                    str(tmp_path / "overlay.mp4")], check=True)
+    (tmp_path / "overlay.json").write_text(json.dumps({"intro": 0.0, "summary": 10.0, "end": 12.0}))
+    save_scan(tmp_path, {"video": "v.mp4", "cards": [
+        {"card_id": "a", "t": 1.0, "name": "Mickey", "rarity": "Common", "foil": False, "pack": 1, "price_usd": 0.1}]})
+    settings = Settings(root=tmp_path)
+
+    def level(volume):
+        run = {"id": 1, "kind": "abertura", "paid": None, "paid_currency": None, "paid_usd": None, "user_id": 1,
+               "options": json.dumps({"narration": False, "music": "shine-blitz", "music_volume": volume})}
+        msg = narration.narrate(settings, run, tmp_path, no_progress)
+        a = audio.decode(tmp_path / "narrado.mp4", 48000)[48000 * 2:48000 * 10]
+        return 20 * np.log10(np.sqrt((a ** 2).mean())), msg
+
+    low, msg = level(25)
+    normal, plain = level(None)
+    assert "(25%)" in msg and "%" not in plain
+    assert normal - low > 3  # 25% fica bem mais baixo, mesmo sendo quase só música
+    run = {"id": 1, "kind": "abertura", "paid": None, "paid_currency": None, "paid_usd": None, "user_id": 1,
+           "options": json.dumps({"narration": False, "music": "shine-blitz"})}
+    data = narration.preview_sound(settings, run, tmp_path, 80, 3.0)
+    clip = tmp_path / "p.m4a"
+    clip.write_bytes(data)
+    assert 9.0 < len(audio.decode(clip, 48000)) / 48000 < 11.0
+    with pytest.raises(ValueError, match="música"):
+        narration.preview_sound(settings, {**run, "options": "{}"}, tmp_path, 50, 0.0)
+
+
+def test_the_music_volume_is_an_option_of_the_pipeline(settings):
+    run_id = finished_run(settings)
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/api/meta").json()["music"]["volumes"] == [5, 100]
+        assert client.patch(f"/api/runs/{run_id}", json={"music_volume": 30}).status_code == 200
+        run = run_row(settings, run_id)
+        assert json.loads(run["options"])["music_volume"] == 30 and run["resume_from"] is None  # sem música, nada a refazer
+        assert client.patch(f"/api/runs/{run_id}", json={"music": "upbeat-loop"}).status_code == 200
+        with db.connect(settings.db_path) as con:
+            con.execute("UPDATE runs SET status = 'done', resume_from = NULL WHERE id = ?", (run_id,))
+        assert client.patch(f"/api/runs/{run_id}", json={"music_volume": 52}).status_code == 200
+        run = run_row(settings, run_id)
+        assert "music_volume" not in json.loads(run["options"]) and run["resume_from"] == "narrate"  # 52 vira 50, o padrão
+        assert client.get(f"/api/runs/{run_id}/music/preview", params={"volume": 40}).status_code == 409  # sem o overlay
+
+
 def test_the_last_step_mixes_only_the_music_when_the_script_is_off(tmp_path):
     from cardline.collection import save_scan
 

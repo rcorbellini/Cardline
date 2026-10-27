@@ -42,6 +42,7 @@ import numpy as np
 from .collection import load_scan
 from .config import Settings
 from . import captions, games
+from .music import volume_of as music_volume_of
 from .video import ffmpeg_exe, probe
 
 XTTS = "tts_models/multilingual/multi-dataset/xtts_v2"
@@ -856,13 +857,73 @@ def ducking(n: int, segments: list[tuple[float, float]], sr: int = SR) -> np.nda
 
 def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: list[tuple[float, float]], end: float,
         source: Path | None = None, meta: dict | None = None, screen: list[tuple[float, float, str, dict]] | None = None,
-        progress=lambda p, msg: None, music: Path | None = None) -> float:
+        progress=lambda p, msg: None, music: Path | None = None, music_volume: int = 50) -> float:
     """Narração + som do vídeo (o original abaixa durante a fala) + os textos na tela (`screen`: início, duração, texto e
-    estilo) + a música de fundo (`music`, que abaixa durante a fala); devolve quantos segundos o último quadro ganhou.
+    estilo) + a música de fundo (`music`, que abaixa durante a fala, no volume `music_volume`, em %); devolve quantos
+    segundos o último quadro ganhou.
 
     Vídeo com overlay que tem os "ka-chings" anotados (`meta["sounds"]`): o som é remontado a partir do vídeo
     original, para abaixar só ele e deixar o "ka-ching" inteiro. Vídeos antigos: abaixa o som deles todo.
     """
+    base, music_bed, extra = tracks(overlay, clips, segments, end, source, meta, screen, music)
+    total = base if music_bed is None else base + music_bed * (music_volume / 50)
+    # fora do volume padrão, o volume final é o da mistura no padrão: senão, numa música sem voz nem som original, o
+    # loudnorm desfaria a mudança
+    level = loudness_filter(base + music_bed, out) if music_bed is not None and music_volume != 50 else LOUDNORM
+    track = out.with_suffix(".wav")
+    from . import audio
+
+    audio.write_wav(track, total)
+    sound = ["-af", level, "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-movflags", "+faststart"]
+    tmp = out.with_name(out.stem + ".part.mp4")
+    try:
+        if screen:
+            burn(overlay, track, tmp, extra, screen, sound, progress)
+        else:
+            video = (["-filter_complex", f"[0:v]tpad=stop_mode=clone:stop_duration={extra:.2f}[v]", "-map", "[v]",
+                      "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"] if extra
+                     else ["-map", "0:v", "-c:v", "copy"])  # sem extensão, a imagem nem é recodificada
+            subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(overlay), "-i", str(track), *video, "-map", "1:a",
+                            *sound, str(tmp)], check=True, capture_output=True)
+        tmp.replace(out)
+    finally:
+        track.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
+    return extra
+
+
+LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11"
+
+
+def loudness_filter(reference: np.ndarray, where: Path) -> str:
+    """O filtro do volume final que dá à mistura o ganho que a `reference` (a mesma mistura, com a música no volume
+    padrão) precisaria: mede a referência e aplica o loudnorm linear, com um limitador para os picos."""
+    from . import audio
+
+    ref = where.with_name(where.stem + ".ref.wav")
+    try:
+        audio.write_wav(ref, reference)
+        err = subprocess.run([ffmpeg_exe(), "-hide_banner", "-nostats", "-i", str(ref), "-af", LOUDNORM + ":print_format=json",
+                              "-f", "null", "-"], capture_output=True, text=True).stderr
+    finally:
+        ref.unlink(missing_ok=True)
+    try:
+        m = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
+        lra = max(11.0, min(50.0, float(m["input_lra"]) + 1))
+        if not math.isfinite(float(m["input_i"])):
+            return LOUDNORM
+    except (ValueError, KeyError):  # silêncio ou saída inesperada: o volume normal
+        return LOUDNORM
+    return (f"loudnorm=I=-16:TP=-1.5:LRA={lra:g}:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+            f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true,"
+            "alimiter=limit=0.89:level=false")
+
+
+def tracks(overlay: Path, clips: list[tuple[Path, float]], segments: list[tuple[float, float]], end: float,
+           source: Path | None = None, meta: dict | None = None, screen: list[tuple[float, float, str, dict]] | None = None,
+           music: Path | None = None) -> tuple[np.ndarray, np.ndarray | None, float]:
+    """O som do vídeo editado em duas partes: o do vídeo com a narração (n, 2) e a música no volume padrão (ou None), e
+    quantos segundos o último quadro ganha."""
     from . import audio
 
     length = max(end, probe(overlay).duration)
@@ -887,28 +948,70 @@ def mix(overlay: Path, out: Path, clips: list[tuple[Path, float]], segments: lis
         wav *= 0.1 / max(1e-6, float(np.sqrt(np.mean(wav ** 2))))  # ~ -20 dBFS: todas as falas no mesmo volume
         a = int(start * SR)
         voice[a:a + len(wav)] += wav[: max(0, len(voice) - a)]
+    music_bed = None
     if music is not None:
         from .music import bed
 
-        orig += bed(music, n, gain)
-    track = out.with_suffix(".wav")
-    audio.write_wav(track, orig + voice[:, None])
-    sound = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), "-movflags", "+faststart"]
-    tmp = out.with_name(out.stem + ".part.mp4")
+        music_bed = bed(music, n, gain)
+    return orig + voice[:, None], music_bed, extra
+
+
+def preview_sound(settings: Settings, run, folder: Path, volume: int, t: float, seconds: float = 10.0) -> bytes:
+    """`seconds` do som do vídeo editado a partir de `t`, com a música no volume `volume` (%), em AAC: ouvir antes de
+    refazer o vídeo. As falas entram como estão gravadas (a gravação de quem abre, ou a tomada da voz que já existe);
+    a fala que ainda não foi narrada fica de fora."""
+    from . import audio
+    from . import music as music_mod
+    from .overlay import timing
+
+    options = json.loads(run["options"] or "{}")
+    user_id = run["user_id"] if "user_id" in run.keys() else None
+    track = music_mod.path(settings, user_id, options.get("music"))
+    if track is None:
+        raise ValueError("Escolha uma música de fundo para ouvir.")
+    overlay = folder / "overlay.mp4"
+    if not overlay.exists():
+        raise FileNotFoundError("O vídeo com overlay ainda não existe: espere a pipeline chegar até ele.")
+    tl = timeline(settings, run, folder)
+    script = load_script(folder) if options.get("narration") else None
+    speaker = (script or {}).get("voz") or settings.narration_voice
+    voiced, clips = [], []
+    for line in (script or {}).get("lines", []):
+        if not speaks(line):
+            continue
+        clip = recorded(folder, line)
+        if clip is None and line["texto"]:  # a tomada que já existe; narrar de novo aqui seria lento demais
+            meta = folder / "narracao" / "falas" / f"{line_key(speaker, line['texto'])}.json"
+            best = json.loads(meta.read_text())["best"] if meta.exists() else None
+            if best and (meta.parent / best["file"]).exists() and not dropped(line, best):
+                clip = (meta.parent / best["file"], best["dur"])
+        if clip:
+            voiced.append(line)
+            clips.append(clip)
+    segments = schedule(voiced, [dur for _, dur in clips])
+    scan_video = load_scan(folder).get("video")
+    meta = timing(overlay)
+    source = settings.root / scan_video if scan_video and not meta.get("mute") else None
+    screen = [(line["t"], captions.duration(line["texto"]), line["texto"], None)
+              for line in (script or {}).get("lines", []) if line.get("tela")]
+    base, music_bed, _ = tracks(overlay, clips, segments, tl.end, source, meta, screen, track)
+    out = folder / "narracao" / "previa-musica.m4a"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    level = loudness_filter(base + music_bed, out)
+    a = max(0, min(int(t * SR), len(base) - int(seconds * SR)))
+    piece = (base + music_bed * (music_volume_of(volume) / 50))[a:a + int(seconds * SR)]
+    fade = min(len(piece), int(0.3 * SR))
+    piece[len(piece) - fade:] *= np.linspace(1, 0, fade, dtype=np.float32)[:, None]
+    wav = out.with_suffix(".wav")
     try:
-        if screen:
-            burn(overlay, track, tmp, extra, screen, sound, progress)
-        else:
-            video = (["-filter_complex", f"[0:v]tpad=stop_mode=clone:stop_duration={extra:.2f}[v]", "-map", "[v]",
-                      "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"] if extra
-                     else ["-map", "0:v", "-c:v", "copy"])  # sem extensão, a imagem nem é recodificada
-            subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(overlay), "-i", str(track), *video, "-map", "1:a",
-                            *sound, str(tmp)], check=True, capture_output=True)
-        tmp.replace(out)
+        audio.write_wav(wav, piece)
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(wav), "-af", level, "-c:a", "aac", "-b:a", "160k",
+                        "-ar", str(SR), "-movflags", "+faststart", str(out)], check=True, capture_output=True)
+        return out.read_bytes()
     finally:
-        track.unlink(missing_ok=True)
-        tmp.unlink(missing_ok=True)
-    return extra
+        wav.unlink(missing_ok=True)
+        out.unlink(missing_ok=True)
+
 
 
 def burn(overlay: Path, track: Path, out: Path, extra: float, screen: list[tuple[float, float, str, dict]],
@@ -1037,11 +1140,14 @@ def narrate(settings: Settings, run, folder: Path, progress) -> str:
     scan_video = load_scan(folder).get("video")
     meta = timing(folder / "overlay.mp4")
     source = settings.root / scan_video if scan_video and not meta.get("mute") else None  # sem o som original
-    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta, screen, progress, track)
+    extra = mix(folder / "overlay.mp4", folder / "narrado.mp4", clips, segments, tl.end, source, meta, screen, progress, track,
+                music_volume_of(options.get("music_volume")))
     who = ("sem roteiro" if not talking else "roteiro editado" if script["source"] == "editado"
            else f"roteiro com piadas do {script['writer']}" if script.get("writer") else "roteiro automático")
     if track is not None:
         who += f" · música: {music_mod.name(settings, user_id, options['music'])}"
+        if music_volume_of(options.get("music_volume")) != music_mod.VOLUME:
+            who += f" ({music_volume_of(options.get('music_volume'))}%)"
     elif options.get("music"):  # apagada das músicas da conta: o vídeo sai sem ela
         who += " · sem música (a escolhida foi apagada)"
     late = max((start - line["t"] for line, (start, _) in zip(voiced, segments)), default=0.0)
