@@ -2301,3 +2301,5 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
   background: color-mix(in srgb, var(--text) 5%, transparent); }
 .vidpend p { margin: 0; flex: 1 1 200px; min-width: 0; font-size: 13.5px; color: var(--muted); }
 .vidpend b { color: var(--text); font-weight: 600; }
+/* os passos que não rodaram, numa linha embaixo da lista (cada um com o porquê, quando não é só "desligado") */
+.stepsoff { margin: 0; padding: 0 16px 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }

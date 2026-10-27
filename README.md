@@ -515,7 +515,9 @@ No detalhe de uma pipeline:
     o preço daquele acabamento no dia da abertura.
 
   <img src="docs/pagina-editar.jpg" width="560" alt="No celular: carta deslizada para a direita mostrando Editar, outra deslizada para a esquerda mostrando Remover, e a janela de edição com a chave Foil">
-- **Passos** com status, mensagem e tempo de cada um. O passo em andamento mostra a barra de progresso.
+- **Passos** com status, mensagem e tempo de cada um. O passo em andamento mostra a barra de progresso. Os que não
+  rodaram (desligados, ou que não existiam quando a pipeline rodou) saem da lista e ficam numa linha embaixo dela,
+  "Não rodaram: …", com o motivo quando não é só "desligado".
 - **Vídeo com overlay** para assistir ou baixar (com narração, **Com/Sem** escolhe a versão) e, embaixo do player, as
   mesmas linhas da nova pipeline: **Moeda** (US$ ou R$), **Estilo**, **Destaques** (abertura), **Logos** e **Som**. Cada
   linha abre a mesma folha da nova pipeline, e **Salvar** grava. O vídeo fica desatualizado, e o aviso **Vídeo

@@ -884,6 +884,11 @@ mesmo em todos os gráficos:
   linhas, sem cor) fica entre o player e as linhas, com o `.btn.ghost.small` **Refazer o vídeo** (o mesmo `resume` do
   rodapé dos passos; com edições nas cartas, "Reprocessar"). É `ghost` porque o rodapé dos passos e o fim das cartas já
   têm o principal.
+- **Os passos que não rodaram (27/10/2026)** saem da lista: os pulados (`skipped`) e, numa pipeline concluída ou
+  desatualizada, os pendentes (passos que não existiam quando ela rodou). Viram uma linha cinza embaixo da lista
+  (`#r-stepsoff`, `.stepsoff`): "Não rodaram: Conferir com IA local · Detectar foil (o booster de Lorcana já indica…)", com o
+  motivo quando não é "desligado". Antes o círculo vazio parecia passo que ainda ia rodar. O "Rodar de novo a partir de"
+  continua com todos.
 - **A data fica nos passos (23/10/2026):** "Gravado em… · 92 cartas" saiu do topo. O bloco dos passos ganhou o
   cabeçalho **Execução**, com a data e a hora da última execução à direita (`started_at` da pipeline; "desde" enquanto
   roda, "Na fila" ou "Ainda não rodou" antes). Sem a duração: depois de um "rodar a partir de", ela mediria só o trecho.

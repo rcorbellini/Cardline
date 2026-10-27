@@ -2362,7 +2362,7 @@ function runSkeleton() {
   patch($('#view-run'), `
     <div id="r-title"></div><p class="runsub" id="r-sub"></p><p class="warnbox" id="r-held" hidden></p><p class="warnbox" id="r-dup" hidden></p>
     <div class="kpis"><div class="panel kpi" id="r-paid"></div><div id="r-kpis" style="display:contents"></div></div>
-    <div class="panel runsteps"><div class="blockhead" id="r-stepshead"></div><ul class="steps" id="r-steps"></ul><div class="stepsfoot" id="r-rerun" hidden></div></div>
+    <div class="panel runsteps"><div class="blockhead" id="r-stepshead"></div><ul class="steps" id="r-steps"></ul><p class="stepsoff" id="r-stepsoff" hidden></p><div class="stepsfoot" id="r-rerun" hidden></div></div>
     <p class="error" id="r-error"></p>
     <div class="cols">
       <div class="runmain"><section class="panel runopts" id="r-opts" aria-label="Como identificar as cartas"><div id="r-mode"></div><div id="r-sets"></div><div id="r-listpick"></div><div id="r-foil"></div></section>
@@ -2492,7 +2492,13 @@ function renderRun() {
   // a data da última execução (a de quando foi gravado saiu do topo). Sem a duração: depois de um "rodar a partir de", ela é só do trecho
   patch($('#r-stepshead'), `<h3>Execução</h3>${r.started_at ? `<span class="muted runwhen">${active(r) ? 'desde ' : ''}<time datetime="${esc(r.started_at)}" title="${active(r) ? 'Começou' : 'Executada'} em ${dt(r.started_at)}">${dt(r.started_at)}</time></span>`
     : `<span class="muted runwhen">${r.status === 'queued' ? 'Na fila' : 'Ainda não rodou'}</span>`}`);
-  patch($('#r-steps'), r.steps.map(s => {
+  // os passos que não rodaram (desligados, ou que não existiam quando a pipeline rodou) saem da lista e viram uma linha só,
+  // para não parecerem os que ainda vão rodar
+  const off = s => s.status === 'skipped' || (s.status === 'pending' && ['done', 'stale'].includes(r.status));
+  const offs = r.steps.filter(off);
+  $('#r-stepsoff').hidden = !offs.length;
+  patch($('#r-stepsoff'), offs.length ? `Não rodaram: ${offs.map(s => esc(s.label) + (s.message && !/^desligad[oa]$/.test(s.message) ? ` (${esc(s.message)})` : '')).join(' · ')}.` : '');
+  patch($('#r-steps'), r.steps.filter(s => !off(s)).map(s => {
     const running = s.status === 'running';
     const p = running ? Math.round((r.progress ?? 0) * 100) : 0;
     const msg = running ? (s.parts ? '' : r.message) : s.message;  // com etapas, a mensagem de agora fica na etapa
