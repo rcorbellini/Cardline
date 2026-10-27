@@ -8,6 +8,7 @@ banco e a página acompanha por polling. Se o servidor cair, os runs em andament
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import html
 import json
@@ -53,16 +54,27 @@ WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
 UPLOAD_CHUNK = 32 * 1024 * 1024
 ASSETS = ("app.css", "glass.css", "app.js")  # os arquivos da página, que ganham a versão no endereço
+ICONS = ("/favicon.ico", "/favicon-32.png", "/favicon-64.png", "/icon-180.png", "/icon-192.png", "/icon-512.png",
+         "/icon-maskable-192.png", "/icon-maskable-512.png", "/badge-96.png")
+
+
+@functools.lru_cache(maxsize=16)
+def _asset_version(name: str, mtime_ns: int) -> str:
+    return hashlib.md5((WEB / name).read_bytes()).hexdigest()[:10]
+
+
+def asset_version(name: str) -> str:
+    """A versão de um arquivo da página (o começo do md5), recalculada só quando o arquivo muda."""
+    return _asset_version(name, (WEB / name).stat().st_mtime_ns)
 
 
 def page_html(path: Path) -> str:
     """O HTML da página com a versão do app.css e do app.js no endereço (`/app.css?v=…`). O Cloudflare manda o
     navegador guardar CSS e JS por horas, mesmo com `no-cache`: sem a versão, o celular juntava a página nova com o
-    CSS velho. Com ela, cada publicação é um endereço novo."""
+    CSS velho. Com ela, cada publicação é um endereço novo, e o endereço com a versão fica guardado (`CacheRules`)."""
     text = path.read_text()
     for name in ASSETS:
-        version = hashlib.md5((WEB / name).read_bytes()).hexdigest()[:10]
-        text = re.sub(rf'(href|src)="/?{re.escape(name)}"', rf'\1="/{name}?v={version}"', text)
+        text = re.sub(rf'(href|src)="/?{re.escape(name)}"', rf'\1="/{name}?v={asset_version(name)}"', text)
     return text
 
 
@@ -673,13 +685,22 @@ class AuthGate:
 class CacheRules:
     """Cache-Control de cada resposta, para o navegador e para quem está na frente (o Cloudflare guarda vídeos e
     imagens por padrão): os arquivos com dono nunca ficam num cache compartilhado, a API não fica em cache nenhum e
-    a página revalida a cada abertura, então uma atualização aparece na hora."""
+    a página revalida a cada abertura, então uma atualização aparece na hora.
+
+    O CSS e o JS pedidos com a versão atual (`/app.js?v=…`, de `page_html`) nunca mudam naquele endereço: ficam
+    guardados por um ano, no Cloudflare e no celular. No plano grátis, o Cloudflare às vezes atende o Brasil pelos EUA
+    ou pela Europa, e revalidar cada arquivo era uma ida e volta até o PC de casa a cada abertura."""
 
     def __init__(self, app):
         self.app = app
 
     @staticmethod
-    def rule(path: str) -> str | None:
+    def rule(path: str, query: str = "") -> str | None:
+        name = path.lstrip("/")
+        if name in ASSETS and urllib.parse.parse_qs(query).get("v") == [asset_version(name)]:
+            return "public, max-age=31536000, immutable"  # uma versão velha ou inventada não fica guardada
+        if path.startswith("/brand/") or path in ICONS:
+            return "public, max-age=86400"  # os logos e ícones mudam muito raramente: um dia de atraso serve
         if path.startswith("/api/"):
             return "no-store"
         if path == "/":
@@ -693,7 +714,7 @@ class CacheRules:
         return "no-cache"  # a página: index.html, app.js, app.css
 
     async def __call__(self, scope, receive, send):
-        rule = self.rule(scope.get("path", "")) if scope["type"] == "http" else None
+        rule = self.rule(scope.get("path", ""), scope.get("query_string", b"").decode("latin-1")) if scope["type"] == "http" else None
         if rule is None:
             return await self.app(scope, receive, send)
 

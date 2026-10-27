@@ -144,7 +144,10 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
     - API: `no-store`.
     - Arquivos com dono, e a raiz (que redireciona por usuário): `private`.
     - Catálogo público (`/img`, `/set-icons`, `/vozes`): cache livre.
-    - Página: `no-cache`.
+    - Página: `no-cache`. O `app.js`, o `app.css` e o `glass.css` pedidos com a versão atual no endereço (`?v=`, o
+      começo do md5, que o `page_html` põe no HTML) ficam um ano (`immutable`): no plano grátis o Cloudflare às vezes
+      atende o Brasil pelos EUA ou pela Europa, e revalidar cada arquivo era uma ida e volta até o PC de casa.
+    - Logos (`/brand/`) e ícones: um dia.
   - `AuthGate`: toda a `/api` exige sessão, menos `/api/auth/*` e `/api/profiles/*`. As negociações
     (`/api/trades`) são sempre em nome de quem entrou: a página nunca manda o `X-Cardline-Owner` para elas.
     - O cabeçalho `X-Cardline-Owner` mostra os dados de outra conta, só com `GET`, se ela for pública ou tiver

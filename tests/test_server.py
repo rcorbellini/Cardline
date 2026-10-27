@@ -138,6 +138,19 @@ def test_private_files_never_go_to_a_shared_cache(client, tmp_path):
     assert client.get("/app.js").headers["cache-control"] == "no-cache"
 
 
+def test_the_page_files_with_the_current_version_stay_cached(client):
+    """O CSS e o JS com a versão atual no endereço ficam guardados no Cloudflare e no celular; sem ela, ou com uma
+    versão que não é a do arquivo de agora, revalidam como antes."""
+    from cardline.server import asset_version
+
+    for name in ("app.js", "app.css", "glass.css"):
+        current = client.get(f"/{name}?v={asset_version(name)}")
+        assert current.status_code == 200 and current.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert client.get(f"/{name}?v=0123456789").headers["cache-control"] == "no-cache"
+    assert client.get("/sw.js").headers["cache-control"] == "no-cache"  # o service worker sempre revalida
+    assert client.get("/icon-192.png").headers["cache-control"] == "public, max-age=86400"
+
+
 def test_each_page_asks_for_the_current_css_and_js(client):
     """O Cloudflare deixa o navegador guardar CSS e JS por horas: a página pede pela versão, que muda com o arquivo."""
     import hashlib

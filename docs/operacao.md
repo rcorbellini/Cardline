@@ -42,8 +42,9 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    A migração roda na subida. Para conferir: `PRAGMA user_version` igual ao novo `SCHEMA_VERSION`.
 5. **Confira o que mudou, ao vivo** (abaixo). Se der errado, veja o `data/servidor.log`.
 
-Mudou só a página (`app.js`, `app.css`, `index.html`)? Ela já sai atualizada sem reiniciar (`Cache-Control:
-no-cache`). Reinicie mesmo assim se o servidor mudou junto.
+Mudou só a página (`app.js`, `app.css`, `index.html`)? Ela já sai atualizada sem reiniciar: o HTML é `no-cache` e
+pede o CSS e o JS por um endereço com a versão do arquivo, que muda junto. Reinicie mesmo assim se o servidor mudou
+junto. Logos e ícones (`/brand/`, `icon-*.png`) ficam um dia em cache: um logo novo pode levar esse tempo.
 
 ## Conferir ao vivo com uma sessão temporária
 
