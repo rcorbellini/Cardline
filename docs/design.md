@@ -1029,17 +1029,11 @@ abertura".
   quadro, por um `blob:` do próprio aparelho), e a linha mostra a duração, o tamanho e "Trocar". Arrastar continua valendo
   no computador.
 - **Pago é uma linha só:** o `.seg` R$/US$ e o campo. A moeda vale também para o vídeo (o rodapé diz).
-- **O vídeo com os preços** (`videoRowsHtml`): a chave "Gerar o vídeo" e, ligada, uma linha por parte do vídeo, cada uma
-  um botão com o rótulo, o resumo cinza à direita (`.v`, com reticências) e a seta `›`: **Como o vídeo fica** (as três
-  cores em bolinhas, `.vdots`, e o resumo; abre o Estúdio desde 28/10/2026, no lugar das linhas Estilo, Destaques e Logos),
-  **Som** e **Roteiro** (só na nova pipeline: na página o roteiro tem o card dele). É a linha com a seta dos Ajustes do iPhone (HIG Lists and
-  tables: a seta abre o detalhe).
-- **Cada linha abre uma folha** (`videoSheet`, no `#dlg` estreito): o título, as linhas (`formrows`), o rodapé e o principal
-  largo ("Pronto" na nova pipeline, "Salvar" na página). O ✕ cancela. A folha devolve só o que mudou: na nova pipeline vai
-  para `newVideo`; na página, um `PATCH` só. A folha não fecha com erro: a mensagem aparece nela.
-- **O que ficou à vista:** o tipo, o vídeo, o valor pago, a chave do vídeo e a dos parceiros (consentimento não se esconde
-  numa folha, pela LGPD). O que fica guardado da última pipeline (estilo, logos, som, roteiro) é o que vai para as folhas
-  (HIG Disclosure controls: o mais usado em cima, o avançado escondido até ser preciso).
+- **O vídeo com os preços** é só a chave "Gerar o vídeo" desde 28/10/2026 (veja "Antes e depois de enviar"): o estilo vem da
+  última pipeline e se ajusta no Estúdio, depois de identificar as cartas. Antes, eram as linhas Como o vídeo fica, Som e
+  Roteiro, com um quadro de exemplo, e o dono achou ruim mexer no vídeo antes de ele existir.
+- **O que ficou à vista:** o tipo, o vídeo, o valor pago, a chave do vídeo e a dos parceiros (consentimento não se esconde,
+  pela LGPD).
 - **Sem o Enviar preso embaixo:** a proposta tinha o rodapé fixo, mas no celular ele ficaria em cima do menu de baixo,
   que já flutua. Com o formulário curto (perto de duas telas), o Enviar fica no fim.
 - **Armadilha:** `.form` e `.newgroup` são grid; sem `grid-template-columns: minmax(0, 1fr)`, a coluna implícita

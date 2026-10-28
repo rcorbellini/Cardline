@@ -3,7 +3,7 @@ import subprocess
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import db
+from cardline import auth, db
 from cardline.config import Settings
 from cardline.server import create_app
 from cardline.video import ffmpeg_exe
@@ -79,9 +79,12 @@ def test_the_place_of_the_logos_goes_with_the_pipeline_the_prefs_and_the_patch(c
     with con:
         con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (r["id"],))
         con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (r["id"],))
-    assert client.patch(f"/api/runs/{r['id']}", json={"layout": {"logo": {"o": 1}}}).status_code == 200
+    assert client.patch(f"/api/runs/{r['id']}", json={"layout": {"logo": {"o": 1}}, "mute": True}).status_code == 200
     run = client.get(f"/api/runs/{r['id']}").json()
     assert run["options"]["layout"] == {"logo": {"o": 1.0}} and run["status"] == "stale" and run["resume_from"] == "overlay"
+    # o vídeo se ajusta depois de enviar: o que mudou no Estúdio vira o estilo da próxima pipeline; o resto fica como estava
+    prefs = auth.prefs(db.connect(tmp_path / "data" / "cardline.db"), 1)
+    assert prefs["layout"] == {"logo": {"o": 1.0}} and prefs["mute"] is True and prefs["overlay"] is True
     assert client.patch(f"/api/runs/{r['id']}", json={"layout": None}).status_code == 200
     assert "layout" not in client.get(f"/api/runs/{r['id']}").json()["options"]
 
@@ -108,7 +111,7 @@ def test_existing_database_gets_the_place_for_the_options(tmp_path):
 
 def test_the_studio_draws_the_panel_and_the_tag_like_the_video(client, tmp_path):
     """O Estúdio pede o quadro do vídeo e as peças desenhadas pelo código do vídeo, com as cores e o lugar que a pessoa
-    está mexendo (sem salvar). Antes de ler as cartas não abre; na nova pipeline, vem um booster de exemplo."""
+    está mexendo (sem salvar). Antes de ler as cartas não abre: o Estúdio é a etapa de depois."""
     from cardline.collection import save_scan
 
     run_id = client.post("/api/runs?filename=a.mp4", content=video(tmp_path / "a.mp4", 3)).json()["id"]
@@ -127,6 +130,3 @@ def test_the_studio_draws_the_panel_and_the_tag_like_the_video(client, tmp_path)
     assert low["hud"]["y"] > 0.8 and low["hud"]["pos"] == "baixo" and low["tag"]["s"] == 1.2
     assert low["tag"]["y"] < 0.4  # a etiqueta subiu para cima da carta: embaixo é do painel
     assert client.get(f"/api/runs/{run_id}/studio", params={"colors": "azul"}).status_code == 400
-    sample = client.get("/api/studio/sample", params={"kind": "lacrados", "w": 1920, "h": 1080}).json()
-    assert sample["hud"]["src"].startswith("data:image/png") and sample["tag"] is not None
-    assert client.get("/api/studio/sample", params={"kind": "cadastro"}).status_code == 400

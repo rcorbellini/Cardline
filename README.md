@@ -358,23 +358,10 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    um (✕), pôr outro (**+ Adicionar set**; na abertura, **Trocar o set**) ou **Incluir** um dos que apareceram de
    leve. Identificar as cartas de novo ("Rodar de novo daqui" no passo de identificar) mantém o que você editou (a carta removida ou trocada, o acabamento marcado à mão e as listas marcadas) quando os sets são os mesmos; mudar os sets identifica as cartas de novo ao reprocessar, e as correções feitas nas cartas se perdem (a
    página avisa antes).
-4. **O vídeo com os preços** (abertura e selados): a chave **Gerar o vídeo** e, com ela ligada, uma linha para cada
-   parte do vídeo, com o resumo do que está escolhido. Tocar numa linha abre uma folha (o ✕ cancela, **Pronto** guarda):
-   - **Como o vídeo fica** abre o **Estúdio**: um quadro do seu vídeo com o painel do total, a etiqueta de uma carta de
-     exemplo e os logos por cima, e quatro ferramentas embaixo. **Estilo**: as cores do overlay, os painéis e o fundo
-     (veja **Estilo do overlay** acima) e, na abertura, **As 3 cartas mais valiosas na capa** e **Evolução das listas no
-     vídeo**. **Painel**: no alto ou embaixo (embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela) e o
-     tamanho (80% a 125%). **Etiqueta**: o tamanho (80% a 130%). **Logos**: **O seu logo** (vem com o logo padrão,
-     `data/logos/padrao.png`; **Trocar o seu logo** usa outra imagem, PNG com fundo transparente fica melhor) e **Logo do
-     cardline**, com o lugar, o **Tamanho**, o **Giro** e a **Transparência** (o do cardline encolhe até 70% e fica no
-     máximo 60% transparente). No quadro, tocar escolhe a peça, um dedo arrasta e dois fazem a pinça (o tamanho) e giram;
-     **↶** desfaz, o ✕ sai sem guardar e **Pronto** guarda. O painel e a etiqueta vêm desenhados pelo mesmo código do vídeo:
-     o que aparece é o que sai;
-   - **Som**: **Som original**, a **Música** de fundo (▶ toca; **Enviar uma música…** usa a sua) e o **Volume**;
-   - **Roteiro** (beta): ligado, com o **Como**: **Narrador** (precisa do extra `narracao`; ~2 min a mais), **Texto
-     na tela** (textos curtos na aposta, nas cartas raras, no meio e no desfecho; não precisa da voz) ou **Os dois**.
-
-   A página da pipeline tem as mesmas linhas e as mesmas folhas, no card do vídeo (veja **Pipelines**).
+4. **O vídeo com os preços** (abertura e selados): só a chave **Gerar o vídeo**. A nova pipeline é a etapa de antes:
+   ela pede só o que a leitura das cartas precisa, e o vídeo sai no estilo da sua última pipeline (as cores, o painel, os
+   logos, o som e o roteiro). Depois que as cartas forem identificadas, você ajusta tudo no **Estúdio**, na página da
+   pipeline, em cima do seu vídeo e das suas cartas (veja **Pipelines**).
 5. **Conferência** (beta; abertura e cadastro): **Conferir cada carta com IA local** e **Sugerir quais cartas são
    foil** (não aparece na abertura de Lorcana, em que a foil vem da estrutura do booster). Na abertura, a última linha é
    **Liberar o vídeo para os perfis parceiros**, sempre desligada.
@@ -934,7 +921,6 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/runs/{id}/narration/recording` | o corpo é o áudio gravado na página (webm, ogg, m4a; até 1 minuto): guarda em `narracao/gravacoes/` (mono, sem o silêncio das pontas) e devolve `{"gravacao": "….wav", "dur": 1.6}` para a fala (`"gravacao"` no `PUT` do roteiro) |
 | GET | `/api/runs/{id}/narration/recording/{nome}` | ouvir uma gravação (só o dono) |
 | GET | `/api/runs/{id}/studio?t=9&colors=…&layout={…}` | o quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do total e a etiqueta desenhados pelo código do vídeo, com as cores e o lugar pedidos (sem vir, os da pipeline), cada um com o centro e a caixa em frações do quadro, e os momentos (cada carta ou booster); só o dono |
-| GET | `/api/studio/sample?kind=abertura&game=lorcana&currency=BRL&w=1080&h=1920` | as peças do Estúdio na nova pipeline, com uma carta (ou um booster) de exemplo, no tamanho do vídeo escolhido |
 | GET | `/api/runs/{id}/narration/preview?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio&tamanho=70` | o quadro do vídeo com overlay naquele instante, com o texto na tela (JPEG; só o dono; `tamanho` de 40 a 150, em %; `pos=livre&x=0.5&y=0.8` põe o centro onde a pessoa arrastou). O cabeçalho `X-Caption-Place` traz o centro e a caixa do texto (frações do quadro); `parte=fundo` devolve o quadro sem o texto, e `parte=texto` só o texto, num PNG transparente |
 | POST | `/api/runs/{id}/narration/new` | descarta o roteiro: a próxima narração escreve outro |
 | GET | `/api/youtube` | cliente configurado, canal conectado e a espera do código de conexão |

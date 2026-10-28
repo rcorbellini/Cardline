@@ -2603,7 +2603,28 @@ def create_app(settings: Settings) -> FastAPI:
         except RuntimeError as e:
             raise HTTPException(409, str(e)) from e
         admin_touched(run_id)
+        remember_style(run_row(run_id, write=True), sent)
         return {"ok": True}
+
+    STYLE_PREFS = {"currency", "narration", "narration_mode", "music", "music_volume", "logo", "colors", "layout", "top_cards",
+                   "mute", "brand", "list_progress"}
+
+    def remember_style(run, sent: set[str]) -> None:
+        """O vídeo se ajusta depois de enviar (o Estúdio): o que a pessoa mexeu vira o estilo da próxima pipeline, como as
+        opções da criação. O administrador mexendo na pipeline de outra conta não muda as preferências de ninguém."""
+        if not sent & STYLE_PREFS or run["user_id"] != me():
+            return
+        o = json.loads(run["options"])
+        values = {"currency": o.get("currency"), "narration": bool(o.get("narration")), "narration_mode": o.get("narration_mode") or "voz",
+                  "music": o.get("music"), "music_volume": music_mod.volume_of(o.get("music_volume")), "colors": o.get("colors"),
+                  "layout": o.get("layout"), "top_cards": bool(o.get("top_cards")), "mute": bool(o.get("mute")),
+                  "brand": o.get("brand") is not False, "list_progress": bool(o.get("list_progress"))}
+        used = {k: values[k] for k in sent & STYLE_PREFS if k in values}
+        if "narration" in sent or "narration_mode" in sent:
+            used.update(narration=values["narration"], narration_mode=values["narration_mode"])
+        if "logo" in sent:
+            used.update(logo=bool(o.get("logo")), **({"logo_name": o["logo"]} if o.get("logo") else {}))
+        auth.save_prefs(con(), me(), used)
 
     @app.put("/api/runs/{run_id}/narration")
     def save_script(run_id: int, body: ScriptBody):
@@ -2686,18 +2707,6 @@ def create_app(settings: Settings) -> FastAPI:
                    for n, c in enumerate(items, 1)]
         return {"size": list(size), "t": t, "frame": "data:image/jpeg;base64," + base64.b64encode(frame).decode() if frame else None,
                 "moments": moments, **parts}
-
-    @app.get("/api/studio/sample")
-    def sample_studio(kind: str = "abertura", game: str = "lorcana", currency: str | None = None, colors: str | None = None,
-                      layout: str | None = None, w: int = 1080, h: int = 1920):
-        """As peças do Estúdio na nova pipeline, com um booster de exemplo (as cartas ainda não foram lidas), no tamanho do
-        vídeo escolhido (`w` × `h`; o quadro de fundo vem do próprio aparelho)."""
-        if kind not in ("abertura", "lacrados") or game not in games.GAMES:
-            raise HTTPException(400, "O Estúdio é da abertura e dos selados, num jogo do cardline.")
-        theme, spots = studio_style(colors, layout, {})
-        k = settings.output_short_side / max(1, min(w, h))
-        size = (round(max(1, w) * k / 2) * 2, round(max(1, h) * k / 2) * 2)
-        return overlay_mod.studio_sample(settings, kind, game, studio_money(currency), size, theme, spots)
 
     @app.get("/api/runs/{run_id}/narration/preview")
     def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,

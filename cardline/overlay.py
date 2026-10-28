@@ -1572,27 +1572,6 @@ def studio_parts(settings: Settings, scan: dict, money: Money, size: tuple[int, 
     return out
 
 
-SAMPLE_NAMES = {"abertura": ("Carta de exemplo", "Rare", 12.5), "lacrados": ("Booster de exemplo", None, 6.0)}
-
-
-def studio_sample(settings: Settings, kind: str, game: str, money: Money, size: tuple[int, int], colors: dict | None = None,
-                  layout: dict | None = None) -> dict:
-    """As peças do Estúdio na nova pipeline, antes de as cartas serem lidas: um booster de exemplo com a quarta carta na
-    tela, no meio do quadro."""
-    quad = [[0.22, 0.3], [0.78, 0.3], [0.78, 0.68], [0.22, 0.68]]
-    if kind == "lacrados":
-        packs = [{"t": float(i), "set": "?", "set_name": SAMPLE_NAMES["lacrados"][0], "price_usd": 6.0, "quad": quad}
-                 for i in range(1, 5)]
-        scan = {"kind": "lacrados", "game": game, "packs": packs}
-    else:
-        name, rarity, price = SAMPLE_NAMES["abertura"]
-        cards = [{"card_id": f"exemplo-{i}", "t": float(i), "name": name if i == 4 else "Outra carta", "version": None,
-                  "rarity": rarity if i == 4 else "Common", "foil": False, "pack": 1, "set": "?",
-                  "price_usd": price if i == 4 else 0.3, "quad": quad} for i in range(1, 5)]
-        scan = {"game": game, "cards": cards}
-    return studio_parts(settings, scan, money, size, 4.6, colors, layout)
-
-
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,

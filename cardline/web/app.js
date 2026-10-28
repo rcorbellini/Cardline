@@ -4501,6 +4501,9 @@ function withPending(r, gen = refreshGen) {
   if (!p.n && gen >= p.until) { runPending.delete(r.id); return r; }
   return { ...r, options: { ...r.options, ...p.opts } };
 }
+async function refreshPrefs() {  // o estilo mexido depois de enviar vira o da próxima pipeline (o servidor guarda; aqui só relê)
+  try { const who = await api('/api/auth/me'); if (S.me?.user && who.user) S.me.prefs = who.prefs; } catch {}
+}
 function saveRunOptions(id, body) {
   let p = runPending.get(id);
   if (!p) runPending.set(id, p = { opts: {}, n: 0, chain: Promise.resolve(), until: Infinity });
@@ -4514,7 +4517,7 @@ function saveRunOptions(id, body) {
       for (const k of Object.keys(body)) if (JSON.stringify(p.opts[k]) === JSON.stringify(body[k])) delete p.opts[k];
       notice('Não deu para guardar a mudança', e.message);
     }
-    if (!--p.n) { p.until = refreshGen + 1; refresh(); }  // a próxima atualização já sai depois do último PATCH
+    if (!--p.n) { p.until = refreshGen + 1; refresh(); refreshPrefs(); }  // a próxima atualização já sai depois do último PATCH
   });
   return p.chain;
 }
@@ -4728,7 +4731,6 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
   const lim = S.meta.logo?.limits || { logo: [0.4, 2.4, 0], brand: [0.7, 1.6, 0.4] };
   const sizes = S.meta.layout_sizes || { hud: [0.8, 1.25], tag: [0.8, 1.3] };
   const brandSrc = `/brand/${S.game}-dark-icon.png`;
-  const local = !run && S.file && !photoPicked() ? dropUrl : '';  // na nova pipeline, o quadro de fundo vem do próprio aparelho
   let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, moment = null;
   let data = null, stage = null, spots = {}, seq = 0, wait = null, colorWait = null, holding = false, later = false;
   const undo = [];
@@ -4738,9 +4740,7 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
       <button class="btn" id="st-ok">${ok}</button></div>
     <div class="st-main">
       <div class="st-view"><div class="st-stage" id="st-stage"><p class="muted small">Carregando o quadro…</p></div>
-        ${run ? '<div class="st-moments" id="st-moments" role="group" aria-label="Momento do vídeo"></div>' : `<p class="muted small st-sample">${
-          local ? 'O quadro do seu vídeo, com uma carta de exemplo: as cartas de verdade aparecem na página da pipeline.'
-            : 'Uma carta de exemplo. Escolha o vídeo para ver no quadro dele.'}</p>`}
+        <div class="st-moments" id="st-moments" role="group" aria-label="Momento do vídeo"></div>
         <div class="seg st-tools" role="group" aria-label="Ferramentas" id="st-tools">${STUDIO_TOOLS.map(([k, l]) =>
           `<button type="button" data-tool="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>
       <div class="st-side"><div class="st-insp" id="st-insp"></div><p class="error" id="st-error" hidden></p></div>
@@ -4770,14 +4770,7 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
     if (moment != null) params.set('t', moment);
     q('#st-stage').classList.add('loading');
     try {
-      let url;
-      if (run) url = `/api/runs/${run.id}/studio?${params}`;
-      else {
-        const vid = q('#st-stage video');
-        params.set('kind', lacrados ? 'lacrados' : 'abertura'); params.set('game', S.game); params.set('currency', newCurrency);
-        if (vid?.videoWidth) { params.set('w', vid.videoWidth); params.set('h', vid.videoHeight); }
-        url = `/api/studio/sample?${params}`;
-      }
+      const url = `/api/runs/${run.id}/studio?${params}`;
       const res = await api(url);
       if (n !== seq) return;
       data = res;
@@ -4804,20 +4797,14 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
     for (const [key, x] of Object.entries(spots)) parts.push({ key, name: key === 'logo' ? 'O seu logo' : 'O logo do cardline',
       spot: x.spot, w: x.box.w, h: x.box.h, html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
       rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } });
-    const bg = run ? (data?.frame ? `<img src="${data.frame}" alt="">` : '')
-      : local ? `<video muted playsinline preload="auto" src="${esc(local)}#t=1"></video>` : '';
-    const keepBg = stage?.el.isConnected && stage.aspect === aspect && stage.bgKey === (run ? data?.t : local);
+    const bg = data?.frame ? `<img src="${data.frame}" alt="">` : '';
+    const keepBg = stage?.el.isConnected && stage.aspect === aspect && stage.bgKey === data?.t;
     if (keepBg) stage.update(parts);
     else {
       stage = studioStage(q('#st-stage'), { pieces: parts, bg, aspect, onPick: k => { if (k) { pick = k; showTool(STUDIO_TAB[k]); } else pick = null; },
         onChange: k => { if (k in spots) setPart(k, layoutOf({ [k]: spots[k] })?.[k]); ctlSync(); }, onDone: done });
       stage.aspect = aspect;
-      stage.bgKey = run ? data?.t : local;
-      const vid = stage.el.querySelector('video');
-      if (vid) vid.onloadedmetadata = () => {  // o quadro fica na proporção do vídeo escolhido, e as peças no tamanho dele
-        const a = vid.videoWidth / vid.videoHeight;
-        if (a && Math.abs(a - aspect) > 0.01) { aspect = a; stage = null; load(); }
-      };
+      stage.bgKey = data?.t;
     }
     if (pick && parts.some(p => p.key === pick)) stage.select(pick);
   }
@@ -5296,25 +5283,21 @@ const NARR_LABEL = {
   texto: s => `Textos curtos na tela ${s ? 'na abertura e no desfecho' : 'nas cartas raras e no desfecho'}, no estilo que você escolher depois`,
   ambos: () => 'O narrador e os textos na tela, juntos (~2 min a mais)',
 };
-// as opções do vídeo da nova pipeline: as linhas com o resumo e as folhas (videoSheet), as mesmas da página da pipeline
+// a nova pipeline é a etapa de antes: só o que a leitura das cartas precisa. O vídeo sai no estilo da última pipeline (as
+// opções de `newVideo`, guardadas na conta) e se ajusta depois, no Estúdio da página da pipeline, em cima do vídeo de
+// verdade (docs/design.md, "Antes e depois de enviar")
 let newVideo = {};
 function renderNewVideo() {
   const kind = newKind(), v = newVideo;
-  patch($('#new-video'), videoRowsHtml(v, { kind, script: true, top: formSwitch('opt-overlay', 'Gerar o vídeo', v.overlay) }));
+  patch($('#new-video'), formSwitch('opt-overlay', 'Gerar o vídeo', v.overlay));
   $('#new-video-note').textContent = !v.overlay ? 'Sem o vídeo, a pipeline só identifica, precifica e registra.'
-    : `${kind === 'lacrados' ? 'A etiqueta de cada booster, o total da pilha e o resumo por set.' : 'As etiquetas de cada carta, o total do booster e o resumo.'}
-      Começa como na sua última pipeline, e dá para mudar depois, na página da pipeline, sem identificar de novo.`;
+    : `${kind === 'lacrados' ? 'A etiqueta de cada booster, o total da pilha e o resumo por set' : 'As etiquetas de cada carta, o total do booster e o resumo'},
+      no estilo da sua última pipeline. Depois de identificar as cartas, você ajusta tudo no Estúdio, em cima do seu vídeo.`;
 }
 $('#new-video').addEventListener('change', ev => {
   if (ev.target.id !== 'opt-overlay') return;
   newVideo.overlay = ev.target.checked;
   renderNewVideo();
-});
-$('#new-video').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-vsheet]');
-  if (!b) return;
-  const opts = { kind: newKind(), save: async changed => { Object.assign(newVideo, changed); renderNewVideo(); } };
-  if (b.dataset.vsheet === 'studio') openStudio(newVideo, opts); else videoSheet(b.dataset.vsheet, newVideo, opts);
 });
 // ---- booster dos selados: o valor de registro e o set vêm dele, e ele sai do estoque ----
 let sealedBoosters = [];
