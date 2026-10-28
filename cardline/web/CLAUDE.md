@@ -64,7 +64,7 @@ Os testes não rodam o JavaScript da página.
 
 ## Formulário da nova pipeline
 
-- O tipo é o `.seg` `#new-kind`, e o estado fica em `newKindValue` (`newKind()` lê). `data-kinds="abertura lacrados"` diz em
+- O tipo são as cartinhas (`.modecard`, rádio) de `#new-kind`, e o estado fica em `newKindValue` (`newKind()` lê). `data-kinds="abertura lacrados"` diz em
   que tipos o campo ou o grupo aparece, e quem mostra e esconde é o `applyKind()`. `data-video` esconde também quando o
   arquivo é uma foto (`syncDrop()`).
 - `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa desligada.

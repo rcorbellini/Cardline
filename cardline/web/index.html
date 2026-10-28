@@ -223,9 +223,19 @@
       <h2>Nova pipeline <span class="gamechip" id="new-game"></span></h2>
       <p class="warnbox" id="new-nosets" hidden></p>
       <p class="quotanote" id="new-quota" hidden></p>
-      <!-- o tipo é um seletor, como o evento/lembrete da folha de criação do Calendário (docs/design.md, "Nova pipeline") -->
+      <!-- o tipo são cartinhas com a animação do que acontece, como as de "Como foi gravado" (docs/design.md, "Nova pipeline") -->
       <div class="kindpick">
-        <div class="seg" role="group" aria-label="Tipo da pipeline" id="new-kind"><button type="button" data-kind="abertura" aria-pressed="true">Abertura</button><button type="button" data-kind="cadastro" aria-pressed="false">Cadastro</button><button type="button" data-kind="lacrados" aria-pressed="false">Selados</button></div>
+        <div class="modes" role="radiogroup" aria-label="Tipo da pipeline" id="new-kind">
+          <label class="modecard"><input type="radio" name="new-kind" value="abertura" checked>
+            <span class="modeanim k-ab" aria-hidden="true"><i class="kpk"></i><i class="krip"></i><i class="mc c4 f1"></i><i class="mc kgold f2"></i><i class="mc c2 f3"></i><span class="kprice">R$ 31,50</span></span>
+            <b class="modename">Abertura</b><small>Abriu um booster no vídeo.</small></label>
+          <label class="modecard"><input type="radio" name="new-kind" value="cadastro">
+            <span class="modeanim k-ca" aria-hidden="true"><span class="kpage"><s></s><s></s><s></s><s></s><s></s><s></s></span><i class="mc s0"></i><i class="mc c2 s1"></i><i class="mc c3 s2"></i><i class="mc c4 s3"></i><i class="mc s4"></i><i class="mc c2 s5"></i><span class="kok">✓</span></span>
+            <b class="modename">Cadastro</b><small>Cartas que você já tem.</small></label>
+          <label class="modecard"><input type="radio" name="new-kind" value="lacrados">
+            <span class="modeanim k-se" aria-hidden="true"><i class="kpk q0"></i><i class="kpk q1"></i><i class="kpk q2"></i><span class="kprice p0">R$ 24</span><span class="kprice p1">R$ 31</span><span class="kprice p2">R$ 19</span><span class="ktot">R$ 74</span></span>
+            <b class="modename">Selados</b><small>Boosters fechados.</small></label>
+        </div>
         <p class="kvnote" id="kind-note"></p>
       </div>
       <label class="drop" id="drop">

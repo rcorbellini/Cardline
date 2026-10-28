@@ -112,8 +112,8 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
   - Os segmentos ficam do tamanho do texto, não da mesma largura como a Apple sugere "em geral": iguais,
     "Compartilhadas | Exclusivas" não cabia ao lado do rótulo num celular de 390 px.
 - **Escolha marcada num formulário também é neutra:** a cor do overlay que se edita (`.cpslot`) usa a lente mais cheia
-  com um contorno na cor do texto. O tipo da nova pipeline era um cartão com o botão de rádio (`.kind`) e virou um `.seg`
-  em 27/10/2026 (veja "Nova pipeline e o vídeo com os preços").
+  com um contorno na cor do texto. O tipo da nova pipeline era um cartão com o botão de rádio (`.kind`), virou um `.seg`
+  em 27/10/2026 e voltou a ser cartinha, agora animada, em 28/10/2026 (veja "Nova pipeline e o vídeo com os preços").
 - **Nova lista** e **Adicionar selado** (diálogos) seguem o mesmo molde do adicionar carta: o que vai entrar em cima
   (o produto com a foto e o preço de hoje), as linhas, o rodapé do grupo e o principal largo. A **nova compra** de um
   selado abre dentro do detalhe, com as mesmas linhas.
@@ -952,9 +952,12 @@ abertura".
   rodapé `.kvnote`): **O booster** (Origem, Set, Pago), **O vídeo com os preços**, **Conferência** (beta) e os parceiros,
   sozinhos e por último. No cadastro: **Sets das cartas**, **Como foi gravado** e **Onde as cartas entram** (a chave da
   coleção e as listas). Nos selados: **Os boosters** (Pago, total) e o vídeo.
-- **O tipo é um `.seg`** de largura inteira (Abertura, Cadastro, Selados), com a frase do que ele faz embaixo
-  (`#kind-note`). Vem do Calendário, que troca entre evento e lembrete na folha de criação com um seletor (HIG Segmented
-  controls). O estado fica em `newKindValue`, e o `?tipo=` do endereço continua valendo.
+- **O tipo são cartinhas animadas** (28/10/2026, pedido do dono), as mesmas `.modecard` de "Como foi gravado", num
+  `radiogroup`: **Abertura** (o booster rasga, três cartas saem em leque e o preço da melhor aparece), **Cadastro** (as cartas
+  caem nos bolsos de uma página do fichário) e **Selados** (três boosters fechados, cada um com o preço, e o total). A frase do
+  que o tipo faz fica embaixo (`#kind-note`). O preço imita o overlay (fundo azul-noite, texto dourado), por isso usa cor
+  solta. Com "reduzir movimento", fica a cena final parada. O estado fica em `newKindValue`, e o `?tipo=` do endereço
+  continua valendo. Antes era um `.seg` (como o evento/lembrete do Calendário), que o dono achou pouco claro.
 - **O vídeo é uma linha** (`.drop`): o ícone, "Escolher o vídeo" e o formato. Escolhido, o ícone vira a miniatura (o primeiro
   quadro, por um `blob:` do próprio aparelho), e a linha mostra a duração, o tamanho e "Trocar". Arrastar continua valendo
   no computador.

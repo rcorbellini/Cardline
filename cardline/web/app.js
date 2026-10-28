@@ -4784,14 +4784,12 @@ const KIND_NOTE = {
   cadastro: 'Para cartas que você já tem, de vários sets: um vídeo passando as cartas ou as páginas de um fichário, ou uma foto. Identifica, precifica e registra na coleção, sem valor pago e sem vídeo.',
   lacrados: 'Para boosters fechados: um vídeo colocando um por um na pilha, ou uma foto deles lado a lado. Identifica o set de cada um e registra nos selados com o preço de mercado.',
 };
-const markNewKind = () => $('#new-kind').querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === newKindValue));
-$('#new-kind').onclick = ev => {
-  const b = ev.target.closest('[data-kind]');
-  if (!b || b.dataset.kind === newKindValue) return;
-  newKindValue = b.dataset.kind;
-  markNewKind();
+const markNewKind = () => $('#new-kind').querySelectorAll('input').forEach(i => { i.checked = i.value === newKindValue; });
+bindModePicker($('#new-kind'), kind => {
+  if (kind === newKindValue) return;
+  newKindValue = kind;
   applyKind();
-};
+});
 function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (data-kinds)
   if (typeof renderNewLists === 'function') queueMicrotask(renderNewLists);
   const kind = newKind();

@@ -284,9 +284,9 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
 
 ### Nova pipeline
 
-![Formulário de nova pipeline: o tipo num seletor, o vídeo, o booster (set e valor pago), as linhas do vídeo com os preços e a conferência](docs/pagina-nova.jpg)
+![Formulário de nova pipeline: o tipo em cartinhas, o vídeo, o booster (set e valor pago), as linhas do vídeo com os preços e a conferência](docs/pagina-nova.jpg)
 
-1. Clique em **+ Nova pipeline** e escolha o tipo no seletor do alto (**Abertura**, **Cadastro** ou **Selados**; a frase
+1. Clique em **+ Nova pipeline** e escolha o tipo nas cartinhas do alto (**Abertura**, **Cadastro** ou **Selados**; a frase
    embaixo diz o que cada um faz):
    - **Abertura de booster**: identifica, precifica e registra as cartas abertas, compara com o valor pago e
      gera o vídeo com overlay.
