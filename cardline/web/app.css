@@ -2399,3 +2399,8 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .spotctl .capsize { margin-top: 4px; }
 .spotctl .linkbtn { justify-self: start; margin-top: 6px; }
 .spotctl .capsize span { width: 7.4em; }  /* "Transparência" é o rótulo mais longo */
+/* o lugar do painel e o tamanho do painel e da etiqueta, na folha Estilo: o controle deslizante ocupa o lado do valor */
+.sizerows { margin-top: 14px; }
+.sizerows > div > .v { flex: 1 1 55%; min-width: 0; justify-content: flex-end; }
+.sizerows .capsize { margin: 0; flex: 1; min-width: 0; }
+.sizerows .capsize input { width: 0; }

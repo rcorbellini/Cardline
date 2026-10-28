@@ -304,12 +304,17 @@ class Layout:
     MARGIN = 0.02
     WEIGHTS = {"hud": 3.0, "tag": 2.0, "card": 1.0}  # tapar o total ou o preço é pior que tapar a borda da carta
 
-    def __init__(self, cards: list[dict], track: list[dict], intro: float, summary: float, size: tuple[int, int]):
+    def __init__(self, cards: list[dict], track: list[dict], intro: float, summary: float, size: tuple[int, int],
+                 spots: dict | None = None):
         self.cards = [c for c in cards if c.get("t") is not None]
         self.track = [{**e, "t": e["t"] + intro} for e in track]
         self.intro, self.summary = intro, summary
         self.W, self.H = size
         self.u = min(size) / 1080
+        spots = spots or {}  # o lugar do painel e o tamanho da etiqueta mexidos no Estúdio (overlay.parse_layout)
+        hud = (38 + (self.HUD - 38) * spots.get("hud", {}).get("s", 1.0)) * self.u / self.H  # a altura do painel, como no overlay
+        self.hud = (1 - hud, 1.0) if spots.get("hud", {}).get("pos") == "baixo" else (0.0, hud)
+        self.tag = self.TAG * spots.get("tag", {}).get("s", 1.0)
 
     def _card_span(self, c: dict, t0: float, t1: float) -> tuple[float, float] | None:
         """De onde a onde a carta vai na altura, no trecho: o lugar típico (sem os 20% mais distantes de cada lado), não
@@ -325,12 +330,15 @@ class Layout:
 
     def _tag_span(self, c: dict) -> tuple[float, float]:
         """Onde a etiqueta da carta fica, do mesmo jeito que `Overlay._anchor`."""
-        h, gap, bottom = self.TAG * self.u / self.H, self.TAG_GAP * self.u / self.H, 1 - 60 * self.u / self.H
+        h, gap, pad = self.tag * self.u / self.H, self.TAG_GAP * self.u / self.H, 20 * self.u / self.H
+        low = self.hud[0] > 0  # o painel embaixo: a etiqueta não desce até ele
+        roof = self.hud[0] - pad if low else 1.0
+        floor, bottom = min(1 - 40 * self.u / self.H, roof), min(1 - 60 * self.u / self.H, roof)
         if c.get("quad"):
             ys = [p[1] for p in c["quad"]]
-            if max(ys) + gap + h <= 1 - 40 * self.u / self.H:
+            if max(ys) + gap + h <= floor:
                 return max(ys) + gap, max(ys) + gap + h
-            if min(ys) - gap - h >= (self.HUD + 20) * self.u / self.H:
+            if min(ys) - gap - h >= (0.0 if low else self.hud[1]) + pad:
                 return min(ys) - gap - h, min(ys) - gap
         return bottom - h, bottom
 
@@ -338,7 +346,7 @@ class Layout:
         """As faixas ocupadas (topo, base, peso), em fração da altura, entre `t0` e `t1`."""
         out = []
         if t1 > self.intro and t0 < self.summary:
-            out.append((0.0, self.HUD * self.u / self.H, self.WEIGHTS["hud"]))
+            out.append((*self.hud, self.WEIGHTS["hud"]))
         for k, c in enumerate(self.cards):
             end = self.cards[k + 1]["t"] if k + 1 < len(self.cards) else self.summary
             if c["t"] >= t1 or end <= t0 or c["t"] >= self.summary:

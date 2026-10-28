@@ -4458,7 +4458,7 @@ function videoSummary(v) {
   const c = v.colors;
   return {
     style: `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${
-      ovPanel(c) === 'minimal' ? 'Sem caixa' : isDefaultColors(c) ? 'Padrão' : 'Personalizado'}`,
+      ovPanel(c) === 'minimal' ? 'Sem caixa' : isDefaultColors(c) ? 'Padrão' : 'Personalizado'}${v.layout?.hud?.pos === 'baixo' ? ', painel embaixo' : ''}`,
     extras: v.top_cards && v.list_progress ? '3 mais valiosas e listas' : v.top_cards ? '3 mais valiosas na capa'
       : v.list_progress ? 'evolução das listas' : 'nenhum',
     logos: (v.logo && v.brand ? 'o seu e o do cardline' : v.logo ? 'só o seu' : v.brand ? 'só o do cardline' : 'nenhum')
@@ -4643,6 +4643,9 @@ function studioStage(box, { pieces, bg = '', aspect = 9 / 16, onPick = () => {},
   place();
   return { el: stg, place, select, get sel() { return sel; }, set(k, next) { const p = piece(k); apply(p, { ...p.spot, ...next }, {}); place(); } };
 }
+// o tamanho de uma peça (o painel, a etiqueta) num controle deslizante, em %, com o número à vista
+const sizeRow = (id, label, [lo, hi], v) => setRow(`<label for="${id}">${label}</label>`, `<span class="capsize"><input type="range" id="${id}"
+  min="${Math.round(lo * 100)}" max="${Math.round(hi * 100)}" step="5" value="${Math.round((v || 1) * 100)}"><output for="${id}">${Math.round((v || 1) * 100)}%</output></span>`);
 // o lado do logo no vídeo (LOGO_SIZE px num vídeo de 1080 no lado menor) e a margem do canto, em frações da largura do quadro
 const logoBox = (aspect, nw, nh) => {
   const L = S.meta.logo || {}, k = (aspect < 1 ? 1 : 1 / aspect) / 1080, side = (L.size || 110) * k, big = Math.max(nw, nh) || 1;
@@ -4686,7 +4689,12 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
   let mode = nm.unavailable ? 'texto' : v.narration_mode || 'voz';  // o que o roteiro escreve
   const body = {
     style: () => `<p class="muted">As cores (o fundo dos painéis, o destaque e o texto), o jeito dos painéis e o fundo de cartas do site.</p>
-      <div class="colorsui" id="vs-colors"></div>`,
+      <div class="colorsui" id="vs-colors"></div>
+      <div class="kv formrows sizerows">${setRow('Painel do total', `<span class="seg" role="group" aria-label="Onde fica o painel do total" id="vs-hudpos">${
+        [['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) => `<button type="button" data-pos="${k}" aria-pressed="${(d.layout?.hud?.pos || 'alto') === k}">${l}</button>`).join('')}</span>`)}
+        ${sizeRow('vs-hudsize', 'Tamanho do painel', S.meta.layout_sizes?.hud || [0.8, 1.25], d.layout?.hud?.s)}
+        ${sizeRow('vs-tagsize', lacrados ? 'Tamanho da etiqueta de cada booster' : 'Tamanho da etiqueta de cada carta', S.meta.layout_sizes?.tag || [0.8, 1.3], d.layout?.tag?.s)}</div>
+      ${setNote('Com o painel embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}`,
     extras: () => `<div class="kv formrows">${formSwitch('vs-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
       ${formSwitch('vs-listprog', 'Evolução das listas no vídeo', d.list_progress)}</div>
       ${setNote('A capa mostra as cartas do set que valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s). Quando uma carta nova faz parte de uma das suas listas, o vídeo mostra a lista com a barra subindo.')}`,
@@ -4716,7 +4724,16 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
   const q = s => $('#dlgbody').querySelector(s);
   if (key === 'style') {
     setColors(q('#vs-colors'), d.colors);
-    q('#vs-reset').onclick = () => setColors(q('#vs-colors'), null);
+    q('#vs-reset').onclick = () => {
+      setColors(q('#vs-colors'), null);
+      q('#vs-hudpos').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.pos === 'alto'));
+      for (const id of ['#vs-hudsize', '#vs-tagsize']) { q(id).value = 100; q(id).nextElementSibling.textContent = '100%'; }
+    };
+    q('#vs-hudpos').onclick = ev => {
+      const b = ev.target.closest('[data-pos]');
+      if (b) q('#vs-hudpos').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    };
+    for (const id of ['#vs-hudsize', '#vs-tagsize']) q(id).oninput = ev => { ev.target.nextElementSibling.textContent = `${ev.target.value}%`; };
   }
   if (key === 'logos') {
     const sync = () => {
@@ -4866,7 +4883,15 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
   }, { once: true });
   q('#vs-form').onsubmit = async ev => {
     ev.preventDefault();
-    if (key === 'style') { const c = readColors(q('#vs-colors')); d.colors = isDefaultColors(c) ? null : c; }
+    if (key === 'style') {
+      const c = readColors(q('#vs-colors')), pos = q('#vs-hudpos [aria-pressed="true"]').dataset.pos;
+      d.colors = isDefaultColors(c) ? null : c;
+      const hud = { ...(pos === 'baixo' ? { pos } : {}), ...(+q('#vs-hudsize').value !== 100 ? { s: q('#vs-hudsize').value / 100 } : {}) };
+      const tag = +q('#vs-tagsize').value !== 100 ? { s: q('#vs-tagsize').value / 100 } : null;
+      const { hud: _h, tag: _t, ...rest } = d.layout || {};  // os logos ficam como estavam
+      const next = { ...rest, ...(Object.keys(hud).length ? { hud } : {}), ...(tag ? { tag } : {}) };
+      d.layout = Object.keys(next).length ? next : null;
+    }
     if (key === 'extras') { d.top_cards = q('#vs-top').checked; d.list_progress = q('#vs-listprog').checked; }
     if (key === 'logos') { d.logo = q('#vs-logo').checked ? logoPick : ''; d.logo_pick = logoPick; d.brand = q('#vs-brand').checked; d.layout ??= null; }
     if (key === 'sound') { d.mute = !q('#vs-sound').checked; d.music = q('#vs-music').value; d.music_volume = +q('#vs-vol').value; }

@@ -1070,7 +1070,9 @@ def scene(tl: Timeline, folder: Path) -> captions.Layout | None:
     path = folder / "track.json"
     track = json.loads(path.read_text()) if path.exists() else []
     info = probe(video)
-    return captions.Layout(tl.cards, track, tl.intro, tl.summary, (info.width, info.height))
+    from .overlay import timing
+
+    return captions.Layout(tl.cards, track, tl.intro, tl.summary, (info.width, info.height), timing(video).get("layout"))
 
 
 def placed(screen: list[tuple[float, float, str, dict]], layout: captions.Layout | None,

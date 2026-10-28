@@ -446,6 +446,19 @@ def test_a_dragged_text_stays_where_it_was_dropped_and_inside_the_frame():
     assert x == pytest.approx(0.5, abs=0.02)
 
 
+def test_texts_out_of_the_card_dodge_the_panel_where_the_studio_put_it():
+    """Com o painel do topo embaixo, o texto "fora da carta" desvia dele lá embaixo, e o alto do quadro fica livre."""
+    from cardline import captions
+
+    cards = [{"card_id": "a", "t": 4.0, "quad": [[0.2, 0.3], [0.8, 0.3], [0.8, 0.6], [0.2, 0.6]]}]
+    top = captions.Layout(cards, [], 3.0, 20.0, (1080, 1920))
+    low = captions.Layout(cards, [], 3.0, 20.0, (1080, 1920), {"hud": {"pos": "baixo", "s": 1.2}})
+    assert top.obstacles(4.0, 5.0)[0][:2] == (0.0, pytest.approx(246 / 1920))
+    band = low.obstacles(4.0, 5.0)[0]
+    assert band[1] == 1.0 and band[0] == pytest.approx(1 - (38 + 208 * 1.2) / 1920)
+    assert low._tag_span(cards[0])[1] <= band[0]  # a etiqueta não desce até o painel
+
+
 def test_a_turned_text_keeps_the_turn_and_is_drawn_turned_inside_the_frame():
     """Girado com os dedos na prévia, o texto guarda o giro (graus no sentido do relógio, de -180 a 180; 0 não fica) e sai
     girado: deitado de lado, fica mais alto que largo. Solto na borda, girado, continua inteiro no quadro."""

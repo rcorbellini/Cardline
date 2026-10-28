@@ -47,7 +47,7 @@ from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_re
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, to_usd, usd_brl
-from .overlay import LAYOUT_LOGOS, LOGO_MARGIN, LOGO_SIZE, parse_colors, parse_layout, timing
+from .overlay import LAYOUT_LOGOS, LAYOUT_SIZES, LOGO_MARGIN, LOGO_SIZE, parse_colors, parse_layout, timing
 from .video import probe
 
 WEB = Path(__file__).parent / "web"
@@ -1156,6 +1156,7 @@ def create_app(settings: Settings) -> FastAPI:
             "youtube": youtube.status(acct()), "instagram": instagram.status(acct()),
             "logo": {"default": logo.default(acct()), "corner": settings.logo_corner, "opacity": settings.logo_opacity,
                      "size": LOGO_SIZE, "margin": LOGO_MARGIN, "limits": LAYOUT_LOGOS},
+            "layout_sizes": LAYOUT_SIZES,
             "narration": {"unavailable": narration.unavailable(), "voice": settings.narration_voice,
                           "voices": [{**v, "sample": f"/vozes/{v['file']}" if v.get("file") else None}
                                      for v in narration.voices(settings)],

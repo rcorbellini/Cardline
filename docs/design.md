@@ -972,6 +972,12 @@ do vídeo; a primeira a usar é a folha **Logos**.
   no sentido do relógio) e `o`. Sem nada mexido, o vídeo sai igual pixel a pixel. O do cardline encolhe até 70% e fica no
   máximo 60% transparente (o plano grátis não tira o logo; o servidor confere em `overlay.parse_layout`).
 
+- **O painel do total e a etiqueta (28/10/2026):** o painel fica no alto ou embaixo (não solto: a etiqueta precisa saber
+  para onde desviar), de 80% a 125%; a etiqueta, de 80% a 130%. Enquanto o Estúdio não chega, ficam na folha **Estilo**:
+  o `.seg` No alto | Embaixo e dois controles deslizantes (`sizeRow`). No vídeo, o painel cresce a partir da borda (a de
+  cima, ou a de baixo quando ele está embaixo); embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela, o cartão
+  das listas fica logo acima do painel, o preço voa para o total lá embaixo e o booster da capa pousa no ícone dele.
+
 ### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
 O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles
 numa lista só e o seletor de cores aberto no meio. A proposta aprovada (com as telas) está no artifact "Redesenho da nova

@@ -174,6 +174,39 @@ def test_the_logos_go_where_the_studio_put_them_and_stay_the_same_without_it():
     assert frame[1536, 540, 1] == round(255 * 0.4) and not frame[20 + 50, 20 + 50].any()  # o do cardline saiu do canto
 
 
+def test_the_top_panel_goes_down_and_grows_and_the_tag_follows():
+    """No Estúdio o painel do topo vai para baixo e muda de tamanho, e a etiqueta muda de tamanho. Embaixo, o painel sai
+    do topo, a etiqueta da carta que não cabe abaixo dela vai para cima (não para o pé, que é do painel) e o preço voa
+    para o total lá embaixo."""
+    from cardline.overlay import parse_layout
+
+    assert parse_layout({"hud": {"pos": "baixo", "s": 3}, "tag": {"s": 0.1}}) == {"hud": {"pos": "baixo", "s": 1.25},
+                                                                                  "tag": {"s": 0.8}}
+    assert parse_layout({"hud": {"pos": "alto", "s": 1}}) is None  # o padrão não fica
+    low = [[0.2, 0.55], [0.8, 0.55], [0.8, 0.9], [0.2, 0.9]]  # a carta perto do pé: a etiqueta não cabe embaixo
+    scan = {"cards": [{**card(1.0, "Mickey"), "quad": low}]}
+
+    def drawn(layout, t=0.5):
+        ov = Overlay(scan, Money("USD", 1.0), (1080, 1920), 12, layout=parse_layout(layout))
+        frame = np.zeros((1920, 1080, 3), np.uint8)
+        ov.draw(frame, t)
+        return ov, frame
+
+    ov, frame = drawn(None)
+    assert frame[:300].any() and not frame[1700:].any()  # o painel no alto, o pé livre
+    ov, frame = drawn({"hud": {"pos": "baixo"}})
+    assert not frame[:300].any() and frame[1650:].any()  # embaixo
+    assert ov.tag_pos[0][1] < 0.55 * 1920  # a etiqueta subiu para cima da carta
+    assert ov.hud_top > 1600 and ov.hud_bottom == 0
+    _, small = drawn(None)
+    _, big = drawn({"hud": {"s": 1.25}})
+    width = lambda f: np.ptp(np.nonzero(f[:400].any(axis=(0, 2)))[0])
+    assert width(big) == pytest.approx(width(small) * 1.25, rel=0.03)
+    plain = Overlay(scan, Money("USD", 1.0), (1080, 1920), 12)
+    small_tag = Overlay(scan, Money("USD", 1.0), (1080, 1920), 12, layout=parse_layout({"tag": {"s": 0.8}}))
+    assert small_tag.tags[0].width == round(plain.tags[0].width * 0.8)
+
+
 def test_logos_are_kept_as_png_by_content(tmp_path):
     from cardline import logo
 

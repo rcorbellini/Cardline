@@ -130,6 +130,10 @@ def parse_colors(value: dict | str | None) -> dict[str, str | bool] | None:
 # Peça sem nada guardado fica onde sempre ficou, igual pixel a pixel. Os limites: (tamanho mínimo, máximo, opacidade mínima);
 # o do cardline não some (no grátis ele fica sempre: no máximo encolhe até 70% e fica 60% transparente)
 LAYOUT_LOGOS = {"logo": (0.4, 2.4, 0.0), "brand": (0.7, 1.6, 0.4)}
+# o painel do topo fica no alto ou embaixo (`pos`), com o tamanho (`s`); a etiqueta das cartas só muda o tamanho (ela segue a
+# carta e desvia do painel onde ele estiver)
+LAYOUT_SIZES = {"hud": (0.8, 1.25), "tag": (0.8, 1.3)}
+HUD_PLACES = ("alto", "baixo")
 
 
 def _num(v) -> float | None:
@@ -167,6 +171,17 @@ def parse_layout(value: dict | str | None) -> dict | None:
             q["r"] = r - 360 if r > 180 else r
         if (o := _num(spot.get("o"))) is not None:
             q["o"] = round(min(1.0, max(omin, o)), 2)
+        if q:
+            out[key] = q
+    for key, (smin, smax) in LAYOUT_SIZES.items():
+        spot = value.get(key)
+        if not isinstance(spot, dict):
+            continue
+        q = {}
+        if key == "hud" and spot.get("pos") in HUD_PLACES[1:]:
+            q["pos"] = spot["pos"]
+        if (sc := _num(spot.get("s"))) is not None and abs(sc - 1) >= 0.005:
+            q["s"] = round(min(smax, max(smin, sc)), 2)
         if q:
             out[key] = q
     return out or None
@@ -530,7 +545,11 @@ class Overlay:
         self.u = min(size) / 1080  # unidade: 1 px num vídeo 1080 de lado menor
         self.pack_size = pack_size
         self.margin = 36 * self.u
+        hud = self.layout.get("hud", {})
+        self.hud_s, self.hud_low = hud.get("s", 1.0), hud.get("pos") == "baixo"  # o painel: o tamanho e embaixo
         self.tags = [self._tag(c) for c in self.cards]
+        if (k := self.layout.get("tag", {}).get("s", 1.0)) != 1.0:  # a etiqueta no tamanho escolhido (o lugar sai dele)
+            self.tags = [t.resize((max(1, round(t.width * k)), max(1, round(t.height * k))), Image.LANCZOS) for t in self.tags]
         self.tag_pos = [self._anchor(c, tag) for c, tag in zip(self.cards, self.tags)]
         self.flyers = [self._flyer(c) for c in self.cards]
         self._hud_cache: dict = {}
@@ -752,26 +771,44 @@ class Overlay:
             e = ease_out(clamp01((t - start - 0.25) / LIST_BAR))
             img = self._list_card(self.list_events[k], e)
             rise = (1 - ease_out(clamp01((t - start) / LIST_FADE))) * 30 * self.u
-            blend_scaled(frame, img, self.W / 2, self.hud_bottom + 14 * self.u + img.height / 2 - rise, 1.0, opacity)
+            if self.hud_low:  # o painel embaixo: o cartão da lista fica logo acima dele
+                blend_scaled(frame, img, self.W / 2, self.hud_top - 14 * self.u - img.height / 2 + rise, 1.0, opacity)
+            else:
+                blend_scaled(frame, img, self.W / 2, self.hud_bottom + 14 * self.u + img.height / 2 - rise, 1.0, opacity)
 
     def _anchor(self, c: dict, tag: Image.Image) -> tuple[float, float]:
-        """Centro da etiqueta: logo abaixo da carta; se não couber, acima; senão, no rodapé."""
+        """Centro da etiqueta: logo abaixo da carta; se não couber, acima; senão, no rodapé (com o painel embaixo, logo
+        acima dele)."""
+        floor = min(self.H - 40 * self.u, self.hud_top - 20 * self.u)  # até onde a etiqueta pode descer
+        rest = min(self.H - 60 * self.u, self.hud_top - 20 * self.u) - tag.height / 2  # o rodapé
         if not c.get("quad"):  # carta inserida à mão, sem posição no vídeo
-            return self.W / 2, self.H - 60 * self.u - tag.height / 2
+            return self.W / 2, rest
         q = np.array(c["quad"]) * [self.W, self.H]
         cx = float(np.clip(q[:, 0].mean(), tag.width / 2, self.W - tag.width / 2))
         gap = 8 * self.u
         below = q[:, 1].max() + gap + tag.height / 2
-        if below + tag.height / 2 <= self.H - 40 * self.u:
+        if below + tag.height / 2 <= floor:
             return cx, below
         above = q[:, 1].min() - gap - tag.height / 2
         if above - tag.height / 2 >= self.hud_bottom + 20 * self.u:
             return cx, above
-        return cx, self.H - 60 * self.u - tag.height / 2
+        return cx, rest
 
     @property
     def hud_bottom(self) -> float:
-        return 56 * self.u + 190 * self.u
+        """Onde termina o painel no alto (com ele embaixo, nada ocupa o topo)."""
+        return 0.0 if self.hud_low else 38 * self.u + 208 * self.u * self.hud_s
+
+    @property
+    def hud_top(self) -> float:
+        """Onde começa o painel embaixo (com ele no alto, o pé do quadro)."""
+        return self.H - 38 * self.u - 208 * self.u * self.hud_s if self.hud_low else float(self.H)
+
+    def _hud_cy(self, height: float, edge: float) -> float:
+        """O centro do painel de altura `height`: no alto, com a borda de cima a `edge` do topo; embaixo, espelhado. Com o
+        tamanho escolhido, a borda fica no lugar e o painel cresce para dentro do quadro."""
+        half = height * self.hud_s / 2
+        return self.H - edge - half if self.hud_low else edge + half
 
     def _hud(self, pack: int, revealed: int, total_text: str, slots: tuple, session_text: str | None) -> Image.Image:
         key = (pack, revealed, total_text, slots, session_text)
@@ -886,7 +923,7 @@ class Overlay:
             x = (t - self.arrive[k]) / PULSE
             if 0 <= x <= 1 and self.cards[k].get("price_usd"):
                 pulse = 1 + 0.08 * math.sin(math.pi * x)
-        return img, self.W / 2, 40 * self.u + img.height / 2, pulse
+        return img, self.W / 2, self._hud_cy(img.height, 40 * self.u), pulse
 
     def _hud_at(self, t: float) -> tuple[Image.Image, float, float, float, list[int]]:
         """O painel no instante t do vídeo: sprite, centro, escala do pulso e as cartas do booster atual."""
@@ -908,16 +945,16 @@ class Overlay:
             x = (t - self.arrive[k]) / PULSE
             if 0 <= x <= 1 and self.cards[k].get("price_usd"):
                 pulse = 1 + 0.06 * math.sin(math.pi * x)
-        return hud, self.W / 2, 56 * self.u + hud.height / 2 - 18 * self.u, pulse, in_pack
+        return hud, self.W / 2, self._hud_cy(hud.height, 38 * self.u), pulse, in_pack
 
     def draw(self, frame: np.ndarray, t: float) -> None:
         u = self.u
         hud, hud_cx, hud_cy, pulse = self._panel_at(t)
-        if not self.intro and t < HUD_IN:  # sem capa, o painel desce do topo; com capa, ele já está no lugar
+        if not self.intro and t < HUD_IN:  # sem capa, o painel desce do topo (ou sobe do pé); com capa, ele já está no lugar
             e = ease_out(clamp01(t / HUD_IN))
-            blend_scaled(frame, hud, hud_cx, hud_cy - (1 - e) * 40 * u, pulse, e)
+            blend_scaled(frame, hud, hud_cx, hud_cy + (1 - e) * 40 * u * (1 if self.hud_low else -1), pulse * self.hud_s, e)
         else:
-            blend_scaled(frame, hud, hud_cx, hud_cy, pulse, 1.0)
+            blend_scaled(frame, hud, hud_cx, hud_cy, pulse * self.hud_s, 1.0)
 
         for k, c in enumerate(self.cards):
             start = c["t"]
@@ -940,7 +977,7 @@ class Overlay:
                     tx, ty = hud_cx, hud_cy
                 else:
                     sx, sy = cx + self.tags[k].width * 0.28, cy
-                    tx, ty = hud_cx + hud.width / 2 - 178 * u, hud_cy - 10 * u  # centro do total no painel
+                    tx, ty = hud_cx + (hud.width / 2 - 178 * u) * self.hud_s, hud_cy - 10 * u * self.hud_s  # centro do total no painel
                 px, py = sx + (tx - sx) * e, sy + (ty - sy) * e - math.sin(math.pi * e) * 120 * u
                 blend_scaled(frame, flyer, px, py, 1.1 - 0.35 * e, 1 - 0.6 * e ** 3)
         if self.list_events:
@@ -1082,7 +1119,9 @@ class Overlay:
         h = (176 if self.n_packs > 1 else 150) * u
         icon = self._set_icon(self.pack_set[1] if 1 in self.pack_set else next(iter(self.pack_set.values())), h - 26 * u)
         shadow = 18 * u
-        return cx - hud.width / 2 + shadow + 20 * u + icon.width / 2, cy - hud.height / 2 + shadow + h / 2, icon.height
+        k = self.hud_s
+        return (cx + (-hud.width / 2 + shadow + 20 * u + icon.width / 2) * k, cy + (-hud.height / 2 + shadow + h / 2) * k,
+                icon.height * k)
 
     def intro_frame(self, first: np.ndarray, dim: np.ndarray, t: float) -> np.ndarray:
         """Quadro da capa no instante t (0 até self.intro): `first` é o primeiro frame, `dim` ele escurecido e desfocado."""
@@ -1097,7 +1136,7 @@ class Overlay:
         hud_op = clamp01((x_out - 0.45) / 0.55)  # o painel do topo aparece enquanto o booster chega
         if hud_op > 0:
             hud, hcx, hcy, _ = self._panel_at(0.0)
-            blend_scaled(frame, hud, hcx, hcy, 1.0, hud_op)
+            blend_scaled(frame, hud, hcx, hcy, self.hud_s, hud_op)
         x_txt = clamp01((t - 0.35 * self.intro_in) / (0.75 * self.intro_in))
         txt_op = ease_in_out(x_txt) * (1 - clamp01(x_out * 2.5))
         if txt_op > 0:
@@ -1111,7 +1150,7 @@ class Overlay:
         pop = 0.6 + 0.4 * ease_out_back(x_in)
         if self.theme.minimal:  # sem caixa não há ícone: o booster voa até o total e some no caminho
             hud, hx, hy, _ = self._panel_at(0.0)
-            hh = hud.height
+            hh = hud.height * self.hud_s
         else:
             hx, hy, hh = self._hud_icon()
         e = ease_in_out(x_out)
@@ -1265,7 +1304,7 @@ class SealedOverlay(Overlay):
             x = (t - self.arrive[k]) / PULSE
             if 0 <= x <= 1 and self.cards[k].get("price_usd"):
                 pulse = 1 + 0.06 * math.sin(math.pi * x)
-        return hud, self.W / 2, 56 * self.u + hud.height / 2 - 18 * self.u, pulse, everything
+        return hud, self.W / 2, self._hud_cy(hud.height, 38 * self.u), pulse, everything
 
     def _hud_icon(self) -> tuple[float, float, float]:
         u = self.u
@@ -1273,7 +1312,9 @@ class SealedOverlay(Overlay):
         h = 150 * u
         icon = self._set_icon(self.cards[0]["set"], h - 26 * u)
         shadow = 18 * u
-        return cx - hud.width / 2 + shadow + 20 * u + icon.width / 2, cy - hud.height / 2 + shadow + h / 2, icon.height
+        k = self.hud_s
+        return (cx + (-hud.width / 2 + shadow + 20 * u + icon.width / 2) * k, cy + (-hud.height / 2 + shadow + h / 2) * k,
+                icon.height * k)
 
     def _cover_sprites(self) -> dict:
         """Capa: os boosters dos primeiros sets em leque e o painel com quantos são (o valor fica para o fim)."""
@@ -1612,7 +1653,7 @@ def render(
     image = Image.fromarray(poster if poster is not None else out_frame)
     image.thumbnail((720, 720))
     image.save(out.with_suffix(".jpg"), quality=85)
-    timing = {"intro": intro, "summary": round(summary_at, 3),
+    timing = {"intro": intro, "summary": round(summary_at, 3), **({"layout": layout} if layout else {}),
               "end": round(summary_at + int(settings.outro_seconds * FPS) / FPS, 3), **effects,
               "chase": [{"card_id": c["card_id"], "price_usd": c["price_usd"], "foil": c["foil"]} for c in chase]}
     if mute:
