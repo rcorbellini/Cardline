@@ -8,6 +8,7 @@ banco e a página acompanha por polling. Se o servidor cair, os runs em andament
 from __future__ import annotations
 
 import base64
+import io
 import dataclasses
 import functools
 import hashlib
@@ -2673,10 +2674,11 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, str(e)) from e
 
     @app.get("/api/runs/{run_id}/studio")
-    def run_studio(run_id: int, t: float | None = None, colors: str | None = None, layout: str | None = None):
+    def run_studio(run_id: int, t: float | None = None, colors: str | None = None, layout: str | None = None,
+                   currency: str | None = None):
         """O quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do
-        total e a etiqueta desenhados pelo código do vídeo, com as cores e o lugar pedidos, e os momentos (cada carta ou
-        booster) para escolher outro."""
+        total e a etiqueta desenhados pelo código do vídeo, com as cores, o lugar e a moeda pedidos (sem vir, os da
+        pipeline), e os momentos (cada carta ou booster) para escolher outro."""
         run = run_row(run_id, write=True)
         if run["kind"] not in pipeline.VIDEO_KINDS:
             raise HTTPException(400, "O cadastro de coleção não gera vídeo.")
@@ -2687,6 +2689,8 @@ def create_app(settings: Settings) -> FastAPI:
         items = (scan or {}).get("packs" if sealed else "cards") or []
         if not items or not video.is_file() or photos.is_photo(video):
             raise HTTPException(409, "O Estúdio abre depois que as cartas forem identificadas no vídeo.")
+        if currency is not None and currency.upper() not in CURRENCIES:
+            raise HTTPException(400, "Moeda deve ser USD ou BRL.")
         options = json.loads(run["options"])
         theme, spots = studio_style(colors, layout, options)
         if t is None:  # a mais valiosa: é o quadro que mais aparece nos vídeos
@@ -2697,8 +2701,8 @@ def create_app(settings: Settings) -> FastAPI:
         frame = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
                                 "-vf", "scale=540:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"],
                                capture_output=True).stdout
-        parts = overlay_mod.studio_parts(settings, {**scan, "kind": run["kind"]}, studio_money(options.get("currency")), size, t,
-                                         theme, spots)
+        money = studio_money((currency or "").upper() or options.get("currency"))
+        parts = overlay_mod.studio_parts(settings, {**scan, "kind": run["kind"]}, money, size, t, theme, spots)
         names = {}
         if sealed:
             names = {r["code"]: r["name"] for r in con().execute("SELECT code, name FROM sets")}
@@ -2708,31 +2712,30 @@ def create_app(settings: Settings) -> FastAPI:
         return {"size": list(size), "t": t, "frame": "data:image/jpeg;base64," + base64.b64encode(frame).decode() if frame else None,
                 "moments": moments, **parts}
 
-    @app.get("/api/runs/{run_id}/narration/preview")
-    def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,
-                        pos: str | None = None, tamanho: int | None = None, x: float | None = None,
-                        y: float | None = None, giro: float | None = None, parte: str = "quadro"):
-        """O quadro do vídeo com overlay no instante `t`, com o texto na tela já inteiro: ver antes de refazer o vídeo.
-        O cabeçalho `X-Caption-Place` diz onde o texto ficou; para arrastar, `parte` pede o quadro sem o texto ("fundo")
-        ou só o texto, transparente ("texto")."""
+    @app.get("/api/runs/{run_id}/studio/text")
+    def studio_text(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None, pos: str | None = None,
+                    tamanho: int | None = None, x: float | None = None, y: float | None = None):
+        """Um texto do roteiro como peça do Estúdio: o desenho dele (sem o giro, que a página aplica) e onde ele fica no
+        instante `t` do vídeo editado, em frações do quadro. O lugar "fora da carta" desvia da carta, da etiqueta e do
+        painel daquele trecho, como no vídeo."""
         run = run_row(run_id, write=True)
-        video = settings.root / run["dir"] / "overlay.mp4"
         text = " ".join(texto.split())[:captions.MAX_CHARS]
-        if not video.exists():
-            raise HTTPException(409, "O vídeo com overlay ainda não existe: espere a pipeline chegar até ele.")
         if not text:
             raise HTTPException(400, "Escreva o texto para ver como fica.")
-        folder = settings.root / run["dir"]
-        try:  # "fora da carta" precisa saber onde a carta está; sem o scan, fica no lugar do estilo
-            layout = narration.scene(narration.timeline(settings, run, folder), folder)
-        except (OSError, ValueError, KeyError):
-            layout = None
-        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y, "giro": giro})
-        if parte not in captions.PARTS:
-            raise HTTPException(400, f"A parte da prévia é uma destas: {', '.join(captions.PARTS)}.")
-        image, place = captions.preview(video, t, text, screen, layout=layout, part=parte)
-        return Response(image, media_type="image/png" if parte == "texto" else "image/jpeg",
-                        headers={"Cache-Control": "private, no-store", "X-Caption-Place": json.dumps(place)})
+        folder, video = settings.root / run["dir"], settings.root / run["video"]
+        if not video.is_file() or photos.is_photo(video):
+            raise HTTPException(409, "O texto aparece no Estúdio depois que as cartas forem identificadas no vídeo.")
+        layout = None  # "fora da carta" precisa saber onde a carta está; sem o vídeo com overlay ainda, fica no lugar do estilo
+        if (folder / "overlay.mp4").is_file():
+            try:
+                layout = narration.scene(narration.timeline(settings, run, folder), folder)
+            except (OSError, ValueError, KeyError, RuntimeError, SystemExit, subprocess.CalledProcessError):
+                pass
+        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y})
+        img, place = captions.piece(text, screen, t, probe(video).scaled(settings.output_short_side), layout)
+        buf = io.BytesIO()
+        img.save(buf, "PNG")
+        return {"src": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), **place}
 
     @app.get("/api/runs/{run_id}/music/preview")
     def preview_music(run_id: int, volume: int = 50, t: float = 0.0):

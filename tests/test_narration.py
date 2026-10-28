@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 import io
 import json
@@ -509,7 +510,7 @@ def test_text_mode_narrates_without_the_voice(tmp_path, monkeypatch):
         narration.narrate(Settings(root=tmp_path), run, tmp_path, no_progress)
 
 
-def test_the_mode_is_an_option_of_the_pipeline_and_the_preview_shows_the_text(settings):
+def test_the_mode_is_an_option_of_the_pipeline_and_the_studio_draws_the_text(settings):
     with pytest.raises(ValueError):
         finished_run(settings, "x.mp4", narration=True, narration_mode="mímica")
     run_id = finished_run(settings, narration=True, narration_mode="texto")
@@ -523,25 +524,19 @@ def test_the_mode_is_an_option_of_the_pipeline_and_the_preview_shows_the_text(se
         assert client.patch(f"/api/runs/{run_id}", json={"narration_mode": "voz"}).status_code == 200
         assert "narration_mode" not in json.loads(run_row(settings, run_id)["options"])  # o padrão não fica guardado
 
-        url = f"/api/runs/{run_id}/narration/preview"
-        assert client.get(url, params={"t": 1, "texto": "Lucrou!"}).status_code == 409  # sem o vídeo com overlay ainda
-        subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=2",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(settings.root / run["dir"] / "overlay.mp4")], check=True)
-        r = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158", "tamanho": 60})
-        assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "no-store" in r.headers["cache-control"]
-        place = json.loads(r.headers["x-caption-place"])  # onde o texto ficou, para a página arrastar
-        x0, y0, x1, y1 = place["box"]
-        assert 0 <= x0 < place["x"] < x1 <= 1 and 0 <= y0 < place["y"] < y1 <= 1
-        dropped = {"t": 9, "texto": "Lucrou!", "estilo": "manga", "pos": "livre", "x": 0.5, "y": 0.8}
-        moved = json.loads(client.get(url, params=dropped).headers["x-caption-place"])
-        assert moved["y"] == pytest.approx(0.8, abs=0.01)
-        bare = client.get(url, params={**dropped, "parte": "fundo"})  # o fundo, sem o texto, para o arraste
-        assert bare.status_code == 200 and bare.content != r.content
-        layer = client.get(url, params={**dropped, "parte": "texto"})  # e o texto sozinho, transparente
-        assert layer.headers["content-type"] == "image/png"
-        sprite = Image.open(io.BytesIO(layer.content))
+        # o texto como peça do Estúdio: o desenho (sem o giro, que a página aplica) e onde ele fica, em frações do quadro
+        url = f"/api/runs/{run_id}/studio/text"
+        subprocess.run([ffmpeg_exe(), "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:size=180x320:rate=10:duration=2",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(settings.root / run["video"])], check=True)
+        piece = client.get(url, params={"t": 9, "texto": "Lucrou!", "estilo": "manga", "cor": "#30D158", "tamanho": 60}).json()
+        assert all(0 < piece[k] < 1 for k in ("x", "y", "w", "h"))
+        sprite = Image.open(io.BytesIO(base64.b64decode(piece["src"].split(",", 1)[1])))
         assert sprite.mode == "RGBA" and sprite.getpixel((0, 0))[3] < 40 and sprite.getchannel("A").getextrema()[1] == 255
-        assert client.get(url, params={**dropped, "parte": "outra"}).status_code == 400
+        dropped = {"t": 9, "texto": "Lucrou!", "estilo": "manga", "pos": "livre", "x": 0.5, "y": 0.8}
+        moved = client.get(url, params=dropped).json()
+        assert moved["y"] == pytest.approx(0.8, abs=0.01) and moved["x"] == pytest.approx(0.5, abs=0.01)
+        big = client.get(url, params={**dropped, "tamanho": 120}).json()  # o tamanho vem desenhado; o giro, não
+        assert big["w"] == pytest.approx(2 * client.get(url, params={**dropped, "tamanho": 60}).json()["w"], rel=0.1)
         assert client.get(url, params={"t": 1, "texto": "  "}).status_code == 400
 
 

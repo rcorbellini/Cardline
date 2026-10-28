@@ -2510,18 +2510,18 @@ function renderRun() {
   }).join(''));
 
   const overlayStep = r.steps.find(s => s.name === 'overlay');
-  const videoCur = r.options?.currency || 'USD';
-  // as opções do vídeo: as mesmas linhas e folhas da nova pipeline (videoRowsHtml), embaixo do player, com a moeda na frente
-  const curSeg = `<span class="seg" role="group" aria-label="Moeda do vídeo">${['USD', 'BRL'].filter(c => c in S.meta.rates).map(c =>
-    `<button data-action="video-currency" data-cur="${c}" aria-pressed="${c === videoCur}" ${active(r) ? 'disabled' : ''}>${sym(c)}</button>`).join('')}</span>`;
+  // a etapa de depois: o Estúdio (openStudio) mexe em tudo do vídeo em cima do quadro dele; aqui fica a entrada e o resumo
+  const scanned = r.steps.some(s => s.name === 'scan' && ['done', 'stale'].includes(s.status));
   const optRows = cadastro || r.options?.overlay === false || RORUN() ? ''
-    : `<div class="kv formrows vrows">${videoRowsHtml(runVideoOpts(r), { kind: r.kind, disabled: active(r), top: setRow('Moeda', curSeg) })}</div>`;
+    : `<div class="videdit"><button type="button" class="btn" data-action="studio" ${active(r) || !scanned ? 'disabled' : ''}>Editar o vídeo</button>
+      <p class="muted vidsum">${active(r) ? 'Dá para editar quando a pipeline terminar.' : !scanned ? 'Dá para editar depois que as cartas forem identificadas.'
+        : videoSummary(runVideoOpts(r))}</p></div>`;
   // mudou uma opção: o vídeo fica desatualizado, e o refazer fica aqui, junto das opções (o mesmo "resume" do rodapé dos passos)
   const videoOnly = ['overlay', 'narrate'].includes((r.resume_from || '').split(':')[0]);
   const pend = canRun && r.status === 'stale' && ['overlay', 'narrate'].some(n => r.steps.find(s => s.name === n)?.status === 'stale')
-    ? `<div class="vidpend"><p><b>Vídeo desatualizado.</b> ${videoOnly ? 'As mudanças entram quando ele for refeito, sem identificar as cartas de novo.'
+    ? `<div class="vidpend"><p><b>Vídeo desatualizado.</b> ${videoOnly ? 'As mudanças entram quando ele for gerado, sem identificar as cartas outra vez.'
       : 'As mudanças entram quando a pipeline for reprocessada, junto com as edições das cartas.'}</p>
-      <button class="btn ghost small" data-action="resume">${videoOnly ? 'Refazer o vídeo' : 'Reprocessar'}</button></div>` : '';
+      <button class="btn ghost small" data-action="resume">${videoOnly ? 'Gerar o vídeo' : 'Reprocessar'}</button></div>` : '';
   const narrStep = r.steps.find(s => s.name === 'narrate');
   const narrated = r.narrated && narrStep?.status !== 'running';
   const mode = narrated && videoMode === 'narrated' ? 'narrated' : 'plain';
@@ -2544,8 +2544,8 @@ function renderRun() {
   const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
-       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + pend + optRows);
-  patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">Vídeo com overlay</h3></div>${videoBody}</section>` : '');
+       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + optRows + pend);
+  patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">O vídeo</h3></div>${videoBody}</section>` : '');
   renderOriginal(r);
   renderNarration(r);
   renderSocial(r);
@@ -3258,6 +3258,10 @@ function narrAnchors(r) {
   return out;
 }
 const anchorOf = (anchors, t) => anchors.reduce((best, a, i) => a.t <= t + 0.05 ? i : best, 0);
+// o roteiro como o servidor guarda (PUT /narration): as falas com texto ou gravação, e a voz
+const scriptPayload = () => ({ lines: narr.draft.filter(l => l.texto.trim() || l.gravacao)
+  .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}), ...(l.gravacao ? { gravacao: l.gravacao } : {}) })),
+  voz: narr.voice });
 const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos, tamanho: l.tela?.tamanho,
   giro: l.tela?.giro, x: l.tela?.x, y: l.tela?.y });
 const pitchGroup = v => !v.f0 ? 'Outras vozes' : v.f0 < 140 ? 'Graves' : v.f0 < 190 ? 'Médias' : 'Agudas';
@@ -3356,7 +3360,7 @@ function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posiç
         `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
       <select data-i="${i}" data-field="pos" aria-label="Posição do texto da fala ${i + 1}">${c.positions.filter(k => k !== 'livre' || k === pos).map(k =>  // "livre" só vem do arraste no Ver
         `<option value="${k}" ${k === pos ? 'selected' : ''}>${POS[k] || k}</option>`).join('')}</select>
-      <button type="button" class="linkbtn" data-action="caption-preview" data-i="${i}">Ver</button></div>
+      <button type="button" class="linkbtn" data-action="caption-preview" data-i="${i}" ${l.texto.trim() ? '' : 'disabled'}>Ajustar no vídeo</button></div>
     <div class="cpswatches capcolors" role="group" aria-label="Cor do texto da fala ${i + 1}">${c.palette.map(x =>
       `<button type="button" class="cpswatch" style="--c:${x}" data-action="caption-color" data-i="${i}" data-hex="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>`;
 }
@@ -3444,199 +3448,6 @@ function listenLine(i) {
   linePlayer = new Audio(`/api/runs/${S.run.id}/narration/recording/${narr.draft[i].gravacao}`);
   linePlayer.onended = () => { linePlayer = null; };
   linePlayer.play().catch(() => { linePlayer = null; });
-}
-function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem refazer o vídeo; o tamanho e o lugar se ajustam aqui
-  const l = narr.draft[i];
-  if (!l?.texto.trim()) { notice('Escreva o texto', 'A prévia mostra o texto da fala no vídeo.'); return; }
-  const c = S.meta.captions, [lo, hi] = c.sizes || [40, 150], size = () => l.tela?.tamanho || 100, pos0 = l.tela?.pos;
-  const src = (extra = {}) => `/api/runs/${S.run.id}/narration/preview?${new URLSearchParams({ t: l.t, texto: l.texto,
-    ...Object.fromEntries(Object.entries(captionOf(l)).filter(([, v]) => v != null && v !== '')), ...extra })}`;
-  const d = document.createElement('dialog');
-  d.className = 'dlg narrow capprev';
-  d.setAttribute('aria-label', 'Prévia do texto na tela');
-  d.innerHTML = `<button type="button" class="iconbtn close dlgx" aria-label="Fechar">✕</button>
-    <div class="capstage${l.tela ? ' movable' : ''}" ${l.tela ? 'tabindex="0" role="group" aria-label="Prévia. Arraste o texto, ou use as setas, para mudar o lugar"' : ''}>
-      <img class="loading" draggable="false" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”"><img class="capghost" alt="" draggable="false" hidden><span class="capread" aria-live="polite" hidden></span></div>
-    ${l.tela ? `<label class="capsize"><span>Tamanho</span><input type="range" min="${lo}" max="${hi}" step="5" value="${size()}"
-      aria-label="Tamanho do texto"><output>${size()}%</output></label>
-      <label class="capsize"><span>Giro</span><input type="range" min="-${c.turn || 180}" max="${c.turn || 180}" step="1" value="${l.tela.giro || 0}"
-      aria-label="Giro do texto, em graus"><output>${l.tela.giro || 0}°</output></label>` : ''}
-    <p class="muted small">${l.tela ? 'Arraste o texto para mudar o lugar. Com dois dedos, a pinça muda o tamanho e o giro vira o texto. ' : ''}Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.
-      <button type="button" class="linkbtn capreset" ${l.tela?.pos === 'livre' ? '' : 'hidden'}>Voltar ao lugar automático</button></p>`;
-  const stage = d.querySelector('.capstage'), img = stage.querySelector('img'), ghost = stage.querySelector('.capghost');
-  const [range, spin] = d.querySelectorAll('.capsize input'), reset = d.querySelector('.capreset'), read = stage.querySelector('.capread');
-  // a prévia vem com onde o texto ficou (X-Caption-Place: o centro e a caixa, em frações do quadro); o arraste usa o
-  // quadro sem o texto (o fundo) e o texto sozinho, transparente, que anda por cima dele
-  let place = null, shot = null, bare = null, layer = null, seq = 0, wait;
-  const urls = [];
-  const blobUrl = async res => { const u = URL.createObjectURL(await res.blob()); urls.push(u); return u; };
-  async function load() {
-    const n = ++seq;
-    img.classList.add('loading');
-    try {
-      const res = await fetch(src());
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail
-        || 'Não deu para gerar a prévia. O vídeo com overlay precisa estar pronto.');
-      const u = await blobUrl(res);
-      if (n !== seq) return;  // outra prévia (o tamanho ou o lugar mudaram de novo) já foi pedida
-      place = JSON.parse(res.headers.get('X-Caption-Place') || 'null');
-      shot = u;
-      img.src = u;
-      await img.decode().catch(() => {});
-      if (n !== seq) return;
-      ghost.hidden = true;
-      img.classList.remove('loading');
-      if (!l.tela) return;
-      const part = parte => fetch(src({ parte })).then(r => r.ok ? blobUrl(r) : null).catch(() => null);
-      if (!bare) part('fundo').then(u => { bare = u; });
-      layer = null;
-      part('texto').then(u => { if (n === seq) layer = u; });
-    } catch (e) {
-      if (n !== seq) return;
-      stage.replaceWith(Object.assign(document.createElement('p'), { className: 'muted',
-        textContent: e.message }));
-    }
-  }
-  const shown = () => {  // onde a imagem aparece de fato na caixa (object-fit: contain), em px
-    const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-    const w = img.naturalWidth * k, h = img.naturalHeight * k;
-    return { x: img.offsetLeft + (r.width - w) / 2, y: img.offsetTop + (r.height - h) / 2, w, h };
-  };
-  const lift = () => {  // o texto sai do quadro e segue o dedo, um pouco translúcido, sobre o quadro sem ele
-    const v = shown(), [x0, y0, x1, y1] = place.box;
-    Object.assign(ghost.style, { left: `${v.x + x0 * v.w}px`, top: `${v.y + y0 * v.h}px`, width: `${(x1 - x0) * v.w}px`,
-      height: `${(y1 - y0) * v.h}px`, transform: '' });
-    ghost.src = layer;
-    ghost.hidden = false;
-    ghost.classList.add('lifted');
-    img.src = bare;
-    return v;
-  };
-  const ready = () => place?.box && layer && bare && ghost.hidden;  // o arraste espera as partes chegarem
-  const clampMove = (dx, dy) => {  // a caixa do texto não sai do quadro
-    const [x0, y0, x1, y1] = place.box;
-    return [Math.min(Math.max(dx, -x0), 1 - x1), Math.min(Math.max(dy, -y0), 1 - y1)];
-  };
-  // o giro guardado vai de -180 a 180 (sentido do relógio); perto de 0° (e de 90°) ele trava reto, como a Apple faz
-  const turnOf = r => { let v = ((Math.round(r) % 360) + 540) % 360 - 180; const k = Math.round(v / 90) * 90; return Math.abs(v - k) < 4 ? k : v; };
-  const turn = () => l.tela?.giro || 0;
-  const setSize = v => { if (v === 100) delete l.tela.tamanho; else l.tela.tamanho = v; range.value = v; range.nextElementSibling.textContent = `${v}%`; };
-  const setTurn = v => { if (v) l.tela.giro = v; else delete l.tela.giro; spin.value = v; spin.nextElementSibling.textContent = `${v}°`; };
-  const drop = (dx, dy, k = 1, r = 0) => {  // o lugar novo vale para a fala; a prévia refaz no servidor, com o recorte ali até chegar
-    Object.assign(l.tela, { pos: 'livre', x: Math.round((place.x + dx) * 1000) / 1000, y: Math.round((place.y + dy) * 1000) / 1000 });
-    if (k !== 1) setSize(Math.min(hi, Math.max(lo, Math.round(size() * k / 5) * 5)));
-    if (r) setTurn(turnOf(turn() + r));
-    ghost.classList.remove('lifted');
-    read.hidden = true;
-    reset.hidden = false;
-    narrEdited();
-    load();
-  };
-  if (l.tela) {
-    // um dedo arrasta; dois fazem a pinça (o tamanho) e giram, e o meio deles leva o texto junto. O texto sai do quadro e
-    // segue os dedos (o recorte, `ghost`); ao soltar, o servidor desenha de novo. Trocar o número de dedos no meio do
-    // gesto recomeça a conta de onde estava (`base`)
-    const pts = new Map();
-    let g = null;
-    const begin = () => {
-      const was = g || { v: null, dx: 0, dy: 0, k: 1, r: 0 };
-      g = { ...was, p0: [...pts.values()].map(p => ({ ...p })), base: { dx: was.dx, dy: was.dy, k: was.k, r: was.r } };
-    };
-    const paint = () => {
-      ghost.style.transform = `translate(${g.dx * g.v.w}px, ${g.dy * g.v.h}px) rotate(${g.r}deg) scale(${g.k})`;
-      if (g.k !== 1 || g.r) {
-        read.textContent = `${Math.min(hi, Math.max(lo, Math.round(size() * g.k / 5) * 5))}% · ${turnOf(turn() + g.r)}°`;
-        read.hidden = false;
-      }
-    };
-    stage.addEventListener('pointerdown', ev => {
-      if (!ready() || ev.button > 0) return;
-      stage.setPointerCapture(ev.pointerId);
-      pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-      begin();
-    });
-    stage.addEventListener('pointermove', ev => {
-      if (!g || !pts.has(ev.pointerId)) return;
-      pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-      const cur = [...pts.values()], b = g.base;
-      if (cur.length === 1 && g.p0.length === 1) {
-        const mx = cur[0].x - g.p0[0].x, my = cur[0].y - g.p0[0].y;
-        if (!g.v && Math.hypot(mx, my) < 4) return;  // como a Apple: o arraste começa depois de uns 3 pontos
-        g.v ||= lift();
-        [g.dx, g.dy] = clampMove(b.dx + mx / g.v.w, b.dy + my / g.v.h);
-      } else if (cur.length >= 2 && g.p0.length >= 2) {
-        g.v ||= lift();
-        const [a0, b0] = g.p0, [a1, b1] = cur;
-        const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y), d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y);
-        const ang = (Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x)) * 180 / Math.PI;
-        g.k = Math.min(hi / size(), Math.max(lo / size(), b.k * d1 / Math.max(d0, 1)));
-        g.r = turnOf(turn() + b.r + ang) - turn();
-        [g.dx, g.dy] = clampMove(b.dx + ((a1.x + b1.x) - (a0.x + b0.x)) / 2 / g.v.w, b.dy + ((a1.y + b1.y) - (a0.y + b0.y)) / 2 / g.v.h);
-      } else return;
-      paint();
-    });
-    const end = ev => {
-      if (!pts.delete(ev.pointerId)) return;
-      if (pts.size) { begin(); return; }
-      const done = g;
-      g = null;
-      if (!done?.v) return;
-      if (ev.type === 'pointercancel') { ghost.hidden = true; ghost.classList.remove('lifted'); read.hidden = true; img.src = shot; return; }
-      drop(done.dx, done.dy, done.k, done.r);
-    };
-    stage.addEventListener('pointerup', end);
-    stage.addEventListener('pointercancel', end);
-    let nudge = null;  // as setas movem 2% (com Shift, 10%); a prévia refaz quando param
-    stage.addEventListener('keydown', ev => {
-      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
-      if (!dir || !(nudge || ready())) return;
-      ev.preventDefault();
-      nudge ||= { v: lift(), dx: 0, dy: 0 };
-      const step = ev.shiftKey ? 0.1 : 0.02;
-      [nudge.dx, nudge.dy] = clampMove(nudge.dx + dir[0] * step, nudge.dy + dir[1] * step);
-      ghost.style.transform = `translate(${nudge.dx * nudge.v.w}px, ${nudge.dy * nudge.v.h}px)`;
-      clearTimeout(wait);
-      wait = setTimeout(() => { const { dx, dy } = nudge; nudge = null; drop(dx, dy); }, 400);
-    });
-    stage.addEventListener('wheel', ev => {  // no computador: a roda muda o tamanho e, com Shift, gira (a pinça do trackpad chega com Ctrl)
-      ev.preventDefault();
-      const d = ev.deltaY || ev.deltaX;
-      if (ev.shiftKey || ev.altKey) setTurn(turnOf(turn() - Math.sign(d) * 3));
-      else setSize(Math.min(hi, Math.max(lo, size() + (d < 0 ? 5 : -5))));
-      narrEdited();
-      clearTimeout(wait);
-      wait = setTimeout(load, 300);
-    }, { passive: false });
-    reset.onclick = () => {  // desfaz o arraste: o texto volta ao lugar que o estilo escolhe
-      l.tela.pos = c.default_pos[l.tela.estilo];
-      delete l.tela.x; delete l.tela.y;
-      reset.hidden = true;
-      narrEdited();
-      load();
-    };
-  }
-  if (range) range.oninput = () => {  // o número muda na hora; a imagem, quando o dedo para
-    setSize(+range.value);
-    narrEdited();
-    clearTimeout(wait);
-    wait = setTimeout(load, 250);
-  };
-  if (spin) spin.oninput = () => {
-    setTurn(turnOf(+spin.value));
-    narrEdited();
-    clearTimeout(wait);
-    wait = setTimeout(load, 250);
-  };
-  d.addEventListener('click', ev => { if (ev.target === d || ev.target.closest('.dlgx')) d.close(); });
-  d.addEventListener('close', () => {
-    seq++;
-    urls.forEach(u => URL.revokeObjectURL(u));
-    d.remove();
-    if (l.tela && l.tela.pos !== pos0) scriptRows();  // o menu de posição da fala mostra o lugar novo
-  });
-  document.body.append(d);
-  d.showModal();
-  load();
 }
 // o que foi enviado, para saber qual pipeline é qual (só o dono e o administrador abrem)
 // o original num card só: o vídeo (com os contornos) e, ao lado (embaixo, no celular), a barra das cartas que o vídeo já mostrou e
@@ -4041,7 +3852,7 @@ $('#view-run').addEventListener('click', async ev => {
       narrEdited();
       return;
     }
-    if (action === 'caption-preview') { previewCaption(+target.dataset.i); return; }
+    if (action === 'caption-preview') { openStudio(S.run, { tool: 'textos', line: +target.dataset.i }); return; }
     if (action === 'line-record') { recordLine(+target.dataset.i); return; }
     if (action === 'line-listen') { listenLine(+target.dataset.i); return; }
     if (action === 'narration-off') {
@@ -4081,9 +3892,7 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'script-save') {
       target.disabled = true;
-      await api(`/api/runs/${id}/narration`, json({ lines: narr.draft.filter(l => l.texto.trim() || l.gravacao)
-        .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}),
-                     ...(l.gravacao ? { gravacao: l.gravacao } : {}) })), voz: narr.voice }, 'PUT'));
+      await api(`/api/runs/${id}/narration`, json(scriptPayload(), 'PUT'));
       narr.dirty = false; narr.base = '';  // a próxima atualização traz o roteiro como o servidor guardou
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
@@ -4108,10 +3917,7 @@ $('#view-run').addEventListener('click', async ev => {
                 { method: action === 'unsure-dismiss' ? 'DELETE' : 'POST' });
     }
     if (action === 'edit-pack') { editPack(target.dataset.uid); return; }
-    if (action === 'video-currency') {
-      if (target.getAttribute('aria-pressed') !== 'true') saveRunOptions(id, { currency: target.dataset.cur });
-      return;
-    }
+    if (action === 'studio') { openStudio(S.run); return; }
     await refresh();
   } catch (e) { notice(e.message); }
 });
@@ -4448,33 +4254,15 @@ const colorsParam = colors => {
   const f = ovFlags(colors);
   return [...Object.values(ovColors(colors)), ...(f.minimal ? ['simples'] : f.glass ? ['vidro'] : []), ...(f.backdrop ? ['fundo'] : [])].join(',');
 };
-// ---- o vídeo com os preços: linhas com o resumo, e cada uma abre uma folha (docs/design.md, "O vídeo com os preços") ----
-// A nova pipeline e a página da pipeline usam as mesmas linhas e as mesmas folhas. `v` são as opções do vídeo, com os nomes de
-// runs.options: overlay, colors, top_cards, list_progress, logo (o arquivo; '' é sem logo), brand, mute, music, music_volume,
-// narration e narration_mode. As folhas devolvem só o que mudou.
+// ---- o vídeo com os preços, na página da pipeline: o resumo do que está escolhido, embaixo do "Editar o vídeo" ----
 const musicName = id => [...(S.meta.music?.library || []), ...(S.meta.music?.mine || [])].find(x => x.id === id)?.name || 'música';
 const canDropBrand = () => !S.quota || S.quota.brand_removable;  // no plano grátis o logo do cardline fica sempre
-function videoSummary(v) {
+function videoSummary(v) {  // as bolinhas das cores e uma linha curta: "suas cores · painel embaixo · os dois logos · Upbeat Loop"
   const c = v.colors, L = v.layout || {};
   const logos = v.logo && v.brand ? 'os dois logos' : v.logo ? 'o seu logo' : v.brand ? 'o logo do cardline' : 'sem logo';
-  const extras = [v.top_cards && '3 mais valiosas', v.list_progress && 'listas'].filter(Boolean);
-  return {
-    studio: `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${[
-      ovPanel(c) === 'minimal' ? 'sem caixa' : isDefaultColors(c) ? 'padrão' : 'suas cores', L.hud?.pos === 'baixo' ? 'painel embaixo' : '',
-      logos, ...extras].filter(Boolean).join(' · ')}`,
-    sound: `${v.mute ? 'sem o original' : 'com o original'} · ${v.music ? esc(musicName(v.music)) : 'sem música'}`,
-    script: v.narration ? esc(S.meta.narration?.modes?.[v.narration_mode || 'voz'] || 'ligado') : 'desligado',
-  };
-}
-// "Como o vídeo fica" abre o Estúdio (as cores, os destaques, o painel, a etiqueta e os logos); Som e Roteiro, as folhas
-const VIDEO_ROWS = [['studio', 'Como o vídeo fica'], ['sound', 'Som'], ['script', `Roteiro ${BETA}`]];
-// `script`: a linha do roteiro (na pipeline, o roteiro tem o card dele); `top`: as linhas que vêm antes (a chave do vídeo, a moeda)
-function videoRowsHtml(v, { kind, disabled = false, script = false, top = '' }) {
-  if (v.overlay === false) return top;  // sem o vídeo, as linhas somem
-  const sum = videoSummary(v);
-  return top + VIDEO_ROWS.filter(([k]) => k !== 'script' || script).map(([k, label]) =>
-    `<div class="vrow"><button type="button" data-vsheet="${k}" ${disabled ? 'disabled' : ''}><span class="k">${label}</span>
-      <span class="v">${sum[k]}</span><span class="chev" aria-hidden="true">›</span></button></div>`).join('');
+  return `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${[
+    ovPanel(c) === 'minimal' ? 'sem caixa' : isDefaultColors(c) ? 'cores padrão' : 'suas cores', L.hud?.pos === 'baixo' ? 'painel embaixo' : '',
+    logos, v.music ? esc(musicName(v.music)) : '', v.mute ? 'sem o som original' : ''].filter(Boolean).join(' · ')}`;
 }
 // na página da pipeline: as opções guardadas (runs.options) no formato das folhas, e a gravação do que mudou num PATCH só
 const runVideoOpts = r => {
@@ -4483,12 +4271,12 @@ const runVideoOpts = r => {
     logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
     music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null };
 };
-function saveRunVideo(r, changed) {  // vale ao reprocessar: o vídeo fica desatualizado (a música refaz só a mistura)
+function saveRunVideo(r, changed) {  // vale ao gerar o vídeo de novo: ele fica desatualizado (a música refaz só a mistura)
   const body = {};
-  for (const k of ['colors', 'layout', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume']) if (k in changed) body[k] = changed[k];
+  for (const k of ['colors', 'layout', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
   if ('logo' in changed) body.logo = changed.logo || null;
   if ('music' in changed) body.music = changed.music || null;
-  if (Object.keys(body).length) saveRunOptions(r.id, body);
+  return Object.keys(body).length ? saveRunOptions(r.id, body) : null;
 }
 // As opções da pipeline mudam na tela na hora: o PATCH vai em segundo plano, um por vez e na ordem, e até o servidor confirmar,
 // a atualização da página (que pode ter saído antes do PATCH) mostra o que a pessoa escolheu, não o que estava guardado. Se ele
@@ -4521,13 +4309,6 @@ function saveRunOptions(id, body) {
   });
   return p.chain;
 }
-$('#view-run').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-vsheet]');
-  if (!b || !S.run || b.disabled) return;
-  const r = S.run;
-  const opts = { kind: r.kind, ok: 'Salvar', run: r, save: changed => saveRunVideo(r, changed) };
-  if (b.dataset.vsheet === 'studio') openStudio(runVideoOpts(r), opts); else videoSheet(b.dataset.vsheet, runVideoOpts(r), opts);
-});
 // ---- o quadro do Estúdio (docs/design.md, "O quadro do Estúdio") ----
 // Um quadro do vídeo, na proporção dele, com as peças por cima. Tocar escolhe a peça (a moldura tracejada); um dedo arrasta,
 // dois fazem a pinça (o tamanho) e giram, e o meio dos dedos leva a peça junto. Perto do meio a peça encaixa no centro (a
@@ -4573,8 +4354,8 @@ function studioStage(box, { pieces, bg = '', aspect = 9 / 16, onPick = () => {},
     let gx = false, gy = false;
     if (R.move) {
       const hw = p.w * v.s / 2, hh = p.h * v.s / 2;  // inteira dentro do quadro, como o servidor desenha
-      if (R.move === true) v.x = Math.min(1 - hw, Math.max(hw, next.x));
-      v.y = Math.min(1 - hh, Math.max(hh, next.y));
+      if (R.move === true) v.x = hw >= .5 ? .5 : Math.min(1 - hw, Math.max(hw, next.x));  // maior que o quadro: no meio
+      v.y = hh >= .5 ? .5 : Math.min(1 - hh, Math.max(hh, next.y));
       if (R.move === true && Math.abs(v.x - .5) < .02) { v.x = .5; gx = true; }
       if (Math.abs(v.y - .5) < .015) { v.y = .5; gy = true; }
     } else if (tried.move) hint(R.fixed || `${p.name} não sai do lugar`);
@@ -4715,45 +4496,113 @@ function layoutOf(spots, keep = {}) {
   return Object.keys(out).length ? out : null;
 }
 
-// ---- o Estúdio do vídeo (docs/design.md, "O Estúdio do vídeo") ----
-// Um lugar só para montar o vídeo com os preços: o quadro (studioStage) com o painel do total, a etiqueta e os logos por
-// cima, os momentos do vídeo embaixo (na página da pipeline: cada carta ou booster) e as ferramentas: Estilo (as cores e os
-// destaques), Painel (no alto ou embaixo, e o tamanho), Etiqueta (o tamanho) e Logos (quais, o lugar, o tamanho, o giro e a
-// transparência). O painel e a etiqueta vêm do servidor, desenhados pelo código do vídeo (`/studio`): depois de cada
-// mudança neles o quadro pede de novo, e o que se vê é o que sai. Toma o lugar das folhas Estilo, Destaques e Logos; `save`
-// grava como elas (na nova pipeline, em `newVideo`; na página, um PATCH só). O desfazer guarda cada mudança.
-const STUDIO_KEYS = ['colors', 'layout', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand'];
-const STUDIO_TOOLS = [['estilo', 'Estilo'], ['painel', 'Painel'], ['etiqueta', 'Etiqueta'], ['logos', 'Logos']];
-const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos' };
-function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }) {
-  const d = JSON.parse(JSON.stringify(Object.fromEntries(STUDIO_KEYS.map(k => [k, v[k] ?? null]))));
-  const lacrados = kind === 'lacrados', logoDef = S.meta.logo?.default || '';
+// ---- o Estúdio: editar o vídeo depois de identificar as cartas (docs/design.md, "O Estúdio do vídeo") ----
+// A etapa de depois, como nos editores de vídeo (CapCut, Edits, o editor do TikTok): o quadro do vídeo em cima, com o painel do
+// total, a etiqueta, os logos e os textos do roteiro por cima; a linha do tempo embaixo dele (cada carta e cada texto); e a barra
+// de ferramentas no pé, com os controles da escolhida. Tocar numa peça do quadro abre a ferramenta dela. O que muda aparece na
+// hora e se guarda sozinho, em segundo plano (`saveRunOptions`; os textos, com o roteiro), e "Gerar o vídeo" refaz o vídeo com
+// o que está guardado. O painel, a etiqueta e os textos vêm desenhados pelo código do vídeo (`/studio`, `/studio/text`); a
+// página só move, aumenta e gira o desenho até o novo chegar, e a resposta do servidor nunca desfaz o que a pessoa fez depois.
+const STUDIO_KEYS = ['colors', 'layout', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
+const ICON = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const STUDIO_TOOLS = [
+  ['estilo', 'Estilo', ICON('<circle cx="12" cy="12" r="8.5"/><circle cx="8.3" cy="10.2" r="1.2"/><circle cx="12" cy="7.6" r="1.2"/><circle cx="15.7" cy="10.2" r="1.2"/><path d="M12 20.5a2.6 2.6 0 0 1 0-5.2h2.2"/>')],
+  ['painel', 'Painel', ICON('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9.5h16"/>')],
+  ['etiqueta', 'Etiqueta', ICON('<path d="M3.5 12.4V5A1.5 1.5 0 0 1 5 3.5h7.4l8.6 8.6-8.9 8.9z"/><circle cx="8" cy="8" r="1.4"/>')],
+  ['logos', 'Logos', ICON('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>')],
+  ['textos', 'Textos', ICON('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>')],
+  ['som', 'Som', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
+];
+const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos' };  // os textos (`t3`, a fala 3) abrem Textos
+const textDur = text => Math.min(4.5, Math.max(1.8, 1.3 + 0.07 * text.length));  // quanto o texto fica na tela (captions.duration)
+const turnOf = r => { const v = ((Math.round(r) % 360) + 540) % 360 - 180, k = Math.round(v / 90) * 90; return Math.abs(v - k) < 4 ? k : v; };
+const CAP_POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo', livre: 'Arrastado' };
+function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = {}) {
+  const d = JSON.parse(JSON.stringify(Object.fromEntries(STUDIO_KEYS.map(k => [k, ({ ...runVideoOpts(r), currency: r.options?.currency || 'USD' })[k] ?? null]))));
+  const sent = JSON.parse(JSON.stringify(d));  // o que já foi para o servidor: o próximo envio leva só o que mudou disso
+  const lacrados = r.kind === 'lacrados', logoDef = S.meta.logo?.default || '';
   const lim = S.meta.logo?.limits || { logo: [0.4, 2.4, 0], brand: [0.7, 1.6, 0.4] };
   const sizes = S.meta.layout_sizes || { hud: [0.8, 1.25], tag: [0.8, 1.3] };
+  const cap = S.meta.captions, [tlo, thi] = cap.sizes || [40, 150];
   const brandSrc = `/brand/${S.game}-dark-icon.png`;
-  let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, moment = null;
-  let data = null, stage = null, spots = {}, seq = 0, wait = null, colorWait = null, holding = false, later = false;
-  const undo = [];
-  $('#dlgbody').innerHTML = `<form class="studio" id="st-form">
-    <div class="st-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar sem salvar">✕</button><h2>Estúdio</h2>
-      <button type="button" class="iconbtn" id="st-undo" aria-label="Desfazer" title="Desfazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-      <button class="btn" id="st-ok">${ok}</button></div>
-    <div class="st-main">
-      <div class="st-view"><div class="st-stage" id="st-stage"><p class="muted small">Carregando o quadro…</p></div>
-        <div class="st-moments" id="st-moments" role="group" aria-label="Momento do vídeo"></div>
-        <div class="seg st-tools" role="group" aria-label="Ferramentas" id="st-tools">${STUDIO_TOOLS.map(([k, l]) =>
-          `<button type="button" data-tool="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>
-      <div class="st-side"><div class="st-insp" id="st-insp"></div><p class="error" id="st-error" hidden></p></div>
-    </div>
-    <input type="file" id="st-logo-file" accept="image/png,image/jpeg,image/webp" hidden></form>`;
+  narrSync(r);
+  const scripted = !!r.narration?.enabled, intro = r.narration?.intro || 0;
+  let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, moment = null, curLine = firstLine;
+  let data = null, stage = null, spots = {}, seq = 0, holding = false, later = false, touched = false, quiet = false;
+  let sizeWait = null, colorWait = null, pushWait = null, scriptWait = null, scriptSeq = 0, scriptBusy = 0, scriptChain = Promise.resolve();
+  const undo = [], redo = [], texts = new Map(), asked = new Set(), shown = new Map();  // os desenhos dos textos e o último à vista
+  $('#dlgbody').innerHTML = `<div class="ed" id="ed">
+    <header class="ed-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar o Estúdio (o que você mudou já fica guardado)">✕</button>
+      <div class="ed-title"><h2>Editar o vídeo</h2><span class="ed-state" id="ed-state" aria-live="polite"></span></div>
+      <button type="button" class="btn" id="ed-make">Gerar o vídeo</button></header>
+    <div class="ed-view"><div class="ed-stage" id="ed-stage"><p class="muted small">Carregando o quadro…</p></div>
+      <div class="ed-bar"><button type="button" class="iconbtn" id="ed-undo" aria-label="Desfazer" title="Desfazer" disabled>${ICON('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button>
+        <button type="button" class="iconbtn" id="ed-redo" aria-label="Refazer" title="Refazer" disabled>${ICON('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
+        <div class="ed-time" id="ed-time" role="group" aria-label="Linha do tempo: as cartas e os textos"></div></div></div>
+    <div class="ed-side"><div class="seg ed-tools" role="group" aria-label="Ferramentas" id="ed-tools">${STUDIO_TOOLS.map(([k, l, ico]) =>
+      `<button type="button" data-tool="${k}" aria-pressed="false">${ico}<span>${l}</span></button>`).join('')}</div>
+      <div class="ed-insp" id="ed-insp"></div></div>
+    <input type="file" id="ed-logo-file" accept="image/png,image/jpeg,image/webp" hidden></div>`;
   const q = s => $('#dlgbody').querySelector(s);
-  const snap = () => JSON.stringify({ d, logoPick });
-  const remember = () => { undo.push(snap()); if (undo.length > 80) undo.shift(); q('#st-undo').disabled = false; };
+  const lines = () => narr.draft;
+  const onScreen = () => scripted ? lines().map((l, i) => i).filter(i => lines()[i].tela && lines()[i].texto.trim()) : [];
+  const snap = () => JSON.stringify({ d, logoPick, lines: lines().map(l => [l.texto, l.tela]) });
+  const remember = () => { undo.push(snap()); if (undo.length > 80) undo.shift(); redo.length = 0; syncUndo(); };
+  const syncUndo = () => { q('#ed-undo').disabled = !undo.length; q('#ed-redo').disabled = !redo.length; };
   const setPart = (key, val) => {  // uma peça no `layout`; vazia sai, e o layout sem nada volta a null
     const next = { ...(d.layout || {}) };
     if (val && Object.keys(val).length) next[key] = val; else delete next[key];
     d.layout = Object.keys(next).length ? next : null;
   };
+  // ---- guardar em segundo plano ----
+  const stale = () => ['overlay', 'narrate'].some(n => S.run?.steps?.find(s => s.name === n)?.status === 'stale');
+  function syncState() {
+    const busy = pushWait || scriptWait || scriptBusy || runPending.get(r.id)?.n;
+    q('#ed-state').textContent = busy ? 'Guardando…' : touched || stale() ? 'Guardado · o vídeo muda ao gerar' : 'O vídeo está em dia';
+    const make = q('#ed-make');
+    if (!make.dataset.busy) make.disabled = !touched && !stale();
+  }
+  function push(now = false) {  // as opções que mudaram vão num PATCH só, logo depois de a mão parar
+    touched = true;
+    clearTimeout(pushWait);
+    pushWait = null;
+    const go = () => {
+      pushWait = null;
+      d.logo_pick = logoPick;
+      if (d.logo) d.logo = logoPick;
+      const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      const changed = Object.fromEntries(STUDIO_KEYS.filter(k => k !== 'logo_pick' && !same(d[k], sent[k])).map(k => [k, d[k]]));
+      Object.assign(sent, JSON.parse(JSON.stringify(changed)));
+      saveRunVideo(r, changed)?.then(syncState);
+      syncState();
+    };
+    if (now) go(); else pushWait = setTimeout(go, 600);
+    syncState();
+  }
+  function scriptChanged() {  // os textos são falas do roteiro: guardam com ele (o card do Roteiro vê na hora, no mesmo rascunho)
+    touched = true;
+    narr.dirty = true;
+    scriptSeq++;
+    clearTimeout(scriptWait);
+    scriptWait = setTimeout(saveScript, 700);
+    syncState();
+  }
+  function saveScript() {
+    clearTimeout(scriptWait);
+    scriptWait = null;
+    const n = scriptSeq, body = scriptPayload();
+    scriptBusy++;
+    scriptChain = scriptChain.then(async () => {
+      try {
+        await api(`/api/runs/${r.id}/narration`, json(body, 'PUT'));
+        if (n === scriptSeq) { narr.dirty = false; narr.base = ''; }  // mexeu de novo no meio: o rascunho continua sendo o da página
+      } catch (e) { notice('Não deu para guardar o texto', e.message); }
+      scriptBusy--;
+      syncState();
+    });
+    syncState();
+  }
+  const flushAll = () => { flushColors(); if (pushWait) push(true); if (scriptWait) saveScript(); };
   // ---- o quadro ----
   const imgSize = src => new Promise(res => {
     const im = new Image();
@@ -4761,93 +4610,160 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
     im.onerror = () => res(null);
     im.src = src;
   });
-  async function load() {  // pede ao servidor o painel e a etiqueta com as cores e o lugar de agora
-    const n = ++seq;
-    const params = new URLSearchParams();
-    const colors = colorsParam(d.colors);
-    params.set('colors', colors || '');
+  async function load() {  // pede ao servidor o quadro, o painel e a etiqueta com as cores, o lugar e a moeda de agora
+    const n = ++seq, params = new URLSearchParams();
+    params.set('colors', colorsParam(d.colors) || '');
     params.set('layout', JSON.stringify(d.layout || {}));
-    if (moment != null) params.set('t', moment);
-    q('#st-stage').classList.add('loading');
+    params.set('currency', d.currency || 'USD');
+    if (moment != null) params.set('t', moment.t);
+    q('#ed-stage').classList.add('loading');
     try {
-      const url = `/api/runs/${run.id}/studio?${params}`;
-      const res = await api(url);
-      if (n !== seq) return;
+      const res = await api(`/api/runs/${r.id}/studio?${params}`);
+      if (n !== seq) return;  // outro pedido (a pessoa mexeu de novo) já saiu: este não vale mais
       data = res;
       if (data.size) aspect = data.size[0] / data.size[1];
       if (holding) { later = true; return; }  // o dedo ainda está no quadro: o desenho novo espera ele soltar
       await draw();
     } catch (e) {
       if (n !== seq) return;
-      q('#st-stage').innerHTML = `<p class="muted small">${esc(e.message)}</p>`;
+      q('#ed-stage').innerHTML = `<p class="muted small">${esc(e.message)}</p>`;
       stage = null;
-    } finally { if (n === seq) q('#st-stage')?.classList.remove('loading'); }
+    } finally { if (n === seq) q('#ed-stage')?.classList.remove('loading'); }
   }
+  // os textos: o desenho vem do servidor pelo que o texto é (o texto, o estilo, a cor, o lugar e o tamanho); o centro do arrastado
+  // e o giro são da página. Enquanto o desenho novo não chega, fica o último, no tamanho novo
+  const sizeOf = l => l.tela?.tamanho || 100;
+  const textKey = l => JSON.stringify([l.t, l.texto.trim(), captionOf(l).estilo, captionOf(l).cor || '', l.tela.pos || '', sizeOf(l),
+    l.tela.pos === 'livre' ? '' : [l.tela.x, l.tela.y]]);
+  const textAt = l => Math.max(0.05, l.t - intro + Math.min(1, textDur(l.texto) / 2));  // o instante do vídeo enviado com o texto inteiro
+  function askText(i) {
+    const l = lines()[i], key = textKey(l);
+    if (texts.has(key) || asked.has(key)) return;
+    asked.add(key);
+    const c = captionOf(l), params = new URLSearchParams({ t: l.t, texto: l.texto });
+    for (const k of ['estilo', 'cor', 'pos', 'tamanho', 'x', 'y']) if (c[k] != null && c[k] !== '') params.set(k, c[k]);
+    api(`/api/runs/${r.id}/studio/text?${params}`).then(res => {
+      texts.set(key, { ...res, size: sizeOf(l) });
+      if (lines()[i] && textKey(lines()[i]) === key && !holding) draw(); else if (holding) later = true;
+    }).catch(() => {}).finally(() => asked.delete(key));
+  }
+  function textPiece(i) {
+    const l = lines()[i], fresh = texts.get(textKey(l));
+    if (fresh) shown.set(i, fresh);
+    const sp = shown.get(i);
+    if (!fresh) askText(i);
+    if (!sp) return null;
+    const free = l.tela.pos === 'livre', k = sizeOf(l) / sp.size;
+    return { key: `t${i}`, name: 'O texto', html: `<img src="${sp.src}" alt="" draggable="false">`, w: sp.w, h: sp.h,
+      spot: { x: free ? l.tela.x : sp.x, y: free ? l.tela.y : sp.y, s: k, r: l.tela.giro || 0, o: 1 },
+      rules: { move: true, rot: true, smin: tlo / sp.size, smax: thi / sp.size } };
+  }
+  const visibleLines = () => onScreen().filter(i => {  // os textos que estão na tela no quadro de agora (e o escolhido)
+    const l = lines()[i], t0 = l.t - intro;
+    return i === moment?.line || (data && t0 <= data.t + 0.05 && data.t < t0 + textDur(l.texto));
+  });
   async function draw() {
+    if (!data) return;
     const on = { logo: d.logo && logoPick, brand: d.brand || !canDropBrand() };
     const dims = { logo: on.logo ? await imgSize(`/logos/${logoPick}`) : null, brand: on.brand ? await imgSize(brandSrc) : null };
     spots = logoSpots(d.layout, aspect, dims);
     const parts = [];
-    if (data?.hud) parts.push({ key: 'hud', name: 'O painel do total', html: `<img src="${data.hud.src}" alt="" draggable="false">`,
+    if (data.hud) parts.push({ key: 'hud', name: 'O painel do total', html: `<img src="${data.hud.src}" alt="" draggable="false">`,
       spot: { x: data.hud.x, y: data.hud.y, s: data.hud.s, r: 0, o: 1 }, w: data.hud.w, h: data.hud.h,
       rules: { move: 'y', rot: false, smin: sizes.hud[0], smax: sizes.hud[1] } });
-    if (data?.tag) parts.push({ key: 'tag', name: 'A etiqueta', html: `<img src="${data.tag.src}" alt="" draggable="false">`,
+    if (data.tag) parts.push({ key: 'tag', name: 'A etiqueta', html: `<img src="${data.tag.src}" alt="" draggable="false">`,
       spot: { x: data.tag.x, y: data.tag.y, s: data.tag.s, r: 0, o: 1 }, w: data.tag.w, h: data.tag.h,
       rules: { move: false, rot: false, smin: sizes.tag[0], smax: sizes.tag[1], fixed: 'A etiqueta acompanha a carta: aqui muda o tamanho' } });
     for (const [key, x] of Object.entries(spots)) parts.push({ key, name: key === 'logo' ? 'O seu logo' : 'O logo do cardline',
       spot: x.spot, w: x.box.w, h: x.box.h, html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
       rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } });
-    const bg = data?.frame ? `<img src="${data.frame}" alt="">` : '';
-    const keepBg = stage?.el.isConnected && stage.aspect === aspect && stage.bgKey === data?.t;
-    if (keepBg) stage.update(parts);
+    for (const i of visibleLines()) { const p = textPiece(i); if (p) parts.push(p); }
+    if (stage?.el.isConnected && stage.aspect === aspect && stage.bgKey === data.t) stage.update(parts);
     else {
-      stage = studioStage(q('#st-stage'), { pieces: parts, bg, aspect, onPick: k => { if (k) { pick = k; showTool(STUDIO_TAB[k]); } else pick = null; },
+      stage = studioStage(q('#ed-stage'), { pieces: parts, bg: data.frame ? `<img src="${data.frame}" alt="">` : '', aspect,
+        onPick: k => {
+          pick = k || null;
+          if (!k || quiet) return;  // o quadro redesenhado marca de novo a peça, sem tirar a pessoa da ferramenta em que ela está
+          if (k[0] === 't') { curLine = +k.slice(1); showTool('textos'); } else showTool(STUDIO_TAB[k]);
+        },
         onChange: k => { if (k in spots) setPart(k, layoutOf({ [k]: spots[k] })?.[k]); ctlSync(); }, onDone: done });
       stage.aspect = aspect;
-      stage.bgKey = data?.t;
+      stage.bgKey = data.t;
     }
-    if (pick && parts.some(p => p.key === pick)) stage.select(pick);
+    if (pick && parts.some(p => p.key === pick)) { quiet = true; stage.select(pick); quiet = false; }
+    renderTime();
   }
   let before = null;
-  function done(k) {  // o dedo soltou: o painel encaixa no alto ou embaixo; painel e etiqueta pedem o desenho de novo
-    const p = { hud: data?.hud, tag: data?.tag }[k];
+  function done(k) {  // o dedo soltou: o painel encaixa no alto ou embaixo; o texto guarda o lugar, o tamanho e o giro
+    const sp = stage.spot(k);
     if (k === 'hud') {
-      const sp = stage.spot('hud'), pos = sp.y > 0.5 ? 'baixo' : 'alto';
+      const pos = sp.y > 0.5 ? 'baixo' : 'alto';
       setPart('hud', { ...(pos === 'baixo' ? { pos } : {}), ...(Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : {}) });
-    } else if (k === 'tag') {
-      const sp = stage.spot('tag');
-      setPart('tag', Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : null);
+    } else if (k === 'tag') setPart('tag', Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : null);
+    else if (k[0] === 't') {
+      const i = +k.slice(1), l = lines()[i], was = shown.get(i), T = { ...l.tela };
+      const x0 = l.tela.pos === 'livre' ? l.tela.x : was?.x, y0 = l.tela.pos === 'livre' ? l.tela.y : was?.y;
+      if (Math.abs(sp.x - x0) > 0.002 || Math.abs(sp.y - y0) > 0.002) Object.assign(T, { pos: 'livre', x: +sp.x.toFixed(3), y: +sp.y.toFixed(3) });
+      const size = Math.min(thi, Math.max(tlo, Math.round((was?.size || 100) * sp.s / 5) * 5));
+      if (size === 100) delete T.tamanho; else T.tamanho = size;
+      const turn = turnOf(sp.r || 0);
+      if (turn) T.giro = turn; else delete T.giro;
+      if (JSON.stringify(T) !== JSON.stringify(l.tela)) { l.tela = T; scriptChanged(); }
     }
-    if (before && before !== snap()) { undo.push(before); q('#st-undo').disabled = false; }
+    if (before && before !== snap()) { undo.push(before); redo.length = 0; syncUndo(); }
     before = null;
-    if (p) load();
+    if (k[0] !== 't') push();
+    if (k === 'hud' || k === 'tag') load(); else draw();
     renderTool();
   }
+  // ---- a linha do tempo: cada carta (ou booster) e cada texto na tela, na ordem do vídeo ----
+  function renderTime() {
+    const items = [...(data?.moments || []).map(m => ({ t: m.t, label: m.label })),
+      ...onScreen().map(i => ({ t: textAt(lines()[i]), label: lines()[i].texto, i }))].sort((a, b) => a.t - b.t);
+    const on = x => x.i != null ? moment?.line === x.i : moment?.line == null && data && Math.abs(x.t - data.t) < 0.01;
+    patch(q('#ed-time'), items.map(x => `<button type="button" data-t="${x.t}" ${x.i != null ? `data-line="${x.i}" class="txt"` : ''}
+      aria-pressed="${on(x)}">${x.i != null ? '<b aria-hidden="true">T</b>' : ''}<span>${esc(x.label)}</span></button>`).join(''));
+    const cur = q('#ed-time [aria-pressed="true"]');
+    if (cur && !cur.dataset.seen) { cur.dataset.seen = '1'; cur.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  }
+  function goLine(i) {  // o quadro vai para o texto, e ele fica escolhido
+    const l = lines()[i];
+    if (!l) return;
+    curLine = i;
+    pick = `t${i}`;
+    moment = { t: textAt(l), line: i };
+    load();
+  }
   // ---- as ferramentas ----
-  let tool = tab;
+  let tool = firstTool;
   function showTool(t) {
     if (tool === 'estilo' && t !== 'estilo') flushColors();  // a cor mexida agora vale antes de a ferramenta sair da tela
     tool = t;
-    q('#st-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
+    q('#ed-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
+    if (t === 'textos' && curLine == null && onScreen().length) { goLine(onScreen()[0]); }
     renderTool();
   }
   const range = (k, label, lo, hi, val, unit, step = 1) => `<label class="capsize"><span>${label}</span><input type="range" data-ctl="${k}" min="${lo}"
     max="${hi}" step="${step}" value="${val}" aria-label="${label}"><output>${val}${unit}</output></label>`;
+  const UNIT = { turn: '°', tturn: '°' };
   function renderTool() {
-    const box = q('#st-insp'), L = d.layout || {};
+    const box = q('#ed-insp'), L = d.layout || {};
+    box.dataset.tool = tool;
     if (tool === 'estilo') {
-      if (!box.querySelector('#st-colors')) {
-        box.innerHTML = `<div class="colorsui" id="st-colors"></div>
-          ${kind === 'abertura' ? `<div class="kv formrows">${formSwitch('st-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
-            ${formSwitch('st-lists', 'Evolução das listas no vídeo', d.list_progress)}</div>` : ''}
+      if (!box.querySelector('#ed-colors')) {
+        box.innerHTML = `<div class="kv formrows">${setRow('Moeda', `<span class="seg" role="group" aria-label="Moeda do vídeo" id="ed-cur">${['USD', 'BRL']
+            .filter(c => c in S.meta.rates).map(c => `<button type="button" data-cur="${c}" aria-pressed="${c === d.currency}">${sym(c)}</button>`).join('')}</span>`)}
+          ${r.kind === 'abertura' ? `${formSwitch('ed-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
+            ${formSwitch('ed-lists', 'Evolução das listas no vídeo', d.list_progress)}` : ''}</div>
+          <div class="colorsui" id="ed-colors"></div>
           <button type="button" class="linkbtn" data-reset="estilo">Voltar às cores padrão</button>`;
-        setColors(q('#st-colors'), d.colors);
+        setColors(q('#ed-colors'), d.colors);
       }
       return;
     }
     if (tool === 'painel') {
       const hud = L.hud || {};
-      box.innerHTML = `<div class="seg" role="group" aria-label="Onde fica o painel do total" id="st-hudpos">${[['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) =>
+      box.innerHTML = `<div class="seg" role="group" aria-label="Onde fica o painel do total" id="ed-hudpos">${[['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) =>
         `<button type="button" data-pos="${k}" aria-pressed="${(hud.pos || 'alto') === k}">${l}</button>`).join('')}</div>
         ${range('hud', 'Tamanho', Math.round(sizes.hud[0] * 100), Math.round(sizes.hud[1] * 100), Math.round((hud.s || 1) * 100), '%', 5)}
         ${setNote('Arraste o painel para cima ou para baixo: ele encaixa no alto ou embaixo. Embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}
@@ -4860,36 +4776,76 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
         <button type="button" class="linkbtn" data-reset="tag">Voltar ao padrão</button>`;
       return;
     }
+    if (tool === 'textos') { box.innerHTML = textsPanel(); return; }
+    if (tool === 'som') { soundPanel(box); return; }
     // logos: quais aparecem e, do escolhido, o lugar, o tamanho, o giro e a transparência (HIG Sliders: o número à vista)
     const keys = Object.keys(spots);
     if (!keys.includes(pick)) pick = keys[0] || null;
     const x = spots[pick], n = x && ctlVals(x.spot);
-    box.innerHTML = `<div class="kv formrows"><div><span class="k vlogo">${logoPick ? `<img src="/logos/${esc(logoPick)}" alt="">` : ''}<label for="st-logo">O seu logo</label></span>
-        <span class="v"><input type="checkbox" role="switch" class="switch" id="st-logo" ${d.logo ? 'checked' : ''} ${logoPick ? '' : 'disabled'}></span></div>
-      ${formSwitch('st-brand', 'Logo do cardline', d.brand || !canDropBrand(), !canDropBrand())}</div>
+    box.innerHTML = `<div class="kv formrows"><div><span class="k vlogo">${logoPick ? `<img src="/logos/${esc(logoPick)}" alt="">` : ''}<label for="ed-logo">O seu logo</label></span>
+        <span class="v"><input type="checkbox" role="switch" class="switch" id="ed-logo" ${d.logo ? 'checked' : ''} ${logoPick ? '' : 'disabled'}></span></div>
+      ${formSwitch('ed-brand', 'Logo do cardline', d.brand || !canDropBrand(), !canDropBrand())}</div>
       <p class="kvnote">${canDropBrand() ? '' : 'No plano grátis o logo do cardline fica sempre: dá para mudar o lugar, encolher até 70% e deixar até 60% transparente. '}
-        <button type="button" class="linkbtn" id="st-logo-change">${logoPick ? 'Trocar o seu logo' : 'Escolher um logo'}</button>
-        ${logoDef && logoPick !== logoDef ? '<button type="button" class="linkbtn" id="st-logo-default">Usar o padrão</button>' : ''}</p>
-      ${x ? `${keys.length > 1 ? `<div class="seg" role="group" aria-label="Qual logo" id="st-logopick">${keys.map(k =>
+        <button type="button" class="linkbtn" id="ed-logo-change">${logoPick ? 'Trocar o seu logo' : 'Escolher um logo'}</button>
+        ${logoDef && logoPick !== logoDef ? '<button type="button" class="linkbtn" id="ed-logo-default">Usar o padrão</button>' : ''}</p>
+      ${x ? `${keys.length > 1 ? `<div class="seg" role="group" aria-label="Qual logo" id="ed-logopick">${keys.map(k =>
         `<button type="button" data-pick="${k}" aria-pressed="${k === pick}">${k === 'logo' ? 'O seu' : 'O do cardline'}</button>`).join('')}</div>` : ''}
         ${range('size', 'Tamanho', Math.round(lim[pick][0] * 100), Math.round(lim[pick][1] * 100), n.size, '%')}
         ${range('turn', 'Giro', -180, 180, n.turn, '°')}${range('fade', 'Transparência', 0, Math.round((1 - lim[pick][2]) * 100), n.fade, '%')}
         <button type="button" class="linkbtn" data-reset="${pick}">Voltar ao canto</button>` : ''}`;
   }
+  function textsPanel() {
+    if (!scripted) return `<p class="ed-empty">Os textos na tela vêm do <b>Roteiro</b>. Na página da pipeline, ligue o roteiro com o texto na tela:
+      textos curtos aparecem nas cartas raras e no desfecho, e aqui você muda o lugar, o tamanho, o giro, o estilo e a cor de cada um.</p>`;
+    const list = onScreen();
+    if (!list.length) return `<p class="ed-empty">Nenhuma fala aparece na tela. No <b>Roteiro</b>, na página da pipeline, ligue “Na tela” nas
+      falas que você quer ver escritas.</p>`;
+    if (!list.includes(curLine)) curLine = list[0];
+    const l = lines()[curLine], st = captionOf(l).estilo, cor = l.tela.cor || cap.default_color[st], pos = l.tela.pos || cap.default_pos[st];
+    return `<p class="ed-sub">O texto em ${fmtT(l.t)} s <span class="muted">· ${list.indexOf(curLine) + 1} de ${list.length}</span></p>
+      <textarea class="ed-text" rows="2" maxlength="${cap.max_chars}" data-tf="texto" aria-label="O texto na tela">${esc(l.texto)}</textarea>
+      <div class="kv formrows">${setRow('<label for="ed-tstyle">Estilo</label>', `<select id="ed-tstyle" data-tf="estilo">${Object.entries(cap.styles).map(([k, label]) =>
+          `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`)}
+        ${setRow('<label for="ed-tpos">Lugar</label>', `<select id="ed-tpos" data-tf="pos">${cap.positions.filter(k => k !== 'livre' || k === pos).map(k =>
+          `<option value="${k}" ${k === pos ? 'selected' : ''}>${CAP_POS[k] || k}</option>`).join('')}</select>`)}</div>
+      <div class="cpswatches capcolors" role="group" aria-label="Cor do texto">${cap.palette.map(x =>
+        `<button type="button" class="cpswatch" style="--c:${x}" data-tcor="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>
+      ${range('tsize', 'Tamanho', tlo, thi, sizeOf(l), '%', 5)}${range('tturn', 'Giro', -180, 180, l.tela.giro || 0, '°')}
+      <p class="kvnote">Arraste o texto no quadro; com dois dedos, a pinça muda o tamanho e o giro vira. Quem fala e quando a fala entra
+        ficam no Roteiro, na página da pipeline.</p>`;
+  }
+  function soundPanel(box) {
+    box.innerHTML = `<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}
+      ${setRow('<label for="ed-music">Música</label>', `<span class="musicpick"><select id="ed-music" class="grow">${musicOptions(d.music || '')}</select>
+        <button type="button" class="btn ghost small" id="ed-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
+      <div id="ed-vol-row" ${d.music ? '' : 'hidden'}><span class="k">Volume</span><span class="v">${volumeControl('ed-vol', d.music_volume, false,
+        '<button type="button" class="btn ghost small" id="ed-preview" title="Ouvir 10 s do vídeo com a música neste volume">Ouvir</button>')}</span></div></div>
+      <p class="kvnote">Sem o som original, ficam os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração. A música fica
+        baixinha do começo ao fim e abaixa quando alguém fala. <button type="button" class="linkbtn danger" id="ed-music-del" ${/^u[0-9a-f]{12}$/.test(d.music || '') ? '' : 'hidden'}>Apagar esta música</button></p>`;
+    q('#ed-music').dataset.prev = d.music || '';
+  }
   const ctlVals = v => ({ size: Math.round(v.s * 100), turn: Math.round(v.r || 0), fade: Math.round((1 - v.o) * 100) });
   function ctlSync() {  // durante o gesto, só os números das ferramentas
     const k = pick, sp = stage?.spot(k);
     if (!sp) return;
-    const vals = k in spots ? ctlVals(sp) : { [k]: Math.round(sp.s * 100) };
+    const vals = k in spots ? ctlVals(sp) : k[0] === 't' ? { tsize: Math.round((shown.get(+k.slice(1))?.size || 100) * sp.s / 5) * 5, tturn: turnOf(sp.r || 0) }
+      : { [k]: Math.round(sp.s * 100) };
     for (const [c, val] of Object.entries(vals)) {
-      const i = q(`#st-insp [data-ctl="${c}"]`);
-      if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${c === 'turn' ? '°' : '%'}`; }
+      const i = q(`#ed-insp [data-ctl="${c}"]`);
+      if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${UNIT[c] || '%'}`; }
     }
   }
   // ---- os eventos ----
-  q('#st-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); });
+  q('#ed-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); });
+  q('#ed-time').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-t]');
+    if (!b) return;
+    if (b.dataset.line != null) { goLine(+b.dataset.line); showTool('textos'); return; }
+    moment = { t: +b.dataset.t, line: null };
+    load();
+  });
   const fingers = new Set();
-  q('#st-stage').addEventListener('pointerdown', ev => { before ??= snap(); holding = true; fingers.add(ev.pointerId); }, true);
+  q('#ed-stage').addEventListener('pointerdown', ev => { before ??= snap(); holding = true; fingers.add(ev.pointerId); }, true);
   const release = ev => {  // os dedos saíram do quadro (o gesto já foi entregue ao `done`): o desenho que chegou no meio entra agora
     fingers.delete(ev.pointerId);
     if (!holding || fingers.size) return;
@@ -4897,63 +4853,138 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
     before = null;
     if (later) { later = false; draw(); }
   };
-  q('#st-form').addEventListener('pointerup', release);
-  q('#st-form').addEventListener('pointercancel', release);
-  q('#st-stage').addEventListener('keydown', () => { before ??= snap(); }, true);
-  q('#st-stage').addEventListener('wheel', () => { before ??= snap(); }, { capture: true, passive: true });
-  const insp = q('#st-insp');
+  q('#ed').addEventListener('pointerup', release);
+  q('#ed').addEventListener('pointercancel', release);
+  q('#ed-stage').addEventListener('keydown', () => { before ??= snap(); }, true);
+  q('#ed-stage').addEventListener('wheel', () => { before ??= snap(); }, { capture: true, passive: true });
+  const insp = q('#ed-insp');
   insp.addEventListener('click', async ev => {
+    if (ev.target.closest('#ed-colors')) { colorsChanged(); return; }  // as combinações e as amostras são toques
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.pos) {
+    if (b.dataset.cur) {
+      if (b.dataset.cur === d.currency) return;
+      remember(); d.currency = b.dataset.cur;
+      b.parentElement.querySelectorAll('[data-cur]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      push(); load();
+    } else if (b.dataset.pos) {
       remember();
       setPart('hud', { ...(b.dataset.pos === 'baixo' ? { pos: 'baixo' } : {}), ...(d.layout?.hud?.s ? { s: d.layout.hud.s } : {}) });
-      renderTool(); load();
+      renderTool(); push(); load();
     } else if (b.dataset.pick) { pick = b.dataset.pick; stage?.select(pick); renderTool(); }
     else if (b.dataset.reset) {
       remember();
       const k = b.dataset.reset;
-      if (k === 'estilo') { d.colors = null; setColors(q('#st-colors'), null); load(); return; }
+      if (k === 'estilo') { d.colors = null; setColors(q('#ed-colors'), null); push(); load(); return; }
       setPart(k, null);
-      renderTool();
+      renderTool(); push();
       if (k === 'hud' || k === 'tag') load(); else draw();
-    } else if (b.id === 'st-logo-change') { q('#st-logo-file').value = ''; q('#st-logo-file').click(); }
-    else if (b.id === 'st-logo-default') { remember(); logoPick = logoDef; d.logo = logoDef; renderTool(); draw(); }
+    } else if (b.dataset.tcor) {
+      const l = lines()[curLine];
+      remember(); l.tela = { ...l.tela, cor: b.dataset.tcor };
+      b.parentElement.querySelectorAll('[data-tcor]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      scriptChanged(); draw();
+    } else if (b.id === 'ed-logo-change') { q('#ed-logo-file').value = ''; q('#ed-logo-file').click(); }
+    else if (b.id === 'ed-logo-default') { remember(); logoPick = logoDef; d.logo = logoDef; renderTool(); push(); draw(); }
+    else if (b.id === 'ed-music-play') {
+      playMusic(q('#ed-music').value, b);
+      if (musicPlayer) musicPlayer.volume = Math.min(1, (q('#ed-vol')?.value || 50) / 100);  // sem o vídeo, só uma ideia
+    } else if (b.id === 'ed-preview') {  // a prévia com o vídeo usa a música guardada na pipeline: espera ela chegar lá
+      flushAll();
+      await runPending.get(r.id)?.chain;
+      previewSound(b, q('#ed-vol').value);
+    } else if (b.id === 'ed-music-del') {  // tira a música enviada da conta (a biblioteca fica)
+      const id = q('#ed-music').value, m = S.meta.music.mine.find(x => x.id === id);
+      if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
+        text: 'Ela sai das suas músicas. As pipelines que a usam ficam sem música quando o vídeo for refeito.' })) return;
+      try { await api(`/api/music/${id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
+      S.meta.music.mine = S.meta.music.mine.filter(x => x.id !== id);
+      remember(); d.music = ''; push(); renderTool();
+    }
   });
-  insp.addEventListener('change', ev => {
+  insp.addEventListener('change', async ev => {
     const t = ev.target;
-    if (t.id === 'st-top' || t.id === 'st-lists') { remember(); d[t.id === 'st-top' ? 'top_cards' : 'list_progress'] = t.checked; return; }
-    if (t.id === 'st-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); draw(); }
-    if (t.id === 'st-brand') { remember(); d.brand = t.checked; renderTool(); draw(); }
+    if (t.id === 'ed-top' || t.id === 'ed-lists') { remember(); d[t.id === 'ed-top' ? 'top_cards' : 'list_progress'] = t.checked; push(); return; }
+    if (t.id === 'ed-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); push(); draw(); return; }
+    if (t.id === 'ed-brand') { remember(); d.brand = t.checked; renderTool(); push(); draw(); return; }
+    if (t.id === 'ed-sound') { remember(); d.mute = !t.checked; push(); return; }
+    if (t.id === 'ed-music') {
+      const value = await chooseMusic(t);
+      if (value == null) return;  // desistiu de enviar: fica a de antes
+      remember(); d.music = value; push(); renderTool();
+      return;
+    }
+    if (t.id === 'ed-vol') { remember(); d.music_volume = +t.value; push(); return; }
+    if (t.dataset.tf === 'estilo' || t.dataset.tf === 'pos') {
+      const l = lines()[curLine], T = { ...l.tela, [t.dataset.tf]: t.value };
+      if (t.dataset.tf === 'pos') { delete T.x; delete T.y; }
+      remember(); l.tela = T; scriptChanged(); renderTool(); draw();
+      return;
+    }
+    if (t.dataset.ctl && inputAt != null) {  // o controle deslizante soltou: uma mudança só no desfazer, e guarda
+      if (inputAt !== snap()) { undo.push(inputAt); redo.length = 0; syncUndo(); }
+      inputAt = null;
+      if (t.dataset.ctl[0] === 't') { textSlider(t.dataset.ctl, +t.value, true); return; }
+      push();
+    }
   });
-  // as cores: valem no estado na hora (trocar de ferramenta ou salvar não as perde), e o quadro pede o painel e a etiqueta de
+  // as cores: valem no estado na hora (trocar de ferramenta ou fechar não as perde), e o quadro pede o painel e a etiqueta de
   // novo quando o dedo para
   function flushColors() {
     clearTimeout(colorWait);
-    const box = q('#st-colors');
+    const box = q('#ed-colors');
     if (!box) return false;
     const c = readColors(box), next = isDefaultColors(c) ? null : c;
     if (JSON.stringify(next) === JSON.stringify(d.colors)) return false;
-    remember(); d.colors = next;
+    remember(); d.colors = next; push();
     return true;
   }
   const colorsChanged = () => {
     clearTimeout(colorWait);
     colorWait = setTimeout(() => { if (flushColors()) load(); }, 350);
   };
-  let inputAt = null;
+  function textSlider(k, val, end) {  // o tamanho e o giro do texto: a peça muda com o dedo; ao soltar, a fala guarda
+    const i = curLine, l = lines()[i], sp = shown.get(i);
+    if (!l?.tela) return;
+    if (!end) {
+      if (k === 'tsize' && sp) stage?.set(`t${i}`, { s: val / sp.size });
+      if (k === 'tturn') stage?.set(`t${i}`, { r: val });
+      return;
+    }
+    const T = { ...l.tela };
+    if (k === 'tsize') { if (val === 100) delete T.tamanho; else T.tamanho = val; }
+    else { const v = turnOf(val); if (v) T.giro = v; else delete T.giro; }
+    l.tela = T;
+    scriptChanged(); draw();
+  }
+  let inputAt = null, textWait = null;
   insp.addEventListener('input', ev => {
     const t = ev.target, k = t.dataset.ctl;
-    if (t.closest('#st-colors')) { colorsChanged(); return; }
+    if (t.closest('#ed-colors')) { colorsChanged(); return; }
+    if (t.dataset.tf === 'texto') {  // o texto: a linha do tempo muda na hora, o desenho quando a mão para
+      const l = lines()[curLine];
+      if (!inputAt) inputAt = snap();
+      l.texto = t.value;
+      scriptChanged(); renderTime();
+      clearTimeout(textWait);
+      textWait = setTimeout(() => { if (inputAt && inputAt !== snap()) { undo.push(inputAt); redo.length = 0; syncUndo(); } inputAt = null; draw(); }, 500);
+      return;
+    }
+    if (t.id === 'ed-vol') {  // o número acompanha o dedo; a música tocando, também o volume
+      t.nextElementSibling.textContent = `${t.value}%`;
+      if (musicPlayer) musicPlayer.volume = Math.min(1, t.value / 100);
+      return;
+    }
     if (!k) return;
-    if (inputAt == null) { inputAt = snap(); }
+    if (inputAt == null) inputAt = snap();
     const val = +t.value;
-    t.nextElementSibling.textContent = `${val}${k === 'turn' ? '°' : '%'}`;
+    t.nextElementSibling.textContent = `${val}${UNIT[k] || '%'}`;
+    if (k === 'tsize' || k === 'tturn') { textSlider(k, val, false); return; }
     if (k === 'hud' || k === 'tag') {
       stage?.set(k, { s: val / 100 });
       setPart(k, { ...(k === 'hud' && d.layout?.hud?.pos ? { pos: d.layout.hud.pos } : {}), ...(val !== 100 ? { s: val / 100 } : {}) });
-      clearTimeout(wait);
-      wait = setTimeout(load, 300);
+      clearTimeout(sizeWait);
+      sizeWait = setTimeout(load, 300);
       return;
     }
     const x = spots[pick];
@@ -4963,146 +4994,56 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
     if (k === 'fade') { x.spot.o = 1 - val / 100; stage.place(); }
     setPart(pick, layoutOf({ [pick]: x })?.[pick]);
   });
-  insp.addEventListener('change', ev => {  // o controle deslizante soltou: uma mudança só no desfazer
-    if (!ev.target.dataset.ctl || inputAt == null) return;
-    if (inputAt !== snap()) { undo.push(inputAt); q('#st-undo').disabled = false; }
-    inputAt = null;
-  });
-  insp.addEventListener('click', ev => { if (ev.target.closest('#st-colors')) colorsChanged(); });  // as combinações e as amostras são toques
-  q('#st-logo-file').onchange = async ev => {
+  q('#ed-logo-file').onchange = async ev => {
     const f = ev.target.files[0];
     if (!f) return;
     try {
       const name = (await api('/api/logos', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } })).logo;
-      remember(); logoPick = name; d.logo = name; renderTool(); draw();
-    } catch (e) { q('#st-error').textContent = e.message; q('#st-error').hidden = false; }
+      remember(); logoPick = name; d.logo = name; renderTool(); push(); draw();
+    } catch (e) { notice('Não deu para usar o logo', e.message); }
   };
-  q('#st-undo').onclick = () => {
-    if (!undo.length) return;
-    const back = JSON.parse(undo.pop());
-    Object.assign(d, back.d); logoPick = back.logoPick;
-    q('#st-undo').disabled = !undo.length;
-    if (tool === 'estilo') { q('#st-insp').innerHTML = ''; }
-    renderTool(); load();
-  };
-  if (run) {
-    const box = q('#st-moments');
-    box.addEventListener('click', ev => {
-      const b = ev.target.closest('[data-t]');
-      if (!b) return;
-      moment = +b.dataset.t;
-      box.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b));
-      load();
+  function restore(state) {
+    const back = JSON.parse(state);
+    Object.assign(d, back.d);
+    logoPick = back.logoPick;
+    let script = false;
+    back.lines.forEach(([texto, tela], i) => {
+      const l = lines()[i];
+      if (l && JSON.stringify([l.texto, l.tela]) !== JSON.stringify([texto, tela])) { l.texto = texto; l.tela = tela; script = true; }
     });
+    syncUndo();
+    if (tool === 'estilo') q('#ed-insp').innerHTML = '';
+    renderTool(); push();
+    if (script) scriptChanged();
+    load();
   }
-  q('#st-form').onsubmit = async ev => {
-    ev.preventDefault();
-    flushColors();
-    d.logo_pick = logoPick;
-    if (d.logo) d.logo = logoPick;
-    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-    const changed = Object.fromEntries(STUDIO_KEYS.filter(k => !same(d[k], v[k])).map(k => [k, d[k]]));
-    const btn = q('#st-ok');
-    btn.disabled = true;
-    try { if (Object.keys(changed).length) await save(changed); }
-    catch (e) { q('#st-error').textContent = e.message; q('#st-error').hidden = false; btn.disabled = false; return; }
+  q('#ed-undo').onclick = () => { if (undo.length) { redo.push(snap()); restore(undo.pop()); } };
+  q('#ed-redo').onclick = () => { if (redo.length) { undo.push(snap()); restore(redo.pop()); } };
+  q('#ed-make').onclick = async ev => {  // gera o vídeo com o que está guardado (espera o que ainda está indo para o servidor)
+    const b = ev.currentTarget;
+    flushAll();
+    b.dataset.busy = '1';
+    b.disabled = true;
+    b.textContent = 'Guardando…';
+    await Promise.all([runPending.get(r.id)?.chain, scriptChain]);
+    try { await api(`/api/runs/${r.id}/rerun`, json({ from_step: null })); }
+    catch (e) { delete b.dataset.busy; b.textContent = 'Gerar o vídeo'; syncState(); notice('Não deu para gerar o vídeo', e.message); return; }
     $('#dlg').close();
+    refresh();
   };
-  $('#dlg').className = 'dlg studiodlg';
+  $('#dlg').className = 'dlg eddlg';
   if (!$('#dlg').open) $('#dlg').showModal();
-  showTool(tab);
-  load().then(() => {  // os momentos: a mais valiosa vem escolhida (é a que o servidor mostrou primeiro)
-    if (!run || !data?.moments) return;
-    q('#st-moments').innerHTML = data.moments.map(m => `<button type="button" data-t="${m.t}" aria-pressed="${Math.abs(m.t - data.t) < 0.01}">${esc(m.label)}</button>`).join('');
-    q('#st-moments [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  });
-}
-// a folha de uma linha: o ✕ cancela e o botão principal confirma. `save(mudou)` grava (na pipeline, o PATCH); se ele falhar, a
-// mensagem aparece na folha e ela fica aberta. `run` é a pipeline (o "Ouvir" do volume toca o vídeo dela)
-function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
-  const d = { ...v };
-  const lacrados = kind === 'lacrados';
-  const nm = S.meta.narration || {};
-  let mode = nm.unavailable ? 'texto' : v.narration_mode || 'voz';  // o que o roteiro escreve
-  const body = {
-    sound: () => `<div class="kv formrows">${formSwitch('vs-sound', 'Som original', !d.mute)}
-      ${setRow('<label for="vs-music">Música</label>', `<span class="musicpick"><select id="vs-music" class="grow">${musicOptions(d.music || '')}</select>
-        <button type="button" class="btn ghost small" id="vs-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
-      <div id="vs-vol-row"><span class="k">Volume</span><span class="v">${volumeControl('vs-vol', d.music_volume, false,
-        run ? '<button type="button" class="btn ghost small" id="vs-preview" title="Ouvir 10 s do vídeo com a música neste volume">Ouvir</button>' : '')}</span></div></div>
-      <p class="kvnote">Sem o som original, ficam os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração. A música fica
-        baixinha do começo ao fim e abaixa quando alguém fala. <button type="button" class="linkbtn danger" id="vs-music-del" hidden>Apagar esta música</button></p>`,
-    script: () => `<div class="kv formrows">${formSwitch('vs-narr', `Roteiro no vídeo ${BETA}`, d.narration)}
-      <div id="vs-mode-row"><span class="k">Como</span><span class="v"><span class="seg" role="group" aria-label="Como o roteiro aparece" id="vs-mode"></span></span></div></div>
-      <p class="kvnote" id="vs-narr-note"></p>`,
-  };
-  const title = { sound: 'Som', script: 'Roteiro' }[key];
-  $('#dlgbody').innerHTML = `<form class="editcard vsheet" id="vs-form"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-    <h2>${title}</h2>${body[key]()}<p class="error" id="vs-error" hidden></p>
-    <div class="actions"><button class="btn">${ok}</button></div></form>`;
-  const q = s => $('#dlgbody').querySelector(s);
-  if (key === 'sound') {
-    const sync = () => {
-      const m = q('#vs-music').value;
-      q('#vs-vol-row').hidden = !m;
-      q('#vs-music-del').hidden = !/^u[0-9a-f]{12}$/.test(m);
-      const pre = q('#vs-preview');  // a prévia com o vídeo usa a música já salva na pipeline
-      if (pre) { pre.disabled = m !== (run?.options?.music || ''); pre.title = pre.disabled ? 'Salve a música para ouvir com o vídeo' : 'Ouvir 10 s do vídeo com a música neste volume'; }
-    };
-    q('#vs-music').dataset.prev = d.music || '';
-    q('#vs-music').onchange = async ev => { await chooseMusic(ev.target); sync(); };
-    q('#vs-music-play').onclick = ev => {
-      playMusic(q('#vs-music').value, ev.currentTarget);
-      if (musicPlayer) musicPlayer.volume = Math.min(1, (q('#vs-vol')?.value || 50) / 100);  // sem o vídeo, só uma ideia
-    };
-    q('#vs-vol').oninput = ev => {  // o número acompanha o dedo; a música tocando, também o volume
-      ev.target.nextElementSibling.textContent = `${ev.target.value}%`;
-      if (musicPlayer) musicPlayer.volume = Math.min(1, ev.target.value / 100);
-    };
-    if (q('#vs-preview')) q('#vs-preview').onclick = ev => previewSound(ev.currentTarget, q('#vs-vol').value);
-    q('#vs-music-del').onclick = async () => {  // tira a música enviada da conta (a biblioteca fica)
-      const id = q('#vs-music').value, m = S.meta.music.mine.find(x => x.id === id);
-      if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
-        text: 'Ela sai das suas músicas. As pipelines que a usam ficam sem música quando o vídeo for refeito.' })) return;
-      try { await api(`/api/music/${id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
-      S.meta.music.mine = S.meta.music.mine.filter(x => x.id !== id);
-      q('#vs-music').innerHTML = musicOptions('');
-      q('#vs-music').dataset.prev = '';
-      sync();
-    };
-    sync();
-  }
-  if (key === 'script') {
-    const sync = () => {
-      const on = q('#vs-narr').checked;
-      q('#vs-mode-row').hidden = !on;
-      patch(q('#vs-mode'), Object.entries(nm.modes || {}).map(([k, label]) =>
-        `<button type="button" data-mode="${k}" aria-pressed="${k === mode}" ${nm.unavailable && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join(''));
-      q('#vs-narr-note').textContent = !on ? 'Um narrador comenta, ou textos curtos aparecem na tela, sem dar spoiler. O roteiro fica editável na pipeline.'
-        : NARR_LABEL[mode](lacrados) + (nm.unavailable ? `. Para o narrador, ${nm.unavailable}` : '') + '. O roteiro fica editável na pipeline.';
-    };
-    q('#vs-narr').onchange = sync;
-    q('#vs-mode').onclick = ev => { const b = ev.target.closest('button[data-mode]'); if (b && !b.disabled) { mode = b.dataset.mode; sync(); } };
-    sync();
-  }
-  $('#dlg').className = 'dlg narrow';
-  if (!$('#dlg').open) $('#dlg').showModal();
-  $('#dlg').addEventListener('close', () => {  // a música e a prévia não continuam tocando com a folha fechada
+  $('#dlg').addEventListener('close', () => {  // fechar guarda o que falta (nada se perde) e para a música
+    flushAll();
+    seq++;
     if (musicPlayer) { musicPlayer.pause(); musicPlayer = null; }
     if (soundPreview) { soundPreview.pause(); soundPreview = null; }
+    renderRun();
   }, { once: true });
-  q('#vs-form').onsubmit = async ev => {
-    ev.preventDefault();
-    if (key === 'sound') { d.mute = !q('#vs-sound').checked; d.music = q('#vs-music').value; d.music_volume = +q('#vs-vol').value; }
-    if (key === 'script') { d.narration = q('#vs-narr').checked; d.narration_mode = mode; }
-    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-    const changed = Object.fromEntries(Object.keys(d).filter(k => !same(d[k], v[k]) && !(k === 'music_volume' && !d.music)).map(k => [k, d[k]]));
-    const btn = ev.submitter || q('#vs-form .actions .btn:last-child');
-    btn.disabled = true;
-    try { if (Object.keys(changed).length) await save(changed); }
-    catch (e) { q('#vs-error').textContent = e.message; q('#vs-error').hidden = false; btn.disabled = false; return; }
-    $('#dlg').close();
-  };
+  syncState();
+  showTool(firstTool);
+  if (firstLine != null && lines()[firstLine]?.tela) goLine(firstLine);
+  else load();
 }
 
 // ---- nova pipeline ----

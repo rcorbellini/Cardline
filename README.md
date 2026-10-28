@@ -366,24 +366,21 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    foil** (não aparece na abertura de Lorcana, em que a foil vem da estrutura do booster). Na abertura, a última linha é
    **Liberar o vídeo para os perfis parceiros**, sempre desligada.
 
-   A nova pipeline já começa com as opções da **última que você criou** (guardadas na conta, valem em qualquer
-   aparelho): a moeda, as chaves ligadas ou desligadas, o logo e as cores. A única que não fica guardada é
+   A nova pipeline já começa com as opções da **última que você criou ou ajustou no Estúdio** (guardadas na conta,
+   valem em qualquer aparelho): a moeda, as chaves ligadas ou desligadas, o logo, as cores e o som. A única que não fica guardada é
    **Liberar o vídeo para os perfis parceiros**: a autorização vale por vídeo e precisa ser ligada a cada envio (um
    consentimento já marcado não vale como consentimento na LGPD).
    **As 3 cartas mais valiosas na capa** (só na abertura, com o overlay) põe na capa as cartas do set que valem
-   mais e podem sair no booster, com o preço, balançando de leve em 3D; na pipeline, a linha **Destaques** liga ou
-   desliga depois (o vídeo é refeito ao reprocessar).
-   **Som original** desligado (folha Som; abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o som de cada
-   etiqueta e os aplausos) e, se ligada, a narração. Na pipeline, a folha **Som** muda depois, e vale ao
-   reprocessar.
+   mais e podem sair no booster, com o preço, balançando de leve em 3D; liga e desliga no Estúdio, em **Estilo**.
+   **Som original** desligado (no Estúdio, em **Som**; abertura e selados, com o overlay) deixa o vídeo só com os efeitos (o
+   som de cada etiqueta e os aplausos) e, se ligada, a narração.
    **Música de fundo** (abertura e selados, com o overlay): uma das 13 faixas livres que vêm com o cardline, no menu
    por clima: Animadas, Piratas e aventura, Magia e mistério e Épicas (CC0, do OpenGameArt; a lista está em
    `cardline/assets/music/LICENSE.md`) ou uma sua (**Enviar uma música…**: MP3, M4A,
    OGG ou WAV, até 30 MB; fica guardada para as próximas e **Apagar esta música** a tira). ▶ toca a escolhida. Ela
-   fica ~15 dB abaixo da fala, abaixa mais quando alguém fala, repete se for curta e entra e sai suave. Na pipeline,
-   a folha **Som** troca a música depois e refaz só a mistura (o último passo), sem o overlay. O **volume** (5% a 100%; 50% é
-   o padrão) fica logo abaixo; na pipeline, **Ouvir** toca 10 s do vídeo, de onde ele está, com a música já salva naquele
-   volume, sem refazer nada. Música com direitos autorais pode ser bloqueada ou silenciada pelo YouTube e pelo Instagram.
+   fica ~15 dB abaixo da fala, abaixa mais quando alguém fala, repete se for curta e entra e sai suave. Trocar a música
+   no Estúdio refaz só a mistura (o último passo), sem o overlay. O **volume** (5% a 100%; 50% é o padrão) fica logo abaixo,
+   e **Ouvir** toca 10 s do vídeo com a música naquele volume, sem refazer nada. Música com direitos autorais pode ser bloqueada ou silenciada pelo YouTube e pelo Instagram.
 6. Na pipeline, **Original enviado** mostra o vídeo ou a foto que você mandou, para saber qual pipeline é qual (só o dono e o
    administrador abrem). O administrador também pode, em qualquer pipeline, corrigir, mudar as opções, reprocessar e excluir
    (o dono recebe um aviso); postar nas redes continua de quem é dono.
@@ -511,12 +508,24 @@ No detalhe de uma pipeline:
 - **Passos** com status, mensagem e tempo de cada um. O passo em andamento mostra a barra de progresso. Os que não
   rodaram (desligados, ou que não existiam quando a pipeline rodou) saem da lista e ficam numa linha embaixo dela,
   "Não rodaram: …", com o motivo quando não é só "desligado".
-- **Vídeo com overlay** para assistir ou baixar (com narração, **Com/Sem** escolhe a versão) e, embaixo do player, as
-  mesmas linhas da nova pipeline: **Moeda** (US$ ou R$), **Como o vídeo fica** (o Estúdio, agora com o quadro do vídeo
-  de verdade e as suas cartas: os momentos embaixo do quadro trocam de carta) e **Som**. Cada linha abre o mesmo Estúdio
-  ou a mesma folha da nova pipeline, e **Salvar** grava. O vídeo fica desatualizado, e o aviso **Vídeo
-  desatualizado** aparece no card com **Refazer o vídeo** (refaz a partir do overlay, sem identificar as cartas de novo;
-  com edições nas cartas pendentes, **Reprocessar**). O **log** da execução é só do administrador.
+- **O vídeo** para assistir ou baixar (com narração, **Com/Sem** escolhe a versão) e, embaixo do player, **Editar o
+  vídeo**, com o resumo do que está escolhido. Ele abre o **Estúdio**, a etapa de depois de enviar, em tela inteira, como
+  um editor de vídeo: o quadro do seu vídeo com o painel do total, a etiqueta, os logos e os textos do roteiro por cima; o
+  **↶**/**↷** e a **linha do tempo** embaixo (uma pílula por carta e uma por texto na tela, que levam o quadro àquele
+  instante); e a barra de ferramentas no pé. **Estilo**: a **Moeda** (US$ ou R$), as cores do overlay, os painéis e o fundo
+  (veja **Estilo do overlay** acima) e, na abertura, **As 3 cartas mais valiosas na capa** e **Evolução das listas no
+  vídeo**. **Painel**: no alto ou embaixo (embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela) e o tamanho
+  (80% a 125%). **Etiqueta**: o tamanho (80% a 130%). **Logos**: **O seu logo** (vem com o logo padrão,
+  `data/logos/padrao.png`; **Trocar o seu logo** usa outra imagem, PNG com fundo transparente fica melhor) e **Logo do
+  cardline**, com o lugar, o **Tamanho**, o **Giro** e a **Transparência** (o do cardline encolhe até 70% e fica no máximo
+  60% transparente). **Textos**: o texto de cada fala que aparece na tela, o estilo, o lugar, a cor, o tamanho e o giro.
+  **Som**: **Som original**, a **Música** de fundo (▶ toca; **Enviar uma música…** usa a sua), o **Volume** e o **Ouvir**
+  (10 s do vídeo com a música). No quadro, tocar escolhe a peça (e abre a ferramenta dela), um dedo arrasta e dois fazem a
+  pinça (o tamanho) e giram. O painel, a etiqueta e os textos vêm desenhados pelo mesmo código do vídeo: o que aparece é o
+  que sai. Tudo se guarda sozinho, em segundo plano (em cima, "Guardando…" e depois "Guardado"), e o que você mudou vira o
+  estilo da próxima pipeline. **Gerar o vídeo** refaz o vídeo com o que está guardado, sem identificar as cartas de novo
+  (com edições nas cartas pendentes, o aviso **Vídeo desatualizado** do card oferece **Reprocessar**). O **log** da
+  execução é só do administrador.
 - **Roteiro**: **Editar este vídeo** liga o roteiro numa pipeline já feita, no modo escolhido (Narrador, Texto na
   tela ou Os dois). O painel tem **Todas as falas** (Narrador e texto, Só o narrador ou Só o texto, em todas de uma vez),
   a **voz do narrador** (as 58 do XTTS-v2, agrupadas em graves, médias e agudas pelo tom; ▶ toca uma amostra) e as falas.
@@ -524,10 +533,9 @@ No detalhe de uma pipeline:
   vídeo àquele momento). Cada fala responde duas perguntas: **Quem fala** (**Narrador**, **Você** ou **Ninguém**) e
   **Na tela** (a chave), e uma frase embaixo diz o que vai acontecer. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
   a **posição** (fora da carta, o padrão, que procura a faixa livre do quadro naquele trecho; ou no alto, em cima, no
-  meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
-  refazer nada, e ali dá para **arrastar o texto** para onde quiser e, com dois dedos, fazer a **pinça** (o tamanho) e **girar**
-  (também pelos controles Tamanho e Giro; com o dedo, o mouse ou as setas;
-  a posição vira "Arrastado", e "Voltar ao lugar automático" desfaz). Em **Você**, **Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
+  meio ou embaixo) e a **cor**; **Ajustar no vídeo** abre o Estúdio naquele texto, para **arrastar** para onde quiser e,
+  com dois dedos, fazer a **pinça** (o tamanho) e **girar** (também pelos controles Tamanho e Giro; a posição vira
+  "Arrastado"). Em **Você**, **Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
   cardline.com.br, com https): ela entra no lugar do narrador, no mesmo volume, e o texto vira opcional. Depois,
   **▶ Ouvir** ou **Gravar de novo**; escolher Narrador ou Ninguém tira a gravação da fala. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram
   (e espera enquanto alguma fala não sai no vídeo); **Escrever outro roteiro** troca por um novo, no modo escolhido no
@@ -920,8 +928,8 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PUT | `/api/runs/{id}/narration` | `{"lines": [{"t": 6.2, "texto": "Hakuna matata... sei."}, {"t": 9, "texto": "Lendária!", "voz": false, "tela": {"estilo": "manga", "cor": "#FFD60A", "pos": "meio"}}]}`: salva o roteiro editado (vale na próxima narração). `voz` vem ligada se faltar; `tela` põe a fala escrita no vídeo (`estilo`: `destaque`, `manga`, `placa` ou `arco`; `pos`: `alto`, `topo`, `meio` ou `baixo`), com até 60 letras |
 | POST | `/api/runs/{id}/narration/recording` | o corpo é o áudio gravado na página (webm, ogg, m4a; até 1 minuto): guarda em `narracao/gravacoes/` (mono, sem o silêncio das pontas) e devolve `{"gravacao": "….wav", "dur": 1.6}` para a fala (`"gravacao"` no `PUT` do roteiro) |
 | GET | `/api/runs/{id}/narration/recording/{nome}` | ouvir uma gravação (só o dono) |
-| GET | `/api/runs/{id}/studio?t=9&colors=…&layout={…}` | o quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do total e a etiqueta desenhados pelo código do vídeo, com as cores e o lugar pedidos (sem vir, os da pipeline), cada um com o centro e a caixa em frações do quadro, e os momentos (cada carta ou booster); só o dono |
-| GET | `/api/runs/{id}/narration/preview?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio&tamanho=70` | o quadro do vídeo com overlay naquele instante, com o texto na tela (JPEG; só o dono; `tamanho` de 40 a 150, em %; `pos=livre&x=0.5&y=0.8` põe o centro onde a pessoa arrastou). O cabeçalho `X-Caption-Place` traz o centro e a caixa do texto (frações do quadro); `parte=fundo` devolve o quadro sem o texto, e `parte=texto` só o texto, num PNG transparente |
+| GET | `/api/runs/{id}/studio?t=9&colors=…&layout={…}&currency=BRL` | o quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do total e a etiqueta desenhados pelo código do vídeo, com as cores, o lugar e a moeda pedidos (sem vir, os da pipeline), cada um com o centro e a caixa em frações do quadro, e os momentos (cada carta ou booster); só o dono |
+| GET | `/api/runs/{id}/studio/text?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio&tamanho=70` | um texto do roteiro como peça do Estúdio: o desenho (PNG em data URL, sem o giro, que a página aplica) e onde ele fica no instante `t` do vídeo editado (`x`, `y`, `w`, `h`, em frações do quadro); `pos=livre&x=0.5&y=0.8` põe o centro onde a pessoa arrastou; só o dono |
 | POST | `/api/runs/{id}/narration/new` | descarta o roteiro: a próxima narração escreve outro |
 | GET | `/api/youtube` | cliente configurado, canal conectado e a espera do código de conexão |
 | POST | `/api/youtube/client` | `{"client_id": "…", "client_secret": "…"}`: salva o cliente OAuth |

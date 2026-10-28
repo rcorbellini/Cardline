@@ -69,15 +69,19 @@ Os testes não rodam o JavaScript da página.
   arquivo é uma foto (`syncDrop()`).
 - `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa desligada.
 - **As opções do vídeo** ficam no objeto `newVideo` (os nomes de `runs.options`: `overlay`, `colors`, `top_cards`,
-  `list_progress`, `logo`, `brand`, `layout`, `mute`, `music`, `music_volume`, `narration`, `narration_mode`). As linhas
-  saem de `videoRowsHtml(v, …)`: **Como o vídeo fica** abre `openStudio(v, { save })` (o Estúdio: as cores, os destaques,
-  o painel, a etiqueta e os logos, num quadro do vídeo), e Som e Roteiro abrem `videoSheet(chave, v, { save })`. Os dois
-  devolvem só o que mudou. A página da pipeline usa as mesmas funções, e o `save` dela faz o `PATCH /api/runs/{id}`.
-  Opção nova de vídeo entra no resumo (`videoSummary`), no Estúdio ou numa folha, e no envio.
+  `list_progress`, `logo`, `brand`, `layout`, `mute`, `music`, `music_volume`, `narration`, `narration_mode`), que vem das
+  `prefs` e vai no envio. O formulário só mostra a chave "Gerar o vídeo": ele é a etapa de antes (o que a leitura das cartas
+  precisa), e o vídeo se ajusta depois.
+- **O Estúdio** é a etapa de depois: `openStudio(pipeline, { tool, line })`, aberto pelo **Editar o vídeo** da página da
+  pipeline (e pelo "Ajustar no vídeo" de cada fala do roteiro, na ferramenta Textos). O que muda vai sozinho para o
+  servidor: as opções por `saveRunVideo` → `saveRunOptions` (um `PATCH` em fila; `withPending` não deixa a atualização da
+  página desfazer), e os textos com o roteiro (`scriptPayload()`, `PUT /narration`). O servidor guarda o estilo mexido como
+  o da próxima pipeline. Opção nova de vídeo entra no Estúdio (uma ferramenta ou um controle), no resumo (`videoSummary`) e
+  no `PATCH`.
 - **O quadro do Estúdio** é o `studioStage(caixa, { pieces, bg, aspect, … })`: as peças por cima de um quadro do vídeo, com
   os gestos (um dedo arrasta, dois fazem a pinça e giram), os encaixes e as regras de cada peça. O lugar guardado é só o
   que difere do padrão (`layoutOf`), no formato de `overlay.parse_layout`.
-- As cores do overlay usam `setColors(caixa, cores)` e `readColors(caixa)`, dentro da folha Estilo: o seletor muda uma cor
+- As cores do overlay usam `setColors(caixa, cores)` e `readColors(caixa)`, na ferramenta Estilo do Estúdio: o seletor muda uma cor
   por vez (quadrado de saturação e brilho, matiz, código, conta-gotas onde o navegador tem), com sugestões, combinações
   prontas (`OV_THEMES`) e o contraste com o fundo. Os valores ficam nos `[data-ovcolor]`.
 - O envio vai em partes (`uploadVideo`, 32 MB cada, por causa do limite do Cloudflare) e depois faz o

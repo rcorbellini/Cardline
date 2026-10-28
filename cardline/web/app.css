@@ -926,23 +926,8 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 .droptext { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .droptext strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .droptext small { font-size: 12.5px; }
-/* as linhas do vídeo com os preços: a linha inteira é o botão que abre a folha, com o resumo cinza e a seta */
-.kv > div.vrow { padding: 0; }
-.vrow button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 8px 0; border: 0; background: none;
-  color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; min-width: 0; }
-.vrow button:disabled { cursor: default; opacity: .55; }
-.vrow .k { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.vrow .v { flex: 1 1 0; width: 0; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; text-align: right; }
-.vrow .chev { margin-left: 2px; }
-.vrow button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .vdots { display: inline-flex; gap: 3px; vertical-align: -2px; margin-right: 6px; }
 .vdots i { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
-.vsheet .kv { margin-top: 14px; }
-.vsheet .vlogo img { width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: var(--panel-2); }
-.vsheet .musicpick { flex: 1; min-width: 0; }
-.vsheet .musicpick select, .vsheet .musicpick .menusel { flex: 1; width: 0; min-width: 0; max-width: none; }
-.vsheet #vs-vol-row .v { flex: 1; }
-.vsheet #vs-vol-row .musicvol input { max-width: none; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .fields .wide { grid-column: 1 / -1; }
 .fields label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
@@ -1120,21 +1105,6 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .musicvol input { flex: 1; width: 0; min-width: 60px; max-width: 220px; accent-color: var(--accent); }
 .musicvol output { min-width: 3em; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 .musicpick .btn.small { flex: none; min-width: 36px; }
-dialog.capprev { padding: 44px 16px 16px; }
-dialog.capprev img { display: block; width: 100%; max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); object-fit: contain; border-radius: 10px; }
-dialog.capprev p { margin: 8px 0 0; }
-dialog.capprev img.loading { opacity: .55; transition: opacity .2s; }
-.capstage { position: relative; border-radius: 10px; }
-.capstage.movable { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
-.capstage.movable:active { cursor: grabbing; }
-.capstage:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.capstage img { -webkit-user-drag: none; }
-/* o texto arrastado: só o texto, um pouco translúcido e com sombra enquanto segue o dedo (Apple, HIG Drag and drop) */
-dialog.capprev img.capghost { position: absolute; width: auto; max-height: none; border-radius: 0; pointer-events: none; }
-.capghost.lifted { opacity: .85; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .45)); }
-/* o tamanho e o giro enquanto os dedos fazem a pinça (como a régua do Fotos), em cima do quadro */
-.capread { position: absolute; top: 10px; left: 50%; translate: -50% 0; padding: 5px 10px; border-radius: 999px; pointer-events: none;
-  background: rgb(10 12 22 / .78); color: #fff; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .capsize { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .capsize input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .capsize span { flex: none; width: 4.6em; }  /* Tamanho e Giro com os controles alinhados */
@@ -2362,7 +2332,8 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .msbar i { display: block; height: 100%; border-radius: inherit; background: var(--story-ink); }
 .kv > div:has(+ div[hidden]:last-child) { border-bottom: 0; }  /* a linha antes de uma última escondida (o volume sem música) fica sem o fio */
 /* o card do vídeo na pipeline: o player, o aviso de vídeo desatualizado (com o refazer) e as linhas das opções */
-.videobox .vrows { margin-top: 12px; }
+.videdit { display: grid; gap: 6px; justify-items: start; margin-top: 12px; }
+.videdit .vidsum { margin: 0; font-size: 13px; }
 .vidpend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding: 10px 14px; border-radius: 14px;
   background: color-mix(in srgb, var(--text) 5%, transparent); }
 .vidpend p { margin: 0; flex: 1 1 200px; min-width: 0; font-size: 13.5px; color: var(--muted); }
@@ -2393,46 +2364,60 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
   background: rgb(10 12 22 / .8); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
 .stg-read { top: 8px; font-variant-numeric: tabular-nums; }
 .stg-hint { bottom: 10px; white-space: normal; text-align: center; border-radius: 12px; width: max-content; }
-/* o Estúdio do vídeo (openStudio, docs/design.md "O Estúdio do vídeo"): a tela inteira no celular, um diálogo grande no
-   computador. Em cima, o ✕ (sai sem salvar), o título, o desfazer e o principal; o quadro com os momentos; e as ferramentas
-   num seletor, com os controles da escolhida embaixo. No computador, o quadro à esquerda e as ferramentas à direita */
-dialog.dlg.studiodlg { width: min(1100px, calc(100vw - 32px)); height: min(900px, calc(100dvh - 48px)); overflow: hidden; }
-.studio { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
-.st-top { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; }
-.st-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; text-align: center; }
-#dlg .st-top .close { position: static; }  /* no Estúdio o ✕ fica na barra, à esquerda (cancelar), e não preso no canto */
-.st-top .iconbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.st-top .btn { min-width: 84px; }
-.st-main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; padding: 0 14px 16px; overflow-y: auto;
-  overscroll-behavior: contain; min-height: 0; }
-.st-view { display: grid; gap: 10px; min-width: 0; }
-.st-stage { min-height: 120px; display: grid; place-items: center; }
-.st-stage .stg { width: min(100%, calc(56dvh * var(--ar))); }
-.st-stage.loading .stg-pc[data-k="hud"], .st-stage.loading .stg-pc[data-k="tag"] { filter: saturate(.6) brightness(.85); transition: filter .2s; }
-.st-sample { text-align: center; }
-.st-moments { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
-.st-moments button { flex: none; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); padding: 6px 11px;
-  font: inherit; font-size: 12.5px; cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.st-moments button[aria-pressed="true"] { color: var(--text); border-color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
-.st-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.st-tools { display: flex; } .st-tools button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
-.st-insp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-.st-insp > .seg { display: flex; } .st-insp > .seg button { flex: 1 1 0; min-width: 0; }
-.st-insp .capsize { margin-top: 2px; }
-.st-insp .capsize span { width: 7.4em; }  /* "Transparência" é o rótulo mais longo */
-.st-insp > .linkbtn { justify-self: start; }
-.st-insp .vlogo img { width: 26px; height: 26px; object-fit: contain; vertical-align: middle; margin-right: 8px; }
-.studio .ovpreview { display: none; }  /* o quadro do Estúdio já mostra as cores no painel e na etiqueta de verdade */
-@media (max-width: 640px) {
-  /* a tela inteira, num fundo só (como o editor do Fotos): o quadro preso no alto precisa de um fundo opaco */
-  #dlg.studiodlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; margin: 0; background: var(--bg);
-    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-  /* o quadro fica preso no alto e as ferramentas rolam por baixo: mexer nas cores sem perder o vídeo de vista */
-  .st-view { position: sticky; top: 0; z-index: 2; padding-bottom: 8px; background: var(--bg); }
-  .st-stage .stg { width: min(100%, calc(42dvh * var(--ar))); }
-}
+/* o Estúdio (openStudio, docs/design.md "O Estúdio do vídeo"): a tela inteira, como um editor de vídeo. Em cima, o ✕, o título
+   com o estado de guardar, o desfazer, o refazer e o "Gerar o vídeo"; o quadro e a linha do tempo; os controles da ferramenta e,
+   no pé, a barra de ferramentas (ícone e nome, a lente escorre). No computador, o quadro à esquerda e as ferramentas à direita */
+#dlg.eddlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; background: var(--bg);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#dlg.eddlg #dlgbody { flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column; }
+.ed { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; }
+.ed-top { display: flex; align-items: center; gap: 6px; padding: 8px 12px; }
+#dlg .ed-top .close { position: static; }  /* no Estúdio o ✕ fica na barra, à esquerda, e não preso no canto */
+.ed-title { flex: 1; min-width: 0; display: grid; text-align: center; line-height: 1.25; }
+.ed-title h2 { margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-state { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-bar .iconbtn svg, .ed-tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ed-top .btn { flex: none; padding: 0 14px; }
+.ed-view { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-height: 0; padding: 4px 12px 8px; }
+.ed-stage { container-type: size; min-height: 0; display: grid; place-items: center; }
+.ed-stage .stg { width: min(100cqw, calc(100cqh * var(--ar))); }
+.ed-stage.loading .stg-pc[data-k="hud"], .ed-stage.loading .stg-pc[data-k="tag"] { filter: saturate(.6) brightness(.85); transition: filter .2s; }
+/* embaixo do quadro, o desfazer e o refazer (como a linha do play no CapCut) e a linha do tempo: uma pílula por carta e por texto
+   (com o T), na ordem do vídeo; a de agora fica marcada */
+.ed-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ed-bar .iconbtn { flex: none; width: 36px; height: 36px; }
+.ed-bar .iconbtn:disabled { opacity: .4; }
+.ed-time { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.ed-time button { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 999px; background: none;
+  color: var(--muted); padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; max-width: 200px; }
+.ed-time button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-time button b { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; font-size: 11px; line-height: 1;
+  background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
+.ed-time button[aria-pressed="true"] { color: var(--text); border-color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.ed-side { display: contents; }
+.ed-insp { order: 3; max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; display: grid;
+  grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; border-top: 1px solid var(--line); }
+.ed-insp > .seg { display: flex; } .ed-insp > .seg button { flex: 1 1 0; min-width: 0; }
+.ed-insp .capsize { margin-top: 2px; }
+.ed-insp .capsize span { width: 7.4em; }  /* "Transparência" é o rótulo mais longo */
+.ed-insp > .linkbtn { justify-self: start; }
+.ed-insp .vlogo img { width: 26px; height: 26px; object-fit: contain; vertical-align: middle; margin-right: 8px; }
+.ed-insp .ovpreview { display: none; }  /* o quadro já mostra as cores no painel e na etiqueta de verdade */
+.ed-insp .musicpick { flex: 1; min-width: 0; }
+.ed-insp .musicpick select, .ed-insp .musicpick .menusel { flex: 1; width: 0; min-width: 0; max-width: none; }
+.ed-insp #ed-vol-row .v { flex: 1; }
+.ed-insp #ed-vol-row .musicvol input { max-width: none; }
+.ed-empty { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.ed-sub { margin: 0; font-weight: 600; }
+.ed-text { width: 100%; resize: vertical; min-height: 56px; font: inherit; font-size: 15px; }
+.ed-tools { order: 4; display: flex; margin: 0 10px 8px; }
+.ed-tools.seg button { flex: 1 1 0; min-width: 0; height: auto; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; font-size: 11px; }
+.ed-tools.seg button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 900px) {
-  .st-main { grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); align-items: start; gap: 22px; padding: 4px 22px 22px; }
-  .st-view { position: sticky; top: 0; }
-  .st-stage .stg { width: min(100%, calc(74dvh * var(--ar))); }
+  .ed { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto minmax(0, 1fr); }
+  .ed-top { grid-column: 1 / -1; padding: 10px 18px; }
+  .ed-view { padding: 6px 12px 16px 22px; }
+  .ed-side { display: flex; flex-direction: column; min-height: 0; padding: 6px 22px 16px 10px; gap: 12px; }
+  .ed-tools { order: 0; margin: 0; }
+  .ed-insp { max-height: none; flex: 1; border: 0; padding: 4px 2px; }
 }

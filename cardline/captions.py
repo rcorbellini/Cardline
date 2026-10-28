@@ -13,12 +13,9 @@ from __future__ import annotations
 
 import colorsys
 import hashlib
-import io
 import math
 import random
-import subprocess
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -418,45 +415,20 @@ def center(screen: dict, sprite_size: tuple[int, int], size: tuple[int, int]) ->
             min(max(H * y, half_h), H - half_h))
 
 
-PARTS = ("quadro", "fundo", "texto")
-
-
-def preview(video: Path, t: float, text: str, screen: dict, width: int = 540, layout: Layout | None = None,
-            part: str = "quadro") -> tuple[bytes, dict]:
-    """O quadro do vídeo no instante `t` com o texto já inteiro na tela, em JPEG (a prévia da página), e onde o texto
-    ficou: o centro (`x`, `y`) e a caixa que ele ocupa (`box`), em frações do quadro, para a página arrastar. As outras
-    partes servem ao arraste: o "fundo" é o mesmo quadro sem o texto, e o "texto" é só o texto, num PNG transparente
-    do tamanho da caixa."""
-    from .video import ffmpeg_exe, probe
-
-    info = probe(video)
+def piece(text: str, screen: dict, t0: float, size: tuple[int, int], layout: Layout | None = None,
+          width: int = 540) -> tuple[Image.Image, dict]:
+    """O texto como peça do Estúdio: o desenho parado como fica depois de entrar, sem o giro da pessoa (a página gira a
+    peça), reduzido para o quadro da página (`width` de largura), e onde ele fica no vídeo: o centro (`x`, `y`) e a caixa
+    sem o giro (`w`, `h`), em frações do quadro. O lugar automático ("fora da carta") é o que o vídeo usa naquele trecho."""
+    W, H = size
     dur = duration(text)
-    at = min(max(0.0, t + min(1.0, dur / 2)), max(0.0, info.duration - 0.1))  # o quadro de quando o texto já está inteiro
-    png = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
-                          "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, check=True).stdout
-    frame = np.asarray(Image.open(io.BytesIO(png)).convert("RGB")).copy()
-    H, W = frame.shape[:2]
-    screen = resolve(screen, text, t, dur, layout, (W, H))
-    cx, cy = center(screen, sprite(text, screen["estilo"], screen["cor"], round(min(W, H) * size_of(screen) / 100)).size, (W, H))
-    place = {"x": round(cx / W, 4), "y": round(cy / H, 4)}
-    # o texto sozinho: desenhado no preto e no branco, a diferença dá a transparência (e a cor, sem o fundo)
-    on_black, on_white, bare = np.zeros_like(frame), np.full_like(frame, 255), frame.copy()
-    for f in (on_black, on_white, frame):
-        draw(f, text, screen, min(1.0, dur / 2), dur)
-    alpha = 1 - (on_white.astype(np.float32) - on_black).mean(axis=2) / 255
-    rows, cols = np.nonzero(alpha > 0.004)
-    box = (cols.min(), rows.min(), cols.max() + 1, rows.max() + 1) if len(rows) else (0, 0, 1, 1)
-    if len(rows):
-        place["box"] = [round(box[0] / W, 4), round(box[1] / H, 4), round(box[2] / W, 4), round(box[3] / H, 4)]
-    buf = io.BytesIO()
-    k = width / W
-    if part == "texto":
-        a = np.clip(alpha, 1e-3, 1)[..., None]
-        rgba = np.dstack([np.clip(on_black / a, 0, 255), alpha * 255]).astype(np.uint8)
-        img = Image.fromarray(rgba, "RGBA").crop(box)
-        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
-        img.save(buf, "PNG")
-        return buf.getvalue(), place
-    img = Image.fromarray(bare if part == "fundo" else frame).resize((width, round(H * k)), Image.LANCZOS)
-    img.save(buf, "JPEG", quality=85)
-    return buf.getvalue(), place
+    screen = resolve(screen, text, t0, dur, layout, size)
+    img = sprite(text, screen["estilo"], screen["cor"], round(min(W, H) * size_of(screen) / 100))
+    cx, cy = center(screen, img.size, size)
+    scale, angle, *_ = pose(screen["estilo"], min(1.0, dur / 2), dur)
+    k = scale * min(1.0, 0.98 * W / img.width) * screen.get("escala", 1.0)
+    if angle:  # a inclinação do estilo (a placa fica torta) é do desenho; o giro da pessoa, a página aplica
+        img = img.rotate(angle, resample=Image.BICUBIC, expand=True)
+    w, h = img.width * k, img.height * k
+    shown = img.resize((max(1, round(w * width / W)), max(1, round(h * width / W))), Image.LANCZOS)
+    return shown, {"x": round(cx / W, 4), "y": round(cy / H, 4), "w": round(w / W, 4), "h": round(h / H, 4)}

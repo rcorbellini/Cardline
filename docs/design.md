@@ -707,6 +707,11 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Editores de vídeo (lidos em 28/10/2026, em guias e páginas de ajuda; não abrimos os apps), para separar o antes e o depois de
+  enviar e para o Estúdio: CapCut (a prévia, a linha do tempo e a barra de ferramentas embaixo; tocar no texto da prévia
+  escolhe), Edits do Instagram (o desfazer acima da linha do tempo; o vídeo entra primeiro, a edição vem depois), TikTok
+  (editar antes da tela de postar), YouTube Studio (preencher enquanto processa) e iMovie (a pinça no título). Os links estão
+  em "Antes e depois de enviar". Para guardar sem esperar o servidor: RxDB, *Optimistic UI*, e VP0, *local-first*.
 - Apple, HIG Gestures, Sliders e Toolbars (lidos em 28/10/2026, pelo `human-interface-guidelines/<página>.json`), para o
   quadro do Estúdio: "Give people more than one way to interact with your app"; "Indicate when a gesture isn't available";
   custom gestures "Not the only way to perform an important action"; a opacidade de 0 a 100% num controle deslizante
@@ -958,11 +963,10 @@ mesmo em todos os gráficos:
 
 ### O quadro do Estúdio (28/10/2026, pedido do dono)
 O dono pediu para mexer nos logos (e, depois, no painel do topo e nos textos) com os dedos: pinça, giro e transparência.
-A proposta aprovada está no artifact "Estúdio do vídeo". O quadro (`studioStage`) é o mesmo em todo lugar que mexe em peças
-do vídeo: o Estúdio (veja "O Estúdio do vídeo").
-- **O quadro** é um quadro do vídeo, na proporção dele (o `<video>` parado em 1 s: na página da pipeline, o enviado; na nova
-  pipeline, o arquivo escolhido, por um `blob:`), com as peças por cima, medidas em `cqw` para encolherem junto. Sem
-  vídeo, um fundo escuro. A altura fica em até 52% da tela.
+A proposta aprovada está no artifact "Estúdio do vídeo". O quadro (`studioStage`) é o do Estúdio (veja "O Estúdio do vídeo").
+- **O quadro** é um quadro do vídeo enviado, na proporção dele, com as peças por cima, medidas em `cqw` para encolherem
+  junto. Ele ocupa o espaço que sobra entre a barra de cima e a linha do tempo (`container-type: size` no `.ed-stage`). A
+  peça maior que o quadro fica no meio, em vez de pular para o canto.
 - **Os gestos** seguem os editores de foto e de Stories: tocar escolhe (a moldura tracejada branca), um dedo arrasta, dois
   fazem a pinça e giram, e o meio dos dedos leva a peça junto. Os dois dedos valem em qualquer lugar do quadro, sobre a
   peça escolhida (a peça pequena não cabe dois dedos). O toque fora, sem pinça, larga a peça. O arraste começa depois de
@@ -985,31 +989,52 @@ do vídeo: o Estúdio (veja "O Estúdio do vídeo").
   cima, ou a de baixo quando ele está embaixo); embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela, o cartão
   das listas fica logo acima do painel, o preço voa para o total lá embaixo e o booster da capa pousa no ícone dele.
 
-### O Estúdio do vídeo (28/10/2026, pedido do dono)
-"Como isso fica tudo junto e como fica um preview, podendo talvez editar tudo." O Estúdio (`openStudio`) junta num lugar
-só o que eram as folhas Estilo, Destaques e Logos, com o quadro do vídeo no meio. Desenho do editor do Fotos e dos
-Stories: o quadro em cima, as ferramentas embaixo, os controles da ferramenta escolhida.
-- **A linha "Como o vídeo fica"** abre o Estúdio (na nova pipeline e na página da pipeline). O resumo dela junta as
-  bolinhas das cores, "painel embaixo", os logos e os destaques. Som e Roteiro continuam como folhas.
-- **A tela:** no celular, a tela inteira, num fundo opaco, com o quadro (e os momentos e as ferramentas) preso no alto e os
-  controles rolando por baixo; no computador, um diálogo grande com o quadro à esquerda e os controles à direita. Em cima:
-  o ✕ à esquerda (sai sem guardar, como o Cancelar das folhas), o título, o **↶** (desfaz cada mudança: um gesto, um
-  controle solto, uma cor) e o principal à direita ("Pronto" na nova pipeline, "Salvar" na página).
-- **As ferramentas** são um `.seg` (a lente desliza): **Estilo** (o seletor de cores, sem a prévia dele, que o quadro já
-  mostra, e os destaques na abertura), **Painel**, **Etiqueta** e **Logos**. Tocar numa peça do quadro abre a ferramenta
-  dela.
-- **O quadro é fiel:** o painel e a etiqueta vêm do servidor (`/api/runs/{id}/studio`), desenhados pelo `Overlay`, num
-  PNG cada, com o centro e a caixa. Durante o gesto a página só move e aumenta a imagem; quando o dedo solta (ou a cor
-  para de mudar, 350 ms), ela pede de novo, e o painel e a etiqueta chegam no lugar e na cor de verdade (enquanto isso,
-  ficam um pouco apagados, `.loading`). Os logos a página desenha sozinha (a imagem é a mesma do vídeo).
-- **Os momentos** (só na página da pipeline): uma pílula por carta (ou booster), começando pela mais valiosa; trocar pede o
-  quadro do vídeo enviado naquele instante. Na nova pipeline as cartas ainda não foram lidas: o quadro é o do vídeo
-  escolhido (um `<video>` do próprio aparelho) com uma carta de exemplo (`/api/studio/sample`), e a frase embaixo diz isso.
-- **O painel** se arrasta só na vertical e encaixa no alto ou embaixo ao soltar; não gira (o quadro avisa). A **etiqueta**
-  não sai do lugar (ela acompanha a carta): o quadro avisa "A etiqueta acompanha a carta: aqui muda o tamanho", e a
-  pinça muda o tamanho.
-- **O que ficou de fora:** os textos do roteiro continuam no **Ver** de cada fala (que já tem a pinça e o giro), e a
-  velocidade das animações e as outras fontes ficaram para depois.
+### Antes e depois de enviar (28/10/2026, pedido do dono)
+O dono achou o Estúdio da véspera "muito ruim" e pediu para pesquisar como os outros fazem: "temos etapa pré
+upload/processamento e pós (overlay, textos etc.)". A pesquisa (curta, em guias e páginas de ajuda, não nos apps):
+- **CapCut:** a prévia em cima, a linha do tempo no meio e a barra de ferramentas embaixo; tocar no texto da prévia escolhe
+  e o arraste muda o lugar; sem nada escolhido, a barra mostra as ferramentas de adicionar
+  ([guia da Primal Video](https://primalvideo.com/video-creation/editing/capcut-video-editing-tutorial/),
+  [FlexClip](https://www.flexclip.com/learn/edit-on-capcut.html)).
+- **Edits, do Instagram:** a linha do tempo com camadas no centro, o desfazer acima dela e a barra para pôr texto,
+  legendas e figurinhas; primeiro entra o vídeo, depois a edição, e por fim a exportação
+  ([Buffer](https://buffer.com/resources/how-to-use-instagram-edits/), [Kapwing](https://www.kapwing.com/resources/how-to-use-instagram-edits-step-1-pre-order-2/)).
+- **TikTok:** escolher o vídeo, editar (texto, figurinhas, som) e só então a tela de postar; o texto na tela é fixo depois de
+  publicar ([TechRadar](https://www.techradar.com/computing/tiktok/how-to-edit-tiktok-videos)).
+- **YouTube Studio:** o envio começa na hora, e os detalhes se preenchem enquanto ele processa
+  ([ajuda do YouTube](https://support.google.com/youtube/answer/57407)).
+- **iMovie:** o título se aumenta com a pinça na própria prévia
+  ([suporte da Apple](https://support.apple.com/guide/imovie-iphone/knad42dc715/ios)).
+- **Guardar sem esperar:** os editores *local-first* gravam no aparelho e sincronizam por trás, mostram o que ainda está
+  indo e só voltam atrás se o servidor recusar ([RxDB, Optimistic UI](https://rxdb.info/articles/optimistic-ui.html),
+  [VP0](https://vp0.com/blogs/local-first-offline-ui-templates-react/)).
+
+O que mudou com isso:
+- **Antes (a nova pipeline):** só o que a leitura das cartas precisa. O vídeo sai no estilo da última pipeline, e o que a
+  pessoa muda depois (no Estúdio) vira esse estilo (`remember_style`, no `PATCH /api/runs/{id}`).
+- **Depois (a página da pipeline):** o card "O vídeo" tem o player, o **Editar o vídeo** (o principal) e o resumo do que está
+  escolhido; as linhas Moeda, Como o vídeo fica e Som saíram dali. O Estúdio só abre depois de identificar as cartas.
+
+### O Estúdio do vídeo (28/10/2026, refeito no mesmo dia, pedido do dono)
+`openStudio(pipeline, { tool, line })` é um editor de vídeo de tela inteira (o desenho do CapCut e do Edits):
+- **Em cima:** o ✕ (fecha; o que mudou já está guardado), o título com o estado ("Guardando…", "Guardado · o vídeo muda ao
+  gerar", "O vídeo está em dia") e o principal, **Gerar o vídeo** (espera o que ainda está indo para o servidor e refaz o
+  vídeo a partir do passo desatualizado). Não existe "Salvar": tudo se guarda sozinho.
+- **O quadro** (`studioStage`) com o painel do total, a etiqueta, os logos e os **textos do roteiro** que estão na tela naquele
+  instante. Tocar numa peça abre a ferramenta dela.
+- **Embaixo do quadro:** o ↶ e o ↷ (como a linha do play do CapCut) e a **linha do tempo**: uma pílula por carta (ou
+  booster) e uma por texto na tela (com o T), na ordem do vídeo. Tocar leva o quadro àquele instante.
+- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Estilo** (a moeda, os destaques e as
+  cores), **Painel**, **Etiqueta**, **Logos**, **Textos** e **Som**, com ícone e nome, num `.seg` (a lente escorre). Os
+  controles da escolhida ficam entre o quadro e a barra, rolando por dentro (até 38% da altura no celular).
+- **Textos:** o desenho vem do servidor (`/api/runs/{id}/studio/text`, `captions.piece`: o texto parado como fica depois de
+  entrar, sem o giro da pessoa); a página move, aumenta e gira o desenho, e ao soltar a fala guarda o lugar ("Arrastado"),
+  o tamanho e o giro. O painel tem o texto, o estilo, o lugar, a cor, o tamanho e o giro. Quem fala e quando a fala entra
+  continuam no card do Roteiro; o **Ajustar no vídeo** de cada fala abre o Estúdio nela (no lugar do antigo "Ver").
+- **Nada volta sozinho** (princípio 8): as opções vão num `PATCH` só, 600 ms depois da última mudança (`push`), e os textos
+  num `PUT /narration` 700 ms depois (`saveScript`, que só limpa o rascunho se ninguém mexeu no meio). O desenho que o
+  servidor devolve no meio de um gesto espera o dedo soltar, e o quadro redesenhado marca de novo a peça sem trocar a
+  ferramenta em que a pessoa está.
 
 ### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
 O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles
@@ -1149,48 +1174,31 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
     como o Gravador do iPhone; "Parar · 5 s"). Gravado, viram **▶ Ouvir** e **Gravar de novo**. Até gravar, a fala não
     tem voz (`who: 'voce'` guarda a escolha no rascunho). Trocar para Narrador ou Ninguém tira a gravação da fala, e
     voltar para Você a traz de novo (`kept`): o "Tirar" saiu.
-  - **Na tela:** a chave (`.switch`). Ligada, vêm os menus de estilo e posição, o **Ver** e as bolinhas de cor
+  - **Na tela:** a chave (`.switch`). Ligada, vêm os menus de estilo e posição, o **Ajustar no vídeo** e as bolinhas de cor
     (`.cpswatch` de 24 px). Desligar e ligar de novo volta ao estilo de antes (`oldTela`).
   - **A frase do que acontece** (`.lsays`, `lineSays`): "O narrador fala, e o texto aparece na tela.", "Ninguém fala: o
     texto só aparece na tela." A fala que não sai no vídeo (ninguém fala e sem tela, ou Você sem gravação e sem tela)
     fica com a frase em vermelho, e o **Salvar e refazer o vídeo** só volta quando ela se resolve.
   - Em 320 px, o seletor de quem fala desce para baixo do rótulo (três opções não cabem ao lado dele).
-- **O tamanho do texto fica no Ver (26/10/2026):** um controle deslizante "Tamanho" (40% a 150%, `.capsize`, na cor do
-  destaque como o zoom da foto) embaixo da prévia. O número muda na hora, e a imagem refaz 250 ms depois que o dedo para
-  (fica meio apagada enquanto carrega). Na linha da fala não cabe mais um controle no celular de 320 px.
-- **Pinça e giro no Ver (28/10/2026, pedido do dono):** com dois dedos no quadro, afastar e juntar muda o tamanho (40% a
-  150%) e virar gira o texto; o meio dos dedos leva o texto junto. O recorte do texto (`.capghost`) segue os dedos com
-  `rotate()` e `scale()`, e em cima do quadro aparece "120% · 15°" (`.capread`). Perto de 0° e de 90° o giro trava reto.
-  Ao soltar, o servidor desenha o texto no tamanho e no giro novos (`giro`, em graus no sentido do relógio, de -180 a 180).
-  Trocar de um para dois dedos no meio do gesto continua de onde estava. Como o gesto não pode ser o único caminho (HIG
-  Gestures), o **Giro** ganhou o seu controle deslizante embaixo do Tamanho, e no computador a roda do mouse muda o
-  tamanho (com Shift, gira).
-- **Arrastar o texto no Ver (27/10/2026, pedido do dono):** o quadro inteiro (`.capstage`, `touch-action: none`) é a
-  área de arraste: o dedo pode começar em qualquer ponto, e o texto anda junto com ele. O arraste começa depois de 4 px
-  (a Apple: "about three points") e o texto sai do quadro: a imagem troca pelo quadro sem o texto (`parte=fundo`) e o
-  texto sozinho (`parte=texto`, PNG transparente, `.capghost`) segue o dedo a 85% de opacidade, com sombra (a Apple:
-  "translucent representation of the content"). A caixa do texto não sai do quadro. Ao soltar, o texto fica onde foi
-  solto até a prévia nova chegar (o "placeholder at the drop location"). Alternativas ao arraste, como a Apple pede:
-  as setas movem 2% (com Shift, 10%) com o quadro em foco (contorno na cor do destaque), e o menu de posição continua.
-  Desfazer é o "Voltar ao lugar automático" (`.linkbtn`, embaixo, só depois de arrastar) ou outra posição no menu, que
-  mostra "Arrastado" enquanto vale o lugar do arraste.
+- **O lugar, o tamanho e o giro do texto ficam no Estúdio (28/10/2026):** o **Ajustar no vídeo** de cada fala abre o
+  Estúdio na ferramenta Textos, com o texto escolhido no quadro (veja "O Estúdio do vídeo"). Antes, o **Ver** abria uma
+  prévia só daquele texto, com o arraste, a pinça e o giro (26 e 27/10/2026); o que ele ensinou ficou no quadro do Estúdio:
+  o arraste começa depois de 4 px, perto de 0° e de 90° o giro trava reto, "120% · 15°" aparece em cima durante o gesto,
+  e o gesto nunca é o único caminho (os controles Tamanho e Giro, o menu Lugar e as setas do teclado).
 - **Os menus da fala dividem a linha** (`flex: 1; width: 0` no `.menusel`): o nome comprido da carta ("12 · The Islands I
   Pulled From the Sea") alargava a coluna no celular. O `.narr` tem `grid-template-columns: minmax(0, 1fr)` pelo mesmo
   motivo.
-- **A música de fundo** fica na folha **Som** (27/10/2026), a mesma na nova pipeline e na página: a linha "Música" com o
+- **A música de fundo** fica na ferramenta **Som** do Estúdio (era a folha Som até 28/10/2026): a linha "Música" com o
   menu (`.menusel`: "Sem música", "Livres para usar", "Suas músicas" e, no fim, "Enviar uma música…") e o ▶ ao lado
-  (`.btn.ghost.small`, o mesmo das vozes). "Apagar esta música" (`.linkbtn.danger`) aparece no rodapé da folha só com uma
+  (`.btn.ghost.small`, o mesmo das vozes). "Apagar esta música" (`.linkbtn.danger`) aparece no rodapé só com uma
   música enviada escolhida.
 - **O volume da música (26/10/2026)** vem logo abaixo, só com uma música escolhida: o controle deslizante (`.musicvol`,
   na cor do destaque, como o zoom da foto e o tamanho do texto), o número em % e, na página, o **Ouvir**
   (`.btn.ghost.small`), que toca 10 s do vídeo com a música naquele volume (vira ■ para parar). É a linha "Volume" da
-  folha Som; o Ouvir só existe na página e fica desabilitado enquanto a música escolhida não foi salva (a prévia usa a salva).
-- **Na nova pipeline**, a linha **Roteiro** abre a folha com a chave "Roteiro no vídeo" e, com ela ligada, a linha
-  **Como** com o mesmo `.seg`. O rodapé da folha muda com o modo. Sem a voz instalada, só "Texto na tela" fica habilitado.
+  ferramenta Som; o Ouvir espera a música escolhida chegar ao servidor (a prévia usa a guardada).
 
 ### Estilo do overlay: cores, painéis (caixa, vidro ou sem caixa) e fundo do site (16/10/2026)
-- **Onde:** "Estilo do overlay" (antes "Cores do overlay"), na folha da linha **Estilo** (27/10/2026), a mesma na nova
-  pipeline e na página da pipeline. Ao lado do seletor
+- **Onde:** na ferramenta **Estilo** do Estúdio (28/10/2026; antes, a folha da linha Estilo). Ao lado do seletor
   de cores ganha o grupo "Estilo", com duas chaves (cada uma com o seu "i"): **Vidro líquido** e **Fundo de cartas do
   site**. A prévia mostra o efeito (`.ovpreview.glass` e `.site`). Os dois valem com o vídeo com overlay ligado.
 - **Vidro líquido:** os painéis do vídeo (o do topo, a etiqueta, o cartão das listas, a capa e o resumo) ficam
