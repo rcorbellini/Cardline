@@ -531,7 +531,8 @@ No detalhe de uma pipeline:
   **Na tela** (a chave), e uma frase embaixo diz o que vai acontecer. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
   a **posição** (fora da carta, o padrão, que procura a faixa livre do quadro naquele trecho; ou no alto, em cima, no
   meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
-  refazer nada, e ali dá para mudar o tamanho e **arrastar o texto** para onde quiser (com o dedo, o mouse ou as setas;
+  refazer nada, e ali dá para **arrastar o texto** para onde quiser e, com dois dedos, fazer a **pinça** (o tamanho) e **girar**
+  (também pelos controles Tamanho e Giro; com o dedo, o mouse ou as setas;
   a posição vira "Arrastado", e "Voltar ao lugar automático" desfaz). Em **Você**, **Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
   cardline.com.br, com https): ela entra no lugar do narrador, no mesmo volume, e o texto vira opcional. Depois,
   **▶ Ouvir** ou **Gravar de novo**; escolher Narrador ou Ninguém tira a gravação da fala. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram

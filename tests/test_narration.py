@@ -446,6 +446,36 @@ def test_a_dragged_text_stays_where_it_was_dropped_and_inside_the_frame():
     assert x == pytest.approx(0.5, abs=0.02)
 
 
+def test_a_turned_text_keeps_the_turn_and_is_drawn_turned_inside_the_frame():
+    """Girado com os dedos na prévia, o texto guarda o giro (graus no sentido do relógio, de -180 a 180; 0 não fica) e sai
+    girado: deitado de lado, fica mais alto que largo. Solto na borda, girado, continua inteiro no quadro."""
+    from cardline import captions
+
+    assert "giro" not in captions.clean({"estilo": "placa", "giro": 0})
+    assert captions.clean({"estilo": "placa", "giro": 12.6})["giro"] == 13
+    assert captions.clean({"estilo": "placa", "giro": 270})["giro"] == -90
+    assert captions.clean({"estilo": "placa", "giro": "x"}) == captions.clean({"estilo": "placa"})
+
+    def ink(screen):
+        frame = np.zeros((640, 360, 3), np.uint8)
+        captions.draw(frame, "Lendária!", captions.clean(screen), 1.0, 2.0)
+        rows, cols = np.nonzero(frame.any(axis=2))
+        return cols.min(), cols.max(), rows.min(), rows.max()
+
+    x0, x1, y0, y1 = ink({"estilo": "destaque", "pos": "meio"})
+    assert x1 - x0 > y1 - y0  # deitado: mais largo que alto
+    x0, x1, y0, y1 = ink({"estilo": "destaque", "pos": "meio", "giro": 90})
+    assert y1 - y0 > x1 - x0  # em pé
+    # no sentido do relógio: girado 20°, o começo do texto (a esquerda) fica mais alto que o fim
+    frame = np.zeros((640, 360, 3), np.uint8)
+    captions.draw(frame, "Lendária!", captions.clean({"estilo": "placa", "pos": "meio", "giro": 20}), 1.0, 2.0)
+    rows, cols = np.nonzero(frame.any(axis=2))
+    left, right = rows[cols < cols.min() + 20].mean(), rows[cols > cols.max() - 20].mean()
+    assert left < right
+    x0, x1, y0, y1 = ink({"estilo": "destaque", "pos": "livre", "x": 1.0, "y": 0.0, "giro": 45, "tamanho": 60})
+    assert x0 > 0 and y0 > 0 and x1 < 359  # no canto, girado: inteiro
+
+
 def test_text_mode_narrates_without_the_voice(tmp_path, monkeypatch):
     from cardline.collection import save_scan
 

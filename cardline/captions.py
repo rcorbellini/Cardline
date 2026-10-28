@@ -1,7 +1,7 @@
 """Textos na tela do vídeo editado: quatro estilos prontos (destaque, mangá, placa e arco), cada um com uma cor só.
 
 Uma fala do roteiro (narration.py) que aparece na tela leva {"estilo", "cor", "pos"} (e "x", "y" quando a pessoa arrastou
-o texto na prévia). O texto vira um sprite desenhado
+o texto na prévia; "tamanho" e "giro" quando ela mudou o tamanho ou girou com os dedos). O texto vira um sprite desenhado
 uma vez; a animação de entrada e de saída é do estilo e só muda a escala, o giro, o deslocamento e a opacidade. O
 contorno e a letra sobre a placa saem da cor, para ficarem sempre legíveis.
 
@@ -42,6 +42,7 @@ PALETTE = ["#FFFFFF", "#FFD60A", "#FF9230", "#FF453A", "#FF375F", "#BF5AF2", "#0
 DEFAULT_COLOR = {"destaque": "#FFD60A", "manga": "#FFD60A", "placa": "#FFD60A", "arco": "#FFFFFF"}
 MAX_CHARS = 60
 SIZES = (40, 150)  # o tamanho do texto, em % do tamanho do estilo (100 = o do estilo, que não fica guardado)
+TURN = 180  # o giro do texto, em graus no sentido do relógio (como a página mostra), de -180 a 180 (0 não fica guardado)
 FONT_FILES = {"poppins": "Poppins-ExtraBold.ttf", "bangers": "Bangers-Regular.ttf", "anton": "Anton-Regular.ttf"}
 OUTLINE = (12, 14, 24, 255)
 
@@ -67,6 +68,8 @@ def clean(screen: dict | None) -> dict | None:
     out = {"estilo": style, "cor": color, "pos": pos, **(dict(zip(("x", "y"), xy)) if xy else {})}
     if (size := size_of(screen)) != 100:
         out["tamanho"] = size
+    if turn := turn_of(screen):
+        out["giro"] = turn
     return out
 
 
@@ -77,6 +80,18 @@ def size_of(screen: dict) -> int:
     except (TypeError, ValueError):
         return 100
     return max(SIZES[0], min(SIZES[1], size))
+
+
+def turn_of(screen: dict) -> int:
+    """O giro do texto em graus inteiros, entre -180 e 180 (sem valor ou inválido: 0)."""
+    try:
+        turn = float(screen.get("giro") or 0)
+    except (TypeError, ValueError):
+        return 0
+    if not math.isfinite(turn):
+        return 0
+    turn = round(turn) % 360
+    return turn - 360 if turn > TURN else turn
 
 
 def spot(screen: dict) -> tuple[float, float] | None:
@@ -375,17 +390,22 @@ def draw(frame: np.ndarray, text: str, screen: dict, age: float, dur: float) -> 
     fit = min(1.0, 0.98 * W / img.width)  # grande demais para a largura do quadro: encolhe até caber
     scale, angle, opacity, dx, dy = pose(screen["estilo"], age, dur)
     cx, cy = center(screen, img.size, (W, H))
-    blend_posed(frame, img, cx + dx * unit, cy + dy * unit, scale * fit * screen.get("escala", 1.0), angle, opacity)
+    blend_posed(frame, img, cx + dx * unit, cy + dy * unit, scale * fit * screen.get("escala", 1.0), angle - turn_of(screen),
+                opacity)  # o giro da pessoa é no sentido do relógio; o do Pillow, ao contrário
 
 
 def center(screen: dict, sprite_size: tuple[int, int], size: tuple[int, int]) -> tuple[float, float]:
-    """O centro do texto no quadro, em pixels. O arrastado fica inteiro dentro do quadro, mesmo solto na borda."""
+    """O centro do texto no quadro, em pixels. O arrastado fica inteiro dentro do quadro (girado, pela caixa que ocupa),
+    mesmo solto na borda."""
     W, H = size
     y = screen.get("y", POSITIONS.get(screen["pos"], POSITIONS[FALLBACK_POS[screen["estilo"]]]))
     if screen["pos"] != FREE:
         return W / 2, H * y
     k = min(1.0, 0.98 * W / sprite_size[0]) * screen.get("escala", 1.0)
-    half_w, half_h = sprite_size[0] * k / 2, sprite_size[1] * k / 2
+    a = math.radians(turn_of(screen))
+    w, h = sprite_size[0] * k, sprite_size[1] * k
+    half_w = min(W, abs(w * math.cos(a)) + abs(h * math.sin(a))) / 2
+    half_h = min(H, abs(w * math.sin(a)) + abs(h * math.cos(a))) / 2
     return (min(max(W * screen.get("x", 0.5), half_w), W - half_w),
             min(max(H * y, half_h), H - half_h))
 

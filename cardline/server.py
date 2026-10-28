@@ -1164,7 +1164,7 @@ def create_app(settings: Settings) -> FastAPI:
                       "mine": [{**m, "url": f"/api/music/{m['id']}"} for m in music_mod.mine(settings, owner())]},
             "captions": {"styles": captions.STYLES, "positions": list(captions.PLACES), "palette": captions.PALETTE,
                          "default_color": captions.DEFAULT_COLOR, "default_pos": captions.DEFAULT_POS,
-                         "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES},
+                         "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES, "turn": captions.TURN},
             "foil": {"unavailable": foilvision.unavailable()},
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
@@ -2632,7 +2632,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/runs/{run_id}/narration/preview")
     def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,
                         pos: str | None = None, tamanho: int | None = None, x: float | None = None,
-                        y: float | None = None, parte: str = "quadro"):
+                        y: float | None = None, giro: float | None = None, parte: str = "quadro"):
         """O quadro do vídeo com overlay no instante `t`, com o texto na tela já inteiro: ver antes de refazer o vídeo.
         O cabeçalho `X-Caption-Place` diz onde o texto ficou; para arrastar, `parte` pede o quadro sem o texto ("fundo")
         ou só o texto, transparente ("texto")."""
@@ -2648,7 +2648,7 @@ def create_app(settings: Settings) -> FastAPI:
             layout = narration.scene(narration.timeline(settings, run, folder), folder)
         except (OSError, ValueError, KeyError):
             layout = None
-        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y})
+        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y, "giro": giro})
         if parte not in captions.PARTS:
             raise HTTPException(400, f"A parte da prévia é uma destas: {', '.join(captions.PARTS)}.")
         image, place = captions.preview(video, t, text, screen, layout=layout, part=parte)

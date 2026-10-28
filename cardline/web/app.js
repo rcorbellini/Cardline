@@ -3259,7 +3259,7 @@ function narrAnchors(r) {
 }
 const anchorOf = (anchors, t) => anchors.reduce((best, a, i) => a.t <= t + 0.05 ? i : best, 0);
 const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos, tamanho: l.tela?.tamanho,
-  x: l.tela?.x, y: l.tela?.y });
+  giro: l.tela?.giro, x: l.tela?.x, y: l.tela?.y });
 const pitchGroup = v => !v.f0 ? 'Outras vozes' : v.f0 < 140 ? 'Graves' : v.f0 < 190 ? 'Médias' : 'Agudas';
 function voiceOptions(selected) {  // agrupadas pelo tom medido na amostra
   const groups = {};
@@ -3456,13 +3456,15 @@ function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem
   d.setAttribute('aria-label', 'Prévia do texto na tela');
   d.innerHTML = `<button type="button" class="iconbtn close dlgx" aria-label="Fechar">✕</button>
     <div class="capstage${l.tela ? ' movable' : ''}" ${l.tela ? 'tabindex="0" role="group" aria-label="Prévia. Arraste o texto, ou use as setas, para mudar o lugar"' : ''}>
-      <img class="loading" draggable="false" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”"><img class="capghost" alt="" draggable="false" hidden></div>
+      <img class="loading" draggable="false" alt="O vídeo em ${fmtT(l.t)} s com o texto “${esc(l.texto)}”"><img class="capghost" alt="" draggable="false" hidden><span class="capread" aria-live="polite" hidden></span></div>
     ${l.tela ? `<label class="capsize"><span>Tamanho</span><input type="range" min="${lo}" max="${hi}" step="5" value="${size()}"
-      aria-label="Tamanho do texto"><output>${size()}%</output></label>` : ''}
-    <p class="muted small">${l.tela ? 'Arraste o texto para mudar o lugar. ' : ''}Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.
+      aria-label="Tamanho do texto"><output>${size()}%</output></label>
+      <label class="capsize"><span>Giro</span><input type="range" min="-${c.turn || 180}" max="${c.turn || 180}" step="1" value="${l.tela.giro || 0}"
+      aria-label="Giro do texto, em graus"><output>${l.tela.giro || 0}°</output></label>` : ''}
+    <p class="muted small">${l.tela ? 'Arraste o texto para mudar o lugar. Com dois dedos, a pinça muda o tamanho e o giro vira o texto. ' : ''}Em ${fmtT(l.t)} s. No vídeo, o texto entra e sai com a animação do estilo.
       <button type="button" class="linkbtn capreset" ${l.tela?.pos === 'livre' ? '' : 'hidden'}>Voltar ao lugar automático</button></p>`;
   const stage = d.querySelector('.capstage'), img = stage.querySelector('img'), ghost = stage.querySelector('.capghost');
-  const range = d.querySelector('.capsize input'), reset = d.querySelector('.capreset');
+  const [range, spin] = d.querySelectorAll('.capsize input'), reset = d.querySelector('.capreset'), read = stage.querySelector('.capread');
   // a prévia vem com onde o texto ficou (X-Caption-Place: o centro e a caixa, em frações do quadro); o arraste usa o
   // quadro sem o texto (o fundo) e o texto sozinho, transparente, que anda por cima dele
   let place = null, shot = null, bare = null, layer = null, seq = 0, wait;
@@ -3515,38 +3517,75 @@ function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem
     const [x0, y0, x1, y1] = place.box;
     return [Math.min(Math.max(dx, -x0), 1 - x1), Math.min(Math.max(dy, -y0), 1 - y1)];
   };
-  const drop = (dx, dy) => {  // o lugar novo vale para a fala; a prévia refaz no servidor, com o recorte ali até chegar
+  // o giro guardado vai de -180 a 180 (sentido do relógio); perto de 0° (e de 90°) ele trava reto, como a Apple faz
+  const turnOf = r => { let v = ((Math.round(r) % 360) + 540) % 360 - 180; const k = Math.round(v / 90) * 90; return Math.abs(v - k) < 4 ? k : v; };
+  const turn = () => l.tela?.giro || 0;
+  const setSize = v => { if (v === 100) delete l.tela.tamanho; else l.tela.tamanho = v; range.value = v; range.nextElementSibling.textContent = `${v}%`; };
+  const setTurn = v => { if (v) l.tela.giro = v; else delete l.tela.giro; spin.value = v; spin.nextElementSibling.textContent = `${v}°`; };
+  const drop = (dx, dy, k = 1, r = 0) => {  // o lugar novo vale para a fala; a prévia refaz no servidor, com o recorte ali até chegar
     Object.assign(l.tela, { pos: 'livre', x: Math.round((place.x + dx) * 1000) / 1000, y: Math.round((place.y + dy) * 1000) / 1000 });
+    if (k !== 1) setSize(Math.min(hi, Math.max(lo, Math.round(size() * k / 5) * 5)));
+    if (r) setTurn(turnOf(turn() + r));
     ghost.classList.remove('lifted');
+    read.hidden = true;
     reset.hidden = false;
     narrEdited();
     load();
   };
   if (l.tela) {
+    // um dedo arrasta; dois fazem a pinça (o tamanho) e giram, e o meio deles leva o texto junto. O texto sai do quadro e
+    // segue os dedos (o recorte, `ghost`); ao soltar, o servidor desenha de novo. Trocar o número de dedos no meio do
+    // gesto recomeça a conta de onde estava (`base`)
+    const pts = new Map();
+    let g = null;
+    const begin = () => {
+      const was = g || { v: null, dx: 0, dy: 0, k: 1, r: 0 };
+      g = { ...was, p0: [...pts.values()].map(p => ({ ...p })), base: { dx: was.dx, dy: was.dy, k: was.k, r: was.r } };
+    };
+    const paint = () => {
+      ghost.style.transform = `translate(${g.dx * g.v.w}px, ${g.dy * g.v.h}px) rotate(${g.r}deg) scale(${g.k})`;
+      if (g.k !== 1 || g.r) {
+        read.textContent = `${Math.min(hi, Math.max(lo, Math.round(size() * g.k / 5) * 5))}% · ${turnOf(turn() + g.r)}°`;
+        read.hidden = false;
+      }
+    };
     stage.addEventListener('pointerdown', ev => {
       if (!ready() || ev.button > 0) return;
-      const start = [ev.clientX, ev.clientY];
-      let v = null, dx = 0, dy = 0;
       stage.setPointerCapture(ev.pointerId);
-      const move = e => {
-        const mx = e.clientX - start[0], my = e.clientY - start[1];
-        if (!v && Math.hypot(mx, my) < 4) return;  // como a Apple: o arraste começa depois de uns 3 pontos
-        v ||= lift();
-        [dx, dy] = clampMove(mx / v.w, my / v.h);
-        ghost.style.transform = `translate(${dx * v.w}px, ${dy * v.h}px)`;
-      };
-      const end = e => {
-        stage.removeEventListener('pointermove', move);
-        stage.removeEventListener('pointerup', end);
-        stage.removeEventListener('pointercancel', end);
-        if (!v) return;
-        if (e.type === 'pointercancel') { ghost.hidden = true; ghost.classList.remove('lifted'); img.src = shot; return; }
-        drop(dx, dy);
-      };
-      stage.addEventListener('pointermove', move);
-      stage.addEventListener('pointerup', end);
-      stage.addEventListener('pointercancel', end);
+      pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      begin();
     });
+    stage.addEventListener('pointermove', ev => {
+      if (!g || !pts.has(ev.pointerId)) return;
+      pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const cur = [...pts.values()], b = g.base;
+      if (cur.length === 1 && g.p0.length === 1) {
+        const mx = cur[0].x - g.p0[0].x, my = cur[0].y - g.p0[0].y;
+        if (!g.v && Math.hypot(mx, my) < 4) return;  // como a Apple: o arraste começa depois de uns 3 pontos
+        g.v ||= lift();
+        [g.dx, g.dy] = clampMove(b.dx + mx / g.v.w, b.dy + my / g.v.h);
+      } else if (cur.length >= 2 && g.p0.length >= 2) {
+        g.v ||= lift();
+        const [a0, b0] = g.p0, [a1, b1] = cur;
+        const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y), d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y);
+        const ang = (Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x)) * 180 / Math.PI;
+        g.k = Math.min(hi / size(), Math.max(lo / size(), b.k * d1 / Math.max(d0, 1)));
+        g.r = turnOf(turn() + b.r + ang) - turn();
+        [g.dx, g.dy] = clampMove(b.dx + ((a1.x + b1.x) - (a0.x + b0.x)) / 2 / g.v.w, b.dy + ((a1.y + b1.y) - (a0.y + b0.y)) / 2 / g.v.h);
+      } else return;
+      paint();
+    });
+    const end = ev => {
+      if (!pts.delete(ev.pointerId)) return;
+      if (pts.size) { begin(); return; }
+      const done = g;
+      g = null;
+      if (!done?.v) return;
+      if (ev.type === 'pointercancel') { ghost.hidden = true; ghost.classList.remove('lifted'); read.hidden = true; img.src = shot; return; }
+      drop(done.dx, done.dy, done.k, done.r);
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
     let nudge = null;  // as setas movem 2% (com Shift, 10%); a prévia refaz quando param
     stage.addEventListener('keydown', ev => {
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
@@ -3559,6 +3598,15 @@ function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem
       clearTimeout(wait);
       wait = setTimeout(() => { const { dx, dy } = nudge; nudge = null; drop(dx, dy); }, 400);
     });
+    stage.addEventListener('wheel', ev => {  // no computador: a roda muda o tamanho e, com Shift, gira (a pinça do trackpad chega com Ctrl)
+      ev.preventDefault();
+      const d = ev.deltaY || ev.deltaX;
+      if (ev.shiftKey || ev.altKey) setTurn(turnOf(turn() - Math.sign(d) * 3));
+      else setSize(Math.min(hi, Math.max(lo, size() + (d < 0 ? 5 : -5))));
+      narrEdited();
+      clearTimeout(wait);
+      wait = setTimeout(load, 300);
+    }, { passive: false });
     reset.onclick = () => {  // desfaz o arraste: o texto volta ao lugar que o estilo escolhe
       l.tela.pos = c.default_pos[l.tela.estilo];
       delete l.tela.x; delete l.tela.y;
@@ -3568,9 +3616,13 @@ function previewCaption(i) {  // o quadro do vídeo com o texto já inteiro, sem
     };
   }
   if (range) range.oninput = () => {  // o número muda na hora; a imagem, quando o dedo para
-    const v = +range.value;
-    d.querySelector('output').textContent = `${v}%`;
-    if (v === 100) delete l.tela.tamanho; else l.tela.tamanho = v;
+    setSize(+range.value);
+    narrEdited();
+    clearTimeout(wait);
+    wait = setTimeout(load, 250);
+  };
+  if (spin) spin.oninput = () => {
+    setTurn(turnOf(+spin.value));
     narrEdited();
     clearTimeout(wait);
     wait = setTimeout(load, 250);

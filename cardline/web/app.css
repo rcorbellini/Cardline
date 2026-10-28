@@ -1132,8 +1132,12 @@ dialog.capprev img.loading { opacity: .55; transition: opacity .2s; }
 /* o texto arrastado: só o texto, um pouco translúcido e com sombra enquanto segue o dedo (Apple, HIG Drag and drop) */
 dialog.capprev img.capghost { position: absolute; width: auto; max-height: none; border-radius: 0; pointer-events: none; }
 .capghost.lifted { opacity: .85; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .45)); }
+/* o tamanho e o giro enquanto os dedos fazem a pinça (como a régua do Fotos), em cima do quadro */
+.capread { position: absolute; top: 10px; left: 50%; translate: -50% 0; padding: 5px 10px; border-radius: 999px; pointer-events: none;
+  background: rgb(10 12 22 / .78); color: #fff; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .capsize { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .capsize input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.capsize span { flex: none; width: 4.6em; }  /* Tamanho e Giro com os controles alinhados */
 .capsize output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* YouTube */

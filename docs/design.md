@@ -1097,6 +1097,13 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 - **O tamanho do texto fica no Ver (26/10/2026):** um controle deslizante "Tamanho" (40% a 150%, `.capsize`, na cor do
   destaque como o zoom da foto) embaixo da prévia. O número muda na hora, e a imagem refaz 250 ms depois que o dedo para
   (fica meio apagada enquanto carrega). Na linha da fala não cabe mais um controle no celular de 320 px.
+- **Pinça e giro no Ver (28/10/2026, pedido do dono):** com dois dedos no quadro, afastar e juntar muda o tamanho (40% a
+  150%) e virar gira o texto; o meio dos dedos leva o texto junto. O recorte do texto (`.capghost`) segue os dedos com
+  `rotate()` e `scale()`, e em cima do quadro aparece "120% · 15°" (`.capread`). Perto de 0° e de 90° o giro trava reto.
+  Ao soltar, o servidor desenha o texto no tamanho e no giro novos (`giro`, em graus no sentido do relógio, de -180 a 180).
+  Trocar de um para dois dedos no meio do gesto continua de onde estava. Como o gesto não pode ser o único caminho (HIG
+  Gestures), o **Giro** ganhou o seu controle deslizante embaixo do Tamanho, e no computador a roda do mouse muda o
+  tamanho (com Shift, gira).
 - **Arrastar o texto no Ver (27/10/2026, pedido do dono):** o quadro inteiro (`.capstage`, `touch-action: none`) é a
   área de arraste: o dedo pode começar em qualquer ponto, e o texto anda junto com ele. O arraste começa depois de 4 px
   (a Apple: "about three points") e o texto sai do quadro: a imagem troca pelo quadro sem o texto (`parte=fundo`) e o
