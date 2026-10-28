@@ -4109,8 +4109,8 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'edit-pack') { editPack(target.dataset.uid); return; }
     if (action === 'video-currency') {
-      if (target.getAttribute('aria-pressed') === 'true') return;
-      await api(`/api/runs/${id}`, json({ currency: target.dataset.cur }, 'PATCH'));
+      if (target.getAttribute('aria-pressed') !== 'true') saveRunOptions(id, { currency: target.dataset.cur });
+      return;
     }
     await refresh();
   } catch (e) { notice(e.message); }
@@ -4483,14 +4483,40 @@ const runVideoOpts = r => {
     logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
     music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null };
 };
-async function saveRunVideo(r, changed) {  // vale ao reprocessar: o vídeo fica desatualizado (a música refaz só a mistura)
+function saveRunVideo(r, changed) {  // vale ao reprocessar: o vídeo fica desatualizado (a música refaz só a mistura)
   const body = {};
   for (const k of ['colors', 'layout', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume']) if (k in changed) body[k] = changed[k];
   if ('logo' in changed) body.logo = changed.logo || null;
   if ('music' in changed) body.music = changed.music || null;
-  if (!Object.keys(body).length) return;
-  await api(`/api/runs/${r.id}`, json(body, 'PATCH'));
-  await refresh();
+  if (Object.keys(body).length) saveRunOptions(r.id, body);
+}
+// As opções da pipeline mudam na tela na hora: o PATCH vai em segundo plano, um por vez e na ordem, e até o servidor confirmar,
+// a atualização da página (que pode ter saído antes do PATCH) mostra o que a pessoa escolheu, não o que estava guardado. Se ele
+// falhar, o aviso diz o que houve e a página volta ao que o servidor tem (docs/design.md, "Mudança na hora")
+const runPending = new Map();  // id da pipeline → { opts, n (PATCHes em andamento), chain, until (a geração da atualização que já vê tudo) }
+let refreshGen = 0;
+function withPending(r, gen = refreshGen) {
+  const p = r && runPending.get(r.id);
+  if (!p) return r;
+  if (!p.n && gen >= p.until) { runPending.delete(r.id); return r; }
+  return { ...r, options: { ...r.options, ...p.opts } };
+}
+function saveRunOptions(id, body) {
+  let p = runPending.get(id);
+  if (!p) runPending.set(id, p = { opts: {}, n: 0, chain: Promise.resolve(), until: Infinity });
+  Object.assign(p.opts, body);
+  p.n++;
+  p.until = Infinity;
+  if (S.run?.id === id) { S.run = withPending(S.run); renderRun(); }
+  p.chain = p.chain.then(async () => {
+    try { await api(`/api/runs/${id}`, json(body, 'PATCH')); }
+    catch (e) {
+      for (const k of Object.keys(body)) if (JSON.stringify(p.opts[k]) === JSON.stringify(body[k])) delete p.opts[k];
+      notice('Não deu para guardar a mudança', e.message);
+    }
+    if (!--p.n) { p.until = refreshGen + 1; refresh(); }  // a próxima atualização já sai depois do último PATCH
+  });
+  return p.chain;
 }
 $('#view-run').addEventListener('click', ev => {
   const b = ev.target.closest('[data-vsheet]');
@@ -4704,7 +4730,7 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
   const brandSrc = `/brand/${S.game}-dark-icon.png`;
   const local = !run && S.file && !photoPicked() ? dropUrl : '';  // na nova pipeline, o quadro de fundo vem do próprio aparelho
   let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, moment = null;
-  let data = null, stage = null, spots = {}, seq = 0, wait = null;
+  let data = null, stage = null, spots = {}, seq = 0, wait = null, colorWait = null, holding = false, later = false;
   const undo = [];
   $('#dlgbody').innerHTML = `<form class="studio" id="st-form">
     <div class="st-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar sem salvar">✕</button><h2>Estúdio</h2>
@@ -4756,6 +4782,7 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
       if (n !== seq) return;
       data = res;
       if (data.size) aspect = data.size[0] / data.size[1];
+      if (holding) { later = true; return; }  // o dedo ainda está no quadro: o desenho novo espera ele soltar
       await draw();
     } catch (e) {
       if (n !== seq) return;
@@ -4812,6 +4839,7 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
   // ---- as ferramentas ----
   let tool = tab;
   function showTool(t) {
+    if (tool === 'estilo' && t !== 'estilo') flushColors();  // a cor mexida agora vale antes de a ferramenta sair da tela
     tool = t;
     q('#st-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
     renderTool();
@@ -4873,7 +4901,17 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
   }
   // ---- os eventos ----
   q('#st-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); });
-  q('#st-stage').addEventListener('pointerdown', () => { before ??= snap(); }, true);
+  const fingers = new Set();
+  q('#st-stage').addEventListener('pointerdown', ev => { before ??= snap(); holding = true; fingers.add(ev.pointerId); }, true);
+  const release = ev => {  // os dedos saíram do quadro (o gesto já foi entregue ao `done`): o desenho que chegou no meio entra agora
+    fingers.delete(ev.pointerId);
+    if (!holding || fingers.size) return;
+    holding = false;
+    before = null;
+    if (later) { later = false; draw(); }
+  };
+  q('#st-form').addEventListener('pointerup', release);
+  q('#st-form').addEventListener('pointercancel', release);
   q('#st-stage').addEventListener('keydown', () => { before ??= snap(); }, true);
   q('#st-stage').addEventListener('wheel', () => { before ??= snap(); }, { capture: true, passive: true });
   const insp = q('#st-insp');
@@ -4901,13 +4939,20 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
     if (t.id === 'st-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); draw(); }
     if (t.id === 'st-brand') { remember(); d.brand = t.checked; renderTool(); draw(); }
   });
-  const colorsChanged = () => {  // as cores: o quadro pede o painel e a etiqueta de novo quando o dedo para
-    clearTimeout(wait);
-    wait = setTimeout(() => {
-      const c = readColors(q('#st-colors')), next = isDefaultColors(c) ? null : c;
-      if (JSON.stringify(next) === JSON.stringify(d.colors)) return;
-      remember(); d.colors = next; load();
-    }, 350);
+  // as cores: valem no estado na hora (trocar de ferramenta ou salvar não as perde), e o quadro pede o painel e a etiqueta de
+  // novo quando o dedo para
+  function flushColors() {
+    clearTimeout(colorWait);
+    const box = q('#st-colors');
+    if (!box) return false;
+    const c = readColors(box), next = isDefaultColors(c) ? null : c;
+    if (JSON.stringify(next) === JSON.stringify(d.colors)) return false;
+    remember(); d.colors = next;
+    return true;
+  }
+  const colorsChanged = () => {
+    clearTimeout(colorWait);
+    colorWait = setTimeout(() => { if (flushColors()) load(); }, 350);
   };
   let inputAt = null;
   insp.addEventListener('input', ev => {
@@ -4965,6 +5010,7 @@ function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }
   }
   q('#st-form').onsubmit = async ev => {
     ev.preventDefault();
+    flushColors();
     d.logo_pick = logoPick;
     if (d.logo) d.logo = logoPick;
     const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -8659,7 +8705,7 @@ async function route() {
   S.jobId = jm ? +jm[1] : null;
   if (S.jobId) { try { S.job = await api(`/api/jobs/${S.jobId}`); } catch (e) { patch($('#view-job'), `<p class="empty">${esc(e.message)}</p>`); return; } }
   if (view === 'nova') prepareNew();
-  if (runId) { try { S.run = await api(`/api/runs/${runId}`); } catch (e) { patch($('#view-run'), `<p class="empty">${esc(e.message)}</p>`); return; } }
+  if (runId) { try { S.run = withPending(await api(`/api/runs/${runId}`)); } catch (e) { patch($('#view-run'), `<p class="empty">${esc(e.message)}</p>`); return; } }
   if (S.run && S.run.id === runId && (S.run.game || 'lorcana') !== S.game) setGame(S.run.game, true);
   renderAll();
 }
@@ -8716,6 +8762,7 @@ function renderAll() {
 let timer = null, prevActive = new Set();
 async function refresh(collectionToo = false) {
   clearTimeout(timer);
+  const gen = ++refreshGen;
   if (foreignCard) {  // o detalhe aberto com a coleção de outra pessoa: só ela (o "Tenho interesse" muda o exemplar), sem redesenhar a página
     try {
       if (collectionToo) { S.col = await api('/api/collection'); buildEntries(); }
@@ -8740,7 +8787,7 @@ async function refresh(collectionToo = false) {
         if (!RO()) S.myLists = S.lists;
       }
     }
-    if (S.runId) S.run = await api(`/api/runs/${S.runId}`);
+    if (S.runId) S.run = withPending(await api(`/api/runs/${S.runId}`), gen);
     if (S.me?.user) { S.trades = await api('/api/trades'); await loadNotes(); }
     if (S.tradeId) S.trade = await api(`/api/trades/${S.tradeId}`);
     if (currentView() === 'resumo') S.history = await api(`/api/history?game=${S.game}`);

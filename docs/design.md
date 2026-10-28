@@ -72,6 +72,14 @@ WWDC) e anote aqui a fonte e o que ela diz, em "Fontes das pesquisas". Um contro
    soltos embaixo dos dados.
 7. **O conteúdo dita o resto.** Fotos de carta e de produto aparecem inteiras, sem moldura branca. O vidro serve à
    coleção e nunca compete com ela.
+8. **A mudança aparece na hora; guardar é em segundo plano** (28/10/2026: com a rede lenta, o dono mudava uma cor, trocava
+   de ferramenta, mexia em outra coisa, e tudo voltava). O que a pessoa muda vale primeiro no estado da página; o servidor
+   recebe depois, na ordem, e a resposta dele nunca desfaz o que a pessoa fez depois de pedir (pesquisa: os editores
+   *local-first* e a interface otimista gravam no local e sincronizam por trás, e só voltam atrás se o servidor recusar,
+   com o aviso). Na página da pipeline, `saveRunOptions(id, corpo)` muda `S.run.options` na hora e manda o `PATCH` numa
+   fila; até o último terminar, a atualização da página (`withPending`) mostra o que a pessoa escolheu. No Estúdio, a cor
+   mexida vale antes de a ferramenta sair da tela (`flushColors`), e o desenho novo do servidor espera o dedo soltar o
+   quadro.
 
 ## Tokens
 
