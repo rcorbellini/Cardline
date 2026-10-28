@@ -1074,16 +1074,26 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
 
 ### O roteiro do vídeo (26/10/2026, pedido do dono)
 - **O painel "Roteiro"** (antes "Narração"), na coluna do lado da abertura: o título com a origem ("automático",
-  "editado por você") e o Desligar; embaixo, o `.seg` do modo (**Narrador | Texto na tela | Os dois**), a voz e as falas.
-  Trocar o modo com o roteiro editado pede confirmação (`ask`, vermelho porque as edições se perdem). Desligado, o mesmo
-  `.seg` escolhe o modo antes de **Editar este vídeo**.
+  "editado por você") e o Desligar; embaixo, o menu **Todas as falas**, a voz do narrador e as falas. Desligado, o `.seg`
+  do modo (**Narrador | Texto na tela | Os dois**) escolhe como o roteiro automático começa, antes de **Editar este vídeo**.
+  Ligado, o modo saiu da tela (28/10/2026): ele dizia o mesmo que as escolhas de cada fala, e não ficava claro quem ganhava.
+  Agora ele mora em dois menus que agem e não ficam marcados: **Todas as falas** (aplica Narrador e texto, Só o narrador
+  ou Só o texto a todas, no rascunho) e **Escrever outro roteiro** (o modo do roteiro novo, com a confirmação de antes).
 - **Cada fala é um bloco separado por uma linha fina** (sem caixa): ▶, o menu **Quando** (Capa, "7 · Nome da carta",
   Resumo; escolher põe o instante logo depois de a carta aparecer) e o instante em segundos para o ajuste fino, o ✕; o
-  texto; os dois chips **Voz** e **Na tela** (`.chip` com `aria-pressed`, a lente neutra: estado, não ação; um dos dois
-  fica sempre ligado); com Na tela, os menus de estilo e posição, o **Ver** (`.linkbtn`, a prévia num diálogo com o
-  quadro do vídeo) e as bolinhas de cor (`.cpswatch` de 24 px, as do seletor de cores do overlay). Depois dos dois chips
-  vem o **🎤 Gravar** (outro `.chip`); gravando, ele vira "■ Parar · 5 s" na cor `--down` (tocar para), e com a gravação
-  feita dá lugar a três `.linkbtn` pequenos: Ouvir, Gravar de novo e Tirar (vermelho). O chip "Voz" passa a dizer "Sua voz".
+  texto; e duas perguntas, cada uma no seu controle (28/10/2026, pedido do dono: "voz, na tela e gravar tá confuso"):
+  - **Quem fala:** um `.seg` **Narrador | Você | Ninguém** (`lineWho`). Antes eram os chips Voz e Na tela e o 🎤 Gravar
+    lado a lado, e "Voz" mudava de sentido depois de gravar ("Sua voz").
+  - **Você** abre a linha de baixo (`.lsub`) com o **Gravar** vermelho (`.recbtn`, a bolinha que vira quadrado enquanto grava,
+    como o Gravador do iPhone; "Parar · 5 s"). Gravado, viram **▶ Ouvir** e **Gravar de novo**. Até gravar, a fala não
+    tem voz (`who: 'voce'` guarda a escolha no rascunho). Trocar para Narrador ou Ninguém tira a gravação da fala, e
+    voltar para Você a traz de novo (`kept`): o "Tirar" saiu.
+  - **Na tela:** a chave (`.switch`). Ligada, vêm os menus de estilo e posição, o **Ver** e as bolinhas de cor
+    (`.cpswatch` de 24 px). Desligar e ligar de novo volta ao estilo de antes (`oldTela`).
+  - **A frase do que acontece** (`.lsays`, `lineSays`): "O narrador fala, e o texto aparece na tela.", "Ninguém fala: o
+    texto só aparece na tela." A fala que não sai no vídeo (ninguém fala e sem tela, ou Você sem gravação e sem tela)
+    fica com a frase em vermelho, e o **Salvar e refazer o vídeo** só volta quando ela se resolve.
+  - Em 320 px, o seletor de quem fala desce para baixo do rótulo (três opções não cabem ao lado dele).
 - **O tamanho do texto fica no Ver (26/10/2026):** um controle deslizante "Tamanho" (40% a 150%, `.capsize`, na cor do
   destaque como o zoom da foto) embaixo da prévia. O número muda na hora, e a imagem refaz 250 ms depois que o dedo para
   (fica meio apagada enquanto carrega). Na linha da fala não cabe mais um controle no celular de 320 px.

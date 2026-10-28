@@ -524,19 +524,21 @@ No detalhe de uma pipeline:
   desatualizado** aparece no card com **Refazer o vídeo** (refaz a partir do overlay, sem identificar as cartas de novo;
   com edições nas cartas pendentes, **Reprocessar**). O **log** da execução é só do administrador.
 - **Roteiro**: **Editar este vídeo** liga o roteiro numa pipeline já feita, no modo escolhido (Narrador, Texto na
-  tela ou Os dois; trocar o modo escreve o roteiro de novo). O painel tem a **voz** (as 58 do XTTS-v2, agrupadas em
-  graves, médias e agudas pelo tom; ▶ toca uma amostra) e as falas. Cada fala fica presa na capa, numa carta ou no
-  resumo (o menu), com o instante em segundos para o ajuste fino (▶ leva o vídeo àquele momento), e pode ser dita
-  (**Voz**), escrita (**Na tela**) ou as duas coisas. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
+  tela ou Os dois). O painel tem **Todas as falas** (Narrador e texto, Só o narrador ou Só o texto, em todas de uma vez),
+  a **voz do narrador** (as 58 do XTTS-v2, agrupadas em graves, médias e agudas pelo tom; ▶ toca uma amostra) e as falas.
+  Cada fala fica presa na capa, numa carta ou no resumo (o menu), com o instante em segundos para o ajuste fino (▶ leva o
+  vídeo àquele momento). Cada fala responde duas perguntas: **Quem fala** (**Narrador**, **Você** ou **Ninguém**) e
+  **Na tela** (a chave), e uma frase embaixo diz o que vai acontecer. Na tela, escolha o **estilo** (Destaque, Mangá, Placa ou Arco),
   a **posição** (fora da carta, o padrão, que procura a faixa livre do quadro naquele trecho; ou no alto, em cima, no
   meio ou embaixo) e a **cor**; **Ver** mostra o quadro do vídeo com o texto, sem
   refazer nada, e ali dá para mudar o tamanho e **arrastar o texto** para onde quiser (com o dedo, o mouse ou as setas;
-  a posição vira "Arrastado", e "Voltar ao lugar automático" desfaz). **🎤 Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
+  a posição vira "Arrastado", e "Voltar ao lugar automático" desfaz). Em **Você**, **Gravar** grava a sua voz para a fala (até 1 minuto; o navegador pede o microfone, e só funciona em
   cardline.com.br, com https): ela entra no lugar do narrador, no mesmo volume, e o texto vira opcional. Depois,
-  **Ouvir**, **Gravar de novo** ou **Tirar**. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram; **Escrever outro roteiro** troca
-  por um novo; **Desligar** apaga o vídeo editado (as falas gravadas ficam guardadas).
+  **▶ Ouvir** ou **Gravar de novo**; escolher Narrador ou Ninguém tira a gravação da fala. **Salvar e refazer o vídeo** grava de novo só as falas que mudaram
+  (e espera enquanto alguma fala não sai no vídeo); **Escrever outro roteiro** troca por um novo, no modo escolhido no
+  menu; **Desligar** apaga o vídeo editado (as falas gravadas ficam guardadas).
 
-  <img src="docs/pagina-narracao.jpg" width="360" alt="Painel do roteiro: o modo, a voz e as falas, cada uma presa numa carta, com Voz e Na tela e, na tela, o estilo, a posição e a cor">
+  <img src="docs/pagina-narracao.jpg" width="360" alt="Painel do roteiro: a voz e as falas, cada uma presa numa carta, com quem fala, a chave Na tela e, na tela, o estilo, a posição e a cor">
 - Os passos, com o tempo de cada um. O **Identificar cartas** mostra embaixo as etapas do reconhecimento (os quadros casados,
   as etapas da pilha, as cartas, o rodapé...), cada uma com a barra e o tempo dela; a barra do passo soma as etapas e não
   zera. Abertas enquanto ele roda; depois, o triângulo recolhe e expande.

@@ -3360,9 +3360,32 @@ function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posiç
     <div class="cpswatches capcolors" role="group" aria-label="Cor do texto da fala ${i + 1}">${c.palette.map(x =>
       `<button type="button" class="cpswatch" style="--c:${x}" data-action="caption-color" data-i="${i}" data-hex="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>`;
 }
+// cada fala responde duas perguntas, cada uma no seu controle: quem fala (o narrador, você com a sua gravação ou ninguém) e se
+// o texto aparece na tela. "Você" sem gravação ainda não fala (`who` guarda a escolha até gravar). Embaixo, uma frase diz o que
+// vai acontecer (docs/design.md, "Roteiro: quem fala e o que aparece")
+const lineWho = l => l.gravacao || l.who === 'voce' ? 'voce' : l.voz ? 'narrador' : 'ninguem';
+function lineSays(l) {  // [a frase, falta algo]
+  const who = lineWho(l);
+  if (who === 'voce' && !l.gravacao) return l.tela ? ['Grave a sua voz. Até gravar, a fala só aparece na tela.', false]
+    : ['Grave a sua voz ou ligue “Na tela”: sem isso, a fala não sai no vídeo.', true];
+  const voice = { narrador: 'O narrador fala', voce: 'Você fala, com a sua gravação', ninguem: '' }[who];
+  if (!voice) return l.tela ? ['Ninguém fala: o texto só aparece na tela.', false]
+    : ['Esta fala não se ouve nem aparece. Escolha quem fala, ligue “Na tela” ou apague a fala.', true];
+  return [`${voice}${l.tela ? ', e o texto aparece na tela.' : '. Nada aparece na tela.'}`, false];
+}
+const lineMute = l => lineSays(l)[1] && !!(l.texto.trim() || l.gravacao);  // a que vai ser salva sem sair no vídeo
 function scriptRows() {
-  const anchors = narrAnchors(S.run), max = S.meta.captions.max_chars;
-  $('#r-script').innerHTML = narr.draft.map((l, i) => `<li>
+  const anchors = narrAnchors(S.run), max = S.meta.captions.max_chars, noVoice = !!S.meta.narration?.unavailable;
+  $('#r-script').innerHTML = narr.draft.map((l, i) => {
+    const who = lineWho(l), [says, bad] = lineSays(l);
+    const whoBtn = (k, label) => `<button type="button" data-action="line-who" data-who="${k}" data-i="${i}" aria-pressed="${who === k}"
+      ${k === 'narrador' && noVoice && who !== k ? 'disabled' : ''}>${label}</button>`;
+    const mine = who !== 'voce' ? '' : rec?.i === i
+      ? `<button type="button" class="recbtn live" data-action="line-record" data-i="${i}">Parar</button><span class="muted">Gravando…</span>`
+      : l.gravacao ? `<button type="button" class="btn ghost small" data-action="line-listen" data-i="${i}">▶ Ouvir</button>
+          <button type="button" class="linkbtn" data-action="line-record" data-i="${i}">Gravar de novo</button>`
+      : `<button type="button" class="recbtn" data-action="line-record" data-i="${i}">Gravar</button><span class="muted">Até 1 minuto, no lugar do narrador.</span>`;
+    return `<li>
     <div class="lhead"><button type="button" class="seek" data-action="script-seek" data-i="${i}" title="Ver este momento no vídeo" aria-label="Ver o momento da fala ${i + 1} no vídeo">▶</button>
       ${anchors.length ? `<select class="when" data-i="${i}" data-field="anchor" aria-label="Quando a fala ${i + 1} entra">${anchors.map((a, k) =>
         `<option value="${k}" ${k === anchorOf(anchors, l.t) ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select>` : '<span class="spacer"></span>'}
@@ -3370,16 +3393,16 @@ function scriptRows() {
       <button type="button" class="del" data-action="script-del" data-i="${i}" title="Apagar a fala" aria-label="Apagar a fala ${i + 1}">✕</button></div>
     <textarea class="txt" rows="2" maxlength="${l.tela ? max : 160}" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}"
       ${l.gravacao && !l.tela ? 'placeholder="Com a sua gravação, o texto é opcional"' : ''}>${esc(l.texto)}</textarea>
-    <div class="lways" role="group" aria-label="Como a fala ${i + 1} aparece">
-      <button type="button" class="chip" data-action="line-voice" data-i="${i}" aria-pressed="${l.voz}">${l.gravacao ? 'Sua voz' : 'Voz'}</button>
-      <button type="button" class="chip" data-action="line-screen" data-i="${i}" aria-pressed="${!!l.tela}">Na tela</button>
-      ${rec?.i === i ? `<button type="button" class="chip recording" data-action="line-record" data-i="${i}" aria-pressed="true">■ Parar</button>`
-        : l.gravacao ? `<button type="button" class="linkbtn" data-action="line-listen" data-i="${i}">Ouvir</button>
-          <button type="button" class="linkbtn" data-action="line-record" data-i="${i}">Gravar de novo</button>
-          <button type="button" class="linkbtn danger" data-action="line-unrecord" data-i="${i}">Tirar</button>`
-        : `<button type="button" class="chip" data-action="line-record" data-i="${i}" aria-pressed="false" title="Gravar a sua voz para esta fala, no lugar do narrador">🎤 Gravar</button>`}
-      ${l.tela && l.texto.length > max ? `<span class="lwarn">No máximo ${max} letras na tela</span>` : ''}</div>
-    ${l.tela ? screenControls(l, i) : ''}</li>`).join('');
+    ${l.tela && l.texto.length > max ? `<span class="lwarn">No máximo ${max} letras na tela</span>` : ''}
+    <div class="lrow"><span class="lk">Quem fala</span><div class="seg lwho" role="group" aria-label="Quem fala na fala ${i + 1}">${whoBtn('narrador', 'Narrador')}${whoBtn('voce', 'Você')}${whoBtn('ninguem', 'Ninguém')}</div></div>
+    ${mine ? `<div class="lsub">${mine}</div>` : ''}
+    <label class="lrow"><span class="lk">Na tela</span><span class="spacer"></span><input type="checkbox" role="switch" class="switch" data-action="line-screen" data-i="${i}" ${l.tela ? 'checked' : ''}
+      aria-label="Mostrar o texto da fala ${i + 1} na tela"></label>
+    ${l.tela ? screenControls(l, i) : ''}
+    <p class="lsays${bad ? ' bad' : ''}">${says}</p></li>`;
+  }).join('');
+  const save = $('#r-narr [data-action="script-save"]');
+  if (save && narr.draft.some(lineMute)) save.disabled = true;
 }
 // a voz de quem abre: grava pelo microfone (até 1 minuto), envia e põe na fala, no lugar do narrador
 let rec = null;
@@ -3410,7 +3433,7 @@ async function recordLine(i) {
   recorder.start();
   rec.timer = setInterval(() => {
     const secs = (Date.now() - started) / 1000;
-    if (btn()) btn().textContent = `■ Parar · ${Math.floor(secs)} s`;
+    if (btn()) btn().textContent = `Parar · ${Math.floor(secs)} s`;
     if (secs >= 60 && recorder.state === 'recording') recorder.stop();
   }, 250);
   scriptRows();
@@ -3733,39 +3756,78 @@ function renderNarration(r) {
     patch(box, `<div class="panel narr">
       <div class="narrhead"><h3>Roteiro</h3><span class="muted narrsrc"></span><span class="spacer"></span>
         <button class="linkbtn" data-action="narration-off">Desligar</button></div>
-      <div class="narrmode"></div>
-      <fieldset class="scriptset"><div class="voicepick"><label for="r-voice">Voz</label><select id="r-voice"></select>
+      <fieldset class="scriptset"><div class="narrtools"><button type="button" class="btn ghost small" data-menu="narrall" data-menu-start aria-haspopup="menu" aria-expanded="false">Todas as falas ${MENU_CHEVRON}</button></div>
+        <div class="voicepick"><label for="r-voice">Voz do narrador</label><select id="r-voice"></select>
           <button type="button" class="btn ghost small" data-action="voice-play" title="Ouvir esta voz" aria-label="Ouvir a amostra da voz">▶</button></div>
         <ol class="script" id="r-script"></ol><p class="muted small narrempty"></p>
         <div class="narractions"><button type="button" class="linkbtn" data-action="script-add">+ Fala</button><span class="spacer"></span>
-          <button type="button" class="linkbtn" data-action="script-new">Escrever outro roteiro</button></div>
+          <button type="button" class="linkbtn" data-menu="narrnew" aria-haspopup="menu" aria-expanded="false">Escrever outro roteiro</button></div>
         <button type="button" class="btn" data-action="script-save">Salvar e refazer o vídeo</button></fieldset>
       <p class="muted small">Prenda cada fala numa carta e ajuste o instante em segundos. Ao refazer, só as falas que mudaram são gravadas de novo.</p></div>`);
     narr.runId = null;
   }
   if (narrSync(r)) { scriptRows(); patch($('#r-voice'), voiceOptions(narr.voice)); }
-  patch(box.querySelector('.narrmode'), modeSeg(n.mode || 'voz', busy));
   const empty = !narr.draft.length;
   box.querySelector('.narrsrc').textContent = n.source === 'editado' ? 'editado por você'
     : n.writer ? `piadas do ${n.writer}` : n.lines.length ? 'automático' : '';
-  box.querySelector('.voicepick').hidden = !narr.draft.some(l => l.voz) && n.mode === 'texto';
+  box.querySelector('.voicepick').hidden = !narr.draft.some(l => lineWho(l) === 'narrador');
   box.querySelector('.narrempty').hidden = !empty;
   box.querySelector('.narrempty').textContent = busy ? 'O roteiro aparece aqui quando a edição começar.' : 'Sem falas. Use “Escrever outro roteiro” ou “+ Fala”.';
   box.querySelector('.scriptset').disabled = busy;
-  box.querySelector('[data-action="script-save"]').disabled = !narr.dirty || empty;
+  box.querySelector('[data-action="script-save"]').disabled = !narrSavable();
 }
 let narrOff = 'voz';  // o modo escolhido antes de ligar o roteiro
+// "Todas as falas": aplica quem fala e o texto na tela a todas de uma vez, no rascunho (as gravações ficam onde há voz)
+function applyAll(mode) {
+  for (const l of narr.draft) {
+    if (mode === 'texto') {
+      if (l.gravacao) l.kept = l.gravacao;
+      Object.assign(l, { gravacao: null, voz: false, who: 'ninguem' });
+    } else if (!l.gravacao) Object.assign(l, { voz: true, who: 'narrador' });
+    if (mode === 'voz') { if (l.tela) l.oldTela = l.tela; l.tela = null; }
+    else l.tela ||= l.oldTela || { estilo: 'destaque' };
+  }
+  scriptRows();
+  narrEdited();
+}
+MENUS.narrall = () => {
+  const off = !!S.meta.narration?.unavailable;
+  return [{ head: 'Aplicar a todas as falas' },
+    ...(off ? [] : [{ title: 'Narrador e texto na tela', text: 'As falas que você gravou continuam com a sua voz.', run: () => applyAll('ambos') },
+      { title: 'Só o narrador', text: 'Nada aparece na tela. As suas gravações continuam.', run: () => applyAll('voz') }]),
+    { title: 'Só o texto na tela', text: 'Ninguém fala. As gravações saem das falas e voltam ao escolher “Você”.', run: () => applyAll('texto') }];
+};
+// "Escrever outro roteiro": o modo diz o que o roteiro automático escreve (a voz, os textos na tela ou os dois)
+MENUS.narrnew = () => {
+  const n = S.run.narration || {}, nm = S.meta.narration || {}, sealed = S.run.kind === 'lacrados';
+  return [{ head: 'Escrever outro roteiro' }, ...Object.entries(nm.modes || {}).filter(([k]) => k === 'texto' || !nm.unavailable)
+    .map(([k, label]) => ({ title: label, text: NARR_LABEL[k](sealed), on: k === (n.mode || 'voz'), run: () => newScript(k) }))];
+};
+async function newScript(mode) {
+  const id = S.run.id, n = S.run.narration || {};
+  if (!await ask(narr.dirty ? 'Descartar suas edições e escrever outro roteiro?' : 'Escrever outro roteiro no lugar deste?',
+    { ok: narr.dirty ? 'Descartar' : 'Escrever outro', danger: narr.dirty,
+      text: `O roteiro novo: ${NARR_LABEL[mode](S.run.kind === 'lacrados').toLowerCase()}.` })) return;
+  try {
+    if (mode !== (n.mode || 'voz')) await api(`/api/runs/${id}`, json({ narration_mode: mode }, 'PATCH'));
+    await api(`/api/runs/${id}/narration/new`, { method: 'POST' });
+    narr.dirty = false; narr.base = '';
+    await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
+  } catch (e) { notice('Não deu para escrever outro roteiro', e.message); }
+  refresh();
+}
 $('#view-run').addEventListener('change', ev => {  // trocar a voz: vale ao narrar de novo
   if (ev.target.id !== 'r-voice') return;
   narr.voice = ev.target.value;
   narr.dirty = true;
   if (voicePlayer) { voicePlayer.pause(); voicePlayer = null; }
   $('#r-narr [data-action="voice-play"]').textContent = '▶';
-  $('#r-narr [data-action="script-save"]').disabled = false;
+  $('#r-narr [data-action="script-save"]').disabled = !narrSavable();
 });
+const narrSavable = () => narr.dirty && narr.draft.length && !narr.draft.some(lineMute);
 function narrEdited() {
   narr.dirty = true;
-  $('#r-narr [data-action="script-save"]').disabled = false;
+  $('#r-narr [data-action="script-save"]').disabled = !narrSavable();
 }
 $('#view-run').addEventListener('input', ev => {
   const el = ev.target.closest('#r-script [data-field]');
@@ -3899,18 +3961,24 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'narration-mode') {
       const mode = target.dataset.mode, n = S.run.narration || {};
       if (!n.enabled) { narrOff = mode; renderNarration(S.run); return; }
-      if (mode === (n.mode || 'voz')) return;
-      if ((narr.dirty || n.source === 'editado') && !await ask('Escrever outro roteiro?', { ok: 'Escrever outro', danger: true,
-        text: `No modo “${S.meta.narration.modes[mode]}”, o roteiro é escrito de novo e as suas edições se perdem.` })) return;
-      await api(`/api/runs/${id}`, json({ narration_mode: mode }, 'PATCH'));
-      if (n.source === 'editado' || narr.dirty) await api(`/api/runs/${id}/narration/new`, { method: 'POST' });
-      narr.dirty = false; narr.base = '';
-      await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
+      await newScript(mode);
+      return;
     }
-    if (action === 'line-voice' || action === 'line-screen') {  // cada fala precisa de pelo menos um dos dois
+    if (action === 'line-who') {  // quem fala: o narrador e ninguém tiram a gravação da fala (ela fica guardada para voltar a "Você")
+      const line = narr.draft[+target.dataset.i], who = target.dataset.who;
+      if (who === lineWho(line)) return;
+      if (line.gravacao) line.kept = line.gravacao;
+      line.gravacao = who === 'voce' ? line.kept || null : null;
+      line.who = who;
+      line.voz = who === 'narrador' || !!line.gravacao;
+      scriptRows();
+      narrEdited();
+      return;
+    }
+    if (action === 'line-screen') {
       const line = narr.draft[+target.dataset.i];
-      if (action === 'line-voice') line.voz = !line.voz; else line.tela = line.tela ? null : { estilo: 'destaque' };
-      if (!line.voz && !line.tela) { if (action === 'line-voice') line.tela = { estilo: 'destaque' }; else line.voz = true; }
+      if (target.checked) line.tela = line.oldTela || { estilo: 'destaque' };  // ligar de novo volta ao estilo de antes
+      else { line.oldTela = line.tela; line.tela = null; }
       scriptRows();
       narrEdited();
       return;
@@ -3924,12 +3992,6 @@ $('#view-run').addEventListener('click', async ev => {
     if (action === 'caption-preview') { previewCaption(+target.dataset.i); return; }
     if (action === 'line-record') { recordLine(+target.dataset.i); return; }
     if (action === 'line-listen') { listenLine(+target.dataset.i); return; }
-    if (action === 'line-unrecord') {
-      narr.draft[+target.dataset.i].gravacao = null;
-      scriptRows();
-      narrEdited();
-      return;
-    }
     if (action === 'narration-off') {
       if (!await ask('Desligar a narração?', { ok: 'Desligar',
         text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
@@ -3971,13 +4033,6 @@ $('#view-run').addEventListener('click', async ev => {
         .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}),
                      ...(l.gravacao ? { gravacao: l.gravacao } : {}) })), voz: narr.voice }, 'PUT'));
       narr.dirty = false; narr.base = '';  // a próxima atualização traz o roteiro como o servidor guardou
-      await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
-    }
-    if (action === 'script-new') {
-      if (!await ask(narr.dirty ? 'Descartar suas edições e escrever outro roteiro?' : 'Escrever outro roteiro no lugar deste?',
-        { ok: narr.dirty ? 'Descartar' : 'Escrever outro', danger: narr.dirty })) return;
-      await api(`/api/runs/${id}/narration/new`, { method: 'POST' });
-      narr.dirty = false; narr.base = '';
       await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
     if (action === 'edit-paid') { editPaid(); return; }

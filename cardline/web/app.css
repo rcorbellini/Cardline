@@ -1084,16 +1084,34 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 .narr { grid-template-columns: minmax(0, 1fr); }
 .script select, .script .menusel { height: 30px; font-size: 13px; min-width: 0; }
 .script .when { flex: 1; width: 0; }
-.lways { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.lways .chip { font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; color: var(--text); border: 1px solid var(--line); }
+/* cada fala: "Quem fala" (Narrador, Você, Ninguém), a gravação dentro de "Você", a chave "Na tela" e a frase do que acontece
+   (docs/design.md, "Roteiro: quem fala e o que aparece") */
 .lwarn { font-size: 12px; color: var(--down); }
-.lways .linkbtn { font-size: 12px; }
-.lways .chip.recording { color: var(--down); font-variant-numeric: tabular-nums; }
+.lrow { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 13.5px; }
+.lrow .lk { flex: none; width: 80px; font-weight: 600; white-space: nowrap; }
+.lrow .spacer { flex: 1; }
+.lrow .lwho { flex: 1; min-width: 0; display: flex; }
+.lrow .lwho button { flex: 1 1 0; min-width: 0; height: 30px; padding: 0 6px; font-size: 13px; }
+.lrow .lwho button:disabled { opacity: .45; cursor: default; }
+.lsub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 90px; font-size: 12.5px; }
+@media (max-width: 420px) { .lsub { padding-left: 0; } .lrow { gap: 8px; } .lrow .lk { width: auto; font-size: 13px; } }
+@media (max-width: 360px) { .lrow:has(.lwho) { flex-wrap: wrap; gap: 4px; } .lrow .lwho { flex-basis: 100%; } }  /* em 320 px os três não cabem ao lado do rótulo */
+/* gravar: o vermelho do gravador (Gravador do iPhone), com a bolinha que vira quadrado enquanto grava */
+.recbtn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 13px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 650; color: #fff; background: #e5484d; font-variant-numeric: tabular-nums; }
+.recbtn::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.recbtn.live { background: #b4232a; animation: recpulse 1s ease-in-out infinite; }
+.recbtn.live::before { border-radius: 2px; }
+@keyframes recpulse { 50% { box-shadow: 0 0 0 5px rgb(229 72 77 / .25); } }
+@media (prefers-reduced-motion: reduce) { .recbtn.live { animation: none; } }
+.lsays { margin: 0; padding: 7px 10px; border-radius: 9px; font-size: 12.5px; color: var(--muted); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.lsays.bad { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
+.narrtools { display: flex; gap: 8px; align-items: center; }
 .screenrow { display: flex; align-items: center; gap: 6px; }
 .screenrow select, .screenrow .menusel { flex: 1; width: 0; }
 .capcolors { gap: 6px; }
 .capcolors .cpswatch { width: 24px; height: 24px; }
-.narrmode .seg button, .narr > .seg button { font-size: 12px; }
+.narr > .seg button { font-size: 12px; }
 .musicpick { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .vidbar .musicpick { flex: 0 1 220px; }
 .musicpick .menusel { flex: 1; width: 0; min-width: 0; height: 30px; font-size: 13px; }
