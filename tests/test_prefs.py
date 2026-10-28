@@ -33,7 +33,7 @@ def test_the_next_pipeline_starts_with_the_options_of_the_last_one(client, tmp_p
                     "&colors=%23112233,%23ff0000,%23FFFFFF", content=first).json()
     colors = {"panel": "#112233", "accent": "#FF0000", "text": "#FFFFFF"}
     assert r["prefs"] == {"verify": False, "detect_foil": False, "currency": "BRL", "overlay": True, "narration": False, "narration_mode": "voz", "music": None, "music_volume": 50, "logo": False,
-                          "logo_name": None, "colors": colors, "mute": False, "top_cards": False, "list_progress": False, "brand": True}  # os parceiros: vale por vídeo
+                          "logo_name": None, "colors": colors, "layout": None, "mute": False, "top_cards": False, "list_progress": False, "brand": True}  # os parceiros: vale por vídeo
     assert client.get("/api/auth/me").json()["prefs"] == r["prefs"]
     assert client.get(f"/api/runs/{r['id']}").json()["options"]["colors"] == colors
     # o cadastro só tem a conferência: o resto fica como a abertura deixou
@@ -62,6 +62,28 @@ def test_the_overlay_colors_change_on_the_pipeline_and_the_video_waits_to_be_red
     sealed = client.post("/api/runs?filename=b.mp4&kind=lacrados", content=video(tmp_path / "b.mp4", 2)).json()["id"]
     assert client.patch(f"/api/runs/{sealed}", json={"top_cards": True}).status_code == 400  # só na abertura
     assert client.patch(f"/api/runs/{sealed}", json={"list_progress": True}).status_code == 400
+
+
+def test_the_place_of_the_logos_goes_with_the_pipeline_the_prefs_and_the_patch(client, tmp_path):
+    """O lugar dos logos mexidos no Estúdio vai na criação (JSON na query), fica nas opções e nas preferências, muda
+    depois pelo PATCH (o vídeo espera ser refeito) e volta ao padrão com null."""
+    import json as js
+
+    spots = {"logo": {"x": 0.5, "y": 0.9, "s": 1.5, "r": 370, "o": 0.3}, "brand": {"s": 0.2, "o": 0.1}, "hud": "?"}
+    r = client.post(f"/api/runs?filename=a.mp4&layout={js.dumps(spots)}", content=video(tmp_path / "a.mp4", 1)).json()
+    clean = {"logo": {"x": 0.5, "y": 0.9, "s": 1.5, "r": 10, "o": 0.3}, "brand": {"s": 0.7, "o": 0.4}}  # o do cardline não some
+    assert r["prefs"]["layout"] == clean
+    assert client.get(f"/api/runs/{r['id']}").json()["options"]["layout"] == clean
+    assert client.post("/api/runs?filename=b.mp4&layout=[1", content=video(tmp_path / "b.mp4", 2)).status_code == 400
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    with con:
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (r["id"],))
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (r["id"],))
+    assert client.patch(f"/api/runs/{r['id']}", json={"layout": {"logo": {"o": 1}}}).status_code == 200
+    run = client.get(f"/api/runs/{r['id']}").json()
+    assert run["options"]["layout"] == {"logo": {"o": 1.0}} and run["status"] == "stale" and run["resume_from"] == "overlay"
+    assert client.patch(f"/api/runs/{r['id']}", json={"layout": None}).status_code == 200
+    assert "layout" not in client.get(f"/api/runs/{r['id']}").json()["options"]
 
 
 def test_existing_database_gets_the_place_for_the_options(tmp_path):

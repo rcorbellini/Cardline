@@ -699,6 +699,10 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Apple, HIG Gestures, Sliders e Toolbars (lidos em 28/10/2026, pelo `human-interface-guidelines/<página>.json`), para o
+  quadro do Estúdio: "Give people more than one way to interact with your app"; "Indicate when a gesture isn't available";
+  custom gestures "Not the only way to perform an important action"; a opacidade de 0 a 100% num controle deslizante
+  horizontal, com o valor à vista; na barra de ferramentas, poucos itens e monocromáticos sobre conteúdo colorido.
 - Apple, HIG Segmented controls, Lists and tables, Disclosure controls e Sheets (lidos em 27/10/2026, pelo
   `human-interface-guidelines/<página>.json`): o Calendário troca evento/lembrete na folha de criação com um seletor (no
   máximo cinco no iPhone); o estilo agrupado usa título, rodapé e espaço entre grupos, e a seta abre o detalhe; "Place
@@ -943,6 +947,30 @@ mesmo em todos os gráficos:
 - **No celular** (≤ 480 px) o bloco tira largura: as imagens da linha caem para 52 px, e na linha com ações o texto desce para
   baixo das imagens. A coluna (`.runmain`) e os `.runsets` têm `min-width: 0`/`minmax(0, 1fr)`: o select dos sets, com nomes
   longos, alargava a página na abertura.
+
+### O quadro do Estúdio (28/10/2026, pedido do dono)
+O dono pediu para mexer nos logos (e, depois, no painel do topo e nos textos) com os dedos: pinça, giro e transparência.
+A proposta aprovada está no artifact "Estúdio do vídeo". O quadro (`studioStage`) é o mesmo em todo lugar que mexe em peças
+do vídeo; a primeira a usar é a folha **Logos**.
+- **O quadro** é um quadro do vídeo, na proporção dele (o `<video>` parado em 1 s: na página da pipeline, o enviado; na nova
+  pipeline, o arquivo escolhido, por um `blob:`), com as peças por cima, medidas em `cqw` para encolherem junto. Sem
+  vídeo, um fundo escuro. A altura fica em até 52% da tela.
+- **Os gestos** seguem os editores de foto e de Stories: tocar escolhe (a moldura tracejada branca), um dedo arrasta, dois
+  fazem a pinça e giram, e o meio dos dedos leva a peça junto. Os dois dedos valem em qualquer lugar do quadro, sobre a
+  peça escolhida (a peça pequena não cabe dois dedos). O toque fora, sem pinça, larga a peça. O arraste começa depois de
+  4 px (a Apple: "about three points").
+- **Encaixes:** perto do meio do quadro a peça encaixa no centro (a linha amarela, `.stg-guide`), e perto de 0° e de 90°
+  o giro trava reto. Durante o gesto, em cima do quadro aparece "120% · 15°" (`.stg-read`).
+- **O que a peça não aceita, o quadro avisa** (`.stg-hint`, embaixo): "O logo do cardline: de 70% a 160%", "… não
+  gira" (HIG Gestures: "Indicate when a gesture isn't available").
+- **Gesto nunca é o único caminho** (HIG Gestures): a peça escolhida tem **Tamanho**, **Giro** e **Transparência** em
+  controles deslizantes com o número à vista (HIG Sliders: a opacidade de 0 a 100% num controle horizontal), e "Voltar ao
+  canto". No computador, a bolinha do canto da peça (só com mouse, `hover: hover`) muda o tamanho e gira, a roda do mouse
+  muda o tamanho (com Shift, gira; a pinça do trackpad chega como roda com Ctrl), e no teclado as setas movem, + e − mudam o
+  tamanho e [ ] giram.
+- **O que se guarda** é só o que difere do padrão (`layoutOf`): `layout.logo`/`layout.brand` com `x`, `y`, `s`, `r` (graus
+  no sentido do relógio) e `o`. Sem nada mexido, o vídeo sai igual pixel a pixel. O do cardline encolhe até 70% e fica no
+  máximo 60% transparente (o plano grátis não tira o logo; o servidor confere em `overlay.parse_layout`).
 
 ### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
 O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles

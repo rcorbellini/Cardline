@@ -4461,7 +4461,8 @@ function videoSummary(v) {
       ovPanel(c) === 'minimal' ? 'Sem caixa' : isDefaultColors(c) ? 'Padrão' : 'Personalizado'}`,
     extras: v.top_cards && v.list_progress ? '3 mais valiosas e listas' : v.top_cards ? '3 mais valiosas na capa'
       : v.list_progress ? 'evolução das listas' : 'nenhum',
-    logos: v.logo && v.brand ? 'o seu e o do cardline' : v.logo ? 'só o seu' : v.brand ? 'só o do cardline' : 'nenhum',
+    logos: (v.logo && v.brand ? 'o seu e o do cardline' : v.logo ? 'só o seu' : v.brand ? 'só o do cardline' : 'nenhum')
+      + ((v.logo && v.layout?.logo) || (v.brand && v.layout?.brand) ? ', no seu lugar' : ''),
     sound: `${v.mute ? 'sem o original' : 'com o original'} · ${v.music ? esc(musicName(v.music)) : 'sem música'}`,
     script: v.narration ? esc(S.meta.narration?.modes?.[v.narration_mode || 'voz'] || 'ligado') : 'desligado',
   };
@@ -4480,11 +4481,11 @@ const runVideoOpts = r => {
   const o = r.options || {};
   return { overlay: o.overlay !== false, colors: o.colors || null, top_cards: !!o.top_cards, list_progress: !!o.list_progress,
     logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
-    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50 };
+    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null };
 };
 async function saveRunVideo(r, changed) {  // vale ao reprocessar: o vídeo fica desatualizado (a música refaz só a mistura)
   const body = {};
-  for (const k of ['colors', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume']) if (k in changed) body[k] = changed[k];
+  for (const k of ['colors', 'layout', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume']) if (k in changed) body[k] = changed[k];
   if ('logo' in changed) body.logo = changed.logo || null;
   if ('music' in changed) body.music = changed.music || null;
   if (!Object.keys(body).length) return;
@@ -4497,6 +4498,184 @@ $('#view-run').addEventListener('click', ev => {
   const r = S.run;
   videoSheet(b.dataset.vsheet, runVideoOpts(r), { kind: r.kind, ok: 'Salvar', run: r, save: changed => saveRunVideo(r, changed) });
 });
+// ---- o quadro do Estúdio (docs/design.md, "O quadro do Estúdio") ----
+// Um quadro do vídeo, na proporção dele, com as peças por cima. Tocar escolhe a peça (a moldura tracejada); um dedo arrasta,
+// dois fazem a pinça (o tamanho) e giram, e o meio dos dedos leva a peça junto. Perto do meio a peça encaixa no centro (a
+// linha amarela), e perto de 0° e de 90° o giro trava reto. Cada peça diz o que aceita (`rules`: `move` true, 'y' ou false,
+// `rot`, `smin` e `smax`); o que ela não aceita, o quadro avisa em vez de ficar parado sem explicar (HIG Gestures). Gesto
+// nunca é o único caminho: no computador, a bolinha do canto muda o tamanho e gira, a roda do mouse muda o tamanho (com
+// Shift, gira) e, no teclado, as setas movem, + e − mudam o tamanho e [ ] giram; quem chama põe os controles deslizantes.
+// Peça: { key, name, html, spot: {x, y, s, r, o} (o centro em frações do quadro; o quadro muda o objeto), rules,
+// w, h: a caixa da peça com tamanho 1, em frações da largura e da altura do quadro }.
+function studioStage(box, { pieces, bg = '', aspect = 9 / 16, onPick = () => {}, onChange = () => {}, onDone = () => {} }) {
+  let sel = null;
+  box.innerHTML = `<div class="stg" tabindex="0" role="application" style="--ar:${aspect}"
+      aria-label="Quadro do vídeo. Toque numa peça para escolher; arraste, faça a pinça ou gire com dois dedos. No teclado: setas movem, + e − mudam o tamanho, [ e ] giram.">
+    <div class="stg-bg">${bg}</div>
+    ${pieces.map(p => `<div class="stg-pc" data-k="${p.key}"><div class="stg-in">${p.html}<span class="stg-handle" aria-hidden="true"></span></div></div>`).join('')}
+    <i class="stg-guide v"></i><i class="stg-guide h"></i><span class="stg-read" aria-live="polite" hidden></span><span class="stg-hint" role="status" hidden></span></div>`;
+  const stg = box.querySelector('.stg'), read = stg.querySelector('.stg-read'), tip = stg.querySelector('.stg-hint');
+  const piece = k => pieces.find(p => p.key === k);
+  let tipT, readT;
+  const hint = text => { tip.textContent = text; tip.hidden = false; clearTimeout(tipT); tipT = setTimeout(() => { tip.hidden = true; }, 1800); };
+  const turnOf = r => { const v = ((Math.round(r) % 360) + 540) % 360 - 180, k = Math.round(v / 90) * 90; return Math.abs(v - k) < 4 ? k : v; };
+  function place() {
+    for (const p of pieces) {
+      const el = stg.querySelector(`.stg-pc[data-k="${p.key}"]`), v = p.spot;
+      Object.assign(el.style, { left: `${v.x * 100}%`, top: `${v.y * 100}%`, opacity: v.o ?? 1,
+        transform: `translate(-50%, -50%) rotate(${v.r || 0}deg) scale(${v.s})` });
+      el.style.setProperty('--s', v.s);
+      el.querySelector('.stg-in').style.cssText = `width:${p.w * 100}cqw; height:${p.h * 100 / aspect}cqw`;
+      el.classList.toggle('on', p.key === sel);
+    }
+  }
+  function select(k) {
+    sel = k;
+    place();
+    onPick(k);
+  }
+  function apply(p, next, tried) {  // o que a peça aceita; o resto avisa
+    const R = p.rules, v = p.spot;
+    v.s = Math.min(R.smax, Math.max(R.smin, next.s));
+    if (tried.scale && (next.s < R.smin - .02 || next.s > R.smax + .02)) hint(`${p.name}: de ${Math.round(R.smin * 100)}% a ${Math.round(R.smax * 100)}%`);
+    if (R.rot) v.r = turnOf(next.r);
+    else if (tried.rot) hint(`${p.name} não gira`);
+    let gx = false, gy = false;
+    if (R.move) {
+      const hw = p.w * v.s / 2, hh = p.h * v.s / 2;  // inteira dentro do quadro, como o servidor desenha
+      if (R.move === true) v.x = Math.min(1 - hw, Math.max(hw, next.x));
+      v.y = Math.min(1 - hh, Math.max(hh, next.y));
+      if (R.move === true && Math.abs(v.x - .5) < .02) { v.x = .5; gx = true; }
+      if (Math.abs(v.y - .5) < .015) { v.y = .5; gy = true; }
+    } else if (tried.move) hint(R.fixed || `${p.name} não sai do lugar`);
+    stg.querySelector('.stg-guide.v').classList.toggle('on', gx && !!tried.move);
+    stg.querySelector('.stg-guide.h').classList.toggle('on', gy && !!tried.move);
+  }
+  function show(p) {
+    read.textContent = `${Math.round(p.spot.s * 100)}%${p.rules.rot ? ` · ${Math.round(p.spot.r || 0)}°` : ''}`;
+    read.hidden = false;
+    clearTimeout(readT);
+    readT = setTimeout(() => { read.hidden = true; }, 900);
+  }
+  const pts = new Map();
+  let g = null, blank = false;  // `blank`: o dedo começou fora das peças (com um segundo dedo, vira a pinça da escolhida)
+  const begin = handle => {
+    const p = piece(sel);
+    if (!p) { g = null; return; }
+    const b = stg.querySelector(`.stg-pc[data-k="${sel}"]`).getBoundingClientRect();
+    g = { p, base: { ...p.spot }, p0: [...pts.values()].map(q => ({ ...q })), moved: false, handle, c: { x: b.left + b.width / 2, y: b.top + b.height / 2 } };
+  };
+  stg.addEventListener('pointerdown', ev => {
+    if (ev.button > 0) return;
+    const pc = ev.target.closest('.stg-pc');
+    if (!pts.size) {
+      blank = !pc;
+      if (blank && !sel) return;
+      if (pc && pc.dataset.k !== sel) select(pc.dataset.k);
+    }
+    stg.setPointerCapture(ev.pointerId);
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (blank && pts.size === 1) { g = null; return; }  // um dedo fora: espera o segundo (a pinça) ou solta (larga a peça)
+    begin(pts.size === 1 && !!ev.target.closest('.stg-handle'));
+  });
+  stg.addEventListener('pointermove', ev => {
+    if (!pts.has(ev.pointerId)) return;
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!g) return;
+    const R = stg.getBoundingClientRect(), cur = [...pts.values()], b = g.base, next = { ...b }, tried = {};
+    if (g.handle && cur.length === 1) {  // a bolinha do canto: a distância ao centro muda o tamanho, o ângulo gira
+      const a = g.p0[0], q = cur[0];
+      const d0 = Math.hypot(a.x - g.c.x, a.y - g.c.y), d1 = Math.hypot(q.x - g.c.x, q.y - g.c.y);
+      const ang = Math.atan2(q.y - g.c.y, q.x - g.c.x) - Math.atan2(a.y - g.c.y, a.x - g.c.x);
+      next.s = b.s * d1 / Math.max(d0, 1); next.r = (b.r || 0) + ang * 180 / Math.PI;
+      tried.scale = true; tried.rot = Math.abs(ang) > .2;
+    } else if (cur.length === 1 && g.p0.length === 1) {
+      const dx = cur[0].x - g.p0[0].x, dy = cur[0].y - g.p0[0].y;
+      if (!g.moved && Math.hypot(dx, dy) < 4) return;  // como a Apple: o arraste começa depois de uns 3 pontos
+      g.moved = true;
+      next.x = b.x + dx / R.width; next.y = b.y + dy / R.height; tried.move = Math.hypot(dx, dy) > 10;
+    } else if (cur.length >= 2 && g.p0.length >= 2) {
+      const [a0, b0] = g.p0, [a1, b1] = cur;
+      const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y), d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y);
+      const ang = Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x);
+      next.s = b.s * d1 / Math.max(d0, 1); next.r = (b.r || 0) + ang * 180 / Math.PI;
+      next.x = b.x + ((a1.x + b1.x) - (a0.x + b0.x)) / 2 / R.width; next.y = b.y + ((a1.y + b1.y) - (a0.y + b0.y)) / 2 / R.height;
+      tried.scale = Math.abs(d1 - d0) > 8; tried.rot = Math.abs(ang) > .25;
+    } else return;
+    apply(g.p, next, tried);
+    place(); show(g.p); onChange(g.p.key);
+  });
+  const lift = ev => {
+    if (!pts.delete(ev.pointerId)) return;
+    if (pts.size) { begin(false); return; }
+    stg.querySelectorAll('.stg-guide').forEach(x => x.classList.remove('on'));
+    if (g) { const k = g.p.key; g = null; blank = false; onDone(k); }
+    else if (blank) { blank = false; select(null); }  // o toque fora, sem pinça, larga a peça
+  };
+  stg.addEventListener('pointerup', lift);
+  stg.addEventListener('pointercancel', lift);
+  let wheelT;
+  stg.addEventListener('wheel', ev => {
+    const p = piece(sel);
+    if (!p) return;
+    ev.preventDefault();
+    const v = { ...p.spot }, d = ev.deltaY || ev.deltaX;
+    if (ev.shiftKey || ev.altKey) { v.r = (v.r || 0) - Math.sign(d) * 3; apply(p, v, { rot: true }); }
+    else { v.s *= Math.exp(-d * (ev.ctrlKey ? .01 : .0025)); apply(p, v, { scale: true }); }
+    place(); show(p); onChange(p.key);
+    clearTimeout(wheelT); wheelT = setTimeout(() => onDone(p.key), 300);
+  }, { passive: false });
+  stg.addEventListener('keydown', ev => {
+    const p = piece(sel);
+    if (ev.key === 'Escape' && p) { ev.preventDefault(); ev.stopPropagation(); select(null); return; }
+    if (!p) return;
+    const k = ev.shiftKey ? 5 : 1, v = { ...p.spot }, tried = {};
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+    if (mv) { v.x += mv[0] * .01 * k; v.y += mv[1] * .01 * k; tried.move = true; }
+    else if (ev.key === '+' || ev.key === '=') { v.s *= 1 + .03 * k; tried.scale = true; }
+    else if (ev.key === '-') { v.s /= 1 + .03 * k; tried.scale = true; }
+    else if (ev.key === ']') { v.r = (v.r || 0) + 3 * k; tried.rot = true; }
+    else if (ev.key === '[') { v.r = (v.r || 0) - 3 * k; tried.rot = true; }
+    else return;
+    ev.preventDefault();
+    apply(p, v, tried); place(); show(p); onChange(p.key); onDone(p.key);
+  });
+  place();
+  return { el: stg, place, select, get sel() { return sel; }, set(k, next) { const p = piece(k); apply(p, { ...p.spot, ...next }, {}); place(); } };
+}
+// o lado do logo no vídeo (LOGO_SIZE px num vídeo de 1080 no lado menor) e a margem do canto, em frações da largura do quadro
+const logoBox = (aspect, nw, nh) => {
+  const L = S.meta.logo || {}, k = (aspect < 1 ? 1 : 1 / aspect) / 1080, side = (L.size || 110) * k, big = Math.max(nw, nh) || 1;
+  return { w: side * nw / big, h: side * nh / big * aspect, mx: (L.margin || 20) * k, my: (L.margin || 20) * k * aspect };
+};
+// o lugar dos logos no Estúdio: o que a pessoa mexeu (`layout` da pipeline) por cima do padrão (os cantos de cima)
+function logoSpots(layout, aspect, sizes) {
+  const out = {}, L = S.meta.logo || {};
+  for (const key of ['logo', 'brand']) {
+    if (!sizes[key]) continue;
+    const b = logoBox(aspect, ...sizes[key]), mine = layout?.[key] || {};
+    const left = key === 'brand' || (L.corner || 'top-right').includes('left') && !sizes.brand;
+    const top = key === 'brand' || !(L.corner || '').includes('bottom');
+    const def = { x: left ? b.mx + b.w / 2 : 1 - b.mx - b.w / 2, y: top ? b.my + b.h / 2 : 1 - b.my - b.h / 2,
+                  s: 1, r: 0, o: key === 'brand' ? .6 : L.opacity ?? .6 };
+    out[key] = { box: b, def, spot: { ...def, ...mine } };
+  }
+  return out;
+}
+// o que mudou do padrão, no formato guardado (overlay.parse_layout); nada mexido: null
+function layoutOf(spots, keep = {}) {
+  const out = { ...keep };
+  for (const [key, { def, spot }] of Object.entries(spots)) {
+    const q = {};
+    if (Math.abs(spot.x - def.x) > .002 || Math.abs(spot.y - def.y) > .002) { q.x = +spot.x.toFixed(3); q.y = +spot.y.toFixed(3); }
+    if (Math.abs(spot.s - 1) >= .005) q.s = +spot.s.toFixed(2);
+    if (Math.round(spot.r || 0)) q.r = Math.round(spot.r);
+    if (Math.abs(spot.o - def.o) >= .005) q.o = +spot.o.toFixed(2);
+    if (Object.keys(q).length) out[key] = q; else delete out[key];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 // a folha de uma linha: o ✕ cancela e o botão principal confirma. `save(mudou)` grava (na pipeline, o PATCH); se ele falhar, a
 // mensagem aparece na folha e ela fica aberta. `run` é a pipeline (o "Ouvir" do volume toca o vídeo dela)
 function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
@@ -4514,9 +4693,11 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
     logos: () => `<div class="kv formrows"><div><span class="k vlogo"><img id="vs-logo-img" alt="" hidden><label for="vs-logo">O seu logo</label></span>
         <span class="v"><input type="checkbox" role="switch" class="switch" id="vs-logo" ${d.logo ? 'checked' : ''}></span></div>
       ${formSwitch('vs-brand', 'Logo do cardline', d.brand || !canDropBrand(), !canDropBrand())}</div>
-      <p class="kvnote">Semitransparentes, nos cantos de cima, da capa ao resumo.${canDropBrand() ? '' : ' No plano grátis o logo do cardline fica sempre.'}
+      <p class="kvnote">Da capa ao resumo. Arraste no quadro para mudar o lugar; com dois dedos, a pinça muda o tamanho e o giro vira o
+        logo.${canDropBrand() ? '' : ' No plano grátis o logo do cardline fica sempre.'}
         <button type="button" class="linkbtn" id="vs-logo-change"></button> <button type="button" class="linkbtn" id="vs-logo-default" hidden>Usar o padrão</button></p>
-      <input type="file" id="vs-logo-file" accept="image/png,image/jpeg,image/webp" hidden>`,
+      <input type="file" id="vs-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
+      <div class="logostudio"><div id="vs-stage"></div><div id="vs-spot" class="spotctl"></div></div>`,
     sound: () => `<div class="kv formrows">${formSwitch('vs-sound', 'Som original', !d.mute)}
       ${setRow('<label for="vs-music">Música</label>', `<span class="musicpick"><select id="vs-music" class="grow">${musicOptions(d.music || '')}</select>
         <button type="button" class="btn ghost small" id="vs-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
@@ -4546,7 +4727,79 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
       if (src && q('#vs-logo-img').getAttribute('src') !== src) q('#vs-logo-img').src = src;
       q('#vs-logo-change').textContent = src ? 'Trocar o seu logo' : 'Escolher um logo';
       q('#vs-logo-default').hidden = !logoDef || logoPick === logoDef;
+      drawStage();
     };
+    // o quadro: um quadro do vídeo (o enviado, ou o escolhido agora na nova pipeline) com os logos ligados, no lugar do vídeo
+    const video = run ? (!run.photo && run.original) || '' : S.file && !photoPicked() ? dropUrl || '' : '';
+    const lim = S.meta.logo?.limits || { logo: [0.4, 2.4, 0], brand: [0.7, 1.6, 0.4] }, brandSrc = `/brand/${S.game}-dark-icon.png`;
+    const NAME = { logo: 'O seu logo', brand: 'O logo do cardline' };
+    let aspect = 9 / 16, stage = null, spots = {}, pick = 'logo', drawn = 0;
+    const imgSize = src => new Promise(res => {
+      const im = new Image();
+      im.onload = () => res([im.naturalWidth, im.naturalHeight]);
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+    const range = (k, label, lo, hi, val, unit) => `<label class="capsize"><span>${label}</span><input type="range" data-ctl="${k}" min="${lo}" max="${hi}"
+      step="1" value="${val}" aria-label="${label} do logo"><output>${val}${unit}</output></label>`;
+    const ctlVals = v => ({ size: Math.round(v.s * 100), turn: Math.round(v.r || 0), fade: Math.round((1 - v.o) * 100) });
+    function ctl() {  // os controles da peça escolhida: o tamanho, o giro e a transparência, com o número à vista (HIG Sliders)
+      const x = spots[pick];
+      if (!x) { q('#vs-spot').innerHTML = ''; return; }
+      const [smin, smax, omin] = lim[pick], n = ctlVals(x.spot), keys = Object.keys(spots);
+      q('#vs-spot').innerHTML = `${keys.length > 1 ? `<div class="seg" role="group" aria-label="Qual logo">${keys.map(k =>
+        `<button type="button" data-pick="${k}" aria-pressed="${k === pick}">${k === 'logo' ? 'O seu' : 'O do cardline'}</button>`).join('')}</div>` : ''}
+        ${range('size', 'Tamanho', Math.round(smin * 100), Math.round(smax * 100), n.size, '%')}${range('turn', 'Giro', -180, 180, n.turn, '°')}
+        ${range('fade', 'Transparência', 0, Math.round((1 - omin) * 100), n.fade, '%')}
+        <button type="button" class="linkbtn" data-spot-reset>Voltar ao canto</button>`;
+    }
+    function ctlSync() {  // durante o gesto: só os números
+      const x = spots[pick];
+      if (!x) return;
+      for (const [k, val] of Object.entries(ctlVals(x.spot))) {
+        const i = q(`#vs-spot [data-ctl="${k}"]`);
+        if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${k === 'turn' ? '°' : '%'}`; }
+      }
+    }
+    const remember = () => { d.layout = layoutOf(spots, d.layout || {}); };  // o desligado guarda o lugar dele
+    async function drawStage() {
+      const n = ++drawn, on = { logo: q('#vs-logo').checked && logoPick, brand: q('#vs-brand').checked };
+      const sizes = { logo: on.logo ? await imgSize(`/logos/${logoPick}`) : null, brand: on.brand ? await imgSize(brandSrc) : null };
+      if (n !== drawn) return;
+      spots = logoSpots(d.layout, aspect, sizes);
+      const pieces = Object.entries(spots).map(([key, x]) => ({ key, name: NAME[key], spot: x.spot, w: x.box.w, h: x.box.h,
+        html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
+        rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } }));
+      if (!pieces.length) { q('#vs-stage').innerHTML = '<p class="muted small">Ligue um logo para ver onde ele fica no vídeo.</p>'; spots = {}; ctl(); return; }
+      stage = studioStage(q('#vs-stage'), { pieces, aspect,
+        bg: video ? `<video muted playsinline preload="auto" src="${esc(video)}#t=1"></video>` : '',
+        onPick: k => { if (k) { pick = k; ctl(); } }, onChange: () => { remember(); ctlSync(); } });
+      const vid = stage.el.querySelector('video');
+      if (vid) vid.onloadedmetadata = () => {  // o quadro fica na proporção do vídeo (deitado, quadrado)
+        const a = vid.videoWidth / vid.videoHeight;
+        if (a && Math.abs(a - aspect) > 0.01) { aspect = a; drawStage(); }
+      };
+      if (!spots[pick]) pick = pieces[0].key;
+      stage.select(pick);
+    }
+    q('#vs-spot').addEventListener('click', ev => {
+      const b = ev.target.closest('button');
+      if (!b || !stage) return;
+      if (b.dataset.pick) { pick = b.dataset.pick; stage.select(pick); return; }
+      if (b.dataset.spotReset != null) { Object.assign(spots[pick].spot, spots[pick].def); stage.place(); remember(); ctl(); }
+    });
+    q('#vs-spot').addEventListener('input', ev => {
+      const k = ev.target.dataset.ctl, x = spots[pick];
+      if (!k || !x || !stage) return;
+      const val = +ev.target.value;
+      if (k === 'size') stage.set(pick, { s: val / 100 });
+      if (k === 'turn') stage.set(pick, { r: val });
+      if (k === 'fade') { x.spot.o = 1 - val / 100; stage.place(); }
+      remember();
+      ctlSync();
+    });
+    q('#vs-logo').addEventListener('change', drawStage);
+    q('#vs-brand').addEventListener('change', drawStage);
     q('#vs-logo-img').onerror = () => { if (logoPick !== logoDef) { logoPick = logoDef; sync(); } };  // o logo da última não existe mais
     q('#vs-logo-change').onclick = () => { q('#vs-logo-file').value = ''; q('#vs-logo-file').click(); };
     q('#vs-logo-default').onclick = () => { logoPick = logoDef; q('#vs-logo').checked = true; sync(); };
@@ -4615,7 +4868,7 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
     ev.preventDefault();
     if (key === 'style') { const c = readColors(q('#vs-colors')); d.colors = isDefaultColors(c) ? null : c; }
     if (key === 'extras') { d.top_cards = q('#vs-top').checked; d.list_progress = q('#vs-listprog').checked; }
-    if (key === 'logos') { d.logo = q('#vs-logo').checked ? logoPick : ''; d.logo_pick = logoPick; d.brand = q('#vs-brand').checked; }
+    if (key === 'logos') { d.logo = q('#vs-logo').checked ? logoPick : ''; d.logo_pick = logoPick; d.brand = q('#vs-brand').checked; d.layout ??= null; }
     if (key === 'sound') { d.mute = !q('#vs-sound').checked; d.music = q('#vs-music').value; d.music_volume = +q('#vs-vol').value; }
     if (key === 'script') { d.narration = q('#vs-narr').checked; d.narration_mode = mode; }
     const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -4782,6 +5035,7 @@ function prepareNew() {
     mute: !!last.mute, music: musicUrl(last.music) ? last.music : '',  // a enviada que foi apagada não volta
     music_volume: last.music_volume || S.meta.music?.volume || 50,
     narration: !!last.narration, narration_mode: S.meta.narration?.unavailable ? 'texto' : last.narration_mode || 'voz',
+    layout: last.layout || null,
   };
   if (logoName && logoName !== logoDef) {  // o logo da última pode não existir mais: volta ao padrão
     const probe = new Image();
@@ -5065,6 +5319,7 @@ $('#new-form').onsubmit = async ev => {
     params.set('logo', video ? v.logo || '' : '');
     const colors = video && colorsParam(v.colors);
     if (colors) params.set('colors', colors);
+    if (video && v.layout) params.set('layout', JSON.stringify(v.layout));  // o lugar dos logos mexidos no quadro
     if (kind === 'abertura') { params.set('top_cards', video && v.top_cards); params.set('list_progress', video && v.list_progress); }
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }

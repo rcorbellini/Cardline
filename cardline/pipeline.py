@@ -176,6 +176,7 @@ def create_run(
     partners: bool = False,
     partner_video: bool = False,
     colors: dict | None = None,
+    layout: dict | None = None,
     top_cards: bool = False,
     mute: bool = False,
     lists: list[int] | None = None,
@@ -190,7 +191,8 @@ def create_run(
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
     do vídeo por perfis parceiros do cardline (fixo: não muda depois). `partner_video`: o vídeo é de outra conta (liberado
     para os parceiros): as cartas não entram na coleção de quem roda. `colors`: as cores do overlay (as de
-    `overlay.parse_colors`; vazio = as padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
+    `overlay.parse_colors`; vazio = as padrão). `layout`: o lugar das peças do vídeo mexidas no Estúdio (as de
+    `overlay.parse_layout`; vazio = o padrão). `top_cards`: a capa mostra as 3 cartas mais valiosas que podem sair no
     booster (só na abertura). `mute`: o vídeo com overlay (e o narrado) sai sem o som original, só com os efeitos. `list_progress`: o vídeo da
     abertura mostra a evolução das listas quando sai uma carta nova para elas. `brand`: o logo do cardline no canto do
     vídeo (ligado por padrão; só os planos pagos tiram). `detect_foil`: depois de identificar, o passo "Detectar foil" sugere
@@ -241,6 +243,8 @@ def create_run(
         options["narration_mode"] = narration_mode  # o roteiro automático escreve os textos na tela
     if overlay and colors:
         options["colors"] = colors  # fundo dos painéis, destaque e texto do overlay
+    if overlay and layout:
+        options["layout"] = layout  # onde ficam os logos (e, com o tempo, as outras peças), mexidos no Estúdio
     if overlay and top_cards and kind == "abertura":
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if overlay and mute:
@@ -784,7 +788,8 @@ def _overlay(ctx: RunContext) -> str:
             list_events = None
     out = render(ctx.settings, scan, ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
-                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events, brand)
+                 bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events, brand,
+                 ctx.options.get("layout"))
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
     if ctx.options.get("list_progress"):

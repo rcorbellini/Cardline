@@ -125,6 +125,53 @@ def parse_colors(value: dict | str | None) -> dict[str, str | bool] | None:
     return None if out == DEFAULT_COLORS else out
 
 
+# o lugar das peças que a pessoa mexeu no Estúdio (a opção `layout` da pipeline): cada logo tem o centro (`x`, `y`, em
+# frações do quadro), o tamanho (`s`, sobre o de hoje), o giro (`r`, graus no sentido do relógio) e a opacidade (`o`).
+# Peça sem nada guardado fica onde sempre ficou, igual pixel a pixel. Os limites: (tamanho mínimo, máximo, opacidade mínima);
+# o do cardline não some (no grátis ele fica sempre: no máximo encolhe até 70% e fica 60% transparente)
+LAYOUT_LOGOS = {"logo": (0.4, 2.4, 0.0), "brand": (0.7, 1.6, 0.4)}
+
+
+def _num(v) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def parse_layout(value: dict | str | None) -> dict | None:
+    """O lugar das peças do vídeo, com os valores conferidos e só o que difere do padrão (None: tudo no padrão).
+    ValueError quando não é um objeto."""
+    if not value:
+        return None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError as e:
+            raise ValueError("O lugar das peças do vídeo veio num formato inválido.") from e
+    if not isinstance(value, dict):
+        raise ValueError("O lugar das peças do vídeo veio num formato inválido.")
+    out: dict[str, dict] = {}
+    for key, (smin, smax, omin) in LAYOUT_LOGOS.items():
+        spot = value.get(key)
+        if not isinstance(spot, dict):
+            continue
+        q: dict[str, float | int] = {}
+        x, y = _num(spot.get("x")), _num(spot.get("y"))
+        if x is not None and y is not None:
+            q["x"], q["y"] = round(min(1.0, max(0.0, x)), 3), round(min(1.0, max(0.0, y)), 3)
+        if (sc := _num(spot.get("s"))) is not None and abs(sc - 1) >= 0.005:
+            q["s"] = round(min(smax, max(smin, sc)), 2)
+        if (r := _num(spot.get("r"))) is not None and (r := round(r) % 360):
+            q["r"] = r - 360 if r > 180 else r
+        if (o := _num(spot.get("o"))) is not None:
+            q["o"] = round(min(1.0, max(omin, o)), 2)
+        if q:
+            out[key] = q
+    return out or None
+
+
 # as cores do vidro líquido: as da raridade ficam vivas como as do gráfico da home (as cores do sistema da Apple, as
 # mesmas das séries: azul, laranja, verde-água, índigo), no lugar das mais suaves do painel sólido
 VIVID = {"red": (255, 69, 58), "orange": (255, 146, 48), "yellow": (255, 214, 10), "green": (48, 209, 88),
@@ -456,8 +503,10 @@ class Overlay:
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
                  logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
                  chase: list[dict] | None = None, list_events: list[list[dict]] | None = None,
-                 list_images: dict[str, Image.Image] | None = None, brand: Image.Image | None = None):
+                 list_images: dict[str, Image.Image] | None = None, brand: Image.Image | None = None,
+                 layout: dict | None = None):
         self.theme = theme or Theme()
+        self.layout = layout or {}  # o lugar das peças que a pessoa mexeu (parse_layout)
         self.list_events = list_events or []  # por carta, a evolução de cada lista marcada (lists.run_progress)
         self.list_images = list_images or {}  # as imagens das cartas dos leques das listas
         self.chase = chase or []  # as cartas mais valiosas que podem sair no booster, para a capa (chase_cards)
@@ -488,30 +537,50 @@ class Overlay:
         # instante em que o valor de cada carta "chega" ao total (fim do voo)
         self.arrive = [c["t"] + POP_IN + FLY for c in self.cards]
         self.logo = None
-        if logo is not None:  # semitransparente num canto, em todos os frames
-            img = logo.copy()
-            img.thumbnail((round(LOGO_SIZE * self.u),) * 2, Image.LANCZOS)
-            m = round(LOGO_MARGIN * self.u)
+        m = round(LOGO_MARGIN * self.u)
+        mine, ours = self.layout.get("logo", {}), self.layout.get("brand", {})
+        if logo is not None:  # semitransparente num canto, em todos os frames (ou onde a pessoa pôs, no Estúdio)
+            img = self._posed(logo, mine)
             self.logo = np.asarray(img)
-            self.logo_xy = (m if "left" in logo_corner else self.W - m - img.width,
-                            m if "top" in logo_corner else self.H - m - img.height)
-            self.logo_opacity = max(0.0, min(1.0, logo_opacity))
+            self.logo_xy = self._spot(mine, img.size, (m if "left" in logo_corner else self.W - m - img.width,
+                                                       m if "top" in logo_corner else self.H - m - img.height))
+            self.logo_opacity = max(0.0, min(1.0, mine.get("o", logo_opacity)))
         self.brand = None
         if brand is not None:  # o logo do cardline, no canto de cima à esquerda, igual ao da pessoa (que fica à direita)
-            img = brand.copy()
-            img.thumbnail((round(LOGO_SIZE * self.u),) * 2, Image.LANCZOS)
-            m = round(LOGO_MARGIN * self.u)
+            img = self._posed(brand, ours)
             self.brand = np.asarray(img)
-            self.brand_xy = (m, m)
-            if self.logo is not None and self.logo_xy[0] < self.W / 2 and self.logo_xy[1] < self.H / 2:
+            self.brand_xy = self._spot(ours, img.size, (m, m))
+            self.brand_opacity = ours.get("o", 0.6)
+            if (self.logo is not None and "x" not in mine and self.logo_xy[0] < self.W / 2 and self.logo_xy[1] < self.H / 2
+                    and "x" not in ours):
                 self.logo_xy = (self.W - m - self.logo.shape[1], self.logo_xy[1])  # o do canto esquerdo vai para o direito
+
+    def _posed(self, logo: Image.Image, spot: dict) -> Image.Image:
+        """O logo no tamanho do canto (o lado maior com LOGO_SIZE), vezes o tamanho e com o giro que a pessoa escolheu."""
+        img = logo.copy()
+        side = round(LOGO_SIZE * self.u * spot.get("s", 1.0))
+        if spot.get("s", 1.0) > 1 and max(img.size) < side:  # maior que o canto: o thumbnail só encolhe
+            k = side / max(img.size)
+            img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+        img.thumbnail((side,) * 2, Image.LANCZOS)
+        if spot.get("r"):  # o giro guardado é no sentido do relógio; o do Pillow, ao contrário
+            img = img.convert("RGBA").rotate(-spot["r"], resample=Image.BICUBIC, expand=True)
+        return img
+
+    def _spot(self, spot: dict, size: tuple[int, int], default: tuple[int, int]) -> tuple[int, int]:
+        """O canto de cima à esquerda do logo: o centro que a pessoa escolheu (inteiro dentro do quadro) ou o canto padrão."""
+        if "x" not in spot:
+            return default
+        w, h = size
+        return (round(min(max(spot["x"] * self.W - w / 2, 0), max(0, self.W - w))),
+                round(min(max(spot["y"] * self.H - h / 2, 0), max(0, self.H - h))))
 
     def stamp(self, frame: np.ndarray) -> None:
         """Os logos nos cantos (capa, vídeo e resumo): o do cardline e o da pessoa."""
         if self.logo is not None:
             blend(frame, self.logo, *self.logo_xy, self.logo_opacity)
         if self.brand is not None:
-            blend(frame, self.brand, *self.brand_xy, 0.6)
+            blend(frame, self.brand, *self.brand_xy, self.brand_opacity)
 
     # ---- sprites ---------------------------------------------------------------------------
 
@@ -1148,12 +1217,12 @@ class SealedOverlay(Overlay):
                  icons: dict[str, Image.Image] | None = None, names: dict[str, str] | None = None,
                  paid: tuple[float, str] | None = None, intro: float = 0.0, logo: Image.Image | None = None,
                  logo_corner: str = "top-right", logo_opacity: float = 0.6, theme: Theme | None = None,
-                 brand: Image.Image | None = None):
+                 brand: Image.Image | None = None, layout: dict | None = None):
         names = names or {}
         packs = [{**p, "name": p.get("set_name") or names.get(p["set"], f"Set {p['set']}"), "version": None,
                   "rarity": None, "foil": False, "pack": 1} for p in scan["packs"]]
         super().__init__({"cards": packs}, money, size, max(1, len(packs)), paid_usd, icons, names, paid, intro,
-                         logo, logo_corner, logo_opacity, theme, brand=brand)
+                         logo, logo_corner, logo_opacity, theme, brand=brand, layout=layout)
 
     def _badge(self, c: dict) -> tuple[str, tuple]:
         return "BOOSTER", self.theme.gold()
@@ -1414,13 +1483,14 @@ def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
     colors: dict | None = None, top_cards: bool = False, mute: bool = False, list_events: list[list[dict]] | None = None,
-    brand: bool = False,
+    brand: bool = False, layout: dict | None = None,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
     `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com
     `list_events` (por carta, a evolução de cada lista em que ela é nova: `lists.run_progress`), a carta nova para uma
     lista ganha o cartão dela com a barra subindo. Com `mute`,
-    o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta)."""
+    o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta). `layout`: o lugar
+    das peças que a pessoa mexeu no Estúdio (`parse_layout`)."""
     sealed = scan.get("kind") == "lacrados"
     if not (scan["packs"] if sealed else scan["cards"]):
         raise RuntimeError("Nenhum booster identificado; nada para sobrepor." if sealed
@@ -1450,11 +1520,11 @@ def render(
     set_backdrop(backdrop if theme.glass else None)  # com o vidro, os painéis mostram o fundo do site atrás
     if sealed:
         ov = SealedOverlay(scan, money, size, paid_usd, icons, names, paid_as, intro, logo, corner, settings.logo_opacity,
-                           theme, brand=brand_img)
+                           theme, brand=brand_img, layout=layout)
     else:
         ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), paid_usd, icons, names, paid_as,
                      intro, logo, corner, settings.logo_opacity, theme, chase, list_events,
-                     list_cover_images(settings, con, list_events or []), brand_img)
+                     list_cover_images(settings, con, list_events or []), brand_img, layout)
     tmp = out.with_name(out.stem + ".imagem.part.mp4")  # o vídeo anterior continua válido até o novo ficar pronto
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0

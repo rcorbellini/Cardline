@@ -142,6 +142,38 @@ def test_logo_is_stamped_semi_transparent_in_the_corner():
     assert cx - hud.width / 2 + panel[2] <= x  # não cobre o painel do topo
 
 
+def test_the_logos_go_where_the_studio_put_them_and_stay_the_same_without_it():
+    """No Estúdio a pessoa muda o lugar, o tamanho, o giro e a transparência dos logos. Sem nada mexido, o canto fica
+    igual pixel a pixel; mexido, o logo sai com o centro onde ela pôs, inteiro no quadro, e o do cardline não some."""
+    from cardline.overlay import parse_layout
+
+    scan = {"cards": [card(1.0, "Mickey")]}
+    red = Image.new("RGBA", (400, 200), (255, 0, 0, 255))
+    green = Image.new("RGBA", (200, 200), (0, 255, 0, 255))
+
+    def stamped(layout):
+        ov = Overlay(scan, Money("USD", 1.0), (1080, 1920), 12, logo=red, logo_opacity=0.6, brand=green, layout=layout)
+        frame = np.zeros((1920, 1080, 3), np.uint8)
+        ov.stamp(frame)
+        return frame
+
+    assert parse_layout(None) is None and parse_layout({"logo": {"s": 1}}) is None  # tudo no padrão
+    assert parse_layout({"brand": {"s": 0.1, "o": 0}}) == {"brand": {"s": 0.7, "o": 0.4}}
+    assert parse_layout({"logo": {"x": 2, "y": -1, "r": -190}}) == {"logo": {"x": 1.0, "y": 0.0, "r": 170}}
+    with pytest.raises(ValueError):
+        parse_layout("[1, 2]")
+    assert (stamped(None) == stamped({})).all()
+    frame = stamped(parse_layout({"logo": {"x": 0.5, "y": 0.5, "s": 2, "o": 1}}))
+    rows, cols = np.nonzero(frame[..., 0] > 200)
+    assert (cols.min() + cols.max()) / 2 == pytest.approx(540, abs=2) and (rows.min() + rows.max()) / 2 == pytest.approx(960, abs=2)
+    assert cols.max() - cols.min() + 1 == 220  # o dobro dos 110 px do canto
+    frame = stamped(parse_layout({"logo": {"x": 1, "y": 1, "r": 90, "o": 1}}))  # no canto de baixo, em pé
+    rows, cols = np.nonzero(frame[..., 0] > 200)
+    assert cols.max() == 1079 and rows.max() == 1919 and rows.max() - rows.min() > cols.max() - cols.min()
+    frame = stamped(parse_layout({"brand": {"x": 0.5, "y": 0.8, "o": 0.4}}))
+    assert frame[1536, 540, 1] == round(255 * 0.4) and not frame[20 + 50, 20 + 50].any()  # o do cardline saiu do canto
+
+
 def test_logos_are_kept_as_png_by_content(tmp_path):
     from cardline import logo
 

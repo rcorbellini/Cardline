@@ -2369,3 +2369,33 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .vidpend b { color: var(--text); font-weight: 600; }
 /* os passos que não rodaram, numa linha embaixo da lista (cada um com o porquê, quando não é só "desligado") */
 .stepsoff { margin: 0; padding: 0 16px 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+/* o quadro do Estúdio (studioStage, docs/design.md "O quadro do Estúdio"): um quadro do vídeo na proporção dele, as peças por
+   cima, a moldura tracejada na escolhida e a bolinha do canto (no computador, muda o tamanho e gira). As medidas das peças
+   são em cqw, então tudo encolhe junto com o quadro */
+.stg { --ar: .5625; position: relative; width: min(100%, calc(52vh * var(--ar))); width: min(100%, calc(52dvh * var(--ar))); aspect-ratio: var(--ar);
+  margin: 0 auto; overflow: hidden; border-radius: 12px; container-type: inline-size; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(170deg, #3a2a1e, #120c08); box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+.stg:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.stg-bg, .stg-bg video, .stg-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.stg-pc { position: absolute; transform-origin: center; touch-action: none; cursor: grab; }
+.stg-pc:active { cursor: grabbing; }
+.stg-in { position: relative; display: grid; place-items: center; }
+.stg-in > img { width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; }
+.stg-pc.on .stg-in::after { content: ""; position: absolute; inset: calc(-4px / var(--s, 1)); border-radius: 6px; pointer-events: none;
+  border: calc(1.5px / var(--s, 1)) dashed #fff; box-shadow: 0 0 0 calc(1px / var(--s, 1)) rgb(0 0 0 / .45); }
+.stg-handle { display: none; position: absolute; right: calc(-11px / var(--s, 1)); bottom: calc(-11px / var(--s, 1)); width: calc(18px / var(--s, 1));
+  height: calc(18px / var(--s, 1)); border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(1px / var(--s, 1)) rgb(0 0 0 / .4); cursor: nwse-resize; }
+@media (hover: hover) and (pointer: fine) { .stg-pc.on .stg-handle { display: block; } }  /* no toque, a pinça faz o mesmo */
+.stg-guide { position: absolute; pointer-events: none; background: #FFD60A; opacity: 0; transition: opacity .12s; }
+.stg-guide.v { left: 50%; top: 0; bottom: 0; width: 1px; } .stg-guide.h { top: 50%; left: 0; right: 0; height: 1px; }
+.stg-guide.on { opacity: .9; }
+.stg-read, .stg-hint { position: absolute; left: 50%; translate: -50% 0; z-index: 2; pointer-events: none; padding: 5px 10px; border-radius: 999px;
+  background: rgb(10 12 22 / .8); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.stg-read { top: 8px; font-variant-numeric: tabular-nums; }
+.stg-hint { bottom: 10px; white-space: normal; text-align: center; border-radius: 12px; width: max-content; }
+.logostudio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+.spotctl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.spotctl .seg { display: flex; margin-bottom: 4px; } .spotctl .seg button { flex: 1 1 0; min-width: 0; }
+.spotctl .capsize { margin-top: 4px; }
+.spotctl .linkbtn { justify-self: start; margin-top: 6px; }
+.spotctl .capsize span { width: 7.4em; }  /* "Transparência" é o rótulo mais longo */

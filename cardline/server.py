@@ -47,7 +47,7 @@ from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_re
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, to_usd, usd_brl
-from .overlay import parse_colors, timing
+from .overlay import LAYOUT_LOGOS, LOGO_MARGIN, LOGO_SIZE, parse_colors, parse_layout, timing
 from .video import probe
 
 WEB = Path(__file__).parent / "web"
@@ -540,6 +540,7 @@ class RunPatch(BaseModel):
     music_volume: int | None = None  # o volume da música, em % (5 a 100); null volta ao padrão (50)
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
+    layout: dict | None = None  # o lugar das peças do vídeo mexidas no Estúdio ({"logo": {x, y, s, r, o}, "brand": …}); null volta ao padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
     list_progress: bool | None = None  # na abertura: o vídeo mostra a evolução das listas
@@ -1153,7 +1154,8 @@ def create_app(settings: Settings) -> FastAPI:
             "inks": [[k, label, color] for k, (label, color) in rarity.INKS.items()],
             "prices_updated_at": c.execute("SELECT MAX(prices_updated_at) FROM cards").fetchone()[0],
             "youtube": youtube.status(acct()), "instagram": instagram.status(acct()),
-            "logo": {"default": logo.default(acct()), "corner": settings.logo_corner},
+            "logo": {"default": logo.default(acct()), "corner": settings.logo_corner, "opacity": settings.logo_opacity,
+                     "size": LOGO_SIZE, "margin": LOGO_MARGIN, "limits": LAYOUT_LOGOS},
             "narration": {"unavailable": narration.unavailable(), "voice": settings.narration_voice,
                           "voices": [{**v, "sample": f"/vozes/{v['file']}" if v.get("file") else None}
                                      for v in narration.voices(settings)],
@@ -1880,7 +1882,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, narration_mode: str | None = None, music: str | None = None, music_volume: int | None = None,
         logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
-        game: str = "lorcana", partners: bool = False, colors: str | None = None, top_cards: bool = False, mute: bool = False,
+        game: str = "lorcana", partners: bool = False, colors: str | None = None, layout: str | None = None, top_cards: bool = False, mute: bool = False,
         list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
         lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao", collection: bool = True,
     ):
@@ -1914,6 +1916,7 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(400, "Moeda deve ser USD ou BRL.")
         try:
             theme = parse_colors(colors)  # as cores do overlay; as padrão viram None
+            spots = parse_layout(layout)  # o lugar dos logos (JSON); o padrão vira None
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         list_ids: list[int] = []
@@ -1983,7 +1986,7 @@ def create_app(settings: Settings) -> FastAPI:
                     music=music_mod.valid(settings, me(), music) if music else None, music_volume=music_volume,
                     logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
-                    hold=hold, partners=partners and kind == "abertura", colors=theme, top_cards=top_cards, mute=mute,
+                    hold=hold, partners=partners and kind == "abertura", colors=theme, layout=spots, top_cards=top_cards, mute=mute,
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
                     more_sets=[c.strip() for c in more_sets.split(",") if c.strip()] if more_sets else None,
                     video_mode=video_mode or None, collection=collection,
@@ -2009,7 +2012,7 @@ def create_app(settings: Settings) -> FastAPI:
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
                         narration_mode=narration_mode or "voz", music=music or None,
                         music_volume=music_mod.volume_of(music_volume),
-                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme, mute=mute, brand=brand)
+                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme, layout=spots, mute=mute, brand=brand)
         if kind == "abertura":
             used["top_cards"] = top_cards
             used["list_progress"] = list_progress
@@ -2570,6 +2573,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_logo(settings, run_id, body.logo or None)
             if "colors" in sent:
                 pipeline.update_video_option(settings, run_id, "colors", parse_colors(body.colors))
+            if "layout" in sent:
+                pipeline.update_video_option(settings, run_id, "layout", parse_layout(body.layout))
             if "top_cards" in sent and body.top_cards is not None:
                 if run_row(run_id)["kind"] != "abertura":
                     raise ValueError("As cartas mais valiosas na capa são da abertura de booster.")
