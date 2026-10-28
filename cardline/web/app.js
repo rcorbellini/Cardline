@@ -4455,24 +4455,24 @@ const colorsParam = colors => {
 const musicName = id => [...(S.meta.music?.library || []), ...(S.meta.music?.mine || [])].find(x => x.id === id)?.name || 'música';
 const canDropBrand = () => !S.quota || S.quota.brand_removable;  // no plano grátis o logo do cardline fica sempre
 function videoSummary(v) {
-  const c = v.colors;
+  const c = v.colors, L = v.layout || {};
+  const logos = v.logo && v.brand ? 'os dois logos' : v.logo ? 'o seu logo' : v.brand ? 'o logo do cardline' : 'sem logo';
+  const extras = [v.top_cards && '3 mais valiosas', v.list_progress && 'listas'].filter(Boolean);
   return {
-    style: `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${
-      ovPanel(c) === 'minimal' ? 'Sem caixa' : isDefaultColors(c) ? 'Padrão' : 'Personalizado'}${v.layout?.hud?.pos === 'baixo' ? ', painel embaixo' : ''}`,
-    extras: v.top_cards && v.list_progress ? '3 mais valiosas e listas' : v.top_cards ? '3 mais valiosas na capa'
-      : v.list_progress ? 'evolução das listas' : 'nenhum',
-    logos: (v.logo && v.brand ? 'o seu e o do cardline' : v.logo ? 'só o seu' : v.brand ? 'só o do cardline' : 'nenhum')
-      + ((v.logo && v.layout?.logo) || (v.brand && v.layout?.brand) ? ', no seu lugar' : ''),
+    studio: `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${[
+      ovPanel(c) === 'minimal' ? 'sem caixa' : isDefaultColors(c) ? 'padrão' : 'suas cores', L.hud?.pos === 'baixo' ? 'painel embaixo' : '',
+      logos, ...extras].filter(Boolean).join(' · ')}`,
     sound: `${v.mute ? 'sem o original' : 'com o original'} · ${v.music ? esc(musicName(v.music)) : 'sem música'}`,
     script: v.narration ? esc(S.meta.narration?.modes?.[v.narration_mode || 'voz'] || 'ligado') : 'desligado',
   };
 }
-const VIDEO_ROWS = [['style', 'Estilo'], ['extras', 'Destaques'], ['logos', 'Logos'], ['sound', 'Som'], ['script', `Roteiro ${BETA}`]];
+// "Como o vídeo fica" abre o Estúdio (as cores, os destaques, o painel, a etiqueta e os logos); Som e Roteiro, as folhas
+const VIDEO_ROWS = [['studio', 'Como o vídeo fica'], ['sound', 'Som'], ['script', `Roteiro ${BETA}`]];
 // `script`: a linha do roteiro (na pipeline, o roteiro tem o card dele); `top`: as linhas que vêm antes (a chave do vídeo, a moeda)
 function videoRowsHtml(v, { kind, disabled = false, script = false, top = '' }) {
   if (v.overlay === false) return top;  // sem o vídeo, as linhas somem
   const sum = videoSummary(v);
-  return top + VIDEO_ROWS.filter(([k]) => (k !== 'extras' || kind === 'abertura') && (k !== 'script' || script)).map(([k, label]) =>
+  return top + VIDEO_ROWS.filter(([k]) => k !== 'script' || script).map(([k, label]) =>
     `<div class="vrow"><button type="button" data-vsheet="${k}" ${disabled ? 'disabled' : ''}><span class="k">${label}</span>
       <span class="v">${sum[k]}</span><span class="chev" aria-hidden="true">›</span></button></div>`).join('');
 }
@@ -4496,7 +4496,8 @@ $('#view-run').addEventListener('click', ev => {
   const b = ev.target.closest('[data-vsheet]');
   if (!b || !S.run || b.disabled) return;
   const r = S.run;
-  videoSheet(b.dataset.vsheet, runVideoOpts(r), { kind: r.kind, ok: 'Salvar', run: r, save: changed => saveRunVideo(r, changed) });
+  const opts = { kind: r.kind, ok: 'Salvar', run: r, save: changed => saveRunVideo(r, changed) };
+  if (b.dataset.vsheet === 'studio') openStudio(runVideoOpts(r), opts); else videoSheet(b.dataset.vsheet, runVideoOpts(r), opts);
 });
 // ---- o quadro do Estúdio (docs/design.md, "O quadro do Estúdio") ----
 // Um quadro do vídeo, na proporção dele, com as peças por cima. Tocar escolhe a peça (a moldura tracejada); um dedo arrasta,
@@ -4641,11 +4642,17 @@ function studioStage(box, { pieces, bg = '', aspect = 9 / 16, onPick = () => {},
     apply(p, v, tried); place(); show(p); onChange(p.key); onDone(p.key);
   });
   place();
-  return { el: stg, place, select, get sel() { return sel; }, set(k, next) { const p = piece(k); apply(p, { ...p.spot, ...next }, {}); place(); } };
+  return { el: stg, place, select, get sel() { return sel; }, spot: k => piece(k)?.spot,
+    set(k, next) { const p = piece(k); if (p) { apply(p, { ...p.spot, ...next }, {}); place(); } },
+    update(next) {  // as peças novas (o desenho que voltou do servidor), sem refazer o fundo
+      stg.querySelectorAll('.stg-pc').forEach(el => el.remove());
+      pieces = next;
+      stg.querySelector('.stg-guide').insertAdjacentHTML('beforebegin', pieces.map(p =>
+        `<div class="stg-pc" data-k="${p.key}"><div class="stg-in">${p.html}<span class="stg-handle" aria-hidden="true"></span></div></div>`).join(''));
+      if (!piece(sel)) sel = null;
+      place();
+    } };
 }
-// o tamanho de uma peça (o painel, a etiqueta) num controle deslizante, em %, com o número à vista
-const sizeRow = (id, label, [lo, hi], v) => setRow(`<label for="${id}">${label}</label>`, `<span class="capsize"><input type="range" id="${id}"
-  min="${Math.round(lo * 100)}" max="${Math.round(hi * 100)}" step="5" value="${Math.round((v || 1) * 100)}"><output for="${id}">${Math.round((v || 1) * 100)}%</output></span>`);
 // o lado do logo no vídeo (LOGO_SIZE px num vídeo de 1080 no lado menor) e a margem do canto, em frações da largura do quadro
 const logoBox = (aspect, nw, nh) => {
   const L = S.meta.logo || {}, k = (aspect < 1 ? 1 : 1 / aspect) / 1080, side = (L.size || 110) * k, big = Math.max(nw, nh) || 1;
@@ -4679,33 +4686,312 @@ function layoutOf(spots, keep = {}) {
   return Object.keys(out).length ? out : null;
 }
 
+// ---- o Estúdio do vídeo (docs/design.md, "O Estúdio do vídeo") ----
+// Um lugar só para montar o vídeo com os preços: o quadro (studioStage) com o painel do total, a etiqueta e os logos por
+// cima, os momentos do vídeo embaixo (na página da pipeline: cada carta ou booster) e as ferramentas: Estilo (as cores e os
+// destaques), Painel (no alto ou embaixo, e o tamanho), Etiqueta (o tamanho) e Logos (quais, o lugar, o tamanho, o giro e a
+// transparência). O painel e a etiqueta vêm do servidor, desenhados pelo código do vídeo (`/studio`): depois de cada
+// mudança neles o quadro pede de novo, e o que se vê é o que sai. Toma o lugar das folhas Estilo, Destaques e Logos; `save`
+// grava como elas (na nova pipeline, em `newVideo`; na página, um PATCH só). O desfazer guarda cada mudança.
+const STUDIO_KEYS = ['colors', 'layout', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand'];
+const STUDIO_TOOLS = [['estilo', 'Estilo'], ['painel', 'Painel'], ['etiqueta', 'Etiqueta'], ['logos', 'Logos']];
+const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos' };
+function openStudio(v, { kind, run = null, ok = 'Pronto', save, tab = 'estilo' }) {
+  const d = JSON.parse(JSON.stringify(Object.fromEntries(STUDIO_KEYS.map(k => [k, v[k] ?? null]))));
+  const lacrados = kind === 'lacrados', logoDef = S.meta.logo?.default || '';
+  const lim = S.meta.logo?.limits || { logo: [0.4, 2.4, 0], brand: [0.7, 1.6, 0.4] };
+  const sizes = S.meta.layout_sizes || { hud: [0.8, 1.25], tag: [0.8, 1.3] };
+  const brandSrc = `/brand/${S.game}-dark-icon.png`;
+  const local = !run && S.file && !photoPicked() ? dropUrl : '';  // na nova pipeline, o quadro de fundo vem do próprio aparelho
+  let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, moment = null;
+  let data = null, stage = null, spots = {}, seq = 0, wait = null;
+  const undo = [];
+  $('#dlgbody').innerHTML = `<form class="studio" id="st-form">
+    <div class="st-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar sem salvar">✕</button><h2>Estúdio</h2>
+      <button type="button" class="iconbtn" id="st-undo" aria-label="Desfazer" title="Desfazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="btn" id="st-ok">${ok}</button></div>
+    <div class="st-main">
+      <div class="st-view"><div class="st-stage" id="st-stage"><p class="muted small">Carregando o quadro…</p></div>
+        ${run ? '<div class="st-moments" id="st-moments" role="group" aria-label="Momento do vídeo"></div>' : `<p class="muted small st-sample">${
+          local ? 'O quadro do seu vídeo, com uma carta de exemplo: as cartas de verdade aparecem na página da pipeline.'
+            : 'Uma carta de exemplo. Escolha o vídeo para ver no quadro dele.'}</p>`}
+        <div class="seg st-tools" role="group" aria-label="Ferramentas" id="st-tools">${STUDIO_TOOLS.map(([k, l]) =>
+          `<button type="button" data-tool="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>
+      <div class="st-side"><div class="st-insp" id="st-insp"></div><p class="error" id="st-error" hidden></p></div>
+    </div>
+    <input type="file" id="st-logo-file" accept="image/png,image/jpeg,image/webp" hidden></form>`;
+  const q = s => $('#dlgbody').querySelector(s);
+  const snap = () => JSON.stringify({ d, logoPick });
+  const remember = () => { undo.push(snap()); if (undo.length > 80) undo.shift(); q('#st-undo').disabled = false; };
+  const setPart = (key, val) => {  // uma peça no `layout`; vazia sai, e o layout sem nada volta a null
+    const next = { ...(d.layout || {}) };
+    if (val && Object.keys(val).length) next[key] = val; else delete next[key];
+    d.layout = Object.keys(next).length ? next : null;
+  };
+  // ---- o quadro ----
+  const imgSize = src => new Promise(res => {
+    const im = new Image();
+    im.onload = () => res([im.naturalWidth, im.naturalHeight]);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+  async function load() {  // pede ao servidor o painel e a etiqueta com as cores e o lugar de agora
+    const n = ++seq;
+    const params = new URLSearchParams();
+    const colors = colorsParam(d.colors);
+    params.set('colors', colors || '');
+    params.set('layout', JSON.stringify(d.layout || {}));
+    if (moment != null) params.set('t', moment);
+    q('#st-stage').classList.add('loading');
+    try {
+      let url;
+      if (run) url = `/api/runs/${run.id}/studio?${params}`;
+      else {
+        const vid = q('#st-stage video');
+        params.set('kind', lacrados ? 'lacrados' : 'abertura'); params.set('game', S.game); params.set('currency', newCurrency);
+        if (vid?.videoWidth) { params.set('w', vid.videoWidth); params.set('h', vid.videoHeight); }
+        url = `/api/studio/sample?${params}`;
+      }
+      const res = await api(url);
+      if (n !== seq) return;
+      data = res;
+      if (data.size) aspect = data.size[0] / data.size[1];
+      await draw();
+    } catch (e) {
+      if (n !== seq) return;
+      q('#st-stage').innerHTML = `<p class="muted small">${esc(e.message)}</p>`;
+      stage = null;
+    } finally { if (n === seq) q('#st-stage')?.classList.remove('loading'); }
+  }
+  async function draw() {
+    const on = { logo: d.logo && logoPick, brand: d.brand || !canDropBrand() };
+    const dims = { logo: on.logo ? await imgSize(`/logos/${logoPick}`) : null, brand: on.brand ? await imgSize(brandSrc) : null };
+    spots = logoSpots(d.layout, aspect, dims);
+    const parts = [];
+    if (data?.hud) parts.push({ key: 'hud', name: 'O painel do total', html: `<img src="${data.hud.src}" alt="" draggable="false">`,
+      spot: { x: data.hud.x, y: data.hud.y, s: data.hud.s, r: 0, o: 1 }, w: data.hud.w, h: data.hud.h,
+      rules: { move: 'y', rot: false, smin: sizes.hud[0], smax: sizes.hud[1] } });
+    if (data?.tag) parts.push({ key: 'tag', name: 'A etiqueta', html: `<img src="${data.tag.src}" alt="" draggable="false">`,
+      spot: { x: data.tag.x, y: data.tag.y, s: data.tag.s, r: 0, o: 1 }, w: data.tag.w, h: data.tag.h,
+      rules: { move: false, rot: false, smin: sizes.tag[0], smax: sizes.tag[1], fixed: 'A etiqueta acompanha a carta: aqui muda o tamanho' } });
+    for (const [key, x] of Object.entries(spots)) parts.push({ key, name: key === 'logo' ? 'O seu logo' : 'O logo do cardline',
+      spot: x.spot, w: x.box.w, h: x.box.h, html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
+      rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } });
+    const bg = run ? (data?.frame ? `<img src="${data.frame}" alt="">` : '')
+      : local ? `<video muted playsinline preload="auto" src="${esc(local)}#t=1"></video>` : '';
+    const keepBg = stage?.el.isConnected && stage.aspect === aspect && stage.bgKey === (run ? data?.t : local);
+    if (keepBg) stage.update(parts);
+    else {
+      stage = studioStage(q('#st-stage'), { pieces: parts, bg, aspect, onPick: k => { if (k) { pick = k; showTool(STUDIO_TAB[k]); } else pick = null; },
+        onChange: k => { if (k in spots) setPart(k, layoutOf({ [k]: spots[k] })?.[k]); ctlSync(); }, onDone: done });
+      stage.aspect = aspect;
+      stage.bgKey = run ? data?.t : local;
+      const vid = stage.el.querySelector('video');
+      if (vid) vid.onloadedmetadata = () => {  // o quadro fica na proporção do vídeo escolhido, e as peças no tamanho dele
+        const a = vid.videoWidth / vid.videoHeight;
+        if (a && Math.abs(a - aspect) > 0.01) { aspect = a; stage = null; load(); }
+      };
+    }
+    if (pick && parts.some(p => p.key === pick)) stage.select(pick);
+  }
+  let before = null;
+  function done(k) {  // o dedo soltou: o painel encaixa no alto ou embaixo; painel e etiqueta pedem o desenho de novo
+    const p = { hud: data?.hud, tag: data?.tag }[k];
+    if (k === 'hud') {
+      const sp = stage.spot('hud'), pos = sp.y > 0.5 ? 'baixo' : 'alto';
+      setPart('hud', { ...(pos === 'baixo' ? { pos } : {}), ...(Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : {}) });
+    } else if (k === 'tag') {
+      const sp = stage.spot('tag');
+      setPart('tag', Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : null);
+    }
+    if (before && before !== snap()) { undo.push(before); q('#st-undo').disabled = false; }
+    before = null;
+    if (p) load();
+    renderTool();
+  }
+  // ---- as ferramentas ----
+  let tool = tab;
+  function showTool(t) {
+    tool = t;
+    q('#st-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
+    renderTool();
+  }
+  const range = (k, label, lo, hi, val, unit, step = 1) => `<label class="capsize"><span>${label}</span><input type="range" data-ctl="${k}" min="${lo}"
+    max="${hi}" step="${step}" value="${val}" aria-label="${label}"><output>${val}${unit}</output></label>`;
+  function renderTool() {
+    const box = q('#st-insp'), L = d.layout || {};
+    if (tool === 'estilo') {
+      if (!box.querySelector('#st-colors')) {
+        box.innerHTML = `<div class="colorsui" id="st-colors"></div>
+          ${kind === 'abertura' ? `<div class="kv formrows">${formSwitch('st-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
+            ${formSwitch('st-lists', 'Evolução das listas no vídeo', d.list_progress)}</div>` : ''}
+          <button type="button" class="linkbtn" data-reset="estilo">Voltar às cores padrão</button>`;
+        setColors(q('#st-colors'), d.colors);
+      }
+      return;
+    }
+    if (tool === 'painel') {
+      const hud = L.hud || {};
+      box.innerHTML = `<div class="seg" role="group" aria-label="Onde fica o painel do total" id="st-hudpos">${[['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) =>
+        `<button type="button" data-pos="${k}" aria-pressed="${(hud.pos || 'alto') === k}">${l}</button>`).join('')}</div>
+        ${range('hud', 'Tamanho', Math.round(sizes.hud[0] * 100), Math.round(sizes.hud[1] * 100), Math.round((hud.s || 1) * 100), '%', 5)}
+        ${setNote('Arraste o painel para cima ou para baixo: ele encaixa no alto ou embaixo. Embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}
+        <button type="button" class="linkbtn" data-reset="hud">Voltar ao padrão</button>`;
+      return;
+    }
+    if (tool === 'etiqueta') {
+      box.innerHTML = `${range('tag', 'Tamanho', Math.round(sizes.tag[0] * 100), Math.round(sizes.tag[1] * 100), Math.round((L.tag?.s || 1) * 100), '%', 5)}
+        ${setNote(lacrados ? 'A etiqueta acompanha cada booster: aqui muda o tamanho de todas.' : 'A etiqueta acompanha cada carta: aqui muda o tamanho de todas.')}
+        <button type="button" class="linkbtn" data-reset="tag">Voltar ao padrão</button>`;
+      return;
+    }
+    // logos: quais aparecem e, do escolhido, o lugar, o tamanho, o giro e a transparência (HIG Sliders: o número à vista)
+    const keys = Object.keys(spots);
+    if (!keys.includes(pick)) pick = keys[0] || null;
+    const x = spots[pick], n = x && ctlVals(x.spot);
+    box.innerHTML = `<div class="kv formrows"><div><span class="k vlogo">${logoPick ? `<img src="/logos/${esc(logoPick)}" alt="">` : ''}<label for="st-logo">O seu logo</label></span>
+        <span class="v"><input type="checkbox" role="switch" class="switch" id="st-logo" ${d.logo ? 'checked' : ''} ${logoPick ? '' : 'disabled'}></span></div>
+      ${formSwitch('st-brand', 'Logo do cardline', d.brand || !canDropBrand(), !canDropBrand())}</div>
+      <p class="kvnote">${canDropBrand() ? '' : 'No plano grátis o logo do cardline fica sempre: dá para mudar o lugar, encolher até 70% e deixar até 60% transparente. '}
+        <button type="button" class="linkbtn" id="st-logo-change">${logoPick ? 'Trocar o seu logo' : 'Escolher um logo'}</button>
+        ${logoDef && logoPick !== logoDef ? '<button type="button" class="linkbtn" id="st-logo-default">Usar o padrão</button>' : ''}</p>
+      ${x ? `${keys.length > 1 ? `<div class="seg" role="group" aria-label="Qual logo" id="st-logopick">${keys.map(k =>
+        `<button type="button" data-pick="${k}" aria-pressed="${k === pick}">${k === 'logo' ? 'O seu' : 'O do cardline'}</button>`).join('')}</div>` : ''}
+        ${range('size', 'Tamanho', Math.round(lim[pick][0] * 100), Math.round(lim[pick][1] * 100), n.size, '%')}
+        ${range('turn', 'Giro', -180, 180, n.turn, '°')}${range('fade', 'Transparência', 0, Math.round((1 - lim[pick][2]) * 100), n.fade, '%')}
+        <button type="button" class="linkbtn" data-reset="${pick}">Voltar ao canto</button>` : ''}`;
+  }
+  const ctlVals = v => ({ size: Math.round(v.s * 100), turn: Math.round(v.r || 0), fade: Math.round((1 - v.o) * 100) });
+  function ctlSync() {  // durante o gesto, só os números das ferramentas
+    const k = pick, sp = stage?.spot(k);
+    if (!sp) return;
+    const vals = k in spots ? ctlVals(sp) : { [k]: Math.round(sp.s * 100) };
+    for (const [c, val] of Object.entries(vals)) {
+      const i = q(`#st-insp [data-ctl="${c}"]`);
+      if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${c === 'turn' ? '°' : '%'}`; }
+    }
+  }
+  // ---- os eventos ----
+  q('#st-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); });
+  q('#st-stage').addEventListener('pointerdown', () => { before ??= snap(); }, true);
+  q('#st-stage').addEventListener('keydown', () => { before ??= snap(); }, true);
+  q('#st-stage').addEventListener('wheel', () => { before ??= snap(); }, { capture: true, passive: true });
+  const insp = q('#st-insp');
+  insp.addEventListener('click', async ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.pos) {
+      remember();
+      setPart('hud', { ...(b.dataset.pos === 'baixo' ? { pos: 'baixo' } : {}), ...(d.layout?.hud?.s ? { s: d.layout.hud.s } : {}) });
+      renderTool(); load();
+    } else if (b.dataset.pick) { pick = b.dataset.pick; stage?.select(pick); renderTool(); }
+    else if (b.dataset.reset) {
+      remember();
+      const k = b.dataset.reset;
+      if (k === 'estilo') { d.colors = null; setColors(q('#st-colors'), null); load(); return; }
+      setPart(k, null);
+      renderTool();
+      if (k === 'hud' || k === 'tag') load(); else draw();
+    } else if (b.id === 'st-logo-change') { q('#st-logo-file').value = ''; q('#st-logo-file').click(); }
+    else if (b.id === 'st-logo-default') { remember(); logoPick = logoDef; d.logo = logoDef; renderTool(); draw(); }
+  });
+  insp.addEventListener('change', ev => {
+    const t = ev.target;
+    if (t.id === 'st-top' || t.id === 'st-lists') { remember(); d[t.id === 'st-top' ? 'top_cards' : 'list_progress'] = t.checked; return; }
+    if (t.id === 'st-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); draw(); }
+    if (t.id === 'st-brand') { remember(); d.brand = t.checked; renderTool(); draw(); }
+  });
+  const colorsChanged = () => {  // as cores: o quadro pede o painel e a etiqueta de novo quando o dedo para
+    clearTimeout(wait);
+    wait = setTimeout(() => {
+      const c = readColors(q('#st-colors')), next = isDefaultColors(c) ? null : c;
+      if (JSON.stringify(next) === JSON.stringify(d.colors)) return;
+      remember(); d.colors = next; load();
+    }, 350);
+  };
+  let inputAt = null;
+  insp.addEventListener('input', ev => {
+    const t = ev.target, k = t.dataset.ctl;
+    if (t.closest('#st-colors')) { colorsChanged(); return; }
+    if (!k) return;
+    if (inputAt == null) { inputAt = snap(); }
+    const val = +t.value;
+    t.nextElementSibling.textContent = `${val}${k === 'turn' ? '°' : '%'}`;
+    if (k === 'hud' || k === 'tag') {
+      stage?.set(k, { s: val / 100 });
+      setPart(k, { ...(k === 'hud' && d.layout?.hud?.pos ? { pos: d.layout.hud.pos } : {}), ...(val !== 100 ? { s: val / 100 } : {}) });
+      clearTimeout(wait);
+      wait = setTimeout(load, 300);
+      return;
+    }
+    const x = spots[pick];
+    if (!x || !stage) return;
+    if (k === 'size') stage.set(pick, { s: val / 100 });
+    if (k === 'turn') stage.set(pick, { r: val });
+    if (k === 'fade') { x.spot.o = 1 - val / 100; stage.place(); }
+    setPart(pick, layoutOf({ [pick]: x })?.[pick]);
+  });
+  insp.addEventListener('change', ev => {  // o controle deslizante soltou: uma mudança só no desfazer
+    if (!ev.target.dataset.ctl || inputAt == null) return;
+    if (inputAt !== snap()) { undo.push(inputAt); q('#st-undo').disabled = false; }
+    inputAt = null;
+  });
+  insp.addEventListener('click', ev => { if (ev.target.closest('#st-colors')) colorsChanged(); });  // as combinações e as amostras são toques
+  q('#st-logo-file').onchange = async ev => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try {
+      const name = (await api('/api/logos', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } })).logo;
+      remember(); logoPick = name; d.logo = name; renderTool(); draw();
+    } catch (e) { q('#st-error').textContent = e.message; q('#st-error').hidden = false; }
+  };
+  q('#st-undo').onclick = () => {
+    if (!undo.length) return;
+    const back = JSON.parse(undo.pop());
+    Object.assign(d, back.d); logoPick = back.logoPick;
+    q('#st-undo').disabled = !undo.length;
+    if (tool === 'estilo') { q('#st-insp').innerHTML = ''; }
+    renderTool(); load();
+  };
+  if (run) {
+    const box = q('#st-moments');
+    box.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-t]');
+      if (!b) return;
+      moment = +b.dataset.t;
+      box.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      load();
+    });
+  }
+  q('#st-form').onsubmit = async ev => {
+    ev.preventDefault();
+    d.logo_pick = logoPick;
+    if (d.logo) d.logo = logoPick;
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const changed = Object.fromEntries(STUDIO_KEYS.filter(k => !same(d[k], v[k])).map(k => [k, d[k]]));
+    const btn = q('#st-ok');
+    btn.disabled = true;
+    try { if (Object.keys(changed).length) await save(changed); }
+    catch (e) { q('#st-error').textContent = e.message; q('#st-error').hidden = false; btn.disabled = false; return; }
+    $('#dlg').close();
+  };
+  $('#dlg').className = 'dlg studiodlg';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  showTool(tab);
+  load().then(() => {  // os momentos: a mais valiosa vem escolhida (é a que o servidor mostrou primeiro)
+    if (!run || !data?.moments) return;
+    q('#st-moments').innerHTML = data.moments.map(m => `<button type="button" data-t="${m.t}" aria-pressed="${Math.abs(m.t - data.t) < 0.01}">${esc(m.label)}</button>`).join('');
+    q('#st-moments [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  });
+}
 // a folha de uma linha: o ✕ cancela e o botão principal confirma. `save(mudou)` grava (na pipeline, o PATCH); se ele falhar, a
 // mensagem aparece na folha e ela fica aberta. `run` é a pipeline (o "Ouvir" do volume toca o vídeo dela)
 function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
   const d = { ...v };
-  const lacrados = kind === 'lacrados', logoDef = S.meta.logo?.default || '';
-  let logoPick = v.logo || v.logo_pick || logoDef;  // o logo que a chave liga (o enviado agora, o da última ou o padrão)
+  const lacrados = kind === 'lacrados';
   const nm = S.meta.narration || {};
   let mode = nm.unavailable ? 'texto' : v.narration_mode || 'voz';  // o que o roteiro escreve
   const body = {
-    style: () => `<p class="muted">As cores (o fundo dos painéis, o destaque e o texto), o jeito dos painéis e o fundo de cartas do site.</p>
-      <div class="colorsui" id="vs-colors"></div>
-      <div class="kv formrows sizerows">${setRow('Painel do total', `<span class="seg" role="group" aria-label="Onde fica o painel do total" id="vs-hudpos">${
-        [['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) => `<button type="button" data-pos="${k}" aria-pressed="${(d.layout?.hud?.pos || 'alto') === k}">${l}</button>`).join('')}</span>`)}
-        ${sizeRow('vs-hudsize', 'Tamanho do painel', S.meta.layout_sizes?.hud || [0.8, 1.25], d.layout?.hud?.s)}
-        ${sizeRow('vs-tagsize', lacrados ? 'Tamanho da etiqueta de cada booster' : 'Tamanho da etiqueta de cada carta', S.meta.layout_sizes?.tag || [0.8, 1.3], d.layout?.tag?.s)}</div>
-      ${setNote('Com o painel embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}`,
-    extras: () => `<div class="kv formrows">${formSwitch('vs-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
-      ${formSwitch('vs-listprog', 'Evolução das listas no vídeo', d.list_progress)}</div>
-      ${setNote('A capa mostra as cartas do set que valem mais e podem sair no booster, com o preço, balançando de leve em 3D (a capa ganha 1 s). Quando uma carta nova faz parte de uma das suas listas, o vídeo mostra a lista com a barra subindo.')}`,
-    logos: () => `<div class="kv formrows"><div><span class="k vlogo"><img id="vs-logo-img" alt="" hidden><label for="vs-logo">O seu logo</label></span>
-        <span class="v"><input type="checkbox" role="switch" class="switch" id="vs-logo" ${d.logo ? 'checked' : ''}></span></div>
-      ${formSwitch('vs-brand', 'Logo do cardline', d.brand || !canDropBrand(), !canDropBrand())}</div>
-      <p class="kvnote">Da capa ao resumo. Arraste no quadro para mudar o lugar; com dois dedos, a pinça muda o tamanho e o giro vira o
-        logo.${canDropBrand() ? '' : ' No plano grátis o logo do cardline fica sempre.'}
-        <button type="button" class="linkbtn" id="vs-logo-change"></button> <button type="button" class="linkbtn" id="vs-logo-default" hidden>Usar o padrão</button></p>
-      <input type="file" id="vs-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
-      <div class="logostudio"><div id="vs-stage"></div><div id="vs-spot" class="spotctl"></div></div>`,
     sound: () => `<div class="kv formrows">${formSwitch('vs-sound', 'Som original', !d.mute)}
       ${setRow('<label for="vs-music">Música</label>', `<span class="musicpick"><select id="vs-music" class="grow">${musicOptions(d.music || '')}</select>
         <button type="button" class="btn ghost small" id="vs-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
@@ -4717,120 +5003,11 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
       <div id="vs-mode-row"><span class="k">Como</span><span class="v"><span class="seg" role="group" aria-label="Como o roteiro aparece" id="vs-mode"></span></span></div></div>
       <p class="kvnote" id="vs-narr-note"></p>`,
   };
-  const title = { style: 'Estilo do overlay', extras: 'Destaques', logos: 'Logos', sound: 'Som', script: 'Roteiro' }[key];
+  const title = { sound: 'Som', script: 'Roteiro' }[key];
   $('#dlgbody').innerHTML = `<form class="editcard vsheet" id="vs-form"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
     <h2>${title}</h2>${body[key]()}<p class="error" id="vs-error" hidden></p>
-    <div class="actions">${key === 'style' ? '<button type="button" class="btn ghost" id="vs-reset">Voltar ao padrão</button>' : ''}<button class="btn">${ok}</button></div></form>`;
+    <div class="actions"><button class="btn">${ok}</button></div></form>`;
   const q = s => $('#dlgbody').querySelector(s);
-  if (key === 'style') {
-    setColors(q('#vs-colors'), d.colors);
-    q('#vs-reset').onclick = () => {
-      setColors(q('#vs-colors'), null);
-      q('#vs-hudpos').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.pos === 'alto'));
-      for (const id of ['#vs-hudsize', '#vs-tagsize']) { q(id).value = 100; q(id).nextElementSibling.textContent = '100%'; }
-    };
-    q('#vs-hudpos').onclick = ev => {
-      const b = ev.target.closest('[data-pos]');
-      if (b) q('#vs-hudpos').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    };
-    for (const id of ['#vs-hudsize', '#vs-tagsize']) q(id).oninput = ev => { ev.target.nextElementSibling.textContent = `${ev.target.value}%`; };
-  }
-  if (key === 'logos') {
-    const sync = () => {
-      const src = logoPick ? `/logos/${logoPick}` : '';
-      q('#vs-logo').disabled = !src;
-      if (!src) q('#vs-logo').checked = false;
-      q('#vs-logo-img').hidden = !src;
-      if (src && q('#vs-logo-img').getAttribute('src') !== src) q('#vs-logo-img').src = src;
-      q('#vs-logo-change').textContent = src ? 'Trocar o seu logo' : 'Escolher um logo';
-      q('#vs-logo-default').hidden = !logoDef || logoPick === logoDef;
-      drawStage();
-    };
-    // o quadro: um quadro do vídeo (o enviado, ou o escolhido agora na nova pipeline) com os logos ligados, no lugar do vídeo
-    const video = run ? (!run.photo && run.original) || '' : S.file && !photoPicked() ? dropUrl || '' : '';
-    const lim = S.meta.logo?.limits || { logo: [0.4, 2.4, 0], brand: [0.7, 1.6, 0.4] }, brandSrc = `/brand/${S.game}-dark-icon.png`;
-    const NAME = { logo: 'O seu logo', brand: 'O logo do cardline' };
-    let aspect = 9 / 16, stage = null, spots = {}, pick = 'logo', drawn = 0;
-    const imgSize = src => new Promise(res => {
-      const im = new Image();
-      im.onload = () => res([im.naturalWidth, im.naturalHeight]);
-      im.onerror = () => res(null);
-      im.src = src;
-    });
-    const range = (k, label, lo, hi, val, unit) => `<label class="capsize"><span>${label}</span><input type="range" data-ctl="${k}" min="${lo}" max="${hi}"
-      step="1" value="${val}" aria-label="${label} do logo"><output>${val}${unit}</output></label>`;
-    const ctlVals = v => ({ size: Math.round(v.s * 100), turn: Math.round(v.r || 0), fade: Math.round((1 - v.o) * 100) });
-    function ctl() {  // os controles da peça escolhida: o tamanho, o giro e a transparência, com o número à vista (HIG Sliders)
-      const x = spots[pick];
-      if (!x) { q('#vs-spot').innerHTML = ''; return; }
-      const [smin, smax, omin] = lim[pick], n = ctlVals(x.spot), keys = Object.keys(spots);
-      q('#vs-spot').innerHTML = `${keys.length > 1 ? `<div class="seg" role="group" aria-label="Qual logo">${keys.map(k =>
-        `<button type="button" data-pick="${k}" aria-pressed="${k === pick}">${k === 'logo' ? 'O seu' : 'O do cardline'}</button>`).join('')}</div>` : ''}
-        ${range('size', 'Tamanho', Math.round(smin * 100), Math.round(smax * 100), n.size, '%')}${range('turn', 'Giro', -180, 180, n.turn, '°')}
-        ${range('fade', 'Transparência', 0, Math.round((1 - omin) * 100), n.fade, '%')}
-        <button type="button" class="linkbtn" data-spot-reset>Voltar ao canto</button>`;
-    }
-    function ctlSync() {  // durante o gesto: só os números
-      const x = spots[pick];
-      if (!x) return;
-      for (const [k, val] of Object.entries(ctlVals(x.spot))) {
-        const i = q(`#vs-spot [data-ctl="${k}"]`);
-        if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${k === 'turn' ? '°' : '%'}`; }
-      }
-    }
-    const remember = () => { d.layout = layoutOf(spots, d.layout || {}); };  // o desligado guarda o lugar dele
-    async function drawStage() {
-      const n = ++drawn, on = { logo: q('#vs-logo').checked && logoPick, brand: q('#vs-brand').checked };
-      const sizes = { logo: on.logo ? await imgSize(`/logos/${logoPick}`) : null, brand: on.brand ? await imgSize(brandSrc) : null };
-      if (n !== drawn) return;
-      spots = logoSpots(d.layout, aspect, sizes);
-      const pieces = Object.entries(spots).map(([key, x]) => ({ key, name: NAME[key], spot: x.spot, w: x.box.w, h: x.box.h,
-        html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
-        rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } }));
-      if (!pieces.length) { q('#vs-stage').innerHTML = '<p class="muted small">Ligue um logo para ver onde ele fica no vídeo.</p>'; spots = {}; ctl(); return; }
-      stage = studioStage(q('#vs-stage'), { pieces, aspect,
-        bg: video ? `<video muted playsinline preload="auto" src="${esc(video)}#t=1"></video>` : '',
-        onPick: k => { if (k) { pick = k; ctl(); } }, onChange: () => { remember(); ctlSync(); } });
-      const vid = stage.el.querySelector('video');
-      if (vid) vid.onloadedmetadata = () => {  // o quadro fica na proporção do vídeo (deitado, quadrado)
-        const a = vid.videoWidth / vid.videoHeight;
-        if (a && Math.abs(a - aspect) > 0.01) { aspect = a; drawStage(); }
-      };
-      if (!spots[pick]) pick = pieces[0].key;
-      stage.select(pick);
-    }
-    q('#vs-spot').addEventListener('click', ev => {
-      const b = ev.target.closest('button');
-      if (!b || !stage) return;
-      if (b.dataset.pick) { pick = b.dataset.pick; stage.select(pick); return; }
-      if (b.dataset.spotReset != null) { Object.assign(spots[pick].spot, spots[pick].def); stage.place(); remember(); ctl(); }
-    });
-    q('#vs-spot').addEventListener('input', ev => {
-      const k = ev.target.dataset.ctl, x = spots[pick];
-      if (!k || !x || !stage) return;
-      const val = +ev.target.value;
-      if (k === 'size') stage.set(pick, { s: val / 100 });
-      if (k === 'turn') stage.set(pick, { r: val });
-      if (k === 'fade') { x.spot.o = 1 - val / 100; stage.place(); }
-      remember();
-      ctlSync();
-    });
-    q('#vs-logo').addEventListener('change', drawStage);
-    q('#vs-brand').addEventListener('change', drawStage);
-    q('#vs-logo-img').onerror = () => { if (logoPick !== logoDef) { logoPick = logoDef; sync(); } };  // o logo da última não existe mais
-    q('#vs-logo-change').onclick = () => { q('#vs-logo-file').value = ''; q('#vs-logo-file').click(); };
-    q('#vs-logo-default').onclick = () => { logoPick = logoDef; q('#vs-logo').checked = true; sync(); };
-    q('#vs-logo-file').onchange = async ev => {
-      const f = ev.target.files[0];
-      if (!f) return;
-      try {
-        logoPick = (await api('/api/logos', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } })).logo;
-        q('#vs-logo').checked = true;
-      } catch (e) { q('#vs-error').textContent = e.message; q('#vs-error').hidden = false; }
-      sync();
-    };
-    sync();
-  }
   if (key === 'sound') {
     const sync = () => {
       const m = q('#vs-music').value;
@@ -4883,17 +5060,6 @@ function videoSheet(key, v, { kind, ok = 'Pronto', save, run = null }) {
   }, { once: true });
   q('#vs-form').onsubmit = async ev => {
     ev.preventDefault();
-    if (key === 'style') {
-      const c = readColors(q('#vs-colors')), pos = q('#vs-hudpos [aria-pressed="true"]').dataset.pos;
-      d.colors = isDefaultColors(c) ? null : c;
-      const hud = { ...(pos === 'baixo' ? { pos } : {}), ...(+q('#vs-hudsize').value !== 100 ? { s: q('#vs-hudsize').value / 100 } : {}) };
-      const tag = +q('#vs-tagsize').value !== 100 ? { s: q('#vs-tagsize').value / 100 } : null;
-      const { hud: _h, tag: _t, ...rest } = d.layout || {};  // os logos ficam como estavam
-      const next = { ...rest, ...(Object.keys(hud).length ? { hud } : {}), ...(tag ? { tag } : {}) };
-      d.layout = Object.keys(next).length ? next : null;
-    }
-    if (key === 'extras') { d.top_cards = q('#vs-top').checked; d.list_progress = q('#vs-listprog').checked; }
-    if (key === 'logos') { d.logo = q('#vs-logo').checked ? logoPick : ''; d.logo_pick = logoPick; d.brand = q('#vs-brand').checked; d.layout ??= null; }
     if (key === 'sound') { d.mute = !q('#vs-sound').checked; d.music = q('#vs-music').value; d.music_volume = +q('#vs-vol').value; }
     if (key === 'script') { d.narration = q('#vs-narr').checked; d.narration_mode = mode; }
     const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -5100,7 +5266,9 @@ $('#new-video').addEventListener('change', ev => {
 });
 $('#new-video').addEventListener('click', ev => {
   const b = ev.target.closest('[data-vsheet]');
-  if (b) videoSheet(b.dataset.vsheet, newVideo, { kind: newKind(), save: async changed => { Object.assign(newVideo, changed); renderNewVideo(); } });
+  if (!b) return;
+  const opts = { kind: newKind(), save: async changed => { Object.assign(newVideo, changed); renderNewVideo(); } };
+  if (b.dataset.vsheet === 'studio') openStudio(newVideo, opts); else videoSheet(b.dataset.vsheet, newVideo, opts);
 });
 // ---- booster dos selados: o valor de registro e o set vêm dele, e ele sai do estoque ----
 let sealedBoosters = [];

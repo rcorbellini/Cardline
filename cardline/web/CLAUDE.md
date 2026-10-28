@@ -69,10 +69,14 @@ Os testes não rodam o JavaScript da página.
   arquivo é uma foto (`syncDrop()`).
 - `prepareNew()` aplica as opções da última pipeline (`S.me.prefs`). A chave dos parceiros sempre começa desligada.
 - **As opções do vídeo** ficam no objeto `newVideo` (os nomes de `runs.options`: `overlay`, `colors`, `top_cards`,
-  `list_progress`, `logo`, `brand`, `mute`, `music`, `music_volume`, `narration`, `narration_mode`). As linhas saem de
-  `videoRowsHtml(v, …)` e cada uma abre `videoSheet(chave, v, { save })`, a folha que devolve só o que mudou. A página da
-  pipeline usa as mesmas duas funções, e o `save` dela faz o `PATCH /api/runs/{id}`. Opção nova de vídeo entra no
-  resumo (`videoSummary`), numa folha e no envio.
+  `list_progress`, `logo`, `brand`, `layout`, `mute`, `music`, `music_volume`, `narration`, `narration_mode`). As linhas
+  saem de `videoRowsHtml(v, …)`: **Como o vídeo fica** abre `openStudio(v, { save })` (o Estúdio: as cores, os destaques,
+  o painel, a etiqueta e os logos, num quadro do vídeo), e Som e Roteiro abrem `videoSheet(chave, v, { save })`. Os dois
+  devolvem só o que mudou. A página da pipeline usa as mesmas funções, e o `save` dela faz o `PATCH /api/runs/{id}`.
+  Opção nova de vídeo entra no resumo (`videoSummary`), no Estúdio ou numa folha, e no envio.
+- **O quadro do Estúdio** é o `studioStage(caixa, { pieces, bg, aspect, … })`: as peças por cima de um quadro do vídeo, com
+  os gestos (um dedo arrasta, dois fazem a pinça e giram), os encaixes e as regras de cada peça. O lugar guardado é só o
+  que difere do padrão (`layoutOf`), no formato de `overlay.parse_layout`.
 - As cores do overlay usam `setColors(caixa, cores)` e `readColors(caixa)`, dentro da folha Estilo: o seletor muda uma cor
   por vez (quadrado de saturação e brilho, matiz, código, conta-gotas onde o navegador tem), com sugestões, combinações
   prontas (`OV_THEMES`) e o contraste com o fundo. Os valores ficam nos `[data-ovcolor]`.

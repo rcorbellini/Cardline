@@ -951,7 +951,7 @@ mesmo em todos os gráficos:
 ### O quadro do Estúdio (28/10/2026, pedido do dono)
 O dono pediu para mexer nos logos (e, depois, no painel do topo e nos textos) com os dedos: pinça, giro e transparência.
 A proposta aprovada está no artifact "Estúdio do vídeo". O quadro (`studioStage`) é o mesmo em todo lugar que mexe em peças
-do vídeo; a primeira a usar é a folha **Logos**.
+do vídeo: o Estúdio (veja "O Estúdio do vídeo").
 - **O quadro** é um quadro do vídeo, na proporção dele (o `<video>` parado em 1 s: na página da pipeline, o enviado; na nova
   pipeline, o arquivo escolhido, por um `blob:`), com as peças por cima, medidas em `cqw` para encolherem junto. Sem
   vídeo, um fundo escuro. A altura fica em até 52% da tela.
@@ -973,10 +973,35 @@ do vídeo; a primeira a usar é a folha **Logos**.
   máximo 60% transparente (o plano grátis não tira o logo; o servidor confere em `overlay.parse_layout`).
 
 - **O painel do total e a etiqueta (28/10/2026):** o painel fica no alto ou embaixo (não solto: a etiqueta precisa saber
-  para onde desviar), de 80% a 125%; a etiqueta, de 80% a 130%. Enquanto o Estúdio não chega, ficam na folha **Estilo**:
-  o `.seg` No alto | Embaixo e dois controles deslizantes (`sizeRow`). No vídeo, o painel cresce a partir da borda (a de
+  para onde desviar), de 80% a 125%; a etiqueta, de 80% a 130%. No Estúdio, nas ferramentas Painel e Etiqueta. No vídeo, o painel cresce a partir da borda (a de
   cima, ou a de baixo quando ele está embaixo); embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela, o cartão
   das listas fica logo acima do painel, o preço voa para o total lá embaixo e o booster da capa pousa no ícone dele.
+
+### O Estúdio do vídeo (28/10/2026, pedido do dono)
+"Como isso fica tudo junto e como fica um preview, podendo talvez editar tudo." O Estúdio (`openStudio`) junta num lugar
+só o que eram as folhas Estilo, Destaques e Logos, com o quadro do vídeo no meio. Desenho do editor do Fotos e dos
+Stories: o quadro em cima, as ferramentas embaixo, os controles da ferramenta escolhida.
+- **A linha "Como o vídeo fica"** abre o Estúdio (na nova pipeline e na página da pipeline). O resumo dela junta as
+  bolinhas das cores, "painel embaixo", os logos e os destaques. Som e Roteiro continuam como folhas.
+- **A tela:** no celular, a tela inteira, num fundo opaco, com o quadro (e os momentos e as ferramentas) preso no alto e os
+  controles rolando por baixo; no computador, um diálogo grande com o quadro à esquerda e os controles à direita. Em cima:
+  o ✕ à esquerda (sai sem guardar, como o Cancelar das folhas), o título, o **↶** (desfaz cada mudança: um gesto, um
+  controle solto, uma cor) e o principal à direita ("Pronto" na nova pipeline, "Salvar" na página).
+- **As ferramentas** são um `.seg` (a lente desliza): **Estilo** (o seletor de cores, sem a prévia dele, que o quadro já
+  mostra, e os destaques na abertura), **Painel**, **Etiqueta** e **Logos**. Tocar numa peça do quadro abre a ferramenta
+  dela.
+- **O quadro é fiel:** o painel e a etiqueta vêm do servidor (`/api/runs/{id}/studio`), desenhados pelo `Overlay`, num
+  PNG cada, com o centro e a caixa. Durante o gesto a página só move e aumenta a imagem; quando o dedo solta (ou a cor
+  para de mudar, 350 ms), ela pede de novo, e o painel e a etiqueta chegam no lugar e na cor de verdade (enquanto isso,
+  ficam um pouco apagados, `.loading`). Os logos a página desenha sozinha (a imagem é a mesma do vídeo).
+- **Os momentos** (só na página da pipeline): uma pílula por carta (ou booster), começando pela mais valiosa; trocar pede o
+  quadro do vídeo enviado naquele instante. Na nova pipeline as cartas ainda não foram lidas: o quadro é o do vídeo
+  escolhido (um `<video>` do próprio aparelho) com uma carta de exemplo (`/api/studio/sample`), e a frase embaixo diz isso.
+- **O painel** se arrasta só na vertical e encaixa no alto ou embaixo ao soltar; não gira (o quadro avisa). A **etiqueta**
+  não sai do lugar (ela acompanha a carta): o quadro avisa "A etiqueta acompanha a carta: aqui muda o tamanho", e a
+  pinça muda o tamanho.
+- **O que ficou de fora:** os textos do roteiro continuam no **Ver** de cada fala (que já tem a pinça e o giro), e a
+  velocidade das animações e as outras fontes ficaram para depois.
 
 ### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
 O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles
@@ -997,9 +1022,9 @@ abertura".
   no computador.
 - **Pago é uma linha só:** o `.seg` R$/US$ e o campo. A moeda vale também para o vídeo (o rodapé diz).
 - **O vídeo com os preços** (`videoRowsHtml`): a chave "Gerar o vídeo" e, ligada, uma linha por parte do vídeo, cada uma
-  um botão com o rótulo, o resumo cinza à direita (`.v`, com reticências) e a seta `›`: **Estilo** (as três cores em
-  bolinhas, `.vdots`, e Padrão/Personalizado/Sem caixa), **Destaques** (só na abertura), **Logos**, **Som** e **Roteiro**
-  (só na nova pipeline: na página o roteiro tem o card dele). É a linha com a seta dos Ajustes do iPhone (HIG Lists and
+  um botão com o rótulo, o resumo cinza à direita (`.v`, com reticências) e a seta `›`: **Como o vídeo fica** (as três
+  cores em bolinhas, `.vdots`, e o resumo; abre o Estúdio desde 28/10/2026, no lugar das linhas Estilo, Destaques e Logos),
+  **Som** e **Roteiro** (só na nova pipeline: na página o roteiro tem o card dele). É a linha com a seta dos Ajustes do iPhone (HIG Lists and
   tables: a seta abre o detalhe).
 - **Cada linha abre uma folha** (`videoSheet`, no `#dlg` estreito): o título, as linhas (`formrows`), o rodapé e o principal
   largo ("Pronto" na nova pipeline, "Salvar" na página). O ✕ cancela. A folha devolve só o que mudou: na nova pipeline vai

@@ -7,6 +7,7 @@ banco e a página acompanha por polling. Se o servidor cair, os runs em andament
 
 from __future__ import annotations
 
+import base64
 import dataclasses
 import functools
 import hashlib
@@ -46,9 +47,10 @@ from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_re
                          swap_card, to_review)
 from .config import Settings
 from .index import image_path, indexed_sets
-from .money import CURRENCIES, to_usd, usd_brl
+from .money import CURRENCIES, money_for, to_usd, usd_brl
 from .overlay import LAYOUT_LOGOS, LAYOUT_SIZES, LOGO_MARGIN, LOGO_SIZE, parse_colors, parse_layout, timing
-from .video import probe
+from . import overlay as overlay_mod
+from .video import ffmpeg_exe, probe
 
 WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
@@ -2634,6 +2636,68 @@ def create_app(settings: Settings) -> FastAPI:
         if not narration.RECORDING.fullmatch(name) or not path.exists():
             raise HTTPException(404, "Gravação não encontrada.")
         return FileResponse(path, media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
+
+    def studio_money(currency: str | None):  # sem a cotação do dia, o Estúdio mostra em dólar em vez de falhar
+        try:
+            return money_for(settings, currency)
+        except SystemExit:
+            return money_for(settings, "USD")
+
+    def studio_style(colors: str | None, layout: str | None, options: dict) -> tuple[dict | None, dict | None]:
+        """As cores e o lugar das peças que o Estúdio está mostrando (sem vir, as da pipeline)."""
+        try:
+            return (parse_colors(colors) if colors is not None else options.get("colors"),
+                    parse_layout(layout) if layout is not None else options.get("layout"))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.get("/api/runs/{run_id}/studio")
+    def run_studio(run_id: int, t: float | None = None, colors: str | None = None, layout: str | None = None):
+        """O quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do
+        total e a etiqueta desenhados pelo código do vídeo, com as cores e o lugar pedidos, e os momentos (cada carta ou
+        booster) para escolher outro."""
+        run = run_row(run_id, write=True)
+        if run["kind"] not in pipeline.VIDEO_KINDS:
+            raise HTTPException(400, "O cadastro de coleção não gera vídeo.")
+        folder = settings.root / run["dir"]
+        scan = load_scan(folder) if (folder / "scan.json").exists() else None
+        video = settings.root / run["video"]
+        sealed = run["kind"] == "lacrados"
+        items = (scan or {}).get("packs" if sealed else "cards") or []
+        if not items or not video.is_file() or photos.is_photo(video):
+            raise HTTPException(409, "O Estúdio abre depois que as cartas forem identificadas no vídeo.")
+        options = json.loads(run["options"])
+        theme, spots = studio_style(colors, layout, options)
+        if t is None:  # a mais valiosa: é o quadro que mais aparece nos vídeos
+            t = max(items, key=lambda c: c.get("price_usd") or 0)["t"] + overlay_mod.POP_IN + 0.3
+        info = probe(video)
+        size = info.scaled(settings.output_short_side)
+        at = min(max(0.0, t), max(0.0, info.duration - 0.1))
+        frame = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
+                                "-vf", "scale=540:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"],
+                               capture_output=True).stdout
+        parts = overlay_mod.studio_parts(settings, {**scan, "kind": run["kind"]}, studio_money(options.get("currency")), size, t,
+                                         theme, spots)
+        names = {}
+        if sealed:
+            names = {r["code"]: r["name"] for r in con().execute("SELECT code, name FROM sets")}
+        moments = [{"t": round(c["t"] + overlay_mod.POP_IN + 0.3, 2),
+                    "label": f"{n} · {c.get('set_name') or names.get(c['set'], 'Booster') if sealed else overlay_mod.card_name(c)}"}
+                   for n, c in enumerate(items, 1)]
+        return {"size": list(size), "t": t, "frame": "data:image/jpeg;base64," + base64.b64encode(frame).decode() if frame else None,
+                "moments": moments, **parts}
+
+    @app.get("/api/studio/sample")
+    def sample_studio(kind: str = "abertura", game: str = "lorcana", currency: str | None = None, colors: str | None = None,
+                      layout: str | None = None, w: int = 1080, h: int = 1920):
+        """As peças do Estúdio na nova pipeline, com um booster de exemplo (as cartas ainda não foram lidas), no tamanho do
+        vídeo escolhido (`w` × `h`; o quadro de fundo vem do próprio aparelho)."""
+        if kind not in ("abertura", "lacrados") or game not in games.GAMES:
+            raise HTTPException(400, "O Estúdio é da abertura e dos selados, num jogo do cardline.")
+        theme, spots = studio_style(colors, layout, {})
+        k = settings.output_short_side / max(1, min(w, h))
+        size = (round(max(1, w) * k / 2) * 2, round(max(1, h) * k / 2) * 2)
+        return overlay_mod.studio_sample(settings, kind, game, studio_money(currency), size, theme, spots)
 
     @app.get("/api/runs/{run_id}/narration/preview")
     def preview_caption(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None,

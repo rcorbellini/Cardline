@@ -10,7 +10,9 @@ Elementos (desenhados com Pillow e mesclados no frame com numpy):
 
 from __future__ import annotations
 
+import base64
 import colorsys
+import io
 import math
 import itertools
 import json
@@ -1520,6 +1522,77 @@ def list_cover_images(settings: Settings, con, events: list[list[dict]]) -> dict
     return out
 
 
+def set_art(settings: Settings, con, scan: dict) -> tuple[dict[str, Image.Image], dict[str, str]]:
+    """A foto do booster (o ícone do painel) e o nome de cada set das cartas (ou dos boosters) do scan."""
+    items = scan["packs"] if scan.get("kind") == "lacrados" else scan["cards"]
+    codes = sorted({c["set"] for c in items})
+    icons, names = {}, {}
+    for r in con.execute(f"SELECT code, name, icon FROM sets WHERE code IN ({','.join('?' * len(codes))})", codes):
+        names[r["code"]] = r["name"]
+        if r["icon"] and (settings.root / r["icon"]).exists():
+            icons[r["code"]] = Image.open(settings.root / r["icon"]).convert("RGBA")
+    return icons, names
+
+
+def _png_url(img: Image.Image, k: float) -> str:
+    """O sprite num PNG em data URL, reduzido por `k` (a prévia não precisa do tamanho do vídeo)."""
+    if k < 1:
+        img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=False)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def studio_parts(settings: Settings, scan: dict, money: Money, size: tuple[int, int], t: float, colors: dict | None = None,
+                 layout: dict | None = None, width: int = 540) -> dict:
+    """As peças do quadro do Estúdio no instante `t` do vídeo (sem a capa): o painel do total e a etiqueta da carta (ou do
+    booster) que está na tela, desenhados pelo mesmo código do vídeo, cada um num PNG transparente com o centro (`x`, `y`)
+    e a caixa com o tamanho 1 (`w`, `h`), em frações do quadro, e o tamanho de agora (`s`). Os logos a página desenha."""
+    sealed = scan.get("kind") == "lacrados"
+    icons, names = set_art(settings, db.connect(settings.db_path), scan)
+    theme = Theme.of(colors)
+    set_backdrop(site_backdrop(size, scan.get("game"), theme) if theme.glass else None)
+    if sealed:
+        ov = SealedOverlay(scan, money, size, None, icons, names, theme=theme, layout=layout)
+    else:
+        ov = Overlay(scan, money, size, games.pack_size(settings, scan.get("game")), None, icons, names, theme=theme,
+                     layout=layout)
+    W, H = size
+    k = width / W
+    hud, cx, cy, _ = ov._panel_at(t)
+    out = {"hud": {"src": _png_url(hud, k), "x": float(cx / W), "y": float(cy / H), "w": hud.width / W, "h": hud.height / H, "s": ov.hud_s,
+                   "pos": "baixo" if ov.hud_low else "alto"}, "tag": None}
+    shown = [i for i, c in enumerate(ov.cards) if c["t"] <= t]
+    if shown:
+        i = shown[-1]
+        tag, (tx, ty) = ov.tags[i], ov.tag_pos[i]
+        ts = (layout or {}).get("tag", {}).get("s", 1.0)
+        out["tag"] = {"src": _png_url(tag, k), "x": float(tx / W), "y": float(ty / H), "w": tag.width / ts / W, "h": tag.height / ts / H,
+                      "s": ts}
+    return out
+
+
+SAMPLE_NAMES = {"abertura": ("Carta de exemplo", "Rare", 12.5), "lacrados": ("Booster de exemplo", None, 6.0)}
+
+
+def studio_sample(settings: Settings, kind: str, game: str, money: Money, size: tuple[int, int], colors: dict | None = None,
+                  layout: dict | None = None) -> dict:
+    """As peças do Estúdio na nova pipeline, antes de as cartas serem lidas: um booster de exemplo com a quarta carta na
+    tela, no meio do quadro."""
+    quad = [[0.22, 0.3], [0.78, 0.3], [0.78, 0.68], [0.22, 0.68]]
+    if kind == "lacrados":
+        packs = [{"t": float(i), "set": "?", "set_name": SAMPLE_NAMES["lacrados"][0], "price_usd": 6.0, "quad": quad}
+                 for i in range(1, 5)]
+        scan = {"kind": "lacrados", "game": game, "packs": packs}
+    else:
+        name, rarity, price = SAMPLE_NAMES["abertura"]
+        cards = [{"card_id": f"exemplo-{i}", "t": float(i), "name": name if i == 4 else "Outra carta", "version": None,
+                  "rarity": rarity if i == 4 else "Common", "foil": False, "pack": 1, "set": "?",
+                  "price_usd": price if i == 4 else 0.3, "quad": quad} for i in range(1, 5)]
+        scan = {"game": game, "cards": cards}
+    return studio_parts(settings, scan, money, size, 4.6, colors, layout)
+
+
 def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
@@ -1540,12 +1613,7 @@ def render(
     info = probe(video)
     size = info.scaled(settings.output_short_side)
     con = db.connect(settings.db_path)
-    codes = sorted({c["set"] for c in (scan["packs"] if sealed else scan["cards"])})
-    icons, names = {}, {}
-    for r in con.execute(f"SELECT code, name, icon FROM sets WHERE code IN ({','.join('?' * len(codes))})", codes):
-        names[r["code"]] = r["name"]
-        if r["icon"] and (settings.root / r["icon"]).exists():
-            icons[r["code"]] = Image.open(settings.root / r["icon"]).convert("RGBA")
+    icons, names = set_art(settings, con, scan)
     intro = max(0.0, settings.intro_seconds)
     chase = []
     if top_cards and not sealed and intro > 0:  # o set de cada booster é o mais comum entre as cartas dele

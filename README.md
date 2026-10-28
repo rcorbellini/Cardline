@@ -360,15 +360,16 @@ nem com esse botão nem ao reprocessar uma pipeline. É ele que aparece no víde
    página avisa antes).
 4. **O vídeo com os preços** (abertura e selados): a chave **Gerar o vídeo** e, com ela ligada, uma linha para cada
    parte do vídeo, com o resumo do que está escolhido. Tocar numa linha abre uma folha (o ✕ cancela, **Pronto** guarda):
-   - **Estilo**: as cores do overlay, os painéis e o fundo (veja **Estilo do overlay** acima), o **Painel do total** (no
-     alto ou embaixo; embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela), o **Tamanho do painel** (80% a
-     125%) e o **Tamanho da etiqueta** (80% a 130%);
-   - **Destaques** (só na abertura): **As 3 cartas mais valiosas na capa** e **Evolução das listas no vídeo**;
-   - **Logos**: **O seu logo** (vem com o logo padrão, `data/logos/padrao.png`; **Trocar o seu logo** usa outra imagem,
-     PNG com fundo transparente fica melhor) e **Logo do cardline**, os dois semitransparentes, da capa ao resumo. Embaixo,
-     um quadro do seu vídeo com os logos: arraste para mudar o lugar e, com dois dedos, faça a pinça (o tamanho) e gire;
-     **Tamanho**, **Giro** e **Transparência** também têm controle, e **Voltar ao canto** desfaz. O do cardline encolhe até
-     70% e fica no máximo 60% transparente;
+   - **Como o vídeo fica** abre o **Estúdio**: um quadro do seu vídeo com o painel do total, a etiqueta de uma carta de
+     exemplo e os logos por cima, e quatro ferramentas embaixo. **Estilo**: as cores do overlay, os painéis e o fundo
+     (veja **Estilo do overlay** acima) e, na abertura, **As 3 cartas mais valiosas na capa** e **Evolução das listas no
+     vídeo**. **Painel**: no alto ou embaixo (embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela) e o
+     tamanho (80% a 125%). **Etiqueta**: o tamanho (80% a 130%). **Logos**: **O seu logo** (vem com o logo padrão,
+     `data/logos/padrao.png`; **Trocar o seu logo** usa outra imagem, PNG com fundo transparente fica melhor) e **Logo do
+     cardline**, com o lugar, o **Tamanho**, o **Giro** e a **Transparência** (o do cardline encolhe até 70% e fica no
+     máximo 60% transparente). No quadro, tocar escolhe a peça, um dedo arrasta e dois fazem a pinça (o tamanho) e giram;
+     **↶** desfaz, o ✕ sai sem guardar e **Pronto** guarda. O painel e a etiqueta vêm desenhados pelo mesmo código do vídeo:
+     o que aparece é o que sai;
    - **Som**: **Som original**, a **Música** de fundo (▶ toca; **Enviar uma música…** usa a sua) e o **Volume**;
    - **Roteiro** (beta): ligado, com o **Como**: **Narrador** (precisa do extra `narracao`; ~2 min a mais), **Texto
      na tela** (textos curtos na aposta, nas cartas raras, no meio e no desfecho; não precisa da voz) ou **Os dois**.
@@ -524,8 +525,9 @@ No detalhe de uma pipeline:
   rodaram (desligados, ou que não existiam quando a pipeline rodou) saem da lista e ficam numa linha embaixo dela,
   "Não rodaram: …", com o motivo quando não é só "desligado".
 - **Vídeo com overlay** para assistir ou baixar (com narração, **Com/Sem** escolhe a versão) e, embaixo do player, as
-  mesmas linhas da nova pipeline: **Moeda** (US$ ou R$), **Estilo**, **Destaques** (abertura), **Logos** e **Som**. Cada
-  linha abre a mesma folha da nova pipeline, e **Salvar** grava. O vídeo fica desatualizado, e o aviso **Vídeo
+  mesmas linhas da nova pipeline: **Moeda** (US$ ou R$), **Como o vídeo fica** (o Estúdio, agora com o quadro do vídeo
+  de verdade e as suas cartas: os momentos embaixo do quadro trocam de carta) e **Som**. Cada linha abre o mesmo Estúdio
+  ou a mesma folha da nova pipeline, e **Salvar** grava. O vídeo fica desatualizado, e o aviso **Vídeo
   desatualizado** aparece no card com **Refazer o vídeo** (refaz a partir do overlay, sem identificar as cartas de novo;
   com edições nas cartas pendentes, **Reprocessar**). O **log** da execução é só do administrador.
 - **Roteiro**: **Editar este vídeo** liga o roteiro numa pipeline já feita, no modo escolhido (Narrador, Texto na
@@ -931,6 +933,8 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PUT | `/api/runs/{id}/narration` | `{"lines": [{"t": 6.2, "texto": "Hakuna matata... sei."}, {"t": 9, "texto": "Lendária!", "voz": false, "tela": {"estilo": "manga", "cor": "#FFD60A", "pos": "meio"}}]}`: salva o roteiro editado (vale na próxima narração). `voz` vem ligada se faltar; `tela` põe a fala escrita no vídeo (`estilo`: `destaque`, `manga`, `placa` ou `arco`; `pos`: `alto`, `topo`, `meio` ou `baixo`), com até 60 letras |
 | POST | `/api/runs/{id}/narration/recording` | o corpo é o áudio gravado na página (webm, ogg, m4a; até 1 minuto): guarda em `narracao/gravacoes/` (mono, sem o silêncio das pontas) e devolve `{"gravacao": "….wav", "dur": 1.6}` para a fala (`"gravacao"` no `PUT` do roteiro) |
 | GET | `/api/runs/{id}/narration/recording/{nome}` | ouvir uma gravação (só o dono) |
+| GET | `/api/runs/{id}/studio?t=9&colors=…&layout={…}` | o quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do total e a etiqueta desenhados pelo código do vídeo, com as cores e o lugar pedidos (sem vir, os da pipeline), cada um com o centro e a caixa em frações do quadro, e os momentos (cada carta ou booster); só o dono |
+| GET | `/api/studio/sample?kind=abertura&game=lorcana&currency=BRL&w=1080&h=1920` | as peças do Estúdio na nova pipeline, com uma carta (ou um booster) de exemplo, no tamanho do vídeo escolhido |
 | GET | `/api/runs/{id}/narration/preview?t=9&texto=Lendária!&estilo=manga&cor=%23FFD60A&pos=meio&tamanho=70` | o quadro do vídeo com overlay naquele instante, com o texto na tela (JPEG; só o dono; `tamanho` de 40 a 150, em %; `pos=livre&x=0.5&y=0.8` põe o centro onde a pessoa arrastou). O cabeçalho `X-Caption-Place` traz o centro e a caixa do texto (frações do quadro); `parte=fundo` devolve o quadro sem o texto, e `parte=texto` só o texto, num PNG transparente |
 | POST | `/api/runs/{id}/narration/new` | descarta o roteiro: a próxima narração escreve outro |
 | GET | `/api/youtube` | cliente configurado, canal conectado e a espera do código de conexão |

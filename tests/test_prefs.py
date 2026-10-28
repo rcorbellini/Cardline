@@ -104,3 +104,29 @@ def test_existing_database_gets_the_place_for_the_options(tmp_path):
     assert auth.prefs(con, 1) == {}
     assert auth.save_prefs(con, 1, {"currency": "BRL"}) == {"currency": "BRL"}
     assert auth.save_prefs(con, 1, {"verify": True}) == {"currency": "BRL", "verify": True}
+
+
+def test_the_studio_draws_the_panel_and_the_tag_like_the_video(client, tmp_path):
+    """O Estúdio pede o quadro do vídeo e as peças desenhadas pelo código do vídeo, com as cores e o lugar que a pessoa
+    está mexendo (sem salvar). Antes de ler as cartas não abre; na nova pipeline, vem um booster de exemplo."""
+    from cardline.collection import save_scan
+
+    run_id = client.post("/api/runs?filename=a.mp4", content=video(tmp_path / "a.mp4", 3)).json()["id"]
+    assert client.get(f"/api/runs/{run_id}/studio").status_code == 409  # as cartas ainda não foram lidas
+    quad = [[0.2, 0.4], [0.8, 0.4], [0.8, 0.85], [0.2, 0.85]]  # a carta perto do pé
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    folder = tmp_path / con.execute("SELECT dir FROM runs WHERE id = ?", (run_id,)).fetchone()["dir"]
+    save_scan(folder, {"sets": ["1"], "cards": [
+        {"card_id": "a", "name": "Barata", "set": "1", "rarity": "Common", "foil": False, "pack": 1, "t": 0.5, "price_usd": 0.2, "quad": quad},
+        {"card_id": "b", "name": "Cara", "set": "1", "rarity": "Rare", "foil": False, "pack": 1, "t": 1.5, "price_usd": 9.0, "quad": quad}]})
+    data = client.get(f"/api/runs/{run_id}/studio").json()
+    assert [m["label"] for m in data["moments"]] == ["1 · Barata", "2 · Cara"]
+    assert data["t"] == pytest.approx(1.5 + 0.65) and data["frame"].startswith("data:image/jpeg")  # a mais cara primeiro
+    assert data["hud"]["src"].startswith("data:image/png") and data["hud"]["y"] < 0.2 and data["tag"]["y"] > 0.6
+    low = client.get(f"/api/runs/{run_id}/studio", params={"t": 1.0, "layout": '{"hud": {"pos": "baixo"}, "tag": {"s": 1.2}}'}).json()
+    assert low["hud"]["y"] > 0.8 and low["hud"]["pos"] == "baixo" and low["tag"]["s"] == 1.2
+    assert low["tag"]["y"] < 0.4  # a etiqueta subiu para cima da carta: embaixo é do painel
+    assert client.get(f"/api/runs/{run_id}/studio", params={"colors": "azul"}).status_code == 400
+    sample = client.get("/api/studio/sample", params={"kind": "lacrados", "w": 1920, "h": 1080}).json()
+    assert sample["hud"]["src"].startswith("data:image/png") and sample["tag"] is not None
+    assert client.get("/api/studio/sample", params={"kind": "cadastro"}).status_code == 400
