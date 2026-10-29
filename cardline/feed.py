@@ -158,6 +158,7 @@ def _person(con: sqlite3.Connection, user_id: int, cache: dict) -> dict:
 
 
 SLIDES = 24  # cartas no carrossel do card; o resto vira "+N cartas" (abre a pipeline)
+BINDER_PAGES = 60  # páginas do fichário no card (um fichário de 9 bolsos com 540 cartas)
 
 
 def _card_img(settings, set_code: str, card_id: str, fallback: str | None) -> str | None:
@@ -250,6 +251,48 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
                       "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
                       "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x)))} for x in order[:SLIDES]]
     out["more"] = max(0, len(cards) - SLIDES)
+    album = scan.get("album")
+    if run["kind"] == "cadastro" and album and any(x.get("page") and x.get("pocket") for x in cards):
+        out["binder"] = _binder(settings, con, run, url, cards, album, rows, now if not priced else None, copies, state)
+    return out
+
+
+def _binder(settings, con: sqlite3.Connection, run: sqlite3.Row, url: str, cards: list[dict], album: dict, rows: dict,
+            now, copies: dict, state) -> dict:
+    """O fichário do cadastro em vídeo, para o card do feed folhear: as páginas na ordem do vídeo (até `BINDER_PAGES`), o lado
+    de cada uma no fichário aberto (para mostrar as duas lado a lado) e, em cada bolso, o exemplar (no formato dos slides do
+    carrossel: o toque abre o mesmo detalhe). Com o fichário guardado num lugar (storages.py), a capa é a dele: a cor, a
+    foto e o nome."""
+    from .collection import card_uid
+
+    cols, nrows = (album.get("layout") or [3, 3])[:2]
+    sides = album.get("sides") or []
+    items, pages = [], {}
+    for x in cards:
+        page, pocket = x.get("page"), x.get("pocket")
+        if not page or not pocket or page > BINDER_PAGES or not (1 <= pocket[0] <= nrows and 1 <= pocket[1] <= cols):
+            continue
+        slot = (pocket[0] - 1) * cols + pocket[1] - 1
+        here = pages.setdefault(page, [None] * (cols * nrows))
+        if here[slot] is not None:
+            continue  # dois no mesmo bolso (a impressão trocada): fica o primeiro
+        row = rows.get(x["card_id"])
+        here[slot] = len(items)
+        items.append({"card": x["card_id"], "name": db.display_name(row) if row else x["card_id"], "foil": bool(x["foil"]),
+                      "lang": x.get("lang"), "price": x.get("price_usd") if now is None else now(x),
+                      "img": _card_img(settings, row["set_code"], x["card_id"], row["image_normal"]) if row else None,
+                      "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
+                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x)))})
+    out = {"cols": cols, "rows": nrows, "items": items,
+           "pages": [{"n": n, "side": sides[n - 1] if n - 1 < len(sides) else None, "pockets": pockets}
+                     for n, pockets in sorted(pages.items())]}
+    st = con.execute("SELECT name, container, color, photo FROM storages WHERE run_id = ? AND user_id = ?",
+                     (run["id"], run["user_id"])).fetchone()
+    if st is not None:
+        from .storages import DEFAULT_COLORS
+
+        out["cover"] = {"name": st["name"], "color": st["color"] or DEFAULT_COLORS[st["container"]],
+                        "photo": f"/guardados/{st['photo']}" if st["photo"] else None}
     return out
 
 

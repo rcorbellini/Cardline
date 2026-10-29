@@ -1436,3 +1436,53 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   fundo. **Mesa:** seis cartas abertas e o visor passando de uma em uma. **Fichário:** a página de 3×3 parada no visor e, de
   tempo em tempo, a folha virando para a página de outra cor. Com "reduzir movimento", fica a cena parada. A animação não
   recebe toque (`pointer-events: none`): o toque é do rádio da cartinha.
+
+### O fichário folheado (28/10/2026, pedido do dono)
+
+- **O pedido do dono:** que o cadastro em pasta apareça no feed como a própria pasta, "com efeito quando for passar as
+  páginas", sabendo "se a página é na esquerda ou na direita" (há quem filme em zigue-zague e quem vá sempre da esquerda para a
+  direita), e "algum botão próximo ao álbum pra definir se ver o exemplar ou a referência".
+- **Um componente só** (`bookHtml`, `bookTurn`, `bookSpreads`), usado na pipeline (o bloco "Fichário", no lugar da página
+  única de antes), no lugar guardado do armazenamento e no story do feed: as páginas **duas a duas**, como o fichário aberto,
+  com a lombada no meio. As páginas são o plástico escuro do fichário (`--bk-page`, igual nos dois temas, como a mídia),
+  com cada bolso marcado e um brilho fino de plástico por cima da carta (na foil, com as cores).
+- **O lado de cada página vem do vídeo** (`album.sides`, no `scan.json`): a página entra no par de cima se ele ainda não tem
+  página daquele lado (as duas foram filmadas sem virar a folha); senão abre outro par. Sem o lado, alterna a partir da
+  direita (a primeira depois da capa). O rótulo diz "Páginas 2 e 3" (em ordem crescente, mesmo que o vídeo tenha mostrado a 3
+  primeiro).
+- **Virar a folha:** a folha gira sobre a lombada (`.sheet`, `rotateY` de 0 a −180°, 0,7 s), com a página de agora na frente e
+  a seguinte no verso, e escurece no meio do giro; embaixo já aparece o que a folha descobre. Vira com as setas ‹ › ou
+  arrastando de lado (`touch-action: pan-y`: a rolagem da página continua; o arraste que virou não abre a carta embaixo do
+  dedo). Com o "reduzir movimento", troca sem girar. Pesquisa: o efeito de virar página dos leitores (o Livros da Apple, a
+  `turn.js`) e os fichários virtuais de colecionadores (os álbuns do TCG Pocket, os "binders" do Collectr) mostram as duas
+  páginas lado a lado e a folha girando; aqui o giro é CSS 3D puro, sem biblioteca.
+- **Exemplar | Referência** (`.seg.small`, na barra do fichário): a foto do vídeo (o recorte, ou a mídia do exemplar) ou a
+  imagem oficial. É conveniência de quem olha e fica neste aparelho (`store`, `bookFace`); vale para todos os fichários.
+- **No feed** (`storyCard` com `x.binder`): o fichário fechado na capa (a cor e a foto do lugar guardado, ou "Fichário" no
+  preto), no meio do story, com a pílula "Abrir o fichário ›" embaixo. Ao abrir, ele desliza para o lado e as duas páginas
+  ocupam a largura, inclinadas um pouco (`rotateX(10deg)`). O toque num bolso abre o mesmo detalhe da carta do carrossel
+  (`data-feed-card="ID:b3"`). O fichário substitui o carrossel das cartas; o vídeo das redes continua no slide seguinte.
+- **Armadilha:** a pílula das páginas se chamava `.booknav.story`, e o feed procura `.story` para achar o carrossel
+  (`syncStories`): sem `.slides` dentro, o JavaScript quebrava. Classe nova num componente: procure o nome no app.js também.
+
+### Armazenamento (28/10/2026, pedido do dono)
+
+- **O pedido do dono:** as listas com três tipos, "de coleção, de armazenamento ou de deck": o armazenamento diz onde as
+  cartas estão ("as cartas do deck X estão na caixa azul, a coleção First Chapter na pasta preta, e a pasta das valiosas tem a
+  capa da Malévola"), com foto e cor, "sempre na ideia de mesclar a foto com algo recriado em 3D".
+- **O terceiro tipo do "Nova lista"** (`Coleção | Deck | Armazenamento`): escolher Armazenamento troca o formulário pelo do
+  lugar (`storageForm`), com "‹ Lista" para voltar. Na aba, os lugares vêm num bloco próprio, "Armazenamento", depois das
+  listas: a coleção e o deck são o que a pessoa quer; o lugar é onde está o que ela tem.
+- **O objeto em 3D** (`storageObj`, `.obj3d`): seis faces de uma caixa em CSS (sem imagem nem biblioteca), nas medidas do tipo
+  (o fichário fino e alto, com a lombada e as páginas aparecendo na borda; a caixa larga com a tampa; o deck box alto), na cor
+  escolhida (os lados mais escuros, a tampa mais clara: a luz vem de cima). A foto vai na frente, por cima da cor, com a borda
+  na cor do objeto: é o "mesclar a foto com o 3D". Grande, ele balança devagar (parado com o "reduzir movimento").
+- **O formulário:** o objeto em 3D no topo muda junto com o tipo, a cor (oito sugestões e o seletor de cor) e a foto; ao
+  escolher a foto, a cor sugerida sai dela (a média do meio da foto, sem os pixels muito claros e muito escuros), e a pessoa
+  ainda troca.
+- **A página do lugar** (`#/colecao/listas/lugar/ID`): o objeto, o nome, o tipo, "Cartas" e "Valor hoje", "+ Guardar cartas"
+  (a ação principal: de um vídeo do fichário, com a página e o bolso; ou de um deck ou coleção) e "Editar". O fichário que veio
+  de um vídeo mostra as páginas folheadas (sem a capa: o objeto já está no topo); o resto, uma grade de cartas.
+- **No exemplar,** o grupo "Guardado", com o menu dos seus lugares (um só por exemplar) e "página 3, bolso 5" no fichário. Na
+  pipeline do fichário, "Guardar o fichário" (`ghost small`, no título do bloco) cria o lugar com as páginas; depois, o título
+  vira o link "Guardado em “Fichário preto”".

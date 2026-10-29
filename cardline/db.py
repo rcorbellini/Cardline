@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 46
+SCHEMA_VERSION = 47
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -200,6 +200,29 @@ CREATE TABLE IF NOT EXISTS run_lists (  -- o que uma pipeline de cadastro pôs e
     qty     INTEGER NOT NULL,           -- as cópias que entraram de fato (a que já estava na lista não conta)
     PRIMARY KEY (run_id, list_id, card_id)
 );
+
+CREATE TABLE IF NOT EXISTS storages (  -- onde as cartas ficam guardadas: um fichário, uma caixa, um deck box (storages.py)
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    game       TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    container  TEXT NOT NULL DEFAULT 'fichario',  -- fichario | caixa | deckbox | outro
+    color      TEXT,                              -- a cor do objeto (#rrggbb), para o desenho em 3D
+    photo      TEXT,                              -- a foto do objeto, em data/media/storages/
+    layout     TEXT,                              -- fichário: {"cols", "rows", "sides": {página: "L" | "R"}} (JSON)
+    run_id     INTEGER REFERENCES runs(id) ON DELETE SET NULL,  -- a pipeline do fichário que montou as páginas
+    position   INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS storage_copies (  -- o exemplar guardado ali (um lugar só por exemplar), com a página e o bolso
+    collection_id INTEGER PRIMARY KEY REFERENCES collection(id) ON DELETE CASCADE,
+    storage_id    INTEGER NOT NULL REFERENCES storages(id) ON DELETE CASCADE,
+    page          INTEGER,  -- fichário: a página (1, 2, ...)
+    slot          INTEGER,  -- ...e o bolso na página (1 a cols × rows, da esquerda para a direita, de cima para baixo)
+    added_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS storage_copies_storage ON storage_copies(storage_id);
 
 CREATE TABLE IF NOT EXISTS trades (  -- negociação de cartas entre duas contas: uma aberta por par
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -554,8 +577,9 @@ MIGRATIONS = {
     44: lambda con: con.execute("UPDATE users SET ranked = 1"),  # aparecer nos rankings passa a vir ligado (pedido do dono)
     45: lambda con: None,  # os comentários do feed (comments) nascem pelo SCHEMA
     46: lambda con: _card_finishes(con),
+    47: lambda con: None,  # os lugares das cartas (storages, storage_copies) nascem pelo SCHEMA
 }
-OWNED = ("runs", "collection", "sealed", "jobs", "lists")  # tabelas com dono (user_id)
+OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 
 
 def _social(con: sqlite3.Connection) -> None:

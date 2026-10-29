@@ -562,23 +562,80 @@ dialog.dlg.checkdlg > .close { z-index: 3; }
 .nowinfo { display: flex; flex-direction: column; min-width: 0; }
 #r-cards li.now > .pull { box-shadow: inset 0 0 0 2px rgb(255 214 10 / .8); }
 #r-cards li.flash > .pull { animation: rowflash 1.2s ease-out; }
-/* o fichário virtual: a página como o vídeo mostrou, um bolso por carta, com o recorte do exemplar (a página da pipeline) */
-.bindernav { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-.bindernav .btn { min-width: 32px; padding: 2px 8px; }
-.binderpage { list-style: none; margin: 0 auto 4px; padding: 10px; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-  gap: 8px; max-width: 460px; background: var(--panel-2); border-radius: 16px; }
-.binderpage .pocket { aspect-ratio: 63 / 88; border-radius: 8px; overflow: hidden; position: relative; background: var(--panel); }
-.binderpage .pocket.empty { border: 1.5px dashed var(--line); background: none; display: grid; place-items: center; }
-.binderpage .pocket.empty span { color: var(--muted); font-size: 11px; }
-.binderpage button { all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; position: relative; }
-.binderpage button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-.binderpage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.binderpage .noimg { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--muted); }
-.binderpage .pn, .binderpage .more { position: absolute; top: 4px; left: 4px; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
-  background: rgb(0 0 0 / .6); color: #fff; }
-.binderpage .pn.ask { background: rgb(255 159 10 / .9); color: #221a00; }
-.binderpage .more { left: auto; right: 4px; }
-.binderpage .foilpill { position: absolute; bottom: 4px; left: 4px; }
+/* ---- o fichário folheado (docs/design.md, "O fichário folheado"): duas páginas lado a lado, a lombada no meio e a folha que
+   gira sobre ela. As páginas são o plástico escuro do fichário (igual nos dois temas, como a mídia), com o bolso marcado ---- */
+.book { --bk-page: #232127; --bk-pocket: #2e2b33; --bk-line: rgb(255 255 255 / .08); display: grid; gap: 10px; min-width: 0; }
+.bookbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.bookbar .seg.small button { height: 30px; font-size: 13px; padding: 0 10px; }
+.booknav { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.booknav .btn { min-width: 32px; padding: 2px 8px; }
+.spread {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; perspective: 1600px; touch-action: pan-y; user-select: none;
+  max-width: 600px; width: 100%; margin: 0 auto; filter: drop-shadow(0 14px 22px rgb(0 0 0 / .35));
+}
+.spread .bleft, .spread .bright { min-width: 0; display: grid; }
+.bpage { position: relative; background: var(--bk-page); padding: 7% 6% 9%; min-width: 0; aspect-ratio: calc(var(--cols) * 63 + 12) / calc(var(--rows) * 88 + 20); }
+.bpage.l { border-radius: 10px 2px 2px 10px; background: linear-gradient(90deg, var(--bk-page) 82%, #18161b); }
+.bpage.r { border-radius: 2px 10px 10px 2px; background: linear-gradient(270deg, var(--bk-page) 82%, #18161b); }
+.bpage.blank { background: #1b1a1f; box-shadow: inset 0 0 0 1px var(--bk-line); }  /* o lado sem página filmada (o verso da capa, a página que o vídeo não mostrou) */
+.bpage ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 5%; row-gap: 4%; }
+.bpocket { aspect-ratio: 63 / 88; border-radius: 6% / 4.3%; background: var(--bk-pocket); position: relative; overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--bk-line); }
+.bpocket button { all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; position: relative; }
+.bpocket button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bpocket img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bpocket::after {  /* o plástico do bolso: um brilho fino por cima da carta */
+  content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgb(255 255 255 / .14), transparent 38%); }
+.bpocket.foil::after { background: linear-gradient(115deg, rgb(255 140 210 / .22), rgb(140 220 255 / .18) 40%, transparent 60%); }
+.bpocket .noimg { display: grid; place-items: center; height: 100%; padding: 4px; font-size: 9px; color: rgb(255 255 255 / .7); text-align: center; overflow-wrap: anywhere; }
+.bpocket .pn.ask { position: absolute; top: 3px; left: 3px; font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 999px; background: rgb(255 159 10 / .92); color: #221a00; }
+.bnum { position: absolute; bottom: 2.5%; font-size: 10px; color: rgb(255 255 255 / .45); }
+.bpage.l .bnum { left: 6%; }
+.bpage.r .bnum { right: 6%; }
+.spine { position: absolute; top: 0; bottom: 0; left: 50%; width: 14px; margin-left: -7px; pointer-events: none; border-radius: 3px;
+  background: linear-gradient(90deg, rgb(0 0 0 / .45), rgb(255 255 255 / .06) 50%, rgb(0 0 0 / .45)); }
+/* a capa: a cor do fichário com a foto dele por cima, e o nome quando não tem foto */
+.bpage.cover { background: var(--ph, none) center / cover no-repeat, linear-gradient(135deg, color-mix(in srgb, var(--c) 82%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000));
+  display: grid; place-items: center; border-radius: 4px 12px 12px 4px; box-shadow: inset 6px 0 10px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 255 255 / .12); }
+.bpage.cover::before {  /* a lombada: a dobra escura à esquerda, com a costura */
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 9%; border-radius: 4px 0 0 4px;
+  background: linear-gradient(90deg, rgb(0 0 0 / .45), rgb(0 0 0 / .15) 70%, rgb(255 255 255 / .12));
+  box-shadow: 1px 0 0 rgb(255 255 255 / .08); }
+.bpage.cover::after {  /* o brilho do plástico da capa, que passa devagar */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .18) 45%, transparent 60%); background-size: 250% 100%;
+  animation: c3dglare 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bpage.cover::after { animation: none; } }
+.bpage.cover b { color: #fff; font-size: 15px; text-align: center; padding: 0 12%; text-shadow: 0 1px 3px rgb(0 0 0 / .5); overflow-wrap: anywhere; }
+/* a folha que vira: duas faces (a página de agora e, no verso, a seguinte) girando sobre a lombada */
+.sheet { position: absolute; top: 0; bottom: 0; width: 50%; transform-style: preserve-3d; z-index: 3; }
+.sheet.fwd { left: 50%; transform-origin: left center; animation: bookfwd .7s cubic-bezier(.45, .05, .3, 1) forwards; }
+.sheet.back { left: 0; transform-origin: right center; animation: bookback .7s cubic-bezier(.45, .05, .3, 1) forwards; }
+.sheet .face { position: absolute; inset: 0; display: grid; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.sheet .backside { transform: rotateY(180deg); }
+.sheet .face::after { content: ''; position: absolute; inset: 0; pointer-events: none; animation: bookshade .7s ease-in-out forwards; }
+@keyframes bookfwd { to { transform: rotateY(-180deg); } }
+@keyframes bookback { to { transform: rotateY(180deg); } }
+@keyframes bookshade { 0%, 100% { background: transparent; } 50% { background: rgb(0 0 0 / .35); } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+/* o fichário fechado (a capa) fica no meio; ao abrir, desliza para o lado e as duas páginas ocupam a largura */
+.spread { transition: transform .7s cubic-bezier(.45, .05, .3, 1); }
+.spread.closed { transform: translateX(-25%); }
+.spread.closed .bleft { visibility: hidden; }
+.spread.closed .spine { display: none; }
+/* no story do feed: o fichário no lugar do carrossel, com a pílula das páginas embaixo dele */
+.story .slide.bookslide { padding: 64px 14px 128px; }
+.bookslide .book { width: 100%; justify-items: center; }
+.bookslide .spread { transform-origin: 50% 100%; }
+.bookslide .book .spread:not(.closed) { transform: perspective(1100px) rotateX(10deg); }
+.bookslide .book .spread.closed { transform: perspective(1100px) rotateX(10deg) translateX(-25%); }
+.bookslide .spread { perspective: 1200px; }
+.booknav.bookpill { margin: 0 auto; gap: 4px; padding: 3px; border-radius: 999px; background: rgb(0 0 0 / .45); color: var(--story-ink); font-size: 13px; }
+.booknav.bookpill button { all: unset; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 18px; }
+.booknav.bookpill button:disabled { opacity: .35; cursor: default; }
+.booknav.bookpill button:focus-visible { outline: 2px solid var(--story-ink); }
+.booknav.bookpill .num { padding: 0 6px; }
+@media (prefers-reduced-motion: reduce) { .spread { transition: none; } }
 @keyframes rowflash { from { background: rgb(255 214 10 / .35); } }
 @media (prefers-reduced-motion: reduce) { #r-cards li.flash > .pull { animation: none; } }
 .tseek { font-size: inherit; }
@@ -2421,3 +2478,72 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
   .ed-tools { order: 0; margin: 0; }
   .ed-insp { max-height: none; flex: 1; border: 0; padding: 4px 2px; }
 }
+
+/* ---- o armazenamento (docs/design.md, "Armazenamento"): o lugar desenhado em 3D, só com CSS (seis faces de uma caixa), na cor
+   escolhida e com a foto do objeto na frente. As medidas vêm do tipo (--w, --h, --d, em px na escala --s) ---- */
+.obj3d { --s: 1; --w: 64; --h: 84; --d: 16; --W: calc(var(--w) * var(--s) * 1px); --H: calc(var(--h) * var(--s) * 1px); --D: calc(var(--d) * var(--s) * 1px);
+  display: inline-grid; place-items: center; flex: none; width: calc(110px * var(--s)); height: calc(110px * var(--s)); perspective: calc(700px * var(--s)); }
+.obj3d.caixa { --w: 88; --h: 54; --d: 62; }
+.obj3d.deckbox { --w: 50; --h: 72; --d: 40; }
+.obj3d.outro { --w: 70; --h: 66; --d: 48; }
+.obj3d.mini { --s: .5; }
+.obj3d.big { --s: 1.5; }
+.obj3d .body { position: relative; width: var(--W); height: var(--H); transform-style: preserve-3d; transform: rotateX(-16deg) rotateY(-34deg); }
+.obj3d.big .body { animation: objsway 9s ease-in-out infinite alternate; }
+@keyframes objsway { from { transform: rotateX(-16deg) rotateY(-40deg); } to { transform: rotateX(-10deg) rotateY(-18deg); } }
+@media (prefers-reduced-motion: reduce) { .obj3d.big .body { animation: none; } }
+.obj3d .f { position: absolute; left: 50%; top: 50%; display: block; backface-visibility: hidden; }
+.obj3d .front, .obj3d .back { width: var(--W); height: var(--H); margin: calc(var(--H) / -2) 0 0 calc(var(--W) / -2); }
+.obj3d .left, .obj3d .right { width: var(--D); height: var(--H); margin: calc(var(--H) / -2) 0 0 calc(var(--D) / -2); }
+.obj3d .top, .obj3d .bottom { width: var(--W); height: var(--D); margin: calc(var(--D) / -2) 0 0 calc(var(--W) / -2); }
+.obj3d .front { transform: translateZ(calc(var(--D) / 2)); }
+.obj3d .back { transform: rotateY(180deg) translateZ(calc(var(--D) / 2)); }
+.obj3d .left { transform: rotateY(-90deg) translateZ(calc(var(--W) / 2)); }
+.obj3d .right { transform: rotateY(90deg) translateZ(calc(var(--W) / 2)); }
+.obj3d .top { transform: rotateX(90deg) translateZ(calc(var(--H) / 2)); }
+.obj3d .bottom { transform: rotateX(-90deg) translateZ(calc(var(--H) / 2)); }
+/* a cor: a frente com o brilho e a foto por cima; os lados mais escuros, a tampa mais clara (a luz vem de cima, à esquerda) */
+.obj3d .f { background: var(--c); }
+.obj3d .front { background: var(--ph, none) center / cover no-repeat, linear-gradient(140deg, color-mix(in srgb, var(--c) 78%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 80%, #000));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); border-radius: 2px; }
+.obj3d.photo .front { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, #000), inset 0 0 calc(10px * var(--s)) rgb(0 0 0 / .25); }
+.obj3d .front::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, rgb(255 255 255 / .22), transparent 35%); border-radius: inherit; }
+.obj3d .right { background: color-mix(in srgb, var(--c) 62%, #000); }
+.obj3d .left { background: color-mix(in srgb, var(--c) 85%, #fff); }
+.obj3d .top { background: color-mix(in srgb, var(--c) 80%, #fff); }
+.obj3d .bottom, .obj3d .back { background: color-mix(in srgb, var(--c) 55%, #000); }
+/* o fichário: a lombada à esquerda (com a costura) e as páginas aparecendo na borda da direita */
+.obj3d.fichario .left { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #000), color-mix(in srgb, var(--c) 90%, #fff) 50%, color-mix(in srgb, var(--c) 70%, #000)); }
+.obj3d.fichario .right { background: repeating-linear-gradient(90deg, #ece7da 0 2px, #cfc8b8 2px 3px); }
+.obj3d.fichario .top, .obj3d.fichario .bottom { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #000) 12%, #e6e0d2 12% 88%, color-mix(in srgb, var(--c) 70%, #000) 88%); }
+/* a caixa e o deck box: a tampa marcada na frente */
+.obj3d.caixa .front, .obj3d.deckbox .front { box-shadow: inset 0 calc(10px * var(--s)) 0 color-mix(in srgb, var(--c) 72%, #000), inset 0 0 0 1px rgb(255 255 255 / .14); }
+.obj3d.caixa.photo .front, .obj3d.deckbox.photo .front { box-shadow: inset 0 calc(10px * var(--s)) 0 color-mix(in srgb, var(--c) 72%, #000), inset 0 0 calc(10px * var(--s)) rgb(0 0 0 / .25); }
+
+/* a linha do lugar na aba Listas e a página dele */
+.storerow .obj3d { margin: -8px -4px -8px -8px; }
+.kindchip.lugar { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.storehead { display: flex; gap: 18px; align-items: center; }
+@media (max-width: 520px) { .storehead { gap: 10px; } .storehead .obj3d { --s: .95; } .storehead .listcta { flex-wrap: wrap; } }
+.storehead .obj3d { margin: -6px 0; }
+.storeinfo { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.storeinfo h2 { margin: 0; overflow-wrap: anywhere; }
+.storeinfo p { margin: 0; }
+.storenums { display: flex; gap: 18px; }
+.storenums small { display: block; font-size: 12px; color: var(--muted); }
+.storenums b { font-size: 20px; }
+.storegrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.storegrid button { all: unset; display: block; width: 100%; aspect-ratio: 63 / 88; border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--panel-2); }
+.storegrid button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.storegrid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.storepreview { display: grid; place-items: center; min-height: 170px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 0; cursor: pointer; background: var(--sw);
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / .45); }
+.swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgb(127 127 127 / .45), 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.swatches input[type="color"] { width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
+.storephoto { display: inline-flex; gap: 10px; align-items: center; }
+.groupact { margin-left: auto; font-size: 14px; }
+.pickrows .pickrow { all: unset; box-sizing: border-box; display: grid; gap: 2px; width: 100%; padding: 10px 4px; cursor: pointer; }
+.pickrows .pickrow small { color: var(--muted); }
+.pickrows .pickrow:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }

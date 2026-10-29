@@ -86,7 +86,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   (as fotos e os clipes de cada exemplar, em `data/media/`, sem EXIF nem som) e
   `trades.py` (a negociação entre duas contas, até os dois aceitarem). O Início: `follows.py` (seguir, com o pedido no
   perfil privado), `feed.py` (os cards do feed, os marcos e as reações) e `rankings.py`. `lists.py` guarda as listas (coleções para
-  completar e decks), a reserva das cópias que as completam e quem tem o que falta. `notify.py` guarda os avisos do sino
+  completar e decks), a reserva das cópias que as completam e quem tem o que falta. `storages.py` guarda onde as cartas ficam (o
+  fichário, a caixa: o terceiro tipo da aba Listas), com a página e o bolso de cada exemplar no fichário. `notify.py` guarda os avisos do sino
   (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;

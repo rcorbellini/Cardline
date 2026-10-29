@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
+from . import storages as storages_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
                          swap_card, to_review)
@@ -464,6 +465,34 @@ class AccountDeleteBody(BaseModel):
     confirm: str  # o endereço do perfil, digitado para confirmar
 
 
+class StorageBody(BaseModel):
+    game: str
+    name: str
+    container: str = "fichario"  # fichario | caixa | deckbox | outro
+    color: str | None = None  # #rrggbb
+    run: int | None = None  # já guarda os exemplares desta pipeline do fichário (página e bolso de cada um)
+
+
+class StoragePatch(BaseModel):
+    name: str | None = None
+    container: str | None = None
+    color: str | None = None  # "" tira a cor (volta a do tipo)
+
+
+class StoragePut(BaseModel):
+    copies: list[int] = []  # os exemplares
+    run: int | None = None  # ...ou os da pipeline do fichário
+    from_list: int | None = None  # ...ou os que completam a lista (o deck guardado na caixa)
+
+
+class StoragePhoto(BaseModel):
+    upload: str | None = None  # o envio em partes (/api/uploads) com a foto; vazio tira a foto
+
+
+class CopyStorage(BaseModel):
+    storage: int | None = None  # vazio: o exemplar sai do lugar
+
+
 class MediaBody(BaseModel):
     upload: str  # o envio em partes (/api/uploads) com a foto ou o vídeo
     role: str | None = None  # frente | verso | detalhe | reflexo
@@ -712,7 +741,7 @@ class CacheRules:
             return "private, no-cache"  # a raiz leva quem entrou para o endereço dele: nunca num cache compartilhado
         if path.startswith(("/runs/", "/logos/")):
             return "private, no-cache"
-        if path.startswith("/media/"):
+        if path.startswith(("/media/", "/guardados/")):
             return "private, max-age=604800"  # a mídia de um exemplar não muda (outra foto é outro arquivo)"
         if path.startswith(("/img/", "/set-icons/", "/vozes/", "/fotos/", "/lacrados/", "/musicas/")):
             return None  # catálogo público e fotos de perfil (o nome muda a cada foto): o cache comum serve
@@ -844,6 +873,7 @@ def create_app(settings: Settings) -> FastAPI:
         col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
         col_mod.backfill_crops(con(), settings.root)  # e o recorte dela, para a foto da cópia
         media_mod.purge(settings, con())  # a mídia dos exemplares que saíram enquanto o servidor estava fora
+        storages_mod.purge(settings, con())  # e as fotos dos lugares das contas que saíram
         pipeline.move_to_owner_folders(settings)  # as pipelines de antes das pastas por conta: runs/u<dono>/<id>
         for part in (settings.runs_dir / "_incoming").glob("*.part"):  # envios de antes de reiniciar: não continuam
             part.unlink(missing_ok=True)
@@ -1096,6 +1126,8 @@ def create_app(settings: Settings) -> FastAPI:
             out["set_hint"] = run["set_hint"].split(",") if run["set_hint"] else []  # escolhidos pela pessoa
             out["video_mode_scan"] = (scan or {}).get("video_mode")  # o jeito de ler que o último scan usou (o automático decide)
             out["album"] = (scan or {}).get("album")  # o fichário: as páginas, os bolsos de cada uma e os sem carta identificada
+            st = c.execute("SELECT id, name FROM storages WHERE run_id = ? AND user_id = ?", (run["id"], run["user_id"])).fetchone()
+            out["storage"] = {"id": st["id"], "name": st["name"]} if st else None  # o fichário guardado (o lugar ligado à pipeline)
             out["weak_sets"] = [w for w in (sets_info or {}).get("weak_sets", []) if w["code"] not in (sets_info or {}).get("sets", [])]
             out["dismissed"] = [item_json(x) for x in dismissed]
             out["card_info"] = {cid: card_json(r) for cid, r in rows.items()}
@@ -1190,6 +1222,7 @@ def create_app(settings: Settings) -> FastAPI:
         mine = {r[0] for r in c.execute("SELECT id FROM trades WHERE ? IN (user_a, user_b)", (me_id,))} if me_id else set()
         lplan = lists_mod.plan(c, owner())  # as cópias que completam uma lista ficam fora das negociações
         shots = media_mod.of_user(c, owner())
+        kept = storages_mod.where(c, owner())  # onde cada exemplar está guardado (o fichário preto, a caixa azul)
         clip_runs: dict[int, bool] = {}  # o dono pode tirar o clipe do vídeo da pipeline (o vídeo e o rastro ainda estão aqui)
 
         def clip_ok(r) -> bool:
@@ -1211,6 +1244,7 @@ def create_app(settings: Settings) -> FastAPI:
                                     "paid": r["price_usd"], "added": r["added_at"],
                                     "condition": r["condition"], "condition_by": r["condition_by"],
                                     "media": shots.get(r["id"], []),  # as fotos e os clipes do exemplar
+                                    "storage": kept.get(r["id"]),
                                     **({"clip_ok": clip_ok(r), "placed": lplan.placed.get(r["id"], []),
                                         "side": [lid for lid in lplan.placed.get(r["id"], []) if (r["id"], lid) in lplan.placed_side]}
                                        if own_view else {}),
@@ -1751,6 +1785,98 @@ def create_app(settings: Settings) -> FastAPI:
         except clips_mod.NoClip as e:
             raise HTTPException(409, f"Não deu para tirar o clipe: {e}.") from e
         return media_mod.as_json(con().execute("SELECT * FROM copy_media WHERE id = ?", (media_id,)).fetchone())
+
+    # --- onde as cartas ficam guardadas (o terceiro tipo da aba Listas, storages.py) ----------------------------------
+
+    def storage_error(e: Exception) -> HTTPException:
+        return HTTPException({LookupError: 404, PermissionError: 403}.get(type(e), 400), str(e))
+
+    @app.get("/api/storages")
+    def storages_list(game: str | None = None):
+        """Os lugares do dono da página (fichários, caixas), com quantos exemplares e o valor de hoje."""
+        c = con()
+        return {"storages": [storages_mod.as_json(settings, c, st) for st in storages_mod.of(c, owner(), game)]}
+
+    @app.get("/api/my-storages")
+    def my_storages(game: str | None = None):
+        """Os seus lugares, mesmo vendo a coleção de outra pessoa (o "Guardado em" do seu exemplar)."""
+        c = con()
+        return {"storages": [storages_mod.as_json(settings, c, st) for st in storages_mod.of(c, me(), game)]}
+
+    @app.get("/api/storages/{storage_id}")
+    def storages_one(storage_id: int):
+        c = con()
+        try:
+            return storages_mod.as_json(settings, c, storages_mod.get(c, owner(), storage_id), full=True)
+        except LookupError as e:
+            raise storage_error(e) from e
+
+    @app.post("/api/storages", status_code=201)
+    def storages_create(body: StorageBody):
+        c = con()
+        try:
+            sid = storages_mod.create(c, me(), body.game, body.name, body.container, body.color)
+            added = storages_mod.from_run(settings, c, me(), sid, body.run) if body.run else 0
+        except (LookupError, ValueError) as e:
+            raise storage_error(e) from e
+        return {"id": sid, "added": added}
+
+    @app.patch("/api/storages/{storage_id}")
+    def storages_edit(storage_id: int, body: StoragePatch):
+        try:
+            storages_mod.update(con(), me(), storage_id, body.name, body.container, body.color or None, body.color == "")
+        except (LookupError, ValueError) as e:
+            raise storage_error(e) from e
+        return {"ok": True}
+
+    @app.delete("/api/storages/{storage_id}")
+    def storages_delete(storage_id: int):
+        try:
+            storages_mod.delete(settings, con(), me(), storage_id)
+        except LookupError as e:
+            raise storage_error(e) from e
+        return {"ok": True}
+
+    @app.put("/api/storages/{storage_id}/photo")
+    def storages_photo(storage_id: int, body: StoragePhoto):
+        """A foto do lugar (a capa do fichário, a frente da caixa), que chegou em partes; sem envio, tira a foto."""
+        up = my_upload(body.upload) if body.upload else None
+        if up is not None:
+            if up["size"] != up["total"]:
+                raise HTTPException(400, "O envio ainda não terminou.")
+            uploads.pop(body.upload)
+        try:
+            name = storages_mod.set_photo(settings, con(), me(), storage_id, up["path"] if up else None)
+        except (LookupError, ValueError) as e:
+            raise storage_error(e) from e
+        finally:
+            if up is not None:
+                up["path"].unlink(missing_ok=True)
+        return {"photo": f"/guardados/{name}" if name else None}
+
+    @app.post("/api/storages/{storage_id}/copies")
+    def storages_put(storage_id: int, body: StoragePut):
+        """Guarda no lugar os exemplares, os de uma pipeline do fichário (com a página e o bolso) ou os que completam uma lista."""
+        c = con()
+        try:
+            if body.run:
+                n = storages_mod.from_run(settings, c, me(), storage_id, body.run)
+            elif body.from_list:
+                n = storages_mod.from_list(c, me(), storage_id, body.from_list)
+            else:
+                n = storages_mod.put(c, me(), storage_id, body.copies)
+        except (LookupError, ValueError) as e:
+            raise storage_error(e) from e
+        return {"added": n}
+
+    @app.put("/api/collection/{copy_id}/storage")
+    def collection_storage(copy_id: int, body: CopyStorage):
+        """O lugar do exemplar (um só); vazio tira de onde ele estava."""
+        try:
+            storages_mod.put(con(), me(), body.storage, [copy_id])
+        except (LookupError, ValueError) as e:
+            raise storage_error(e) from e
+        return {"ok": True}
 
     @app.put("/api/collection/{copy_id}/lists")
     def collection_place(copy_id: int, body: PlaceBody):
@@ -3640,6 +3766,7 @@ def create_app(settings: Settings) -> FastAPI:
         for key in [k for k, v in uploads.items() if v["user"] == user.id]:  # envios pela metade
             uploads.pop(key)["path"].unlink(missing_ok=True)
         media_mod.purge(settings, con())  # as fotos e os clipes dos exemplares dela
+        storages_mod.purge(settings, con())  # e as fotos dos lugares dela
         yt.forget(user.id)
         for key in [k for k, t in task_list.items() if k[1] == user.id and not t.state["running"]]:
             task_list.pop(key)
@@ -3688,6 +3815,18 @@ def create_app(settings: Settings) -> FastAPI:
         if owner_id is None or not auth.can_see(con(), settings, user, owner_id):
             raise HTTPException(404, "Arquivo não encontrado.")
         path = media_mod.media_dir(settings) / name
+        if not path.is_file():
+            raise HTTPException(404, "Arquivo não encontrado.")
+        return FileResponse(path)
+
+    @app.get("/guardados/{name}")
+    def storage_photo(name: str, request: Request):
+        """A foto de um lugar (fichário, caixa): para quem vê a coleção do dono."""
+        owner_id = storages_mod.photo_owner(con(), name)
+        user = file_user(request) or auth.ANONYMOUS
+        if owner_id is None or not auth.can_see(con(), settings, user, owner_id):
+            raise HTTPException(404, "Arquivo não encontrado.")
+        path = storages_mod.photo_dir(settings) / name
         if not path.is_file():
             raise HTTPException(404, "Arquivo não encontrado.")
         return FileResponse(path)

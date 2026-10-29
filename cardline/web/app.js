@@ -890,8 +890,16 @@ function storyShell(x, { slides, label, meta, href, hrefLabel, extra = '', nets 
 }
 function storyCard(x, href) {
   const key = `ev${x.id}`, nets = embedsOf(x.posts);
-  const slides = (x.slides || []).map((sl, i) => cardSlide(x, sl, i));
-  if (x.more) slides.push(`<a class="slide more" href="${href}"><b>+${nint(x.more)}</b><span>${x.more === 1 ? 'carta' : 'cartas'}: ver a pipeline</span></a>`);
+  let slides;
+  if (x.binder?.pages?.length) {  // o cadastro do fichário: o próprio fichário, fechado na capa, para folhear (no lugar do carrossel)
+    const bk = { ...x.binder, cover: x.binder.cover || { name: 'Fichário', color: '#1c1c1e' } }, bkey = `feed${x.id}`;
+    const act = i => `data-feed-card="${x.id}:b${i}"`;
+    bindBook(null, bkey, bk, act, renderFeed);
+    slides = [`<div class="slide bookslide">${bookHtml(bk, bkey, act, { bar: false, story: true })}</div>`];
+  } else {
+    slides = (x.slides || []).map((sl, i) => cardSlide(x, sl, i));
+    if (x.more) slides.push(`<a class="slide more" href="${href}"><b>+${nint(x.more)}</b><span>${x.more === 1 ? 'carta' : 'cartas'}: ver a pipeline</span></a>`);
+  }
   if (nets.length) slides.push(`<div class="slide video">${netMedia(key, nets, x.poster)}</div>`);
   return storyShell(x, { slides, nets, href, hrefLabel: 'Ver a pipeline', meta: storyMeta(x),
     label: `${x.run_kind === 'lacrados' ? 'Os selados' : 'As cartas'}, da que mais vale para a que menos vale`,
@@ -962,7 +970,7 @@ function feedItem(x) {
   const href = esc(hash ? userHref(x.user, `${hash}${hash.includes('?') ? '&' : '?'}jogo=${x.game}`) : userHref(x.user));
   // a troca abre só para quem participou (as negociações ficam no seu endereço)
   const mine = x.kind === 'trade' && S.me?.user && x.sides.some(sd => sd.user.id === S.me.user.id);
-  if (x.kind === 'run' && x.slides?.length) return storyCard(x, href);
+  if (x.kind === 'run' && (x.slides?.length || x.binder?.pages?.length)) return storyCard(x, href);
   if (x.kind === 'cards' || x.kind === 'value') return milestoneStory(x);
   if (x.kind === 'list') return listStory(x, href);
   const link = x.kind === 'run' ? `<a class="linkbtn" href="${href}">Ver a pipeline</a>` : x.kind === 'list' ? `<a class="linkbtn" href="${href}">Ver a lista</a>`
@@ -1144,8 +1152,9 @@ document.addEventListener('click', ev => {  // a bolinha (tocar abre os comentá
     openComments(+face.dataset.ev);
   }
   if (card) {
-    const [id, i] = card.dataset.feedCard.split(':').map(Number), x = S.feed?.items.find(it => it.id === id);
-    if (x?.slides?.[i]) openOwnerCard(x, x.slides[i]);
+    const [id, i] = card.dataset.feedCard.split(':'), x = S.feed?.items.find(it => it.id === +id);
+    const sl = i.startsWith('b') ? x?.binder?.items[+i.slice(1)] : x?.slides?.[+i];  // "b3": o bolso do fichário
+    if (sl) openOwnerCard(x, sl);
   }
 });
 // os comentários de um card: a lista (quem escreveu, o dono do card e o administrador apagam) e o campo para escrever
@@ -1867,6 +1876,7 @@ function copyPane(e, xs, i) {  // o exemplar: o que é só desta cópia
       ${x.edited ? kv('Corrigido', `na coleção em ${dt(x.edited)}`) : ''}
     </dl>
     ${own ? copyLists(x) : ''}
+    ${own ? copyStorage(x) : x.storage && !tradeView ? kvHead('Guardado') + `<dl class="kv">${kv('Em', esc(x.storage.name))}</dl>` : ''}
     ${kvHead(tradeView ? 'Na negociação' : 'Troca')}
     <dl class="kv">${trade}${x.trade && !tradeView ? kv('Negociação', tradeLink(x.trade)) : ''}</dl>
     ${own || tradeView ? '' : copyInterest(x)}
@@ -1916,6 +1926,23 @@ function copyLists(x) {
       `${l.exclusive ? '<span class="excltag">exclusiva</span>' : ''}<input type="checkbox" role="switch" class="switch${l.exclusive ? ' excl' : ''}" data-copy-list="${l.id}" data-excl="${l.exclusive ? 1 : 0}" ${on ? 'checked' : ''} aria-label="Este exemplar fica em ${esc(l.name)}${l.exclusive ? ' (exclusiva: sai das outras)' : ''}">`);
   }));
 }
+// onde o exemplar está guardado (um lugar só): o menu com os seus lugares do jogo, e a página e o bolso no fichário
+function copyStorage(x) {
+  const ss = S.storages || [], at = x.storage;
+  const slot = at?.page ? ` <span class="muted small">· página ${at.page}${at.slot ? `, bolso ${at.slot}` : ''}</span>` : '';
+  if (!ss.length && !at) return kvHead('Guardado') + `<p class="kvnote">Diga onde as cartas ficam (o fichário preto, a caixa azul) em <a class="linkbtn" href="#/colecao/listas?jogo=${S.game}" data-close>Listas › Armazenamento</a>.</p>`;
+  return kvHead('Guardado') + `<dl class="kv">${kv('<label for="copy-storage">Em</label>', `<select id="copy-storage" data-copy-storage="${x.id}">
+    <option value="">Em nenhum lugar</option>${ss.map(st => `<option value="${st.id}" ${at?.id === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}</select>${slot}`)}</dl>`;
+}
+document.addEventListener('change', async ev => {
+  const sel = ev.target.closest('[data-copy-storage]');
+  if (!sel) return;
+  try {
+    await api(`/api/collection/${sel.dataset.copyStorage}/storage`, json({ storage: sel.value ? +sel.value : null }, 'PUT'));
+    loadStorages();
+    refresh();
+  } catch (e) { notice(e.message); }
+});
 function openCard(e, copyId = null) {
   // a entrada de agora: a atualização da coleção refaz as entradas, e a que veio pode ser a de antes
   e = entries.find(o => o.card === e.card && o.foil === e.foil && o.lang === e.lang) || e;
@@ -2827,37 +2854,152 @@ function albumLine(a) {
     : ', todos com carta';
   return `<p class="muted small">${a.pages} ${a.pages === 1 ? 'página' : 'páginas'} de ${a.pockets} bolsos${blank}.</p>`;
 }
-// o fichário virtual: as páginas como o vídeo mostrou, cada exemplar no bolso dele (scan.json, `page` e `pocket` de cada carta e
-// de cada item para conferir). Uma página por vez, com as setas; o bolso leva à linha da carta na lista (o item, à imagem de perto)
-const binderAt = new Map();  // pipeline → a página aberta
+// ---- o fichário folheado (docs/design.md, "O fichário folheado"): as páginas duas a duas, como o fichário aberto (o lado
+// de cada página vem do vídeo, `album.sides`: virar a folha deixa a câmera do mesmo lado, passar para a página do lado
+// muda), a folha que vira com o dedo ou com as setas, e o Exemplar | Referência (a foto do vídeo ou a imagem oficial). Um
+// componente só para a pipeline, o lugar guardado e o card do feed: `bk` = { cols, rows, pages: [{ n, side, pockets: [índice
+// em items | null] }], items: [{ img, crop, name, foil }], cover?: { name, color, photo } } ----
+S.bookAt = new Map();  // o fichário → o par de páginas aberto
+const bookFace = () => store.get('bookFace') === 'ref' ? 'ref' : 'copy';  // conveniência de quem olha: fica neste aparelho
+const COVER = { cover: true };
+function bookSpreads(bk) {
+  // a página entra no par de cima se ele ainda não tem página daquele lado (as duas foram filmadas uma depois da outra, sem
+  // virar a folha); senão abre outro par. Sem o lado, alterna a partir da direita (a primeira depois da capa)
+  const out = bk.cover ? [{ R: COVER }] : [];
+  let guess = 'R';
+  for (const p of bk.pages) {
+    const side = p.side || guess, last = out.at(-1);
+    if (last && !last[side] && !(last.R === COVER)) last[side] = p; else out.push({ [side]: p });
+    guess = side === 'L' ? 'R' : 'L';
+  }
+  return out;
+}
+function bookPocket(bk, i, act) {
+  const it = i == null ? null : bk.items[i];
+  if (!it) return '<li class="bpocket empty"></li>';
+  const src = bookFace() === 'ref' ? (it.img || it.crop) : (it.crop || it.media || it.img);
+  return `<li class="bpocket${it.foil ? ' foil' : ''}"><button type="button" ${act(i)} aria-label="${esc(it.name)}">
+    ${src ? `<img loading="lazy" src="${esc(src)}" alt="" draggable="false">` : `<span class="noimg">${esc(it.name)}</span>`}${it.ask ? '<span class="pn ask">?</span>' : ''}</button></li>`;
+}
+function bookPage(bk, page, side, act) {
+  if (page === COVER) {
+    const c = bk.cover || {};
+    return `<div class="bpage cover ${side}" style="--c:${esc(c.color || '#1c1c1e')}${c.photo ? `;--ph:url('${esc(c.photo)}')` : ''}">
+      ${c.photo ? '' : `<b>${esc(c.name || 'Fichário')}</b>`}</div>`;
+  }
+  if (!page) return `<div class="bpage blank ${side}"></div>`;
+  return `<div class="bpage ${side}"><ol style="--cols:${bk.cols}">${page.pockets.map(i => bookPocket(bk, i, act)).join('')}</ol>
+    <span class="bnum num">${page.n}</span></div>`;
+}
+function bookSpread(bk, sp, act) {
+  return `<div class="bleft">${bookPage(bk, sp.L, 'l', act)}</div><div class="bright">${bookPage(bk, sp.R, 'r', act)}</div>`;
+}
+function bookLabel(sp) {
+  if (sp.R === COVER) return 'Capa';
+  const ns = [sp.L?.n, sp.R?.n].filter(Boolean).sort((a, b) => a - b);
+  return ns.length === 2 ? `Páginas ${ns[0]} e ${ns[1]}` : `Página ${ns[0]}`;
+}
+// o fichário inteiro: a barra (Exemplar | Referência e as setas com as páginas abertas) e o par de páginas. `act(i)` dá os
+// atributos do botão de cada bolso (o que o toque faz, em cada tela)
+function bookHtml(bk, key, act, { bar = true, story = false } = {}) {
+  const spreads = bookSpreads(bk), k = Math.min(S.bookAt.get(key) || 0, spreads.length - 1), sp = spreads[k];
+  const face = bookFace();
+  return `<div class="book" data-book="${esc(key)}" style="--rows:${bk.rows};--cols:${bk.cols}">
+    ${bar ? `<div class="bookbar"><span class="seg small" role="group" aria-label="O que mostrar nos bolsos">
+      <button type="button" data-book-face="copy" aria-pressed="${face === 'copy'}">Exemplar</button>
+      <button type="button" data-book-face="ref" aria-pressed="${face === 'ref'}">Referência</button></span>
+      <span class="booknav"><button type="button" class="btn ghost small" data-book-turn="-1" ${k ? '' : 'disabled'} aria-label="Virar para trás">‹</button>
+      <span class="num" aria-live="polite">${bookLabel(sp)}</span>
+      <button type="button" class="btn ghost small" data-book-turn="1" ${k < spreads.length - 1 ? '' : 'disabled'} aria-label="Virar para a frente">›</button></span></div>` : ''}
+    <div class="spread${sp.R === COVER ? ' closed' : ''}">${bookSpread(bk, sp, act)}<i class="spine" aria-hidden="true"></i></div>
+    ${story ? `<span class="booknav bookpill"><button type="button" data-book-turn="-1" ${k ? '' : 'disabled'} aria-label="Virar para trás">‹</button>
+      <span class="num" aria-live="polite">${sp.R === COVER ? 'Abrir o fichário' : bookLabel(sp)}</span>
+      <button type="button" data-book-turn="1" ${k < spreads.length - 1 ? '' : 'disabled'} aria-label="Virar para a frente">›</button></span>` : ''}</div>`;
+}
+// virar a folha: a folha (a página da direita, ou a da esquerda para trás) gira sobre a lombada, com a página seguinte no
+// verso; no fim, a tela se redesenha no par novo. Com o "reduzir movimento", troca sem girar
+const books = new Map();  // o fichário → { bk, act, redraw }
+function bookTurn(el, step) {
+  const key = el.dataset.book, b = books.get(key);
+  if (!b || el._turning) return;
+  const spreads = bookSpreads(b.bk), k = Math.min(S.bookAt.get(key) || 0, spreads.length - 1), to = k + step;
+  if (to < 0 || to >= spreads.length) return;
+  const done = () => { el._turning = false; S.bookAt.set(key, to); b.redraw(); };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  const cur = spreads[k], nxt = spreads[to], spread = el.querySelector('.spread');
+  el._turning = true;
+  const fwd = step > 0;
+  spread.classList.toggle('closed', nxt.R === COVER);  // o fichário fechado fica no meio; ao abrir, desliza para o lado
+  // embaixo, o que aparece quando a folha passa: para a frente, a esquerda de agora e a direita do par seguinte
+  spread.querySelector(fwd ? '.bright' : '.bleft').innerHTML = bookPage(b.bk, fwd ? nxt.R : nxt.L, fwd ? 'r' : 'l', b.act);
+  const sheet = document.createElement('div');
+  sheet.className = `sheet ${fwd ? 'fwd' : 'back'}`;
+  sheet.innerHTML = `<div class="face front">${bookPage(b.bk, fwd ? cur.R : cur.L, fwd ? 'r' : 'l', b.act)}</div>
+    <div class="face backside">${bookPage(b.bk, fwd ? nxt.L : nxt.R, fwd ? 'l' : 'r', b.act)}</div>`;
+  spread.appendChild(sheet);
+  sheet.addEventListener('animationend', done, { once: true });
+  setTimeout(() => { if (el._turning) done(); }, 1200);  // a aba no fundo não anima: o par troca do mesmo jeito
+}
+function bindBook(box, key, bk, act, redraw) { books.set(key, { bk, act, redraw }); }
+document.addEventListener('click', ev => {
+  const face = ev.target.closest('[data-book-face]'), turn = ev.target.closest('[data-book-turn]');
+  if (face) {
+    store.set('bookFace', face.dataset.bookFace);
+    for (const [k, b] of books) if (document.querySelector(`[data-book="${CSS.escape(k)}"]`)) b.redraw();
+  }
+  if (turn) bookTurn(turn.closest('.book'), +turn.dataset.bookTurn);
+});
+// o dedo que arrasta de lado vira a folha (o toque curto continua abrindo a carta)
+document.addEventListener('pointerdown', ev => {
+  const spread = ev.target.closest('.book .spread');
+  if (!spread || ev.button > 0) return;
+  const x0 = ev.clientX, y0 = ev.clientY;
+  const up = e => {
+    removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+      spread._swiped = true; setTimeout(() => { spread._swiped = false; }, 0);
+      bookTurn(spread.closest('.book'), dx < 0 ? 1 : -1);
+    }
+  };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+document.addEventListener('click', ev => {  // o arraste que virou a folha não abre a carta embaixo do dedo
+  if (ev.target.closest('.book .spread')?._swiped) { ev.stopPropagation(); ev.preventDefault(); }
+}, true);
+
+// o fichário virtual da pipeline: as páginas como o vídeo mostrou, cada exemplar no bolso dele (scan.json, `page` e `pocket`
+// de cada carta e de cada item para conferir); o bolso leva à linha da carta na lista (o item, à imagem de perto)
+function runBook(r) {
+  const [cols, rows] = r.album.layout || [3, 3], sides = r.album.sides || [];
+  const items = [], pages = new Map(), loose = [];
+  const entries = [...(r.cards || []).filter(x => x.page).map(x => ({ x, card: true })), ...(r.unsure_items || []).filter(u => u.page).map(x => ({ x, card: false }))];
+  for (const o of entries) {
+    const [row, col] = o.x.pocket || [];
+    if (!row || row > rows || col > cols) { loose.push(o); continue; }
+    const here = pages.get(o.x.page) || Array(cols * rows).fill(null);
+    pages.set(o.x.page, here);
+    if (here[(row - 1) * cols + col - 1] != null) continue;  // dois no mesmo bolso: fica o primeiro (o outro segue na lista)
+    const c = o.card ? r.card_info[o.x.card] : null;
+    here[(row - 1) * cols + col - 1] = items.length;
+    items.push({ uid: o.x.uid, card: o.card, crop: o.x.crop, img: c ? (c.img || c.local) : null, foil: o.card && o.x.foil, ask: !o.card,
+                 name: o.card ? `#${o.x.n}, ${cardName(c, o.x.lang)}` : 'Para conferir' });
+  }
+  return { bk: { cols, rows, items, pages: [...pages].sort((a, b) => a[0] - b[0]).map(([n, pockets]) => ({ n, side: sides[n - 1] || null, pockets })) }, loose };
+}
 function renderBinder(r) {
   const box = $('#r-binder');
-  const cards = (r.cards || []).filter(x => x.page), items = (r.unsure_items || []).filter(u => u.page);
-  if (!r.album || !cards.length) { patch(box, ''); return; }
-  const pages = [...new Set([...cards, ...items].map(x => x.page))].sort((a, b) => a - b);
-  const page = pages.includes(binderAt.get(r.id)) ? binderAt.get(r.id) : pages[0], k = pages.indexOf(page);
-  const [cols, rows] = r.album.layout || [3, 3];
-  const here = [...cards.map(x => ({ x, card: true })), ...items.map(x => ({ x, card: false }))].filter(o => o.x.page === page);
-  const at = (row, col) => here.filter(o => o.x.pocket?.[0] === row && o.x.pocket?.[1] === col);
+  if (!r.album || !(r.cards || []).some(x => x.page)) { patch(box, ''); return; }
+  const { bk, loose } = runBook(r), key = `run${r.id}`;
+  const act = i => `data-action="binder-go" data-uid="${esc(bk.items[i].uid)}" data-card="${bk.items[i].card}"`;
+  bindBook(box, key, bk, act, () => { box._html = null; renderBinder(S.run); });
   const label = o => o.card ? `#${o.x.n}, ${cardName(r.card_info[o.x.card], o.x.lang)}` : 'Para conferir';
-  const pocket = (row, col) => {
-    const [o, ...more] = at(row, col);
-    if (!o) return '<li class="pocket empty"><span>sem carta</span></li>';
-    const name = label(o);
-    return `<li class="pocket"><button type="button" data-action="binder-go" data-uid="${esc(o.x.uid)}" data-card="${o.card}"
-      title="${esc(name)}${more.length ? ` (e mais ${more.length} no mesmo bolso)` : ''}" aria-label="${esc(name)}, fileira ${row}, coluna ${col}">
-      ${o.x.crop ? `<img loading="lazy" src="${esc(o.x.crop)}" alt="" draggable="false">` : '<span class="noimg">sem recorte</span>'}
-      ${o.card ? `<span class="pn num">#${o.x.n}</span>` : '<span class="pn ask">?</span>'}${o.card && o.x.foil ? `<span class="foilpill">${foilTag(r.game)}</span>` : ''}
-      ${more.length ? `<span class="more num">+${more.length}</span>` : ''}</button></li>`;
-  };
-  const grid = Array.from({ length: rows }, (_, a) => Array.from({ length: cols }, (_, b) => pocket(a + 1, b + 1)).join('')).join('');
-  const loose = here.filter(o => !o.x.pocket);  // na página, sem o lugar dela (o quadro sem a grade da página)
-  const nav = `<span class="bindernav"><button type="button" class="btn ghost small" data-action="binder-page" data-step="-1" ${k ? '' : 'disabled'} aria-label="Página anterior">‹</button>
-    <span class="num">Página ${k + 1} de ${pages.length}</span>
-    <button type="button" class="btn ghost small" data-action="binder-page" data-step="1" ${k < pages.length - 1 ? '' : 'disabled'} aria-label="Próxima página">›</button></span>`;
-  patch(box, runGroup('binder', 'Fichário', pages.length, nav, `<ol class="binderpage" style="--cols:${cols}">${grid}</ol>
-    ${loose.length ? `<p class="muted small">Nesta página, sem o bolso: ${loose.map(o => esc(label(o))).join(', ')}.</p>` : ''}`,
-    'As páginas como o vídeo mostrou, cada exemplar no bolso em que estava. A página que o vídeo não mostrou parada (a virada rápida) fica de fora, e as cartas dela continuam na lista.'));
+  // guardar o fichário: vira um lugar da aba Listas, com estas páginas (e as que o reprocessamento acertar)
+  const keep = r.storage ? `<a class="linkbtn" href="#/colecao/listas/lugar/${r.storage.id}?jogo=${r.game || 'lorcana'}">Guardado em “${esc(r.storage.name)}”</a>`
+    : !RO() && r.status === 'done' ? '<button type="button" class="btn ghost small" data-action="binder-keep">Guardar o fichário</button>' : '';
+  patch(box, runGroup('binder', 'Fichário', bk.pages.length, keep ? `<span class="groupact">${keep}</span>` : '', bookHtml(bk, key, act)
+    + (loose.length ? `<p class="muted small">Sem o bolso: ${loose.map(o => esc(label(o))).join(', ')}.</p>` : ''),
+    'As páginas como o vídeo mostrou, duas a duas como no fichário aberto, cada exemplar no bolso em que estava. Arraste de lado ou use as setas para virar a folha. Exemplar mostra a foto do vídeo; Referência, a imagem oficial.'));
 }
 function renderRunMode(r, editable) {
   const box = $('#r-mode');
@@ -3742,20 +3884,14 @@ $('#view-run').addEventListener('click', async ev => {
   }
   const id = S.runId;
   if (action === 'rgroup') {  // recolher ou expandir um grupo (Cartas, Para conferir...)
-    if (ev.target.closest('button:not(.disclose)')) return;  // um botão desabilitado no cabeçalho (o Sanitizar) não recolhe
+    if (ev.target.closest('button:not(.disclose), a')) return;  // um botão (mesmo desabilitado, o Sanitizar) ou link no cabeçalho não recolhe
     const key = `${id}:${target.dataset.group}`;
     if (runGroupsClosed.has(key)) runGroupsClosed.delete(key); else runGroupsClosed.add(key);
     renderRun();
     return;
   }
   if (action === 'inspect') { inspectUnsure(target.dataset.kind, target.dataset.uid); return; }
-  if (action === 'binder-page') {  // a página seguinte ou a anterior do fichário virtual
-    const pages = [...new Set([...(S.run.cards || []), ...(S.run.unsure_items || [])].map(x => x.page).filter(Boolean))].sort((a, b) => a - b);
-    const k = Math.max(pages.indexOf(binderAt.get(id)), 0) + Number(target.dataset.step);
-    if (pages[k]) binderAt.set(id, pages[k]);
-    renderRun();
-    return;
-  }
+  if (action === 'binder-keep') { storageForm(null, { run: id, name: 'Fichário' }); return; }
   if (action === 'binder-go') {  // o bolso: a carta na lista, ou o item para conferir de perto
     if (target.dataset.card === 'true') goRow(target.dataset.uid); else inspectUnsure('unsure', target.dataset.uid);
     return;
@@ -5869,7 +6005,7 @@ function renderColTabs() {
   $('#cards-count').textContent = ncards ? `(${ncards})` : '';
 }
 document.querySelectorAll('[data-coltab]').forEach(b => b.onclick = () => {
-  colTab = b.dataset.coltab; store.set('coltab', colTab); S.listId = null; S.listAdd = false; renderColTabs(); syncUrl();
+  colTab = b.dataset.coltab; store.set('coltab', colTab); S.listId = null; S.listAdd = false; S.storageId = null; renderColTabs(); syncUrl();
   if (colTab === 'lacrados') loadSealed();
   if (colTab === 'listas') { renderLists(); loadLists(); }
 });
@@ -7557,6 +7693,7 @@ S.lists = null; S.listId = null; S.listAdd = false; S.listBoard = false; S.offer
 const LIST_KIND = { colecao: ['Coleção', 'Coleções'], deck: ['Deck', 'Decks'] };
 const LOCK = '<svg class="lockico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 async function loadLists() {
+  if (currentView() === 'colecao') loadStorages();
   try {
     S.lists = await api(`/api/lists?game=${S.game}`);
     // as suas listas, para o filtro da coleção: no seu perfil são as mesmas; no de outra pessoa, vêm à parte
@@ -7626,6 +7763,7 @@ function renderLists() {
   const box = $('#col-listas');
   if (colTab !== 'listas') return;
   if (!S.lists) { patch(box, '<p class="empty">Carregando as listas…</p>'); return; }
+  if (S.storageId) { renderStorage(); return; }
   if (S.listId) { renderList(); return; }
   if (box._dragging) return;  // no meio do arraste, a visão geral não se redesenha
   box.dataset.list = '';  // a visão geral substitui a página da lista
@@ -7635,7 +7773,7 @@ function renderLists() {
   const head = (RO()
     ? tipGroup(tipCard('listas', 'Listas', `As listas de ${who}: o que falta nelas é o que ${who} procura.`))
     : tipGroup(
-      tipCard('listas', 'Listas', 'Aqui ficam seus decks e coleções.',
+      tipCard('listas', 'Listas', 'Aqui ficam seus decks, suas coleções e onde você guarda as cartas (o fichário preto, a caixa azul).',
         ex.length ? `Exemplos de coleção: ${esc(ex.join(', '))}.` : ''),
       tipCard('listas-cadastro', 'Como cadastrar',
         'Use <a href="#" data-list-new>Adicionar&nbsp;único</a>, no botão logo abaixo, para criar uma lista e, dentro dela, cadastrar as cartas à mão em “Adicionar cartas”.',
@@ -7649,13 +7787,229 @@ function renderLists() {
     ? `<p class="kvnote">Plano grátis: ${S.lists.count} de ${S.lists.limit} listas, somando todos os jogos. No Premium, sem limite.</p>` : '';
   if (!ls.length) {
     patch(box, head + `<p class="empty">${RO() ? `Nenhuma lista de ${esc(G().short)}.`
-      : `Nenhuma lista de ${esc(G().short)} ainda. Use “+ Adicionar”.`}</p>` + limit);
+      : `Nenhuma lista de ${esc(G().short)} ainda. Use “+ Adicionar”.`}</p>` + storagesBlock() + limit);
     return;
   }
   const missing = ls.reduce((s, l) => s + (l.missing_usd || 0), 0);  // o que falta para completar, somando as listas
   patch(box, head + `<section class="panel tradegroup"><div class="blockhead"><h3>Listas</h3><span class="kindchip">${ls.length}</span>
     ${missing ? `<span class="sum num">${money(missing)}<small>para completar</small></span>` : ''}</div>
-    <ul class="slist runlist listrows">${ls.map(listRow).join('')}</ul></section>` + limit);
+    <ul class="slist runlist listrows">${ls.map(listRow).join('')}</ul></section>` + storagesBlock() + limit);
+}
+// ---- o armazenamento (docs/design.md, "Armazenamento"): onde as cartas ficam guardadas, o terceiro tipo da aba Listas.
+// O fichário, a caixa e o deck box são desenhados em 3D (CSS) na cor escolhida, com a foto do objeto na frente: a pessoa
+// reconhece qual é. O fichário que veio de um vídeo tem as páginas e os bolsos dele (o fichário folheado) ----
+S.storages = null; S.storageId = null; S.storage = null;
+const STORE_KINDS = { fichario: 'Fichário', caixa: 'Caixa', deckbox: 'Deck box', outro: 'Outro' };
+const STORE_COLORS = ['#1c1c1e', '#2f5fb3', '#2f8f5b', '#b3362f', '#7a2e8c', '#c98a1b', '#e2dccd', '#6b6b70'];
+function storageObj(st, size = '') {
+  const ph = st.photo ? `;--ph:url('${esc(st.photo)}')` : '';
+  return `<span class="obj3d ${esc(st.container)}${size ? ` ${size}` : ''}${st.photo ? ' photo' : ''}" style="--c:${esc(st.color)}${ph}" aria-hidden="true">
+    <span class="body"><i class="f front"></i><i class="f back"></i><i class="f left"></i><i class="f right"></i><i class="f top"></i><i class="f bottom"></i></span></span>`;
+}
+const storageUrl = st => `#/colecao/listas/lugar/${st.id}?jogo=${S.game}`;
+async function loadStorages() {
+  try { S.storages = (await api(`/api/storages?game=${S.game}`)).storages; } catch (e) { console.warn(e); return; }
+  if (currentView() === 'colecao') renderLists();
+}
+async function loadStorage(id) {
+  try { S.storage = await api(`/api/storages/${id}`); } catch (e) { S.storage = { error: e.message, id }; }
+  if (currentView() === 'colecao' && S.storageId === id) renderLists();
+}
+function storageRow(st) {
+  return `<li><a class="runrow listrow storerow" href="${storageUrl(st)}">${storageObj(st, 'mini')}
+    <span class="rinfo"><span class="rtitle"><b>${esc(st.name)}</b><span class="kindchip lugar">${STORE_KINDS[st.container]}</span></span>
+      <small><span>${plural(st.copies, 'carta', 'cartas')}</span>${st.pages ? ` · <span>${plural(st.pages, 'página', 'páginas')}</span>` : ''}</small>
+      <small class="svalm"><span><b class="num">${money(st.value)}</b> hoje</span></small></span>
+    <span class="sval"><b class="num">${money(st.value)}</b><small>hoje</small></span></a></li>`;
+}
+function storagesBlock() {
+  if (!S.storages?.length) return '';
+  const total = S.storages.reduce((t, st) => t + st.value, 0);
+  return `<section class="panel tradegroup"><div class="blockhead"><h3>Armazenamento</h3><span class="kindchip">${S.storages.length}</span>
+    <span class="sum num">${money(total)}<small>guardado</small></span></div>
+    <ul class="slist runlist listrows">${S.storages.map(storageRow).join('')}</ul></section>`;
+}
+// a página do lugar: o objeto em 3D, o que tem e quanto vale, o fichário folheado (com as páginas do vídeo) ou as cartas
+function renderStorage() {
+  const box = $('#col-listas'), st = S.storage;
+  box.dataset.list = '';
+  const back = `#/colecao/listas?jogo=${S.game}`;
+  if (!st || st.id !== S.storageId) { patch(box, '<p class="empty">Carregando…</p>'); return; }
+  if (st.error) { patch(box, `<div class="runtitle">${crumbs([[back, 'Listas']], 'Não encontrado')}</div><p class="empty">${esc(st.error)}</p>`); return; }
+  const key = `st${st.id}`;
+  const act = i => `data-store-card="${i}"`;
+  let body = '';
+  const placed = st.items.filter(x => x.page && x.slot), loose = st.items.filter(x => !(x.page && x.slot));
+  if (placed.length) {
+    const L = st.layout || { cols: 3, rows: 3, sides: {} }, pages = new Map(), items = [];
+    for (const x of placed) {
+      const here = pages.get(x.page) || Array(L.cols * L.rows).fill(null);
+      pages.set(x.page, here);
+      if (here[x.slot - 1] != null) continue;
+      here[x.slot - 1] = items.length;
+      items.push({ ...x, name: x.name });
+    }
+    const bk = { cols: L.cols, rows: L.rows, items,  // sem a capa: o objeto já está no topo da página
+                 pages: [...pages].sort((a, b) => a[0] - b[0]).map(([n, pockets]) => ({ n, side: L.sides?.[n] || null, pockets })) };
+    bindBook(box, key, bk, i => `data-store-card="${st.items.indexOf(bk.items[i])}"`, () => { box._html = null; renderStorage(); });
+    body += `<section class="panel listgroup"><div class="blockhead"><h3>Páginas</h3><span class="kindchip">${bk.pages.length}</span></div>
+      ${bookHtml(bk, key, i => `data-store-card="${st.items.indexOf(bk.items[i])}"`)}</section>`;
+  }
+  if (loose.length) {
+    const face = bookFace();
+    body += `<section class="panel listgroup"><div class="blockhead"><h3>${placed.length ? 'Sem página' : 'Cartas'}</h3><span class="kindchip">${loose.length}</span></div>
+      <ul class="storegrid">${loose.map(x => { const src = face === 'ref' ? (x.img || x.crop) : (x.media || x.crop || x.img);
+        return `<li><button type="button" data-store-card="${st.items.indexOf(x)}" aria-label="${esc(x.name)}">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : ''}</button></li>`; }).join('')}</ul></section>`;
+  }
+  if (!st.items.length) body = `<p class="empty">Nada guardado aqui ainda.${RO() ? '' : ' Use “+ Guardar cartas”.'}</p>`;
+  patch(box, `<div class="runtitle">${crumbs([[back, 'Listas']], esc(st.name))}</div>
+    <section class="panel storehead">${storageObj(st, 'big')}
+      <div class="storeinfo"><h2>${esc(st.name)}</h2><p><span class="kindchip lugar">${STORE_KINDS[st.container]}</span></p>
+        <div class="storenums"><div><small>Cartas</small><b class="num">${nint(st.copies)}</b></div><div><small>Valor hoje</small><b class="num">${money(st.value)}</b></div></div>
+        ${RO() ? '' : `<div class="listcta"><button class="btn" data-menu="store-add" aria-haspopup="menu" aria-expanded="false">+ Guardar cartas ${MENU_CHEVRON}</button>
+          <button class="btn ghost" data-store-edit>Editar</button></div>`}</div></section>${body}`);
+}
+MENUS['store-add'] = () => [
+  { title: 'De um vídeo do fichário', text: 'As cartas de uma pipeline de cadastro, cada uma na página e no bolso em que o vídeo mostrou.', run: () => storePick('run') },
+  { title: 'De um deck ou coleção', text: 'Os exemplares que completam uma lista sua (o deck guardado nesta caixa).', run: () => storePick('list') }];
+// escolher de onde vêm as cartas: as pipelines de cadastro do jogo, ou as listas
+async function storePick(from) {
+  const st = S.storage;
+  let rows;
+  if (from === 'run') {
+    const runs = (S.runs || []).filter(r => r.kind === 'cadastro' && (r.game || 'lorcana') === S.game && r.status === 'done');
+    rows = runs.map(r => ({ id: r.id, title: `#${r.id} · ${esc(r.video_name || 'cadastro')}`, sub: r.cards != null ? plural(r.cards, 'carta', 'cartas') : '' }));
+  } else {
+    rows = (S.myLists?.lists || []).map(l => ({ id: l.id, title: esc(l.name), sub: `${listKind(l)} · ${l.have} de ${l.total}` }));
+  }
+  $('#dlgbody').innerHTML = `<div class="editcard"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>${from === 'run' ? 'Guardar as cartas de um vídeo' : 'Guardar as cartas de uma lista'}</h2>
+    <p class="kvnote">${from === 'run' ? 'Cada exemplar vai para a página e o bolso em que o vídeo do fichário mostrou. Um exemplar fica num lugar só: o que estava guardado em outro lugar vem para cá.'
+      : 'Os exemplares que completam a lista vêm para cá. Um exemplar fica num lugar só.'}</p>
+    ${rows.length ? `<ul class="slist listrows pickrows">${rows.map(x => `<li><button type="button" class="pickrow" data-store-from="${x.id}"><b>${x.title}</b><small>${x.sub}</small></button></li>`).join('')}</ul>`
+      : `<p class="empty">${from === 'run' ? 'Nenhuma pipeline de cadastro pronta neste jogo.' : 'Nenhuma lista neste jogo.'}</p>`}
+    <p class="error" id="store-error" hidden></p></div>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlgbody').onclick = async ev => {
+    const b = ev.target.closest('[data-store-from]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      await api(`/api/storages/${st.id}/copies`, json(from === 'run' ? { run: +b.dataset.storeFrom } : { from_list: +b.dataset.storeFrom }));
+      $('#dlg').close();
+      await Promise.all([loadStorage(st.id), loadStorages()]);
+    } catch (e) { $('#store-error').textContent = e.message; $('#store-error').hidden = false; b.disabled = false; }
+  };
+}
+// o formulário do lugar: o nome, o tipo, a cor (as sugestões, a escolhida à mão ou a da foto) e a foto, com o objeto em 3D
+// mudando junto. `opts.run`: já guarda as cartas daquela pipeline do fichário (o "Guardar este fichário" da pipeline)
+function storageForm(st, opts = {}) {
+  const v = { name: st?.name || opts.name || '', container: st?.container || 'fichario', color: st?.color || STORE_COLORS[0], photo: st?.photo || null, file: null };
+  const draw = () => {
+    $('#store-preview').innerHTML = storageObj({ container: v.container, color: v.color, photo: v.photo }, 'big');
+    document.querySelectorAll('[data-store-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.storeKind === v.container));
+    document.querySelectorAll('[data-store-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.storeColor === v.color));
+    $('#store-color').value = v.color;
+    $('#store-photo-drop').hidden = !v.photo;
+  };
+  $('#dlgbody').innerHTML = `<form class="editcard" id="store-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      ${opts.fromList ? '<button type="button" class="linkbtn" id="store-back">‹ Lista</button>' : ''}
+      <h2>${st ? 'Editar o lugar' : 'Novo lugar'}</h2>
+      <div class="storepreview" id="store-preview"></div>
+      <div class="kv formrows">
+        ${setRow('<label for="store-name">Nome</label>', `<input id="store-name" class="grow" maxlength="60" required value="${esc(v.name)}" placeholder="Ex.: Fichário preto">`)}
+        ${setRow('Tipo', `<span class="seg" role="group" aria-label="Tipo">${Object.entries(STORE_KINDS).map(([k, t]) => `<button type="button" data-store-kind="${k}">${t}</button>`).join('')}</span>`, 'segrow')}
+        ${setRow('<label for="store-color">Cor</label>', `<span class="swatches">${STORE_COLORS.map(c => `<button type="button" class="swatch" data-store-color="${c}" style="--sw:${c}" aria-label="Cor ${c}"></button>`).join('')}
+          <input type="color" id="store-color" aria-label="Outra cor"></span>`, 'segrow')}
+        ${setRow('Foto', `<span class="storephoto"><label class="btn ghost small" for="store-file">${v.photo ? 'Trocar a foto' : 'Escolher a foto'}</label>
+          <input type="file" id="store-file" accept="image/*" hidden><button type="button" class="linkbtn" id="store-photo-drop">Tirar</button></span>`)}
+      </div>
+      <p class="kvnote">A foto e a cor ajudam a reconhecer o lugar: a capa do fichário, a frente da caixa. Com a foto, a cor sugerida sai dela.</p>
+      <div class="actions"><button class="btn" id="store-save">${st ? 'Salvar' : 'Criar o lugar'}</button></div>
+      ${st ? '<p class="formdel"><button type="button" class="linkbtn danger" id="store-del">Excluir o lugar</button></p>' : ''}
+      <p class="error" id="store-error" hidden></p></form>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  draw();
+  if (opts.fromList) $('#store-back').onclick = () => listForm(null);
+  $('#dlgbody').onclick = ev => {
+    const k = ev.target.closest('[data-store-kind]'), c = ev.target.closest('[data-store-color]');
+    if (k) { v.container = k.dataset.storeKind; draw(); }
+    if (c) { v.color = c.dataset.storeColor; draw(); }
+    if (ev.target.id === 'store-photo-drop') { v.photo = null; v.file = null; v.dropPhoto = true; draw(); }
+  };
+  $('#store-color').oninput = e => { v.color = e.target.value; draw(); };
+  $('#store-file').onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    v.file = f; v.dropPhoto = false;
+    v.photo = URL.createObjectURL(f);
+    v.color = await photoColor(v.photo) || v.color;  // a cor do objeto sai da foto (a pessoa ainda pode trocar)
+    draw();
+  };
+  if (st) $('#store-del').onclick = async () => {
+    if (!await ask(`Excluir “${st.name}”?`, { ok: 'Excluir', danger: true, text: 'As cartas continuam na coleção, só sem lugar.' })) return;
+    try { await api(`/api/storages/${st.id}`, { method: 'DELETE' }); $('#dlg').close(); location.hash = `#/colecao/listas?jogo=${S.game}`; loadStorages(); }
+    catch (e) { $('#store-error').textContent = e.message; $('#store-error').hidden = false; }
+  };
+  $('#store-form').onsubmit = async ev => {
+    ev.preventDefault();
+    $('#store-save').disabled = true;
+    const body = { name: $('#store-name').value, container: v.container, color: v.color };
+    try {
+      let id = st?.id;
+      if (st) await api(`/api/storages/${id}`, json(body, 'PATCH'));
+      else id = (await api('/api/storages', json({ ...body, game: S.game, ...(opts.run ? { run: opts.run } : {}) }))).id;
+      if (v.file) {
+        $('#store-save').textContent = 'Enviando a foto…';
+        const up = await uploadVideo(v.file, () => {});
+        await api(`/api/storages/${id}/photo`, json({ upload: up }, 'PUT'));
+      } else if (v.dropPhoto) await api(`/api/storages/${id}/photo`, json({ upload: null }, 'PUT'));
+      $('#dlg').close();
+      await loadStorages();
+      if (opts.run) { refresh(); notice(`“${body.name}” guardado`, 'As páginas e os bolsos do vídeo foram junto. Ele fica na aba Listas, em Armazenamento.'); return; }
+      location.hash = storageUrl({ id });
+      if (S.storageId === id) loadStorage(id);
+    } catch (e) { $('#store-error').textContent = e.message; $('#store-error').hidden = false; $('#store-save').disabled = false; $('#store-save').textContent = st ? 'Salvar' : 'Criar o lugar'; }
+  };
+  $('#store-name').focus();
+}
+// a cor que mais aparece na foto (o fichário, a caixa): a média dos pixels do meio, sem os muito claros e os muito escuros
+async function photoColor(src) {
+  try {
+    const im = new Image();
+    im.src = src;
+    await im.decode();
+    const c = document.createElement('canvas'), n = 48;
+    c.width = c.height = n;
+    const g = c.getContext('2d');
+    g.drawImage(im, im.width * .2, im.height * .2, im.width * .6, im.height * .6, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let r = 0, gg = 0, b = 0, k = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      if (lum < 18 || lum > 240) continue;
+      r += d[i]; gg += d[i + 1]; b += d[i + 2]; k++;
+    }
+    if (!k) return null;
+    return '#' + [r, gg, b].map(x => Math.round(x / k).toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
+}
+$('#col-listas').addEventListener('click', ev => {
+  const card = ev.target.closest('[data-store-card]'), edit = ev.target.closest('[data-store-edit]');
+  if (edit && S.storage) { storageForm(S.storage); return; }
+  if (card && S.storage) {
+    const x = S.storage.items[+card.dataset.storeCard];
+    if (x) openStoreCard(x);
+  }
+});
+// a carta do lugar abre o mesmo detalhe da coleção, no exemplar
+function openStoreCard(x) {
+  const entry = entries.find(e => e.card === x.card && !!e.foil === x.foil && (e.lang || null) === (x.lang || null));
+  if (entry) openCard(entry, x.copy);
+  else location.hash = `#/colecao?jogo=${S.game}&carta=${encodeURIComponent(x.card)}${x.foil ? '&foil=1' : ''}`;
 }
 // a ordem das listas: arrastar pelo ⠿ (no teclado, as setas). Entre as exclusivas, a de cima pega as cópias primeiro
 async function saveListOrder(ul, focus) {
@@ -7985,18 +8339,18 @@ async function deleteList(l) {  // as cartas ficam na coleção; só a lista e a
 // a lista nova (sem l) ou a edição: o nome, o tipo e se as cópias são só dela. Quem vê a lista é quem vê a coleção
 const LIST_SHARE = { compartilhada: 'A mesma cópia completa esta lista e as outras compartilhadas.',
   exclusiva: 'A cópia que completa esta lista não conta em nenhuma outra. Entre as exclusivas, a de cima na aba Listas pega primeiro.' };
-function listForm(l) {
+function listForm(l, kind) {
   // o formulário em linhas, como o do "Adicionar carta": o rótulo à esquerda, o controle à direita, e o que cada
   // escolha faz no rodapé do grupo (como os grupos do Ajustes do iPhone)
   const seg = (name, label, items, on) => setRow(label, `<span class="seg" role="group" aria-label="${label}">${items.map(([k, t]) =>
     `<button type="button" data-lopt="${name}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</span>`);
-  const st = { kind: l?.kind || 'colecao', share: (l ? l.exclusive : false) ? 'exclusiva' : 'compartilhada', shareSet: !!l };
+  const st = { kind: l?.kind || kind || 'colecao', share: (l ? l.exclusive : false) ? 'exclusiva' : 'compartilhada', shareSet: !!l };
   $('#dlgbody').innerHTML = `<form class="editcard" id="list-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>${l ? 'Editar lista' : 'Nova lista'}</h2>
       <div><div class="kv formrows">
         ${setRow('<label for="list-name">Nome</label>', `<input id="list-name" class="grow" maxlength="60" required value="${esc(l?.name || '')}" placeholder="Ex.: Deck do Jafar">`)}
-        ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck']], st.kind)}
+        ${l ? '' : seg('kind', 'Tipo', [['colecao', 'Coleção'], ['deck', 'Deck'], ['lugar', 'Armazenamento']], st.kind)}
         ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
         ${formSwitch('list-tradable', 'Cartas livres para troca', l?.tradable, false, 'Desligado, as cópias que completam a lista ficam reservadas e fora das negociações. Ligado, elas contam na lista mas seguem livres para troca.')}
         ${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only).replace('<div>', '<div id="list-foil-row">')}
@@ -8024,6 +8378,7 @@ function listForm(l) {
   $('#dlgbody').onclick = ev => {
     const b = ev.target.closest('[data-lopt]');
     if (!b) return;
+    if (b.dataset.lopt === 'kind' && b.dataset.v === 'lugar') { storageForm(null, { fromList: true, name: $('#list-name').value }); return; }  // onde as cartas ficam: outro formulário
     st[b.dataset.lopt] = b.dataset.v;
     if (b.dataset.lopt === 'share') st.shareSet = true;
     sync();
@@ -8526,7 +8881,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
   if (!S.meta || S.loggedOut) return;
   const view = currentView(), p = new URLSearchParams();
   let path = (location.hash || '#/colecao').split('?')[0];
-  if (view === 'colecao') path = colTab === 'lacrados' ? '#/colecao/lacrados' : colTab === 'listas' ? `#/colecao/listas${S.listId ? `/${S.listId}${S.listAdd ? '/adicionar' : ''}` : ''}` : '#/colecao';
+  if (view === 'colecao') path = colTab === 'lacrados' ? '#/colecao/lacrados' : colTab === 'listas' ? `#/colecao/listas${S.storageId ? `/lugar/${S.storageId}` : S.listId ? `/${S.listId}${S.listAdd ? '/adicionar' : ''}` : ''}` : '#/colecao';
   if (view === 'resumo') path = homeTab === 'feed' ? '#/inicio' : `#/inicio/${homeTab}`;
   if (GAME_VIEWS.includes(view)) p.set('jogo', S.game);
   if (view === 'colecao' && colTab === 'cartas') {
@@ -8618,6 +8973,9 @@ async function route() {
   if (runId !== S.runId) { S.runId = runId; S.run = null; editingPaid = false; if (runId) runSkeleton(); }
   const lm = location.hash.match(/^#\/colecao\/listas\/(\d+)(\/adicionar)?/);
   S.listId = lm ? +lm[1] : null; S.listAdd = !!lm?.[2];
+  const sm = location.hash.match(/^#\/colecao\/listas\/lugar\/(\d+)/);
+  S.storageId = sm ? +sm[1] : null;
+  if (S.storageId && view === 'colecao') loadStorage(S.storageId);
   if (view === 'colecao' || view === 'run') loadLists();  // o contador da aba, a reserva no detalhe da carta e as listas da pipeline
   const tm = location.hash.match(/^#\/negociacoes\/(\d+)/);
   if ((tm ? +tm[1] : null) !== S.tradeId) { S.tradeId = tm ? +tm[1] : null; S.trade = null; }
@@ -8656,7 +9014,7 @@ function setGame(key, quiet = false) {
   if (!RO()) store.set('game', key);  // visitando o perfil de outra pessoa, o jogo escolhido lá não muda o da sua coleção
   F = { ...F, set: '', rarity: '', inks: [], list: '' };  // os filtros de um jogo não valem no outro
   S.runs = S.runsAll.filter(ofGame);
-  S.history = null; S.sealed = null; S.sets = null; S.lists = null; S.myLists = null; S.offers = null; S.ranks = null; S.youRank = null;
+  S.history = null; S.sealed = null; S.sets = null; S.lists = null; S.myLists = null; S.storages = null; S.storage = null; S.offers = null; S.ranks = null; S.youRank = null;
   buildEntries(); setupFilters(); renderGameSwitch();
   if (quiet) return;
   if (['run', 'job'].includes(currentView())) { location.hash = '#/pipelines'; return; }

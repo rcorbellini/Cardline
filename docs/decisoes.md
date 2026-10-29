@@ -1325,6 +1325,33 @@ primeira abertura de Magic: um Collector Booster de The Hobbit, 16 cartas lidas 
   vira opcional. Um roteiro só de gravações não precisa da voz do XTTS instalada. O microfone só existe com https: na
   rede de casa (http) a página avisa. A política diz o que se guarda.
 
+## Os buracos do fichário, o fichário folheado e o armazenamento (28/10/2026)
+
+- **O pedido do dono:** analisar os buracos da #126 ("vários deles não são reais, as cartas existem, vi que pode ser pelo
+  reflexo"); o cadastro em pasta aparecer no feed como a própria pasta, "com efeito quando for passar as páginas", sabendo se a
+  página é da esquerda ou da direita (zigue-zague ou sempre da esquerda para a direita); um botão perto do álbum para ver o
+  exemplar ou a referência; e as listas com três tipos: coleção, armazenamento e deck ("as cartas do deck X estão na caixa
+  azul, a coleção First Chapter na pasta preta"), com foto e cor, "mesclando a foto com algo recriado em 3D".
+- **Os buracos:** a maioria era carta (reflexo, a coluna da borda, as segundas cópias ao lado, as ações vermelhas); o passo que
+  olha os bolsos de perto não rodava no Lorcana. #126 de 175 para 204 de 213, nenhuma a mais (os números em
+  `aprendizados-cadastro-video.md`).
+- **O lado da página vem do vídeo** (`album.sides`), não de uma escolha da pessoa: o movimento das cartas entre as páginas diz
+  se a folha virou (a câmera fica do mesmo lado) ou se a câmera passou para a página do lado. Os dois jeitos de filmar
+  funcionam sem perguntar nada.
+- **O fichário folheado** é um componente só: a pipeline, o lugar guardado e o card do feed. No feed, ele entra no lugar do
+  carrossel das cartas quando o cadastro tem páginas (o vídeo das redes continua no slide seguinte). Exemplar ou Referência é
+  conveniência de quem olha (fica no aparelho).
+- **O armazenamento é uma tabela à parte (`storages`), não um terceiro `kind` de `lists`:** a coleção e o deck dizem que cartas a
+  pessoa quer (a reserva, o que falta, a want-list); o lugar diz onde estão as que ela tem. Misturar faria cada conta das listas
+  (`plan`, o feed das listas que avançam, o limite do plano grátis) desviar do lugar. Na página, o lugar aparece como o terceiro
+  tipo do "Nova lista" e num bloco da aba Listas, como o dono pediu.
+- **Um exemplar fica num lugar só**, com a página e o bolso no fichário. O lugar criado de uma pipeline do fichário fica ligado a
+  ela: reprocessar e registrar de novo acerta as páginas e guarda as cartas novas. O limite do plano grátis (as listas) não
+  vale para os lugares, por enquanto.
+- **A foto do lugar** sai sem EXIF, como a dos exemplares, e a política de privacidade diz que ela é guardada.
+- **Em aberto:** a página toda vazia não aparece no fichário (sem carta, não há página); o bolso vazio de verdade e a carta sem
+  leitura ainda contam juntos ("sem carta identificada"); os locais deitados com reflexo.
+
 ## Formatos de deck e o comandante (proposta de 22/10/2026, adiada)
 
 - **O pedido (do dono, 22/10/2026):** "os formatos de acordo com o jogo, Magic com os dele, Lorcana com os dele", "de qualquer

@@ -223,6 +223,11 @@ Veja `cardline/web/CLAUDE.md`.
   liberadas contam, mas não ficam reservadas. `browse()` é a página da lista (o catálogo com o filtro, e em cada carta
   se está na lista e quanto o dono tem) e `bulk()` o "Adicionar todas" / "Remover todas". As reservadas não entram em
   `trades.add_item`, e `offers()` acha as cópias livres de quem a pessoa vê para o que falta.
+- **Armazenamento** (`storages.py`): onde as cartas ficam guardadas (o fichário, a caixa, o deck box), o terceiro tipo da aba
+  Listas. Um exemplar fica num lugar só (`storage_copies.collection_id` é a chave), com a página e o bolso no fichário. O lugar
+  criado de uma pipeline do fichário (`from_run`) leva a página e o bolso de cada carta do `scan.json` e a grade (`layout`,
+  com o lado de cada página de `album.sides`); a pipeline fica ligada (`storages.run_id`), e o passo "Registrar na coleção"
+  acerta as páginas depois de reprocessar (`sync_run`). A foto do lugar fica em `data/media/storages/`, sem EXIF.
 - **Liberação para os parceiros:** a chave da abertura, com o termo versionado em `options.partners_terms`. O
   Admin baixa o original e roda "Nova pipeline" numa conta escolhida (`partner_runs`, `options.partner_video`).
 - **Seguir, feed e rankings** (`follows.py`, `feed.py`, `rankings.py`): seguir é de mão única; no perfil privado vira

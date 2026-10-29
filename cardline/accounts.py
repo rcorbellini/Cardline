@@ -16,7 +16,7 @@ import shutil
 from . import auth, instagram, pipeline, youtube
 from .config import Settings
 
-OWNED_ROWS = ("collection", "sealed", "jobs", "user_values", "lists")  # o que tem dono além das pipelines
+OWNED_ROWS = ("collection", "sealed", "jobs", "user_values", "lists", "storages")  # o que tem dono além das pipelines
 
 
 def delete(settings: Settings, con, user_id: int) -> None:

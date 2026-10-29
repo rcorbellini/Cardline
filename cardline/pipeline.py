@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, db, games, lists as lists_mod, music as music_mod, photo as photos, plans
+from . import auth, db, games, lists as lists_mod, music as music_mod, photo as photos, plans, storages as storages_mod
 from .collection import card_uid, carry_edits, load_scan, register, save_scan, unregister
 from .config import Settings
 from .money import money_for, to_usd
@@ -733,6 +733,7 @@ def _commit(ctx: RunContext) -> str:
             db.record_value(ctx.con, ctx.run["user_id"])
     else:
         register(ctx.con, ctx.run_id, scan)
+        storages_mod.sync_run(ctx.settings, ctx.con, ctx.run_id)  # o fichário ligado à pipeline: as páginas e as cartas novas
         db.record_value(ctx.con, ctx.run["user_id"])
     out = {r[0] for r in ctx.con.execute("SELECT scan_uid FROM collection_out WHERE run_id = ?", (ctx.run_id,))}
     gone = lists_mod.apply_run(ctx.con, ctx.run_id, [c for c in scan["cards"] if card_uid(c) not in out])
