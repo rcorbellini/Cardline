@@ -1817,6 +1817,8 @@ def _write(s: Scan) -> None:
         # o fichário virtual: a página e o bolso de cada carta e de cada item para conferir
         album.places(s.records, MIN_INLIERS, s.fps, [*s.cards, *s.unsure], tuple(s.result["album"]["layout"]) if s.result["album"] else (3, 3),
                      s.key, s.card_of)
+        if s.result["album"]:  # o lado de cada página no fichário aberto (esquerda ou direita), para mostrar as duas lado a lado
+            s.result["album"]["sides"] = album.sides(s.records, MIN_INLIERS, s.key)
     (s.run_dir / "scan.json").write_text(json.dumps(s.result, indent=2, ensure_ascii=False))
     trail = [
         {"t": round(r["i"] / s.fps, 2), "matches": [{**m, "card": s.ref.card_ids[m["card"]]} for m in r["matches"]]}

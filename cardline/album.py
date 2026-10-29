@@ -4,8 +4,15 @@ ela está: as cartas firmes do quadro dão a grade dos bolsos, e o bolso cercado
 O título lido no recorte traz as candidatas (as cartas com aquele nome; o nome lido pode vir sem o dono, "Liepard da Marine"),
 e a comparação do recorte com a imagem oficial de cada uma decide.
 
-Só preenche falta: a carta de um bolso que o vídeo já achou em outro quadro (ou outra impressão com o mesmo nome) não entra de
-novo, para o bolso que a imagem não firmou num quadro nunca virar uma segunda cópia.
+Só preenche falta, e o bolso é a cópia: cada bolso tem a casa dele na grade da página (`page_grid`, que alinha os quadros da
+página pelas cartas em comum), e o bolso em que alguma carta firmou em qualquer quadro da página não é buraco. A mesma carta num
+bolso vazio é outra cópia (as cinco Moana da #126). Sem a casa (o quadro que não se alinhou à página), vale a regra de antes: a
+carta que o vídeo já achou (ou outra impressão com o mesmo nome) não entra de novo.
+
+No Lorcana (#126, 28/10/2026) o título fica no meio da carta, o local guardado deitado é lido com o recorte girado, os bolsos da
+borda da página também são olhados (com o tamanho da página, `layout_of`) e cada bolso é olhado nos quadros em que aparece mais
+inteiro. A moldura igual em todas as cartas faz a homografia "dobrar" a imagem oficial de outra carta sobre a carta apagada pelo
+reflexo: só conta a projeção que cai no bolso como uma carta (`_sane`).
 
 O bolso que mostra uma carta nova e não firma (o título lido não confirma pela imagem oficial, ou o índice leve viu uma carta ali
 de leve) vira carta não identificada, com as sugestões, em vez de sumir: as vistas do mesmo bolso em quadros seguidos são um
@@ -26,10 +33,16 @@ from .pile import IMAGE_HINT, SUGGESTIONS, sharpness
 # onde fica o título, por jogo, no recorte com folga (`MARGIN`): o de Magic é o do `Game`; o de Pokémon pega o estágio
 # ("ESTÁGIO 2") e o nome, e as palavras do estágio saem antes de comparar (medido nos 34 recortes da #16: 25 nomes certos e 4
 # sem leitura; os 5 "errados" eram o Pokémon sem o dono, que a comparação da imagem resolve)
-TITLE_BANDS = {"magic": (0.03, 0.13, 0.04, 0.80), "pokemon": (0.02, 0.13, 0.03, 0.80)}
+# O de Lorcana fica no meio da carta, embaixo da arte (o nome do personagem à esquerda dos números, que saem por serem números;
+# o da ação, centrado). O do local guardado deitado (`TURNED_BANDS`) é lido com o recorte girado de pé: na imagem oficial o
+# local já vem de pé, com o título na vertical, de baixo para cima (#126: The Lamp, Go the Distance, Magic Broom lidos assim)
+TITLE_BANDS = {"magic": (0.03, 0.13, 0.04, 0.80), "pokemon": (0.02, 0.13, 0.03, 0.80), "lorcana": (0.50, 0.64, 0.04, 0.96)}
+TURNED_BANDS = {"lorcana": (0.47, 0.63, 0.08, 0.92)}
 STAGE_WORDS = {"basico", "basic", "estagio", "estagio1", "estagio2", "stage", "stage1", "stage2", "apoiador", "supporter",
                "item", "estadio", "stadium", "treinador", "trainer", "ps", "hp", "evolui", "evolves", "de", "from"}
-EVERY = 3  # de quantos em quantos quadros analisados os bolsos são procurados
+EVERY = 3  # de quantos em quantos quadros analisados os bolsos são procurados (sem a casa na página; com ela, `POCKET_VIEWS`)
+POCKET_VIEWS = 4  # com a casa na página: em quantos quadros cada bolso é olhado (os em que ele aparece mais inteiro)
+EDGE_OUT = 0.03  # ...e o quanto o canto do bolso pode passar da borda do quadro (o título, no meio, continua dentro)
 MIN_CARDS = 3  # cartas firmes no quadro para a grade valer
 LATTICE_TOL = 0.25  # cartas fora da grade por mais que isso (em larguras de carta): não é uma página de bolsos
 PITCH = (1.06, 1.06)  # o passo da grade sem duas cartas vizinhas para medir (a carta mais o espaço entre os bolsos)
@@ -41,12 +54,17 @@ VERIFY_RATIO = 1.3  # ...e quantas vezes os pontos da melhor candidata de outro 
 # de tantos pontos: a Mega Absol ex casou 35 com a Absol ex, de outra arte; a mesma arte dá 101 (a Lechonk reimpressa) a 233
 OTHER_NAME_MIN = 50
 SIDE = 1000  # o recorte do bolso, em pixels de altura
+SANE_AREA = (0.45, 1.4)  # a área da carta projetada, em áreas do recorte (a carta com a folga `MARGIN` em volta dá ~0,86)
 GROUP_GAP = 15  # quadros analisados entre duas vistas do mesmo bolso sem carta: mais longe que isso (1,5 s), é outra vista da página
 SAME_POCKET = 0.3  # IoU dos contornos de duas vistas do mesmo bolso (ou do bolso e da carta firme no lugar dele)
 PAGE_MIN = 2  # cartas firmes num quadro para ele mostrar uma página
 PAGE_GAP = 4  # quadros seguidos sem página: mais que isso, a página virou
 EDGE = 0.05  # fichário virtual: o centro do bolso até isso fora do quadro ainda é a página à vista
 PAGE_FRAMES = 5  # quadros (meio segundo) para o trecho ser uma página: menos que isso é o relance de outra, na virada
+# o lado da página (`sides`): o quanto as cartas andam por quadro (em larguras do quadro) na passagem para a página do lado; a
+# folha virando anda menos que `FLIP_DRIFT` (na #126, de -0,02 a +0,02 nas viradas e 0,03 a 0,07 nas passagens)
+PAN_DRIFT = 0.03
+FLIP_DRIFT = 0.015
 
 
 def _axes(quad: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -78,17 +96,21 @@ def lattice(quads: list, least: int = MIN_CARDS):
     return cells, axes[0][0], u, v, basis, pitch
 
 
-def holes(quads: list) -> list[np.ndarray]:
-    """Os bolsos sem carta dentro da página (`lattice`): só os bolsos cercados por cartas achadas (dentro do retângulo das
-    posições delas na grade) contam: a borda da página não se adivinha. Sem grade, nada."""
+def holes(quads: list, layout: tuple[int, int] | None = None) -> list[np.ndarray]:
+    """Os bolsos sem carta da página (`lattice`): os cercados por cartas achadas (dentro do retângulo das posições delas na
+    grade) e, com o tamanho da página (`layout`: colunas e fileiras), também os da borda que ainda cabem nela (a coluna da
+    esquerda inteira apagada pelo reflexo, na #126: a Ariel e o Magic Broom). Sem grade, nada."""
     grid = lattice(quads)
     if grid is None:
         return []
     cells, origin, u, v, basis, pitch = grid
     taken = {(int(a), int(b)) for a, b in cells}
+    lo, hi = cells.min(axis=0).astype(int), cells.max(axis=0).astype(int)
+    if layout is not None:
+        lo, hi = np.minimum(lo, hi - np.array(layout) + 1), np.maximum(hi, lo + np.array(layout) - 1)
     out = []
-    for a in range(int(cells[:, 0].min()), int(cells[:, 0].max()) + 1):
-        for b in range(int(cells[:, 1].min()), int(cells[:, 1].max()) + 1):
+    for a in range(int(lo[0]), int(hi[0]) + 1):
+        for b in range(int(lo[1]), int(hi[1]) + 1):
             if (a, b) in taken:
                 continue
             c = origin + basis @ (a * pitch[0], b * pitch[1])
@@ -96,13 +118,7 @@ def holes(quads: list) -> list[np.ndarray]:
     return out
 
 
-def page_views(records: list[dict], firm: int, key: Callable = lambda entry: entry, min_cards: int = PAGE_MIN, gap: int = PAGE_GAP,
-               frames: int = PAGE_FRAMES) -> list[tuple[int, int]]:
-    """Os trechos (o primeiro e o último quadro) em que uma página fica à vista: os quadros com `min_cards` cartas firmes ou mais,
-    juntados quando a falta entre eles é de até `gap` quadros (a mão passa, um quadro tremido) e eles têm alguma carta em comum
-    (`key`: a carta de uma entrada do índice); a página virando deixa mais que isso sem carta firme, ou mostra outras cartas. O
-    trecho com menos de `frames` quadros é o relance de outra página na virada (na #16, as cartas da página 3 entre a 1 e a 2)
-    e não conta. A página vazia, sem carta nenhuma, não aparece."""
+def _page_spans(records: list[dict], firm: int, key: Callable, min_cards: int, gap: int) -> list[list]:
     spans: list[list] = []
     for r in sorted(records, key=lambda r: r["i"]):
         firm_ = [key(m["card"]) for m in r.get("grid", []) if m["inliers"] >= firm]
@@ -114,18 +130,73 @@ def page_views(records: list[dict], firm: int, key: Callable = lambda entry: ent
             spans[-1][2] |= cards
         else:
             spans.append([r["i"], r["i"], cards])
-    return [(a, b) for a, b, _ in spans if b - a + 1 >= frames]
+    return spans
 
 
-def places(records: list[dict], firm: int, fps: float, items: list[dict], layout: tuple[int, int] = (3, 3),
-           key: Callable = lambda entry: entry, card_of: Callable = lambda entry: entry) -> None:
-    """O fichário virtual: a página (1, 2, ... na ordem do vídeo, os trechos de `page_views`) e o bolso ([fileira, coluna], a
-    partir de 1, de cima para baixo e da esquerda para a direita) de cada carta e de cada item para conferir. A câmera anda
-    pela página, e cada quadro só mostra parte dela: a grade de cada quadro (`lattice`) põe as cartas firmes dele em casas
-    relativas, e os quadros da página se alinham pelas cartas em comum (a casa que mais cartas repetem). O bolso é a casa na
-    grade da página, contada do canto de cima à esquerda das cartas vistas nela; a fileira ou a coluna da borda sem carta vista
-    fica do lado em que os bolsos da página cabem nos quadros (a câmera mostra a página, e o bolso de fora dela cai fora). Cada item é posto pelo quadro dele (o do recorte, ou os da carta no trecho dela). Sem página, ou sem grade
-    em quadro nenhum dela, fica sem bolso (`pocket` None). `layout`: as colunas e as fileiras da página (`page_summary`)."""
+def page_views(records: list[dict], firm: int, key: Callable = lambda entry: entry, min_cards: int = PAGE_MIN, gap: int = PAGE_GAP,
+               frames: int = PAGE_FRAMES) -> list[tuple[int, int]]:
+    """Os trechos (o primeiro e o último quadro) em que uma página fica à vista: os quadros com `min_cards` cartas firmes ou mais,
+    juntados quando a falta entre eles é de até `gap` quadros (a mão passa, um quadro tremido) e eles têm alguma carta em comum
+    (`key`: a carta de uma entrada do índice); a página virando deixa mais que isso sem carta firme, ou mostra outras cartas. O
+    trecho com menos de `frames` quadros é o relance de outra página na virada (na #16, as cartas da página 3 entre a 1 e a 2)
+    e não conta. A página vazia, sem carta nenhuma, não aparece."""
+    return [(a, b) for a, b, _ in _page_spans(records, firm, key, min_cards, gap) if b - a + 1 >= frames]
+
+
+def sides(records: list[dict], firm: int, key: Callable = lambda entry: entry) -> list[str]:
+    """O lado de cada página (`page_views`) no fichário aberto: "L" (esquerda) ou "R" (direita), pelo movimento das cartas na
+    passagem de uma página para a seguinte (`_drift`: no fim de uma e no começo da outra). Virar a folha deixa a câmera onde
+    está: a página nova fica do mesmo lado (virada a folha da direita, a da direita mostra a seguinte, e a da esquerda, o verso
+    da que virou), e as cartas quase não andam. Passar para a página do lado anda as cartas: para a esquerda quando a câmera vai
+    para a página da direita, e para a direita no contrário. Os lados saem da sequência que menos contraria as medidas (Viterbi,
+    com a primeira página de preferência à direita, a primeira depois da capa). Vale para quem filma da esquerda para a direita
+    e para quem volta da direita para a esquerda (o zigue-zague da #126: D, D, E, E, D, D...)."""
+    views = page_views(records, firm, key)
+    if not views:
+        return []
+    drift = _drift(records, firm, key)
+    cost = {"L": 0.001, "R": 0.0}  # o custo da melhor sequência que termina em cada lado
+    back: list[dict] = []
+    for (_, b0), (a1, _) in zip(views, views[1:]):
+        d = np.mean([v for v in (drift.get(b0 - 1), drift.get(b0), drift.get(a1 + 1), drift.get(a1 + 2)) if v is not None] or [0.0])
+        step = {("L", "L"): max(0.0, abs(d) - FLIP_DRIFT), ("R", "R"): max(0.0, abs(d) - FLIP_DRIFT),
+                ("L", "R"): max(0.0, d + PAN_DRIFT), ("R", "L"): max(0.0, PAN_DRIFT - d)}
+        new, came = {}, {}
+        for to in ("L", "R"):
+            came[to] = min(("L", "R"), key=lambda fr: cost[fr] + step[fr, to])
+            new[to] = cost[came[to]] + step[came[to], to]
+        cost = new
+        back.append(came)
+    side = [min(cost, key=cost.get)]
+    for came in reversed(back):
+        side.append(came[side[-1]])
+    return side[::-1]
+
+
+def _drift(records: list[dict], firm: int, key: Callable) -> dict[int, float]:
+    """O quanto as cartas firmes andaram na horizontal de um quadro para o seguinte (a mediana, em larguras do quadro), por quadro."""
+    by_i = {r["i"]: r for r in records}
+    cx = lambda m: float(np.mean(np.asarray(m["quad"])[:, 0]))  # noqa: E731
+    out = {}
+    for i, rec in by_i.items():
+        before = [m for m in by_i.get(i - 1, {}).get("grid", []) if m["inliers"] >= firm]
+        moves = []
+        for m in (m for m in rec.get("grid", []) if m["inliers"] >= firm):
+            same = [cx(o) for o in before if key(o["card"]) == key(m["card"])]
+            if same:
+                x = min(same, key=lambda v: abs(v - cx(m)))
+                if abs(x - cx(m)) < 0.3:  # mais longe que isso é a outra cópia igual, não a mesma andando
+                    moves.append(cx(m) - x)
+        if moves:
+            out[i] = float(np.median(moves))
+    return out
+
+
+def page_grid(records: list[dict], firm: int, key: Callable = lambda entry: entry) -> tuple[list, dict, list[set]]:
+    """A grade de cada página do vídeo: os trechos de `page_views`, por quadro (a grade dele, o deslocamento dela na grade da
+    página, a página) e, por página, as casas em que alguma carta firmou. A câmera anda pela página, e cada quadro só mostra
+    parte dela: a grade do quadro (`lattice`) põe as cartas firmes dele em casas relativas, e os quadros da página se alinham
+    pelas cartas em comum (a casa que mais cartas repetem)."""
     views = page_views(records, firm, key)
     by_i = {r["i"]: r for r in records}
     frames: dict[int, tuple] = {}  # quadro → (a grade dele, o deslocamento dela na grade da página, a página)
@@ -142,18 +213,44 @@ def places(records: list[dict], firm: int, fps: float, items: list[dict], layout
             votes = Counter((p[0] - c[0], p[1] - c[1]) for m, c in zip(marks, cells) for p in placed.get(key(m["card"]), ()))
             if not votes and (placed or not a <= i <= b):
                 continue  # duas cartas sem nenhuma já posta: não se sabe onde ficam na página
+            # o quadro vizinho já posto desempata: de um quadro para o seguinte a carta anda bem menos que meio bolso, e a casa
+            # dela na grade do vizinho é a da página. Sem isso, a página só de cópias iguais (as três Aurora de uma fileira, na
+            # #124) empata os votos, e um quadro desalinhado dava à página uma quarta coluna
+            near = next((frames[j] for j in (i - 1, i + 1, i - 2, i + 2) if j in frames and frames[j][2] == k), None)
+            if near is not None:
+                seen_at = [(page_cell({0: near}, 0, m["quad"]), c) for m, c in zip(marks, cells)]
+                guess = Counter((g[1][0] - c[0], g[1][1] - c[1]) for g, c in seen_at if g is not None)
+                if guess and (not votes or votes.get(guess.most_common(1)[0][0], 0) >= max(votes.values()) - 1):
+                    votes = guess
             shift = votes.most_common(1)[0][0] if votes else (0, 0)
             frames[i] = (lat, shift, k)
             for m, c in zip(marks, cells):
                 placed.setdefault(key(m["card"]), set()).add((c[0] + shift[0], c[1] + shift[1]))
         cells_of.append(set().union(*placed.values()))
+    return views, frames, cells_of
 
-    def cell(i: int, quad) -> tuple[int, tuple[int, int]] | None:
-        if i not in frames or quad is None:
-            return None
-        (_, origin, _, _, basis, pitch), shift, k = frames[i]
-        pos = np.linalg.inv(basis) @ (np.float64(quad).mean(axis=0) - origin)
-        return k, (int(np.rint(pos[0] / pitch[0])) + shift[0], int(np.rint(pos[1] / pitch[1])) + shift[1])
+
+def page_cell(frames: dict, i: int, quad) -> tuple[int, tuple[int, int]] | None:
+    """A página e a casa na grade dela (`page_grid`) de um contorno no quadro `i`. Quadro sem grade, None."""
+    if i not in frames or quad is None:
+        return None
+    (_, origin, _, _, basis, pitch), shift, k = frames[i]
+    pos = np.linalg.inv(basis) @ (np.float64(quad).mean(axis=0) - origin)
+    return k, (int(np.rint(pos[0] / pitch[0])) + shift[0], int(np.rint(pos[1] / pitch[1])) + shift[1])
+
+
+def places(records: list[dict], firm: int, fps: float, items: list[dict], layout: tuple[int, int] = (3, 3),
+           key: Callable = lambda entry: entry, card_of: Callable = lambda entry: entry) -> None:
+    """O fichário virtual: a página (1, 2, ... na ordem do vídeo, os trechos de `page_views`) e o bolso ([fileira, coluna], a
+    partir de 1, de cima para baixo e da esquerda para a direita) de cada carta e de cada item para conferir. A câmera anda
+    pela página, e cada quadro só mostra parte dela: a grade de cada quadro (`lattice`) põe as cartas firmes dele em casas
+    relativas, e os quadros da página se alinham pelas cartas em comum (a casa que mais cartas repetem). O bolso é a casa na
+    grade da página, contada do canto de cima à esquerda das cartas vistas nela; a fileira ou a coluna da borda sem carta vista
+    fica do lado em que os bolsos da página cabem nos quadros (a câmera mostra a página, e o bolso de fora dela cai fora). Cada item é posto pelo quadro dele (o do recorte, ou os da carta no trecho dela). Sem página, ou sem grade
+    em quadro nenhum dela, fica sem bolso (`pocket` None). `layout`: as colunas e as fileiras da página (`page_summary`)."""
+    views, frames, cells_of = page_grid(records, firm, key)
+    by_i = {r["i"]: r for r in records}
+    cell = lambda i, quad: page_cell(frames, i, quad)  # noqa: E731
 
     def page_of(t: float) -> int | None:
         return next((k for k, (a, b) in enumerate(views) if a / fps <= t <= (b + 1) / fps), None)
@@ -194,6 +291,25 @@ def places(records: list[dict], firm: int, fps: float, items: list[dict], layout
             item["pocket"] = [r - row0 + dr + 1, c - col0 + dc + 1]
 
 
+def layout_of(records: list[dict], firm: int, views: list[tuple[int, int]]) -> tuple[int, int] | None:
+    """Quantos bolsos tem a página (colunas, fileiras): a extensão maior da grade das cartas firmes em cada página, e a que mais
+    páginas mostram vale para o álbum (3 × 3 num fichário de 9 bolsos). Sem grade em página nenhuma, None."""
+    by_i = {r["i"]: r for r in records}
+    extents = []
+    for a, b in views:
+        best = None
+        for i in range(a, b + 1):
+            grid = lattice([np.float32(m["quad"]) for m in by_i.get(i, {}).get("grid", []) if m["inliers"] >= firm])
+            if grid is not None:
+                cells = grid[0]
+                ext = (int(cells[:, 0].max() - cells[:, 0].min()) + 1, int(cells[:, 1].max() - cells[:, 1].min()) + 1)
+                if best is None or ext[0] * ext[1] > best[0] * best[1]:
+                    best = ext
+        extents.append(best)
+    counts = Counter(e for e in extents if e)
+    return max(counts, key=lambda e: (counts[e], e[0] * e[1])) if counts else None
+
+
 def page_summary(records: list[dict], firm: int, fps: float, cards: list[dict], unsure: list[dict],
                  key: Callable = lambda entry: entry) -> dict | None:
     """A conta das páginas do álbum: quantas o vídeo mostrou (`page_views`), quantos bolsos tem a página (a grade das cartas
@@ -204,24 +320,16 @@ def page_summary(records: list[dict], firm: int, fps: float, cards: list[dict], 
     do quadro ou sem leitura. Sem grade em página nenhuma, None."""
     views = page_views(records, firm, key)
     by_i = {r["i"]: r for r in records}
-    extents, places = [], []
+    places = []
     for a, b in views:
-        best, seen = None, []
+        seen = []
         for i in range(a, b + 1):
             quads = [np.float32(m["quad"]) for m in by_i.get(i, {}).get("grid", []) if m["inliers"] >= firm]
             seen += [q for q in quads if not any(_iou(q, o) >= SAME_POCKET for o in seen)]
-            grid = lattice(quads)
-            if grid is not None:
-                cells = grid[0]
-                ext = (int(cells[:, 0].max() - cells[:, 0].min()) + 1, int(cells[:, 1].max() - cells[:, 1].min()) + 1)
-                if best is None or ext[0] * ext[1] > best[0] * best[1]:
-                    best = ext
-        extents.append(best)
         places.append(seen)
-    counts = Counter(e for e in extents if e)
-    if not counts:
+    layout = layout_of(records, firm, views)
+    if layout is None:
         return None
-    layout = max(counts, key=lambda e: (counts[e], e[0] * e[1]))
     pockets = layout[0] * layout[1]
     loose = [0] * len(views)
     for c in [*cards, *unsure]:
@@ -250,6 +358,12 @@ def crop(frame: np.ndarray, quad: np.ndarray) -> np.ndarray:
     out_w = round(SIDE * float(np.linalg.norm(u)) * w / max(float(np.linalg.norm(v)) * h, 1e-6))
     rect = np.float32([[0, 0], [out_w, 0], [out_w, SIDE], [0, SIDE]])
     return cv2.warpPerspective(frame, cv2.getPerspectiveTransform(big * np.float32([w, h]), rect), (out_w, SIDE), flags=cv2.INTER_AREA)
+
+
+def _margin(quad: np.ndarray) -> float:
+    """O quanto o contorno cabe no quadro: a menor distância de um canto à borda (negativa: o canto passa dela)."""
+    q = np.asarray(quad)
+    return float(min(q.min(), (1 - q).min()))
 
 
 def inside(quad: np.ndarray, edge: float = 0.01) -> bool:
@@ -289,20 +403,33 @@ def verify(gray: np.ndarray, images: list[tuple[str, np.ndarray]], sift=None) ->
             continue
         H, mask = cv2.findHomography(np.float32([kr[m.queryIdx].pt for m in good]), np.float32([kc[m.trainIdx].pt for m in good]),
                                      cv2.RANSAC, 6.0)
-        out.append((int(mask.sum()) if H is not None else 0, cid))
+        out.append((int(mask.sum()) if H is not None and _sane(H, gray.shape[1], gray.shape[0]) else 0, cid))
     return sorted(out, reverse=True)
 
 
-def decide(scores: list[tuple[int, str]], name_of: Callable[[str], str], read: str | None = None) -> tuple[str, int] | None:
-    """A carta do bolso: a imagem mais casada, com `VERIFY_MIN` pontos e `VERIFY_RATIO` vezes a melhor de outro nome (outra
-    impressão do mesmo nome pode empatar: o rodapé escolhe depois). Com o nome lido (`read`), a carta de outro nome precisa de
-    `OTHER_NAME_MIN` pontos."""
+def _sane(H: np.ndarray, w: int, h: int) -> bool:
+    """A imagem oficial projetada pela homografia cai no bolso como uma carta: um quadrilátero convexo, sem espelhar, com a
+    área do bolso (`SANE_AREA`). A homografia degenerada junta pontos da moldura, igual em todas as cartas do Lorcana: na #126,
+    a Wreck-It Ralph Ham Hands encantada casou 86 pontos com a Admiral Underpants apagada pelo reflexo, "dobrando" a carta
+    (escala negativa); a certa dava 59, quase sem mudar de tamanho."""
+    corners = cv2.perspectiveTransform(np.float32([[[0, 0]], [[w, 0]], [[w, h]], [[0, h]]]), H).reshape(4, 2)
+    signed = 0.5 * sum(corners[i, 0] * corners[(i + 1) % 4, 1] - corners[(i + 1) % 4, 0] * corners[i, 1] for i in range(4))
+    return bool(cv2.isContourConvex(corners.astype(np.float32))) and SANE_AREA[0] <= signed / (w * h) <= SANE_AREA[1]
+
+
+def decide(scores: list[tuple[int, str]], name_of: Callable[[str], str], read: str | None = None,
+           twin: Callable[[str], str] | None = None) -> tuple[str, int] | None:
+    """A carta do bolso: a imagem mais casada, com `VERIFY_MIN` pontos e `VERIFY_RATIO` vezes a melhor de outra carta (`twin`,
+    por padrão o nome: outra impressão do mesmo nome pode empatar, e o rodapé escolhe depois; no Lorcana, o nome e a versão,
+    porque a outra versão é outra carta: a Wreck-It Ralph Ham Hands casou 86 pontos com a Admiral Underpants apagada da #126).
+    Com o nome lido (`read`), a carta de outro nome precisa de `OTHER_NAME_MIN` pontos."""
     if not scores or scores[0][0] < VERIFY_MIN:
         return None
     best, cid = scores[0]
     if read is not None and name_of(cid) != read and best < OTHER_NAME_MIN:
         return None
-    other = max((n for n, c in scores[1:] if name_of(c) != name_of(cid)), default=0)
+    twin = twin or name_of
+    other = max((n for n, c in scores[1:] if twin(c) != twin(cid)), default=0)
     return (cid, best) if best >= VERIFY_RATIO * other else None
 
 
@@ -353,7 +480,7 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
             short_side: int, firm: int, progress: Callable[[float | None, str], None],
             card_of: Callable[[int], str] | None = None) -> list[dict]:
     """Os bolsos vazios do vídeo do álbum, olhados de perto (`holes`, o título, `verify`). `known` são os nomes das cartas já
-    achadas: só entra carta nova. Devolve, no formato dos buracos da pilha (`scan._hole_items`), por carta achada: card_id,
+    achadas: sem a casa na página, só entra carta nova (com a casa, o bolso vazio é outra cópia). Devolve, no formato dos buracos da pilha (`scan._hole_items`), por carta achada: card_id,
     pontos, o trecho (quadros), o recorte (JPEG) e o contorno do bolso; e, por bolso que mostra carta nova sem firmar, as
     sugestões no lugar do card_id (`suggest`). `card_of` (entrada do índice → card_id) traz as cartas que o índice leve viu de
     leve no bolso."""
@@ -365,24 +492,44 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
     band = TITLE_BANDS.get(game)
     if band is None:
         return []
-    plan: dict[int, list[np.ndarray]] = {}
+    # a casa de cada bolso na página (`page_grid`): o bolso em que alguma carta firmou em outro quadro da página não é buraco, e
+    # as vistas do mesmo bolso são um item só, mesmo com a câmera andando (o contorno no quadro muda; a casa, não)
+    pages, frames, cells_of = page_grid(records, firm, card_of or (lambda entry: entry))
+    layout = layout_of(records, firm, pages)
+    plan: dict[int, list[tuple[np.ndarray, tuple | None]]] = {}
+    seen: dict[tuple, list[tuple[float, int, np.ndarray]]] = {}  # o bolso da página → (o quanto cabe no quadro, quadro, contorno)
     for n, rec in enumerate(r for r in records if sum(m["inliers"] >= firm for m in r.get("grid", [])) >= MIN_CARDS):
-        if n % EVERY:
-            continue
         cards = [np.float32(m["quad"]) for m in rec["grid"] if m["inliers"] >= firm]
-        spots = [q for q in holes(cards) if inside(q) and not any(_iou(q, c) >= 0.3 for c in cards)]
-        if spots:
-            plan[rec["i"]] = spots
+        for q in holes(cards, layout):
+            if any(_iou(q, c) >= 0.3 for c in cards):
+                continue
+            at = page_cell(frames, rec["i"], q)
+            if at is None:  # sem a casa na página: de `EVERY` em `EVERY` quadros, como antes
+                if not n % EVERY and inside(q):
+                    plan.setdefault(rec["i"], []).append((q, None))
+            elif at[1] not in cells_of[at[0]] and _margin(q) >= -EDGE_OUT:
+                seen.setdefault(at, []).append((_margin(q), rec["i"], q))
+    # com a casa, os quadros em que o bolso aparece mais inteiro (o rente à borda sai cortado: a The Lamp da #126 só cabia
+    # inteira em dois quadros, e o sorteio de 3 em 3 pegava os outros), afastados uns dos outros
+    for at, views_ in seen.items():
+        picked: list[int] = []
+        for _, i, q in sorted(views_, key=lambda v: -v[0]):
+            if all(abs(i - j) >= EVERY for j in picked):
+                picked.append(i)
+                plan.setdefault(i, []).append((q, at))
+            if len(picked) == POCKET_VIEWS:
+                break
     if not plan:
         return []
-    rows = con.execute("SELECT id, name, name_pt, set_code FROM cards WHERE game = ?", (game,)).fetchall()
+    rows = con.execute("SELECT id, name, name_pt, set_code, version FROM cards WHERE game = ?", (game,)).fetchall()
     names: dict[str, str] = {}
-    for _, name, pt, _ in rows:
+    for _, name, pt, _, _ in rows:
         names.setdefault(ocr.norm_name(name), name)
         if pt:
             names.setdefault(ocr.norm_name(pt), name)
     known_keys = {ocr.norm_name(n) for n in known}
     name_by_id = {r[0]: r[1] for r in rows}
+    twin_of = {r[0]: (r[1], r[4] or "") for r in rows}.get if game == "lorcana" else None  # no Lorcana, a versão é outra carta
     images: dict[str, list[tuple[str, np.ndarray]]] = {}
 
     def candidates(base: str) -> list[tuple[str, np.ndarray]]:
@@ -391,7 +538,7 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
             found = [r for r in rows if key in ocr.norm_name(r[1]) or (r[2] and key in ocr.norm_name(r[2]))]
             found.sort(key=lambda r: r[3] not in set_codes)
             out = []
-            for cid, _, _, code in found:
+            for cid, _, _, code, _ in found:
                 for lang in ("en", "pt"):
                     path = image_path(settings, code, cid, lang)
                     if path.exists():
@@ -402,7 +549,7 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
         return images[key]
 
     by_name_rows: dict[str, list[tuple[str, str]]] = {}
-    for cid, name, _, code in rows:
+    for cid, name, _, code, _ in rows:
         by_name_rows.setdefault(name, []).append((cid, code))
     printings_of = lambda name: [c for c, code in sorted(by_name_rows.get(name, []), key=lambda r: r[1] not in set_codes)]  # noqa: E731
     recs = {r["i"]: r for r in records}
@@ -417,8 +564,19 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
                     out[cid] = max(out.get(cid, 0), m["inliers"])
         return out
 
+    turned = TURNED_BANDS.get(game)
+
+    def title(pocket: np.ndarray) -> tuple[str, float] | None:
+        """O nome lido no título do bolso; sem leitura, o do local guardado deitado (o recorte girado nos dois sentidos)."""
+        got = read_name(pocket, band, names)
+        for k in (-1, 1) if got is None and turned else ():
+            got = read_name(np.ascontiguousarray(np.rot90(pocket, k)), turned, names)
+            if got is not None:
+                break
+        return got
+
     sift = cv2.SIFT_create(4000)
-    best: dict[str, dict] = {}
+    best: dict = {}  # o bolso da página (ou, sem a casa, a carta) → a carta achada nele
     views: list[dict] = []  # os bolsos com carta nova que não firmou, cada vista com o que se leu e se viu nela
     todo = sorted(plan)
     for i, frame in enumerate(read_frames(info, short_side, fps=fps)):
@@ -427,56 +585,76 @@ def inspect(settings, con, info, records: list[dict], fps: float, game: str, set
         if i not in plan:
             continue
         progress(todo.index(i) / len(todo), f"Olhando os bolsos vazios do álbum ({todo.index(i) + 1}/{len(todo)})")
-        for quad in plan[i]:
+        for quad, at in plan[i]:
             pocket = crop(frame, quad)
-            read = read_name(pocket, band, names)
-            if read is not None and ocr.norm_name(read[0]) in known_keys:
+            read = title(pocket)
+            # com a casa na página, o bolso é a cópia: a mesma carta em outro bolso é outra cópia (as cinco Moana da #126)
+            if read is not None and at is None and ocr.norm_name(read[0]) in known_keys:
                 continue
             gray = cv2.cvtColor(pocket, cv2.COLOR_RGB2GRAY)
             scores = verify(gray, candidates(read[0]), sift) if read else []
-            got = decide(scores, name_by_id.get, read[0] if read else None)
+            got = decide(scores, name_by_id.get, read[0] if read else None, twin_of)
             if got is None:
                 seen_here = light(i, quad)
                 if read is not None or seen_here:  # sem título nem imagem: o bolso vazio, ou nada que dê para sugerir
-                    views.append({"i": i, "quad": quad, "name": read[0] if read else None, "scores": scores, "light": seen_here,
+                    views.append({"i": i, "quad": quad, "at": at, "name": read[0] if read else None, "scores": scores, "light": seen_here,
                                   "sharp": sharpness(gray),
                                   "crop": cv2.imencode(".jpg", cv2.cvtColor(pocket, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]})
                 continue
-            if ocr.norm_name(name_by_id[got[0]]) in known_keys:
+            if at is None and ocr.norm_name(name_by_id[got[0]]) in known_keys:
                 continue
             cid, points = got
-            seen = best.get(cid)
+            seen = best.get(at or cid)
             if seen is None or points > seen["points"]:
                 jpg = cv2.imencode(".jpg", cv2.cvtColor(pocket, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
-                best[cid] = {"card_id": cid, "points": points, "start": min(i, seen["start"]) if seen else i,
-                             "end": max(i, seen["end"]) if seen else i, "best": i, "crop": jpg,
-                             "quad": np.asarray(quad).round(4).tolist(), "by": "bolso"}
+                best[at or cid] = {"card_id": cid, "points": points, "start": min(i, seen["start"]) if seen else i,
+                                   "end": max(i, seen["end"]) if seen else i, "best": i, "crop": jpg, "at": at,
+                                   "quad": np.asarray(quad).round(4).tolist(), "by": "bolso"}
             else:
                 seen["start"], seen["end"] = min(i, seen["start"]), max(i, seen["end"])
-    # duas impressões do mesmo nome no mesmo bolso: fica a mais casada (o rodapé acerta a impressão depois)
+    # sem a casa, duas impressões do mesmo nome no mesmo bolso: fica a mais casada (o rodapé acerta a impressão depois); e o
+    # bolso sem casa com o nome de um bolso com casa é o mesmo bolso, num quadro em que a grade não se alinhou à página
     by_name: dict[str, dict] = {}
+    pocketed = {ocr.norm_name(name_by_id[f["card_id"]]) for f in best.values() if f["at"] is not None}
     for found in best.values():
         key = ocr.norm_name(name_by_id[found["card_id"]])
+        if found["at"] is not None or key in pocketed:
+            continue
         if key not in by_name or found["points"] > by_name[key]["points"]:
             by_name[key] = found
-    found = list(by_name.values())
+    found = [f for f in best.values() if f["at"] is not None] + list(by_name.values())
+    taken = {f["at"] for f in found if f["at"] is not None}
     unknown = []
-    pages = page_views(records, firm, card_of or (lambda entry: entry))
-    for group in group_views(views):
+    for group in group_views([v for v in views if v["at"] is None]) + _by_cell(views):
         lo, hi = group[0]["i"], group[-1]["i"]
         quad = np.median(np.float32([v["quad"] for v in group]), axis=0)
-        # a página das vistas: no mesmo lugar da mesma página, a carta é a mesma (na virada, o relance de outra não conta)
-        a, b = next(((a, b) for a, b in pages if a <= lo <= b), (lo, hi))
-        near = [m["quad"] for r in records if a <= r["i"] <= max(b, hi) for m in r.get("grid", []) if m["inliers"] >= firm]
-        near += [f["quad"] for f in found if f["start"] <= max(b, hi) and a <= f["end"]]
-        if any(_iou(q, quad) >= SAME_POCKET for q in near):
-            continue  # alguma carta firmou nesse lugar da página: o bolso é dela, só não firmou nessas vistas
+        if group[0]["at"] is not None:
+            if group[0]["at"] in taken:
+                continue  # o bolso em que a carta firmou num quadro: as outras vistas dele não viram item
+        else:
+            # a página das vistas: no mesmo lugar da mesma página, a carta é a mesma (na virada, o relance de outra não conta)
+            a, b = next(((a, b) for a, b in pages if a <= lo <= b), (lo, hi))
+            near = [m["quad"] for r in records if a <= r["i"] <= max(b, hi) for m in r.get("grid", []) if m["inliers"] >= firm]
+            near += [f["quad"] for f in found if f["start"] <= max(b, hi) and a <= f["end"]]
+            if any(_iou(q, quad) >= SAME_POCKET for q in near):
+                continue  # alguma carta firmou nesse lugar da página: o bolso é dela, só não firmou nessas vistas
         suggestions = suggest(group, printings_of, name_by_id.get)
         if suggestions:
             top = max(group, key=lambda v: v["sharp"])
             unknown.append({"suggestions": suggestions, "start": lo, "end": hi, "best": top["i"], "crop": top["crop"],
                             "quad": quad.round(4).tolist(), "by": "bolso"})
+    for f in found:
+        f.pop("at")
     return sorted(found + unknown, key=lambda f: f["start"])
+
+
+def _by_cell(views: list[dict]) -> list[list[dict]]:
+    """As vistas com casa na página juntadas por bolso (a página e a casa), na ordem do vídeo."""
+    groups: dict[tuple, list[dict]] = {}
+    for v in sorted(views, key=lambda v: v["i"]):
+        if v["at"] is not None:
+            groups.setdefault(v["at"], []).append(v)
+    return list(groups.values())
 
 
 def _iou(a: np.ndarray, b: np.ndarray) -> float:

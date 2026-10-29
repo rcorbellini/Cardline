@@ -160,27 +160,28 @@ def album_video(tmp_path, with_image: bool = True):
 
 def test_the_pocket_card_is_found_in_the_video_and_only_when_it_is_new(tmp_path, monkeypatch):
     """De ponta a ponta no vídeo: três cartas firmes numa página de 4 bolsos e a quarta, que o índice não firmou, num bolso. O
-    título lido traz a candidata e a imagem oficial confirma; a carta que o vídeo já achou não entra de novo."""
+    título lido traz a candidata e a imagem oficial confirma. Com a casa na página, o bolso é a cópia: a mesma carta achada em
+    outro bolso entra de novo (a segunda Moana ao lado da primeira, na #126)."""
     settings, con, info, records, spots = album_video(tmp_path)
     monkeypatch.setattr(ocr, "read_band", lambda crop, band: "BASICO Hidden Card PS 60")
     found = album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None)
     assert [f["card_id"] for f in found] == ["pkm-hid-1"] and found[0]["points"] >= album.VERIFY_MIN
     assert found[0]["by"] == "bolso" and np.abs(np.float32(found[0]["quad"]) - spots[0]).max() < 0.02
-    assert album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None) == []
-    assert album.inspect(settings, con, info, records, 10.0, "lorcana", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []  # sem título
+    again = album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None)
+    assert [f["card_id"] for f in again] == ["pkm-hid-1"]
+    assert album.inspect(settings, con, info, records, 10.0, "lorcana", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []  # nenhuma carta do jogo
 
 
 def test_the_pocket_with_a_new_card_that_does_not_confirm_goes_to_review(tmp_path, monkeypatch):
     """O bolso com carta nova que a imagem oficial não confirma (aqui, o set dela não tem imagem) vira um item para conferir, com
-    o nome lido como sugestão, em vez de sumir; as vistas do bolso nos quadros do vídeo são um item só. A carta já achada e o
-    bolso em que uma carta firmou perto dali não viram item."""
+    o nome lido como sugestão, em vez de sumir; as vistas do bolso nos quadros do vídeo são um item só. O bolso em que uma carta
+    firmou num quadro da página não vira item."""
     settings, con, info, records, spots = album_video(tmp_path, with_image=False)
     monkeypatch.setattr(ocr, "read_band", lambda crop, band: "BASICO Hidden Card PS 60")
     found = album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None)
     assert len(found) == 1 and "card_id" not in found[0]
     assert found[0]["suggestions"] == [{"card_id": "pkm-hid-1", "by": "título"}] and found[0]["by"] == "bolso"
     assert (found[0]["start"], found[0]["end"]) == (0, 9) and np.abs(np.float32(found[0]["quad"]) - spots[0]).max() < 0.02
-    assert album.inspect(settings, con, info, records, 10.0, "pokemon", ["pkm-hid"], {"Hidden Card"}, 1100, 12, lambda *a: None) == []
     firm_later = [*records[:11], {"i": 11, "grid": records[11]["grid"] + [{"card": 9, "inliers": 40, "quad": spots[0].tolist()}]}]
     assert album.inspect(settings, con, info, firm_later, 10.0, "pokemon", ["pkm-hid"], set(), 1100, 12, lambda *a: None) == []
     # a página virou: na seguinte, outras cartas, uma delas no lugar do bolso; o bolso da página de antes continua
@@ -289,7 +290,7 @@ def test_the_album_scan_writes_the_page_count(tmp_path):
         written = json.loads((tmp_path / "scan.json").read_text())
         assert ("album" in written) is expected
         if expected:
-            assert written["album"] == {"pages": 1, "layout": [2, 2], "pockets": 4, "blank": 0, "short_pages": []}
+            assert written["album"] == {"pages": 1, "layout": [2, 2], "pockets": 4, "blank": 0, "short_pages": [], "sides": ["R"]}
             assert (written["cards"][0]["page"], written["cards"][0]["pocket"]) == (1, [2, 2])  # o fichário virtual
         else:
             assert "pocket" not in written["cards"][0]
@@ -322,3 +323,74 @@ def test_two_equal_cards_side_by_side_make_a_page():
     copies = [{"card_id": 7, "t": 0.0, "t_end": 0.9, "best_t": 0.5, "best_quad": card_at(c, 0).tolist()} for c in (1, 0)]
     album.places(records, 12, 10.0, copies)
     assert [c["pocket"] for c in copies] == [[1, 2], [1, 1]]
+
+
+def test_with_the_page_size_the_pockets_of_the_border_are_looked_at_too():
+    """A coluna da esquerda inteira apagada pelo reflexo (a Ariel e o Magic Broom da #126): sem o tamanho da página, a borda não
+    se adivinha; com a página 3 × 3, os bolsos que faltam para completar a grade entram."""
+    page = [card_at(c, r) for r in range(3) for c in (1, 2)]
+    assert album.holes(page) == []
+    holes = album.holes(page, (3, 3))
+    left = [h for h in holes if all(np.abs(h - card_at(0, r)).max() < 0.01 for r in [round((h[0][1] - 0.05) / 0.365)])]
+    assert len(left) == 3  # a coluna da esquerda (e a da direita de fora, que cai fora do quadro e o `inside` corta)
+    assert len(album.holes([card_at(c, r) for r in range(3) for c in range(3)], (3, 3))) == 0
+
+
+def test_a_folded_match_is_not_a_card():
+    """A homografia que "dobra" a imagem oficial (espelhada, ou encolhida num canto) não conta pontos: é a moldura, igual em
+    todas as cartas do Lorcana, casando com a carta apagada pelo reflexo."""
+    w, h = 500, 700
+    straight = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32([[20, 30], [480, 30], [480, 670], [20, 670]]))
+    mirrored = np.float64([[-1.32, -0.1, 328.1], [-2.88, -0.21, 713.5], [0, 0, 1]])  # a Ham Hands da #126
+    small = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32([[0, 0], [100, 0], [100, 140], [0, 140]]))
+    assert album._sane(straight, w, h) and not album._sane(mirrored, w, h) and not album._sane(small, w, h)
+
+
+def test_in_lorcana_another_version_is_another_card():
+    """No Lorcana, a outra versão do mesmo nome é outra carta: a mais casada precisa de folga sobre ela (no Magic, a outra
+    impressão do mesmo nome pode empatar, e o rodapé escolhe)."""
+    name = {"au": "Wreck-It Ralph", "hh": "Wreck-It Ralph"}.get
+    version = {"au": ("Wreck-It Ralph", "Admiral Underpants"), "hh": ("Wreck-It Ralph", "Ham Hands")}.get
+    assert album.decide([(60, "au"), (55, "hh")], name) == ("au", 60)
+    assert album.decide([(60, "au"), (55, "hh")], name, twin=version) is None
+    assert album.decide([(60, "au"), (20, "hh")], name, twin=version) == ("au", 60)
+
+
+def drift_records(steps: list[tuple[int, float]]) -> list[dict]:
+    """Um vídeo de fichário: cada página (quantos quadros, o quanto as cartas andam por quadro na passagem para a seguinte).
+    As cartas de cada página são outras; a página fica parada no meio e anda nos últimos e nos primeiros quadros."""
+    out, i = [], 0
+    for k, (n, drift) in enumerate(steps):
+        before = steps[k - 1][1] if k else 0.0
+        for j in range(n):
+            dx = (j - 2) * before if j < 3 else (j - n + 3) * drift if j >= n - 3 else 0.0
+            out.append({"i": i, "grid": [{"card": 10 * k + c, "inliers": 40, "quad": (card_at(c, 0) + np.float32([dx, 0])).tolist()}
+                                         for c in range(3)]})
+            i += 1
+        i += 6  # a virada (ou a passagem borrada): quadros sem carta firme
+    return out
+
+
+def test_the_side_of_each_page_comes_from_how_the_cards_move_between_pages():
+    """O lado da página no fichário aberto: virar a folha deixa a câmera do mesmo lado (as cartas quase não andam); passar para a
+    página do lado anda as cartas (para a esquerda quando a câmera vai para a direita). O zigue-zague da #126: a primeira da
+    direita, vira a folha (direita de novo), passa para a esquerda, vira (esquerda), passa para a direita."""
+    records = drift_records([(20, 0.0), (20, 0.05), (20, 0.0), (20, -0.05), (20, 0.0)])
+    assert album.sides(records, 12) == ["R", "R", "L", "L", "R"]
+    # quem filma sempre da esquerda para a direita: passa para a direita, vira a folha e volta a câmera para a esquerda, passa
+    records = drift_records([(20, -0.05), (20, 0.05), (20, -0.05), (20, 0.0)])
+    assert album.sides(records, 12) == ["L", "R", "L", "R"]
+
+
+def test_a_page_of_equal_copies_keeps_its_columns_while_the_camera_pans():
+    """A página só de cópias iguais (a fileira das três Aurora, na #124): num quadro, uma Aurora e a carta única de baixo; nos
+    seguintes, duas Aurora (a da direita primeiro) e a de baixo apagada. O voto pela carta em comum empata, e a Aurora nova caía
+    no bolso da outra: a página ganhava uma coluna a mais. O quadro vizinho desempata: de um quadro para o seguinte a carta anda
+    bem menos que meio bolso."""
+    at = lambda c, r, pan=0.0: (card_at(c, r, w=0.3, h=0.3) - np.float32([pan, 0])).tolist()  # noqa: E731
+    records = [{"i": i, "grid": [{"card": 1, "inliers": 40, "quad": at(0, 0)}, {"card": 2, "inliers": 40, "quad": at(0, 1)}]}
+               for i in range(5)]
+    records += [{"i": i, "grid": [{"card": 1, "inliers": 40, "quad": at(1, 0, 0.004 * (i - 4))},
+                                  {"card": 1, "inliers": 40, "quad": at(0, 0, 0.004 * (i - 4))}]} for i in range(5, 12)]
+    _, _, cells_of = album.page_grid(records, 12)
+    assert sorted(cells_of[0]) == [(0, 0), (0, 1), (1, 0)]

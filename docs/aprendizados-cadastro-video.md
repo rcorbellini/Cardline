@@ -299,6 +299,58 @@ página da pipeline mostra as páginas como o vídeo leu, um bolso por exemplar 
 - Guardar a página e o bolso na coleção (o fichário virtual da coleção, não só da pipeline) fica para depois: hoje o lugar vive
   no scan.json, e a coleção chega nele pelo `run_id` e o `scan_uid`.
 
+## Os buracos do fichário de Lorcana e o lado da página (#126, 28/10/2026)
+
+O dono viu na #126 bolsos "vazios" que tinham carta, e suspeitou do reflexo. Olhando o vídeo: dos 38 que faltavam (175 de
+213), a maior parte era carta de verdade. **De 175 para 204 de 213, nenhuma a mais** (bancada de `assemble`, 8,1 min contra 4,1).
+
+### O que o vídeo mostrou
+
+- **O passo que olha os bolsos de perto nunca rodou no Lorcana:** `album.TITLE_BANDS` só tinha Magic e Pokémon. O título do
+  Lorcana fica no meio da carta, embaixo da arte (`0,50–0,64`); lido ali, o OCR achou THE LAMP, GO THE DISTANCE, MAGIC BROOM,
+  MEDALLION WEIGHTS, A PIRATE'S LIFE, e a comparação com a imagem oficial confirmou com 64 a 106 pontos (o mínimo é 25).
+- **O reflexo apagava a coluna inteira:** na página 10, a Ariel e o Magic Broom; na 7, a The Lamp e o Mickey. Os bolsos só eram
+  procurados dentro do retângulo das cartas firmes. Com o tamanho da página (3 × 3, `layout_of`), os da borda que cabem na página
+  entram (`holes(quads, layout)`).
+- **As segundas cópias ao lado** (as cinco Moana, os dois Scar, as duas Sisu) não entravam porque o nome já era conhecido. Agora
+  cada bolso tem a casa dele na grade da página (`page_grid`, a mesma do fichário virtual): o bolso em que alguma carta firmou
+  em qualquer quadro da página não é buraco, e a carta num bolso vazio é outra cópia.
+- **O sorteio de 3 em 3 quadros perdia o bolso rente à borda** (a The Lamp só cabia inteira em dois quadros). Com a casa, cada
+  bolso é olhado nos 4 quadros em que aparece mais inteiro (`POCKET_VIEWS`).
+- **A moldura igual engana a comparação:** com o reflexo apagando a arte, a Wreck-It Ralph Ham Hands encantada casou 86 pontos
+  com a Admiral Underpants (que dava 59), e a Sisu Divine Water Dragon tomou o lugar da Emboldened Warrior. A homografia errada
+  "dobra" a carta (escala negativa); a certa quase não muda o tamanho. Só conta a projeção que cai no bolso como uma carta:
+  convexa, sem espelhar, com a área do bolso (`_sane`). No Lorcana a outra versão é outra carta, e a mais casada precisa de folga
+  sobre ela também (`decide(twin=...)`).
+- **O lado de cada página** (`album.sides`, no `scan.json`): virar a folha deixa a câmera do mesmo lado e as cartas quase não
+  andam (de −0,02 a +0,02 da largura do quadro por quadro); passar para a página do lado anda as cartas (0,03 a 0,07), para a
+  esquerda quando a câmera vai para a direita. A #126 é zigue-zague: D, D, E, E, D, D... (a direita, vira, a direita da folha
+  seguinte, passa para a esquerda, vira, a esquerda, passa para a direita). A sequência sai pelo Viterbi, que absorve a passagem
+  ambígua. Quadro com as duas páginas juntas não existe: a passagem borra e nada casa nela.
+
+- **A página só de cópias iguais desalinhava a grade** (a #124, uma página com três Ariel, três Fishbone Quill e três Aurora):
+  o voto pela carta em comum empata, e um quadro dava à página uma quarta coluna; o bolso "vazio" de fora recebia a Ariel de
+  novo. O quadro vizinho desempata (`page_grid`): de um quadro para o seguinte a carta anda bem menos que meio bolso.
+- **Os outros fichários do dono, sem gabarito, comparados com o código de produção** (de `events`): a #124 (Lorcana) de 122
+  para 146 cartas, nenhuma saiu, as 24 novas conferidas no recorte; a #115 (Pokémon), as mesmas cartas. A #16 (o gabarito do
+  Pokémon) não existe mais no banco.
+
+### Erros de método (para não repetir)
+
+- **Parar no primeiro quadro que firma** (para economizar OCR) trocou duas cartas: a vista ruim decidia sozinha. A melhor vista
+  de cada bolso decide (a v1 olhava mais quadros e acertava; a v2 parava cedo e errou).
+- **O recorte do bolso na resolução da análise (1620) e o da alta resolução dão pontos diferentes:** conferir uma decisão no
+  recorte HD do `scan.json` não reproduz o que o `inspect` viu. Para depurar, rode o `album.inspect` nos registros de um trecho
+  (os quadros da página) com o `short_side` da análise.
+
+### O que sobra na #126
+
+- Os locais deitados com reflexo (Ursula's Lair, Seven Dwarfs' Mine, Sugar Rush Speedway, RLS Legacy, Pride Lands): o título
+  girado não sai legível no reflexo.
+- A Jasmine e a The Islands (para conferir, com a sugestão), a página com uma carta só (Let the Storm Rage On) e a On Your Feet!
+  Now!. A página toda vazia (aos 14 s) não aparece no fichário: sem carta firme, não há página.
+- O tempo: a etapa dos bolsos passou de 0 para ~4 min (lê o vídeo inteiro de novo para os quadros escolhidos).
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.
