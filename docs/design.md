@@ -1051,6 +1051,12 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
     amarela e uma vibração curta).
   - **As falas contam o tempo da capa do roteiro** (`script_intro`): esticar a capa empurra o vídeo e as falas na tela, e o
     `follow_intro` do servidor faz o mesmo ao narrar. Uma fala nova num roteiro que ainda não existe conta a partir de 0.
+  - **Cortar e acelerar o vídeo enviado:** a tesoura da linha do play (ou "Dividir no cursor", no painel do vídeo) divide o
+    trecho no cursor; cada trecho é uma barra, e o painel dele tem a **Velocidade** (1×, 2×, 4×; o acelerado fica azul, com o
+    selo) e **Tirar este trecho**. O tirado vira uma tesoura vermelha na emenda (tocar devolve). A carta de um trecho tirado
+    continua lida e no total: a etiqueta aparece na emenda e o risco dela fica vermelho. As falas ficam presas ao ponto do vídeo
+    enviado em que estavam (`withRemap`), e a prévia pula o tirado e acelera o acelerado (no 4×, sem o som). Os trechos ficam em
+    `timeline.segments`, nos segundos do vídeo enviado, e não vão para a próxima pipeline (são deste vídeo).
   - As cores das camadas são tokens do `.ed` (`--ed-text`…), iguais nos dois temas, com o texto branco por cima.
 - **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Estilo** (a moeda, a evolução das listas e as
   cores), **Logos**, **Texto e voz** (pôr no cursor um texto, uma fala do narrador ou a sua voz; a voz do narrador; "Todas as

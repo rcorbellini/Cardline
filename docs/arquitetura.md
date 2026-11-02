@@ -198,7 +198,13 @@ Veja `cardline/web/CLAUDE.md`.
 4. **Resumo:** o último frame desfocado com o painel das cartas por valor, o valor pago e o resultado.
 5. **Som** (`audio.py`): o original começa depois da capa. Entram ainda o "ka-ching" de cada carta e os aplausos
    quando a soma alcança o valor pago.
-6. **Cores** (`Theme`): o fundo dos painéis, o destaque e o texto. Raridades, foil e faixas de preço não mudam; num
+6. **A linha do tempo do Estúdio** (`options.timeline`, `parse_timeline`): quanto a capa e o resumo duram e os trechos do
+   vídeo enviado tirados ou acelerados (`segments`, nos segundos do vídeo enviado). O `render` pula os quadros tirados e deixa
+   um a cada 2 ou 4 nos acelerados (`kept_frame`); as cartas e os efeitos vão para o instante delas no vídeo que sai
+   (`out_of`), e o `overlay.json` guarda os trechos, que o som original (`audio.decode_edited`: 2× acelera sem mudar o tom,
+   4× fica mudo) e a narração (`narration.timeline` e `scene`) seguem. O `plan()` faz a mesma conta sem desenhar, para o
+   Estúdio. A leitura das cartas não muda: o `scan.json` continua com os instantes do vídeo enviado.
+7. **Cores** (`Theme`): o fundo dos painéis, o destaque e o texto. Raridades, foil e faixas de preço não mudam; num
    painel claro, os preços escurecem. Com as cores padrão, o resultado é idêntico ao de antes do tema.
 
 ## Contas, planos e perfis

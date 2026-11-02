@@ -4381,6 +4381,7 @@ const screenDur = l => l.tela?.dura || textDur(l.texto);  // o escolhido na linh
 const sayDur = (l, recs) => l.gravacao ? recs[l.gravacao] || 2.5  // a gravação tem o tamanho dela; a do narrador, uma estimativa
   : Math.max(1.2, (0.42 + 0.36 * (l.texto.trim().split(/\s+/).filter(Boolean).length || 1)) / 1.08);
 const turnOf = r => { const v = ((Math.round(r) % 360) + 540) % 360 - 180, k = Math.round(v / 90) * 90; return Math.abs(v - k) < 4 ? k : v; };
+const SCISSORS = ICON('<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.6 20 19M8.2 16.4 20 5"/>');
 const CAP_POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo', livre: 'Arrastado' };
 const clock = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, '0').replace('.', ',')}`; };
@@ -4409,9 +4410,10 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     <header class="ed-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar o Estúdio (o que você mudou já fica guardado)">✕</button>
       <div class="ed-title"><h2>Editar o vídeo</h2><span class="ed-state" id="ed-state" aria-live="polite"></span></div>
       <button type="button" class="btn" id="ed-make">Gerar o vídeo</button></header>
-    <div class="ed-view"><div class="ed-stage" id="ed-stage"><p class="muted small">Carregando o quadro…</p></div>
+    <div class="ed-view"><div class="ed-stage" id="ed-stage"><p class="muted small">Carregando o quadro…</p></div><div class="ed-toast" id="ed-toast" role="status" hidden></div>
       <div class="ed-bar"><button type="button" class="iconbtn" id="ed-undo" aria-label="Desfazer" title="Desfazer" disabled>${ICON('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button>
         <button type="button" class="iconbtn" id="ed-redo" aria-label="Refazer" title="Refazer" disabled>${ICON('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
+        <button type="button" class="iconbtn" id="ed-split" aria-label="Dividir o vídeo no cursor" title="Dividir o vídeo no cursor">${SCISSORS}</button>
         <span class="ed-tc num" id="ed-tc"></span>
         <button type="button" class="iconbtn ed-play" id="ed-play" aria-label="Tocar a prévia">${ICON('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>')}</button>
         <span class="ed-where" id="ed-where"></span></div>
@@ -4426,7 +4428,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   const q = s => $('#dlgbody').querySelector(s);
   const lines = () => narr.draft;
   const onScreen = () => lines().map((l, i) => i).filter(i => lines()[i].tela && lines()[i].texto.trim());
-  const snap = () => JSON.stringify({ d, logoPick, lines: lines() });
+  const snap = () => JSON.stringify({ d, logoPick, lines: lines(), splits });
   const remember = () => { undo.push(snap()); if (undo.length > 80) undo.shift(); redo.length = 0; syncUndo(); };
   const syncUndo = () => { q('#ed-undo').disabled = !undo.length; q('#ed-redo').disabled = !redo.length; };
   const setPart = (key, val) => {  // uma peça no `layout`; vazia sai, e o layout sem nada volta a null
@@ -4439,21 +4441,100 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (val == null) delete next[key]; else next[key] = Math.round(val * 10) / 10;
     d.timeline = Object.keys(next).length ? next : null;
   };
-  // ---- os tempos do vídeo como ele vai sair (o plano do servidor, com a capa e o resumo daqui) ----
+  // ---- os trechos do vídeo enviado: tirados e acelerados (`timeline.segments`, nos segundos do vídeo enviado) ----
+  let splits = [];  // as divisões feitas no cursor (um trecho dividido e deixado em 1× não muda nada no vídeo, mas fica na linha)
+  const round2 = x => Math.round(x * 100) / 100;
+  const segsOf = () => d.timeline?.segments || [];
+  function allPieces() {  // o vídeo enviado inteiro em trechos, na ordem: { a, b, vel, fora }
+    const dur = plan0?.duration || 0, xs = new Set([0, dur]);
+    for (const g of segsOf()) { xs.add(Math.min(dur, g.de)); xs.add(Math.min(dur, g.ate)); }
+    for (const x of splits) if (x > 0 && x < dur) xs.add(x);
+    const cuts = [...xs].sort((a, b) => a - b), out = [];
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i], b = cuts[i + 1];
+      if (b - a < 0.001) continue;
+      const g = segsOf().find(g => g.de <= a + 1e-6 && b <= g.ate + 1e-6);
+      out.push({ a, b, vel: g?.vel || 1, fora: !!g?.fora });
+    }
+    return out;
+  }
+  function setPieces(list) {  // guarda só o que muda algo, juntando os vizinhos iguais (as divisões continuam na linha)
+    const segs = [];
+    for (const x of list) {
+      if (!x.fora && x.vel === 1) continue;
+      const last = segs[segs.length - 1];
+      if (last && Math.abs(last.ate - x.a) < 0.006 && !!last.fora === x.fora && (last.vel || 1) === x.vel) { last.ate = round2(x.b); continue; }
+      segs.push(x.fora ? { de: round2(x.a), ate: round2(x.b), fora: true } : { de: round2(x.a), ate: round2(x.b), vel: x.vel });
+    }
+    splits = list.map(x => x.a).filter(x => x > 0);
+    const next = { ...(d.timeline || {}) };
+    if (segs.length) next.segments = segs; else delete next.segments;
+    d.timeline = Object.keys(next).length ? next : null;
+  }
+  const outOf = src => {  // o instante do vídeo enviado no vídeo que sai, sem a capa (no tirado, a emenda)
+    let out = 0;
+    for (const x of allPieces()) {
+      if (src < x.b) return x.fora ? out : out + (Math.max(src, x.a) - x.a) / x.vel;
+      if (!x.fora) out += (x.b - x.a) / x.vel;
+    }
+    return out + Math.max(0, src - (plan0?.duration || 0));
+  };
+  const inOf = o => {  // o contrário: o instante do vídeo que sai (sem a capa) no vídeo enviado
+    let out = 0, last = 0;
+    for (const x of allPieces()) {
+      if (x.fora) continue;
+      const len = (x.b - x.a) / x.vel;
+      if (o < out + len) return x.a + (o - out) * x.vel;
+      out += len; last = x.b;
+    }
+    return last;
+  };
+  function withRemap(change) {  // os trechos mudaram: cada fala continua no mesmo ponto do vídeo enviado (presa à carta)
+    const p0 = plan(), end0 = p0.intro + p0.shown;
+    const keep = lines().map(l => { const T = lineT(l); return T < p0.intro ? ['capa', T] : T >= p0.summary ? ['resumo', T - p0.summary]
+      : T >= end0 ? ['hold', T - end0] : ['video', inOf(T - p0.intro)]; });
+    change();
+    const p1 = plan();
+    lines().forEach((l, i) => { const [k, v] = keep[i]; setLineT(l, k === 'capa' ? v : k === 'resumo' ? p1.summary + v
+      : k === 'hold' ? p1.intro + p1.shown + v : p1.intro + outOf(v)); });
+    if (lines().length) { texts.clear(); scriptChanged(); }
+  }
+  let toastT = 0;
+  const flash = msg => { const t = q('#ed-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2200); };
+  function split() {  // divide o trecho no cursor: o pedaço novo fica escolhido, para acelerar ou tirar
+    const p = plan();
+    if (!p || section(now) !== 'video' || now >= p.intro + p.shown) { flash('Ponha o cursor sobre o vídeo para dividir.'); return; }
+    const src = round2(srcOf(now)), x = allPieces().find(x => !x.fora && src > x.a && src < x.b);
+    if (!x || src - x.a < 0.2 || x.b - src < 0.2) { flash('Perto demais da ponta do trecho.'); return; }
+    remember();
+    splits.push(src);
+    sel = `seg:${allPieces().findIndex(y => Math.abs(y.a - src) < 1e-6)}`;
+    showTool('video'); renderTimeline();
+    flash('Dividido. Escolha a velocidade do pedaço ou tire ele.');
+  }
+  function changePiece(k, props) {
+    const ps = allPieces();
+    if (!ps[k]) return;
+    if (props.fora && ps.filter(x => !x.fora).length <= 1) { flash('Fica pelo menos um trecho do vídeo.'); return; }
+    remember();
+    withRemap(() => { Object.assign(ps[k], props); setPieces(ps); });
+    push(); renderTool(); renderTimeline(); seekTo(now);
+  }
+  // ---- os tempos do vídeo como ele vai sair (o plano do servidor, com a capa, o resumo e os trechos daqui) ----
   function plan() {
     const p = plan0;
     if (!p) return null;
     const intro = p.default_intro > 0 ? d.timeline?.intro ?? p.default_intro : 0, outro = d.timeline?.outro ?? p.default_outro;
-    const summary = intro + p.duration + p.hold;
-    return { intro, outro, summary, end: summary + outro, duration: p.duration, cards: p.cards.map(t => intro + t),
-             celebration: p.celebration != null ? p.celebration - p.intro + intro : null };
+    const shown = outOf(p.duration), summary = intro + shown + p.hold;
+    return { intro, outro, summary, shown, end: summary + outro, duration: p.duration, cards: p.cards.map(t => intro + outOf(t)),
+             celebration: p.celebration_at != null ? intro + outOf(p.celebration_at) : null };
   }
   // as falas contam o tempo a partir da capa do roteiro (`script_intro`); na linha do tempo, a partir da capa de agora
   const shiftT = () => (plan()?.intro || 0) - scriptIntro;
   const lineT = l => l.t + shiftT();
   const setLineT = (l, T) => { l.t = Math.round(Math.max(0, T - shiftT()) * 100) / 100; };
   const section = T => { const p = plan(); return !p ? 'video' : T < p.intro ? 'capa' : T >= p.summary ? 'resumo' : 'video'; };
-  const srcOf = T => { const p = plan(); return p ? Math.min(Math.max(0, T - p.intro), Math.max(0, p.duration - 0.05)) : T; };
+  const srcOf = T => { const p = plan(); return p ? Math.min(Math.max(0, inOf(T - p.intro)), Math.max(0, p.duration - 0.05)) : T; };
   const cardAt = T => { const p = plan(); if (!p) return -1; let k = -1; p.cards.forEach((t, i) => { if (t <= T + 0.01) k = i; }); return k; };
   const itemsOf = () => lacrados ? (r.pack_items || []).map(p => ({ name: p.set_name || p.name, color: null }))
     : (r.cards || []).map(x => { const c = r.card_info?.[x.card]; return { name: c ? cardName(c, x.lang) : '', color: c ? rar(c.rarity, r.game).color : null }; });
@@ -4727,10 +4808,18 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     // o vídeo: a capa, o vídeo enviado, o último quadro parado e o resumo, com um risco em cada carta
     h += `<div class="ed-lane main" style="width:${W}px">${laneHead('video')}`;
     if (p.intro > 0) h += bar('capa', 'capa', 0, p.intro, '<span>Capa</span>', { rr: true });
-    h += bar('video', 'vid', p.intro, p.duration, '');
-    if (p.summary - p.intro - p.duration > 0.05) h += `<div class="ed-it hold" style="left:${X(p.intro + p.duration)}px;width:${(p.summary - p.intro - p.duration) * pps}px" title="O último quadro, parado até a soma terminar"></div>`;
+    let at = p.intro;  // cada trecho do vídeo enviado: o acelerado mais curto, com o 2× ou 4×; o tirado vira a tesoura
+    allPieces().forEach((x, k) => {
+      if (x.fora) { h += `<button type="button" class="ed-cutmark" data-cut="${k}" style="left:${X(at)}px" aria-label="Devolver o trecho tirado (${fmtT(x.b - x.a)} s)" title="Devolver o trecho tirado (${fmtT(x.b - x.a)} s)">${SCISSORS}</button>`; return; }
+      const len = (x.b - x.a) / x.vel;
+      h += bar(`seg:${k}`, `vid${x.vel > 1 ? ' fast' : ''}`, at, len, x.vel > 1 ? `<b class="ed-sp">${x.vel}×</b>` : '');
+      at += len;
+    });
+    if (p.summary - p.intro - p.shown > 0.05) h += `<div class="ed-it hold" style="left:${X(p.intro + p.shown)}px;width:${(p.summary - p.intro - p.shown) * pps}px" title="O último quadro, parado até a soma terminar"></div>`;
     h += bar('resumo', 'capa', p.summary, p.outro, '<span>Resumo</span>', { rr: true });
-    p.cards.forEach((t, i) => { h += `<span class="ed-tick" style="left:${X(t)}px;--rc:${items[i]?.color || '#E8EBF5'}"><b>${i + 1}</b></span>`; });
+    const lost = allPieces().filter(x => x.fora);
+    p.cards.forEach((t, i) => { const off = lost.some(x => plan0.cards[i] >= x.a && plan0.cards[i] < x.b);
+      h += `<span class="ed-tick${off ? ' lost' : ''}" style="left:${X(t)}px;--rc:${items[i]?.color || '#E8EBF5'}" ${off ? 'title="Num trecho tirado: a etiqueta aparece na emenda"' : ''}><b>${i + 1}</b></span>`; });
     h += '</div>';
     h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('painel')}${bar('painel', 'painel', p.intro, p.summary - p.intro, '<span>Painel do total</span>')}</div>`;
     h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('tag')}${p.cards.map((t, i) => bar(`tag:${i}`, 'tag', t,
@@ -4771,6 +4860,8 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   tlEl.addEventListener('pointerdown', () => { if (playing) stopPlay(); }, true);  // mexer na linha do tempo pausa a prévia
   tlIn.addEventListener('pointerdown', ev => {
     if (ev.button > 0) return;
+    const cut = ev.target.closest('[data-cut]');
+    if (cut) { changePiece(+cut.dataset.cut, { fora: false }); flash('O trecho voltou.'); return; }
     const it = ev.target.closest('[data-id]');
     if (!it) return;
     const id = it.dataset.id, h = ev.target.dataset.h;
@@ -4826,7 +4917,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (!id) { renderTimeline(); showTool(STUDIO_BAR.has(tool) ? tool : 'estilo'); return; }
     const k = kindOf(id);
     if (k === 'text' || k === 'voice') { curLine = +id.split(':')[1]; showTool('fala'); }
-    else showTool({ capa: 'capa', resumo: 'resumo', video: 'video', painel: 'painel', tag: 'etiqueta', music: 'som', fx: 'som' }[k]);
+    else showTool({ capa: 'capa', resumo: 'resumo', seg: 'video', painel: 'painel', tag: 'etiqueta', music: 'som', fx: 'som' }[k]);
     renderTimeline();
   }
   function goItem(id) {  // tocar leva o cursor ao começo da barra (a etiqueta, à carta)
@@ -4835,6 +4926,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     else if (k === 'tag') seekTo(p.cards[+id.split(':')[1]] + 0.6);
     else if (k === 'capa') seekTo(Math.min(p.intro - 0.1, 1));
     else if (k === 'resumo') seekTo(p.summary + 0.5);
+    else if (k === 'seg') { const x = allPieces()[+id.split(':')[1]]; if (x && (srcOf(now) < x.a || srcOf(now) >= x.b)) seekTo(p.intro + outOf(x.a) + 0.05); }
   }
   tlEl.addEventListener('scroll', () => { if (!scrolling && !playing) seekTo(tlEl.scrollLeft / pps, { scroll: false }); }, { passive: true });
   const zoom = k => { const T = now; pps = Math.max(4, Math.min(120, pps * k)); renderTimeline(); seekTo(T); };
@@ -4882,7 +4974,8 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   function stopPlay() {
     playing = false;
     cancelAnimationFrame(raf);
-    q('.ed-vid')?.pause();
+    const v = q('.ed-vid');
+    if (v) { v.pause(); v.playbackRate = 1; }
     if (music) { music.pause(); music = null; }
     q('#ed-play').innerHTML = ICON('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>');
     q('#ed-play').setAttribute('aria-label', 'Tocar a prévia');
@@ -4892,8 +4985,12 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     const dt = Math.min(0.25, (ts - lastTick) / 1000), p = plan(), v = q('.ed-vid');
     lastTick = ts;
     const was = section(now);
-    if (was === 'video' && v && vidReady && !v.paused && v.currentTime < p.duration - 0.06) now = p.intro + v.currentTime;
-    else now += dt;
+    if (was === 'video' && v && vidReady && !v.paused) {
+      const x = allPieces().find(x => v.currentTime >= x.a && v.currentTime < x.b);
+      if (x?.fora) v.currentTime = x.b;  // o trecho tirado: pula
+      else if (x) { if (v.playbackRate !== x.vel) v.playbackRate = x.vel; v.muted = !!d.mute || x.vel === 4; }
+      if (v.currentTime < p.duration - 0.06) now = p.intro + outOf(v.currentTime); else now += dt;
+    } else now += dt;
     if (now >= p.end) { now = p.end; stopPlay(); return; }
     const s = section(now);
     if (s !== was && v && vidReady) {
@@ -4907,6 +5004,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     raf = requestAnimationFrame(tick);
   }
   q('#ed-play').onclick = togglePlay;
+  q('#ed-split').onclick = () => { if (playing) stopPlay(); split(); };
   // ---- as ferramentas ----
   let tool = firstTool === 'textos' ? 'fala' : firstTool;
   function showTool(t) {
@@ -4949,8 +5047,17 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       return;
     }
     if (tool === 'video') {
-      box.innerHTML = `${head('O vídeo enviado')}<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}</div>
-        ${setNote(`${p ? `${fmtT(p.duration)} s, com ${p.cards.length} ${lacrados ? 'boosters' : 'cartas'}: cada risco numerado é uma, na cor da raridade. ` : ''}Cortar trechos e acelerar (2× e 4×) chegam numa próxima etapa.`)}`;
+      const k = sel?.startsWith('seg:') ? +sel.slice(4) : null, x = k != null ? allPieces()[k] : null, what = lacrados ? 'booster' : 'carta';
+      const inside = x && plan0 ? plan0.cards.filter(t => t >= x.a && t < x.b).length : 0;
+      box.innerHTML = `${head(x ? `Trecho de ${clock(x.a)} a ${clock(x.b)} <span class="muted">· do vídeo enviado</span>` : 'O vídeo enviado',
+          '<button type="button" class="linkbtn" data-fx="split">Dividir no cursor</button>')}
+        ${x ? `<div class="lrow"><span class="lk">Velocidade</span><div class="seg lwho" role="group" aria-label="Velocidade do trecho">${[1, 2, 4].map(v =>
+            `<button type="button" data-vel="${v}" aria-pressed="${x.vel === v}">${v}×</button>`).join('')}</div></div>
+          <div><button type="button" class="linkbtn danger" data-fx="cut">Tirar este trecho</button></div>` : ''}
+        <div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}</div>
+        ${setNote(x ? `${inside ? `${inside} ${inside === 1 ? what : `${what}s`} neste trecho. ` : `Nenhum${lacrados ? ' booster' : 'a carta'} neste trecho. `}${
+            x.vel === 2 ? 'Em 2×, o som original acelera sem mudar o tom. ' : x.vel === 4 ? 'Em 4×, o som original fica mudo. ' : ''}Tirar ou acelerar não muda as ${what}s lidas nem o total: a ${what} de um trecho tirado aparece na emenda, e o risco dela fica vermelho.`
+          : `${p ? `${fmtT(p.duration)} s, com ${p.cards.length} ${what}s: cada risco numerado é um${lacrados ? '' : 'a'}, na cor da raridade. ` : ''}Toque num trecho do vídeo na linha do tempo, ou use a tesoura para dividir no cursor, e acelere (2× ou 4×) ou tire o pedaço.`)}`;
       return;
     }
     if (tool === 'painel') {
@@ -5177,7 +5284,10 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       l.voz = who === 'narrador' || !!l.gravacao;
       sel = `${who === 'ninguem' ? 'text' : 'voice'}:${curLine}`;
       scriptChanged(); renderTool(); renderTimeline();
-    } else if (b.dataset.fx === 'rec') recordAt(curLine);
+    } else if (b.dataset.vel) changePiece(+sel.slice(4), { vel: +b.dataset.vel });
+    else if (b.dataset.fx === 'split') split();
+    else if (b.dataset.fx === 'cut') { const k = +sel.slice(4); changePiece(k, { fora: true }); sel = null; showTool('video'); renderTimeline(); }
+    else if (b.dataset.fx === 'rec') recordAt(curLine);
     else if (b.dataset.fx === 'listen') listenAt(curLine);
     else if (b.dataset.fx === 'del') {
       remember(); lines().splice(curLine, 1); curLine = null; sel = null;
@@ -5359,6 +5469,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     const back = JSON.parse(state), script = JSON.stringify(back.lines) !== JSON.stringify(lines());
     Object.assign(d, back.d);
     logoPick = back.logoPick;
+    splits = back.splits || [];
     if (script) { narr.draft = back.lines; texts.clear(); shown.clear(); if (curLine != null && !lines()[curLine]) { curLine = null; sel = null; } }
     syncUndo();
     if (tool === 'estilo') q('#ed-insp').innerHTML = '';

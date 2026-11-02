@@ -2754,7 +2754,9 @@ def create_app(settings: Settings) -> FastAPI:
         o = json.loads(run["options"])
         values = {"currency": o.get("currency"), "narration": bool(o.get("narration")), "narration_mode": o.get("narration_mode") or "voz",
                   "music": o.get("music"), "music_volume": music_mod.volume_of(o.get("music_volume")), "colors": o.get("colors"),
-                  "layout": o.get("layout"), "timeline": o.get("timeline"), "top_cards": bool(o.get("top_cards")), "mute": bool(o.get("mute")),
+                  "layout": o.get("layout"),
+                  "timeline": {k: v for k, v in (o.get("timeline") or {}).items() if k != "segments"} or None,  # os cortes são deste vídeo
+                  "top_cards": bool(o.get("top_cards")), "mute": bool(o.get("mute")),
                   "brand": o.get("brand") is not False, "list_progress": bool(o.get("list_progress"))}
         used = {k: values[k] for k in sent & STYLE_PREFS if k in values}
         if "narration" in sent or "narration_mode" in sent:
@@ -2855,13 +2857,14 @@ def create_app(settings: Settings) -> FastAPI:
         times = options.get("timeline")
         chase = bool(options.get("top_cards")) and run["kind"] == "abertura"
         intro = overlay_mod.intro_seconds(settings, times, chase)
-        out = overlay_mod.plan(items, duration, intro, overlay_mod.outro_seconds(settings, times), run["paid_usd"])
+        out = overlay_mod.plan(items, duration, intro, overlay_mod.outro_seconds(settings, times), run["paid_usd"],
+                               (times or {}).get("segments"))
         out["cards"] = [round(c["t"], 3) for c in items]
         out["default_intro"] = overlay_mod.intro_seconds(settings, None, chase)
         out["default_outro"] = settings.outro_seconds
         out["sounds"] = settings.card_sound_volume > 0
         if settings.celebration_volume <= 0:
-            out["celebration"] = None
+            out["celebration"] = out["celebration_at"] = None
         return out
 
     preview_lock = threading.Lock()

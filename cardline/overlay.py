@@ -139,12 +139,16 @@ HUD_PLACES = ("alto", "baixo")
 
 
 INTRO_RANGE = (1.5, 8.0)  # a capa, quando a pessoa estica na linha do tempo do Estúdio (segundos)
+SPEEDS = (2, 4)  # as velocidades de um trecho do vídeo enviado (1 é o normal, que não fica guardado)
+MIN_PIECE = 0.2  # o trecho mais curto que dá para cortar ou acelerar, em segundos
 OUTRO_RANGE = (2.0, 8.0)  # o resumo do fim
 
 
 def parse_timeline(value: dict | str | None) -> dict | None:
     """Os tempos do vídeo mexidos na linha do tempo do Estúdio: `intro` (quanto a capa dura) e `outro` (o resumo), em
-    segundos com uma casa. Só fica o que veio; vazio vira None (os tempos padrão)."""
+    segundos com uma casa, e `segments`, os trechos do vídeo enviado tirados (`{"de", "ate", "fora": true}`) ou
+    acelerados (`{"de", "ate", "vel": 2}`), em segundos do vídeo enviado. Só fica o que veio; vazio vira None (os tempos
+    padrão)."""
     if value in (None, "", {}):
         return None
     if isinstance(value, str):
@@ -159,7 +163,77 @@ def parse_timeline(value: dict | str | None) -> dict | None:
         v = _num(value.get(key))
         if v is not None:
             out[key] = round(max(lo, min(hi, v)), 1)
+    if segs := parse_segments(value.get("segments")):
+        out["segments"] = segs
     return out or None
+
+
+def parse_segments(value) -> list[dict]:
+    """Os trechos editados do vídeo enviado, conferidos: na ordem, sem se sobrepor (o que se sobrepõe ao anterior é
+    cortado), com pelo menos `MIN_PIECE` segundos, e só os que mudam algo (tirado ou 2× e 4×)."""
+    if not isinstance(value, list):
+        return []
+    out, last = [], 0.0
+    for seg in sorted((x for x in value if isinstance(x, dict)), key=lambda x: _num(x.get("de")) or 0.0):
+        a, b = _num(seg.get("de")), _num(seg.get("ate"))
+        if a is None or b is None:
+            continue
+        a = round(max(a, last, 0.0), 2)
+        b = round(b, 2)
+        if b - a < MIN_PIECE:
+            continue
+        if seg.get("fora") is True:
+            out.append({"de": a, "ate": b, "fora": True})
+        elif (speed := _num(seg.get("vel"))) in SPEEDS:
+            out.append({"de": a, "ate": b, "vel": int(speed)})
+        else:
+            continue
+        last = b
+    return out
+
+
+def pieces(segments: list[dict] | None, duration: float) -> list[tuple[float, float, int, bool]]:
+    """O vídeo enviado inteiro em trechos (começo, fim, velocidade, tirado), na ordem, cobrindo de 0 a `duration`."""
+    out, at = [], 0.0
+    for seg in segments or []:
+        a, b = max(at, seg["de"]), min(duration, seg["ate"])
+        if b <= a:
+            continue
+        if a > at:
+            out.append((at, a, 1, False))
+        out.append((a, b, seg.get("vel", 1), bool(seg.get("fora"))))
+        at = b
+    if at < duration:
+        out.append((at, duration, 1, False))
+    return out
+
+
+def out_of(segments: list[dict] | None, t: float, duration: float = math.inf) -> float:
+    """O instante `t` do vídeo enviado no vídeo que sai (sem a capa): os trechos tirados somem e os acelerados encolhem.
+    Um instante dentro de um trecho tirado vai para a emenda."""
+    if not segments:
+        return t
+    out = 0.0
+    for a, b, speed, cut in pieces(segments, max(duration if math.isfinite(duration) else t, t)):
+        if t < b:
+            return out if cut else out + (max(t, a) - a) / speed
+        if not cut:
+            out += (b - a) / speed
+    return out
+
+
+def kept_frame(segments: list[dict] | None, k: int, fps: float = 30) -> bool:
+    """Se o quadro `k` do vídeo enviado entra no vídeo que sai: fora dos trechos tirados e, nos acelerados, um a cada
+    2 ou 4 quadros (contando do começo do trecho)."""
+    if not segments:
+        return True
+    t = k / fps
+    for seg in segments:
+        if seg["de"] <= t < seg["ate"]:
+            if seg.get("fora"):
+                return False
+            return (k - math.ceil(seg["de"] * fps - 1e-6)) % seg["vel"] == 0
+    return True
 
 
 def intro_seconds(settings: Settings, tl: dict | None, chase: bool) -> float:
@@ -177,23 +251,28 @@ def outro_seconds(settings: Settings, tl: dict | None) -> float:
     return tl["outro"] if tl and tl.get("outro") is not None else settings.outro_seconds
 
 
-def plan(cards: list[dict], duration: float, intro: float, outro: float, paid_usd: float | None = None) -> dict:
-    """Os tempos do vídeo com overlay, sem desenhar nada (o Estúdio mostra na linha do tempo): a capa, o vídeo enviado,
-    o último quadro parado até a soma terminar, o resumo e o fim. `cards` são as do scan (o `t` no vídeo enviado)."""
+def plan(cards: list[dict], duration: float, intro: float, outro: float, paid_usd: float | None = None,
+         segments: list[dict] | None = None) -> dict:
+    """Os tempos do vídeo com overlay, sem desenhar nada (o Estúdio mostra na linha do tempo): a capa, o vídeo enviado
+    (com os trechos tirados e acelerados), o último quadro parado até a soma terminar, o resumo e o fim. `cards` são as
+    do scan (o `t` no vídeo enviado)."""
     arrive = [c["t"] + POP_IN + FLY for c in cards]
-    video = max(duration, max(arrive, default=0.0) + COUNT_UP + 0.4)
-    celebration, before = None, 0.0
+    hold = max(0.0, max(arrive, default=0.0) + COUNT_UP + 0.4 - duration)  # depois do vídeo, o último quadro anda a 1×
+    shown = out_of(segments, duration, duration)
+    celebration, before, at = None, 0.0, None
     if paid_usd:
         for k in sorted(range(len(cards)), key=lambda k: arrive[k]):
             price = cards[k].get("price_usd") or 0.0
             if price and before + price >= paid_usd:
-                celebration = round(intro + arrive[k] + COUNT_UP * min(1.0, (paid_usd - before) / price), 3)
+                at = arrive[k] + COUNT_UP * min(1.0, (paid_usd - before) / price)
+                celebration = round(intro + (out_of(segments, at, duration) if at < duration else shown + at - duration), 3)
                 break
             before += price
+    video = shown + hold
     summary = intro + video
-    return {"intro": round(intro, 3), "duration": round(duration, 3), "hold": round(video - duration, 3),
+    return {"intro": round(intro, 3), "duration": round(duration, 3), "shown": round(shown, 3), "hold": round(hold, 3),
             "summary": round(summary, 3), "outro": round(outro, 3), "end": round(summary + outro, 3),
-            "celebration": celebration}
+            "celebration": celebration, "celebration_at": round(at, 3) if celebration is not None else None}
 
 
 def _num(v) -> float | None:
@@ -1659,6 +1738,7 @@ def render(
                                                    .most_common(1)[0][0] for p in packs}))
     intro = intro_seconds(settings, times, bool(chase))
     outro = outro_seconds(settings, times)
+    segments = (times or {}).get("segments") or None  # os trechos tirados e acelerados na linha do tempo do Estúdio
     corner = settings.logo_corner if settings.logo_corner in CORNERS else CORNERS[0]
     paid_as = (paid, paid_currency or "BRL") if paid else None
     theme = Theme.of(colors)
@@ -1695,6 +1775,8 @@ def render(
                 poster = canvas
             progress(0.95 * j / total_frames, f"Renderizando a capa ({j}/{n_intro} frames)")
     for i, frame in enumerate(itertools.chain([first], frames)):
+        if not kept_frame(segments, i, FPS):  # o trecho tirado some; o acelerado fica com um quadro a cada 2 ou 4
+            continue
         canvas = frame.copy()
         ov.draw(canvas, i / FPS)
         ov.stamp(canvas)
@@ -1714,7 +1796,7 @@ def render(
         writer.write(canvas)
         written += 1
         t += 1 / FPS
-    summary_at = intro + t
+    summary_at = written / FPS if segments else intro + t  # sem trechos editados, a conta de sempre (o vídeo sai igual)
     # resumo: crossfade do último frame (com overlay) para ele mesmo desfocado e escurecido,
     # e o painel entrando por cima
     last = canvas.astype(np.float32)
@@ -1739,10 +1821,14 @@ def render(
     # a soma alcança o valor pago
     progress(0.97, "Misturando o som")
     celebration = ov.celebration_time()
-    effects = {"sounds": [round(intro + c["t"], 3) for c in ov.cards] if settings.card_sound_volume > 0 else [],
+    dur = info.duration
+    at = lambda x: intro + (out_of(segments, x, dur) if x < dur else out_of(segments, dur, dur) + x - dur)  # noqa: E731
+    effects = {"sounds": [round(at(c["t"]), 3) for c in ov.cards] if settings.card_sound_volume > 0 else [],
                "sound_volume": settings.card_sound_volume,
-               "celebration": round(intro + celebration, 3) if celebration is not None and settings.celebration_volume > 0 else None,
+               "celebration": round(at(celebration), 3) if celebration is not None and settings.celebration_volume > 0 else None,
                "celebration_volume": settings.celebration_volume}
+    if segments:
+        effects["segments"] = segments  # a narração e o som original seguem os mesmos trechos
     track = out.with_name(out.stem + ".som.wav")
     try:
         original = video if info.has_audio and not mute else None

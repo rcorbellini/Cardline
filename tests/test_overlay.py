@@ -458,3 +458,38 @@ def test_the_timeline_times_change_the_cover_and_the_summary_and_the_default_sta
     p = plan([{"t": 1.0, "price_usd": 1.0}, {"t": 9.0, "price_usd": 4.0}], 10.0, 3.0, 4.0, paid_usd=3.0)
     assert p["hold"] == pytest.approx(9.0 + 0.35 + 0.75 + 0.5 + 0.4 - 10.0) and p["end"] == pytest.approx(p["summary"] + 4.0)
     assert 3.0 + 9.0 + 1.1 < p["celebration"] < 3.0 + 9.0 + 1.1 + 0.5  # no meio da contagem da carta que passa do pago
+
+
+def test_cut_and_sped_pieces_shrink_the_video_and_the_cards_go_along(tmp_path):
+    """Tirar um trecho e acelerar outro na linha do tempo: o vídeo que sai fica mais curto, cada carta (o "ka-ching") aparece
+    no instante dela no vídeo novo e a do trecho tirado vai para a emenda. O som acelera em 2× e some no tirado. A leitura
+    das cartas não muda: os instantes do scan são os do vídeo enviado."""
+    from cardline.overlay import kept_frame, out_of, parse_timeline, plan
+
+    segs = parse_timeline({"segments": [{"de": 2.0, "ate": 1.0, "fora": True}, {"de": 0.5, "ate": 1.5, "vel": 2},
+                                        {"de": 1.4, "ate": 2.5, "fora": True}, {"de": 3, "ate": 3.1, "vel": 4}, {"de": 3.2, "ate": 4, "vel": 3}]})["segments"]
+    assert segs == [{"de": 0.5, "ate": 1.5, "vel": 2}, {"de": 1.5, "ate": 2.5, "fora": True}]  # sem sobrepor, nem curto, nem 3×
+    assert out_of(segs, 0.4) == 0.4 and out_of(segs, 1.0) == pytest.approx(0.75) and out_of(segs, 2.0) == pytest.approx(1.0)
+    assert out_of(segs, 3.0) == pytest.approx(1.5)  # 0,5 + 1 s em 2× (0,5) + 0 (tirado) + 0,5
+    assert [kept_frame(segs, k) for k in (15, 16, 17, 45, 75)] == [True, False, True, False, True]
+    p = plan([{"t": 1.0, "price_usd": 1.0}], 3.0, 1.0, 1.0, segments=segs)
+    assert p["shown"] == pytest.approx(1.5) and p["summary"] == pytest.approx(1.0 + 1.5 + p["hold"])
+
+    settings = Settings(root=tmp_path, output_short_side=360, intro_seconds=1.0, outro_seconds=1.0)
+    source = tmp_path / "abertura.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=30:duration=3",
+                    "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", str(source)], check=True)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "The First Chapter", "released_at": "2023-08-18"})
+    con.commit()
+    scan = {"video": "abertura.mp4", "cards": [card(1.0, "Mickey"), card(2.0, "Stitch", "Rare", 0.9)]}
+    out = tmp_path / "overlay.mp4"
+    render(settings, scan, out, Money("BRL", 5.0), lambda *a: None, times={"segments": segs})
+    meta = timing(out)
+    assert meta["segments"] == segs and meta["sounds"] == [pytest.approx(1.75), pytest.approx(2.0)]  # a Stitch, na emenda
+    assert meta["summary"] == pytest.approx(1.0 + 1.5 + max(0.0, 2.0 + 0.35 + 0.75 + 0.5 + 0.4 - 3.0), abs=0.05)
+    assert probe(out).duration == pytest.approx(meta["end"], abs=0.15)
+    from cardline.audio import decode_edited
+    edited = decode_edited(source, segs)
+    assert len(edited) / 48000 == pytest.approx(1.5, abs=0.06)  # 0,5 + 0,5 (2×) + 0,5; o tirado some

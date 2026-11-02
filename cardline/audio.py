@@ -33,6 +33,30 @@ def decode(path: Path, sr: int = SR) -> np.ndarray:
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 
 
+def decode_edited(path: Path, segments: list[dict], sr: int = SR) -> np.ndarray:
+    """O áudio do vídeo enviado com os trechos da linha do tempo: o tirado some, o 2× acelera sem mudar o tom (o `atempo`
+    do ffmpeg) e o 4× fica mudo, do tamanho que ele tem no vídeo que sai."""
+    from .overlay import pieces
+    from .video import probe
+
+    info = probe(path)
+    if not info.has_audio:
+        return np.zeros((0, 2), np.float32)
+    parts, chain = [], []
+    for k, (a, b, speed, cut) in enumerate(pieces(segments, info.duration)):
+        if cut:
+            continue
+        tempo = {1: "", 2: ",atempo=2.0", 4: ",atempo=2.0,atempo=2.0,volume=0"}[speed]
+        chain.append(f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS{tempo}[p{k}]")
+        parts.append(f"[p{k}]")
+    if not parts:
+        return np.zeros((0, 2), np.float32)
+    graph = ";".join(chain) + f";{''.join(parts)}concat=n={len(parts)}:v=0:a=1[out]"
+    raw = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", str(path), "-filter_complex", graph, "-map", "[out]", "-ac", "2",
+                          "-ar", str(sr), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
+
+
 def _clip(path: Path) -> np.ndarray:
     with wave.open(str(path), "rb") as f:
         assert f.getframerate() == SR and f.getnchannels() == 1
@@ -68,11 +92,13 @@ def effects(meta: dict, length: int) -> np.ndarray:
 
 def soundtrack(source: Path | None, intro: float, duration: float, meta: dict | None = None,
                original_gain: np.ndarray | None = None, effects_gain: np.ndarray | None = None) -> np.ndarray:
-    """Som do vídeo com overlay: o original começando depois da capa + os efeitos (cada parte com ganho opcional)."""
+    """Som do vídeo com overlay: o original começando depois da capa (com os trechos tirados e acelerados do `meta`) + os
+    efeitos (cada parte com ganho opcional)."""
     n = int(round(duration * SR))
     out = np.zeros((n, 2), np.float32)
     if source is not None:
-        orig = decode(source)[: max(0, n - int(round(intro * SR)))]
+        segments = (meta or {}).get("segments")
+        orig = (decode_edited(source, segments) if segments else decode(source))[: max(0, n - int(round(intro * SR)))]
         start = int(round(intro * SR))
         out[start:start + len(orig)] = orig
     if original_gain is not None:
