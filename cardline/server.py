@@ -44,6 +44,7 @@ from pydantic import BaseModel
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
+from . import video as video_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
                          swap_card, to_review)
@@ -3055,6 +3056,20 @@ def create_app(settings: Settings) -> FastAPI:
                 pass
 
         jobs.start(run_id, "instagram", work)
+
+    share_lock = threading.Lock()  # dois toques seguidos não preparam a mesma cópia duas vezes
+
+    @app.get("/api/runs/{run_id}/share")
+    def share_video(run_id: int, variant: str = "narrado"):
+        """O vídeo para o compartilhamento do celular, abaixo do limite do Chrome do Android (acima dele, o navegador
+        recusa com "Permission denied"). Só o dono: é para postar pelos apps das redes."""
+        src, name = video_of(opening(run_id), variant)
+        try:
+            with share_lock:
+                path = video_mod.share_copy(src, src.with_name(f"compartilhar-{name}.mp4"))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, no-store"})
 
     @app.post("/api/runs/{run_id}/posts/{network}")
     def post_video(run_id: int, network: str, body: PostBody, request: Request):

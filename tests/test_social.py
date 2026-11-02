@@ -1,6 +1,7 @@
 import io
 import json
 import sqlite3
+import subprocess
 import time
 from datetime import datetime, timedelta
 
@@ -282,3 +283,34 @@ def test_caption_invites_people_to_make_their_own():
     sealed = social.sealed_suggestion({"packs": [{"set": "1"}]}, {"1": "The First Chapter"}, site="www.cardline.com.br")
     assert "boosters selados" in sealed["caption"] and "www.cardline.com.br" in sealed["caption"]
     assert "cardline" not in social.suggestion(scan, {"1": "The First Chapter"})["caption"]  # sem endereço público, sem convite
+
+
+def test_the_phone_share_gets_a_video_under_the_android_limit(settings, monkeypatch):
+    """O Chrome do Android recusa ("Permission denied") arquivo acima de 50 MB: o vídeo pequeno vai como está, e o grande
+    sai numa cópia guardada que cabe no limite (a #145, de 92 MB)."""
+    run_id = new_run(settings)
+    calls = []
+
+    def fake_copy(src, out, limit=0):
+        calls.append(out.name)
+        return src
+    monkeypatch.setattr("cardline.video.share_copy", fake_copy)
+    with TestClient(create_app(settings)) as client:
+        r = client.get(f"/api/runs/{run_id}/share?variant=narrado")  # sem narração: vai o com overlay
+        assert r.status_code == 200 and r.content == b"video" and r.headers["content-type"] == "video/mp4"
+        assert calls == ["compartilhar-overlay.mp4"]
+        assert client.get("/api/runs/999/share").status_code == 404
+
+
+def test_the_share_copy_fits_the_limit_and_is_kept(tmp_path):
+    from cardline.video import ffmpeg_exe, share_copy
+    src = tmp_path / "overlay.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x568:rate=30", "-f", "lavfi",
+                    "-i", "sine", "-t", "4", "-c:v", "libx264", "-crf", "0", "-pix_fmt", "yuv420p", "-shortest", str(src)],
+                   check=True)
+    assert share_copy(src, tmp_path / "c.mp4", limit=src.stat().st_size) == src  # já cabe: o próprio
+    limit = src.stat().st_size // 3
+    out = share_copy(src, tmp_path / "c.mp4", limit=limit)
+    assert out.name == "c.mp4" and out.stat().st_size <= limit
+    stamp = out.stat().st_mtime_ns
+    assert share_copy(src, out, limit=limit) == out and out.stat().st_mtime_ns == stamp  # guardada: não refaz

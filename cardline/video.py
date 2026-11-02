@@ -188,3 +188,31 @@ class VideoWriter:
         self.proc.stdin.close()
         if self.proc.wait() != 0:
             raise SystemExit("ffmpeg falhou ao gerar o vídeo.")
+
+
+SHARE_LIMIT = 45 * 1024 * 1024  # o Chrome do Android recusa ("Permission denied") arquivo acima de 50 MB no compartilhamento
+
+
+def share_copy(src: Path, out: Path, limit: int = SHARE_LIMIT) -> Path:
+    """O vídeo para o compartilhamento do celular: o próprio, se cabe no limite; senão uma cópia com a taxa que cabe
+    (os apps das redes recomprimem de qualquer jeito). A cópia fica guardada até o vídeo de origem mudar."""
+    if src.stat().st_size <= limit:
+        return src
+    if out.exists() and out.stat().st_mtime >= src.stat().st_mtime and out.stat().st_size <= limit:
+        return out
+    info = probe(src)
+    audio = 128_000 if info.has_audio else 0
+    video = int(limit * 8 * 0.92 / max(info.duration, 1.0)) - audio  # 8% de folga para o contêiner e a variação
+    if video < 400_000:
+        raise ValueError("O vídeo é longo demais para o compartilhamento do celular: baixe pelo computador.")
+    part = out.with_name(out.stem + ".parcial.mp4")
+    cmd = [ffmpeg_exe(), "-v", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
+           "-c:v", "libx264", "-preset", "veryfast", "-b:v", str(video), "-maxrate", str(video),
+           "-bufsize", str(video * 2), "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
+           "-color_trc", "bt709", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(part)]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        part.unlink(missing_ok=True)
+        raise ValueError(f"O ffmpeg não conseguiu preparar o vídeo ({done.stderr.strip()[-200:]}).")
+    part.replace(out)
+    return out

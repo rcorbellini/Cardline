@@ -6692,8 +6692,15 @@ async function spShare(r) {  // pelo app: YouTube, Instagram e TikTok publicam n
   const text = captionFor(null);
   try { await navigator.clipboard.writeText(text); } catch { /* sem permissão: o usuário copia à mão */ }
   if (sp.share?.file) {  // segundo toque: o arquivo já está pronto e o compartilhamento abre na hora
-    try { await navigator.share({ files: [sp.share.file], title: $('#sp-title').value, text }); }
-    catch (e) { if (e.name !== 'AbortError') notice('Não consegui abrir o compartilhamento', e.message); }
+    const file = sp.share.file;
+    try { await navigator.share({ files: [file], title: $('#sp-title').value, text }); }
+    catch (e) {
+      if (e.name === 'AbortError') return;
+      const a = document.createElement('a');  // o aparelho recusou o arquivo: baixa, para postar pela galeria
+      a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+      notice('O celular não abriu o compartilhamento', 'Baixei o vídeo e copiei a legenda: poste pelo app da rede, escolhendo o vídeo na galeria, e depois vincule o link aqui.');
+    }
     return;
   }
   const probe = new File([''], 'video.mp4', { type: 'video/mp4' });
@@ -6701,7 +6708,10 @@ async function spShare(r) {  // pelo app: YouTube, Instagram e TikTok publicam n
     sp.share = { loading: true };
     renderSocial(r);
     try {
-      const blob = await (await fetch(src)).blob();
+      // a versão para compartilhar: abaixo de 50 MB, o limite do Chrome do Android
+      const res = await fetch(`/api/runs/${r.id}/share?variant=${variant}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `erro ${res.status}`);
+      const blob = await res.blob();
       sp.share = { file: new File([blob], `cardline-${r.id}.mp4`, { type: 'video/mp4' }) };
     } catch (e) { sp.share = null; notice('Não consegui baixar o vídeo', e.message); }
     renderSocial(r);

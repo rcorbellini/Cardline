@@ -944,6 +944,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/social/stats?max_age=1800` | atualiza os números dos posts no YouTube e no Instagram |
 | POST | `/api/runs/{id}/posts/{rede}` | `{"title", "caption", "privacy", "variant", "tags"}`: posta pela API (`youtube` ou `instagram`, em segundo plano); com `"publish_at": "2026-10-08T21:30:00Z"`, programa |
 | DELETE | `/api/runs/{id}/scheduled/{rede}` | cancela a publicação que o cardline faria na hora marcada (ou descarta a que falhou) |
+| GET | `/api/runs/{id}/share?variant=narrado` | o vídeo para o compartilhamento do celular: o próprio até 45 MB; acima, uma cópia guardada que cabe (o Chrome do Android recusa arquivo acima de 50 MB) |
 | PUT | `/api/runs/{id}/posts` | `{"url": "…"}`: vincula um post já feito (YouTube, Instagram ou TikTok, reconhecido pelo link) |
 | PATCH / DELETE | `/api/runs/{id}/packs/{uid}` | registro de selados: `{"set": "9"}` corrige o set e `{"value": 40, "currency": "BRL"}` fixa o valor do booster (`null` volta ao mercado); DELETE tira (`/restore` devolve) |
 | POST | `/api/runs/{id}/packs` | `{"set": "9", "t": 48.5}`: inclui um booster que a identificação não pegou |
