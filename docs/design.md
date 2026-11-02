@@ -707,6 +707,16 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Editores com linha do tempo em camadas (lidos em 02/11/2026, em guias, sem abrir os apps), para a proposta do editor de
+  vídeo (artifact "Editor de vídeo do cardline", ainda não aprovada): CapCut (dividir no cursor, as pontas que cortam,
+  velocidade 2×/4×/8× e em curva, o áudio embaixo do vídeo, a pinça na linha do tempo, a linha que corre por baixo do
+  cursor fixo; [Primal Video](https://primalvideo.com/video-creation/editing/capcut-video-editing-tutorial/),
+  [Filmora](https://filmora.wondershare.com/advanced-video-editing/capcut-timeline.html)), Edits do Instagram (camadas
+  empilhadas, tocar na camada antes de mexer, velocidade até 10×, a biblioteca de efeitos sonoros;
+  [NapoleonCat](https://napoleoncat.com/blog/instagram-edits/)), os modelos do CapCut
+  ([MiraCamp](https://www.miracamp.com/learn/capcut/make-a-template)) e a edição guardada como lista JSON que a prévia e o
+  servidor leem igual ([Descript na FOSDEM 2026](https://fosdem.org/2026/events/attachments/ZFUHDH-bridging_the_gap_between_browser_and_backend_media_processing/slides/266741/presentat_001td9g.pdf)).
+  A âncora nas cartas e a etiqueta na emenda do corte são interpretação nossa.
 - Editores de vídeo (lidos em 28/10/2026, em guias e páginas de ajuda; não abrimos os apps), para separar o antes e o depois de
   enviar e para o Estúdio: CapCut (a prévia, a linha do tempo e a barra de ferramentas embaixo; tocar no texto da prévia
   escolhe), Edits do Instagram (o desfazer acima da linha do tempo; o vídeo entra primeiro, a edição vem depois), TikTok
