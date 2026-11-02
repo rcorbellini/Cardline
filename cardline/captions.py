@@ -39,6 +39,7 @@ PALETTE = ["#FFFFFF", "#FFD60A", "#FF9230", "#FF453A", "#FF375F", "#BF5AF2", "#0
 DEFAULT_COLOR = {"destaque": "#FFD60A", "manga": "#FFD60A", "placa": "#FFD60A", "arco": "#FFFFFF"}
 MAX_CHARS = 60
 SIZES = (40, 150)  # o tamanho do texto, em % do tamanho do estilo (100 = o do estilo, que não fica guardado)
+DURS = (1.0, 8.0)  # quanto o texto fica na tela, em segundos, quando a pessoa escolhe (sem escolher, vem de `duration`)
 TURN = 180  # o giro do texto, em graus no sentido do relógio (como a página mostra), de -180 a 180 (0 não fica guardado)
 FONT_FILES = {"poppins": "Poppins-ExtraBold.ttf", "bangers": "Bangers-Regular.ttf", "anton": "Anton-Regular.ttf"}
 OUTLINE = (12, 14, 24, 255)
@@ -67,7 +68,26 @@ def clean(screen: dict | None) -> dict | None:
         out["tamanho"] = size
     if turn := turn_of(screen):
         out["giro"] = turn
+    if (dur := dura_of(screen)) is not None:
+        out["dura"] = dur
     return out
+
+
+def dura_of(screen: dict) -> float | None:
+    """Quanto o texto fica na tela, escolhido na linha do tempo (uma casa, entre `DURS`), ou None (o automático)."""
+    try:
+        dur = float(screen.get("dura"))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(dur):
+        return None
+    return round(max(DURS[0], min(DURS[1], dur)), 1)
+
+
+def on_screen(text: str, screen: dict | None) -> float:
+    """Quanto o texto fica na tela: o escolhido ou o automático (`duration`)."""
+    dur = dura_of(screen) if screen else None
+    return dur if dur is not None else duration(text)
 
 
 def size_of(screen: dict) -> int:
@@ -421,7 +441,7 @@ def piece(text: str, screen: dict, t0: float, size: tuple[int, int], layout: Lay
     peça), reduzido para o quadro da página (`width` de largura), e onde ele fica no vídeo: o centro (`x`, `y`) e a caixa
     sem o giro (`w`, `h`), em frações do quadro. O lugar automático ("fora da carta") é o que o vídeo usa naquele trecho."""
     W, H = size
-    dur = duration(text)
+    dur = on_screen(text, screen)
     screen = resolve(screen, text, t0, dur, layout, size)
     img = sprite(text, screen["estilo"], screen["cor"], round(min(W, H) * size_of(screen) / 100))
     cx, cy = center(screen, img.size, size)

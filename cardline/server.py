@@ -51,7 +51,7 @@ from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_re
 from .config import Settings
 from .index import image_path, indexed_sets
 from .money import CURRENCIES, money_for, to_usd, usd_brl
-from .overlay import LAYOUT_LOGOS, LAYOUT_SIZES, LOGO_MARGIN, LOGO_SIZE, parse_colors, parse_layout, timing
+from .overlay import LAYOUT_LOGOS, LAYOUT_SIZES, LOGO_MARGIN, LOGO_SIZE, parse_colors, parse_layout, parse_timeline, timing
 from . import overlay as overlay_mod
 from .video import ffmpeg_exe, probe
 
@@ -574,6 +574,7 @@ class RunPatch(BaseModel):
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     layout: dict | None = None  # o lugar das peças do vídeo mexidas no Estúdio ({"logo": {x, y, s, r, o}, "brand": …}); null volta ao padrão
+    timeline: dict | None = None  # os tempos mexidos na linha do tempo do Estúdio ({"intro": s, "outro": s}); null volta ao padrão
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
     list_progress: bool | None = None  # na abertura: o vídeo mostra a evolução das listas
@@ -1147,7 +1148,8 @@ def create_app(settings: Settings) -> FastAPI:
                                 "writer": script.get("writer"), "voz": script.get("voz") or settings.narration_voice}
             if out["narration"]["enabled"]:  # para a página prender as falas na capa, nas cartas e no resumo
                 meta = timing(folder / "overlay.mp4")
-                out["narration"].update(intro=meta.get("intro", 0.0), summary=meta.get("summary"))
+                out["narration"].update(intro=meta.get("intro", 0.0), summary=meta.get("summary"),
+                                        script_intro=script.get("intro", meta.get("intro", 0.0)))
             if scan and run["kind"] in pipeline.VIDEO_KINDS:
                 names = {r["code"]: r["name"] for r in c.execute("SELECT code, name FROM sets")}
                 site = social.site_name(settings.public_url)  # o convite da legenda: "feito pelo www.cardline.com.br"
@@ -2013,7 +2015,7 @@ def create_app(settings: Settings) -> FastAPI:
         kind: str = "abertura", narration: bool = False, narration_mode: str | None = None, music: str | None = None, music_volume: int | None = None,
         logo_name: str | None = Query(None, alias="logo"),
         sealed_id: int | None = None, sealed_qty: int = 1, upload_id: str | None = Query(None, alias="upload"),
-        game: str = "lorcana", partners: bool = False, colors: str | None = None, layout: str | None = None, top_cards: bool = False, mute: bool = False,
+        game: str = "lorcana", partners: bool = False, colors: str | None = None, layout: str | None = None, timeline: str | None = None, top_cards: bool = False, mute: bool = False,
         list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
         lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao", collection: bool = True,
     ):
@@ -2048,6 +2050,7 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             theme = parse_colors(colors)  # as cores do overlay; as padrão viram None
             spots = parse_layout(layout)  # o lugar dos logos (JSON); o padrão vira None
+            times = parse_timeline(timeline)  # quanto duram a capa e o resumo (JSON); o padrão vira None
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         list_ids: list[int] = []
@@ -2117,7 +2120,7 @@ def create_app(settings: Settings) -> FastAPI:
                     music=music_mod.valid(settings, me(), music) if music else None, music_volume=music_volume,
                     logo=logo_name or None,
                     sealed=(sealed_id, max(1, sealed_qty)) if sealed_id else None, user_id=me(), game=game,
-                    hold=hold, partners=partners and kind == "abertura", colors=theme, layout=spots, top_cards=top_cards, mute=mute,
+                    hold=hold, partners=partners and kind == "abertura", colors=theme, layout=spots, timeline=times, top_cards=top_cards, mute=mute,
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
                     more_sets=[c.strip() for c in more_sets.split(",") if c.strip()] if more_sets else None,
                     video_mode=video_mode or None, collection=collection,
@@ -2143,7 +2146,7 @@ def create_app(settings: Settings) -> FastAPI:
             used.update(currency=(currency or paid_currency).upper(), overlay=overlay, narration=narration,
                         narration_mode=narration_mode or "voz", music=music or None,
                         music_volume=music_mod.volume_of(music_volume),
-                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme, layout=spots, mute=mute, brand=brand)
+                        logo=bool(logo_name), logo_name=logo_name or None, colors=theme, layout=spots, timeline=times, mute=mute, brand=brand)
         if kind == "abertura":
             used["top_cards"] = top_cards
             used["list_progress"] = list_progress
@@ -2706,6 +2709,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "colors", parse_colors(body.colors))
             if "layout" in sent:
                 pipeline.update_video_option(settings, run_id, "layout", parse_layout(body.layout))
+            if "timeline" in sent:
+                pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
             if "top_cards" in sent and body.top_cards is not None:
                 if run_row(run_id)["kind"] != "abertura":
                     raise ValueError("As cartas mais valiosas na capa são da abertura de booster.")
@@ -2734,8 +2739,8 @@ def create_app(settings: Settings) -> FastAPI:
         remember_style(run_row(run_id, write=True), sent)
         return {"ok": True}
 
-    STYLE_PREFS = {"currency", "narration", "narration_mode", "music", "music_volume", "logo", "colors", "layout", "top_cards",
-                   "mute", "brand", "list_progress"}
+    STYLE_PREFS = {"currency", "narration", "narration_mode", "music", "music_volume", "logo", "colors", "layout", "timeline",
+                   "top_cards", "mute", "brand", "list_progress"}
 
     def remember_style(run, sent: set[str]) -> None:
         """O vídeo se ajusta depois de enviar (o Estúdio): o que a pessoa mexeu vira o estilo da próxima pipeline, como as
@@ -2745,7 +2750,7 @@ def create_app(settings: Settings) -> FastAPI:
         o = json.loads(run["options"])
         values = {"currency": o.get("currency"), "narration": bool(o.get("narration")), "narration_mode": o.get("narration_mode") or "voz",
                   "music": o.get("music"), "music_volume": music_mod.volume_of(o.get("music_volume")), "colors": o.get("colors"),
-                  "layout": o.get("layout"), "top_cards": bool(o.get("top_cards")), "mute": bool(o.get("mute")),
+                  "layout": o.get("layout"), "timeline": o.get("timeline"), "top_cards": bool(o.get("top_cards")), "mute": bool(o.get("mute")),
                   "brand": o.get("brand") is not False, "list_progress": bool(o.get("list_progress"))}
         used = {k: values[k] for k in sent & STYLE_PREFS if k in values}
         if "narration" in sent or "narration_mode" in sent:
@@ -2837,11 +2842,43 @@ def create_app(settings: Settings) -> FastAPI:
                     "label": f"{n} · {c.get('set_name') or names.get(c['set'], 'Booster') if sealed else overlay_mod.card_name(c)}"}
                    for n, c in enumerate(items, 1)]
         return {"size": list(size), "t": t, "frame": "data:image/jpeg;base64," + base64.b64encode(frame).decode() if frame else None,
-                "moments": moments, **parts}
+                "moments": moments, "plan": studio_plan(run, options, items, info.duration), **parts}
+
+    def studio_plan(run, options: dict, items: list[dict], duration: float) -> dict:
+        """Os tempos do vídeo como ele vai sair, com os tempos mexidos na linha do tempo: a capa, cada carta, o resumo e os
+        aplausos. As cartas mais valiosas na capa contam como achadas (a busca delas é do gerador do vídeo)."""
+        times = options.get("timeline")
+        chase = bool(options.get("top_cards")) and run["kind"] == "abertura"
+        intro = overlay_mod.intro_seconds(settings, times, chase)
+        out = overlay_mod.plan(items, duration, intro, overlay_mod.outro_seconds(settings, times), run["paid_usd"])
+        out["cards"] = [round(c["t"], 3) for c in items]
+        out["default_intro"] = overlay_mod.intro_seconds(settings, None, chase)
+        out["default_outro"] = settings.outro_seconds
+        out["sounds"] = settings.card_sound_volume > 0
+        if settings.celebration_volume <= 0:
+            out["celebration"] = None
+        return out
+
+    preview_lock = threading.Lock()
+
+    @app.get("/api/runs/{run_id}/studio/video")
+    def studio_video(run_id: int):
+        """A cópia leve do vídeo enviado (540p) para a prévia do Estúdio tocar a linha do tempo. A primeira vez demora o
+        tempo de converter; depois fica guardada na pasta da pipeline."""
+        run = run_row(run_id, write=True)
+        video = settings.root / run["video"]
+        if run["kind"] not in pipeline.VIDEO_KINDS or not video.is_file() or photos.is_photo(video):
+            raise HTTPException(409, "Esta pipeline não tem vídeo para a prévia.")
+        try:
+            with preview_lock:
+                path = video_mod.preview_copy(video, settings.root / run["dir"] / "previa.mp4")
+        except (ValueError, SystemExit) as e:
+            raise HTTPException(502, str(e)) from e
+        return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, max-age=3600"})
 
     @app.get("/api/runs/{run_id}/studio/text")
     def studio_text(run_id: int, t: float, texto: str, estilo: str = "destaque", cor: str | None = None, pos: str | None = None,
-                    tamanho: int | None = None, x: float | None = None, y: float | None = None):
+                    tamanho: int | None = None, x: float | None = None, y: float | None = None, dura: float | None = None):
         """Um texto do roteiro como peça do Estúdio: o desenho dele (sem o giro, que a página aplica) e onde ele fica no
         instante `t` do vídeo editado, em frações do quadro. O lugar "fora da carta" desvia da carta, da etiqueta e do
         painel daquele trecho, como no vídeo."""
@@ -2858,7 +2895,7 @@ def create_app(settings: Settings) -> FastAPI:
                 layout = narration.scene(narration.timeline(settings, run, folder), folder)
             except (OSError, ValueError, KeyError, RuntimeError, SystemExit, subprocess.CalledProcessError):
                 pass
-        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y})
+        screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y, "dura": dura})
         img, place = captions.piece(text, screen, t, probe(video).scaled(settings.output_short_side), layout)
         buf = io.BytesIO()
         img.save(buf, "PNG")

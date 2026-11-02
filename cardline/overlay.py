@@ -138,6 +138,64 @@ LAYOUT_SIZES = {"hud": (0.8, 1.25), "tag": (0.8, 1.3)}
 HUD_PLACES = ("alto", "baixo")
 
 
+INTRO_RANGE = (1.5, 8.0)  # a capa, quando a pessoa estica na linha do tempo do Estúdio (segundos)
+OUTRO_RANGE = (2.0, 8.0)  # o resumo do fim
+
+
+def parse_timeline(value: dict | str | None) -> dict | None:
+    """Os tempos do vídeo mexidos na linha do tempo do Estúdio: `intro` (quanto a capa dura) e `outro` (o resumo), em
+    segundos com uma casa. Só fica o que veio; vazio vira None (os tempos padrão)."""
+    if value in (None, "", {}):
+        return None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError as e:
+            raise ValueError("Tempos do vídeo inválidos.") from e
+    if not isinstance(value, dict):
+        raise ValueError("Tempos do vídeo inválidos.")
+    out = {}
+    for key, (lo, hi) in (("intro", INTRO_RANGE), ("outro", OUTRO_RANGE)):
+        v = _num(value.get(key))
+        if v is not None:
+            out[key] = round(max(lo, min(hi, v)), 1)
+    return out or None
+
+
+def intro_seconds(settings: Settings, tl: dict | None, chase: bool) -> float:
+    """Quanto a capa dura: a da linha do tempo ou a padrão (mais um pouco com as cartas mais valiosas). Sem capa na
+    configuração (0), não há capa."""
+    base = max(0.0, settings.intro_seconds)
+    if base <= 0:
+        return 0.0
+    if tl and tl.get("intro") is not None:
+        return tl["intro"]
+    return base + (CHASE_EXTRA if chase else 0.0)
+
+
+def outro_seconds(settings: Settings, tl: dict | None) -> float:
+    return tl["outro"] if tl and tl.get("outro") is not None else settings.outro_seconds
+
+
+def plan(cards: list[dict], duration: float, intro: float, outro: float, paid_usd: float | None = None) -> dict:
+    """Os tempos do vídeo com overlay, sem desenhar nada (o Estúdio mostra na linha do tempo): a capa, o vídeo enviado,
+    o último quadro parado até a soma terminar, o resumo e o fim. `cards` são as do scan (o `t` no vídeo enviado)."""
+    arrive = [c["t"] + POP_IN + FLY for c in cards]
+    video = max(duration, max(arrive, default=0.0) + COUNT_UP + 0.4)
+    celebration, before = None, 0.0
+    if paid_usd:
+        for k in sorted(range(len(cards)), key=lambda k: arrive[k]):
+            price = cards[k].get("price_usd") or 0.0
+            if price and before + price >= paid_usd:
+                celebration = round(intro + arrive[k] + COUNT_UP * min(1.0, (paid_usd - before) / price), 3)
+                break
+            before += price
+    summary = intro + video
+    return {"intro": round(intro, 3), "duration": round(duration, 3), "hold": round(video - duration, 3),
+            "summary": round(summary, 3), "outro": round(outro, 3), "end": round(summary + outro, 3),
+            "celebration": celebration}
+
+
 def _num(v) -> float | None:
     try:
         f = float(v)
@@ -1576,14 +1634,15 @@ def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
     colors: dict | None = None, top_cards: bool = False, mute: bool = False, list_events: list[list[dict]] | None = None,
-    brand: bool = False, layout: dict | None = None,
+    brand: bool = False, layout: dict | None = None, times: dict | None = None,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
     `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com
     `list_events` (por carta, a evolução de cada lista em que ela é nova: `lists.run_progress`), a carta nova para uma
     lista ganha o cartão dela com a barra subindo. Com `mute`,
     o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta). `layout`: o lugar
-    das peças que a pessoa mexeu no Estúdio (`parse_layout`)."""
+    das peças que a pessoa mexeu no Estúdio (`parse_layout`). `times`: quanto duram a capa e o resumo, mexidos na linha
+    do tempo (`parse_timeline`)."""
     sealed = scan.get("kind") == "lacrados"
     if not (scan["packs"] if sealed else scan["cards"]):
         raise RuntimeError("Nenhum booster identificado; nada para sobrepor." if sealed
@@ -1593,13 +1652,13 @@ def render(
     size = info.scaled(settings.output_short_side)
     con = db.connect(settings.db_path)
     icons, names = set_art(settings, con, scan)
-    intro = max(0.0, settings.intro_seconds)
     chase = []
-    if top_cards and not sealed and intro > 0:  # o set de cada booster é o mais comum entre as cartas dele
+    if top_cards and not sealed and settings.intro_seconds > 0:  # o set de cada booster é o mais comum entre as cartas dele
         packs = {c["pack"] for c in scan["cards"]}
         chase = chase_cards(settings, con, sorted({Counter(c["set"] for c in scan["cards"] if c["pack"] == p)
                                                    .most_common(1)[0][0] for p in packs}))
-        intro += CHASE_EXTRA if chase else 0.0
+    intro = intro_seconds(settings, times, bool(chase))
+    outro = outro_seconds(settings, times)
     corner = settings.logo_corner if settings.logo_corner in CORNERS else CORNERS[0]
     paid_as = (paid, paid_currency or "BRL") if paid else None
     theme = Theme.of(colors)
@@ -1667,7 +1726,7 @@ def render(
     bg = bg.astype(np.float32)
     panel = ov.summary()
     out_frame = canvas
-    for j in range(int(settings.outro_seconds * FPS)):
+    for j in range(int(outro * FPS)):
         x = clamp01(j / (0.45 * FPS))
         out_frame = (last * (1 - x) + bg * x).astype(np.uint8)
         e = ease_out_back(x)
@@ -1701,7 +1760,7 @@ def render(
     image.thumbnail((720, 720))
     image.save(out.with_suffix(".jpg"), quality=85)
     timing = {"intro": intro, "summary": round(summary_at, 3), **({"layout": layout} if layout else {}),
-              "end": round(summary_at + int(settings.outro_seconds * FPS) / FPS, 3), **effects,
+              "end": round(summary_at + int(outro * FPS) / FPS, 3), **effects,
               "chase": [{"card_id": c["card_id"], "price_usd": c["price_usd"], "foil": c["foil"]} for c in chase]}
     if mute:
         timing["mute"] = True  # a narração lê daqui: sem o som original, ela também não o mistura

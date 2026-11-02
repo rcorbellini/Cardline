@@ -216,3 +216,26 @@ def share_copy(src: Path, out: Path, limit: int = SHARE_LIMIT) -> Path:
         raise ValueError(f"O ffmpeg não conseguiu preparar o vídeo ({done.stderr.strip()[-200:]}).")
     part.replace(out)
     return out
+
+
+def preview_copy(src: Path, out: Path, short_side: int = 540) -> Path:
+    """A cópia leve do vídeo enviado para a prévia do Estúdio tocar no celular (H.264, `short_side` no lado menor, 30
+    quadros, o som em AAC). Fica guardada até o vídeo de origem mudar."""
+    if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+        return out
+    info = probe(src)
+    w, h = info.scaled(short_side)
+    part = out.with_name(out.stem + ".parcial.mp4")
+    tone = "zscale=t=linear:npl=100,tonemap=hable,zscale=t=bt709:m=bt709:r=tv," if info.hdr else ""
+    cmd = [ffmpeg_exe(), "-v", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
+           "-vf", f"{tone}scale={w}:{h},fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+           "-g", "15", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(part)]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0 and tone:  # o ffmpeg sem o zscale: a cópia sai sem a conversão do HDR (só para olhar)
+        cmd[cmd.index("-vf") + 1] = f"scale={w}:{h},fps=30,format=yuv420p"
+        done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        part.unlink(missing_ok=True)
+        raise ValueError(f"O ffmpeg não conseguiu preparar a prévia ({done.stderr.strip()[-200:]}).")
+    part.replace(out)
+    return out

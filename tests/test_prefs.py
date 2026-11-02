@@ -1,3 +1,4 @@
+import json
 import subprocess
 
 import pytest
@@ -33,7 +34,7 @@ def test_the_next_pipeline_starts_with_the_options_of_the_last_one(client, tmp_p
                     "&colors=%23112233,%23ff0000,%23FFFFFF", content=first).json()
     colors = {"panel": "#112233", "accent": "#FF0000", "text": "#FFFFFF"}
     assert r["prefs"] == {"verify": False, "detect_foil": False, "currency": "BRL", "overlay": True, "narration": False, "narration_mode": "voz", "music": None, "music_volume": 50, "logo": False,
-                          "logo_name": None, "colors": colors, "layout": None, "mute": False, "top_cards": False, "list_progress": False, "brand": True}  # os parceiros: vale por vídeo
+                          "logo_name": None, "colors": colors, "layout": None, "timeline": None, "mute": False, "top_cards": False, "list_progress": False, "brand": True}  # os parceiros: vale por vídeo
     assert client.get("/api/auth/me").json()["prefs"] == r["prefs"]
     assert client.get(f"/api/runs/{r['id']}").json()["options"]["colors"] == colors
     # o cadastro só tem a conferência: o resto fica como a abertura deixou
@@ -130,3 +131,35 @@ def test_the_studio_draws_the_panel_and_the_tag_like_the_video(client, tmp_path)
     assert low["hud"]["y"] > 0.8 and low["hud"]["pos"] == "baixo" and low["tag"]["s"] == 1.2
     assert low["tag"]["y"] < 0.4  # a etiqueta subiu para cima da carta: embaixo é do painel
     assert client.get(f"/api/runs/{run_id}/studio", params={"colors": "azul"}).status_code == 400
+
+
+def test_the_studio_timeline_stretches_the_cover_and_the_summary_and_the_next_pipeline_keeps_it(client, tmp_path):
+    """A linha do tempo do Estúdio estica a capa e o resumo: o plano dos tempos (o mesmo do gerador do vídeo) anda junto, o
+    vídeo fica desatualizado e a próxima pipeline sai com os mesmos tempos. A cópia leve do vídeo toca a prévia."""
+    from cardline.collection import save_scan
+
+    run_id = client.post("/api/runs?filename=a.mp4&paid=5&paid_currency=USD", content=video(tmp_path / "a.mp4", 3)).json()["id"]
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    folder = tmp_path / con.execute("SELECT dir FROM runs WHERE id = ?", (run_id,)).fetchone()["dir"]
+    save_scan(folder, {"sets": ["1"], "cards": [
+        {"card_id": "a", "name": "Barata", "set": "1", "rarity": "Common", "foil": False, "pack": 1, "t": 0.5, "price_usd": 2.0},
+        {"card_id": "b", "name": "Cara", "set": "1", "rarity": "Rare", "foil": False, "pack": 1, "t": 2.8, "price_usd": 9.0}]})
+    with con:
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+    plan = client.get(f"/api/runs/{run_id}/studio", params={"t": 1.0}).json()["plan"]
+    assert plan["intro"] == 3.0 and plan["outro"] == 4.0 and plan["cards"] == [0.5, 2.8]
+    assert plan["hold"] > 0  # a última carta chega perto do fim: o último quadro fica até a soma terminar
+    assert plan["summary"] == pytest.approx(3.0 + 3.0 + plan["hold"]) and plan["end"] == pytest.approx(plan["summary"] + 4.0)
+    assert plan["celebration"] > 3.0 + 2.8  # a soma passa dos US$ 5 pagos na carta cara
+    assert client.patch(f"/api/runs/{run_id}", json={"timeline": {"intro": 5.25, "outro": 99}}).status_code == 200
+    row = con.execute("SELECT options, resume_from FROM runs WHERE id = ?", (run_id,)).fetchone()  # as cartas de teste não estão no catálogo
+    assert json.loads(row["options"])["timeline"] == {"intro": 5.2, "outro": 8.0} and row["resume_from"] == "overlay"
+    later = client.get(f"/api/runs/{run_id}/studio", params={"t": 1.0}).json()["plan"]
+    assert later["intro"] == 5.2 and later["end"] == pytest.approx(plan["end"] + 2.2 + 4.0)
+    assert client.get("/api/auth/me").json()["prefs"]["timeline"] == {"intro": 5.2, "outro": 8.0}
+    preview = client.get(f"/api/runs/{run_id}/studio/video")
+    assert preview.status_code == 200 and preview.headers["content-type"] == "video/mp4" and (folder / "previa.mp4").exists()
+    # a próxima pipeline já nasce com os tempos (vêm das preferências, no formulário)
+    second = client.post("/api/runs?filename=b.mp4&timeline=%7B%22intro%22%3A%204%7D", content=video(tmp_path / "b.mp4", 2)).json()
+    assert client.get(f"/api/runs/{second['id']}").json()["options"]["timeline"] == {"intro": 4.0}

@@ -441,3 +441,20 @@ def test_the_cardline_logo_stamps_the_top_left_corner_and_pushes_a_left_logo_to_
     f2 = np.zeros((1920, 1080, 3), np.uint8)
     plain.stamp(f2)
     assert not f2.any()
+
+
+def test_the_timeline_times_change_the_cover_and_the_summary_and_the_default_stays(tmp_path):
+    """Sem tempos da linha do tempo, a capa e o resumo são os de sempre (o vídeo sai igual); com eles, valem os escolhidos,
+    nos limites. Sem capa na configuração, esticar não cria uma."""
+    from cardline.config import Settings
+    from cardline.overlay import intro_seconds, outro_seconds, parse_timeline, plan
+
+    s = Settings(root=tmp_path)
+    assert parse_timeline(None) is None and parse_timeline({}) is None and parse_timeline({"intro": "x"}) is None
+    assert parse_timeline('{"intro": 0.2, "outro": 4.44}') == {"intro": 1.5, "outro": 4.4}
+    assert intro_seconds(s, None, False) == s.intro_seconds and intro_seconds(s, None, True) == s.intro_seconds + 1.0
+    assert intro_seconds(s, {"intro": 6.0}, True) == 6.0 and outro_seconds(s, {"outro": 2.5}) == 2.5
+    assert intro_seconds(Settings(root=tmp_path, intro_seconds=0), {"intro": 6.0}, False) == 0.0
+    p = plan([{"t": 1.0, "price_usd": 1.0}, {"t": 9.0, "price_usd": 4.0}], 10.0, 3.0, 4.0, paid_usd=3.0)
+    assert p["hold"] == pytest.approx(9.0 + 0.35 + 0.75 + 0.5 + 0.4 - 10.0) and p["end"] == pytest.approx(p["summary"] + 4.0)
+    assert 3.0 + 9.0 + 1.1 < p["celebration"] < 3.0 + 9.0 + 1.1 + 0.5  # no meio da contagem da carta que passa do pago

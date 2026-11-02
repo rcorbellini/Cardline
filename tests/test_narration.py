@@ -707,3 +707,14 @@ def test_a_recorded_line_replaces_the_narrator_and_needs_no_text(settings, monke
         {"card_id": "a", "t": 1.0, "name": "Mickey", "rarity": "Common", "foil": False, "pack": 1, "price_usd": 0.1}]})
     msg = narration.narrate(settings, run_row(settings, run_id), folder, no_progress)
     assert msg.startswith("1 fala · roteiro editado")
+
+
+def test_a_text_stays_on_screen_for_the_time_chosen_on_the_timeline():
+    """Esticar o texto na linha do tempo guarda quanto ele fica na tela (`dura`); sem isso, vale o tempo de ler."""
+    from cardline import captions
+
+    auto = captions.on_screen("Que carta!", {"estilo": "destaque"})
+    assert auto == captions.duration("Que carta!")
+    screen = captions.clean({"estilo": "manga", "dura": 6.27})
+    assert screen["dura"] == 6.3 and captions.on_screen("Que carta!", screen) == 6.3
+    assert captions.clean({"dura": 30})["dura"] == 8.0 and "dura" not in captions.clean({"dura": "muito"})

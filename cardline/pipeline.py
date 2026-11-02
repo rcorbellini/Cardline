@@ -177,6 +177,7 @@ def create_run(
     partner_video: bool = False,
     colors: dict | None = None,
     layout: dict | None = None,
+    timeline: dict | None = None,
     top_cards: bool = False,
     mute: bool = False,
     lists: list[int] | None = None,
@@ -245,6 +246,8 @@ def create_run(
         options["colors"] = colors  # fundo dos painéis, destaque e texto do overlay
     if overlay and layout:
         options["layout"] = layout  # onde ficam os logos (e, com o tempo, as outras peças), mexidos no Estúdio
+    if overlay and timeline:
+        options["timeline"] = timeline  # quanto duram a capa e o resumo, mexidos na linha do tempo do Estúdio
     if overlay and top_cards and kind == "abertura":
         options["top_cards"] = True  # a capa mostra as cartas mais valiosas que podem sair no booster
     if overlay and mute:
@@ -790,7 +793,7 @@ def _overlay(ctx: RunContext) -> str:
     out = render(ctx.settings, scan, ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
                  bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events, brand,
-                 ctx.options.get("layout"))
+                 ctx.options.get("layout"), ctx.options.get("timeline"))
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
     if ctx.options.get("list_progress"):

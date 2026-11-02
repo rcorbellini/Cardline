@@ -992,7 +992,7 @@ def preview_sound(settings: Settings, run, folder: Path, volume: int, t: float, 
     scan_video = load_scan(folder).get("video")
     meta = timing(overlay)
     source = settings.root / scan_video if scan_video and not meta.get("mute") else None
-    screen = [(line["t"], captions.duration(line["texto"]), line["texto"], None)
+    screen = [(line["t"], captions.on_screen(line["texto"], line["tela"]), line["texto"], None)
               for line in (script or {}).get("lines", []) if line.get("tela")]
     base, music_bed, _ = tracks(overlay, clips, segments, tl.end, source, meta, screen, track)
     out = folder / "narracao" / "previa-musica.m4a"
@@ -1131,7 +1131,7 @@ def narrate(settings: Settings, run, folder: Path, progress) -> str:
     clips = [clip for clip in clips if clip]
     lines = script["lines"]
     segments = schedule(voiced, [dur for _, dur in clips])
-    screen = [(line["t"], captions.duration(line["texto"]), line["texto"], captions.clean(line["tela"]))
+    screen = [(line["t"], captions.on_screen(line["texto"], line["tela"]), line["texto"], captions.clean(line["tela"]))
               for line in lines if line.get("tela")]
     if screen:  # "fora da carta" vira um lugar no quadro, pelo que está na tela em cada trecho
         info = probe(folder / "overlay.mp4")
