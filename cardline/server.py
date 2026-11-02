@@ -44,6 +44,7 @@ from pydantic import BaseModel
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
+from . import templates as templates_mod
 from . import video as video_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -586,6 +587,11 @@ class RunPatch(BaseModel):
     more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
     video_mode: str | None = None  # no cadastro em vídeo: "pilha", "mesa" ou "fichario" ("" volta ao automático); identifica de novo
     scan_sets: dict | None = None  # o editor de sets: {"auto": bool, "sets": [...], "more": [...], "skip": [...]}; identifica de novo
+
+
+class TemplateBody(BaseModel):
+    name: str  # o nome do modelo ("Lorcana com narração"); o mesmo nome substitui o de antes
+    style: dict | None = None  # o estilo, no formato das preferências (cores, lugar, capa e resumo, som, roteiro)
 
 
 class DownloadBody(BaseModel):
@@ -2764,6 +2770,38 @@ def create_app(settings: Settings) -> FastAPI:
         if "logo" in sent:
             used.update(logo=bool(o.get("logo")), **({"logo_name": o["logo"]} if o.get("logo") else {}))
         auth.save_prefs(con(), me(), used)
+
+    @app.get("/api/templates")
+    def list_templates():
+        """Os modelos de estilo do vídeo da conta e quantos o plano guarda."""
+        return {"items": templates_mod.items(con(), me()), "limit": plans.template_limit(con(), settings, viewer().user)}
+
+    @app.post("/api/templates", status_code=201)
+    def save_template(body: TemplateBody):
+        """Guarda o estilo com um nome (o mesmo nome substitui o de antes)."""
+        try:
+            return templates_mod.save(con(), me(), body.name, body.style or {}, plans.template_limit(con(), settings, viewer().user))
+        except PermissionError as e:
+            raise HTTPException(403, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.patch("/api/templates/{template_id}")
+    def rename_template(template_id: str, body: TemplateBody):
+        try:
+            return templates_mod.rename(con(), me(), template_id, body.name)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.delete("/api/templates/{template_id}")
+    def delete_template(template_id: str):
+        try:
+            templates_mod.delete(con(), me(), template_id)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"ok": True}
 
     @app.put("/api/runs/{run_id}/narration")
     def save_script(run_id: int, body: ScriptBody):

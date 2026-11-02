@@ -2526,6 +2526,11 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-head h3 { margin: 0; flex: 1; min-width: 0; font-size: 15px; }
 .ed-head .linkbtn { flex: none; }
 .ed-adds { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-tplname { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ed-tplname input { flex: 1; width: 0; min-width: 0; }
+#ed-tpls { display: grid; gap: 8px; margin-top: 6px; }
+#ed-tpls .formrows .v { display: flex; gap: 14px; }
+#ed-tpls > .linkbtn { justify-self: start; }
 .ed-side { display: contents; }
 .ed-insp { order: 3; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; display: grid;
   grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; border-top: 1px solid var(--line); }

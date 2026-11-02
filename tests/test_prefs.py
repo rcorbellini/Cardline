@@ -163,3 +163,37 @@ def test_the_studio_timeline_stretches_the_cover_and_the_summary_and_the_next_pi
     # a próxima pipeline já nasce com os tempos (vêm das preferências, no formulário)
     second = client.post("/api/runs?filename=b.mp4&timeline=%7B%22intro%22%3A%204%7D", content=video(tmp_path / "b.mp4", 2)).json()
     assert client.get(f"/api/runs/{second['id']}").json()["options"]["timeline"] == {"intro": 4.0}
+
+
+@pytest.mark.contas
+def test_video_templates_keep_the_style_by_name_without_the_cuts_and_the_free_plan_keeps_two(tmp_path, monkeypatch):
+    """O modelo guarda o estilo do vídeo com um nome (o mesmo nome substitui o de antes), sem os cortes, que são de um vídeo.
+    O plano grátis guarda 2; o administrador, sem limite."""
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
+    with TestClient(create_app(settings)) as c:
+        con = db.connect(settings.db_path)
+        auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+        user = auth.upsert_user(con, "amiga@teste.dev", "Amiga")
+        c.cookies.set(auth.COOKIE, auth.new_session(con, user.id))
+        style = {"colors": {"panel": "#000000"}, "timeline": {"intro": 5, "segments": [{"de": 1, "ate": 3, "fora": True}]},
+                 "music": "spooky-waltz", "music_volume": 300, "narration": True, "narration_mode": "texto", "logo": False, "x": 1}
+        first = c.post("/api/templates", json={"name": "  Lorcana   escuro ", "style": style})
+        assert first.status_code == 201
+        t = first.json()
+        assert t["name"] == "Lorcana escuro" and t["style"] == {"narration": True, "logo": False, "narration_mode": "texto",
+            "music": "spooky-waltz", "music_volume": 100, "colors": {"panel": "#000000", "accent": "#F2C14E", "text": "#FFFFFF"},
+            "timeline": {"intro": 5.0}}  # sem os cortes nem o que não é do estilo
+        again = c.post("/api/templates", json={"name": "lorcana ESCURO", "style": {"mute": True}}).json()
+        assert again["id"] == t["id"] and again["style"] == {"mute": True}  # o mesmo nome: substitui
+        assert c.post("/api/templates", json={"name": "Magic", "style": {}}).status_code == 201
+        full = c.post("/api/templates", json={"name": "Pokémon", "style": {}})
+        assert full.status_code == 403 and "2 modelos" in full.json()["detail"]
+        assert [x["name"] for x in c.get("/api/templates").json()["items"]] == ["Magic", "lorcana ESCURO"]
+        assert c.get("/api/auth/me").json()["prefs"]["templates"][0]["name"] == "Magic"  # a página lê das preferências
+        assert c.patch(f"/api/templates/{t['id']}", json={"name": "Magic"}).status_code == 400  # o nome já existe
+        assert c.patch(f"/api/templates/{t['id']}", json={"name": "Escuro"}).json()["name"] == "Escuro"
+        assert c.delete(f"/api/templates/{t['id']}").json() == {"ok": True}
+        assert c.delete(f"/api/templates/{t['id']}").status_code == 404
+        assert c.post("/api/templates", json={"name": " ", "style": {}}).status_code == 400

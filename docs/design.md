@@ -1068,6 +1068,11 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
 - **Nada volta sozinho** (princípio 8): as opções vão num `PATCH` só, 600 ms depois da última mudança (`push`), e as falas
   num `PUT /narration` 700 ms depois (`saveScript`, que só limpa o rascunho se ninguém mexeu no meio). Pôr a primeira fala liga
   o roteiro; tirar todas, desliga. O desenho que o servidor devolve no meio de um gesto espera o dedo soltar.
+- **Modelos (02/11/2026):** no fim da ferramenta Estilo, a lista dos modelos (o nome, **Usar** e **Apagar**, como uma linha de
+  Ajustes) e o **Guardar este estilo como modelo** (abre o campo do nome no lugar; Enter guarda). O modelo guarda as cores, o
+  lugar das peças, a capa e o resumo, o som e o modo do roteiro, nunca os cortes nem os textos (são de um vídeo). Usar aplica
+  ao vídeo aberto e mantém os cortes. Na nova pipeline, a linha **Estilo do vídeo** (só com modelos guardados) escolhe entre
+  "Como a última pipeline" e cada modelo. O plano grátis guarda 2 (`plans.TEMPLATE_LIMITS`); ficam em `prefs.templates`.
 - **A página da pipeline ficou com o player, o Editar o vídeo e o resumo** ("suas cores · o seu logo · Música · 4 textos e 4
   falas"). O card do Roteiro saiu (02/11/2026, pedido do dono: "despoluir a tela principal da pipe"): tudo dele mora no Estúdio.
 

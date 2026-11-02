@@ -43,7 +43,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|feed|follow|events|comments|rankings|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   // o administrador mexe na pipeline de outra pessoa: o que muda vai como ele (sem o cabeçalho de "ver como"), o resto vai com ele
   const own = OWN.test(path) || (S.me?.admin && /^(POST|PUT|PATCH|DELETE)$/i.test(opts.method || 'GET') && /^\/api\/runs\/\d+/.test(path));
@@ -5028,9 +5028,10 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
             .filter(c => c in S.meta.rates).map(c => `<button type="button" data-cur="${c}" aria-pressed="${c === d.currency}">${sym(c)}</button>`).join('')}</span>`)}
           ${r.kind === 'abertura' ? formSwitch('ed-lists', 'Evolução das listas no vídeo', d.list_progress) : ''}</div>
           <div class="colorsui" id="ed-colors"></div>
-          <button type="button" class="linkbtn" data-reset="estilo">Voltar às cores padrão</button>`;
+          <button type="button" class="linkbtn" data-reset="estilo">Voltar às cores padrão</button><div id="ed-tpls"></div>`;
         setColors(q('#ed-colors'), d.colors);
       }
+      renderTemplates();
       return;
     }
     if (tool === 'capa') {
@@ -5093,6 +5094,40 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
         ${range('size', 'Tamanho', Math.round(lim[pick][0] * 100), Math.round(lim[pick][1] * 100), n.size, '%')}
         ${range('turn', 'Giro', -180, 180, n.turn, '°')}${range('fade', 'Transparência', 0, Math.round((1 - lim[pick][2]) * 100), n.fade, '%')}
         <button type="button" class="linkbtn" data-reset="${pick}">Voltar ao canto</button>` : ''}`;
+  }
+  // ---- os modelos: o estilo deste vídeo guardado com um nome, para usar de novo (sem os cortes e os textos, que são deste vídeo) ----
+  let tplNaming = false;
+  function renderTemplates() {
+    const box = q('#ed-tpls');
+    if (!box) return;
+    const tpls = S.me?.prefs?.templates || [], lim = S.quota?.templates;
+    box.innerHTML = `<div class="kvhead"><b>Modelos</b></div>
+      ${tpls.length ? `<div class="kv formrows">${tpls.map(t => setRow(esc(t.name), `<button type="button" class="linkbtn" data-tpl-use="${esc(t.id)}">Usar</button>
+        <button type="button" class="linkbtn danger" data-tpl-del="${esc(t.id)}">Apagar</button>`)).join('')}</div>` : ''}
+      ${tplNaming ? `<div class="ed-tplname"><input id="ed-tplname" maxlength="40" placeholder="Nome (ex.: Lorcana com narração)" aria-label="Nome do modelo">
+          <button type="button" class="btn ghost small" data-tpl="save">Guardar</button><button type="button" class="linkbtn" data-tpl="cancel">Cancelar</button></div>`
+        : '<button type="button" class="linkbtn" data-tpl="new">Guardar este estilo como modelo</button>'}
+      ${setNote(`O modelo guarda as cores, o lugar das peças, a capa e o resumo, o som e o roteiro. Os cortes e os textos ficam só neste vídeo.${
+        lim != null ? ` O seu plano guarda ${lim} modelos.` : ''} Na nova pipeline, escolha o modelo em “Estilo do vídeo”.`)}`;
+    if (tplNaming) q('#ed-tplname')?.focus();
+  }
+  const styleOf = () => ({ currency: d.currency, colors: d.colors, layout: d.layout, top_cards: d.top_cards, list_progress: d.list_progress,
+    timeline: d.timeline ? { intro: d.timeline.intro, outro: d.timeline.outro } : null, logo: !!d.logo, logo_name: d.logo || null,
+    brand: d.brand, mute: d.mute, music: d.music || null, music_volume: d.music_volume, narration: scripted, narration_mode: narrMode });
+  function useTemplate(t) {  // aplica o estilo do modelo a este vídeo (os cortes e os textos ficam)
+    const st = t.style || {};
+    remember();
+    d.colors = st.colors || null; d.layout = st.layout || null;
+    const segs = d.timeline?.segments, tl = { ...(st.timeline || {}), ...(segs ? { segments: segs } : {}) };
+    d.timeline = Object.keys(tl).length ? tl : null;
+    d.top_cards = !!st.top_cards; d.list_progress = !!st.list_progress; d.mute = !!st.mute;
+    d.brand = st.brand !== false || !canDropBrand();
+    if (st.logo && (st.logo_name || logoPick)) { logoPick = st.logo_name || logoPick; d.logo = logoPick; } else d.logo = '';
+    d.music = st.music && musicUrl(st.music) ? st.music : ''; d.music_volume = st.music_volume || S.meta.music?.volume || 50;
+    if (st.currency) d.currency = st.currency;
+    q('#ed-insp').innerHTML = '';
+    renderTool(); renderTimeline(); push(); load();
+    flash(`Modelo “${t.name}” aplicado.`);
   }
   function anchorName(T) {  // onde a fala está: na capa, numa carta ou no resumo
     const s = section(T), k = cardAt(T), items = itemsOf();
@@ -5284,6 +5319,23 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       l.voz = who === 'narrador' || !!l.gravacao;
       sel = `${who === 'ninguem' ? 'text' : 'voice'}:${curLine}`;
       scriptChanged(); renderTool(); renderTimeline();
+    } else if (b.dataset.tpl === 'new') { tplNaming = true; renderTemplates(); }
+    else if (b.dataset.tpl === 'cancel') { tplNaming = false; renderTemplates(); }
+    else if (b.dataset.tpl === 'save') {
+      flushColors();
+      b.disabled = true;
+      try {
+        const t = await api('/api/templates', json({ name: q('#ed-tplname').value, style: styleOf() }));
+        S.me.prefs = { ...S.me.prefs, templates: [t, ...(S.me.prefs?.templates || []).filter(x => x.id !== t.id)] };
+        tplNaming = false; renderTemplates(); flash(`Modelo “${t.name}” guardado.`);
+      } catch (e) { b.disabled = false; notice('Não deu para guardar o modelo', e.message); }
+    } else if (b.dataset.tplUse) { const t = (S.me?.prefs?.templates || []).find(x => x.id === b.dataset.tplUse); if (t) useTemplate(t); }
+    else if (b.dataset.tplDel) {
+      const t = (S.me?.prefs?.templates || []).find(x => x.id === b.dataset.tplDel);
+      if (!t || !await ask(`Apagar o modelo “${t.name}”?`, { ok: 'Apagar', danger: true, text: 'Os vídeos feitos com ele ficam como estão.' })) return;
+      try { await api(`/api/templates/${t.id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
+      S.me.prefs = { ...S.me.prefs, templates: (S.me.prefs?.templates || []).filter(x => x.id !== t.id) };
+      renderTemplates();
     } else if (b.dataset.vel) changePiece(+sel.slice(4), { vel: +b.dataset.vel });
     else if (b.dataset.fx === 'split') split();
     else if (b.dataset.fx === 'cut') { const k = +sel.slice(4); changePiece(k, { fora: true }); sel = null; showTool('video'); renderTimeline(); }
@@ -5341,6 +5393,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       remember(); d.music = ''; push(); renderTool(); renderTimeline();
     }
   });
+  insp.addEventListener('keydown', ev => { if (ev.target.id === 'ed-tplname' && ev.key === 'Enter') { ev.preventDefault(); q('#ed-tpls [data-tpl="save"]')?.click(); } });
   insp.addEventListener('change', async ev => {
     const t = ev.target;
     if (t.id === 'ed-top' || t.id === 'ed-lists') { remember(); d[t.id === 'ed-top' ? 'top_cards' : 'list_progress'] = t.checked; push(); return; }
@@ -5660,15 +5713,28 @@ function prepareNew() {
     ${S.me?.admin ? 'Baixe os sets que você vai abrir em <a href="#/admin/sets">Admin → Sets</a>.' : 'Peça para o administrador baixar os sets.'}`;
   // começa com as opções da última pipeline criada (guardadas na conta); a liberação para os parceiros, não: ela vale
   // por vídeo e precisa ser ligada a cada envio
-  const last = S.me?.prefs || {}, logoDef = S.meta.logo?.default || '', logoName = last.logo_name || logoDef;
+  newTpl = '';
+  newVideo = videoFrom(S.me?.prefs || {});
+  $('#opt-verify').checked = S.meta.verify.available && ((S.me?.prefs || {}).verify ?? S.meta.verify.default);
+  const fm = S.meta.foil;
+  $('#opt-foil').checked = !fm.unavailable && !!(S.me?.prefs || {}).detect_foil;
+  $('#opt-foil').disabled = !!fm.unavailable;
+  $('#opt-partners').checked = false;
+  loadSealedBoosters();
+  applyKind();
+}
+// o estilo do vídeo da nova pipeline: o da última (as preferências) ou o de um modelo por cima delas
+let newTpl = '';
+function videoFrom(last) {
+  const logoDef = S.meta.logo?.default || '', logoName = last.logo_name || logoDef;
   setNewCurrency(last.currency || S.meta.currency);
-  newVideo = {
+  const v = {
     overlay: last.overlay ?? true, colors: last.colors || null, top_cards: !!last.top_cards, list_progress: !!last.list_progress,
     logo: (last.logo ?? !!logoDef) ? logoName : '', logo_pick: logoName, brand: last.brand !== false || !canDropBrand(),
     mute: !!last.mute, music: musicUrl(last.music) ? last.music : '',  // a enviada que foi apagada não volta
     music_volume: last.music_volume || S.meta.music?.volume || 50,
     narration: !!last.narration, narration_mode: S.meta.narration?.unavailable ? 'texto' : last.narration_mode || 'voz',
-    layout: last.layout || null,
+    layout: last.layout || null, timeline: last.timeline ? { intro: last.timeline.intro, outro: last.timeline.outro } : null,
   };
   if (logoName && logoName !== logoDef) {  // o logo da última pode não existir mais: volta ao padrão
     const probe = new Image();
@@ -5679,13 +5745,7 @@ function prepareNew() {
     };
     probe.src = `/logos/${logoName}`;
   }
-  $('#opt-verify').checked = S.meta.verify.available && (last.verify ?? S.meta.verify.default);
-  const fm = S.meta.foil;
-  $('#opt-foil').checked = !fm.unavailable && !!last.detect_foil;
-  $('#opt-foil').disabled = !!fm.unavailable;
-  $('#opt-partners').checked = false;
-  loadSealedBoosters();
-  applyKind();
+  return v;
 }
 const NARR_LABEL = {
   voz: s => `Um narrador comenta ${s ? 'a pilha de selados' : 'a abertura'} sem dar spoiler (voz em português, ~2 min a mais)`,
@@ -5697,13 +5757,22 @@ const NARR_LABEL = {
 // verdade (docs/design.md, "Antes e depois de enviar")
 let newVideo = {};
 function renderNewVideo() {
-  const kind = newKind(), v = newVideo;
-  patch($('#new-video'), formSwitch('opt-overlay', 'Gerar o vídeo', v.overlay));
+  const kind = newKind(), v = newVideo, tpls = S.me?.prefs?.templates || [], tpl = tpls.find(t => t.id === newTpl);
+  patch($('#new-video'), formSwitch('opt-overlay', 'Gerar o vídeo', v.overlay) + (v.overlay && tpls.length
+    ? setRow('<label for="opt-tpl">Estilo do vídeo</label>', `<select id="opt-tpl"><option value="">Como a última pipeline</option>${tpls.map(t =>
+      `<option value="${esc(t.id)}" ${t.id === newTpl ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`) : ''));
   $('#new-video-note').textContent = !v.overlay ? 'Sem o vídeo, a pipeline só identifica, precifica e registra.'
     : `${kind === 'lacrados' ? 'A etiqueta de cada booster, o total da pilha e o resumo por set' : 'As etiquetas de cada carta, o total do booster e o resumo'},
-      no estilo da sua última pipeline. Depois de identificar as cartas, você ajusta tudo no Estúdio, em cima do seu vídeo.`;
+      ${tpl ? `no estilo do modelo “${tpl.name}”` : 'no estilo da sua última pipeline'}. Depois de identificar as cartas, você ajusta tudo no Estúdio, em cima do seu vídeo.`;
 }
 $('#new-video').addEventListener('change', ev => {
+  if (ev.target.id === 'opt-tpl') {  // o modelo por cima das preferências (o que ele não guarda vem da última pipeline)
+    newTpl = ev.target.value;
+    const tpl = (S.me?.prefs?.templates || []).find(t => t.id === newTpl), overlay = newVideo.overlay;
+    newVideo = { ...videoFrom({ ...(S.me?.prefs || {}), ...(tpl?.style || {}) }), overlay };
+    renderNewVideo();
+    return;
+  }
   if (ev.target.id !== 'opt-overlay') return;
   newVideo.overlay = ev.target.checked;
   renderNewVideo();
@@ -5951,6 +6020,7 @@ $('#new-form').onsubmit = async ev => {
     const colors = video && colorsParam(v.colors);
     if (colors) params.set('colors', colors);
     if (video && v.layout) params.set('layout', JSON.stringify(v.layout));  // o lugar dos logos mexidos no quadro
+    if (video && v.timeline && (v.timeline.intro != null || v.timeline.outro != null)) params.set('timeline', JSON.stringify(v.timeline));  // a capa e o resumo
     if (kind === 'abertura') { params.set('top_cards', video && v.top_cards); params.set('list_progress', video && v.list_progress); }
     if (kind === 'abertura' && $('#from-sealed').value) { params.set('sealed_id', $('#from-sealed').value); params.set('sealed_qty', $('#from-sealed-qty').value || 1); }
   }

@@ -30,6 +30,7 @@ WHAT = {  # (singular, plural) para as mensagens
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)
 LIST_LIMITS = {"free": 3, "premium": None}  # listas de cartas (coleções a completar e decks); None: sem limite
+TEMPLATE_LIMITS = {"free": 2, "premium": None}  # modelos de estilo do vídeo; None: sem limite
 VERIFY_PLANS = {"admin"}  # os planos que ligam a conferência das cartas com IA (premium: a definir)
 TERMS = Path(__file__).parent / "web" / "termos.html"  # o termo de uso dos vídeos pelos perfis parceiros (/termos)
 
@@ -71,6 +72,12 @@ def list_limit(con, settings: Settings, user: auth.User) -> int | None:
     return None if p == "admin" else LIST_LIMITS[p]
 
 
+def template_limit(con, settings: Settings, user: auth.User) -> int | None:
+    """Quantos modelos de estilo do vídeo a conta guarda; None = sem limite (administrador e Premium)."""
+    p = plan(con, settings, user)
+    return None if p == "admin" else TEMPLATE_LIMITS[p]
+
+
 def used_today(con, user_id: int) -> dict[str, int]:
     day = today()
     used = {k: 0 for k in FREE}
@@ -102,6 +109,7 @@ def quota(con, settings: Settings, user: auth.User) -> dict:
             "used": used_today(con, user.id), "resets_at": tomorrow.isoformat(timespec="seconds"),
             "verify": p in VERIFY_PLANS, "lists": None if p == "admin" else LIST_LIMITS[p],
             "lists_used": con.execute("SELECT COUNT(*) FROM lists WHERE user_id = ?", (user.id,)).fetchone()[0],
+            "templates": None if p == "admin" else TEMPLATE_LIMITS[p],
             "partners": partners_required(con, settings, user), "brand_removable": brand_removable(con, settings, user)}
 
 
