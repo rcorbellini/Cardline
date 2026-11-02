@@ -1025,26 +1025,45 @@ O que mudou com isso:
 - **Depois (a página da pipeline):** o card "O vídeo" tem o player, o **Editar o vídeo** (o principal) e o resumo do que está
   escolhido; as linhas Moeda, Como o vídeo fica e Som saíram dali. O Estúdio só abre depois de identificar as cartas.
 
-### O Estúdio do vídeo (28/10/2026, refeito no mesmo dia, pedido do dono)
-`openStudio(pipeline, { tool, line })` é um editor de vídeo de tela inteira (o desenho do CapCut e do Edits):
+### O Estúdio do vídeo (28/10/2026; a linha do tempo em camadas em 02/11/2026, pedido do dono)
+`openStudio(pipeline, { tool, line })` é um editor de vídeo de tela inteira, como o CapCut e o Edits (a proposta, com o
+protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fontes das pesquisas"):
 - **Em cima:** o ✕ (fecha; o que mudou já está guardado), o título com o estado ("Guardando…", "Guardado · o vídeo muda ao
   gerar", "O vídeo está em dia") e o principal, **Gerar o vídeo** (espera o que ainda está indo para o servidor e refaz o
   vídeo a partir do passo desatualizado). Não existe "Salvar": tudo se guarda sozinho.
-- **O quadro** (`studioStage`) com o painel do total, a etiqueta, os logos e os **textos do roteiro** que estão na tela naquele
-  instante. Tocar numa peça abre a ferramenta dela.
-- **Embaixo do quadro:** o ↶ e o ↷ (como a linha do play do CapCut) e a **linha do tempo**: uma pílula por carta (ou
-  booster) e uma por texto na tela (com o T), na ordem do vídeo. Tocar leva o quadro àquele instante.
-- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Estilo** (a moeda, os destaques e as
-  cores), **Painel**, **Etiqueta**, **Logos**, **Textos** e **Som**, com ícone e nome, num `.seg` (a lente escorre). Os
-  controles da escolhida ficam entre o quadro e a barra, rolando por dentro (até 38% da altura no celular).
-- **Textos:** o desenho vem do servidor (`/api/runs/{id}/studio/text`, `captions.piece`: o texto parado como fica depois de
-  entrar, sem o giro da pessoa); a página move, aumenta e gira o desenho, e ao soltar a fala guarda o lugar ("Arrastado"),
-  o tamanho e o giro. O painel tem o texto, o estilo, o lugar, a cor, o tamanho e o giro. Quem fala e quando a fala entra
-  continuam no card do Roteiro; o **Ajustar no vídeo** de cada fala abre o Estúdio nela (no lugar do antigo "Ver").
-- **Nada volta sozinho** (princípio 8): as opções vão num `PATCH` só, 600 ms depois da última mudança (`push`), e os textos
-  num `PUT /narration` 700 ms depois (`saveScript`, que só limpa o rascunho se ninguém mexeu no meio). O desenho que o
-  servidor devolve no meio de um gesto espera o dedo soltar, e o quadro redesenhado marca de novo a peça sem trocar a
-  ferramenta em que a pessoa está.
+- **O quadro** (`studioStage`) com o painel do total, a etiqueta, os logos e os textos que estão na tela no instante do
+  cursor. O fundo é a **prévia**: a cópia leve do vídeo enviado (`/studio/video`, 540p, guardada na pasta da pipeline); até ela
+  chegar, o quadro parado que o servidor manda. Na capa e no resumo, a capa do último vídeo gerado com "Capa · 3 s" (o resumo,
+  escuro e borrado). Tocar numa peça abre os controles dela.
+- **A linha do play:** ↶, ↷, o tempo ("0:12,4 / 1:10"), o ▶ no meio e onde o cursor está ("Carta 7 · Elsa"). Tocando, a
+  prévia corre a cópia leve com o som original (se ligado) e a música; os textos entram e saem, e o painel e a etiqueta vêm do
+  servidor a cada 0,7 s, sem o quadro. A voz do narrador não toca na prévia (ela só existe depois de gerar).
+- **A linha do tempo** (`renderTimeline`): **o cursor fica fixo no meio e a linha corre por baixo** (CapCut); deslizar anda no
+  vídeo, a pinça (no mouse, Ctrl + roda ou o − e o +) aproxima. Uma camada por linha, cada uma com o nome preso à esquerda:
+  - **Vídeo:** a capa, o vídeo enviado, o último quadro parado (listrado, até a soma terminar) e o resumo, com um risco
+    numerado em cada carta, na cor da raridade (no selado, cada booster);
+  - **Painel** (do fim da capa ao resumo), **Etiquetas** (uma por carta, até a próxima), **Textos** e **Voz** (cada fala; a que
+    tem as duas aparece nas duas camadas e anda junto; duas ao mesmo tempo abrem outra linha), **Música** e **Efeitos** (um
+    ponto por "ka-ching" e a barra dos aplausos).
+  - **Tocar escolhe** a barra (borda branca) e leva o cursor a ela; **segurar um instante e arrastar** (no mouse, só arrastar)
+    muda quando a fala entra; **as alças brancas** da barra escolhida esticam a capa, o resumo e o texto (`timeline.intro`,
+    `timeline.outro`, `tela.dura`). Perto do risco de uma carta, do cursor ou da ponta de outra barra, a barra encaixa (a linha
+    amarela e uma vibração curta).
+  - **As falas contam o tempo da capa do roteiro** (`script_intro`): esticar a capa empurra o vídeo e as falas na tela, e o
+    `follow_intro` do servidor faz o mesmo ao narrar. Uma fala nova num roteiro que ainda não existe conta a partir de 0.
+  - As cores das camadas são tokens do `.ed` (`--ed-text`…), iguais nos dois temas, com o texto branco por cima.
+- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Estilo** (a moeda, a evolução das listas e as
+  cores), **Logos**, **Texto e voz** (pôr no cursor um texto, uma fala do narrador ou a sua voz; a voz do narrador; "Todas as
+  falas"; o roteiro automático) e **Som** (o som original, a música e o volume). A capa, o resumo, o vídeo, o painel, a etiqueta
+  e cada fala não estão na barra: abrem pela barra da camada, e o painel embaixo mostra só os controles dela.
+- **A fala** (o painel de uma barra de Textos ou de Voz) junta o que era o card do Roteiro: o texto, **Quem fala** (Narrador |
+  Você | Ninguém, com o Gravar), a chave **Texto na tela** e, ligada, o estilo, o lugar, a cor, o tamanho, o giro e **Na tela**
+  (quanto o texto fica, de 1 a 8 s, com "Tempo automático"), a frase do que acontece e o Apagar.
+- **Nada volta sozinho** (princípio 8): as opções vão num `PATCH` só, 600 ms depois da última mudança (`push`), e as falas
+  num `PUT /narration` 700 ms depois (`saveScript`, que só limpa o rascunho se ninguém mexeu no meio). Pôr a primeira fala liga
+  o roteiro; tirar todas, desliga. O desenho que o servidor devolve no meio de um gesto espera o dedo soltar.
+- **A página da pipeline ficou com o player, o Editar o vídeo e o resumo** ("suas cores · o seu logo · Música · 4 textos e 4
+  falas"). O card do Roteiro saiu (02/11/2026, pedido do dono: "despoluir a tela principal da pipe"): tudo dele mora no Estúdio.
 
 ### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
 O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles
@@ -1169,6 +1188,9 @@ tem o que editar (a pipeline parada e com cartas); o ✕ fecha de vez, como todo
   cópia sozinha; as compartilhadas dividem a mesma. Cada carta que conta vale para as seguintes do vídeo.
 
 ### O roteiro do vídeo (26/10/2026, pedido do dono)
+**Desde 02/11/2026 as falas moram no Estúdio** (veja "O Estúdio do vídeo"): o card do Roteiro saiu da página da pipeline. O
+que vem abaixo é a história de como cada fala chegou às duas perguntas (quem fala e se aparece na tela), que continuam valendo
+no painel da fala.
 - **O painel "Roteiro"** (antes "Narração"), na coluna do lado da abertura: o título com a origem ("automático",
   "editado por você") e o Desligar; embaixo, o menu **Todas as falas**, a voz do narrador e as falas. Desligado, o `.seg`
   do modo (**Narrador | Texto na tela | Os dois**) escolhe como o roteiro automático começa, antes de **Editar este vídeo**.

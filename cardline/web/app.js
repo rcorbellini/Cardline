@@ -2397,7 +2397,7 @@ function runSkeleton() {
         <div id="r-cardstip"></div>
         <section class="panel listgroup runcards" id="r-cardsblock"><div class="blockhead" data-action="rgroup" data-group="cards" id="r-cards-head"></div><ul class="pulls" id="r-cards"></ul><div id="r-cardsfoot"></div></section>
         <div id="r-edits"></div><div id="r-dismissed"></div></div>
-      <div class="side" id="r-side"><div id="r-video"></div><div id="r-narr"></div><div id="r-yt"></div></div>
+      <div class="side" id="r-side"><div id="r-video"></div><div id="r-yt"></div></div>
     </div>
     <details class="panel log" id="r-logbox" hidden><summary>Log da execução</summary><pre id="r-log"></pre></details>`);
 }
@@ -2542,7 +2542,7 @@ function renderRun() {
   const optRows = cadastro || r.options?.overlay === false || RORUN() ? ''
     : `<div class="videdit"><button type="button" class="btn" data-action="studio" ${active(r) || !scanned ? 'disabled' : ''}>Editar o vídeo</button>
       <p class="muted vidsum">${active(r) ? 'Dá para editar quando a pipeline terminar.' : !scanned ? 'Dá para editar depois que as cartas forem identificadas.'
-        : videoSummary(runVideoOpts(r))}</p></div>`;
+        : `${videoSummary(runVideoOpts(r))}${scriptSummary(r)}`}</p></div>`;
   // mudou uma opção: o vídeo fica desatualizado, e o refazer fica aqui, junto das opções (o mesmo "resume" do rodapé dos passos)
   const videoOnly = ['overlay', 'narrate'].includes((r.resume_from || '').split(':')[0]);
   const pend = canRun && r.status === 'stale' && ['overlay', 'narrate'].some(n => r.steps.find(s => s.name === n)?.status === 'stale')
@@ -2574,7 +2574,6 @@ function renderRun() {
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + optRows + pend);
   patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">O vídeo</h3></div>${videoBody}</section>` : '');
   renderOriginal(r);
-  renderNarration(r);
   renderSocial(r);
 
   const cards = r.cards || [];
@@ -2586,7 +2585,7 @@ function renderRun() {
   renderRunLists(r, editable);
   renderRunFoil(r, editable);
   $('#r-opts').hidden = !['#r-mode', '#r-sets', '#r-listpick', '#r-foil'].some(id => $(id).innerHTML.trim());  // os ajustes são um card só
-  $('#r-side').hidden = !['#r-video', '#r-narr', '#r-yt'].some(id => $(id).innerHTML.trim());  // sem vídeo com overlay (cadastro), a coluna do lado some
+  $('#r-side').hidden = !['#r-video', '#r-yt'].some(id => $(id).innerHTML.trim());  // sem vídeo com overlay (cadastro), a coluna do lado some
   $('#view-run .cols').classList.toggle('single', $('#r-side').hidden);
   renderSwipeTip(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
@@ -3389,23 +3388,12 @@ function narrSync(r) {  // o rascunho acompanha o servidor enquanto não há edi
   narr = { runId: r.id, base, draft: lines.map(draftLine), dirty: false, voice: r.narration?.voz };
   return true;
 }
-// onde uma fala pode ser presa: a capa, cada carta (ou booster) e o resumo, com o instante em que aparecem no vídeo editado
-function narrAnchors(r) {
-  const n = r.narration || {}, intro = n.intro || 0, out = [];
-  if (intro > 0) out.push({ label: 'Capa', t: 0, pad: 0.2 });
-  const items = r.kind === 'lacrados' ? (r.pack_items || []).map(p => ({ t: p.t, name: p.set_name || p.name }))
-    : (r.cards || []).map(x => ({ t: x.t, name: r.card_info?.[x.card] ? cardName(r.card_info[x.card], x.lang) : '' }));
-  items.forEach((x, i) => out.push({ label: `${i + 1} · ${x.name}`, t: x.t + intro, pad: 0.4 }));
-  if (n.summary) out.push({ label: 'Resumo', t: n.summary, pad: 0.5 });
-  return out;
-}
-const anchorOf = (anchors, t) => anchors.reduce((best, a, i) => a.t <= t + 0.05 ? i : best, 0);
 // o roteiro como o servidor guarda (PUT /narration): as falas com texto ou gravação, e a voz
-const scriptPayload = () => ({ lines: narr.draft.filter(l => l.texto.trim() || l.gravacao)
+const scriptPayload = () => ({ lines: narr.draft.filter(l => (l.texto.trim() || l.gravacao) && (l.voz || l.tela))  // "Você" sem gravar ainda não sai
   .map(l => ({ t: l.t, texto: l.texto, voz: l.voz, ...(l.tela ? { tela: captionOf(l) } : {}), ...(l.gravacao ? { gravacao: l.gravacao } : {}) })),
   voz: narr.voice });
 const captionOf = l => ({ estilo: l.tela?.estilo || 'destaque', cor: l.tela?.cor, pos: l.tela?.pos, tamanho: l.tela?.tamanho,
-  giro: l.tela?.giro, x: l.tela?.x, y: l.tela?.y });
+  giro: l.tela?.giro, x: l.tela?.x, y: l.tela?.y, dura: l.tela?.dura });
 const pitchGroup = v => !v.f0 ? 'Outras vozes' : v.f0 < 140 ? 'Graves' : v.f0 < 190 ? 'Médias' : 'Agudas';
 function voiceOptions(selected) {  // agrupadas pelo tom medido na amostra
   const groups = {};
@@ -3440,9 +3428,9 @@ const volumeControl = (id, value, disabled, extra = '') => {
     ${disabled ? 'disabled' : ''}><output for="${id}">${v}%</output>${extra}</span>`;
 };
 let soundPreview = null;
-async function previewSound(btn, vol) {  // 10 s do vídeo, a partir de onde ele está, com a música no volume do controle
+async function previewSound(btn, vol, at = null) {  // 10 s do vídeo, a partir do instante (ou de onde o player está), com a música no volume do controle
   if (soundPreview) { soundPreview.pause(); soundPreview = null; btn.textContent = 'Ouvir'; return; }
-  const video = $('#view-run video'), t = video && !video.ended ? video.currentTime : (S.run.narration?.intro || 0);
+  const video = $('#view-run video'), t = at ?? (video && !video.ended ? video.currentTime : (S.run.narration?.intro || 0));
   btn.textContent = '…';
   btn.disabled = true;
   try {
@@ -3494,18 +3482,6 @@ async function chooseMusic(sel) {  // "Enviar uma música…" no menu: envia e j
   return item ? value : null;
 }
 const fmtT = t => (Math.round(t * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-function screenControls(l, i) {  // o estilo do texto na tela: um menu, a posição e a cor (as cores vivas do overlay)
-  const c = S.meta.captions, st = l.tela.estilo, cor = l.tela.cor || c.default_color[st], pos = l.tela.pos || c.default_pos[st];
-  const POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo', livre: 'Arrastado' };
-  return `<div class="screenrow">
-      <select data-i="${i}" data-field="estilo" aria-label="Estilo do texto da fala ${i + 1}">${Object.entries(c.styles).map(([k, label]) =>
-        `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
-      <select data-i="${i}" data-field="pos" aria-label="Posição do texto da fala ${i + 1}">${c.positions.filter(k => k !== 'livre' || k === pos).map(k =>  // "livre" só vem do arraste no Ver
-        `<option value="${k}" ${k === pos ? 'selected' : ''}>${POS[k] || k}</option>`).join('')}</select>
-      <button type="button" class="linkbtn" data-action="caption-preview" data-i="${i}" ${l.texto.trim() ? '' : 'disabled'}>Ajustar no vídeo</button></div>
-    <div class="cpswatches capcolors" role="group" aria-label="Cor do texto da fala ${i + 1}">${c.palette.map(x =>
-      `<button type="button" class="cpswatch" style="--c:${x}" data-action="caption-color" data-i="${i}" data-hex="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>`;
-}
 // cada fala responde duas perguntas, cada uma no seu controle: quem fala (o narrador, você com a sua gravação ou ninguém) e se
 // o texto aparece na tela. "Você" sem gravação ainda não fala (`who` guarda a escolha até gravar). Embaixo, uma frase diz o que
 // vai acontecer (docs/design.md, "Roteiro: quem fala e o que aparece")
@@ -3518,78 +3494,6 @@ function lineSays(l) {  // [a frase, falta algo]
   if (!voice) return l.tela ? ['Ninguém fala: o texto só aparece na tela.', false]
     : ['Esta fala não se ouve nem aparece. Escolha quem fala, ligue “Na tela” ou apague a fala.', true];
   return [`${voice}${l.tela ? ', e o texto aparece na tela.' : '. Nada aparece na tela.'}`, false];
-}
-const lineMute = l => lineSays(l)[1] && !!(l.texto.trim() || l.gravacao);  // a que vai ser salva sem sair no vídeo
-function scriptRows() {
-  const anchors = narrAnchors(S.run), max = S.meta.captions.max_chars, noVoice = !!S.meta.narration?.unavailable;
-  $('#r-script').innerHTML = narr.draft.map((l, i) => {
-    const who = lineWho(l), [says, bad] = lineSays(l);
-    const whoBtn = (k, label) => `<button type="button" data-action="line-who" data-who="${k}" data-i="${i}" aria-pressed="${who === k}"
-      ${k === 'narrador' && noVoice && who !== k ? 'disabled' : ''}>${label}</button>`;
-    const mine = who !== 'voce' ? '' : rec?.i === i
-      ? `<button type="button" class="recbtn live" data-action="line-record" data-i="${i}">Parar</button><span class="muted">Gravando…</span>`
-      : l.gravacao ? `<button type="button" class="btn ghost small" data-action="line-listen" data-i="${i}">▶ Ouvir</button>
-          <button type="button" class="linkbtn" data-action="line-record" data-i="${i}">Gravar de novo</button>`
-      : `<button type="button" class="recbtn" data-action="line-record" data-i="${i}">Gravar</button><span class="muted">Até 1 minuto, no lugar do narrador.</span>`;
-    return `<li>
-    <div class="lhead"><button type="button" class="seek" data-action="script-seek" data-i="${i}" title="Ver este momento no vídeo" aria-label="Ver o momento da fala ${i + 1} no vídeo">▶</button>
-      ${anchors.length ? `<select class="when" data-i="${i}" data-field="anchor" aria-label="Quando a fala ${i + 1} entra">${anchors.map((a, k) =>
-        `<option value="${k}" ${k === anchorOf(anchors, l.t) ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select>` : '<span class="spacer"></span>'}
-      <input class="t" type="text" inputmode="decimal" value="${fmtT(l.t)}" data-i="${i}" data-field="t" aria-label="Instante da fala ${i + 1}, em segundos"><span class="muted">s</span>
-      <button type="button" class="del" data-action="script-del" data-i="${i}" title="Apagar a fala" aria-label="Apagar a fala ${i + 1}">✕</button></div>
-    <textarea class="txt" rows="2" maxlength="${l.tela ? max : 160}" data-i="${i}" data-field="texto" aria-label="Fala ${i + 1}"
-      ${l.gravacao && !l.tela ? 'placeholder="Com a sua gravação, o texto é opcional"' : ''}>${esc(l.texto)}</textarea>
-    ${l.tela && l.texto.length > max ? `<span class="lwarn">No máximo ${max} letras na tela</span>` : ''}
-    <div class="lrow"><span class="lk">Quem fala</span><div class="seg lwho" role="group" aria-label="Quem fala na fala ${i + 1}">${whoBtn('narrador', 'Narrador')}${whoBtn('voce', 'Você')}${whoBtn('ninguem', 'Ninguém')}</div></div>
-    ${mine ? `<div class="lsub">${mine}</div>` : ''}
-    <label class="lrow"><span class="lk">Na tela</span><span class="spacer"></span><input type="checkbox" role="switch" class="switch" data-action="line-screen" data-i="${i}" ${l.tela ? 'checked' : ''}
-      aria-label="Mostrar o texto da fala ${i + 1} na tela"></label>
-    ${l.tela ? screenControls(l, i) : ''}
-    <p class="lsays${bad ? ' bad' : ''}">${says}</p></li>`;
-  }).join('');
-  const save = $('#r-narr [data-action="script-save"]');
-  if (save && narr.draft.some(lineMute)) save.disabled = true;
-}
-// a voz de quem abre: grava pelo microfone (até 1 minuto), envia e põe na fala, no lugar do narrador
-let rec = null;
-async function recordLine(i) {
-  if (rec) { rec.recorder.stop(); return; }  // tocar de novo (em qualquer fala) para a gravação em andamento
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    notice('Este navegador não grava', 'Abra o cardline.com.br (com https) num navegador atualizado.'); return;
-  }
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch { notice('Sem acesso ao microfone', 'Libere o microfone para o cardline nas permissões do navegador e tente de novo.'); return; }
-  const recorder = new MediaRecorder(stream), chunks = [], started = Date.now();
-  const btn = () => $(`#r-script [data-action="line-record"][data-i="${i}"]`);
-  rec = { i, recorder };
-  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  recorder.onstop = async () => {
-    stream.getTracks().forEach(t => t.stop());
-    clearInterval(rec.timer);
-    rec = null;
-    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-    try {
-      const r = await api(`/api/runs/${S.run.id}/narration/recording`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } });
-      Object.assign(narr.draft[i], { gravacao: r.gravacao, voz: true });
-      narrEdited();
-    } catch (e) { notice('Não deu para guardar a gravação', e.message); }
-    scriptRows();
-  };
-  recorder.start();
-  rec.timer = setInterval(() => {
-    const secs = (Date.now() - started) / 1000;
-    if (btn()) btn().textContent = `Parar · ${Math.floor(secs)} s`;
-    if (secs >= 60 && recorder.state === 'recording') recorder.stop();
-  }, 250);
-  scriptRows();
-}
-let linePlayer = null;
-function listenLine(i) {
-  if (linePlayer) { linePlayer.pause(); linePlayer = null; return; }
-  linePlayer = new Audio(`/api/runs/${S.run.id}/narration/recording/${narr.draft[i].gravacao}`);
-  linePlayer.onended = () => { linePlayer = null; };
-  linePlayer.play().catch(() => { linePlayer = null; });
 }
 // o que foi enviado, para saber qual pipeline é qual (só o dono e o administrador abrem)
 // o original num card só: o vídeo (com os contornos) e, ao lado (embaixo, no celular), a barra das cartas que o vídeo já mostrou e
@@ -3740,48 +3644,6 @@ function wholeMoment(track, x) {  // o quadro da carta, na janela dela, com os q
   }
   return best;
 }
-function renderNarration(r) {
-  const box = $('#r-narr'), nm = S.meta.narration || {};
-  if (r.kind === 'cadastro' || r.options?.overlay === false || RORUN()) { patch(box, ''); return; }
-  const n = r.narration || { enabled: false, lines: [] };
-  const busy = active(r);
-  const modes = Object.entries(nm.modes || { voz: 'Narrador' });
-  const modeSeg = (cur, off) => `<div class="seg" role="group" aria-label="O que o roteiro escreve">${modes.map(([k, label]) =>
-    `<button type="button" data-action="narration-mode" data-mode="${k}" aria-pressed="${k === cur}" ${off || (nm.unavailable && k !== 'texto') ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
-  if (!n.enabled) {
-    narr.runId = null;
-    patch(box, `<div class="panel narr"><h3>Roteiro</h3>
-      <p class="muted">Um narrador de trailer comenta a abertura e textos aparecem na tela nas cartas raras e no desfecho, sem spoiler. O roteiro fica editável aqui.</p>
-      ${modeSeg(nm.unavailable ? 'texto' : narrOff, busy)}
-      <div><button class="btn" data-action="narration-on" ${busy ? 'disabled' : ''}>Editar este vídeo</button></div>
-      ${nm.unavailable ? `<p class="muted small">Para usar o narrador, ${esc(nm.unavailable)}.</p>` : ''}</div>`);
-    return;
-  }
-  if (!box.querySelector('#r-script')) {  // o editor é montado uma vez; depois só muda o que não é digitado
-    patch(box, `<div class="panel narr">
-      <div class="narrhead"><h3>Roteiro</h3><span class="muted narrsrc"></span><span class="spacer"></span>
-        <button class="linkbtn" data-action="narration-off">Desligar</button></div>
-      <fieldset class="scriptset"><div class="narrtools"><button type="button" class="btn ghost small" data-menu="narrall" data-menu-start aria-haspopup="menu" aria-expanded="false">Todas as falas ${MENU_CHEVRON}</button></div>
-        <div class="voicepick"><label for="r-voice">Voz do narrador</label><select id="r-voice"></select>
-          <button type="button" class="btn ghost small" data-action="voice-play" title="Ouvir esta voz" aria-label="Ouvir a amostra da voz">▶</button></div>
-        <ol class="script" id="r-script"></ol><p class="muted small narrempty"></p>
-        <div class="narractions"><button type="button" class="linkbtn" data-action="script-add">+ Fala</button><span class="spacer"></span>
-          <button type="button" class="linkbtn" data-menu="narrnew" aria-haspopup="menu" aria-expanded="false">Escrever outro roteiro</button></div>
-        <button type="button" class="btn" data-action="script-save">Salvar e refazer o vídeo</button></fieldset>
-      <p class="muted small">Prenda cada fala numa carta e ajuste o instante em segundos. Ao refazer, só as falas que mudaram são gravadas de novo.</p></div>`);
-    narr.runId = null;
-  }
-  if (narrSync(r)) { scriptRows(); patch($('#r-voice'), voiceOptions(narr.voice)); }
-  const empty = !narr.draft.length;
-  box.querySelector('.narrsrc').textContent = n.source === 'editado' ? 'editado por você'
-    : n.writer ? `piadas do ${n.writer}` : n.lines.length ? 'automático' : '';
-  box.querySelector('.voicepick').hidden = !narr.draft.some(l => lineWho(l) === 'narrador');
-  box.querySelector('.narrempty').hidden = !empty;
-  box.querySelector('.narrempty').textContent = busy ? 'O roteiro aparece aqui quando a edição começar.' : 'Sem falas. Use “Escrever outro roteiro” ou “+ Fala”.';
-  box.querySelector('.scriptset').disabled = busy;
-  box.querySelector('[data-action="script-save"]').disabled = !narrSavable();
-}
-let narrOff = 'voz';  // o modo escolhido antes de ligar o roteiro
 // "Todas as falas": aplica quem fala e o texto na tela a todas de uma vez, no rascunho (as gravações ficam onde há voz)
 function applyAll(mode) {
   for (const l of narr.draft) {
@@ -3792,80 +3654,7 @@ function applyAll(mode) {
     if (mode === 'voz') { if (l.tela) l.oldTela = l.tela; l.tela = null; }
     else l.tela ||= l.oldTela || { estilo: 'destaque' };
   }
-  scriptRows();
-  narrEdited();
 }
-MENUS.narrall = () => {
-  const off = !!S.meta.narration?.unavailable;
-  return [{ head: 'Aplicar a todas as falas' },
-    ...(off ? [] : [{ title: 'Narrador e texto na tela', text: 'As falas que você gravou continuam com a sua voz.', run: () => applyAll('ambos') },
-      { title: 'Só o narrador', text: 'Nada aparece na tela. As suas gravações continuam.', run: () => applyAll('voz') }]),
-    { title: 'Só o texto na tela', text: 'Ninguém fala. As gravações saem das falas e voltam ao escolher “Você”.', run: () => applyAll('texto') }];
-};
-// "Escrever outro roteiro": o modo diz o que o roteiro automático escreve (a voz, os textos na tela ou os dois)
-MENUS.narrnew = () => {
-  const n = S.run.narration || {}, nm = S.meta.narration || {}, sealed = S.run.kind === 'lacrados';
-  return [{ head: 'Escrever outro roteiro' }, ...Object.entries(nm.modes || {}).filter(([k]) => k === 'texto' || !nm.unavailable)
-    .map(([k, label]) => ({ title: label, text: NARR_LABEL[k](sealed), on: k === (n.mode || 'voz'), run: () => newScript(k) }))];
-};
-async function newScript(mode) {
-  const id = S.run.id, n = S.run.narration || {};
-  if (!await ask(narr.dirty ? 'Descartar suas edições e escrever outro roteiro?' : 'Escrever outro roteiro no lugar deste?',
-    { ok: narr.dirty ? 'Descartar' : 'Escrever outro', danger: narr.dirty,
-      text: `O roteiro novo: ${NARR_LABEL[mode](S.run.kind === 'lacrados').toLowerCase()}.` })) return;
-  try {
-    if (mode !== (n.mode || 'voz')) await api(`/api/runs/${id}`, json({ narration_mode: mode }, 'PATCH'));
-    await api(`/api/runs/${id}/narration/new`, { method: 'POST' });
-    narr.dirty = false; narr.base = '';
-    await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
-  } catch (e) { notice('Não deu para escrever outro roteiro', e.message); }
-  refresh();
-}
-$('#view-run').addEventListener('change', ev => {  // trocar a voz: vale ao narrar de novo
-  if (ev.target.id !== 'r-voice') return;
-  narr.voice = ev.target.value;
-  narr.dirty = true;
-  if (voicePlayer) { voicePlayer.pause(); voicePlayer = null; }
-  $('#r-narr [data-action="voice-play"]').textContent = '▶';
-  $('#r-narr [data-action="script-save"]').disabled = !narrSavable();
-});
-const narrSavable = () => narr.dirty && narr.draft.length && !narr.draft.some(lineMute);
-function narrEdited() {
-  narr.dirty = true;
-  $('#r-narr [data-action="script-save"]').disabled = !narrSavable();
-}
-$('#view-run').addEventListener('input', ev => {
-  const el = ev.target.closest('#r-script [data-field]');
-  if (!el || el.tagName === 'SELECT') return;
-  const line = narr.draft[+el.dataset.i];
-  if (el.dataset.field === 't') {
-    line.t = Math.max(0, parseFloat(el.value.replace(',', '.')) || 0);
-    const when = el.closest('li').querySelector('.when'), anchors = narrAnchors(S.run);
-    if (when) when.value = String(anchorOf(anchors, line.t));
-  } else line.texto = el.value;
-  narrEdited();
-});
-$('#view-run').addEventListener('change', ev => {  // os menus de uma fala: quando entra, o estilo e a posição na tela
-  const el = ev.target.closest('#r-script select[data-field]');
-  if (!el) return;
-  const line = narr.draft[+el.dataset.i];
-  if (el.dataset.field === 'anchor') {
-    const a = narrAnchors(S.run)[+el.value];
-    line.t = Math.round((a.t + a.pad) * 100) / 100;
-    el.closest('li').querySelector('input.t').value = fmtT(line.t);
-  } else if (el.dataset.field === 'estilo') {  // outro estilo: a cor e a posição voltam às dele, se eram as do anterior
-    const c = S.meta.captions, old = line.tela.estilo;
-    if (!line.tela.cor || line.tela.cor === c.default_color[old]) line.tela.cor = c.default_color[el.value];
-    if (!line.tela.pos || line.tela.pos === c.default_pos[old]) line.tela.pos = c.default_pos[el.value];
-    line.tela.estilo = el.value;
-    scriptRows();
-  } else {
-    line.tela.pos = el.value;
-    if (el.value !== 'livre') { delete line.tela.x; delete line.tela.y; }  // o lugar do arraste só vale com "Arrastado"
-  }
-  narrEdited();
-});
-
 $('#view-run').addEventListener('click', async ev => {
   const target = ev.target.closest('[data-action]');
   const action = target?.dataset.action;
@@ -3952,64 +3741,6 @@ $('#view-run').addEventListener('click', async ev => {
     }
     if (action === 'video-mode') { videoMode = target.dataset.mode; renderRun(); return; }
     if (action === 'video-where') { videoWhere.set(S.run.id, target.dataset.where); renderRun(); return; }
-    if (action === 'narration-on') {
-      target.disabled = true;
-      await api(`/api/runs/${id}`, json({ narration: true, narration_mode: S.meta.narration.unavailable ? 'texto' : narrOff }, 'PATCH'));
-      await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
-    }
-    if (action === 'narration-mode') {
-      const mode = target.dataset.mode, n = S.run.narration || {};
-      if (!n.enabled) { narrOff = mode; renderNarration(S.run); return; }
-      await newScript(mode);
-      return;
-    }
-    if (action === 'line-who') {  // quem fala: o narrador e ninguém tiram a gravação da fala (ela fica guardada para voltar a "Você")
-      const line = narr.draft[+target.dataset.i], who = target.dataset.who;
-      if (who === lineWho(line)) return;
-      if (line.gravacao) line.kept = line.gravacao;
-      line.gravacao = who === 'voce' ? line.kept || null : null;
-      line.who = who;
-      line.voz = who === 'narrador' || !!line.gravacao;
-      scriptRows();
-      narrEdited();
-      return;
-    }
-    if (action === 'line-screen') {
-      const line = narr.draft[+target.dataset.i];
-      if (target.checked) line.tela = line.oldTela || { estilo: 'destaque' };  // ligar de novo volta ao estilo de antes
-      else { line.oldTela = line.tela; line.tela = null; }
-      scriptRows();
-      narrEdited();
-      return;
-    }
-    if (action === 'caption-color') {
-      narr.draft[+target.dataset.i].tela.cor = target.dataset.hex;
-      target.parentElement.querySelectorAll('.cpswatch').forEach(b => b.setAttribute('aria-pressed', String(b === target)));
-      narrEdited();
-      return;
-    }
-    if (action === 'caption-preview') { openStudio(S.run, { tool: 'textos', line: +target.dataset.i }); return; }
-    if (action === 'line-record') { recordLine(+target.dataset.i); return; }
-    if (action === 'line-listen') { listenLine(+target.dataset.i); return; }
-    if (action === 'narration-off') {
-      if (!await ask('Desligar a narração?', { ok: 'Desligar',
-        text: 'O vídeo narrado é apagado. As falas gravadas ficam guardadas para quando você ligar de novo.' })) return;
-      await api(`/api/runs/${id}`, json({ narration: false }, 'PATCH'));
-    }
-    if (action === 'script-add' || action === 'script-del') {
-      if (action === 'script-del') narr.draft.splice(+target.dataset.i, 1);
-      else {
-        const last = narr.draft[narr.draft.length - 1];
-        narr.draft.push({ t: last ? Math.round((last.t + 2) * 10) / 10 : 0.2, texto: '',
-                          voz: S.run.narration?.mode !== 'texto', tela: S.run.narration?.mode === 'voz' ? null : { estilo: 'destaque' } });
-      }
-      narr.dirty = true;
-      scriptRows();
-      renderNarration(S.run);
-      if (action === 'script-add') $('#r-script li:last-child .txt')?.focus();
-      return;
-    }
-    if (action === 'voice-play') { playVoice($('#r-voice').value, target); return; }
     if (action === 'orig-big') { bigCheck(S.run); return; }  // a conferência num diálogo grande
     if (action === 'orig-goto') { goRow(target.dataset.uid); return; }  // a carta de "Neste momento" na lista (a linha pisca)
     if (action === 'orig-seek') {  // o instante da carta no original (meio segundo antes), tocando
@@ -4020,17 +3751,6 @@ $('#view-run').addEventListener('click', async ev => {
         video.play().catch(() => {});
       }
       return;
-    }
-    if (action === 'script-seek') {
-      const video = $('#r-video video'), line = narr.draft[+target.dataset.i];
-      if (video && line) { video.currentTime = Math.max(0, line.t - 0.5); video.play(); }
-      return;
-    }
-    if (action === 'script-save') {
-      target.disabled = true;
-      await api(`/api/runs/${id}/narration`, json(scriptPayload(), 'PUT'));
-      narr.dirty = false; narr.base = '';  // a próxima atualização traz o roteiro como o servidor guardou
-      await api(`/api/runs/${id}/rerun`, json({ from_step: null }));
     }
     if (action === 'edit-paid') { editPaid(); return; }
     if (action === 'edit-card') { editCard(target.dataset.uid); return; }
@@ -4400,16 +4120,22 @@ function videoSummary(v) {  // as bolinhas das cores e uma linha curta: "suas co
     ovPanel(c) === 'minimal' ? 'sem caixa' : isDefaultColors(c) ? 'cores padrão' : 'suas cores', L.hud?.pos === 'baixo' ? 'painel embaixo' : '',
     logos, v.music ? esc(musicName(v.music)) : '', v.mute ? 'sem o som original' : ''].filter(Boolean).join(' · ')}`;
 }
+function scriptSummary(r) {  // o roteiro, que agora fica no Estúdio: quantos textos e falas o vídeo tem
+  const n = r.narration;
+  if (!n?.enabled || !n.lines?.length) return '';
+  const tela = n.lines.filter(l => l.tela).length, voz = n.lines.filter(l => l.voz !== false).length;
+  return ` · ${[tela ? `${tela} ${tela === 1 ? 'texto' : 'textos'}` : '', voz ? `${voz} ${voz === 1 ? 'fala' : 'falas'}` : ''].filter(Boolean).join(' e ')}`;
+}
 // na página da pipeline: as opções guardadas (runs.options) no formato das folhas, e a gravação do que mudou num PATCH só
 const runVideoOpts = r => {
   const o = r.options || {};
   return { overlay: o.overlay !== false, colors: o.colors || null, top_cards: !!o.top_cards, list_progress: !!o.list_progress,
     logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
-    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null };
+    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null, timeline: o.timeline || null };
 };
 function saveRunVideo(r, changed) {  // vale ao gerar o vídeo de novo: ele fica desatualizado (a música refaz só a mistura)
   const body = {};
-  for (const k of ['colors', 'layout', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
+  for (const k of ['colors', 'layout', 'timeline', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
   if ('logo' in changed) body.logo = changed.logo || null;
   if ('music' in changed) body.music = changed.music || null;
   return Object.keys(body).length ? saveRunOptions(r.id, body) : null;
@@ -4633,39 +4359,51 @@ function layoutOf(spots, keep = {}) {
 }
 
 // ---- o Estúdio: editar o vídeo depois de identificar as cartas (docs/design.md, "O Estúdio do vídeo") ----
-// A etapa de depois, como nos editores de vídeo (CapCut, Edits, o editor do TikTok): o quadro do vídeo em cima, com o painel do
-// total, a etiqueta, os logos e os textos do roteiro por cima; a linha do tempo embaixo dele (cada carta e cada texto); e a barra
-// de ferramentas no pé, com os controles da escolhida. Tocar numa peça do quadro abre a ferramenta dela. O que muda aparece na
-// hora e se guarda sozinho, em segundo plano (`saveRunOptions`; os textos, com o roteiro), e "Gerar o vídeo" refaz o vídeo com
-// o que está guardado. O painel, a etiqueta e os textos vêm desenhados pelo código do vídeo (`/studio`, `/studio/text`); a
-// página só move, aumenta e gira o desenho até o novo chegar, e a resposta do servidor nunca desfaz o que a pessoa fez depois.
-const STUDIO_KEYS = ['colors', 'layout', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
+// Um editor de vídeo, como o CapCut e o Edits: o quadro em cima, com o painel do total, a etiqueta, os logos e os textos por
+// cima; embaixo, a linha do tempo com uma barra por camada (o vídeo com um risco em cada carta, a capa e o resumo, o painel, as
+// etiquetas, os textos, as vozes, a música e os efeitos), com o cursor fixo no meio; e a barra de ferramentas no pé. Tocar numa
+// barra (ou numa peça do quadro) mostra os controles dela; segurar e arrastar muda quando ela entra, e as alças das pontas
+// esticam. O que muda aparece na hora e se guarda sozinho, em segundo plano (`saveRunOptions`; as falas, com o roteiro), e
+// "Gerar o vídeo" refaz o vídeo com o que está guardado. O painel, a etiqueta e os textos vêm desenhados pelo código do vídeo
+// (`/studio`, `/studio/text`); a prévia toca a cópia leve do vídeo enviado (`/studio/video`).
+const STUDIO_KEYS = ['colors', 'layout', 'timeline', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
 const ICON = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const STUDIO_TOOLS = [
   ['estilo', 'Estilo', ICON('<circle cx="12" cy="12" r="8.5"/><circle cx="8.3" cy="10.2" r="1.2"/><circle cx="12" cy="7.6" r="1.2"/><circle cx="15.7" cy="10.2" r="1.2"/><path d="M12 20.5a2.6 2.6 0 0 1 0-5.2h2.2"/>')],
-  ['painel', 'Painel', ICON('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9.5h16"/>')],
-  ['etiqueta', 'Etiqueta', ICON('<path d="M3.5 12.4V5A1.5 1.5 0 0 1 5 3.5h7.4l8.6 8.6-8.9 8.9z"/><circle cx="8" cy="8" r="1.4"/>')],
   ['logos', 'Logos', ICON('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>')],
-  ['textos', 'Textos', ICON('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>')],
+  ['roteiro', 'Texto e voz', ICON('<path d="M4 6V4h10v2M9 4v11M6.5 15h5"/><rect x="15" y="9" width="4.5" height="7" rx="2.25"/><path d="M13.5 14a3.8 3.8 0 0 0 7.5 0M17.25 18v2"/>')],
   ['som', 'Som', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
 ];
-const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos' };  // os textos (`t3`, a fala 3) abrem Textos
+const STUDIO_BAR = new Set(STUDIO_TOOLS.map(([k]) => k));  // as outras ferramentas (capa, painel, fala…) abrem pela barra da camada
+const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos' };  // os textos (`t3`, a fala 3) abrem a fala
 const textDur = text => Math.min(4.5, Math.max(1.8, 1.3 + 0.07 * text.length));  // quanto o texto fica na tela (captions.duration)
+const screenDur = l => l.tela?.dura || textDur(l.texto);  // o escolhido na linha do tempo, ou o automático
+const sayDur = (l, recs) => l.gravacao ? recs[l.gravacao] || 2.5  // a gravação tem o tamanho dela; a do narrador, uma estimativa
+  : Math.max(1.2, (0.42 + 0.36 * (l.texto.trim().split(/\s+/).filter(Boolean).length || 1)) / 1.08);
 const turnOf = r => { const v = ((Math.round(r) % 360) + 540) % 360 - 180, k = Math.round(v / 90) * 90; return Math.abs(v - k) < 4 ? k : v; };
 const CAP_POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio: 'No meio', baixo: 'Embaixo', livre: 'Arrastado' };
+const clock = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, '0').replace('.', ',')}`; };
+// a linha do tempo: as camadas, na ordem do CapCut (o vídeo, as peças por cima, os sons embaixo)
+const ED_LANES = { video: ['Vídeo', '--ed-video'], painel: ['Painel', '--ed-panel'], tag: ['Etiquetas', '--ed-tag'], text: ['Textos', '--ed-text'],
+  voice: ['Voz', '--ed-voice'], music: ['Música', '--ed-music'], fx: ['Efeitos', '--ed-fx'] };
 function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = {}) {
   const d = JSON.parse(JSON.stringify(Object.fromEntries(STUDIO_KEYS.map(k => [k, ({ ...runVideoOpts(r), currency: r.options?.currency || 'USD' })[k] ?? null]))));
   const sent = JSON.parse(JSON.stringify(d));  // o que já foi para o servidor: o próximo envio leva só o que mudou disso
   const lacrados = r.kind === 'lacrados', logoDef = S.meta.logo?.default || '';
   const lim = S.meta.logo?.limits || { logo: [0.4, 2.4, 0], brand: [0.7, 1.6, 0.4] };
   const sizes = S.meta.layout_sizes || { hud: [0.8, 1.25], tag: [0.8, 1.3] };
-  const cap = S.meta.captions, [tlo, thi] = cap.sizes || [40, 150];
+  const cap = S.meta.captions, [tlo, thi] = cap.sizes || [40, 150], [dlo, dhi] = cap.durs || [1, 8];
+  const nm = S.meta.narration || {}, noVoice = !!nm.unavailable;
   const brandSrc = `/brand/${S.game}-dark-icon.png`;
   narrSync(r);
-  const scripted = !!r.narration?.enabled, intro = r.narration?.intro || 0;
-  let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, moment = null, curLine = firstLine;
-  let data = null, stage = null, spots = {}, seq = 0, holding = false, later = false, touched = false, quiet = false;
+  let scripted = !!r.narration?.enabled, scriptIntro = r.narration?.script_intro || 0;
+  if (!scripted) { narr.draft = []; narr.dirty = false; }  // o roteiro desligado não aparece: pôr uma fala começa um novo
+  const recs = { ...(r.narration?.rec_durs || {}) };  // a duração de cada gravação (o tamanho da barra da voz)
+  let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, curLine = firstLine;
+  let data = null, plan0 = null, stage = null, spots = {}, seq = 0, holding = false, later = false, touched = false, quiet = false;
   let sizeWait = null, colorWait = null, pushWait = null, scriptWait = null, scriptSeq = 0, scriptBusy = 0, scriptChain = Promise.resolve();
+  let now = 0, playing = false, vidReady = false, sel = null, pps = 24, loadWait = null, partsBusy = false, lastParts = 0;
   const undo = [], redo = [], texts = new Map(), asked = new Set(), shown = new Map();  // os desenhos dos textos e o último à vista
   $('#dlgbody').innerHTML = `<div class="ed" id="ed">
     <header class="ed-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar o Estúdio (o que você mudou já fica guardado)">✕</button>
@@ -4674,15 +4412,21 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     <div class="ed-view"><div class="ed-stage" id="ed-stage"><p class="muted small">Carregando o quadro…</p></div>
       <div class="ed-bar"><button type="button" class="iconbtn" id="ed-undo" aria-label="Desfazer" title="Desfazer" disabled>${ICON('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button>
         <button type="button" class="iconbtn" id="ed-redo" aria-label="Refazer" title="Refazer" disabled>${ICON('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
-        <div class="ed-time" id="ed-time" role="group" aria-label="Linha do tempo: as cartas e os textos"></div></div></div>
+        <span class="ed-tc num" id="ed-tc"></span>
+        <button type="button" class="iconbtn ed-play" id="ed-play" aria-label="Tocar a prévia">${ICON('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>')}</button>
+        <span class="ed-where" id="ed-where"></span></div>
+      <div class="ed-tl" id="ed-tl"><div class="ed-tlscroll" id="ed-tlscroll" tabindex="0" aria-label="Linha do tempo. Deslize para andar no vídeo; toque numa barra para editar.">
+          <div class="ed-tlin" id="ed-tlin"></div></div><i class="ed-cursor" aria-hidden="true"></i>
+        <div class="ed-zoom"><button type="button" class="iconbtn" id="ed-zout" aria-label="Afastar a linha do tempo">${ICON('<path d="M6 12h12"/>')}</button>
+          <button type="button" class="iconbtn" id="ed-zin" aria-label="Aproximar a linha do tempo">${ICON('<path d="M6 12h12M12 6v12"/>')}</button></div></div></div>
     <div class="ed-side"><div class="seg ed-tools" role="group" aria-label="Ferramentas" id="ed-tools">${STUDIO_TOOLS.map(([k, l, ico]) =>
       `<button type="button" data-tool="${k}" aria-pressed="false">${ico}<span>${l}</span></button>`).join('')}</div>
       <div class="ed-insp" id="ed-insp"></div></div>
     <input type="file" id="ed-logo-file" accept="image/png,image/jpeg,image/webp" hidden></div>`;
   const q = s => $('#dlgbody').querySelector(s);
   const lines = () => narr.draft;
-  const onScreen = () => scripted ? lines().map((l, i) => i).filter(i => lines()[i].tela && lines()[i].texto.trim()) : [];
-  const snap = () => JSON.stringify({ d, logoPick, lines: lines().map(l => [l.texto, l.tela]) });
+  const onScreen = () => lines().map((l, i) => i).filter(i => lines()[i].tela && lines()[i].texto.trim());
+  const snap = () => JSON.stringify({ d, logoPick, lines: lines() });
   const remember = () => { undo.push(snap()); if (undo.length > 80) undo.shift(); redo.length = 0; syncUndo(); };
   const syncUndo = () => { q('#ed-undo').disabled = !undo.length; q('#ed-redo').disabled = !redo.length; };
   const setPart = (key, val) => {  // uma peça no `layout`; vazia sai, e o layout sem nada volta a null
@@ -4690,6 +4434,29 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (val && Object.keys(val).length) next[key] = val; else delete next[key];
     d.layout = Object.keys(next).length ? next : null;
   };
+  const setTime = (key, val) => {  // a capa ou o resumo no `timeline`; o padrão sai
+    const next = { ...(d.timeline || {}) };
+    if (val == null) delete next[key]; else next[key] = Math.round(val * 10) / 10;
+    d.timeline = Object.keys(next).length ? next : null;
+  };
+  // ---- os tempos do vídeo como ele vai sair (o plano do servidor, com a capa e o resumo daqui) ----
+  function plan() {
+    const p = plan0;
+    if (!p) return null;
+    const intro = p.default_intro > 0 ? d.timeline?.intro ?? p.default_intro : 0, outro = d.timeline?.outro ?? p.default_outro;
+    const summary = intro + p.duration + p.hold;
+    return { intro, outro, summary, end: summary + outro, duration: p.duration, cards: p.cards.map(t => intro + t),
+             celebration: p.celebration != null ? p.celebration - p.intro + intro : null };
+  }
+  // as falas contam o tempo a partir da capa do roteiro (`script_intro`); na linha do tempo, a partir da capa de agora
+  const shiftT = () => (plan()?.intro || 0) - scriptIntro;
+  const lineT = l => l.t + shiftT();
+  const setLineT = (l, T) => { l.t = Math.round(Math.max(0, T - shiftT()) * 100) / 100; };
+  const section = T => { const p = plan(); return !p ? 'video' : T < p.intro ? 'capa' : T >= p.summary ? 'resumo' : 'video'; };
+  const srcOf = T => { const p = plan(); return p ? Math.min(Math.max(0, T - p.intro), Math.max(0, p.duration - 0.05)) : T; };
+  const cardAt = T => { const p = plan(); if (!p) return -1; let k = -1; p.cards.forEach((t, i) => { if (t <= T + 0.01) k = i; }); return k; };
+  const itemsOf = () => lacrados ? (r.pack_items || []).map(p => ({ name: p.set_name || p.name, color: null }))
+    : (r.cards || []).map(x => { const c = r.card_info?.[x.card]; return { name: c ? cardName(c, x.lang) : '', color: c ? rar(c.rarity, r.game).color : null }; });
   // ---- guardar em segundo plano ----
   const stale = () => ['overlay', 'narrate'].some(n => S.run?.steps?.find(s => s.name === n)?.status === 'stale');
   function syncState() {
@@ -4715,13 +4482,20 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (now) go(); else pushWait = setTimeout(go, 600);
     syncState();
   }
-  function scriptChanged() {  // os textos são falas do roteiro: guardam com ele (o card do Roteiro vê na hora, no mesmo rascunho)
+  function scriptChanged() {  // as falas guardam com o roteiro
     touched = true;
     narr.dirty = true;
     scriptSeq++;
     clearTimeout(scriptWait);
     scriptWait = setTimeout(saveScript, 700);
     syncState();
+  }
+  async function ensureScript(mode) {  // pôr a primeira fala liga o roteiro (o roteiro vazio é o seu, não o automático)
+    if (scripted) return true;
+    try { await saveRunOptions(r.id, { narration: true, narration_mode: noVoice ? 'texto' : mode }); }
+    catch { return false; }
+    scripted = true;
+    return true;
   }
   function saveScript() {
     clearTimeout(scriptWait);
@@ -4730,7 +4504,12 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     scriptBusy++;
     scriptChain = scriptChain.then(async () => {
       try {
-        await api(`/api/runs/${r.id}/narration`, json(body, 'PUT'));
+        if (!body.lines.length) {  // sem nenhuma fala, o roteiro sai (a música continua)
+          if (scripted) { await saveRunOptions(r.id, { narration: false }); scripted = false; }
+        } else {
+          await runPending.get(r.id)?.chain;  // o roteiro ligado antes de guardar a primeira fala
+          await api(`/api/runs/${r.id}/narration`, json(body, 'PUT'));
+        }
         if (n === scriptSeq) { narr.dirty = false; narr.base = ''; }  // mexeu de novo no meio: o rascunho continua sendo o da página
       } catch (e) { notice('Não deu para guardar o texto', e.message); }
       scriptBusy--;
@@ -4746,38 +4525,52 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     im.onerror = () => res(null);
     im.src = src;
   });
-  async function load() {  // pede ao servidor o quadro, o painel e a etiqueta com as cores, o lugar e a moeda de agora
+  async function load(quietly = false) {  // pede ao servidor o painel e a etiqueta (e o quadro, até a prévia chegar) no instante do cursor
     const n = ++seq, params = new URLSearchParams();
     params.set('colors', colorsParam(d.colors) || '');
     params.set('layout', JSON.stringify(d.layout || {}));
     params.set('currency', d.currency || 'USD');
-    if (moment != null) params.set('t', moment.t);
-    q('#ed-stage').classList.add('loading');
+    if (plan0) params.set('t', srcOf(now).toFixed(2));
+    if (vidReady) params.set('frame', 'false');
+    if (!quietly) q('#ed-stage').classList.add('loading');
+    partsBusy = true;
     try {
       const res = await api(`/api/runs/${r.id}/studio?${params}`);
       if (n !== seq) return;  // outro pedido (a pessoa mexeu de novo) já saiu: este não vale mais
+      const first = !plan0;
       data = res;
+      plan0 = res.plan;
       if (data.size) aspect = data.size[0] / data.size[1];
+      if (first) {  // o começo: na fala pedida ou na carta mais valiosa
+        const l = curLine != null ? lines()[curLine] : null;
+        now = l ? lineT(l) + Math.min(1, screenDur(l) / 2) : plan().intro + res.t;
+        renderTimeline();
+        seekTo(now);
+      }
       if (holding) { later = true; return; }  // o dedo ainda está no quadro: o desenho novo espera ele soltar
       await draw();
     } catch (e) {
       if (n !== seq) return;
-      q('#ed-stage').innerHTML = `<p class="muted small">${esc(e.message)}</p>`;
-      stage = null;
-    } finally { if (n === seq) q('#ed-stage')?.classList.remove('loading'); }
+      if (!stage) q('#ed-stage').innerHTML = `<p class="muted small">${esc(e.message)}</p>`;
+      else if (!quietly) notice('Não deu para desenhar o quadro', e.message);
+    } finally {
+      partsBusy = false;
+      lastParts = performance.now();
+      if (n === seq) q('#ed-stage')?.classList.remove('loading');
+    }
   }
-  // os textos: o desenho vem do servidor pelo que o texto é (o texto, o estilo, a cor, o lugar e o tamanho); o centro do arrastado
-  // e o giro são da página. Enquanto o desenho novo não chega, fica o último, no tamanho novo
+  const loadSoon = () => { clearTimeout(loadWait); loadWait = setTimeout(() => load(), 220); };
+  // os textos: o desenho vem do servidor pelo que o texto é (o texto, o estilo, a cor, o lugar, o tamanho e quanto fica); o centro
+  // do arrastado e o giro são da página. Enquanto o desenho novo não chega, fica o último, no tamanho novo
   const sizeOf = l => l.tela?.tamanho || 100;
-  const textKey = l => JSON.stringify([l.t, l.texto.trim(), captionOf(l).estilo, captionOf(l).cor || '', l.tela.pos || '', sizeOf(l),
+  const textKey = l => JSON.stringify([l.t, l.texto.trim(), captionOf(l).estilo, captionOf(l).cor || '', l.tela.pos || '', sizeOf(l), l.tela.dura || '',
     l.tela.pos === 'livre' ? '' : [l.tela.x, l.tela.y]]);
-  const textAt = l => Math.max(0.05, l.t - intro + Math.min(1, textDur(l.texto) / 2));  // o instante do vídeo enviado com o texto inteiro
   function askText(i) {
     const l = lines()[i], key = textKey(l);
     if (texts.has(key) || asked.has(key)) return;
     asked.add(key);
     const c = captionOf(l), params = new URLSearchParams({ t: l.t, texto: l.texto });
-    for (const k of ['estilo', 'cor', 'pos', 'tamanho', 'x', 'y']) if (c[k] != null && c[k] !== '') params.set(k, c[k]);
+    for (const k of ['estilo', 'cor', 'pos', 'tamanho', 'x', 'y', 'dura']) if (c[k] != null && c[k] !== '') params.set(k, c[k]);
     api(`/api/runs/${r.id}/studio/text?${params}`).then(res => {
       texts.set(key, { ...res, size: sizeOf(l) });
       if (lines()[i] && textKey(lines()[i]) === key && !holding) draw(); else if (holding) later = true;
@@ -4794,40 +4587,68 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       spot: { x: free ? l.tela.x : sp.x, y: free ? l.tela.y : sp.y, s: k, r: l.tela.giro || 0, o: 1 },
       rules: { move: true, rot: true, smin: tlo / sp.size, smax: thi / sp.size } };
   }
-  const visibleLines = () => onScreen().filter(i => {  // os textos que estão na tela no quadro de agora (e o escolhido)
-    const l = lines()[i], t0 = l.t - intro;
-    return i === moment?.line || (data && t0 <= data.t + 0.05 && data.t < t0 + textDur(l.texto));
+  const visibleLines = () => onScreen().filter(i => {  // os textos que estão na tela no instante do cursor (e o escolhido, parado)
+    const l = lines()[i], t0 = lineT(l);
+    return (!playing && tool === 'fala' && i === curLine) || (t0 <= now + 0.05 && now < t0 + screenDur(l));
   });
+  let visKey = '';
   async function draw() {
     if (!data) return;
     const on = { logo: d.logo && logoPick, brand: d.brand || !canDropBrand() };
     const dims = { logo: on.logo ? await imgSize(`/logos/${logoPick}`) : null, brand: on.brand ? await imgSize(brandSrc) : null };
     spots = logoSpots(d.layout, aspect, dims);
-    const parts = [];
-    if (data.hud) parts.push({ key: 'hud', name: 'O painel do total', html: `<img src="${data.hud.src}" alt="" draggable="false">`,
+    const parts = [], inVideo = section(now) === 'video';
+    if (data.hud && inVideo) parts.push({ key: 'hud', name: 'O painel do total', html: `<img src="${data.hud.src}" alt="" draggable="false">`,
       spot: { x: data.hud.x, y: data.hud.y, s: data.hud.s, r: 0, o: 1 }, w: data.hud.w, h: data.hud.h,
       rules: { move: 'y', rot: false, smin: sizes.hud[0], smax: sizes.hud[1] } });
-    if (data.tag) parts.push({ key: 'tag', name: 'A etiqueta', html: `<img src="${data.tag.src}" alt="" draggable="false">`,
+    if (data.tag && inVideo) parts.push({ key: 'tag', name: 'A etiqueta', html: `<img src="${data.tag.src}" alt="" draggable="false">`,
       spot: { x: data.tag.x, y: data.tag.y, s: data.tag.s, r: 0, o: 1 }, w: data.tag.w, h: data.tag.h,
       rules: { move: false, rot: false, smin: sizes.tag[0], smax: sizes.tag[1], fixed: 'A etiqueta acompanha a carta: aqui muda o tamanho' } });
     for (const [key, x] of Object.entries(spots)) parts.push({ key, name: key === 'logo' ? 'O seu logo' : 'O logo do cardline',
       spot: x.spot, w: x.box.w, h: x.box.h, html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
       rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } });
-    for (const i of visibleLines()) { const p = textPiece(i); if (p) parts.push(p); }
-    if (stage?.el.isConnected && stage.aspect === aspect && stage.bgKey === data.t) stage.update(parts);
+    const vis = visibleLines();
+    visKey = vis.join(',') + '|' + section(now);
+    for (const i of vis) { const p = textPiece(i); if (p) parts.push(p); }
+    if (stage?.el.isConnected && stage.aspect === aspect) stage.update(parts);
     else {
-      stage = studioStage(q('#ed-stage'), { pieces: parts, bg: data.frame ? `<img src="${data.frame}" alt="">` : '', aspect,
+      stage = studioStage(q('#ed-stage'), { pieces: parts, aspect,
+        bg: `<img class="ed-frame" alt=""><video class="ed-vid" playsinline preload="auto" muted></video>
+          <div class="ed-cover" hidden>${r.poster ? `<img src="${esc(r.poster)}" alt="">` : ''}<span></span></div>`,
         onPick: k => {
           pick = k || null;
           if (!k || quiet) return;  // o quadro redesenhado marca de novo a peça, sem tirar a pessoa da ferramenta em que ela está
-          if (k[0] === 't') { curLine = +k.slice(1); showTool('textos'); } else showTool(STUDIO_TAB[k]);
+          if (k[0] === 't') { curLine = +k.slice(1); sel = `text:${curLine}`; showTool('fala'); renderTimeline(); }
+          else showTool(STUDIO_TAB[k]);
         },
         onChange: k => { if (k in spots) setPart(k, layoutOf({ [k]: spots[k] })?.[k]); ctlSync(); }, onDone: done });
       stage.aspect = aspect;
-      stage.bgKey = data.t;
+      wireVideo();
     }
+    const fr = q('.ed-frame');
+    if (fr && data.frame) fr.src = data.frame;
+    cover();
     if (pick && parts.some(p => p.key === pick)) { quiet = true; stage.select(pick); quiet = false; }
-    renderTime();
+  }
+  function wireVideo() {  // a prévia: a cópia leve do vídeo enviado; até ela chegar, o quadro parado que o servidor manda
+    const v = q('.ed-vid');
+    if (!v || v.dataset.wired) return;
+    v.dataset.wired = '1';
+    v.addEventListener('loadeddata', () => {
+      vidReady = true;
+      q('.ed-stage')?.classList.add('vid');
+      if (!playing) v.currentTime = srcOf(now);
+    }, { once: true });
+    v.addEventListener('error', () => { vidReady = false; }, { once: true });
+    v.src = `/api/runs/${r.id}/studio/video`;
+  }
+  function cover() {  // na capa e no resumo, a prévia mostra a capa do último vídeo gerado (o resumo, escuro) e o nome do trecho
+    const c = q('.ed-cover'), p = plan();
+    if (!c || !p) return;
+    const s = section(now);
+    c.hidden = s === 'video';
+    c.classList.toggle('end', s === 'resumo');
+    c.querySelector('span').textContent = s === 'capa' ? `Capa · ${fmtT(p.intro)} s` : s === 'resumo' ? `Resumo · ${fmtT(p.outro)} s` : '';
   }
   let before = null;
   function done(k) {  // o dedo soltou: o painel encaixa no alto ou embaixo; o texto guarda o lugar, o tamanho e o giro
@@ -4852,67 +4673,303 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (k === 'hud' || k === 'tag') load(); else draw();
     renderTool();
   }
-  // ---- a linha do tempo: cada carta (ou booster) e cada texto na tela, na ordem do vídeo ----
-  function renderTime() {
-    const items = [...(data?.moments || []).map(m => ({ t: m.t, label: m.label })),
-      ...onScreen().map(i => ({ t: textAt(lines()[i]), label: lines()[i].texto, i }))].sort((a, b) => a.t - b.t);
-    const on = x => x.i != null ? moment?.line === x.i : moment?.line == null && data && Math.abs(x.t - data.t) < 0.01;
-    patch(q('#ed-time'), items.map(x => `<button type="button" data-t="${x.t}" ${x.i != null ? `data-line="${x.i}" class="txt"` : ''}
-      aria-pressed="${on(x)}">${x.i != null ? '<b aria-hidden="true">T</b>' : ''}<span>${esc(x.label)}</span></button>`).join(''));
-    const cur = q('#ed-time [aria-pressed="true"]');
-    if (cur && !cur.dataset.seen) { cur.dataset.seen = '1'; cur.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  // ---- a linha do tempo ----
+  const tlEl = q('#ed-tlscroll'), tlIn = q('#ed-tlin');
+  const half = () => tlEl.clientWidth / 2;
+  const X = t => half() + t * pps;
+  let scrolling = false;  // a rolagem que a página fez (tocar, ir a um instante) não move o cursor de novo
+  function seekTo(T, { scroll = true } = {}) {
+    const p = plan();
+    now = Math.max(0, Math.min(p ? p.end : T, T));
+    if (scroll) { scrolling = true; tlEl.scrollLeft = now * pps; requestAnimationFrame(() => { scrolling = false; }); }
+    const v = q('.ed-vid');
+    if (v && vidReady && !playing && section(now) === 'video') v.currentTime = srcOf(now);
+    if (!vidReady && !playing) loadSoon();  // sem a prévia, o quadro vem do servidor
+    syncClock();
+    cover();
+    const key = visibleLines().join(',') + '|' + section(now);
+    if (key !== visKey) draw();
+    if (!playing) loadSoon();
   }
-  function goLine(i) {  // o quadro vai para o texto, e ele fica escolhido
-    const l = lines()[i];
-    if (!l) return;
-    curLine = i;
-    pick = `t${i}`;
-    moment = { t: textAt(l), line: i };
-    load();
+  function syncClock() {
+    const p = plan();
+    if (!p) return;
+    q('#ed-tc').innerHTML = `<b>${clock(now)}</b> / ${clock(p.end).replace(/,\d$/, '')}`;
+    const s = section(now), k = cardAt(now), items = itemsOf();
+    q('#ed-where').textContent = s === 'capa' ? 'Capa' : s === 'resumo' ? 'Resumo' : k < 0 ? 'Antes da 1ª carta'
+      : `${lacrados ? 'Booster' : 'Carta'} ${k + 1}${items[k]?.name ? ` · ${items[k].name}` : ''}`;
   }
+  const packLanes = list => {  // o que se sobrepõe vai para outra linha da mesma camada
+    const rows = [];
+    for (const it of [...list].sort((a, b) => a.a - b.a)) {
+      let k = rows.findIndex(end => end <= it.a + 0.01);
+      if (k < 0) { rows.push(0); k = rows.length - 1; }
+      rows[k] = it.a + it.d;
+      it.row = k;
+    }
+    return Math.max(1, rows.length);
+  };
+  const bar = (id, cls, a, dd, inner, { l = false, rr = false, title = '' } = {}) =>
+    `<div class="ed-it ${cls}${sel === id ? ' on' : ''}" data-id="${id}" style="left:${X(a).toFixed(1)}px;width:${Math.max(8, dd * pps).toFixed(1)}px"
+      ${title ? `title="${esc(title)}"` : ''}>${l ? '<i class="ed-h l" data-h="l"></i>' : ''}${inner}${rr ? '<i class="ed-h r" data-h="r"></i>' : ''}</div>`;
+  const laneHead = (key, extra = '') => { const [name, c] = ED_LANES[key]; return `<span class="ed-lname" style="--c:var(${c})"><i></i>${name}${extra}</span>`; };
+  function renderTimeline() {
+    const p = plan();
+    if (!p) return;
+    const W = X(p.end) + half(), items = itemsOf();
+    let h = `<div class="ed-ruler" style="width:${W}px">`;
+    const step = pps >= 40 ? 1 : pps >= 16 ? 2 : pps >= 8 ? 5 : 10;
+    for (let s = 0; s <= p.end + 0.001; s += step) {
+      const big = Math.round(s / step) % 5 === 0;
+      h += `<i class="${big ? 'big' : ''}" style="left:${X(s)}px"></i>${big ? `<span style="left:${X(s)}px">${clock(s).replace(/,\d$/, '')}</span>` : ''}`;
+    }
+    h += '</div>';
+    // o vídeo: a capa, o vídeo enviado, o último quadro parado e o resumo, com um risco em cada carta
+    h += `<div class="ed-lane main" style="width:${W}px">${laneHead('video')}`;
+    if (p.intro > 0) h += bar('capa', 'capa', 0, p.intro, '<span>Capa</span>', { rr: true });
+    h += bar('video', 'vid', p.intro, p.duration, '');
+    if (p.summary - p.intro - p.duration > 0.05) h += `<div class="ed-it hold" style="left:${X(p.intro + p.duration)}px;width:${(p.summary - p.intro - p.duration) * pps}px" title="O último quadro, parado até a soma terminar"></div>`;
+    h += bar('resumo', 'capa', p.summary, p.outro, '<span>Resumo</span>', { rr: true });
+    p.cards.forEach((t, i) => { h += `<span class="ed-tick" style="left:${X(t)}px;--rc:${items[i]?.color || '#E8EBF5'}"><b>${i + 1}</b></span>`; });
+    h += '</div>';
+    h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('painel')}${bar('painel', 'painel', p.intro, p.summary - p.intro, '<span>Painel do total</span>')}</div>`;
+    h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('tag')}${p.cards.map((t, i) => bar(`tag:${i}`, 'tag', t,
+      Math.max(0.4, (p.cards[i + 1] ?? p.summary) - t - 0.05), `<span>${i + 1}</span>`, { title: items[i]?.name })).join('')}</div>`;
+    // as falas: o texto na tela numa camada, a voz na outra (a mesma fala nas duas anda junto)
+    const tx = onScreen().map(i => ({ i, a: lineT(lines()[i]), d: screenDur(lines()[i]) }));
+    const vx = lines().map((l, i) => ({ l, i })).filter(({ l }) => lineWho(l) !== 'ninguem')
+      .map(({ l, i }) => ({ i, a: lineT(l), d: sayDur(l, recs), wait: lineWho(l) === 'voce' && !l.gravacao }));
+    const tRows = packLanes(tx), vRows = packLanes(vx);
+    for (let k = 0; k < tRows; k++) h += `<div class="ed-lane" style="width:${W}px">${k ? '' : laneHead('text')}${tx.filter(x => x.row === k).map(x =>
+      bar(`text:${x.i}`, 'text', x.a, x.d, `<span>${esc(lines()[x.i].texto)}</span>`, { rr: true })).join('')}</div>`;
+    for (let k = 0; k < vRows; k++) h += `<div class="ed-lane" style="width:${W}px">${k ? '' : laneHead('voice')}${vx.filter(x => x.row === k).map(x =>
+      bar(`voice:${x.i}`, `voice${x.wait ? ' wait' : ''}`, x.a, x.d, `<span>${x.wait ? 'Grave a sua voz' : lines()[x.i].gravacao ? 'Sua voz' : esc(lines()[x.i].texto || 'Narrador')}</span>`)).join('')}</div>`;
+    h += `<div class="ed-lane" style="width:${W}px">${laneHead('music')}${d.music ? bar('music', 'music', 0, p.end, `<span>♪ ${esc(musicName(d.music))} · ${d.music_volume}%</span>`) : ''}</div>`;
+    h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('fx')}`;
+    if (plan0.sounds) p.cards.forEach(t => { h += `<span class="ed-dot" data-id="fx" style="left:${X(t)}px" title="O som da etiqueta"></span>`; });
+    if (p.celebration != null) h += bar('fx', 'fx', p.celebration, 2.4, '<span>Aplausos</span>', { title: 'Os aplausos quando a soma passa do valor pago' });
+    h += `</div><div class="ed-pad"></div><i class="ed-snap" id="ed-snap"></i>`;
+    tlIn.style.width = `${W}px`;
+    tlIn.innerHTML = h;
+  }
+  // tocar escolhe; segurar (no toque) ou arrastar (no mouse) move a fala; as alças esticam a capa, o resumo e o texto
+  const kindOf = id => id.split(':')[0];
+  const lineOf = id => lines()[+id.split(':')[1]];
+  const movable = id => ['text', 'voice'].includes(kindOf(id));
+  let press = null, drag = null;
+  function snapTo(T, self) {
+    const p = plan(), pts = [now, p.intro, p.summary, ...p.cards];
+    lines().forEach((l, i) => { if (`${i}` !== self) { pts.push(lineT(l)); if (l.tela) pts.push(lineT(l) + screenDur(l)); } });
+    let best = null, gap = 8 / pps;
+    for (const x of pts) { const g = Math.abs(x - T); if (g < gap) { gap = g; best = x; } }
+    const el = q('#ed-snap');
+    if (best == null) { el.classList.remove('on'); delete el.dataset.t; return T; }
+    if (el.dataset.t !== String(best)) navigator.vibrate?.(8);
+    el.dataset.t = best; el.style.left = `${X(best)}px`; el.classList.add('on');
+    return best;
+  }
+  tlEl.addEventListener('pointerdown', () => { if (playing) stopPlay(); }, true);  // mexer na linha do tempo pausa a prévia
+  tlIn.addEventListener('pointerdown', ev => {
+    if (ev.button > 0) return;
+    const it = ev.target.closest('[data-id]');
+    if (!it) return;
+    const id = it.dataset.id, h = ev.target.dataset.h;
+    press = { id, x: ev.clientX, pid: ev.pointerId, moved: false };
+    if (h && sel === id) { startDrag(h); return; }
+    if (ev.pointerType !== 'mouse' && movable(id)) press.timer = setTimeout(() => { if (press && !press.moved) { navigator.vibrate?.(12); startDrag('move'); } }, 300);
+  });
+  function startDrag(mode) {
+    const id = press.id, p = plan();
+    before = snap();
+    const l = movable(id) ? lineOf(id) : null;
+    drag = { id, mode, x: press.x, l, a: l ? lineT(l) : id === 'resumo' ? p.summary : 0, d: id === 'capa' ? p.intro : id === 'resumo' ? p.outro : l ? screenDur(l) : 0 };
+    choose(id);
+    try { tlIn.setPointerCapture(press.pid); } catch { /* o dedo já saiu */ }
+  }
+  tlEl.addEventListener('touchmove', ev => { if (drag) ev.preventDefault(); }, { passive: false });
+  tlIn.addEventListener('pointermove', ev => {
+    if (!press) return;
+    if (!drag) {
+      if (Math.abs(ev.clientX - press.x) > 5) { press.moved = true; clearTimeout(press.timer); if (ev.pointerType === 'mouse' && movable(press.id)) startDrag('move'); }
+      if (!drag) return;
+    }
+    const dt = (ev.clientX - drag.x) / pps, p = plan(), self = drag.l ? drag.id.split(':')[1] : null;
+    if (drag.mode === 'move') setLineT(drag.l, snapTo(Math.max(0, drag.a + dt), self));
+    else if (drag.id === 'capa') setTime('intro', Math.min(8, Math.max(1.5, snapTo(drag.d + dt, null))));
+    else if (drag.id === 'resumo') setTime('outro', Math.min(8, Math.max(2, snapTo(drag.a + drag.d + dt, null) - p.summary)));
+    else if (drag.l?.tela) drag.l.tela = { ...drag.l.tela, dura: Math.round(Math.min(dhi, Math.max(dlo, snapTo(drag.a + drag.d + dt, self) - drag.a)) * 10) / 10 };
+    renderTimeline();
+    tlIn.querySelector(`[data-id="${CSS.escape(drag.id)}"]`)?.classList.add('drag');
+    syncClock();
+  });
+  function endPress() {
+    if (press) clearTimeout(press.timer);
+    if (drag) {
+      const { id, l } = drag;
+      drag = null;
+      q('#ed-snap')?.classList.remove('on');
+      if (before && before !== snap()) { undo.push(before); redo.length = 0; syncUndo(); }
+      before = null;
+      if (l) scriptChanged(); else push();
+      renderTimeline(); renderTool(); draw();
+      if (id === 'capa' || id === 'resumo') syncClock();
+    } else if (press && !press.moved) {
+      const id = press.id;
+      if (sel === id) choose(null); else { choose(id); goItem(id); }
+    }
+    press = null;
+  }
+  tlIn.addEventListener('pointerup', endPress);
+  tlIn.addEventListener('pointercancel', () => { if (press) clearTimeout(press.timer); if (!drag) press = null; else endPress(); });
+  function choose(id) {  // a barra escolhida: os controles dela no painel de baixo
+    sel = id;
+    if (!id) { renderTimeline(); showTool(STUDIO_BAR.has(tool) ? tool : 'estilo'); return; }
+    const k = kindOf(id);
+    if (k === 'text' || k === 'voice') { curLine = +id.split(':')[1]; showTool('fala'); }
+    else showTool({ capa: 'capa', resumo: 'resumo', video: 'video', painel: 'painel', tag: 'etiqueta', music: 'som', fx: 'som' }[k]);
+    renderTimeline();
+  }
+  function goItem(id) {  // tocar leva o cursor ao começo da barra (a etiqueta, à carta)
+    const k = kindOf(id), p = plan();
+    if (k === 'text' || k === 'voice') { const l = lineOf(id); if (l && (now < lineT(l) || now > lineT(l) + screenDur(l))) seekTo(lineT(l) + 0.3); }
+    else if (k === 'tag') seekTo(p.cards[+id.split(':')[1]] + 0.6);
+    else if (k === 'capa') seekTo(Math.min(p.intro - 0.1, 1));
+    else if (k === 'resumo') seekTo(p.summary + 0.5);
+  }
+  tlEl.addEventListener('scroll', () => { if (!scrolling && !playing) seekTo(tlEl.scrollLeft / pps, { scroll: false }); }, { passive: true });
+  const zoom = k => { const T = now; pps = Math.max(4, Math.min(120, pps * k)); renderTimeline(); seekTo(T); };
+  q('#ed-zin').onclick = () => zoom(1.5);
+  q('#ed-zout').onclick = () => zoom(1 / 1.5);
+  tlEl.addEventListener('wheel', ev => { if (ev.ctrlKey) { ev.preventDefault(); zoom(ev.deltaY < 0 ? 1.15 : 1 / 1.15); } }, { passive: false });
+  let pinch = null;  // a pinça na linha do tempo aproxima e afasta
+  tlEl.addEventListener('touchstart', ev => { if (ev.touches.length === 2) pinch = { d: Math.abs(ev.touches[0].clientX - ev.touches[1].clientX) || 1, p: pps }; }, { passive: true });
+  tlEl.addEventListener('touchmove', ev => {
+    if (!pinch || ev.touches.length !== 2) return;
+    ev.preventDefault();
+    const T = now;
+    pps = Math.max(4, Math.min(120, pinch.p * Math.abs(ev.touches[0].clientX - ev.touches[1].clientX) / pinch.d));
+    renderTimeline(); seekTo(T);
+  }, { passive: false });
+  tlEl.addEventListener('touchend', () => { pinch = null; }, { passive: true });
+  tlEl.addEventListener('keydown', ev => {  // no teclado: as setas andam, o espaço toca
+    if (ev.key === ' ') { ev.preventDefault(); togglePlay(); return; }
+    const k = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (k) { ev.preventDefault(); seekTo(now + k * (ev.shiftKey ? 1 : 1 / 30)); }
+  });
+  // ---- tocar a prévia: a cópia leve do vídeo, os textos por cima e a música; o painel e a etiqueta atualizam de tempos em tempos ----
+  let raf = 0, lastTick = 0, music = null;
+  function togglePlay() { if (playing) stopPlay(); else startPlay(); }
+  function startPlay() {
+    const p = plan();
+    if (!p) return;
+    if (now >= p.end - 0.05) seekTo(0);
+    playing = true;
+    q('#ed-play').innerHTML = ICON('<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/>');
+    q('#ed-play').setAttribute('aria-label', 'Pausar a prévia');
+    if (stage) { quiet = true; stage.select(null); quiet = false; }
+    const v = q('.ed-vid');
+    if (v && vidReady) { v.muted = !!d.mute; if (section(now) === 'video') { v.currentTime = srcOf(now); v.play().catch(() => {}); } }
+    const url = d.music && musicUrl(d.music);
+    if (url) {
+      music = new Audio(url);
+      music.volume = Math.min(1, (d.music_volume || 50) / 100 * 0.6);
+      music.addEventListener('loadedmetadata', () => { if (music) music.currentTime = now % (music.duration || 1e9); }, { once: true });
+      music.play().catch(() => {});
+    }
+    lastTick = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+  function stopPlay() {
+    playing = false;
+    cancelAnimationFrame(raf);
+    q('.ed-vid')?.pause();
+    if (music) { music.pause(); music = null; }
+    q('#ed-play').innerHTML = ICON('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>');
+    q('#ed-play').setAttribute('aria-label', 'Tocar a prévia');
+    seekTo(now);
+  }
+  function tick(ts) {
+    const dt = Math.min(0.25, (ts - lastTick) / 1000), p = plan(), v = q('.ed-vid');
+    lastTick = ts;
+    const was = section(now);
+    if (was === 'video' && v && vidReady && !v.paused && v.currentTime < p.duration - 0.06) now = p.intro + v.currentTime;
+    else now += dt;
+    if (now >= p.end) { now = p.end; stopPlay(); return; }
+    const s = section(now);
+    if (s !== was && v && vidReady) {
+      if (s === 'video') { v.currentTime = srcOf(now); v.play().catch(() => {}); } else v.pause();
+    }
+    scrolling = true; tlEl.scrollLeft = now * pps; scrolling = false;
+    syncClock(); cover();
+    const key = visibleLines().join(',') + '|' + s;
+    if (key !== visKey) draw();
+    if (s === 'video' && !partsBusy && ts - lastParts > 700) load(true);  // o total e a etiqueta, sem o quadro
+    raf = requestAnimationFrame(tick);
+  }
+  q('#ed-play').onclick = togglePlay;
   // ---- as ferramentas ----
-  let tool = firstTool;
+  let tool = firstTool === 'textos' ? 'fala' : firstTool;
   function showTool(t) {
     if (tool === 'estilo' && t !== 'estilo') flushColors();  // a cor mexida agora vale antes de a ferramenta sair da tela
     tool = t;
     q('#ed-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
-    if (t === 'textos' && curLine == null && onScreen().length) { goLine(onScreen()[0]); }
+    if (STUDIO_BAR.has(t) && sel) { sel = null; renderTimeline(); }
     renderTool();
+    if (t === 'fala' && !playing) draw();
   }
   const range = (k, label, lo, hi, val, unit, step = 1) => `<label class="capsize"><span>${label}</span><input type="range" data-ctl="${k}" min="${lo}"
-    max="${hi}" step="${step}" value="${val}" aria-label="${label}"><output>${val}${unit}</output></label>`;
-  const UNIT = { turn: '°', tturn: '°' };
+    max="${hi}" step="${step}" value="${val}" aria-label="${label}"><output>${String(val).replace('.', ',')}${unit}</output></label>`;
+  const UNIT = { turn: '°', tturn: '°', intro: ' s', outro: ' s', tdur: ' s' };
+  const head = (title, action = '') => `<div class="ed-head"><h3>${title}</h3>${action}</div>`;
   function renderTool() {
-    const box = q('#ed-insp'), L = d.layout || {};
+    const box = q('#ed-insp'), L = d.layout || {}, p = plan();
     box.dataset.tool = tool;
     if (tool === 'estilo') {
       if (!box.querySelector('#ed-colors')) {
         box.innerHTML = `<div class="kv formrows">${setRow('Moeda', `<span class="seg" role="group" aria-label="Moeda do vídeo" id="ed-cur">${['USD', 'BRL']
             .filter(c => c in S.meta.rates).map(c => `<button type="button" data-cur="${c}" aria-pressed="${c === d.currency}">${sym(c)}</button>`).join('')}</span>`)}
-          ${r.kind === 'abertura' ? `${formSwitch('ed-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}
-            ${formSwitch('ed-lists', 'Evolução das listas no vídeo', d.list_progress)}` : ''}</div>
+          ${r.kind === 'abertura' ? formSwitch('ed-lists', 'Evolução das listas no vídeo', d.list_progress) : ''}</div>
           <div class="colorsui" id="ed-colors"></div>
           <button type="button" class="linkbtn" data-reset="estilo">Voltar às cores padrão</button>`;
         setColors(q('#ed-colors'), d.colors);
       }
       return;
     }
+    if (tool === 'capa') {
+      box.innerHTML = `${head('Capa', p && d.timeline?.intro != null ? '<button type="button" class="linkbtn" data-reset="intro">Duração padrão</button>' : '')}
+        ${p ? range('intro', 'Dura', 1.5, 8, p.intro, ' s', 0.5) : ''}
+        ${r.kind === 'abertura' ? `<div class="kv formrows">${formSwitch('ed-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}</div>` : ''}
+        ${setNote('O booster e o valor pago, antes do vídeo. Estique a ponta da barra Capa, na linha do tempo, para ela durar mais: o vídeo e tudo o que está nele andam junto.')}`;
+      return;
+    }
+    if (tool === 'resumo') {
+      box.innerHTML = `${head('Resumo', p && d.timeline?.outro != null ? '<button type="button" class="linkbtn" data-reset="outro">Duração padrão</button>' : '')}
+        ${p ? range('outro', 'Dura', 2, 8, p.outro, ' s', 0.5) : ''}
+        ${setNote('As cartas mais caras, o total e o valor pago, no fim. Antes dele, o último quadro fica parado até a soma terminar.')}`;
+      return;
+    }
+    if (tool === 'video') {
+      box.innerHTML = `${head('O vídeo enviado')}<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}</div>
+        ${setNote(`${p ? `${fmtT(p.duration)} s, com ${p.cards.length} ${lacrados ? 'boosters' : 'cartas'}: cada risco numerado é uma, na cor da raridade. ` : ''}Cortar trechos e acelerar (2× e 4×) chegam numa próxima etapa.`)}`;
+      return;
+    }
     if (tool === 'painel') {
       const hud = L.hud || {};
-      box.innerHTML = `<div class="seg" role="group" aria-label="Onde fica o painel do total" id="ed-hudpos">${[['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) =>
+      box.innerHTML = `${head('Painel do total', '<button type="button" class="linkbtn" data-reset="hud">Voltar ao padrão</button>')}
+        <div class="seg" role="group" aria-label="Onde fica o painel do total" id="ed-hudpos">${[['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) =>
         `<button type="button" data-pos="${k}" aria-pressed="${(hud.pos || 'alto') === k}">${l}</button>`).join('')}</div>
         ${range('hud', 'Tamanho', Math.round(sizes.hud[0] * 100), Math.round(sizes.hud[1] * 100), Math.round((hud.s || 1) * 100), '%', 5)}
-        ${setNote('Arraste o painel para cima ou para baixo: ele encaixa no alto ou embaixo. Embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}
-        <button type="button" class="linkbtn" data-reset="hud">Voltar ao padrão</button>`;
+        ${setNote('Arraste o painel no quadro para cima ou para baixo: ele encaixa no alto ou embaixo. Embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}`;
       return;
     }
     if (tool === 'etiqueta') {
-      box.innerHTML = `${range('tag', 'Tamanho', Math.round(sizes.tag[0] * 100), Math.round(sizes.tag[1] * 100), Math.round((L.tag?.s || 1) * 100), '%', 5)}
-        ${setNote(lacrados ? 'A etiqueta acompanha cada booster: aqui muda o tamanho de todas.' : 'A etiqueta acompanha cada carta: aqui muda o tamanho de todas.')}
-        <button type="button" class="linkbtn" data-reset="tag">Voltar ao padrão</button>`;
+      box.innerHTML = `${head('Etiqueta', '<button type="button" class="linkbtn" data-reset="tag">Voltar ao padrão</button>')}
+        ${range('tag', 'Tamanho', Math.round(sizes.tag[0] * 100), Math.round(sizes.tag[1] * 100), Math.round((L.tag?.s || 1) * 100), '%', 5)}
+        ${setNote(lacrados ? 'A etiqueta acompanha cada booster: aqui muda o tamanho de todas.' : 'A etiqueta acompanha cada carta: aqui muda o tamanho de todas. As cores ficam em Estilo.')}`;
       return;
     }
-    if (tool === 'textos') { box.innerHTML = textsPanel(); return; }
+    if (tool === 'fala') { box.innerHTML = linePanel(); return; }
+    if (tool === 'roteiro') { box.innerHTML = scriptPanel(); return; }
     if (tool === 'som') { soundPanel(box); return; }
     // logos: quais aparecem e, do escolhido, o lugar, o tamanho, o giro e a transparência (HIG Sliders: o número à vista)
     const keys = Object.keys(spots);
@@ -4930,34 +4987,75 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
         ${range('turn', 'Giro', -180, 180, n.turn, '°')}${range('fade', 'Transparência', 0, Math.round((1 - lim[pick][2]) * 100), n.fade, '%')}
         <button type="button" class="linkbtn" data-reset="${pick}">Voltar ao canto</button>` : ''}`;
   }
-  function textsPanel() {
-    if (!scripted) return `<p class="ed-empty">Os textos na tela vêm do <b>Roteiro</b>. Na página da pipeline, ligue o roteiro com o texto na tela:
-      textos curtos aparecem nas cartas raras e no desfecho, e aqui você muda o lugar, o tamanho, o giro, o estilo e a cor de cada um.</p>`;
-    const list = onScreen();
-    if (!list.length) return `<p class="ed-empty">Nenhuma fala aparece na tela. No <b>Roteiro</b>, na página da pipeline, ligue “Na tela” nas
-      falas que você quer ver escritas.</p>`;
-    if (!list.includes(curLine)) curLine = list[0];
-    const l = lines()[curLine], st = captionOf(l).estilo, cor = l.tela.cor || cap.default_color[st], pos = l.tela.pos || cap.default_pos[st];
-    return `<p class="ed-sub">O texto em ${fmtT(l.t)} s <span class="muted">· ${list.indexOf(curLine) + 1} de ${list.length}</span></p>
-      <textarea class="ed-text" rows="2" maxlength="${cap.max_chars}" data-tf="texto" aria-label="O texto na tela">${esc(l.texto)}</textarea>
-      <div class="kv formrows">${setRow('<label for="ed-tstyle">Estilo</label>', `<select id="ed-tstyle" data-tf="estilo">${Object.entries(cap.styles).map(([k, label]) =>
+  function anchorName(T) {  // onde a fala está: na capa, numa carta ou no resumo
+    const s = section(T), k = cardAt(T), items = itemsOf();
+    return s === 'capa' ? 'na capa' : s === 'resumo' ? 'no resumo' : k < 0 ? 'antes da 1ª carta'
+      : `na ${lacrados ? 'booster' : 'carta'} ${k + 1}${items[k]?.name ? `, ${esc(items[k].name)}` : ''}`;
+  }
+  function linePanel() {  // uma fala: o texto, quem fala (o narrador, você ou ninguém) e se aparece na tela, com o estilo
+    const l = lines()[curLine];
+    if (!l) { tool = 'roteiro'; return scriptPanel(); }
+    const who = lineWho(l), [says, bad] = lineSays(l), T = lineT(l), max = cap.max_chars;
+    const whoBtn = (k, label) => `<button type="button" data-who="${k}" aria-pressed="${who === k}" ${k === 'narrador' && noVoice && who !== k ? 'disabled' : ''}>${label}</button>`;
+    const mine = who !== 'voce' ? '' : rec?.i === curLine
+      ? `<button type="button" class="recbtn live" data-fx="rec">Parar</button><span class="muted">Gravando…</span>`
+      : l.gravacao ? `<button type="button" class="btn ghost small" data-fx="listen">▶ Ouvir</button><button type="button" class="linkbtn" data-fx="rec">Gravar de novo</button>`
+      : '<button type="button" class="recbtn" data-fx="rec">Gravar</button><span class="muted">Até 1 minuto, no lugar do narrador.</span>';
+    let screen = '';
+    if (l.tela) {
+      const st = captionOf(l).estilo, cor = l.tela.cor || cap.default_color[st], pos = l.tela.pos || cap.default_pos[st];
+      screen = `<div class="kv formrows">${setRow('<label for="ed-tstyle">Estilo</label>', `<select id="ed-tstyle" data-tf="estilo">${Object.entries(cap.styles).map(([k, label]) =>
           `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`)}
         ${setRow('<label for="ed-tpos">Lugar</label>', `<select id="ed-tpos" data-tf="pos">${cap.positions.filter(k => k !== 'livre' || k === pos).map(k =>
           `<option value="${k}" ${k === pos ? 'selected' : ''}>${CAP_POS[k] || k}</option>`).join('')}</select>`)}</div>
-      <div class="cpswatches capcolors" role="group" aria-label="Cor do texto">${cap.palette.map(x =>
-        `<button type="button" class="cpswatch" style="--c:${x}" data-tcor="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>
-      ${range('tsize', 'Tamanho', tlo, thi, sizeOf(l), '%', 5)}${range('tturn', 'Giro', -180, 180, l.tela.giro || 0, '°')}
-      <p class="kvnote">Arraste o texto no quadro; com dois dedos, a pinça muda o tamanho e o giro vira. Quem fala e quando a fala entra
-        ficam no Roteiro, na página da pipeline.</p>`;
+        <div class="cpswatches capcolors" role="group" aria-label="Cor do texto">${cap.palette.map(x =>
+          `<button type="button" class="cpswatch" style="--c:${x}" data-tcor="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>
+        ${range('tsize', 'Tamanho', tlo, thi, sizeOf(l), '%', 5)}${range('tturn', 'Giro', -180, 180, l.tela.giro || 0, '°')}
+        ${range('tdur', 'Na tela', dlo, dhi, Math.round(screenDur(l) * 10) / 10, ' s', 0.1)}
+        ${l.tela.dura ? '<button type="button" class="linkbtn" data-fx="autodur">Tempo automático</button>' : ''}`;
+    }
+    return `${head(`Fala às ${clock(T)} <span class="muted">· ${anchorName(T)}</span>`, '<button type="button" class="linkbtn danger" data-fx="del">Apagar</button>')}
+      <textarea class="ed-text" rows="2" maxlength="${l.tela ? max : 160}" data-tf="texto" aria-label="O texto da fala"
+        ${l.gravacao && !l.tela ? 'placeholder="Com a sua gravação, o texto é opcional"' : 'placeholder="Escreva o que aparece ou o que o narrador diz"'}>${esc(l.texto)}</textarea>
+      <div class="lrow"><span class="lk">Quem fala</span><div class="seg lwho" role="group" aria-label="Quem fala">${whoBtn('narrador', 'Narrador')}${whoBtn('voce', 'Você')}${whoBtn('ninguem', 'Ninguém')}</div></div>
+      ${mine ? `<div class="lsub">${mine}</div>` : ''}
+      <div class="kv formrows">${formSwitch('ed-onscreen', 'Texto na tela', !!l.tela)}</div>
+      ${screen}
+      <p class="lsays${bad ? ' bad' : ''}">${says}</p>
+      ${setNote('Arraste a barra na linha do tempo (no celular, segure um instante antes) para mudar quando a fala entra; com o texto na tela, a ponta da barra muda quanto ele fica.')}`;
   }
+  function scriptPanel() {  // pôr textos e falas no cursor, a voz do narrador e o roteiro automático
+    const n = lines().length, modes = Object.entries(nm.modes || { voz: 'Narrador' });
+    const adds = `<div class="ed-adds"><button type="button" class="btn ghost small" data-add="texto">+ Texto</button>
+      <button type="button" class="btn ghost small" data-add="fala" ${noVoice ? 'disabled' : ''}>+ Fala do narrador</button>
+      <button type="button" class="btn ghost small" data-add="gravar">Gravar a sua voz</button></div>`;
+    const modeSeg = `<div class="seg" role="group" aria-label="O que o roteiro automático escreve" id="ed-nmode">${modes.map(([k, label]) =>
+      `<button type="button" data-nmode="${k}" aria-pressed="${k === (narrMode || 'voz')}" ${noVoice && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
+    if (!scripted) return `${head('Texto e voz')}<p class="ed-empty">Ponha no cursor (${clock(now)}) um texto na tela, uma fala do narrador ou a sua voz. Cada um vira uma barra na linha do tempo.</p>
+      ${adds}${head('Ou um roteiro pronto')}<p class="ed-empty">O cardline escreve: um narrador de trailer comenta a abertura e textos aparecem nas cartas raras e no desfecho, sem spoiler.</p>
+      ${modeSeg}<button type="button" class="btn ghost" data-rt="auto">Escrever o roteiro e gerar o vídeo</button>
+      ${noVoice ? setNote(`Para usar o narrador, ${esc(nm.unavailable)}.`) : ''}`;
+    const voiced = lines().some(l => lineWho(l) === 'narrador');
+    return `${head(`Texto e voz <span class="muted">· ${n} ${n === 1 ? 'fala' : 'falas'}</span>`, '<button type="button" class="linkbtn danger" data-rt="off">Tirar tudo</button>')}
+      <p class="ed-empty">Põe no cursor (${clock(now)}). Toque numa barra de Textos ou de Voz para editar a fala.</p>${adds}
+      ${voiced ? `<div class="kv formrows">${setRow('<label for="ed-voice">Voz do narrador</label>', `<span class="musicpick"><select id="ed-voice" class="grow">${voiceOptions(narr.voice)}</select>
+        <button type="button" class="btn ghost small" data-rt="voice-play" title="Ouvir esta voz" aria-label="Ouvir a amostra da voz">▶</button></span>`)}</div>` : ''}
+      ${head('Todas as falas')}<div class="ed-adds">${noVoice ? '' : '<button type="button" class="btn ghost small" data-all="ambos">Narrador e texto</button><button type="button" class="btn ghost small" data-all="voz">Só o narrador</button>'}
+        <button type="button" class="btn ghost small" data-all="texto">Só o texto</button></div>
+      ${head('Escrever outro roteiro')}${modeSeg}<button type="button" class="btn ghost" data-rt="new">Escrever outro e gerar o vídeo</button>
+      ${setNote('O roteiro novo toma o lugar destas falas. As suas gravações ficam guardadas.')}`;
+  }
+  let narrMode = r.narration?.mode || (noVoice ? 'texto' : 'voz');
   function soundPanel(box) {
-    box.innerHTML = `<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}
+    const p = plan();
+    box.innerHTML = `${head('Som')}<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}
       ${setRow('<label for="ed-music">Música</label>', `<span class="musicpick"><select id="ed-music" class="grow">${musicOptions(d.music || '')}</select>
         <button type="button" class="btn ghost small" id="ed-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
       <div id="ed-vol-row" ${d.music ? '' : 'hidden'}><span class="k">Volume</span><span class="v">${volumeControl('ed-vol', d.music_volume, false,
         '<button type="button" class="btn ghost small" id="ed-preview" title="Ouvir 10 s do vídeo com a música neste volume">Ouvir</button>')}</span></div></div>
-      <p class="kvnote">Sem o som original, ficam os efeitos (o som de cada etiqueta e os aplausos) e, se ligada, a narração. A música fica
-        baixinha do começo ao fim e abaixa quando alguém fala. <button type="button" class="linkbtn danger" id="ed-music-del" ${/^u[0-9a-f]{12}$/.test(d.music || '') ? '' : 'hidden'}>Apagar esta música</button></p>`;
+      <p class="kvnote">Sem o som original, ficam os efeitos e as falas. A música fica baixinha do começo ao fim e abaixa quando alguém fala.
+        Os efeitos: o som de cada etiqueta${p?.celebration != null ? ' e os aplausos quando a soma passa do valor pago' : ''}.
+        <button type="button" class="linkbtn danger" id="ed-music-del" ${/^u[0-9a-f]{12}$/.test(d.music || '') ? '' : 'hidden'}>Apagar esta música</button></p>`;
     q('#ed-music').dataset.prev = d.music || '';
   }
   const ctlVals = v => ({ size: Math.round(v.s * 100), turn: Math.round(v.r || 0), fade: Math.round((1 - v.o) * 100) });
@@ -4971,17 +5069,64 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${UNIT[c] || '%'}`; }
     }
   }
+  // ---- pôr uma fala no cursor, gravar e ouvir ----
+  async function addLine(kind) {
+    if (!await ensureScript(kind === 'texto' ? 'texto' : 'ambos')) return;
+    remember();
+    const l = { t: 0, texto: kind === 'texto' ? 'Seu texto' : '', voz: kind === 'fala', who: kind === 'gravar' ? 'voce' : kind === 'fala' ? 'narrador' : 'ninguem',
+                tela: kind === 'texto' ? { estilo: 'destaque' } : null, gravacao: null };
+    setLineT(l, now);
+    lines().push(l);
+    lines().sort((a, b) => a.t - b.t);
+    shown.clear();  // os índices das falas mudaram
+    curLine = lines().indexOf(l);
+    sel = `${kind === 'texto' ? 'text' : 'voice'}:${curLine}`;
+    if (kind !== 'gravar') scriptChanged();
+    showTool('fala'); renderTimeline(); draw();
+    if (kind === 'gravar') recordAt(curLine);
+    else q('#ed-insp .ed-text')?.focus();
+  }
+  let rec = null, listener = null;
+  async function recordAt(i) {  // a voz de quem abre: grava pelo microfone (até 1 minuto), envia e põe na fala
+    if (rec) { rec.recorder.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { notice('Este navegador não grava', 'Abra o cardline.com.br (com https) num navegador atualizado.'); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { notice('Sem acesso ao microfone', 'Libere o microfone para o cardline nas permissões do navegador e tente de novo.'); return; }
+    const recorder = new MediaRecorder(stream), chunks = [], started = Date.now(), line = lines()[i];
+    rec = { i, recorder };
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearInterval(rec.timer);
+      rec = null;
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      try {
+        const res = await api(`/api/runs/${r.id}/narration/recording`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } });
+        Object.assign(line, { gravacao: res.gravacao, voz: true, who: 'voce' });
+        recs[res.gravacao] = res.dur;
+        scriptChanged();
+      } catch (e) { notice('Não deu para guardar a gravação', e.message); }
+      renderTool(); renderTimeline();
+    };
+    recorder.start();
+    rec.timer = setInterval(() => {
+      const secs = (Date.now() - started) / 1000, b = q('#ed-insp [data-fx="rec"]');
+      if (b) b.textContent = `Parar · ${Math.floor(secs)} s`;
+      if (secs >= 60 && recorder.state === 'recording') recorder.stop();
+    }, 250);
+    renderTool();
+  }
+  function listenAt(i) {
+    if (listener) { listener.pause(); listener = null; return; }
+    listener = new Audio(`/api/runs/${r.id}/narration/recording/${lines()[i].gravacao}`);
+    listener.onended = () => { listener = null; };
+    listener.play().catch(() => { listener = null; });
+  }
   // ---- os eventos ----
-  q('#ed-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) showTool(b.dataset.tool); });
-  q('#ed-time').addEventListener('click', ev => {
-    const b = ev.target.closest('[data-t]');
-    if (!b) return;
-    if (b.dataset.line != null) { goLine(+b.dataset.line); showTool('textos'); return; }
-    moment = { t: +b.dataset.t, line: null };
-    load();
-  });
+  q('#ed-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) { sel = null; showTool(b.dataset.tool); renderTimeline(); } });
   const fingers = new Set();
-  q('#ed-stage').addEventListener('pointerdown', ev => { before ??= snap(); holding = true; fingers.add(ev.pointerId); }, true);
+  q('#ed-stage').addEventListener('pointerdown', ev => { if (playing) stopPlay(); before ??= snap(); holding = true; fingers.add(ev.pointerId); }, true);
   const release = ev => {  // os dedos saíram do quadro (o gesto já foi entregue ao `done`): o desenho que chegou no meio entra agora
     fingers.delete(ev.pointerId);
     if (!holding || fingers.size) return;
@@ -4994,6 +5139,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   q('#ed-stage').addEventListener('keydown', () => { before ??= snap(); }, true);
   q('#ed-stage').addEventListener('wheel', () => { before ??= snap(); }, { capture: true, passive: true });
   const insp = q('#ed-insp');
+  const curL = () => lines()[curLine];
   insp.addEventListener('click', async ev => {
     if (ev.target.closest('#ed-colors')) { colorsChanged(); return; }  // as combinações e as amostras são toques
     const b = ev.target.closest('button');
@@ -5012,14 +5158,61 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       remember();
       const k = b.dataset.reset;
       if (k === 'estilo') { d.colors = null; setColors(q('#ed-colors'), null); push(); load(); return; }
+      if (k === 'intro' || k === 'outro') { setTime(k, null); push(); renderTool(); renderTimeline(); seekTo(now); return; }
       setPart(k, null);
       renderTool(); push();
       if (k === 'hud' || k === 'tag') load(); else draw();
     } else if (b.dataset.tcor) {
-      const l = lines()[curLine];
+      const l = curL();
       remember(); l.tela = { ...l.tela, cor: b.dataset.tcor };
       b.parentElement.querySelectorAll('[data-tcor]').forEach(x => x.setAttribute('aria-pressed', x === b));
       scriptChanged(); draw();
+    } else if (b.dataset.who) {  // quem fala: o narrador e ninguém tiram a gravação da fala (ela fica guardada para voltar a "Você")
+      const l = curL(), who = b.dataset.who;
+      if (who === lineWho(l)) return;
+      remember();
+      if (l.gravacao) l.kept = l.gravacao;
+      l.gravacao = who === 'voce' ? l.kept || null : null;
+      l.who = who;
+      l.voz = who === 'narrador' || !!l.gravacao;
+      sel = `${who === 'ninguem' ? 'text' : 'voice'}:${curLine}`;
+      scriptChanged(); renderTool(); renderTimeline();
+    } else if (b.dataset.fx === 'rec') recordAt(curLine);
+    else if (b.dataset.fx === 'listen') listenAt(curLine);
+    else if (b.dataset.fx === 'del') {
+      remember(); lines().splice(curLine, 1); curLine = null; sel = null;
+      texts.clear(); shown.clear();
+      scriptChanged(); showTool('roteiro'); renderTimeline(); draw();
+    } else if (b.dataset.fx === 'autodur') {
+      const l = curL(); remember(); const T = { ...l.tela }; delete T.dura; l.tela = T;
+      scriptChanged(); renderTool(); renderTimeline(); draw();
+    } else if (b.dataset.add) { if (playing) stopPlay(); addLine(b.dataset.add); }
+    else if (b.dataset.all) {  // aplica quem fala e o texto na tela a todas de uma vez (as gravações ficam onde há voz)
+      remember(); applyAll(b.dataset.all); scriptChanged(); renderTool(); renderTimeline(); draw();
+    } else if (b.dataset.nmode) {
+      narrMode = b.dataset.nmode;
+      b.parentElement.querySelectorAll('[data-nmode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    } else if (b.dataset.rt === 'voice-play') playVoice(q('#ed-voice').value, b);
+    else if (b.dataset.rt === 'auto' || b.dataset.rt === 'new') {  // o roteiro automático é escrito ao gerar o vídeo
+      if (b.dataset.rt === 'new' && !await ask(narr.dirty ? 'Descartar as suas falas e escrever outro roteiro?' : 'Escrever outro roteiro no lugar deste?',
+        { ok: 'Escrever outro', danger: true, text: `O roteiro novo: ${NARR_LABEL[narrMode](lacrados).toLowerCase()}.` })) return;
+      b.disabled = true;
+      flushAll();
+      try {
+        await Promise.all([runPending.get(r.id)?.chain, scriptChain]);
+        await api(`/api/runs/${r.id}`, json({ narration: true, narration_mode: narrMode }, 'PATCH'));
+        await api(`/api/runs/${r.id}/narration/new`, { method: 'POST' });  // o automático no lugar do que houver
+        narr.dirty = false; narr.base = '';
+        await api(`/api/runs/${r.id}/rerun`, json({ from_step: null }));
+      } catch (e) { b.disabled = false; notice('Não deu para escrever o roteiro', e.message); return; }
+      $('#dlg').close();
+      refresh();
+    } else if (b.dataset.rt === 'off') {
+      if (!await ask('Tirar todos os textos e falas?', { ok: 'Tirar', danger: true,
+        text: 'O vídeo sai sem roteiro (a música continua). As suas gravações ficam guardadas para quando você ligar de novo.' })) return;
+      remember();
+      lines().length = 0; curLine = null; sel = null; texts.clear(); shown.clear();
+      scriptChanged(); renderTool(); renderTimeline(); draw();
     } else if (b.id === 'ed-logo-change') { q('#ed-logo-file').value = ''; q('#ed-logo-file').click(); }
     else if (b.id === 'ed-logo-default') { remember(); logoPick = logoDef; d.logo = logoDef; renderTool(); push(); draw(); }
     else if (b.id === 'ed-music-play') {
@@ -5028,14 +5221,14 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     } else if (b.id === 'ed-preview') {  // a prévia com o vídeo usa a música guardada na pipeline: espera ela chegar lá
       flushAll();
       await runPending.get(r.id)?.chain;
-      previewSound(b, q('#ed-vol').value);
+      previewSound(b, q('#ed-vol').value, srcOf(now) + (plan()?.intro || 0));
     } else if (b.id === 'ed-music-del') {  // tira a música enviada da conta (a biblioteca fica)
       const id = q('#ed-music').value, m = S.meta.music.mine.find(x => x.id === id);
       if (!m || !await ask(`Apagar “${m.name}”?`, { ok: 'Apagar', danger: true,
         text: 'Ela sai das suas músicas. As pipelines que a usam ficam sem música quando o vídeo for refeito.' })) return;
       try { await api(`/api/music/${id}`, { method: 'DELETE' }); } catch (e) { notice(e.message); return; }
       S.meta.music.mine = S.meta.music.mine.filter(x => x.id !== id);
-      remember(); d.music = ''; push(); renderTool();
+      remember(); d.music = ''; push(); renderTool(); renderTimeline();
     }
   });
   insp.addEventListener('change', async ev => {
@@ -5044,15 +5237,30 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (t.id === 'ed-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); push(); draw(); return; }
     if (t.id === 'ed-brand') { remember(); d.brand = t.checked; renderTool(); push(); draw(); return; }
     if (t.id === 'ed-sound') { remember(); d.mute = !t.checked; push(); return; }
+    if (t.id === 'ed-voice') { narr.voice = t.value; scriptChanged(); return; }
+    if (t.id === 'ed-onscreen') {
+      const l = curL();
+      remember();
+      if (t.checked) l.tela = l.oldTela || { estilo: 'destaque' };  // ligar de novo volta ao estilo de antes
+      else { l.oldTela = l.tela; l.tela = null; }
+      sel = `${l.tela ? 'text' : 'voice'}:${curLine}`;
+      scriptChanged(); renderTool(); renderTimeline(); draw();
+      return;
+    }
     if (t.id === 'ed-music') {
       const value = await chooseMusic(t);
       if (value == null) return;  // desistiu de enviar: fica a de antes
-      remember(); d.music = value; push(); renderTool();
+      remember(); d.music = value; push(); renderTool(); renderTimeline();
       return;
     }
-    if (t.id === 'ed-vol') { remember(); d.music_volume = +t.value; push(); return; }
+    if (t.id === 'ed-vol') { remember(); d.music_volume = +t.value; push(); renderTimeline(); return; }
     if (t.dataset.tf === 'estilo' || t.dataset.tf === 'pos') {
-      const l = lines()[curLine], T = { ...l.tela, [t.dataset.tf]: t.value };
+      const l = curL(), T = { ...l.tela, [t.dataset.tf]: t.value };
+      if (t.dataset.tf === 'estilo') {  // outro estilo: a cor e o lugar voltam aos dele, se eram os do anterior
+        const old = l.tela.estilo || 'destaque';
+        if (!l.tela.cor || l.tela.cor === cap.default_color[old]) T.cor = cap.default_color[t.value];
+        if (!l.tela.pos || l.tela.pos === cap.default_pos[old]) T.pos = cap.default_pos[t.value];
+      }
       if (t.dataset.tf === 'pos') { delete T.x; delete T.y; }
       remember(); l.tela = T; scriptChanged(); renderTool(); draw();
       return;
@@ -5060,7 +5268,9 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (t.dataset.ctl && inputAt != null) {  // o controle deslizante soltou: uma mudança só no desfazer, e guarda
       if (inputAt !== snap()) { undo.push(inputAt); redo.length = 0; syncUndo(); }
       inputAt = null;
-      if (t.dataset.ctl[0] === 't') { textSlider(t.dataset.ctl, +t.value, true); return; }
+      const k = t.dataset.ctl;
+      if (k === 'tsize' || k === 'tturn' || k === 'tdur') { textSlider(k, +t.value, true); return; }
+      if (k === 'intro' || k === 'outro') { push(); renderTool(); return; }
       push();
     }
   });
@@ -5079,9 +5289,15 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     clearTimeout(colorWait);
     colorWait = setTimeout(() => { if (flushColors()) load(); }, 350);
   };
-  function textSlider(k, val, end) {  // o tamanho e o giro do texto: a peça muda com o dedo; ao soltar, a fala guarda
+  function textSlider(k, val, end) {  // o tamanho, o giro e quanto o texto fica: a peça muda com o dedo; ao soltar, a fala guarda
     const i = curLine, l = lines()[i], sp = shown.get(i);
     if (!l?.tela) return;
+    if (k === 'tdur') {
+      l.tela = { ...l.tela, dura: Math.round(val * 10) / 10 };
+      renderTimeline();
+      if (end) scriptChanged();
+      return;
+    }
     if (!end) {
       if (k === 'tsize' && sp) stage?.set(`t${i}`, { s: val / sp.size });
       if (k === 'tturn') stage?.set(`t${i}`, { r: val });
@@ -5098,10 +5314,10 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     const t = ev.target, k = t.dataset.ctl;
     if (t.closest('#ed-colors')) { colorsChanged(); return; }
     if (t.dataset.tf === 'texto') {  // o texto: a linha do tempo muda na hora, o desenho quando a mão para
-      const l = lines()[curLine];
+      const l = curL();
       if (!inputAt) inputAt = snap();
       l.texto = t.value;
-      scriptChanged(); renderTime();
+      scriptChanged(); renderTimeline();
       clearTimeout(textWait);
       textWait = setTimeout(() => { if (inputAt && inputAt !== snap()) { undo.push(inputAt); redo.length = 0; syncUndo(); } inputAt = null; draw(); }, 500);
       return;
@@ -5114,8 +5330,9 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     if (!k) return;
     if (inputAt == null) inputAt = snap();
     const val = +t.value;
-    t.nextElementSibling.textContent = `${val}${UNIT[k] || '%'}`;
-    if (k === 'tsize' || k === 'tturn') { textSlider(k, val, false); return; }
+    t.nextElementSibling.textContent = `${String(val).replace('.', ',')}${UNIT[k] || '%'}`;
+    if (k === 'tsize' || k === 'tturn' || k === 'tdur') { textSlider(k, val, false); return; }
+    if (k === 'intro' || k === 'outro') { setTime(k, val); renderTimeline(); seekTo(now); return; }
     if (k === 'hud' || k === 'tag') {
       stage?.set(k, { s: val / 100 });
       setPart(k, { ...(k === 'hud' && d.layout?.hud?.pos ? { pos: d.layout.hud.pos } : {}), ...(val !== 100 ? { s: val / 100 } : {}) });
@@ -5139,17 +5356,13 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     } catch (e) { notice('Não deu para usar o logo', e.message); }
   };
   function restore(state) {
-    const back = JSON.parse(state);
+    const back = JSON.parse(state), script = JSON.stringify(back.lines) !== JSON.stringify(lines());
     Object.assign(d, back.d);
     logoPick = back.logoPick;
-    let script = false;
-    back.lines.forEach(([texto, tela], i) => {
-      const l = lines()[i];
-      if (l && JSON.stringify([l.texto, l.tela]) !== JSON.stringify([texto, tela])) { l.texto = texto; l.tela = tela; script = true; }
-    });
+    if (script) { narr.draft = back.lines; texts.clear(); shown.clear(); if (curLine != null && !lines()[curLine]) { curLine = null; sel = null; } }
     syncUndo();
     if (tool === 'estilo') q('#ed-insp').innerHTML = '';
-    renderTool(); push();
+    renderTool(); push(); renderTimeline();
     if (script) scriptChanged();
     load();
   }
@@ -5169,17 +5382,25 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   };
   $('#dlg').className = 'dlg eddlg';
   if (!$('#dlg').open) $('#dlg').showModal();
+  new ResizeObserver(() => { if (plan()) { renderTimeline(); seekTo(now); } }).observe(tlEl);
   $('#dlg').addEventListener('close', () => {  // fechar guarda o que falta (nada se perde) e para a música
     flushAll();
     seq++;
+    playing = false;
+    cancelAnimationFrame(raf);
+    if (music) { music.pause(); music = null; }
+    if (rec) rec.recorder.stop();
+    if (listener) { listener.pause(); listener = null; }
     if (musicPlayer) { musicPlayer.pause(); musicPlayer = null; }
     if (soundPreview) { soundPreview.pause(); soundPreview = null; }
+    const v = q('.ed-vid');
+    if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
     renderRun();
   }, { once: true });
   syncState();
-  showTool(firstTool);
-  if (firstLine != null && lines()[firstLine]?.tela) goLine(firstLine);
-  else load();
+  if (curLine != null && lines()[curLine]) { sel = `${lines()[curLine].tela ? 'text' : 'voice'}:${curLine}`; tool = 'fala'; }
+  showTool(tool);
+  load();
 }
 
 // ---- nova pipeline ----

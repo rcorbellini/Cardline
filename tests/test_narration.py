@@ -285,7 +285,8 @@ def test_script_routes(settings):
     with TestClient(create_app(settings)) as client:
         assert "unavailable" in client.get("/api/meta").json()["narration"]
         assert client.get(f"/api/runs/{run_id}").json()["narration"] == {"enabled": False, "mode": "voz", "lines": [],
-                                                                          "source": None, "writer": None, "voz": "Damien Black"}
+                                                                          "source": None, "writer": None, "voz": "Damien Black",
+                                                                          "rec_durs": {}, "script_intro": 0.0}  # sem roteiro: as falas contam de 0
         voices = client.get("/api/meta").json()["narration"]["voices"]
         assert len(voices) == 58 and {"name": "Damien Black", "sample": None} in voices  # sem amostras gravadas ainda
         lines = {"lines": [{"t": 1, "texto": "Uma rara!"}]}

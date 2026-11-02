@@ -1146,10 +1146,13 @@ def create_app(settings: Settings) -> FastAPI:
             out["narration"] = {"enabled": bool(run_options.get("narration")), "mode": run_options.get("narration_mode") or "voz",
                                 "lines": script.get("lines", []), "source": script.get("source"),
                                 "writer": script.get("writer"), "voz": script.get("voz") or settings.narration_voice}
+            out["narration"]["rec_durs"] = {line["gravacao"]: round(rec[1], 2) for line in out["narration"]["lines"]  # a barra da voz no Estúdio
+                                            if line.get("gravacao") and (rec := narration.recorded(folder, line))}
             if out["narration"]["enabled"]:  # para a página prender as falas na capa, nas cartas e no resumo
                 meta = timing(folder / "overlay.mp4")
-                out["narration"].update(intro=meta.get("intro", 0.0), summary=meta.get("summary"),
-                                        script_intro=script.get("intro", meta.get("intro", 0.0)))
+                out["narration"].update(intro=meta.get("intro", 0.0), summary=meta.get("summary"))
+            # a capa que os instantes das falas contam (`follow_intro` soma a diferença ao narrar; sem roteiro, 0)
+            out["narration"]["script_intro"] = script.get("intro", 0.0)
             if scan and run["kind"] in pipeline.VIDEO_KINDS:
                 names = {r["code"]: r["name"] for r in c.execute("SELECT code, name FROM sets")}
                 site = social.site_name(settings.public_url)  # o convite da legenda: "feito pelo www.cardline.com.br"
@@ -1205,7 +1208,8 @@ def create_app(settings: Settings) -> FastAPI:
                       "mine": [{**m, "url": f"/api/music/{m['id']}"} for m in music_mod.mine(settings, owner())]},
             "captions": {"styles": captions.STYLES, "positions": list(captions.PLACES), "palette": captions.PALETTE,
                          "default_color": captions.DEFAULT_COLOR, "default_pos": captions.DEFAULT_POS,
-                         "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES, "turn": captions.TURN},
+                         "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES, "turn": captions.TURN,
+                         "durs": captions.DURS},
             "foil": {"unavailable": foilvision.unavailable()},
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
@@ -2807,10 +2811,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/api/runs/{run_id}/studio")
     def run_studio(run_id: int, t: float | None = None, colors: str | None = None, layout: str | None = None,
-                   currency: str | None = None):
+                   currency: str | None = None, frame: bool = True):
         """O quadro do Estúdio: o quadro do vídeo enviado no instante `t` (sem `t`, o da carta mais valiosa), o painel do
         total e a etiqueta desenhados pelo código do vídeo, com as cores, o lugar e a moeda pedidos (sem vir, os da
-        pipeline), e os momentos (cada carta ou booster) para escolher outro."""
+        pipeline), e os momentos (cada carta ou booster) para escolher outro. Com `frame=false`, sem o quadro: a prévia já toca
+        a cópia leve do vídeo e só precisa das peças."""
         run = run_row(run_id, write=True)
         if run["kind"] not in pipeline.VIDEO_KINDS:
             raise HTTPException(400, "O cadastro de coleção não gera vídeo.")
@@ -2832,7 +2837,7 @@ def create_app(settings: Settings) -> FastAPI:
         at = min(max(0.0, t), max(0.0, info.duration - 0.1))
         frame = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
                                 "-vf", "scale=540:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"],
-                               capture_output=True).stdout
+                               capture_output=True).stdout if frame else b""
         money = studio_money((currency or "").upper() or options.get("currency"))
         parts = overlay_mod.studio_parts(settings, {**scan, "kind": run["kind"]}, money, size, t, theme, spots)
         names = {}
