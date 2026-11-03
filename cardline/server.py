@@ -46,6 +46,7 @@ from . import clips as clips_mod, collection as col_mod, foilvision, lists as li
 from . import storages as storages_mod
 from . import templates as templates_mod
 from . import deckart
+from . import plate as plate_mod
 from . import video as video_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -593,6 +594,7 @@ class RunPatch(BaseModel):
     output: str | None = None  # na exportação de uma lista (deck): "image" ou "video"; gera de novo
     background: str | None = None  # na exportação de uma lista: o fundo ("padrao", "liso", "carta", "foto" ou "mesa"); gera de novo
     style: str | None = None  # no vídeo da exportação: "desenho" ou "realista"; gera de novo
+    base: bool | None = None  # num cadastro em pilha do administrador: a filmagem base do vídeo realista
     sleeve: str | None = None  # no vídeo realista: a cor da sleeve (#RRGGBB; "" é sem sleeve); gera de novo
     format: str | None = None  # na imagem da exportação: "feed" (3:4) ou "stories" (9:16); gera de novo
 
@@ -1234,6 +1236,8 @@ def create_app(settings: Settings) -> FastAPI:
                          "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES, "turn": captions.TURN,
                          "durs": captions.DURS},
             "foil": {"unavailable": foilvision.unavailable()},
+            # o vídeo realista da exportação só aparece com uma filmagem base marcada (veja `plate.pick`)
+            "video_base": plate_mod.pick(settings, c) is not None,
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
                        "available": ollama_available()},
@@ -2805,6 +2809,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
             if "output" in sent and body.output:
                 pipeline.update_deck_option(settings, run_id, "output", body.output)
+            if "base" in sent and body.base is not None:
+                if not auth.is_admin(con(), settings, viewer().user):
+                    raise PermissionError("Só quem administra o cardline escolhe a filmagem base.")
+                pipeline.update_base(settings, run_id, body.base)
             if "style" in sent and body.style:
                 pipeline.update_deck_option(settings, run_id, "style", body.style)
             if "format" in sent and body.format:
@@ -2841,6 +2849,8 @@ def create_app(settings: Settings) -> FastAPI:
                 if run_row(run_id)["kind"] != "abertura":
                     raise ValueError("A evolução das listas no vídeo é da abertura de booster.")
                 pipeline.update_video_option(settings, run_id, "list_progress", True if body.list_progress else None)
+        except PermissionError as e:  # a filmagem base é de quem administra
+            raise HTTPException(403, str(e)) from e
         except ValueError as e:  # cadastro não tem valor pago nem vídeo; cor inválida
             raise HTTPException(400, str(e)) from e
         except RuntimeError as e:

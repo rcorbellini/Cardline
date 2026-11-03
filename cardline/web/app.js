@@ -2612,10 +2612,10 @@ function renderRun() {
       `<button data-action="deck-out" data-out="${k}" aria-pressed="${deckOut === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>
     ${deckOut === 'image' ? `<div class="vidbar"><span>Proporção</span><div class="seg" role="group" aria-label="Proporção da imagem">${Object.entries(EXP_FMT).map(([k, label]) =>
       `<button data-action="deck-format" data-format="${k}" aria-pressed="${(r.options?.format || 'feed') === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>` : ''}
-    ${deckOut === 'video' ? `<div class="vidbar"><span>Estilo</span><div class="seg" role="group" aria-label="Estilo do vídeo">${[['desenho', 'Desenho'], ['realista', 'Realista']].map(([k, label]) =>
+    ${deckOut === 'video' && (realOk() || r.options?.style === 'realista') ? `<div class="vidbar"><span>Estilo</span><div class="seg" role="group" aria-label="Estilo do vídeo">${[['desenho', 'Desenho'], ['realista', 'Realista']].map(([k, label]) =>
       `<button data-action="deck-style" data-style="${k}" aria-pressed="${(r.options?.style || 'desenho') === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>` : ''}
     ${deckOut === 'video' && r.options?.style === 'realista' ? `<div class="vidbar"><span>Sleeve</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-sleeve" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}>${swatch(runSleeve(r))}<span>${esc(sleeveName(runSleeve(r)))}</span>${MENU_CHEVRON}</button></div>` : ''}
-    <div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>
+    ${deckOut === 'video' && r.options?.style === 'realista' ? '' : `<div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>`}
     <input type="file" id="r-deckphoto" accept="image/jpeg,image/png,image/webp" hidden>` : '';
   patch($('#r-video'), videoBody || deckImage || deckWait || deckOpts ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? deckWhat[0] : 'O vídeo'}</h3></div>${deckImage}${deckWait}${videoBody}${deckOpts}${deck ? pend : ''}</section>` : '');
   renderOriginal(r);
@@ -3074,8 +3074,12 @@ function renderRunMode(r, editable) {
   if (r.kind !== 'cadastro' || r.photo) { patch(box, ''); return; }
   // no automático, a cartinha marcada é o jeito que o scan usou (guardado no scan.json), para quem edita ver o que ele decidiu
   const chosen = r.options?.video_mode || '', found = chosen ? '' : r.video_mode_scan || '';
+  // quem administra marca o cadastro em pilha como a filmagem base do vídeo realista (a mão, a luz e o som dele)
+  const pile = (chosen || found) === 'pilha', mine = !S.viewAs && S.me?.admin;
+  const baseRow = pile && mine && r.status !== 'running' ? `<div class="switchrow baserow"><label for="run-base-${r.id}">Filmagem base do vídeo realista${infoBtn('O vídeo realista da exportação de uma lista usa esta filmagem: a mão, o movimento, a luz e o som dela, com as cartas da lista no lugar das filmadas. Vale para as exportações de todas as contas. Na primeira exportação, o cardline prepara a base (uns 3 minutos).')}</label>
+    <input type="checkbox" role="switch" class="switch" id="run-base-${r.id}" data-action="run-base" ${r.options?.base ? 'checked' : ''}></div>` : '';
   patchModes(box, `<section class="runsets" aria-labelledby="runmode-title"><h4 id="runmode-title">Como foi gravado${infoBtn(MODE_INFO)}</h4>
-    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${albumLine(r.album)}</section>`);
+    ${modePickerHtml(chosen || found, !editable, `run-mode-${r.id}`)}${albumLine(r.album)}${baseRow}</section>`);
   if (!editable) return;
   bindModePicker(box, async mode => {
     const undo = () => { box._html = null; renderRunMode(S.run, true); }  // a escolha não valeu: a cartinha volta para a de antes
@@ -3809,6 +3813,10 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'video-mode') { videoMode = target.dataset.mode; renderRun(); return; }
+    if (action === 'run-base') {  // a filmagem base do vídeo realista
+      await api(`/api/runs/${id}`, json({ base: target.checked }, 'PATCH'));
+      S.meta = await api('/api/meta');
+    }
     if (action === 'deck-style') {
       if (target.getAttribute('aria-pressed') === 'true') return;
       target.disabled = true;
@@ -6219,22 +6227,23 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
 }
 // ---- exportar uma lista (a pipeline deck): a imagem ou o vídeo, com o fundo escolhido; o Exportar da página da lista abre aqui ----
 const EXP_BG = [['padrao', 'Padrão', 'As cores do jogo, com as cartas do site bem apagadas'], ['liso', 'Liso', 'Só as cores do jogo, sem desenho'],
-  ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['mesa', 'Mesa', 'Um playmat com as luzes do quarto desfocadas atrás (o do Realista)'],
+  ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['mesa', 'Mesa', 'Um playmat com as luzes do quarto desfocadas atrás'],
   ['foto', 'Minha imagem', 'Uma imagem sua, um pouco escurecida']];
 const EXP_OUT = { image: 'Imagem', video: 'Vídeo' };
-// a sleeve do vídeo realista: as cores mais comuns, sem sleeve ou outra cor (o seletor do aparelho)
+// a sleeve do vídeo realista: a transparente da própria filmagem, as cores mais comuns ou outra cor (o seletor do aparelho)
 const SLEEVES = [['#2FB5C0', 'Turquesa'], ['#16161A', 'Preta'], ['#ECECEA', 'Branca'], ['#B3202A', 'Vermelha'], ['#2453B8', 'Azul'],
   ['#1F8A4C', 'Verde'], ['#6B3FA0', 'Roxa'], ['#C9A23F', 'Dourada'], ['#E06A9A', 'Rosa']];
-const sleeveName = c => !c ? 'Sem sleeve' : SLEEVES.find(([k]) => k === c.toUpperCase())?.[1] || `Outra (${c.toUpperCase()})`;
+const sleeveName = c => !c ? 'Transparente' : SLEEVES.find(([k]) => k === c.toUpperCase())?.[1] || `Outra (${c.toUpperCase()})`;
 const swatch = c => `<i class="slvswatch${c ? '' : ' none'}" style="--c:${c || 'transparent'}" aria-hidden="true"></i>`;
 function sleeveMenu(now, set) {
-  return [{ title: 'Sem sleeve', text: 'A carta solta, só com o brilho', icon: swatch(''), on: !now, run: () => set('') },
+  return [{ title: 'Transparente', text: 'A da filmagem, sem cor', icon: swatch(''), on: !now, run: () => set('') },
     ...SLEEVES.map(([c, name]) => ({ title: name, icon: swatch(c), on: (now || '').toUpperCase() === c, run: () => set(c) })),
     { title: 'Outra cor', text: 'Escolher no seletor de cores', icon: swatch(now && !SLEEVES.some(([c]) => c === now.toUpperCase()) ? now : '#888888'),
       on: !!now && !SLEEVES.some(([c]) => c === now.toUpperCase()),
       run: () => { const inp = $('#sleeve-other'); inp.value = now || '#2FB5C0'; inp.onchange = () => set(inp.value.toUpperCase()); inp.click(); } }];
 }
-const EXP = { list: null, output: 'image', bg: 'padrao', photo: null, style: 'desenho', sleeve: '#2FB5C0', format: null };
+const EXP = { list: null, output: 'image', bg: 'padrao', photo: null, style: 'desenho', sleeve: '', format: null };
+const realOk = () => !!S.meta?.video_base;  // o realista precisa de uma filmagem base (o administrador marca um cadastro em pilha)
 const EXP_FMT = { feed: 'Feed 3:4', stories: 'Stories 9:16' };  // a proporção da imagem (o vídeo é sempre 9:16)
 const expFormat = () => EXP.format || (S.me?.prefs?.deck_format === 'stories' ? 'stories' : 'feed');  // sem escolher, a da última imagem
 MENUS['exp-sleeve'] = () => sleeveMenu(EXP.sleeve, c => { EXP.sleeve = c; renderExport(); });
@@ -6255,14 +6264,17 @@ function renderExport() {
   document.querySelectorAll('[data-expstyle]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expstyle === EXP.style)));
   document.querySelectorAll('[data-expfmt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expfmt === expFormat())));
   $('#exp-format-row').hidden = EXP.output !== 'image';
-  $('#exp-style-row').hidden = EXP.output !== 'video';
-  $('#exp-sleeve-row').hidden = EXP.output !== 'video' || EXP.style !== 'realista';
+  if (EXP.style === 'realista' && !realOk()) EXP.style = 'desenho';
+  const real = EXP.output === 'video' && EXP.style === 'realista';
+  $('#exp-style-row').hidden = EXP.output !== 'video' || !realOk();
+  $('#exp-sleeve-row').hidden = !real;
+  $('#exp-bg').closest('div').hidden = real;  // a filmagem tem o fundo dela
   $('#exp-sleeve').innerHTML = `${swatch(EXP.sleeve)}<span>${esc(sleeveName(EXP.sleeve))}</span>${MENU_CHEVRON}`;
-  $('#exp-photo-row').hidden = EXP.bg !== 'foto';
+  $('#exp-photo-row').hidden = EXP.bg !== 'foto' || real;
   $('#exp-photo-name').textContent = EXP.photo ? EXP.photo.name : 'Nenhuma';
   $('#exp-note').textContent = !S.lists ? 'Carregando as suas listas…' : !ls.length ? 'Crie um deck ou uma coleção na aba Listas e ponha as cartas nela.'
     : EXP.output === 'video' ? (EXP.style === 'realista'
-      ? 'O vídeo em pé (1080×1920) com cara de gravado: a carta na sleeve, um polegar tirando uma por uma e a câmera na mão. Sem escolher, o fundo é a mesa. Leva uns minutos.'
+      ? 'Uma filmagem de verdade de uma pilha (a mão, a luz e o som de quem gravou), com as cartas da lista no lugar das filmadas, e a sleeve na cor escolhida. Em pé (1080×1920). Leva uns minutos.'
       : 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.')
       : expFormat() === 'stories' ? 'A imagem de tela cheia (1080×1920, 9:16), para Stories e para o editor do Instagram com música: as cartas com a quantidade e o preço, e o valor total embaixo, longe dos botões do Instagram.'
       : 'A imagem do feed do Instagram (1080×1440, 3:4): as cartas com a quantidade e o preço, e o valor total embaixo.';
@@ -6275,7 +6287,7 @@ document.addEventListener('click', ev => {
   const st = ev.target.closest('[data-expstyle]');
   const fm = ev.target.closest('[data-expfmt]');
   if (fm) { EXP.format = fm.dataset.expfmt; renderExport(); return; }
-  if (st) { EXP.style = st.dataset.expstyle; if (EXP.style === 'realista' && EXP.bg === 'padrao') EXP.bg = 'mesa'; renderExport(); return; }
+  if (st) { EXP.style = st.dataset.expstyle; renderExport(); return; }
   const b = ev.target.closest('[data-expout]');
   if (!b) return;
   EXP.output = b.dataset.expout;
@@ -6286,7 +6298,7 @@ async function exportList(listId, output, bg = 'padrao', photo = null, style = '
   const q = new URLSearchParams({ output, currency: S.cur || '' });
   if (output === 'image' && format) q.set('format', format);  // sem ela (o menu da lista), o servidor usa a da última imagem
   const real = output === 'video' && style === 'realista';
-  if (bg !== (real ? 'mesa' : 'padrao')) q.set('background', bg);  // o padrão de cada estilo não vai
+  if (!real && bg !== 'padrao') q.set('background', bg);  // a filmagem tem o fundo dela
   if (real) { q.set('style', style); q.set('sleeve', sleeve || ''); }
   const made = await api(`/api/lists/${listId}/deck-run?${q}`, photo ? { method: 'POST', body: photo } : { method: 'POST' });
   if (made.held) notice(made.message);
@@ -7326,9 +7338,9 @@ MENUS['list-export'] = btn => {
       href: `#/nova?jogo=${l.game || S.game}&tipo=deck&lista=${l.id}` }];
 };
 // o fundo da exportação, na página da pipeline: "Minha imagem" pede a imagem (e, se já tem, troca por outra)
-// o fundo em uso: o escolhido ou, sem escolha, o padrão do estilo (a mesa no vídeo realista)
-const runBg = r => r?.options?.background || (r?.options?.style === 'realista' && r?.options?.output === 'video' ? 'mesa' : 'padrao');
-const runSleeve = r => r?.options?.sleeve ?? '#2FB5C0';  // a cor da sleeve da pipeline ('' é sem sleeve)
+// o fundo em uso: o escolhido ou o padrão
+const runBg = r => r?.options?.background || 'padrao';
+const runSleeve = r => r?.options?.sleeve ?? '';  // a cor da sleeve do realista ('' é a transparente da filmagem)
 MENUS['deck-sleeve'] = () => sleeveMenu(runSleeve(S.run), async c => {
   try { await api(`/api/runs/${S.run.id}`, json({ sleeve: c }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
 });

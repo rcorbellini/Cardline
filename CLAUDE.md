@@ -74,7 +74,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama). Os modos do cadastro em
   vídeo: `pile.py` (pilha) e `track.py` (mesa); o fichário é o `scan._segment_grid`. A impressão e o idioma de Magic:
   `footer.py` (rodapé) e `titlelang.py` (título), com o OCR comum em `ocr.py`.
-- Vídeo: `clips.py` (o clipe de cada carta, tirado do vídeo da pipeline e endireitado, para a mídia do exemplar), `overlay.py`, com o tema de cores, a capa, o painel do topo, as etiquetas e o resumo. `deckart.py` faz a imagem e o vídeo da pipeline deck. `cards3d.py`
+- Vídeo: `clips.py` (o clipe de cada carta, tirado do vídeo da pipeline e endireitado, para a mídia do exemplar), `overlay.py`, com o tema de cores, a capa, o painel do topo, as etiquetas e o resumo. `deckart.py` faz a imagem e o vídeo da pipeline deck, e `plate.py` a filmagem base do vídeo realista dela (as cartas da lista no lugar das filmadas num cadastro em pilha). `cards3d.py`
   desenha as cartas em 2,5D da capa. Completam `audio.py`, `video.py` (ffmpeg), `narration.py` (roteiro, voz
   XTTS e conferência das falas com o Whisper) e `foilvision.py` (o passo opcional `foil`: CLIP sugere quais cartas parecem foil;
   a pessoa confirma em "Para conferir").

@@ -118,16 +118,22 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
         assert item["image"] == run["image"] and item["video"] is None and item["list_name"] == "Deck do Jafar"
         assert [(sl["card"], sl["qty"]) for sl in item["slides"]] == [("mickey", 2), ("jafar", 4), ("gaston", 1)]
 
-        # o vídeo realista: a carta na sleeve da cor escolhida, na mesa; a cor inválida e o estilo que não existe voltam 400
+        # o vídeo realista sai de uma filmagem base (um cadastro em pilha do administrador): sem nenhuma, a página nem
+        # oferece o estilo, e a pipeline explica o que falta; o estilo que não existe e a cor inválida voltam 400
+        assert client.get("/api/meta").json()["video_base"] is False
         assert client.patch(f"/api/runs/{run_id}", json={"style": "massinha"}).status_code == 400
         assert client.patch(f"/api/runs/{run_id}", json={"sleeve": "teal"}).status_code == 400
-        assert client.patch(f"/api/runs/{run_id}", json={"output": "video", "style": "realista", "sleeve": "#c0ffee",
-                                                         "background": "mesa"}).status_code == 200
+        assert client.patch(f"/api/runs/{run_id}", json={"output": "video", "style": "realista", "sleeve": "#c0ffee"}).status_code == 200
         run = client.get(f"/api/runs/{run_id}").json()
         assert (run["options"]["style"], run["options"]["sleeve"], run["steps"][-1]["label"]) == ("realista", "#C0FFEE", "Gerar o vídeo")
-        assert pipeline.execute(settings, run_id, "overlay")
-        assert probe(folder / "overlay.mp4").height == deckart.VIDEO_SIZE[1]
-        made = client.post(f"/api/lists/{deck}/deck-run?output=video&style=realista&sleeve=").json()  # sem sleeve
+        assert not pipeline.execute(settings, run_id, "overlay")
+        assert "filmagem base" in con.execute("SELECT error FROM runs WHERE id = ?", (run_id,)).fetchone()[0]
+        # a filmagem base é um cadastro em pilha, e só o administrador marca
+        assert client.patch(f"/api/runs/{run_id}", json={"base": True}).status_code == 400  # a exportação não é um cadastro
+        as_(friend)
+        assert client.patch(f"/api/runs/{run_id}", json={"base": True}).status_code == 404  # a pipeline nem existe para ela
+        as_(boss)
+        made = client.post(f"/api/lists/{deck}/deck-run?output=video&style=realista&sleeve=").json()  # a transparente
         assert json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (made["id"],)).fetchone()[0])["sleeve"] == ""
 
         # a coleção também exporta: uma de cada carta, com "Valor da coleção"

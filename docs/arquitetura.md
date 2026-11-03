@@ -83,12 +83,20 @@ vídeo pronto, e onde cada coisa mora.
      `options.output` diz o que sai (`image` ou `video`; as de antes da escolha geram os dois) e dá o nome do último passo
      (`pipeline.label` com as opções); `options.background` é o fundo (`deckart.backdrop`: o do site com as cartas a 20%
      (`site_backdrop(cards=)`), liso, a arte da carta mais cara ou o `fundo.jpg` enviado). `update_deck_option` muda os dois
-     depois e marca o último passo para gerar de novo. O vídeo `options.style = "realista"` usa o `RealDeckVideo`
-     (a carta na sleeve `options.sleeve`, o `real_thumb`, o desfoque do movimento e a câmera na mão em `_camera`), com a
-     mesa sintetizada (`table_backdrop`) como fundo quando não há outro escolhido, e CRF 21 (o grão pesa no arquivo). `scan` ("Ler a lista") escreve o `scan.json`
+     depois e marca o último passo para gerar de novo. O vídeo `options.style = "realista"` é o `PlateDeckVideo`:
+     a filmagem base (`plate.py`, o cadastro em pilha do administrador com `options.base`, `plate.pick`) com as cartas da lista
+     no lugar das filmadas. `plate.analyze` prepara a base uma vez (em `<pasta da pipeline>/base/`: `base.json` com a pose de
+     cada carta em cada quadro e `luz.npz` com a luz delas): as âncoras do `track.json`, o KLT com a carta parada, o ECC com
+     a textura da própria carta na troca e, nas cartas sem âncora (a energia básica), a imagem oficial alinhada no lugar da
+     pilha; o quadro em que a carta filmada deixa de bater com a oficial (levantando, entortando) vira troca.
+     `plate.plan` monta o roteiro (a carta parada de cada ciclo e, entre elas, um chicote de no máximo `WHIP` quadros feito na
+     hora), `Base.compose` troca a carta com a luz (ganho e deslocamento numa grade 6×8 no espaço da carta) e o borrão do
+     movimento, e põe por cima o polegar de verdade (`Base.occluder`: a pele que atravessa a borda da carta e não bate com a
+     carta filmada); `tint_sleeves` pinta as bordas claras da pilha na cor da sleeve. O som é o da filmagem nos mesmos quadros
+     (`plate.audio`), e os sons de deslizar dela (`plate.swipes`) entram no vídeo desenhado. `scan` ("Ler a lista") escreve o `scan.json`
      com uma entrada por cópia (sem instante, pacote nem recorte) e baixa a imagem que falta. `prices` é o de sempre (o preço
      fica com o `uid` da cópia ao ler de novo). `overlay` gera `deck.jpg` (a grade com o selo da quantidade e o total) e,
-     no vídeo, `overlay.mp4` (a pilha com o polegar desenhado, o som sintetizado do deslizar e a imagem no fim). Não registra
+     no vídeo, `overlay.mp4` (a pilha desenhada ou a filmagem base, e a imagem no fim). Não registra
      na coleção, não entra no "pipeline repetida" e não abre o Estúdio (`VIDEO_KINDS`), mas vai para as redes (`POST_KINDS`).
 5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
    - **Para conferir** (`scan.json`, `unsure`): o que o scan viu sem certeza fica fora das cartas até a pessoa

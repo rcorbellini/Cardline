@@ -1352,6 +1352,30 @@ def _deck_format(fmt: str | None) -> str | None:
     return fmt
 
 
+def update_base(settings: Settings, run_id: int, on: bool) -> None:
+    """Marca (ou desmarca) o cadastro em pilha em vídeo como a filmagem base do vídeo realista da exportação. Desmarcar
+    apaga a base preparada; marcar não prepara nada (a primeira exportação realista prepara)."""
+    from . import plate
+
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    folder = settings.root / run["dir"]
+    if run["kind"] != "cadastro" or not run["video"] or not (folder / "track.json").exists():
+        raise ValueError("A filmagem base é um cadastro em pilha em vídeo, já lido (com o rastro das cartas).")
+    options = json.loads(run["options"])
+    if bool(options.get("base")) == on:
+        return
+    if on:
+        options["base"] = True
+    else:
+        options.pop("base", None)
+        plate.clear(settings, run)
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+
+
 def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
     """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo), a proporção da imagem (`format`) ou o fundo
     (`background`); a imagem (ou o vídeo) fica desatualizada até gerar de novo."""

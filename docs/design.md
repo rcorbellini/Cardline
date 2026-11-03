@@ -1213,11 +1213,15 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
 - **No Início (03/11/2026, pedido do dono):** a exportação pronta vira um story como o da abertura (`feed.RUN_KINDS`): o
   primeiro slide é a imagem inteira (`.slide.export`, `object-fit: contain`, sem cortar o 3:4) ou o vídeo com `controls`; depois
   vêm as cartas uma vez cada, com o selo da quantidade (`.slideqty`) no canto da carta em 2,5D.
-- **O vídeo realista (03/11/2026, pedido do dono com dois Reels de upgrade de deck):** a carta na sleeve colorida, segurada
-  na frente de um deck box, e o polegar empurrando uma por uma. Nas opções, **Estilo** (`.seg` Desenho | Realista, só no
-  vídeo) e **Sleeve**, um botão de menu com a amostra da cor (`.slvswatch`; o `.swatch` já é o das cores do Estúdio) e as
-  cores comuns, "Sem sleeve" e "Outra cor" (o `input type=color` escondido, aberto pelo menu). Escolher o Realista troca o
-  fundo Padrão pela Mesa, e o Padrão volta a ser escolhível no menu do fundo.
+- **O vídeo realista (03/11/2026, pedido do dono com dois Reels de upgrade de deck):** a primeira versão desenhava a sleeve e
+  o polegar, e o dono não viu diferença do desenho ("não parece em nada com um dedo de verdade"). Agora é uma filmagem de
+  verdade (`plate.py`): um cadastro em pilha marcado como filmagem base, com as cartas da lista no lugar das filmadas. A
+  pesquisa: é a troca de tela dos efeitos de cinema (o rastreio planar da Mocha, a máscara do que passa por cima e a luz
+  transferida), não um vídeo gerado por IA, que inventa a arte e o texto das cartas. Nas opções, **Estilo** (`.seg` Desenho |
+  Realista, só no vídeo e só com uma filmagem base: `meta.video_base`) e **Sleeve**, um botão de menu com a amostra da cor
+  (`.slvswatch`; o `.swatch` já é o das cores do Estúdio), "Transparente" (a da filmagem), as cores comuns e "Outra cor" (o
+  `input type=color` escondido, aberto pelo menu). O realista esconde o **Fundo** (é o da filmagem). A chave **Filmagem base
+  do vídeo realista** fica em "Como foi gravado" do cadastro em pilha, só para quem administra.
 - **O filtro Exportações** (antes Decks) das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
   celular: a opção marcada rola para a vista quando o filtro muda (`showRunKind`), e não a cada atualização, para não brigar com
   o dedo.
