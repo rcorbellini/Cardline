@@ -1204,6 +1204,9 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   **Fundo** (`.vidbar`, o fundo é um botão de menu com a escolhida marcada; "Minha imagem" abre o seletor de arquivo) e o aviso
   de desatualizada com **Gerar a imagem**. O fundo padrão apaga as cartas do fundo do site (20%): com elas inteiras, o dono
   achou que concorriam com as do deck.
+- **No Início (03/11/2026, pedido do dono):** a exportação pronta vira um story como o da abertura (`feed.RUN_KINDS`): o
+  primeiro slide é a imagem inteira (`.slide.export`, `object-fit: contain`, sem cortar o 3:4) ou o vídeo com `controls`; depois
+  vêm as cartas uma vez cada, com o selo da quantidade (`.slideqty`) no canto da carta em 2,5D.
 - **O filtro Exportações** (antes Decks) das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
   celular: a opção marcada rola para a vista quando o filtro muda (`showRunKind`), e não a cada atualização, para não brigar com
   o dedo.

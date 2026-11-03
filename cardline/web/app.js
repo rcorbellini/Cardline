@@ -697,6 +697,7 @@ function feedTitle(x) {
     return `Cadastrou ${l.kind === 'deck' ? 'o deck' : 'a coleção'} “${esc(l.name)}” com ${plural(x.cards, 'carta', 'cartas')}`;
   }
   if (x.kind === 'run' && x.run_kind === 'cadastro' && x.lists?.length) return `Cadastrou ${plural(x.cards, 'carta', 'cartas')} em ${x.lists.map(l => `“${esc(l.name)}”`).join(', ').replace(/, ([^,]*)$/, ' e $1')}`;
+  if (x.kind === 'run' && x.run_kind === 'deck') return `${x.output === 'video' ? 'O vídeo' : 'A imagem'} ${x.list_kind === 'colecao' ? 'da coleção' : 'do deck'} “${esc(x.list_name || '')}”`;
   if (x.kind === 'run' && x.run_kind === 'cadastro') return `Cadastrou ${plural(x.cards, 'carta', 'cartas')}${sets ? ` de ${esc(sets)}` : ''}`;
   if (x.kind === 'run') return `Registrou ${plural(x.items, 'selado', 'selados')}${x.names?.length ? `: ${x.names.map(([n, k]) => `${k}× ${esc(n)}`).join(', ')}` : ''}`;
   const what = x.list_kind === 'deck' ? 'o deck' : 'a lista';
@@ -753,7 +754,7 @@ function cardSlide(x, sl, i) {
     <div class="slidecap"><b>${esc(sl.name)}</b><span>${money(sl.price)}</span></div></div>`;
   const img = sl.img || sl.crop;
   // o toque na carta abre o detalhe dela ali mesmo, no Início (sem sair do feed)
-  return `<div class="slide">${img ? `<button type="button" class="c3d${sl.foil ? ' foil' : ''}" data-feed-card="${x.id}:${i}" aria-label="Ver ${esc(sl.name)}"><img loading="lazy" src="${esc(img)}" alt=""></button>` : ''}
+  return `<div class="slide">${img ? `<button type="button" class="c3d${sl.foil ? ' foil' : ''}" data-feed-card="${x.id}:${i}" aria-label="Ver ${esc(sl.name)}"><img loading="lazy" src="${esc(img)}" alt="">${sl.qty > 1 ? `<span class="slideqty num" aria-label="${sl.qty} cópias">${sl.qty}</span>` : ''}</button>` : ''}
     <div class="slidecap"><b>${esc(sl.name)}</b><span>${money(sl.price)}${sl.foil ? ` · ${esc(G().foil_label)}` : ''}</span>${slideInterest(x, sl, i)}</div></div>`;
 }
 function storyMeta(x) {  // a linha dos números embaixo do título
@@ -762,6 +763,7 @@ function storyMeta(x) {  // a linha dos números embaixo do título
     return `${x.paid_usd != null ? `Pago ${money(x.paid_usd)} · ` : ''}Saiu ${money(x.value_open)}${res}`;
   }
   if (x.run_kind === 'cadastro') return `${plural(x.cards, 'carta', 'cartas')} · ${money(x.value_now)} hoje`;
+  if (x.run_kind === 'deck') return `${plural(x.cards, 'carta', 'cartas')} · vale ${money(x.value_open ?? x.value_now)}`;
   return `${plural(x.items, 'item', 'itens')}${x.value_open != null ? ` · ${money(x.value_open)}` : ''}`;
 }
 const RAIL_OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5 15.5 12 9 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -898,11 +900,15 @@ function storyCard(x, href) {
     slides = [`<div class="slide bookslide">${bookHtml(bk, bkey, act, { bar: false, story: true })}</div>`];
   } else {
     slides = (x.slides || []).map((sl, i) => cardSlide(x, sl, i));
+    // a exportação: a imagem (ou o vídeo, que toca ali mesmo) é o primeiro slide; as cartas vêm depois
+    if (x.video) slides.unshift(`<div class="slide export"><video src="${esc(x.video)}" poster="${esc(x.poster || '')}" controls playsinline preload="none"></video></div>`);
+    else if (x.image) slides.unshift(`<div class="slide export"><a href="${esc(x.image)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(x.image)}" alt="A imagem de “${esc(x.list_name || '')}”"></a></div>`);
     if (x.more) slides.push(`<a class="slide more" href="${href}"><b>+${nint(x.more)}</b><span>${x.more === 1 ? 'carta' : 'cartas'}: ver a pipeline</span></a>`);
   }
   if (nets.length) slides.push(`<div class="slide video">${netMedia(key, nets, x.poster)}</div>`);
   return storyShell(x, { slides, nets, href, hrefLabel: 'Ver a pipeline', meta: storyMeta(x),
-    label: `${x.run_kind === 'lacrados' ? 'Os selados' : 'As cartas'}, da que mais vale para a que menos vale`,
+    label: x.run_kind === 'deck' ? `${x.video ? 'O vídeo' : 'A imagem'} e as cartas, da que mais vale para a que menos vale`
+      : `${x.run_kind === 'lacrados' ? 'Os selados' : 'As cartas'}, da que mais vale para a que menos vale`,
     extra: nets.length ? `<button type="button" class="railbtn" data-story-video="${key}" aria-label="Ir para o vídeo no ${nets[0].label}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>` : '' });
 }

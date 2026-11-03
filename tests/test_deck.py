@@ -113,6 +113,11 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
         assert client.put(f"/api/runs/{run_id}/background", content=buf.getvalue()).status_code == 404
         as_(boss)
 
+        # pronta, a exportação vira um card no Início: a imagem primeiro, depois as cartas uma vez cada, com quantas
+        item = next(x for x in client.get("/api/feed").json()["items"] if x.get("run") == run_id)
+        assert item["image"] == run["image"] and item["video"] is None and item["list_name"] == "Deck do Jafar"
+        assert [(sl["card"], sl["qty"]) for sl in item["slides"]] == [("mickey", 2), ("jafar", 4), ("gaston", 1)]
+
         # a coleção também exporta: uma de cada carta, com "Valor da coleção"
         client.put(f"/api/lists/{colecao}/cards/jafar", json={"qty": 1})
         other = client.post(f"/api/lists/{colecao}/deck-run?background=carta").json()["id"]

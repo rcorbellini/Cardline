@@ -1,6 +1,6 @@
 """O feed do Início: o que as pessoas que você segue fizeram, um card por acontecimento.
 
-- **Pipeline concluída** (abertura, cadastro, registro de selados): nasce da própria tabela `runs` (`sync_runs`), na
+- **Pipeline concluída** (abertura, cadastro, registro de selados, exportação de uma lista): nasce da própria tabela `runs` (`sync_runs`), na
   primeira vez que ela fica pronta, então reprocessar não cria outro card nem muda a hora. Cópia para os parceiros e
   cadastro fora da coleção não entram.
 - **Lista que avançou** (25, 50, 75 e 100%): conferida quando a coleção da pessoa muda (`db.record_value`). Na primeira
@@ -29,7 +29,7 @@ CARD_STEPS = (100, 250, 500, 1000, 2500, 5000, 10000, 25000)  # cartas na coleç
 USD_STEPS = (100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000)  # valor (cartas e selados), em dólar como os preços
 LIST_STEPS = (25, 50, 75, 100)
 LIST_MIN = 10  # lista menor que isso não vira card (dez cartas: um avanço de 25% seria uma carta e meia)
-RUN_KINDS = ("abertura", "cadastro", "lacrados")
+RUN_KINDS = ("abertura", "cadastro", "lacrados", "deck")
 
 
 def sync_runs(con: sqlite3.Connection) -> None:
@@ -244,13 +244,26 @@ def run_card(settings, con: sqlite3.Connection, run: sqlite3.Row, viewer: int | 
         return "gone" if copy is None else "trade" if copy in trading else "locked" if copy in reserved else "free"
 
     order = sorted(cards, key=lambda x: -((x.get("price_usd") if priced else now(x)) or 0))
+    qty = Counter(x["card_id"] for x in cards)
+    if run["kind"] == "deck":  # a lista tem várias cópias da mesma carta: uma vez cada, com quantas
+        order = list({x["card_id"]: x for x in reversed(order)}.values())[::-1]
     out["slides"] = [{"card": x["card_id"], "name": db.display_name(rows[x["card_id"]]) if x["card_id"] in rows else x["card_id"],
                       "foil": bool(x["foil"]), "lang": x.get("lang"), "price": (x.get("price_usd") if priced else now(x)),
                       "img": _card_img(settings, rows[x["card_id"]]["set_code"], x["card_id"], rows[x["card_id"]]["image_normal"])
                       if x["card_id"] in rows else None,
                       "crop": f"{url}/{x['crop']}" if x.get("crop") else None,
-                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x)))} for x in order[:SLIDES]]
-    out["more"] = max(0, len(cards) - SLIDES)
+                      "copy": copies.get(card_uid(x)), "state": state(copies.get(card_uid(x))),
+                      **({"qty": qty[x["card_id"]]} if run["kind"] == "deck" else {})} for x in order[:SLIDES]]
+    out["more"] = max(0, len(order) - SLIDES)
+    if run["kind"] == "deck":  # a exportação: a imagem (ou o vídeo) vem primeiro, depois as cartas
+        deck = scan.get("deck") or {}
+        output = options.get("output")
+        out.update(list_name=deck.get("name") or run["video_name"], list_kind=deck.get("kind") or options.get("list_kind") or "deck",
+                   output=output or "both",
+                   image=f"{url}/deck.jpg" if output != "video" and (folder / "deck.jpg").exists() else None,
+                   video=f"{url}/overlay.mp4" if output != "image" and (folder / "overlay.mp4").exists() else None)
+        if not (out["image"] or out["video"]):
+            return None
     album = scan.get("album")
     if run["kind"] == "cadastro" and album and any(x.get("page") and x.get("pocket") for x in cards):
         out["binder"] = _binder(settings, con, run, url, cards, album, rows, now if not priced else None, copies, state)
@@ -518,7 +531,8 @@ def _what(con: sqlite3.Connection, ev: sqlite3.Row, owner: int, into: bool = Fal
         return f"{fem} troca com @{other.handle if other else '?'}"
     if ev["kind"] == "run":
         kind = con.execute("SELECT kind FROM runs WHERE id = ?", (ev["run_id"],)).fetchone()
-        name = {"abertura": f"{fem} abertura", "cadastro": f"{masc} cadastro", "lacrados": f"{masc} registro de selados"}.get(
+        name = {"abertura": f"{fem} abertura", "cadastro": f"{masc} cadastro", "lacrados": f"{masc} registro de selados",
+                "deck": f"{fem} exportação"}.get(
             kind["kind"] if kind else "", f"{fem} pipeline")
         return f"{name} #{ev['run_id']} de {short}"
     if ev["kind"] == "list":
