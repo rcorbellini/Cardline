@@ -68,7 +68,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
     (`resume.py`, `scan.RECIPE` com `resume`).
   - As opções de cada pipeline ficam em `runs.options` (JSON).
   - `update_*` muda uma opção depois de criada e marca o resto como desatualizado (`mark_stale`).
-  - Há quatro tipos: `abertura`, `cadastro` (sem vídeo nem valor pago), `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados") e `deck` (a imagem e o vídeo de um deck da aba Listas, sem vídeo enviado: `deckart.py`).
+  - Há quatro tipos: `abertura`, `cadastro` (sem vídeo nem valor pago), `lacrados` (boosters selados; o nome interno do tipo e das rotas continua `lacrados`, e na página é "Selados") e `deck` (o Exportar: a imagem ou o vídeo de um deck ou de uma coleção da aba Listas, sem vídeo enviado: `deckart.py`).
 - Reconhecimento: `index.py` (SIFT das imagens oficiais), `matcher.py`, `scan.py` (a receita de etapas `RECIPE`, cada uma
   para os jogos e os jeitos de gravar dela), `foil.py` (a foil é deduzida
   pela estrutura do booster), `packs.py` (selados) e `verify.py` (conferência com IA via Ollama). Os modos do cadastro em

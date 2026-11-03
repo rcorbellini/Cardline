@@ -1185,8 +1185,8 @@ No navegador, abrir as duas câmeras ao mesmo tempo funciona em parte dos Androi
 O dono mandou o print de um post do Instagram (a grade de um deck campeão de Lorcana, com a quantidade num hexágono no
 canto de cada carta) e pediu o mesmo a partir de um deck da aba Listas, com o valor total, e um vídeo como o do cadastro em
 pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
-- **A entrada é a página do deck:** **Gerar imagem e vídeo** (`ghost`, ao lado de "Editar a lista": a ação principal da tela
-  continua o "+ Adicionar ao deck"). Ela cria a pipeline e abre a página dela.
+- **A entrada é a página do deck:** o botão `ghost` ao lado de "Editar a lista" (a ação principal da tela continua o "+ Adicionar
+  ao deck"). Ele cria a pipeline e abre a página dela (veja Exportar, abaixo).
 - **A imagem** (`deck.jpg`, 1080×1350) segue o post: o nome do deck em cima, a grade com o maior tamanho de carta que cabe
   (`grid_layout`), a última linha no meio, o **selo da quantidade** (círculo escuro com o aro na cor do destaque, no canto de cima
   à direita) e a pílula do preço no pé da carta (só quando a carta tem 120 px ou mais). Embaixo, o painel do **Valor do deck**,
@@ -1196,7 +1196,15 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   carta, um lado por vez. A etiqueta da carta sai junto com ela: a de baixo já aparece com o nome e o preço dela.
 - **Na página da pipeline**, as cartas vêm uma vez cada (`.deckcard`, com o selo da quantidade sobre a imagem e "4× = …"), sem
   deslizar: a edição é na lista. O bloco do lado é "A imagem e o vídeo": a imagem (com Baixar) e, embaixo, o vídeo.
-- **O filtro Decks** das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
+- **Exportar (03/11/2026, segundo pedido):** o botão da lista virou **Exportar** com o chevron, o menu do botão (`data-menu`,
+  como o "+ Adicionar"), em decks e coleções: **Imagem** e **Vídeo** criam a pipeline na hora (o fundo padrão), e **Escolher o
+  fundo** abre a Nova pipeline no tipo **Exportar** (a quarta cartinha, `.k-ex`: as cartas entram na grade e o total aparece),
+  com a lista, o formato (`.seg` Imagem | Vídeo) e o fundo (seletor em menu, com a linha que explica cada um). Sem mídia: o
+  bloco das mídias tem `data-kinds` e some. Na página da pipeline, embaixo da imagem (ou do vídeo), as linhas **Formato** e
+  **Fundo** (`.vidbar`, o fundo é um botão de menu com a escolhida marcada; "Minha imagem" abre o seletor de arquivo) e o aviso
+  de desatualizada com **Gerar a imagem**. O fundo padrão apaga as cartas do fundo do site (20%): com elas inteiras, o dono
+  achou que concorriam com as do deck.
+- **O filtro Exportações** (antes Decks) das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
   celular: a opção marcada rola para a vista quando o filtro muda (`showRunKind`), e não a cada atualização, para não brigar com
   o dedo.
 

@@ -78,11 +78,15 @@ vídeo pronto, e onde cada coisa mora.
      casaram (`Match.points`), e o que casa com outra parte do mesmo objeto vira mais uma sugestão dele. Cada objeto
      vai para `unsure` (`reason: "product"`); `packs.resolve_product` o transforma num item com `product: true`, que
      `sealed.price_packs` cota pelo produto e `register_packs` registra à parte dos boosters do set.
-   - O **deck** (`deckart.py`) não tem vídeo enviado: `create_deck_run` cria a pipeline a partir de um deck da aba Listas
-     (o `video` fica vazio e o `video_sha1` é uma marca única), com três passos. `scan` ("Ler o deck") escreve o `scan.json`
+   - O **deck** (`deckart.py`, "Exportação" na página) não tem vídeo enviado: `create_deck_run` cria a pipeline a partir de um
+     deck ou de uma coleção da aba Listas (o `video` fica vazio e o `video_sha1` é uma marca única), com três passos.
+     `options.output` diz o que sai (`image` ou `video`; as de antes da escolha geram os dois) e dá o nome do último passo
+     (`pipeline.label` com as opções); `options.background` é o fundo (`deckart.backdrop`: o do site com as cartas a 20%
+     (`site_backdrop(cards=)`), liso, a arte da carta mais cara ou o `fundo.jpg` enviado). `update_deck_option` muda os dois
+     depois e marca o último passo para gerar de novo. `scan` ("Ler a lista") escreve o `scan.json`
      com uma entrada por cópia (sem instante, pacote nem recorte) e baixa a imagem que falta. `prices` é o de sempre (o preço
-     fica com o `uid` da cópia ao ler de novo). `overlay` gera `deck.jpg` (a grade com o selo da quantidade e o total) e
-     `overlay.mp4` (a pilha com o polegar desenhado, o som sintetizado do deslizar e a imagem no fim). Não registra
+     fica com o `uid` da cópia ao ler de novo). `overlay` gera `deck.jpg` (a grade com o selo da quantidade e o total) e,
+     no vídeo, `overlay.mp4` (a pilha com o polegar desenhado, o som sintetizado do deslizar e a imagem no fim). Não registra
      na coleção, não entra no "pipeline repetida" e não abre o Estúdio (`VIDEO_KINDS`), mas vai para as redes (`POST_KINDS`).
 5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
    - **Para conferir** (`scan.json`, `unsure`): o que o scan viu sem certeza fica fora das cartas até a pessoa
@@ -236,7 +240,7 @@ Veja `cardline/web/CLAUDE.md`.
   - também dá para compartilhar com um e-mail, só para ver.
 - **Planos** (`plans.py`):
   - administrador: sem limite (é o `admin_email`);
-  - grátis: 2 aberturas, 1 cadastro, 1 selados, 2 decks e 2 atualizações por dia. Passou do limite, a pipeline fica
+  - grátis: 2 aberturas, 1 cadastro, 1 selados, 2 exportações de lista e 2 atualizações por dia. Passou do limite, a pipeline fica
     `held` até "Rodar agora";
   - grátis: até 3 listas de cartas; premium e administrador, sem limite;
   - premium, por enquanto: sem limite por dia (`LIMITS["premium"] = None`), sem a conferência com IA e com a

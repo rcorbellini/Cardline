@@ -1,4 +1,5 @@
-"""A imagem e o vídeo de um deck (a pipeline "deck"), feitos a partir de um deck da aba Listas, sem vídeo enviado.
+"""A imagem ou o vídeo de uma lista (a pipeline "deck", "Exportar" na página), feitos a partir de um deck ou de uma coleção
+da aba Listas, sem vídeo enviado. A pessoa escolhe a imagem ou o vídeo (`options.output`) e o fundo (`options.background`).
 
 - A imagem (`deck.jpg`, 1080x1350, o retrato do feed do Instagram): a grade das cartas do deck, uma vez cada, com a
   quantidade num selo no canto, o preço de cada uma (quando a carta é grande o bastante para ler) e o valor total no rodapé.
@@ -18,7 +19,8 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+import cv2
+from PIL import Image, ImageDraw, ImageOps
 
 from . import audio, games
 from . import lists as lists_mod
@@ -53,6 +55,12 @@ PER_CARD = (0.5, 1.3)  # segundos de cada carta na pilha (o mínimo e o máximo)
 INTRO = 1.0  # a pilha parada com o nome do deck, antes da primeira carta sair
 FINALE = 4.5  # a imagem do deck no fim
 SWIPE_VOLUME = 0.35
+OUTPUTS = ("image", "video")  # o que a pipeline gera: a imagem (a grade com o valor total) ou o vídeo da pilha
+# o fundo: o do site com as cartas bem apagadas (o padrão), só as cores do jogo, a arte da carta mais cara, desfocada, ou
+# uma imagem enviada pela pessoa (`fundo.jpg` na pasta da pipeline)
+BACKGROUNDS = ("padrao", "liso", "carta", "foto")
+BG_CARDS = 0.2  # o quanto as cartas do fundo do site aparecem no padrão (no site e nos outros vídeos, 1): não concorrem com as do deck
+PHOTO_NAME = "fundo.jpg"
 
 
 # --- ler o deck ---------------------------------------------------------------------------------
@@ -91,10 +99,10 @@ def read_deck(settings: Settings, con, run, folder: Path, progress) -> str:
     except LookupError:
         if (folder / "scan.json").exists():  # a lista foi excluída: fica o deck lido antes
             return "a lista foi excluída: ficam as cartas lidas antes"
-        raise RuntimeError("A lista deste deck foi excluída.") from None
+        raise RuntimeError("A lista desta pipeline foi excluída.") from None
     want = lists_mod.members(con, lst)
     if not want:
-        raise RuntimeError(f"O deck “{lst['name']}” está vazio: ponha as cartas nele e rode de novo.")
+        raise RuntimeError(f"A lista “{lst['name']}” está vazia: ponha as cartas nela e rode de novo.")
     rows = {r["id"]: r for r in con.execute(
         f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(want))})", list(want))}
     order = sorted((rows[cid] for cid in want if cid in rows), key=_order)
@@ -115,7 +123,7 @@ def read_deck(settings: Settings, con, run, folder: Path, progress) -> str:
     for c in cards:
         if c["uid"] in keep and keep[c["uid"]]["card_id"] == c["card_id"]:
             c["price_usd"], c["price_key"] = keep[c["uid"]]["price_usd"], keep[c["uid"]].get("price_key")
-    save_scan(folder, {"version": 1, "kind": "deck", "game": run["game"], "video": "", "deck": {"list": lst["id"], "name": lst["name"]},
+    save_scan(folder, {"version": 1, "kind": "deck", "game": run["game"], "video": "", "deck": {"list": lst["id"], "name": lst["name"], "kind": lst["kind"]},
                        "sets": sorted({c["set"] for c in cards}), "cards": cards, "unsure": [], "removed": []})
     with con:  # o nome da pipeline acompanha o da lista
         con.execute("UPDATE runs SET video_name = ? WHERE id = ?", (lst["name"], run["id"]))
@@ -233,11 +241,54 @@ def grid_layout(n: int, area_w: float, area_h: float, gap: float) -> tuple[int, 
 # --- a imagem ------------------------------------------------------------------------------------
 
 
+def _cover(img: Image.Image, size: tuple[int, int]) -> np.ndarray:
+    """A imagem cobrindo o quadro inteiro (corta o que sobra, no meio), em RGB float32."""
+    W, H = size
+    img = img.convert("RGB")
+    k = max(W / img.width, H / img.height)
+    img = img.resize((max(W, round(img.width * k)), max(H, round(img.height * k))), Image.LANCZOS)
+    x, y = (img.width - W) // 2, (img.height - H) // 2
+    return np.asarray(img.crop((x, y, x + W, y + H)), np.float32)
+
+
+def _veil(canvas: np.ndarray, theme: Theme, amount: float) -> np.ndarray:
+    """Escurece (ou clareia, no painel claro) o fundo, para as cartas e os textos se destacarem dele."""
+    base = np.array((231, 234, 243) if theme.light else (6, 9, 20), np.float32)
+    return canvas * (1 - amount) + base * amount
+
+
+def backdrop(size: tuple[int, int], game: str | None, theme: Theme, background: str | None, items: list[dict],
+             photo: Path | None = None) -> np.ndarray:
+    """O fundo da imagem e do vídeo (RGB, float32), pelo `background` escolhido (veja `BACKGROUNDS`). Sem a imagem enviada
+    ou sem a arte da carta, fica o padrão."""
+    W, H = size
+    if background == "liso":
+        return site_backdrop(size, game, theme, cards=0)
+    if background == "foto" and photo is not None and photo.exists():
+        try:
+            with Image.open(photo) as im:
+                return _veil(_cover(ImageOps.exif_transpose(im), size), theme, 0.35)
+        except OSError:
+            pass
+    if background == "carta":
+        priced = [x for x in items if x["image"] is not None]
+        if priced:
+            best = max(priced, key=lambda x: x["price_usd"] or 0)["image"]
+            art = best.crop((0, round(best.height * 0.08), best.width, round(best.height * 0.55)))  # a arte, sem o texto
+            canvas = _cover(art, size)
+            canvas = cv2.GaussianBlur(canvas, (0, 0), min(W, H) * 0.025)
+            return _veil(canvas, theme, 0.5)
+    return site_backdrop(size, game, theme, cards=BG_CARDS)
+
+
 def render_image(items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
-                 day: str | None) -> Image.Image:
-    """A imagem do deck: o nome em cima, a grade das cartas com a quantidade e o preço, e o valor total no rodapé."""
+                 day: str | None, bg: np.ndarray | None = None, noun: str = "do deck") -> Image.Image:
+    """A imagem do deck: o nome em cima, a grade das cartas com a quantidade e o preço, e o valor total no rodapé. `bg` é o
+    fundo (o de `backdrop`); `noun` diz de quem é o valor ("do deck", "da coleção")."""
     W, H = IMAGE_SIZE
-    canvas = site_backdrop((W, H), game, theme).clip(0, 255).astype(np.uint8)
+    if bg is None:
+        bg = backdrop((W, H), game, theme, None, items)
+    canvas = bg.clip(0, 255).astype(np.uint8)
     margin, top, foot = 40, 150, 226
     n_cards = sum(x["qty"] for x in items)
     head = Sprite(W, top)
@@ -286,9 +337,9 @@ def render_image(items: list[dict], name: str, game: str | None, money: Money, t
     total = _total(items)
     panel = Sprite(W - 2 * margin, foot - 30)
     pw, ph = panel.w, panel.h
-    set_backdrop(site_backdrop((W, H), game, theme) if theme.glass else None)
+    set_backdrop(bg if theme.glass else None)
     panel.body([0, 0, pw, ph], 34, theme, fill=theme.deep(238), outline=theme.gold(90), width=2)
-    panel.text((40, 40), "Valor do deck", "SemiBold", 30, theme.muted, anchor="lm")
+    panel.text((40, 40), f"Valor {noun}", "SemiBold", 30, theme.muted, anchor="lm")
     value = money.fmt(total)
     panel.text((38, 100), value, "ExtraBold", _fit(panel, value, "ExtraBold", 76, pw - 330), theme.gold(), anchor="lm")
     if day:
@@ -396,14 +447,17 @@ class DeckVideo:
     """Os quadros do vídeo da pilha: o fundo, a pilha (as bordas das cartas que faltam), a carta de cima saindo com o
     polegar, o painel do topo com o total e, embaixo, o nome e o preço da carta."""
 
-    def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool, image: Image.Image):
-        self.items, self.name, self.game, self.money, self.theme = items, name, game, money, theme
+    def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool, image: Image.Image,
+                 bg: np.ndarray | None = None, noun: str = "no deck"):
+        self.items, self.name, self.game, self.money, self.theme, self.noun = items, name, game, money, theme, noun
         W, H = self.W, self.H = VIDEO_SIZE
         self.per = min(PER_CARD[1], max(PER_CARD[0], VIDEO_TARGET / max(1, len(items))))
         self.cw = 700
         self.ch = round(self.cw * CARD_RATIO)
         self.cx, self.cy = W / 2, 1000
-        self.bg = site_backdrop((W, H), game, theme).clip(0, 255).astype(np.uint8)
+        if bg is None:
+            bg = backdrop((W, H), game, theme, None, items)
+        self.bg = bg.clip(0, 255).astype(np.uint8)
         set_backdrop(self.bg.astype(np.float32) if theme.glass else None)
         self.thumbs = {s: posed_thumb(s) for s in (1, -1)}
         pad = 26
@@ -444,7 +498,7 @@ class DeckVideo:
         size = max(32, _fit(s, self.name, "ExtraBold", 46, W - 400))
         s.text((44, 62), _ellipsis(s, self.name, "ExtraBold", size, W - 400), "ExtraBold", size, th.white, anchor="lm")
         n = sum(x["qty"] for x in self.items)
-        s.text((44, 128), f"{n} {'carta' if n == 1 else 'cartas'} no deck", "Medium", 30, th.muted, anchor="lm")
+        s.text((44, 128), f"{n} {'carta' if n == 1 else 'cartas'} {self.noun}", "Medium", 30, th.muted, anchor="lm")
         s.text((W - 44, 54), "Total", "SemiBold", 28, th.muted, anchor="rm")
         return s.done(shadow=8)
 
@@ -620,28 +674,79 @@ def render_video(dv: DeckVideo, out: Path, progress, card_volume: float) -> dict
     return timing
 
 
+PHOTO_MAX_BYTES = 15 * 1024 * 1024
+
+
+def read_photo(data: bytes) -> Image.Image:
+    """Abre a imagem de fundo enviada pela pessoa: girada pelo EXIF e sem ele (nem o lugar nem o aparelho da foto ficam
+    guardados), com no máximo 2160 px no lado maior."""
+    import io
+
+    if not data:
+        raise ValueError("Escolha a imagem de fundo.")
+    if len(data) > PHOTO_MAX_BYTES:
+        raise ValueError("Imagem grande demais (máximo 15 MB).")
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        raise ValueError("Não deu para abrir a imagem: envie um JPEG, PNG ou WebP.") from None
+    im.thumbnail((2160, 2160), Image.LANCZOS)
+    return im
+
+
+def write_photo(folder: Path, im: Image.Image) -> None:
+    """Guarda a imagem de fundo como `fundo.jpg` na pasta da pipeline (só o dono abre o arquivo)."""
+    tmp = folder / "fundo.part.jpg"
+    im.save(tmp, "JPEG", quality=90)
+    tmp.replace(folder / PHOTO_NAME)
+
+
+def output_of(options: dict) -> str:
+    """O que a pipeline gera: "image" ou "video" (as pipelines de antes da escolha geram os dois: "both")."""
+    out = options.get("output")
+    return out if out in OUTPUTS else "both"
+
+
+def noun_of(scan: dict) -> tuple[str, str]:
+    """De quem é o valor, pelo tipo da lista: ("do deck", "no deck") ou ("da coleção", "na coleção")."""
+    if (scan.get("deck") or {}).get("kind") == "colecao":
+        return "da coleção", "na coleção"
+    return "do deck", "no deck"
+
+
 def render_deck(settings: Settings, con, run, folder: Path, money: Money, progress, brand: bool) -> str:
-    """O passo "Gerar a imagem e o vídeo" da pipeline deck: `deck.jpg` e `overlay.mp4` (com a capa `overlay.jpg`)."""
+    """O passo "Gerar a imagem" (ou "o vídeo") da pipeline deck: `deck.jpg` e, com o vídeo, `overlay.mp4` (com a capa
+    `overlay.jpg`). O vídeo termina na imagem, então ela sai sempre; só a escolhida aparece na página."""
     from .pipeline import opening_day
 
     scan = load_scan(folder)
     items = entries(settings, con, scan)
     if not items:
-        raise RuntimeError("O deck não tem cartas: rode “Ler o deck” de novo.")
+        raise RuntimeError("A lista não tem cartas: rode “Ler a lista” de novo.")
     options = json.loads(run["options"])
+    output = output_of(options)
     theme = Theme.of(options.get("colors"))
+    background = options.get("background")
+    photo = folder / PHOTO_NAME
+    noun, noun_in = noun_of(scan)
     name = (scan.get("deck") or {}).get("name") or run["video_name"] or "Deck"
-    progress(0.02, "Montando a imagem do deck")
-    image = render_image(items, name, run["game"], money, theme, brand, opening_day(run))
+    progress(0.02, "Montando a imagem")
+    image = render_image(items, name, run["game"], money, theme, brand, opening_day(run),
+                         backdrop(IMAGE_SIZE, run["game"], theme, background, items, photo), noun)
     tmp = folder / "deck.part.jpg"
     image.save(tmp, quality=92)
     tmp.replace(folder / "deck.jpg")
+    total = _total(items)
+    if output == "image":
+        for old in ("overlay.mp4", "overlay.jpg", "overlay.json"):  # trocou do vídeo para a imagem: o vídeo de antes sai
+            (folder / old).unlink(missing_ok=True)
+        return f"deck.jpg pronta · {len(items)} cartas diferentes · total {money.fmt(total)}"
     progress(0.08, "Preparando a pilha")
-    dv = DeckVideo(items, name, run["game"], money, theme, brand, image)
+    dv = DeckVideo(items, name, run["game"], money, theme, brand, image,
+                   backdrop(VIDEO_SIZE, run["game"], theme, background, items, photo), noun_in)
     try:
         meta = render_video(dv, folder / "overlay.mp4", progress, settings.card_sound_volume)
     finally:
         set_backdrop(None)
-    total = _total(items)
-    return f"deck.jpg e overlay.mp4 prontos · {len(items)} cartas na pilha, {meta['end']:.0f}s · total {money.fmt(total)}"
-
+    return f"overlay.mp4 pronto · {len(items)} cartas na pilha, {meta['end']:.0f}s · total {money.fmt(total)}"

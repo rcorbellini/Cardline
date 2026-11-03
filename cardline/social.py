@@ -208,16 +208,18 @@ def suggestion(scan: dict, set_names: dict[str, str], tags: list[str] = (), site
 
 
 def deck_suggestion(scan: dict, tags: list[str] = (), site: str | None = None) -> dict:
-    """Título e legenda do vídeo do deck (a pilha tirada carta a carta; o valor total aparece no fim)."""
+    """Título e legenda do vídeo de um deck ou de uma coleção (a pilha tirada carta a carta; o valor total aparece no fim)."""
     game = games.get(scan.get("game"))
     tags = game_tags(scan, tags)
-    name = (scan.get("deck") or {}).get("name") or "deck"
+    deck = scan.get("deck") or {}
+    what, word = ("a coleção", "coleção") if deck.get("kind") == "colecao" else ("o deck", "deck")
+    name = deck.get("name") or word
     n = len(scan.get("cards", []))
-    title = f"Quanto vale o deck {name}? | {game.name}"
-    caption = (f"Carta por carta do deck {name} de {game.name} ({n} cartas).\n"
-               "Preço de mercado de cada carta (TCGplayer). Quanto vale o deck inteiro?\n\n"
-               f"{invite(site)}{game.hashtags} #deck")
-    return {"title": title[:100], "caption": caption, "tags": list(dict.fromkeys([*tags, "deck"])), "hashtags": HASHTAGS}
+    title = f"Quanto vale {what} {name}? | {game.name}"
+    caption = (f"Carta por carta d{what[0]} {word} {name} de {game.name} ({n} cartas).\n"
+               f"Preço de mercado de cada carta (TCGplayer). Quanto vale {what} inteir{what[0]}?\n\n"
+               f"{invite(site)}{game.hashtags} #{word.replace('ç', 'c').replace('ã', 'a')}")
+    return {"title": title[:100], "caption": caption, "tags": list(dict.fromkeys([*tags, word])), "hashtags": HASHTAGS}
 
 
 def sealed_suggestion(scan: dict, set_names: dict[str, str], tags: list[str] = (), site: str | None = None) -> dict:

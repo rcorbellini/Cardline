@@ -53,9 +53,10 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
         deck = client.post("/api/lists", json={"game": "lorcana", "name": "Deck do Jafar", "kind": "deck",
                                                "text": "4 Jafar - Wicked Sorcerer\n2 Mickey Mouse - Brave Little Tailor\n1 Gaston - Arrogant Hunter"}).json()["id"]
         colecao = client.post("/api/lists", json={"game": "lorcana", "name": "Épicas"}).json()["id"]
-        # a imagem e o vídeo saem de um deck: a coleção não serve, e o deck de outra conta não existe para quem pede
+        # a coleção vazia não exporta nada, e o deck de outra conta não existe para quem pede
         assert client.post(f"/api/lists/{colecao}/deck-run").status_code == 400
-        made = client.post(f"/api/lists/{deck}/deck-run?currency=USD").json()
+        assert client.post(f"/api/lists/{deck}/deck-run?output=gif").status_code == 400
+        made = client.post(f"/api/lists/{deck}/deck-run?currency=USD&output=video").json()
         assert made["held"] is False
         run_id = made["id"]
         as_(friend)
@@ -64,7 +65,7 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
 
         # os passos do deck: ler, preço e gerar (sem identificar, registrar nem narrar)
         run = client.get(f"/api/runs/{run_id}").json()
-        assert (run["kind"], [s["label"] for s in run["steps"]]) == ("deck", ["Ler o deck", "Preço das cartas", "Gerar a imagem e o vídeo"])
+        assert (run["kind"], [s["label"] for s in run["steps"]]) == ("deck", ["Ler a lista", "Preço das cartas", "Gerar o vídeo"])
         assert pipeline.execute(settings, run_id), con.execute("SELECT error FROM runs WHERE id = ?", (run_id,)).fetchone()[0]
 
         run = client.get(f"/api/runs/{run_id}").json()
@@ -73,7 +74,7 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
         assert run["value_open"] == pytest.approx(8.25)
         assert {x["card"] for x in run["cards"]} == {"jafar", "mickey", "gaston"}
         assert "o deck vale US$ 8,25" in next(s["message"] for s in run["steps"] if s["name"] == "prices")
-        assert run["image"].endswith("/deck.jpg") and run["overlay"].endswith("/overlay.mp4")
+        assert run["image"] is None and run["overlay"].endswith("/overlay.mp4")  # escolheu o vídeo: a imagem não aparece
         assert run["post_suggestion"]["title"].startswith("Quanto vale o deck Deck do Jafar?")
         assert run["duplicates"] == []  # o deck não é um registro: não vira "pipeline repetida"
         # o deck não entra na coleção (as cartas são só as da lista)
@@ -85,8 +86,40 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
         info = probe(folder / "overlay.mp4")
         assert (info.width, info.height, info.has_audio) == (*deckart.VIDEO_SIZE, True)
         assert (folder / "overlay.jpg").exists()
-        # a imagem e o vídeo são o que quem visita vê; a amiga não acha o deck de outra conta pela pipeline
+        # trocar para a imagem, com o fundo de cor lisa: gera de novo só a imagem, e o vídeo de antes sai
+        assert client.patch(f"/api/runs/{run_id}", json={"output": "image", "background": "liso"}).status_code == 200
+        assert client.patch(f"/api/runs/{run_id}", json={"background": "foto"}).status_code == 400  # sem a imagem enviada
+        assert client.patch(f"/api/runs/{run_id}", json={"background": "neon"}).status_code == 400
+        run = client.get(f"/api/runs/{run_id}").json()
+        assert run["steps"][-1]["status"] == "stale" and run["steps"][-1]["label"] == "Gerar a imagem"
+        assert pipeline.execute(settings, run_id, "overlay")
+        run = client.get(f"/api/runs/{run_id}").json()
+        assert run["image"].endswith("/deck.jpg") and run["overlay"] is None and not (folder / "overlay.mp4").exists()
         assert client.get(run["image"]).status_code == 200
+
+        # a imagem de fundo enviada: sem o EXIF, e só o dono abre o arquivo (quem visita vê só a imagem pronta)
+        from io import BytesIO
+
+        buf = BytesIO()
+        Image.new("RGB", (800, 600), (20, 160, 90)).save(buf, "JPEG")
+        assert client.put(f"/api/runs/{run_id}/background", content=b"nada").status_code == 400
+        assert client.put(f"/api/runs/{run_id}/background", content=buf.getvalue()).status_code == 200
+        run = client.get(f"/api/runs/{run_id}").json()
+        assert run["options"]["background"] == "foto" and run["steps"][-1]["status"] == "stale"
+        assert pipeline.execute(settings, run_id, "overlay")
+        green = np.asarray(Image.open(folder / "deck.jpg"))[8, 8]  # o canto da imagem é o fundo enviado, escurecido
+        assert green[1] > green[0] + 40 and green[1] > green[2] + 30
+        as_(friend)
+        assert client.put(f"/api/runs/{run_id}/background", content=buf.getvalue()).status_code == 404
+        as_(boss)
+
+        # a coleção também exporta: uma de cada carta, com "Valor da coleção"
+        client.put(f"/api/lists/{colecao}/cards/jafar", json={"qty": 1})
+        other = client.post(f"/api/lists/{colecao}/deck-run?background=carta").json()["id"]
+        assert pipeline.execute(settings, other)
+        run = client.get(f"/api/runs/{other}").json()
+        assert run["n_cards"] == 1 and run["overlay"] is None and run["image"].endswith("/deck.jpg")
+        assert "a coleção vale" in next(s["message"] for s in run["steps"] if s["name"] == "prices")
 
 
 def test_the_grid_fits_the_deck_in_the_biggest_cards_and_the_badge_shows_the_copies():

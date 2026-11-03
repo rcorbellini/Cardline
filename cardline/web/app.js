@@ -2231,7 +2231,7 @@ const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic 
 // da página, que é o h2. Os rótulos são HTML: escape o que vem de fora
 const crumbs = (links, title) => `<nav class="crumbs" aria-label="Caminho"><ol>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}
   <li><h2 aria-current="page">${title}</h2></li></ol></nav>`;
-const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados', deck: 'Decks' };  // o tipo na trilha do topo da pipeline
+const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados', deck: 'Exportações' };  // o tipo na trilha do topo da pipeline
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', lacrados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
   ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>'
@@ -2299,7 +2299,7 @@ function jobRow(j) {  // uma atualização na lista: o que rodou, quando, e o qu
       ${j.status === 'failed' ? `<small class="error">${esc(j.message || '')}</small>` : jobSummary(j) ? `<small>${jobSummary(j)}</small>` : ''}
     </span></a></li>`;
 }
-const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Selados', deck: 'Deck' };  // o tipo interno dos selados é 'lacrados'
+const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Selados', deck: 'Exportação' };  // o tipo interno dos selados é 'lacrados'
 function runFan(r) {  // a capa da linha: as cartas que mais valem (ou os boosters), em leque
   const imgs = r.cover || [];
   return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.map(t => `<img loading="lazy" src="${esc(t)}" alt="">`).reverse().join('')}</span>`
@@ -2310,6 +2310,7 @@ function runRow(r) {
   const boosters = r.kind === 'lacrados' ? r.packs : r.kind === 'abertura' ? r.packs : 0;
   const meta = [dtShort(r.recorded_at || r.created_at),
     r.kind === 'deck' ? esc(r.video_name || '') : '',
+    r.kind === 'deck' && EXP_OUT[r.options?.output] ? EXP_OUT[r.options.output] : '',
     (r.kind === 'cadastro' || r.kind === 'deck') && r.n_cards ? `${r.n_cards} ${r.n_cards === 1 ? 'carta' : 'cartas'}` : '',
     boosters > (r.kind === 'abertura' ? 1 : 0) ? `${boosters} ${boosters === 1 ? 'booster' : 'boosters'}` : '',
     r.kind === 'cadastro' ? (r.value_open != null ? `no cadastro ${money(r.value_open)}` : '')
@@ -2357,7 +2358,7 @@ function renderRuns() {
   // "+ Nova pipeline" fica só no topo (computador) e no menu de baixo (celular): aqui seria a terceira vez.
   // As atualizações são do dono (quem visita não vê) e têm a lista delas, para não afogar as pipelines.
   const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Selados'],
-    ...(S.runs.some(r => r.kind === 'deck') || runKind === 'deck' ? [['deck', 'Decks']] : [])];  // o filtro dos decks só aparece quando há
+    ...(S.runs.some(r => r.kind === 'deck') || runKind === 'deck' ? [['deck', 'Exportações']] : [])];  // o filtro das exportações só aparece quando há
   const upd = runKind === 'atualizacao', base = `#/pipelines?jogo=${S.game}`;
   const head = upd
     ? `<div class="runtitle">${crumbs([[base, 'Pipelines']], 'Atualizações')}</div>`
@@ -2507,7 +2508,7 @@ function renderRun() {
   const d = r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
   if (deck) patch($('#r-kpis'), `
     <div class="panel kpi"><small>Cartas</small><b class="num">${r.n_cards || '—'}</b></div>
-    <div class="panel kpi"><small>Valor do deck</small><b class="num">${money(r.value_open)}</b>
+    <div class="panel kpi"><small>Valor ${r.options?.list_kind === 'colecao' ? 'da coleção' : 'do deck'}</small><b class="num">${money(r.value_open)}</b>
       ${r.value_open ? '<div class="muted" style="font-size:13px">no dia da imagem</div>' : ''}</div>
     <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
       ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde a imagem</div>` : ''}</div>`);
@@ -2554,6 +2555,7 @@ function renderRun() {
   }).join(''));
 
   const overlayStep = r.steps.find(s => s.name === 'overlay');
+  const deckOut = deck ? r.options?.output || 'both' : null;  // a exportação: a imagem, o vídeo ou (as de antes) os dois
   // a etapa de depois: o Estúdio (openStudio) mexe em tudo do vídeo em cima do quadro dele; aqui fica a entrada e o resumo
   const scanned = r.steps.some(s => s.name === 'scan' && ['done', 'stale'].includes(s.status));
   const optRows = cadastro || deck || r.options?.overlay === false || RORUN() ? ''
@@ -2563,7 +2565,9 @@ function renderRun() {
   // mudou uma opção: o vídeo fica desatualizado, e o refazer fica aqui, junto das opções (o mesmo "resume" do rodapé dos passos)
   const videoOnly = ['overlay', 'narrate'].includes((r.resume_from || '').split(':')[0]);
   const pend = canRun && r.status === 'stale' && ['overlay', 'narrate'].some(n => r.steps.find(s => s.name === n)?.status === 'stale')
-    ? `<div class="vidpend"><p><b>Vídeo desatualizado.</b> ${videoOnly ? 'As mudanças entram quando ele for gerado, sem identificar as cartas outra vez.'
+    ? deck ? `<div class="vidpend"><p><b>${deckOut === 'video' ? 'Vídeo desatualizado.' : 'Imagem desatualizada.'}</b> As mudanças entram quando ${deckOut === 'video' ? 'ele for gerado' : 'ela for gerada'} de novo.</p>
+      <button class="btn ghost small" data-action="resume">${deckOut === 'video' ? 'Gerar o vídeo' : deckOut === 'image' ? 'Gerar a imagem' : 'Gerar de novo'}</button></div>`
+    : `<div class="vidpend"><p><b>Vídeo desatualizado.</b> ${videoOnly ? 'As mudanças entram quando ele for gerado, sem identificar as cartas outra vez.'
       : 'As mudanças entram quando a pipeline for reprocessada, junto com as edições das cartas.'}</p>
       <button class="btn ghost small" data-action="resume">${videoOnly ? 'Gerar o vídeo' : 'Reprocessar'}</button></div>` : '';
   const narrStep = r.steps.find(s => s.name === 'narrate');
@@ -2588,13 +2592,21 @@ function renderRun() {
   const videoBody = whereControl + (where ? netFrame(where, S.playRatio.get(whereKey)) : modeControl + (vsrc && overlayStep && overlayStep.status !== 'running'
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
-       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + optRows + pend);
+       <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + optRows + (deck ? '' : pend));
   // o deck tem também a imagem (a grade com o valor total), em cima do vídeo
   const deckImage = deck && r.image && overlayStep?.status !== 'running' ? `<a class="deckimg" href="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" target="_blank" rel="noopener">
       <img src="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" alt="A imagem do deck ${esc(r.video_name)}, com o valor total" loading="lazy"></a>
     <p class="muted" style="font-size:13px"><a href="${esc(r.image)}" download="deck-${r.id}.jpg">Baixar a imagem</a></p>` : '';
-  const deckWait = deck && !deckImage && !videoBody ? `<p class="muted">${active(r) ? 'A imagem e o vídeo aparecem aqui quando a pipeline terminar.' : 'Ainda sem imagem e vídeo.'}</p>` : '';
-  patch($('#r-video'), videoBody || deckImage || deckWait ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? 'A imagem e o vídeo' : 'O vídeo'}</h3></div>${deckImage}${videoBody}${deckWait}</section>` : '');
+  const deckWhat = { image: ['A imagem', 'A imagem aparece', 'Ainda sem a imagem.'], video: ['O vídeo', 'O vídeo aparece', 'Ainda sem o vídeo.'],
+    both: ['A imagem e o vídeo', 'A imagem e o vídeo aparecem', 'Ainda sem imagem e vídeo.'] }[deckOut] || [];
+  const deckWait = deck && !deckImage && !(vsrc && overlayStep?.status !== 'running') ? `<p class="muted">${active(r) ? `${deckWhat[1]} aqui quando a pipeline terminar.` : deckWhat[2]}</p>` : '';
+  // o formato e o fundo da exportação mudam depois: fica desatualizada, e o "Gerar de novo" aparece embaixo
+  const bgName = (EXP_BG.find(b => b[0] === (r.options?.background || 'padrao')) || EXP_BG[0])[1];
+  const deckOpts = deck && !RORUN() ? `<div class="vidbar"><span>Formato</span><div class="seg" role="group" aria-label="Formato">${Object.entries(EXP_OUT).map(([k, label]) =>
+      `<button data-action="deck-out" data-out="${k}" aria-pressed="${deckOut === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>
+    <div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>
+    <input type="file" id="r-deckphoto" accept="image/jpeg,image/png,image/webp" hidden>` : '';
+  patch($('#r-video'), videoBody || deckImage || deckWait || deckOpts ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? deckWhat[0] : 'O vídeo'}</h3></div>${deckImage}${deckWait}${videoBody}${deckOpts}${deck ? pend : ''}</section>` : '');
   renderOriginal(r);
   renderSocial(r);
 
@@ -2695,7 +2707,7 @@ function renderDeckCards(r) {
         <div class="line"><span class="price num">${money(p)}</span>${g.qty > 1 && p != null ? `<span class="muted num">${g.qty}× = ${money(p * g.qty)}</span>` : ''}</div></div></li>`;
   }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando o deck for lido.' : 'Nenhuma carta.'}</p>`);
   const list = S.lists?.lists.find(l => l.id === r.options?.list);
-  patch($('#r-edits'), RORUN() ? '' : `<div class="reprocess"><p>As cartas são as do deck${list ? ` <a href="${listUrl(list)}">“${esc(list.name)}”</a>` : ''} quando a pipeline o leu. Mudou o deck? Rode de novo a partir de “Ler o deck”.</p></div>`);
+  patch($('#r-edits'), RORUN() ? '' : `<div class="reprocess"><p>As cartas são as da lista${list ? ` <a href="${listUrl(list)}">“${esc(list.name)}”</a>` : ''} quando a pipeline o leu. Mudou a lista? Rode de novo a partir de “Ler a lista”.</p></div>`);
 }
 
 // ---- registro de selados: os boosters da pilha, com correção de set, remoção e inclusão ----
@@ -3786,6 +3798,11 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'video-mode') { videoMode = target.dataset.mode; renderRun(); return; }
+    if (action === 'deck-out') {
+      if (target.getAttribute('aria-pressed') === 'true') return;
+      target.disabled = true;
+      await api(`/api/runs/${id}`, json({ output: target.dataset.out }, 'PATCH'));
+    }
     if (action === 'video-where') { videoWhere.set(S.run.id, target.dataset.where); renderRun(); return; }
     if (action === 'orig-big') { bigCheck(S.run); return; }  // a conferência num diálogo grande
     if (action === 'orig-goto') { goRow(target.dataset.uid); return; }  // a carta de "Neste momento" na lista (a linha pisca)
@@ -6008,7 +6025,7 @@ function prepareNew() {
   renderNewSets();
   renderNewMode();
   renderNewLists();
-  loadLists().then(renderNewLists);
+  loadLists().then(() => { renderNewLists(); renderExport(); });
   $('#new-nosets').hidden = sets.length > 0;
   $('#new-nosets').innerHTML = sets.length ? '' : `Nenhum set de ${esc(G().short)} baixado ainda: o reconhecimento precisa das imagens.
     ${S.me?.admin ? 'Baixe os sets que você vai abrir em <a href="#/admin/sets">Admin → Sets</a>.' : 'Peça para o administrador baixar os sets.'}`;
@@ -6145,6 +6162,7 @@ const KIND_NOTE = {
   abertura: 'Identifica as cartas do booster, compara com o valor pago e gera o vídeo com os preços.',
   cadastro: 'Para cartas que você já tem, de vários sets: um vídeo passando as cartas ou as páginas de um fichário, ou uma foto. Identifica, precifica e registra na coleção, sem valor pago e sem vídeo.',
   lacrados: 'Para boosters fechados: um vídeo colocando um por um na pilha, ou uma foto deles lado a lado. Identifica o set de cada um e registra nos selados com o preço de mercado.',
+  deck: 'Para mostrar um deck ou uma coleção da aba Listas: a imagem com as cartas e o valor total, ou o vídeo da pilha tirada carta a carta. Sem enviar nada.',
 };
 const markNewKind = () => $('#new-kind').querySelectorAll('input').forEach(i => { i.checked = i.value === newKindValue; });
 bindModePicker($('#new-kind'), kind => {
@@ -6159,6 +6177,12 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   document.querySelectorAll('#new-form [data-kinds]').forEach(el => { el.hidden = !el.dataset.kinds.split(' ').includes(kind); });
   if (!sealedBoosters.length) $('#from-sealed-box').hidden = true;
   $('#kind-note').textContent = KIND_NOTE[kind];
+  if (kind === 'deck') renderExport();
+  const row = $('#new-kind'), card = row.querySelector('input:checked')?.closest('.modecard');  // a marcada à vista no carrossel (o link do Exportar)
+  if (card) {
+    const a = row.getBoundingClientRect(), b = card.getBoundingClientRect();
+    if (b.right > a.right || b.left < a.left) row.scrollLeft += b.left - a.left - 2;
+  }
   $('#foil-row').hidden = kind === 'abertura' && S.game === 'lorcana';  // a foil do Lorcana vem da estrutura do booster
   const selados = kind === 'lacrados';
   $('#new-pack-title').textContent = selados ? 'Os boosters' : 'O booster';
@@ -6169,6 +6193,51 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   syncPaidNote();
   renderNewVideo();
   syncUrl();
+}
+// ---- exportar uma lista (a pipeline deck): a imagem ou o vídeo, com o fundo escolhido; o Exportar da página da lista abre aqui ----
+const EXP_BG = [['padrao', 'Padrão', 'As cores do jogo, com as cartas do site bem apagadas'], ['liso', 'Liso', 'Só as cores do jogo, sem desenho'],
+  ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['foto', 'Minha imagem', 'Uma imagem sua, um pouco escurecida']];
+const EXP_OUT = { image: 'Imagem', video: 'Vídeo' };
+const EXP = { list: null, output: 'image', bg: 'padrao', photo: null };
+const exportable = () => (S.lists?.lists || []).filter(l => l.total > 0);
+function renderExport() {
+  const sel = $('#exp-list'), ls = exportable();
+  if (EXP.list == null && ls.length === 1) EXP.list = ls[0].id;
+  const opts = '<option value="">Escolher a lista</option>' + ['deck', 'colecao'].map(k => {
+    const of = ls.filter(l => l.kind === k);
+    return of.length ? `<optgroup label="${LIST_KIND[k][1]}">${of.map(l => `<option value="${l.id}" data-text="${esc(plural(l.total, 'carta', 'cartas'))}">${esc(l.name)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  if (sel.innerHTML !== opts) sel.innerHTML = opts;
+  sel.value = EXP.list != null && ls.some(l => l.id === EXP.list) ? String(EXP.list) : '';
+  const bg = $('#exp-bg');
+  if (!bg.options.length) bg.innerHTML = EXP_BG.map(([k, label, text]) => `<option value="${k}" data-text="${esc(text)}">${label}</option>`).join('');
+  bg.value = EXP.bg;
+  document.querySelectorAll('[data-expout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expout === EXP.output)));
+  $('#exp-photo-row').hidden = EXP.bg !== 'foto';
+  $('#exp-photo-name').textContent = EXP.photo ? EXP.photo.name : 'Nenhuma';
+  $('#exp-note').textContent = !S.lists ? 'Carregando as suas listas…' : !ls.length ? 'Crie um deck ou uma coleção na aba Listas e ponha as cartas nela.'
+    : EXP.output === 'video' ? 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.'
+      : 'A imagem do feed (1080×1350): as cartas com a quantidade e o preço, e o valor total embaixo.';
+  if (newKind() === 'deck') $('#send').textContent = EXP.output === 'video' ? 'Gerar o vídeo' : 'Gerar a imagem';
+}
+$('#exp-list').onchange = () => { EXP.list = +$('#exp-list').value || null; syncUrl(); };
+$('#exp-bg').onchange = () => { EXP.bg = $('#exp-bg').value; renderExport(); };
+$('#exp-photo').onchange = () => { EXP.photo = $('#exp-photo').files[0] || null; renderExport(); };
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-expout]');
+  if (!b) return;
+  EXP.output = b.dataset.expout;
+  renderExport(); syncUrl();
+});
+// cria a exportação (o Exportar da lista e o formulário): com "Minha imagem", a imagem vai junto, antes de a pipeline começar
+async function exportList(listId, output, bg = 'padrao', photo = null) {
+  const q = new URLSearchParams({ output, currency: S.cur || '' });
+  if (bg !== 'padrao') q.set('background', bg);
+  const made = await api(`/api/lists/${listId}/deck-run?${q}`, photo ? { method: 'POST', body: photo } : { method: 'POST' });
+  if (made.held) notice(made.message);
+  await refresh();
+  location.hash = `#/pipelines/${made.id}`;
+  return made;
 }
 const partnersRequired = () => !!S.quota?.partners;  // grátis e Premium: a abertura só sai com o vídeo liberado para os parceiros
 function syncNewQuota() {
@@ -6247,7 +6316,8 @@ function syncDrop() {
   note.hidden = n < 2;
   note.textContent = n < 2 ? '' : `${n} ${photo ? 'mídias' : 'vídeos'}: cada um vira uma pipeline, com as mesmas opções de baixo${
     kind === 'cadastro' ? '' : ' (o valor pago vale para cada um)'}. Eles sobem um de cada vez.`;
-  $('#send').textContent = (kind === 'cadastro' ? 'Enviar e cadastrar' : kind === 'lacrados' ? 'Enviar e registrar' : 'Enviar e processar') + (n > 1 ? ` (${n})` : '');
+  $('#send').textContent = kind === 'deck' ? (EXP.output === 'video' ? 'Gerar o vídeo' : 'Gerar a imagem')
+    : (kind === 'cadastro' ? 'Enviar e cadastrar' : kind === 'lacrados' ? 'Enviar e registrar' : 'Enviar e processar') + (n > 1 ? ` (${n})` : '');
   // a foto não gera vídeo: some o grupo do vídeo
   document.querySelectorAll('#new-form [data-video]').forEach(el => {
     el.hidden = !el.dataset.kinds.split(' ').includes(kind) || photoPicked();
@@ -6501,6 +6571,15 @@ $('#new-form').onsubmit = async ev => {
   ev.preventDefault();
   if (S.uploading) return;
   const kind = newKind();
+  if (kind === 'deck') {  // exportar: nada para enviar, só a lista, o formato e o fundo
+    if (!EXP.list) { newError('Escolha a lista.'); return; }
+    if (EXP.bg === 'foto' && !EXP.photo) { newError('Escolha a imagem de fundo.'); return; }
+    $('#send').disabled = true; $('#new-error').hidden = true;
+    try { await exportList(EXP.list, EXP.output, EXP.bg, EXP.photo); EXP.photo = null; $('#exp-photo').value = ''; }
+    catch (e) { newError(esc(e.message)); }
+    $('#send').disabled = false;
+    return;
+  }
   if (!S.files.length) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', lacrados: 'Escolha o vídeo ou a foto dos boosters.' }[kind]
     || 'Escolha o vídeo da abertura.'); return; }
   if (!PHOTO_KINDS.includes(kind) && S.files.some(m => isPhoto(m.file))) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.'); return; }
@@ -7173,6 +7252,37 @@ MENUS['list-add'] = () => [  // o "+ Adicionar" das listas: uma lista à mão, o
   { title: 'Adicionar único', text: 'Manual: crie a lista e adicione as cartas dentro dela.', run: () => listForm() },
   { title: 'Adicionar múltiplos', text: 'Via pipeline: envie uma foto ou um vídeo e já coloque as cartas em uma lista nova ou existente.',
     href: `#/nova?jogo=${S.game}&tipo=cadastro` }];
+// o Exportar da página de uma lista: a imagem ou o vídeo já saem (o fundo padrão); o fundo e o resto se escolhem na nova pipeline
+MENUS['list-export'] = btn => {
+  const l = S.lists?.lists.find(x => x.id === S.listId);
+  if (!l) return [];
+  const go = output => async () => {
+    btn.disabled = true;
+    try { await exportList(l.id, output); } catch (e) { notice(e.message); }
+    btn.disabled = false;
+  };
+  return [
+    { title: 'Imagem', text: 'As cartas com a quantidade e o preço, e o valor total embaixo. Para o feed.', run: go('image') },
+    { title: 'Vídeo', text: 'A pilha tirada carta a carta, com o total somando. Em pé, para Reels e Shorts.', run: go('video') },
+    { title: 'Escolher o fundo', text: 'Liso, a arte da carta mais cara ou uma imagem sua, antes de gerar.',
+      href: `#/nova?jogo=${l.game || S.game}&tipo=deck&lista=${l.id}` }];
+};
+// o fundo da exportação, na página da pipeline: "Minha imagem" pede a imagem (e, se já tem, troca por outra)
+MENUS['deck-bg'] = () => {
+  const r = S.run, now = r?.options?.background || 'padrao';
+  const set = async bg => {
+    if (bg === 'foto') { $('#r-deckphoto').click(); return; }
+    try { await api(`/api/runs/${r.id}`, json({ background: bg }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
+  };
+  return EXP_BG.map(([k, title, text]) => ({ title, text: k === 'foto' && now === 'foto' ? 'Toque para trocar por outra imagem' : text, on: k === now, run: () => set(k) }));
+};
+document.addEventListener('change', async ev => {  // a imagem de fundo escolhida na página da pipeline: sobe e marca para gerar de novo
+  if (ev.target.id !== 'r-deckphoto' || !S.run) return;
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  try { await api(`/api/runs/${S.run.id}/background`, { method: 'PUT', body: f }); await refresh(); } catch (e) { notice(e.message); }
+});
 MENUS['sealed-add'] = () => [  // o "+ Adicionar" dos selados: um só, à mão, ou vários, pela pipeline
   { title: 'Adicionar único', text: 'Manual: escolha o produto, a quantidade e o valor pago.', run: sealedForm },
   { title: 'Adicionar múltiplos', text: 'Via pipeline: envie uma foto ou um vídeo dos boosters.', href: `#/nova?jogo=${S.game}&tipo=lacrados` }];
@@ -7863,7 +7973,7 @@ new ResizeObserver(([entry]) => {
 // ---- plano: o grátis tem um limite por dia de cada tipo de pipeline e de atualizações ----
 S.quota = null;
 const QUOTA_WHAT = { abertura: ['abertura de booster', 'aberturas de booster'], cadastro: ['cadastro de coleção', 'cadastros de coleção'],
-  lacrados: ['registro de selados', 'registros de selados'], deck: ['imagem e vídeo de deck', 'imagens e vídeos de deck'], atualizacao: ['atualização', 'atualizações'] };
+  lacrados: ['registro de selados', 'registros de selados'], deck: ['exportação de lista', 'exportações de lista'], atualizacao: ['atualização', 'atualizações'] };
 const quotaLeft = what => !S.quota?.limits || (S.quota.used[what] || 0) < S.quota.limits[what];
 function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cadastro de coleção..."
   const q = S.quota;
@@ -9080,7 +9190,7 @@ function renderList() {
     ${RO() ? (S.me?.user ? `<div class="listcta"><button type="button" class="btn ghost" data-list-dup title="Cria uma lista sua com as mesmas cartas">Copiar para as minhas listas</button></div>` : '')
       : `<div class="listcta"><a class="btn" href="${listUrl(l, true)}">+ Adicionar ${addLabel(l)}</a>
       <button type="button" class="btn ghost" data-list-edit>Editar a lista</button>
-      ${l.kind === 'deck' && l.total ? '<button type="button" class="btn ghost" data-list-art title="Uma pipeline nova: a imagem do deck com o valor total e o vídeo da pilha, carta a carta">Gerar imagem e vídeo</button>' : ''}</div>`}
+      ${l.total ? `<button type="button" class="btn ghost" data-menu="list-export" aria-haspopup="menu" aria-expanded="false">Exportar ${MENU_CHEVRON}</button>` : ''}</div>`}
     <p class="error" id="list-dup-error" hidden></p>`);
   drawList(l);
 }
@@ -9341,7 +9451,7 @@ function listForm(l, kind) {
 }
 $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
-  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-list-art], [data-lt], [data-lview], [data-lboard], [data-lgroup], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
+  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lboard], [data-lgroup], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
   if (!b) return;
   if (b.dataset.listNew !== undefined) { ev.preventDefault(); listForm(); return; }
   if (b.dataset.listDel) {  // a lixeira da visão geral
@@ -9388,16 +9498,6 @@ $('#col-listas').addEventListener('click', async ev => {
     return;
   }
   if (b.dataset.listEdit !== undefined) { listForm(l); return; }
-  if (b.dataset.listArt !== undefined) {  // a pipeline do deck: a imagem com o valor total e o vídeo da pilha
-    b.disabled = true;
-    try {
-      const made = await api(`/api/lists/${l.id}/deck-run?currency=${encodeURIComponent(S.cur || '')}`, { method: 'POST' });
-      if (made.held) notice(made.message);
-      await refresh();
-      location.hash = `#/pipelines/${made.id}`;
-    } catch (e) { notice(e.message); b.disabled = false; }
-    return;
-  }
   if (b.dataset.listCopy !== undefined) {  // "4 Jafar - Wicked Sorcerer", como os sites de deck leem
     const line = x => { const c = S.lists.cards[x.card]; return `${x.qty} ${c.name}${c.version ? ` - ${c.version}` : ''}`; };
     await copyText([l.cards.map(line).join('\n'), ...(l.has_side && l.side.cards.length ? ['SIDEBOARD:\n' + l.side.cards.map(line).join('\n')] : [])].join('\n\n'));
@@ -9826,7 +9926,11 @@ function applyUrl() {
   if (view === 'trades') tradeTab = p.get('situacao') === 'encerradas' ? 'encerradas' : 'abertas';
   if (view === 'resumo') statTab = STAT_TABS.includes(p.get('tipo')) ? p.get('tipo') : 'colecao';
   if (view === 'nova') {  // "+ Adicionar carta" manda para a nova pipeline já no cadastro
-    newKindValue = ['cadastro', 'lacrados'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura';
+    newKindValue = ['cadastro', 'lacrados', 'deck'].includes(p.get('tipo')) ? p.get('tipo') : 'abertura';
+    if (newKindValue === 'deck') {  // o Exportar da lista: já com ela e o formato marcados
+      if (/^\d+$/.test(p.get('lista') || '')) EXP.list = +p.get('lista');
+      if (EXP_OUT[p.get('formato')]) EXP.output = p.get('formato');
+    }
     markNewKind();
   }
 }
@@ -9858,6 +9962,7 @@ function syncUrl() {  // escreve no endereço o que está na tela, sem criar um 
   if (view === 'trades' && tradeTab === 'encerradas') p.set('situacao', 'encerradas');
   if (view === 'resumo' && homeTab === 'numeros' && statTab !== 'colecao') p.set('tipo', statTab);
   if (view === 'nova' && newKind() !== 'abertura') p.set('tipo', newKind());
+  if (view === 'nova' && newKind() === 'deck') { if (EXP.list) p.set('lista', EXP.list); if (EXP.output !== 'image') p.set('formato', EXP.output); }
   const q = p.toString(), hash = path + (q ? `?${q}` : '');
   if (hash !== location.hash) history.replaceState(null, '', location.pathname + location.search + hash);
 }

@@ -45,6 +45,7 @@ from . import accounts, auth, captions, db, music as music_mod, feed, follows, g
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
+from . import deckart
 from . import video as video_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -589,6 +590,8 @@ class RunPatch(BaseModel):
     more_sets: list[str] | None = None  # sets a mais, além dos que o scan acha sozinho ([] tira); identifica de novo
     video_mode: str | None = None  # no cadastro em vídeo: "pilha", "mesa" ou "fichario" ("" volta ao automático); identifica de novo
     scan_sets: dict | None = None  # o editor de sets: {"auto": bool, "sets": [...], "more": [...], "skip": [...]}; identifica de novo
+    output: str | None = None  # na exportação de uma lista (deck): "image" ou "video"; gera de novo
+    background: str | None = None  # na exportação de uma lista: o fundo ("padrao", "liso", "carta" ou "foto"); gera de novo
 
 
 class TemplateBody(BaseModel):
@@ -1071,13 +1074,15 @@ def create_app(settings: Settings) -> FastAPI:
             "narrated": f"{url}/narrado.mp4" if edited(json.loads(run["options"]))
                         and (folder / "narrado.mp4").exists() else None,
             "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None,
-            "image": f"{url}/deck.jpg" if run["kind"] == "deck" and (folder / "deck.jpg").exists() else None,  # a imagem do deck
+            # a imagem da lista (o vídeo termina nela, mas na pipeline do vídeo ela não aparece)
+            "image": f"{url}/deck.jpg" if run["kind"] == "deck" and (folder / "deck.jpg").exists()
+                     and json.loads(run["options"]).get("output") != "video" else None,
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
             "unsure": to_review(scan) if scan else 0,
             # quantas rodam antes dela (de todas as contas, na ordem da fila, que o administrador pode mudar)
             "queue_ahead": queue_ahead(c, run["id"]) if run["status"] == "queued" else None,
-            "steps": [{"name": n, "label": pipeline.label(run["kind"], n), **{k: steps.get(n, {}).get(k) for k in
+            "steps": [{"name": n, "label": pipeline.label(run["kind"], n, json.loads(run["options"])), **{k: steps.get(n, {}).get(k) for k in
                        ("status", "message", "started_at", "finished_at")},
                        "parts": json.loads(steps[n]["parts"]) if steps.get(n, {}).get("parts") else None}  # as etapas de dentro do passo
                       for n in pipeline.steps_for(run["kind"])],
@@ -1653,9 +1658,19 @@ def create_app(settings: Settings) -> FastAPI:
             raise lists_error(e) from e
 
     @app.post("/api/lists/{list_id}/deck-run", status_code=201)
-    def lists_deck_run(list_id: int, currency: str | None = None):
-        """Cria a pipeline "deck": a imagem (a grade com as quantidades e o valor total) e o vídeo (a pilha tirada carta a
-        carta) do deck. O estilo (as cores) e a moeda são os da última pipeline; o limite do dia vale como nas outras."""
+    async def lists_deck_run(list_id: int, request: Request, currency: str | None = None, output: str = "image",
+                             background: str | None = None):
+        """Cria a pipeline "deck" (o Exportar da lista): a imagem (`output=image`: a grade com as quantidades e o valor
+        total) ou o vídeo (`output=video`: a pilha tirada carta a carta) de um deck ou de uma coleção, com o fundo
+        `background`. Com `background=foto`, o corpo é a imagem de fundo. O estilo (as cores) e a moeda são os da última
+        pipeline; o limite do dia vale como nas outras."""
+        photo = None
+        if background == "foto":  # a imagem confere antes de a pipeline nascer
+            data = await request.body()
+            try:
+                photo = deckart.read_photo(data)
+            except ValueError as e:
+                raise HTTPException(413 if len(data) > deckart.PHOTO_MAX_BYTES else 400, str(e)) from e
         c, user = con(), viewer().user
         prefs = auth.prefs(c, me())
         currency = (currency or prefs.get("currency") or settings.currency).upper()
@@ -1665,11 +1680,13 @@ def create_app(settings: Settings) -> FastAPI:
         brand = bool(prefs.get("brand", True)) or not plans.brand_removable(c, settings, user)
         try:
             run_id = pipeline.create_deck_run(settings, me(), list_id, currency=currency, colors=prefs.get("colors") or None,
-                                              brand=brand, hold=hold)
+                                              brand=brand, hold=hold, output=output, background=background)
         except LookupError as e:
             raise HTTPException(404, "Lista não encontrada.") from e
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+        if photo is not None:
+            deckart.write_photo(settings.root / c.execute("SELECT dir FROM runs WHERE id = ?", (run_id,)).fetchone()[0], photo)
         if hold:
             return {"id": run_id, "held": True, "message": plans.blocked("deck", plans.limits(c, settings, user)["deck"])
                     + " A pipeline ficou aguardando: coloque para rodar quando o limite liberar."}
@@ -2777,6 +2794,12 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "layout", parse_layout(body.layout))
             if "timeline" in sent:
                 pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
+            if "output" in sent and body.output:
+                pipeline.update_deck_option(settings, run_id, "output", body.output)
+            if "background" in sent and body.background:
+                if body.background == "foto" and not (settings.root / run_row(run_id)["dir"] / deckart.PHOTO_NAME).exists():
+                    raise ValueError("Envie a imagem de fundo primeiro.")
+                pipeline.update_deck_option(settings, run_id, "background", body.background)
             if "turn" in sent:
                 pipeline.update_video_option(settings, run_id, "turn", overlay_mod.parse_turn(body.turn))
             if "camera2" in sent:
@@ -2873,6 +2896,28 @@ def create_app(settings: Settings) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         pipeline.mark_stale(settings, run_id, "narrate")
+        return {"ok": True}
+
+    @app.put("/api/runs/{run_id}/background")
+    async def deck_background(run_id: int, request: Request):
+        """A imagem de fundo da exportação de uma lista (a pipeline deck), enviada pela pessoa: fica na pasta da pipeline
+        (só o dono vê o arquivo) e o fundo passa a ser ela; a imagem (ou o vídeo) fica para gerar de novo."""
+        run = run_row(run_id, write=True)
+        if run["kind"] != "deck":
+            raise HTTPException(400, "Só a exportação de uma lista tem a imagem de fundo.")
+        if run["status"] in ("queued", "running"):
+            raise HTTPException(409, "A pipeline está rodando; espere terminar para trocar o fundo.")
+        data = await request.body()
+        try:
+            deckart.write_photo(settings.root / run["dir"], deckart.read_photo(data))
+        except ValueError as e:
+            raise HTTPException(413 if len(data) > deckart.PHOTO_MAX_BYTES else 400, str(e)) from e
+        if json.loads(run["options"]).get("background") == "foto":  # já era a foto: só a imagem nova para gerar de novo
+            if con().execute("SELECT 1 FROM run_steps WHERE run_id = ? AND name = 'overlay' AND status IN ('done', 'stale')",
+                             (run_id,)).fetchone():
+                pipeline.mark_stale(settings, run_id, "overlay")
+        else:
+            pipeline.update_deck_option(settings, run_id, "background", "foto")
         return {"ok": True}
 
     @app.post("/api/runs/{run_id}/narration/recording", status_code=201)

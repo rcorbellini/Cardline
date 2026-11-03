@@ -1746,9 +1746,10 @@ SITE_CARDS = [  # (w, cor, cor2, blur, opacidade, (x, y) do centro em fração d
 ]
 
 
-def site_backdrop(size: tuple[int, int], game: str | None, theme: Theme) -> np.ndarray:
+def site_backdrop(size: tuple[int, int], game: str | None, theme: Theme, cards: float = 1.0) -> np.ndarray:
     """O fundo do site como quadro do vídeo (RGB, float32): o fundo escuro (ou o claro, num painel claro), o véu das cores
-    do jogo e as cartas sem desenho flutuando, no lugar do vídeo desfocado da capa e do resumo."""
+    do jogo e as cartas sem desenho flutuando, no lugar do vídeo desfocado da capa e do resumo. `cards` é o quanto as
+    cartas do fundo aparecem (0 tira; a imagem do deck usa menos, para não concorrer com as cartas dele)."""
     W, H = size
     vmin = min(W, H) / 100
     colors = [rgba(c)[:3] for c in GAME_COLORS.get(game or "lorcana", GAME_COLORS["lorcana"])]
@@ -1761,6 +1762,8 @@ def site_backdrop(size: tuple[int, int], game: str | None, theme: Theme) -> np.n
         d = np.sqrt(((xx - cx * W) / (rad * 100 * vmin)) ** 2 + ((yy - cy * H) / (rad * 85 * vmin)) ** 2)
         k = np.clip(1 - d, 0, 1)[..., None] * alpha * (1.8 if light else 1.0)
         canvas = canvas * (1 - k) + np.array(color, np.float32) * k
+    if cards <= 0:
+        return canvas
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     for w_vmin, c1, c2, blur, opacity, (fx, fy), angle, squash in SITE_CARDS:
         cw = w_vmin * vmin * squash
@@ -1784,7 +1787,7 @@ def site_backdrop(size: tuple[int, int], game: str | None, theme: Theme) -> np.n
         card = card.resize((round(cw), round(ch)), Image.LANCZOS).rotate(-angle, Image.BICUBIC, expand=True)
         if blur:
             card = card.filter(ImageFilter.GaussianBlur(blur * vmin / 6))
-        card.putalpha(card.getchannel("A").point(lambda v, o=opacity * (0.7 if light else 0.85): int(v * o)))
+        card.putalpha(card.getchannel("A").point(lambda v, o=opacity * (0.7 if light else 0.85) * min(1.0, cards): int(v * o)))
         layer.alpha_composite(card, (round(fx * W - card.width / 2), round(fy * H - card.height / 2)))
     a = np.asarray(layer, np.float32)
     k = a[..., 3:4] / 255

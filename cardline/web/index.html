@@ -235,11 +235,14 @@
           <label class="modecard"><input type="radio" name="new-kind" value="lacrados">
             <span class="modeanim k-se" aria-hidden="true"><i class="kpk q0"></i><i class="kpk q1"></i><i class="kpk q2"></i><span class="kprice p0">R$ 24</span><span class="kprice p1">R$ 31</span><span class="kprice p2">R$ 19</span><span class="ktot">R$ 74</span></span>
             <b class="modename">Selados</b><small>Boosters fechados.</small></label>
+          <label class="modecard"><input type="radio" name="new-kind" value="deck">
+            <span class="modeanim k-ex" aria-hidden="true"><span class="kframe"><i class="mc e0"></i><i class="mc c2 e1"></i><i class="mc c3 e2"></i><i class="mc c4 e3"></i></span><span class="ktot">R$ 83</span></span>
+            <b class="modename">Exportar</b><small>Imagem ou vídeo de uma lista.</small></label>
         </div>
         <p class="kvnote" id="kind-note"></p>
       </div>
       <!-- as mídias: cada vídeo (ou foto) vira uma pipeline com as opções de baixo (docs/design.md, "Várias mídias e gravar") -->
-      <div class="media" id="media">
+      <div class="media" id="media" data-kinds="abertura cadastro lacrados">
         <ul class="medialist" id="media-list" hidden></ul>
         <div class="mediaadd">
           <label class="drop" id="drop">
@@ -256,6 +259,23 @@
         </div>
         <p class="kvnote" id="media-note" hidden></p>
       </div>
+
+      <!-- exportar uma lista (a pipeline deck): sem vídeo enviado; a lista, a imagem ou o vídeo e o fundo -->
+      <section class="newgroup" data-kinds="deck" aria-labelledby="new-export-title">
+        <div class="kvhead"><b id="new-export-title">A exportação</b></div>
+        <div class="kv formrows">
+          <div><span class="k"><label for="exp-list">Lista</label></span>
+            <span class="v"><select id="exp-list" class="grow" data-ph><option value="">Escolher a lista</option></select></span></div>
+          <div><span class="k">Formato</span>
+            <span class="v"><span class="seg" role="group" aria-label="Formato"><button type="button" data-expout="image" aria-pressed="true">Imagem</button><button type="button" data-expout="video" aria-pressed="false">Vídeo</button></span></span></div>
+          <div><span class="k"><label for="exp-bg">Fundo</label></span>
+            <span class="v"><select id="exp-bg" class="grow"></select></span></div>
+          <div id="exp-photo-row" hidden><span class="k">Imagem de fundo</span>
+            <span class="v"><label class="btn ghost small filebtn">Escolher<input type="file" id="exp-photo" accept="image/jpeg,image/png,image/webp" hidden></label>
+              <span class="muted exphoto" id="exp-photo-name">Nenhuma</span></span></div>
+        </div>
+        <p class="kvnote" id="exp-note"></p>
+      </section>
 
       <section class="newgroup" data-kinds="abertura lacrados" aria-labelledby="new-pack-title">
         <div class="kvhead"><b id="new-pack-title">O booster</b></div>

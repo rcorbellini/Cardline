@@ -143,7 +143,10 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
   reservadas, e são outras cópias que as do deck. Nos outros jogos, a seção do sideboard colada é avisada e fica de
   fora.
 
-**Gerar imagem e vídeo** (na página do deck) cria uma pipeline **Deck**, que lê as cartas do deck na hora e gera:
+**Exportar** (na página de um deck ou de uma coleção) abre um menu: **Imagem**, **Vídeo** ou **Escolher o fundo**. As
+duas primeiras criam na hora uma pipeline **Exportação** (o tipo interno é `deck`); a terceira abre a Nova pipeline no tipo
+**Exportar**, já com a lista marcada, onde se escolhe a lista, o formato (imagem ou vídeo) e o fundo. A pipeline lê as cartas
+da lista na hora e gera uma das duas:
 
 - **a imagem** (1080×1350, o retrato do feed): a grade das cartas, uma vez cada, com a quantidade num selo no canto, o
   preço de cada uma (quando a carta é grande o bastante para ler) e o **valor do deck** no rodapé, com a data do preço;
@@ -152,8 +155,14 @@ atualizados junto com os das cartas (**↻ Atualizar preços**), e as Estatísti
   preço de cada carta. No fim, entra a imagem do deck. A pilha leva de 0,5 s a 1,3 s por carta: um deck de 100 cartas
   fica em pouco mais de um minuto.
 
+**O fundo:** **Padrão** (as cores do jogo com as cartas do fundo do site, bem apagadas para não concorrer com as do deck),
+**Liso** (só as cores do jogo), **Arte da carta mais cara** (a ilustração dela, desfocada e escurecida) ou **Minha imagem**
+(uma imagem enviada, guardada sem EXIF na pasta da pipeline como `fundo.jpg`, que só o dono abre). Na página da pipeline,
+o **Formato** e o **Fundo** mudam depois; ela fica desatualizada até **Gerar a imagem** (ou o vídeo) de novo. Na coleção, o
+rodapé diz "Valor da coleção" e cada carta vem uma vez.
+
 O estilo e a moeda são os da última pipeline. A carta sem imagem baixada é baixada; a que nem assim vem sai lisa,
-com o nome. Mudou o deck? Rode a pipeline de novo a partir de "Ler o deck": as cópias que já estavam mantêm o preço
+com o nome. Mudou a lista? Rode a pipeline de novo a partir de "Ler a lista": as cópias que já estavam mantêm o preço
 do dia em que foram lidas, e as cartas novas pegam o preço de hoje. O sideboard do Magic fica de fora. O deck não
 entra na coleção, e o vídeo vai para as redes como os outros.
 
@@ -478,7 +487,7 @@ A lista agrupa as pipelines por mês. Cada linha mostra as três cartas que mais
 os boosters), o tipo com o número, os sets, as redes onde já saiu, a data e o valor pago (ou, num cadastro, o valor
 no cadastro). À direita ficam o valor de hoje e o resultado; no celular, o resultado aparece só em %. O status só
 aparece quando pede atenção: na fila (com quantas há na frente, contando as de todas as contas), rodando (com a barra e o passo), falhou,
-interrompida ou desatualizada. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros** e **Selados** (e **Decks**, quando há).
+interrompida ou desatualizada. O filtro no topo separa **Todas**, **Aberturas**, **Cadastros** e **Selados** (e **Exportações**, quando há).
 
 O link **Atualizações** (só do dono) abre a lista das atualizações: cada **↻ Atualizar preços**, **↻ Atualizar
 números** e **Sincronizar** (Admin → Sets) disparado na página vira uma linha, com o andamento enquanto roda e,
@@ -677,7 +686,7 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   administrador.
 - **Planos:** o administrador não tem limite e vê a aba **Admin** (vídeos publicados pelo cardline, cartas
   registradas, pipelines executadas, as contas com o uso do dia e os vídeos liberados para os parceiros). O
-  **grátis** tem, por dia: 2 aberturas de booster, 1 cadastro de coleção, 1 registro de selados, 2 imagens e vídeos de deck e 2 atualizações
+  **grátis** tem, por dia: 2 aberturas de booster, 1 cadastro de coleção, 1 registro de selados, 2 exportações de lista e 2 atualizações
   (preços ou números das redes; a leitura automática dos números é só do administrador). Passou do limite, a
   pipeline é criada do mesmo jeito, mas fica **aguardando**: quando o limite liberar (o dia vira à meia-noite),
   **Rodar agora** coloca ela na fila. Reprocessar uma pipeline que já rodou não conta. A conferência das cartas
@@ -909,7 +918,8 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/lists/{id}` | `{"name", "foil_only", "exclusive"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown`, `ignored` e as fotos (`side=true` olha o sideboard; `both=true`, no deck de Magic, traz o deck e o side juntos, com `add` e `add_side`) em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |
-| POST | `/api/lists/{id}/deck-run?currency=BRL` | cria a pipeline **Deck** do deck (a imagem com o valor total e o vídeo da pilha), com as cores da última pipeline; 400 se a lista é uma coleção ou está vazia, 404 se o deck é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
+| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
+| PUT | `/api/runs/{id}/background` | a imagem de fundo da exportação (o corpo é a imagem; fica sem EXIF): o fundo vira **Minha imagem** e a pipeline fica para gerar de novo. 404 se a pipeline é de outra conta |
 | POST | `/api/lists/{id}/copy` | copia para as suas listas uma lista que você vê (a de outra pessoa, sem o cabeçalho `X-Cardline-Owner`): o nome, o tipo, o acabamento e as cartas, no fim da ordem; 404 se você não vê a coleção, 403 passou do limite do plano. Devolve `id` |
 | POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty", "side"}`: "Adicionar todas" ou "Remover todas" com o filtro da página (`side`: no sideboard do deck de Magic). Devolve `n` |
 | PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está). Vale também no perfil de outra pessoa, nas suas listas |

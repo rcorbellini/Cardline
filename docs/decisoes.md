@@ -87,7 +87,7 @@ dele. Antes de mudar alguma destas regras, confirme com o dono.
     a remoção de carta continuam só do dono. Fica anotado em `options.admin_edited` (a página do dono mostra), e o
     dono recebe um aviso quando o administrador reprocessa.
 - **Grátis:** qualquer conta do Google.
-  - Por dia: 2 aberturas, 1 cadastro, 1 registro de selados, 2 imagens e vídeos de deck e 2 atualizações (preços ou números das redes).
+  - Por dia: 2 aberturas, 1 cadastro, 1 registro de selados, 2 exportações de lista e 2 atualizações (preços ou números das redes).
   - Passou do limite: a pipeline é criada e fica aguardando, e "Rodar agora" libera quando o limite permitir.
   - Reprocessar não conta, e a pipeline com vídeo de parceiro também não.
   - A leitura automática dos números das redes é só do administrador.

@@ -26,7 +26,7 @@ WHAT = {  # (singular, plural) para as mensagens
     "abertura": ("abertura de booster", "aberturas de booster"),
     "cadastro": ("cadastro de coleção", "cadastros de coleção"),
     "lacrados": ("registro de selados", "registros de selados"),
-    "deck": ("imagem e vídeo de deck", "imagens e vídeos de deck"),
+    "deck": ("exportação de lista", "exportações de lista"),
     "atualizacao": ("atualização", "atualizações"),
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)

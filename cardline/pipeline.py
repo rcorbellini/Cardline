@@ -66,7 +66,9 @@ KINDS = {
     "deck": ("Imagem e vídeo do deck", ["scan", "prices", "overlay"]),
 }
 KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"},
-               "deck": {"scan": "Ler o deck", "prices": "Preço das cartas", "overlay": "Gerar a imagem e o vídeo"}}
+               "deck": {"scan": "Ler a lista", "prices": "Preço das cartas", "overlay": "Gerar a imagem e o vídeo"}}
+# o passo que gera, na pipeline deck, pelo que a pessoa escolheu (as de antes da escolha geram os dois)
+DECK_OUTPUT_LABELS = {"image": "Gerar a imagem", "video": "Gerar o vídeo"}
 VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay sobre o vídeo enviado (o Estúdio mexe nele)
 POST_KINDS = (*VIDEO_KINDS, "deck")  # os que podem ir para as redes (o deck gera o vídeo dele sem vídeo enviado)
 
@@ -75,8 +77,11 @@ def steps_for(kind: str) -> list[str]:
     return KINDS[kind][1]
 
 
-def label(kind: str, step: str) -> str:
-    """O nome do passo neste tipo de pipeline (o scan dos selados identifica boosters, não cartas)."""
+def label(kind: str, step: str, options: dict | None = None) -> str:
+    """O nome do passo neste tipo de pipeline (o scan dos selados identifica boosters, não cartas). Na pipeline deck, o
+    passo que gera diz o que sai (a imagem ou o vídeo), pelas `options`."""
+    if kind == "deck" and step == "overlay" and options and options.get("output") in DECK_OUTPUT_LABELS:
+        return DECK_OUTPUT_LABELS[options["output"]]
     return KIND_LABELS.get(kind, {}).get(step, LABELS[step])
 
 
@@ -326,17 +331,24 @@ def create_run(
 
 
 def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
-                    brand: bool = True, hold: bool = False) -> int:
+                    brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None) -> int:
     """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
     tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
     única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
     con = db.connect(settings.db_path)
     lst = lists_mod.get(con, user_id, list_id)
-    if lst["kind"] != "deck":
-        raise ValueError("A imagem e o vídeo saem de um deck: esta lista é uma coleção.")
+    from .deckart import BACKGROUNDS, OUTPUTS
+
+    if output not in OUTPUTS:
+        raise ValueError("Escolha a imagem ou o vídeo.")
+    if background is not None and background not in BACKGROUNDS:
+        raise ValueError(f"Fundo desconhecido: {background}.")
     if not lists_mod.members(con, lst):
-        raise ValueError("O deck está vazio: ponha as cartas nele antes.")
-    options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"]}
+        raise ValueError("A lista está vazia: ponha as cartas nela antes.")
+    options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"],
+               "list_kind": lst["kind"], "output": output}
+    if background and background != "padrao":
+        options["background"] = background
     if colors:
         options["colors"] = colors
     if not brand:
@@ -726,7 +738,8 @@ def _prices(ctx: RunContext) -> str:
     save_scan(ctx.dir, scan)
     total = sum(c["price_usd"] or 0 for c in scan["cards"])
     if ctx.run["kind"] == "deck":
-        msg = f"o deck vale {money_for(ctx.settings, 'USD').fmt(total)}"
+        who = "a coleção" if (scan.get("deck") or {}).get("kind") == "colecao" else "o deck"
+        msg = f"{who} vale {money_for(ctx.settings, 'USD').fmt(total)}"
         return msg + (f" · sem conexão: preços em cache para o set {', '.join(offline)}" if offline else "")
     moment = "no cadastro" if ctx.run["kind"] == "cadastro" else "na abertura"
     msg = f"cartas valiam {money_for(ctx.settings, 'USD').fmt(total)} {moment}"
@@ -928,10 +941,10 @@ def execute(settings: Settings, run_id: int, from_step: str | None = None) -> bo
             ctx.resume_part = None
         with con:
             con.execute("UPDATE runs SET step = ?, progress = 0, message = ? WHERE id = ?",
-                        (name, label(run["kind"], name), run_id))
+                        (name, label(run["kind"], name, json.loads(run["options"])), run_id))
             con.execute("UPDATE run_steps SET status = 'running', started_at = ? WHERE run_id = ? AND name = ?",
                         (db.now(), run_id, name))
-        print(f"→ {label(run['kind'], name)}", flush=True)
+        print(f"→ {label(run['kind'], name, json.loads(run['options']))}", flush=True)
         try:
             message, status = STEP_FUNCS[name](ctx), "done"
         except Skip as e:
@@ -1289,6 +1302,39 @@ def update_video_option(settings: Settings, run_id: int, key: str, value) -> Non
         raise RuntimeError("A pipeline está rodando; espere terminar para mudar o vídeo.")
     if run["kind"] not in VIDEO_KINDS:
         raise ValueError("Cadastro de coleção não gera vídeo.")
+    options = json.loads(run["options"])
+    if options.get(key) == value:
+        return
+    if value is None:
+        options.pop(key, None)
+    else:
+        options[key] = value
+    with con:
+        con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    step = con.execute("SELECT status FROM run_steps WHERE run_id = ? AND name = 'overlay'", (run_id,)).fetchone()
+    if step and step["status"] in ("done", "stale"):
+        mark_stale(settings, run_id, "overlay")
+
+
+def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
+    """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo) ou o fundo (`background`); a imagem (ou o
+    vídeo) fica desatualizada até gerar de novo."""
+    from .deckart import BACKGROUNDS, OUTPUTS
+
+    con = db.connect(settings.db_path)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise LookupError(f"Pipeline #{run_id} não existe.")
+    if run["kind"] != "deck":
+        raise ValueError("Só a exportação de uma lista escolhe a imagem ou o vídeo e o fundo.")
+    if run["status"] in ("queued", "running"):
+        raise RuntimeError("A pipeline está rodando; espere terminar para mudar.")
+    if key == "output" and value not in OUTPUTS:
+        raise ValueError("Escolha a imagem ou o vídeo.")
+    if key == "background":
+        if value not in BACKGROUNDS:
+            raise ValueError(f"Fundo desconhecido: {value}.")
+        value = None if value == "padrao" else value
     options = json.loads(run["options"])
     if options.get(key) == value:
         return
