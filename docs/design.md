@@ -679,7 +679,9 @@ mesmo em todos os gráficos:
   (`max-height: calc(100vh - 32px)`) passava da área visível e encostava em cima e embaixo. Para altura da tela use
   `dvh`, com o `vh` antes como reserva, e deixe 24 px de folga (mais a área segura).
 - **Classe genérica num componente novo:** `.empty` já é o estado vazio da página (com padding), e um
-  `.runfan.empty` esticou a linha inteira. Dê nomes próprios (`.runfan.blank`) e procure a classe no CSS antes.
+  `.runfan.empty` esticou a linha inteira. O bolso vazio do fichário (`.bpocket.empty`) caiu na mesma: ficou com o dobro
+  da largura e empurrou a página para fora do card do feed (o dono viu em 02/11/2026; hoje é `.bpocket.nocard`). Dê nomes
+  próprios (`.runfan.blank`) e procure a classe no CSS antes (`grep -n '\.nome\b' cardline/web/*.css`).
 - **A cópia não tem as fotos das pipelines:** para ver as miniaturas, ligue a pasta do dono só para ler
   (`mkdir <cópia>/runs && ln -s $PWD/runs/u1 <cópia>/runs/u1`, sem a cópia ter criado `runs/u1` antes) e apague
   junto com a cópia.

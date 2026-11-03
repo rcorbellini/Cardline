@@ -2875,7 +2875,7 @@ function bookSpreads(bk) {
 }
 function bookPocket(bk, i, act) {
   const it = i == null ? null : bk.items[i];
-  if (!it) return '<li class="bpocket empty"></li>';
+  if (!it) return '<li class="bpocket nocard"></li>';  // não "empty": a regra global .empty (o aviso de lista vazia) põe 60px de padding
   const src = bookFace() === 'ref' ? (it.img || it.crop) : (it.crop || it.media || it.img);
   return `<li class="bpocket${it.foil ? ' foil' : ''}"><button type="button" ${act(i)} aria-label="${esc(it.name)}">
     ${src ? `<img loading="lazy" src="${esc(src)}" alt="" draggable="false">` : `<span class="noimg">${esc(it.name)}</span>`}${it.ask ? '<span class="pn ask">?</span>' : ''}</button></li>`;
