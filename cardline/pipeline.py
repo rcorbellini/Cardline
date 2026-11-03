@@ -332,7 +332,7 @@ def create_run(
 
 def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
                     brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None,
-                    style: str | None = None, sleeve: str | None = None) -> int:
+                    style: str | None = None, sleeve: str | None = None, format: str | None = None) -> int:
     """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
     tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
     única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
@@ -344,13 +344,15 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
         raise ValueError("Escolha a imagem ou o vídeo.")
     if background is not None and background not in BACKGROUNDS:
         raise ValueError(f"Fundo desconhecido: {background}.")
-    style, sleeve = _deck_style(style), _deck_sleeve(sleeve)
+    style, sleeve, format = _deck_style(style), _deck_sleeve(sleeve), _deck_format(format)
     if not lists_mod.members(con, lst):
         raise ValueError("A lista está vazia: ponha as cartas nela antes.")
     options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"],
                "list_kind": lst["kind"], "output": output}
     if background:
         options["background"] = background
+    if format:  # a imagem em 9:16 (sem a chave, a do feed, 3:4)
+        options["format"] = format
     if style:  # o estilo realista (só o vídeo usa): a sleeve vazia é a carta sem sleeve
         options["style"], options["sleeve"] = style, sleeve
     if colors:
@@ -1339,9 +1341,20 @@ def _deck_sleeve(sleeve: str | None) -> str:
     return sleeve.upper()
 
 
+def _deck_format(fmt: str | None) -> str | None:
+    """A proporção da imagem: None é a do feed (3:4, o padrão, sem a chave nas opções)."""
+    from .deckart import FORMATS
+
+    if fmt in (None, "", "feed"):
+        return None
+    if fmt not in FORMATS:
+        raise ValueError(f"Proporção desconhecida: {fmt} (use feed ou stories).")
+    return fmt
+
+
 def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
-    """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo) ou o fundo (`background`); a imagem (ou o
-    vídeo) fica desatualizada até gerar de novo."""
+    """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo), a proporção da imagem (`format`) ou o fundo
+    (`background`); a imagem (ou o vídeo) fica desatualizada até gerar de novo."""
     from .deckart import BACKGROUNDS, OUTPUTS
 
     con = db.connect(settings.db_path)
@@ -1361,6 +1374,8 @@ def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None
         value = _deck_style(value)
     if key == "sleeve":
         value = _deck_sleeve(value)
+    if key == "format":
+        value = _deck_format(value)
     options = json.loads(run["options"])
     if options.get(key) == value:
         return

@@ -149,7 +149,9 @@ duas primeiras criam na hora uma pipeline **Exportação** (o tipo interno é `d
 da lista na hora e gera uma das duas:
 
 - **a imagem** (1080×1440, o retrato 3:4 do feed do Instagram): a grade das cartas, uma vez cada, com a quantidade num selo no canto, o
-  preço de cada uma (quando a carta é grande o bastante para ler) e o **valor do deck** no rodapé, com a data do preço;
+  preço de cada uma (quando a carta é grande o bastante para ler) e o **valor do deck** no rodapé, com a data do preço. Na
+  **Proporção**, "Stories 9:16" faz a imagem em 1080×1920, para Stories e para o editor de tela cheia do Instagram, com o
+  conteúdo longe dos botões dele. A última proporção escolhida fica lembrada;
 - **o vídeo** (1080×1920): a pilha do deck tirada carta a carta, como no cadastro em pilha. Um polegar desenhado empurra
   a carta de cima para um lado e a seguinte para o outro. O painel do topo soma o valor e a etiqueta mostra o nome e o
   preço de cada carta. No fim, entra a imagem do deck. A pilha leva de 0,5 s a 1,3 s por carta: um deck de 100 cartas

@@ -172,3 +172,42 @@ def test_reading_the_deck_again_keeps_the_price_of_the_day_it_was_read(settings)
     pipeline._scan(ctx)  # ler de novo: a cópia nova entra; as de antes ficam com o preço que tinham
     scan = json.loads((pipeline.run_folder(settings, run_id) / "scan.json").read_text())
     assert [c.get("price_usd") for c in scan["cards"]] == [0.5, 0.5, None]
+
+
+def test_the_image_comes_in_feed_or_stories_proportion_and_the_last_choice_is_remembered(settings):
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    with con:
+        con.execute("INSERT INTO cards(id, set_code, number, sort_number, name, version, rarity, ink, cost, usd, usd_foil)"
+                    " VALUES ('jafar', '1', '40', 40, 'Jafar', 'Wicked Sorcerer', 'Common', 'Amethyst', 4, 0.5, 2.0)")
+    _card_png(settings, "1", "jafar", (150, 60, 200))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        deck = client.post("/api/lists", json={"game": "lorcana", "name": "Jafar", "kind": "deck",
+                                               "text": "4 Jafar - Wicked Sorcerer"}).json()["id"]
+        assert client.post(f"/api/lists/{deck}/deck-run?format=quadrado").status_code == 400
+        # sem escolher, a do feed (3:4), sem a chave nas opções: a imagem sai igual à de antes
+        first = client.post(f"/api/lists/{deck}/deck-run").json()["id"]
+        assert "format" not in client.get(f"/api/runs/{first}").json()["options"]
+        # a de tela cheia (9:16): fica lembrada, e o Exportar do menu (sem escolher) já vem nela
+        story = client.post(f"/api/lists/{deck}/deck-run?format=stories").json()["id"]
+        assert client.get(f"/api/runs/{story}").json()["options"]["format"] == "stories"
+        assert auth.prefs(con, boss.id)["deck_format"] == "stories"
+        again = client.post(f"/api/lists/{deck}/deck-run").json()["id"]
+        assert client.get(f"/api/runs/{again}").json()["options"]["format"] == "stories"
+        assert pipeline.execute(settings, story)
+        folder = pipeline.run_folder(settings, story)
+        assert Image.open(folder / "deck.jpg").size == deckart.STORY_SIZE
+        # a faixa de cima fica livre para os botões do Instagram: só o fundo, sem o título
+        top = np.asarray(Image.open(folder / "deck.jpg").convert("L"))[: deckart.STORY_SAFE[0] - 10]
+        assert top.max() < 120
+        # trocar na página da pipeline: volta ao 3:4 e a imagem fica para gerar de novo
+        assert client.patch(f"/api/runs/{story}", json={"format": "quadrado"}).status_code == 400
+        assert client.patch(f"/api/runs/{story}", json={"format": "feed"}).status_code == 200
+        run = client.get(f"/api/runs/{story}").json()
+        assert "format" not in run["options"] and run["steps"][-1]["status"] == "stale"
+        assert auth.prefs(con, boss.id)["deck_format"] == "feed"
+        assert pipeline.execute(settings, story, "overlay")
+        assert Image.open(folder / "deck.jpg").size == deckart.IMAGE_SIZE
+        # o vídeo termina na imagem de 3:4, mesmo com a escolha de 9:16 guardada
+        assert deckart.format_of({"output": "video", "format": "stories"}) == "feed"

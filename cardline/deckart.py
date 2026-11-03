@@ -3,6 +3,7 @@ da aba Listas, sem vídeo enviado. A pessoa escolhe a imagem ou o vídeo (`optio
 
 - A imagem (`deck.jpg`, 1080x1440, o retrato 3:4 do feed do Instagram): a grade das cartas do deck, uma vez cada, com a
   quantidade num selo no canto, o preço de cada uma (quando a carta é grande o bastante para ler) e o valor total no rodapé.
+  Com `options.format = "stories"`, sai em 1080x1920 (9:16), com o conteúdo longe do topo e da base (`STORY_SAFE`).
 - O vídeo (`overlay.mp4`, 1080x1920): a pilha do deck tirada carta a carta, como no cadastro em pilha. Um polegar
   desenhado empurra a carta de cima para um lado e a seguinte para o outro; o painel do topo soma o valor. No fim, entra a
   imagem do deck. O som é sintetizado aqui (o deslizar de cada carta) mais o "ka-ching" do total.
@@ -48,6 +49,9 @@ from .overlay import (
 from .video import VideoWriter, ffmpeg_exe
 
 IMAGE_SIZE = (1080, 1440)  # o retrato do feed do Instagram (3:4, como a grade do perfil e as fotos do celular)
+STORY_SIZE = (1080, 1920)  # a tela cheia (9:16) de Stories e Reels, e do editor do Instagram com música
+STORY_SAFE = (190, 230)  # o que fica livre em cima e embaixo, na tela cheia: os botões e a legenda do Instagram por cima
+FORMATS = ("feed", "stories")  # a proporção da imagem: "feed" (3:4, o padrão) ou "stories" (9:16)
 VIDEO_SIZE = (1080, 1920)  # o vídeo em pé (Reels, Shorts, TikTok)
 CARD_RATIO = 88 / 63  # altura / largura de uma carta
 VIDEO_TARGET = 55.0  # segundos que a pilha inteira leva, mais ou menos: o deck de 100 cartas não passa de um minuto
@@ -284,10 +288,11 @@ def backdrop(size: tuple[int, int], game: str | None, theme: Theme, background: 
 
 
 def render_image(items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
-                 day: str | None, bg: np.ndarray | None = None, noun: str = "do deck") -> Image.Image:
+                 day: str | None, bg: np.ndarray | None = None, noun: str = "do deck",
+                 size: tuple[int, int] = IMAGE_SIZE) -> Image.Image:
     """A imagem do deck: o nome em cima, a grade das cartas com a quantidade e o preço, e o valor total no rodapé. `bg` é o
-    fundo (o de `backdrop`); `noun` diz de quem é o valor ("do deck", "da coleção")."""
-    W, H = IMAGE_SIZE
+    fundo (o de `backdrop`, do tamanho `size`); `noun` diz de quem é o valor ("do deck", "da coleção")."""
+    W, H = size
     if bg is None:
         bg = backdrop((W, H), game, theme, None, items)
     canvas = bg.clip(0, 255).astype(np.uint8)
@@ -357,6 +362,23 @@ def render_image(items: list[dict], name: str, game: str | None, money: Money, t
     blend_scaled(canvas, sprite, W / 2, H - 30 - ph / 2 - 4, 1.0, 1.0)
     set_backdrop(None)
     return Image.fromarray(canvas)
+
+
+def render_story(items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
+                 day: str | None, bg: np.ndarray, noun: str = "do deck") -> Image.Image:
+    """A imagem em 9:16 (`STORY_SIZE`): a mesma da `render_image`, mais alta, desenhada entre as faixas de `STORY_SAFE` (os
+    botões do Instagram ficam por cima delas) sobre o fundo inteiro, que continua sem emenda."""
+    W, H = STORY_SIZE
+    top, bottom = STORY_SAFE
+    inner = render_image(items, name, game, money, theme, brand, day, bg[top:H - bottom].copy(), noun, (W, H - top - bottom))
+    canvas = Image.fromarray(bg.clip(0, 255).astype(np.uint8))
+    canvas.paste(inner, (0, top))
+    return canvas
+
+
+def format_of(options: dict) -> str:
+    """A proporção da imagem: "stories" (9:16) só quando escolhida e a pipeline gera a imagem; o vídeo termina na de 3:4."""
+    return "stories" if options.get("format") == "stories" and output_of(options) == "image" else "feed"
 
 
 # --- o polegar -----------------------------------------------------------------------------------
@@ -1023,8 +1045,12 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
     noun, noun_in = noun_of(scan)
     name = (scan.get("deck") or {}).get("name") or run["video_name"] or "Deck"
     progress(0.02, "Montando a imagem")
-    image = render_image(items, name, run["game"], money, theme, brand, opening_day(run),
-                         backdrop(IMAGE_SIZE, run["game"], theme, background, items, photo), noun)
+    if format_of(options) == "stories":
+        image = render_story(items, name, run["game"], money, theme, brand, opening_day(run),
+                             backdrop(STORY_SIZE, run["game"], theme, background, items, photo), noun)
+    else:
+        image = render_image(items, name, run["game"], money, theme, brand, opening_day(run),
+                             backdrop(IMAGE_SIZE, run["game"], theme, background, items, photo), noun)
     tmp = folder / "deck.part.jpg"
     image.save(tmp, quality=92)
     tmp.replace(folder / "deck.jpg")

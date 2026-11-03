@@ -1204,6 +1204,12 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   **Fundo** (`.vidbar`, o fundo é um botão de menu com a escolhida marcada; "Minha imagem" abre o seletor de arquivo) e o aviso
   de desatualizada com **Gerar a imagem**. O fundo padrão apaga as cartas do fundo do site (20%): com elas inteiras, o dono
   achou que concorriam com as do deck.
+- **A proporção da imagem (03/11/2026, pedido do dono):** o dono montou um carrossel no editor do Instagram com música, que é
+  de tela cheia (9:16), e a imagem 3:4 cortava dos lados ou sobrava faixa vazia. A linha **Proporção** (`.seg` Feed 3:4 |
+  Stories 9:16, só na imagem) fica no formulário e na página da pipeline. A de 9:16 (`deckart.render_story`) é a mesma
+  grade, desenhada entre 190 px livres em cima e 230 px embaixo (`STORY_SAFE`: os botões e a legenda do Instagram), sobre o
+  fundo inteiro. A escolha fica em `prefs.deck_format`, e o Exportar do menu da lista já vem nela. Na página, a imagem tem
+  `max-height: 80vh`, para a de 9:16 não passar da tela.
 - **No Início (03/11/2026, pedido do dono):** a exportação pronta vira um story como o da abertura (`feed.RUN_KINDS`): o
   primeiro slide é a imagem inteira (`.slide.export`, `object-fit: contain`, sem cortar o 3:4) ou o vídeo com `controls`; depois
   vêm as cartas uma vez cada, com o selo da quantidade (`.slideqty`) no canto da carta em 2,5D.
