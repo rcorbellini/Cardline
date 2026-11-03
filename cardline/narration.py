@@ -223,7 +223,7 @@ class Timeline:
 
 def timeline(settings: Settings, run, folder: Path) -> Timeline:
     """As cartas e os tempos no vídeo com overlay: a capa vem antes, então cada carta aparece `intro` depois."""
-    from .overlay import out_of, timing
+    from .overlay import out_of, timing, turn_quad
 
     scan = load_scan(folder)
     meta = timing(folder / "overlay.mp4")
@@ -239,7 +239,7 @@ def timeline(settings: Settings, run, folder: Path) -> Timeline:
     except (KeyError, IndexError):  # pipeline de antes dos jogos
         game = games.get(scan.get("game"))
     return Timeline(
-        cards=[{**c, "t": intro + out_of(segments, c["t"])} for c in items], summary=meta.get("summary") or max(0.0, end - settings.outro_seconds),
+        cards=[{**c, "t": intro + out_of(segments, c["t"]), "quad": turn_quad(c.get("quad"), meta.get("turn"))} for c in items], summary=meta.get("summary") or max(0.0, end - settings.outro_seconds),
         end=end, packs=max((c["pack"] or 1 for c in items), default=1), paid=run["paid"],
         paid_currency=run["paid_currency"], result=(total - run["paid_usd"]) / run["paid_usd"] if run["paid_usd"] else None,
         intro=intro, game=game,
@@ -1071,10 +1071,12 @@ def scene(tl: Timeline, folder: Path) -> captions.Layout | None:
     path = folder / "track.json"
     track = json.loads(path.read_text()) if path.exists() else []
     info = probe(video)
-    from .overlay import out_of, timing
+    from .overlay import out_of, timing, turn_quad
 
     if segments := timing(video).get("segments"):  # o rastro anda com os trechos tirados e acelerados
         track = [{**e, "t": out_of(segments, e["t"])} for e in track]
+    if turn := timing(video).get("turn"):  # e gira com o vídeo
+        track = [{**e, "matches": [{**m, "quad": turn_quad(m.get("quad"), turn)} for m in e.get("matches", [])]} for e in track]
     return captions.Layout(tl.cards, track, tl.intro, tl.summary, (info.width, info.height), timing(video).get("layout"))
 
 

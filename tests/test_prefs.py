@@ -165,6 +165,37 @@ def test_the_studio_timeline_stretches_the_cover_and_the_summary_and_the_next_pi
     assert client.get(f"/api/runs/{second['id']}").json()["options"]["timeline"] == {"intro": 4.0}
 
 
+
+def test_the_studio_turns_a_video_filmed_lying_down_and_suggests_the_turn(client, tmp_path):
+    """O vídeo gravado com o celular deitado sai de lado. O Estúdio sugere o giro pelo contorno das cartas, e girar é uma
+    opção do vídeo: o quadro do Estúdio vem em pé, o vídeo fica desatualizado e a próxima pipeline não herda o giro."""
+    from cardline.collection import save_scan
+
+    raw = tmp_path / "deitado.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=128x64:rate=10:duration=3", "-pix_fmt", "yuv420p",
+                    str(raw)], check=True)
+    run_id = client.post("/api/runs?filename=deitado.mp4", content=raw.read_bytes()).json()["id"]
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    folder = tmp_path / con.execute("SELECT dir FROM runs WHERE id = ?", (run_id,)).fetchone()["dir"]
+    lying = [[0.2, 0.6], [0.2, 0.4], [0.8, 0.4], [0.8, 0.6]]  # o alto da carta à esquerda
+    save_scan(folder, {"sets": ["1"], "cards": [
+        {"card_id": "a", "name": "Barata", "set": "1", "rarity": "Common", "foil": False, "pack": 1, "t": 0.5, "price_usd": 2.0, "quad": lying}]})
+    (folder / "track.json").write_text(json.dumps([{"t": i / 10, "matches": [{"card": "a", "inliers": 40, "quad": lying}]} for i in range(30)]))
+    with con:
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+    data = client.get(f"/api/runs/{run_id}/studio", params={"t": 1.0}).json()
+    assert data["turn"] == 0 and data["turn_hint"] == 90 and data["size"][0] > data["size"][1]
+    assert client.patch(f"/api/runs/{run_id}", json={"turn": 45}).status_code == 400
+    assert client.patch(f"/api/runs/{run_id}", json={"turn": 90}).status_code == 200
+    row = con.execute("SELECT options, resume_from FROM runs WHERE id = ?", (run_id,)).fetchone()
+    assert json.loads(row["options"])["turn"] == 90 and row["resume_from"] == "overlay"
+    data = client.get(f"/api/runs/{run_id}/studio", params={"t": 1.0}).json()
+    assert data["turn"] == 90 and data["size"][0] < data["size"][1]  # em pé
+    assert "turn" not in (client.get("/api/auth/me").json()["prefs"] or {})  # o giro é de um vídeo
+    assert client.patch(f"/api/runs/{run_id}", json={"turn": 0}).status_code == 200
+    assert "turn" not in json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()["options"])
+
 @pytest.mark.contas
 def test_video_templates_keep_the_style_by_name_without_the_cuts_and_the_free_plan_keeps_two(tmp_path, monkeypatch):
     """O modelo guarda o estilo do vídeo com um nome (o mesmo nome substitui o de antes), sem os cortes, que são de um vídeo.

@@ -493,3 +493,47 @@ def test_cut_and_sped_pieces_shrink_the_video_and_the_cards_go_along(tmp_path):
     from cardline.audio import decode_edited
     edited = decode_edited(source, segs)
     assert len(edited) / 48000 == pytest.approx(1.5, abs=0.06)  # 0,5 + 0,5 (2×) + 0,5; o tirado some
+
+
+def test_a_video_filmed_with_the_phone_flat_turns_and_the_cards_stand_up(tmp_path):
+    """O celular deitado em cima da mesa grava sem o giro, e as cartas saem de lado (a #146). O contorno das cartas diz para
+    que lado girar; girado, o vídeo sai em pé, com a etiqueta embaixo da carta girada junto. Sem giro, nada muda."""
+    from cardline.overlay import parse_turn, turn_point, turn_quad, turned_scan, upright_turn
+
+    assert parse_turn(None) is None and parse_turn(0) is None and parse_turn(450) == 90 and parse_turn("270") == 270
+    with pytest.raises(ValueError):
+        parse_turn(45)
+    assert turn_point(0.1, 0.2, 90) == (0.8, 0.1) and turn_point(0.1, 0.2, 270) == (0.2, 0.9)
+    assert turn_point(0.1, 0.2, 180) == pytest.approx((0.9, 0.8)) and turn_point(0.1, 0.2, None) == (0.1, 0.2)
+    # a carta de pé tem o alto (os dois primeiros cantos) em cima; deitada com o alto à esquerda, gira 90° para a direita
+    upright = [[0.4, 0.2], [0.6, 0.2], [0.6, 0.8], [0.4, 0.8]]
+    lying = [[0.2, 0.6], [0.2, 0.4], [0.8, 0.4], [0.8, 0.6]]  # o alto (x = 0,2) à esquerda
+    frames = lambda q, n: [{"t": i / 5, "matches": [{"card": "a", "quad": q}]} for i in range(n)]  # noqa: E731
+    assert upright_turn(frames(upright, 40), (1080, 1920)) == 0
+    assert upright_turn(frames(lying, 40), (1920, 1080)) == 90
+    assert [list(map(round, p)) for p in np.array(turn_quad(lying, 90)) * 10] == [[4, 2], [6, 2], [6, 8], [4, 8]]  # de pé
+    assert upright_turn(frames(lying, 10), (1920, 1080)) == 0  # poucos contornos: sem certeza, sem sugestão
+    assert upright_turn(frames(lying, 20) + frames(upright, 20), (1920, 1080)) == 0
+    assert turned_scan({"cards": [{"quad": None}]}, 90)["cards"][0]["quad"] is None
+
+    settings = Settings(root=tmp_path, output_short_side=360, intro_seconds=0)
+    source = tmp_path / "abertura.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=1",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source)], check=True)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "The First Chapter", "released_at": "2023-08-18"})
+    con.commit()
+    scan = {"video": "abertura.mp4", "cards": [{**card(0.3, "Mickey"), "quad": lying}]}
+    out = tmp_path / "overlay.mp4"
+    render(settings, scan, out, Money("BRL", 5.0), lambda *a: None, turn=90)
+    assert (probe(out).width, probe(out).height) == (360, 640) and timing(out)["turn"] == 90
+    first = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", str(out), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           capture_output=True, check=True).stdout
+    turned = np.frombuffer(first, np.uint8).reshape(640, 360, 3)
+    orig = np.frombuffer(subprocess.run([ffmpeg_exe(), "-v", "error", "-i", str(source), "-frames:v", "1", "-vf", "transpose=1",
+                                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout,
+                         np.uint8).reshape(640, 360, 3)
+    mid = slice(300, 420)  # o meio do quadro, longe do painel e dos logos: é o vídeo girado
+    assert np.abs(turned[mid].astype(int) - orig[mid]).mean() < 12
+    render(settings, scan, out, Money("BRL", 5.0), lambda *a: None)
+    assert (probe(out).width, probe(out).height) == (640, 360) and "turn" not in timing(out)

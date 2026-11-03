@@ -141,6 +141,60 @@ HUD_PLACES = ("alto", "baixo")
 INTRO_RANGE = (1.5, 8.0)  # a capa, quando a pessoa estica na linha do tempo do Estúdio (segundos)
 SPEEDS = (2, 4)  # as velocidades de um trecho do vídeo enviado (1 é o normal, que não fica guardado)
 MIN_PIECE = 0.2  # o trecho mais curto que dá para cortar ou acelerar, em segundos
+UPRIGHT_SHARE = 0.8  # o giro sugerido: a fração dos contornos vistos que precisa apontar para o mesmo lado
+UPRIGHT_MIN = 30  # e quantos contornos, no mínimo
+
+
+def parse_turn(value) -> int | None:
+    """O giro do vídeo (graus no sentido do relógio: 90, 180 ou 270); 0 ou nada é sem giro (None)."""
+    if value in (None, "", 0, "0"):
+        return None
+    try:
+        turn = int(value) % 360
+    except (TypeError, ValueError):
+        raise ValueError("O giro do vídeo é 0, 90, 180 ou 270 graus.") from None
+    if turn not in (90, 180, 270):
+        raise ValueError("O giro do vídeo é 0, 90, 180 ou 270 graus.")
+    return turn
+
+
+def turn_point(x: float, y: float, turn: int | None) -> tuple[float, float]:
+    """Um ponto em fração do quadro, no quadro girado `turn` graus no sentido do relógio."""
+    turn = (turn or 0) % 360
+    return (1 - y, x) if turn == 90 else (1 - x, 1 - y) if turn == 180 else (y, 1 - x) if turn == 270 else (x, y)
+
+
+def turn_quad(quad, turn: int | None):
+    """O contorno de uma carta (em fração do quadro) no quadro girado."""
+    return [list(turn_point(x, y, turn)) for x, y in quad] if quad is not None and turn else quad
+
+
+def turned_scan(scan: dict, turn: int | None) -> dict:
+    """O scan com o contorno de cada carta e booster no quadro girado (a etiqueta fica embaixo da carta de pé)."""
+    if not turn:
+        return scan
+    return {**scan, **{k: [{**c, "quad": turn_quad(c.get("quad"), turn)} for c in scan[k]] for k in ("cards", "packs") if scan.get(k)}}
+
+
+def upright_turn(track: list[dict], size: tuple[int, int]) -> int:
+    """O giro que deixa as cartas de pé, pelo contorno de cada uma nos quadros analisados (o lado de cima da imagem
+    oficial casado no quadro): o celular deitado em cima da mesa grava sem o giro, e as cartas saem de lado. 0 quando a
+    maioria já está de pé ou quando não dá para ter certeza."""
+    w, h = size
+    votes = [0, 0, 0, 0]  # o lado para onde o alto da carta aponta: cima, direita, baixo, esquerda
+    for f in track:
+        for m in f.get("matches", []):
+            q = m.get("quad")
+            if q is None or len(q) != 4:
+                continue
+            q = np.asarray(q, np.float64) * [w, h]
+            ux, uy = (q[0] + q[1]) / 2 - (q[3] + q[2]) / 2
+            votes[int(((np.degrees(np.arctan2(ux, -uy)) + 45) % 360) // 90)] += 1
+    total = sum(votes)
+    side = int(np.argmax(votes))
+    if total < UPRIGHT_MIN or votes[side] < UPRIGHT_SHARE * total:
+        return 0
+    return (0, 270, 180, 90)[side]  # o alto à direita gira para a esquerda (270); à esquerda, para a direita (90)
 OUTRO_RANGE = (2.0, 8.0)  # o resumo do fim
 
 
@@ -1713,7 +1767,7 @@ def render(
     settings: Settings, scan: dict, out: Path, money: Money, progress: Progress, paid_usd: float | None = None,
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
     colors: dict | None = None, top_cards: bool = False, mute: bool = False, list_events: list[list[dict]] | None = None,
-    brand: bool = False, layout: dict | None = None, times: dict | None = None,
+    brand: bool = False, layout: dict | None = None, times: dict | None = None, turn: int | None = None,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
     `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com
@@ -1721,13 +1775,14 @@ def render(
     lista ganha o cartão dela com a barra subindo. Com `mute`,
     o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta). `layout`: o lugar
     das peças que a pessoa mexeu no Estúdio (`parse_layout`). `times`: quanto duram a capa e o resumo, mexidos na linha
-    do tempo (`parse_timeline`)."""
+    do tempo (`parse_timeline`). `turn`: o giro do vídeo enviado (`parse_turn`), com as cartas giradas junto."""
     sealed = scan.get("kind") == "lacrados"
+    scan = turned_scan(scan, turn)
     if not (scan["packs"] if sealed else scan["cards"]):
         raise RuntimeError("Nenhum booster identificado; nada para sobrepor." if sealed
                            else "Nenhuma carta identificada; nada para sobrepor.")
     video = settings.root / scan["video"]
-    info = probe(video)
+    info = probe(video).turned(turn)
     size = info.scaled(settings.output_short_side)
     con = db.connect(settings.db_path)
     icons, names = set_art(settings, con, scan)
@@ -1829,6 +1884,8 @@ def render(
                "celebration_volume": settings.celebration_volume}
     if segments:
         effects["segments"] = segments  # a narração e o som original seguem os mesmos trechos
+    if turn:
+        effects["turn"] = turn  # o rastro das cartas (os textos "fora da carta" da narração) gira junto
     track = out.with_name(out.stem + ".som.wav")
     try:
         original = video if info.has_audio and not mute else None

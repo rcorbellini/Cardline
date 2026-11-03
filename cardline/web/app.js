@@ -4118,7 +4118,7 @@ function videoSummary(v) {  // as bolinhas das cores e uma linha curta: "suas co
   const logos = v.logo && v.brand ? 'os dois logos' : v.logo ? 'o seu logo' : v.brand ? 'o logo do cardline' : 'sem logo';
   return `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${[
     ovPanel(c) === 'minimal' ? 'sem caixa' : isDefaultColors(c) ? 'cores padrão' : 'suas cores', L.hud?.pos === 'baixo' ? 'painel embaixo' : '',
-    logos, v.music ? esc(musicName(v.music)) : '', v.mute ? 'sem o som original' : ''].filter(Boolean).join(' · ')}`;
+    logos, v.turn ? `girado ${v.turn === 270 ? '90° para a esquerda' : v.turn === 90 ? '90° para a direita' : '180°'}` : '', v.music ? esc(musicName(v.music)) : '', v.mute ? 'sem o som original' : ''].filter(Boolean).join(' · ')}`;
 }
 function scriptSummary(r) {  // o roteiro, que agora fica no Estúdio: quantos textos e falas o vídeo tem
   const n = r.narration;
@@ -4131,11 +4131,11 @@ const runVideoOpts = r => {
   const o = r.options || {};
   return { overlay: o.overlay !== false, colors: o.colors || null, top_cards: !!o.top_cards, list_progress: !!o.list_progress,
     logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
-    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null, timeline: o.timeline || null };
+    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null, timeline: o.timeline || null, turn: o.turn || 0 };
 };
 function saveRunVideo(r, changed) {  // vale ao gerar o vídeo de novo: ele fica desatualizado (a música refaz só a mistura)
   const body = {};
-  for (const k of ['colors', 'layout', 'timeline', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
+  for (const k of ['colors', 'layout', 'timeline', 'turn', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
   if ('logo' in changed) body.logo = changed.logo || null;
   if ('music' in changed) body.music = changed.music || null;
   return Object.keys(body).length ? saveRunOptions(r.id, body) : null;
@@ -4366,12 +4366,13 @@ function layoutOf(spots, keep = {}) {
 // esticam. O que muda aparece na hora e se guarda sozinho, em segundo plano (`saveRunOptions`; as falas, com o roteiro), e
 // "Gerar o vídeo" refaz o vídeo com o que está guardado. O painel, a etiqueta e os textos vêm desenhados pelo código do vídeo
 // (`/studio`, `/studio/text`); a prévia toca a cópia leve do vídeo enviado (`/studio/video`).
-const STUDIO_KEYS = ['colors', 'layout', 'timeline', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
+const STUDIO_KEYS = ['colors', 'layout', 'timeline', 'turn', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
 const ICON = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
-const STUDIO_TOOLS = [
+const STUDIO_TOOLS = [  // no celular, cada uma abre os controles embaixo, no lugar da linha do tempo (o ✓ fecha)
+  ['roteiro', 'Adicionar', ICON('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>')],
+  ['video', 'Vídeo', ICON('<rect x="3.5" y="6.5" width="12" height="11" rx="2.5"/><path d="m15.5 10.5 5-3v9l-5-3"/>')],
   ['estilo', 'Estilo', ICON('<circle cx="12" cy="12" r="8.5"/><circle cx="8.3" cy="10.2" r="1.2"/><circle cx="12" cy="7.6" r="1.2"/><circle cx="15.7" cy="10.2" r="1.2"/><path d="M12 20.5a2.6 2.6 0 0 1 0-5.2h2.2"/>')],
   ['logos', 'Logos', ICON('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>')],
-  ['roteiro', 'Texto e voz', ICON('<path d="M4 6V4h10v2M9 4v11M6.5 15h5"/><rect x="15" y="9" width="4.5" height="7" rx="2.25"/><path d="M13.5 14a3.8 3.8 0 0 0 7.5 0M17.25 18v2"/>')],
   ['som', 'Som', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
 ];
 const STUDIO_BAR = new Set(STUDIO_TOOLS.map(([k]) => k));  // as outras ferramentas (capa, painel, fala…) abrem pela barra da camada
@@ -4388,7 +4389,9 @@ const clock = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m
 // a linha do tempo: as camadas, na ordem do CapCut (o vídeo, as peças por cima, os sons embaixo)
 const ED_LANES = { video: ['Vídeo', '--ed-video'], painel: ['Painel', '--ed-panel'], tag: ['Etiquetas', '--ed-tag'], text: ['Textos', '--ed-text'],
   voice: ['Voz', '--ed-voice'], music: ['Música', '--ed-music'], fx: ['Efeitos', '--ed-fx'] };
-function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = {}) {
+function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
+  const asked0 = !!firstTool || firstLine != null;
+  firstTool ||= 'estilo';
   const d = JSON.parse(JSON.stringify(Object.fromEntries(STUDIO_KEYS.map(k => [k, ({ ...runVideoOpts(r), currency: r.options?.currency || 'USD' })[k] ?? null]))));
   const sent = JSON.parse(JSON.stringify(d));  // o que já foi para o servidor: o próximo envio leva só o que mudou disso
   const lacrados = r.kind === 'lacrados', logoDef = S.meta.logo?.default || '';
@@ -4404,6 +4407,8 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   let logoPick = d.logo || d.logo_pick || logoDef, pick = null, aspect = 9 / 16, curLine = firstLine;
   let data = null, plan0 = null, stage = null, spots = {}, seq = 0, holding = false, later = false, touched = false, quiet = false;
   let sizeWait = null, colorWait = null, pushWait = null, scriptWait = null, scriptSeq = 0, scriptBusy = 0, scriptChain = Promise.resolve();
+  let turnHint = null, sheetOn = false;  // o giro que deixa as cartas de pé (do servidor); os controles abertos no celular
+  const wideMq = matchMedia('(min-width: 900px)');  // no computador, os controles ficam sempre ao lado
   let now = 0, playing = false, vidReady = false, sel = null, pps = 24, loadWait = null, partsBusy = false, lastParts = 0;
   const undo = [], redo = [], texts = new Map(), asked = new Set(), shown = new Map();  // os desenhos dos textos e o último à vista
   $('#dlgbody').innerHTML = `<div class="ed" id="ed">
@@ -4411,13 +4416,15 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       <div class="ed-title"><h2>Editar o vídeo</h2><span class="ed-state" id="ed-state" aria-live="polite"></span></div>
       <button type="button" class="btn" id="ed-make">Gerar o vídeo</button></header>
     <div class="ed-view"><div class="ed-stage" id="ed-stage"><p class="muted small">Carregando o quadro…</p></div><div class="ed-toast" id="ed-toast" role="status" hidden></div>
+      <button type="button" class="ed-hint" id="ed-hint" hidden></button>
       <div class="ed-bar"><button type="button" class="iconbtn" id="ed-undo" aria-label="Desfazer" title="Desfazer" disabled>${ICON('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button>
         <button type="button" class="iconbtn" id="ed-redo" aria-label="Refazer" title="Refazer" disabled>${ICON('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
         <button type="button" class="iconbtn" id="ed-split" aria-label="Dividir o vídeo no cursor" title="Dividir o vídeo no cursor">${SCISSORS}</button>
         <span class="ed-tc num" id="ed-tc"></span>
         <button type="button" class="iconbtn ed-play" id="ed-play" aria-label="Tocar a prévia">${ICON('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>')}</button>
-        <span class="ed-where" id="ed-where"></span></div>
-      <div class="ed-tl" id="ed-tl"><div class="ed-tlscroll" id="ed-tlscroll" tabindex="0" aria-label="Linha do tempo. Deslize para andar no vídeo; toque numa barra para editar.">
+        <span class="ed-where" id="ed-where"></span>
+        <button type="button" class="iconbtn ed-done" id="ed-done" aria-label="Pronto: voltar à linha do tempo" title="Pronto">${ICON('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</button></div>
+      <div class="ed-tl" id="ed-tl"><div class="ed-tlscroll" id="ed-tlscroll" tabindex="0" aria-label="Linha do tempo. Deslize para andar no vídeo; toque numa barra para editar o que ela mostra; segure para arrastar e esticar.">
           <div class="ed-tlin" id="ed-tlin"></div></div><i class="ed-cursor" aria-hidden="true"></i>
         <div class="ed-zoom"><button type="button" class="iconbtn" id="ed-zout" aria-label="Afastar a linha do tempo">${ICON('<path d="M6 12h12"/>')}</button>
           <button type="button" class="iconbtn" id="ed-zin" aria-label="Aproximar a linha do tempo">${ICON('<path d="M6 12h12M12 6v12"/>')}</button></div></div></div>
@@ -4509,7 +4516,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     remember();
     splits.push(src);
     sel = `seg:${allPieces().findIndex(y => Math.abs(y.a - src) < 1e-6)}`;
-    showTool('video'); renderTimeline();
+    showTool('video'); renderTimeline(); openSheet();
     flash('Dividido. Escolha a velocidade do pedaço ou tire ele.');
   }
   function changePiece(k, props) {
@@ -4622,6 +4629,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       data = res;
       plan0 = res.plan;
       if (data.size) aspect = data.size[0] / data.size[1];
+      if (res.turn_hint != null) { turnHint = res.turn_hint; syncHint(); }
       if (first) {  // o começo: na fala pedida ou na carta mais valiosa
         const l = curLine != null ? lines()[curLine] : null;
         now = l ? lineT(l) + Math.min(1, screenDur(l) / 2) : plan().intro + res.t;
@@ -4708,6 +4716,8 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     }
     const fr = q('.ed-frame');
     if (fr && data.frame) fr.src = data.frame;
+    const vid = q('.ed-vid');
+    if (vid) vid.dataset.turn = d.turn || 0;  // a cópia leve é a do vídeo enviado, sem giro: a página gira
     cover();
     if (pick && parts.some(p => p.key === pick)) { quiet = true; stage.select(pick); quiet = false; }
   }
@@ -4829,19 +4839,24 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     const vx = lines().map((l, i) => ({ l, i })).filter(({ l }) => lineWho(l) !== 'ninguem')
       .map(({ l, i }) => ({ i, a: lineT(l), d: sayDur(l, recs), wait: lineWho(l) === 'voce' && !l.gravacao }));
     const tRows = packLanes(tx), vRows = packLanes(vx);
-    for (let k = 0; k < tRows; k++) h += `<div class="ed-lane" style="width:${W}px">${k ? '' : laneHead('text')}${tx.filter(x => x.row === k).map(x =>
+    for (let k = 0; k < (tx.length ? tRows : 0); k++) h += `<div class="ed-lane" style="width:${W}px">${k ? '' : laneHead('text')}${tx.filter(x => x.row === k).map(x =>
       bar(`text:${x.i}`, 'text', x.a, x.d, `<span>${esc(lines()[x.i].texto)}</span>`, { rr: true })).join('')}</div>`;
-    for (let k = 0; k < vRows; k++) h += `<div class="ed-lane" style="width:${W}px">${k ? '' : laneHead('voice')}${vx.filter(x => x.row === k).map(x =>
+    for (let k = 0; k < (vx.length ? vRows : 0); k++) h += `<div class="ed-lane" style="width:${W}px">${k ? '' : laneHead('voice')}${vx.filter(x => x.row === k).map(x =>
       bar(`voice:${x.i}`, `voice${x.wait ? ' wait' : ''}`, x.a, x.d, `<span>${x.wait ? 'Grave a sua voz' : lines()[x.i].gravacao ? 'Sua voz' : esc(lines()[x.i].texto || 'Narrador')}</span>`)).join('')}</div>`;
-    h += `<div class="ed-lane" style="width:${W}px">${laneHead('music')}${d.music ? bar('music', 'music', 0, p.end, `<span>♪ ${esc(musicName(d.music))} · ${d.music_volume}%</span>`) : ''}</div>`;
-    h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('fx')}`;
-    if (plan0.sounds) p.cards.forEach(t => { h += `<span class="ed-dot" data-id="fx" style="left:${X(t)}px" title="O som da etiqueta"></span>`; });
-    if (p.celebration != null) h += bar('fx', 'fx', p.celebration, 2.4, '<span>Aplausos</span>', { title: 'Os aplausos quando a soma passa do valor pago' });
-    h += `</div><div class="ed-pad"></div><i class="ed-snap" id="ed-snap"></i>`;
+    // as camadas sem nada não aparecem: o "Adicionar" põe uma (a música vai do começo ao fim)
+    if (d.music) h += `<div class="ed-lane" style="width:${W}px">${laneHead('music')}${bar('music', 'music', 0, p.end, `<span>♪ ${esc(musicName(d.music))} · ${d.music_volume}%</span>`)}</div>`;
+    if (plan0.sounds || p.celebration != null) {
+      h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('fx')}`;
+      if (plan0.sounds) p.cards.forEach(t => { h += `<span class="ed-dot" data-id="fx" style="left:${X(t)}px" title="O som da etiqueta"></span>`; });
+      if (p.celebration != null) h += bar('fx', 'fx', p.celebration, 2.4, '<span>Aplausos</span>', { title: 'Os aplausos quando a soma passa do valor pago' });
+      h += '</div>';
+    }
+    h += `<div class="ed-pad"></div><i class="ed-snap" id="ed-snap"></i>`;
     tlIn.style.width = `${W}px`;
     tlIn.innerHTML = h;
   }
-  // tocar escolhe; segurar (no toque) ou arrastar (no mouse) move a fala; as alças esticam a capa, o resumo e o texto
+  // tocar abre os controles da barra (o que ela mostra); segurar (no toque) pega a barra: a fala anda com o dedo, e a barra pega
+  // fica com as alças, que esticam a capa, o resumo e o texto. No mouse, arrastar move direto
   const kindOf = id => id.split(':')[0];
   const lineOf = id => lines()[+id.split(':')[1]];
   const movable = id => ['text', 'voice'].includes(kindOf(id));
@@ -4863,12 +4878,21 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     const cut = ev.target.closest('[data-cut]');
     if (cut) { changePiece(+cut.dataset.cut, { fora: false }); flash('O trecho voltou.'); return; }
     const it = ev.target.closest('[data-id]');
+    press = { id: it?.dataset.id || null, x: ev.clientX, pid: ev.pointerId, moved: false };
     if (!it) return;
     const id = it.dataset.id, h = ev.target.dataset.h;
-    press = { id, x: ev.clientX, pid: ev.pointerId, moved: false };
     if (h && sel === id) { startDrag(h); return; }
-    if (ev.pointerType !== 'mouse' && movable(id)) press.timer = setTimeout(() => { if (press && !press.moved) { navigator.vibrate?.(12); startDrag('move'); } }, 300);
+    if (ev.pointerType !== 'mouse') press.timer = setTimeout(() => { if (press && !press.moved) grab(id); }, 320);
   });
+  function grab(id) {  // segurou: a barra fica pega, com as alças; a fala já anda com o dedo
+    navigator.vibrate?.(12);
+    press.grabbed = true;
+    if (movable(id)) { startDrag('move'); return; }
+    sel = id;
+    if (wideMq.matches) choose(id); else renderTimeline();
+    flash(resizable(id) ? 'Puxe a alça branca para mudar quanto dura.' : 'Toque para ver os controles.');
+  }
+  const resizable = id => ['capa', 'resumo'].includes(id) || (kindOf(id) === 'text');
   function startDrag(mode) {
     const id = press.id, p = plan();
     before = snap();
@@ -4881,7 +4905,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   tlIn.addEventListener('pointermove', ev => {
     if (!press) return;
     if (!drag) {
-      if (Math.abs(ev.clientX - press.x) > 5) { press.moved = true; clearTimeout(press.timer); if (ev.pointerType === 'mouse' && movable(press.id)) startDrag('move'); }
+      if (Math.abs(ev.clientX - press.x) > 5) { press.moved = true; clearTimeout(press.timer); if (ev.pointerType === 'mouse' && press.id && movable(press.id)) startDrag('move'); }
       if (!drag) return;
     }
     const dt = (ev.clientX - drag.x) / pps, p = plan(), self = drag.l ? drag.id.split(':')[1] : null;
@@ -4904,16 +4928,18 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       if (l) scriptChanged(); else push();
       renderTimeline(); renderTool(); draw();
       if (id === 'capa' || id === 'resumo') syncClock();
-    } else if (press && !press.moved) {
+    } else if (press && !press.moved && !press.grabbed) {
       const id = press.id;
-      if (sel === id) choose(null); else { choose(id); goItem(id); }
+      if (id) { choose(id, true); goItem(id); }  // tocar: os controles do que a barra mostra
+      else if (sel) { if (wideMq.matches) choose(null); else { sel = null; renderTimeline(); } }  // tocar no vazio solta a barra
     }
     press = null;
   }
   tlIn.addEventListener('pointerup', endPress);
   tlIn.addEventListener('pointercancel', () => { if (press) clearTimeout(press.timer); if (!drag) press = null; else endPress(); });
-  function choose(id) {  // a barra escolhida: os controles dela no painel de baixo
+  function choose(id, open = false) {  // a barra escolhida: os controles dela no painel de baixo (`open`: no celular, abre)
     sel = id;
+    if (open) openSheet();
     if (!id) { renderTimeline(); showTool(STUDIO_BAR.has(tool) ? tool : 'estilo'); return; }
     const k = kindOf(id);
     if (k === 'text' || k === 'voice') { curLine = +id.split(':')[1]; showTool('fala'); }
@@ -4928,7 +4954,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     else if (k === 'resumo') seekTo(p.summary + 0.5);
     else if (k === 'seg') { const x = allPieces()[+id.split(':')[1]]; if (x && (srcOf(now) < x.a || srcOf(now) >= x.b)) seekTo(p.intro + outOf(x.a) + 0.05); }
   }
-  tlEl.addEventListener('scroll', () => { if (!scrolling && !playing) seekTo(tlEl.scrollLeft / pps, { scroll: false }); }, { passive: true });
+  tlEl.addEventListener('scroll', () => { if (!scrolling && !playing && !revealing && !sheetOn) seekTo(tlEl.scrollLeft / pps, { scroll: false }); }, { passive: true });
   const zoom = k => { const T = now; pps = Math.max(4, Math.min(120, pps * k)); renderTimeline(); seekTo(T); };
   q('#ed-zin').onclick = () => zoom(1.5);
   q('#ed-zout').onclick = () => zoom(1 / 1.5);
@@ -5005,6 +5031,50 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   }
   q('#ed-play').onclick = togglePlay;
   q('#ed-split').onclick = () => { if (playing) stopPlay(); split(); };
+  // ---- os controles: no celular, abrem embaixo no lugar da linha do tempo e das ferramentas (o ✓ volta); no computador, ao lado ----
+  function openSheet() {
+    if (sheetOn) return;
+    sheetOn = true;
+    q('#ed').classList.add('sheet');
+    if (stage) requestAnimationFrame(() => stage.place());  // o quadro encolheu
+  }
+  let revealing = false;  // a linha do tempo volta à tela: a rolagem que o navegador acerta sozinho não move o cursor
+  function closeSheet() {
+    const T = now;
+    sheetOn = false;
+    revealing = true;
+    q('#ed').classList.remove('sheet');
+    if (tool === 'estilo') flushColors();
+    if (!wideMq.matches) q('#ed-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    const wasLine = tool === 'fala';
+    sel = null;
+    requestAnimationFrame(() => {
+      if (stage) stage.place();
+      renderTimeline(); seekTo(T);
+      if (wasLine && !playing) draw();
+      requestAnimationFrame(() => { revealing = false; });
+    });
+  }
+  // ---- girar o vídeo (o celular deitado em cima da mesa grava sem o giro: as cartas saem de lado) ----
+  const TURN_NAME = { 0: 'Sem giro', 90: '↻ 90°', 180: '180°', 270: '↺ 90°' };
+  function syncHint() {
+    const b = q('#ed-hint');
+    b.hidden = !turnHint || (d.turn || 0) === turnHint;
+    b.textContent = '↻ As cartas estão deitadas: pôr o vídeo em pé';
+  }
+  function setTurn(k) {
+    if ((d.turn || 0) === k) return;
+    remember();
+    d.turn = k || 0;
+    afterTurn();
+    flash(k ? `Vídeo girado ${k === 270 ? '90° para a esquerda' : k === 90 ? '90° para a direita' : '180°'}. As cartas e as etiquetas giram junto.` : 'O vídeo voltou ao giro original.');
+  }
+  function afterTurn() {  // o quadro muda de forma: as peças e os textos vêm de novo do servidor, já com o giro guardado
+    texts.clear(); shown.clear();
+    push(true);
+    syncHint(); renderTool();
+    Promise.resolve(runPending.get(r.id)?.chain).then(() => load());
+  }
   // ---- as ferramentas ----
   let tool = firstTool === 'textos' ? 'fala' : firstTool;
   function showTool(t) {
@@ -5055,10 +5125,13 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
         ${x ? `<div class="lrow"><span class="lk">Velocidade</span><div class="seg lwho" role="group" aria-label="Velocidade do trecho">${[1, 2, 4].map(v =>
             `<button type="button" data-vel="${v}" aria-pressed="${x.vel === v}">${v}×</button>`).join('')}</div></div>
           <div><button type="button" class="linkbtn danger" data-fx="cut">Tirar este trecho</button></div>` : ''}
+        ${x ? '' : `<div class="lrow"><span class="lk">Girar</span><div class="seg lwho" role="group" aria-label="Girar o vídeo">${[0, 90, 180, 270].map(k =>
+            `<button type="button" data-turn="${k}" aria-pressed="${(d.turn || 0) === k}">${TURN_NAME[k]}</button>`).join('')}</div></div>
+          ${turnHint && (d.turn || 0) !== turnHint ? `<p class="ed-tip">As cartas aparecem deitadas neste vídeo (o celular gravou deitado). <button type="button" class="linkbtn" data-turn="${turnHint}">Girar ${TURN_NAME[turnHint]}</button></p>` : ''}`}
         <div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}</div>
         ${setNote(x ? `${inside ? `${inside} ${inside === 1 ? what : `${what}s`} neste trecho. ` : `Nenhum${lacrados ? ' booster' : 'a carta'} neste trecho. `}${
             x.vel === 2 ? 'Em 2×, o som original acelera sem mudar o tom. ' : x.vel === 4 ? 'Em 4×, o som original fica mudo. ' : ''}Tirar ou acelerar não muda as ${what}s lidas nem o total: a ${what} de um trecho tirado aparece na emenda, e o risco dela fica vermelho.`
-          : `${p ? `${fmtT(p.duration)} s, com ${p.cards.length} ${what}s: cada risco numerado é um${lacrados ? '' : 'a'}, na cor da raridade. ` : ''}Toque num trecho do vídeo na linha do tempo, ou use a tesoura para dividir no cursor, e acelere (2× ou 4×) ou tire o pedaço.`)}`;
+          : `${p ? `${fmtT(p.duration)} s, com ${p.cards.length} ${what}s: cada risco numerado é um${lacrados ? '' : 'a'}, na cor da raridade. ` : ''}Toque num trecho do vídeo na linha do tempo, ou use a tesoura para dividir no cursor, e acelere (2× ou 4×) ou tire o pedaço. Girar vira o vídeo inteiro, com as etiquetas no lugar.`)}`;
       return;
     }
     if (tool === 'painel') {
@@ -5164,28 +5237,33 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       <div class="kv formrows">${formSwitch('ed-onscreen', 'Texto na tela', !!l.tela)}</div>
       ${screen}
       <p class="lsays${bad ? ' bad' : ''}">${says}</p>
-      ${setNote('Arraste a barra na linha do tempo (no celular, segure um instante antes) para mudar quando a fala entra; com o texto na tela, a ponta da barra muda quanto ele fica.')}`;
+      ${setNote(wideMq.matches ? 'Arraste a barra na linha do tempo para mudar quando a fala entra. Com o texto na tela, a alça branca da ponta muda quanto ele fica.'
+        : 'Para mudar quando a fala entra, volte à linha do tempo (✓) e segure a barra até ela vibrar: ela anda com o dedo. Com o texto na tela, a alça branca da ponta muda quanto ele fica.')}`;
   }
-  function scriptPanel() {  // pôr textos e falas no cursor, a voz do narrador e o roteiro automático
+  const ADDS = [  // o que dá para pôr na linha do tempo: no cursor, ou do começo ao fim (a música)
+    ['texto', 'Texto na tela', 'No cursor', ICON('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>')],
+    ['fala', 'Fala do narrador', 'No cursor', ICON('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>')],
+    ['gravar', 'A sua voz', 'Grava no cursor', ICON('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>')],
+    ['musica', 'Música de fundo', 'Do começo ao fim', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
+  ];
+  function scriptPanel() {  // adicionar uma camada (no cursor, ou do começo ao fim) e o roteiro inteiro: a voz, todas as falas, o automático
     const n = lines().length, modes = Object.entries(nm.modes || { voz: 'Narrador' });
-    const adds = `<div class="ed-adds"><button type="button" class="btn ghost small" data-add="texto">+ Texto</button>
-      <button type="button" class="btn ghost small" data-add="fala" ${noVoice ? 'disabled' : ''}>+ Fala do narrador</button>
-      <button type="button" class="btn ghost small" data-add="gravar">Gravar a sua voz</button></div>`;
+    const adds = `<div class="ed-addgrid">${ADDS.map(([k, label, sub, ico]) => `<button type="button" data-add="${k}" ${k === 'fala' && noVoice ? 'disabled' : ''}>
+      ${ico}<span><b>${label}</b><small>${k === 'musica' && d.music ? esc(musicName(d.music)) : sub}</small></span></button>`).join('')}</div>`;
     const modeSeg = `<div class="seg" role="group" aria-label="O que o roteiro automático escreve" id="ed-nmode">${modes.map(([k, label]) =>
       `<button type="button" data-nmode="${k}" aria-pressed="${k === (narrMode || 'voz')}" ${noVoice && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
-    if (!scripted) return `${head('Texto e voz')}<p class="ed-empty">Ponha no cursor (${clock(now)}) um texto na tela, uma fala do narrador ou a sua voz. Cada um vira uma barra na linha do tempo.</p>
-      ${adds}${head('Ou um roteiro pronto')}<p class="ed-empty">O cardline escreve: um narrador de trailer comenta a abertura e textos aparecem nas cartas raras e no desfecho, sem spoiler.</p>
+    const top = `${head(`Adicionar <span class="muted">· em ${clock(now)}, ${anchorName(now)}</span>`)}${adds}`;
+    if (!scripted) return `${top}${head('Ou um roteiro pronto')}<p class="ed-empty">O cardline escreve: um narrador de trailer comenta a abertura e textos aparecem nas cartas raras e no desfecho, sem spoiler.</p>
       ${modeSeg}<button type="button" class="btn ghost" data-rt="auto">Escrever o roteiro e gerar o vídeo</button>
       ${noVoice ? setNote(`Para usar o narrador, ${esc(nm.unavailable)}.`) : ''}`;
     const voiced = lines().some(l => lineWho(l) === 'narrador');
-    return `${head(`Texto e voz <span class="muted">· ${n} ${n === 1 ? 'fala' : 'falas'}</span>`, '<button type="button" class="linkbtn danger" data-rt="off">Tirar tudo</button>')}
-      <p class="ed-empty">Põe no cursor (${clock(now)}). Toque numa barra de Textos ou de Voz para editar a fala.</p>${adds}
+    return `${top}${head(`Roteiro <span class="muted">· ${n} ${n === 1 ? 'fala' : 'falas'}</span>`, '<button type="button" class="linkbtn danger" data-rt="off">Tirar tudo</button>')}
       ${voiced ? `<div class="kv formrows">${setRow('<label for="ed-voice">Voz do narrador</label>', `<span class="musicpick"><select id="ed-voice" class="grow">${voiceOptions(narr.voice)}</select>
         <button type="button" class="btn ghost small" data-rt="voice-play" title="Ouvir esta voz" aria-label="Ouvir a amostra da voz">▶</button></span>`)}</div>` : ''}
-      ${head('Todas as falas')}<div class="ed-adds">${noVoice ? '' : '<button type="button" class="btn ghost small" data-all="ambos">Narrador e texto</button><button type="button" class="btn ghost small" data-all="voz">Só o narrador</button>'}
+      <p class="ed-sub">Todas as falas</p><div class="ed-adds">${noVoice ? '' : '<button type="button" class="btn ghost small" data-all="ambos">Narrador e texto</button><button type="button" class="btn ghost small" data-all="voz">Só o narrador</button>'}
         <button type="button" class="btn ghost small" data-all="texto">Só o texto</button></div>
-      ${head('Escrever outro roteiro')}${modeSeg}<button type="button" class="btn ghost" data-rt="new">Escrever outro e gerar o vídeo</button>
-      ${setNote('O roteiro novo toma o lugar destas falas. As suas gravações ficam guardadas.')}`;
+      <details class="ed-more"><summary>Escrever outro roteiro</summary>${modeSeg}<button type="button" class="btn ghost" data-rt="new">Escrever outro e gerar o vídeo</button>
+        ${setNote('O roteiro novo toma o lugar destas falas. As suas gravações ficam guardadas.')}</details>`;
   }
   let narrMode = r.narration?.mode || (noVoice ? 'texto' : 'voz');
   function soundPanel(box) {
@@ -5211,6 +5289,15 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       if (i) { i.value = val; i.nextElementSibling.textContent = `${val}${UNIT[c] || '%'}`; }
     }
   }
+  function addMusic() {  // a música vai do começo ao fim: sem música, entra a primeira da biblioteca, e os controles dela abrem
+    if (!d.music) {
+      const first = S.meta.music?.library?.[0]?.id;
+      if (!first) { flash('Nenhuma música na biblioteca.'); return; }
+      remember(); d.music = first; push();
+      flash('A música entrou do começo ao fim. Troque a faixa e o volume aqui.');
+    }
+    sel = 'music'; showTool('som'); renderTimeline(); openSheet();
+  }
   // ---- pôr uma fala no cursor, gravar e ouvir ----
   async function addLine(kind) {
     if (!await ensureScript(kind === 'texto' ? 'texto' : 'ambos')) return;
@@ -5224,7 +5311,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     curLine = lines().indexOf(l);
     sel = `${kind === 'texto' ? 'text' : 'voice'}:${curLine}`;
     if (kind !== 'gravar') scriptChanged();
-    showTool('fala'); renderTimeline(); draw();
+    showTool('fala'); openSheet(); renderTimeline(); draw();
     if (kind === 'gravar') recordAt(curLine);
     else q('#ed-insp .ed-text')?.focus();
   }
@@ -5266,7 +5353,9 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     listener.play().catch(() => { listener = null; });
   }
   // ---- os eventos ----
-  q('#ed-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) { sel = null; showTool(b.dataset.tool); renderTimeline(); } });
+  q('#ed-tools').addEventListener('click', ev => { const b = ev.target.closest('[data-tool]'); if (b) { sel = null; showTool(b.dataset.tool); renderTimeline(); openSheet(); } });
+  q('#ed-done').onclick = closeSheet;
+  q('#ed-hint').onclick = () => { if (turnHint) setTurn(turnHint); };
   const fingers = new Set();
   q('#ed-stage').addEventListener('pointerdown', ev => { if (playing) stopPlay(); before ??= snap(); holding = true; fingers.add(ev.pointerId); }, true);
   const release = ev => {  // os dedos saíram do quadro (o gesto já foi entregue ao `done`): o desenho que chegou no meio entra agora
@@ -5345,10 +5434,13 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
       remember(); lines().splice(curLine, 1); curLine = null; sel = null;
       texts.clear(); shown.clear();
       scriptChanged(); showTool('roteiro'); renderTimeline(); draw();
+      if (!wideMq.matches) closeSheet();
     } else if (b.dataset.fx === 'autodur') {
       const l = curL(); remember(); const T = { ...l.tela }; delete T.dura; l.tela = T;
       scriptChanged(); renderTool(); renderTimeline(); draw();
-    } else if (b.dataset.add) { if (playing) stopPlay(); addLine(b.dataset.add); }
+    } else if (b.dataset.add === 'musica') addMusic();
+    else if (b.dataset.add) { if (playing) stopPlay(); addLine(b.dataset.add); }
+    else if (b.dataset.turn != null) setTurn(+b.dataset.turn);
     else if (b.dataset.all) {  // aplica quem fala e o texto na tela a todas de uma vez (as gravações ficam onde há voz)
       remember(); applyAll(b.dataset.all); scriptChanged(); renderTool(); renderTimeline(); draw();
     } else if (b.dataset.nmode) {
@@ -5519,8 +5611,9 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
     } catch (e) { notice('Não deu para usar o logo', e.message); }
   };
   function restore(state) {
-    const back = JSON.parse(state), script = JSON.stringify(back.lines) !== JSON.stringify(lines());
+    const back = JSON.parse(state), script = JSON.stringify(back.lines) !== JSON.stringify(lines()), turned = (back.d.turn || 0) !== (d.turn || 0);
     Object.assign(d, back.d);
+    if (turned) { syncUndo(); if (script) { narr.draft = back.lines; scriptChanged(); } afterTurn(); renderTimeline(); return; }
     logoPick = back.logoPick;
     splits = back.splits || [];
     if (script) { narr.draft = back.lines; texts.clear(); shown.clear(); if (curLine != null && !lines()[curLine]) { curLine = null; sel = null; } }
@@ -5546,7 +5639,7 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   };
   $('#dlg').className = 'dlg eddlg';
   if (!$('#dlg').open) $('#dlg').showModal();
-  new ResizeObserver(() => { if (plan()) { renderTimeline(); seekTo(now); } }).observe(tlEl);
+  new ResizeObserver(() => { if (plan() && tlEl.clientWidth) { renderTimeline(); seekTo(now); } }).observe(tlEl);
   $('#dlg').addEventListener('close', () => {  // fechar guarda o que falta (nada se perde) e para a música
     flushAll();
     seq++;
@@ -5564,6 +5657,8 @@ function openStudio(r, { tool: firstTool = 'estilo', line: firstLine = null } = 
   syncState();
   if (curLine != null && lines()[curLine]) { sel = `${lines()[curLine].tela ? 'text' : 'voice'}:${curLine}`; tool = 'fala'; }
   showTool(tool);
+  if (asked0) openSheet();  // pediu uma ferramenta ou uma fala: os controles já abertos; senão, no celular, a linha do tempo
+  else if (!wideMq.matches) q('#ed-tools').querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', 'false'));
   load();
 }
 

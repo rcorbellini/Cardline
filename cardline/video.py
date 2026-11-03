@@ -10,12 +10,19 @@ import os
 import re
 import subprocess
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 
 HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
+TURNS = (0, 90, 180, 270)
+TURN_FILTERS = {90: "transpose=1", 180: "hflip,vflip", 270: "transpose=2"}  # no sentido do relógio
+
+
+def turn_filter(turn: int | None) -> str:
+    """O filtro do ffmpeg que gira o quadro `turn` graus no sentido do relógio ("" sem giro)."""
+    return TURN_FILTERS.get((turn or 0) % 360, "")
 
 
 def ffmpeg_exe() -> str:
@@ -48,10 +55,20 @@ class VideoInfo:
     creation_time: str | None
     has_audio: bool
     pix_fmt: str | None = None  # o formato dos quadros decodificados na CPU (yuv420p, yuv420p10le...)
+    turn: int = 0  # o giro pedido por cima do vídeo, em graus no sentido do relógio (0, 90, 180, 270): `turned`
 
     @property
     def hdr(self) -> bool:
         return self.transfer in HDR_TRANSFERS
+
+    def turned(self, turn: int | None) -> VideoInfo:
+        """O vídeo girado `turn` graus no sentido do relógio (o celular deitado que gravou sem o sensor de giro): a largura
+        e a altura já trocadas, e os quadros lidos saem girados."""
+        turn = (turn or 0) % 360
+        if turn not in TURNS or turn == self.turn:
+            return self
+        swap = (turn - self.turn) % 180 == 90
+        return replace(self, turn=turn, width=self.height if swap else self.width, height=self.width if swap else self.height)
 
     def scaled(self, short_side: int) -> tuple[int, int]:
         k = short_side / min(self.width, self.height)
@@ -89,6 +106,8 @@ def probe(path: Path) -> VideoInfo:
 
 def _filter(info: VideoInfo, size: tuple[int, int], fps: float | None) -> str:
     w, h = size
+    if info.turn in (90, 270):  # escala no quadro como ele vem e gira depois
+        w, h = h, w
     # O NVDEC devolve o quadro em outro arranjo (nv12, p010) com os mesmos valores. Sem voltar ao da CPU, o swscale troca de
     # caminho e arredonda diferente quando não redimensiona (a #107 no tamanho nativo); a volta não perde nada.
     chain = [f"fps={fps}"] if fps else []
@@ -100,6 +119,8 @@ def _filter(info: VideoInfo, size: tuple[int, int], fps: float | None) -> str:
         )
     else:
         chain.append(f"scale={w}:{h}:flags=area")
+    if info.turn:
+        chain.append(turn_filter(info.turn))
     chain.append("format=rgb24")
     return ",".join(chain)
 

@@ -793,7 +793,7 @@ def _overlay(ctx: RunContext) -> str:
     out = render(ctx.settings, scan, ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
                  bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events, brand,
-                 ctx.options.get("layout"), ctx.options.get("timeline"))
+                 ctx.options.get("layout"), ctx.options.get("timeline"), ctx.options.get("turn"))
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
     if ctx.options.get("list_progress"):

@@ -204,6 +204,11 @@ Veja `cardline/web/CLAUDE.md`.
    (`out_of`), e o `overlay.json` guarda os trechos, que o som original (`audio.decode_edited`: 2× acelera sem mudar o tom,
    4× fica mudo) e a narração (`narration.timeline` e `scene`) seguem. O `plan()` faz a mesma conta sem desenhar, para o
    Estúdio. A leitura das cartas não muda: o `scan.json` continua com os instantes do vídeo enviado.
+   **O giro** (`options.turn`, `parse_turn`): o vídeo enviado sai girado 90, 180 ou 270 graus (`VideoInfo.turned`, que troca a
+   largura e a altura e põe o `transpose` no filtro de leitura), e o contorno das cartas gira junto (`turned_scan`), para a
+   etiqueta ficar embaixo da carta de pé. O `overlay.json` guarda o giro, e a narração gira o rastro com ele (`scene`).
+   `upright_turn` sugere o giro pelo alto das cartas casadas no `track.json`. O scan e o `track.json` continuam no quadro do
+   vídeo enviado.
 7. **Cores** (`Theme`): o fundo dos painéis, o destaque e o texto. Raridades, foil e faixas de preço não mudam; num
    painel claro, os preços escurecem. Com as cores padrão, o resultado é idêntico ao de antes do tema.
 

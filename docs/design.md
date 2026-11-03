@@ -1047,10 +1047,14 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
   - **Painel** (do fim da capa ao resumo), **Etiquetas** (uma por carta, até a próxima), **Textos** e **Voz** (cada fala; a que
     tem as duas aparece nas duas camadas e anda junto; duas ao mesmo tempo abrem outra linha), **Música** e **Efeitos** (um
     ponto por "ka-ching" e a barra dos aplausos).
-  - **Tocar escolhe** a barra (borda branca) e leva o cursor a ela; **segurar um instante e arrastar** (no mouse, só arrastar)
-    muda quando a fala entra; **as alças brancas** da barra escolhida esticam a capa, o resumo e o texto (`timeline.intro`,
-    `timeline.outro`, `tela.dura`). Perto do risco de uma carta, do cursor ou da ponta de outra barra, a barra encaixa (a linha
-    amarela e uma vibração curta).
+  - **Tocar abre o conteúdo; segurar pega a barra** (03/11/2026, pedido do dono: "long click… expandir, diminuir ou arrastar;
+    um click simples carrega os dados embaixo"). Tocar leva o cursor à barra e abre os controles do que ela mostra. Segurar
+    (320 ms, com uma vibração) pega a barra: a fala já anda com o dedo, e a barra pega fica com as **alças brancas**, que esticam
+    a capa, o resumo e o texto (`timeline.intro`, `timeline.outro`, `tela.dura`). Tocar no vazio solta. No mouse, arrastar move
+    direto e clicar escolhe. Perto do risco de uma carta, do cursor ou da ponta de outra barra, a barra encaixa (a linha amarela
+    e uma vibração curta).
+  - **Camada vazia não aparece** (Textos, Voz, Música, Efeitos): quem põe é o **Adicionar**. Antes, sete linhas fixas, metade
+    vazia, ocupavam a altura da linha do tempo.
   - **As falas contam o tempo da capa do roteiro** (`script_intro`): esticar a capa empurra o vídeo e as falas na tela, e o
     `follow_intro` do servidor faz o mesmo ao narrar. Uma fala nova num roteiro que ainda não existe conta a partir de 0.
   - **Cortar e acelerar o vídeo enviado:** a tesoura da linha do play (ou "Dividir no cursor", no painel do vídeo) divide o
@@ -1060,10 +1064,25 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
     enviado em que estavam (`withRemap`), e a prévia pula o tirado e acelera o acelerado (no 4×, sem o som). Os trechos ficam em
     `timeline.segments`, nos segundos do vídeo enviado, e não vão para a próxima pipeline (são deste vídeo).
   - As cores das camadas são tokens do `.ed` (`--ed-text`…), iguais nos dois temas, com o texto branco por cima.
-- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Estilo** (a moeda, a evolução das listas e as
-  cores), **Logos**, **Texto e voz** (pôr no cursor um texto, uma fala do narrador ou a sua voz; a voz do narrador; "Todas as
-  falas"; o roteiro automático) e **Som** (o som original, a música e o volume). A capa, o resumo, o vídeo, o painel, a etiqueta
-  e cada fala não estão na barra: abrem pela barra da camada, e o painel embaixo mostra só os controles dela.
+- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Adicionar** (um bloco por tipo de camada,
+  com onde ela entra: Texto na tela, Fala do narrador e A sua voz no cursor, Música de fundo do começo ao fim; embaixo, o
+  roteiro: a voz do narrador, "Todas as falas" e, fechado num `details`, escrever outro), **Vídeo** (o giro e o som original;
+  com um trecho escolhido, a velocidade), **Estilo** (a moeda, a evolução das listas e as cores), **Logos** e **Som** (o som
+  original, a música e o volume). A capa, o resumo, o painel, a etiqueta e cada fala abrem pela barra da camada.
+- **No celular, os controles são uma folha** (03/11/2026; o dono achou a tela sem espaço, com os controles cortados em 30 % da
+  altura): tocar numa barra ou numa ferramenta troca a linha do tempo e a barra de ferramentas pelos controles (46 % da altura,
+  52 % em tela baixa), com o quadro e a linha do ▶ por cima; o **✓** no fim da linha do ▶ volta à linha do tempo, no mesmo
+  instante (`closeSheet` ignora a rolagem que o navegador acerta ao mostrar a linha de novo). O Estúdio abre na linha do tempo,
+  a não ser que peçam uma ferramenta ou uma fala. No computador nada muda: os controles ficam sempre ao lado.
+  **Armadilha:** o `#dlgbody` e o `.ed` precisam de `width: 100%` (e o `.ed` de `grid-template-columns: minmax(0, 1fr)`): sem a
+  linha do tempo, que dava a largura, o Estúdio encolhia para a largura do conteúdo.
+- **Girar o vídeo** (03/11/2026, a #146): o celular deitado em cima da mesa grava sem o giro, e as cartas saem de lado. O
+  servidor compara o alto de cada carta casada (`overlay.upright_turn`, pelo `track.json`; 80 % dos contornos para o mesmo
+  lado), e a página mostra, em cima do quadro, "↻ As cartas estão deitadas: pôr o vídeo em pé". Um toque gira (`options.turn`,
+  90, 180 ou 270 graus no sentido do relógio); no painel Vídeo, a linha **Girar** (Sem giro | ↻ 90° | 180° | ↺ 90°). A prévia
+  gira a cópia leve no CSS (`.ed-vid[data-turn]`, com `container-type: size` no fundo); o quadro parado, as peças e o vídeo vêm
+  girados do servidor, com o contorno das cartas girado junto (a etiqueta fica embaixo da carta de pé). O giro é de um vídeo:
+  não vai para a próxima pipeline nem para os modelos.
 - **A fala** (o painel de uma barra de Textos ou de Voz) junta o que era o card do Roteiro: o texto, **Quem fala** (Narrador |
   Você | Ninguém, com o Gravar), a chave **Texto na tela** e, ligada, o estilo, o lugar, a cor, o tamanho, o giro e **Na tela**
   (quanto o texto fica, de 1 a 8 s, com "Tempo automático"), a frase do que acontece e o Apagar.

@@ -2426,8 +2426,8 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
    no pé, a barra de ferramentas (ícone e nome, a lente escorre). No computador, o quadro à esquerda e as ferramentas à direita */
 #dlg.eddlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; background: var(--bg);
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-#dlg.eddlg #dlgbody { flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column; }
-.ed { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; }
+#dlg.eddlg #dlgbody { flex: 1 1 auto; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
+.ed { flex: 1; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; }
 .ed-top { display: flex; align-items: center; gap: 6px; padding: 8px 12px; }
 #dlg .ed-top .close { position: static; }  /* no Estúdio o ✕ fica na barra, à esquerda, e não preso no canto */
 .ed-title { flex: 1; min-width: 0; display: grid; text-align: center; line-height: 1.25; }
@@ -2532,8 +2532,37 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 #ed-tpls .formrows .v { display: flex; gap: 14px; }
 #ed-tpls > .linkbtn { justify-self: start; }
 .ed-side { display: contents; }
-.ed-insp { order: 3; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; display: grid;
-  grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; border-top: 1px solid var(--line); }
+/* no celular, os controles abrem embaixo no lugar da linha do tempo e das ferramentas (a "folha"), com o quadro e a barra do
+   ▶ por cima; o ✓ da barra volta. Fechados, a linha do tempo e as ferramentas ficam com o espaço todo */
+.ed-insp { order: 3; display: none; height: 46dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
+  grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; border-top: 1px solid var(--line); }
+.ed.sheet .ed-insp { display: grid; }
+.ed.sheet .ed-tl, .ed.sheet .ed-tools, .ed.sheet .ed-where { display: none; }
+.ed-done { display: none; }
+.ed.sheet .ed-done { display: grid; margin-left: auto; }
+@media (max-height: 640px) { .ed-insp { height: 52dvh; } }
+.ed-hint { position: absolute; left: 50%; top: 10px; translate: -50% 0; z-index: 8; max-width: calc(100% - 32px); padding: 8px 14px; border: 0; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 650; color: #fff; background: rgb(0 0 0 / .72); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-tip { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+/* o Adicionar: um bloco por tipo de camada, com onde ela entra */
+.ed-addgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ed-addgrid button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.ed-addgrid button:focus-visible { outline: 2px solid var(--accent); }
+.ed-addgrid button:disabled { opacity: .45; cursor: default; }
+.ed-addgrid svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ed-addgrid span { display: grid; min-width: 0; }
+.ed-addgrid b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-addgrid small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 360px) { .ed-addgrid { grid-template-columns: minmax(0, 1fr); } .ed-addgrid button { padding: 8px 12px; } }
+.ed-more summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.ed-more[open] { display: grid; gap: 8px; }
+/* a prévia toca a cópia do vídeo enviado, sem giro: girada aqui, no tamanho do quadro em pé */
+.ed-stage .stg-bg { container-type: size; }
+.ed-stage .ed-vid[data-turn="90"], .ed-stage .ed-vid[data-turn="270"] { inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; translate: -50% -50%; }
+.ed-stage .ed-vid[data-turn="90"] { rotate: 90deg; }
+.ed-stage .ed-vid[data-turn="270"] { rotate: -90deg; }
+.ed-stage .ed-vid[data-turn="180"] { rotate: 180deg; }
 .ed-insp > .seg { display: flex; } .ed-insp > .seg button { flex: 1 1 0; min-width: 0; }
 .ed-insp .capsize { margin-top: 2px; }
 .ed-insp .capsize span { width: 7.4em; }  /* "Transparência" é o rótulo mais longo */
@@ -2557,7 +2586,9 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
   .ed-tl { height: clamp(200px, 30dvh, 300px); }
   .ed-side { display: flex; flex-direction: column; min-height: 0; padding: 6px 22px 16px 10px; gap: 12px; }
   .ed-tools { order: 0; margin: 0; }
-  .ed-insp { max-height: none; flex: 1; border: 0; padding: 4px 2px; }
+  .ed-insp { display: grid; height: auto; max-height: none; flex: 1; border: 0; padding: 4px 2px; }
+  .ed.sheet .ed-tl { display: block; } .ed.sheet .ed-tools { display: flex; } .ed.sheet .ed-where { display: block; }
+  .ed.sheet .ed-done { display: none; }
 }
 
 /* ---- o armazenamento (docs/design.md, "Armazenamento"): o lugar desenhado em 3D, só com CSS (seis faces de uma caixa), na cor

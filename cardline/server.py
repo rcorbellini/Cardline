@@ -576,6 +576,7 @@ class RunPatch(BaseModel):
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     layout: dict | None = None  # o lugar das peças do vídeo mexidas no Estúdio ({"logo": {x, y, s, r, o}, "brand": …}); null volta ao padrão
     timeline: dict | None = None  # os tempos mexidos na linha do tempo do Estúdio ({"intro": s, "outro": s}); null volta ao padrão
+    turn: int | None = None  # o giro do vídeo enviado, em graus no sentido do relógio (90, 180, 270); 0 ou null tira
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
     mute: bool | None = None  # o vídeo com overlay sem o som original (só os efeitos)
     list_progress: bool | None = None  # na abertura: o vídeo mostra a evolução das listas
@@ -2721,6 +2722,8 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "layout", parse_layout(body.layout))
             if "timeline" in sent:
                 pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
+            if "turn" in sent:
+                pipeline.update_video_option(settings, run_id, "turn", overlay_mod.parse_turn(body.turn))
             if "top_cards" in sent and body.top_cards is not None:
                 if run_row(run_id)["kind"] != "abertura":
                     raise ValueError("As cartas mais valiosas na capa são da abertura de booster.")
@@ -2872,14 +2875,27 @@ def create_app(settings: Settings) -> FastAPI:
         theme, spots = studio_style(colors, layout, options)
         if t is None:  # a mais valiosa: é o quadro que mais aparece nos vídeos
             t = max(items, key=lambda c: c.get("price_usd") or 0)["t"] + overlay_mod.POP_IN + 0.3
-        info = probe(video)
+        raw = probe(video)
+        turn = options.get("turn") or 0
+        info = raw.turned(turn)
         size = info.scaled(settings.output_short_side)
         at = min(max(0.0, t), max(0.0, info.duration - 0.1))
-        frame = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
-                                "-vf", "scale=540:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"],
-                               capture_output=True).stdout if frame else b""
+        vf = ",".join(x for x in (video_mod.turn_filter(turn), "scale=540:-2") if x)
+        hint = None
+        if frame:
+            frame = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
+                                    "-vf", vf, "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "-"],
+                                   capture_output=True).stdout
+            track = folder / "track.json"  # o giro que deixa as cartas de pé (o celular deitado grava sem o sensor de giro)
+            try:
+                hint = overlay_mod.upright_turn(json.loads(track.read_text()), (raw.width, raw.height)) if track.is_file() else None
+            except (OSError, ValueError):
+                hint = None
+        else:
+            frame = b""
         money = studio_money((currency or "").upper() or options.get("currency"))
-        parts = overlay_mod.studio_parts(settings, {**scan, "kind": run["kind"]}, money, size, t, theme, spots)
+        parts = overlay_mod.studio_parts(settings, overlay_mod.turned_scan({**scan, "kind": run["kind"]}, turn), money, size, t,
+                                         theme, spots)
         names = {}
         if sealed:
             names = {r["code"]: r["name"] for r in con().execute("SELECT code, name FROM sets")}
@@ -2887,7 +2903,7 @@ def create_app(settings: Settings) -> FastAPI:
                     "label": f"{n} · {c.get('set_name') or names.get(c['set'], 'Booster') if sealed else overlay_mod.card_name(c)}"}
                    for n, c in enumerate(items, 1)]
         return {"size": list(size), "t": t, "frame": "data:image/jpeg;base64," + base64.b64encode(frame).decode() if frame else None,
-                "moments": moments, "plan": studio_plan(run, options, items, info.duration), **parts}
+                "turn": turn, "turn_hint": hint, "moments": moments, "plan": studio_plan(run, options, items, info.duration), **parts}
 
     def studio_plan(run, options: dict, items: list[dict], duration: float) -> dict:
         """Os tempos do vídeo como ele vai sair, com os tempos mexidos na linha do tempo: a capa, cada carta, o resumo e os
@@ -2942,7 +2958,8 @@ def create_app(settings: Settings) -> FastAPI:
             except (OSError, ValueError, KeyError, RuntimeError, SystemExit, subprocess.CalledProcessError):
                 pass
         screen = captions.clean({"estilo": estilo, "cor": cor, "pos": pos, "tamanho": tamanho, "x": x, "y": y, "dura": dura})
-        img, place = captions.piece(text, screen, t, probe(video).scaled(settings.output_short_side), layout)
+        size = probe(video).turned(json.loads(run["options"]).get("turn")).scaled(settings.output_short_side)
+        img, place = captions.piece(text, screen, t, size, layout)
         buf = io.BytesIO()
         img.save(buf, "PNG")
         return {"src": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), **place}
