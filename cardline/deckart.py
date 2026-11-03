@@ -1,7 +1,7 @@
 """A imagem ou o vídeo de uma lista (a pipeline "deck", "Exportar" na página), feitos a partir de um deck ou de uma coleção
 da aba Listas, sem vídeo enviado. A pessoa escolhe a imagem ou o vídeo (`options.output`) e o fundo (`options.background`).
 
-- A imagem (`deck.jpg`, 1080x1350, o retrato do feed do Instagram): a grade das cartas do deck, uma vez cada, com a
+- A imagem (`deck.jpg`, 1080x1440, o retrato 3:4 do feed do Instagram): a grade das cartas do deck, uma vez cada, com a
   quantidade num selo no canto, o preço de cada uma (quando a carta é grande o bastante para ler) e o valor total no rodapé.
 - O vídeo (`overlay.mp4`, 1080x1920): a pilha do deck tirada carta a carta, como no cadastro em pilha. Um polegar
   desenhado empurra a carta de cima para um lado e a seguinte para o outro; o painel do topo soma o valor. No fim, entra a
@@ -47,7 +47,7 @@ from .overlay import (
 )
 from .video import VideoWriter, ffmpeg_exe
 
-IMAGE_SIZE = (1080, 1350)  # o retrato do feed (4:5)
+IMAGE_SIZE = (1080, 1440)  # o retrato do feed do Instagram (3:4, como a grade do perfil e as fotos do celular)
 VIDEO_SIZE = (1080, 1920)  # o vídeo em pé (Reels, Shorts, TikTok)
 CARD_RATIO = 88 / 63  # altura / largura de uma carta
 VIDEO_TARGET = 55.0  # segundos que a pilha inteira leva, mais ou menos: o deck de 100 cartas não passa de um minuto

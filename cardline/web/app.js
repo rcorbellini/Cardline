@@ -6217,7 +6217,7 @@ function renderExport() {
   $('#exp-photo-name').textContent = EXP.photo ? EXP.photo.name : 'Nenhuma';
   $('#exp-note').textContent = !S.lists ? 'Carregando as suas listas…' : !ls.length ? 'Crie um deck ou uma coleção na aba Listas e ponha as cartas nela.'
     : EXP.output === 'video' ? 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.'
-      : 'A imagem do feed (1080×1350): as cartas com a quantidade e o preço, e o valor total embaixo.';
+      : 'A imagem do feed do Instagram (1080×1440, 3:4): as cartas com a quantidade e o preço, e o valor total embaixo.';
   if (newKind() === 'deck') $('#send').textContent = EXP.output === 'video' ? 'Gerar o vídeo' : 'Gerar a imagem';
 }
 $('#exp-list').onchange = () => { EXP.list = +$('#exp-list').value || null; syncUrl(); };

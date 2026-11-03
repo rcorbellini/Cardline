@@ -148,7 +148,7 @@ duas primeiras criam na hora uma pipeline **Exportação** (o tipo interno é `d
 **Exportar**, já com a lista marcada, onde se escolhe a lista, o formato (imagem ou vídeo) e o fundo. A pipeline lê as cartas
 da lista na hora e gera uma das duas:
 
-- **a imagem** (1080×1350, o retrato do feed): a grade das cartas, uma vez cada, com a quantidade num selo no canto, o
+- **a imagem** (1080×1440, o retrato 3:4 do feed do Instagram): a grade das cartas, uma vez cada, com a quantidade num selo no canto, o
   preço de cada uma (quando a carta é grande o bastante para ler) e o **valor do deck** no rodapé, com a data do preço;
 - **o vídeo** (1080×1920): a pilha do deck tirada carta a carta, como no cadastro em pilha. Um polegar desenhado empurra
   a carta de cima para um lado e a seguinte para o outro. O painel do topo soma o valor e a etiqueta mostra o nome e o

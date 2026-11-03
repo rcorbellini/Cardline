@@ -1187,7 +1187,7 @@ canto de cada carta) e pediu o mesmo a partir de um deck da aba Listas, com o va
 pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
 - **A entrada é a página do deck:** o botão `ghost` ao lado de "Editar a lista" (a ação principal da tela continua o "+ Adicionar
   ao deck"). Ele cria a pipeline e abre a página dela (veja Exportar, abaixo).
-- **A imagem** (`deck.jpg`, 1080×1350) segue o post: o nome do deck em cima, a grade com o maior tamanho de carta que cabe
+- **A imagem** (`deck.jpg`, 1080×1440, o 3:4 que o Instagram mostra no feed e na grade do perfil desde 2025; antes era 1080×1350) segue o post: o nome do deck em cima, a grade com o maior tamanho de carta que cabe
   (`grid_layout`), a última linha no meio, o **selo da quantidade** (círculo escuro com o aro na cor do destaque, no canto de cima
   à direita) e a pílula do preço no pé da carta (só quando a carta tem 120 px ou mais). Embaixo, o painel do **Valor do deck**,
   com a data do preço e o logo do cardline. O fundo e as cores são os do estilo do overlay.
