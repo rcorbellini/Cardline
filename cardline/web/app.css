@@ -733,6 +733,17 @@ select.menusrc { display: none !important; }
 .menuitem.withicon { grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: 10px; }
 .menuitem.withicon img { width: 30px; height: 30px; object-fit: contain; }
 .menuitem.withicon > span { display: grid; gap: 2px; min-width: 0; }
+/* a amostra da cor da sleeve (no menu e no botão): a cor num quadradinho com a borda e o reflexo do plástico */
+.slvswatch { display: inline-block; width: 22px; height: 22px; flex: none; border-radius: 6px; background: var(--c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), inset 0 6px 8px -6px rgb(255 255 255 / .5); }
+.menuitem.withicon .slvswatch { width: 26px; height: 26px; justify-self: center; }
+.fieldbtn .slvswatch + span { flex: 1; }  /* o nome da cor logo depois da amostra, como o texto dos outros campos */
+/* o seletor de cor do aparelho ("Outra cor" da sleeve): fica na página, sem ocupar lugar nem aparecer */
+.colorpick { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+/* os modelos do vídeo realista (Admin): a linha inteira é o botão que abre a edição, com a capa do modelo no lugar do leque */
+button.runrow.modelrow { width: 100%; grid-template-columns: 64px minmax(0, 1fr); border: 0; border-radius: 0; background: none;
+  box-shadow: none; font: inherit; text-align: left; cursor: pointer; }
+.modelrow .modelposter { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; }
 /* o modelo do vídeo realista, no cadastro em pilha de quem administra: o nome e o "só para mim" embaixo da chave */
 .runsets .baseopts { display: grid; gap: 6px; padding: 2px 0 4px; }
 .runsets .baseopts input[type="text"] { width: 100%; min-width: 0; }

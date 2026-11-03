@@ -83,7 +83,22 @@ vídeo pronto, e onde cada coisa mora.
      `options.output` diz o que sai (`image` ou `video`; as de antes da escolha geram os dois) e dá o nome do último passo
      (`pipeline.label` com as opções); `options.background` é o fundo (`deckart.backdrop`: o do site com as cartas a 20%
      (`site_backdrop(cards=)`), liso, a arte da carta mais cara ou o `fundo.jpg` enviado). `update_deck_option` muda os dois
-     depois e marca o último passo para gerar de novo. O vídeo `options.style = "realista"` é o `PlateDeckVideo`:
+     depois e marca o último passo para gerar de novo. O vídeo `options.style = "realista"` sai do modelo escolhido
+     (`options.template`; `deckart.video_models` lista os que a conta pode usar, o padrão primeiro, e `pick_model` escolhe):
+     - **em chroma key** (`ChromaDeckVideo`, `chroma.py`; os modelos ficam em `data/modelos/m<N>/`, com o vídeo, o
+       `info.json` e o `poster.jpg`, e o administrador os envia em Admin): `chroma.analyze` prepara uma vez
+       (`preparo/modelo.json`): as cores (`find_keys`: o fundo é o que domina a beirada, as cartas a outra cor forte do meio),
+       a carta de cima da pilha em cada quadro (o contorno da pilha inteira dá o movimento da câmera, `track_pile`, pelos
+       lados que concordam; nos quadros sem mão perto, a própria carta de cima corrige o lugar), as puxadas (`flicks`: o verde
+       que passa da pilha, menos o que fica sempre fora dela, com a carta do tamanho da pilha encaixada nele, `fit_card`, até
+       sair da tela; a que volta para a pilha é só uma mexida) e a mão à vista em cada quadro. `chroma.plan` monta o roteiro
+       (as puxadas em ordem, emendadas em quadros sem mão), e `Model.render` desenha cada quadro: o modelo escalado para a
+       pilha ficar parada no meio, separado em camadas (`matte`: o quanto é carta, fundo, lateral da pilha e mão, com a borda
+       entre o verde e o rosa desmisturada), o fundo escolhido com as sombras do rosa, a sleeve (`sleeve_canvas`: a cor
+       escolhida em volta da carta, o fio do plástico e o véu fosco) com a luz do verde e o borrão da carta que sai, a lateral
+       da pilha na cor das sleeves e a mão do modelo por cima, sem o verde e o rosa que vazam na borda. O fundo
+       `options.background` (sem ele, a Mesa, o `playmat_backdrop` visto de cima) e a cor `options.sleeve` valem aqui;
+     - **uma filmagem base** (`PlateDeckVideo`):
      a filmagem base (`plate.py`: um modelo, o cadastro em pilha do administrador com `options.base`; `plate.bases` lista os
      que a conta pode usar, sem os `base_private` para as outras, e `options.template` escolhe um) com as cartas da lista no
      lugar das filmadas. `plate.analyze` prepara a base uma vez (em `<pasta da pipeline>/base/`: `base.json` com a pose de
@@ -97,7 +112,7 @@ vídeo pronto, e onde cada coisa mora.
      (`plate.audio`), e os sons de deslizar dela (`plate.swipes`) entram no vídeo desenhado e na filmagem muda. `scan` ("Ler a lista") escreve o `scan.json`
      com uma entrada por cópia (sem instante, pacote nem recorte) e baixa a imagem que falta. `prices` é o de sempre (o preço
      fica com o `uid` da cópia ao ler de novo). `overlay` gera `deck.jpg` (a grade com o selo da quantidade e o total) e,
-     no vídeo, `overlay.mp4` (a pilha desenhada ou a filmagem base, e a imagem no fim). Não registra
+     no vídeo, `overlay.mp4` (a pilha desenhada, o modelo em chroma key ou a filmagem base, e a imagem no fim). Não registra
      na coleção, não entra no "pipeline repetida" e não abre o Estúdio (`VIDEO_KINDS`), mas vai para as redes (`POST_KINDS`).
 5. **Acompanhamento:** a página consulta `/api/runs` a cada 1,5 s enquanto algo roda.
    - **Para conferir** (`scan.json`, `unsure`): o que o scan viu sem certeza fica fora das cartas até a pessoa

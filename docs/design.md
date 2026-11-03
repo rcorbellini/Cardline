@@ -442,6 +442,7 @@ busca de carta do "Adicionar carta" (`.pickcards`).
 - **As contas como linhas** (`.runrow.userrow`): a foto, o nome, o e-mail, os números e o uso de hoje; o plano e a
   ação à direita. No celular, o plano e a ação descem para baixo dos dados, para o e-mail caber inteiro.
 - **A ação da linha:** "Tornar Premium" é `.btn.ghost small` (repete por linha); "Voltar ao grátis" é `.linkbtn`.
+- **Os modelos do vídeo realista** (03/11/2026): a seção depois dos vídeos dos parceiros (veja "Deck: a imagem e o vídeo").
 - **A fila** (`#/admin/fila`, sub-aba entre Painel e Sets, 24/10/2026, pedido do dono): dois blocos `.panel.tradegroup`,
   "Rodando" e "Na fila", com as linhas das listas (`.listrows`, `.runrow.queuerow`): a foto da conta no lugar do leque,
   "Cadastro #12", "@nome · jogo · entrou/começou" e, rodando, a barra com o passo. Na fila, a alça ⠿ à esquerda (o
@@ -1224,6 +1225,20 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   para quem administra, e ligada abre o nome do modelo (campo) e **Só para mim** (a filmagem de outra pessoa, para testar:
   as outras contas não veem). O dedo "meio translúcido" do print do dono vinha da máscara macia (o filtro guiado) e dos
   buracos onde o dedo parecia a carta: agora é sólido, com a borda suave de 1 a 2 px.
+- **O realista em chroma key (03/11/2026, pedido do dono com um vídeo feito no Gemini):** o dono achou a filmagem base feia (os
+  recortes do dedo) e mandou um vídeo de IA com as cartas verdes num fundo rosa ("coloquei cores chamativas pra ajudar"),
+  pedindo a mão realista, o som de verdade, "mais focado nas cartas e menos nas mãos" e "um overlay de um sleeve opaco
+  acompanhando". Virou o modelo padrão do realista (`chroma.py`): só as mãos ficam, a pilha fica parada no meio com 80% da
+  largura, e o verde vira a sleeve. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
+  nove cores mais comuns e "Outra cor", que abre o seletor de cor do aparelho, `#sleeve-other`) e o **Fundo** volta (sem escolher,
+  a Mesa vista de cima). No botão, a amostra vem antes do nome e o nome fica à esquerda, como o texto dos outros campos
+  (`.fieldbtn .slvswatch + span`: o `space-between` do campo jogava o nome para o meio). Com uma filmagem base, Sleeve e Fundo
+  continuam escondidos (são os da filmagem).
+- **Os modelos no Admin:** a seção **Modelos do vídeo realista**, depois dos vídeos dos parceiros, com o "+ Enviar modelo"
+  (`.btn.ghost.small`) na linha do título e uma linha por modelo (a capa no lugar do leque, o nome e "Pronto" ou "Prepara na
+  primeira exportação"). A linha inteira é um botão (`button.runrow.modelrow`, sem o fundo e a borda de botão) que abre o
+  diálogo do modelo: Nome, a chave **Só para mim**, Salvar e "Apagar o modelo" embaixo (`.formdel`). Enviar é um diálogo com
+  Vídeo (Escolher) e Nome, e o rodapé diz o que o vídeo precisa ter.
 - **O filtro Exportações** (antes Decks) das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
   celular: a opção marcada rola para a vista quando o filtro muda (`showRunKind`), e não a cada atualização, para não brigar com
   o dedo.

@@ -46,7 +46,7 @@ from . import clips as clips_mod, collection as col_mod, foilvision, lists as li
 from . import storages as storages_mod
 from . import templates as templates_mod
 from . import deckart
-from . import plate as plate_mod
+from . import chroma
 from . import video as video_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
 from .collection import (card_uid, foil_hints, load_scan, remove_card, remove_repeated, repeated, restore_card, set_card_foil,
@@ -598,8 +598,14 @@ class RunPatch(BaseModel):
     base_name: str | None = None  # o nome do modelo, como a página mostra ("" volta ao número da filmagem)
     base_private: bool | None = None  # o modelo só para o administrador (a filmagem de outra pessoa, para testar)
     base_crop: list[float] | None = None  # a parte da filmagem que aparece ([x0, y0, x1, y1] em fração; [] tira); prepara de novo
-    template: int | None = None  # no vídeo realista: o modelo (o número da filmagem base); gera de novo
+    template: int | str | None = None  # no vídeo realista: o modelo ("m3", em chroma key, ou o número da filmagem base); gera de novo
+    sleeve: str | None = None  # no vídeo realista com um modelo em chroma key: a cor da sleeve (#RRGGBB; "" volta à preta); gera de novo
     format: str | None = None  # na imagem da exportação: "feed" (3:4) ou "stories" (9:16); gera de novo
+
+
+class VideoModelBody(BaseModel):
+    name: str | None = None  # o nome do modelo do vídeo realista, como a página mostra
+    private: bool | None = None  # só o administrador usa (um teste)
 
 
 class TemplateBody(BaseModel):
@@ -1239,10 +1245,9 @@ def create_app(settings: Settings) -> FastAPI:
                          "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES, "turn": captions.TURN,
                          "durs": captions.DURS},
             "foil": {"unavailable": foilvision.unavailable()},
-            # os modelos do vídeo realista da exportação que quem vê pode usar (sem nenhum, a página não oferece o realista)
-            "video_bases": [{"id": r["id"], "name": plate_mod.base_name(r),
-                             "private": bool(json.loads(r["options"] or "{}").get("base_private"))}
-                            for r in plate_mod.bases(settings, c, viewer().user.id if viewer().user else None)],
+            # os modelos do vídeo realista da exportação que quem vê pode usar, o padrão primeiro (sem nenhum, a página não
+            # oferece o realista): os em chroma key ("kind": "chroma", com o fundo e a sleeve escolhidos) e as filmagens base
+            "video_bases": deckart.video_models(settings, c, viewer().user.id if viewer().user else None),
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
                        "available": ollama_available()},
@@ -1671,8 +1676,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/lists/{list_id}/deck-run", status_code=201)
     async def lists_deck_run(list_id: int, request: Request, currency: str | None = None, output: str = "image",
-                             background: str | None = None, style: str | None = None, template: int | None = None,
-                             format: str | None = None):
+                             background: str | None = None, style: str | None = None, template: str | None = None,
+                             format: str | None = None, sleeve: str | None = None):
         """Cria a pipeline "deck" (o Exportar da lista): a imagem (`output=image`: a grade com as quantidades e o valor
         total) ou o vídeo (`output=video`: a pilha tirada carta a carta) de um deck ou de uma coleção, com o fundo
         `background`. Com `background=foto`, o corpo é a imagem de fundo. O estilo (as cores) e a moeda são os da última
@@ -1696,7 +1701,7 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             run_id = pipeline.create_deck_run(settings, me(), list_id, currency=currency, colors=prefs.get("colors") or None,
                                               brand=brand, hold=hold, output=output, background=background,
-                                              style=style, template=template, format=format)
+                                              style=style, template=template, format=format, sleeve=sleeve)
         except LookupError as e:
             raise HTTPException(404, "Lista não encontrada.") from e
         except ValueError as e:
@@ -2332,6 +2337,57 @@ def create_app(settings: Settings) -> FastAPI:
         except (ValueError, PermissionError) as e:
             raise HTTPException(400, str(e))
 
+    # os modelos do vídeo realista em chroma key (as mãos de um vídeo feito com IA, com as cartas verdes no fundo rosa):
+    # o administrador envia, dá nome, deixa só para ele e apaga
+    @app.get("/api/admin/video-models")
+    def admin_video_models():
+        require_admin("vê os modelos do vídeo realista")
+        return {"items": [{**m, "poster": f"/api/admin/video-models/{m['id']}/poster.jpg" if m["poster"] else None}
+                          for m in chroma.list_models(settings, admin=True)],
+                "max_mb": chroma.MAX_BYTES // (1024 * 1024), "max_seconds": chroma.MAX_SECONDS}
+
+    @app.post("/api/admin/video-models", status_code=201)
+    async def admin_add_video_model(request: Request, name: str | None = None, ext: str | None = None):
+        """O corpo é o vídeo do modelo (MP4, MOV ou WebM); `name` é o nome que a página mostra."""
+        require_admin("envia os modelos do vídeo realista")
+        data = await request.body()
+        try:
+            return chroma.add_model(settings, data, name, f".{(ext or 'mp4').lstrip('.')}")
+        except ValueError as e:
+            raise HTTPException(413 if len(data) > chroma.MAX_BYTES else 400, str(e)) from e
+
+    @app.patch("/api/admin/video-models/{model_id}")
+    def admin_update_video_model(model_id: str, body: VideoModelBody):
+        require_admin("muda os modelos do vídeo realista")
+        try:
+            return chroma.update_model(settings, model_id, body.name, body.private)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.delete("/api/admin/video-models/{model_id}")
+    def admin_delete_video_model(model_id: str):
+        require_admin("apaga os modelos do vídeo realista")
+        busy = con().execute("SELECT id FROM runs WHERE kind = 'deck' AND status IN ('queued', 'running')"
+                             " AND json_extract(options, '$.template') = ?", (model_id,)).fetchone()
+        if busy:
+            raise HTTPException(409, f"Espere a pipeline #{busy['id']} terminar para apagar o modelo.")
+        try:
+            chroma.delete_model(settings, model_id)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"ok": True}
+
+    @app.get("/api/admin/video-models/{model_id}/poster.jpg")
+    def admin_video_model_poster(model_id: str):
+        require_admin("vê os modelos do vídeo realista")
+        try:
+            path = chroma.model_dir(settings, model_id) / "poster.jpg"
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        if not path.exists():
+            raise HTTPException(404, "Sem capa.")
+        return FileResponse(path, headers={"Cache-Control": "private, no-store"})
+
     def queue_row(c, r, users) -> dict:
         u = users.get(r["user_id"])
         return {"id": r["id"], "kind": r["kind"], "game": r["game"], "status": r["status"], "video_name": r["video_name"],
@@ -2826,6 +2882,8 @@ def create_app(settings: Settings) -> FastAPI:
                 auth.save_prefs(con(), me(), {"deck_format": body.format})  # a próxima imagem já vem nesta proporção
             if "template" in sent:
                 pipeline.update_deck_option(settings, run_id, "template", body.template)
+            if "sleeve" in sent:
+                pipeline.update_deck_option(settings, run_id, "sleeve", body.sleeve)
             if "background" in sent and body.background:
                 if body.background == "foto" and not (settings.root / run_row(run_id)["dir"] / deckart.PHOTO_NAME).exists():
                     raise ValueError("Envie a imagem de fundo primeiro.")

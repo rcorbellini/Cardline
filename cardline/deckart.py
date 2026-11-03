@@ -263,14 +263,15 @@ def _veil(canvas: np.ndarray, theme: Theme, amount: float) -> np.ndarray:
 
 
 def backdrop(size: tuple[int, int], game: str | None, theme: Theme, background: str | None, items: list[dict],
-             photo: Path | None = None) -> np.ndarray:
+             photo: Path | None = None, top: bool = False) -> np.ndarray:
     """O fundo da imagem e do vídeo (RGB, float32), pelo `background` escolhido (veja `BACKGROUNDS`). Sem a imagem enviada
-    ou sem a arte da carta, fica o padrão."""
+    ou sem a arte da carta, fica o padrão. `top`: a câmera em cima da mesa (o vídeo realista), e a Mesa é o playmat
+    visto de cima."""
     W, H = size
     if background == "liso":
         return site_backdrop(size, game, theme, cards=0)
     if background == "mesa":
-        return table_backdrop(size, game, theme)
+        return playmat_backdrop(size, game) if top else table_backdrop(size, game, theme)
     if background == "foto" and photo is not None and photo.exists():
         try:
             with Image.open(photo) as im:
@@ -705,6 +706,30 @@ def table_backdrop(size: tuple[int, int], game: str | None, theme: Theme) -> np.
     return np.clip(canvas, 0, 255)
 
 
+def playmat_backdrop(size: tuple[int, int], game: str | None, seed: int = 11) -> np.ndarray:
+    """O playmat visto de cima (RGB, float32), para o vídeo realista com a câmera em cima da pilha: o tecido escuro com a
+    trama, um véu das cores do jogo e a luz vindo de cima à esquerda (como a das mãos do modelo). Sintetizado aqui."""
+    W, H = size
+    rng = np.random.default_rng(seed)
+    from .overlay import GAME_COLORS, rgba
+
+    colors = [np.array(rgba(c)[:3], np.float32) for c in GAME_COLORS.get(game or "lorcana", GAME_COLORS["lorcana"])]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    base = np.array((17, 18, 26), np.float32) + colors[2] * 0.07
+    tint = colors[0] * 0.10
+    glow = np.exp(-(((xx - W * 0.2) / (W * 0.95)) ** 2 + ((yy - H * 0.15) / (H * 0.75)) ** 2))
+    canvas = base * (0.7 + 0.55 * glow[..., None]) + tint * glow[..., None]
+    # a trama do tecido: um ruído fino, um pouco esticado em cada direção (os fios)
+    n1 = cv2.GaussianBlur(rng.standard_normal((H, W)).astype(np.float32), (0, 0), sigmaX=1.4, sigmaY=0.5)
+    n2 = cv2.GaussianBlur(rng.standard_normal((H, W)).astype(np.float32), (0, 0), sigmaX=0.5, sigmaY=1.4)
+    canvas += ((n1 + n2) * 3.2)[..., None]
+    # manchas largas e suaves (o tecido não é liso) e a beirada mais escura
+    blot = cv2.resize(rng.standard_normal((8, 5)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)
+    canvas *= (1 + 0.05 * blot)[..., None]
+    vig = 1 - 0.32 * np.clip(np.sqrt(((xx - W / 2) / (W * 0.75)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2) - 0.45, 0, 1)
+    return np.clip(canvas * vig[..., None], 0, 255)
+
+
 def _hex(c: str) -> tuple[int, int, int]:
     c = c.lstrip("#")
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
@@ -803,6 +828,103 @@ class PlateDeckVideo(DeckVideo):
         track[:min(n, len(real))] += real[:n]
         track += audio.card_sounds([round(self.pile_end + 0.3, 3)], n, volume)
         return np.repeat(track[:, None], 2, axis=1)
+
+
+class ChromaDeckVideo(PlateDeckVideo):
+    """O estilo realista com um modelo em chroma key (`chroma.py`): as mãos do modelo tirando as cartas, sobre o fundo
+    escolhido, com a sleeve da cor escolhida e a frente de cada carta da lista; por cima, a legenda, o total e a etiqueta
+    de cada carta, como no realista da filmagem. O som é o deslizar de verdade (de uma filmagem base) em cada puxada."""
+
+    def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
+                 image: Image.Image, model, table: np.ndarray, sleeve: tuple[int, int, int], noun: str = "no deck",
+                 samples: list[np.ndarray] | None = None):
+        from . import chroma
+
+        self.model = model
+        self.samples = samples
+        self.sleeve = sleeve
+        self.table = table.astype(np.float32)
+        self.plan = chroma.plan(model.meta, len(items))
+        for e in self.plan:
+            e["item"] = e["top"]
+        W, H = VIDEO_SIZE
+        DeckVideo.__init__(self, items, name, game, money, theme, brand, image, np.zeros((H, W, 3), np.float32), noun)
+        set_backdrop(None)
+        self.first: dict[int, int] = {}
+        for k, e in enumerate(self.plan):
+            self.first.setdefault(e["item"], k)
+        self.per = self.pile_end / max(1, len(items))
+        self.caption = self._caption()
+        self._frames = None
+        self._last: np.ndarray | None = None
+
+    def leave_at(self, i: int) -> float:
+        return next((k for k, e in enumerate(self.plan) if e.get("move") == i), len(self.plan)) / FPS
+
+    def frame(self, t: float, base_cache: dict) -> np.ndarray:
+        if t >= self.pile_end:
+            if "end" not in base_cache:
+                last = self._last if self._last is not None else np.zeros((self.H, self.W, 3), np.uint8)
+                base_cache["end"] = (cv2.GaussianBlur(last, (0, 0), 22).astype(np.float32) * 0.55).astype(np.uint8)
+            return self._finale(t - self.pile_end, base_cache)
+        if self._frames is None:
+            self._frames = self.model.render(self.plan, self.faces, self.sleeve, self.table)
+        img = next(self._frames, None)
+        if img is None:
+            img = self._last
+        self._last = img
+        canvas = img.copy()
+        k = min(len(self.plan) - 1, int(t * FPS))
+        self._chrome_real(canvas, t, self.plan[k]["item"], k)
+        return canvas
+
+    def soundtrack(self, duration: float, volume: float) -> np.ndarray:
+        """O deslizar de verdade no começo de cada puxada (a carta começa a andar) e o "ka-ching" do total."""
+        starts = [k / FPS for k, e in enumerate(self.plan)
+                  if e.get("move") is not None and (k == 0 or self.plan[k - 1].get("move") is None)]
+        return soundtrack(starts, round(self.pile_end + 0.3, 3), duration, volume, self.samples)
+
+
+def video_models(settings: Settings, con, user_id: int | None = None) -> list[dict]:
+    """Os modelos do vídeo realista que a conta `user_id` pode usar, o padrão primeiro: os em chroma key (as mãos de um
+    vídeo feito com IA, do mais novo para o mais antigo) e depois as filmagens base (cadastros em pilha do
+    administrador). Cada um: {"id", "name", "private", "kind" ("chroma" ou "filmagem")}; o "só para mim" só aparece para o
+    administrador."""
+    from . import auth, chroma
+    from . import plate as plate_mod
+
+    boss = auth.admin(con, settings, create=False)
+    admin = boss is not None and user_id == boss.id
+    out = [{"id": m["id"], "name": m["name"], "private": m["private"], "kind": "chroma"}
+           for m in chroma.list_models(settings, admin=admin)]
+    out += [{"id": r["id"], "name": plate_mod.base_name(r), "private": bool(json.loads(r["options"] or "{}").get("base_private")),
+             "kind": "filmagem"} for r in plate_mod.bases(settings, con, user_id)]
+    return out
+
+
+def template_id(value) -> str | int | None:
+    """O modelo como vem da página: "m3" (chroma key) ou o número de uma filmagem base ("125" vira 125)."""
+    if value in (None, "", 0):
+        return None
+    if isinstance(value, int):
+        return value
+    text = str(value).strip()
+    return int(text) if text.isdigit() else text
+
+
+def pick_model(settings: Settings, con, template, user_id: int | None) -> dict | None:
+    """O modelo de uma exportação: o escolhido (`template`), se a conta ainda pode usá-lo, ou o padrão (o primeiro de
+    `video_models`). {"kind": "chroma", "id"} ou {"kind": "filmagem", "run": a linha da pipeline}; None sem nenhum."""
+    from . import plate as plate_mod
+
+    choices = video_models(settings, con, user_id)
+    want = template_id(template)
+    got = next((m for m in choices if m["id"] == want), choices[0] if choices else None)
+    if got is None:
+        return None
+    if got["kind"] == "chroma":
+        return {"kind": "chroma", "id": got["id"]}
+    return {"kind": "filmagem", "run": plate_mod.pick(settings, con, got["id"], user_id)}
 
 
 def with_shadow_margin(img: Image.Image, blur: float) -> Image.Image:
@@ -930,20 +1052,33 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
         for old in ("overlay.mp4", "overlay.jpg", "overlay.json"):  # trocou do vídeo para a imagem: o vídeo de antes sai
             (folder / old).unlink(missing_ok=True)
         return f"deck.jpg pronta · {len(items)} cartas diferentes · total {money.fmt(total)}"
+    from . import chroma
     from . import plate as plate_mod
 
     progress(0.08, "Preparando a pilha")
-    base_run = plate_mod.pick(settings, con, options.get("template"), run["user_id"])
     samples = None
-    if options.get("style") == "realista":  # a filmagem de verdade, com as cartas da lista no lugar das filmadas
-        if base_run is None:
-            raise RuntimeError("O vídeo realista precisa de uma filmagem base: marque um cadastro em pilha como base "
-                               "(administração) ou escolha o estilo desenho.")
-        if not plate_mod.ready(settings, base_run):
-            plate_mod.analyze(settings, base_run, lambda p, m="": progress(0.08 + 0.25 * p, f"Preparando a filmagem base (só na primeira vez): {m}"))
-        base = plate_mod.Base(settings, base_run)
-        dv = PlateDeckVideo(items, name, run["game"], money, theme, brand, image, base, noun_in,
-                            plate_mod.swipe_samples(settings, con, base_run["id"]) if base.meta.get("silent") else None)
+    if options.get("style") == "realista":  # as mãos de um modelo (ou uma filmagem de verdade) com as cartas da lista
+        model = pick_model(settings, con, options.get("template"), run["user_id"])
+        if model is None:
+            raise RuntimeError("O vídeo realista precisa de um modelo: o administrador envia um (Admin) ou marca um "
+                               "cadastro em pilha como filmagem base. Ou escolha o estilo desenho.")
+        if model["kind"] == "chroma":
+            where = chroma.model_dir(settings, model["id"])
+            if not chroma.ready(where):
+                chroma.prepare(where, lambda p, m="": progress(0.08 + 0.2 * p, f"Preparando o modelo (só na primeira vez): {m}"))
+            table = backdrop(VIDEO_SIZE, run["game"], theme, background or "mesa", items, photo, top=True)
+            try:
+                dv = ChromaDeckVideo(items, name, run["game"], money, theme, brand, image, chroma.Model(where), table,
+                                     chroma.hex_rgb(options.get("sleeve")), noun_in, plate_mod.swipe_samples(settings, con))
+            except ValueError as e:  # o modelo não tem uma puxada que dê para usar
+                raise RuntimeError(f"{e} Escolha outro modelo do vídeo realista ou o estilo desenho.") from e
+        else:
+            base_run = model["run"]
+            if not plate_mod.ready(settings, base_run):
+                plate_mod.analyze(settings, base_run, lambda p, m="": progress(0.08 + 0.25 * p, f"Preparando a filmagem base (só na primeira vez): {m}"))
+            base = plate_mod.Base(settings, base_run)
+            dv = PlateDeckVideo(items, name, run["game"], money, theme, brand, image, base, noun_in,
+                                plate_mod.swipe_samples(settings, con, base_run["id"]) if base.meta.get("silent") else None)
     else:
         samples = plate_mod.swipe_samples(settings, con)  # o som de deslizar de verdade de uma filmagem base com som
         dv = DeckVideo(items, name, run["game"], money, theme, brand, image,

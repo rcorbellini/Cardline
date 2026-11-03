@@ -332,7 +332,8 @@ def create_run(
 
 def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
                     brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None,
-                    style: str | None = None, template: int | None = None, format: str | None = None) -> int:
+                    style: str | None = None, template: int | str | None = None, format: str | None = None,
+                    sleeve: str | None = None) -> int:
     """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
     tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
     única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
@@ -346,6 +347,7 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
         raise ValueError(f"Fundo desconhecido: {background}.")
     style, format = _deck_style(style), _deck_format(format)
     template = _deck_template(settings, con, user_id, template) if style else None
+    sleeve = _deck_sleeve(sleeve) if style else None
     if not lists_mod.members(con, lst):
         raise ValueError("A lista está vazia: ponha as cartas nela antes.")
     options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"],
@@ -354,10 +356,12 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
         options["background"] = background
     if format:  # a imagem em 9:16 (sem a chave, a do feed, 3:4)
         options["format"] = format
-    if style:  # o estilo realista (só o vídeo usa), na filmagem base escolhida (sem ela, a mais nova)
+    if style:  # o estilo realista (só o vídeo usa), no modelo escolhido (sem ele, o padrão) e na cor de sleeve escolhida
         options["style"] = style
         if template:
             options["template"] = template
+        if sleeve:
+            options["sleeve"] = sleeve
     if colors:
         options["colors"] = colors
     if not brand:
@@ -1335,15 +1339,26 @@ def _deck_style(style: str | None) -> str | None:
     return style
 
 
-def _deck_template(settings: Settings, con, user_id: int, template: int | None) -> int | None:
-    """O modelo do vídeo realista (o número da pipeline da filmagem base): um dos que a conta pode usar; None é o padrão."""
-    from . import plate
+def _deck_template(settings: Settings, con, user_id: int, template: int | str | None) -> int | str | None:
+    """O modelo do vídeo realista ("m3", um modelo em chroma key, ou o número da pipeline de uma filmagem base): um dos que
+    a conta pode usar; None é o padrão."""
+    from .deckart import template_id, video_models
 
-    if template in (None, 0, ""):
+    template = template_id(template)
+    if template is None:
         return None
-    if int(template) not in {r["id"] for r in plate.bases(settings, con, user_id)}:
+    if template not in {m["id"] for m in video_models(settings, con, user_id)}:
         raise ValueError("Esse modelo do vídeo realista não existe mais: escolha outro.")
-    return int(template)
+    return template
+
+
+def _deck_sleeve(sleeve: str | None) -> str | None:
+    """A cor da sleeve do vídeo realista (#RRGGBB); vazia é a padrão (a preta)."""
+    if not sleeve:
+        return None
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", sleeve):
+        raise ValueError("A cor da sleeve vai como #RRGGBB.")
+    return sleeve.upper()
 
 
 def _deck_format(fmt: str | None) -> str | None:
@@ -1408,8 +1423,9 @@ def update_base(settings: Settings, run_id: int, on: bool | None = None, name: s
 
 
 def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
-    """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo), a proporção da imagem (`format`) ou o fundo
-    (`background`); a imagem (ou o vídeo) fica desatualizada até gerar de novo."""
+    """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo), a proporção da imagem (`format`), o fundo
+    (`background`), o estilo do vídeo (`style`), o modelo do realista (`template`) ou a cor da sleeve (`sleeve`); a imagem
+    (ou o vídeo) fica desatualizada até gerar de novo."""
     from .deckart import BACKGROUNDS, OUTPUTS
 
     con = db.connect(settings.db_path)
@@ -1429,6 +1445,8 @@ def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None
         value = _deck_style(value)
     if key == "template":
         value = _deck_template(settings, con, run["user_id"], value)
+    if key == "sleeve":
+        value = _deck_sleeve(value)
     if key == "format":
         value = _deck_format(value)
     options = json.loads(run["options"])

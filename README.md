@@ -157,15 +157,29 @@ da lista na hora e gera uma das duas:
   preço de cada carta. No fim, entra a imagem do deck. A pilha leva de 0,5 s a 1,3 s por carta: um deck de 100 cartas
   fica em pouco mais de um minuto.
 
-**O estilo do vídeo:** **Desenho** (a pilha e o polegar desenhados) ou **Realista**, uma filmagem de verdade: um cadastro
+**O estilo do vídeo:** **Desenho** (a pilha e o polegar desenhados) ou **Realista**. O realista sai de um **modelo**, de um
+destes dois jeitos:
+
+- **Em chroma key (o padrão):** um vídeo curto de mãos tirando cartas de uma pilha, com as cartas de uma cor só (verde) num
+  fundo liso de outra (rosa), feito com IA ou gravado. O administrador envia em **Admin → Modelos do vídeo realista**
+  ("+ Enviar modelo", até 90 s e 80 MB), dá o nome e pode deixar "Só para mim"; o primeiro da lista é o padrão. Do modelo só
+  ficam as mãos, a luz e o movimento: o fundo vira o **Fundo** escolhido (sem escolher, a **Mesa**, um playmat visto de cima)
+  com as sombras das mãos, o verde vira a **Sleeve** opaca da cor escolhida (Preta, sem escolher), com a frente de cada carta
+  dentro, e a lateral da pilha fica da cor das sleeves. A câmera fica parada na pilha (o zoom e o balanço do vídeo da IA
+  saem), com a pilha ocupando 80% da largura. Entre uma puxada e outra, o vídeo emenda num quadro sem mão na tela, e as
+  puxadas do modelo se repetem até a última carta. O som de cada puxada é o deslizar de verdade de uma filmagem base. Na
+  primeira exportação com o modelo, o cardline o prepara (uns segundos);
+- **Uma filmagem base:** um cadastro
 em pilha em vídeo de quem administra o cardline, marcado como **filmagem base** (um **modelo**; a chave fica na página dele,
 em "Como foi gravado", com o nome do modelo e "Só para mim"), em que as cartas da lista entram no lugar das filmadas. A
 mão, o polegar inteiro por cima da carta, o movimento, a luz (a faixa de sol, a sombra, o brilho do plástico), a sleeve, a
 câmera e o som de cada deslizar são os da filmagem. Entre uma carta e outra fica um puxão rápido (4 quadros). Com mais de
 um modelo, quem exporta escolhe o **Modelo**. Na preparação (uns 5 minutos, na primeira exportação com ele), o cardline dá
 nota a cada troca de carta da filmagem (o recorte do dedo sai limpo?) e o vídeo usa as melhores; as cartas com um título
-gravado por cima (o "Creatures" de um Reel) ficam de fora, e a gravação de tela muda usa o som de outra filmagem. O
-realista não usa o fundo (é o da filmagem). O vídeo desenhado também usa o som de deslizar de verdade de uma filmagem base.
+gravado por cima (o "Creatures" de um Reel) ficam de fora, e a gravação de tela muda usa o som de outra filmagem. Com a
+filmagem base, o realista não usa o fundo nem a sleeve (são os da filmagem).
+
+O vídeo desenhado também usa o som de deslizar de verdade de uma filmagem base.
 
 **O fundo:** **Padrão** (as cores do jogo com as cartas do fundo do site, bem apagadas para não concorrer com as do deck),
 **Liso** (só as cores do jogo), **Mesa** (um playmat, com as luzes desfocadas atrás), **Arte da carta mais cara** (a ilustração dela, desfocada e escurecida) ou **Minha imagem**
@@ -911,6 +925,10 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
+| GET | `/api/admin/video-models` | só o administrador: os modelos do vídeo realista em chroma key (`id`, `name`, `private`, `ready`, `poster`), com os limites do envio |
+| POST | `/api/admin/video-models?name=…&ext=mp4` | só o administrador: o corpo é o vídeo do modelo (MP4, MOV ou WebM, até 90 s e 80 MB). 400 com o que falta quando não há as duas cores ou a pilha no meio do primeiro quadro. Devolve o modelo (`id` como `m1`) |
+| PATCH | `/api/admin/video-models/{id}` com `{"name": "…", "private": true}` | só o administrador: o nome e "Só para mim" |
+| DELETE | `/api/admin/video-models/{id}` | só o administrador: apaga o modelo (409 com uma exportação dele na fila) |
 | GET | `/api/admin/queue` | só o administrador: a pipeline rodando e as da fila (todas as contas), na ordem em que vão rodar |
 | PUT | `/api/admin/queue` | só o administrador: a ordem nova da fila (`{"ids": [...]}`); as que não vierem continuam depois |
 | DELETE | `/api/admin/queue/{id}` | só o administrador: tira da fila (fica interrompida; o dono recebe um aviso) |
@@ -931,7 +949,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/lists/{id}` | `{"name", "foil_only", "exclusive"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown`, `ignored` e as fotos (`side=true` olha o sideboard; `both=true`, no deck de Magic, traz o deck e o side juntos, com `add` e `add_side`) em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |
-| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta`, `mesa` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB); no vídeo, `style=realista` (a filmagem base) e `template` (o número da filmagem do modelo; sem ele, o mais novo). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
+| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta`, `mesa` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB); no vídeo, `style=realista`, `template` (o modelo: `m1`, em chroma key, ou o número da filmagem base; sem ele, o padrão) e `sleeve` (a cor da sleeve, `#RRGGBB`, com um modelo em chroma key; sem ela, a preta). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
 | PUT | `/api/runs/{id}/background` | a imagem de fundo da exportação (o corpo é a imagem; fica sem EXIF): o fundo vira **Minha imagem** e a pipeline fica para gerar de novo. 404 se a pipeline é de outra conta |
 | PATCH | `/api/runs/{id}` com `{"base": true}` | só o administrador: marca o cadastro em pilha em vídeo dele como um modelo do vídeo realista (`false` desmarca e apaga a base preparada); `base_name` dá o nome, `base_private` deixa só para ele (a filmagem de outra pessoa) e `base_crop` ([x0, y0, x1, y1] em fração) recorta a parte que aparece. 400 se não é um cadastro em vídeo com o rastro das cartas |
 | POST | `/api/lists/{id}/copy` | copia para as suas listas uma lista que você vê (a de outra pessoa, sem o cabeçalho `X-Cardline-Owner`): o nome, o tipo, o acabamento e as cartas, no fim da ordem; 404 se você não vê a coleção, 403 passou do limite do plano. Devolve `id` |

@@ -2615,7 +2615,8 @@ function renderRun() {
     ${deckOut === 'video' && (realOk() || r.options?.style === 'realista') ? `<div class="vidbar"><span>Estilo</span><div class="seg" role="group" aria-label="Estilo do vídeo">${[['desenho', 'Desenho'], ['realista', 'Realista']].map(([k, label]) =>
       `<button data-action="deck-style" data-style="${k}" aria-pressed="${(r.options?.style || 'desenho') === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>` : ''}
     ${deckOut === 'video' && r.options?.style === 'realista' && (S.meta?.video_bases?.length || 0) > 1 ? `<div class="vidbar"><span>Modelo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-template" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(runTemplateName(r))}</span>${MENU_CHEVRON}</button></div>` : ''}
-    ${deckOut === 'video' && r.options?.style === 'realista' ? '' : `<div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>`}
+    ${deckOut === 'video' && runChroma(r) ? `<div class="vidbar"><span>Sleeve</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-sleeve" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}>${swatch(r.options?.sleeve)}<span>${esc(sleeveName(r.options?.sleeve))}</span>${MENU_CHEVRON}</button></div>` : ''}
+    ${deckOut === 'video' && r.options?.style === 'realista' && !runChroma(r) ? '' : `<div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>`}
     <input type="file" id="r-deckphoto" accept="image/jpeg,image/png,image/webp" hidden>` : '';
   patch($('#r-video'), videoBody || deckImage || deckWait || deckOpts ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? deckWhat[0] : 'O vídeo'}</h3></div>${deckImage}${deckWait}${videoBody}${deckOpts}${deck ? pend : ''}</section>` : '');
   renderOriginal(r);
@@ -6234,10 +6235,30 @@ const EXP_BG = [['padrao', 'Padrão', 'As cores do jogo, com as cartas do site b
   ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['mesa', 'Mesa', 'Um playmat com as luzes do quarto desfocadas atrás'],
   ['foto', 'Minha imagem', 'Uma imagem sua, um pouco escurecida']];
 const EXP_OUT = { image: 'Imagem', video: 'Vídeo' };
-const EXP = { list: null, output: 'image', bg: 'padrao', photo: null, style: 'desenho', template: null, format: null };
-// o realista precisa de uma filmagem base (um modelo: o administrador marca um cadastro em pilha); com mais de um, escolhe
+const EXP = { list: null, output: 'image', bg: null, photo: null, style: 'desenho', template: null, format: null, sleeve: null };
+// o realista precisa de um modelo: um vídeo em chroma key enviado pelo administrador (as mãos, com o fundo e a sleeve
+// escolhidos aqui) ou uma filmagem base (um cadastro em pilha marcado); o primeiro é o padrão, e com mais de um, escolhe
 const realOk = () => !!S.meta?.video_bases?.length;
 const baseLabel = b => `${b.name}${b.private ? ' (só você)' : ''}`;
+const sameId = (a, b) => a != null && b != null && String(a) === String(b);  // o modelo "m3" ou o número da filmagem (125)
+const modelOf = id => (S.meta?.video_bases || []).find(b => sameId(b.id, id)) || S.meta?.video_bases?.[0];
+const expChroma = () => EXP.output === 'video' && EXP.style === 'realista' && modelOf(EXP.template)?.kind === 'chroma';
+const expBg = () => EXP.bg || (expChroma() ? 'mesa' : 'padrao');  // sem escolher, o padrão do estilo (o playmat no realista)
+// a sleeve do realista com um modelo em chroma key: as cores mais comuns ou outra (o seletor de cor do aparelho)
+const SLEEVES = [['#16161A', 'Preta'], ['#ECECEA', 'Branca'], ['#2453B8', 'Azul'], ['#B3202A', 'Vermelha'], ['#1F8A4C', 'Verde'],
+  ['#6B3FA0', 'Roxa'], ['#2FB5C0', 'Turquesa'], ['#C9A23F', 'Dourada'], ['#E06A9A', 'Rosa']];
+const SLEEVE_DEFAULT = '#16161A';
+const sleeveOf = c => (c || SLEEVE_DEFAULT).toUpperCase();
+const sleeveName = c => SLEEVES.find(([k]) => k === sleeveOf(c))?.[1] || `Outra (${sleeveOf(c)})`;
+const swatch = c => `<i class="slvswatch" style="--c:${esc(sleeveOf(c))}" aria-hidden="true"></i>`;
+function sleeveMenu(now, set) {
+  now = sleeveOf(now);
+  const other = !SLEEVES.some(([c]) => c === now);
+  return [...SLEEVES.map(([c, name]) => ({ title: name, icon: swatch(c), on: now === c, run: () => set(c) })),
+    { title: 'Outra cor', text: 'Escolher no seletor de cores', icon: swatch(other ? now : '#8A8A8A'), on: other,
+      run: () => { const inp = $('#sleeve-other'); inp.value = now.toLowerCase(); inp.onchange = () => set(inp.value.toUpperCase()); inp.click(); } }];
+}
+MENUS['exp-sleeve'] = () => sleeveMenu(EXP.sleeve, c => { EXP.sleeve = c; renderExport(); });
 const EXP_FMT = { feed: 'Feed 3:4', stories: 'Stories 9:16' };  // a proporção da imagem (o vídeo é sempre 9:16)
 const expFormat = () => EXP.format || (S.me?.prefs?.deck_format === 'stories' ? 'stories' : 'feed');  // sem escolher, a da última imagem
 const exportable = () => (S.lists?.lists || []).filter(l => l.total > 0);
@@ -6252,7 +6273,7 @@ function renderExport() {
   sel.value = EXP.list != null && ls.some(l => l.id === EXP.list) ? String(EXP.list) : '';
   const bg = $('#exp-bg');
   if (!bg.options.length) bg.innerHTML = EXP_BG.map(([k, label, text]) => `<option value="${k}" data-text="${esc(text)}">${label}</option>`).join('');
-  bg.value = EXP.bg;
+  bg.value = expBg();
   document.querySelectorAll('[data-expout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expout === EXP.output)));
   document.querySelectorAll('[data-expstyle]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expstyle === EXP.style)));
   document.querySelectorAll('[data-expfmt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expfmt === expFormat())));
@@ -6262,15 +6283,20 @@ function renderExport() {
   $('#exp-style-row').hidden = EXP.output !== 'video' || !realOk();
   const bases = S.meta?.video_bases || [];
   $('#exp-template-row').hidden = !real || bases.length < 2;
-  const tsel = $('#exp-template'), topts = bases.map(b => `<option value="${b.id}">${esc(baseLabel(b))}</option>`).join('');
+  const tsel = $('#exp-template'), topts = bases.map(b => `<option value="${esc(String(b.id))}">${esc(baseLabel(b))}</option>`).join('');
   if (tsel.innerHTML !== topts) tsel.innerHTML = topts;
-  if (!bases.some(b => b.id === EXP.template)) EXP.template = bases[0]?.id ?? null;
+  if (!bases.some(b => sameId(b.id, EXP.template))) EXP.template = bases[0]?.id ?? null;
   if (EXP.template != null) tsel.value = String(EXP.template);
-  $('#exp-bg').closest('div').hidden = real;  // a filmagem tem o fundo dela
-  $('#exp-photo-row').hidden = EXP.bg !== 'foto' || real;
+  const chroma = expChroma(), filmed = real && !chroma;  // a filmagem base tem o fundo e a sleeve dela
+  $('#exp-sleeve-row').hidden = !chroma;
+  $('#exp-sleeve').innerHTML = `${swatch(EXP.sleeve)}<span>${esc(sleeveName(EXP.sleeve))}</span>${MENU_CHEVRON}`;
+  $('#exp-bg-row').hidden = filmed;
+  $('#exp-photo-row').hidden = expBg() !== 'foto' || filmed;
   $('#exp-photo-name').textContent = EXP.photo ? EXP.photo.name : 'Nenhuma';
   $('#exp-note').textContent = !S.lists ? 'Carregando as suas listas…' : !ls.length ? 'Crie um deck ou uma coleção na aba Listas e ponha as cartas nela.'
-    : EXP.output === 'video' ? (EXP.style === 'realista'
+    : EXP.output === 'video' ? (chroma
+      ? 'Mãos de verdade tirando as cartas da pilha, com as cartas da lista na sleeve e o fundo que você escolher, o total somando e o som do deslizar. Em pé (1080×1920). Leva uns minutos.'
+      : EXP.style === 'realista'
       ? 'Uma filmagem de verdade de uma pilha (a mão, a luz e o som de quem gravou), com as cartas da lista no lugar das filmadas. Em pé (1080×1920). Leva uns minutos.'
       : 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.')
       : expFormat() === 'stories' ? 'A imagem de tela cheia (1080×1920, 9:16), para Stories e para o editor do Instagram com música: as cartas com a quantidade e o preço, e o valor total embaixo, longe dos botões do Instagram.'
@@ -6279,7 +6305,11 @@ function renderExport() {
 }
 $('#exp-list').onchange = () => { EXP.list = +$('#exp-list').value || null; syncUrl(); };
 $('#exp-bg').onchange = () => { EXP.bg = $('#exp-bg').value; renderExport(); };
-$('#exp-template').onchange = () => { EXP.template = +$('#exp-template').value || null; };
+$('#exp-template').onchange = () => {
+  const v = $('#exp-template').value;
+  EXP.template = !v ? null : /^\d+$/.test(v) ? +v : v;
+  renderExport();
+};
 $('#exp-photo').onchange = () => { EXP.photo = $('#exp-photo').files[0] || null; renderExport(); };
 document.addEventListener('click', ev => {
   const st = ev.target.closest('[data-expstyle]');
@@ -6292,12 +6322,13 @@ document.addEventListener('click', ev => {
   renderExport(); syncUrl();
 });
 // cria a exportação (o Exportar da lista e o formulário): com "Minha imagem", a imagem vai junto, antes de a pipeline começar
-async function exportList(listId, output, bg = 'padrao', photo = null, style = 'desenho', template = null, format = null) {
+async function exportList(listId, output, bg = null, photo = null, style = 'desenho', template = null, format = null, sleeve = null) {
   const q = new URLSearchParams({ output, currency: S.cur || '' });
   if (output === 'image' && format) q.set('format', format);  // sem ela (o menu da lista), o servidor usa a da última imagem
-  const real = output === 'video' && style === 'realista';
-  if (!real && bg !== 'padrao') q.set('background', bg);  // a filmagem tem o fundo dela
-  if (real) { q.set('style', style); if (template) q.set('template', template); }
+  const real = output === 'video' && style === 'realista', chroma = real && modelOf(template)?.kind === 'chroma';
+  // o fundo do padrão de cada estilo não vai; a filmagem base tem o fundo e a sleeve dela
+  if (bg && (!real || chroma) && bg !== (chroma ? 'mesa' : 'padrao')) q.set('background', bg);
+  if (real) { q.set('style', style); if (template != null) q.set('template', template); if (chroma && sleeve) q.set('sleeve', sleeve); }
   const made = await api(`/api/lists/${listId}/deck-run?${q}`, photo ? { method: 'POST', body: photo } : { method: 'POST' });
   if (made.held) notice(made.message);
   await refresh();
@@ -6638,10 +6669,10 @@ $('#new-form').onsubmit = async ev => {
   const kind = newKind();
   if (kind === 'deck') {  // exportar: nada para enviar, só a lista, o formato e o fundo
     if (!EXP.list) { newError('Escolha a lista.'); return; }
-    if (EXP.bg === 'foto' && !EXP.photo) { newError('Escolha a imagem de fundo.'); return; }
+    if (expBg() === 'foto' && !EXP.photo) { newError('Escolha a imagem de fundo.'); return; }
     $('#send').disabled = true; $('#new-error').hidden = true;
     try {
-      await exportList(EXP.list, EXP.output, EXP.bg, EXP.photo, EXP.style, EXP.template, expFormat()); EXP.photo = null; $('#exp-photo').value = '';
+      await exportList(EXP.list, EXP.output, expBg(), EXP.photo, EXP.style, EXP.template, expFormat(), EXP.sleeve); EXP.photo = null; $('#exp-photo').value = '';
       if (EXP.output === 'image' && S.me?.prefs) S.me.prefs = { ...S.me.prefs, deck_format: expFormat() };
     }
     catch (e) { newError(esc(e.message)); }
@@ -7336,14 +7367,19 @@ MENUS['list-export'] = btn => {
       href: `#/nova?jogo=${l.game || S.game}&tipo=deck&lista=${l.id}` }];
 };
 // o fundo da exportação, na página da pipeline: "Minha imagem" pede a imagem (e, se já tem, troca por outra)
-// o fundo em uso: o escolhido ou o padrão
-const runBg = r => r?.options?.background || 'padrao';
-// o modelo do realista: o escolhido ou, sem escolha, o primeiro (o mais novo)
-const runTemplate = r => (S.meta?.video_bases || []).find(b => b.id === r?.options?.template) || S.meta?.video_bases?.[0];
+// o modelo do realista: o escolhido ou, sem escolha, o primeiro (o padrão)
+const runTemplate = r => modelOf(r?.options?.template);
 const runTemplateName = r => { const b = runTemplate(r); return b ? baseLabel(b) : 'Padrão'; };
+// o realista com um modelo em chroma key: o fundo (o playmat, sem escolher) e a cor da sleeve são escolhidos
+const runChroma = r => r?.options?.style === 'realista' && runTemplate(r)?.kind === 'chroma';
+// o fundo em uso: o escolhido ou o padrão (no vídeo realista em chroma key, o playmat)
+const runBg = r => r?.options?.background || (r?.options?.output === 'video' && runChroma(r) ? 'mesa' : 'padrao');
+MENUS['deck-sleeve'] = () => sleeveMenu(S.run?.options?.sleeve, async c => {
+  try { await api(`/api/runs/${S.run.id}`, json({ sleeve: c }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
+});
 MENUS['deck-template'] = () => {
   const r = S.run, now = runTemplate(r)?.id;
-  return (S.meta?.video_bases || []).map(b => ({ title: baseLabel(b), on: b.id === now, run: async () => {
+  return (S.meta?.video_bases || []).map(b => ({ title: baseLabel(b), on: sameId(b.id, now), run: async () => {
     try { await api(`/api/runs/${r.id}`, json({ template: b.id }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
   } }));
 };
@@ -8096,8 +8132,69 @@ function renderQuota() {
 // ---- painel do administrador: os números da plataforma, as contas e os vídeos liberados para os parceiros ----
 async function loadAdmin() {
   if (!S.me?.admin) { patch($('#view-admin'), '<p class="empty">Só o administrador vê este painel.</p>'); return; }
+  const models = api('/api/admin/video-models').catch(() => null);  // sem a lista dos modelos, o resto do painel aparece
   try { S.admin = await api('/api/admin/stats'); } catch (e) { patch($('#view-admin'), `<p class="empty">${esc(e.message)}</p>`); return; }
+  S.adminModels = await models;
   renderAdmin();
+}
+// os modelos do vídeo realista em chroma key: a linha com a capa, o nome e se já foi preparado; tocar abre a edição
+function modelsSection() {
+  const m = S.adminModels;
+  if (!m) return '';
+  return `<section><div class="toolbar"><h3 class="grouphead">Modelos do vídeo realista (${m.items.length})</h3><span class="spacer"></span>
+      <button type="button" class="btn ghost small" data-model-add>+ Enviar modelo</button></div>
+    ${m.items.length ? `<ul class="panel slist runlist">${m.items.map(x => `<li><button type="button" class="runrow modelrow" data-model-edit="${esc(x.id)}">
+        ${x.poster ? `<img class="modelposter" src="${esc(x.poster)}" alt="" loading="lazy">` : '<span class="runfan blank"></span>'}
+        <span class="rinfo"><span class="rtitle"><b>${esc(x.name)}</b></span>
+          <small>${x.ready ? 'Pronto' : 'Prepara na primeira exportação'}${x.private ? ' · só para você' : ''}</small></span>
+      </button></li>`).join('')}</ul>` : ''}
+    <p class="kvnote">Um vídeo curto (até ${m.max_seconds} s) de mãos tirando cartas de uma pilha, com as cartas de uma cor só (como um verde)
+      num fundo liso de outra (como um rosa): só as mãos ficam, e o cardline põe o fundo, a sleeve e as cartas da lista.
+      O primeiro da lista é o padrão de quem exporta.</p></section>`;
+}
+function modelForm(x) {  // enviar um modelo (sem x) ou mudar o nome e quem usa
+  $('#dlgbody').innerHTML = `<form class="editcard" id="model-form">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>${x ? 'Modelo do vídeo realista' : 'Enviar modelo'}</h2>
+      <div class="kv formrows">
+        ${x ? '' : setRow('Vídeo', `<label class="btn ghost small filebtn">Escolher<input type="file" id="model-file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" hidden></label>
+          <span class="muted exphoto" id="model-file-name">Nenhum</span>`)}
+        ${setRow('<label for="model-name">Nome</label>', `<input id="model-name" class="grow" maxlength="40" value="${esc(x?.name || '')}" placeholder="Ex.: Duas mãos">`)}
+        ${x ? formSwitch('model-private', 'Só para mim', x.private, false, 'As outras contas não veem este modelo (para testar antes de liberar).') : ''}
+      </div>
+      <p class="kvnote">${x ? (x.ready ? 'Pronto: as exportações já usam este modelo.' : 'O cardline prepara o modelo na primeira exportação com ele (uns segundos).')
+        : `As cartas de uma cor só (verde) num fundo liso de outra (rosa), a pilha sozinha no meio do primeiro quadro e as mãos tirando uma carta por vez para os lados. Até ${S.adminModels?.max_seconds || 90} s e ${S.adminModels?.max_mb || 80} MB.`}</p>
+      <div class="actions"><button class="btn" id="model-save">${x ? 'Salvar' : 'Enviar'}</button></div>
+      ${x ? '<p class="formdel"><button type="button" class="linkbtn danger" id="model-del">Apagar o modelo</button></p>' : ''}
+      <p class="error" id="model-error" hidden></p>
+    </form>`;
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const fail = e => { $('#model-error').textContent = e.message; $('#model-error').hidden = false; $('#model-save').disabled = false; };
+  if (!x) $('#model-file').onchange = () => { $('#model-file-name').textContent = $('#model-file').files[0]?.name || 'Nenhum'; };
+  $('#model-form').onsubmit = async ev => {
+    ev.preventDefault();
+    $('#model-save').disabled = true; $('#model-error').hidden = true;
+    try {
+      if (x) await api(`/api/admin/video-models/${x.id}`, json({ name: $('#model-name').value, private: $('#model-private').checked }, 'PATCH'));
+      else {
+        const f = $('#model-file').files[0];
+        if (!f) throw new Error('Escolha o vídeo do modelo.');
+        $('#model-save').textContent = 'Enviando…';
+        const ext = (f.name.split('.').pop() || 'mp4').toLowerCase();
+        await api(`/api/admin/video-models?${new URLSearchParams({ name: $('#model-name').value, ext })}`, { method: 'POST', body: f });
+      }
+      $('#dlg').close();
+      S.meta = await api('/api/meta');
+      loadAdmin();
+    } catch (e) { if (!x) $('#model-save').textContent = 'Enviar'; fail(e); }
+  };
+  if (x) $('#model-del').onclick = async () => {
+    if (!await ask(`Apagar o modelo “${x.name}”?`, { ok: 'Apagar', danger: true,
+      text: 'Os vídeos já gerados continuam; as exportações novas usam outro modelo.' })) return;
+    try { await api(`/api/admin/video-models/${x.id}`, { method: 'DELETE' }); $('#dlg').close(); S.meta = await api('/api/meta'); loadAdmin(); }
+    catch (e) { fail(e); }
+  };
 }
 function renderAdmin() {
   const a = S.admin;
@@ -8149,7 +8246,8 @@ function renderAdmin() {
         ${v.video ? `<span class="partneractions"><button type="button" class="btn ghost small" data-partner-run="${v.id}" title="Roda o vídeo original de novo numa conta, com o logo, a narração e as redes dela">Nova pipeline</button>
           <a class="btn ghost small" href="${esc(v.video)}" download="cardline-${v.id}.${esc(v.video.split('.').pop())}" title="O vídeo como foi enviado, sem overlay nem narração">Baixar original</a></span>`
           : '<span class="muted small">vídeo original não encontrado</span>'}</li>`).join('')}</ul>`
-        : '<p class="kvnote">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>`);
+        : '<p class="kvnote">Nenhum vídeo liberado ainda. No plano grátis, toda abertura de booster libera o vídeo.</p>'}</section>
+    ${modelsSection()}`);
 }
 $('#view-admin').addEventListener('click', async ev => {
   if (ev.target.closest('[data-admin-reload]')) loadAdmin();
@@ -8162,6 +8260,9 @@ $('#view-admin').addEventListener('click', async ev => {
   }
   const p = ev.target.closest('[data-partner-run]');
   if (p) newPartnerRun(+p.dataset.partnerRun);
+  if (ev.target.closest('[data-model-add]')) modelForm(null);
+  const md = ev.target.closest('[data-model-edit]');
+  if (md) modelForm(S.adminModels?.items.find(x => x.id === md.dataset.modelEdit));
 });
 // ---- a fila do servidor (Admin → Fila): a pipeline rodando e as que esperam, de todas as contas. Arrastar pelo ⠿ muda
 // a ordem; "Tirar" deixa a pipeline interrompida (o dono põe de volta com "Continuar"); "Parar" mata a que está rodando ----
