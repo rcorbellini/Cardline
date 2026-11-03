@@ -238,13 +238,24 @@
         </div>
         <p class="kvnote" id="kind-note"></p>
       </div>
-      <label class="drop" id="drop">
-        <input type="file" id="file" accept="video/*" hidden>
-        <span class="dropicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg></span>
-        <span class="droptext"><strong id="drop-title">Escolher o vídeo</strong>
-          <small id="drop-sub" class="muted">MP4 ou MOV, como sai da câmera do celular</small></span>
-        <span class="linkbtn" id="drop-change" hidden>Trocar</span>
-      </label>
+      <!-- as mídias: cada vídeo (ou foto) vira uma pipeline com as opções de baixo (docs/design.md, "Várias mídias e gravar") -->
+      <div class="media" id="media">
+        <ul class="medialist" id="media-list" hidden></ul>
+        <div class="mediaadd">
+          <label class="drop" id="drop">
+            <input type="file" id="file" accept="video/*" multiple hidden>
+            <span class="dropicon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg></span>
+            <span class="droptext"><strong id="drop-title">Escolher os vídeos</strong>
+              <small id="drop-sub" class="muted">MP4 ou MOV, como sai da câmera do celular. Cada um vira uma pipeline.</small></span>
+          </label>
+          <button type="button" class="drop recopen" id="rec-open">
+            <span class="dropicon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg></span>
+            <span class="droptext"><strong>Gravar agora</strong>
+              <small class="muted" id="rec-sub">Pela câmera do aparelho, com a frontal junto quando der</small></span>
+          </button>
+        </div>
+        <p class="kvnote" id="media-note" hidden></p>
+      </div>
 
       <section class="newgroup" data-kinds="abertura lacrados" aria-labelledby="new-pack-title">
         <div class="kvhead"><b id="new-pack-title">O booster</b></div>

@@ -176,6 +176,138 @@ def turned_scan(scan: dict, turn: int | None) -> dict:
     return {**scan, **{k: [{**c, "quad": turn_quad(c.get("quad"), turn)} for c in scan[k]] for k in ("cards", "packs") if scan.get(k)}}
 
 
+CAM_W = 0.32  # a câmera frontal no canto: a largura com o tamanho 1, em fração do lado menor do quadro
+CAM_SIZES = (0.5, 2.0)  # o tamanho que dá para escolher no Estúdio
+CAM_MARGIN = 0.035  # a distância das bordas no lugar padrão (embaixo, à direita), em fração do lado menor
+CAM_MODES = ("canto", "dividir")
+
+
+def parse_camera(value: dict | None, current: dict | None) -> dict | None:
+    """A camada da câmera frontal mexida no Estúdio por cima da que está guardada (`current`, com o arquivo e o atraso, que a
+    página não troca): `mode` ("canto", o padrão, ou "dividir": a tela em duas metades), o centro `x`, `y` e o tamanho `s` no
+    canto, `hidden` (fora do vídeo, sem apagar a gravação) e `offset` (quantos segundos ela começou depois do vídeo)."""
+    if not current:
+        raise ValueError("Esta pipeline não tem a câmera frontal: ela vem da gravação com as duas câmeras.")
+    out = {"file": current["file"], "offset": current.get("offset", 0.0)}
+    value = value or {}
+    mode = value.get("mode") or "canto"
+    if mode not in CAM_MODES:
+        raise ValueError("A câmera frontal fica no canto ou com a tela dividida.")
+    if mode != "canto":
+        out["mode"] = mode
+    if value.get("x") is not None or value.get("y") is not None:
+        x, y = _num(value.get("x")), _num(value.get("y"))
+        if x is None or y is None or not (0 <= x <= 1 and 0 <= y <= 1):
+            raise ValueError("O lugar da câmera frontal fica dentro do quadro.")
+        out["x"], out["y"] = round(x, 4), round(y, 4)
+    if (sz := _num(value.get("s"))) is not None and abs(sz - 1) >= 0.005:
+        out["s"] = round(min(CAM_SIZES[1], max(CAM_SIZES[0], sz)), 3)
+    if value.get("offset") is not None:
+        off = _num(value.get("offset"))
+        if off is None:
+            raise ValueError("O atraso da câmera frontal é um número de segundos.")
+        out["offset"] = round(max(-5.0, min(5.0, off)), 3)
+    if value.get("hidden"):
+        out["hidden"] = True
+    return out
+
+
+def camera_box(cam: dict, size: tuple[int, int], cam_size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """Onde a câmera frontal fica no canto: (x0, y0, largura, altura) em pixels, sem sair do quadro."""
+    W, H = size
+    cw, ch = cam_size
+    w = max(16, round(CAM_W * min(W, H) * float(cam.get("s") or 1) / 2) * 2)
+    h = max(16, round(w * ch / max(1, cw) / 2) * 2)
+    w, h = min(w, W), min(h, H)
+    m = CAM_MARGIN * min(W, H)
+    cx = cam["x"] * W if cam.get("x") is not None else W - m - w / 2
+    cy = cam["y"] * H if cam.get("y") is not None else H - m - h / 2
+    x0 = int(round(min(max(0, cx - w / 2), W - w)))
+    y0 = int(round(min(max(0, cy - h / 2), H - h)))
+    return x0, y0, w, h
+
+
+def split_side(size: tuple[int, int]) -> str:
+    """Como a tela se divide: em pé, o vídeo em cima e a câmera embaixo ("v"); deitado, lado a lado ("h")."""
+    return "v" if size[1] >= size[0] else "h"
+
+
+def split_quad(quad, side: str | None):
+    """O contorno de uma carta na metade do vídeo principal com a tela dividida: o meio do quadro vai para a metade de cima
+    (ou da esquerda)."""
+    if quad is None or not side:
+        return quad
+    return [[x, y - 0.25] for x, y in quad] if side == "v" else [[x - 0.25, y] for x, y in quad]
+
+
+def split_scan(scan: dict, side: str | None) -> dict:
+    if not side:
+        return scan
+    return {**scan, **{k: [{**c, "quad": split_quad(c.get("quad"), side)} for c in scan[k]] for k in ("cards", "packs") if scan.get(k)}}
+
+
+def _round_mask(w: int, h: int, r: float) -> np.ndarray:
+    img = Image.new("L", (w * SS, h * SS), 0)
+    ImageDraw.Draw(img).rounded_rectangle((0, 0, w * SS - 1, h * SS - 1), r * SS, fill=255)
+    return (np.asarray(img.resize((w, h), Image.LANCZOS)).astype(np.float32) / 255)[..., None]
+
+
+def with_camera(frames, cam_path: Path, cam: dict, size: tuple[int, int], fps: float = FPS):
+    """Os quadros do vídeo principal com a câmera frontal por cima (no canto, de cantos redondos) ou com a tela dividida
+    (o meio do vídeo numa metade e a câmera, cortada para caber, na outra). O quadro i do vídeo está em i/fps s; a câmera
+    começa `offset` s depois (antes disso, o primeiro quadro dela parado) e, quando acaba, fica no último."""
+    W, H = size
+    info = probe(cam_path)
+    split = cam.get("mode") == "dividir"
+    side = split_side(size)
+    if split:
+        tw, th = (W, H - H // 2) if side == "v" else (W - W // 2, H)
+    else:
+        _, _, tw, th = camera_box(cam, size, (info.width, info.height))
+    k = max(tw / info.width, th / info.height)  # cobre o espaço todo; o que sobra sai pelos lados
+    short = max(2, int(math.ceil(min(info.width, info.height) * k / 2)) * 2)
+    source = read_frames(info, short, fps=fps)
+    skip = round(-float(cam.get("offset") or 0) * fps)  # a câmera começou antes: pula o começo dela
+    for _ in range(max(0, skip)):
+        next(source, None)
+    wait = max(0, -skip)
+    mask = ring = None
+    if not split:  # os cantos redondos e um fio claro em volta, para a câmera se destacar do vídeo
+        r = 0.09 * min(tw, th)
+        mask = _round_mask(tw, th, r)
+        b = max(2, round(min(W, H) / 540))
+        inner = np.zeros_like(mask)
+        inner[b:th - b, b:tw - b] = _round_mask(tw - 2 * b, th - 2 * b, max(1.0, r - b))
+        ring = np.clip(mask - inner, 0, 1) * 0.55
+    last = None
+    for i, frame in enumerate(frames):
+        if i >= wait or last is None:
+            got = next(source, None)
+            if got is not None:
+                fh, fw = got.shape[:2]
+                y0, x0 = (fh - th) // 2, (fw - tw) // 2
+                last = np.ascontiguousarray(got[y0:y0 + th, x0:x0 + tw])
+                if last.shape[:2] != (th, tw):
+                    last = cv2.resize(got, (tw, th), interpolation=cv2.INTER_AREA)
+        out = np.array(frame, copy=True)
+        if split:
+            if side == "v":
+                top = H // 4
+                out[:H // 2] = frame[top:top + H // 2]
+                out[H // 2:] = last if last is not None else 0
+            else:
+                left = W // 4
+                out[:, :W // 2] = frame[:, left:left + W // 2]
+                out[:, W // 2:] = last if last is not None else 0
+        elif last is not None:
+            x0, y0, _, _ = camera_box(cam, size, (info.width, info.height))
+            region = out[y0:y0 + th, x0:x0 + tw].astype(np.float32)
+            region = region * (1 - mask) + last.astype(np.float32) * mask
+            region = region * (1 - ring) + 255 * ring
+            out[y0:y0 + th, x0:x0 + tw] = region.astype(np.uint8)
+        yield out
+
+
 def upright_turn(track: list[dict], size: tuple[int, int]) -> int:
     """O giro que deixa as cartas de pé, pelo contorno de cada uma nos quadros analisados (o lado de cima da imagem
     oficial casado no quadro): o celular deitado em cima da mesa grava sem o giro, e as cartas saem de lado. 0 quando a
@@ -1768,6 +1900,7 @@ def render(
     paid: float | None = None, paid_currency: str | None = None, logo: Image.Image | None = None,
     colors: dict | None = None, top_cards: bool = False, mute: bool = False, list_events: list[list[dict]] | None = None,
     brand: bool = False, layout: dict | None = None, times: dict | None = None, turn: int | None = None,
+    camera: dict | None = None,
 ) -> Path:
     """Gera o vídeo com overlay e, ao lado, a capa (`.jpg`) e os tempos (`.json`: capa, resumo e fim). Com
     `top_cards`, a capa mostra as 3 cartas mais valiosas que podem sair no booster (e dura um pouco mais). Com
@@ -1775,7 +1908,8 @@ def render(
     lista ganha o cartão dela com a barra subindo. Com `mute`,
     o som original do vídeo sai e ficam só os efeitos (a narração, depois, também não o traz de volta). `layout`: o lugar
     das peças que a pessoa mexeu no Estúdio (`parse_layout`). `times`: quanto duram a capa e o resumo, mexidos na linha
-    do tempo (`parse_timeline`). `turn`: o giro do vídeo enviado (`parse_turn`), com as cartas giradas junto."""
+    do tempo (`parse_timeline`). `turn`: o giro do vídeo enviado (`parse_turn`), com as cartas giradas junto. `camera`: a camada
+    da câmera frontal (`parse_camera`; o arquivo mora ao lado de `out`), no canto ou com a tela dividida."""
     sealed = scan.get("kind") == "lacrados"
     scan = turned_scan(scan, turn)
     if not (scan["packs"] if sealed else scan["cards"]):
@@ -1784,6 +1918,11 @@ def render(
     video = settings.root / scan["video"]
     info = probe(video).turned(turn)
     size = info.scaled(settings.output_short_side)
+    cam_path = out.parent / camera["file"] if camera and not camera.get("hidden") else None
+    if cam_path and not cam_path.is_file():
+        cam_path = None
+    split = split_side(size) if cam_path and camera.get("mode") == "dividir" else None
+    scan = split_scan(scan, split)  # com a tela dividida, as cartas ficam na metade do vídeo principal
     con = db.connect(settings.db_path)
     icons, names = set_art(settings, con, scan)
     chase = []
@@ -1811,6 +1950,8 @@ def render(
     writer = VideoWriter(tmp, size, FPS)  # o som entra depois, misturado com o "ka-ching" de cada carta
     written = 0
     frames = read_frames(info, settings.output_short_side, fps=FPS)
+    if cam_path:
+        frames = with_camera(frames, cam_path, camera, size)
     first = next(frames)
     n_intro = round(intro * FPS)
     total_frames = int(info.duration * FPS) + n_intro
@@ -1884,6 +2025,8 @@ def render(
                "celebration_volume": settings.celebration_volume}
     if segments:
         effects["segments"] = segments  # a narração e o som original seguem os mesmos trechos
+    if split:
+        effects["split"] = split  # e vai para a metade do vídeo principal, com a tela dividida
     if turn:
         effects["turn"] = turn  # o rastro das cartas (os textos "fora da carta" da narração) gira junto
     track = out.with_name(out.stem + ".som.wav")

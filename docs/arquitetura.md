@@ -209,6 +209,12 @@ Veja `cardline/web/CLAUDE.md`.
    etiqueta ficar embaixo da carta de pé. O `overlay.json` guarda o giro, e a narração gira o rastro com ele (`scene`).
    `upright_turn` sugere o giro pelo alto das cartas casadas no `track.json`. O scan e o `track.json` continuam no quadro do
    vídeo enviado.
+   **A câmera frontal** (`options.camera2`, `parse_camera`): a gravação feita pelo cardline com as duas câmeras guarda a
+   frontal como `camera2.<ext>` na pasta da pipeline, com o atraso dela (`offset`). O `render` passa os quadros do vídeo por
+   `with_camera`, que põe a câmera no canto (`camera_box`, de cantos redondos) ou divide a tela (`split_side`: em pé, o meio
+   do vídeo em cima e a câmera embaixo; deitado, lado a lado). Dividida, o contorno das cartas vai para a metade do vídeo
+   (`split_scan`), e o `overlay.json` guarda `split` para a narração mover o rastro junto. O WebM gravado no navegador chega
+   sem a duração; `video.fix_recording` copia as trilhas para escrevê-la.
 7. **Cores** (`Theme`): o fundo dos painéis, o destaque e o texto. Raridades, foil e faixas de preço não mudam; num
    painel claro, os preços escurecem. Com as cores padrão, o resultado é idêntico ao de antes do tema.
 

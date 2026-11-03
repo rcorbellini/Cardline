@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from cardline import auth, db
 from cardline.config import Settings
 from cardline.server import create_app
-from cardline.video import ffmpeg_exe
+from cardline.video import ffmpeg_exe, probe
 
 
 def video(path, seconds):
@@ -228,3 +228,68 @@ def test_video_templates_keep_the_style_by_name_without_the_cuts_and_the_free_pl
         assert c.delete(f"/api/templates/{t['id']}").json() == {"ok": True}
         assert c.delete(f"/api/templates/{t['id']}").status_code == 404
         assert c.post("/api/templates", json={"name": " ", "style": {}}).status_code == 400
+
+
+def _upload(client, data, name):
+    up = client.post("/api/uploads", json={"filename": name, "size": len(data)}).json()["id"]
+    assert client.put(f"/api/uploads/{up}?offset=0", content=data).status_code == 200
+    return up
+
+
+def test_a_recording_with_both_cameras_keeps_the_front_one_as_a_layer_of_the_video(client, tmp_path):
+    """Gravando pelo cardline com as duas câmeras, a traseira é o vídeo da pipeline e a frontal vira uma camada dele: no canto
+    por padrão, e no Estúdio dá para mudar o lugar, o tamanho, dividir a tela ou tirar do vídeo. A camada é deste vídeo: não vai
+    para a próxima pipeline. O cadastro não gera vídeo, então não aceita a câmera frontal."""
+    from cardline.collection import save_scan
+
+    main = _upload(client, video(tmp_path / "traseira.mp4", 3), "traseira.mp4")
+    front = tmp_path / "frontal.webm"
+    # como o navegador grava: o WebM sai aos pedaços, sem a duração no cabeçalho (o servidor escreve)
+    front.write_bytes(subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=48x64:rate=10:duration=3",
+                                      "-c:v", "libvpx", "-f", "webm", "pipe:1"], capture_output=True, check=True).stdout)
+    assert probe(front).duration == 0
+    cam = _upload(client, front.read_bytes(), "frontal.webm")
+    no = client.post(f"/api/runs?filename=t.mp4&kind=cadastro&upload={main}&camera2={cam}")
+    assert no.status_code == 400 and "cadastro" in no.json()["detail"]
+    body = client.post(f"/api/runs?filename=traseira.mp4&upload={main}&camera2={cam}&camera2_offset=0.4").json()
+    run_id = body["id"]
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    row = con.execute("SELECT dir, options FROM runs WHERE id = ?", (run_id,)).fetchone()
+    folder = tmp_path / row["dir"]
+    assert json.loads(row["options"])["camera2"] == {"file": "camera2.webm", "offset": 0.4} and (folder / "camera2.webm").is_file()
+    assert probe(folder / "camera2.webm").duration == pytest.approx(3, abs=0.2)
+    assert not list((tmp_path / "runs" / "_incoming").glob("*"))  # nada ficou parado no servidor
+    save_scan(folder, {"sets": ["1"], "cards": [
+        {"card_id": "a", "name": "Barata", "set": "1", "rarity": "Common", "foil": False, "pack": 1, "t": 0.5, "price_usd": 2.0,
+         "quad": [[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]]}]})
+    with con:
+        con.execute("UPDATE run_steps SET status = 'done' WHERE run_id = ?", (run_id,))
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+    cam_data = client.get(f"/api/runs/{run_id}/studio", params={"t": 1.0}).json()["camera"]
+    assert cam_data["aspect"] == pytest.approx(48 / 64) and cam_data["box"]["x"] > 0.5 and cam_data["box"]["y"] > 0.5  # embaixo, à direita
+    preview = client.get(f"/api/runs/{run_id}/studio/camera")
+    assert preview.status_code == 200 and (folder / "previa-camera2.mp4").exists()
+    # o Estúdio muda o lugar e divide a tela; o arquivo e o atraso continuam os da gravação
+    assert client.patch(f"/api/runs/{run_id}", json={"camera2": {"mode": "girar"}}).status_code == 400
+    assert client.patch(f"/api/runs/{run_id}", json={"camera2": {"mode": "dividir", "x": 0.2, "y": 0.3, "s": 9,
+                                                                    "file": "../../segredo"}}).status_code == 200
+    row = con.execute("SELECT options, resume_from FROM runs WHERE id = ?", (run_id,)).fetchone()
+    assert json.loads(row["options"])["camera2"] == {"file": "camera2.webm", "offset": 0.4, "mode": "dividir", "x": 0.2, "y": 0.3, "s": 2.0}
+    assert row["resume_from"] == "overlay"
+    assert "camera2" not in (client.get("/api/auth/me").json()["prefs"] or {})
+    assert client.patch(f"/api/runs/{run_id}", json={"camera2": None}).status_code == 200  # volta ao canto, com a gravação
+    assert json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()["options"])["camera2"] == {
+        "file": "camera2.webm", "offset": 0.4}
+    plain = client.post("/api/runs?filename=c.mp4", content=video(tmp_path / "c.mp4", 4)).json()["id"]
+    assert client.patch(f"/api/runs/{plain}", json={"camera2": {"mode": "canto"}}).status_code == 400  # sem a gravação, sem camada
+
+
+def test_many_media_share_the_new_list_created_by_the_first_one(client, tmp_path):
+    """Várias mídias viram uma pipeline cada. A lista nova do cadastro nasce no primeiro envio, e a resposta diz o id dela,
+    para os outros envios entrarem na mesma lista em vez de criar outra."""
+    first = client.post("/api/runs?filename=a.mp4&kind=cadastro&new_list=Fichário", content=video(tmp_path / "a.mp4", 1)).json()
+    assert len(first["lists"]) == 1
+    second = client.post(f"/api/runs?filename=b.mp4&kind=cadastro&lists={first['lists'][0]}", content=video(tmp_path / "b.mp4", 2)).json()
+    assert second["lists"] == first["lists"]
+    con = db.connect(tmp_path / "data" / "cardline.db")
+    assert con.execute("SELECT COUNT(*) FROM lists").fetchone()[0] == 1

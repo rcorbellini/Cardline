@@ -33,7 +33,7 @@ const notice = (title, text = '') => ask(title, { text, cancel: null });  // só
 // atualiza o HTML de um container só quando mudou (não reinicia vídeo, foco, <details>...)
 const patch = (el, html) => { if (el._html === html) return false; el.innerHTML = html; el._html = html; return true; };
 
-const S = { meta: null, col: { cards: {}, owned: [] }, runs: [], runsAll: [], run: null, runId: null, cur: 'USD', file: null,
+const S = { meta: null, col: { cards: {}, owned: [] }, runs: [], runsAll: [], run: null, runId: null, cur: 'USD', files: [],
             xhr: null, me: null, viewAs: null, game: 'lorcana', trades: [], trade: null, tradeId: null };
 const RO = () => !!S.viewAs;  // vendo o perfil de outra pessoa (público ou compartilhado com você): só visualização
 const RORUN = () => RO() && !S.me?.admin;  // na pipeline, o administrador faz tudo, mesmo vendo a de outra pessoa
@@ -4118,7 +4118,7 @@ function videoSummary(v) {  // as bolinhas das cores e uma linha curta: "suas co
   const logos = v.logo && v.brand ? 'os dois logos' : v.logo ? 'o seu logo' : v.brand ? 'o logo do cardline' : 'sem logo';
   return `<span class="vdots" aria-hidden="true">${Object.values(ovColors(c)).map(x => `<i style="background:${x}"></i>`).join('')}</span>${[
     ovPanel(c) === 'minimal' ? 'sem caixa' : isDefaultColors(c) ? 'cores padrão' : 'suas cores', L.hud?.pos === 'baixo' ? 'painel embaixo' : '',
-    logos, v.turn ? `girado ${v.turn === 270 ? '90° para a esquerda' : v.turn === 90 ? '90° para a direita' : '180°'}` : '', v.music ? esc(musicName(v.music)) : '', v.mute ? 'sem o som original' : ''].filter(Boolean).join(' · ')}`;
+    logos, v.camera2 ? camName(v.camera2) : '', v.turn ? `girado ${v.turn === 270 ? '90° para a esquerda' : v.turn === 90 ? '90° para a direita' : '180°'}` : '', v.music ? esc(musicName(v.music)) : '', v.mute ? 'sem o som original' : ''].filter(Boolean).join(' · ')}`;
 }
 function scriptSummary(r) {  // o roteiro, que agora fica no Estúdio: quantos textos e falas o vídeo tem
   const n = r.narration;
@@ -4127,15 +4127,17 @@ function scriptSummary(r) {  // o roteiro, que agora fica no Estúdio: quantos t
   return ` · ${[tela ? `${tela} ${tela === 1 ? 'texto' : 'textos'}` : '', voz ? `${voz} ${voz === 1 ? 'fala' : 'falas'}` : ''].filter(Boolean).join(' e ')}`;
 }
 // na página da pipeline: as opções guardadas (runs.options) no formato das folhas, e a gravação do que mudou num PATCH só
+const camName = c => c.hidden ? 'câmera frontal fora do vídeo' : c.mode === 'dividir' ? 'tela dividida com a câmera frontal' : 'câmera frontal no canto';
 const runVideoOpts = r => {
   const o = r.options || {};
   return { overlay: o.overlay !== false, colors: o.colors || null, top_cards: !!o.top_cards, list_progress: !!o.list_progress,
     logo: o.logo || '', logo_pick: o.logo || S.meta.logo?.default || '', brand: o.brand !== false, mute: !!o.mute,
-    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null, timeline: o.timeline || null, turn: o.turn || 0 };
+    music: o.music || '', music_volume: o.music_volume || S.meta.music?.volume || 50, layout: o.layout || null, timeline: o.timeline || null, turn: o.turn || 0,
+    camera2: o.camera2 || null };
 };
 function saveRunVideo(r, changed) {  // vale ao gerar o vídeo de novo: ele fica desatualizado (a música refaz só a mistura)
   const body = {};
-  for (const k of ['colors', 'layout', 'timeline', 'turn', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
+  for (const k of ['colors', 'layout', 'timeline', 'turn', 'camera2', 'top_cards', 'list_progress', 'brand', 'mute', 'music_volume', 'currency']) if (k in changed) body[k] = changed[k];
   if ('logo' in changed) body.logo = changed.logo || null;
   if ('music' in changed) body.music = changed.music || null;
   return Object.keys(body).length ? saveRunOptions(r.id, body) : null;
@@ -4366,7 +4368,7 @@ function layoutOf(spots, keep = {}) {
 // esticam. O que muda aparece na hora e se guarda sozinho, em segundo plano (`saveRunOptions`; as falas, com o roteiro), e
 // "Gerar o vídeo" refaz o vídeo com o que está guardado. O painel, a etiqueta e os textos vêm desenhados pelo código do vídeo
 // (`/studio`, `/studio/text`); a prévia toca a cópia leve do vídeo enviado (`/studio/video`).
-const STUDIO_KEYS = ['colors', 'layout', 'timeline', 'turn', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
+const STUDIO_KEYS = ['colors', 'layout', 'timeline', 'turn', 'camera2', 'top_cards', 'list_progress', 'logo', 'logo_pick', 'brand', 'mute', 'music', 'music_volume', 'currency'];
 const ICON = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const STUDIO_TOOLS = [  // no celular, cada uma abre os controles embaixo, no lugar da linha do tempo (o ✓ fecha)
   ['roteiro', 'Adicionar', ICON('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>')],
@@ -4376,7 +4378,7 @@ const STUDIO_TOOLS = [  // no celular, cada uma abre os controles embaixo, no lu
   ['som', 'Som', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
 ];
 const STUDIO_BAR = new Set(STUDIO_TOOLS.map(([k]) => k));  // as outras ferramentas (capa, painel, fala…) abrem pela barra da camada
-const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos' };  // os textos (`t3`, a fala 3) abrem a fala
+const STUDIO_TAB = { hud: 'painel', tag: 'etiqueta', logo: 'logos', brand: 'logos', cam: 'camera' };  // os textos (`t3`, a fala 3) abrem a fala
 const textDur = text => Math.min(4.5, Math.max(1.8, 1.3 + 0.07 * text.length));  // quanto o texto fica na tela (captions.duration)
 const screenDur = l => l.tela?.dura || textDur(l.texto);  // o escolhido na linha do tempo, ou o automático
 const sayDur = (l, recs) => l.gravacao ? recs[l.gravacao] || 2.5  // a gravação tem o tamanho dela; a do narrador, uma estimativa
@@ -4387,7 +4389,7 @@ const CAP_POS = { auto: 'Fora da carta', alto: 'No alto', topo: 'Em cima', meio:
 const clock = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, '0').replace('.', ',')}`; };
 // a linha do tempo: as camadas, na ordem do CapCut (o vídeo, as peças por cima, os sons embaixo)
-const ED_LANES = { video: ['Vídeo', '--ed-video'], painel: ['Painel', '--ed-panel'], tag: ['Etiquetas', '--ed-tag'], text: ['Textos', '--ed-text'],
+const ED_LANES = { video: ['Vídeo', '--ed-video'], cam: ['Câmera', '--ed-cam'], painel: ['Painel', '--ed-panel'], tag: ['Etiquetas', '--ed-tag'], text: ['Textos', '--ed-text'],
   voice: ['Voz', '--ed-voice'], music: ['Música', '--ed-music'], fx: ['Efeitos', '--ed-fx'] };
 function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
   const asked0 = !!firstTool || firstLine != null;
@@ -4695,13 +4697,17 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     for (const [key, x] of Object.entries(spots)) parts.push({ key, name: key === 'logo' ? 'O seu logo' : 'O logo do cardline',
       spot: x.spot, w: x.box.w, h: x.box.h, html: `<img src="${key === 'logo' ? `/logos/${esc(logoPick)}` : brandSrc}" alt="" draggable="false">`,
       rules: { move: true, rot: true, smin: lim[key][0], smax: lim[key][1] } });
+    const C = data.camera, cam = d.camera2;  // a câmera frontal no canto: a peça é a moldura; o vídeo dela fica no fundo (placeCam)
+    if (C && cam && !cam.hidden && cam.mode !== 'dividir' && inVideo) parts.push({ key: 'cam', name: 'A câmera frontal', html: '<span class="ed-camslot"></span>',
+      w: C.box.w, h: C.box.h, spot: { x: cam.x ?? C.box.x, y: cam.y ?? C.box.y, s: cam.s || 1, r: 0, o: 1 },
+      rules: { move: true, rot: false, smin: C.sizes[0], smax: C.sizes[1] } });
     const vis = visibleLines();
     visKey = vis.join(',') + '|' + section(now);
     for (const i of vis) { const p = textPiece(i); if (p) parts.push(p); }
     if (stage?.el.isConnected && stage.aspect === aspect) stage.update(parts);
     else {
       stage = studioStage(q('#ed-stage'), { pieces: parts, aspect,
-        bg: `<img class="ed-frame" alt=""><video class="ed-vid" playsinline preload="auto" muted></video>
+        bg: `<img class="ed-frame" alt=""><video class="ed-vid" playsinline preload="auto" muted></video><video class="ed-cam" playsinline preload="auto" muted hidden></video>
           <div class="ed-cover" hidden>${r.poster ? `<img src="${esc(r.poster)}" alt="">` : ''}<span></span></div>`,
         onPick: k => {
           pick = k || null;
@@ -4709,7 +4715,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
           if (k[0] === 't') { curLine = +k.slice(1); sel = `text:${curLine}`; showTool('fala'); renderTimeline(); }
           else showTool(STUDIO_TAB[k]);
         },
-        onChange: k => { if (k in spots) setPart(k, layoutOf({ [k]: spots[k] })?.[k]); ctlSync(); }, onDone: done });
+        onChange: k => { if (k in spots) setPart(k, layoutOf({ [k]: spots[k] })?.[k]); if (k === 'cam') placeCam(); ctlSync(); }, onDone: done });
       stage.aspect = aspect;
       wireVideo();
     }
@@ -4718,7 +4724,42 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     const vid = q('.ed-vid');
     if (vid) vid.dataset.turn = d.turn || 0;  // a cópia leve é a do vídeo enviado, sem giro: a página gira
     cover();
+    placeCam();
     if (pick && parts.some(p => p.key === pick)) { quiet = true; stage.select(pick); quiet = false; }
+  }
+  // a câmera frontal na prévia: a cópia leve dela no fundo, no lugar da peça (no canto) ou na metade da tela (dividida), andando
+  // junto com a do vídeo (o mesmo instante menos o atraso da gravação, a mesma velocidade)
+  function placeCam() {
+    const v = q('.ed-cam'), C = data?.camera, cam = d.camera2, st = q('#ed-stage');
+    if (!v || !st) return;
+    const on = !!(C && cam && !cam.hidden) && section(now) === 'video', split = on && cam.mode === 'dividir';
+    st.classList.toggle('split-v', split && C.side === 'v');
+    st.classList.toggle('split-h', split && C.side === 'h');
+    v.hidden = !on;
+    if (on && !v.src) v.src = `/api/runs/${r.id}/studio/camera`;
+    if (!on) return;
+    if (split) { v.className = 'ed-cam full'; v.style.cssText = C.side === 'v' ? 'left:0;top:50%;width:100%;height:50%' : 'left:50%;top:0;width:50%;height:100%'; return; }
+    const sp = stage?.spot('cam') || { x: cam.x ?? C.box.x, y: cam.y ?? C.box.y, s: cam.s || 1 }, w = C.box.w * sp.s, h = C.box.h * sp.s;
+    v.className = 'ed-cam';
+    v.style.cssText = `left:${(sp.x - w / 2) * 100}%;top:${(sp.y - h / 2) * 100}%;width:${w * 100}%;height:${h * 100}%`;
+  }
+  function syncCam() {
+    const v = q('.ed-vid'), c = q('.ed-cam');
+    if (!v || !c || c.hidden || c.readyState < 1) return;
+    const want = Math.max(0, Math.min((c.duration || 1e9) - 0.05, v.currentTime - (d.camera2?.offset || 0)));
+    if (Math.abs(c.currentTime - want) > 0.25) c.currentTime = want;
+    if (c.playbackRate !== v.playbackRate) c.playbackRate = v.playbackRate;
+    if (v.paused && !c.paused) c.pause(); else if (!v.paused && c.paused) c.play().catch(() => {});
+  }
+  function setCam(next, reload = false) {  // a camada mexida: guarda (só o que difere do canto padrão) e redesenha
+    const c = { ...d.camera2, ...next };
+    for (const k of Object.keys(c)) if (c[k] == null || c[k] === false) delete c[k];
+    if (c.mode === 'canto') delete c.mode;
+    if (c.s === 1) delete c.s;
+    d.camera2 = c;
+    push();
+    if (reload) load(); else draw();
+    renderTimeline();
   }
   function wireVideo() {  // a prévia: a cópia leve do vídeo enviado; até ela chegar, o quadro parado que o servidor manda
     const v = q('.ed-vid');
@@ -4730,6 +4771,8 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       if (!playing) v.currentTime = srcOf(now);
     }, { once: true });
     v.addEventListener('error', () => { vidReady = false; }, { once: true });
+    for (const e of ['play', 'pause', 'seeked', 'timeupdate', 'ratechange']) v.addEventListener(e, syncCam);
+    q('.ed-cam')?.addEventListener('loadedmetadata', syncCam);
     v.src = `/api/runs/${r.id}/studio/video`;
   }
   function cover() {  // na capa e no resumo, a prévia mostra a capa do último vídeo gerado (o resumo, escuro) e o nome do trecho
@@ -4747,6 +4790,10 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       const pos = sp.y > 0.5 ? 'baixo' : 'alto';
       setPart('hud', { ...(pos === 'baixo' ? { pos } : {}), ...(Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : {}) });
     } else if (k === 'tag') setPart('tag', Math.abs(sp.s - 1) >= 0.005 ? { s: +sp.s.toFixed(2) } : null);
+    else if (k === 'cam') {
+      d.camera2 = { ...d.camera2, x: +sp.x.toFixed(4), y: +sp.y.toFixed(4) };
+      if (Math.abs(sp.s - 1) >= 0.005) d.camera2.s = +sp.s.toFixed(3); else delete d.camera2.s;
+    }
     else if (k[0] === 't') {
       const i = +k.slice(1), l = lines()[i], was = shown.get(i), T = { ...l.tela };
       const x0 = l.tela.pos === 'livre' ? l.tela.x : was?.x, y0 = l.tela.pos === 'livre' ? l.tela.y : was?.y;
@@ -4760,7 +4807,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     if (before && before !== snap()) { undo.push(before); redo.length = 0; syncUndo(); }
     before = null;
     if (k[0] !== 't') push();
-    if (k === 'hud' || k === 'tag') load(); else draw();
+    if (k === 'hud' || k === 'tag' || k === 'cam') load(); else draw();
     renderTool();
   }
   // ---- a linha do tempo ----
@@ -4830,6 +4877,8 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     p.cards.forEach((t, i) => { const off = lost.some(x => plan0.cards[i] >= x.a && plan0.cards[i] < x.b);
       h += `<span class="ed-tick${off ? ' lost' : ''}" style="left:${X(t)}px;--rc:${items[i]?.color || '#E8EBF5'}" ${off ? 'title="Num trecho tirado: a etiqueta aparece na emenda"' : ''}><b>${i + 1}</b></span>`; });
     h += '</div>';
+    if (data?.camera && d.camera2) h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('cam')}${bar('cam', `cam${d.camera2.hidden ? ' off' : ''}`,
+      p.intro, p.summary - p.intro, `<span>${d.camera2.hidden ? 'Fora do vídeo' : d.camera2.mode === 'dividir' ? 'Tela dividida' : 'No canto'}</span>`)}</div>`;
     h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('painel')}${bar('painel', 'painel', p.intro, p.summary - p.intro, '<span>Painel do total</span>')}</div>`;
     h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('tag')}${p.cards.map((t, i) => bar(`tag:${i}`, 'tag', t,
       Math.max(0.4, (p.cards[i + 1] ?? p.summary) - t - 0.05), `<span>${i + 1}</span>`, { title: items[i]?.name })).join('')}</div>`;
@@ -4944,7 +4993,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     if (!id) { renderTimeline(); showTool(STUDIO_BAR.has(tool) ? tool : 'estilo'); return; }
     const k = kindOf(id);
     if (k === 'text' || k === 'voice') { curLine = +id.split(':')[1]; showTool('fala'); }
-    else showTool({ capa: 'capa', resumo: 'resumo', seg: 'video', painel: 'painel', tag: 'etiqueta', music: 'som', fx: 'som' }[k]);
+    else showTool({ capa: 'capa', resumo: 'resumo', seg: 'video', cam: 'camera', painel: 'painel', tag: 'etiqueta', music: 'som', fx: 'som' }[k]);
     renderTimeline();
   }
   function goItem(id) {  // tocar leva o cursor ao começo da barra (a etiqueta, à carta)
@@ -5142,6 +5191,17 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
         `<button type="button" data-pos="${k}" aria-pressed="${(hud.pos || 'alto') === k}">${l}</button>`).join('')}</div>
         ${range('hud', 'Tamanho', Math.round(sizes.hud[0] * 100), Math.round(sizes.hud[1] * 100), Math.round((hud.s || 1) * 100), '%', 5)}
         ${setNote('Arraste o painel no quadro para cima ou para baixo: ele encaixa no alto ou embaixo. Embaixo, a etiqueta que não cabe abaixo da carta vai para cima dela.')}`;
+      return;
+    }
+    if (tool === 'camera') {
+      const c = d.camera2 || {}, C = data?.camera, mode = c.hidden ? 'fora' : c.mode || 'canto';
+      box.innerHTML = `${head('Câmera frontal', mode === 'canto' && (c.x != null || c.s) ? '<button type="button" class="linkbtn" data-cam="reset">Voltar ao canto</button>' : '')}
+        <div class="seg" role="group" aria-label="Onde a câmera frontal fica" id="ed-cammode">${[['canto', 'No canto'], ['dividir', 'Tela dividida'], ['fora', 'Fora do vídeo']].map(([k, l]) =>
+          `<button type="button" data-cam="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>
+        ${mode === 'canto' && C ? range('cam', 'Tamanho', Math.round(C.sizes[0] * 100), Math.round(C.sizes[1] * 100), Math.round((c.s || 1) * 100), '%', 5) : ''}
+        ${setNote(mode === 'canto' ? 'Arraste a câmera no quadro para outro lugar, ou faça a pinça para mudar o tamanho.'
+          : mode === 'dividir' ? `O meio do vídeo fica ${C?.side === 'h' ? 'à esquerda' : 'em cima'} e a câmera frontal ${C?.side === 'h' ? 'à direita' : 'embaixo'}. As etiquetas acompanham as cartas na metade do vídeo.`
+          : 'O vídeo sai sem a câmera frontal. A gravação fica guardada: escolha No canto ou Tela dividida para ela voltar.')}`;
       return;
     }
     if (tool === 'etiqueta') {
@@ -5386,6 +5446,13 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       setPart('hud', { ...(b.dataset.pos === 'baixo' ? { pos: 'baixo' } : {}), ...(d.layout?.hud?.s ? { s: d.layout.hud.s } : {}) });
       renderTool(); push(); load();
     } else if (b.dataset.pick) { pick = b.dataset.pick; stage?.select(pick); renderTool(); }
+    else if (b.dataset.cam) {
+      remember();
+      const k = b.dataset.cam;
+      if (k === 'reset') setCam({ x: null, y: null, s: null }, true);
+      else setCam({ hidden: k === 'fora' || null, mode: k === 'fora' ? d.camera2?.mode : k }, true);
+      renderTool();
+    }
     else if (b.dataset.reset) {
       remember();
       const k = b.dataset.reset;
@@ -5527,6 +5594,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       const k = t.dataset.ctl;
       if (k === 'tsize' || k === 'tturn' || k === 'tdur') { textSlider(k, +t.value, true); return; }
       if (k === 'intro' || k === 'outro') { push(); renderTool(); return; }
+      if (k === 'cam') { push(); load(); renderTool(); return; }
       push();
     }
   });
@@ -5589,8 +5657,14 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     t.nextElementSibling.textContent = `${String(val).replace('.', ',')}${UNIT[k] || '%'}`;
     if (k === 'tsize' || k === 'tturn' || k === 'tdur') { textSlider(k, val, false); return; }
     if (k === 'intro' || k === 'outro') { setTime(k, val); renderTimeline(); seekTo(now); return; }
+    if (k === 'cam') {
+      stage?.set('cam', { s: val / 100 });
+      placeCam();
+      d.camera2 = { ...d.camera2, ...(val !== 100 ? { s: val / 100 } : {}) };
+      if (val === 100) delete d.camera2.s;
+      return;
+    }
     if (k === 'hud' || k === 'tag') {
-      stage?.set(k, { s: val / 100 });
       setPart(k, { ...(k === 'hud' && d.layout?.hud?.pos ? { pos: d.layout.hud.pos } : {}), ...(val !== 100 ? { s: val / 100 } : {}) });
       clearTimeout(sizeWait);
       sizeWait = setTimeout(load, 300);
@@ -5960,7 +6034,6 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
   $('#paid-label').textContent = selados ? 'Pago, total' : 'Pago';
   renderNewSets();
   syncDrop();
-  $('#send').textContent = kind === 'cadastro' ? 'Enviar e cadastrar' : selados ? 'Enviar e registrar' : 'Enviar e processar';
   syncNewQuota();
   syncPaidNote();
   renderNewVideo();
@@ -6007,52 +6080,221 @@ document.addEventListener('click', ev => { if (ev.target.closest('[data-terms]')
 // mesa); sem o HEIC no accept, o iPhone converte a foto para JPEG ao enviar
 const isPhoto = f => /^image\//.test(f?.type || '') || /\.(jpe?g|png|webp)$/i.test(f?.name || '');
 const PHOTO_KINDS = ['cadastro', 'lacrados'];
-const photoPicked = () => isPhoto(S.file) && PHOTO_KINDS.includes(newKind());
+// as mídias escolhidas (ou gravadas aqui): cada uma vira uma pipeline com as opções do formulário. A gravação com as duas
+// câmeras traz a frontal junto (`cam`, que vira a camada da câmera frontal no vídeo) e quanto ela começou depois (`offset`, s)
+S.files = [];
+let mediaSeq = 0;
+const photoPicked = () => S.files.length > 0 && S.files.every(m => isPhoto(m.file)) && PHOTO_KINDS.includes(newKind());
 const PHOTO_TIP = { cadastro: 'as cartas inteiras e sem reflexo', lacrados: 'os boosters lado a lado, sem um cobrir o outro' };
-const DROP_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>';
-let dropUrl = null;  // a miniatura do arquivo escolhido (um blob: do próprio aparelho)
+const mb = n => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',')} MB`;
+const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function mediaRow(m) {
+  const sub = [m.dur != null ? mmss(m.dur) : '', mb(m.file.size + (m.cam?.size || 0)), m.cam ? 'com a câmera frontal' : '',
+    m.held ? 'enviada, aguardando o limite' : ''].filter(Boolean).join(' · ');
+  return `<li class="mediarow${m.error ? ' bad' : ''}" data-media="${m.key}">
+    <span class="dropicon" aria-hidden="true">${isPhoto(m.file) ? `<img src="${m.url}" alt="">` : `<video src="${m.url}#t=0.5" muted playsinline preload="metadata"></video>`}
+      ${m.cam ? '<i class="mediacam"></i>' : ''}</span>
+    <span class="droptext"><strong>${esc(m.file.name)}</strong><small class="muted">${esc(sub)}</small>
+      ${m.error ? `<small class="error">${m.error}</small>` : ''}</span>
+    <button type="button" class="iconbtn" data-unmedia="${m.key}" aria-label="Tirar ${esc(m.file.name)}" ${S.uploading ? 'disabled' : ''}>✕</button></li>`;
+}
 function syncDrop() {
-  const kind = newKind(), photo = PHOTO_KINDS.includes(kind), f = S.file;
+  const kind = newKind(), photo = PHOTO_KINDS.includes(kind), n = S.files.length;
   $('#file').accept = photo ? 'video/*,image/jpeg,image/png,image/webp' : 'video/*';
-  $('#drop').classList.toggle('ready', !!f);
-  $('#drop-title').textContent = f ? f.name : photo ? 'Escolher o vídeo ou a foto' : 'Escolher o vídeo';
-  const size = f ? `${(f.size / 1048576).toFixed(f.size < 10485760 ? 1 : 0).replace('.', ',')} MB` : '';
-  $('#drop-sub').textContent = f ? size : photo ? `MP4 ou MOV, ou uma foto JPEG ou PNG com ${PHOTO_TIP[kind]}` : 'MP4 ou MOV, como sai da câmera do celular';
-  $('#drop-change').hidden = !f;
-  const icon = $('#drop .dropicon');
-  if (!f && dropUrl) { URL.revokeObjectURL(dropUrl); dropUrl = null; }
-  if (!f) { if (!icon.querySelector('svg')) icon.innerHTML = DROP_ICON; }
-  else if (icon.dataset.file !== f.name + f.size) {  // a miniatura: o primeiro quadro do vídeo (ou a foto) e a duração
-    if (dropUrl) URL.revokeObjectURL(dropUrl);
-    dropUrl = URL.createObjectURL(f);
-    icon.dataset.file = f.name + f.size;
-    icon.innerHTML = isPhoto(f) ? `<img src="${dropUrl}" alt="">` : `<video src="${dropUrl}#t=0.5" muted playsinline preload="metadata"></video>`;
-    const video = icon.querySelector('video');
-    if (video) video.onloadedmetadata = () => {
-      if (S.file !== f || !isFinite(video.duration)) return;
-      const s = Math.round(video.duration);
-      $('#drop-sub').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${size}`;
-    };
-  }
-  if (!f) delete icon.dataset.file;
+  const list = $('#media-list');
+  list.hidden = !n;
+  list.innerHTML = S.files.map(mediaRow).join('');
+  list.querySelectorAll('video').forEach(v => {
+    const m = S.files.find(x => x.key === +v.closest('[data-media]').dataset.media);
+    v.onloadedmetadata = () => { if (m && m.dur == null && isFinite(v.duration)) { m.dur = v.duration; v.closest('li').outerHTML = mediaRow(m); } };
+  });
+  $('#drop-title').textContent = n ? (photo ? 'Mais vídeos ou fotos' : 'Mais vídeos') : photo ? 'Escolher os vídeos ou as fotos' : 'Escolher os vídeos';
+  $('#drop-sub').textContent = n ? 'Cada um vira uma pipeline' : photo
+    ? `MP4 ou MOV, ou fotos JPEG ou PNG com ${PHOTO_TIP[kind]}. Cada um vira uma pipeline.` : 'MP4 ou MOV, como sai da câmera do celular. Cada um vira uma pipeline.';
+  $('#rec-sub').textContent = kind === 'cadastro' ? 'Pela câmera do aparelho' : 'Pela câmera do aparelho, com a frontal junto quando der';
+  const note = $('#media-note');
+  note.hidden = n < 2;
+  note.textContent = n < 2 ? '' : `${n} ${photo ? 'mídias' : 'vídeos'}: cada um vira uma pipeline, com as mesmas opções de baixo${
+    kind === 'cadastro' ? '' : ' (o valor pago vale para cada um)'}. Eles sobem um de cada vez.`;
+  $('#send').textContent = (kind === 'cadastro' ? 'Enviar e cadastrar' : kind === 'lacrados' ? 'Enviar e registrar' : 'Enviar e processar') + (n > 1 ? ` (${n})` : '');
   // a foto não gera vídeo: some o grupo do vídeo
   document.querySelectorAll('#new-form [data-video]').forEach(el => {
     el.hidden = !el.dataset.kinds.split(' ').includes(kind) || photoPicked();
   });
   if (kind === 'lacrados') syncPaidNote();
 }
-function pickFile(f) {
-  if (!f) return;
-  S.file = f;
+function addMedia(files, extra = {}) {
+  const list = [...files || []].filter(Boolean);
+  if (!list.length) return;
+  for (const f of list) S.files.push({ key: ++mediaSeq, file: f, url: URL.createObjectURL(f), dur: extra.dur ?? null, cam: null, offset: 0, ...extra });
   syncDrop();
   $('#new-error').hidden = true;
 }
-$('#file').onchange = e => pickFile(e.target.files[0]);
+const pickFile = f => addMedia([f]);  // o vídeo compartilhado da galeria entra como mais um
+function dropMedia(key) {
+  const m = S.files.find(x => x.key === key);
+  if (!m) return;
+  URL.revokeObjectURL(m.url);
+  S.files = S.files.filter(x => x !== m);
+  syncDrop();
+}
+function clearMedia() { S.files.forEach(m => URL.revokeObjectURL(m.url)); S.files = []; syncDrop(); }
+$('#file').onchange = e => { addMedia(e.target.files); e.target.value = ''; };
+$('#media-list').addEventListener('click', ev => { const b = ev.target.closest('[data-unmedia]'); if (b && !S.uploading) dropMedia(+b.dataset.unmedia); });
 const drop = $('#drop');
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); pickFile(e.dataTransfer.files[0]); });
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addMedia(e.dataTransfer.files); });
 function newError(html) { $('#new-error').innerHTML = html; $('#new-error').hidden = false; }
+// ---- gravar pelo cardline (docs/design.md, "Várias mídias e gravar"): a câmera de trás e, quando o aparelho deixa, a frontal
+// junto, como o Dual do Instagram. Cada câmera grava o próprio arquivo (MediaRecorder): a de trás é o vídeo da pipeline, e a
+// frontal vira a camada dela no vídeo (no canto; no Estúdio dá para mudar o lugar, o tamanho ou dividir a tela). O som vai só
+// na de trás. Sem as duas ao mesmo tempo (o iPhone, boa parte dos Android), grava uma só, e dá para trocar qual ----
+const REC_TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+const recType = () => REC_TYPES.find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+const recName = (type, tag = '') => { const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `gravacao-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${tag}.${/mp4/.test(type) ? 'mp4' : 'webm'}`; };
+async function openRecorder() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    notice('Não dá para gravar aqui', location.protocol === 'https:' ? 'Este navegador não grava vídeo pela página. Grave com a câmera do aparelho e escolha o vídeo.'
+      : 'A câmera só abre pelo endereço seguro (https://cardline.com.br). Pela rede de casa, grave com a câmera do aparelho e escolha o vídeo.');
+    return;
+  }
+  const canDual = newKind() !== 'cadastro';  // o cadastro não gera vídeo: a frontal não teria onde aparecer
+  let back = null, front = null, facing = 'environment', dual = false, dualOk = false, recs = [], t0 = 0, tick = 0, lock = null, result = null;
+  $('#dlgbody').innerHTML = `<div class="recview" id="recview">
+    <header class="ed-top"><button class="iconbtn close" type="button" data-close aria-label="Fechar sem gravar">✕</button>
+      <div class="ed-title"><h2 id="rec-title">Gravar</h2><span class="ed-state" id="rec-state" aria-live="polite">Abrindo a câmera…</span></div>
+      <button type="button" class="btn ghost small" id="rec-dual" aria-pressed="false" aria-label="Gravar com as duas câmeras" hidden>2 câmeras</button></header>
+    <div class="recstage" id="rec-stage"><video class="recmain" id="rec-main" playsinline muted autoplay></video>
+      <video class="recpip" id="rec-pip" playsinline muted autoplay hidden></video>
+      <video class="recreview" id="rec-review" playsinline controls hidden></video></div>
+    <div class="recbar" id="rec-bar">
+      <button type="button" class="iconbtn" id="rec-flip" aria-label="Trocar de câmera" title="Trocar de câmera">${ICON('<path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><path d="M9.5 13.5a2.5 2.5 0 0 0 4.6 1.3M14.5 12.5a2.5 2.5 0 0 0-4.6-1.3"/>')}</button>
+      <button type="button" class="recbtn" id="rec-go" aria-label="Começar a gravar" disabled><i></i></button>
+      <span class="recspace"></span></div>
+    <div class="recdone" id="rec-done" hidden><button type="button" class="btn ghost" id="rec-again">Gravar de novo</button>
+      <button type="button" class="btn" id="rec-use">Usar este vídeo</button></div></div>`;
+  $('#dlg').className = 'dlg eddlg recdlg';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const q = s => $('#dlgbody').querySelector(s), state = t => { q('#rec-state').textContent = t; };
+  const stop = s => s?.getTracks().forEach(t => t.stop());
+  const live = s => !!s && s.getVideoTracks().every(t => t.readyState === 'live' && !t.muted);
+  async function open() {
+    stop(back); stop(front); back = front = null;
+    try {
+      back = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: { ideal: facing },
+        width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
+    } catch (e) {
+      state('');
+      q('#rec-stage').innerHTML = `<p class="recmsg">${e.name === 'NotAllowedError' ? 'A câmera foi negada. Libere a câmera e o microfone para o cardline nas permissões do navegador e abra de novo.'
+        : `A câmera não abriu (${esc(e.message || e.name)}).`}</p>`;
+      return;
+    }
+    q('#rec-main').srcObject = back;
+    if (canDual && facing === 'environment' && dual !== null) {  // tenta a frontal junto: vale se as duas continuam vivas
+      front = await frontCamera(back);
+      if (front) await new Promise(r => setTimeout(r, 700));
+      dualOk = !!front && live(back) && live(front);
+      if (!dualOk) { stop(front); front = null; if (!live(back)) return open(); }
+      if (dual === false && dualOk && !open.asked) { dual = true; open.asked = true; }  // na primeira vez, já liga
+    }
+    q('#rec-dual').hidden = !dualOk;
+    syncPip();
+    q('#rec-go').disabled = false;
+    state(dualOk && dual ? 'A frontal entra no canto do vídeo' : canDual && facing === 'environment' && !dualOk
+      ? 'Este aparelho não grava as duas câmeras juntas' : 'Pronto para gravar');
+  }
+  async function frontCamera(main) {  // a frontal pelo lado (facingMode); sem ele (webcam, câmera sem lado), outra câmera do aparelho
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: 'user' }, ...size } }); } catch { /* tenta pelo aparelho */ }
+    const mainId = main.getVideoTracks()[0]?.getSettings().deviceId;
+    const others = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== mainId)
+      .sort((a, b) => /front|frontal|user|selfie/i.test(b.label) - /front|frontal|user|selfie/i.test(a.label));
+    for (const d of others.slice(0, 2)) {
+      try { return await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, ...size } }); } catch { /* a próxima */ }
+    }
+    return null;
+  }
+  function syncPip() {
+    const on = !!(front && dual && dualOk);
+    q('#rec-pip').hidden = !on;
+    q('#rec-dual').setAttribute('aria-pressed', on);
+    q('#rec-dual').textContent = on ? '2 câmeras' : '1 câmera';
+    q('#rec-pip').srcObject = on ? front : null;
+    q('#rec-flip').style.visibility = on ? 'hidden' : '';  // some sem tirar o lugar: o botão de gravar fica no meio
+    q('#rec-main').classList.toggle('mirror', facing === 'user');
+  }
+  function clock() {
+    const s = Math.floor((performance.now() - t0) / 1000);
+    q('#rec-title').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  function record() {
+    const type = recType(), list = [{ stream: back, bits: 10e6 }];
+    if (front && dual && dualOk) list.push({ stream: new MediaStream(front.getVideoTracks()), bits: 2.5e6 });
+    recs = list.map(({ stream, bits }) => {
+      const r = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: bits });
+      const x = { r, parts: [], at: 0 };
+      r.ondataavailable = e => { if (e.data.size) x.parts.push(e.data); };
+      r.onstart = () => { x.at = performance.now(); };
+      return x;
+    });
+    recs.forEach(x => x.r.start(1000));
+    t0 = performance.now();
+    tick = setInterval(clock, 250);
+    clock();
+    navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {});
+    q('#rec-go').classList.add('on');
+    q('#rec-go').setAttribute('aria-label', 'Parar de gravar');
+    q('#rec-flip').disabled = true;
+    q('#rec-dual').disabled = true;
+    q('.close').hidden = true;
+    state('Gravando');
+  }
+  async function finish() {
+    clearInterval(tick);
+    lock?.release().catch(() => {}); lock = null;
+    await Promise.all(recs.map(x => new Promise(res => { x.r.onstop = res; x.r.stop(); })));
+    const type = recs[0].r.mimeType || recType() || 'video/webm', name = recName(type);
+    const file = new File(recs[0].parts, name, { type: type.split(';')[0] });
+    const cam = recs[1] ? new File(recs[1].parts, recName(type, '-frontal'), { type: type.split(';')[0] }) : null;
+    result = { file, cam, offset: recs[1] ? (recs[1].at - recs[0].at) / 1000 : 0, dur: (performance.now() - t0) / 1000 };
+    stop(back); stop(front); back = front = null;
+    const rv = q('#rec-review');
+    rv.src = URL.createObjectURL(file);
+    rv.hidden = false;
+    q('#rec-main').hidden = q('#rec-pip').hidden = true;
+    q('#rec-bar').hidden = true;
+    q('#rec-done').hidden = false;
+    q('.close').hidden = false;
+    q('#rec-title').textContent = 'Gravado';
+    state(`${mmss(result.dur)} · ${mb(file.size + (cam?.size || 0))}${cam ? ' · com a câmera frontal' : ''}`);
+  }
+  q('#rec-go').onclick = () => { if (recs.length && recs[0].r.state === 'recording') finish(); else record(); };
+  q('#rec-flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; q('#rec-go').disabled = true; open(); };
+  q('#rec-dual').onclick = () => { dual = !dual; syncPip(); state(dual ? 'A frontal entra no canto do vídeo' : 'Só a câmera de trás'); };
+  q('#rec-again').onclick = () => {
+    URL.revokeObjectURL(q('#rec-review').src);
+    result = null; recs = [];
+    q('#rec-review').hidden = true; q('#rec-review').removeAttribute('src');
+    q('#rec-main').hidden = false; q('#rec-bar').hidden = false; q('#rec-done').hidden = true;
+    q('#rec-go').classList.remove('on'); q('#rec-go').setAttribute('aria-label', 'Começar a gravar');
+    q('#rec-flip').disabled = false; q('#rec-dual').disabled = false;
+    q('#rec-title').textContent = 'Gravar';
+    open();
+  };
+  q('#rec-use').onclick = () => { const x = result; result = null; $('#dlg').close(); if (x) addMedia([x.file], { cam: x.cam, offset: x.offset, dur: x.dur }); };
+  $('#dlg').addEventListener('close', () => {
+    clearInterval(tick);
+    recs.forEach(x => { if (x.r.state !== 'inactive') x.r.stop(); });
+    stop(back); stop(front);
+    lock?.release().catch(() => {});
+    const rv = q('#rec-review');
+    if (rv?.src) URL.revokeObjectURL(rv.src);
+  }, { once: true });
+  open();
+}
+$('#rec-open').onclick = openRecorder;
 // o vídeo vai em partes (o Cloudflare, no plano grátis, recusa requisições com mais de 100 MB), cada uma com até
 // 3 tentativas; uma parte que o servidor já tinha (a resposta se perdeu) não é enviada de novo
 function sendPart(url, blob, onProgress) {  // XHR: o fetch não informa o progresso do envio
@@ -6088,21 +6330,14 @@ async function uploadVideo(file, onProgress) {
   }
   return id;
 }
-$('#new-form').onsubmit = async ev => {
-  ev.preventDefault();
-  if (S.uploading) return;
-  if (!S.file) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', lacrados: 'Escolha o vídeo ou a foto dos boosters.' }[newKind()]
-    || 'Escolha o vídeo da abertura.'); return; }
-  if (isPhoto(S.file) && !PHOTO_KINDS.includes(newKind())) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.'); return; }
-  const paidRaw = $('#paid').value.trim();
-  const paid = paidRaw ? parseMoney(paidRaw) : null;
-  if (paidRaw && paid == null) { newError('Valor pago inválido.'); return; }
-  const kind = newKind();
-  const params = new URLSearchParams({ filename: S.file.name, kind, verify: $('#opt-verify').checked, game: S.game,
+// as opções do formulário, iguais para todas as mídias (a foto não gera vídeo, então ela vai sem as opções dele)
+function newParams(file) {
+  const paidRaw = $('#paid').value.trim(), paid = paidRaw ? parseMoney(paidRaw) : null, kind = newKind(), photo = isPhoto(file);
+  const params = new URLSearchParams({ filename: file.name, kind, verify: $('#opt-verify').checked, game: S.game,
     detect_foil: $('#opt-foil').checked && kind !== 'lacrados' && !$('#foil-row').hidden,
     partners: kind === 'abertura' && $('#opt-partners').checked });
   if (kind === 'abertura' || kind === 'lacrados') {
-    const v = newVideo, video = v.overlay && !photoPicked();  // a foto não gera vídeo
+    const v = newVideo, video = v.overlay && !photo;  // a foto não gera vídeo
     params.set('paid_currency', newCurrency);
     params.set('overlay', video);
     params.set('narration', video && v.narration);
@@ -6122,41 +6357,81 @@ $('#new-form').onsubmit = async ev => {
   }
   const hint = kind === 'cadastro' ? newSets.join(',') : $('#new-set').value;
   if (hint) params.set(kind === 'cadastro' && newSetsAuto ? 'more_sets' : 'set_hint', hint);  // no cadastro automático, os sets entram a mais
-  if (kind === 'cadastro' && newMode && !photoPicked()) params.set('video_mode', newMode);
+  if (kind === 'cadastro' && newMode && !photo) params.set('video_mode', newMode);
   if (kind === 'cadastro') {  // as listas em que as cartas entram, além da coleção (ou só elas, com a coleção desligada)
     if (!$('#opt-collection').checked) params.set('collection', 'false');
     const ids = newLists.filter(k => k !== 'new');
     if (ids.length) params.set('lists', ids.join(','));
     if (newListDraft && newLists.includes('new')) { params.set('new_list', newListDraft.name); params.set('new_list_kind', newListDraft.kind); }
   }
-  const file = S.file, mb = n => (n / 1048576).toFixed(0);
-  const show = sent => {
-    const p = file.size ? Math.min(1, sent / file.size) : 0;
-    $('#upload-bar').style.width = `${(p * 100).toFixed(1)}%`;
-    $('#upload-text').textContent = p < 1 ? `Enviando ${(p * 100).toFixed(0)}% (${mb(sent)} de ${mb(file.size)} MB)` : isPhoto(file) ? 'Conferindo a foto…' : 'Conferindo o vídeo…';
-  };
+  return params;
+}
+$('#new-form').onsubmit = async ev => {
+  ev.preventDefault();
+  if (S.uploading) return;
+  const kind = newKind();
+  if (!S.files.length) { newError({ cadastro: 'Escolha o vídeo ou a foto das cartas.', lacrados: 'Escolha o vídeo ou a foto dos boosters.' }[kind]
+    || 'Escolha o vídeo da abertura.'); return; }
+  if (!PHOTO_KINDS.includes(kind) && S.files.some(m => isPhoto(m.file))) { newError('A abertura precisa do vídeo: a foto vale no cadastro de coleção e nos selados.'); return; }
+  const paidRaw = $('#paid').value.trim();
+  if (paidRaw && parseMoney(paidRaw) == null) { newError('Valor pago inválido.'); return; }
+  const queue = [...S.files], many = queue.length > 1, made = [], fails = [];
+  let held = 0, listIds = null;  // a lista nova do cadastro nasce no primeiro envio; os outros entram nela
   S.uploading = true; $('#upload').hidden = false; $('#send').disabled = true; $('#new-error').hidden = true;
-  show(0);
-  let upload = null;
-  try {
-    upload = await uploadVideo(file, show);
-    show(file.size);
-    params.set('upload', upload);
-    const body = await api('/api/runs?' + params, { method: 'POST' });
-    upload = null;
-    if (S.me && body.prefs) S.me.prefs = body.prefs;  // a próxima nova pipeline começa com estas opções
-    loadQuota();
-    S.file = null; $('#new-form').reset();
+  syncDrop();
+  for (const [k, m] of queue.entries()) {
+    const total = m.file.size + (m.cam?.size || 0), lead = many ? `${k + 1} de ${queue.length} · ` : '';
+    const show = sent => {
+      const p = total ? Math.min(1, sent / total) : 0;
+      $('#upload-bar').style.width = `${(p * 100).toFixed(1)}%`;
+      $('#upload-text').textContent = lead + (p < 1 ? `Enviando ${(p * 100).toFixed(0)}% (${(sent / 1048576).toFixed(0)} de ${(total / 1048576).toFixed(0)} MB)`
+        : isPhoto(m.file) ? 'Conferindo a foto…' : 'Conferindo o vídeo…');
+    };
+    m.error = null;
+    show(0);
+    const params = newParams(m.file), ups = [];
+    if (listIds) { params.delete('new_list'); params.delete('new_list_kind'); params.set('lists', listIds.join(',')); }
+    try {
+      ups.push(await uploadVideo(m.file, show));
+      params.set('upload', ups[0]);
+      if (m.cam && params.get('overlay') === 'true') {  // a câmera frontal: só a abertura e os selados geram vídeo
+        ups.push(await uploadVideo(m.cam, n => show(m.file.size + n)));
+        params.set('camera2', ups[1]);
+        params.set('camera2_offset', (m.offset || 0).toFixed(3));
+      }
+      show(total);
+      const body = await api('/api/runs?' + params, { method: 'POST' });
+      ups.length = 0;
+      if (body.lists?.length && params.has('new_list')) listIds = body.lists;
+      if (S.me && body.prefs) S.me.prefs = body.prefs;  // a próxima nova pipeline começa com estas opções
+      if (body.held) held++;
+      made.push(body.id);
+      URL.revokeObjectURL(m.url);
+      S.files = S.files.filter(x => x !== m);
+    } catch (e) {
+      m.error = e.detail?.run_id ? `${esc(e.detail.message)} <a href="#/pipelines/${e.detail.run_id}">Abrir pipeline #${e.detail.run_id}</a>` : esc(e.message);
+      fails.push(m);
+      ups.forEach(id => api(`/api/uploads/${id}`, { method: 'DELETE' }).catch(() => {}));  // não deixa o vídeo parado no servidor
+    }
     syncDrop();
-    location.hash = `#/pipelines/${body.id}`;
-    await refresh();
-  } catch (e) {
-    if (e.detail?.run_id) newError(`${esc(e.detail.message)} <a href="#/pipelines/${e.detail.run_id}">Abrir pipeline #${e.detail.run_id}</a>`);
-    else newError(esc(e.message));
-    if (upload) api(`/api/uploads/${upload}`, { method: 'DELETE' }).catch(() => {});  // não deixa o vídeo parado no servidor
-  } finally {
-    S.uploading = false; S.xhr = null; $('#upload').hidden = true; syncNewQuota();
   }
+  S.uploading = false; S.xhr = null; $('#upload').hidden = true;
+  loadQuota();
+  if (!fails.length) {
+    $('#new-form').reset();
+    clearMedia();
+    location.hash = made.length === 1 ? `#/pipelines/${made[0]}` : '#/pipelines';
+    if (held) notice(held === 1 ? 'Uma pipeline ficou aguardando' : `${held} pipelines ficaram aguardando`,
+      'O limite de hoje do plano já foi usado: coloque para rodar quando ele liberar.');
+    await refresh();
+  } else {
+    syncDrop();
+    newError(fails.length === 1 && !many ? fails[0].error : made.length
+      ? `${made.length} ${made.length === 1 ? 'pipeline criada' : 'pipelines criadas'}; ${fails.length === 1 ? 'uma mídia não foi' : `${fails.length} mídias não foram`}: veja na lista.`
+      : 'Nenhuma mídia foi enviada: veja o motivo de cada uma na lista.');
+    if (made.length) refresh();
+  }
+  syncNewQuota();
 };
 window.addEventListener('beforeunload', e => { if (S.uploading) e.preventDefault(); });
 // "Compartilhar" um vídeo da galeria para o cardline instalado: o service worker (sw.js) o guardou no aparelho, e aqui

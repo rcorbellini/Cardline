@@ -575,6 +575,7 @@ class RunPatch(BaseModel):
     logo: str | None = None  # logo do vídeo (nome em data/logos); null tira
     colors: dict | None = None  # cores do overlay {"panel", "accent", "text"}; null volta às padrão
     layout: dict | None = None  # o lugar das peças do vídeo mexidas no Estúdio ({"logo": {x, y, s, r, o}, "brand": …}); null volta ao padrão
+    camera2: dict | None = None  # a camada da câmera frontal ({mode, x, y, s, hidden, offset}); null volta ao canto padrão
     timeline: dict | None = None  # os tempos mexidos na linha do tempo do Estúdio ({"intro": s, "outro": s}); null volta ao padrão
     turn: int | None = None  # o giro do vídeo enviado, em graus no sentido do relógio (90, 180, 270); 0 ou null tira
     top_cards: bool | None = None  # as 3 cartas mais valiosas que podem sair no booster, na capa
@@ -2029,7 +2030,11 @@ def create_app(settings: Settings) -> FastAPI:
         game: str = "lorcana", partners: bool = False, colors: str | None = None, layout: str | None = None, timeline: str | None = None, top_cards: bool = False, mute: bool = False,
         list_progress: bool = False, brand: bool = True, detect_foil: bool = False, more_sets: str | None = None, video_mode: str | None = None,
         lists: str | None = None, new_list: str | None = None, new_list_kind: str = "colecao", collection: bool = True,
+        camera2: str | None = None, camera2_offset: float = 0.0,
     ):
+        """Cria uma pipeline com o vídeo (ou a foto) enviado. `camera2`: o envio da câmera frontal gravada junto pelo
+        cardline (as duas câmeras do celular), que vira a camada dela no vídeo; `camera2_offset`, quantos segundos ela
+        começou depois do vídeo principal."""
         if kind not in pipeline.KINDS:
             raise HTTPException(400, "Tipo de pipeline deve ser abertura, cadastro ou selados.")
         if game not in games.GAMES:
@@ -2079,6 +2084,12 @@ def create_app(settings: Settings) -> FastAPI:
             if new_list and list_ids and (new_list_kind == "deck" or any(
                     con().execute("SELECT exclusive FROM lists WHERE id = ?", (i,)).fetchone()[0] for i in list_ids)):
                 raise HTTPException(400, "Uma lista exclusiva fica sozinha na pipeline: escolha só ela, ou só listas compartilhadas.")
+        cam = None
+        if camera2:  # a câmera frontal: só a abertura e os selados geram vídeo
+            if kind not in pipeline.VIDEO_KINDS:
+                raise HTTPException(400, "A câmera frontal entra no vídeo com os preços, que o cadastro de coleção não gera.")
+            if my_upload(camera2)["size"] != my_upload(camera2)["total"]:
+                raise HTTPException(400, "O envio da câmera frontal ainda não terminou.")
         if upload_id:  # o vídeo já chegou em partes (/api/uploads)
             up = my_upload(upload_id)
             if up["size"] != up["total"]:
@@ -2110,9 +2121,18 @@ def create_app(settings: Settings) -> FastAPI:
             else:
                 try:
                     probe(tmp)
+                    if Path(filename).suffix.lower() == ".webm":  # a gravação feita pelo cardline, no navegador
+                        video_mod.fix_recording(tmp)
                 except SystemExit as e:
                     raise HTTPException(400, "O arquivo não parece ser um vídeo nem uma foto." if kind in photos.KINDS
                                         else "O arquivo não parece ser um vídeo.") from e
+            if camera2:
+                cam = uploads.pop(camera2)  # daqui em diante, o finally apaga o que sobrar
+                try:
+                    probe(cam["path"])
+                    video_mod.fix_recording(cam["path"])
+                except SystemExit as e:
+                    raise HTTPException(400, "O vídeo da câmera frontal não abriu: grave de novo.") from e
             created = None
             try:
                 if new_list:  # a lista nova só nasce agora, com o envio pronto (se falhar, ela não fica sobrando)
@@ -2135,6 +2155,8 @@ def create_app(settings: Settings) -> FastAPI:
                     lists=list_ids or None, list_progress=list_progress, brand=brand, detect_foil=detect_foil,
                     more_sets=[c.strip() for c in more_sets.split(",") if c.strip()] if more_sets else None,
                     video_mode=video_mode or None, collection=collection,
+                    camera2=cam["path"] if cam else None, camera2_offset=camera2_offset,
+                    camera2_name=cam["name"] if cam else None,
                 )
             except pipeline.DuplicateVideo as e:
                 if created:
@@ -2150,6 +2172,8 @@ def create_app(settings: Settings) -> FastAPI:
                 raise HTTPException(400, str(e)) from e
         finally:
             tmp.unlink(missing_ok=True)
+            if cam:
+                cam["path"].unlink(missing_ok=True)
         # a próxima pipeline começa com as opções desta (a liberação para os parceiros não: ela vale por vídeo e
         # precisa ser ligada de novo a cada envio)
         used = {"verify": bool(verify), "detect_foil": detect_foil} if kind != "lacrados" else {}
@@ -2163,11 +2187,11 @@ def create_app(settings: Settings) -> FastAPI:
             used["list_progress"] = list_progress
         prefs = auth.save_prefs(con(), me(), used)
         if hold:
-            return {"id": run_id, "held": True, "prefs": prefs,
+            return {"id": run_id, "held": True, "prefs": prefs, "lists": list_ids,
                     "message": plans.blocked(kind, plans.limits(con(), settings, user)[kind])
                     + " A pipeline ficou aguardando: coloque para rodar quando o limite liberar."}
         runner.wake()
-        return {"id": run_id, "held": False, "prefs": prefs}
+        return {"id": run_id, "held": False, "prefs": prefs, "lists": list_ids}
 
     @app.post("/api/runs/{run_id}/release")
     def run_release(run_id: int):
@@ -2724,6 +2748,9 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
             if "turn" in sent:
                 pipeline.update_video_option(settings, run_id, "turn", overlay_mod.parse_turn(body.turn))
+            if "camera2" in sent:
+                current = json.loads(run_row(run_id, write=True)["options"]).get("camera2")
+                pipeline.update_video_option(settings, run_id, "camera2", overlay_mod.parse_camera(body.camera2, current))
             if "top_cards" in sent and body.top_cards is not None:
                 if run_row(run_id)["kind"] != "abertura":
                     raise ValueError("As cartas mais valiosas na capa são da abertura de booster.")
@@ -2894,8 +2921,10 @@ def create_app(settings: Settings) -> FastAPI:
         else:
             frame = b""
         money = studio_money((currency or "").upper() or options.get("currency"))
-        parts = overlay_mod.studio_parts(settings, overlay_mod.turned_scan({**scan, "kind": run["kind"]}, turn), money, size, t,
-                                         theme, spots)
+        cam = studio_camera(folder, options.get("camera2"), size)
+        split = overlay_mod.split_side(size) if cam and cam.get("mode") == "dividir" and not cam.get("hidden") else None
+        parts = overlay_mod.studio_parts(settings, overlay_mod.split_scan(overlay_mod.turned_scan({**scan, "kind": run["kind"]}, turn), split),
+                                         money, size, t, theme, spots)
         names = {}
         if sealed:
             names = {r["code"]: r["name"] for r in con().execute("SELECT code, name FROM sets")}
@@ -2903,7 +2932,24 @@ def create_app(settings: Settings) -> FastAPI:
                     "label": f"{n} · {c.get('set_name') or names.get(c['set'], 'Booster') if sealed else overlay_mod.card_name(c)}"}
                    for n, c in enumerate(items, 1)]
         return {"size": list(size), "t": t, "frame": "data:image/jpeg;base64," + base64.b64encode(frame).decode() if frame else None,
-                "turn": turn, "turn_hint": hint, "moments": moments, "plan": studio_plan(run, options, items, info.duration), **parts}
+                "turn": turn, "turn_hint": hint, "moments": moments, "plan": studio_plan(run, options, items, info.duration),
+                "camera": cam, **parts}
+
+    def studio_camera(folder: Path, cam: dict | None, size: tuple[int, int]) -> dict | None:
+        """A camada da câmera frontal para o Estúdio: o que está guardado, a proporção da gravação e a caixa dela no canto (o
+        centro e o tamanho em frações do quadro, pelo mesmo `camera_box` do vídeo), e como a tela se divide."""
+        if not cam or not (folder / cam["file"]).is_file():
+            return None
+        try:
+            info = probe(folder / cam["file"])
+        except SystemExit:
+            return None
+        W, H = size
+        x0, y0, w, h = overlay_mod.camera_box({**cam, "s": 1}, size, (info.width, info.height))
+        x1, y1, w1, h1 = overlay_mod.camera_box(cam, size, (info.width, info.height))
+        return {**cam, "aspect": info.width / max(1, info.height), "duration": info.duration, "side": overlay_mod.split_side(size),
+                "box": {"x": (x1 + w1 / 2) / W, "y": (y1 + h1 / 2) / H, "w": w / W, "h": h / H, "s": cam.get("s") or 1},
+                "sizes": list(overlay_mod.CAM_SIZES)}
 
     def studio_plan(run, options: dict, items: list[dict], duration: float) -> dict:
         """Os tempos do vídeo como ele vai sair, com os tempos mexidos na linha do tempo: a capa, cada carta, o resumo e os
@@ -2934,6 +2980,21 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             with preview_lock:
                 path = video_mod.preview_copy(video, settings.root / run["dir"] / "previa.mp4")
+        except (ValueError, SystemExit) as e:
+            raise HTTPException(502, str(e)) from e
+        return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, max-age=3600"})
+
+    @app.get("/api/runs/{run_id}/studio/camera")
+    def studio_camera_video(run_id: int):
+        """A cópia leve da câmera frontal, para a prévia do Estúdio tocar junto com a do vídeo. Só o dono vê a gravação."""
+        run = run_row(run_id, write=True)
+        cam = json.loads(run["options"]).get("camera2")
+        folder = settings.root / run["dir"]
+        if not cam or not (folder / cam["file"]).is_file():
+            raise HTTPException(404, "Esta pipeline não tem a câmera frontal.")
+        try:
+            with preview_lock:
+                path = video_mod.preview_copy(folder / cam["file"], folder / "previa-camera2.mp4")
         except (ValueError, SystemExit) as e:
             raise HTTPException(502, str(e)) from e
         return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "private, max-age=3600"})

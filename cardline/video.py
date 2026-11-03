@@ -239,6 +239,21 @@ def share_copy(src: Path, out: Path, limit: int = SHARE_LIMIT) -> Path:
     return out
 
 
+def fix_recording(path: Path) -> bool:
+    """O vídeo gravado no navegador (MediaRecorder em WebM) sai sem a duração no cabeçalho, e o ffmpeg vê 0 s. Copiar as
+    trilhas para um arquivo novo, sem recodificar, escreve a duração e o índice. Devolve se mexeu."""
+    if probe(path).duration > 0:
+        return False
+    part = path.with_name(path.name + ".fix")
+    done = subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(path), "-map", "0", "-c", "copy", "-f", "matroska"
+                           if path.suffix.lower() != ".webm" else "webm", str(part)], capture_output=True)
+    if done.returncode != 0 or probe(part).duration <= 0:
+        part.unlink(missing_ok=True)
+        return False
+    part.replace(path)
+    return True
+
+
 def preview_copy(src: Path, out: Path, short_side: int = 540) -> Path:
     """A cópia leve do vídeo enviado para a prévia do Estúdio tocar no celular (H.264, `short_side` no lado menor, 30
     quadros, o som em AAC). Fica guardada até o vídeo de origem mudar."""

@@ -1137,6 +1137,32 @@ abertura".
   `flex: 1 1 0; width: 0`: só com `min-width: 0`, a largura mínima da linha continua sendo o texto inteiro, e a coluna do
   lado da página da pipeline alargava em 320 px.
 
+### Várias mídias e gravar (02/11/2026, pedido do dono)
+O dono pediu para escolher mais de uma mídia ("cada mídia deriva uma pipe nova com as configurações selecionadas") e para
+gravar direto do cardline, com as duas câmeras quando der, a frontal pequena num canto e editável depois (dividir a tela,
+reposicionar). A pesquisa (curta): o **Dual** do Instagram grava a traseira e põe a frontal num retângulo pequeno que se
+arrasta para qualquer lugar ([PetaPixel](https://petapixel.com/2022/07/29/instagram-launches-new-dual-camera-feature-similar-to-bereal),
+[Business Insider](https://www.businessinsider.in/tech/apps/news/how-to-use-dual-camera-feature-on-instagram/articleshow/93295328.cms));
+o **Snapchat** também divide a tela, em cima e embaixo ou lado a lado ([Android Headlines](https://www.androidheadlines.com/2022/08/snapchat-dual-camera-feature.html)).
+No navegador, abrir as duas câmeras ao mesmo tempo funciona em parte dos Android e não no iPhone
+([WebKit, bug 238492](https://bugs.webkit.org/show_bug.cgi?id=238492)): o cardline tenta e confere se as duas continuam vivas.
+- **As mídias são uma lista** (`.medialist`): uma linha por vídeo ou foto, com a miniatura, o nome, a duração e o tamanho
+  ("com a câmera frontal" na gravação dupla, e um retângulo claro no canto da miniatura) e o ✕. Embaixo, lado a lado no
+  computador e um embaixo do outro no celular, as duas linhas tracejadas de sempre: **Escolher os vídeos** (vira "Mais vídeos")
+  e **Gravar agora**. Com duas ou mais, o rodapé diz que cada uma vira uma pipeline com as mesmas opções, e o Enviar mostra a
+  conta ("Enviar e processar (3)"). Elas sobem uma de cada vez ("2 de 3 · Enviando 40%"); a que falha fica na lista, com o
+  motivo em vermelho, e as outras seguem. Uma só vai para a página dela; várias, para Pipelines.
+- **Gravar é uma tela inteira escura** (`.recdlg`), como o app de câmera: o fundo preto e as cores do tema escuro em qualquer
+  tema (o vidro claro sobre o preto ficava sem contraste), o ✕ e o tempo no alto, o botão redondo vermelho no meio do pé (vira
+  um quadrado gravando) e, à esquerda, trocar de câmera. Com as duas câmeras, a frontal fica no canto de baixo, como sai no
+  vídeo, espelhada só na prévia (como toda câmera de selfie), e o **2 câmeras / 1 câmera** do alto troca. Parar mostra o
+  vídeo gravado com **Gravar de novo** e **Usar este vídeo** (o principal). O ✕ some enquanto grava.
+- **No Estúdio, a camada Câmera** (roxa, logo abaixo do Vídeo): "No canto", "Tela dividida" ou "Fora do vídeo" (listrada). A
+  ferramenta tem o seletor dos três, o **Tamanho** (de 50% a 200%) e "Voltar ao canto". No canto, a câmera é uma peça do
+  quadro (arrastar e pinça); a cópia leve dela (`/studio/camera`) toca no fundo, no lugar da peça, junto com o vídeo. Dividida,
+  a prévia sobe o vídeo 25% e põe a câmera na outra metade, como o vídeo gerado, e a etiqueta vem do servidor já na metade do
+  vídeo. A camada é de um vídeo: não vai para a próxima pipeline nem para os modelos.
+
 ### O card do deslizar (23/10/2026, pedido do dono)
 Acima do bloco das cartas (ou dos boosters) da pipeline, um `tipCard` ("Deslize para editar", id
 `pipeline-deslizar`) ensina o gesto da lista: uma linha de mentira (o número, as duas imagens e duas barras de

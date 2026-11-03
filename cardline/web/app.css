@@ -983,6 +983,19 @@ code { background: var(--panel-2); border-radius: 6px; padding: 1px 6px; font-si
 .droptext { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .droptext strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .droptext small { font-size: 12.5px; }
+/* as mídias da nova pipeline: uma linha por vídeo ou foto (cada uma vira uma pipeline), e embaixo o escolher e o gravar */
+.media { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.medialist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mediarow { display: flex; align-items: center; gap: 12px; padding: 8px 6px 8px 10px; border-radius: 16px; min-width: 0;
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+.mediarow .dropicon { position: relative; height: 64px; }
+.mediarow .error { font-size: 12.5px; margin: 2px 0 0; }
+.mediarow.bad { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--down) 60%, transparent); }
+.mediacam { position: absolute; right: 3px; bottom: 3px; width: 34%; aspect-ratio: 3 / 4; border-radius: 4px; background: #c9ccd8;
+  box-shadow: 0 0 0 1.5px #fff; }
+.mediaadd { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.drop.recopen { font: inherit; color: inherit; text-align: left; width: 100%; }
+.recopen .dropicon svg circle + circle { fill: #e5484d; stroke: none; }
 .vdots { display: inline-flex; gap: 3px; vertical-align: -2px; margin-right: 6px; }
 .vdots i { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
@@ -2483,7 +2496,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-cover span { position: relative; font-size: 12px; font-weight: 650; color: #fff; background: rgb(0 0 0 / .55); padding: 4px 10px; border-radius: 999px; }
 /* a linha do tempo: uma camada por linha, o cursor fixo no meio e a linha correndo por baixo dele (CapCut). As cores das camadas
    são as mesmas nos dois temas: ficam sobre o poço da linha do tempo, com o texto branco */
-.ed { --ed-video: #5a4a3c; --ed-capa: #6f56d9; --ed-panel: #2f6fdb; --ed-tag: #b7800f; --ed-text: #c93f74; --ed-voice: #178f6c;
+.ed { --ed-cam: #8a4fc4; --ed-video: #5a4a3c; --ed-capa: #6f56d9; --ed-panel: #2f6fdb; --ed-tag: #b7800f; --ed-text: #c93f74; --ed-voice: #178f6c;
   --ed-music: #2584ad; --ed-fx: #b9521c; }
 .ed-tl { position: relative; height: min(var(--tlh, 250px), clamp(150px, 27dvh, 250px)); border-radius: 14px; overflow: hidden;
   background: color-mix(in srgb, var(--text) 7%, transparent); }
@@ -2520,6 +2533,8 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
   color: #fff; background: rgb(10 12 22 / .88); text-align: center; pointer-events: none; }
 .ed-it.hold { background: repeating-linear-gradient(135deg, rgb(255 255 255 / .1) 0 4px, transparent 4px 8px), #3d4157; cursor: default; padding: 0; }
 .ed-it.painel { background: var(--ed-panel); }
+.ed-it.cam { background: var(--ed-cam); }
+.ed-it.cam.off { background: repeating-linear-gradient(135deg, var(--ed-cam) 0 6px, color-mix(in srgb, var(--ed-cam) 55%, #000) 6px 12px); opacity: .7; }
 .ed-it.tag { background: var(--ed-tag); padding: 0 5px; }
 .ed-it.text { background: var(--ed-text); }
 .ed-it.voice { background: var(--ed-voice); }
@@ -2684,3 +2699,46 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .pickrows .pickrow { all: unset; box-sizing: border-box; display: grid; gap: 2px; width: 100%; padding: 10px 4px; cursor: pointer; }
 .pickrows .pickrow small { color: var(--muted); }
 .pickrows .pickrow:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
+
+/* gravar pelo cardline: a câmera ocupa a tela (fundo preto, como o app de câmera), o botão redondo no meio do pé, a frontal no
+   canto como no Dual do Instagram (espelhada na prévia, como toda câmera de selfie; o vídeo sai sem espelhar) */
+#dlg.recdlg { background: #000; color: #fff; color-scheme: dark;  /* a câmera é sempre escura: os botões usam as cores do tema escuro */
+  --bg: #000; --text: #eef1fa; --muted: #9ba5c6; --line: rgb(255 255 255 / .14); --accent: #f2c14e; --accent-ink: #1a1405;
+  --panel: rgb(30 38 70 / .42); --panel-2: rgb(255 255 255 / .06); --edge: rgb(0 0 0 / .35);
+  --glass: linear-gradient(180deg, rgb(255 255 255 / .14), rgb(255 255 255 / .04));
+  --lens: linear-gradient(180deg, rgb(255 255 255 / .2), rgb(255 255 255 / .05) 52%, rgb(255 255 255 / .12));
+  --lens-rim: inset 0 0 0 1px rgb(255 255 255 / .62), inset 0 0 6px 1px rgb(255 255 255 / .24),
+    inset 0 8px 9px -8px rgb(255 255 255 / .6), inset 0 -7px 9px -7px rgb(255 255 255 / .32);
+  --lens-glow: 0 0 0 .5px rgb(255 255 255 / .12), 0 0 16px rgb(170 200 255 / .22), 0 12px 24px -10px rgb(0 0 0 / .75);
+  --spec: rgb(255 255 255 / .38); }
+.recview { flex: 1; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.recview .ed-top { color: #fff; }
+.recview .ed-state { color: rgb(255 255 255 / .7); }
+.recstage { position: relative; min-height: 0; overflow: hidden; display: grid; place-items: center; }
+.recstage video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.recstage .mirror { transform: scaleX(-1); }
+.recstage .recpip { position: absolute; right: 16px; bottom: 16px; width: 30%; max-width: 200px; height: auto; aspect-ratio: auto;
+  border-radius: 14px; box-shadow: 0 0 0 2px rgb(255 255 255 / .6), 0 6px 18px rgb(0 0 0 / .5); transform: scaleX(-1); object-fit: cover; }
+.recmsg { max-width: 34ch; text-align: center; padding: 0 16px; color: rgb(255 255 255 / .85); }
+.recbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 24px 18px; }
+.recbar .iconbtn { color: #fff; justify-self: start; width: 44px; height: 44px; }
+.recbar .iconbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.recbtn { width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: transparent; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.recbtn::before, .recbtn::after { display: none; }
+.recbtn i { width: 58px; height: 58px; border-radius: 50%; background: #e5484d; transition: width .2s, height .2s, border-radius .2s; }
+.recbtn.on i { width: 28px; height: 28px; border-radius: 7px; }
+.recbtn:disabled { opacity: .4; cursor: default; }
+.recdone { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 16px 18px; }
+#dlg.recdlg .ed-top .btn.small[aria-pressed="true"] { background: rgb(255 255 255 / .22); }
+@media (prefers-reduced-motion: reduce) { .recbtn i { transition: none; } }
+
+/* a câmera frontal no Estúdio: a cópia leve dela no fundo do quadro, no lugar da peça (no canto, de cantos redondos) ou numa
+   metade (tela dividida: o vídeo sobe 25% para mostrar o meio na outra metade, como o vídeo gerado) */
+.stg-bg .ed-cam { inset: auto; object-fit: cover; border-radius: 9%; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .55); background: #000; }
+.stg-bg .ed-cam.full { border-radius: 0; box-shadow: none; }
+.ed-camslot { display: block; width: 100%; height: 100%; }
+.ed-stage.split-v .stg-bg, .ed-stage.split-h .stg-bg { overflow: hidden; }
+.ed-stage.split-v .ed-frame, .ed-stage.split-v .ed-vid:not([data-turn="90"]):not([data-turn="270"]) { translate: 0 -25cqh; }
+.ed-stage.split-v .ed-vid[data-turn="90"], .ed-stage.split-v .ed-vid[data-turn="270"] { translate: -50% calc(-50% - 25cqh); }
+.ed-stage.split-h .ed-frame, .ed-stage.split-h .ed-vid:not([data-turn="90"]):not([data-turn="270"]) { translate: -25cqw 0; }
+.ed-stage.split-h .ed-vid[data-turn="90"], .ed-stage.split-h .ed-vid[data-turn="270"] { translate: calc(-50% - 25cqw) -50%; }

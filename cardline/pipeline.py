@@ -187,6 +187,9 @@ def create_run(
     more_sets: list[str] | None = None,
     video_mode: str | None = None,
     collection: bool = True,
+    camera2: Path | None = None,
+    camera2_offset: float = 0.0,
+    camera2_name: str | None = None,
 ) -> int:
     """Cadastra um run na fila. Com `move`, o vídeo (um upload) passa a morar na pasta do run. Com `hold`, ele fica
     aguardando (o limite do dia do plano grátis): só entra na fila pelo `release`. `partners`: o dono autorizou o uso
@@ -202,7 +205,9 @@ def create_run(
     do dono (o padrão); desligado, ficam só na pipeline e nas listas escolhidas (o deck do vídeo de outra pessoa vira a lista do
     que falta). `narration_mode`: com a narração ligada, o que o roteiro automático escreve ("voz", o padrão; "texto", só os
     textos na tela; "ambos"). `music`: a música de fundo (o id de `music.py`, já conferido para a conta), que entra no
-    último passo junto com o roteiro, no volume `music_volume` (em %; o padrão, 50, não fica guardado)."""
+    último passo junto com o roteiro, no volume `music_volume` (em %; o padrão, 50, não fica guardado). `camera2`: a câmera
+    frontal gravada junto pelo cardline (um upload, que passa a morar na pasta do run); ela entra no vídeo com overlay como uma
+    camada (`options.camera2`: no canto, por padrão), começando `camera2_offset` segundos depois do vídeo principal."""
     if kind not in KINDS:
         raise ValueError(f"Tipo de pipeline desconhecido: {kind}")
     if game not in games.GAMES:
@@ -260,6 +265,10 @@ def create_run(
         options["more_sets"] = list(dict.fromkeys(more_sets))
     if overlay and not brand:
         options["brand"] = False  # sem o logo do cardline no canto (só os planos pagos; o servidor confere)
+    if camera2 and overlay and kind in VIDEO_KINDS:  # a câmera frontal: o arquivo entra na pasta logo depois do INSERT
+        ext = Path(camera2_name or camera2.name).suffix.lower()
+        options["camera2"] = {"file": "camera2" + (ext if ext in (".webm", ".mp4", ".mov", ".mkv") else ".mp4"),
+                              "offset": round(max(-5.0, min(5.0, float(camera2_offset or 0))), 3)}
     if overlay and list_progress and kind == "abertura":
         options["list_progress"] = True  # o vídeo mostra a evolução das listas quando sai uma carta nova para elas
     if not collection:  # as cartas ficam fora da coleção: só na pipeline e nas listas
@@ -299,6 +308,8 @@ def create_run(
             dest = folder / safe_filename(video_name or video.name)
             shutil.move(video, dest)
             video = dest
+        if "camera2" in options:
+            shutil.move(camera2, folder / options["camera2"]["file"])
         con.execute(
             "UPDATE runs SET video = ?, dir = ? WHERE id = ?",
             (_stored_path(settings, video), _stored_path(settings, folder), run_id),
@@ -793,7 +804,7 @@ def _overlay(ctx: RunContext) -> str:
     out = render(ctx.settings, scan, ctx.dir / "overlay.mp4", money, ctx.progress, run["paid_usd"],
                  run["paid"], run["paid_currency"], logo.load(owner, ctx.options.get("logo")), ctx.options.get("colors"),
                  bool(ctx.options.get("top_cards")), bool(ctx.options.get("mute")), list_events, brand,
-                 ctx.options.get("layout"), ctx.options.get("timeline"), ctx.options.get("turn"))
+                 ctx.options.get("layout"), ctx.options.get("timeline"), ctx.options.get("turn"), ctx.options.get("camera2"))
     meta = timing(out)
     msg = "overlay.mp4 pronto" + (f" · capa de {meta['intro']:g}s" if meta.get("intro") else "")
     if ctx.options.get("list_progress"):

@@ -537,3 +537,49 @@ def test_a_video_filmed_with_the_phone_flat_turns_and_the_cards_stand_up(tmp_pat
     assert np.abs(turned[mid].astype(int) - orig[mid]).mean() < 12
     render(settings, scan, out, Money("BRL", 5.0), lambda *a: None)
     assert (probe(out).width, probe(out).height) == (640, 360) and "turn" not in timing(out)
+
+
+def test_the_front_camera_goes_in_the_corner_or_splits_the_screen_with_the_cards_in_their_half(tmp_path):
+    """A câmera frontal gravada junto entra no vídeo como uma camada: no canto de baixo, à direita, por padrão, ou com a tela
+    dividida (em pé, o meio do vídeo em cima e a câmera embaixo). Dividida, as cartas vão para a metade de cima, e a etiqueta
+    e o rastro da narração andam junto. Escondida, o vídeo sai como sem ela."""
+    from cardline.overlay import camera_box, parse_camera, split_quad
+
+    with pytest.raises(ValueError):
+        parse_camera({"mode": "canto"}, None)  # sem a gravação, não há camada
+    cur = {"file": "camera2.mp4", "offset": 0.0}
+    assert parse_camera({"s": 1.0, "file": "outro"}, cur) == cur
+    assert parse_camera({"mode": "dividir", "s": 0.1, "hidden": True}, cur) == {**cur, "mode": "dividir", "s": 0.5, "hidden": True}
+    with pytest.raises(ValueError):
+        parse_camera({"x": 2, "y": 0.5}, cur)
+    x0, y0, w, h = camera_box(cur, (360, 640), (480, 640))
+    assert x0 + w < 360 and y0 + h < 640 and x0 > 180 and y0 > 320 and w == round(0.32 * 360 / 2) * 2
+    assert split_quad([[0.5, 0.5]], "v") == [[0.5, 0.25]] and split_quad([[0.5, 0.5]], "h") == [[0.25, 0.5]]
+
+    settings = Settings(root=tmp_path, output_short_side=360, intro_seconds=0, outro_seconds=0.5)
+    source, front = tmp_path / "abertura.mp4", tmp_path / "camera2.mp4"
+    for path, src in ((source, "color=c=blue:size=360x640:rate=30:duration=1"), (front, "color=c=red:size=240x320:rate=30:duration=1")):
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", src, "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)],
+                       check=True)
+    con = db.connect(settings.db_path)
+    db.upsert_set(con, {"code": "1", "id": "set_1", "name": "The First Chapter", "released_at": "2023-08-18"})
+    con.commit()
+    quad = [[0.4, 0.45], [0.6, 0.45], [0.6, 0.55], [0.4, 0.55]]
+    scan = {"video": "abertura.mp4", "cards": [{**card(0.6, "Mickey"), "quad": quad}]}
+    out = tmp_path / "overlay.mp4"
+
+    def frame(t=0.3):
+        raw = subprocess.run([ffmpeg_exe(), "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1", "-f", "rawvideo",
+                              "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(640, 360, 3).astype(int)
+
+    red = lambda px: px[0] > 180 and px[2] < 80  # noqa: E731
+    render(settings, scan, out, Money("BRL", 5.0), lambda *a: None, camera=cur)
+    f = frame()
+    cx, cy = x0 + w // 2, y0 + h // 2
+    assert red(f[cy, cx]) and not red(f[cy, 60]) and "split" not in timing(out)  # no canto, com o vídeo em volta
+    render(settings, scan, out, Money("BRL", 5.0), lambda *a: None, camera={**cur, "mode": "dividir"})
+    f = frame()
+    assert red(f[480, 180]) and not red(f[200, 180]) and timing(out)["split"] == "v"  # a câmera embaixo, o vídeo em cima
+    render(settings, scan, out, Money("BRL", 5.0), lambda *a: None, camera={**cur, "hidden": True})
+    assert not red(frame()[cy, cx])
