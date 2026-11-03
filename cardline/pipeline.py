@@ -331,7 +331,8 @@ def create_run(
 
 
 def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
-                    brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None) -> int:
+                    brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None,
+                    style: str | None = None, sleeve: str | None = None) -> int:
     """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
     tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
     única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
@@ -343,12 +344,15 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
         raise ValueError("Escolha a imagem ou o vídeo.")
     if background is not None and background not in BACKGROUNDS:
         raise ValueError(f"Fundo desconhecido: {background}.")
+    style, sleeve = _deck_style(style), _deck_sleeve(sleeve)
     if not lists_mod.members(con, lst):
         raise ValueError("A lista está vazia: ponha as cartas nela antes.")
     options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"],
                "list_kind": lst["kind"], "output": output}
-    if background and background != "padrao":
+    if background:
         options["background"] = background
+    if style:  # o estilo realista (só o vídeo usa): a sleeve vazia é a carta sem sleeve
+        options["style"], options["sleeve"] = style, sleeve
     if colors:
         options["colors"] = colors
     if not brand:
@@ -1316,6 +1320,25 @@ def update_video_option(settings: Settings, run_id: int, key: str, value) -> Non
         mark_stale(settings, run_id, "overlay")
 
 
+def _deck_style(style: str | None) -> str | None:
+    from .deckart import STYLES
+
+    if style in (None, "", "desenho"):
+        return None
+    if style not in STYLES:
+        raise ValueError(f"Estilo desconhecido: {style} (use desenho ou realista).")
+    return style
+
+
+def _deck_sleeve(sleeve: str | None) -> str:
+    """A cor da sleeve (#RRGGBB); vazio é sem sleeve."""
+    if not sleeve:
+        return ""
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", sleeve):
+        raise ValueError("A cor da sleeve vai como #RRGGBB.")
+    return sleeve.upper()
+
+
 def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
     """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo) ou o fundo (`background`); a imagem (ou o
     vídeo) fica desatualizada até gerar de novo."""
@@ -1334,7 +1357,10 @@ def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None
     if key == "background":
         if value not in BACKGROUNDS:
             raise ValueError(f"Fundo desconhecido: {value}.")
-        value = None if value == "padrao" else value
+    if key == "style":
+        value = _deck_style(value)
+    if key == "sleeve":
+        value = _deck_sleeve(value)
     options = json.loads(run["options"])
     if options.get(key) == value:
         return

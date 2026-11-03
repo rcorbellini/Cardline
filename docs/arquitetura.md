@@ -83,7 +83,9 @@ vídeo pronto, e onde cada coisa mora.
      `options.output` diz o que sai (`image` ou `video`; as de antes da escolha geram os dois) e dá o nome do último passo
      (`pipeline.label` com as opções); `options.background` é o fundo (`deckart.backdrop`: o do site com as cartas a 20%
      (`site_backdrop(cards=)`), liso, a arte da carta mais cara ou o `fundo.jpg` enviado). `update_deck_option` muda os dois
-     depois e marca o último passo para gerar de novo. `scan` ("Ler a lista") escreve o `scan.json`
+     depois e marca o último passo para gerar de novo. O vídeo `options.style = "realista"` usa o `RealDeckVideo`
+     (a carta na sleeve `options.sleeve`, o `real_thumb`, o desfoque do movimento e a câmera na mão em `_camera`), com a
+     mesa sintetizada (`table_backdrop`) como fundo quando não há outro escolhido, e CRF 21 (o grão pesa no arquivo). `scan` ("Ler a lista") escreve o `scan.json`
      com uma entrada por cópia (sem instante, pacote nem recorte) e baixa a imagem que falta. `prices` é o de sempre (o preço
      fica com o `uid` da cópia ao ler de novo). `overlay` gera `deck.jpg` (a grade com o selo da quantidade e o total) e,
      no vídeo, `overlay.mp4` (a pilha com o polegar desenhado, o som sintetizado do deslizar e a imagem no fim). Não registra

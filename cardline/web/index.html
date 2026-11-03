@@ -268,10 +268,15 @@
             <span class="v"><select id="exp-list" class="grow" data-ph><option value="">Escolher a lista</option></select></span></div>
           <div><span class="k">Formato</span>
             <span class="v"><span class="seg" role="group" aria-label="Formato"><button type="button" data-expout="image" aria-pressed="true">Imagem</button><button type="button" data-expout="video" aria-pressed="false">Vídeo</button></span></span></div>
+          <div id="exp-style-row" hidden><span class="k">Estilo</span>
+            <span class="v"><span class="seg" role="group" aria-label="Estilo do vídeo"><button type="button" data-expstyle="desenho" aria-pressed="true">Desenho</button><button type="button" data-expstyle="realista" aria-pressed="false">Realista</button></span></span></div>
+          <div id="exp-sleeve-row" hidden><span class="k">Sleeve</span>
+            <span class="v"><button type="button" class="fieldbtn menusel grow" id="exp-sleeve" data-menu="exp-sleeve" data-menu-start aria-haspopup="menu" aria-expanded="false" aria-label="Sleeve"><span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span></div>
           <div><span class="k"><label for="exp-bg">Fundo</label></span>
             <span class="v"><select id="exp-bg" class="grow"></select></span></div>
           <div id="exp-photo-row" hidden><span class="k">Imagem de fundo</span>
-            <span class="v"><label class="btn ghost small filebtn">Escolher<input type="file" id="exp-photo" accept="image/jpeg,image/png,image/webp" hidden></label>
+            <span class="v"><label class="btn ghost small filebtn">Escolher<input type="file" id="exp-photo" accept="image/jpeg,image/png,image/webp" hidden>
+              <input type="color" id="sleeve-other" class="visuallyhidden" tabindex="-1" aria-hidden="true"></label>
               <span class="muted exphoto" id="exp-photo-name">Nenhuma</span></span></div>
         </div>
         <p class="kvnote" id="exp-note"></p>

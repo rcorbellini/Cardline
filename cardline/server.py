@@ -591,7 +591,9 @@ class RunPatch(BaseModel):
     video_mode: str | None = None  # no cadastro em vídeo: "pilha", "mesa" ou "fichario" ("" volta ao automático); identifica de novo
     scan_sets: dict | None = None  # o editor de sets: {"auto": bool, "sets": [...], "more": [...], "skip": [...]}; identifica de novo
     output: str | None = None  # na exportação de uma lista (deck): "image" ou "video"; gera de novo
-    background: str | None = None  # na exportação de uma lista: o fundo ("padrao", "liso", "carta" ou "foto"); gera de novo
+    background: str | None = None  # na exportação de uma lista: o fundo ("padrao", "liso", "carta", "foto" ou "mesa"); gera de novo
+    style: str | None = None  # no vídeo da exportação: "desenho" ou "realista"; gera de novo
+    sleeve: str | None = None  # no vídeo realista: a cor da sleeve (#RRGGBB; "" é sem sleeve); gera de novo
 
 
 class TemplateBody(BaseModel):
@@ -1659,7 +1661,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/lists/{list_id}/deck-run", status_code=201)
     async def lists_deck_run(list_id: int, request: Request, currency: str | None = None, output: str = "image",
-                             background: str | None = None):
+                             background: str | None = None, style: str | None = None, sleeve: str | None = None):
         """Cria a pipeline "deck" (o Exportar da lista): a imagem (`output=image`: a grade com as quantidades e o valor
         total) ou o vídeo (`output=video`: a pilha tirada carta a carta) de um deck ou de uma coleção, com o fundo
         `background`. Com `background=foto`, o corpo é a imagem de fundo. O estilo (as cores) e a moeda são os da última
@@ -1680,7 +1682,8 @@ def create_app(settings: Settings) -> FastAPI:
         brand = bool(prefs.get("brand", True)) or not plans.brand_removable(c, settings, user)
         try:
             run_id = pipeline.create_deck_run(settings, me(), list_id, currency=currency, colors=prefs.get("colors") or None,
-                                              brand=brand, hold=hold, output=output, background=background)
+                                              brand=brand, hold=hold, output=output, background=background,
+                                              style=style, sleeve=sleeve)
         except LookupError as e:
             raise HTTPException(404, "Lista não encontrada.") from e
         except ValueError as e:
@@ -2796,6 +2799,10 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
             if "output" in sent and body.output:
                 pipeline.update_deck_option(settings, run_id, "output", body.output)
+            if "style" in sent and body.style:
+                pipeline.update_deck_option(settings, run_id, "style", body.style)
+            if "sleeve" in sent and body.sleeve is not None:
+                pipeline.update_deck_option(settings, run_id, "sleeve", body.sleeve)
             if "background" in sent and body.background:
                 if body.background == "foto" and not (settings.root / run_row(run_id)["dir"] / deckart.PHOTO_NAME).exists():
                     raise ValueError("Envie a imagem de fundo primeiro.")

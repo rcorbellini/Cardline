@@ -2607,9 +2607,12 @@ function renderRun() {
     both: ['A imagem e o vídeo', 'A imagem e o vídeo aparecem', 'Ainda sem imagem e vídeo.'] }[deckOut] || [];
   const deckWait = deck && !deckImage && !(vsrc && overlayStep?.status !== 'running') ? `<p class="muted">${active(r) ? `${deckWhat[1]} aqui quando a pipeline terminar.` : deckWhat[2]}</p>` : '';
   // o formato e o fundo da exportação mudam depois: fica desatualizada, e o "Gerar de novo" aparece embaixo
-  const bgName = (EXP_BG.find(b => b[0] === (r.options?.background || 'padrao')) || EXP_BG[0])[1];
+  const bgName = (EXP_BG.find(b => b[0] === runBg(r)) || EXP_BG[0])[1];
   const deckOpts = deck && !RORUN() ? `<div class="vidbar"><span>Formato</span><div class="seg" role="group" aria-label="Formato">${Object.entries(EXP_OUT).map(([k, label]) =>
       `<button data-action="deck-out" data-out="${k}" aria-pressed="${deckOut === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>
+    ${deckOut === 'video' ? `<div class="vidbar"><span>Estilo</span><div class="seg" role="group" aria-label="Estilo do vídeo">${[['desenho', 'Desenho'], ['realista', 'Realista']].map(([k, label]) =>
+      `<button data-action="deck-style" data-style="${k}" aria-pressed="${(r.options?.style || 'desenho') === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>` : ''}
+    ${deckOut === 'video' && r.options?.style === 'realista' ? `<div class="vidbar"><span>Sleeve</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-sleeve" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}>${swatch(runSleeve(r))}<span>${esc(sleeveName(runSleeve(r)))}</span>${MENU_CHEVRON}</button></div>` : ''}
     <div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>
     <input type="file" id="r-deckphoto" accept="image/jpeg,image/png,image/webp" hidden>` : '';
   patch($('#r-video'), videoBody || deckImage || deckWait || deckOpts ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? deckWhat[0] : 'O vídeo'}</h3></div>${deckImage}${deckWait}${videoBody}${deckOpts}${deck ? pend : ''}</section>` : '');
@@ -3804,6 +3807,12 @@ $('#view-run').addEventListener('click', async ev => {
       return;
     }
     if (action === 'video-mode') { videoMode = target.dataset.mode; renderRun(); return; }
+    if (action === 'deck-style') {
+      if (target.getAttribute('aria-pressed') === 'true') return;
+      target.disabled = true;
+      const real = target.dataset.style === 'realista';
+      await api(`/api/runs/${id}`, json(real ? { style: 'realista', sleeve: runSleeve(S.run) } : { style: 'desenho' }, 'PATCH'));
+    }
     if (action === 'deck-out') {
       if (target.getAttribute('aria-pressed') === 'true') return;
       target.disabled = true;
@@ -6202,9 +6211,23 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
 }
 // ---- exportar uma lista (a pipeline deck): a imagem ou o vídeo, com o fundo escolhido; o Exportar da página da lista abre aqui ----
 const EXP_BG = [['padrao', 'Padrão', 'As cores do jogo, com as cartas do site bem apagadas'], ['liso', 'Liso', 'Só as cores do jogo, sem desenho'],
-  ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['foto', 'Minha imagem', 'Uma imagem sua, um pouco escurecida']];
+  ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['mesa', 'Mesa', 'Um playmat com as luzes do quarto desfocadas atrás (o do Realista)'],
+  ['foto', 'Minha imagem', 'Uma imagem sua, um pouco escurecida']];
 const EXP_OUT = { image: 'Imagem', video: 'Vídeo' };
-const EXP = { list: null, output: 'image', bg: 'padrao', photo: null };
+// a sleeve do vídeo realista: as cores mais comuns, sem sleeve ou outra cor (o seletor do aparelho)
+const SLEEVES = [['#2FB5C0', 'Turquesa'], ['#16161A', 'Preta'], ['#ECECEA', 'Branca'], ['#B3202A', 'Vermelha'], ['#2453B8', 'Azul'],
+  ['#1F8A4C', 'Verde'], ['#6B3FA0', 'Roxa'], ['#C9A23F', 'Dourada'], ['#E06A9A', 'Rosa']];
+const sleeveName = c => !c ? 'Sem sleeve' : SLEEVES.find(([k]) => k === c.toUpperCase())?.[1] || `Outra (${c.toUpperCase()})`;
+const swatch = c => `<i class="slvswatch${c ? '' : ' none'}" style="--c:${c || 'transparent'}" aria-hidden="true"></i>`;
+function sleeveMenu(now, set) {
+  return [{ title: 'Sem sleeve', text: 'A carta solta, só com o brilho', icon: swatch(''), on: !now, run: () => set('') },
+    ...SLEEVES.map(([c, name]) => ({ title: name, icon: swatch(c), on: (now || '').toUpperCase() === c, run: () => set(c) })),
+    { title: 'Outra cor', text: 'Escolher no seletor de cores', icon: swatch(now && !SLEEVES.some(([c]) => c === now.toUpperCase()) ? now : '#888888'),
+      on: !!now && !SLEEVES.some(([c]) => c === now.toUpperCase()),
+      run: () => { const inp = $('#sleeve-other'); inp.value = now || '#2FB5C0'; inp.onchange = () => set(inp.value.toUpperCase()); inp.click(); } }];
+}
+const EXP = { list: null, output: 'image', bg: 'padrao', photo: null, style: 'desenho', sleeve: '#2FB5C0' };
+MENUS['exp-sleeve'] = () => sleeveMenu(EXP.sleeve, c => { EXP.sleeve = c; renderExport(); });
 const exportable = () => (S.lists?.lists || []).filter(l => l.total > 0);
 function renderExport() {
   const sel = $('#exp-list'), ls = exportable();
@@ -6219,10 +6242,16 @@ function renderExport() {
   if (!bg.options.length) bg.innerHTML = EXP_BG.map(([k, label, text]) => `<option value="${k}" data-text="${esc(text)}">${label}</option>`).join('');
   bg.value = EXP.bg;
   document.querySelectorAll('[data-expout]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expout === EXP.output)));
+  document.querySelectorAll('[data-expstyle]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expstyle === EXP.style)));
+  $('#exp-style-row').hidden = EXP.output !== 'video';
+  $('#exp-sleeve-row').hidden = EXP.output !== 'video' || EXP.style !== 'realista';
+  $('#exp-sleeve').innerHTML = `${swatch(EXP.sleeve)}<span>${esc(sleeveName(EXP.sleeve))}</span>${MENU_CHEVRON}`;
   $('#exp-photo-row').hidden = EXP.bg !== 'foto';
   $('#exp-photo-name').textContent = EXP.photo ? EXP.photo.name : 'Nenhuma';
   $('#exp-note').textContent = !S.lists ? 'Carregando as suas listas…' : !ls.length ? 'Crie um deck ou uma coleção na aba Listas e ponha as cartas nela.'
-    : EXP.output === 'video' ? 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.'
+    : EXP.output === 'video' ? (EXP.style === 'realista'
+      ? 'O vídeo em pé (1080×1920) com cara de gravado: a carta na sleeve, um polegar tirando uma por uma e a câmera na mão. Sem escolher, o fundo é a mesa. Leva uns minutos.'
+      : 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.')
       : 'A imagem do feed do Instagram (1080×1440, 3:4): as cartas com a quantidade e o preço, e o valor total embaixo.';
   if (newKind() === 'deck') $('#send').textContent = EXP.output === 'video' ? 'Gerar o vídeo' : 'Gerar a imagem';
 }
@@ -6230,15 +6259,19 @@ $('#exp-list').onchange = () => { EXP.list = +$('#exp-list').value || null; sync
 $('#exp-bg').onchange = () => { EXP.bg = $('#exp-bg').value; renderExport(); };
 $('#exp-photo').onchange = () => { EXP.photo = $('#exp-photo').files[0] || null; renderExport(); };
 document.addEventListener('click', ev => {
+  const st = ev.target.closest('[data-expstyle]');
+  if (st) { EXP.style = st.dataset.expstyle; if (EXP.style === 'realista' && EXP.bg === 'padrao') EXP.bg = 'mesa'; renderExport(); return; }
   const b = ev.target.closest('[data-expout]');
   if (!b) return;
   EXP.output = b.dataset.expout;
   renderExport(); syncUrl();
 });
 // cria a exportação (o Exportar da lista e o formulário): com "Minha imagem", a imagem vai junto, antes de a pipeline começar
-async function exportList(listId, output, bg = 'padrao', photo = null) {
+async function exportList(listId, output, bg = 'padrao', photo = null, style = 'desenho', sleeve = '') {
   const q = new URLSearchParams({ output, currency: S.cur || '' });
-  if (bg !== 'padrao') q.set('background', bg);
+  const real = output === 'video' && style === 'realista';
+  if (bg !== (real ? 'mesa' : 'padrao')) q.set('background', bg);  // o padrão de cada estilo não vai
+  if (real) { q.set('style', style); q.set('sleeve', sleeve || ''); }
   const made = await api(`/api/lists/${listId}/deck-run?${q}`, photo ? { method: 'POST', body: photo } : { method: 'POST' });
   if (made.held) notice(made.message);
   await refresh();
@@ -6581,7 +6614,7 @@ $('#new-form').onsubmit = async ev => {
     if (!EXP.list) { newError('Escolha a lista.'); return; }
     if (EXP.bg === 'foto' && !EXP.photo) { newError('Escolha a imagem de fundo.'); return; }
     $('#send').disabled = true; $('#new-error').hidden = true;
-    try { await exportList(EXP.list, EXP.output, EXP.bg, EXP.photo); EXP.photo = null; $('#exp-photo').value = ''; }
+    try { await exportList(EXP.list, EXP.output, EXP.bg, EXP.photo, EXP.style, EXP.sleeve); EXP.photo = null; $('#exp-photo').value = ''; }
     catch (e) { newError(esc(e.message)); }
     $('#send').disabled = false;
     return;
@@ -7274,8 +7307,14 @@ MENUS['list-export'] = btn => {
       href: `#/nova?jogo=${l.game || S.game}&tipo=deck&lista=${l.id}` }];
 };
 // o fundo da exportação, na página da pipeline: "Minha imagem" pede a imagem (e, se já tem, troca por outra)
+// o fundo em uso: o escolhido ou, sem escolha, o padrão do estilo (a mesa no vídeo realista)
+const runBg = r => r?.options?.background || (r?.options?.style === 'realista' && r?.options?.output === 'video' ? 'mesa' : 'padrao');
+const runSleeve = r => r?.options?.sleeve ?? '#2FB5C0';  // a cor da sleeve da pipeline ('' é sem sleeve)
+MENUS['deck-sleeve'] = () => sleeveMenu(runSleeve(S.run), async c => {
+  try { await api(`/api/runs/${S.run.id}`, json({ sleeve: c }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }
+});
 MENUS['deck-bg'] = () => {
-  const r = S.run, now = r?.options?.background || 'padrao';
+  const r = S.run, now = runBg(r);
   const set = async bg => {
     if (bg === 'foto') { $('#r-deckphoto').click(); return; }
     try { await api(`/api/runs/${r.id}`, json({ background: bg }, 'PATCH')); await refresh(); } catch (e) { notice(e.message); }

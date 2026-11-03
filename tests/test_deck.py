@@ -118,6 +118,18 @@ def test_a_deck_becomes_a_pipeline_with_the_grid_image_the_total_and_the_pile_vi
         assert item["image"] == run["image"] and item["video"] is None and item["list_name"] == "Deck do Jafar"
         assert [(sl["card"], sl["qty"]) for sl in item["slides"]] == [("mickey", 2), ("jafar", 4), ("gaston", 1)]
 
+        # o vídeo realista: a carta na sleeve da cor escolhida, na mesa; a cor inválida e o estilo que não existe voltam 400
+        assert client.patch(f"/api/runs/{run_id}", json={"style": "massinha"}).status_code == 400
+        assert client.patch(f"/api/runs/{run_id}", json={"sleeve": "teal"}).status_code == 400
+        assert client.patch(f"/api/runs/{run_id}", json={"output": "video", "style": "realista", "sleeve": "#c0ffee",
+                                                         "background": "mesa"}).status_code == 200
+        run = client.get(f"/api/runs/{run_id}").json()
+        assert (run["options"]["style"], run["options"]["sleeve"], run["steps"][-1]["label"]) == ("realista", "#C0FFEE", "Gerar o vídeo")
+        assert pipeline.execute(settings, run_id, "overlay")
+        assert probe(folder / "overlay.mp4").height == deckart.VIDEO_SIZE[1]
+        made = client.post(f"/api/lists/{deck}/deck-run?output=video&style=realista&sleeve=").json()  # sem sleeve
+        assert json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (made["id"],)).fetchone()[0])["sleeve"] == ""
+
         # a coleção também exporta: uma de cada carta, com "Valor da coleção"
         client.put(f"/api/lists/{colecao}/cards/jafar", json={"qty": 1})
         other = client.post(f"/api/lists/{colecao}/deck-run?background=carta").json()["id"]

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from . import audio, games
 from . import lists as lists_mod
@@ -58,7 +58,7 @@ SWIPE_VOLUME = 0.35
 OUTPUTS = ("image", "video")  # o que a pipeline gera: a imagem (a grade com o valor total) ou o vídeo da pilha
 # o fundo: o do site com as cartas bem apagadas (o padrão), só as cores do jogo, a arte da carta mais cara, desfocada, ou
 # uma imagem enviada pela pessoa (`fundo.jpg` na pasta da pipeline)
-BACKGROUNDS = ("padrao", "liso", "carta", "foto")
+BACKGROUNDS = ("padrao", "liso", "carta", "foto", "mesa")  # "mesa": o playmat do estilo realista (o padrão dele)
 BG_CARDS = 0.2  # o quanto as cartas do fundo do site aparecem no padrão (no site e nos outros vídeos, 1): não concorrem com as do deck
 PHOTO_NAME = "fundo.jpg"
 
@@ -264,6 +264,8 @@ def backdrop(size: tuple[int, int], game: str | None, theme: Theme, background: 
     W, H = size
     if background == "liso":
         return site_backdrop(size, game, theme, cards=0)
+    if background == "mesa":
+        return table_backdrop(size, game, theme)
     if background == "foto" and photo is not None and photo.exists():
         try:
             with Image.open(photo) as im:
@@ -459,15 +461,7 @@ class DeckVideo:
             bg = backdrop((W, H), game, theme, None, items)
         self.bg = bg.clip(0, 255).astype(np.uint8)
         set_backdrop(self.bg.astype(np.float32) if theme.glass else None)
-        self.thumbs = {s: posed_thumb(s) for s in (1, -1)}
-        pad = 26
-        self.pad = pad
-        self.faces = []
-        for item in items:  # a carta com a sombra, uma vez cada
-            framed = Image.new("RGBA", (self.cw + 2 * pad, self.ch + 2 * pad), (0, 0, 0, 0))
-            framed.alpha_composite(card_face(item, self.cw, game), (pad, pad))
-            self.faces.append(with_shadow(framed, 14))
-        self.edge = self._edge()
+        self._setup()
         self.labels = [self._label(x) for x in items]
         self.header = self._header()
         self.brand = None
@@ -484,6 +478,17 @@ class DeckVideo:
         self._num_cache: dict = {}
 
     # as peças paradas
+
+    def _setup(self) -> None:
+        """O polegar, a carta (com a sombra, uma vez cada) e a borda da pilha."""
+        self.thumbs = {s: posed_thumb(s) for s in (1, -1)}
+        pad = 26
+        self.faces = []
+        for item in self.items:
+            framed = Image.new("RGBA", (self.cw + 2 * pad, self.ch + 2 * pad), (0, 0, 0, 0))
+            framed.alpha_composite(card_face(item, self.cw, self.game), (pad, pad))
+            self.faces.append(with_shadow(framed, 14))
+        self.edge = self._edge()
 
     def _edge(self) -> Image.Image:
         """A borda de uma carta da pilha, vista por baixo da de cima (o miolo branco do papel, com o contorno escuro)."""
@@ -625,6 +630,291 @@ class DeckVideo:
         return canvas
 
 
+# --- o estilo realista ----------------------------------------------------------------------------
+# A mesma pilha, com cara de vídeo gravado: a carta dentro da sleeve (a cor escolhida em volta e o plástico brilhando por
+# cima), a pilha de sleeves um pouco desalinhada, um polegar com pele e unha de verdade (sombreado, poros, a unha com a
+# lúnula e o brilho), o desfoque do movimento, a câmera na mão (um balanço leve), a vinheta e o grão. O fundo padrão é a
+# mesa (`mesa`: o playmat e as luzes desfocadas atrás).
+
+STYLES = ("desenho", "realista")
+SLEEVE_DEFAULT = "#2FB5C0"
+SLEEVE_COLORS = {  # as cores de sleeve mais comuns, para a página sugerir
+    "Turquesa": "#2FB5C0", "Preta": "#16161A", "Branca": "#ECECEA", "Vermelha": "#B3202A", "Azul": "#2453B8",
+    "Verde": "#1F8A4C", "Roxa": "#6B3FA0", "Dourada": "#C9A23F", "Rosa": "#E06A9A"}
+
+
+def table_backdrop(size: tuple[int, int], game: str | None, theme: Theme) -> np.ndarray:
+    """A mesa (RGB, float32): o playmat embaixo, com a trama do tecido e a luz caindo no meio, e atrás o quarto desfocado
+    (as luzes viram bolas de bokeh). Sintetizado aqui, sem foto de ninguém."""
+    W, H = size
+    rng = np.random.default_rng(11)
+    from .overlay import GAME_COLORS, rgba
+
+    colors = [np.array(rgba(c)[:3], np.float32) for c in GAME_COLORS.get(game or "lorcana", GAME_COLORS["lorcana"])]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    horizon = H * 0.36
+    # o quarto: escuro e quente, com as luzes desfocadas
+    room = np.empty((H, W, 3), np.float32)
+    room[:] = (24, 20, 26)
+    room += (np.clip(1 - yy / horizon, 0, 1)[..., None] * np.array((18, 14, 10), np.float32))
+    bokeh = np.zeros((H, W), np.float32)
+    tint = np.zeros((H, W, 3), np.float32)
+    for _ in range(26):
+        bx, by, br = rng.uniform(0, W), rng.uniform(0, horizon * 1.1), rng.uniform(26, 80)
+        c = rng.choice([np.array((255, 196, 120), np.float32), np.array((255, 230, 190), np.float32), colors[rng.integers(len(colors))]])
+        disc = np.clip((br - np.sqrt((xx - bx) ** 2 + (yy - by) ** 2)) / 6, 0, 1) * rng.uniform(0.10, 0.32)
+        bokeh += disc
+        tint += disc[..., None] * c
+    room = room * (1 - np.clip(bokeh, 0, 0.8)[..., None]) + tint
+    # o playmat: a cor do jogo bem escura, com a trama e a luz no meio, mais nítido perto da câmera
+    mat = colors[1] * 0.22 + np.array((10, 10, 16), np.float32)
+    weave = rng.standard_normal((H // 2, W // 2)).astype(np.float32)
+    weave = cv2.resize(cv2.GaussianBlur(weave, (0, 0), 0.8), (W, H), interpolation=cv2.INTER_LINEAR) * 5
+    light = np.exp(-(((xx - W * 0.5) / (W * 0.55)) ** 2 + ((yy - H * 0.58) / (H * 0.38)) ** 2))
+    table = mat[None, None] * (0.55 + 0.75 * light[..., None]) + weave[..., None]
+    # um arco do desenho do playmat (como os círculos dos tapetes), apagado
+    ring = np.abs(np.sqrt(((xx - W * 0.5) / 1.0) ** 2 + ((yy - H * 0.95) / 0.55) ** 2) - W * 0.62)
+    table += (np.clip(1 - ring / 5, 0, 1) * 0.35)[..., None] * (colors[0] * 0.6)
+    k = np.clip((yy - horizon) / 60, 0, 1)[..., None]  # a beirada da mesa, suave
+    canvas = room * (1 - k) + table * k
+    far = cv2.GaussianBlur(canvas, (0, 0), 9)  # a profundidade: longe (em cima) desfocado, perto nítido
+    d = np.clip((yy - horizon * 0.8) / (H * 0.5), 0, 1)[..., None]
+    canvas = far * (1 - d) + canvas * d
+    return np.clip(canvas, 0, 255)
+
+
+def _hex(c: str) -> tuple[int, int, int]:
+    c = c.lstrip("#")
+    return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+
+
+def sleeved(face: Image.Image, color: str | None) -> Image.Image:
+    """A carta dentro da sleeve: a borda da cor da sleeve em volta (o verso dela) e o plástico da frente por cima, com o
+    reflexo da luz numa faixa e a beirada acesa. Sem cor: só o plástico (a carta solta, com o brilho)."""
+    w, h = face.size
+    if color:
+        mx, my = round(w * 0.035), round(w * 0.035)
+        W, H = w + 2 * mx, h + 2 * my + round(w * 0.02)  # a sleeve sobra um pouco em cima (a boca)
+        r, g, b = _hex(color)
+        base = np.empty((H, W, 3), np.float32)
+        base[:] = (r, g, b)
+        yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+        base *= 0.86 + 0.22 * (1 - yy)  # a luz vem de cima
+        shape = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(shape).rounded_rectangle([0, 0, W - 1, H - 1], radius=w * 0.06, fill=255)
+        out = Image.fromarray(np.dstack([base.clip(0, 255).astype(np.uint8), np.asarray(shape)]), "RGBA")
+        out.alpha_composite(face, (mx, H - h - my))
+    else:
+        out, W, H = face.copy(), w, h
+    gloss = np.zeros((H, W, 4), np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    band = np.exp(-(((xx / W) + (yy / H) * 0.55 - 0.62) / 0.07) ** 2)  # a faixa do reflexo, na diagonal
+    soft = 0.10 * np.clip(1 - yy / H, 0, 1)  # o plástico clareia em cima
+    a = np.clip(band * 0.32 + soft, 0, 0.5)
+    gloss[..., :3] = 255
+    gloss[..., 3] = a * 255 * (np.asarray(out.getchannel("A"), np.float32) / 255)
+    out.alpha_composite(Image.fromarray(gloss.astype(np.uint8), "RGBA"))
+    edge = Image.new("RGBA", out.size, (0, 0, 0, 0))
+    ImageDraw.Draw(edge).rounded_rectangle([1, 1, W - 2, H - 2], radius=w * 0.06, outline=(255, 255, 255, 70), width=2)
+    out.alpha_composite(edge)
+    return out
+
+
+def real_thumb(width: float = 200, length: float = 700) -> tuple[Image.Image, float]:
+    """O polegar realista, apontando para cima (RGBA), e a altura da ponta no sprite: a pele com a luz de cima à esquerda,
+    o vermelho por baixo da pele nas bordas, os poros, a unha com a lúnula, a ponta mais clara e o brilho, e as dobras."""
+    pad = 30
+    W, H = round(width + 2 * pad), round(length + pad)
+    k = 2
+    w2, h2 = W * k, H * k
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32) / k
+    cx = pad + width / 2
+    # o contorno: a ponta redonda e o dedo um pouco mais largo no meio
+    half = width / 2 * (1 + 0.06 * np.clip((yy - pad - width * 0.6) / (width * 1.5), 0, 1))
+    tipy = pad + width / 2
+    dist_tip = np.sqrt((xx - cx) ** 2 + ((yy - tipy) * 1.08) ** 2)
+    inside = np.where(yy < tipy, dist_tip <= width / 2, np.abs(xx - cx) <= half)
+    alpha = cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 1.2 * k)
+    # a normal do cilindro (e da ponta), para a luz
+    nx = np.clip((xx - cx) / half, -1, 1)
+    ny = np.where(yy < tipy, np.clip((yy - tipy) / (width / 2), -1, 0), 0.0)
+    nz = np.sqrt(np.clip(1 - nx ** 2 - ny ** 2, 0, 1))
+    lx, ly, lz = -0.45, -0.55, 0.7
+    lam = np.clip(nx * lx + ny * ly + nz * lz, 0, 1)
+    skin = np.array((226, 172, 142), np.float32)
+    deep = np.array((176, 92, 76), np.float32)  # o vermelho por baixo da pele
+    rim = (1 - nz)[..., None]
+    rgb = skin * (0.42 + 0.68 * lam[..., None])
+    rgb = rgb * (1 - 0.45 * rim) + deep * 0.45 * rim
+    spec = np.clip(nx * lx + ny * ly + nz * lz, 0, 1) ** 28 * 60
+    rgb += spec[..., None]
+    rng = np.random.default_rng(3)
+    pores = cv2.GaussianBlur(rng.standard_normal((h2, w2)).astype(np.float32), (0, 0), 0.9 * k) * 6
+    rgb += pores[..., None]
+    rgb *= (1 - 0.18 * np.clip((yy - pad - width) / length, 0, 1))[..., None]  # sai do quadro mais escuro
+    # a unha: perto da ponta, com a lúnula embaixo, a ponta livre mais clara e o brilho
+    nw, nh = width * 0.54, width * 0.66
+    nx0, ny0 = cx - nw / 2, pad + width * 0.06
+    ncx, ncy = cx, ny0 + nh / 2
+    nd = np.sqrt(((xx - ncx) / (nw / 2)) ** 4 + ((yy - ncy) / (nh / 2)) ** 4)
+    nail = np.clip((1 - nd) * 18, 0, 1)
+    # a unha é translúcida: a pele rosada aparece por baixo dela
+    nail_rgb = rgb * 0.55 + np.array((236, 178, 170), np.float32) * 0.45 * (0.8 + 0.3 * lam[..., None])
+    tip_white = np.clip((ny0 + nh * 0.16 - yy) / (nh * 0.12), 0, 1)[..., None]
+    nail_rgb = nail_rgb * (1 - 0.8 * tip_white) + np.array((240, 230, 220), np.float32) * 0.8 * tip_white
+    lunula = np.clip(1 - np.sqrt(((xx - ncx) / (nw * 0.32)) ** 2 + ((yy - (ny0 + nh * 0.93)) / (nh * 0.2)) ** 2), 0, 1)[..., None]
+    nail_rgb = nail_rgb * (1 - 0.35 * lunula) + np.array((240, 214, 206), np.float32) * 0.35 * lunula
+    shine = np.exp(-(((xx - (ncx - nw * 0.2)) / (nw * 0.07)) ** 2 + ((yy - (ncy - nh * 0.05)) / (nh * 0.26)) ** 2)) * 0.45
+    nail_rgb = nail_rgb * (1 - shine[..., None]) + 255 * shine[..., None]
+    cuticle = np.clip(1 - np.abs(nd - 1.02) * 14, 0, 1)[..., None] * 0.35
+    rgb = rgb * (1 - nail[..., None]) + nail_rgb * nail[..., None]
+    rgb = rgb * (1 - cuticle) + deep * cuticle
+    # as dobras da junta
+    for yk, a in ((1.62, 0.32), (1.74, 0.22), (1.84, 0.14)):
+        y0 = pad + width * yk
+        crease = np.exp(-((yy - y0 - 0.04 * width * np.cos((xx - cx) / width * 3)) / (1.4 * 1)) ** 2) * (np.abs(xx - cx) < half * 0.75)
+        rgb = rgb * (1 - a * crease[..., None]) + deep * 0.6 * a * crease[..., None]
+    img = Image.fromarray(np.dstack([rgb.clip(0, 255).astype(np.uint8), (alpha * 255).astype(np.uint8)]), "RGBA")
+    img = img.resize((W, H), Image.LANCZOS)
+    # a sombra no que está embaixo: larga e macia, deslocada para baixo e à direita (a luz vem de cima à esquerda)
+    sh_pad = 60
+    framed = Image.new("RGBA", (W + 2 * sh_pad, H + 2 * sh_pad), (0, 0, 0, 0))
+    a = img.getchannel("A").filter(ImageFilter.GaussianBlur(18)).point(lambda v: int(v * 0.5))
+    shadow = Image.new("RGBA", img.size, (0, 0, 0, 255))
+    shadow.putalpha(a)
+    framed.alpha_composite(shadow, (sh_pad + 22, sh_pad + 30))
+    framed.alpha_composite(img, (sh_pad, sh_pad))
+    return framed, pad + sh_pad
+
+
+def posed_real_thumb(side: int) -> tuple[Image.Image, tuple[float, float]]:
+    img, pad = real_thumb()
+    angle = 28.0
+    if side < 0:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    a = math.radians(angle * side)
+    dx, dy = 0.0, pad + 8 - img.height / 2
+    tip = (dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a))
+    return img.rotate(angle * side, resample=Image.BICUBIC, expand=True), tip
+
+
+class RealDeckVideo(DeckVideo):
+    """O estilo realista (veja acima): a carta maior, na sleeve, e a câmera de verdade."""
+
+    def __init__(self, *args, sleeve: str | None = SLEEVE_DEFAULT, **kw):
+        self.sleeve = sleeve
+        super().__init__(*args, **kw)
+
+    def _setup(self) -> None:
+        W, H = self.W, self.H
+        self.cw = 800
+        self.ch = round(self.cw * CARD_RATIO)
+        self.cx, self.cy = W / 2, 1010
+        self.thumbs = {s: posed_real_thumb(s) for s in (1, -1)}
+        pad = 40
+        self.faces = []
+        for item in self.items:
+            card = sleeved(card_face(item, self.cw, self.game), self.sleeve)
+            framed = Image.new("RGBA", (card.width + 2 * pad, card.height + 2 * pad), (0, 0, 0, 0))
+            framed.alpha_composite(card, (pad, pad))
+            self.faces.append(with_shadow(framed, 20))
+        self.edge = self._edge()
+        rng = np.random.default_rng(5)
+        self.jitter = [(rng.uniform(-5, 5), rng.uniform(-3, 3), rng.uniform(-0.6, 0.6)) for _ in range(16)]
+        # a vinheta e o grão, uma vez
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        r = np.sqrt(((xx - W / 2) / (W * 0.75)) ** 2 + ((yy - H * 0.5) / (H * 0.62)) ** 2)
+        self.vignette = (1 - 0.38 * np.clip(r - 0.35, 0, 1) ** 1.4)[..., None].astype(np.float32)
+        # o grão: leve e trocado a cada 3 quadros (grão novo em todo quadro dobrava o tamanho do vídeo)
+        self.grain = [cv2.resize((rng.standard_normal((H // 2, W // 2)) * 2.2).astype(np.float32), (W, H),
+                                 interpolation=cv2.INTER_NEAREST)[..., None] for _ in range(3)]
+
+    def _edge(self) -> Image.Image:
+        """A borda de uma sleeve da pilha (a cor dela, mais escura embaixo), ou do papel sem sleeve."""
+        face = self.faces[0] if self.faces else None
+        w, h = (face.width - 80, face.height - 80) if face is not None else (self.cw, self.ch)
+        s = Sprite(w, h)
+        col = (*_hex(self.sleeve), 255) if self.sleeve else (214, 210, 200, 255)
+        dark = tuple(round(c * 0.55) for c in col[:3]) + (255,)
+        s.rrect([0, 0, w, h], 0.06 * self.cw, fill=col, outline=dark, width=2)
+        return s.done()
+
+    def _pile(self, canvas: np.ndarray, below: int) -> None:
+        layers = min(below, 16)
+        edge = self.edge
+        for j in range(layers, 0, -1):
+            jx, jy, ja = self.jitter[j - 1]
+            x = self.cx - edge.width / 2 + j * 1.0 + jx
+            y = self.cy - edge.height / 2 + j * 2.6 + jy
+            blend_posed(canvas, edge, x + edge.width / 2, y + edge.height / 2, 1.0, ja, 1.0)
+
+    def _face(self, canvas: np.ndarray, i: int, dx: float = 0, dy: float = 0, angle: float = 0, blur: float = 0) -> None:
+        face = self.faces[i]
+        if blur > 1:  # o desfoque do movimento, na direção da carta
+            arr = np.asarray(face)
+            kx = max(1, int(blur))
+            face = Image.fromarray(cv2.blur(arr, (kx, max(1, kx // 6))), "RGBA")
+        if abs(angle) < 0.05:
+            blend(canvas, np.asarray(face), round(self.cx + dx - face.width / 2), round(self.cy + dy - face.height / 2))
+        else:
+            blend_posed(canvas, face, self.cx + dx, self.cy + dy, 1.0, angle, 1.0)
+
+    def frame(self, t: float, base_cache: dict) -> np.ndarray:
+        n = len(self.items)
+        if t >= self.pile_end:
+            return self._finale(t - self.pile_end, base_cache)
+        i = min(n - 1, int(max(0.0, t - self.start) // self.per)) if t >= self.start else 0
+        u = (t - self.start - i * self.per) / self.per if t >= self.start else -1.0
+        side = 1 if i % 2 == 0 else -1
+        if base_cache.get("under") != i:
+            under = self.bg.copy()
+            self._pile(under, n - i - 1)
+            if i + 1 < n:
+                self._face(under, i + 1)
+            base_cache["under"], base_cache["under_img"] = i, under
+            rest = under.copy()
+            self._face(rest, i)
+            base_cache["rest_img"] = rest
+        # o polegar encosta e a carta cede um pouco antes de sair (o peso do dedo)
+        press = ease_out(clamp01((u - 0.36) / 0.14)) * (1 - clamp01((u - 0.5) / 0.1))
+        q = clamp01((u - 0.5) / 0.42)
+        p = ease_in_out(q)
+        if u < 0.36:
+            canvas = base_cache["rest_img"].copy()
+        else:
+            canvas = base_cache["under_img"].copy()
+            speed = abs(ease_in_out(clamp01(q + 0.04)) - ease_in_out(clamp01(q - 0.04))) / 0.08 if u >= 0.5 else 0
+            dx = side * (p * self.W * 0.95 + press * 6)
+            dy = -p * 50 + press * 4
+            self._face(canvas, i, dx, dy, -side * (10 * p + press * 0.8), blur=speed * 26)
+        if u >= 0.14:
+            arrive = ease_out(clamp01((u - 0.14) / 0.3))
+            tip_x = self.cx + side * (self.cw * 0.28) + side * (p * self.W * 0.95 + press * 6)
+            tip_y = self.cy + self.ch * 0.24 - p * 50 + press * 4
+            img, (ox, oy) = self.thumbs[side]
+            off = (1 - arrive) * 620
+            x, y = tip_x - ox + side * off * 0.5, tip_y - oy + off
+            fade = 1.0 - clamp01((u - 0.88) / 0.12)
+            blend(canvas, np.asarray(img), round(x - img.width / 2), round(y - img.height / 2), fade)
+        canvas = self._camera(canvas, t)
+        self._chrome(canvas, t, i, u)
+        return canvas
+
+    def _camera(self, canvas: np.ndarray, t: float) -> np.ndarray:
+        """A câmera na mão: um balanço leve (sem passar da borda), a vinheta e o grão do sensor."""
+        W, H = self.W, self.H
+        dx = 5 * math.sin(t * 1.7) + 2.5 * math.sin(t * 4.1 + 1)
+        dy = 4 * math.sin(t * 1.3 + 2) + 2 * math.sin(t * 3.7)
+        rot = 0.25 * math.sin(t * 0.9)
+        m = cv2.getRotationMatrix2D((W / 2, H / 2), rot, 1.025)
+        m[0, 2] += dx
+        m[1, 2] += dy
+        out = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+        out *= self.vignette
+        out += self.grain[int(t * FPS) // 3 % len(self.grain)]
+        return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def with_shadow_margin(img: Image.Image, blur: float) -> Image.Image:
     pad = round(blur * 2)
     framed = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
@@ -634,7 +924,8 @@ def with_shadow_margin(img: Image.Image, blur: float) -> Image.Image:
 
 def render_video(dv: DeckVideo, out: Path, progress, card_volume: float) -> dict:
     tmp = out.with_name(out.stem + ".imagem.part.mp4")
-    writer = VideoWriter(tmp, VIDEO_SIZE, FPS)
+    # o realista tem o grão e o desfoque, que pesam no arquivo: um pouco mais de compressão (o olho não vê no celular)
+    writer = VideoWriter(tmp, VIDEO_SIZE, FPS, crf=21 if isinstance(dv, RealDeckVideo) else 18)
     frames = round(dv.duration * FPS)
     cache: dict = {}
     poster = None
@@ -743,8 +1034,13 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
             (folder / old).unlink(missing_ok=True)
         return f"deck.jpg pronta · {len(items)} cartas diferentes · total {money.fmt(total)}"
     progress(0.08, "Preparando a pilha")
-    dv = DeckVideo(items, name, run["game"], money, theme, brand, image,
-                   backdrop(VIDEO_SIZE, run["game"], theme, background, items, photo), noun_in)
+    if options.get("style") == "realista":  # a carta na sleeve, o polegar de verdade e a câmera na mão; o fundo padrão é a mesa
+        dv = RealDeckVideo(items, name, run["game"], money, theme, brand, image,
+                           backdrop(VIDEO_SIZE, run["game"], theme, background or "mesa", items, photo), noun_in,
+                           sleeve=options.get("sleeve", SLEEVE_DEFAULT) or None)
+    else:
+        dv = DeckVideo(items, name, run["game"], money, theme, brand, image,
+                       backdrop(VIDEO_SIZE, run["game"], theme, background, items, photo), noun_in)
     try:
         meta = render_video(dv, folder / "overlay.mp4", progress, settings.card_sound_volume)
     finally:

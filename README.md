@@ -155,8 +155,15 @@ da lista na hora e gera uma das duas:
   preço de cada carta. No fim, entra a imagem do deck. A pilha leva de 0,5 s a 1,3 s por carta: um deck de 100 cartas
   fica em pouco mais de um minuto.
 
+**O estilo do vídeo:** **Desenho** (a pilha e o polegar desenhados, o de antes) ou **Realista**, com cara de vídeo gravado
+(como os Reels de upgrade de deck): a carta maior, dentro da **sleeve** da cor escolhida (Turquesa, Preta, Branca, Vermelha,
+Azul, Verde, Roxa, Dourada, Rosa, outra cor no seletor do aparelho, ou sem sleeve), a pilha de sleeves um pouco desalinhada,
+um polegar com pele e unha que empurra a carta (ela cede antes de sair, com o desfoque do movimento), a câmera na mão, a
+vinheta e o grão. Sem escolher, o fundo do realista é a **Mesa** (um playmat, com as luzes do quarto desfocadas atrás);
+**Minha imagem** põe uma foto sua no lugar (a sua mesa, o seu playmat).
+
 **O fundo:** **Padrão** (as cores do jogo com as cartas do fundo do site, bem apagadas para não concorrer com as do deck),
-**Liso** (só as cores do jogo), **Arte da carta mais cara** (a ilustração dela, desfocada e escurecida) ou **Minha imagem**
+**Liso** (só as cores do jogo), **Mesa** (o do realista), **Arte da carta mais cara** (a ilustração dela, desfocada e escurecida) ou **Minha imagem**
 (uma imagem enviada, guardada sem EXIF na pasta da pipeline como `fundo.jpg`, que só o dono abre). Na página da pipeline,
 o **Formato** e o **Fundo** mudam depois; ela fica desatualizada até **Gerar a imagem** (ou o vídeo) de novo. Na coleção, o
 rodapé diz "Valor da coleção" e cada carta vem uma vez.
@@ -919,7 +926,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/lists/{id}` | `{"name", "foil_only", "exclusive"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown`, `ignored` e as fotos (`side=true` olha o sideboard; `both=true`, no deck de Magic, traz o deck e o side juntos, com `add` e `add_side`) em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |
-| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
+| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta`, `mesa` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB); no vídeo, `style=realista` e `sleeve=#RRGGBB` (vazio: sem sleeve). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
 | PUT | `/api/runs/{id}/background` | a imagem de fundo da exportação (o corpo é a imagem; fica sem EXIF): o fundo vira **Minha imagem** e a pipeline fica para gerar de novo. 404 se a pipeline é de outra conta |
 | POST | `/api/lists/{id}/copy` | copia para as suas listas uma lista que você vê (a de outra pessoa, sem o cabeçalho `X-Cardline-Owner`): o nome, o tipo, o acabamento e as cartas, no fim da ordem; 404 se você não vê a coleção, 403 passou do limite do plano. Devolve `id` |
 | POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty", "side"}`: "Adicionar todas" ou "Remover todas" com o filtro da página (`side`: no sideboard do deck de Magic). Devolve `n` |
