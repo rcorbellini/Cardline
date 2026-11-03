@@ -2437,7 +2437,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
    no pé, a barra de ferramentas (ícone e nome, a lente escorre). No computador, o quadro à esquerda e as ferramentas à direita */
 #dlg.eddlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; background: var(--bg);
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-#dlg.eddlg #dlgbody { flex: 1 1 auto; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
+#dlg.eddlg #dlgbody { flex: 1 1 auto; align-self: stretch; width: 100%; min-width: 100%; overflow: hidden; display: flex; flex-direction: column; }
 .ed { flex: 1; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; }
 .ed-top { display: flex; align-items: center; gap: 6px; padding: 8px 12px; }
 #dlg .ed-top .close { position: static; }  /* no Estúdio o ✕ fica na barra, à esquerda, e não preso no canto */
@@ -2451,13 +2451,27 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-stage .stg { width: min(100cqw, calc(100cqh * var(--ar))); }
 .ed-stage.loading .stg-pc[data-k="hud"], .ed-stage.loading .stg-pc[data-k="tag"] { filter: saturate(.6) brightness(.85); transition: filter .2s; }
 /* embaixo do quadro, a linha do play (como no CapCut): o desfazer, o refazer, o tempo, o play e onde o cursor está */
-.ed-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.ed-bar .iconbtn { flex: none; width: 36px; height: 36px; }
-.ed-bar .iconbtn:disabled { opacity: .4; }
-.ed-tc { flex: none; font-size: 12.5px; color: var(--muted); min-width: 84px; }
+.ed-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
+.ed-when { display: grid; min-width: 0; line-height: 1.25; }
+.ed-acts { display: flex; justify-content: flex-end; gap: 2px; min-width: 0; }
+@media (max-width: 400px) {  /* com o ✓, a tesoura, o desfazer e o refazer não cabem na metade da linha: o ▶ sai do centro exato */
+  .ed-bar { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .ed-bar .iconbtn { width: 36px; }
+}
+/* a linha do ▶: ícones soltos, sem a lente (como no CapCut e no Edits): a bolha em cada um pesava e, com a folga do .iconbtn,
+   o ícone saía do centro */
+.ed-bar .iconbtn { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 12px;
+  background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ed-bar .iconbtn::before { content: none; }
+.ed-bar .iconbtn:active:not(:disabled) { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.ed-bar .iconbtn:disabled { opacity: .35; }
+.ed-bar .iconbtn svg { width: 24px; height: 24px; }
+.ed-bar .ed-play svg { width: 30px; height: 30px; }
+.ed-bar .ed-done { color: var(--accent); }
+.ed-bar .ed-done svg { stroke-width: 2.4; }
+.ed-tc { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .ed-tc b { color: var(--text); font-weight: 650; }
-.ed-play { margin: 0 auto; }
-.ed-where { flex: 1 1 0; width: 0; min-width: 0; text-align: right; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-where { min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* a prévia: a cópia leve do vídeo enviado no fundo do quadro (até chegar, o quadro parado); na capa e no resumo, a capa do último
    vídeo gerado com o nome do trecho */
 .ed-stage .ed-vid { display: none; background: #000; }
@@ -2471,7 +2485,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
    são as mesmas nos dois temas: ficam sobre o poço da linha do tempo, com o texto branco */
 .ed { --ed-video: #5a4a3c; --ed-capa: #6f56d9; --ed-panel: #2f6fdb; --ed-tag: #b7800f; --ed-text: #c93f74; --ed-voice: #178f6c;
   --ed-music: #2584ad; --ed-fx: #b9521c; }
-.ed-tl { position: relative; height: clamp(150px, 27dvh, 250px); border-radius: 14px; overflow: hidden;
+.ed-tl { position: relative; height: min(var(--tlh, 250px), clamp(150px, 27dvh, 250px)); border-radius: 14px; overflow: hidden;
   background: color-mix(in srgb, var(--text) 7%, transparent); }
 .ed-tlscroll { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .ed-tlscroll::-webkit-scrollbar { display: none; }
@@ -2523,7 +2537,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-tick b { position: absolute; top: -1px; left: 0; translate: -50% 0; min-width: 15px; height: 14px; padding: 0 3px; border-radius: 7px; display: grid; place-items: center;
   font-size: 9px; font-weight: 800; line-height: 1; color: #12162a; background: var(--rc); box-shadow: 0 1px 2px rgb(0 0 0 / .4); }
 .ed-dot { position: absolute; top: 50%; width: 8px; height: 8px; translate: -50% -50%; border-radius: 50%; background: var(--ed-fx); cursor: pointer; }
-.ed-pad { height: 40px; }
+.ed-pad { height: 4px; }
 .ed-cursor { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; translate: -1px 0; background: var(--text); z-index: 6; pointer-events: none; }
 .ed-cursor::before { content: ""; position: absolute; top: 0; left: -5px; width: 12px; height: 8px; border-radius: 2px 2px 6px 6px; background: var(--text); }
 .ed-snap { position: absolute; top: 0; bottom: 0; width: 1px; background: #FFD60A; z-index: 5; pointer-events: none; display: none; }
@@ -2548,9 +2562,9 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-insp { order: 3; display: none; height: 46dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
   grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; border-top: 1px solid var(--line); }
 .ed.sheet .ed-insp { display: grid; }
-.ed.sheet .ed-tl, .ed.sheet .ed-tools, .ed.sheet .ed-where { display: none; }
-.ed-done { display: none; }
-.ed.sheet .ed-done { display: grid; margin-left: auto; }
+.ed.sheet .ed-tl, .ed.sheet .ed-tools { display: none; }
+.ed-bar .ed-done { display: none; }  /* o .ed-bar .iconbtn é grid: sem os dois seletores, o ✓ ficava sempre */
+.ed.sheet .ed-bar .ed-done { display: grid; }
 @media (max-height: 640px) { .ed-insp { height: 52dvh; } }
 .ed-hint { position: absolute; left: 50%; top: 10px; translate: -50% 0; z-index: 8; max-width: calc(100% - 32px); padding: 8px 14px; border: 0; border-radius: 999px;
   font: inherit; font-size: 13px; font-weight: 650; color: #fff; background: rgb(0 0 0 / .72); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2594,12 +2608,12 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
   .ed { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto minmax(0, 1fr); }
   .ed-top { grid-column: 1 / -1; padding: 10px 18px; }
   .ed-view { padding: 6px 12px 16px 22px; }
-  .ed-tl { height: clamp(200px, 30dvh, 300px); }
+  .ed-tl { height: min(var(--tlh, 300px), clamp(200px, 30dvh, 300px)); }
   .ed-side { display: flex; flex-direction: column; min-height: 0; padding: 6px 22px 16px 10px; gap: 12px; }
   .ed-tools { order: 0; margin: 0; }
   .ed-insp { display: grid; height: auto; max-height: none; flex: 1; border: 0; padding: 4px 2px; }
-  .ed.sheet .ed-tl { display: block; } .ed.sheet .ed-tools { display: flex; } .ed.sheet .ed-where { display: block; }
-  .ed.sheet .ed-done { display: none; }
+  .ed.sheet .ed-tl { display: block; } .ed.sheet .ed-tools { display: flex; }
+  .ed.sheet .ed-bar .ed-done { display: none; }
 }
 
 /* ---- o armazenamento (docs/design.md, "Armazenamento"): o lugar desenhado em 3D, só com CSS (seis faces de uma caixa), na cor

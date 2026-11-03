@@ -1037,9 +1037,14 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
   cursor. O fundo é a **prévia**: a cópia leve do vídeo enviado (`/studio/video`, 540p, guardada na pasta da pipeline); até ela
   chegar, o quadro parado que o servidor manda. Na capa e no resumo, a capa do último vídeo gerado com "Capa · 3 s" (o resumo,
   escuro e borrado). Tocar numa peça abre os controles dela.
-- **A linha do play:** ↶, ↷, o tempo ("0:12,4 / 1:10"), o ▶ no meio e onde o cursor está ("Carta 7 · Elsa"). Tocando, a
-  prévia corre a cópia leve com o som original (se ligado) e a música; os textos entram e saem, e o painel e a etiqueta vêm do
-  servidor a cada 0,7 s, sem o quadro. A voz do narrador não toca na prévia (ela só existe depois de gerar).
+- **A linha do play** (03/11/2026, refeita: o dono achou "feio eles redondinho assim", com os ícones fora do centro): o tempo
+  ("0:12,4 / 1:10") e onde o cursor está ("Carta 7 · Elsa") à esquerda, o ▶ no centro e, à direita, a tesoura, ↶, ↷ e, com
+  os controles abertos no celular, o ✓ na cor do destaque. **Ícones soltos, sem a lente** (como no CapCut e no Edits): uma
+  bolha em cada botão pesava, e a folga de 12 px do `.iconbtn` empurrava o ícone para fora do centro num botão de 36 px.
+  Até 400 px, o ▶ sai do centro exato para caber tudo. Tocando, a prévia corre a cópia leve com o som original (se ligado) e a
+  música; os textos entram e saem, e o painel e a etiqueta vêm do servidor a cada 0,7 s, sem o quadro. A voz do narrador não
+  toca na prévia (ela só existe depois de gerar).
+- **A linha do tempo tem a altura das camadas** (até 27 % da tela): o espaço que sobrava embaixo delas agora é do quadro.
 - **A linha do tempo** (`renderTimeline`): **o cursor fica fixo no meio e a linha corre por baixo** (CapCut); deslizar anda no
   vídeo, a pinça (no mouse, Ctrl + roda ou o − e o +) aproxima. Uma camada por linha, cada uma com o nome preso à esquerda:
   - **Vídeo:** a capa, o vídeo enviado, o último quadro parado (listrado, até a soma terminar) e o resumo, com um risco

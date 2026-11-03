@@ -4417,13 +4417,12 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       <button type="button" class="btn" id="ed-make">Gerar o vídeo</button></header>
     <div class="ed-view"><div class="ed-stage" id="ed-stage"><p class="muted small">Carregando o quadro…</p></div><div class="ed-toast" id="ed-toast" role="status" hidden></div>
       <button type="button" class="ed-hint" id="ed-hint" hidden></button>
-      <div class="ed-bar"><button type="button" class="iconbtn" id="ed-undo" aria-label="Desfazer" title="Desfazer" disabled>${ICON('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button>
-        <button type="button" class="iconbtn" id="ed-redo" aria-label="Refazer" title="Refazer" disabled>${ICON('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
-        <button type="button" class="iconbtn" id="ed-split" aria-label="Dividir o vídeo no cursor" title="Dividir o vídeo no cursor">${SCISSORS}</button>
-        <span class="ed-tc num" id="ed-tc"></span>
+      <div class="ed-bar"><div class="ed-when"><span class="ed-tc num" id="ed-tc"></span><span class="ed-where" id="ed-where"></span></div>
         <button type="button" class="iconbtn ed-play" id="ed-play" aria-label="Tocar a prévia">${ICON('<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>')}</button>
-        <span class="ed-where" id="ed-where"></span>
-        <button type="button" class="iconbtn ed-done" id="ed-done" aria-label="Pronto: voltar à linha do tempo" title="Pronto">${ICON('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</button></div>
+        <div class="ed-acts"><button type="button" class="iconbtn" id="ed-split" aria-label="Dividir o vídeo no cursor" title="Dividir o vídeo no cursor">${SCISSORS}</button>
+          <button type="button" class="iconbtn" id="ed-undo" aria-label="Desfazer" title="Desfazer" disabled>${ICON('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}</button>
+          <button type="button" class="iconbtn" id="ed-redo" aria-label="Refazer" title="Refazer" disabled>${ICON('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')}</button>
+          <button type="button" class="iconbtn ed-done" id="ed-done" aria-label="Pronto: voltar à linha do tempo" title="Pronto">${ICON('<path d="m5 12.5 4.5 4.5L19 7.5"/>')}</button></div></div>
       <div class="ed-tl" id="ed-tl"><div class="ed-tlscroll" id="ed-tlscroll" tabindex="0" aria-label="Linha do tempo. Deslize para andar no vídeo; toque numa barra para editar o que ela mostra; segure para arrastar e esticar.">
           <div class="ed-tlin" id="ed-tlin"></div></div><i class="ed-cursor" aria-hidden="true"></i>
         <div class="ed-zoom"><button type="button" class="iconbtn" id="ed-zout" aria-label="Afastar a linha do tempo">${ICON('<path d="M6 12h12"/>')}</button>
@@ -4854,6 +4853,8 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     h += `<div class="ed-pad"></div><i class="ed-snap" id="ed-snap"></i>`;
     tlIn.style.width = `${W}px`;
     tlIn.innerHTML = h;
+    const pad = tlIn.querySelector('.ed-pad');  // a linha do tempo tem a altura das camadas (até o limite do CSS): o resto é do quadro
+    if (pad && tlEl.clientWidth) q('#ed-tl').style.setProperty('--tlh', `${pad.offsetTop + 14}px`);
   }
   // tocar abre os controles da barra (o que ela mostra); segurar (no toque) pega a barra: a fala anda com o dedo, e a barra pega
   // fica com as alças, que esticam a capa, o resumo e o texto. No mouse, arrastar move direto
