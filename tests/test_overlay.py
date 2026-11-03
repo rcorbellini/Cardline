@@ -460,6 +460,29 @@ def test_the_timeline_times_change_the_cover_and_the_summary_and_the_default_sta
     assert 3.0 + 9.0 + 1.1 < p["celebration"] < 3.0 + 9.0 + 1.1 + 0.5  # no meio da contagem da carta que passa do pago
 
 
+def test_the_studio_takes_layers_out_of_the_video_and_the_default_keeps_them():
+    """O Adicionar do Estúdio põe e tira camadas: a capa e o resumo saem com o tempo 0, e o painel do total e as etiquetas
+    com `off`. Sem nada disso, o painel e a etiqueta estão no quadro como sempre."""
+    from cardline.overlay import parse_layout, parse_timeline
+
+    assert parse_timeline({"intro": 0, "outro": 0}) == {"intro": 0.0, "outro": 0.0}  # 0 tira; 0,2 ainda vira o mínimo
+    assert parse_layout({"hud": {"off": True, "s": 1.1}, "tag": {"off": "sim"}}) == {"hud": {"off": True, "s": 1.1}}
+    scan = {"cards": [card(1.0, "Mickey", "Rare", 2.0)]}
+    with_all = Overlay(scan, Money("USD", 1.0), (540, 960), 12)
+    f = np.zeros((960, 540, 3), np.uint8)
+    with_all.draw(f, 1.5)
+    assert f.any()  # o painel e a etiqueta
+    bare = Overlay(scan, Money("USD", 1.0), (540, 960), 12, layout={"hud": {"off": True}, "tag": {"off": True}})
+    for t in (0.2, 1.2, 1.6, 3.0):  # nem o painel, nem a etiqueta, nem o valor voando
+        f = np.zeros((960, 540, 3), np.uint8)
+        bare.draw(f, t)
+        assert not f.any()
+    no_tags = Overlay(scan, Money("USD", 1.0), (540, 960), 12, layout={"tag": {"off": True}})
+    f = np.zeros((960, 540, 3), np.uint8)
+    no_tags.draw(f, 1.5)
+    assert f[: 960 // 3].any() and not f[960 // 2:].any()  # só o painel, no alto
+
+
 def test_cut_and_sped_pieces_shrink_the_video_and_the_cards_go_along(tmp_path):
     """Tirar um trecho e acelerar outro na linha do tempo: o vídeo que sai fica mais curto, cada carta (o "ka-ching") aparece
     no instante dela no vídeo novo e a do trecho tirado vai para a emenda. O som acelera em 2× e some no tirado. A leitura

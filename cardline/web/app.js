@@ -4918,16 +4918,18 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       at += len;
     });
     if (p.summary - p.intro - p.shown > 0.05) h += `<div class="ed-it hold" style="left:${X(p.intro + p.shown)}px;width:${(p.summary - p.intro - p.shown) * pps}px" title="O último quadro, parado até a soma terminar"></div>`;
-    h += bar('resumo', 'capa', p.summary, p.outro, '<span>Resumo</span>', { rr: true });
+    if (p.outro > 0) h += bar('resumo', 'capa', p.summary, p.outro, '<span>Resumo</span>', { rr: true });
     const lost = allPieces().filter(x => x.fora);
     p.cards.forEach((t, i) => { const off = lost.some(x => plan0.cards[i] >= x.a && plan0.cards[i] < x.b);
       h += `<span class="ed-tick${off ? ' lost' : ''}" style="left:${X(t)}px;--rc:${items[i]?.color || '#E8EBF5'}" ${off ? 'title="Num trecho tirado: a etiqueta aparece na emenda"' : ''}><b>${i + 1}</b></span>`; });
     h += '</div>';
     if (data?.camera && d.camera2) h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('cam')}${bar('cam', `cam${d.camera2.hidden ? ' off' : ''}`,
       p.intro, p.summary - p.intro, `<span>${d.camera2.hidden ? 'Fora do vídeo' : d.camera2.mode === 'dividir' ? 'Tela dividida' : 'No canto'}</span>`)}</div>`;
-    h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('painel')}${bar('painel', 'painel', p.intro, p.summary - p.intro, '<span>Painel do total</span>')}</div>`;
-    h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('tag')}${p.cards.map((t, i) => bar(`tag:${i}`, 'tag', t,
+    if (has('painel')) h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('painel')}${bar('painel', 'painel', p.intro, p.summary - p.intro, '<span>Painel do total</span>')}</div>`;
+    if (has('etiqueta')) h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('tag')}${p.cards.map((t, i) => bar(`tag:${i}`, 'tag', t,
       Math.max(0.4, (p.cards[i + 1] ?? p.summary) - t - 0.05), `<span>${i + 1}</span>`, { title: items[i]?.name })).join('')}</div>`;
+    const logos = [has('logo') && 'O seu logo', has('brand') && 'Logo do cardline'].filter(Boolean);
+    if (logos.length) h += `<div class="ed-lane thin" style="width:${W}px">${laneHead('logo')}${bar('logo', 'logo', 0, p.end, `<span>${logos.join(' · ')}</span>`)}</div>`;
     // as falas: o texto na tela numa camada, a voz na outra (a mesma fala nas duas anda junto)
     const tx = onScreen().map(i => ({ i, a: lineT(lines()[i]), d: screenDur(lines()[i]) }));
     const vx = lines().map((l, i) => ({ l, i })).filter(({ l }) => lineWho(l) !== 'ninguem')
@@ -5039,7 +5041,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     if (!id) { renderTimeline(); showTool(STUDIO_BAR.has(tool) ? tool : 'estilo'); return; }
     const k = kindOf(id);
     if (k === 'text' || k === 'voice') { curLine = +id.split(':')[1]; showTool('fala'); }
-    else showTool({ capa: 'capa', resumo: 'resumo', seg: 'video', cam: 'camera', painel: 'painel', tag: 'etiqueta', music: 'som', fx: 'som' }[k]);
+    else showTool({ capa: 'capa', resumo: 'resumo', seg: 'video', cam: 'camera', painel: 'painel', tag: 'etiqueta', logo: 'logos', music: 'som', fx: 'som' }[k]);
     renderTimeline();
   }
   function goItem(id) {  // tocar leva o cursor ao começo da barra (a etiqueta, à carta)
@@ -5184,7 +5186,8 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
   const range = (k, label, lo, hi, val, unit, step = 1) => `<label class="capsize"><span>${label}</span><input type="range" data-ctl="${k}" min="${lo}"
     max="${hi}" step="${step}" value="${val}" aria-label="${label}"><output>${String(val).replace('.', ',')}${unit}</output></label>`;
   const UNIT = { turn: '°', tturn: '°', intro: ' s', outro: ' s', tdur: ' s' };
-  const head = (title, action = '') => `<div class="ed-head"><h3>${title}</h3>${action}</div>`;
+  const head = (title, action = '') => `<div class="ed-head"><h3>${title}</h3>${action ? `<span class="ed-hacts">${action}</span>` : ''}</div>`;
+  const outBtn = (k, label = 'Tirar do vídeo') => `<button type="button" class="linkbtn danger" data-out="${k}">${label}</button>`;
   function renderTool() {
     const box = q('#ed-insp'), L = d.layout || {}, p = plan();
     box.dataset.tool = tool;
@@ -5201,14 +5204,14 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       return;
     }
     if (tool === 'capa') {
-      box.innerHTML = `${head('Capa', p && d.timeline?.intro != null ? '<button type="button" class="linkbtn" data-reset="intro">Duração padrão</button>' : '')}
+      box.innerHTML = `${head('Capa', `${p && d.timeline?.intro != null ? '<button type="button" class="linkbtn" data-reset="intro">Duração padrão</button>' : ''}${outBtn('capa')}`)}
         ${p ? range('intro', 'Dura', 1.5, 8, p.intro, ' s', 0.5) : ''}
         ${r.kind === 'abertura' ? `<div class="kv formrows">${formSwitch('ed-top', 'As 3 cartas mais valiosas na capa', d.top_cards)}</div>` : ''}
         ${setNote('O booster e o valor pago, antes do vídeo. Estique a ponta da barra Capa, na linha do tempo, para ela durar mais: o vídeo e tudo o que está nele andam junto.')}`;
       return;
     }
     if (tool === 'resumo') {
-      box.innerHTML = `${head('Resumo', p && d.timeline?.outro != null ? '<button type="button" class="linkbtn" data-reset="outro">Duração padrão</button>' : '')}
+      box.innerHTML = `${head('Resumo', `${p && d.timeline?.outro != null ? '<button type="button" class="linkbtn" data-reset="outro">Duração padrão</button>' : ''}${outBtn('resumo')}`)}
         ${p ? range('outro', 'Dura', 2, 8, p.outro, ' s', 0.5) : ''}
         ${setNote('As cartas mais caras, o total e o valor pago, no fim. Antes dele, o último quadro fica parado até a soma terminar.')}`;
       return;
@@ -5232,7 +5235,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     }
     if (tool === 'painel') {
       const hud = L.hud || {};
-      box.innerHTML = `${head('Painel do total', '<button type="button" class="linkbtn" data-reset="hud">Voltar ao padrão</button>')}
+      box.innerHTML = `${head('Painel do total', `<button type="button" class="linkbtn" data-reset="hud">Voltar ao padrão</button>${outBtn('painel')}`)}
         <div class="seg" role="group" aria-label="Onde fica o painel do total" id="ed-hudpos">${[['alto', 'No alto'], ['baixo', 'Embaixo']].map(([k, l]) =>
         `<button type="button" data-pos="${k}" aria-pressed="${(hud.pos || 'alto') === k}">${l}</button>`).join('')}</div>
         ${range('hud', 'Tamanho', Math.round(sizes.hud[0] * 100), Math.round(sizes.hud[1] * 100), Math.round((hud.s || 1) * 100), '%', 5)}
@@ -5251,7 +5254,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       return;
     }
     if (tool === 'etiqueta') {
-      box.innerHTML = `${head('Etiqueta', '<button type="button" class="linkbtn" data-reset="tag">Voltar ao padrão</button>')}
+      box.innerHTML = `${head(lacrados ? 'Etiquetas dos boosters' : 'Etiquetas das cartas', `<button type="button" class="linkbtn" data-reset="tag">Voltar ao padrão</button>${outBtn('etiqueta')}`)}
         ${range('tag', 'Tamanho', Math.round(sizes.tag[0] * 100), Math.round(sizes.tag[1] * 100), Math.round((L.tag?.s || 1) * 100), '%', 5)}
         ${setNote(lacrados ? 'A etiqueta acompanha cada booster: aqui muda o tamanho de todas.' : 'A etiqueta acompanha cada carta: aqui muda o tamanho de todas. As cores ficam em Estilo.')}`;
       return;
@@ -5314,52 +5317,85 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     return s === 'capa' ? 'na capa' : s === 'resumo' ? 'no resumo' : k < 0 ? 'antes da 1ª carta'
       : `na ${lacrados ? 'booster' : 'carta'} ${k + 1}${items[k]?.name ? `, ${esc(items[k].name)}` : ''}`;
   }
-  function linePanel() {  // uma fala: o texto, quem fala (o narrador, você ou ninguém) e se aparece na tela, com o estilo
+  // a fala tem duas camadas: o texto na tela e a voz (o narrador ou a sua gravação). Cada barra abre só os controles dela: o texto
+  // não pergunta quem fala, e a voz não mostra o estilo do texto. A fala que tem as duas avisa e leva à outra
+  const lineMode = () => sel?.startsWith('voice:') ? 'voice' : sel?.startsWith('text:') ? 'text' : curL()?.tela ? 'text' : 'voice';
+  const moveNote = what => setNote(wideMq.matches ? `Arraste a barra na linha do tempo para mudar quando ${what} entra.`
+    : `Para mudar quando ${what} entra, volte à linha do tempo (✓) e segure a barra até ela vibrar: ela anda com o dedo.`);
+  function linePanel() {
     const l = lines()[curLine];
     if (!l) { tool = 'roteiro'; return scriptPanel(); }
-    const who = lineWho(l), [says, bad] = lineSays(l), T = lineT(l), max = cap.max_chars;
-    const whoBtn = (k, label) => `<button type="button" data-who="${k}" aria-pressed="${who === k}" ${k === 'narrador' && noVoice && who !== k ? 'disabled' : ''}>${label}</button>`;
-    const mine = who !== 'voce' ? '' : rec?.i === curLine
-      ? `<button type="button" class="recbtn live" data-fx="rec">Parar</button><span class="muted">Gravando…</span>`
-      : l.gravacao ? `<button type="button" class="btn ghost small" data-fx="listen">▶ Ouvir</button><button type="button" class="linkbtn" data-fx="rec">Gravar de novo</button>`
-      : '<button type="button" class="recbtn" data-fx="rec">Gravar</button><span class="muted">Até 1 minuto, no lugar do narrador.</span>';
-    let screen = '';
-    if (l.tela) {
+    const T = lineT(l), who = lineWho(l), voiced = who !== 'ninguem', where = `<span class="muted">· ${clock(T)}, ${anchorName(T)}</span>`;
+    if (lineMode() === 'text' && l.tela) {
       const st = captionOf(l).estilo, cor = l.tela.cor || cap.default_color[st], pos = l.tela.pos || cap.default_pos[st];
-      screen = `<div class="kv formrows">${setRow('<label for="ed-tstyle">Estilo</label>', `<select id="ed-tstyle" data-tf="estilo">${Object.entries(cap.styles).map(([k, label]) =>
-          `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`)}
-        ${setRow('<label for="ed-tpos">Lugar</label>', `<select id="ed-tpos" data-tf="pos">${cap.positions.filter(k => k !== 'livre' || k === pos).map(k =>
-          `<option value="${k}" ${k === pos ? 'selected' : ''}>${CAP_POS[k] || k}</option>`).join('')}</select>`)}</div>
+      return `${head(`Texto ${where}`, `<button type="button" class="linkbtn danger" data-fx="${voiced ? 'untext' : 'del'}">${voiced ? 'Tirar da tela' : 'Apagar'}</button>`)}
+        <textarea class="ed-text" rows="2" maxlength="${cap.max_chars}" data-tf="texto" aria-label="O texto" placeholder="Escreva o que aparece na tela">${esc(l.texto)}</textarea>
+        <div class="kv formrows">${setRow('<label for="ed-tstyle">Estilo</label>', `<select id="ed-tstyle" data-tf="estilo">${Object.entries(cap.styles).map(([k, label]) =>
+            `<option value="${k}" ${k === st ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`)}
+          ${setRow('<label for="ed-tpos">Lugar</label>', `<select id="ed-tpos" data-tf="pos">${cap.positions.filter(k => k !== 'livre' || k === pos).map(k =>
+            `<option value="${k}" ${k === pos ? 'selected' : ''}>${CAP_POS[k] || k}</option>`).join('')}</select>`)}</div>
         <div class="cpswatches capcolors" role="group" aria-label="Cor do texto">${cap.palette.map(x =>
           `<button type="button" class="cpswatch" style="--c:${x}" data-tcor="${x}" aria-pressed="${x === cor}" title="${x}" aria-label="Cor ${x}"></button>`).join('')}</div>
         ${range('tsize', 'Tamanho', tlo, thi, sizeOf(l), '%', 5)}${range('tturn', 'Giro', -180, 180, l.tela.giro || 0, '°')}
         ${range('tdur', 'Na tela', dlo, dhi, Math.round(screenDur(l) * 10) / 10, ' s', 0.1)}
-        ${l.tela.dura ? '<button type="button" class="linkbtn" data-fx="autodur">Tempo automático</button>' : ''}`;
+        ${l.tela.dura ? '<button type="button" class="linkbtn" data-fx="autodur">Tempo automático</button>' : ''}
+        ${voiced ? `<p class="ed-tip">${who === 'voce' ? 'Você também fala neste ponto.' : 'O narrador também fala este texto.'} <button type="button" class="linkbtn" data-fx="tovoice">Ver a voz</button></p>` : ''}
+        ${moveNote('o texto')}`;
     }
-    return `${head(`Fala às ${clock(T)} <span class="muted">· ${anchorName(T)}</span>`, '<button type="button" class="linkbtn danger" data-fx="del">Apagar</button>')}
-      <textarea class="ed-text" rows="2" maxlength="${l.tela ? max : 160}" data-tf="texto" aria-label="O texto da fala"
-        ${l.gravacao && !l.tela ? 'placeholder="Com a sua gravação, o texto é opcional"' : 'placeholder="Escreva o que aparece ou o que o narrador diz"'}>${esc(l.texto)}</textarea>
-      <div class="lrow"><span class="lk">Quem fala</span><div class="seg lwho" role="group" aria-label="Quem fala">${whoBtn('narrador', 'Narrador')}${whoBtn('voce', 'Você')}${whoBtn('ninguem', 'Ninguém')}</div></div>
+    const mine = who !== 'voce' ? '' : rec?.i === curLine
+      ? `<button type="button" class="recbtn live" data-fx="rec">Parar</button><span class="muted">Gravando…</span>`
+      : l.gravacao ? `<button type="button" class="btn ghost small" data-fx="listen">▶ Ouvir</button><button type="button" class="linkbtn" data-fx="rec">Gravar de novo</button>`
+      : '<button type="button" class="recbtn" data-fx="rec">Gravar</button><span class="muted">Até 1 minuto.</span>';
+    const whoBtn = (k, label) => `<button type="button" data-who="${k}" aria-pressed="${who === k}" ${k === 'narrador' && noVoice && who !== k ? 'disabled' : ''}>${label}</button>`;
+    return `${head(`${who === 'voce' ? 'A sua voz' : 'Narrador'} ${where}`, `<button type="button" class="linkbtn danger" data-fx="${l.tela ? 'unvoice' : 'del'}">${l.tela ? 'Tirar a voz' : 'Apagar'}</button>`)}
+      <div class="lrow"><span class="lk">Quem fala</span><div class="seg lwho" role="group" aria-label="Quem fala">${whoBtn('narrador', 'Narrador')}${whoBtn('voce', 'Você')}</div></div>
       ${mine ? `<div class="lsub">${mine}</div>` : ''}
-      <div class="kv formrows">${formSwitch('ed-onscreen', 'Texto na tela', !!l.tela)}</div>
-      ${screen}
-      <p class="lsays${bad ? ' bad' : ''}">${says}</p>
-      ${setNote(wideMq.matches ? 'Arraste a barra na linha do tempo para mudar quando a fala entra. Com o texto na tela, a alça branca da ponta muda quanto ele fica.'
-        : 'Para mudar quando a fala entra, volte à linha do tempo (✓) e segure a barra até ela vibrar: ela anda com o dedo. Com o texto na tela, a alça branca da ponta muda quanto ele fica.')}`;
+      ${who === 'voce' ? '' : `<textarea class="ed-text" rows="2" maxlength="${l.tela ? cap.max_chars : 160}" data-tf="texto" aria-label="O que o narrador diz" placeholder="Escreva o que o narrador diz">${esc(l.texto)}</textarea>`}
+      ${l.tela ? `<p class="ed-tip">O texto também aparece na tela. <button type="button" class="linkbtn" data-fx="totext">Ver o texto</button></p>`
+        : who === 'narrador' && l.texto.trim() ? '<button type="button" class="linkbtn" data-fx="alsotext">Mostrar também na tela</button>' : ''}
+      ${moveNote('a fala')}`;
   }
-  const ADDS = [  // o que dá para pôr na linha do tempo: no cursor, ou do começo ao fim (a música)
-    ['texto', 'Texto na tela', 'No cursor', ICON('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>')],
-    ['fala', 'Fala do narrador', 'No cursor', ICON('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>')],
-    ['gravar', 'A sua voz', 'Grava no cursor', ICON('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>')],
-    ['musica', 'Música de fundo', 'Do começo ao fim', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
+  // o Adicionar: cada camada que o vídeo pode ter. As do cursor entram onde ele está; as outras valem para o vídeo todo, e a que já
+  // está nele abre os controles dela (o "Tirar do vídeo" fica lá)
+  const ADD_GROUPS = [
+    ['No cursor', [
+      ['texto', 'Texto', 'Aparece na tela', ICON('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>')],
+      ['fala', 'Narrador', 'A voz do narrador fala', ICON('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>')],
+      ['gravar', 'A sua voz', 'Grave pelo microfone', ICON('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/>')]]],
+    ['No vídeo todo', [
+      ['musica', 'Música de fundo', 'Do começo ao fim', ICON('<path d="M9 17.5V6.2l11-2.2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.3" r="2.5"/>')],
+      ['painel', 'Painel do total', 'A soma, no alto ou embaixo', ICON('<rect x="3.5" y="5" width="17" height="7" rx="2.5"/><path d="M7 8.5h5M15 8.5h2"/>')],
+      ['etiqueta', 'Etiquetas', lacrados ? 'O valor de cada booster' : 'O preço de cada carta', ICON('<path d="M3.5 12.2V4.5h7.7l9.3 9.3-7.7 7.7z"/><circle cx="8" cy="9" r="1.5"/>')],
+      ['logo', 'O seu logo', 'Num canto, o vídeo todo', ICON('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m7.5 16 3.5-4 2.5 3 1.5-2 2 3"/>')],
+      ['brand', 'Logo do cardline', 'No canto de cima', ICON('<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>')],
+      ['camera', 'Câmera frontal', 'A sua reação', ICON('<circle cx="12" cy="9" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>')]]],
+    ['Antes e depois do vídeo', [
+      ['capa', 'Capa', 'O booster e o valor pago', ICON('<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 9h6M9 12.5h4"/>')],
+      ['resumo', 'Resumo', 'As mais caras e o total', ICON('<path d="M4.5 19.5h15M7 16V11M12 16V6M17 16v-7"/>')]]],
   ];
-  function scriptPanel() {  // adicionar uma camada (no cursor, ou do começo ao fim) e o roteiro inteiro: a voz, todas as falas, o automático
+  function has(k) {  // a camada está no vídeo?
+    const p = plan(), L = d.layout || {};
+    return { musica: !!d.music, painel: !L.hud?.off, etiqueta: !L.tag?.off, logo: !!d.logo, brand: !!d.brand || !canDropBrand(),
+      camera: !!d.camera2 && !d.camera2.hidden, capa: !!p && p.intro > 0, resumo: !!p && p.outro > 0 }[k] ?? false;
+  }
+  function canAdd(k) {  // a que não dá para pôr neste vídeo some do Adicionar
+    if (k === 'fala') return !noVoice;
+    if (k === 'camera') return !!data?.camera && !!d.camera2;
+    if (k === 'capa') return (plan0?.default_intro || 0) > 0;
+    return true;
+  }
+  function addTile([k, label, sub, ico]) {
+    const on = has(k), fixed = k === 'brand' && !canDropBrand();
+    const note = k === 'musica' && d.music ? esc(musicName(d.music)) : on ? (fixed ? 'Fica no plano grátis' : 'No vídeo · mudar') : sub;
+    return `<button type="button" data-add="${k}" class="${on ? 'on' : ''}">${ico}<span><b>${label}</b><small>${note}</small></span>${on ? '<i class="ed-ok" aria-label="no vídeo"></i>' : ''}</button>`;
+  }
+  function scriptPanel() {  // o Adicionar, e embaixo o roteiro inteiro: a voz, todas as falas, o automático
     const n = lines().length, modes = Object.entries(nm.modes || { voz: 'Narrador' });
-    const adds = `<div class="ed-addgrid">${ADDS.map(([k, label, sub, ico]) => `<button type="button" data-add="${k}" ${k === 'fala' && noVoice ? 'disabled' : ''}>
-      ${ico}<span><b>${label}</b><small>${k === 'musica' && d.music ? esc(musicName(d.music)) : sub}</small></span></button>`).join('')}</div>`;
+    const groups = ADD_GROUPS.map(([title, list]) => [title, list.filter(([k]) => canAdd(k))]).filter(([, list]) => list.length);
+    const top = `${head('Adicionar')}${groups.map(([title, list], gi) => `<p class="ed-sub">${title}${gi ? '' : ` <span class="muted">· ${clock(now)}, ${anchorName(now)}</span>`}</p>
+      <div class="ed-addgrid">${list.map(addTile).join('')}</div>`).join('')}`;
     const modeSeg = `<div class="seg" role="group" aria-label="O que o roteiro automático escreve" id="ed-nmode">${modes.map(([k, label]) =>
       `<button type="button" data-nmode="${k}" aria-pressed="${k === (narrMode || 'voz')}" ${noVoice && k !== 'texto' ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
-    const top = `${head(`Adicionar <span class="muted">· em ${clock(now)}, ${anchorName(now)}</span>`)}${adds}`;
     if (!scripted) return `${top}${head('Ou um roteiro pronto')}<p class="ed-empty">O cardline escreve: um narrador de trailer comenta a abertura e textos aparecem nas cartas raras e no desfecho, sem spoiler.</p>
       ${modeSeg}<button type="button" class="btn ghost" data-rt="auto">Escrever o roteiro e gerar o vídeo</button>
       ${noVoice ? setNote(`Para usar o narrador, ${esc(nm.unavailable)}.`) : ''}`;
@@ -5375,7 +5411,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
   let narrMode = r.narration?.mode || (noVoice ? 'texto' : 'voz');
   function soundPanel(box) {
     const p = plan();
-    box.innerHTML = `${head('Som')}<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}
+    box.innerHTML = `${head('Som', d.music ? outBtn('musica', 'Tirar a música') : '')}<div class="kv formrows">${formSwitch('ed-sound', 'Som original', !d.mute)}
       ${setRow('<label for="ed-music">Música</label>', `<span class="musicpick"><select id="ed-music" class="grow">${musicOptions(d.music || '')}</select>
         <button type="button" class="btn ghost small" id="ed-music-play" title="Ouvir a música" aria-label="Ouvir a música">▶</button></span>`)}
       <div id="ed-vol-row" ${d.music ? '' : 'hidden'}><span class="k">Volume</span><span class="v">${volumeControl('ed-vol', d.music_volume, false,
@@ -5404,6 +5440,42 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       flash('A música entrou do começo ao fim. Troque a faixa e o volume aqui.');
     }
     sel = 'music'; showTool('som'); renderTimeline(); openSheet();
+  }
+  function addLayer(k) {  // põe a camada (ou, se ela já está, só abre os controles dela)
+    const tools = { painel: 'painel', etiqueta: 'etiqueta', logo: 'logos', brand: 'logos', camera: 'camera', capa: 'capa', resumo: 'resumo' };
+    const ids = { painel: 'painel', etiqueta: 'tag:0', logo: 'logo', brand: 'logo', camera: 'cam', capa: 'capa', resumo: 'resumo' };
+    if (!has(k)) {
+      if (k === 'logo' && !logoPick) { q('#ed-logo-file').value = ''; q('#ed-logo-file').click(); showTool('logos'); return; }
+      remember();
+      const L = d.layout || {}, on = x => { const v = { ...(L[x] || {}) }; delete v.off; return v; };
+      if (k === 'painel') setPart('hud', on('hud'));
+      else if (k === 'etiqueta') setPart('tag', on('tag'));
+      else if (k === 'logo') d.logo = logoPick;
+      else if (k === 'brand') d.brand = true;
+      else if (k === 'camera') { setCam({ hidden: null }, true); }
+      else if (k === 'capa') setTime('intro', null);
+      else if (k === 'resumo') setTime('outro', null);
+      push();
+      if (k === 'painel' || k === 'etiqueta') load(); else draw();
+      flash(`${{ painel: 'O painel do total', etiqueta: 'As etiquetas', logo: 'O seu logo', brand: 'O logo do cardline', camera: 'A câmera frontal', capa: 'A capa', resumo: 'O resumo' }[k]} entrou no vídeo.`);
+    }
+    sel = has(k) ? ids[k] : null;
+    showTool(tools[k]); renderTimeline(); openSheet();
+    if (k === 'capa') seekTo(Math.min(plan().intro - 0.1, 1)); else if (k === 'resumo') seekTo(plan().summary + 0.5);
+  }
+  function takeOut(k) {  // o "Tirar do vídeo" do painel de uma camada; ela volta pelo Adicionar
+    remember();
+    const L = d.layout || {};
+    if (k === 'painel') setPart('hud', { ...(L.hud || {}), off: true });
+    else if (k === 'etiqueta') setPart('tag', { ...(L.tag || {}), off: true });
+    else if (k === 'capa') setTime('intro', 0);
+    else if (k === 'resumo') setTime('outro', 0);
+    else if (k === 'musica') d.music = '';
+    push();
+    sel = null;
+    showTool('roteiro'); renderTimeline(); seekTo(Math.min(now, plan().end));
+    if (k === 'painel' || k === 'etiqueta') load(); else draw();
+    flash(`${{ painel: 'O painel do total saiu', etiqueta: 'As etiquetas saíram', capa: 'A capa saiu', resumo: 'O resumo saiu', musica: 'A música saiu' }[k]} do vídeo. Para pôr de volta, use o Adicionar.`);
   }
   // ---- pôr uma fala no cursor, gravar e ouvir ----
   async function addLine(kind) {
@@ -5549,11 +5621,24 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
       texts.clear(); shown.clear();
       scriptChanged(); showTool('roteiro'); renderTimeline(); draw();
       if (!wideMq.matches) closeSheet();
+    } else if (b.dataset.fx === 'untext' || b.dataset.fx === 'unvoice') {  // a fala fica só com a outra camada
+      const l = curL(); remember();
+      if (b.dataset.fx === 'untext') { l.oldTela = l.tela; l.tela = null; sel = `voice:${curLine}`; }
+      else { if (l.gravacao) l.kept = l.gravacao; l.gravacao = null; l.who = 'ninguem'; l.voz = false; sel = `text:${curLine}`; }
+      texts.clear(); shown.clear();
+      scriptChanged(); renderTool(); renderTimeline(); draw();
+    } else if (b.dataset.fx === 'tovoice' || b.dataset.fx === 'totext') {
+      sel = `${b.dataset.fx === 'tovoice' ? 'voice' : 'text'}:${curLine}`; renderTool(); renderTimeline();
+    } else if (b.dataset.fx === 'alsotext') {
+      const l = curL(); remember(); l.tela = l.oldTela || { estilo: 'destaque' }; sel = `text:${curLine}`;
+      scriptChanged(); renderTool(); renderTimeline(); draw();
     } else if (b.dataset.fx === 'autodur') {
       const l = curL(); remember(); const T = { ...l.tela }; delete T.dura; l.tela = T;
       scriptChanged(); renderTool(); renderTimeline(); draw();
     } else if (b.dataset.add === 'musica') addMusic();
-    else if (b.dataset.add) { if (playing) stopPlay(); addLine(b.dataset.add); }
+    else if (['texto', 'fala', 'gravar'].includes(b.dataset.add)) { if (playing) stopPlay(); addLine(b.dataset.add); }
+    else if (b.dataset.add) addLayer(b.dataset.add);
+    else if (b.dataset.out) takeOut(b.dataset.out);
     else if (b.dataset.turn != null) setTurn(+b.dataset.turn);
     else if (b.dataset.all) {  // aplica quem fala e o texto na tela a todas de uma vez (as gravações ficam onde há voz)
       remember(); applyAll(b.dataset.all); scriptChanged(); renderTool(); renderTimeline(); draw();
@@ -5603,8 +5688,8 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
   insp.addEventListener('change', async ev => {
     const t = ev.target;
     if (t.id === 'ed-top' || t.id === 'ed-lists') { remember(); d[t.id === 'ed-top' ? 'top_cards' : 'list_progress'] = t.checked; push(); return; }
-    if (t.id === 'ed-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); push(); draw(); return; }
-    if (t.id === 'ed-brand') { remember(); d.brand = t.checked; renderTool(); push(); draw(); return; }
+    if (t.id === 'ed-logo') { remember(); d.logo = t.checked ? logoPick : ''; renderTool(); renderTimeline(); push(); draw(); return; }
+    if (t.id === 'ed-brand') { remember(); d.brand = t.checked; renderTool(); renderTimeline(); push(); draw(); return; }
     if (t.id === 'ed-sound') { remember(); d.mute = !t.checked; push(); return; }
     if (t.id === 'ed-voice') { narr.voice = t.value; scriptChanged(); return; }
     if (t.id === 'ed-onscreen') {
@@ -5728,7 +5813,7 @@ function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
     if (!f) return;
     try {
       const name = (await api('/api/logos', { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } })).logo;
-      remember(); logoPick = name; d.logo = name; renderTool(); push(); draw();
+      remember(); logoPick = name; d.logo = name; renderTool(); renderTimeline(); push(); draw();
     } catch (e) { notice('Não deu para usar o logo', e.message); }
   };
   function restore(state) {

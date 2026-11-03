@@ -1069,11 +1069,22 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
     enviado em que estavam (`withRemap`), e a prévia pula o tirado e acelera o acelerado (no 4×, sem o som). Os trechos ficam em
     `timeline.segments`, nos segundos do vídeo enviado, e não vão para a próxima pipeline (são deste vídeo).
   - As cores das camadas são tokens do `.ed` (`--ed-text`…), iguais nos dois temas, com o texto branco por cima.
-- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Adicionar** (um bloco por tipo de camada,
-  com onde ela entra: Texto na tela, Fala do narrador e A sua voz no cursor, Música de fundo do começo ao fim; embaixo, o
-  roteiro: a voz do narrador, "Todas as falas" e, fechado num `details`, escrever outro), **Vídeo** (o giro e o som original;
+- **A barra de ferramentas** no pé (no computador, em cima da coluna da direita): **Adicionar**, **Vídeo** (o giro e o som original;
   com um trecho escolhido, a velocidade), **Estilo** (a moeda, a evolução das listas e as cores), **Logos** e **Som** (o som
   original, a música e o volume). A capa, o resumo, o painel, a etiqueta e cada fala abrem pela barra da camada.
+- **O Adicionar mostra todas as camadas que o vídeo pode ter** (03/11/2026; o dono: "pq na hora de adicionar não tá mostrando
+  todas opções de layer? Exemplo logo, box, capa, contra capa"), em três grupos, um bloco por camada:
+  - **No cursor:** Texto, Narrador e A sua voz (entram onde o cursor está; o título mostra o instante e a carta);
+  - **No vídeo todo:** Música de fundo, Painel do total, Etiquetas, O seu logo, Logo do cardline e Câmera frontal (só com a
+    gravação das duas câmeras);
+  - **Antes e depois do vídeo:** Capa e Resumo (a capa some quando a configuração não tem capa).
+
+  A camada que já está no vídeo tem um ✓ verde no canto e "No vídeo · mudar": tocar abre os controles dela. A que não está
+  entra no toque. O painel de cada camada tem **Tirar do vídeo** (`.linkbtn.danger` no título; na música, "Tirar a música"),
+  e ela volta pelo Adicionar. No servidor, a capa e o resumo saem com o tempo 0 (`timeline.intro`/`outro`), e o painel e as
+  etiquetas com `layout.hud.off`/`layout.tag.off` (sem o painel, o valor da carta não voa). A camada fora some da linha do
+  tempo, e os logos ganharam uma camada (Logos). Embaixo do Adicionar fica o roteiro: a voz do narrador, "Todas as falas" e,
+  fechado num `details`, escrever outro.
 - **No celular, os controles são uma folha** (03/11/2026; o dono achou a tela sem espaço, com os controles cortados em 30 % da
   altura): tocar numa barra ou numa ferramenta troca a linha do tempo e a barra de ferramentas pelos controles (46 % da altura,
   52 % em tela baixa), com o quadro e a linha do ▶ por cima; o **✓** no fim da linha do ▶ volta à linha do tempo, no mesmo
@@ -1088,9 +1099,16 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
   gira a cópia leve no CSS (`.ed-vid[data-turn]`, com `container-type: size` no fundo); o quadro parado, as peças e o vídeo vêm
   girados do servidor, com o contorno das cartas girado junto (a etiqueta fica embaixo da carta de pé). O giro é de um vídeo:
   não vai para a próxima pipeline nem para os modelos.
-- **A fala** (o painel de uma barra de Textos ou de Voz) junta o que era o card do Roteiro: o texto, **Quem fala** (Narrador |
-  Você | Ninguém, com o Gravar), a chave **Texto na tela** e, ligada, o estilo, o lugar, a cor, o tamanho, o giro e **Na tela**
-  (quanto o texto fica, de 1 a 8 s, com "Tempo automático"), a frase do que acontece e o Apagar.
+- **A fala tem duas camadas, e cada barra abre só os controles dela** (03/11/2026; o dono: "quando escolho adicionar texto,
+  dentro ainda aparece opção de gravar e narrar"):
+  - **o Texto** (barra de Textos): o texto, o estilo, o lugar, a cor, o tamanho, o giro e **Na tela** (de 1 a 8 s, com "Tempo
+    automático"). Não pergunta quem fala;
+  - **a Voz** (barra de Voz): **Quem fala** (Narrador | Você), o que o narrador diz ou o Gravar, sem o estilo do texto.
+
+  A fala que tem as duas (o roteiro automático faz assim) avisa com uma linha ("O narrador também fala este texto. Ver a voz")
+  que leva à outra camada, e o título tem **Tirar da tela** ou **Tirar a voz** no lugar do Apagar. A fala só do narrador tem
+  "Mostrar também na tela". Antes, um painel só com Quem fala, a chave Texto na tela e a frase do que acontece misturava as
+  duas coisas.
 - **Nada volta sozinho** (princípio 8): as opções vão num `PATCH` só, 600 ms depois da última mudança (`push`), e as falas
   num `PUT /narration` 700 ms depois (`saveScript`, que só limpa o rascunho se ninguém mexeu no meio). Pôr a primeira fala liga
   o roteiro; tirar todas, desliga. O desenho que o servidor devolve no meio de um gesto espera o dedo soltar.

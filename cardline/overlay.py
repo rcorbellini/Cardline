@@ -332,9 +332,9 @@ OUTRO_RANGE = (2.0, 8.0)  # o resumo do fim
 
 def parse_timeline(value: dict | str | None) -> dict | None:
     """Os tempos do vídeo mexidos na linha do tempo do Estúdio: `intro` (quanto a capa dura) e `outro` (o resumo), em
-    segundos com uma casa, e `segments`, os trechos do vídeo enviado tirados (`{"de", "ate", "fora": true}`) ou
-    acelerados (`{"de", "ate", "vel": 2}`), em segundos do vídeo enviado. Só fica o que veio; vazio vira None (os tempos
-    padrão)."""
+    segundos com uma casa (0 tira a capa ou o resumo do vídeo), e `segments`, os trechos do vídeo enviado tirados
+    (`{"de", "ate", "fora": true}`) ou acelerados (`{"de", "ate", "vel": 2}`), em segundos do vídeo enviado. Só fica o que
+    veio; vazio vira None (os tempos padrão)."""
     if value in (None, "", {}):
         return None
     if isinstance(value, str):
@@ -348,7 +348,7 @@ def parse_timeline(value: dict | str | None) -> dict | None:
     for key, (lo, hi) in (("intro", INTRO_RANGE), ("outro", OUTRO_RANGE)):
         v = _num(value.get(key))
         if v is not None:
-            out[key] = round(max(lo, min(hi, v)), 1)
+            out[key] = 0.0 if v <= 0 else round(max(lo, min(hi, v)), 1)
     if segs := parse_segments(value.get("segments")):
         out["segments"] = segs
     return out or None
@@ -503,6 +503,8 @@ def parse_layout(value: dict | str | None) -> dict | None:
         if not isinstance(spot, dict):
             continue
         q = {}
+        if spot.get("off") is True:  # o painel ou as etiquetas fora do vídeo (o Estúdio tira a camada)
+            q["off"] = True
         if key == "hud" and spot.get("pos") in HUD_PLACES[1:]:
             q["pos"] = spot["pos"]
         if (sc := _num(spot.get("s"))) is not None and abs(sc - 1) >= 0.005:
@@ -872,6 +874,7 @@ class Overlay:
         self.margin = 36 * self.u
         hud = self.layout.get("hud", {})
         self.hud_s, self.hud_low = hud.get("s", 1.0), hud.get("pos") == "baixo"  # o painel: o tamanho e embaixo
+        self.hud_off, self.tags_off = bool(hud.get("off")), bool(self.layout.get("tag", {}).get("off"))  # camadas tiradas
         self.tags = [self._tag(c) for c in self.cards]
         if (k := self.layout.get("tag", {}).get("s", 1.0)) != 1.0:  # a etiqueta no tamanho escolhido (o lugar sai dele)
             self.tags = [t.resize((max(1, round(t.width * k)), max(1, round(t.height * k))), Image.LANCZOS) for t in self.tags]
@@ -1275,13 +1278,15 @@ class Overlay:
     def draw(self, frame: np.ndarray, t: float) -> None:
         u = self.u
         hud, hud_cx, hud_cy, pulse = self._panel_at(t)
-        if not self.intro and t < HUD_IN:  # sem capa, o painel desce do topo (ou sobe do pé); com capa, ele já está no lugar
+        if self.hud_off:
+            pass
+        elif not self.intro and t < HUD_IN:  # sem capa, o painel desce do topo (ou sobe do pé); com capa, ele já está no lugar
             e = ease_out(clamp01(t / HUD_IN))
             blend_scaled(frame, hud, hud_cx, hud_cy + (1 - e) * 40 * u * (1 if self.hud_low else -1), pulse * self.hud_s, e)
         else:
             blend_scaled(frame, hud, hud_cx, hud_cy, pulse * self.hud_s, 1.0)
 
-        for k, c in enumerate(self.cards):
+        for k, c in enumerate([] if self.tags_off else self.cards):  # sem etiquetas, o valor também não voa
             start = c["t"]
             end = self.cards[k + 1]["t"] if k + 1 < len(self.cards) else math.inf
             if not start <= t < end + FADE_OUT:
@@ -1292,10 +1297,10 @@ class Overlay:
             cx, cy = self.tag_pos[k]
             flyer = self.flyers[k]
             fx = (t - start - POP_IN) / FLY
-            loose = self.theme.minimal and flyer is not None  # sem caixa: o preço aparece e ele mesmo voa
+            loose = self.theme.minimal and flyer is not None and not self.hud_off  # sem caixa: o preço aparece e ele mesmo voa
             if not loose or fx < 0:
                 blend_scaled(frame, self.tags[k], cx, cy, scale * (1.1 if loose else 1.0), opacity)
-            if flyer is not None and 0 <= fx <= 1:
+            if flyer is not None and not self.hud_off and 0 <= fx <= 1:  # sem painel, o valor não tem para onde voar
                 e = ease_in_out(fx)
                 if loose:
                     sx, sy = cx, cy
@@ -1459,7 +1464,7 @@ class Overlay:
         cx, cy = cov["cx"], cov["cy"]
         blend_scaled(frame, cov["glow"], cx, cy, 1.0, 0.9 * k_bg)
         hud_op = clamp01((x_out - 0.45) / 0.55)  # o painel do topo aparece enquanto o booster chega
-        if hud_op > 0:
+        if hud_op > 0 and not self.hud_off:
             hud, hcx, hcy, _ = self._panel_at(0.0)
             blend_scaled(frame, hud, hcx, hcy, self.hud_s, hud_op)
         x_txt = clamp01((t - 0.35 * self.intro_in) / (0.75 * self.intro_in))
@@ -1883,10 +1888,10 @@ def studio_parts(settings: Settings, scan: dict, money: Money, size: tuple[int, 
     W, H = size
     k = width / W
     hud, cx, cy, _ = ov._panel_at(t)
-    out = {"hud": {"src": _png_url(hud, k), "x": float(cx / W), "y": float(cy / H), "w": hud.width / W, "h": hud.height / H, "s": ov.hud_s,
-                   "pos": "baixo" if ov.hud_low else "alto"}, "tag": None}
+    out = {"hud": None if ov.hud_off else {"src": _png_url(hud, k), "x": float(cx / W), "y": float(cy / H), "w": hud.width / W,
+                                            "h": hud.height / H, "s": ov.hud_s, "pos": "baixo" if ov.hud_low else "alto"}, "tag": None}
     shown = [i for i, c in enumerate(ov.cards) if c["t"] <= t]
-    if shown:
+    if shown and not ov.tags_off:
         i = shown[-1]
         tag, (tx, ty) = ov.tags[i], ov.tag_pos[i]
         ts = (layout or {}).get("tag", {}).get("s", 1.0)

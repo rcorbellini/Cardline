@@ -2508,7 +2508,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 /* a linha do tempo: uma camada por linha, o cursor fixo no meio e a linha correndo por baixo dele (CapCut). As cores das camadas
    são as mesmas nos dois temas: ficam sobre o poço da linha do tempo, com o texto branco */
 .ed { --ed-cam: #8a4fc4; --ed-video: #5a4a3c; --ed-capa: #6f56d9; --ed-panel: #2f6fdb; --ed-tag: #b7800f; --ed-text: #c93f74; --ed-voice: #178f6c;
-  --ed-music: #2584ad; --ed-fx: #b9521c; }
+  --ed-music: #2584ad; --ed-fx: #b9521c; --ed-logo: #5d6b82; }
 .ed-tl { position: relative; height: min(var(--tlh, 250px), clamp(150px, 27dvh, 250px)); border-radius: 14px; overflow: hidden;
   background: color-mix(in srgb, var(--text) 7%, transparent); }
 .ed-tlscroll { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
@@ -2551,6 +2551,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-it.voice { background: var(--ed-voice); }
 .ed-it.voice.wait { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--ed-voice); }
 .ed-it.music { background: var(--ed-music); }
+.ed-it.logo { background: var(--ed-logo); }
 .ed-it.fx { background: var(--ed-fx); }
 .ed-it.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--text); z-index: 4; overflow: visible; }
 .ed-it.drag { opacity: .85; z-index: 5; cursor: grabbing; }
@@ -2576,6 +2577,7 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .ed-head h3 { margin: 0; flex: 1; min-width: 0; font-size: 15px; }
 .ed-head .linkbtn { flex: none; }
+.ed-hacts { display: flex; flex: none; gap: 12px; }
 .ed-adds { display: flex; flex-wrap: wrap; gap: 6px; }
 .ed-tplname { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ed-tplname input { flex: 1; width: 0; min-width: 0; }
@@ -2605,6 +2607,14 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-addgrid span { display: grid; min-width: 0; }
 .ed-addgrid b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-addgrid small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-addgrid button { position: relative; }
+.ed-addgrid button.on { padding-right: 28px; }
+.ed-addgrid button.on small { color: var(--text); }
+/* a camada que já está no vídeo: um ✓ pequeno no canto (tocar abre os controles dela) */
+.ed-ok { position: absolute; top: 7px; right: 8px; width: 15px; height: 15px; border-radius: 50%; background: var(--up);
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm-1.6 15.4-4.3-4.3 1.6-1.6 2.7 2.7 6-6 1.6 1.6z"/></svg>') center / contain no-repeat;
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm-1.6 15.4-4.3-4.3 1.6-1.6 2.7 2.7 6-6 1.6 1.6z"/></svg>') center / contain no-repeat; }
+.ed-insp .ed-sub + .ed-addgrid { margin-top: -4px; }
 @media (max-width: 360px) { .ed-addgrid { grid-template-columns: minmax(0, 1fr); } .ed-addgrid button { padding: 8px 12px; } }
 .ed-more summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .ed-more[open] { display: grid; gap: 8px; }
