@@ -51,7 +51,7 @@ def test_free_plan_has_daily_limits_and_extra_pipelines_wait(settings, videos, m
         boss, free = session(client, con, "dono@teste.dev"), session(client, con, "amigo@teste.dev")
         new = lambda who, n, kind="abertura", **q: who.post(  # noqa: E731
             "/api/runs", params={"filename": f"v{n}.mp4", "kind": kind, "partners": "true", **q}, content=videos(n))
-        assert free.get("/api/quota").json()["limits"] == {"abertura": 2, "cadastro": 1, "lacrados": 1, "atualizacao": 2}
+        assert free.get("/api/quota").json()["limits"] == {"abertura": 2, "cadastro": 1, "lacrados": 1, "deck": 2, "atualizacao": 2}
         assert boss.get("/api/quota").json()["plan"] == "admin" and boss.get("/api/quota").json()["limits"] is None
         # abertura no grátis: só com a autorização para os parceiros
         r = free.post("/api/runs", params={"filename": "v0.mp4", "kind": "abertura"}, content=videos(0))
@@ -62,7 +62,7 @@ def test_free_plan_has_daily_limits_and_extra_pipelines_wait(settings, videos, m
         row = lambda run_id: con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()  # noqa: E731
         assert row(third["id"])["status"] == "held" and row(third["id"])["released_at"] is None
         assert json.loads(row(first["id"])["options"])["partners"] is True
-        assert free.get("/api/quota").json()["used"] == {"abertura": 2, "cadastro": 1, "lacrados": 0, "atualizacao": 0}
+        assert free.get("/api/quota").json()["used"] == {"abertura": 2, "cadastro": 1, "lacrados": 0, "deck": 0, "atualizacao": 0}
         # aguardando: não roda de novo nem reprocessa; rodar agora só quando o limite liberar
         assert free.post(f"/api/runs/{third['id']}/rerun", json={}).status_code == 409
         assert free.post(f"/api/runs/{third['id']}/release").status_code == 429

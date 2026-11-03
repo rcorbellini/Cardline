@@ -688,7 +688,7 @@ def session_cookie(header: str | None) -> str | None:
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
 PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
-SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|crops/[\w-]+\.jpg)")
+SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|crops/[\w-]+\.jpg)")
 
 
 class AuthGate:
@@ -1017,7 +1017,7 @@ def create_app(settings: Settings) -> FastAPI:
         """Pipelines repetidas: as que têm as mesmas cartas (sem contar ordem, foil nem cartas repetidas dentro
         delas), cada uma → as outras do grupo."""
         groups: dict[frozenset, list[int]] = {}
-        for r in c.execute("SELECT id, dir FROM runs WHERE user_id = ? ORDER BY id", (owner(),)):  # só as do mesmo dono
+        for r in c.execute("SELECT id, dir FROM runs WHERE user_id = ? AND kind != 'deck' ORDER BY id", (owner(),)):  # só as do mesmo dono; o deck não é registro
             if ids := distinct_cards(r):
                 groups.setdefault(ids, []).append(r["id"])
         return {rid: [o for o in g if o != rid] for g in groups.values() if len(g) > 1 for rid in g}
@@ -1040,7 +1040,7 @@ def create_app(settings: Settings) -> FastAPI:
                 pass
         cards = scan["cards"] if scan else []
         boosters = scan.get("packs", []) if scan else []  # registro de selados: os boosters da pilha
-        repeats = repeated(cards)
+        repeats = repeated(cards) if run["kind"] != "deck" else {}  # o deck tem as cópias de propósito (e não tem o instante)
         removed = scan.get("removed", []) if scan and run["kind"] != "lacrados" else []  # selados: boosters removidos
         unsure = scan.get("unsure", []) if scan else []  # o que o reconhecimento viu sem certeza: para conferir
         dismissed = scan.get("dismissed", []) if scan else []
@@ -1071,6 +1071,7 @@ def create_app(settings: Settings) -> FastAPI:
             "narrated": f"{url}/narrado.mp4" if edited(json.loads(run["options"]))
                         and (folder / "narrado.mp4").exists() else None,
             "poster": f"{url}/overlay.jpg" if (folder / "overlay.jpg").exists() else None,
+            "image": f"{url}/deck.jpg" if run["kind"] == "deck" and (folder / "deck.jpg").exists() else None,  # a imagem do deck
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
             "unsure": to_review(scan) if scan else 0,
@@ -1089,6 +1090,10 @@ def create_app(settings: Settings) -> FastAPI:
                        cover=[f"{url}/{p['crop']}" for p in boosters if p.get("crop")][:3],
                        value_open=sum(p.get("price_usd") or 0 for p in boosters) if any("price_usd" in p for p in boosters) else None,
                        value_now=sum(now_of(p) or 0 for p in boosters) if boosters else None)
+        if run["kind"] == "deck" and cards:  # sem recortes: a capa da linha são as cartas que mais valem, pela imagem oficial
+            best = sorted({x["card_id"] for x in cards if x["card_id"] in rows},
+                          key=lambda cid: -(db.price_usd(rows[cid], False) or 0))
+            out.update(cover=[u for cid in best[:3] if (u := card_json(rows[cid])["img"])], thumbs=[])
         if detail:
             # de onde a identificação pode recomeçar sem ler o vídeo de novo (o estado guardado vale): "Rodar de novo daqui"
             out["resume_points"] = [{"value": f"scan:{key}", "label": label} for key, label in pipeline.scan_resume_points(settings, run)
@@ -1161,7 +1166,9 @@ def create_app(settings: Settings) -> FastAPI:
                 out["narration"].update(intro=meta.get("intro", 0.0), summary=meta.get("summary"))
             # a capa que os instantes das falas contam (`follow_intro` soma a diferença ao narrar; sem roteiro, 0)
             out["narration"]["script_intro"] = script.get("intro", 0.0)
-            if scan and run["kind"] in pipeline.VIDEO_KINDS:
+            if scan and run["kind"] == "deck":
+                out["post_suggestion"] = social.deck_suggestion(scan, settings.youtube_tags, social.site_name(settings.public_url))
+            elif scan and run["kind"] in pipeline.VIDEO_KINDS:
                 names = {r["code"]: r["name"] for r in c.execute("SELECT code, name FROM sets")}
                 site = social.site_name(settings.public_url)  # o convite da legenda: "feito pelo www.cardline.com.br"
                 out["post_suggestion"] = (social.sealed_suggestion(scan, names, settings.youtube_tags, site)
@@ -1644,6 +1651,30 @@ def create_app(settings: Settings) -> FastAPI:
             return {"id": lists_mod.copy(c, me(), src, plans.list_limit(c, settings, user))}
         except (PermissionError, ValueError) as e:
             raise lists_error(e) from e
+
+    @app.post("/api/lists/{list_id}/deck-run", status_code=201)
+    def lists_deck_run(list_id: int, currency: str | None = None):
+        """Cria a pipeline "deck": a imagem (a grade com as quantidades e o valor total) e o vídeo (a pilha tirada carta a
+        carta) do deck. O estilo (as cores) e a moeda são os da última pipeline; o limite do dia vale como nas outras."""
+        c, user = con(), viewer().user
+        prefs = auth.prefs(c, me())
+        currency = (currency or prefs.get("currency") or settings.currency).upper()
+        if currency not in ("BRL", "USD"):
+            raise HTTPException(400, "Moeda deve ser BRL ou USD.")
+        hold = not plans.allows(c, settings, user, "deck")
+        brand = bool(prefs.get("brand", True)) or not plans.brand_removable(c, settings, user)
+        try:
+            run_id = pipeline.create_deck_run(settings, me(), list_id, currency=currency, colors=prefs.get("colors") or None,
+                                              brand=brand, hold=hold)
+        except LookupError as e:
+            raise HTTPException(404, "Lista não encontrada.") from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        if hold:
+            return {"id": run_id, "held": True, "message": plans.blocked("deck", plans.limits(c, settings, user)["deck"])
+                    + " A pipeline ficou aguardando: coloque para rodar quando o limite liberar."}
+        runner.wake()
+        return {"id": run_id, "held": False}
 
     @app.delete("/api/lists/{list_id}")
     def lists_delete(list_id: int):
@@ -3166,8 +3197,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     def opening(run_id: int):
         run = run_row(run_id, write=True, admin=False)  # postar usa as redes de quem é dono
-        if run["kind"] not in pipeline.VIDEO_KINDS:
-            raise HTTPException(400, "Só aberturas de booster e registros de selados têm vídeo para postar.")
+        if run["kind"] not in pipeline.POST_KINDS:
+            raise HTTPException(400, "Só aberturas de booster, registros de selados e decks têm vídeo para postar.")
         return run
 
     def video_of(run, variant: str) -> tuple[Path, str]:

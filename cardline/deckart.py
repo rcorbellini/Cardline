@@ -1,0 +1,647 @@
+"""A imagem e o vídeo de um deck (a pipeline "deck"), feitos a partir de um deck da aba Listas, sem vídeo enviado.
+
+- A imagem (`deck.jpg`, 1080x1350, o retrato do feed do Instagram): a grade das cartas do deck, uma vez cada, com a
+  quantidade num selo no canto, o preço de cada uma (quando a carta é grande o bastante para ler) e o valor total no rodapé.
+- O vídeo (`overlay.mp4`, 1080x1920): a pilha do deck tirada carta a carta, como no cadastro em pilha. Um polegar
+  desenhado empurra a carta de cima para um lado e a seguinte para o outro; o painel do topo soma o valor. No fim, entra a
+  imagem do deck. O som é sintetizado aqui (o deslizar de cada carta) mais o "ka-ching" do total.
+
+As cartas vêm das imagens oficiais (o cache do catálogo); a que não tem imagem baixada é baixada no "Ler o deck", e a
+que nem assim vem vira uma carta lisa com o nome.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from . import audio, games
+from . import lists as lists_mod
+from .collection import load_scan, save_scan
+from .config import Settings
+from .money import Money
+from .overlay import (
+    FPS,
+    SS,
+    Sprite,
+    Theme,
+    blend,
+    blend_posed,
+    blend_scaled,
+    brand_logo,
+    clamp01,
+    ease_in_out,
+    ease_out,
+    ease_out_back,
+    font,
+    set_backdrop,
+    site_backdrop,
+    with_shadow,
+)
+from .video import VideoWriter, ffmpeg_exe
+
+IMAGE_SIZE = (1080, 1350)  # o retrato do feed (4:5)
+VIDEO_SIZE = (1080, 1920)  # o vídeo em pé (Reels, Shorts, TikTok)
+CARD_RATIO = 88 / 63  # altura / largura de uma carta
+VIDEO_TARGET = 55.0  # segundos que a pilha inteira leva, mais ou menos: o deck de 100 cartas não passa de um minuto
+PER_CARD = (0.5, 1.3)  # segundos de cada carta na pilha (o mínimo e o máximo)
+INTRO = 1.0  # a pilha parada com o nome do deck, antes da primeira carta sair
+FINALE = 4.5  # a imagem do deck no fim
+SWIPE_VOLUME = 0.35
+
+
+# --- ler o deck ---------------------------------------------------------------------------------
+
+
+def _order(row) -> tuple:
+    """A ordem do deck: pelo custo (as sem custo, como as de Pokémon, no fim), depois o tipo e o nome."""
+    return (row["cost"] is None, row["cost"] or 0, (row["type"] or "").split(" —")[0], row["name"] or "", row["id"])
+
+
+def _ensure_image(settings: Settings, row) -> bool:
+    """A imagem oficial da carta no cache; baixa quando falta (o set do deck pode não ter sido baixado inteiro)."""
+    from . import lorcast, tcgdex
+    from .catalog import download_converted
+    from .index import image_path
+
+    path = image_path(settings, row["set_code"], row["id"])
+    if path.exists():
+        return True
+    url = row["image_large"] or row["image_normal"]
+    if not url:
+        return False
+    try:
+        (download_converted if tcgdex.is_backup(url) else lorcast.download)(url, path)
+    except OSError:
+        return False
+    return path.exists()
+
+
+def read_deck(settings: Settings, con, run, folder: Path, progress) -> str:
+    """O passo "Ler o deck": as cartas da lista, agora, viram o `scan.json` da pipeline (uma entrada por cópia, como no
+    cadastro, para o valor somar certo). Ler de novo pega a lista como ela estiver."""
+    options = json.loads(run["options"])
+    try:
+        lst = lists_mod.get(con, run["user_id"], options["list"])
+    except LookupError:
+        if (folder / "scan.json").exists():  # a lista foi excluída: fica o deck lido antes
+            return "a lista foi excluída: ficam as cartas lidas antes"
+        raise RuntimeError("A lista deste deck foi excluída.") from None
+    want = lists_mod.members(con, lst)
+    if not want:
+        raise RuntimeError(f"O deck “{lst['name']}” está vazio: ponha as cartas nele e rode de novo.")
+    rows = {r["id"]: r for r in con.execute(
+        f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(want))})", list(want))}
+    order = sorted((rows[cid] for cid in want if cid in rows), key=_order)
+    missing = 0
+    for i, row in enumerate(order):
+        progress(i / len(order), f"Conferindo a imagem de cada carta ({i + 1}/{len(order)})")
+        if not _ensure_image(settings, row):
+            missing += 1
+    foil = bool(lst["foil_only"])
+    cards = [{"uid": f"d{row['id'][-8:]}-{k}", "card_id": row["id"], "set": row["set_code"], "foil": foil,
+              "pack": None, "slot": None, "t": None}
+             for row in order for k in range(want[row["id"]])]
+    try:
+        before = load_scan(folder)
+    except (OSError, ValueError):
+        before = {}
+    keep = {c["uid"]: c for c in before.get("cards", []) if "price_usd" in c}  # o preço do dia em que o deck foi lido
+    for c in cards:
+        if c["uid"] in keep and keep[c["uid"]]["card_id"] == c["card_id"]:
+            c["price_usd"], c["price_key"] = keep[c["uid"]]["price_usd"], keep[c["uid"]].get("price_key")
+    save_scan(folder, {"version": 1, "kind": "deck", "game": run["game"], "video": "", "deck": {"list": lst["id"], "name": lst["name"]},
+                       "sets": sorted({c["set"] for c in cards}), "cards": cards, "unsure": [], "removed": []})
+    with con:  # o nome da pipeline acompanha o da lista
+        con.execute("UPDATE runs SET video_name = ? WHERE id = ?", (lst["name"], run["id"]))
+    n, kinds = len(cards), len(order)
+    msg = f"{n} {'carta' if n == 1 else 'cartas'}, {kinds} {'diferente' if kinds == 1 else 'diferentes'}"
+    if skipped := len(want) - len(order):
+        msg += f" · {skipped} fora do catálogo"
+    if missing:
+        msg += f" · {missing} sem imagem (vão lisas)"
+    return msg
+
+
+# --- as cartas do deck ---------------------------------------------------------------------------
+
+
+def entries(settings: Settings, con, scan: dict) -> list[dict]:
+    """As cartas do deck uma vez cada, na ordem dele: o nome, quantas, o preço de uma (o do dia em que o deck foi lido) e a
+    imagem (RGBA; None quando não há)."""
+    from .index import image_path
+
+    count = Counter(c["card_id"] for c in scan["cards"])
+    price = {c["card_id"]: c.get("price_usd") for c in scan["cards"]}
+    ids = list(dict.fromkeys(c["card_id"] for c in scan["cards"]))
+    rows = {r["id"]: r for r in con.execute(f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids)} if ids else {}
+    out = []
+    for cid in ids:
+        row = rows.get(cid)
+        img = None
+        if row is not None:
+            try:
+                img = Image.open(image_path(settings, row["set_code"], cid)).convert("RGBA")
+            except OSError:
+                img = None
+        name = (row["name"] if row else cid) or cid
+        out.append({"card_id": cid, "name": name, "version": row["version"] if row else None, "qty": count[cid],
+                    "price_usd": price.get(cid), "image": img})
+    return out
+
+
+def _total(items: list[dict]) -> float:
+    return sum((x["price_usd"] or 0) * x["qty"] for x in items)
+
+
+def card_face(item: dict, w: int, game: str | None) -> Image.Image:
+    """A carta no tamanho `w` (RGBA), com os cantos arredondados (o Magic vem com os cantos brancos). Sem imagem, uma
+    carta lisa nas cores do jogo com o nome."""
+    h = round(w * CARD_RATIO)
+    if item.get("image") is not None:
+        face = item["image"].resize((w, h), Image.LANCZOS)
+    else:
+        face = Image.new("RGBA", (w, h), (40, 46, 70, 255))
+        d = ImageDraw.Draw(face)
+        size = max(10, w // 9)
+        words, lines = item["name"].split(), [""]
+        for word in words:  # o nome quebra em linhas que cabem na carta
+            trial = f"{lines[-1]} {word}".strip()
+            if d.textlength(trial, font=font("Bold", size)) > w * 0.84 and lines[-1]:
+                lines.append(word)
+            else:
+                lines[-1] = trial
+        for k, line in enumerate(lines[:5]):
+            d.text((w / 2, h / 2 + (k - (len(lines[:5]) - 1) / 2) * size * 1.25), line, font=font("Bold", size),
+                   fill=(235, 238, 248, 255), anchor="mm")
+    mask = Image.new("L", (w * SS, h * SS), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w * SS - 1, h * SS - 1], radius=0.048 * w * SS, fill=255)
+    mask = mask.resize((w, h), Image.LANCZOS)
+    face.putalpha(Image.fromarray(np.minimum(np.asarray(face.getchannel("A")), np.asarray(mask))))
+    return face
+
+
+def qty_badge(qty: int, d: float, theme: Theme) -> Image.Image:
+    """O selo da quantidade: um círculo escuro com o aro na cor do destaque e o número (como o do print do deck)."""
+    s = Sprite(d, d)
+    s.rrect([1, 1, d - 1, d - 1], d / 2, fill=theme.deep(245), outline=theme.gold(), width=max(2, d * 0.06))
+    s.text((d / 2, d / 2 + d * 0.02), str(qty), "ExtraBold", d * 0.56, theme.white, anchor="mm")
+    return s.done()
+
+
+def price_pill(text: str, height: float, theme: Theme, usd: float | None) -> Image.Image:
+    size = height * 0.6
+    probe = Sprite(1, 1)
+    w = probe.textlen(text, "Bold", size) + height * 0.9
+    s = Sprite(w, height)
+    s.rrect([0, 0, w, height], height / 2, fill=theme.deep(235))
+    s.text((w / 2, height / 2 + height * 0.03), text, "Bold", size, theme.price(usd), anchor="mm")
+    return s.done()
+
+
+def _fit(s: Sprite, text: str, weight: str, size: float, width: float) -> float:
+    """O maior tamanho de letra (até `size`) em que o texto cabe na largura."""
+    while size > 12 and s.textlen(text, weight, size) > width:
+        size *= 0.94
+    return size
+
+
+def _ellipsis(s: Sprite, text: str, weight: str, size: float, width: float) -> str:
+    if s.textlen(text, weight, size) <= width:
+        return text
+    while text and s.textlen(text + "…", weight, size) > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def grid_layout(n: int, area_w: float, area_h: float, gap: float) -> tuple[int, int, float]:
+    """Quantas colunas e linhas e a largura de cada carta para `n` cartas caberem no maior tamanho possível na área."""
+    best = (1, n, 0.0)
+    for cols in range(1, n + 1):
+        rows = math.ceil(n / cols)
+        w = min((area_w - gap * (cols - 1)) / cols, ((area_h - gap * (rows - 1)) / rows) / CARD_RATIO)
+        if w > best[2]:
+            best = (cols, rows, w)
+    return best
+
+
+# --- a imagem ------------------------------------------------------------------------------------
+
+
+def render_image(items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
+                 day: str | None) -> Image.Image:
+    """A imagem do deck: o nome em cima, a grade das cartas com a quantidade e o preço, e o valor total no rodapé."""
+    W, H = IMAGE_SIZE
+    canvas = site_backdrop((W, H), game, theme).clip(0, 255).astype(np.uint8)
+    margin, top, foot = 40, 150, 226
+    n_cards = sum(x["qty"] for x in items)
+    head = Sprite(W, top)
+    size = _fit(head, name, "ExtraBold", 58, W - 2 * margin)
+    head.text((W / 2, 70), name, "ExtraBold", size, theme.white, anchor="mm")
+    sub = f"{n_cards} {'carta' if n_cards == 1 else 'cartas'} · {len(items)} {'diferente' if len(items) == 1 else 'diferentes'}"
+    if g := games.GAMES.get(game or ""):
+        sub = f"{g.name} · {sub}"
+    head.text((W / 2, 122), sub, "Medium", 28, theme.muted, anchor="mm")
+    blend(canvas, np.asarray(head.done()), 0, 0)
+
+    gap = 14
+    area = (margin, top, W - margin, H - foot - 26)
+    cols, rows, cw = grid_layout(len(items), area[2] - area[0], area[3] - area[1], gap)
+    cw = math.floor(cw)
+    ch = round(cw * CARD_RATIO)
+    used_w = cols * cw + (cols - 1) * gap
+    used_h = rows * ch + (rows - 1) * gap
+    x0 = (W - used_w) / 2
+    y0 = area[1] + (area[3] - area[1] - used_h) / 2
+    shadow = max(3, round(cw * 0.05))
+    badge_d = max(22, round(cw * 0.27))
+    show_price = cw >= 120
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    for k, item in enumerate(items):
+        r, c = divmod(k, cols)
+        last_row = r == rows - 1
+        if last_row:  # a última linha incompleta fica no meio
+            left = len(items) - r * cols
+            x = (W - (left * cw + (left - 1) * gap)) / 2 + c * (cw + gap)
+        else:
+            x = x0 + c * (cw + gap)
+        y = y0 + r * (ch + gap)
+        face = card_face(item, cw, game)
+        pad = shadow * 2
+        framed = Image.new("RGBA", (cw + 2 * pad, ch + 2 * pad), (0, 0, 0, 0))
+        framed.alpha_composite(face, (pad, pad))
+        layer.alpha_composite(with_shadow(framed, shadow), (round(x) - pad, round(y) - pad))
+        badge = qty_badge(item["qty"], badge_d, theme)
+        layer.alpha_composite(badge, (round(x + cw - badge_d * 0.82), round(y - badge_d * 0.18)))
+        if show_price and item["price_usd"] is not None:
+            pill = price_pill(money.fmt(item["price_usd"]), max(22, round(cw * 0.16)), theme, item["price_usd"])
+            layer.alpha_composite(pill, (round(x + (cw - pill.width) / 2), round(y + ch - pill.height - cw * 0.05)))
+    blend(canvas, np.asarray(layer), 0, 0)
+
+    total = _total(items)
+    panel = Sprite(W - 2 * margin, foot - 30)
+    pw, ph = panel.w, panel.h
+    set_backdrop(site_backdrop((W, H), game, theme) if theme.glass else None)
+    panel.body([0, 0, pw, ph], 34, theme, fill=theme.deep(238), outline=theme.gold(90), width=2)
+    panel.text((40, 40), "Valor do deck", "SemiBold", 30, theme.muted, anchor="lm")
+    value = money.fmt(total)
+    panel.text((38, 100), value, "ExtraBold", _fit(panel, value, "ExtraBold", 76, pw - 330), theme.gold(), anchor="lm")
+    if day:
+        panel.text((40, ph - 30), f"Preço de mercado (TCGplayer) em {day[8:10]}/{day[5:7]}/{day[:4]}", "Medium", 21,
+                   theme.muted, anchor="lm")
+    logo = brand_logo(game) if brand else None
+    if logo is not None:
+        lw = 92
+        logo = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
+        panel.paste(logo, (pw - 40 - lw, ph / 2 - logo.height / 2 - 14))
+        panel.text((pw - 34 - lw / 2 - 20, ph / 2 + logo.height / 2 + 6), "cardline.com.br", "SemiBold", 19, theme.muted, anchor="mt")
+    sprite = panel.done(shadow=8)
+    blend_scaled(canvas, sprite, W / 2, H - 30 - ph / 2 - 4, 1.0, 1.0)
+    set_backdrop(None)
+    return Image.fromarray(canvas)
+
+
+# --- o polegar -----------------------------------------------------------------------------------
+
+
+def thumb_sprite(width: float = 150, length: float = 560) -> tuple[Image.Image, float]:
+    """O polegar desenhado, apontando para cima (RGBA), e a altura da ponta dele no sprite. A pele tem o sombreado de um
+    cilindro e a unha fica perto da ponta, como o polegar que empurra a carta da pilha."""
+    pad = 24
+    W, H = round(width + 2 * pad), round(length + pad)
+    k = SS
+    shape = Image.new("L", (W * k, H * k), 0)
+    ImageDraw.Draw(shape).rounded_rectangle([pad * k, pad * k, (pad + width) * k, (H + width) * k], radius=width / 2 * k, fill=255)
+    xs = (np.arange(W * k, dtype=np.float32) / k - pad - width / 2) / (width / 2)
+    shade = np.sqrt(np.clip(1 - xs ** 2, 0, 1))  # o cilindro: claro no meio, escuro nas bordas
+    light, dark = np.array((236, 186, 152), np.float32), np.array((170, 110, 82), np.float32)
+    rgb = dark + (light - dark) * (0.25 + 0.75 * shade[None, :, None])
+    yy = np.arange(H * k, dtype=np.float32)[:, None, None] / k
+    rgb = rgb * (1 - 0.12 * np.clip((yy - pad) / length, 0, 1))  # um pouco mais escuro para baixo (sai do quadro)
+    img = Image.fromarray(np.dstack([np.broadcast_to(rgb, (H * k, W * k, 3)).clip(0, 255).astype(np.uint8), np.asarray(shape)]), "RGBA")
+    d = ImageDraw.Draw(img)
+    nw, nh = width * 0.6, width * 0.78
+    nx, ny = pad + (width - nw) / 2, pad + width * 0.1
+    nail = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    nd = ImageDraw.Draw(nail)
+    nd.rounded_rectangle([nx * k, ny * k, (nx + nw) * k, (ny + nh) * k], radius=nw * 0.42 * k, fill=(246, 206, 192, 255),
+                         outline=(200, 140, 118, 255), width=max(1, round(2 * k)))
+    nd.rounded_rectangle([(nx + nw * 0.18) * k, (ny + nh * 0.12) * k, (nx + nw * 0.36) * k, (ny + nh * 0.62) * k],
+                         radius=nw * 0.1 * k, fill=(255, 240, 234, 150))  # o brilho da unha
+    nd.arc([(nx - nw * 0.05) * k, (ny + nh * 0.72) * k, (nx + nw * 1.05) * k, (ny + nh * 1.05) * k], 20, 160,
+           fill=(214, 156, 132, 255), width=max(1, round(2 * k)))  # a pele em volta da base da unha
+    img.alpha_composite(nail)
+    for j, yk in enumerate((1.55, 1.68)):  # as dobras da junta
+        y = pad + width * yk
+        d.arc([(pad + width * 0.22) * k, (y - width * 0.08) * k, (pad + width * 0.78) * k, (y + width * 0.08) * k], 200, 340,
+              fill=(178, 120, 92, 160 - 40 * j), width=max(1, round(2.4 * k)))
+    img = img.resize((W, H), Image.LANCZOS)
+    return with_shadow(img, 9), pad
+
+
+def posed_thumb(side: int) -> tuple[Image.Image, tuple[float, float]]:
+    """O polegar já girado para o lado (`side` 1: vem de baixo, à direita, apontando para cima e para a esquerda; -1: o
+    espelho) e onde fica a ponta, a partir do centro do sprite girado."""
+    img, pad = thumb_sprite()
+    angle = 32.0
+    if side < 0:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    a = math.radians(angle * side)
+    dx, dy = 0.0, pad + 6 - img.height / 2  # a ponta, a partir do centro, antes de girar
+    tip = (dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a))
+    return img.rotate(angle * side, resample=Image.BICUBIC, expand=True), tip
+
+
+# --- o som ---------------------------------------------------------------------------------------
+
+
+def swipe_sound(sr: int = audio.SR) -> np.ndarray:
+    """O deslizar de uma carta: um chiado curto (ruído filtrado) que sobe e some, sintetizado aqui (sem arquivo de fora)."""
+    n = int(0.24 * sr)
+    rng = np.random.default_rng(7)
+    noise = rng.standard_normal(n).astype(np.float32)
+    spec = np.fft.rfft(noise)
+    f = np.fft.rfftfreq(n, 1 / sr)
+    spec *= np.exp(-((np.log(f + 1) - np.log(2600)) ** 2) / (2 * 0.55 ** 2))  # a faixa do papel raspando
+    sound = np.fft.irfft(spec, n).astype(np.float32)
+    t = np.arange(n, dtype=np.float32) / n
+    env = np.minimum(t / 0.25, 1) * (1 - t) ** 2
+    sound *= env
+    return sound / (np.abs(sound).max() + 1e-9)
+
+
+def soundtrack(swipes: list[float], ka_ching: float | None, duration: float, volume: float) -> np.ndarray:
+    n = round(duration * audio.SR)
+    track = np.zeros(n, np.float32)
+    clip = swipe_sound() * SWIPE_VOLUME
+    for t in swipes:
+        a = round(t * audio.SR)
+        lo, hi = max(0, a), min(n, a + len(clip))
+        if lo < hi:
+            track[lo:hi] += clip[lo - a:hi - a]
+    if ka_ching is not None:
+        track += audio.card_sounds([ka_ching], n, volume)
+    return np.repeat(track[:, None], 2, axis=1)
+
+
+# --- o vídeo -------------------------------------------------------------------------------------
+
+
+class DeckVideo:
+    """Os quadros do vídeo da pilha: o fundo, a pilha (as bordas das cartas que faltam), a carta de cima saindo com o
+    polegar, o painel do topo com o total e, embaixo, o nome e o preço da carta."""
+
+    def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool, image: Image.Image):
+        self.items, self.name, self.game, self.money, self.theme = items, name, game, money, theme
+        W, H = self.W, self.H = VIDEO_SIZE
+        self.per = min(PER_CARD[1], max(PER_CARD[0], VIDEO_TARGET / max(1, len(items))))
+        self.cw = 700
+        self.ch = round(self.cw * CARD_RATIO)
+        self.cx, self.cy = W / 2, 1000
+        self.bg = site_backdrop((W, H), game, theme).clip(0, 255).astype(np.uint8)
+        set_backdrop(self.bg.astype(np.float32) if theme.glass else None)
+        self.thumbs = {s: posed_thumb(s) for s in (1, -1)}
+        pad = 26
+        self.pad = pad
+        self.faces = []
+        for item in items:  # a carta com a sombra, uma vez cada
+            framed = Image.new("RGBA", (self.cw + 2 * pad, self.ch + 2 * pad), (0, 0, 0, 0))
+            framed.alpha_composite(card_face(item, self.cw, game), (pad, pad))
+            self.faces.append(with_shadow(framed, 14))
+        self.edge = self._edge()
+        self.labels = [self._label(x) for x in items]
+        self.header = self._header()
+        self.brand = None
+        if brand and (logo := brand_logo(game)) is not None:
+            lw = 84
+            self.brand = np.asarray(logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS))
+        fw = W - 80
+        self.image = image.resize((fw, round(image.height * fw / image.width)), Image.LANCZOS).convert("RGBA")
+        r = Image.new("L", self.image.size, 0)
+        ImageDraw.Draw(r).rounded_rectangle([0, 0, self.image.width - 1, self.image.height - 1], radius=36, fill=255)
+        self.image.putalpha(r)
+        self.image = with_shadow_margin(self.image, 18)
+        self.totals = np.cumsum([(x["price_usd"] or 0) * x["qty"] for x in items]).tolist()
+        self._num_cache: dict = {}
+
+    # as peças paradas
+
+    def _edge(self) -> Image.Image:
+        """A borda de uma carta da pilha, vista por baixo da de cima (o miolo branco do papel, com o contorno escuro)."""
+        s = Sprite(self.cw, self.ch)
+        s.rrect([0, 0, self.cw, self.ch], 0.048 * self.cw, fill=(214, 210, 200, 255), outline=(120, 112, 100, 255), width=2)
+        return s.done()
+
+    def _header(self) -> Image.Image:
+        th, W = self.theme, self.W - 80
+        s = Sprite(W, 190)
+        s.body([0, 0, W, 190], 40, th, fill=th.deep(232), outline=th.gold(80), width=2)
+        size = max(32, _fit(s, self.name, "ExtraBold", 46, W - 400))
+        s.text((44, 62), _ellipsis(s, self.name, "ExtraBold", size, W - 400), "ExtraBold", size, th.white, anchor="lm")
+        n = sum(x["qty"] for x in self.items)
+        s.text((44, 128), f"{n} {'carta' if n == 1 else 'cartas'} no deck", "Medium", 30, th.muted, anchor="lm")
+        s.text((W - 44, 54), "Total", "SemiBold", 28, th.muted, anchor="rm")
+        return s.done(shadow=8)
+
+    def _label(self, item: dict) -> Image.Image:
+        th, W = self.theme, self.W - 120
+        s = Sprite(W, 170)
+        s.body([0, 0, W, 170], 36, th, fill=th.deep(232), outline=th.gold(70), width=2)
+        name = item["name"] + (f" · {item['version']}" if item.get("version") else "")
+        s.text((W / 2, 56), _ellipsis(s, name, "Bold", 40, W - 70), "Bold", 40, th.white, anchor="mm")
+        unit = item["price_usd"]
+        line = f"{item['qty']}× {self.money.fmt(unit)}" if item["qty"] > 1 else self.money.fmt(unit)
+        if item["qty"] > 1 and unit is not None:
+            line += f" = {self.money.fmt(unit * item['qty'])}"
+        s.text((W / 2, 118), line if unit is not None else f"{item['qty']}× · sem preço", "ExtraBold", 44,
+               th.price((unit or 0) * item["qty"] if unit is not None else None), anchor="mm")
+        return s.done(shadow=8)
+
+    def _number(self, usd: float) -> np.ndarray:
+        key = round(usd, 2)
+        if key not in self._num_cache:
+            s = Sprite(420, 80)
+            text = self.money.fmt(usd)
+            s.text((418, 40), text, "ExtraBold", _fit(s, text, "ExtraBold", 60, 410), self.theme.gold(), anchor="rm")
+            self._num_cache = {key: np.asarray(s.done())}  # só o último: o total muda a cada carta
+        return self._num_cache[key]
+
+    # o tempo
+
+    @property
+    def start(self) -> float:
+        return INTRO
+
+    def leave_at(self, i: int) -> float:
+        """Quando a carta `i` começa a sair (o polegar já chegou)."""
+        return self.start + i * self.per + 0.5 * self.per
+
+    @property
+    def pile_end(self) -> float:
+        return self.start + len(self.items) * self.per
+
+    @property
+    def duration(self) -> float:
+        return self.pile_end + FINALE
+
+    # o quadro
+
+    def _pile(self, canvas: np.ndarray, below: int) -> None:
+        """As cartas de baixo: `below` cartas debaixo da carta de cima (as bordas aparecem embaixo e à direita)."""
+        layers = min(below, 14)
+        for j in range(layers, 0, -1):
+            blend(canvas, np.asarray(self.edge), round(self.cx - self.cw / 2 + j * 1.2), round(self.cy - self.ch / 2 + j * 3.2))
+
+    def _face(self, canvas: np.ndarray, i: int, dx: float = 0, dy: float = 0, angle: float = 0) -> None:
+        face = self.faces[i]
+        if abs(angle) < 0.05:
+            blend(canvas, np.asarray(face), round(self.cx + dx - face.width / 2), round(self.cy + dy - face.height / 2))
+        else:
+            blend_posed(canvas, face, self.cx + dx, self.cy + dy, 1.0, angle, 1.0)
+
+    def frame(self, t: float, base_cache: dict) -> np.ndarray:
+        n = len(self.items)
+        i = min(n - 1, int(max(0.0, t - self.start) // self.per)) if t >= self.start else 0
+        u = (t - self.start - i * self.per) / self.per if t >= self.start else -1.0
+        side = 1 if i % 2 == 0 else -1
+        if t >= self.pile_end:
+            return self._finale(t - self.pile_end, base_cache)
+        # o fundo com a pilha debaixo da carta de cima (e a seguinte já à vista), guardado por carta
+        if base_cache.get("under") != i:
+            under = self.bg.copy()
+            self._pile(under, n - i - 1)
+            if i + 1 < n:
+                self._face(under, i + 1)
+            base_cache["under"], base_cache["under_img"] = i, under
+            rest = under.copy()
+            self._face(rest, i)
+            base_cache["rest_img"] = rest
+        moving = u >= 0.5
+        if not moving:
+            canvas = base_cache["rest_img"].copy()
+        else:
+            canvas = base_cache["under_img"].copy()
+            p = ease_in_out(clamp01((u - 0.5) / 0.42))
+            dx = side * p * (self.W * 0.95)
+            dy = -p * 70
+            self._face(canvas, i, dx, dy, -side * 16 * p)
+        # o polegar: chega na borda da carta, empurra e sai junto com ela
+        if u >= 0.18:
+            arrive = ease_out(clamp01((u - 0.18) / 0.3))
+            p = ease_in_out(clamp01((u - 0.5) / 0.42))
+            tip_x = self.cx + side * (self.cw * 0.30) + side * p * (self.W * 0.95)
+            tip_y = self.cy + self.ch * 0.22 - p * 70
+            img, (ox, oy) = self.thumbs[side]
+            off = (1 - arrive) * 520
+            cx, cy = tip_x - ox + side * off * 0.55, tip_y - oy + off
+            fade = 1.0 - clamp01((u - 0.86) / 0.14)
+            blend(canvas, np.asarray(img), round(cx - img.width / 2), round(cy - img.height / 2), fade)
+        self._chrome(canvas, t, i, u)
+        return canvas
+
+    def _chrome(self, canvas: np.ndarray, t: float, i: int, u: float) -> None:
+        """O painel do topo (com o total somando) e a etiqueta da carta de cima."""
+        intro = ease_out_back(clamp01(t / 0.5))
+        blend_scaled(canvas, self.header, self.W / 2, 64 + 95 + (1 - intro) * -60, 1.0, clamp01(t / 0.35))
+        shown = 0.0
+        if t >= self.start:
+            before = self.totals[i - 1] if i else 0.0
+            shown = before + (self.totals[i] - before) * ease_out(clamp01((u - 0.05) / 0.3))
+        num = self._number(shown)
+        blend(canvas, num, round(self.W - 40 - 44 - num.shape[1] + 2), 64 + 116 - num.shape[0] // 2)
+        if t >= self.start:
+            label = self.labels[i]
+            k = clamp01(u / 0.12) * (1 - clamp01((u - 0.5) / 0.12))  # sai junto com a carta: a de baixo já aparece
+            blend_scaled(canvas, label, self.W / 2, self.cy + self.ch / 2 + 140, 0.96 + 0.04 * k, k)
+        if self.brand is not None:
+            blend(canvas, self.brand, self.W - 40 - self.brand.shape[1], self.H - 40 - self.brand.shape[0], 0.85)
+
+    def _finale(self, t: float, base_cache: dict) -> np.ndarray:
+        if "end" not in base_cache:
+            base_cache["end"] = self.bg.copy()
+        canvas = base_cache["end"].copy()
+        x = clamp01(t / 0.55)
+        e = ease_out_back(x)
+        blend_scaled(canvas, self.image, self.W / 2, self.H / 2 + (1 - e) * 80, 0.9 + 0.1 * e, clamp01(x * 1.5))
+        return canvas
+
+
+def with_shadow_margin(img: Image.Image, blur: float) -> Image.Image:
+    pad = round(blur * 2)
+    framed = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
+    framed.alpha_composite(img, (pad, pad))
+    return with_shadow(framed, blur)
+
+
+def render_video(dv: DeckVideo, out: Path, progress, card_volume: float) -> dict:
+    tmp = out.with_name(out.stem + ".imagem.part.mp4")
+    writer = VideoWriter(tmp, VIDEO_SIZE, FPS)
+    frames = round(dv.duration * FPS)
+    cache: dict = {}
+    poster = None
+    try:
+        for k in range(frames):
+            canvas = dv.frame(k / FPS, cache)
+            writer.write(canvas)
+            if k == round(0.7 * FPS):
+                poster = canvas
+            if k % 10 == 0:
+                progress(0.1 + 0.85 * k / frames, f"Renderizando o vídeo ({k}/{frames} quadros)")
+    finally:
+        writer.close()
+    progress(0.96, "Misturando o som")
+    swipes = [round(dv.leave_at(i) + 0.05, 3) for i in range(len(dv.items))]
+    ka_ching = round(dv.pile_end + 0.3, 3)
+    track = out.with_name(out.stem + ".som.wav")
+    try:
+        audio.write_wav(track, soundtrack(swipes, ka_ching, frames / FPS, card_volume))
+        mixed = out.with_suffix(".part.mp4")
+        import subprocess
+
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-i", str(tmp), "-i", str(track), "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(mixed)],
+                       check=True, capture_output=True)
+        mixed.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
+        track.unlink(missing_ok=True)
+    if poster is not None:
+        image = Image.fromarray(poster)
+        image.thumbnail((720, 720))
+        image.save(out.with_suffix(".jpg"), quality=85)
+    timing = {"intro": 0.0, "summary": round(dv.pile_end, 3), "end": round(frames / FPS, 3), "per_card": round(dv.per, 3),
+              "sounds": [ka_ching], "deck": True}
+    out.with_suffix(".json").write_text(json.dumps(timing))
+    return timing
+
+
+def render_deck(settings: Settings, con, run, folder: Path, money: Money, progress, brand: bool) -> str:
+    """O passo "Gerar a imagem e o vídeo" da pipeline deck: `deck.jpg` e `overlay.mp4` (com a capa `overlay.jpg`)."""
+    from .pipeline import opening_day
+
+    scan = load_scan(folder)
+    items = entries(settings, con, scan)
+    if not items:
+        raise RuntimeError("O deck não tem cartas: rode “Ler o deck” de novo.")
+    options = json.loads(run["options"])
+    theme = Theme.of(options.get("colors"))
+    name = (scan.get("deck") or {}).get("name") or run["video_name"] or "Deck"
+    progress(0.02, "Montando a imagem do deck")
+    image = render_image(items, name, run["game"], money, theme, brand, opening_day(run))
+    tmp = folder / "deck.part.jpg"
+    image.save(tmp, quality=92)
+    tmp.replace(folder / "deck.jpg")
+    progress(0.08, "Preparando a pilha")
+    dv = DeckVideo(items, name, run["game"], money, theme, brand, image)
+    try:
+        meta = render_video(dv, folder / "overlay.mp4", progress, settings.card_sound_volume)
+    finally:
+        set_backdrop(None)
+    total = _total(items)
+    return f"deck.jpg e overlay.mp4 prontos · {len(items)} cartas na pilha, {meta['end']:.0f}s · total {money.fmt(total)}"
+

@@ -898,6 +898,17 @@ button.pullpics:focus-visible { outline: 2px solid var(--accent); outline-offset
 .pull .info { min-width: 0; }
 .pull .info div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pull .info .ver { color: var(--muted); font-size: 12px; }
+/* a pipeline do deck: cada carta uma vez, com quantas (o selo) e o preço; sem deslizar (a edição é na lista) */
+.deckcard { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.deckcard img { width: 64px; aspect-ratio: 488 / 681; object-fit: cover; border-radius: 6px; display: block; background: var(--line); }
+.deckcard .info { min-width: 0; }
+.deckcard .info > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deckcard .info .ver { color: var(--muted); font-size: 12px; }
+.deckcard .line { display: flex; gap: 8px; align-items: baseline; font-size: 14px; margin-top: 2px; }
+.deckqty { position: absolute; left: 52px; top: 2px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center;
+  font-size: 13px; font-weight: 700; background: var(--text); color: var(--bg); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.deckimg { display: block; margin-bottom: 4px; }
+.deckimg img { display: block; width: 100%; height: auto; border-radius: 14px; }
 .pull .line { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 3px; flex-wrap: wrap; }
 .warn { color: var(--down); font-weight: 600; }
 .error { color: var(--down); white-space: pre-wrap; }

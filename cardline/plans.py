@@ -19,13 +19,14 @@ from pathlib import Path
 from . import auth
 from .config import Settings
 
-FREE = {"abertura": 2, "cadastro": 1, "lacrados": 1, "atualizacao": 2}  # por dia
+FREE = {"abertura": 2, "cadastro": 1, "lacrados": 1, "deck": 2, "atualizacao": 2}  # por dia
 LIMITS = {"free": FREE, "premium": None}  # None: sem limite por dia (premium: por enquanto, até definir as regras)
 NAMES = {"admin": "Administrador", "free": "Grátis", "premium": "Premium"}
 WHAT = {  # (singular, plural) para as mensagens
     "abertura": ("abertura de booster", "aberturas de booster"),
     "cadastro": ("cadastro de coleção", "cadastros de coleção"),
     "lacrados": ("registro de selados", "registros de selados"),
+    "deck": ("imagem e vídeo de deck", "imagens e vídeos de deck"),
     "atualizacao": ("atualização", "atualizações"),
 }
 UPDATE_JOBS = ("precos", "redes")  # as atualizações que contam (a sincronização de sets é do administrador)

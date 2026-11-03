@@ -2231,7 +2231,7 @@ const gameSets = () => S.meta.sets.filter(x => x.game === S.game);  // de Magic 
 // da página, que é o h2. Os rótulos são HTML: escape o que vem de fora
 const crumbs = (links, title) => `<nav class="crumbs" aria-label="Caminho"><ol>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}
   <li><h2 aria-current="page">${title}</h2></li></ol></nav>`;
-const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados' };  // o tipo na trilha do topo da pipeline
+const KIND_CRUMB = { abertura: 'Abertura', cadastro: 'Coleção', lacrados: 'Selados', deck: 'Decks' };  // o tipo na trilha do topo da pipeline
 const KIND_LABEL = { abertura: 'Abertura de booster', cadastro: 'Cadastro de coleção', lacrados: 'Registro de selados' };
 const partnerChip = r => r.options?.partner_video  // o vídeo liberado por outra conta
   ? '<span class="kindchip partnervideo" title="Vídeo liberado por outra conta para os parceiros: as cartas não entram na sua coleção">Vídeo de parceiro</span>'
@@ -2299,7 +2299,7 @@ function jobRow(j) {  // uma atualização na lista: o que rodou, quando, e o qu
       ${j.status === 'failed' ? `<small class="error">${esc(j.message || '')}</small>` : jobSummary(j) ? `<small>${jobSummary(j)}</small>` : ''}
     </span></a></li>`;
 }
-const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Selados' };  // o tipo interno dos selados é 'lacrados'
+const RUN_NAME = { abertura: 'Abertura', cadastro: 'Cadastro', lacrados: 'Selados', deck: 'Deck' };  // o tipo interno dos selados é 'lacrados'
 function runFan(r) {  // a capa da linha: as cartas que mais valem (ou os boosters), em leque
   const imgs = r.cover || [];
   return imgs.length ? `<span class="runfan n${imgs.length}">${imgs.map(t => `<img loading="lazy" src="${esc(t)}" alt="">`).reverse().join('')}</span>`
@@ -2309,17 +2309,18 @@ function runRow(r) {
   // abertura: um booster tem sempre umas 12 cartas, então só conta os boosters quando são vários
   const boosters = r.kind === 'lacrados' ? r.packs : r.kind === 'abertura' ? r.packs : 0;
   const meta = [dtShort(r.recorded_at || r.created_at),
-    r.kind === 'cadastro' && r.n_cards ? `${r.n_cards} ${r.n_cards === 1 ? 'carta' : 'cartas'}` : '',
+    r.kind === 'deck' ? esc(r.video_name || '') : '',
+    (r.kind === 'cadastro' || r.kind === 'deck') && r.n_cards ? `${r.n_cards} ${r.n_cards === 1 ? 'carta' : 'cartas'}` : '',
     boosters > (r.kind === 'abertura' ? 1 : 0) ? `${boosters} ${boosters === 1 ? 'booster' : 'boosters'}` : '',
     r.kind === 'cadastro' ? (r.value_open != null ? `no cadastro ${money(r.value_open)}` : '')
       : r.paid != null ? `pago ${sym(r.paid_currency)} ${nf.format(r.paid)}` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join(' · ');
   const warn = !['done', 'queued', 'running'].includes(r.status);  // concluída não precisa de aviso; na fila e rodando já dizem embaixo
-  const d = r.kind !== 'cadastro' && r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
+  const d = r.kind !== 'cadastro' && r.kind !== 'deck' && r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
   return `<li><a class="runrow" href="#/pipelines/${r.id}">
     ${runFan(r)}
     <span class="rinfo">
-      <span class="rtitle"><b>${RUN_NAME[r.kind] || r.kind} #${r.id}</b>${(r.sets || []).slice(0, 3).map(c => setIcon(c, 'seticon small')).join('')}${r.sets?.length > 3
-        ? `<small class="muted" title="${esc(r.sets.slice(3).map(setTitle).join(', '))}">+${r.sets.length - 3}</small>` : ''}${netBadges(r)}</span>
+      <span class="rtitle"><b>${RUN_NAME[r.kind] || r.kind} #${r.id}</b>${(r.kind === 'deck' ? [] : r.sets || []).slice(0, 3).map(c => setIcon(c, 'seticon small')).join('')}${r.sets?.length > 3
+        && r.kind !== 'deck' ? `<small class="muted" title="${esc(r.sets.slice(3).map(setTitle).join(', '))}">+${r.sets.length - 3}</small>` : ''}${netBadges(r)}</span>
       <small>${meta}</small>
       ${warn || r.duplicates?.length || r.options?.partner_video || r.unsure
         ? `<span class="rstate">${warn ? statusChip(r) : ''}${unsureChip(r)}${dupChip(r)}${partnerChip(r)}</span>` : ''}
@@ -2345,10 +2346,18 @@ function renderJob() {
     <div class="panel jobinfo"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
     ${j.log ? `<details class="log" open><summary>Log</summary><pre>${esc(j.log)}</pre></details>` : ''}`);
 }
+let runKindShown = null;  // o filtro que o seletor já mostrou: o marcado rola para a vista só quando muda (o polling não briga com o dedo)
+function showRunKind() {
+  if (runKindShown === runKind) return;
+  runKindShown = runKind;
+  const seg = $('#view-pipelines .toolbar .seg'), on = seg?.querySelector('[aria-pressed="true"]');
+  if (seg && on) seg.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth / 2 - seg.clientWidth / 2);
+}
 function renderRuns() {
   // "+ Nova pipeline" fica só no topo (computador) e no menu de baixo (celular): aqui seria a terceira vez.
   // As atualizações são do dono (quem visita não vê) e têm a lista delas, para não afogar as pipelines.
-  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Selados']];
+  const filters = [['todas', 'Todas'], ['abertura', 'Aberturas'], ['cadastro', 'Cadastros'], ['lacrados', 'Selados'],
+    ...(S.runs.some(r => r.kind === 'deck') || runKind === 'deck' ? [['deck', 'Decks']] : [])];  // o filtro dos decks só aparece quando há
   const upd = runKind === 'atualizacao', base = `#/pipelines?jogo=${S.game}`;
   const head = upd
     ? `<div class="runtitle">${crumbs([[base, 'Pipelines']], 'Atualizações')}</div>`
@@ -2364,6 +2373,7 @@ function renderRuns() {
     patch($('#view-pipelines'), head + `<p class="empty">${runKind === 'atualizacao' ? `Nenhuma atualização ainda: use ↻ Atualizar preços em Início → Seus números${S.me?.admin ? ' ou Sincronizar em Admin → Sets' : ''}.`
       : S.runs.length ? 'Nenhuma pipeline deste tipo.' : RO() ? `Nenhuma pipeline de ${esc(G().short)}.`
       : `Nenhuma pipeline de ${esc(G().short)} ainda. Envie um vídeo em <a href="#/nova">Nova pipeline</a>.`}</p>`);
+    showRunKind();
     return;
   }
   const months = [];  // grupos por mês, como o histórico da Carteira do iPhone
@@ -2374,6 +2384,7 @@ function renderRuns() {
   }
   patch($('#view-pipelines'), head + '<div class="runs">' + months.map(({ m, xs }) =>
     `<section><h3 class="grouphead">${m}</h3><ul class="panel slist runlist">${xs.map(({ r, j }) => j ? jobRow(j) : runRow(r)).join('')}</ul></section>`).join('') + '</div>');
+  showRunKind();
 }
 $('#view-pipelines').addEventListener('click', ev => {
   const b = ev.target.closest('[data-runkind]');
@@ -2456,7 +2467,7 @@ function renderRun() {
   const r = S.run;
   if (!r || r.id !== S.runId) return;
   const steps = r.steps;  // os passos deste tipo de pipeline
-  const cadastro = r.kind === 'cadastro';
+  const cadastro = r.kind === 'cadastro', deck = r.kind === 'deck';  // o deck: a imagem e o vídeo de um deck da aba Listas
   const held = r.status === 'held';  // passou do limite do dia (plano grátis): espera o "Rodar agora"
   const canRun = !active(r) && !RORUN() && !held;
   const resumeLabel = fromLabel(r, r.resume_from);
@@ -2484,8 +2495,8 @@ function renderRun() {
   patch($('#r-dup'), twins.length ? `<b>Pipeline repetida:</b> as cartas identificadas são as mesmas da ${twins.map(o =>
     `<a href="#/pipelines/${o.id}">#${o.id}</a>${o.created_at ? ` (${dt(o.recorded_at || o.created_at)})` : ''}`).join(' e da ')}.
     Ordem, foil e cartas repetidas não contam. Se for o mesmo booster, exclua uma delas para a coleção não contar as cartas em dobro.` : '');
-  $('#r-paid').hidden = cadastro;
-  if (!editingPaid && !cadastro) {
+  $('#r-paid').hidden = cadastro || deck;
+  if (!editingPaid && !cadastro && !deck) {
     const market = r.options?.paid_market, priced = r.steps.some(s => s.name === 'prices' && s.status === 'done');
     patch($('#r-paid'), `<small>Valor pago</small><b class="num">${r.paid != null ? `${sym(r.paid_currency)} ${nf.format(r.paid)}` : '—'}</b>
       ${r.paid != null && r.paid_currency !== S.cur ? `<div class="muted" style="font-size:13px">≈ ${money(r.paid_usd)}</div>` : ''}
@@ -2494,7 +2505,13 @@ function renderRun() {
       ${RORUN() ? '' : `<div><button class="linkbtn" data-action="edit-paid">${r.paid != null ? 'editar' : 'informar valor pago'}</button></div>`}`);
   }
   const d = r.paid_usd != null && r.value_now != null ? r.value_now - r.paid_usd : null;
-  if (cadastro) patch($('#r-kpis'), `
+  if (deck) patch($('#r-kpis'), `
+    <div class="panel kpi"><small>Cartas</small><b class="num">${r.n_cards || '—'}</b></div>
+    <div class="panel kpi"><small>Valor do deck</small><b class="num">${money(r.value_open)}</b>
+      ${r.value_open ? '<div class="muted" style="font-size:13px">no dia da imagem</div>' : ''}</div>
+    <div class="panel kpi"><small>Valor hoje</small><b class="num">${money(r.value_now)}</b>
+      ${r.value_open ? `<div class="${cls(r.value_now - r.value_open)}" style="font-size:13px">${pctTxt(r.value_now, r.value_open)} desde a imagem</div>` : ''}</div>`);
+  else if (cadastro) patch($('#r-kpis'), `
     <div class="panel kpi"><small>Cartas</small><b class="num">${r.n_cards || '—'}</b></div>
     <div class="panel kpi"><small>Valor no cadastro</small><b class="num">${money(r.value_open)}</b></div>`);
   else patch($('#r-kpis'), `
@@ -2539,7 +2556,7 @@ function renderRun() {
   const overlayStep = r.steps.find(s => s.name === 'overlay');
   // a etapa de depois: o Estúdio (openStudio) mexe em tudo do vídeo em cima do quadro dele; aqui fica a entrada e o resumo
   const scanned = r.steps.some(s => s.name === 'scan' && ['done', 'stale'].includes(s.status));
-  const optRows = cadastro || r.options?.overlay === false || RORUN() ? ''
+  const optRows = cadastro || deck || r.options?.overlay === false || RORUN() ? ''
     : `<div class="videdit"><button type="button" class="btn" data-action="studio" ${active(r) || !scanned ? 'disabled' : ''}>Editar o vídeo</button>
       <p class="muted vidsum">${active(r) ? 'Dá para editar quando a pipeline terminar.' : !scanned ? 'Dá para editar depois que as cartas forem identificadas.'
         : `${videoSummary(runVideoOpts(r))}${scriptSummary(r)}`}</p></div>`;
@@ -2558,7 +2575,7 @@ function renderRun() {
       `<button data-action="video-mode" data-mode="${m}" aria-pressed="${m === mode}">${label}</button>`).join('')}</div></div>` : '';
   // publicado nas redes: dá para assistir pelo player da rede (a visualização conta para o vídeo de lá). Quem visita o
   // perfil começa nele; o dono, no vídeo daqui (com as opções)
-  const nets = r.kind === 'abertura' || r.kind === 'cadastro' || r.kind === 'lacrados' ? embedsOf(r.posts) : [];
+  const nets = ['abertura', 'cadastro', 'lacrados', 'deck'].includes(r.kind) ? embedsOf(r.posts) : [];
   const whereKey = `run${r.id}`, where = nets.find(e => e.net === (videoWhere.get(r.id) ?? (RORUN() ? nets[0]?.net : 'aqui')));
   if (where && !where.tall && r.poster && !S.playRatio.has(whereKey)) {  // a proporção da capa: o player do YouTube em pé ou deitado
     const probe = new Image();
@@ -2572,12 +2589,17 @@ function renderRun() {
     ? `<video class="player" controls preload="metadata" src="${esc(vsrc)}?v=${encodeURIComponent(vstep?.finished_at || '')}"
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + optRows + pend);
-  patch($('#r-video'), videoBody ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">O vídeo</h3></div>${videoBody}</section>` : '');
+  // o deck tem também a imagem (a grade com o valor total), em cima do vídeo
+  const deckImage = deck && r.image && overlayStep?.status !== 'running' ? `<a class="deckimg" href="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" target="_blank" rel="noopener">
+      <img src="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" alt="A imagem do deck ${esc(r.video_name)}, com o valor total" loading="lazy"></a>
+    <p class="muted" style="font-size:13px"><a href="${esc(r.image)}" download="deck-${r.id}.jpg">Baixar a imagem</a></p>` : '';
+  const deckWait = deck && !deckImage && !videoBody ? `<p class="muted">${active(r) ? 'A imagem e o vídeo aparecem aqui quando a pipeline terminar.' : 'Ainda sem imagem e vídeo.'}</p>` : '';
+  patch($('#r-video'), videoBody || deckImage || deckWait ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? 'A imagem e o vídeo' : 'O vídeo'}</h3></div>${deckImage}${videoBody}${deckWait}</section>` : '');
   renderOriginal(r);
   renderSocial(r);
 
   const cards = r.cards || [];
-  const editable = !active(r) && !RORUN();  // o administrador edita também a pipeline de outra conta
+  const editable = !active(r) && !RORUN() && !deck;  // o administrador edita também a pipeline de outra conta; o deck se edita na lista
   renderUnsure(r, editable);
   renderBinder(r);
   renderRunMode(r, editable);
@@ -2589,6 +2611,7 @@ function renderRun() {
   $('#view-run .cols').classList.toggle('single', $('#r-side').hidden);
   renderSwipeTip(r, editable);
   if (r.kind === 'lacrados') renderPacks(r, editable);
+  else if (deck) renderDeckCards(r);
   else {
   patch($('#r-cardsfoot'), '');
   const best = cards.reduce((b, x) => (x.price_now ?? 0) > (b?.price_now ?? -1) ? x : b, null);
@@ -2650,6 +2673,29 @@ function renderRun() {
     log.textContent = r.log || '';
     if (atEnd) log.scrollTop = log.scrollHeight;
   }
+}
+
+// ---- deck: as cartas da lista uma vez cada, com quantas e o preço (a edição é na própria lista) ----
+function renderDeckCards(r) {
+  const groups = new Map();
+  for (const x of r.cards || []) {
+    const g = groups.get(x.card) || { x, qty: 0 };
+    g.qty += 1;
+    groups.set(x.card, g);
+  }
+  const items = [...groups.values()];
+  const unit = g => g.x.price_now ?? g.x.price_open;
+  const total = items.reduce((s, g) => s + (unit(g) ?? 0) * g.qty, 0);
+  runCardsHead('Cartas', (r.cards || []).length, `<span class="sum num">${money(total)}</span>`);
+  patch($('#r-cardsfoot'), '');
+  patch($('#r-cards'), items.length ? items.map(g => {
+    const c = r.card_info[g.x.card], p = unit(g);
+    return `<li class="deckcard"><span class="deckqty num" aria-label="${g.qty} ${g.qty === 1 ? 'cópia' : 'cópias'}">${g.qty}</span>${img(c, false)}
+      <div class="info"><b>${esc(cardName(c))}</b><div class="ver">${esc(c.version || `${shortCode(c.set)}/${c.number}`)}</div>
+        <div class="line"><span class="price num">${money(p)}</span>${g.qty > 1 && p != null ? `<span class="muted num">${g.qty}× = ${money(p * g.qty)}</span>` : ''}</div></div></li>`;
+  }).join('') : `<p class="muted">${active(r) ? 'As cartas aparecem aqui quando o deck for lido.' : 'Nenhuma carta.'}</p>`);
+  const list = S.lists?.lists.find(l => l.id === r.options?.list);
+  patch($('#r-edits'), RORUN() ? '' : `<div class="reprocess"><p>As cartas são as do deck${list ? ` <a href="${listUrl(list)}">“${esc(list.name)}”</a>` : ''} quando a pipeline o leu. Mudou o deck? Rode de novo a partir de “Ler o deck”.</p></div>`);
 }
 
 // ---- registro de selados: os boosters da pilha, com correção de set, remoção e inclusão ----
@@ -3061,7 +3107,7 @@ function renderRunSetsEditor(r, editable) {
 }
 function renderRunSets(r, editable) {
   if (r.kind === 'cadastro') { renderRunSetsEditor(r, editable); return; }
-  if (r.kind === 'lacrados' || !r.sets) { patch($('#r-sets'), ''); return; }
+  if (r.kind === 'lacrados' || r.kind === 'deck' || !r.sets) { patch($('#r-sets'), ''); return; }
   // sem lista escolhida, o scan acha os sets sozinho; o que a pessoa inclui entra a mais (`more_sets`), sem fixar a lista
   const auto = !r.set_hint.length, more = r.options?.more_sets || [], one = r.kind === 'abertura';
   const chosen = [...(r.set_hint.length ? r.set_hint : r.sets), ...more.filter(c => !(r.set_hint.length ? r.set_hint : r.sets).includes(c))];
@@ -3210,7 +3256,7 @@ function inspectUnsure(kind, uid) {
 // a detecção de foil de uma pipeline que já existe: ligar deixa o passo para reprocessar (o botão "Reprocessar" já aparece)
 function renderRunFoil(r, editable) {
   const box = $('#r-foil'), step = r.steps.find(s => s.name === 'foil');
-  if (!editable || r.kind === 'lacrados' || (r.kind === 'abertura' && r.game === 'lorcana') || !step) { patch(box, ''); return; }
+  if (!editable || r.kind === 'lacrados' || r.kind === 'deck' || (r.kind === 'abertura' && r.game === 'lorcana') || !step) { patch(box, ''); return; }
   const on = !!r.options?.detect_foil, why = S.meta.foil.unavailable;
   const note = on && step.status === 'skipped' && step.message ? step.message : on && step.status === 'done' ? step.message
     : why ? `Para isso, ${why}` : 'Sugere em Para conferir as cartas que parecem foil. Ligar pede reprocessar.';
@@ -4390,7 +4436,7 @@ const clock = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m
   return `${m}:${s.toFixed(1).padStart(4, '0').replace('.', ',')}`; };
 // a linha do tempo: as camadas, na ordem do CapCut (o vídeo, as peças por cima, os sons embaixo)
 const ED_LANES = { video: ['Vídeo', '--ed-video'], cam: ['Câmera', '--ed-cam'], painel: ['Painel', '--ed-panel'], tag: ['Etiquetas', '--ed-tag'], text: ['Textos', '--ed-text'],
-  voice: ['Voz', '--ed-voice'], music: ['Música', '--ed-music'], fx: ['Efeitos', '--ed-fx'] };
+  logo: ['Logos', '--ed-logo'], voice: ['Voz', '--ed-voice'], music: ['Música', '--ed-music'], fx: ['Efeitos', '--ed-fx'] };
 function openStudio(r, { tool: firstTool, line: firstLine = null } = {}) {
   const asked0 = !!firstTool || firstLine != null;
   firstTool ||= 'estilo';
@@ -7732,7 +7778,7 @@ new ResizeObserver(([entry]) => {
 // ---- plano: o grátis tem um limite por dia de cada tipo de pipeline e de atualizações ----
 S.quota = null;
 const QUOTA_WHAT = { abertura: ['abertura de booster', 'aberturas de booster'], cadastro: ['cadastro de coleção', 'cadastros de coleção'],
-  lacrados: ['registro de selados', 'registros de selados'], atualizacao: ['atualização', 'atualizações'] };
+  lacrados: ['registro de selados', 'registros de selados'], deck: ['imagem e vídeo de deck', 'imagens e vídeos de deck'], atualizacao: ['atualização', 'atualizações'] };
 const quotaLeft = what => !S.quota?.limits || (S.quota.used[what] || 0) < S.quota.limits[what];
 function planText() {  // "Plano grátis: por dia, 2 aberturas de booster, 1 cadastro de coleção..."
   const q = S.quota;
@@ -8948,7 +8994,8 @@ function renderList() {
       ${statCard('Para completar', money(l.missing_usd), 'pelo preço de hoje')}</div>
     ${RO() ? (S.me?.user ? `<div class="listcta"><button type="button" class="btn ghost" data-list-dup title="Cria uma lista sua com as mesmas cartas">Copiar para as minhas listas</button></div>` : '')
       : `<div class="listcta"><a class="btn" href="${listUrl(l, true)}">+ Adicionar ${addLabel(l)}</a>
-      <button type="button" class="btn ghost" data-list-edit>Editar a lista</button></div>`}
+      <button type="button" class="btn ghost" data-list-edit>Editar a lista</button>
+      ${l.kind === 'deck' && l.total ? '<button type="button" class="btn ghost" data-list-art title="Uma pipeline nova: a imagem do deck com o valor total e o vídeo da pilha, carta a carta">Gerar imagem e vídeo</button>' : ''}</div>`}
     <p class="error" id="list-dup-error" hidden></p>`);
   drawList(l);
 }
@@ -9209,7 +9256,7 @@ function listForm(l, kind) {
 }
 $('#col-listas').addEventListener('click', async ev => {
   const l = S.lists?.lists.find(x => x.id === S.listId);
-  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-lt], [data-lview], [data-lboard], [data-lgroup], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
+  const b = ev.target.closest('[data-list-new], [data-list-del], [data-list-dup], [data-list-edit], [data-list-copy], [data-list-art], [data-lt], [data-lview], [data-lboard], [data-lgroup], [data-lfink], [data-lbulk], [data-lmore], [data-lclear], [data-offer]');
   if (!b) return;
   if (b.dataset.listNew !== undefined) { ev.preventDefault(); listForm(); return; }
   if (b.dataset.listDel) {  // a lixeira da visão geral
@@ -9256,6 +9303,16 @@ $('#col-listas').addEventListener('click', async ev => {
     return;
   }
   if (b.dataset.listEdit !== undefined) { listForm(l); return; }
+  if (b.dataset.listArt !== undefined) {  // a pipeline do deck: a imagem com o valor total e o vídeo da pilha
+    b.disabled = true;
+    try {
+      const made = await api(`/api/lists/${l.id}/deck-run?currency=${encodeURIComponent(S.cur || '')}`, { method: 'POST' });
+      if (made.held) notice(made.message);
+      await refresh();
+      location.hash = `#/pipelines/${made.id}`;
+    } catch (e) { notice(e.message); b.disabled = false; }
+    return;
+  }
   if (b.dataset.listCopy !== undefined) {  // "4 Jafar - Wicked Sorcerer", como os sites de deck leem
     const line = x => { const c = S.lists.cards[x.card]; return `${x.qty} ${c.name}${c.version ? ` - ${c.version}` : ''}`; };
     await copyText([l.cards.map(line).join('\n'), ...(l.has_side && l.side.cards.length ? ['SIDEBOARD:\n' + l.side.cards.map(line).join('\n')] : [])].join('\n\n'));
@@ -9680,7 +9737,7 @@ function applyUrl() {
     wantCard = card ? { card, foil: p.get('foil') === '1', lang: p.get('idioma') || null, copy: +p.get('exemplar') || null } : null;
     if (!card && openEntry && $('#dlg').open) $('#dlg').close();
   }
-  if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
+  if (view === 'pipelines') runKind = ['abertura', 'cadastro', 'lacrados', 'deck', 'atualizacao'].includes(p.get('tipo')) ? p.get('tipo') : 'todas';
   if (view === 'trades') tradeTab = p.get('situacao') === 'encerradas' ? 'encerradas' : 'abertas';
   if (view === 'resumo') statTab = STAT_TABS.includes(p.get('tipo')) ? p.get('tipo') : 'colecao';
   if (view === 'nova') {  // "+ Adicionar carta" manda para a nova pipeline já no cadastro

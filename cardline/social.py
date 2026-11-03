@@ -207,6 +207,19 @@ def suggestion(scan: dict, set_names: dict[str, str], tags: list[str] = (), site
             "hashtags": HASHTAGS}
 
 
+def deck_suggestion(scan: dict, tags: list[str] = (), site: str | None = None) -> dict:
+    """Título e legenda do vídeo do deck (a pilha tirada carta a carta; o valor total aparece no fim)."""
+    game = games.get(scan.get("game"))
+    tags = game_tags(scan, tags)
+    name = (scan.get("deck") or {}).get("name") or "deck"
+    n = len(scan.get("cards", []))
+    title = f"Quanto vale o deck {name}? | {game.name}"
+    caption = (f"Carta por carta do deck {name} de {game.name} ({n} cartas).\n"
+               "Preço de mercado de cada carta (TCGplayer). Quanto vale o deck inteiro?\n\n"
+               f"{invite(site)}{game.hashtags} #deck")
+    return {"title": title[:100], "caption": caption, "tags": list(dict.fromkeys([*tags, "deck"])), "hashtags": HASHTAGS}
+
+
 def sealed_suggestion(scan: dict, set_names: dict[str, str], tags: list[str] = (), site: str | None = None) -> dict:
     """Título e legenda do vídeo de registro de selados (sem o valor: ele aparece no fim do vídeo)."""
     game = games.get(scan.get("game"))

@@ -33,6 +33,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -61,9 +62,13 @@ KINDS = {
     # o cadastro faz o clipe sob demanda, no exemplar (um fichário inteiro daria centenas de MB, quase sem reflexo)
     "cadastro": ("Cadastro de coleção", [n for n in STEP_NAMES if n not in ("clips", "overlay", "narrate")]),
     "lacrados": ("Registro de selados", [n for n in STEP_NAMES if n not in ("sets", "verify", "foil", "clips")]),
+    # a imagem e o vídeo de um deck da aba Listas: sem vídeo enviado, as cartas vêm da lista (deckart.py)
+    "deck": ("Imagem e vídeo do deck", ["scan", "prices", "overlay"]),
 }
-KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"}}
-VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay (e podem ir para as redes)
+KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"},
+               "deck": {"scan": "Ler o deck", "prices": "Preço das cartas", "overlay": "Gerar a imagem e o vídeo"}}
+VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay sobre o vídeo enviado (o Estúdio mexe nele)
+POST_KINDS = (*VIDEO_KINDS, "deck")  # os que podem ir para as redes (o deck gera o vídeo dele sem vídeo enviado)
 
 
 def steps_for(kind: str) -> list[str]:
@@ -320,6 +325,37 @@ def create_run(
     return run_id
 
 
+def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
+                    brand: bool = True, hold: bool = False) -> int:
+    """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
+    tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
+    única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
+    con = db.connect(settings.db_path)
+    lst = lists_mod.get(con, user_id, list_id)
+    if lst["kind"] != "deck":
+        raise ValueError("A imagem e o vídeo saem de um deck: esta lista é uma coleção.")
+    if not lists_mod.members(con, lst):
+        raise ValueError("O deck está vazio: ponha as cartas nele antes.")
+    options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"]}
+    if colors:
+        options["colors"] = colors
+    if not brand:
+        options["brand"] = False
+    with con:
+        run_id = con.execute(
+            "INSERT INTO runs(kind, video, video_name, video_sha1, dir, status, options, created_at, user_id, game, released_at, queue_pos)"
+            f" VALUES ('deck', '', ?, ?, '', ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN NULL ELSE {QUEUE_END} END)",
+            (lst["name"], f"deck:{uuid.uuid4().hex}", "held" if hold else "queued", json.dumps(options), db.now(), user_id,
+             lst["game"], None if hold else db.now(), hold),
+        ).lastrowid
+        folder = owner_folder(settings, user_id) / str(run_id)
+        folder.mkdir(parents=True, exist_ok=True)
+        con.execute("UPDATE runs SET dir = ? WHERE id = ?", (_stored_path(settings, folder), run_id))
+        con.executemany("INSERT INTO run_steps(run_id, name, status) VALUES (?, ?, 'pending')",
+                        [(run_id, n) for n in steps_for("deck")])
+    return run_id
+
+
 # --- execução ---------------------------------------------------------------------------------
 
 
@@ -552,6 +588,10 @@ def _scan(ctx: RunContext) -> str:
     from .scan import scan_video
 
     run = ctx.run
+    if run["kind"] == "deck":
+        from .deckart import read_deck
+
+        return read_deck(ctx.settings, ctx.con, run, ctx.dir, ctx.progress)
     if run["kind"] == "lacrados":
         from .packs import scan_video as scan_packs
 
@@ -685,6 +725,9 @@ def _prices(ctx: RunContext) -> str:
         c["price_usd"], c["price_key"] = db.price_on(ctx.con, c["card_id"], c["foil"], day), key
     save_scan(ctx.dir, scan)
     total = sum(c["price_usd"] or 0 for c in scan["cards"])
+    if ctx.run["kind"] == "deck":
+        msg = f"o deck vale {money_for(ctx.settings, 'USD').fmt(total)}"
+        return msg + (f" · sem conexão: preços em cache para o set {', '.join(offline)}" if offline else "")
     moment = "no cadastro" if ctx.run["kind"] == "cadastro" else "na abertura"
     msg = f"cartas valiam {money_for(ctx.settings, 'USD').fmt(total)} {moment}"
     if kept:
@@ -779,6 +822,13 @@ def _clips(ctx: RunContext) -> str:
 def _overlay(ctx: RunContext) -> str:
     from .overlay import render, timing
 
+    if ctx.run["kind"] == "deck":
+        from .deckart import render_deck
+
+        owner_user = auth.get_user(ctx.con, ctx.run["user_id"]) if ctx.run["user_id"] else None
+        brand = bool(ctx.options.get("brand", True)) or owner_user is None or not plans.brand_removable(ctx.con, ctx.settings, owner_user)
+        return render_deck(ctx.settings, ctx.con, ctx.run, ctx.dir, money_for(ctx.settings, ctx.options.get("currency")),
+                           ctx.progress, brand)
     if photos.is_photo(ctx.settings.root / ctx.run["video"]):
         raise Skip("foi uma foto, sem vídeo")
     if not ctx.options.get("overlay", True):

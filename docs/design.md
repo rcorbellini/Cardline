@@ -1163,6 +1163,25 @@ No navegador, abrir as duas câmeras ao mesmo tempo funciona em parte dos Androi
   a prévia sobe o vídeo 25% e põe a câmera na outra metade, como o vídeo gerado, e a etiqueta vem do servidor já na metade do
   vídeo. A camada é de um vídeo: não vai para a próxima pipeline nem para os modelos.
 
+### Deck: a imagem e o vídeo (03/11/2026, pedido do dono)
+O dono mandou o print de um post do Instagram (a grade de um deck campeão de Lorcana, com a quantidade num hexágono no
+canto de cada carta) e pediu o mesmo a partir de um deck da aba Listas, com o valor total, e um vídeo como o do cadastro em
+pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
+- **A entrada é a página do deck:** **Gerar imagem e vídeo** (`ghost`, ao lado de "Editar a lista": a ação principal da tela
+  continua o "+ Adicionar ao deck"). Ela cria a pipeline e abre a página dela.
+- **A imagem** (`deck.jpg`, 1080×1350) segue o post: o nome do deck em cima, a grade com o maior tamanho de carta que cabe
+  (`grid_layout`), a última linha no meio, o **selo da quantidade** (círculo escuro com o aro na cor do destaque, no canto de cima
+  à direita) e a pílula do preço no pé da carta (só quando a carta tem 120 px ou mais). Embaixo, o painel do **Valor do deck**,
+  com a data do preço e o logo do cardline. O fundo e as cores são os do estilo do overlay.
+- **O vídeo** (1080×1920) não tem vídeo enviado: a pilha é desenhada (as bordas das cartas que faltam embaixo e à direita) e
+  o polegar também (pele com o sombreado de um cilindro, unha perto da ponta), vindo do canto de baixo e saindo junto com a
+  carta, um lado por vez. A etiqueta da carta sai junto com ela: a de baixo já aparece com o nome e o preço dela.
+- **Na página da pipeline**, as cartas vêm uma vez cada (`.deckcard`, com o selo da quantidade sobre a imagem e "4× = …"), sem
+  deslizar: a edição é na lista. O bloco do lado é "A imagem e o vídeo": a imagem (com Baixar) e, embaixo, o vídeo.
+- **O filtro Decks** das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
+  celular: a opção marcada rola para a vista quando o filtro muda (`showRunKind`), e não a cada atualização, para não brigar com
+  o dedo.
+
 ### O card do deslizar (23/10/2026, pedido do dono)
 Acima do bloco das cartas (ou dos boosters) da pipeline, um `tipCard` ("Deslize para editar", id
 `pipeline-deslizar`) ensina o gesto da lista: uma linha de mentira (o número, as duas imagens e duas barras de
