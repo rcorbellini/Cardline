@@ -1218,10 +1218,12 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   verdade (`plate.py`): um cadastro em pilha marcado como filmagem base, com as cartas da lista no lugar das filmadas. A
   pesquisa: é a troca de tela dos efeitos de cinema (o rastreio planar da Mocha, a máscara do que passa por cima e a luz
   transferida), não um vídeo gerado por IA, que inventa a arte e o texto das cartas. Nas opções, **Estilo** (`.seg` Desenho |
-  Realista, só no vídeo e só com uma filmagem base: `meta.video_base`) e **Sleeve**, um botão de menu com a amostra da cor
-  (`.slvswatch`; o `.swatch` já é o das cores do Estúdio), "Transparente" (a da filmagem), as cores comuns e "Outra cor" (o
-  `input type=color` escondido, aberto pelo menu). O realista esconde o **Fundo** (é o da filmagem). A chave **Filmagem base
-  do vídeo realista** fica em "Como foi gravado" do cadastro em pilha, só para quem administra.
+  Realista, só no vídeo e só com um modelo: `meta.video_bases`) e, com mais de um modelo, **Modelo** (seletor em menu). A
+  cor da sleeve saiu (03/11/2026, o dono: "ficou melhor sem cor mesmo"): a sleeve é a da filmagem. O realista esconde o
+  **Fundo** (é o da filmagem). A chave **Filmagem base do vídeo realista** fica em "Como foi gravado" do cadastro em pilha, só
+  para quem administra, e ligada abre o nome do modelo (campo) e **Só para mim** (a filmagem de outra pessoa, para testar:
+  as outras contas não veem). O dedo "meio translúcido" do print do dono vinha da máscara macia (o filtro guiado) e dos
+  buracos onde o dedo parecia a carta: agora é sólido, com a borda suave de 1 a 2 px.
 - **O filtro Exportações** (antes Decks) das Pipelines só aparece quando há uma pipeline de deck. Com cinco opções, o seletor rola de lado no
   celular: a opção marcada rola para a vista quando o filtro muda (`showRunKind`), e não a cada atualização, para não brigar com
   o dedo.

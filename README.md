@@ -158,13 +158,14 @@ da lista na hora e gera uma das duas:
   fica em pouco mais de um minuto.
 
 **O estilo do vídeo:** **Desenho** (a pilha e o polegar desenhados) ou **Realista**, uma filmagem de verdade: um cadastro
-em pilha em vídeo de quem administra o cardline, marcado como **filmagem base** (a chave fica na página dele, em "Como foi
-gravado"), em que as cartas da lista entram no lugar das filmadas. A mão, o polegar por cima da carta, o movimento, a luz
-(a faixa de sol, a sombra, o brilho do plástico), a câmera e o som de cada deslizar são os da filmagem. Entre uma carta e
-outra fica um puxão rápido (4 quadros). A **Sleeve** é a transparente da filmagem ou uma cor (as comuns ou outra no seletor
-do aparelho): a beirada da sleeve e as bordas da pilha ganham a cor, com a luz da filmagem. O realista não usa o fundo (é o
-da filmagem) e só aparece com uma filmagem base marcada. O vídeo desenhado também usa o som de deslizar de verdade da
-filmagem base, quando há uma.
+em pilha em vídeo de quem administra o cardline, marcado como **filmagem base** (um **modelo**; a chave fica na página dele,
+em "Como foi gravado", com o nome do modelo e "Só para mim"), em que as cartas da lista entram no lugar das filmadas. A
+mão, o polegar inteiro por cima da carta, o movimento, a luz (a faixa de sol, a sombra, o brilho do plástico), a sleeve, a
+câmera e o som de cada deslizar são os da filmagem. Entre uma carta e outra fica um puxão rápido (4 quadros). Com mais de
+um modelo, quem exporta escolhe o **Modelo**. Na preparação (uns 5 minutos, na primeira exportação com ele), o cardline dá
+nota a cada troca de carta da filmagem (o recorte do dedo sai limpo?) e o vídeo usa as melhores; as cartas com um título
+gravado por cima (o "Creatures" de um Reel) ficam de fora, e a gravação de tela muda usa o som de outra filmagem. O
+realista não usa o fundo (é o da filmagem). O vídeo desenhado também usa o som de deslizar de verdade de uma filmagem base.
 
 **O fundo:** **Padrão** (as cores do jogo com as cartas do fundo do site, bem apagadas para não concorrer com as do deck),
 **Liso** (só as cores do jogo), **Mesa** (um playmat, com as luzes desfocadas atrás), **Arte da carta mais cara** (a ilustração dela, desfocada e escurecida) ou **Minha imagem**
@@ -930,9 +931,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | PATCH / DELETE | `/api/lists/{id}` | `{"name", "foil_only", "exclusive"}` muda a lista; DELETE exclui (as cartas ficam na coleção) |
 | PUT | `/api/lists/order` | `{"ids": [3, 1, 2]}`: a nova ordem das listas de um jogo (entre as exclusivas, a de cima pega as cópias primeiro) |
 | GET | `/api/lists/{id}/browse?q=&sets=&rarities=&inks=&text=&show=all\|in\|out&have=all\|have\|missing&sort=value\|name\|number&qty=4&limit=240` | a página da lista: as cartas do catálogo que o filtro (ou a lista colada em `text`) pega, cada uma com `member` (a carta da lista que ela é), `qty`, `have` e `own`; `count`, `add` e `remove` (o que "Adicionar todas" e "Remover todas" pegariam), `usd`, `unknown`, `ignored` e as fotos (`side=true` olha o sideboard; `both=true`, no deck de Magic, traz o deck e o side juntos, com `add` e `add_side`) em `cards`. Abre também na lista de outra pessoa (de quem você vê a coleção) |
-| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta`, `mesa` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB); no vídeo, `style=realista` (a filmagem base) e `sleeve=#RRGGBB` (vazio: a transparente da filmagem). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
+| POST | `/api/lists/{id}/deck-run?output=image&background=padrao&currency=BRL` | cria a **Exportação** de um deck ou de uma coleção: `output` é `image` (a grade com o valor total) ou `video` (a pilha); `background` é `padrao`, `liso`, `carta`, `mesa` ou `foto` (com `foto`, o corpo é a imagem de fundo, até 15 MB); no vídeo, `style=realista` (a filmagem base) e `template` (o número da filmagem do modelo; sem ele, o mais novo). Usa as cores da última pipeline; 400 se a lista está vazia ou a opção não existe, 404 se a lista é de outra conta. Passou do limite do dia, a pipeline fica aguardando (`held` e `message`). Devolve `id` |
 | PUT | `/api/runs/{id}/background` | a imagem de fundo da exportação (o corpo é a imagem; fica sem EXIF): o fundo vira **Minha imagem** e a pipeline fica para gerar de novo. 404 se a pipeline é de outra conta |
-| PATCH | `/api/runs/{id}` com `{"base": true}` | só o administrador: marca o cadastro em pilha em vídeo dele como a filmagem base do vídeo realista (`false` desmarca e apaga a base preparada). 400 se não é um cadastro em vídeo com o rastro das cartas |
+| PATCH | `/api/runs/{id}` com `{"base": true}` | só o administrador: marca o cadastro em pilha em vídeo dele como um modelo do vídeo realista (`false` desmarca e apaga a base preparada); `base_name` dá o nome, `base_private` deixa só para ele (a filmagem de outra pessoa) e `base_crop` ([x0, y0, x1, y1] em fração) recorta a parte que aparece. 400 se não é um cadastro em vídeo com o rastro das cartas |
 | POST | `/api/lists/{id}/copy` | copia para as suas listas uma lista que você vê (a de outra pessoa, sem o cabeçalho `X-Cardline-Owner`): o nome, o tipo, o acabamento e as cartas, no fim da ordem; 404 se você não vê a coleção, 403 passou do limite do plano. Devolve `id` |
 | POST | `/api/lists/{id}/bulk` | `{"action": "add" \| "remove", "filter": {...}, "text", "show", "have", "qty", "side"}`: "Adicionar todas" ou "Remover todas" com o filtro da página (`side`: no sideboard do deck de Magic). Devolve `n` |
 | PUT | `/api/lists/{id}/cards/{card}` | `{"qty": 2}` põe a carta com a quantidade (0 tira; no deck, outra impressão soma na que já está). Vale também no perfil de outra pessoa, nas suas listas |

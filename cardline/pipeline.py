@@ -332,7 +332,7 @@ def create_run(
 
 def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
                     brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None,
-                    style: str | None = None, sleeve: str | None = None, format: str | None = None) -> int:
+                    style: str | None = None, template: int | None = None, format: str | None = None) -> int:
     """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
     tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
     única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
@@ -344,7 +344,8 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
         raise ValueError("Escolha a imagem ou o vídeo.")
     if background is not None and background not in BACKGROUNDS:
         raise ValueError(f"Fundo desconhecido: {background}.")
-    style, sleeve, format = _deck_style(style), _deck_sleeve(sleeve), _deck_format(format)
+    style, format = _deck_style(style), _deck_format(format)
+    template = _deck_template(settings, con, user_id, template) if style else None
     if not lists_mod.members(con, lst):
         raise ValueError("A lista está vazia: ponha as cartas nela antes.")
     options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"],
@@ -353,8 +354,10 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
         options["background"] = background
     if format:  # a imagem em 9:16 (sem a chave, a do feed, 3:4)
         options["format"] = format
-    if style:  # o estilo realista (só o vídeo usa): a sleeve vazia é a carta sem sleeve
-        options["style"], options["sleeve"] = style, sleeve
+    if style:  # o estilo realista (só o vídeo usa), na filmagem base escolhida (sem ela, a mais nova)
+        options["style"] = style
+        if template:
+            options["template"] = template
     if colors:
         options["colors"] = colors
     if not brand:
@@ -1332,13 +1335,15 @@ def _deck_style(style: str | None) -> str | None:
     return style
 
 
-def _deck_sleeve(sleeve: str | None) -> str:
-    """A cor da sleeve (#RRGGBB); vazio é sem sleeve."""
-    if not sleeve:
-        return ""
-    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", sleeve):
-        raise ValueError("A cor da sleeve vai como #RRGGBB.")
-    return sleeve.upper()
+def _deck_template(settings: Settings, con, user_id: int, template: int | None) -> int | None:
+    """O modelo do vídeo realista (o número da pipeline da filmagem base): um dos que a conta pode usar; None é o padrão."""
+    from . import plate
+
+    if template in (None, 0, ""):
+        return None
+    if int(template) not in {r["id"] for r in plate.bases(settings, con, user_id)}:
+        raise ValueError("Esse modelo do vídeo realista não existe mais: escolha outro.")
+    return int(template)
 
 
 def _deck_format(fmt: str | None) -> str | None:
@@ -1352,9 +1357,12 @@ def _deck_format(fmt: str | None) -> str | None:
     return fmt
 
 
-def update_base(settings: Settings, run_id: int, on: bool) -> None:
-    """Marca (ou desmarca) o cadastro em pilha em vídeo como a filmagem base do vídeo realista da exportação. Desmarcar
-    apaga a base preparada; marcar não prepara nada (a primeira exportação realista prepara)."""
+def update_base(settings: Settings, run_id: int, on: bool | None = None, name: str | None = None, private: bool | None = None,
+                crop: list | None = None) -> None:
+    """A filmagem base do vídeo realista (um modelo): marca ou desmarca o cadastro em pilha em vídeo (`on`), dá o nome que
+    a página mostra (`name`), deixa só para o administrador (`private`: a filmagem de outra pessoa, para testar) e
+    recorta a parte que aparece (`crop`, [x0, y0, x1, y1] em fração do vídeo: sem os botões de uma gravação de tela).
+    Desmarcar ou mudar o recorte apaga a base preparada; marcar não prepara nada (a primeira exportação prepara)."""
     from . import plate
 
     con = db.connect(settings.db_path)
@@ -1365,15 +1373,38 @@ def update_base(settings: Settings, run_id: int, on: bool) -> None:
     if run["kind"] != "cadastro" or not run["video"] or not (folder / "track.json").exists():
         raise ValueError("A filmagem base é um cadastro em pilha em vídeo, já lido (com o rastro das cartas).")
     options = json.loads(run["options"])
-    if bool(options.get("base")) == on:
+    before = dict(options)
+    if on is not None:
+        if on:
+            options["base"] = True
+        else:
+            for k in ("base", "base_name", "base_private", "base_crop"):
+                options.pop(k, None)
+    if name is not None:
+        name = " ".join(name.split())[:40]
+        if name:
+            options["base_name"] = name
+        else:
+            options.pop("base_name", None)
+    if private is not None:
+        if private:
+            options["base_private"] = True
+        else:
+            options.pop("base_private", None)
+    if crop is not None:
+        if crop:
+            box = [float(x) for x in crop]
+            if len(box) != 4 or not (0 <= box[0] < box[2] <= 1 and 0 <= box[1] < box[3] <= 1) or box[2] - box[0] < 0.3 or box[3] - box[1] < 0.3:
+                raise ValueError("O recorte vai como [x0, y0, x1, y1], em fração do vídeo, com pelo menos 30% de cada lado.")
+            options["base_crop"] = [round(x, 4) for x in box]
+        else:
+            options.pop("base_crop", None)
+    if options == before:
         return
-    if on:
-        options["base"] = True
-    else:
-        options.pop("base", None)
-        plate.clear(settings, run)
     with con:
         con.execute("UPDATE runs SET options = ? WHERE id = ?", (json.dumps(options), run_id))
+    if not options.get("base") or options.get("base_crop") != before.get("base_crop"):
+        plate.clear(settings, run)
 
 
 def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
@@ -1396,8 +1427,8 @@ def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None
             raise ValueError(f"Fundo desconhecido: {value}.")
     if key == "style":
         value = _deck_style(value)
-    if key == "sleeve":
-        value = _deck_sleeve(value)
+    if key == "template":
+        value = _deck_template(settings, con, run["user_id"], value)
     if key == "format":
         value = _deck_format(value)
     options = json.loads(run["options"])

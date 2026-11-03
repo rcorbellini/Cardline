@@ -594,8 +594,11 @@ class RunPatch(BaseModel):
     output: str | None = None  # na exportação de uma lista (deck): "image" ou "video"; gera de novo
     background: str | None = None  # na exportação de uma lista: o fundo ("padrao", "liso", "carta", "foto" ou "mesa"); gera de novo
     style: str | None = None  # no vídeo da exportação: "desenho" ou "realista"; gera de novo
-    base: bool | None = None  # num cadastro em pilha do administrador: a filmagem base do vídeo realista
-    sleeve: str | None = None  # no vídeo realista: a cor da sleeve (#RRGGBB; "" é sem sleeve); gera de novo
+    base: bool | None = None  # num cadastro em pilha do administrador: a filmagem base (um modelo) do vídeo realista
+    base_name: str | None = None  # o nome do modelo, como a página mostra ("" volta ao número da filmagem)
+    base_private: bool | None = None  # o modelo só para o administrador (a filmagem de outra pessoa, para testar)
+    base_crop: list[float] | None = None  # a parte da filmagem que aparece ([x0, y0, x1, y1] em fração; [] tira); prepara de novo
+    template: int | None = None  # no vídeo realista: o modelo (o número da filmagem base); gera de novo
     format: str | None = None  # na imagem da exportação: "feed" (3:4) ou "stories" (9:16); gera de novo
 
 
@@ -1236,8 +1239,10 @@ def create_app(settings: Settings) -> FastAPI:
                          "max_chars": captions.MAX_CHARS, "sizes": captions.SIZES, "turn": captions.TURN,
                          "durs": captions.DURS},
             "foil": {"unavailable": foilvision.unavailable()},
-            # o vídeo realista da exportação só aparece com uma filmagem base marcada (veja `plate.pick`)
-            "video_base": plate_mod.pick(settings, c) is not None,
+            # os modelos do vídeo realista da exportação que quem vê pode usar (sem nenhum, a página não oferece o realista)
+            "video_bases": [{"id": r["id"], "name": plate_mod.base_name(r),
+                             "private": bool(json.loads(r["options"] or "{}").get("base_private"))}
+                            for r in plate_mod.bases(settings, c, viewer().user.id if viewer().user else None)],
             "verify": {"default": bool(settings.verify_model),
                        "model": settings.verify_model or pipeline.DEFAULT_VERIFY_MODEL,
                        "available": ollama_available()},
@@ -1666,7 +1671,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/lists/{list_id}/deck-run", status_code=201)
     async def lists_deck_run(list_id: int, request: Request, currency: str | None = None, output: str = "image",
-                             background: str | None = None, style: str | None = None, sleeve: str | None = None,
+                             background: str | None = None, style: str | None = None, template: int | None = None,
                              format: str | None = None):
         """Cria a pipeline "deck" (o Exportar da lista): a imagem (`output=image`: a grade com as quantidades e o valor
         total) ou o vídeo (`output=video`: a pilha tirada carta a carta) de um deck ou de uma coleção, com o fundo
@@ -1691,7 +1696,7 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             run_id = pipeline.create_deck_run(settings, me(), list_id, currency=currency, colors=prefs.get("colors") or None,
                                               brand=brand, hold=hold, output=output, background=background,
-                                              style=style, sleeve=sleeve, format=format)
+                                              style=style, template=template, format=format)
         except LookupError as e:
             raise HTTPException(404, "Lista não encontrada.") from e
         except ValueError as e:
@@ -2809,17 +2814,18 @@ def create_app(settings: Settings) -> FastAPI:
                 pipeline.update_video_option(settings, run_id, "timeline", parse_timeline(body.timeline))
             if "output" in sent and body.output:
                 pipeline.update_deck_option(settings, run_id, "output", body.output)
-            if "base" in sent and body.base is not None:
+            if sent & {"base", "base_name", "base_private", "base_crop"}:
                 if not auth.is_admin(con(), settings, viewer().user):
                     raise PermissionError("Só quem administra o cardline escolhe a filmagem base.")
-                pipeline.update_base(settings, run_id, body.base)
+                pipeline.update_base(settings, run_id, body.base, body.base_name, body.base_private,
+                                     body.base_crop if "base_crop" in sent else None)
             if "style" in sent and body.style:
                 pipeline.update_deck_option(settings, run_id, "style", body.style)
             if "format" in sent and body.format:
                 pipeline.update_deck_option(settings, run_id, "format", body.format)
                 auth.save_prefs(con(), me(), {"deck_format": body.format})  # a próxima imagem já vem nesta proporção
-            if "sleeve" in sent and body.sleeve is not None:
-                pipeline.update_deck_option(settings, run_id, "sleeve", body.sleeve)
+            if "template" in sent:
+                pipeline.update_deck_option(settings, run_id, "template", body.template)
             if "background" in sent and body.background:
                 if body.background == "foto" and not (settings.root / run_row(run_id)["dir"] / deckart.PHOTO_NAME).exists():
                     raise ValueError("Envie a imagem de fundo primeiro.")

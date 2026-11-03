@@ -150,18 +150,96 @@ def test_the_finger_stays_on_top_but_the_orange_art_of_the_filmed_card_does_not(
     covered[86:314, 66:234] = 1  # a carta trocada (a beirada da sleeve fica de fora)
     occ = plate.Base.occluder(frame, covered)
     assert occ is not None
-    assert occ[140, 80] > 0.5  # o polegar em cima da carta
-    assert occ[250, 90] < 0.1  # a arte laranja, não
+    assert occ[140, 80] > 0.95  # o polegar em cima da carta, inteiro (meio transparente parecia um fantasma)
+    assert occ[250, 90] < 0.05  # a arte laranja, não
 
 
-def test_the_sleeve_color_paints_the_clear_edges_around_the_card_and_not_the_table():
-    frame = np.zeros((400, 300, 3), np.uint8)
-    frame[:] = (150, 110, 70)
-    frame[70:330, 50:250] = (225, 225, 228)  # as bordas claras das cartas da pilha
+def test_the_whole_finger_covers_the_new_card_even_where_it_looks_like_the_filmed_card_and_only_from_its_side():
+    expect = np.zeros((800, 600, 3), np.float32)
+    expect[:] = (150, 110, 70)
+    expect[150:650, 120:480] = (235, 235, 235)  # a carta filmada, como a imagem oficial com a luz mostraria
+    frame = expect.astype(np.uint8).copy()
+    cv2.ellipse(frame, (150, 300), (110, 50), 0, 0, 360, (205, 150, 130), -1)  # o polegar entrando pela esquerda
+    frame[290:312, 190:212] = (235, 235, 235)  # um reflexo no meio do polegar, da cor da carta: vira buraco sem tratar
     covered = np.zeros(frame.shape[:2], np.float32)
-    covered[80:320, 60:240] = 1
-    out = frame.astype(np.float32)
-    top = np.float32([[60, 80], [240, 80], [240, 320], [60, 320]])
-    plate.tint_sleeves(out, frame, top, covered, "#16161A")
-    assert out[75, 150].mean() < 120  # a beirada ficou escura (a sleeve preta)
-    assert np.abs(out[10, 10] - frame[10, 10]).max() < 1  # a mesa não muda
+    covered[156:644, 126:474] = 1
+    top = np.float32([[126, 156], [474, 156], [474, 644], [126, 644]])
+    occ = plate.Base.occluder(frame, covered, expect)
+    assert occ is not None and occ[300, 200] > 0.95  # o buraco fecha: o dedo inteiro fica por cima
+    assert occ[300, 240] > 0.95 and occ[500, 300] < 0.05  # e só o dedo
+    # a zona do dedo da filmagem: entrando pelo outro lado (a direita), não é dedo
+    right = np.zeros(plate.SEGMENTS, bool)
+    right[4:8] = True
+    assert plate.Base.occluder(frame, covered, expect, top, right) is None
+    left = np.zeros(plate.SEGMENTS, bool)
+    left[12:16] = True
+    assert plate.Base.occluder(frame, covered, expect, top, left)[300, 200] > 0.95
+
+
+def test_a_screen_recording_is_cropped_inside_the_instagram_buttons_and_titled_cards_are_skipped():
+    # a gravação de tela de um Reel (1008×2244): o recorte em pé fica dentro da parte sem os botões
+    box = (0.0, 0.075, 0.885, 0.8)
+    geo = plate.geometry(1008, 2244, (0.5, 0.58), box)
+    sw, sh = geo.scaled
+    assert geo.x0 >= 0 and geo.x0 + plate.SIZE[0] <= box[2] * sw + 1
+    assert geo.y0 >= box[1] * sh - 1 and geo.y0 + plate.SIZE[1] <= box[3] * sh + 1
+    # sem recorte, a filmagem em pé inteira cobre o quadro
+    full = plate.geometry(2160, 3840, (0.5, 0.5))
+    assert (full.short, full.x0, full.y0, full.scaled) == (1080, 0, 0, (1080, 1920))
+
+    # o título gravado por cima ("Creatures"), acima da carta; as bordas brancas da pilha, logo acima, não contam
+    img = np.zeros((1920, 1080, 3), np.uint8)
+    img[:] = (20, 140, 150)  # o playmat
+    quad = np.float32([[240, 700], [840, 700], [840, 1540], [240, 1540]])
+    img[680:700, 240:840] = 245  # a beirada da pilha
+    assert not plate.title_over(img, quad)
+    img[300:330, 300:800] = 250  # uma faixa clara comprida (como o sol na mesa): não é título
+    assert not plate.title_over(img, quad)
+    for i, letter in enumerate("Creatures"):  # as letras, uma ao lado da outra, com o contorno escuro
+        cv2.putText(img, letter, (300 + i * 58, 560), cv2.FONT_HERSHEY_SIMPLEX, 2.6, (30, 30, 30), 16)
+        cv2.putText(img, letter, (300 + i * 58, 560), cv2.FONT_HERSHEY_SIMPLEX, 2.6, (250, 250, 250), 7)
+    assert plate.title_over(img, quad)
+
+    # o roteiro pula a carta com título, com um corte (chicote) no lugar
+    cards = [{"uid": f"0{i}", "show": i * 30, "rest": [i * 30 + 5, i * 30 + 25]} for i in range(5)]
+    layers = [[{"uid": f"0{k // 30}", "q": [[0, 0], [1, 0], [1, 1], [0, 1]], "how": "k"}] if 5 <= k % 30 <= 25 else [] for k in range(150)]
+    meta = {"cards": cards, "layers": layers, "skip": ["02"]}
+    script = plate.plan(meta, 3)
+    filmed = {uid for e in script for uid in e["map"]}
+    assert "02" not in filmed and len({e["item"] for e in script}) == 3
+    assert any(e.get("whip") and e["k"] is None for e in script)  # o corte da 01 para a 03
+
+
+def test_only_the_admin_marks_a_footage_as_a_model_and_a_private_one_stays_with_the_admin(tmp_path, monkeypatch):
+    from cardline import auth, db, pipeline
+
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    friend = auth.upsert_user(con, "amiga@teste.dev", "Amiga Souza")
+    video = tmp_path / "pilha.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=1",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    run_id = pipeline.create_run(settings, video, move=True, kind="cadastro", user_id=boss.id)
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (run_id,))
+    folder = pipeline.run_folder(settings, run_id)
+    with pytest.raises(ValueError):  # sem o rastro das cartas (o cadastro ainda não leu o vídeo), não vira modelo
+        pipeline.update_base(settings, run_id, True)
+    (folder / "track.json").write_text("[]")
+    pipeline.update_base(settings, run_id, True, "Mesa de madeira", True)
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    assert plate.base_name(run) == "Mesa de madeira"
+    assert [r["id"] for r in plate.bases(settings, con, boss.id)] == [run_id]
+    assert plate.bases(settings, con, friend.id) == []  # o modelo só para o administrador (a filmagem de outra pessoa)
+    assert plate.pick(settings, con, None, friend.id) is None
+    pipeline.update_base(settings, run_id, None, None, False)
+    assert [r["id"] for r in plate.bases(settings, con, friend.id)] == [run_id]
+    with pytest.raises(ValueError):  # o recorte precisa ser uma parte razoável do vídeo
+        pipeline.update_base(settings, run_id, None, None, None, [0.5, 0.5, 0.6, 0.6])
+    pipeline.update_base(settings, run_id, None, None, None, [0, 0.075, 0.885, 0.8])
+    assert json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])["base_crop"] == [0, 0.075, 0.885, 0.8]
+    pipeline.update_base(settings, run_id, False)  # desmarcar tira o nome, o "só para mim" e o recorte juntos
+    options = json.loads(con.execute("SELECT options FROM runs WHERE id = ?", (run_id,)).fetchone()[0])
+    assert not {"base", "base_name", "base_private", "base_crop"} & set(options)

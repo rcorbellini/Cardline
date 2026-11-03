@@ -715,11 +715,11 @@ class PlateDeckVideo(DeckVideo):
     `plate.plan`), a legenda de cima e a etiqueta de cada carta. No fim, a imagem do deck sobre o último quadro desfocado."""
 
     def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
-                 image: Image.Image, base, noun: str = "no deck", sleeve: str | None = None):
+                 image: Image.Image, base, noun: str = "no deck", samples: list[np.ndarray] | None = None):
         from . import plate as plate_mod
 
         self.base = base
-        self.sleeve = sleeve
+        self.samples = samples  # os sons de deslizar de outra filmagem, para a filmagem muda
         self.plan = plate_mod.plan(base.meta, len(items))
         W, H = VIDEO_SIZE
         super().__init__(items, name, game, money, theme, brand, image, np.zeros((H, W, 3), np.float32), noun)
@@ -766,7 +766,7 @@ class PlateDeckVideo(DeckVideo):
                 base_cache["end"] = (cv2.GaussianBlur(last, (0, 0), 22).astype(np.float32) * 0.55).astype(np.uint8)
             return self._finale(t - self.pile_end, base_cache)
         if self._frames is None:
-            self._frames = self.base.render(self.plan, self.faces, self.sleeve)
+            self._frames = self.base.render(self.plan, self.faces)
         img = next(self._frames, None)
         if img is None:
             img = self._last
@@ -795,8 +795,11 @@ class PlateDeckVideo(DeckVideo):
         from . import plate as plate_mod
 
         n = round(duration * audio.SR)
-        track = np.zeros(n, np.float32)
         real = plate_mod.audio(self.base, self.plan, audio.SR)
+        if not len(real) or np.abs(real).max() < 0.01:  # a filmagem muda (a gravação de tela): um deslizar em cada troca
+            swipes = [i / FPS for i, e in enumerate(self.plan) if e.get("whip") and (i == 0 or not self.plan[i - 1].get("whip"))]
+            return soundtrack(swipes, round(self.pile_end + 0.3, 3), duration, volume, self.samples)
+        track = np.zeros(n, np.float32)
         track[:min(n, len(real))] += real[:n]
         track += audio.card_sounds([round(self.pile_end + 0.3, 3)], n, volume)
         return np.repeat(track[:, None], 2, axis=1)
@@ -930,7 +933,7 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
     from . import plate as plate_mod
 
     progress(0.08, "Preparando a pilha")
-    base_run = plate_mod.pick(settings, con)
+    base_run = plate_mod.pick(settings, con, options.get("template"), run["user_id"])
     samples = None
     if options.get("style") == "realista":  # a filmagem de verdade, com as cartas da lista no lugar das filmadas
         if base_run is None:
@@ -938,15 +941,11 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
                                "(administração) ou escolha o estilo desenho.")
         if not plate_mod.ready(settings, base_run):
             plate_mod.analyze(settings, base_run, lambda p, m="": progress(0.08 + 0.25 * p, f"Preparando a filmagem base (só na primeira vez): {m}"))
-        dv = PlateDeckVideo(items, name, run["game"], money, theme, brand, image, plate_mod.Base(settings, base_run), noun_in,
-                            options.get("sleeve") or None)
+        base = plate_mod.Base(settings, base_run)
+        dv = PlateDeckVideo(items, name, run["game"], money, theme, brand, image, base, noun_in,
+                            plate_mod.swipe_samples(settings, con, base_run["id"]) if base.meta.get("silent") else None)
     else:
-        if base_run is not None and plate_mod.ready(settings, base_run):  # o som de deslizar de verdade da filmagem base
-            try:
-                base = plate_mod.Base(settings, base_run)
-                samples = plate_mod.swipes(base, plate_mod.plan(base.meta, min(12, len(base.cards) - 1))) or None
-            except (OSError, ValueError):
-                samples = None
+        samples = plate_mod.swipe_samples(settings, con)  # o som de deslizar de verdade de uma filmagem base com som
         dv = DeckVideo(items, name, run["game"], money, theme, brand, image,
                        backdrop(VIDEO_SIZE, run["game"], theme, background, items, photo), noun_in)
     try:

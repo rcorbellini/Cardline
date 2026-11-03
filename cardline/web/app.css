@@ -733,14 +733,9 @@ select.menusrc { display: none !important; }
 .menuitem.withicon { grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: 10px; }
 .menuitem.withicon img { width: 30px; height: 30px; object-fit: contain; }
 .menuitem.withicon > span { display: grid; gap: 2px; min-width: 0; }
-/* a amostra de cor da sleeve (no menu e no botão): a cor num quadradinho com a borda do plástico; "sem" é riscado */
-.slvswatch { display: inline-block; width: 22px; height: 22px; flex: none; border-radius: 6px; background: var(--c);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent), inset 0 6px 8px -6px rgb(255 255 255 / .5); }
-.slvswatch.none { background: linear-gradient(135deg, transparent 46%, var(--muted) 46% 54%, transparent 54%); }
-.menuitem.withicon .slvswatch { justify-self: center; }
-.menusel .slvswatch { margin-right: 2px; }
-.menusel .slvswatch + span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.visuallyhidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; }
+/* o modelo do vídeo realista, no cadastro em pilha de quem administra: o nome e o "só para mim" embaixo da chave */
+.runsets .baseopts { display: grid; gap: 6px; padding: 2px 0 4px; }
+.runsets .baseopts input[type="text"] { width: 100%; min-width: 0; }
 .menusearch { position: sticky; top: -6px; z-index: 1; width: 100%; height: 38px; margin: 0 0 4px; }
 .menupop .menusearch { background: var(--bg); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent), 0 6px 10px -4px var(--bg); }  /* opaca: as opções rolam por baixo dela */
 /* comparar a carta no diálogo de identificar ou editar: o leque com a referência e o exemplar, e o nome embaixo */
