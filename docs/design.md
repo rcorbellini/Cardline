@@ -1096,6 +1096,11 @@ protótipo, está no artifact "Editor de vídeo do cardline"; as fontes, em "Fon
   "Como a última pipeline" e cada modelo. O plano grátis guarda 2 (`plans.TEMPLATE_LIMITS`); ficam em `prefs.templates`.
 - **A página da pipeline ficou com o player, o Editar o vídeo e o resumo** ("suas cores · o seu logo · Música · 4 textos e 4
   falas"). O card do Roteiro saiu (02/11/2026, pedido do dono: "despoluir a tela principal da pipe"): tudo dele mora no Estúdio.
+- **As redes num pop-up** (03/11/2026, pedido do dono: "simplificar o uso pra quem não quer fazer isso"): na página fica o card
+  **Nas redes**, com um chip por rede em que o vídeo está (abre o post; as visualizações, "programado · data" ou "publicando…
+  40 %") e o botão **Publicar nas redes** (com posts, "Redes: números e mais posts"). O formulário inteiro (título, legenda,
+  tags, versão, programar, cada rede, compartilhar e vincular o link) mora no pop-up (`openSocial`), e as atualizações da página
+  o redesenham sem apagar o que foi digitado (`renderSocialForm`, montado uma vez por pipeline).
 
 ### Nova pipeline e o vídeo com os preços (27/10/2026, pedido do dono)
 O dono achou a nova pipeline "perdida e confusa": 3.621 px no celular, três cartões de tipo antes do vídeo, 15 controles

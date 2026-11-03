@@ -7124,13 +7124,40 @@ function netRowHtml(r, n) {
     ${failed}${ig.connected ? `<p class="muted small">@${esc(ig.username || '')} · o Reel sai público; o Instagram baixa o vídeo pelo túnel · <button class="linkbtn" data-sp="ig-disconnect">desconectar</button></p>` : ''}`;
   return `${head('<span class="spacer"></span></div>')}<p class="muted small">Sem API (o TikTok exige aprovar o app): compartilhe o vídeo, poste pelo app e vincule o link; os números você informa aqui.${verb === 'Programar' ? ' Para programar, use o agendamento do próprio TikTok.' : ''}</p>`;
 }
+// as redes na página da pipeline: só onde o vídeo já está, com o botão que abre o pop-up de publicar (o formulário inteiro mora
+// nele, para a página ficar limpa para quem não posta)
 function renderSocial(r) {
   const box = $('#r-yt');
-  if (r.kind === 'cadastro' || !r.overlay || RO()) { patch(box, ''); sp.key = null; return; }
+  if (r.kind === 'cadastro' || !r.overlay || RO()) { patch(box, ''); if (sp.key && socialOpen()) $('#dlg').close(); sp.key = null; return; }
+  const posted = NETS.filter(n => r.posts?.[n.key]), sending = NETS.filter(n => r.post_jobs?.[n.key]?.status === 'sending');
+  const planned = NETS.filter(n => !r.posts?.[n.key] && r.scheduled?.[n.key] && r.scheduled[n.key].status !== 'failed');
+  const failed = NETS.some(n => r.post_jobs?.[n.key]?.status === 'failed' || r.scheduled?.[n.key]?.status === 'failed');
+  const chips = [...posted.map(n => { const p = r.posts[n.key], soon = upcoming(p.scheduled_at);
+      return `<a class="netchip" href="${esc(p.url)}" target="_blank" rel="noopener"><i class="netdot" style="--c:${n.color}"></i>${n.label}<small>${
+        soon ? `programado · ${dtShort(soon)}` : p.views != null ? `${fmtInt(p.views)} visualizações` : 'abrir ↗'}</small></a>`; }),
+    ...planned.map(n => `<span class="netchip"><i class="netdot" style="--c:${n.color}"></i>${n.label}<small>programado · ${dtShort(r.scheduled[n.key].publish_at)}</small></span>`),
+    ...sending.map(n => `<span class="netchip"><i class="netdot" style="--c:${n.color}"></i>${n.label}<small>publicando… ${Math.round((r.post_jobs[n.key].progress || 0) * 100)}%</small></span>`)];
+  patch(box, `<section class="panel netsum" aria-labelledby="netsum-title"><div class="blockhead"><h3 id="netsum-title">Nas redes</h3></div>
+    ${chips.length ? `<div class="netchips">${chips.join('')}</div>` : '<p class="muted small">Poste no YouTube, no Instagram ou no TikTok, ou compartilhe o vídeo pelo celular.</p>'}
+    ${failed ? '<p class="error small">Uma publicação não saiu: abra para ver o motivo.</p>' : ''}
+    <button type="button" class="btn ghost" data-sp="open">${posted.length ? 'Redes: números e mais posts' : 'Publicar nas redes'}</button></section>`);
+  if (socialOpen()) renderSocialForm(r);
+}
+const socialOpen = () => $('#dlg').open && !!$('#dlgbody .ytpanel');
+function openSocial(r) {
+  sp.key = null;
+  $('#dlgbody').innerHTML = '<div class="editcard ytdlg"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button><div id="sp-form"></div></div>';
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  renderSocialForm(r);
+}
+function renderSocialForm(r) {
+  const box = $('#sp-form');
+  if (!box) return;
   if (sp.key !== r.id) {  // o formulário é montado uma vez por pipeline: as atualizações não apagam o que foi digitado
     sp.key = r.id; sp.recent = null; sp.share = null; sp.editing = {};
     const sug = r.post_suggestion || {};
-    box.innerHTML = `<div class="panel ytpanel"><h3>Postar nas redes</h3>
+    box.innerHTML = `<div class="ytpanel"><h2>Publicar nas redes</h2>
       <label class="ytfield">Título (YouTube)<input id="sp-title" maxlength="100" value="${esc(sug.title || '')}"></label>
       <label class="ytfield">Legenda<textarea id="sp-caption" rows="4" maxlength="2200">${esc(sug.caption || '')}</textarea></label>
       <label class="ytfield">Tags (YouTube, separadas por vírgula)<input id="sp-tags" value="${esc((sug.tags || []).join(', '))}"></label>
@@ -7237,6 +7264,7 @@ document.addEventListener('click', async ev => {
       }
       return;
     }
+    if (action === 'open') { openSocial(r); return; }
     if (action === 'share') { await spShare(r); return; }
     if (action === 'when-clear') { $('#sp-when').value = ''; renderSocial(r); return; }
     if (action === 'token') { sp.editing.instagram = 'token'; renderSocial(r); $('#ig-token')?.focus(); return; }

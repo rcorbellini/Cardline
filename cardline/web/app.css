@@ -1170,6 +1170,17 @@ dialog.dlg.ask { width: min(380px, calc(100vw - 32px)); }
 /* YouTube */
 .ytpanel { display: grid; gap: 10px; padding: 14px 16px; margin-top: 16px; }
 .ytpanel h3 { margin: 0; font-size: 15px; }
+.ytdlg .ytpanel { margin: 0; padding: 0; }  /* no pop-up, o formulário é o próprio cartão */
+.ytdlg .ytpanel h2 { margin: 0 40px 2px 0; }
+/* as redes na página da pipeline: onde o vídeo está e o botão do pop-up */
+.netsum { display: grid; gap: 10px; padding: 14px 16px; margin-top: 16px; }
+.netsum h3 { margin: 0; font-size: 15px; }
+.netsum p { margin: 0; }
+.netsum > .btn { justify-self: start; }
+.netchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.netchip { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 7px 12px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  color: var(--text); text-decoration: none; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.netchip small { font-weight: 500; color: var(--muted); font-size: 12px; }
 .ytpanel p { margin: 0; font-size: 13px; }
 .ythead, .ytactions, .ytrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ythead .spacer, .ytactions .spacer { flex: 1; }
