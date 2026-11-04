@@ -163,7 +163,7 @@ destes dois jeitos:
 - **Em chroma key (o padrão):** um vídeo curto de mãos tirando cartas de uma pilha, com as cartas de uma cor só (verde) num
   fundo liso de outra (rosa), feito com IA ou gravado. O administrador envia em **Admin → Modelos do vídeo realista**
   ("+ Enviar modelo", até 90 s e 80 MB), dá o nome e pode deixar "Só para mim"; o primeiro da lista é o padrão. Do modelo só
-  ficam as mãos, a sombra delas e o movimento da carta puxada: a pilha é desenhada, parada no meio (80% da largura), com as
+  ficam as mãos, a sombra delas e o movimento da carta puxada: a pilha é desenhada, parada no meio (60% da largura, para a mão aparecer inteira), com as
   sleeves opacas da cor escolhida (**Sleeve**, Preta sem escolher) e a frente de cada carta dentro, sobre o **Fundo**
   escolhido (sem escolher, a **Mesa**, um playmat visto de cima). O zoom e o balanço da câmera do vídeo da IA saem, e o
   verde dele não aparece (ampliado, ele trazia os blocos da compressão em volta da carta). Entre uma puxada e outra, o vídeo emenda num quadro sem mão na tela, e as

@@ -1228,8 +1228,8 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
 - **O realista em chroma key (03/11/2026, pedido do dono com um vídeo feito no Gemini):** o dono achou a filmagem base feia (os
   recortes do dedo) e mandou um vídeo de IA com as cartas verdes num fundo rosa ("coloquei cores chamativas pra ajudar"),
   pedindo a mão realista, o som de verdade, "mais focado nas cartas e menos nas mãos" e "um overlay de um sleeve opaco
-  acompanhando". Virou o modelo padrão do realista (`chroma.py`): só as mãos ficam, e a pilha fica parada no meio com 80% da
-  largura. A primeira versão trocava o verde pela sleeve, e o dono reprovou no mesmo dia ("a base fica se mexendo e a carta
+  acompanhando". Virou o modelo padrão do realista (`chroma.py`): só as mãos ficam, e a pilha fica parada no meio (começou
+  com 80% da largura e foi para 60%: veja abaixo). A primeira versão trocava o verde pela sleeve, e o dono reprovou no mesmo dia ("a base fica se mexendo e a carta
   parada", "muita rebarba"): o verde ampliado 2,3x trazia os blocos da compressão e balançava em volta da carta. Agora a
   pilha inteira é desenhada (sleeves, lateral, sombra) e do modelo vêm só as mãos e a luz. Na segunda conferência ("a pilha
   fica piscando", "mexe de forma estranha", "a mão serrilhada"): a luz do verde da IA tremula de um quadro para o outro, então
@@ -1238,7 +1238,11 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   e a pele que fica toda dentro da pilha (a beirada clara da lateral da IA) não é mão. Na terceira ("a mão direita fica com
   alguns buracos"): só a pele com luz deixava de fora o dedo dobrado e o lado da mão na sombra; agora a mão começa na pele com
   luz e cresce para tudo o que não é carta nem fundo fora da pilha (dentro dela, só a pele com luz), com os recortes pequenos
-  da borda fechados. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
+  da borda fechados. Na quarta ("continua igual", o print com o indicador em cima e o polegar embaixo, soltos): a mão da IA faz
+  um "C" em volta da pilha, com a palma bem à direita, e a beirada da tela (80% da largura) cortava antes da palma; o vão
+  entre os dedos, com a sombra quase preta da IA, parecia buraco. A pilha passou a 60% da largura (a palma entra e fecha o
+  "C"), a sombra da mão ficou mais suave e o contorno da mão ficou liso (os degraus dos blocos da compressão, ampliados,
+  tinham de 15 a 20 px). Com a tela mais alta que o vídeo da IA, a mão some aos poucos onde o vídeo dele acaba. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
   nove cores mais comuns e "Outra cor", que abre o seletor de cor do aparelho, `#sleeve-other`) e o **Fundo** volta (sem escolher,
   a Mesa vista de cima). No botão, a amostra vem antes do nome e o nome fica à esquerda, como o texto dos outros campos
   (`.fieldbtn .slvswatch + span`: o `space-between` do campo jogava o nome para o meio). Com uma filmagem base, Sleeve e Fundo

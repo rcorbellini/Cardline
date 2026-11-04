@@ -35,12 +35,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-VERSION = 2  # 2: o caminho da carta puxada suavizado, começando na pilha
+VERSION = 4  # 2: o caminho da carta puxada suavizado, começando na pilha; 3 e 4: a tela mais aberta
 SIZE = (1080, 1920)  # o quadro do vídeo (em pé)
 FPS = 30
 SPEED = 1.25  # o modelo toca um pouco mais rápido (as mãos da IA são lentas): ele é lido a 24 quadros por segundo
 READ_FPS = FPS / SPEED
-PILE_WIDTH = 0.80  # a largura da pilha no quadro do vídeo (fração da largura)
+PILE_WIDTH = 0.60  # a largura da pilha no quadro do vídeo (mais que isso, a beirada corta a mão antes da palma: o indicador e o
+                   # polegar ficavam soltos, com o vão entre eles parecendo um buraco)
 PILE_Y = 0.50  # a altura do meio da pilha no quadro
 WORK = 360  # o lado menor do quadro no rastreio (a metade de um modelo 720p)
 FOLDER = "modelos"  # data/modelos/<id>/
@@ -496,6 +497,7 @@ def smooth_path(quads: dict[int, np.ndarray], piles: np.ndarray, side: int) -> d
 
 
 HAND_FREE = 0.003  # a fração da tela com pele abaixo da qual o quadro conta como sem mão (o corte ali não aparece)
+FEATHER = 28.0  # px do modelo em que a mão some aos poucos na beirada do vídeo dele
 
 
 def hand_in_view(skin: np.ndarray, P: np.ndarray) -> float:
@@ -918,25 +920,34 @@ class Model:
             hand_m = np.isin(lab2, keep[keep > 0]).astype(np.uint8)
             # os recortes pequenos da borda (o lado de baixo do dedo, na sombra) fechados, e os vãos por dentro também
             hand_m = fill_holes(cv2.morphologyEx(hand_m, cv2.MORPH_CLOSE, _ELLIPSE9))
-        region = cv2.GaussianBlur(cv2.dilate(hand_m, _ELLIPSE3).astype(np.float32), (0, 0), 1.0)
-        hand = cv2.GaussianBlur(other * region, (0, 0), 0.8)
+        # o contorno da mão liso: os degraus dos blocos da compressão do vídeo da IA (ampliados, de 15 a 20 px) somem; a
+        # mão é uma forma só, com a borda macia de uns 2 px
+        shape = (cv2.GaussianBlur(hand_m.astype(np.float32), (0, 0), 2.5) > 0.5).astype(np.float32)
+        hand = cv2.GaussianBlur(shape, (0, 0), 0.9)
+        # onde o vídeo do modelo acaba (em cima e embaixo, com a tela mais alta que ele), a mão some aos poucos em vez de
+        # ser cortada reta
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        edge_d = np.minimum(np.minimum(xx, tw - 1 - xx), np.minimum(yy, th - 1 - yy)).astype(np.float32)
+        hand *= np.clip(edge_d / FEATHER, 0, 1)
         # a luz das cartas: o claro e o escuro do verde (a sombra da mão na carta), bem macia; sem verde perto, 1
         green = (ag > 0.6).astype(np.float32)
         lg = np.clip(L / max(1.0, self.keys["card_L"]), 0.5, 1.25)
         light = _spread(lg, green, 5.0)
         # a sombra das mãos e das cartas no fundo: a luz do rosa sobre a luz dele sem sombra, macia
         sure = (ap > 0.85).astype(np.float32)
-        sh = np.clip(L / np.maximum(_envelope(L, ap), 1.0), 0.15, 1.0)
+        # a sombra da mão no rosa da IA é quase preta: na mesa, ela fica mais suave (senão o vão entre os dedos vira buraco)
+        sh = np.clip(L / np.maximum(_envelope(L, ap), 1.0), 0.15, 1.0) ** 0.55
         shade = cv2.GaussianBlur(_spread(sh, sure, 2.5), (0, 0), 1.0)
         f = crop.astype(np.float32)
-        # na beirada da mão, o pixel é meio pele, meio carta ou fundo: a cor dele vira a da pele em volta (sem o fio verde
-        # ou rosa); no resto, a pele tem o vermelho > verde > azul, e o que passa disso é o que vazou
-        sure_h = (hand > 0.85).astype(np.float32)
-        wh = cv2.GaussianBlur(sure_h, (0, 0), 2.5)
-        edge = (hand <= 0.85) & (hand > 0.01) & (wh > 0.03)
-        if edge.any():
-            local = cv2.GaussianBlur(f * sure_h[..., None], (0, 0), 2.5) / np.maximum(wh, 1e-4)[..., None]
-            f[edge] = local[edge]
+        # a cor da mão é a da pele do modelo; na beirada (meio pele, meio carta ou fundo) e onde a forma lisa passa por
+        # cima de um pixel que não é pele, a cor vira a da pele em volta (sem o fio verde ou rosa); no resto, a pele tem o
+        # vermelho > verde > azul, e o que passa disso é o que vazou
+        sure_h = ((shape > 0) & (other > 0.85) & (cv2.erode(hand_m, _ELLIPSE5) > 0)).astype(np.float32)
+        wh = cv2.GaussianBlur(sure_h, (0, 0), 3.0)
+        fix = (hand > 0.01) & (sure_h == 0) & (wh > 0.02)
+        if fix.any():
+            local = cv2.GaussianBlur(f * sure_h[..., None], (0, 0), 3.0) / np.maximum(wh, 1e-4)[..., None]
+            f[fix] = local[fix]
         f[..., 1] = np.minimum(f[..., 1], f[..., 0])
         f[..., 2] = np.minimum(f[..., 2], f[..., 1])
         out_a = cv2.warpPerspective(hand, Hc, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
