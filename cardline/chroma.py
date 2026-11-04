@@ -35,7 +35,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-VERSION = 1
+VERSION = 2  # 2: o caminho da carta puxada suavizado, começando na pilha
 SIZE = (1080, 1920)  # o quadro do vídeo (em pé)
 FPS = 30
 SPEED = 1.25  # o modelo toca um pouco mais rápido (as mãos da IA são lentas): ele é lido a 24 quadros por segundo
@@ -464,6 +464,37 @@ def _carry(mask: np.ndarray, src: np.ndarray, dst: np.ndarray) -> np.ndarray:
 START = 0.12  # a carta puxada começa a contar quando passa da pilha esta fração da largura dela
 
 
+def smooth_path(quads: dict[int, np.ndarray], piles: np.ndarray, side: int) -> dict[int, np.ndarray]:
+    """O caminho da carta puxada sem tremer: o deslocamento em relação à pilha de cada quadro (para o lado, para baixo),
+    o giro e a escala, macios no tempo; o primeiro quadro é a própria pilha (a carta ainda não saiu), e ela só anda para o
+    lado da puxada (a medida no começo, com o dedo por cima, ia e voltava e a carta pulava)."""
+    ks = sorted(quads)
+    rows = []
+    for j in ks:
+        P, Q = piles[min(j, len(piles) - 1)], quads[j]
+        u, v = _axes(P)
+        uq, _ = _axes(Q)
+        d = Q.mean(0) - P.mean(0)
+        ang = math.atan2(float(u[0] * uq[1] - u[1] * uq[0]), float(u @ uq))
+        rows.append([float(d @ u), float(d @ v), ang, quad_size(Q)[0] / max(1e-6, quad_size(P)[0])])
+    R = np.array(rows, np.float64)
+    R[0] = [0.0, 0.0, 0.0, 1.0]
+    if len(R) >= 3:
+        pad = np.concatenate([R[:1].repeat(3, 0), R, R[-1:].repeat(3, 0)])
+        kern = np.exp(-0.5 * (np.arange(-3, 4) / 1.2) ** 2)
+        kern /= kern.sum()
+        R = np.stack([np.convolve(pad[:, c], kern, mode="valid") for c in range(4)], 1)
+        R[0] = [0.0, 0.0, 0.0, 1.0]
+    R[:, 0] = side * np.maximum.accumulate(side * R[:, 0])  # só anda para o lado da puxada
+    out = {}
+    for j, (du, dv, ang, sc) in zip(ks, R):
+        P = piles[min(j, len(piles) - 1)]
+        u, v = _axes(P)
+        t = u * du + v * dv
+        out[j] = similar(P, float(t[0]), float(t[1]), float(ang), float(sc))
+    return out
+
+
 HAND_FREE = 0.003  # a fração da tela com pele abaixo da qual o quadro conta como sem mão (o corte ali não aparece)
 
 
@@ -599,9 +630,9 @@ def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
             moved = (abs(flick["params"][0]) + abs(flick["params"][1])) / w
             long = idx - flick["start"]
             # saiu da tela: uma puxada; voltou para a pilha (ou ficou parada fora dela): só mexeu (a carta não troca)
-            if inside < 0.1 or long > 3 * READ_FPS or (long >= 6 and moved < 0.05):
+            if inside < 0.02 or long > 3 * READ_FPS or (long >= 6 and moved < 0.05):
                 flick["end"] = idx + 1
-                flick["kind"] = "flick" if inside < 0.1 else "wiggle"
+                flick["kind"] = "flick" if inside < 0.02 else "wiggle"
                 flicks.append(flick)
                 flick = None
                 last_depth = 1.0
@@ -627,7 +658,8 @@ def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
         "pile": [np.round(p, 2).tolist() for p in Ps],
         "hand": [f["hand"] for f in frames],
         "flicks": [{"start": min(f["quads"]), "end": f["end"], "dir": f["dir"], "kind": f["kind"],
-                    "quads": {str(j): np.round(q / k, 2).tolist() for j, q in sorted(f["quads"].items())}} for f in flicks],
+                    "quads": {str(j): np.round(q, 2).tolist() for j, q in smooth_path(
+                        {j: q / k for j, q in f["quads"].items()}, Ps, f["dir"]).items()}} for f in flicks],
         # o contorno da pilha inteira no espaço da carta de cima do primeiro quadro (a lateral fica entre os dois)
         "outline": np.round(cv2.perspectiveTransform((U0 / k).reshape(-1, 1, 2), cv2.getPerspectiveTransform(
             P0 / k, np.float32([[0, 0], [1, 0], [1, 1], [0, 1]]))).reshape(4, 2), 4).tolist(),
@@ -862,22 +894,29 @@ class Model:
         _, h, C = parts
         other = np.clip(1 - ag - ap, 0, 1)
         # a mão: a pele com luz, em pedaços grandes (a lateral da pilha e as lascas das cartas desalinhadas ficam de
-        # fora), com o escuro entre os dedos logo junto dela; a borda macia vem da chave
+        # fora); a borda macia vem da chave
         lo, hi = SKIN_HUE
         skin = ((L > 30) & (h >= lo) & (h <= hi) & (C > 10) & (other > 0.5)).astype(np.uint8)
         skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, _ELLIPSE3)
+        # a área da pilha do modelo (a face e a lateral): a mão de verdade vem de fora dela; a pele que fica toda ali
+        # dentro é a beirada clara da lateral (que tem a cor da pele) e piscava por cima da pilha desenhada
+        P = self.piles[min(k, len(self.piles) - 1)] - np.float32([x0, y0])
+        U = cv2.perspectiveTransform(self.outline.reshape(-1, 1, 2), unit_to(P)).reshape(4, 2)
+        zone = np.zeros(skin.shape, np.uint8)
+        cv2.fillConvexPoly(zone, np.round(similar(U, 0, 0, 0, 1.04)).astype(np.int32), 1)
         n, lab_, st, _ = cv2.connectedComponentsWithStats(skin, 8)
-        big = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(40, 0.002 * skin.size)]
+        out_px = np.bincount(lab_[zone == 0].ravel(), minlength=n)
+        big = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(40, 0.002 * skin.size)
+               and out_px[i] >= 0.15 * st[i, cv2.CC_STAT_AREA]]
         hand_m = np.isin(lab_, big).astype(np.uint8)
-        if big:
-            dark = (other > 0.5) & (L <= 30) & (cv2.dilate(hand_m, _ELLIPSE13) > 0)
-            hand_m = fill_holes(cv2.morphologyEx(hand_m | dark.astype(np.uint8), cv2.MORPH_CLOSE, _ELLIPSE7))
-        region = cv2.dilate(hand_m, _ELLIPSE5).astype(np.float32)
+        if big:  # os vãos fechados por dentro da mão; o escuro de fora dela (a beirada da pilha do modelo) não entra
+            hand_m = fill_holes(cv2.morphologyEx(hand_m, cv2.MORPH_CLOSE, _ELLIPSE7))
+        region = cv2.GaussianBlur(cv2.dilate(hand_m, _ELLIPSE3).astype(np.float32), (0, 0), 1.0)
         hand = cv2.GaussianBlur(other * region, (0, 0), 0.8)
         # a luz das cartas: o claro e o escuro do verde (a sombra da mão na carta), bem macia; sem verde perto, 1
         green = (ag > 0.6).astype(np.float32)
         lg = np.clip(L / max(1.0, self.keys["card_L"]), 0.5, 1.25)
-        light = _spread(lg, green, 3.0)
+        light = _spread(lg, green, 5.0)
         # a sombra das mãos e das cartas no fundo: a luz do rosa sobre a luz dele sem sombra, macia
         sure = (ap > 0.85).astype(np.float32)
         sh = np.clip(L / np.maximum(_envelope(L, ap), 1.0), 0.15, 1.0)
@@ -902,7 +941,7 @@ class Model:
     def pile_layer(self, canvas: np.ndarray, color: tuple[int, int, int]) -> tuple[int, int, np.ndarray]:
         """A pilha desenhada, parada no lugar dela no quadro do vídeo (`self.pile`): as sleeves da lateral, uma em cima
         da outra (cada uma um pouco desalinhada, com o fio de luz na beirada), e a carta de cima (`canvas`, a sleeve com a
-        frente). Devolve (x0, y0, RGBA pré-multiplicado, float32) do retângulo dela."""
+        frente). Devolve (x0, y0, RGBA pré-multiplicado, float32, a cobertura da carta de cima) do retângulo dela."""
         if self._stack is None or self._stack[0] != color:
             self._stack = (color, self._draw_stack(color))
         x0, y0, stack = self._stack[1]
@@ -916,7 +955,7 @@ class Model:
         a = top[..., 3:4] / 255
         out[..., :3] = top[..., :3] + out[..., :3] * (1 - a)
         out[..., 3:4] = a + out[..., 3:4] * (1 - a)  # a cobertura de 0 a 1 (a cor já vem multiplicada por ela)
-        return x0, y0, out
+        return x0, y0, out, a
 
     def _draw_stack(self, color: tuple[int, int, int]) -> tuple[int, int, np.ndarray]:
         W, H = SIZE
@@ -951,15 +990,16 @@ class Model:
         W, H = SIZE
         light = lay["light"]
         out = bg * light[..., 1:2]
-        x0, y0, layer = pile
+        x0, y0, layer, face = pile
         ph, pw = layer.shape[:2]
         x1, y1 = min(W, x0 + pw), min(H, y0 + ph)
-        layer = layer[:y1 - y0, :x1 - x0]
-        g = light[y0:y1, x0:x1, 0:1]
+        layer, face = layer[:y1 - y0, :x1 - x0], face[:y1 - y0, :x1 - x0]
+        # a carta de cima recebe a sombra da mão (só escurece); a lateral da pilha fica com a luz dela, parada
+        g = 1 + (np.clip(light[y0:y1, x0:x1, 0:1], 0.62, 1.0) - 1) * face
         a = layer[..., 3:4]
         region = out[y0:y1, x0:x1]
         region *= 1 - a
-        region += layer[..., :3] * np.minimum(g, 1.0) + a * np.maximum(g - 1.0, 0) * (255 * SPEC)
+        region += layer[..., :3] * g
         sw, sh = SLEEVE
         rect = np.float32([[0, 0], [sw, 0], [sw, sh], [0, sh]])
         for canvas, quads in moving:
@@ -981,7 +1021,9 @@ class Model:
             region = out[cy0:cy1, cx0:cx1]
             region *= 1 - al
             region += acc[..., :3] * np.minimum(g, 1.0) + al * np.maximum(g - 1.0, 0) * (255 * SPEC)
-        ah = lay["alpha"][..., None]
+        # a borda da mão: macia e depois firme de novo, aqui, na resolução do vídeo (ampliada, ela vinha em degraus)
+        ah = cv2.GaussianBlur(lay["alpha"], (0, 0), 1.6)
+        ah = np.clip((ah - 0.5) * 2.2 + 0.5, 0, 1)[..., None]
         out *= 1 - ah
         out += lay["hand"] * ah
         out += self.grain[k % 3]
@@ -1013,6 +1055,7 @@ class Model:
         reader, at = None, None
         prev_lay, fade_from, fade_left = None, None, 0
         prev_move = None
+        light_state = None  # a luz do quadro anterior (para a média no tempo)
         for e in plan:
             k = e["k"]
             if reader is None or at != k:
@@ -1031,6 +1074,9 @@ class Model:
                 lay = {key: lay[key] * (1 - w) + fade_from[key] * w for key in lay}
                 fade_left -= 1
             prev_lay = lay
+            if light_state is not None:
+                lay = {**lay, "light": light_state * 0.55 + lay["light"] * 0.45}
+            light_state = lay["light"]
             moving = []
             move = None
             if e.get("move") is not None:
@@ -1054,7 +1100,6 @@ class Model:
 _ELLIPSE3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
 _ELLIPSE5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 _ELLIPSE7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-_ELLIPSE13 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
 STACK = 0.075  # a altura da lateral da pilha, em fração da altura da carta de cima (a câmera vê a frente das sleeves)
 LAYERS = 14  # as sleeves que aparecem na lateral
 

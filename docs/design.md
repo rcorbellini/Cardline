@@ -1231,7 +1231,11 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   acompanhando". Virou o modelo padrão do realista (`chroma.py`): só as mãos ficam, e a pilha fica parada no meio com 80% da
   largura. A primeira versão trocava o verde pela sleeve, e o dono reprovou no mesmo dia ("a base fica se mexendo e a carta
   parada", "muita rebarba"): o verde ampliado 2,3x trazia os blocos da compressão e balançava em volta da carta. Agora a
-  pilha inteira é desenhada (sleeves, lateral, sombra) e do modelo vêm só as mãos e a luz. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
+  pilha inteira é desenhada (sleeves, lateral, sombra) e do modelo vêm só as mãos e a luz. Na segunda conferência ("a pilha
+  fica piscando", "mexe de forma estranha", "a mão serrilhada"): a luz do verde da IA tremula de um quadro para o outro, então
+  ela só escurece a carta de cima, macia no tempo, e a lateral fica parada; a carta puxada começa na pilha e só anda para o
+  lado (a medida no começo ia e voltava); a borda da mão é refeita na resolução do vídeo (macia e firme de novo), rente à pele;
+  e a pele que fica toda dentro da pilha (a beirada clara da lateral da IA) não é mão. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
   nove cores mais comuns e "Outra cor", que abre o seletor de cor do aparelho, `#sleeve-other`) e o **Fundo** volta (sem escolher,
   a Mesa vista de cima). No botão, a amostra vem antes do nome e o nome fica à esquerda, como o texto dos outros campos
   (`.fieldbtn .slvswatch + span`: o `space-between` do campo jogava o nome para o meio). Com uma filmagem base, Sleeve e Fundo
