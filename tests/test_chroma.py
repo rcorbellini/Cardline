@@ -105,7 +105,7 @@ def test_the_model_draws_the_list_card_in_the_sleeve_over_the_chosen_background_
     frames = list(model.render(plan, [face, nxt], red, bg))
     assert all(f.shape == (1920, 1080, 3) for f in frames)
     still = frames[0].astype(int)
-    P = model.pile_out(10)
+    P = model.pile
     cx, cy = P.mean(0).astype(int)
     # o meio da pilha é a frente da carta (azul), a beirada é a sleeve vermelha e fora dela o fundo escolhido (sem rosa)
     assert still[cy, cx, 2] > 180 and still[cy, cx, 0] < 90
@@ -114,6 +114,11 @@ def test_the_model_draws_the_list_card_in_the_sleeve_over_the_chosen_background_
     assert np.abs(still[100, 100] - 30).max() < 12  # o fundo escolhido, sem nada do rosa
     pink = (still[..., 0] > 200) & (still[..., 1] < 160) & (still[..., 2] > 130)
     assert pink.mean() < 0.001
+    # a pilha é desenhada: fica parada de um quadro do modelo para o outro (só o grão muda)
+    blur = lambda f: cv2.GaussianBlur(f.astype(np.float32), (0, 0), 4)  # noqa: E731
+    y0, y1 = int(P[:, 1].min()), int(P[:, 1].max())
+    x0, x1 = int(P[:, 0].min()), int(P[:, 0].max())
+    assert np.abs(blur(frames[0])[y0:y1, x0:x1] - blur(frames[1])[y0:y1, x0:x1]).mean() < 1.5
     # a mão do modelo fica por cima, com a cor dela (a borda sem o verde e o rosa)
     skin = (np.abs(frames[2].astype(int) - np.int32(chroma.hex_rgb("#D39C7F"))).max(2) < 30)
     assert skin.mean() > 0.002

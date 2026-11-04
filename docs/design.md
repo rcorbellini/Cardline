@@ -1228,8 +1228,10 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
 - **O realista em chroma key (03/11/2026, pedido do dono com um vídeo feito no Gemini):** o dono achou a filmagem base feia (os
   recortes do dedo) e mandou um vídeo de IA com as cartas verdes num fundo rosa ("coloquei cores chamativas pra ajudar"),
   pedindo a mão realista, o som de verdade, "mais focado nas cartas e menos nas mãos" e "um overlay de um sleeve opaco
-  acompanhando". Virou o modelo padrão do realista (`chroma.py`): só as mãos ficam, a pilha fica parada no meio com 80% da
-  largura, e o verde vira a sleeve. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
+  acompanhando". Virou o modelo padrão do realista (`chroma.py`): só as mãos ficam, e a pilha fica parada no meio com 80% da
+  largura. A primeira versão trocava o verde pela sleeve, e o dono reprovou no mesmo dia ("a base fica se mexendo e a carta
+  parada", "muita rebarba"): o verde ampliado 2,3x trazia os blocos da compressão e balançava em volta da carta. Agora a
+  pilha inteira é desenhada (sleeves, lateral, sombra) e do modelo vêm só as mãos e a luz. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
   nove cores mais comuns e "Outra cor", que abre o seletor de cor do aparelho, `#sleeve-other`) e o **Fundo** volta (sem escolher,
   a Mesa vista de cima). No botão, a amostra vem antes do nome e o nome fica à esquerda, como o texto dos outros campos
   (`.fieldbtn .slvswatch + span`: o `space-between` do campo jogava o nome para o meio). Com uma filmagem base, Sleeve e Fundo

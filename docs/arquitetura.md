@@ -92,11 +92,12 @@ vídeo pronto, e onde cada coisa mora.
        lados que concordam; nos quadros sem mão perto, a própria carta de cima corrige o lugar), as puxadas (`flicks`: o verde
        que passa da pilha, menos o que fica sempre fora dela, com a carta do tamanho da pilha encaixada nele, `fit_card`, até
        sair da tela; a que volta para a pilha é só uma mexida) e a mão à vista em cada quadro. `chroma.plan` monta o roteiro
-       (as puxadas em ordem, emendadas em quadros sem mão), e `Model.render` desenha cada quadro: o modelo escalado para a
-       pilha ficar parada no meio, separado em camadas (`matte`: o quanto é carta, fundo, lateral da pilha e mão, com a borda
-       entre o verde e o rosa desmisturada), o fundo escolhido com as sombras do rosa, a sleeve (`sleeve_canvas`: a cor
-       escolhida em volta da carta, o fio do plástico e o véu fosco) com a luz do verde e o borrão da carta que sai, a lateral
-       da pilha na cor das sleeves e a mão do modelo por cima, sem o verde e o rosa que vazam na borda. O fundo
+       (as puxadas em ordem, emendadas em quadros sem mão), e `Model.render` desenha cada quadro: a pilha é desenhada e fica
+       parada (`pile_layer`: as sleeves da lateral e a carta de cima na sleeve, `sleeve_canvas`, com a cor escolhida em
+       volta da carta, o fio do plástico e o véu fosco), e cada quadro do modelo é levado até ela por uma homografia (a pilha
+       dele cai em cima da desenhada). Do modelo entram só a mão (`Model.layers`: a pele em pedaços grandes, com a borda da
+       chave e a cor da pele no lugar do verde e do rosa que vazam) e a luz macia (a sombra no fundo, tirada do rosa, e nas
+       cartas, tirada do verde); a carta puxada segue a verde do modelo, com o borrão do movimento. O fundo
        `options.background` (sem ele, a Mesa, o `playmat_backdrop` visto de cima) e a cor `options.sleeve` valem aqui;
      - **uma filmagem base** (`PlateDeckVideo`):
      a filmagem base (`plate.py`: um modelo, o cadastro em pilha do administrador com `options.base`; `plate.bases` lista os
