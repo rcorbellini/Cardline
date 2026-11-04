@@ -29,6 +29,7 @@ class Settings:
     pile_more_sets_hnsw: bool = False  # nos outros sets, cada quadro só nos sets que o índice HNSW aponta para ele (e nos do nome mais votado), não em todos
     pile_mode: bool = False  # cadastro em vídeo de uma pilha de cartas viradas no mesmo lugar: segmenta por troca de carta e reconfere os quadros sem carta com o índice completo
     footer_ocr: bool = False  # Magic: o rodapé de cada carta lido por OCR confere a impressão exata (set e número) e marca a foil pela estrela (`uv sync --extra ocr`)
+    title_version: bool = False  # Lorcana: a versão de cada carta conferida pelo título lido no recorte (o nome e a versão), quando a imagem casou outra versão do mesmo nome
     hd_crops: bool = False  # o recorte de cada carta refeito no quadro do vídeo na resolução original (`scan._hd_crops`)
     scan_checkpoints: bool = True  # o estado do reconhecimento guardado nos pontos de recomeço (`scan.RECIPE`, `resume`): reprocessar dali não lê o vídeo de novo
     pile_holes: bool = False  # no modo pilha, o trecho sem carta firme entre duas cartas é olhado de perto: o título lido e a carta candidata conferida no índice completo; o que não firmar vira carta não identificada, com sugestões

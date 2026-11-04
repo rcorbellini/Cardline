@@ -73,6 +73,11 @@ pile_holes = true
 # aponta outra impressão da mesma carta. Na foil, o ponto entre o set e o idioma é uma estrela: a carta fica marcada como foil.
 # Precisa do extra `ocr` (uv sync --extra ocr); sem ele, nada muda. Com `false`, fica a impressão que o reconhecimento escolheu.
 footer_ocr = true
+# Lorcana: o mesmo personagem tem várias versões, cada uma com a sua arte, e a imagem com reflexo casava a versão errada (as Magic
+# Broom - Illuminary Keeper da #162 saíam como Lively Sweeper). O nome e a versão impressos, logo abaixo da arte, são lidos por OCR
+# no recorte de cada carta, e a versão muda quando o título diz outra do mesmo nome, com folga. Precisa do extra `ocr`; sem ele,
+# nada muda. Com `false`, fica a versão que a imagem escolheu.
+title_version = true
 # O recorte de cada carta (a foto do exemplar e o que o rodapé lê) refeito no quadro do vídeo na resolução original, no tamanho que
 # a carta tem nele (até 1000 px de largura): a análise lê o vídeo reduzido e cortava no tamanho da imagem oficial (488 px em Magic).
 # Custa ~0,3 s por carta (o quadro é lido de novo). Com `false`, o recorte fica o da análise.

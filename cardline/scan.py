@@ -25,7 +25,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import album, ann, db, footer, games, photo as photos, pile, resume as resume_mod, titlelang, titlename, track
+from . import album, ann, db, footer, games, photo as photos, pile, resume as resume_mod, titlelang, titlename, titleversion, track
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb, root_sift
@@ -1714,6 +1714,12 @@ def _title_check(s: Scan) -> None:
     titlename.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists(), recut=recut)
 
 
+def _title_version(s: Scan) -> None:
+    """Lorcana: a versão pelo título lido (`titleversion.check`): a imagem com reflexo casava outra versão do mesmo nome (as Magic
+    Broom - Illuminary Keeper da #162 saíam como Lively Sweeper)."""
+    titleversion.check(s.con, s.cards, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists())
+
+
 def _title_trace(s: Scan) -> None:
     """Magic, na pilha: o título lido ao longo da carta fraca separa as duas cartas que a imagem casou como uma (`titlename.split`)."""
     if titlename.split(s.con, s.cards, s.info, s.run_dir, s.progress, s.set_codes, lambda code: index_path(s.settings, code).exists()):
@@ -1883,6 +1889,7 @@ RECIPE: tuple[Step, ...] = (
     Step("as cartas dos buracos", _holes, when=_pile_with("pile_holes"), ready=lambda s: bool(s.holes_found)),
     Step("os bolsos vazios do álbum", _pockets, when=lambda s: s.mode == "fichario" and s.still is None),
     Step("o recorte na resolução do vídeo", _hd_stage, when=lambda s: s.still is None and s.settings.hd_crops),
+    Step("a versão pelo título", _title_version, when=lambda s: s.settings.title_version, games=frozenset({"lorcana"})),
     Step("o nome pelo título", _title_check, when=lambda s: s.settings.footer_ocr, games=frozenset({"magic"})),
     Step("o título ao longo da carta", _title_trace, when=lambda s: s.settings.footer_ocr and _is_pile(s), games=frozenset({"magic"}),
          ready=lambda s: s.piled),

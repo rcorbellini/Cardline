@@ -351,6 +351,35 @@ O dono viu na #126 bolsos "vazios" que tinham carta, e suspeitou do reflexo. Olh
   Now!. A página toda vazia (aos 14 s) não aparece no fichário: sem carta firme, não há página.
 - O tempo: a etapa dos bolsos passou de 0 para ~4 min (lê o vídeo inteiro de novo para os quadros escolhidos).
 
+## A pilha rápida com reflexo: a #162 (04/11/2026)
+
+Um deck de Lorcana de 60 cartas, em sleeves laranja com brilho, gravado em 4K HDR: 18 nomes, quase todos com 4 cópias seguidas,
+e a carta de cima sai num puxão a cada ~1,1 s. O scan achava **17 de 60**. O gabarito foi contado à mão, quadro a quadro
+(`bench/gabaritos/162.json`, no worktree da bancada).
+
+| O que | Por que funcionou | Onde |
+|---|---|---|
+| **A troca pelo movimento da pilha** | O rastro (`jump_back`) cortou 1 de ~42 trocas: a carta que sai fica 3 ou 4 quadros borrada (sem leitura) e a pilha anda na mão, então não há "salto de volta" para ver. A fração do lugar da pilha que muda de um quadro para o seguinte tem um pico em cada troca (60 picos no vídeo, um por carta). Sozinho o pico corta demais (a mão mexendo, a carta tirada na mão); vale quando a mesma arte estava parada no lugar antes, está firme no lugar depois e **não se lê no quadro do pico**. | `pile.motion`, `pile.motion_cuts` |
+| **O título do Lorcana nos buracos** | O `title_band` só existia para Magic: Let the Storm Rage On, Simba, Mr. Smee e Pete ficavam para conferir com o título legível no recorte. O nome e a versão ficam em linhas próprias, e a leitura junta a linha do tipo: lido por linha e procurado em cada linha e em cada par, nas duas ordens. | `games.LORCANA.title_band`, `ocr.title_of` |
+| **O título confirmado pelo índice leve** | O índice completo não achou pontos na Let the Storm Rage On (o reflexo apaga a arte), mas o leve via a mesma impressão com 14: com o título lido em 3 quadros, os dois sinais concordam. | `pile.decide` |
+| **Cópias dentro de um buraco** | As 4 Let the Storm Rage On eram um buraco só. O mesmo título dos dois lados de um pico de movimento, sem ser lido perto dele, são duas cópias. | `pile.inspect_holes` (`peaks`) |
+| **A versão pelo título** | As Magic Broom - Illuminary Keeper saíam como Lively Sweeper (a imagem com reflexo). A versão lida troca só a versão, com folga sobre a outra. | `titleversion.py` |
+
+Números (bancada a partir das cópias guardadas, `--de events`): a #162 foi de 16 para 37 de 60 só com o movimento e os buracos
+(a versão pelo título vem por cima). #88, #92 e #105 iguais; a #106 ganhou a Island que faltava. Nenhuma carta a mais em nenhum.
+
+O que não deu:
+
+- **Afrouxar o `jump_back`** (mais quadros sem leitura na troca, o lugar de chegada medido onde a carta para): no limite em que
+  ele começava a pegar as trocas da #162 (11 de ~42), já partia cartas de uma cópia só na #88 e na #92. Ficou como estava.
+- **O fluxo óptico** (Farneback) no lugar da diferença de quadros: subestima o puxão rápido e confunde a pilha inteira andando na
+  mão com a carta saindo.
+- **A margem é estreita:** com o pico em 0,30 em vez de 0,35, ou sem a regra "fora do lugar no quadro do pico", apareciam cortes
+  falsos na #92. Mexeu num limiar daqui? Rode a bancada inteira.
+
+O que sobra na #162: as trocas em que a carta de baixo já se lê no quadro do pico (a regra não separa da mão por cima), a Simba
+(o polegar cobre metade do nome: fica para conferir com a sugestão certa) e as cópias da Pete no fim do vídeo.
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.
