@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-from cardline import pile
+from cardline import games, pile
 
 PLACE = [[0.2, 0.35], [0.8, 0.35], [0.8, 0.72], [0.2, 0.72]]
 JPG = np.frombuffer(b"jpg", np.uint8)
@@ -348,6 +348,33 @@ def test_only_the_drops_inside_one_art_are_looked_at_up_close():
     assert pile.trace_windows(records(seq), PLACE, lambda card: card, 10) == []
 
 
+def test_a_swap_too_fast_to_read_is_cut_by_the_motion_of_the_pile():
+    """A #162: a carta de cima sai num puxão, borrada (sem leitura), e a de baixo é igual. No pico de movimento com a mesma arte
+    parada no lugar antes e firme depois, começa outra cópia; a mão mexendo por cima de uma carta que continua lida, não."""
+    key = lambda card: card  # noqa: E731
+    # Jafar parada, 3 quadros sem leitura (a troca, pico aos 0,6 s) e Jafar de novo no lugar
+    seq = [("jafar", 20)] * 5 + [None] * 3 + [("jafar", 18)] * 5
+    peaks = pile.motion_peaks([(k / 30, 0.05) for k in range(15)] + [(0.5, 0.6), (0.53, 0.5), (0.6, 0.1)])
+    assert peaks == [0.5]
+    assert pile.motion_cuts(records(seq), PLACE, key, 10, peaks) == {5}
+    events = pile.segment(records(seq), 10, key, PLACE, 12, cuts=pile.motion_cuts(records(seq), PLACE, key, 10, peaks))
+    assert len(events) == 2
+    # a carta lida no lugar no instante do pico: a mão por cima, a carta ficou
+    still = [("jafar", 20)] * 13
+    assert pile.motion_cuts(records(still), PLACE, key, 10, peaks) == set()
+    # ...a não ser lida fora do lugar: é a carta saindo
+    gone = [[0.2, 0.55], [0.8, 0.55], [0.8, 0.92], [0.2, 0.92]]
+    recs = records(still)
+    recs[5]["grid"] = [match("jafar", 20, gone)]
+    assert pile.motion_cuts(recs, PLACE, key, 10, peaks) == {5}
+    # outra arte depois do pico: a troca já aparece, nada a cortar
+    assert pile.motion_cuts(records([("jafar", 20)] * 5 + [None] * 3 + [("genie", 20)] * 5), PLACE, key, 10, peaks) == set()
+    # sem a mesma arte firme no lugar depois (só a carta de passagem, fraca), não
+    assert pile.motion_cuts(records([("jafar", 20)] * 5 + [None] * 3 + [("jafar", 6)] + [None] * 4), PLACE, key, 10, peaks) == set()
+    # e um movimento pequeno (a mão parada por cima) não é pico
+    assert pile.motion_peaks([(k / 30, 0.2) for k in range(30)]) == []
+
+
 def test_the_pile_events_split_where_the_trace_says_a_copy_starts(monkeypatch):
     """A ligação: os cortes do rastro chegam ao `segment` (com a chave desligada, não)."""
     from types import SimpleNamespace
@@ -416,6 +443,9 @@ def test_what_a_hole_is_by_its_title_its_candidates_and_their_check():
     assert decide([fab, fab, None], {}, {"fab-eld": 10, "fab-blb": 0}) == {"card_id": "fab-eld", "by": "título", "points": 10}
     # sem título, a candidata que firma no índice completo (a Path of Ancestry da #88: 7 e 8 pontos no leve, 45 no completo)
     assert decide([None, None, None], {"path": 8}, {"path": 45}) == {"card_id": "path", "by": "reconferência", "points": 45}
+    # o completo sem confirmar (o reflexo apaga a arte), mas o leve vendo ali essa impressão: o título e a imagem concordam (a
+    # Let the Storm Rage On da #162: 14 pontos no leve, nenhum no completo)
+    assert decide([fab, fab, fab], {"fab-blb": 14}, {}) == {"card_id": "fab-blb", "by": "título", "points": 14}
     # o título sem a imagem confirmar, ou a candidata sem firmar: sugestões, o título primeiro
     out = decide([fab, fab, ("Plains", 0.82, 0.1)], {"tower": 7}, {"fab-eld": 3, "tower": 9})
     assert out == {"suggestions": [{"card_id": "fab-eld", "by": "título"}, {"card_id": "plains", "by": "título"},
@@ -451,7 +481,7 @@ def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch)
     places = []
     monkeypatch.setattr(pile, "_hole_crops", lambda info, place, a, b, fps, side: places.append((place, a, b)) or (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
-    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Path | ofAncestry")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "Path | ofAncestry")
     checked = []
     monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: checked.append((code, len(crops))) or {"path-ltc": 45})
     entries = {0: ("tower-ltc", "mtg-ltc"), 1: ("path-ltc", "mtg-ltc"), 2: ("expanse-ltc", "mtg-ltc")}
@@ -470,6 +500,36 @@ def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch)
     assert out[0]["best"] == 6  # o terceiro dos mais nítidos (8, 7, 6)
 
 
+def test_a_lorcana_hole_is_named_by_the_title_and_the_version_read_line_by_line(tmp_path, monkeypatch):
+    """Na #162 (um deck de Lorcana em sleeves com reflexo), Let the Storm Rage On, Simba, Mr. Smee e Pete ficavam para conferir
+    com o título legível no recorte: o Lorcana não tinha a faixa do título. Ela é lida por linha (o nome e a versão em linhas
+    próprias) e a impressão sai da imagem, entre as do nome lido."""
+    from cardline import db as dbm
+    from cardline.config import Settings
+
+    settings = Settings(root=tmp_path)
+    con = dbm.connect(tmp_path / "c.db")
+    dbm.upsert_card_rows(con, [{"id": "smee", "game": "lorcana", "set_code": "3", "number": "184", "name": "Mr. Smee", "version": "Bumbling Mate"},
+                               {"id": "smee-steady", "game": "lorcana", "set_code": "1", "number": "15", "name": "Mr. Smee", "version": "Steady Hand"},
+                               {"id": "jafar", "game": "lorcana", "set_code": "2", "number": "183", "name": "Jafar", "version": "Dreadnought"},
+                               {"id": "broom", "game": "lorcana", "set_code": "4", "number": "48", "name": "Magic Broom", "version": "Illuminary Keeper"}],
+                         "2026-11-04T00:00:00")
+    gray = {3 + k: np.full((40, 30), k * 10, np.uint8) for k in range(6)}
+    color = {3 + k: np.zeros((40, 30, 3), np.uint8) for k in range(6)}
+    monkeypatch.setattr(pile, "_hole_crops", lambda info, place, a, b, fps, side: (gray, color))
+    monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
+    bands = []
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: bands.append((band, lines)) or "MR.SMEE 3\nBurnbling Mate\nStoryborn·Ally- Pirate")
+    monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"smee": 14} if code == "3" else {"smee-steady": 3})
+    entries = {0: ("jafar", "2"), 1: ("broom", "4"), 2: ("smee", "3")}
+    events = [{"card": 0, "frames": [{"i": 0}, {"i": 2}]}, {"card": 1, "frames": [{"i": 9}, {"i": 12}]}]
+    records = [{"i": i, "grid": [match(2, 6)] if i in (4, 5) else []} for i in range(13)]  # o índice leve viu de leve
+    out = pile.inspect_holes(settings, None, con, "lorcana", records, events, PLACE, entries.get, ["2", "3", "4"], 10, 100, 100,
+                             lambda f, m: None)
+    assert [(h["card_id"], h["by"]) for h in out] == [("smee", "título")]
+    assert bands and all(b == (games.get("lorcana").title_band, True) for b in bands)
+
+
 def test_a_hole_does_not_take_the_look_alike_of_the_card_next_to_it(tmp_path, monkeypatch):
     """Na #125, o Air Balloon que a pilha já descartava (a parecida da Future Booster Energy Capsule, candidata em vários quadros
     dela) voltava pelo buraco logo depois, conferido no índice completo."""
@@ -486,7 +546,7 @@ def test_a_hole_does_not_take_the_look_alike_of_the_card_next_to_it(tmp_path, mo
     color = {3 + k: np.zeros((40, 30, 3), np.uint8) for k in range(6)}
     monkeypatch.setattr(pile, "_hole_crops", lambda info, place, a, b, fps, side: (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
-    monkeypatch.setattr(pile, "read_title", lambda crop, band: "")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "")
     monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"balloon": 30} if code == "pkm-me01" else {})
     entries = {0: ("capsule", "pkm-sv05"), 1: ("balloon", "pkm-me01"), 2: ("rod", "pkm-sv02")}
     events = [{"card": 0, "frames": [{"i": 0}, {"i": 1}, {"i": 2}]}, {"card": 2, "frames": [{"i": 9}, {"i": 12}]}]
@@ -676,7 +736,7 @@ def test_a_hole_frame_showing_a_piece_of_the_next_card_does_not_decide(tmp_path,
     monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
     # os quadros mais nítidos (8 e 7) mostram a carta seguinte chegando; os outros, a do buraco
-    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Dragon" if crop[0, 0, 0] >= 4 else "Path of Ancestry")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "Dragon" if crop[0, 0, 0] >= 4 else "Path of Ancestry")
     monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"path": 30} if code == "mtg-ltc" else {})
     import cardline.index
     monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)  # todo set tem índice
@@ -737,7 +797,7 @@ def test_two_cards_passing_in_one_hole_are_two_cards(tmp_path, monkeypatch):
     color = {i: np.full((40, 30, 3), i, np.uint8) for i in frames}
     monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
     monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
-    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Riverpyre Verge" if crop[0, 0, 0] <= 6 else "" if crop[0, 0, 0] == 7 else "Cavern of Souls")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "Riverpyre Verge" if crop[0, 0, 0] <= 6 else "" if crop[0, 0, 0] == 7 else "Cavern of Souls")
     monkeypatch.setattr(pile, "card_points", lambda s, code, crops, f, cache=None, where=None: {"riverpyre": 30, "cavern": 30})
     import cardline.index
     monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)
@@ -747,10 +807,18 @@ def test_two_cards_passing_in_one_hole_are_two_cards(tmp_path, monkeypatch):
                              lambda f, m: None)
     assert [(h["card_id"], h["start"], h["end"]) for h in out] == [("riverpyre", 3, 5), ("cavern", 8, 12)]
     # um nome só no buraco: uma carta, como antes
-    monkeypatch.setattr(pile, "read_title", lambda crop, band: "Cavern of Souls")
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "Cavern of Souls")
     out = pile.inspect_holes(Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100,
                              lambda f, m: None)
     assert [(h["card_id"], h["start"], h["end"]) for h in out] == [("cavern", 3, 12)]
+    # o mesmo nome dos dois lados de um pico de movimento, ilegível nele: a de cima saiu e a de baixo é igual (as quatro Let the
+    # Storm Rage On da #162 eram um buraco só); o pico com o nome lido junto dele é a mão por cima, e a carta continua uma
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "" if crop[0, 0, 0] in (7, 8) else "Cavern of Souls")
+    hole = lambda peaks: [(h["card_id"], h["start"], h["end"]) for h in pile.inspect_holes(  # noqa: E731
+        Settings(root=tmp_path), None, con, "magic", [], events, PLACE, entries.get, ["mtg-ltc"], 10, 100, 100, lambda f, m: None, peaks=peaks)]
+    assert hole([0.75]) == [("cavern", 3, 5), ("cavern", 9, 12)]
+    assert hole([0.45]) == [("cavern", 3, 12)]  # lido no quadro 5, ao lado do pico
+    assert hole([]) == [("cavern", 3, 12)]
 
 
 def test_the_sets_chosen_for_each_frame_go_to_the_search():

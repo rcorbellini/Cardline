@@ -44,6 +44,9 @@ class Game:
     # onde o nome da carta fica na carta endireitada (y0, y1, x0, x1, em frações), para o OCR ler o título (`ocr.read_band`):
     # os buracos da pilha e o idioma pelo título. None: ainda não medido neste jogo, o título não é lido
     title_band: tuple[float, float, float, float] | None = None
+    # o nome e a versão em linhas separadas, em qualquer ordem na leitura (Lorcana: "JAFAR" e "Striking Illusionist"): a faixa
+    # é lida por linha (`ocr.read_lines`) e o nome é procurado em cada linha e em cada par de linhas (`ocr.title_of`)
+    title_lines: bool = False
     extra: dict = field(default_factory=dict)
 
     def rarity_label(self, rarity: str | None) -> str:
@@ -59,7 +62,7 @@ class Game:
 
 LORCANA = Game(
     key="lorcana", name="Disney Lorcana", short="Lorcana", prefix="", tcg_category=71, pack_size=12, langs=("en",),
-    color_label="Tinta", foil_label="Foil",
+    color_label="Tinta", foil_label="Foil", title_band=(0.50, 0.66, 0.02, 0.90), title_lines=True,
     rarities={
         "Common": ("Comum", "#AEB7C2"),
         "Uncommon": ("Incomum", "#4CC38A"),

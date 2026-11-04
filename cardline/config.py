@@ -32,6 +32,7 @@ class Settings:
     hd_crops: bool = False  # o recorte de cada carta refeito no quadro do vídeo na resolução original (`scan._hd_crops`)
     scan_checkpoints: bool = True  # o estado do reconhecimento guardado nos pontos de recomeço (`scan.RECIPE`, `resume`): reprocessar dali não lê o vídeo de novo
     pile_holes: bool = False  # no modo pilha, o trecho sem carta firme entre duas cartas é olhado de perto: o título lido e a carta candidata conferida no índice completo; o que não firmar vira carta não identificada, com sugestões
+    pile_motion: bool = False  # no modo pilha, a carta igual que fica à vista quando a de cima sai num puxão (borrada, sem leitura) é outra cópia: o movimento do lugar da pilha
     pile_trace: bool = False  # no modo pilha, a carta igual que fica à vista quando a de cima sai (duas Mountain em sequência) é outra cópia: o rastro da carta, na taxa cheia do vídeo
     hnsw_ef: int = 64  # precisão da busca HNSW: maior acha mais (e demora mais); 64 = ~0,4 s por frame em Magic
     parallel_photo_sets: bool = False  # a busca dos sets de uma foto roda em vários processos (o mesmo resultado, ~8x mais rápido)

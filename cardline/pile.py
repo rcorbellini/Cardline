@@ -13,6 +13,7 @@ não enxerga (foil com brilho, virada rápido) some. Aqui:
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from collections.abc import Callable
 
@@ -40,6 +41,14 @@ TRACE_LEAVE = 2  # quadros fora do lugar antes do salto: a carta saindo, não um
 TRACE_STAY = 3  # quadros no lugar depois do salto: a carta de baixo, parada
 TRACE_DIP = 0.5  # o quadro com menos que isso dos pontos do vizinho mais forte (a troca, ou a mão por cima) é olhado de perto
 TRACE_MARGIN = 2  # quadros do scan de cada lado da queda: a carta começa a sair antes dela
+MOTION_SIDE = 270  # lado menor do quadro em que o movimento da pilha é medido (`motion`): a carta que sai mexe em metade do lugar
+MOTION_DIFF = 25  # níveis de cinza de um quadro para o seguinte: o ponto mudou
+MOTION_PEAK = 0.35  # fração do lugar da pilha que mudou de um quadro para o seguinte: a carta inteira se mexeu (a troca, ou a mão)
+MOTION_JOIN_S = 0.35  # picos mais perto que isso são o mesmo movimento
+MOTION_BEFORE_S = 1.0  # a mesma arte parada no lugar até isso antes do pico...
+MOTION_AFTER_S = 0.8  # ...e até isso depois, firme (`MOTION_FIRM`) e no lugar: a carta de baixo, igual
+MOTION_FIRM = 8
+MOTION_AWAY = 0.15  # larguras de carta: no instante do pico, a arte lida só vale se estiver fora do lugar (a carta saindo)
 HOLE_MIN_S = 0.4  # sem carta firme por isso, entre duas cartas da pilha, pode ser uma carta que o reconhecimento não viu
 HOLE_FRAMES = 3  # os quadros mais nítidos do buraco: neles o título é lido e a carta candidata é conferida
 TITLE_MIN = 0.85  # semelhança mínima do título lido com o nome (o reflexo da foil troca letras: "Fabled Dassage", 0,92)
@@ -387,6 +396,73 @@ def jump_back(track: list[tuple[float, object, float, int]], home, width: float,
     return out
 
 
+def motion(info, quad, progress: Callable[[float | None, str], None] | None = None) -> list[tuple[float, float]]:
+    """O quanto o lugar da pilha muda de um quadro para o seguinte, na taxa cheia do vídeo: (instante, fração do lugar que
+    mudou mais de `MOTION_DIFF` níveis). A carta de cima saindo num puxão (a #162: borrada, ~0,1 s) mexe na metade do lugar ou
+    mais; a mão parada por cima, quase nada."""
+    from .video import read_frames
+
+    q = np.asarray(quad, np.float32)
+    out: list[tuple[float, float]] = []
+    prev = None
+    total = max(1, int(info.duration * info.fps))
+    for j, frame in enumerate(read_frames(info, MOTION_SIDE)):
+        h, w = frame.shape[:2]
+        x0, y0 = np.clip((q.min(axis=0) * [w, h]).astype(int), 0, None)
+        x1, y1 = np.minimum((q.max(axis=0) * [w, h]).astype(int), [w, h])
+        gray = cv2.GaussianBlur(cv2.cvtColor(frame[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY), (5, 5), 0).astype(np.int16)
+        if prev is not None and prev.shape == gray.shape and gray.size:
+            out.append((j / info.fps, float((np.abs(gray - prev) > MOTION_DIFF).mean())))
+        prev = gray
+        if progress is not None and j % 60 == 0:
+            progress(min(1.0, j / total), "Medindo o movimento na pilha")
+    return out
+
+
+def motion_peaks(changes: list[tuple[float, float]]) -> list[float]:
+    """Os instantes em que a carta inteira se mexeu: o primeiro quadro de cada movimento acima de `MOTION_PEAK` (os quadros
+    a até `MOTION_JOIN_S` um do outro são o mesmo movimento)."""
+    peaks: list[float] = []
+    last = -1e9
+    for t, f in changes:
+        if f >= MOTION_PEAK:
+            if t - last > MOTION_JOIN_S:
+                peaks.append(t)
+            last = t
+    return peaks
+
+
+def motion_cuts(records: list[dict], quad, key: Callable[[int], object], fps: float, peaks: list[float]) -> set[int]:
+    """Os quadros (do scan) em que começa outra cópia da mesma arte, pelo movimento: num pico (`motion_peaks`), a mesma arte
+    estava parada no lugar da pilha antes (`MOTION_BEFORE_S`), está firme no lugar depois (`MOTION_AFTER_S`) e, no quadro do
+    scan mais perto do pico, não se lê no lugar (só saindo, a `MOTION_AWAY` ou mais). É a carta de cima saindo num puxão e a
+    de baixo, igual, à vista: na #162 (um deck de Lorcana, 4 cópias seguidas de quase todas as cartas, ~1,1 s por carta) o
+    rastro (`jump_back`) via 1 de ~42 trocas, porque a carta que sai fica 3 ou 4 quadros borrada e a pilha anda na mão.
+
+    A mão mexendo por cima de uma carta também dá pico, mas a carta continua lida no lugar: medido nas pilhas da bancada
+    (#88, #92 e #105), nenhum corte nas cartas de uma cópia só."""
+    labelled = labels(records, quad, key, MOTION_FIRM)
+    frames = sorted(labelled)
+    home, width = _center(quad), _width(quad)
+    away = lambda m: float(np.linalg.norm(_center(m["quad"]) - home)) / width  # noqa: E731
+    cuts: set[int] = set()
+    for t in peaks:
+        at = t * fps
+        before = [i for i in frames if at - MOTION_BEFORE_S * fps <= i < at and away(labelled[i][1]) <= AT_HOME]
+        after = [i for i in frames if at < i <= at + MOTION_AFTER_S * fps]
+        if not before or not after:
+            continue
+        art = labelled[before[-1]][0]
+        if any(labelled[i][0] != art for i in frames if before[-1] < i <= after[-1]):
+            continue  # outra arte no meio: a troca já aparece
+        if not any(away(labelled[i][1]) <= AT_HOME and labelled[i][1]["inliers"] >= MOTION_FIRM for i in after):
+            continue
+        if any(abs(i - at) <= 0.5 and away(labelled[i][1]) < MOTION_AWAY for i in frames):
+            continue  # lida no lugar no instante do movimento: a mão por cima, a carta ficou
+        cuts.add(math.ceil(at - 1e-6))
+    return cuts
+
+
 def look_alike(jpg_a, jpg_b) -> int:
     """Quantos pontos dois recortes (JPEG) da pilha casam entre si: a mesma ilustração casa dezenas, e duas ilustrações
     diferentes (duas Mountain de artes diferentes) quase nada."""
@@ -708,9 +784,10 @@ def holes(events: list[dict], fps: float, last: int | None = None) -> list[tuple
     return out
 
 
-def read_title(crop: np.ndarray, band: tuple[float, float, float, float]) -> str:
-    """O título da carta endireitada (RGB), na faixa do jogo (`games.Game.title_band`)."""
-    return ocr.read_band(crop, band)
+def read_title(crop: np.ndarray, band: tuple[float, float, float, float], lines: bool = False) -> str:
+    """O título da carta endireitada (RGB), na faixa do jogo (`games.Game.title_band`). Com `lines` (`Game.title_lines`), as
+    linhas da faixa separadas por "\n", para `ocr.title_of` juntar o nome e a versão."""
+    return "\n".join(ocr.read_lines(crop, band)) if lines else ocr.read_band(crop, band)
 
 
 def card_points(settings, code: str, crops: list[np.ndarray], features: int, cache: dict | None = None,
@@ -838,9 +915,14 @@ def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int],
         return None
     if title:
         prints = printings_of(title)
-        best = max(prints, key=lambda c: points.get(c, 0), default=None)
+        best = max(prints, key=lambda c: (points.get(c, 0), light.get(c, 0)), default=None)
         if best is not None and points.get(best, 0) >= NAME_CHECK_MIN:
             return {"card_id": best, "by": "título", "points": points[best]}
+        # o índice completo não confirmou (o reflexo apaga a arte), mas o leve viu ali esta mesma impressão: o título e a imagem
+        # concordam (a Let the Storm Rage On da #162: o título lido em 3 quadros e 14 pontos no índice leve, nenhum no completo)
+        seen = max(prints, key=lambda c: light.get(c, 0), default=None)
+        if seen is not None and light.get(seen, 0) >= IMAGE_HINT:
+            return {"card_id": seen, "by": "título", "points": light[seen]}
     if ranked and points.get(ranked[0], 0) >= CHECK_MIN:
         return {"card_id": ranked[0], "by": "reconferência", "points": points[ranked[0]]}
     suggestions: list[dict] = []
@@ -863,7 +945,7 @@ def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int],
 
 def inspect_holes(settings, info, con, game: str, records: list[dict], events: list[dict], quad, card_of: Callable[[int], tuple[str, str | None]],
                   set_codes: list[str], fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None],
-                  workers: int = 1) -> list[dict]:
+                  workers: int = 1, peaks: list[float] | tuple = ()) -> list[dict]:
     """Cada buraco da pilha (`holes`) olhado de perto: os quadros mais nítidos dele são endireitados no lugar da pilha, o título
     é lido e comparado com os nomes do catálogo, e as cartas candidatas (as que o índice leve viu ali com poucos pontos e as
     impressões do nome lido) são conferidas no índice completo do set delas (`decide`). Devolve, por buraco que vira algo, o
@@ -872,7 +954,10 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
     Os buracos são lidos do vídeo `HOLE_THREADS` de cada vez, os títulos de todos saem juntos (`ocr.map_cards`) e a conferência
     é por set (`points_by_set`, em até `workers` processos): o índice completo de cada set é montado uma vez para todos os buracos
     que o pedem (eram até `HOLE_SETS` montagens por buraco, um buraco por vez). Cada buraco decide depois, na ordem de sempre e
-    com os mesmos pontos."""
+    com os mesmos pontos.
+
+    `peaks` são os instantes em que a carta inteira se mexeu (`motion_peaks`): o mesmo título lido dos dois lados de um pico, e
+    ilegível nele, são duas cópias (a #162: quatro Let the Storm Rage On seguidas, nenhuma firme pela imagem, eram um buraco só)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from .index import index_path
@@ -882,8 +967,11 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         return []
     recs = {r["i"]: r for r in records}
     names: dict[str, str] = {}
-    for (name,) in con.execute("SELECT DISTINCT name FROM cards WHERE game = ?", (game,)):
+    lines = games.get(game).title_lines
+    for name, version in con.execute("SELECT DISTINCT name, version FROM cards WHERE game = ?", (game,)):
         names.setdefault(norm_name(name), name)
+        if lines and version:  # o nome com a versão (`ocr.title_of` junta as linhas nas duas ordens)
+            names.setdefault(norm_name(f"{name} {version}"), name)
     known: dict[str, str] = {}
 
     def name_of_card(cid: str) -> str:
@@ -906,6 +994,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         return {name for name, n in seen.items() if n >= LOOK_ALIKE_FRAMES}
 
     ordered = sorted(events, key=lambda ev: ev["frames"][0]["i"])
+    hole_peaks = [t * fps for t in peaks]  # nos quadros do scan
     band = games.get(game).title_band
     places = [local_place(records, quad, a, b) for a, b in spans]
     looks: list[dict] = []  # por buraco: os quadros onde o título é lido (em cinza, em cores e a nitidez) e os mais nítidos
@@ -929,7 +1018,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
                           "color": {i: color[i] for i in sampled}, "sharp": {i: sharp[i] for i in sampled}})
     # o título só onde o jogo diz onde ele fica (`Game.title_band`); sem isso, os buracos ficam só com a reconferência
     jobs = [(look, i) for look in looks for i in look["sampled"]]
-    read = ocr.map_cards(lambda job: read_title(job[0]["color"][job[1]], band) if band else "", jobs,
+    read = ocr.map_cards(lambda job: read_title(job[0]["color"][job[1]], band, lines) if band else "", jobs,
                          lambda f, m: progress(0.4 + 0.1 * f, "Olhando os buracos da pilha"), "Olhando os buracos da pilha")
     for (look, i), text in zip(jobs, read):
         look.setdefault("texts", {})[i] = text
@@ -942,7 +1031,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
         neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
         neighbors |= {name for ev in before[-1:] + after[:1] for name in look_alikes(ev)}  # e as parecidas delas (`_drop_look_alikes`)
-        reads = {i: name_of(texts[i], names) for i in sampled}
+        reads = {i: ocr.title_of(texts[i], names) for i in sampled}
         near = [norm_name(n) for n in neighbors]
 
         def neighbor_read(i: int) -> bool:
@@ -974,16 +1063,17 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         # duas cartas no buraco (a troca rápida de duas, uma atrás da outra): dois nomes lidos com firmeza, cada um em dois quadros
         # ou mais, em trechos seguidos; cada uma decide com os quadros dela (na #105, a Riverpyre Verge e a Cavern of Souls)
         groups: list[tuple[str, list[int]]] = []
-        for i in sorted(reads):
+        firm_reads = [i for i in sorted(reads) if reads[i] and reads[i][1] >= TITLE_MIN and reads[i][2] >= TITLE_MARGIN and not neighbor_read(i)]
+        for i in firm_reads:
             r = reads[i]
-            if not r or r[1] < TITLE_MIN or r[2] < TITLE_MARGIN or neighbor_read(i):
-                continue
-            if groups and groups[-1][0] == r[0]:
+            # o mesmo nome dos dois lados de um pico de movimento, sem ser lido perto dele: a de cima saiu e a de baixo é igual
+            moved = groups and any(groups[-1][1][-1] < p <= i and not any(abs(j - p) <= 1 for j in firm_reads) for p in hole_peaks)
+            if groups and groups[-1][0] == r[0] and not moved:
                 groups[-1][1].append(i)
             else:
                 groups.append((r[0], [i]))
         named = [g for g in groups if len(g[1]) >= 2]
-        if len({g[0] for g in named}) >= 2:
+        if len(named) >= 2:
             pieces = [(min(f), max(f), sorted(f, key=lambda i: -sharp[i])[:HOLE_FRAMES]) for _, f in named]
         else:
             frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]

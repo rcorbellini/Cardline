@@ -230,3 +230,21 @@ def test_on_the_gpu_the_text_read_is_the_one_read_on_the_cpu(monkeypatch):
     assert isinstance(eng.text_det.infer.session, ocr._Gpu) and "CUDAExecutionProvider" in eng.text_det.infer.session.get_providers()
     on_gpu = eng(_text_image(), use_cls=False)[0]
     assert on_cpu and [(box, text) for box, text, _ in on_gpu] == [(box, text) for box, text, _ in on_cpu]  # a confiança muda
+
+
+def test_the_lorcana_title_joins_the_name_and_the_version_read_on_separate_lines():
+    """No Lorcana o nome e a versão ficam em linhas próprias, e a faixa lida traz também a linha do tipo. Os recortes da #162:
+    "Mr. Smee" com a versão lida errada ("Burnbling") e a Simba com o polegar em cima do nome ainda saem certos."""
+    from cardline.ocr import norm_name
+
+    names = {}
+    for name, version in [("Mr. Smee", "Bumbling Mate"), ("Mr. Smee", "Steady Hand"), ("Simba", "Fighting Prince"),
+                          ("Jafar", "Striking Illusionist"), ("Let the Storm Rage On", None), ("Prince Naveen", "Vigilant First Mate")]:
+        names.setdefault(norm_name(name), name)
+        if version:
+            names.setdefault(norm_name(f"{name} {version}"), name)
+    assert ocr.title_of("MR.SMEE 3\nBurnbling Mate\nStoryborn·Ally- Pirate", names)[0] == "Mr. Smee"
+    assert ocr.title_of("MBA 5 7\nhting Prince\nDreamborn.Hero· Prince", names)[0] == "Simba"
+    assert ocr.title_of("Striking Illusionist\nJAFAR", names)[0] == "Jafar"  # a versão lida antes do nome
+    assert ocr.title_of("LET THE STORM RAGE ON", names) == ocr.name_of("LET THE STORM RAGE ON", names)
+    assert ocr.title_of("", names) is None

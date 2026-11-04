@@ -1146,6 +1146,7 @@ class Scan:
     piled: bool = False
     pile_quad: object = None  # o lugar da pilha (`_pile_place`); None: o vídeo não é uma pilha
     pile_cuts: set = field(default_factory=set)  # os quadros em que começa outra cópia igual (`_pile_trace`)
+    pile_peaks: list = field(default_factory=list)  # os instantes (s) em que a carta inteira se mexeu na pilha (`_pile_motion`)
     holes_found: list[dict] = field(default_factory=list)  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
     hole_unsure: list[dict] = field(default_factory=list)
     pockets_found: list[dict] = field(default_factory=list)  # o que os bolsos vazios do álbum revelaram (`album.inspect`)
@@ -1493,6 +1494,13 @@ def _pile_trace(s: Scan) -> None:
                                   _card_and_set(s), s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress)
 
 
+def _pile_motion(s: Scan) -> None:
+    """Duas cartas iguais em sequência, pelo movimento: a de cima sai num puxão (borrada, sem leitura) e a de baixo, igual, fica à
+    vista no mesmo lugar (`pile.motion_cuts`). Junta-se aos cortes do rastro."""
+    s.pile_peaks = pile.motion_peaks(pile.motion(s.info, s.pile_quad, s.progress))
+    s.pile_cuts = set(s.pile_cuts) | pile.motion_cuts(s.records, s.pile_quad, _art(s), s.fps, s.pile_peaks)
+
+
 def _pile_segment(s: Scan) -> None:
     """Uma cópia por troca de carta (`pile.segment`), cortada onde o rastro viu outra cópia igual, e a carta que foi e voltou para
     a tela contada uma vez (`pile.merge_phantoms`). A carta que não firmou vai para conferir (`weak_events`)."""
@@ -1516,7 +1524,8 @@ def _pile_holes(s: Scan) -> None:
     reconferência olham cada buraco (`pile.inspect_holes`, a conferência dos sets em processos, como a reconferência dos quadros
     sem carta); a lista recebe o que eles acharam depois das cartas (`_holes`)."""
     s.holes_found += pile.inspect_holes(s.settings, s.info, s.con, s.game, s.records, s.events, s.pile_quad, _card_and_set(s), s.set_codes,
-                                        s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress, workers=min(RECOVER_WORKERS, s.settings.workers))
+                                        s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress, workers=min(RECOVER_WORKERS, s.settings.workers),
+                                        peaks=s.pile_peaks)
 
 
 def _drop_tokens(s: Scan) -> None:
@@ -1848,7 +1857,7 @@ class Step:
 
 
 def _pile_with(flag: str) -> Callable[[Scan], bool]:
-    return lambda s: _is_pile(s) and getattr(s.settings, flag)
+    return lambda s: _is_pile(s) and getattr(s.settings, flag, False)
 
 
 # A receita do reconhecimento, na ordem. As etapas comuns valem para os três jogos e para todos os jeitos de gravar; as
@@ -1864,6 +1873,7 @@ RECIPE: tuple[Step, ...] = (
     Step("os quadros sem carta, de novo", _pile_recover, when=_is_pile, ready=_piling),
     Step("as cartas de outros sets", _pile_discover, when=_pile_with("pile_more_sets"), ready=_piling),
     Step("as iguais em sequência", _pile_trace, when=_pile_with("pile_trace"), ready=_piling),
+    Step("as iguais pelo movimento", _pile_motion, when=_pile_with("pile_motion"), ready=_piling),
     Step("uma cópia por troca de carta", _pile_segment, when=_is_pile, ready=_piling),
     Step("os buracos da pilha", _pile_holes, when=_pile_with("pile_holes"), ready=_piling),
     Step("a ficha do booster fora", _drop_tokens, when=lambda s: s.kind == "abertura"),

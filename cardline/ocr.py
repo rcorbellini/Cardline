@@ -205,6 +205,18 @@ def read_lines(crop: np.ndarray, band: tuple[float, float, float, float]) -> lis
     return [" ".join(t for _, t in sorted(words)) for _, words in lines]
 
 
+def title_of(text: str, names: dict[str, str]) -> tuple[str, float, float] | None:
+    """`name_of` do título lido. Lido por linha (`read_lines`, as linhas separadas por "\\n"), o nome é procurado em cada linha e
+    em cada par de linhas seguidas, nas duas ordens: no Lorcana o nome e a versão ficam em linhas próprias, e a leitura junta
+    também a linha do tipo ("Floodborn · Villain"). Vale a leitura mais parecida, e na mesma semelhança a de mais folga."""
+    lines = [line for line in text.split("\n") if line.strip()]
+    if len(lines) <= 1:
+        return name_of(text.strip(), names)
+    tries = lines + [f"{a} {b}" for a, b in zip(lines, lines[1:])] + [f"{b} {a}" for a, b in zip(lines, lines[1:])]
+    found = [r for r in (name_of(t, names) for t in tries) if r]
+    return max(found, key=lambda r: (r[1], r[2])) if found else None
+
+
 def norm_name(name: str) -> str:
     """O nome para comparar com o texto lido: só letras e números, sem acento, da face da frente."""
     face = name.split(" // ")[0]

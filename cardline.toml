@@ -57,6 +57,12 @@ pile_more_sets_hnsw = true
 # nenhuma carta partida a mais. Custa ~4 min num vídeo de ~90 s (18 trechos). Com `false`, a mesma arte em sequência
 # continua uma cópia.
 pile_trace = true
+# No modo pilha, o rastro acima não via a troca rápida: a carta de cima sai num puxão, fica 3 ou 4 quadros borrada (sem
+# leitura) e a pilha anda na mão. Na #162 (um deck de Lorcana com 4 cópias seguidas de quase todas as cartas) saíam 17 de 60.
+# Aqui o lugar da pilha é medido quadro a quadro: no pico de movimento em que a mesma arte estava parada no lugar antes, está
+# firme no lugar depois e não se lê no instante do movimento, começa outra cópia. A mão mexendo por cima não corta (a carta
+# continua lida). Custa ler o vídeo inteiro em baixa resolução. Com `false`, só o rastro corta.
+pile_motion = true
 # No modo pilha, a carta que passa entre duas outras sem firmar (a foil com o polegar em cima, a carta tirada rápido) sumia sem
 # aviso. Agora o trecho sem carta firme é olhado de perto: o título é lido (o OCR do extra `ocr`) e comparado com os nomes do
 # catálogo, e as cartas candidatas são conferidas no índice completo do set delas. O que firma entra na lista; o que não firma
