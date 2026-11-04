@@ -95,8 +95,9 @@ vídeo pronto, e onde cada coisa mora.
        (as puxadas em ordem, emendadas em quadros sem mão), e `Model.render` desenha cada quadro: a pilha é desenhada e fica
        parada (`pile_layer`: as sleeves da lateral e a carta de cima na sleeve, `sleeve_canvas`, com a cor escolhida em
        volta da carta, o fio do plástico e o véu fosco), e cada quadro do modelo é levado até ela por uma homografia (a pilha
-       dele cai em cima da desenhada). Do modelo entram só a mão (`Model.layers`: a pele em pedaços grandes que vêm de fora da
-       pilha, com a borda da chave refeita na resolução do vídeo e a cor da pele no lugar do verde e do rosa que vazam) e a
+       dele cai em cima da desenhada). Do modelo entram só a mão (`Model.layers`: começa na pele com luz que vem de fora da pilha e
+       cresce para o que não é carta nem fundo fora dela, como o dedo na sombra; a borda da chave é refeita na resolução do
+       vídeo, e a cor da pele fica no lugar do verde e do rosa que vazam) e a
        luz macia, também no tempo (a sombra no fundo, tirada do rosa, e na carta de cima, tirada do verde); a carta puxada
        segue a verde do modelo pelo caminho suavizado (`smooth_path`: começa na pilha e só anda para o lado), com o borrão do
        movimento. O fundo

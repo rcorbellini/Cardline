@@ -893,24 +893,31 @@ class Model:
         ag, ap, L = matte(crop, self.keys, parts=parts)
         _, h, C = parts
         other = np.clip(1 - ag - ap, 0, 1)
-        # a mão: a pele com luz, em pedaços grandes (a lateral da pilha e as lascas das cartas desalinhadas ficam de
-        # fora); a borda macia vem da chave
+        # a mão: começa na pele com luz, em pedaços grandes que vêm de fora da pilha do modelo (a beirada clara da lateral
+        # dela, da cor da pele, fica toda lá dentro e piscava por cima da pilha desenhada), e cresce para tudo o que não é
+        # carta nem fundo fora da pilha (o dedo dobrado e o lado da mão na sombra, que ficavam como buracos); dentro da
+        # pilha, só a pele com luz (o dedo em cima da carta), para a lateral e as cartas desalinhadas não entrarem
         lo, hi = SKIN_HUE
-        skin = ((L > 30) & (h >= lo) & (h <= hi) & (C > 10) & (other > 0.5)).astype(np.uint8)
-        skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, _ELLIPSE3)
-        # a área da pilha do modelo (a face e a lateral): a mão de verdade vem de fora dela; a pele que fica toda ali
-        # dentro é a beirada clara da lateral (que tem a cor da pele) e piscava por cima da pilha desenhada
+        solid = other > 0.5
+        lit = ((L > 30) & (h >= lo) & (h <= hi) & (C > 10) & solid).astype(np.uint8)
+        lit = cv2.morphologyEx(lit, cv2.MORPH_OPEN, _ELLIPSE3)
         P = self.piles[min(k, len(self.piles) - 1)] - np.float32([x0, y0])
         U = cv2.perspectiveTransform(self.outline.reshape(-1, 1, 2), unit_to(P)).reshape(4, 2)
-        zone = np.zeros(skin.shape, np.uint8)
+        zone = np.zeros(lit.shape, np.uint8)
         cv2.fillConvexPoly(zone, np.round(similar(U, 0, 0, 0, 1.04)).astype(np.int32), 1)
-        n, lab_, st, _ = cv2.connectedComponentsWithStats(skin, 8)
+        n, lab_, st, _ = cv2.connectedComponentsWithStats(lit, 8)
         out_px = np.bincount(lab_[zone == 0].ravel(), minlength=n)
-        big = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(40, 0.002 * skin.size)
+        big = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(40, 0.002 * lit.size)
                and out_px[i] >= 0.15 * st[i, cv2.CC_STAT_AREA]]
-        hand_m = np.isin(lab_, big).astype(np.uint8)
-        if big:  # os vãos fechados por dentro da mão; o escuro de fora dela (a beirada da pilha do modelo) não entra
-            hand_m = fill_holes(cv2.morphologyEx(hand_m, cv2.MORPH_CLOSE, _ELLIPSE7))
+        hand_m = np.zeros(lit.shape, np.uint8)
+        if big:
+            seeds = np.isin(lab_, big)
+            grow = ((solid & (zone == 0)) | (lit > 0)).astype(np.uint8)
+            _, lab2 = cv2.connectedComponents(grow, connectivity=8)
+            keep = np.unique(lab2[seeds])
+            hand_m = np.isin(lab2, keep[keep > 0]).astype(np.uint8)
+            # os recortes pequenos da borda (o lado de baixo do dedo, na sombra) fechados, e os vãos por dentro também
+            hand_m = fill_holes(cv2.morphologyEx(hand_m, cv2.MORPH_CLOSE, _ELLIPSE9))
         region = cv2.GaussianBlur(cv2.dilate(hand_m, _ELLIPSE3).astype(np.float32), (0, 0), 1.0)
         hand = cv2.GaussianBlur(other * region, (0, 0), 0.8)
         # a luz das cartas: o claro e o escuro do verde (a sombra da mão na carta), bem macia; sem verde perto, 1
@@ -1100,6 +1107,7 @@ class Model:
 _ELLIPSE3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
 _ELLIPSE5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 _ELLIPSE7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+_ELLIPSE9 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
 STACK = 0.075  # a altura da lateral da pilha, em fração da altura da carta de cima (a câmera vê a frente das sleeves)
 LAYERS = 14  # as sleeves que aparecem na lateral
 
