@@ -907,6 +907,12 @@ class Model:
         U = cv2.perspectiveTransform(self.outline.reshape(-1, 1, 2), unit_to(P)).reshape(4, 2)
         zone = np.zeros(lit.shape, np.uint8)
         cv2.fillConvexPoly(zone, np.round(similar(U, 0, 0, 0, 1.04)).astype(np.int32), 1)
+        # em cima da carta de cima, a mão é tudo o que não é verde (o lado de baixo do polegar, na sombra, também: a pele
+        # com luz deixava ele de fora, e a borda saía serrilhada); só a faixa da lateral e das cartas desalinhadas, em
+        # volta dela, fica com a pele com luz
+        face = np.zeros(lit.shape, np.uint8)
+        cv2.fillConvexPoly(face, np.round(similar(P, 0, 0, 0, 0.92)).astype(np.int32), 1)  # longe da linha da beirada
+        border = (zone > 0) & (face == 0)
         n, lab_, st, _ = cv2.connectedComponentsWithStats(lit, 8)
         out_px = np.bincount(lab_[zone == 0].ravel(), minlength=n)
         big = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= max(40, 0.002 * lit.size)
@@ -914,16 +920,21 @@ class Model:
         hand_m = np.zeros(lit.shape, np.uint8)
         if big:
             seeds = np.isin(lab_, big)
-            grow = ((solid & (zone == 0)) | (lit > 0)).astype(np.uint8)
+            grow = ((solid & ~border) | (lit > 0)).astype(np.uint8)
             _, lab2 = cv2.connectedComponents(grow, connectivity=8)
             keep = np.unique(lab2[seeds])
             hand_m = np.isin(lab2, keep[keep > 0]).astype(np.uint8)
             # os recortes pequenos da borda (o lado de baixo do dedo, na sombra) fechados, e os vãos por dentro também
             hand_m = fill_holes(cv2.morphologyEx(hand_m, cv2.MORPH_CLOSE, _ELLIPSE9))
-        # o contorno da mão liso: os degraus dos blocos da compressão do vídeo da IA (ampliados, de 15 a 20 px) somem; a
-        # mão é uma forma só, com a borda macia de uns 2 px
-        shape = (cv2.GaussianBlur(hand_m.astype(np.float32), (0, 0), 2.5) > 0.5).astype(np.float32)
-        hand = cv2.GaussianBlur(shape, (0, 0), 0.9)
+            # na faixa da lateral, o dedo que atravessa a beirada da pilha (de um lado na carta, do outro fora) fica
+            # inteiro: o lado de baixo dele, na sombra, não passava na regra da pele com luz e deixava um degrau ali
+            bridge = (cv2.morphologyEx(hand_m, cv2.MORPH_CLOSE, _ELLIPSE41) > 0) & border
+            hand_m = fill_holes(hand_m | bridge.astype(np.uint8))
+        # o contorno da mão liso: a cor do vídeo da IA tem a metade da resolução e vem em blocos de 16 px, e a borda do
+        # dedo na sombra (onde só a cor separa a pele da carta) saía em degraus que, ampliados, viravam dentes de uns
+        # 35 px; o contorno vira uma curva macia, que passa por cima dos degraus e guarda a forma dos dedos
+        shape = smooth_outline(hand_m, OUTLINE_SIGMA)
+        hand = cv2.GaussianBlur(shape, (0, 0), 0.7)
         # onde o vídeo do modelo acaba (em cima e embaixo, com a tela mais alta que ele), a mão some aos poucos em vez de
         # ser cortada reta
         yy, xx = np.mgrid[y0:y1, x0:x1]
@@ -939,17 +950,20 @@ class Model:
         sh = np.clip(L / np.maximum(_envelope(L, ap), 1.0), 0.15, 1.0) ** 0.55
         shade = cv2.GaussianBlur(_spread(sh, sure, 2.5), (0, 0), 1.0)
         f = crop.astype(np.float32)
-        # a cor da mão é a da pele do modelo; na beirada (meio pele, meio carta ou fundo) e onde a forma lisa passa por
-        # cima de um pixel que não é pele, a cor vira a da pele em volta (sem o fio verde ou rosa); no resto, a pele tem o
-        # vermelho > verde > azul, e o que passa disso é o que vazou
-        sure_h = ((shape > 0) & (other > 0.85) & (cv2.erode(hand_m, _ELLIPSE5) > 0)).astype(np.float32)
-        wh = cv2.GaussianBlur(sure_h, (0, 0), 3.0)
-        fix = (hand > 0.01) & (sure_h == 0) & (wh > 0.02)
-        if fix.any():
-            local = cv2.GaussianBlur(f * sure_h[..., None], (0, 0), 3.0) / np.maximum(wh, 1e-4)[..., None]
-            f[fix] = local[fix]
-        f[..., 1] = np.minimum(f[..., 1], f[..., 0])
-        f[..., 2] = np.minimum(f[..., 2], f[..., 1])
+        # a cor da mão: o brilho do modelo (que tem a resolução cheia: as dobras, a unha, a sombra do lado de baixo) com a
+        # cor da pele com luz em volta, macia. A cor do vídeo da IA tem a metade da resolução e, na borda do dedo, vem
+        # misturada com o verde da carta e o rosa do fundo (o lado de baixo do polegar ficava verde-oliva)
+        Y = f @ np.float32([0.299, 0.587, 0.114])
+        ref = ((lit > 0) & (cv2.erode(hand_m, _ELLIPSE5) > 0)).astype(np.float32)
+        if ref.sum() >= 50:
+            ratio = f / np.maximum(Y, 8.0)[..., None]
+            mean = (ratio * ref[..., None]).sum((0, 1)) / ref.sum()
+            tint = np.dstack([_spread(ratio[..., c], ref, 12.0, float(mean[c])) for c in range(3)])
+            f = Y[..., None] * tint
+        else:  # sem pele com luz para medir: a pele tem o vermelho > verde > azul, e o que passa disso é o que vazou
+            f[..., 1] = np.minimum(f[..., 1], f[..., 0])
+            f[..., 2] = np.minimum(f[..., 2], f[..., 1])
+        f = np.clip(f, 0, 255)
         out_a = cv2.warpPerspective(hand, Hc, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
         out_l = cv2.warpPerspective(np.dstack([light, shade]).astype(np.float32), Hc, (W, H), flags=cv2.INTER_LINEAR,
                                     borderMode=cv2.BORDER_CONSTANT, borderValue=(1, 1))
@@ -1013,7 +1027,7 @@ class Model:
         x1, y1 = min(W, x0 + pw), min(H, y0 + ph)
         layer, face = layer[:y1 - y0, :x1 - x0], face[:y1 - y0, :x1 - x0]
         # a carta de cima recebe a sombra da mão (só escurece); a lateral da pilha fica com a luz dela, parada
-        g = 1 + (np.clip(light[y0:y1, x0:x1, 0:1], 0.62, 1.0) - 1) * face
+        g = 1 + (np.clip(light[y0:y1, x0:x1, 0:1], 0.4, 1.0) - 1) * face
         a = layer[..., 3:4]
         region = out[y0:y1, x0:x1]
         region *= 1 - a
@@ -1119,6 +1133,8 @@ _ELLIPSE3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
 _ELLIPSE5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 _ELLIPSE7 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 _ELLIPSE9 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+_ELLIPSE41 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (41, 41))
+OUTLINE_SIGMA = 8.0  # px do modelo: o quanto o contorno da mão é alisado ao longo dele (os blocos da cor têm até 16 px)
 STACK = 0.075  # a altura da lateral da pilha, em fração da altura da carta de cima (a câmera vê a frente das sleeves)
 LAYERS = 14  # as sleeves que aparecem na lateral
 
@@ -1128,6 +1144,29 @@ def _spread(values: np.ndarray, weight: np.ndarray, sigma: float, fill: float = 
     num = cv2.GaussianBlur(values * weight, (0, 0), sigma)
     den = cv2.GaussianBlur(weight, (0, 0), sigma)
     return np.where(den > 0.05, num / np.maximum(den, 1e-4), fill).astype(np.float32)
+
+
+def smooth_outline(mask: np.ndarray, sigma: float, pad: int = 40) -> np.ndarray:
+    """A máscara (0 ou 1) com o contorno liso, de 0 a 1 com a borda suave: cada contorno de fora vira uma curva macia (a
+    média dos pontos vizinhos ao longo dele, `sigma` px) e é redesenhado com antisserrilhado. Os degraus somem, e a forma
+    fica (a ponta de um dedo encolhe uns sigma²/2R px). A beirada da imagem não conta como contorno (a máscara é
+    estendida antes)."""
+    m = cv2.copyMakeBorder((mask > 0).astype(np.uint8), pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+    contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    out = np.zeros(m.shape, np.uint8)
+    r = max(1, int(round(3 * sigma)))
+    kern = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    kern /= kern.sum()
+    polys = []
+    for c in contours:
+        pts = c.reshape(-1, 2).astype(np.float64)
+        if len(pts) > 2 * r + 1:  # a curva fechada: a média circular
+            wrap = np.concatenate([pts[-r:], pts, pts[:r]])
+            pts = np.stack([np.convolve(wrap[:, 0], kern, mode="valid"), np.convolve(wrap[:, 1], kern, mode="valid")], 1)
+        polys.append(np.round(pts * 16).astype(np.int32))
+    if polys:
+        cv2.fillPoly(out, polys, 255, lineType=cv2.LINE_AA, shift=4)
+    return out[pad:-pad, pad:-pad].astype(np.float32) / 255
 
 
 def fill_holes(m: np.ndarray) -> np.ndarray:

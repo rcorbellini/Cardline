@@ -96,8 +96,9 @@ vídeo pronto, e onde cada coisa mora.
        parada (`pile_layer`: as sleeves da lateral e a carta de cima na sleeve, `sleeve_canvas`, com a cor escolhida em
        volta da carta, o fio do plástico e o véu fosco), e cada quadro do modelo é levado até ela por uma homografia (a pilha
        dele cai em cima da desenhada). Do modelo entram só a mão (`Model.layers`: começa na pele com luz que vem de fora da pilha e
-       cresce para o que não é carta nem fundo fora dela, como o dedo na sombra; o contorno é alisado e refeito na resolução do
-       vídeo, a cor da pele fica no lugar do verde e do rosa que vazam, e onde o vídeo do modelo acaba a mão some aos poucos) e a
+       cresce para o que não é carta nem fundo fora dela, como o dedo na sombra; em cima da carta, a mão é tudo o que não é
+       verde; o contorno vira uma curva macia (`smooth_outline`); a cor é o brilho do modelo com a cor da pele com luz em
+       volta, sem o verde e o rosa que vazam; e onde o vídeo do modelo acaba a mão some aos poucos) e a
        luz macia, também no tempo (a sombra no fundo, tirada do rosa, e na carta de cima, tirada do verde); a carta puxada
        segue a verde do modelo pelo caminho suavizado (`smooth_path`: começa na pilha e só anda para o lado), com o borrão do
        movimento. O fundo

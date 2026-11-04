@@ -1242,7 +1242,13 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   um "C" em volta da pilha, com a palma bem à direita, e a beirada da tela (80% da largura) cortava antes da palma; o vão
   entre os dedos, com a sombra quase preta da IA, parecia buraco. A pilha passou a 60% da largura (a palma entra e fecha o
   "C"), a sombra da mão ficou mais suave e o contorno da mão ficou liso (os degraus dos blocos da compressão, ampliados,
-  tinham de 15 a 20 px). Com a tela mais alta que o vídeo da IA, a mão some aos poucos onde o vídeo dele acaba. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
+  tinham de 15 a 20 px). Com a tela mais alta que o vídeo da IA, a mão some aos poucos onde o vídeo dele acaba. Na quinta
+  (os prints com o lado de baixo do polegar circulado, "toda serrilhada"): a cor do vídeo da IA tem a metade da resolução e
+  vem em blocos de 16 px, e ali, na sombra, só a cor separa a pele da carta; o contorno da mão agora é uma curva macia
+  (`smooth_outline`, a média dos pontos ao longo dele), em cima da carta a mão é tudo o que não é verde, o dedo que atravessa
+  a beirada da pilha é fechado, e a mão é recolorida: o brilho do modelo (resolução cheia) com a cor da pele com luz em volta
+  (o lado de baixo do polegar vinha verde-oliva). Nada de deixar a borda translúcida: o texto da carta aparecia através do
+  dedo. Com ele, as opções ganham **Sleeve** (seletor em menu com a amostra da cor, `.slvswatch`, nas
   nove cores mais comuns e "Outra cor", que abre o seletor de cor do aparelho, `#sleeve-other`) e o **Fundo** volta (sem escolher,
   a Mesa vista de cima). No botão, a amostra vem antes do nome e o nome fica à esquerda, como o texto dos outros campos
   (`.fieldbtn .slvswatch + span`: o `space-between` do campo jogava o nome para o meio). Com uma filmagem base, Sleeve e Fundo
