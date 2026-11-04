@@ -83,7 +83,16 @@ vídeo pronto, e onde cada coisa mora.
      `options.output` diz o que sai (`image` ou `video`; as de antes da escolha geram os dois) e dá o nome do último passo
      (`pipeline.label` com as opções); `options.background` é o fundo (`deckart.backdrop`: o do site com as cartas a 20%
      (`site_backdrop(cards=)`), liso, a arte da carta mais cara ou o `fundo.jpg` enviado). `update_deck_option` muda os dois
-     depois e marca o último passo para gerar de novo. O vídeo `options.style = "realista"` sai do modelo escolhido
+     depois e marca o último passo para gerar de novo. O vídeo no estilo desenho (o padrão) usa as mãos do modelo de desenho
+     mais novo (`deckart.drawn_model`: um modelo em chroma key com `"style": "desenho"` no `info.json`), em
+     `DrawnChromaDeckVideo`: o mesmo `Model.render` do realista, com `Model.drawn` (a carta sem sleeve, `card_canvas`, com o
+     traço escuro em volta; a lateral com a borda clara das cartas, `EDGE_COLOR`; sem o grão da câmera; a luz do verde pela
+     metade, `DRAWN_LIGHT`), sobre o fundo do desenho e com o painel do topo e a etiqueta do desenho. O modelo de desenho é
+     preparado em duas passadas (`analyze(drawn=True)`): o contorno preto da mão não entra no contorno da pilha (`_near`), a
+     carta de cima corrige a pilha em todo quadro sem mão e parado (mesmo com uma puxada aberta) e, onde o rastreio
+     escorregou entre dois quadros desses (a mão arrasta a carta de cima devagar e o contorno ia junto), a segunda passada
+     usa a pilha em linha reta entre as duas cartas achadas (`_drift_fix`). Sem modelo de desenho (ou se ele não serve), o
+     polegar desenhado de antes (`DeckVideo`). O vídeo `options.style = "realista"` sai do modelo escolhido
      (`options.template`; `deckart.video_models` lista os que a conta pode usar, o padrão primeiro, e `pick_model` escolhe):
      - **em chroma key** (`ChromaDeckVideo`, `chroma.py`; os modelos ficam em `data/modelos/m<N>/`, com o vídeo, o
        `info.json` e o `poster.jpg`, e o administrador os envia em Admin): `chroma.analyze` prepara uma vez

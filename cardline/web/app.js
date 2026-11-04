@@ -8137,29 +8137,31 @@ async function loadAdmin() {
   S.adminModels = await models;
   renderAdmin();
 }
-// os modelos do vídeo realista em chroma key: a linha com a capa, o nome e se já foi preparado; tocar abre a edição
+// os modelos do vídeo em chroma key (os do realista e os de desenho): a linha com a capa, o nome e se já foi preparado; tocar abre a edição
 function modelsSection() {
   const m = S.adminModels;
   if (!m) return '';
-  return `<section><div class="toolbar"><h3 class="grouphead">Modelos do vídeo realista (${m.items.length})</h3><span class="spacer"></span>
+  return `<section><div class="toolbar"><h3 class="grouphead">Modelos do vídeo (${m.items.length})</h3><span class="spacer"></span>
       <button type="button" class="btn ghost small" data-model-add>+ Enviar modelo</button></div>
     ${m.items.length ? `<ul class="panel slist runlist">${m.items.map(x => `<li><button type="button" class="runrow modelrow" data-model-edit="${esc(x.id)}">
         ${x.poster ? `<img class="modelposter" src="${esc(x.poster)}" alt="" loading="lazy">` : '<span class="runfan blank"></span>'}
         <span class="rinfo"><span class="rtitle"><b>${esc(x.name)}</b></span>
-          <small>${x.ready ? 'Pronto' : 'Prepara na primeira exportação'}${x.private ? ' · só para você' : ''}</small></span>
+          <small>${x.style === 'desenho' ? 'Desenho · ' : 'Realista · '}${x.ready ? 'Pronto' : 'Prepara na primeira exportação'}${x.private ? ' · só para você' : ''}</small></span>
       </button></li>`).join('')}</ul>` : ''}
     <p class="kvnote">Um vídeo curto (até ${m.max_seconds} s) de mãos tirando cartas de uma pilha, com as cartas de uma cor só (como um verde)
       num fundo liso de outra (como um rosa): só as mãos ficam, e o cardline põe o fundo, a sleeve e as cartas da lista.
-      O primeiro da lista é o padrão de quem exporta.</p></section>`;
+      O primeiro da lista é o padrão de quem exporta. Um modelo de desenho (mãos de desenho animado) entra no estilo Desenho, no lugar do polegar desenhado.</p></section>`;
 }
 function modelForm(x) {  // enviar um modelo (sem x) ou mudar o nome e quem usa
   $('#dlgbody').innerHTML = `<form class="editcard" id="model-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
-      <h2>${x ? 'Modelo do vídeo realista' : 'Enviar modelo'}</h2>
+      <h2>${x ? 'Modelo do vídeo' : 'Enviar modelo'}</h2>
       <div class="kv formrows">
         ${x ? '' : setRow('Vídeo', `<label class="btn ghost small filebtn">Escolher<input type="file" id="model-file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" hidden></label>
           <span class="muted exphoto" id="model-file-name">Nenhum</span>`)}
         ${setRow('<label for="model-name">Nome</label>', `<input id="model-name" class="grow" maxlength="40" value="${esc(x?.name || '')}" placeholder="Ex.: Duas mãos">`)}
+        ${setRow('Estilo', `<span class="seg" role="group" aria-label="Estilo do modelo">${[['realista', 'Realista'], ['desenho', 'Desenho']].map(([k, label]) =>
+          `<button type="button" data-model-style="${k}" aria-pressed="${(x?.style || 'realista') === k}">${label}</button>`).join('')}</span>`)}
         ${x ? formSwitch('model-private', 'Só para mim', x.private, false, 'As outras contas não veem este modelo (para testar antes de liberar).') : ''}
       </div>
       <p class="kvnote">${x ? (x.ready ? 'Pronto: as exportações já usam este modelo.' : 'O cardline prepara o modelo na primeira exportação com ele (uns segundos).')
@@ -8172,17 +8174,20 @@ function modelForm(x) {  // enviar um modelo (sem x) ou mudar o nome e quem usa
   if (!$('#dlg').open) $('#dlg').showModal();
   const fail = e => { $('#model-error').textContent = e.message; $('#model-error').hidden = false; $('#model-save').disabled = false; };
   if (!x) $('#model-file').onchange = () => { $('#model-file-name').textContent = $('#model-file').files[0]?.name || 'Nenhum'; };
+  const styles = [...$('#model-form').querySelectorAll('[data-model-style]')];
+  styles.forEach(b => { b.onclick = () => styles.forEach(o => o.setAttribute('aria-pressed', String(o === b))); });
+  const style = () => $('#model-form [data-model-style][aria-pressed="true"]')?.dataset.modelStyle || 'realista';
   $('#model-form').onsubmit = async ev => {
     ev.preventDefault();
     $('#model-save').disabled = true; $('#model-error').hidden = true;
     try {
-      if (x) await api(`/api/admin/video-models/${x.id}`, json({ name: $('#model-name').value, private: $('#model-private').checked }, 'PATCH'));
+      if (x) await api(`/api/admin/video-models/${x.id}`, json({ name: $('#model-name').value, private: $('#model-private').checked, style: style() }, 'PATCH'));
       else {
         const f = $('#model-file').files[0];
         if (!f) throw new Error('Escolha o vídeo do modelo.');
         $('#model-save').textContent = 'Enviando…';
         const ext = (f.name.split('.').pop() || 'mp4').toLowerCase();
-        await api(`/api/admin/video-models?${new URLSearchParams({ name: $('#model-name').value, ext })}`, { method: 'POST', body: f });
+        await api(`/api/admin/video-models?${new URLSearchParams({ name: $('#model-name').value, ext, style: style() })}`, { method: 'POST', body: f });
       }
       $('#dlg').close();
       S.meta = await api('/api/meta');

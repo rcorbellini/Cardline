@@ -835,6 +835,8 @@ class ChromaDeckVideo(PlateDeckVideo):
     escolhido, com a sleeve da cor escolhida e a frente de cada carta da lista; por cima, a legenda, o total e a etiqueta
     de cada carta, como no realista da filmagem. O som é o deslizar de verdade (de uma filmagem base) em cada puxada."""
 
+    PANELS = False  # o painel do topo e a etiqueta do desenho (em vez da legenda do realista)
+
     def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
                  image: Image.Image, model, table: np.ndarray, sleeve: tuple[int, int, int], noun: str = "no deck",
                  samples: list[np.ndarray] | None = None):
@@ -848,7 +850,9 @@ class ChromaDeckVideo(PlateDeckVideo):
         for e in self.plan:
             e["item"] = e["top"]
         W, H = VIDEO_SIZE
-        DeckVideo.__init__(self, items, name, game, money, theme, brand, image, np.zeros((H, W, 3), np.float32), noun)
+        # o vidro dos painéis do desenho borra o fundo de verdade; no realista, eles ficam sobre o escuro
+        DeckVideo.__init__(self, items, name, game, money, theme, brand, image,
+                           self.table if self.PANELS else np.zeros((H, W, 3), np.float32), noun)
         set_backdrop(None)
         self.first: dict[int, int] = {}
         for k, e in enumerate(self.plan):
@@ -885,6 +889,45 @@ class ChromaDeckVideo(PlateDeckVideo):
         return soundtrack(starts, round(self.pile_end + 0.3, 3), duration, volume, self.samples)
 
 
+class DrawnChromaDeckVideo(ChromaDeckVideo):
+    """O estilo desenho com as mãos de um modelo de desenho animado (`chroma.py`, estilo "desenho"): as mãos tirando as
+    cartas da lista (sem sleeve, com a borda das cartas na lateral da pilha) sobre o fundo do desenho, com o painel do
+    topo (o nome e o total somando) e a etiqueta de cada carta embaixo da pilha, como no desenho de antes."""
+
+    PANELS = True
+
+    def __init__(self, items: list[dict], name: str, game: str | None, money: Money, theme: Theme, brand: bool,
+                 image: Image.Image, model, table: np.ndarray, noun: str = "no deck", samples: list[np.ndarray] | None = None):
+        super().__init__(items, name, game, money, theme, brand, image, model, table, (0, 0, 0), noun, samples)
+        from . import chroma
+
+        hgt = chroma.quad_size(model.pile)[1]
+        bottom = float(model.pile[:, 1].max()) + hgt * chroma.STACK
+        self.label_y = min(self.H - 120, bottom + 40 + 85)
+
+    def _chrome_real(self, canvas: np.ndarray, t: float, i: int, k: int) -> None:
+        intro = ease_out_back(clamp01(t / 0.5))
+        blend_scaled(canvas, self.header, self.W / 2, 64 + 95 + (1 - intro) * -60, 1.0, clamp01(t / 0.35))
+        since = (k - self.first.get(i, k)) / FPS
+        before = self.totals[i - 1] if i else 0.0
+        shown = before + (self.totals[i] - before) * ease_out(clamp01((since - 0.05) / 0.35))
+        num = self._number(shown)
+        blend(canvas, num, round(self.W - 40 - 44 - num.shape[1] + 2), 64 + 116 - num.shape[0] // 2)
+        a = clamp01(since / 0.15)
+        blend_scaled(canvas, self.labels[i], self.W / 2, self.label_y, 0.96 + 0.04 * a, a)
+        if self.brand is not None:
+            blend(canvas, self.brand, self.W - 40 - self.brand.shape[1], self.H - 40 - self.brand.shape[0], 0.85)
+
+
+def drawn_model(settings: Settings, con, user_id: int | None) -> Path | None:
+    """A pasta do modelo de desenho do estilo desenho (o mais novo que a conta pode usar), ou None sem nenhum."""
+    from . import auth, chroma
+
+    boss = auth.admin(con, settings, create=False)
+    found = chroma.list_models(settings, admin=boss is not None and user_id == boss.id, style="desenho")
+    return chroma.model_dir(settings, found[0]["id"]) if found else None
+
+
 def video_models(settings: Settings, con, user_id: int | None = None) -> list[dict]:
     """Os modelos do vídeo realista que a conta `user_id` pode usar, o padrão primeiro: os em chroma key (as mãos de um
     vídeo feito com IA, do mais novo para o mais antigo) e depois as filmagens base (cadastros em pilha do
@@ -896,7 +939,7 @@ def video_models(settings: Settings, con, user_id: int | None = None) -> list[di
     boss = auth.admin(con, settings, create=False)
     admin = boss is not None and user_id == boss.id
     out = [{"id": m["id"], "name": m["name"], "private": m["private"], "kind": "chroma"}
-           for m in chroma.list_models(settings, admin=admin)]
+           for m in chroma.list_models(settings, admin=admin, style="realista")]
     out += [{"id": r["id"], "name": plate_mod.base_name(r), "private": bool(json.loads(r["options"] or "{}").get("base_private")),
              "kind": "filmagem"} for r in plate_mod.bases(settings, con, user_id)]
     return out
@@ -1081,8 +1124,19 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
                                 plate_mod.swipe_samples(settings, con, base_run["id"]) if base.meta.get("silent") else None)
     else:
         samples = plate_mod.swipe_samples(settings, con)  # o som de deslizar de verdade de uma filmagem base com som
-        dv = DeckVideo(items, name, run["game"], money, theme, brand, image,
-                       backdrop(VIDEO_SIZE, run["game"], theme, background, items, photo), noun_in)
+        table = backdrop(VIDEO_SIZE, run["game"], theme, background, items, photo)
+        dv = None
+        where = drawn_model(settings, con, run["user_id"])
+        if where is not None:  # as mãos de um desenho animado tirando as cartas
+            try:
+                if not chroma.ready(where):
+                    chroma.prepare(where, lambda p, m="": progress(0.08 + 0.2 * p, f"Preparando as mãos (só na primeira vez): {m}"))
+                dv = DrawnChromaDeckVideo(items, name, run["game"], money, theme, brand, image, chroma.Model(where), table,
+                                          noun_in, samples)
+            except (ValueError, LookupError) as e:  # o modelo não serve: o desenho de antes, com o polegar desenhado
+                print(f"\n  o modelo de desenho {where.name} não serviu ({e}): o polegar desenhado", flush=True)
+        if dv is None:
+            dv = DeckVideo(items, name, run["game"], money, theme, brand, image, table, noun_in)
     try:
         meta = render_video(dv, folder / "overlay.mp4", progress, settings.card_sound_volume, samples)
     finally:

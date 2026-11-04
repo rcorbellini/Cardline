@@ -500,6 +500,27 @@ HAND_FREE = 0.003  # a fração da tela com pele abaixo da qual o quadro conta c
 FEATHER = 28.0  # px do modelo em que a mão some aos poucos na beirada do vídeo dele
 
 
+def _aspect(q: np.ndarray) -> float:
+    w, h = quad_size(q)
+    return w / max(h, 1e-6)
+
+
+def _same_card(q: np.ndarray, P: np.ndarray, aspect0: float, drawn: bool = False) -> bool:
+    """A carta de cima achada num quadro calmo (`q`) serve para corrigir a pilha rastreada (`P`): do tamanho dela e
+    perto. No desenho (`drawn`), o rastreio pode ter escorregado bastante (a pilha crescia até um terço e ficava assim):
+    o tamanho só precisa ser parecido, com a forma da carta do primeiro quadro (`aspect0`)."""
+    ratio = cv2.contourArea(q) / max(1.0, cv2.contourArea(P))
+    if not drawn:
+        return 0.85 < ratio < 1.15 and np.abs(q - P).max() < 0.12 * quad_size(P)[0]
+    return 0.7 < ratio < 1.3 and abs(_aspect(q) / aspect0 - 1) < 0.06 and np.abs(q - P).max() < 0.25 * quad_size(P)[0]
+
+
+def _near(skin: np.ndarray) -> np.ndarray:
+    """A pele e o que fica logo em volta dela: o contorno preto da mão de desenho (sem cor, como a lateral da pilha)
+    grudava no contorno da pilha e levava o rastreio junto com a mão."""
+    return cv2.dilate(skin.astype(np.uint8), _ELLIPSE5).astype(bool)
+
+
 def hand_in_view(skin: np.ndarray, P: np.ndarray) -> float:
     """A fração da tela (a parte do quadro que aparece no vídeo) com pele: a mão à vista. Fica de fora a faixa logo em volta
     da pilha (a beirada clara da lateral tem a cor da pele), mas o dedo em cima da carta de cima conta."""
@@ -513,20 +534,19 @@ def hand_in_view(skin: np.ndarray, P: np.ndarray) -> float:
     return float(seen.mean()) if seen.size else 0.0
 
 
-def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
-    """Prepara o modelo `video`: as cores, a pilha e a carta puxada em cada quadro, e as mãos à vista. Grava
-    `out/modelo.json` e devolve o mesmo dicionário. ValueError: o vídeo não serve (sem as duas cores, sem pilha)."""
+def _scan(info, k: float, fixed: dict[int, np.ndarray] | None, progress, drawn: bool = False) -> dict:
+    """Uma passada pelo modelo: a pilha, as puxadas e as mãos de cada quadro, e os quadros calmos em que a carta de cima
+    corrigiu a pilha (`anchors`: (quadro, a pilha rastreada, a carta achada), na escala do rastreio). `fixed`: a pilha já
+    conhecida de alguns quadros (a da passada anterior, interpolada entre os quadros calmos), no lugar do rastreio.
+    `drawn`: o modelo de desenho (a mão com o contorno preto e a carta de cima arrastada devagar)."""
     from collections import deque
 
-    from .video import probe, read_frames
+    from .video import read_frames
 
-    info = probe(video)
-    if info.duration < 2:
-        raise ValueError("O modelo precisa de pelo menos 2 segundos de vídeo.")
     short = min(info.width, info.height)
-    k = min(1.0, WORK / short)
     n_est = max(1, int(info.duration * READ_FPS))
     keys = P = size = None
+    anchors: list[tuple[int, np.ndarray, np.ndarray]] = []
     frames: list[dict] = []
     flicks: list[dict] = []
     flick = None  # a puxada em andamento: {"start", "dir", "quads": {quadro: quad}, "params", "vel", "base"}
@@ -538,7 +558,7 @@ def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
     open3 = np.ones((3, 3), np.uint8)
     for idx, rgb in enumerate(read_frames(info, short, fps=READ_FPS)):
         if idx % 12 == 0:
-            progress(0.9 * min(1.0, idx / n_est), f"Lendo o modelo ({idx}/{n_est} quadros)")
+            progress(min(1.0, idx / n_est), f"Lendo o modelo ({idx}/{n_est} quadros)")
         if keys is None:
             keys = find_keys(rgb)
         small = cv2.resize(rgb, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else rgb
@@ -556,17 +576,19 @@ def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
             if P is None or not (0.5 < quad_size(P)[0] / quad_size(P)[1] < 1.15):
                 raise ValueError("A pilha do primeiro quadro não tem a forma de uma carta.")
             # o contorno da pilha inteira (a face, a lateral e as cartas desalinhadas): é ele que a câmera mexe
-            body = G | (O & ~skin)
+            body = G | (O & ~(_near(skin) if drawn else skin))
             n_, lab_, st_, _ = cv2.connectedComponentsWithStats(body.astype(np.uint8), 8)
             cy, cx = int(np.clip(P[:, 1].mean(), 0, size[0] - 1)), int(np.clip(P[:, 0].mean(), 0, size[1] - 1))
             U = fit_quad(lab_ == lab_[cy, cx]) if lab_[cy, cx] else None
             if U is None or cv2.contourArea(U) < cv2.contourArea(P):
                 U = P.copy()
             P0, U0 = P.copy(), U.copy()
+            aspect0 = _aspect(P0)
+            anchors.append((0, P.copy(), P.copy()))
             offset = np.zeros((4, 2), np.float32)
         else:
             # a câmera: o movimento do contorno da pilha inteira (a carta de cima saindo não mexe nele)
-            U = track_pile(U, G | (O & ~skin), K, reach=8)
+            U = track_pile(U, G | (O & ~(_near(skin) if drawn else skin)), K, reach=8)
             A_, _ = cv2.estimateAffinePartial2D(U0.reshape(-1, 1, 2), U.reshape(-1, 1, 2))
             prior = cv2.transform(P0.reshape(-1, 1, 2), A_).reshape(4, 2).astype(np.float32) if A_ is not None else P
             P = prior + offset
@@ -575,13 +597,17 @@ def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
         outer = G & ~cv2.dilate(_fill(size, P), np.ones((5, 5), np.uint8)).astype(bool)
         still = last_outer is None or (outer ^ _carry(last_outer[0], last_outer[1], P)).sum() < 0.01 * cv2.contourArea(P)
         last_outer = (outer, P.copy())
-        calm = flick is None and hand < HAND_FREE and still
-        if calm and idx:
+        quiet = hand < HAND_FREE and still
+        calm = flick is None and quiet
+        if fixed is not None and idx in fixed:
+            P = fixed[idx]
+        elif (quiet if drawn else calm) and idx:
+            # (no desenho, mesmo com uma puxada em andamento: sem mão e com nada andando, a carta de cima é confiável)
             # a carta de cima aparece inteira: ela mesma corrige o lugar (a lateral da pilha do vídeo da IA muda de altura
             # com o zoom, e o contorno sozinho erra a carta de cima)
             q = top_card(m, P.mean(0))
-            if q is not None and 0.85 < cv2.contourArea(q) / max(1.0, cv2.contourArea(P)) < 1.15 \
-                    and np.abs(q - P).max() < 0.12 * quad_size(P)[0]:
+            if q is not None and _same_card(q, P, aspect0, drawn):
+                anchors.append((idx, P.copy(), q))
                 P, offset = q, q - prior
         w, hgt = quad_size(P)
         pile = _fill(size, P)
@@ -651,6 +677,41 @@ def analyze(video: Path, out: Path, progress=lambda p, m="": None) -> dict:
         flick["end"] = len(frames)
         flick["kind"] = "wiggle"
         flicks.append(flick)
+    return {"frames": frames, "flicks": flicks, "keys": keys, "P0": P0, "U0": U0, "stack_L": stack_L, "anchors": anchors}
+
+
+DRIFT = 0.03  # o erro do rastreio (fração da largura da pilha) num quadro calmo a partir do qual o trecho antes dele é refeito
+
+
+def _drift_fix(anchors: list[tuple[int, np.ndarray, np.ndarray]]) -> dict[int, np.ndarray]:
+    """A pilha dos trechos em que o rastreio escorregou: entre dois quadros calmos, quando o segundo achou a carta de cima
+    longe de onde o rastreio estava (a mão de desenho arrasta a carta de cima devagar, e o contorno da pilha ia junto), a
+    pilha anda em linha reta de uma carta achada até a outra. Os trechos em que o rastreio acertou ficam como estão."""
+    out: dict[int, np.ndarray] = {}
+    for (a, _, qa), (b, tracked, qb) in zip(anchors, anchors[1:]):
+        if b - a < 2 or np.abs(qb - tracked).max() < DRIFT * quad_size(qb)[0]:
+            continue
+        for j in range(a, b + 1):
+            t = (j - a) / (b - a)
+            out[j] = (qa * (1 - t) + qb * t).astype(np.float32)
+    return out
+
+
+def analyze(video: Path, out: Path, progress=lambda p, m="": None, drawn: bool = False) -> dict:
+    """Prepara o modelo `video`: as cores, a pilha e a carta puxada em cada quadro, e as mãos à vista. Grava
+    `out/modelo.json` e devolve o mesmo dicionário. ValueError: o vídeo não serve (sem as duas cores, sem pilha).
+    `drawn`: o modelo de desenho, com duas passadas (a segunda refaz os trechos em que o rastreio escorregou)."""
+    from .video import probe
+
+    info = probe(video)
+    if info.duration < 2:
+        raise ValueError("O modelo precisa de pelo menos 2 segundos de vídeo.")
+    k = min(1.0, WORK / min(info.width, info.height))
+    got = _scan(info, k, None, lambda p, m="": progress((0.6 if drawn else 0.9) * p, m), drawn)
+    fixed = _drift_fix(got["anchors"]) if drawn else {}
+    if fixed:  # o rastreio escorregou entre dois quadros calmos: de novo, com a pilha deles
+        got = _scan(info, k, fixed, lambda p, m="": progress(0.6 + 0.3 * p, m), drawn)
+    frames, flicks, keys, P0, U0, stack_L = (got[x] for x in ("frames", "flicks", "keys", "P0", "U0", "stack_L"))
     n = len(frames)
     Ps = np.stack([f["P"] for f in frames]).astype(np.float32)
     if n >= 3:  # a pilha sem tremer: cada canto na média com os quadros vizinhos
@@ -808,6 +869,27 @@ def sleeve_canvas(face: np.ndarray | None, color: tuple[int, int, int]) -> np.nd
     return np.dstack([np.clip(rgb, 0, 255), shape * 255]).astype(np.uint8)
 
 
+DRAWN_LIGHT = 0.5  # o quanto da luz do verde do modelo de desenho vai para as cartas
+EDGE_COLOR = (226, 222, 212)  # a borda das cartas na lateral da pilha do desenho (o miolo claro do papel)
+
+
+def card_canvas(face: np.ndarray | None) -> np.ndarray:
+    """A carta sem sleeve (RGBA uint8, no espaço da sleeve, `SLEEVE`), para o desenho: a frente ocupa tudo, com os cantos
+    redondos e um fio escuro em volta (o traço do desenho). Sem `face`, o verso escuro."""
+    sw, sh = SLEEVE
+    shape = _rounded(sw, sh, 0.045 * sw)
+    if face is None:
+        rgb = np.empty((sh, sw, 3), np.float32)
+        rgb[:] = np.float32((40, 40, 48))
+    else:
+        f = face if face.shape[:2] == (sh, sw) else cv2.resize(face, (sw, sh), interpolation=cv2.INTER_AREA)
+        a = f[..., 3:4].astype(np.float32) / 255
+        rgb = f[..., :3].astype(np.float32) * a + np.float32((40, 40, 48)) * (1 - a)
+    rim = np.clip(shape - cv2.erode(shape, np.ones((5, 5), np.uint8)), 0, 1)[..., None]
+    rgb = rgb * (1 - 0.6 * rim) + np.float32((30, 26, 22)) * 0.6 * rim
+    return np.dstack([np.clip(rgb, 0, 255), shape * 255]).astype(np.uint8)
+
+
 def _envelope(L: np.ndarray, bg: np.ndarray, small: int = 4) -> np.ndarray:
     """A luz do fundo sem as sombras: o topo da luz do fundo em volta de cada ponto (a sombra é o que fica abaixo)."""
     h, w = L.shape
@@ -834,6 +916,7 @@ class Model:
         from .video import probe
 
         self.dir = folder
+        self.drawn = style_of(folder) == "desenho"
         self.meta = json.loads((folder / PREP / "modelo.json").read_text())
         self.info = probe(video_of(folder))
         self.keys = self.meta["keys"]
@@ -974,6 +1057,8 @@ class Model:
         """A pilha desenhada, parada no lugar dela no quadro do vídeo (`self.pile`): as sleeves da lateral, uma em cima
         da outra (cada uma um pouco desalinhada, com o fio de luz na beirada), e a carta de cima (`canvas`, a sleeve com a
         frente). Devolve (x0, y0, RGBA pré-multiplicado, float32, a cobertura da carta de cima) do retângulo dela."""
+        if self.drawn:  # sem sleeve: a lateral é a borda das cartas
+            color = EDGE_COLOR
         if self._stack is None or self._stack[0] != color:
             self._stack = (color, self._draw_stack(color))
         x0, y0, stack = self._stack[1]
@@ -1021,6 +1106,8 @@ class Model:
         cima."""
         W, H = SIZE
         light = lay["light"]
+        if self.drawn:  # o sombreado do verde do desenho é carregado (a carta levantada ficava escura): a metade
+            light = np.dstack([1 + (light[..., 0] - 1) * DRAWN_LIGHT, light[..., 1]])
         out = bg * light[..., 1:2]
         x0, y0, layer, face = pile
         ph, pw = layer.shape[:2]
@@ -1058,7 +1145,8 @@ class Model:
         ah = np.clip((ah - 0.5) * 2.2 + 0.5, 0, 1)[..., None]
         out *= 1 - ah
         out += lay["hand"] * ah
-        out += self.grain[k % 3]
+        if not self.drawn:  # o grão da câmera: o desenho é liso
+            out += self.grain[k % 3]
         return np.clip(out, 0, 255).astype(np.uint8)
 
     def render(self, plan: list[dict], faces: list[np.ndarray | None], color: tuple[int, int, int], bg: np.ndarray,
@@ -1073,7 +1161,8 @@ class Model:
             if i not in canvases:
                 if len(canvases) > 4:
                     canvases.pop(next(iter(canvases)))
-                canvases[i] = sleeve_canvas(faces[i] if 0 <= i < len(faces) else None, color)
+                face = faces[i] if 0 <= i < len(faces) else None
+                canvases[i] = card_canvas(face) if self.drawn else sleeve_canvas(face, color)
             return canvases[i]
 
         def pile(i: int) -> tuple:
@@ -1210,6 +1299,18 @@ def video_of(folder: Path) -> Path:
     return found[0]
 
 
+STYLES = ("realista", "desenho")  # o estilo do vídeo da exportação em que o modelo entra
+
+
+def style_of(folder: Path) -> str:
+    """O estilo do modelo: "desenho" (as mãos de um desenho animado, no estilo desenho da exportação) ou "realista"."""
+    try:
+        style = json.loads((folder / "info.json").read_text()).get("style")
+    except (OSError, ValueError):
+        return "realista"
+    return style if style in STYLES else "realista"
+
+
 def ready(folder: Path) -> bool:
     p = folder / PREP / "modelo.json"
     if not p.exists():
@@ -1220,9 +1321,9 @@ def ready(folder: Path) -> bool:
         return False
 
 
-def list_models(settings, admin: bool = False) -> list[dict]:
-    """Os modelos do vídeo realista em chroma key, do mais novo para o mais antigo: {"id", "name", "private", "ready",
-    "created_at"}. O modelo "só para mim" aparece só para o administrador (`admin`)."""
+def list_models(settings, admin: bool = False, style: str | None = None) -> list[dict]:
+    """Os modelos em chroma key, do mais novo para o mais antigo: {"id", "name", "private", "ready", "created_at",
+    "poster", "style"}. O modelo "só para mim" aparece só para o administrador (`admin`); `style`: só os desse estilo."""
     root = models_dir(settings)
     out = []
     for folder in root.iterdir() if root.exists() else []:
@@ -1234,9 +1335,11 @@ def list_models(settings, admin: bool = False) -> list[dict]:
             continue
         if info.get("private") and not admin:
             continue
+        if style is not None and style_of(folder) != style:
+            continue
         out.append({"id": folder.name, "name": info.get("name") or f"Modelo {folder.name[1:]}",
                     "private": bool(info.get("private")), "ready": ready(folder), "created_at": info.get("created_at"),
-                    "poster": (folder / "poster.jpg").exists()})
+                    "poster": (folder / "poster.jpg").exists(), "style": style_of(folder)})
     return sorted(out, key=lambda m: int(m["id"][1:]), reverse=True)
 
 
@@ -1262,9 +1365,10 @@ def check_template(path: Path) -> dict:
     return {"frame": first, "keys": keys}
 
 
-def add_model(settings, data: bytes, name: str | None, suffix: str = ".mp4") -> dict:
-    """Guarda um modelo novo (o vídeo enviado pelo administrador) e devolve o item da lista. ValueError: o vídeo não
-    serve (com o que falta)."""
+def add_model(settings, data: bytes, name: str | None, suffix: str = ".mp4", style: str | None = None) -> dict:
+    """Guarda um modelo novo (o vídeo enviado pelo administrador) e devolve o item da lista. `style`: "desenho" para as
+    mãos de um desenho animado (entram no estilo desenho da exportação). ValueError: o vídeo não serve (com o que
+    falta)."""
     import uuid
 
     from PIL import Image
@@ -1294,14 +1398,21 @@ def add_model(settings, data: bytes, name: str | None, suffix: str = ".mp4") -> 
     im.thumbnail((480, 480))
     im.save(folder / "poster.jpg", quality=85)
     name = " ".join((name or "").split())[:40] or f"Modelo {num}"
-    (folder / "info.json").write_text(json.dumps({"name": name, "private": False, "created_at": db.now()}))
+    info = {"name": name, "private": False, "created_at": db.now()}
+    if style == "desenho":
+        info["style"] = "desenho"
+    (folder / "info.json").write_text(json.dumps(info))
     return next(m for m in list_models(settings, admin=True) if m["id"] == folder.name)
 
 
-def update_model(settings, mid: str, name: str | None = None, private: bool | None = None) -> dict:
-    """Muda o nome que a página mostra ou deixa o modelo só para o administrador."""
+def update_model(settings, mid: str, name: str | None = None, private: bool | None = None, style: str | None = None) -> dict:
+    """Muda o nome que a página mostra, deixa o modelo só para o administrador ou muda o estilo em que ele entra (o
+    desenho prepara o modelo de outro jeito: o preparo de antes sai)."""
     folder = model_dir(settings, mid)
     info = json.loads((folder / "info.json").read_text())
+    if style in STYLES and style != style_of(folder):
+        info["style"] = style
+        shutil.rmtree(folder / PREP, ignore_errors=True)
     if name is not None:
         info["name"] = " ".join(name.split())[:40] or f"Modelo {mid[1:]}"
     if private is not None:
@@ -1317,5 +1428,5 @@ def delete_model(settings, mid: str) -> None:
 def prepare(folder: Path, progress=lambda p, m="": None) -> Path:
     """Prepara o modelo (uma vez; `analyze`) e devolve a pasta do preparo."""
     if not ready(folder):
-        analyze(video_of(folder), folder / PREP, progress)
+        analyze(video_of(folder), folder / PREP, progress, drawn=style_of(folder) == "desenho")
     return folder / PREP

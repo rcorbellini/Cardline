@@ -157,12 +157,14 @@ da lista na hora e gera uma das duas:
   preço de cada carta. No fim, entra a imagem do deck. A pilha leva de 0,5 s a 1,3 s por carta: um deck de 100 cartas
   fica em pouco mais de um minuto.
 
-**O estilo do vídeo:** **Desenho** (a pilha e o polegar desenhados) ou **Realista**. O realista sai de um **modelo**, de um
-destes dois jeitos:
+**O estilo do vídeo:** **Desenho** ou **Realista**. O desenho tem as mãos de um **modelo de desenho** (um vídeo em chroma
+key de mãos de desenho animado, enviado em Admin com o estilo **Desenho**): elas tiram as cartas da lista, sem sleeve e com a
+borda clara das cartas na lateral da pilha, sobre o fundo do desenho, com o painel do topo e a etiqueta de cada carta. Sem
+modelo de desenho, um polegar desenhado empurra as cartas. O realista sai de um **modelo**, de um destes dois jeitos:
 
 - **Em chroma key (o padrão):** um vídeo curto de mãos tirando cartas de uma pilha, com as cartas de uma cor só (verde) num
-  fundo liso de outra (rosa), feito com IA ou gravado. O administrador envia em **Admin → Modelos do vídeo realista**
-  ("+ Enviar modelo", até 90 s e 80 MB), dá o nome e pode deixar "Só para mim"; o primeiro da lista é o padrão. Do modelo só
+  fundo liso de outra (rosa), feito com IA ou gravado. O administrador envia em **Admin → Modelos do vídeo**
+  ("+ Enviar modelo", até 90 s e 80 MB, com o estilo Realista), dá o nome e pode deixar "Só para mim"; o primeiro da lista é o padrão. Do modelo só
   ficam as mãos, a sombra delas e o movimento da carta puxada: a pilha é desenhada, parada no meio (60% da largura, para a mão aparecer inteira), com as
   sleeves opacas da cor escolhida (**Sleeve**, Preta sem escolher) e a frente de cada carta dentro, sobre o **Fundo**
   escolhido (sem escolher, a **Mesa**, um playmat visto de cima). O zoom e o balanço da câmera do vídeo da IA saem, e o
@@ -925,9 +927,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |
 | GET | `/api/admin/stats` | só o administrador: vídeos publicados, cartas registradas, pipelines executadas, contas e vídeos liberados para os parceiros |
-| GET | `/api/admin/video-models` | só o administrador: os modelos do vídeo realista em chroma key (`id`, `name`, `private`, `ready`, `poster`), com os limites do envio |
-| POST | `/api/admin/video-models?name=…&ext=mp4` | só o administrador: o corpo é o vídeo do modelo (MP4, MOV ou WebM, até 90 s e 80 MB). 400 com o que falta quando não há as duas cores ou a pilha no meio do primeiro quadro. Devolve o modelo (`id` como `m1`) |
-| PATCH | `/api/admin/video-models/{id}` com `{"name": "…", "private": true}` | só o administrador: o nome e "Só para mim" |
+| GET | `/api/admin/video-models` | só o administrador: os modelos do vídeo em chroma key (`id`, `name`, `private`, `ready`, `poster`, `style`: `realista` ou `desenho`), com os limites do envio |
+| POST | `/api/admin/video-models?name=…&ext=mp4&style=desenho` | só o administrador: o corpo é o vídeo do modelo (MP4, MOV ou WebM, até 90 s e 80 MB); `style=desenho` para as mãos de desenho animado do estilo desenho. 400 com o que falta quando não há as duas cores ou a pilha no meio do primeiro quadro. Devolve o modelo (`id` como `m1`) |
+| PATCH | `/api/admin/video-models/{id}` com `{"name": "…", "private": true, "style": "desenho"}` | só o administrador: o nome, "Só para mim" e o estilo (mudar o estilo prepara o modelo de novo) |
 | DELETE | `/api/admin/video-models/{id}` | só o administrador: apaga o modelo (409 com uma exportação dele na fila) |
 | GET | `/api/admin/queue` | só o administrador: a pipeline rodando e as da fila (todas as contas), na ordem em que vão rodar |
 | PUT | `/api/admin/queue` | só o administrador: a ordem nova da fila (`{"ids": [...]}`); as que não vierem continuam depois |

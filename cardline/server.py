@@ -606,6 +606,7 @@ class RunPatch(BaseModel):
 class VideoModelBody(BaseModel):
     name: str | None = None  # o nome do modelo do vídeo realista, como a página mostra
     private: bool | None = None  # só o administrador usa (um teste)
+    style: str | None = None  # "realista" ou "desenho" (as mãos de desenho animado, no estilo desenho da exportação)
 
 
 class TemplateBody(BaseModel):
@@ -2337,8 +2338,8 @@ def create_app(settings: Settings) -> FastAPI:
         except (ValueError, PermissionError) as e:
             raise HTTPException(400, str(e))
 
-    # os modelos do vídeo realista em chroma key (as mãos de um vídeo feito com IA, com as cartas verdes no fundo rosa):
-    # o administrador envia, dá nome, deixa só para ele e apaga
+    # os modelos do vídeo em chroma key (as mãos de um vídeo feito com IA, com as cartas verdes num fundo liso): os do
+    # realista e os de desenho (o estilo desenho); o administrador envia, dá nome, deixa só para ele e apaga
     @app.get("/api/admin/video-models")
     def admin_video_models():
         require_admin("vê os modelos do vídeo realista")
@@ -2347,12 +2348,13 @@ def create_app(settings: Settings) -> FastAPI:
                 "max_mb": chroma.MAX_BYTES // (1024 * 1024), "max_seconds": chroma.MAX_SECONDS}
 
     @app.post("/api/admin/video-models", status_code=201)
-    async def admin_add_video_model(request: Request, name: str | None = None, ext: str | None = None):
-        """O corpo é o vídeo do modelo (MP4, MOV ou WebM); `name` é o nome que a página mostra."""
+    async def admin_add_video_model(request: Request, name: str | None = None, ext: str | None = None, style: str | None = None):
+        """O corpo é o vídeo do modelo (MP4, MOV ou WebM); `name` é o nome que a página mostra; `style`: "desenho" para
+        as mãos de desenho animado (o estilo desenho da exportação)."""
         require_admin("envia os modelos do vídeo realista")
         data = await request.body()
         try:
-            return chroma.add_model(settings, data, name, f".{(ext or 'mp4').lstrip('.')}")
+            return chroma.add_model(settings, data, name, f".{(ext or 'mp4').lstrip('.')}", style)
         except ValueError as e:
             raise HTTPException(413 if len(data) > chroma.MAX_BYTES else 400, str(e)) from e
 
@@ -2360,7 +2362,7 @@ def create_app(settings: Settings) -> FastAPI:
     def admin_update_video_model(model_id: str, body: VideoModelBody):
         require_admin("muda os modelos do vídeo realista")
         try:
-            return chroma.update_model(settings, model_id, body.name, body.private)
+            return chroma.update_model(settings, model_id, body.name, body.private, body.style)
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
 

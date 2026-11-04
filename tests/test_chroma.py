@@ -217,3 +217,86 @@ def test_the_admin_sends_a_template_and_the_realistic_export_uses_it_with_the_ch
         assert client.delete(f"/api/admin/video-models/{mid}").json() == {"ok": True}
         assert client.get("/api/admin/video-models").json()["items"] == []
         assert not chroma.models_dir(settings).joinpath(mid).exists()
+
+
+def test_a_drawn_template_is_read_in_two_passes_and_draws_the_bare_card_without_grain(template, tmp_path):
+    folder = tmp_path / "m2"
+    folder.mkdir()
+    template.replace(folder / "video.mp4")
+    (folder / "info.json").write_text('{"name": "Mãos de desenho", "style": "desenho"}')
+    assert chroma.style_of(folder) == "desenho"
+    chroma.prepare(folder)  # o desenho prepara com as duas passadas
+    model = chroma.Model(folder)
+    assert model.drawn
+    assert [f["dir"] for f in model.meta["flicks"] if f["kind"] == "flick"] == [1, -1]
+    assert np.abs(np.float32(model.meta["pile"][10]) - PILE).max() < 4
+    face = np.zeros((880, 630, 4), np.uint8)
+    face[:] = (40, 90, 230, 255)
+    bg = np.zeros((1920, 1080, 3), np.float32)
+    bg[:] = (30, 30, 30)
+    plan = [{"k": k, "top": 0, "move": None, "cut": False} for k in (10, 11)]
+    a, b = (f.astype(int) for f in model.render(plan, [face], (200, 30, 30), bg))
+    P = model.pile
+    # sem sleeve: a frente da carta vai até perto da beirada (a cor escolhida não aparece) e a lateral é a borda clara
+    edge = (P[0] * 0.5 + P[1] * 0.5 + np.float32([0, 8])).astype(int)
+    assert a[edge[1], edge[0], 2] > 150 and a[edge[1], edge[0], 0] < 90
+    below = (P[2] * 0.5 + P[3] * 0.5 + np.float32([0, chroma.quad_size(P)[1] * chroma.STACK * 0.6])).astype(int)
+    assert a[below[1], below[0]].min() > 110
+    # o desenho é liso: sem o grão da câmera, a pilha parada é igual de um quadro para o outro
+    y0, y1 = int(P[:, 1].min()) + 20, int(P[:, 1].max()) - 20
+    x0, x1 = int(P[:, 0].min()) + 20, int(P[:, 0].max()) - 20
+    assert np.abs(a[y0:y1, x0:x1] - b[y0:y1, x0:x1]).max() <= 2
+
+
+def test_where_the_tracking_slipped_between_two_calm_frames_the_pile_goes_straight_from_one_to_the_other():
+    q0 = PILE.copy()
+    q1 = PILE + np.float32([10, 0])
+    # o rastreio acertou (a carta achada no segundo quadro calmo bate com ele): o trecho fica como está
+    assert chroma._drift_fix([(0, q0, q0), (20, q1 + 0.5, q1)]) == {}
+    # escorregou (a pilha rastreada estava 15 px longe da carta achada): o trecho anda em linha reta entre as duas
+    fixed = chroma._drift_fix([(0, q0, q0), (20, q1 + np.float32([15, -15]), q1)])
+    assert sorted(fixed) == list(range(21))
+    assert np.allclose(fixed[10], PILE + np.float32([5, 0]))
+
+
+def test_a_drawn_template_goes_into_the_drawing_style_and_not_into_the_realistic_choices(template, tmp_path, monkeypatch):
+    monkeypatch.setattr("cardline.money.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.usd_brl", lambda s: (5.0, "2026-10-12"))
+    monkeypatch.setattr("cardline.server.Runner.start", lambda self: None)
+    monkeypatch.setattr("cardline.catalog.fetch_cards", lambda con, code, langs=(): [])
+    monkeypatch.setattr(deckart, "FINALE", 0.4)
+    monkeypatch.setattr(chroma, "INTRO", 3)
+    monkeypatch.setattr(chroma, "OUTRO", 3)
+    used = []
+    real_init = deckart.DrawnChromaDeckVideo.__init__
+
+    def spy(self, *a, **k):
+        used.append(a[7].dir.name)  # o modelo
+        real_init(self, *a, **k)
+
+    monkeypatch.setattr(deckart.DrawnChromaDeckVideo, "__init__", spy)
+    settings = Settings(root=tmp_path, admin_email="dono@teste.dev")
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    with con:
+        con.execute("INSERT INTO cards(id, set_code, number, sort_number, name, version, rarity, ink, cost, usd, usd_foil)"
+                    " VALUES ('jafar', '1', '40', 40, 'Jafar', 'Wicked Sorcerer', 'Common', 'Amethyst', 4, 0.5, 2.0)")
+    _card_png(settings, "1", "jafar", (150, 60, 200))
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        made = client.post("/api/admin/video-models?name=Desenho&ext=mp4&style=desenho", content=template.read_bytes()).json()
+        mid = made["id"]
+        assert made["style"] == "desenho"
+        assert client.get("/api/meta").json()["video_bases"] == []  # o realista não oferece o modelo de desenho
+        deck = client.post("/api/lists", json={"game": "lorcana", "name": "Deck do Jafar", "kind": "deck",
+                                               "text": "2 Jafar - Wicked Sorcerer"}).json()["id"]
+        run_id = client.post(f"/api/lists/{deck}/deck-run?currency=USD&output=video").json()["id"]
+        assert pipeline.execute(settings, run_id), con.execute("SELECT error FROM runs WHERE id = ?", (run_id,)).fetchone()[0]
+        assert used == [mid]  # o estilo desenho usou as mãos do modelo
+        assert probe(pipeline.run_folder(settings, run_id) / "overlay.mp4").has_audio
+        folder = chroma.model_dir(settings, mid)
+        assert chroma.ready(folder)
+        # virar realista: o preparo de antes sai (o desenho prepara de outro jeito) e o realista passa a oferecer
+        assert client.patch(f"/api/admin/video-models/{mid}", json={"style": "realista"}).json()["style"] == "realista"
+        assert not chroma.ready(folder)
+        assert [b["id"] for b in client.get("/api/meta").json()["video_bases"]] == [mid]
