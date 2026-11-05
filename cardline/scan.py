@@ -12,6 +12,7 @@ uma foto: ela é um quadro só, e cada carta firme nela é uma cópia (`_photo_e
 from __future__ import annotations
 
 import json
+import math
 import multiprocessing
 import os
 import shutil
@@ -1147,6 +1148,7 @@ class Scan:
     pile_quad: object = None  # o lugar da pilha (`_pile_place`); None: o vídeo não é uma pilha
     pile_cuts: set = field(default_factory=set)  # os quadros em que começa outra cópia igual (`_pile_trace`)
     pile_peaks: list = field(default_factory=list)  # os instantes (s) em que a carta inteira se mexeu na pilha (`_pile_motion`)
+    pile_beat: float | None = None  # o compasso (s) das trocas, quando o vídeo tem (`pile.rhythm`): cada pico no compasso é uma carta
     holes_found: list[dict] = field(default_factory=list)  # o que os buracos da pilha revelaram (`pile.inspect_holes`)
     hole_unsure: list[dict] = field(default_factory=list)
     pockets_found: list[dict] = field(default_factory=list)  # o que os bolsos vazios do álbum revelaram (`album.inspect`)
@@ -1496,9 +1498,20 @@ def _pile_trace(s: Scan) -> None:
 
 def _pile_motion(s: Scan) -> None:
     """Duas cartas iguais em sequência, pelo movimento: a de cima sai num puxão (borrada, sem leitura) e a de baixo, igual, fica à
-    vista no mesmo lugar (`pile.motion_cuts`). Junta-se aos cortes do rastro."""
-    s.pile_peaks = pile.motion_peaks(pile.motion(s.info, s.pile_quad, s.progress))
-    s.pile_cuts = set(s.pile_cuts) | pile.motion_cuts(s.records, s.pile_quad, _art(s), s.fps, s.pile_peaks)
+    vista no mesmo lugar (`pile.motion_cuts`). Junta-se aos cortes do rastro. No vídeo com compasso (`pile.rhythm`: as cartas
+    viradas num ritmo), cada pico no compasso é uma troca: corta a mesma arte e parte os buracos (`pile.inspect_holes`)."""
+    changes = pile.motion(s.info, s.pile_quad, s.progress)
+    peaks = pile.motion_peaks(changes)
+    cuts = set(s.pile_cuts) | pile.motion_cuts(s.records, s.pile_quad, _art(s), s.fps, peaks)
+    beats = pile.motion_peaks(changes, pile.RHYTHM_PEAK)
+    s.pile_beat = pile.rhythm(beats)
+    if s.pile_beat is not None:  # vira as cartas num compasso: cada pico no compasso é uma troca de carta
+        peaks = pile.on_beat(beats, s.pile_beat)
+        # só os cortes do compasso: o do rastro ou o da prova, a 2 ou 3 quadros de um deles, é a mesma troca e deixava um pedaço
+        # de 2 quadros que virava carta (uma Strength of a Raging Fire a mais na #162)
+        cuts = {math.ceil(t * s.fps - 1e-6) for t in peaks}
+    s.pile_cuts = cuts
+    s.pile_peaks = peaks
 
 
 def _pile_segment(s: Scan) -> None:
@@ -1525,7 +1538,7 @@ def _pile_holes(s: Scan) -> None:
     sem carta); a lista recebe o que eles acharam depois das cartas (`_holes`)."""
     s.holes_found += pile.inspect_holes(s.settings, s.info, s.con, s.game, s.records, s.events, s.pile_quad, _card_and_set(s), s.set_codes,
                                         s.fps, GRID_SHORT_SIDE, GRID_FEATURES, s.progress, workers=min(RECOVER_WORKERS, s.settings.workers),
-                                        peaks=s.pile_peaks)
+                                        peaks=s.pile_peaks, beat=s.pile_beat)
 
 
 def _drop_tokens(s: Scan) -> None:

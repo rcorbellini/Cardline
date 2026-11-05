@@ -61,7 +61,9 @@ pile_trace = true
 # leitura) e a pilha anda na mão. Na #162 (um deck de Lorcana com 4 cópias seguidas de quase todas as cartas) saíam 17 de 60.
 # Aqui o lugar da pilha é medido quadro a quadro: no pico de movimento em que a mesma arte estava parada no lugar antes, está
 # firme no lugar depois e não se lê no instante do movimento, começa outra cópia. A mão mexendo por cima não corta (a carta
-# continua lida). Custa ler o vídeo inteiro em baixa resolução. Com `false`, só o rastro corta.
+# continua lida). Custa ler o vídeo inteiro em baixa resolução. Quando o vídeo inteiro tem compasso (as cartas viradas num ritmo,
+# como na #162: 98% dos intervalos entre picos perto da mediana; as pilhas de Magic da bancada ficam em 50 a 64%), cada pico no
+# compasso é uma troca de carta, e o trecho de buraco entre dois picos é uma carta inteira. Com `false`, só o rastro corta.
 pile_motion = true
 # No modo pilha, a carta que passa entre duas outras sem firmar (a foil com o polegar em cima, a carta tirada rápido) sumia sem
 # aviso. Agora o trecho sem carta firme é olhado de perto: o título é lido (o OCR do extra `ocr`) e comparado com os nomes do

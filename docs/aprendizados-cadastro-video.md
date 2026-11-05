@@ -364,9 +364,13 @@ e a carta de cima sai num puxão a cada ~1,1 s. O scan achava **17 de 60**. O ga
 | **O título confirmado pelo índice leve** | O índice completo não achou pontos na Let the Storm Rage On (o reflexo apaga a arte), mas o leve via a mesma impressão com 14: com o título lido em 3 quadros, os dois sinais concordam. | `pile.decide` |
 | **Cópias dentro de um buraco** | As 4 Let the Storm Rage On eram um buraco só. O mesmo título dos dois lados de um pico de movimento, sem ser lido perto dele, são duas cópias. | `pile.inspect_holes` (`peaks`) |
 | **A versão pelo título** | As Magic Broom - Illuminary Keeper saíam como Lively Sweeper (a imagem com reflexo). A versão lida troca só a versão, com folga sobre a outra. | `titleversion.py` |
+| **O compasso do vídeo** | Nenhum sinal de um pico só separava a troca da mão por cima em todos os vídeos (a leitura no quadro do pico, o buraco na taxa cheia, o deslocamento da cópia nova, a força do pico: as faixas se sobrepõem entre a #162 e as pilhas de Magic). O que separa é o vídeo inteiro: na #162, 98% dos intervalos entre picos ficam entre 0,7 e 1,4 vez a mediana (1,1 s); nas pilhas de Magic e de Pokémon da bancada (#88, #92, #105, #125), de 50 a 64%. Com compasso, cada pico no compasso é uma troca: a mesma arte é cortada nele, e o trecho de buraco entre dois picos é uma carta inteira, mesmo com o nome da vizinha. | `pile.rhythm`, `pile.on_beat`, `pile._beat_pieces` |
+| **A versão lida nos buracos** | As Pete eram sugeridas na versão errada (Bad Guy): a impressão saía da imagem. O nome e a versão lidos juntos em 2 quadros escolhem a impressão, sem a imagem; o pedaço do compasso com só o nome lido fica com a impressão da cópia vizinha de mesmo nome. | `pile._with_version`, `pile._like_neighbor` |
+| **O título pela metade com a imagem** | A Simba com o polegar no nome lia 0,80 ("MBA"): 2 leituras assim e a imagem vendo a mesma carta concordam. | `pile.decide` |
 
-Números (bancada a partir das cópias guardadas, `--de events`): a #162 foi de 16 para 37 de 60 só com o movimento e os buracos
-(a versão pelo título vem por cima). #88, #92 e #105 iguais; a #106 ganhou a Island que faltava. Nenhuma carta a mais em nenhum.
+Números (bancada a partir das cópias guardadas, `--de events`): a #162 foi de 16 para 37 de 60 só com o movimento e os buracos,
+38 com a versão pelo título e **60 de 60** com o compasso (nenhuma a mais, nada para conferir). #88, #92 e #105 iguais; a #106
+ganhou a Island que faltava. Nenhuma carta a mais em nenhum.
 
 O que não deu:
 
@@ -375,10 +379,13 @@ O que não deu:
 - **O fluxo óptico** (Farneback) no lugar da diferença de quadros: subestima o puxão rápido e confunde a pilha inteira andando na
   mão com a carta saindo.
 - **A margem é estreita:** com o pico em 0,30 em vez de 0,35, ou sem a regra "fora do lugar no quadro do pico", apareciam cortes
-  falsos na #92. Mexeu num limiar daqui? Rode a bancada inteira.
-
-O que sobra na #162: as trocas em que a carta de baixo já se lê no quadro do pico (a regra não separa da mão por cima), a Simba
-(o polegar cobre metade do nome: fica para conferir com a sugestão certa) e as cópias da Pete no fim do vídeo.
+  falsos na #92. Mexeu num limiar daqui? Rode a bancada inteira. (No compasso o pico é 0,30: lá o vídeo inteiro confirma.)
+- **Tirar os números da leitura** ("MAGIC BROOM 2") encurtou o nome cortado pelo polegar ("MBA 5 7"), e o `name_of` só compara
+  nomes de comprimento parecido: a Simba sumiu. O título é procurado com e sem os números.
+- **O começo de uma linha sozinho** ("Food Fight", da versão do Mickey Mouse - Food Fight Defender) é o nome de outra carta: o
+  começo da linha só vale junto com a outra linha (nome e versão).
+- **Dois cortes a 1 ou 2 quadros** (o do rastro e o do compasso) deixavam um pedaço que virava carta: com compasso, só os cortes
+  dele.
 
 ## Em aberto
 

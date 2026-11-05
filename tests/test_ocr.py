@@ -248,3 +248,13 @@ def test_the_lorcana_title_joins_the_name_and_the_version_read_on_separate_lines
     assert ocr.title_of("Striking Illusionist\nJAFAR", names)[0] == "Jafar"  # a versão lida antes do nome
     assert ocr.title_of("LET THE STORM RAGE ON", names) == ocr.name_of("LET THE STORM RAGE ON", names)
     assert ocr.title_of("", names) is None
+    # o custo na linha do nome e a versão colada à linha do tipo (a Magic Broom da #162); e o começo da versão sozinho não é o
+    # nome de outra carta ("Food Fight" do Mickey Mouse - Food Fight Defender não é a Food Fight!)
+    for name, version in [("Magic Broom", "Illuminary Keeper"), ("Magic Broom", "Lively Sweeper"), ("Mickey Mouse", "Food Fight Defender"),
+                          ("Food Fight!", None)]:
+        names.setdefault(norm_name(name), name)
+        if version:
+            names.setdefault(norm_name(f"{name} {version}"), name)
+    versions = {norm_name(f"{n} {v}"): v for n, v in [("Magic Broom", "Illuminary Keeper"), ("Magic Broom", "Lively Sweeper")]}
+    assert ocr.title_of("MAGIC BROOM 2\nllluminary Keeper Dreamborn·Broom", versions)[0] == "Illuminary Keeper"
+    assert ocr.title_of("MICKEY MOUSE\nFood Fight Defender 2\nStoryborn·Hero", names)[0] == "Mickey Mouse"

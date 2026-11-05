@@ -375,6 +375,40 @@ def test_a_swap_too_fast_to_read_is_cut_by_the_motion_of_the_pile():
     assert pile.motion_peaks([(k / 30, 0.2) for k in range(30)]) == []
 
 
+def test_a_video_flipped_in_rhythm_has_one_card_per_beat():
+    """A #162 vira uma carta a cada ~1,1 s: 98% dos intervalos entre picos ficam no compasso, e cada pico é uma troca. As pilhas
+    de Magic e de Pokémon da bancada (a mão ajeitando, a carta mostrada por mais tempo) ficam de 50 a 64%: sem compasso."""
+    steady = [1.1 * k + (0.08 if k % 3 == 0 else -0.05) for k in range(1, 40)]
+    beat = pile.rhythm(steady)
+    assert beat is not None and abs(beat - 1.1) < 0.1
+    # a mão ajeitando a carta dá um pico fora do compasso: não é troca
+    assert 12.65 not in pile.on_beat(sorted(steady + [12.65]), beat)
+    assert len(pile.on_beat(steady, beat)) == len(steady)
+    # o ritmo irregular não é compasso; e poucos picos não dizem nada
+    irregular = list(np.cumsum([0.6, 2.5, 1.0, 0.4, 1.8, 3.0, 0.9, 1.2, 0.5, 2.2, 1.4, 0.7, 2.8, 1.1, 0.3]))
+    assert pile.rhythm(irregular) is None
+    assert pile.rhythm(steady[:8]) is None
+
+
+def test_a_hole_in_a_video_in_rhythm_is_one_card_per_beat_even_with_the_name_of_the_neighbor():
+    """Com compasso, o trecho do buraco entre dois picos é uma carta inteira: a Jafar entre dois puxões, com a Jafar antes e
+    depois, é outra cópia (sem compasso, a vizinha lida no buraco era a mão por cima). As pontas sem pico são o fim e o começo das
+    vizinhas e não viram nada (o "Charge!" da #162 era o fim de um Mickey)."""
+    sharp = {i: float(i % 5) for i in range(0, 80)}
+    sampled = list(range(0, 80, 2))
+    whole = pile._beat_pieces(10, 49, [21.0, 32.0, 43.0], 11.0, 79, sampled, sharp)
+    assert [(lo, hi) for lo, hi, _ in whole] == [(21, 31), (32, 42)]
+    # o trecho curto entre dois picos (menos da metade do compasso) não é uma carta inteira
+    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(10, 49, [21.0, 24.0, 43.0], 11.0, 79, sampled, sharp)] == [(24, 42)]
+    # o começo e o fim do vídeo contam como troca: a primeira carta, sem pico antes dela
+    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(0, 30, [11.0, 22.0], 11.0, 79, sampled, sharp)] == [(0, 10), (11, 21)]
+    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(60, 79, [68.0], 11.0, 79, sampled, sharp)] == [(68, 79)]
+    # a carta de 2 quadros logo depois do pico (quadros 39 e 40, o pico no 38) é a carta desse compasso: o resto do buraco
+    # (41 a 47, até o pico 48) não é outra
+    assert pile._beat_pieces(41, 47, [38.0, 48.0], 10.0, 79, sampled, sharp) == []
+    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(41, 47, [40.5, 48.0], 10.0, 79, sampled, sharp)] == [(41, 47)]
+
+
 def test_the_pile_events_split_where_the_trace_says_a_copy_starts(monkeypatch):
     """A ligação: os cortes do rastro chegam ao `segment` (com a chave desligada, não)."""
     from types import SimpleNamespace
@@ -446,6 +480,10 @@ def test_what_a_hole_is_by_its_title_its_candidates_and_their_check():
     # o completo sem confirmar (o reflexo apaga a arte), mas o leve vendo ali essa impressão: o título e a imagem concordam (a
     # Let the Storm Rage On da #162: 14 pontos no leve, nenhum no completo)
     assert decide([fab, fab, fab], {"fab-blb": 14}, {}) == {"card_id": "fab-blb", "by": "título", "points": 14}
+    # o título pela metade (o polegar em cima da Simba, 0,80) em 2 quadros, com a imagem vendo uma impressão dele
+    half = ("Path of Ancestry", 0.81, 0.15)
+    assert decide([half, half, None], {"path": 8}, {}) == {"card_id": "path", "by": "título", "points": 8}
+    assert "suggestions" in decide([half, half, None], {}, {})  # sem a imagem, não
     # o título sem a imagem confirmar, ou a candidata sem firmar: sugestões, o título primeiro
     out = decide([fab, fab, ("Plains", 0.82, 0.1)], {"tower": 7}, {"fab-eld": 3, "tower": 9})
     assert out == {"suggestions": [{"card_id": "fab-eld", "by": "título"}, {"card_id": "plains", "by": "título"},
@@ -462,6 +500,37 @@ def test_what_a_hole_is_by_its_title_its_candidates_and_their_check():
     # e sem nada lido nem visto, nada; nem com uma candidata parecida de leve demais (a #105: Explore com 5 pontos)
     assert decide([None, None, None], {}, {}) is None
     assert decide([None, None, None], {"tower": 5}, {}) is None
+
+
+def test_a_lorcana_hole_takes_the_printing_of_the_version_read_with_the_name():
+    """As Pete da #162: "PETE" e "Games Referee" lidos em 3 quadros, e a imagem sem pontos (o reflexo). A impressão sugerida
+    saía pela imagem, na versão errada (Bad Guy). O nome e a versão lidos com firmeza valem sem a imagem."""
+    prints = {("Pete", None): ["bad-guy", "referee"], ("Pete", "Games Referee"): ["referee"]}
+    names = {"bad-guy": "Pete", "referee": "Pete"}
+    decide = lambda titles, light, points: pile.decide(titles, light, points, lambda n, v=None: prints.get((n, v), []),  # noqa: E731
+                                                       names.get, set())
+    read = ("Pete", 1.0, 0.2, "Games Referee")
+    assert decide([read, read, ("Pete", 1.0, 0.2)], {}, {"bad-guy": 3}) == {"card_id": "referee", "by": "título", "points": 0}
+    # a versão lida uma vez só não decide sozinha: fica a sugestão
+    assert "suggestions" in decide([read, ("Pete", 1.0, 0.2), ("Pete", 1.0, 0.2)], {}, {})
+
+
+def test_a_whole_card_in_rhythm_with_only_the_name_read_takes_the_printing_of_the_copy_next_to_it():
+    """A Pete dos 64,5 s da #162: "PETE" lido em 3 quadros, a linha da versão coberta pelo polegar e a imagem sem pontos. No
+    compasso é outra cópia da Pete colada a ela, e fica com a impressão dela; sem a vizinha de mesmo nome, continua sugestão."""
+    pete = ("Pete", 1.0, 0.2)
+    piece = {"lo": 45, "hi": 55, "titles": [pete, pete, None]}
+    names = {"referee": "Pete", "broom": "Magic Broom"}
+    found = [{"card_id": "referee", "start": 35, "end": 44}]
+    events = [{"card": 0, "frames": [{"i": 20}, {"i": 33}]}]
+    card_of = {0: ("broom", "4")}.get
+    assert pile._like_neighbor(piece, events, found, card_of, names.get, 11.0) == {"card_id": "referee", "by": "título", "points": 0}
+    assert pile._like_neighbor(piece, events, [], card_of, names.get, 11.0) is None  # a vizinha é outra carta
+    assert pile._like_neighbor({**piece, "titles": [pete, None, None]}, events, found, card_of, names.get, 11.0) is None
+    # uma leitura firme e o mesmo nome em mais duas fracas (o polegar em cima do nome) também
+    weak = [pete, ("Pete", 0.67, 0.07), ("Pete", 0.6, 0.05)]
+    assert pile._like_neighbor({**piece, "titles": weak}, events, found, card_of, names.get, 11.0)["card_id"] == "referee"
+    assert pile._like_neighbor({**piece, "titles": weak[:2]}, events, found, card_of, names.get, 11.0) is None
 
 
 def test_the_holes_are_looked_at_in_their_sharpest_frames(tmp_path, monkeypatch):

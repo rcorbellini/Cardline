@@ -48,6 +48,14 @@ MOTION_JOIN_S = 0.35  # picos mais perto que isso são o mesmo movimento
 MOTION_BEFORE_S = 1.0  # a mesma arte parada no lugar até isso antes do pico...
 MOTION_AFTER_S = 0.8  # ...e até isso depois, firme (`MOTION_FIRM`) e no lugar: a carta de baixo, igual
 MOTION_FIRM = 8
+RHYTHM_PEAK = 0.30  # o pico do compasso: com o vídeo inteiro no ritmo, o puxão mais fraco também conta (na #162, 0,35 perdia 1 de 60)
+RHYTHM_MIN = 12  # picos para falar em compasso
+RHYTHM_BAND = (0.7, 1.4)  # o intervalo entre picos no compasso, em vezes a mediana...
+RHYTHM_SHARE = 0.85  # ...em pelo menos esta fração dos intervalos: o vídeo tem compasso
+RHYTHM_OFFBEAT = 0.6  # o pico a menos que isso do compasso do pico vizinho está fora do compasso
+RHYTHM_EDGE = 0.25  # a ponta do trecho de um buraco a até isso do compasso de um pico começa ou acaba nele
+LIKE_WEAK = 0.6  # a leitura fraca do título que ainda conta para a carta igual à vizinha (`_like_neighbor`)
+RHYTHM_PIECE = 0.5  # o trecho entre dois picos com pelo menos isso do compasso é uma carta inteira
 MOTION_AWAY = 0.15  # larguras de carta: no instante do pico, a arte lida só vale se estiver fora do lugar (a carta saindo)
 HOLE_MIN_S = 0.4  # sem carta firme por isso, entre duas cartas da pilha, pode ser uma carta que o reconhecimento não viu
 HOLE_FRAMES = 3  # os quadros mais nítidos do buraco: neles o título é lido e a carta candidata é conferida
@@ -419,13 +427,13 @@ def motion(info, quad, progress: Callable[[float | None, str], None] | None = No
     return out
 
 
-def motion_peaks(changes: list[tuple[float, float]]) -> list[float]:
-    """Os instantes em que a carta inteira se mexeu: o primeiro quadro de cada movimento acima de `MOTION_PEAK` (os quadros
-    a até `MOTION_JOIN_S` um do outro são o mesmo movimento)."""
+def motion_peaks(changes: list[tuple[float, float]], level: float = MOTION_PEAK) -> list[float]:
+    """Os instantes em que a carta inteira se mexeu: o primeiro quadro de cada movimento acima de `level` (os quadros a até
+    `MOTION_JOIN_S` um do outro são o mesmo movimento)."""
     peaks: list[float] = []
     last = -1e9
     for t, f in changes:
-        if f >= MOTION_PEAK:
+        if f >= level:
             if t - last > MOTION_JOIN_S:
                 peaks.append(t)
             last = t
@@ -461,6 +469,85 @@ def motion_cuts(records: list[dict], quad, key: Callable[[int], object], fps: fl
             continue  # lida no lugar no instante do movimento: a mão por cima, a carta ficou
         cuts.add(math.ceil(at - 1e-6))
     return cuts
+
+
+def rhythm(peaks: list[float]) -> float | None:
+    """O compasso do vídeo (s), quando a pessoa vira as cartas num ritmo: `RHYTHM_SHARE` ou mais dos intervalos entre picos de
+    movimento ficam entre `RHYTHM_BAND` vezes a mediana. Aí cada pico é uma troca de carta. Medido: a #162 (um puxão a cada
+    1,1 s) tem 98% dos intervalos no compasso; as pilhas de Magic e de Pokémon da bancada (#88, #92, #105, #125), de 50 a 64%
+    (a mão ajeitando, a carta mostrada por mais tempo). None: sem compasso, os picos só cortam com a prova de `motion_cuts`."""
+    if len(peaks) < RHYTHM_MIN:
+        return None
+    gaps = np.diff(np.asarray(peaks, np.float64))
+    beat = float(np.median(gaps))
+    inside = float(np.mean((gaps >= RHYTHM_BAND[0] * beat) & (gaps <= RHYTHM_BAND[1] * beat)))
+    return beat if beat > 0 and inside >= RHYTHM_SHARE else None
+
+
+def on_beat(peaks: list[float], beat: float) -> list[float]:
+    """Os picos no compasso: a pelo menos `RHYTHM_OFFBEAT` do compasso do pico de antes e do de depois (o pico fora do compasso
+    é a mão ajeitando, não uma troca)."""
+    out = []
+    for k, t in enumerate(peaks):
+        prev = t - peaks[k - 1] if k > 0 else beat
+        nxt = peaks[k + 1] - t if k + 1 < len(peaks) else beat
+        if min(prev, nxt) >= RHYTHM_OFFBEAT * beat:
+            out.append(t)
+    return out
+
+
+def _with_version(read: tuple | None, full: tuple | None) -> tuple | None:
+    """O título lido (nome, semelhança, folga) com a versão no fim, quando o nome e a versão foram lidos juntos com firmeza: aí
+    vale a leitura deles, que são duas linhas da carta (o nome sozinho pode ser outra carta com o nome parecido)."""
+    if full and full[1] >= TITLE_MIN and full[2] >= TITLE_MARGIN:
+        name, _, version = full[0].partition("\x1f")
+        return (name, full[1], full[2], version)
+    return read
+
+
+def _like_neighbor(piece: dict, events: list[dict], found: list[dict], card_of: Callable[[int], tuple[str, str | None]],
+                   name_of_card: Callable[[str], str], beat: float) -> dict | None:
+    """A carta inteira do compasso com o nome lido com firmeza (`TITLE_MIN`, em 2 quadros, ou em 1 com o mesmo nome em 2 leituras
+    fracas), sem a versão nem a imagem para dizer a
+    impressão: é outra cópia da carta vizinha de mesmo nome, colada a ela (a até meio compasso), e fica com a impressão dela (as
+    Pete da #162: "PETE" lido em 3 quadros, a linha da versão coberta, e as Pete de antes e de depois Games Referee)."""
+    good = [t[0] for t in piece["titles"] if t and t[1] >= TITLE_MIN and t[2] >= TITLE_MARGIN]
+    title = max(good, key=good.count) if good else None
+    # lido com firmeza em 2 quadros, ou em 1 e o mesmo nome à frente em mais 2 leituras fracas (a segunda Simba da #162, com o
+    # polegar no nome: 0,88, 0,67 e 0,60)
+    weak = [t[0] for t in piece["titles"] if t and t[1] >= LIKE_WEAK]
+    if not title or (good.count(title) < 2 and weak.count(title) < 3):
+        return None
+    reach = 0.5 * beat
+    near = [card_of(ev["card"])[0] for ev in events
+            if piece["lo"] - reach <= ev["frames"][-1]["i"] + 1 <= piece["lo"] + reach
+            or piece["hi"] - reach <= ev["frames"][0]["i"] - 1 <= piece["hi"] + reach]
+    near += [h["card_id"] for h in found if "card_id" in h and abs(h["end"] + 1 - piece["lo"]) <= reach]
+    same = [cid for cid in near if name_of_card(cid) == title]
+    return {"card_id": same[0], "by": "título", "points": 0} if same else None
+
+
+def _beat_pieces(a: int, b: int, peaks: list[float], beat: float, last: int, sampled: list[int],
+                 sharp: dict[int, float]) -> list[tuple[int, int, list[int]]]:
+    """Um buraco (quadros `a` a `b`) partido nos picos do compasso (`peaks` e `beat` em quadros do scan; `last`, o último quadro do
+    vídeo). O trecho com uma troca em cada ponta (um pico a até `RHYTHM_EDGE` compasso dela, ou o começo e o fim do vídeo) e de
+    pelo menos `RHYTHM_PIECE` compasso é uma carta inteira: decide sem excluir a vizinha (é outra cópia dela). A ponta do buraco
+    sem pico é o fim da carta de antes ou o começo da seguinte: não vira nada (o "Charge!" da #162 era o fim de um Mickey). Devolve
+    as cartas inteiras: (primeiro, último, quadros a conferir)."""
+    inside = sorted(p for p in peaks if a < p <= b)
+    cuts = [a] + [math.ceil(p - 1e-6) for p in inside] + [b + 1]
+    edge = RHYTHM_EDGE * beat
+    whole = []
+    for lo, nxt in zip(cuts, cuts[1:]):
+        hi = nxt - 1
+        # a troca na ponta: o pico dentro do buraco, ou, na ponta colada a uma carta, um pico entre ela e o buraco (a carta de 2
+        # quadros logo depois do pico dividia o compasso com o resto do buraco: uma Strength of a Raging Fire a mais na #162)
+        starts = lo == 0 or (any(lo - 1 < p <= lo + edge for p in peaks) if lo == a else True)
+        ends = hi >= last or (any(hi + 1 - edge <= p <= hi + 1 for p in peaks) if hi == b else True)
+        frames = sorted((i for i in sampled if lo <= i <= hi), key=lambda i: -sharp[i])[:HOLE_FRAMES]
+        if starts and ends and hi - lo + 1 >= RHYTHM_PIECE * beat and frames:
+            whole.append((lo, hi, frames))
+    return whole
 
 
 def look_alike(jpg_a, jpg_b) -> int:
@@ -899,7 +986,7 @@ def points_by_set(settings, asks: list[tuple[list[str], list[np.ndarray]]], feat
 
 
 def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int], points: dict[str, int],
-           printings_of: Callable[[str], list[str]], name_of_card: Callable[[str], str], neighbors: set[str]) -> dict | None:
+           printings_of: Callable[..., list[str]], name_of_card: Callable[[str], str], neighbors: set[str]) -> dict | None:
     """O que um buraco da pilha é. `titles`: o nome lido em cada quadro (nome, semelhança, folga) ou None; `light`: as cartas
     que o índice leve viu ali (card_id → pontos); `points`: as mesmas e as impressões do nome lido no índice completo (a
     reconferência); `printings_of`: nome → impressões, as preferidas primeiro; `neighbors`: os nomes das cartas antes e depois.
@@ -913,6 +1000,14 @@ def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int],
     ranked = sorted(set(light) | set(points), key=lambda c: (-points.get(c, 0), -light.get(c, 0)))
     if title in neighbors or (not title and ranked and name_of_card(ranked[0]) in neighbors):
         return None
+    # a versão lida junto com o nome (Lorcana: "PETE" e "Games Referee"), em 2 quadros ou mais: a impressão é a dela
+    versions = [t[3] for t in titles if t and len(t) > 3 and t[3] and t[0] == title]
+    version = max(versions, key=versions.count) if versions and max(versions.count(v) for v in versions) >= 2 else None
+    if title and version:
+        prints = printings_of(title, version) or printings_of(title)
+        best = max(prints, key=lambda c: (points.get(c, 0), light.get(c, 0)), default=None)
+        if best is not None:  # o nome e a versão lidos com firmeza são duas linhas da carta: valem sem a imagem (o reflexo)
+            return {"card_id": best, "by": "título", "points": max(points.get(best, 0), light.get(best, 0))}
     if title:
         prints = printings_of(title)
         best = max(prints, key=lambda c: (points.get(c, 0), light.get(c, 0)), default=None)
@@ -923,13 +1018,22 @@ def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int],
         seen = max(prints, key=lambda c: light.get(c, 0), default=None)
         if seen is not None and light.get(seen, 0) >= IMAGE_HINT:
             return {"card_id": seen, "by": "título", "points": light[seen]}
+    # o título lido pela metade (o polegar em cima: "MBA" de Simba, 0,80) em 2 quadros, e a imagem vendo uma impressão dele: os
+    # dois sinais concordam
+    hinted = [t[0] for t in titles if t and t[1] >= TITLE_HINT and t[2] >= HINT_MARGIN]
+    half = max(hinted, key=hinted.count) if hinted and max(hinted.count(n) for n in hinted) >= 2 else None
+    if half and half != title and half not in neighbors:
+        best = max(printings_of(half), key=lambda c: (points.get(c, 0), light.get(c, 0)), default=None)
+        if best is not None and (points.get(best, 0) >= NAME_CHECK_MIN or light.get(best, 0) >= IMAGE_HINT):
+            return {"card_id": best, "by": "título", "points": max(points.get(best, 0), light.get(best, 0))}
     if ranked and points.get(ranked[0], 0) >= CHECK_MIN:
         return {"card_id": ranked[0], "by": "reconferência", "points": points[ranked[0]]}
     suggestions: list[dict] = []
     seen_names: set[str] = set()
     hinted = sorted((t for t in titles if t and t[1] >= TITLE_HINT and t[2] >= HINT_MARGIN), key=lambda t: -t[1])
     for name in ([title] if title else []) + [t[0] for t in hinted]:
-        prints = printings_of(name)
+        read = [t[3] for t in titles if t and len(t) > 3 and t[3] and t[0] == name]  # a versão lida com o nome, se houve
+        prints = (printings_of(name, max(read, key=read.count)) if read else []) or printings_of(name)
         if name not in seen_names and name not in neighbors and prints:
             seen_names.add(name)
             suggestions.append({"card_id": max(prints, key=lambda c: points.get(c, 0)), "by": "título"})
@@ -945,7 +1049,7 @@ def decide(titles: list[tuple[str, float, float] | None], light: dict[str, int],
 
 def inspect_holes(settings, info, con, game: str, records: list[dict], events: list[dict], quad, card_of: Callable[[int], tuple[str, str | None]],
                   set_codes: list[str], fps: float, short_side: int, features: int, progress: Callable[[float | None, str], None],
-                  workers: int = 1, peaks: list[float] | tuple = ()) -> list[dict]:
+                  workers: int = 1, peaks: list[float] | tuple = (), beat: float | None = None) -> list[dict]:
     """Cada buraco da pilha (`holes`) olhado de perto: os quadros mais nítidos dele são endireitados no lugar da pilha, o título
     é lido e comparado com os nomes do catálogo, e as cartas candidatas (as que o índice leve viu ali com poucos pontos e as
     impressões do nome lido) são conferidas no índice completo do set delas (`decide`). Devolve, por buraco que vira algo, o
@@ -957,21 +1061,26 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
     com os mesmos pontos.
 
     `peaks` são os instantes em que a carta inteira se mexeu (`motion_peaks`): o mesmo título lido dos dois lados de um pico, e
-    ilegível nele, são duas cópias (a #162: quatro Let the Storm Rage On seguidas, nenhuma firme pela imagem, eram um buraco só)."""
+    ilegível nele, são duas cópias (a #162: quatro Let the Storm Rage On seguidas, nenhuma firme pela imagem, eram um buraco só).
+    Com `beat` (o compasso do vídeo, `rhythm`), o buraco é partido em todos os picos (`_beat_pieces`), e o trecho inteiro entre
+    dois picos é uma carta, mesmo com o nome da vizinha: é outra cópia dela."""
     from concurrent.futures import ThreadPoolExecutor
 
     from .index import index_path
 
-    spans = holes(events, fps, int(info.duration * fps) - 1 if info is not None else None)
+    last = int(info.duration * fps) - 1 if info is not None else None
+    spans = holes(events, fps, last)
     if not spans:
         return []
     recs = {r["i"]: r for r in records}
     names: dict[str, str] = {}
+    versioned: dict[str, str] = {}  # o nome com a versão → "nome\x1fversão" (Lorcana: a impressão sai da versão lida)
     lines = games.get(game).title_lines
     for name, version in con.execute("SELECT DISTINCT name, version FROM cards WHERE game = ?", (game,)):
         names.setdefault(norm_name(name), name)
         if lines and version:  # o nome com a versão (`ocr.title_of` junta as linhas nas duas ordens)
             names.setdefault(norm_name(f"{name} {version}"), name)
+            versioned.setdefault(norm_name(f"{name} {version}"), f"{name}\x1f{version}")
     known: dict[str, str] = {}
 
     def name_of_card(cid: str) -> str:
@@ -980,8 +1089,9 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             known[cid] = row[0] if row else cid
         return known[cid]
 
-    def printings_of(name: str) -> list[str]:
-        rows = con.execute("SELECT id, set_code FROM cards WHERE game = ? AND name = ?", (game, name)).fetchall()
+    def printings_of(name: str, version: str | None = None) -> list[str]:
+        rows = con.execute("SELECT id, set_code FROM cards WHERE game = ? AND name = ?" + (" AND version = ?" if version else ""),
+                           (game, name, version) if version else (game, name)).fetchall()
         return [cid for cid, _ in sorted(rows, key=lambda r: (r[1] not in set_codes, not index_path(settings, r[1]).exists()))]
 
     def look_alikes(ev: dict) -> set[str]:
@@ -1031,7 +1141,8 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         after = [ev for ev in ordered if ev["frames"][0]["i"] > b]
         neighbors = {name_of_card(card_of(ev["card"])[0]) for ev in before[-1:] + after[:1]}
         neighbors |= {name for ev in before[-1:] + after[:1] for name in look_alikes(ev)}  # e as parecidas delas (`_drop_look_alikes`)
-        reads = {i: ocr.title_of(texts[i], names) for i in sampled}
+        reads = {i: _with_version(ocr.title_of(texts[i], names), ocr.title_of(texts[i], versioned) if versioned else None)
+                 for i in sampled}
         near = [norm_name(n) for n in neighbors]
 
         def neighbor_read(i: int) -> bool:
@@ -1040,7 +1151,7 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             key = norm_name(texts[i])
             return bool(reads[i] and reads[i][1] >= TITLE_MIN and reads[i][0] in neighbors) or (len(key) >= 4 and any(key in n for n in near))
 
-        def candidates(frames: list[int], lo: int, hi: int) -> tuple[list, dict[str, int], list[str]]:
+        def candidates(frames: list[int], lo: int, hi: int, neighbors: set[str] = neighbors) -> tuple[list, dict[str, int], list[str]]:
             """Os títulos lidos, as cartas que o índice leve viu ali e os sets a conferir no índice completo (`HOLE_SETS`)."""
             titles = [reads[i] for i in frames]
             light: dict[str, int] = {}
@@ -1073,7 +1184,10 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             else:
                 groups.append((r[0], [i]))
         named = [g for g in groups if len(g[1]) >= 2]
-        if len(named) >= 2:
+        whole: list[tuple[int, int, list[int]]] = []  # as cartas inteiras entre dois picos do compasso
+        if beat is not None:
+            pieces, whole = [], _beat_pieces(a, b, hole_peaks, beat * fps, last if last is not None else 10**9, sampled, sharp)
+        elif len(named) >= 2:
             pieces = [(min(f), max(f), sorted(f, key=lambda i: -sharp[i])[:HOLE_FRAMES]) for _, f in named]
         else:
             frames = [i for i in sharpest if not neighbor_read(i)][:HOLE_FRAMES]
@@ -1082,6 +1196,12 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             titles, light, codes = candidates(frames, lo, hi)
             asks.append((codes, [gray[i] for i in frames]))
             pieces_of.append({"lo": lo, "hi": hi, "frames": frames, "titles": titles, "light": light, "neighbors": neighbors,
+                              "place": place, "color": {i: color[i] for i in frames}})
+        for lo, hi, frames in whole:  # uma carta inteira: pode ser outra cópia da vizinha
+            _, light, codes = candidates(frames, lo, hi, set())
+            titles = [reads[i] for i in sampled if lo <= i <= hi]  # o título de todos os quadros lidos dela, não só dos 3 mais nítidos
+            asks.append((codes, [gray[i] for i in frames]))
+            pieces_of.append({"lo": lo, "hi": hi, "frames": frames, "titles": titles, "light": light, "neighbors": set(), "whole": True,
                               "place": place, "color": {i: color[i] for i in frames}})
     checked = points_by_set(settings, asks, features, workers, lambda k, total: progress(0.5 + 0.5 * k / total, "Olhando os buracos da pilha"))
     out = []
@@ -1095,6 +1215,8 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
                     points[cid] = p
                     shown[cid] = piece["frames"][where.get(cid, 0)]
         result = decide(piece["titles"], piece["light"], points, printings_of, name_of_card, piece["neighbors"])
+        if piece.get("whole") and (not result or "card_id" not in result):
+            result = _like_neighbor(piece, ordered, out, card_of, name_of_card, beat * fps if beat else 0.0) or result
         if result:
             # o recorte é o quadro em que a carta decidida casou, não o mais nítido: esse podia mostrar a vizinha (na #105, a
             # Misty Rainforest certa saía com o recorte da Maelstrom seguinte)

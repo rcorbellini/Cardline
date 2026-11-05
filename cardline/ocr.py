@@ -208,12 +208,30 @@ def read_lines(crop: np.ndarray, band: tuple[float, float, float, float]) -> lis
 def title_of(text: str, names: dict[str, str]) -> tuple[str, float, float] | None:
     """`name_of` do título lido. Lido por linha (`read_lines`, as linhas separadas por "\\n"), o nome é procurado em cada linha e
     em cada par de linhas seguidas, nas duas ordens: no Lorcana o nome e a versão ficam em linhas próprias, e a leitura junta
-    também a linha do tipo ("Floodborn · Villain"). Vale a leitura mais parecida, e na mesma semelhança a de mais folga."""
-    lines = [line for line in text.split("\n") if line.strip()]
-    if len(lines) <= 1:
+    também a linha do tipo ("Floodborn · Villain"), às vezes na mesma linha da versão. Vale a leitura mais parecida, e na mesma
+    semelhança a de mais folga."""
+    if "\n" not in text:
         return name_of(text.strip(), names)
-    tries = lines + [f"{a} {b}" for a, b in zip(lines, lines[1:])] + [f"{b} {a}" for a, b in zip(lines, lines[1:])]
-    found = [r for r in (name_of(t, names) for t in tries) if r]
+    raw = [line.split() for line in text.split("\n") if line.split()]
+    # também sem os números soltos (o custo e a força impressos na mesma altura: "MAGIC BROOM 2"); com eles também, porque o nome
+    # só é comparado com os de comprimento parecido, e o nome cortado pelo polegar ("MBA 5 7" da Simba) ficava curto demais
+    bare = [w for w in ([t for t in words if not t.isdigit()] for words in raw) if w]
+    found = [r for r in (_title_tries(raw, names), _title_tries(bare, names)) if r]
+    return max(found, key=lambda r: (r[1], r[2])) if found else None
+
+
+def _title_tries(lines: list[list[str]], names: dict[str, str]) -> tuple[str, float, float] | None:
+    if len(lines) <= 1:
+        return name_of(" ".join(lines[0]), names) if lines else None
+    # cada linha, e cada par de linhas seguidas, nas duas ordens, com o começo da segunda (a versão colada à linha do tipo:
+    # "Illuminary Keeper Dreamborn · Broom"); o começo de uma linha sozinho, não ("Food Fight" da versão do Mickey Mouse - Food
+    # Fight Defender é o nome de outra carta)
+    starts = [[" ".join(words[:k]) for k in range(1, len(words) + 1)] for words in lines]
+    tries = [" ".join(words) for words in lines]
+    for k in range(len(lines) - 1):
+        first = " ".join(lines[k])
+        tries += [f"{first} {t}" for t in starts[k + 1]] + [f"{t} {first}" for t in starts[k + 1]]
+    found = [r for r in (name_of(t, names) for t in dict.fromkeys(tries)) if r]
     return max(found, key=lambda r: (r[1], r[2])) if found else None
 
 
