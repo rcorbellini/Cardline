@@ -427,17 +427,19 @@ def motion(info, quad, progress: Callable[[float | None, str], None] | None = No
     return out
 
 
-def motion_peaks(changes: list[tuple[float, float]], level: float = MOTION_PEAK) -> list[float]:
+def motion_peaks(changes: list[tuple[float, float]], level: float = MOTION_PEAK, at_max: bool = False) -> list[float]:
     """Os instantes em que a carta inteira se mexeu: o primeiro quadro de cada movimento acima de `level` (os quadros a até
-    `MOTION_JOIN_S` um do outro são o mesmo movimento)."""
-    peaks: list[float] = []
+    `MOTION_JOIN_S` um do outro são o mesmo movimento) ou, com `at_max`, o quadro em que ele foi maior: o instante da troca (o
+    começo do movimento pode ser a mão se preparando, e o corte caía 0,4 s antes da troca, com a carta saindo virando outra)."""
+    groups: list[list[tuple[float, float]]] = []
     last = -1e9
     for t, f in changes:
         if f >= level:
             if t - last > MOTION_JOIN_S:
-                peaks.append(t)
+                groups.append([])
+            groups[-1].append((t, f))
             last = t
-    return peaks
+    return [max(g, key=lambda tf: tf[1])[0] if at_max else g[0][0] for g in groups]
 
 
 def motion_cuts(records: list[dict], quad, key: Callable[[int], object], fps: float, peaks: list[float]) -> set[int]:
@@ -533,20 +535,23 @@ def _beat_pieces(a: int, b: int, peaks: list[float], beat: float, last: int, sam
     vídeo). O trecho com uma troca em cada ponta (um pico a até `RHYTHM_EDGE` compasso dela, ou o começo e o fim do vídeo) e de
     pelo menos `RHYTHM_PIECE` compasso é uma carta inteira: decide sem excluir a vizinha (é outra cópia dela). A ponta do buraco
     sem pico é o fim da carta de antes ou o começo da seguinte: não vira nada (o "Charge!" da #162 era o fim de um Mickey). Devolve
-    as cartas inteiras: (primeiro, último, quadros a conferir)."""
+    as cartas inteiras: (primeiro, último, quadros a conferir, encosta na ponta do vídeo)."""
     inside = sorted(p for p in peaks if a < p <= b)
     cuts = [a] + [math.ceil(p - 1e-6) for p in inside] + [b + 1]
-    edge = RHYTHM_EDGE * beat
+    edge = edge_s = RHYTHM_EDGE * beat
     whole = []
     for lo, nxt in zip(cuts, cuts[1:]):
         hi = nxt - 1
+        # a ponta do vídeo vale como troca (a primeira carta, sem pico antes), mas o que sobra depois da última troca pode ser a mesa:
+        # ali só vale carta decidida, não sugestão (`edge`)
         # a troca na ponta: o pico dentro do buraco, ou, na ponta colada a uma carta, um pico entre ela e o buraco (a carta de 2
         # quadros logo depois do pico dividia o compasso com o resto do buraco: uma Strength of a Raging Fire a mais na #162)
         starts = lo == 0 or (any(lo - 1 < p <= lo + edge for p in peaks) if lo == a else True)
         ends = hi >= last or (any(hi + 1 - edge <= p <= hi + 1 for p in peaks) if hi == b else True)
         frames = sorted((i for i in sampled if lo <= i <= hi), key=lambda i: -sharp[i])[:HOLE_FRAMES]
         if starts and ends and hi - lo + 1 >= RHYTHM_PIECE * beat and frames:
-            whole.append((lo, hi, frames))
+            edge = not any(abs(p - lo) <= edge_s for p in peaks) or not any(abs(p - (hi + 1)) <= edge_s for p in peaks)
+            whole.append((lo, hi, frames, edge))
     return whole
 
 
@@ -1089,10 +1094,16 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             known[cid] = row[0] if row else cid
         return known[cid]
 
+    special = games.get(game).foil_only
+
     def printings_of(name: str, version: str | None = None) -> list[str]:
-        rows = con.execute("SELECT id, set_code FROM cards WHERE game = ? AND name = ?" + (" AND version = ?" if version else ""),
-                           (game, name, version) if version else (game, name)).fetchall()
-        return [cid for cid, _ in sorted(rows, key=lambda r: (r[1] not in set_codes, not index_path(settings, r[1]).exists()))]
+        """As impressões do nome (e da versão), as preferidas primeiro: nos sets do scan, com índice, e a de raridade só em foil
+        (a encantada, de outra arte) por último. Sem a imagem para desempatar, fica a primeira: a Jafar - Striking Illusionist
+        lida pelo título na #162 saía encantada (3/208) em vez da lendária (3/42)."""
+        rows = con.execute("SELECT id, set_code, rarity, version FROM cards WHERE game = ? AND name = ?", (game, name)).fetchall()
+        if version:  # a versão escrita de outro jeito ('"Giant Fairy"', numa promo) é a mesma
+            rows = [r for r in rows if norm_name(r[3] or "") == norm_name(version)]
+        return [r[0] for r in sorted(rows, key=lambda r: (r[1] not in set_codes, not index_path(settings, r[1]).exists(), r[2] in special))]
 
     def look_alikes(ev: dict) -> set[str]:
         """Os nomes que aparecem entre as candidatas em `LOOK_ALIKE_FRAMES` quadros ou mais da cópia: a carta parecida com ela
@@ -1197,11 +1208,11 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
             asks.append((codes, [gray[i] for i in frames]))
             pieces_of.append({"lo": lo, "hi": hi, "frames": frames, "titles": titles, "light": light, "neighbors": neighbors,
                               "place": place, "color": {i: color[i] for i in frames}})
-        for lo, hi, frames in whole:  # uma carta inteira: pode ser outra cópia da vizinha
+        for lo, hi, frames, edge in whole:  # uma carta inteira: pode ser outra cópia da vizinha
             _, light, codes = candidates(frames, lo, hi, set())
             titles = [reads[i] for i in sampled if lo <= i <= hi]  # o título de todos os quadros lidos dela, não só dos 3 mais nítidos
             asks.append((codes, [gray[i] for i in frames]))
-            pieces_of.append({"lo": lo, "hi": hi, "frames": frames, "titles": titles, "light": light, "neighbors": set(), "whole": True,
+            pieces_of.append({"lo": lo, "hi": hi, "frames": frames, "titles": titles, "light": light, "neighbors": set(), "whole": True, "edge": edge,
                               "place": place, "color": {i: color[i] for i in frames}})
     checked = points_by_set(settings, asks, features, workers, lambda k, total: progress(0.5 + 0.5 * k / total, "Olhando os buracos da pilha"))
     out = []
@@ -1217,6 +1228,8 @@ def inspect_holes(settings, info, con, game: str, records: list[dict], events: l
         result = decide(piece["titles"], piece["light"], points, printings_of, name_of_card, piece["neighbors"])
         if piece.get("whole") and (not result or "card_id" not in result):
             result = _like_neighbor(piece, ordered, out, card_of, name_of_card, beat * fps if beat else 0.0) or result
+        if piece.get("edge") and result and "card_id" not in result:
+            result = None  # depois da última troca, a sugestão de leve é a mesa (a "Pete" do fim da #162)
         if result:
             # o recorte é o quadro em que a carta decidida casou, não o mais nítido: esse podia mostrar a vizinha (na #105, a
             # Misty Rainforest certa saía com o recorte da Maelstrom seguinte)

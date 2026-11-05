@@ -48,12 +48,15 @@ def check(con, cards: list[dict], run_dir: Path, progress, sets: list[str], inde
         if len(versions) < 2:
             continue
         keys: dict[str, str] = {}
-        for v in versions:  # uma chave por versão (`ocr.title_of` junta as linhas nas duas ordens): a folga é sobre outra versão
-            keys[ocr.norm_name(f"{c['name']} {v}")] = v
+        for v in sorted(versions):  # uma chave por versão (`ocr.title_of` junta as linhas nas duas ordens): a folga é sobre outra versão
+            keys.setdefault(ocr.norm_name(f"{c['name']} {v}"), v)
         found = ocr.title_of(text, keys)
-        if not found or found[0] == c["version"] or found[1] < MIN or found[2] < MARGIN:
+        # a mesma versão escrita de outro jeito no catálogo ('"Giant Fairy"', de uma promo, e 'Giant Fairy') não é outra: trocava a
+        # Tinker Bell da #162 pela promo, conforme a ordem do conjunto
+        if not found or ocr.norm_name(found[0]) == ocr.norm_name(c["version"]) or found[1] < MIN or found[2] < MARGIN:
             continue
-        chosen = sorted((r for r in rows if r[2] == found[0]), key=lambda r: (r[1] not in sets, not indexed(r[1]), r[1]))
+        chosen = sorted((r for r in rows if ocr.norm_name(r[2]) == ocr.norm_name(found[0])),
+                        key=lambda r: (r[1] not in sets, not indexed(r[1]), r[1]))
         row = db.card(con, chosen[0][0])
         old = c["card_id"]
         c.update(card_id=row["id"], set=row["set_code"], number=row["number"], name=row["name"], name_pt=row["name_pt"],

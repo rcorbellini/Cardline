@@ -1503,7 +1503,7 @@ def _pile_motion(s: Scan) -> None:
     changes = pile.motion(s.info, s.pile_quad, s.progress)
     peaks = pile.motion_peaks(changes)
     cuts = set(s.pile_cuts) | pile.motion_cuts(s.records, s.pile_quad, _art(s), s.fps, peaks)
-    beats = pile.motion_peaks(changes, pile.RHYTHM_PEAK)
+    beats = pile.motion_peaks(changes, pile.RHYTHM_PEAK, at_max=True)
     s.pile_beat = pile.rhythm(beats)
     if s.pile_beat is not None:  # vira as cartas num compasso: cada pico no compasso é uma troca de carta
         peaks = pile.on_beat(beats, s.pile_beat)

@@ -373,6 +373,9 @@ def test_a_swap_too_fast_to_read_is_cut_by_the_motion_of_the_pile():
     assert pile.motion_cuts(records([("jafar", 20)] * 5 + [None] * 3 + [("jafar", 6)] + [None] * 4), PLACE, key, 10, peaks) == set()
     # e um movimento pequeno (a mão parada por cima) não é pico
     assert pile.motion_peaks([(k / 30, 0.2) for k in range(30)]) == []
+    # o pico no quadro de maior movimento: o começo pode ser a mão se preparando, 0,4 s antes da troca
+    slow = [(0.0, 0.31), (0.2, 0.33), (0.4, 0.62), (0.45, 0.4)]
+    assert pile.motion_peaks(slow, 0.3) == [0.0] and pile.motion_peaks(slow, 0.3, at_max=True) == [0.4]
 
 
 def test_a_video_flipped_in_rhythm_has_one_card_per_beat():
@@ -397,16 +400,18 @@ def test_a_hole_in_a_video_in_rhythm_is_one_card_per_beat_even_with_the_name_of_
     sharp = {i: float(i % 5) for i in range(0, 80)}
     sampled = list(range(0, 80, 2))
     whole = pile._beat_pieces(10, 49, [21.0, 32.0, 43.0], 11.0, 79, sampled, sharp)
-    assert [(lo, hi) for lo, hi, _ in whole] == [(21, 31), (32, 42)]
+    assert [(w[0], w[1]) for w in whole] == [(21, 31), (32, 42)]
     # o trecho curto entre dois picos (menos da metade do compasso) não é uma carta inteira
-    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(10, 49, [21.0, 24.0, 43.0], 11.0, 79, sampled, sharp)] == [(24, 42)]
+    assert [(w[0], w[1]) for w in pile._beat_pieces(10, 49, [21.0, 24.0, 43.0], 11.0, 79, sampled, sharp)] == [(24, 42)]
     # o começo e o fim do vídeo contam como troca: a primeira carta, sem pico antes dela
-    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(0, 30, [11.0, 22.0], 11.0, 79, sampled, sharp)] == [(0, 10), (11, 21)]
-    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(60, 79, [68.0], 11.0, 79, sampled, sharp)] == [(68, 79)]
+    assert [(w[0], w[1]) for w in pile._beat_pieces(0, 30, [11.0, 22.0], 11.0, 79, sampled, sharp)] == [(0, 10), (11, 21)]
+    assert [(w[0], w[1]) for w in pile._beat_pieces(60, 79, [68.0], 11.0, 79, sampled, sharp)] == [(68, 79)]
+    assert pile._beat_pieces(60, 79, [68.0], 11.0, 79, sampled, sharp)[0][3]  # encosta no fim do vídeo: só carta decidida
+    assert not any(w[3] for w in pile._beat_pieces(10, 49, [21.0, 32.0, 43.0], 11.0, 79, sampled, sharp))
     # a carta de 2 quadros logo depois do pico (quadros 39 e 40, o pico no 38) é a carta desse compasso: o resto do buraco
     # (41 a 47, até o pico 48) não é outra
     assert pile._beat_pieces(41, 47, [38.0, 48.0], 10.0, 79, sampled, sharp) == []
-    assert [(lo, hi) for lo, hi, _ in pile._beat_pieces(41, 47, [40.5, 48.0], 10.0, 79, sampled, sharp)] == [(41, 47)]
+    assert [(w[0], w[1]) for w in pile._beat_pieces(41, 47, [40.5, 48.0], 10.0, 79, sampled, sharp)] == [(41, 47)]
 
 
 def test_the_pile_events_split_where_the_trace_says_a_copy_starts(monkeypatch):
@@ -597,6 +602,34 @@ def test_a_lorcana_hole_is_named_by_the_title_and_the_version_read_line_by_line(
                              lambda f, m: None)
     assert [(h["card_id"], h["by"]) for h in out] == [("smee", "título")]
     assert bands and all(b == (games.get("lorcana").title_band, True) for b in bands)
+
+
+def test_a_hole_named_by_the_title_does_not_take_the_enchanted_printing_without_the_picture(tmp_path, monkeypatch):
+    """A segunda Jafar da #162: "JAFAR / Striking Illusionist" lido no buraco, e a imagem sem pontos (o reflexo). A lendária (3/42)
+    e a encantada (3/208) têm o mesmo nome e a mesma versão; o empate caía na encantada, de outra arte."""
+    from cardline import db as dbm
+    from cardline.config import Settings
+
+    con = dbm.connect(tmp_path / "c.db")
+    dbm.upsert_card_rows(con, [
+        {"id": "jafar-208", "game": "lorcana", "set_code": "3", "number": "208", "name": "Jafar", "version": "Striking Illusionist", "rarity": "Enchanted"},
+        {"id": "jafar-42", "game": "lorcana", "set_code": "3", "number": "42", "name": "Jafar", "version": "Striking Illusionist", "rarity": "Legendary"},
+        {"id": "genie", "game": "lorcana", "set_code": "6", "number": "53", "name": "Genie", "version": "Wish Fulfilled"},
+        {"id": "mickey", "game": "lorcana", "set_code": "4", "number": "187", "name": "Mickey Mouse", "version": "Playful Sorcerer"}],
+        "2026-11-05T00:00:00")
+    gray = {3 + k: np.full((40, 30), k * 10, np.uint8) for k in range(6)}
+    color = {3 + k: np.zeros((40, 30, 3), np.uint8) for k in range(6)}
+    monkeypatch.setattr(pile, "_hole_crops", lambda *a: (gray, color))
+    monkeypatch.setattr(pile, "sharpness", lambda g: float(g[0, 0]))
+    monkeypatch.setattr(pile, "read_title", lambda crop, band, lines=False: "JAFAR 7\nStriking Illusionist\nFloodborn·Villain")
+    monkeypatch.setattr(pile, "card_points", lambda *a, **k: {})
+    import cardline.index
+    monkeypatch.setattr(cardline.index, "index_path", lambda settings, code: tmp_path)
+    entries = {0: ("genie", "6"), 1: ("mickey", "4")}
+    events = [{"card": 0, "frames": [{"i": 0}, {"i": 2}]}, {"card": 1, "frames": [{"i": 9}, {"i": 12}]}]
+    out = pile.inspect_holes(Settings(root=tmp_path), None, con, "lorcana", [], events, PLACE, entries.get, ["3", "4", "6"], 10, 100, 100,
+                             lambda f, m: None)
+    assert [(h["card_id"], h["by"]) for h in out] == [("jafar-42", "título")]
 
 
 def test_a_hole_does_not_take_the_look_alike_of_the_card_next_to_it(tmp_path, monkeypatch):

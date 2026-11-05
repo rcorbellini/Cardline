@@ -31,3 +31,19 @@ def test_on_the_gpu_the_frame_goes_back_to_the_source_format_before_the_filter(t
     assert _filter(info, (64, 48), 4.0) == "fps=4.0,format=yuv420p,scale=64:48:flags=area,format=rgb24"
     unknown = dataclasses.replace(info, pix_fmt=None)
     assert _decode(unknown) == [] and _filter(unknown, (64, 48), None) == "scale=64:48:flags=area,format=rgb24"
+
+
+def test_an_hlg_video_is_read_with_its_own_peak_and_no_compression(tmp_path):
+    """O HDR do Pixel (HLG) era lido com o pico em 100 nits e comprimido (hable): o brilho da foil virava arco-íris e a carta saía
+    lavada (as fotos dos exemplares da #162). Lido com o pico de 1000 nits, sem comprimir, a cor fica a da carta. O PQ continua
+    com a compressão (o pico dele é outro)."""
+    video = tmp_path / "hlg.mp4"
+    subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xC04080:size=64x48:rate=10", "-t", "1",
+                    "-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-color_trc", "arib-std-b67", "-color_primaries", "bt2020",
+                    "-colorspace", "bt2020nc", str(video)], check=True, capture_output=True)
+    info = probe(video)
+    assert info.hdr and "npl=1000" in _filter(info, (64, 48), None) and "tonemap=clip" in _filter(info, (64, 48), None)
+    pixel = next(read_frames(info, 48)).reshape(-1, 3).mean(axis=0)
+    assert abs(pixel[0] - 170) <= 12 and pixel[1] <= 12 and abs(pixel[2] - 75) <= 12  # com o pico em 100: (222, 0, 98)
+    pq = dataclasses.replace(info, transfer="smpte2084")
+    assert "tonemap=hable" in _filter(pq, (64, 48), None)

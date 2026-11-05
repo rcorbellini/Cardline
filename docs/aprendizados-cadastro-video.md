@@ -372,6 +372,15 @@ Números (bancada a partir das cópias guardadas, `--de events`): a #162 foi de 
 38 com a versão pelo título e **60 de 60** com o compasso (nenhuma a mais, nada para conferir). #88, #92 e #105 iguais; a #106
 ganhou a Island que faltava. Nenhuma carta a mais em nenhum.
 
+Depois (05/11/2026), as fotos dos exemplares da #162 saíam lavadas, com um arco-íris rosa e verde que o vídeo não mostra:
+
+| O que | Por que funcionou | Onde |
+|---|---|---|
+| **O HDR lido com o pico certo** | O HLG do Pixel era lido com o pico de 100 nits e comprimido pelo hable sem dessaturar: o brilho da foil virava arco-íris por cima da arte. Comparado com a imagem oficial, o pico de 1000 nits sem comprimir mostra a carta como ela é (o fundo verde-azulado e o Jafar escuro). Dessaturar (o padrão do hable) estoura para branco. Vale para tudo que lê o vídeo: o reconhecimento, as fotos, os clipes, o overlay e a prévia. O PQ continua como estava (sem vídeo para medir). Bancada: #33, #51 e #162 iguais (a #162 com as impressões melhores). | `video.tone_chain` |
+| **O pico do compasso no maior movimento** | Com a imagem mais contrastada, o começo do movimento (a mão se preparando) já passava do limiar, e o corte caía 0,4 s antes da troca: a carta saindo virava outra cópia (um Zeus a mais). O pico do compasso é o quadro de maior movimento. | `pile.motion_peaks` (`at_max`) |
+| **A encantada por último no empate** | A Jafar lida pelo título num buraco, sem pontos na imagem, empatava entre a lendária (3/42) e a encantada (3/208), e ficava a primeira do catálogo: a encantada. A raridade só em foil fica por último. | `pile.inspect_holes` (`printings_of`) |
+| **A versão escrita de outro jeito** | O catálogo tem a Tinker Bell - '"Giant Fairy"' (uma promo, com aspas) e a Giant Fairy: a versão pelo título via duas versões e trocava a carta pela promo, conforme a ordem de um conjunto. As versões são comparadas sem a pontuação. | `titleversion.py`, `pile.inspect_holes` |
+
 O que não deu:
 
 - **Afrouxar o `jump_back`** (mais quadros sem leitura na troca, o lugar de chegada medido onde a carta para): no limite em que

@@ -1,7 +1,7 @@
 """Leitura e escrita de vídeo via ffmpeg (por padrão o binário estático do imageio-ffmpeg).
 
-Vídeos HDR (HLG/PQ, como os do Pixel) são convertidos para SDR BT.709 com tone mapping,
-tanto para a análise quanto para o vídeo final.
+Vídeos HDR (HLG/PQ, como os do Pixel) são convertidos para SDR BT.709, tanto para a análise quanto para o vídeo final
+(`tone_chain`).
 """
 
 from __future__ import annotations
@@ -16,6 +16,18 @@ from pathlib import Path
 import numpy as np
 
 HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
+# HLG (o Pixel, o iPhone): o sinal lido com o pico de 1000 nits e levado ao BT.709 sem comprimir. Com o pico em 100 e o tone
+# mapping hable sem dessaturar, o brilho da foil virava um arco-íris rosa e verde por cima da arte e a carta saía lavada (as fotos
+# dos exemplares da #162); dessaturando, estourava para branco. PQ continua com o hable: o pico dele é outro.
+HLG_NPL = 1000
+
+
+def tone_chain(info: "VideoInfo", size: tuple[int, int] | None = None) -> str:
+    """Os filtros que levam o HDR ao SDR BT.709 (com o tamanho, se dado: o zscale redimensiona junto)."""
+    scale = f"w={size[0]}:h={size[1]}:" if size else ""
+    if info.transfer == "arib-std-b67":
+        return f"zscale={scale}t=linear:npl={HLG_NPL},format=gbrpf32le,zscale=p=bt709,tonemap=clip,zscale=t=bt709:m=bt709:r=tv"
+    return f"zscale={scale}t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
 TURNS = (0, 90, 180, 270)
 TURN_FILTERS = {90: "transpose=1", 180: "hflip,vflip", 270: "transpose=2"}  # no sentido do relógio
 
@@ -113,10 +125,7 @@ def _filter(info: VideoInfo, size: tuple[int, int], fps: float | None) -> str:
     chain = [f"fps={fps}"] if fps else []
     chain += [f"format={info.pix_fmt}"] if _hwaccel(info) else []
     if info.hdr:
-        chain.append(
-            f"zscale=w={w}:h={h}:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
-            "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
-        )
+        chain.append(tone_chain(info, (w, h)))
     else:
         chain.append(f"scale={w}:{h}:flags=area")
     if info.turn:
@@ -262,7 +271,7 @@ def preview_copy(src: Path, out: Path, short_side: int = 540) -> Path:
     info = probe(src)
     w, h = info.scaled(short_side)
     part = out.with_name(out.stem + ".parcial.mp4")
-    tone = "zscale=t=linear:npl=100,tonemap=hable,zscale=t=bt709:m=bt709:r=tv," if info.hdr else ""
+    tone = tone_chain(info) + "," if info.hdr else ""
     cmd = [ffmpeg_exe(), "-v", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
            "-vf", f"{tone}scale={w}:{h},fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
            "-g", "15", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(part)]

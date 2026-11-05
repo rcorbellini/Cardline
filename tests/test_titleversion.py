@@ -37,6 +37,15 @@ def test_the_version_read_in_the_title_fixes_the_one_the_picture_chose(tmp_path,
     assert cards[0]["alternatives"][0]["card_id"] == "lively" and cards[0]["renamed"]["from"] == "lively"
     # a versão que a imagem escolheu, lida, fica; e a leitura pela metade não troca
     assert [c["card_id"] for c in cards[1:]] == ["lively", "lively"]
+    # a mesma versão escrita com aspas numa promo ('"Giant Fairy"') não é outra versão: a Tinker Bell não vira a promo
+    dbm.upsert_card_rows(con, [
+        {"id": "tink", "game": "lorcana", "set_code": "1", "number": "193", "name": "Tinker Bell", "version": "Giant Fairy"},
+        {"id": "tink-promo", "game": "lorcana", "set_code": "coconut", "number": "18", "name": "Tinker Bell", "version": '"Giant Fairy"'},
+        {"id": "tink-flier", "game": "lorcana", "set_code": "6", "number": "43", "name": "Tinker Bell", "version": "Fast Flier"},
+    ], "2026-11-05T00:00:00")
+    reads["01"] = ["TINKER BELL", "Giant Fairy", "Floodborn"]
+    tink = {**card("01"), "card_id": "tink", "set": "1", "number": "193", "name": "Tinker Bell", "version": "Giant Fairy"}
+    assert titleversion.check(con, [tink], tmp_path, None, ["1"], lambda code: True) == 0 and tink["card_id"] == "tink"
     # sem o OCR, nada muda
     monkeypatch.setattr(ocr, "map_cards", lambda fn, items, progress, message: [None for _ in items])
     assert titleversion.check(con, [card("01")], tmp_path, None, ["4"], lambda code: True) == 0

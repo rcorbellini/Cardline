@@ -1102,7 +1102,7 @@ vídeos postados no YouTube (o nome do set entra junto). `admin_email` e `allowe
 - **Pipeline** (`pipeline.py`): passos com estado no banco (`runs`, `run_steps`) e artefatos na pasta do run.
   O servidor (`server.py`, FastAPI) roda uma pipeline por vez, cada uma num processo próprio
   (`cardline run ID`), e a página acompanha o progresso por polling.
-- **Overlay** (`overlay.py`): o ffmpeg decodifica (com tone mapping HDR→SDR para os vídeos HLG do Pixel), o
+- **Overlay** (`overlay.py`): o ffmpeg decodifica (com a conversão HDR→SDR para os vídeos HLG do Pixel: o pico de 1000 nits, sem comprimir, `video.tone_chain`), o
   Pillow desenha e o x264 codifica mantendo o áudio original. A capa congela o primeiro frame, escurecido e
   desfocado. O booster entra com um pop e um reflexo passando pelo pacote, e o painel com o set e o valor pago
   sobe logo depois. Com **As 3 cartas mais valiosas na capa**, as cartas do set que valem mais e podem sair no
