@@ -137,6 +137,7 @@ def copy(con: sqlite3.Connection, user_id: int, src: sqlite3.Row, limit: int | N
     fim da ordem. As cópias seguem o padrão do tipo (o deck exclusivo), porque a reserva é da sua coleção."""
     new = create(con, user_id, src["game"], src["name"], src["kind"], bool(src["foil_only"]), limit)
     with con:
+        con.execute("UPDATE lists SET format = ?, featured = ? WHERE id = ?", (src["format"], src["featured"], new))
         con.executemany("INSERT INTO list_cards(list_id, card_id, qty) VALUES (?, ?, ?)",
                         [(new, cid, qty) for cid, qty in members(con, src).items()])
         con.executemany("INSERT INTO list_side(list_id, card_id, qty) VALUES (?, ?, ?)",
@@ -144,11 +145,46 @@ def copy(con: sqlite3.Connection, user_id: int, src: sqlite3.Row, limit: int | N
     return new
 
 
+def deck_format(lst: sqlite3.Row | dict) -> dict | None:
+    """O formato do deck além do normal (as regras de `games.Game.deck_formats`, com a `key`), ou None no normal."""
+    key = lst["format"] if "format" in lst.keys() else None
+    fmt = games.get(lst["game"]).deck_formats.get(key or "") if lst["kind"] == "deck" else None
+    return {"key": key, **fmt} if fmt else None
+
+
+def deck_rules(lst: sqlite3.Row | dict) -> dict:
+    """As regras do deck da lista: as do jogo, com as do formato por cima (o Coconut: uma cópia, três tintas)."""
+    return {**games.get(lst["game"]).deck, **(deck_format(lst) or {})}
+
+
+def featured(lst: sqlite3.Row | dict) -> str | None:
+    """A carta especial do formato (a do Coconut), quando o formato tem uma e ela foi escolhida."""
+    fmt = deck_format(lst)
+    return lst["featured"] if fmt and fmt.get("featured_copies") else None
+
+
 def update(con: sqlite3.Connection, user_id: int, list_id: int, name: str | None = None,
-           foil_only: bool | None = None, exclusive: bool | None = None, tradable: bool | None = None) -> sqlite3.Row:
-    """Muda o nome e as opções."""
+           foil_only: bool | None = None, exclusive: bool | None = None, tradable: bool | None = None,
+           format: str | None = None, featured: str | None = None) -> sqlite3.Row:
+    """Muda o nome e as opções. No deck, `format` é o formato ("normal" ou um de `Game.deck_formats`) e `featured` a
+    carta especial dele (a do Coconut: uma carta do deck; "" tira a escolha)."""
     lst = get(con, user_id, list_id)
     sets = {}
+    if format is not None:
+        if lst["kind"] != "deck":
+            raise ValueError("Só o deck tem formato.")
+        g = games.get(lst["game"])
+        if format not in ("normal", *g.deck_formats):
+            raise ValueError(f"O {g.short} não tem o formato {format}.")
+        sets["format"] = None if format == "normal" else format
+        if format == "normal":
+            sets["featured"] = None
+    if featured is not None:
+        if lst["kind"] != "deck":
+            raise ValueError("Só o deck tem a carta especial.")
+        if featured and featured not in members(con, lst):
+            raise ValueError("A carta especial precisa estar no deck: ponha a carta nele antes.")
+        sets["featured"] = featured or None
     if name is not None:
         sets["name"] = _name(name)
     if foil_only is not None and lst["kind"] == "colecao":
@@ -682,20 +718,26 @@ def warnings(con: sqlite3.Connection, lst: sqlite3.Row, want: dict[str, int]) ->
     if lst["kind"] != "deck" or not want:
         return []
     g = games.get(lst["game"])
-    rules = g.deck
+    rules, fmt = deck_rules(lst), deck_format(lst)
+    who = f"o {fmt['name']}" if fmt else f"o {g.short}"
     cards = {r["id"]: r for r in con.execute(
         f"SELECT * FROM cards WHERE id IN ({','.join('?' * len(want))})", list(want))}
     total = sum(want.values())
     out = []
     if rules.get("exact") and total != rules["size"]:
-        out.append(f"O deck tem {total} cartas: o {g.short} pede exatamente {rules['size']}.")
+        out.append(f"O deck tem {total} cartas: {who} pede exatamente {rules['size']}.")
     elif total < rules["size"]:
         out.append(f"O deck tem {total} {'carta' if total == 1 else 'cartas'}: o mínimo é {rules['size']}.")
+    special = featured(lst)
+    if fmt and fmt.get("featured_copies") and not special:
+        out.append(f"Escolha a carta do {fmt['name']} em “Editar a lista”.")
     free = rules.get("unlimited")
     for cid, n in want.items():
         c = cards.get(cid)
-        if c is not None and n > rules["copies"] and not (free and free in (c["type"] or "")):
-            out.append(f"{db.display_name(c)}: {n} cópias (o máximo é {rules['copies']}).")
+        top = rules.get("featured_copies", rules["copies"]) if cid == special else rules["copies"]
+        if c is not None and n > top and not (free and free in (c["type"] or "")):
+            where = f" no {fmt['name']}" if fmt else ""
+            out.append(f"{db.display_name(c)}: {n} {'cópia' if n == 1 else 'cópias'} (o máximo é {top}{where}).")
     if rules.get("colors"):
         colors = sorted({i for c in cards.values() for i in (c["ink"] or "").split("/") if i})
         if len(colors) > rules["colors"]:
@@ -735,6 +777,7 @@ def summary(con: sqlite3.Connection, lst: sqlite3.Row, have: dict[str, int], pri
     return {
         "id": lst["id"], "name": lst["name"], "kind": lst["kind"], "game": lst["game"],
         "foil_only": bool(lst["foil_only"]), "exclusive": bool(lst["exclusive"]), "tradable": bool(lst["tradable"]), "updated_at": lst["updated_at"],
+        "format": lst["format"] or "normal", "featured": featured(lst),
         "total": main["total"], "have": main["have"], "busy": main["busy"],
         "busy_in": [{"id": i, "name": names.get(i, "?"), "n": n} for i, n in by_list.most_common()],
         "missing_usd": main["missing_usd"] + (side["missing_usd"] if side else 0),

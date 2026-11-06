@@ -78,9 +78,18 @@ vídeo pronto, e onde cada coisa mora.
      casaram (`Match.points`), e o que casa com outra parte do mesmo objeto vira mais uma sugestão dele. Cada objeto
      vai para `unsure` (`reason: "product"`); `packs.resolve_product` o transforma num item com `product: true`, que
      `sealed.price_packs` cota pelo produto e `register_packs` registra à parte dos boosters do set.
+   - O **carrossel** (`carousel.py`, `options.output = "carousel"`): `deckart.render_carousel` monta o `carousel.Deck` (o
+     formato e a carta especial vêm da lista como ela está agora, `lists.deck_format`/`lists.featured`; o link do QR é o
+     `public_url` + `/@handle#/colecao/listas/<id>`), baixa a imagem grande da carta da capa (`<id>.large<ext>`, ao lado da do
+     catálogo; sem rede, a do catálogo) e grava as páginas, o ZIP e a capa em `deck.jpg` (o feed usa). As opções ficam em
+     `options.carousel` (`carousel.clean`: só o que difere de `DEFAULTS`), mudam pelo `PATCH /api/runs/{id}` (`carousel`)
+     e vão para `prefs.carousel` sem a capa. `carousel.layout` diz quantas cartas cabem (18 na primeira página da lista com
+     as pílulas e a curva, 24 sem elas, 30 nas seguintes) e `paginate` reparte, guardando uma linha na última para o QR. O
+     formato do deck é `lists.format` (NULL é o normal) e `lists.featured` (a carta do Coconut), esquema 48; as regras do
+     formato ficam em `games.Game.deck_formats` e entram em `lists.deck_rules` e nos avisos.
    - O **deck** (`deckart.py`, "Exportação" na página) não tem vídeo enviado: `create_deck_run` cria a pipeline a partir de um
      deck ou de uma coleção da aba Listas (o `video` fica vazio e o `video_sha1` é uma marca única), com três passos.
-     `options.output` diz o que sai (`image` ou `video`; as de antes da escolha geram os dois) e dá o nome do último passo
+     `options.output` diz o que sai (`image`, `video` ou `carousel`; as de antes da escolha geram os dois) e dá o nome do último passo
      (`pipeline.label` com as opções); `options.background` é o fundo (`deckart.backdrop`: o do site com as cartas a 20%
      (`site_backdrop(cards=)`), liso, a arte da carta mais cara ou o `fundo.jpg` enviado). `update_deck_option` muda os dois
      depois e marca o último passo para gerar de novo. O vídeo no estilo desenho (o padrão) usa as mãos do modelo de desenho

@@ -60,7 +60,7 @@ PER_CARD = (0.5, 1.3)  # segundos de cada carta na pilha (o mínimo e o máximo)
 INTRO = 1.0  # a pilha parada com o nome do deck, antes da primeira carta sair
 FINALE = 4.5  # a imagem do deck no fim
 SWIPE_VOLUME = 0.35
-OUTPUTS = ("image", "video")  # o que a pipeline gera: a imagem (a grade com o valor total) ou o vídeo da pilha
+OUTPUTS = ("image", "video", "carousel")  # o que a pipeline gera: a imagem (a grade com o valor total), o vídeo da pilha ou o carrossel
 # o fundo: o do site com as cartas bem apagadas (o padrão), só as cores do jogo, a arte da carta mais cara, desfocada, ou
 # uma imagem enviada pela pessoa (`fundo.jpg` na pasta da pipeline)
 BACKGROUNDS = ("padrao", "liso", "carta", "foto", "mesa")  # "mesa": o playmat do estilo realista (o padrão dele)
@@ -164,7 +164,9 @@ def entries(settings: Settings, con, scan: dict) -> list[dict]:
                 img = None
         name = (row["name"] if row else cid) or cid
         out.append({"card_id": cid, "name": name, "version": row["version"] if row else None, "qty": count[cid],
-                    "price_usd": price.get(cid), "image": img})
+                    "price_usd": price.get(cid), "image": img, "type": row["type"] if row else None,
+                    "cost": row["cost"] if row else None, "ink": row["ink"] if row else None,
+                    "set": row["set_code"] if row else None})
     return out
 
 
@@ -1064,6 +1066,69 @@ def noun_of(scan: dict) -> tuple[str, str]:
     return "do deck", "no deck"
 
 
+def _large_art(settings: Settings, con, card_id: str) -> Image.Image | None:
+    """A imagem grande da carta (a capa do carrossel mostra a arte em tamanho grande), guardada ao lado da do catálogo
+    (`<id>.large<ext>`); sem rede ou sem o endereço, None (a capa usa a do catálogo)."""
+    from . import lorcast, tcgdex
+    from .catalog import download_converted
+    from .index import image_path
+
+    row = con.execute("SELECT * FROM cards WHERE id = ?", (card_id,)).fetchone()
+    if row is None or not row["image_large"]:
+        return None
+    small = image_path(settings, row["set_code"], card_id)
+    path = small.with_name(f"{small.stem}.large{small.suffix}")
+    if not path.exists():
+        try:
+            (download_converted if tcgdex.is_backup(row["image_large"]) else lorcast.download)(row["image_large"], path)
+        except OSError:
+            return None
+    try:
+        return Image.open(path).convert("RGBA")
+    except OSError:
+        return None
+
+
+def carousel_deck(settings: Settings, con, run, scan: dict, items: list[dict], name: str) -> "carousel.Deck":
+    """O deck para o carrossel: o formato e a carta especial vêm da lista como ela está agora (o dono pode ter escolhido o
+    Coconut depois de ler o deck), e o endereço do deck no cardline sai do @ do dono."""
+    from . import carousel
+
+    list_id = (scan.get("deck") or {}).get("list") or json.loads(run["options"]).get("list")
+    lst = con.execute("SELECT * FROM lists WHERE id = ? AND user_id = ?", (list_id, run["user_id"])).fetchone() if list_id else None
+    user = con.execute("SELECT handle FROM users WHERE id = ?", (run["user_id"],)).fetchone() if run["user_id"] else None
+    handle = user["handle"] if user else None
+    link = (f"{settings.public_url.rstrip('/')}/@{handle}#/colecao/listas/{list_id}" if handle and list_id and settings.public_url
+            else None)
+    return carousel.Deck(name, run["game"], items, lists_mod.deck_format(lst) if lst else None,
+                         lists_mod.featured(lst) if lst else None, handle, link)
+
+
+def render_carousel(settings: Settings, con, run, folder: Path, scan: dict, items: list[dict], name: str, options: dict,
+                    progress) -> str:
+    """O carrossel: as páginas em PNG (`carrossel/01.png`…), o ZIP com todas e a capa em `deck.jpg` (a do feed)."""
+    from . import carousel
+
+    for old in ("overlay.mp4", "overlay.jpg", "overlay.json"):  # trocou do vídeo para o carrossel: o vídeo de antes sai
+        (folder / old).unlink(missing_ok=True)
+    opts = carousel.opts_of(options)
+    deck = carousel_deck(settings, con, run, scan, items, name)
+    cover = next((x for x in items if x["card_id"] == opts["cover"]), None) or next(
+        x for x in items if x["card_id"] == carousel.featured_default(items))
+    progress(0.05, "Baixando a arte da capa")
+    cover["art"] = _large_art(settings, con, cover["card_id"])
+    progress(0.15, "Montando as páginas")
+    pages = carousel.render(deck, Theme.of(options.get("colors")), opts)
+    progress(0.85, "Gravando as páginas")
+    carousel.write(folder, pages)
+    first = pages[0] if pages[0].width == carousel.BASE[0] else pages[0].resize(carousel.BASE, Image.LANCZOS)
+    tmp = folder / "deck.part.jpg"
+    first.save(tmp, quality=92)
+    tmp.replace(folder / "deck.jpg")
+    w, h = pages[0].size
+    return f"{len(pages)} páginas ({w}×{h}) · {len(items)} cartas diferentes"
+
+
 def render_deck(settings: Settings, con, run, folder: Path, money: Money, progress, brand: bool) -> str:
     """O passo "Gerar a imagem" (ou "o vídeo") da pipeline deck: `deck.jpg` e, com o vídeo, `overlay.mp4` (com a capa
     `overlay.jpg`). O vídeo termina na imagem, então ela sai sempre; só a escolhida aparece na página."""
@@ -1080,6 +1145,11 @@ def render_deck(settings: Settings, con, run, folder: Path, money: Money, progre
     photo = folder / PHOTO_NAME
     noun, noun_in = noun_of(scan)
     name = (scan.get("deck") or {}).get("name") or run["video_name"] or "Deck"
+    if output == "carousel":
+        return render_carousel(settings, con, run, folder, scan, items, name, options, progress)
+    from . import carousel
+
+    carousel.remove(folder)  # trocou do carrossel para a imagem ou o vídeo: as páginas de antes saem
     progress(0.02, "Montando a imagem")
     if format_of(options) == "stories":
         image = render_story(items, name, run["game"], money, theme, brand, opening_day(run),

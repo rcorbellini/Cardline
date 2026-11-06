@@ -1211,6 +1211,17 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   grade, desenhada entre 190 px livres em cima e 230 px embaixo (`STORY_SAFE`: os botões e a legenda do Instagram), sobre o
   fundo inteiro. A escolha fica em `prefs.deck_format`, e o Exportar do menu da lista já vem nela. Na página, a imagem tem
   `max-height: 80vh`, para a de 9:16 não passar da tela.
+- **O carrossel (06/11/2026, pedido do dono com um post de carrossel de deck como referência de estrutura):** a terceira
+  saída do Exportar. A estrutura veio da referência (capa com a arte, a primeira página com o bloco de topo, as pílulas e a
+  curva, a grade de 6 colunas com o selo "1X"), e a identidade é a do cardline: o azul e o dourado (ou as cores escolhidas)
+  no escuro, o creme no claro, a Poppins no texto e a Anton (já no projeto, OFL) nos títulos. Na página da pipeline, as
+  páginas ficam lado a lado e rolam de lado (`.carpages`, `scroll-snap`, como o carrossel no Instagram), cada uma com
+  "Baixar a N", e o **Baixar todas (ZIP)** embaixo. As opções são `.vidbar` como as da imagem; com três botões no Formato,
+  a linha não cabia em 320 px: no `.videobox`, a `.vidbar` com `.seg` quebra a linha e os botões ficam à direita (o mesmo
+  do "Onde assistir"). A arte da capa: as imagens do catálogo são pequenas (488 px no Lorcana, 674 px na grande), então a
+  arte nítida fica numa janela arredondada e a página inteira é a mesma arte desfocada, tingindo o fundo (35% no escuro,
+  16% no creme: mais que isso turva o claro). O local de Lorcana vem deitado na imagem e é endireitado antes do recorte. A
+  Poppins não tem a seta "→": ela é desenhada.
 - **No Início (03/11/2026, pedido do dono):** a exportação pronta vira um story como o da abertura (`feed.RUN_KINDS`): o
   primeiro slide é a imagem inteira (`.slide.export`, `object-fit: contain`, sem cortar o 3:4) ou o vídeo com `controls`; depois
   vêm as cartas uma vez cada, com o selo da quantidade (`.slideqty`) no canto da carta em 2,5D.

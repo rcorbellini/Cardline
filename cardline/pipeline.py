@@ -68,7 +68,7 @@ KINDS = {
 KIND_LABELS = {"lacrados": {"scan": "Identificar boosters", "prices": "Preço dos boosters", "commit": "Registrar nos selados"},
                "deck": {"scan": "Ler a lista", "prices": "Preço das cartas", "overlay": "Gerar a imagem e o vídeo"}}
 # o passo que gera, na pipeline deck, pelo que a pessoa escolheu (as de antes da escolha geram os dois)
-DECK_OUTPUT_LABELS = {"image": "Gerar a imagem", "video": "Gerar o vídeo"}
+DECK_OUTPUT_LABELS = {"image": "Gerar a imagem", "video": "Gerar o vídeo", "carousel": "Gerar o carrossel"}
 VIDEO_KINDS = ("abertura", "lacrados")  # os tipos que geram vídeo com overlay sobre o vídeo enviado (o Estúdio mexe nele)
 POST_KINDS = (*VIDEO_KINDS, "deck")  # os que podem ir para as redes (o deck gera o vídeo dele sem vídeo enviado)
 
@@ -333,16 +333,16 @@ def create_run(
 def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency: str | None = None, colors: dict | None = None,
                     brand: bool = True, hold: bool = False, output: str = "image", background: str | None = None,
                     style: str | None = None, template: int | str | None = None, format: str | None = None,
-                    sleeve: str | None = None) -> int:
-    """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total) e o vídeo (a pilha
-    tirada carta a carta) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
+                    sleeve: str | None = None, carousel: dict | None = None) -> int:
+    """Cadastra na fila a pipeline "deck": a imagem (a grade das cartas com a quantidade e o valor total), o vídeo (a pilha
+    tirada carta a carta) ou o carrossel (`carousel` são as opções dele) de um deck da aba Listas. Não há vídeo enviado: o `video` fica vazio e o `video_sha1` é uma marca
     única (a coluna não aceita repetido). As cartas são as da lista quando a pipeline lê o deck (o passo "Ler o deck")."""
     con = db.connect(settings.db_path)
     lst = lists_mod.get(con, user_id, list_id)
     from .deckart import BACKGROUNDS, OUTPUTS
 
     if output not in OUTPUTS:
-        raise ValueError("Escolha a imagem ou o vídeo.")
+        raise ValueError("Escolha a imagem, o vídeo ou o carrossel.")
     if background is not None and background not in BACKGROUNDS:
         raise ValueError(f"Fundo desconhecido: {background}.")
     style, format = _deck_style(style), _deck_format(format)
@@ -350,6 +350,11 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
     sleeve = _deck_sleeve(sleeve) if style else None
     if not lists_mod.members(con, lst):
         raise ValueError("A lista está vazia: ponha as cartas nela antes.")
+    from . import carousel as carousel_mod
+
+    carousel = carousel_mod.clean(carousel) if output == "carousel" else None
+    if carousel:
+        carousel.pop("cover", None)  # a carta da capa é de um deck: não vem de outra pipeline
     options = {"overlay": True, "currency": (currency or settings.currency).upper(), "list": lst["id"], "list_name": lst["name"],
                "list_kind": lst["kind"], "output": output}
     if background:
@@ -362,6 +367,8 @@ def create_deck_run(settings: Settings, user_id: int, list_id: int, *, currency:
             options["template"] = template
         if sleeve:
             options["sleeve"] = sleeve
+    if carousel:
+        options["carousel"] = carousel
     if colors:
         options["colors"] = colors
     if not brand:
@@ -1423,9 +1430,10 @@ def update_base(settings: Settings, run_id: int, on: bool | None = None, name: s
 
 
 def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None:
-    """Na pipeline deck, muda o que ela gera (`output`: a imagem ou o vídeo), a proporção da imagem (`format`), o fundo
-    (`background`), o estilo do vídeo (`style`), o modelo do realista (`template`) ou a cor da sleeve (`sleeve`); a imagem
-    (ou o vídeo) fica desatualizada até gerar de novo."""
+    """Na pipeline deck, muda o que ela gera (`output`: a imagem, o vídeo ou o carrossel), a proporção da imagem
+    (`format`), o fundo (`background`), o estilo do vídeo (`style`), o modelo do realista (`template`), a cor da sleeve
+    (`sleeve`) ou as opções do carrossel (`carousel`, `carousel.clean`); a imagem (ou o vídeo) fica desatualizada até
+    gerar de novo."""
     from .deckart import BACKGROUNDS, OUTPUTS
 
     con = db.connect(settings.db_path)
@@ -1437,7 +1445,7 @@ def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None
     if run["status"] in ("queued", "running"):
         raise RuntimeError("A pipeline está rodando; espere terminar para mudar.")
     if key == "output" and value not in OUTPUTS:
-        raise ValueError("Escolha a imagem ou o vídeo.")
+        raise ValueError("Escolha a imagem, o vídeo ou o carrossel.")
     if key == "background":
         if value not in BACKGROUNDS:
             raise ValueError(f"Fundo desconhecido: {value}.")
@@ -1449,6 +1457,10 @@ def update_deck_option(settings: Settings, run_id: int, key: str, value) -> None
         value = _deck_sleeve(value)
     if key == "format":
         value = _deck_format(value)
+    if key == "carousel":
+        from .carousel import clean
+
+        value = clean(value)
     options = json.loads(run["options"])
     if options.get(key) == value:
         return

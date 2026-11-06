@@ -697,7 +697,7 @@ function feedTitle(x) {
     return `Cadastrou ${l.kind === 'deck' ? 'o deck' : 'a coleção'} “${esc(l.name)}” com ${plural(x.cards, 'carta', 'cartas')}`;
   }
   if (x.kind === 'run' && x.run_kind === 'cadastro' && x.lists?.length) return `Cadastrou ${plural(x.cards, 'carta', 'cartas')} em ${x.lists.map(l => `“${esc(l.name)}”`).join(', ').replace(/, ([^,]*)$/, ' e $1')}`;
-  if (x.kind === 'run' && x.run_kind === 'deck') return `${x.output === 'video' ? 'O vídeo' : 'A imagem'} ${x.list_kind === 'colecao' ? 'da coleção' : 'do deck'} “${esc(x.list_name || '')}”`;
+  if (x.kind === 'run' && x.run_kind === 'deck') return `${({ video: 'O vídeo', carousel: 'O carrossel' })[x.output] || 'A imagem'} ${x.list_kind === 'colecao' ? 'da coleção' : 'do deck'} “${esc(x.list_name || '')}”`;
   if (x.kind === 'run' && x.run_kind === 'cadastro') return `Cadastrou ${plural(x.cards, 'carta', 'cartas')}${sets ? ` de ${esc(sets)}` : ''}`;
   if (x.kind === 'run') return `Registrou ${plural(x.items, 'selado', 'selados')}${x.names?.length ? `: ${x.names.map(([n, k]) => `${k}× ${esc(n)}`).join(', ')}` : ''}`;
   const what = x.list_kind === 'deck' ? 'o deck' : 'a lista';
@@ -2571,8 +2571,8 @@ function renderRun() {
   // mudou uma opção: o vídeo fica desatualizado, e o refazer fica aqui, junto das opções (o mesmo "resume" do rodapé dos passos)
   const videoOnly = ['overlay', 'narrate'].includes((r.resume_from || '').split(':')[0]);
   const pend = canRun && r.status === 'stale' && ['overlay', 'narrate'].some(n => r.steps.find(s => s.name === n)?.status === 'stale')
-    ? deck ? `<div class="vidpend"><p><b>${deckOut === 'video' ? 'Vídeo desatualizado.' : 'Imagem desatualizada.'}</b> As mudanças entram quando ${deckOut === 'video' ? 'ele for gerado' : 'ela for gerada'} de novo.</p>
-      <button class="btn ghost small" data-action="resume">${deckOut === 'video' ? 'Gerar o vídeo' : deckOut === 'image' ? 'Gerar a imagem' : 'Gerar de novo'}</button></div>`
+    ? deck ? `<div class="vidpend"><p><b>${({ video: 'Vídeo desatualizado.', carousel: 'Carrossel desatualizado.' })[deckOut] || 'Imagem desatualizada.'}</b> As mudanças entram quando ${deckOut === 'video' || deckOut === 'carousel' ? 'ele for gerado' : 'ela for gerada'} de novo.</p>
+      <button class="btn ghost small" data-action="resume">${({ video: 'Gerar o vídeo', image: 'Gerar a imagem', carousel: 'Gerar o carrossel' })[deckOut] || 'Gerar de novo'}</button></div>`
     : `<div class="vidpend"><p><b>Vídeo desatualizado.</b> ${videoOnly ? 'As mudanças entram quando ele for gerado, sem identificar as cartas outra vez.'
       : 'As mudanças entram quando a pipeline for reprocessada, junto com as edições das cartas.'}</p>
       <button class="btn ghost small" data-action="resume">${videoOnly ? 'Gerar o vídeo' : 'Reprocessar'}</button></div>` : '';
@@ -2600,10 +2600,19 @@ function renderRun() {
          ${r.poster ? `poster="${esc(r.poster)}?v=${encodeURIComponent(overlayStep.finished_at || '')}"` : ''}></video>
        <p class="muted" style="font-size:13px"><a href="${esc(vsrc)}" download="pipeline-${r.id}-${mode === 'narrated' ? 'editado' : 'overlay'}.mp4">Baixar ${mode === 'narrated' ? 'vídeo editado' : 'vídeo com overlay'}</a></p>` : '') + optRows + (deck ? '' : pend));
   // o deck tem também a imagem (a grade com o valor total), em cima do vídeo
-  const deckImage = deck && r.image && overlayStep?.status !== 'running' ? `<a class="deckimg" href="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" target="_blank" rel="noopener">
+  const v = `?v=${encodeURIComponent(overlayStep?.finished_at || '')}`;
+  // o carrossel: as páginas lado a lado (rolam de lado, como no Instagram), uma a uma para baixar, e o ZIP com todas
+  const deckPages = deck && deckOut === 'carousel' && r.carousel?.pages.length && overlayStep?.status !== 'running'
+    ? `<ol class="carpages" aria-label="As páginas do carrossel">${r.carousel.pages.map((src, i) => `<li><a href="${esc(src)}${v}" target="_blank" rel="noopener">
+        <img src="${esc(src)}${v}" alt="Página ${i + 1} de ${r.carousel.pages.length} do carrossel ${esc(r.video_name)}" loading="lazy"></a>
+        <a class="muted carpage" href="${esc(src)}${v}" download="carrossel-${r.id}-${String(i + 1).padStart(2, '0')}.png">Baixar a ${i + 1}</a></li>`).join('')}</ol>
+      <p class="carzip"><a class="btn ghost small" href="${esc(r.carousel.zip)}${v}" download="carrossel-${r.id}.zip">Baixar todas (ZIP)</a>
+        <span class="muted">${plural(r.carousel.pages.length, 'página', 'páginas')}, na ordem de postar</span></p>` : '';
+  const deckImage = deckPages || (deck && r.image && overlayStep?.status !== 'running' && deckOut !== 'carousel') ? deckPages || `<a class="deckimg" href="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" target="_blank" rel="noopener">
       <img src="${esc(r.image)}?v=${encodeURIComponent(overlayStep?.finished_at || '')}" alt="A imagem do deck ${esc(r.video_name)}, com o valor total" loading="lazy"></a>
     <p class="muted" style="font-size:13px"><a href="${esc(r.image)}" download="deck-${r.id}.jpg">Baixar a imagem</a></p>` : '';
   const deckWhat = { image: ['A imagem', 'A imagem aparece', 'Ainda sem a imagem.'], video: ['O vídeo', 'O vídeo aparece', 'Ainda sem o vídeo.'],
+    carousel: ['O carrossel', 'O carrossel aparece', 'Ainda sem o carrossel.'],
     both: ['A imagem e o vídeo', 'A imagem e o vídeo aparecem', 'Ainda sem imagem e vídeo.'] }[deckOut] || [];
   const deckWait = deck && !deckImage && !(vsrc && overlayStep?.status !== 'running') ? `<p class="muted">${active(r) ? `${deckWhat[1]} aqui quando a pipeline terminar.` : deckWhat[2]}</p>` : '';
   // o formato e o fundo da exportação mudam depois: fica desatualizada, e o "Gerar de novo" aparece embaixo
@@ -2616,7 +2625,8 @@ function renderRun() {
       `<button data-action="deck-style" data-style="${k}" aria-pressed="${(r.options?.style || 'desenho') === k}" ${active(r) ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>` : ''}
     ${deckOut === 'video' && r.options?.style === 'realista' && (S.meta?.video_bases?.length || 0) > 1 ? `<div class="vidbar"><span>Modelo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-template" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(runTemplateName(r))}</span>${MENU_CHEVRON}</button></div>` : ''}
     ${deckOut === 'video' && runChroma(r) ? `<div class="vidbar"><span>Sleeve</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-sleeve" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}>${swatch(r.options?.sleeve)}<span>${esc(sleeveName(r.options?.sleeve))}</span>${MENU_CHEVRON}</button></div>` : ''}
-    ${deckOut === 'video' && r.options?.style === 'realista' && !runChroma(r) ? '' : `<div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>`}
+    ${deckOut === 'carousel' ? carouselOpts(r) : ''}
+    ${deckOut === 'carousel' || (deckOut === 'video' && r.options?.style === 'realista' && !runChroma(r)) ? '' : `<div class="vidbar"><span>Fundo</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-bg" aria-haspopup="menu" aria-expanded="false" ${active(r) ? 'disabled' : ''}><span>${esc(bgName)}</span>${MENU_CHEVRON}</button></div>`}
     <input type="file" id="r-deckphoto" accept="image/jpeg,image/png,image/webp" hidden>` : '';
   patch($('#r-video'), videoBody || deckImage || deckWait || deckOpts ? `<section class="panel videobox" aria-labelledby="video-title"><div class="blockhead"><h3 id="video-title">${deck ? deckWhat[0] : 'O vídeo'}</h3></div>${deckImage}${deckWait}${videoBody}${deckOpts}${deck ? pend : ''}</section>` : '');
   renderOriginal(r);
@@ -2700,6 +2710,38 @@ function renderRun() {
 }
 
 // ---- deck: as cartas da lista uma vez cada, com quantas e o preço (a edição é na própria lista) ----
+// as opções do carrossel na página da exportação: cada uma marca o carrossel como desatualizado (o "Gerar o carrossel")
+function carouselOpts(r) {
+  const o = carOpts(r), off = active(r) ? 'disabled' : '';
+  const seg = (key, label, items) => `<div class="vidbar"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${items.map(([k, t]) =>
+    `<button data-action="deck-car" data-key="${key}" data-v="${esc(JSON.stringify(k))}" aria-pressed="${o[key] === k}" ${off}>${t}</button>`).join('')}</div></div>`;
+  const sw = (key, label) => `<div class="vidbar"><span>${label}</span><input type="checkbox" role="switch" class="switch" data-car-switch="${key}" ${o[key] ? 'checked' : ''} ${off} aria-label="${label}"></div>`;
+  const cover = r.card_info?.[o.cover];
+  return seg('theme', 'Tema', [['dark', 'Escuro'], ['light', 'Claro']])
+    + `<div class="vidbar"><span>Capa</span><button type="button" class="fieldbtn menusel deckbg" data-menu="deck-cover" aria-haspopup="menu" aria-expanded="false" ${off}><span>${esc(cover ? cardName(cover) : 'A carta de destaque')}</span>${MENU_CHEVRON}</button></div>`
+    + sw('stats', 'Tipos e curva de custo')
+    + seg('lang', 'Textos', [['pt', 'Português'], ['en', 'Inglês']])
+    + sw('qr', 'QR code do deck no fim')
+    + seg('scale', 'Tamanho', [[1, '1080 px'], [2, '2160 px']]);
+}
+async function setCarousel(r, key, value) {
+  const now = { ...(r.options?.carousel || {}), [key]: value };
+  await api(`/api/runs/${r.id}`, json({ carousel: now }, 'PATCH'));
+  if (S.me?.prefs && key !== 'cover') { const { cover, ...keep } = now; S.me.prefs = { ...S.me.prefs, carousel: keep }; }  // a próxima começa assim
+}
+MENUS['deck-cover'] = () => {  // a carta da capa: a de destaque (a mais copiada, depois a de maior custo) ou uma do deck
+  const r = S.run, now = carOpts(r).cover, ids = [...new Set((r.cards || []).map(x => x.card))];
+  const pick = id => async () => { try { await setCarousel(r, 'cover', id); await refresh(); } catch (e) { notice(e.message); } };
+  return [{ title: 'A carta de destaque', text: 'A mais copiada, depois a de maior custo', on: !now, run: pick(null) },
+    ...ids.filter(id => r.card_info[id]).sort((a, b) => cardName(r.card_info[a]).localeCompare(cardName(r.card_info[b])))
+      .map(id => ({ title: cardName(r.card_info[id]), text: r.card_info[id].version || '', on: now === id, run: pick(id) }))];
+};
+document.addEventListener('change', async ev => {  // as chaves do carrossel (tipos e curva, QR code)
+  const key = ev.target.dataset?.carSwitch;
+  if (!key || !S.run) return;
+  ev.target.disabled = true;
+  try { await setCarousel(S.run, key, ev.target.checked); await refresh(); } catch (e) { notice(e.message); ev.target.checked = !ev.target.checked; ev.target.disabled = false; }
+});
 function renderDeckCards(r) {
   const groups = new Map();
   for (const x of r.cards || []) {
@@ -3833,6 +3875,11 @@ $('#view-run').addEventListener('click', async ev => {
       target.disabled = true;
       await api(`/api/runs/${id}`, json({ format: target.dataset.format }, 'PATCH'));
       if (S.me?.prefs) S.me.prefs = { ...S.me.prefs, deck_format: target.dataset.format };
+    }
+    if (action === 'deck-car') {
+      if (target.getAttribute('aria-pressed') === 'true') return;
+      target.disabled = true;
+      await setCarousel(S.run, target.dataset.key, JSON.parse(target.dataset.v));
     }
     if (action === 'deck-out') {
       if (target.getAttribute('aria-pressed') === 'true') return;
@@ -6234,7 +6281,10 @@ function applyKind() {  // cada campo diz em que tipos de pipeline ele vale (dat
 const EXP_BG = [['padrao', 'Padrão', 'As cores do jogo, com as cartas do site bem apagadas'], ['liso', 'Liso', 'Só as cores do jogo, sem desenho'],
   ['carta', 'Arte da carta mais cara', 'A ilustração dela, desfocada'], ['mesa', 'Mesa', 'Um playmat com as luzes do quarto desfocadas atrás'],
   ['foto', 'Minha imagem', 'Uma imagem sua, um pouco escurecida']];
-const EXP_OUT = { image: 'Imagem', video: 'Vídeo' };
+const EXP_OUT = { image: 'Imagem', video: 'Vídeo', carousel: 'Carrossel' };
+// o carrossel (as páginas para postar em sequência no Instagram): as opções que a pipeline guarda em options.carousel
+const CAR_DEFAULTS = { theme: 'dark', stats: true, cover: null, lang: 'pt', qr: false, scale: 1 };
+const carOpts = r => ({ ...CAR_DEFAULTS, ...(r.options?.carousel || {}) });
 const EXP = { list: null, output: 'image', bg: null, photo: null, style: 'desenho', template: null, format: null, sleeve: null };
 // o realista precisa de um modelo: um vídeo em chroma key enviado pelo administrador (as mãos, com o fundo e a sleeve
 // escolhidos aqui) ou uma filmagem base (um cadastro em pilha marcado); o primeiro é o padrão, e com mais de um, escolhe
@@ -6261,6 +6311,7 @@ function sleeveMenu(now, set) {
 MENUS['exp-sleeve'] = () => sleeveMenu(EXP.sleeve, c => { EXP.sleeve = c; renderExport(); });
 const EXP_FMT = { feed: 'Feed 3:4', stories: 'Stories 9:16' };  // a proporção da imagem (o vídeo é sempre 9:16)
 const expFormat = () => EXP.format || (S.me?.prefs?.deck_format === 'stories' ? 'stories' : 'feed');  // sem escolher, a da última imagem
+const expSend = () => ({ video: 'Gerar o vídeo', carousel: 'Gerar o carrossel' })[EXP.output] || 'Gerar a imagem';
 const exportable = () => (S.lists?.lists || []).filter(l => l.total > 0);
 function renderExport() {
   const sel = $('#exp-list'), ls = exportable();
@@ -6278,6 +6329,7 @@ function renderExport() {
   document.querySelectorAll('[data-expstyle]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expstyle === EXP.style)));
   document.querySelectorAll('[data-expfmt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.expfmt === expFormat())));
   $('#exp-format-row').hidden = EXP.output !== 'image';
+  const car = EXP.output === 'carousel';
   if (EXP.style === 'realista' && !realOk()) EXP.style = 'desenho';
   const real = EXP.output === 'video' && EXP.style === 'realista';
   $('#exp-style-row').hidden = EXP.output !== 'video' || !realOk();
@@ -6290,10 +6342,11 @@ function renderExport() {
   const chroma = expChroma(), filmed = real && !chroma;  // a filmagem base tem o fundo e a sleeve dela
   $('#exp-sleeve-row').hidden = !chroma;
   $('#exp-sleeve').innerHTML = `${swatch(EXP.sleeve)}<span>${esc(sleeveName(EXP.sleeve))}</span>${MENU_CHEVRON}`;
-  $('#exp-bg-row').hidden = filmed;
-  $('#exp-photo-row').hidden = expBg() !== 'foto' || filmed;
+  $('#exp-bg-row').hidden = filmed || car;  // o carrossel tem o fundo do tema dele (escuro ou creme)
+  $('#exp-photo-row').hidden = expBg() !== 'foto' || filmed || car;
   $('#exp-photo-name').textContent = EXP.photo ? EXP.photo.name : 'Nenhuma';
   $('#exp-note').textContent = !S.lists ? 'Carregando as suas listas…' : !ls.length ? 'Crie um deck ou uma coleção na aba Listas e ponha as cartas nela.'
+    : car ? 'Uma capa com a arte da carta de destaque e as páginas da lista, com as cartas, a quantidade de cada, a contagem por tipo e a curva de custo. Para postar em sequência no feed (1080×1440, 3:4). O tema, a capa e o resto mudam na página da exportação.'
     : EXP.output === 'video' ? (chroma
       ? 'Mãos de verdade tirando as cartas da pilha, com as cartas da lista na sleeve e o fundo que você escolher, o total somando e o som do deslizar. Em pé (1080×1920). Leva uns minutos.'
       : EXP.style === 'realista'
@@ -6301,7 +6354,7 @@ function renderExport() {
       : 'O vídeo em pé (1080×1920), a pilha tirada carta a carta com o total somando, e a imagem no fim. Leva uns minutos.')
       : expFormat() === 'stories' ? 'A imagem de tela cheia (1080×1920, 9:16), para Stories e para o editor do Instagram com música: as cartas com a quantidade e o preço, e o valor total embaixo, longe dos botões do Instagram.'
       : 'A imagem do feed do Instagram (1080×1440, 3:4): as cartas com a quantidade e o preço, e o valor total embaixo.';
-  if (newKind() === 'deck') $('#send').textContent = EXP.output === 'video' ? 'Gerar o vídeo' : 'Gerar a imagem';
+  if (newKind() === 'deck') $('#send').textContent = expSend();
 }
 $('#exp-list').onchange = () => { EXP.list = +$('#exp-list').value || null; syncUrl(); };
 $('#exp-bg').onchange = () => { EXP.bg = $('#exp-bg').value; renderExport(); };
@@ -6327,7 +6380,7 @@ async function exportList(listId, output, bg = null, photo = null, style = 'dese
   if (output === 'image' && format) q.set('format', format);  // sem ela (o menu da lista), o servidor usa a da última imagem
   const real = output === 'video' && style === 'realista', chroma = real && modelOf(template)?.kind === 'chroma';
   // o fundo do padrão de cada estilo não vai; a filmagem base tem o fundo e a sleeve dela
-  if (bg && (!real || chroma) && bg !== (chroma ? 'mesa' : 'padrao')) q.set('background', bg);
+  if (bg && output !== 'carousel' && (!real || chroma) && bg !== (chroma ? 'mesa' : 'padrao')) q.set('background', bg);
   if (real) { q.set('style', style); if (template != null) q.set('template', template); if (chroma && sleeve) q.set('sleeve', sleeve); }
   const made = await api(`/api/lists/${listId}/deck-run?${q}`, photo ? { method: 'POST', body: photo } : { method: 'POST' });
   if (made.held) notice(made.message);
@@ -6412,7 +6465,7 @@ function syncDrop() {
   note.hidden = n < 2;
   note.textContent = n < 2 ? '' : `${n} ${photo ? 'mídias' : 'vídeos'}: cada um vira uma pipeline, com as mesmas opções de baixo${
     kind === 'cadastro' ? '' : ' (o valor pago vale para cada um)'}. Eles sobem um de cada vez.`;
-  $('#send').textContent = kind === 'deck' ? (EXP.output === 'video' ? 'Gerar o vídeo' : 'Gerar a imagem')
+  $('#send').textContent = kind === 'deck' ? expSend()
     : (kind === 'cadastro' ? 'Enviar e cadastrar' : kind === 'lacrados' ? 'Enviar e registrar' : 'Enviar e processar') + (n > 1 ? ` (${n})` : '');
   // a foto não gera vídeo: some o grupo do vídeo
   document.querySelectorAll('#new-form [data-video]').forEach(el => {
@@ -7363,6 +7416,7 @@ MENUS['list-export'] = btn => {
   return [
     { title: 'Imagem', text: 'As cartas com a quantidade e o preço, e o valor total embaixo. Para o feed.', run: go('image') },
     { title: 'Vídeo', text: 'A pilha tirada carta a carta, com o total somando. Em pé, para Reels e Shorts.', run: go('video') },
+    { title: 'Carrossel', text: 'A capa e as páginas da lista, com a contagem por tipo e a curva de custo. Para postar em sequência no feed.', run: go('carousel') },
     { title: 'Escolher o fundo', text: 'Liso, a arte da carta mais cara ou uma imagem sua, antes de gerar.',
       href: `#/nova?jogo=${l.game || S.game}&tipo=deck&lista=${l.id}` }];
 };
@@ -9369,7 +9423,7 @@ function renderList() {
   const left = l.total - l.have, sideLeft = l.has_side ? l.side.total - l.side.have : 0;
   const sub = l.kind === 'deck' ? 'Vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam).'
     : `Uma de cada carta${l.foil_only ? `, só cópias ${esc(G().foil_label.toLowerCase())}` : ''}.`;
-  patch($('#list-head'), `<div class="runtitle">${crumbs([[`#/colecao/listas?jogo=${S.game}`, 'Listas']], esc(l.name))}<span class="kindchip ${l.kind}">${listKind(l)}</span>${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
+  patch($('#list-head'), `<div class="runtitle">${crumbs([[`#/colecao/listas?jogo=${S.game}`, 'Listas']], esc(l.name))}<span class="kindchip ${l.kind}">${listKind(l)}</span>${l.format && l.format !== 'normal' ? `<span class="kindchip">${esc(G(l.game).deck_formats?.find(f => f.key === l.format)?.name || l.format)}</span>` : ''}${l.exclusive ? '<span class="kindchip">Exclusiva</span>' : ''}</div>
     <p class="runsub">${sub}${l.exclusive ? ' As cópias que a completam são só dela.' : ''}${l.kind === 'deck' && l.total ? ' <button class="linkbtn" data-list-copy>Copiar o texto</button>' : ''}</p>
     ${listAlerts(l)}
     <div class="stats">${l.has_side
@@ -9587,7 +9641,12 @@ function listForm(l, kind) {
   // escolha faz no rodapé do grupo (como os grupos do Ajustes do iPhone)
   const seg = (name, label, items, on) => setRow(label, `<span class="seg" role="group" aria-label="${label}">${items.map(([k, t]) =>
     `<button type="button" data-lopt="${name}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</span>`);
-  const st = { kind: l?.kind || kind || 'colecao', share: (l ? l.exclusive : false) ? 'exclusiva' : 'compartilhada', shareSet: !!l };
+  const st = { kind: l?.kind || kind || 'colecao', share: (l ? l.exclusive : false) ? 'exclusiva' : 'compartilhada', shareSet: !!l,
+    format: l?.format || 'normal' };
+  // o formato do deck (o Coconut, no Lorcana): só no deck que já existe, porque a carta especial é uma das dele
+  const formats = l?.kind === 'deck' ? G(l.game).deck_formats || [] : [];
+  const special = formats.find(f => f.featured);
+  const deckIds = l?.kind === 'deck' ? l.cards.map(x => x.card).filter(id => S.lists.cards[id]) : [];
   $('#dlgbody').innerHTML = `<form class="editcard" id="list-form">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>${l ? 'Editar lista' : 'Nova lista'}</h2>
@@ -9597,6 +9656,10 @@ function listForm(l, kind) {
         ${seg('share', 'Cópias', [['compartilhada', 'Compartilhadas'], ['exclusiva', 'Exclusivas']], st.share)}
         ${formSwitch('list-tradable', 'Cartas livres para troca', l?.tradable, false, 'Desligado, as cópias que completam a lista ficam reservadas e fora das negociações. Ligado, elas contam na lista mas seguem livres para troca.')}
         ${formSwitch('list-foil', `Só cópias ${esc(G().foil_label.toLowerCase())} completam`, l?.foil_only).replace('<div>', '<div id="list-foil-row">')}
+        ${formats.length ? seg('format', 'Formato', [['normal', 'Normal'], ...formats.map(f => [f.key, esc(f.name)])], st.format) : ''}
+        ${special ? setRow(`<label for="list-featured">Carta do ${esc(special.name)}</label>`, `<select id="list-featured" class="grow"><option value="">Escolher a carta</option>${deckIds
+          .map(id => [id, S.lists.cards[id]]).sort(([, a], [, b]) => cardName(a).localeCompare(cardName(b)))
+          .map(([id, c]) => `<option value="${esc(id)}" ${id === l.featured ? 'selected' : ''}>${esc(cardName(c))}${c.version ? ` · ${esc(c.version)}` : ''}</option>`).join('')}</select>`).replace('<div>', '<div id="list-featured-row">') : ''}
       </div>
       <p class="kvnote" id="list-note"></p></div>
       <p class="kvnote">Quem vê a sua coleção vê também as listas e o que falta nelas.</p>
@@ -9610,9 +9673,11 @@ function listForm(l, kind) {
     if (!st.shareSet) st.share = st.kind === 'deck' ? 'exclusiva' : 'compartilhada';
     document.querySelectorAll('[data-lopt]').forEach(b => b.setAttribute('aria-pressed', st[b.dataset.lopt] === b.dataset.v));
     $('#list-foil-row').hidden = st.kind === 'deck';
+    if ($('#list-featured-row')) $('#list-featured-row').hidden = st.format !== special?.key;
     $('#list-note').textContent = (l ? '' : st.kind === 'deck'
       ? 'Deck: vale o nome da carta, em qualquer impressão (a reimpressão e a encantada contam), com as cópias de cada. '
-      : 'Coleção: uma de cada carta, a exata (o set e o número). ') + LIST_SHARE[st.share];
+      : 'Coleção: uma de cada carta, a exata (o set e o número). ') + LIST_SHARE[st.share]
+      + (special && st.format === special.key ? ` ${esc(special.name)}: uma cópia de cada carta, até 3 cores, e a carta do ${esc(special.name)} com até 4 cópias.` : '');
   };
   sync();
   if (l) $('#list-del').onclick = async () => {
@@ -9629,7 +9694,8 @@ function listForm(l, kind) {
   $('#list-form').onsubmit = async ev => {
     ev.preventDefault();
     $('#list-save').disabled = true;
-    const body = { name: $('#list-name').value, exclusive: st.share === 'exclusiva', tradable: $('#list-tradable').checked, ...(st.kind === 'colecao' ? { foil_only: $('#list-foil').checked } : {}) };
+    const body = { name: $('#list-name').value, exclusive: st.share === 'exclusiva', tradable: $('#list-tradable').checked, ...(st.kind === 'colecao' ? { foil_only: $('#list-foil').checked } : {}),
+      ...(formats.length ? { format: st.format } : {}), ...(special && st.format === special.key ? { featured: $('#list-featured').value } : {}) };
     try {
       if (l) { await api(`/api/lists/${l.id}`, json(body, 'PATCH')); $('#dlg').close(); S.offers = null; await loadLists(); if (LV?.id === l.id) loadBrowse(); return; }
       const made = await api('/api/lists', json({ ...body, game: S.game, kind: st.kind }));

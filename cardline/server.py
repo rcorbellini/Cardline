@@ -45,7 +45,7 @@ from . import accounts, auth, captions, db, music as music_mod, feed, follows, g
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
-from . import deckart
+from . import carousel as carousel_mod, deckart
 from . import chroma
 from . import video as video_mod
 from .catalog import is_booster_set, refresh_prices, reset_icon, save_manual_icon
@@ -388,6 +388,8 @@ class ListPatch(BaseModel):
     foil_only: bool | None = None
     exclusive: bool | None = None
     tradable: bool | None = None
+    format: str | None = None  # deck: "normal" ou um formato do jogo (coconut)
+    featured: str | None = None  # deck: a carta especial do formato (a do Coconut); "" tira
 
 
 class ListBulkBody(BaseModel):
@@ -601,6 +603,7 @@ class RunPatch(BaseModel):
     template: int | str | None = None  # no vídeo realista: o modelo ("m3", em chroma key, ou o número da filmagem base); gera de novo
     sleeve: str | None = None  # no vídeo realista com um modelo em chroma key: a cor da sleeve (#RRGGBB; "" volta à preta); gera de novo
     format: str | None = None  # na imagem da exportação: "feed" (3:4) ou "stories" (9:16); gera de novo
+    carousel: dict | None = None  # no carrossel da exportação: o tema, as pílulas e a curva, a capa, o idioma, o QR e a escala
 
 
 class VideoModelBody(BaseModel):
@@ -706,7 +709,7 @@ def session_cookie(header: str | None) -> str | None:
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
 PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
-SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|crops/[\w-]+\.jpg)")
+SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|crops/[\w-]+\.jpg|carrossel/\d{2}\.png|carrossel\.zip)")
 
 
 class AuthGate:
@@ -991,6 +994,7 @@ def create_app(settings: Settings) -> FastAPI:
                 "rarities": [[k, label, color] for k, (label, color) in g.rarities.items()],
                 "colors": [[k, label, color] for k, (label, color) in g.colors.items()],
                 "foil_only": sorted(g.foil_only), "deck_copies": g.deck.get("copies") or 4,
+                "deck_formats": [{"key": k, "name": f["name"], "featured": bool(f.get("featured_copies"))} for k, f in g.deck_formats.items()],
                 "list_examples": list(g.list_examples)}
 
     def set_booster(r) -> bool:
@@ -1092,6 +1096,10 @@ def create_app(settings: Settings) -> FastAPI:
             # a imagem da lista (o vídeo termina nela, mas na pipeline do vídeo ela não aparece)
             "image": f"{url}/deck.jpg" if run["kind"] == "deck" and (folder / "deck.jpg").exists()
                      and json.loads(run["options"]).get("output") != "video" else None,
+            # o carrossel: as páginas, em ordem, e o ZIP com todas
+            "carousel": {"pages": [f"{url}/{f}" for f in carousel_mod.files(folder)], "zip": f"{url}/{carousel_mod.ZIP_NAME}"}
+                        if run["kind"] == "deck" and json.loads(run["options"]).get("output") == "carousel"
+                        and (folder / carousel_mod.ZIP_NAME).exists() else None,
             "posts": social.posts(c, run["id"]), "post_jobs": jobs.of(run["id"]), "scheduled": social.scheduled(c, run["id"]),
             "duplicates": (duplicates(c) if dups is None else dups).get(run["id"], []), "repeated": len(repeats),
             "unsure": to_review(scan) if scan else 0,
@@ -1658,7 +1666,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.patch("/api/lists/{list_id}")
     def lists_edit(list_id: int, body: ListPatch):
         try:
-            lists_mod.update(con(), me(), list_id, body.name, body.foil_only, body.exclusive, body.tradable)
+            lists_mod.update(con(), me(), list_id, body.name, body.foil_only, body.exclusive, body.tradable, body.format, body.featured)
         except (LookupError, ValueError) as e:
             raise lists_error(e) from e
         return {"ok": True}
@@ -1702,7 +1710,8 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             run_id = pipeline.create_deck_run(settings, me(), list_id, currency=currency, colors=prefs.get("colors") or None,
                                               brand=brand, hold=hold, output=output, background=background,
-                                              style=style, template=template, format=format, sleeve=sleeve)
+                                              style=style, template=template, format=format, sleeve=sleeve,
+                                              carousel=prefs.get("carousel") if output == "carousel" else None)
         except LookupError as e:
             raise HTTPException(404, "Lista não encontrada.") from e
         except ValueError as e:
@@ -2882,6 +2891,10 @@ def create_app(settings: Settings) -> FastAPI:
             if "format" in sent and body.format:
                 pipeline.update_deck_option(settings, run_id, "format", body.format)
                 auth.save_prefs(con(), me(), {"deck_format": body.format})  # a próxima imagem já vem nesta proporção
+            if "carousel" in sent:
+                pipeline.update_deck_option(settings, run_id, "carousel", body.carousel)
+                kept = {k: v for k, v in (body.carousel or {}).items() if k != "cover"}  # a próxima começa assim (a capa é do deck)
+                auth.save_prefs(con(), me(), {"carousel": kept or None})
             if "template" in sent:
                 pipeline.update_deck_option(settings, run_id, "template", body.template)
             if "sleeve" in sent:

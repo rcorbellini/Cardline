@@ -924,6 +924,12 @@ button.pullpics:focus-visible { outline: 2px solid var(--accent); outline-offset
   font-size: 13px; font-weight: 700; background: var(--text); color: var(--bg); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .deckimg { display: block; margin-bottom: 4px; }
 .deckimg img { display: block; width: auto; max-width: 100%; height: auto; max-height: 80vh; margin-inline: auto; border-radius: 14px; }  /* a de 9:16 não passa da tela */
+/* o carrossel: as páginas rolam de lado, uma por vez no celular (como no Instagram), com o "Baixar" embaixo de cada */
+.carpages { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; list-style: none; margin: 0 0 6px; padding: 0 0 8px; overscroll-behavior-x: contain; }
+.carpages li { flex: 0 0 min(78%, 300px); scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.carpages img { display: block; width: 100%; aspect-ratio: 3 / 4; height: auto; border-radius: 12px; background: var(--panel-2); }
+.carpages .carpage { font-size: 13px; }
+.carzip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; font-size: 13px; }
 .pull .line { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 3px; flex-wrap: wrap; }
 .warn { color: var(--down); font-weight: 600; }
 .error { color: var(--down); white-space: pre-wrap; }
@@ -2220,6 +2226,9 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* "Onde assistir" com três redes não cabe ao lado do rótulo em 320 px: o seletor desce (à direita) */
 .vidbar:has([aria-label="Onde assistir"]) { flex-wrap: wrap; row-gap: 6px; }
 .vidbar:has([aria-label="Onde assistir"]) .seg { margin-left: auto; }
+/* as opções da exportação (o formato com três botões, as do carrossel): no celular estreito, os botões descem e ficam à direita */
+.videobox .vidbar:has(.seg) { flex-wrap: wrap; row-gap: 6px; }
+.videobox .vidbar:has(.seg) .seg { margin-left: auto; }
 
 /* ---- o story do feed (docs/design.md, "O card como story"): em pé, o carrossel ocupa o card e o resto vai por cima ---- */
 .feedcard.storycard { padding: 0; background: none; border: 0; box-shadow: none; }

@@ -40,6 +40,10 @@ class Game:
     # carta que não tem limite de cópias (terreno básico, energia básica)
     deck: dict = field(default_factory=lambda: {"size": 60, "copies": 4})
     sideboard: bool = False  # o deck tem a lista do sideboard, à parte (Magic)
+    # os formatos de deck além do normal: chave → as regras que mudam (as mesmas chaves de `deck`), o nome e, com
+    # `featured_copies`, a carta especial que o deck escolhe (a do Coconut) e quantas cópias ela pode ter; `rule` é a
+    # regra que o carrossel escreve no subtítulo
+    deck_formats: dict = field(default_factory=dict)
     list_examples: tuple[str, ...] = ()  # exemplos de coleção para completar, no texto da aba Listas (uma raridade e um set)
     # onde o nome da carta fica na carta endireitada (y0, y1, x0, x1, em frações), para o OCR ler o título (`ocr.read_band`):
     # os buracos da pilha e o idioma pelo título. None: ainda não medido neste jogo, o título não é lido
@@ -98,6 +102,8 @@ LORCANA = Game(
     joke_hint="use os nomes como são conhecidos no Brasil, ex.: Tinker Bell = Sininho, Goofy = Pateta",
     product_prefix=r"^Disney Lorcana:?\s*",
     deck={"size": 60, "copies": 4, "colors": 2},
+    # o Coconut: singleton (uma cópia de cada), até 3 tintas e a carta do Coconut escolhida, com até 4 cópias; a partida vai a 25 de lore
+    deck_formats={"coconut": {"name": "Coconut", "copies": 1, "colors": 3, "featured_copies": 4, "rule": "25 lore"}},
     list_examples=("todas as Épicas", "o set The First Chapter"),
 )
 

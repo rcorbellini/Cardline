@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 47
+SCHEMA_VERSION = 48
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS lists (  -- as listas de cartas que a conta quer ter:
     tradable   INTEGER NOT NULL DEFAULT 0,       -- as cartas da lista ficam livres para troca (não reservadas)
     exclusive  INTEGER NOT NULL DEFAULT 0,       -- exclusiva: a cópia que a completa não conta em outra lista
     position   INTEGER,                          -- a ordem das listas: a de cima pega as cópias primeiro
+    format     TEXT,                             -- deck: o formato de jogo (NULL é o normal; games.Game.deck_formats, ex.: coconut)
+    featured   TEXT,                             -- deck: a carta especial do formato (a do Coconut), que as regras e o carrossel usam
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -578,6 +580,7 @@ MIGRATIONS = {
     45: lambda con: None,  # os comentários do feed (comments) nascem pelo SCHEMA
     46: lambda con: _card_finishes(con),
     47: lambda con: None,  # os lugares das cartas (storages, storage_copies) nascem pelo SCHEMA
+    48: lambda con: (_add_column(con, "lists", "format", "TEXT"), _add_column(con, "lists", "featured", "TEXT")),  # o Coconut
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 
