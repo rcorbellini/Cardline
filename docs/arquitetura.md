@@ -83,10 +83,11 @@ vídeo pronto, e onde cada coisa mora.
      `public_url` + `/@handle#/colecao/listas/<id>`), baixa a imagem grande da carta da capa (`<id>.large<ext>`, ao lado da do
      catálogo; sem rede, a do catálogo) e grava as páginas, o ZIP e a capa em `deck.jpg` (o feed usa). As opções ficam em
      `options.carousel` (`carousel.clean`: só o que difere de `DEFAULTS`), mudam pelo `PATCH /api/runs/{id}` (`carousel`)
-     e vão para `prefs.carousel` sem a capa. `carousel.layout` diz quantas cartas cabem (18 na primeira página da lista com
-     as pílulas e a curva, 24 sem elas, 30 nas seguintes) e `paginate` reparte, guardando uma linha na última para o QR. O
+     e vão para `prefs.carousel` sem a capa. `carousel.layout` diz quantas cartas cabem (24 na primeira página da lista,
+     30 nas seguintes) e `paginate` reparte, guardando uma linha na última para o QR. O
      formato do deck é `lists.format` (NULL é o normal) e `lists.featured` (a carta do Coconut), esquema 48; as regras do
-     formato ficam em `games.Game.deck_formats` e entram em `lists.deck_rules` e nos avisos.
+     formato ficam em `games.Game.deck_formats` e entram em `lists.deck_rules` e nos avisos. O fundo das páginas da lista é
+     `data/carrossel/fundo-<jogo>.png` (`carousel.PAGE_BG`, fora do git), quando existe.
    - O **deck** (`deckart.py`, "Exportação" na página) não tem vídeo enviado: `create_deck_run` cria a pipeline a partir de um
      deck ou de uma coleção da aba Listas (o `video` fica vazio e o `video_sha1` é uma marca única), com três passos.
      `options.output` diz o que sai (`image`, `video` ou `carousel`; as de antes da escolha geram os dois) e dá o nome do último passo

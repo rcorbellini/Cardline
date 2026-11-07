@@ -1222,6 +1222,14 @@ pilha (#88), com um dedo tirando as cartas para um lado e para o outro.
   arte nítida fica numa janela arredondada e a página inteira é a mesma arte desfocada, tingindo o fundo (35% no escuro,
   16% no creme: mais que isso turva o claro). O local de Lorcana vem deitado na imagem e é endireitado antes do recorte. A
   Poppins não tem a seta "→": ela é desenhada.
+- **O carrossel, segunda rodada (07/11/2026, pedido do dono):** sem a marca e o @ em cima (o conteúdo sobe para 64 px e a
+  primeira página da lista ganha uma linha: 24 cartas). Da segunda página em diante, o fundo é a ilustração que o dono
+  mandou (creme com moldura roxa, estrelas em cima, nuvens e castelo embaixo; fica em `data/` por ter marca da Disney). Ela
+  é mais quadrada que o 3:4: só a faixa lisa do meio (24% a 76% da altura) estica, para a moldura e os enfeites não
+  deformarem. Sobre ela, o texto é escuro e sem cor de destaque. O selo da quantidade é preto e branco (o roxo do destaque
+  sobrava). O topo mudou para não ficar igual ao da referência: a carta especial à esquerda; à direita, o formato e as
+  cores numa linha, o nome e a curva em colunas finas (sem título: os custos embaixo dizem o que é); as pílulas são
+  cheias, com a contagem grande na frente do tipo.
 - **No Início (03/11/2026, pedido do dono):** a exportação pronta vira um story como o da abertura (`feed.RUN_KINDS`): o
   primeiro slide é a imagem inteira (`.slide.export`, `object-fit: contain`, sem cortar o 3:4) ou o vídeo com `controls`; depois
   vêm as cartas uma vez cada, com o selo da quantidade (`.slideqty`) no canto da carta em 2,5D.

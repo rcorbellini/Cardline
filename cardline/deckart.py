@@ -1100,8 +1100,13 @@ def carousel_deck(settings: Settings, con, run, scan: dict, items: list[dict], n
     handle = user["handle"] if user else None
     link = (f"{settings.public_url.rstrip('/')}/@{handle}#/colecao/listas/{list_id}" if handle and list_id and settings.public_url
             else None)
+    bg = settings.data_dir / carousel.PAGE_BG.format(game=run["game"] or "lorcana")
+    try:
+        page_bg = Image.open(bg) if bg.exists() else None
+    except OSError:
+        page_bg = None
     return carousel.Deck(name, run["game"], items, lists_mod.deck_format(lst) if lst else None,
-                         lists_mod.featured(lst) if lst else None, handle, link)
+                         lists_mod.featured(lst) if lst else None, handle, link, page_bg)
 
 
 def render_carousel(settings: Settings, con, run, folder: Path, scan: dict, items: list[dict], name: str, options: dict,

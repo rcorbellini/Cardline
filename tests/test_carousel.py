@@ -44,15 +44,16 @@ def _normal_items() -> list[dict]:
 
 
 def test_the_pages_count_the_real_distinct_cards_of_a_coconut_and_of_a_normal_deck():
-    # a primeira página da lista tem o bloco de topo (3 linhas de 6); as seguintes, só a grade (5 linhas de 6)
+    # a primeira página da lista tem o bloco de topo (4 linhas de 6); as seguintes, só a grade (5 linhas de 6)
     lay = carousel.layout(stats=True, qr=False)
-    assert (lay.first, lay.rest) == (18, 30)
-    # o Coconut: 60 diferentes viram 18 + 30 + 12, e a capa faz 4 páginas ("01 DE 04")
-    assert [len(p) for p in carousel.paginate(60, lay.first, lay.rest)] == [18, 30, 12]
+    assert (lay.first, lay.rest) == (24, 30)
+    # o Coconut: 60 diferentes viram 24 + 30 + 6, e a capa faz 4 páginas ("01 DE 04")
+    assert [len(p) for p in carousel.paginate(60, lay.first, lay.rest)] == [24, 30, 6]
     # o normal: 15 diferentes cabem na primeira página
     assert [len(p) for p in carousel.paginate(15, lay.first, lay.rest)] == [15]
-    # sem as pílulas e a curva, a primeira página ganha uma linha
-    assert carousel.layout(stats=False, qr=False).first == 24
+    # sem as pílulas e a curva, o bloco de topo fica menor (e não perde cartas)
+    assert carousel.layout(stats=False, qr=False).header_h < lay.header_h
+    assert carousel.layout(stats=False, qr=False).first >= lay.first
     # com o QR code, a última página guarda uma linha para ele: as que não cabem vão para uma página nova
     assert [len(p) for p in carousel.paginate(15, 18, 30, tail=6)] == [12, 3]
     assert [len(p) for p in carousel.paginate(10, 18, 30, tail=6)] == [10]
@@ -126,9 +127,19 @@ def test_the_coconut_and_the_normal_deck_render_cover_and_list_pages():
     assert len(pages) == 4 and all(p.size == (1080, 1440) for p in pages)
     # o tema claro tem o fundo creme; o escuro, o azul do cardline (o canto de baixo, longe das cartas e do texto)
     light = carousel.render(deck(_normal_items()), Theme(), {"theme": "light", "qr": True})
-    assert len(light) == 3  # capa + 12 cartas + as 3 que deram lugar ao QR code
+    assert len(light) == 2  # capa + as 15 cartas, com a linha do QR code embaixo (cabem 24 - 6)
     assert np.asarray(light[1])[1430, 540].tolist() == list(carousel.CREAM)
     assert np.asarray(pages[1])[1430, 540].mean() < 60
+    # em cima não vai nada (nem a marca nem o @): a faixa de cima da página da lista é só o fundo
+    top = np.asarray(light[1])[:40, 300:1000]
+    assert (top == np.array(carousel.CREAM)).all()
+    # o selo é preto e branco em qualquer tema (o centro dele no canto da primeira carta da grade)
+    lay = carousel.layout(True, False)
+    d = lay.card_w * 0.36
+    cx = carousel.MARGIN + lay.card_w - d * 0.38 - d * 0.3
+    cy = carousel.TOP + lay.header_h + lay.card_h - d * 0.38
+    for page in (pages[1], light[1]):
+        assert np.asarray(page)[round(cy), round(cx)].tolist() == list(carousel.BADGE_FILL)
     # a escala 2 dobra o tamanho
     big = carousel.render(deck(_normal_items()[:3]), Theme(), {"scale": 2, "stats": False})
     assert [p.size for p in big] == [(2160, 2880)] * 2
@@ -237,3 +248,23 @@ def test_the_schema_48_migration_adds_the_deck_format(tmp_path):
     con = db.connect(path)
     assert {"format", "featured"} <= {r[1] for r in con.execute("PRAGMA table_info(lists)")}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_the_list_pages_use_the_illustrated_background_stretched_only_in_the_plain_middle():
+    # um fundo como o do dono: mais quadrado que o 3:4, com a moldura, um enfeite em cima e outro embaixo
+    art = Image.new("RGB", (1199, 1312), (70, 8, 85))
+    art.paste((253, 246, 242), (14, 14, 1185, 1298))
+    art.paste((230, 210, 235), (1000, 60, 1100, 160))  # as estrelas
+    art.paste((230, 210, 235), (800, 1100, 1000, 1290))  # o castelo
+    bg = np.asarray(carousel.fit_background(art, (1080, 1440)))
+    assert bg.shape == (1440, 1080, 3)
+    # a moldura continua na beirada, em cima, embaixo e dos lados; os enfeites não esticam
+    assert bg[2, 540].tolist() == bg[1437, 540].tolist() == bg[720, 3].tolist() == [70, 8, 85]
+    assert bg[100, 945].tolist() == [230, 210, 235]  # as estrelas no mesmo lugar (na escala da largura)
+    assert bg[1440 - (1312 - 1200) * 1080 // 1199, 810].tolist() == [230, 210, 235]  # o castelo preso ao rodapé
+
+    deck = carousel.Deck("Steelsong", "lorcana", _normal_items(), page_bg=art)
+    pages = carousel.render(deck, Theme(), {})
+    # a capa segue o tema (escuro); a página da lista tem o fundo ilustrado, com a moldura roxa
+    assert np.asarray(pages[1])[2, 540].tolist() == [70, 8, 85]
+    assert np.asarray(pages[0])[2, 540].tolist() != [70, 8, 85]

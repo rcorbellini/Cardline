@@ -3,13 +3,17 @@ como carrossel no Instagram, uma capa e as páginas da lista.
 
 - **Capa:** a arte da carta de destaque (a mais copiada, depois a de maior custo; a pessoa troca em `cover`) numa janela
   de cantos arredondados, sobre a mesma arte desfocada, com o formato em cima do nome do deck e as cores do deck.
-- **Primeira página da lista:** as cores e o nome do deck, a carta especial à direita (no Coconut, a do Coconut em tons de
-  cinza; no normal, a de destaque), as pílulas com a contagem por tipo, a curva de custo e as primeiras cartas da grade.
+- **Primeira página da lista:** a carta especial à esquerda (no Coconut, a do Coconut em tons de cinza; no normal, a de
+  destaque); à direita, o formato e as cores numa linha, o nome e a curva de custo em colunas; embaixo, as pílulas cheias
+  com a contagem por tipo; depois, as primeiras cartas da grade.
 - **Páginas seguintes:** só a grade, com mais cartas.
 - **Grade:** 6 colunas, pelo custo e depois pelo nome, uma vez cada carta, com o selo da quantidade ("1X", "4X") no canto
-  de baixo, à direita, sempre (o Coconut é quase todo 1X).
-- **Moldura:** a marca do cardline em cima, à esquerda, e o @ do dono à direita; embaixo, "01 DE 04" e "ARRASTE →" (a
-  última página não tem o arraste). Com `qr`, a última página termina no QR code e no link do deck no cardline.
+  de baixo, à direita, sempre (o Coconut é quase todo 1X), em preto e branco.
+- **Moldura:** em cima, nada (nem a marca nem o @: o carrossel é do dono); embaixo, "01 DE 04" e "ARRASTE →" (a última
+  página não tem o arraste). Com `qr`, a última página termina no QR code e no link do deck no cardline.
+- **Fundo das páginas da lista:** a ilustração do dono para o jogo (`data/carrossel/fundo-<jogo>.png`, fora do git: a do
+  Lorcana tem o castelo e o Mickey), esticada só na faixa lisa do meio (`fit_background`), com o texto escuro. Sem ela, o
+  fundo liso do tema.
 
 As opções ficam em `options["carousel"]` (`clean`): o tema (escuro, nas cores do cardline ou nas escolhidas, ou claro,
 fundo creme), as pílulas e a curva, a carta da capa, o idioma dos textos fixos, o QR code e a escala (1080×1440 ou
@@ -30,7 +34,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from . import games
-from .overlay import FONTS, Theme, brand_logo, font, luminance, mix
+from .overlay import FONTS, Theme, font, luminance, mix
 
 BASE = (1080, 1440)  # o retrato 3:4 do feed do Instagram; a escala 2 sai em 2160×2880
 SCALES = (1, 2)
@@ -39,9 +43,14 @@ LANGS = ("pt", "en")
 COLS = 6
 MARGIN = 48
 GAP = 14
-TOP = 120  # onde o conteúdo começa, abaixo da marca
+TOP = 64  # onde o conteúdo começa (sem marca em cima: o carrossel é do dono)
 BOTTOM = 1356  # onde o conteúdo termina, acima da paginação
 CARD_RATIO = 88 / 63
+SPECIAL_W = 200  # a carta especial da primeira página da lista (a do Coconut ou a de destaque)
+PILL_H = 58
+# o fundo ilustrado das páginas da lista (do dono, fora do git: a arte tem marca da Disney), por jogo; sem o arquivo, liso
+PAGE_BG = "carrossel/fundo-{game}.png"
+PAGE_BG_BANDS = (0.24, 0.76)  # o meio liso dele (em fração da altura) é o que estica até o 3:4: em cima e embaixo ficam como são
 CURVE_TOP = 7  # a curva vai de 1 a 6 e junta o resto em "7+" (só 14 cartas do Lorcana custam 10 ou mais)
 FOLDER = "carrossel"
 ZIP_NAME = "carrossel.zip"
@@ -51,10 +60,8 @@ DEFAULTS = {"theme": "dark", "stats": True, "cover": None, "lang": "pt", "qr": F
 
 # os textos fixos, nos dois idiomas
 TEXT = {
-    "pt": {"page": "{i:02d} DE {n:02d}", "swipe": "ARRASTE", "deck": "DECK DE {game}", "curve": "CURVA DE CUSTO",
-           "cards": "{n} CARTAS", "link": "Veja o deck no cardline"},
-    "en": {"page": "{i:02d} OF {n:02d}", "swipe": "SWIPE", "deck": "{game} DECK", "curve": "MANA CURVE",
-           "cards": "{n} CARDS", "link": "See the deck on cardline"},
+    "pt": {"page": "{i:02d} DE {n:02d}", "swipe": "ARRASTE", "deck": "DECK DE {game}", "cards": "{n} CARTAS", "link": "Veja o deck no cardline"},
+    "en": {"page": "{i:02d} OF {n:02d}", "swipe": "SWIPE", "deck": "{game} DECK", "cards": "{n} CARDS", "link": "See the deck on cardline"},
 }
 # os tipos das pílulas de cada jogo, na ordem em que aparecem
 GROUPS = {
@@ -209,8 +216,8 @@ class Layout:
 def layout(stats: bool, qr: bool) -> Layout:
     cw = (BASE[0] - 2 * MARGIN - (COLS - 1) * GAP) / COLS
     ch = cw * CARD_RATIO
-    special_h = (230 if stats else 200) * CARD_RATIO
-    header = special_h + (24 + 58 if stats else 0) + 24  # a carta especial, as pílulas embaixo dela e o respiro
+    special_h = SPECIAL_W * CARD_RATIO
+    header = special_h + (24 + PILL_H if stats else 0) + 24  # a carta especial, as pílulas embaixo dela e o respiro
     rows = lambda h: max(1, int((h + GAP) // (ch + GAP)))  # noqa: E731
     return Layout(cw, ch, header, rows(BOTTOM - TOP - header) * COLS, rows(BOTTOM - TOP) * COLS, COLS if qr else 0)
 
@@ -264,13 +271,37 @@ def palette(theme: Theme, name: str) -> Palette:
     return Palette(bg, theme.text, theme.muted_rgb, theme.accent, mix(theme.text, bg, 0.7), theme.light)
 
 
-class Page:
-    """Uma página do carrossel, desenhada direto no tamanho final (`k` é a escala)."""
+def fit_background(img: Image.Image, size: tuple[int, int], bands: tuple[float, float] = PAGE_BG_BANDS) -> Image.Image:
+    """O fundo ilustrado no tamanho da página sem deformar: na largura da página, a parte de cima e a de baixo ficam como
+    são e só a faixa lisa do meio estica até a altura (a moldura e os enfeites não esticam). Se ele for mais alto que a
+    página, é cortado no meio."""
+    W, H = size
+    img = img.convert("RGB")
+    h = round(img.height * W / img.width)
+    img = img.resize((W, h), Image.LANCZOS)
+    if h >= H:
+        return ImageOps.fit(img, size, Image.LANCZOS)
+    top, bottom = round(h * bands[0]), round(h * bands[1])
+    out = Image.new("RGB", size)
+    out.paste(img.crop((0, 0, W, top)), (0, 0))
+    out.paste(img.crop((0, top, W, bottom)).resize((W, H - top - (h - bottom)), Image.LANCZOS), (0, top))
+    out.paste(img.crop((0, bottom, W, h)), (0, H - (h - bottom)))
+    return out
 
-    def __init__(self, pal: Palette, k: int):
+
+def page_palette(bg: Image.Image) -> Palette:
+    """O texto sobre o fundo ilustrado (claro): escuro, sem cor de destaque (o fundo já tem a dele)."""
+    paper = tuple(int(v) for v in np.asarray(bg.convert("RGB"))[bg.height // 2, bg.width // 2])
+    return Palette(paper, INK, mix(INK, paper, 0.45), INK, mix(INK, paper, 0.8), True)
+
+
+class Page:
+    """Uma página do carrossel, desenhada direto no tamanho final (`k` é a escala), no fundo liso da paleta ou em `bg`."""
+
+    def __init__(self, pal: Palette, k: int, bg: Image.Image | None = None):
         self.k, self.pal = k, pal
         self.W, self.H = BASE[0] * k, BASE[1] * k
-        self.im = Image.new("RGBA", (self.W, self.H), (*pal.bg, 255))
+        self.im = bg.convert("RGBA") if bg is not None else Image.new("RGBA", (self.W, self.H), (*pal.bg, 255))
         self.d = ImageDraw.Draw(self.im)
 
     def px(self, v: float) -> int:
@@ -327,29 +358,24 @@ def art_of(item: dict, game: str | None) -> Image.Image | None:
     return img.crop((round(img.width * x0), round(img.height * y0), round(img.width * x1), round(img.height * y1)))
 
 
+BADGE_FILL = (18, 18, 20)
+BADGE_TEXT = (255, 255, 255)
+
+
 def badge(page: Page, qty: int, d: float, cx: float, cy: float):
-    """O selo da quantidade: um círculo no fundo da página, com o aro no destaque e "4X"."""
-    pal = page.pal
-    page.shape([cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2], d / 2, fill=(*pal.bg, 245), outline=pal.accent, width=max(2, d * 0.07))
+    """O selo da quantidade: preto e branco em qualquer tema (um círculo preto com o aro e o "4X" brancos), para ler
+    sobre qualquer carta."""
+    page.shape([cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2], d / 2, fill=(*BADGE_FILL, 255), outline=BADGE_TEXT, width=max(2, d * 0.06))
     label = badge_text(qty)
     size = d * 0.42
     while size > 8 and page.width(label, size, "ExtraBold") > d * 0.78:
         size *= 0.92
-    page.text((cx, cy + d * 0.02), label, size, pal.text, "ExtraBold", anchor="mm")
+    page.text((cx, cy + d * 0.02), label, size, BADGE_TEXT, "ExtraBold", anchor="mm")
 
 
-def frame(page: Page, game: str | None, handle: str | None, index: int, total: int, lang: str):
-    """A moldura de todas as páginas: a marca e o @ em cima, a paginação e o arraste embaixo."""
+def frame(page: Page, index: int, total: int, lang: str):
+    """O rodapé de todas as páginas: a paginação e o arraste (em cima não vai nada: nem a marca nem o @)."""
     pal = page.pal
-    logo = brand_logo(game)
-    x = MARGIN
-    if logo is not None:
-        lw = 44
-        logo = logo.resize((page.px(lw), page.px(lw * logo.height / logo.width)), Image.LANCZOS)
-        page.paste(logo, (MARGIN, 62 - logo.height / page.k / 2))
-        x += lw + 12
-    page.text((x, 62), "cardline", 30, pal.text, "ExtraBold", anchor="lm")
-    page.text((BASE[0] - MARGIN, 62), f"@{handle}" if handle else "cardline.com.br", 24, pal.muted, "SemiBold", anchor="rm")
     t = TEXT[lang]
     page.text((MARGIN, BASE[1] - 44), t["page"].format(i=index, n=total), 22, pal.muted, "SemiBold", anchor="lm")
     if index < total:  # "ARRASTE →": a seta é desenhada (a Poppins não tem o caractere)
@@ -461,55 +487,59 @@ def cover_page(page: Page, item: dict, game: str | None, name: str, sub: str, co
 
 
 def header(page: Page, items: list[dict], game: str | None, name: str, special: dict, gray: bool, colors: list[str],
-           lang: str, stats: bool, lay: Layout) -> None:
-    """O bloco de topo da primeira página da lista: as cores e o nome à esquerda, a carta especial à direita e, com
-    `stats`, a curva de custo embaixo do nome e as pílulas por tipo."""
+           sub: str, lang: str, stats: bool) -> None:
+    """O bloco de topo da primeira página da lista: a carta especial à esquerda; à direita, o formato e as cores numa
+    linha, o nome e, com `stats`, a curva de custo em colunas; embaixo, as pílulas por tipo, preenchidas."""
     pal = page.pal
-    sw = 230 if stats else 200
-    sh = sw * CARD_RATIO
-    sx = BASE[0] - MARGIN - sw
-    face, pad = shadowed(card_image(special, page.px(sw), game, gray), page.px(6))
-    page.im.alpha_composite(face, (page.px(sx) - pad, page.px(TOP) - pad))
-    left = sx - 28 - MARGIN
-    color_line(page, game, colors, lang, MARGIN, TOP + 16, 22, left)
-    size, lines = fit_title(page, name.upper(), left, 100, 64)
-    y = TOP + 40
+    sh = SPECIAL_W * CARD_RATIO
+    face, pad = shadowed(card_image(special, page.px(SPECIAL_W), game, gray), page.px(6))
+    page.im.alpha_composite(face, (page.px(MARGIN) - pad, page.px(TOP) - pad))
+    x0 = MARGIN + SPECIAL_W + 32
+    width = BASE[0] - MARGIN - x0
+    page.text((x0, TOP + 14), sub, 20, pal.muted, "Bold", anchor="lm")
+    cw = sum(22 * 0.8 + 8 + page.width(color_name(game, c, lang).upper(), 18, "Bold") + 22 * 1.1 for c in colors)
+    if cw < width - page.width(sub, 20, "Bold") - 24:  # as cores na mesma linha, à direita; senão, embaixo do nome
+        color_line(page, game, colors, lang, BASE[0] - MARGIN - cw + 22 * 1.1, TOP + 14, 18, BASE[0] - 2 * MARGIN)
+        under = False
+    else:
+        under = True
+    size, lines = fit_title(page, name.upper(), width, 96, 60)
+    y = TOP + 30
     for line in lines:
         y += size * 1.04
-        page.text((MARGIN, y), line, size, pal.text, anchor="ls", title=True)
+        page.text((x0, y), line, size, pal.text, anchor="ls", title=True)
+    if under:
+        y += 30
+        color_line(page, game, colors, lang, x0, y, 18, x0 - MARGIN + width)
     if not stats:
         return
     curve = cost_curve(game, items)
-    if curve:
-        top, bottom = y + 26, TOP + sh
-        page.text((MARGIN, top), TEXT[lang]["curve"], 18, pal.muted, "Bold", anchor="lt")
-        top += 30
-        row = min(26, (bottom - top) / len(curve))
+    if curve:  # as colunas: a contagem em cima, a barra fina e o custo embaixo (sem título: os custos dizem o que é)
+        bottom = TOP + sh
+        slot = width / len(curve)
+        bar_w = min(22, slot * 0.3)
+        bar_top, bar_bottom = y + 44, bottom - 26
         most = max(1, max(n for _, n in curve))
-        bar_x, bar_w = MARGIN + 48, left - 48 - 52
         for i, (label, n) in enumerate(curve):
-            cy = top + row * (i + 0.5)
-            page.text((MARGIN, cy), label, min(18, row * 0.72), pal.muted, "Bold", anchor="lm")
-            thick = max(4, row * 0.32)
-            page.shape([bar_x, cy - thick / 2, bar_x + bar_w, cy + thick / 2], thick / 2, fill=(*pal.line, 255))
+            cx = x0 + slot * (i + 0.5)
+            page.shape([cx - bar_w / 2, bar_top, cx + bar_w / 2, bar_bottom], bar_w / 2, fill=(*pal.line, 255))
             if n:
-                page.shape([bar_x, cy - thick / 2, bar_x + max(thick, bar_w * n / most), cy + thick / 2], thick / 2,
-                           fill=(*pal.accent, 255))
-            page.text((MARGIN + left, cy), str(n), min(18, row * 0.72), pal.text, "Bold", anchor="rm")
+                h = max(bar_w, (bar_bottom - bar_top) * n / most)
+                page.shape([cx - bar_w / 2, bar_bottom - h, cx + bar_w / 2, bar_bottom], bar_w / 2, fill=(*pal.accent, 255))
+            page.text((cx, bar_top - 6), str(n), 16, pal.text, "Bold", anchor="ms")
+            page.text((cx, bottom), label, 16, pal.muted, "Bold", anchor="ms")
     pills = type_counts(game, items)
-    py, ph = TOP + sh + 24, 58
+    py = TOP + sh + 24
     pw = (BASE[0] - 2 * MARGIN - (len(pills) - 1) * 12) / len(pills)
-    for i, (key, _, n) in enumerate(pills):
+    for i, (key, _, n) in enumerate(pills):  # a contagem grande à esquerda e o tipo pequeno, num fundo cheio
         px = MARGIN + i * (pw + 12)
-        page.shape([px, py, px + pw, py + ph], ph / 2, outline=pal.text, width=2)
+        page.shape([px, py, px + pw, py + PILL_H], 16, fill=(*pal.text, 22 if pal.light else 34))
         label, count = group_label(game, key, lang), str(n)
-        size = 20
-        while size > 11 and page.width(label, size, "Bold") + page.width(count, size + 4, "ExtraBold") + 14 > pw - 36:
+        size = 17
+        while size > 10 and page.width(label, size, "Bold") + page.width(count, 30, "ExtraBold") + 12 > pw - 32:
             size *= 0.93
-        total = page.width(label, size, "Bold") + 10 + page.width(count, size + 4, "ExtraBold")
-        x = px + (pw - total) / 2
-        page.text((x, py + ph / 2 + 1), label, size, pal.text, "Bold", anchor="lm")
-        page.text((x + total, py + ph / 2 + 1), count, size + 4, pal.accent, "ExtraBold", anchor="rm")
+        page.text((px + 18, py + PILL_H / 2 + 2), count, 30, pal.text, "ExtraBold", anchor="lm")
+        page.text((px + 18 + page.width(count, 30, "ExtraBold") + 10, py + PILL_H / 2 + 1), label, size, pal.muted, "Bold", anchor="lm")
 
 
 def qr_block(page: Page, link: str, lang: str, y: float):
@@ -547,6 +577,7 @@ class Deck:
     featured: str | None = None  # a carta especial do formato (a do Coconut)
     handle: str | None = None
     link: str | None = None  # o endereço do deck no cardline (o QR code)
+    page_bg: Image.Image | None = None  # o fundo ilustrado das páginas da lista (`PAGE_BG`), sem ele o liso do tema
 
 
 def render(deck: Deck, theme: Theme, options: dict) -> list[Image.Image]:
@@ -570,20 +601,22 @@ def render(deck: Deck, theme: Theme, options: dict) -> list[Image.Image]:
     pages = []
     p = Page(pal, k)
     cover_page(p, cover, deck.game, deck.name, sub, colors, lang, n_cards)
-    frame(p, deck.game, deck.handle, 1, total, lang)
+    frame(p, 1, total, lang)
     pages.append(p)
+    bg = fit_background(deck.page_bg, (BASE[0] * k, BASE[1] * k)) if deck.page_bg is not None else None
+    list_pal = page_palette(bg) if bg is not None else pal  # sobre o fundo ilustrado, o texto escuro
     for i, chunk in enumerate(chunks):
-        p = Page(pal, k)
+        p = Page(list_pal, k, bg.copy() if bg is not None else None)
         y0 = TOP
         if i == 0:
-            header(p, items, deck.game, deck.name, special, bool(special_id), colors, lang, stats, lay)
+            header(p, items, deck.game, deck.name, special, bool(special_id), colors, sub, lang, stats)
             y0 = TOP + lay.header_h
         grid(p, [items[j] for j in chunk], deck.game, lay, y0)
         if qr and i == len(chunks) - 1:
             rows = math.ceil(len(chunk) / COLS)
             y = y0 + rows * (lay.card_h + GAP) + 20
             qr_block(p, deck.link, lang, min(y, BOTTOM - 170))
-        frame(p, deck.game, deck.handle, i + 2, total, lang)
+        frame(p, i + 2, total, lang)
         pages.append(p)
     return [x.im.convert("RGB") for x in pages]
 

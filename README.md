@@ -158,11 +158,13 @@ pipeline lê as cartas da lista na hora e gera uma das três:
   fica em pouco mais de um minuto.
 - **o carrossel** (PNGs 1080×1440, ou 2160×2880, para postar em sequência no feed): uma capa com a arte da carta de
   destaque (a mais copiada, depois a de maior custo), o formato, o nome do deck e as cores; a primeira página da lista
-  com as cores e o nome, a carta especial à direita (no Coconut, a carta do Coconut em tons de cinza), as pílulas com a
-  contagem por tipo (Lorcana: personagens, itens, ações e locais; Magic: criaturas, mágicas, permanentes e terrenos;
+  com a carta especial à esquerda (no Coconut, a carta do Coconut em tons de cinza), o formato, as cores, o nome e a
+  curva de custo em colunas, as pílulas com a contagem por tipo (Lorcana: personagens, itens, ações e locais; Magic: criaturas, mágicas, permanentes e terrenos;
   Pokémon: Pokémon, treinadores e energias), a curva de custo (1 a 6 e 7+, sem os terrenos de Magic; Pokémon não tem) e
   a grade; as páginas seguintes, só a grade. A grade tem 6 colunas, pelo custo e depois pelo nome, com o selo da
-  quantidade ("1X", "4X") em cada carta. Em cima de cada página, a marca e o @ do dono; embaixo, "01 DE 04" e "ARRASTE →".
+  quantidade ("1X", "4X", em preto e branco) em cada carta. Em cima, nada (nem a marca nem o @); embaixo, "01 DE 04" e
+  "ARRASTE →". Da segunda página em diante, o fundo é a ilustração do jogo em `data/carrossel/fundo-<jogo>.png`
+  (fora do git; hoje só a do Lorcana), esticada só no meio liso; sem ela, o fundo liso do tema.
   Na página da exportação: as páginas (cada uma com Baixar) e **Baixar todas (ZIP)**, e as opções **Tema** (escuro ou
   claro, creme), **Capa** (a carta da capa), **Tipos e curva de custo**, **Textos** (português ou inglês), **QR code do
   deck no fim** (o endereço do deck no seu perfil; desligado por padrão) e **Tamanho**. As escolhas, menos a capa, ficam
