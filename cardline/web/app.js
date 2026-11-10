@@ -43,7 +43,7 @@ const PROFILE = document.body.dataset.profile
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
 
-const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
+const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|pet\/|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
   // o administrador mexe na pipeline de outra pessoa: o que muda vai como ele (sem o cabeçalho de "ver como"), o resto vai com ele
   const own = OWN.test(path) || (S.me?.admin && /^(POST|PUT|PATCH|DELETE)$/i.test(opts.method || 'GET') && /^\/api\/runs\/\d+/.test(path));
@@ -500,7 +500,7 @@ function renderStats() {
 // No seu endereço: Feed | Rankings | Seus números. No perfil de outra pessoa: a atividade dela (o cartão do perfil com o
 // Seguir e os cards dela) e os números dela. O feed e os rankings são sempre de quem entrou (as rotas ficam no OWN).
 let homeTab = store.get('hometab', 'feed');
-const HOME_TABS = ['feed', 'rankings', 'numeros'];
+const HOME_TABS = ['feed', 'rankings', 'bichinho', 'numeros'];
 let feedScope = store.get('feedscope', 'seguindo'), rankScope = store.get('rankscope', 'seguindo');
 S.feed = null; S.ranks = null; S.youRank = null; S.follows = null; S.suggested = null; S.feedAt = 0;
 const pageOwner = () => RO() ? S.viewAs.id : S.me?.user?.id;
@@ -512,7 +512,8 @@ const plural = (n, one, many) => `${nint(n)} ${n === 1 ? one : many}`;
 
 function renderHomeTabs() {
   if (RO() && homeTab === 'rankings') homeTab = 'feed';
-  const labels = RO() ? { feed: 'Atividade', numeros: 'Números' } : { feed: 'Feed', numeros: 'Seus números' };
+  const tight = matchMedia('(max-width: 359px)').matches;  // com quatro abas, "Seus números" saía cortado no celular estreito
+  const labels = RO() ? { feed: 'Atividade', numeros: 'Números' } : { feed: 'Feed', numeros: tight ? 'Números' : 'Seus números' };
   document.querySelectorAll('#home-tabs [data-hometab]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.hometab === homeTab));
     if (labels[b.dataset.hometab]) b.textContent = labels[b.dataset.hometab];
@@ -532,6 +533,7 @@ async function loadHome() {  // o que a aba do Início precisa: o feed (e quem s
   if (currentView() !== 'resumo') return;
   if (homeTab === 'numeros') { refreshSocialStats(1800); pollTasks(); loadHistory(); return; }
   if (homeTab === 'rankings') return loadRankings();
+  if (homeTab === 'bichinho') return loadPet();
   if (RO()) loadHistory();  // a linha do valor no cartão do perfil da pessoa
   return loadFeed();
 }
@@ -560,6 +562,7 @@ function renderHome() {
   if (currentView() !== 'resumo' || !S.meta) return;
   if (homeTab === 'feed' && !feedPlaying()) renderFeed();  // com um vídeo tocando, o redesenho do polling o pararia
   if (homeTab === 'rankings') renderRankings();
+  if (homeTab === 'bichinho') renderPet();
 }
 
 // o valor de hoje, a mudança em 7 dias e a linha dos últimos 30 dias (do mesmo histórico do "Valor da coleção por data")
@@ -1051,6 +1054,392 @@ function renderRankings() {
   const lonely = rankScope === 'seguindo' && !d.following ? '<p class="kvnote">Você ainda não segue ninguém: aqui só aparece você. Veja “Todos” ou siga colecionadores no Feed.</p>' : '';
   patch(box, `${head}${lonely}<div class="rankboards">${d.boards.map(rankBoard).join('')}</div>`);
 }
+
+// ---- o bichinho: o mascote da conta (docs/decisoes.md, "O bichinho") ----
+// Nasce de uma pipeline (as cores das cartas dão o elemento), pede cuidado, treina seis forças, acompanha as pipelines e
+// encontra no rancho os bichinhos das outras contas. Quem decide o que ele faz é uma rede pequena de neurônios, que roda
+// no servidor (petbrain.py): a página só mostra a atividade dela. O desenho também vem pronto, em quadros de 16×16
+// (petart.py). As cores do bichinho e a tela dele (--lcd-bg, --lcd-ink) são conteúdo, como a imagem de uma carta.
+let petTab = store.get('pettab', 'cuidar');
+const PET_TABS = { cuidar: 'Cuidar', treino: 'Treino', rancho: 'Rancho', diario: 'Diário' };
+S.pet = null; S.ranch = null;
+// `say`, `pose` e `brain` são o que o último cuidado respondeu (valem por um tempo); `disc` e `name`, a escolha de quem choca
+const PET = { at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did: null, timer: null, tick: 0, all: false,
+              disc: undefined, name: null, busy: false, wantFight: null };
+const PET_W = 48, PET_H = 28;  // a tela, em pixels do desenho (o CSS amplia por um número inteiro)
+const PET_GLYPHS = {  // o que aparece em volta do bichinho, na tinta da tela
+  z: ['####', '..#.', '.#..', '####'], zs: ['###', '.#.', '###'],
+  heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
+  cross: ['#.#', '.#.', '#.#'], drop: ['.#.', '.#.', '###', '###'],
+  bowl: ['..##..', '#....#', '######', '.####.'],
+  screen: ['#######', '#.....#', '#.....#', '#######', '..###..'],
+};
+const petInk = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd-ink').trim() || '#2b3424';
+function petPaint(ctx, frame, palette, x, y, flip = false) {  // um quadro: '.' é vazio, '1' a '5' são as cores da paleta
+  frame.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] === '.') continue;
+      ctx.fillStyle = palette[+row[c] - 1];
+      ctx.fillRect(x + (flip ? row.length - 1 - c : c), y + r, 1, 1);
+    }
+  });
+}
+function petGlyph(ctx, rows, x, y, ink) {
+  ctx.fillStyle = ink;
+  rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') ctx.fillRect(x + c, y + r, 1, 1); });
+}
+const petUrls = new Map();
+function petImg(sprite) {  // o bichinho parado (ou o ovo) como imagem, para as linhas de lista
+  const frame = Array.isArray(sprite.frames) ? sprite.frames[0] : sprite.frames.idle[0];
+  const key = sprite.palette.join() + frame.join('');
+  if (!petUrls.has(key)) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 16;
+    petPaint(cv.getContext('2d'), frame, sprite.palette, 0, 0);
+    petUrls.set(key, cv.toDataURL());
+  }
+  return `<img class="petmini" src="${petUrls.get(key)}" alt="" width="44" height="44">`;
+}
+const petEgg = d => d.discs?.find(x => x.run_id === PET.disc)?.egg || d.egg;  // o ovo escolhido na tela de chocar
+function petDraw() {  // um quadro da tela: o chão, o bichinho na pose de agora e o que a pose pede em volta
+  const cv = $('#pet-lcd'), d = S.pet;
+  if (!cv || !d || d.error) return;
+  const ctx = cv.getContext('2d'), ink = petInk(), t = PET.tick;
+  ctx.clearRect(0, 0, PET_W, PET_H);
+  ctx.fillStyle = ink;
+  for (let x = 2; x < PET_W - 1; x += 2) ctx.fillRect(x, 26, 1, 1);  // o chão pontilhado
+  if (!d.pet) {  // o ovo, balançando
+    const egg = petEgg(d);
+    petPaint(ctx, egg.frames[t % egg.frames.length], egg.palette, 16, 10);
+    return;
+  }
+  const p = d.pet, f = p.sprite.frames, g = (name, x, y) => petGlyph(ctx, PET_GLYPHS[name], x, y, ink);
+  let pose = PET.pose && Date.now() < PET.until ? PET.pose : p.mood.pose;
+  if (pose === 'idle' && t % 9 === 8) pose = 'blink';
+  const frames = f[pose] || f.idle;
+  let x = 16, flip = false;
+  if (pose === 'walk') { const k = t % 26; x = 3 + 2 * (k < 13 ? k : 26 - k); flip = k >= 13; }
+  if (pose === 'watch') x = 24;
+  if (pose === 'attack') x += t % 2 ? 3 : 0;
+  petPaint(ctx, frames[t % frames.length], p.sprite.palette, x, 10, flip);
+  if (pose === 'sleep') { g('z', 34, 7 - t % 2); g('zs', 40, 2 + t % 2); }
+  if (pose === 'happy') g('heart', 34, 5 - t % 2);
+  if (pose === 'eat') g('bowl', 8, 22);
+  if (pose === 'angry') { g('cross', 34, 7); if (t % 2) g('cross', 38, 3); }
+  if (pose === 'sad') g('drop', 34, 9 + t % 2);
+  if (pose === 'watch') {  // a pipeline rodando: uma telinha com a barra andando
+    g('screen', 9, 17);
+    ctx.fillRect(10, 18, 1 + t % 5, 2);
+  }
+}
+function petAnimate() {  // dois quadros por segundo, só com a tela à vista; com "reduzir movimento", um quadro parado
+  petDraw();
+  if (PET.timer || calmMotion()) return;
+  PET.timer = setInterval(() => {
+    if (document.hidden) return;
+    if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-lcd')) { clearInterval(PET.timer); PET.timer = null; return; }
+    PET.tick++;
+    petDraw();
+  }, 420);
+}
+
+async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que não apaga o que o último cuidado respondeu há pouco
+  PET.at = Date.now();
+  try { S.pet = await api('/api/pet'); } catch (e) { if (!quiet || !S.pet) S.pet = { error: e.message }; }
+  if (Date.now() - PET.sayAt > 20e3) PET.say = null;
+  if (Date.now() - PET.sayAt > 90e3) PET.brain = PET.did = null;
+  renderPet();
+  if (S.pet.pet && S.pet.mine && petTab === 'rancho' && !quiet) loadRanch();
+  if (PET.wantFight) { const id = PET.wantFight; PET.wantFight = null; openFight(id); }
+}
+async function loadRanch() {
+  try { S.ranch = await api('/api/pet/ranch'); } catch (e) { S.ranch = { error: e.message }; }
+  renderPet();
+}
+
+// uma barra em gomos, como a do visor de um bichinho virtual: `warn` pinta de vermelho quando está no fim
+const petMeter = (label, v, n = 10, warn = true) => `<div class="petmeter${warn && v < 25 ? ' low' : ''}" role="meter" aria-label="${esc(label)}"
+  aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"><small>${esc(label)}</small><span class="petsegs">${
+  Array.from({ length: n }, (_, i) => `<i${i < Math.ceil(v / (100 / n)) ? ' class="on"' : ''}></i>`).join('')}</span></div>`;
+const petOwner = o => o.handle ? `@${o.handle}` : o.name;
+const petLine = x => [x.stage_label, x.element_label, ...(x.trophies ? [plural(x.trophies, 'troféu', 'troféus')] : [])];
+const petSpans = list => list.map(s => `<span>${esc(s)}</span>`).join(' · ');
+
+function petCardHtml(d) {  // a tela: o nome, o visor, a frase e as barras
+  const p = d.pet;
+  const visit = !d.mine && 'can_cheer' in p ? `<div class="petacts">
+      <button type="button" class="btn" data-pet-cheer="${p.id}"${p.can_cheer ? '' : ' disabled'}>${p.can_cheer ? 'Fazer carinho' : 'Carinho feito hoje'}</button>
+      <button type="button" class="btn ghost" data-pet-fight="${p.id}"${p.can_fight ? '' : ' disabled'}>Desafiar</button></div>
+    ${p.fight_block ? `<p class="kvnote">${esc(p.fight_block)}</p>` : ''}` : '';
+  return `<section class="panel petcard">
+    <div class="pethead"><div class="petname"><b>${esc(p.name)}</b>
+      <small>${petSpans([p.stage_label, p.element_label, ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])}</small></div>
+      ${p.trophies ? `<span class="kindchip">${plural(p.trophies, 'troféu', 'troféus')}</span>` : ''}</div>
+    <div class="petlcd"><canvas id="pet-lcd" width="${PET_W}" height="${PET_H}" role="img" aria-label="${esc(p.mood.text)}"></canvas></div>
+    <p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>
+    <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Vínculo', p.bond, 10, false)}</div>
+    ${visit}</section>`;
+}
+function petCareHtml(p) {
+  const b = (act, label, arg = '', off = false) => `<button type="button" class="btn ghost" data-pet-act="${act}"${arg ? ` data-arg="${arg}"` : ''}${off ? ' disabled' : ''}>${label}</button>`;
+  const t = p.treats;
+  const acts = p.asleep ? b('acordar', 'Acordar') : [b('comer', 'Ração', 'racao'),
+    b('comer', `Petisco <span class="num">${t.petisco}</span>`, 'petisco', !t.petisco), b('comer', `Iguaria <span class="num">${t.iguaria}</span>`, 'iguaria', !t.iguaria),
+    b('carinho', 'Carinho'), b('bronca', 'Bronca'), b('brincar', 'Brincar'), b('descansar', 'Descansar')].join('');
+  const note = p.hibernating ? `${esc(p.name)} hibernou depois de dez dias sem cuidado, e o tempo parou para ele. Qualquer cuidado o acorda.`
+    : p.asleep ? `Dormindo ele recupera a energia mais rápido. Acorda sozinho às ${new Date(p.sleep_until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`
+    : 'Cada pipeline que termina traz petiscos, e a que tem carta rara traz uma iguaria, que também fortalece. Sem cuidado por dez dias ele hiberna: não morre.';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cuidar</h3></div>
+    <div class="petacts">${acts}</div><p class="kvnote">${note}</p></section>
+    <section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
+    <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>
+    <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca.</p></section>`;
+}
+function petTrainHtml(p, mine) {
+  const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
+  const judge = mine && p.last ? `<div class="petjudge"><span>${esc(p.name)} ${p.last.did === 'obedece' ? 'obedeceu' : 'teimou'} no treino de ${esc(p.last.label.toLowerCase())}. O que você diz?</span>
+    <span class="petjudgeacts"><button type="button" class="btn ghost small" data-pet-act="carinho">Elogiar</button><button type="button" class="btn ghost small" data-pet-act="bronca">Bronca</button></span></div>` : '';
+  const rows = p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}${s.own ? ' <small>do elemento</small>' : ''}</span>
+    <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span></span><b class="num">${s.value}</b>
+    ${mine ? `<button type="button" class="btn ghost small" data-pet-act="treinar" data-arg="${s.key}"${p.asleep ? ' disabled' : ''}>Treinar</button>` : ''}</li>`).join('');
+  const fights = p.wins + p.losses ? ` Nas lutas: ${plural(p.wins, 'vitória', 'vitórias')} e ${plural(p.losses, 'derrota', 'derrotas')}.` : '';
+  const note = mine ? `O treino gasta energia, e ele pode teimar. O elogio depois de obedecer e a bronca depois de teimar ensinam; com o vínculo alto ele obedece mais.${fights}`
+    : `As forças crescem com o treino e com as cartas do elemento dele.${fights}`;
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${mine ? 'Treino' : 'Forças'}</h3><span class="kindchip">${esc(p.stage_label)} · ${nint(p.xp)} XP</span>
+      ${p.next ? `<span class="muted">vira ${esc(p.next.label)} com ${nint(p.next.xp)}</span>` : ''}</div>
+    ${judge}<ul class="petstats${mine ? '' : ' ro'}">${rows}</ul><p class="kvnote">${note}</p></section>${petBrainHtml(p)}`;
+}
+function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada grupo de neurônios
+  const fresh = PET.brain, brain = fresh || p.brain;
+  if (!brain) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cabeça</h3></div>
+    <p class="kvnote">${esc(p.name)} está hibernando: a rede está em silêncio.</p></section>`;
+  const top = Math.max(1, ...brain.groups.flatMap(g => g.pops.flatMap(x => x.raster))), win = fresh ? PET.did : p.mood.express;
+  const raster = x => x.raster.map((n, i) => `color-mix(in srgb, var(--text) ${Math.round(n / top * 85)}%, transparent) ${(i * 100 / brain.bins).toFixed(2)}% ${((i + 1) * 100 / brain.bins).toFixed(2)}%`).join(', ');
+  const groups = brain.groups.map(g => {
+    const pops = PET.all ? g.pops : g.pops.filter(x => x.rate >= 1);
+    return `<div class="petgroup"><small>${esc(g.label)}</small>${pops.map(x => `<div class="petpop${x.key === win ? ' win' : ''}"><span>${esc(x.label)}</span>
+      <i class="petraster" style="background-image: linear-gradient(90deg, ${raster(x)})"></i><b class="num">${Math.round(x.rate)} Hz</b></div>`).join('')
+      || '<span class="muted petquiet">em silêncio</span>'}</div>`;
+  }).join('');
+  const learned = p.learned.length ? `${kvHead('O que aprendeu')}<ul class="petlearned">${p.learned.map(l => `<li><span>${esc(l.from)} → ${esc(l.to)}</span>
+    <b class="${l.delta > 0 ? 'up' : 'down'}">${l.delta > 0 ? 'mais forte' : 'mais fraco'}</b></li>`).join('')}</ul>` : '';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cabeça</h3><span class="kindchip">${fresh ? 'no último treino' : 'agora'}</span>
+      <button type="button" class="linkbtn petall" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button></div>
+    <div class="petgroups">${groups}</div>${learned}
+    <p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
+      dispararam naquele instante. O que ele sente mexe no humor, e o humor escolhe a ação.</p></section>`;
+}
+function petRanchHtml(p) {
+  const r = S.ranch, left = p.battles_left;
+  const head = `<div class="blockhead"><h3>Rancho</h3><span class="kindchip">${left === 1 ? 'resta 1 desafio hoje' : `restam ${left} desafios hoje`}</span></div>`;
+  if (!r || r.error) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
+  if (!r.pets.length) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">Ninguém por aqui ainda. No rancho aparecem os bichinhos de quem você
+    segue e dos perfis abertos. <button type="button" class="linkbtn" data-people-find>Encontrar pessoas</button></p></section>`;
+  const common = r.pets.every(x => x.fight_block && x.fight_block === r.pets[0].fight_block) ? r.pets[0].fight_block : null;  // o motivo é seu (sem energia, o limite do dia): diz uma vez
+  const rows = r.pets.map(x => `<li><a class="runrow petrow" href="${esc(userHref(x.owner, '#/inicio/bichinho'))}">${petImg(x.sprite)}<span class="rinfo">
+      <span class="rtitle"><b>${esc(x.name)}</b>${x.hibernating ? '<span class="kindchip">hibernando</span>' : ''}</span>
+      <small>${petSpans([`de ${petOwner(x.owner)}`, ...petLine(x)])}</small>${!common && x.fight_block && !x.hibernating ? `<small class="petblock">${esc(x.fight_block)}</small>` : ''}</span></a>
+    <span class="rowacts"><button type="button" class="btn ghost small" data-pet-cheer="${x.id}"${x.can_cheer ? '' : ' disabled'}>${x.can_cheer ? 'Carinho' : 'Carinho feito'}</button>
+      <button type="button" class="btn ghost small" data-pet-fight="${x.id}"${x.can_fight ? '' : ' disabled'}>Desafiar</button></span></li>`).join('');
+  return `<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
+    <ul class="slist listrows petranch">${rows}</ul></section>
+    <p class="kvnote petafter">O carinho alegra os dois bichinhos e vale uma vez por dia em cada um. No desafio a luta acontece na hora, e quem é desafiado não perde nada.</p>`;
+}
+function petHallHtml(d) {  // o salão: os bichinhos que se aposentaram
+  if (!d.hall.length) return '';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Salão</h3><span class="kindchip">${d.hall.length}</span></div>
+    <ul class="slist listrows">${d.hall.map(h => `<li><span class="runrow petrow still">${petImg(h.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(h.name)}</b></span>
+      <small>${petSpans([...petLine(h), `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`])}</small></span></span></li>`).join('')}</ul></section>`;
+}
+function petDiaryHtml(d) {
+  const rows = (d.diary || []).map(e => {
+    const fight = (e.link || '').match(/luta=(\d+)/), run = /^#\/pipelines\/\d+$/.test(e.link || '');
+    const more = fight ? ` <button type="button" class="linkbtn" data-pet-luta="${fight[1]}">Ver a luta</button>` : run ? ` <a class="linkbtn" href="${esc(e.link)}">Ver a pipeline</a>` : '';
+    return `<li><span>${esc(e.text)}${more}</span><small title="${esc(dt(e.at))}">${ago(e.at)}</small></li>`;
+  }).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Diário</h3></div>
+    ${rows ? `<ul class="petdiary">${rows}</ul>` : '<p class="kvnote">Nada ainda. Aqui ficam as pipelines que ele acompanhou, as visitas e as lutas.</p>'}</section>
+    ${petHallHtml(d)}
+    <p class="petfoot"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button><button type="button" class="linkbtn danger" data-pet-retire>Aposentar</button></p>`;
+}
+function petHatchHtml(d) {  // sem bichinho: escolher a pipeline (o ovo), dar o nome e chocar
+  if (PET.disc === undefined || (PET.disc !== null && !d.discs.some(x => x.run_id === PET.disc))) PET.disc = d.discs[0]?.run_id ?? null;
+  const row = (id, egg, title, sub) => `<li><button type="button" class="runrow petrow" data-pet-disc="${id ?? ''}" aria-pressed="${PET.disc === id}">${petImg(egg)}
+    <span class="rinfo"><span class="rtitle"><b>${title}</b></span><small>${petSpans(sub)}</small></span></button></li>`;
+  const rows = d.discs.map(x => row(x.run_id, x.egg, `Pipeline #${x.run_id}`, [x.game, plural(x.cards, 'carta', 'cartas'), x.element_label])).join('')
+    + row(null, d.egg, 'Ovo do rancho', ['sem pipeline', 'sem elemento']);
+  const pick = d.discs.find(x => x.run_id === PET.disc);
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>De onde ele nasce</h3></div>
+      <ul class="slist listrows petdiscs">${rows}</ul></section>
+    <form class="panel tradegroup petpane" id="pet-hatch"><div class="blockhead"><h3><label for="pet-name">Nome</label></h3></div>
+      <div class="pethatchrow"><input id="pet-name" maxlength="${d.name_max}" required autocomplete="off" value="${esc((pick || d.egg).suggest || '')}">
+        <button class="btn">Chocar o ovo</button></div>
+      <p class="error" id="pet-error" role="alert" hidden></p></form>
+    ${petHallHtml(d)}`;
+}
+function renderPet() {
+  const box = $('#home-bichinho'), d = S.pet;
+  if (currentView() !== 'resumo' || homeTab !== 'bichinho') return;
+  if (!$('#pet-top')) box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-bar"></div><div id="pet-pane"></div>';
+  const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
+  if (!d || d.error) { patch(top, `<p class="empty">${d?.error ? esc(d.error) : 'Carregando…'}</p>`); patch(bar, ''); patch(pane, ''); return; }
+  patch($('#pet-tip'), d.mine ? tipGroup(tipCard('inicio-bichinho', 'Bichinho', 'Ele nasce de uma pipeline sua, come, brinca, treina e encontra os bichinhos dos outros no rancho.',
+    'Uma rede pequena de neurônios decide o que ele faz: o elogio e a bronca depois do treino ensinam.')) : '');
+  if (!d.pet) {
+    patch(bar, '');
+    if (d.mine) {
+      patch(top, `<section class="panel petcard"><div class="pethead"><div class="petname"><b>Choque um ovo</b><small>O bichinho nasce de uma pipeline sua.</small></div></div>
+        <div class="petlcd"><canvas id="pet-lcd" width="${PET_W}" height="${PET_H}" role="img" aria-label="O ovo escolhido"></canvas></div>
+        <p class="petsay">As cores das cartas dão o elemento dele, e o booster inteiro, as forças do começo.</p></section>`);
+      if (patch(pane, petHatchHtml(d)) && PET.name != null) $('#pet-name').value = PET.name;  // o nome que a pessoa já digitou fica
+    } else {
+      patch(top, `<p class="empty">@${esc(S.viewAs?.handle)} ainda não tem um bichinho.</p>`);
+      patch(pane, petHallHtml(d));
+    }
+    petAnimate();
+    return;
+  }
+  const p = d.pet;
+  patch(top, petCardHtml(d));
+  patch(bar, d.mine ? `<div class="toolbar feedbar"><div class="seg" role="group" aria-label="O que fazer com o bichinho">${
+    Object.entries(PET_TABS).map(([k, t]) => `<button type="button" data-pettab="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>` : '');
+  bar.querySelectorAll('[data-pettab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pettab === petTab)));  // fora do patch, para a lente deslizar
+  patch(pane, !d.mine ? petTrainHtml(p, false) + petHallHtml(d)
+    : petTab === 'treino' ? petTrainHtml(p, true) : petTab === 'rancho' ? petRanchHtml(p) : petTab === 'diario' ? petDiaryHtml(d) : petCareHtml(p));
+  petAnimate();
+}
+
+async function petAct(action, arg, btn) {  // um cuidado ou um treino: a resposta dele vira a frase e a pose da tela por uns segundos
+  if (PET.busy) return;
+  PET.busy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api('/api/pet/act', json({ action, arg: arg || null }));
+    S.pet = d;
+    Object.assign(PET, { at: Date.now(), say: d.result.text, sayAt: Date.now(), pose: d.result.pose, until: Date.now() + 3200 });
+    if (d.result.brain) Object.assign(PET, { brain: d.result.brain, did: d.result.did });
+  } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); }  // "está de barriga cheia": é ele respondendo
+  PET.busy = false;
+  if (btn?.isConnected) btn.disabled = false;
+  renderPet();
+}
+async function petCheer(id, btn) {
+  btn.disabled = true;
+  try { await api(`/api/pet/${id}/cheer`, { method: 'POST' }); btn.textContent = 'Carinho feito'; }
+  catch (e) { notice(e.message); }
+  if (S.pet?.mine) loadRanch(); else loadPet();
+}
+async function petFight(id, btn) {
+  btn.disabled = true;
+  let fight;
+  try { fight = await api(`/api/pet/${id}/battle`, { method: 'POST' }); }
+  catch (e) { notice(e.message); btn.disabled = false; return; }
+  openFight(fight.id, fight);
+  if (S.pet?.mine) { loadPet(true); loadRanch(); } else loadPet();
+}
+async function petHatch() {
+  const err = $('#pet-error'), btn = $('#pet-hatch .btn');
+  btn.disabled = true;
+  try {
+    S.pet = await api('/api/pet', json({ name: $('#pet-name').value, run_id: PET.disc }));
+    Object.assign(PET, { name: null, disc: undefined, say: `${S.pet.pet.name} saiu do ovo!`, sayAt: Date.now(), pose: 'happy', until: Date.now() + 4000 });
+    petTab = 'cuidar';
+  } catch (e) { err.textContent = e.message; err.hidden = false; btn.disabled = false; return; }
+  renderPet();
+}
+function petRename() {
+  $('#dlgbody').innerHTML = `<form class="editcard" id="pet-form">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Mudar o nome</h2>
+    <div class="kv formrows">${setRow('<label for="pet-newname">Nome</label>', `<input id="pet-newname" class="grow" maxlength="${S.pet.name_max}" required autocomplete="off" value="${esc(S.pet.pet.name)}">`)}</div>
+    <div class="actions"><button class="btn">Salvar</button></div>
+    <p class="error" id="pet-form-error" role="alert" hidden></p></form>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = null;
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#pet-form').onsubmit = async ev => {
+    ev.preventDefault();
+    try { S.pet = await api('/api/pet', json({ name: $('#pet-newname').value }, 'PATCH')); PET.say = null; $('#dlg').close(); renderPet(); }
+    catch (e) { const el = $('#pet-form-error'); el.textContent = e.message; el.hidden = false; }
+  };
+}
+async function petRetire() {
+  const name = S.pet.pet.name;
+  if (!await ask(`Aposentar ${name}?`, { text: `${name} vai para o salão e não volta. O próximo bichinho herda um décimo das forças dele.`, ok: 'Aposentar', danger: true })) return;
+  try { S.pet = await api('/api/pet/retire', { method: 'POST' }); Object.assign(PET, { say: null, brain: null, did: null, disc: undefined, name: null }); renderPet(); }
+  catch (e) { notice(e.message); }
+}
+// a reprise de uma luta: jogada a jogada, com a vida de cada um. Com "reduzir movimento", só o resultado
+const PET_MOVES = { ataca: 'atacou', especial: 'soltou o golpe especial', defende: 'se defendeu', hesita: 'hesitou' };
+async function openFight(id, data = null) {
+  let f = data;
+  try { f = f || await api(`/api/pet/battles/${id}`); } catch (e) { notice(e.message); return; }
+  const AW = 60, sides = ['a', 'b'];
+  $('#dlgbody').innerHTML = `<div class="editcard petfight">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>${esc(f.a.name)} × ${esc(f.b.name)}</h2>
+    <div class="pethps">${sides.map(k => `<div class="pethp" data-side="${k}"><span><b>${esc(f[k].name)}</b><small class="num"></small></span>
+      <span class="petstatbar"><i></i></span><small class="muted">${f[k].owner ? `de ${esc(petOwner(f[k].owner))}` : ''}</small></div>`).join('')}</div>
+    <div class="petlcd"><canvas id="pet-arena" class="petarena" width="${AW}" height="${PET_H}" role="img" aria-label="A luta entre ${esc(f.a.name)} e ${esc(f.b.name)}"></canvas></div>
+    <p class="petsay" id="pet-fightline" role="status"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="pet-fightskip">Pular</button></div></div>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = null;
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const cv = $('#pet-arena'), ctx = cv.getContext('2d'), n = f.turns.length;
+  let step = -1, timer = null;
+  const draw = () => {  // `step`: -1 antes da primeira jogada, n depois da última
+    const turn = f.turns[Math.min(step, n - 1)], over = step >= n, ink = petInk();
+    const hp = step < 0 ? [f.a.hp, f.b.hp] : turn.hp, guard = { a: false, b: false };
+    for (const t of f.turns.slice(0, Math.max(0, Math.min(step, n - 1) + 1))) guard[t.who] = t.move === 'defende';  // a guarda vale até a próxima vez dele
+    ctx.clearRect(0, 0, AW, PET_H);
+    ctx.fillStyle = ink;
+    for (let x = 2; x < AW - 1; x += 2) ctx.fillRect(x, 26, 1, 1);
+    sides.forEach((k, i) => {
+      const me = f[k], foe = k === 'a' ? 'b' : 'a', acting = !over && turn?.who === k, hit = !over && turn?.who === foe && turn.hit;
+      const pose = over ? (f.winner === k ? 'happy' : 'sad') : acting ? (turn.move === 'defende' ? 'guard' : turn.move === 'hesita' ? 'idle' : 'attack') : hit ? 'hurt' : guard[k] ? 'guard' : 'idle';
+      const frames = me.sprite.frames[pose] || me.sprite.frames.idle, lunge = acting && pose === 'attack' ? 5 : 0;
+      petPaint(ctx, frames[0], me.sprite.palette, i ? 38 - lunge : 6 + lunge, 10, i === 1);
+      const el = document.querySelector(`.pethp[data-side="${k}"]`);
+      el.querySelector('small').textContent = `${hp[i]}/${me.hp}`;
+      el.querySelector('i').style.width = `${hp[i] / me.hp * 100}%`;
+    });
+    const who = turn && f[turn.who].name;
+    $('#pet-fightline').textContent = over ? `${f[f.winner].name} venceu${f.winner === f.mine ? '!' : '.'}` : step < 0 ? 'Começou!'
+      : `${who} ${PET_MOVES[turn.move]}${['ataca', 'especial'].includes(turn.move) ? (turn.hit ? `: −${turn.dmg}.` : ' e errou.') : '.'}`;
+    $('#pet-fightskip').textContent = over ? 'Ver de novo' : 'Pular';
+  };
+  const stop = () => { clearInterval(timer); timer = null; };
+  const play = () => {
+    stop();
+    step = calmMotion() ? n : -1;
+    draw();
+    if (step >= n) return;
+    timer = setInterval(() => {
+      if (!cv.isConnected || !$('#dlg').open) { stop(); return; }
+      step++;
+      draw();
+      if (step >= n) stop();
+    }, 700);
+  };
+  $('#pet-fightskip').onclick = () => { if (step >= n) play(); else { stop(); step = n; draw(); } };
+  play();
+}
+$('#home-bichinho').addEventListener('click', ev => {
+  const hit = sel => ev.target.closest(sel);
+  const tab = hit('[data-pettab]'), act = hit('[data-pet-act]'), disc = hit('[data-pet-disc]'), cheer = hit('[data-pet-cheer]'), fight = hit('[data-pet-fight]'), luta = hit('[data-pet-luta]');
+  if (tab) { petTab = tab.dataset.pettab; store.set('pettab', petTab); renderPet(); if (petTab === 'rancho') loadRanch(); return; }
+  if (act) { petAct(act.dataset.petAct, act.dataset.arg, act); return; }
+  if (disc) { PET.disc = disc.dataset.petDisc ? +disc.dataset.petDisc : null; PET.name = null; renderPet(); return; }  // outro ovo, outro nome sugerido
+  if (cheer) { petCheer(+cheer.dataset.petCheer, cheer); return; }
+  if (fight) { petFight(+fight.dataset.petFight, fight); return; }
+  if (luta) { openFight(+luta.dataset.petLuta); return; }
+  if (hit('[data-pet-all]')) { PET.all = !PET.all; renderPet(); return; }
+  if (hit('[data-pet-rename]')) { petRename(); return; }
+  if (hit('[data-pet-retire]')) petRetire();
+});
+$('#home-bichinho').addEventListener('input', ev => { if (ev.target.id === 'pet-name') PET.name = ev.target.value; });
+$('#home-bichinho').addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'pet-hatch') petHatch(); });
 
 // ---- seguir: o botão do perfil, os pedidos, o diálogo de seguidores e a busca de pessoas ----
 async function followAct(handle, on) {
@@ -8620,6 +9009,7 @@ const NOTE_ICONS = {
   pipeline: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>',
   trade: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
   admin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9.5 12 2 2 3.5-4"/></svg>',
+  pet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3.6 0 6.5 4.6 6.5 9.2a6.5 6.5 0 0 1-13 0c0-4.6 2.9-9.2 6.5-9.2z"/><path d="M9.5 13h.01M14.5 13h.01"/></svg>',
 };
 const ago = s => {  // "há 5 min", "ontem"; depois de uma semana, a data
   const m = Math.round((Date.now() - new Date(s)) / 60000);
@@ -8657,7 +9047,7 @@ function openNotes() {
     <div id="push-box">${pushBox()}</div>
     <p class="muted small" id="push-msg" role="status" hidden></p>
     ${items.length ? `<ul class="noteslist">${items.map((n, i) => {
-      const kind = ['pipeline', 'admin'].includes(n.kind) ? n.kind : 'trade', bad = /falhou/i.test(n.text);
+      const kind = ['pipeline', 'admin', 'pet'].includes(n.kind) ? n.kind : 'trade', bad = /falhou/i.test(n.text);
       return `<li class="${kind}${bad ? ' bad' : ''}${n.read_at ? '' : ' unread'}"><button type="button" data-note="${i}">
         <span class="noteicon">${NOTE_ICONS[kind]}</span>
         <span class="notebody"><span class="notetext">${esc(n.text)}${n.count > 1 ? ` <span class="muted">(e mais ${n.count - 1} ${n.count === 2 ? 'mudança' : 'mudanças'})</span>` : ''}</span>
@@ -10164,6 +10554,7 @@ function applyUrl() {
     if (path === '#/inicio/rankings') homeTab = 'rankings';
     if (['#/inicio/numeros', '#/estatisticas', '#/resumo'].includes(path)) homeTab = 'numeros';
     if (path === '#/inicio/feed') homeTab = 'feed';
+    if (path === '#/inicio/bichinho') { homeTab = 'bichinho'; PET.wantFight = +p?.get('luta') || null; }  // o aviso de uma luta abre a reprise
   }
   if (!p) return;
   const game = p.get('jogo');
@@ -10388,6 +10779,7 @@ async function refresh(collectionToo = false) {
     if (S.tradeId) S.trade = await api(`/api/trades/${S.tradeId}`);
     if (currentView() === 'resumo') S.history = await api(`/api/history?game=${S.game}`);
     if (currentView() === 'resumo' && homeTab === 'feed' && Date.now() - S.feedAt > 60e3 && !feedPlaying()) loadFeed();  // o feed, a cada minuto
+    if (currentView() === 'resumo' && homeTab === 'bichinho' && Date.now() - PET.at > 30e3 && !PET.busy && !document.hidden) loadPet(true);  // a fome e o sono andam
     if (['resumo', 'colecao'].includes(currentView())) S.sealed = await api(`/api/sealed?game=${S.game}`);
     renderAll();
   } catch (e) { console.warn(e); }
@@ -10427,7 +10819,7 @@ async function refresh(collectionToo = false) {
     if (!prof.can_view) { showPrivate(prof, who); return; }
     S.me = who.user ? who : null;
     S.viewAs = { id: prof.id, name: prof.name, picture: prof.picture, handle: prof.handle };
-    if (!/^#\/inicio\/numeros/.test(location.hash)) homeTab = 'feed';  // o perfil de outra pessoa abre na atividade dela
+    if (!/^#\/inicio\/(numeros|bichinho)/.test(location.hash)) homeTab = 'feed';  // o perfil de outra pessoa abre na atividade dela
   }
   applyAccount();
   $('#app').hidden = false;

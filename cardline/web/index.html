@@ -68,15 +68,16 @@
   </nav>
 
   <section id="view-resumo" class="view" hidden>
-    <!-- o Início: o feed de quem você segue, os rankings e os seus números (as Estatísticas de antes). No perfil de outra
-         pessoa: a atividade dela e os números dela -->
+    <!-- o Início: o feed de quem você segue, os rankings, o bichinho e os seus números (as Estatísticas de antes). No
+         perfil de outra pessoa: a atividade dela, o bichinho dela e os números dela -->
     <div class="toolbar"><h2 id="home-title">Início</h2>
       <div class="seg" id="home-tabs" role="group" aria-label="O que ver no Início">
-        <button data-hometab="feed" aria-pressed="true">Feed</button><button data-hometab="rankings" aria-pressed="false" data-write>Rankings</button><button data-hometab="numeros" aria-pressed="false">Seus números</button>
+        <button data-hometab="feed" aria-pressed="true">Feed</button><button data-hometab="rankings" aria-pressed="false" data-write>Rankings</button><button data-hometab="bichinho" aria-pressed="false">Bichinho</button><button data-hometab="numeros" aria-pressed="false">Seus números</button>
       </div>
     </div>
     <div id="home-feed" data-home="feed"></div>
     <div id="home-rankings" data-home="rankings" hidden></div>
+    <div id="home-bichinho" data-home="bichinho" hidden></div>
     <div id="home-numeros" data-home="numeros" hidden>
     <div id="home-value"></div>
     <div class="toolbar stattabs">

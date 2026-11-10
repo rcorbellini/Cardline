@@ -504,7 +504,8 @@ busca de carta do "Adicionar carta" (`.pickcards`).
 
 ### O Início: feed, rankings e perfil (24/10/2026, pedido do dono)
 A aba Estatísticas virou o **Início**, a primeira aba e onde a página abre. O título leva o seletor **Feed | Rankings |
-Seus números** (`#home-tabs`); "Seus números" são as Estatísticas, com o seletor delas numa segunda linha (`.toolbar.stattabs`).
+Bichinho | Seus números** (`#home-tabs`; o Bichinho entrou em 10/11/2026 e tem a seção dele, "O bichinho"; com quatro
+opções, no celular de até 359 px a última vira "Números", para o seletor não cortar); "Seus números" são as Estatísticas, com o seletor delas numa segunda linha (`.toolbar.stattabs`).
 No perfil de outra pessoa o título vira "Perfil" e o seletor, **Atividade | Números** (os rankings são só do seu Início).
 - **O card de uma pipeline é um story** (`storyCard()`, pedido do dono, 25/10/2026: "dar mais foco no conteúdo,
   semelhante a um Reels/Shorts/TikTok"; a primeira versão, com a capa e as colunas de números embaixo, ocupava espaço
@@ -710,6 +711,20 @@ mesmo em todos os gráficos:
 
 ## Fontes das pesquisas
 
+- Bichos virtuais (lidos em 10/11/2026, em enciclopédias e guias, sem abrir os jogos), para o bichinho: Tamagotchi (os
+  medidores de fome e de alegria em poucos segmentos, o chamado de atenção, a disciplina, e os erros de cuidado que
+  decidem a evolução; [Wikipedia](https://en.wikipedia.org/wiki/Tamagotchi),
+  [Tamagotchi Wiki, Care](https://tamagotchi.fandom.com/wiki/Care)), Monster Rancher (o monstro que nasce de um disco,
+  as seis forças, a lealdade como média do mimo e do medo, o elogio e a bronca depois do treino, a fadiga, e o monstro
+  de pouca lealdade que não obedece na luta; [Legend Cup](https://legendcup.com/),
+  [Monster Rancher Wiki, Stats](https://monster-rancher.fandom.com/wiki/Category:Stats)) e Tamagotchi Connection (a
+  visita, o presente e a amizade entre dois aparelhos;
+  [Wikipedia](https://en.wikipedia.org/wiki/Tamagotchi_Connection)). A rede de neurônios vem das ideias da documentação
+  do [pestinha](https://github.com/mille-okws/pestinha) (`docs/REDE_NEURAL.md` e `docs/ARQUITETURA.md`: sentidos em
+  Poisson com hábito, populações de humor, inibição entre os motores, temperamento e recompensa); só a documentação
+  foi lida, porque o projeto é GPL-3.0. Interpretação nossa: o disco é a pipeline; ninguém morre (hiberna); a luta
+  acontece sem o outro dono, que nunca perde nada; o monitor da rede mostra grupos e frases, não neurônios soltos; e a
+  telinha verde com barras de segmentos, sem imitar o aparelho nem os personagens.
 - Editores com linha do tempo em camadas (lidos em 02/11/2026, em guias, sem abrir os apps), para a proposta do editor de
   vídeo (artifact "Editor de vídeo do cardline", ainda não aprovada): CapCut (dividir no cursor, as pontas que cortam,
   velocidade 2×/4×/8× e em curva, o áudio embaixo do vídeo, a pinça na linha do tempo, a linha que corre por baixo do
@@ -1704,3 +1719,45 @@ no painel da fala.
 - **No exemplar,** o grupo "Guardado", com o menu dos seus lugares (um só por exemplar) e "página 3, bolso 5" no fichário. Na
   pipeline do fichário, "Guardar o fichário" (`ghost small`, no título do bloco) cria o lugar com as páginas; depois, o título
   vira o link "Guardado em “Fichário preto”".
+
+### O bichinho (10/11/2026, pedido do dono)
+
+- **O pedido do dono:** "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as
+  pipeline colocando um pouco de rede neural". Virou a aba **Bichinho** do Início (`#/inicio/bichinho`): o mascote da
+  conta, que nasce de uma pipeline. Os nomes e os bichos são do cardline: nada na página cita ou imita os jogos de onde
+  veio a ideia.
+- **A telinha** (`.petlcd`, `#pet-lcd`) é uma superfície de mídia, como o story (`--story-bg`): o verde claro de um
+  visor (`--lcd-bg`, com o traço `--lcd-ink`), quase igual nos dois temas, porque o desenho tem contorno escuro e some
+  num fundo escuro. É a única cor nova, e só vale para a tela do bichinho e para as miniaturas (`.petmini`).
+- **As cores do desenho são conteúdo**, como a imagem de uma carta: a paleta de cada elemento vem do servidor
+  (`petart.PALETTES`) e não usa os tokens. Fora da telinha, nada ganha a cor do elemento (o elemento é uma palavra).
+- **Pixel inteiro:** o canvas tem 48×28 pixels e cresce por um número inteiro (5 vezes até 359 px, 6 no celular, 8 a
+  partir de 700 px), com `image-rendering: pixelated`. Com ampliação quebrada os pixels saem de tamanhos diferentes. A
+  miniatura é o desenho de 16×16 em 2 vezes (32 px, com 6 de respiro).
+- **Movimento:** dois quadros por pose, trocados a cada 420 ms, só com a aba à vista. Com o "reduzir movimento" fica
+  o primeiro quadro, e a luta mostra só o resultado.
+- **As barras são de segmentos** (`.petmeter`, `.petsegs`: dez na comida, na alegria, na energia e no vínculo; cinco no
+  jeito), sem cor: o cheio é o texto a 72%. Só a barra baixa (abaixo de 25) usa `--down`, com o rótulo junto. As forças são
+  barras contínuas (`.petstatbar`) com o número ao lado, na escala da maior força dele.
+- **Uma frase embaixo da tela** (`.petsay`, com a altura de duas linhas para a tela não pular): o que ele está fazendo
+  ou o que acabou de acontecer. É a resposta de cada toque, e por isso os cuidados não abrem aviso.
+- **Os cuidados são todos `ghost`** (`.petacts`): são sete, do mesmo peso, e nenhum é "a" ação da tela. O petisco e a
+  iguaria levam a quantidade no botão e ficam desligados sem estoque. A cor do destaque fica para **Chocar o ovo** (a
+  tela sem bichinho) e para **Fazer carinho** no perfil de outra pessoa; "Desafiar" ao lado é `ghost`.
+- **Depois do treino,** a faixa `.petjudge` pergunta "O que você diz?" com **Elogiar** e **Bronca** (`ghost small`):
+  o elogio e a bronca só ensinam ali, então a pergunta aparece onde a pessoa acabou de tocar, não num aviso.
+- **A segunda linha de abas** (`Cuidar | Treino | Rancho | Diário`, um `.seg` com `aria-pressed`) fica embaixo do
+  card do bichinho, que não sai da tela ao trocar de aba. O estado vai em `patch()`, e a marcação do seletor fora dele.
+- **A cabeça** (`petBrainHtml`): uma linha por grupo de neurônios, com o nome, os disparos no tempo (`.petraster`: 24
+  fatias, mais escuro onde disparou mais, desenhado com um degradê do `--text`) e a taxa em Hz. Quem venceu a disputa
+  fica em negrito, sem cor. Por padrão só aparece o que está ativo; "Ver a rede inteira" mostra todos os grupos. Em repouso, a Ação
+  mostra o que ele faz na tela; logo depois de um treino, Obedecer e Teimar. "O que aprendeu" é uma lista de frases
+  ("Foco → Obedecer", "mais forte" em `--up`, "mais fraco" em `--down`): número de sinapse não diz nada a quem cuida.
+- **O rancho, o salão e os ovos** reaproveitam `.runrow` (`.petrow`): a miniatura, o nome e uma linha de detalhe. No
+  rancho os botões (`ghost small`) ficam à direita e, no celular, descem para baixo do nome. O botão desligado diz o
+  motivo na linha ("Vocês já lutaram hoje…"); o motivo que vale para todos (sem energia, dormindo) aparece uma vez,
+  no topo. O ovo escolhido é uma opção marcada: fundo a 7% e "✓", sem cor.
+- **A luta** é um diálogo (`.petfight`): os dois na mesma telinha, a vida de cada um em barra, a jogada em uma frase
+  (`role="status"`), 700 ms por jogada, com "Pular" e "Ver de novo". Cabe em 320 px.
+- **O que a captura não mostra:** a troca dos quadros, a reprise da luta andando e o toque nos botões pequenos do
+  rancho no celular.

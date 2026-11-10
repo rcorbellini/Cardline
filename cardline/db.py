@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 48
+SCHEMA_VERSION = 49
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -451,6 +451,45 @@ CREATE TABLE IF NOT EXISTS reactions (  -- a reação de um toque (🔥) num car
     created_at TEXT NOT NULL,
     PRIMARY KEY (event_id, user_id)
 );
+
+CREATE TABLE IF NOT EXISTS pets (  -- o bichinho de cada conta (pet.py): um ativo por vez; os aposentados ficam no salão
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    game       TEXT,              -- o jogo da pipeline de que nasceu; vazio: ovo do rancho
+    run_id     INTEGER,           -- a pipeline de que nasceu (o "disco"); ela pode ser apagada depois
+    element    TEXT NOT NULL,     -- brasa | mare | folha | raio | sombra | rocha | neutro (a cor que mais saiu na pipeline)
+    seed       INTEGER NOT NULL,  -- decide a aparência (petart.py) e o temperamento e as sinapses da rede (petbrain.py)
+    born_at    TEXT NOT NULL,
+    retired_at TEXT,              -- aposentado: foi para o salão
+    state      TEXT NOT NULL,     -- JSON: as barras, as forças, os petiscos, o que a rede aprendeu (pet.py, `_fresh`)
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pets_user ON pets(user_id, retired_at);
+
+CREATE TABLE IF NOT EXISTS pet_events (  -- o diário do bichinho; com `ref`, o que só vale uma vez (a pipeline, a visita do dia)
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    pet_id  INTEGER NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,  -- o dono do bichinho
+    at      TEXT NOT NULL,
+    kind    TEXT NOT NULL,     -- born | run | grow | visit | battle | retire
+    ref     TEXT,              -- run: "<pipeline>:<status>"; visit: "<quem visitou>:<dia>"
+    text    TEXT,
+    link    TEXT,              -- a tela que a linha abre (#/pipelines/12, #/inicio/bichinho?luta=3)
+    UNIQUE (pet_id, kind, ref)
+);
+
+CREATE TABLE IF NOT EXISTS pet_battles (  -- as lutas entre bichinhos: quem desafiou (a), quem foi desafiado (b) e as jogadas
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    at     TEXT NOT NULL,
+    a_pet  INTEGER NOT NULL,
+    b_pet  INTEGER NOT NULL,
+    a_user INTEGER NOT NULL,
+    b_user INTEGER NOT NULL,
+    winner TEXT NOT NULL,      -- a | b
+    log    TEXT NOT NULL       -- JSON: como cada um estava e as jogadas, para a reprise
+);
+CREATE INDEX IF NOT EXISTS pet_battles_a ON pet_battles(a_user, at);
 """
 
 
@@ -581,6 +620,7 @@ MIGRATIONS = {
     46: lambda con: _card_finishes(con),
     47: lambda con: None,  # os lugares das cartas (storages, storage_copies) nascem pelo SCHEMA
     48: lambda con: (_add_column(con, "lists", "format", "TEXT"), _add_column(con, "lists", "featured", "TEXT")),  # o Coconut
+    49: lambda con: None,  # o bichinho (pets, pet_events, pet_battles) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

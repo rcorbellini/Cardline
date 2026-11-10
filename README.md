@@ -286,10 +286,10 @@ Os **selados** também entram: na aba Selados da coleção de outra pessoa, cada
 de quem entrega e vira um selado de quem recebe, pelo preço de mercado do dia (sem valor pago). Se o dono abrir o
 booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
-### Início: feed, rankings e seus números
+### Início: feed, rankings, bichinho e seus números
 
-O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings** e **Seus números** (`#/inicio`,
-`#/inicio/rankings`, `#/inicio/numeros`).
+O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Rankings**, **Bichinho** e **Seus números**
+(`#/inicio`, `#/inicio/rankings`, `#/inicio/bichinho`, `#/inicio/numeros`).
 
 - **Feed:** um card por acontecimento de quem você segue, de todos os jogos. A abertura, o cadastro e o registro de
   selados são um story em pé: um carrossel das cartas, da que mais vale para a que menos vale, em 2,5D, com "Tenho
@@ -317,6 +317,37 @@ O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings
   dias; embaixo, as estatísticas de antes.
 - **No perfil de outra pessoa**, o Início é o perfil dela: a foto, quem segue, os selos, o botão **Seguir**, o valor da
   coleção com a linha dos últimos dias e os cards dela (**Atividade**), e os **Números** dela.
+
+### O bichinho
+
+Cada conta tem um bichinho de 8 bits, numa telinha no Início (`#/inicio/bichinho`). Ele nasce de uma pipeline, cresce com
+o cuidado e o treino, reage às suas pipelines e encontra os bichinhos dos outros no rancho.
+
+- **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cores das cartas dão o elemento (Brasa, Maré,
+  Folha, Raio, Sombra ou Rocha), a aparência e as forças do começo; a mesma pipeline dá sempre o mesmo bichinho. Sem
+  pipeline, sai o "ovo do rancho", sem elemento.
+- **Cuidar:** ração, petisco, iguaria, carinho, bronca, brincar e descansar. A comida e a alegria caem devagar (dois e
+  três dias da barra cheia até o piso) e a energia volta sozinha, mais rápido dormindo. Ele **não morre**: as barras
+  param num piso e, depois de dez dias sem cuidado, ele hiberna e acorda no primeiro cuidado, sem castigo.
+- **Treino:** seis forças (vida, força, inteligência, destreza, velocidade e defesa). Quem decide se ele treina é a
+  rede neural dele: obedece ou teima, conforme a fome, o sono, o humor e o vínculo. O **elogio** depois de obedecer e a
+  **bronca** depois de teimar ensinam a rede; o carinho depois de teimar ensina a teimar. O vínculo é a média do mimo e
+  do respeito. Com a experiência ele passa de Filhote a Jovem, Adulto (a forma vem do que mais treinou) e Veterano.
+- **Pipelines:** cada pipeline sua que termina vira petisco (até três, conforme as cartas), e a que traz carta rara
+  (a partir de US$ 10 ou das raridades altas), uma iguaria, que aumenta a força do elemento. As cartas do elemento
+  dele o fortalecem. Enquanto uma pipeline roda, ele fica olhando; a que falha o deixa emburrado.
+- **Cabeça:** o monitor da rede (346 neurônios que disparam): os sentidos, o humor e a ação, com a taxa de cada
+  grupo e os disparos no tempo, e "O que aprendeu" (as ligações que o elogio e a bronca mudaram).
+- **Rancho:** os bichinhos das contas que você pode ver, primeiro os de quem você segue. Um carinho por dia em cada um
+  (o dono recebe um aviso) e os desafios: a luta é simulada na hora, jogada a jogada, com a rede de cada um escolhendo
+  o golpe, e fica guardada para a reprise. São 5 desafios por dia e um por rival. Quem desafia gasta energia; quem é
+  desafiado nunca perde nada e ganha o troféu se vencer.
+- **Diário e salão:** o diário guarda o que aconteceu (só você vê). Aposentar manda o bichinho para o salão, e o
+  próximo herda um décimo das forças dele.
+- **No perfil de outra pessoa** aparecem o bichinho dela, as forças e a cabeça, com **Fazer carinho** e **Desafiar**.
+
+A rede é uma implementação própria (`cardline/petbrain.py`, em numpy), inspirada nas ideias documentadas do projeto
+[pestinha](https://github.com/mille-okws/pestinha) (GPL-3.0): nenhum código dele foi copiado.
 
 ### Seus números (as Estatísticas)
 
@@ -940,6 +971,14 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
+| GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
+| POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}` choca o ovo (sem `run_id`: o ovo do rancho); `{"name": "…"}` muda o nome (até 16 caracteres) |
+| POST | `/api/pet/act` | `{"action": "comer", "arg": "petisco"}`: um cuidado (`comer` com `racao`, `petisco` ou `iguaria`; `carinho`; `bronca`; `brincar`; `descansar`; `acordar`) ou o treino (`treinar` com a força). Devolve a tela e, em `result`, o que aconteceu |
+| POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão) |
+| GET | `/api/pet/ranch` | os bichinhos das contas que você pode ver, com o que dá para fazer com cada um (`can_cheer`, `can_fight`, `fight_block`) |
+| POST | `/api/pet/{id}/cheer` | o carinho no bichinho de outra conta (um por dia em cada um; 429 depois) |
+| POST | `/api/pet/{id}/battle` | desafia o bichinho de outra conta: devolve a luta, jogada a jogada (429 com o motivo quando não dá: o limite do dia, a energia, o sono) |
+| GET | `/api/pet/battles/{id}` | a reprise de uma luta (só as duas contas dela) |
 | DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |

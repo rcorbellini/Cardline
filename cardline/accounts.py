@@ -13,7 +13,7 @@ from __future__ import annotations
 import dataclasses
 import shutil
 
-from . import auth, instagram, pipeline, youtube
+from . import auth, instagram, pet, pipeline, youtube
 from .config import Settings
 
 OWNED_ROWS = ("collection", "sealed", "jobs", "user_values", "lists", "storages")  # o que tem dono além das pipelines
@@ -50,6 +50,7 @@ def delete(settings: Settings, con, user_id: int) -> None:
         con.execute("DELETE FROM reactions WHERE user_id = ?", (user_id,))  # as reações dela nos cards dos outros
         con.execute("DELETE FROM comments WHERE user_id = ?", (user_id,))  # e os comentários
         con.execute("DELETE FROM events WHERE user_id = ?", (user_id,))  # os cards dela no feed (com as reações)
+        pet.forget(con, user_id)  # o bichinho, o diário dele e as lutas
         con.execute("DELETE FROM notifications WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM push_subscriptions WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

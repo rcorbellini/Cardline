@@ -1533,6 +1533,40 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **Em aberto:** comentários nos cards; o feed "Todos" e as sugestões mostram os perfis públicos a quem está com a
   conta aberta (como a busca pelo @, mas sem digitar), o que a política de privacidade diz.
 
+## O bichinho (10/11/2026, pedido do dono)
+
+O pedido: "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as pipeline colocando
+um pouco de rede neural", com o link do pestinha. O que foi decidido sem perguntar, e o porquê:
+
+- **Nome e lugar:** "Bichinho", uma aba do Início, e "Rancho" para o lugar dos bichinhos dos outros. Nenhum nome de
+  marca na página (Tamagotchi e Monster Rancher são marcas registradas) e nenhum bicho que imite personagem: os desenhos
+  saem de um gerador próprio (`petart.py`).
+- **Nasce de uma pipeline** (o "disco" do Monster Rancher): as cores das cartas dão o elemento e as forças, e a mesma
+  pipeline dá sempre o mesmo bichinho. Só abertura e cadastro chocam (são as que põem cartas na coleção); os selados
+  também alimentam. Sem pipeline, existe o ovo do rancho, para ninguém ficar de fora.
+- **Um bichinho ativo por conta.** O aposentado vai para o salão e o próximo herda um décimo das forças.
+- **Ninguém morre.** As barras param num piso (15) e, depois de dez dias sem cuidado, ele hiberna e acorda no primeiro
+  cuidado, sem castigo. Quem passa um mês sem abrir o site não pode voltar para um bicho morto, e o cardline não manda
+  aviso cobrando cuidado (o sino só avisa o carinho e o desafio de outra pessoa).
+- **O tempo só anda quando alguém olha** (`pet._open`): sem trabalho de fundo, sem fila, e a pipeline não sabe do
+  bichinho (ele lê a tabela `runs` quando o dono abre a tela).
+- **A rede neural decide de verdade:** obedecer ou teimar no treino, o golpe na luta e o que ele faz na tela saem de
+  quem disparou mais numa rede de 346 neurônios (`petbrain.py`), e o elogio e a bronca mudam as ligações. É pequena de
+  propósito: roda em milésimos de segundo no servidor, sem placa de vídeo.
+- **Implementação própria.** O pestinha é GPL-3.0 e o cardline é Apache-2.0: lemos só a documentação dele e nenhum
+  código foi copiado. O crédito está no README e no `petbrain.py`.
+- **A luta acontece na hora, sem o outro dono.** São 5 desafios por dia e um por rival. Quem desafia gasta energia e
+  arrisca a alegria; quem é desafiado nunca perde nada (só pode ganhar o troféu). Assim ninguém é prejudicado por uma
+  luta que não pediu.
+- **Quem vê:** quem pode ver o perfil vê o bichinho, as forças e a cabeça; o diário é só do dono. A reprise de uma luta,
+  só as duas contas dela.
+- **Sem dinheiro e sem plano:** o bichinho não tem loja nem vantagem paga, e não mexe na coleção nem nos preços.
+- **Ficou de fora:** os cards do bichinho no feed (nasceu, cresceu, venceu), o ranking de troféus, a troca de presentes
+  e o cruzamento de dois bichinhos.
+- **Em aberto:** os números de equilíbrio (quanto o treino rende, o tempo das barras, os limites do dia) foram
+  escolhidos sem uso real; se o bichinho deve aparecer no feed; se o push do celular deve avisar o carinho e o desafio
+  (hoje avisa, como os outros avisos).
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

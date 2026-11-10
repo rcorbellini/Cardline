@@ -2,6 +2,7 @@
   /* o story do feed é uma superfície de mídia (como o vídeo): escura nos dois temas, com o texto claro por cima */
   --story-bg: #15111f; --story-ink: #ffffff; --story-dim: rgb(255 255 255 / .74); --card-edge: #cdc5b4;
   --story-up: #7ee2a8; --story-down: #ff9a8f;  /* o verde e o vermelho legíveis no escuro do story */
+  --lcd-bg: #cdd6b4; --lcd-ink: #2b3424;  /* a tela do bichinho: o verde claro de um visor, nos dois temas (um pouco mais baixo no escuro) */
   --bg: #f4f1e8; --panel: #ffffff; --panel-2: #efeadd; --text: #1c1a15; --muted: #6d6758; --line: #e0d9c8;
   --accent: #9a6d0b; --accent-soft: #f6e7bf; --accent-ink: #ffffff; --up: #17864c; --down: #c0392b; --info: #2364c4;
   --shadow: 0 1px 2px rgb(40 30 0 / .06), 0 6px 20px rgb(40 30 0 / .07);
@@ -26,6 +27,7 @@
     --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
     --vid-l: 72%; --vid-c: 0.19;
     --danger: #c43d3d;
+    --lcd-bg: #b7c29c;
     color-scheme: dark;
   }
 }
@@ -38,6 +40,7 @@
   --net-youtube: rgb(255 66 69); --net-instagram: rgb(219 52 242); --net-tiktok: rgb(60 211 254);
   --vid-l: 72%; --vid-c: 0.19;
   --danger: #c43d3d;
+  --lcd-bg: #b7c29c;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -2194,6 +2197,109 @@ p.center { text-align: center; margin: -32px 0 40px; }
 }
 /* o nome da carta da maior puxada pode ser longo: o pedaço quebra (e não passa por cima do número) */
 .rankrow .rinfo > small > span { white-space: normal; overflow-wrap: anywhere; }
+/* ---- o bichinho (docs/design.md, "O bichinho") ----
+   A tela dele é uma superfície de mídia, como o story: o verde claro de um visor (--lcd-bg) nos dois temas, para o
+   contorno escuro do desenho aparecer. As cores do desenho vêm do servidor (petart.py) e são conteúdo, como uma carta. */
+#home-bichinho { max-width: 680px; margin: 0 auto; }
+#home-bichinho .tipgroup { margin: 0 0 12px; }
+.petcard { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; margin: 0 0 12px; }
+.petpane { margin: 0 0 12px; }
+.pethead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.petname { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
+.petname b { font-size: 18px; overflow-wrap: anywhere; }
+.petname small { font-size: 13px; color: var(--muted); }
+.petname small > span { white-space: nowrap; }
+.petlcd { display: grid; place-items: center; padding: 12px; border-radius: 16px; background: var(--lcd-bg); min-width: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lcd-ink) 22%, transparent), inset 0 2px 8px color-mix(in srgb, var(--lcd-ink) 16%, transparent); }
+/* o desenho amplia por um número inteiro (5, 6 ou 8 vezes), senão os pixels saem de tamanhos diferentes */
+#pet-lcd { width: 240px; height: 140px; image-rendering: pixelated; }
+@media (min-width: 360px) { #pet-lcd { width: 288px; height: 168px; } }
+@media (min-width: 700px) { #pet-lcd { width: 384px; height: 224px; } }
+.petsay { margin: 0; min-height: 2.9em; display: grid; place-items: center; text-align: center; font-size: 14px; }  /* duas linhas: a frase muda e a tela não pula */
+.petneeds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.pettemper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.petmeter { display: grid; gap: 4px; min-width: 0; }
+.petmeter small { font-size: 12px; color: var(--muted); }
+.petsegs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.petsegs i { height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.petsegs i.on { background: color-mix(in srgb, var(--text) 72%, transparent); }
+.petmeter.low i.on { background: var(--down); }
+.petmeter.low small { color: var(--down); }
+.petacts { display: flex; flex-wrap: wrap; gap: 8px; }
+.petacts .btn .num { margin-left: 6px; color: var(--muted); }
+.petcard .kvnote, .petpane .kvnote { margin: 10px 0 0; }
+.petpane .kvnote .linkbtn { font-size: inherit; }
+.petpane .blockhead .petall { margin-left: auto; font-size: 13px; }
+.petjudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); font-size: 14px; }
+.petjudge > span:first-child { flex: 1 1 200px; min-width: 0; }
+.petjudgeacts { display: flex; gap: 8px; }
+.petstats { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.petstats li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3ch, auto) auto; gap: 12px; align-items: center; }
+.petstats.ro li { grid-template-columns: minmax(0, 1fr) minmax(3ch, auto); }
+.petstats li > b { text-align: right; }
+.petstatname { display: grid; gap: 4px; min-width: 0; font-size: 14px; }
+.petstatname small { margin-left: 4px; font-size: 12px; color: var(--muted); }
+.petstatbar { display: block; height: 8px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.petstatbar i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--text) 72%, transparent); }
+/* a rede: uma linha por grupo de neurônios, com os disparos no tempo (da esquerda para a direita) e a taxa */
+.petgroups { display: grid; gap: 12px; }
+.petgroup { display: grid; gap: 5px; min-width: 0; }
+.petgroup > small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.petpop { display: grid; grid-template-columns: 112px minmax(0, 1fr) 5ch; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.petpop > span { overflow-wrap: anywhere; }
+.petpop > b { font-weight: 500; text-align: right; white-space: nowrap; }
+.petpop.win { color: var(--text); }
+.petpop.win > span, .petpop.win > b { font-weight: 700; }
+.petraster { display: block; height: 12px; border-radius: 3px; background-color: color-mix(in srgb, var(--text) 5%, transparent); }
+.petquiet { font-size: 13px; }
+.petlearned { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.petlearned li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.petlearned b { font-size: 12px; white-space: nowrap; }
+/* as linhas com o bichinho pequeno (o rancho, o salão, os ovos): 2 vezes o desenho, sobre a cor da tela */
+.petmini { width: 44px; height: 44px; padding: 6px; border-radius: 12px; background: var(--lcd-bg); image-rendering: pixelated; }
+.runrow.petrow { grid-template-columns: 44px minmax(0, 1fr); }
+.runrow.petrow.still { cursor: default; }
+.runrow.petrow.still:hover { background: none; }
+button.runrow.petrow { width: 100%; grid-template-columns: 44px minmax(0, 1fr) 18px; border: 0; border-radius: 0; background: none;
+  box-shadow: none; font: inherit; text-align: left; cursor: pointer; }
+button.runrow.petrow::after { content: ""; font-weight: 700; }
+button.runrow.petrow[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 7%, transparent); }  /* o ovo escolhido: marcado sem cor */
+button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
+.petdiscs > li > button { flex: 1; min-width: 0; }
+.petblock { white-space: normal; }
+.petafter { margin: 0 4px 12px; }
+.petpane .petcommon { margin: 0 0 12px; }
+.petdiary { list-style: none; margin: 0; padding: 0; }
+.petdiary li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.petdiary li:last-child { border-bottom: 0; padding-bottom: 0; }
+.petdiary li > span { min-width: 0; overflow-wrap: anywhere; }
+.petdiary small { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.petdiary .linkbtn { font-size: 13px; margin-left: 4px; white-space: nowrap; }
+.petfoot { display: flex; justify-content: space-between; gap: 12px; margin: 4px 4px 24px; font-size: 13px; }
+.pethatchrow { display: flex; align-items: center; gap: 8px; }
+.pethatchrow input { flex: 1; min-width: 0; width: 0; }
+.pethatchrow .btn { flex: none; }
+#pet-hatch .error { margin: 10px 0 0; }
+/* a reprise da luta, no diálogo: cabe no celular de 320 px */
+.petfight .petlcd { padding: 8px 0; }
+.petarena { width: 240px; height: 112px; image-rendering: pixelated; }
+@media (min-width: 440px) { .petarena { width: 300px; height: 140px; } }
+.pethps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pethp { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.pethp > span:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; min-width: 0; }
+.pethp b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pethp > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pethp .petstatbar i { transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .pethp .petstatbar i { transition: none; } }
+@media (max-width: 560px) {
+  .petneeds, .pettemper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .petpop { grid-template-columns: 92px minmax(0, 1fr) 5ch; gap: 8px; }
+  /* no rancho, os dois botões descem para baixo do nome: ao lado, espremiam o texto */
+  .petranch > li { flex-wrap: wrap; }
+  .petranch > li > a { flex-basis: 100%; }
+  .petranch .rowacts { margin: -2px 16px 12px 74px; }
+}
 /* a troca concluída: o que cada pessoa entregou, lado a lado */
 .fctrade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fctrade > div { display: grid; gap: 4px; justify-items: start; align-content: start; min-width: 0; font-size: 13px; }

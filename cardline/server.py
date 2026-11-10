@@ -42,6 +42,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
+from . import pet as pet_mod
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
@@ -467,6 +468,20 @@ class CommentBody(BaseModel):
     text: str
 
 
+class PetBody(BaseModel):
+    name: str
+    run_id: int | None = None  # a pipeline que choca o ovo; vazio: o ovo do rancho
+
+
+class PetPatch(BaseModel):
+    name: str
+
+
+class PetAct(BaseModel):
+    action: str  # comer | carinho | bronca | brincar | descansar | acordar | treinar
+    arg: str | None = None  # comer: racao, petisco ou iguaria; treinar: a força
+
+
 class AccountDeleteBody(BaseModel):
     confirm: str  # o endereço do perfil, digitado para confirmar
 
@@ -707,7 +722,7 @@ def session_cookie(header: str | None) -> str | None:
 
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
-PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|pet|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|crops/[\w-]+\.jpg|carrossel/\d{2}\.png|carrossel\.zip)")
 
@@ -1445,6 +1460,74 @@ def create_app(settings: Settings) -> FastAPI:
         if target is None:
             raise HTTPException(404, "Esse perfil não existe.")
         return target
+
+    # --- o bichinho (pet.py) ---
+
+    def pet_call(fn, *args):
+        """As regras do bichinho falam por exceção: o que falta fazer (400), o que não existe para quem pede (404) e o
+        limite do dia (429)."""
+        try:
+            return fn(*args)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except pet_mod.Limit as e:
+            raise HTTPException(429, str(e)) from e
+
+    @app.get("/api/pet")
+    def pet_view():
+        """O bichinho da conta mostrada. Na do próprio dono, a leitura passa para ele as pipelines que terminaram."""
+        return pet_mod.view(con(), owner(), viewer().user)
+
+    @app.post("/api/pet", status_code=201)
+    def pet_hatch(body: PetBody):
+        c = con()
+        pet_call(pet_mod.hatch, c, me(), body.run_id, body.name)
+        return pet_mod.view(c, me(), viewer().user)
+
+    @app.patch("/api/pet")
+    def pet_rename(body: PetPatch):
+        c = con()
+        pet_call(pet_mod.rename, c, me(), body.name)
+        return pet_mod.view(c, me(), viewer().user)
+
+    @app.post("/api/pet/act")
+    def pet_act(body: PetAct):
+        """Um cuidado (comer, carinho, bronca, brincar, descansar, acordar) ou um treino. Devolve a tela de novo, com o
+        que aconteceu em `result`."""
+        c = con()
+        result = pet_call(pet_mod.act, c, me(), body.action, body.arg)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/retire")
+    def pet_retire():
+        c = con()
+        pet_call(pet_mod.retire, c, me())
+        return pet_mod.view(c, me(), viewer().user)
+
+    @app.get("/api/pet/ranch")
+    def pet_ranch():
+        """Os bichinhos das contas que quem entrou pode ver."""
+        return {"pets": pet_mod.ranch(con(), viewer().user)}
+
+    @app.post("/api/pet/{pet_id}/cheer")
+    def pet_cheer(pet_id: int):
+        pet_call(pet_mod.cheer, con(), viewer().user, pet_id)
+        push_job.wake()
+        return {"ok": True}
+
+    @app.post("/api/pet/{pet_id}/battle", status_code=201)
+    def pet_battle(pet_id: int):
+        """Desafia o bichinho de outra conta: a luta é simulada na hora e fica guardada para a reprise."""
+        c = con()
+        battle_id = pet_call(pet_mod.battle, c, viewer().user, pet_id)
+        push_job.wake()
+        return pet_mod.battle_json(c, battle_id, viewer().user)
+
+    @app.get("/api/pet/battles/{battle_id}")
+    def pet_battle_view(battle_id: int):
+        return pet_call(pet_mod.battle_json, con(), battle_id, viewer().user)
 
     @app.get("/api/feed")
     def feed_list(scope: str = "seguindo", offset: int = 0):

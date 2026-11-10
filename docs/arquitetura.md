@@ -166,7 +166,7 @@ vídeo pronto, e onde cada coisa mora.
    - TikTok: não tem API, então a página só vincula o link e recebe os números à mão.
    - Publicações programadas ficam em `scheduled_posts`; a thread `agenda` publica na hora.
 
-## O banco (SQLite, `data/cardline.db`, esquema 45)
+## O banco (SQLite, `data/cardline.db`, esquema 49)
 
 | Tabela | Guarda |
 |---|---|
@@ -192,6 +192,7 @@ vídeo pronto, e onde cada coisa mora.
 | `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), troca concluída (`trade`, de `sync_trades`, com a outra pessoa em `data.other`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
 | `reactions` | a reação 🔥 de cada conta num card |
 | `comments` | os comentários de cada card do feed (até 280 caracteres); apagam quem escreveu, o dono do card e o administrador |
+| `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os aposentados, com o estado num JSON (`state`: as barras, as forças, os petiscos e o que a rede aprendeu); o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
 `data/cardline-antes-v<N>.db`.
@@ -232,6 +233,24 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
 - **Configuração:** `Settings` vem de `config.load_settings()`, com o `cardline.toml` e, por cima, o
   `data/config.toml`. `acct(user_id)` é o `Settings` com as credenciais e os logos de uma conta
   (`settings.account`).
+
+## O bichinho (`pet.py`, `petbrain.py`, `petart.py`)
+
+- **Sem trabalho de fundo:** o estado fica em `pets.state` e o tempo só anda quando alguém olha (`pet._open` chama
+  `advance`). Quem olha o bichinho de outra pessoa não grava nada.
+- **As pipelines** entram pela leitura do dono (`pet.absorb`, em `GET /api/pet`): as `runs` que terminaram ou falharam
+  desde o nascimento, uma vez cada (`pet_events`, `UNIQUE (pet_id, kind, ref)`), até 20 por leitura. Vale também para
+  as pipelines da linha de comando, e o `pipeline.py` não sabe do bichinho.
+- **A rede** (`petbrain.py`): 346 neurônios de integrar e disparar com vazamento, em numpy, em populações: os sentidos
+  (`SENSES`, Poisson na taxa do que ele sente), o humor (`MOODS`) e os motores (`EXPRESS`, `DECIDE`, `FIGHT`), com
+  inibição lateral dentro de cada grupo. A decisão é de quem disparou mais (`Activity.winner`). O temperamento sai da
+  semente; o hábito enfraquece o estímulo repetido; o elogio e a bronca mexem só nas ligações que chegam nos motores
+  (`trace` e `learn`), então o aprendizado cabe no JSON. A mesma semente, o mesmo estado e o mesmo `salt` dão os mesmos
+  disparos, e os testes dependem disso.
+- **O desenho** (`petart.py`): quadros de 16×16 em texto, gerados da semente, do elemento, da fase e da forma. A página
+  só pinta (`petPaint`) e anima. O desenho mora no servidor para ser testado e sair igual em toda tela.
+- **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas. A página só
+  reprisa.
 
 ## A página
 
