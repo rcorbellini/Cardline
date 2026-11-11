@@ -888,7 +888,7 @@ def _monitor(activity: petbrain.Activity | None, acts: tuple[str, ...] = petbrai
 
 def _art(item) -> dict | None:
     """O equipamento como o desenho precisa: o tipo, o desenho e as cores."""
-    return {"kind": item["kind"], "shape": item["shape"], "colors": petgear.colors(item)} if item else None
+    return {"kind": item["kind"], "shape": item["shape"], "colors": petgear.colors(item), "rarity": item["rarity"]} if item else None
 
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:

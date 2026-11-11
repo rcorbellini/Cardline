@@ -1015,6 +1015,25 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert retired["pet"] is None and [h["name"] for h in retired["hall"]] == ["Fagulha"]
 
 
+def test_every_item_changes_the_outline_of_every_body():
+    filled = lambda frame: {(r, c) for r, row in enumerate(frame) for c, ch in enumerate(row) if ch != "."}  # noqa: E731
+    for body in petart.BODIES:
+        for stage in ("filhote", "adulto"):
+            bare = petart.sprite(5, "brasa", stage, poses=("idle",), body=body)["frames"]["idle"][0]
+            for kind in petart.GEAR_KINDS:
+                for shape in range(3):
+                    item = {"kind": kind, "shape": shape, "rarity": "raro", "level": 1, "element": "mare", "seed": 0}
+                    dressed = petart.sprite(5, "brasa", stage, poses=("idle",), body=body,
+                                            gear=pet._art(item))["frames"]["idle"][0]
+                    gear_px = sum(ch in "ghij" for row in dressed for ch in row)  # as quatro cores do equipamento
+                    assert gear_px >= 6, (body, stage, kind, shape, gear_px)  # dá para ver de longe
+                    assert dressed != bare
+    # o épico e o lendário brilham na cena
+    epic = {"kind": "elmo", "shape": 0, "rarity": "epico", "level": 1, "element": "raio", "seed": 0}
+    assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic))["aura"] == petgear.GEMS["raio"]
+    assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic | {"rarity": "raro"}))["aura"] is None
+
+
 def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_parts():
     item = {"kind": "luvas", "shape": 2, "rarity": "comum", "level": 10, "element": "brasa", "seed": 3}
     assert petgear.name(item) == "Manoplas de couro da Brasa" and petgear.name(item | {"element": None}) == "Manoplas de couro"

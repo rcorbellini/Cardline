@@ -1748,6 +1748,14 @@ no painel da fala.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.
+- **O equipamento aparece no corpo** (11/11/2026, pedido do dono: "o item que estiver usando precisa refletir
+  visualmente"): cada item muda o contorno do bichinho, não só a cor de dois pixels. O gorro e o elmo cobrem o alto da
+  cabeça e passam um pixel de cada lado (e tiram as orelhas e o enfeite, que ficariam por cima); a coroa tem as pontas;
+  os óculos têm o aro em volta de cada olho e as hastes, e a viseira é uma faixa de lado a lado; o lenço, o cachecol e
+  a capa saem do corpo (a ponta, o rabo que balança, a capa que abre até o chão); o amuleto pende da corrente em V; as
+  luvas e as botas são maiores que a mão e o pé, e quem não tem braço ganha bracinhos para segurar as luvas. O épico e
+  o lendário soltam pontinhos na cor da pedra, subindo em volta dele na cena. Um teste garante que todo item, em todo
+  corpo, tem pelo menos seis pixels nas cores do equipamento.
 - **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o
   nome, a raridade, o nível, os bônus e o poder, com **Abrir o baú** e **Tirar** (`ghost`). O baú é um diálogo
   (`.petchest`): uma linha por item, o que ele usa primeiro ("em uso"), e **Usar** à direita; tocar no item abre a

@@ -928,6 +928,7 @@ def _face(sh: _Sheet, g: dict, at: dict, body: str, stage: str, pose: str, frame
     if style == "ciclope":  # um olho só, no meio
         w = 4 if stage != "filhote" else 3
         left = m - w // 2
+        at.update(cyclops=True, eye_w=w, eye_h=2, gap=0)
         if pose == "hurt":
             for k in range(w):
                 sh.mark(eye - 1 + (k % 2) * 2, left + k, LINE)
@@ -947,6 +948,7 @@ def _face(sh: _Sheet, g: dict, at: dict, body: str, stage: str, pose: str, frame
     stamp = _eye_stamp(style, stage)
     w, h = len(stamp[0]), len(stamp)
     gap = max(1, min(gap, sh.half(eye, cx) - w - 1))  # o olho cabe na cabeça
+    at.update(gap=gap, eye_w=w, eye_h=h)
     left_col = m - gap - w  # a coluna de fora do olho da esquerda
     for n, col in enumerate((left_col, m + gap)):
         inner, outer = (col + w - 1, col) if n == 0 else (col, col + w - 1)
@@ -1044,115 +1046,204 @@ def _mouth(sh: _Sheet, g: dict, at: dict, pose: str, frame: int, cx: float) -> N
 
 # --- o equipamento ---------------------------------------------------------------------------------
 
-def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, pose: str) -> None:
-    """O equipamento por cima do corpo: o tipo e o desenho (0 a 2); as cores vêm da paleta (`palette(gear=...)`)."""
+def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, frame: int) -> None:
+    """O equipamento por cima do corpo e do rosto, grande o bastante para mudar o contorno dele: o tipo e o desenho (0 a
+    2); as cores vêm da paleta (`palette(gear=...)`)."""
     kind, shape = gear
     top, half, hx = at["head"]
     cx = round(hx)
     eye, gap = at["eye"]
+    gap = at.get("gap", gap)
+    ew, eh = at.get("eye_w", 2), at.get("eye_h", 2)
+    big = s >= .85
+    mir = lambda c: 2 * cx - 1 - c  # noqa: E731 - o espelho em volta do centro da cabeça
     if kind == "elmo":
-        rows = 2 + (s >= .85)
-        for r in range(top - 1, top + rows):
-            span = max(2, sh.half(r, hx) if r >= top else half - 1)
-            for c in range(cx - span, cx + span):
-                if r >= top and sh.part[r][c] not in ("B", "C"):
-                    continue
-                if r >= eye - 1:
-                    continue
+        brow = max(top + 1, eye - eh + 1 - 1)  # a aba fica logo acima dos olhos
+        if shape == 2:  # a coroa: a faixa em cima da cabeça e as pontas
+            band = (top, top + 1)
+            for r in band:
+                w = max(2, sh.half(r, hx)) + (r == top)
+                for c in range(cx - w, cx + w):
+                    sh.set(r, c, "S", "G")
+            w = max(2, sh.half(top, hx)) + 1
+            for c0, hgt in ((cx - w, 2 + big), (cx - 1, 3 + big), (mir(cx - w), 2 + big)):
+                for k in range(hgt):
+                    sh.set(top - 1 - k, c0, "S", "G")
+                    if c0 == cx - 1:
+                        sh.set(top - 1 - k, cx, "S", "G")
+                sh.mark(top - hgt, c0, GEAR_L, over=True)
+            sh.mark(top + 1, cx - 1, GEM, over=True)
+            sh.mark(top + 1, cx, GEM, over=True)
+            sh.mark(top, cx - 1, SPARK, over=True)
+            return
+        for r in range(top - 1, brow + 1):  # o domo: cobre o alto da cabeça e passa um pixel de cada lado
+            w = (sh.half(r, hx) + 1) if r >= top else max(2, half)
+            for c in range(cx - w, cx + w):
                 sh.set(r, c, "S", "G")
-        if shape == 0:  # o gorro, com o pompom
-            sh.mark(top - 2, cx - 1, GEAR_L, over=True)
-            sh.mark(top - 2, cx, GEAR, over=True)
-        elif shape == 1:  # o elmo, com a crista e a pedra
-            for k in range(2):
-                sh.set(top - 2 - k, cx - 1, "S", "G")
-            sh.mark(top, cx - 1, GEM)
-            sh.mark(top, cx, GEM)
-        else:  # a coroa: três pontas e a pedra
-            for dc in (-half + 1, -1, half - 2):
-                sh.set(top - 2, cx + dc, "S", "G")
-                sh.set(top - 3, cx + dc, "S", "G") if dc == -1 else None
-            sh.mark(top, cx - 1, GEM)
+        w = sh.half(brow, hx) + 1
+        for c in range(cx - w, cx + w):  # a aba clara
+            sh.mark(brow, c, GEAR_L, over=True)
+        if shape == 0:  # o gorro: o pompom e as listras
+            for dr, dc in ((-2, -1), (-2, 0), (-3, -1), (-3, 0)):
+                sh.set(top + dr, cx + dc, "S", "G")
+            sh.mark(top - 3, cx - 1, GEAR_L, over=True)
+            for r in range(top, brow, 2):
+                for c in range(cx - sh.half(r, hx) - 1, cx + sh.half(r, hx) + 1):
+                    if sh.ramp[r][c] == "G" and not sh.ink[r][c]:
+                        sh.mark(r, c, GEAR, over=True)
+        else:  # o elmo: a crista na cor da pedra e as proteções do rosto
+            for k in range(2 + big):
+                for dc in (-1, 0):
+                    sh.set(top - 2 - k, cx + dc, "S", "G")
+                    sh.mark(top - 2 - k, cx + dc, GEM, over=True)
+            for r in range(brow + 1, min(FLOOR - 1, brow + 3)):
+                c = cx - sh.half(r, hx) - 1
+                sh.set(r, c, "S", "G")
+                sh.set(r, mir(c), "S", "G")
+            sh.mark(top, cx - 1, GEM, over=True)
     elif kind == "oculos":
-        if shape == 1:  # a viseira: uma faixa na altura dos olhos
-            left = cx - gap - 3
-            for c in range(left, 2 * cx - left):
-                sh.mark(eye, c, GEM, over=True)
-                sh.mark(eye - 1, c, GEAR_D, over=True)
-            sh.mark(eye, left + 1, SPARK, over=True)
-        else:
-            w = 2
-            cols = (cx - gap - w, cx + gap) if shape == 0 else (cx + gap,)
-            for col in cols:  # o aro em volta do olho
-                for dc in range(-1, w + 1):
-                    sh.mark(eye - 2, col + dc, GEAR_D, over=True)
-                    sh.mark(eye + 1, col + dc, GEAR_D, over=True)
-                for dr in (-1, 0):
-                    sh.mark(eye + dr, col - 1, GEAR_D, over=True)
-                    sh.mark(eye + dr, col + w, GEAR_D, over=True)
-            if shape == 0:
-                for c in range(cx - gap, cx + gap):
-                    sh.mark(eye - 1, c, GEAR_D, over=True)
-            else:  # o monóculo, com a correntinha
-                for k in range(3):
-                    sh.mark(eye + 2 + k, cx + gap + 2 + k // 2, GEAR_L, over=True)
+        left, right = cx - gap - ew, cx + gap
+        if at.get("cyclops"):
+            left = right = cx - ew // 2
+        rows = range(eye - eh + 1, eye + 2)  # a altura do olho
+        if shape == 1:  # a viseira: uma faixa de lado a lado, na cor da pedra, com o reflexo
+            w = sh.half(eye, hx) + 2
+            for c in range(cx - w, cx + w):
+                sh.mark(rows[0] - 1, c, GEAR_D, over=True)
+                for r in rows:
+                    sh.mark(r, c, GEM, over=True)
+                sh.mark(rows[-1] + 1, c, GEAR_D, over=True)
+            for c in range(cx - w + 2, cx - w + 5):
+                sh.mark(rows[0], c, SPARK, over=True)
+            return
+        lenses = (left,) if shape == 2 or at.get("cyclops") else (left, right)
+        if shape == 2:
+            lenses = (right,)
+        for col in lenses:  # o aro em volta de cada olho, com a parte de cima mais clara
+            for c in range(col - 1, col + ew + 1):
+                sh.mark(rows[0] - 1, c, GEAR, over=True)
+                sh.mark(rows[-1] + 1, c, GEAR_D, over=True)
+            for r in range(rows[0] - 1, rows[-1] + 2):
+                sh.mark(r, col - 1, GEAR_D, over=True)
+                sh.mark(r, col + ew, GEAR_D, over=True)
+        if shape == 0 and len(lenses) == 2:  # a ponte e as hastes até os lados da cabeça
+            for c in range(left + ew + 1, right - 1):
+                sh.mark(rows[0], c, GEAR, over=True)
+            w = sh.half(rows[0], hx)
+            for c in range(cx - w, left - 1):
+                sh.mark(rows[0], c, GEAR_D, over=True)
+            for c in range(right + ew + 1, cx + w):
+                sh.mark(rows[0], c, GEAR_D, over=True)
+        elif shape == 2:  # o monóculo e a correntinha
+            for k in range(4):
+                sh.mark(rows[-1] + 2 + k, right + ew + (k // 2), GEAR_L, over=True)
     elif kind == "lenco":
-        r = min(FLOOR - 2, at["neck"])
-        rows = (r,) if shape == 0 else (r, r + 1)
-        for rr in rows:
-            for c in range(SIZE):
-                if sh.part[rr][c] in ("B", "C"):
-                    sh.set(rr, c, "S", "G")
-        if shape == 0:  # a ponta do lenço, na frente
-            sh.set(r + 1, cx - 1, "S", "G")
-            sh.set(r + 1, cx, "S", "G")
-            sh.set(r + 2, cx - 1, "S", "G")
-        elif shape == 1:  # o cachecol: a ponta comprida do lado
-            right = max((c for c in range(SIZE) if sh.part[r][c] == "S" and sh.ramp[r][c] == "G"), default=cx)
-            for k in range(3 + (s >= .85)):
-                sh.set(r + 1 + k, right - 1, "S", "G")
-        else:  # a capa, atrás do corpo
-            for rr in range(r + 1, FLOOR):
-                for side in (-1, 1):
-                    edge = (min if side < 0 else max)((c for c in range(SIZE) if sh.part[rr][c] in ("B", "C")), default=None)
-                    if edge is not None and 0 <= edge + side < SIZE and not sh.filled(rr, edge + side):
-                        sh.set(rr, edge + side, "S", "G")
+        r = min(FLOOR - 3, at["neck"])
+        for rr in (r, r + 1):  # a faixa no pescoço, um pixel mais larga que o corpo
+            w = max(sh.half(rr, hx), 2) + 1
+            for c in range(cx - w, cx + w):
+                sh.set(rr, c, "S", "G")
+        if shape == 0:  # o lenço: as bolinhas e a ponta na frente
+            for c in range(cx - sh.half(r, hx), cx + sh.half(r, hx), 3):
+                sh.mark(r, c, GEAR_L, over=True)
+            for k, w in enumerate((3, 2, 1)):
+                for c in range(cx - w, cx - w + w + (w > 1)):
+                    sh.set(r + 2 + k, c, "S", "G")
+        elif shape == 1:  # o cachecol: listrado, com a ponta comprida do lado, que balança
+            for rr in (r, r + 1):
+                for c in range(SIZE):
+                    if sh.ramp[rr][c] == "G" and c % 3 == 0:
+                        sh.mark(rr, c, GEAR_L, over=True)
+            right = cx + max(sh.half(r + 1, hx), 2)
+            for k in range(4 + big):
+                c = right + (k + frame) % 2
+                sh.set(r + 2 + k, c, "S", "G")
+                sh.set(r + 2 + k, c - 1, "S", "G")
+                if k % 2:
+                    sh.mark(r + 2 + k, c - 1, GEAR_L, over=True)
+        else:  # a capa, atrás do corpo, abrindo até o chão; o broche na cor da pedra
+            for rr in range(r + 2, FLOOR + 1):
+                spread = 1 + (rr - r) // 3
+                left = min((c for c in range(SIZE) if sh.part[rr][c] in ("B", "C", "S") and sh.ramp[rr][c] != "G"), default=None)
+                if left is None:
+                    continue
+                rightmost = max(c for c in range(SIZE) if sh.part[rr][c] is not None)
+                for k in range(1, spread + 1):
+                    for c in (left - k, rightmost + k):
+                        if 0 <= c < SIZE and not sh.filled(rr, c):
+                            sh.set(rr, c, "S", "G")
+            sh.mark(r, cx - 1, GEM, over=True)
+            sh.mark(r, cx, GEM, over=True)
     elif kind == "amuleto":
-        r = min(FLOOR - 3, at["chest"])
-        for k in range(2):  # a correntinha em V
-            sh.mark(r - 2 + k, cx - 2 + k, GEAR_L if k % 2 == 0 or shape else GEAR)
-            sh.mark(r - 2 + k, cx + 1 - k, GEAR_L if k % 2 == 0 or shape else GEAR)
-        if shape == 0:  # o colar de contas
-            sh.mark(r, cx - 1, GEM)
-            sh.mark(r, cx, GEAR_L)
-        elif shape == 1:  # o amuleto: a pedra na moldura
-            sh.mark(r, cx - 1, GEM)
-            sh.mark(r, cx, GEAR_D)
-            sh.mark(r + 1, cx - 1, GEAR_D)
-            sh.mark(r + 1, cx, GEM)
-        else:  # a medalha
-            for dr, dc, col in ((0, -1, GEAR_L), (0, 0, GEAR), (1, -1, GEAR), (1, 0, GEAR_D), (0, -2, GEAR_D), (0, 1, GEAR_D)):
-                sh.mark(r + dr, cx + dc, col)
-            sh.mark(r, cx - 1, GEM)
+        neck = at["neck"]
+        r = min(FLOOR - 3, max(neck + 3, at["chest"]))
+        w = max(2, sh.half(neck, hx) - 1)
+        for k in range(r - neck):  # a corrente em V, do pescoço até o pingente
+            c = cx - w + round(k * (w - 1) / max(1, r - neck - 1))
+            sh.mark(neck + k, c, GEAR_L, over=True)
+            sh.mark(neck + k, mir(c), GEAR_L, over=True)
+        if shape == 0:  # o colar: as contas grossas e a do meio, na cor da pedra, com o engaste embaixo
+            for k in range(0, r - neck, 2):
+                c = cx - w + round(k * (w - 1) / max(1, r - neck - 1))
+                for cc in (c, c + 1):
+                    sh.mark(neck + k, cc, GEAR, over=True)
+                    sh.mark(neck + k, mir(cc), GEAR, over=True)
+            for dr in (0, 1):
+                for dc in (-1, 0):
+                    sh.mark(r + dr, cx + dc, GEM, over=True)
+            for dc in (-2, -1, 0, 1):
+                sh.mark(r + 2, cx + dc, GEAR_D, over=True)
+            sh.mark(r, cx - 1, SPARK, over=True)
+        elif shape == 1:  # o amuleto: a pedra grande na moldura
+            for dr in range(-1, 3):
+                for dc in range(-2, 2):
+                    sh.mark(r + dr, cx + dc, GEAR_D if dr in (-1, 2) or dc in (-2, 1) else GEM, over=True)
+            sh.mark(r, cx - 1, SPARK, over=True)
+        else:  # a medalha: a fita e a medalha redonda
+            for dr, dc, col in ((0, -1, GEAR_L), (0, 0, GEAR), (1, -2, GEAR_L), (1, -1, GEAR), (1, 0, GEAR), (1, 1, GEAR_D),
+                                (2, -1, GEAR), (2, 0, GEAR_D)):
+                sh.mark(r + dr, cx + dc, col, over=True)
+            sh.mark(r + 1, cx - 1, GEM, over=True)
     elif kind == "luvas":
         for r, c in at.get("hands") or [at["side"]]:
-            big = 3 if shape == 2 else 2
-            for dr in range(big):
-                for dc in range(big):
-                    sh.set(r - dr + (big > 2), c - dc + 1, "S", "G", mirror=True)
-            if shape == 1:  # a braçadeira: a faixa clara
-                sh.set(r - 1, c + 1, "S", "G", mirror=True)
-                sh.mark(r - 1, c + 1, GEAR_L, mirror=True)
-            elif shape == 2:  # a manopla, com o cravo
-                sh.mark(r - 1, c - 1, GEM, mirror=True)
+            size = 4 if shape == 2 else 3
+            for dr in range(size - 1):
+                for dc in range(size):
+                    sh.set(r - dr + 1, c - dc + 1, "S", "G", mirror=True)
+            if shape == 0:  # a luva: o punho claro
+                for dc in range(size):
+                    sh.mark(r + 1, c - dc + 1, GEAR_L, mirror=True, over=True)
+            elif shape == 1:  # a braçadeira: as listras e o rebite
+                sh.mark(r, c, GEAR_L, mirror=True, over=True)
+                sh.mark(r, c - 1, GEAR_L, mirror=True, over=True)
+                sh.mark(r + 1, c, GEM, mirror=True, over=True)
+            else:  # a manopla: os cravos em cima e a pedra
+                for dc in (0, 2):
+                    sh.set(r - size + 2, c - dc, "S", "G", mirror=True)
+                    sh.mark(r - size + 2, c - dc, GEAR_L, mirror=True, over=True)
+                sh.mark(r, c - 1, GEM, mirror=True, over=True)
     elif kind == "botas":
-        for r, c in at.get("feet") or []:
-            for dc in range(3):
-                sh.set(FLOOR, c + dc - (shape == 2), "S", "G", mirror=True)
-                if shape != 1:
-                    sh.set(FLOOR - 1, c + dc - (shape == 2) + (dc == 2), "S", "G", mirror=True)
-            if shape == 2:
-                sh.mark(FLOOR - 1, c, GEM, mirror=True)
+        feet = at.get("feet") or [(at.get("bottom", FLOOR), cx - 3)]
+        for r, c in feet:
+            base = min(FLOOR, max(r, at.get("bottom", FLOOR) - 1) + 1) if body == "fantasma" else FLOOR
+            hgt = 1 if shape == 1 else 3
+            for dr in range(hgt):
+                for dc in range(-1, 3):
+                    sh.set(base - dr, c + dc, "S", "G", mirror=True)
+            sh.set(base, c - 2, "S", "G", mirror=True)  # a ponta, para fora
+            if shape == 0:  # a bota: o cano claro
+                for dc in range(-1, 3):
+                    sh.mark(base - 2, c + dc, GEAR_L, mirror=True, over=True)
+            elif shape == 1:  # a sandália: as tiras sobre o pé
+                for dc in (-1, 1):
+                    sh.set(base - 1, c + dc, "S", "G", mirror=True)
+                    sh.set(base - 2, c + dc, "S", "G", mirror=True)
+                    sh.mark(base - 1, c + dc, GEAR_L, mirror=True, over=True)
+            else:  # a greva: as placas e a pedra
+                for dc in range(-1, 3):
+                    sh.set(base - 3, c + dc, "S", "G", mirror=True)
+                    sh.mark(base - 3, c + dc, GEAR_L, mirror=True, over=True)
+                sh.mark(base - 1, c, GEM, mirror=True, over=True)
 
 
 # --- o quadro --------------------------------------------------------------------------------------
@@ -1175,10 +1266,15 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         at = _ave(sh, g, s, squash, step, forms, flap)
     else:
         at = BUILDERS[body](sh, g, s, squash, step, forms)
-    ears = _ears(sh, g, at, body, s) if age >= 1 else "nenhuma"
-    _ornament(sh, element, ears, at, body, s)
+    kinds = {k: sh_ for k, sh_ in gear}
+    helmet = kinds.get("elmo") in (0, 1)  # o gorro e o elmo cobrem o alto da cabeça
+    ears = _ears(sh, g, at, body, s) if age >= 1 and not helmet else "nenhuma"
+    if not helmet:
+        _ornament(sh, element, "topete" if "elmo" in kinds else ears, at, body, s)
     tail = "longa" if "destreza" in forms else (g["tail"] if age >= 2 else "nenhuma")
-    if body in ("bolota", "anfibio") and (g["arms"] != "nenhum" and age >= 2 or "forca" in forms):
+    if body in ("bolota", "anfibio", "fantasma", "serpente", "inseto") and "luvas" in kinds and not at.get("hands"):
+        at["hands"] = []  # sem braços: as luvas trazem os braços junto
+    if body in ("bolota", "anfibio") and (g["arms"] != "nenhum" and age >= 2 or "forca" in forms or "luvas" in kinds):
         r, out = at["side"]
         raised = g["arms"] == "erguido" or "forca" in forms
         sh.line(r, out, r + (-2 if raised else 1), out - 1, mirror=True)
@@ -1189,9 +1285,13 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     _tail(sh, tail, at, s)
     _pattern(sh, "barriga" if "vida" in forms else g["pattern"], g, at)
     _forms_marks(sh, forms, style if age >= 2 else None, g, at, body, s)
-    for item in gear:
-        _gear(sh, item, at, body, s, pose)
+    if "luvas" in kinds and body in ("fantasma", "serpente", "inseto") and not at.get("hands"):
+        r, out = at["side"]  # os bracinhos de quem não tem, para segurar as luvas
+        sh.line(r, out + 1, r + 1, out - 1, mirror=True)
+        at["hands"] = [(r + 1, out - 1)]
     _face(sh, g, at, body, stage, pose, index)
+    for item in gear:
+        _gear(sh, item, at, body, s, index)
     return _render(sh)
 
 
@@ -1220,7 +1320,8 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
     stage = stage if stage in STAGE_SCALE else "filhote"
     key = _gear_key(gear)
     colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
-    return {"palette": palette(seed, element, element2, shiny, colors), "body": body, "shiny": bool(shiny),
+    aura = colors[3] if colors and isinstance(gear, dict) and gear.get("rarity") in ("epico", "lendario") else None
+    return {"palette": palette(seed, element, element2, shiny, colors), "body": body, "shiny": bool(shiny), "aura": aura,
             "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 

@@ -1842,6 +1842,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (!mod.hide) petBlit(c, frames[(t >> (a.moving || name === 'walk' ? 1 : 2)) % frames.length], a.sprite.palette, x + (name === 'attack' && !fx && (t >> 1) % 2 ? 2 : 0), y, flip);
         mod.front?.(c, x, y, W, top);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
+        if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (a.id === PET.pick) { petPx(c, '#fff', x + 9, top - 6, 7, 1); petPx(c, '#fff', x + 10, top - 5, 5, 1); petPx(c, '#fff', x + 11, top - 4, 3, 1); petPx(c, '#fff', x + 12, top - 3); }
       } });
       if (!a.me) { if (a.asleep) things.push({ y: 999, draw: () => petGlyph(c, PET_GLYPHS.zs, x + 20, top - 3 - (t >> 2) % 2, '#fff') }); continue; }
@@ -1857,6 +1858,12 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   const dark = (petNight() ? .34 : 0) + (s.dark || 0);
   if (dark) { c.globalAlpha = dark; petPx(c, '#10143a', 0, 0, W, PET_H); c.globalAlpha = 1; }
   if (s.storm && !calmMotion() && t % 90 === 3) { c.globalAlpha = .5; petPx(c, '#fff', 0, 0, W, PET_H); c.globalAlpha = 1; }  // um raio, de vez em quando
+}
+function petAura(c, x, top, color, t) {  // o item épico ou lendário: pontinhos na cor da pedra subindo em volta dele
+  for (let i = 0; i < 4; i++) {
+    const k = (t + i * 9) % 36, px = x + [2, 21, 6, 17][i] + Math.round(Math.sin((t + i * 5) / 4)), py = top + 20 - k * .7;
+    if (k < 30) { c.globalAlpha = k < 24 ? 1 : (30 - k) / 6; petPx(c, color, px, py); c.globalAlpha = 1; }
+  }
 }
 function petShine(c, x, y, k) {  // as faíscas do brilhante: uma cruzinha que acende e apaga em volta dele
   for (const [dx, dy, d] of [[2, 3, 0], [20, 6, 2], [6, 18, 4]]) {
