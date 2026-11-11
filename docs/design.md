@@ -1795,6 +1795,19 @@ no painel da fala.
   barriga, o magrinho, os pelos brancos do veterano, a medalha com a fita no peito) são do desenho (`petart`), em cores
   próprias da paleta, que passou de 20 para 29 cores (`PET_IDX` vai até 35). A cor da arte da carta de origem entra no
   enfeite, e o enfeite do segundo elemento continua ganhando dela (o segundo elemento é progresso).
+- **Os poderes** (11/11/2026, pedido do dono: "poderes com animações de acordo com seus elementos"): cada elemento tem
+  o seu desenho (`PET_POWER_FX`), em pixels, na luz dos monstrinhos (`PET_EL`): o clarão e as línguas de fogo da
+  Labareda, a crista da Onda que corre para a toca, os ramos do Cipó brotando do chão, o raio da Corrente (cai do céu ou
+  sai do bichinho e salta de um monstrinho para outro), o anel de runas e o olho da Maldição, a rachadura, as pedras e a
+  poeira do Tremor, o anel da Estrela. Na defesa, o efeito que fica aparece em cima de cada monstrinho enquanto dura
+  (`PET_STATUS_FX`: as chamas, as gotas, o cipó nos pés, as estrelinhas girando, a marca roxa, a rachadura branca).
+  À toa ele treina o poder na frente dele (`PET_ACTS.poder`); na luta, o golpe especial vira o poder, animado em cima
+  do outro, e a frase diz o nome ("soltou o poder Corrente").
+- **Os combos:** os feixes de quem soltou junto até o ponto, os dois poderes maiores e o anel nas duas cores
+  (`petComboFx`), e o nome embaixo da cena por quase dois segundos ("Combo: Vapor!", `petBanner`, na mesma pílula da
+  linha da defesa, `#pet-hud2`). À toa, dois bichinhos perto podem fazer o combo também (`PET_PAIRS.combo`). Na ficha,
+  o painel "Poder" diz o que ele faz e lista o combo com cada elemento, com quantas vezes ele já fez; na defesa, cada um
+  do time mostra o nome do poder, e um ponto marca as rodadas que tiveram combo.
 - **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
   passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
 - **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o

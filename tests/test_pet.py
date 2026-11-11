@@ -1368,6 +1368,49 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
 
 
+def test_each_element_has_its_power_and_two_together_make_a_combo(settings, people, monkeypatch):
+    from cardline import petpower
+    # a tabela: um poder por elemento, um combo para cada par (a ordem não importa)
+    table = petpower.table()
+    assert set(table["powers"]) == set(petpower.ELEMENTS) | {"neutro"} and len(table["combos"]) == 28
+    assert petpower.combo("raio", "mare") == petpower.combo("mare", "raio") and petpower.combo("mare", "raio")["label"] == "Choque d'água"
+    assert petpower.combo("brasa", "brasa")["fx"]["burn"][0] == 2 * petpower.POWERS["brasa"]["fx"]["burn"][0]  # a Ressonância dobra
+    assert petpower.combo("neutro", "folha")["label"] == "Estrela cadente" and len(petpower.partners("raio")) == 6
+    # na defesa: o poder sai de tantos em tantos golpes, com o efeito do elemento; sozinho, nunca há combo
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "praca"}
+    fire = petdefense.fighter({"id": 1, "user_id": 1, "name": "Fogo", "element": "brasa", "seed": 1}, state, None, T0, True, "praca")
+    bolt = dict(petdefense.fighter({"id": 2, "user_id": 2, "name": "Raio", "element": "raio", "seed": 2}, state, None, T0, False, "praca"),
+                owner=False, lives=0)
+    alone = petdefense.simulate("praca", 30, [fire], record=True)
+    assert alone["powers"] > 0 and alone["combos"] == {} and alone["powers_log"]
+    assert all(p_[3] == "brasa" for p_ in alone["powers_log"]) and any(k == "burn" for t in alone["tracks"] for *_, k in t["fx"])
+    assert any(s_[4] == 4 for s_ in alone["shots"])  # o fogo que queima aparece como dano, para a barrinha de vida acompanhar
+    # juntos, quem está com o poder pela metade solta junto: o combo do par, com quem fez
+    both = max((petdefense.simulate("praca", lv, [fire, bolt], record=True) for lv in (20, 30, 40)), key=lambda r: sum(r["combos"].values()))
+    assert both["combos"].get("brasa+raio", 0) >= 1 and both["combos_log"] and both["combo_pets"]["brasa+raio"] == [1, 2]
+    assert both == petdefense.simulate("praca", both["level"], [fire, bolt], record=True)  # a mesma rodada dá sempre o mesmo
+    # a Corrente salta: o rastro guarda em quem
+    zap = petdefense.simulate("praca", 40, [dict(bolt, owner=True)], record=True)
+    assert any(len(p_[4]) > 1 for p_ in zap["powers_log"])
+    # o primeiro combo de cada tipo vai para o diário, uma vez; a conta fica no bichinho
+    con, boss, friend, third = people
+    pet_id = pet.hatch(con, boss.id, None, "Fogo", now=T0)
+    row = row_of(con, pet_id)
+    mine = state_of(con, pet_id)
+    res = {"combos": {"brasa+raio": 2}, "combo_pets": {"brasa+raio": [pet_id, 99]}}
+    team = [dict(fire, pet=pet_id, name="Fogo"), dict(bolt, pet=99, name="Trovão")]
+    with con:
+        petdefense._combos(con, row, mine, team, res, "praca", T0)
+        petdefense._combos(con, row, mine, team, res, "praca", T0 + 1)
+    lines = [t for t in diary(con, pet_id) if "combo" in t]
+    assert lines == ["Fogo e Trovão fizeram juntos o combo Plasma pela primeira vez, na defesa da Praça."] and mine["combos"] == {"brasa+raio": 4}
+    # a ficha mostra o poder e os combos; à toa, ele treina o poder
+    patch_state(con, pet_id, **WELL)
+    view = pet.view(con, boss.id, boss, now=T0 + 2)
+    assert view["pet"]["power"]["label"] == "Estrela" and len(view["pet"]["power"]["partners"]) == 6
+    assert view["powers"]["combos"]["brasa+raio"]["label"] == "Plasma" and "poder" in view["pet"]["habits"]["acts"]
+
+
 def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):
     con, boss, friend, third = people
     monkeypatch.setattr(petdefense, "BOOST_DROP", 1.0)  # o guaraná em todo nível novo (e o açaí em todo chefão)

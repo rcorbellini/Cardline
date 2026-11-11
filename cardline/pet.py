@@ -45,7 +45,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petpower
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -402,6 +402,7 @@ def habits(row: sqlite3.Row, state: dict, now: float) -> dict:
         "flutuar": .9 if body == "fantasma" else 0.0,
         "pular": .8 if body == "anfibio" else 0.0,
         "social": (.3 + .9 * p["carinhoso"] + .4 * p["valente"] + (.5 if style == "mimado" else 0)) * (1 - .6 * sad),
+        "poder": (.2 + .6 * p["valente"] + .3 * p["curioso"] + (.5 if style == "disciplinado" else 0)) * (1 - .7 * tired),
     }
     return {"acts": {k: round(v, 2) for k, v in acts.items() if v > 0}, "traits": p, "will": will(state),
             "rhythm": rhythm(row, state, p)}
@@ -1558,12 +1559,14 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "persona": persona_view(row["seed"], state), "will": will(state),
+        "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
+                  "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
         "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }
-    out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX} | gacha
+    out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX, "powers": petpower.table()} | gacha
     if mine:
         last = state["last"]
         seed, el = row["seed"], row["element"]
@@ -2317,6 +2320,7 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
         f = data[key]
         f["owner"] = feed._person(con, owner, people) if owner else None
         f["element_label"] = ELEMENTS[f["element"]]["label"]
+        f["power_label"] = petpower.power(f["element"])["label"]
         f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses, f.get("style"), f.get("form2"),
                                     f.get("element2"), f.get("body"), f.get("shiny", False), f.pop("gear", None), f.get("rarity", "comum"),
                                     f.pop("quirks", None), f.pop("marks", None), f.pop("origin", None))

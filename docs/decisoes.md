@@ -1678,6 +1678,22 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
     25, 75 e 150 da defesa, contados dele (os de antes começaram com o recorde da conta);
   - **o ritmo** sai um pouco do jeito e o resto da personalidade, como os hábitos.
   Nada disso mexe nas forças: é só o desenho, como o brilho.
+- **Os poderes e os combos** (11/11/2026, o dono: "eles deveriam ter poderes com animações de acordo com seus elementos
+  e eles deveriam se combar com outros bichos soltando poderes juntos/próximo no mesmo lugar"):
+  - **o poder é o golpe especial de antes, com o efeito do elemento**: nada de botão novo nem de energia a mais. Ele
+    sai na defesa de tantos em tantos golpes (a inteligência encurta a espera), como já saía, e na luta o golpe
+    especial ganha o nome e o desenho. Os efeitos foram escolhidos para cada elemento ter um papel (o fogo é dano no
+    tempo, a água e o cipó seguram, o raio alcança mais gente, a sombra prepara, a rocha quebra a defesa);
+  - **o elemento pesa no efeito** como pesa no dano: o Cipó da Folha contra a Brasa prende menos. Sem isso, o efeito
+    apagava a desvantagem do elemento (um teste de equilíbrio pegou);
+  - **o combo acontece sozinho, por estar junto**: quando um solta o poder, quem do time está com o poder pela metade e
+    alcança o mesmo ponto solta junto ("se chamam"). Assim os amigos no mesmo lugar combinam sem ninguém precisar
+    acertar a hora. O combo soma a força de quem soltou e tem o efeito do par; a conta é de cada bichinho (a defesa de
+    um nunca grava no do outro), e o primeiro de cada tipo vai para o diário, com quem ele fez;
+  - **o equilíbrio** quase não mudou sozinho (o muro de um bichinho de força 300 passou do nível 39 para o 44); com um
+    amigo junto, os combos empurram um pouco mais (de 48 para 55). Os números são de teste, como os outros da defesa;
+  - **a regra mudou, a falha guardada não vale**: a assinatura do time ganhou o "poderes;" na frente, então quem
+    segurava um muro simula de novo e pode passar.
 
 ## Em aberto (do dono)
 

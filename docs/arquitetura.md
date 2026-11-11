@@ -296,6 +296,16 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   para o baú (equipamento); a ajuda dos outros bichinhos vira crédito em `pet_assists`, que o dono do ajudante recebe na
   leitura dele (`collect`). A página busca a rodada de agora (`GET /api/pet/defense`, com o caminho de cada
   monstrinho e cada golpe) e só reprisa (`petDefenseDraw`), no tempo do servidor.
+- **Os poderes e os combos** (`petpower.py`): o poder de cada elemento e o combo de cada par são dados (`POWERS`,
+  `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito
+  (`fx`: queimar, molhar, prender, atordoar, marcar, rachar, empurrar, puxar, saltar), e o elemento pesa no tempo do
+  efeito como pesa no dano. Quem do time está com o poder pela metade e alcança o ponto solta junto, e dois ou mais
+  juntos fazem o combo. A rodada gravada leva `powers_log`, `combos_log` e, em cada monstrinho, `fx` (os efeitos e
+  quando duram); o fogo entra em `shots` (tipo 4) e o combo também (tipo 5), para a barrinha de vida acompanhar.
+  `simulate` devolve a conta dos combos e quem fez o primeiro de cada tipo, e `advance` guarda em `state.combos` do
+  bichinho do dono (`_combos`, com o diário). A assinatura do time começa com "poderes;": a falha guardada antes deles
+  não vale mais, e a conta simula de novo. A página recebe a tabela (`petpower.table`, em `view` como `powers`) e só
+  desenha (`PET_POWER_FX`, `PET_STATUS_FX`, `petComboFx`).
 - **O gacha** (`pet.derive`, tabelas `pet_pulls` e `pet_cards`, coluna `pets.stash`): `choose` escolhe as cartas (as
   mais marcantes que ainda não viraram monstrinho na conta; quantas, pelo tamanho da pipeline), `species` tira a semente
   só dos ids das cartas escolhidas (as mesmas cartas, o mesmo monstrinho em qualquer conta), e as cartas dão o elemento e as forças

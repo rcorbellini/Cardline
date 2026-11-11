@@ -364,9 +364,18 @@ bichinhos dos outros e, sem cuidado, **morre**.
   lugares. Vem das pipelines (às vezes; com carta rara, sempre) e da defesa; a forja sobe o nível com moedas, e
   desmontar vira moedas. O baú é da conta (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de
   presente.
+- **Poderes:** cada elemento tem o seu, com o desenho dele: a Labareda (Brasa) explode e queima, a Onda (Maré) empurra
+  para trás e molha, o Cipó (Folha) prende no chão, a Corrente (Raio) salta de um monstrinho para outro, a Maldição
+  (Sombra) marca quem vai levar mais dano e o Tremor (Rocha) atordoa e racha a casca; o sem elemento solta a Estrela.
+  Na defesa ele sai de tantos em tantos golpes, e o efeito fica desenhado em cada monstrinho (o fogo, a água, o cipó, as
+  estrelas, a marca, a rachadura). **Combos:** quando um solta o poder, o amigo do time que já está com o poder pela
+  metade e alcança o mesmo ponto solta junto: o combo soma a força dos dois e tem o efeito do par (Vapor, Incêndio,
+  Plasma, Magma, Pântano, Choque d'água, Eclipse, Ímã, Cripta...; dois iguais fazem a Ressonância). O nome aparece
+  embaixo da cena, o primeiro de cada tipo vai para o diário e a ficha conta quantos ele já fez. À toa, ele treina o poder
+  sozinho e, com outro bichinho perto, os dois soltam juntos; na luta, o golpe especial é o poder dele.
 - **A defesa dos lugares** (fora do rancho): os monstrinhos entram por um lado do lugar e andam pelo caminho até a casa
   do outro lado; o bichinho fica num posto ao lado do caminho e bate em quem passa. A força dá o golpe, a velocidade o
-  ritmo, a destreza o alcance e o crítico, a inteligência o golpe especial (acerta todos em volta e atravessa a casca),
+  ritmo, a destreza o alcance e o crítico, a inteligência o poder do elemento (acerta todos em volta e atravessa a casca),
   a defesa a lentidão em volta dele e a vida, as vidas da casa; o elemento pesa como na luta, e o equipamento
   multiplica. **Os níveis não acabam:** a vida dos monstrinhos cresce 7,5% por nível, vêm mais deles, os tipos novos
   chegam aos poucos (gosma, morcego, besouro, assombração, cogumelo, lesma de cristal), um chefão a cada dez níveis, e do
