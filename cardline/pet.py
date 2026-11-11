@@ -33,6 +33,7 @@ não se compram nem valem nada fora daqui.
 
 from __future__ import annotations
 
+import colorsys
 import json
 import math
 import random
@@ -42,6 +43,7 @@ import time
 import zlib
 from collections import Counter
 from datetime import datetime
+from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear
 
@@ -157,6 +159,13 @@ BOOST_USE, BOOST_RECOVER = .35, 3 * HOUR  # o guaraná seguido rende menos: cada
 ACAI_FIND = .35  # a chance do açaí numa pipeline com carta rara
 START_ITEMS = {"biscoito": 2}
 START_COINS = 10
+# a aparência que é dele: o jeito sorteado no nascimento (a chance de cada um) e a história no corpo
+QUIRKS = {"droop": .3, "patch": .3, "tooth": .25, "odd": 1 / 25}  # a orelha caída, a mancha, o dente torto, os olhos de duas cores
+SCARS = (3, 8, 15)  # as lutas perdidas que deixam a primeira, a segunda e a terceira cicatriz
+FED_TAU = 2 * DAY  # a memória de quanto ele come (a média da barra de comida)
+FAT, THIN = 75.0, 35.0  # acima, a barriga; abaixo, o magrinho (do jovem em diante)
+MEDALS = ((150, "ouro"), (75, "prata"), (25, "bronze"))  # o nível da defesa que dá cada medalha
+ART_DIR: Path | None = None  # as imagens das cartas (o servidor põe a pasta dele): a cor da arte das cartas de origem
 # o carinho: o que dá, o traço do temperamento que faz gostar, os elementos que gostam mais (+) e menos (-), o quanto
 # vale como elogio depois de um treino e as ligações da rede que o costume molda
 PETTING = {
@@ -394,7 +403,25 @@ def habits(row: sqlite3.Row, state: dict, now: float) -> dict:
         "pular": .8 if body == "anfibio" else 0.0,
         "social": (.3 + .9 * p["carinhoso"] + .4 * p["valente"] + (.5 if style == "mimado" else 0)) * (1 - .6 * sad),
     }
-    return {"acts": {k: round(v, 2) for k, v in acts.items() if v > 0}, "traits": p, "will": will(state)}
+    return {"acts": {k: round(v, 2) for k, v in acts.items() if v > 0}, "traits": p, "will": will(state),
+            "rhythm": rhythm(row, state, p)}
+
+
+def rhythm(row: sqlite3.Row, state: dict, traits: dict[str, float] | None = None) -> dict:
+    """O ritmo dele na cena: de quantos em quantos quadros pisca (`blink`), quantos quadros dura cada respiração
+    (`breathe`), o passo (`pace`, 1 é o comum) e o pulinho ao andar (`hop`, em pixels). Um pouco é dele (do jeito
+    sorteado) e o resto é a personalidade: o dorminhoco e o sereno são devagar; o arisco, o curioso e o mimado,
+    agitados; o golem pesa, e quem voa ou pula quica."""
+    p = traits or personality(row["seed"], state)
+    rng = random.Random(f"{row['id']}:{row['seed']}:ritmo")
+    body = state.get("body")
+    calm = min(1.5, p["dorminhoco"] + .6 * p["sereno"])
+    lively = min(1.5, .8 * p["arisco"] + .6 * p["curioso"] + .5 * p["mimado"])
+    blink = rng.randint(22, 46) * (1 + .6 * calm) / (1 + .5 * lively)
+    breathe = 4 + round(1.6 * calm) - (1 if lively >= .8 else 0) + rng.randrange(2)
+    pace = rng.uniform(.85, 1.15) * (1 - .25 * min(1.0, calm)) * (1 + .3 * min(1.0, lively)) * (.8 if body == "golem" else 1.0)
+    hop = 0 if body in ("serpente", "fantasma") else min(2, round(rng.random() * .6 + .9 * lively + (.8 if body in ("ave", "inseto", "anfibio") else 0)))
+    return {"blink": round(blink), "breathe": max(2, breathe), "pace": round(pace, 2), "hop": hop}
 
 
 # --- o estado e o tempo ---------------------------------------------------------------------------
@@ -421,7 +448,91 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "trained": dict.fromkeys(STATS, 0.0), "items": dict(START_ITEMS), "coins": START_COINS, "aff": dict(aff or {}),
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
-            "place": "rancho", "stay": {"at": now, "aff": 0, "finds": 0}, "dead": None, "warn": {}, "n": 0}
+            "place": "rancho", "stay": {"at": now, "aff": 0, "finds": 0}, "dead": None, "warn": {}, "n": 0,
+            "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}}
+
+
+def roll_quirks(rng: random.Random) -> dict:
+    """O jeito do corpo, sorteado no nascimento (os iguais da mesma espécie se distinguem por ele): de que lado, a orelha
+    caída, a mancha num olho, o dente torto e, raro, os olhos de duas cores."""
+    return {"side": rng.randrange(2)} | {k: True for k, p in QUIRKS.items() if rng.random() < p}
+
+
+def marks(state: dict) -> dict:
+    """A história no corpo: as cicatrizes das lutas perdidas, a barriga (ou o magrinho) pelo quanto ele come e a
+    medalha do recorde dele na defesa."""
+    out: dict = {}
+    scars = sum(state.get("losses", 0) >= n for n in SCARS)
+    if scars:
+        out["scar"] = scars
+    fed = state.get("fed", 60.0)
+    if stage_of(state["xp"])[0] != "filhote":
+        if fed >= FAT:
+            out["fat"] = True
+        elif fed <= THIN:
+            out["thin"] = True
+    best = state.get("deeds", {}).get("defense", 0)
+    medal = next((m for n, m in MEDALS if best >= n), None)
+    if medal:
+        out["medal"] = medal
+    return out
+
+
+def _art_hue(path: Path) -> float | None:
+    """O tom (em graus) que manda na arte de uma carta: o mais forte entre as cores vivas da ilustração (o alto da
+    carta, sem a moldura). Nada, se a arte é quase sem cor."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            art = im.crop((int(.08 * w), int(.07 * h), int(.92 * w), int(.52 * h))).resize((32, 20))
+    except Exception:
+        return None
+    bins = [0.0] * 36
+    data = art.tobytes()
+    for i in range(0, len(data) - 2, 3):
+        hh, ss, vv = colorsys.rgb_to_hsv(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255)
+        if ss > .3 and vv > .25:
+            bins[int(hh * 36) % 36] += ss * vv
+    if sum(bins) < 8:
+        return None
+    best = max(range(36), key=lambda i: (bins[i - 1] + 2 * bins[i] + bins[(i + 1) % 36], -i))
+    return best * 10.0 + 5.0
+
+
+def origin_hues(con: sqlite3.Connection, card_ids: list[str]) -> list[float]:
+    """O tom da arte de cada carta de origem (as que têm imagem), na ordem: vira a cor do enfeite e da barriga."""
+    if ART_DIR is None or not card_ids:
+        return []
+    out = []
+    for cid in card_ids:
+        card = con.execute("SELECT id, set_code FROM cards WHERE id = ?", (cid,)).fetchone()
+        if card is None:
+            continue
+        try:
+            ext = games.of_code(card["set_code"]).image_ext
+        except Exception:
+            ext = ".jpg"
+        hue = _art_hue(ART_DIR / card["set_code"] / f"{card['id']}{ext}")
+        if hue is not None:
+            out.append(hue)
+    return out[:2]
+
+
+def _origin(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> list[float]:
+    """As cartas de origem de quem veio antes do gacha: a mais marcante da pipeline de que nasceu."""
+    ids = [c["id"] for c in state.get("cards") or []]
+    if not ids and row["run_id"]:
+        found = con.execute("SELECT c.card_id, k.rarity, k.game, COALESCE(c.price_usd, k.usd) AS usd FROM collection c"
+                            " JOIN cards k ON k.id = c.card_id WHERE c.run_id = ?", (row["run_id"],)).fetchall()
+        def rank(r):
+            try:
+                return games.get(r["game"] or "lorcana").rarity_rank(r["rarity"])
+            except Exception:
+                return 0
+        ids = [max(found, key=lambda r: (rank(r), r["usd"] or 0, r["card_id"]))["card_id"]] if found else []
+    return origin_hues(con, ids)
 
 
 def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
@@ -432,6 +543,9 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         state.setdefault("shiny", False)
         state.setdefault("rarity", "comum")  # o gacha chegou depois: os de antes são comuns
         state.setdefault("cards", [])
+        if "quirks" not in state:  # o jeito chegou depois: sorteado uma vez, do id e da semente (fica sempre o mesmo)
+            state["quirks"] = roll_quirks(random.Random(f"{row['id']}:{row['seed']}:jeito"))
+        state.setdefault("fed", max(40.0, min(70.0, state.get("food", 60.0))))
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -478,6 +592,7 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         asleep = min(dt, max(0.0, state["sleep_until"] - t))
         awake = dt - asleep
         state["food"] = _clamp(state["food"] - 100 * (awake + asleep / 2) * food_k)
+        state["fed"] = state.get("fed", 60.0) + (state["food"] - state.get("fed", 60.0)) * min(1.0, dt / FED_TAU)
         state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k)
         state["energy"] = _clamp(state["energy"] + 100 * rest_k * (awake / ENERGY_AWAKE + asleep / ENERGY_ASLEEP))
         if state["food"] <= 0 or state["joy"] <= 0:
@@ -951,7 +1066,8 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     info = MON_RARITIES[rarity]
     stats = {k: round(v * info["boost"]) for k, v in sp["stats"].items()}
     state = _fresh(stats, now, sp["seed"], sp["aff"], petart.body_of(sp["seed"], sp["element"]))
-    state.update(shiny=shine, rarity=rarity, cards=sp["cards"])
+    state.update(shiny=shine, rarity=rarity, cards=sp["cards"], quirks=roll_quirks(secrets.SystemRandom()),
+                 origin=origin_hues(con, [c["id"] for c in sp["cards"]]))
     state["span"] += info["days"] * DAY
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
@@ -980,7 +1096,8 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     return {"pet": row["id"], "name": name, "rarity": rarity, "rarity_label": info["label"], "stars": info["stars"], "shiny": shine,
             "cards": [c["name"] for c in sp["cards"]],
             "pool": pool, "reserve": bool(living), "element": sp["element"], "element_label": ELEMENTS[sp["element"]]["label"],
-            "sprite": petart.sprite(sp["seed"], sp["element"], "filhote", poses=("idle", "happy"), body=state["body"], shiny=shine, rarity=rarity),
+            "sprite": petart.sprite(sp["seed"], sp["element"], "filhote", poses=("idle", "happy"), body=state["body"], shiny=shine, rarity=rarity,
+                                    quirks=state["quirks"], origin=state["origin"]),
             "egg": _egg(sp["seed"], sp["element"])}
 
 
@@ -1265,7 +1382,8 @@ def _art(item) -> dict | None:
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
-                         state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"))
+                         state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"),
+                         state.get("quirks"), marks(state), state.get("origin"))
 
 
 def stats_with(state: dict, item) -> dict[str, int]:
@@ -1339,7 +1457,7 @@ def _others(con: sqlite3.Connection, viewer: auth.User, now: float, place: str |
         if state["dead"] or row["id"] == skip:
             continue
         block = _fight_block(con, me, mine, row, state, now)
-        out.append(_card(con, row, state, now, people, ("idle", "walk", "sleep")) | {
+        out.append(_card(con, row, state, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack")) | {
             "following": row["user_id"] in close, "fight_block": block, "can_fight": block is None,
             "can_cheer": not _cheered(con, row["id"], viewer.id, now)})
     out.sort(key=lambda p: (not p["following"], -p["trophies"], p["id"]))
@@ -1393,6 +1511,12 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
+            if "origin" not in state:  # a cor da arte das cartas de origem: calculada uma vez
+                state["origin"] = _origin(con, row, state)
+                moved = True
+            if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
+                state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}
+                moved = True
             before = stage_of(state["xp"])[0]
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
@@ -2163,7 +2287,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
                 "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],
                 "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
-                "hp": f["hp_max"], "power": matchup(f, g)}
+                "rarity": f["state"].get("rarity", "comum"), "quirks": f["state"].get("quirks"), "marks": marks(f["state"]),
+                "origin": f["state"].get("origin"), "hp": f["hp_max"], "power": matchup(f, g)}
             for k, f, g, stage in (("a", a, b, before), ("b", b, a, stage_of(theirs["xp"])[0]))}
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
     with con:
@@ -2193,7 +2318,8 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
         f["owner"] = feed._person(con, owner, people) if owner else None
         f["element_label"] = ELEMENTS[f["element"]]["label"]
         f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses, f.get("style"), f.get("form2"),
-                                    f.get("element2"), f.get("body"), f.get("shiny", False), f.pop("gear", None))
+                                    f.get("element2"), f.get("body"), f.get("shiny", False), f.pop("gear", None), f.get("rarity", "comum"),
+                                    f.pop("quirks", None), f.pop("marks", None), f.pop("origin", None))
     place = data.get("place") if data.get("place") in PLACES else "rancho"
     data["place"], data["place_label"] = place, PLACES[place]["label"]
     return {"id": row["id"], "at": row["at"], "winner": row["winner"], "mine": "a" if user.id == row["a_user"] else "b", **data}

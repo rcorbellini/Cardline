@@ -1662,6 +1662,22 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   mais. O guloso que come sozinho deixa os dois na sacola, porque são do dono. Eles também chegam pelos pilares: toda
   pipeline que termina dá um guaraná (abrir booster dá pique), e a defesa dá guaraná em 8% dos níveis novos e açaí em
   35% dos chefões (o idle alimenta o treino). Quem fica sem energia lê no recado o que fazer: descansar ou o guaraná.
+- **Cada um com a sua cara** (11/11/2026, o dono escolheu "tudo de aparência" da lista de sugestões). Como as mesmas
+  cartas dão a mesma espécie em qualquer conta, o que distingue dois iguais vem do que é de cada um:
+  - **o jeito** (a orelha caída, a mancha num olho, o dente torto, os olhos de duas cores) é sorteado no nascimento,
+    pelo servidor, como a raridade; ele não sai da semente, senão as mesmas cartas dariam o mesmo jeito. Os bichinhos
+    de antes ganham o deles uma vez, do id e da semente (fica sempre o mesmo);
+  - **a raridade** ganha uma coisa a mais por estrela, na cor dela (a da revelação): ler a cor de longe vale mais que
+    um detalhe na cor do bichinho, que some quando o enfeite é parecido com o corpo. O lendário muda só a cor dos
+    olhos no desenho; a auréola é da cena;
+  - **a cor da carta de origem** é o tom mais forte da ilustração (o alto da carta, sem a moldura), calculado uma vez e
+    guardado. Vai para o enfeite, menos quando ele já mostra o segundo elemento: aí vai para a barriga. Os de antes do
+    gacha usam a carta mais marcante da pipeline de que nasceram;
+  - **a história:** uma cicatriz com 3, 8 e 15 lutas perdidas; a barriga com a média da comida acima de 75 e o
+    magrinho abaixo de 35 (a média de uns dois dias, do jovem em diante); a medalha de bronze, prata e ouro nos níveis
+    25, 75 e 150 da defesa, contados dele (os de antes começaram com o recorde da conta);
+  - **o ritmo** sai um pouco do jeito e o resto da personalidade, como os hábitos.
+  Nada disso mexe nas forças: é só o desenho, como o brilho.
 
 ## Em aberto (do dono)
 

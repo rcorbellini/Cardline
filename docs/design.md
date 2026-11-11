@@ -1785,6 +1785,18 @@ no painel da fala.
   luvas e as botas são maiores que a mão e o pé, e quem não tem braço ganha bracinhos para segurar as luvas. O épico e
   o lendário soltam pontinhos na cor da pedra, subindo em volta dele na cena. Um teste garante que todo item, em todo
   corpo, tem pelo menos seis pixels nas cores do equipamento.
+- **A raridade, o jeito e a história no corpo** (11/11/2026, pedido do dono: "pode fazer tudo de aparência"): uma coisa
+  a mais por estrela, sempre na cor da raridade (as mesmas de `PET_RARITY_GLOW` na revelação: verde, azul, roxo,
+  dourado), para a pessoa aprender a ler de longe: as pontas das orelhas e da cauda e as pintinhas dos ombros (incomum),
+  os espinhos dos ombros (raro), os olhos acesos (épico; piscam mais forte de tempos em tempos, `petGlowPal`) e, no
+  lendário, os olhos de ouro e a auréola boiando em cima da cabeça (`PET_RARITY_FX`, só com o movimento ligado). Na
+  cena, o raro solta uma faísca azul de vez em quando e o épico e o lendário, pontinhos subindo. O jeito (a orelha
+  caída, a mancha escura em volta de um olho, o dente, os olhos de duas cores) e a história (as cicatrizes rosadas, a
+  barriga, o magrinho, os pelos brancos do veterano, a medalha com a fita no peito) são do desenho (`petart`), em cores
+  próprias da paleta, que passou de 20 para 29 cores (`PET_IDX` vai até 35). A cor da arte da carta de origem entra no
+  enfeite, e o enfeite do segundo elemento continua ganhando dela (o segundo elemento é progresso).
+- **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
+  passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
 - **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o
   nome, a raridade, o nível, os bônus e o poder, com **Abrir o baú** e **Tirar** (`ghost`). O baú é um diálogo
   (`.petchest`): uma linha por item, o que ele usa primeiro ("em uso"), e **Usar** à direita; tocar no item abre a

@@ -17,6 +17,15 @@ do corpo, do elemento, da fase, das formas, do brilho e do equipamento.
 - **O brilho** (`shiny`): a versão rara, com outra cor e os detalhes dourados (a página põe as faíscas em volta).
 - **O equipamento** aparece no corpo, nas cores do material: o elmo na cabeça, os óculos nos olhos, o lenço no pescoço,
   o amuleto no peito, as luvas nas mãos e as botas nos pés.
+- **A raridade** do gacha aparece no corpo, uma coisa a mais por estrela: as pontas das orelhas e da cauda na cor do
+  enfeite (incomum), as marcas dos lados (raro), os olhos que brilham (épico) e, no lendário, os olhos de ouro (a
+  página põe a auréola).
+- **As cartas de origem** dão a cor: a da arte da carta escolhida vai para o enfeite (ou para a barriga, quando o
+  enfeite já é a cor do segundo elemento).
+- **O jeito de cada um** (`quirks`, sorteados no nascimento, não da espécie): uma orelha caída, a mancha de um lado só,
+  o dente torto e, raro, os olhos de duas cores. Os iguais da mesma espécie se distinguem por eles.
+- **A história** (`marks`): as cicatrizes das lutas perdidas, a barriga de quem come bem (ou o magrinho), os pelos
+  brancos do veterano e a medalha do recorde da defesa.
 
 Cada quadro são 24 linhas de 24 caracteres: `.` é vazio, e os outros são o índice da cor na paleta em base 36 (`1` é a
 primeira cor, `a` a décima). A página só pinta os quadros (`app.js`, "o bichinho"); o desenho mora aqui para ser testado e
@@ -44,7 +53,16 @@ BELLY, BELLY_D = "a", "b"
 WHITE, PUPIL, CHEEK, SELOUT = "c", "d", "e", "f"
 GEAR_D, GEAR, GEAR_L, GEM = "g", "h", "i", "j"
 SPARK = "k"
-COLORS = 20
+GLOW, GLOW_L, ODD, SCAR, GREY = "l", "m", "n", "o", "p"  # o olho que brilha, o olho de outra cor, a cicatriz e o pelo branco
+MEDAL_D, MEDAL, MEDAL_L, RIBBON = "q", "r", "s", "t"
+COLORS = 29
+RARITY_TIER = {"comum": 0, "incomum": 1, "raro": 2, "epico": 3, "lendario": 4}
+# a cor de cada raridade (as mesmas da revelação do ovo): as marcas dela e os olhos acesos do épico e do lendário
+GLOWS = {"incomum": ("#3fb24a", "#b8f0b0"), "raro": ("#3a8ee6", "#c4e0ff"), "epico": ("#a855e8", "#ead2ff"),
+         "lendario": ("#f2b632", "#fff4c4")}
+ODD_EYES = ("#e8a020", "#3a8ee6", "#3cb86a", "#d84a4a")  # a cor do olho diferente
+MEDALS = {"bronze": ("#6e3a14", "#c27a3a", "#f2b47c"), "prata": ("#4a5260", "#a8b4c2", "#f2f7fc"),
+          "ouro": ("#7a4e00", "#e8b020", "#fff0a0")}
 
 # a cor de cada rampa em cada nível de luz: 0 é a sombra funda e 4, o brilho
 RAMPS = {
@@ -56,6 +74,7 @@ RAMPS = {
     "W": (SHADE, BASE, LIGHT, SHINE, SHINE),  # asas e membranas
     "H": (BELLY_D, BELLY_D, BELLY, SHINE, SHINE),  # chifre, osso e bico claro
     "G": (GEAR_D, GEAR_D, GEAR, GEAR_L, GEAR_L),  # o equipamento
+    "R": (GLOW, GLOW, GLOW, GLOW_L, GLOW_L),  # as marcas da raridade
 }
 LIT_LINE = {"A": ACC_D, "G": GEAR_D}  # o contorno do lado da luz; o resto usa SELOUT
 
@@ -112,10 +131,12 @@ def body_of(seed: int, element: str) -> str:
 
 
 def palette(seed: int, element: str, element2: str | None = None, shiny: bool = False,
-            gear: tuple[str, ...] | None = None) -> list[str]:
-    """As vinte cores do bichinho: a rampa do corpo no tom do elemento (desviado pela semente), o enfeite no tom do
-    segundo elemento (ou no do enfeite do elemento), a barriga, os olhos, o contorno e as quatro cores do equipamento.
-    O brilhante gira o tom do corpo e ganha o enfeite dourado."""
+            gear: tuple[str, ...] | None = None, rarity: str = "comum", origin: tuple[float, ...] | None = None,
+            medal: str | None = None) -> list[str]:
+    """As cores do bichinho: a rampa do corpo no tom do elemento (desviado pela semente), o enfeite no tom do segundo
+    elemento (ou no da arte da carta de origem, ou no do enfeite do elemento), a barriga, os olhos, o contorno, as
+    quatro cores do equipamento e as da raridade, do jeito e da história. O brilhante gira o tom do corpo e ganha o
+    enfeite dourado. `origin`: o tom (em graus) da arte de cada carta de origem."""
     rng = random.Random(seed ^ 0xC0105)
     h, s, l = TONES.get(element, TONES["neutro"])  # noqa: E741
     h += rng.uniform(-18, 18)
@@ -123,9 +144,15 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
     l += rng.uniform(-.05, .05)  # noqa: E741
     turn = rng.choice((150, 180, 210, 40, -40))
     belly_h = h + rng.uniform(-30, 30)
+    origin = tuple(origin or ())
+    card_accent = bool(origin) and not (element2 and element2 in TONES and element2 != element)
+    if origin[1 if card_accent else 0:]:  # a outra cor da carta vai para a barriga
+        belly_h = origin[1 if card_accent else 0]
     if element2 and element2 in TONES and element2 != element:
         ah, asat, al = TONES[element2]
         asat, al = max(.5, asat), min(.62, al + .04)
+    elif card_accent:  # o enfeite na cor da arte da carta de onde ele veio
+        ah, asat, al = origin[0], .78, .56
     elif element in ACCENTS:
         ah, asat, al = ACCENTS[element] + rng.uniform(-10, 10), .78, .56
     else:
@@ -137,6 +164,9 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
     dark = _toward(h, 245, 14)
     warm = _toward(h, 55, 10)
     gd, gb, gl, gem = gear or ("#4b4950", "#85838e", "#c4c2cc", "#e8e6f2")
+    glow, glow_l = GLOWS.get(rarity, (_hex(ah, asat, al), _hex(_toward(ah, 55, 8), asat * .9, min(.9, al + .18))))
+    odd = ODD_EYES[random.Random(seed ^ 0x0DD).randrange(len(ODD_EYES))]
+    md, mb, ml = MEDALS.get(medal or "bronze", MEDALS["bronze"])
     return [
         _hex(dark, min(.55, s), .11),  # LINE
         _hex(dark, s, l - .25),  # DEEP
@@ -153,6 +183,9 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
         _hex(dark, s, max(.16, l - .38)),  # SELOUT
         gd, gb, gl, gem,  # o equipamento
         "#ffffff",  # SPARK
+        glow, glow_l, odd,  # GLOW, GLOW_L, ODD
+        _hex(352, .42, .8), "#dfe3ea",  # SCAR, GREY
+        md, mb, ml, "#c8323c",  # a medalha e a fita
     ]
 
 
@@ -765,11 +798,13 @@ def _tail(sh: _Sheet, kind: str, at: dict, s: float) -> None:
         sh.set(r, c + 1, "S")
         sh.set(r, c + 2, "S")
         sh.set(r - 1, c + 1, "S")
+        at["tail_tip"] = [(r, c + 2), (r - 1, c + 1)]
     elif kind in ("longa", "chama", "tufo"):
         path = [(0, 1), (0, 2), (-1, 3), (-2, 3), (-3, 4)] + ([(-4, 4)] if big else [])
         for dr, dc in path:
             sh.set(r + dr, c + dc, "S")
         tip_r, tip_c = r + path[-1][0], c + path[-1][1]
+        at["tail_tip"] = [(tip_r, tip_c), (r + path[-2][0], c + path[-2][1])]
         if kind == "chama":
             for dr, dc in ((-1, 0), (-2, 0), (-1, 1), (0, 1)):
                 sh.set(tip_r + dr, tip_c + dc, "S", "A")
@@ -779,6 +814,7 @@ def _tail(sh: _Sheet, kind: str, at: dict, s: float) -> None:
     elif kind == "espiral":
         for dr, dc in ((0, 1), (0, 2), (-1, 3), (-2, 3), (-3, 2), (-2, 1)):
             sh.set(r + dr, c + dc, "S")
+        at["tail_tip"] = [(r - 2, c + 1), (r - 3, c + 2)]
 
 
 def _pattern(sh: _Sheet, pattern: str, g: dict, at: dict) -> None:
@@ -886,6 +922,7 @@ EYE_STAMPS = {  # o olho da esquerda: D é a pupila, W o branco, S o brilho, L o
     "fenda": ("YD", "YD", "YD"),
 }
 STAMP_COLOR = {"D": PUPIL, "W": WHITE, "S": SPARK, "L": LINE, "Y": ACC_L}
+STAMP_GLOW = STAMP_COLOR | {"D": GLOW, "S": GLOW_L, "Y": GLOW_L}  # o épico e o lendário: os olhos acesos
 
 
 def _eye_stamp(style: str, stage: str) -> tuple[str, ...]:
@@ -920,6 +957,7 @@ def _socket(sh: _Sheet, top: int, col: int, w: int, h: int) -> None:
 
 def _face(sh: _Sheet, g: dict, at: dict, body: str, stage: str, pose: str, frame: int) -> None:
     eye, gap = at["eye"]
+    ink = STAMP_GLOW if at.get("glow") else STAMP_COLOR
     cx = at.get("cx", CX)
     m = round(cx)
     style = "olhao" if g["eyes"] == "ciclope" and body == "anfibio" else g["eyes"]
@@ -939,7 +977,7 @@ def _face(sh: _Sheet, g: dict, at: dict, body: str, stage: str, pose: str, frame
             rows = ("L" * w, "WS" + "D" * (w - 3) + "W", "W" + "D" * (w - 2) + "W")
             for dr, row in enumerate(rows):
                 for dc, ch in enumerate(row):
-                    sh.mark(eye - 1 + dr + (pose == "sad"), left + dc + (look if ch in "DS" and dc < w - 1 else 0), STAMP_COLOR[ch])
+                    sh.mark(eye - 1 + dr + (pose == "sad"), left + dc + (look if ch in "DS" and dc < w - 1 else 0), ink[ch])
             if pose in ("angry", "attack"):
                 sh.mark(eye - 2, left, LINE)
                 sh.mark(eye - 2, left + w - 1, LINE)
@@ -976,7 +1014,7 @@ def _face(sh: _Sheet, g: dict, at: dict, body: str, stage: str, pose: str, frame
         for dr, row in enumerate(rows):
             for dc, ch in enumerate(row):
                 shift = look if ch in "DS" and look and dc == 0 else 0
-                sh.mark(eye - (h - 2) + dr + drop, col + dc + shift, STAMP_COLOR[ch])
+                sh.mark(eye - (h - 2) + dr + drop, col + dc + shift, ink[ch])
         brow = eye - (h - 2) - 1
         if pose in ("angry", "attack"):  # as sobrancelhas: a ponta de dentro desce
             sh.mark(brow, inner, LINE)
@@ -1248,14 +1286,168 @@ def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, fram
 
 # --- o quadro --------------------------------------------------------------------------------------
 
+# --- a raridade, o jeito e a história ---------------------------------------------------------------
+
+def _rarity(sh: _Sheet, tier: int, at: dict) -> None:
+    """Uma coisa a mais por estrela, na cor da raridade (`GLOWS`): o detalhe do incomum (as pontas das orelhas e da
+    cauda e as pintinhas dos ombros) e o enfeite a mais do raro (os espinhos dos ombros). Os olhos acesos do épico em
+    diante ficam com o rosto (`glow`)."""
+    if tier >= 1:
+        top = at["head"][0]
+        for c in range(SIZE):
+            r = next((r for r in range(top) if sh.part[r][c] == "S"), None)
+            if r is not None and sh.ramp[r][c] not in ("A", "G"):
+                sh.ramp[r][c] = "R"
+        for r, c in at.get("tail_tip", [])[:2]:
+            if sh.filled(r, c):
+                sh.ramp[r][c] = "R"
+        chest = at["chest"]
+        for r, dc in ((chest - 2, 1), (chest - 1, 2)):  # as pintinhas: dois pontos de cada lado, perto da borda
+            cols = [c for c in range(CX) if 0 <= r < SIZE and sh.part[r][c] in ("B", "C")]
+            if len(cols) >= 4 and sh.ramp[r][min(cols) + dc] in ("B", "Q"):
+                sh.tint(r, min(cols) + dc, "R", mirror=True)
+    if tier >= 2:  # os espinhos dos ombros: três pontas que sobem para fora (mais para cima quando o braço está lá)
+        r, out = at["side"]
+        for lift, inward in ((0, 0), (2, 1), (4, 2), (6, 3)):
+            spots = [(r + dr - 1 - lift, out + dc + inward) for dr, dc in ((-1, 0), (-2, 0), (-3, -1), (-2, -1))]
+            free = [(rr, cc) for rr, cc in spots if 0 <= rr < SIZE and 0 <= cc < CX and not sh.filled(rr, cc)]
+            touch = any(sh.filled(rr + 1, cc) or sh.filled(rr, cc + 1) for rr, cc in free)
+            if len(free) >= 3 and touch:
+                for rr, cc in free:
+                    sh.set(rr, cc, "S", "R", mirror=True)
+                break
+
+
+def _weight(sh: _Sheet, fat: bool, at: dict) -> None:
+    """A barriga de quem come bem (um pixel a mais de cada lado embaixo) ou o magrinho (um a menos no tronco)."""
+    eye, chest = at["eye"][0], at["chest"]
+    rows = range(max(eye + 2, chest), FLOOR - 1) if fat else range(max(eye + 2, chest - 1), FLOOR - 2)
+    for r in rows:
+        cols = [c for c in range(CX) if sh.part[r][c] in ("B", "C")]
+        if len(cols) < 3:
+            continue
+        left = min(cols)
+        if fat:
+            if left > 0 and sh.part[r][left - 1] is None:
+                sh.set(r, left - 1, sh.part[r][left], sh.ramp[r][left], mirror=True)
+        elif len(cols) >= 4:
+            for c in (left, SIZE - 1 - left):
+                sh.part[r][c] = sh.ramp[r][c] = sh.ink[r][c] = None
+
+
+def _droop(sh: _Sheet, side: int, at: dict) -> None:
+    """Uma orelha caída: a ponta dela tomba para fora."""
+    top = at["head"][0]
+    cols = range(CX) if side == 0 else range(CX, SIZE)
+    ear = [(r, c) for r in range(top) for c in cols if sh.part[r][c] == "S" and sh.ramp[r][c] not in ("A", "G")]
+    if len(ear) < 2:
+        return
+    base = max(r for r, _ in ear)
+    out = min(c for r, c in ear if r == base) if side == 0 else max(c for r, c in ear if r == base)
+    ramp = next(sh.ramp[r][c] for r, c in ear if r == base)
+    for r, c in ear:
+        if r < base:
+            sh.part[r][c] = sh.ramp[r][c] = sh.ink[r][c] = None
+    step = -1 if side == 0 else 1
+    for dr, dc in ((-1, 0), (-1, step), (0, 2 * step)):
+        r, c = base + dr, out + dc
+        if 0 <= c < SIZE and not sh.filled(r, c):
+            sh.set(r, c, "S", ramp)
+
+
+def _patch(sh: _Sheet, side: int, at: dict) -> None:
+    """A mancha escura em volta de um olho só (depois do rosto: o olho e o claro em volta dele ficam por cima)."""
+    eye = at["eye"][0]
+    m = round(at.get("cx", CX))
+    gap, w = at.get("gap", at["eye"][1]), at.get("eye_w", 2)
+    col = (m - gap - w // 2 - 1) if side == 0 else (m + gap + w // 2)
+    for dr in range(-3, 4):
+        for dc in range(-3, 4):
+            r, c = eye + dr, col + dc
+            if abs(dr) + abs(dc) <= 3 and 0 <= r < SIZE and 0 <= c < SIZE and sh.part[r][c] in ("B", "C") \
+                    and sh.ramp[r][c] in ("B", "Q") and not sh.ink[r][c]:
+                sh.mark(r, c, DEEP if sh.ramp[r][c] == "Q" else SHADE)
+
+
+def _odd(sh: _Sheet, side: int, at: dict) -> None:
+    """Os olhos de duas cores: a pupila de um deles na cor diferente."""
+    if at.get("cyclops") or "eye_w" not in at:
+        return
+    eye, m, gap, w = at["eye"][0], round(at.get("cx", CX)), at["gap"], at["eye_w"]
+    cols = range(m - gap - w, m - gap) if side == 0 else range(m + gap, m + gap + w)
+    for r in range(eye - 3, eye + 3):
+        for c in cols:
+            if 0 <= r < SIZE and sh.ink[r][c] == PUPIL:
+                sh.ink[r][c] = ODD
+
+
+def _tooth(sh: _Sheet, side: int, at: dict) -> None:
+    """O dente torto: um caninho branco saindo da boca, de um lado só."""
+    row = at.get("mouth")
+    if row is None or at.get("wide_mouth"):
+        return
+    m = round(at.get("cx", CX))
+    sh.mark(row + 1, m - 2 if side == 0 else m + 1, WHITE)
+
+
+def _elder(sh: _Sheet, at: dict, pose: str) -> None:
+    """O veterano: as sobrancelhas e umas mechas brancas."""
+    top, half, hx = at["head"]
+    cx = round(hx)
+    for c in (cx - 2, cx + 1, cx - 3):
+        if sh.part[top][c] in ("B", "C"):
+            sh.mark(top, c, GREY)
+    if at.get("cyclops") or "eye_w" not in at or pose in ("angry", "attack", "sad"):
+        return
+    eye, m, gap, w, h = at["eye"][0], round(at.get("cx", CX)), at["gap"], at["eye_w"], at["eye_h"]
+    brow = eye - (h - 2) - 1
+    for c in list(range(m - gap - w, m - gap)) + list(range(m + gap, m + gap + w)):
+        sh.mark(brow, c, GREY)
+
+
+def _scars(sh: _Sheet, n: int, side: int, at: dict) -> None:
+    """As cicatrizes das lutas perdidas (até três): no ombro, no flanco do outro lado e no rosto."""
+    chest, eye = at["chest"], at["eye"][0]
+    spots = [(chest - 1, side), (chest + 2, 1 - side), (eye - 2, side)]
+    for r0, sd in spots[:n]:
+        cols = [c for c in range(SIZE) if 0 <= r0 < SIZE and sh.part[r0][c] in ("B", "C")]
+        if len(cols) < 4:
+            continue
+        c0 = min(cols) + 1 if sd == 0 else max(cols) - 3
+        for k in range(3):
+            sh.mark(r0 - 1 + k, c0 + k if sd == 0 else c0 + 2 - k, SCAR)
+
+
+def _medal(sh: _Sheet, at: dict) -> None:
+    """A medalha do recorde da defesa, presa no peito, do lado direito."""
+    r, c = min(FLOOR - 3, at["chest"]), round(at.get("cx", CX)) + 1
+    sh.mark(r - 1, c, RIBBON)
+    sh.mark(r - 1, c + 1, RIBBON)
+    sh.mark(r, c, MEDAL_L)
+    sh.mark(r, c + 1, MEDAL)
+    sh.mark(r + 1, c, MEDAL)
+    sh.mark(r + 1, c + 1, MEDAL_D)
+
+
+def _parse(items: tuple[str, ...]) -> dict:
+    """("droop:0", "scar:2", "fat") → {"droop": 0, "scar": 2, "fat": True}."""
+    out: dict = {}
+    for item in items:
+        key, _, value = item.partition(":")
+        out[key] = (int(value) if value.isdigit() else value) if value else True
+    return out
+
+
 def _forms(form: str | None, form2: str | None) -> tuple[str, ...]:
     return tuple(f for f in (form, form2) if f)
 
 
-@functools.lru_cache(maxsize=4096)
+@functools.lru_cache(maxsize=8192)
 def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...], style: str | None, pose: str, index: int,
-           gear: tuple[tuple[str, int], ...]) -> tuple[str, ...]:
+           gear: tuple[tuple[str, int], ...], tier: int = 0, quirks: tuple[str, ...] = (), marks: tuple[str, ...] = ()) -> tuple[str, ...]:
     g = _genes(seed)
+    q, life = _parse(quirks), _parse(marks)
+    side = q.get("side", 0) if q.get("side") in (0, 1) else 0  # o lado do jeito: 0 a esquerda, 1 a direita
     s = STAGE_SCALE[stage]
     age = OLDER[stage]
     squash = 1 if (pose in ("idle", "sleep", "eat") and index == 1) or pose == "guard" else 0
@@ -1266,6 +1458,8 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         at = _ave(sh, g, s, squash, step, forms, flap)
     else:
         at = BUILDERS[body](sh, g, s, squash, step, forms)
+    if age >= 1 and ("fat" in life or "thin" in life):
+        _weight(sh, "fat" in life, at)
     kinds = {k: sh_ for k, sh_ in gear}
     helmet = kinds.get("elmo") in (0, 1)  # o gorro e o elmo cobrem o alto da cabeça
     ears = _ears(sh, g, at, body, s) if age >= 1 and not helmet else "nenhuma"
@@ -1283,24 +1477,47 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
             sh.set(r - 3, out - 2, "S", mirror=True)
         at["hands"] = [(r + (-3 if raised else 1), out - 1)]
     _tail(sh, tail, at, s)
+    if q.get("droop") and age >= 1 and not helmet:
+        _droop(sh, side, at)
     _pattern(sh, "barriga" if "vida" in forms else g["pattern"], g, at)
     _forms_marks(sh, forms, style if age >= 2 else None, g, at, body, s)
+    _rarity(sh, tier, at)
+    at["glow"] = tier >= 3
     if "luvas" in kinds and body in ("fantasma", "serpente", "inseto") and not at.get("hands"):
         r, out = at["side"]  # os bracinhos de quem não tem, para segurar as luvas
         sh.line(r, out + 1, r + 1, out - 1, mirror=True)
         at["hands"] = [(r + 1, out - 1)]
     _face(sh, g, at, body, stage, pose, index)
+    if q.get("patch") and not at.get("cyclops"):
+        _patch(sh, side, at)
+    if q.get("odd") and not at["glow"] and pose not in ("blink", "sleep", "guard", "hurt"):
+        _odd(sh, 1 - side, at)  # do outro lado da mancha, para os dois aparecerem
+    if q.get("tooth"):
+        _tooth(sh, side, at)
+    if stage == "veterano":
+        _elder(sh, at, pose)
+    if life.get("scar"):
+        _scars(sh, min(3, int(life["scar"])), 1 - side, at)
+    if life.get("medal"):
+        _medal(sh, at)
     for item in gear:
         _gear(sh, item, at, body, s, index)
     return _render(sh)
 
 
 def frame(seed: int, element: str, stage: str, form: str | None, pose: str, index: int = 0, style: str | None = None,
-          form2: str | None = None, body: str | None = None, gear: tuple | None = None) -> list[str]:
+          form2: str | None = None, body: str | None = None, gear: tuple | None = None, rarity: str = "comum",
+          quirks: dict | None = None, marks: dict | None = None) -> list[str]:
     """Um quadro do bichinho: 24 linhas de 24 caracteres."""
     stage = stage if stage in STAGE_SCALE else "filhote"
     body = body if body in BODIES else body_of(seed, element)
-    return list(_frame(seed, body, element, stage, _forms(form, form2), style, pose, index, _gear_key(gear)))
+    return list(_frame(seed, body, element, stage, _forms(form, form2), style, pose, index, _gear_key(gear),
+                       RARITY_TIER.get(rarity, 0), _key(quirks), _key(marks)))
+
+
+def _key(d: dict | None) -> tuple[str, ...]:
+    """O jeito ou a história como chave do desenho: {"droop": 0, "fat": True} → ("droop:0", "fat")."""
+    return tuple(sorted(k if v is True else f"{k}:{v}" for k, v in (d or {}).items() if v is not None and v is not False))
 
 
 def _gear_key(gear) -> tuple[tuple[str, int], ...]:
@@ -1314,15 +1531,20 @@ def _gear_key(gear) -> tuple[tuple[str, int], ...]:
 
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
-           shiny: bool = False, gear: dict | None = None, rarity: str = "comum") -> dict:
-    """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando."""
+           shiny: bool = False, gear: dict | None = None, rarity: str = "comum", quirks: dict | None = None,
+           marks: dict | None = None, origin: list[float] | None = None) -> dict:
+    """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
+    `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem."""
     body = body if body in BODIES else body_of(seed, element)
     stage = stage if stage in STAGE_SCALE else "filhote"
     key = _gear_key(gear)
     colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
     aura = colors[3] if colors and isinstance(gear, dict) and gear.get("rarity") in ("epico", "lendario") else None
-    return {"palette": palette(seed, element, element2, shiny, colors), "body": body, "shiny": bool(shiny), "aura": aura, "rarity": rarity,
-            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key))
+    tier, qk, mk = RARITY_TIER.get(rarity, 0), _key(quirks), _key(marks)
+    medal = (marks or {}).get("medal")
+    return {"palette": palette(seed, element, element2, shiny, colors, rarity, tuple(origin or ()), medal), "body": body,
+            "shiny": bool(shiny), "aura": aura, "rarity": rarity,
+            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 
 

@@ -366,6 +366,8 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     state["coins"] += coins
     away["coins"] += coins
     away["levels"] += 1
+    deeds = state.setdefault("deeds", {})  # o recorde dele (a medalha no peito)
+    deeds["defense"] = max(deeds.get("defense", 0), level)
     boss = level % 10 == 0
     home = pet.PLACES[place].get("element")
     got: Counter = Counter()

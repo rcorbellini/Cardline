@@ -914,7 +914,7 @@ def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_
     assert (scene["place"], scene["label"], [p["name"] for p in scene["others"]]) == ("praca", "Praça", ["Trovão"])
     met = scene["others"][0]
     assert met["owner"]["handle"] == "outra" and met["can_cheer"] and met["can_fight"] and not met["following"]
-    assert set(met["sprite"]["frames"]) == {"idle", "walk", "sleep"} and "seed" not in met and "needs" not in met
+    assert set(met["sprite"]["frames"]) == {"idle", "blink", "walk", "sleep", "happy", "attack"} and "seed" not in met and "needs" not in met
     # a terceira, na praça, vê o do dono; e quem visita o perfil dela vê a mesma cena (menos o próprio bichinho)
     assert [p["name"] for p in pet.view(con, third.id, third, now=T0 + 120)["pet"]["scene"]["others"]] == ["Bolota"]
     assert pet.view(con, third.id, boss, now=T0 + 120)["pet"]["scene"]["others"] == []
@@ -1187,6 +1187,84 @@ def test_every_item_changes_the_outline_of_every_body():
     epic = {"kind": "elmo", "shape": 0, "rarity": "epico", "level": 1, "element": "raio", "seed": 0}
     assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic))["aura"] == petgear.GEMS["raio"]
     assert petart.sprite(5, "brasa", "adulto", poses=("idle",), gear=pet._art(epic | {"rarity": "raro"}))["aura"] is None
+
+
+def test_the_rarity_the_quirks_and_the_story_show_on_the_body(settings, people, monkeypatch, tmp_path):
+    con, boss, friend, _ = people
+    frame = lambda **kw: petart.sprite(77, "mare", "adulto", poses=("idle",), body="bipede", **kw)["frames"]["idle"][0]  # noqa: E731
+    count = lambda f, chars: sum(ch in chars for row in f for ch in row)  # noqa: E731
+    # a raridade: uma coisa a mais por estrela, na cor dela; do épico em diante, os olhos acesos
+    looks = {r: frame(rarity=r) for r in petart.RARITY_TIER}
+    assert len({tuple(f) for f in looks.values()}) == 4 and looks["epico"] == looks["lendario"]  # o lendário muda a cor (e a página põe a auréola)
+    assert petart.palette(77, "mare", rarity="epico")[20:22] != petart.palette(77, "mare", rarity="lendario")[20:22]
+    assert count(looks["comum"], "lm") == 0 < count(looks["incomum"], "lm") < count(looks["raro"], "lm")
+    assert count(looks["epico"], "d") < count(looks["raro"], "d")  # a pupila escura virou o brilho
+    sp = petart.sprite(77, "mare", "adulto", poses=("idle",), rarity="lendario")
+    assert len(sp["palette"]) == petart.COLORS and sp["palette"][20] == petart.GLOWS["lendario"][0]
+    # o jeito: cada um muda o desenho; os olhos de duas cores pintam uma pupila só
+    plain = frame()
+    for quirk in ({"patch": True}, {"tooth": True}, {"odd": True}):
+        assert frame(quirks={"side": 0} | quirk) != plain, quirk
+    eared = next(n for n in range(1, 500) if petart.traits(n)["ears"] in ("ponta", "longa"))  # a orelha caída pede orelha
+    ears = lambda **kw: petart.sprite(eared, "mare", "adulto", poses=("idle",), body="bipede", **kw)["frames"]["idle"][0]  # noqa: E731
+    assert ears(quirks={"side": 0, "droop": True}) != ears() != ears(quirks={"side": 1, "droop": True})
+    assert count(frame(quirks={"side": 1, "odd": True}), "n") >= 1
+    assert pet.roll_quirks(random.Random(3)) == pet.roll_quirks(random.Random(3))
+    # a história: as cicatrizes, a barriga, o magrinho e a medalha
+    assert pet.marks({"xp": 60, "losses": 9, "fed": 80.0, "deeds": {"defense": 80}}) == {"scar": 2, "fat": True, "medal": "prata"}
+    assert pet.marks({"xp": 60, "losses": 0, "fed": 20.0, "deeds": {}}) == {"thin": True}
+    assert pet.marks({"xp": 0, "losses": 0, "fed": 20.0}) == {}  # o filhote ainda não tem corpo de quem come pouco
+    for story in ({"scar": 3}, {"fat": True}, {"thin": True}, {"medal": "ouro"}):
+        assert frame(marks=story) != plain, story
+    assert count(frame(marks={"medal": "ouro"}), "qrst") >= 4
+    assert petart.sprite(77, "mare", "veterano", poses=("idle",), body="bipede")["frames"]["idle"][0] != plain
+    # as cartas de origem: o tom da arte vai para o enfeite
+    from PIL import Image
+    art = tmp_path / "cartas" / "1"
+    art.mkdir(parents=True)
+    Image.new("RGB", (100, 140), (40, 90, 220)).save(art / "sap_1.jpg")
+    monkeypatch.setattr(pet, "ART_DIR", tmp_path / "cartas")
+    hue = pet._art_hue(art / "sap_1.jpg")
+    assert 215 <= hue <= 235
+    assert petart.palette(77, "mare", origin=(hue,))[7] != petart.palette(77, "mare")[7]
+    # no nascimento: o jeito sorteado de verdade e a cor das cartas; a mesma espécie em contas diferentes
+    monkeypatch.setattr(pet, "origin_hues", lambda con, ids: [hue])
+    a = pet.derive(con, boss.id, done_run(settings, con, boss.id, RUBY), ["sap_1"], "Um", now=T0)
+    b = pet.derive(con, friend.id, done_run(settings, con, friend.id, RUBY, name="b.mp4"), ["sap_1"], "Dois", now=T0)
+    sa, sb = state_of(con, a["pet"]), state_of(con, b["pet"])
+    assert row_of(con, a["pet"])["seed"] == row_of(con, b["pet"])["seed"] and sa["origin"] == [hue] and "side" in sa["quirks"]
+    # quem veio antes ganha o jeito uma vez (sempre o mesmo) e a medalha do recorde da defesa
+    old = a["pet"]
+    raw = state_of(con, old)
+    for key in ("quirks", "origin", "deeds", "fed"):
+        raw.pop(key, None)
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(raw), old))
+        con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at) VALUES (?, 'praca', 31, 30, NULL, '{}', '')", (boss.id,))
+    first = pet._stored(row_of(con, old), T0)["quirks"]
+    assert pet._stored(row_of(con, old), T0 + DAY)["quirks"] == first
+    view = pet.view(con, boss.id, boss, now=T0 + 1)
+    assert state_of(con, old)["deeds"] == {"defense": 30} and pet.marks(state_of(con, old)).get("medal") == "bronze"
+    assert view["pet"]["sprite"]["rarity"] == state_of(con, old)["rarity"]
+    # comer bem por dias deixa a barriga; a defesa guarda o recorde dele
+    patch_state(con, old, fed=60.0, food=100.0, xp=60)
+    for day in range(1, 6):
+        patch_state(con, old, food=100.0)
+        pet.view(con, boss.id, boss, now=T0 + day * DAY)
+    assert state_of(con, old)["fed"] > 60.0
+
+
+def test_each_pet_moves_to_its_own_rhythm(settings, people, monkeypatch):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Ritmo", now=T0)
+    row, state = row_of(con, pet_id), state_of(con, pet_id)
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    slow = pet.rhythm(row, state, calm | {"dorminhoco": 1.0, "sereno": 1.0})
+    fast = pet.rhythm(row, state, calm | {"arisco": 1.0, "curioso": 1.0})
+    assert slow["blink"] > fast["blink"] and slow["breathe"] > fast["breathe"] and slow["pace"] < fast["pace"]
+    assert fast["hop"] >= slow["hop"] and pet.rhythm(row, state, calm) == pet.rhythm(row, state, calm)  # sempre o mesmo
+    view = pet.view(con, boss.id, boss, now=T0)
+    assert set(view["pet"]["habits"]["rhythm"]) == {"blink", "breathe", "pace", "hop"}
 
 
 def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_parts():

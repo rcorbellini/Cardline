@@ -246,6 +246,12 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
 - **A semente** (`pets.seed`, das cartas da pipeline) decide a aparência (`petart._genes`), o temperamento
   (`petbrain.temperament`), o talento em cada força (`aptitude`), quanto ele vive (`lifespan`) e os gostos (`taste`,
   `fondness`, `sensitivity`). Nada disso fica no estado: sai de novo da semente.
+- **A aparência que é dele** (além da semente): `state.quirks` (o jeito, sorteado no nascimento: o lado, a orelha
+  caída, a mancha, o dente, os olhos de duas cores; para os de antes, sorteado uma vez do id e da semente),
+  `state.origin` (o tom da arte das cartas de origem, `origin_hues`, com as imagens de `ART_DIR`, que o servidor
+  aponta para `settings.images_dir`), `state.fed` (a média da barra de comida, em `advance`) e `state.deeds.defense` (o
+  recorde dele na defesa, em `petdefense._reward`). `marks(state)` tira daí a história que o desenho mostra (as
+  cicatrizes pelas `losses`, a barriga ou o magrinho, a medalha), e `rhythm` o ritmo da cena (vai em `habits`).
 - **O elemento** é a maior afinidade (`state.aff`; `_element`, com folga para não ficar trocando) e fica também na
   coluna `pets.element`. O segundo (`element2`) entra na paleta. `ELEMENTS` diz a força que cada um puxa e segura e o
   que muda nos sentidos da rede (`tune`); `WHEEL` e `edge` dizem quem vence quem.

@@ -342,6 +342,13 @@ bichinhos dos outros e, sem cuidado, **morre**.
   (outra cor e faíscas em volta; um em vinte quando a pipeline teve carta rara). A semente decide também o que não se vê: o
   talento em cada força, o temperamento, o gosto por cada comida, carinho e brincadeira e quanto ele vive (de 45 a 80
   dias). Dois ovos quase nunca saem iguais. Sem pipeline, sai o "ovo do rancho", sem elemento.
+- **Cada um com a sua cara:** a raridade aparece no corpo, na cor dela (as pontas e as pintinhas verdes do incomum, os
+  espinhos azuis do raro, os olhos acesos roxos do épico e dourados do lendário, que ganha a auréola); a cor da arte da
+  carta de origem vai para o enfeite (ou para a barriga). O jeito é sorteado no nascimento, não vem da espécie: a
+  orelha caída, a mancha num olho, o dente torto e, raro, os olhos de duas cores, então dois iguais das mesmas cartas se
+  distinguem. O corpo conta a história: uma cicatriz a cada tanto de lutas perdidas, a barriga de quem come bem (ou o
+  magrinho), os pelos brancos do veterano e a medalha (bronze, prata, ouro) do recorde dele na defesa. Na cena, cada um
+  pisca, respira, anda e quica no seu ritmo, puxado pela personalidade (o dorminhoco devagar, o arisco agitado).
 - **Personalidade:** os traços fortes do temperamento (curioso, guloso, carinhoso, valente, dorminhoco, sensível), a
   teimosia que a criação deu e a marca do jeito como foi criado (disciplinado, mimado, arisco, sereno). Ela age sozinha
   conforme ele cresce: nada no filhote, de vez em quando no jovem, de verdade no adulto. O teimoso às vezes treina a

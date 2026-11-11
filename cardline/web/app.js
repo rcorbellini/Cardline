@@ -1806,7 +1806,7 @@ function petStep(a, W, free) {  // um quadro da vida à toa: anda até onde o pl
   if (P.phase === 'wait') return P.pair ? { pose: 'watch', flip: P.partner.x < a.x } : null;
   if (P.phase === 'go') {
     if (P.pair && P.partner.plan?.partner !== a) { a.plan = null; return null; }  // o outro desistiu
-    if (petMove(a, P.x, P.y, P.speed || 1)) {
+    if (petMove(a, P.x, P.y, (P.speed || 1) * (a.habits?.rhythm?.pace || 1))) {
       P.phase = 'do'; P.t0 = PET.tick;
       if (P.face != null) a.flip = !P.face;
       if (P.pair && P.partner.plan) { P.partner.plan.phase = 'do'; P.partner.plan.t0 = PET.tick; }
@@ -2261,18 +2261,22 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const life = post ? null : petStep(a, W, roam);  // o que ele faz à toa
       const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
       const now = D ? petDefTime() : 0, firing = atPost && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
-      const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (t % 28 === 27 ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : 'idle');
-      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0), y = Math.round(a.y) + (mod.dy || 0), flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
+      const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
+      const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
+      const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
+      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0), y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
+      const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : t >> 1;
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
-        if (!mod.hide) petBlit(c, frames[Math.min(frames.length - 1, mod.frame ?? (t >> (a.moving || name === 'walk' ? 1 : 2)) % frames.length)], a.sprite.palette,
+        if (!mod.hide) petBlit(c, frames[Math.min(frames.length - 1, mod.frame ?? beat % frames.length)], petGlowPal(a.sprite, ph),
                                x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0), y, flip, mod.clip || 0);
         c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
+        if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
         if (a.id === PET.pick) { petPx(c, '#fff', x + 9, top - 6, 7, 1); petPx(c, '#fff', x + 10, top - 5, 5, 1); petPx(c, '#fff', x + 11, top - 4, 3, 1); petPx(c, '#fff', x + 12, top - 3); }
       } });
       if (mod.over) things.push({ y: 999, draw: () => mod.over(c, x, y, W, top) });
@@ -2295,6 +2299,27 @@ function petAura(c, x, top, color, t) {  // o item épico ou lendário: pontinho
     const k = (t + i * 9) % 36, px = x + [2, 21, 6, 17][i] + Math.round(Math.sin((t + i * 5) / 4)), py = top + 20 - k * .7;
     if (k < 30) { c.globalAlpha = k < 24 ? 1 : (30 - k) / 6; petPx(c, color, px, py); c.globalAlpha = 1; }
   }
+}
+const PET_RARITY_FX = {  // a raridade em volta dele (o corpo já mostra as marcas): só desenho, com o movimento ligado
+  raro(c, x, y, top, k) {  // de vez em quando, uma faísca azul
+    const n = k % 72, at = [[4, 8], [19, 12], [7, 18]][Math.floor(k / 72) % 3];
+    if (n > 4) return;
+    const r = n < 3 ? n : 4 - n;
+    petPx(c, '#c4e0ff', x + at[0] - r, top + at[1], 2 * r + 1, 1); petPx(c, '#c4e0ff', x + at[0], top + at[1] - r, 1, 2 * r + 1); petPx(c, '#ffffff', x + at[0], top + at[1]);
+  },
+  epico(c, x, y, top, k) { petAura(c, x, top, '#c88cf5', k); },
+  lendario(c, x, y, top, k) {  // a auréola dourada, boiando em cima da cabeça, e os pontinhos de ouro
+    const hy = top - 5 + ((k >> 3) % 2);
+    petPx(c, '#7a4e00', x + 8, hy + 2, 8, 1); petPx(c, '#f2b632', x + 7, hy + 1, 1, 1); petPx(c, '#f2b632', x + 16, hy + 1, 1, 1);
+    petPx(c, '#fff4c4', x + 8, hy, 8, 1); petPx(c, '#ffffff', x + 9 + (k >> 2) % 6, hy, 1, 1);
+    petAura(c, x, top, '#f6c64a', k + 7);
+  },
+};
+const PET_GLOW_PALS = new WeakMap();
+function petGlowPal(sprite, k) {  // os olhos acesos do épico e do lendário piscam mais forte de tempos em tempos
+  if (!['epico', 'lendario'].includes(sprite.rarity) || k % 28 > 3 || calmMotion()) return sprite.palette;
+  if (!PET_GLOW_PALS.has(sprite.palette)) { const p = sprite.palette.slice(); p[20] = p[21]; p[21] = '#ffffff'; PET_GLOW_PALS.set(sprite.palette, p); }
+  return PET_GLOW_PALS.get(sprite.palette);
 }
 function petShine(c, x, y, k) {  // as faíscas do brilhante: uma cruzinha que acende e apaga em volta dele
   for (const [dx, dy, d] of [[2, 3, 0], [20, 6, 2], [6, 18, 4]]) {

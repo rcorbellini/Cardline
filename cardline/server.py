@@ -913,6 +913,7 @@ def edited(options: dict) -> bool:
 
 
 def create_app(settings: Settings) -> FastAPI:
+    pet_mod.ART_DIR = settings.images_dir  # a cor da arte das cartas de origem dos bichinhos
     push_job = push.PushJob(settings)
     runner = Runner(settings, on_notice=push_job.wake)
     sync_job = SyncJob(settings)
