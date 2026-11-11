@@ -1745,6 +1745,14 @@ no painel da fala.
   abraço; o olho do olhar sério, as ondas da voz e a nuvem de chuva do castigo. No fim, o balão diz o que ele achou (o
   coração, a nota, a gota, a veia). O que vem do servidor é o `fx` da resposta: o tipo e o resultado (o gosto, se a
   bronca foi fraca ou forte), para a cena não contradizer a frase.
+- **Os cenários têm fundo e mais coisas** (11/11/2026, pedido do dono): cada lugar ganhou uma faixa de fundo no alto
+  (`PET_BACKDROPS`: a mata do rancho, as casinhas da praça, o paredão e o vulcão, a floresta fechada, os picos nevados,
+  o teto da gruta com as pedras que pingam, a parede em camadas da pedreira), o chão próprio (`PET_FLOORS`: as
+  florzinhas, as pedras em volta da fonte, as rachaduras com brilho de lava, a areia molhada, as folhas secas, a neve e
+  as pegadas, o musgo que brilha, o cascalho) e coisas novas, várias com movimento (o laguinho com a ondinha, o poço, a
+  horta, a casinha, a estátua, a banca, a fumarola, o caranguejo, o barco, a cabana, o boneco de neve, a tocha, o
+  vagonete). As coisas ficam longe do caminho da defesa (`petNearRoad`). O fundo fica atrás das pílulas do topo, que
+  continuam legíveis porque são escuras.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.
