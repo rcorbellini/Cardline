@@ -110,19 +110,21 @@ SYLLABLES = ("bo", "lu", "ti", "ka", "mi", "zu", "pe", "ra", "no", "fi", "gu", "
 
 # a comida: o que enche, o que alegra, o preço na loja (0: não se vende), o elemento que ela puxa e a raridade. As raras
 # fazem mais: `gain` sobe uma força (`pull` é a que o elemento dele puxa), `aff` é a afinidade, `xp` a experiência,
-# `health` a saúde e `days` os dias a mais de vida
+# `health` a saúde e `days` os dias a mais de vida. `energy` devolve a energia (100 enche, sem enjoar)
 ITEMS = {
     "racao": {"label": "Ração", "food": 30, "joy": 0, "price": 0, "text": "Mata a fome, sem graça. Nunca acaba."},
     "biscoito": {"label": "Biscoito", "food": 20, "joy": 12, "price": 5, "text": "O petisco de sempre."},
     "pimenta": {"label": "Pimenta", "food": 15, "joy": 10, "price": 8, "element": "brasa", "text": "Arde: puxa para a Brasa."},
     "alga": {"label": "Alga", "food": 15, "joy": 10, "price": 8, "element": "mare", "text": "Salgada: puxa para a Maré."},
     "fruta": {"label": "Fruta", "food": 15, "joy": 10, "price": 8, "element": "folha", "text": "Doce: puxa para a Folha."},
-    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 8, "element": "raio", "text": "Dá um pique: puxa para o Raio."},
+    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 8, "element": "raio", "text": "Das abelhas do Pico: puxa para o Raio."},
     "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 8, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
     "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 8, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
     "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 40, "gain": {"pull": 3}, "days": 1,
                 "text": "Vem das cartas raras: fortalece e dá mais um dia de vida."},
     "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 15, "text": "Amargo, mas devolve a saúde."},
+    "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 10,
+                "text": "Dá pique: +35 de energia. Um atrás do outro, rende menos."},
     "pimenta_dragao": {"label": "Pimenta-dragão", "food": 20, "joy": 16, "price": 0, "element": "brasa", "rarity": "rara", "aff": 5,
                        "gain": {"forca": 3}, "text": "Arde de verdade. Muita afinidade com a Brasa e mais força."},
     "alga_lunar": {"label": "Alga-lunar", "food": 20, "joy": 16, "price": 0, "element": "mare", "rarity": "rara", "aff": 5,
@@ -135,6 +137,8 @@ ITEMS = {
                     "gain": {"destreza": 3}, "text": "Só nasce na lua nova. Muita afinidade com a Sombra e mais destreza."},
     "castanha_ferro": {"label": "Castanha-de-ferro", "food": 20, "joy": 16, "price": 0, "element": "rocha", "rarity": "rara", "aff": 5,
                        "gain": {"defesa": 3}, "text": "Quase quebra o dente. Muita afinidade com a Rocha e mais defesa."},
+    "acai": {"label": "Açaí", "food": 10, "joy": 12, "energy": 100, "price": 0, "rarity": "rara",
+             "text": "Enche a energia toda, sem enjoar. Vem dos chefões da defesa e das pipelines com carta rara."},
     "bolo": {"label": "Bolo de festa", "food": 40, "joy": 60, "price": 0, "rarity": "epica", "xp": 6,
              "text": "A alegria fica cheia e ele ganha experiência."},
     "nectar": {"label": "Néctar dourado", "food": 50, "joy": 40, "price": 0, "rarity": "lendaria", "health": 100, "days": 3,
@@ -148,6 +152,9 @@ PLACE_RARE = .12  # a chance de um achado do lugar ser a comida rara de lá
 GEAR_FIND, GEAR_LEVEL = .3, 24  # a chance de equipamento por pipeline (com carta rara, sempre) e o nível máximo de lá
 ITEM_AFF = 2.0  # a afinidade que uma comida comum de elemento dá
 REMEDY = 40  # a saúde que o remédio devolve
+ENERGY_ITEMS = tuple(k for k, i in ITEMS.items() if i.get("energy"))  # o que devolve a energia (o guaraná e o açaí)
+BOOST_USE, BOOST_RECOVER = .35, 3 * HOUR  # o guaraná seguido rende menos: cada um gasta isto do pique, que volta neste tempo
+ACAI_FIND = .35  # a chance do açaí numa pipeline com carta rara
 START_ITEMS = {"biscoito": 2}
 START_COINS = 10
 # o carinho: o que dá, o traço do temperamento que faz gostar, os elementos que gostam mais (+) e menos (-), o quanto
@@ -1139,6 +1146,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         got = Counter({"biscoito": 1 + min(2, len(cards) // 12)})
         for key, _ in found.most_common(2):
             got[by_element[key]] += 1
+        got["guarana"] += 1  # toda pipeline que termina dá um pique
         luck = random.Random(f"{row['seed']}:{run['id']}:sorte")  # a mesma pipeline dá sempre a mesma sorte
         if luck.random() < RARE_FIND:  # a comida rara da cor que mais apareceu (ou de uma qualquer)
             top = found.most_common(1)[0][0] if found else luck.choice(WHEEL)
@@ -1152,6 +1160,8 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
                 got["bolo"] += 1
         coins = 5 + min(10, len(cards) // 6) + (10 if find else 0)
         drop = petgear.make(luck, 1 + min(GEAR_LEVEL, len(cards) // 3), 1 if find else 0) if find or luck.random() < GEAR_FIND else None
+        if find and luck.random() < ACAI_FIND:
+            got["acai"] += 1
         items = ", ".join(f"{n} {ITEMS[k]['label'].lower()}" for k, n in got.items())
         text = f"A pipeline #{run['id']} terminou: {items} e {coins} moedas" + (" (saiu carta rara)" if find else "")
         if drop:
@@ -1289,7 +1299,7 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
     if asleep(mine, now):
         return f"{me['name']} está dormindo. Acorde-o para lutar."
     if mine["energy"] < FIGHT_ENERGY:
-        return f"{me['name']} está sem energia para lutar. Deixe-o descansar."
+        return f"{me['name']} está sem energia para lutar. {_rest_hint(mine)}"
     if mine["health"] < 30:
         return f"{me['name']} está doente demais para lutar. Cuide dele antes."
     day = _day(now)
@@ -1483,9 +1493,13 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
     name, spec = row["name"], ITEMS.get(item)
     if spec is None:
         raise ValueError("Essa comida não existe.")
+    article = "o" if item in ("biscoito", "mel", "mel_trovao", "bolo", "nectar", "guarana", "acai") else "a"
     if item == "remedio":
         if state["health"] >= 95:
             raise ValueError(f"{name} está com a saúde em dia: guarde o remédio.")
+    elif spec.get("energy"):  # o que dá pique: quem barra é a energia cheia, não a barriga
+        if state["energy"] >= 95:
+            raise ValueError(f"{name} está cheio de energia: guarde {article} {spec['label'].lower()} para depois.")
     elif state["food"] > 92:
         raise ValueError(f"{name} está de barriga cheia. Espere a fome voltar.")
     if item != "racao":
@@ -1514,8 +1528,10 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
     else:  # o que ele não gosta azeda a hora de comer
         _mold(state, {"comida>frustrado": .04, "comida>brincalhao": -.03}, -likes)
         out["pose"] = "angry" if likes < -.4 else "eat"
+    if spec.get("energy"):
+        _boost(row, state, spec, article, likes, now, out)
+        return
     verb = {"adora": "devorou", "gosta": "comeu", "torce o nariz": "comeu sem vontade", "detesta": "engoliu de cara feia"}[taste_label(likes)]
-    article = "o" if item in ("biscoito", "mel", "mel_trovao", "bolo", "nectar") else "a"
     out["text"] = f"{name} {verb} {article} {spec['label'].lower()}."
     of = spec.get("element")
     if of:
@@ -1542,6 +1558,35 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
             state["span"] += spec["days"] * DAY
             got.append("mais um dia de vida" if spec["days"] == 1 else f"mais {spec['days']} dias de vida")
         out["text"] = f"{name} saboreou {article} {spec['label'].lower()}" + (f": {', '.join(got[:-1])}{' e ' if len(got) > 1 else ''}{got[-1]}." if got else ".")
+
+
+def _boost(row: sqlite3.Row, state: dict, spec: dict, article: str, likes: float, now: float, out: dict) -> None:
+    """O guaraná e o açaí: a energia volta na hora. O açaí enche tudo; o guaraná rende menos um atrás do outro (o pique
+    volta em `BOOST_RECOVER`), menos no dorminhoco crescido e mais no do Raio."""
+    name, label = row["name"], spec["label"].lower()
+    full = spec["energy"] >= 100
+    fresh = 1.0 if full else petbrain.habituate(state["habit"], "pique", now, use=BOOST_USE, recover=BOOST_RECOVER)
+    lazy = personality(row["seed"], state)["dorminhoco"] * will(state)
+    raio = row["element"] == "raio"
+    k = fresh * (1 - .3 * lazy) * (1.2 if raio else 1.0)
+    before = state["energy"]
+    state["energy"] = 100.0 if full else _clamp(before + spec["energy"] * k)
+    gained = round(state["energy"] - before)
+    out["fx"]["energy"] = gained
+    if out["pose"] == "eat":
+        out["pose"] = "happy"
+    how = {"adora": f"adorou {article} {label}", "gosta": f"tomou {article} {label}", "torce o nariz": f"tomou {article} {label} sem vontade",
+           "detesta": f"tomou {article} {label} de cara feia"}[taste_label(likes)]
+    why = ("" if full else " Um atrás do outro, o pique é menor." if fresh < .75 else
+           " Ele é dorminhoco: o pique rende menos." if lazy >= PERSONA_MIN else " Ele é do Raio: o pique rende mais." if raio else "")
+    out["text"] = f"{name} {how}: {'a energia encheu' if full else f'+{gained} de energia'}.{why}"
+
+
+def _rest_hint(state: dict) -> str:
+    """O que fazer quando falta energia: descansar ou dar o que dá pique (o da sacola, ou o da loja)."""
+    have = next((k for k in ENERGY_ITEMS if state["items"].get(k, 0) > 0), None)
+    return f"Deixe-o descansar ou dê um {ITEMS[have]['label'].lower()} da sacola." if have else \
+        "Deixe-o descansar ou compre um guaraná na loja."
 
 
 def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> None:
@@ -1612,7 +1657,7 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
     if spec is None:
         raise ValueError("Essa brincadeira não existe.")
     if state["energy"] < PLAY_ENERGY:
-        raise ValueError(f"{name} está cansado demais para brincar. Deixe-o descansar.")
+        raise ValueError(f"{name} está cansado demais para brincar. {_rest_hint(state)}")
     fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now)
     liked = fondness(row["seed"], row["element"], kind) * fresh
     out["fx"] = {"kind": "brincar", "arg": kind, "liked": round(liked, 2)}
@@ -1727,7 +1772,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         if arg == state["place"]:
             raise ValueError(f"{name} já está lá.")
         if state["energy"] < TRAVEL_ENERGY:
-            raise ValueError(f"{name} está sem energia para a viagem. Deixe-o descansar.")
+            raise ValueError(f"{name} está sem energia para a viagem. {_rest_hint(state)}")
         balk = personality(row["seed"], state)["teimoso"] * will(state)
         if balk and _rng(row, state).random() < .25 * balk:  # o teimoso, crescido, às vezes empaca
             out.update(pose="angry", fx={"kind": "teima"}, text=f"{name} empacou e não quis ir: ele é teimoso. Um carinho antes ajuda.")
@@ -1773,7 +1818,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
         roll = rng.random()
         # o guloso com fome come sozinho o que mais gosta (o muito guloso não poupa nem a rara)
         if state["food"] < 35 and roll < .5 * p["guloso"] * w:
-            have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k != "remedio"
+            have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k != "remedio" and k not in ENERGY_ITEMS
                     and (not ITEMS[k].get("rarity") or p["guloso"] >= .7)]
             if have:
                 pick = max(have, key=lambda k: (taste(row["seed"], row["element"], k), k))
@@ -1876,7 +1921,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
     if asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
     if state["energy"] < TRAIN_ENERGY:
-        raise ValueError(f"{name} está sem energia para treinar. Deixe-o descansar.")
+        raise ValueError(f"{name} está sem energia para treinar. {_rest_hint(state)}")
     activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1)
     did = activity.winner(petbrain.DECIDE) or "teima"
     rng = _rng(row, state)

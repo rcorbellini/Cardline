@@ -1654,6 +1654,14 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   treina, defende e envelhece. Soltar dá moedas pela raridade.
 - **Em aberto:** os números da defesa (a vida dos monstrinhos, o que cada força vale, as recompensas, as 12 horas)
   foram calibrados com bichinhos de teste; o ranking dos recordes entre os amigos ficou de fora.
+- **O pique** (11/11/2026, o dono: "energia tá se indo muito rápido, algum item pra recuperar energia cai bem"): a conta
+  da energia não mudou (16 horas acordado, ou 6 dormindo, para encher; o treino gasta 18). Entrou o item que o dono
+  pediu. O **guaraná** é da loja (10 moedas) e dá +35 na hora, de barriga cheia também; um atrás do outro rende menos
+  (o pique volta em umas três horas), para as moedas não virarem treino sem fim. O **açaí** é raro: enche a energia e
+  não enjoa. A personalidade pesa: o dorminhoco crescido aproveita menos o pique, e o do Raio, que já descansa depressa,
+  mais. O guloso que come sozinho deixa os dois na sacola, porque são do dono. Eles também chegam pelos pilares: toda
+  pipeline que termina dá um guaraná (abrir booster dá pique), e a defesa dá guaraná em 8% dos níveis novos e açaí em
+  35% dos chefões (o idle alimenta o treino). Quem fica sem energia lê no recado o que fazer: descansar ou o guaraná.
 
 ## Em aberto (do dono)
 

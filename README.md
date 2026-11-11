@@ -377,10 +377,12 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), Adulto (a marca do jeito como foi criado: Dengoso, Disciplinado,
   Arisco ou Sereno) e Veterano (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
-  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria e remédio. **Carinho:** cafuné, elogio, cócegas
+  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria, remédio e o guaraná (+35 de energia na hora;
+  um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais). **Carinho:** cafuné, elogio, cócegas
   e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
-  mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o bolo de festa (épico) e o néctar
-  dourado (lendário: saúde cheia e três dias de vida). Vêm da sorte das pipelines e dos lugares. **Bronca:** olhar sério,
+  mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
+  de festa (épico) e o néctar dourado (lendário: saúde cheia e três dias de vida). Vêm da sorte das pipelines, dos
+  lugares e da defesa. Toda pipeline que termina dá um guaraná, e a defesa dá guaraná nos níveis novos e açaí nos chefões. **Bronca:** olhar sério,
   voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
   dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada
   tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível. Cada tipo tem a cena

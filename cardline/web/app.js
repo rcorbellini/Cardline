@@ -1081,7 +1081,7 @@ const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   plus: ['.#.', '###', '.#.'], bang: ['#', '#', '#', '.', '#'],
   note: ['..##', '..#.', '..#.', '###.', '##..'], q: ['.##.', '#..#', '..#.', '.#..', '....', '.#..'],
   sweat: ['.#.', '##.', '###', '.#.'], vein: ['#.#', '...', '#.#'], dots: ['#.#.#'],
-  eye: ['.###.', '#.#.#', '.###.'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
+  eye: ['.###.', '#.#.#', '.###.'], bolt: ['..###', '..##.', '.##..', '#####', '..##.', '.##..', '.#...'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
 };
 const PET_ICONS = {  // os botões redondos, em pixels
   comer: ['....##...', '...#.....', '.###.###.', '#########', '#########', '#########', '.#######.', '..##.##..'],
@@ -1169,6 +1169,8 @@ const PET_FOODS = {
   castanha_ferro: { crumb: '#8a95a5', rare: 1, c: { o: '#1e242c', b: '#8a95a5', B: '#56606e', h: '#d0d8e4', t: '#b0bac8' }, rows: ['............', '.....oo.....', '....otto....', '...obbbbo...', '..ohbbbbbo..', '.ohhbbbbbBo.', '.ohbbbbbbBo.', '.obbbbbbBBo.', '..obbbbBBo..', '...oBBBBo...', '....oooo....', '............'] },
   bolo: { crumb: '#f3c27a', rare: 2, c: { o: '#4a2a1a', y: '#ffb300', Y: '#ffe066', c: '#4fc3f7', w: '#fff6f0', p: '#f48fb1', k: '#f3c27a', K: '#c98a3a', P: '#e91e63' }, rows: ['.....y......', '.....Y......', '.....c......', '..ooocooo...', '.owwwwwwwo..', '.opwpwpwpwo.', '.okkkkkkkko.', '.okkkkkkkko.', '.oPPPPPPPPo.', '.okkkkkkkKo.', '..oooooooo..', '............'] },
   nectar: { crumb: '#ffca28', rare: 3, c: { o: '#5d4037', K: '#8d6e63', g: '#e0f7fa', y: '#ffca28', h: '#fff59d', d: '#ff8f00' }, rows: ['.....oo.....', '....oKKo....', '....oggo....', '...oggggo...', '..oyhyyyyo..', '.oyhhyyyyyo.', '.oyhyyyyyyo.', '.oyyyyyyydo.', '.oyyyyyyddo.', '..oyyyyddo..', '...oooooo...', '............'] },
+  guarana: { crumb: '#f0a030', sip: 1, c: { o: '#3a1a0a', g: '#bfe3ee', y: '#f0a030', Y: '#c4741c', b: '#ffe08a', r: '#d8322f', R: '#8f1c1a', w: '#f6f4ec', k: '#1d1b1b', h: '#ffffff' }, rows: ['.......ooo..', '......orrRo.', '......orwko.', '.oooooorwwo.', '.ohgbgggoRo.', '.ohyyyyyyo..', '.ohyybyyyo..', '.ohyyyyyYo..', '..ohybyYo...', '..ohyyyYo...', '..oyyyYYo...', '...oooooo...'] },
+  acai: { crumb: '#4a1a5c', sip: 1, rare: 1, c: { o: '#2a1020', p: '#4a1a5c', P: '#7b3a96', y: '#ffe066', Y: '#e0b030', k: '#b0793a', w: '#e8a76a', b: '#c97b3d', B: '#8f4f22' }, rows: ['............', '............', '.....oo.....', '....oyYo.k..', '..ookYYkoko.', '.oPpPkpPpPpo', '.opPppkpPppo', '.owwwwwwwwwo', '.obbbbbbbbbo', '..obbbbbbbo.', '...oBBBBBo..', '....ooooo...'] },
   remedio: { crumb: '#c8ccd4', c: { o: '#1e2a3a', r: '#e8453c', R: '#a92a24', w: '#f4f4f4', W: '#c8ccd4', h: '#ffb3a8' }, rows: ['............', '............', '............', '...oooooo...', '..ohrrwwwo..', '.ohrrrwwwWo.', '.orrrrwwwWo.', '.oRRRrwWWWo.', '..oRRRWWWo..', '...oooooo...', '............', '............'] },
 };
 const petFoodUrls = new Map();
@@ -1908,17 +1910,24 @@ function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (
 }
 const PET_FX = {  // cada um recebe o efeito, o quadro (k) e o bichinho; back/front/over desenham com (ctx, x, y, W, top)
   comer(fx, k, a) {
-    const bites = Math.min(3, Math.floor(k / 7)), food = petFood(fx.arg), crumb = PET_FOODS[fx.arg]?.crumb || '#d9a05b';
+    const bites = Math.min(3, Math.floor(k / 7)), food = petFood(fx.arg), spec = PET_FOODS[fx.arg] || {}, crumb = spec.crumb || '#d9a05b';
     const sour = fx.taste === 'detesta' || fx.taste === 'torce o nariz' || fx.arg === 'remedio';
     const out = { pose: k < 22 ? 'eat' : sour ? 'sad' : 'happy' };
     out.front = (c, x, y, W, top) => {
       const fx0 = a.flip ? x - 8 : x + 20, my = Math.round(top + (y + 23 - top) * .45) - 6, cut = bites * 4;
-      if (bites < 3) c.drawImage(food, a.flip ? cut : 0, 0, 12 - cut, 12, fx0 + (a.flip ? cut : 0), my, 12 - cut, 12);
-      if (k > 6 && k < 24 && k % 7 < 3) for (let i = 0; i < 3; i++) petPx(c, crumb, fx0 + 2 + i * 4, my + 12 + (k % 7) * 2 + (i % 2));
+      if (spec.sip) { if (k < 22) c.drawImage(food, fx0, my); }  // o guaraná e o açaí: ele toma inteiro
+      else if (bites < 3) c.drawImage(food, a.flip ? cut : 0, 0, 12 - cut, 12, fx0 + (a.flip ? cut : 0), my, 12 - cut, 12);
+      if (fx.energy && k > 8) for (let i = 0; i < 5; i++) {  // o pique: faíscas amarelas sobem em volta dele, piscando
+        const sx = x + 1 + i * 5 + (i % 2) * 2, sy = y + 21 - (k * 2 + i * 7) % 20, col = i % 2 ? '#ffd23f' : '#fff3a0';
+        if ((k + i) % 4 < 2) { petPx(c, col, sx - 1, sy, 3, 1); petPx(c, col, sx, sy - 1, 1, 3); petPx(c, '#ffffff', sx, sy); }
+        else petPx(c, col, sx, sy, 1, 1);
+      }
+      else if (!spec.sip && k > 6 && k < 24 && k % 7 < 3) for (let i = 0; i < 3; i++) petPx(c, crumb, fx0 + 2 + i * 4, my + 12 + (k % 7) * 2 + (i % 2));
       if (fx.rare && k < 24) for (let i = 0; i < { rara: 4, epica: 7, lendaria: 10 }[fx.rare]; i++) { const g = (k + i * 4) % 10; petPx(c, i % 3 ? '#fff6b0' : '#ffffff', fx0 - 3 + (i * 5) % 18, my - g, 1, 1); }
     };
-    out.over = (c, x, y, W, top) => k >= 20 && petBalloon(c, { adora: 'heart', gosta: 'note', 'torce o nariz': 'sweat', detesta: 'vein' }[fx.taste] || (fx.arg === 'remedio' ? 'plus' : 'note'),
-      x + 12, top, W, { adora: '#e0344d', gosta: '#2a7de1', 'torce o nariz': '#4aa3df', detesta: '#c0302a' }[fx.taste] || '#2e9b4f');
+    out.over = (c, x, y, W, top) => k >= 20 && (fx.energy ? petBalloon(c, 'bolt', x + 12, top, W, '#e0a020')
+      : petBalloon(c, { adora: 'heart', gosta: 'note', 'torce o nariz': 'sweat', detesta: 'vein' }[fx.taste] || (fx.arg === 'remedio' ? 'plus' : 'note'),
+        x + 12, top, W, { adora: '#e0344d', gosta: '#2a7de1', 'torce o nariz': '#4aa3df', detesta: '#c0302a' }[fx.taste] || '#2e9b4f'));
     return out;
   },
   brincar(fx, k, a, W) {

@@ -493,11 +493,11 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     rare = done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="rara.mp4")
     view = pet.view(con, boss.id, boss)
     state = state_of(con, pet_id)
-    # um biscoito, a comida das cores das cartas (rubi e aço), a iguaria da carta rara e as moedas; a sorte da pipeline
-    # pode dar a comida rara da cor que mais apareceu e, com carta rara, o bolo ou o néctar
+    # um biscoito, a comida das cores das cartas (rubi e aço), um guaraná, a iguaria da carta rara e as moedas; a sorte
+    # da pipeline pode dar a comida rara da cor que mais apareceu e, com carta rara, o açaí, o bolo ou o néctar
     luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity")}
-    assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1}
-    assert set(luck) <= {"pimenta_dragao", "bolo", "nectar"}
+    assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1, "guarana": 1}
+    assert set(luck) <= {"pimenta_dragao", "acai", "bolo", "nectar"}
     assert (state["coins"], state["xp"]) == (pet.START_COINS + 15, 3)
     assert state["stats"]["forca"] == force + 2  # duas cartas do elemento dele
     assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
@@ -630,12 +630,62 @@ def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
     # a sorte das pipelines: com a chance no máximo, a carta rara dá a rara da cor que mais apareceu e o néctar
     monkeypatch.setattr(pet, "RARE_FIND", 1.0)
     monkeypatch.setattr(pet, "LEGEND_FIND", 1.0)
+    monkeypatch.setattr(pet, "ACAI_FIND", 1.0)
     with con:
         con.execute("UPDATE pets SET born_at = '2020-01-01T00:00:00-03:00' WHERE id = ?", (pet_id,))
     done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="sorte.mp4")
     pet.view(con, boss.id, boss)
     got = state_of(con, pet_id)["items"]
-    assert got.get("pimenta_dragao", 0) >= 1 and (got.get("nectar"), got.get("iguaria")) == (1, 1)  # a do nascimento também conta
+    assert got.get("pimenta_dragao", 0) >= 1 and (got.get("nectar"), got.get("iguaria"), got.get("acai")) == (1, 1, 1)  # a do nascimento também conta
+
+
+def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weighs(settings, people, monkeypatch):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Pique", now=T0)
+    # sem energia, o recado diz o que fazer: descansar ou, com a sacola vazia, a loja
+    patch_state(con, pet_id, **WELL)
+    patch_state(con, pet_id, energy=5.0, coins=30, items={})
+    with pytest.raises(ValueError, match="descansar ou compre um guaraná na loja"):
+        pet.train(con, boss.id, "forca", now=T0 + 1)
+    pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2)
+    pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
+    assert state_of(con, pet_id)["coins"] == 10 and state_of(con, pet_id)["items"]["guarana"] == 2
+    with pytest.raises(ValueError, match="descansar ou dê um guaraná da sacola"):
+        pet.act(con, boss.id, "brincar", "bola", now=T0 + 4)
+    # o guaraná devolve a energia na hora, de barriga cheia também (quem barra é a energia cheia)
+    patch_state(con, pet_id, food=100.0)
+    out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 5)
+    first = state_of(con, pet_id)["energy"] - 5.0
+    assert first == pytest.approx(35, abs=.1) and out["fx"]["energy"] == 35 and "+35 de energia" in out["text"]
+    # um atrás do outro rende menos; o pique volta com o tempo
+    out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 6)
+    assert state_of(con, pet_id)["energy"] - 40.0 == pytest.approx(35 * (1 - pet.BOOST_USE), abs=.2)
+    assert "o pique é menor" in out["text"]
+    patch_state(con, pet_id, energy=96.0, items={"guarana": 1, "acai": 1})
+    with pytest.raises(ValueError, match="cheio de energia: guarde o guaraná"):
+        pet.act(con, boss.id, "comer", "guarana", now=T0 + 7)
+    # o açaí, raro, enche tudo, sem enjoar
+    patch_state(con, pet_id, energy=10.0)
+    out = pet.act(con, boss.id, "comer", "acai", now=T0 + 8)
+    assert state_of(con, pet_id)["energy"] == 100 and "a energia encheu" in out["text"] and out["fx"]["energy"] == 90
+    # a personalidade: o dorminhoco crescido aproveita menos o pique, e o do Raio, mais
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"dorminhoco": 1.0})
+    patch_state(con, pet_id, energy=10.0, xp=60, habit={}, items={"guarana": 2}, at=T0 + 3 * DAY)
+    out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 3 * DAY)
+    assert state_of(con, pet_id)["energy"] == pytest.approx(10 + 35 * .7, abs=.2) and "dorminhoco" in out["text"]
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm)
+    with con:
+        con.execute("UPDATE pets SET element = 'raio' WHERE id = ?", (pet_id,))
+    patch_state(con, pet_id, energy=10.0, habit={}, at=T0 + 4 * DAY)
+    out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 4 * DAY)
+    assert state_of(con, pet_id)["energy"] == pytest.approx(10 + 35 * 1.2, abs=.2) and "do Raio" in out["text"]
+    # o guloso com fome come sozinho a comida da sacola, mas deixa o pique para o dono
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"guloso": 1.0})
+    patch_state(con, pet_id, food=20.0, joy=90.0, energy=100.0, items={"guarana": 3}, at=T0 + 5 * DAY)
+    pet.view(con, boss.id, boss, now=T0 + 5 * DAY)
+    pet.view(con, boss.id, boss, now=T0 + 6 * DAY)
+    assert state_of(con, pet_id)["items"]["guarana"] == 3 and not any("sozinho" in t for t in diary(con, pet_id, "will"))
 
 
 def test_a_scolding_has_to_fit_the_pet_too_weak_is_ignored_and_too_strong_hurts(settings, people):
@@ -1240,8 +1290,10 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
 
 
-def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people):
+def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):
     con, boss, friend, third = people
+    monkeypatch.setattr(petdefense, "BOOST_DROP", 1.0)  # o guaraná em todo nível novo (e o açaí em todo chefão)
+    monkeypatch.setattr(petdefense, "ACAI_BOSS", 1.0)
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     patch_state(con, pet_id, **WELL)
     assert pet.view(con, boss.id, boss, now=T0)["pet"]["scene"]["defense"] is None  # o rancho é a casa: sem defesa
@@ -1252,6 +1304,8 @@ def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(s
     out = petdefense.view(con, boss, T0 + HOUR)["defense"]
     assert out["best"] >= 3 and out["level"] == out["best"] + 1 and state_of(con, pet_id)["coins"] > coins
     assert out["away"]["levels"] == out["best"] and out["away"]["coins"] > 0 and out["log"]
+    boosts = {i["key"]: i["n"] for i in out["away"]["items"] if i["key"] in pet.ENERGY_ITEMS}
+    assert boosts.get("guarana", 0) + boosts.get("acai", 0) == out["best"] and boosts.get("acai", 0) == out["best"] // 10
     assert petdefense.view(con, boss, T0 + HOUR)["defense"]["away"] is None  # visto uma vez, o resumo zera
     assert out["replay"]["level"] == out["level"] and out["replay"]["tracks"] and out["team"][0]["mine"]
     # o muro: com o mesmo time ele não passa, e segura o último nível, que rende um pouco a cada dez rodadas

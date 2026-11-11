@@ -1739,7 +1739,8 @@ no painel da fala.
   contorno escuro embaixo e da cor do corpo em cima. São nove corpos, e os olhos ganham um claro em volta (sem ele, o
   olho escuro sumia no corpo escuro e na máscara). O cenário ganhou volume com a mesma luz (de cima e da esquerda), mais
   detalhe e a vida de cada lugar (borboletas, folhas, neve, brasas).
-- **Cada cuidado tem a cena dele** (`PET_FX`): a comida aparece na boca e some a cada mordida, com o farelo; a bola quica
+- **Cada cuidado tem a cena dele** (`PET_FX`): a comida aparece na boca e some a cada mordida, com o farelo (o que se
+  toma inteiro, o guaraná e o açaí, tem `sip`: some de uma vez, as faíscas amarelas sobem e o balão é o raio); a bola quica
   e ele corre atrás; o cabo de guerra treme; ele some na moita e volta com um susto; os três potes trocam de lugar; o
   chão acende na dança; as almofadas voam; a mão faz cafuné; as estrelas do elogio; a pena das cócegas; os braços do
   abraço; o olho do olhar sério, as ondas da voz e a nuvem de chuva do castigo. No fim, o balão diz o que ele achou (o

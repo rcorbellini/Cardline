@@ -17,8 +17,8 @@
   `CAP` sem ninguém (o resto se perde, como nos jogos idle). Passou, o próximo nível; não passou, ele fica segurando o
   último que passou e ganha um pouco a cada `FARM_EVERY` rodadas. Com o mesmo time, o mesmo nível dá sempre o mesmo
   resultado: a conta não repete a simulação que já falhou.
-- **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando) e
-  equipamento; o chefão sempre dá equipamento e comida rara.
+- **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
+  equipamento; o chefão sempre dá equipamento e comida rara, e às vezes o açaí, que enche a energia.
 
 A simulação é determinística (o lugar, o nível e o time): a página reprisa a rodada de agora pelo mesmo cálculo.
 """
@@ -270,6 +270,7 @@ OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque
       "pedreira": "da Pedreira"}
 GEAR_DROP = .1  # a chance de equipamento num nível novo (o chefão sempre dá)
 FOOD_DROP, RARE_DROP = .25, .05  # a comida do lugar e a rara, num nível novo
+BOOST_DROP, ACAI_BOSS = .08, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
 FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
 
 
@@ -393,6 +394,10 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
                 notify.add(con, row["user_id"], "pet", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)}.",
                            link="#/inicio/bichinho")
                 pet._event(con, row, "gear", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)} (nível {level}).", at)
+    if rng.random() < (ACAI_BOSS if boss else BOOST_DROP):  # o pique: o idle ajuda a treinar
+        key = "acai" if boss else "guarana"
+        state["items"][key] = state["items"].get(key, 0) + 1
+        away["items"][key] = away["items"].get(key, 0) + 1
     if boss:
         pet._event(con, row, "defense", f"{row['name']} passou do nível {level} na defesa {OF[place]}.", at)
     day = datetime.fromtimestamp(at).date().isoformat()
