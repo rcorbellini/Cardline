@@ -324,6 +324,17 @@ Cada conta tem um bichinho no estilo dos jogos de 16 bits, que anda solto num ce
 nasce de uma pipeline, cresce com o cuidado e o treino, reage às suas pipelines, viaja por lugares onde encontra os
 bichinhos dos outros e, sem cuidado, **morre**.
 
+- **O gacha:** um monstrinho novo nasce de uma pipeline sua de abertura ou de cadastro. O cardline escolhe as cartas
+  mais marcantes dela (uma até cinco cartas, duas num booster, três a partir de trinta): a mais rara que ainda não virou
+  monstrinho (no empate, a mais valiosa) e as seguintes de preferência de outra cor. São elas que decidem o monstrinho:
+  as mesmas cartas dão sempre o mesmo, em qualquer conta e em qualquer pipeline. As que ficam de fora puxam a sorte: a raridade (comum ★, incomum, raro, épico, lendário ★★★★★, que dá mais
+  forças, mais talento e mais dias de vida) e o brilho. Uma carta escaneada sozinha sai comum; uma abertura grande ou
+  um cadastro grande dão chance de lendário. O diálogo mostra a chance de cada raridade em cada pipeline. Cada
+  pipeline vira um monstrinho uma vez, e a carta escolhida fica travada na conta (se sair de novo em outra pipeline,
+  o cardline pula ela). A revelação é o ovo balançando, rachando e o clarão na cor da raridade.
+- **A reserva:** com um bichinho no rancho, o novo vai para a reserva (até 12), onde o tempo não passa: ele não come,
+  não cresce e não envelhece. Trazer um da reserva guarda o do rancho no lugar dele; soltar leva para o salão e deixa
+  moedas para o do rancho. Sem nenhuma pipeline e sem monstrinho, existe o ovo do rancho, sempre comum.
 - **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cartas dela decidem a aparência (um de nove
   corpos: bolota, bípede, quadrúpede, ave, serpente, fantasma, inseto, golem ou anfíbio; as medidas, as orelhas, a cauda,
   a estampa, os olhos, as cores), o elemento e as forças do começo. O elemento com que ele nasce pesa no corpo (o da
@@ -1030,8 +1041,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá, os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
-| POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}` choca o ovo (sem `run_id`: o ovo do rancho); `{"name": "…"}` muda o nome (até 16 caracteres) |
+| POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
 | POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da loja) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
+| POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |

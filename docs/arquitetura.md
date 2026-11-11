@@ -193,6 +193,7 @@ vídeo pronto, e onde cada coisa mora.
 | `reactions` | a reação 🔥 de cada conta num card |
 | `comments` | os comentários de cada card do feed (até 280 caracteres); apagam quem escreveu, o dono do card e o administrador |
 | `pet_defense`, `pet_assists` | a defesa de cada lugar, por conta (`petdefense.py`): o nível de agora, o recorde, o começo da rodada (`since`) e, num JSON, a última falha, as últimas rodadas e o que rendeu; e a ajuda de um bichinho na defesa de outra conta, por dia, que vira moedas para ele |
+| `pet_pulls`, `pet_cards` | o gacha (`pet.derive`): cada pipeline que virou monstrinho (as cartas escolhidas, as de fora, a raridade e o brilho) e as cartas travadas de cada conta |
 | `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
 | `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
@@ -289,6 +290,14 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   para o baú (equipamento); a ajuda dos outros bichinhos vira crédito em `pet_assists`, que o dono do ajudante recebe na
   leitura dele (`collect`). A página busca a rodada de agora (`GET /api/pet/defense`, com o caminho de cada
   monstrinho e cada golpe) e só reprisa (`petDefenseDraw`), no tempo do servidor.
+- **O gacha** (`pet.derive`, tabelas `pet_pulls` e `pet_cards`, coluna `pets.stash`): `choose` escolhe as cartas (as
+  mais marcantes que ainda não viraram monstrinho na conta; quantas, pelo tamanho da pipeline), `species` tira a semente
+  só dos ids das cartas escolhidas (as mesmas cartas, o mesmo monstrinho em qualquer conta), e as cartas dão o elemento e as forças
+  do começo. `_roll` sorteia a raridade e o brilho com `secrets` e as chances de `odds`/`shiny_odds`, que crescem com as
+  cartas de fora (`luck`). `pet_pulls` guarda a pipeline usada (uma vez cada) e o que saiu; `pet_cards`, as cartas
+  travadas na conta. Com um ativo, o novo nasce na reserva (`stash`): o tempo dele não passa, e `swap` move as horas do
+  estado o tanto que ele ficou parado (`_thaw`). As consultas do bichinho vivo usam `pet.LIVE` (nem no salão, nem na
+  reserva).
 - **A personalidade** (`pet.personality`, `pet.autonomy`): a força de cada traço sai do temperamento (a semente), da
   teimosia (o respeito, a criação e o que a rede aprendeu a favor de teimar) e da marca da criação. `autonomy` decide,
   hora a hora desde `state.will_at`, o que ele faz sozinho (comer, cochilar, sair do lugar, voltar para casa, fazer

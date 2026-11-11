@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 52
+SCHEMA_VERSION = 53
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -464,7 +464,8 @@ CREATE TABLE IF NOT EXISTS pets (  -- o bichinho de cada conta (pet.py): um ativ
     retired_at TEXT,              -- aposentado ou morto (a causa fica em `state.dead`): foi para o salão
     state      TEXT NOT NULL,     -- JSON: as barras, a saúde, as forças, a comida, as moedas, o que a rede aprendeu (pet.py, `_fresh`)
     updated_at TEXT NOT NULL,
-    place      TEXT NOT NULL DEFAULT 'rancho'  -- onde ele está (pet.PLACES): fora do rancho, os outros o veem lá
+    place      TEXT NOT NULL DEFAULT 'rancho', -- onde ele está (pet.PLACES): fora do rancho, os outros o veem lá
+    stash      TEXT               -- na reserva desde (o tempo dele não passa); vazio: o ativo ou um do salão
 );
 CREATE INDEX IF NOT EXISTS pets_user ON pets(user_id, retired_at);
 
@@ -516,6 +517,26 @@ CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (
     state      TEXT NOT NULL DEFAULT '{}',  -- JSON: a última falha (nível e time), as rodadas segurando, as últimas rodadas e o que rendeu
     updated_at TEXT NOT NULL,
     PRIMARY KEY (user_id, place)
+);
+
+CREATE TABLE IF NOT EXISTS pet_pulls (  -- o gacha (pet.derive): cada pipeline vira um monstrinho uma vez só
+    run_id  INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    pet_id  INTEGER,
+    at      TEXT NOT NULL,
+    cards   TEXT NOT NULL DEFAULT '[]',  -- as cartas escolhidas (os ids do catálogo)
+    pool    INTEGER NOT NULL DEFAULT 0,  -- as cartas que ficaram de fora: a sorte da raridade
+    rarity  TEXT NOT NULL DEFAULT 'comum',
+    shiny   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS pet_pulls_user ON pet_pulls(user_id);
+
+CREATE TABLE IF NOT EXISTS pet_cards (  -- as cartas que já viraram monstrinho numa conta: não se escolhem de novo
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    card_id TEXT NOT NULL,
+    pet_id  INTEGER,
+    at      TEXT NOT NULL,
+    PRIMARY KEY (user_id, card_id)
 );
 
 CREATE TABLE IF NOT EXISTS pet_assists (  -- a ajuda de um bichinho na defesa de outra conta, por dia: vira moedas para ele
@@ -662,8 +683,17 @@ MIGRATIONS = {
     50: lambda con: _add_column(con, "pets", "place", "TEXT NOT NULL DEFAULT 'rancho'"),  # os lugares do bichinho
     51: lambda con: None,  # o baú de equipamentos (pet_gear) nasce pelo SCHEMA
     52: lambda con: None,  # a defesa dos lugares (pet_defense, pet_assists) nasce pelo SCHEMA
+    53: lambda con: _pulls(con),  # o gacha: a reserva (pets.stash) e as pipelines que já viraram monstrinho
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
+
+
+def _pulls(con: sqlite3.Connection) -> None:
+    """O gacha chegou: a coluna da reserva e, para cada bichinho que já nasceu de uma pipeline, a pipeline gasta (as
+    cartas dela não ficam travadas, porque ninguém as escolheu)."""
+    _add_column(con, "pets", "stash", "TEXT")
+    con.execute("INSERT OR IGNORE INTO pet_pulls(run_id, user_id, pet_id, at) SELECT run_id, user_id, id, born_at FROM pets"
+                " WHERE run_id IS NOT NULL")
 
 
 def _social(con: sqlite3.Connection) -> None:

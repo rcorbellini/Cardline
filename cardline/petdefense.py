@@ -141,7 +141,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     if not ids:
         return out
     close = feed.following(con, row["user_id"])
-    rows = con.execute(f"SELECT * FROM pets WHERE retired_at IS NULL AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
+    rows = con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
                        (place, *ids)).fetchall()
     helpers = []
     for other in rows:

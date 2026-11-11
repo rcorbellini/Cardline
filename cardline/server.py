@@ -471,7 +471,11 @@ class CommentBody(BaseModel):
 
 class PetBody(BaseModel):
     name: str
-    run_id: int | None = None  # a pipeline que choca o ovo; vazio: o ovo do rancho
+    run_id: int | None = None  # a pipeline que vira o monstrinho (as cartas, quem escolhe é o cardline); vazio: o ovo do rancho
+
+
+class PetPick(BaseModel):
+    pet_id: int  # o monstrinho da reserva
 
 
 class PetPatch(BaseModel):
@@ -1494,9 +1498,26 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/pet", status_code=201)
     def pet_hatch(body: PetBody):
+        """O gacha: o cardline escolhe as cartas da pipeline e elas viram um monstrinho (com um ativo, ele vai para a
+        reserva). Devolve a tela e, em `result`, o que saiu (as cartas, a raridade, as estrelas, o brilho e o desenho da
+        revelação)."""
         c = con()
-        pet_call(pet_mod.hatch, c, me(), body.run_id, body.name)
+        result = pet_call(pet_mod.derive, c, me(), body.run_id, None, body.name)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/swap")
+    def pet_swap(body: PetPick):
+        """Traz um monstrinho da reserva para o rancho (o ativo vai para a reserva)."""
+        c = con()
+        pet_call(pet_mod.swap, c, me(), body.pet_id)
         return pet_mod.view(c, me(), viewer().user)
+
+    @app.post("/api/pet/release")
+    def pet_release(body: PetPick):
+        """Solta um monstrinho da reserva: ele vai para o salão e deixa moedas para o ativo."""
+        c = con()
+        coins = pet_call(pet_mod.release, c, me(), body.pet_id)
+        return pet_mod.view(c, me(), viewer().user) | {"result": {"coins": coins}}
 
     @app.patch("/api/pet")
     def pet_rename(body: PetPatch):

@@ -1314,14 +1314,14 @@ def _gear_key(gear) -> tuple[tuple[str, int], ...]:
 
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
-           shiny: bool = False, gear: dict | None = None) -> dict:
+           shiny: bool = False, gear: dict | None = None, rarity: str = "comum") -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando."""
     body = body if body in BODIES else body_of(seed, element)
     stage = stage if stage in STAGE_SCALE else "filhote"
     key = _gear_key(gear)
     colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
     aura = colors[3] if colors and isinstance(gear, dict) and gear.get("rarity") in ("epico", "lendario") else None
-    return {"palette": palette(seed, element, element2, shiny, colors), "body": body, "shiny": bool(shiny), "aura": aura,
+    return {"palette": palette(seed, element, element2, shiny, colors), "body": body, "shiny": bool(shiny), "aura": aura, "rarity": rarity,
             "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 

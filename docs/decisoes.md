@@ -1639,6 +1639,19 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   defesa de lá (e o sino avisa, porque a pessoa vai querer saber), o guloso come a comida rara, o teimoso treina a força
   do talento dele em vez da pedida (rende, mas não é o que você queria). Não há luta por conta própria: ela cansa e
   machuca, e mandaria avisos para os outros sem ninguém pedir.
+- **O gacha** (pedido do dono): a pipeline de abertura ou de cadastro é a entrada, e quem escolhe as cartas é o cardline
+  (o dono corrigiu a primeira versão, em que a pessoa escolhia): as mais marcantes que ainda não viraram monstrinho, a
+  mais rara primeiro e as seguintes de outra cor, para o monstrinho juntar elementos. São uma até cinco cartas, duas num
+  booster, três a partir de trinta. A espécie sai só dos ids das cartas escolhidas: as mesmas cartas dão o mesmo
+  monstrinho em qualquer conta. A
+  raridade e o brilho são o sorteio de verdade (do servidor, não da semente), e as cartas que ficaram de fora dão a
+  sorte: com nenhuma de fora sai comum, e a chance de lendário passa de 1% só numa pipeline de umas cem cartas. A
+  pipeline vale um monstrinho só (senão uma pipeline grande daria cem sorteios), e a carta escolhida fica travada na
+  conta (pedido do dono): o cardline pula a repetida em outra pipeline, e ela só serve de sorte. Os bichinhos de antes ficam comuns
+  e as pipelines de que nasceram contam como usadas, sem travar carta nenhuma.
+- **A reserva** existe porque o gacha é colecionar: os novos vão para lá enquanto um vive no rancho. Lá o tempo não passa
+  (como o congelador do Monster Rancher), para colecionar não virar obrigação de cuidar de doze. Só o do rancho come,
+  treina, defende e envelhece. Soltar dá moedas pela raridade.
 - **Em aberto:** os números da defesa (a vida dos monstrinhos, o que cada força vale, as recompensas, as 12 horas)
   foram calibrados com bichinhos de teste; o ranking dos recordes entre os amigos ficou de fora.
 

@@ -205,27 +205,55 @@ HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais fort
 CAUSES = {"fome": "de fome", "tristeza": "de tristeza", "velhice": "de velhice"}
 
 
+LIVE = "retired_at IS NULL AND stash IS NULL"  # o bichinho ativo: nem no salão, nem na reserva
+# o gacha: escolher de 1 a PULL_MAX cartas de uma pipeline; elas decidem o monstrinho, e as de fora puxam a raridade
+PULL_MAX = 3
+RESERVE = 12  # quantos cabem na reserva (onde o tempo não passa)
+LUCK_SCALE = 30.0  # quantas cartas de fora fazem a sorte chegar a 63%
+MON_RARITIES = {  # a raridade do monstrinho: as estrelas, o quanto multiplica as forças do começo, o talento a mais e os dias de vida a mais
+    "comum": {"label": "Comum", "stars": 1, "boost": 1.0, "talent": 0.0, "days": 0},
+    "incomum": {"label": "Incomum", "stars": 2, "boost": 1.15, "talent": .05, "days": 3},
+    "raro": {"label": "Raro", "stars": 3, "boost": 1.35, "talent": .1, "days": 7},
+    "epico": {"label": "Épico", "stars": 4, "boost": 1.6, "talent": .2, "days": 12},
+    "lendario": {"label": "Lendário", "stars": 5, "boost": 2.0, "talent": .3, "days": 20},
+}
+
+
 class Limit(Exception):
     """O limite do dia (desafios, carinho no bichinho de alguém)."""
 
 
 # --- o que a semente decide -----------------------------------------------------------------------
 
-def aptitude(seed: int) -> dict[str, float]:
-    """O talento em cada força, de 0,6 a 1,6: o quanto o treino dela rende para este bichinho."""
+def aptitude(seed: int, rarity: str = "comum") -> dict[str, float]:
+    """O talento em cada força, de 0,6 a 1,6 (mais a raridade): o quanto o treino dela rende para este bichinho."""
     rng = random.Random(seed ^ 0xA9717)
-    return {s: round(rng.uniform(.6, 1.6), 2) for s in STATS}
+    extra = MON_RARITIES.get(rarity, MON_RARITIES["comum"])["talent"]
+    return {s: round(rng.uniform(.6, 1.6) + extra, 2) for s in STATS}
+
+
+def luck(pool: int) -> float:
+    """A sorte do gacha, de 0 a 1, pelas cartas de fora: nenhuma, nenhuma sorte; uma pipeline grande, quase toda."""
+    return 1 - math.exp(-max(0, pool) / LUCK_SCALE)
+
+
+def odds(pool: int) -> dict[str, float]:
+    """A chance de cada raridade do monstrinho, pelas cartas que ficaram de fora da escolha. Escaneando uma carta sozinha
+    (nenhuma de fora), sai comum; o lendário pede uma pipeline grande."""
+    k = luck(pool)
+    weights = {"comum": 100 - 80 * k, "incomum": 55 * k, "raro": 22 * k ** 1.3, "epico": 6 * k ** 2, "lendario": 2 * k ** 3}
+    total = sum(weights.values())
+    return {r: w / total for r, w in weights.items()}
+
+
+def shiny_odds(pool: int, rare_card: bool = False) -> float:
+    """A chance de sair brilhante: um em quarenta com a sorte toda, o dobro com carta rara entre as escolhidas."""
+    return SHINY_RATE * luck(pool) * (2 if rare_card else 1)
 
 
 def lifespan(seed: int) -> float:
     """Quanto ele vive, em segundos."""
     return random.Random(seed ^ 0x71DA).uniform(*SPAN_DAYS) * DAY
-
-
-def shiny(seed: int, rare_card: bool = False) -> bool:
-    """Se ele nasce brilhante: raro (um em quarenta), e o dobro quando a pipeline teve carta rara. A mesma pipeline dá
-    sempre a mesma resposta."""
-    return random.Random(seed ^ 0x5419).random() < SHINY_RATE * (2 if rare_card else 1)
 
 
 def edge(mine: str | None, theirs: str | None) -> int:
@@ -395,6 +423,8 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
     if state.get("v") == 2:
         state.setdefault("body", petart.body_of(row["seed"], row["element"]))  # o corpo chegou depois (16 bits)
         state.setdefault("shiny", False)
+        state.setdefault("rarity", "comum")  # o gacha chegou depois: os de antes são comuns
+        state.setdefault("cards", [])
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -506,7 +536,7 @@ def kind_label(state: dict) -> str | None:
 
 
 def active(con: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
-    return con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL ORDER BY id DESC LIMIT 1",
+    return con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NULL ORDER BY id DESC LIMIT 1",
                        (user_id,)).fetchone()
 
 
@@ -610,7 +640,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     """A varredura do servidor: enterra quem morreu e avisa o dono, uma vez por episódio, da fome, da doença e da
     velhice. Devolve quantos avisos saíram (para o servidor acordar o envio ao celular)."""
     now, sent = _ts(now), 0
-    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL").fetchall():
+    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
         name = row["name"]
         texts = []
@@ -633,7 +663,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         try:
             with con:  # só grava se ninguém mexeu no bichinho enquanto a conta era feita (o dono cuidando na mesma hora)
                 if state["dead"]:
-                    if con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ? AND state = ? AND retired_at IS NULL",
+                    if con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ? AND state = ? AND retired_at IS NULL AND stash IS NULL",
                                    (row["id"], row["state"])).rowcount:
                         _bury(con, row, state)
                         sent += 1
@@ -716,7 +746,8 @@ def discs(con: sqlite3.Connection, user_id: int, limit: int = 12) -> list[dict]:
     out = []
     rows = con.execute(
         f"SELECT id, game, kind, COALESCE(finished_at, created_at) AS at FROM runs WHERE user_id = ? AND status = 'done'"
-        f" AND kind IN ({','.join('?' * len(DISC_KINDS))}) ORDER BY id DESC LIMIT 40", (user_id, *DISC_KINDS)).fetchall()
+        f" AND kind IN ({','.join('?' * len(DISC_KINDS))}) AND id NOT IN (SELECT run_id FROM pet_pulls) ORDER BY id DESC LIMIT 40",
+        (user_id, *DISC_KINDS)).fetchall()
     for run in rows:
         d = _disc(con, run)
         if d is None:
@@ -748,40 +779,284 @@ def _ranch_seed(con: sqlite3.Connection, user_id: int) -> int:
     return zlib.crc32(f"ovo:{user_id}:{count}".encode())
 
 
-def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, now: float | None = None) -> int:
-    """Choca o ovo: de uma pipeline pronta da pessoa ou, sem pipeline, um ovo do rancho."""
+def species(con: sqlite3.Connection, card_ids: list[str]) -> dict:
+    """O monstrinho que as cartas escolhidas dão, o mesmo para as mesmas cartas em qualquer conta e em qualquer pipeline:
+    a semente sai só dos ids delas. As cores das cartas dão o elemento e a afinidade; a raridade e o preço de cada uma,
+    as forças do começo."""
+    ids = sorted(set(card_ids))
+    rows = con.execute(f"SELECT id, game, name, ink, rarity, usd FROM cards WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    seed = zlib.crc32(("especie:" + ",".join(ids)).encode())
+    rng = random.Random(seed)
+    found = _elements(r["ink"] for r in rows)
+    element = max(found, key=lambda k: (found[k], -WHEEL.index(k))) if found else "neutro"
+    stats = {s_: 6 + rng.randrange(13) for s_ in STATS}
+    rare = False
+    for r in sorted(rows, key=lambda r: r["id"]):
+        try:
+            rank = max(0, games.get(r["game"] or "lorcana").rarity_rank(r["rarity"]))
+        except Exception:
+            rank = 0
+        rare |= rank >= 3 or (r["usd"] or 0) >= 10
+        power = 3 + 3 * rank + min(9, round(math.log2(1 + (r["usd"] or 0)) * 2))
+        own = _elements([r["ink"]])
+        stat = ELEMENTS[own.most_common(1)[0][0]]["pull"] if own else rng.choice(STATS)
+        stats[stat] += power
+        stats[rng.choice(STATS)] += power // 2
+    aff = {k: float(min(12, 4 * n)) for k, n in found.items()}
+    if element != "neutro":
+        aff[element] = max(aff[element], AFF_MIN) + 2
+    names = {r["id"]: r["name"] for r in rows}
+    return {"seed": seed, "element": element, "stats": stats, "aff": aff, "rare": rare, "game": rows[0]["game"] if rows else None,
+            "cards": [{"id": i, "name": names.get(i, i)} for i in ids]}
+
+
+def _pull_run(con: sqlite3.Connection, user_id: int, run_id: int) -> sqlite3.Row:
+    run = con.execute(f"SELECT id, game, kind FROM runs WHERE id = ? AND user_id = ? AND status = 'done'"
+                      f" AND kind IN ({','.join('?' * len(DISC_KINDS))})", (run_id, user_id, *DISC_KINDS)).fetchone()
+    if run is None:
+        raise LookupError("Essa pipeline não existe ou ainda não terminou.")
+    if con.execute("SELECT 1 FROM pet_pulls WHERE run_id = ?", (run_id,)).fetchone():
+        raise ValueError("Essa pipeline já virou um monstrinho. Use outra.")
+    return run
+
+
+def locked(con: sqlite3.Connection, user_id: int) -> set[str]:
+    """As cartas que já viraram monstrinho nesta conta (não se escolhem de novo, venham de que pipeline vierem)."""
+    return {r[0] for r in con.execute("SELECT card_id FROM pet_cards WHERE user_id = ?", (user_id,))}
+
+
+def _picks(total: int) -> int:
+    """Quantas cartas o cardline escolhe: uma nas pipelines pequenas, duas num booster, três num cadastro grande."""
+    return 1 if total <= 5 else 2 if total < 30 else 3
+
+
+def choose(con: sqlite3.Connection, user_id: int, run_id: int) -> tuple[list[str], int]:
+    """As cartas que o cardline escolhe para o monstrinho (a pessoa não escolhe): as mais marcantes da pipeline que ainda
+    não viraram monstrinho nesta conta. Primeiro a mais rara (no empate, a mais valiosa); as seguintes, de preferência de
+    outra cor, para o monstrinho juntar elementos. Devolve as cartas e quantas ficaram de fora (a sorte da raridade)."""
+    rows = con.execute("SELECT c.card_id, k.ink, k.rarity, k.game, COALESCE(c.price_usd, k.usd) AS usd FROM collection c"
+                       " JOIN cards k ON k.id = c.card_id WHERE c.run_id = ?", (run_id,)).fetchall()
+    used = locked(con, user_id)
+    best: dict[str, tuple] = {}
+    for r in rows:
+        if r["card_id"] in used:
+            continue
+        try:
+            rank = games.get(r["game"] or "lorcana").rarity_rank(r["rarity"])
+        except Exception:
+            rank = 0
+        score = (rank, r["usd"] or 0.0, r["card_id"])
+        if r["card_id"] not in best or score > best[r["card_id"]][0]:
+            own = _elements([r["ink"]])
+            best[r["card_id"]] = (score, own.most_common(1)[0][0] if own else "neutro")
+    ranked = sorted(best, key=lambda c: best[c][0], reverse=True)
+    picked: list[str] = []
+    for _ in range(min(_picks(len(rows)), len(ranked))):
+        colors = {best[c][1] for c in picked}
+        rest = [c for c in ranked if c not in picked]
+        fresh = [c for c in rest if best[c][1] not in colors]
+        picked.append((fresh or rest)[0])
+    return picked, len(rows) - len(picked)
+
+
+def pull_runs(con: sqlite3.Connection, user_id: int, limit: int = 30) -> list[dict]:
+    """As pipelines que ainda podem virar monstrinho (prontas, com cartas livres e sem ter virado nenhum), cada uma com
+    quantas cartas o cardline vai escolher, quantas ficam de fora e a chance de cada raridade."""
+    out = []
+    for run in con.execute(f"SELECT id, game, kind, COALESCE(finished_at, created_at) AS at FROM runs WHERE user_id = ? AND status = 'done'"
+                           f" AND kind IN ({','.join('?' * len(DISC_KINDS))}) AND id NOT IN (SELECT run_id FROM pet_pulls)"
+                           " ORDER BY id DESC LIMIT 60", (user_id, *DISC_KINDS)):
+        picked, pool = choose(con, user_id, run["id"])
+        if not picked:
+            continue
+        try:
+            game = games.get(run["game"] or "lorcana").short
+        except Exception:
+            game = run["game"]
+        out.append({"run_id": run["id"], "game": game, "kind": run["kind"], "at": run["at"], "cards": pool + len(picked),
+                     "chosen": len(picked), "pool": pool, "shiny": round(shiny_odds(pool), 5),
+                     "odds": [{"key": r, "label": MON_RARITIES[r]["label"], "chance": round(v, 5)} for r, v in odds(pool).items()]})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _roll(pool: int, rare_card: bool) -> tuple[str, bool]:
+    """O sorteio do gacha, de verdade (não da semente): a raridade e o brilho, com as chances das cartas de fora."""
+    rng = secrets.SystemRandom()
+    table = odds(pool)
+    pick, r = "comum", rng.random()
+    for key, chance in table.items():
+        if r < chance:
+            pick = key
+            break
+        r -= chance
+    return pick, rng.random() < shiny_odds(pool, rare_card)
+
+
+def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, now: float | None = None,
+          cards: list[str] | None = None) -> int:
+    """Deriva um monstrinho (devolve o id dele): o gacha de uma pipeline (`derive`, com as cartas que o cardline escolhe)
+    ou, sem pipeline e sem nenhum bichinho, o ovo do rancho."""
+    return derive(con, user_id, run_id, cards, name, now)["pet"]
+
+
+def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: list[str] | None, name: str, now: float | None = None) -> dict:
+    """O gacha: o cardline escolhe as cartas da pipeline (`choose`; `cards` à mão é só para os testes), elas decidem o
+    monstrinho, e as que ficam de fora puxam a sorte da raridade e do brilho. A pipeline vira um monstrinho uma vez só, e
+    as cartas escolhidas ficam travadas na conta. Se já existe um bichinho ativo, o novo vai para a reserva (onde o tempo
+    não passa)."""
     now, name = _ts(now), _name(name)
-    if _living(con, user_id, now) is not None:
-        raise ValueError("Você já tem um bichinho. Aposente o atual para chocar outro.")
+    living = _living(con, user_id, now)
+    stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (user_id,)).fetchone()[0]
+    if living and stashed >= RESERVE:
+        raise ValueError(f"A reserva está cheia ({RESERVE}). Solte um monstrinho para derivar outro.")
     if run_id is None:
+        if living or stashed:
+            raise ValueError("O ovo do rancho é só para quem ainda não tem nenhum monstrinho. Derive de uma pipeline.")
         seed = _ranch_seed(con, user_id)
         rng = random.Random(seed)
-        disc = {"game": None, "element": "neutro", "seed": seed, "stats": {s: 6 + rng.randrange(17) for s in STATS}, "aff": {},
-                "rare": False}
+        sp = {"seed": seed, "element": "neutro", "stats": {s_: 6 + rng.randrange(17) for s_ in STATS}, "aff": {}, "rare": False,
+              "game": None, "cards": []}
+        pool = 0
     else:
-        run = con.execute(f"SELECT id, game FROM runs WHERE id = ? AND user_id = ? AND status = 'done'"
-                          f" AND kind IN ({','.join('?' * len(DISC_KINDS))})", (run_id, user_id, *DISC_KINDS)).fetchone()
-        disc = _disc(con, run) if run else None
-        if disc is None:
-            raise LookupError("Essa pipeline não tem cartas para chocar. Escolha outra ou use o ovo do rancho.")
-    state = _fresh(disc["stats"], now, disc["seed"], disc["aff"], petart.body_of(disc["seed"], disc["element"]))
-    state["shiny"] = shiny(disc["seed"], disc["rare"])
+        _pull_run(con, user_id, run_id)
+        rows = con.execute("SELECT c.card_id, k.rarity, k.game, COALESCE(c.price_usd, k.usd) AS usd FROM collection c JOIN cards k ON k.id = c.card_id"
+                           " WHERE c.run_id = ?", (run_id,)).fetchall()
+        if not rows:
+            raise LookupError("Essa pipeline não tem cartas para derivar. Escolha outra.")
+        used = locked(con, user_id)
+        if cards is None:  # quem escolhe é o cardline: as cartas mais marcantes que ainda não viraram monstrinho
+            cards = choose(con, user_id, run_id)[0]
+            if not cards:
+                raise ValueError("Todas as cartas dessa pipeline já viraram monstrinho. Use outra.")
+        cards = list(dict.fromkeys(cards))
+        if not 1 <= len(cards) <= PULL_MAX:
+            raise ValueError(f"Escolha de 1 a {PULL_MAX} cartas da pipeline.")
+        have = {r["card_id"] for r in rows}
+        if any(c not in have for c in cards):
+            raise ValueError("Essa carta não está nessa pipeline.")
+        if any(c in used for c in cards):
+            raise ValueError("Essa carta já virou monstrinho nesta conta. Escolha outra.")
+        sp = species(con, cards)
+        pool = len(rows) - len(cards)
+    rarity, shine = _roll(pool, sp["rare"]) if run_id is not None else ("comum", False)  # o ovo do rancho não tem sorte
+    info = MON_RARITIES[rarity]
+    stats = {k: round(v * info["boost"]) for k, v in sp["stats"].items()}
+    state = _fresh(stats, now, sp["seed"], sp["aff"], petart.body_of(sp["seed"], sp["element"]))
+    state.update(shiny=shine, rarity=rarity, cards=sp["cards"])
+    state["span"] += info["days"] * DAY
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
-    if elder:  # a herança: um décimo das forças do último que foi para o salão
+    if elder and not living:  # a herança: um décimo das forças do último que foi para o salão
         for stat, value in json.loads(elder["state"])["stats"].items():
             _gain(state, stat, value * .1)
     with con:
-        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place)"
-                          " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rancho')",
-                          (user_id, name, disc["game"], run_id, disc["element"], disc["seed"], _iso(now), json.dumps(state), _iso(now)))
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                          " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rancho', ?)",
+                          (user_id, name, sp["game"], run_id, sp["element"], sp["seed"], _iso(now), json.dumps(state), _iso(now),
+                           _iso(now) if living else None))
         row = con.execute("SELECT * FROM pets WHERE id = ?", (cur.lastrowid,)).fetchone()
-        origin = f"da pipeline #{run_id}" if run_id else "de um ovo do rancho"
-        _event(con, row, "born", f"{name} nasceu {origin}" + (", brilhante!" if state["shiny"] else ".")
-               + (f" Herdou forças de {elder['name']}." if elder else ""), now,
+        if living:
+            state["frozen_at"] = now
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
+        if run_id is not None:
+            con.execute("INSERT INTO pet_pulls(run_id, user_id, pet_id, at, cards, pool, rarity, shiny) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (run_id, user_id, row["id"], _iso(now), json.dumps(cards), pool, rarity, int(shine)))
+            con.executemany("INSERT OR IGNORE INTO pet_cards(user_id, card_id, pet_id, at) VALUES (?, ?, ?, ?)",
+                            [(user_id, c, row["id"], _iso(now)) for c in cards])
+        origin = f"da pipeline #{run_id}, de {_names([c['name'] for c in sp['cards']])}" if run_id else "de um ovo do rancho"
+        _event(con, row, "born", f"{name} nasceu {origin}: {info['label'].lower()} ({'★' * info['stars']})" + (", brilhante!" if shine else ".")
+               + (f" Herdou forças de {elder['name']}." if elder and not living else "") + (" Foi para a reserva." if living else ""), now,
                link=f"#/pipelines/{run_id}" if run_id else None)
-        _starter(con, row, now)
-    return row["id"]
+        _starter(con, row, now) if not living else None
+    return {"pet": row["id"], "name": name, "rarity": rarity, "rarity_label": info["label"], "stars": info["stars"], "shiny": shine,
+            "cards": [c["name"] for c in sp["cards"]],
+            "pool": pool, "reserve": bool(living), "element": sp["element"], "element_label": ELEMENTS[sp["element"]]["label"],
+            "sprite": petart.sprite(sp["seed"], sp["element"], "filhote", poses=("idle", "happy"), body=state["body"], shiny=shine, rarity=rarity),
+            "egg": _egg(sp["seed"], sp["element"])}
+
+
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " e " + names[-1]
+
+
+TIMES = ("at", "born", "will_at")  # as horas do estado que andam juntas quando ele sai da reserva
+
+
+def _thaw(state: dict, delta: float) -> None:
+    """Tira da reserva: as horas do estado andam o tempo que ele ficou parado, para nada ter passado para ele."""
+    for key in TIMES:
+        if state.get(key):
+            state[key] += delta
+    if state.get("sleep_until", 0) > 0:
+        state["sleep_until"] += delta
+    if state.get("stay"):
+        state["stay"]["at"] += delta
+    if state.get("last"):
+        state["last"]["at"] += delta
+    for table in ("stim", "habit"):
+        for k, v in list(state.get(table, {}).items()):
+            if isinstance(v, (list, tuple)) and len(v) == 2:
+                state[table][k] = [v[0], v[1] + delta]
+    state["game"] = None
+    state.pop("frozen_at", None)
+
+
+def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None) -> None:
+    """Traz um monstrinho da reserva para o rancho; o ativo (se houver) vai para a reserva no lugar dele."""
+    now = _ts(now)
+    row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL",
+                      (pet_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Esse monstrinho não está na reserva.")
+    living = _living(con, user_id, now)
+    with con:
+        if living:
+            cur, state = living
+            petdefense.leave(con, cur, state, now)
+            state["frozen_at"] = now
+            _save(con, cur, state, now)
+            con.execute("UPDATE pets SET stash = ? WHERE id = ?", (_iso(now), cur["id"]))
+            _event(con, cur, "stash", f"{cur['name']} foi para a reserva.", now)
+        state = _stored(row, now)
+        _thaw(state, now - state.get("frozen_at", now))
+        state["place"], state["stay"] = "rancho", {"at": now, "aff": 0, "finds": 0}
+        con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), row["id"]))
+        _event(con, row, "stash", f"{row['name']} saiu da reserva e voltou para o rancho.", now)
+
+
+def release(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None = None) -> int:
+    """Solta um monstrinho da reserva: ele vai para o salão e deixa moedas para o bichinho ativo (mais quanto mais raro).
+    Devolve as moedas."""
+    now = _ts(now)
+    row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL",
+                      (pet_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Esse monstrinho não está na reserva.")
+    state = _stored(row, now)
+    coins = 5 * MON_RARITIES[state.get("rarity", "comum")]["stars"]
+    living = _living(con, user_id, now)
+    with con:
+        state["released"] = True
+        con.execute("UPDATE pets SET retired_at = ?, stash = NULL, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
+        petgear.release(con, row["id"])
+        _event(con, row, "retire", f"{row['name']} foi solto e foi para o salão.", now)
+        if living:
+            cur, cur_state = living
+            cur_state["coins"] += coins
+            _save(con, cur, cur_state, now)
+    return coins if living else 0
+
+
+def reserve(con: sqlite3.Connection, user_id: int) -> list[dict]:
+    """Os monstrinhos da reserva, do mais novo para o mais velho."""
+    people: dict = {}
+    out = []
+    for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL ORDER BY id DESC", (user_id,)):
+        state = _stored(r, 0)
+        out.append(_card(con, r, state, 0, people) | {"since": r["stash"], "cards": [c["name"] for c in state.get("cards", [])]})
+    return out
 
 
 def _starter(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> bool:
@@ -980,7 +1255,7 @@ def _art(item) -> dict | None:
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
-                         state["form2"], state["element2"], state["body"], state["shiny"], _art(item))
+                         state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"))
 
 
 def stats_with(state: dict, item) -> dict[str, int]:
@@ -1001,6 +1276,8 @@ def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, pe
             "stage": stage[0], "stage_label": stage[1], "kind": kind_label(state), "trophies": state["trophies"],
             "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now), "shiny": state["shiny"],
             "gear": petgear.name(item) if item else None, "sprite": _sprite(row, state, poses, item),
+            "rarity": state.get("rarity", "comum"), "rarity_label": MON_RARITIES[state.get("rarity", "comum")]["label"],
+            "stars": MON_RARITIES[state.get("rarity", "comum")]["stars"],
             "habits": habits(row, state, now) if now else None}
 
 
@@ -1037,7 +1314,7 @@ def _others(con: sqlite3.Connection, viewer: auth.User, now: float, place: str |
     ids = feed.visible(con, viewer) - {viewer.id}
     if not ids:
         return []
-    sql = f"SELECT * FROM pets WHERE retired_at IS NULL AND user_id IN ({','.join('?' * len(ids))})"
+    sql = f"SELECT * FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(ids))})"
     args: list = list(ids)
     if place:
         sql += " AND place = ?"
@@ -1095,10 +1372,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 _bury(con, row, state)
         row = None
     hall = _hall(con, owner_id, now)
+    gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)
         return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [],
-                "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX}
+                "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX} | gacha
     if mine:
         with con:
             raw = json.loads(row["state"])
@@ -1121,7 +1399,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     following = [s for s in STAGES if s[2] > state["xp"]]
     feel = mood(con, row, state, now)
     element = ELEMENTS[row["element"]]
-    apt = aptitude(row["seed"])
+    apt = aptitude(row["seed"], state.get("rarity", "comum"))
     place = state["place"] if state["place"] in PLACES else "rancho"
     people: dict = {}
     aff = sorted(((k, v) for k, v in state["aff"].items() if k in WHEEL and v >= 1), key=lambda kv: -kv[1])[:3]
@@ -1151,7 +1429,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }
-    out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX}
+    out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX} | gacha
     if mine:
         last = state["last"]
         seed, el = row["seed"], row["element"]
@@ -1168,7 +1446,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             "brincar": [{"key": k, "label": c["label"], "text": c["text"], "stat": STAT_LABELS[c["stat"]]} for k, c in PLAYS.items()]}
         seen = tuple(feed.visible(con, viewer) - {viewer.id})
         counts = Counter(r["place"] for r in con.execute(
-            f"SELECT place FROM pets WHERE retired_at IS NULL AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
+            f"SELECT place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
         records = petdefense.records(con, owner_id)
         pet["places"] = [{"key": k, "label": p["label"], "text": p["text"], "here": k == place, "pets": counts[k] if k != "rancho" else 0,
                           "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
@@ -1540,7 +1818,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
                 continue
         roll = rng.random()
         if p["disciplinado"] and roll < .35 * w:  # o disciplinado treina sozinho a força do talento dele
-            talent = aptitude(row["seed"])
+            talent = aptitude(row["seed"], state.get("rarity", "comum"))
             stat = max(STATS, key=lambda s_: (talent[s_], s_))
             state["skill"][stat] = round(min(1.0, state["skill"][stat] + .01), 3)
             state["trained"][stat] = round(state["trained"][stat] + .2, 2)
@@ -1558,7 +1836,7 @@ def _auto_cheer(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
     ids = feed.visible(con, user) - {user.id}
     if not ids:
         return False
-    found = [r for r in con.execute(f"SELECT * FROM pets WHERE retired_at IS NULL AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
+    found = [r for r in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
                                     (state["place"], *ids)).fetchall()]
     rng.shuffle(found)
     for other in found:
@@ -1614,7 +1892,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
         swap = None
         balk = personality(row["seed"], state)["teimoso"] * will(state)
         if balk and rng.random() < .4 * balk:  # obedece, mas do jeito dele: treina a força em que tem mais talento
-            talent = aptitude(row["seed"])
+            talent = aptitude(row["seed"], state.get("rarity", "comum"))
             swap = max((s_ for s_ in STATS if s_ != stat), key=lambda s_: (talent[s_], s_))
             out["swap"] = {"asked": stat, "asked_label": STAT_LABELS[stat], "stat": swap, "label": STAT_LABELS[swap]}
             stat = swap
@@ -1660,7 +1938,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     second = ELEMENTS[state["element2"]] if state["element2"] else None
     pull = PULL if element["pull"] == stat else DAMP if element["damp"] == stat else PULL2 if second and second["pull"] == stat else 1.0
     rng = _rng(row, state)
-    gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"])[stat] * pull * (.25 + score) * rng.uniform(.9, 1.1))
+    gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"], state.get("rarity", "comum"))[stat] * pull * (.25 + score) * rng.uniform(.9, 1.1))
     state["skill"][stat] = round(min(1.0, state["skill"][stat] + (.06 if done else .02)), 3)
     state["trained"][stat] = round(state["trained"][stat] + .5 + score, 2)
     state["xp"] += 3 if done else 2
@@ -1694,7 +1972,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
 
 def _visible(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float) -> tuple[sqlite3.Row, dict]:
     """O bichinho vivo de outra conta que a pessoa pode ver. O que ela não pode ver não existe (404)."""
-    row = con.execute("SELECT * FROM pets WHERE id = ? AND retired_at IS NULL", (pet_id,)).fetchone()
+    row = con.execute("SELECT * FROM pets WHERE id = ? AND retired_at IS NULL AND stash IS NULL", (pet_id,)).fetchone()
     state = _open(row, now) if row else None
     if row is None or state["dead"] or row["user_id"] == user.id or row["user_id"] not in feed.visible(con, user):
         raise LookupError("Esse bichinho não está ao seu alcance.")
@@ -1881,6 +2159,8 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     a reprise."""
     petgear.forget(con, user_id)
     petdefense.forget(con, user_id)
+    con.execute("DELETE FROM pet_pulls WHERE user_id = ?", (user_id,))
+    con.execute("DELETE FROM pet_cards WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_battles WHERE ? IN (a_user, b_user)", (user_id,))
     con.execute("DELETE FROM pet_events WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pets WHERE user_id = ?", (user_id,))

@@ -1765,6 +1765,14 @@ no painel da fala.
   faz sozinho e "forte" ou "médio" à direita (uma palavra, não uma barra: a barra de força é a do temperamento, logo
   abaixo), e uma frase sobre o quanto a idade já deixa agir. O que ele fez sozinho aparece no diário, como o resto.
   Quando o teimoso empaca, a cena mostra o balão da veia e ele tremendo no lugar.
+- **O gacha** é um diálogo em passos (`petDerive`): a pipeline (uma linha por pipeline, com quantas cartas o cardline
+  escolhe e quantas ficam de fora), depois a chance de cada raridade numa linha (`role="status"`), o nome e **Derivar**.
+  A pessoa não escolhe as cartas (pedido do dono): elas aparecem na revelação ("Nasceu de Mulan e Elsa"). A revelação (`petReveal`) é o canvas do visor: o ovo balança três vezes,
+  racha, o clarão vem na cor da raridade (a cor é mídia aqui, como a cena) e ele aparece com as faíscas; o título diz o
+  nome, a raridade e as estrelas. Na página, a raridade é a palavra e as estrelas (★), sem cor.
+- **A aba Reserva** (`petGachaHtml`): **Derivar um monstrinho** (a ação principal da aba) e a lista da reserva, cada um
+  com **Trazer** (`ghost`) e **Soltar** (texto, com confirmação). Sem bichinho no rancho, a mesma tela aparece no lugar
+  do ovo.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.

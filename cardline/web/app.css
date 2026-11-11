@@ -2232,6 +2232,14 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petshoplist.petbeasts li { padding: 8px 0; }
 .petbeasts li.later { opacity: .55; }
 .petshoplist.petpersona li { padding: 9px 0; }
+/* o gacha: a chance de cada raridade e a revelação no visor */
+.petodds { margin: 12px 0; font-size: 13.5px; }
+.petgacha .pethatchrow { margin: 0; }
+.petpullico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 700; }
+.petrevealcv { width: 192px; height: 144px; image-rendering: pixelated; }
+@media (min-width: 440px) { .petrevealcv { width: 256px; height: 192px; } }
+.petreserve .rowacts { flex-wrap: wrap; justify-content: flex-end; }
+.petreveal .actions { flex-wrap: wrap; justify-content: center; }
 button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
 button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* a área do toque chega a 44 px */
 .petico { display: block; width: 12px; height: auto; flex: none; }

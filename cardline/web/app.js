@@ -1061,7 +1061,7 @@ function renderRankings() {
 // Quem decide o que ele faz é uma rede pequena de neurônios, que roda no servidor (petbrain.py): a página só mostra a
 // atividade dela. O desenho dele também vem pronto, em quadros de 16×16 (petart.py); o cenário de cada lugar é desenhado
 // aqui, pixel a pixel. As cores do bichinho e do cenário são conteúdo, como a imagem de uma carta.
-const PET_TABS = { ficha: 'Ficha', treino: 'Treino', lugares: 'Lugares', diario: 'Diário' };
+const PET_TABS = { ficha: 'Ficha', treino: 'Treino', lugares: 'Lugares', reserva: 'Reserva', diario: 'Diário' };
 let petTab = store.get('pettab', 'ficha');
 if (!(petTab in PET_TABS)) petTab = 'ficha';
 S.pet = null; S.ranch = null;
@@ -2343,7 +2343,7 @@ const petMeter = (label, v, n = 10, warn = true) => `<div class="petmeter${warn 
   Array.from({ length: n }, (_, i) => `<i${i < Math.ceil(v / (100 / n)) ? ' class="on"' : ''}></i>`).join('')}</span></div>`;
 const petOwner = o => o.handle ? `@${o.handle}` : o.name;
 const petElement = x => x.element2_label ? `${x.element_label} e ${x.element2_label}` : x.element_label;
-const petLine = x => [x.kind || x.stage_label, petElement(x), ...(x.shiny ? ['Brilhante'] : []), ...(x.trophies ? [plural(x.trophies, 'troféu', 'troféus')] : [])];
+const petLine = x => [x.kind || x.stage_label, petElement(x), ...(x.stars > 1 ? [`${x.rarity_label} ${'★'.repeat(x.stars)}`] : []), ...(x.shiny ? ['Brilhante'] : []), ...(x.trophies ? [plural(x.trophies, 'troféu', 'troféus')] : [])];
 const petSpans = list => list.map(s => `<span>${esc(s)}</span>`).join(' · ');
 const petAnd = list => list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list.at(-1)}` : list[0] || '';
 const petHour = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -2351,7 +2351,7 @@ const petHour = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digi
 function petHeadHtml(d) {
   const p = d.pet;
   return `<div class="pethead"><div class="petname"><b>${esc(p.name)}</b>
-    <small>${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p), ...(p.shiny ? ['Brilhante'] : []), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])}</small></div>
+    <small>${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p), `${p.rarity_label} ${PET_STARS(p.stars)}`, ...(p.shiny ? ['Brilhante'] : []), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])}</small></div>
     ${p.trophies ? `<span class="kindchip">${plural(p.trophies, 'troféu', 'troféus')}</span>` : ''}</div>`;
 }
 function petHudHtml(d) {  // por cima da cena: o lugar, a hora e as moedas (que abrem a loja)
@@ -2582,17 +2582,122 @@ function petDiaryHtml(d) {
     ${petHallHtml(d)}
     <p class="petfoot"><button type="button" class="linkbtn" data-pet-rename>Mudar o nome</button><button type="button" class="linkbtn danger" data-pet-retire>Aposentar</button></p>`;
 }
-function petHatchHtml(d) {  // sem bichinho: escolher a pipeline (o ovo), dar o nome e chocar
-  if (PET.disc === undefined || (PET.disc !== null && !d.discs.some(x => x.run_id === PET.disc))) PET.disc = d.discs[0]?.run_id ?? null;
-  const row = (id, egg, title, sub) => `<li><button type="button" class="runrow petrow" data-pet-disc="${id ?? ''}" aria-pressed="${PET.disc === id}">${petImg(egg)}
-    <span class="rinfo"><span class="rtitle"><b>${title}</b></span><small>${petSpans(sub)}</small></span></button></li>`;
-  const rows = d.discs.map(x => row(x.run_id, x.egg, `Pipeline #${x.run_id}`, [x.game, plural(x.cards, 'carta', 'cartas'), x.element_label])).join('')
-    + row(null, d.egg, 'Ovo do rancho', ['sem pipeline', 'sem elemento']);
-  const pick = d.discs.find(x => x.run_id === PET.disc);
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>De onde ele nasce</h3></div>
-      <ul class="slist listrows petdiscs">${rows}</ul></section>
+// -- o gacha: uma pipeline de abertura ou de cadastro vira um monstrinho. Escolhem-se de 1 a 3 cartas dela: elas decidem
+//    qual monstrinho sai (as mesmas cartas dão o mesmo em qualquer conta); as que ficam de fora puxam a raridade e o
+//    brilho. A revelação é o ovo balançando, rachando e o clarão na cor da raridade (o canvas é mídia, como a cena)
+const PET_STARS = n => '★'.repeat(n);
+const PET_RARITY_GLOW = { comum: '#f4f4f4', incomum: '#7cd67c', raro: '#6aaaf0', epico: '#c07af0', lendario: '#f6c64a' };
+const petPct = v => v >= .1 ? `${Math.round(v * 100)}%` : v >= .001 ? `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : v > 0 ? 'menos de 0,1%' : '0%';
+function petReserveRows(d, own = true) {  // os monstrinhos da reserva: trazer para o rancho ou soltar
+  return (d.reserve || []).map(r => `<li><span class="runrow petrow still">${petImg(r.sprite)}<span class="rinfo">
+      <span class="rtitle"><b>${esc(r.name)}</b><span class="kindchip">${PET_STARS(r.stars)}</span></span>
+      <small>${petSpans([r.rarity_label, r.kind || r.stage_label, petElement(r), ...(r.shiny ? ['Brilhante'] : [])])}</small>
+      ${r.cards?.length ? `<small class="petblock">de ${esc(petAnd(r.cards))}</small>` : ''}</span></span>
+    <span class="rowacts">${own ? `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>
+      <button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-stars="${r.stars}">Soltar</button>` : ''}</span></li>`).join('');
+}
+function petGachaHtml(d) {  // a aba Reserva: derivar um monstrinho e os que estão guardados
+  const pulls = d.pulls || [], reserve = d.reserve || [], full = d.pet && reserve.length >= d.reserve_max;
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Novo monstrinho</h3><span class="kindchip">${plural(pulls.length, 'pipeline', 'pipelines')}</span></div>
+      <p class="kvnote petcommon">Cada pipeline de abertura ou de cadastro vira um monstrinho uma vez. O cardline escolhe as cartas mais marcantes dela (de uma a três, conforme o tamanho), e elas decidem o monstrinho: as mesmas cartas dão sempre o mesmo, em qualquer conta.
+        As que ficam de fora puxam a raridade: uma carta escaneada sozinha sai comum. A carta que virou monstrinho não volta a ser escolhida.</p>
+      <div class="petacts"><button type="button" class="btn" data-pet-derive${pulls.length && !full ? '' : ' disabled'}>Derivar um monstrinho</button></div>
+      ${full ? `<p class="kvnote">A reserva está cheia: solte um para derivar outro.</p>` : !pulls.length ? '<p class="kvnote">Nenhuma pipeline para usar agora: faça uma abertura ou um cadastro.</p>' : ''}</section>
+    <section class="panel tradegroup petpane"><div class="blockhead"><h3>Reserva</h3><span class="kindchip">${nint(reserve.length)} de ${nint(d.reserve_max)}</span></div>
+      ${reserve.length ? `<ul class="slist listrows petreserve">${petReserveRows(d)}</ul>` : '<p class="kvnote">Ninguém na reserva.</p>'}
+      <p class="kvnote">Na reserva o tempo não passa: ele não come, não cresce e não envelhece. Só o do rancho vive, defende e treina; trazer um da reserva guarda o atual no lugar dele.</p></section>`;
+}
+async function petDerive() {  // o diálogo do gacha: a pipeline (o cardline escolhe as cartas dela), o nome e a revelação
+  const d = S.pet, G = { run: null, error: '', busy: false, name: '' };
+  const chances = r => `${r.odds.filter(o => o.chance > 0).map(o => `${o.label} ${petPct(o.chance)}`).join(' · ')} · Brilhante ${petPct(r.shiny)}`;
+  const draw = () => {
+    const r = d.pulls.find(x => x.run_id === G.run);
+    const body = !r ? `<p class="kvnote">De que pipeline? O cardline escolhe as cartas mais marcantes dela (as que ainda não viraram monstrinho), e as que ficam de fora puxam a raridade.</p>
+        <ul class="slist listrows petpulls">${d.pulls.map(x => `<li><button type="button" class="runrow petrow" data-pull="${x.run_id}"><span class="petpullico" aria-hidden="true">#</span>
+          <span class="rinfo"><span class="rtitle"><b>Pipeline #${x.run_id}</b></span><small>${petSpans([x.game, x.kind === 'cadastro' ? 'cadastro' : 'abertura', plural(x.cards, 'carta', 'cartas')])}</small>
+          <small>${petSpans([`o cardline escolhe ${x.chosen}`, plural(x.pool, 'de fora', 'de fora')])}</small></span></button></li>`).join('')}</ul>`
+      : `<p class="kvnote">Pipeline #${r.run_id}: o cardline escolhe ${plural(r.chosen, 'carta', 'cartas')} e ${plural(r.pool, 'fica de fora', 'ficam de fora')}.</p>
+        <p class="petodds" role="status">${chances(r)}</p>
+        <div class="pethatchrow"><input id="pet-dname" maxlength="${d.name_max}" required autocomplete="off" aria-label="Nome" placeholder="Nome" value="${esc(G.name)}">
+          <button type="button" class="btn" data-go${G.busy ? ' disabled' : ''}>Derivar</button></div>
+        <p><button type="button" class="linkbtn" data-back>Outra pipeline</button></p>`;
+    $('#dlgbody').innerHTML = `<div class="editcard petgacha"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Novo monstrinho</h2>${body}<p class="error" role="alert"${G.error ? '' : ' hidden'}>${esc(G.error)}</p></div>`;
+  };
+  draw();
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlgbody').oninput = ev => { if (ev.target.id === 'pet-dname') G.name = ev.target.value; };
+  $('#dlgbody').onclick = async ev => {
+    const pull = ev.target.closest('[data-pull]');
+    if (pull) { G.run = +pull.dataset.pull; G.error = ''; draw(); $('#pet-dname')?.focus(); return; }
+    if (ev.target.closest('[data-back]')) { G.run = null; G.error = ''; draw(); return; }
+    if (ev.target.closest('[data-go]') && !G.busy) {
+      G.name = $('#pet-dname').value; G.busy = true; G.error = ''; draw();
+      try { const r = await api('/api/pet', json({ run_id: G.run, name: G.name })); S.pet = r; petReveal(r.result); renderPet(); }
+      catch (e) { G.error = e.message; G.busy = false; draw(); }
+    }
+  };
+}
+function petReveal(res) {  // a revelação: o ovo balança três vezes, racha e o clarão mostra a raridade; depois, ele
+  const glow = PET_RARITY_GLOW[res.rarity] || '#fff';
+  $('#dlgbody').innerHTML = `<div class="editcard petgacha petreveal"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2 id="pet-revtitle">Chocando…</h2>
+    <div class="petlcd"><canvas id="pet-reveal" class="petrevealcv" width="64" height="48" role="img" aria-label="O ovo chocando"></canvas></div>
+    <p class="petsay" id="pet-revline" role="status"></p>
+    <div class="actions" id="pet-revacts"></div></div>`;
+  const cv = $('#pet-reveal'), c = cv.getContext('2d'), calm = calmMotion();
+  let k = calm ? 60 : 0, timer = null;
+  const frame = () => {
+    c.clearRect(0, 0, 64, 48);
+    if (k < 36) {  // o ovo balança (cada vez mais) e racha
+      const shake = k % 12 < 6 ? Math.round(Math.sin(k / 1.5) * (1 + Math.floor(k / 12))) : 0;
+      petBlit(c, res.egg.frames[0], res.egg.palette, 20 + shake, 16);
+      if (k > 24) for (let i = 0; i < 3; i++) petPx(c, '#1d1f27', 30 + i * 2 - (i % 2), 24 + i * 3, 1, 2);
+    } else if (k < 42) {  // o clarão
+      c.globalAlpha = 1 - (k - 36) / 6; petPx(c, glow, 0, 0, 64, 48); c.globalAlpha = 1;
+    } else {  // ele, com as faíscas da raridade
+      const f = res.sprite.frames[k % 16 < 8 ? 'idle' : 'happy'] || res.sprite.frames.idle;
+      c.globalAlpha = .35; petDisc(c, glow, 32, 40, 14, 3); c.globalAlpha = 1;
+      petBlit(c, f[(k >> 2) % f.length], res.sprite.palette, 20, 14);
+      for (let i = 0; i < res.stars + (res.shiny ? 3 : 0); i++) { const a = i / (res.stars + 3) * Math.PI * 2 + k / 8; petPx(c, i < res.stars ? glow : '#ffffff', 32 + Math.cos(a) * 20, 26 + Math.sin(a) * 14); }
+    }
+    if (k === 42 || (calm && k === 60)) {
+      $('#pet-revtitle').textContent = `${res.name}: ${res.rarity_label} ${PET_STARS(res.stars)}`;
+      $('#pet-revline').textContent = `${res.shiny ? 'Brilhante! ' : ''}Nasceu de ${petAnd(res.cards)}. Elemento ${res.element_label}. ${res.reserve ? 'Foi para a reserva.' : 'Já está no rancho.'}`;
+      $('#pet-revacts').innerHTML = res.reserve ? `<button type="button" class="btn" data-pet-swap="${res.pet}">Trazer para o rancho</button><button type="button" class="btn ghost" data-close>Deixar na reserva</button>`
+        : '<button type="button" class="btn" data-close>Ver</button>';
+    }
+    k++;
+  };
+  frame();
+  if (!calm) timer = setInterval(() => { if (!cv.isConnected || !$('#dlg').open) { clearInterval(timer); return; } frame(); }, 125);
+  $('#dlgbody').onclick = async ev => {
+    const swap = ev.target.closest('[data-pet-swap]');
+    if (!swap) return;
+    try { S.pet = await api('/api/pet/swap', json({ pet_id: +swap.dataset.petSwap })); PET.actors = new Map(); PET.def = S.def = null; } catch (e) { notice(e.message); }
+    $('#dlg').close(); renderPet();
+  };
+}
+async function petSwap(id) {
+  try { S.pet = await api('/api/pet/swap', json({ pet_id: id })); PET.actors = new Map(); PET.def = S.def = null; petTab = 'ficha'; store.set('pettab', petTab); }
+  catch (e) { notice(e.message); }
+  renderPet();
+}
+async function petRelease(btn) {
+  const name = btn.dataset.name, coins = 5 * +btn.dataset.stars;
+  if (!await ask(`Soltar ${name}?`, { text: `${name} vai para o salão e não volta. O bichinho do rancho ganha ${plural(coins, 'moeda', 'moedas')}.`, ok: 'Soltar', danger: true })) return;
+  try { S.pet = await api('/api/pet/release', json({ pet_id: +btn.dataset.petRelease })); } catch (e) { notice(e.message); }
+  renderPet();
+}
+
+function petHatchHtml(d) {  // sem bichinho no rancho: derivar de uma pipeline, trazer da reserva ou, sem nada, o ovo do rancho
+  if ((d.pulls || []).length || (d.reserve || []).length) return petGachaHtml(d) + petHallHtml(d);
+  PET.disc = null;
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ovo do rancho</h3></div>
+      <p class="kvnote petcommon">Sem pipeline ainda: o ovo do rancho dá um monstrinho comum, sem elemento. Com uma abertura ou um cadastro, você escolhe as cartas e a raridade pode subir.</p></section>
     <form class="panel tradegroup petpane" id="pet-hatch"><div class="blockhead"><h3><label for="pet-name">Nome</label></h3></div>
-      <div class="pethatchrow"><input id="pet-name" maxlength="${d.name_max}" required autocomplete="off" value="${esc((pick || d.egg).suggest || '')}">
+      <div class="pethatchrow"><input id="pet-name" maxlength="${d.name_max}" required autocomplete="off" value="${esc(d.egg.suggest || '')}">
         <button class="btn">Chocar o ovo</button></div>
       <p class="error" id="pet-error" role="alert" hidden></p></form>
     ${petHallHtml(d)}`;
@@ -2638,7 +2743,8 @@ function renderPet() {
     Object.entries(PET_TABS).map(([k, t]) => `<button type="button" data-pettab="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>` : '');
   bar.querySelectorAll('[data-pettab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pettab === petTab)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d)
-    : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p) : petTab === 'diario' ? petDiaryHtml(d) : petSheetHtml(d));
+    : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p) : petTab === 'reserva' ? petGachaHtml(d) + petHallHtml(d)
+    : petTab === 'diario' ? petDiaryHtml(d) : petSheetHtml(d));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petAnimate();
 }
@@ -2697,9 +2803,8 @@ async function petHatch() {
   const err = $('#pet-error'), btn = $('#pet-hatch .btn');
   btn.disabled = true;
   try {
-    S.pet = await api('/api/pet', json({ name: $('#pet-name').value, run_id: PET.disc }));
-    Object.assign(PET, { name: null, disc: undefined, say: S.pet.pet.shiny ? `${S.pet.pet.name} saiu do ovo brilhando! Um em quarenta nasce assim.` : `${S.pet.pet.name} saiu do ovo!`,
-                         sayAt: Date.now(), pose: 'happy', until: Date.now() + 4000 });
+    S.pet = await api('/api/pet', json({ name: $('#pet-name').value, run_id: null }));
+    Object.assign(PET, { name: null, disc: undefined, say: `${S.pet.pet.name} saiu do ovo!`, sayAt: Date.now(), pose: 'happy', until: Date.now() + 4000 });
     petTab = 'ficha';
   } catch (e) { err.textContent = e.message; err.hidden = false; btn.disabled = false; return; }
   renderPet();
@@ -3058,6 +3163,10 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }
   if (hit('[data-pet-shop]')) { petShop(); return; }
   if (hit('[data-pet-chest]')) { petChest(); return; }
+  if (hit('[data-pet-derive]')) { petDerive(); return; }
+  const swap = hit('[data-pet-swap]'), free = hit('[data-pet-release]');
+  if (swap) { petSwap(+swap.dataset.petSwap); return; }
+  if (free) { petRelease(free); return; }
   if (disc) { PET.disc = disc.dataset.petDisc ? +disc.dataset.petDisc : null; PET.name = null; renderPet(); return; }  // outro ovo, outro nome sugerido
   if (cheer) { petCheer(+cheer.dataset.petCheer, cheer); return; }
   if (fight) { petFight(+fight.dataset.petFight, fight); return; }

@@ -234,40 +234,68 @@ def test_the_seed_also_decides_talent_lifespan_and_what_each_pet_likes():
 
 # --- nascer ---------------------------------------------------------------------------------------
 
-def test_a_pipeline_hatches_a_pet_of_its_dominant_colour_and_the_same_pipeline_gives_the_same_pet(settings, people):
-    con, boss, friend, _ = people
+def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_cards_left_out_its_rarity(settings, people, monkeypatch):
+    con, boss, friend, third = people
     run_id = done_run(settings, con, boss.id, RUBY)
-    steel = done_run(settings, con, boss.id, [("steel_1", .1), ("steel_2", .2), ("ruby_1", .2)], name="b.mp4")
-    found = {d["run_id"]: d for d in pet.discs(con, boss.id)}
-    assert (found[run_id]["element"], found[steel]["element"]) == ("brasa", "rocha")
-    assert found[run_id]["cards"] == 3 and found[run_id]["suggest"]
+    big = done_run(settings, con, boss.id, [("ruby_3", 25.0), ("ruby_1", .2), ("ruby_2", .3), ("sap_1", .1), ("steel_1", .1), ("steel_2", .2)],
+                   name="b.mp4")
+    pulls = {r["run_id"]: r for r in pet.pull_runs(con, boss.id)}
+    assert set(pulls) == {run_id, big} and (pulls[run_id]["chosen"], pulls[run_id]["pool"]) == (1, 2)
+    # quem escolhe é o cardline: a carta mais marcante (a mais rara; no empate, a mais valiosa) e, numa pipeline maior,
+    # a seguinte de outra cor
+    assert pet.choose(con, boss.id, run_id) == (["ruby_2"], 2)
+    assert pet.choose(con, boss.id, big) == (["ruby_3", "steel_2"], 4)
+    assert [pet._picks(n) for n in (1, 5, 6, 12, 29, 30, 200)] == [1, 1, 2, 2, 2, 3, 3]
     with pytest.raises(ValueError, match="nome"):
-        pet.hatch(con, boss.id, run_id, "  ")
-    with pytest.raises(LookupError):  # a pipeline de outra conta não choca
-        pet.hatch(con, friend.id, run_id, "Intruso")
-    pet_id = pet.hatch(con, boss.id, run_id, "Faísca", now=T0)
-    row = row_of(con, pet_id)
-    assert (row["element"], row["game"], row["run_id"], row["name"], row["place"]) == ("brasa", "lorcana", run_id, "Faísca", "rancho")
-    state = state_of(con, pet_id)
-    assert state["aff"]["brasa"] > state["aff"]["mare"] > 0  # a afinidade vem das cartas: duas de rubi, uma de safira
-    assert (state["health"], state["coins"], state["items"]) == (100, pet.START_COINS, pet.START_ITEMS)
-    assert state["span"] == pet.lifespan(row["seed"])
-    with pytest.raises(ValueError, match="Aposente"):
-        pet.hatch(con, boss.id, steel, "Outro")
-    # aposentado, vai para o salão; a mesma pipeline dá o mesmo bichinho, com um décimo das forças do anterior
-    stats = state["stats"]
-    patch_state(con, pet_id, stats=stats | {"defesa": 200})
-    pet.retire(con, boss.id, now=T0 + DAY)
-    again = pet.hatch(con, boss.id, run_id, "Faísca II", now=T0 + DAY)
-    assert row_of(con, again)["seed"] == row["seed"]
-    assert state_of(con, again)["stats"]["defesa"] == stats["defesa"] + 20
-    view = pet.view(con, boss.id, boss, now=T0 + DAY)
-    assert [(h["name"], h["dead"]) for h in view["hall"]] == [("Faísca", None)]
-    assert "Herdou" in view["diary"][-1]["text"]
-    # sem pipeline: o ovo do rancho, sem elemento. Dois ovos do rancho não saem iguais
+        pet.derive(con, boss.id, run_id, None, "  ")
+    with pytest.raises(LookupError):  # a pipeline de outra conta não deriva
+        pet.derive(con, friend.id, run_id, None, "Intruso")
+    # as chances: uma carta sozinha (nenhuma de fora) sai sempre comum; muitas de fora puxam a raridade e o brilho
+    assert pet.odds(0)["comum"] == 1 and pet.shiny_odds(0) == 0
+    assert pet.odds(100)["lendario"] > pet.odds(10)["lendario"] > pet.odds(1)["lendario"] >= 0 and pet.odds(100)["comum"] < .3
+    assert pet.shiny_odds(100) > pet.shiny_odds(10) > 0 and pet.shiny_odds(10, True) == pytest.approx(2 * pet.shiny_odds(10))
+    assert {o["key"]: o["chance"] for o in pulls[big]["odds"]} == {k: round(v, 5) for k, v in pet.odds(4).items()}
+    out = pet.derive(con, boss.id, run_id, None, "Faísca", now=T0)
+    row = row_of(con, out["pet"])
+    assert out["cards"] == ["Maui"] and (row["element"], row["run_id"], row["place"], row["stash"]) == ("brasa", run_id, "rancho", None)
+    state = state_of(con, out["pet"])
+    assert state["cards"] == [{"id": "ruby_2", "name": "Maui"}] and state["rarity"] in pet.MON_RARITIES
+    assert "de Maui" in diary(con, out["pet"], "born")[0]
+    # as mesmas cartas dão o mesmo monstrinho em qualquer conta e pipeline: a semente sai só delas
+    other = done_run(settings, con, third.id, [("ruby_2", .3), ("sap_1", .1)], name="t.mp4")
+    twin = pet.derive(con, third.id, other, ["ruby_2"], "Gêmeo", now=T0)
+    assert (row_of(con, twin["pet"])["seed"], row_of(con, twin["pet"])["element"]) == (row["seed"], row["element"])
+    # a pipeline vira monstrinho uma vez só, e a carta escolhida fica travada na conta (venha de onde vier)
+    with pytest.raises(ValueError, match="já virou um monstrinho"):
+        pet.derive(con, boss.id, run_id, None, "De novo")
+    again = done_run(settings, con, boss.id, [("ruby_2", .3), ("ruby_1", .2)], name="c.mp4")
+    assert pet.choose(con, boss.id, again) == (["ruby_1"], 1)  # a ruby_2 já virou monstrinho: o cardline pula
+    with pytest.raises(ValueError, match="já virou monstrinho nesta conta"):
+        pet.derive(con, boss.id, again, ["ruby_2"], "Repetido")
+    # com um bichinho ativo, o novo vai para a reserva, onde o tempo não passa
+    monkeypatch.setattr(pet, "_roll", lambda pool, rare: ("lendario", True))
+    second = pet.derive(con, boss.id, big, None, "Aço", now=T0 + HOUR)
+    assert second["reserve"] and (second["rarity"], second["stars"], second["shiny"]) == ("lendario", 5, True)
+    assert pet.active(con, boss.id)["id"] == out["pet"] and [r["name"] for r in pet.reserve(con, boss.id)] == ["Aço"]
+    legend = state_of(con, second["pet"])
+    assert legend["span"] == pytest.approx(pet.lifespan(row_of(con, second["pet"])["seed"]) + 20 * DAY)
+    # trazer da reserva: o ativo vai para lá, e o que estava parado volta como estava
+    patch_state(con, out["pet"], **WELL, at=T0 + 10 * DAY)  # o ativo bem cuidado até agora (dez dias sem comer, ele teria morrido)
+    pet.swap(con, boss.id, second["pet"], now=T0 + 10 * DAY)
+    assert pet.active(con, boss.id)["id"] == second["pet"]
+    back = pet.view(con, boss.id, boss, now=T0 + 10 * DAY)["pet"]
+    assert back["needs"]["food"] == round(legend["food"]) and back["days"] == 0 and back["stars"] == 5
+    assert [r["name"] for r in pet.reserve(con, boss.id)] == ["Faísca"]
+    # soltar: vai para o salão e deixa moedas para o ativo
+    coins = state_of(con, second["pet"])["coins"]
+    assert pet.release(con, boss.id, out["pet"], now=T0 + 10 * DAY) == 5 * pet.MON_RARITIES[state["rarity"]]["stars"]
+    assert state_of(con, second["pet"])["coins"] > coins and pet.reserve(con, boss.id) == []
+    # sem pipeline e sem nenhum monstrinho: o ovo do rancho, sem elemento e sempre comum
     egg = pet.hatch(con, friend.id, None, "Ovinho", now=T0)
     assert tuple(con.execute("SELECT element, game FROM pets WHERE id = ?", (egg,)).fetchone()) == ("neutro", None)
-    assert state_of(con, egg)["stats"] != state_of(con, pet.hatch(con, people[3].id, None, "Outro", now=T0))["stats"]
+    assert state_of(con, egg)["rarity"] == "comum"
+    with pytest.raises(ValueError, match="ovo do rancho"):
+        pet.hatch(con, friend.id, None, "Outro", now=T0)
 
 
 # --- o tempo e a morte ----------------------------------------------------------------------------
@@ -577,14 +605,10 @@ def test_each_kind_of_food_and_affection_lands_differently_on_each_pet_and_molds
 
 def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
     con, boss, *_ = people
-    # o brilhante: um em quarenta, o dobro com carta rara, e a mesma semente dá sempre a mesma resposta
-    rate = sum(pet.shiny(seed) for seed in range(20000)) / 20000
-    lucky = sum(pet.shiny(seed, True) for seed in range(20000)) / 20000
-    assert .018 < rate < .032 and .04 < lucky < .06 and pet.shiny(123) == pet.shiny(123)
-    seed = next(s for s in range(1000) if pet.shiny(s))
-    assert petart.palette(seed, "brasa", shiny=True) != petart.palette(seed, "brasa")
-    monkeypatch.setattr(pet, "_ranch_seed", lambda con, uid: seed)
-    pet_id = pet.hatch(con, boss.id, None, "Brilho", now=T0)
+    # o brilhante sai do sorteio do gacha (a chance depende das cartas de fora: `shiny_odds`), com outra cor
+    assert petart.palette(42, "brasa", shiny=True) != petart.palette(42, "brasa")
+    monkeypatch.setattr(pet, "_roll", lambda pool, rare: ("comum", True))
+    pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Brilho", now=T0)
     view = pet.view(con, boss.id, boss, now=T0)
     assert view["pet"]["shiny"] and view["pet"]["sprite"]["shiny"] and "brilhante" in diary(con, pet_id, "born")[0]
     # a comida rara não se vende: vem da sorte das pipelines, dos lugares e da defesa, e faz mais que a comum
@@ -611,7 +635,7 @@ def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
     done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="sorte.mp4")
     pet.view(con, boss.id, boss)
     got = state_of(con, pet_id)["items"]
-    assert (got.get("pimenta_dragao"), got.get("nectar"), got.get("iguaria")) == (1, 1, 1)
+    assert got.get("pimenta_dragao", 0) >= 1 and (got.get("nectar"), got.get("iguaria")) == (1, 1)  # a do nascimento também conta
 
 
 def test_a_scolding_has_to_fit_the_pet_too_weak_is_ignored_and_too_strong_hurts(settings, people):
@@ -1317,3 +1341,16 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_defense)")} >= {"user_id", "place", "level", "best", "since", "state"}
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_assists)")} >= {"helper_pet", "owner_user", "levels", "paid"}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 52
+    con.close()
+    # o banco da versão 52: sem o gacha (a reserva, as pipelines usadas e as cartas travadas)
+    raw = sqlite3.connect(path)
+    raw.executescript("""
+        DROP TABLE pet_pulls; DROP TABLE pet_cards; ALTER TABLE pets DROP COLUMN stash;
+        UPDATE pets SET run_id = 7;
+        PRAGMA user_version = 52;""")
+    raw.close()
+    con = db.connect(path)
+    assert "stash" in {r[1] for r in con.execute("PRAGMA table_info(pets)")}
+    assert [tuple(r) for r in con.execute("SELECT run_id, cards, rarity FROM pet_pulls")] == [(7, "[]", "comum")]  # a pipeline de antes já foi usada
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_cards)")} >= {"user_id", "card_id", "pet_id"}
+    db.connect(path).close()
