@@ -166,6 +166,7 @@ FED_TAU = 2 * DAY  # a memória de quanto ele come (a média da barra de comida)
 FAT, THIN = 75.0, 35.0  # acima, a barriga; abaixo, o magrinho (do jovem em diante)
 MEDALS = ((150, "ouro"), (75, "prata"), (25, "bronze"))  # o nível da defesa que dá cada medalha
 ART_DIR: Path | None = None  # as imagens das cartas (o servidor põe a pasta dele): a cor da arte das cartas de origem
+ORIGIN_V = 2  # a regra da cor de origem: quem ficou sem cor na regra de antes é calculado de novo
 # o carinho: o que dá, o traço do temperamento que faz gostar, os elementos que gostam mais (+) e menos (-), o quanto
 # vale como elogio depois de um treino e as ligações da rede que o costume molda
 PETTING = {
@@ -522,18 +523,23 @@ def origin_hues(con: sqlite3.Connection, card_ids: list[str]) -> list[float]:
 
 
 def _origin(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> list[float]:
-    """As cartas de origem de quem veio antes do gacha: a mais marcante da pipeline de que nasceu."""
+    """A cor das cartas de origem. Quem veio antes do gacha usa a mais marcante da pipeline de que nasceu que tenha
+    imagem (a promo sem imagem baixada passa a vez para a seguinte)."""
     ids = [c["id"] for c in state.get("cards") or []]
-    if not ids and row["run_id"]:
-        found = con.execute("SELECT c.card_id, k.rarity, k.game, COALESCE(c.price_usd, k.usd) AS usd FROM collection c"
-                            " JOIN cards k ON k.id = c.card_id WHERE c.run_id = ?", (row["run_id"],)).fetchall()
-        def rank(r):
-            try:
-                return games.get(r["game"] or "lorcana").rarity_rank(r["rarity"])
-            except Exception:
-                return 0
-        ids = [max(found, key=lambda r: (rank(r), r["usd"] or 0, r["card_id"]))["card_id"]] if found else []
-    return origin_hues(con, ids)
+    if ids or not row["run_id"]:
+        return origin_hues(con, ids)
+    found = con.execute("SELECT c.card_id, k.rarity, k.game, COALESCE(c.price_usd, k.usd) AS usd FROM collection c"
+                        " JOIN cards k ON k.id = c.card_id WHERE c.run_id = ?", (row["run_id"],)).fetchall()
+
+    def rank(r):
+        try:
+            return games.get(r["game"] or "lorcana").rarity_rank(r["rarity"])
+        except Exception:
+            return 0
+    for r in sorted(found, key=lambda r: (rank(r), r["usd"] or 0, r["card_id"]), reverse=True)[:12]:
+        if hues := origin_hues(con, [r["card_id"]]):
+            return hues
+    return []
 
 
 def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
@@ -1068,7 +1074,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     stats = {k: round(v * info["boost"]) for k, v in sp["stats"].items()}
     state = _fresh(stats, now, sp["seed"], sp["aff"], petart.body_of(sp["seed"], sp["element"]))
     state.update(shiny=shine, rarity=rarity, cards=sp["cards"], quirks=roll_quirks(secrets.SystemRandom()),
-                 origin=origin_hues(con, [c["id"] for c in sp["cards"]]))
+                 origin=origin_hues(con, [c["id"] for c in sp["cards"]]), origin_v=ORIGIN_V)
     state["span"] += info["days"] * DAY
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
@@ -1512,8 +1518,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
-            if "origin" not in state:  # a cor da arte das cartas de origem: calculada uma vez
-                state["origin"] = _origin(con, row, state)
+            if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
+                state["origin"] = state.get("origin") or _origin(con, row, state)
+                state["origin_v"] = ORIGIN_V
                 moved = True
             if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
                 state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}

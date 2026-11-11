@@ -1241,6 +1241,12 @@ def test_the_rarity_the_quirks_and_the_story_show_on_the_body(settings, people, 
     with con:
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(raw), old))
         con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at) VALUES (?, 'praca', 31, 30, NULL, '{}', '')", (boss.id,))
+    # sem cartas do gacha, a cor vem da carta mais marcante da pipeline que tem imagem (a promo sem imagem passa a vez)
+    monkeypatch.setattr(pet, "origin_hues", lambda con, ids: [] if ids == ["ruby_3"] else [111.0] if ids else [])
+    with con:
+        con.execute("UPDATE pets SET run_id = ? WHERE id = ?", (done_run(settings, con, boss.id, [("ruby_3", 25.0), ("ruby_1", .2)], name="c.mp4"), old))
+    assert pet._origin(con, row_of(con, old), {"cards": []}) == [111.0]
+    monkeypatch.setattr(pet, "origin_hues", lambda con, ids: [hue] if ids else [])
     first = pet._stored(row_of(con, old), T0)["quirks"]
     assert pet._stored(row_of(con, old), T0 + DAY)["quirks"] == first
     view = pet.view(con, boss.id, boss, now=T0 + 1)

@@ -1672,7 +1672,8 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
     olhos no desenho; a auréola é da cena;
   - **a cor da carta de origem** é o tom mais forte da ilustração (o alto da carta, sem a moldura), calculado uma vez e
     guardado. Vai para o enfeite, menos quando ele já mostra o segundo elemento: aí vai para a barriga. Os de antes do
-    gacha usam a carta mais marcante da pipeline de que nasceram;
+    gacha usam a carta mais marcante da pipeline de que nasceram que tenha imagem (a promo
+    sem imagem baixada passa a vez para a seguinte);
   - **a história:** uma cicatriz com 3, 8 e 15 lutas perdidas; a barriga com a média da comida acima de 75 e o
     magrinho abaixo de 35 (a média de uns dois dias, do jovem em diante); a medalha de bronze, prata e ouro nos níveis
     25, 75 e 150 da defesa, contados dele (os de antes começaram com o recorde da conta);
