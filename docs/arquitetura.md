@@ -192,7 +192,7 @@ vídeo pronto, e onde cada coisa mora.
 | `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), troca concluída (`trade`, de `sync_trades`, com a outra pessoa em `data.other`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
 | `reactions` | a reação 🔥 de cada conta num card |
 | `comments` | os comentários de cada card do feed (até 280 caracteres); apagam quem escreveu, o dono do card e o administrador |
-| `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os aposentados, com o estado num JSON (`state`: as barras, as forças, os petiscos e o que a rede aprendeu); o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
+| `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
 `data/cardline-antes-v<N>.db`.
@@ -236,21 +236,40 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
 
 ## O bichinho (`pet.py`, `petbrain.py`, `petart.py`)
 
-- **Sem trabalho de fundo:** o estado fica em `pets.state` e o tempo só anda quando alguém olha (`pet._open` chama
-  `advance`). Quem olha o bichinho de outra pessoa não grava nada.
+- **O tempo:** o estado fica em `pets.state` e anda quando alguém olha (`pet._open` chama `advance`, em passos de 15
+  minutos: as barras, a saúde, o que o lugar dá e a morte). Quem olha o bichinho de outra pessoa não grava nada. A
+  agenda do servidor passa a cada 10 minutos (`pet.sweep`): enterra quem morreu e avisa o dono, uma vez por episódio,
+  da fome, da doença e da velhice (o sino e o push). Ela só grava se o estado não mudou enquanto fazia a conta.
+- **A semente** (`pets.seed`, das cartas da pipeline) decide a aparência (`petart._genes`), o temperamento
+  (`petbrain.temperament`), o talento em cada força (`aptitude`), quanto ele vive (`lifespan`) e os gostos (`taste`,
+  `fondness`, `sensitivity`). Nada disso fica no estado: sai de novo da semente.
+- **O elemento** é a maior afinidade (`state.aff`; `_element`, com folga para não ficar trocando) e fica também na
+  coluna `pets.element`. O segundo (`element2`) entra na paleta. `ELEMENTS` diz a força que cada um puxa e segura e o
+  que muda nos sentidos da rede (`tune`); `WHEEL` e `edge` dizem quem vence quem.
+- **As formas** (`_grow`): a fase vem da experiência; a forma (jovem), a marca da criação (adulto, `_style`) e a
+  segunda forma (veterano) ficam no estado e mudam o desenho.
+- **Os cuidados** (`act`): os catálogos `ITEMS`, `PETTING`, `SCOLDS` e `PLAYS`. Cada tipo tem o efeito nas barras e as
+  ligações que molda (`petbrain.mold`), na medida do gosto do bichinho.
+- **O treino:** `train` roda a rede (obedece ou teima) e, se obedece, guarda `state.game` (o `token`, o rastro da
+  decisão e a facilidade) e devolve o mini jogo. A página joga (`PET_GAMES`, no `app.js`) e manda a nota de 0 a 1 para
+  `train_finish`, que vale uma vez, em até 10 minutos. A nota vem do navegador e é aceita como veio: nada de valor
+  depende dela (`docs/decisoes.md`). `solo` pula o jogo, com a nota tirada do foco.
+- **Os lugares** (`PLACES`): o lugar fica no estado e na coluna `pets.place`. `view` devolve em `scene` os bichinhos
+  das contas que quem olha pode ver (`feed.visible`) e que estão no mesmo lugar, até 6. No rancho não aparece ninguém.
 - **As pipelines** entram pela leitura do dono (`pet.absorb`, em `GET /api/pet`): as `runs` que terminaram ou falharam
   desde o nascimento, uma vez cada (`pet_events`, `UNIQUE (pet_id, kind, ref)`), até 20 por leitura. Vale também para
   as pipelines da linha de comando, e o `pipeline.py` não sabe do bichinho.
-- **A rede** (`petbrain.py`): 346 neurônios de integrar e disparar com vazamento, em numpy, em populações: os sentidos
+- **A rede** (`petbrain.py`): 354 neurônios de integrar e disparar com vazamento, em numpy, em populações: os sentidos
   (`SENSES`, Poisson na taxa do que ele sente), o humor (`MOODS`) e os motores (`EXPRESS`, `DECIDE`, `FIGHT`), com
   inibição lateral dentro de cada grupo. A decisão é de quem disparou mais (`Activity.winner`). O temperamento sai da
-  semente; o hábito enfraquece o estímulo repetido; o elogio e a bronca mexem só nas ligações que chegam nos motores
-  (`trace` e `learn`), então o aprendizado cabe no JSON. A mesma semente, o mesmo estado e o mesmo `salt` dão os mesmos
-  disparos, e os testes dependem disso.
-- **O desenho** (`petart.py`): quadros de 16×16 em texto, gerados da semente, do elemento, da fase e da forma. A página
-  só pinta (`petPaint`) e anima. O desenho mora no servidor para ser testado e sair igual em toda tela.
-- **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas. A página só
-  reprisa.
+  semente; o hábito enfraquece o estímulo repetido; o elogio, a bronca e a nota do jogo mexem só nas ligações que
+  chegam nos motores (`trace` e `learn`), e o costume de cada cuidado nas que ele molda (`mold`), então o aprendizado
+  cabe no JSON. A mesma semente, o mesmo estado e o mesmo `salt` dão os mesmos disparos, e os testes dependem disso.
+- **O desenho** (`petart.py`): quadros de 16×16 em texto, gerados da semente, dos elementos, da fase, das formas e da
+  criação. O desenho do bichinho mora no servidor para ser testado e sair igual em toda tela. A página pinta
+  (`petPaint`) e desenha o cenário de cada lugar (`PET_SCENES`, `petLayout`, `petDraw`), onde os bichinhos andam.
+- **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas, o lugar e
+  quem o elemento favoreceu. A página só reprisa.
 
 ## A página
 

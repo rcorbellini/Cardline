@@ -320,31 +320,54 @@ O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Ranking
 
 ### O bichinho
 
-Cada conta tem um bichinho de 8 bits, numa telinha no Início (`#/inicio/bichinho`). Ele nasce de uma pipeline, cresce com
-o cuidado e o treino, reage às suas pipelines e encontra os bichinhos dos outros no rancho.
+Cada conta tem um bichinho de 8 bits, que anda solto num cenário visto de cima, no Início (`#/inicio/bichinho`). Ele
+nasce de uma pipeline, cresce com o cuidado e o treino, reage às suas pipelines, viaja por lugares onde encontra os
+bichinhos dos outros e, sem cuidado, **morre**.
 
-- **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cores das cartas dão o elemento (Brasa, Maré,
-  Folha, Raio, Sombra ou Rocha), a aparência e as forças do começo; a mesma pipeline dá sempre o mesmo bichinho. Sem
-  pipeline, sai o "ovo do rancho", sem elemento.
-- **Cuidar:** ração, petisco, iguaria, carinho, bronca, brincar e descansar. A comida e a alegria caem devagar (dois e
-  três dias da barra cheia até o piso) e a energia volta sozinha, mais rápido dormindo. Ele **não morre**: as barras
-  param num piso e, depois de dez dias sem cuidado, ele hiberna e acorda no primeiro cuidado, sem castigo.
-- **Treino:** seis forças (vida, força, inteligência, destreza, velocidade e defesa). Quem decide se ele treina é a
-  rede neural dele: obedece ou teima, conforme a fome, o sono, o humor e o vínculo. O **elogio** depois de obedecer e a
-  **bronca** depois de teimar ensinam a rede; o carinho depois de teimar ensina a teimar. O vínculo é a média do mimo e
-  do respeito. Com a experiência ele passa de Filhote a Jovem, Adulto (a forma vem do que mais treinou) e Veterano.
-- **Pipelines:** cada pipeline sua que termina vira petisco (até três, conforme as cartas), e a que traz carta rara
-  (a partir de US$ 10 ou das raridades altas), uma iguaria, que aumenta a força do elemento. As cartas do elemento
-  dele o fortalecem. Enquanto uma pipeline roda, ele fica olhando; a que falha o deixa emburrado.
-- **Cabeça:** o monitor da rede (346 neurônios que disparam): os sentidos, o humor e a ação, com a taxa de cada
-  grupo e os disparos no tempo, e "O que aprendeu" (as ligações que o elogio e a bronca mudaram).
-- **Rancho:** os bichinhos das contas que você pode ver, primeiro os de quem você segue. Um carinho por dia em cada um
-  (o dono recebe um aviso) e os desafios: a luta é simulada na hora, jogada a jogada, com a rede de cada um escolhendo
-  o golpe, e fica guardada para a reprise. São 5 desafios por dia e um por rival. Quem desafia gasta energia; quem é
+- **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cartas dela decidem a aparência (o corpo, as
+  orelhas, a cauda, a estampa, as cores), o elemento e as forças do começo. A semente decide também o que não se vê: o
+  talento em cada força, o temperamento, o gosto por cada comida, carinho e brincadeira e quanto ele vive (de 45 a 80
+  dias). Dois ovos quase nunca saem iguais. Sem pipeline, sai o "ovo do rancho", sem elemento.
+- **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra, e não é fixo. Ele tem uma afinidade com cada um, que vem das
+  cartas das pipelines, do que come e de onde passa o tempo; o maior é o elemento dele, e o segundo, quando chega perto,
+  aparece na cor. Cada elemento puxa uma força no treino e segura outra, muda o que ele sente (o de Brasa liga menos para
+  a bronca, o de Folha sente menos fome) e é forte contra dois e fraco contra outros dois.
+- **Formas:** com a experiência ele passa de Filhote a Jovem (ganha a forma da força que mais treinou: Robusto,
+  Brutamontes, Sábio, Acrobata, Alado ou Couraçado), Adulto (a marca do jeito como foi criado: Dengoso, Disciplinado,
+  Arisco ou Sereno) e Veterano (a segunda forma).
+- **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
+  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria e remédio. **Carinho:** cafuné, elogio, cócegas
+  e abraço. **Bronca:** olhar sério, voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
+  dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada
+  tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível.
+- **Vida e morte:** a comida e a alegria caem (dois e três dias da barra cheia até o zero). Com a comida no zero a
+  saúde cai (acaba em cinco dias; a tristeza também adoece, mais devagar) e, bem cuidado, ele sara. Com a saúde no zero
+  ele morre, e morre de velhice quando a vida dele acaba. O sino avisa antes: a fome, a doença e a velhice. Quem morre
+  ou se aposenta vai para o salão, e o próximo ovo herda um décimo das forças.
+- **Treino:** seis forças, cada uma com o seu **mini jogo**: Quebra-pedra (força), Corrida (velocidade), Pega-fruta
+  (destreza), Memória (inteligência), Escudo (defesa) e Fôlego (vida). Quem decide se ele treina é a rede neural:
+  obedece ou teima, conforme a fome, o sono, o humor e o vínculo. Se obedece, a nota do jogo decide o resultado:
+  completar rende a força cheia, moedas e reforça a obediência; ir pela metade rende menos; falhar rende quase nada e
+  o deixa frustrado. O jogo fica mais fácil conforme ele pratica (e com a brincadeira da mesma força). O **elogio**
+  depois de obedecer e a **bronca** depois de teimar ensinam a rede. "Sozinho" treina sem o jogo: a nota sai do foco dele.
+- **Lugares:** o Rancho (a casa: ele descansa e sara mais rápido, sozinho), a Praça (onde os bichinhos se encontram) e
+  um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
+  comida de lá. Fora do rancho aparecem na cena os bichinhos das contas que você pode ver e que estão no mesmo lugar:
+  toque num deles para o carinho, o desafio ou o perfil.
+- **Moedas e loja:** as moedas vêm das pipelines, dos treinos completos, das lutas e do carinho nos bichinhos dos
+  outros, e compram comida na loja. São de brinquedo: não se compram nem valem dinheiro.
+- **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
+  carta rara (a partir de US$ 10 ou das raridades altas), uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
+  uma pipeline roda, ele fica olhando; a que falha o deixa emburrado.
+- **Cabeça:** na aba Treino, o monitor da rede (354 neurônios que disparam): os sentidos, o humor e a ação, com a taxa
+  de cada grupo e os disparos no tempo, e "O que aprendeu" (as ligações que os cuidados mudaram).
+- **Lutas:** um carinho por dia em cada bichinho dos outros (o dono recebe um aviso) e os desafios: a luta é simulada
+  na hora, jogada a jogada, com a rede de cada um escolhendo o golpe e o elemento pesando no dano (o do lugar também
+  ajuda), e fica guardada para a reprise. São 5 desafios por dia e um por rival. Quem desafia gasta energia; quem é
   desafiado nunca perde nada e ganha o troféu se vencer.
-- **Diário e salão:** o diário guarda o que aconteceu (só você vê). Aposentar manda o bichinho para o salão, e o
-  próximo herda um décimo das forças dele.
-- **No perfil de outra pessoa** aparecem o bichinho dela, as forças e a cabeça, com **Fazer carinho** e **Desafiar**.
+- **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados.
+- **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
+  e **Desafiar**.
 
 A rede é uma implementação própria (`cardline/petbrain.py`, em numpy), inspirada nas ideias documentadas do projeto
 [pestinha](https://github.com/mille-okws/pestinha) (GPL-3.0): nenhum código dele foi copiado.
@@ -971,10 +994,12 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
-| GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
+| GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá, os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}` choca o ovo (sem `run_id`: o ovo do rancho); `{"name": "…"}` muda o nome (até 16 caracteres) |
-| POST | `/api/pet/act` | `{"action": "comer", "arg": "petisco"}`: um cuidado (`comer` com `racao`, `petisco` ou `iguaria`; `carinho`; `bronca`; `brincar`; `descansar`; `acordar`) ou o treino (`treinar` com a força). Devolve a tela e, em `result`, o que aconteceu |
-| POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão) |
+| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar) ou `comprar` (a comida da loja). Devolve a tela e, em `result`, o que aconteceu |
+| POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
+| POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
+| POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão, como o que morre) |
 | GET | `/api/pet/ranch` | os bichinhos das contas que você pode ver, com o que dá para fazer com cada um (`can_cheer`, `can_fight`, `fight_block`) |
 | POST | `/api/pet/{id}/cheer` | o carinho no bichinho de outra conta (um por dia em cada um; 429 depois) |
 | POST | `/api/pet/{id}/battle` | desafia o bichinho de outra conta: devolve a luta, jogada a jogada (429 com o motivo quando não dá: o limite do dia, a energia, o sono) |

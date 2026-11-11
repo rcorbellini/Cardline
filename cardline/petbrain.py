@@ -8,10 +8,13 @@ treino, a jogada na luta). Nada aqui é sorteio com rótulo: a decisão sai de q
 - **Hábito** (`habituate`): o mesmo estímulo repetido perde força e se recupera com o tempo (dez carinhos seguidos não
   valem dez).
 - **Temperamento** (`temperament`): multiplicadores de cada sentido, tirados da semente do bichinho. Dois bichinhos com
-  a mesma vida reagem diferente.
+  a mesma vida reagem diferente. O elemento também mexe nos sentidos (`tune`): o de brasa sente menos a bronca.
 - **Aprendizado de três fatores** (`trace` e `learn`): o que disparou junto antes de uma decisão fica marcado (o
   rastro); o elogio ou a bronca que vem depois reforça ou enfraquece essas ligações. Só as ligações que chegam nos
-  neurônios de decisão aprendem, por população, então o que o bichinho aprendeu cabe em poucos números.
+  neurônios de decisão aprendem assim, por população, então o que o bichinho aprendeu cabe em poucos números.
+- **Costume** (`mold`): cada tipo de cuidado (o cafuné, as cócegas, o castigo) muda aos poucos uma ligação entre um
+  sentido e um humor. O bichinho que vive de castigo passa a ficar triste com a bronca; o das cócegas, brincalhão com
+  o carinho. Quanto muda depende do jeito e do elemento dele (quem decide é o `pet.py`).
 - **Expectativa** (`expect`, Rescorla–Wagner): o quanto ele espera um petisco quando uma pipeline roda.
 
 As ideias (sentidos como neurônios de Poisson com hábito, populações de humor, inibição lateral entre os motores,
@@ -31,7 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 SENSES = ("fome", "sono", "tedio", "carinho", "bronca", "comida", "novidade", "raridade", "falha", "trabalho",
-          "comando", "visita", "rival", "vantagem", "vinculo")
+          "comando", "visita", "rival", "vantagem", "vinculo", "dor")
 MOODS = ("alerta", "foco", "curioso", "brincalhao", "calmo", "cansado", "frustrado", "triste")
 EXPRESS = ("festeja", "observa", "passeia", "pede", "cochila", "emburra", "murcha")  # o que ele faz na tela
 DECIDE = ("obedece", "teima")  # o treino
@@ -44,8 +47,8 @@ N = sum(SIZE.values())
 
 LABELS = {  # como a página chama cada população
     "fome": "Fome", "sono": "Sono", "tedio": "Tédio", "carinho": "Carinho", "bronca": "Bronca", "comida": "Comida",
-    "novidade": "Novidade", "raridade": "Carta rara", "falha": "Pipeline falhou", "trabalho": "Pipeline rodando",
-    "comando": "Comando", "visita": "Visita", "rival": "Rival", "vantagem": "Vantagem", "vinculo": "Vínculo",
+    "novidade": "Novidade", "raridade": "Carta rara", "falha": "Algo deu errado", "trabalho": "Pipeline rodando",
+    "comando": "Comando", "visita": "Companhia", "rival": "Rival", "vantagem": "Vantagem", "vinculo": "Vínculo", "dor": "Dor",
     "alerta": "Alerta", "foco": "Foco", "curioso": "Curioso", "brincalhao": "Brincalhão", "calmo": "Calmo",
     "cansado": "Cansado", "frustrado": "Frustrado", "triste": "Triste",
     "festeja": "Festejar", "observa": "Observar", "passeia": "Passear", "pede": "Pedir comida", "cochila": "Cochilar",
@@ -91,8 +94,14 @@ WIRING: dict[tuple[str, str], float] = {
     ("foco", "defende"): .5, ("calmo", "defende"): .5, ("rival", "defende"): .5,
     ("foco", "especial"): .6, ("brincalhao", "especial"): .5, ("curioso", "especial"): .4,
     ("cansado", "hesita"): .9, ("triste", "hesita"): .7, ("rival", "hesita"): .3, ("vinculo", "hesita"): -.6,
+    # a dor (a saúde baixa) derruba o humor
+    ("dor", "triste"): .8, ("dor", "cansado"): .6, ("dor", "brincalhao"): -.6,
+    # ligações que nascem sem peso e só existem pelo costume (`mold`): o que cada tipo de cuidado ensina
+    ("bronca", "foco"): 0.0, ("carinho", "foco"): 0.0, ("vinculo", "brincalhao"): 0.0, ("rival", "brincalhao"): 0.0,
+    ("comida", "curioso"): 0.0, ("tedio", "foco"): 0.0,
 }
 PLASTIC = tuple(k for k in WIRING if k[1] in DECIDE + FIGHT)  # as ligações que o elogio e a bronca mudam
+MOLDABLE = frozenset(f"{a}>{b}" for a, b in WIRING if a in SENSES and b in MOODS)  # as que o costume muda
 LATERAL = -1.1  # a inibição de um motor sobre os outros do grupo dele
 LEARN_MAX = 1.2  # o quanto uma ligação pode mudar, para cima ou para baixo
 
@@ -122,11 +131,13 @@ def temperament(seed: int) -> dict[str, float]:
     return {t: round(float(v), 2) for t, v in zip(TRAITS, rng.uniform(.6, 1.5, len(TRAITS)))}
 
 
-def _sense_gain(temper: dict[str, float]) -> dict[str, float]:
+def _sense_gain(temper: dict[str, float], tune: dict[str, float] | None = None) -> dict[str, float]:
     gain = dict.fromkeys(SENSES, 1.0)
     for trait, senses in TRAITS.items():
         for s in senses:
             gain[s] = float(temper.get(trait, 1.0))
+    for s, k in (tune or {}).items():  # o elemento: o que ele sente menos (ou mais)
+        gain[s] *= k
     return gain
 
 
@@ -169,11 +180,12 @@ class Activity:
 
 
 def run(seed: int, temper: dict[str, float], learned: dict[str, float] | None, senses: dict[str, float],
-        ms: int = 260, salt: int = 0) -> Activity:
-    """Roda a rede por `ms` milissegundos com os sentidos dados (0 a 1 cada; os que faltam valem 0)."""
+        ms: int = 260, salt: int = 0, tune: dict[str, float] | None = None) -> Activity:
+    """Roda a rede por `ms` milissegundos com os sentidos dados (0 a 1 cada; os que faltam valem 0). `tune` são os
+    multiplicadores do elemento, por sentido."""
     w = _weights(seed, tuple(sorted((learned or {}).items())))
     rng = np.random.default_rng([seed, 13, salt & 0xFFFFFFFF])
-    gain = _sense_gain(temper)
+    gain = _sense_gain(temper, tune)
     n_sense = sum(SIZE[s] for s in SENSES)
     p_fire = np.zeros(n_sense)
     for s in SENSES:
@@ -231,6 +243,21 @@ def learn(learned: dict[str, float], eligibility: dict[str, float], reward: floa
     out = dict(learned)
     for key, e in eligibility.items():
         value = max(-LEARN_MAX, min(LEARN_MAX, out.get(key, 0.0) + rate * reward * e))
+        if abs(value) < .005:
+            out.pop(key, None)
+        else:
+            out[key] = round(value, 3)
+    return out
+
+
+def mold(learned: dict[str, float], deltas: dict[str, float], scale: float = 1.0) -> dict[str, float]:
+    """O costume: soma `deltas` (ligação "sentido>humor" → quanto) vezes `scale` ao que ele aprendeu, dentro do mesmo
+    limite. Só vale para as ligações entre um sentido e um humor."""
+    out = dict(learned)
+    for key, d in deltas.items():
+        if key not in MOLDABLE:
+            raise KeyError(key)
+        value = max(-LEARN_MAX, min(LEARN_MAX, out.get(key, 0.0) + d * scale))
         if abs(value) < .005:
             out.pop(key, None)
         else:

@@ -1,23 +1,34 @@
 """O bichinho: um bicho virtual de 8 bits por conta, que nasce de uma pipeline, cresce com o cuidado e o treino, reage
-às pipelines da pessoa e encontra os bichinhos de quem ela acompanha (o rancho).
+às pipelines da pessoa, passeia por lugares onde encontra os bichinhos dos outros e, sem cuidado, morre.
 
 - **Nascer:** de uma pipeline pronta (o "disco": as cartas dela decidem o elemento, a aparência e as forças do
-  começo; a mesma pipeline dá sempre o mesmo bichinho) ou de um ovo do rancho, sem pipeline. Um bichinho ativo por
-  conta; o aposentado vai para o salão e deixa um décimo das forças para o próximo.
-- **Tempo:** a comida e a alegria caem devagar e a energia volta sozinha (mais rápido dormindo). Ninguém morre: as
-  barras param num piso e, depois de `HIBERNATE` sem cuidado, ele hiberna (nada mais cai, e acorda no primeiro
-  cuidado, sem castigo).
-- **Cuidar e treinar** (`act`): comida, carinho, bronca, brincar, descansar e o treino de uma das seis forças. No
-  treino quem decide é a rede neural dele (`petbrain`): obedece ou teima, conforme a fome, o sono, o humor e o
-  vínculo. O elogio ou a bronca logo depois ensina a rede (o que ele fez fica mais ou menos provável da próxima vez).
-- **Pipelines** (`absorb`): cada pipeline da pessoa que termina vira petisco, e a carta rara vira iguaria; a que
-  falha o deixa emburrado. Enquanto uma roda, ele fica olhando. É lido da tabela `runs` quando o dono abre a tela,
-  então vale também para as pipelines da linha de comando.
-- **Rancho:** os bichinhos das contas que a pessoa pode ver. Um carinho por dia em cada um e os desafios: a luta é
-  simulada aqui, jogada a jogada, com a rede de cada um escolhendo o golpe. Quem é desafiado nunca perde nada.
+  começo; a mesma pipeline dá sempre o mesmo bichinho) ou de um ovo do rancho, sem pipeline. A semente decide também o
+  que não se vê: o talento em cada força, o gosto por cada comida e brincadeira e quanto tempo ele vive. Um bichinho
+  ativo por conta; o que se aposenta ou morre vai para o salão e deixa um décimo das forças para o próximo.
+- **Tempo e morte** (`advance`): a comida e a alegria caem até zero. Com a comida no zero a saúde cai (a tristeza
+  também adoece, mais devagar) e, bem cuidado, ele sara. Saúde no zero, ele morre; e morre de velhice quando a vida
+  dele acaba. O dono é avisado antes (a fome, a doença, a velhice) pela varredura do servidor (`sweep`).
+- **Elemento:** não é fixo. Ele tem uma afinidade com cada elemento, que vem das cartas da pipeline de que nasceu, das
+  pipelines seguintes, do que come e de onde passa o tempo; o maior é o elemento dele e o segundo, quando chega perto,
+  aparece na cor. Cada elemento puxa uma força e segura outra, muda o que a rede sente (`tune`) e é forte contra dois
+  e fraco contra outros dois (`WHEEL`).
+- **Formas:** ao virar jovem ele ganha a forma da força mais treinada; adulto, a marca do jeito como foi criado
+  (mimado, disciplinado, arisco ou sereno); veterano, a segunda forma.
+- **Cuidar** (`act`): vários tipos de comida, de carinho, de bronca e de brincadeira. Cada bichinho gosta mais de uns
+  do que de outros (o temperamento e o elemento), e cada tipo molda as ligações da rede dele (`petbrain.mold`).
+- **Treinar** (`train`, `train_finish`): quem decide se ele obedece é a rede neural. Se obedece, o treino é um mini
+  jogo (um por força); a nota do jogo decide o quanto ele ganha, e ir bem reforça a obediência. O jogo fica mais fácil
+  conforme ele pratica. O elogio ou a bronca logo depois ensina a rede.
+- **Pipelines** (`absorb`): cada pipeline da pessoa que termina vira comida (da cor das cartas dela), moedas e
+  afinidade; a carta rara vira iguaria; a que falha o deixa emburrado.
+- **Lugares:** o rancho (a casa, só dele) e os lugares de fora, onde aparecem os bichinhos das contas que a pessoa pode
+  ver. Cada lugar de elemento dá afinidade e, de tempos em tempos, a comida de lá.
+- **Lutas:** simuladas aqui, jogada a jogada, com a rede de cada um escolhendo o golpe e o elemento pesando no dano.
+  Quem é desafiado nunca perde nada.
 
-O estado (as barras, as forças, o que aprendeu) fica num JSON em `pets.state`, e o tempo só anda quando alguém olha
-(`_open`): não existe trabalho de fundo. As horas dentro do estado são segundos desde 1970.
+O estado (as barras, as forças, o que aprendeu) fica num JSON em `pets.state`, e o tempo anda quando alguém olha
+(`_open`) ou quando a varredura passa. As horas dentro do estado são segundos desde 1970. As moedas são de brinquedo:
+não se compram nem valem nada fora daqui.
 """
 
 from __future__ import annotations
@@ -25,54 +36,213 @@ from __future__ import annotations
 import json
 import math
 import random
+import secrets
 import sqlite3
 import time
 import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, db, feed, games, notify, petart, petbrain
+from . import auth, feed, games, notify, petart, petbrain
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
                "velocidade": "Velocidade", "defesa": "Defesa"}
 STAT_MAX = 999
-ELEMENTS = {  # o elemento, como a página o chama, a força que ele puxa e as cores das cartas (de cada jogo) que o dão
-    "brasa": ("Brasa", "forca", ("Ruby", "R", "Fire", "Fighting", "Dragon")),
-    "mare": ("Maré", "inteligencia", ("Sapphire", "U", "Water", "Psychic")),
-    "folha": ("Folha", "vida", ("Emerald", "G", "Grass")),
-    "raio": ("Raio", "velocidade", ("Amber", "W", "Lightning")),
-    "sombra": ("Sombra", "destreza", ("Amethyst", "B", "Darkness", "Fairy")),
-    "rocha": ("Rocha", "defesa", ("Steel", "C", "Metal", "Colorless")),
-    "neutro": ("Do rancho", "vida", ()),
+# o elemento: o nome, a força que ele puxa (rende mais no treino), a que ele segura (rende menos), o que ele muda nos
+# sentidos da rede, o que isso quer dizer para quem lê e as cores das cartas (de cada jogo) que dão afinidade com ele
+ELEMENTS = {
+    "brasa": {"label": "Brasa", "pull": "forca", "damp": "defesa", "tune": {"bronca": .7, "rival": 1.25},
+              "text": "Liga menos para a bronca e se inflama diante de um rival.",
+              "colors": ("Ruby", "R", "Fire", "Fighting", "Dragon")},
+    "mare": {"label": "Maré", "pull": "inteligencia", "damp": "forca", "tune": {"falha": .6, "novidade": 1.15},
+             "text": "Não se abala quando algo dá errado e repara em tudo o que é novo.",
+             "colors": ("Sapphire", "U", "Water", "Psychic")},
+    "folha": {"label": "Folha", "pull": "vida", "damp": "velocidade", "tune": {"fome": .7},
+              "text": "Sente menos fome: a comida dele dura mais.", "colors": ("Emerald", "G", "Grass")},
+    "raio": {"label": "Raio", "pull": "velocidade", "damp": "vida", "tune": {"sono": .75, "tedio": 1.25},
+             "text": "Recupera a energia depressa, mas se entedia fácil.", "colors": ("Amber", "W", "Lightning")},
+    "sombra": {"label": "Sombra", "pull": "destreza", "damp": "inteligencia", "tune": {"visita": .7, "tedio": .7},
+               "text": "Fica bem sozinho: a alegria dele cai mais devagar.", "colors": ("Amethyst", "B", "Darkness", "Fairy")},
+    "rocha": {"label": "Rocha", "pull": "defesa", "damp": "destreza", "tune": {"dor": .6, "novidade": .8},
+              "text": "Aguenta a dor: adoece mais devagar.", "colors": ("Steel", "C", "Metal", "Colorless")},
+    "neutro": {"label": "Sem elemento", "pull": None, "damp": None, "tune": {}, "colors": (),
+               "text": "Ainda não puxou para nenhum elemento: as pipelines, a comida e os lugares decidem."},
 }
-ELEMENT_OF = {color: key for key, (_, _, colors) in ELEMENTS.items() for color in colors}
+ELEMENT_OF = {color: key for key, e in ELEMENTS.items() for color in e["colors"]}
+WHEEL = ("brasa", "folha", "rocha", "raio", "mare", "sombra")  # cada um é forte contra os dois seguintes da roda
+AFF_MIN = 6.0  # a afinidade que faz um elemento valer
+AFF_SWAP = 1.2  # outro elemento só toma o lugar quando passa do atual nesta proporção
+AFF_SECOND = .4  # o segundo elemento aparece a partir desta fração do primeiro
+PULL, DAMP, PULL2 = 1.3, .75, 1.12  # o quanto o treino rende na força puxada, na segurada e na puxada pelo segundo
 STAGES = (("filhote", "Filhote", 0, 1.2), ("jovem", "Jovem", 12, 1.0), ("adulto", "Adulto", 40, .8),
           ("veterano", "Veterano", 110, .5))  # a fase, o nome, a experiência que pede e o quanto o treino rende
+FORMS = {"vida": "Robusto", "forca": "Brutamontes", "inteligencia": "Sábio", "destreza": "Acrobata", "velocidade": "Alado",
+         "defesa": "Couraçado"}  # a forma que cada força dá ao corpo (petart)
+STYLES = {"mimado": "Dengoso", "disciplinado": "Disciplinado", "selvagem": "Arisco", "equilibrado": "Sereno"}
 DISC_KINDS = ("abertura", "cadastro")  # as pipelines que chocam um ovo (as que põem cartas na coleção)
 RUN_KINDS = ("abertura", "cadastro", "lacrados")  # as que ele acompanha
 
 HOUR = 3600.0
+DAY = 24 * HOUR
 FOOD_SPAN, JOY_SPAN = 48 * HOUR, 72 * HOUR  # o tempo de a barra cheia esvaziar
 ENERGY_AWAKE, ENERGY_ASLEEP = 16 * HOUR, 6 * HOUR  # o tempo de a energia encher
-FLOOR = 15.0  # as barras não caem sozinhas abaixo disso
-HIBERNATE = 10 * 24 * HOUR
+STARVE, GRIEF, HEAL = 5 * DAY, 10 * DAY, 2 * DAY  # a saúde cheia acaba em: sem comida, sem alegria; e volta em
+HEAL_FOOD, HEAL_JOY = 30.0, 20.0  # ele só sara acima disto
+SPAN_DAYS = (45, 80)  # quanto vive um bichinho (a semente decide)
+STEP = 900.0  # o passo da conta do tempo
+WARN_FOOD, WARN_HEALTH, WARN_AGE = 15.0, 50.0, .9  # quando o dono é avisado
 NAP = 4 * HOUR
 JUDGE = 600.0  # o elogio ou a bronca valem para o treino dos últimos dez minutos
+GAME_TIME = 600.0  # o tempo para terminar o mini jogo
 STIM_TAU = {"novidade": 1800.0, "raridade": 1800.0, "falha": 1800.0}  # quanto dura um estímulo; os outros, `CARE_TAU`
 CARE_TAU = 600.0
-TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY = 15, 15, 10
+TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY, TRAVEL_ENERGY = 15, 15, 10, 8
+STAY_AFF, STAY_FIND, STAY_FINDS = 2 * HOUR, 6 * HOUR, 3  # no lugar de um elemento: 1 de afinidade a cada, 1 achado a cada, até
 BATTLES_DAY = 5
 ROUNDS = 15
 NAME_MAX = 16
 SYNC_MAX = 20  # pipelines absorvidas por leitura (o resto fica para a próxima)
 DIARY = 30
 RANCH = 30
+NEIGHBORS = 6  # bichinhos de outras pessoas na cena de um lugar
 SYLLABLES = ("bo", "lu", "ti", "ka", "mi", "zu", "pe", "ra", "no", "fi", "gu", "xo", "le", "da", "tu", "vi")
+
+# a comida: o que enche, o que alegra, o preço na loja (0: não se compra, é de graça) e o elemento que ela puxa
+ITEMS = {
+    "racao": {"label": "Ração", "food": 30, "joy": 0, "price": 0, "text": "Mata a fome, sem graça. Nunca acaba."},
+    "biscoito": {"label": "Biscoito", "food": 20, "joy": 12, "price": 5, "text": "O petisco de sempre."},
+    "pimenta": {"label": "Pimenta", "food": 15, "joy": 10, "price": 8, "element": "brasa", "text": "Arde: puxa para a Brasa."},
+    "alga": {"label": "Alga", "food": 15, "joy": 10, "price": 8, "element": "mare", "text": "Salgada: puxa para a Maré."},
+    "fruta": {"label": "Fruta", "food": 15, "joy": 10, "price": 8, "element": "folha", "text": "Doce: puxa para a Folha."},
+    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 8, "element": "raio", "text": "Dá um pique: puxa para o Raio."},
+    "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 8, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
+    "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 8, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
+    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 40, "text": "Vem das cartas raras: fortalece e dá mais um dia de vida."},
+    "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 15, "text": "Amargo, mas devolve a saúde."},
+}
+ITEM_AFF = 2.0  # a afinidade que uma comida de elemento dá
+REMEDY = 40  # a saúde que o remédio devolve
+START_ITEMS = {"biscoito": 2}
+START_COINS = 10
+# o carinho: o que dá, o traço do temperamento que faz gostar, os elementos que gostam mais (+) e menos (-), o quanto
+# vale como elogio depois de um treino e as ligações da rede que o costume molda
+PETTING = {
+    "cafune": {"label": "Cafuné", "text": "Acalma.", "joy": 8, "spoil": 3, "trait": "carinhoso", "plus": ("mare", "folha"),
+               "minus": ("brasa",), "praise": .7, "mold": {"carinho>calmo": .04}},
+    "elogio": {"label": "Elogio", "text": "O que mais ensina depois de um treino.", "joy": 5, "spoil": 1, "respect": 1,
+               "trait": "valente", "plus": ("brasa", "rocha"), "minus": (), "praise": 1.0, "mold": {"carinho>foco": .05}},
+    "cocegas": {"label": "Cócegas", "text": "Agita: alegra muito e cansa um pouco.", "joy": 12, "spoil": 2, "energy": -3,
+                "trait": "curioso", "plus": ("raio",), "minus": ("rocha", "sombra"), "praise": .5,
+                "mold": {"carinho>brincalhao": .05, "carinho>calmo": -.03}},
+    "abraco": {"label": "Abraço", "text": "Aproxima e faz bem à saúde.", "joy": 6, "spoil": 4, "health": 2, "trait": "carinhoso",
+               "plus": ("folha",), "minus": ("sombra",), "praise": .7, "mold": {"vinculo>calmo": .04, "carinho>triste": -.04}},
+}
+# a bronca: a força dela. O quanto ele sente depende de quão sensível ele é (o temperamento e o elemento)
+SCOLDS = {
+    "olhar": {"label": "Olhar sério", "text": "Leve: só os sensíveis entendem.", "force": .4},
+    "voz": {"label": "Voz firme", "text": "Na medida para a maioria.", "force": .7},
+    "castigo": {"label": "Castigo", "text": "Forte: ensina os cabeças-duras e machuca os sensíveis.", "force": 1.0},
+}
+SCOLD_DEAF, SCOLD_HARSH = .35, .9  # sentiu menos do que isto: nem ligou; mais do que isto: passou do ponto
+# a brincadeira: a força que ela exercita (o mini jogo dessa força fica mais fácil) e o que o costume molda
+PLAYS = {
+    "bola": {"label": "Bola", "stat": "velocidade", "text": "Correr atrás da bola.", "mold": {"tedio>brincalhao": .04}},
+    "cabo": {"label": "Cabo de guerra", "stat": "forca", "text": "Puxar a corda.", "mold": {"rival>brincalhao": .04}},
+    "esconde": {"label": "Esconde-esconde", "stat": "destreza", "text": "Achar e se esconder.", "mold": {"novidade>curioso": .04}},
+    "enigma": {"label": "Enigma", "stat": "inteligencia", "text": "Descobrir onde está o petisco.", "mold": {"tedio>foco": .05}},
+    "danca": {"label": "Dança", "stat": "vida", "text": "Dançar até perder o fôlego.", "mold": {"vinculo>brincalhao": .04}},
+    "almofadas": {"label": "Guerra de almofadas", "stat": "defesa", "text": "Aguentar almofadadas.", "mold": {"rival>frustrado": -.04}},
+}
+PLAY_SKILL = .04  # o quanto uma brincadeira treina a prática da força dela
+# o mini jogo de cada força (a página desenha e joga; aqui ficam o nome e a explicação)
+GAMES = {
+    "forca": {"key": "quebra", "label": "Quebra-pedra", "how": "Toque quando a barra estiver na faixa clara. São três golpes."},
+    "velocidade": {"key": "corrida", "label": "Corrida", "how": "Toque sem parar para ele cruzar a linha antes de o tempo acabar."},
+    "destreza": {"key": "pega", "label": "Pega-fruta", "how": "Segure de um lado ou do outro (ou as setas) para ele andar até onde a fruta cai."},
+    "inteligencia": {"key": "memoria", "label": "Memória", "how": "Veja a sequência acender e repita na mesma ordem."},
+    "defesa": {"key": "escudo", "label": "Escudo", "how": "Toque no lado de onde vem a pedra antes de ela chegar."},
+    "vida": {"key": "folego", "label": "Fôlego", "how": "Segure para subir e solte para descer: mantenha a bolha dentro da faixa."},
+}
+GAME_DONE, GAME_FAIL = .6, .3  # a nota que completa o treino e a que conta como falha
+# os lugares: o rancho é a casa (só o dono o vê lá); nos outros aparecem os bichinhos das contas que a pessoa pode ver
+PLACES = {
+    "rancho": {"label": "Rancho", "text": "A casa dele: descansa e sara mais rápido. Aqui ele fica sozinho."},
+    "praca": {"label": "Praça", "text": "Onde os bichinhos se encontram: a alegria cai mais devagar."},
+    "vulcao": {"label": "Vulcão", "element": "brasa", "item": "pimenta", "text": "Quente: dá afinidade com a Brasa e pimentas."},
+    "praia": {"label": "Praia", "element": "mare", "item": "alga", "text": "Dá afinidade com a Maré e algas."},
+    "bosque": {"label": "Bosque", "element": "folha", "item": "fruta", "text": "Dá afinidade com a Folha e frutas."},
+    "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá afinidade com o Raio e mel."},
+    "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá afinidade com a Sombra e amoras."},
+    "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá afinidade com a Rocha e castanhas."},
+}
+HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais forte
+CAUSES = {"fome": "de fome", "tristeza": "de tristeza", "velhice": "de velhice"}
 
 
 class Limit(Exception):
     """O limite do dia (desafios, carinho no bichinho de alguém)."""
+
+
+# --- o que a semente decide -----------------------------------------------------------------------
+
+def aptitude(seed: int) -> dict[str, float]:
+    """O talento em cada força, de 0,6 a 1,6: o quanto o treino dela rende para este bichinho."""
+    rng = random.Random(seed ^ 0xA9717)
+    return {s: round(rng.uniform(.6, 1.6), 2) for s in STATS}
+
+
+def lifespan(seed: int) -> float:
+    """Quanto ele vive, em segundos."""
+    return random.Random(seed ^ 0x71DA).uniform(*SPAN_DAYS) * DAY
+
+
+def edge(mine: str | None, theirs: str | None) -> int:
+    """A roda dos elementos: 1 quando `mine` é forte contra `theirs`, -1 quando é fraco, 0 no resto."""
+    if mine not in WHEEL or theirs not in WHEEL:
+        return 0
+    gap = (WHEEL.index(theirs) - WHEEL.index(mine)) % len(WHEEL)
+    return 1 if gap in (1, 2) else -1 if gap in (4, 5) else 0
+
+
+def taste(seed: int, element: str, item: str) -> float:
+    """O quanto ele gosta de uma comida, de -1 (detesta) a 1 (adora): a semente, o guloso que ele é e o elemento (a
+    comida do elemento dele agrada; a do elemento que o vence, não)."""
+    if item == "racao":
+        return 0.0
+    if item == "remedio":
+        return -.5
+    value = random.Random(f"{seed}:gosto:{item}").uniform(-.5, .8) + (petbrain.temperament(seed)["guloso"] - 1) * .5
+    of = ITEMS[item].get("element")
+    if of and of == element:
+        value += .6
+    elif of and edge(of, element) > 0:
+        value -= .7
+    if item == "iguaria":
+        value += .5
+    return round(max(-1.0, min(1.0, value)), 2)
+
+
+def taste_label(value: float) -> str:
+    return "adora" if value >= .5 else "gosta" if value >= 0 else "torce o nariz" if value >= -.4 else "detesta"
+
+
+def fondness(seed: int, element: str, kind: str) -> float:
+    """O quanto ele gosta de um tipo de carinho ou de brincadeira, de 0,4 a 1,8."""
+    if kind in PETTING:
+        spec = PETTING[kind]
+        value = petbrain.temperament(seed)[spec["trait"]]
+        value *= 1.25 if element in spec["plus"] else .75 if element in spec["minus"] else 1.0
+    else:
+        stat = PLAYS[kind]["stat"]
+        value = random.Random(f"{seed}:brinca:{kind}").uniform(.6, 1.4)
+        value *= 1.25 if ELEMENTS[element]["pull"] == stat else .8 if ELEMENTS[element]["damp"] == stat else 1.0
+    return round(max(.4, min(1.8, value)), 2)
+
+
+def sensitivity(seed: int, element: str) -> float:
+    """O quanto ele sente uma bronca."""
+    return petbrain.temperament(seed)["sensivel"] * ELEMENTS[element]["tune"].get("bronca", 1.0)
 
 
 # --- o estado e o tempo ---------------------------------------------------------------------------
@@ -93,27 +263,90 @@ def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
     return max(low, min(high, value))
 
 
-def _fresh(stats: dict[str, int], now: float) -> dict:
-    return {"at": now, "cared_at": now, "food": 70.0, "joy": 70.0, "energy": 80.0, "spoil": 30.0, "respect": 30.0,
-            "stats": stats, "xp": 0, "treats": {"petisco": 1, "iguaria": 0}, "stim": {}, "habit": {}, "learned": {},
-            "last": None, "expect": .5, "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "n": 0}
+def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] | None = None) -> dict:
+    return {"v": 2, "at": now, "born": now, "span": lifespan(seed), "food": 70.0, "joy": 70.0, "energy": 80.0, "health": 100.0,
+            "spoil": 30.0, "respect": 30.0, "stats": stats, "xp": 0, "skill": dict.fromkeys(STATS, 0.0),
+            "trained": dict.fromkeys(STATS, 0.0), "items": dict(START_ITEMS), "coins": START_COINS, "aff": dict(aff or {}),
+            "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
+            "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
+            "place": "rancho", "stay": {"at": now, "aff": 0, "finds": 0}, "dead": None, "warn": {}, "n": 0}
 
 
-def advance(state: dict, now: float) -> dict:
-    """Leva as barras até `now`. Depois de `HIBERNATE` sem cuidado o tempo para (ele hiberna)."""
-    start, end = state["at"], min(now, state["cared_at"] + HIBERNATE)
-    if end > start:
-        asleep = max(0.0, min(end, state["sleep_until"]) - start)
-        awake = (end - start) - asleep
-        for key, lost in (("food", 100 * (awake + asleep / 2) / FOOD_SPAN), ("joy", 100 * awake / JOY_SPAN)):
-            state[key] = max(min(state[key], FLOOR), state[key] - lost)
-        state["energy"] = _clamp(state["energy"] + 100 * awake / ENERGY_AWAKE + 100 * asleep / ENERGY_ASLEEP)
-    state["at"] = max(start, now)
+def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
+    """Traz para o formato atual o estado de um bichinho de antes (o da primeira versão, sem saúde nem lugares). O tempo
+    parado não é cobrado: ele recomeça alimentado, de `now`."""
+    if state.get("v") == 2:
+        return state
+    try:
+        born = datetime.fromisoformat(row["born_at"]).timestamp()
+    except (TypeError, ValueError):
+        born = now
+    base = _fresh(state.get("stats") or dict.fromkeys(STATS, 10), now, row["seed"])
+    treats = state.pop("treats", None) or {}
+    for key, value in state.items():
+        if key in base and key not in ("at", "items"):
+            base[key] = value
+    base.update(born=min(born, now), at=now, food=max(50.0, base["food"]), joy=max(50.0, base["joy"]),
+                items={"biscoito": int(treats.get("petisco", 0)), "iguaria": int(treats.get("iguaria", 0))})
+    base["span"] = max(base["span"], now - base["born"] + 30 * DAY)  # quem veio de antes ganha pelo menos mais um mês
+    if row["element"] in WHEEL:
+        base["aff"] = {row["element"]: 2 * AFF_MIN}
+    stage = stage_of(base["xp"])[0]
+    ranked = sorted(STATS, key=lambda s: -base["stats"][s])
+    if stage != "filhote":
+        base["form"] = base["form"] if base["form"] in STATS else ranked[0]
+    else:
+        base["form"] = None
+    if stage in ("adulto", "veterano"):
+        base["style"] = _style(base)
+    if stage == "veterano":
+        base["form2"] = next(s for s in ranked if s != base["form"])
+    return base
+
+
+def advance(state: dict, now: float, element: str = "neutro") -> dict:
+    """Leva o estado até `now`, em passos: as barras, a saúde, o que o lugar dá e, se for o caso, a morte (`dead`)."""
+    if state["dead"]:
+        return state
+    place = PLACES.get(state["place"], PLACES["rancho"])
+    home = state["place"] == "rancho"
+    food_k = (.8 if element == "folha" else 1.0) / FOOD_SPAN
+    joy_k = (.6 if state["place"] == "praca" else 1.0) * (.8 if element == "sombra" else 1.0) / JOY_SPAN
+    rest_k = (1.25 if home else 1.0) * (1.3 if element == "raio" else 1.0)
+    ill_k = .8 if element == "rocha" else 1.0
+    t, end = state["at"], now
+    while t < end and not state["dead"]:
+        dt = min(STEP, end - t)
+        if t + dt > state["born"] + state["span"]:
+            dt = max(0.0, state["born"] + state["span"] - t)
+        asleep = min(dt, max(0.0, state["sleep_until"] - t))
+        awake = dt - asleep
+        state["food"] = _clamp(state["food"] - 100 * (awake + asleep / 2) * food_k)
+        state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k)
+        state["energy"] = _clamp(state["energy"] + 100 * rest_k * (awake / ENERGY_AWAKE + asleep / ENERGY_ASLEEP))
+        if state["food"] <= 0 or state["joy"] <= 0:
+            lost = (dt / STARVE if state["food"] <= 0 else 0) + (dt / GRIEF if state["joy"] <= 0 else 0)
+            state["health"] = _clamp(state["health"] - 100 * lost * ill_k)
+        elif state["food"] > HEAL_FOOD and state["joy"] > HEAL_JOY:
+            state["health"] = _clamp(state["health"] + 100 * dt * (1.5 if home else 1.0) / HEAL)
+        t += dt
+        if state["health"] <= 0:
+            state["dead"] = {"at": t, "cause": "fome" if state["food"] <= 0 else "tristeza"}
+        elif t >= state["born"] + state["span"]:
+            state["dead"] = {"at": t, "cause": "velhice"}
+    stay = state["stay"]
+    if place.get("element") and not state["dead"]:  # o lugar de um elemento: a afinidade e os achados
+        spent = max(0.0, now - stay["at"])
+        gain = int(spent // STAY_AFF) - stay["aff"]
+        if gain > 0:
+            state["aff"][place["element"]] = round(state["aff"].get(place["element"], 0.0) + gain, 2)
+            stay["aff"] += gain
+        finds = min(STAY_FINDS, int(spent // STAY_FIND)) - stay["finds"]
+        if finds > 0:
+            state["items"][place["item"]] = state["items"].get(place["item"], 0) + finds
+            stay["finds"] += finds
+    state["at"] = max(state["at"], state["dead"]["at"] if state["dead"] else now)
     return state
-
-
-def hibernating(state: dict, now: float) -> bool:
-    return now - state["cared_at"] > HIBERNATE
 
 
 def asleep(state: dict, now: float) -> bool:
@@ -129,17 +362,63 @@ def stage_of(xp: int) -> tuple[str, str, int, float]:
     return [s for s in STAGES if xp >= s[2]][-1]
 
 
+def age_days(state: dict, now: float) -> int:
+    return int(max(0.0, (state["dead"]["at"] if state["dead"] else now) - state["born"]) // DAY)
+
+
+def _style(state: dict) -> str:
+    """O jeito como foi criado, pelo mimo, pelo respeito e pelo vínculo."""
+    if bond(state) < 35:
+        return "selvagem"
+    if state["spoil"] - state["respect"] > 12:
+        return "mimado"
+    if state["respect"] - state["spoil"] > 12:
+        return "disciplinado"
+    return "equilibrado"
+
+
+def kind_label(state: dict) -> str | None:
+    """A forma dele em palavras: "Sábio Arisco", "Alado"."""
+    parts = [FORMS.get(state["form"]), STYLES.get(state["style"])]
+    return " ".join(p for p in parts if p) or None
+
+
 def active(con: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
     return con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL ORDER BY id DESC LIMIT 1",
                        (user_id,)).fetchone()
 
 
+def _stored(row: sqlite3.Row, now: float) -> dict:
+    """O estado como está guardado, no formato atual, sem andar o tempo (o salão)."""
+    return _upgrade(row, json.loads(row["state"]), now)
+
+
 def _open(row: sqlite3.Row, now: float) -> dict:
-    return advance(json.loads(row["state"]), now)
+    return advance(_stored(row, now), now, row["element"])
 
 
-def _save(con: sqlite3.Connection, pet_id: int, state: dict, now: float) -> None:
-    con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), pet_id))
+def _element(row: sqlite3.Row, state: dict) -> str:
+    """O elemento de agora, pela afinidade: o atual só perde o lugar para um que o passe com folga. Atualiza o segundo
+    elemento no estado."""
+    aff = {k: v for k, v in state["aff"].items() if k in WHEEL and v > 0}
+    current = row["element"] if row["element"] in ELEMENTS else "neutro"
+    top = max(aff, key=lambda k: (aff[k], k), default=None)
+    if top and aff[top] >= AFF_MIN and top != current and aff[top] > aff.get(current, 0.0) * AFF_SWAP:
+        current = top
+    rest = sorted((k for k in aff if k != current), key=lambda k: (-aff[k], k))
+    second = rest[0] if rest and current != "neutro" else None
+    state["element2"] = second if second and aff[second] >= max(AFF_MIN * .6, aff.get(current, 0.0) * AFF_SECOND) else None
+    return current
+
+
+def _save(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> str:
+    """Grava o estado, o elemento (que a afinidade pode ter mudado, com a linha no diário) e o lugar. Devolve o elemento."""
+    element = _element(row, state)
+    if element != row["element"]:
+        _event(con, row, "element", f"{row['name']} mudou de elemento: agora é de {ELEMENTS[element]['label']}.", now)
+    con.execute("UPDATE pets SET state = ?, updated_at = ?, element = ?, place = ? WHERE id = ?",
+                (json.dumps(state), _iso(now), element, state["place"], row["id"]))
+    return element
 
 
 def _event(con: sqlite3.Connection, row: sqlite3.Row, kind: str, text: str, now: float, ref: str | None = None,
@@ -171,11 +450,75 @@ def _gain(state: dict, stat: str, amount: float) -> int:
 
 
 def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, now: float) -> None:
+    """A passagem de fase, com a forma que ela traz: jovem, a da força mais treinada; adulto, a marca do jeito como foi
+    criado; veterano, a segunda forma."""
     key, label, _, _ = stage_of(state["xp"])
-    if key != before:
-        if key in ("adulto", "veterano") and not state["form"]:
-            state["form"] = max(STATS, key=lambda s: state["stats"][s])  # o que o treino mais puxou muda o corpo
-        _event(con, row, "grow", f"{row['name']} cresceu: agora é {label.lower()}.", now)
+    if key == before:
+        return
+    ranked = sorted(STATS, key=lambda s: (-state["trained"][s], -state["stats"][s]))
+    text = f"{row['name']} cresceu: agora é {label.lower()}."
+    if key != "filhote" and not state["form"]:
+        state["form"] = ranked[0]
+        text = f"{row['name']} virou {label.lower()} e ganhou a forma de {FORMS[state['form']]} (o que mais treinou: {STAT_LABELS[state['form']].lower()})."
+    if key in ("adulto", "veterano") and not state["style"]:
+        state["style"] = _style(state)
+        text = f"{row['name']} virou {label.lower()}: saiu {STYLES[state['style']]}, do jeito como foi criado."
+    if key == "veterano" and not state["form2"]:
+        state["form2"] = next(s for s in ranked if s != state["form"])
+        text = f"{row['name']} virou veterano e ganhou a segunda forma, de {FORMS[state['form2']]}."
+    _event(con, row, "grow", text, now)
+
+
+# --- morrer ---------------------------------------------------------------------------------------
+
+def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
+    """Leva para o salão o bichinho que morreu: a linha no diário e o aviso para o dono. Devolve a frase."""
+    at, cause = state["dead"]["at"], state["dead"]["cause"]
+    days = age_days(state, at)
+    text = f"{row['name']} morreu {CAUSES[cause]}, com {days} dia{'s' if days != 1 else ''}."
+    _event(con, row, "death", text, at)
+    con.execute("UPDATE pets SET retired_at = ?, state = ?, updated_at = ? WHERE id = ?", (_iso(at), json.dumps(state), _iso(at), row["id"]))
+    notify.add(con, row["user_id"], "pet", text + " Ele está no salão, e o próximo ovo herda um décimo das forças dele.",
+               link="#/inicio/bichinho")
+    return text
+
+
+def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
+    """A varredura do servidor: enterra quem morreu e avisa o dono, uma vez por episódio, da fome, da doença e da
+    velhice. Devolve quantos avisos saíram (para o servidor acordar o envio ao celular)."""
+    now, sent = _ts(now), 0
+    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL").fetchall():
+        state = _open(row, now)
+        name = row["name"]
+        texts = []
+        if not state["dead"]:
+            old = (now - state["born"]) > WARN_AGE * state["span"]
+            checks = (("fome", state["food"] < WARN_FOOD, f"{name} está com fome. Sem comida ele adoece."),
+                      ("doente", state["health"] < WARN_HEALTH, f"{name} está doente. Comida, carinho e um remédio o salvam."),
+                      ("velho", old, f"{name} está velhinho: restam poucos dias com ele."))
+            warn = dict(state["warn"])
+            for key, on, text in checks:
+                if on and not warn.get(key):
+                    warn[key] = True
+                    texts.append(text)
+                elif not on and warn.get(key):
+                    warn.pop(key)
+            if warn == state["warn"]:
+                continue
+            state["warn"] = warn
+        with con:  # só grava se ninguém mexeu no bichinho enquanto a conta era feita (o dono cuidando na mesma hora)
+            if state["dead"]:
+                if con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ? AND state = ? AND retired_at IS NULL",
+                               (row["id"], row["state"])).rowcount:
+                    _bury(con, row, state)
+                    sent += 1
+                continue
+            if con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
+                           (json.dumps(state), _iso(now), row["id"], row["state"])).rowcount:
+                for text in texts:
+                    notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+                    sent += 1
+    return sent
 
 
 # --- nascer ---------------------------------------------------------------------------------------
@@ -195,7 +538,8 @@ def _run_cards(con: sqlite3.Connection, run_id: int) -> list[sqlite3.Row]:
 
 
 def _disc(con: sqlite3.Connection, run: sqlite3.Row) -> dict | None:
-    """O que nasce de uma pipeline: o elemento (a cor que mais aparece), a semente e as forças do começo."""
+    """O que nasce de uma pipeline: o elemento (a cor que mais aparece), a afinidade com cada um, a semente e as forças
+    do começo (a semente espalha bastante: cada um nasce bom numa coisa)."""
     cards = _run_cards(con, run["id"])
     if not cards:
         return None
@@ -203,18 +547,26 @@ def _disc(con: sqlite3.Connection, run: sqlite3.Row) -> dict | None:
     element = found.most_common(1)[0][0] if found else "neutro"
     seed = zlib.crc32(f"{run['id']}:{','.join(sorted(c['card_id'] for c in cards))}".encode())
     rng = random.Random(seed)
-    stats = {s: 10 + rng.randrange(9) for s in STATS}
+    stats = {s: 6 + rng.randrange(19) for s in STATS}
     for key, n in found.items():  # cada cor do booster puxa a força dela
-        stats[ELEMENTS[key][1]] += min(10, n // 2)
-    stats[ELEMENTS[element][1]] += 6 + min(10, round(math.log2(1 + sum(c["price_usd"] or 0 for c in cards)) * 1.5))
+        stats[ELEMENTS[key]["pull"]] += min(10, n // 2)
+    if element != "neutro":
+        stats[ELEMENTS[element]["pull"]] += 6 + min(10, round(math.log2(1 + sum(c["price_usd"] or 0 for c in cards)) * 1.5))
     stats["vida"] += min(10, len(cards) // 6)
+    aff = {k: float(min(12, n)) for k, n in found.items()}
+    if element != "neutro":
+        aff[element] = max(aff[element], AFF_MIN) + 2
     return {"run_id": run["id"], "game": run["game"] or "lorcana", "cards": len(cards), "element": element, "seed": seed,
-            "stats": stats}
+            "stats": stats, "aff": aff}
 
 
 def suggest(seed: int) -> str:
     rng = random.Random(seed ^ 0x5EED)
     return "".join(rng.choice(SYLLABLES) for _ in range(rng.choice((2, 2, 3)))).capitalize()
+
+
+def _egg(seed: int, element: str) -> dict:
+    return {"palette": petart.palette(seed, element), "frames": petart.egg(seed)}
 
 
 def discs(con: sqlite3.Connection, user_id: int, limit: int = 12) -> list[dict]:
@@ -232,8 +584,8 @@ def discs(con: sqlite3.Connection, user_id: int, limit: int = 12) -> list[dict]:
         except Exception:
             game = d["game"]
         out.append({"run_id": d["run_id"], "game": game, "cards": d["cards"], "at": run["at"], "element": d["element"],
-                    "element_label": ELEMENTS[d["element"]][0], "suggest": suggest(d["seed"]),
-                    "egg": {"palette": list(petart.PALETTES[d["element"]]), "frames": petart.egg(d["seed"])}})
+                    "element_label": ELEMENTS[d["element"]]["label"], "suggest": suggest(d["seed"]),
+                    "egg": _egg(d["seed"], d["element"])})
         if len(out) >= limit:
             break
     return out
@@ -257,27 +609,27 @@ def _ranch_seed(con: sqlite3.Connection, user_id: int) -> int:
 def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, now: float | None = None) -> int:
     """Choca o ovo: de uma pipeline pronta da pessoa ou, sem pipeline, um ovo do rancho."""
     now, name = _ts(now), _name(name)
-    if active(con, user_id) is not None:
+    if _living(con, user_id, now) is not None:
         raise ValueError("Você já tem um bichinho. Aposente o atual para chocar outro.")
     if run_id is None:
         seed = _ranch_seed(con, user_id)
         rng = random.Random(seed)
-        disc = {"game": None, "element": "neutro", "seed": seed, "stats": {s: 10 + rng.randrange(7) for s in STATS}}
+        disc = {"game": None, "element": "neutro", "seed": seed, "stats": {s: 6 + rng.randrange(17) for s in STATS}, "aff": {}}
     else:
         run = con.execute(f"SELECT id, game FROM runs WHERE id = ? AND user_id = ? AND status = 'done'"
                           f" AND kind IN ({','.join('?' * len(DISC_KINDS))})", (run_id, user_id, *DISC_KINDS)).fetchone()
         disc = _disc(con, run) if run else None
         if disc is None:
             raise LookupError("Essa pipeline não tem cartas para chocar. Escolha outra ou use o ovo do rancho.")
-    state = _fresh(disc["stats"], now)
+    state = _fresh(disc["stats"], now, disc["seed"], disc["aff"])
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
-    if elder:  # a herança: um décimo das forças do último aposentado
+    if elder:  # a herança: um décimo das forças do último que foi para o salão
         for stat, value in json.loads(elder["state"])["stats"].items():
             _gain(state, stat, value * .1)
     with con:
-        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at)"
-                          " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place)"
+                          " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rancho')",
                           (user_id, name, disc["game"], run_id, disc["element"], disc["seed"], _iso(now), json.dumps(state), _iso(now)))
         row = con.execute("SELECT * FROM pets WHERE id = ?", (cur.lastrowid,)).fetchone()
         origin = f"da pipeline #{run_id}" if run_id else "de um ovo do rancho"
@@ -286,32 +638,47 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
     return row["id"]
 
 
+def _living(con: sqlite3.Connection, user_id: int, now: float) -> tuple[sqlite3.Row, dict] | None:
+    """O bichinho ativo da conta com o estado em `now`. Se ele morreu nesse meio tempo, é enterrado aqui e não há mais
+    bichinho ativo."""
+    row = active(con, user_id)
+    if row is None:
+        return None
+    state = _open(row, now)
+    if state["dead"]:
+        with con:
+            _bury(con, row, state)
+        return None
+    return row, state
+
+
+def _mine(con: sqlite3.Connection, user_id: int, now: float) -> tuple[sqlite3.Row, dict]:
+    found = _living(con, user_id, now)
+    if found is None:
+        raise LookupError("Você não tem um bichinho agora. Choque um ovo no Início.")
+    return found
+
+
 def rename(con: sqlite3.Connection, user_id: int, name: str) -> None:
-    row = _mine(con, user_id)
+    row, _ = _mine(con, user_id, _ts(None))
     with con:
         con.execute("UPDATE pets SET name = ? WHERE id = ?", (_name(name), row["id"]))
 
 
-def _mine(con: sqlite3.Connection, user_id: int) -> sqlite3.Row:
-    row = active(con, user_id)
-    if row is None:
-        raise LookupError("Você ainda não tem um bichinho. Choque um ovo no Início.")
-    return row
-
-
 def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> None:
     """Aposenta o bichinho: ele vai para o salão, e o próximo herda um décimo das forças dele."""
-    now, row = _ts(now), _mine(con, user_id)
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
     with con:
         _event(con, row, "retire", f"{row['name']} se aposentou e foi para o salão.", now)
-        con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(_open(row, now)), row["id"]))
+        con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
 
 
 # --- as pipelines ---------------------------------------------------------------------------------
 
 def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
-    """Passa para o bichinho as pipelines da pessoa que terminaram (ou falharam) desde que ele nasceu, uma vez cada.
-    Devolve se algo mudou."""
+    """Passa para o bichinho as pipelines da pessoa que terminaram (ou falharam) desde que ele nasceu, uma vez cada: a
+    comida da cor das cartas, as moedas, a afinidade e, com carta rara, a iguaria. Devolve se algo mudou."""
     runs = con.execute(
         "SELECT id, status, game FROM runs r WHERE user_id = ? AND status IN ('done', 'failed')"
         f" AND kind IN ({','.join('?' * len(RUN_KINDS))}) AND COALESCE(finished_at, created_at) >= ?"
@@ -319,6 +686,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         " AND NOT EXISTS (SELECT 1 FROM pet_events e WHERE e.pet_id = ? AND e.kind = 'run' AND e.ref = r.id || ':' || r.status)"
         " ORDER BY id LIMIT ?", (row["user_id"], *RUN_KINDS, row["born_at"], row["id"], SYNC_MAX)).fetchall()
     before = stage_of(state["xp"])[0]
+    by_element = {p["element"]: p["item"] for p in PLACES.values() if p.get("element")}
     for run in runs:
         ref, link = f"{run['id']}:{run['status']}", f"#/pipelines/{run['id']}"
         if run["status"] == "failed":
@@ -333,16 +701,24 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         except Exception:
             ranks = []
         find = any((c["price_usd"] or 0) >= 10 for c in cards) or any(r >= 3 for r in ranks)
-        treats = 1 + min(2, len(cards) // 12)
-        text = f"A pipeline #{run['id']} terminou: {treats} petisco{'s' if treats > 1 else ''}"
+        found = _elements(c["ink"] for c in cards)
+        got = Counter({"biscoito": 1 + min(2, len(cards) // 12)})
+        for key, _ in found.most_common(2):
+            got[by_element[key]] += 1
         if find:
-            text += " e 1 iguaria (saiu carta rara)"
+            got["iguaria"] += 1
+        coins = 5 + min(10, len(cards) // 6) + (10 if find else 0)
+        items = ", ".join(f"{n} {ITEMS[k]['label'].lower()}" for k, n in got.items())
+        text = f"A pipeline #{run['id']} terminou: {items} e {coins} moedas" + (" (saiu carta rara)" if find else "")
         if not _event(con, row, "run", text + ".", now, ref, link):
             continue
-        state["treats"]["petisco"] += treats
-        state["treats"]["iguaria"] += 1 if find else 0
-        if run["game"] == row["game"] and row["element"] != "neutro":  # as cartas do elemento dele o fortalecem
-            _gain(state, ELEMENTS[row["element"]][1], min(5, _elements(c["ink"] for c in cards)[row["element"]]))
+        for key, n in got.items():
+            state["items"][key] = state["items"].get(key, 0) + n
+        state["coins"] += coins
+        for key, n in found.items():  # as cores das cartas puxam o elemento dele
+            state["aff"][key] = round(state["aff"].get(key, 0.0) + min(4.0, n / 3), 2)
+        if row["element"] in found:  # as cartas do elemento dele o fortalecem
+            _gain(state, ELEMENTS[row["element"]]["pull"], min(5, found[row["element"]]))
         state["xp"] += 3
         state["expect"] = petbrain.expect(state["expect"], True)
         _stim(state, "raridade" if find else "novidade", 1.0 if find else .8, now)
@@ -361,9 +737,10 @@ def _working(con: sqlite3.Connection, user_id: int) -> tuple[int, float] | None:
 # --- o humor --------------------------------------------------------------------------------------
 
 def senses(state: dict, now: float, **extra: float) -> dict[str, float]:
-    """O que a rede sente agora: as barras, os estímulos que ainda não passaram e o vínculo."""
+    """O que a rede sente agora: as barras, a dor (a saúde baixa), os estímulos que ainda não passaram e o vínculo."""
     out = {"fome": _clamp(1 - state["food"] / 80, 0, 1), "sono": _clamp(1 - state["energy"] / 70, 0, 1),
-           "tedio": _clamp(1 - state["joy"] / 75, 0, 1), "vinculo": bond(state) / 100}
+           "tedio": _clamp(1 - state["joy"] / 75, 0, 1), "dor": _clamp(1 - state["health"] / 60, 0, 1),
+           "vinculo": bond(state) / 100}
     for channel in state["stim"]:
         out[channel] = _stim_level(state, channel, now)
     out.update(extra)
@@ -378,21 +755,20 @@ SAY = {  # o que a linha de baixo da tela diz: por expressão e pelo sentido mai
     ("festeja", "visita"): "{n} recebeu visita e gostou.", ("festeja", None): "{n} está contente.",
     ("observa", "trabalho"): "{n} está de olho na pipeline #{run}.", ("observa", None): "{n} está prestando atenção.",
     ("passeia", None): "{n} está sem o que fazer e saiu passeando.", ("pede", None): "{n} está com fome.",
-    ("cochila", None): "{n} está caindo de sono.", ("emburra", "falha"): "{n} ficou emburrado: a pipeline falhou.",
+    ("cochila", None): "{n} está caindo de sono.", ("emburra", "falha"): "{n} ficou emburrado: algo deu errado.",
     ("emburra", "bronca"): "{n} ficou emburrado com a bronca.", ("emburra", None): "{n} está emburrado.",
-    ("murcha", "bronca"): "{n} murchou com a bronca.", ("murcha", None): "{n} está tristinho.", (None, None): "{n} está tranquilo.",
+    ("murcha", "bronca"): "{n} murchou com a bronca.", ("murcha", "dor"): "{n} está doente.", ("murcha", None): "{n} está tristinho.",
+    (None, None): "{n} está tranquilo.",
 }
 
 
 def _brain(row: sqlite3.Row, state: dict, felt: dict[str, float], salt: int, ms: int = 260) -> petbrain.Activity:
-    return petbrain.run(row["seed"], petbrain.temperament(row["seed"]), state["learned"], felt, ms=ms, salt=salt)
+    return petbrain.run(row["seed"], petbrain.temperament(row["seed"]), state["learned"], felt, ms=ms, salt=salt,
+                        tune=ELEMENTS[row["element"]]["tune"])
 
 
 def mood(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> dict:
     """O que ele está fazendo agora (a pose e a frase) e a atividade da rede que deu nisso."""
-    if hibernating(state, now):
-        return {"express": None, "pose": "sleep", "text": f"{row['name']} está hibernando. Um cuidado acorda.", "activity": None,
-                "watching": None}
     working = _working(con, row["user_id"])
     felt = senses(state, now, **({"trabalho": working[1] * (.4 + .6 * state["expect"])} if working else {}))
     activity = _brain(row, state, felt, int(now // 30))
@@ -403,6 +779,10 @@ def mood(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     if cause is not None and felt[cause] < .15:
         cause = None
     text = SAY.get((express, cause)) or SAY[(express, None)]
+    if state["health"] < WARN_HEALTH and express not in ("murcha",):
+        text = "{n} está doente: precisa de comida, de carinho e de um remédio."
+    elif state["food"] <= 0:
+        text = "{n} está faminto: sem comida ele adoece."
     return {"express": express, "pose": POSE[express], "text": text.format(n=row["name"], run=working[0] if working else ""),
             "activity": activity, "watching": working[0] if working and express == "observa" else None}
 
@@ -421,28 +801,34 @@ def _monitor(activity: petbrain.Activity | None, acts: tuple[str, ...] = petbrai
 # --- a tela ---------------------------------------------------------------------------------------
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES) -> dict:
-    return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses)
+    return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
+                         state["form2"], state["element2"])
 
 
-def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, people: dict) -> dict:
-    """O bichinho em poucas linhas (o rancho, o salão)."""
+def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, people: dict,
+          poses: tuple[str, ...] = ("idle",)) -> dict:
+    """O bichinho em poucas linhas (a cena de um lugar, a lista dos outros, o salão)."""
     stage = stage_of(state["xp"])
+    place = state["place"] if state["place"] in PLACES else "rancho"
     return {"id": row["id"], "name": row["name"], "owner": feed._person(con, row["user_id"], people), "element": row["element"],
-            "element_label": ELEMENTS[row["element"]][0], "stage": stage[0], "stage_label": stage[1], "trophies": state["trophies"],
-            "hibernating": hibernating(state, now), "sprite": _sprite(row, state, ("idle",))}
+            "element_label": ELEMENTS[row["element"]]["label"], "element2": state["element2"],
+            "element2_label": ELEMENTS[state["element2"]]["label"] if state["element2"] else None,
+            "stage": stage[0], "stage_label": stage[1], "kind": kind_label(state), "trophies": state["trophies"],
+            "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now),
+            "sprite": _sprite(row, state, poses)}
 
 
 def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | None, rival: sqlite3.Row, theirs: dict,
                  now: float) -> str | None:
     """Por que este desafio não pode acontecer agora (ou None, se pode)."""
-    if me is None or mine is None:
+    if me is None or mine is None or mine["dead"]:
         return "Choque um ovo para desafiar."
-    if hibernating(theirs, now):
-        return f"{rival['name']} está hibernando."
     if asleep(mine, now):
         return f"{me['name']} está dormindo. Acorde-o para lutar."
     if mine["energy"] < FIGHT_ENERGY:
         return f"{me['name']} está sem energia para lutar. Deixe-o descansar."
+    if mine["health"] < 30:
+        return f"{me['name']} está doente demais para lutar. Cuide dele antes."
     day = _day(now)
     today = con.execute("SELECT b_pet FROM pet_battles WHERE a_user = ? AND at >= ?", (me["user_id"], day)).fetchall()
     if any(r["b_pet"] == rival["id"] for r in today):
@@ -457,44 +843,135 @@ def _cheered(con: sqlite3.Connection, pet_id: int, visitor: int, now: float) -> 
                        (pet_id, f"{visitor}:{_day(now)}")).fetchone() is not None
 
 
+def _others(con: sqlite3.Connection, viewer: auth.User, now: float, place: str | None = None, skip: int | None = None) -> list[dict]:
+    """Os bichinhos vivos das outras contas que quem olha pode ver (num lugar, ou todos), com o que ela pode fazer com
+    cada um. O rancho é a casa: lá ninguém de fora aparece."""
+    if not viewer.id or place == "rancho":
+        return []
+    ids = feed.visible(con, viewer) - {viewer.id}
+    if not ids:
+        return []
+    sql = f"SELECT * FROM pets WHERE retired_at IS NULL AND user_id IN ({','.join('?' * len(ids))})"
+    args: list = list(ids)
+    if place:
+        sql += " AND place = ?"
+        args.append(place)
+    close = feed.following(con, viewer.id)
+    me = active(con, viewer.id)
+    mine = _open(me, now) if me else None
+    people: dict = {}
+    out = []
+    for row in con.execute(sql, args).fetchall():
+        state = _open(row, now)
+        if state["dead"] or row["id"] == skip:
+            continue
+        block = _fight_block(con, me, mine, row, state, now)
+        out.append(_card(con, row, state, now, people, ("idle", "walk", "sleep")) | {
+            "following": row["user_id"] in close, "fight_block": block, "can_fight": block is None,
+            "can_cheer": not _cheered(con, row["id"], viewer.id, now)})
+    out.sort(key=lambda p: (not p["following"], -p["trophies"], p["id"]))
+    return out
+
+
+def _hall(con: sqlite3.Connection, owner_id: int, now: float) -> list[dict]:
+    people: dict = {}
+    out = []
+    for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 12", (owner_id,)):
+        state = _stored(r, now)
+        dead = state["dead"]
+        out.append(_card(con, r, state, 0, people) | {
+            "retired_at": r["retired_at"], "born_at": r["born_at"], "days": age_days(state, now) if dead else None,
+            "dead": {"cause": dead["cause"], "label": CAUSES[dead["cause"]]} if dead else None})
+    return out
+
+
+def _element_info(element: str) -> dict:
+    e = ELEMENTS[element]
+    return {"key": element, "label": e["label"], "text": e["text"],
+            "pull": STAT_LABELS.get(e["pull"]), "damp": STAT_LABELS.get(e["damp"]),
+            "strong": [ELEMENTS[k]["label"] for k in WHEEL if edge(element, k) > 0],
+            "weak": [ELEMENTS[k]["label"] for k in WHEEL if edge(element, k) < 0]}
+
+
+def _talent(value: float) -> str:
+    return "alto" if value >= 1.25 else "baixo" if value < .9 else "médio"
+
+
 def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float | None = None) -> dict:
-    """A tela do bichinho de `owner_id`, para quem olha. O dono vê tudo e a leitura dele absorve as pipelines novas;
-    outra pessoa vê o bichinho, as forças e a rede, sem o diário, e a leitura dela não grava nada."""
+    """A tela do bichinho de `owner_id`, para quem olha. O dono vê tudo e a leitura dele absorve as pipelines novas (e
+    enterra quem morreu); outra pessoa vê o bichinho, as forças e a rede, sem o diário, e a leitura dela não grava nada."""
     now, mine = _ts(now), viewer.id == owner_id
     row = active(con, owner_id)
-    people: dict = {}
-    hall = [_card(con, r, json.loads(r["state"]), 0, people) | {"retired_at": r["retired_at"], "born_at": r["born_at"]}
-            for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 12", (owner_id,))]
+    state = _open(row, now) if row else None
+    if row is not None and state["dead"]:
+        if mine:
+            with con:
+                _bury(con, row, state)
+        row = None
+    hall = _hall(con, owner_id, now)
     if row is None:
         seed = _ranch_seed(con, owner_id)
         return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [],
-                "egg": {"palette": list(petart.PALETTES["neutro"]), "frames": petart.egg(seed), "suggest": suggest(seed)},
-                "name_max": NAME_MAX}
-    state = _open(row, now)
+                "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX}
     if mine:
         with con:
-            if absorb(con, row, state, now):
-                _save(con, row["id"], state, now)
+            fresh = json.loads(row["state"]).get("v") != 2  # o de antes: o tempo dele começa a contar quando o dono o abre
+            if absorb(con, row, state, now) or _element(row, state) != row["element"] or fresh:
+                _save(con, row, state, now)
+                row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
+    else:
+        _element(row, state)  # o segundo elemento, para a cor (sem gravar)
     stage = stage_of(state["xp"])
     following = [s for s in STAGES if s[2] > state["xp"]]
     feel = mood(con, row, state, now)
-    pet = _card(con, row, state, now, people) | {
-        "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "form": state["form"],
-        "form_label": STAT_LABELS.get(state["form"]),
-        "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"])},
+    element = ELEMENTS[row["element"]]
+    apt = aptitude(row["seed"])
+    place = state["place"] if state["place"] in PLACES else "rancho"
+    people: dict = {}
+    aff = sorted(((k, v) for k, v in state["aff"].items() if k in WHEEL and v >= 1), key=lambda kv: -kv[1])[:3]
+    pet = _card(con, row, state, now, people, petart.POSES) | {
+        "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "days": age_days(state, now),
+        "old": now - state["born"] > WARN_AGE * state["span"],
+        "form": state["form"], "form_label": FORMS.get(state["form"]), "style": state["style"], "style_label": STYLES.get(state["style"]),
+        "form2": state["form2"], "form2_label": FORMS.get(state["form2"]),
+        "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]),
+                  "health": round(state["health"])},
         "bond": round(bond(state)), "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
         "next": {"label": following[0][1], "xp": following[0][2]} if following else None,
-        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "own": ELEMENTS[row["element"]][1] == s} for s in STATS],
-        "asleep": asleep(state, now), "sleep_until": _iso(state["sleep_until"]) if asleep(state, now) else None,
+        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "pull": element["pull"] == s,
+                   "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
+                   "game": GAMES[s]["label"]} for s in STATS],
+        "element_info": _element_info(row["element"]),
+        "affinity": [{"key": k, "label": ELEMENTS[k]["label"], "value": round(v)} for k, v in aff],
+        "sleep_until": _iso(state["sleep_until"]) if asleep(state, now) else None,
         "mood": {"express": feel["express"], "pose": feel["pose"], "text": feel["text"], "watching": feel["watching"]},
-        "sprite": _sprite(row, state), "brain": _monitor(feel["activity"]),
+        "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "learned": petbrain.explain(state["learned"]),
+        "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
+                  "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS]},
     }
     out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX}
     if mine:
         last = state["last"]
-        pet["treats"] = state["treats"]
+        seed, el = row["seed"], row["element"]
+        pet["coins"] = state["coins"]
+        pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
+                         "free": k == "racao", "taste": taste_label(taste(seed, el, k)) if k not in ("racao", "remedio") else None}
+                        for k, i in ITEMS.items()]
+        pet["cares"] = {
+            "carinho": [{"key": k, "label": c["label"], "text": c["text"]} for k, c in PETTING.items()],
+            "bronca": [{"key": k, "label": c["label"], "text": c["text"]} for k, c in SCOLDS.items()],
+            "brincar": [{"key": k, "label": c["label"], "text": c["text"], "stat": STAT_LABELS[c["stat"]]} for k, c in PLAYS.items()]}
+        seen = tuple(feed.visible(con, viewer) - {viewer.id})
+        counts = Counter(r["place"] for r in con.execute(
+            f"SELECT place FROM pets WHERE retired_at IS NULL AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
+        pet["places"] = [{"key": k, "label": p["label"], "text": p["text"], "here": k == place, "pets": counts[k] if k != "rancho" else 0,
+                          "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None} for k, p in PLACES.items()]
+        stay = state["stay"]
+        spot = PLACES[place]
+        pet["stay"] = ({"finds": stay["finds"], "item": ITEMS[spot["item"]]["label"], "max": STAY_FINDS, "aff": stay["aff"],
+                        "element": ELEMENTS[spot["element"]]["label"]} if spot.get("element") else None)
         pet["last"] = ({"stat": last["stat"], "label": STAT_LABELS[last["stat"]], "did": last["did"]}
                        if last and not last["judged"] and now - last["at"] <= JUDGE else None)
         pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?",
@@ -508,17 +985,166 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     return out
 
 
-# --- cuidar e treinar -----------------------------------------------------------------------------
+# --- cuidar ---------------------------------------------------------------------------------------
+
+def _pending(state: dict, now: float) -> dict | None:
+    last = state["last"]
+    return last if last and not last["judged"] and now - last["at"] <= JUDGE else None
+
+
+def _mold(state: dict, deltas: dict[str, float], scale: float) -> None:
+    state["learned"] = petbrain.mold(state["learned"], deltas, scale)
+
+
+def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> None:
+    name, spec = row["name"], ITEMS.get(item)
+    if spec is None:
+        raise ValueError("Essa comida não existe.")
+    if item == "remedio":
+        if state["health"] >= 95:
+            raise ValueError(f"{name} está com a saúde em dia: guarde o remédio.")
+    elif state["food"] > 92:
+        raise ValueError(f"{name} está de barriga cheia. Espere a fome voltar.")
+    if item != "racao":
+        if state["items"].get(item, 0) < 1:
+            raise ValueError(f"Acabou. {spec['label']} vem das pipelines, dos lugares ou da loja.")
+        state["items"][item] -= 1
+    likes = taste(row["seed"], row["element"], item)
+    used = petbrain.habituate(state["habit"], "comida", now)
+    state["food"] = _clamp(state["food"] + spec["food"])
+    out["pose"] = "eat"
+    if item == "racao":
+        out["text"] = f"{name} comeu a ração."
+        _stim(state, "comida", .6 * used, now)
+        return
+    if item == "remedio":
+        state["health"] = _clamp(state["health"] + REMEDY)
+        state["joy"] = _clamp(state["joy"] + spec["joy"])
+        out.update(pose="sad", text=f"{name} tomou o remédio de cara feia: +{REMEDY} de saúde.")
+        return
+    state["joy"] = _clamp(state["joy"] + spec["joy"] * (1 + likes if likes >= 0 else likes))
+    state["spoil"] = _clamp(state["spoil"] + (2 if likes >= 0 else 0))
+    _stim(state, "comida", max(.2, .6 + .5 * likes) * used, now)
+    if likes >= 0:  # o que ele gosta de comer o deixa mais brincalhão e curioso com a comida
+        _mold(state, {"comida>brincalhao": .03, "comida>curioso": .02}, likes)
+    else:  # o que ele não gosta azeda a hora de comer
+        _mold(state, {"comida>frustrado": .04, "comida>brincalhao": -.03}, -likes)
+        out["pose"] = "angry" if likes < -.4 else "eat"
+    verb = {"adora": "devorou", "gosta": "comeu", "torce o nariz": "comeu sem vontade", "detesta": "engoliu de cara feia"}[taste_label(likes)]
+    article = "a" if item in ("pimenta", "alga", "fruta", "amora", "castanha", "iguaria") else "o"
+    out["text"] = f"{name} {verb} {article} {spec['label'].lower()}."
+    of = spec.get("element")
+    if of:
+        state["aff"][of] = round(state["aff"].get(of, 0.0) + ITEM_AFF, 2)
+        out["text"] += f" Mais afinidade com {ELEMENTS[of]['label']}."
+    if item == "iguaria":
+        stat = ELEMENTS[row["element"]]["pull"] or max(STATS, key=lambda s: state["stats"][s])
+        state["span"] += DAY
+        out["text"] = f"{name} saboreou a iguaria: +{_gain(state, stat, 3)} de {STAT_LABELS[stat].lower()} e mais um dia de vida."
+
+
+def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> None:
+    name, spec = row["name"], PETTING.get(kind)
+    if spec is None:
+        raise ValueError("Esse carinho não existe.")
+    liked = fondness(row["seed"], row["element"], kind) * petbrain.habituate(state["habit"], f"carinho:{kind}", now)
+    state["joy"] = _clamp(state["joy"] + spec["joy"] * liked)
+    state["spoil"] = _clamp(state["spoil"] + spec["spoil"] * liked)
+    state["respect"] = _clamp(state["respect"] + spec.get("respect", 0))
+    state["energy"] = _clamp(state["energy"] + spec.get("energy", 0))
+    state["health"] = _clamp(state["health"] + spec.get("health", 0))
+    _stim(state, "carinho", min(1.0, liked), now)
+    _mold(state, spec["mold"], liked)
+    label = spec["label"].lower()
+    out.update(pose="happy" if liked >= .6 else "idle",
+               text=f"{name} adorou {'as' if kind == 'cocegas' else 'o'} {label}." if liked >= 1.1 else
+               f"{name} gostou d{'as' if kind == 'cocegas' else 'o'} {label}." if liked >= .6 else
+               f"{name} não ligou muito para {'as' if kind == 'cocegas' else 'o'} {label}.")
+    last = _pending(state, now)
+    if last:  # o elogio: o que ele acabou de fazer fica mais provável
+        state["learned"] = petbrain.learn(state["learned"], last["trace"], spec["praise"])
+        last["judged"] = True
+        if last["did"] == "obedece":
+            state["respect"] = _clamp(state["respect"] + 2)
+            out["text"] = f"{name} entendeu o elogio: treinar vale a pena."
+        else:
+            out["text"] = f"{name} ganhou carinho depois de teimar, e vai teimar mais."
+
+
+def _scold(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> None:
+    name, spec = row["name"], SCOLDS.get(kind)
+    if spec is None:
+        raise ValueError("Essa bronca não existe.")
+    felt = spec["force"] * sensitivity(row["seed"], row["element"])
+    last = _pending(state, now)
+    out["pose"] = "sad"
+    if felt < SCOLD_DEAF:  # fraca demais para ele: não aprende nada e perde um pouco do respeito
+        state["respect"] = _clamp(state["respect"] - 1)
+        out.update(pose="idle", text=f"{name} nem ligou para {'o olhar sério' if kind == 'olhar' else 'a bronca'}. Ele pede mais firmeza.")
+        return
+    harsh = felt > SCOLD_HARSH
+    _stim(state, "bronca", min(1.0, felt), now)
+    if last:
+        state["learned"] = petbrain.learn(state["learned"], last["trace"], -min(1.0, felt / .6))
+        last["judged"] = True
+    if last and last["did"] == "teima":  # a bronca justa: teimar fica menos provável, e o respeito sobe
+        state["respect"] = _clamp(state["respect"] + 5)
+        state["joy"] = _clamp(state["joy"] - 3)
+        _mold(state, {"bronca>foco": .05}, min(1.0, felt))
+        out["text"] = f"{name} entendeu a bronca: teimar não compensa."
+    else:
+        state["joy"] = _clamp(state["joy"] - 12 * min(1.0, felt))
+        state["respect"] = _clamp(state["respect"] - 2)
+        _mold(state, {"bronca>frustrado": .05}, min(1.0, felt))
+        out["text"] = f"{name} não entendeu a bronca e ficou triste."
+    if harsh:  # passou do ponto: ele aprende, mas se magoa e se afasta
+        state["joy"] = _clamp(state["joy"] - 10)
+        state["spoil"] = _clamp(state["spoil"] - 4)
+        _mold(state, {"bronca>triste": .06}, 1.0)
+        out["text"] += f" Foi forte demais para ele: {name} se magoou."
+
+
+def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> None:
+    name, spec = row["name"], PLAYS.get(kind)
+    if spec is None:
+        raise ValueError("Essa brincadeira não existe.")
+    if state["energy"] < PLAY_ENERGY:
+        raise ValueError(f"{name} está cansado demais para brincar. Deixe-o descansar.")
+    fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now)
+    liked = fondness(row["seed"], row["element"], kind) * fresh
+    state["joy"] = _clamp(state["joy"] + 18 * min(1.4, liked))
+    state["energy"] = _clamp(state["energy"] - 10)
+    state["food"] = _clamp(state["food"] - 4)
+    state["xp"] += 1
+    state["skill"][spec["stat"]] = round(min(1.0, state["skill"][spec["stat"]] + PLAY_SKILL * min(1.4, liked)), 3)
+    _mold(state, spec["mold"], liked)
+    what = spec["label"].lower()
+    stat = STAT_LABELS[spec["stat"]].lower()
+    out.update(pose="walk", text=f"{name} enjoou um pouco de {what}. Tente outra brincadeira." if fresh < .5 else
+               f"{name} se divertiu muito com {what}: o treino de {stat} fica mais fácil." if liked >= 1.0 else
+               f"{name} brincou de {what}, sem muita empolgação: o treino de {stat} fica um pouco mais fácil.")
+
 
 def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = None, now: float | None = None) -> dict:
-    """Um cuidado do dono. Devolve o que aconteceu: a frase, a pose e, no treino, a atividade da rede que decidiu."""
-    now, row = _ts(now), _mine(con, user_id)
-    state = _open(row, now)
-    name, woke = row["name"], hibernating(state, now)
-    state["cared_at"] = state["at"] = now  # qualquer cuidado acorda quem hibernava, sem cobrar o tempo parado
+    """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
+    lugar ou comprar na loja. Devolve o que aconteceu: a frase e a pose."""
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
+    name = row["name"]
     before = stage_of(state["xp"])[0]
     out: dict = {"pose": "idle", "brain": None}
-    if action == "acordar":
+    if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
+        return train(con, user_id, arg, solo=True, now=now)
+    if action == "comprar":
+        spec = ITEMS.get(arg or "")
+        if spec is None or not spec["price"]:
+            raise ValueError("Isso não está à venda.")
+        if state["coins"] < spec["price"]:
+            raise ValueError(f"Faltam moedas: {spec['label']} custa {spec['price']}. Elas vêm das pipelines, dos treinos e das lutas.")
+        state["coins"] -= spec["price"]
+        state["items"][arg] = state["items"].get(arg, 0) + 1
+        out["text"] = f"Comprado: 1 {spec['label'].lower()}."
+    elif action == "acordar":
         if not asleep(state, now):
             raise ValueError(f"{name} já está acordado.")
         state["sleep_until"] = 0.0
@@ -526,186 +1152,211 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     elif asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
     elif action == "comer":
-        food = arg or "racao"
-        if food not in ("racao", "petisco", "iguaria"):
-            raise ValueError("Escolha a ração, o petisco ou a iguaria.")
-        if state["food"] > 92:
-            raise ValueError(f"{name} está de barriga cheia. Espere a fome voltar.")
-        if food != "racao" and state["treats"][food] < 1:
-            raise ValueError("Acabou. Os petiscos e as iguarias vêm das suas pipelines.")
-        liked = petbrain.habituate(state["habit"], "comida", now)
-        if food == "racao":
-            state["food"] = _clamp(state["food"] + 30)
-            out["text"] = f"{name} comeu a ração."
-        else:
-            state["treats"][food] -= 1
-            state["food"] = _clamp(state["food"] + (20 if food == "petisco" else 35))
-            state["joy"] = _clamp(state["joy"] + (12 if food == "petisco" else 25))
-            state["spoil"] = _clamp(state["spoil"] + 2)
-            out["text"] = f"{name} devorou o petisco."
-            if food == "iguaria":
-                stat = ELEMENTS[row["element"]][1]
-                out["text"] = f"{name} saboreou a iguaria: +{_gain(state, stat, 3)} de {STAT_LABELS[stat].lower()}."
-        _stim(state, "comida", (.6 if food == "racao" else 1.0) * liked, now)
-        out["pose"] = "eat"
+        _eat(row, state, arg or "racao", now, out)
     elif action == "carinho":
-        liked = petbrain.habituate(state["habit"], "carinho", now)
-        state["joy"] = _clamp(state["joy"] + 8 * liked)
-        state["spoil"] = _clamp(state["spoil"] + 3 * liked)
-        _stim(state, "carinho", liked, now)
-        out.update(pose="happy", text=f"{name} gostou do carinho.")
-        last = _pending(state, now)
-        if last:  # o elogio: o que ele acabou de fazer fica mais provável
-            state["learned"] = petbrain.learn(state["learned"], last["trace"], 1.0)
-            last["judged"] = True
-            if last["did"] == "obedece":
-                state["respect"] = _clamp(state["respect"] + 2)
-                out["text"] = f"{name} entendeu o elogio: treinar vale a pena."
-            else:
-                out["text"] = f"{name} ganhou carinho depois de teimar, e vai teimar mais."
+        _pet(row, state, arg or "cafune", now, out)
     elif action == "bronca":
-        last = _pending(state, now)
-        _stim(state, "bronca", 1.0, now)
-        out["pose"] = "sad"
-        if last and last["did"] == "teima":  # a bronca justa: teimar fica menos provável, e o respeito sobe
-            state["learned"] = petbrain.learn(state["learned"], last["trace"], -1.0)
-            last["judged"] = True
-            state["respect"] = _clamp(state["respect"] + 5)
-            state["joy"] = _clamp(state["joy"] - 3)
-            out["text"] = f"{name} entendeu a bronca: teimar não compensa."
-        else:
-            if last:
-                state["learned"] = petbrain.learn(state["learned"], last["trace"], -1.0)
-                last["judged"] = True
-            state["joy"] = _clamp(state["joy"] - 12)
-            state["respect"] = _clamp(state["respect"] - 2)
-            out["text"] = f"{name} não entendeu a bronca e ficou triste."
+        _scold(row, state, arg or "voz", now, out)
     elif action == "brincar":
-        if state["energy"] < PLAY_ENERGY:
-            raise ValueError(f"{name} está cansado demais para brincar. Deixe-o descansar.")
-        liked = petbrain.habituate(state["habit"], "brincar", now)
-        state["joy"] = _clamp(state["joy"] + 18 * liked)
-        state["energy"] = _clamp(state["energy"] - 10)
-        state["food"] = _clamp(state["food"] - 4)
-        state["xp"] += 1
-        out.update(pose="walk", text=f"{name} brincou até cansar." if liked > .5 else f"{name} brincou, mas já enjoou um pouco.")
+        _play(row, state, arg or "bola", now, out)
     elif action == "descansar":
         state["sleep_until"] = now + NAP
         out.update(pose="sleep", text=f"{name} foi dormir.")
-    elif action == "treinar":
-        if arg not in STATS:
-            raise ValueError("Escolha o que treinar.")
-        if state["energy"] < TRAIN_ENERGY:
-            raise ValueError(f"{name} está sem energia para treinar. Deixe-o descansar.")
-        activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1)
-        did = activity.winner(petbrain.DECIDE) or "teima"
-        rng = _rng(row, state)
-        state["last"] = {"at": now, "stat": arg, "did": did, "trace": petbrain.trace(activity, did), "judged": False}
-        out["brain"], out["did"] = _monitor(activity, petbrain.DECIDE), did
-        if did == "obedece":
-            gain = _gain(state, arg, 6 * stage_of(state["xp"])[3] * (.6 + .8 * activity.level("foco")) * rng.uniform(.8, 1.2))
-            state["xp"] += 2
-            state["energy"] = _clamp(state["energy"] - 18)
-            state["food"] = _clamp(state["food"] - 8)
-            state["joy"] = _clamp(state["joy"] - 3)
-            out.update(pose="attack", gain=gain, text=f"{name} treinou: +{gain} de {STAT_LABELS[arg].lower()}. Um elogio agora ensina.")
-        else:
-            state["energy"] = _clamp(state["energy"] - 6)
-            state["joy"] = _clamp(state["joy"] + 2)
-            out.update(pose="angry", gain=0, text=f"{name} teimou e não treinou. Uma bronca agora ensina.")
+    elif action == "ir":
+        place = PLACES.get(arg or "")
+        if place is None:
+            raise ValueError("Esse lugar não existe.")
+        if arg == state["place"]:
+            raise ValueError(f"{name} já está lá.")
+        if state["energy"] < TRAVEL_ENERGY:
+            raise ValueError(f"{name} está sem energia para a viagem. Deixe-o descansar.")
+        state["energy"] = _clamp(state["energy"] - TRAVEL_ENERGY)
+        state["place"], state["stay"] = arg, {"at": now, "aff": 0, "finds": 0}
+        _stim(state, "novidade", .6, now)
+        out.update(pose="walk", text=f"{name} voltou para o rancho." if arg == "rancho" else
+                   f"{name} foi para {'a' if arg in ('praca', 'praia', 'gruta', 'pedreira') else 'o'} {place['label'].lower()}.")
     else:
         raise ValueError("Esse cuidado não existe.")
-    if woke:
-        out["text"] = f"{name} acordou da hibernação. " + out["text"]
     with con:
         _grow(con, row, state, before, now)
-        _save(con, row["id"], state, now)
+        _save(con, row, state, now)
     return out
 
 
-def _pending(state: dict, now: float) -> dict | None:
-    last = state["last"]
-    return last if last and not last["judged"] and now - last["at"] <= JUDGE else None
+# --- treinar --------------------------------------------------------------------------------------
+
+def _ease(state: dict, stat: str, focus: float, now: float) -> float:
+    """O quão fácil sai o mini jogo, de 0 a 1: a prática dessa força, a força em si, o foco da rede e o cansaço."""
+    tired = _clamp(1 - state["energy"] / 70, 0, 1)
+    return round(_clamp(.15 + .5 * state["skill"][stat] + .2 * min(1.0, state["stats"][stat] / 300) + .15 * focus - .15 * tired, 0, 1), 2)
 
 
-# --- o rancho -------------------------------------------------------------------------------------
+def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = False, now: float | None = None) -> dict:
+    """Manda treinar uma força. A rede dele decide: se teima, acabou (uma bronca agora ensina); se obedece, devolve o
+    mini jogo dessa força (`game`), que a página joga e termina em `train_finish`. `solo`: sem jogo, a nota sai do foco."""
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
+    name = row["name"]
+    if stat not in STATS:
+        raise ValueError("Escolha o que treinar.")
+    if asleep(state, now):
+        raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
+    if state["energy"] < TRAIN_ENERGY:
+        raise ValueError(f"{name} está sem energia para treinar. Deixe-o descansar.")
+    activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1)
+    did = activity.winner(petbrain.DECIDE) or "teima"
+    rng = _rng(row, state)
+    trace = petbrain.trace(activity, did)
+    out: dict = {"did": did, "brain": _monitor(activity, petbrain.DECIDE), "gain": 0}
+    if did == "teima":
+        state["last"] = {"at": now, "stat": stat, "did": did, "trace": trace, "judged": False}
+        state["game"] = None
+        state["energy"] = _clamp(state["energy"] - 6)
+        state["joy"] = _clamp(state["joy"] + 2)
+        out.update(pose="angry", text=f"{name} teimou e não treinou. Uma bronca agora ensina.")
+    else:
+        focus = activity.level("foco")
+        state["energy"] = _clamp(state["energy"] - 18)
+        state["food"] = _clamp(state["food"] - 8)
+        state["game"] = {"token": secrets.token_hex(8), "stat": stat, "at": now, "trace": trace, "focus": round(focus, 3),
+                         "ease": _ease(state, stat, focus, now)}
+        if solo:
+            with con:
+                _save(con, row, state, now)
+            score = _clamp(.3 + .5 * focus + .2 * state["skill"][stat] + rng.uniform(-.1, .1), 0, .85)
+            return train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"]}
+        game = GAMES[stat]
+        out.update(pose="watch", text=f"{name} obedeceu. Agora é com você: {game['label']}.",
+                   game={"stat": stat, "stat_label": STAT_LABELS[stat], "key": game["key"], "label": game["label"], "how": game["how"],
+                         "ease": state["game"]["ease"], "token": state["game"]["token"], "seed": rng.randrange(2 ** 31)})
+    with con:
+        _save(con, row, state, now)
+    return out
 
-def _visible(con: sqlite3.Connection, user: auth.User, pet_id: int) -> sqlite3.Row:
-    """O bichinho ativo de outra conta que a pessoa pode ver. O que ela não pode ver não existe (404)."""
+
+def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float, now: float | None = None) -> dict:
+    """O fim do mini jogo: a nota (0 a 1) decide o quanto a força sobe. Completar (nota a partir de `GAME_DONE`) rende
+    mais, deixa o próximo jogo mais fácil e reforça na rede o que o levou a obedecer; falhar feio a enfraquece."""
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
+    name, game = row["name"], state["game"]
+    if not game or game["token"] != token or now - game["at"] > GAME_TIME:
+        raise ValueError("Esse treino já passou. Comece outro.")
+    try:
+        score = _clamp(float(score), 0, 1)
+    except (TypeError, ValueError):
+        raise ValueError("A nota do treino não veio.") from None
+    stat, done, before = game["stat"], score >= GAME_DONE, stage_of(state["xp"])[0]
+    element = ELEMENTS[row["element"]]
+    second = ELEMENTS[state["element2"]] if state["element2"] else None
+    pull = PULL if element["pull"] == stat else DAMP if element["damp"] == stat else PULL2 if second and second["pull"] == stat else 1.0
+    rng = _rng(row, state)
+    gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"])[stat] * pull * (.25 + score) * rng.uniform(.9, 1.1))
+    state["skill"][stat] = round(min(1.0, state["skill"][stat] + (.06 if done else .02)), 3)
+    state["trained"][stat] = round(state["trained"][stat] + .5 + score, 2)
+    state["xp"] += 3 if done else 2
+    state["last"] = {"at": now, "stat": stat, "did": "obedece", "trace": game["trace"], "judged": False}
+    state["game"] = None
+    what = STAT_LABELS[stat].lower()
+    out: dict = {"did": "obedece", "brain": None, "gain": gain, "score": round(score, 2), "done": done}
+    if done:
+        coins = round(2 + 4 * score)
+        state["coins"] += coins
+        state["joy"] = _clamp(state["joy"] + 4)
+        state["respect"] = _clamp(state["respect"] + 1)
+        state["learned"] = petbrain.learn(state["learned"], game["trace"], .35 * score)
+        out.update(pose="happy", coins=coins,
+                   text=f"{name} completou o treino: +{gain} de {what} e {coins} moedas. Um elogio agora ensina.")
+    elif score < GAME_FAIL:
+        state["joy"] = _clamp(state["joy"] - 4)
+        state["learned"] = petbrain.learn(state["learned"], game["trace"], -.25)
+        _stim(state, "falha", .5, now)
+        out.update(pose="sad", text=f"O treino não deu certo: só +{gain} de {what}, e {name} ficou frustrado.")
+    else:
+        out.update(pose="attack", text=f"{name} treinou pela metade: +{gain} de {what}. Um elogio agora ensina.")
+    with con:
+        _grow(con, row, state, before, now)
+        _save(con, row, state, now)
+    return out
+
+
+# --- os outros bichinhos --------------------------------------------------------------------------
+
+def _visible(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float) -> tuple[sqlite3.Row, dict]:
+    """O bichinho vivo de outra conta que a pessoa pode ver. O que ela não pode ver não existe (404)."""
     row = con.execute("SELECT * FROM pets WHERE id = ? AND retired_at IS NULL", (pet_id,)).fetchone()
-    if row is None or row["user_id"] == user.id or row["user_id"] not in feed.visible(con, user):
-        raise LookupError("Esse bichinho não está no seu rancho.")
-    return row
+    state = _open(row, now) if row else None
+    if row is None or state["dead"] or row["user_id"] == user.id or row["user_id"] not in feed.visible(con, user):
+        raise LookupError("Esse bichinho não está ao seu alcance.")
+    return row, state
 
 
 def ranch(con: sqlite3.Connection, user: auth.User, now: float | None = None) -> list[dict]:
-    """Os bichinhos das contas que a pessoa pode ver: primeiro os de quem ela segue, depois os com mais troféus."""
-    now = _ts(now)
-    ids = feed.visible(con, user) - {user.id}
-    if not ids:
-        return []
-    close = feed.following(con, user.id)
-    rows = con.execute(f"SELECT * FROM pets WHERE retired_at IS NULL AND user_id IN ({','.join('?' * len(ids))})", tuple(ids)).fetchall()
-    me = active(con, user.id)
-    mine = _open(me, now) if me else None
-    people: dict = {}
-    out = []
-    for row in rows:
-        state = _open(row, now)
-        block = _fight_block(con, me, mine, row, state, now)
-        out.append(_card(con, row, state, now, people) | {"following": row["user_id"] in close, "fight_block": block,
-                   "can_cheer": not _cheered(con, row["id"], user.id, now), "can_fight": block is None})
-    out.sort(key=lambda p: (not p["following"], p["hibernating"], -p["trophies"], p["id"]))
-    return out[:RANCH]
+    """Os bichinhos das contas que a pessoa pode ver, com o lugar onde cada um está: primeiro os de quem ela segue,
+    depois os com mais troféus."""
+    return _others(con, user, _ts(now))[:RANCH]
 
 
 def cheer(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | None = None) -> None:
     """O carinho no bichinho de outra pessoa: um por dia em cada um. Alegra os dois bichinhos e avisa o dono."""
-    now, row = _ts(now), _visible(con, user, pet_id)
-    state = _open(row, now)
+    now = _ts(now)
+    row, state = _visible(con, user, pet_id, now)
     with con:
         who = f"@{user.handle}" if user.handle else (user.name or "Alguém")
         if not _event(con, row, "visit", f"{who} fez carinho em {row['name']}.", now, f"{user.id}:{_day(now)}"):
             raise Limit(f"Você já fez carinho em {row['name']} hoje. Amanhã ele espera outro.")
         state["joy"] = _clamp(state["joy"] + 6)
         _stim(state, "visita", .8, now)
-        _save(con, row["id"], state, now)
+        _save(con, row, state, now)
         notify.add(con, row["user_id"], "pet", f"{who} fez carinho em {row['name']}.", link="#/inicio/bichinho")
-        me = active(con, user.id)
-        if me:  # quem visita também volta contente
-            mine = _open(me, now)
-            mine["joy"] = _clamp(mine["joy"] + 3)
-            _save(con, me["id"], mine, now)
+        mine = _living(con, user.id, now)
+        if mine:  # quem visita também volta contente, com uma moeda
+            mine[1]["joy"] = _clamp(mine[1]["joy"] + 3)
+            mine[1]["coins"] += 1
+            _save(con, mine[0], mine[1], now)
 
 
 # --- a luta ---------------------------------------------------------------------------------------
 
-def _fighter(row: sqlite3.Row, state: dict) -> dict:
+def _fighter(row: sqlite3.Row, state: dict, arena: str | None = None) -> dict:
     return {"row": row, "state": state, "stats": state["stats"], "hp_max": round(40 + state["stats"]["vida"] * .6), "garra": 30,
-            "guard": False, "trace": {}}
+            "guard": False, "guards": 0, "trace": {}, "element": row["element"], "element2": state["element2"],
+            "home": HOME_EDGE if arena and arena == row["element"] else 1.0}
+
+
+def matchup(a: dict, b: dict) -> float:
+    """O quanto o elemento de `a` multiplica o dano dele em `b`: forte, fraco, e um pouco mais com o segundo elemento."""
+    k = {1: 1.3, -1: .75, 0: 1.0}[edge(a["element"], b["element"])]
+    if a["element2"] and edge(a["element2"], b["element"]) > 0:
+        k += .1
+    return round(k * a["home"], 3)
 
 
 def simulate(a: dict, b: dict, now: float, salt: int) -> tuple[str, list[dict]]:
     """A luta, jogada a jogada. Em cada vez a rede do bichinho escolhe: atacar, defender, o golpe especial (pede 50 de
-    garra) ou hesitar. Devolve quem venceu ("a" ou "b") e as jogadas, para a página reprisar."""
+    garra) ou hesitar. O elemento pesa no dano, e a guarda cansa depois de duas vezes seguidas. Devolve quem venceu ("a" ou "b") e as jogadas, para a página reprisar."""
     rng = random.Random(f"{a['row']['seed']}:{b['row']['seed']}:{salt}")
     for f in (a, b):
         f["hp"] = f["hp_max"]
     order = ("a", "b") if a["stats"]["velocidade"] >= b["stats"]["velocidade"] else ("b", "a")
     side = {"a": a, "b": b}
+    power_of = {"a": matchup(a, b), "b": matchup(b, a)}
     log: list[dict] = []
     for turn in range(ROUNDS):
         for who in order:
             me, foe = side[who], side["b" if who == "a" else "a"]
             me["guard"] = False
             me["garra"] = min(100, me["garra"] + 12)
-            ahead = .5 + (me["hp"] / me["hp_max"] - foe["hp"] / foe["hp_max"]) / 2
+            ahead = .5 + (me["hp"] / me["hp_max"] - foe["hp"] / foe["hp_max"]) / 2 + .1 * edge(me["element"], foe["element"])
             felt = senses(me["state"], now, rival=1.0, vantagem=_clamp(ahead, 0, 1))
             activity = _brain(me["row"], me["state"], felt, salt * 64 + turn * 2 + (who == "b"), ms=120)
             move = activity.winner(petbrain.FIGHT) or "hesita"
             me["trace"] = petbrain.merge(me["trace"], petbrain.trace(activity, move))
             if move == "especial" and me["garra"] < 50:
                 move = "ataca"
+            if move == "defende" and me["guards"] >= 2:  # a guarda cansa: ninguém passa a luta inteira atrás do escudo
+                move = "ataca"
+            me["guards"] = me["guards"] + 1 if move == "defende" else 0
             hit, dmg = False, 0
             if move == "defende":
                 me["guard"] = True
@@ -718,10 +1369,11 @@ def simulate(a: dict, b: dict, now: float, salt: int) -> tuple[str, list[dict]]:
                 hit = rng.random() < _clamp(chance, .35, .95)
                 if hit:
                     power = (8 + me["stats"]["inteligencia"] * .3) * 1.4 if special else 6 + me["stats"]["forca"] * .22
-                    dmg = max(1, round(power * rng.uniform(.85, 1.15) * 100 / (100 + foe["stats"]["defesa"] * .8)
+                    dmg = max(1, round(power * power_of[who] * rng.uniform(.85, 1.15) * 100 / (100 + foe["stats"]["defesa"] * .8)
                                        * (.5 if foe["guard"] else 1)))
                     foe["hp"] = max(0, foe["hp"] - dmg)
-            log.append({"who": who, "move": move, "hit": hit, "dmg": dmg, "hp": [a["hp"], b["hp"]], "garra": [a["garra"], b["garra"]]})
+            log.append({"who": who, "move": move, "hit": hit, "dmg": dmg, "hp": [a["hp"], b["hp"]], "garra": [a["garra"], b["garra"]],
+                        "edge": edge(me["element"], foe["element"]) if hit else 0})
             if foe["hp"] <= 0:
                 return who, log
     left = {k: f["hp"] / f["hp_max"] for k, f in side.items()}
@@ -729,16 +1381,17 @@ def simulate(a: dict, b: dict, now: float, salt: int) -> tuple[str, list[dict]]:
 
 
 def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | None = None) -> int:
-    """Desafia o bichinho de outra conta. A luta acontece na hora, sem o outro dono: quem desafia gasta energia e
-    arrisca a alegria; quem é desafiado só pode ganhar (o troféu, a alegria). Os dois aprendem com o resultado."""
-    now, rival = _ts(now), _visible(con, user, pet_id)
-    me = _mine(con, user.id)
-    mine, theirs = _open(me, now), _open(rival, now)
+    """Desafia o bichinho de outra conta, no lugar onde ele está. A luta acontece na hora, sem o outro dono: quem
+    desafia gasta energia e arrisca a alegria e um pouco da saúde; quem é desafiado só pode ganhar (o troféu, a alegria).
+    Os dois aprendem com o resultado."""
+    now = _ts(now)
+    rival, theirs = _visible(con, user, pet_id, now)
+    me, mine = _mine(con, user.id, now)
     block = _fight_block(con, me, mine, rival, theirs, now)
     if block:
         raise Limit(block)
-    mine["cared_at"] = now
-    a, b = _fighter(me, mine), _fighter(rival, theirs)
+    arena = theirs["place"] if theirs["place"] in PLACES else "rancho"
+    a, b = _fighter(me, mine, PLACES[arena].get("element")), _fighter(rival, theirs, PLACES[arena].get("element"))
     salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
     winner, log = simulate(a, b, now, salt)
     won = winner == "a"
@@ -748,30 +1401,34 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     mine["energy"] = _clamp(mine["energy"] - FIGHT_ENERGY)
     mine["xp"] += 4 if won else 2
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
+    mine["coins"] += 8 if won else 2
     mine["wins" if won else "losses"] += 1
     theirs["losses" if won else "wins"] += 1
     if won:
         mine["trophies"] += 1
         mine["respect"] = _clamp(mine["respect"] + 2)
     else:
+        mine["health"] = max(min(mine["health"], 20.0), mine["health"] - 6)  # apanhar machuca, mas não mata
         theirs["trophies"] += 1
         theirs["joy"] = _clamp(theirs["joy"] + 3)
+        theirs["coins"] += 3
     _stim(theirs, "rival", .6, now)
-    snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["row"]["element"],
-                "stage": stage, "form": f["state"]["form"], "hp": f["hp_max"]}
-            for k, f, stage in (("a", a, before), ("b", b, stage_of(theirs["xp"])[0]))}
+    snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
+                "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],
+                "form2": f["state"]["form2"], "hp": f["hp_max"], "power": matchup(f, g)}
+            for k, f, g, stage in (("a", a, b, before), ("b", b, a, stage_of(theirs["xp"])[0]))}
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
     with con:
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], winner,
-                           json.dumps({"a": snap["a"], "b": snap["b"], "turns": log})))
+                           json.dumps({"a": snap["a"], "b": snap["b"], "place": arena, "turns": log})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']} e {'venceu' if won else 'perdeu'}.", now, link=link)
         told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'perdeu' if won else 'venceu'}."
         _event(con, rival, "battle", told, now, link=link)
         _grow(con, me, mine, before, now)
-        _save(con, me["id"], mine, now)
-        _save(con, rival["id"], theirs, now)
+        _save(con, me, mine, now)
+        _save(con, rival, theirs, now)
         notify.add(con, rival["user_id"], "pet", told, link=link)
     return cur.lastrowid
 
@@ -786,7 +1443,11 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
     for key, owner in (("a", row["a_user"]), ("b", row["b_user"])):
         f = data[key]
         f["owner"] = feed._person(con, owner, people) if owner else None
-        f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses)
+        f["element_label"] = ELEMENTS[f["element"]]["label"]
+        f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses, f.get("style"), f.get("form2"),
+                                    f.get("element2"))
+    place = data.get("place") if data.get("place") in PLACES else "rancho"
+    data["place"], data["place_label"] = place, PLACES[place]["label"]
     return {"id": row["id"], "at": row["at"], "winner": row["winner"], "mine": "a" if user.id == row["a_user"] else "b", **data}
 
 

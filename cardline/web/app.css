@@ -2198,8 +2198,9 @@ p.center { text-align: center; margin: -32px 0 40px; }
 /* o nome da carta da maior puxada pode ser longo: o pedaço quebra (e não passa por cima do número) */
 .rankrow .rinfo > small > span { white-space: normal; overflow-wrap: anywhere; }
 /* ---- o bichinho (docs/design.md, "O bichinho") ----
-   A tela dele é uma superfície de mídia, como o story: o verde claro de um visor (--lcd-bg) nos dois temas, para o
-   contorno escuro do desenho aparecer. As cores do desenho vêm do servidor (petart.py) e são conteúdo, como uma carta. */
+   A cena é uma superfície de mídia, como o story: o lugar onde ele está, visto de cima e desenhado em pixels (app.js,
+   PET_SCENES). As cores do cenário e do bichinho (petart.py) são conteúdo, como uma carta, e não mudam com o tema. Os
+   mini jogos e a luta antiga ficam no verde claro de um visor (--lcd-bg), para o contorno escuro aparecer. */
 #home-bichinho { max-width: 680px; margin: 0 auto; }
 #home-bichinho .tipgroup { margin: 0 0 12px; }
 .petcard { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; margin: 0 0 12px; }
@@ -2211,10 +2212,63 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petname small > span { white-space: nowrap; }
 .petlcd { display: grid; place-items: center; padding: 12px; border-radius: 16px; background: var(--lcd-bg); min-width: 0;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lcd-ink) 22%, transparent), inset 0 2px 8px color-mix(in srgb, var(--lcd-ink) 16%, transparent); }
-/* o desenho amplia por um número inteiro (5, 6 ou 8 vezes), senão os pixels saem de tamanhos diferentes */
-#pet-lcd { width: 240px; height: 140px; image-rendering: pixelated; }
-@media (min-width: 360px) { #pet-lcd { width: 288px; height: 168px; } }
-@media (min-width: 700px) { #pet-lcd { width: 384px; height: 224px; } }
+/* a cena amplia por um número inteiro (petFit: 3 ou 4 vezes), senão os pixels saem de tamanhos diferentes */
+.petscene { position: relative; border-radius: 16px; overflow: hidden; line-height: 0; background: #6cbf5a; min-width: 0; }
+#pet-scene { display: block; margin: 0 auto; image-rendering: pixelated; touch-action: manipulation; }
+/* por cima da cena, como a legenda de um vídeo: pílulas escuras com texto branco, nos dois temas */
+.pethud { position: absolute; inset: 8px 8px auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 6px;
+  pointer-events: none; line-height: 1; }
+.pethud > :last-child { justify-self: end; }
+.pethud > :first-child { justify-self: start; max-width: 100%; }
+.pethudchip { display: block; height: 24px; padding: 0 9px; border: 0; border-radius: 999px; background: rgb(12 14 24 / .62); color: #fff;
+  font: 650 12px/24px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pethudchip:empty { display: none; }
+button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
+button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* a área do toque chega a 44 px */
+.petico { display: block; width: 12px; height: auto; flex: none; }
+/* os cuidados: cinco botões redondos embaixo da cena; o aberto fica marcado sem cor */
+.petdock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 12px 0 0; }
+.petround { display: grid; justify-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.petround small { font-size: 12px; color: var(--muted); }
+.petroundico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--text) 8%, transparent);
+  transition: background .15s ease, scale .15s ease; }
+.petroundico .petico { width: 22px; }
+.petround:hover .petroundico { background: color-mix(in srgb, var(--text) 13%, transparent); }
+.petround:active .petroundico { scale: .94; }
+.petround[aria-expanded="true"] .petroundico { background: color-mix(in srgb, var(--text) 22%, transparent); }
+.petround[aria-expanded="true"] small { color: var(--text); font-weight: 650; }
+.petround:disabled { opacity: .45; cursor: default; }
+.petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
+@media (prefers-reduced-motion: reduce) { .petroundico { transition: none; } }
+/* os tipos do cuidado aberto: uma linha por tipo, com o que ele acha (ou a força que a brincadeira puxa) à direita */
+.petmenu { display: grid; margin: 12px 0 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petopt { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.petopt:last-child { border-bottom: 0; }
+.petopt:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petopt:disabled { opacity: .55; cursor: default; }
+.petoptname { display: grid; gap: 2px; flex: 1; min-width: 0; font-size: 14px; }
+.petoptname small { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.petoptside { display: grid; justify-items: end; gap: 2px; flex: none; max-width: 42%; font-size: 12px; color: var(--muted); text-align: right; }
+.petmenufoot { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+.petmenufoot .linkbtn { font-size: inherit; }
+/* o bichinho de outra conta tocado na cena */
+.petpick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petpickname { display: grid; gap: 2px; flex: 1 1 150px; min-width: 0; font-size: 14px; }
+.petpickname small { font-size: 12.5px; color: var(--muted); }
+.petpick .rowacts { margin: 0; flex-wrap: wrap; gap: 8px; }
+/* a ficha: o rótulo à esquerda e o valor à direita, com o detalhe embaixo */
+.petsheet { margin: 0; display: grid; }
+.petsheet > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.petsheet > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.petsheet > div:first-child { padding-top: 0; }
+.petsheet dt { color: var(--muted); }
+.petsheet dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.petsheet dd small { display: block; font-size: 12.5px; color: var(--muted); }
+.pettrainmode { margin: 0 0 12px; }
+.petplaces > li > .runrow, .petranch > li > .runrow { flex: 1; min-width: 0; }
+.petplaceimg { padding: 0; object-fit: cover; }
 .petsay { margin: 0; min-height: 2.9em; display: grid; place-items: center; text-align: center; font-size: 14px; }  /* duas linhas: a frase muda e a tela não pula */
 .petneeds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
 .pettemper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
@@ -2239,7 +2293,8 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petstats.ro li { grid-template-columns: minmax(0, 1fr) minmax(3ch, auto); }
 .petstats li > b { text-align: right; }
 .petstatname { display: grid; gap: 4px; min-width: 0; font-size: 14px; }
-.petstatname small { margin-left: 4px; font-size: 12px; color: var(--muted); }
+.petstatname small { font-size: 12px; color: var(--muted); }
+.petstatname small > span { white-space: nowrap; }
 .petstatbar { display: block; height: 8px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 10%, transparent); }
 .petstatbar i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--text) 72%, transparent); }
 /* a rede: uma linha por grupo de neurônios, com os disparos no tempo (da esquerda para a direita) e a taxa */
@@ -2281,10 +2336,22 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .pethatchrow input { flex: 1; min-width: 0; width: 0; }
 .pethatchrow .btn { flex: none; }
 #pet-hatch .error { margin: 10px 0 0; }
-/* a reprise da luta, no diálogo: cabe no celular de 320 px */
+/* a reprise da luta, no diálogo: cabe no celular de 320 px. Com o lugar guardado, o fundo é o chão dele */
 .petfight .petlcd { padding: 8px 0; }
 .petarena { width: 240px; height: 112px; image-rendering: pixelated; }
 @media (min-width: 440px) { .petarena { width: 300px; height: 140px; } }
+.petfight .petwhere { margin: 0; text-align: center; }
+/* o mini jogo do treino: o tamanho vem do app.js (um número inteiro de vezes); o dedo não rola nem seleciona a tela */
+.petgame .petlcd { padding: 8px; }
+.petgamecv { display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.petgamecv:focus-visible { outline: 2px solid var(--lcd-ink); outline-offset: 2px; }
+.petgame .kvnote { margin: 0; }
+.petgame .actions { min-height: 36px; }  /* o botão some durante o jogo, e o diálogo não muda de altura */
+/* a loja */
+.petshoplist { list-style: none; margin: 0; padding: 0; display: grid; }
+.petshoplist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.petshoplist li:last-child { border-bottom: 0; }
+.petshoplist .btn { flex: none; }
 .pethps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .pethp { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
 .pethp > span:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; min-width: 0; }
@@ -2297,8 +2364,14 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
   .petpop { grid-template-columns: 92px minmax(0, 1fr) 5ch; gap: 8px; }
   /* no rancho, os dois botões descem para baixo do nome: ao lado, espremiam o texto */
   .petranch > li { flex-wrap: wrap; }
-  .petranch > li > a { flex-basis: 100%; }
+  .petranch > li > .runrow { flex-basis: 100%; }
   .petranch .rowacts { margin: -2px 16px 12px 74px; }
+  .petsheet > div { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 359px) {
+  .petroundico { width: 44px; height: 44px; }
+  .petround small { font-size: 11px; }
+  .petoptside { max-width: 36%; }
 }
 /* a troca concluída: o que cada pessoa entregou, lado a lado */
 .fctrade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

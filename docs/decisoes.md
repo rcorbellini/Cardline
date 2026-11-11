@@ -1533,7 +1533,7 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **Em aberto:** comentários nos cards; o feed "Todos" e as sugestões mostram os perfis públicos a quem está com a
   conta aberta (como a busca pelo @, mas sem digitar), o que a política de privacidade diz.
 
-## O bichinho (10/11/2026, pedido do dono)
+## O bichinho (10/11/2026, pedido do dono, em duas rodadas)
 
 O pedido: "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as pipeline colocando
 um pouco de rede neural", com o link do pestinha. O que foi decidido sem perguntar, e o porquê:
@@ -1544,28 +1544,57 @@ um pouco de rede neural", com o link do pestinha. O que foi decidido sem pergunt
 - **Nasce de uma pipeline** (o "disco" do Monster Rancher): as cores das cartas dão o elemento e as forças, e a mesma
   pipeline dá sempre o mesmo bichinho. Só abertura e cadastro chocam (são as que põem cartas na coleção); os selados
   também alimentam. Sem pipeline, existe o ovo do rancho, para ninguém ficar de fora.
-- **Um bichinho ativo por conta.** O aposentado vai para o salão e o próximo herda um décimo das forças.
-- **Ninguém morre.** As barras param num piso (15) e, depois de dez dias sem cuidado, ele hiberna e acorda no primeiro
-  cuidado, sem castigo. Quem passa um mês sem abrir o site não pode voltar para um bicho morto, e o cardline não manda
-  aviso cobrando cuidado (o sino só avisa o carinho e o desafio de outra pessoa).
-- **O tempo só anda quando alguém olha** (`pet._open`): sem trabalho de fundo, sem fila, e a pipeline não sabe do
-  bichinho (ele lê a tabela `runs` quando o dono abre a tela).
+- **Um bichinho ativo por conta.** O que morre ou se aposenta vai para o salão e o próximo herda um décimo das forças.
+- **Ele morre** (decisão do dono, na segunda rodada: "eles podem e devem sim morrer"; a primeira versão hibernava).
+  De fome ou de tristeza, quando a saúde chega a zero (cinco dias com a comida no zero), e de velhice (de 45 a 80
+  dias, pela semente; a iguaria dá mais um dia). Para a morte não ser uma surpresa, o sino e o push avisam antes: a
+  fome, a doença e a velhice, uma vez por episódio.
+- **O tempo anda quando alguém olha** (`pet._open`), e a agenda do servidor passa a cada 10 minutos só para os avisos
+  e para enterrar quem morreu (`pet.sweep`). A pipeline não sabe do bichinho (ele lê a tabela `runs` quando o dono
+  abre a tela).
 - **A rede neural decide de verdade:** obedecer ou teimar no treino, o golpe na luta e o que ele faz na tela saem de
-  quem disparou mais numa rede de 346 neurônios (`petbrain.py`), e o elogio e a bronca mudam as ligações. É pequena de
+  quem disparou mais numa rede de 354 neurônios (`petbrain.py`), e o elogio, a bronca, a nota do mini jogo e o costume de cada cuidado mudam as ligações. É pequena de
   propósito: roda em milésimos de segundo no servidor, sem placa de vídeo.
 - **Implementação própria.** O pestinha é GPL-3.0 e o cardline é Apache-2.0: lemos só a documentação dele e nenhum
   código foi copiado. O crédito está no README e no `petbrain.py`.
 - **A luta acontece na hora, sem o outro dono.** São 5 desafios por dia e um por rival. Quem desafia gasta energia e
   arrisca a alegria; quem é desafiado nunca perde nada (só pode ganhar o troféu). Assim ninguém é prejudicado por uma
   luta que não pediu.
-- **Quem vê:** quem pode ver o perfil vê o bichinho, as forças e a cabeça; o diário é só do dono. A reprise de uma luta,
-  só as duas contas dela.
-- **Sem dinheiro e sem plano:** o bichinho não tem loja nem vantagem paga, e não mexe na coleção nem nos preços.
-- **Ficou de fora:** os cards do bichinho no feed (nasceu, cresceu, venceu), o ranking de troféus, a troca de presentes
-  e o cruzamento de dois bichinhos.
-- **Em aberto:** os números de equilíbrio (quanto o treino rende, o tempo das barras, os limites do dia) foram
-  escolhidos sem uso real; se o bichinho deve aparecer no feed; se o push do celular deve avisar o carinho e o desafio
-  (hoje avisa, como os outros avisos).
+- **Quem vê:** quem pode ver o perfil vê o bichinho, o lugar onde ele está, as forças e o jeito; o diário, a comida e
+  as moedas são só do dono. A reprise de uma luta, só as duas contas dela.
+- **Sem dinheiro e sem plano:** as moedas são de brinquedo (vêm das pipelines, dos treinos, das lutas e do carinho nos
+  bichinhos dos outros; compram comida) e não se compram nem valem nada fora dali. Nenhuma vantagem é paga, e o
+  bichinho não mexe na coleção nem nos preços.
+
+A segunda rodada (o dono testou a primeira no ar e pediu mais jogo). O que foi decidido sem perguntar:
+
+- **Raramente dois iguais:** a semente decide o corpo, as orelhas, a cauda, a estampa e as cores, e também o que não se
+  vê: o talento em cada força (de 0,6 a 1,6), o temperamento, os gostos e quanto ele vive. Dois ovos da mesma pipeline
+  continuam iguais (é a graça do "disco"), mas a criação os separa: o elemento, as formas e a rede mudam com o cuidado.
+- **O elemento muda.** Ele é a maior afinidade (as cartas das pipelines, a comida, o lugar), com folga para não ficar
+  trocando a cada biscoito. Seis elementos numa roda: cada um é forte contra os dois seguintes e fraco contra os dois
+  anteriores, puxa uma força, segura outra e muda o que ele sente.
+- **As formas** contam como ele foi criado: jovem, a força mais treinada; adulto, a criação (mimado, disciplinado,
+  arisco ou sereno); veterano, a segunda força. São 6 × 4 × 5 combinações em cima da aparência da semente.
+- **O treino é um mini jogo por força**, e a nota decide o ganho e o que a rede aprende. Fica mais fácil com a prática.
+  A nota vem do navegador e o servidor acredita nela: quem trapaceia só engana o próprio bichinho, porque as moedas e as
+  forças não valem nada fora do jogo. O servidor limita o que importa: a energia, uma nota por treino, dez minutos.
+- **"Sozinho"** treina sem o jogo, para quem não pode ou não quer jogar. A nota sai do foco dele e não passa de 0,85:
+  jogar bem rende mais, mas ninguém fica sem treinar.
+- **Vários tipos de cada cuidado**, e o mesmo tipo não serve para todos: o gosto vem do temperamento e do elemento, e
+  cada tipo molda ligações diferentes da rede. A bronca tem força: a leve não chega no cabeça-dura e a forte machuca o
+  sensível.
+- **Os lugares:** o rancho é a casa (só ele, sara mais rápido) e os outros são de todos: lá aparecem os bichinhos das
+  contas que a pessoa já pode ver (a mesma regra do perfil), até seis. Não existe lugar com desconhecidos.
+- **O visual** partiu da foto que o dono mandou (um mundo de pixels visto de cima, com relógio, moedas e botões
+  redondos). Veio a ideia; os bichos, o chão e os ícones são desenhados aqui.
+- **Os que já existiam** continuam: o estado antigo ganha o que falta ao ser aberto (`pet._upgrade`). O tempo parado
+  não é cobrado: ele recomeça alimentado e com pelo menos mais um mês de vida.
+- **Ficou de fora:** os cards do bichinho no feed (nasceu, cresceu, venceu, morreu), o ranking de troféus, a troca de
+  presentes, o cruzamento de dois bichinhos, a luta jogada pelo dono e o som.
+- **Em aberto:** os números de equilíbrio (quanto o treino rende, o tempo das barras, quanto ele vive, os preços da
+  loja, a dificuldade dos mini jogos) foram escolhidos sem uso real; se o bichinho deve aparecer no feed; se os avisos
+  de fome e de doença pelo push incomodam (hoje avisam, como os outros avisos).
 
 ## Em aberto (do dono)
 

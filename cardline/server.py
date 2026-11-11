@@ -478,8 +478,18 @@ class PetPatch(BaseModel):
 
 
 class PetAct(BaseModel):
-    action: str  # comer | carinho | bronca | brincar | descansar | acordar | treinar
-    arg: str | None = None  # comer: racao, petisco ou iguaria; treinar: a força
+    action: str  # comer | carinho | bronca | brincar | descansar | acordar | ir | comprar | treinar (sem o mini jogo)
+    arg: str | None = None  # o tipo: a comida, o carinho, a bronca, a brincadeira, o lugar, o que comprar, a força
+
+
+class PetTrain(BaseModel):
+    stat: str  # a força a treinar
+    solo: bool = False  # sem o mini jogo: a nota sai do foco dele
+
+
+class PetTrainEnd(BaseModel):
+    token: str  # o que o começo do treino devolveu
+    score: float  # a nota do mini jogo, de 0 a 1
 
 
 class AccountDeleteBody(BaseModel):
@@ -1494,10 +1504,25 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/api/pet/act")
     def pet_act(body: PetAct):
-        """Um cuidado (comer, carinho, bronca, brincar, descansar, acordar) ou um treino. Devolve a tela de novo, com o
-        que aconteceu em `result`."""
+        """Um cuidado (comer, carinho, bronca, brincar, descansar, acordar), uma ida a um lugar ou uma compra na loja.
+        Devolve a tela de novo, com o que aconteceu em `result`."""
         c = con()
         result = pet_call(pet_mod.act, c, me(), body.action, body.arg)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/train")
+    def pet_train(body: PetTrain):
+        """Manda treinar. Se ele obedece, `result.game` traz o mini jogo, que a página joga e termina em
+        `/api/pet/train/finish`; se teima, acabou."""
+        c = con()
+        result = pet_call(pet_mod.train, c, me(), body.stat, body.solo)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/train/finish")
+    def pet_train_finish(body: PetTrainEnd):
+        """O fim do mini jogo: a nota decide o quanto a força sobe e o que a rede dele aprende."""
+        c = con()
+        result = pet_call(pet_mod.train_finish, c, me(), body.token, body.score)
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.post("/api/pet/retire")
@@ -3602,12 +3627,17 @@ def create_app(settings: Settings) -> FastAPI:
                 social.set_schedule(c, run_id, network, "failed", e.detail)
 
     def agenda(stop: threading.Event) -> None:
-        """A cada 30 s, publica as programações que chegaram na hora."""
+        """A cada 30 s, publica as programações que chegaram na hora. A cada 10 min, passa pelos bichinhos: enterra
+        quem morreu e avisa o dono da fome, da doença e da velhice."""
+        turn = 0
         while True:
             try:
                 publish_due()
+                if turn % 20 == 0 and pet_mod.sweep(con()):
+                    push_job.wake()
             except Exception as e:  # noqa: BLE001 - o laço não pode parar
                 print(f"agenda: {e}", file=sys.stderr, flush=True)
+            turn += 1
             if stop.wait(30):
                 return
 

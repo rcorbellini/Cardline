@@ -19,7 +19,7 @@ Os testes não rodam o JavaScript da página.
 - **A marca do topo** troca com o jogo e o tema (`renderBrand()`): `brand/<jogo>-<tema>-icon.png` e `-word.png`,
   gerados por `scripts/make_brand.py` a partir de `docs/marca/`.
 - **As rotas ficam no hash**, e `currentView()` decide a tela:
-  - `#/inicio` (onde a página abre: a view `resumo`, com `homeTab` = Feed, `#/inicio/rankings`, `#/inicio/bichinho` (o bichinho: `loadPet` e `renderPet`;
+  - `#/inicio` (onde a página abre: a view `resumo`, com `homeTab` = Feed, `#/inicio/rankings`, `#/inicio/bichinho` (o bichinho: `loadPet` e `renderPet`; a cena é um canvas, `petDraw`, com o cenário de cada lugar em `PET_SCENES`; os mini jogos do treino são `PET_GAMES`, no diálogo `petGame`;
     `?luta=ID` abre a reprise de uma luta) e `#/inicio/numeros`, as
     Estatísticas de antes; `#/estatisticas` e `#/resumo` abrem os números). No perfil de outra pessoa, o Início é o perfil
     dela (Atividade e Números). O feed, os rankings, seguir, o rancho e os cuidados do bichinho (`pet/…`) são sempre de quem entrou (`OWN`); o `GET /api/pet` leva o dono, para mostrar o bichinho do perfil; a atividade de outra

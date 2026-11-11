@@ -722,9 +722,12 @@ mesmo em todos os gráficos:
   [Wikipedia](https://en.wikipedia.org/wiki/Tamagotchi_Connection)). A rede de neurônios vem das ideias da documentação
   do [pestinha](https://github.com/mille-okws/pestinha) (`docs/REDE_NEURAL.md` e `docs/ARQUITETURA.md`: sentidos em
   Poisson com hábito, populações de humor, inibição entre os motores, temperamento e recompensa); só a documentação
-  foi lida, porque o projeto é GPL-3.0. Interpretação nossa: o disco é a pipeline; ninguém morre (hiberna); a luta
+  foi lida, porque o projeto é GPL-3.0. Interpretação nossa: o disco é a pipeline; ele morre, com aviso antes (a primeira versão hibernava, e o dono pediu a
+  morte); a luta
   acontece sem o outro dono, que nunca perde nada; o monitor da rede mostra grupos e frases, não neurônios soltos; e a
-  telinha verde com barras de segmentos, sem imitar o aparelho nem os personagens.
+  cena em pixels com barras de segmentos, sem imitar o aparelho nem os personagens. Na segunda rodada a referência
+  foi a foto que o dono mandou (um relógio com um mundo de pixels visto de cima): ficaram a vista de cima, o relógio e
+  as moedas por cima da cena e os botões redondos.
 - Editores com linha do tempo em camadas (lidos em 02/11/2026, em guias, sem abrir os apps), para a proposta do editor de
   vídeo (artifact "Editor de vídeo do cardline", ainda não aprovada): CapCut (dividir no cursor, as pontas que cortam,
   velocidade 2×/4×/8× e em curva, o áudio embaixo do vídeo, a pinça na linha do tempo, a linha que corre por baixo do
@@ -1720,44 +1723,75 @@ no painel da fala.
   pipeline do fichário, "Guardar o fichário" (`ghost small`, no título do bloco) cria o lugar com as páginas; depois, o título
   vira o link "Guardado em “Fichário preto”".
 
-### O bichinho (10/11/2026, pedido do dono)
+### O bichinho (10/11/2026, pedido do dono, em duas rodadas)
 
 - **O pedido do dono:** "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as
   pipeline colocando um pouco de rede neural". Virou a aba **Bichinho** do Início (`#/inicio/bichinho`): o mascote da
   conta, que nasce de uma pipeline. Os nomes e os bichos são do cardline: nada na página cita ou imita os jogos de onde
   veio a ideia.
-- **A telinha** (`.petlcd`, `#pet-lcd`) é uma superfície de mídia, como o story (`--story-bg`): o verde claro de um
-  visor (`--lcd-bg`, com o traço `--lcd-ink`), quase igual nos dois temas, porque o desenho tem contorno escuro e some
-  num fundo escuro. É a única cor nova, e só vale para a tela do bichinho e para as miniaturas (`.petmini`).
-- **As cores do desenho são conteúdo**, como a imagem de uma carta: a paleta de cada elemento vem do servidor
-  (`petart.PALETTES`) e não usa os tokens. Fora da telinha, nada ganha a cor do elemento (o elemento é uma palavra).
-- **Pixel inteiro:** o canvas tem 48×28 pixels e cresce por um número inteiro (5 vezes até 359 px, 6 no celular, 8 a
-  partir de 700 px), com `image-rendering: pixelated`. Com ampliação quebrada os pixels saem de tamanhos diferentes. A
-  miniatura é o desenho de 16×16 em 2 vezes (32 px, com 6 de respiro).
-- **Movimento:** dois quadros por pose, trocados a cada 420 ms, só com a aba à vista. Com o "reduzir movimento" fica
-  o primeiro quadro, e a luta mostra só o resultado.
-- **As barras são de segmentos** (`.petmeter`, `.petsegs`: dez na comida, na alegria, na energia e no vínculo; cinco no
-  jeito), sem cor: o cheio é o texto a 72%. Só a barra baixa (abaixo de 25) usa `--down`, com o rótulo junto. As forças são
-  barras contínuas (`.petstatbar`) com o número ao lado, na escala da maior força dele.
-- **Uma frase embaixo da tela** (`.petsay`, com a altura de duas linhas para a tela não pular): o que ele está fazendo
-  ou o que acabou de acontecer. É a resposta de cada toque, e por isso os cuidados não abrem aviso.
-- **Os cuidados são todos `ghost`** (`.petacts`): são sete, do mesmo peso, e nenhum é "a" ação da tela. O petisco e a
-  iguaria levam a quantidade no botão e ficam desligados sem estoque. A cor do destaque fica para **Chocar o ovo** (a
-  tela sem bichinho) e para **Fazer carinho** no perfil de outra pessoa; "Desafiar" ao lado é `ghost`.
-- **Depois do treino,** a faixa `.petjudge` pergunta "O que você diz?" com **Elogiar** e **Bronca** (`ghost small`):
-  o elogio e a bronca só ensinam ali, então a pergunta aparece onde a pessoa acabou de tocar, não num aviso.
-- **A segunda linha de abas** (`Cuidar | Treino | Rancho | Diário`, um `.seg` com `aria-pressed`) fica embaixo do
+- **A segunda rodada** (o dono testou e mandou a foto de um relógio com um mundo de pixels visto de cima): a telinha
+  verde virou uma **cena** (`.petscene`, `#pet-scene`), com o chão do lugar, as árvores, a casa, e os bichinhos andando
+  soltos. O que veio da referência: a vista de cima, o relógio e as moedas por cima da cena, o balão de fala e os botões
+  redondos com ícone. O que não veio: os bichos e o mundo dela.
+- **A cena é mídia**, como a imagem de uma carta ou o story: as cores do chão e das coisas (`PET_SCENES`, no `app.js`)
+  e a paleta do bichinho (`petart.palette`, do servidor) são conteúdo e não usam os tokens. É igual nos dois temas; de
+  noite (das 19h às 6h) ela escurece sozinha. Fora da cena, nada ganha a cor do elemento (o elemento é uma palavra).
+- **Pixel inteiro:** a cena tem 72 pixels de altura e a largura da caixa, ampliada 3 vezes (4 a partir de 640 px),
+  com `image-rendering: pixelated`. Com ampliação quebrada os pixels saem de tamanhos diferentes. O mini jogo
+  (88×60) amplia de 2 a 4 vezes, o que couber no diálogo. A miniatura é o desenho de 16×16 em 2 vezes.
+- **Por cima da cena** (`.pethud`, `.pethudchip`): o lugar, a hora e as moedas, em pílulas escuras com texto branco
+  (`rgb(12 14 24 / .62)`), a mesma regra do texto sobre foto: o token de texto some no chão claro. As moedas são um
+  botão (abre a loja), com a área de toque aumentada por `::after`.
+- **O balão** em cima do bichinho mostra o que ele quer ou sente (fome, sono, carinho), em desenho, sem texto: a frase
+  fica embaixo da cena (`.petsay`, com a altura de duas linhas para a tela não pular). É a resposta de cada toque, e
+  por isso os cuidados não abrem aviso.
+- **Os cuidados são cinco botões redondos** (`.petdock`, `.petround`: 48 px, 44 até 359 px), com o ícone em pixels e o
+  nome embaixo: Comer, Carinho, Brincar, Bronca e Dormir. Todos do mesmo peso, sem cor. O que tem tipos abre a lista
+  logo abaixo (`.petmenu`, `aria-expanded`; o aberto fica mais escuro, sem cor): cada opção é uma linha com o nome, uma
+  frase e, à direita, o que importa para escolher (quantos tem e se ele gosta; a força que a brincadeira exercita).
+  Menu que flutua por cima da cena esconderia o bichinho reagindo.
+- **O gosto é uma palavra** ("adora", "gosta", "torce o nariz", "detesta"), não um número nem uma cor: é o que a
+  pessoa descobre e lembra.
+- **Tocar num bichinho da cena** (`.petpick`) abre o cartão dele embaixo da frase: o nome, o dono, a fase e o
+  elemento, com Carinho, Desafiar e Ver. O toque vale num raio de 14 pixels do desenho, porque o alvo anda.
+- **Movimento:** os bichinhos andam, param e olham; dois quadros por pose. Só com a aba à vista. Com o "reduzir
+  movimento" a cena fica parada, e a luta mostra só o resultado.
+- **As barras são de segmentos** (`.petmeter`, `.petsegs`: dez na comida, na alegria, na energia e na saúde; cinco no
+  jeito), sem cor: o cheio é o texto a 72%. Só a barra baixa (abaixo de 25) usa `--down`, com o rótulo junto. As forças
+  são barras contínuas (`.petstatbar`) com o número ao lado e, embaixo, o talento e o que o elemento faz com ela
+  ("talento alto · o elemento puxa").
+- **A cor do destaque** fica para **Chocar o ovo** (a tela sem bichinho), para **Começar** e **Elogiar** no mini jogo
+  e para **Fazer carinho** no perfil de outra pessoa; "Desafiar" ao lado é `ghost`.
+- **A segunda linha de abas** (`Ficha | Treino | Lugares | Diário`, um `.seg` com `aria-pressed`) fica embaixo do
   card do bichinho, que não sai da tela ao trocar de aba. O estado vai em `patch()`, e a marcação do seletor fora dele.
-- **A cabeça** (`petBrainHtml`): uma linha por grupo de neurônios, com o nome, os disparos no tempo (`.petraster`: 24
-  fatias, mais escuro onde disparou mais, desenhado com um degradê do `--text`) e a taxa em Hz. Quem venceu a disputa
-  fica em negrito, sem cor. Por padrão só aparece o que está ativo; "Ver a rede inteira" mostra todos os grupos. Em repouso, a Ação
-  mostra o que ele faz na tela; logo depois de um treino, Obedecer e Teimar. "O que aprendeu" é uma lista de frases
-  ("Foco → Obedecer", "mais forte" em `--up`, "mais fraco" em `--down`): número de sinapse não diz nada a quem cuida.
-- **O rancho, o salão e os ovos** reaproveitam `.runrow` (`.petrow`): a miniatura, o nome e uma linha de detalhe. No
-  rancho os botões (`ghost small`) ficam à direita e, no celular, descem para baixo do nome. O botão desligado diz o
-  motivo na linha ("Vocês já lutaram hoje…"); o motivo que vale para todos (sem energia, dormindo) aparece uma vez,
-  no topo. O ovo escolhido é uma opção marcada: fundo a 7% e "✓", sem cor.
-- **A luta** é um diálogo (`.petfight`): os dois na mesma telinha, a vida de cada um em barra, a jogada em uma frase
-  (`role="status"`), 700 ms por jogada, com "Pular" e "Ver de novo". Cabe em 320 px.
-- **O que a captura não mostra:** a troca dos quadros, a reprise da luta andando e o toque nos botões pequenos do
-  rancho no celular.
+- **A ficha** (`.petsheet`) é uma lista de definições: a fase, a forma, a criação, a idade, o elemento (com o que ele
+  muda e contra quem é forte e fraco) e as afinidades. Embaixo de cada valor, uma linha diz de onde ele vem ("pelo que
+  mais treinou"): o jogo tem muitas regras, e a ficha é onde elas se explicam, sem um manual à parte.
+- **O treino:** uma linha por força, com o nome do mini jogo, a prática e o botão. A chave "Sozinho" treina sem o
+  jogo: é a alternativa para quem não pode ou não quer jogar (tempo de reação, toque fino), e a escolha fica guardada.
+  Depois do treino, a faixa `.petjudge` pergunta "O que você diz?" com **Elogiar** e **Bronca**.
+- **O mini jogo é um diálogo** (`.petgame`): o nome, como se joga numa frase, a tela (`.petlcd`, o verde de visor:
+  `--lcd-bg`, `--lcd-ink`), uma linha de estado (`role="status"`) e **Começar**. Nada começa sozinho. Cada jogo dura
+  poucos segundos, joga-se com um toque (ou dois lados) e também pelo teclado (espaço, setas, 1 a 4). A tela tem
+  `touch-action: none` para o toque rápido não rolar nem ampliar a página. No fim, o resultado em uma frase, com
+  **Elogiar** e **Fechar**; fechar no meio conta o que foi feito. A linha dos botões tem altura mínima para o diálogo
+  não pular quando "Começar" some.
+- **Os lugares** (`.petplaces`) reaproveitam `.runrow`: a miniatura do lugar (a cena dele em pequeno), o nome, o que
+  ele dá e quantos bichinhos estão lá; o atual é uma opção marcada (fundo a 7% e "✓", sem cor).
+- **A loja** é um diálogo (`.petshop`): as moedas no topo, com de onde vêm e "Não valem dinheiro", e uma linha por
+  comida com o preço no botão. Cabe em 320 px.
+- **A cabeça** (`petBrainHtml`, na aba Treino): uma linha por grupo de neurônios, com o nome, os disparos no tempo
+  (`.petraster`) e a taxa em Hz. Quem venceu a disputa fica em negrito, sem cor. Por padrão só aparece o que está ativo;
+  "Ver a rede inteira" mostra todos os grupos. "O que aprendeu" é uma lista de frases ("Foco → Obedecer", "mais forte"
+  em `--up`, "mais fraco" em `--down`): número de sinapse não diz nada a quem cuida.
+- **A morte:** a tela de chocar o ovo mostra a lápide na cena do rancho e uma frase ("Faísca morreu de fome, com 12
+  dias. O próximo ovo herda um décimo das forças dele."). Sem diálogo, sem vermelho: a notícia já é ruim. O aviso de
+  fome, de doença e de velhice chega antes pelo sino.
+- **A luta** é um diálogo (`.petfight`): os dois no chão do lugar, a vida de cada um em barra com o elemento embaixo,
+  a jogada em uma frase (`role="status"`), 700 ms por jogada, com "Pular" e "Ver de novo", e uma linha que diz onde foi
+  e quem o elemento favorece. Cabe em 320 px.
+- **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado
+  dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
+  não troca o que ficou igual).
+- **O que a captura não mostra:** os bichinhos andando, os mini jogos na mão (o tempo de cada um foi acertado no
+  computador), o toque num bichinho que anda e a reprise da luta.

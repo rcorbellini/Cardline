@@ -1,4 +1,5 @@
-"""O bichinho: a rede neural, o desenho, o nascimento de uma pipeline, o cuidado, o treino, as pipelines e o rancho."""
+"""O bichinho: a rede neural, o desenho, o nascimento, o tempo e a morte, os elementos, o cuidado, o treino com o mini
+jogo, os lugares, as pipelines e as lutas."""
 
 import json
 import sqlite3
@@ -70,6 +71,22 @@ def patch_state(con, pet_id, **changes) -> None:
 RUBY = [("ruby_1", .2), ("ruby_2", .3), ("sap_1", .1)]
 
 
+def row_of(con, pet_id):
+    return con.execute("SELECT * FROM pets WHERE id = ?", (pet_id,)).fetchone()
+
+
+def diary(con, pet_id, kind=None) -> list[str]:
+    rows = con.execute("SELECT kind, text FROM pet_events WHERE pet_id = ? ORDER BY id", (pet_id,)).fetchall()
+    return [r["text"] for r in rows if kind in (None, r["kind"])]
+
+
+def notes(con, user_id) -> list[str]:
+    return [r[0] for r in con.execute("SELECT text FROM notifications WHERE user_id = ? ORDER BY id", (user_id,))]
+
+
+WELL = dict(food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)  # descansado, alimentado e com vínculo: obedece
+
+
 # --- a rede ---------------------------------------------------------------------------------------
 
 def test_the_network_is_the_same_for_the_same_seed_and_each_need_shows_in_what_the_pet_does():
@@ -84,7 +101,7 @@ def test_the_network_is_the_same_for_the_same_seed_and_each_need_shows_in_what_t
     for seed in (1, 2, 3):
         t = petbrain.temperament(seed)
         for senses, express in (({"fome": 1.0}, "pede"), ({"sono": 1.0}, "cochila"), ({"carinho": 1.0}, "festeja"),
-                                ({"falha": 1.0}, "emburra"), ({"trabalho": 1.0}, "observa")):
+                                ({"falha": 1.0}, "emburra"), ({"trabalho": 1.0}, "observa"), ({"dor": 1.0}, "murcha")):
             assert petbrain.run(seed, t, {}, senses).winner(petbrain.EXPRESS) == express, (seed, senses)
         assert petbrain.run(seed, t, {}, {}).winner(petbrain.EXPRESS) is None  # sem estímulo, fica parado
         # descansado e com vínculo, obedece; cansado, teima
@@ -111,6 +128,27 @@ def test_praise_and_scolding_change_what_the_pet_decides_next_time():
     assert all(v > 0 for v in back.values())
 
 
+def test_the_element_tunes_the_senses_and_habit_molds_the_wiring_between_sense_and_mood():
+    temper = petbrain.temperament(5)
+    plain = petbrain.run(5, temper, {}, {"bronca": 1.0})
+    tuned = petbrain.run(5, temper, {}, {"bronca": 1.0}, tune=pet.ELEMENTS["brasa"]["tune"])
+    assert tuned.rates["bronca"] < plain.rates["bronca"]  # o de Brasa liga menos para a bronca
+    # o costume: a mesma bronca passa a dar mais foco (ou mais tristeza), conforme o que ela virou para ele
+    focused = petbrain.mold({}, {"bronca>foco": .3})
+    hurt = petbrain.mold({}, {"bronca>triste": .3})
+    assert petbrain.run(5, temper, focused, {"bronca": 1.0}).rates["foco"] > plain.rates["foco"]
+    assert petbrain.run(5, temper, hurt, {"bronca": 1.0}).rates["triste"] > plain.rates["triste"]
+    many = {}
+    for _ in range(80):
+        many = petbrain.mold(many, {"carinho>calmo": .04, "carinho>triste": -.04}, 1.5)
+    assert many == {"carinho>calmo": petbrain.LEARN_MAX, "carinho>triste": -petbrain.LEARN_MAX}  # tem teto
+    with pytest.raises(KeyError):  # o costume não mexe na decisão: isso é do elogio e da bronca
+        petbrain.mold({}, {"comando>obedece": .1})
+    # tudo o que o cuidado molda existe na rede
+    used = [k for group in (pet.PETTING, pet.PLAYS) for spec in group.values() for k in spec["mold"]]
+    assert set(used) <= petbrain.MOLDABLE
+
+
 def test_a_repeated_stimulus_is_worth_less_and_the_expectation_follows_the_treats():
     habit = {}
     first = petbrain.habituate(habit, "carinho", 0.0)
@@ -125,31 +163,60 @@ def test_a_repeated_stimulus_is_worth_less_and_the_expectation_follows_the_treat
     assert petbrain.expect(value, False) < value
 
 
-# --- o desenho ------------------------------------------------------------------------------------
+# --- o desenho e o que a semente decide -----------------------------------------------------------
 
-def test_the_sprite_comes_from_the_seed_the_element_and_the_stage():
+def test_the_sprite_comes_from_the_seed_and_rarely_are_two_alike():
     young = petart.sprite(42, "brasa", "filhote")
     assert young == petart.sprite(42, "brasa", "filhote")
-    assert young["palette"] == list(petart.PALETTES["brasa"])
-    assert set(young["frames"]) == set(petart.POSES)
+    assert set(young["frames"]) == set(petart.POSES) and len(young["palette"]) == 5
     for frames in young["frames"].values():
         for frame in frames:
             assert len(frame) == 16 and all(len(row) == 16 and set(row) <= set(".12345") for row in frame)
     assert len(young["frames"]["idle"]) == 2 and young["frames"]["idle"][0] != young["frames"]["idle"][1]  # ele respira
-    filled = lambda frame: sum(ch != "." for row in frame for ch in row)
-    adult = petart.sprite(42, "brasa", "adulto", "forca")
-    assert filled(adult["frames"]["idle"][0]) > filled(young["frames"]["idle"][0])  # cresce com a fase
-    assert adult["frames"]["idle"][0] != petart.sprite(42, "brasa", "adulto", "defesa")["frames"]["idle"][0]  # a forma muda o corpo
-    assert petart.sprite(42, "mare", "filhote")["frames"]["idle"][0] != young["frames"]["idle"][0]  # o enfeite do elemento
-    shapes = {petart.traits(seed)["shape"] for seed in range(40)}
-    assert shapes == set(petart.SHAPES)
+    filled = lambda frame: sum(ch != "." for row in frame for ch in row)  # noqa: E731
+    look = lambda *a, **k: petart.sprite(*a, poses=("idle",), **k)["frames"]["idle"][0]  # noqa: E731
+    # cresce com a fase, e cada forma muda o corpo: a primeira (jovem), o jeito (adulto) e a segunda (veterano)
+    assert filled(look(42, "brasa", "adulto", "forca")) > filled(young["frames"]["idle"][0])
+    assert len({tuple(look(42, "brasa", "jovem", form)) for form in pet.STATS}) == len(pet.STATS)
+    assert len({tuple(look(42, "brasa", "adulto", "forca", style=style)) for style in pet.STYLES}) == len(pet.STYLES)
+    assert look(42, "brasa", "veterano", "forca", style="mimado", form2="defesa") != look(42, "brasa", "veterano", "forca", style="mimado")
+    # a cor: cada elemento tem a faixa dele, a semente varia dentro dela e o segundo elemento entra no detalhe
+    assert petart.palette(42, "brasa") != petart.palette(42, "mare") != petart.palette(43, "mare")
+    assert petart.palette(42, "brasa", "mare") != petart.palette(42, "brasa")
+    # duzentos bichinhos do mesmo elemento e da mesma fase: quase nenhum igual, já filhotes
+    babies = {(tuple(look(seed, "brasa", "filhote")), tuple(petart.palette(seed, "brasa"))) for seed in range(200)}
+    grown = {(tuple(look(seed, "brasa", "adulto", "forca", style="mimado")), tuple(petart.palette(seed, "brasa"))) for seed in range(200)}
+    assert len(babies) >= 195 and len(grown) == 200
     # todas as combinações desenham sem sair da grade
-    for seed in range(12):
-        for element in petart.PALETTES:
+    for seed in range(8):
+        for element in pet.ELEMENTS:
             for stage in petart.DIMS:
                 for form in (None, *pet.STATS):
-                    petart.sprite(seed, element, stage, form)
+                    petart.sprite(seed, element, stage, form, style="selvagem", form2="vida")
     assert len(petart.egg(3)) == 2
+
+
+def test_the_seed_also_decides_talent_lifespan_and_what_each_pet_likes():
+    assert pet.aptitude(7) == pet.aptitude(7) != pet.aptitude(8)
+    assert all(.6 <= v <= 1.6 for seed in range(30) for v in pet.aptitude(seed).values())
+    spans = {round(pet.lifespan(seed) / DAY) for seed in range(60)}
+    assert min(spans) >= pet.SPAN_DAYS[0] and max(spans) <= pet.SPAN_DAYS[1] and len(spans) > 15
+    # o gosto: a ração não muda nada; a comida do elemento dele agrada e a do elemento que o vence desagrada
+    assert pet.taste(7, "brasa", "racao") == 0
+    for seed in range(20):
+        assert pet.taste(seed, "brasa", "pimenta") > pet.taste(seed, "neutro", "pimenta") > pet.taste(seed, "folha", "pimenta") - 1e-9
+        assert -1 <= pet.taste(seed, "mare", "alga") <= 1
+    assert {pet.taste_label(pet.taste(seed, "neutro", "biscoito")) for seed in range(60)} >= {"adora", "gosta", "torce o nariz"}
+    # o carinho e a brincadeira: o temperamento e o elemento
+    assert pet.fondness(7, "mare", "cafune") > pet.fondness(7, "neutro", "cafune") > pet.fondness(7, "brasa", "cafune")
+    assert pet.fondness(7, "raio", "bola") > pet.fondness(7, "folha", "bola")  # o Raio puxa a velocidade; a Folha segura
+    assert pet.sensitivity(7, "brasa") < pet.sensitivity(7, "neutro")
+    # a roda: cada elemento é forte contra dois e fraco contra outros dois
+    for mine in pet.WHEEL:
+        marks = [pet.edge(mine, theirs) for theirs in pet.WHEEL]
+        assert (marks.count(1), marks.count(-1), marks.count(0)) == (2, 2, 2)
+        assert all(pet.edge(theirs, mine) == -pet.edge(mine, theirs) for theirs in pet.WHEEL)
+    assert (pet.edge("mare", "brasa"), pet.edge("brasa", "folha"), pet.edge("neutro", "brasa")) == (1, 1, 0)
 
 
 # --- nascer ---------------------------------------------------------------------------------------
@@ -166,150 +233,232 @@ def test_a_pipeline_hatches_a_pet_of_its_dominant_colour_and_the_same_pipeline_g
     with pytest.raises(LookupError):  # a pipeline de outra conta não choca
         pet.hatch(con, friend.id, run_id, "Intruso")
     pet_id = pet.hatch(con, boss.id, run_id, "Faísca", now=T0)
-    row = con.execute("SELECT * FROM pets WHERE id = ?", (pet_id,)).fetchone()
-    assert (row["element"], row["game"], row["run_id"], row["name"]) == ("brasa", "lorcana", run_id, "Faísca")
-    stats = state_of(con, pet_id)["stats"]
-    assert stats["forca"] == max(stats.values())  # as cartas de rubi puxam a força
+    row = row_of(con, pet_id)
+    assert (row["element"], row["game"], row["run_id"], row["name"], row["place"]) == ("brasa", "lorcana", run_id, "Faísca", "rancho")
+    state = state_of(con, pet_id)
+    assert state["aff"]["brasa"] > state["aff"]["mare"] > 0  # a afinidade vem das cartas: duas de rubi, uma de safira
+    assert (state["health"], state["coins"], state["items"]) == (100, pet.START_COINS, pet.START_ITEMS)
+    assert state["span"] == pet.lifespan(row["seed"])
     with pytest.raises(ValueError, match="Aposente"):
         pet.hatch(con, boss.id, steel, "Outro")
     # aposentado, vai para o salão; a mesma pipeline dá o mesmo bichinho, com um décimo das forças do anterior
+    stats = state["stats"]
     patch_state(con, pet_id, stats=stats | {"defesa": 200})
     pet.retire(con, boss.id, now=T0 + DAY)
     again = pet.hatch(con, boss.id, run_id, "Faísca II", now=T0 + DAY)
-    second = con.execute("SELECT * FROM pets WHERE id = ?", (again,)).fetchone()
-    assert second["seed"] == row["seed"]
+    assert row_of(con, again)["seed"] == row["seed"]
     assert state_of(con, again)["stats"]["defesa"] == stats["defesa"] + 20
     view = pet.view(con, boss.id, boss, now=T0 + DAY)
-    assert [h["name"] for h in view["hall"]] == ["Faísca"]
+    assert [(h["name"], h["dead"]) for h in view["hall"]] == [("Faísca", None)]
     assert "Herdou" in view["diary"][-1]["text"]
-    # sem pipeline: o ovo do rancho
+    # sem pipeline: o ovo do rancho, sem elemento. Dois ovos do rancho não saem iguais
     egg = pet.hatch(con, friend.id, None, "Ovinho", now=T0)
-    assert con.execute("SELECT element, game FROM pets WHERE id = ?", (egg,)).fetchone()[:] == ("neutro", None)
+    assert tuple(con.execute("SELECT element, game FROM pets WHERE id = ?", (egg,)).fetchone()) == ("neutro", None)
+    assert state_of(con, egg)["stats"] != state_of(con, pet.hatch(con, people[3].id, None, "Outro", now=T0))["stats"]
 
 
-# --- o tempo e o cuidado --------------------------------------------------------------------------
+# --- o tempo e a morte ----------------------------------------------------------------------------
 
-def test_the_needs_fall_slowly_stop_at_a_floor_and_the_pet_hibernates_instead_of_dying(settings, people):
-    con, boss, *_ = people
-    pet.hatch(con, boss.id, None, "Bolota", now=T0)
+def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(settings, people):
+    con, boss, _, third = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     day = pet.view(con, boss.id, boss, now=T0 + DAY)["pet"]
-    assert day["needs"]["food"] == 20 and 30 < day["needs"]["joy"] < 40 and day["needs"]["energy"] == 100
+    assert day["needs"] == {"food": 20, "joy": 37, "energy": 100, "health": 100}
     assert day["mood"]["express"] == "pede" and "fome" in day["mood"]["text"]
-    week = pet.view(con, boss.id, boss, now=T0 + 7 * DAY)["pet"]
-    assert (week["needs"]["food"], week["needs"]["joy"], week["hibernating"]) == (15, 15, False)  # o piso: ninguém morre
-    asleep = pet.view(con, boss.id, boss, now=T0 + 30 * DAY)["pet"]
-    assert asleep["hibernating"] and asleep["mood"]["pose"] == "sleep"
-    # o primeiro cuidado acorda, sem cobrar o tempo parado
-    out = pet.act(con, boss.id, "comer", "racao", now=T0 + 30 * DAY)
-    assert "hibernação" in out["text"] and out["pose"] == "eat"
-    back = pet.view(con, boss.id, boss, now=T0 + 30 * DAY + 60)["pet"]
-    assert not back["hibernating"] and back["needs"]["food"] == 45
+    # a comida chega a zero, e aí a saúde cai; quem olha de fora vê, mas não enterra ninguém
+    sick = pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"]
+    assert (sick["needs"]["food"], sick["needs"]["joy"]) == (0, 0) and 40 < sick["needs"]["health"] < 70
+    assert "doente" in sick["mood"]["text"] or "faminto" in sick["mood"]["text"]
+    gone = pet.view(con, boss.id, third, now=T0 + 6 * DAY)
+    assert gone["pet"] is None and row_of(con, pet_id)["retired_at"] is None
+    # o dono abre: o bichinho morreu de fome, foi para o salão e o dono é avisado
+    view = pet.view(con, boss.id, boss, now=T0 + 6 * DAY)
+    assert view["pet"] is None and view["egg"]["suggest"]
+    assert view["hall"][0]["name"] == "Bolota" and view["hall"][0]["dead"] == {"cause": "fome", "label": "de fome"}
+    assert 4 <= view["hall"][0]["days"] <= 5
+    assert diary(con, pet_id, "death") == [f"Bolota morreu de fome, com {view['hall'][0]['days']} dias."]
+    assert "morreu de fome" in notes(con, boss.id)[-1] and "herda" in notes(con, boss.id)[-1]
+    pet.view(con, boss.id, boss, now=T0 + 7 * DAY)  # outra leitura não enterra de novo
+    assert len(diary(con, pet_id, "death")) == 1
+    with pytest.raises(LookupError, match="Choque um ovo"):
+        pet.act(con, boss.id, "comer", "racao", now=T0 + 7 * DAY)
+    # o próximo herda um décimo das forças de quem morreu
+    stats = state_of(con, pet_id)["stats"]
+    heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 7 * DAY)
+    born = diary(con, heir, "born")[0]
+    assert "Herdou forças de Bolota" in born
+    assert all(v >= 6 + round(stats[s] * .1) for s, v in state_of(con, heir)["stats"].items())
 
 
-def test_care_feeds_cheers_and_rests_and_says_what_to_do_when_it_cannot(settings, people):
+def test_sadness_and_old_age_also_kill_and_good_care_heals(settings, people):
+    con, boss, friend, third = people
+    sad = pet.hatch(con, boss.id, None, "Tristonho", now=T0)
+    patch_state(con, sad, food=100.0, joy=0.0, health=1.0)
+    assert pet.view(con, boss.id, boss, now=T0 + 6 * HOUR)["hall"][0]["dead"]["cause"] == "tristeza"
+    # a velhice: a vida dele acaba mesmo bem cuidado
+    old = pet.hatch(con, friend.id, None, "Vovô", now=T0)
+    span = state_of(con, old)["span"]
+    assert span == pet.lifespan(row_of(con, old)["seed"])
+    patch_state(con, old, born=T0 - span + 2 * HOUR, food=100.0, joy=100.0)
+    last = pet.view(con, friend.id, friend, now=T0 + HOUR)["pet"]
+    assert last["old"] and last["days"] == int((span - HOUR) // DAY)
+    view = pet.view(con, friend.id, friend, now=T0 + 3 * HOUR)
+    assert view["pet"] is None and view["hall"][0]["dead"]["label"] == "de velhice"
+    # doente mas alimentado e contente, ele sara (mais rápido no rancho); o remédio devolve a saúde na hora
+    well = pet.hatch(con, third.id, None, "Forte", now=T0)
+    patch_state(con, well, food=100.0, joy=100.0, health=40.0)
+    home = pet.view(con, third.id, third, now=T0 + 12 * HOUR)["pet"]["needs"]["health"]
+    patch_state(con, well, food=100.0, joy=100.0, health=40.0, place="praca")
+    away = pet.view(con, third.id, third, now=T0 + 12 * HOUR)["pet"]["needs"]["health"]
+    assert home > away > 40
+    patch_state(con, well, health=40.0, items={"remedio": 1}, place="rancho")
+    out = pet.act(con, third.id, "comer", "remedio", now=T0)
+    assert "+40 de saúde" in out["text"] and state_of(con, well)["health"] == 80
+    with pytest.raises(ValueError, match="Acabou"):
+        pet.act(con, third.id, "comer", "remedio", now=T0 + 1)
+    patch_state(con, well, health=100.0, items={"remedio": 1})
+    with pytest.raises(ValueError, match="saúde em dia"):
+        pet.act(con, third.id, "comer", "remedio", now=T0 + 2)
+    # a iguaria dá mais um dia de vida
+    before = state_of(con, well)["span"]
+    patch_state(con, well, food=20.0, items={"iguaria": 1})
+    assert "mais um dia de vida" in pet.act(con, third.id, "comer", "iguaria", now=T0 + 3)["text"]
+    assert state_of(con, well)["span"] == before + DAY
+
+
+def test_the_sweep_warns_once_per_episode_and_buries_the_dead(settings, people, monkeypatch):
+    con, boss, friend, _ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    assert pet.sweep(con, T0 + HOUR) == 0 and notes(con, boss.id) == []
+    assert pet.sweep(con, T0 + 30 * HOUR) == 1  # a comida passou do aviso
+    assert notes(con, boss.id) == ["Bolota está com fome. Sem comida ele adoece."]
+    assert pet.sweep(con, T0 + 31 * HOUR) == 0  # o mesmo episódio: um aviso só
+    assert pet.sweep(con, T0 + 4 * DAY) == 1 and "doente" in notes(con, boss.id)[-1]
+    # o dono cuida, o episódio acaba, e a fome seguinte avisa de novo
+    patch_state(con, pet_id, health=100.0, joy=100.0)
+    pet.act(con, boss.id, "comer", "racao", now=T0 + 4 * DAY)
+    pet.act(con, boss.id, "comer", "racao", now=T0 + 4 * DAY + 1)
+    assert pet.sweep(con, T0 + 4 * DAY + 60) == 0 and state_of(con, pet_id)["warn"] == {}
+    assert pet.sweep(con, T0 + 6 * DAY) == 1 and len([n for n in notes(con, boss.id) if "com fome" in n]) == 2
+    # quem mexe no bichinho enquanto a varredura faz a conta não é atropelado: ela desiste dessa vez
+    real = pet._open
+
+    def racing(row, now):
+        state = real(row, now)
+        with con:
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(json.loads(row["state"]) | {"n": 99}), row["id"]))
+        return state
+
+    monkeypatch.setattr(pet, "_open", racing)
+    assert pet.sweep(con, T0 + 30 * DAY) == 0 and row_of(con, pet_id)["retired_at"] is None
+    monkeypatch.setattr(pet, "_open", real)
+    # morto, a varredura enterra e avisa, sem ninguém abrir a página
+    assert pet.sweep(con, T0 + 30 * DAY) == 1
+    assert row_of(con, pet_id)["retired_at"] and "morreu de fome" in notes(con, boss.id)[-1]
+    assert pet.sweep(con, T0 + 31 * DAY) == 0
+    # a velhice avisa antes
+    old = pet.hatch(con, friend.id, None, "Vovô", now=T0)
+    patch_state(con, old, born=T0 - .95 * state_of(con, old)["span"])
+    assert pet.sweep(con, T0 + 60) == 1 and "velhinho" in notes(con, friend.id)[-1]
+
+
+def test_a_pet_from_the_first_version_comes_back_fed_with_health_and_at_least_a_month_to_live(settings, people):
+    con, boss, _, third = people
+    pet_id = pet.hatch(con, boss.id, None, "Antigo", now=T0)
+    seed = row_of(con, pet_id)["seed"]
+    stats = {"vida": 40, "forca": 90, "inteligencia": 20, "destreza": 30, "velocidade": 25, "defesa": 60}
+    old = {"at": T0, "food": 15.0, "joy": 15.0, "energy": 50.0, "spoil": 70.0, "respect": 40.0, "stats": stats, "xp": 50,
+           "treats": {"petisco": 3, "iguaria": 1}, "stim": {}, "habit": {}, "learned": {"comando>obedece": .2}, "last": None,
+           "expect": .5, "sleep_until": 0.0, "trophies": 2, "wins": 2, "losses": 0, "form": "forca", "cared_at": T0, "n": 4}
+    with con:  # como a primeira versão gravava: sem saúde, sem lugar, com os petiscos
+        con.execute("UPDATE pets SET state = ?, element = 'brasa' WHERE id = ?", (json.dumps(old), pet_id))
+    later = T0 + 100 * DAY  # cem dias parado (hibernando, na regra antiga)
+    seen = pet.view(con, boss.id, third, now=later)["pet"]  # quem olha de fora já o vê inteiro, e não grava nada
+    assert seen["needs"]["health"] == 100 and "v" not in state_of(con, pet_id)
+    mine = pet.view(con, boss.id, boss, now=later)["pet"]
+    assert mine["needs"] == {"food": 50, "joy": 50, "energy": 50, "health": 100}
+    assert (mine["stage"], mine["form"], mine["style"], mine["kind"]) == ("adulto", "forca", "mimado", "Brutamontes Dengoso")
+    assert {i["key"]: i["n"] for i in mine["items"] if i["n"]} == {"biscoito": 3, "iguaria": 1}
+    assert (mine["element"], mine["trophies"], mine["xp"]) == ("brasa", 2, 50)
+    state = state_of(con, pet_id)  # a leitura do dono grava o formato novo, e o tempo dele passa a contar dali
+    assert state["v"] == 2 and state["at"] == later and state["learned"] == {"comando>obedece": .2}
+    assert state["span"] >= later - state["born"] + 30 * DAY and state["span"] >= pet.lifespan(seed)
+    assert state["aff"] == {"brasa": 2 * pet.AFF_MIN} and "treats" not in state
+    assert pet.view(con, boss.id, boss, now=later + DAY)["pet"]["needs"]["food"] == 0  # 50 a menos por dia
+
+
+# --- os elementos ---------------------------------------------------------------------------------
+
+def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
-    pet.act(con, boss.id, "comer", "racao", now=T0)
-    with pytest.raises(ValueError, match="barriga cheia"):
-        pet.act(con, boss.id, "comer", "racao", now=T0 + 1)
-    with pytest.raises(ValueError, match="pipelines"):  # a iguaria só vem das pipelines
-        patch_state(con, pet_id, food=50.0)
-        pet.act(con, boss.id, "comer", "iguaria", now=T0 + 2)
-    assert "petisco" in pet.act(con, boss.id, "comer", "petisco", now=T0 + 3)["text"]  # o ovo vem com um
-    assert state_of(con, pet_id)["treats"]["petisco"] == 0
-    # o carinho repetido vale cada vez menos
-    joy = [state_of(con, pet_id)["joy"]]
-    patch_state(con, pet_id, joy=40.0)
+    info = pet.view(con, boss.id, boss, now=T0)["pet"]
+    assert (info["element"], info["element_info"]["strong"], info["affinity"]) == ("neutro", [], [])
+    # três pimentas: afinidade com a Brasa, que vira o elemento dele (com a linha no diário)
     for k in range(3):
-        before = state_of(con, pet_id)["joy"]
-        pet.act(con, boss.id, "carinho", now=T0 + 10 + k)
-        joy.append(state_of(con, pet_id)["joy"] - before)
-    assert joy[1] > joy[2] > joy[3] > 0
-    # dormindo, só acordar; dormindo a energia volta mais rápido
-    patch_state(con, pet_id, energy=20.0)
-    pet.act(con, boss.id, "descansar", now=T0 + 100)
-    with pytest.raises(ValueError, match="dormindo"):
-        pet.act(con, boss.id, "brincar", now=T0 + 200)
-    napping = pet.view(con, boss.id, boss, now=T0 + 100 + 3 * HOUR)["pet"]
-    assert napping["asleep"] and napping["needs"]["energy"] == 70
-    pet.act(con, boss.id, "acordar", now=T0 + 100 + 3 * HOUR)
-    assert not pet.view(con, boss.id, boss, now=T0 + 100 + 3 * HOUR)["pet"]["asleep"]
-    with pytest.raises(ValueError):
-        pet.act(con, boss.id, "voar", now=T0)
-
-
-def test_training_is_the_pets_decision_and_praise_or_scolding_teaches_it(settings, people):
-    con, boss, *_ = people
-    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
-    # descansado, alimentado e com vínculo: obedece e a força sobe
-    patch_state(con, pet_id, food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)
-    before = state_of(con, pet_id)["stats"]["forca"]
-    out = pet.act(con, boss.id, "treinar", "forca", now=T0)
-    assert out["did"] == "obedece" and out["gain"] > 0 and out["brain"]["groups"][2]["label"] == "Ação"
-    # o monitor do treino mostra a decisão (obedecer ou teimar); o da tela, o que ele faz parado
-    assert [p["key"] for p in out["brain"]["groups"][2]["pops"]] == list(petbrain.DECIDE)
-    idle = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["brain"]
-    assert [p["key"] for p in idle["groups"][2]["pops"]] == list(petbrain.EXPRESS)
-    assert (idle["neurons"], idle["bins"], len(idle["groups"][0]["pops"][0]["raster"])) == (petbrain.N, petbrain.BINS, petbrain.BINS)
+        patch_state(con, pet_id, food=40.0, items={"pimenta": 1})
+        out = pet.act(con, boss.id, "comer", "pimenta", now=T0 + k)
+        assert "afinidade com Brasa" in out["text"]
+    assert row_of(con, pet_id)["element"] == "brasa" and state_of(con, pet_id)["aff"] == {"brasa": 6.0}
+    assert diary(con, pet_id, "element") == ["Bolota mudou de elemento: agora é de Brasa."]
+    info = pet.view(con, boss.id, boss, now=T0 + 10)["pet"]
+    assert info["element_info"] | {"text": ""} == {"key": "brasa", "label": "Brasa", "text": "", "pull": "Força", "damp": "Defesa",
+                                                   "strong": ["Folha", "Rocha"], "weak": ["Maré", "Sombra"]}
+    assert [s["key"] for s in info["stats"] if s["pull"]] == ["forca"] and [s["key"] for s in info["stats"] if s["damp"]] == ["defesa"]
+    assert info["affinity"] == [{"key": "brasa", "label": "Brasa", "value": 6}]
+    # outro elemento só toma o lugar quando passa com folga; antes disso ele aparece como o segundo (na cor)
+    before = info["sprite"]["palette"]
+    patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 7.0})
+    info = pet.view(con, boss.id, boss, now=T0 + 20)["pet"]
+    assert (info["element"], info["element2"], info["element2_label"]) == ("brasa", "mare", "Maré")
+    assert info["sprite"]["palette"] != before
+    # passar o tempo na praia dá afinidade com a Maré e algas
+    patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 6.0}, food=100.0, joy=100.0, energy=100.0)
+    assert "praia" in pet.act(con, boss.id, "ir", "praia", now=T0 + 30)["text"]
+    info = pet.view(con, boss.id, boss, now=T0 + 30 + 5 * HOUR)["pet"]
+    assert info["element"] == "mare" and info["place"] == "praia"
+    assert info["stay"] == {"finds": 0, "item": "Alga", "max": 3, "aff": 2, "element": "Maré"}
+    assert diary(con, pet_id, "element")[-1] == "Bolota mudou de elemento: agora é de Maré."
+    patch_state(con, pet_id, food=100.0, joy=100.0)
+    pet.act(con, boss.id, "carinho", "cafune", now=T0 + 30 + 20 * HOUR)  # um cuidado grava o que o lugar deu
     state = state_of(con, pet_id)
-    assert state["stats"]["forca"] == before + out["gain"] and state["energy"] == 82 and state["xp"] == 2
-    assert pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["last"] == {"stat": "forca", "label": "Força", "did": "obedece"}
-    assert "elogio" in pet.act(con, boss.id, "carinho", now=T0 + 10)["text"]
-    learned = state_of(con, pet_id)["learned"]
-    assert learned and all(k.endswith(">obedece") and v > 0 for k, v in learned.items())
-    assert pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["last"] is None  # já foi julgado
-    assert pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["learned"][0]["to"] == "Obedecer"
-    # com fome, cansado e sem vínculo: teima; a bronca justa ensina e aumenta o respeito
-    patch_state(con, pet_id, food=20.0, energy=30.0, spoil=10.0, respect=10.0, learned={})
-    out = pet.act(con, boss.id, "treinar", "defesa", now=T0 + HOUR)
-    assert (out["did"], out["gain"]) == ("teima", 0)
-    assert "entendeu a bronca" in pet.act(con, boss.id, "bronca", now=T0 + HOUR + 5)["text"]
-    state = state_of(con, pet_id)
-    assert state["respect"] == 15 and all(k.endswith(">teima") and v < 0 for k, v in state["learned"].items())
-    # a bronca sem motivo só entristece
-    joy = state["joy"]
-    assert "não entendeu" in pet.act(con, boss.id, "bronca", now=T0 + HOUR + 10)["text"]
-    assert state_of(con, pet_id)["joy"] == pytest.approx(joy - 12, abs=.01) and state_of(con, pet_id)["respect"] == 13
-    # sem energia, o treino nem começa
-    patch_state(con, pet_id, energy=5.0)
-    with pytest.raises(ValueError, match="energia"):
-        pet.act(con, boss.id, "treinar", "forca", now=T0 + HOUR + 20)
-    # a experiência faz crescer, e o adulto ganha a forma da força mais treinada
-    patch_state(con, pet_id, xp=39, energy=100.0)
-    pet.act(con, boss.id, "brincar", now=T0 + 2 * HOUR)
-    view = pet.view(con, boss.id, boss, now=T0 + 2 * HOUR)
-    assert view["pet"]["stage"] == "adulto" and view["pet"]["form"] == max(state["stats"], key=state["stats"].get)
-    assert "cresceu" in view["diary"][0]["text"]
+    assert state["items"]["alga"] == 3 and state["stay"] == {"at": T0 + 30, "aff": 10, "finds": 3} and state["aff"]["mare"] == 16
+    assert row_of(con, pet_id)["place"] == "praia"
+    # o elemento muda as regras: o de Folha gasta menos comida; o de Sombra, menos alegria
+    plain, leaf, shade = (pet.advance(pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 1), T0 + DAY, el) for el in ("neutro", "folha", "sombra"))
+    assert leaf["food"] > plain["food"] == shade["food"] and shade["joy"] > plain["joy"] == leaf["joy"]
 
 
-# --- as pipelines ---------------------------------------------------------------------------------
-
-def test_each_finished_pipeline_feeds_the_pet_once_and_a_failed_one_upsets_it(settings, people):
+def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(settings, people):
     con, boss, *_ = people
     first = done_run(settings, con, boss.id, RUBY)
     pet_id = pet.hatch(con, boss.id, first, "Faísca", now=T0)
-    assert state_of(con, pet_id)["treats"] == {"petisco": 1, "iguaria": 0}
+    assert state_of(con, pet_id)["items"] == pet.START_ITEMS
     pet.view(con, boss.id, boss)  # a pipeline de que ele nasceu é de antes: não conta
-    assert state_of(con, pet_id)["treats"] == {"petisco": 1, "iguaria": 0}
+    assert state_of(con, pet_id)["items"] == pet.START_ITEMS
     with con:
         con.execute("UPDATE pets SET born_at = '2020-01-01T00:00:00-03:00' WHERE id = ?", (pet_id,))
         con.execute("UPDATE runs SET finished_at = '2019-01-01T00:00:00-03:00' WHERE id = ?", (first,))
-    force = state_of(con, pet_id)["stats"]["forca"]
-    rare = done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0)], name="rara.mp4")
+    force, aff = state_of(con, pet_id)["stats"]["forca"], state_of(con, pet_id)["aff"]
+    rare = done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="rara.mp4")
     view = pet.view(con, boss.id, boss)
     state = state_of(con, pet_id)
-    assert state["treats"] == {"petisco": 2, "iguaria": 1} and state["xp"] == 3
+    # um biscoito, a comida das cores das cartas (rubi e aço), a iguaria da carta rara e as moedas
+    assert state["items"] == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1}
+    assert (state["coins"], state["xp"]) == (pet.START_COINS + 15, 3)
     assert state["stats"]["forca"] == force + 2  # duas cartas do elemento dele
-    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"]
+    assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
+    assert view["pet"]["coins"] == state["coins"]
+    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "15 moedas" in view["diary"][0]["text"]
     assert view["pet"]["mood"]["express"] == "festeja" and "rara" in view["pet"]["mood"]["text"]
     pet.view(con, boss.id, boss)  # outra leitura, ou a pipeline reprocessada: nada a mais
-    assert state_of(con, pet_id)["treats"] == {"petisco": 2, "iguaria": 1}
+    assert state_of(con, pet_id)["items"]["biscoito"] == 3
     # quem olha de fora não alimenta o bichinho dos outros
     done_run(settings, con, boss.id, RUBY, name="c.mp4")
     pet.view(con, boss.id, people[3])
-    assert state_of(con, pet_id)["treats"]["petisco"] == 2
+    assert state_of(con, pet_id)["items"]["biscoito"] == 3
     pet.view(con, boss.id, boss)
-    assert state_of(con, pet_id)["treats"]["petisco"] == 3
+    assert state_of(con, pet_id)["items"]["biscoito"] == 4
     # a que falha derruba a expectativa e o deixa emburrado
     expect = state_of(con, pet_id)["expect"]
     failed = done_run(settings, con, boss.id, RUBY, name="d.mp4", status="failed")
@@ -326,43 +475,368 @@ def test_each_finished_pipeline_feeds_the_pet_once_and_a_failed_one_upsets_it(se
         con.execute("UPDATE runs SET status = 'running' WHERE id = ?", (running,))
     mood = pet.view(con, boss.id, boss)["pet"]["mood"]
     assert (mood["express"], mood["watching"]) == ("observa", running) and f"#{running}" in mood["text"]
+    # muitas pipelines de aço: a afinidade com a Rocha passa a da Brasa, e o elemento dele muda
+    with con:
+        con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (running,))
+    patch_state(con, pet_id, aff={"brasa": 8.0, "rocha": 9.5})
+    done_run(settings, con, boss.id, [("steel_1", .1), ("steel_2", .2), ("steel_1", .1)], name="f.mp4")
+    assert pet.view(con, boss.id, boss)["pet"]["element"] == "rocha"
+    assert "agora é de Rocha" in diary(con, pet_id, "element")[-1]
 
 
-# --- o rancho -------------------------------------------------------------------------------------
+# --- o cuidado ------------------------------------------------------------------------------------
 
-def test_the_ranch_shows_the_pets_you_can_see_with_one_cheer_a_day_and_the_challenges(settings, people):
+def test_each_kind_of_food_and_affection_lands_differently_on_each_pet_and_molds_its_network(settings, people):
+    con, boss, friend, _ = people
+    mine, hers = pet.hatch(con, boss.id, None, "Bolota", now=T0), pet.hatch(con, friend.id, None, "Pipoca", now=T0)
+    seeds = {boss.id: row_of(con, mine)["seed"], friend.id: row_of(con, hers)["seed"]}
+    likes = {uid: pet.taste(seed, "neutro", "biscoito") for uid, seed in seeds.items()}
+    assert likes[boss.id] < -.4 and likes[friend.id] > 0  # o mesmo biscoito: um detesta, a outra gosta
+    pet.act(con, boss.id, "comer", "racao", now=T0)
+    with pytest.raises(ValueError, match="barriga cheia"):
+        pet.act(con, boss.id, "comer", "racao", now=T0 + 1)
+    with pytest.raises(ValueError, match="Acabou"):
+        patch_state(con, mine, food=50.0)
+        pet.act(con, boss.id, "comer", "iguaria", now=T0 + 2)
+    with pytest.raises(ValueError, match="não existe"):
+        pet.act(con, boss.id, "comer", "pedra", now=T0 + 2)
+    joy = state_of(con, mine)["joy"]
+    out = pet.act(con, boss.id, "comer", "biscoito", now=T0 + 3)
+    state = state_of(con, mine)
+    assert (out["pose"], out["text"]) == ("angry", "Bolota engoliu de cara feia o biscoito.")
+    assert state["joy"] < joy and state["items"]["biscoito"] == 1 and state["food"] == pytest.approx(70, abs=.01)
+    assert state["learned"]["comida>frustrado"] > 0 > state["learned"]["comida>brincalhao"]  # comer vira aborrecimento
+    joy = state_of(con, hers)["joy"]
+    out = pet.act(con, friend.id, "comer", "biscoito", now=T0 + 3)
+    state = state_of(con, hers)
+    assert out["pose"] == "eat" and "comeu o biscoito" in out["text"]
+    assert state["joy"] == pytest.approx(joy + 12 * (1 + likes[friend.id]), abs=.01)
+    assert state["learned"]["comida>brincalhao"] > 0 and "comida>frustrado" not in state["learned"]
+    # a tela diz o gosto de cada comida para este bichinho
+    shown = {i["key"]: i for i in pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["items"]}
+    assert shown["biscoito"]["taste"] == "detesta" and shown["racao"] == shown["racao"] | {"free": True, "taste": None, "price": 0}
+    assert shown["fruta"]["taste"] == pet.taste_label(pet.taste(seeds[boss.id], "neutro", "fruta"))
+    # o carinho: cada tipo vale o quanto ele gosta, repetir o mesmo vale menos, e trocar de tipo volta a valer
+    gains = {}
+    for k, kind in enumerate(("cafune", "cafune", "cocegas", "abraco")):
+        patch_state(con, mine, joy=40.0)
+        pet.act(con, boss.id, "carinho", kind, now=T0 + 10 + k)
+        gains[k] = state_of(con, mine)["joy"] - 40
+    fond = {kind: pet.fondness(seeds[boss.id], "neutro", kind) for kind in pet.PETTING}
+    assert gains[0] == pytest.approx(8 * fond["cafune"], abs=.01) and gains[1] < gains[0]
+    assert gains[2] == pytest.approx(12 * fond["cocegas"], abs=.01) and gains[3] == pytest.approx(6 * fond["abraco"], abs=.01)
+    learned = state_of(con, mine)["learned"]
+    assert learned["carinho>brincalhao"] > 0 and learned["vinculo>calmo"] > 0 and learned["carinho>triste"] < 0
+    with pytest.raises(ValueError, match="não existe"):
+        pet.act(con, boss.id, "carinho", "beliscao", now=T0 + 20)
+    cares = pet.view(con, boss.id, boss, now=T0 + 20)["pet"]["cares"]
+    assert [c["key"] for c in cares["carinho"]] == list(pet.PETTING) and [c["key"] for c in cares["bronca"]] == list(pet.SCOLDS)
+    assert [(c["key"], c["stat"]) for c in cares["brincar"]][0] == ("bola", "Velocidade")
+    # dormindo, só acordar; dormindo a energia volta mais rápido
+    patch_state(con, mine, energy=20.0)
+    pet.act(con, boss.id, "descansar", now=T0 + 100)
+    with pytest.raises(ValueError, match="dormindo"):
+        pet.act(con, boss.id, "brincar", "bola", now=T0 + 200)
+    napping = pet.view(con, boss.id, boss, now=T0 + 100 + 3 * HOUR)["pet"]
+    assert napping["asleep"] and napping["needs"]["energy"] > 80 and napping["mood"]["pose"] == "sleep"
+    pet.act(con, boss.id, "acordar", now=T0 + 100 + 3 * HOUR)
+    assert not pet.view(con, boss.id, boss, now=T0 + 100 + 3 * HOUR)["pet"]["asleep"]
+    with pytest.raises(ValueError):
+        pet.act(con, boss.id, "voar", now=T0)
+
+
+def test_a_scolding_has_to_fit_the_pet_too_weak_is_ignored_and_too_strong_hurts(settings, people):
+    con, boss, friend, _ = people
+    tough, soft = pet.hatch(con, boss.id, None, "Casca", now=T0), pet.hatch(con, friend.id, None, "Pluma", now=T0)
+    feels = {uid: pet.sensitivity(row_of(con, pid)["seed"], "neutro") for uid, pid in ((boss.id, tough), (friend.id, soft))}
+    assert feels[boss.id] < .8 and feels[friend.id] > 1.3  # um cabeça-dura e uma sensível
+    stubborn = dict(food=20.0, energy=30.0, spoil=10.0, respect=10.0, learned={}, joy=60.0, habit={})  # assim, teima
+
+    def refuse(user, pet_id, at):
+        patch_state(con, pet_id, **stubborn)
+        out = pet.train(con, user.id, "defesa", now=at)
+        assert (out["did"], out["gain"]) == ("teima", 0) and "game" not in out and "teimou" in out["text"]
+        assert pet.view(con, user.id, user, now=at + 1)["pet"]["last"] == {"stat": "defesa", "label": "Defesa", "did": "teima"}
+
+    # o olhar sério não chega no cabeça-dura: nada aprendido, e o treino continua esperando o julgamento
+    refuse(boss, tough, T0)
+    out = pet.act(con, boss.id, "bronca", "olhar", now=T0 + 5)
+    assert "nem ligou" in out["text"] and state_of(con, tough)["learned"] == {} and state_of(con, tough)["respect"] == 9
+    # a voz firme, sim: teimar fica menos provável, o respeito sobe e a bronca passa a dar foco
+    out = pet.act(con, boss.id, "bronca", "voz", now=T0 + 10)
+    state = state_of(con, tough)
+    assert out["text"] == "Casca entendeu a bronca: teimar não compensa." and state["respect"] == 14
+    assert state["learned"]["bronca>foco"] > 0 and all(v < 0 for k, v in state["learned"].items() if k.endswith(">teima"))
+    assert any(k.endswith(">teima") for k in state["learned"])
+    assert pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["last"] is None  # já foi julgado
+    assert pet.view(con, boss.id, boss, now=T0 + 11)["pet"]["learned"][0]["to"] == "Teimar"
+    # a bronca sem motivo só entristece e gasta o respeito
+    joy = state["joy"]
+    out = pet.act(con, boss.id, "bronca", "voz", now=T0 + 20)
+    state = state_of(con, tough)
+    assert "não entendeu" in out["text"] and state["joy"] < joy and state["respect"] == 12 and state["learned"]["bronca>frustrado"] > 0
+    # na sensível, o olhar basta; a voz firme ensina, mas passa do ponto e magoa
+    refuse(friend, soft, T0)
+    assert pet.act(con, friend.id, "bronca", "olhar", now=T0 + 5)["text"] == "Pluma entendeu a bronca: teimar não compensa."
+    refuse(friend, soft, T0 + HOUR)
+    before = state_of(con, soft)
+    out = pet.act(con, friend.id, "bronca", "voz", now=T0 + HOUR + 5)
+    after = state_of(con, soft)
+    assert "entendeu a bronca" in out["text"] and "se magoou" in out["text"]
+    assert after["spoil"] == before["spoil"] - 4 and after["joy"] <= before["joy"] - 13 and after["learned"]["bronca>triste"] > 0
+    # o elemento pesa: de Brasa, até a sensível liga menos
+    assert pet.sensitivity(row_of(con, soft)["seed"], "brasa") == pytest.approx(feels[friend.id] * .7)
+
+
+def test_playing_cheers_practices_one_skill_and_the_same_game_gets_boring(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    seed = row_of(con, pet_id)["seed"]
+    patch_state(con, pet_id, joy=30.0, energy=100.0)
+    out = pet.act(con, boss.id, "brincar", "cabo", now=T0)
+    state = state_of(con, pet_id)
+    fond = pet.fondness(seed, "neutro", "cabo")
+    assert out["pose"] == "walk" and "cabo de guerra" in out["text"] and "força" in out["text"]
+    assert state["joy"] == pytest.approx(30 + 18 * fond, abs=.01) and state["energy"] == 90 and state["xp"] == 1
+    assert state["skill"] == dict.fromkeys(pet.STATS, 0.0) | {"forca": round(pet.PLAY_SKILL * fond, 3)}
+    assert state["learned"] == {"rival>brincalhao": pytest.approx(.04 * fond, abs=.001)}
+    for k in range(1, 4):
+        out = pet.act(con, boss.id, "brincar", "cabo", now=T0 + k)
+    assert "enjoou" in out["text"] and "outra brincadeira" in out["text"]
+    assert "enjoou" not in pet.act(con, boss.id, "brincar", "enigma", now=T0 + 5)["text"]  # outra brincadeira: novidade
+    assert state_of(con, pet_id)["skill"]["inteligencia"] > 0
+    patch_state(con, pet_id, energy=5.0)
+    with pytest.raises(ValueError, match="cansado"):
+        pet.act(con, boss.id, "brincar", "bola", now=T0 + 6)
+    # a loja: as moedas compram comida e remédio; a ração é de graça e não se vende
+    assert "1 fruta" in pet.act(con, boss.id, "comprar", "fruta", now=T0 + HOUR)["text"]
+    state = state_of(con, pet_id)
+    assert (state["coins"], state["items"]["fruta"]) == (pet.START_COINS - 8, 1)
+    with pytest.raises(ValueError, match="Faltam moedas"):
+        pet.act(con, boss.id, "comprar", "remedio", now=T0 + HOUR)
+    with pytest.raises(ValueError, match="não está à venda"):
+        pet.act(con, boss.id, "comprar", "racao", now=T0 + HOUR)
+
+
+# --- o treino -------------------------------------------------------------------------------------
+
+def test_training_is_the_pets_decision_and_the_mini_game_score_decides_what_it_gains(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, pet_id, **WELL)
+    before = state_of(con, pet_id)["stats"]["forca"]
+    out = pet.train(con, boss.id, "forca", now=T0)
+    game = out["game"]
+    assert out["did"] == "obedece" and out["gain"] == 0 and "Quebra-pedra" in out["text"]
+    assert {k: game[k] for k in ("stat", "stat_label", "key", "label")} == {"stat": "forca", "stat_label": "Força", "key": "quebra",
+                                                                             "label": "Quebra-pedra"}
+    assert game["how"] and 0 < game["ease"] < .5 and len(game["token"]) == 16 and isinstance(game["seed"], int)
+    # o monitor do treino mostra a decisão (obedecer ou teimar); o da tela, o que ele faz parado
+    assert [p["key"] for p in out["brain"]["groups"][2]["pops"]] == list(petbrain.DECIDE)
+    idle = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["brain"]
+    assert [p["key"] for p in idle["groups"][2]["pops"]] == list(petbrain.EXPRESS)
+    assert (idle["neurons"], idle["bins"], len(idle["groups"][0]["pops"][0]["raster"])) == (petbrain.N, petbrain.BINS, petbrain.BINS)
+    state = state_of(con, pet_id)
+    assert (state["energy"], state["food"], state["stats"]["forca"], state["xp"]) == (82, 82, before, 0)  # só o esforço, por ora
+    assert pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["last"] is None
+    with pytest.raises(ValueError, match="já passou"):
+        pet.train_finish(con, boss.id, "outro", 1.0, now=T0 + 30)
+    # o jogo completo: a força sobe bastante, vêm as moedas, a prática, e a rede aprende que obedecer vale
+    done = pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 30)
+    state = state_of(con, pet_id)
+    assert (done["done"], done["score"], done["coins"], done["pose"]) == (True, 1.0, 6, "happy") and "completou" in done["text"]
+    assert done["gain"] >= 6 and state["stats"]["forca"] == before + done["gain"]
+    assert (state["xp"], state["coins"], state["skill"]["forca"], state["trained"]["forca"]) == (3, pet.START_COINS + 6, .06, 1.5)
+    assert state["game"] is None and state["learned"] and all(k.endswith(">obedece") and v > 0 for k, v in state["learned"].items())
+    with pytest.raises(ValueError, match="já passou"):  # a mesma nota não vale duas vezes
+        pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 31)
+    # o elogio logo depois ensina mais (o de voz é o que mais ensina)
+    assert pet.view(con, boss.id, boss, now=T0 + 35)["pet"]["last"] == {"stat": "forca", "label": "Força", "did": "obedece"}
+    learned = dict(state["learned"])
+    assert "entendeu o elogio" in pet.act(con, boss.id, "carinho", "elogio", now=T0 + 40)["text"]
+    praised = state_of(con, pet_id)["learned"]
+    assert all(praised[k] > v for k, v in learned.items())
+    # o jogo perdido: quase nada de força, nenhuma moeda, e a rede desaprende um pouco
+    patch_state(con, pet_id, **WELL)
+    again = pet.train(con, boss.id, "forca", now=T0 + HOUR)["game"]
+    lost = pet.train_finish(con, boss.id, again["token"], .1, now=T0 + HOUR + 20)
+    state = state_of(con, pet_id)
+    assert (lost["done"], lost["pose"]) == (False, "sad") and "coins" not in lost and "não deu certo" in lost["text"]
+    assert 0 < lost["gain"] < done["gain"] / 2 and state["coins"] == pet.START_COINS + 6
+    assert sum(state["learned"].values()) < sum(praised.values())
+    assert state["stim"]["falha"][0] > 0 and state["skill"]["forca"] == .08
+    # a nota do meio conta como treino pela metade; e fora de 0 a 1 ela é aparada
+    patch_state(con, pet_id, **WELL)
+    half = pet.train_finish(con, boss.id, pet.train(con, boss.id, "forca", now=T0 + 2 * HOUR)["game"]["token"], .45, now=T0 + 2 * HOUR + 9)
+    assert not half["done"] and "pela metade" in half["text"] and lost["gain"] < half["gain"] < done["gain"]
+    patch_state(con, pet_id, **WELL)
+    top = pet.train_finish(con, boss.id, pet.train(con, boss.id, "forca", now=T0 + 3 * HOUR)["game"]["token"], 7, now=T0 + 3 * HOUR + 9)
+    assert top["score"] == 1.0
+    # o jogo fica mais fácil com a prática (e com a brincadeira da mesma força); o cansaço atrapalha
+    patch_state(con, pet_id, **WELL)
+    assert pet.train(con, boss.id, "forca", now=T0 + 4 * HOUR)["game"]["ease"] > game["ease"]
+    patch_state(con, pet_id, **WELL, skill=dict.fromkeys(pet.STATS, 0.0) | {"forca": .9})
+    easy = pet.train(con, boss.id, "forca", now=T0 + 5 * HOUR)["game"]["ease"]
+    patch_state(con, pet_id, **(WELL | {"energy": 30.0}), skill=dict.fromkeys(pet.STATS, 0.0) | {"forca": .9})
+    tired = pet.train(con, boss.id, "forca", now=T0 + 6 * HOUR)
+    assert easy > .6 and (tired["did"] == "teima" or tired["game"]["ease"] < easy)
+    # o jogo tem prazo
+    patch_state(con, pet_id, **WELL)
+    late = pet.train(con, boss.id, "vida", now=T0 + 7 * HOUR)["game"]
+    with pytest.raises(ValueError, match="já passou"):
+        pet.train_finish(con, boss.id, late["token"], 1.0, now=T0 + 7 * HOUR + pet.GAME_TIME + 1)
+    # sem energia, o treino nem começa
+    patch_state(con, pet_id, energy=5.0)
+    with pytest.raises(ValueError, match="energia"):
+        pet.train(con, boss.id, "forca", now=T0 + 8 * HOUR)
+    with pytest.raises(ValueError, match="Escolha"):
+        pet.train(con, boss.id, "sorte", now=T0 + 8 * HOUR)
+
+
+def test_training_alone_skips_the_game_and_the_talent_and_the_element_weigh_on_the_gain(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, pet_id, **WELL)
+    out = pet.act(con, boss.id, "treinar", "defesa", now=T0)  # sem o mini jogo: a nota sai do foco dele, e nunca é a máxima
+    state = state_of(con, pet_id)
+    assert out["did"] == "obedece" and out["gain"] > 0 and .2 < out["score"] <= .85 and state["game"] is None
+    assert out["brain"] and state["trained"]["defesa"] == round(.5 + out["score"], 2)
+    # o mesmo jogo, a mesma nota: rende mais na força em que ele tem talento, e na que o elemento dele puxa
+    apt = pet.aptitude(row_of(con, pet_id)["seed"])
+    best, worst = max(apt, key=apt.get), min(apt, key=apt.get)
+
+    def gain(stat, element="neutro"):
+        with con:
+            con.execute("UPDATE pets SET element = ? WHERE id = ?", (element, pet_id))
+        patch_state(con, pet_id, **WELL, xp=0, n=0, aff={element: 20.0} if element != "neutro" else {}, game=None)
+        token = pet.train(con, boss.id, stat, now=T0 + HOUR)["game"]["token"]
+        return pet.train_finish(con, boss.id, token, .8, now=T0 + HOUR + 5)["gain"]
+
+    assert gain(best) > gain(worst)
+    assert gain("forca", "brasa") > gain("forca") > gain("forca", "mare")  # a Brasa puxa a força; a Maré segura
+    shown = {s["key"]: s for s in pet.view(con, boss.id, boss, now=T0 + 2 * HOUR)["pet"]["stats"]}
+    assert shown[best]["talent"] == "alto" and shown[worst]["talent"] == pet._talent(apt[worst]) and shown["forca"]["game"] == "Quebra-pedra"
+
+
+def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_raised(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    trained = dict.fromkeys(pet.STATS, 0.0) | {"velocidade": 5.0, "inteligencia": 3.0}
+    patch_state(con, pet_id, xp=11, energy=100.0, trained=trained)
+    assert pet.view(con, boss.id, boss, now=T0)["pet"]["kind"] is None  # o filhote ainda não tem forma
+    pet.act(con, boss.id, "brincar", "bola", now=T0)
+    view = pet.view(con, boss.id, boss, now=T0)
+    assert (view["pet"]["stage"], view["pet"]["form"], view["pet"]["form_label"], view["pet"]["kind"]) == ("jovem", "velocidade", "Alado", "Alado")
+    assert "forma de Alado" in view["diary"][0]["text"] and "velocidade" in view["diary"][0]["text"]
+    young = view["pet"]["sprite"]["frames"]["idle"][0]
+    # adulto: muito mimo e pouco respeito dão o Dengoso
+    patch_state(con, pet_id, xp=39, energy=100.0, spoil=80.0, respect=30.0)
+    pet.act(con, boss.id, "brincar", "enigma", now=T0 + 1)
+    view = pet.view(con, boss.id, boss, now=T0 + 1)
+    assert (view["pet"]["stage"], view["pet"]["style"], view["pet"]["kind"]) == ("adulto", "mimado", "Alado Dengoso")
+    assert "Dengoso" in view["diary"][0]["text"] and view["pet"]["sprite"]["frames"]["idle"][0] != young
+    # veterano: a segunda forma, da segunda força mais treinada
+    patch_state(con, pet_id, xp=109, energy=100.0)
+    pet.act(con, boss.id, "brincar", "danca", now=T0 + 2)
+    view = pet.view(con, boss.id, boss, now=T0 + 2)
+    assert (view["pet"]["stage"], view["pet"]["form2"], view["pet"]["form2_label"], view["pet"]["next"]) == ("veterano", "inteligencia", "Sábio", None)
+    # os outros jeitos: o disciplinado, o arisco e o sereno
+    base = pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 1)
+    assert [pet._style(base | {"spoil": s, "respect": r}) for s, r in ((40, 80), (20, 30), (60, 55))] == ["disciplinado", "selvagem", "equilibrado"]
+
+
+# --- os lugares e os outros bichinhos -------------------------------------------------------------
+
+def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_can_see(settings, people):
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     hers = pet.hatch(con, friend.id, None, "Pipoca", now=T0)
     theirs = pet.hatch(con, third.id, None, "Trovão", now=T0)
-    # a amiga é privada: o dono só vê o bichinho da terceira; a terceira vê o do dono
-    assert [p["name"] for p in pet.ranch(con, boss, now=T0)] == ["Trovão"]
-    with pytest.raises(LookupError):
+    pet.act(con, third.id, "ir", "praca", now=T0)
+    pet.act(con, friend.id, "ir", "praca", now=T0)
+    home = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]
+    assert (home["place"], home["place_label"], home["scene"]["others"], home["stay"]) == ("rancho", "Rancho", [], None)
+    places = {p["key"]: p for p in home["places"]}
+    assert list(places) == list(pet.PLACES) and places["rancho"]["here"] and not places["praca"]["here"]
+    assert places["praca"]["pets"] == 1 and places["vulcao"] == places["vulcao"] | {"pets": 0, "element": "Brasa"}  # a amiga é privada
+    with pytest.raises(ValueError, match="já está lá"):
+        pet.act(con, boss.id, "ir", "rancho", now=T0 + 60)
+    with pytest.raises(ValueError, match="não existe"):
+        pet.act(con, boss.id, "ir", "lua", now=T0 + 60)
+    # na praça ele encontra o bichinho da terceira (perfil público); o da amiga, de perfil privado, não aparece
+    out = pet.act(con, boss.id, "ir", "praca", now=T0 + 60)
+    assert (out["pose"], out["text"]) == ("walk", "Bolota foi para a praça.") and state_of(con, mine)["energy"] < 80
+    scene = pet.view(con, boss.id, boss, now=T0 + 120)["pet"]["scene"]
+    assert (scene["place"], scene["label"], [p["name"] for p in scene["others"]]) == ("praca", "Praça", ["Trovão"])
+    met = scene["others"][0]
+    assert met["owner"]["handle"] == "outra" and met["can_cheer"] and met["can_fight"] and not met["following"]
+    assert set(met["sprite"]["frames"]) == {"idle", "walk", "sleep"} and "seed" not in met and "needs" not in met
+    # a terceira, na praça, vê o do dono; e quem visita o perfil dela vê a mesma cena (menos o próprio bichinho)
+    assert [p["name"] for p in pet.view(con, third.id, third, now=T0 + 120)["pet"]["scene"]["others"]] == ["Bolota"]
+    assert pet.view(con, third.id, boss, now=T0 + 120)["pet"]["scene"]["others"] == []
+    # a lista dos outros diz onde cada um está, de qualquer lugar
+    assert [(p["name"], p["place_label"]) for p in pet.ranch(con, boss, now=T0 + 120)] == [("Trovão", "Praça")]
+    pet.act(con, boss.id, "ir", "rancho", now=T0 + 180)
+    assert pet.view(con, boss.id, boss, now=T0 + 200)["pet"]["scene"]["others"] == []
+    assert [p["name"] for p in pet.ranch(con, boss, now=T0 + 200)] == ["Trovão"]
+    # quem segue a amiga (pedido aceito) passa a vê-la, na frente
+    assert follows.follow(con, boss, auth.get_user(con, friend.id)) == "pending"
+    follows.accept(con, friend, boss.id)
+    assert [p["name"] for p in pet.ranch(con, boss, now=T0 + 300)] == ["Pipoca", "Trovão"]
+    assert pet.view(con, boss.id, boss, now=T0 + 300)["pet"]["places"][1]["pets"] == 2
+    # na praça a alegria cai mais devagar; sem energia ele não viaja; quem morreu some dos lugares
+    assert state_of(con, hers)["place"] == "praca" and row_of(con, hers)["place"] == "praca"
+    away = pet.view(con, third.id, third, now=T0 + DAY)["pet"]["needs"]["joy"]
+    assert away > pet.view(con, boss.id, boss, now=T0 + DAY)["pet"]["needs"]["joy"]
+    patch_state(con, mine, energy=3.0, at=T0 + 300)
+    with pytest.raises(ValueError, match="sem energia"):
+        pet.act(con, boss.id, "ir", "bosque", now=T0 + 301)
+    assert pet.ranch(con, boss, now=T0 + 20 * DAY) == [] and theirs
+
+
+def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(settings, people):
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    hers = pet.hatch(con, friend.id, None, "Pipoca", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Trovão", now=T0)
+    with pytest.raises(LookupError):  # a amiga é privada
         pet.cheer(con, boss, hers, now=T0)
     with pytest.raises(LookupError):
         pet.battle(con, boss, hers, now=T0)
-    # um carinho por dia em cada um, com aviso para o dono
+    # um carinho por dia em cada um, com aviso para o dono; quem visita ganha uma moeda
     joy = state_of(con, theirs)["joy"]
     pet.cheer(con, boss, theirs, now=T0)
-    assert state_of(con, theirs)["joy"] == joy + 6
+    assert state_of(con, theirs)["joy"] == joy + 6 and state_of(con, mine)["coins"] == pet.START_COINS + 1
     with pytest.raises(pet.Limit):
         pet.cheer(con, boss, theirs, now=T0 + HOUR)
     pet.cheer(con, boss, theirs, now=T0 + DAY)
-    note = con.execute("SELECT kind, text, link FROM notifications WHERE user_id = ? ORDER BY id", (third.id,)).fetchone()
-    assert tuple(note) == ("pet", "@dono fez carinho em Trovão.", "#/inicio/bichinho")
+    assert notes(con, third.id)[0] == "@dono fez carinho em Trovão."
     assert not pet.ranch(con, boss, now=T0 + DAY)[0]["can_cheer"]
-    # o desafio: quem desafia gasta energia; quem é desafiado só pode ganhar
-    patch_state(con, mine, stats={s: 60 for s in pet.STATS})
+
+    def element(pet_id, key):
+        with con:
+            con.execute("UPDATE pets SET element = ? WHERE id = ?", (key, pet_id))
+        patch_state(con, pet_id, aff={key: 20.0})
+
+    # a Maré apaga a Brasa: quem desafia bate mais forte, e o outro, mais fraco
+    element(mine, "mare")
+    element(theirs, "brasa")
+    patch_state(con, mine, stats={s: 60 for s in pet.STATS}, food=80.0, joy=80.0)
+    patch_state(con, theirs, food=80.0, joy=80.0)
     before = state_of(con, theirs)
     battle_id = pet.battle(con, boss, theirs, now=T0 + DAY)
     fight = pet.battle_json(con, battle_id, boss)
     assert fight["winner"] == "a" and fight["mine"] == "a" and fight["turns"][-1]["hp"][1] == 0
+    assert (fight["a"]["power"], fight["b"]["power"], fight["place"], fight["place_label"]) == (1.3, .75, "rancho", "Rancho")
+    assert (fight["a"]["element_label"], fight["b"]["element_label"]) == ("Maré", "Brasa")
     assert {t["move"] for t in fight["turns"]} <= {"ataca", "defende", "especial", "hesita"}
+    assert {t["edge"] for t in fight["turns"] if t["who"] == "a" and t["hit"]} == {1}
+    assert all(t["edge"] == 0 for t in fight["turns"] if not t["hit"])
     assert fight["a"]["sprite"]["frames"]["attack"] and "seed" not in fight["a"] and fight["b"]["owner"]["handle"] == "outra"
     winner, loser = state_of(con, mine), state_of(con, theirs)
     assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, 4) and winner["energy"] < 100
-    assert (loser["losses"], loser["trophies"], loser["energy"], loser["stats"]) == (1, 0, before["energy"], before["stats"])
-    assert loser["joy"] >= before["joy"] - 100 * DAY / pet.JOY_SPAN - .01  # só o tempo passou
+    assert winner["coins"] == pet.START_COINS + 2 + 8
+    assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], 100, before["coins"])
     assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
     with pytest.raises(LookupError):  # a luta é das duas contas
         pet.battle_json(con, battle_id, friend)
@@ -370,17 +844,27 @@ def test_the_ranch_shows_the_pets_you_can_see_with_one_cheer_a_day_and_the_chall
         pet.battle(con, boss, theirs, now=T0 + DAY + 60)
     row = pet.ranch(con, boss, now=T0 + DAY + 60)[0]
     assert not row["can_fight"] and "já lutaram" in row["fight_block"]
-    note = con.execute("SELECT text, link FROM notifications WHERE user_id = ? ORDER BY id DESC", (third.id,)).fetchone()
-    assert note["link"] == f"#/inicio/bichinho?luta={battle_id}" and "desafiou Trovão" in note["text"]
+    last = con.execute("SELECT text, link FROM notifications WHERE user_id = ? ORDER BY id DESC", (third.id,)).fetchone()
+    assert last["link"] == f"#/inicio/bichinho?luta={battle_id}" and "desafiou Trovão" in last["text"]
     # a mesma luta sai igual de novo (a reprise não depende da sorte)
     again = pet.battle_json(con, battle_id, third)
     assert again["turns"] == fight["turns"] and again["mine"] == "b"
-    # quem segue a amiga (pedido aceito) passa a vê-la no rancho, na frente
-    assert follows.follow(con, boss, auth.get_user(con, friend.id)) == "pending"
-    follows.accept(con, friend, boss.id)
-    assert [p["name"] for p in pet.ranch(con, boss, now=T0 + 2 * DAY)] == ["Pipoca", "Trovão"]
-    # quem hiberna não é desafiado
-    assert "hibernando" in pet.ranch(con, boss, now=T0 + 40 * DAY)[0]["fight_block"]
+    # a luta é onde o desafiado está: no vulcão, o de Brasa bate um pouco mais forte. Quem desafia e perde sai machucado
+    patch_state(con, theirs, place="vulcao", stats={s: 300 for s in pet.STATS}, food=80.0, joy=80.0, at=T0 + 2 * DAY, energy=90.0)
+    patch_state(con, mine, stats={s: 10 for s in pet.STATS}, food=80.0, joy=80.0, energy=90.0, health=100.0, at=T0 + 2 * DAY)
+    coins = (state_of(con, mine)["coins"], state_of(con, theirs)["coins"])
+    lost = pet.battle_json(con, pet.battle(con, boss, theirs, now=T0 + 2 * DAY), boss)
+    guards = "".join("d" if t["move"] == "defende" else "-" for t in lost["turns"] if t["who"] == "b")
+    assert "ddd" not in guards  # a guarda cansa
+    assert (lost["winner"], lost["place_label"], lost["b"]["power"], lost["a"]["power"]) == ("b", "Vulcão", round(.75 * pet.HOME_EDGE, 3), 1.3)
+    hurt, champion = state_of(con, mine), state_of(con, theirs)
+    assert (hurt["health"], hurt["losses"], hurt["coins"]) == (94, 1, coins[0] + 2)
+    assert (champion["trophies"], champion["wins"], champion["coins"], champion["health"]) == (1, 1, coins[1] + 3, 100)
+    # doente, ele não luta
+    patch_state(con, mine, health=25.0, at=T0 + 3 * DAY, food=80.0, joy=80.0)
+    with pytest.raises(pet.Limit, match="doente demais"):
+        pet.battle(con, boss, theirs, now=T0 + 3 * DAY)
+    assert pet.matchup({"element": "folha", "element2": "mare", "home": 1.0}, {"element": "brasa"}) == .85  # o segundo elemento ajuda
 
 
 def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, people):
@@ -403,23 +887,40 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert fed["result"]["pose"] == "eat" and fed["pet"]["needs"]["food"] == 100
         full = client.post("/api/pet/act", json={"action": "comer", "arg": "racao"})
         assert full.status_code == 400 and "barriga cheia" in full.json()["detail"]
+        went = client.post("/api/pet/act", json={"action": "ir", "arg": "praca"}).json()
+        assert went["pet"]["place"] == "praca" and "praça" in went["result"]["text"]
         assert client.patch("/api/pet", json={"name": "Fagulha"}).json()["pet"]["name"] == "Fagulha"
         assert "no-store" in client.get("/api/pet").headers["cache-control"]  # muda por conta: nunca em cache
         pet_id = born.json()["pet"]["id"]
-        # a terceira vê o bichinho do dono (perfil público), sem o diário nem os petiscos, e não cuida dele
+        # o treino: a rota começa o mini jogo, e a outra recebe a nota
+        patch_state(con, pet_id, **WELL)
+        start = client.post("/api/pet/train", json={"stat": "forca"}).json()
+        assert start["result"]["did"] == "obedece" and start["result"]["game"]["key"] == "quebra" and start["pet"]["last"] is None
+        end = client.post("/api/pet/train/finish", json={"token": start["result"]["game"]["token"], "score": .9}).json()
+        assert end["result"]["done"] and end["result"]["gain"] > 0 and end["pet"]["last"]["did"] == "obedece"
+        assert end["pet"]["coins"] == start["pet"]["coins"] + end["result"]["coins"]
+        twice = client.post("/api/pet/train/finish", json={"token": start["result"]["game"]["token"], "score": .9})
+        assert twice.status_code == 400 and "já passou" in twice.json()["detail"]
+        solo = client.post("/api/pet/train", json={"stat": "vida", "solo": True}).json()["result"]
+        assert solo["did"] in ("obedece", "teima") and "game" not in solo
+        assert client.post("/api/pet/train", json={"stat": "sorte"}).status_code == 400
+        # a terceira vê o bichinho do dono (perfil público), sem o diário, as moedas nem a comida, e não cuida dele
         as_(third)
         theirs = {"X-Cardline-Owner": str(boss.id)}
         seen = client.get("/api/pet", headers=theirs).json()
-        assert seen["pet"]["name"] == "Fagulha" and not seen["mine"] and "diary" not in seen and "treats" not in seen["pet"]
+        assert seen["pet"]["name"] == "Fagulha" and not seen["mine"] and "diary" not in seen
+        assert not {"items", "coins", "cares", "places", "last"} & set(seen["pet"]) and seen["pet"]["place_label"] == "Praça"
         assert seen["pet"]["can_cheer"] and not seen["pet"]["can_fight"]
         assert client.post("/api/pet/act", json={"action": "carinho"}, headers=theirs).status_code == 403
+        assert client.post("/api/pet/train", json={"stat": "forca"}, headers=theirs).status_code == 403
         assert client.post("/api/pet/act", json={"action": "carinho"}).status_code == 404  # ela ainda não tem o dela
+        assert client.post("/api/pet/train", json={"stat": "forca"}).status_code == 404
         assert client.post(f"/api/pet/{pet_id}/cheer").json() == {"ok": True}
         assert client.post(f"/api/pet/{pet_id}/cheer").status_code == 429
         assert client.post("/api/pet", json={"name": "Trovão"}).status_code == 201
-        assert [p["name"] for p in client.get("/api/pet/ranch").json()["pets"]] == ["Fagulha"]
+        assert [(p["name"], p["place"]) for p in client.get("/api/pet/ranch").json()["pets"]] == [("Fagulha", "praca")]
         fight = client.post(f"/api/pet/{pet_id}/battle")
-        assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b")
+        assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b") and fight.json()["place"] == "praca"
         assert client.get(f"/api/pet/battles/{fight.json()['id']}").json()["turns"] == fight.json()["turns"]
         assert client.post(f"/api/pet/{pet_id}/battle").status_code == 429
         # a amiga não vê a luta dos outros; e o bichinho dela, de perfil privado, não abre para ninguém
@@ -432,7 +933,8 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert client.post(f"/api/pet/{hers}/cheer").status_code == 404
         # quem não entrou vê o bichinho do perfil público e mais nada
         client.cookies.clear()
-        assert client.get("/api/pet", headers=theirs).json()["pet"]["name"] == "Fagulha"
+        anon = client.get("/api/pet", headers=theirs).json()["pet"]
+        assert anon["name"] == "Fagulha" and anon["scene"]["others"] == []
         assert client.get("/api/pet/ranch", headers=theirs).status_code == 401
         assert client.post(f"/api/pet/{pet_id}/cheer", headers=theirs).status_code == 401
         # aposentar leva para o salão, e a tela volta para o ovo
@@ -454,7 +956,7 @@ def test_deleting_the_account_takes_the_pet_the_diary_and_the_battles(settings, 
     assert pet.view(con, boss.id, boss, now=T0)["pet"]["name"] == "Bolota"  # o do dono segue inteiro
 
 
-def test_the_schema_49_migration_creates_the_pet_tables(tmp_path):
+def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp_path):
     path = tmp_path / "antigo.db"
     db.connect(path).close()
     raw = sqlite3.connect(path)  # o banco da versão 48: sem o bichinho
@@ -462,6 +964,20 @@ def test_the_schema_49_migration_creates_the_pet_tables(tmp_path):
     raw.close()
     con = db.connect(path)
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
-    assert {r[1] for r in con.execute("PRAGMA table_info(pets)")} >= {"user_id", "name", "element", "seed", "state", "retired_at"}
+    assert {r[1] for r in con.execute("PRAGMA table_info(pets)")} >= {"user_id", "name", "element", "seed", "state", "retired_at", "place"}
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_events)")} >= {"pet_id", "kind", "ref", "text", "link"}
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_battles)")} >= {"a_pet", "b_pet", "winner", "log"}
+    con.close()
+    # o banco da versão 49: o bichinho da primeira versão, sem o lugar
+    raw = sqlite3.connect(path)
+    raw.executescript("""
+        ALTER TABLE pets DROP COLUMN place;
+        INSERT INTO users(id, email, name, created_at) VALUES (1, 'dono@teste.dev', 'Dono', '2026-11-01T10:00:00-03:00');
+        INSERT INTO pets(user_id, name, element, seed, born_at, state, updated_at)
+            VALUES (1, 'Antigo', 'brasa', 7, '2026-11-01T10:00:00-03:00', '{"stats": {}}', '2026-11-01T10:00:00-03:00');
+        PRAGMA user_version = 49;""")
+    raw.close()
+    con = db.connect(path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 50
+    assert tuple(con.execute("SELECT name, place FROM pets").fetchone()) == ("Antigo", "rancho")
+    db.connect(path).close()  # a migração pode rodar de novo
