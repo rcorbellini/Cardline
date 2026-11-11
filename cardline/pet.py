@@ -276,6 +276,83 @@ def sensitivity(seed: int, element: str) -> float:
     return petbrain.temperament(seed)["sensivel"] * ELEMENTS[element]["tune"].get("bronca", 1.0)
 
 
+# --- a personalidade -------------------------------------------------------------------------------
+
+# o que cada traço vira quando ele cresce: o nome e o que ele faz por conta própria (do jovem em diante; mais no adulto)
+PERSONAS = {
+    "teimoso": {"label": "Teimoso", "text": "Às vezes treina o que quer em vez do que você pediu."},
+    "curioso": {"label": "Curioso", "text": "À toa, sai sozinho para conhecer outro lugar."},
+    "guloso": {"label": "Guloso", "text": "Com fome, come sozinho o que tem na sacola, às vezes a comida rara."},
+    "carinhoso": {"label": "Carinhoso", "text": "Faz carinho sozinho nos bichinhos que encontra."},
+    "valente": {"label": "Valente", "text": "Bate mais forte na defesa e às vezes desafia quem encontra."},
+    "dorminhoco": {"label": "Dorminhoco", "text": "Cochila sozinho quando cansa, até no meio da defesa."},
+    "sensivel": {"label": "Sensível", "text": "Volta para casa quando a defesa vai mal ou quando leva bronca forte."},
+}
+AGE_WILL = {"filhote": 0.0, "jovem": .5, "adulto": 1.0, "veterano": .8}  # o quanto a personalidade age sozinha em cada fase
+PERSONA_MIN = .3  # a força a partir da qual o traço aparece na ficha e começa a agir
+
+
+def stubborn(state: dict) -> float:
+    """O quanto ele é teimoso, de 0 a 1: o pouco respeito, a criação (o mimado e o arisco) e o que a rede aprendeu a
+    favor de teimar."""
+    learned = state.get("learned", {})
+    leaning = sum(v for k, v in learned.items() if k.endswith(">teima")) - sum(v for k, v in learned.items() if k.endswith(">obedece"))
+    value = _clamp((60 - state["respect"]) / 60, 0, 1) * .6 + (.3 if state.get("style") in ("selvagem", "mimado") else 0) + max(0.0, leaning) * .4
+    return round(_clamp(value, 0, 1), 2)
+
+
+def personality(seed: int, state: dict) -> dict[str, float]:
+    """A força de cada traço da personalidade, de 0 a 1: o temperamento com que nasceu (acima do comum) e a teimosia que
+    a criação deu. Quanto ela age sozinha depende da fase (`AGE_WILL`)."""
+    temper = petbrain.temperament(seed)
+    out = {k: round(_clamp((temper[k] - 1.0) / .5, 0, 1), 2) for k in ("curioso", "guloso", "carinhoso", "valente", "dorminhoco", "sensivel")}
+    out["teimoso"] = stubborn(state)
+    return out
+
+
+def will(state: dict) -> float:
+    """O quanto a personalidade age sozinha agora: nada no filhote, metade no jovem, toda no adulto."""
+    return AGE_WILL[stage_of(state["xp"])[0]]
+
+
+def persona_view(seed: int, state: dict) -> list[dict]:
+    """Os traços que aparecem na ficha: os fortes, do mais forte para o mais fraco, com o que cada um faz."""
+    traits = personality(seed, state)
+    return [{"key": k, "label": PERSONAS[k]["label"], "text": PERSONAS[k]["text"], "level": v}
+            for k, v in sorted(traits.items(), key=lambda kv: -kv[1]) if v >= PERSONA_MIN][:3]
+
+
+def habits(row: sqlite3.Row, state: dict, now: float) -> dict:
+    """O que ele gosta de fazer à toa, na cena: o peso de cada atividade, pela personalidade, pelo elemento, pelo corpo, pelo
+    jeito como foi criado e por como ele está agora. A página sorteia com esses pesos (e só desenha: nada disso muda o
+    estado dele)."""
+    p = personality(row["seed"], state)
+    el, body, style = row["element"], state.get("body"), state.get("style")
+    tired = _clamp(1 - state["energy"] / 70, 0, 1)
+    hungry = _clamp(1 - state["food"] / 80, 0, 1)
+    sad = _clamp(1 - state["joy"] / 75, 0, 1)
+    acts = {
+        "passear": 1.0,
+        "explorar": .3 + .9 * p["curioso"],
+        "cheirar": .2 + .6 * p["guloso"] + (.6 if el == "folha" else 0),
+        "forragear": .1 + .5 * p["guloso"] + 1.2 * hungry,
+        "cochilar": .1 + .8 * p["dorminhoco"] + 1.6 * tired,
+        "brincar": (.4 + .6 * p["curioso"] + (.5 if el == "raio" else 0)) * (1 - .7 * sad),
+        "agua": .1 + (1.2 if el == "mare" else 0) + (.8 if body == "anfibio" else 0),
+        "aquecer": .05 + (1.2 if el == "brasa" else 0),
+        "escalar": .1 + .5 * p["valente"] + (.8 if el == "rocha" else 0) + (.6 if body in ("golem", "inseto") else 0),
+        "esconder": .1 + .8 * p["sensivel"] + (.8 if el == "sombra" else 0) + .6 * sad,
+        "correr": .1 + (.9 if el == "raio" else 0) + min(.6, state["stats"]["velocidade"] / 400),
+        "treinar": .1 + .6 * p["valente"] + (.7 if style == "disciplinado" else 0) + .3 * p["teimoso"],
+        "sentar": .2 + .5 * p["dorminhoco"] + (.6 if style == "equilibrado" else 0) + .6 * sad,
+        "voar": .9 if body == "ave" else 0.0,
+        "flutuar": .9 if body == "fantasma" else 0.0,
+        "pular": .8 if body == "anfibio" else 0.0,
+        "social": (.3 + .9 * p["carinhoso"] + .4 * p["valente"] + (.5 if style == "mimado" else 0)) * (1 - .6 * sad),
+    }
+    return {"acts": {k: round(v, 2) for k, v in acts.items() if v > 0}, "traits": p, "will": will(state)}
+
+
 # --- o estado e o tempo ---------------------------------------------------------------------------
 
 def _ts(now: float | None) -> float:
@@ -913,7 +990,8 @@ def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, pe
             "element2_label": ELEMENTS[state["element2"]]["label"] if state["element2"] else None,
             "stage": stage[0], "stage_label": stage[1], "kind": kind_label(state), "trophies": state["trophies"],
             "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now), "shiny": state["shiny"],
-            "gear": petgear.name(item) if item else None, "sprite": _sprite(row, state, poses, item)}
+            "gear": petgear.name(item) if item else None, "sprite": _sprite(row, state, poses, item),
+            "habits": habits(row, state, now) if now else None}
 
 
 def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | None, rival: sqlite3.Row, theirs: dict,
@@ -1056,6 +1134,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "mood": {"express": feel["express"], "pose": feel["pose"], "text": feel["text"], "watching": feel["watching"]},
         "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
+        "persona": persona_view(row["seed"], state), "will": will(state),
         "learned": petbrain.explain(state["learned"]),
         "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],

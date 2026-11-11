@@ -1110,7 +1110,7 @@ function petPaint(ctx, frame, palette, x, y, flip = false) {  // um quadro: '.' 
   });
 }
 const PET_FRAMES = new WeakMap();  // cada quadro pintado uma vez numa tela pequena, por paleta: desenhar vira um drawImage
-function petBlit(ctx, frame, palette, x, y, flip = false) {
+function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0) {
   let byPal = PET_FRAMES.get(frame);
   if (!byPal) PET_FRAMES.set(frame, byPal = new Map());
   const key = palette.join();
@@ -1122,8 +1122,9 @@ function petBlit(ctx, frame, palette, x, y, flip = false) {
     byPal.set(key, cv);
   }
   x = Math.round(x); y = Math.round(y);
-  if (!flip) { ctx.drawImage(cv, x, y); return; }
-  ctx.save(); ctx.translate(x + cv.width, y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0); ctx.restore();
+  const h = rows || cv.height;
+  if (!flip) { ctx.drawImage(cv, 0, 0, cv.width, h, x, y, cv.width, h); return; }
+  ctx.save(); ctx.translate(x + cv.width, y); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0, cv.width, h, 0, 0, cv.width, h); ctx.restore();
 }
 function petGlyph(ctx, rows, x, y, ink) {
   ctx.fillStyle = ink;
@@ -1691,25 +1692,209 @@ const petNight = () => { const h = new Date().getHours(); return h >= 19 || h < 
 const PET_FLOOR = { top: 44, bottom: PET_H - 26 };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava
   const p = d.pet, cast = new Map(), rnd = Math.random;
-  const list = [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep }, ...p.scene.others.map(o => ({ id: o.id, sprite: o.sprite, asleep: o.asleep, card: o }))];
+  const list = [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element },
+    ...p.scene.others.map(o => ({ id: o.id, sprite: o.sprite, asleep: o.asleep, card: o, habits: o.habits, element: o.element }))];
   for (const a of list) {
-    const old = PET.actors.get(a.id) || { x: 14 + rnd() * (W - 52), y: PET_FLOOR.top + rnd() * (PET_FLOOR.bottom - PET_FLOOR.top), tx: null, ty: null, wait: Math.floor(rnd() * 20), flip: rnd() < .5 };
+    const old = PET.actors.get(a.id) || { x: 14 + rnd() * (W - 52), y: PET_FLOOR.top + rnd() * (PET_FLOOR.bottom - PET_FLOOR.top), plan: null, wait: Math.floor(rnd() * 20), flip: rnd() < .5 };
     cast.set(a.id, Object.assign(old, a));
   }
-  if (PET.enter && cast.has('me')) { const me = cast.get('me'); me.x = PET.enter < 0 ? -PET_S : W; me.tx = W * .4; me.ty = me.y; me.wait = 0; PET.enter = 0; }  // chegou de viagem: entra pela borda
+  if (PET.enter && cast.has('me')) {  // chegou de viagem: entra pela borda
+    const me = cast.get('me');
+    me.x = PET.enter < 0 ? -PET_S : W; me.plan = { act: 'passear', phase: 'go', x: W * .4, y: me.y, dur: 0 }; PET.enter = 0;
+  }
   PET.actors = cast;
 }
-function petWalk(a, W, still) {  // um passo: espera, escolhe um ponto e anda até ele
-  a.moving = false;
-  if (a.tx == null) a.x = Math.min(Math.max(a.x, 4), W - PET_S - 4);
-  if (still || calmMotion()) return;
-  if (a.wait > 0) { a.wait--; return; }
-  if (a.tx == null) { a.tx = 8 + Math.random() * (W - PET_S - 16); a.ty = PET_FLOOR.top + Math.random() * (PET_FLOOR.bottom - PET_FLOOR.top); }
-  const dx = Math.sign(Math.round(a.tx - a.x)), dy = PET.tick % 2 ? Math.sign(Math.round(a.ty - a.y)) : 0;
-  if (!dx && Math.abs(a.ty - a.y) < 1) { a.tx = null; a.wait = 10 + Math.floor(Math.random() * (a.me ? 50 : 70)); return; }
-  a.x += dx; a.y += dy; a.moving = true;
-  if (dx) a.flip = dx < 0;
+// -- a vida à toa: sem nada para fazer, cada bichinho escolhe uma atividade pelos hábitos dele (a personalidade, o
+//    elemento, o corpo e como ele está, que vêm do servidor: `habits`) e pelo que tem no lugar, e às vezes chama outro
+//    bichinho para brincar, lutar de brincadeira, dividir comida ou cochilar junto. Só desenho: nada disso muda o estado
+const PET_ACT_SPOTS = {  // onde cada atividade acontece (null: em qualquer canto)
+  passear: null, brincar: null, correr: null, voar: null, flutuar: null, pular: null,
+  explorar: ['crystal', 'statue', 'sign', 'mailbox', 'sandcastle', 'snowman', 'well', 'kiosk', 'minecart', 'boat', 'pier', 'cabin', 'hut', 'pethouse',
+             'obsidian', 'bones', 'blocks', 'pickaxe', 'crate', 'shell', 'star', 'fountain', 'icecrystal', 'umbrella'],
+  cheirar: ['flower', 'bush', 'berrybush', 'tuft', 'clover', 'garden', 'planter', 'fern', 'mushroom', 'glowshroom'],
+  forragear: ['tuft', 'garden', 'haystack', 'pile', 'berrybush', 'mushroom', 'clover', 'fern'],
+  cochilar: ['tree', 'pine', 'palm', 'hut', 'pethouse', 'cabin', 'haystack', 'umbrella'],
+  agua: ['pond', 'fountain', 'puddle', 'well', 'cavepool', 'frozenpond'],
+  aquecer: ['lava', 'vent', 'torch', 'lamp'],
+  escalar: ['rock', 'boulder', 'pile', 'blocks', 'log', 'stump'],
+  esconder: ['bush', 'tree', 'pine', 'berrybush', 'boulder', 'crate', 'haystack'],
+  treinar: ['rock', 'boulder', 'spike', 'log', 'stump', 'crate'],
+  sentar: ['bench', 'stump', 'log', 'rock'],
+};
+const PET_ACT_LEN = { passear: 0, explorar: 36, cheirar: 28, forragear: 34, cochilar: 96, brincar: 36, agua: 44, aquecer: 40, escalar: 48, esconder: 44,
+                      correr: 0, treinar: 36, sentar: 64, voar: 28, flutuar: 40, pular: 32 };
+const PET_HEIGHT = { rock: 5, boulder: 10, pile: 5, blocks: 11, log: 6, stump: 7 };  // a altura de onde ele sobe
+const petPickW = list => {  // um sorteio com pesos: [[valor, peso], ...]
+  const total = list.reduce((n, [, w]) => n + w, 0);
+  let r = Math.random() * total;
+  for (const [v, w] of list) if ((r -= w) <= 0) return v;
+  return list.at(-1)?.[0];
+};
+const petClampX = (x, W) => Math.min(Math.max(x, 2), W - PET_S - 2);
+const petClampY = y => Math.min(Math.max(y, PET_FLOOR.top - 6), PET_FLOOR.bottom);
+function petFree(o) { return !o.plan && !o.asleep && !o.post && !o.busy; }
+function petPlan(a, W) {  // escolhe o que fazer agora
+  const acts = a.habits?.acts || { passear: 1 }, props = PET.layout?.props || [], s = PET_SCENES[PET.layout?.key] || PET_SCENES.rancho;
+  const mates = [...PET.actors.values()].filter(o => o !== a && petFree(o));
+  const options = [];
+  for (const [act, w] of Object.entries(acts)) {
+    if (act === 'social') { if (mates.length) options.push([act, w]); continue; }
+    const spots = PET_ACT_SPOTS[act];
+    if (spots === null || (spots && props.some(o => spots.includes(o.kind))) || (act === 'agua' && s.water)) options.push([act, w]);
+  }
+  const act = petPickW(options) || 'passear';
+  if (act === 'social') { petPair(a, petPickW(mates.map(o => [o, 1 / (1 + Math.hypot(o.x - a.x, o.y - a.y) / 40)])), W); return; }
+  let x = 8 + Math.random() * (W - PET_S - 16), y = PET_FLOOR.top + Math.random() * (PET_FLOOR.bottom - PET_FLOOR.top), plan = { act, dur: PET_ACT_LEN[act] ?? 30 };
+  const spots = PET_ACT_SPOTS[act];
+  if (spots) {
+    const near = props.filter(o => spots.includes(o.kind));
+    if (act === 'agua' && s.water && (!near.length || Math.random() < .6)) { x = 8 + Math.random() * (W - PET_S - 16); y = s.water - 10; plan.swim = true; }
+    else if (near.length) {
+      const o = near[Math.floor(Math.random() * near.length)];
+      const at = { esconder: [o.x - 12, o.y - 26], sentar: [o.x - 12, o.y - 26 - (o.kind === 'bench' ? 2 : 4)], escalar: [o.x - 12, o.y - 24], cochilar: [o.x - 6, o.y - 20],
+                   aquecer: [o.x + 6, o.y - 22], agua: [o.x - 12, o.y - 26], treinar: [o.x - 30, o.y - 24], cheirar: [o.x - 20, o.y - 22], forragear: [o.x - 16, o.y - 22] }[act] || [o.x - 6, o.y - 18];
+      [x, y] = at;
+      plan.prop = o;
+      plan.height = PET_HEIGHT[o.kind] || 4;
+      plan.face = o.x < x + 12;  // olha para a coisa
+      if (act === 'sentar' || act === 'escalar' || act === 'esconder') y = Math.max(y, PET_FLOOR.top - 14);  // o banco e a pedra do fundo também valem
+    }
+  }
+  if (act === 'correr') { x = a.x < W / 2 ? W - PET_S - 6 : 6; plan.speed = 3; }
+  if (act === 'forragear') plan.found = Math.random() < .35;
+  a.plan = Object.assign(plan, { x: petClampX(x, W), y: act === 'agua' && plan.swim ? y : spots ? Math.max(4, Math.min(y, PET_FLOOR.bottom)) : petClampY(y), phase: 'go' });
 }
+function petPair(a, b, W) {  // um encontro: o tipo sai do jeito dos dois (a personalidade e os elementos)
+  if (!b) return;
+  const ta = a.habits?.traits || {}, tb = b.habits?.traits || {}, n = k => (ta[k] || 0), m = k => (tb[k] || 0);
+  const rivals = a.element && b.element && PET_WHEEL_EDGE(a.element, b.element) !== 0;
+  const kind = petPickW([
+    ['cumprimentar', .5 + n('carinhoso') + m('carinhoso')],
+    ['pegapega', .3 + .7 * (n('curioso') + m('curioso'))],
+    ['luta', 2 * n('valente') * m('valente') + (rivals ? .4 : 0) + .2 * n('teimoso')],
+    ['cochilo', .6 * (n('dorminhoco') + m('dorminhoco'))],
+    ['dividir', .6 * n('carinhoso') + .6 * m('guloso')],
+    ['danca', .2 + .4 * (n('curioso') + m('carinhoso'))],
+    ['fugir', 1.5 * m('sensivel') * (n('valente') + n('teimoso'))],
+  ]);
+  const len = { cumprimentar: 34, pegapega: 56, luta: 42, cochilo: 90, dividir: 40, danca: 36, fugir: 34 }[kind];
+  const side = a.x < b.x ? -1 : 1;
+  a.plan = { pair: true, kind, role: 0, partner: b, dur: len, phase: 'go', x: petClampX(b.x + side * 20, W), y: b.y };
+  b.plan = { pair: true, kind, role: 1, partner: a, dur: len, phase: 'wait', x: b.x, y: b.y };
+}
+const PET_WHEEL = ['brasa', 'folha', 'rocha', 'raio', 'mare', 'sombra'];
+const PET_WHEEL_EDGE = (a, b) => { const i = PET_WHEEL.indexOf(a), j = PET_WHEEL.indexOf(b); if (i < 0 || j < 0) return 0; const g = (j - i + 6) % 6; return g === 1 || g === 2 ? 1 : g >= 4 ? -1 : 0; };
+function petMove(a, tx, ty, speed = 1) {  // um passo em direção a (tx, ty); devolve se chegou
+  const dx = tx - a.x, dy = ty - a.y;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { a.x = tx; a.y = ty; return true; }
+  const sx = Math.sign(dx) * Math.min(Math.abs(dx), speed), sy = (PET.tick % 2 || speed > 1) ? Math.sign(dy) * Math.min(Math.abs(dy), speed) : 0;
+  a.x += sx; a.y += sy; a.moving = true;
+  if (Math.abs(sx) >= 1) a.flip = sx < 0;
+  return false;
+}
+function petStep(a, W, free) {  // um quadro da vida à toa: anda até onde o plano manda e faz a atividade; devolve o que muda no desenho
+  a.moving = false;
+  if (!free || calmMotion()) {
+    if (a.plan?.partner?.plan?.partner === a) a.plan.partner.plan = null;
+    a.plan = null;
+    return null;
+  }
+  const P = a.plan;
+  if (!P) { if (a.wait > 0) a.wait--; else petPlan(a, W); return null; }
+  if (P.phase === 'wait') return P.pair ? { pose: 'watch', flip: P.partner.x < a.x } : null;
+  if (P.phase === 'go') {
+    if (P.pair && P.partner.plan?.partner !== a) { a.plan = null; return null; }  // o outro desistiu
+    if (petMove(a, P.x, P.y, P.speed || 1)) {
+      P.phase = 'do'; P.t0 = PET.tick;
+      if (P.face != null) a.flip = !P.face;
+      if (P.pair && P.partner.plan) { P.partner.plan.phase = 'do'; P.partner.plan.t0 = PET.tick; }
+      if (!P.dur) { a.plan = null; a.wait = 10 + Math.floor(Math.random() * 40); }
+    }
+    return null;
+  }
+  const k = PET.tick - P.t0;
+  if (k >= P.dur) {
+    a.plan = null; a.wait = 12 + Math.floor(Math.random() * 40);
+    return null;
+  }
+  if (P.pair) {
+    const b = P.partner;
+    if (P.kind === 'pegapega') {  // quem pega corre atrás; na metade, trocam
+      const chaser = (P.role === 0) === (k < P.dur / 2);
+      if (chaser) petMove(a, b.x, b.y, 2); else petMove(a, petClampX(a.x + (a.x < b.x ? -6 : 6), W), petClampY(a.y + (k % 20 < 10 ? -2 : 2)), 2);
+      return { pose: 'walk', over: (c, x, y, W2, top) => chaser && k % 28 < 6 && petBalloon(c, 'bang', x + 12, top, W2, '#e8b020') };
+    }
+    if (P.kind === 'fugir' && P.role === 1) {  // o sensível foge para trás de alguma coisa
+      const hide = (PET.layout?.props || []).find(o => PET_ACT_SPOTS.esconder.includes(o.kind));
+      if (hide) petMove(a, petClampX(hide.x - 12, W), Math.max(PET_FLOOR.top - 14, hide.y - 26), 2);
+      return { pose: a.moving ? 'walk' : 'watch' };
+    }
+    return PET_PAIRS[P.kind](P.role, k, a, b);
+  }
+  return PET_ACTS[P.act]?.(a, k, P) || null;
+}
+const PET_ACTS = {  // cada atividade: a pose e o que aparece em volta, quadro a quadro (k)
+  explorar(a, k) {
+    return { pose: k % 12 < 6 ? 'watch' : 'idle', flip: Math.floor(k / 10) % 2 ? !a.flip : a.flip,
+             over: (c, x, y, W, top) => { if (k > 6 && k < 32) petBalloon(c, k < 22 ? 'q' : 'bang', x + 12, top, W, k < 22 ? '#1d1f27' : '#e8b020'); } };
+  },
+  cheirar(a, k) {
+    return { pose: k % 8 < 4 ? 'eat' : 'idle', dy: 1,
+             front: (c, x, y, W, top) => { for (let i = 0; i < 3; i++) petPx(c, '#fff3a0', x + (a.flip ? 2 : 20) - ((k + i * 5) % 7), top + 8 - ((k * 2 + i * 7) % 10)); } };
+  },
+  forragear(a, k, P) {
+    if (k < 24) return { pose: k % 4 < 2 ? 'attack' : 'idle', dy: 1, front: (c, x, y) => { for (let i = 0; i < 4; i++) petPx(c, '#6b4a2c', x + 8 + ((k * 3 + i * 5) % 9), y + 22 - ((k + i * 3) % 6)); } };
+    return { pose: P.found ? 'happy' : 'idle', over: (c, x, y, W, top) => { if (P.found) petBalloon(c, 'star', x + 12, top, W, '#e8b020'); } };
+  },
+  cochilar(a, k) { return { pose: 'sleep', over: (c, x, y, W, top) => petGlyph(c, PET_GLYPHS.zs, x + 18, top - 4 - ((k >> 3) % 3), '#ffffff') }; },
+  brincar(a, k) { return { pose: 'happy', dy: petArc(k, 8, 5), dx: Math.round(Math.sin(k / 5) * 6), flip: Math.floor(k / 8) % 2 === 0 }; },
+  agua(a, k, P) {
+    return { pose: k % 16 < 8 ? 'happy' : 'idle', clip: P.swim ? 15 : 0,
+             front: (c, x, y) => {
+               for (let i = 0; i < 4; i++) { const u = (k + i * 4) % 12; petPx(c, '#bfe6ff', x + 4 + i * 5, y + (P.swim ? 14 : 20) - Math.round(Math.sin(u / 12 * Math.PI) * 6)); }
+               if (P.swim) { petPx(c, '#e8f6ff', x + 1 + (k % 6), y + 15, 5, 1); petPx(c, '#e8f6ff', x + 18 - (k % 6), y + 15, 5, 1); }
+             } };
+  },
+  aquecer(a, k) {
+    return { pose: k % 20 < 14 ? 'happy' : 'blink', frame: 1,
+             front: (c, x, y, W, top) => { for (let i = 0; i < 3; i++) { const u = (k + i * 7) % 20; petPx(c, i % 2 ? '#ffb040' : '#ffd24a', x + 6 + i * 6, top + 14 - u); } } };
+  },
+  escalar(a, k, P) {
+    const h = P.height || 5, up = k < 8 ? Math.round(h * k / 8) : k > P.dur - 8 ? Math.round(h * (P.dur - k) / 8) : h;
+    return { pose: k >= 8 && k < P.dur - 8 ? (k % 20 < 10 ? 'watch' : 'happy') : 'walk', dy: -up, shadow: true };
+  },
+  esconder(a, k) { const peek = k % 16 < 6; return { pose: peek ? 'watch' : 'idle', dy: peek ? 0 : 4 }; },
+  treinar(a, k) {
+    const hit = k % 6 < 3;
+    return { pose: hit ? 'attack' : 'guard', dx: hit ? (a.flip ? -2 : 2) : 0,
+             front: (c, x, y) => { if (k % 6 === 1) petGlyph(c, PET_GLYPHS.star, x + (a.flip ? -4 : 24), y + 8, '#ffffff'); } };
+  },
+  sentar(a, k) { return { pose: k % 40 === 39 ? 'blink' : 'idle', frame: 1, dy: 1 }; },
+  voar(a, k) { return { pose: 'walk', dy: -Math.round(Math.abs(Math.sin(k / 28 * Math.PI)) * 10), shadow: true }; },
+  flutuar(a, k) { return { pose: 'idle', dy: -4 - Math.round(Math.sin(k / 6) * 3), alpha: k % 20 < 10 ? 1 : .7, shadow: true }; },
+  pular(a, k) { return { pose: k % 8 < 4 ? 'walk' : 'idle', dy: petArc(k, 8, 6) }; },
+};
+const PET_PAIRS = {  // os encontros: o papel (0, quem chamou; 1, quem foi chamado), o quadro e os dois
+  cumprimentar(role, k, a, b) {
+    return { pose: k % 12 < 8 ? 'happy' : 'idle', flip: a.x > b.x,
+             over: (c, x, y, W, top) => { if ((k + role * 6) % 12 < 6) petGlyph(c, PET_GLYPHS.heart, x + 9, top - 6 - ((k % 6) >> 1), '#e0344d'); } };
+  },
+  luta(role, k, a, b) {
+    const hit = (k + role * 3) % 6 < 3;
+    return { pose: hit ? 'attack' : 'guard', flip: a.x > b.x, dx: hit ? (a.x > b.x ? -2 : 2) : 0,
+             over: (c, x, y, W, top) => { if (role === 0 && k % 6 === 1) petGlyph(c, PET_GLYPHS.star, Math.round((a.x + b.x) / 2) + 10, top + 6, '#ffffff'); } };
+  },
+  cochilo(role, k) { return { pose: 'sleep', over: (c, x, y, W, top) => { if (role === 0) petGlyph(c, PET_GLYPHS.zs, x + 22, top - 6 - ((k >> 3) % 3), '#ffffff'); } }; },
+  dividir(role, k, a, b) {
+    return { pose: k < 30 ? (k % 8 < 4 ? 'eat' : 'idle') : 'happy', flip: a.x > b.x,
+             front: c => { if (role === 0 && k < 30) { const bites = Math.floor(k / 10), mx = Math.round((a.x + b.x) / 2) + 6; c.drawImage(petFood('biscoito'), 0, 0, 12 - bites * 4, 12, mx, Math.round((a.y + b.y) / 2) + 12, 12 - bites * 4, 12); } } };
+  },
+  danca(role, k) {
+    return { pose: 'happy', dy: petArc(k + role * 2, 4, 3), flip: Math.floor((k + role * 4) / 4) % 2 === 0,
+             over: (c, x, y, W, top) => { if (role === 0) petGlyph(c, PET_GLYPHS.note, x + 26, top - (k % 18), '#e8b020'); } };
+  },
+  fugir(role, k) { return role === 0 ? { pose: k > 12 ? 'sad' : 'watch', over: (c, x, y, W, top) => petBalloon(c, 'q', x + 12, top, W) } : { pose: 'watch' }; },
+};
 
 // -- o que cada cuidado faz na cena: a comida na boca, a bola quicando, a mão do cafuné, a nuvem do castigo. Cada efeito
 //    desenha atrás (back) e na frente (front) do bichinho e pode mudar a pose e o lugar dele por uns quadros
@@ -2045,7 +2230,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const pose = PET.pose && Date.now() < PET.until ? PET.pose : p.mood.pose;
     const fx = PET.fx && PET.tick - PET.fx.t0 < (PET_FX_LEN[PET.fx.kind] || 0) && PET_FX[PET.fx.kind] ? PET.fx : null;
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W) : null, posts = new Map();
-    if (D) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
+    const duty = D && petDefTime() < D.data.replay.time + .5;  // com monstrinhos no caminho, cada um no seu posto; depois, à toa
+    if (duty) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
       const [px, py, dir] = petAlong(road, f.at);
       posts.set(f.mine ? 'me' : f.pet, dir ? [px - 12, py - 30] : [px + 7, py - 18]);
     }
@@ -2053,24 +2239,35 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     else { const chip = $('#pet-hud2'); if (chip?.textContent) chip.textContent = ''; }  // no rancho (ou antes da rodada chegar), sem a linha da defesa
     for (const a of PET.actors.values()) {
       const post = posts.get(a.id);
-      if (post) { [a.x, a.y] = post; a.tx = null; a.flip = true; }
-      const roam = post ? false : a.me ? !fx && ['idle', 'walk'].includes(pose) : !a.asleep;
-      petWalk(a, W, !roam);
-      const mod = a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : {};
-      const now = D ? petDefTime() : 0, firing = post && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
-      const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.me ? (roam || a.moving ? (a.moving ? 'walk' : (t % 28 === 27 ? 'blink' : 'idle')) : pose) : a.asleep ? 'sleep' : a.moving ? 'walk' : 'idle');
+      a.post = !!post;
+      let atPost = false;
+      if (post) {  // a rodada começou: larga o que estava fazendo e corre para o posto
+        if (a.plan) petStep(a, W, false);
+        a.moving = false;
+        atPost = petMove(a, post[0], post[1], 3);
+        if (atPost) a.flip = true;
+      }
+      const roam = !post && (a.me ? !fx && ['idle', 'walk', 'happy'].includes(pose) : !a.asleep);
+      const life = post ? null : petStep(a, W, roam);  // o que ele faz à toa
+      const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
+      const now = D ? petDefTime() : 0, firing = atPost && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
+      const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (t % 28 === 27 ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : 'idle');
       const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0), y = Math.round(a.y) + (mod.dy || 0), flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
         mod.back?.(c, x, y, W, top);
-        if (!mod.hide) petBlit(c, frames[(t >> (a.moving || name === 'walk' ? 1 : 2)) % frames.length], a.sprite.palette, x + (name === 'attack' && !fx && (t >> 1) % 2 ? 2 : 0), y, flip);
+        if (mod.alpha) c.globalAlpha = mod.alpha;
+        if (!mod.hide) petBlit(c, frames[Math.min(frames.length - 1, mod.frame ?? (t >> (a.moving || name === 'walk' ? 1 : 2)) % frames.length)], a.sprite.palette,
+                               x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0), y, flip, mod.clip || 0);
+        c.globalAlpha = 1;
         mod.front?.(c, x, y, W, top);
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (a.id === PET.pick) { petPx(c, '#fff', x + 9, top - 6, 7, 1); petPx(c, '#fff', x + 10, top - 5, 5, 1); petPx(c, '#fff', x + 11, top - 4, 3, 1); petPx(c, '#fff', x + 12, top - 3); }
       } });
-      if (!a.me) { if (a.asleep) things.push({ y: 999, draw: () => petGlyph(c, PET_GLYPHS.zs, x + 20, top - 3 - (t >> 2) % 2, '#fff') }); continue; }
-      if (mod.over) { things.push({ y: 999, draw: () => mod.over(c, x, y, W, top) }); continue; }
+      if (mod.over) things.push({ y: 999, draw: () => mod.over(c, x, y, W, top) });
+      if (!a.me) { if (a.asleep && !mod.over) things.push({ y: 999, draw: () => petGlyph(c, PET_GLYPHS.zs, x + 20, top - 3 - (t >> 2) % 2, '#fff') }); continue; }
+      if (mod.over || life) continue;  // fazendo alguma coisa, o balão é o da atividade
       // o balão do seu: o que ele está fazendo ou pedindo
       const glyph = name === 'sleep' ? 'z' : name === 'happy' ? 'heart' : name === 'eat' ? 'bowl' : name === 'angry' ? 'cross' : name === 'sad' ? 'drop' : name === 'watch' ? 'screen'
         : p.needs.health < 50 ? 'plus' : p.mood.express === 'pede' ? 'bowl' : p.mood.express === 'murcha' ? 'drop' : null;

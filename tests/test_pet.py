@@ -1015,6 +1015,36 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert retired["pet"] is None and [h["name"] for h in retired["hall"]] == ["Fagulha"]
 
 
+def test_the_personality_shows_with_age_and_shapes_what_the_pet_does_when_idle(settings, people):
+    seed = next(sd for sd in range(500) if petbrain.temperament(sd)["curioso"] > 1.35 and petbrain.temperament(sd)["dorminhoco"] < .9)
+    young = pet._fresh(dict.fromkeys(pet.STATS, 40), T0, seed)
+    traits = pet.personality(seed, young)
+    assert traits["curioso"] > .6 and traits["dorminhoco"] == 0 and set(traits) == set(pet.PERSONAS)
+    assert [t["key"] for t in pet.persona_view(seed, young)][0] in ("curioso", "teimoso", "valente", "carinhoso", "guloso", "sensivel")
+    # a teimosia vem da criação: pouco respeito, mimo e arisco, e o que a rede aprendeu a favor de teimar
+    assert pet.stubborn(young | {"respect": 10.0, "style": "selvagem"}) > pet.stubborn(young | {"respect": 90.0, "style": "disciplinado"})
+    assert pet.stubborn(young | {"learned": {"foco>teima": 1.0}}) > pet.stubborn(young)
+    # a personalidade age sozinha conforme ele cresce: nada no filhote, toda no adulto
+    assert [pet.will(young | {"xp": xp}) for xp in (0, 12, 40)] == [0.0, .5, 1.0]
+    # à toa, o que ele faz vem do jeito dele: o de Maré vai para a água, o cansado cochila, o curioso explora
+    row = {"seed": seed, "element": "mare", "user_id": 1, "id": 1, "name": "X"}
+    sea, fire = pet.habits(row, young, T0)["acts"], pet.habits(row | {"element": "brasa"}, young, T0)["acts"]
+    assert sea["agua"] > fire["agua"] and fire["aquecer"] > sea["aquecer"]
+    assert pet.habits(row, young | {"energy": 5.0}, T0)["acts"]["cochilar"] > sea["cochilar"]
+    assert sea["explorar"] > pet.habits(row | {"seed": 1}, young, T0)["acts"]["explorar"] or petbrain.temperament(1)["curioso"] > 1.35
+    # a tela leva os hábitos de cada bichinho da cena e a personalidade na ficha
+    con, boss, _, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    pet.hatch(con, third.id, None, "Trovão", now=T0)
+    for uid in (boss.id, third.id):
+        patch_state(con, pet.active(con, uid)["id"], **WELL)
+        pet.act(con, uid, "ir", "praca", now=T0 + 1)
+    view = pet.view(con, boss.id, boss, now=T0 + 2)["pet"]
+    assert view["habits"]["acts"]["passear"] == 1.0 and "will" in view and isinstance(view["persona"], list)
+    assert view["scene"]["others"][0]["habits"]["traits"].keys() == pet.PERSONAS.keys()
+    assert row_of(con, mine)["name"] == "Bolota"
+
+
 def test_every_item_changes_the_outline_of_every_body():
     filled = lambda frame: {(r, c) for r, row in enumerate(frame) for c, ch in enumerate(row) if ch != "."}  # noqa: E731
     for body in petart.BODIES:

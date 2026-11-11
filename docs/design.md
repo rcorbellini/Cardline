@@ -1753,6 +1753,14 @@ no painel da fala.
   horta, a casinha, a estátua, a banca, a fumarola, o caranguejo, o barco, a cabana, o boneco de neve, a tocha, o
   vagonete). As coisas ficam longe do caminho da defesa (`petNearRoad`). O fundo fica atrás das pílulas do topo, que
   continuam legíveis porque são escuras.
+- **A vida à toa** (11/11/2026, pedido do dono): sem nada para fazer, cada bichinho escolhe uma atividade com os
+  pesos que o servidor manda (`habits`: a personalidade, o elemento, o corpo, a criação e como ele está) e com o que
+  existe no lugar (`PET_ACT_SPOTS`): explorar a estátua, cheirar as flores, cavar a horta, cochilar embaixo da árvore,
+  nadar no mar ou no laguinho, se esquentar na lava, subir na pedra, se esconder na moita, correr, treinar socos na pedra,
+  sentar no banco; a ave voa, o fantasma flutua, o anfíbio pula. Às vezes chama outro bichinho (`PET_PAIRS`):
+  cumprimentar, pega-pega, luta de brincadeira, cochilar junto, dividir um biscoito, dançar, e o sensível foge do
+  valente. É só desenho: nada disso muda o estado. Na defesa, quando a rodada começa, cada um larga o que fazia e corre
+  para o posto; depois que os monstrinhos acabam, voltam a ficar à toa. Com o "reduzir movimento", ninguém anda.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.
