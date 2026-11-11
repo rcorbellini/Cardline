@@ -265,9 +265,14 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   semente; o hábito enfraquece o estímulo repetido; o elogio, a bronca e a nota do jogo mexem só nas ligações que
   chegam nos motores (`trace` e `learn`), e o costume de cada cuidado nas que ele molda (`mold`), então o aprendizado
   cabe no JSON. A mesma semente, o mesmo estado e o mesmo `salt` dão os mesmos disparos, e os testes dependem disso.
-- **O desenho** (`petart.py`): quadros de 16×16 em texto, gerados da semente, dos elementos, da fase, das formas e da
-  criação. O desenho do bichinho mora no servidor para ser testado e sair igual em toda tela. A página pinta
-  (`petPaint`) e desenha o cenário de cada lugar (`PET_SCENES`, `petLayout`, `petDraw`), onde os bichinhos andam.
+- **O desenho** (`petart.py`): quadros de 24×24 em texto (cada caractere é o índice de uma das vinte cores, em base
+  36), gerados da semente, do corpo (nove famílias, sorteadas no nascimento com o peso do elemento e guardadas em
+  `state.body`), dos elementos, da fase, das formas e da criação. A luz é de 16 bits: cada parte grande é um volume, e a
+  distância até a borda dá a curva (`_levels`); o contorno é escuro embaixo e da cor do corpo em cima (`_render`). O
+  desenho do bichinho mora no servidor para ser testado e sair igual em toda tela. A página pinta cada quadro uma vez
+  numa tela pequena (`petBlit`), desenha o cenário de cada lugar (`PET_SCENES`, `petLayout`, `petDraw`; as coisas paradas
+  também ficam guardadas em tela, `petPropCanvas`) e a animação de cada cuidado (`PET_FX`, pelo `fx` que o servidor
+  devolve em cada resposta: o tipo, o gosto, o quanto ele gostou).
 - **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas, o lugar e
   quem o elemento favoreceu. A página só reprisa.
 

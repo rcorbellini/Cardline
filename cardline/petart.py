@@ -1,19 +1,26 @@
-"""O desenho do bichinho: sprites de 16×16 pixels, gerados da semente dele, do elemento, da fase e das formas.
+"""O desenho do bichinho: sprites de 24×24 pixels, com a luz e a sombra dos jogos de 16 bits, gerados da semente dele,
+do corpo, do elemento, da fase, das formas, do brilho e do equipamento.
 
-- **A semente** decide o corpo (uma curva com cinco medidas, não uma lista de modelos), as orelhas, a cauda, os braços,
-  os pés, os olhos, a boca, o desenho da pele e o desvio da cor. São milhões de combinações: dois bichinhos iguais são
-  raros.
-- **O elemento** dá o tom da cor (a brasa é vermelha, a maré é azul) e o enfeite da cabeça; o segundo elemento, a cor
-  do destaque. Quando o elemento muda, a cor muda junto.
-- **A fase** dá o tamanho e o que já apareceu: o filhote é só o corpo, o jovem ganha as orelhas e a primeira forma, o
-  adulto ganha a cauda, os braços e a marca do jeito como foi criado, e o veterano, a segunda forma.
-- **As formas** (`form`, `form2`: o que o treino mais puxou) mudam o corpo: braços fortes, a pedra na testa, a cauda
-  longa, as asas, o casco, a barriga. O jeito (`style`) deixa uma marca: as bochechas do dengoso, o lenço do
-  disciplinado, os espinhos do arisco, a pedra do sereno.
+- **O corpo** (`BODIES`): nove famílias, cada uma com o desenho dela (a bolota, o bípede, o de quatro patas, a ave, a
+  serpente, o fantasma, o inseto, o golem e o anfíbio). O elemento com que ele nasce pesa no sorteio (o da Maré sai mais
+  anfíbio, o da Sombra mais fantasma), e o corpo não muda depois: o elemento muda a cor e o enfeite, não o corpo.
+- **A semente** decide as medidas (a altura, a largura, a cabeça, as pernas), as orelhas, a cauda, os olhos, a boca, o
+  desenho da pele e o desvio da cor. São milhões de combinações: dois bichinhos iguais são raros.
+- **A luz** vem de cima e da esquerda. Cada parte grande é um volume, e a distância até a borda dá a curva dele: o meio
+  na cor do corpo, a borda de cima clara, a de baixo escura e um brilho perto do alto. As partes finas (pernas, caudas,
+  chifres) recebem a luz pelo lado. O contorno é escuro embaixo e da cor do corpo em cima, como nos jogos de 16 bits.
+- **A fase** dá o tamanho e o que já apareceu: o filhote é pequeno e sem orelhas; o jovem ganha as orelhas e a primeira
+  forma; o adulto, a cauda, os braços e a marca do jeito como foi criado; o veterano, a segunda forma.
+- **As formas** (o que o treino mais puxou) mudam o corpo: braços fortes, a pedra na testa, a cauda longa, as asas, o
+  casco, a barriga. O jeito deixa uma marca: as bochechas do dengoso, a faixa do disciplinado, os espinhos do arisco, a
+  lua do sereno.
+- **O brilho** (`shiny`): a versão rara, com outra cor e os detalhes dourados (a página põe as faíscas em volta).
+- **O equipamento** aparece no corpo, nas cores do material: o elmo na cabeça, os óculos nos olhos, o lenço no pescoço,
+  o amuleto no peito, as luvas nas mãos e as botas nos pés.
 
-Cada quadro são 16 linhas de 16 caracteres: `.` é vazio e `1` a `5` são as cores da paleta (contorno, corpo, sombra,
-claro e destaque). A página só pinta os quadros num canvas e os anima (`app.js`, "o bichinho"); o desenho mora aqui
-para ser testado e para o mesmo bichinho sair igual em qualquer tela.
+Cada quadro são 24 linhas de 24 caracteres: `.` é vazio, e os outros são o índice da cor na paleta em base 36 (`1` é a
+primeira cor, `a` a décima). A página só pinta os quadros (`app.js`, "o bichinho"); o desenho mora aqui para ser testado e
+para o mesmo bichinho sair igual em qualquer tela.
 
 Os bichinhos são criações do cardline: nenhum imita personagem de jogo ou de desenho.
 """
@@ -24,408 +31,1217 @@ import colorsys
 import functools
 import math
 import random
+from collections import deque
 
-SIZE = 16
-MID = SIZE // 2  # o corpo é espelhado: a metade esquerda termina na coluna MID - 1
-FLOOR = 14  # a linha dos pés
-EMPTY, LINE, BODY, SHADE, LIGHT, ACCENT = ".", "1", "2", "3", "4", "5"
+SIZE = 24
+CX = 12  # o eixo do espelho: entre as colunas 11 e 12
+FLOOR = 22  # a última linha do corpo (os pés); a de baixo fica para o contorno
+EMPTY = "."
+# a paleta: um caractere por cor, em base 36
+LINE, DEEP, SHADE, BASE, LIGHT, SHINE = "1", "2", "3", "4", "5", "6"
+ACC_D, ACC, ACC_L = "7", "8", "9"
+BELLY, BELLY_D = "a", "b"
+WHITE, PUPIL, CHEEK, SELOUT = "c", "d", "e", "f"
+GEAR_D, GEAR, GEAR_L, GEM = "g", "h", "i", "j"
+SPARK = "k"
+COLORS = 20
 
-# o tom (graus), a saturação e a luz do corpo de cada elemento
-TONES = {"brasa": (10, .78, .54), "mare": (212, .66, .55), "folha": (122, .46, .49), "raio": (47, .86, .56),
-         "sombra": (272, .48, .57), "rocha": (205, .14, .63), "neutro": (36, .30, .75)}
+# a cor de cada rampa em cada nível de luz: 0 é a sombra funda e 4, o brilho
+RAMPS = {
+    "B": (DEEP, SHADE, BASE, LIGHT, SHINE),  # o corpo
+    "L": (DEEP, SHADE, BASE, LIGHT, LIGHT),  # braços, pernas e caudas
+    "P": (BELLY_D, BELLY_D, BELLY, BELLY, SHINE),  # a barriga e as manchas claras
+    "Q": (DEEP, DEEP, SHADE, SHADE, BASE),  # as manchas escuras
+    "A": (ACC_D, ACC_D, ACC, ACC_L, ACC_L),  # o enfeite (chama, folha, crista, cristal)
+    "W": (SHADE, BASE, LIGHT, SHINE, SHINE),  # asas e membranas
+    "H": (BELLY_D, BELLY_D, BELLY, SHINE, SHINE),  # chifre, osso e bico claro
+    "G": (GEAR_D, GEAR_D, GEAR, GEAR_L, GEAR_L),  # o equipamento
+}
+LIT_LINE = {"A": ACC_D, "G": GEAR_D}  # o contorno do lado da luz; o resto usa SELOUT
+
+# o tom (graus), a saturação e a luz do corpo de cada elemento, e o tom do enfeite quando ele só tem um elemento
+TONES = {"brasa": (8, .74, .52), "mare": (210, .62, .54), "folha": (118, .44, .47), "raio": (46, .84, .55),
+         "sombra": (270, .42, .52), "rocha": (205, .16, .58), "neutro": (34, .32, .70)}
+ACCENTS = {"brasa": 42, "mare": 186, "folha": 82, "raio": 200, "sombra": 312, "rocha": 176}
+BODIES = {"bolota": "Bolota", "bipede": "Bípede", "quadrupede": "Quadrúpede", "ave": "Ave", "serpente": "Serpente",
+          "fantasma": "Fantasma", "inseto": "Inseto", "golem": "Golem", "anfibio": "Anfíbio"}
+# o peso de cada corpo no sorteio, pelo elemento com que ele nasce (os outros corpos pesam BODY_REST)
+BODY_WEIGHTS = {
+    "brasa": {"bipede": 3, "quadrupede": 2, "serpente": 2, "bolota": 1, "ave": 1, "golem": 1},
+    "mare": {"anfibio": 3, "serpente": 2, "bolota": 2, "ave": 1, "fantasma": 1},
+    "folha": {"quadrupede": 3, "inseto": 2, "anfibio": 2, "bolota": 2, "bipede": 1},
+    "raio": {"ave": 3, "inseto": 2, "quadrupede": 2, "bolota": 1, "bipede": 1},
+    "sombra": {"fantasma": 3, "serpente": 2, "bipede": 1, "ave": 1, "bolota": 1, "inseto": 1},
+    "rocha": {"golem": 3, "bipede": 2, "quadrupede": 2, "bolota": 1, "inseto": 1},
+    "neutro": {"bolota": 3},
+}
+BODY_REST = .5
 EARS = ("nenhuma", "ponta", "redonda", "longa", "chifre", "antena", "topete", "barbatana")
 TAILS = ("nenhuma", "toco", "longa", "espiral", "chama", "tufo")
 ARMS = ("nenhum", "cotoco", "erguido")
-FEET = ("dois", "largo", "juntos")
-EYES = ("ponto", "alto", "olhao", "brilho", "ciclope")
-MOUTHS = ("traco", "presa", "bico")
+EYES = ("ponto", "alto", "olhao", "brilho", "fenda", "ciclope")
+MOUTHS = ("traco", "gato", "presa", "sorriso", "bico")
 PATTERNS = ("barriga", "pintas", "listras", "liso", "mascara", "meia", "capuz")
-DIMS = {"filhote": (7, 4), "jovem": (9, 5), "adulto": (11, 6), "veterano": (12, 6)}  # altura e meia largura do corpo
+STAGE_SCALE = {"filhote": .62, "jovem": .76, "adulto": .9, "veterano": 1.0}
+DIMS = STAGE_SCALE  # as fases que existem (os testes e o pet.py usam o nome antigo)
 POSES = ("idle", "blink", "happy", "eat", "sleep", "angry", "sad", "watch", "walk", "attack", "guard", "hurt")
+TWO = frozenset({"idle", "happy", "eat", "sleep", "watch", "walk"})  # as poses de dois quadros
 OLDER = {"filhote": 0, "jovem": 1, "adulto": 2, "veterano": 3}
+# o equipamento: o tipo, onde fica e os três desenhos de cada um (gear.py dá os nomes e as cores)
+GEAR_KINDS = ("elmo", "oculos", "lenco", "amuleto", "luvas", "botas")
 
+
+# --- as cores -------------------------------------------------------------------------------------
 
 def _hex(h: float, s: float, l: float) -> str:  # noqa: E741 - h, s, l são os nomes de sempre
     r, g, b = colorsys.hls_to_rgb((h % 360) / 360, max(0.0, min(1.0, l)), max(0.0, min(1.0, s)))
     return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
 
 
-def palette(seed: int, element: str, element2: str | None = None) -> list[str]:
-    """As cinco cores do bichinho: o tom do elemento, desviado pela semente, e o destaque no tom do segundo elemento (ou
-    num tom vizinho, quando ele só tem um)."""
+def _toward(h: float, target: float, amount: float) -> float:
+    """Gira o tom na direção de `target` (as sombras puxam para o azul e o brilho para o amarelo, como na pintura)."""
+    diff = (target - h + 540) % 360 - 180
+    return h + max(-amount, min(amount, diff))
+
+
+def body_of(seed: int, element: str) -> str:
+    """O corpo com que ele nasce: o elemento pesa no sorteio, e todo corpo pode sair de todo elemento."""
+    weights = BODY_WEIGHTS.get(element, BODY_WEIGHTS["neutro"])
+    keys = list(BODIES)
+    return random.Random(seed ^ 0xB0D1).choices(keys, [weights.get(k, BODY_REST) for k in keys])[0]
+
+
+def palette(seed: int, element: str, element2: str | None = None, shiny: bool = False,
+            gear: tuple[str, ...] | None = None) -> list[str]:
+    """As vinte cores do bichinho: a rampa do corpo no tom do elemento (desviado pela semente), o enfeite no tom do
+    segundo elemento (ou no do enfeite do elemento), a barriga, os olhos, o contorno e as quatro cores do equipamento.
+    O brilhante gira o tom do corpo e ganha o enfeite dourado."""
     rng = random.Random(seed ^ 0xC0105)
     h, s, l = TONES.get(element, TONES["neutro"])  # noqa: E741
-    h += rng.uniform(-20, 20)
-    s = max(.08, s + rng.uniform(-.1, .1))
-    l += rng.uniform(-.06, .06)  # noqa: E741
+    h += rng.uniform(-18, 18)
+    s = max(.1, s + rng.uniform(-.1, .1))
+    l += rng.uniform(-.05, .05)  # noqa: E741
     turn = rng.choice((150, 180, 210, 40, -40))
+    belly_h = h + rng.uniform(-30, 30)
     if element2 and element2 in TONES and element2 != element:
         ah, asat, al = TONES[element2]
-        accent = _hex(ah, max(.5, asat), min(.68, al + .06))
+        asat, al = max(.5, asat), min(.62, al + .04)
+    elif element in ACCENTS:
+        ah, asat, al = ACCENTS[element] + rng.uniform(-10, 10), .78, .56
     else:
-        accent = _hex(h + turn, .8, .62)
-    return [_hex(h, min(.6, s), .13), _hex(h, s, l), _hex(h - 8, s, l - .17), _hex(h + 10, min(1.0, s + .1), .9), accent]
+        ah, asat, al = h + turn, .72, .58
+    if shiny:
+        shift = random.Random(seed ^ 0x5417).choice((140, 180, 220))
+        h, belly_h, s = h + shift, belly_h + shift, min(.95, s + .12)
+        ah, asat, al = 46, .92, .58
+    dark = _toward(h, 245, 14)
+    warm = _toward(h, 55, 10)
+    gd, gb, gl, gem = gear or ("#4b4950", "#85838e", "#c4c2cc", "#e8e6f2")
+    return [
+        _hex(dark, min(.55, s), .11),  # LINE
+        _hex(dark, s, l - .25),  # DEEP
+        _hex(_toward(h, 245, 7), s, l - .12),  # SHADE
+        _hex(h, s, l),  # BASE
+        _hex(_toward(h, 55, 5), s * .95, l + .1),  # LIGHT
+        _hex(warm, s * .6, min(.95, l + .26)),  # SHINE
+        _hex(_toward(ah, 245, 10), asat, al - .2),  # ACC_D
+        _hex(ah, asat, al),  # ACC
+        _hex(_toward(ah, 55, 8), asat * .9, min(.9, al + .18)),  # ACC_L
+        _hex(belly_h, .42, .86),  # BELLY
+        _hex(_toward(belly_h, 245, 8), .34, .72),  # BELLY_D
+        "#f6f4ec", "#1c1b2b", "#f2899b",  # WHITE, PUPIL, CHEEK
+        _hex(dark, s, max(.16, l - .38)),  # SELOUT
+        gd, gb, gl, gem,  # o equipamento
+        "#ffffff",  # SPARK
+    ]
 
 
-@functools.lru_cache(maxsize=512)
+# --- a folha de desenho ---------------------------------------------------------------------------
+
+class _Sheet:
+    """A grade em construção: `part` diz a que volume cada pixel pertence (a luz é por volume), `ramp` a rampa de cor
+    e `ink` o que já tem a cor final (o rosto, a pedra do equipamento)."""
+
+    def __init__(self) -> None:
+        self.part: list[list[str | None]] = [[None] * SIZE for _ in range(SIZE)]
+        self.ramp: list[list[str | None]] = [[None] * SIZE for _ in range(SIZE)]
+        self.ink: list[list[str | None]] = [[None] * SIZE for _ in range(SIZE)]
+
+    def set(self, r: int, c: int, part: str, ramp: str | None = None, mirror: bool = False) -> None:
+        for cc in ((c, SIZE - 1 - c) if mirror else (c,)):
+            if 0 <= r < SIZE and 0 <= cc < SIZE:
+                self.part[r][cc] = part
+                self.ramp[r][cc] = ramp or ("L" if part == "S" else "B")
+
+    def tint(self, r: int, c: int, ramp: str, mirror: bool = False) -> None:
+        """Pinta só onde já existe corpo (uma marca na pele)."""
+        for cc in ((c, SIZE - 1 - c) if mirror else (c,)):
+            if 0 <= r < SIZE and 0 <= cc < SIZE and self.part[r][cc] is not None:
+                self.ramp[r][cc] = ramp
+
+    def mark(self, r: int, c: int, color: str, mirror: bool = False, over: bool = False) -> None:
+        """Uma cor final. Sem `over`, só em cima do corpo."""
+        for cc in ((c, SIZE - 1 - c) if mirror else (c,)):
+            if 0 <= r < SIZE and 0 <= cc < SIZE and (over or self.part[r][cc] is not None):
+                self.ink[r][cc] = color
+                if self.part[r][cc] is None:
+                    self.part[r][cc], self.ramp[r][cc] = "S", "G"
+
+    def filled(self, r: int, c: int) -> bool:
+        return 0 <= r < SIZE and 0 <= c < SIZE and self.part[r][c] is not None
+
+    def oval(self, cy: float, cx: float, ry: float, rx: float, part: str, ramp: str | None = None, fat: float = 1.08,
+             only_empty: bool = False) -> None:
+        """Uma elipse cheia; o centro pode cair no meio do pixel (cx = 12 é simétrica)."""
+        ry, rx = max(ry, .6), max(rx, .6)
+        for r in range(math.floor(cy - ry) - 1, math.ceil(cy + ry) + 1):
+            for c in range(math.floor(cx - rx) - 1, math.ceil(cx + rx) + 1):
+                if ((c + .5 - cx) / rx) ** 2 + ((r + .5 - cy) / ry) ** 2 <= fat:
+                    if not only_empty or not self.filled(r, c):
+                        self.set(r, c, part, ramp)
+
+    def line(self, r0: int, c0: int, r1: int, c1: int, part: str = "S", ramp: str | None = None, mirror: bool = False) -> None:
+        steps = max(abs(r1 - r0), abs(c1 - c0), 1)
+        for i in range(steps + 1):
+            self.set(round(r0 + (r1 - r0) * i / steps), round(c0 + (c1 - c0) * i / steps), part, ramp, mirror)
+
+    def bbox(self, part: str) -> tuple[int, int, int, int] | None:
+        cells = [(r, c) for r in range(SIZE) for c in range(SIZE) if self.part[r][c] == part]
+        if not cells:
+            return None
+        rows, cols = [r for r, _ in cells], [c for _, c in cells]
+        return min(rows), max(rows), min(cols), max(cols)
+
+    def half(self, r: int, cx: float = CX) -> int:
+        """A meia largura do corpo na linha `r`, contada do eixo."""
+        if not 0 <= r < SIZE:
+            return 0
+        left = next((c for c in range(SIZE) if self.part[r][c] in ("B", "C")), None)
+        return 0 if left is None else max(0, round(cx - left))
+
+
+# --- a luz ----------------------------------------------------------------------------------------
+
+LIGHT_DIR = (-.55, -.65, .52)  # de onde vem a luz: de cima, da esquerda e da frente
+KZ = 1.6  # o quanto o volume é fundo (mais alto, mais chato)
+
+
+def _levels(sh: _Sheet, glint: bool) -> list[list[int]]:
+    """O nível de luz de cada pixel, de 0 (sombra funda) a 4 (brilho)."""
+    level = [[2] * SIZE for _ in range(SIZE)]
+    for vol in ("B", "C"):  # os volumes redondos: a distância até a borda vira a curva
+        dist = [[0] * SIZE for _ in range(SIZE)]
+        queue: deque = deque()
+        for r in range(SIZE):
+            for c in range(SIZE):
+                if sh.part[r][c] == vol:
+                    edge = any(not (0 <= r + dr < SIZE and 0 <= c + dc < SIZE) or sh.part[r + dr][c + dc] != vol
+                               for dr in (-1, 0, 1) for dc in (-1, 0, 1))
+                    if edge:
+                        dist[r][c] = 1
+                        queue.append((r, c))
+        while queue:
+            r, c = queue.popleft()
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    rr, cc = r + dr, c + dc
+                    if 0 <= rr < SIZE and 0 <= cc < SIZE and sh.part[rr][cc] == vol and not dist[rr][cc]:
+                        dist[rr][cc] = dist[r][c] + 1
+                        queue.append((rr, cc))
+        box = sh.bbox(vol)
+        if box is None:
+            continue
+        cap = max(2, min(4, (box[1] - box[0]) // 3))
+        h = lambda r, c: min(dist[r][c], cap) if 0 <= r < SIZE and 0 <= c < SIZE else 0  # noqa: E731
+        for r in range(SIZE):
+            for c in range(SIZE):
+                if sh.part[r][c] != vol:
+                    continue
+                nx, ny = h(r, c - 1) - h(r, c + 1), h(r - 1, c) - h(r + 1, c)
+                norm = math.sqrt(nx * nx + ny * ny + KZ * KZ)
+                v = (nx * LIGHT_DIR[0] + ny * LIGHT_DIR[1] + KZ * LIGHT_DIR[2]) / norm
+                level[r][c] = 4 if v >= .9 else 3 if v >= .62 else 2 if v >= .28 else 1 if v >= -.14 else 0
+        if glint and vol == "B":  # o brilho: um ponto perto do alto, à esquerda
+            top, bottom, left, right = box
+            gy, gx = top + (bottom - top) * .2 + .5, left + (right - left) * .28 + .5
+            for r in range(top, bottom + 1):
+                for c in range(left, right + 1):
+                    if sh.part[r][c] == "B" and sh.ramp[r][c] in ("B", "P") and math.hypot(r + .5 - gy, c + .5 - gx) <= (1.1 if bottom - top > 9 else .8):
+                        level[r][c] = 4
+    for r in range(SIZE):  # as partes finas: a luz pelo lado
+        for c in range(SIZE):
+            if sh.part[r][c] != "S":
+                continue
+            free = lambda rr, cc: not (0 <= rr < SIZE and 0 <= cc < SIZE) or sh.part[rr][cc] is None  # noqa: E731
+            v = 2 + (free(r, c - 1) or free(r - 1, c)) - (free(r, c + 1) or free(r + 1, c))
+            level[r][c] = max(0, min(3, v + (free(r - 1, c) and free(r, c - 1)) - (free(r + 1, c) and free(r, c + 1))))
+    for c in range(SIZE):  # o pé no chão fica na sombra
+        for r in (FLOOR,):
+            if sh.part[r][c] is not None and level[r][c] > 0:
+                level[r][c] -= 1
+    return level
+
+
+def _render(sh: _Sheet, glint: bool = True) -> tuple[str, ...]:
+    """A grade final: a luz em cada parte, as cores certas por cima e o contorno."""
+    level = _levels(sh, glint)
+    grid = [[EMPTY] * SIZE for _ in range(SIZE)]
+    for r in range(SIZE):
+        for c in range(SIZE):
+            if sh.ink[r][c]:
+                grid[r][c] = sh.ink[r][c]
+            elif sh.part[r][c] is not None:
+                grid[r][c] = RAMPS[sh.ramp[r][c]][level[r][c]]
+    for r in range(SIZE):  # o contorno: escuro embaixo e à direita, da cor da parte em cima e à esquerda
+        for c in range(SIZE):
+            if sh.part[r][c] is not None:
+                continue
+            below = r + 1 < SIZE and sh.part[r + 1][c] is not None
+            right = c + 1 < SIZE and sh.part[r][c + 1] is not None
+            above = r > 0 and sh.part[r - 1][c] is not None
+            left = c > 0 and sh.part[r][c - 1] is not None
+            if above or left:
+                grid[r][c] = LINE
+            elif below or right:
+                rr, cc = (r + 1, c) if below else (r, c + 1)
+                grid[r][c] = LIT_LINE.get(sh.ramp[rr][cc], SELOUT)
+    return tuple("".join(row) for row in grid)
+
+
+# --- a semente ------------------------------------------------------------------------------------
+
+@functools.lru_cache(maxsize=1024)
 def _genes(seed: int) -> dict:
     rng = random.Random(seed)
-    pinch = rng.choice((0.0, 0.0, rng.uniform(.12, .38)))
     return {
-        # o corpo: quanto da altura é a curva de cima, o quão quadrada ela é, a cintura e as larguras de cima e de baixo
-        "dome": rng.uniform(.25, .62), "square": rng.uniform(.45, 1.15), "pinch": pinch, "neck": rng.uniform(.38, .6),
-        "head": rng.choice((1.0, 1.0, rng.uniform(.68, .95))), "hips": rng.choice((1.0, 1.0, rng.uniform(.62, .95))),
-        "taper": rng.choice((0, 1, 1, 2)), "hem": rng.random() < .15,
-        "ears": rng.choice(EARS), "tail": rng.choice(TAILS), "arms": rng.choice(ARMS), "feet": rng.choice(FEET),
-        "eyes": rng.choice(EYES), "apart": rng.choice((1, 2)), "mouth": rng.choice(MOUTHS), "pattern": rng.choice(PATTERNS),
-        "bump": [rng.randrange(100) for _ in range(4)], "spots": [(rng.random(), rng.random()) for _ in range(4)],
+        "tall": rng.random(), "wide": rng.random(), "head": rng.random(), "leg": rng.random(),
+        "dome": rng.uniform(.3, .65), "square": rng.uniform(.5, 1.2), "pinch": rng.choice((0.0, 0.0, rng.uniform(.1, .3))),
+        "neck": rng.uniform(.38, .58), "hips": rng.choice((1.0, 1.0, rng.uniform(.75, .95))),
+        "ears": rng.choice(EARS), "tail": rng.choice(TAILS), "arms": rng.choice(ARMS), "eyes": rng.choice(EYES),
+        "apart": rng.random(), "eye_y": rng.random(), "mouth": rng.choice(MOUTHS), "pattern": rng.choice(PATTERNS),
+        "cheeks": rng.random() < .22, "hood": rng.random() < .45, "wings": rng.random() < .35, "phase": rng.uniform(0, 6.28),
+        "spots": [(rng.random(), rng.random()) for _ in range(5)], "crest": rng.randrange(3), "horn": rng.random() < .4,
     }
 
 
-def _profile(g: dict, height: int, width: int) -> list[int]:
-    """A meia largura de cada linha do corpo, de cima para baixo."""
+def traits(seed: int) -> dict:
+    """O que a semente decide no desenho (para os testes e para quem quer entender por que ele saiu assim)."""
+    g = _genes(seed)
+    return {k: g[k] for k in ("ears", "tail", "arms", "eyes", "mouth", "pattern")}
+
+
+# --- os corpos ------------------------------------------------------------------------------------
+# Cada um desenha o corpo e devolve onde ficam o rosto e o resto: `head` (a linha de cima da cabeça, a meia largura
+# ali e o centro), `eye` (a linha e a distância do centro até o olho), `mouth`, `neck` (a linha do lenço), `chest`,
+# `hands` e `feet` (o da esquerda; o outro é o espelho), `tail` (de onde a cauda sai, à direita) e `side` (a coluna de
+# fora no meio do corpo, de onde saem os braços quando o corpo não tem os dele).
+
+def _profile(g: dict, height: int, width: float) -> list[int]:
+    """A meia largura de cada linha de um corpo redondo, de cima para baixo."""
     rows = []
     for i in range(height):
         t = (i + .5) / height
         cap = math.sqrt(max(0.0, 1 - (1 - min(1.0, t / g["dome"])) ** 2)) ** g["square"]
-        waist = 1 - g["pinch"] * math.exp(-((t - g["neck"]) / .13) ** 2)
-        part = g["head"] if t < g["neck"] else g["hips"]
-        h = width * cap * waist * part + .35
-        if i >= height - g["taper"]:
-            h -= (i - (height - g["taper"]) + 1) * .8
-        rows.append(max(2, min(width, round(h))))
-    rows[0] = min(rows[0], max(2, width - 1))  # o topo nunca é reto de ponta a ponta
+        waist = 1 - g["pinch"] * math.exp(-((t - g["neck"]) / .14) ** 2)
+        part = 1.0 if t < g["neck"] else g["hips"]
+        rows.append(max(2, min(11, round(width * cap * waist * part + .3))))
+    rows[0] = min(rows[0], max(2, rows[min(1, height - 1)] - 1))  # o topo nunca é reto de ponta a ponta
     return rows
 
 
-def _put(grid: list[list[str]], row: int, col: int, color: str, mirror: bool = True) -> None:
-    for c in ((col, SIZE - 1 - col) if mirror else (col,)):
-        if 0 <= row < SIZE and 0 <= c < SIZE:
-            grid[row][c] = color
+def _feet(sh: _Sheet, at: list[tuple[int, int]], width: int, step: int, lift_rows: int = 1) -> None:
+    """Os pés no chão: `at` é a coluna de fora de cada pé da esquerda; no passo, um deles sobe."""
+    for i, (r, c) in enumerate(at):
+        for side in (0, 1):
+            up = lift_rows if step and (step > 0) == (side == 0) else 0
+            for dc in range(width):
+                col = c + dc if side == 0 else SIZE - 1 - (c + dc)
+                for rr in range(r, FLOOR + 1 - up):
+                    sh.set(rr, col, "S")
 
 
-def _tint(grid: list[list[str]], row: int, col: int, color: str, mirror: bool = True) -> None:
-    """Pinta só onde já existe corpo (uma marca na pele)."""
-    for c in ((col, SIZE - 1 - col) if mirror else (col,)):
-        if 0 <= row < SIZE and 0 <= c < SIZE and grid[row][c] != EMPTY:
-            grid[row][c] = color
-
-
-def _body(genes: dict, element: str, stage: str, forms: tuple[str, ...], style: str | None,
-          squash: bool) -> tuple[list[list[str]], dict]:
-    """O corpo sem rosto, com as partes da fase, o enfeite do elemento e as marcas das formas. Devolve a grade e onde
-    ficam o rosto e os pés. `squash`: uma linha mais baixo (o quadro da respiração)."""
-    age = OLDER[stage]
-    height, width = DIMS[stage]
-    if "forca" in forms:
-        width = min(7, width + 1)
-    if "vida" in forms:
-        height += 1
-    if "velocidade" in forms and "forca" not in forms and width > 4:
-        width -= 1
-    if squash:
-        height -= 1
-    prof = _profile(genes, height, width)
-    for k, bump in enumerate(genes["bump"][:2]):  # duas linhas um pixel mais largas ou estreitas: cada um tem o seu jeito
-        i = 1 + bump % max(1, height - 2)
-        prof[i] = max(2, min(width, prof[i] + (1 if k == 0 else -1)))
+def _bolota(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    height = max(7, round((9 + 7 * g["tall"] + ("vida" in forms)) * s)) - squash
+    width = max(4.0, (5 + 3.6 * g["wide"] + ("forca" in forms) - .8 * ("destreza" in forms)) * s)
     top = FLOOR - height
-    grid = [[EMPTY] * SIZE for _ in range(SIZE)]
+    prof = _profile(g, height, width)
     for i, h in enumerate(prof):
-        for c in range(MID - h, MID):
-            _put(grid, top + i, c, BODY)
-    bottom = FLOOR - 1
-    if genes["hem"]:  # a barra ondulada
-        for c in range(MID - prof[-1], MID, 2):
-            _put(grid, bottom, c, EMPTY)
-    for i in range(max(1, height * 2 // 3), height):  # a sombra embaixo
-        _tint(grid, top + i, MID - prof[i], SHADE)
-    eye_row = top + max(1, round(height * .36))
-    mid_row = top + height // 2
-    side = MID - prof[mid_row - top] - 1  # a coluna logo fora do corpo, no meio
-    right = SIZE - 1 - (MID - prof[-2])  # a última coluna do corpo, perto do chão (a cauda sai dali)
-
-    pattern = "barriga" if "vida" in forms else genes["pattern"]
-    if pattern == "barriga":
-        for i in range(height // 2 + 1, height - 1):
-            for c in range(MID - max(1, prof[i] - 2), MID):
-                _tint(grid, top + i, c, LIGHT)
-    elif pattern == "pintas":
-        for fx, fy in genes["spots"]:
-            i = int(fy * (height - 1))
-            c = MID - 1 - int(fx * max(1, prof[i] - 1))
-            if top + i not in (eye_row, eye_row + 1, eye_row + 2):
-                _tint(grid, top + i, c, SHADE)
-    elif pattern == "listras":
-        for i in range(0, max(1, eye_row - top - 1), 2):
-            for c in range(MID - prof[i], MID):
-                _tint(grid, top + i, c, SHADE)
-    elif pattern == "mascara":
-        for c in range(MID - prof[eye_row - top], MID):
-            _tint(grid, eye_row, c, SHADE)
-    elif pattern == "meia":
-        for i in range(height - 2, height):
-            for c in range(MID - prof[i], MID):
-                _tint(grid, top + i, c, LIGHT)
-    elif pattern == "capuz":
-        for i in range(0, max(1, eye_row - top - 1)):
-            for c in range(MID - prof[i], MID):
-                _tint(grid, top + i, c, SHADE)
-
-    # as orelhas (do jovem em diante); as do meio da cabeça ocupam o lugar do enfeite do elemento
-    ears = genes["ears"] if age >= 1 else "nenhuma"
-    ec = MID - max(2, prof[0] - (0 if prof[0] <= 3 else 1))
-    if ears == "ponta":
-        _put(grid, top - 1, ec, BODY)
-        _put(grid, top - 2, ec, BODY)
-    elif ears == "redonda":
-        for r, c in ((top - 1, ec), (top - 1, ec - 1), (top - 2, ec), (top - 2, ec - 1)):
-            _put(grid, r, c, BODY)
-        _put(grid, top - 1, ec, LIGHT)
-    elif ears == "longa":
-        for r in (top - 1, top - 2, top - 3):
-            _put(grid, r, ec, BODY)
-        _put(grid, top - 2, ec, LIGHT)
-    elif ears == "chifre":
-        _put(grid, top - 1, ec, LIGHT)
-        _put(grid, top - 2, ec - 1, LIGHT)
-    elif ears == "antena":
-        _put(grid, top - 1, MID - 2, SHADE)
-        _put(grid, top - 2, MID - 3, ACCENT)
-    elif ears == "topete":
-        _put(grid, top - 1, MID - 1, BODY)
-        _put(grid, top - 2, MID - 1, BODY, mirror=False)
-        _put(grid, top - 3, MID, SHADE, mirror=False)
-    elif ears == "barbatana":
-        _put(grid, top - 1, MID - 1, ACCENT)
-        _put(grid, top - 2, MID, ACCENT, mirror=False)
-
-    # o enfeite do elemento, em cima da cabeça ou dos lados
-    h0 = prof[0]
-    center_free = ears not in ("topete", "barbatana", "antena")
-    if element == "brasa" and center_free:
-        _put(grid, top - 1, MID - 1, ACCENT)
-        _put(grid, top - 2, MID - 1, ACCENT, mirror=False)
-        _put(grid, top - 3, MID, LIGHT, mirror=False)
-    elif element == "mare":
-        _put(grid, mid_row, side, ACCENT)
-        _put(grid, mid_row - 1, side - 1, ACCENT)
-    elif element == "folha" and center_free:
-        _put(grid, top - 1, MID - 1, SHADE)
-        _put(grid, top - 2, MID - 2, ACCENT)
-        _put(grid, top - 2, MID - 3, ACCENT, mirror=False)
-    elif element == "raio" and ears in ("nenhuma", "antena", "topete", "barbatana"):
-        _put(grid, top - 1, MID - h0, BODY)
-        _put(grid, top - 2, MID - h0, ACCENT)
-    elif element == "sombra" and ears in ("nenhuma", "antena", "topete", "barbatana"):
-        _put(grid, top - 1, MID - h0, LIGHT)
-        _put(grid, top - 2, MID - h0 - 1, LIGHT)
-    elif element == "rocha":
-        _tint(grid, top, MID - h0, ACCENT)
-        _tint(grid, top + 1, MID - 1, SHADE)
-    elif element == "neutro" and center_free:
-        _put(grid, top - 1, MID - 1, BODY)
-        _put(grid, top - 2, MID - 1, ACCENT)
-    if element in ("brasa", "folha", "raio", "sombra") and not (center_free if element in ("brasa", "folha") else
-                                                               ears in ("nenhuma", "antena", "topete", "barbatana")):
-        _tint(grid, max(top, eye_row - 2), MID - 1, ACCENT)  # sem lugar na cabeça, o elemento vira a marca na testa
-
-    # a cauda e os braços (do adulto em diante, ou antes, quando a forma pede)
-    tail = "longa" if "destreza" in forms else (genes["tail"] if age >= 2 else "nenhuma")
-    if tail == "toco":
-        _put(grid, bottom - 1, right + 1, BODY, mirror=False)
-    elif tail == "longa":
-        _put(grid, bottom - 1, right + 1, BODY, mirror=False)
-        _put(grid, bottom - 2, right + 2, BODY, mirror=False)
-        _put(grid, bottom - 3, right + 2, ACCENT, mirror=False)
-    elif tail == "espiral":
-        _put(grid, bottom - 1, right + 1, BODY, mirror=False)
-        _put(grid, bottom - 2, right + 2, BODY, mirror=False)
-        _put(grid, bottom - 3, right + 1, SHADE, mirror=False)
-    elif tail == "chama":
-        _put(grid, bottom - 1, right + 1, BODY, mirror=False)
-        _put(grid, bottom - 2, right + 2, ACCENT, mirror=False)
-        _put(grid, bottom - 3, right + 2, LIGHT, mirror=False)
-    elif tail == "tufo":
-        _put(grid, bottom - 1, right + 1, SHADE, mirror=False)
-        _put(grid, bottom - 2, right + 1, LIGHT, mirror=False)
-    arms = "erguido" if "forca" in forms else (genes["arms"] if age >= 2 else "nenhum")
-    if arms != "nenhum":
-        _put(grid, mid_row, side, BODY)
-        if arms == "erguido":
-            _put(grid, mid_row - 1, side - 1, BODY)
-            if "forca" in forms:
-                _put(grid, mid_row - 2, side - 1, SHADE)
-
-    # as formas: o que o treino mais puxou
-    if "inteligencia" in forms:  # a pedra na testa
-        _tint(grid, max(top, eye_row - 2), MID - 1, ACCENT)
-        _put(grid, top - 1, MID - 1, LIGHT) if center_free and element in ("mare", "rocha", "raio", "sombra") else None
-    if "velocidade" in forms:  # as asas
-        _put(grid, top + 2, MID - prof[2] - 1, LIGHT)
-        _put(grid, top + 1, MID - prof[2] - 2, LIGHT)
-        _put(grid, top + 3, MID - prof[3] - 1, LIGHT) if height > 8 else None
-    if "defesa" in forms:  # o casco
-        for i in range(2):
-            for c in range(MID - prof[i], MID):
-                _tint(grid, top + i, c, SHADE)
-        _tint(grid, top, MID - 1, LIGHT)
-    # o jeito como foi criado
-    if style == "mimado":  # as bochechas
-        _tint(grid, eye_row + 1, MID - 2 - genes["apart"], ACCENT)
-    elif style == "disciplinado":  # o lenço
-        for c in range(MID - 2, MID):
-            _tint(grid, min(bottom - 1, eye_row + 4), c, ACCENT)
-    elif style == "selvagem":  # os espinhos nas costas
-        for i in (1, 3):
-            if i < height - 2:
-                _put(grid, top + i, MID - prof[i] - 1, SHADE)
-    elif style == "equilibrado":  # a pedra no peito
-        _tint(grid, min(bottom - 1, eye_row + 4), MID - 1, LIGHT, mirror=False)
-    return grid, {"top": top, "eye_row": eye_row, "feet": max(1, prof[-1] - 2), "width": width}
+        for c in range(CX - h, CX + h):
+            sh.set(top + i, c, "B")
+    foot = max(1, round(prof[-1] * .45))
+    _feet(sh, [(FLOOR, CX - foot - 2)], 2, step)
+    eye = top + max(1, round(height * (.27 + .14 * g["eye_y"])))
+    mid = top + height // 2
+    return {"head": (top, prof[0], CX), "eye": (eye, 1 + round(g["apart"] * max(0, prof[eye - top] - 4) * .6)),
+            "mouth": eye + 3, "neck": min(FLOOR - 2, eye + 5), "chest": min(FLOOR - 2, eye + 6),
+            "hands": [(mid, CX - prof[mid - top] - 1)], "feet": [(FLOOR, CX - foot - 2)], "tail": (FLOOR - 2, CX + prof[-2]),
+            "side": (mid, CX - prof[mid - top] - 1), "top": top, "bottom": FLOOR}
 
 
-def _outline(grid: list[list[str]]) -> None:
-    filled = [(r, c) for r in range(SIZE) for c in range(SIZE) if grid[r][c] != EMPTY]
-    for r, c in filled:
-        for rr, cc in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
-            if 0 <= rr < SIZE and 0 <= cc < SIZE and grid[rr][cc] == EMPTY:
-                grid[rr][cc] = LINE
-
-
-def _face(grid: list[list[str]], genes: dict, at: dict, pose: str, frame: int) -> None:
-    row, apart = at["eye_row"], (1 if at["width"] <= 4 else genes["apart"])
-    col = MID - 1 - apart  # o olho da esquerda (o outro é o espelho)
-    look = 1 if pose == "watch" and frame == 0 else 0
-    closed = pose in ("blink", "sleep", "guard") or (pose == "happy" and frame == 1)
-    style = genes["eyes"] if at["width"] > 4 else ("ciclope" if genes["eyes"] == "ciclope" else "ponto")
-
-    def eye(r: int, c: int, color: str) -> None:
-        for cc in (c + look, SIZE - 1 - c + look):
-            if 0 <= cc < SIZE and grid[r][cc] != EMPTY:
-                grid[r][cc] = color
-
-    if style == "ciclope":  # um olho só, no meio
-        if pose == "hurt":
-            grid[row][MID - 1] = grid[row][MID] = LIGHT
-        elif closed:
-            for cc in (MID - 2, MID - 1, MID, MID + 1):
-                if grid[row][cc] != EMPTY:
-                    grid[row][cc] = LINE
-        else:
-            r = row + (1 if pose == "sad" else 0)
-            grid[r - 1][MID - 1] = grid[r - 1][MID] = LIGHT
-            grid[r][MID - 1 + look] = LINE
-            grid[r][MID - look] = LIGHT
-            if pose in ("angry", "attack"):
-                grid[r - 1][MID - 1] = grid[r - 1][MID] = LINE
-    elif pose == "hurt":
-        eye(row, col, LIGHT)
-    elif closed:
-        eye(row, col, LINE)
-        if pose != "happy":
-            for cc in (col - 1, SIZE - col):  # o olho fechado é um traço
-                if grid[row][cc] != EMPTY:
-                    grid[row][cc] = LINE
+def _bipede(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    height = round((13 + 5 * g["tall"] + ("vida" in forms)) * s) - squash
+    legs = max(2, round(height * (.15 + .1 * g["leg"])))
+    hry = max(2.6, height * (.21 + .07 * g["head"]))
+    hrx = max(3.4, (4.4 + 1.6 * g["head"] + .6 * g["wide"]) * s)
+    top = FLOOR + 1 - height
+    hcy = top + hry
+    t_top, t_bot = hcy + hry * .5, FLOOR + 1 - legs + .6
+    trx = max(2.8, hrx * (.72 + .26 * g["wide"]) + .9 * ("forca" in forms) - .5 * ("destreza" in forms))
+    sh.oval((t_top + t_bot) / 2, CX, (t_bot - t_top) / 2, trx, "C")
+    sh.oval(hcy, CX, hry, hrx, "B")
+    gap = 1 + round(g["wide"] * 1.4)
+    width = 3 if s >= .85 else 2
+    leg_top = FLOOR + 1 - legs
+    _feet(sh, [(leg_top, CX - gap - width)], width, step)
+    shoulder = round(t_top) + 1
+    arm = CX - round(trx) - 1
+    if g["arms"] == "erguido" or "forca" in forms:
+        sh.line(shoulder, arm, shoulder - 2, arm - 1, mirror=True)
+        sh.set(shoulder - 3, arm - 1, "S", mirror=True)
     else:
-        r = row + (1 if pose == "sad" else 0)
-        if style == "olhao":
-            eye(r - 1, col, LIGHT)
-            eye(r, col, LINE)
-        elif style == "alto":
-            eye(r - 1, col, LINE)
-            eye(r, col, LINE)
-        elif style == "brilho":
-            eye(r, col, LINE)
-            eye(r - 1, col, LINE)
-            eye(r - 1, col - 1, LIGHT)
-        else:
-            eye(r, col, LINE)
-        if pose in ("angry", "attack"):  # as sobrancelhas
-            for cc in (col + 1, SIZE - 2 - col):
-                if grid[row - 1][cc] != EMPTY:
-                    grid[row - 1][cc] = LINE
-        if pose == "sad":  # a lágrima
-            grid[r + 1][col] = LIGHT if grid[r + 1][col] != EMPTY else EMPTY
-    mouth = row + 2
-    if pose in ("sleep", "blink", "guard", "watch", "walk", "idle"):
-        if pose != "sleep":
-            grid[mouth][MID - 1] = grid[mouth][MID] = ACCENT if genes["mouth"] == "bico" else LINE
-            if genes["mouth"] == "presa" and grid[mouth + 1][MID - 1] != EMPTY:
-                grid[mouth + 1][MID - 1] = LIGHT
-    elif pose in ("happy", "attack") or (pose == "eat" and frame == 0):
-        for r in (mouth, mouth + 1):  # a boca aberta
-            grid[r][MID - 1] = grid[r][MID] = LINE
-        grid[mouth + 1][MID - 1] = grid[mouth + 1][MID] = ACCENT if pose != "attack" else LINE
-    elif pose in ("eat", "angry"):
-        grid[mouth][MID - 2] = grid[mouth][MID - 1] = grid[mouth][MID] = grid[mouth][MID + 1] = LINE
-    elif pose in ("sad", "hurt"):
-        grid[mouth][MID - 1] = grid[mouth][MID] = LINE
-        grid[mouth + 1][MID - 2] = grid[mouth + 1][MID + 1] = LINE
+        sh.line(shoulder, arm, shoulder + 2, arm - 1, mirror=True)
+    eye = round(hcy - hry * .05 + g["eye_y"] * .8)
+    return {"head": (top, round(hrx * .55), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 3.4))), "mouth": eye + 3,
+            "neck": round(t_top) + 1, "chest": round(t_top) + 3, "hands": [(shoulder + (-3 if g["arms"] == "erguido" or "forca" in forms else 2), arm - 1)],
+            "feet": [(FLOOR - 1, CX - gap - width)], "tail": (FLOOR - legs - 1, CX + round(trx) - 1),
+            "side": (shoulder + 1, arm), "top": top, "bottom": FLOOR}
 
+
+def _quadrupede(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    height = round((12 + 5 * g["tall"] + ("vida" in forms)) * s) - squash
+    legs = max(2, round(height * (.14 + .07 * g["leg"])))
+    brx = max(4.4, (7 + 2.2 * g["wide"] + ("forca" in forms) - .6 * ("destreza" in forms)) * s)
+    bry = max(2.4, (3.4 + 1.2 * g["tall"]) * s)
+    bcy = FLOOR + 1 - legs - bry + .8
+    back = CX - round(brx) + 1
+    for side in (0, 1):  # as patas de trás, nos lados do corpo
+        up = 1 if step and (step > 0) != (side == 0) else 0
+        for dc in range(2):
+            col = back + dc if side == 0 else SIZE - 1 - (back + dc)
+            for r in range(round(bcy), FLOOR + 1 - up):
+                sh.set(r, col, "C")
+    sh.oval(bcy, CX, bry, brx, "C")
+    hrx = max(3.2, (4.2 + 1.3 * g["head"]) * s)
+    hry = max(2.6, (3.6 + 1.0 * g["head"]) * s)
+    top = FLOOR + 1 - height
+    hcy = top + hry
+    front = round(bcy + bry * .2)
+    width = 3 if s >= .85 else 2
+    _feet(sh, [(front, CX - 1 - width)], width, step)  # as patas da frente, embaixo do peito
+    sh.oval(hcy, CX, hry, hrx, "B")
+    muzzle = hcy + hry * .45
+    sh.oval(muzzle, CX, max(1.1, hry * .36), max(1.6, hrx * .42), "B", "P")
+    eye = round(hcy - hry * .25 + g["eye_y"] * .6)
+    return {"head": (top, round(hrx * .6), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 3.2))),
+            "mouth": round(muzzle), "neck": round(hcy + hry) - 1, "chest": round(hcy + hry) + 1,
+            "hands": [(FLOOR - 1, CX - 1 - width)], "feet": [(FLOOR - 1, CX - 1 - width)], "tail": (round(bcy) - 1, CX + round(brx) - 1),
+            "side": (round(bcy), back - 1), "top": top, "bottom": FLOOR}
+
+
+def _ave(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple, flap: bool) -> dict:
+    legs = max(2, round(2 + 1.4 * g["leg"] * s))
+    bry = max(3.6, (6 + 2 * g["tall"] + ("vida" in forms)) * s) - squash * .5
+    brx = max(3.4, (4.8 + 1.6 * g["wide"] + .8 * ("forca" in forms)) * s)
+    bcy = FLOOR + 1 - legs - bry
+    top = round(bcy - bry)
+    wing_r, span = round(bcy - bry * .15), max(2, round(3.4 * s + (1.4 if "velocidade" in forms else 0)))
+    edge = CX - round(brx) + 1
+    for i in range(span + 1):  # as asas: da lateral para fora e para baixo (batendo, para cima)
+        drop = -i if flap else i
+        for k in range(max(1, round((span - i) * .8)) + 1):
+            sh.set(wing_r + drop // 2 + k, edge - 1 - i, "S", "W", mirror=True)
+    sh.oval(bcy, CX, bry, brx, "B")
+    sh.oval(bcy + bry * .38, CX, bry * .52, brx * .62, "B", "P")
+    heights = ((2, 3, 2), (3, 4, 2), (2, 4, 3))[g["crest"]]
+    for (dc, lean), hgt in zip(((-2, -1), (-1, 0), (1, 1)), heights):  # a crista: três penas
+        for k in range(max(1, hgt + (s >= .9) - (s < .7))):
+            sh.set(top - 1 - k, CX + dc + (lean if k >= 2 else 0), "S", "A")
+    leg_top = FLOOR + 1 - legs
+    for side in (0, 1):
+        up = 1 if step and (step > 0) == (side == 0) else 0
+        col = CX - 3 if side == 0 else CX + 2
+        for r in range(leg_top, FLOOR + 1 - up):
+            sh.set(r, col, "S", "H")
+        sh.set(FLOOR - up, col - 1, "S", "H")
+        sh.set(FLOOR - up, col + 1, "S", "H")
+    eye = round(bcy - bry * .45 + g["eye_y"] * .8)
+    beak = eye + 2
+    for r, cols in ((beak, (CX - 1, CX)), (beak + 1, (CX - 1, CX))):
+        for c in cols:
+            sh.set(r, c, "S", "A")
+    return {"head": (top, round(brx * .5), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, brx - 3.6) * .7)), "mouth": None,
+            "neck": beak + 3, "chest": beak + 4, "hands": [(wing_r + 1, edge - 1)], "feet": [(FLOOR, CX - 4)],
+            "tail": (round(bcy + bry * .5), CX + round(brx) - 1), "side": (wing_r, edge - 1), "top": top, "bottom": FLOOR}
+
+
+def _serpente(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    crx = max(4.2, (6.8 + 2 * g["wide"] + ("forca" in forms)) * s)
+    cry = max(1.7, (2.3 + .7 * g["tall"]) * s)
+    c1y = FLOOR + .6 - cry
+    c2y, c2rx, c2ry = c1y - cry * 1.3, crx * .7, cry * .95
+    height = round((14 + 5 * g["tall"] + ("vida" in forms)) * s) - squash
+    hrx = max(2.8, (3.6 + 1.3 * g["head"]) * s)
+    hry = max(2.3, (3.0 + .8 * g["head"]) * s)
+    top = FLOOR + 1 - height
+    hcy = top + hry
+    sway = lambda r: round(1.5 * math.sin((r - top) * .5 + g["phase"] + step * .9))  # noqa: E731
+    neck = max(2, round((2.2 + 1.3 * g["wide"]) * s))
+    sh.oval(c1y, CX, cry, crx, "C")  # o enrolado de baixo e o de cima
+    sh.oval(c2y, CX + 1, c2ry, c2rx, "B")
+    for r in range(round(hcy), round(c2y) + 1):  # o pescoço, que balança
+        for c in range(CX - neck // 2 - neck % 2, CX + neck // 2):
+            sh.set(r, c + sway(r), "B")
+        sh.tint(r, CX - 1 + sway(r), "P")
+    hx = CX + sway(round(hcy))
+    if g["hood"]:
+        sh.oval(hcy + 1.2, hx, hry + .6, hrx + 1.5, "C")
+    sh.oval(hcy, hx, hry, hrx, "B")
+    end = CX + round(crx) - 1  # a ponta da cauda sobe na ponta do enrolado
+    for k in range(2 + (s >= .85)):
+        sh.set(round(c1y) - 1 - k, end + (k > 0), "S")
+    eye = round(hcy - hry * .1 + g["eye_y"] * .5)
+    return {"head": (top, round(hrx * .55), hx), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 2.8) * .6)), "mouth": eye + 2,
+            "neck": min(round(hcy + hry) + 1, round(c2y) - 1), "chest": round(c2y), "hands": [],
+            "feet": [(FLOOR, CX - round(crx * .5))], "tail": None, "side": (round(c2y), CX - round(c2rx)), "top": top,
+            "bottom": FLOOR, "cx": hx}
+
+
+def _fantasma(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    lift = 2 + (1 if step else 0)
+    height = max(8, round((12 + 6 * g["tall"] + ("vida" in forms)) * s)) - squash
+    width = max(4.0, (4.6 + 2.6 * g["wide"] + ("forca" in forms)) * s)
+    bottom = FLOOR - lift
+    top = bottom - height + 1
+    for i in range(height):
+        t = (i + .5) / height
+        cap = math.sqrt(max(0.0, 1 - (1 - min(1.0, t / .45)) ** 2))
+        h = max(2, round(width * cap * (1 + .2 * t) + .3))
+        for c in range(CX - h, CX + h):
+            sh.set(top + i, c, "B")
+    h = sh.half(bottom)
+    shift = 2 if step else 0
+    for c in range(CX - h, CX + h):  # a barra em ondas: as pontas descem, e mudam de lugar a cada passo
+        phase = (c - (CX - h) + shift) % 4
+        if phase in (2, 3):
+            sh.part[bottom][c] = sh.ramp[bottom][c] = None
+        if phase == 0:
+            sh.set(bottom + 1, c, "B")
+    mid = top + height // 2
+    side = CX - sh.half(mid) - 1
+    sh.line(mid, side, mid + 2, side - 1, mirror=True)
+    eye = top + max(2, round(height * (.32 + .1 * g["eye_y"])))
+    return {"head": (top, sh.half(top), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, width - 4) * .6)), "mouth": eye + 3,
+            "neck": min(bottom - 2, eye + 5), "chest": min(bottom - 2, eye + 6), "hands": [(mid + 2, side - 1)], "feet": [],
+            "tail": None, "side": (mid, side), "top": top, "bottom": bottom + 1}
+
+
+def _fantasma(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    lift = 2 + (1 if step else 0)
+    height = max(7, round((11 + 6 * g["tall"] + ("vida" in forms)) * s)) - squash
+    width = max(4.0, (5 + 3 * g["wide"] + ("forca" in forms)) * s)
+    bottom = FLOOR - lift
+    top = bottom - height + 1
+    for i in range(height):
+        t = (i + .5) / height
+        cap = math.sqrt(max(0.0, 1 - (1 - min(1.0, t / .5)) ** 2))
+        h = max(2, round(width * cap * (1 + .12 * t) + .3))
+        for c in range(CX - h, CX + h):
+            sh.set(top + i, c, "B")
+    h = sh.half(bottom)
+    for c in range(CX - h, CX + h):  # a barra em ondas: as pontas mudam a cada passo
+        if (c + (1 if step else 0)) % 3 == 0:
+            sh.part[bottom][c] = sh.ramp[bottom][c] = None
+        elif (c + (1 if step else 0)) % 3 == 1:
+            sh.set(bottom + 1, c, "B")
+    mid = top + height // 2
+    side = CX - sh.half(mid) - 1
+    sh.line(mid, side, mid + 2, side - 1, mirror=True)
+    eye = top + max(1, round(height * (.3 + .1 * g["eye_y"])))
+    return {"head": (top, sh.half(top), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, width - 4) * .6)), "mouth": eye + 3,
+            "neck": min(bottom - 2, eye + 5), "chest": min(bottom - 2, eye + 6), "hands": [(mid + 2, side - 1)], "feet": [],
+            "tail": None, "side": (mid, side), "top": top, "bottom": bottom + 1}
+
+
+def _inseto(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    arx = max(3.6, (5 + 2 * g["wide"] + ("forca" in forms)) * s)
+    ary = max(2.8, (4.2 + 1.4 * g["tall"] + ("vida" in forms)) * s) - squash * .5
+    acy = FLOOR + .5 - ary - 1
+    trx, tr_y = max(2.2, 3 * s), max(1.5, 2.1 * s)
+    tcy = acy - ary + tr_y * .6
+    hrx = max(2.8, (3.8 + 1.1 * g["head"]) * s)
+    hry = max(2.4, (3.2 + .8 * g["head"]) * s)
+    hcy = tcy - tr_y - hry * .55
+    top = round(hcy - hry)
+    if g["wings"] or "velocidade" in forms:  # as asas, atrás
+        for r in range(round(tcy - hry), round(tcy + 1)):
+            for k in range(max(1, round(2.6 * s))):
+                sh.set(r, CX - round(trx) - 1 - k - (round(tcy) - r) // 2, "S", "W", mirror=True)
+    sh.oval(acy, CX, ary, arx, "C")
+    for i, r in enumerate(range(round(acy - ary * .45), round(acy + ary * .7), 2)):  # os anéis
+        for c in range(CX - round(arx), CX + round(arx)):
+            if i % 2 == 0:
+                sh.tint(r, c, "Q")
+    sh.oval(tcy, CX, tr_y, trx, "C")
+    sh.oval(hcy, CX, hry, hrx, "B")
+    legs_at = [round(tcy) + 1, round(acy - ary * .3), round(acy + ary * .3)]
+    for i, r in enumerate(legs_at):  # três patas de cada lado
+        out = CX - sh.half(r) - 1
+        up = 1 if step and (i % 2 == 0) == (step > 0) else 0
+        sh.line(r, out, r + 2 - up, out - 2 + (i == 0), mirror=True)
+    for side in (-1, 1):  # as antenas
+        c0 = CX - 2 if side < 0 else CX + 1
+        dc = side
+        sh.set(top - 1, c0, "S", "A")
+        sh.set(top - 2, c0 + dc, "S", "A")
+        sh.set(top - 3, c0 + 2 * dc, "S", "A")
+        sh.set(top - 3, c0 + 3 * dc, "S", "A")
+        sh.set(top - 4, c0 + 2 * dc, "S", "A")
+        sh.set(top - 4, c0 + 3 * dc, "S", "A")
+    eye = round(hcy - hry * .2 + g["eye_y"] * .5)
+    return {"head": (top, round(hrx * .5), CX), "eye": (eye, 1 + round(g["apart"] * max(0.0, hrx - 3) * .7)), "mouth": eye + 2,
+            "neck": round(tcy), "chest": round(acy - ary * .5), "hands": [(legs_at[0] + 2, CX - sh.half(legs_at[0]) - 2)],
+            "feet": [], "tail": None, "side": (round(acy), CX - round(arx) - 1), "top": top, "bottom": FLOOR}
+
+
+def _golem(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    legs = max(2, round((2 + 1.5 * g["leg"]) * s))
+    tw = max(4, round((6 + 2 * g["wide"] + ("forca" in forms)) * s))
+    th = max(4, round((6 + 2 * g["tall"] + ("vida" in forms)) * s)) - squash
+    tb = FLOOR + 1 - legs
+    tt = tb - th
+    for r in range(tt, tb):  # o tronco: um bloco de cantos cortados
+        cut = 2 if r == tt else 1 if r in (tt + 1, tb - 1) else 0
+        for c in range(CX - tw + cut, CX + tw - cut):
+            sh.set(r, c, "C")
+    hw = max(3, round((3.4 + 1.2 * g["head"]) * s))
+    hh = max(3, round((4 + 1.2 * g["head"]) * s))
+    ht = tt - hh + 2
+    for r in range(ht, tt + 2):  # a cabeça, afundada no tronco
+        cut = 1 if r in (ht, tt + 1) else 0
+        for c in range(CX - hw + cut, CX + hw - cut):
+            sh.set(r, c, "B")
+    for side in (0, 1):  # os braços grossos, quase até o chão
+        for r in range(tt + 1, FLOOR - 1):
+            for k in range(3):
+                c = CX - tw - 3 + k
+                sh.set(r, c if side == 0 else SIZE - 1 - c, "S")
+        for k in range(4):
+            c = CX - tw - 4 + k
+            sh.set(FLOOR - 1, c if side == 0 else SIZE - 1 - c, "S")
+    gap = max(1, round(tw * .25))
+    _feet(sh, [(tb, CX - gap - 3)], 3, step)
+    for k in range(3):  # a rachadura
+        sh.tint(tt + 2 + k, CX - 2 + k - tw // 3, "Q")
+    sh.set(tt - 1, CX - tw + 1, "S", "A", mirror=True)  # os cristais dos ombros
+    sh.set(tt - 2, CX - tw + 1, "S", "A", mirror=True)
+    sh.set(tt - 1, CX - tw + 2, "S", "A", mirror=True)
+    eye = ht + max(1, round(hh * .4))
+    return {"head": (ht, hw - 1, CX), "eye": (eye, 1 + round(g["apart"] * max(0, hw - 3) * .7)), "mouth": eye + 2,
+            "neck": tt + 1, "chest": tt + 3, "hands": [(FLOOR - 1, CX - tw - 4)], "feet": [(FLOOR - 1, CX - gap - 3)],
+            "tail": None, "side": (tt + 2, CX - tw - 1), "top": ht, "bottom": FLOOR}
+
+
+def _anfibio(sh: _Sheet, g: dict, s: float, squash: int, step: int, forms: tuple) -> dict:
+    brx = max(4.6, (7.2 + 2 * g["wide"] + ("forca" in forms)) * s)
+    bry = max(3.0, (4.6 + 1.6 * g["tall"] + ("vida" in forms)) * s) - squash * .7
+    bcy = FLOOR + .7 - bry - (1 if step else 0)
+    sh.oval(bcy, CX, bry, brx, "B")
+    sh.oval(bcy + bry * .5, CX, bry * .5, brx * .7, "B", "P")
+    bump = max(1.7, 2.5 * s)
+    by, bx = bcy - bry * .72, brx * .5
+    for cx in (CX - bx, CX + bx):
+        sh.oval(by, cx, bump, bump, "C")
+    toes = CX - round(brx * .55)
+    for side in (0, 1):
+        for k in range(3):
+            c = toes - 1 + k
+            sh.set(FLOOR, c if side == 0 else SIZE - 1 - c, "S")
+    eye = round(by - bump * .2)
+    top = round(by - bump)
+    return {"head": (top, round(brx * .45), CX), "eye": (eye, max(1, round(bx - 1))), "mouth": round(bcy - bry * .05),
+            "neck": round(bcy + bry * .15), "chest": round(bcy + bry * .4), "hands": [(FLOOR - 1, toes - 1)],
+            "feet": [(FLOOR, toes - 1)], "tail": (round(bcy + bry * .4), CX + round(brx) - 1),
+            "side": (round(bcy), CX - round(brx) - 1), "top": top, "bottom": FLOOR, "wide_mouth": round(brx * .45)}
+
+
+BUILDERS = {"bolota": _bolota, "bipede": _bipede, "quadrupede": _quadrupede, "serpente": _serpente, "fantasma": _fantasma,
+            "inseto": _inseto, "golem": _golem, "anfibio": _anfibio}
+HEADED = frozenset({"bolota", "bipede", "quadrupede", "golem", "fantasma"})  # os que ganham orelhas
+
+
+# --- as partes comuns ------------------------------------------------------------------------------
+
+def _ears(sh: _Sheet, g: dict, at: dict, body: str, s: float) -> str:
+    """As orelhas (do jovem em diante). Devolve o tipo, para o enfeite do elemento saber se o meio da cabeça está livre."""
+    ears = g["ears"] if body in HEADED else "nenhuma"
+    if body == "fantasma" and ears not in ("antena", "topete"):
+        ears = "nenhuma"
+    top, half, hx = at["head"]
+    cx = round(hx)
+    col = cx - max(2, half)
+    big = s >= .85
+    if ears == "ponta":
+        sh.set(top - 1, col, "S", mirror=True)
+        sh.set(top - 1, col + 1, "S", "P", mirror=True)
+        sh.set(top - 2, col, "S", mirror=True)
+        if big:
+            sh.set(top - 3, col, "S", mirror=True)
+    elif ears == "redonda":
+        for ex in (col + 1.0, SIZE - col - 1.0):
+            sh.oval(top - .7, ex, 1.5 + .3 * big, 1.5 + .3 * big, "S")
+        sh.set(top - 1, col, "S", "P", mirror=True)
+    elif ears == "longa":
+        for k in range(4 + big):
+            lean = 1 if k > 2 else 0
+            sh.set(top - 1 - k, col - lean, "S", mirror=True)
+            sh.set(top - 1 - k, col + 1 - lean, "S", "P" if 0 < k < 3 + big else "L", mirror=True)
+    elif ears == "chifre":
+        for k, dc in enumerate((1, 1, 0, 0)[:3 + big]):
+            sh.set(top - 1 - k, col + dc, "S", "H", mirror=True)
+        sh.set(top - 1, col + 2, "S", "H", mirror=True)
+    elif ears == "antena":
+        sh.set(top - 1, cx - 2, "S", "L", mirror=True)
+        sh.set(top - 2, cx - 3, "S", "L", mirror=True)
+        for ex in (cx - 3.0, SIZE - cx + 3.0):
+            sh.oval(top - 3.4, ex, 1.1, 1.1, "S", "A")
+    elif ears == "topete":
+        for k, dc in enumerate((0, 0, 1, 1)[:3 + big]):
+            sh.set(top - 1 - k, cx - 1 + dc, "S", "B" if k < 2 else "L")
+        sh.set(top - 1, cx, "S", "B")
+    elif ears == "barbatana":
+        for k in range(2 + big):
+            for w in range(-1 + k // 2, 1 - k // 2 + 1):
+                sh.set(top - 1 - k, cx + w - (k > 0), "S", "A")
+    return ears
+
+
+def _ornament(sh: _Sheet, element: str, ears: str, at: dict, body: str, s: float) -> None:
+    """O enfeite do elemento, na cabeça ou nos lados dela."""
+    top, half, cx = at["head"]
+    cx = round(cx)
+    center = ears not in ("topete", "barbatana", "antena") and body not in ("ave", "inseto")
+    big = s >= .85
+    if element == "brasa" and center:  # a chama
+        for dc, hgt in ((-2, 2), (-1, 3 + big), (0, 4 + big), (1, 2)):
+            for k in range(hgt):
+                sh.set(top - 1 - k, cx + dc - (k > 2 and dc < 0), "S", "A")
+    elif element == "folha" and center:  # o broto
+        sh.set(top - 1, cx, "S", "A")
+        sh.set(top - 2, cx, "S", "A")
+        for c in (cx - 1, cx - 2, cx + 1, cx + 2):
+            sh.set(top - 3 + (c in (cx - 2, cx + 2)), c, "S", "A")
+        if big:
+            sh.set(top - 4, cx - 1, "S", "A")
+            sh.set(top - 4, cx + 1, "S", "A")
+    elif element == "raio":  # o raio, do lado
+        c0 = cx + half - 1
+        for k, dc in enumerate((0, 1, 0, 1, 2)[:4 + big]):
+            sh.set(top - 1 - k, c0 + dc, "S", "A")
+    elif element == "mare":  # as barbatanas das bochechas
+        r = at["eye"][0] + 1
+        out = cx - sh.half(r, at["head"][2]) - 1
+        for k in range(2 + big):
+            sh.set(r - k // 2, out - k, "S", "A")
+            sh.set(r - k // 2, 2 * cx - 1 - (out - k), "S", "A")
+    elif element == "sombra" and ears in ("nenhuma", "antena", "topete", "barbatana"):  # os chifrinhos
+        c0 = cx - half
+        for k, dc in enumerate((0, -1, -1)[:2 + big]):
+            sh.set(top - 1 - k, c0 + dc, "S", "A")
+            sh.set(top - 1 - k, 2 * cx - 1 - c0 - dc, "S", "A")
+    elif element == "rocha" and center:  # o cristal
+        for k in range(2 + big):
+            sh.set(top - 1 - k, cx - 1, "S", "A")
+            if k < 1 + big:
+                sh.set(top - 1 - k, cx, "S", "A")
+        sh.set(top - 1, cx - 2, "S", "A")
+
+
+def _tail(sh: _Sheet, kind: str, at: dict, s: float) -> None:
+    if at.get("tail") is None or kind == "nenhuma":
+        return
+    r, c = at["tail"]
+    big = s >= .85
+    if kind == "toco":
+        sh.set(r, c + 1, "S")
+        sh.set(r, c + 2, "S")
+        sh.set(r - 1, c + 1, "S")
+    elif kind in ("longa", "chama", "tufo"):
+        path = [(0, 1), (0, 2), (-1, 3), (-2, 3), (-3, 4)] + ([(-4, 4)] if big else [])
+        for dr, dc in path:
+            sh.set(r + dr, c + dc, "S")
+        tip_r, tip_c = r + path[-1][0], c + path[-1][1]
+        if kind == "chama":
+            for dr, dc in ((-1, 0), (-2, 0), (-1, 1), (0, 1)):
+                sh.set(tip_r + dr, tip_c + dc, "S", "A")
+        elif kind == "tufo":
+            for dr, dc in ((-1, 0), (-1, 1), (0, 1), (-2, 0)):
+                sh.set(tip_r + dr, tip_c + dc, "S", "P")
+    elif kind == "espiral":
+        for dr, dc in ((0, 1), (0, 2), (-1, 3), (-2, 3), (-3, 2), (-2, 1)):
+            sh.set(r + dr, c + dc, "S")
+
+
+def _pattern(sh: _Sheet, pattern: str, g: dict, at: dict) -> None:
+    box = sh.bbox("B")
+    if box is None:
+        return
+    top, bottom, left, right = box
+    eye = at["eye"][0]
+    if pattern == "barriga":
+        cy, cx = (eye + 3 + bottom) / 2 + .5, at["head"][2]
+        ry, rx = max(1.2, (bottom - eye - 3) / 2), max(1.5, (right - left) * .28)
+        for r in range(SIZE):
+            for c in range(SIZE):
+                if sh.part[r][c] == "B" and ((c + .5 - cx) / rx) ** 2 + ((r + .5 - cy) / ry) ** 2 <= 1:
+                    sh.tint(r, c, "P")
+    elif pattern == "pintas":
+        for fx, fy in g["spots"]:
+            r = round(top + 1 + fy * (bottom - top - 2))
+            c = round(left + 1 + fx * (right - left - 2))
+            if abs(r - eye) > 1 and sh.part[r][c] == "B":
+                sh.tint(r, c, "Q")
+                if sh.part[r][c + 1] == "B":
+                    sh.tint(r, c + 1, "Q")
+    elif pattern == "listras":
+        for r in range(top, max(top + 1, eye - 1), 2):
+            for c in range(left, right + 1):
+                if sh.part[r][c] == "B":
+                    sh.tint(r, c, "Q")
+    elif pattern == "mascara":
+        for r in (eye, eye + 1):
+            for c in range(left, right + 1):
+                if sh.part[r][c] == "B":
+                    sh.tint(r, c, "Q")
+    elif pattern == "meia":
+        for r in range(FLOOR - 1, FLOOR + 1):
+            for c in range(SIZE):
+                if sh.part[r][c] is not None and sh.ramp[r][c] in ("B", "L"):
+                    sh.ramp[r][c] = "P"
+    elif pattern == "capuz":
+        for r in range(top, max(top + 1, eye - 1)):
+            for c in range(left, right + 1):
+                if sh.part[r][c] == "B":
+                    sh.tint(r, c, "Q")
+
+
+def _forms_marks(sh: _Sheet, forms: tuple, style: str | None, g: dict, at: dict, body: str, s: float) -> None:
+    eye, gap = at["eye"]
+    cx = round(at["head"][2])
+    if "inteligencia" in forms:  # a pedra na testa
+        r = max(at["head"][0] + 1, eye - 2)
+        sh.mark(r, cx - 1, ACC)
+        sh.mark(r, cx, ACC_D)
+        sh.mark(r - 1, cx - 1, ACC_L)
+        sh.mark(r - 1, cx, ACC)
+    if "velocidade" in forms and body not in ("ave", "inseto"):  # as asas nas costas
+        r, out = at["side"]
+        r -= 2
+        for i in range(2 + (s >= .85)):
+            for k in range(3 - i):
+                if not sh.filled(r - k - i, out - i):
+                    sh.set(r - k - i, out - i, "S", "W", mirror=True)
+    if "defesa" in forms:  # o casco nas costas: placas no alto do corpo
+        vol = "C" if sh.bbox("C") else "B"
+        box = sh.bbox(vol)
+        if box:
+            top, bottom, left, right = box
+            cut = top + max(2, (bottom - top) // 3) if vol == "C" else top + 2
+            for r in range(top, cut + 1):
+                for c in range(left, right + 1):
+                    if sh.part[r][c] == vol and not (vol == "B" and abs(r - eye) <= 1):
+                        sh.tint(r, c, "A" if r < cut else "Q")
+    if style == "mimado" or g["cheeks"]:  # as bochechas
+        for c in (cx - gap - 3, cx - gap - 2):
+            sh.mark(eye + 2, c, CHEEK)
+            sh.mark(eye + 2, 2 * cx - 1 - c, CHEEK)
+    if style == "disciplinado":  # a faixa na testa, com o nó do lado
+        r = max(at["head"][0] + 1, eye - 2)
+        for c in range(SIZE):
+            if sh.part[r][c] == "B":
+                sh.tint(r, c, "A")
+        right = max((c for c in range(SIZE) if sh.part[r][c] == "B"), default=None)
+        if right is not None:
+            sh.set(r, right + 1, "S", "A")
+            sh.set(r + 1, right + 2, "S", "A")
+    elif style == "selvagem":  # os espinhos e a cicatriz
+        top, half, hx = at["head"]
+        for k in range(2):
+            sh.set(top + 1 + 2 * k, round(hx) - sh.half(top + 1 + 2 * k, hx) - 1, "S", "H", mirror=True)
+        sh.mark(eye + 1, cx + gap + 2, LINE)
+        sh.mark(eye + 2, cx + gap + 3, LINE)
+    elif style == "equilibrado":  # a lua no peito
+        r = min(FLOOR - 2, at["chest"])
+        sh.mark(r, cx - 1, ACC_L)
+        sh.mark(r + 1, cx - 1, ACC_L)
+        sh.mark(r + 1, cx, ACC)
+
+
+# --- o rosto ---------------------------------------------------------------------------------------
+
+EYE_STAMPS = {  # o olho da esquerda: D é a pupila, W o branco, S o brilho, L o traço, Y o amarelo da fenda
+    "ponto": ("SD", "DD"),
+    "alto": ("SD", "DD", "DD"),
+    "olhao": ("LLL", "WSD", "WDD"),
+    "brilho": ("SDW", "DDD", "WDD"),
+    "fenda": ("YD", "YD", "YD"),
+}
+STAMP_COLOR = {"D": PUPIL, "W": WHITE, "S": SPARK, "L": LINE, "Y": ACC_L}
+
+
+def _eye_stamp(style: str, stage: str) -> tuple[str, ...]:
+    stamp = EYE_STAMPS.get(style, EYE_STAMPS["ponto"])
+    if stage == "filhote" and len(stamp) > 2:
+        stamp = ("SD", "DD") if style == "olhao" else stamp[-2:]
+    return stamp
+
+
+def _mirror_stamp(rows: tuple[str, ...]) -> tuple[str, ...]:
+    """O olho da direita: o espelho do da esquerda, com o brilho de volta ao lado de onde vem a luz."""
+    out = []
+    for row in rows:
+        m = list(row[::-1])
+        if "S" in m:
+            i = m.index("S")
+            j = next((k for k in range(len(m)) if m[k] == "D"), None)
+            if j is not None and j < i:
+                m[i], m[j] = "D", "S"
+        out.append("".join(m))
+    return tuple(out)
+
+
+def _socket(sh: _Sheet, top: int, col: int, w: int, h: int) -> None:
+    """O claro em volta do olho (dos lados e embaixo): sem ele, o olho escuro some no corpo escuro e na máscara."""
+    for r in range(top, top + h + 1):
+        for c in range(col - 1, col + w + 1):
+            if (r == top + h or c in (col - 1, col + w)) and 0 <= r < SIZE and 0 <= c < SIZE \
+                    and sh.part[r][c] in ("B", "C") and not sh.ink[r][c]:
+                sh.ink[r][c] = LIGHT if sh.ramp[r][c] != "P" else BELLY
+
+
+def _face(sh: _Sheet, g: dict, at: dict, body: str, stage: str, pose: str, frame: int) -> None:
+    eye, gap = at["eye"]
+    cx = at.get("cx", CX)
+    m = round(cx)
+    style = "olhao" if g["eyes"] == "ciclope" and body == "anfibio" else g["eyes"]
+    closed = pose in ("blink", "sleep", "guard") or (pose == "happy" and frame == 1)
+    look = 1 if pose == "watch" and frame == 0 else 0
+    if style == "ciclope":  # um olho só, no meio
+        w = 4 if stage != "filhote" else 3
+        left = m - w // 2
+        if pose == "hurt":
+            for k in range(w):
+                sh.mark(eye - 1 + (k % 2) * 2, left + k, LINE)
+        elif closed:
+            for k in range(w):
+                sh.mark(eye, left + k, LINE)
+        else:
+            rows = ("L" * w, "WS" + "D" * (w - 3) + "W", "W" + "D" * (w - 2) + "W")
+            for dr, row in enumerate(rows):
+                for dc, ch in enumerate(row):
+                    sh.mark(eye - 1 + dr + (pose == "sad"), left + dc + (look if ch in "DS" and dc < w - 1 else 0), STAMP_COLOR[ch])
+            if pose in ("angry", "attack"):
+                sh.mark(eye - 2, left, LINE)
+                sh.mark(eye - 2, left + w - 1, LINE)
+        _mouth(sh, g, at, pose, frame, cx)
+        return
+    stamp = _eye_stamp(style, stage)
+    w, h = len(stamp[0]), len(stamp)
+    gap = max(1, min(gap, sh.half(eye, cx) - w - 1))  # o olho cabe na cabeça
+    left_col = m - gap - w  # a coluna de fora do olho da esquerda
+    for n, col in enumerate((left_col, m + gap)):
+        inner, outer = (col + w - 1, col) if n == 0 else (col, col + w - 1)
+        if pose == "hurt":  # os olhos em xis
+            x0 = col - (n == 0) if w == 2 else col
+            _socket(sh, eye - 1, x0, 3, 3)
+            for dr, dc in ((0, 0), (0, 2), (1, 1), (2, 0), (2, 2)):
+                sh.mark(eye - 1 + dr, x0 + dc, LINE)
+            continue
+        if closed:
+            lid = eye + 1 if h == 2 else eye
+            _socket(sh, eye - (h - 2), col, w, h)
+            if pose in ("happy", "guard"):  # o arco do olho fechado e contente
+                for dc in range(w):
+                    sh.mark(lid - 1, col + dc, LINE)
+                sh.mark(lid, outer - 1 if n == 0 else outer + 1, LINE)
+            else:
+                for dc in range(w):
+                    sh.mark(lid, col + dc, LINE)
+                sh.mark(lid, outer - 1 if n == 0 else outer + 1, LINE)
+            continue
+        rows = stamp if n == 0 else _mirror_stamp(stamp)
+        drop = 1 if pose == "sad" else 0
+        _socket(sh, eye - (h - 2) + drop, col, w, h)
+        for dr, row in enumerate(rows):
+            for dc, ch in enumerate(row):
+                shift = look if ch in "DS" and look and dc == 0 else 0
+                sh.mark(eye - (h - 2) + dr + drop, col + dc + shift, STAMP_COLOR[ch])
+        brow = eye - (h - 2) - 1
+        if pose in ("angry", "attack"):  # as sobrancelhas: a ponta de dentro desce
+            sh.mark(brow, inner, LINE)
+            sh.mark(brow - 1, outer, LINE)
+        elif pose == "sad":  # a de dentro sobe, e a lágrima escorre
+            sh.mark(brow, outer, LINE)
+            sh.mark(brow - 1 + drop, inner, LINE)
+            sh.mark(eye + 2 + drop, outer, WHITE)
+    _mouth(sh, g, at, pose, frame, cx)
+
+
+def _mouth(sh: _Sheet, g: dict, at: dict, pose: str, frame: int, cx: float) -> None:
+    row = at.get("mouth")
+    if row is None:  # a ave: o bico é a boca
+        return
+    m = round(cx)
+    opened = pose in ("happy", "attack") or (pose == "eat" and frame == 0)
+    wide = at.get("wide_mouth")
+    if wide:  # o anfíbio: a boca de um lado ao outro
+        if opened:
+            for c in range(m - wide + 1, m + wide - 1):
+                sh.mark(row, c, LINE)
+                sh.mark(row + 1, c, WHITE if pose == "attack" else CHEEK)
+            sh.mark(row + 2, m - 1, LINE)
+            sh.mark(row + 2, m, LINE)
+            return
+        for c in range(m - wide, m + wide):
+            sh.mark(row, c, LINE)
+        frown = pose in ("sad", "hurt", "angry")
+        sh.mark(row + (1 if frown else -1), m - wide - 1, LINE)
+        sh.mark(row + (1 if frown else -1), m + wide, LINE)
+        return
+    kind = g["mouth"]
+    if opened:  # a boca aberta, com a língua (ou os dentes, no ataque)
+        for c in (m - 1, m):
+            sh.mark(row, c, PUPIL)
+            sh.mark(row + 1, c, WHITE if pose == "attack" else CHEEK)
+        if pose == "happy":
+            sh.mark(row - 1, m - 2, LINE)
+            sh.mark(row - 1, m + 1, LINE)
+    elif pose in ("eat", "angry"):
+        for c in range(m - 2, m + 2):
+            sh.mark(row, c, LINE)
+    elif pose in ("sad", "hurt"):
+        sh.mark(row, m - 1, LINE)
+        sh.mark(row, m, LINE)
+        sh.mark(row + 1, m - 2, LINE)
+        sh.mark(row + 1, m + 1, LINE)
+    elif pose == "sleep":
+        sh.mark(row, m - 1, LINE)
+    elif kind in ("gato", "sorriso"):
+        for c, dr in ((m - 2, 0), (m - 1, 1), (m, 1), (m + 1, 0)):
+            sh.mark(row + dr, c, LINE)
+        if kind == "sorriso":
+            sh.mark(row, m - 1, CHEEK)
+            sh.mark(row, m, CHEEK)
+    elif kind == "bico":
+        sh.mark(row, m - 1, ACC)
+        sh.mark(row, m, ACC_D)
+        sh.mark(row + 1, m - 1, ACC_D)
+    else:
+        sh.mark(row, m - 1, LINE)
+        sh.mark(row, m, LINE)
+        if kind == "presa":
+            sh.mark(row + 1, m - 1, WHITE)
+
+
+# --- o equipamento ---------------------------------------------------------------------------------
+
+def _gear(sh: _Sheet, gear: tuple[str, int], at: dict, body: str, s: float, pose: str) -> None:
+    """O equipamento por cima do corpo: o tipo e o desenho (0 a 2); as cores vêm da paleta (`palette(gear=...)`)."""
+    kind, shape = gear
+    top, half, hx = at["head"]
+    cx = round(hx)
+    eye, gap = at["eye"]
+    if kind == "elmo":
+        rows = 2 + (s >= .85)
+        for r in range(top - 1, top + rows):
+            span = max(2, sh.half(r, hx) if r >= top else half - 1)
+            for c in range(cx - span, cx + span):
+                if r >= top and sh.part[r][c] not in ("B", "C"):
+                    continue
+                if r >= eye - 1:
+                    continue
+                sh.set(r, c, "S", "G")
+        if shape == 0:  # o gorro, com o pompom
+            sh.mark(top - 2, cx - 1, GEAR_L, over=True)
+            sh.mark(top - 2, cx, GEAR, over=True)
+        elif shape == 1:  # o elmo, com a crista e a pedra
+            for k in range(2):
+                sh.set(top - 2 - k, cx - 1, "S", "G")
+            sh.mark(top, cx - 1, GEM)
+            sh.mark(top, cx, GEM)
+        else:  # a coroa: três pontas e a pedra
+            for dc in (-half + 1, -1, half - 2):
+                sh.set(top - 2, cx + dc, "S", "G")
+                sh.set(top - 3, cx + dc, "S", "G") if dc == -1 else None
+            sh.mark(top, cx - 1, GEM)
+    elif kind == "oculos":
+        if shape == 1:  # a viseira: uma faixa na altura dos olhos
+            left = cx - gap - 3
+            for c in range(left, 2 * cx - left):
+                sh.mark(eye, c, GEM, over=True)
+                sh.mark(eye - 1, c, GEAR_D, over=True)
+            sh.mark(eye, left + 1, SPARK, over=True)
+        else:
+            w = 2
+            cols = (cx - gap - w, cx + gap) if shape == 0 else (cx + gap,)
+            for col in cols:  # o aro em volta do olho
+                for dc in range(-1, w + 1):
+                    sh.mark(eye - 2, col + dc, GEAR_D, over=True)
+                    sh.mark(eye + 1, col + dc, GEAR_D, over=True)
+                for dr in (-1, 0):
+                    sh.mark(eye + dr, col - 1, GEAR_D, over=True)
+                    sh.mark(eye + dr, col + w, GEAR_D, over=True)
+            if shape == 0:
+                for c in range(cx - gap, cx + gap):
+                    sh.mark(eye - 1, c, GEAR_D, over=True)
+            else:  # o monóculo, com a correntinha
+                for k in range(3):
+                    sh.mark(eye + 2 + k, cx + gap + 2 + k // 2, GEAR_L, over=True)
+    elif kind == "lenco":
+        r = min(FLOOR - 2, at["neck"])
+        rows = (r,) if shape == 0 else (r, r + 1)
+        for rr in rows:
+            for c in range(SIZE):
+                if sh.part[rr][c] in ("B", "C"):
+                    sh.set(rr, c, "S", "G")
+        if shape == 0:  # a ponta do lenço, na frente
+            sh.set(r + 1, cx - 1, "S", "G")
+            sh.set(r + 1, cx, "S", "G")
+            sh.set(r + 2, cx - 1, "S", "G")
+        elif shape == 1:  # o cachecol: a ponta comprida do lado
+            right = max((c for c in range(SIZE) if sh.part[r][c] == "S" and sh.ramp[r][c] == "G"), default=cx)
+            for k in range(3 + (s >= .85)):
+                sh.set(r + 1 + k, right - 1, "S", "G")
+        else:  # a capa, atrás do corpo
+            for rr in range(r + 1, FLOOR):
+                for side in (-1, 1):
+                    edge = (min if side < 0 else max)((c for c in range(SIZE) if sh.part[rr][c] in ("B", "C")), default=None)
+                    if edge is not None and 0 <= edge + side < SIZE and not sh.filled(rr, edge + side):
+                        sh.set(rr, edge + side, "S", "G")
+    elif kind == "amuleto":
+        r = min(FLOOR - 3, at["chest"])
+        for k in range(2):  # a correntinha em V
+            sh.mark(r - 2 + k, cx - 2 + k, GEAR_L if k % 2 == 0 or shape else GEAR)
+            sh.mark(r - 2 + k, cx + 1 - k, GEAR_L if k % 2 == 0 or shape else GEAR)
+        if shape == 0:  # o colar de contas
+            sh.mark(r, cx - 1, GEM)
+            sh.mark(r, cx, GEAR_L)
+        elif shape == 1:  # o amuleto: a pedra na moldura
+            sh.mark(r, cx - 1, GEM)
+            sh.mark(r, cx, GEAR_D)
+            sh.mark(r + 1, cx - 1, GEAR_D)
+            sh.mark(r + 1, cx, GEM)
+        else:  # a medalha
+            for dr, dc, col in ((0, -1, GEAR_L), (0, 0, GEAR), (1, -1, GEAR), (1, 0, GEAR_D), (0, -2, GEAR_D), (0, 1, GEAR_D)):
+                sh.mark(r + dr, cx + dc, col)
+            sh.mark(r, cx - 1, GEM)
+    elif kind == "luvas":
+        for r, c in at.get("hands") or [at["side"]]:
+            big = 3 if shape == 2 else 2
+            for dr in range(big):
+                for dc in range(big):
+                    sh.set(r - dr + (big > 2), c - dc + 1, "S", "G", mirror=True)
+            if shape == 1:  # a braçadeira: a faixa clara
+                sh.set(r - 1, c + 1, "S", "G", mirror=True)
+                sh.mark(r - 1, c + 1, GEAR_L, mirror=True)
+            elif shape == 2:  # a manopla, com o cravo
+                sh.mark(r - 1, c - 1, GEM, mirror=True)
+    elif kind == "botas":
+        for r, c in at.get("feet") or []:
+            for dc in range(3):
+                sh.set(FLOOR, c + dc - (shape == 2), "S", "G", mirror=True)
+                if shape != 1:
+                    sh.set(FLOOR - 1, c + dc - (shape == 2) + (dc == 2), "S", "G", mirror=True)
+            if shape == 2:
+                sh.mark(FLOOR - 1, c, GEM, mirror=True)
+
+
+# --- o quadro --------------------------------------------------------------------------------------
 
 def _forms(form: str | None, form2: str | None) -> tuple[str, ...]:
     return tuple(f for f in (form, form2) if f)
 
 
 @functools.lru_cache(maxsize=4096)
-def _frame(seed: int, element: str, stage: str, forms: tuple[str, ...], style: str | None, pose: str, index: int) -> tuple[str, ...]:
-    genes = _genes(seed)
-    squash = (pose in ("idle", "sleep", "eat") and index == 1) or pose == "guard"
-    grid, at = _body(genes, element, stage, forms, style, squash)
-    _face(grid, genes, at, pose, index)
-    lifted = pose == "walk" and index == 1
-    feet = [MID - 1 - at["feet"], MID - at["feet"]]  # os pés (no passo, um sobe)
-    if genes["feet"] == "largo":
-        feet.insert(0, feet[0] - 1)
-    elif genes["feet"] == "juntos":
-        feet = [MID - 2, MID - 1]
-    for c in feet:
-        if 0 <= c < SIZE:
-            grid[FLOOR][c] = LINE
-            if not lifted:
-                grid[FLOOR][SIZE - 1 - c] = LINE
-    _outline(grid)
-    return tuple("".join(r) for r in grid)
+def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...], style: str | None, pose: str, index: int,
+           gear: tuple[tuple[str, int], ...]) -> tuple[str, ...]:
+    g = _genes(seed)
+    s = STAGE_SCALE[stage]
+    age = OLDER[stage]
+    squash = 1 if (pose in ("idle", "sleep", "eat") and index == 1) or pose == "guard" else 0
+    step = (1 if index == 0 else -1) if pose == "walk" else 0
+    flap = pose in ("walk", "happy") and index == 1
+    sh = _Sheet()
+    if body == "ave":
+        at = _ave(sh, g, s, squash, step, forms, flap)
+    else:
+        at = BUILDERS[body](sh, g, s, squash, step, forms)
+    ears = _ears(sh, g, at, body, s) if age >= 1 else "nenhuma"
+    _ornament(sh, element, ears, at, body, s)
+    tail = "longa" if "destreza" in forms else (g["tail"] if age >= 2 else "nenhuma")
+    if body in ("bolota", "anfibio") and (g["arms"] != "nenhum" and age >= 2 or "forca" in forms):
+        r, out = at["side"]
+        raised = g["arms"] == "erguido" or "forca" in forms
+        sh.line(r, out, r + (-2 if raised else 1), out - 1, mirror=True)
+        if "forca" in forms:
+            sh.set(r - 3, out - 1, "S", mirror=True)
+            sh.set(r - 3, out - 2, "S", mirror=True)
+        at["hands"] = [(r + (-3 if raised else 1), out - 1)]
+    _tail(sh, tail, at, s)
+    _pattern(sh, "barriga" if "vida" in forms else g["pattern"], g, at)
+    _forms_marks(sh, forms, style if age >= 2 else None, g, at, body, s)
+    for item in gear:
+        _gear(sh, item, at, body, s, pose)
+    _face(sh, g, at, body, stage, pose, index)
+    return _render(sh)
 
 
 def frame(seed: int, element: str, stage: str, form: str | None, pose: str, index: int = 0, style: str | None = None,
-          form2: str | None = None) -> list[str]:
-    """Um quadro do bichinho: 16 linhas de 16 caracteres."""
-    return list(_frame(seed, element, stage if stage in DIMS else "filhote", _forms(form, form2), style, pose, index))
+          form2: str | None = None, body: str | None = None, gear: tuple | None = None) -> list[str]:
+    """Um quadro do bichinho: 24 linhas de 24 caracteres."""
+    stage = stage if stage in STAGE_SCALE else "filhote"
+    body = body if body in BODIES else body_of(seed, element)
+    return list(_frame(seed, body, element, stage, _forms(form, form2), style, pose, index, _gear_key(gear)))
 
 
-def egg(seed: int) -> list[list[str]]:
-    """O ovo, antes de nascer: dois quadros (ele balança)."""
-    rng = random.Random(seed)
-    spots = [(rng.randrange(5, 12), rng.randrange(1, 4)) for _ in range(4)]
-    frames = []
-    for lean in (0, 1):
-        grid = [[EMPTY] * SIZE for _ in range(SIZE)]
-        for i in range(10):
-            h = (2, 3, 4, 4, 5, 5, 5, 5, 4, 3)[i]
-            for c in range(MID - h, MID):
-                _put(grid, 4 + i, c, LIGHT)
-        for r, c in spots:
-            if grid[r][MID - c] != EMPTY:
-                _put(grid, r, MID - c, ACCENT, mirror=(r + c) % 2 == 0)
-        if lean:
-            grid = [row[1:] + [EMPTY] if r < 8 else row for r, row in enumerate(grid)]
-        _outline(grid)
-        frames.append(["".join(r) for r in grid])
-    return frames
+def _gear_key(gear) -> tuple[tuple[str, int], ...]:
+    """O equipamento como chave do desenho: (tipo, desenho). Aceita um item de gear.py ou a tupla pronta."""
+    if not gear:
+        return ()
+    if isinstance(gear, dict):
+        return ((gear["kind"], int(gear.get("shape", 0)) % 3),) if gear.get("kind") in GEAR_KINDS else ()
+    return tuple((k, int(sh) % 3) for k, sh in gear if k in GEAR_KINDS)
 
 
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
-           style: str | None = None, form2: str | None = None, element2: str | None = None) -> dict:
-    """Todos os quadros que a página anima, por pose, e a paleta."""
-    two = {"idle", "happy", "eat", "sleep", "watch", "walk"}
-    return {"palette": palette(seed, element, element2),
-            "frames": {p: [frame(seed, element, stage, form, p, i, style, form2) for i in range(2 if p in two else 1)]
-                       for p in poses}}
+           style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
+           shiny: bool = False, gear: dict | None = None) -> dict:
+    """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando."""
+    body = body if body in BODIES else body_of(seed, element)
+    stage = stage if stage in STAGE_SCALE else "filhote"
+    key = _gear_key(gear)
+    colors = tuple(gear["colors"]) if isinstance(gear, dict) and gear.get("colors") else None
+    return {"palette": palette(seed, element, element2, shiny, colors), "body": body, "shiny": bool(shiny),
+            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key))
+                           for i in range(2 if p in TWO else 1)] for p in poses}}
 
 
-def traits(seed: int) -> dict:
-    """O que a semente decide no desenho (para os testes e para quem quer entender por que ele saiu assim)."""
-    g = _genes(seed)
-    return {k: g[k] for k in ("ears", "tail", "arms", "feet", "eyes", "mouth", "pattern")}
+def egg(seed: int) -> list[list[str]]:
+    """O ovo, antes de nascer: dois quadros (ele balança). A casca é da cor da barriga, e as pintas, do enfeite."""
+    rng = random.Random(seed)
+    spots = [(rng.uniform(.15, .85), rng.uniform(.2, .8)) for _ in range(5)]
+    frames = []
+    for lean in (0, 1):
+        sh = _Sheet()
+        sh.oval(14.5, CX, 7.6, 6.2, "B", "P")
+        for fy, fx in spots:
+            r, c = round(8 + fy * 12), round(7 + fx * 10)
+            sh.tint(r, c, "A")
+            sh.tint(r, c + 1, "A")
+            sh.tint(r + 1, c, "A")
+        if lean:
+            for r in range(SIZE // 2):
+                sh.part[r] = sh.part[r][1:] + [None]
+                sh.ramp[r] = sh.ramp[r][1:] + [None]
+                sh.ink[r] = sh.ink[r][1:] + [None]
+        frames.append(list(_render(sh)))
+    return frames

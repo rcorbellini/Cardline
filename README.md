@@ -320,12 +320,14 @@ O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Ranking
 
 ### O bichinho
 
-Cada conta tem um bichinho de 8 bits, que anda solto num cenário visto de cima, no Início (`#/inicio/bichinho`). Ele
+Cada conta tem um bichinho no estilo dos jogos de 16 bits, que anda solto num cenário visto de cima, no Início (`#/inicio/bichinho`). Ele
 nasce de uma pipeline, cresce com o cuidado e o treino, reage às suas pipelines, viaja por lugares onde encontra os
 bichinhos dos outros e, sem cuidado, **morre**.
 
-- **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cartas dela decidem a aparência (o corpo, as
-  orelhas, a cauda, a estampa, as cores), o elemento e as forças do começo. A semente decide também o que não se vê: o
+- **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cartas dela decidem a aparência (um de nove
+  corpos: bolota, bípede, quadrúpede, ave, serpente, fantasma, inseto, golem ou anfíbio; as medidas, as orelhas, a cauda,
+  a estampa, os olhos, as cores), o elemento e as forças do começo. O elemento com que ele nasce pesa no corpo (o da
+  Maré sai mais anfíbio, o da Sombra mais fantasma), e o corpo não muda depois. A semente decide também o que não se vê: o
   talento em cada força, o temperamento, o gosto por cada comida, carinho e brincadeira e quanto ele vive (de 45 a 80
   dias). Dois ovos quase nunca saem iguais. Sem pipeline, sai o "ovo do rancho", sem elemento.
 - **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra, e não é fixo. Ele tem uma afinidade com cada um, que vem das
@@ -339,7 +341,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria e remédio. **Carinho:** cafuné, elogio, cócegas
   e abraço. **Bronca:** olhar sério, voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
   dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada
-  tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível.
+  tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível. Cada tipo tem a cena
+  dele: a comida aparece na boca e some a cada mordida, a bola quica e ele corre atrás, a mão faz cafuné, a nuvem de
+  chuva fica em cima no castigo, e no fim um balão diz o que ele achou.
 - **Vida e morte:** a comida e a alegria caem (dois e três dias da barra cheia até o zero). Com a comida no zero a
   saúde cai (acaba em cinco dias; a tristeza também adoece, mais devagar) e, bem cuidado, ele sara. Com a saúde no zero
   ele morre, e morre de velhice quando a vida dele acaba. O sino avisa antes: a fome, a doença e a velhice. Quem morre

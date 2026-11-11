@@ -263,8 +263,8 @@ def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
     return max(low, min(high, value))
 
 
-def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] | None = None) -> dict:
-    return {"v": 2, "at": now, "born": now, "span": lifespan(seed), "food": 70.0, "joy": 70.0, "energy": 80.0, "health": 100.0,
+def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] | None = None, body: str | None = None) -> dict:
+    return {"v": 2, "at": now, "body": body or petart.body_of(seed, "neutro"), "shiny": False, "born": now, "span": lifespan(seed), "food": 70.0, "joy": 70.0, "energy": 80.0, "health": 100.0,
             "spoil": 30.0, "respect": 30.0, "stats": stats, "xp": 0, "skill": dict.fromkeys(STATS, 0.0),
             "trained": dict.fromkeys(STATS, 0.0), "items": dict(START_ITEMS), "coins": START_COINS, "aff": dict(aff or {}),
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
@@ -276,12 +276,14 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
     """Traz para o formato atual o estado de um bichinho de antes (o da primeira versão, sem saúde nem lugares). O tempo
     parado não é cobrado: ele recomeça alimentado, de `now`."""
     if state.get("v") == 2:
+        state.setdefault("body", petart.body_of(row["seed"], row["element"]))  # o corpo chegou depois (16 bits)
+        state.setdefault("shiny", False)
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
     except (TypeError, ValueError):
         born = now
-    base = _fresh(state.get("stats") or dict.fromkeys(STATS, 10), now, row["seed"])
+    base = _fresh(state.get("stats") or dict.fromkeys(STATS, 10), now, row["seed"], body=petart.body_of(row["seed"], row["element"]))
     treats = state.pop("treats", None) or {}
     for key, value in state.items():
         if key in base and key not in ("at", "items"):
@@ -621,7 +623,7 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
         disc = _disc(con, run) if run else None
         if disc is None:
             raise LookupError("Essa pipeline não tem cartas para chocar. Escolha outra ou use o ovo do rancho.")
-    state = _fresh(disc["stats"], now, disc["seed"], disc["aff"])
+    state = _fresh(disc["stats"], now, disc["seed"], disc["aff"], petart.body_of(disc["seed"], disc["element"]))
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
     if elder:  # a herança: um décimo das forças do último que foi para o salão
@@ -802,7 +804,7 @@ def _monitor(activity: petbrain.Activity | None, acts: tuple[str, ...] = petbrai
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
-                         state["form2"], state["element2"])
+                         state["form2"], state["element2"], state["body"], state["shiny"])
 
 
 def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, people: dict,
@@ -915,7 +917,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX}
     if mine:
         with con:
-            fresh = json.loads(row["state"]).get("v") != 2  # o de antes: o tempo dele começa a contar quando o dono o abre
+            raw = json.loads(row["state"])
+            fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
             if absorb(con, row, state, now) or _element(row, state) != row["element"] or fresh:
                 _save(con, row, state, now)
                 row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
@@ -1013,6 +1016,7 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
     used = petbrain.habituate(state["habit"], "comida", now)
     state["food"] = _clamp(state["food"] + spec["food"])
     out["pose"] = "eat"
+    out["fx"] = {"kind": "comer", "arg": item, "taste": None if item in ("racao", "remedio") else taste_label(likes)}
     if item == "racao":
         out["text"] = f"{name} comeu a ração."
         _stim(state, "comida", .6 * used, now)
@@ -1048,6 +1052,7 @@ def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> Non
     if spec is None:
         raise ValueError("Esse carinho não existe.")
     liked = fondness(row["seed"], row["element"], kind) * petbrain.habituate(state["habit"], f"carinho:{kind}", now)
+    out["fx"] = {"kind": "carinho", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + spec["joy"] * liked)
     state["spoil"] = _clamp(state["spoil"] + spec["spoil"] * liked)
     state["respect"] = _clamp(state["respect"] + spec.get("respect", 0))
@@ -1078,6 +1083,7 @@ def _scold(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> N
     felt = spec["force"] * sensitivity(row["seed"], row["element"])
     last = _pending(state, now)
     out["pose"] = "sad"
+    out["fx"] = {"kind": "bronca", "arg": kind, "felt": "fraca" if felt < SCOLD_DEAF else "forte" if felt > SCOLD_HARSH else "certa"}
     if felt < SCOLD_DEAF:  # fraca demais para ele: não aprende nada e perde um pouco do respeito
         state["respect"] = _clamp(state["respect"] - 1)
         out.update(pose="idle", text=f"{name} nem ligou para {'o olhar sério' if kind == 'olhar' else 'a bronca'}. Ele pede mais firmeza.")
@@ -1112,6 +1118,7 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
         raise ValueError(f"{name} está cansado demais para brincar. Deixe-o descansar.")
     fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now)
     liked = fondness(row["seed"], row["element"], kind) * fresh
+    out["fx"] = {"kind": "brincar", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + 18 * min(1.4, liked))
     state["energy"] = _clamp(state["energy"] - 10)
     state["food"] = _clamp(state["food"] - 4)
@@ -1143,12 +1150,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError(f"Faltam moedas: {spec['label']} custa {spec['price']}. Elas vêm das pipelines, dos treinos e das lutas.")
         state["coins"] -= spec["price"]
         state["items"][arg] = state["items"].get(arg, 0) + 1
-        out["text"] = f"Comprado: 1 {spec['label'].lower()}."
+        out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "acordar":
         if not asleep(state, now):
             raise ValueError(f"{name} já está acordado.")
         state["sleep_until"] = 0.0
-        out["text"] = f"{name} acordou."
+        out.update(text=f"{name} acordou.", fx={"kind": "acordar"})
     elif asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
     elif action == "comer":
@@ -1161,7 +1168,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         _play(row, state, arg or "bola", now, out)
     elif action == "descansar":
         state["sleep_until"] = now + NAP
-        out.update(pose="sleep", text=f"{name} foi dormir.")
+        out.update(pose="sleep", text=f"{name} foi dormir.", fx={"kind": "dormir"})
     elif action == "ir":
         place = PLACES.get(arg or "")
         if place is None:
@@ -1173,7 +1180,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         state["energy"] = _clamp(state["energy"] - TRAVEL_ENERGY)
         state["place"], state["stay"] = arg, {"at": now, "aff": 0, "finds": 0}
         _stim(state, "novidade", .6, now)
-        out.update(pose="walk", text=f"{name} voltou para o rancho." if arg == "rancho" else
+        out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
                    f"{name} foi para {'a' if arg in ('praca', 'praia', 'gruta', 'pedreira') else 'o'} {place['label'].lower()}.")
     else:
         raise ValueError("Esse cuidado não existe.")
@@ -1258,7 +1265,8 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     state["last"] = {"at": now, "stat": stat, "did": "obedece", "trace": game["trace"], "judged": False}
     state["game"] = None
     what = STAT_LABELS[stat].lower()
-    out: dict = {"did": "obedece", "brain": None, "gain": gain, "score": round(score, 2), "done": done}
+    out: dict = {"did": "obedece", "brain": None, "gain": gain, "score": round(score, 2), "done": done,
+                 "fx": {"kind": "treino", "done": done}}
     if done:
         coins = round(2 + 4 * score)
         state["coins"] += coins
@@ -1415,7 +1423,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     _stim(theirs, "rival", .6, now)
     snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
                 "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],
-                "form2": f["state"]["form2"], "hp": f["hp_max"], "power": matchup(f, g)}
+                "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "hp": f["hp_max"],
+                "power": matchup(f, g)}
             for k, f, g, stage in (("a", a, b, before), ("b", b, a, stage_of(theirs["xp"])[0]))}
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
     with con:
@@ -1445,7 +1454,7 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
         f["owner"] = feed._person(con, owner, people) if owner else None
         f["element_label"] = ELEMENTS[f["element"]]["label"]
         f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses, f.get("style"), f.get("form2"),
-                                    f.get("element2"))
+                                    f.get("element2"), f.get("body"), f.get("shiny", False))
     place = data.get("place") if data.get("place") in PLACES else "rancho"
     data["place"], data["place_label"] = place, PLACES[place]["label"]
     return {"id": row["id"], "at": row["at"], "winner": row["winner"], "mine": "a" if user.id == row["a_user"] else "b", **data}

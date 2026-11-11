@@ -168,18 +168,28 @@ def test_a_repeated_stimulus_is_worth_less_and_the_expectation_follows_the_treat
 def test_the_sprite_comes_from_the_seed_and_rarely_are_two_alike():
     young = petart.sprite(42, "brasa", "filhote")
     assert young == petart.sprite(42, "brasa", "filhote")
-    assert set(young["frames"]) == set(petart.POSES) and len(young["palette"]) == 5
+    assert set(young["frames"]) == set(petart.POSES) and len(young["palette"]) == petart.COLORS
+    allowed = set(".") | {format(i, "x") if i < 10 else chr(ord("a") + i - 10) for i in range(1, petart.COLORS + 1)}
     for frames in young["frames"].values():
         for frame in frames:
-            assert len(frame) == 16 and all(len(row) == 16 and set(row) <= set(".12345") for row in frame)
+            assert len(frame) == 24 and all(len(row) == 24 and set(row) <= allowed for row in frame)
     assert len(young["frames"]["idle"]) == 2 and young["frames"]["idle"][0] != young["frames"]["idle"][1]  # ele respira
     filled = lambda frame: sum(ch != "." for row in frame for ch in row)  # noqa: E731
     look = lambda *a, **k: petart.sprite(*a, poses=("idle",), **k)["frames"]["idle"][0]  # noqa: E731
+    # o corpo: nove famílias, e o elemento com que nasce pesa no sorteio
+    assert young["body"] == petart.body_of(42, "brasa")
+    assert {petart.body_of(seed, "mare") for seed in range(300)} == set(petart.BODIES)
+    assert sum(petart.body_of(seed, "mare") == "anfibio" for seed in range(300)) > sum(petart.body_of(seed, "brasa") == "anfibio" for seed in range(300))
+    assert len({tuple(look(42, "brasa", "adulto", body=body)) for body in petart.BODIES}) == len(petart.BODIES)
     # cresce com a fase, e cada forma muda o corpo: a primeira (jovem), o jeito (adulto) e a segunda (veterano)
-    assert filled(look(42, "brasa", "adulto", "forca")) > filled(young["frames"]["idle"][0])
-    assert len({tuple(look(42, "brasa", "jovem", form)) for form in pet.STATS}) == len(pet.STATS)
-    assert len({tuple(look(42, "brasa", "adulto", "forca", style=style)) for style in pet.STYLES}) == len(pet.STYLES)
+    for body in petart.BODIES:
+        assert filled(look(42, "brasa", "veterano", body=body)) > filled(look(42, "brasa", "filhote", body=body)), body
+    assert len({tuple(look(42, "brasa", "jovem", form, body="bolota")) for form in pet.STATS}) == len(pet.STATS)
+    assert len({tuple(look(42, "brasa", "adulto", "forca", style=style, body="bipede")) for style in pet.STYLES}) == len(pet.STYLES)
     assert look(42, "brasa", "veterano", "forca", style="mimado", form2="defesa") != look(42, "brasa", "veterano", "forca", style="mimado")
+    # a luz de 16 bits: a rampa do corpo inteira aparece (a sombra funda, a sombra, a cor, o claro e o brilho)
+    adult = look(7, "mare", "veterano", body="bolota")
+    assert {petart.DEEP, petart.SHADE, petart.BASE, petart.LIGHT, petart.SHINE, petart.LINE} <= set("".join(adult))
     # a cor: cada elemento tem a faixa dele, a semente varia dentro dela e o segundo elemento entra no detalhe
     assert petart.palette(42, "brasa") != petart.palette(42, "mare") != petart.palette(43, "mare")
     assert petart.palette(42, "brasa", "mare") != petart.palette(42, "brasa")
@@ -188,12 +198,14 @@ def test_the_sprite_comes_from_the_seed_and_rarely_are_two_alike():
     grown = {(tuple(look(seed, "brasa", "adulto", "forca", style="mimado")), tuple(petart.palette(seed, "brasa"))) for seed in range(200)}
     assert len(babies) >= 195 and len(grown) == 200
     # todas as combinações desenham sem sair da grade
-    for seed in range(8):
+    for seed in range(2):
         for element in pet.ELEMENTS:
-            for stage in petart.DIMS:
-                for form in (None, *pet.STATS):
-                    petart.sprite(seed, element, stage, form, style="selvagem", form2="vida")
-    assert len(petart.egg(3)) == 2
+            for body in petart.BODIES:
+                for stage in petart.DIMS:
+                    for form in (None, "forca", "velocidade", "defesa", "destreza") if seed else (None, *pet.STATS):
+                        petart.sprite(seed, element, stage, form, poses=("idle", "walk", "hurt", "happy"), style="selvagem",
+                                      form2="vida", body=body)
+    assert len(petart.egg(3)) == 2 and len(petart.egg(3)[0]) == 24
 
 
 def test_the_seed_also_decides_talent_lifespan_and_what_each_pet_likes():
@@ -384,7 +396,15 @@ def test_a_pet_from_the_first_version_comes_back_fed_with_health_and_at_least_a_
     assert state["v"] == 2 and state["at"] == later and state["learned"] == {"comando>obedece": .2}
     assert state["span"] >= later - state["born"] + 30 * DAY and state["span"] >= pet.lifespan(seed)
     assert state["aff"] == {"brasa": 2 * pet.AFF_MIN} and "treats" not in state
+    assert state["body"] == petart.body_of(seed, "brasa") and state["shiny"] is False  # o corpo do desenho de 16 bits
     assert pet.view(con, boss.id, boss, now=later + DAY)["pet"]["needs"]["food"] == 0  # 50 a menos por dia
+    # o da segunda versão, sem o corpo: ganha o corpo pelo elemento de agora, e a leitura do dono o grava
+    v2 = state_of(con, pet_id)
+    del v2["body"], v2["shiny"]
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(v2), pet_id))
+    assert pet.view(con, boss.id, boss, now=later + DAY)["pet"]["sprite"]["body"] == petart.body_of(seed, "brasa")
+    assert state_of(con, pet_id)["body"] == petart.body_of(seed, "brasa")
 
 
 # --- os elementos ---------------------------------------------------------------------------------
@@ -482,6 +502,9 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     done_run(settings, con, boss.id, [("steel_1", .1), ("steel_2", .2), ("steel_1", .1)], name="f.mp4")
     assert pet.view(con, boss.id, boss)["pet"]["element"] == "rocha"
     assert "agora é de Rocha" in diary(con, pet_id, "element")[-1]
+    # o elemento muda a cor e o enfeite; o corpo é o do nascimento
+    born = state_of(con, pet_id)["body"]
+    assert born == petart.body_of(row_of(con, pet_id)["seed"], "brasa") and pet.view(con, boss.id, boss)["pet"]["sprite"]["body"] == born
 
 
 # --- o cuidado ------------------------------------------------------------------------------------
@@ -504,6 +527,7 @@ def test_each_kind_of_food_and_affection_lands_differently_on_each_pet_and_molds
     out = pet.act(con, boss.id, "comer", "biscoito", now=T0 + 3)
     state = state_of(con, mine)
     assert (out["pose"], out["text"]) == ("angry", "Bolota engoliu de cara feia o biscoito.")
+    assert out["fx"] == {"kind": "comer", "arg": "biscoito", "taste": "detesta"}  # a cena mostra o biscoito e a cara feia
     assert state["joy"] < joy and state["items"]["biscoito"] == 1 and state["food"] == pytest.approx(70, abs=.01)
     assert state["learned"]["comida>frustrado"] > 0 > state["learned"]["comida>brincalhao"]  # comer vira aborrecimento
     joy = state_of(con, hers)["joy"]
@@ -520,8 +544,9 @@ def test_each_kind_of_food_and_affection_lands_differently_on_each_pet_and_molds
     gains = {}
     for k, kind in enumerate(("cafune", "cafune", "cocegas", "abraco")):
         patch_state(con, mine, joy=40.0)
-        pet.act(con, boss.id, "carinho", kind, now=T0 + 10 + k)
+        out = pet.act(con, boss.id, "carinho", kind, now=T0 + 10 + k)
         gains[k] = state_of(con, mine)["joy"] - 40
+        assert (out["fx"]["kind"], out["fx"]["arg"]) == ("carinho", kind)
     fond = {kind: pet.fondness(seeds[boss.id], "neutro", kind) for kind in pet.PETTING}
     assert gains[0] == pytest.approx(8 * fond["cafune"], abs=.01) and gains[1] < gains[0]
     assert gains[2] == pytest.approx(12 * fond["cocegas"], abs=.01) and gains[3] == pytest.approx(6 * fond["abraco"], abs=.01)

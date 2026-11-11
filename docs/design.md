@@ -1723,7 +1723,7 @@ no painel da fala.
   pipeline do fichário, "Guardar o fichário" (`ghost small`, no título do bloco) cria o lugar com as páginas; depois, o título
   vira o link "Guardado em “Fichário preto”".
 
-### O bichinho (10/11/2026, pedido do dono, em duas rodadas)
+### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
 - **O pedido do dono:** "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as
   pipeline colocando um pouco de rede neural". Virou a aba **Bichinho** do Início (`#/inicio/bichinho`): o mascote da
@@ -1733,12 +1733,29 @@ no painel da fala.
   verde virou uma **cena** (`.petscene`, `#pet-scene`), com o chão do lugar, as árvores, a casa, e os bichinhos andando
   soltos. O que veio da referência: a vista de cima, o relógio e as moedas por cima da cena, o balão de fala e os botões
   redondos com ícone. O que não veio: os bichos e o mundo dela.
+- **A terceira rodada** ("tudo visualmente tá muito igual... se ficar melhor pode puxar o visual pra 16bit"): o desenho
+  passou a ser de 16 bits. O bichinho tem 24×24 pixels e vinte cores: a rampa do corpo (sombra funda, sombra, cor,
+  claro e brilho, com as sombras puxando para o azul e o brilho para o amarelo), o enfeite, a barriga, os olhos e o
+  contorno escuro embaixo e da cor do corpo em cima. São nove corpos, e os olhos ganham um claro em volta (sem ele, o
+  olho escuro sumia no corpo escuro e na máscara). O cenário ganhou volume com a mesma luz (de cima e da esquerda), mais
+  detalhe e a vida de cada lugar (borboletas, folhas, neve, brasas).
+- **Cada cuidado tem a cena dele** (`PET_FX`): a comida aparece na boca e some a cada mordida, com o farelo; a bola quica
+  e ele corre atrás; o cabo de guerra treme; ele some na moita e volta com um susto; os três potes trocam de lugar; o
+  chão acende na dança; as almofadas voam; a mão faz cafuné; as estrelas do elogio; a pena das cócegas; os braços do
+  abraço; o olho do olhar sério, as ondas da voz e a nuvem de chuva do castigo. No fim, o balão diz o que ele achou (o
+  coração, a nota, a gota, a veia). O que vem do servidor é o `fx` da resposta: o tipo e o resultado (o gosto, se a
+  bronca foi fraca ou forte), para a cena não contradizer a frase.
+- **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
+  faz uma comida ser lembrada.
 - **A cena é mídia**, como a imagem de uma carta ou o story: as cores do chão e das coisas (`PET_SCENES`, no `app.js`)
   e a paleta do bichinho (`petart.palette`, do servidor) são conteúdo e não usam os tokens. É igual nos dois temas; de
   noite (das 19h às 6h) ela escurece sozinha. Fora da cena, nada ganha a cor do elemento (o elemento é uma palavra).
-- **Pixel inteiro:** a cena tem 72 pixels de altura e a largura da caixa, ampliada 3 vezes (4 a partir de 640 px),
-  com `image-rendering: pixelated`. Com ampliação quebrada os pixels saem de tamanhos diferentes. O mini jogo
-  (88×60) amplia de 2 a 4 vezes, o que couber no diálogo. A miniatura é o desenho de 16×16 em 2 vezes.
+- **Pixel inteiro:** a cena tem 108 pixels de altura e a largura da caixa, ampliada 2 vezes (3 a partir de 640 px),
+  com `image-rendering: pixelated`: no celular o bichinho fica do mesmo tamanho de antes, com o dobro de detalhe. Com
+  ampliação quebrada os pixels saem de tamanhos diferentes. O mini jogo (88×60) amplia de 2 a 4 vezes, o que couber no
+  diálogo; a arena da luta (72×32), 3 ou 4. A miniatura é o desenho de 24×24 em 2 vezes (48 px, sem margem).
+- **Desempenho:** cada quadro do bichinho e cada coisa parada do cenário são pintados uma vez numa tela pequena
+  (`petBlit`, `petPropCanvas`) e depois só copiados; a cena roda a 8 quadros por segundo sem pesar no celular.
 - **Por cima da cena** (`.pethud`, `.pethudchip`): o lugar, a hora e as moedas, em pílulas escuras com texto branco
   (`rgb(12 14 24 / .62)`), a mesma regra do texto sobre foto: o token de texto some no chão claro. As moedas são um
   botão (abre a loja), com a área de toque aumentada por `::after`.
