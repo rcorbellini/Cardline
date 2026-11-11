@@ -2223,6 +2223,14 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .pethudchip { display: block; height: 24px; padding: 0 9px; border: 0; border-radius: 999px; background: rgb(12 14 24 / .62); color: #fff;
   font: 650 12px/24px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pethudchip:empty { display: none; }
+.pethudlow { inset: auto 8px 8px; grid-template-columns: minmax(0, 1fr); }  /* embaixo: o nível e as vidas da defesa */
+.petaway { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 14px; }
+.petteam { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.petlogs { display: flex; flex-wrap: wrap; gap: 4px; }
+.petlog { min-width: 28px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 10%, transparent); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.petlog.no { background: color-mix(in srgb, var(--down) 22%, transparent); }
+.petshoplist.petbeasts li { padding: 8px 0; }
+.petbeasts li.later { opacity: .55; }
 button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
 button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* a área do toque chega a 44 px */
 .petico { display: block; width: 12px; height: auto; flex: none; }

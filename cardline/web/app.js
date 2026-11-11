@@ -1279,10 +1279,10 @@ const PET_SCENES = {
             back: ['tree', 'tree', 'bush'], side: ['bush', 'rock', 'tree'], decor: ['flower', 'tuft', 'tuft', 'flower'], features: [['hut', .2, 42]], fence: true, life: 'butterfly' },
   praca: { ground: ['#86c062', '#76b054', '#9bd474'], leaf: ['#1f4127', '#34743f', '#4b9a55', '#72c067', '#9fdc84'], wood: ['#3e2716', '#6b4a2c', '#8a5f3a', '#a97c50'],
            stone: ['#4a463f', '#8b867b', '#b9b3a6', '#dcd7cb', '#f1ede4'], bloom: ['#f25f5c', '#f2c14e', '#b08be8', '#f4f1e6'],
-           back: ['tree', 'lamp', 'bush', 'tree'], side: ['bench', 'bush'], decor: ['flower', 'flower', 'tuft'], features: [['fountain', .5, 52]], path: '#dccfae', life: 'butterfly' },
+           back: ['tree', 'lamp', 'bush', 'tree'], side: ['bench', 'bush'], decor: ['flower', 'flower', 'tuft'], features: [['fountain', .36, 40]], life: 'butterfly' },
   vulcao: { ground: ['#5a4444', '#4a3636', '#6e5656'], leaf: ['#1c1414', '#2a2020', '#3c2f2f', '#574444', '#6e5858'], wood: ['#1a1212', '#2e2424', '#463636', '#5a4646'],
             stone: ['#1a181c', '#2a262a', '#3f3a3f', '#5d565d', '#7a727a'], bloom: ['#f08a2c'], back: ['spike', 'deadtree', 'boulder'], side: ['rock', 'lava'],
-            decor: ['ember', 'rock', 'ember'], features: [['lava', .3, 58], ['lava', .78, 84]], dark: .08, life: 'ember' },
+            decor: ['ember', 'rock', 'ember'], features: [['lava', .38, 36], ['lava', .66, 104]], dark: .08, life: 'ember' },
   praia: { ground: ['#ecd9a0', '#dcc78a', '#f6e8bc'], leaf: ['#173d24', '#2b7343', '#3f9a5a', '#6cc47a', '#9ee0a0'], wood: ['#4a3420', '#7a5a34', '#9a7446', '#bb9460'],
            stone: ['#4a463f', '#8b867b', '#b9b3a6', '#dcd7cb', '#f1ede4'], bloom: ['#f08a5d', '#f6e9d8'], back: ['palm', 'palm', 'rock'], side: ['rock', 'palm'],
            decor: ['shell', 'star', 'shell'], water: 24, backY: 40, life: 'gull' },
@@ -1425,7 +1425,7 @@ function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (6
 function petLayout(key, W, grave = false) {  // as coisas do lugar, do fundo para a frente
   const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [];
   const pick = list => list[Math.floor(rnd() * list.length)];
-  const add = (kind, x, y) => props.push({ kind, x: Math.round(x), y: Math.round(y), r: rnd() });
+  const add = (kind, x, y) => { const r = rnd(); if (key === 'rancho' || !petNearRoad(W, x, y)) props.push({ kind, x: Math.round(x), y: Math.round(y), r }); };
   const backY = s.backY || 30;
   for (let x = 6 + rnd() * 8; x < W + 6; x += 18 + rnd() * 10) add(pick(s.back), x, backY + rnd() * 7);  // a fileira do fundo
   for (const side of [0, 1]) for (let y = backY + 26 + rnd() * 10; y < PET_H - 4; y += 22 + rnd() * 14) add(pick(s.side), side ? W - 5 - rnd() * 5 : 5 + rnd() * 5, y);
@@ -1450,8 +1450,7 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
     const x = Math.floor(rnd() * W), y = Math.floor(rnd() * PET_H);
     petPx(c, dark, x, y, 1, 2); petPx(c, dark, x + 2, y, 1, 2); petPx(c, light, x + 1, y - 1, 1, 2);
   }
-  if (s.path) { petPx(c, '#b8aa88', 0, 66, W, 14); petPx(c, s.path, 0, 67, W, 12); petPx(c, '#b8aa88', Math.round(W * .5) - 7, 44, 14, 23); petPx(c, s.path, Math.round(W * .5) - 6, 44, 12, 24);
-    for (let i = 0; i < W / 3; i++) petPx(c, '#c9bb98', Math.floor(rnd() * W), 68 + Math.floor(rnd() * 10)); }
+  if (key !== 'rancho') petRoadPaint(c, key, W, rnd);  // o caminho da defesa
   if (s.water) {
     petPx(c, '#2f7fc0', 0, 0, W, s.water); petPx(c, '#4aa3df', 0, 0, W, s.water - 4); petPx(c, '#6dbbe8', 0, s.water - 7, W, 2);
     petPx(c, '#c8b27a', 0, s.water + 1, W, 2); petPx(c, '#f6ecc8', 0, s.water, W, 1);
@@ -1613,6 +1612,196 @@ const PET_LIFE = {  // a vida do lugar: borboletas, folhas caindo, neve, brasas,
   gull(c, W, t, rnd) { const x = (rnd() * W + t * .8) % (W + 20) - 10, y = 8 + rnd() * 10; petPx(c, '#f4f4f4', x, y, 2, 1); petPx(c, '#f4f4f4', x + 3, y, 2, 1); petPx(c, '#f4f4f4', x + 2, y + (t % 6 < 3 ? 1 : -1)); },
   dust(c, W, t, rnd) { for (let i = 0; i < 6; i++) { const x = (rnd() * W + t * .5) % W, y = 40 + rnd() * 60 + Math.sin(t / 4 + i) * 2; petPx(c, '#e8dcc0', x, y); } },
 };
+// -- a defesa dos lugares: o caminho, os monstrinhos e as torres (os bichinhos nos postos). O servidor simula a rodada
+//    (petdefense.py) e manda o caminho de cada monstrinho e cada golpe; a página só reprisa, no tempo certo
+const PET_ROAD = [[-.05, .66], [.22, .66], [.22, .48], [.52, .48], [.52, .8], [.8, .8], [.8, .6], [1.05, .6]];  // em frações da cena
+const PET_ROADS = { praca: ['#b8aa88', '#dccfae', '#eadfc4'], vulcao: ['#241818', '#3a2a2a', '#4e3a38'], praia: ['#b49a62', '#d2b97e', '#e6d29c'],
+  bosque: ['#5a4228', '#7e6040', '#9a7a52'], pico: ['#9aa6b2', '#dfe6ec', '#f6f9fb'], gruta: ['#1c1830', '#2e2848', '#40385e'],
+  pedreira: ['#7e6a48', '#a08a64', '#bcaa84'] };
+function petRoad(W) {  // o caminho em pixels, com o comprimento acumulado (u de 0 a 100 vira um ponto)
+  if (PET.road?.W === W) return PET.road;
+  const pts = PET_ROAD.map(([x, y]) => [Math.round(x * W), Math.round(y * PET_H)]), acc = [0];
+  for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]));
+  PET.road = { W, pts, acc, len: acc.at(-1) };
+  return PET.road;
+}
+function petAlong(road, u) {  // o ponto do caminho em u (0 a 100)
+  const d = Math.max(0, Math.min(1, u / 100)) * road.len;
+  let i = 1;
+  while (i < road.acc.length - 1 && road.acc[i] < d) i++;
+  const [x0, y0] = road.pts[i - 1], [x1, y1] = road.pts[i], k = (d - road.acc[i - 1]) / Math.max(1, road.acc[i] - road.acc[i - 1]);
+  return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, Math.sign(x1 - x0)];
+}
+function petRoadPaint(c, key, W, rnd) {  // o caminho no chão: a borda escura, a terra e as pedrinhas
+  const [edge, dirt, light] = PET_ROADS[key] || PET_ROADS.praca, { pts } = petRoad(W);
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+    petPx(c, edge, x - 6, y - 6, w + 12, h + 12);
+  }
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+    petPx(c, dirt, x - 5, y - 5, w + 10, h + 10);
+    petPx(c, light, x - 5, y - 5, w + 10, 1);
+  }
+  for (let i = 0; i < W / 2; i++) {  // as pedrinhas
+    const [x, y] = petAlong(PET.road, rnd() * 100);
+    petPx(c, i % 3 ? edge : light, x - 4 + Math.floor(rnd() * 9), y - 4 + Math.floor(rnd() * 9));
+  }
+}
+const petNearRoad = (W, x, y) => { const { pts } = petRoad(W); for (let i = 1; i < pts.length; i++) {
+  const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+  if (x >= Math.min(x0, x1) - 12 && x <= Math.max(x0, x1) + 12 && y >= Math.min(y0, y1) - 4 && y <= Math.max(y0, y1) + 14) return true;
+} return false; };
+const PET_EL = {  // a rampa de cada elemento nos monstrinhos: o contorno, a sombra, a cor e o claro
+  brasa: ['#3a0e08', '#a8301e', '#e0563a', '#ffa070'], mare: ['#0e2440', '#2a5ea8', '#4a8ee0', '#a0d0ff'], folha: ['#0e2e14', '#2e7a3a', '#4ab05a', '#a0e090'],
+  raio: ['#3e2e00', '#c09000', '#f0c820', '#fff090'], sombra: ['#1e0e30', '#5a2e8a', '#8a50c0', '#d0a0ff'], rocha: ['#1e2428', '#5a6670', '#8a98a4', '#d0dae2'],
+};
+function petMonEyes(c, cx, y, gap, angry = false) {
+  petPx(c, '#fff', cx - gap - 1, y, 2, 2); petPx(c, '#fff', cx + gap - 1, y, 2, 2);
+  petPx(c, angry ? '#c0101a' : '#111', cx - gap, y + 1); petPx(c, angry ? '#c0101a' : '#111', cx + gap - 1, y + 1);
+  if (angry) { petPx(c, '#111', cx - gap - 1, y - 1, 2, 1); petPx(c, '#111', cx + gap - 1, y - 1, 2, 1); }
+}
+const PET_MON = {  // cada monstrinho numa tela de 28×28, com o pé em (14, 26); `f` é o quadro (0 ou 1), `b` o tamanho (1 ou 1,3)
+  gosma(c, k, f, b, mad) { const h = Math.round((f ? 5 : 6) * b), w = Math.round((f ? 7 : 6) * b); petBlob(c, 14, 26 - h, w, h, k); petPx(c, k[3], 14 - w + 2, 26 - 2 * h + 2, 2, 1); petMonEyes(c, 14, 26 - h - 1, 2, mad); },
+  morcego(c, k, f, b, mad) {
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const y = 14 + (f ? i >> 1 : -(i >> 1)); petPx(c, k[0], 14 + s * (3 + i) - (s < 0 ? 1 : 0), y - 1, 1, 3 + (i < 3)); petPx(c, k[1], 14 + s * (3 + i) - (s < 0 ? 1 : 0), y, 1, 1 + (i < 3)); }
+    petBlob(c, 14, 15, Math.round(3 * b), Math.round(3 * b), k); petPx(c, k[0], 12, 10, 1, 2); petPx(c, k[0], 15, 10, 1, 2); petMonEyes(c, 14, 14, 1, true);
+  },
+  besouro(c, k, f, b, mad) {
+    for (let i = 0; i < 3; i++) { petPx(c, '#111', 7 + i * 2 + (f ? 1 : 0), 24, 1, 2); petPx(c, '#111', 20 - i * 2 - (f ? 1 : 0), 24, 1, 2); }
+    petBlob(c, 14, 19, Math.round(7 * b), Math.round(5 * b), k); petPx(c, k[0], 14, 14, 1, 10); petBlob(c, 14, 12, 3, 2, ['#111', '#2a2a2a', '#3a3a3a', '#5a5a5a']); petMonEyes(c, 14, 11, 1, mad);
+  },
+  fantasma(c, k, f, b, mad) {
+    const w = Math.round(6 * b); petBlob(c, 14, 16, w, 7, k);
+    for (let x = 14 - w; x < 14 + w; x++) if ((x + f) % 3 === 0) petPx(c, k[1], x, 23, 1, 2);
+    petMonEyes(c, 14, 14, 2, mad); petPx(c, '#111', 13, 18, 2, 2);
+  },
+  cogumelo(c, k, f, b, mad) {
+    petPx(c, '#3a2a20', 11, 19, 6, 6); petPx(c, '#efe6d5', 12, 19, 4, 6); petPx(c, '#3a2a20', 10 + f, 25, 3, 1); petPx(c, '#3a2a20', 15 - f, 25, 3, 1);
+    petBlob(c, 14, 15, Math.round(8 * b), Math.round(4 * b), k); for (const [x, y] of [[10, 13], [16, 12], [13, 16], [19, 15]]) petPx(c, '#fff', x, y, 2, 1);
+    petMonEyes(c, 14, 20, 1, mad);
+  },
+  cogumelinho(c, k, f) { petPx(c, '#efe6d5', 13, 21, 3, 4); petBlob(c, 14, 19, 4, 2, k); petPx(c, '#fff', 12, 18); petMonEyes(c, 14, 22, 1); },
+  lesma(c, k, f, b, mad) {
+    petBlob(c, 13 + f, 22, Math.round(9 * b), 3, ['#1a2a24', '#4a8a6a', '#6ab08a', '#a0e0c0']);
+    petBlob(c, 15, 16, Math.round(5 * b), Math.round(5 * b), k); petPx(c, '#fff', 13, 13, 2, 1); petPx(c, k[0], 15, 15, 1, 3);
+    petPx(c, '#1a2a24', 5, 15, 1, 5); petPx(c, '#1a2a24', 8, 16, 1, 4); petPx(c, '#fff', 5, 15); petPx(c, '#fff', 8, 16);
+  },
+  chefe(c, k, f, b, mad) {
+    petBlob(c, 14, 17 - f, 10, 8, k); for (const s of [-1, 1]) { petPx(c, '#2a1a10', 14 + s * 7 - (s < 0 ? 2 : 0), 6 - f, 3, 4); petPx(c, '#f6e9d8', 14 + s * 7 - (s < 0 ? 1 : 0), 4 - f, 1, 3); }
+    petPx(c, '#3a2a00', 9, 7 - f, 11, 3); petPx(c, '#f2c14e', 10, 7 - f, 9, 2); for (const x of [10, 14, 18]) petPx(c, '#f2c14e', x, 5 - f, 1, 2);
+    petMonEyes(c, 14, 15 - f, 3, true); petPx(c, '#111', 11, 20 - f, 7, 2); petPx(c, '#fff', 12, 20 - f, 1, 1); petPx(c, '#fff', 16, 20 - f, 1, 1);
+  },
+};
+const petMonCv = new Map();
+function petMonster(kind, element, mod, f) {  // o monstrinho pintado uma vez por tipo, elemento, jeito e quadro
+  const key = `${kind}:${element}:${mod || ''}:${f}`;
+  if (!petMonCv.has(key)) {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d'), k = PET_EL[element] || PET_EL.rocha;
+    cv.width = cv.height = 28;
+    (PET_MON[kind] || PET_MON.gosma)(c, k, f, mod === 'gigante' ? 1.3 : 1, mod === 'furioso');
+    if (mod === 'blindado') { petPx(c, '#2a2e36', 9, 9, 10, 2); petPx(c, '#9aa4b2', 10, 9, 8, 1); }
+    if (mod === 'furioso') for (const x of [10, 14, 18]) { petPx(c, '#f08a2c', x, 4 + (f ? 1 : 0), 1, 2); petPx(c, '#ffd24a', x, 3 + (f ? 1 : 0)); }
+    petMonCv.set(key, cv);
+  }
+  return petMonCv.get(key);
+}
+const PET_MON_LABEL = { gosma: 'Gosma', morcego: 'Morcego', besouro: 'Besouro', fantasma: 'Assombração', cogumelo: 'Cogumelo', cogumelinho: 'Cogumelinho', lesma: 'Lesma de cristal', chefe: 'Chefão' };
+function petTrack(m, t) {  // onde o monstrinho está no tempo t: entre os pontos guardados, em linha reta
+  const k = m.keys;
+  if (t <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (t <= k[i][0]) return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * (t - k[i - 1][0]) / Math.max(.1, k[i][0] - k[i - 1][0]);
+  return k.at(-1)[1];
+}
+function petDefTime() {  // o segundo da rodada que está passando agora
+  const D = PET.def;
+  return D ? D.offset + (performance.now() - D.base) / 1000 : 0;
+}
+async function loadDefense() {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+  if (PET.defBusy || !S.pet?.mine || !S.pet.pet || S.pet.pet.scene.place === 'rancho' || Date.now() - (PET.defAt || 0) < 4000) return;
+  PET.defBusy = true;
+  PET.defAt = Date.now();
+  try {
+    const r = await api('/api/pet/defense'), prev = PET.def?.data;
+    S.def = r;
+    const d = r.defense;
+    if (prev && d && (prev.best !== d.best || prev.level !== d.level)) loadPet(true);  // passou de nível: as moedas e a comida mudaram
+    PET.def = d ? { data: d, base: performance.now(), offset: d.now - d.since, hp: new Map(), shot: 0, place: d.place } : null;
+    if (d?.away) { PET.away = d.away; Object.assign(PET, { say: petAwayText(d.away), sayAt: Date.now() }); renderPet(); }
+  } catch (e) { S.def = { error: e.message }; PET.def = null; }
+  PET.defBusy = false;
+  if (petTab === 'lugares') renderPet();
+}
+function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a casa, os monstrinhos, os golpes e as vidas
+  const D = PET.def, d = D.data, rp = d.replay, road = petRoad(W), time = petDefTime(), tick = PET.tick;
+  if (time >= d.round) { if (!PET.defBusy) loadDefense(); }
+  const [ex, ey] = road.pts[1], [hx, hy] = road.pts.at(-2);
+  things.push({ y: ey - 4, draw: () => { petBlob(c, 4, ey - 4, 7, 8, ['#0a0a10', '#1a1a24', '#24242e', '#30303c']); petPx(c, '#000', 0, ey - 8, 6, 12); } });  // a toca de onde eles saem
+  // a vida de cada um: os golpes até agora (andando para a frente; voltando, recomeça)
+  if (time < D.last) { D.hp = new Map(); D.shot = 0; }
+  D.last = time;
+  while (D.shot < rp.shots.length && rp.shots[D.shot][0] <= time) { const [, , id, dmg] = rp.shots[D.shot++]; D.hp.set(id, (D.hp.get(id) || 0) + dmg); }
+  let lives = rp.lives_max;
+  for (const m of rp.tracks) {
+    if (m.fate === 'casa' && m.end <= time) lives -= m.kind === 'chefe' ? 5 : 1;
+    if (time < m.keys[0][0] || time > m.end + (m.fate === 'caiu' ? .5 : 0)) continue;
+    const u = Math.min(petTrack(m, time), 100), [x, y, dir] = petAlong(road, u), dead = time > m.end;
+    things.push({ y: Math.round(y) + 2, draw: () => {
+      if (dead) { const k = (time - m.end) / .5; c.globalAlpha = 1 - k; petDisc(c, '#ffffff', x, y - 6, 2 + Math.round(k * 4), 1 + Math.round(k * 3)); c.globalAlpha = 1; return; }
+      if (m.mod === 'esquivo' && tick % 4 < 2) c.globalAlpha = .6;
+      const cv = petMonster(m.kind, m.element, m.mod, (tick >> 1) % 2);
+      c.save(); c.translate(Math.round(x), 0); if (dir < 0) c.scale(-1, 1); c.drawImage(cv, -14, Math.round(y) - 25); c.restore();
+      c.globalAlpha = 1;
+      if (m.mod === 'veloz') { petPx(c, '#ffffff', x - 12 * (dir || 1), y - 8, 4, 1); petPx(c, '#ffffff', x - 14 * (dir || 1), y - 5, 3, 1); }
+      const left = Math.max(0, 1 - (D.hp.get(m.id) || 0) / m.hp), bw = m.kind === 'chefe' ? 16 : 10;
+      if (left < 1) {  // a vida que falta: uma barrinha fina em cima dele
+        const by = Math.round(y) - (m.kind === 'chefe' ? 27 : 19), bx = Math.round(x - bw / 2);
+        c.globalAlpha = .55; petPx(c, '#000000', bx, by, bw, 2); c.globalAlpha = 1;
+        petPx(c, left > .5 ? '#6ad06a' : left > .25 ? '#f2c14e' : '#e04a3a', bx, by, Math.max(1, Math.round(bw * left)), 2);
+      }
+    } });
+  }
+  // os golpes: do posto até o monstrinho, em 0,25 s (o especial abre um anel; o erro é um sopro)
+  const byId = new Map(rp.tracks.map(m => [m.id, m]));
+  for (let i = D.shot - 1; i >= 0 && rp.shots[i][0] > time - .25; i--) {
+    const [st, slot, id, , flag] = rp.shots[i], m = byId.get(id), f = d.team[slot];
+    if (!m || !f) continue;
+    const a = PET.actors.get(f.mine ? 'me' : f.pet), k = (time - st) / .25;
+    if (!a) continue;
+    const [mx, my] = petAlong(road, Math.min(petTrack(m, time), 100)), sx = a.x + 12, sy = a.y + 12, px = sx + (mx - sx) * k, py = sy + (my - 8 - sy) * k;
+    const color = (PET_EL[f.element] || ['', '', '#ffffff'])[3] || '#ffffff';
+    things.push({ y: 998, draw: () => {
+      if (flag === 2) { c.globalAlpha = 1 - k; petDisc(c, color, mx, my - 6, 4 + Math.round(k * 6), 2 + Math.round(k * 3)); c.globalAlpha = 1; return; }
+      if (flag === 3) { petPx(c, '#ffffff', mx + 4, my - 14 - Math.round(k * 4), 3, 1); return; }
+      petPx(c, '#1d1f27', px - 1, py - 1, flag === 1 ? 4 : 3, flag === 1 ? 4 : 3); petPx(c, color, px, py, flag === 1 ? 2 : 1, flag === 1 ? 2 : 1);
+    } });
+  }
+  things.push({ y: hy, draw: () => {  // a casa que eles defendem: o cristal do lugar, que pisca quando um monstrinho chega
+    const hit = rp.tracks.some(m => m.fate === 'casa' && time >= m.end && time < m.end + .4), k = PET_EL[petPlaceEl(d.place)] || ['#1d1f27', '#5a6670', '#8a98a4', '#e0e8f0'];
+    petBlob(c, hx + 8, hy - 2, 7, 3, ['#1d1f27', '#4a4e5a', '#6a6e7a', '#8a8e9a']);
+    petPx(c, '#1d1f27', hx + 5, hy - 17, 7, 14); petPx(c, hit ? '#ff6a5a' : k[2], hx + 6, hy - 16, 5, 12); petPx(c, hit ? '#ffd0c8' : k[3], hx + 6, hy - 16, 2, 11); petPx(c, '#ffffff', hx + 7, hy - 15);
+    for (let i = 0; i < rp.lives_max; i++) petPx(c, i < lives ? '#e0344d' : '#3a3e48', hx + 8 - Math.min(rp.lives_max, 10) + (i % 10) * 2, hy - 21 - 3 * Math.floor(i / 10), 1, 2);
+  } });
+  D.lives = Math.max(0, lives);
+  // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
+  const over = time >= rp.time, text = over ? (rp.passed ? `Passou do nível ${nint(d.level)}!` : `Não segurou o nível ${nint(d.level)}`)
+    : `${d.boss ? 'Chefão · ' : ''}Nível ${nint(d.level)} · ${plural(D.lives, 'vida', 'vidas')}`;
+  const chip = $('#pet-hud2');
+  if (chip && chip.textContent !== text) chip.textContent = text;
+}
+const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha' })[key];
+const petMonUrls = new Map();
+function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que vem
+  const key = `${kind}:${element}`;
+  if (!petMonUrls.has(key)) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 24;
+    cv.getContext('2d').drawImage(petMonster(kind, element, null, 0), -2, -3);
+    petMonUrls.set(key, cv.toDataURL());
+  }
+  return `<img class="petmini" src="${petMonUrls.get(key)}" alt="" width="48" height="48">`;
+}
+
 function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, do fundo para a frente
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
@@ -1632,11 +1821,20 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     if (PET.stale || !PET.actors.has('me')) { petCast(d, W); PET.stale = false; }
     const pose = PET.pose && Date.now() < PET.until ? PET.pose : p.mood.pose;
     const fx = PET.fx && PET.tick - PET.fx.t0 < (PET_FX_LEN[PET.fx.kind] || 0) && PET_FX[PET.fx.kind] ? PET.fx : null;
+    const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W) : null, posts = new Map();
+    if (D) for (const f of D.data.team) {  // os postos ao lado do caminho: quem defende fica lá, de frente para quem vem
+      const [px, py, dir] = petAlong(road, f.at);
+      posts.set(f.mine ? 'me' : f.pet, dir ? [px - 12, py - 30] : [px + 7, py - 18]);
+    }
+    if (D) petDefenseDraw(c, W, t, things);
     for (const a of PET.actors.values()) {
-      const roam = a.me ? !fx && ['idle', 'walk'].includes(pose) : !a.asleep;
+      const post = posts.get(a.id);
+      if (post) { [a.x, a.y] = post; a.tx = null; a.flip = true; }
+      const roam = post ? false : a.me ? !fx && ['idle', 'walk'].includes(pose) : !a.asleep;
       petWalk(a, W, !roam);
       const mod = a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : {};
-      const f = a.sprite.frames, name = mod.pose || (a.me ? (roam || a.moving ? (a.moving ? 'walk' : (t % 28 === 27 ? 'blink' : 'idle')) : pose) : a.asleep ? 'sleep' : a.moving ? 'walk' : 'idle');
+      const now = D ? petDefTime() : 0, firing = post && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
+      const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.me ? (roam || a.moving ? (a.moving ? 'walk' : (t % 28 === 27 ? 'blink' : 'idle')) : pose) : a.asleep ? 'sleep' : a.moving ? 'walk' : 'idle');
       const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0), y = Math.round(a.y) + (mod.dy || 0), flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
@@ -1702,6 +1900,7 @@ async function loadPet(quiet = false) {  // `quiet`: a releitura de fundo, que n
   if (Date.now() - PET.sayAt > 90e3) PET.brain = PET.did = null;
   renderPet();
   if (S.pet.pet && S.pet.mine && petTab === 'lugares' && !quiet) loadRanch();
+  if (S.pet.pet && S.pet.mine && S.pet.pet.scene.place !== 'rancho' && (!PET.def || PET.def.place !== S.pet.pet.scene.place)) loadDefense();
   if (PET.wantFight) { const id = PET.wantFight; PET.wantFight = null; openFight(id); }
 }
 async function loadRanch() {
@@ -1865,16 +2064,47 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
     <p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
       dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.</p></section>`;
 }
+const PET_OF = { praca: 'da Praça', vulcao: 'do Vulcão', praia: 'da Praia', bosque: 'do Bosque', pico: 'do Pico', gruta: 'da Gruta', pedreira: 'da Pedreira' };
+function petAwayText(a) {  // o que a defesa rendeu enquanto a pessoa estava fora, numa frase
+  const parts = [...(a.levels ? [plural(a.levels, 'nível novo', 'níveis novos')] : []), ...(a.coins ? [plural(a.coins, 'moeda', 'moedas')] : []),
+    ...a.items.map(i => `${nint(i.n)} ${i.label.toLowerCase()}`), ...a.gear.map(g => `${g.name} (${g.rarity_label.toLowerCase()})`)];
+  return parts.length ? `Enquanto você estava fora, a defesa rendeu ${petAnd(parts)}.` : '';
+}
+function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o recorde, o time, as últimas rodadas e o que vem
+  if (p.scene.place === 'rancho') return '';
+  const r = S.def, d = r?.defense, of = PET_OF[p.scene.place] || '';
+  const head = `<div class="blockhead"><h3>Defesa ${esc(of)}</h3>${d ? `<span class="kindchip">nível ${nint(d.level)}</span>` : ''}</div>`;
+  if (!d) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
+  const away = PET.away ? petAwayText(PET.away) : '';
+  const team = d.team.map(f => `<li>${esc(f.name)}${f.mine ? '' : ` <small>de ${esc(petOwner(f.owner))}</small>`}${f.awake ? '' : ' <small>dormindo</small>'}</li>`).join('');
+  const log = d.log.slice(0, 10).map(l => `<span class="petlog${l.passed ? '' : ' no'}" title="${l.passed ? 'passou' : 'não passou'}">${nint(l.level)}</span>`).join('');
+  const el = petPlaceEl(p.scene.place) || 'rocha';
+  const beasts = d.bestiary.filter(b => !b.mod).map(b => `<li class="${b.seen ? '' : 'later'}">${petMonImg(b.key, el)}<span class="petoptname"><b>${esc(b.label)}</b>
+    <small>${esc(b.seen ? b.text : `Aparece no nível ${b.from}.`)}</small></span></li>`).join('');
+  const mods = d.bestiary.filter(b => b.mod).map(b => `${esc(b.label.replace('Leva ', ''))} (${b.seen ? esc(b.text.toLowerCase().replace(/\.$/, '')) : `nível ${nint(b.from)}`})`);
+  return `<section class="panel tradegroup petpane">${head}
+    ${away ? `<p class="petaway">${esc(away)}</p>` : ''}
+    <dl class="petsheet">
+      <div><dt>Recorde</dt><dd>${d.best ? `nível ${nint(d.best)}` : 'nenhum nível ainda'}<small>${d.holding ? `O time de agora não passa do ${nint(d.level)}: ele segura o ${nint(d.best)}, e a cada dez rodadas rende um pouco. Treino, equipamento ou um amigo aqui empurram o muro.` : 'Cada rodada que passa abre o próximo nível.'}</small></dd></div>
+      <div><dt>Time</dt><dd><ul class="petteam">${team}</ul><small>Os bichinhos acordados de quem você pode ver que estão aqui ajudam, até três. Quem ajuda ganha uma moeda por nível.</small></dd></div>
+      ${log ? `<div><dt>Rodadas</dt><dd><span class="petlogs">${log}</span><small>As últimas, da mais nova para a mais velha; em vermelho, as que não passaram.</small></dd></div>` : ''}
+    </dl>
+    ${kvHead('Os monstrinhos')}<ul class="petshoplist petbeasts">${beasts}</ul>
+    <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p>
+    <p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
+      a destreza o alcance, a inteligência o golpe especial (que acerta todos em volta), a defesa a lentidão em volta dele e a vida, as vidas da casa. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
+}
 function petPlacesHtml(p) {  // os lugares: onde ele está, o que cada um dá e quem está por lá
   const here = p.places.find(x => x.here), stay = p.stay;
   const staying = stay ? `Aqui ele ganha afinidade com ${esc(stay.element)} (${nint(stay.aff)} até agora) e acha ${esc(stay.item.toLowerCase())} (${nint(stay.finds)} de ${nint(stay.max)}).`
     : here?.key === 'rancho' ? 'No rancho ele descansa e sara mais rápido.' : 'Aqui a alegria cai mais devagar.';
   const rows = p.places.map(x => `<li><span class="runrow petrow still">${petPlaceImg(x.key)}<span class="rinfo">
       <span class="rtitle"><b>${esc(x.label)}</b>${x.here ? '<span class="kindchip">ele está aqui</span>' : ''}</span>
-      <small class="petblock">${esc(x.text)}</small>${x.pets ? `<small>${plural(x.pets, 'bichinho de outra conta', 'bichinhos de outras contas')}</small>` : ''}</span></span>
+      <small class="petblock">${esc(x.text)}</small>${x.pets ? `<small>${plural(x.pets, 'bichinho de outra conta', 'bichinhos de outras contas')}</small>` : ''}
+      ${x.key !== 'rancho' ? `<small>${x.best ? `Defesa: recorde no nível ${nint(x.best)}` : 'Defesa: nenhum nível ainda'}</small>` : ''}</span></span>
     <span class="rowacts">${x.here ? '' : `<button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${x.key}"${p.asleep ? ' disabled' : ''}>Ir</button>`}</span></li>`).join('');
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
-    <p class="kvnote petcommon">${staying} A viagem gasta um pouco de energia.</p>
+  return `${petDefenseHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
+    <p class="kvnote petcommon">${staying} Fora do rancho, ele defende o lugar dos monstrinhos. A viagem gasta um pouco de energia.</p>
     <ul class="slist listrows petplaces">${rows}</ul></section>${petRanchHtml(p)}`;
 }
 function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qualquer lugar
@@ -1928,7 +2158,8 @@ function petHatchHtml(d) {  // sem bichinho: escolher a pipeline (o ovo), dar o 
     ${petHallHtml(d)}`;
 }
 const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
-  <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><div class="pethud" id="pet-hud"></div></div>
+  <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><div class="pethud" id="pet-hud"></div>
+    <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div></div>
   <div id="pet-under"></div></section>`;
 function renderPet() {
   const box = $('#home-bichinho'), d = S.pet;
@@ -1985,7 +2216,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
     S.pet = d;
     petSay(d.result);
     PET.menu = null;
-    if (action === 'ir') { PET.actors = new Map(); PET.pick = null; PET.enter = -1; if (petTab === 'lugares') loadRanch(); }
+    if (action === 'ir') { PET.actors = new Map(); PET.pick = null; PET.enter = -1; PET.def = S.def = null; PET.defAt = 0; if (petTab === 'lugares') loadRanch(); loadDefense(); }
   } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); }  // "está de barriga cheia": é ele respondendo
   PET.busy = false;
   if (btn?.isConnected) btn.disabled = false;

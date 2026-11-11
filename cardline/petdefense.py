@@ -1,0 +1,502 @@
+"""A defesa dos lugares: um tower defense sem fim, que anda sozinho enquanto o bichinho está lá (como os jogos idle).
+
+- **O caminho:** os monstrinhos entram por um lado do lugar e andam até a casa do outro lado; o bichinho fica num dos
+  quatro postos ao lado do caminho e bate em quem passa perto. Cada um que chega na casa tira vidas; o nível passa
+  quando sobra alguma.
+- **Os níveis não acabam:** a vida dos monstrinhos cresce 7,5% por nível (`GROWTH`), vêm mais deles por leva e mais
+  levas por nível, e os tipos novos chegam aos poucos (o morcego no 4, o besouro no 8, a assombração no 15, o cogumelo
+  no 25, a lesma de cristal no 40). Do 50 em diante as levas ganham jeitos (veloz, blindado, gigante, esquivo,
+  furioso). A cada dez níveis vem um chefão.
+- **O bichinho é a torre:** a força dá o dano, a velocidade o ritmo, a destreza o alcance e o golpe crítico, a
+  inteligência o golpe especial (que acerta todos em volta e atravessa a casca), a defesa a lentidão em volta dele e a
+  vida, as vidas da casa. O elemento pesa como na luta (forte, fraco), e o equipamento multiplica (o poder dele cresce
+  como os monstrinhos: o item achado num nível alto vale lá).
+- **Os amigos ajudam:** os bichinhos das contas que a pessoa pode ver e que estão no mesmo lugar (acordados) ocupam os
+  outros três postos e batem junto. Quem ajuda ganha uma moeda por nível que ajudou a passar.
+- **O tempo:** cada rodada leva `LEVEL_TIME` segundos. A defesa anda quando alguém olha e na varredura do servidor, até
+  `CAP` sem ninguém (o resto se perde, como nos jogos idle). Passou, o próximo nível; não passou, ele fica segurando o
+  último que passou e ganha um pouco a cada `FARM_EVERY` rodadas. Com o mesmo time, o mesmo nível dá sempre o mesmo
+  resultado: a conta não repete a simulação que já falhou.
+- **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando) e
+  equipamento; o chefão sempre dá equipamento e comida rara.
+
+A simulação é determinística (o lugar, o nível e o time): a página reprisa a rodada de agora pelo mesmo cálculo.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import sqlite3
+import zlib
+from collections import Counter
+from datetime import datetime
+
+from . import auth, feed, notify, pet, petgear
+
+PATH = 100.0  # o comprimento do caminho
+SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
+HELPERS = 3
+DT = .2  # o passo da simulação, em segundos
+LEVEL_TIME = 100.0  # o tempo de uma rodada
+CAP = 12 * 3600.0  # o máximo que a defesa anda sem ninguém
+FARM_EVERY = 10  # as rodadas sem passar que valem um pouco de moedas
+LIVES, LIVES_MAX = 10, 30  # as vidas da casa (e o teto com a vida do bichinho)
+GROWTH = 1.075  # o quanto a vida dos monstrinhos cresce por nível
+BASE_HP = 8.0
+SPLASH = 6.0  # o raio do golpe especial, no caminho
+LOG = 12  # as últimas rodadas que a página mostra
+# os monstrinhos: a vida (vezes a do nível), a velocidade, a casca (o que ela segura do golpe), a esquiva, o que
+# regenera por segundo, se voa (a lentidão não pega), em quantos se divide ao cair e o nível em que aparece
+MONSTERS = {
+    "gosma": {"label": "Gosma", "hp": 1.0, "speed": 8.0, "from": 1, "text": "Devagar e sem defesa."},
+    "morcego": {"label": "Morcego", "hp": .55, "speed": 14.0, "fly": True, "from": 4, "text": "Rápido e voa: a lentidão não pega."},
+    "besouro": {"label": "Besouro", "hp": 1.6, "speed": 6.0, "armor": .45, "from": 8,
+                "text": "A casca segura quase metade do golpe; o especial atravessa."},
+    "fantasma": {"label": "Assombração", "hp": .9, "speed": 9.0, "dodge": .3, "from": 15,
+                 "text": "Desvia de um golpe em três; o especial não erra."},
+    "cogumelo": {"label": "Cogumelo", "hp": 1.3, "speed": 7.0, "split": 2, "from": 25, "text": "Cai e vira dois pequenos."},
+    "lesma": {"label": "Lesma de cristal", "hp": 2.6, "speed": 4.5, "regen": .02, "from": 40, "text": "Fecha as feridas com o tempo."},
+}
+BOSS = {"label": "Chefão", "hp": 14.0, "speed": 4.0, "armor": .25, "lives": 5, "text": "A cada dez níveis. Vale cinco vidas."}
+SPROUT = {"label": "Cogumelinho", "hp": .3, "speed": 9.0}
+MODS = {  # os jeitos das levas de nível alto: a partir de que nível e o que mudam
+    "veloz": {"label": "veloz", "from": 50, "speed": 1.3},
+    "blindado": {"label": "blindado", "from": 100, "armor": .2},
+    "gigante": {"label": "gigante", "from": 150, "hp": 2.0, "speed": .8},
+    "esquivo": {"label": "esquivo", "from": 200, "dodge": .15},
+    "furioso": {"label": "furioso", "from": 300, "fly": True},
+}
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
+
+
+def hp_at(level: int) -> float:
+    return BASE_HP * GROWTH ** (level - 1)
+
+
+def roster(place: str, level: int) -> list[dict]:
+    """Os monstrinhos do nível, na ordem em que entram: o mesmo lugar e o mesmo nível dão sempre os mesmos."""
+    rng = random.Random(zlib.crc32(f"defesa:{place}:{level}".encode()))
+    home = pet.PLACES.get(place, {}).get("element")
+    kinds = [k for k, m in MONSTERS.items() if level >= m["from"]]
+    mods = [k for k, m in MODS.items() if level >= m["from"]]
+    waves = 3 + (level >= 60) + (level >= 180)
+    per = 4 + min(9, level // 12)  # mais monstrinhos por leva, e mais juntos, conforme o nível sobe
+    gap = max(.7, 1.6 - level / 250)
+    base = hp_at(level)
+    out, t = [], 0.0
+    for _ in range(waves):
+        mix = rng.sample(kinds, min(len(kinds), 1 + (level >= 12)))
+        mod = rng.choice(mods) if mods and rng.random() < min(.7, .2 + level / 500) else None
+        for i in range(per):
+            out.append(_monster(mix[i % len(mix)], MONSTERS[mix[i % len(mix)]], base, t, home if home and rng.random() < .7 else rng.choice(pet.WHEEL), mod))
+            t += gap
+        t += 3.0
+    if level % 10 == 0:
+        out.append(_monster("chefe", BOSS, base * (1 + level / 200), t, home or rng.choice(pet.WHEEL), None))
+    return out
+
+
+def _monster(kind: str, spec: dict, base: float, t: float, element: str, mod: str | None) -> dict:
+    m = MODS.get(mod, {})
+    return {"t": round(t, 2), "kind": kind, "element": element, "mod": mod, "hp": base * spec["hp"] * m.get("hp", 1.0),
+            "speed": spec["speed"] * m.get("speed", 1.0), "armor": min(.7, spec.get("armor", 0.0) + m.get("armor", 0.0)),
+            "dodge": min(.5, spec.get("dodge", 0.0) + m.get("dodge", 0.0)), "regen": spec.get("regen", 0.0),
+            "fly": bool(spec.get("fly") or m.get("fly")), "split": spec.get("split", 0), "lives": spec.get("lives", 1)}
+
+
+# --- o time ---------------------------------------------------------------------------------------
+
+def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str) -> dict:
+    """O bichinho como torre: o que cada força vira na defesa. O equipamento soma nas forças e multiplica o golpe."""
+    stats = dict(state["stats"])
+    if item:
+        for stat, n in petgear.bonus(item).items():
+            stats[stat] += n
+    power = petgear.power(item, row["element"]) if item else 1.0
+    sick = state["health"] < 30
+    cond = (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0)
+    home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
+    awake = not pet.asleep(state, now)
+    return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
+            "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
+            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home, 3) if awake else 0.0,
+            "rate": round(.8 * (1 + stats["velocidade"] / 300), 3), "reach": round(9 + stats["destreza"] / 45, 2),
+            "crit": round(min(.4, stats["destreza"] / 2500), 3), "every": max(3, 7 - int(stats["inteligencia"] // 150)),
+            "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home, 3) if awake else 0.0,
+            "slow": round(min(.35, stats["defesa"] / 2000), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0}
+
+
+def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
+    """Quem defende: o bichinho do dono no primeiro posto e, nos outros, os bichinhos acordados das contas que ele pode
+    ver e que estão no mesmo lugar (primeiro os de quem ele segue, depois os mais fortes)."""
+    place = state["place"]
+    out = [fighter(row, state, petgear.worn(con, row["id"]), now, True, place)]
+    user = auth.get_user(con, row["user_id"])
+    ids = (feed.visible(con, user) - {row["user_id"]}) if user else set()
+    if not ids:
+        return out
+    close = feed.following(con, row["user_id"])
+    rows = con.execute(f"SELECT * FROM pets WHERE retired_at IS NULL AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
+                       (place, *ids)).fetchall()
+    helpers = []
+    for other in rows:
+        theirs = pet._open(other, now)
+        if theirs["dead"] or pet.asleep(theirs, now):
+            continue
+        helpers.append(fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place))
+    helpers.sort(key=lambda f: (f["user"] not in close, -f["dmg"] * f["rate"], f["pet"]))
+    return out + helpers[:HELPERS]
+
+
+def signature(fighters: list[dict]) -> str:
+    """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
+    return ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:{f['element']}:{f['element2']}"
+                    for f in fighters)
+
+
+def _edge(f: dict, m: dict) -> float:
+    k = {1: 1.3, -1: .75, 0: 1.0}[pet.edge(f["element"], m["element"])]
+    if f["element2"] and pet.edge(f["element2"], m["element"]) > 0:
+        k += .1
+    return k
+
+
+# --- a rodada -------------------------------------------------------------------------------------
+
+def simulate(place: str, level: int, fighters: list[dict], record: bool = False) -> dict:
+    """Uma rodada: os monstrinhos andam, cada posto bate no mais adiantado que está no alcance dele, e quem chega na casa
+    tira vidas. Com `record`, guarda o caminho de cada monstrinho e cada golpe, para a página reprisar."""
+    queue = roster(place, level)
+    sig = signature(fighters)
+    rng = random.Random(zlib.crc32(f"{place}:{level}:{sig}".encode()))
+    posts = [(SLOTS[i], f) for i, f in enumerate(fighters[:len(SLOTS)])]
+    zones = [(p - f["reach"], p + f["reach"], f["slow"]) for p, f in posts if f["awake"]]
+    lives = lives_max = LIVES + (fighters[0]["lives"] if fighters else 0)
+    cool, hits = [0.0] * len(posts), [0] * len(posts)
+    active: list[dict] = []
+    tracks: list[dict] = []
+    shots: list[list] = []
+    nxt, t, kills, leaks, uid = 0, 0.0, 0, 0, 0
+
+    def spawn(m: dict, x: float, at: float) -> None:
+        nonlocal uid
+        uid += 1
+        one = dict(m, id=uid, x=x, max=m["hp"], f=None, keys=[[round(at, 1), round(x, 1)]], t0=round(at, 1))
+        active.append(one)
+        if record:
+            tracks.append(one)
+
+    def slow_at(x: float) -> float:
+        return max((s for a, b, s in zones if a <= x <= b), default=0.0)
+
+    while t < LEVEL_TIME:
+        while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
+            spawn(queue[nxt], 0.0, t)
+            nxt += 1
+        if nxt >= len(queue) and not active:
+            break
+        for m in active:  # andar
+            f = 1.0 if m["fly"] else 1.0 - slow_at(m["x"])
+            if record and f != m["f"] and m["f"] is not None:
+                m["keys"].append([round(t, 1), round(m["x"], 1)])
+            m["f"] = f
+            m["x"] += m["speed"] * f * DT
+            if m["regen"] and m["hp"] > 0:
+                m["hp"] = min(m["max"], m["hp"] + m["max"] * m["regen"] * DT)
+        for m in [m for m in active if m["x"] >= PATH]:  # chegou na casa
+            lives -= m["lives"]
+            leaks += 1
+            m.update(end=round(t + DT, 1), fate="casa")
+            m["keys"].append([m["end"], PATH])
+        active = [m for m in active if m["x"] < PATH]
+        for i, (p, f) in enumerate(posts):  # bater
+            cool[i] = max(0.0, cool[i] - DT)
+            if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0:
+                continue
+            near = [m for m in active if m["hp"] > 0 and p - f["reach"] <= m["x"] <= p + f["reach"]]
+            if not near:
+                continue
+            target = max(near, key=lambda m: (m["x"], -m["id"]))
+            cool[i] = 1 / f["rate"]
+            hits[i] += 1
+            if hits[i] % f["every"] == 0:  # o especial: todo mundo em volta, sem casca nem esquiva
+                for m in active:
+                    if m["hp"] > 0 and abs(m["x"] - target["x"]) <= SPLASH:
+                        dmg = f["splash"] * _edge(f, m)
+                        m["hp"] -= dmg
+                        if record:
+                            shots.append([round(t, 1), i, m["id"], round(dmg, 1), 2])
+                continue
+            if target["dodge"] and rng.random() < target["dodge"]:
+                if record:
+                    shots.append([round(t, 1), i, target["id"], 0, 3])
+                continue
+            crit = rng.random() < f["crit"]
+            dmg = f["dmg"] * _edge(f, target) * (1 - target["armor"]) * (2 if crit else 1)
+            target["hp"] -= dmg
+            if record:
+                shots.append([round(t, 1), i, target["id"], round(dmg, 1), 1 if crit else 0])
+        for m in [m for m in active if m["hp"] <= 0]:  # quem caiu (o cogumelo vira dois pequenos)
+            kills += 1
+            m.update(end=round(t + DT, 1), fate="caiu")
+            m["keys"].append([m["end"], round(m["x"], 1)])
+            for k in range(m["split"]):
+                child = dict(m, kind="cogumelinho", hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0)
+                spawn(child, max(0.0, m["x"] - 2 * k), t + DT)
+        active = [m for m in active if m["hp"] > 0]
+        t += DT
+    for m in active:  # o tempo acabou: os que ainda andam chegam na casa
+        lives -= m["lives"]
+        leaks += 1
+        m.update(end=round(t, 1), fate="casa")
+        m["keys"].append([m["end"], round(m["x"], 1)])
+    out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
+           "time": round(t, 1), "monsters": len(queue)}
+    if record:
+        out["tracks"] = [{"id": m["id"], "kind": m["kind"], "element": m["element"], "mod": m["mod"], "hp": round(m["max"], 1),
+                          "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate")} for m in tracks]
+        out["shots"] = shots
+    return out
+
+
+# --- o andamento ----------------------------------------------------------------------------------
+
+OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque": "do Bosque", "pico": "do Pico", "gruta": "da Gruta",
+      "pedreira": "da Pedreira"}
+GEAR_DROP = .1  # a chance de equipamento num nível novo (o chefão sempre dá)
+FOOD_DROP, RARE_DROP = .25, .05  # a comida do lugar e a rara, num nível novo
+FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
+
+
+def places() -> tuple[str, ...]:
+    return tuple(k for k in pet.PLACES if k != "rancho")
+
+
+def load(con: sqlite3.Connection, user_id: int, place: str) -> dict:
+    row = con.execute("SELECT * FROM pet_defense WHERE user_id = ? AND place = ?", (user_id, place)).fetchone()
+    if row is None:
+        return {"user_id": user_id, "place": place, "level": 1, "best": 0, "since": None, "state": {}}
+    return {"user_id": row["user_id"], "place": place, "level": row["level"], "best": row["best"], "since": row["since"],
+            "state": json.loads(row["state"])}
+
+
+def store(con: sqlite3.Connection, d: dict, now: float) -> None:
+    con.execute("INSERT INTO pet_defense(user_id, place, level, best, since, state, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(user_id, place) DO UPDATE SET level = excluded.level, best = excluded.best, since = excluded.since,"
+                " state = excluded.state, updated_at = excluded.updated_at",
+                (d["user_id"], d["place"], d["level"], d["best"], d["since"], json.dumps(d["state"]), _iso(now)))
+
+
+def arrive(con: sqlite3.Connection, user_id: int, place: str, now: float) -> None:
+    """O bichinho chegou num lugar: a defesa de lá começa a contar agora (o nível e o recorde ficam de antes)."""
+    if place in OF:
+        d = load(con, user_id, place)
+        d["since"] = now
+        store(con, d, now)
+
+
+def leave(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> None:
+    """O bichinho vai embora: a defesa de lá anda até agora e para."""
+    d, _ = advance(con, row, state, now)
+    if d is not None:
+        d["since"] = None
+        store(con, d, now)
+
+
+def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> tuple[dict | None, bool]:
+    """Leva a defesa do lugar onde ele está até `now`: as rodadas que couberam desde a última conta (até `CAP`). Muda o
+    estado do bichinho (as moedas, a comida, a experiência), e quem chama grava. Devolve a defesa (None no rancho) e se
+    algo mudou no bichinho."""
+    place = state["place"]
+    if place not in OF or state["dead"]:
+        return None, False
+    d = load(con, row["user_id"], place)
+    if d["since"] is None:
+        d["since"] = now
+        store(con, d, now)
+        return d, False
+    d["since"] = max(d["since"], now - CAP)
+    rounds = int((now - d["since"]) // LEVEL_TIME)
+    if rounds <= 0:
+        return d, False
+    fighters = team(con, row, state, now)
+    st = d["state"]
+    changed = False
+    if any(f["awake"] for f in fighters):  # dormindo e sem ninguém por perto, a defesa espera
+        sig = signature(fighters)
+        for i in range(rounds):
+            at = d["since"] + (i + 1) * LEVEL_TIME
+            if st.get("fail") == [d["level"], sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
+                changed |= _farm(con, row, state, d, rounds - i, at)
+                break
+            res = simulate(place, d["level"], fighters)
+            st["log"] = ([{"level": res["level"], "passed": res["passed"], "lives": res["lives"], "lives_max": res["lives_max"],
+                           "at": _iso(at)}] + st.get("log", []))[:LOG]
+            if res["passed"]:
+                _reward(con, row, state, d, fighters, at)
+                d["best"] = max(d["best"], d["level"])
+                d["level"] += 1
+                st.pop("fail", None)
+            else:
+                st["fail"] = [d["level"], sig]
+                _farm(con, row, state, d, 1, at)
+            changed = True
+    d["since"] += rounds * LEVEL_TIME
+    store(con, d, now)
+    return d, changed
+
+
+def _away(d: dict) -> dict:
+    return d["state"].setdefault("away", {"levels": 0, "coins": 0, "items": {}, "gear": []})
+
+
+def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fighters: list[dict], at: float) -> None:
+    """O que um nível novo rende: moedas, às vezes a comida do lugar (e a rara), às vezes equipamento do nível dele. O
+    chefão sempre dá equipamento e comida rara. Quem ajudou ganha o crédito (uma moeda por nível, quando o dono dele olhar)."""
+    level, place = d["level"], d["place"]
+    rng = random.Random(zlib.crc32(f"premio:{row['user_id']}:{place}:{level}".encode()))
+    away = _away(d)
+    coins = 2 + level // 5
+    state["coins"] += coins
+    away["coins"] += coins
+    away["levels"] += 1
+    boss = level % 10 == 0
+    home = pet.PLACES[place].get("element")
+    got: Counter = Counter()
+    if rng.random() < FOOD_DROP:
+        got[pet.PLACES[place].get("item", "biscoito")] += 1
+    if boss or rng.random() < RARE_DROP:
+        got[pet.RARE_OF[home or rng.choice(pet.WHEEL)]] += 1
+    if boss:
+        roll = rng.random()
+        if roll < .03:
+            got["nectar"] += 1
+        elif roll < .18:
+            got["bolo"] += 1
+    for key, n in got.items():
+        state["items"][key] = state["items"].get(key, 0) + n
+        away["items"][key] = away["items"].get(key, 0) + n
+    if level % 2 == 0:
+        state["xp"] += 1
+    if boss or rng.random() < GEAR_DROP:
+        item = petgear.make(rng, level, 1 if boss else 0, home if rng.random() < .5 else None)
+        item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)
+        if item_id:
+            away["gear"].append(item_id)
+            if item["rarity"] in ("epico", "lendario"):
+                label = petgear.RARITIES[item["rarity"]]["label"].lower()
+                notify.add(con, row["user_id"], "pet", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)}.",
+                           link="#/inicio/bichinho")
+                pet._event(con, row, "gear", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)} (nível {level}).", at)
+    if boss:
+        pet._event(con, row, "defense", f"{row['name']} passou do nível {level} na defesa {OF[place]}.", at)
+    day = datetime.fromtimestamp(at).date().isoformat()
+    for f in fighters[1:]:
+        con.execute("INSERT INTO pet_assists(helper_pet, helper_user, owner_user, place, day, levels) VALUES (?, ?, ?, ?, ?, 1)"
+                    " ON CONFLICT(helper_pet, owner_user, place, day) DO UPDATE SET levels = levels + 1",
+                    (f["pet"], f["user"], row["user_id"], place, day))
+
+
+def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, rounds: int, at: float) -> bool:
+    """Segurando o último nível que passou: a cada `FARM_EVERY` rodadas, um pouco de moedas e uma chance pequena de
+    equipamento daquele nível."""
+    st = d["state"]
+    st["farm"] = st.get("farm", 0) + rounds
+    paid = False
+    while st["farm"] >= FARM_EVERY and d["best"] > 0:
+        st["farm"] -= FARM_EVERY
+        st["farmed"] = st.get("farmed", 0) + 1
+        coins = 1 + d["best"] // 10
+        state["coins"] += coins
+        _away(d)["coins"] += coins
+        rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
+        if rng.random() < FARM_GEAR:
+            item = petgear.make(rng, d["best"], 0, pet.PLACES[d["place"]].get("element") if rng.random() < .5 else None)
+            if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}", at)):
+                _away(d)["gear"].append(item_id)
+        paid = True
+    return paid
+
+
+def collect(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A ajuda que o bichinho deu na defesa de outras contas vira moedas (uma por nível), com uma linha no diário."""
+    found = con.execute("SELECT * FROM pet_assists WHERE helper_pet = ? AND levels > paid", (row["id"],)).fetchall()
+    people: dict = {}
+    for a in found:
+        n = a["levels"] - a["paid"]
+        state["coins"] += n
+        con.execute("UPDATE pet_assists SET paid = levels WHERE helper_pet = ? AND owner_user = ? AND place = ? AND day = ?",
+                    (a["helper_pet"], a["owner_user"], a["place"], a["day"]))
+        who = feed._person(con, a["owner_user"], people)
+        name = f"@{who['handle']}" if who.get("handle") else who.get("name") or "alguém"
+        pet._event(con, row, "assist", f"{row['name']} ajudou {name} a passar {n} níve{'is' if n != 1 else 'l'} na defesa "
+                   f"{OF.get(a['place'], '')}: +{n} moeda{'s' if n != 1 else ''}.", now, ref=f"{a['owner_user']}:{a['place']}:{a['day']}:{a['levels']}")
+    return bool(found)
+
+
+# --- a tela ---------------------------------------------------------------------------------------
+
+def records(con: sqlite3.Connection, user_id: int) -> dict[str, dict]:
+    return {r["place"]: {"best": r["best"], "level": r["level"]} for r in con.execute(
+        "SELECT place, best, level FROM pet_defense WHERE user_id = ?", (user_id,))}
+
+
+def bestiary(level: int) -> list[dict]:
+    """Os monstrinhos que já aparecem até este nível, e os que vêm logo depois."""
+    out = [{"key": k, "label": m["label"], "text": m["text"], "from": m["from"], "seen": level >= m["from"]} for k, m in MONSTERS.items()]
+    out.append({"key": "chefe", "label": BOSS["label"], "text": BOSS["text"], "from": 10, "seen": level >= 10})
+    out += [{"key": k, "label": f"Leva {m['label']}", "text": _MOD_TEXT[k], "from": m["from"], "seen": level >= m["from"], "mod": True}
+            for k, m in MODS.items()]
+    return out
+
+
+_MOD_TEXT = {"veloz": "Um terço mais rápida.", "blindado": "Casca mais grossa.", "gigante": "O dobro de vida, mais devagar.",
+             "esquivo": "Desvia mais.", "furioso": "Nada a deixa lenta."}
+
+
+def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
+    """A defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time, o que rendeu enquanto a pessoa
+    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `since`)."""
+    found = pet._living(con, user.id, now)
+    if found is None:
+        return {"defense": None, "records": records(con, user.id)}
+    row, state = found
+    with con:
+        before = pet.stage_of(state["xp"])[0]
+        d, changed = advance(con, row, state, now)
+        changed |= collect(con, row, state, now)
+        away = d["state"].pop("away", None) if d else None
+        if d and away:
+            store(con, d, now)
+        if changed:
+            pet._grow(con, row, state, before, now)
+            pet._save(con, row, state, now)
+    if d is None:
+        return {"defense": None, "records": records(con, user.id)}
+    fighters = team(con, row, state, now)
+    replay = simulate(d["place"], d["level"], fighters, record=True)
+    people: dict = {}
+    gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
+                                                      away["gear"]).fetchall()] if away and away["gear"] else []
+    return {"defense": {
+        "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
+        "since": d["since"], "now": now, "round": LEVEL_TIME, "holding": d["state"].get("fail", [None])[0] == d["level"],
+        "boss": d["level"] % 10 == 0, "log": d["state"].get("log", []),
+        "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i, "at": SLOTS[i],
+                  "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
+                  "reach": f["reach"], "slow": f["slow"], "power": f["power"]} for i, f in enumerate(fighters)],
+        "replay": replay, "path": PATH,
+        "away": {"levels": away["levels"], "coins": away["coins"],
+                 "items": [{"key": k, "label": pet.ITEMS[k]["label"], "n": n} for k, n in away["items"].items()],
+                 "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"]) else None,
+        "bestiary": bestiary(d["level"]),
+    }, "records": records(con, user.id)}
+
+
+def forget(con: sqlite3.Connection, user_id: int) -> None:
+    con.execute("DELETE FROM pet_defense WHERE user_id = ?", (user_id,))
+    con.execute("DELETE FROM pet_assists WHERE ? IN (helper_user, owner_user)", (user_id,))

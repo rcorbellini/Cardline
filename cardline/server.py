@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import pet as pet_mod
+from . import petdefense as pet_defense_mod
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
@@ -1531,6 +1532,11 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         pet_call(pet_mod.retire, c, me())
         return pet_mod.view(c, me(), viewer().user)
+
+    @app.get("/api/pet/defense")
+    def pet_defense():
+        """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
+        return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
 
     @app.get("/api/pet/gear")
     def pet_gear():

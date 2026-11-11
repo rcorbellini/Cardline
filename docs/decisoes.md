@@ -1616,6 +1616,24 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   rende mais no bichinho do mesmo elemento. O baú é da conta e fica quando ele morre: assim a morte dói, mas o progresso
   de longo prazo não some. O primeiro item vem de presente, para a pessoa ver como funciona. O equipamento conta na
   luta, mas só até o teto das forças (999): o desafio continua sendo de bichinho contra bichinho.
+- **A defesa é a dos lugares que já existiam** (menos o rancho, que é a casa): cada lugar tem o seu nível por conta, e
+  os monstrinhos de lá são mais do elemento do lugar, então escolher o lugar é estratégia (o de Maré vai bem no
+  Vulcão). O bichinho estar no lugar é o "colocar para defender": não há botão a mais.
+- **Níveis sem fim, no ritmo de um jogo idle:** a vida dos monstrinhos cresce 7,5% por nível e o poder do equipamento
+  7% por nível. O item achado no muro empurra o muro, mas cada vez menos: lá pelo nível 150 o comum já não basta, e do
+  400 em diante só o lendário, a forja, as forças altas e os amigos levam adiante. As levas novas (tipos e jeitos) vão
+  chegando até o 300, para o jogo mudar com o tempo. A rodada leva 100 segundos (36 níveis por hora, no máximo) e anda
+  até 12 horas sem ninguém: voltar duas vezes por dia rende tudo.
+- **O resultado é do servidor.** A simulação é determinística, e a página só reprisa a rodada que o servidor simulou: a
+  cena nunca mostra um resultado diferente do que conta. Ao contrário do mini jogo, aqui não há nota do navegador.
+- **Os amigos ajudam por estar lá:** os bichinhos acordados das contas que o dono pode ver (a regra de sempre), no
+  mesmo lugar, até três, primeiro os de quem ele segue. Ajudar não custa nada ao ajudante e rende uma moeda por nível,
+  creditada quando o dono dele olhar (a defesa de um nunca grava no bichinho do outro). Como dois amigos no mesmo lugar
+  se ajudam ao mesmo tempo, combinar de ir junto vale a pena.
+- **Dormindo**, ele não defende; sozinho e dormindo, a defesa espera (não rende nem perde). Doente ou com fome, bate
+  mais fraco. A defesa não gasta energia nem machuca: o que cobra é o cuidado de sempre.
+- **Em aberto:** os números da defesa (a vida dos monstrinhos, o que cada força vale, as recompensas, as 12 horas)
+  foram calibrados com bichinhos de teste; o ranking dos recordes entre os amigos ficou de fora.
 
 ## Em aberto (do dono)
 

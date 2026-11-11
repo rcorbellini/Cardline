@@ -337,6 +337,18 @@ bichinhos dos outros e, sem cuidado, **morre**.
   lugares. Vem das pipelines (às vezes; com carta rara, sempre) e da defesa; a forja sobe o nível com moedas, e
   desmontar vira moedas. O baú é da conta (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de
   presente.
+- **A defesa dos lugares** (fora do rancho): os monstrinhos entram por um lado do lugar e andam pelo caminho até a casa
+  do outro lado; o bichinho fica num posto ao lado do caminho e bate em quem passa. A força dá o golpe, a velocidade o
+  ritmo, a destreza o alcance e o crítico, a inteligência o golpe especial (acerta todos em volta e atravessa a casca),
+  a defesa a lentidão em volta dele e a vida, as vidas da casa; o elemento pesa como na luta, e o equipamento
+  multiplica. **Os níveis não acabam:** a vida dos monstrinhos cresce 7,5% por nível, vêm mais deles, os tipos novos
+  chegam aos poucos (gosma, morcego, besouro, assombração, cogumelo, lesma de cristal), um chefão a cada dez níveis, e do
+  50 em diante as levas ganham jeitos (veloz, blindado, gigante, esquivo, furioso). **Anda sozinha**, como os jogos
+  idle: uma rodada a cada 100 segundos enquanto ele está lá, até 12 horas sem você olhar. Passou, o próximo nível (com
+  moedas, às vezes comida e equipamento; o chefão sempre dá equipamento e comida rara); não passou, ele segura o último
+  e rende um pouco a cada dez rodadas. **Os amigos ajudam:** os bichinhos acordados das contas que você pode ver e que
+  estão no mesmo lugar ocupam os outros três postos, e quem ajuda ganha uma moeda por nível. Cada lugar tem o seu
+  nível e o seu recorde, por conta, e eles ficam quando o bichinho se vai.
 - **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra, e não é fixo. Ele tem uma afinidade com cada um, que vem das
   cartas das pipelines, do que come e de onde passa o tempo; o maior é o elemento dele, e o segundo, quando chega perto,
   aparece na cor. Cada elemento puxa uma força no treino e segura outra, muda o que ele sente (o de Brasa liga menos para
@@ -1011,6 +1023,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá, os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}` choca o ovo (sem `run_id`: o ovo do rancho); `{"name": "…"}` muda o nome (até 16 caracteres) |
 | POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da loja) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
+| GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |

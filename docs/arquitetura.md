@@ -192,6 +192,7 @@ vídeo pronto, e onde cada coisa mora.
 | `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), troca concluída (`trade`, de `sync_trades`, com a outra pessoa em `data.other`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
 | `reactions` | a reação 🔥 de cada conta num card |
 | `comments` | os comentários de cada card do feed (até 280 caracteres); apagam quem escreveu, o dono do card e o administrador |
+| `pet_defense`, `pet_assists` | a defesa de cada lugar, por conta (`petdefense.py`): o nível de agora, o recorde, o começo da rodada (`since`) e, num JSON, a última falha, as últimas rodadas e o que rendeu; e a ajuda de um bichinho na defesa de outra conta, por dia, que vira moedas para ele |
 | `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
 | `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
@@ -278,6 +279,16 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   o tipo, o desenho, a raridade, o nível, a pedra e a semente; o nome, o material, os bônus e o poder saem disso
   (`describe`). O desenho do bichinho recebe o tipo, o desenho e as cores (`petart.sprite(gear=...)`). Morrer ou se
   aposentar devolve o item ao baú (`release`); o baú cheio desmonta o pior comum para caber o novo.
+- **A defesa** (`petdefense.py`, tabelas `pet_defense` e `pet_assists`): cada conta tem um nível e um recorde por lugar.
+  A rodada é uma simulação de 0,2 em 0,2 segundo num caminho de 100 unidades (`simulate`): os monstrinhos do nível
+  (`roster`, sempre os mesmos para o lugar e o nível) andam, cada posto bate no mais adiantado que está no alcance
+  dele, e quem chega na casa tira vidas. O resultado depende só do lugar, do nível e do time (`signature`), então a
+  conta guarda a última falha e não simula de novo o que já falhou (`state.fail`). O andamento (`advance`) é como o
+  tempo do bichinho: anda quando o dono olha, na viagem (`leave` e `arrive`) e na varredura da agenda (`pet.sweep`),
+  rodada a rodada desde `since`, até 12 horas. O que rende vai para o estado do bichinho (moedas, comida, experiência) e
+  para o baú (equipamento); a ajuda dos outros bichinhos vira crédito em `pet_assists`, que o dono do ajudante recebe na
+  leitura dele (`collect`). A página busca a rodada de agora (`GET /api/pet/defense`, com o caminho de cada
+  monstrinho e cada golpe) e só reprisa (`petDefenseDraw`), no tempo do servidor.
 - **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas, o lugar e
   quem o elemento favoreceu. A página só reprisa.
 

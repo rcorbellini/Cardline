@@ -1753,6 +1753,18 @@ no painel da fala.
   (`.petchest`): uma linha por item, o que ele usa primeiro ("em uso"), e **Usar** à direita; tocar no item abre a
   forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
   confirmação. A cor do material é a do ícone e a do desenho; no texto, a raridade é uma palavra.
+- **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
+  da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a
+  casa do outro lado (o cristal do lugar, que pisca quando um chega) com as vidas em pontinhos, e os bichinhos do time
+  parados nos postos, batendo (a pose de ataque e o golpe voando até o alvo, na cor do elemento). Cada monstrinho tem a
+  barrinha fina de vida em cima só depois de apanhar. A linha de baixo da cena (`.pethudlow`, a mesma pílula escura do
+  topo) diz o nível e as vidas e, no fim da rodada, se passou. A página só reprisa o que o servidor simulou, no tempo
+  dele.
+- **O painel da defesa** abre a aba Lugares (`petDefenseHtml`): o recorde (e, segurando, por que e como empurrar o muro),
+  o time, as últimas rodadas em pílulas (a que não passou com `--down` de fundo leve: é o único vermelho, e diz
+  "não passou" no `title`), os monstrinhos com o desenho (os que ainda não apareceram, apagados, com o nível em que
+  chegam) e as regras numa nota. "Enquanto você estava fora" aparece uma vez, no topo do painel e na frase da cena. Cada
+  lugar da lista diz o recorde de lá.
 - **O brilhante** é "Brilhante" na linha do nome (e nas listas) e as faíscas em volta dele na cena (uma cruzinha que
   acende e apaga, a cada cinco segundos). Fora da cena, nenhum brilho nem cor.
 - **A cena é mídia**, como a imagem de uma carta ou o story: as cores do chão e das coisas (`PET_SCENES`, no `app.js`)
@@ -1819,4 +1831,5 @@ no painel da fala.
   dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
   não troca o que ficou igual).
 - **O que a captura não mostra:** os bichinhos andando, os mini jogos na mão (o tempo de cada um foi acertado no
-  computador), o toque num bichinho que anda e a reprise da luta.
+  computador), o toque num bichinho que anda, a reprise da luta, as animações de cada cuidado e a rodada da defesa em
+  movimento (as capturas pegam um instante).

@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 51
+SCHEMA_VERSION = 52
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -506,6 +506,28 @@ CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petge
     source   TEXT               -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
 );
 CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
+
+CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (petdefense.py): o nível de agora e o recorde
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    place      TEXT NOT NULL,
+    level      INTEGER NOT NULL DEFAULT 1,  -- o próximo nível a passar
+    best       INTEGER NOT NULL DEFAULT 0,  -- o maior nível que já passou
+    since      REAL,                        -- o começo da rodada de agora (segundos); vazio: o bichinho não está lá
+    state      TEXT NOT NULL DEFAULT '{}',  -- JSON: a última falha (nível e time), as rodadas segurando, as últimas rodadas e o que rendeu
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, place)
+);
+
+CREATE TABLE IF NOT EXISTS pet_assists (  -- a ajuda de um bichinho na defesa de outra conta, por dia: vira moedas para ele
+    helper_pet  INTEGER NOT NULL,
+    helper_user INTEGER NOT NULL,
+    owner_user  INTEGER NOT NULL,
+    place       TEXT NOT NULL,
+    day         TEXT NOT NULL,
+    levels      INTEGER NOT NULL DEFAULT 0,  -- os níveis que ele ajudou a passar
+    paid        INTEGER NOT NULL DEFAULT 0,  -- quantos já viraram moedas
+    PRIMARY KEY (helper_pet, owner_user, place, day)
+);
 """
 
 
@@ -639,6 +661,7 @@ MIGRATIONS = {
     49: lambda con: None,  # o bichinho (pets, pet_events, pet_battles) nasce pelo SCHEMA
     50: lambda con: _add_column(con, "pets", "place", "TEXT NOT NULL DEFAULT 'rancho'"),  # os lugares do bichinho
     51: lambda con: None,  # o baú de equipamentos (pet_gear) nasce pelo SCHEMA
+    52: lambda con: None,  # a defesa dos lugares (pet_defense, pet_assists) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

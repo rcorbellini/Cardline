@@ -43,7 +43,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, games, notify, petart, petbrain, petgear
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -528,6 +528,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         state = _open(row, now)
         name = row["name"]
         texts = []
+        fight = not state["dead"] and state["place"] in petdefense.OF
         if not state["dead"]:
             old = (now - state["born"]) > WARN_AGE * state["span"]
             checks = (("fome", state["food"] < WARN_FOOD, f"{name} está com fome. Sem comida ele adoece."),
@@ -540,22 +541,34 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     texts.append(text)
                 elif not on and warn.get(key):
                     warn.pop(key)
-            if warn == state["warn"]:
+            if warn == state["warn"] and not fight:
                 continue
             state["warn"] = warn
-        with con:  # só grava se ninguém mexeu no bichinho enquanto a conta era feita (o dono cuidando na mesma hora)
-            if state["dead"]:
-                if con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ? AND state = ? AND retired_at IS NULL",
-                               (row["id"], row["state"])).rowcount:
-                    _bury(con, row, state)
-                    sent += 1
-                continue
-            if con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
-                           (json.dumps(state), _iso(now), row["id"], row["state"])).rowcount:
+        try:
+            with con:  # só grava se ninguém mexeu no bichinho enquanto a conta era feita (o dono cuidando na mesma hora)
+                if state["dead"]:
+                    if con.execute("UPDATE pets SET updated_at = updated_at WHERE id = ? AND state = ? AND retired_at IS NULL",
+                                   (row["id"], row["state"])).rowcount:
+                        _bury(con, row, state)
+                        sent += 1
+                    continue
+                if fight:  # a defesa do lugar anda mesmo sem ninguém olhando (e os amigos ajudam na hora certa)
+                    before = stage_of(state["xp"])[0]
+                    if petdefense.advance(con, row, state, now)[1]:
+                        _grow(con, row, state, before, now)
+                if not con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
+                                   (json.dumps(state), _iso(now), row["id"], row["state"])).rowcount:
+                    raise _Raced  # o dono mexeu nele agora: desfaz a defesa também, e a próxima leitura conta de novo
                 for text in texts:
                     notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
                     sent += 1
+        except _Raced:
+            continue
     return sent
+
+
+class _Raced(Exception):
+    """Outra gravação chegou antes: a varredura desfaz a dela."""
 
 
 # --- nascer ---------------------------------------------------------------------------------------
@@ -1003,10 +1016,17 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             raw = json.loads(row["state"])
             fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
             gift = _starter(con, row, now)
-            if absorb(con, row, state, now) or _element(row, state) != row["element"] or fresh or gift:
+            moved = absorb(con, row, state, now)
+            before = stage_of(state["xp"])[0]
+            defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
+            helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
+            if fought or helped:
+                _grow(con, row, state, before, now)
+            if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
                 _save(con, row, state, now)
                 row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
     else:
+        defense = None
         _element(row, state)  # o segundo elemento, para a cor (sem gravar)
     stage = stage_of(state["xp"])
     following = [s for s in STAGES if s[2] > state["xp"]]
@@ -1038,7 +1058,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "learned": petbrain.explain(state["learned"]),
         "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
-                  "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS]},
+                  "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
+                  "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }
     out = {"pet": pet, "mine": mine, "hall": hall, "name_max": NAME_MAX}
     if mine:
@@ -1058,8 +1079,10 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         seen = tuple(feed.visible(con, viewer) - {viewer.id})
         counts = Counter(r["place"] for r in con.execute(
             f"SELECT place FROM pets WHERE retired_at IS NULL AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
+        records = petdefense.records(con, owner_id)
         pet["places"] = [{"key": k, "label": p["label"], "text": p["text"], "here": k == place, "pets": counts[k] if k != "rancho" else 0,
-                          "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None} for k, p in PLACES.items()]
+                          "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
+                          "best": records.get(k, {}).get("best", 0)} for k, p in PLACES.items()]
         stay = state["stay"]
         spot = PLACES[place]
         pet["stay"] = ({"finds": stay["finds"], "item": ITEMS[spot["item"]]["label"], "max": STAY_FINDS, "aff": stay["aff"],
@@ -1322,8 +1345,10 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError(f"{name} já está lá.")
         if state["energy"] < TRAVEL_ENERGY:
             raise ValueError(f"{name} está sem energia para a viagem. Deixe-o descansar.")
+        petdefense.leave(con, row, state, now)
         state["energy"] = _clamp(state["energy"] - TRAVEL_ENERGY)
         state["place"], state["stay"] = arg, {"at": now, "aff": 0, "finds": 0}
+        petdefense.arrive(con, row["user_id"], arg, now)
         _stim(state, "novidade", .6, now)
         out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
                    f"{name} foi para {'a' if arg in ('praca', 'praia', 'gruta', 'pedreira') else 'o'} {place['label'].lower()}.")
@@ -1623,6 +1648,7 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     """Apaga os bichinhos de uma conta que está sendo excluída. As lutas com outras pessoas ficam no diário delas, sem
     a reprise."""
     petgear.forget(con, user_id)
+    petdefense.forget(con, user_id)
     con.execute("DELETE FROM pet_battles WHERE ? IN (a_user, b_user)", (user_id,))
     con.execute("DELETE FROM pet_events WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pets WHERE user_id = ?", (user_id,))

@@ -92,7 +92,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 - O bichinho (a aba Bichinho do Início): `pet.py` (as regras e o banco: nascer de uma pipeline, os tipos de cada cuidado, o
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
-  aprende com cada cuidado) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos). Os mini jogos, os
+  aprende com cada cuidado) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
+  da conta) e `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;

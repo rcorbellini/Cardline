@@ -8,7 +8,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petart, petbrain, petgear, pipeline
+from cardline import accounts, auth, db, follows, pet, petart, petbrain, petdefense, petgear, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -443,8 +443,8 @@ def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(
     patch_state(con, pet_id, food=100.0, joy=100.0)
     pet.act(con, boss.id, "carinho", "cafune", now=T0 + 30 + 20 * HOUR)  # um cuidado grava o que o lugar deu
     state = state_of(con, pet_id)
-    found = state["items"]["alga"] + state["items"].get("alga_lunar", 0)  # um achado em oito é a alga rara
-    assert found == 3 and state["stay"] == {"at": T0 + 30, "aff": 10, "finds": 3} and state["aff"]["mare"] == 16
+    found = state["items"]["alga"] + state["items"].get("alga_lunar", 0)  # um achado em oito é a alga rara; a defesa da praia também dá alga
+    assert found >= 3 and state["stay"] == {"at": T0 + 30, "aff": 10, "finds": 3} and state["aff"]["mare"] == 16
     assert row_of(con, pet_id)["place"] == "praia"
     # o elemento muda as regras: o de Folha gasta menos comida; o de Sombra, menos alegria
     plain, leaf, shade = (pet.advance(pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 1), T0 + DAY, el) for el in ("neutro", "folha", "sombra"))
@@ -956,8 +956,11 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert fed["result"]["pose"] == "eat" and fed["pet"]["needs"]["food"] == 100
         full = client.post("/api/pet/act", json={"action": "comer", "arg": "racao"})
         assert full.status_code == 400 and "barriga cheia" in full.json()["detail"]
+        assert client.get("/api/pet/defense").json()["defense"] is None  # no rancho não tem
         went = client.post("/api/pet/act", json={"action": "ir", "arg": "praca"}).json()
         assert went["pet"]["place"] == "praca" and "praça" in went["result"]["text"]
+        defense = client.get("/api/pet/defense")
+        assert defense.json()["defense"]["level"] == 1 and "no-store" in defense.headers["cache-control"]
         assert client.patch("/api/pet", json={"name": "Fagulha"}).json()["pet"]["name"] == "Fagulha"
         assert "no-store" in client.get("/api/pet").headers["cache-control"]  # muda por conta: nunca em cache
         pet_id = born.json()["pet"]["id"]
@@ -1082,6 +1085,83 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     assert len(kept["items"]) == petgear.CHEST and new in {i["id"] for i in kept["items"]} and kept["worn"] == found["id"]
 
 
+def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
+    assert petdefense.hp_at(50) > 30 * petdefense.hp_at(1) and petdefense.hp_at(300) > 1e9  # 7,5% por nível
+    kinds = lambda level: {m["kind"] for m in petdefense.roster("praca", level)}  # noqa: E731
+    assert kinds(1) == {"gosma"} and "chefe" in kinds(10) and "chefe" not in kinds(11)
+    seen = set().union(*(kinds(level) for level in range(1, 80)))
+    assert seen >= set(petdefense.MONSTERS) | {"chefe"}  # os tipos novos chegam aos poucos
+    assert not any(m["mod"] for m in petdefense.roster("praca", 49)) and any(m["mod"] for lv in range(50, 70) for m in petdefense.roster("praca", lv))
+    assert len(petdefense.roster("praca", 200)) > len(petdefense.roster("praca", 20)) > len(petdefense.roster("praca", 1))
+    assert petdefense.roster("vulcao", 33) == petdefense.roster("vulcao", 33)  # o mesmo nível dá sempre os mesmos
+    home = [m["element"] for lv in range(1, 30) for m in petdefense.roster("vulcao", lv)]
+    assert home.count("brasa") > len(home) / 2  # no Vulcão vêm mais monstrinhos de Brasa
+    # a rodada: quem é mais forte passa de mais níveis, e o elemento certo ajuda
+    state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1) | {"place": "vulcao"}
+    row = {"id": 1, "user_id": 1, "name": "X", "element": "mare"}
+    def wall(fighters):
+        level = 1
+        while petdefense.simulate("vulcao", level, fighters)["passed"]:
+            level += 1
+        return level - 1
+    weak = petdefense.fighter(row, state, None, T0, True, "vulcao")
+    strong = petdefense.fighter(row, state | {"stats": dict.fromkeys(pet.STATS, 300)}, None, T0, True, "vulcao")
+    worse = petdefense.fighter(row | {"element": "folha"}, state, None, T0, True, "vulcao")  # a Brasa vence a Folha
+    assert wall([strong]) > wall([weak]) > wall([worse]) > 0
+    assert wall([weak, dict(weak, owner=False, lives=0)]) > wall([weak])  # um amigo junto empurra o muro
+    item = {"kind": "luvas", "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 1}
+    assert wall([petdefense.fighter(row, state, item, T0, True, "vulcao")]) > wall([weak])  # o equipamento também
+    replay = petdefense.simulate("vulcao", 12, [weak], record=True)
+    assert replay == petdefense.simulate("vulcao", 12, [weak], record=True) and replay["tracks"] and replay["shots"]
+    assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
+
+
+def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people):
+    con, boss, friend, third = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, pet_id, **WELL)
+    assert pet.view(con, boss.id, boss, now=T0)["pet"]["scene"]["defense"] is None  # o rancho é a casa: sem defesa
+    pet.act(con, boss.id, "ir", "praca", now=T0)
+    assert pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["scene"]["defense"] == {"level": 1, "best": 0}
+    # uma hora depois: as rodadas que couberam, cada nível novo com moedas, e o resumo do que rendeu
+    coins = state_of(con, pet_id)["coins"]
+    out = petdefense.view(con, boss, T0 + HOUR)["defense"]
+    assert out["best"] >= 3 and out["level"] == out["best"] + 1 and state_of(con, pet_id)["coins"] > coins
+    assert out["away"]["levels"] == out["best"] and out["away"]["coins"] > 0 and out["log"]
+    assert petdefense.view(con, boss, T0 + HOUR)["defense"]["away"] is None  # visto uma vez, o resumo zera
+    assert out["replay"]["level"] == out["level"] and out["replay"]["tracks"] and out["team"][0]["mine"]
+    # o muro: com o mesmo time ele não passa, e segura o último nível, que rende um pouco a cada dez rodadas
+    wall = petdefense.view(con, boss, T0 + 3 * HOUR)["defense"]
+    held = petdefense.view(con, boss, T0 + 6 * HOUR)["defense"]
+    assert held["holding"] and held["level"] == wall["level"] and held["away"]["coins"] > 0 and held["away"]["levels"] == 0
+    # dormindo e sozinho, a defesa espera
+    patch_state(con, pet_id, sleep_until=T0 + 9 * HOUR)
+    asleep = petdefense.view(con, boss, T0 + 8 * HOUR)["defense"]
+    assert asleep["away"] is None and asleep["level"] == held["level"]
+    # a outra conta (perfil público) leva um bichinho forte para a praça: ele ajuda o dono a passar do muro
+    theirs = pet.hatch(con, third.id, None, "Trovão", now=T0)
+    patch_state(con, theirs, **WELL)
+    patch_state(con, theirs, stats=dict.fromkeys(pet.STATS, 400))
+    pet.act(con, third.id, "ir", "praca", now=T0 + 9 * HOUR)
+    patch_state(con, pet_id, sleep_until=0.0, food=90.0, joy=90.0)
+    helped = petdefense.view(con, boss, T0 + 11 * HOUR)["defense"]
+    assert [f["name"] for f in helped["team"]] == ["Bolota", "Trovão"] and helped["best"] > held["best"] + 5
+    assert any(i["source"].startswith("defesa:praca:") for i in pet.chest(con, boss.id, now=T0 + 11 * HOUR)["items"])  # o chefão
+    # quem ajudou ganha uma moeda por nível, quando o dono dele olha
+    before = state_of(con, theirs)["coins"]
+    pet.view(con, third.id, third, now=T0 + 11 * HOUR)
+    assert state_of(con, theirs)["coins"] - before >= helped["best"] - held["best"]
+    assert any("ajudou" in line for line in diary(con, theirs, "assist"))
+    # a varredura do servidor anda a defesa sem ninguém olhar; ir embora para a conta, e o recorde fica
+    best = helped["best"]
+    pet.sweep(con, now=T0 + 13 * HOUR)
+    swept = petdefense.load(con, boss.id, "praca")
+    assert swept["best"] >= best and swept["since"] > T0 + 12 * HOUR
+    pet.act(con, boss.id, "ir", "rancho", now=T0 + 13 * HOUR)
+    gone = petdefense.load(con, boss.id, "praca")
+    assert gone["since"] is None and petdefense.view(con, boss, T0 + 20 * HOUR)["records"]["praca"]["best"] == gone["best"]
+
+
 def test_deleting_the_account_takes_the_pet_the_diary_and_the_battles(settings, people):
     con, boss, friend, third = people
     pet.hatch(con, boss.id, None, "Bolota", now=T0)
@@ -1128,3 +1208,12 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     con = db.connect(path)
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_gear)")} >= {"user_id", "kind", "shape", "rarity", "level", "pet_id"}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 51
+    con.close()
+    # o banco da versão 51: sem a defesa dos lugares
+    raw = sqlite3.connect(path)
+    raw.executescript("DROP TABLE pet_defense; DROP TABLE pet_assists; PRAGMA user_version = 51;")
+    raw.close()
+    con = db.connect(path)
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_defense)")} >= {"user_id", "place", "level", "best", "since", "state"}
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_assists)")} >= {"helper_pet", "owner_user", "levels", "paid"}
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 52
