@@ -1898,7 +1898,7 @@ const PET_PAIRS = {  // os encontros: o papel (0, quem chamou; 1, quem foi chama
 
 // -- o que cada cuidado faz na cena: a comida na boca, a bola quicando, a mão do cafuné, a nuvem do castigo. Cada efeito
 //    desenha atrás (back) e na frente (front) do bichinho e pode mudar a pose e o lugar dele por uns quadros
-const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 26, visita: 20, vestir: 16 };
+const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 26, visita: 20, vestir: 16, teima: 22 };
 const petArc = (k, n, h) => -Math.round(Math.abs(Math.sin(k / n * Math.PI)) * h);  // o pulo: sobe e desce em n quadros
 const PET_TOPS = new WeakMap();
 function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (o filhote é baixinho dentro do quadro)
@@ -2006,6 +2006,7 @@ const PET_FX = {  // cada um recebe o efeito, o quadro (k) e o bichinho; back/fr
     return { pose: 'happy', dy: petArc(k, 8, 3), over: (c, x, y, W, top) => { for (let i = 0; i < 10; i++) petPx(c, ['#f25f5c', '#f2c14e', '#6fb7e6', '#7cc66e', '#b08be8'][i % 5], x - 6 + (i * 7) % 36, top - 8 + ((k * 2 + i * 9) % 34), 2, 1); } };
   },
   visita(fx, k) { return { pose: 'happy', over: (c, x, y, W, top) => petBalloon(c, 'heart', x + 12, top, W, '#e0344d') }; },
+  teima(fx, k) { return { pose: 'angry', dx: k % 4 < 2 ? 1 : -1, over: (c, x, y, W, top) => petBalloon(c, 'vein', x + 12, top, W, '#c0302a') }; },  // empacou
   vestir(fx, k) {  // o item novo: um giro de faíscas em volta
     return { pose: 'happy', dy: petArc(k, 8, 2), over: (c, x, y, W, top) => { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + k / 3, r = 9 + (k % 6);
       petPx(c, i % 2 ? '#fffbe0' : '#ffffff', x + 12 + Math.cos(a) * r, (top + y + 23) / 2 + Math.sin(a) * r * .8); } } };
@@ -2444,6 +2445,16 @@ async function petChest() {  // o baú: usar, forjar e desmontar; o item aberto 
     renderPet();
   };
 }
+function petPersonaHtml(p) {  // a personalidade: os traços fortes, o que cada um faz sozinho e o quanto a idade já deixa agir
+  const age = p.will === 0 ? 'Ainda é filhote: a personalidade começa a agir sozinha quando ele virar jovem.'
+    : p.will < 1 ? 'Jovem: de vez em quando a personalidade já age sozinha; crescido, age de verdade.'
+    : 'Crescido: a personalidade age sozinha, e o diário conta o que ele fez por conta própria.';
+  const rows = p.persona.map(t => `<li><span class="petoptname"><b>${esc(t.label)}</b><small>${esc(t.text)}</small></span>
+    <span class="kindchip">${t.level >= .7 ? 'forte' : 'médio'}</span></li>`).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Personalidade</h3></div>
+    ${rows ? `<ul class="petshoplist petpersona">${rows}</ul>` : '<p class="kvnote">Nenhum traço forte: ele é tranquilo e faz o que você pede.</p>'}
+    <p class="kvnote">${age}</p></section>`;
+}
 function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
   const rows = [
@@ -2459,6 +2470,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ficha</h3></div>
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <p class="kvnote">O elemento muda com o que ele come, com os lugares onde fica e com as cartas das pipelines. A forma muda a cada fase.</p></section>
+    ${petPersonaHtml(p)}
     ${d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`}
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
       <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>

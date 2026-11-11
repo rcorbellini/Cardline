@@ -117,14 +117,15 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
         for stat, n in petgear.bonus(item).items():
             stats[stat] += n
     power = petgear.power(item, row["element"]) if item else 1.0
+    traits, will = pet.personality(row["seed"], state), pet.will(state)
     sick = state["health"] < 30
     cond = (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0)
     home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
     awake = not pet.asleep(state, now)
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
-            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home, 3) if awake else 0.0,
-            "rate": round(.8 * (1 + stats["velocidade"] / 300), 3), "reach": round(9 + stats["destreza"] / 45, 2),
+            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will), 3) if awake else 0.0,
+            "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will), 3), "reach": round(9 + stats["destreza"] / 45, 2),
             "crit": round(min(.4, stats["destreza"] / 2500), 3), "every": max(3, 7 - int(stats["inteligencia"] // 150)),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home, 3) if awake else 0.0,
             "slow": round(min(.35, stats["defesa"] / 2000), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0}
@@ -410,7 +411,7 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
     while st["farm"] >= FARM_EVERY and d["best"] > 0:
         st["farm"] -= FARM_EVERY
         st["farmed"] = st.get("farmed", 0) + 1
-        coins = 1 + d["best"] // 10
+        coins = round((1 + d["best"] // 10) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
         state["coins"] += coins
         _away(d)["coins"] += coins
         rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
@@ -420,6 +421,12 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
                 _away(d)["gear"].append(item_id)
         paid = True
     return paid
+
+
+def holding(con: sqlite3.Connection, user_id: int, place: str) -> bool:
+    """Se a defesa do lugar está parada no muro (o time de agora não passa do nível)."""
+    d = load(con, user_id, place)
+    return d["state"].get("fail", [None])[0] == d["level"]
 
 
 def collect(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:

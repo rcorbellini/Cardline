@@ -1761,6 +1761,10 @@ no painel da fala.
   cumprimentar, pega-pega, luta de brincadeira, cochilar junto, dividir um biscoito, dançar, e o sensível foge do
   valente. É só desenho: nada disso muda o estado. Na defesa, quando a rodada começa, cada um larga o que fazia e corre
   para o posto; depois que os monstrinhos acabam, voltam a ficar à toa. Com o "reduzir movimento", ninguém anda.
+- **A personalidade na ficha** (`petPersonaHtml`): os até três traços fortes, cada um numa linha com o nome, o que ele
+  faz sozinho e "forte" ou "médio" à direita (uma palavra, não uma barra: a barra de força é a do temperamento, logo
+  abaixo), e uma frase sobre o quanto a idade já deixa agir. O que ele fez sozinho aparece no diário, como o resto.
+  Quando o teimoso empaca, a cena mostra o balão da veia e ele tremendo no lugar.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.

@@ -2231,6 +2231,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petlog.no { background: color-mix(in srgb, var(--down) 22%, transparent); }
 .petshoplist.petbeasts li { padding: 8px 0; }
 .petbeasts li.later { opacity: .55; }
+.petshoplist.petpersona li { padding: 9px 0; }
 button.pethudchip { position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; pointer-events: auto; cursor: pointer; }
 button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* a área do toque chega a 44 px */
 .petico { display: block; width: 12px; height: auto; flex: none; }

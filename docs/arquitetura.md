@@ -289,6 +289,12 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   para o baú (equipamento); a ajuda dos outros bichinhos vira crédito em `pet_assists`, que o dono do ajudante recebe na
   leitura dele (`collect`). A página busca a rodada de agora (`GET /api/pet/defense`, com o caminho de cada
   monstrinho e cada golpe) e só reprisa (`petDefenseDraw`), no tempo do servidor.
+- **A personalidade** (`pet.personality`, `pet.autonomy`): a força de cada traço sai do temperamento (a semente), da
+  teimosia (o respeito, a criação e o que a rede aprendeu a favor de teimar) e da marca da criação. `autonomy` decide,
+  hora a hora desde `state.will_at`, o que ele faz sozinho (comer, cochilar, sair do lugar, voltar para casa, fazer
+  carinho, treinar), com a sorte da semente e da hora; roda na leitura do dono e na varredura, antes da defesa, para a
+  defesa do lugar antigo andar até a hora em que ele saiu. A teimosia também age no `train` (troca a força) e no `ir`
+  (empaca). Na cena, os `habits` de cada bichinho (`pet.habits`) dão os pesos das atividades à toa.
 - **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas, o lugar e
   quem o elemento favoreceu. A página só reprisa.
 

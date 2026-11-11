@@ -286,8 +286,15 @@ PERSONAS = {
     "carinhoso": {"label": "Carinhoso", "text": "Faz carinho sozinho nos bichinhos que encontra."},
     "valente": {"label": "Valente", "text": "Bate mais forte na defesa e às vezes desafia quem encontra."},
     "dorminhoco": {"label": "Dorminhoco", "text": "Cochila sozinho quando cansa, até no meio da defesa."},
-    "sensivel": {"label": "Sensível", "text": "Volta para casa quando a defesa vai mal ou quando leva bronca forte."},
+    "sensivel": {"label": "Sensível", "text": "Volta para casa quando a defesa vai mal ou quando está triste."},
+    "disciplinado": {"label": "Disciplinado", "text": "À toa, treina sozinho a força em que tem mais talento."},
+    "mimado": {"label": "Mimado", "text": "Pede atenção: sem carinho, a alegria cai mais depressa."},
+    "arisco": {"label": "Arisco", "text": "Não para quieto: sai sozinho do lugar com mais facilidade."},
+    "sereno": {"label": "Sereno", "text": "Fica onde você deixou e, segurando a defesa, rende mais."},
 }
+STYLE_PERSONA = {"disciplinado": "disciplinado", "mimado": "mimado", "selvagem": "arisco", "equilibrado": "sereno"}
+WILL_STEP = HOUR  # a personalidade decide hora a hora o que fazer sozinha
+WILL_SLOTS = 24  # até um dia de decisões por conta (o resto passa sem nada)
 AGE_WILL = {"filhote": 0.0, "jovem": .5, "adulto": 1.0, "veterano": .8}  # o quanto a personalidade age sozinha em cada fase
 PERSONA_MIN = .3  # a força a partir da qual o traço aparece na ficha e começa a agir
 
@@ -307,6 +314,8 @@ def personality(seed: int, state: dict) -> dict[str, float]:
     temper = petbrain.temperament(seed)
     out = {k: round(_clamp((temper[k] - 1.0) / .5, 0, 1), 2) for k in ("curioso", "guloso", "carinhoso", "valente", "dorminhoco", "sensivel")}
     out["teimoso"] = stubborn(state)
+    for style, key in STYLE_PERSONA.items():  # a marca do jeito como foi criado (do adulto em diante)
+        out[key] = 1.0 if state.get("style") == style else 0.0
     return out
 
 
@@ -421,7 +430,7 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
     place = PLACES.get(state["place"], PLACES["rancho"])
     home = state["place"] == "rancho"
     food_k = (.8 if element == "folha" else 1.0) / FOOD_SPAN
-    joy_k = (.6 if state["place"] == "praca" else 1.0) * (.8 if element == "sombra" else 1.0) / JOY_SPAN
+    joy_k = (.6 if state["place"] == "praca" else 1.0) * (.8 if element == "sombra" else 1.0) * (1.2 if state.get("style") == "mimado" else 1.0) / JOY_SPAN
     rest_k = (1.25 if home else 1.0) * (1.3 if element == "raio" else 1.0)
     ill_k = .8 if element == "rocha" else 1.0
     t, end = state["at"], now
@@ -605,7 +614,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         state = _open(row, now)
         name = row["name"]
         texts = []
-        fight = not state["dead"] and state["place"] in petdefense.OF
+        fight = not state["dead"] and (state["place"] in petdefense.OF or will(state) > 0)  # a defesa ou a personalidade têm o que fazer
         if not state["dead"]:
             old = (now - state["born"]) > WARN_AGE * state["span"]
             checks = (("fome", state["food"] < WARN_FOOD, f"{name} está com fome. Sem comida ele adoece."),
@@ -629,10 +638,11 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                         _bury(con, row, state)
                         sent += 1
                     continue
-                if fight:  # a defesa do lugar anda mesmo sem ninguém olhando (e os amigos ajudam na hora certa)
-                    before = stage_of(state["xp"])[0]
-                    if petdefense.advance(con, row, state, now)[1]:
-                        _grow(con, row, state, before, now)
+                before = stage_of(state["xp"])[0]
+                autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
+                if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
+                    petdefense.advance(con, row, state, now)
+                _grow(con, row, state, before, now)
                 if not con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
                                    (json.dumps(state), _iso(now), row["id"], row["state"])).rowcount:
                     raise _Raced  # o dono mexeu nele agora: desfaz a defesa também, e a próxima leitura conta de novo
@@ -1096,6 +1106,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
             before = stage_of(state["xp"])[0]
+            moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
             if fought or helped:
@@ -1374,6 +1385,21 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         out["text"] = f"{label} virou {value} moedas."
 
 
+def _to(place: str) -> str:
+    """"a praça", "o vulcão": o lugar com o artigo."""
+    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira') else 'o'} {PLACES[place]['label'].lower()}"
+
+
+def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> None:
+    """A viagem (mandada pelo dono ou por conta dele): a defesa de onde ele estava anda até agora e para, e a do lugar
+    novo começa."""
+    petdefense.leave(con, row, state, now)
+    state["energy"] = _clamp(state["energy"] - TRAVEL_ENERGY)
+    state["place"], state["stay"] = dest, {"at": now, "aff": 0, "finds": 0}
+    petdefense.arrive(con, row["user_id"], dest, now)
+    _stim(state, "novidade", .6, now)
+
+
 def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = None, now: float | None = None) -> dict:
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
     lugar ou comprar na loja. Devolve o que aconteceu: a frase e a pose."""
@@ -1424,19 +1450,133 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError(f"{name} já está lá.")
         if state["energy"] < TRAVEL_ENERGY:
             raise ValueError(f"{name} está sem energia para a viagem. Deixe-o descansar.")
-        petdefense.leave(con, row, state, now)
-        state["energy"] = _clamp(state["energy"] - TRAVEL_ENERGY)
-        state["place"], state["stay"] = arg, {"at": now, "aff": 0, "finds": 0}
-        petdefense.arrive(con, row["user_id"], arg, now)
-        _stim(state, "novidade", .6, now)
-        out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
-                   f"{name} foi para {'a' if arg in ('praca', 'praia', 'gruta', 'pedreira') else 'o'} {place['label'].lower()}.")
+        balk = personality(row["seed"], state)["teimoso"] * will(state)
+        if balk and _rng(row, state).random() < .25 * balk:  # o teimoso, crescido, às vezes empaca
+            out.update(pose="angry", fx={"kind": "teima"}, text=f"{name} empacou e não quis ir: ele é teimoso. Um carinho antes ajuda.")
+        else:
+            _travel(con, row, state, arg, now)
+            out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
+                       f"{name} foi para {_to(arg)}.")
     else:
         raise ValueError("Esse cuidado não existe.")
     with con:
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
     return out
+
+
+# --- a personalidade agindo sozinha -----------------------------------------------------------------
+
+def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """O que a personalidade faz por conta própria desde a última conta, hora a hora (até `WILL_SLOTS` horas): o guloso
+    come da sacola, o dorminhoco cochila, o curioso e o arisco saem do lugar, o sensível volta para casa, o carinhoso faz
+    carinho em quem encontra, o disciplinado treina sozinho. Nada no filhote; do jovem em diante, mais forte no adulto
+    (`will`). Cada hora tem a sua sorte (a semente e a hora), então a conta não muda se for refeita. Grava no diário (e
+    avisa o dono quando ele sai do lugar); o estado, quem chama grava. Devolve se algo aconteceu."""
+    start = state.get("will_at")
+    state["will_at"] = now
+    if start is None:  # a primeira conta só marca de onde contar (e precisa ser gravada)
+        return True
+    if state["dead"]:
+        return False
+    first, last = int(start // WILL_STEP) + 1, int(now // WILL_STEP)
+    first = max(first, last - WILL_SLOTS + 1)
+    w = will(state)
+    if w <= 0 or first > last:
+        return False
+    name, changed = row["name"], False
+    for slot in range(first, last + 1):
+        t = slot * WILL_STEP
+        if asleep(state, t):
+            continue
+        rng = random.Random(f"{row['seed']}:vontade:{slot}")
+        p = personality(row["seed"], state)
+        place = state["place"]
+        roll = rng.random()
+        # o guloso com fome come sozinho o que mais gosta (o muito guloso não poupa nem a rara)
+        if state["food"] < 35 and roll < .5 * p["guloso"] * w:
+            have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k != "remedio"
+                    and (not ITEMS[k].get("rarity") or p["guloso"] >= .7)]
+            if have:
+                pick = max(have, key=lambda k: (taste(row["seed"], row["element"], k), k))
+                out: dict = {}
+                _eat(row, state, pick, t, out)
+                _event(con, row, "will", f"{name} comeu sozinho: {out['text'][len(name) + 1:]} Ele é guloso.", t)
+                changed = True
+                continue
+        roll = rng.random()
+        if state["energy"] < 30 and roll < .6 * p["dorminhoco"] * w:  # o dorminhoco cansado cochila onde estiver
+            state["sleep_until"] = t + NAP / 2
+            _event(con, row, "will", f"{name} cochilou sozinho: ele é dorminhoco.", t)
+            changed = True
+            continue
+        roll = rng.random()
+        if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place)) \
+                and state["energy"] >= TRAVEL_ENERGY and roll < .3 * p["sensivel"] * w:  # o sensível volta para casa
+            _travel(con, row, state, "rancho", t)
+            text = f"{name} voltou sozinho para o rancho: ele é sensível e {'estava triste' if state['joy'] < 30 else 'a defesa ia mal'}."
+            _event(con, row, "will", text, t)
+            notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+            changed = True
+            continue
+        roll = rng.random()
+        wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1)
+        if state["energy"] >= TRAVEL_ENERGY + 10 and roll < wander:  # o curioso e o arisco saem sozinhos do lugar
+            options = [k for k in PLACES if k != place]
+            home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)
+            dest = rng.choices(options, [3 if k == home else 1.5 if k == "praca" else 1 for k in options])[0]
+            was = place
+            _travel(con, row, state, dest, t)
+            why = "é curioso" if p["curioso"] >= p["arisco"] else "é arisco"
+            text = f"{name} saiu sozinho {'do rancho' if was == 'rancho' else 'de ' + _to(was)} e foi para {_to(dest)}: ele {why}."
+            _event(con, row, "will", text, t)
+            notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
+            changed = True
+            continue
+        roll = rng.random()
+        if place != "rancho" and roll < .3 * p["carinhoso"] * w:  # o carinhoso faz carinho em quem está no lugar
+            if _auto_cheer(con, row, state, t, rng):
+                changed = True
+                continue
+        roll = rng.random()
+        if p["disciplinado"] and roll < .35 * w:  # o disciplinado treina sozinho a força do talento dele
+            talent = aptitude(row["seed"])
+            stat = max(STATS, key=lambda s_: (talent[s_], s_))
+            state["skill"][stat] = round(min(1.0, state["skill"][stat] + .01), 3)
+            state["trained"][stat] = round(state["trained"][stat] + .2, 2)
+            _event(con, row, "will", f"{name} treinou {STAT_LABELS[stat].lower()} sozinho: ele é disciplinado.", t, ref=f"pratica:{_day(t)}")
+            changed = True
+    return changed
+
+
+def _auto_cheer(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, rng: random.Random) -> bool:
+    """O carinho por conta dele num bichinho do mesmo lugar, de uma conta que o dono pode ver (um por dia em cada um, como
+    o do dono). O outro bichinho fica mais alegre e o dono dele recebe o aviso; o daqui ganha alegria e uma moeda."""
+    user = auth.get_user(con, row["user_id"])
+    if user is None:
+        return False
+    ids = feed.visible(con, user) - {user.id}
+    if not ids:
+        return False
+    found = [r for r in con.execute(f"SELECT * FROM pets WHERE retired_at IS NULL AND place = ? AND user_id IN ({','.join('?' * len(ids))})",
+                                    (state["place"], *ids)).fetchall()]
+    rng.shuffle(found)
+    for other in found:
+        theirs = _open(other, now)
+        if theirs["dead"] or _cheered(con, other["id"], user.id, now):
+            continue
+        if not _event(con, other, "visit", f"{row['name']} (de @{user.handle or user.name}) fez carinho em {other['name']} sozinho.", now,
+                      f"{user.id}:{_day(now)}"):
+            continue
+        theirs["joy"] = _clamp(theirs["joy"] + 6)
+        _stim(theirs, "visita", .8, now)
+        _save(con, other, theirs, now)
+        notify.add(con, other["user_id"], "pet", f"{row['name']} fez carinho em {other['name']} por conta própria.", link="#/inicio/bichinho")
+        state["joy"] = _clamp(state["joy"] + 3)
+        state["coins"] += 1
+        _event(con, row, "will", f"{row['name']} fez carinho em {other['name']} sozinho: ele é carinhoso.", now)
+        return True
+    return False
 
 
 # --- treinar --------------------------------------------------------------------------------------
@@ -1471,6 +1611,13 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
         state["joy"] = _clamp(state["joy"] + 2)
         out.update(pose="angry", text=f"{name} teimou e não treinou. Uma bronca agora ensina.")
     else:
+        swap = None
+        balk = personality(row["seed"], state)["teimoso"] * will(state)
+        if balk and rng.random() < .4 * balk:  # obedece, mas do jeito dele: treina a força em que tem mais talento
+            talent = aptitude(row["seed"])
+            swap = max((s_ for s_ in STATS if s_ != stat), key=lambda s_: (talent[s_], s_))
+            out["swap"] = {"asked": stat, "asked_label": STAT_LABELS[stat], "stat": swap, "label": STAT_LABELS[swap]}
+            stat = swap
         focus = activity.level("foco")
         state["energy"] = _clamp(state["energy"] - 18)
         state["food"] = _clamp(state["food"] - 8)
@@ -1480,9 +1627,15 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
             with con:
                 _save(con, row, state, now)
             score = _clamp(.3 + .5 * focus + .2 * state["skill"][stat] + rng.uniform(-.1, .1), 0, .85)
-            return train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"]}
+            done = train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"]}
+            if swap:
+                done["text"] = f"Ele é teimoso: foi treinar {STAT_LABELS[swap].lower()} em vez de {out['swap']['asked_label'].lower()}. " + done["text"]
+                done["swap"] = out["swap"]
+            return done
         game = GAMES[stat]
-        out.update(pose="watch", text=f"{name} obedeceu. Agora é com você: {game['label']}.",
+        out.update(pose="watch", text=(f"{name} obedeceu, mas do jeito dele: foi treinar {STAT_LABELS[stat].lower()} em vez de "
+                                       f"{out['swap']['asked_label'].lower()}. Ele é teimoso. Agora é com você: {game['label']}.") if swap else
+                   f"{name} obedeceu. Agora é com você: {game['label']}.",
                    game={"stat": stat, "stat_label": STAT_LABELS[stat], "key": game["key"], "label": game["label"], "how": game["how"],
                          "ease": state["game"]["ease"], "token": state["game"]["token"], "seed": rng.randrange(2 ** 31)})
     with con:

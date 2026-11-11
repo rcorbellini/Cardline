@@ -321,7 +321,7 @@ def test_sadness_and_old_age_also_kill_and_good_care_heals(settings, people):
     well = pet.hatch(con, third.id, None, "Forte", now=T0)
     patch_state(con, well, food=100.0, joy=100.0, health=40.0)
     home = pet.view(con, third.id, third, now=T0 + 12 * HOUR)["pet"]["needs"]["health"]
-    patch_state(con, well, food=100.0, joy=100.0, health=40.0, place="praca")
+    patch_state(con, well, food=100.0, joy=100.0, health=40.0, place="praca", at=T0)  # as mesmas doze horas, fora de casa
     away = pet.view(con, third.id, third, now=T0 + 12 * HOUR)["pet"]["needs"]["health"]
     assert home > away > 40
     patch_state(con, well, health=40.0, items={"remedio": 1}, place="rancho")
@@ -706,7 +706,8 @@ def test_training_is_the_pets_decision_and_the_mini_game_score_decides_what_it_g
     assert [p["key"] for p in idle["groups"][2]["pops"]] == list(petbrain.EXPRESS)
     assert (idle["neurons"], idle["bins"], len(idle["groups"][0]["pops"][0]["raster"])) == (petbrain.N, petbrain.BINS, petbrain.BINS)
     state = state_of(con, pet_id)
-    assert (state["energy"], state["food"], state["stats"]["forca"], state["xp"]) == (82, 82, before, 0)  # só o esforço, por ora
+    assert (state["energy"], state["food"]) == (pytest.approx(82, abs=.01), pytest.approx(82, abs=.01))  # só o esforço, por ora
+    assert (state["stats"]["forca"], state["xp"]) == (before, 0)
     assert pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["last"] is None
     with pytest.raises(ValueError, match="já passou"):
         pet.train_finish(con, boss.id, "outro", 1.0, now=T0 + 30)
@@ -1045,6 +1046,56 @@ def test_the_personality_shows_with_age_and_shapes_what_the_pet_does_when_idle(s
     assert row_of(con, mine)["name"] == "Bolota"
 
 
+def test_the_personality_acts_on_its_own_as_the_pet_grows(settings, people, monkeypatch):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    traits = dict.fromkeys(pet.PERSONAS, 0.0)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: dict(traits))
+    # o filhote ainda não faz nada sozinho, por mais curioso que seja
+    traits.update(curioso=1.0, arisco=1.0)
+    patch_state(con, pet_id, **WELL)
+    pet.view(con, boss.id, boss, now=T0)
+    pet.view(con, boss.id, boss, now=T0 + 20 * HOUR)
+    assert row_of(con, pet_id)["place"] == "rancho" and not diary(con, pet_id, "will")
+    # o adulto curioso sai sozinho de onde foi deixado, e o dono é avisado
+    patch_state(con, pet_id, xp=50, energy=100.0, food=95.0, joy=95.0, sleep_until=0.0)
+    for k in range(1, 4):
+        pet.view(con, boss.id, boss, now=T0 + (20 + 24 * k) * HOUR)
+        patch_state(con, pet_id, energy=100.0, food=95.0, joy=95.0, health=100.0)
+        if diary(con, pet_id, "will"):
+            break
+    left = diary(con, pet_id, "will")[0]
+    assert "saiu sozinho" in left and row_of(con, pet_id)["place"] != "rancho" and any("saiu sozinho" in n for n in notes(con, boss.id))
+    # o guloso com fome come sozinho da sacola
+    traits.update(curioso=0.0, arisco=0.0, guloso=1.0)
+    t = T0 + 120 * HOUR
+    patch_state(con, pet_id, food=10.0, items={"biscoito": 3, "pimenta": 2}, will_at=t, sleep_until=0.0)
+    pet.view(con, boss.id, boss, now=t + 10 * HOUR)
+    eaten = state_of(con, pet_id)["items"]
+    assert eaten["biscoito"] + eaten["pimenta"] < 5 and any("comeu sozinho" in line for line in diary(con, pet_id, "will"))
+    # o teimoso crescido obedece, mas às vezes treina o que quer (a força em que tem mais talento)
+    traits.update(guloso=0.0, teimoso=1.0)
+    talent = pet.aptitude(row_of(con, pet_id)["seed"])
+    swapped = None
+    for k in range(30):
+        patch_state(con, pet_id, **WELL, sleep_until=0.0, game=None, health=100.0)
+        out = pet.train(con, boss.id, "vida" if max(talent, key=talent.get) != "vida" else "forca", now=t + 11 * HOUR + k * 60)
+        if out.get("swap"):
+            swapped = out
+            break
+    assert swapped and swapped["game"]["stat"] == swapped["swap"]["stat"] != swapped["swap"]["asked"] and "teimoso" in swapped["text"]
+    # e às vezes empaca na hora de viajar
+    balked = False
+    for k in range(40):
+        patch_state(con, pet_id, energy=100.0, sleep_until=0.0)
+        dest = "praia" if row_of(con, pet_id)["place"] != "praia" else "bosque"
+        out = pet.act(con, boss.id, "ir", dest, now=t + 12 * HOUR + k * 60)
+        if "empacou" in out["text"]:
+            balked = True
+            break
+    assert balked
+
+
 def test_every_item_changes_the_outline_of_every_body():
     filled = lambda frame: {(r, c) for r, row in enumerate(frame) for c, ch in enumerate(row) if ch != "."}  # noqa: E731
     for body in petart.BODIES:
@@ -1147,7 +1198,7 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert home.count("brasa") > len(home) / 2  # no Vulcão vêm mais monstrinhos de Brasa
     # a rodada: quem é mais forte passa de mais níveis, e o elemento certo ajuda
     state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1) | {"place": "vulcao"}
-    row = {"id": 1, "user_id": 1, "name": "X", "element": "mare"}
+    row = {"id": 1, "user_id": 1, "name": "X", "element": "mare", "seed": 1}
     def wall(fighters):
         level = 1
         while petdefense.simulate("vulcao", level, fighters)["passed"]:

@@ -1632,6 +1632,13 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   se ajudam ao mesmo tempo, combinar de ir junto vale a pena.
 - **Dormindo**, ele não defende; sozinho e dormindo, a defesa espera (não rende nem perde). Doente ou com fome, bate
   mais fraco. A defesa não gasta energia nem machuca: o que cobra é o cuidado de sempre.
+- **A personalidade age sozinha** (pedido do dono: "principalmente quando ele for chegando em idade adolescente ou
+  adulto"): a vontade cresce com a fase (0 no filhote, metade no jovem, toda no adulto, um pouco menos no veterano). A
+  decisão é hora a hora, com a sorte da semente e da hora (refazer a conta dá o mesmo), até um dia de horas por leitura.
+  O que ele faz sozinho é o que cada traço sugere e sempre tem um lado bom e um ruim: o curioso que sai do lugar para a
+  defesa de lá (e o sino avisa, porque a pessoa vai querer saber), o guloso come a comida rara, o teimoso treina a força
+  do talento dele em vez da pedida (rende, mas não é o que você queria). Não há luta por conta própria: ela cansa e
+  machuca, e mandaria avisos para os outros sem ninguém pedir.
 - **Em aberto:** os números da defesa (a vida dos monstrinhos, o que cada força vale, as recompensas, as 12 horas)
   foram calibrados com bichinhos de teste; o ranking dos recordes entre os amigos ficou de fora.
 

@@ -331,6 +331,15 @@ bichinhos dos outros e, sem cuidado, **morre**.
   (outra cor e faíscas em volta; um em vinte quando a pipeline teve carta rara). A semente decide também o que não se vê: o
   talento em cada força, o temperamento, o gosto por cada comida, carinho e brincadeira e quanto ele vive (de 45 a 80
   dias). Dois ovos quase nunca saem iguais. Sem pipeline, sai o "ovo do rancho", sem elemento.
+- **Personalidade:** os traços fortes do temperamento (curioso, guloso, carinhoso, valente, dorminhoco, sensível), a
+  teimosia que a criação deu e a marca do jeito como foi criado (disciplinado, mimado, arisco, sereno). Ela age sozinha
+  conforme ele cresce: nada no filhote, de vez em quando no jovem, de verdade no adulto. O teimoso às vezes treina a
+  força que quer em vez da que você pediu e empaca na hora de viajar; o curioso e o arisco saem sozinhos do lugar onde
+  você o deixou (e o sino avisa); o guloso com fome come da sacola, às vezes a comida rara; o dorminhoco cochila onde
+  estiver; o sensível volta para casa quando a defesa vai mal; o carinhoso faz carinho nos bichinhos que encontra; o
+  disciplinado treina sozinho; o valente bate mais forte na defesa e o dorminhoco, mais devagar; o sereno fica onde
+  está e rende mais segurando a defesa; o mimado entristece mais depressa sem carinho. O diário conta o que ele fez por
+  conta própria. À toa na cena, o que ele faz (e com quem) também sai do jeito dele.
 - **Equipamento:** um item por vez, de seis tipos (elmo, óculos, lenço, amuleto, luvas e botas, com três desenhos
   cada), cinco raridades (comum, incomum, raro, épico e lendário: o material, de couro a ouro) e um nível. Ele aparece
   no corpo, soma nas forças (a principal do tipo e, do incomum em diante, outras) e multiplica o golpe na defesa dos
