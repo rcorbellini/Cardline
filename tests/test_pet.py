@@ -2,12 +2,13 @@
 jogo, os lugares, as pipelines e as lutas."""
 
 import json
+import random
 import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petart, petbrain, pipeline
+from cardline import accounts, auth, db, follows, pet, petart, petbrain, petgear, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -1011,6 +1012,76 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert retired["pet"] is None and [h["name"] for h in retired["hall"]] == ["Fagulha"]
 
 
+def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_parts():
+    item = {"kind": "luvas", "shape": 2, "rarity": "comum", "level": 10, "element": "brasa", "seed": 3}
+    assert petgear.name(item) == "Manoplas de couro da Brasa" and petgear.name(item | {"element": None}) == "Manoplas de couro"
+    assert petgear.power(item | {"level": 20}) > petgear.power(item) and petgear.power(item | {"rarity": "raro"}) > petgear.power(item)
+    assert petgear.power(item, "brasa") == pytest.approx(petgear.power(item) * petgear.MATCH)  # a pedra combina com o elemento
+    assert petgear.bonus(item | {"level": 30})["forca"] > petgear.bonus(item)["forca"] and list(petgear.bonus(item)) == ["forca"]
+    assert len(petgear.bonus(item | {"rarity": "lendario"})) == 1 + petgear.RARITIES["lendario"]["extras"]
+    assert petgear.forge_cost(item | {"level": 50}) > petgear.forge_cost(item) and petgear.scrap_value(item) > 0
+    rolls = [petgear.roll_rarity(random.Random(n)) for n in range(4000)]
+    assert rolls.count("comum") > rolls.count("incomum") > rolls.count("raro") > rolls.count("epico") > rolls.count("lendario") > 0
+    assert "comum" not in {petgear.roll_rarity(random.Random(n), 1) for n in range(500)}  # com sorte (carta rara, chefão)
+
+
+def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_chest(settings, people, monkeypatch):
+    con, boss, friend, third = people
+    pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    chest = pet.chest(con, boss.id, now=T0)
+    gift = chest["items"][0]  # o presente: o primeiro item da conta, comum, de nível 1 e já vestido
+    assert len(chest["items"]) == 1 and chest["worn"] == gift["id"] and (gift["rarity"], gift["level"], gift["element"]) == ("comum", 1, None)
+    assert "primeiro equipamento" in diary(con, pet_id, "gear")[0]
+    view = pet.view(con, boss.id, boss, now=T0)["pet"]
+    assert view["gear"]["id"] == gift["id"] and view["chest"] == 1
+    assert next(s for s in view["stats"] if s["key"] == gift["stat"])["bonus"] == gift["bonus"][0]["value"] > 0
+    seed, body = row_of(con, pet_id)["seed"], state_of(con, pet_id)["body"]
+    assert view["sprite"]["frames"] != petart.sprite(seed, "neutro", "filhote", body=body)["frames"]  # ele aparece no corpo
+    # a pipeline pode trazer equipamento (aqui, sempre), do nível do tamanho dela
+    monkeypatch.setattr(pet, "GEAR_FIND", 1.0)
+    with con:
+        con.execute("UPDATE pets SET born_at = '2020-01-01T00:00:00-03:00' WHERE id = ?", (pet_id,))
+    run = done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_2", .3), ("sap_1", .1)])
+    pet.view(con, boss.id, boss, now=T0)
+    found = next(i for i in pet.chest(con, boss.id, now=T0)["items"] if i["source"] == f"pipeline:{run}")
+    assert found["level"] == 2 and "No meio das cartas" in diary(con, pet_id, "run")[-1]
+    # vestir, forjar (um nível a mais por moedas) e desmontar (vira moedas)
+    pet.act(con, boss.id, "vestir", str(found["id"]), now=T0 + 1)
+    assert pet.chest(con, boss.id, now=T0 + 1)["worn"] == found["id"]
+    patch_state(con, pet_id, coins=found["forge"] - 1)
+    with pytest.raises(ValueError, match="Faltam moedas"):
+        pet.act(con, boss.id, "forjar", str(found["id"]), now=T0 + 2)
+    patch_state(con, pet_id, coins=found["forge"])
+    pet.act(con, boss.id, "forjar", str(found["id"]), now=T0 + 3)
+    forged = next(i for i in pet.chest(con, boss.id, now=T0 + 3)["items"] if i["id"] == found["id"])
+    assert forged["level"] == 3 and forged["power"] > found["power"] and state_of(con, pet_id)["coins"] == 0
+    assert "virou" in pet.act(con, boss.id, "desmontar", str(gift["id"]), now=T0 + 4)["text"]
+    assert state_of(con, pet_id)["coins"] == gift["scrap"]
+    pet.hatch(con, third.id, None, "Trovão", now=T0)
+    with pytest.raises(LookupError):  # o item de outra conta não existe para ela
+        pet.act(con, third.id, "vestir", str(found["id"]), now=T0 + 5)
+    # na luta, as forças contam com o equipamento
+    fighter = pet._fighter(row_of(con, pet_id), state_of(con, pet_id), None, petgear.worn(con, pet_id))
+    worn = petgear.worn(con, pet_id)
+    assert fighter["stats"][found["stat"]] == state_of(con, pet_id)["stats"][found["stat"]] + petgear.bonus(worn)[found["stat"]]
+    # morrer devolve o item ao baú, e o próximo bichinho veste (sem outro presente: a conta já tem baú)
+    patch_state(con, pet_id, food=0.0, health=1.0)
+    assert pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"] is None
+    assert pet.chest(con, boss.id, now=T0 + 3 * DAY)["worn"] is None
+    pet.hatch(con, boss.id, None, "Segundo", now=T0 + 3 * DAY)
+    assert len(pet.chest(con, boss.id, now=T0 + 3 * DAY)["items"]) == 1
+    pet.act(con, boss.id, "vestir", str(found["id"]), now=T0 + 3 * DAY)
+    assert pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"]["gear"]["id"] == found["id"]
+    # o baú cheio desmonta o pior comum que não está em uso para caber o novo
+    rng = random.Random(9)
+    with con:
+        for _ in range(petgear.CHEST - 1):
+            petgear.add(con, boss.id, petgear.make(rng, 1) | {"rarity": "comum"}, "teste", T0)
+        new = petgear.add(con, boss.id, petgear.make(rng, 40) | {"rarity": "raro"}, "teste", T0)
+    kept = pet.chest(con, boss.id, now=T0 + 3 * DAY)
+    assert len(kept["items"]) == petgear.CHEST and new in {i["id"] for i in kept["items"]} and kept["worn"] == found["id"]
+
+
 def test_deleting_the_account_takes_the_pet_the_diary_and_the_battles(settings, people):
     con, boss, friend, third = people
     pet.hatch(con, boss.id, None, "Bolota", now=T0)
@@ -1019,6 +1090,7 @@ def test_deleting_the_account_takes_the_pet_the_diary_and_the_battles(settings, 
     pet.cheer(con, boss, theirs, now=T0)
     accounts.delete(settings, con, third.id)
     assert [r[0] for r in con.execute("SELECT name FROM pets")] == ["Bolota"]
+    assert {r[0] for r in con.execute("SELECT user_id FROM pet_gear")} == {boss.id}  # o baú dela foi junto
     assert con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM pet_events WHERE user_id = ?", (third.id,)).fetchone()[0] == 0
     assert pet.view(con, boss.id, boss, now=T0)["pet"]["name"] == "Bolota"  # o do dono segue inteiro
@@ -1049,3 +1121,10 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 50
     assert tuple(con.execute("SELECT name, place FROM pets").fetchone()) == ("Antigo", "rancho")
     db.connect(path).close()  # a migração pode rodar de novo
+    # o banco da versão 50: sem o baú de equipamentos
+    raw = sqlite3.connect(path)
+    raw.executescript("DROP TABLE pet_gear; PRAGMA user_version = 50;")
+    raw.close()
+    con = db.connect(path)
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_gear)")} >= {"user_id", "kind", "shape", "rarity", "level", "pet_id"}
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 51

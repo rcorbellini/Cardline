@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 50
+SCHEMA_VERSION = 51
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -491,6 +491,21 @@ CREATE TABLE IF NOT EXISTS pet_battles (  -- as lutas entre bichinhos: quem desa
     log    TEXT NOT NULL       -- JSON: como cada um estava e as jogadas, para a reprise
 );
 CREATE INDEX IF NOT EXISTS pet_battles_a ON pet_battles(a_user, at);
+
+CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petgear.py): fica quando o bichinho morre
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind     TEXT NOT NULL,     -- elmo | oculos | lenco | amuleto | luvas | botas
+    shape    INTEGER NOT NULL,  -- o desenho (0 a 2)
+    rarity   TEXT NOT NULL,     -- comum | incomum | raro | epico | lendario
+    level    INTEGER NOT NULL,  -- o nível (o de onde foi achado; sobe na forja)
+    element  TEXT,              -- a pedra: no bichinho do mesmo elemento, o poder sobe
+    seed     INTEGER NOT NULL,  -- decide o material e os bônus a mais
+    pet_id   INTEGER,           -- o bichinho que está usando (um item por vez)
+    found_at TEXT NOT NULL,
+    source   TEXT               -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
+);
+CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
 """
 
 
@@ -623,6 +638,7 @@ MIGRATIONS = {
     48: lambda con: (_add_column(con, "lists", "format", "TEXT"), _add_column(con, "lists", "featured", "TEXT")),  # o Coconut
     49: lambda con: None,  # o bichinho (pets, pet_events, pet_battles) nasce pelo SCHEMA
     50: lambda con: _add_column(con, "pets", "place", "TEXT NOT NULL DEFAULT 'rancho'"),  # os lugares do bichinho
+    51: lambda con: None,  # o baú de equipamentos (pet_gear) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

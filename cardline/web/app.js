@@ -1185,6 +1185,58 @@ function petFoodImg(key) {  // a comida como imagem (24 px: o desenho em 2 vezes
   return `<img class="petfood" src="${petFoodUrls.get(key)}" alt="" width="24" height="24">`;
 }
 
+// -- o equipamento: o ícone de cada tipo e desenho (12×12, em 4 vezes na lista), nas cores do material: [escura, cor, clara, pedra]
+const G_O = '#1d1f27', petG = k => [G_O, k[0], k[1], k[2]];
+const PET_GEAR_ART = {
+  elmo: [
+    (c, k) => { petBlob(c, 6, 9, 5, 6, petG(k)); petPx(c, G_O, 0, 8, 12, 4); petPx(c, k[0], 1, 9, 10, 2); petPx(c, k[2], 1, 9, 10, 1); petBlob(c, 6, 2, 1, 1, petG(k)); },
+    (c, k) => { petBlob(c, 6, 7, 5, 5, petG(k)); petPx(c, G_O, 3, 8, 6, 4); petPx(c, k[0], 5, 8, 2, 4); petPx(c, k[3], 5, 4, 2, 2); petPx(c, '#fff', 5, 4); },
+    (c, k) => { petPx(c, G_O, 0, 5, 12, 6); petPx(c, k[1], 1, 6, 10, 4); petPx(c, k[2], 1, 6, 10, 1); petPx(c, k[0], 1, 9, 10, 1);
+                for (const x of [1, 5, 9]) { petPx(c, G_O, x - 1, 2, 3 + (x === 5), 4); petPx(c, k[2], x, 3, 1 + (x === 5), 3); }
+                petPx(c, k[3], 5, 7, 2, 2); petPx(c, '#fff', 5, 7); },
+  ],
+  oculos: [
+    (c, k) => { for (const x of [3, 8]) { petDisc(c, G_O, x, 6, 3, 3); petDisc(c, k[1], x, 6, 2, 2); petDisc(c, '#bfe6ff', x, 6, 1, 1); petPx(c, '#fff', x - 1, 5); } petPx(c, k[1], 5, 5, 2, 1); },
+    (c, k) => { petPx(c, G_O, 0, 3, 12, 6); petPx(c, k[3], 1, 4, 10, 4); petPx(c, '#fff', 2, 4, 3, 1); petPx(c, k[0], 1, 7, 10, 1); petPx(c, k[1], 0, 5, 1, 2); petPx(c, k[1], 11, 5, 1, 2); },
+    (c, k) => { petDisc(c, G_O, 5, 5, 4, 4); petDisc(c, k[1], 5, 5, 3, 3); petDisc(c, '#bfe6ff', 5, 5, 2, 2); petPx(c, '#fff', 4, 4); for (let i = 0; i < 4; i++) petPx(c, k[2], 8 + (i >> 1), 8 + i); },
+  ],
+  lenco: [
+    (c, k) => { petPx(c, G_O, 0, 2, 12, 4); petPx(c, k[1], 1, 3, 10, 2); petPx(c, k[2], 1, 3, 10, 1);
+                for (let r = 0; r < 5; r++) { const h = 4 - r; petPx(c, G_O, 5 - h, 6 + r, 2 * h + 2, 1); if (h > 0) petPx(c, k[r < 2 ? 1 : 0], 6 - h, 6 + r, 2 * h, 1); } },
+    (c, k) => { petPx(c, G_O, 0, 2, 12, 5); petPx(c, k[1], 1, 3, 10, 3); petPx(c, k[2], 1, 3, 10, 1); for (let x = 2; x < 11; x += 3) petPx(c, k[0], x, 3, 1, 3);
+                petPx(c, G_O, 7, 6, 4, 6); petPx(c, k[1], 8, 6, 2, 5); petPx(c, k[0], 8, 10, 2, 1); },
+    (c, k) => { for (let r = 0; r < 10; r++) { const h = 2 + Math.round(r * .4); petPx(c, G_O, 5 - h, 1 + r, 2 * h + 2, 1); petPx(c, r < 2 ? k[2] : k[1], 6 - h, 1 + r, 2 * h, 1); petPx(c, k[0], 5 + h, 1 + r, 1, 1); }
+                petPx(c, k[3], 5, 2, 2, 1); },
+  ],
+  amuleto: [
+    (c, k) => { for (let i = 0; i < 5; i++) { petPx(c, k[i % 2 ? 1 : 2], 1 + i, Math.round(i * 1.4), 2, 2); petPx(c, k[i % 2 ? 1 : 2], 9 - i, Math.round(i * 1.4), 2, 2); } petBlob(c, 6, 9, 2, 2, [G_O, k[3], k[3], '#fff']); },
+    (c, k) => { for (let i = 0; i < 5; i++) { petPx(c, k[1], 1 + i, i); petPx(c, k[1], 10 - i, i); } petBlob(c, 6, 8, 3, 3, petG(k)); petBlob(c, 6, 8, 1, 1, [k[0], k[3], k[3], '#fff']); },
+    (c, k) => { petPx(c, G_O, 3, 0, 6, 5); petPx(c, '#c0302a', 4, 0, 2, 4); petPx(c, '#2a6ac0', 6, 0, 2, 4); petBlob(c, 6, 8, 3, 3, petG(k)); petPx(c, k[3], 5, 7, 2, 2); },
+  ],
+  luvas: [
+    (c, k) => { petBlob(c, 6, 5, 4, 4, petG(k)); petBlob(c, 2, 6, 1, 2, petG(k)); petPx(c, G_O, 2, 9, 9, 3); petPx(c, k[0], 3, 9, 7, 2); petPx(c, k[2], 3, 9, 7, 1); for (const x of [4, 6, 8]) petPx(c, k[0], x, 2, 1, 2); },
+    (c, k) => { petPx(c, G_O, 2, 1, 8, 10); petPx(c, k[1], 3, 1, 6, 9); petPx(c, k[2], 3, 1, 2, 9); petPx(c, k[0], 8, 1, 1, 9); for (const y of [3, 7]) petPx(c, k[2], 3, y, 6, 1); petPx(c, k[3], 5, 5, 2, 1); },
+    (c, k) => { petBlob(c, 6, 6, 5, 4, petG(k)); petPx(c, G_O, 1, 9, 10, 3); petPx(c, k[0], 2, 9, 8, 2); for (const x of [3, 6, 9]) { petPx(c, k[2], x, 1, 1, 2); petPx(c, G_O, x, 0); } petPx(c, k[3], 5, 5, 2, 2); },
+  ],
+  botas: [
+    (c, k) => { petPx(c, G_O, 2, 0, 6, 10); petPx(c, k[1], 3, 0, 4, 9); petPx(c, k[2], 3, 0, 1, 9); petPx(c, G_O, 2, 7, 10, 5); petPx(c, k[1], 3, 8, 8, 2); petPx(c, k[0], 3, 10, 8, 1); petPx(c, k[2], 3, 8, 6, 1); },
+    (c, k) => { petPx(c, G_O, 1, 9, 11, 3); petPx(c, k[0], 2, 10, 9, 1); for (const x of [3, 6, 9]) { petPx(c, G_O, x - 1, 3, 3, 7); petPx(c, k[1], x, 4, 1, 6); } petPx(c, k[2], 2, 5, 8, 1); },
+    (c, k) => { petPx(c, G_O, 2, 0, 7, 10); petPx(c, k[1], 3, 0, 5, 9); for (const y of [1, 4]) petPx(c, k[2], 3, y, 5, 1); petPx(c, G_O, 2, 7, 10, 5); petPx(c, k[1], 3, 8, 8, 2); petPx(c, k[0], 3, 10, 8, 1); petPx(c, k[3], 5, 2, 2, 1); },
+  ],
+};
+const petGearUrls = new Map();
+function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura do bichinho
+  const key = `${g.kind}:${g.shape}:${g.colors.join()}`;
+  if (!petGearUrls.has(key)) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 12;
+    (PET_GEAR_ART[g.kind]?.[g.shape] || PET_GEAR_ART.amuleto[1])(cv.getContext('2d'), g.colors);
+    petGearUrls.set(key, cv.toDataURL());
+  }
+  return `<img class="petmini petgearimg" src="${petGearUrls.get(key)}" alt="" width="48" height="48">`;
+}
+const petPow = v => v.toLocaleString('pt-BR', { maximumFractionDigits: v >= 100 ? 0 : 2 });
+
 // -- o cenário: cada lugar tem o chão, as rampas de cor (da sombra ao claro) e as coisas dele; a posição de cada coisa
 //    sai de uma semente (o nome do lugar e a largura), então a cena é a mesma a cada visita. A luz vem de cima e da
 //    esquerda, como no bichinho
@@ -1439,7 +1491,7 @@ function petWalk(a, W, still) {  // um passo: espera, escolhe um ponto e anda at
 
 // -- o que cada cuidado faz na cena: a comida na boca, a bola quicando, a mão do cafuné, a nuvem do castigo. Cada efeito
 //    desenha atrás (back) e na frente (front) do bichinho e pode mudar a pose e o lugar dele por uns quadros
-const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 26, visita: 20 };
+const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 26, visita: 20, vestir: 16 };
 const petArc = (k, n, h) => -Math.round(Math.abs(Math.sin(k / n * Math.PI)) * h);  // o pulo: sobe e desce em n quadros
 const PET_TOPS = new WeakMap();
 function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (o filhote é baixinho dentro do quadro)
@@ -1547,6 +1599,10 @@ const PET_FX = {  // cada um recebe o efeito, o quadro (k) e o bichinho; back/fr
     return { pose: 'happy', dy: petArc(k, 8, 3), over: (c, x, y, W, top) => { for (let i = 0; i < 10; i++) petPx(c, ['#f25f5c', '#f2c14e', '#6fb7e6', '#7cc66e', '#b08be8'][i % 5], x - 6 + (i * 7) % 36, top - 8 + ((k * 2 + i * 9) % 34), 2, 1); } };
   },
   visita(fx, k) { return { pose: 'happy', over: (c, x, y, W, top) => petBalloon(c, 'heart', x + 12, top, W, '#e0344d') }; },
+  vestir(fx, k) {  // o item novo: um giro de faíscas em volta
+    return { pose: 'happy', dy: petArc(k, 8, 2), over: (c, x, y, W, top) => { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + k / 3, r = 9 + (k % 6);
+      petPx(c, i % 2 ? '#fffbe0' : '#ffffff', x + 12 + Math.cos(a) * r, (top + y + 23) / 2 + Math.sin(a) * r * .8); } } };
+  },
 };
 const PET_LIFE = {  // a vida do lugar: borboletas, folhas caindo, neve, brasas, brilhos, gaivotas, poeira
   butterfly(c, W, t, rnd) { for (let i = 0; i < 2; i++) { const x = (rnd() * W + t * .6 * (i ? -1 : 1) + W) % W, y = 40 + rnd() * 40 + Math.sin(t / 5 + i) * 4; petPx(c, i ? '#f2c14e' : '#f4f1e6', x, y, 1, 1); petPx(c, i ? '#f2c14e' : '#f4f1e6', x + 2, y, 1, 1); if (t % 4 < 2) { petPx(c, i ? '#f2c14e' : '#f4f1e6', x, y - 1); petPx(c, i ? '#f2c14e' : '#f4f1e6', x + 2, y - 1); } petPx(c, '#3a2a1e', x + 1, y); } },
@@ -1709,8 +1765,57 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
   const sub = s => [...(mine ? [s.game] : []), `talento ${s.talent}`, ...(s.pull ? ['o elemento puxa'] : s.damp ? ['o elemento segura'] : []),
     ...(mine && s.skill ? [`prática ${Math.round(s.skill * 100)}%`] : [])];
   return `<ul class="petstats${mine ? '' : ' ro'}">${p.stats.map(s => `<li><span class="petstatname"><span>${esc(s.label)}</span>
-    <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}</b>
+    <span class="petstatbar"><i style="width:${(s.value / top * 100).toFixed(1)}%"></i></span><small>${petSpans(sub(s))}</small></span><b class="num">${nint(s.value)}${s.bonus ? `<small class="petbonus">+${nint(s.bonus)}</small>` : ''}</b>
     ${mine ? `<button type="button" class="btn ghost small" data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}>Treinar</button>` : ''}</li>`).join('')}</ul>`;
+}
+function petGearHtml(p) {  // o item que ele usa e o baú da conta
+  const g = p.gear;
+  const body = g ? `<div class="petgearrow">${petGearImg(g)}<span class="petoptname"><b>${esc(g.name)}</b>
+      <small>${petSpans([g.rarity_label, `nível ${nint(g.level)}`, ...g.bonus.map(b => `+${nint(b.value)} de ${b.label}`)])}</small>
+      <small>${petSpans([`poder ×${petPow(g.power)} na defesa`, ...(g.match ? ['a pedra combina com o elemento'] : [])])}</small></span></div>`
+    : `<p class="kvnote petcommon">${esc(p.name)} não está usando nada.</p>`;
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item no baú', 'itens no baú')}</span></div>
+    ${body}<div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button>${g ? '<button type="button" class="btn ghost" data-pet-act="tirar">Tirar</button>' : ''}</div>
+    <p class="kvnote">Um item por vez. Ele soma nas forças e multiplica o golpe na defesa dos lugares. Vem das pipelines e da defesa, e a forja sobe o nível com moedas. O baú fica quando o bichinho se vai.</p></section>`;
+}
+async function petChest() {  // o baú: usar, forjar e desmontar; o item aberto mostra a forja e o desmonte
+  let data = null, open = null, error = '';
+  const draw = () => {
+    const items = data?.items || [];
+    $('#dlgbody').innerHTML = `<div class="editcard petchest">
+      <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Baú</h2>
+      <p class="kvnote">${data ? `${plural(items.length, 'item', 'itens')} de ${data.cap}. Você tem <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>.` : 'Carregando…'}
+        Toque num item para forjar ou desmontar.</p>
+      <ul class="petshoplist petchestlist">${items.map(i => `<li>
+        <button type="button" class="petchestitem" data-gear-open="${i.id}" aria-expanded="${open === i.id}">${petGearImg(i)}
+          <span class="petoptname"><b>${esc(i.name)}</b><small>${petSpans([i.rarity_label, `nível ${nint(i.level)}`, `poder ×${petPow(i.power)}`])}</small>
+          <small>${petSpans(i.bonus.map(b => `+${nint(b.value)} de ${b.label}`))}</small></span></button>
+        ${i.id === data.worn ? '<span class="kindchip">em uso</span>' : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
+        ${open === i.id ? `<div class="petchestmore"><button type="button" class="btn ghost small" data-gear="forjar" data-id="${i.id}"${data.coins < i.forge || !data.pet ? ' disabled' : ''}>Forjar · ${plural(i.forge, 'moeda', 'moedas')}</button>
+          <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap)}</button></div>` : ''}</li>`).join('')}</ul>
+      <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
+  };
+  draw();
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  try { data = await api('/api/pet/gear'); } catch (e) { error = e.message; }
+  draw();
+  $('#dlgbody').onclick = async ev => {
+    const toggle = ev.target.closest('[data-gear-open]'), act = ev.target.closest('[data-gear]');
+    if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }
+    if (!act || act.disabled) return;
+    const item = data.items.find(i => i.id === +act.dataset.id);
+    if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e some do baú.`, ok: 'Desmontar', danger: true })) return;
+    act.disabled = true;
+    const keep = $('#dlg').scrollTop;
+    try { S.pet = await api('/api/pet/act', json({ action: act.dataset.gear, arg: act.dataset.id })); petSay(S.pet.result); data = await api('/api/pet/gear'); error = ''; }
+    catch (e) { error = e.message; }
+    if (act.dataset.gear === 'desmontar') open = null;
+    draw();
+    $('#dlg').scrollTop = keep;
+    renderPet();
+  };
 }
 function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
@@ -1719,6 +1824,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
     ['Forma', p.form_label ? `${esc(p.form_label)}${p.form2_label ? ` <small>com traços de ${esc(p.form2_label)}</small>` : ''} <small>pelo que mais treinou</small>` : later],
     ['Criação', p.style_label ? `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>` : later],
     ['Idade', `${plural(p.days, 'dia', 'dias')}${p.old ? ' <small>já está velhinho</small>' : ''}`],
+    ...(!d.mine && p.gear ? [['Usa', esc(p.gear)]] : []),
     ['Elemento', `${esc(petElement(p))} <small>${esc(e.text)}</small>${e.strong.length ? ` <small>Forte contra ${esc(petAnd(e.strong))}; fraco contra ${esc(petAnd(e.weak))}.</small>` : ''}`],
     ...(p.affinity.length ? [['Afinidade', p.affinity.map(a => `${esc(a.label)} <span class="num">${nint(a.value)}</span>`).join(' · ')]] : []),
     ...(p.wins + p.losses ? [['Lutas', `${plural(p.wins, 'vitória', 'vitórias')} e ${plural(p.losses, 'derrota', 'derrotas')}`]] : []),
@@ -1726,7 +1832,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ficha</h3></div>
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <p class="kvnote">O elemento muda com o que ele come, com os lugares onde fica e com as cartas das pipelines. A forma muda a cada fase.</p></section>
-    ${d.mine ? '' : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`}
+    ${d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`}
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
       <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca. Dois ovos quase nunca saem iguais.</p></section>`;
@@ -2280,6 +2386,7 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (train) { petTrain(train.dataset.petTrain, train); return; }
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }
   if (hit('[data-pet-shop]')) { petShop(); return; }
+  if (hit('[data-pet-chest]')) { petChest(); return; }
   if (disc) { PET.disc = disc.dataset.petDisc ? +disc.dataset.petDisc : null; PET.name = null; renderPet(); return; }  // outro ovo, outro nome sugerido
   if (cheer) { petCheer(+cheer.dataset.petCheer, cheer); return; }
   if (fight) { petFight(+fight.dataset.petFight, fight); return; }

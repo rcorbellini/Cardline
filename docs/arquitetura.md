@@ -192,6 +192,7 @@ vídeo pronto, e onde cada coisa mora.
 | `events` | os cards do feed do Início (`feed.py`): pipeline pronta (`run`, nasce da `runs` em `sync_runs`), troca concluída (`trade`, de `sync_trades`, com a outra pessoa em `data.other`), lista que avançou (`list`) e marcos (`cards`, `value`), um por `ref`; `silent` só marca o que já existia |
 | `reactions` | a reação 🔥 de cada conta num card |
 | `comments` | os comentários de cada card do feed (até 280 caracteres); apagam quem escreveu, o dono do card e o administrador |
+| `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
 | `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
@@ -273,6 +274,10 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   numa tela pequena (`petBlit`), desenha o cenário de cada lugar (`PET_SCENES`, `petLayout`, `petDraw`; as coisas paradas
   também ficam guardadas em tela, `petPropCanvas`) e a animação de cada cuidado (`PET_FX`, pelo `fx` que o servidor
   devolve em cada resposta: o tipo, o gosto, o quanto ele gostou).
+- **O equipamento** (`petgear.py`, tabela `pet_gear`): o baú é da conta, e um item por bichinho (`pet_id`). O item é
+  o tipo, o desenho, a raridade, o nível, a pedra e a semente; o nome, o material, os bônus e o poder saem disso
+  (`describe`). O desenho do bichinho recebe o tipo, o desenho e as cores (`petart.sprite(gear=...)`). Morrer ou se
+  aposentar devolve o item ao baú (`release`); o baú cheio desmonta o pior comum para caber o novo.
 - **A luta** (`pet.simulate`): acontece inteira no `POST`, sem o outro dono, e o `log` guarda as jogadas, o lugar e
   quem o elemento favoreceu. A página só reprisa.
 

@@ -2314,6 +2314,15 @@ button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* 
 /* as linhas com o bichinho pequeno (o rancho, o salão, os ovos): 2 vezes o desenho, sobre a cor da tela */
 .petmini { width: 48px; height: 48px; padding: 0; border-radius: 12px; background: var(--lcd-bg); image-rendering: pixelated; }  /* o desenho de 24 em 2 vezes */
 .petfood { display: block; flex: none; width: 24px; height: 24px; image-rendering: pixelated; }
+/* o equipamento: o ícone de 12×12 em 4 vezes, no quadradinho da miniatura */
+.petgearimg { flex: none; }
+.petgearrow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.petgearacts { margin: 12px 0 0; }
+.petshoplist.petchestlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }  /* dois seletores: .petshoplist li vem depois */
+.petchestitem { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.petchestitem[aria-expanded="true"] .petoptname b { text-decoration: underline; text-underline-offset: 3px; }
+.petchestmore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 60px; }
+.petstats li > b .petbonus { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .runrow.petrow { grid-template-columns: 48px minmax(0, 1fr); }
 .runrow.petrow.still { cursor: default; }
 .runrow.petrow.still:hover { background: none; }

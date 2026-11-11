@@ -1610,6 +1610,12 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   pipeline tem 20% de chance de trazer a rara da cor que mais apareceu e, com carta rara, 10% o bolo e 2% o néctar;
   cada achado de um lugar tem 12% de ser a rara de lá. A sorte de cada pipeline é fixa (reprocessar não sorteia de
   novo). A iguaria continua na loja, como antes.
+- **O equipamento** é um item por vez ("cada monstro poder ter um tipo de equipamento"), com seis tipos que pegam cada
+  um uma força e um lugar no corpo, três desenhos por tipo e cinco raridades: são as "N versões". O material diz a
+  raridade sem precisar ler (couro, bronze, prata, cristal, ouro), e metade dos itens tem uma pedra de elemento, que
+  rende mais no bichinho do mesmo elemento. O baú é da conta e fica quando ele morre: assim a morte dói, mas o progresso
+  de longo prazo não some. O primeiro item vem de presente, para a pessoa ver como funciona. O equipamento conta na
+  luta, mas só até o teto das forças (999): o desafio continua sendo de bichinho contra bichinho.
 
 ## Em aberto (do dono)
 

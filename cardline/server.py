@@ -479,7 +479,8 @@ class PetPatch(BaseModel):
 
 class PetAct(BaseModel):
     action: str  # comer | carinho | bronca | brincar | descansar | acordar | ir | comprar | treinar (sem o mini jogo)
-    arg: str | None = None  # o tipo: a comida, o carinho, a bronca, a brincadeira, o lugar, o que comprar, a força
+    #              | vestir | tirar | forjar | desmontar (o equipamento)
+    arg: str | None = None  # o tipo: a comida, o carinho, a bronca, a brincadeira, o lugar, o que comprar, a força, o item
 
 
 class PetTrain(BaseModel):
@@ -1530,6 +1531,11 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         pet_call(pet_mod.retire, c, me())
         return pet_mod.view(c, me(), viewer().user)
+
+    @app.get("/api/pet/gear")
+    def pet_gear():
+        """O baú de equipamentos de quem entrou (vestir, forjar e desmontar vão pelo `/api/pet/act`)."""
+        return pet_call(pet_mod.chest, con(), me())
 
     @app.get("/api/pet/ranch")
     def pet_ranch():

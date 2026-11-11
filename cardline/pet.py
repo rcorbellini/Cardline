@@ -43,7 +43,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, games, notify, petart, petbrain
+from . import auth, feed, games, notify, petart, petbrain, petgear
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -145,6 +145,7 @@ RARE_OF = {i["element"]: k for k, i in ITEMS.items() if i.get("element") and i.g
 SHINY_RATE = 1 / 40  # a chance de nascer brilhante (o dobro com carta rara na pipeline)
 RARE_FIND, EPIC_FIND, LEGEND_FIND = .2, .1, .02  # a chance da comida rara por pipeline; com carta rara, a do bolo e a do néctar
 PLACE_RARE = .12  # a chance de um achado do lugar ser a comida rara de lá
+GEAR_FIND, GEAR_LEVEL = .3, 24  # a chance de equipamento por pipeline (com carta rara, sempre) e o nível máximo de lá
 ITEM_AFF = 2.0  # a afinidade que uma comida comum de elemento dá
 REMEDY = 40  # a saúde que o remédio devolve
 START_ITEMS = {"biscoito": 2}
@@ -513,6 +514,7 @@ def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
     text = f"{row['name']} morreu {CAUSES[cause]}, com {days} dia{'s' if days != 1 else ''}."
     _event(con, row, "death", text, at)
     con.execute("UPDATE pets SET retired_at = ?, state = ?, updated_at = ? WHERE id = ?", (_iso(at), json.dumps(state), _iso(at), row["id"]))
+    petgear.release(con, row["id"])
     notify.add(con, row["user_id"], "pet", text + " Ele está no salão, e o próximo ovo herda um décimo das forças dele.",
                link="#/inicio/bichinho")
     return text
@@ -678,7 +680,20 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
         _event(con, row, "born", f"{name} nasceu {origin}" + (", brilhante!" if state["shiny"] else ".")
                + (f" Herdou forças de {elder['name']}." if elder else ""), now,
                link=f"#/pipelines/{run_id}" if run_id else None)
+        _starter(con, row, now)
     return row["id"]
+
+
+def _starter(con: sqlite3.Connection, row: sqlite3.Row, now: float) -> bool:
+    """O primeiro equipamento da conta, de presente e já vestido: um item comum de nível 1. Só uma vez por conta."""
+    if con.execute("SELECT 1 FROM pet_gear WHERE user_id = ? LIMIT 1", (row["user_id"],)).fetchone():
+        return False
+    item = petgear.make(random.Random(f"{row['seed']}:presente"), 1)
+    item.update(rarity="comum", element=None)
+    item_id = petgear.add(con, row["user_id"], item, "presente", now)
+    petgear.equip(con, row["user_id"], item_id, row["id"])
+    _event(con, row, "gear", f"{row['name']} ganhou o primeiro equipamento: {petgear.name(item)}. O baú fica na ficha.", now)
+    return True
 
 
 def _living(con: sqlite3.Connection, user_id: int, now: float) -> tuple[sqlite3.Row, dict] | None:
@@ -715,6 +730,7 @@ def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> N
     with con:
         _event(con, row, "retire", f"{row['name']} se aposentou e foi para o salão.", now)
         con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
+        petgear.release(con, row["id"])
 
 
 # --- as pipelines ---------------------------------------------------------------------------------
@@ -760,10 +776,15 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             elif roll < EPIC_FIND:
                 got["bolo"] += 1
         coins = 5 + min(10, len(cards) // 6) + (10 if find else 0)
+        drop = petgear.make(luck, 1 + min(GEAR_LEVEL, len(cards) // 3), 1 if find else 0) if find or luck.random() < GEAR_FIND else None
         items = ", ".join(f"{n} {ITEMS[k]['label'].lower()}" for k, n in got.items())
         text = f"A pipeline #{run['id']} terminou: {items} e {coins} moedas" + (" (saiu carta rara)" if find else "")
+        if drop:
+            text += f". No meio das cartas: {petgear.name(drop)} ({petgear.RARITIES[drop['rarity']]['label'].lower()}, nível {drop['level']})"
         if not _event(con, row, "run", text + ".", now, ref, link):
             continue
+        if drop:
+            petgear.add(con, row["user_id"], drop, f"pipeline:{run['id']}", now)
         for key, n in got.items():
             state["items"][key] = state["items"].get(key, 0) + n
         state["coins"] += coins
@@ -852,9 +873,20 @@ def _monitor(activity: petbrain.Activity | None, acts: tuple[str, ...] = petbrai
 
 # --- a tela ---------------------------------------------------------------------------------------
 
-def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES) -> dict:
+def _art(item) -> dict | None:
+    """O equipamento como o desenho precisa: o tipo, o desenho e as cores."""
+    return {"kind": item["kind"], "shape": item["shape"], "colors": petgear.colors(item)} if item else None
+
+
+def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
-                         state["form2"], state["element2"], state["body"], state["shiny"])
+                         state["form2"], state["element2"], state["body"], state["shiny"], _art(item))
+
+
+def stats_with(state: dict, item) -> dict[str, int]:
+    """As forças com o equipamento (até o teto): o que vale na luta."""
+    add = petgear.bonus(item) if item else {}
+    return {s: min(STAT_MAX, v + add.get(s, 0)) for s, v in state["stats"].items()}
 
 
 def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, people: dict,
@@ -862,12 +894,13 @@ def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, pe
     """O bichinho em poucas linhas (a cena de um lugar, a lista dos outros, o salão)."""
     stage = stage_of(state["xp"])
     place = state["place"] if state["place"] in PLACES else "rancho"
+    item = petgear.worn(con, row["id"])
     return {"id": row["id"], "name": row["name"], "owner": feed._person(con, row["user_id"], people), "element": row["element"],
             "element_label": ELEMENTS[row["element"]]["label"], "element2": state["element2"],
             "element2_label": ELEMENTS[state["element2"]]["label"] if state["element2"] else None,
             "stage": stage[0], "stage_label": stage[1], "kind": kind_label(state), "trophies": state["trophies"],
             "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now), "shiny": state["shiny"],
-            "sprite": _sprite(row, state, poses)}
+            "gear": petgear.name(item) if item else None, "sprite": _sprite(row, state, poses, item)}
 
 
 def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | None, rival: sqlite3.Row, theirs: dict,
@@ -969,7 +1002,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         with con:
             raw = json.loads(row["state"])
             fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
-            if absorb(con, row, state, now) or _element(row, state) != row["element"] or fresh:
+            gift = _starter(con, row, now)
+            if absorb(con, row, state, now) or _element(row, state) != row["element"] or fresh or gift:
                 _save(con, row, state, now)
                 row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
     else:
@@ -982,6 +1016,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     place = state["place"] if state["place"] in PLACES else "rancho"
     people: dict = {}
     aff = sorted(((k, v) for k, v in state["aff"].items() if k in WHEEL and v >= 1), key=lambda kv: -kv[1])[:3]
+    item = petgear.worn(con, row["id"])
+    extra = petgear.bonus(item) if item else {}
     pet = _card(con, row, state, now, people, petart.POSES) | {
         "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "days": age_days(state, now),
         "old": now - state["born"] > WARN_AGE * state["span"],
@@ -991,7 +1027,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "health": round(state["health"])},
         "bond": round(bond(state)), "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
         "next": {"label": following[0][1], "xp": following[0][2]} if following else None,
-        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "pull": element["pull"] == s,
+        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0), "pull": element["pull"] == s,
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
                    "game": GAMES[s]["label"]} for s in STATS],
         "element_info": _element_info(row["element"]),
@@ -1009,6 +1045,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         last = state["last"]
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
+        pet["gear"] = petgear.describe(item, row["element"]) if item else None
+        pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
                          "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],
                          "taste": taste_label(taste(seed, el, k)) if k not in ("racao", "remedio") else None}
@@ -1200,6 +1238,40 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
                f"{name} brincou de {what}, sem muita empolgação: o treino de {stat} fica um pouco mais fácil.")
 
 
+def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
+    """Vestir um item do baú, tirar o que ele usa, forjar (um nível a mais, por moedas) ou desmontar (vira moedas)."""
+    name = row["name"]
+    if action == "tirar":
+        item = petgear.worn(con, row["id"])
+        if item is None:
+            raise ValueError(f"{name} não está usando nada.")
+        petgear.release(con, row["id"])
+        out["text"] = f"{petgear.name(item)} voltou para o baú."
+        return
+    try:
+        item = petgear.own(con, row["user_id"], int(arg or ""))
+    except ValueError:
+        raise ValueError("Escolha um item do baú.") from None
+    label = petgear.name(item)
+    if action == "vestir":
+        petgear.equip(con, row["user_id"], item["id"], row["id"])
+        out.update(pose="happy", text=f"{name} agora usa: {label}.", fx={"kind": "vestir"})
+    elif action == "forjar":
+        cost = petgear.forge_cost(item)
+        if item["level"] >= petgear.LEVEL_MAX:
+            raise ValueError("Esse item já está no nível máximo.")
+        if state["coins"] < cost:
+            raise ValueError(f"Faltam moedas: forjar {label} custa {cost}.")
+        state["coins"] -= cost
+        con.execute("UPDATE pet_gear SET level = level + 1 WHERE id = ?", (item["id"],))
+        out["text"] = f"{label} foi para o nível {item['level'] + 1}."
+    else:
+        value = petgear.scrap_value(item)
+        con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
+        state["coins"] += value
+        out["text"] = f"{label} virou {value} moedas."
+
+
 def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = None, now: float | None = None) -> dict:
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
     lugar ou comprar na loja. Devolve o que aconteceu: a frase e a pose."""
@@ -1210,6 +1282,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     out: dict = {"pose": "idle", "brain": None}
     if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
         return train(con, user_id, arg, solo=True, now=now)
+    if action in ("vestir", "tirar", "forjar", "desmontar"):  # o equipamento: dormindo também se troca
+        _gear_act(con, row, state, action, arg, out)
+        with con:
+            _save(con, row, state, now)
+        return out
     if action == "comprar":
         spec = ITEMS.get(arg or "")
         if spec is None or not spec["price"]:
@@ -1367,6 +1444,18 @@ def _visible(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float) 
     return row, state
 
 
+def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
+    """O baú de equipamentos da conta: primeiro o que o bichinho usa, depois os mais fortes para ele."""
+    found = _living(con, user_id, _ts(now))
+    row, state = found if found else (None, None)
+    worn = petgear.worn(con, row["id"]) if row else None
+    element = row["element"] if row else None
+    items = [petgear.describe(i, element) for i in petgear.items(con, user_id)]
+    items.sort(key=lambda i: (not worn or i["id"] != worn["id"], -i["power"], -i["level"], i["id"]))
+    return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn["id"] if worn else None,
+            "pet": row["name"] if row else None}
+
+
 def ranch(con: sqlite3.Connection, user: auth.User, now: float | None = None) -> list[dict]:
     """Os bichinhos das contas que a pessoa pode ver, com o lugar onde cada um está: primeiro os de quem ela segue,
     depois os com mais troféus."""
@@ -1394,8 +1483,9 @@ def cheer(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | No
 
 # --- a luta ---------------------------------------------------------------------------------------
 
-def _fighter(row: sqlite3.Row, state: dict, arena: str | None = None) -> dict:
-    return {"row": row, "state": state, "stats": state["stats"], "hp_max": round(40 + state["stats"]["vida"] * .6), "garra": 30,
+def _fighter(row: sqlite3.Row, state: dict, arena: str | None = None, item=None) -> dict:
+    stats = stats_with(state, item)
+    return {"row": row, "state": state, "stats": stats, "item": item, "hp_max": round(40 + stats["vida"] * .6), "garra": 30,
             "guard": False, "guards": 0, "trace": {}, "element": row["element"], "element2": state["element2"],
             "home": HOME_EDGE if arena and arena == row["element"] else 1.0}
 
@@ -1467,7 +1557,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     if block:
         raise Limit(block)
     arena = theirs["place"] if theirs["place"] in PLACES else "rancho"
-    a, b = _fighter(me, mine, PLACES[arena].get("element")), _fighter(rival, theirs, PLACES[arena].get("element"))
+    a = _fighter(me, mine, PLACES[arena].get("element"), petgear.worn(con, me["id"]))
+    b = _fighter(rival, theirs, PLACES[arena].get("element"), petgear.worn(con, rival["id"]))
     salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
     winner, log = simulate(a, b, now, salt)
     won = winner == "a"
@@ -1491,8 +1582,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     _stim(theirs, "rival", .6, now)
     snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
                 "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],
-                "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "hp": f["hp_max"],
-                "power": matchup(f, g)}
+                "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
+                "hp": f["hp_max"], "power": matchup(f, g)}
             for k, f, g, stage in (("a", a, b, before), ("b", b, a, stage_of(theirs["xp"])[0]))}
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
     with con:
@@ -1522,7 +1613,7 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
         f["owner"] = feed._person(con, owner, people) if owner else None
         f["element_label"] = ELEMENTS[f["element"]]["label"]
         f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses, f.get("style"), f.get("form2"),
-                                    f.get("element2"), f.get("body"), f.get("shiny", False))
+                                    f.get("element2"), f.get("body"), f.get("shiny", False), f.pop("gear", None))
     place = data.get("place") if data.get("place") in PLACES else "rancho"
     data["place"], data["place_label"] = place, PLACES[place]["label"]
     return {"id": row["id"], "at": row["at"], "winner": row["winner"], "mine": "a" if user.id == row["a_user"] else "b", **data}
@@ -1531,6 +1622,7 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
 def forget(con: sqlite3.Connection, user_id: int) -> None:
     """Apaga os bichinhos de uma conta que está sendo excluída. As lutas com outras pessoas ficam no diário delas, sem
     a reprise."""
+    petgear.forget(con, user_id)
     con.execute("DELETE FROM pet_battles WHERE ? IN (a_user, b_user)", (user_id,))
     con.execute("DELETE FROM pet_events WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pets WHERE user_id = ?", (user_id,))

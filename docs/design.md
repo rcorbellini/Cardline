@@ -1748,6 +1748,11 @@ no painel da fala.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
   "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.
+- **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o
+  nome, a raridade, o nível, os bônus e o poder, com **Abrir o baú** e **Tirar** (`ghost`). O baú é um diálogo
+  (`.petchest`): uma linha por item, o que ele usa primeiro ("em uso"), e **Usar** à direita; tocar no item abre a
+  forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
+  confirmação. A cor do material é a do ícone e a do desenho; no texto, a raridade é uma palavra.
 - **O brilhante** é "Brilhante" na linha do nome (e nas listas) e as faíscas em volta dele na cena (uma cruzinha que
   acende e apaga, a cada cinco segundos). Fora da cena, nenhum brilho nem cor.
 - **A cena é mídia**, como a imagem de uma carta ou o story: as cores do chão e das coisas (`PET_SCENES`, no `app.js`)
