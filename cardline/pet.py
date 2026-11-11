@@ -312,7 +312,7 @@ PERSONAS = {
     "curioso": {"label": "Curioso", "text": "À toa, sai sozinho para conhecer outro lugar."},
     "guloso": {"label": "Guloso", "text": "Com fome, come sozinho o que tem na sacola, às vezes a comida rara."},
     "carinhoso": {"label": "Carinhoso", "text": "Faz carinho sozinho nos bichinhos que encontra."},
-    "valente": {"label": "Valente", "text": "Bate mais forte na defesa e às vezes desafia quem encontra."},
+    "valente": {"label": "Valente", "text": "Bate mais forte na defesa e, à toa, chama os outros para lutar de brincadeira."},
     "dorminhoco": {"label": "Dorminhoco", "text": "Cochila sozinho quando cansa, até no meio da defesa."},
     "sensivel": {"label": "Sensível", "text": "Volta para casa quando a defesa vai mal ou quando está triste."},
     "disciplinado": {"label": "Disciplinado", "text": "À toa, treina sozinho a força em que tem mais talento."},
