@@ -327,7 +327,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
 - **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cartas dela decidem a aparência (um de nove
   corpos: bolota, bípede, quadrúpede, ave, serpente, fantasma, inseto, golem ou anfíbio; as medidas, as orelhas, a cauda,
   a estampa, os olhos, as cores), o elemento e as forças do começo. O elemento com que ele nasce pesa no corpo (o da
-  Maré sai mais anfíbio, o da Sombra mais fantasma), e o corpo não muda depois. A semente decide também o que não se vê: o
+  Maré sai mais anfíbio, o da Sombra mais fantasma), e o corpo não muda depois. Um em cada quarenta nasce **brilhante**
+  (outra cor e faíscas em volta; um em vinte quando a pipeline teve carta rara). A semente decide também o que não se vê: o
   talento em cada força, o temperamento, o gosto por cada comida, carinho e brincadeira e quanto ele vive (de 45 a 80
   dias). Dois ovos quase nunca saem iguais. Sem pipeline, sai o "ovo do rancho", sem elemento.
 - **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra, e não é fixo. Ele tem uma afinidade com cada um, que vem das
@@ -339,7 +340,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Arisco ou Sereno) e Veterano (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
   de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria e remédio. **Carinho:** cafuné, elogio, cócegas
-  e abraço. **Bronca:** olhar sério, voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
+  e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
+  mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o bolo de festa (épico) e o néctar
+  dourado (lendário: saúde cheia e três dias de vida). Vêm da sorte das pipelines e dos lugares. **Bronca:** olhar sério,
+  voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
   dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada
   tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível. Cada tipo tem a cena
   dele: a comida aparece na boca e some a cada mordida, a bola quica e ele corre atrás, a mão faz cafuné, a nuvem de

@@ -1746,7 +1746,10 @@ no painel da fala.
   coração, a nota, a gota, a veia). O que vem do servidor é o `fx` da resposta: o tipo e o resultado (o gosto, se a
   bronca foi fraca ou forte), para a cena não contradizer a frase.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
-  faz uma comida ser lembrada.
+  faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
+  "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.
+- **O brilhante** é "Brilhante" na linha do nome (e nas listas) e as faíscas em volta dele na cena (uma cruzinha que
+  acende e apaga, a cada cinco segundos). Fora da cena, nenhum brilho nem cor.
 - **A cena é mídia**, como a imagem de uma carta ou o story: as cores do chão e das coisas (`PET_SCENES`, no `app.js`)
   e a paleta do bichinho (`petart.palette`, do servidor) são conteúdo e não usam os tokens. É igual nos dois temas; de
   noite (das 19h às 6h) ela escurece sozinha. Fora da cena, nada ganha a cor do elemento (o elemento é uma palavra).

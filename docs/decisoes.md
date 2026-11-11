@@ -1533,7 +1533,7 @@ na leitura, sem fila. A política de privacidade muda na mesma entrega (seguidor
 - **Em aberto:** comentários nos cards; o feed "Todos" e as sugestões mostram os perfis públicos a quem está com a
   conta aberta (como a busca pelo @, mas sem digitar), o que a política de privacidade diz.
 
-## O bichinho (10/11/2026, pedido do dono, em duas rodadas)
+## O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
 O pedido: "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as pipeline colocando
 um pouco de rede neural", com o link do pestinha. O que foi decidido sem perguntar, e o porquê:
@@ -1595,6 +1595,21 @@ A segunda rodada (o dono testou a primeira no ar e pediu mais jogo). O que foi d
 - **Em aberto:** os números de equilíbrio (quanto o treino rende, o tempo das barras, quanto ele vive, os preços da
   loja, a dificuldade dos mini jogos) foram escolhidos sem uso real; se o bichinho deve aparecer no feed; se os avisos
   de fome e de doença pelo push incomodam (hoje avisam, como os outros avisos).
+
+A terceira rodada (o dono achou tudo visualmente igual e pediu brilhantes, comidas raras, equipamento e uma defesa dos
+lugares com níveis sem fim). O que foi decidido sem perguntar:
+
+- **O visual de 16 bits** ("se ficar melhor"): ficou melhor, então foi. O bichinho passou de 16×16 com cinco cores para
+  24×24 com vinte, e o corpo virou uma de nove famílias, sorteada no nascimento com o peso do elemento (o elemento muda
+  depois; o corpo, não, para ele não virar outro bicho). O cenário e as animações foram redesenhados na mesma luz.
+- **O brilhante** sai em um de cada quarenta ovos, um de cada vinte quando a pipeline teve carta rara. Vem da semente,
+  como o resto: a mesma pipeline dá sempre a mesma resposta, e o ovo não mostra (a surpresa é no nascimento). É só a
+  cor e as faíscas, sem vantagem no jogo, como nos jogos de onde a ideia vem: ser raro já é o valor.
+- **As comidas raras** não se vendem; vêm da sorte. Uma por elemento (rara: muita afinidade e uma força), o bolo
+  (épica: alegria cheia e experiência) e o néctar (lendária: saúde cheia, três dias de vida e um pouco de tudo). A
+  pipeline tem 20% de chance de trazer a rara da cor que mais apareceu e, com carta rara, 10% o bolo e 2% o néctar;
+  cada achado de um lugar tem 12% de ser a rara de lá. A sorte de cada pipeline é fixa (reprocessar não sorteia de
+  novo). A iguaria continua na loja, como antes.
 
 ## Em aberto (do dono)
 

@@ -442,7 +442,8 @@ def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(
     patch_state(con, pet_id, food=100.0, joy=100.0)
     pet.act(con, boss.id, "carinho", "cafune", now=T0 + 30 + 20 * HOUR)  # um cuidado grava o que o lugar deu
     state = state_of(con, pet_id)
-    assert state["items"]["alga"] == 3 and state["stay"] == {"at": T0 + 30, "aff": 10, "finds": 3} and state["aff"]["mare"] == 16
+    found = state["items"]["alga"] + state["items"].get("alga_lunar", 0)  # um achado em oito é a alga rara
+    assert found == 3 and state["stay"] == {"at": T0 + 30, "aff": 10, "finds": 3} and state["aff"]["mare"] == 16
     assert row_of(con, pet_id)["place"] == "praia"
     # o elemento muda as regras: o de Folha gasta menos comida; o de Sombra, menos alegria
     plain, leaf, shade = (pet.advance(pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 1), T0 + DAY, el) for el in ("neutro", "folha", "sombra"))
@@ -463,8 +464,11 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     rare = done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="rara.mp4")
     view = pet.view(con, boss.id, boss)
     state = state_of(con, pet_id)
-    # um biscoito, a comida das cores das cartas (rubi e aço), a iguaria da carta rara e as moedas
-    assert state["items"] == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1}
+    # um biscoito, a comida das cores das cartas (rubi e aço), a iguaria da carta rara e as moedas; a sorte da pipeline
+    # pode dar a comida rara da cor que mais apareceu e, com carta rara, o bolo ou o néctar
+    luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity")}
+    assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1}
+    assert set(luck) <= {"pimenta_dragao", "bolo", "nectar"}
     assert (state["coins"], state["xp"]) == (pet.START_COINS + 15, 3)
     assert state["stats"]["forca"] == force + 2  # duas cartas do elemento dele
     assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
@@ -568,6 +572,45 @@ def test_each_kind_of_food_and_affection_lands_differently_on_each_pet_and_molds
     assert not pet.view(con, boss.id, boss, now=T0 + 100 + 3 * HOUR)["pet"]["asleep"]
     with pytest.raises(ValueError):
         pet.act(con, boss.id, "voar", now=T0)
+
+
+def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
+    con, boss, *_ = people
+    # o brilhante: um em quarenta, o dobro com carta rara, e a mesma semente dá sempre a mesma resposta
+    rate = sum(pet.shiny(seed) for seed in range(20000)) / 20000
+    lucky = sum(pet.shiny(seed, True) for seed in range(20000)) / 20000
+    assert .018 < rate < .032 and .04 < lucky < .06 and pet.shiny(123) == pet.shiny(123)
+    seed = next(s for s in range(1000) if pet.shiny(s))
+    assert petart.palette(seed, "brasa", shiny=True) != petart.palette(seed, "brasa")
+    monkeypatch.setattr(pet, "_ranch_seed", lambda con, uid: seed)
+    pet_id = pet.hatch(con, boss.id, None, "Brilho", now=T0)
+    view = pet.view(con, boss.id, boss, now=T0)
+    assert view["pet"]["shiny"] and view["pet"]["sprite"]["shiny"] and "brilhante" in diary(con, pet_id, "born")[0]
+    # a comida rara não se vende: vem da sorte das pipelines, dos lugares e da defesa, e faz mais que a comum
+    items = {i["key"]: i for i in view["pet"]["items"]}
+    assert (items["nectar"]["rarity_label"], items["nectar"]["price"], items["biscoito"]["rarity_label"]) == ("lendária", 0, None)
+    with pytest.raises(ValueError, match="não está à venda"):
+        pet.act(con, boss.id, "comprar", "bolo", now=T0)
+    patch_state(con, pet_id, food=10.0, joy=10.0, health=40.0, items={"nectar": 1, "pimenta_dragao": 1})
+    before = state_of(con, pet_id)
+    out = pet.act(con, boss.id, "comer", "nectar", now=T0 + 1)
+    after = state_of(con, pet_id)
+    assert after["health"] == 100 and after["span"] == pytest.approx(before["span"] + 3 * DAY)
+    assert all(after["stats"][s] == before["stats"][s] + 1 for s in pet.STATS)
+    assert out["fx"]["rare"] == "lendaria" and "saboreou o néctar dourado" in out["text"]
+    patch_state(con, pet_id, food=10.0)
+    pet.act(con, boss.id, "comer", "pimenta_dragao", now=T0 + 2)
+    spicy = state_of(con, pet_id)
+    assert spicy["stats"]["forca"] == after["stats"]["forca"] + 3 and spicy["aff"]["brasa"] == after["aff"].get("brasa", 0) + 5
+    # a sorte das pipelines: com a chance no máximo, a carta rara dá a rara da cor que mais apareceu e o néctar
+    monkeypatch.setattr(pet, "RARE_FIND", 1.0)
+    monkeypatch.setattr(pet, "LEGEND_FIND", 1.0)
+    with con:
+        con.execute("UPDATE pets SET born_at = '2020-01-01T00:00:00-03:00' WHERE id = ?", (pet_id,))
+    done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="sorte.mp4")
+    pet.view(con, boss.id, boss)
+    got = state_of(con, pet_id)["items"]
+    assert (got.get("pimenta_dragao"), got.get("nectar"), got.get("iguaria")) == (1, 1, 1)
 
 
 def test_a_scolding_has_to_fit_the_pet_too_weak_is_ignored_and_too_strong_hurts(settings, people):

@@ -1159,7 +1159,15 @@ const PET_FOODS = {
   mel: { crumb: '#f2b43a', c: { o: '#6b3d0f', y: '#f2b43a', h: '#ffe08a', d: '#c98a1e', w: '#c9a36b', W: '#8f6a3a' }, rows: ['............', '...oooooo...', '...owwwWo...', '..oooooooo..', '..ohyyyyyo..', '.ohhyyyyydo.', '.ohyyyyyydo.', '.oyyyyyyydo.', '.oyyyyyyddo.', '..oyyyyddo..', '...oooooo...', '............'] },
   amora: { crumb: '#6a2c91', c: { o: '#26102f', p: '#6a2c91', P: '#a35ad6', g: '#4caf50' }, rows: ['............', '.....gg.....', '....gg......', '...oooooo...', '..oPpPpPpo..', '.oPpPpPpPpo.', '.opPpPpPppo.', '.oPpPpPpPpo.', '..opPpPppo..', '...oPpPpo...', '....oooo....', '............'] },
   castanha: { crumb: '#8a5a2b', c: { o: '#2e1a08', b: '#8a5a2b', B: '#5e3a17', h: '#c08850', t: '#d9c6a0' }, rows: ['............', '.....oo.....', '....otto....', '...obbbbo...', '..ohbbbbbo..', '.ohhbbbbbBo.', '.ohbbbbbbBo.', '.obbbbbbBBo.', '..obbbbBBo..', '...oBBBBo...', '....oooo....', '............'] },
-  iguaria: { crumb: '#f0d9b5', c: { o: '#3a1d2a', w: '#fff6e6', W: '#f0d9b5', k: '#c47a3a', K: '#8f4f22', r: '#e83a4f', h: '#ffc4c4' }, rows: ['......r.....', '.....rrr....', '.....rhr....', '...oowwwoo..', '..owwWwwwwo.', '.owwwwwwWwo.', '.okkkkkkkko.', '.oWWWWWWWWo.', '.okkkkkkkko.', '.oKKKKKKKKo.', '..oooooooo..', '............'] },
+  iguaria: { crumb: '#f0d9b5', rare: 1, c: { o: '#3a1d2a', w: '#fff6e6', W: '#f0d9b5', k: '#c47a3a', K: '#8f4f22', r: '#e83a4f', h: '#ffc4c4' }, rows: ['......r.....', '.....rrr....', '.....rhr....', '...oowwwoo..', '..owwWwwwwo.', '.owwwwwwWwo.', '.okkkkkkkko.', '.oWWWWWWWWo.', '.okkkkkkkko.', '.oKKKKKKKKo.', '..oooooooo..', '............'] },
+  pimenta_dragao: { crumb: '#c2185b', rare: 1, c: { o: '#3a0a1e', r: '#c2185b', R: '#7b1040', l: '#ff7fb0', g: '#4caf50', G: '#2e7d32', y: '#ffb300', Y: '#ffe066' }, rows: ['........G...', '.......gG...', '......ogo...', '.....orro...', '....olrRo...', '...olrrRo...', '..olrrRro...', '..orrrRo....', '.orrRRo.....', 'yorRRo......', 'Yyoo........', '.Y..........'] },
+  alga_lunar: { crumb: '#9fd8ff', rare: 1, c: { o: '#1a2a4a', g: '#9fd8ff', G: '#5a8fc8', w: '#ffffff' }, rows: ['...o....o...', '..owo..owo..', '..ogGo.oGgo.', '...ogGoGgo..', '...oGwGgo...', '....ogGgo...', '...oggGo....', '...ogGwo....', '....oGgGo...', '...ogGgo....', '...oooo.....', '............'] },
+  fruta_estrela: { crumb: '#f5c518', rare: 1, c: { o: '#6b4a00', y: '#f5c518', h: '#fff3a0' }, rows: ['............', '.....oo.....', '....oyyo....', '....oyho....', '.ooooyhyoooo', '.oyyyhhyyyyo', '..oyyyhyyyo.', '...oyyyyyo..', '..oyyyoyyyo.', '..oyyo.oyyo.', '..ooo...ooo.', '............'] },
+  mel_trovao: { crumb: '#4fc3f7', rare: 1, c: { o: '#0d3b66', y: '#4fc3f7', h: '#b3ecff', d: '#1e88c8', w: '#ffd54f', W: '#c9a227', b: '#ffeb3b' }, rows: ['............', '...oooooo...', '...owwwWo...', '..oooooooo..', '..ohyyyyyo..', '.ohhyybyydo.', '.ohyybbyydo.', '.oyyyybbydo.', '.oyyyybyddo.', '..oyyyyddo..', '...oooooo...', '............'] },
+  amora_noite: { crumb: '#5a3a9a', rare: 1, c: { o: '#120a24', p: '#2a1a4a', P: '#5a3a9a', s: '#fff6b0', g: '#4caf50' }, rows: ['............', '.....gg.....', '....gg......', '...oooooo...', '..oPpPpPpo..', '.oPpsPpPpPo.', '.opPpPpPspo.', '.oPpPpPpPpo.', '..opsPpppo..', '...oPpPpo...', '....oooo....', '............'] },
+  castanha_ferro: { crumb: '#8a95a5', rare: 1, c: { o: '#1e242c', b: '#8a95a5', B: '#56606e', h: '#d0d8e4', t: '#b0bac8' }, rows: ['............', '.....oo.....', '....otto....', '...obbbbo...', '..ohbbbbbo..', '.ohhbbbbbBo.', '.ohbbbbbbBo.', '.obbbbbbBBo.', '..obbbbBBo..', '...oBBBBo...', '....oooo....', '............'] },
+  bolo: { crumb: '#f3c27a', rare: 2, c: { o: '#4a2a1a', y: '#ffb300', Y: '#ffe066', c: '#4fc3f7', w: '#fff6f0', p: '#f48fb1', k: '#f3c27a', K: '#c98a3a', P: '#e91e63' }, rows: ['.....y......', '.....Y......', '.....c......', '..ooocooo...', '.owwwwwwwo..', '.opwpwpwpwo.', '.okkkkkkkko.', '.okkkkkkkko.', '.oPPPPPPPPo.', '.okkkkkkkKo.', '..oooooooo..', '............'] },
+  nectar: { crumb: '#ffca28', rare: 3, c: { o: '#5d4037', K: '#8d6e63', g: '#e0f7fa', y: '#ffca28', h: '#fff59d', d: '#ff8f00' }, rows: ['.....oo.....', '....oKKo....', '....oggo....', '...oggggo...', '..oyhyyyyo..', '.oyhhyyyyyo.', '.oyhyyyyyyo.', '.oyyyyyyydo.', '.oyyyyyyddo.', '..oyyyyddo..', '...oooooo...', '............'] },
   remedio: { crumb: '#c8ccd4', c: { o: '#1e2a3a', r: '#e8453c', R: '#a92a24', w: '#f4f4f4', W: '#c8ccd4', h: '#ffb3a8' }, rows: ['............', '............', '............', '...oooooo...', '..ohrrwwwo..', '.ohrrrwwwWo.', '.orrrrwwwWo.', '.oRRRrwWWWo.', '..oRRRWWWo..', '...oooooo...', '............', '............'] },
 };
 const petFoodUrls = new Map();
@@ -1167,6 +1175,7 @@ function petFoodCanvas(key) {
   const f = PET_FOODS[key] || PET_FOODS.biscoito, cv = document.createElement('canvas'), c = cv.getContext('2d');
   cv.width = cv.height = 12;
   f.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (f.c[ch]) { c.fillStyle = f.c[ch]; c.fillRect(x, y, 1, 1); } }));
+  for (const [x, y] of [[10, 1], [1, 9], [11, 6]].slice(0, f.rare || 0)) { c.fillStyle = '#ffffff'; c.fillRect(x, y, 1, 1); }  // a faísca da rara: uma, duas ou três
   return cv;
 }
 const petFoodCv = new Map();
@@ -1447,7 +1456,7 @@ const PET_FX = {  // cada um recebe o efeito, o quadro (k) e o bichinho; back/fr
       const fx0 = a.flip ? x - 8 : x + 20, my = Math.round(top + (y + 23 - top) * .45) - 6, cut = bites * 4;
       if (bites < 3) c.drawImage(food, a.flip ? cut : 0, 0, 12 - cut, 12, fx0 + (a.flip ? cut : 0), my, 12 - cut, 12);
       if (k > 6 && k < 24 && k % 7 < 3) for (let i = 0; i < 3; i++) petPx(c, crumb, fx0 + 2 + i * 4, my + 12 + (k % 7) * 2 + (i % 2));
-      if (fx.rare && k < 24) for (let i = 0; i < 4; i++) { const g = (k + i * 4) % 10; petPx(c, '#fff6b0', fx0 - 2 + (i * 5) % 16, my - g, 1, 1); }
+      if (fx.rare && k < 24) for (let i = 0; i < { rara: 4, epica: 7, lendaria: 10 }[fx.rare]; i++) { const g = (k + i * 4) % 10; petPx(c, i % 3 ? '#fff6b0' : '#ffffff', fx0 - 3 + (i * 5) % 18, my - g, 1, 1); }
     };
     out.over = (c, x, y, W, top) => k >= 20 && petBalloon(c, { adora: 'heart', gosta: 'note', 'torce o nariz': 'sweat', detesta: 'vein' }[fx.taste] || (fx.arg === 'remedio' ? 'plus' : 'note'),
       x + 12, top, W, { adora: '#e0344d', gosta: '#2a7de1', 'torce o nariz': '#4aa3df', detesta: '#c0302a' }[fx.taste] || '#2e9b4f');
@@ -1650,7 +1659,7 @@ const petMeter = (label, v, n = 10, warn = true) => `<div class="petmeter${warn 
   Array.from({ length: n }, (_, i) => `<i${i < Math.ceil(v / (100 / n)) ? ' class="on"' : ''}></i>`).join('')}</span></div>`;
 const petOwner = o => o.handle ? `@${o.handle}` : o.name;
 const petElement = x => x.element2_label ? `${x.element_label} e ${x.element2_label}` : x.element_label;
-const petLine = x => [x.kind || x.stage_label, petElement(x), ...(x.trophies ? [plural(x.trophies, 'troféu', 'troféus')] : [])];
+const petLine = x => [x.kind || x.stage_label, petElement(x), ...(x.shiny ? ['Brilhante'] : []), ...(x.trophies ? [plural(x.trophies, 'troféu', 'troféus')] : [])];
 const petSpans = list => list.map(s => `<span>${esc(s)}</span>`).join(' · ');
 const petAnd = list => list.length > 1 ? `${list.slice(0, -1).join(', ')} e ${list.at(-1)}` : list[0] || '';
 const petHour = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -1658,7 +1667,7 @@ const petHour = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digi
 function petHeadHtml(d) {
   const p = d.pet;
   return `<div class="pethead"><div class="petname"><b>${esc(p.name)}</b>
-    <small>${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])}</small></div>
+    <small>${petSpans([p.stage_label, ...(p.kind ? [p.kind] : []), petElement(p), ...(p.shiny ? ['Brilhante'] : []), ...(d.mine ? [] : [`de ${petOwner(p.owner)}`])])}</small></div>
     ${p.trophies ? `<span class="kindchip">${plural(p.trophies, 'troféu', 'troféus')}</span>` : ''}</div>`;
 }
 function petHudHtml(d) {  // por cima da cena: o lugar, a hora e as moedas (que abrem a loja)
@@ -1670,8 +1679,8 @@ function petMenuHtml(p) {  // os tipos do cuidado escolhido: cada comida, carinh
   const kind = PET.menu, row = (act, key, label, text, side = '', off = false, icon = '') => `<button type="button" class="petopt" data-pet-act="${act}" data-arg="${key}"${off ? ' disabled' : ''}>
     ${icon}<span class="petoptname"><b>${esc(label)}</b><small>${esc(text)}</small></span>${side ? `<span class="petoptside">${side}</span>` : ''}</button>`;
   if (kind === 'comer') return `<div class="petmenu" role="group" aria-label="O que dar de comer">${p.items.filter(x => x.free || x.n).map(x =>
-      row('comer', x.key, x.label, x.text, `${x.taste ? `<span>${esc(x.taste)}</span>` : ''}<span class="num">${x.free ? 'sempre tem' : `tem ${nint(x.n)}`}</span>`, false, petFoodImg(x.key))).join('')}
-    <p class="petmenufoot">As outras comidas vêm das pipelines, dos lugares e da <button type="button" class="linkbtn" data-pet-shop>loja</button>.</p></div>`;
+      row('comer', x.key, x.label, x.text, `${x.rarity_label ? `<span>${esc(x.rarity_label)}</span>` : ''}${x.taste ? `<span>${esc(x.taste)}</span>` : ''}<span class="num">${x.free ? 'sempre tem' : `tem ${nint(x.n)}`}</span>`, false, petFoodImg(x.key))).join('')}
+    <p class="petmenufoot">As outras comidas vêm das pipelines, dos lugares e da <button type="button" class="linkbtn" data-pet-shop>loja</button>. As raras não se vendem: vêm da sorte.</p></div>`;
   const list = p.cares[kind] || [], label = { carinho: 'Que carinho fazer', bronca: 'Que bronca dar', brincar: 'Do que brincar' }[kind];
   return `<div class="petmenu" role="group" aria-label="${label}">${list.map(x => row(kind, x.key, x.label, x.text, x.stat ? `<span>${esc(x.stat)}</span>` : '')).join('')}</div>`;
 }
@@ -1912,7 +1921,8 @@ async function petHatch() {
   btn.disabled = true;
   try {
     S.pet = await api('/api/pet', json({ name: $('#pet-name').value, run_id: PET.disc }));
-    Object.assign(PET, { name: null, disc: undefined, say: `${S.pet.pet.name} saiu do ovo!`, sayAt: Date.now(), pose: 'happy', until: Date.now() + 4000 });
+    Object.assign(PET, { name: null, disc: undefined, say: S.pet.pet.shiny ? `${S.pet.pet.name} saiu do ovo brilhando! Um em quarenta nasce assim.` : `${S.pet.pet.name} saiu do ovo!`,
+                         sayAt: Date.now(), pose: 'happy', until: Date.now() + 4000 });
     petTab = 'ficha';
   } catch (e) { err.textContent = e.message; err.hidden = false; btn.disabled = false; return; }
   renderPet();
@@ -1924,7 +1934,7 @@ function petShop() {  // a loja: as moedas (das pipelines, dos treinos, das luta
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Loja</h2>
       <p class="kvnote">Você tem <b class="num">${plural(p.coins, 'moeda', 'moedas')}</b>. Elas vêm das pipelines, dos treinos completos, das lutas e do carinho nos bichinhos dos outros. Não valem dinheiro.</p>
-      <ul class="petshoplist">${p.items.filter(x => !x.free).map(x => `<li>${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
+      <ul class="petshoplist">${p.items.filter(x => x.price > 0).map(x => `<li>${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
         <small>${petSpans([`tem ${nint(x.n)}`, ...(x.taste ? [`ele ${x.taste}`] : [])])}</small></span>
         <button type="button" class="btn ghost small" data-buy="${x.key}"${p.coins < x.price ? ' disabled' : ''}>${plural(x.price, 'moeda', 'moedas')}</button></li>`).join('')}</ul>
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;

@@ -108,7 +108,9 @@ RANCH = 30
 NEIGHBORS = 6  # bichinhos de outras pessoas na cena de um lugar
 SYLLABLES = ("bo", "lu", "ti", "ka", "mi", "zu", "pe", "ra", "no", "fi", "gu", "xo", "le", "da", "tu", "vi")
 
-# a comida: o que enche, o que alegra, o preço na loja (0: não se compra, é de graça) e o elemento que ela puxa
+# a comida: o que enche, o que alegra, o preço na loja (0: não se vende), o elemento que ela puxa e a raridade. As raras
+# fazem mais: `gain` sobe uma força (`pull` é a que o elemento dele puxa), `aff` é a afinidade, `xp` a experiência,
+# `health` a saúde e `days` os dias a mais de vida
 ITEMS = {
     "racao": {"label": "Ração", "food": 30, "joy": 0, "price": 0, "text": "Mata a fome, sem graça. Nunca acaba."},
     "biscoito": {"label": "Biscoito", "food": 20, "joy": 12, "price": 5, "text": "O petisco de sempre."},
@@ -118,10 +120,32 @@ ITEMS = {
     "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 8, "element": "raio", "text": "Dá um pique: puxa para o Raio."},
     "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 8, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
     "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 8, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
-    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 40, "text": "Vem das cartas raras: fortalece e dá mais um dia de vida."},
+    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 40, "gain": {"pull": 3}, "days": 1,
+                "text": "Vem das cartas raras: fortalece e dá mais um dia de vida."},
     "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 15, "text": "Amargo, mas devolve a saúde."},
+    "pimenta_dragao": {"label": "Pimenta-dragão", "food": 20, "joy": 16, "price": 0, "element": "brasa", "rarity": "rara", "aff": 5,
+                       "gain": {"forca": 3}, "text": "Arde de verdade. Muita afinidade com a Brasa e mais força."},
+    "alga_lunar": {"label": "Alga-lunar", "food": 20, "joy": 16, "price": 0, "element": "mare", "rarity": "rara", "aff": 5,
+                   "gain": {"inteligencia": 3}, "text": "Brilha no escuro. Muita afinidade com a Maré e mais inteligência."},
+    "fruta_estrela": {"label": "Fruta-estrela", "food": 20, "joy": 16, "price": 0, "element": "folha", "rarity": "rara", "aff": 5,
+                      "gain": {"vida": 3}, "text": "Doce como mel. Muita afinidade com a Folha e mais vida."},
+    "mel_trovao": {"label": "Mel-trovão", "food": 20, "joy": 16, "price": 0, "element": "raio", "rarity": "rara", "aff": 5,
+                   "gain": {"velocidade": 3}, "text": "Dá choque. Muita afinidade com o Raio e mais velocidade."},
+    "amora_noite": {"label": "Amora-da-noite", "food": 20, "joy": 16, "price": 0, "element": "sombra", "rarity": "rara", "aff": 5,
+                    "gain": {"destreza": 3}, "text": "Só nasce na lua nova. Muita afinidade com a Sombra e mais destreza."},
+    "castanha_ferro": {"label": "Castanha-de-ferro", "food": 20, "joy": 16, "price": 0, "element": "rocha", "rarity": "rara", "aff": 5,
+                       "gain": {"defesa": 3}, "text": "Quase quebra o dente. Muita afinidade com a Rocha e mais defesa."},
+    "bolo": {"label": "Bolo de festa", "food": 40, "joy": 60, "price": 0, "rarity": "epica", "xp": 6,
+             "text": "A alegria fica cheia e ele ganha experiência."},
+    "nectar": {"label": "Néctar dourado", "food": 50, "joy": 40, "price": 0, "rarity": "lendaria", "health": 100, "days": 3,
+               "gain": {"all": 1}, "text": "Devolve a saúde, dá três dias de vida e um pouco de tudo."},
 }
-ITEM_AFF = 2.0  # a afinidade que uma comida de elemento dá
+RARITY = {"comum": None, "rara": "rara", "epica": "épica", "lendaria": "lendária"}  # o que a tela escreve
+RARE_OF = {i["element"]: k for k, i in ITEMS.items() if i.get("element") and i.get("rarity") == "rara"}  # a rara de cada elemento
+SHINY_RATE = 1 / 40  # a chance de nascer brilhante (o dobro com carta rara na pipeline)
+RARE_FIND, EPIC_FIND, LEGEND_FIND = .2, .1, .02  # a chance da comida rara por pipeline; com carta rara, a do bolo e a do néctar
+PLACE_RARE = .12  # a chance de um achado do lugar ser a comida rara de lá
+ITEM_AFF = 2.0  # a afinidade que uma comida comum de elemento dá
 REMEDY = 40  # a saúde que o remédio devolve
 START_ITEMS = {"biscoito": 2}
 START_COINS = 10
@@ -197,6 +221,12 @@ def lifespan(seed: int) -> float:
     return random.Random(seed ^ 0x71DA).uniform(*SPAN_DAYS) * DAY
 
 
+def shiny(seed: int, rare_card: bool = False) -> bool:
+    """Se ele nasce brilhante: raro (um em quarenta), e o dobro quando a pipeline teve carta rara. A mesma pipeline dá
+    sempre a mesma resposta."""
+    return random.Random(seed ^ 0x5419).random() < SHINY_RATE * (2 if rare_card else 1)
+
+
 def edge(mine: str | None, theirs: str | None) -> int:
     """A roda dos elementos: 1 quando `mine` é forte contra `theirs`, -1 quando é fraco, 0 no resto."""
     if mine not in WHEEL or theirs not in WHEEL:
@@ -218,8 +248,8 @@ def taste(seed: int, element: str, item: str) -> float:
         value += .6
     elif of and edge(of, element) > 0:
         value -= .7
-    if item == "iguaria":
-        value += .5
+    if item == "iguaria" or ITEMS[item].get("rarity"):
+        value += .5 if item in ("iguaria", "bolo", "nectar") else .35
     return round(max(-1.0, min(1.0, value)), 2)
 
 
@@ -344,8 +374,11 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             state["aff"][place["element"]] = round(state["aff"].get(place["element"], 0.0) + gain, 2)
             stay["aff"] += gain
         finds = min(STAY_FINDS, int(spent // STAY_FIND)) - stay["finds"]
+        for k in range(max(0, finds)):  # cada achado pode ser a comida rara do lugar (a sorte é da hora em que ele chegou)
+            rare = random.Random(f"{stay['at']}:{stay['finds'] + k}:achado").random() < PLACE_RARE
+            key = RARE_OF[place["element"]] if rare else place["item"]
+            state["items"][key] = state["items"].get(key, 0) + 1
         if finds > 0:
-            state["items"][place["item"]] = state["items"].get(place["item"], 0) + finds
             stay["finds"] += finds
     state["at"] = max(state["at"], state["dead"]["at"] if state["dead"] else now)
     return state
@@ -558,8 +591,13 @@ def _disc(con: sqlite3.Connection, run: sqlite3.Row) -> dict | None:
     aff = {k: float(min(12, n)) for k, n in found.items()}
     if element != "neutro":
         aff[element] = max(aff[element], AFF_MIN) + 2
+    try:
+        ranks = [games.get(run["game"] or "lorcana").rarity_rank(c["rarity"]) for c in cards]
+    except Exception:
+        ranks = []
+    rare = any((c["price_usd"] or 0) >= 10 for c in cards) or any(r >= 3 for r in ranks)
     return {"run_id": run["id"], "game": run["game"] or "lorcana", "cards": len(cards), "element": element, "seed": seed,
-            "stats": stats, "aff": aff}
+            "stats": stats, "aff": aff, "rare": rare}
 
 
 def suggest(seed: int) -> str:
@@ -616,7 +654,8 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
     if run_id is None:
         seed = _ranch_seed(con, user_id)
         rng = random.Random(seed)
-        disc = {"game": None, "element": "neutro", "seed": seed, "stats": {s: 6 + rng.randrange(17) for s in STATS}, "aff": {}}
+        disc = {"game": None, "element": "neutro", "seed": seed, "stats": {s: 6 + rng.randrange(17) for s in STATS}, "aff": {},
+                "rare": False}
     else:
         run = con.execute(f"SELECT id, game FROM runs WHERE id = ? AND user_id = ? AND status = 'done'"
                           f" AND kind IN ({','.join('?' * len(DISC_KINDS))})", (run_id, user_id, *DISC_KINDS)).fetchone()
@@ -624,6 +663,7 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
         if disc is None:
             raise LookupError("Essa pipeline não tem cartas para chocar. Escolha outra ou use o ovo do rancho.")
     state = _fresh(disc["stats"], now, disc["seed"], disc["aff"], petart.body_of(disc["seed"], disc["element"]))
+    state["shiny"] = shiny(disc["seed"], disc["rare"])
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
     if elder:  # a herança: um décimo das forças do último que foi para o salão
@@ -635,7 +675,8 @@ def hatch(con: sqlite3.Connection, user_id: int, run_id: int | None, name: str, 
                           (user_id, name, disc["game"], run_id, disc["element"], disc["seed"], _iso(now), json.dumps(state), _iso(now)))
         row = con.execute("SELECT * FROM pets WHERE id = ?", (cur.lastrowid,)).fetchone()
         origin = f"da pipeline #{run_id}" if run_id else "de um ovo do rancho"
-        _event(con, row, "born", f"{name} nasceu {origin}." + (f" Herdou forças de {elder['name']}." if elder else ""), now,
+        _event(con, row, "born", f"{name} nasceu {origin}" + (", brilhante!" if state["shiny"] else ".")
+               + (f" Herdou forças de {elder['name']}." if elder else ""), now,
                link=f"#/pipelines/{run_id}" if run_id else None)
     return row["id"]
 
@@ -707,8 +748,17 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         got = Counter({"biscoito": 1 + min(2, len(cards) // 12)})
         for key, _ in found.most_common(2):
             got[by_element[key]] += 1
+        luck = random.Random(f"{row['seed']}:{run['id']}:sorte")  # a mesma pipeline dá sempre a mesma sorte
+        if luck.random() < RARE_FIND:  # a comida rara da cor que mais apareceu (ou de uma qualquer)
+            top = found.most_common(1)[0][0] if found else luck.choice(WHEEL)
+            got[RARE_OF[top]] += 1
         if find:
             got["iguaria"] += 1
+            roll = luck.random()
+            if roll < LEGEND_FIND:
+                got["nectar"] += 1
+            elif roll < EPIC_FIND:
+                got["bolo"] += 1
         coins = 5 + min(10, len(cards) // 6) + (10 if find else 0)
         items = ", ".join(f"{n} {ITEMS[k]['label'].lower()}" for k, n in got.items())
         text = f"A pipeline #{run['id']} terminou: {items} e {coins} moedas" + (" (saiu carta rara)" if find else "")
@@ -816,7 +866,7 @@ def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, pe
             "element_label": ELEMENTS[row["element"]]["label"], "element2": state["element2"],
             "element2_label": ELEMENTS[state["element2"]]["label"] if state["element2"] else None,
             "stage": stage[0], "stage_label": stage[1], "kind": kind_label(state), "trophies": state["trophies"],
-            "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now),
+            "place": place, "place_label": PLACES[place]["label"], "asleep": asleep(state, now), "shiny": state["shiny"],
             "sprite": _sprite(row, state, poses)}
 
 
@@ -960,7 +1010,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
-                         "free": k == "racao", "taste": taste_label(taste(seed, el, k)) if k not in ("racao", "remedio") else None}
+                         "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],
+                         "taste": taste_label(taste(seed, el, k)) if k not in ("racao", "remedio") else None}
                         for k, i in ITEMS.items()]
         pet["cares"] = {
             "carinho": [{"key": k, "label": c["label"], "text": c["text"]} for k, c in PETTING.items()],
@@ -1035,16 +1086,33 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
         _mold(state, {"comida>frustrado": .04, "comida>brincalhao": -.03}, -likes)
         out["pose"] = "angry" if likes < -.4 else "eat"
     verb = {"adora": "devorou", "gosta": "comeu", "torce o nariz": "comeu sem vontade", "detesta": "engoliu de cara feia"}[taste_label(likes)]
-    article = "a" if item in ("pimenta", "alga", "fruta", "amora", "castanha", "iguaria") else "o"
+    article = "o" if item in ("biscoito", "mel", "mel_trovao", "bolo", "nectar") else "a"
     out["text"] = f"{name} {verb} {article} {spec['label'].lower()}."
     of = spec.get("element")
     if of:
-        state["aff"][of] = round(state["aff"].get(of, 0.0) + ITEM_AFF, 2)
+        state["aff"][of] = round(state["aff"].get(of, 0.0) + spec.get("aff", ITEM_AFF), 2)
         out["text"] += f" Mais afinidade com {ELEMENTS[of]['label']}."
-    if item == "iguaria":
-        stat = ELEMENTS[row["element"]]["pull"] or max(STATS, key=lambda s: state["stats"][s])
-        state["span"] += DAY
-        out["text"] = f"{name} saboreou a iguaria: +{_gain(state, stat, 3)} de {STAT_LABELS[stat].lower()} e mais um dia de vida."
+    if any(k in spec for k in ("gain", "xp", "health", "days")):  # a iguaria e as raras: o que fazem a mais, numa frase só
+        out["fx"]["rare"] = spec.get("rarity", "rara")
+        got = []
+        for stat, n in spec.get("gain", {}).items():
+            if stat == "all":
+                if sum(_gain(state, s, n) for s in STATS):
+                    got.append(f"+{n} em todas as forças")
+                continue
+            stat = (ELEMENTS[row["element"]]["pull"] or max(STATS, key=lambda s: state["stats"][s])) if stat == "pull" else stat
+            if (up := _gain(state, stat, n)):
+                got.append(f"+{up} de {STAT_LABELS[stat].lower()}")
+        if spec.get("xp"):
+            state["xp"] += spec["xp"]
+            got.append(f"+{spec['xp']} de experiência")
+        if spec.get("health"):
+            state["health"] = _clamp(state["health"] + spec["health"])
+            got.append("a saúde cheia")
+        if spec.get("days"):
+            state["span"] += spec["days"] * DAY
+            got.append("mais um dia de vida" if spec["days"] == 1 else f"mais {spec['days']} dias de vida")
+        out["text"] = f"{name} saboreou {article} {spec['label'].lower()}" + (f": {', '.join(got[:-1])}{' e ' if len(got) > 1 else ''}{got[-1]}." if got else ".")
 
 
 def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> None:
