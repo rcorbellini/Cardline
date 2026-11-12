@@ -1827,6 +1827,11 @@ no painel da fala.
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
   é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **O estilo comprado** (12/11/2026): a loja ganhou a seção "Estilo" embaixo da comida (`petShop`), em três grupos
+  (Tintas, Chapéus, Rastros). Cada linha mostra o próprio bichinho com aquele visual (a prévia vem pronta do servidor,
+  `GET /api/pet/looks`), e o botão é o preço, **Usar** ou **Tirar** (`ghost`); o rastro, que não se vê parado, tem o
+  ícone dele. O chapéu tem três cores próprias na paleta (`HAT_D`, `HAT`, `HAT_L`; ela tem 34 cores), e o rastro é
+  desenhado pela página atrás dele (`PET_TRAIL_FX`, só com o movimento ligado).
 - **As formas raras** (12/11/2026): o desenho de cada uma é do `petart` (`_rare`, `_rare_face`), do adulto em diante,
   feito de peças que leem de longe (asas, barbatana, cauda de peixe, coroa, esferas, manto, placas, punhos, o terceiro
   olho). Na ficha, a linha "Forma rara" diz o nome e o que ela é; o nome dela também substitui a forma comum nas linhas

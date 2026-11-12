@@ -1408,6 +1408,42 @@ def test_each_pet_moves_to_its_own_rhythm(settings, people, monkeypatch):
     assert set(view["pet"]["habits"]["rhythm"]) == {"blink", "breathe", "pace", "hop"}
 
 
+def test_the_look_is_bought_with_coins_stays_with_the_account_and_shows_on_the_body(settings, people):
+    from cardline import petlook
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Estiloso", now=T0)
+    patch_state(con, pet_id, coins=400)
+    out = pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0)
+    state = state_of(con, pet_id)
+    assert state["coins"] == 400 - petlook.LOOKS["cartola"]["price"] and state["look"] == {"chapeu": "cartola"} and "Comprado" in out["text"]
+    with pytest.raises(ValueError, match="já tem"):
+        pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0 + 1)
+    with pytest.raises(ValueError, match="Faltam moedas"):
+        pet.act(con, boss.id, "estilo", "comprar:tinta_ouro", now=T0 + 2)
+    with pytest.raises(ValueError, match="Compre antes"):
+        pet.act(con, boss.id, "estilo", "usar:bone", now=T0 + 3)
+    patch_state(con, pet_id, coins=1000)
+    pet.act(con, boss.id, "estilo", "comprar:tinta_safira", now=T0 + 4)
+    pet.act(con, boss.id, "estilo", "tirar:chapeu", now=T0 + 5)
+    pet.act(con, boss.id, "estilo", "usar:cartola", now=T0 + 6)
+    # a vitrine: o que a conta tem, o que ele usa e a prévia dele com cada um
+    shop = pet.wardrobe(con, boss.id, now=T0 + 7)
+    looks = {x["key"]: x for x in shop["looks"]}
+    assert looks["cartola"]["worn"] and looks["tinta_safira"]["worn"] and not looks["bone"]["owned"] and looks["bone"]["sprite"]["frames"]["idle"]
+    # o desenho: o chapéu na cabeça, a tinta no corpo, o rastro para a página
+    sprite = pet.view(con, boss.id, boss, now=T0 + 8)["pet"]["sprite"]
+    bare = petart.sprite(row_of(con, pet_id)["seed"], "neutro", "filhote", poses=("idle",))
+    assert sprite["frames"]["idle"][0] != bare["frames"]["idle"][0] and sprite["palette"][3] != bare["palette"][3]
+    assert sum(ch in "wxy" for row in sprite["frames"]["idle"][0] for ch in row) >= 10
+    pet.act(con, boss.id, "estilo", "comprar:estrelas", now=T0 + 9)
+    assert pet.view(con, boss.id, boss, now=T0 + 10)["pet"]["sprite"]["trail"] == "estrelas"
+    # o que a conta comprou fica para o próximo bichinho; a exclusiva não se vende
+    assert petlook.owned(con, boss.id) == {"cartola", "tinta_safira", "estrelas"}
+    assert petlook.give(con, boss.id, "bone", T0) and not petlook.give(con, boss.id, "bone", T0)
+    pet.forget(con, boss.id)
+    assert petlook.owned(con, boss.id) == set()
+
+
 def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_parts():
     item = {"kind": "luvas", "shape": 2, "rarity": "comum", "level": 10, "element": "brasa", "seed": 3}
     assert petgear.name(item) == "Manoplas de couro da Brasa" and petgear.name(item | {"element": None}) == "Manoplas de couro"
@@ -1675,4 +1711,12 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     assert "stash" in {r[1] for r in con.execute("PRAGMA table_info(pets)")}
     assert [tuple(r) for r in con.execute("SELECT run_id, cards, rarity FROM pet_pulls")] == [(7, "[]", "comum")]  # a pipeline de antes já foi usada
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_cards)")} >= {"user_id", "card_id", "pet_id"}
+    con.close()
+    # o banco da versão 53: sem o visual comprado
+    raw = sqlite3.connect(path)
+    raw.executescript("DROP TABLE pet_looks; PRAGMA user_version = 53;")
+    raw.close()
+    con = db.connect(path)
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_looks)")} >= {"user_id", "key", "at"}
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 54
     db.connect(path).close()

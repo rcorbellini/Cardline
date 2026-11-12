@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 53
+SCHEMA_VERSION = 54
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -539,6 +539,13 @@ CREATE TABLE IF NOT EXISTS pet_cards (  -- as cartas que já viraram monstrinho 
     PRIMARY KEY (user_id, card_id)
 );
 
+CREATE TABLE IF NOT EXISTS pet_looks (  -- o visual do bichinho que a conta comprou (ou ganhou): a tinta, o chapéu, o rastro
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    PRIMARY KEY (user_id, key)
+);
+
 CREATE TABLE IF NOT EXISTS pet_assists (  -- a ajuda de um bichinho na defesa de outra conta, por dia: vira moedas para ele
     helper_pet  INTEGER NOT NULL,
     helper_user INTEGER NOT NULL,
@@ -684,6 +691,7 @@ MIGRATIONS = {
     51: lambda con: None,  # o baú de equipamentos (pet_gear) nasce pelo SCHEMA
     52: lambda con: None,  # a defesa dos lugares (pet_defense, pet_assists) nasce pelo SCHEMA
     53: lambda con: _pulls(con),  # o gacha: a reserva (pets.stash) e as pipelines que já viraram monstrinho
+    54: lambda con: None,  # o visual comprado (pet_looks) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

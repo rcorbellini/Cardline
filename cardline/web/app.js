@@ -1097,8 +1097,8 @@ const PET_ICONS = {  // os botões redondos, em pixels
   acordar: ['....#....', '.#.....#.', '...###...', '..#####..', '#.#####.#', '..#####..', '...###...', '.#.....#.', '....#....'],
   moeda: ['..#####..', '.#######.', '####.####', '####.####', '####.####', '.#######.', '..#####..'],
 };
-const petIcon = name => {  // o ícone como SVG, na cor do texto: um retângulo por trecho de pixels
-  const rows = PET_ICONS[name], w = rows[0].length;
+const petIcon = (name, rows = PET_ICONS[name]) => {  // o ícone como SVG, na cor do texto: um retângulo por trecho de pixels
+  const w = rows[0].length;
   const rects = rows.map((row, y) => [...row.matchAll(/#+/g)].map(m => `<rect x="${m.index}" y="${y}" width="${m[0].length}" height="1"/>`).join('')).join('');
   return `<svg class="petico" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">${rects}</svg>`;
 };
@@ -2551,6 +2551,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
+        if (a.sprite.trail && !mod.hide) petTrail(c, a, x, y, t);
         if (a.me && PET.xpPop && t - PET.xpPop.t0 < 18) {  // a experiência que ele acabou de ganhar
           const k = t - PET.xpPop.t0;
           petText(c, `+${PET.xpPop.n}XP`, x + 12, top - 8 - Math.min(10, k), k < 14 ? '#ffe066' : '#bfae5a');
@@ -3188,9 +3189,38 @@ async function petHatch() {
   } catch (e) { err.textContent = e.message; err.hidden = false; btn.disabled = false; return; }
   renderPet();
 }
-function petShop() {  // a loja: as moedas (das pipelines, dos treinos, das lutas e das visitas) viram comida e remédio
-  const draw = (error = '') => {
-    const p = S.pet.pet;
+const PET_TRAIL_FX = {  // o rastro comprado: um desenho que fica para trás e some (n é a idade, de 0 a 14)
+  estrelas(c, x, y, n) { petGlyph(c, PET_GLYPHS.plus, x - 1, y - 1 - (n >> 2), n < 8 ? '#fff6c0' : '#d8c070'); },
+  coracoes(c, x, y, n) { const k = n < 9 ? '#ff6f91' : '#c04060'; petPx(c, k, x - 1, y - 1 - (n >> 2)); petPx(c, k, x + 1, y - 1 - (n >> 2)); petPx(c, k, x - 1, y - (n >> 2), 3, 1); petPx(c, k, x, y + 1 - (n >> 2)); },
+  bolhas(c, x, y, n) { const yy = y - (n >> 1), k = '#bfe6ff'; petPx(c, k, x, yy - 1); petPx(c, k, x - 1, yy); petPx(c, k, x + 1, yy); petPx(c, k, x, yy + 1); petPx(c, '#ffffff', x - 1, yy - 1); },
+  folhas(c, x, y, n) { petPx(c, n % 4 < 2 ? '#4ab05a' : '#a0e090', x + ((n >> 2) % 2), y + (n >> 2), 2, 1); },
+  fagulhas(c, x, y, n) { if ((n + x) % 3) petPx(c, n < 7 ? '#ffd27a' : '#e0563a', x, y - (n >> 1)); },
+  notas(c, x, y, n) { petGlyph(c, PET_GLYPHS.note, x - 2, y - 4 - (n >> 2), n < 9 ? '#8a7af0' : '#5a4ab0'); },
+  arco_iris(c, x, y, n) { ['#e0344d', '#f08a2c', '#f2c14e', '#4ab05a', '#3a8ee6', '#8a50c0'].forEach((k, i) => petPx(c, k, x, y - 5 + i)); },
+};
+function petTrail(c, a, x, y, t) {  // o rastro: um ponto a cada dois quadros andando (um de vez em quando parado), por catorze quadros
+  const fx = PET_TRAIL_FX[a.sprite.trail];
+  if (!fx || calmMotion()) return;
+  a.trailPts = (a.trailPts || []).filter(q => t - q.t0 < 14);
+  if (a.moving ? t % 2 === 0 : t % 24 === 0) a.trailPts.push({ x: x + 12 + (a.flip ? 7 : -7), y: y + 20, t0: t });
+  for (const q of a.trailPts) { c.globalAlpha = Math.max(.25, 1 - (t - q.t0) / 14); fx(c, q.x, q.y, t - q.t0); }
+  c.globalAlpha = 1;
+}
+const PET_TRAIL_ICON = { estrelas: ['plus', '#d8b830'], coracoes: ['heart', '#e0344d'], bolhas: ['drop', '#3a8ee6'], folhas: ['note', '#2e7a3a'],
+  fagulhas: ['star', '#e0563a'], notas: ['note', '#5a4ab0'], arco_iris: ['star', '#8a50c0'] };
+function petShop() {  // a loja: as moedas (das pipelines, dos treinos, das lutas e das visitas) viram comida, remédio e o visual
+  let looks = null, error = '';
+  const lookRow = x => {
+    const ico = PET_TRAIL_ICON[x.key] || ['star', 'currentColor'];
+    const pic = x.kind === 'rastro' ? `<span class="petlookico" style="color:${ico[1]}">${petIcon(null, PET_GLYPHS[ico[0]])}</span>` : petImg(x.sprite);
+    const act = x.worn ? `<button type="button" class="btn ghost small" data-look="tirar:${x.kind}">Tirar</button>`
+      : x.owned ? `<button type="button" class="btn ghost small" data-look="usar:${x.key}">Usar</button>`
+      : x.price ? `<button type="button" class="btn ghost small" data-look="comprar:${x.key}"${looks.coins < x.price ? ' disabled' : ''}>${plural(x.price, 'moeda', 'moedas')}</button>`
+      : '<small class="muted">não se vende</small>';
+    return `<li>${pic}<span class="petoptname"><b>${esc(x.label)}</b><small>${x.worn ? 'em uso' : x.owned ? 'é seu' : x.price ? x.kind_label : 'vem das expedições e dos chefões'}</small></span>${act}</li>`;
+  };
+  const draw = () => {
+    const p = S.pet.pet, groups = looks ? ['tinta', 'chapeu', 'rastro'].map(k => [k, looks.looks.filter(x => x.kind === k)]) : [];
     $('#dlgbody').innerHTML = `<div class="editcard petshop">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Loja</h2>
@@ -3198,18 +3228,28 @@ function petShop() {  // a loja: as moedas (das pipelines, dos treinos, das luta
       <ul class="petshoplist">${p.items.filter(x => x.price > 0).map(x => `<li>${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
         <small>${petSpans([`tem ${nint(x.n)}`, ...(x.taste ? [`ele ${x.taste}`] : [])])}</small></span>
         <button type="button" class="btn ghost small" data-buy="${x.key}"${p.coins < x.price ? ' disabled' : ''}>${plural(x.price, 'moeda', 'moedas')}</button></li>`).join('')}</ul>
+      <h3 class="petshophead">Estilo</h3>
+      <p class="kvnote">A tinta muda a cor do corpo, o chapéu fica na cabeça (o elmo, quando ele usa, fica no lugar) e o rastro aparece quando ele anda. O que você compra fica na conta, para os próximos também. Não muda as forças.</p>
+      ${looks ? groups.map(([k, list]) => `${kvHead({ tinta: 'Tintas', chapeu: 'Chapéus', rastro: 'Rastros' }[k])}<ul class="petshoplist petlooks">${list.map(lookRow).join('')}</ul>`).join('')
+        : '<p class="kvnote">Carregando…</p>'}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
   };
+  const load = async () => { try { looks = await api('/api/pet/looks'); } catch (e) { error = e.message; } draw(); };
   draw();
+  load();
   $('#dlg').className = 'dlg narrow';
   if (!$('#dlg').open) $('#dlg').showModal();
   $('#dlgbody').onclick = async ev => {
-    const buy = ev.target.closest('[data-buy]');
-    if (!buy || buy.disabled) return;
-    buy.disabled = true;
+    const buy = ev.target.closest('[data-buy]'), look = ev.target.closest('[data-look]'), btn = buy || look;
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
     const keep = $('#dlg').scrollTop;
-    try { S.pet = await api('/api/pet/act', json({ action: 'comprar', arg: buy.dataset.buy })); petSay(S.pet.result); draw(); }
-    catch (e) { draw(e.message); }
+    try {
+      S.pet = await api('/api/pet/act', json(buy ? { action: 'comprar', arg: buy.dataset.buy } : { action: 'estilo', arg: look.dataset.look }));
+      petSay(S.pet.result); error = '';
+      if (look) looks = await api('/api/pet/looks');
+    } catch (e) { error = e.message; }
+    draw();
     $('#dlg').scrollTop = keep;
     renderPet();
   };

@@ -62,7 +62,8 @@ SPARK = "k"
 GLOW, GLOW_L, ODD, SCAR, GREY = "l", "m", "n", "o", "p"  # o olho que brilha, o olho de outra cor, a cicatriz e o pelo branco
 MEDAL_D, MEDAL, MEDAL_L, RIBBON = "q", "r", "s", "t"
 TALENT, TALENT_D = "u", "v"  # a tinta das marcas dos talentos: clara, com o contorno escuro
-COLORS = 31
+HAT_D, HAT, HAT_L = "w", "x", "y"  # o chapéu comprado
+COLORS = 34
 RARITY_TIER = {"comum": 0, "incomum": 1, "raro": 2, "epico": 3, "lendario": 4}
 # a cor de cada raridade (as mesmas da revelação do ovo): as marcas dela e os olhos acesos do épico e do lendário
 GLOWS = {"incomum": ("#3fb24a", "#b8f0b0"), "raro": ("#3a8ee6", "#c4e0ff"), "epico": ("#a855e8", "#ead2ff"),
@@ -139,7 +140,8 @@ def body_of(seed: int, element: str) -> str:
 
 def palette(seed: int, element: str, element2: str | None = None, shiny: bool = False,
             gear: tuple[str, ...] | None = None, rarity: str = "comum", origin: tuple[float, ...] | None = None,
-            medal: str | None = None) -> list[str]:
+            medal: str | None = None, paint: tuple[float, float, float] | None = None,
+            hat: tuple[str, str, str] | None = None) -> list[str]:
     """As cores do bichinho: a rampa do corpo no tom do elemento (desviado pela semente), o enfeite no tom do segundo
     elemento (ou no da arte da carta de origem, ou no do enfeite do elemento), a barriga, os olhos, o contorno, as
     quatro cores do equipamento e as da raridade, do jeito e da história. O brilhante gira o tom do corpo e ganha o
@@ -151,6 +153,8 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
     l += rng.uniform(-.05, .05)  # noqa: E741
     turn = rng.choice((150, 180, 210, 40, -40))
     belly_h = h + rng.uniform(-30, 30)
+    if paint:  # a tinta comprada: o corpo no tom dela (o enfeite e a barriga continuam dele)
+        h, s, l = paint  # noqa: E741
     origin = tuple(origin or ())
     card_accent = bool(origin) and not (element2 and element2 in TONES and element2 != element)
     if origin[1 if card_accent else 0:]:  # a outra cor da carta vai para a barriga
@@ -194,6 +198,7 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
         _hex(352, .42, .8), "#dfe3ea",  # SCAR, GREY
         md, mb, ml, "#c8323c",  # a medalha e a fita
         "#fff0b4", "#7a5a1e",  # TALENT, TALENT_D
+        *(hat or ("#3a3a44", "#6a6a78", "#a8a8b8")),  # HAT_D, HAT, HAT_L
     ]
 
 
@@ -1598,6 +1603,62 @@ def _rare_face(sh: _Sheet, look: str, at: dict, pose: str) -> None:
         sh.mark(eye + 2, m - at["gap"] - at.get("eye_w", 2) - 1, ACC_L, mirror=True)
 
 
+def _hat(sh: _Sheet, key: str, at: dict) -> None:
+    """O chapéu comprado, no alto da cabeça (por cima de tudo, menos do equipamento)."""
+    top, half, hx = at["head"]
+    cx, half = round(hx), max(2, half)
+
+    def px(r: int, c: int, color: str) -> None:
+        if 0 <= r < SIZE and 0 <= c < SIZE:
+            sh.mark(r, c, color, over=True)
+    if key == "bone":  # a copa redonda e a aba para a direita
+        for c in range(cx - half + 1, cx + half - 1):
+            px(top - 2, c, HAT)
+        for c in range(cx - half, cx + half):
+            px(top - 1, c, HAT if c > cx - half else HAT_D)
+        for c in range(cx - half, cx + half + 3):
+            px(top, c, HAT_D)
+        px(top - 3, cx - 1, HAT_L)
+        px(top - 2, cx - half + 1, HAT_L)
+    elif key == "cartola":  # a copa alta com a fita e a aba
+        for r in range(top - 7, top):
+            for c in range(cx - 3, cx + 3):
+                px(r, c, HAT_L if r == top - 2 else HAT_D if c == cx + 2 else HAT)
+        for c in range(cx - 5, cx + 5):
+            px(top, c, HAT_D)
+    elif key == "coroa_flores":  # a faixa verde e as flores
+        for c in range(cx - half, cx + half):
+            px(top, c, HAT_D)
+        for i, c in enumerate(range(cx - half, cx + half, 2)):
+            px(top - 1, c, HAT if i % 2 else HAT_L)
+            px(top - 1, c + 1, HAT_D)
+    elif key == "bruxa":  # o cone torto, a fita e a aba larga
+        for k, w in enumerate((1, 1, 2, 3, 4, 5, 6, 7)):
+            r, lean = top - 8 + k, max(0, 2 - k)
+            for c in range(cx - w // 2 + lean, cx - w // 2 + w + lean):
+                px(r, c, HAT_L if k == 6 else HAT)
+        for c in range(cx - 6, cx + 6):
+            px(top, c, HAT_D)
+    elif key == "laco":  # o laço de um lado da cabeça
+        c = cx + half - 2
+        for dr, dc, color in ((0, 0, HAT_L), (-1, -1, HAT), (-1, -2, HAT), (0, -2, HAT_D), (1, -1, HAT), (-1, 1, HAT), (-1, 2, HAT),
+                              (0, 2, HAT_D), (1, 1, HAT)):
+            px(top + dr, c + dc, color)
+    elif key == "gorro":  # o gorro de lã com o pompom
+        for k, w in enumerate((2 * half - 4, 2 * half - 2, 2 * half, 2 * half)):
+            r = top - 3 + k
+            for c in range(cx - w // 2, cx - w // 2 + w):
+                px(r, c, HAT_D if k == 3 else HAT_L if k == 1 and c % 2 else HAT)
+        for r, c in ((top - 5, cx - 1), (top - 5, cx), (top - 4, cx - 1), (top - 4, cx)):
+            px(r, c, HAT_L)
+    elif key == "festa":  # o cone listrado com o pompom
+        for k, w in enumerate((1, 1, 2, 3, 4, 5)):
+            r = top - 6 + k
+            for c in range(cx - w // 2, cx - w // 2 + w):
+                px(r, c, HAT_L if k % 2 else HAT)
+        px(top - 7, cx, SPARK)
+
+
 def _parse(items: tuple[str, ...]) -> dict:
     """("droop:0", "scar:2", "fat") → {"droop": 0, "scar": 2, "fat": True}."""
     out: dict = {}
@@ -1614,7 +1675,7 @@ def _forms(form: str | None, form2: str | None) -> tuple[str, ...]:
 @functools.lru_cache(maxsize=8192)
 def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...], style: str | None, pose: str, index: int,
            gear: tuple[tuple[str, int], ...], tier: int = 0, quirks: tuple[str, ...] = (), marks: tuple[str, ...] = (),
-           talents: tuple[str, ...] = (), rare: str = "") -> tuple[str, ...]:
+           talents: tuple[str, ...] = (), rare: str = "", hat: str = "") -> tuple[str, ...]:
     g = _genes(seed)
     q, life = _parse(quirks), _parse(marks)
     side = q.get("side", 0) if q.get("side") in (0, 1) else 0  # o lado do jeito: 0 a esquerda, 1 a direita
@@ -1631,7 +1692,7 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     if age >= 1 and ("fat" in life or "thin" in life):
         _weight(sh, "fat" in life, at)
     kinds = {k: sh_ for k, sh_ in gear}
-    helmet = kinds.get("elmo") in (0, 1)  # o gorro e o elmo cobrem o alto da cabeça
+    helmet = kinds.get("elmo") in (0, 1) or hat in ("bone", "gorro", "festa", "cartola", "bruxa")  # o elmo e o chapéu cobrem o alto da cabeça
     ears = _ears(sh, g, at, body, s) if age >= 1 and not helmet else "nenhuma"
     if not helmet:
         _ornament(sh, element, "topete" if "elmo" in kinds else ears, at, body, s)
@@ -1676,6 +1737,8 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         _talents(sh, talents, at, pose)
     if rare and age >= 2:
         _rare_face(sh, rare, at, pose)
+    if hat and kinds.get("elmo") is None:  # o elmo, quando ele usa, fica no lugar do chapéu
+        _hat(sh, hat, at)
     for item in gear:
         _gear(sh, item, at, body, s, index)
     return _render(sh)
@@ -1708,7 +1771,9 @@ def _gear_key(gear) -> tuple[tuple[str, int], ...]:
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
            shiny: bool = False, gear: dict | None = None, rarity: str = "comum", quirks: dict | None = None,
-           marks: dict | None = None, origin: list[float] | None = None, talents: list[str] | None = None, rare: str | None = None) -> dict:
+           marks: dict | None = None, origin: list[float] | None = None, talents: list[str] | None = None, rare: str | None = None,
+           paint: tuple[float, float, float] | None = None, hat: str | None = None, hat_colors: tuple[str, str, str] | None = None,
+           trail: str | None = None) -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
     `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem."""
     body = body if body in BODIES else body_of(seed, element)
@@ -1718,9 +1783,10 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
     aura = colors[3] if colors and isinstance(gear, dict) and gear.get("rarity") in ("epico", "lendario") else None
     tier, qk, mk = RARITY_TIER.get(rarity, 0), _key(quirks), _key(marks)
     medal = (marks or {}).get("medal")
-    return {"palette": palette(seed, element, element2, shiny, colors, rarity, tuple(origin or ()), medal), "body": body,
-            "shiny": bool(shiny), "aura": aura, "rarity": rarity,
-            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk, tuple(sorted(set(talents or ()))), rare or ""))
+    return {"palette": palette(seed, element, element2, shiny, colors, rarity, tuple(origin or ()), medal, tuple(paint) if paint else None,
+                              tuple(hat_colors) if hat_colors else None), "body": body,
+            "shiny": bool(shiny), "aura": aura, "rarity": rarity, "trail": trail,
+            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk, tuple(sorted(set(talents or ()))), rare or "", hat or ""))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 
 

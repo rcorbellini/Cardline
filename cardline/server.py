@@ -1565,6 +1565,11 @@ def create_app(settings: Settings) -> FastAPI:
         """O baú de equipamentos de quem entrou (vestir, forjar e desmontar vão pelo `/api/pet/act`)."""
         return pet_call(pet_mod.chest, con(), me())
 
+    @app.get("/api/pet/looks")
+    def pet_looks():
+        """A vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`)."""
+        return pet_call(pet_mod.wardrobe, con(), me())
+
     @app.get("/api/pet/ranch")
     def pet_ranch():
         """Os bichinhos das contas que quem entrou pode ver."""

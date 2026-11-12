@@ -45,7 +45,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petpower
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petlook, petpower
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1564,7 +1564,7 @@ def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
                          state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"),
                          state.get("quirks"), marks(state), state.get("origin"), _talent_marks(row, state),
-                         RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"))
+                         RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"), **petlook.sprite_args(state))
 
 
 def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
@@ -1775,6 +1775,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         last = state["last"]
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
+        pet["looks"] = petlook.catalog(con, owner_id, state)
         pet["gear"] = petgear.describe(item, row["element"]) if item else None
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
@@ -2069,6 +2070,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         _learn(row, state, arg, out)
         _event(con, row, "talent", out["text"], now)
         with con:
+            _save(con, row, state, now)
+        return out
+    if action == "estilo":  # o visual: comprar, usar ou tirar (dormindo também)
+        with con:
+            out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
             _save(con, row, state, now)
         return out
     if action in ("vestir", "tirar", "forjar", "desmontar"):  # o equipamento: dormindo também se troca
@@ -2374,6 +2380,22 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
             "pet": row["name"] if row else None}
 
 
+def wardrobe(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
+    """A vitrine do visual: tudo o que existe, o que a conta tem, o que ele usa e, de cada um, o bichinho já com ele
+    (o quadro parado, para a loja mostrar como fica)."""
+    found = _living(con, user_id, _ts(now))
+    if found is None:
+        raise LookupError("Choque um ovo antes de escolher o visual.")
+    row, state = found
+    item = petgear.worn(con, row["id"])
+    looks = petlook.catalog(con, user_id, state)
+    for look in looks:
+        trying = state | {"look": (state.get("look") or {}) | {look["kind"]: look["key"]}}
+        sp = _sprite(row, trying, ("idle",), item)
+        look["sprite"] = {"palette": sp["palette"], "frames": {"idle": sp["frames"]["idle"][:1]}}
+    return {"looks": looks, "coins": state["coins"], "pet": row["name"]}
+
+
 def ranch(con: sqlite3.Connection, user: auth.User, now: float | None = None) -> list[dict]:
     """Os bichinhos das contas que a pessoa pode ver, com o lugar onde cada um está: primeiro os de quem ela segue,
     depois os com mais troféus."""
@@ -2545,6 +2567,7 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     a reprise."""
     petgear.forget(con, user_id)
     petdefense.forget(con, user_id)
+    petlook.forget(con, user_id)
     con.execute("DELETE FROM pet_pulls WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_cards WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_battles WHERE ? IN (a_user, b_user)", (user_id,))

@@ -1736,6 +1736,11 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   adulto em diante, uma vez, e ficam mesmo se o elemento mudar depois. Dão +10 em todas as forças, para valer a pena
   procurar. O álbum é da conta (de todos os bichinhos dela, também os do salão) e esconde a combinação até ela
   aparecer: a dica é só o elemento.
+- **O visual comprado** (12/11/2026): o gasto que faltava para as moedas, e mais um jeito de cada um ficar diferente.
+  Ele é da conta (`pet_looks`), como o baú, para a compra não morrer com o bichinho; o que cada um usa fica no estado
+  dele. Os preços (120 a 500) ficam acima da comida, para ser um objetivo. Alguns não se vendem: vêm das expedições e
+  dos chefões. A tinta muda só o corpo: o enfeite (o elemento, a carta) e a barriga continuam dele, para a tinta não
+  apagar o resto da cara de cada um.
 
 ## Em aberto (do dono)
 

@@ -401,6 +401,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **Estilo:** a loja vende o visual com as moedas: oito tintas (o corpo no tom delas), sete chapéus (boné, laço, gorro,
+  chapéu de festa, coroa de flores, cartola, chapéu de bruxa) e sete rastros que aparecem quando ele anda (bolhas,
+  folhas, corações, notas, fagulhas, estrelas, arco-íris). A prévia mostra o próprio bichinho com cada um. O que a
+  conta compra fica com ela, para os próximos; o elmo, quando ele usa, fica no lugar do chapéu. Não muda as forças.
 - **Formas raras:** doze combinações escondidas de elemento, forma do treino e jeito da criação despertam, no adulto,
   uma forma rara com desenho próprio (Fênix, Vulcânico, Leviatã, Sereia, Guardião da mata, Fada, Pássaro-trovão,
   Arcano, Espectro, Oráculo, Colosso, Titã) e +10 em todas as forças. Ninguém conta a combinação: o álbum, na aba
@@ -1083,6 +1087,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
+| GET | `/api/pet/looks` | a vitrine do estilo: as tintas, os chapéus e os rastros, o que a conta tem, o que ele usa e a prévia dele com cada um (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
 | POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão, como o que morre) |

@@ -195,6 +195,7 @@ vídeo pronto, e onde cada coisa mora.
 | `pet_defense`, `pet_assists` | a defesa de cada lugar, por conta (`petdefense.py`): o nível de agora, o recorde, o começo da rodada (`since`) e, num JSON, a última falha, as últimas rodadas e o que rendeu; e a ajuda de um bichinho na defesa de outra conta, por dia, que vira moedas para ele |
 | `pet_pulls`, `pet_cards` | o gacha (`pet.derive`): cada pipeline que virou monstrinho (as cartas escolhidas, as de fora, a raridade e o brilho) e as cartas travadas de cada conta |
 | `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
+| `pet_looks` | o visual do bichinho que a conta comprou ou ganhou (`petlook.py`): a tinta, o chapéu, o rastro |
 | `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
@@ -301,6 +302,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   as do teimoso e do arisco (e as que não têm mais o que ensinar viram força); `act("talento")` ensina a mais antiga.
   `petdefense.fighter` aplica os `mods` (e a assinatura do time leva os talentos), e `_talent_marks` manda as marcas
   para o desenho.
+- **O visual comprado** (`petlook.py`, tabela `pet_looks`): o catálogo (`LOOKS`), comprar, usar e tirar (`act`, pela
+  ação `estilo`), o que o desenho precisa (`sprite_args`: a tinta, o chapéu e as cores dele, o rastro) e a vitrine
+  com a prévia (`pet.wardrobe`, `GET /api/pet/looks`). `state.look` guarda o que ele usa.
 - **As formas raras** (`pet.RARE_FORMS`, `_awaken`, `album`): `state.rare_form` guarda a que despertou; `_awaken` roda ao
   crescer e na leitura do dono; o álbum lê as formas de todos os bichinhos da conta. O desenho é `petart._rare`.
 - **Os poderes e os combos** (`petpower.py`): o golpe de todo dia de cada elemento (`BASIC`, um efeito pequeno a cada
