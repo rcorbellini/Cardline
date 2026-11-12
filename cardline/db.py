@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 55
+SCHEMA_VERSION = 56
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -566,6 +566,15 @@ CREATE TABLE IF NOT EXISTS pet_boss_hits (  -- o que cada conta bateu no chefão
     PRIMARY KEY (slot, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS pet_decor (  -- os itens do rancho da conta (petranch.py): a máquina de cápsulas dá, o dono põe no rancho
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key     TEXT NOT NULL,              -- o item (petranch.ITEMS)
+    copies  INTEGER NOT NULL DEFAULT 1, -- quantas vezes ele saiu: o repetido sobe o nível
+    slot    INTEGER,                    -- o lugar do rancho onde está posto (1 a 6); NULL, guardado
+    at      TEXT NOT NULL,              -- quando saiu a primeira vez
+    PRIMARY KEY (user_id, key)
+);
+
 CREATE TABLE IF NOT EXISTS pet_assists (  -- a ajuda de um bichinho na defesa de outra conta, por dia: vira moedas para ele
     helper_pet  INTEGER NOT NULL,
     helper_user INTEGER NOT NULL,
@@ -713,6 +722,7 @@ MIGRATIONS = {
     53: lambda con: _pulls(con),  # o gacha: a reserva (pets.stash) e as pipelines que já viraram monstrinho
     54: lambda con: None,  # o visual comprado (pet_looks) nasce pelo SCHEMA
     55: lambda con: None,  # os chefões de evento (pet_bosses, pet_boss_hits) nascem pelo SCHEMA
+    56: lambda con: None,  # os itens do rancho (pet_decor) nascem pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

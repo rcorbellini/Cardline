@@ -1850,6 +1850,19 @@ no painel da fala.
   cartão** (`petMapCardHtml`) fica embaixo do mapa: a miniatura do lugar, o nome, o tipo, o texto, as linhas do que tem
   lá e a ação principal (**Ir para a praça**, `.btn`; na expedição, **Mandar**; no campo onde ele está, **Abrir o
   treino**, `ghost`). Desligado, o motivo vem escrito embaixo (dormindo, na expedição, sem energia).
+- **Os itens do rancho** (12/11/2026, o dono: "o seu rancho pode ter itens (gacha) que você coloca lá pra customizar"):
+  cada um tem o desenho dele (`PET_DECOR_ART`, a partir do pé, com o que mexe: a chama do braseiro, o peixe do aquário,
+  a água da fonte, o balanço, a nota da caixa de música, as faíscas do para-raios e da árvore encantada, as estrelas do
+  observatório). Na cena do rancho, os postos ficam em lugares fixos (`PET_DECOR_SLOTS`, longe da casa, do poço, da horta
+  e do laguinho; as coisas soltas do cenário não ficam em cima), e à toa ele usa o item da atividade (`use`: dorme na
+  cama, brinca com a bola, come no comedouro, se molha na fonte). **O painel** (`petHomeHtml`) aparece com o Rancho
+  escolhido no mapa: os lugares numa grade de cartões (`.petslot`: o desenho, o nome e as estrelas; o vazio tracejado;
+  o que ainda não abriu diz com quantos itens abre), tocar num lugar escolhe (`aria-pressed`) e mostra o item com
+  **Guardar**, o que tudo junto faz por ele, a máquina (o desenho dela, as chances e os botões: **Abrir a cápsula
+  grátis** como ação principal quando há, senão **Girar: 80 moedas**) e os guardados com **Pôr** (ou **Pôr aqui**, com um
+  lugar escolhido). **A cápsula** (`petCapsule`) segue a revelação do gacha: a manivela gira, a cápsula cai e quica, abre
+  no clarão da cor da raridade (as mesmas de `PET_RARITY_GLOW`) e o item aparece em uma vez e meia, com o que ele faz;
+  com lugar livre, **Pôr no rancho**.
 - **O chefão de evento** (12/11/2026): ele fica grande no fundo do lugar (o monstrinho chefão em dobro, balançando),
   com a barra de vida em cima; cada combo manda um raio grosso até ele, com o dano em letras de pixel. O painel do evento
   vem primeiro na aba Lugares (`petEventHtml`): onde, até quando, a vida para todo mundo, quanto você bateu, quem mais

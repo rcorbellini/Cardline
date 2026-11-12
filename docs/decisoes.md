@@ -1792,6 +1792,28 @@ decidido sem perguntar:
   foi. Os lugares são botões de verdade por cima do desenho (para o toque, o teclado e o leitor de tela): tocar escolhe,
   e o cartão embaixo diz o que tem lá (o tempo e se ele gosta, o que ele ganha lá, a defesa, quem está lá) e tem o botão
   de ir. Ir continua sendo um toque, sem confirmação, porque não custa nada.
+- **Os itens do rancho (o gacha das moedas):** uma máquina de cápsulas no rancho. Cada cápsula custa 80 moedas (o
+  gasto que faltava: as contas novas juntam 400 moedas sem ter onde gastar) ou vem de graça: a primeira de presente,
+  uma em cada chefão de evento derrubado, 30% nos chefões da defesa, 20% nas Ruínas e 40% na Ilha. São 22 itens em cinco
+  raridades (comum 50%, incomum 30%, raro 14%, épico 5%, lendário 1%), e dentro da raridade o que a conta ainda não tem
+  sai o dobro, para colecionar não virar frustração. O repetido sobe o item de nível (★★ com duas cópias, ★★★ com
+  quatro) e, no máximo, vira moedas; assim nenhuma cápsula é perdida.
+  - **O efeito não é só visual**, e vale só com ele em casa: é o que faz o rancho competir com a defesa e com o campo
+    pelo tempo dele (em casa ele descansa e sara; fora, defende ou treina). Os tipos: o descanso (a cama, a rede, a cama
+    de nuvem), a fome e a alegria (o comedouro, a bola, a caixa de brinquedos, que também faz o carinho e a brincadeira
+    enjoarem menos, o balanço, a caixa de música), a saúde (a fonte), a colheita (o forninho assa biscoito, o canteiro dá
+    remédio, a horta a comida do elemento dele, a árvore encantada a comida rara), o elemento (um item de cada um, que
+    puxa a afinidade e deixa o bichinho daquele elemento mais alegre), a prática (o boneco de treino), a experiência (o
+    observatório) e a vida (a fonte da juventude: em casa, ele envelhece mais devagar). Os efeitos se multiplicam (dois
+    itens de alegria não zeram a queda), e o que se colhe tem teto por leitura, para o rancho não entupir depois de dias
+    sem olhar.
+  - **Os lugares são poucos de propósito:** quatro, mais um com 6 itens diferentes e outro com 12. Escolher o que pôr é
+    a estratégia de cada um: descansar mais para treinar mais, cuidar menos, puxar um elemento, colher comida.
+  - **O costume:** vários itens mudam aos poucos a cabeça dele (a cada seis horas em casa, uma ligação da rede: a bola
+    deixa o tédio mais brincalhão, a caixa de música faz o carinho acalmar e amacia a bronca, o boneco faz o tédio virar
+    foco, o observatório deixa a novidade mais curiosa). É o primeiro jeito de moldar a rede que não é um cuidado.
+  - **A conta guarda** (tabela `pet_decor`, esquema 56), como o baú e o visual: os itens ficam quando ele se vai. Quem
+    visita o perfil vê os itens postos na cena do rancho, não a máquina nem os guardados.
 - **A forma da fase não depende de quem olha:** a experiência que sobe longe da tela (a volta da expedição, o treino
   sozinho no campo) podia fazer a fase passar sem a forma nova chegar. Agora a forma que falta para a fase de agora vem
   sempre (`_grow`).

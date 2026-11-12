@@ -45,7 +45,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petlook, petpower
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petlook, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -137,9 +137,9 @@ RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
 TRIPS = {  # as expedições: as horas, a energia, o que rendem (moedas, experiência) e a chance de equipamento, de comida rara e de visual
     "trilha": {"label": "Trilha da mata", "hours": 2, "energy": 20, "coins": (8, 16), "xp": 12, "gear": .15, "rare": .15, "look": 0.0,
                "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: comida, umas moedas e, às vezes, equipamento."},
-    "ruinas": {"label": "Ruínas antigas", "hours": 4, "energy": 35, "coins": (18, 32), "xp": 28, "gear": .4, "rare": .3, "look": .05,
+    "ruinas": {"label": "Ruínas antigas", "hours": 4, "energy": 35, "coins": (18, 32), "xp": 28, "gear": .4, "rare": .3, "look": .05, "capsule": .2,
                "food": ("amora", "castanha", "iguaria"), "text": "Mais longe: mais moedas, equipamento quase sempre e coisas raras."},
-    "ilha": {"label": "Ilha distante", "hours": 8, "energy": 55, "coins": (40, 70), "xp": 60, "gear": .7, "rare": .5, "look": .15,
+    "ilha": {"label": "Ilha distante", "hours": 8, "energy": 55, "coins": (40, 70), "xp": 60, "gear": .7, "rare": .5, "look": .15, "capsule": .4,
              "food": ("alga", "pimenta", "fruta"), "text": "A noite toda: o que mais rende, até o visual que não se vende."},
 }
 TRIP_LOOKS = ("explorador", "pegadas")  # o visual que só as expedições trazem
@@ -528,6 +528,11 @@ def habits(row: sqlite3.Row, state: dict, now: float) -> dict:
         acts["correr"] += .5 + (.6 if w == "tempestade" else 0) * p["valente"]
     if w == "nevoa":
         acts["explorar"] += 1.0 * p["curioso"]
+    if state["place"] == "rancho":  # em casa, ele usa os itens postos (dorme na cama, brinca com a bola, come no comedouro)
+        for key, _ in state.get("home") or []:
+            use = petranch.ITEMS.get(key, {}).get("use")
+            if use in acts:
+                acts[use] += .5
     if state["place"] == TRAIN_PLACE:  # no campo, ele treina à toa nos cantos de cada força
         acts["treinar"] += 1.2 + .6 * p["valente"]
         acts["poder"] += .3
@@ -734,13 +739,15 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         return state
     place = PLACES.get(state["place"], PLACES["rancho"])
     home = state["place"] == "rancho"
-    food_k = (.8 if element == "folha" else 1.0) / FOOD_SPAN
-    joy_k = (.6 if state["place"] == "praca" else 1.0) * (.8 if element == "sombra" else 1.0) * (1.2 if state.get("style") == "mimado" else 1.0) / JOY_SPAN
-    rest_k = (1.25 if home else 1.0) * (1.3 if element == "raio" else 1.0)
+    fx = petranch.effects(state.get("home") or [], element) if home else petranch.NONE  # os itens do rancho valem com ele em casa
+    food_k = (.8 if element == "folha" else 1.0) * fx["food"] / FOOD_SPAN
+    joy_k = (.6 if state["place"] == "praca" else 1.0) * (.8 if element == "sombra" else 1.0) * (1.2 if state.get("style") == "mimado" else 1.0) * fx["joy"] / JOY_SPAN
+    rest_k = (1.25 if home else 1.0) * (1.3 if element == "raio" else 1.0) * fx["rest"]
     ill_k = .8 if element == "rocha" else 1.0
     hostile = bool(place.get("element")) and edge(place["element"], element) > 0  # o Vulcão desgasta quem é da Folha
     kin = place.get("element") == element  # no lugar do elemento dele, ele sara mais depressa
     t, end = state["at"], now
+    start = t
     while t < end and not state["dead"]:
         dt = min(STEP, end - t)
         like = weather_like(element, weather(state["place"], t))  # o tempo do lugar: gostando, a alegria cai menos e ele descansa mais
@@ -758,7 +765,9 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             lost = (dt / STARVE if state["food"] <= 0 else 0) + sad * dt / GRIEF + (dt / WORN if hostile else 0)
             state["health"] = _clamp(state["health"] - 100 * lost * ill_k)
         elif state["food"] > HEAL_FOOD and state["joy"] > HEAL_JOY:
-            state["health"] = _clamp(state["health"] + 100 * dt * (1.5 if home or kin else 1.0) / HEAL)
+            state["health"] = _clamp(state["health"] + 100 * dt * (1.5 if home or kin else 1.0) * fx["heal"] / HEAL)
+        if fx["age"]:  # a fonte da juventude: em casa, parte do tempo não conta para a velhice
+            state["span"] += dt * fx["age"]
         t += dt
         if state["health"] <= 0:
             state["dead"] = {"at": t, "cause": "fome" if state["food"] <= 0 else "tristeza"}
@@ -778,6 +787,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             state["items"][key] = state["items"].get(key, 0) + 1
         if finds > 0:
             stay["finds"] += finds
+    if home and not state["dead"] and (fx["timed"] or fx["mold"]):
+        _home_tick(state, t - start, fx, element)
     if state["place"] == TRAIN_PLACE and not state["dead"]:  # no campo, parado, ele repete sozinho o último treino
         drills = min(DRILLS, int(max(0.0, now - stay["at"]) // DRILL_EVERY)) - stay.get("drills", 0)
         if drills > 0:
@@ -790,6 +801,41 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             stay["drills"] = stay.get("drills", 0) + drills
     state["at"] = max(state["at"], state["dead"]["at"] if state["dead"] else now)
     return state
+
+
+def _home_tick(state: dict, spent: float, fx: dict, element: str) -> None:
+    """O que os itens do rancho fazem de tempos em tempos com ele em casa: colher, a afinidade, a prática, a experiência
+    e o costume (a ligação da rede que cada item molda). Cada item conta o tempo dele em `state.home_t`."""
+    clock = state.setdefault("home_t", {})
+    by_element = {p["element"]: p["item"] for p in PLACES.values() if p.get("element")}
+    for key, what, hours, arg in fx["timed"]:
+        acc = clock.get(key, 0.0) + spent
+        n = int(acc // (hours * HOUR))
+        clock[key] = acc - n * hours * HOUR
+        for _ in range(min(n, petranch.MAKE_CAP) if what == "make" else n):  # o que se colhe tem teto (o rancho não entope)
+            if what == "make":
+                got = {"elemento": by_element.get(element, "biscoito"), "rara": RARE_OF.get(element, "iguaria")}.get(arg, arg)
+                state["items"][got] = state["items"].get(got, 0) + 1
+            elif what == "aff":
+                state["aff"][arg] = round(state["aff"].get(arg, 0.0) + 1, 2)
+            elif what == "skill":
+                stat = min(STATS, key=lambda s: (state["skill"][s], s))
+                state["skill"][stat] = round(min(1.0, state["skill"][stat] + .01), 3)
+            else:
+                state["xp"] += 1
+    if fx["mold"]:  # o costume: viver perto do item muda aos poucos a cabeça dele
+        acc = clock.get("mold", 0.0) + spent
+        n = int(acc // petranch.MOLD_EVERY)
+        clock["mold"] = acc - n * petranch.MOLD_EVERY
+        if n:
+            state["learned"] = petbrain.mold(state["learned"], fx["mold"], min(n, 4))
+    for key in [k for k in clock if k != "mold" and k not in {t[0] for t in fx["timed"]}]:
+        clock.pop(key)  # o item que saiu do rancho recomeça a conta quando voltar
+
+
+def _home_fx(state: dict, element: str) -> dict:
+    """O que os itens do rancho fazem agora (nada, longe de casa)."""
+    return petranch.effects(state.get("home") or [], element) if state["place"] == "rancho" else petranch.NONE
 
 
 def drill_stat(state: dict) -> str:
@@ -1103,6 +1149,9 @@ def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
         item = petgear.make(rng, max(1, level_of(state["xp"]) * 2), 1 if rng.random() < .3 * lucky else 0)
         if petgear.add(con, row["user_id"], item, f"expedicao:{trip['to']}", now):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
+    if random.Random(f"{trip['seed']}:capsula").random() < spec.get("capsule", 0) * lucky * scale:
+        state["capsules"] = state.get("capsules", 0) + 1
+        got.append("uma cápsula da máquina do rancho")
     if rng.random() < spec["look"] * lucky:
         look = rng.choice(TRIP_LOOKS)
         if petlook.give(con, row["user_id"], look, now):
@@ -1442,6 +1491,7 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
     state.update(shiny=shine, rarity=rarity, cards=sp["cards"], quirks=roll_quirks(secrets.SystemRandom()),
                  origin=origin_hues(con, [c["id"] for c in sp["cards"]]), origin_v=ORIGIN_V)
     state["span"] += info["days"] * DAY
+    state["home"] = petranch.placed(con, user_id)  # o que está posto no rancho vale para ele quando estiver em casa
     elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
     if elder and not living:  # a herança: um décimo das forças do último que foi para o salão
@@ -1519,6 +1569,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
         state = _stored(row, now)
         _thaw(state, now - state.get("frozen_at", now))
         state["place"], state["stay"] = "rancho", {"at": now, "aff": 0, "finds": 0}
+        state["home"] = petranch.placed(con, user_id)
         con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), row["id"]))
         _event(con, row, "stash", f"{row['name']} saiu da reserva e voltou para o rancho.", now)
 
@@ -1928,6 +1979,12 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
                 moved = True
+            home = petranch.placed(con, owner_id)
+            if state.get("home") != home:  # o que está posto no rancho, para a conta do tempo
+                state["home"], moved = home, True
+            if not state.get("decor_gift") and not petranch.owned(con, owner_id):  # a primeira cápsula da máquina é de presente
+                state["decor_gift"], moved = True, True
+                state["capsules"] = state.get("capsules", 0) + 1
             moved |= _trip_back(con, row, state, now)  # a volta da expedição, se já deu a hora
             moved |= _settle(con, row, state, now)  # o teimoso escolhe os talentos sozinho
             moved |= _awaken(con, row, state, now)  # a forma rara, se o elemento de agora completa a combinação
@@ -1998,6 +2055,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "weather": {"key": weather(place, now), "label": WEATHERS[weather(place, now)], "like": weather_like(row["element"], weather(place, now)),
                               "until": _iso((int(now // WEATHER_STEP) + 1) * WEATHER_STEP)},
                   "boss": event if event and event["place"] == place else None,
+                  "decor": [{"slot": r["slot"], "key": r["key"], "use": petranch.ITEMS[r["key"]]["use"]} for r in con.execute(
+                      "SELECT key, slot FROM pet_decor WHERE user_id = ? AND slot IS NOT NULL ORDER BY slot", (row["user_id"],))
+                      if r["key"] in petranch.ITEMS] if place == "rancho" else [],
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }
@@ -2006,6 +2066,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         last = state["last"]
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
+        pet["ranch"] = petranch.view(con, owner_id, state, row["element"])
         pet["looks"] = petlook.catalog(con, owner_id, state)
         pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "energy": t["energy"],
                          "hours": round(trip_length(row, state, k)[0], 1)} for k, t in TRIPS.items()]
@@ -2171,7 +2232,8 @@ def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> Non
     name, spec = row["name"], PETTING.get(kind)
     if spec is None:
         raise ValueError("Esse carinho não existe.")
-    liked = fondness(row["seed"], row["element"], kind) * petbrain.habituate(state["habit"], f"carinho:{kind}", now, recover=REPEAT)
+    liked = fondness(row["seed"], row["element"], kind) * petbrain.habituate(state["habit"], f"carinho:{kind}", now,
+                                                                             recover=REPEAT * _home_fx(state, row["element"])["fresh"])
     out["fx"] = {"kind": "carinho", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + spec["joy"] * liked)
     state["spoil"] = _clamp(state["spoil"] + spec["spoil"] * liked)
@@ -2236,7 +2298,7 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
         raise ValueError("Essa brincadeira não existe.")
     if state["energy"] < PLAY_ENERGY:
         raise ValueError(f"{name} está cansado demais para brincar. {_rest_hint(state)}")
-    fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now, recover=REPEAT)
+    fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now, recover=REPEAT * _home_fx(state, row["element"])["fresh"])
     liked = fondness(row["seed"], row["element"], kind) * fresh
     out["fx"] = {"kind": "brincar", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + 18 * min(1.4, liked))
@@ -2314,6 +2376,23 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         _trip_go(con, row, state, arg, now, out)
         with con:
             _event(con, row, "trip", out["text"], now)
+            _save(con, row, state, now)
+        return out
+    if action == "rancho":  # os itens do rancho: girar a máquina, abrir a cápsula grátis, pôr e guardar (longe ou dormindo também)
+        with con:
+            if arg in ("girar", "capsula"):
+                got = petranch.spin(con, row["user_id"], state, arg == "capsula", now)
+                text = (f"Saiu da cápsula: {got['label']} ({got['rarity_label'].lower()})." if got["new"] else
+                        f"Saiu de novo: {got['label']}, que já está no máximo e virou {got['refund']} moedas." if got.get("max") else
+                        f"Saiu de novo: {got['label']}, que subiu para {'★' * got['level']}." if got.get("up") else
+                        f"Saiu de novo: {got['label']} (mais uma cópia para o próximo nível).")
+                _stim(state, "novidade", .8 if got["new"] else .4, now)  # coisa nova no rancho: ele fica curioso
+                out.update(capsule=got, pose="happy", fx={"kind": "vestir"}, text=text)
+                _event(con, row, "decor", text, now)
+            else:
+                out.update(text=petranch.arrange(con, row["user_id"], arg), pose="happy", fx={"kind": "vestir"})
+                _stim(state, "novidade", .5, now)
+            state["home"] = petranch.placed(con, row["user_id"])
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
@@ -2853,6 +2932,7 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     petgear.forget(con, user_id)
     petdefense.forget(con, user_id)
     petlook.forget(con, user_id)
+    petranch.forget(con, user_id)
     con.execute("DELETE FROM pet_pulls WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_cards WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_battles WHERE ? IN (a_user, b_user)", (user_id,))

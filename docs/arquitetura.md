@@ -270,6 +270,11 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   O treino é num lugar, o campo (`TRAIN_PLACE`): `train` leva ele até lá antes (com `_travel`, que para a defesa de onde
   ele estava), `train_finish` dá mais com os amigos acordados de lá (`company`), e parado lá `advance` repete o último
   treino sozinho (`drill_stat`, contado em `state.stay.drills`). O campo e o rancho não têm defesa (`petdefense.OF`).
+- **Os itens do rancho** (`petranch.py`, tabela `pet_decor`): a máquina (`spin`, `roll`, `give`), os lugares (`arrange`,
+  `slots`) e o efeito (`effects`). O que está posto vai para `state.home` (`[[chave, nível], ...]`, posto em dia pela
+  leitura do dono, pela troca da reserva e pelo nascimento), e `advance` usa só isso: os multiplicadores do descanso, da
+  fome, da alegria, da saúde e do envelhecer, e o que acontece de tempos em tempos (`_home_tick`: colher, a afinidade, a
+  prática, a experiência e o costume na rede), com um relógio por item em `state.home_t`.
 - **As pipelines** entram pela leitura do dono (`pet.absorb`, em `GET /api/pet`): as `runs` que terminaram ou falharam
   desde o nascimento, uma vez cada (`pet_events`, `UNIQUE (pet_id, kind, ref)`), até 20 por leitura. Vale também para
   as pipelines da linha de comando, e o `pipeline.py` não sabe do bichinho.

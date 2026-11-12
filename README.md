@@ -422,6 +422,17 @@ bichinhos dos outros e, sem cuidado, **morre**.
   inseparáveis com 40): o combo dos dois sai mais forte e, de parceiros em diante, leva o nome dos dois ("Vapor de Katu
   e Xotaku"); na cena, aparece um coração entre eles. Quem vence o seu numa luta vira rival: quando se encontram, eles
   se provocam, e vencer o rival é a revanche (o diário conta). Os laços ficam na ficha, só para o dono.
+- **Itens do rancho:** a máquina de cápsulas do rancho (na aba Lugares, com o Rancho escolhido no mapa) dá um de 22
+  itens por 80 moedas, ou de graça: a primeira, os chefões de evento, às vezes os chefões da defesa e as expedições de
+  longe. Raridades: comum 50%, incomum 30%, raro 14%, épico 5%, lendário 1%; o que você ainda não tem sai mais, e o
+  repetido sobe de nível (★★ com 2 cópias, ★★★ com 4) e depois vira moedas. O rancho tem 4 lugares (5 com 6 itens
+  diferentes, 6 com 12), e cada item posto faz alguma coisa **com ele em casa**: a cama, a rede e a cama de nuvem fazem
+  a energia voltar mais depressa; o comedouro segura a fome; a bola, a caixa de brinquedos, o balanço e a caixa de
+  música seguram a alegria; a fonte o faz sarar; o forninho, o canteiro de ervas, a horta e a árvore encantada dão
+  biscoito, remédio, a comida do elemento dele e a comida rara; um item de cada elemento (braseiro, aquário, bonsai,
+  para-raios, lanterna roxa, jardim de pedras) puxa a afinidade; o boneco de treino dá prática; o observatório,
+  experiência; a fonte da juventude o faz envelhecer mais devagar. Vários mudam aos poucos a cabeça dele. Na cena, os
+  itens ficam nos lugares deles e ele os usa à toa (dorme na cama, brinca com a bola, se molha na fonte).
 - **Estilo:** a loja vende o visual com as moedas: oito tintas (o corpo no tom delas), sete chapéus (boné, laço, gorro,
   chapéu de festa, coroa de flores, cartola, chapéu de bruxa) e sete rastros que aparecem quando ele anda (bolhas,
   folhas, corações, notas, fagulhas, estrelas, arco-íris). A prévia mostra o próprio bichinho com cada um. O que a

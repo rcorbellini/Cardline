@@ -433,6 +433,7 @@ FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
 ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
 FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
+CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão da defesa (o do evento sempre dá uma)
 
 
 BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
@@ -501,7 +502,8 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             state["coins"] += coins
             state["xp"] += xp
             state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
-            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa"]
+            state["capsules"] = state.get("capsules", 0) + 1
+            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho"]
             if share >= .3:
                 state["items"]["nectar"] = state["items"].get("nectar", 0) + 1
                 got.append("um néctar dourado")
@@ -650,7 +652,7 @@ def _combos(con: sqlite3.Connection, row: sqlite3.Row, state: dict, fighters: li
 
 
 def _away(d: dict) -> dict:
-    return d["state"].setdefault("away", {"levels": 0, "coins": 0, "items": {}, "gear": []})
+    return d["state"].setdefault("away", {"levels": 0, "coins": 0, "items": {}, "gear": [], "capsules": 0})
 
 
 def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fighters: list[dict], at: float) -> None:
@@ -696,6 +698,9 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         key = "acai" if boss else "guarana"
         state["items"][key] = state["items"].get(key, 0) + 1
         away["items"][key] = away["items"].get(key, 0) + 1
+    if boss and random.Random(zlib.crc32(f"capsula:{row['user_id']}:{place}:{level}".encode())).random() < CAPSULE_BOSS:
+        state["capsules"] = state.get("capsules", 0) + 1  # uma cápsula da máquina do rancho
+        away["capsules"] = away.get("capsules", 0) + 1
     if boss:
         pet._event(con, row, "defense", f"{row['name']} passou do nível {level} na defesa {OF[place]}.", at)
     day = datetime.fromtimestamp(at).date().isoformat()
@@ -803,7 +808,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id),
         "away": {"levels": away["levels"], "coins": away["coins"],
                  "items": [{"key": k, "label": pet.ITEMS[k]["label"], "n": n} for k, n in away["items"].items()],
-                 "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"]) else None,
+                 "capsules": away.get("capsules", 0),
+                 "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"] or away.get("capsules")) else None,
         "bestiary": bestiary(d["level"]),
     }, "records": records(con, user.id)}
 

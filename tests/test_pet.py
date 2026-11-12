@@ -1127,6 +1127,84 @@ def test_the_form_a_stage_brings_comes_even_when_the_experience_rose_before_anyo
     assert any("ganhou a forma" in line for line in diary(con, mine, "grow"))
 
 
+def test_the_capsule_machine_gives_ranch_items_that_work_while_the_pet_is_home(settings, people, monkeypatch):
+    from cardline import petranch
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, mine, **WELL, coins=2000)
+    # todo item molda uma ligação que a rede tem, e o texto de cada nível diz o número
+    assert all(set(i.get("mold", {})) <= petbrain.MOLDABLE for i in petranch.ITEMS.values())
+    assert "24%" in petranch.describe("cama", 3) and "6" in petranch.describe("forno", 3)
+    ranch = pet.view(con, boss.id, boss, now=T0)["pet"]["ranch"]
+    assert (ranch["capsules"], ranch["room"], ranch["found"], len(ranch["slots"])) == (1, petranch.SLOTS, 0, petranch.SLOTS)  # a primeira é de presente
+    # a cápsula grátis, depois as de moedas; o repetido sobe de nível e, no máximo, vira moedas
+    monkeypatch.setattr(petranch, "roll", lambda rng, have: "cama")
+    got = pet.act(con, boss.id, "rancho", "capsula", now=T0 + 10)
+    assert got["capsule"]["key"] == "cama" and got["capsule"]["new"] and got["text"] == "Saiu da cápsula: Cama de palha (comum)."
+    with pytest.raises(ValueError, match="cápsula grátis"):
+        pet.act(con, boss.id, "rancho", "capsula", now=T0 + 11)
+    coins = state_of(con, mine)["coins"]
+    again = pet.act(con, boss.id, "rancho", "girar", now=T0 + 12)
+    assert state_of(con, mine)["coins"] == coins - petranch.PRICE and again["capsule"]["up"] and again["capsule"]["level"] == 2
+    pet.act(con, boss.id, "rancho", "girar", now=T0 + 13)
+    assert pet.act(con, boss.id, "rancho", "girar", now=T0 + 14)["capsule"]["level"] == 3  # quatro cópias: ★★★
+    coins = state_of(con, mine)["coins"]
+    full = pet.act(con, boss.id, "rancho", "girar", now=T0 + 15)
+    assert full["capsule"]["max"] and state_of(con, mine)["coins"] == coins - petranch.PRICE + petranch.REFUND["comum"]
+    assert "virou" in diary(con, mine, "decor")[-1]
+    # guardada, a cama não faz nada; posta, a energia volta mais depressa com ele em casa (e só em casa)
+    rest = lambda st, place="rancho": pet.advance(json.loads(json.dumps(st)) | {"energy": 20.0, "at": T0 + 100, "place": place, "sleep_until": 0.0},  # noqa: E731
+                                                  T0 + 100 + 4 * HOUR)["energy"]
+    plain = rest(state_of(con, mine))
+    assert pet.act(con, boss.id, "rancho", "por:1:cama", now=T0 + 20)["text"] == "Cama de palha está no rancho."
+    st = state_of(con, mine)
+    assert st["home"] == [["cama", 3]] and rest(st) > plain and rest(st, "praca") < rest(st)
+    # quatro lugares; o quinto abre com seis itens diferentes. Pôr no lugar ocupado guarda o que estava lá
+    with pytest.raises(ValueError, match="4 lugares"):
+        pet.act(con, boss.id, "rancho", "por:5:cama", now=T0 + 21)
+    for key in ("forno", "braseiro", "musica", "boneco", "observatorio"):
+        monkeypatch.setattr(petranch, "roll", lambda rng, have, k=key: k)
+        pet.act(con, boss.id, "rancho", "girar", now=T0 + 22)
+    ranch = pet.view(con, boss.id, boss, now=T0 + 23)["pet"]["ranch"]
+    assert ranch["found"] == 6 and ranch["room"] == 5 and ranch["more_at"] == 12
+    out = pet.act(con, boss.id, "rancho", "por:1:forno", now=T0 + 24)
+    assert out["text"] == "Forninho está no rancho. Cama de palha foi guardado."
+    for slot, key in ((2, "braseiro"), (3, "musica"), (4, "observatorio"), (5, "cama")):
+        pet.act(con, boss.id, "rancho", f"por:{slot}:{key}", now=T0 + 25)
+    view = pet.view(con, boss.id, boss, now=T0 + 26)["pet"]
+    assert [d["key"] for d in view["scene"]["decor"]] == ["forno", "braseiro", "musica", "observatorio", "cama"]
+    assert any("biscoito" in line for line in view["ranch"]["effects"]) and any("Brasa" in line for line in view["ranch"]["effects"])
+    # um dia em casa: o forninho assa (um a cada 12 h), o braseiro puxa a Brasa, o observatório dá experiência e a caixa
+    # de música molda a cabeça dele (o carinho acalma mais)
+    before = state_of(con, mine)
+    patch_state(con, mine, at=T0 + 30, home_t={})
+    after = pet.advance(state_of(con, mine), T0 + 30 + DAY + 60)
+    assert after["items"]["biscoito"] == before["items"].get("biscoito", 0) + 2
+    assert after["aff"].get("brasa", 0) >= before["aff"].get("brasa", 0) + 6 and after["xp"] >= before["xp"] + 8
+    assert after["learned"].get("carinho>calmo", 0) > before["learned"].get("carinho>calmo", 0)
+    # longe de casa, nada disso acontece
+    away = pet.advance(state_of(con, mine) | {"place": "praca"}, T0 + 30 + DAY + 60)
+    assert away["items"].get("biscoito", 0) == before["items"].get("biscoito", 0) and away["xp"] == before["xp"]
+    # guardar tira o item do rancho (e do que ele faz)
+    assert pet.act(con, boss.id, "rancho", "guardar:1", now=T0 + 40)["text"] == "Forninho voltou a ser guardado."
+    assert state_of(con, mine)["home"][0][0] == "braseiro"
+    with pytest.raises(ValueError, match="vazio"):
+        pet.act(con, boss.id, "rancho", "guardar:1", now=T0 + 41)
+    # quem visita o perfil vê o rancho dele (os itens postos), mas não a máquina nem os guardados
+    seen = pet.view(con, boss.id, third, now=T0 + 42)["pet"]
+    assert [d["key"] for d in seen["scene"]["decor"]] == ["braseiro", "musica", "observatorio", "cama"] and "ranch" not in seen
+
+
+def test_free_capsules_come_from_the_far_expeditions(settings, people, monkeypatch):
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, mine, **WELL, xp=pet.xp_for(6), level=6, form="vida", capsules=0, decor_gift=True)
+    monkeypatch.setitem(pet.TRIPS["ilha"], "capsule", 1.0)
+    pet.act(con, boss.id, "expedicao", "ilha", now=T0)
+    pet.view(con, boss.id, boss, now=T0 + 12 * HOUR)
+    assert state_of(con, mine)["capsules"] == 1 and "cápsula" in diary(con, mine, "trip")[-1]
+
+
 def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(settings, people):
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
@@ -1962,4 +2040,12 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")} >= {"slot", "place", "hp", "hp_max", "done"}
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_boss_hits)")} >= {"slot", "user_id", "dmg", "combos", "paid"}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 55
+    con.close()
+    # o banco da versão 55: sem os itens do rancho
+    raw = sqlite3.connect(path)
+    raw.executescript("DROP TABLE pet_decor; PRAGMA user_version = 55;")
+    raw.close()
+    con = db.connect(path)
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_decor)")} >= {"user_id", "key", "copies", "slot", "at"}
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 56
     db.connect(path).close()
