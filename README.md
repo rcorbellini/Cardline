@@ -390,9 +390,13 @@ bichinhos dos outros e, sem cuidado, **morre**.
   cartas das pipelines, do que come e de onde passa o tempo; o maior é o elemento dele, e o segundo, quando chega perto,
   aparece na cor. Cada elemento puxa uma força no treino e segura outra, muda o que ele sente (o de Brasa liga menos para
   a bronca, o de Folha sente menos fome) e é forte contra dois e fraco contra outros dois.
-- **Formas:** com a experiência ele passa de Filhote a Jovem (ganha a forma da força que mais treinou: Robusto,
-  Brutamontes, Sábio, Acrobata, Alado ou Couraçado), Adulto (a marca do jeito como foi criado: Dengoso, Disciplinado,
-  Arisco ou Sereno) e Veterano (a segunda forma).
+- **Níveis:** a experiência conta em níveis, e cada nível pede um pouco mais que o anterior. Ela sobe com o treino
+  (+6 completo, +3 sem completar), as brincadeiras (+2), as pipelines (+8), as lutas (+6, +3 perdendo) e cada nível
+  novo da defesa (+1). Cada nível dá +1 em todas as forças. A barra fica embaixo das outras quatro, com o nível, o que
+  falta e quando vem a próxima fase; o "+3 XP" sobe do bichinho na cena, e o nível novo solta estrelas.
+- **Formas:** ele passa de Filhote a Jovem no nível 5 (ganha a forma da força que mais treinou: Robusto,
+  Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
+  Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
   de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria, remédio e o guaraná (+35 de energia na hora;
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais). **Carinho:** cafuné, elogio, cócegas

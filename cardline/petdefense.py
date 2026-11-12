@@ -524,8 +524,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     for key, n in got.items():
         state["items"][key] = state["items"].get(key, 0) + n
         away["items"][key] = away["items"].get(key, 0) + n
-    if level % 2 == 0:
-        state["xp"] += 1
+    state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
         item = petgear.make(rng, level, 1 if boss else 0, home if rng.random() < .5 else None)
         item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)

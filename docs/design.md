@@ -1808,6 +1808,13 @@ no painel da fala.
   linha da defesa, `#pet-hud2`). À toa, dois bichinhos perto podem fazer o combo também (`PET_PAIRS.combo`). Na ficha,
   o painel "Poder" diz o que ele faz e lista o combo com cada elemento, com quantas vezes ele já fez; na defesa, cada um
   do time mostra o nome do poder, e um ponto marca as rodadas que tiveram combo.
+- **A experiência** (11/11/2026, o dono: "precisa ter uma barra visual de experiência, ainda não entendi bem como ela
+  sobe"): a barra fica embaixo das quatro barras do cuidado (`petXpHtml`), com o nível em negrito e, do lado, quanto
+  falta e em que nível vem a próxima fase. Usa a mesma barra fina das forças (`.petstatbar`), sem cor de destaque. O
+  que dá experiência fica escrito na ficha, na linha da fase, com os números de verdade (vêm do servidor, `level.xp`).
+  Na cena, o "+3 XP" sobe do bichinho em letras de pixel com contorno (`petText`, as letras `d0`…`dN` de
+  `PET_GLYPHS`), e o nível novo solta estrelas douradas e põe "Nível N!" na pílula de baixo (`petXpWatch` compara a
+  experiência de cada resposta com a anterior).
 - **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
   passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
 - **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o

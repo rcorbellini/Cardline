@@ -420,7 +420,7 @@ def test_a_pet_from_the_first_version_comes_back_fed_with_health_and_at_least_a_
     assert mine["needs"] == {"food": 50, "joy": 50, "energy": 50, "health": 100}
     assert (mine["stage"], mine["form"], mine["style"], mine["kind"]) == ("adulto", "forca", "mimado", "Brutamontes Dengoso")
     assert {i["key"]: i["n"] for i in mine["items"] if i["n"]} == {"biscoito": 3, "iguaria": 1}
-    assert (mine["element"], mine["trophies"], mine["xp"]) == ("brasa", 2, 50)
+    assert (mine["element"], mine["trophies"], mine["xp"]) == ("brasa", 2, pet._rescale(50))  # a experiência no tamanho dos níveis, na mesma fase
     state = state_of(con, pet_id)  # a leitura do dono grava o formato novo, e o tempo dele passa a contar dali
     assert state["v"] == 2 and state["at"] == later and state["learned"] == {"comando>obedece": .2}
     assert state["span"] >= later - state["born"] + 30 * DAY and state["span"] >= pet.lifespan(seed)
@@ -498,8 +498,8 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity")}
     assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1, "guarana": 1}
     assert set(luck) <= {"pimenta_dragao", "acai", "bolo", "nectar"}
-    assert (state["coins"], state["xp"]) == (pet.START_COINS + 12, 3)
-    assert state["stats"]["forca"] == force + 2  # duas cartas do elemento dele
+    assert (state["coins"], state["xp"]) == (pet.START_COINS + 12, pet.XP["pipeline"])
+    assert state["stats"]["forca"] == force + 2 + pet.LEVEL_GAIN * (state["level"] - 1)  # duas cartas do elemento dele (e o nível novo)
     assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
     assert view["pet"]["coins"] == state["coins"]
     assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "12 moedas" in view["diary"][0]["text"]
@@ -671,7 +671,7 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     # a personalidade: o dorminhoco crescido aproveita menos o pique, e o do Raio, mais
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
     monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"dorminhoco": 1.0})
-    patch_state(con, pet_id, energy=10.0, xp=60, habit={}, items={"guarana": 2}, at=T0 + 3 * DAY)
+    patch_state(con, pet_id, energy=10.0, xp=pet.STAGES[2][2], habit={}, items={"guarana": 2}, at=T0 + 3 * DAY)
     out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 3 * DAY)
     assert state_of(con, pet_id)["energy"] == pytest.approx(10 + 35 * .7, abs=.2) and "dorminhoco" in out["text"]
     monkeypatch.setattr(pet, "personality", lambda seed, state: calm)
@@ -771,7 +771,7 @@ def test_playing_cheers_practices_one_skill_and_the_same_game_gets_boring(settin
     state = state_of(con, pet_id)
     fond = pet.fondness(seed, "neutro", "cabo")
     assert out["pose"] == "walk" and "cabo de guerra" in out["text"] and "força" in out["text"]
-    assert state["joy"] == pytest.approx(30 + 18 * fond, abs=.01) and state["energy"] == 90 and state["xp"] == 1
+    assert state["joy"] == pytest.approx(30 + 18 * fond, abs=.01) and state["energy"] == 90 and state["xp"] == pet.XP["brincar"]
     assert state["skill"] == dict.fromkeys(pet.STATS, 0.0) | {"forca": round(pet.PLAY_SKILL * fond, 3)}
     assert state["learned"] == {"rival>brincalhao": pytest.approx(.04 * fond, abs=.001)}
     for k in range(1, 4):
@@ -820,8 +820,8 @@ def test_training_is_the_pets_decision_and_the_mini_game_score_decides_what_it_g
     done = pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 30)
     state = state_of(con, pet_id)
     assert (done["done"], done["score"], done["coins"], done["pose"]) == (True, 1.0, 4, "happy") and "completou" in done["text"]
-    assert done["gain"] >= 6 and state["stats"]["forca"] == before + done["gain"]
-    assert (state["xp"], state["coins"], state["skill"]["forca"], state["trained"]["forca"]) == (3, pet.START_COINS + 4, .06, 1.5)
+    assert done["gain"] >= 6 and state["stats"]["forca"] == before + done["gain"] + pet.LEVEL_GAIN * (state["level"] - 1)
+    assert (state["xp"], state["coins"], state["skill"]["forca"], state["trained"]["forca"]) == (pet.XP["treino"], pet.START_COINS + 4, .06, 1.5)
     assert state["game"] is None and state["learned"] and all(k.endswith(">obedece") and v > 0 for k, v in state["learned"].items())
     with pytest.raises(ValueError, match="já passou"):  # a mesma nota não vale duas vezes
         pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 31)
@@ -893,11 +893,36 @@ def test_training_alone_skips_the_game_and_the_talent_and_the_element_weigh_on_t
     assert shown[best]["talent"] == "alto" and shown[worst]["talent"] == pet._talent(apt[worst]) and shown["forca"]["game"] == "Quebra-pedra"
 
 
+def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settings, people):
+    # cada nível pede um pouco mais; as fases chegam nos níveis 5, 15 e 35
+    steps = [pet.xp_for(n + 1) - pet.xp_for(n) for n in range(1, 60)]
+    assert all(b >= a for a, b in zip(steps, steps[1:])) and [pet.level_of(s[2]) for s in pet.STAGES] == list(pet.STAGE_LEVELS)
+    assert all(pet.level_of(pet.xp_for(n)) == n and pet.level_of(pet.xp_for(n) - 1) == n - 1 for n in range(2, 80))
+    # a experiência de antes muda de tamanho sem mudar a fase de ninguém
+    old = lambda xp: [s[0] for s in pet.STAGES if xp >= (0, 12, 40, 110)[pet.STAGES.index(s)]][-1]  # noqa: E731
+    for xp in (0, 5, 11, 12, 30, 39, 40, 80, 109, 110, 150):
+        assert pet.stage_of(pet._rescale(xp))[0] == old(xp), xp
+    # subir de nível dá força em tudo, e o diário conta a cada cinco
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Nível", now=T0)
+    patch_state(con, pet_id, **WELL, xp=pet.xp_for(4) - 1, level=3)
+    before = state_of(con, pet_id)["stats"]
+    pet.act(con, boss.id, "brincar", "bola", now=T0 + 1)
+    after = state_of(con, pet_id)
+    assert after["level"] == pet.level_of(after["xp"]) == 4 and all(after["stats"][k] == v + pet.LEVEL_GAIN for k, v in before.items())
+    patch_state(con, pet_id, xp=pet.xp_for(5) - 1, energy=100.0)
+    pet.act(con, boss.id, "brincar", "cabo", now=T0 + 2)
+    assert "chegou ao nível 5" in diary(con, pet_id, "level")[-1]
+    # a tela mostra o nível, o caminho até o próximo e o que dá experiência
+    level = pet.view(con, boss.id, boss, now=T0 + 3)["pet"]["level"]
+    assert level["n"] == 5 and level["from"] == pet.xp_for(5) and level["to"] == pet.xp_for(6) and level["xp"]["treino"] == 6
+
+
 def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_raised(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     trained = dict.fromkeys(pet.STATS, 0.0) | {"velocidade": 5.0, "inteligencia": 3.0}
-    patch_state(con, pet_id, xp=11, energy=100.0, trained=trained)
+    patch_state(con, pet_id, xp=pet.STAGES[1][2] - 1, energy=100.0, trained=trained)
     assert pet.view(con, boss.id, boss, now=T0)["pet"]["kind"] is None  # o filhote ainda não tem forma
     pet.act(con, boss.id, "brincar", "bola", now=T0)
     view = pet.view(con, boss.id, boss, now=T0)
@@ -905,13 +930,13 @@ def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_ra
     assert "forma de Alado" in view["diary"][0]["text"] and "velocidade" in view["diary"][0]["text"]
     young = view["pet"]["sprite"]["frames"]["idle"][0]
     # adulto: muito mimo e pouco respeito dão o Dengoso
-    patch_state(con, pet_id, xp=39, energy=100.0, spoil=80.0, respect=30.0)
+    patch_state(con, pet_id, xp=pet.STAGES[2][2] - 1, energy=100.0, spoil=80.0, respect=30.0)
     pet.act(con, boss.id, "brincar", "enigma", now=T0 + 1)
     view = pet.view(con, boss.id, boss, now=T0 + 1)
     assert (view["pet"]["stage"], view["pet"]["style"], view["pet"]["kind"]) == ("adulto", "mimado", "Alado Dengoso")
     assert "Dengoso" in view["diary"][0]["text"] and view["pet"]["sprite"]["frames"]["idle"][0] != young
     # veterano: a segunda forma, da segunda força mais treinada
-    patch_state(con, pet_id, xp=109, energy=100.0)
+    patch_state(con, pet_id, xp=pet.STAGES[3][2] - 1, energy=100.0)
     pet.act(con, boss.id, "brincar", "danca", now=T0 + 2)
     view = pet.view(con, boss.id, boss, now=T0 + 2)
     assert (view["pet"]["stage"], view["pet"]["form2"], view["pet"]["form2_label"], view["pet"]["next"]) == ("veterano", "inteligencia", "Sábio", None)
@@ -1009,7 +1034,7 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert all(t["edge"] == 0 for t in fight["turns"] if not t["hit"])
     assert fight["a"]["sprite"]["frames"]["attack"] and "seed" not in fight["a"] and fight["b"]["owner"]["handle"] == "outra"
     winner, loser = state_of(con, mine), state_of(con, theirs)
-    assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, 4) and winner["energy"] < 100
+    assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, pet.XP["luta"]) and winner["energy"] < 100
     assert winner["coins"] == pet.START_COINS + 2 + 5
     assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], before["health"], before["coins"])
     assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
@@ -1131,7 +1156,7 @@ def test_the_personality_shows_with_age_and_shapes_what_the_pet_does_when_idle(s
     assert pet.stubborn(young | {"respect": 10.0, "style": "selvagem"}) > pet.stubborn(young | {"respect": 90.0, "style": "disciplinado"})
     assert pet.stubborn(young | {"learned": {"foco>teima": 1.0}}) > pet.stubborn(young)
     # a personalidade age sozinha conforme ele cresce: nada no filhote, toda no adulto
-    assert [pet.will(young | {"xp": xp}) for xp in (0, 12, 40)] == [0.0, .5, 1.0]
+    assert [pet.will(young | {"xp": stage[2]}) for stage in pet.STAGES[:3]] == [0.0, .5, 1.0]
     # à toa, o que ele faz vem do jeito dele: o de Maré vai para a água, o cansado cochila, o curioso explora
     row = {"seed": seed, "element": "mare", "user_id": 1, "id": 1, "name": "X"}
     sea, fire = pet.habits(row, young, T0)["acts"], pet.habits(row | {"element": "brasa"}, young, T0)["acts"]
@@ -1163,7 +1188,7 @@ def test_the_personality_acts_on_its_own_as_the_pet_grows(settings, people, monk
     pet.view(con, boss.id, boss, now=T0 + 20 * HOUR)
     assert row_of(con, pet_id)["place"] == "rancho" and not diary(con, pet_id, "will")
     # o adulto curioso sai sozinho de onde foi deixado, e o dono é avisado
-    patch_state(con, pet_id, xp=50, energy=100.0, food=95.0, joy=95.0, sleep_until=0.0)
+    patch_state(con, pet_id, xp=pet.STAGES[2][2], energy=100.0, food=95.0, joy=95.0, sleep_until=0.0)
     for k in range(1, 4):
         pet.view(con, boss.id, boss, now=T0 + (20 + 24 * k) * HOUR)
         patch_state(con, pet_id, energy=100.0, food=95.0, joy=95.0, health=100.0)

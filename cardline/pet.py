@@ -77,8 +77,31 @@ AFF_MIN = 6.0  # a afinidade que faz um elemento valer
 AFF_SWAP = 1.2  # outro elemento só toma o lugar quando passa do atual nesta proporção
 AFF_SECOND = .4  # o segundo elemento aparece a partir desta fração do primeiro
 PULL, DAMP, PULL2 = 1.3, .75, 1.12  # o quanto o treino rende na força puxada, na segurada e na puxada pelo segundo
-STAGES = (("filhote", "Filhote", 0, 1.2), ("jovem", "Jovem", 12, 1.0), ("adulto", "Adulto", 40, .8),
-          ("veterano", "Veterano", 110, .5))  # a fase, o nome, a experiência que pede e o quanto o treino rende
+LEVEL_A, LEVEL_B = 1.8, 1.75  # a experiência do nível n é LEVEL_A · n^LEVEL_B: cada nível pede um pouco mais
+LEVEL_GAIN = 1  # o que cada nível dá em todas as forças
+
+
+def xp_for(level: int) -> int:
+    """A experiência que leva ao nível `level` (o 1 é o começo)."""
+    return 0 if level <= 1 else round(LEVEL_A * level ** LEVEL_B)
+
+
+def level_of(xp: float) -> int:
+    """O nível de quem tem `xp` de experiência."""
+    level = max(1, int((max(0.0, xp) / LEVEL_A) ** (1 / LEVEL_B)))
+    while xp_for(level + 1) <= xp:
+        level += 1
+    while level > 1 and xp_for(level) > xp:
+        level -= 1
+    return level
+
+
+STAGE_LEVELS = (1, 5, 15, 35)  # o nível em que cada fase chega
+# a fase, o nome, a experiência que pede e o quanto o treino rende
+STAGES = (("filhote", "Filhote", xp_for(1), 1.2), ("jovem", "Jovem", xp_for(5), 1.0), ("adulto", "Adulto", xp_for(15), .8),
+          ("veterano", "Veterano", xp_for(35), .5))
+XP_OLD = (0, 12, 40, 110)  # as fases de antes dos níveis: a experiência guardada é convertida uma vez (`_upgrade`)
+XP = {"treino": 6, "treino_meio": 3, "brincar": 2, "pipeline": 8, "luta": 6, "luta_perdida": 3, "defesa": 1}  # o que cada coisa dá
 FORMS = {"vida": "Robusto", "forca": "Brutamontes", "inteligencia": "Sábio", "destreza": "Acrobata", "velocidade": "Alado",
          "defesa": "Couraçado"}  # a forma que cada força dá ao corpo (petart)
 STYLES = {"mimado": "Dengoso", "disciplinado": "Disciplinado", "selvagem": "Arisco", "equilibrado": "Sereno"}
@@ -144,7 +167,7 @@ ITEMS = {
                        "gain": {"defesa": 3}, "text": "Quase quebra o dente. Muita afinidade com a Rocha e mais defesa."},
     "acai": {"label": "Açaí", "food": 10, "joy": 12, "energy": 100, "price": 0, "rarity": "rara",
              "text": "Enche a energia toda, sem enjoar. Vem dos chefões da defesa e das pipelines com carta rara."},
-    "bolo": {"label": "Bolo de festa", "food": 40, "joy": 60, "price": 0, "rarity": "epica", "xp": 6,
+    "bolo": {"label": "Bolo de festa", "food": 40, "joy": 60, "price": 0, "rarity": "epica", "xp": 15,
              "text": "A alegria fica cheia e ele ganha experiência."},
     "nectar": {"label": "Néctar dourado", "food": 50, "joy": 40, "price": 0, "rarity": "lendaria", "health": 100, "days": 3,
                "gain": {"all": 1}, "text": "Devolve a saúde, dá três dias de vida e um pouco de tudo."},
@@ -454,7 +477,17 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
             "place": "rancho", "stay": {"at": now, "aff": 0, "finds": 0}, "dead": None, "warn": {}, "n": 0,
-            "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}}
+            "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1}
+
+
+def _rescale(xp: float) -> int:
+    """A experiência de antes dos níveis no tamanho de agora, sem mudar a fase: cada trecho entre duas fases vira o
+    trecho delas agora (o veterano segue, oito por um)."""
+    new = [s[2] for s in STAGES]
+    for i in range(3):
+        if xp < XP_OLD[i + 1]:
+            return round(new[i] + (xp - XP_OLD[i]) * (new[i + 1] - new[i]) / (XP_OLD[i + 1] - XP_OLD[i]))
+    return round(new[3] + (xp - XP_OLD[3]) * 8)
 
 
 def roll_quirks(rng: random.Random) -> dict:
@@ -556,6 +589,9 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if "quirks" not in state:  # o jeito chegou depois: sorteado uma vez, do id e da semente (fica sempre o mesmo)
             state["quirks"] = roll_quirks(random.Random(f"{row['id']}:{row['seed']}:jeito"))
         state.setdefault("fed", max(40.0, min(70.0, state.get("food", 60.0))))
+        if state.get("xp_v") != 2:  # os níveis chegaram depois: a experiência de antes muda de tamanho, na mesma fase
+            state["xp"] = _rescale(state.get("xp", 0))
+            state["xp_v"], state["level"] = 2, level_of(state["xp"])
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -566,6 +602,8 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
     for key, value in state.items():
         if key in base and key not in ("at", "items"):
             base[key] = value
+    base["xp"] = _rescale(base["xp"])  # a experiência da primeira versão, no tamanho dos níveis
+    base["level"] = level_of(base["xp"])
     base.update(born=min(born, now), at=now, food=max(50.0, base["food"]), joy=max(50.0, base["joy"]),
                 items={"biscoito": int(treats.get("petisco", 0)), "iguaria": int(treats.get("iguaria", 0))})
     base["span"] = max(base["span"], now - base["born"] + 30 * DAY)  # quem veio de antes ganha pelo menos mais um mês
@@ -739,6 +777,13 @@ def _gain(state: dict, stat: str, amount: float) -> int:
 def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, now: float) -> None:
     """A passagem de fase, com a forma que ela traz: jovem, a da força mais treinada; adulto, a marca do jeito como foi
     criado; veterano, a segunda forma."""
+    level, had = level_of(state["xp"]), state.get("level") or 1
+    if level > had:  # cada nível novo dá força em tudo; o diário conta a cada cinco
+        for stat in STATS:
+            _gain(state, stat, (level - had) * LEVEL_GAIN)
+        state["level"] = level
+        if level // 5 > had // 5:
+            _event(con, row, "level", f"{row['name']} chegou ao nível {level}.", now)
     key, label, _, _ = stage_of(state["xp"])
     if key == before:
         return
@@ -1307,7 +1352,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             state["aff"][key] = round(state["aff"].get(key, 0.0) + min(4.0, n / 3), 2)
         if row["element"] in found:  # as cartas do elemento dele o fortalecem
             _gain(state, ELEMENTS[row["element"]]["pull"], min(5, found[row["element"]]))
-        state["xp"] += 3
+        state["xp"] += XP["pipeline"]
         state["expect"] = petbrain.expect(state["expect"], True)
         _stim(state, "raridade" if find else "novidade", 1.0 if find else .8, now)
     if runs:
@@ -1561,7 +1606,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]),
                   "health": round(state["health"])},
         "bond": round(bond(state)), "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
-        "next": {"label": following[0][1], "xp": following[0][2]} if following else None,
+        "next": {"label": following[0][1], "xp": following[0][2], "level": level_of(following[0][2])} if following else None,
+        "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
+                  "gain": LEVEL_GAIN, "xp": XP},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0), "pull": element["pull"] == s,
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
                    "game": GAMES[s]["label"]} for s in STATS],
@@ -1804,7 +1851,7 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
     state["joy"] = _clamp(state["joy"] + 18 * min(1.4, liked))
     state["energy"] = _clamp(state["energy"] - 10)
     state["food"] = _clamp(state["food"] - 4)
-    state["xp"] += 1
+    state["xp"] += XP["brincar"]
     state["skill"][spec["stat"]] = round(min(1.0, state["skill"][spec["stat"]] + PLAY_SKILL * min(1.4, liked)), 3)
     _mold(state, spec["mold"], liked)
     what = spec["label"].lower()
@@ -2126,7 +2173,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"], state.get("rarity", "comum"))[stat] * pull * (.25 + score) * rng.uniform(.9, 1.1))
     state["skill"][stat] = round(min(1.0, state["skill"][stat] + (.06 if done else .02)), 3)
     state["trained"][stat] = round(state["trained"][stat] + .5 + score, 2)
-    state["xp"] += 3 if done else 2
+    state["xp"] += XP["treino"] if done else XP["treino_meio"]
     state["last"] = {"at": now, "stat": stat, "did": "obedece", "trace": game["trace"], "judged": False}
     state["game"] = None
     what = STAT_LABELS[stat].lower()
@@ -2286,7 +2333,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     for f, reward in ((a, .3 if won else -.3), (b, -.3 if won else .3)):  # o que deu certo fica, o que deu errado enfraquece
         f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], reward)
     mine["energy"] = _clamp(mine["energy"] - FIGHT_ENERGY)
-    mine["xp"] += 4 if won else 2
+    mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1
     mine["wins" if won else "losses"] += 1

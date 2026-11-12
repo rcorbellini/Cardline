@@ -1711,6 +1711,13 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   - **o que sai:** a loja ficou umas três vezes mais cara (biscoito 15, comida de elemento 20, guaraná 35, remédio 45,
     iguaria 150) e a forja duas vezes e meia. As moedas que já existiam ficam: elas valem menos, do mesmo jeito.
   Quem joga todo dia continua comprando, mas escolhendo. É a primeira volta: o dono mede jogando.
+- **Os níveis** (11/11/2026, o dono pediu a barra de experiência e não entendia como ela subia). A experiência passou a
+  contar em níveis (a do nível n é 1,8 · n^1,75: cada nível pede um pouco mais) e as fases chegam nos níveis 5, 15 e
+  35, umas sete vezes mais longe que antes: o do dono tinha virado veterano em um dia, e a vida vai de 45 a 80. Para
+  compensar, cada coisa dá mais experiência (o treino completo 6, era 3; a pipeline 8, era 3; a defesa 1 por nível
+  novo, era 1 a cada dois) e cada nível dá +1 em todas as forças, para subir de nível valer alguma coisa já. A
+  experiência de quem existia foi convertida uma vez, trecho a trecho, sem mudar a fase de ninguém (`_rescale`), e o
+  nível de agora não paga atrasado.
 
 ## Em aberto (do dono)
 

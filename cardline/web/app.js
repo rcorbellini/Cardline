@@ -1081,7 +1081,12 @@ const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   plus: ['.#.', '###', '.#.'], bang: ['#', '#', '#', '.', '#'],
   note: ['..##', '..#.', '..#.', '###.', '##..'], q: ['.##.', '#..#', '..#.', '.#..', '....', '.#..'],
   sweat: ['.#.', '##.', '###', '.#.'], vein: ['#.#', '...', '#.#'], dots: ['#.#.#'],
-  eye: ['.###.', '#.#.#', '.###.'], bolt: ['..###', '..##.', '.##..', '#####', '..##.', '.##..', '.#...'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
+  eye: ['.###.', '#.#.#', '.###.'],
+  d0: ['###', '#.#', '#.#', '#.#', '###'], d1: ['.#.', '##.', '.#.', '.#.', '###'], d2: ['###', '..#', '###', '#..', '###'],
+  d3: ['###', '..#', '.##', '..#', '###'], d4: ['#.#', '#.#', '###', '..#', '..#'], d5: ['###', '#..', '###', '..#', '###'],
+  d6: ['###', '#..', '###', '#.#', '###'], d7: ['###', '..#', '.#.', '.#.', '.#.'], d8: ['###', '#.#', '###', '#.#', '###'],
+  d9: ['###', '#.#', '###', '..#', '###'], 'd+': ['...', '.#.', '###', '.#.', '...'], dX: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+  dP: ['###', '#.#', '###', '#..', '#..'], dN: ['#..#', '##.#', '#.##', '#..#', '#..#'], dV: ['#.#', '#.#', '#.#', '#.#', '.#.'], bolt: ['..###', '..##.', '.##..', '#####', '..##.', '.##..', '.#...'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
 };
 const PET_ICONS = {  // os botões redondos, em pixels
   comer: ['....##...', '...#.....', '.###.###.', '#########', '#########', '#########', '.#######.', '..##.##..'],
@@ -1129,6 +1134,15 @@ function petBlit(ctx, frame, palette, x, y, flip = false, rows = 0) {
 function petGlyph(ctx, rows, x, y, ink) {
   ctx.fillStyle = ink;
   rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') ctx.fillRect(Math.round(x) + c, Math.round(y) + r, 1, 1); });
+}
+function petText(c, text, x, y, color) {  // uma palavra curta em letras de pixel (3×5), com contorno escuro para ler em qualquer chão
+  const glyphs = [...text].map(ch => PET_GLYPHS['d' + ch]).filter(Boolean);
+  let cx = Math.round(x - (glyphs.reduce((w, g) => w + g[0].length + 1, 0) - 1) / 2);
+  for (const g of glyphs) {
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petGlyph(c, g, cx + dx, y + dy, '#1d1f27');
+    petGlyph(c, g, cx, y, color);
+    cx += g[0].length + 1;
+  }
 }
 function petBalloon(c, glyph, cx, top, W, color = '#1d2027') {  // o balão branco com o desenho dentro; a ponta aponta para baixo, no meio
   const rows = PET_GLYPHS[glyph], w = rows[0].length + 4, h = rows.length + 4, bx = Math.min(Math.max(Math.round(cx - w / 2), 1), W - w - 1), by = Math.max(1, Math.round(top - h - 2));
@@ -2424,6 +2438,14 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (a.sprite.shiny && (t + (a.me ? 0 : a.id * 7)) % 40 < 6) petShine(c, x, y, (t + (a.me ? 0 : a.id * 7)) % 40);
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
+        if (a.me && PET.xpPop && t - PET.xpPop.t0 < 18) {  // a experiência que ele acabou de ganhar
+          const k = t - PET.xpPop.t0;
+          petText(c, `+${PET.xpPop.n}XP`, x + 12, top - 8 - Math.min(10, k), k < 14 ? '#ffe066' : '#bfae5a');
+        }
+        if (a.me && PET.levelUp && t - PET.levelUp.t0 < 28 && !calmMotion()) {  // o nível novo: estrelas subindo em volta
+          const k = t - PET.levelUp.t0;
+          for (let i = 0; i < 5; i++) petGlyph(c, PET_GLYPHS.star, x + [0, 18, 4, 14, 9][i], top + 14 - ((k * 2 + i * 6) % 26), i % 2 ? '#fff4c4' : '#f2b632');
+        }
         if (a.id === PET.pick) { petPx(c, '#fff', x + 9, top - 6, 7, 1); petPx(c, '#fff', x + 10, top - 5, 5, 1); petPx(c, '#fff', x + 11, top - 4, 3, 1); petPx(c, '#fff', x + 12, top - 3); }
       } });
       if (mod.over) things.push({ y: 999, draw: () => mod.over(c, x, y, W, top) });
@@ -2567,7 +2589,16 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
     ${PET.menu && !p.asleep ? petMenuHtml(p) : ''}` : '';
   return `<p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>${picked}
     <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
+    ${petXpHtml(p)}
     ${visit}${dock}`;
+}
+function petXpHtml(p) {  // a experiência: o nível, o quanto falta para o próximo e a próxima fase
+  const L = p.level;
+  if (!L) return '';
+  const span = Math.max(1, L.to - L.from), done = Math.max(0, Math.min(span, p.xp - L.from));
+  return `<div class="petxp" role="meter" aria-label="Experiência: nível ${L.n}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${done}">
+    <span class="petxphead"><b>Nível ${nint(L.n)}</b><small class="num">${nint(done)} de ${nint(span)} XP${p.next ? ` · ${esc(p.next.label)} no nível ${nint(p.next.level)}` : ''}</small></span>
+    <span class="petstatbar"><i style="width:${(done / span * 100).toFixed(1)}%"></i></span></div>`;
 }
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
@@ -2650,7 +2681,9 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
 function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
   const rows = [
-    ['Fase', `${esc(p.stage_label)} · ${nint(p.xp)} XP${p.next ? ` <small>vira ${esc(p.next.label)} com ${nint(p.next.xp)}</small>` : ''}`],
+    ['Fase', `${esc(p.stage_label)} · nível ${nint(p.level?.n || 1)} · ${nint(p.xp)} XP${p.next ? ` <small>vira ${esc(p.next.label)} no nível ${nint(p.next.level)}</small>` : ''}${p.level ? `
+      <small>A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
+        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</small>` : ''}`],
     ['Forma', p.form_label ? `${esc(p.form_label)}${p.form2_label ? ` <small>com traços de ${esc(p.form2_label)}</small>` : ''} <small>pelo que mais treinou</small>` : later],
     ['Criação', p.style_label ? `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>` : later],
     ['Idade', `${plural(p.days, 'dia', 'dias')}${p.old ? ' <small>já está velhinho</small>' : ''}`],
@@ -2899,8 +2932,18 @@ const PET_CARD = `<section class="panel petcard"><div id="pet-head"></div>
   <div class="petscene"><canvas id="pet-scene" width="96" height="${PET_H}" role="img"></canvas><div class="pethud" id="pet-hud"></div>
     <div class="pethud pethudlow"><span class="pethudchip num" id="pet-hud2" role="status"></span></div></div>
   <div id="pet-under"></div></section>`;
+function petXpWatch(d) {  // compara a experiência com a última vista: o "+N XP" na cena e o "Nível N!" quando sobe
+  const p = d?.mine && d.pet;
+  if (!p?.level) return;
+  if (PET.xpFor === p.id && p.xp > PET.xpSeen) {
+    PET.xpPop = { n: p.xp - PET.xpSeen, t0: PET.tick };
+    if (p.level.n > PET.levelSeen) { PET.levelUp = { n: p.level.n, t0: PET.tick }; petBanner(`Nível ${p.level.n}!`); }
+  }
+  Object.assign(PET, { xpFor: p.id, xpSeen: p.xp, levelSeen: p.level.n });
+}
 function renderPet() {
   const box = $('#home-bichinho'), d = S.pet;
+  petXpWatch(d);
   if (currentView() !== 'resumo' || homeTab !== 'bichinho') return;
   if (!$('#pet-top')) box.innerHTML = '<div id="pet-tip"></div><div id="pet-top"></div><div id="pet-bar"></div><div id="pet-pane"></div>';
   const top = $('#pet-top'), bar = $('#pet-bar'), pane = $('#pet-pane');
