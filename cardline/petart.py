@@ -1657,6 +1657,14 @@ def _hat(sh: _Sheet, key: str, at: dict) -> None:
             px(top - 1, c, HAT_L if c == cx - 1 else HAT_D if c in (cx - half + 1, cx + half - 2) else HAT)
         for c in range(cx - half - 2, cx + half + 2):
             px(top, c, HAT_D)
+    elif key == "coroa_chefao":  # a coroa de quem derrubou um chefão: as pontas de ouro e as pedras
+        for c in range(cx - 3, cx + 3):
+            px(top, c, HAT_D)
+            px(top - 1, c, HAT)
+        for c in (cx - 3, cx - 1 + (cx % 2 == 0), cx + 2):
+            px(top - 2, c, HAT)
+            px(top - 3, c, SPARK)
+        px(top - 1, cx - 1, HAT_L)
     elif key == "festa":  # o cone listrado com o pompom
         for k, w in enumerate((1, 1, 2, 3, 4, 5)):
             r = top - 6 + k

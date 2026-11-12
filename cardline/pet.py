@@ -1131,6 +1131,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
+                petdefense.collect_boss(con, row, state, now)
                 _grow(con, row, state, before, now)
                 if not con.execute("UPDATE pets SET state = ?, updated_at = ? WHERE id = ? AND state = ?",
                                    (json.dumps(state), _iso(now), row["id"], row["state"])).rowcount:
@@ -1886,6 +1887,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
+            helped |= petdefense.collect_boss(con, row, state, now)  # o prêmio do chefão de evento
             if fought or helped:
                 _grow(con, row, state, before, now)
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
@@ -1897,6 +1899,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     stage = stage_of(state["xp"])
     following = [s for s in STAGES if s[2] > state["xp"]]
     feel = mood(con, row, state, now)
+    event = petdefense.boss_view(con, now, owner_id if mine else None)  # o chefão de evento de agora, onde estiver
     element = ELEMENTS[row["element"]]
     apt = aptitude(row["seed"], state.get("rarity", "comum"))
     place = state["place"] if state["place"] in PLACES else "rancho"
@@ -1925,6 +1928,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "persona": persona_view(row["seed"], state), "will": will(state),
+        "event": event,
         "trip": ({"to": state["trip"]["to"], "label": TRIPS[state["trip"]["to"]]["label"], "start": _iso(state["trip"]["start"]),
                   "end": _iso(state["trip"]["end"]), "why": state["trip"].get("why")} if state.get("trip") else None),
         "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
@@ -1942,6 +1946,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
                   "weather": {"key": weather(place, now), "label": WEATHERS[weather(place, now)], "like": weather_like(row["element"], weather(place, now)),
                               "until": _iso((int(now // WEATHER_STEP) + 1) * WEATHER_STEP)},
+                  "boss": event if event and event["place"] == place else None,
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }

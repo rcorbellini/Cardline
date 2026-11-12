@@ -1086,7 +1086,7 @@ const PET_GLYPHS = {  // o que aparece no balão ou em volta do bichinho
   d3: ['###', '..#', '.##', '..#', '###'], d4: ['#.#', '#.#', '###', '..#', '..#'], d5: ['###', '#..', '###', '..#', '###'],
   d6: ['###', '#..', '###', '#.#', '###'], d7: ['###', '..#', '.#.', '.#.', '.#.'], d8: ['###', '#.#', '###', '#.#', '###'],
   d9: ['###', '#.#', '###', '..#', '###'], 'd+': ['...', '.#.', '###', '.#.', '...'], dX: ['#.#', '#.#', '.#.', '#.#', '#.#'],
-  dP: ['###', '#.#', '###', '#..', '#..'], dN: ['#..#', '##.#', '#.##', '#..#', '#..#'], dV: ['#.#', '#.#', '#.#', '#.#', '.#.'], bolt: ['..###', '..##.', '.##..', '#####', '..##.', '.##..', '.#...'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
+  dP: ['###', '#.#', '###', '#..', '#..'], 'd-': ['...', '...', '###', '...', '...'], dN: ['#..#', '##.#', '#.##', '#..#', '#..#'], dV: ['#.#', '#.#', '#.#', '#.#', '.#.'], bolt: ['..###', '..##.', '.##..', '#####', '..##.', '.##..', '.#...'], star: ['..#..', '#####', '.###.', '#...#'], bulb: ['.###.', '#####', '#####', '.###.', '..#..', '.###.'],
 };
 const PET_ICONS = {  // os botões redondos, em pixels
   comer: ['....##...', '...#.....', '.###.###.', '#########', '#########', '#########', '.#######.', '..##.##..'],
@@ -2457,7 +2457,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     things.push({ y: Math.round(gy) + 3, draw: () => petPowerFx(el)(c, Math.round(gx), Math.round(gy), pp, tick, 1, el === 'raio' ? null : a ? [Math.round(a.x) + 12, Math.round(a.y) + 8] : null, chain) });
   }
   // os combos: os feixes de quem soltou junto até o meio, o estouro nas duas cores e o nome embaixo da cena
-  for (const [ct, group, cx, key, hops, tie] of rp.combos_log || []) {
+  for (const [ct, group, cx, key, hops, tie, boom] of rp.combos_log || []) {
     if (time < ct || time >= ct + 1.6) continue;
     const [e1, e2] = key.split('+');
     if (D.banner !== ct) {  // o nome do combo embaixo da cena; o dos parceiros leva o nome dos dois
@@ -2472,6 +2472,13 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
         if (a) petRay(c, Math.round(a.x) + 12, Math.round(a.y) + 10, Math.round(gx), Math.round(gy) - 6, col);
       }
       petComboFx(c, Math.round(gx), Math.round(gy), pp, tick, e1, e2, 1.3);
+      const boss = S.pet?.pet?.scene?.boss;
+      if (boss && !boss.down && pp < .6) {  // o combo acerta o chefão de evento: o raio até ele e o dano
+        const tx = Math.round(W / 2), ty = 30;
+        for (const d2 of [-1, 0, 1]) petRay(c, Math.round(gx) + d2, Math.round(gy) - 6, tx + d2, ty, d2 ? (PET_EL[e1] || ['', '', '#fff6c0'])[2] : '#ffffff');
+        c.globalAlpha = 1 - pp; petDisc(c, '#ffffff', tx, ty, 6, 4); c.globalAlpha = 1;
+        if (boom) petText(c, `-${nint(boom).replace(/\D/g, '')}`, tx, ty - 22 - Math.round(pp * 10), '#ff8a8a');
+      }
       if (chain.length) petPowerFx('raio')(c, Math.round(gx), Math.round(gy), pp, tick, 1, [Math.round(gx), Math.round(gy) - 30], chain);
     } });
   }
@@ -2547,6 +2554,13 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const [px, py, dir] = petAlong(road, f.at);
       posts.set(f.mine ? 'me' : f.pet, dir ? [px - 12, py - 30] : [px + 7, py - 18]);
     }
+    const boss = p.scene.boss && !p.scene.boss.down ? p.scene.boss : null;
+    if (boss) things.push({ y: 6, draw: () => {  // o chefão de evento, grande, no fundo do lugar, com a vida dele em cima
+      const cv2 = petMonster('chefe', boss.element || 'rocha', null, (t >> 2) % 2), bx = Math.round(W / 2) - 28, by = 6 + Math.round(Math.sin(t / 6) * 2);
+      c.globalAlpha = .9; c.drawImage(cv2, bx, by, 56, 56); c.globalAlpha = 1;
+      const k = Math.max(0, Math.min(1, boss.hp / boss.hp_max));
+      petPx(c, '#1d1f27', bx - 2, 2, 60, 4); petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', bx - 1, 3, Math.max(1, Math.round(58 * k)), 2);
+    } });
     if (D) petDefenseDraw(c, W, t, things);
     else { const chip = $('#pet-hud2'), text = petBannerText() || ''; if (chip && chip.textContent !== text) chip.textContent = text; }  // no rancho, só o nome do combo (sem a linha da defesa)
     for (const a of PET.actors.values()) {
@@ -2750,7 +2764,9 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
 function petXpHtml(p, mine = false) {  // a experiência: o nível, o quanto falta para o próximo e a próxima fase
   const L = p.level;
   if (!L) return '';
-  const learn = mine && p.talents?.offer ? `<button type="button" class="linkbtn pettalentnew" data-pettab="ficha">Talento novo para ensinar</button>` : '';
+  const e = mine && p.event && !p.event.down && p.event.place !== p.scene.place ? p.event : null;
+  const learn = (mine && p.talents?.offer ? `<button type="button" class="linkbtn pettalentnew" data-pettab="ficha">Talento novo para ensinar</button>` : '')
+    + (e ? `<button type="button" class="linkbtn pettalentnew" data-pettab="lugares">Evento: ${esc(e.label)} ${esc(e.where)} (${Math.round(e.hp / e.hp_max * 100)}%)</button>` : '');
   const span = Math.max(1, L.to - L.from), done = Math.max(0, Math.min(span, p.xp - L.from));
   return `<div class="petxp" role="meter" aria-label="Experiência: nível ${L.n}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${done}">
     <span class="petxphead"><b>Nível ${nint(L.n)}</b><small class="num">${nint(done)} de ${nint(span)} XP${p.next ? ` · ${esc(p.next.label)} no nível ${nint(p.next.level)}` : ''}</small></span>
@@ -2947,6 +2963,20 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, as vidas da casa. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
 }
+function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a vida, quem mais bateu e como ajudar
+  const e = p.event;
+  if (!e) return '';
+  const pct = Math.round(e.hp / e.hp_max * 100), end = new Date(e.ends_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const here = p.scene.place === e.place;
+  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num">${nint(x.dmg)}</span></li>`).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Evento: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
+    <p class="kvnote petcommon">${e.down ? `O ${esc(e.label)} caiu ${esc(e.where)}! O prêmio chega para quem bateu.`
+      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Só os combos machucam: sozinho não dá, leve amigos para lá.`}${e.mine ? ` Você bateu ${nint(e.mine.dmg)} com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p>
+    <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
+    ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
+    ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
+    <p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo, às vezes o néctar, e o visual do chefão, que não se vende.</p></section>`;
+}
 function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele volta
   if (!p.trips) return '';
   const head = '<div class="blockhead"><h3>Expedições</h3></div>';
@@ -2974,7 +3004,7 @@ function petPlacesHtml(p) {  // os lugares: onde ele está, o que cada um dá e 
       <small class="petblock">${esc(x.text)}</small>${x.pets ? `<small>${plural(x.pets, 'bichinho de outra conta', 'bichinhos de outras contas')}</small>` : ''}
       ${x.key !== 'rancho' ? `<small>${x.best ? `Defesa: recorde no nível ${nint(x.best)}` : 'Defesa: nenhum nível ainda'}</small>` : ''}</span></span>
     <span class="rowacts">${x.here ? '' : `<button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${x.key}"${p.asleep ? ' disabled' : ''}>Ir</button>`}</span></li>`).join('');
-  return `${petDefenseHtml(p)}${petTripsHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
+  return `${petEventHtml(p)}${petDefenseHtml(p)}${petTripsHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
     <p class="kvnote petcommon">${staying} Fora do rancho, ele defende o lugar dos monstrinhos. A viagem gasta um pouco de energia.</p>
     <ul class="slist listrows petplaces">${rows}</ul></section>${petRanchHtml(p)}`;
 }

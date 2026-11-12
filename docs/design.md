@@ -1827,6 +1827,10 @@ no painel da fala.
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
   é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **O chefão de evento** (12/11/2026): ele fica grande no fundo do lugar (o monstrinho chefão em dobro, balançando),
+  com a barra de vida em cima; cada combo manda um raio grosso até ele, com o dano em letras de pixel. O painel do evento
+  vem primeiro na aba Lugares (`petEventHtml`): onde, até quando, a vida para todo mundo, quanto você bateu, quem mais
+  bateu e **Ir até lá** (`ghost`). Quando ele está em outro lugar, um link embaixo da barra de nível leva ao painel.
 - **O clima** (12/11/2026): o tempo do lugar é desenhado por cima da cena (`PET_WEATHER_FX`: a chuva em riscos, a
   tempestade escura com relâmpago, os flocos de neve, as faixas de névoa, o calor que ondula, os riscos do vento, as
   sombras das nuvens, os raios de sol) e aparece na pílula do lugar ("Praça · Chuva"). Quem não gosta do tempo treme

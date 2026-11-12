@@ -196,6 +196,7 @@ vídeo pronto, e onde cada coisa mora.
 | `pet_pulls`, `pet_cards` | o gacha (`pet.derive`): cada pipeline que virou monstrinho (as cartas escolhidas, as de fora, a raridade e o brilho) e as cartas travadas de cada conta |
 | `pet_gear` | o baú de equipamentos de cada conta (`petgear.py`): o tipo, o desenho, a raridade, o nível, a pedra, quem usa (`pet_id`) e de onde veio |
 | `pet_looks` | o visual do bichinho que a conta comprou ou ganhou (`petlook.py`): a tinta, o chapéu, o rastro |
+| `pet_bosses`, `pet_boss_hits` | o chefão de evento de cada trecho de seis horas (a vida que sobra, quando caiu) e o que cada conta bateu nele, com os combos e se já recebeu o prêmio |
 | `pets`, `pet_events`, `pet_battles` | o bichinho de cada conta (`pet.py`): um ativo e os do salão (os que morreram e os aposentados), com o estado num JSON (`state`: as barras, a saúde, as forças, a afinidade com cada elemento, a comida, as moedas e o que a rede aprendeu), o elemento e o lugar (`place`) em colunas, para achar quem está onde; o diário dele (`ref` garante uma vez só: a pipeline, a visita do dia); e as lutas, com as jogadas para a reprise |
 
 As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups antes de cada mudança de esquema ficam em
@@ -302,6 +303,11 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   as do teimoso e do arisco (e as que não têm mais o que ensinar viram força); `act("talento")` ensina a mais antiga.
   `petdefense.fighter` aplica os `mods` (e a assinatura do time leva os talentos), e `_talent_marks` manda as marcas
   para o desenho.
+- **Os chefões de evento** (`petdefense.boss_at`, `_boss_hit`, `collect_boss`, `boss_view`; tabelas `pet_bosses` e
+  `pet_boss_hits`): o horário e o lugar saem do trecho de seis horas, sem nada guardado; a vida e quando caiu ficam em
+  `pet_bosses`, e o que cada conta bateu, em `pet_boss_hits`. Cada rodada da defesa (também as de segurar o muro, com
+  o dano do último combo guardado em `state.fail_combo`) bate no chefão do lugar se ele estava lá naquela hora. O
+  prêmio é pago na leitura do dono e na varredura.
 - **O clima** (`pet.CLIMATE`, `weather`, `LIKES`, `weather_like`): o tempo sai do lugar e do trecho de três horas, sem
   nada guardado. `advance` aplica o gosto do elemento na alegria e no descanso, passo a passo; `petdefense.fighter`, no
   golpe; `habits`, nas atividades à toa (e manda o gosto para a página). `view` põe o tempo em `scene.weather`.

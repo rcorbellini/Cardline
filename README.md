@@ -401,6 +401,12 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (o Rei Gosma na Praça, o Dragão de Brasa no
+  Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
+  Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Só os combos o machucam: sozinho não dá, é
+  preciso estar com amigos no lugar. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
+  ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo, o néctar (quem fez muito) e o visual
+  do chefão (a coroa ou o rastro), que não se vende. O painel do evento fica no alto da aba Lugares.
 - **Clima:** cada lugar tem o seu tempo (sol, nublado, chuva, tempestade, neve, névoa, calor, vento), que muda a cada
   três horas e é o mesmo para todo mundo, e cada elemento gosta de uns e não de outros (a Maré adora a chuva, a Brasa
   murcha nela; o Raio se anima na tempestade; a Sombra gosta da névoa). Gostando, a alegria cai mais devagar, ele
@@ -1102,6 +1108,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
+| GET | `/api/pet/defense` | (também) o chefão de evento de agora (`boss`): onde, até quando, a vida, quem mais bateu e quanto a conta bateu |
 | GET | `/api/pet/looks` | a vitrine do estilo: as tintas, os chapéus e os rastros, o que a conta tem, o que ele usa e a prévia dele com cada um (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |

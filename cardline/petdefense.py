@@ -18,6 +18,10 @@
   `CAP` sem ninguém (o resto se perde, como nos jogos idle). Passou, o próximo nível; não passou, ele fica segurando o
   último que passou e ganha um pouco a cada `FARM_EVERY` rodadas. Com o mesmo time, o mesmo nível dá sempre o mesmo
   resultado: a conta não repete a simulação que já falhou.
+- **O chefão de evento:** a cada seis horas, um chefão aparece num lugar (o mesmo para todo mundo) por três horas, com
+  a vida dividida por todos. Só os combos o machucam: sozinho não dá, é preciso estar com amigos. Quando ele cai, quem
+  bateu recebe (moedas pela parte do dano, experiência, o bolo, às vezes o néctar e o visual do chefão, que não se
+  vende), quando o dono olhar; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
   equipamento; o chefão sempre dá equipamento e comida rara, e às vezes o açaí, que enche a energia.
 
@@ -33,7 +37,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petgear, petpower
+from . import auth, feed, notify, pet, petgear, petlook, petpower
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -196,6 +200,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
     combos: list[list] = []
     made: Counter = Counter()
     mates: Counter = Counter()
+    burst = [0.0]  # a soma dos estouros dos combos (o que o chefão de evento sente)
     first: dict[str, list[int]] = {}
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
 
@@ -309,9 +314,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         hops = chain(fx.pop("chain", 0), target, total * CHAIN_K * .5, group[0])
         effects(fx, target["x"], petpower.COMBO_RADIUS, total * .5, group[0])
         made[c["key"]] += 1
+        burst[0] += boom
         first.setdefault(c["key"], [posts[j][1]["pet"] for j in group])
         if record:
-            combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops, tie])
+            combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops, tie, round(boom)])
 
     while t < LEVEL_TIME:
         while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
@@ -408,7 +414,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         m["keys"].append([m["end"], round(m["x"], 1)])
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
-           "mates": dict(mates)}
+           "mates": dict(mates), "combo_dmg": round(burst[0], 1)}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "element": m["element"], "mod": m["mod"], "hp": round(m["max"], 1),
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"]} for m in tracks]
@@ -427,6 +433,109 @@ FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
 ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
 FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
+
+
+BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
+BOSS_HP = 25000.0  # a vida do chefão, dividida por todo mundo
+BOSSES = {  # o chefão de cada lugar
+    "praca": {"label": "Rei Gosma", "element": None}, "vulcao": {"label": "Dragão de Brasa", "element": "brasa"},
+    "praia": {"label": "Kraken", "element": "mare"}, "bosque": {"label": "Ent Ancião", "element": "folha"},
+    "pico": {"label": "Ave-trovão Gigante", "element": "raio"}, "gruta": {"label": "Sombra Faminta", "element": "sombra"},
+    "pedreira": {"label": "Golem Colossal", "element": "rocha"},
+}
+BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
+
+
+def boss_at(ts: float) -> dict | None:
+    """O chefão de evento de agora (ou None): o trecho, o lugar, quando chegou e quando vai embora. É o mesmo para todo mundo."""
+    slot = int(ts // BOSS_EVERY)
+    start = slot * BOSS_EVERY + BOSS_DELAY
+    if not start <= ts < start + BOSS_STAY:
+        return None
+    place = random.Random(f"{slot}:chefao").choice(places())
+    return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
+
+
+def boss_life(con: sqlite3.Connection, boss: dict) -> dict:
+    """A vida que sobra do chefão (cheia, se ninguém bateu ainda) e se já caiu."""
+    r = con.execute("SELECT hp, hp_max, done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
+    return {"hp": r["hp"] if r else BOSS_HP, "hp_max": r["hp_max"] if r else BOSS_HP, "done": r["done"] if r else None}
+
+
+def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float, combos: int, at: float) -> None:
+    """Os combos de uma rodada no chefão do lugar, se ele estava lá nessa hora: tiram a vida (que é de todo mundo) e
+    contam para a conta. Quem bateu antes de ele cair recebe o prêmio, mesmo que a conta chegue depois."""
+    boss = boss_at(at)
+    if boss is None or boss["place"] != place or dmg <= 0:
+        return
+    con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (boss["slot"], place, BOSS_HP, BOSS_HP, _iso(boss["start"]), _iso(boss["end"])))
+    done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
+    if done is not None and at >= done:
+        return
+    con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
+                " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
+                (boss["slot"], row["user_id"], row["id"], dmg, combos))
+    if done is None:
+        con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (dmg, boss["slot"]))
+        if con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND hp <= 0 AND done IS NULL", (at, boss["slot"])).rowcount:
+            for hit in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall():
+                notify.add(con, hit["user_id"], "pet", f"O {boss['label']} caiu {OF[place]}! O prêmio de quem bateu chega na próxima vez que você abrir.",
+                           link="#/inicio/bichinho?aba=lugares")
+
+
+def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo, o néctar de quem
+    fez muito e o visual do chefão. O que foi embora sem cair só deixa a linha no diário."""
+    found = con.execute("SELECT h.*, b.place, b.done, b.hp, b.hp_max, b.ends_at FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
+                        " WHERE h.user_id = ? AND h.paid = 0", (row["user_id"],)).fetchall()
+    changed = False
+    for hit in found:
+        label, where = BOSSES[hit["place"]]["label"], OF[hit["place"]]
+        if hit["done"] is not None:
+            total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
+            share = hit["dmg"] / total
+            coins, xp = 60 + round(240 * share), 60
+            state["coins"] += coins
+            state["xp"] += xp
+            state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
+            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa"]
+            if share >= .3:
+                state["items"]["nectar"] = state["items"].get("nectar", 0) + 1
+                got.append("um néctar dourado")
+            look = BOSS_LOOKS[hit["slot"] % len(BOSS_LOOKS)]
+            if petlook.give(con, row["user_id"], look, now):
+                got.append(f"o visual {petlook.LOOKS[look]['label'].lower()}")
+            pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
+                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
+        elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
+            left = round(hit["hp"] / hit["hp_max"] * 100)
+            pet._event(con, row, "boss", f"O {label} foi embora {where} com {left}% da vida: faltaram combos.", now)
+        else:
+            continue
+        con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+        changed = True
+    return changed
+
+
+def plural_combos(n: int) -> str:
+    return f"{n} combo" if n == 1 else f"{n} combos"
+
+
+def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -> dict | None:
+    """O chefão de agora para a página: onde, até quando, a vida, quem mais bateu e quanto a conta bateu."""
+    boss = boss_at(now)
+    if boss is None:
+        return None
+    life = boss_life(con, boss)
+    top = con.execute("SELECT h.dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id WHERE h.slot = ?"
+                      " ORDER BY h.dmg DESC LIMIT 5", (boss["slot"],)).fetchall()
+    mine = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (boss["slot"], user_id)).fetchone() if user_id else None
+    return {"label": boss["label"], "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
+            "where": OF[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": round(life["hp"]),
+            "hp_max": round(life["hp_max"]), "down": life["done"] is not None,
+            "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],
+            "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None}
 
 
 def places() -> tuple[str, ...]:
@@ -491,9 +600,12 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
             at = d["since"] + (i + 1) * LEVEL_TIME
             if st.get("fail") == [d["level"], sig]:  # este time já não passou deste nível: segura o último, sem simular de novo
                 changed |= _farm(con, row, state, d, rounds - i, at)
+                for k in range(i, rounds):  # o chefão sente os combos do mesmo jeito em cada rodada segurando
+                    _boss_hit(con, row, place, st.get("fail_combo", 0.0), st.get("fail_combos", 0), d["since"] + (k + 1) * LEVEL_TIME)
                 break
             res = simulate(place, d["level"], fighters)
             _combos(con, row, state, fighters, res, place, at)
+            _boss_hit(con, row, place, res["combo_dmg"], sum(res["combos"].values()), at)
             st["log"] = ([{"level": res["level"], "passed": res["passed"], "lives": res["lives"], "lives_max": res["lives_max"],
                            "at": _iso(at), "combos": sum(res["combos"].values())}] + st.get("log", []))[:LOG]
             if res["passed"]:
@@ -503,6 +615,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
                 st.pop("fail", None)
             else:
                 st["fail"] = [d["level"], sig]
+                st["fail_combo"], st["fail_combos"] = res["combo_dmg"], sum(res["combos"].values())
                 _farm(con, row, state, d, 1, at)
             changed = True
     d["since"] += rounds * LEVEL_TIME
@@ -684,7 +797,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                   "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"]}
                  for i, f in enumerate(fighters)],
-        "replay": replay, "path": PATH,
+        "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id),
         "away": {"levels": away["levels"], "coins": away["coins"],
                  "items": [{"key": k, "label": pet.ITEMS[k]["label"], "n": n} for k, n in away["items"].items()],
                  "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"]) else None,
@@ -694,4 +807,5 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
 
 def forget(con: sqlite3.Connection, user_id: int) -> None:
     con.execute("DELETE FROM pet_defense WHERE user_id = ?", (user_id,))
+    con.execute("DELETE FROM pet_boss_hits WHERE user_id = ?", (user_id,))
     con.execute("DELETE FROM pet_assists WHERE ? IN (helper_user, owner_user)", (user_id,))

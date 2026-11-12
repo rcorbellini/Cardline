@@ -1721,6 +1721,58 @@ def test_each_place_has_its_weather_and_each_element_likes_some(settings, people
     assert fire["esconder"] > water["esconder"] and water["brincar"] > fire["brincar"]
 
 
+def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people, monkeypatch):
+    from cardline import petlook
+    # o chefão: um lugar a cada seis horas, por três, o mesmo para todo mundo (nunca no rancho)
+    windows = [petdefense.boss_at(T0 + k * 600) for k in range(200)]
+    on = [b for b in windows if b]
+    assert on and len(on) < len(windows) and all(b["place"] != "rancho" and b["end"] - b["start"] == petdefense.BOSS_STAY for b in on)
+    assert petdefense.boss_at(on[0]["start"] + 1) == on[0]
+    # só os combos machucam: sozinho, a rodada não tem dano de combo
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "praca"}
+    fire = petdefense.fighter({"id": 1, "user_id": 1, "name": "Fogo", "element": "brasa", "seed": 1}, state, None, T0, True, "praca")
+    bolt = dict(petdefense.fighter({"id": 2, "user_id": 2, "name": "Raio", "element": "raio", "seed": 2}, state, None, T0, False, "praca"),
+                owner=False, lives=0)
+    assert petdefense.simulate("praca", 30, [fire])["combo_dmg"] == 0
+    duo = max((petdefense.simulate("praca", lv, [fire, bolt]) for lv in (20, 30, 40)), key=lambda r: r["combo_dmg"])
+    assert duo["combo_dmg"] > 0
+    # as batidas tiram a vida (de todo mundo) e contam para cada conta; quando cai, os dois recebem pela parte do dano
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
+    fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "praca", 700.0, 7, T0 + 60)
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 200.0, 2, T0 + 120)
+        petdefense._boss_hit(con, row_of(con, mine), "vulcao", 900.0, 9, T0 + 130)  # em outro lugar: nada
+    assert petdefense.boss_life(con, fixed)["hp"] == 100 and petdefense.boss_life(con, fixed)["done"] is None
+    with con:
+        petdefense._boss_hit(con, row_of(con, theirs), "praca", 300.0, 3, T0 + 180)
+    assert petdefense.boss_life(con, fixed)["done"] == T0 + 180 and "caiu" in notes(con, boss_user.id)[-1]
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "praca", 500.0, 5, T0 + 240)  # depois de cair, não conta
+    assert con.execute("SELECT dmg FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()[0] == 700
+    patch_state(con, mine, **WELL, at=T0 + 300)
+    coins = state_of(con, mine)["coins"]
+    view = pet.view(con, boss_user.id, boss_user, now=T0 + 300)
+    after = state_of(con, mine)
+    assert after["coins"] == coins + 60 + round(240 * 700 / 1200) and after["items"]["bolo"] >= 1 and after["items"].get("nectar", 0) >= 1
+    assert "caiu" in diary(con, mine, "boss")[-1] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
+    assert view["pet"]["event"]["down"] and view["pet"]["event"]["mine"] == {"dmg": 700, "combos": 7}
+    pet.view(con, boss_user.id, boss_user, now=T0 + 400)
+    assert len(diary(con, mine, "boss")) == 1  # o prêmio é uma vez só
+    # o que foi embora sem cair só deixa a linha no diário, depois da janela
+    other = {"slot": 8, "place": "praia", "start": T0 + DAY, "end": T0 + DAY + 3 * HOUR, **petdefense.BOSSES["praia"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: other if other["start"] <= ts < other["end"] else None)
+    with con:
+        petdefense._boss_hit(con, row_of(con, theirs), "praia", 100.0, 1, T0 + DAY + 60)
+    patch_state(con, theirs, **WELL, at=T0 + DAY + 4 * HOUR)
+    pet.view(con, third.id, third, now=T0 + DAY + 4 * HOUR)
+    assert "foi embora" in diary(con, theirs, "boss")[-1]
+
+
 def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):
     con, boss, friend, third = people
     monkeypatch.setattr(petdefense, "BOOST_DROP", 1.0)  # o guaraná em todo nível novo (e o açaí em todo chefão)
@@ -1846,4 +1898,13 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     con = db.connect(path)
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_looks)")} >= {"user_id", "key", "at"}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 54
+    con.close()
+    # o banco da versão 54: sem os chefões de evento
+    raw = sqlite3.connect(path)
+    raw.executescript("DROP TABLE pet_bosses; DROP TABLE pet_boss_hits; PRAGMA user_version = 54;")
+    raw.close()
+    con = db.connect(path)
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_bosses)")} >= {"slot", "place", "hp", "hp_max", "done"}
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_boss_hits)")} >= {"slot", "user_id", "dmg", "combos", "paid"}
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 55
     db.connect(path).close()

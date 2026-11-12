@@ -40,6 +40,9 @@ LOOKS = {
     # os que não se vendem: das expedições
     "explorador": {"kind": "chapeu", "label": "Chapéu de explorador", "price": 0, "colors": ("#5a4220", "#c8a060", "#f0dca0")},
     "pegadas": {"kind": "rastro", "label": "Rastro de pegadas", "price": 0},
+    # os que não se vendem: dos chefões de evento
+    "coroa_chefao": {"kind": "chapeu", "label": "Coroa do chefão", "price": 0, "colors": ("#8a5a00", "#f2b632", "#e0344d")},
+    "rastro_chefao": {"kind": "rastro", "label": "Rastro do chefão", "price": 0},
 }
 COVERS = frozenset({"bone", "gorro", "festa", "cartola", "bruxa", "explorador"})  # os chapéus que cobrem o alto da cabeça (tiram as orelhas e o enfeite)
 

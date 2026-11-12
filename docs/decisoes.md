@@ -1758,6 +1758,12 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   (neve e tempestade no Pico, calor no Vulcão, névoa na Gruta). O efeito é moderado (a alegria cai 40% menos ou mais, o
   descanso rende 20% mais ou 15% menos, a defesa bate 15% mais ou 10% menos), para pesar na escolha do lugar sem virar
   obrigação.
+- **Os chefões de evento** (12/11/2026): o horário é fixo e igual para todo mundo (a cada seis horas, uma hora depois,
+  por três horas), para os amigos combinarem de ir juntos, e o lugar é sorteado. A vida é uma só para todos (25 mil),
+  e só o estouro dos combos conta: é o desafio que pede companhia de verdade. Como a defesa de cada um anda quando o
+  dono olha (ou na varredura), a batida de uma rodada vale pela hora em que ela aconteceu, e quem bateu antes de ele
+  cair recebe mesmo que a conta chegue depois. O prêmio é pago na leitura do dono (como a ajuda na defesa): a moeda pela
+  parte do dano (60 a 300), a experiência, o bolo, o néctar para quem fez 30% ou mais e um dos dois visuais do chefão.
 
 ## Em aberto (do dono)
 
