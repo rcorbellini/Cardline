@@ -1837,6 +1837,19 @@ no painel da fala.
   poeira, a fruta caindo, a lâmpada, a pedrinha que ele apara, as bolhas). O campo não tem o caminho da defesa (só os
   lugares de `PET_ROADS` têm). Na aba Treino, a primeira linha diz onde ele treina, com quem e o que ele faz parado
   lá. A pílula do lugar usa o nome curto (`scene.short`: "Campo · Sol"), porque o comprido cortava no celular.
+- **O mapa dos lugares** (12/11/2026, o dono: "os lugares precisam ser um mapa"): a aba Lugares abre com o mapa
+  (`petMapPaint`, o terreno pintado uma vez por largura, e `petMapDraw`, a cada quadro, o que mexe: o brilho do mar, a
+  cratera e a fumaça, a sombra das nuvens, o tempo de cada lugar em desenhos de 5 pontos (`PET_MAP_SKY`), o anel
+  vermelho do chefão de evento e a rota pontilhada da expedição). A posição de cada lugar fica em `PET_MAP` (x em
+  fração da largura, y em pixels), então o mapa cabe em qualquer largura; ele usa um número inteiro de vezes, como a
+  cena, e só abaixo de 300 px de caixa encolhe um pouco. **Os lugares são botões HTML por cima do desenho**
+  (`petPinsHtml`, `.petpin`): a pílula escura com o nome (a escolhida fica branca, `aria-pressed`), o número de
+  bichinhos dos outros e a bolinha vermelha do chefão; o seu bichinho fica em pé em cima de onde está, pulando devagar
+  (parado com "reduzir movimento"). A área de toque passa da pílula (`::after`). Os da beira do mapa se alinham para
+  dentro (`.l`, `.r`). No celular estreito a pílula fica menor e as horas das expedições vão só para o cartão. **O
+  cartão** (`petMapCardHtml`) fica embaixo do mapa: a miniatura do lugar, o nome, o tipo, o texto, as linhas do que tem
+  lá e a ação principal (**Ir para a praça**, `.btn`; na expedição, **Mandar**; no campo onde ele está, **Abrir o
+  treino**, `ghost`). Desligado, o motivo vem escrito embaixo (dormindo, na expedição, sem energia).
 - **O chefão de evento** (12/11/2026): ele fica grande no fundo do lugar (o monstrinho chefão em dobro, balançando),
   com a barra de vida em cima; cada combo manda um raio grosso até ele, com o dano em letras de pixel. O painel do evento
   vem primeiro na aba Lugares (`petEventHtml`): onde, até quando, a vida para todo mundo, quanto você bateu, quem mais

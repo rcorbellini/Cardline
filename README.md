@@ -412,8 +412,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   murcha nela; o Raio se anima na tempestade; a Sombra gosta da névoa). Gostando, a alegria cai mais devagar, ele
   descansa mais e bate mais forte na defesa; não gostando, o contrário. À toa, quem não gosta se esconde e cochila, e
   quem gosta brinca e corre; o curioso explora a névoa. O tempo fica no alto da cena, junto do lugar.
-- **Expedições:** na aba Lugares, mande ele para a Trilha da mata (2 horas), as Ruínas antigas (4) ou a Ilha distante
-  (8), gastando energia. Longe, ele some da cena e não come, não treina nem defende; volta com moedas, experiência,
+- **Expedições:** na beira do mapa da aba Lugares, mande ele para a Trilha da mata (2 horas), as Ruínas antigas (4) ou
+  a Ilha distante (8), gastando energia; o mapa mostra a rota até lá. Longe, ele some da cena e não come, não treina nem defende; volta com moedas, experiência,
   comida, às vezes equipamento, comida rara e, nas de longe, o visual que não se vende (o chapéu de explorador, o rastro
   de pegadas). A personalidade muda a viagem: o curioso explora mais e acha mais coisa rara, o sensível volta mais cedo
   e traz menos, o dorminhoco demora, o guloso come metade no caminho, o valente enfrenta monstrinhos, o carinhoso faz
@@ -462,9 +462,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Cada força tem o seu canto no campo (a pedra de quebrar, a pista, a árvore das frutas, as placas da memória, o muro do
   escudo, o laguinho do fôlego); com amigos acordados por lá, o treino rende 10% a mais por amigo (até dois), e parado
   lá ele repete sozinho o último treino, um ponto a cada três horas (até quatro por visita).
-- **Lugares:** o Rancho (a casa: ele descansa e sara mais rápido, sozinho), a Praça (onde os bichinhos se encontram), o
-  Campo de treino (onde ele treina) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
-  comida de lá. Ir de um lugar para outro não gasta energia. Fora do rancho aparecem na cena os bichinhos das contas que
+- **Lugares:** num mapa do mundo visto de cima, na aba Lugares: o Rancho (a casa: ele descansa e sara mais rápido,
+  sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
+  comida de lá. Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
+  bichinhos dos outros estão lá e o chefão de evento; tocar num lugar abre o cartão dele (o que ele ganha lá, a defesa,
+  quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Fora do rancho aparecem na cena os bichinhos das contas que
   você pode ver e que estão no mesmo lugar: toque num deles para o carinho, o desafio ou o perfil.
 - **Moedas e loja:** as moedas vêm das pipelines, dos treinos completos, das lutas e do carinho nos bichinhos dos
   outros, e compram comida na loja. São de brinquedo: não se compram nem valem dinheiro.

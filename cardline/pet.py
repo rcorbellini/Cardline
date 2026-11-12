@@ -2029,9 +2029,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         counts = Counter(r["place"] for r in con.execute(
             f"SELECT place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
         records = petdefense.records(con, owner_id)
-        pet["places"] = [{"key": k, "label": p["label"], "text": p["text"], "here": k == place, "pets": counts[k] if k != "rancho" else 0,
-                          "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
-                          "best": records.get(k, {}).get("best", 0)} for k, p in PLACES.items()]
+        pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
+                          "pets": counts[k] if k != "rancho" else 0, "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
+                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF,
+                          "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)}}
+                         for k, p in PLACES.items()]
         stay = state["stay"]
         spot = PLACES[place]
         pet["stay"] = ({"finds": stay["finds"], "item": ITEMS[spot["item"]]["label"], "max": STAY_FINDS, "aff": stay["aff"],

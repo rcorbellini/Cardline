@@ -2765,6 +2765,7 @@ function petAnimate() {  // oito quadros por segundo, só com a cena à vista; c
     if (currentView() !== 'resumo' || homeTab !== 'bichinho' || !$('#pet-scene')) { clearInterval(PET.timer); PET.timer = null; return; }
     PET.tick++;
     petDraw();
+    petMapDraw();
   }, 125);
 }
 const petPlaceUrls = new Map();
@@ -3029,6 +3030,225 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
     <p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
       dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.</p></section>`;
 }
+// -- o mapa (a aba Lugares): o mundo visto de cima, desenhado aqui pixel a pixel (as montanhas e o Pico, o vulcão, a mata,
+//    os penhascos da gruta, a pedreira, a praça, o rancho, o campo, a praia, o mar e os caminhos), com o tempo de cada
+//    lugar, o chefão de evento e a rota da expedição por cima. Os lugares são botões (`petPinsHtml`): o toque escolhe,
+//    e o cartão embaixo (`petMapCardHtml`) diz o que tem lá e leva ele. As expedições ficam na beira do mapa
+const PET_MAP_H = 120;
+const PET_MAP = {  // onde fica cada lugar: x em fração da largura, y em pixels do desenho (0 a 120)
+  rancho: [.32, 60], praca: [.53, 71], campo: [.7, 48], vulcao: [.87, 25], praia: [.6, 98], bosque: [.1, 62], pico: [.43, 22],
+  gruta: [.9, 72], pedreira: [.23, 88], trilha: [.035, 37], ruinas: [.17, 15], ilha: [.92, 112],
+};
+const PET_TO = { rancho: 'o rancho', praca: 'a praça', campo: 'o campo', vulcao: 'o vulcão', praia: 'a praia', bosque: 'o bosque', pico: 'o pico',
+                 gruta: 'a gruta', pedreira: 'a pedreira' };
+const petMapAt = (k, W) => [Math.round(PET_MAP[k][0] * W), PET_MAP[k][1]];
+const petCoast = x => 101 + Math.round(Math.sin(x / 9) * 1.5 + Math.sin(x / 23 + 1) * 2.5);  // onde a areia encontra o mar
+function petMapPaint(W) {  // o terreno parado, pintado uma vez por largura
+  const H = PET_MAP_H, cv = document.createElement('canvas'), c = cv.getContext('2d'), rnd = petRng(9157 + W), at = k => petMapAt(k, W);
+  cv.width = W; cv.height = H;
+  petPx(c, '#6aad4c', 0, 0, W, H);  // a grama, com manchas
+  for (let i = 0; i < W * H / 26; i++) petDisc(c, i % 2 ? '#619f45' : '#74b754', Math.floor(rnd() * W), Math.floor(rnd() * H), 1 + Math.floor(rnd() * 3), 1);
+  for (let i = 0; i < W * H / 7; i++) petPx(c, rnd() < .5 ? '#5b9a40' : '#7dc25a', Math.floor(rnd() * W), Math.floor(rnd() * H));
+  const [vx, vy] = at('vulcao'), [pkx, pky] = at('pico'), [gx, gy] = at('gruta'), [bx, by] = at('bosque'), [qx, qy] = at('pedreira');
+  const [sx, sy] = at('praca'), [rx, ry] = at('rancho'), [cx, cy] = at('campo'), [px, py] = at('praia'), [ux, uy] = at('ruinas'), [ix, iy] = at('ilha');
+  // as montanhas no alto, com o Pico mais alto no meio delas
+  const peak = (x, base, h, w) => {
+    for (let r = 0; r <= h; r++) {
+      const half = Math.round(w * r / h), y = base - h + r, snow = r < h * .38;
+      petPx(c, '#4a5560', x - half - 1, y, 2 * half + 3, 1);
+      petPx(c, snow ? '#f4f7fa' : '#9aa3ae', x - half, y, half + 1, 1); petPx(c, snow ? '#c5ccd4' : '#6c7580', x + 1, y, half, 1);
+      if (!snow && r % 3 === 1 && half > 2) petPx(c, '#b4bcc6', x - half + 1, y, 1, 1);
+    }
+  };
+  for (let y = 0; y < 33; y++) petPx(c, y < 10 ? '#7b848f' : y < 22 ? '#717a85' : '#66707a', 0, y, W, 1);  // o planalto de pedra lá em cima
+  for (let i = 0; i < W * 4; i++) petPx(c, rnd() < .5 ? '#8a939e' : '#5d6670', Math.floor(rnd() * W), Math.floor(rnd() * 32));
+  for (let x = -4; x < W * .78; x += 10 + Math.floor(rnd() * 6)) peak(x, 33, 12 + Math.floor(rnd() * 8), 8 + Math.floor(rnd() * 4));
+  peak(pkx, pky + 13, 28, 15);
+  for (let x = 0; x < W; x++) { petPx(c, '#4a5560', x, 33, 1, 1); petPx(c, '#3f6a3a', x, 34 + (x % 3 === 0), 1, 1); }  // o pé da serra
+  petDisc(c, '#c9c3b0', ux, uy + 3, 9, 3); petDisc(c, '#e0dccb', ux, uy + 2, 8, 2);  // as ruínas no platô
+  for (const [dx, h] of [[-5, 7], [-1, 4], [3, 8], [7, 3]]) { petPx(c, '#5a5650', ux + dx - 1, uy + 2 - h, 3, h); petPx(c, '#f4f1e6', ux + dx - 1, uy + 2 - h, 2, h - 1); }
+  petPx(c, '#f4f1e6', ux - 7, uy + 3, 5, 1);
+  // o vulcão: o chão queimado, o cone e a lava descendo
+  petDisc(c, '#4e4038', vx, vy + 13, 24, 7); petDisc(c, '#5a4a40', vx, vy + 12, 21, 5);
+  for (let r = 0; r <= 24; r++) {
+    const half = 3 + Math.round(r * .85), y = vy - 10 + r;
+    petPx(c, '#1a1414', vx - half - 1, y, 2 * half + 3, 1); petPx(c, '#6e5656', vx - half, y, half, 1); petPx(c, '#3a2a2a', vx, y, half + 1, 1);
+  }
+  for (const [lx, n] of [[-2, 14], [2, 10]]) for (let k = 0; k < n; k++) petPx(c, k % 3 ? '#e0501a' : '#ffb02a', vx + lx + (k >> 2) * Math.sign(lx), vy - 8 + k, 1, 1);
+  // o mar e a areia embaixo
+  for (let x = 0; x < W; x++) {
+    const y = petCoast(x);
+    petPx(c, '#d8c08a', x, y - 5, 1, 5); petPx(c, '#f0dfae', x, y - 4, 1, 3);
+    petPx(c, '#2f7fc0', x, y, 1, H - y); petPx(c, '#4a9ad8', x, y, 1, 3); petPx(c, '#cfeaff', x, y, 1, 1);
+  }
+  for (let i = 0; i < W / 2; i++) { const x = Math.floor(rnd() * W), y = petCoast(x) + 6 + Math.floor(rnd() * Math.max(1, H - petCoast(x) - 6)); petPx(c, '#2a6eaa', x, y, 3, 1); }
+  petDisc(c, '#c8b27a', ix, iy, 9, 3); petDisc(c, '#f0dfae', ix, iy - 1, 8, 2);  // a ilha, com o coqueiro
+  for (let k = 0; k < 7; k++) petPx(c, '#7a5a34', ix + (k > 4 ? 1 : 0), iy - 2 - k, 1, 1);
+  for (const [dx, dy] of [[-4, 0], [-2, -1], [2, -1], [4, 0], [0, -2], [-3, 1], [3, 1]]) petPx(c, '#2f8a43', ix + dx, iy - 10 + dy, 2, 1);
+  // os penhascos da gruta, com a boca da caverna e os cristais
+  for (let y = 46; y < 94; y++) {
+    const left = Math.round(W * .8 + Math.sin(y / 4) * 2 + ((y - 70) / 24) ** 2 * 9);
+    petPx(c, '#15122a', left - 1, y, 1, 1); petPx(c, '#4b4266', left, y, W - left, 1); petPx(c, '#73698f', left, y, 2, 1);
+  }
+  for (let i = 0; i < W / 4; i++) { const y = 48 + Math.floor(rnd() * 44), x = Math.round(W * .84) + Math.floor(rnd() * W * .16); petPx(c, rnd() < .5 ? '#352e4e' : '#5e557a', x, y, 2, 1); }
+  petBlob(c, gx, gy - 3, 5, 5, ['#06040c', '#0c0918', '#120e22', '#1a1430']);
+  petPx(c, '#06040c', gx - 5, gy, 11, 2);
+  for (const [dx, dy] of [[-9, -10], [8, -6], [-6, 6], [10, 9]]) { petPx(c, '#8be8e0', gx + dx, gy + dy, 1, 2); petPx(c, '#c8fffa', gx + dx, gy + dy); }
+  // a mata, árvore por árvore
+  const trees = [];
+  for (let i = 0; i < 70; i++) {
+    const tx = bx - 26 + Math.floor(rnd() * 52), ty = by - 22 + Math.floor(rnd() * 42);
+    if (((tx - bx) / 26) ** 2 + ((ty - by) / 21) ** 2 <= 1 && Math.hypot(tx - bx, ty - by) > 6) trees.push([tx, ty]);
+  }
+  // a pedreira: os degraus cortados na pedra
+  for (let k = 0; k < 4; k++) petPx(c, ['#3e3830', '#bcb3a5', '#948a7c', '#6b6358'][k] , qx - 17 + k * 3 - (k ? 0 : 1), qy - 8 + k * 2 - (k ? 0 : 1), 34 - k * 6 + (k ? 0 : 2), 15 - k * 3 + (k ? 0 : 2));
+  for (let k = 1; k < 4; k++) petPx(c, '#dcd2c2', qx - 17 + k * 3, qy - 8 + k * 2, 34 - k * 6, 1);
+  petPx(c, '#8a6640', qx + 4, qy - 1, 5, 3); petPx(c, '#3a2814', qx + 4, qy + 2, 1, 1); petPx(c, '#3a2814', qx + 8, qy + 2, 1, 1);  // o vagonete
+  // os caminhos de terra, da praça para cada lugar (e o rumo das expedições)
+  const trail = (x0, y0, x1, y1, dotted = false) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1), tall = Math.abs(y1 - y0) > Math.abs(x1 - x0), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, w = Math.sin(t * Math.PI) * 2 * Math.sin(t * 5 + x0 * .3);
+      pts.push([Math.round(x0 + (x1 - x0) * t + (tall ? w : 0)), Math.round(y0 + (y1 - y0) * t + (tall ? 0 : w * .6))]);
+    }
+    if (dotted) { pts.forEach(([x, y], i) => { if (i % 4 < 2) petPx(c, '#e8f6ff', x, y); }); return; }
+    for (const [x, y] of pts) petPx(c, '#8a6a3a', x - 1, y - 1, 3, 3);
+    pts.forEach(([x, y], i) => petPx(c, i % 7 === 3 ? '#e2c48e' : '#c8a46a', x, y));
+  };
+  trail(sx - 12, sy - 1, rx + 12, ry + 4); trail(sx + 5, sy - 7, cx - 4, cy + 7); trail(sx + 1, sy + 7, px - 2, py - 6);
+  trail(rx - 13, ry, bx + 16, by + 1); trail(sx - 9, sy + 5, qx + 12, qy - 7); trail(sx + 12, sy + 1, gx - 16, gy + 2);
+  trail(cx + 9, cy - 4, vx - 9, vy + 14); trail(cx - 11, cy - 4, pkx + 5, 35); trail(bx - 12, by - 14, 0, PET_MAP.trilha[1]);
+  trail(pkx - 9, 30, ux + 7, uy + 5); trail(px + 9, py + 5, ix - 8, iy - 1, true);
+  for (const [tx, ty] of trees.sort((a, b) => a[1] - b[1])) {
+    petPx(c, '#3a2414', tx, ty + 2, 1, 2);
+    petBlob(c, tx, ty, 3, 3, ['#0e2a16', '#1f5a30', '#2f7a3f', '#4fa055', '#7cc66e']);
+  }
+  petPx(c, '#5a3a20', 2, PET_MAP.trilha[1] - 7, 1, 7); petPx(c, '#c9a36b', 0, PET_MAP.trilha[1] - 8, 5, 3); petPx(c, '#3a2414', 1, PET_MAP.trilha[1] - 7, 3, 1);  // a placa da trilha
+  // a praça: o chão de pedra, a fonte e as casinhas em volta
+  petDisc(c, '#8b867b', sx, sy, 13, 7); petDisc(c, '#dcd7cb', sx, sy, 12, 6); petDisc(c, '#b9b3a6', sx + 1, sy + 1, 11, 5); petDisc(c, '#dcd7cb', sx, sy, 10, 4);
+  petDisc(c, '#3f84b8', sx, sy, 3, 1); petPx(c, '#cfeaff', sx - 1, sy - 1, 2, 1);
+  for (const [dx, dy, wall, roof] of [[-17, -9, '#f2e2c4', '#b84a3a'], [14, -10, '#cfe0e8', '#4a6ab8'], [-18, 6, '#f0d0d8', '#7a5a3a'], [16, 6, '#e0e8c8', '#3a8a6a']]) {
+    petPx(c, '#3a3030', sx + dx - 4, sy + dy - 3, 9, 6); petPx(c, wall, sx + dx - 3, sy + dy - 2, 7, 4);
+    for (let r = 0; r < 3; r++) petPx(c, roof, sx + dx - 4 + r, sy + dy - 6 + r, 9 - 2 * r, 1);
+    petPx(c, '#5a3a2a', sx + dx, sy + dy, 1, 2);
+  }
+  // o rancho: a cerca, a casinha e a horta
+  petPx(c, '#7cc25a', rx - 13, ry - 8, 26, 15);
+  for (let x = rx - 13; x <= rx + 12; x += 3) { petPx(c, '#5c3a1f', x, ry - 9, 1, 2); petPx(c, '#5c3a1f', x, ry + 7, 1, 2); }
+  petPx(c, '#8a5f3a', rx - 13, ry - 9, 26, 1); petPx(c, '#8a5f3a', rx - 13, ry + 7, 26, 1); petPx(c, '#8a5f3a', rx - 13, ry - 9, 1, 17); petPx(c, '#8a5f3a', rx + 12, ry - 9, 1, 17);
+  petPx(c, '#3a2414', rx - 10, ry - 5, 10, 8); petPx(c, '#c9a36b', rx - 9, ry - 4, 8, 6); petPx(c, '#3a2414', rx - 6, ry - 1, 2, 3);
+  for (let r = 0; r < 4; r++) petPx(c, r === 3 ? '#5e1c18' : '#c0453d', rx - 11 + r, ry - 9 + r, 12 - 2 * r, 1);
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) { petPx(c, '#6b4a2c', rx + 2 + i * 2, ry - 4 + k * 3, 1, 2); petPx(c, '#4fa055', rx + 2 + i * 2, ry - 5 + k * 3, 1, 1); }
+  // o campo de treino: a arena de terra, a pista de giz e as bandeirinhas
+  petDisc(c, '#7a5a34', cx, cy, 14, 8); petDisc(c, '#c9a66c', cx, cy, 13, 7);
+  for (let a = 0; a < 40; a++) { const t = a / 40 * Math.PI * 2; if (a % 2) petPx(c, '#f4f1e6', cx + Math.round(Math.cos(t) * 10), cy + Math.round(Math.sin(t) * 5)); }
+  for (const [dx, col] of [[-13, '#e0344d'], [13, '#3a7ae0']]) { petPx(c, '#2a2420', cx + dx, cy - 9, 1, 6); petPx(c, col, cx + dx + 1, cy - 9, 3, 2); }
+  petPx(c, '#3a2a1a', cx - 1, cy - 3, 3, 4); petPx(c, '#dcb04a', cx - 1, cy - 4, 3, 2);  // o boneco de palha no meio
+  // a praia: o guarda-sol, a toalha e o píer
+  petPx(c, '#5a3a20', px, py - 6, 1, 7);
+  for (let r = 0; r < 3; r++) for (let i = -3 + r; i <= 3 - r; i++) petPx(c, (i + 3) % 2 ? '#f4f1e6' : '#e0344d', px + i, py - 9 + r, 1, 1);
+  petPx(c, '#3a7ae0', px + 3, py - 1, 4, 2); petPx(c, '#f2c14e', px + 3, py - 1, 4, 1);
+  for (let k = 0; k < 8; k++) { petPx(c, '#5a3a20', px + 8, petCoast(px + 8) - 2 + k, 4, 1); petPx(c, '#9a7446', px + 8, petCoast(px + 8) - 2 + k, 3, 1); }
+  // as arvorezinhas soltas pela grama
+  const far = (x, y) => Object.keys(PET_MAP).every(k => Math.hypot(PET_MAP[k][0] * W - x, PET_MAP[k][1] - y) > 15);
+  for (let i = 0; i < W / 5; i++) {
+    const x = Math.floor(rnd() * W * .78), y = 37 + Math.floor(rnd() * 50);
+    if (y > petCoast(x) - 8 || !far(x, y)) continue;
+    if (rnd() < .6) { petPx(c, '#3a2414', x, y + 2, 1, 1); petBlob(c, x, y, 2, 2, ['#0e2a16', '#2f7a3f', '#4fa055', '#7cc66e']); }
+    else { petPx(c, '#f2c14e', x, y, 1, 1); petPx(c, '#e8798c', x + 2, y + 1, 1, 1); }
+  }
+  return cv;
+}
+const PET_MAP_SKY = {  // o tempo de cada lugar, num desenho de 5 pontos de altura ao lado dele
+  sol(c, x, y, t) { petDisc(c, '#f2c14e', x + 2, y + 2, 2, 2); petPx(c, '#fff4b0', x + 1, y + 1, 1, 1); if (t % 8 < 4) { petPx(c, '#f2c14e', x - 1, y + 2, 1, 1); petPx(c, '#f2c14e', x + 5, y + 2, 1, 1); } },
+  nublado(c, x, y) { petDisc(c, '#5a6070', x + 2, y + 3, 3, 1); petDisc(c, '#e8ecf2', x + 2, y + 2, 3, 1); petPx(c, '#ffffff', x + 1, y + 1, 2, 1); },
+  chuva(c, x, y, t) { petDisc(c, '#9aa2b0', x + 2, y + 1, 3, 1); for (let i = 0; i < 3; i++) petPx(c, '#6fb7e6', x + i * 2, y + 3 + ((t + i) % 3), 1, 1); },
+  tempestade(c, x, y, t) { petDisc(c, '#5a6070', x + 2, y + 1, 3, 1); if (t % 6 < 3) { petPx(c, '#ffe066', x + 2, y + 3, 1, 1); petPx(c, '#ffe066', x + 1, y + 4, 1, 1); petPx(c, '#ffe066', x + 2, y + 5, 1, 1); } },
+  neve(c, x, y, t) { for (const [dx, dy] of [[0, 0], [4, 1], [2, 3], [0, 5], [4, 5]]) petPx(c, '#ffffff', x + dx, y + ((dy + (t >> 1)) % 6), 1, 1); },
+  nevoa(c, x, y) { for (let r = 0; r < 3; r++) petPx(c, '#e8ecf2', x - 1 + (r % 2), y + 1 + r * 2, 6, 1); },
+  calor(c, x, y, t) { for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) petPx(c, '#ff9a4a', x + i, y + r * 2 + ((i + r + (t >> 1)) % 2), 1, 1); },
+  vento(c, x, y, t) { for (let r = 0; r < 3; r++) petPx(c, '#ffffff', x - 1 + ((t + r * 2) % 3), y + r * 2, 5 - r, 1); },
+};
+function petMapPick(p) {  // o lugar escolhido no mapa: o que a pessoa tocou ou, sem toque, onde ele está (ou para onde foi)
+  return PET.mapPick && PET_MAP[PET.mapPick] ? PET.mapPick : p.trip ? p.trip.to : p.scene.place;
+}
+function petMapDraw() {  // um quadro do mapa: o terreno guardado e, por cima, o que mexe (o mar, a lava, as nuvens, o tempo, o chefão e a rota)
+  const cv = $('#pet-map'), p = S.pet?.pet;
+  if (!cv || !p) return;
+  const box = cv.closest('.petmapbox')?.clientWidth || 320, W = Math.max(150, Math.floor(box / (box >= 560 ? 3 : 2)));
+  const zoom = W * 2 > box ? box / W : box >= 560 ? 3 : 2;  // um número inteiro de vezes; só a tela bem estreita encolhe um pouco
+  if (cv.width !== W) cv.width = W;
+  cv.style.width = `${W * zoom}px`; cv.style.height = `${PET_MAP_H * zoom}px`;
+  if (PET.map?.W !== W) PET.map = { W, cv: petMapPaint(W) };
+  const c = cv.getContext('2d'), t = calmMotion() ? 0 : PET.tick;
+  c.drawImage(PET.map.cv, 0, 0);
+  for (let i = 0; i < 10; i++) { const x = (i * 37 + t * 2) % W, y = petCoast(x) + 3 + (i % 4) * 4; if ((t + i) % 6 < 3) petPx(c, '#e8f6ff', x, y, 2, 1); }  // o brilho do mar
+  const [vx, vy] = petMapAt('vulcao', W);
+  petPx(c, t % 4 < 2 ? '#ffd24a' : '#ff8a2a', vx - 2, vy - 10, 5, 1);  // a cratera acesa e a fumaça
+  for (let i = 0; i < 4; i++) { const k = (t + i * 5) % 16; c.globalAlpha = 1 - k / 16; petPx(c, '#9a9090', vx + Math.round(Math.sin((t + i * 7) / 4) * 2), vy - 12 - k, 2, 1); }
+  c.globalAlpha = .1; for (let i = 0; i < 2; i++) petDisc(c, '#10143a', ((t * .4 + i * W / 2) % (W + 50)) - 25, 44 + i * 28, 16, 5); c.globalAlpha = 1;  // a sombra das nuvens
+  for (const x of p.places) {  // o tempo de cada lugar, ao lado dele
+    if (!PET_MAP[x.key] || !x.weather || !PET_MAP_SKY[x.weather.key]) continue;
+    const [lx, ly] = petMapAt(x.key, W);
+    PET_MAP_SKY[x.weather.key](c, lx + 8, ly - 1, t);
+  }
+  const e = p.event;
+  if (e && !e.down && PET_MAP[e.place]) {  // o chefão de evento: o anel vermelho pulsando
+    const [ex, ey] = petMapAt(e.place, W), r = 6 + (t >> 1) % 4;
+    c.globalAlpha = .9 - ((t >> 1) % 4) * .18;
+    for (let a = 0; a < 24; a++) { const ang = a / 24 * Math.PI * 2; petPx(c, '#ff4a5a', ex + Math.round(Math.cos(ang) * r), ey + Math.round(Math.sin(ang) * r * .6)); }
+    c.globalAlpha = 1;
+  }
+  if (p.trip && PET_MAP[p.trip.to]) {  // a rota da expedição, de onde ele saiu até lá
+    const [ax, ay] = petMapAt(p.scene.place, W), [bx2, by2] = petMapAt(p.trip.to, W), n = Math.max(Math.abs(bx2 - ax), Math.abs(by2 - ay), 1);
+    for (let i = 0; i <= n; i += 3) if ((i + t) % 6 < 3) petPx(c, '#ffe066', ax + Math.round((bx2 - ax) * i / n), ay + Math.round((by2 - ay) * i / n), 1, 1);
+  }
+  if (petNight()) { c.globalAlpha = .22; petPx(c, '#10143a', 0, 0, W, PET_MAP_H); c.globalAlpha = 1; }
+}
+function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichinhos dos outros estão lá, o chefão; o seu fica em cima de onde está
+  const pick = petMapPick(p);
+  const places = p.places.map(x => ({ key: x.key, label: x.short || x.label, here: x.here && !p.trip, n: x.pets, boss: !!(p.event && !p.event.down && p.event.place === x.key) }));
+  const trips = (p.trips || []).map(t => ({ key: t.key, label: t.label.split(' ')[0], hours: String(t.hours).replace('.', ','), far: true, here: p.trip?.to === t.key }));
+  return [...places, ...trips].filter(q => PET_MAP[q.key]).map(q => {
+    const [fx, fy] = PET_MAP[q.key], side = fx < .1 ? ' l' : fx > .9 ? ' r' : '';
+    const say = [q.label, ...(q.here ? [`${p.name} está aqui`] : []), ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),
+      ...(q.boss ? [`chefão de evento: ${p.event.label}`] : []), ...(q.far ? ['expedição'] : [])].join(', ');
+    return `<button type="button" class="petpin${q.far ? ' far' : ''}${side}" data-pet-pin="${q.key}" style="left:${(fx * 100).toFixed(2)}%;top:${(fy / PET_MAP_H * 100).toFixed(2)}%"
+      aria-pressed="${q.key === pick}" aria-label="${esc(say)}">${q.here ? petImg(p.sprite, 'petpinme') : ''}<b>${esc(q.label)}${q.hours ? `<small> · ${q.hours} h</small>` : ''}${q.n ? `<i class="petpinn">${nint(q.n)}</i>` : ''}${q.boss ? '<i class="petpinboss"></i>' : ''}</b></button>`;
+  }).join('');
+}
+function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a defesa, quem está e o botão de ir (ou de mandar, na expedição)
+  const key = petMapPick(p), t = (p.trips || []).find(x => x.key === key), why = p.trip ? `${esc(p.name)} está na expedição.` : p.asleep ? `${esc(p.name)} está dormindo: acorde-o para ir.` : '';
+  if (t) {
+    const away = p.trip?.to === key, young = p.stage === 'filhote', tired = p.needs.energy < t.energy;
+    const back = away ? new Date(p.trip.end).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="petmapcard"><div class="petmapcardhead"><span class="petoptname"><b>${esc(t.label)}</b>
+        <small>${petSpans([`expedição de ${String(t.hours).replace('.', ',')} h para ele`, `${nint(t.energy)} de energia`])}</small></span>${away ? '<span class="kindchip">ele está lá</span>' : ''}</div>
+      <p class="kvnote">${esc(t.text)}</p>
+      ${away ? `<p class="kvnote petcommon">Volta às ${back}. Enquanto isso, ele não come, não treina e não defende.</p>`
+        : `<div class="actions"><button type="button" class="btn" data-pet-act="expedicao" data-arg="${t.key}"${young || p.asleep || p.trip || tired ? ' disabled' : ''}>Mandar ${esc(p.name)}</button></div>
+          ${young ? '<p class="kvnote">As expedições são do jovem em diante.</p>' : why ? `<p class="kvnote">${why}</p>` : tired ? `<p class="kvnote">Falta energia: a expedição pede ${nint(t.energy)}.</p>` : ''}`}</div>`;
+  }
+  const x = p.places.find(q => q.key === key);
+  if (!x) return '';
+  const w = x.weather, boss = p.event && !p.event.down && p.event.place === key ? p.event : null;
+  const mates = (S.ranch?.pets || []).filter(o => o.place === key).map(o => o.name);
+  const stay = x.here ? p.stay : null;
+  const lines = [
+    w ? `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.` : '',
+    stay?.drills != null ? `Aqui ele repete sozinho o treino de ${stay.stat.toLowerCase()} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
+      : stay ? `Aqui ele ganha afinidade com ${stay.element} (${nint(stay.aff)} até agora) e acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)}).` : '',
+    PET_OF[key] ? (x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.') : '',
+    boss ? `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.` : '',
+    key === 'rancho' ? '' : mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : S.ranch?.pets ? 'Ninguém que você vê está lá agora.' : '',
+  ].filter(Boolean);
+  const kind = key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : x.element ? `o lugar da ${x.element}` : 'o encontro';
+  return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
+    <p class="kvnote">${esc(x.text)}</p>
+    ${lines.length ? `<ul class="petmaplines">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+    ${x.here && !p.trip ? (key === 'campo' ? '<div class="actions"><button type="button" class="btn ghost" data-pettab="treino">Abrir o treino</button></div>' : '')
+      : `<div class="actions"><button type="button" class="btn" data-pet-act="ir" data-arg="${key}"${p.asleep || p.trip ? ' disabled' : ''}>Ir para ${esc(PET_TO[key] || x.label.toLowerCase())}</button></div>${why ? `<p class="kvnote">${why}</p>` : ''}`}</div>`;
+}
 const PET_OF = { praca: 'da Praça', vulcao: 'do Vulcão', praia: 'da Praia', bosque: 'do Bosque', pico: 'do Pico', gruta: 'da Gruta', pedreira: 'da Pedreira' };
 function petAwayText(a) {  // o que a defesa rendeu enquanto a pessoa estava fora, numa frase
   const parts = [...(a.levels ? [plural(a.levels, 'nível novo', 'níveis novos')] : []), ...(a.coins ? [plural(a.coins, 'moeda', 'moedas')] : []),
@@ -3036,7 +3256,7 @@ function petAwayText(a) {  // o que a defesa rendeu enquanto a pessoa estava for
   return parts.length ? `Enquanto você estava fora, a defesa rendeu ${petAnd(parts)}.` : '';
 }
 function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o recorde, o time, as últimas rodadas e o que vem
-  if (p.scene.place === 'rancho') return '';
+  if (!PET_OF[p.scene.place]) return '';  // o rancho e o campo não têm defesa
   const r = S.def, d = r?.defense, of = PET_OF[p.scene.place] || '';
   const head = `<div class="blockhead"><h3>Defesa ${esc(of)}</h3>${d ? `<span class="kindchip">nível ${nint(d.level)}</span>` : ''}</div>`;
   if (!d) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
@@ -3091,19 +3311,15 @@ function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele vol
     <p class="kvnote">${young ? 'As expedições são do jovem em diante. ' : ''}O que ele acha depende do jeito dele: o curioso acha mais coisa rara, o guloso come metade no caminho,
       o valente enfrenta monstrinhos, o sensível volta mais cedo. As de longe podem trazer o visual que não se vende.</p></section>`;
 }
-function petPlacesHtml(p) {  // os lugares: onde ele está, o que cada um dá e quem está por lá
-  const here = p.places.find(x => x.here), stay = p.stay;
-  const staying = stay?.drills != null ? `Aqui ele repete sozinho o treino de ${esc(stay.stat.toLowerCase())} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
-    : stay ? `Aqui ele ganha afinidade com ${esc(stay.element)} (${nint(stay.aff)} até agora) e acha ${esc(stay.item.toLowerCase())} (${nint(stay.finds)} de ${nint(stay.max)}).`
-    : here?.key === 'rancho' ? 'No rancho ele descansa e sara mais rápido.' : 'Aqui a alegria cai mais devagar.';
-  const rows = p.places.map(x => `<li><span class="runrow petrow still">${petPlaceImg(x.key)}<span class="rinfo">
-      <span class="rtitle"><b>${esc(x.label)}</b>${x.here ? '<span class="kindchip">ele está aqui</span>' : ''}</span>
-      <small class="petblock">${esc(x.text)}</small>${x.pets ? `<small>${plural(x.pets, 'bichinho de outra conta', 'bichinhos de outras contas')}</small>` : ''}
-      ${PET_OF[x.key] ? `<small>${x.best ? `Defesa: recorde no nível ${nint(x.best)}` : 'Defesa: nenhum nível ainda'}</small>` : ''}</span></span>
-    <span class="rowacts">${x.here ? '' : `<button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${x.key}"${p.asleep ? ' disabled' : ''}>Ir</button>`}</span></li>`).join('');
-  return `${petEventHtml(p)}${petDefenseHtml(p)}${petTripsHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
-    <p class="kvnote petcommon">${staying} Fora do rancho e do campo de treino, ele defende o lugar dos monstrinhos. Ir de um lugar para outro não gasta energia.</p>
-    <ul class="slist listrows petplaces">${rows}</ul></section>${petRanchHtml(p)}`;
+function petPlacesHtml(p) {  // os lugares: o evento, o mapa com o cartão do lugar escolhido, a defesa de onde ele está e quem está por aí
+  const here = p.places.find(x => x.here);
+  return `${petEventHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Mapa</h3><span class="kindchip">${esc(p.trip ? p.trip.label : here?.short || here?.label || '')}</span></div>
+    <div class="petmapbox"><div class="petmap"><canvas id="pet-map" width="160" height="${PET_MAP_H}" role="img"
+      aria-label="O mapa dos lugares${p.trip ? `: ${esc(p.name)} está em ${esc(p.trip.label.toLowerCase())}` : here ? `: ${esc(p.name)} está ${esc(PET_TO[here.key] ? `n${PET_TO[here.key]}` : `em ${here.label}`)}` : ''}"></canvas>
+      <div class="petpins">${petPinsHtml(p)}</div></div></div>
+    ${petMapCardHtml(p)}
+    <p class="kvnote">Toque num lugar para ver o que tem lá. Ir de um lugar para outro não gasta energia; fora do rancho e do campo, ele defende o lugar dos monstrinhos. Na beira do mapa ficam as expedições, que levam horas.</p></section>
+    ${petDefenseHtml(p)}${p.trip ? petTripsHtml(p) : ''}${petRanchHtml(p)}`;
 }
 function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qualquer lugar
   const r = S.ranch, left = p.battles_left;
@@ -3325,6 +3541,7 @@ function renderPet() {
     : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p) : petTab === 'reserva' ? petGachaHtml(d) + petAlbumHtml(d) + petHallHtml(d)
     : petTab === 'diario' ? petDiaryHtml(d) : petSheetHtml(d));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
+  petMapDraw();
   petAnimate();
 }
 
@@ -3343,6 +3560,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
     petSay(d.result);
     PET.menu = null;
     if (action === 'ir') petMoved();
+    if (action === 'expedicao') PET.mapPick = null;
   } catch (e) { Object.assign(PET, { say: e.message, sayAt: Date.now() }); }  // "está de barriga cheia": é ele respondendo
   PET.busy = false;
   if (btn?.isConnected) btn.disabled = false;
@@ -3350,7 +3568,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
   if (action === 'ir') $('#pet-top').scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });  // a cena do lugar novo fica à vista
 }
 function petMoved() {  // mudou de lugar (a viagem, o treino que leva ao campo): a cena recomeça e ele entra pela borda
-  PET.actors = new Map(); PET.pick = null; PET.enter = -1; PET.def = S.def = null; PET.defAt = 0;
+  PET.actors = new Map(); PET.pick = null; PET.enter = -1; PET.def = S.def = null; PET.defAt = 0; PET.mapPick = null;
   if (petTab === 'lugares') loadRanch();
   loadDefense();
 }
@@ -3794,6 +4012,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   const tab = hit('[data-pettab]'), menu = hit('[data-pet-menu]'), act = hit('[data-pet-act]'), train = hit('[data-pet-train]'), solo = hit('[data-pet-solo]'),
     disc = hit('[data-pet-disc]'), cheer = hit('[data-pet-cheer]'), fight = hit('[data-pet-fight]'), luta = hit('[data-pet-luta]');
   if (tab) { petTab = tab.dataset.pettab; store.set('pettab', petTab); renderPet(); if (petTab === 'lugares') loadRanch(); return; }
+  const pin = hit('[data-pet-pin]');
+  if (pin) { PET.mapPick = pin.dataset.petPin; renderPet(); return; }
   if (menu) { PET.menu = PET.menu === menu.dataset.petMenu ? null : menu.dataset.petMenu; renderPet(); return; }
   if (act) { petAct(act.dataset.petAct, act.dataset.arg, act); return; }
   if (train) { petTrain(train.dataset.petTrain, train); return; }

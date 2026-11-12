@@ -1783,6 +1783,15 @@ decidido sem perguntar:
   evento, e quem está lá aparece para os amigos (é um lugar de todos, como a praça). Cada força tem o seu canto na cena
   (a pedra de quebrar, a pista, a árvore das frutas, as placas da memória, o muro do escudo, o laguinho do fôlego), e
   ele aparece no canto da força que acabou de treinar.
+- **Os lugares num mapa:** a lista virou um mapa do mundo visto de cima, no mesmo estilo de pixels da cena, com cada
+  lugar onde ele faz sentido (o Pico e as ruínas nas montanhas, o vulcão no canto, a mata à esquerda, a gruta nos
+  penhascos, a pedreira, a praia e o mar embaixo, a praça no meio, com os caminhos de terra saindo dela). As expedições
+  ficam na beira do mapa (a trilha saindo pela mata, as ruínas no alto, a ilha no mar), porque são as idas longas: o
+  mapa junta as duas coisas que antes eram listas separadas. Por cima de cada lugar fica o tempo de agora (que é de
+  cada lugar, então dá para ver de longe onde chove), o anel do chefão de evento e, na expedição, a rota até onde ele
+  foi. Os lugares são botões de verdade por cima do desenho (para o toque, o teclado e o leitor de tela): tocar escolhe,
+  e o cartão embaixo diz o que tem lá (o tempo e se ele gosta, o que ele ganha lá, a defesa, quem está lá) e tem o botão
+  de ir. Ir continua sendo um toque, sem confirmação, porque não custa nada.
 - **A forma da fase não depende de quem olha:** a experiência que sobe longe da tela (a volta da expedição, o treino
   sozinho no campo) podia fazer a fase passar sem a forma nova chegar. Agora a forma que falta para a fase de agora vem
   sempre (`_grow`).
