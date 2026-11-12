@@ -460,8 +460,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   depois de obedecer e a **bronca** depois de teimar ensinam a rede. "Sozinho" treina sem o jogo: a nota sai do foco dele.
 - **Lugares:** o Rancho (a casa: ele descansa e sara mais rápido, sozinho), a Praça (onde os bichinhos se encontram) e
   um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
-  comida de lá. Fora do rancho aparecem na cena os bichinhos das contas que você pode ver e que estão no mesmo lugar:
-  toque num deles para o carinho, o desafio ou o perfil.
+  comida de lá. Ir de um lugar para outro não gasta energia. Fora do rancho aparecem na cena os bichinhos das contas que
+  você pode ver e que estão no mesmo lugar: toque num deles para o carinho, o desafio ou o perfil.
 - **Moedas e loja:** as moedas vêm das pipelines, dos treinos completos, das lutas e do carinho nos bichinhos dos
   outros, e compram comida na loja. São de brinquedo: não se compram nem valem dinheiro.
 - **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz

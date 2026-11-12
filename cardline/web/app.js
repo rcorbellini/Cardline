@@ -3005,7 +3005,7 @@ function petPlacesHtml(p) {  // os lugares: onde ele está, o que cada um dá e 
       ${x.key !== 'rancho' ? `<small>${x.best ? `Defesa: recorde no nível ${nint(x.best)}` : 'Defesa: nenhum nível ainda'}</small>` : ''}</span></span>
     <span class="rowacts">${x.here ? '' : `<button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${x.key}"${p.asleep ? ' disabled' : ''}>Ir</button>`}</span></li>`).join('');
   return `${petEventHtml(p)}${petDefenseHtml(p)}${petTripsHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
-    <p class="kvnote petcommon">${staying} Fora do rancho, ele defende o lugar dos monstrinhos. A viagem gasta um pouco de energia.</p>
+    <p class="kvnote petcommon">${staying} Fora do rancho, ele defende o lugar dos monstrinhos. Ir de um lugar para outro não gasta energia.</p>
     <ul class="slist listrows petplaces">${rows}</ul></section>${petRanchHtml(p)}`;
 }
 function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qualquer lugar

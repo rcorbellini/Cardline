@@ -1765,6 +1765,16 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   cair recebe mesmo que a conta chegue depois. O prêmio é pago na leitura do dono (como a ajuda na defesa): a moeda pela
   parte do dano (60 a 300), a experiência, o bolo, o néctar para quem fez 30% ou mais e um dos dois visuais do chefão.
 
+A nona rodada (12/11/2026, o dono: "os lugares precisam ser um mapa, e o local de treino precisa ser um lugar,
+deslocar pra lugar não deve gastar energia, o seu rancho pode ter itens (gacha)…, os monstros inimigos principalmente os
+boss precisam ser trabalhados melhor… e melhorar a sinergia no que altera a rede neural e o que ela reflete"). O que foi
+decidido sem perguntar:
+
+- **Ir de um lugar a outro não cansa:** a viagem deixou de gastar os 8 de energia e de pedir energia. A energia fica
+  para o que cansa de verdade: o treino, a brincadeira, a luta e as expedições (que são uma atividade de horas, não uma
+  ida a um lugar, e continuam gastando). Mudar de lugar virou só estratégia (a defesa, o clima, o elemento, os amigos).
+  Cansado, ele só não sai sozinho para passear: a personalidade prefere cochilar.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

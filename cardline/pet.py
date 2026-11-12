@@ -174,7 +174,8 @@ JUDGE = 600.0  # o elogio ou a bronca valem para o treino dos últimos dez minut
 GAME_TIME = 600.0  # o tempo para terminar o mini jogo
 STIM_TAU = {"novidade": 1800.0, "raridade": 1800.0, "falha": 1800.0}  # quanto dura um estímulo; os outros, `CARE_TAU`
 CARE_TAU = 600.0
-TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY, TRAVEL_ENERGY = 15, 15, 10, 8
+TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY = 15, 15, 10
+WANDER_ENERGY = 20  # cansado, ele não sai passeando por conta própria (prefere cochilar); ir de um lugar a outro não gasta energia
 STAY_AFF, STAY_FIND, STAY_FINDS = 2 * HOUR, 6 * HOUR, 3  # no lugar de um elemento: 1 de afinidade a cada, 1 achado a cada, até
 BATTLES_DAY = 5
 ROUNDS = 15
@@ -2236,10 +2237,9 @@ def _to(place: str) -> str:
 
 
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> None:
-    """A viagem (mandada pelo dono ou por conta dele): a defesa de onde ele estava anda até agora e para, e a do lugar
-    novo começa."""
+    """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
+    e para, e a do lugar novo começa."""
     petdefense.leave(con, row, state, now)
-    state["energy"] = _clamp(state["energy"] - TRAVEL_ENERGY)
     state["place"], state["stay"] = dest, {"at": now, "aff": 0, "finds": 0}
     petdefense.arrive(con, row["user_id"], dest, now)
     _stim(state, "novidade", .6, now)
@@ -2314,8 +2314,6 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError("Esse lugar não existe.")
         if arg == state["place"]:
             raise ValueError(f"{name} já está lá.")
-        if state["energy"] < TRAVEL_ENERGY:
-            raise ValueError(f"{name} está sem energia para a viagem. {_rest_hint(state)}")
         balk = personality(row["seed"], state)["teimoso"] * will(state)
         if balk and _rng(row, state).random() < .25 * balk:  # o teimoso, crescido, às vezes empaca
             out.update(pose="angry", fx={"kind": "teima"}, text=f"{name} empacou e não quis ir: ele é teimoso. Um carinho antes ajuda.")
@@ -2380,7 +2378,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             continue
         roll = rng.random()
         if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place)) \
-                and state["energy"] >= TRAVEL_ENERGY and roll < .3 * p["sensivel"] * w:  # o sensível volta para casa
+                and roll < .3 * p["sensivel"] * w:  # o sensível volta para casa
             _travel(con, row, state, "rancho", t)
             text = f"{name} voltou sozinho para o rancho: ele é sensível e {'estava triste' if state['joy'] < 30 else 'a defesa ia mal'}."
             _event(con, row, "will", text, t)
@@ -2389,7 +2387,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             continue
         roll = rng.random()
         wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1)
-        if state["energy"] >= TRAVEL_ENERGY + 10 and roll < wander:  # o curioso e o arisco saem sozinhos do lugar
+        if state["energy"] >= WANDER_ENERGY and roll < wander:  # o curioso e o arisco saem sozinhos do lugar (cansado, não)
             options = [k for k in PLACES if k != place]
             home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)
             dest = rng.choices(options, [3 if k == home else 1.5 if k == "praca" else 1 for k in options])[0]

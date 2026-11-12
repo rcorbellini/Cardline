@@ -1045,7 +1045,7 @@ def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_
         pet.act(con, boss.id, "ir", "lua", now=T0 + 60)
     # na praça ele encontra o bichinho da terceira (perfil público); o da amiga, de perfil privado, não aparece
     out = pet.act(con, boss.id, "ir", "praca", now=T0 + 60)
-    assert (out["pose"], out["text"]) == ("walk", "Bolota foi para a praça.") and state_of(con, mine)["energy"] < 80
+    assert (out["pose"], out["text"]) == ("walk", "Bolota foi para a praça.") and state_of(con, mine)["energy"] >= 80  # ir não cansa (ele até descansou um minuto)
     scene = pet.view(con, boss.id, boss, now=T0 + 120)["pet"]["scene"]
     assert (scene["place"], scene["label"], [p["name"] for p in scene["others"]]) == ("praca", "Praça", ["Trovão"])
     met = scene["others"][0]
@@ -1064,13 +1064,13 @@ def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_
     follows.accept(con, friend, boss.id)
     assert [p["name"] for p in pet.ranch(con, boss, now=T0 + 300)] == ["Pipoca", "Trovão"]
     assert pet.view(con, boss.id, boss, now=T0 + 300)["pet"]["places"][1]["pets"] == 2
-    # na praça a alegria cai mais devagar; sem energia ele não viaja; quem morreu some dos lugares
+    # na praça a alegria cai mais devagar; ir de um lugar a outro não gasta energia (nem pede); quem morreu some dos lugares
     assert state_of(con, hers)["place"] == "praca" and row_of(con, hers)["place"] == "praca"
     away = pet.view(con, third.id, third, now=T0 + DAY)["pet"]["needs"]["joy"]
     assert away > pet.view(con, boss.id, boss, now=T0 + DAY)["pet"]["needs"]["joy"]
     patch_state(con, mine, energy=3.0, at=T0 + 300)
-    with pytest.raises(ValueError, match="sem energia"):
-        pet.act(con, boss.id, "ir", "bosque", now=T0 + 301)
+    pet.act(con, boss.id, "ir", "bosque", now=T0 + 301)
+    assert row_of(con, mine)["place"] == "bosque" and round(state_of(con, mine)["energy"]) == 3
     assert pet.ranch(con, boss, now=T0 + 20 * DAY) == [] and theirs
 
 
