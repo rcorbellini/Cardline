@@ -458,8 +458,12 @@ bichinhos dos outros e, sem cuidado, **morre**.
   completar rende a força cheia, moedas e reforça a obediência; ir pela metade rende menos; falhar rende quase nada e
   o deixa frustrado. O jogo fica mais fácil conforme ele pratica (e com a brincadeira da mesma força). O **elogio**
   depois de obedecer e a **bronca** depois de teimar ensinam a rede. "Sozinho" treina sem o jogo: a nota sai do foco dele.
-- **Lugares:** o Rancho (a casa: ele descansa e sara mais rápido, sozinho), a Praça (onde os bichinhos se encontram) e
-  um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
+  O treino é no **Campo de treino**: treinar leva ele até lá (sem gastar energia), e a defesa de onde ele estava para.
+  Cada força tem o seu canto no campo (a pedra de quebrar, a pista, a árvore das frutas, as placas da memória, o muro do
+  escudo, o laguinho do fôlego); com amigos acordados por lá, o treino rende 10% a mais por amigo (até dois), e parado
+  lá ele repete sozinho o último treino, um ponto a cada três horas (até quatro por visita).
+- **Lugares:** o Rancho (a casa: ele descansa e sara mais rápido, sozinho), a Praça (onde os bichinhos se encontram), o
+  Campo de treino (onde ele treina) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
   comida de lá. Ir de um lugar para outro não gasta energia. Fora do rancho aparecem na cena os bichinhos das contas que
   você pode ver e que estão no mesmo lugar: toque num deles para o carinho, o desafio ou o perfil.
 - **Moedas e loja:** as moedas vêm das pipelines, dos treinos completos, das lutas e do carinho nos bichinhos dos

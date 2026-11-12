@@ -541,7 +541,8 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -
 
 
 def places() -> tuple[str, ...]:
-    return tuple(k for k in pet.PLACES if k != "rancho")
+    """Os lugares que têm defesa (e chefão de evento): todos menos a casa e o campo de treino."""
+    return tuple(k for k in pet.PLACES if k in OF)
 
 
 def load(con: sqlite3.Connection, user_id: int, place: str) -> dict:

@@ -1827,6 +1827,16 @@ no painel da fala.
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
   é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **O campo de treino** (12/11/2026, o dono: "o local de treino precisa ser um lugar"): uma cena própria
+  (`PET_SCENES.campo`), de terra batida, com a arquibancada de madeira, o placar e as flâmulas no fundo
+  (`PET_BACKDROPS.arquibancada`), a pista com as raias de giz embaixo (`PET_FLOORS.lanes`) e um canto por força, que é
+  o mini jogo dela de verdade: a pedra rachada (`smash`), a barreira listrada (`hurdle`), a árvore das frutas com a
+  cesta (`fruittree`), as quatro placas da memória que acendem uma de cada vez (`tiles`), o muro com o alvo
+  (`shieldwall`) e o laguinho (`pond`); mais o boneco de palha, os halteres, os barris e os cones. Depois do treino ele
+  aparece no canto da força (`petAtStation`) e faz o exercício dela antes do confete (`PET_DRILL_FX`: as lascas, a
+  poeira, a fruta caindo, a lâmpada, a pedrinha que ele apara, as bolhas). O campo não tem o caminho da defesa (só os
+  lugares de `PET_ROADS` têm). Na aba Treino, a primeira linha diz onde ele treina, com quem e o que ele faz parado
+  lá. A pílula do lugar usa o nome curto (`scene.short`: "Campo · Sol"), porque o comprido cortava no celular.
 - **O chefão de evento** (12/11/2026): ele fica grande no fundo do lugar (o monstrinho chefão em dobro, balançando),
   com a barra de vida em cima; cada combo manda um raio grosso até ele, com o dano em letras de pixel. O painel do evento
   vem primeiro na aba Lugares (`petEventHtml`): onde, até quando, a vida para todo mundo, quanto você bateu, quem mais

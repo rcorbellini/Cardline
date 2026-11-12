@@ -1074,6 +1074,59 @@ def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_
     assert pet.ranch(con, boss, now=T0 + 20 * DAY) == [] and theirs
 
 
+def test_training_happens_at_the_training_ground_where_friends_make_it_pay_more(settings, people):
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Trovão", now=T0)
+    hers = pet.hatch(con, friend.id, None, "Pipoca", now=T0)
+    for pid in (mine, theirs, hers):
+        patch_state(con, pid, **WELL)
+    # o campo é um lugar como os outros, mas sem defesa nem chefão de evento
+    assert "campo" in pet.PLACES and "campo" not in petdefense.places() and "campo" not in petdefense.OF
+    assert all(b["place"] != "campo" for b in (petdefense.boss_at(T0 + k * 3600) for k in range(400)) if b)
+    pet.act(con, boss.id, "ir", "praca", now=T0)
+    assert petdefense.load(con, boss.id, "praca")["since"] == T0
+    # treinar leva ele ao campo (a ida não gasta energia), e a defesa da praça para enquanto ele está lá
+    start = pet.train(con, boss.id, "forca", now=T0 + 60)
+    assert start["went"] and start["text"].startswith("Bolota foi para o Campo de treino.") and row_of(con, mine)["place"] == "campo"
+    assert petdefense.load(con, boss.id, "praca")["since"] is None and petdefense.view(con, boss, T0 + 120)["defense"] is None
+    alone = pet.train_finish(con, boss.id, start["game"]["token"], .9, now=T0 + 120)
+    assert alone["together"] == [] and "junto" not in alone["text"] and alone["fx"] == {"kind": "treino", "done": True, "stat": "forca"}
+    # com a terceira acordada no campo (perfil público), o treino rende mais; a amiga, de perfil privado, não conta
+    pet.act(con, third.id, "ir", "campo", now=T0 + 130)
+    pet.act(con, friend.id, "ir", "campo", now=T0 + 130)
+    patch_state(con, mine, energy=100.0, food=90.0)
+    again = pet.train(con, boss.id, "forca", now=T0 + 200)
+    assert not again["went"]  # já estava lá
+    with_friend = pet.train_finish(con, boss.id, again["game"]["token"], .9, now=T0 + 260)
+    assert with_friend["together"] == ["Trovão"] and "Treinou junto de Trovão: +10%." in with_friend["text"]
+    patch_state(con, theirs, sleep_until=T0 + DAY)  # dormindo, não treina junto
+    patch_state(con, mine, energy=100.0, food=90.0)
+    third_try = pet.train(con, boss.id, "forca", now=T0 + 300)
+    assert pet.train_finish(con, boss.id, third_try["game"]["token"], .9, now=T0 + 360)["together"] == []
+    # parado no campo, ele repete sozinho o último treino: um a cada três horas, até quatro por visita
+    before = state_of(con, mine)
+    view = pet.view(con, boss.id, boss, now=T0 + 3 * HOUR + 400)["pet"]
+    assert view["stay"]["drills"] == 1 and view["stay"]["stat"] == "Força" and view["train"]["here"]
+    one = state_of(con, mine)
+    assert one["stats"]["forca"] >= before["stats"]["forca"] + 1 and one["skill"]["forca"] > before["skill"]["forca"]
+    later = pet.view(con, boss.id, boss, now=T0 + 2 * DAY)["pet"]
+    assert later["stay"]["drills"] == pet.DRILLS  # o resto da visita não rende mais
+    # à toa no campo, ele treina mais que no rancho
+    here = pet.habits(row_of(con, mine), state_of(con, mine), T0 + 2 * DAY)["acts"]
+    home = pet.habits(row_of(con, mine), state_of(con, mine) | {"place": "rancho"}, T0 + 2 * DAY)["acts"]
+    assert here["treinar"] > home["treinar"] + 1
+
+
+def test_the_form_a_stage_brings_comes_even_when_the_experience_rose_before_anyone_looked(settings, people):
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    patch_state(con, mine, **WELL, xp=pet.xp_for(5) + 1, level=4)  # virou jovem sem ninguém ver (o treino no campo, a expedição)
+    view = pet.view(con, boss.id, boss, now=T0 + 60)["pet"]
+    assert view["stage"] == "jovem" and view["form"] in pet.STATS and state_of(con, mine)["level"] == 5
+    assert any("ganhou a forma" in line for line in diary(con, mine, "grow"))
+
+
 def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(settings, people):
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
@@ -1179,6 +1232,8 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         patch_state(con, pet_id, **WELL)
         start = client.post("/api/pet/train", json={"stat": "forca"}).json()
         assert start["result"]["did"] == "obedece" and start["result"]["game"]["key"] == "quebra" and start["pet"]["last"] is None
+        assert start["pet"]["place"] == "campo" and start["result"]["went"]  # o treino é no campo: ele foi para lá
+        assert start["result"]["text"].startswith("Fagulha foi para o Campo de treino.") and start["pet"]["train"]["here"]
         end = client.post("/api/pet/train/finish", json={"token": start["result"]["game"]["token"], "score": .9}).json()
         assert end["result"]["done"] and end["result"]["gain"] > 0 and end["pet"]["last"]["did"] == "obedece"
         assert end["pet"]["coins"] == start["pet"]["coins"] + end["result"]["coins"]
@@ -1192,7 +1247,7 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         theirs = {"X-Cardline-Owner": str(boss.id)}
         seen = client.get("/api/pet", headers=theirs).json()
         assert seen["pet"]["name"] == "Fagulha" and not seen["mine"] and "diary" not in seen
-        assert not {"items", "coins", "cares", "places", "last"} & set(seen["pet"]) and seen["pet"]["place_label"] == "Praça"
+        assert not {"items", "coins", "cares", "places", "last", "stay", "train"} & set(seen["pet"]) and seen["pet"]["place_label"] == "Campo de treino"
         assert seen["pet"]["can_cheer"] and not seen["pet"]["can_fight"]
         assert client.post("/api/pet/act", json={"action": "carinho"}, headers=theirs).status_code == 403
         assert client.post("/api/pet/train", json={"stat": "forca"}, headers=theirs).status_code == 403
@@ -1201,9 +1256,9 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert client.post(f"/api/pet/{pet_id}/cheer").json() == {"ok": True}
         assert client.post(f"/api/pet/{pet_id}/cheer").status_code == 429
         assert client.post("/api/pet", json={"name": "Trovão"}).status_code == 201
-        assert [(p["name"], p["place"]) for p in client.get("/api/pet/ranch").json()["pets"]] == [("Fagulha", "praca")]
-        fight = client.post(f"/api/pet/{pet_id}/battle")
-        assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b") and fight.json()["place"] == "praca"
+        assert [(p["name"], p["place"]) for p in client.get("/api/pet/ranch").json()["pets"]] == [("Fagulha", "campo")]
+        fight = client.post(f"/api/pet/{pet_id}/battle")  # a luta é onde o desafiado está: no campo, onde ele treinou
+        assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b") and fight.json()["place"] == "campo"
         assert client.get(f"/api/pet/battles/{fight.json()['id']}").json()["turns"] == fight.json()["turns"]
         assert client.post(f"/api/pet/{pet_id}/battle").status_code == 429
         # a amiga não vê a luta dos outros; e o bichinho dela, de perfil privado, não abre para ninguém

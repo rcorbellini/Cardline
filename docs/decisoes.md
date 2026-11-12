@@ -1774,6 +1774,18 @@ decidido sem perguntar:
   para o que cansa de verdade: o treino, a brincadeira, a luta e as expedições (que são uma atividade de horas, não uma
   ida a um lugar, e continuam gastando). Mudar de lugar virou só estratégia (a defesa, o clima, o elemento, os amigos).
   Cansado, ele só não sai sozinho para passear: a personalidade prefere cochilar.
+- **O campo de treino é um lugar:** o treino deixou de acontecer em qualquer canto. Tocar em Treinar leva ele ao Campo
+  de treino (de graça, como toda ida), e a defesa de onde ele estava para enquanto ele treina: treinar e defender
+  passaram a competir pelo tempo dele, como no jogo de rancho de onde a ideia vem. Em troca, o campo tem o que só ele
+  tem: os amigos acordados que estão lá rendem 10% a mais cada um (até dois), e parado lá ele repete sozinho o último
+  treino (um ponto a cada três horas, até quatro por visita, um pouco de prática e de experiência), que é o jeito
+  idle de treinar. O disciplinado treina o dobro lá e gosta de ir para lá sozinho. O campo não tem defesa nem chefão de
+  evento, e quem está lá aparece para os amigos (é um lugar de todos, como a praça). Cada força tem o seu canto na cena
+  (a pedra de quebrar, a pista, a árvore das frutas, as placas da memória, o muro do escudo, o laguinho do fôlego), e
+  ele aparece no canto da força que acabou de treinar.
+- **A forma da fase não depende de quem olha:** a experiência que sobe longe da tela (a volta da expedição, o treino
+  sozinho no campo) podia fazer a fase passar sem a forma nova chegar. Agora a forma que falta para a fase de agora vem
+  sempre (`_grow`).
 
 ## Em aberto (do dono)
 

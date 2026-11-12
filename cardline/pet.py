@@ -283,10 +283,14 @@ GAMES = {
     "vida": {"key": "folego", "label": "Fôlego", "how": "Segure para subir e solte para descer: mantenha a bolha dentro da faixa."},
 }
 GAME_DONE, GAME_FAIL = .6, .3  # a nota que completa o treino e a que conta como falha
+STATIONS = {"forca": "A pedra de quebrar", "velocidade": "A pista", "destreza": "A árvore das frutas", "inteligencia": "As placas da memória",
+            "defesa": "O muro do escudo", "vida": "O laguinho do fôlego"}  # o canto de cada força no campo de treino
 # os lugares: o rancho é a casa (só o dono o vê lá); nos outros aparecem os bichinhos das contas que a pessoa pode ver
 PLACES = {
     "rancho": {"label": "Rancho", "text": "A casa dele: descansa e sara mais rápido. Aqui ele fica sozinho."},
     "praca": {"label": "Praça", "text": "Onde os bichinhos se encontram: a alegria cai mais devagar."},
+    "campo": {"label": "Campo de treino", "short": "Campo", "text": "Onde ele treina: cada força tem o seu canto. Parado aqui, ele repete sozinho o último "
+                                                  "treino; com amigos por perto, o treino rende mais."},
     "vulcao": {"label": "Vulcão", "element": "brasa", "item": "pimenta", "text": "Quente: dá afinidade com a Brasa e pimentas."},
     "praia": {"label": "Praia", "element": "mare", "item": "alga", "text": "Dá afinidade com a Maré e algas."},
     "bosque": {"label": "Bosque", "element": "folha", "item": "fruta", "text": "Dá afinidade com a Folha e frutas."},
@@ -295,6 +299,9 @@ PLACES = {
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá afinidade com a Rocha e castanhas."},
 }
 HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais forte
+TRAIN_PLACE = "campo"  # o treino é lá: quem treina vai até o campo (ir não gasta energia), e a defesa de onde ele estava para
+DRILL_EVERY, DRILLS = 3 * HOUR, 4  # no campo, parado, ele repete sozinho o último treino: um a cada tanto, até tantos por visita
+TOGETHER_K, TOGETHER_MAX = .1, 2  # treinar com amigos acordados no campo rende tanto a mais por amigo, até tantos
 # o clima: cada lugar tem o seu, que muda a cada `WEATHER_STEP` (igual para todo mundo); cada elemento gosta de uns
 # tempos e não gosta de outros (`LIKES`): gostando, a alegria cai mais devagar, ele descansa mais e bate mais forte na
 # defesa; não gostando, o contrário
@@ -302,6 +309,7 @@ WEATHERS = {"sol": "Sol", "nublado": "Nublado", "chuva": "Chuva", "tempestade": 
             "calor": "Calor", "vento": "Vento"}
 CLIMATE = {
     "rancho": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1}, "praca": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
+    "campo": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
     "vulcao": {"calor": 5, "sol": 2, "nublado": 2, "vento": 1}, "praia": {"sol": 4, "chuva": 2, "vento": 2, "tempestade": 1},
     "bosque": {"chuva": 3, "nevoa": 3, "sol": 3, "nublado": 1}, "pico": {"neve": 4, "tempestade": 3, "vento": 2, "sol": 1},
     "gruta": {"nevoa": 5, "nublado": 3, "chuva": 1}, "pedreira": {"sol": 3, "vento": 3, "calor": 2, "nublado": 2},
@@ -520,6 +528,10 @@ def habits(row: sqlite3.Row, state: dict, now: float) -> dict:
         acts["correr"] += .5 + (.6 if w == "tempestade" else 0) * p["valente"]
     if w == "nevoa":
         acts["explorar"] += 1.0 * p["curioso"]
+    if state["place"] == TRAIN_PLACE:  # no campo, ele treina à toa nos cantos de cada força
+        acts["treinar"] += 1.2 + .6 * p["valente"]
+        acts["poder"] += .3
+        acts["cochilar"] *= .6
     return {"acts": {k: round(v, 2) for k, v in acts.items() if v > 0}, "traits": p, "will": will(state),
             "rhythm": rhythm(row, state, p), "weather": like}
 
@@ -766,8 +778,24 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             state["items"][key] = state["items"].get(key, 0) + 1
         if finds > 0:
             stay["finds"] += finds
+    if state["place"] == TRAIN_PLACE and not state["dead"]:  # no campo, parado, ele repete sozinho o último treino
+        drills = min(DRILLS, int(max(0.0, now - stay["at"]) // DRILL_EVERY)) - stay.get("drills", 0)
+        if drills > 0:
+            stat = drill_stat(state)
+            for _ in range(drills):
+                _gain(state, stat, 1)
+                state["skill"][stat] = round(min(1.0, state["skill"][stat] + .01), 3)
+                state["trained"][stat] = round(state["trained"][stat] + .2, 2)
+                state["xp"] += 1
+            stay["drills"] = stay.get("drills", 0) + drills
     state["at"] = max(state["at"], state["dead"]["at"] if state["dead"] else now)
     return state
+
+
+def drill_stat(state: dict) -> str:
+    """O que ele treina sozinho no campo: o último treino que o dono pediu (ou, sem nenhum, o que ele mais treinou)."""
+    last = state.get("last") or {}
+    return last["stat"] if last.get("stat") in STATS else max(STATS, key=lambda s: (state["trained"][s], s))
 
 
 def asleep(state: dict, now: float) -> bool:
@@ -906,10 +934,12 @@ def _gain(state: dict, stat: str, amount: float) -> int:
     return state["stats"][stat] - before
 
 
-def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, now: float) -> None:
-    """A passagem de fase, com a forma que ela traz: jovem, a da força mais treinada; adulto, a marca do jeito como foi
-    criado; veterano, a segunda forma."""
+def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, now: float) -> bool:
+    """O nível e a passagem de fase, com a forma que ela traz: jovem, a da força mais treinada; adulto, a marca do jeito
+    como foi criado; veterano, a segunda forma. A forma que falta para a fase de agora vem sempre, mesmo quando a
+    experiência subiu antes de alguém olhar (o treino sozinho no campo, a volta da expedição). Devolve se algo mudou."""
     level, had = level_of(state["xp"]), state.get("level") or 1
+    changed = level > had
     if level > had:  # cada nível novo dá força em tudo; a cada cinco, um talento para aprender
         for stat in STATS:
             _gain(state, stat, (level - had) * LEVEL_GAIN)
@@ -920,8 +950,10 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
                 _event(con, row, "level", f"{row['name']} chegou ao nível {n} e pode aprender um talento.", now)
         _settle(con, row, state, now)
     key, label, _, _ = stage_of(state["xp"])
-    if key == before:
-        return
+    missing = (key != "filhote" and not state["form"]) or (key in ("adulto", "veterano") and not state["style"]) \
+        or (key == "veterano" and not state["form2"])
+    if key == before and not missing:
+        return changed
     ranked = sorted(STATS, key=lambda s: (-state["trained"][s], -state["stats"][s]))
     text = f"{row['name']} cresceu: agora é {label.lower()}."
     if key != "filhote" and not state["form"]:
@@ -935,6 +967,7 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
         text = f"{row['name']} virou veterano e ganhou a segunda forma, de {FORMS[state['form2']]}."
     _event(con, row, "grow", text, now)
     _awaken(con, row, state, now)
+    return True
 
 
 # --- morrer ---------------------------------------------------------------------------------------
@@ -1791,6 +1824,22 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
     return None
 
 
+def company(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[sqlite3.Row]:
+    """Quem está com ele agora: os bichinhos acordados (e não na expedição) das contas que o dono pode ver, no mesmo
+    lugar. No rancho, ninguém (é a casa)."""
+    user = auth.get_user(con, row["user_id"])
+    ids = (feed.visible(con, user) - {row["user_id"]}) if user and state["place"] != "rancho" else set()
+    if not ids:
+        return []
+    out = []
+    for other in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))}) ORDER BY id",
+                             (state["place"], *ids)).fetchall():
+        theirs = _open(other, now)
+        if not theirs["dead"] and not asleep(theirs, now) and not theirs.get("trip"):
+            out.append(other)
+    return out
+
+
 def _cheered(con: sqlite3.Connection, pet_id: int, visitor: int, now: float) -> bool:
     return con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'visit' AND ref = ?",
                        (pet_id, f"{visitor}:{_day(now)}")).fetchone() is not None
@@ -1890,8 +1939,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
             helped |= petdefense.collect_boss(con, row, state, now)  # o prêmio do chefão de evento
-            if fought or helped:
-                _grow(con, row, state, before, now)
+            moved |= _grow(con, row, state, before, now)  # o nível que a defesa, a ajuda ou o treino sozinho no campo trouxeram
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
                 _save(con, row, state, now)
                 row = con.execute("SELECT * FROM pets WHERE id = ?", (row["id"],)).fetchone()
@@ -1945,7 +1993,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
-        "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
+        "scene": {"place": place, "label": PLACES[place]["label"], "short": PLACES[place].get("short", PLACES[place]["label"]),
+                  "element": PLACES[place].get("element"),
                   "weather": {"key": weather(place, now), "label": WEATHERS[weather(place, now)], "like": weather_like(row["element"], weather(place, now)),
                               "until": _iso((int(now // WEATHER_STEP) + 1) * WEATHER_STEP)},
                   "boss": event if event and event["place"] == place else None,
@@ -1986,7 +2035,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         stay = state["stay"]
         spot = PLACES[place]
         pet["stay"] = ({"finds": stay["finds"], "item": ITEMS[spot["item"]]["label"], "max": STAY_FINDS, "aff": stay["aff"],
-                        "element": ELEMENTS[spot["element"]]["label"]} if spot.get("element") else None)
+                        "element": ELEMENTS[spot["element"]]["label"]} if spot.get("element") else
+                       {"drills": stay.get("drills", 0), "max": DRILLS, "stat": STAT_LABELS[drill_stat(state)], "every": DRILL_EVERY / HOUR}
+                       if place == TRAIN_PLACE else None)
+        pet["train"] = {"place": TRAIN_PLACE, "label": PLACES[TRAIN_PLACE]["label"], "here": place == TRAIN_PLACE, "bonus": TOGETHER_K,
+                        "max": TOGETHER_MAX, "stations": {s: STATIONS[s] for s in STATS}}
         pet["last"] = ({"stat": last["stat"], "label": STAT_LABELS[last["stat"]], "did": last["did"]}
                        if last and not last["judged"] and now - last["at"] <= JUDGE else None)
         pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?",
@@ -2390,7 +2443,8 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
         if state["energy"] >= WANDER_ENERGY and roll < wander:  # o curioso e o arisco saem sozinhos do lugar (cansado, não)
             options = [k for k in PLACES if k != place]
             home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)
-            dest = rng.choices(options, [3 if k == home else 1.5 if k == "praca" else 1 for k in options])[0]
+            dest = rng.choices(options, [3 if k == home else 2 if k == TRAIN_PLACE and p["disciplinado"] else 1.5 if k == "praca" else 1
+                                         for k in options])[0]
             was = place
             _travel(con, row, state, dest, t)
             why = "é curioso" if p["curioso"] >= p["arisco"] else "é arisco"
@@ -2408,9 +2462,11 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
         if p["disciplinado"] and roll < .35 * w:  # o disciplinado treina sozinho a força do talento dele
             talent = aptitude(row["seed"], state.get("rarity", "comum"))
             stat = max(STATS, key=lambda s_: (talent[s_], s_))
-            state["skill"][stat] = round(min(1.0, state["skill"][stat] + .01), 3)
-            state["trained"][stat] = round(state["trained"][stat] + .2, 2)
-            _event(con, row, "will", f"{name} treinou {STAT_LABELS[stat].lower()} sozinho: ele é disciplinado.", t, ref=f"pratica:{_day(t)}")
+            camp = place == TRAIN_PLACE  # no campo, a prática rende o dobro
+            state["skill"][stat] = round(min(1.0, state["skill"][stat] + (.02 if camp else .01)), 3)
+            state["trained"][stat] = round(state["trained"][stat] + (.4 if camp else .2), 2)
+            _event(con, row, "will", f"{name} treinou {STAT_LABELS[stat].lower()} sozinho{' no campo' if camp else ''}: ele é disciplinado.", t,
+                   ref=f"pratica:{_day(t)}")
             changed = True
     return changed
 
@@ -2467,17 +2523,21 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
     if state["energy"] < TRAIN_ENERGY:
         raise ValueError(f"{name} está sem energia para treinar. {_rest_hint(state)}")
+    went = ""
+    if state["place"] != TRAIN_PLACE:  # o treino é no campo: ele vai até lá (ir não gasta energia), e a defesa de onde estava para
+        _travel(con, row, state, TRAIN_PLACE, now)
+        went = f"{name} foi para o {PLACES[TRAIN_PLACE]['label']}. "
     activity = _brain(row, state, senses(state, now, comando=1.0), state["n"] + 1)
     did = activity.winner(petbrain.DECIDE) or "teima"
     rng = _rng(row, state)
     trace = petbrain.trace(activity, did)
-    out: dict = {"did": did, "brain": _monitor(activity, petbrain.DECIDE), "gain": 0}
+    out: dict = {"did": did, "brain": _monitor(activity, petbrain.DECIDE), "gain": 0, "went": bool(went)}
     if did == "teima":
         state["last"] = {"at": now, "stat": stat, "did": did, "trace": trace, "judged": False}
         state["game"] = None
         state["energy"] = _clamp(state["energy"] - 6)
         state["joy"] = _clamp(state["joy"] + 2)
-        out.update(pose="angry", text=f"{name} teimou e não treinou. Uma bronca agora ensina.")
+        out.update(pose="angry", text=f"{went}{name} teimou e não treinou. Uma bronca agora ensina.", fx={"kind": "teima"})
     else:
         swap = None
         balk = personality(row["seed"], state)["teimoso"] * will(state)
@@ -2495,15 +2555,16 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
             with con:
                 _save(con, row, state, now)
             score = _clamp(.3 + .5 * focus + .2 * state["skill"][stat] + rng.uniform(-.1, .1), 0, .85)
-            done = train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"]}
+            done = train_finish(con, user_id, state["game"]["token"], score, now) | {"did": did, "brain": out["brain"], "went": bool(went)}
             if swap:
                 done["text"] = f"Ele é teimoso: foi treinar {STAT_LABELS[swap].lower()} em vez de {out['swap']['asked_label'].lower()}. " + done["text"]
                 done["swap"] = out["swap"]
+            done["text"] = went + done["text"]
             return done
         game = GAMES[stat]
-        out.update(pose="watch", text=(f"{name} obedeceu, mas do jeito dele: foi treinar {STAT_LABELS[stat].lower()} em vez de "
-                                       f"{out['swap']['asked_label'].lower()}. Ele é teimoso. Agora é com você: {game['label']}.") if swap else
-                   f"{name} obedeceu. Agora é com você: {game['label']}.",
+        out.update(pose="watch", text=went + ((f"{name} obedeceu, mas do jeito dele: foi treinar {STAT_LABELS[stat].lower()} em vez de "
+                                               f"{out['swap']['asked_label'].lower()}. Ele é teimoso. Agora é com você: {game['label']}.") if swap else
+                                              f"{name} obedeceu. Agora é com você: {game['label']}."),
                    game={"stat": stat, "stat_label": STAT_LABELS[stat], "key": game["key"], "label": game["label"], "how": game["how"],
                          "ease": state["game"]["ease"], "token": state["game"]["token"], "seed": rng.randrange(2 ** 31)})
     with con:
@@ -2528,7 +2589,10 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     second = ELEMENTS[state["element2"]] if state["element2"] else None
     pull = PULL if element["pull"] == stat else DAMP if element["damp"] == stat else PULL2 if second and second["pull"] == stat else 1.0
     rng = _rng(row, state)
-    gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"], state.get("rarity", "comum"))[stat] * pull * (.25 + score) * rng.uniform(.9, 1.1))
+    mates = [m["name"] for m in company(con, row, state, now)][:TOGETHER_MAX] if state["place"] == TRAIN_PLACE else []
+    together = 1 + TOGETHER_K * len(mates)  # treinar junto rende mais
+    gain = _gain(state, stat, 6 * stage_of(state["xp"])[3] * aptitude(row["seed"], state.get("rarity", "comum"))[stat] * pull * (.25 + score)
+                 * together * rng.uniform(.9, 1.1))
     state["skill"][stat] = round(min(1.0, state["skill"][stat] + (.06 if done else .02)), 3)
     state["trained"][stat] = round(state["trained"][stat] + .5 + score, 2)
     state["xp"] += XP["treino"] if done else XP["treino_meio"]
@@ -2536,7 +2600,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     state["game"] = None
     what = STAT_LABELS[stat].lower()
     out: dict = {"did": "obedece", "brain": None, "gain": gain, "score": round(score, 2), "done": done,
-                 "fx": {"kind": "treino", "done": done}}
+                 "fx": {"kind": "treino", "done": done, "stat": stat}, "together": mates}
     if done:
         coins = round(1 + 3 * score)
         state["coins"] += coins
@@ -2552,6 +2616,8 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
         out.update(pose="sad", text=f"O treino não deu certo: só +{gain} de {what}, e {name} ficou frustrado.")
     else:
         out.update(pose="attack", text=f"{name} treinou pela metade: +{gain} de {what}. Um elogio agora ensina.")
+    if mates:
+        out["text"] += f" Treinou junto de {_names(mates)}: +{round((together - 1) * 100)}%."
     with con:
         _grow(con, row, state, before, now)
         _save(con, row, state, now)

@@ -267,6 +267,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   depende dela (`docs/decisoes.md`). `solo` pula o jogo, com a nota tirada do foco.
 - **Os lugares** (`PLACES`): o lugar fica no estado e na coluna `pets.place`. `view` devolve em `scene` os bichinhos
   das contas que quem olha pode ver (`feed.visible`) e que estão no mesmo lugar, até 6. No rancho não aparece ninguém.
+  O treino é num lugar, o campo (`TRAIN_PLACE`): `train` leva ele até lá antes (com `_travel`, que para a defesa de onde
+  ele estava), `train_finish` dá mais com os amigos acordados de lá (`company`), e parado lá `advance` repete o último
+  treino sozinho (`drill_stat`, contado em `state.stay.drills`). O campo e o rancho não têm defesa (`petdefense.OF`).
 - **As pipelines** entram pela leitura do dono (`pet.absorb`, em `GET /api/pet`): as `runs` que terminaram ou falharam
   desde o nascimento, uma vez cada (`pet_events`, `UNIQUE (pet_id, kind, ref)`), até 20 por leitura. Vale também para
   as pipelines da linha de comando, e o `pipeline.py` não sabe do bichinho.
