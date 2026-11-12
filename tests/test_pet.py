@@ -918,6 +918,55 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     assert level["n"] == 5 and level["from"] == pet.xp_for(5) and level["to"] == pet.xp_for(6) and level["xp"]["treino"] == 6
 
 
+def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, people):
+    from cardline import petpower
+    con, boss, friend, _ = people
+    pet_id = pet.hatch(con, boss.id, None, "Aluno", now=T0)
+    with con:
+        con.execute("UPDATE pets SET element = 'raio' WHERE id = ?", (pet_id,))
+    # no nível 5 vem a oferta: o talento do elemento e dois dos outros; o dono escolhe e ensina
+    patch_state(con, pet_id, **WELL, xp=pet.xp_for(5) - 1, level=4, aff={"raio": 20.0})
+    pet.act(con, boss.id, "brincar", "bola", now=T0 + 1)
+    offer = state_of(con, pet_id)["offers"][0]
+    assert offer["level"] == 5 and len(offer["options"]) == 3 and offer["options"][0] == "corrente_longa"
+    assert "pode aprender um talento" in diary(con, pet_id, "level")[-1]
+    with pytest.raises(ValueError, match="não está entre"):
+        pet.act(con, boss.id, "talento", "fogo_vivo", now=T0 + 2)
+    pick = offer["options"][1]
+    out = pet.act(con, boss.id, "talento", pick, now=T0 + 3)
+    state = state_of(con, pet_id)
+    assert state["talents"] == [pick] and state["offers"] == [] and out["fx"]["kind"] == "talento"
+    with pytest.raises(ValueError, match="não tem talento"):
+        pet.act(con, boss.id, "talento", pick, now=T0 + 4)
+    # o talento muda a defesa e deixa a marca no corpo
+    plain = petdefense.fighter(row_of(con, pet_id), state | {"talents": []}, None, T0, True, "praca")
+    sharp = petdefense.fighter(row_of(con, pet_id), state | {"talents": ["aguia", "impeto", "duplo"]}, None, T0, True, "praca")
+    assert sharp["reach"] == pytest.approx(plain["reach"] * 1.3, abs=.02) and sharp["rate"] > plain["rate"] and sharp["double"] == .2
+    assert petdefense.signature([plain]) != petdefense.signature([sharp])
+    view = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]
+    assert [t["key"] for t in view["talents"]["learned"]] == [pick] and view["talents"]["next"] == 10
+    bare = petart.sprite(5, "raio", "adulto", poses=("idle",))["frames"]["idle"][0]
+    assert petart.sprite(5, "raio", "adulto", poses=("idle",), talents=["alvo"])["frames"]["idle"][0] != bare
+    # o Golpe duplo aparece como dois golpes no mesmo instante
+    double = petdefense.simulate("praca", 20, [dict(sharp, double=1.0)], record=True)["shots"]
+    assert any(a[0] == b[0] and a[2] == b[2] and a[4] in (0, 1) and b[4] in (0, 1) for a, b in zip(double, double[1:]))
+    # o teimoso crescido escolhe sozinho, pelo gosto dele, e o dono fica sabendo
+    patch_state(con, pet_id, xp=pet.xp_for(10) - 1, level=9, respect=0.0, style="mimado", energy=100.0, sleep_until=0.0)
+    assert pet.chooser(state_of(con, pet_id) | {"xp": pet.xp_for(10)}) == "ele"
+    pet.act(con, boss.id, "brincar", "cabo", now=T0 + 6)
+    state = state_of(con, pet_id)
+    assert len(state["talents"]) == 2 and state["offers"] == [] and "escolheu sozinho" in diary(con, pet_id, "talent")[-1]
+    assert "escolheu sozinho" in notes(con, boss.id)[-1]
+    # quem já existia ganha as ofertas dos níveis que já passou
+    old = pet.hatch(con, friend.id, None, "Antigo", now=T0)
+    raw = state_of(con, old) | {"xp": pet.xp_for(12), "level": 12}
+    raw.pop("talents"), raw.pop("offers")
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(raw), old))
+    assert [o["level"] for o in pet._stored(row_of(con, old), T0)["offers"]] == [5, 10]
+    assert petpower.mods(["foco", "foco"])["every"] == -2 and petpower.offer(1, "brasa", 5, list(petpower.TALENTS)) == []
+
+
 def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_raised(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
@@ -934,7 +983,7 @@ def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_ra
     pet.act(con, boss.id, "brincar", "enigma", now=T0 + 1)
     view = pet.view(con, boss.id, boss, now=T0 + 1)
     assert (view["pet"]["stage"], view["pet"]["style"], view["pet"]["kind"]) == ("adulto", "mimado", "Alado Dengoso")
-    assert "Dengoso" in view["diary"][0]["text"] and view["pet"]["sprite"]["frames"]["idle"][0] != young
+    assert any("Dengoso" in e["text"] for e in view["diary"][:4]) and view["pet"]["sprite"]["frames"]["idle"][0] != young  # (o mimado crescido já escolhe talento sozinho)
     # veterano: a segunda forma, da segunda força mais treinada
     patch_state(con, pet_id, xp=pet.STAGES[3][2] - 1, energy=100.0)
     pet.act(con, boss.id, "brincar", "danca", now=T0 + 2)

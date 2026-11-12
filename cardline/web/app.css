@@ -2232,6 +2232,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petxp { display: grid; gap: 4px; margin: 2px 0 10px; }
 .petxphead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .petxphead small { color: var(--muted); text-align: right; }
+.pettalentnew { justify-self: start; font-size: 13px; }
 .petlogcombo { display: inline-block; width: 5px; height: 5px; margin-left: 3px; border-radius: 50%; background: currentColor; opacity: .7; vertical-align: middle; }
 .petshoplist.petbeasts li { padding: 8px 0; }
 .petbeasts li.later { opacity: .55; }

@@ -2133,7 +2133,7 @@ const petBannerText = () => PET.banner && performance.now() < PET.banner.until ?
 
 // -- o que cada cuidado faz na cena: a comida na boca, a bola quicando, a mão do cafuné, a nuvem do castigo. Cada efeito
 //    desenha atrás (back) e na frente (front) do bichinho e pode mudar a pose e o lugar dele por uns quadros
-const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 26, visita: 20, vestir: 16, teima: 22 };
+const PET_FX_LEN = { comer: 30, brincar: 34, carinho: 28, bronca: 26, acordar: 14, treino: 26, visita: 20, vestir: 16, teima: 22, talento: 24 };
 const petArc = (k, n, h) => -Math.round(Math.abs(Math.sin(k / n * Math.PI)) * h);  // o pulo: sobe e desce em n quadros
 const PET_TOPS = new WeakMap();
 function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (o filhote é baixinho dentro do quadro)
@@ -2142,6 +2142,10 @@ function petTopRow(sprite) {  // a primeira linha desenhada: o alto da cabeça (
   return PET_TOPS.get(f);
 }
 const PET_FX = {  // cada um recebe o efeito, o quadro (k) e o bichinho; back/front/over desenham com (ctx, x, y, W, top)
+  talento(fx, k) {  // aprendeu um talento: as estrelas sobem em volta dele, e ele pula
+    return { pose: k < 18 ? 'happy' : 'idle', dy: petArc(k, 8, 3),
+             front: (c, x, y, W, top) => { for (let i = 0; i < 6; i++) petGlyph(c, PET_GLYPHS.star, x - 2 + (i * 5) % 26, top + 16 - ((k * 2 + i * 7) % 26), i % 2 ? '#fff0b4' : '#f2b632'); } };
+  },
   comer(fx, k, a) {
     const bites = Math.min(3, Math.floor(k / 7)), food = petFood(fx.arg), spec = PET_FOODS[fx.arg] || {}, crumb = spec.crumb || '#d9a05b';
     const sour = fx.taste === 'detesta' || fx.taste === 'torce o nariz' || fx.arg === 'remedio';
@@ -2701,16 +2705,17 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
     ${PET.menu && !p.asleep ? petMenuHtml(p) : ''}` : '';
   return `<p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>${picked}
     <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
-    ${petXpHtml(p)}
+    ${petXpHtml(p, d.mine)}
     ${visit}${dock}`;
 }
-function petXpHtml(p) {  // a experiência: o nível, o quanto falta para o próximo e a próxima fase
+function petXpHtml(p, mine = false) {  // a experiência: o nível, o quanto falta para o próximo e a próxima fase
   const L = p.level;
   if (!L) return '';
+  const learn = mine && p.talents?.offer ? `<button type="button" class="linkbtn pettalentnew" data-pettab="ficha">Talento novo para ensinar</button>` : '';
   const span = Math.max(1, L.to - L.from), done = Math.max(0, Math.min(span, p.xp - L.from));
   return `<div class="petxp" role="meter" aria-label="Experiência: nível ${L.n}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${done}">
     <span class="petxphead"><b>Nível ${nint(L.n)}</b><small class="num">${nint(done)} de ${nint(span)} XP${p.next ? ` · ${esc(p.next.label)} no nível ${nint(p.next.level)}` : ''}</small></span>
-    <span class="petstatbar"><i style="width:${(done / span * 100).toFixed(1)}%"></i></span></div>`;
+    <span class="petstatbar"><i style="width:${(done / span * 100).toFixed(1)}%"></i></span>${learn}</div>`;
 }
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
@@ -2790,6 +2795,19 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
     ${kvHead('Combos')}<ul class="petshoplist petpersona">${rows}</ul>
     <p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, os dois soltam juntos: o combo soma a força dos dois e tem o efeito do par.</p></section>`;
 }
+function petTalentsHtml(p, mine) {  // os talentos: os aprendidos, a escolha da vez (o dono ensina; o teimoso escolhe sozinho) e quando vem o próximo
+  const T = p.talents;
+  if (!T) return '';
+  const row = (t, act) => `<li><span class="petoptname"><b>${esc(t.label)}</b><small>${esc(t.text)}</small></span>${act || ''}</li>`;
+  const offer = mine && T.offer ? `${kvHead(`Nível ${nint(T.offer.level)}: escolha o que ensinar`)}
+    <ul class="petshoplist petpersona">${T.offer.options.map(o => row(o, `<button type="button" class="btn ghost small" data-pet-act="talento" data-arg="${o.key}">Ensinar</button>`)).join('')}</ul>
+    ${T.offer.more ? `<p class="kvnote">Depois deste, ${T.offer.more === 1 ? 'mais um espera' : `mais ${nint(T.offer.more)} esperam`}.</p>` : ''}` : '';
+  const learned = T.learned.map(t => row(t)).join('');
+  const who = T.chooser === 'ele' ? 'Ele é teimoso: escolhe sozinho, pelo gosto dele, e o diário conta.' : 'Você escolhe entre três; cada um deixa uma marca no corpo.';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3>${T.learned.length ? `<span class="kindchip">${plural(T.learned.length, 'talento', 'talentos')}</span>` : ''}</div>
+    ${offer}${learned ? `${offer ? kvHead('Aprendidos') : ''}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
+    <p class="kvnote">A cada ${nint(T.every)} níveis ele aprende um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.</p></section>`;
+}
 function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
   const rows = [
@@ -2808,6 +2826,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <p class="kvnote">O elemento muda com o que ele come, com os lugares onde fica e com as cartas das pipelines. A forma muda a cada fase.</p></section>
     ${petPersonaHtml(p)}
+    ${petTalentsHtml(p, d.mine)}
     ${petPowerHtml(p)}
     ${d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`}
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>

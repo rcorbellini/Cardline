@@ -106,6 +106,61 @@ def combo(a: str | None, b: str | None) -> dict:
     return {"key": k, "label": label, "text": text, "fx": dict(fx)}
 
 
+# --- os talentos ----------------------------------------------------------------------------------
+# A cada `TALENT_EVERY` níveis ele aprende um: o que muda na defesa (`mod`), o traço que gosta dele (o teimoso escolhe
+# pelo gosto) e a marca que deixa no corpo (`petart`). Os do elemento deixam o golpe e o poder dele mais fortes.
+TALENT_EVERY = 5
+TALENTS = {
+    "duplo": {"label": "Golpe duplo", "text": "Um golpe em cada cinco sai dobrado.", "trait": "valente", "mod": {"double": .2}, "mark": "pulseira"},
+    "aguia": {"label": "Olho de águia", "text": "Alcança 30% mais longe.", "trait": "curioso", "mod": {"reach": 1.3}, "mark": "monoculo"},
+    "certeiro": {"label": "Golpe certeiro", "text": "Dez pontos a mais de crítico.", "trait": "disciplinado", "mod": {"crit": .1}, "mark": "alvo"},
+    "impeto": {"label": "Ímpeto", "text": "Bate 15% mais rápido.", "trait": "arisco", "mod": {"rate": 1.15}, "mark": "riscos"},
+    "foco": {"label": "Foco", "text": "O poder sai um golpe antes.", "trait": "sereno", "mod": {"every": -1}, "mark": "testa"},
+    "pedra": {"label": "Pele de pedra", "text": "A lentidão em volta dele dobra.", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
+    "brilho": {"label": "Brilho", "text": "O poder bate 30% mais forte.", "trait": "mimado", "mod": {"splash": 1.3}, "mark": "estrela"},
+    "fogo_vivo": {"label": "Fogo vivo", "element": "brasa", "text": "O fogo do golpe e do poder dura quase o dobro.", "mod": {"fx": 1.8}, "mark": "emblema"},
+    "mare_cheia": {"label": "Maré cheia", "element": "mare", "text": "A água molha e empurra 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+    "raiz_funda": {"label": "Raiz funda", "element": "folha", "text": "O golpe enrosca o dobro de vezes, e o cipó prende mais.",
+                   "mod": {"fx": 1.5, "basic_chance": .4}, "mark": "emblema"},
+    "corrente_longa": {"label": "Corrente longa", "element": "raio", "text": "O raio salta em mais dois.", "mod": {"chain": 2}, "mark": "emblema"},
+    "pavor": {"label": "Pavor", "element": "sombra", "text": "A marca dura 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+    "avalanche": {"label": "Avalanche", "element": "rocha", "text": "A rachadura e o tremor duram 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+}
+NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "slow": 1.0, "splash": 1.0, "fx": 1.0, "chain": 0, "basic_chance": 0.0}
+
+
+def mods(talents: list[str]) -> dict:
+    """O que os talentos aprendidos somam (ou multiplicam) na defesa."""
+    out = dict(NO_MOD)
+    for key in talents:
+        for name, value in TALENTS.get(key, {}).get("mod", {}).items():
+            if name in ("reach", "rate", "slow", "splash", "fx"):
+                out[name] *= value
+            elif name == "basic_chance":
+                out[name] = max(out[name], value)
+            else:
+                out[name] += value
+    return out
+
+
+def offer(seed: int, element: str | None, level: int, taken: list[str]) -> list[str]:
+    """Os talentos que ele pode aprender neste nível: o do elemento dele (se ainda não tem) e dois dos outros, sorteados
+    pela semente e pelo nível (refazer dá o mesmo)."""
+    import random
+    rng = random.Random(f"{seed}:talento:{level}")
+    mine = [k for k, t in TALENTS.items() if t.get("element") == element and k not in taken]
+    rest = [k for k, t in TALENTS.items() if not t.get("element") and k not in taken]
+    rng.shuffle(rest)
+    return (mine[:1] + rest)[:3] if mine else rest[:3]
+
+
+def preferred(options: list[str], traits: dict[str, float], seed: int) -> str:
+    """O que ele escolhe sozinho: o talento do traço mais forte dele (o do elemento vale metade)."""
+    import random
+    rng = random.Random(f"{seed}:gosto-talento")
+    return max(options, key=lambda k: (traits.get(TALENTS[k].get("trait", ""), .5), rng.random()))
+
+
 LABELS = {"brasa": "Brasa", "folha": "Folha", "rocha": "Rocha", "raio": "Raio", "mare": "Maré", "sombra": "Sombra", "neutro": "Estrela"}
 
 

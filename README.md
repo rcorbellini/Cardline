@@ -397,6 +397,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   (+6 completo, +3 sem completar), as brincadeiras (+2), as pipelines (+8), as lutas (+6, +3 perdendo) e cada nível
   novo da defesa (+1). Cada nível dá +1 em todas as forças. A barra fica embaixo das outras quatro, com o nível, o que
   falta e quando vem a próxima fase; o "+3 XP" sobe do bichinho na cena, e o nível novo solta estrelas.
+- **Talentos:** a cada cinco níveis ele aprende um, entre três (o do elemento dele e dois dos outros): Golpe duplo,
+  Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
+  funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
+  escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
 - **Formas:** ele passa de Filhote a Jovem no nível 5 (ganha a forma da força que mais treinou: Robusto,
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).

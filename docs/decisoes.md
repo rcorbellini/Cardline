@@ -1725,6 +1725,12 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   (era 50%). O desenho cresceu junto, com a carga antes, o tremor e o clarão. O muro subiu pouco (um bichinho de força
   300 sozinho foi de uns 44 para uns 46; com um amigo, para uns 57) e, com as moedas por nível menores, a economia não
   dispara. A assinatura do time virou "poderes2;", e quem segurava um muro simula de novo.
+- **Os talentos** (12/11/2026, o dono aprovou as sete ideias da rodada anterior). A cada cinco níveis, três para
+  escolher: o do elemento dele (se ainda não tem) e dois dos outros, sorteados pela semente e pelo nível. A
+  personalidade decide quem escolhe: o teimoso (ou o arisco), crescido, escolhe sozinho pelo traço mais forte e o
+  diário e o sino contam; com os outros, quem escolhe é o dono, e a escolha espera o tempo que for. Quem já existia
+  ganhou as ofertas dos níveis que já tinha passado (o do dono, nível 36, tem sete para escolher). Os talentos mexem
+  só na defesa (o alcance, o ritmo, o crítico, o poder, o efeito do elemento), não na luta entre bichinhos.
 
 ## Em aberto (do dono)
 

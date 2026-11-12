@@ -1823,6 +1823,10 @@ no painel da fala.
   Na cena, o "+3 XP" sobe do bichinho em letras de pixel com contorno (`petText`, as letras `d0`…`dN` de
   `PET_GLYPHS`), e o nível novo solta estrelas douradas e põe "Nível N!" na pílula de baixo (`petXpWatch` compara a
   experiência de cada resposta com a anterior).
+- **Os talentos** (12/11/2026): o painel "Talentos" da ficha mostra a escolha da vez com **Ensinar** (`ghost`) em cada
+  uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
+  embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
+  é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
 - **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
   passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
 - **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o

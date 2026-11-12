@@ -123,13 +123,17 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     cond = (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0)
     home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
     awake = not pet.asleep(state, now)
+    talents = sorted(state.get("talents") or [])
+    m = petpower.mods(talents)  # os talentos aprendidos
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
             "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will), 3) if awake else 0.0,
-            "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will), 3), "reach": round(9 + stats["destreza"] / 45, 2),
-            "crit": round(min(.4, stats["destreza"] / 2500), 3), "every": max(3, 7 - int(stats["inteligencia"] // 150)),
-            "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home, 3) if awake else 0.0,
-            "slow": round(min(.35, stats["defesa"] / 2000), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0}
+            "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"], 3),
+            "reach": round((9 + stats["destreza"] / 45) * m["reach"], 2),
+            "crit": round(min(.5, stats["destreza"] / 2500 + m["crit"]), 3), "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"]),
+            "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
+            "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"]), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0,
+            "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents}
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -156,8 +160,8 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
 
 def signature(fighters: list[dict]) -> str:
     """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
-    return "poderes2;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:"
-                                 f"{f['element']}:{f['element2']}" for f in fighters)
+    return "talentos;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:"
+                                  f"{f['element']}:{f['element2']}:{','.join(f.get('talents', []))}" for f in fighters)
 
 
 def _edge(f: dict, m: dict) -> float:
@@ -275,8 +279,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         for m in active:
             if m["hp"] > 0 and abs(m["x"] - target["x"]) <= petpower.POWER_RADIUS:
                 hurt(m, f["splash"] * petpower.POWER_K * _edge(f, m), j, 2)
-        hops = chain(fx.pop("chain", 0), target, f["splash"] * CHAIN_K, j)
-        effects(fx, target["x"], petpower.POWER_RADIUS, f["splash"], j, f, petpower.POWER_LONG)
+        hops = chain(fx.pop("chain", 0) + (f.get("chain_add", 0) if "chain" in petpower.power(f["element"])["fx"] else 0), target, f["splash"] * CHAIN_K, j)
+        effects(fx, target["x"], petpower.POWER_RADIUS, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
         fired += 1
         if record:
             powers.append([round(t, 1), j, round(target["x"], 1), f["element"] or "neutro", hops])
@@ -366,14 +370,18 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
             armor = target["armor"] * (crack[1] if crack else 1.0)
             dmg = f["dmg"] * _edge(f, target) * (1 - armor) * (2 if crit else 1)
             hurt(target, dmg, i, 1 if crit else 0)
+            if f.get("double") and target["hp"] > 0 and rng.random() < f["double"]:  # o Golpe duplo
+                hurt(target, dmg, i, 1 if crit else 0)
             hit = petpower.basic(f["element"])  # o golpe do elemento: o efeito pequeno de cada acerto
-            if hit["fx"] and (not hit.get("chance") or rng.random() < hit["chance"]):
+            chance = max(hit.get("chance", 1.0), f.get("basic_chance", 0.0))
+            if hit["fx"] and (chance >= 1 or rng.random() < chance):
                 fx = dict(hit["fx"])
                 if fx.pop("chain", 0) and target["hp"] > 0:
-                    near = [m for m in active if m["hp"] > 0 and m is not target and abs(m["x"] - target["x"]) <= CHAIN_REACH / 2]
-                    if near:
-                        hurt(min(near, key=lambda m: (abs(m["x"] - target["x"]), m["id"])), dmg * petpower.BASIC_CHAIN, i, 6)
-                affect(target, fx, dmg, i, _edge(f, target))
+                    near = sorted((m for m in active if m["hp"] > 0 and m is not target and abs(m["x"] - target["x"]) <= CHAIN_REACH / 2),
+                                  key=lambda m: (abs(m["x"] - target["x"]), m["id"]))
+                    for m in near[:1 + f.get("chain_add", 0) // 2]:
+                        hurt(m, dmg * petpower.BASIC_CHAIN, i, 6)
+                affect(target, fx, dmg, i, _edge(f, target) * f.get("fx_k", 1.0))
         for m in [m for m in active if m["hp"] <= 0]:  # quem caiu (o cogumelo vira dois pequenos)
             kills += 1
             m.update(end=round(t + DT, 1), fate="caiu")

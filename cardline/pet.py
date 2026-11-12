@@ -477,7 +477,8 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
             "place": "rancho", "stay": {"at": now, "aff": 0, "finds": 0}, "dead": None, "warn": {}, "n": 0,
-            "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1}
+            "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
+            "talents": [], "offers": []}
 
 
 def _rescale(xp: float) -> int:
@@ -592,6 +593,10 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if state.get("xp_v") != 2:  # os níveis chegaram depois: a experiência de antes muda de tamanho, na mesma fase
             state["xp"] = _rescale(state.get("xp", 0))
             state["xp_v"], state["level"] = 2, level_of(state["xp"])
+        if "talents" not in state:  # os talentos chegaram depois: os níveis que ele já passou viram ofertas
+            state["talents"] = []
+            state["offers"] = [{"level": n, "options": petpower.offer(row["seed"], row["element"], n, [])}
+                               for n in range(petpower.TALENT_EVERY, (state.get("level") or 1) + 1, petpower.TALENT_EVERY)]
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -778,12 +783,15 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     """A passagem de fase, com a forma que ela traz: jovem, a da força mais treinada; adulto, a marca do jeito como foi
     criado; veterano, a segunda forma."""
     level, had = level_of(state["xp"]), state.get("level") or 1
-    if level > had:  # cada nível novo dá força em tudo; o diário conta a cada cinco
+    if level > had:  # cada nível novo dá força em tudo; a cada cinco, um talento para aprender
         for stat in STATS:
             _gain(state, stat, (level - had) * LEVEL_GAIN)
         state["level"] = level
-        if level // 5 > had // 5:
-            _event(con, row, "level", f"{row['name']} chegou ao nível {level}.", now)
+        for n in range(had + 1, level + 1):
+            if n % petpower.TALENT_EVERY == 0:
+                state.setdefault("offers", []).append({"level": n, "options": petpower.offer(row["seed"], row["element"], n, _taken(state))})
+                _event(con, row, "level", f"{row['name']} chegou ao nível {n} e pode aprender um talento.", now)
+        _settle(con, row, state, now)
     key, label, _, _ = stage_of(state["xp"])
     if key == before:
         return
@@ -802,6 +810,55 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
 
 
 # --- morrer ---------------------------------------------------------------------------------------
+
+def _taken(state: dict) -> list[str]:
+    """Os talentos que ele já tem ou que já estão oferecidos (para não repetir)."""
+    return list(state.get("talents") or []) + [k for o in state.get("offers") or [] for k in o["options"]]
+
+
+def chooser(state: dict) -> str:
+    """Quem escolhe o talento: ele mesmo, quando é teimoso ou arisco e já cresceu; senão, o dono."""
+    return "ele" if will(state) > 0 and (stubborn(state) >= .5 or state.get("style") == "selvagem") else "voce"
+
+
+def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """As ofertas que ele resolve sozinho: a que não tem mais o que ensinar vira força; e o teimoso (ou o arisco)
+    escolhe pelo gosto dele, e o diário conta."""
+    changed, keep = False, []
+    for o in state.get("offers") or []:
+        options = [k for k in o["options"] if k not in state.get("talents", [])]
+        if not options:  # já aprendeu tudo: o nível vira treino
+            for stat in STATS:
+                _gain(state, stat, 2)
+            changed = True
+            continue
+        if chooser(state) == "ele":
+            key = petpower.preferred(options, personality(row["seed"], state), row["seed"])
+            state.setdefault("talents", []).append(key)
+            why = "é teimoso" if state.get("style") != "selvagem" else "é arisco"
+            text = f"{row['name']} escolheu sozinho o talento {petpower.TALENTS[key]['label']} (nível {o['level']}): ele {why}."
+            _event(con, row, "talent", text, now)
+            notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho?aba=ficha")
+            changed = True
+            continue
+        keep.append(o | {"options": options})
+    if changed or len(keep) != len(state.get("offers") or []):
+        state["offers"] = keep
+    return changed
+
+
+def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
+    """O dono ensina o talento escolhido na oferta mais antiga."""
+    offers = state.get("offers") or []
+    if not offers:
+        raise ValueError(f"{row['name']} não tem talento para aprender agora: o próximo vem a cada cinco níveis.")
+    if key not in offers[0]["options"]:
+        raise ValueError("Esse talento não está entre os que ele pode aprender agora.")
+    state.setdefault("talents", []).append(key)
+    state["offers"] = offers[1:]
+    t = petpower.TALENTS[key]
+    out.update(pose="happy", fx={"kind": "talento", "arg": key}, text=f"{row['name']} aprendeu {t['label']}: {t['text'][0].lower()}{t['text'][1:]}")
+
 
 def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
     """Leva para o salão o bichinho que morreu: a linha no diário e o aviso para o dono. Devolve a frase."""
@@ -1441,7 +1498,17 @@ def _art(item) -> dict | None:
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
                          state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"),
-                         state.get("quirks"), marks(state), state.get("origin"))
+                         state.get("quirks"), marks(state), state.get("origin"), _talent_marks(row, state))
+
+
+def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
+    """As marcas dos talentos no corpo (o emblema leva o elemento dele)."""
+    out = []
+    for key in state.get("talents") or []:
+        mark = petpower.TALENTS.get(key, {}).get("mark")
+        if mark:
+            out.append(f"emblema-{row['element']}" if mark == "emblema" else mark)
+    return out
 
 
 def stats_with(state: dict, item) -> dict[str, int]:
@@ -1573,6 +1640,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
                 moved = True
+            moved |= _settle(con, row, state, now)  # o teimoso escolhe os talentos sozinho
             if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
                 state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}
                 moved = True
@@ -1619,6 +1687,13 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "persona": persona_view(row["seed"], state), "will": will(state),
+        "talents": {"learned": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or []
+                                if k in petpower.TALENTS],
+                    "offer": ({"level": state["offers"][0]["level"],
+                               "options": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state["offers"][0]["options"]],
+                               "more": len(state["offers"]) - 1} if state.get("offers") else None),
+                    "every": petpower.TALENT_EVERY, "chooser": chooser(state),
+                    "next": (level_of(state["xp"]) // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY},
         "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
@@ -1920,6 +1995,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     out: dict = {"pose": "idle", "brain": None}
     if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
         return train(con, user_id, arg, solo=True, now=now)
+    if action == "talento":  # ensinar o talento da oferta (dormindo também)
+        _learn(row, state, arg, out)
+        _event(con, row, "talent", out["text"], now)
+        with con:
+            _save(con, row, state, now)
+        return out
     if action in ("vestir", "tirar", "forjar", "desmontar"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:

@@ -26,6 +26,9 @@ do corpo, do elemento, da fase, das formas, do brilho e do equipamento.
   o dente torto e, raro, os olhos de duas cores. Os iguais da mesma espécie se distinguem por eles.
 - **A história** (`marks`): as cicatrizes das lutas perdidas, a barriga de quem come bem (ou o magrinho), os pelos
   brancos do veterano e a medalha do recorde da defesa.
+- **Os talentos** (`talents`): cada um deixa uma marca, numa tinta clara de contorno escuro: a pulseira do Golpe
+  duplo, o monóculo do Olho de águia, o alvo do Golpe certeiro, os riscos do Ímpeto, a pinta na testa do Foco, as
+  ombreiras da Pele de pedra, a estrela do Brilho e o emblema do elemento.
 
 Cada quadro são 24 linhas de 24 caracteres: `.` é vazio, e os outros são o índice da cor na paleta em base 36 (`1` é a
 primeira cor, `a` a décima). A página só pinta os quadros (`app.js`, "o bichinho"); o desenho mora aqui para ser testado e
@@ -55,7 +58,8 @@ GEAR_D, GEAR, GEAR_L, GEM = "g", "h", "i", "j"
 SPARK = "k"
 GLOW, GLOW_L, ODD, SCAR, GREY = "l", "m", "n", "o", "p"  # o olho que brilha, o olho de outra cor, a cicatriz e o pelo branco
 MEDAL_D, MEDAL, MEDAL_L, RIBBON = "q", "r", "s", "t"
-COLORS = 29
+TALENT, TALENT_D = "u", "v"  # a tinta das marcas dos talentos: clara, com o contorno escuro
+COLORS = 31
 RARITY_TIER = {"comum": 0, "incomum": 1, "raro": 2, "epico": 3, "lendario": 4}
 # a cor de cada raridade (as mesmas da revelação do ovo): as marcas dela e os olhos acesos do épico e do lendário
 GLOWS = {"incomum": ("#3fb24a", "#b8f0b0"), "raro": ("#3a8ee6", "#c4e0ff"), "epico": ("#a855e8", "#ead2ff"),
@@ -186,6 +190,7 @@ def palette(seed: int, element: str, element2: str | None = None, shiny: bool = 
         glow, glow_l, odd,  # GLOW, GLOW_L, ODD
         _hex(352, .42, .8), "#dfe3ea",  # SCAR, GREY
         md, mb, ml, "#c8323c",  # a medalha e a fita
+        "#fff0b4", "#7a5a1e",  # TALENT, TALENT_D
     ]
 
 
@@ -1429,6 +1434,64 @@ def _medal(sh: _Sheet, at: dict) -> None:
     sh.mark(r + 1, c + 1, MEDAL_D)
 
 
+EMBLEMS = {  # o emblema do talento do elemento, no peito (4×4): a chama, a onda, a folha, o raio, a lua, o cristal
+    "brasa": ("..#.", ".##.", "####", ".##."), "mare": ("....", "#..#", "####", "...."), "folha": ("..##", ".###", "###.", "#..."),
+    "raio": ("..##", ".##.", "####", ".##."), "sombra": (".##.", "#...", "#...", ".##."), "rocha": (".##.", "####", "####", ".##."),
+}
+
+
+def _talents(sh: _Sheet, marks: tuple[str, ...], at: dict, pose: str) -> None:
+    """As marcas dos talentos, cada uma no seu lugar do corpo (só onde há corpo; o rosto e o equipamento ficam por cima)."""
+    m = round(at.get("cx", CX))
+    eye, chest = at["eye"][0], at["chest"]
+    for mark in marks:
+        if mark == "pulseira":  # o Golpe duplo: duas faixas nos braços (ou nos lados)
+            for r, c in at.get("hands") or [at["side"]]:
+                for dr in (-1, 0):
+                    sh.mark(r + dr, c, TALENT, mirror=True, over=True)
+                sh.mark(r + 1, c, TALENT_D, mirror=True, over=True)
+        elif mark == "monoculo" and "eye_w" in at and not at.get("cyclops"):  # o Olho de águia: o aro no olho direito
+            col, w, h = m + at["gap"], at["eye_w"], at["eye_h"]
+            top, bottom = eye - (h - 2) - 1, eye + 2
+            for r, c in ((top, col - 1), (top, col + w), (bottom, col - 1), (bottom, col + w)):
+                sh.mark(r, c, TALENT, over=True)
+            sh.mark(bottom + 1, col + w, TALENT_D)
+            sh.mark(bottom + 2, col + w + 1, TALENT_D)
+        elif mark == "alvo":  # o Golpe certeiro: o alvo na barriga
+            r = min(FLOOR - 3, chest + 2)
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                sh.mark(r + dr, m - 1 + dc, TALENT_D)
+            sh.mark(r, m - 1, TALENT)
+        elif mark == "riscos":  # o Ímpeto: os riscos de velocidade nas bochechas
+            cols = [c for c in range(CX) if sh.part[eye + 1][c] in ("B", "C")] if 0 <= eye + 1 < SIZE else []
+            if cols:
+                c0 = min(cols)
+                for k in range(2):
+                    sh.mark(eye + 1 + k, c0 + 1 + k, TALENT, mirror=True)
+        elif mark == "testa":  # o Foco: a pinta na testa
+            r = max(at["head"][0] + 1, eye - at.get("eye_h", 2) - 2)
+            sh.mark(r, m - 1, TALENT)
+            sh.mark(r, m, TALENT)
+            sh.mark(r - 1, m - 1, TALENT_D)
+        elif mark == "ombreiras":  # a Pele de pedra: as placas nos ombros
+            r, out = at["side"]
+            for dr in (-2, -1):
+                for dc in (1, 2):
+                    sh.mark(r + dr, out + dc, TALENT_D if dr == -1 else TALENT, mirror=True)
+        elif mark == "estrela" and "eye_w" in at:  # o Brilho: a estrela na bochecha esquerda
+            r, c = eye + 2, m - at["gap"] - at["eye_w"] - 1
+            for dr, dc in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+                sh.mark(r + dr, c + dc, TALENT if (dr, dc) == (0, 0) else TALENT_D)
+        elif mark.startswith("emblema-"):  # o talento do elemento: o emblema no peito, à esquerda
+            rows = EMBLEMS.get(mark.split("-", 1)[1])
+            if rows:
+                r0, c0 = min(FLOOR - 5, chest), m - 5
+                for dr, row in enumerate(rows):
+                    for dc, ch in enumerate(row):
+                        if ch == "#":
+                            sh.mark(r0 + dr, c0 + dc, TALENT)
+
+
 def _parse(items: tuple[str, ...]) -> dict:
     """("droop:0", "scar:2", "fat") → {"droop": 0, "scar": 2, "fat": True}."""
     out: dict = {}
@@ -1444,7 +1507,8 @@ def _forms(form: str | None, form2: str | None) -> tuple[str, ...]:
 
 @functools.lru_cache(maxsize=8192)
 def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...], style: str | None, pose: str, index: int,
-           gear: tuple[tuple[str, int], ...], tier: int = 0, quirks: tuple[str, ...] = (), marks: tuple[str, ...] = ()) -> tuple[str, ...]:
+           gear: tuple[tuple[str, int], ...], tier: int = 0, quirks: tuple[str, ...] = (), marks: tuple[str, ...] = (),
+           talents: tuple[str, ...] = ()) -> tuple[str, ...]:
     g = _genes(seed)
     q, life = _parse(quirks), _parse(marks)
     side = q.get("side", 0) if q.get("side") in (0, 1) else 0  # o lado do jeito: 0 a esquerda, 1 a direita
@@ -1500,6 +1564,8 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         _scars(sh, min(3, int(life["scar"])), 1 - side, at)
     if life.get("medal"):
         _medal(sh, at)
+    if talents and age >= 1:
+        _talents(sh, talents, at, pose)
     for item in gear:
         _gear(sh, item, at, body, s, index)
     return _render(sh)
@@ -1532,7 +1598,7 @@ def _gear_key(gear) -> tuple[tuple[str, int], ...]:
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
            shiny: bool = False, gear: dict | None = None, rarity: str = "comum", quirks: dict | None = None,
-           marks: dict | None = None, origin: list[float] | None = None) -> dict:
+           marks: dict | None = None, origin: list[float] | None = None, talents: list[str] | None = None) -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
     `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem."""
     body = body if body in BODIES else body_of(seed, element)
@@ -1544,7 +1610,7 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
     medal = (marks or {}).get("medal")
     return {"palette": palette(seed, element, element2, shiny, colors, rarity, tuple(origin or ()), medal), "body": body,
             "shiny": bool(shiny), "aura": aura, "rarity": rarity,
-            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk))
+            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk, tuple(sorted(set(talents or ())))))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 
 

@@ -296,6 +296,11 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   para o baú (equipamento); a ajuda dos outros bichinhos vira crédito em `pet_assists`, que o dono do ajudante recebe na
   leitura dele (`collect`). A página busca a rodada de agora (`GET /api/pet/defense`, com o caminho de cada
   monstrinho e cada golpe) e só reprisa (`petDefenseDraw`), no tempo do servidor.
+- **Os talentos** (`petpower.TALENTS`, `mods`, `offer`, `preferred`): `state.talents` (os aprendidos) e `state.offers`
+  (as escolhas que esperam: o nível e as três opções). `_grow` abre uma oferta a cada cinco níveis; `_settle` resolve
+  as do teimoso e do arisco (e as que não têm mais o que ensinar viram força); `act("talento")` ensina a mais antiga.
+  `petdefense.fighter` aplica os `mods` (e a assinatura do time leva os talentos), e `_talent_marks` manda as marcas
+  para o desenho.
 - **Os poderes e os combos** (`petpower.py`): o golpe de todo dia de cada elemento (`BASIC`, um efeito pequeno a cada
   acerto; a faísca do Raio entra em `shots` com o tipo 6), o poder de cada elemento e o combo de cada par são dados
   (`POWERS`, `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito
