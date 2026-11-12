@@ -834,7 +834,8 @@ def album(con: sqlite3.Connection, user_id: int) -> list[dict]:
         hint = f"{ELEMENTS[f['element']]['label']}, {FORMS[f['form']]} e {STYLES[f['style']]}"
         out.append({"key": key, "found": key in found, "label": f["label"] if key in found else "???", "by": found.get(key),
                     "element": f["element"], "element_label": ELEMENTS[f["element"]]["label"],
-                    "hint": hint if key in found else f"Um da {ELEMENTS[f['element']]['label']}…", "text": f["text"] if key in found else None})
+                    "hint": hint if key in found else f"Um {'do' if f['element'] == 'raio' else 'da'} {ELEMENTS[f['element']]['label']}…",
+                    "text": f["text"] if key in found else None})
     return out
 
 

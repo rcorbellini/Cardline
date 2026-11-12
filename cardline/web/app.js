@@ -2474,7 +2474,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       petComboFx(c, Math.round(gx), Math.round(gy), pp, tick, e1, e2, 1.3);
       const boss = S.pet?.pet?.scene?.boss;
       if (boss && !boss.down && pp < .6) {  // o combo acerta o chefão de evento: o raio até ele e o dano
-        const tx = Math.round(W / 2), ty = 30;
+        const tx = Math.round(W / 2), ty = 44;
         for (const d2 of [-1, 0, 1]) petRay(c, Math.round(gx) + d2, Math.round(gy) - 6, tx + d2, ty, d2 ? (PET_EL[e1] || ['', '', '#fff6c0'])[2] : '#ffffff');
         c.globalAlpha = 1 - pp; petDisc(c, '#ffffff', tx, ty, 6, 4); c.globalAlpha = 1;
         if (boom) petText(c, `-${nint(boom).replace(/\D/g, '')}`, tx, ty - 22 - Math.round(pp * 10), '#ff8a8a');
@@ -2556,10 +2556,10 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     }
     const boss = p.scene.boss && !p.scene.boss.down ? p.scene.boss : null;
     if (boss) things.push({ y: 6, draw: () => {  // o chefão de evento, grande, no fundo do lugar, com a vida dele em cima
-      const cv2 = petMonster('chefe', boss.element || 'rocha', null, (t >> 2) % 2), bx = Math.round(W / 2) - 28, by = 6 + Math.round(Math.sin(t / 6) * 2);
-      c.globalAlpha = .9; c.drawImage(cv2, bx, by, 56, 56); c.globalAlpha = 1;
+      const cv2 = petMonster('chefe', boss.element || 'rocha', null, (t >> 2) % 2), bx = Math.round(W / 2) - 28, by = 20 + Math.round(Math.sin(t / 6) * 2);
+      c.imageSmoothingEnabled = false; c.globalAlpha = .92; c.drawImage(cv2, bx, by, 56, 56); c.globalAlpha = 1;
       const k = Math.max(0, Math.min(1, boss.hp / boss.hp_max));
-      petPx(c, '#1d1f27', bx - 2, 2, 60, 4); petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', bx - 1, 3, Math.max(1, Math.round(58 * k)), 2);
+      petPx(c, '#1d1f27', bx + 8, by + 4, 40, 4); petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', bx + 9, by + 5, Math.max(1, Math.round(38 * k)), 2);
     } });
     if (D) petDefenseDraw(c, W, t, things);
     else { const chip = $('#pet-hud2'), text = petBannerText() || ''; if (chip && chip.textContent !== text) chip.textContent = text; }  // no rancho, só o nome do combo (sem a linha da defesa)

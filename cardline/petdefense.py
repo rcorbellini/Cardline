@@ -444,6 +444,8 @@ BOSSES = {  # o chefão de cada lugar
     "pedreira": {"label": "Golem Colossal", "element": "rocha"},
 }
 BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
+IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
+      "pedreira": "na Pedreira"}
 
 
 def boss_at(ts: float) -> dict | None:
@@ -480,7 +482,7 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
         con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (dmg, boss["slot"]))
         if con.execute("UPDATE pet_bosses SET done = ? WHERE slot = ? AND hp <= 0 AND done IS NULL", (at, boss["slot"])).rowcount:
             for hit in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall():
-                notify.add(con, hit["user_id"], "pet", f"O {boss['label']} caiu {OF[place]}! O prêmio de quem bateu chega na próxima vez que você abrir.",
+                notify.add(con, hit["user_id"], "pet", f"O {boss['label']} caiu {IN[place]}! O prêmio de quem bateu chega na próxima vez que você abrir.",
                            link="#/inicio/bichinho?aba=lugares")
 
 
@@ -491,7 +493,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                         " WHERE h.user_id = ? AND h.paid = 0", (row["user_id"],)).fetchall()
     changed = False
     for hit in found:
-        label, where = BOSSES[hit["place"]]["label"], OF[hit["place"]]
+        label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
         if hit["done"] is not None:
             total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
             share = hit["dmg"] / total
@@ -510,7 +512,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                        f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
-            pet._event(con, row, "boss", f"O {label} foi embora {where} com {left}% da vida: faltaram combos.", now)
+            pet._event(con, row, "boss", f"O {label} foi embora {there} com {left}% da vida: faltaram combos.", now)
         else:
             continue
         con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
@@ -532,7 +534,7 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None) -
                       " ORDER BY h.dmg DESC LIMIT 5", (boss["slot"],)).fetchall()
     mine = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (boss["slot"], user_id)).fetchone() if user_id else None
     return {"label": boss["label"], "element": boss["element"], "place": boss["place"], "place_label": pet.PLACES[boss["place"]]["label"],
-            "where": OF[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": round(life["hp"]),
+            "where": IN[boss["place"]], "starts_at": _iso(boss["start"]), "ends_at": _iso(boss["end"]), "hp": round(life["hp"]),
             "hp_max": round(life["hp_max"]), "down": life["done"] is not None,
             "top": [{"name": r["name"] or "?", "dmg": round(r["dmg"]), "combos": r["combos"]} for r in top],
             "mine": {"dmg": round(mine["dmg"]), "combos": mine["combos"]} if mine else None}
