@@ -1049,7 +1049,7 @@ def test_at_home_the_pet_is_alone_and_in_the_other_places_it_meets_the_pets_you_
     assert (scene["place"], scene["label"], [p["name"] for p in scene["others"]]) == ("praca", "Praça", ["Trovão"])
     met = scene["others"][0]
     assert met["owner"]["handle"] == "outra" and met["can_cheer"] and met["can_fight"] and not met["following"]
-    assert set(met["sprite"]["frames"]) == {"idle", "blink", "walk", "sleep", "happy", "attack"} and "seed" not in met and "needs" not in met
+    assert set(met["sprite"]["frames"]) == {"idle", "blink", "walk", "sleep", "happy", "attack", "angry"} and "seed" not in met and "needs" not in met
     # a terceira, na praça, vê o do dono; e quem visita o perfil dela vê a mesma cena (menos o próprio bichinho)
     assert [p["name"] for p in pet.view(con, third.id, third, now=T0 + 120)["pet"]["scene"]["others"]] == ["Bolota"]
     assert pet.view(con, third.id, boss, now=T0 + 120)["pet"]["scene"]["others"] == []
@@ -1592,6 +1592,51 @@ def test_each_element_has_its_power_and_two_together_make_a_combo(settings, peop
     view = pet.view(con, boss.id, boss, now=T0 + 2)
     assert view["pet"]["power"]["label"] == "Estrela" and len(view["pet"]["power"]["partners"]) == 6
     assert view["powers"]["combos"]["brasa+raio"]["label"] == "Plasma" and "poder" in view["pet"]["habits"]["acts"]
+
+
+def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
+    con, boss, friend, third = people
+    # na defesa: os combos que o seu fez com cada um contam, e o laço deixa o combo dos dois mais forte
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "praca"}
+    fire = petdefense.fighter({"id": 1, "user_id": 1, "name": "Fogo", "element": "brasa", "seed": 1}, state, None, T0, True, "praca")
+    bolt = dict(petdefense.fighter({"id": 2, "user_id": 2, "name": "Raio", "element": "raio", "seed": 2}, state, None, T0, False, "praca"),
+                owner=False, lives=0)
+    level = max((20, 30, 40), key=lambda lv: sum(petdefense.simulate("praca", lv, [fire, bolt])["combos"].values()))
+    plain = petdefense.simulate("praca", level, [fire, bolt], record=True)
+    tied = petdefense.simulate("praca", level, [dict(fire, bonds={2: 3}), bolt], record=True)
+    assert plain["mates"] == {2: sum(plain["combos"].values())} and all(c[5] == 0 for c in plain["combos_log"])
+    assert all(c[5] == 3 for c in tied["combos_log"])
+    boom = lambda r: sum(s_[3] for s_ in r["shots"] if s_[4] == 5)  # noqa: E731
+    assert boom(tied) > boom(plain) * 1.3
+    # no bichinho: o laço cresce com os combos e o diário conta quando sobe
+    pet_id = pet.hatch(con, boss.id, None, "Fogo", now=T0)
+    row, mine = row_of(con, pet_id), state_of(con, pet_id)
+    team = [dict(fire, pet=pet_id, name="Fogo"), dict(bolt, pet=99, name="Trovão")]
+    with con:
+        petdefense._combos(con, row, mine, team, {"combos": {"brasa+raio": 12}, "combo_pets": {}, "mates": {99: 12}}, "praca", T0)
+    assert mine["bonds"]["99"] == {"name": "Trovão", "combos": 12} and pet.bond_level(12) == 2
+    assert "agora são parceiros" in diary(con, pet_id, "bond")[-1]
+    assert petdefense.fighter(row, mine, None, T0, True, "praca")["bonds"] == {99: 2}
+    patch_state(con, pet_id, bonds=mine["bonds"])  # (a conta da defesa grava o estado; aqui, o teste grava)
+    # na luta: quem perde guarda o rival; quem vence o rival que tinha se vinga
+    theirs = pet.hatch(con, third.id, None, "Trovão", now=T0)
+    patch_state(con, pet_id, **WELL, stats=dict.fromkeys(pet.STATS, 5), at=T0)
+    patch_state(con, theirs, **WELL, stats=dict.fromkeys(pet.STATS, 400), at=T0)
+    pet.battle(con, boss, theirs, now=T0 + 1)
+    assert state_of(con, pet_id)["rivals"][str(theirs)]["lost"] == 1
+    patch_state(con, pet_id, **WELL, stats=dict.fromkeys(pet.STATS, 600), at=T0 + DAY + 2)  # um desafio por dia entre os dois
+    patch_state(con, theirs, **WELL, stats=dict.fromkeys(pet.STATS, 5), at=T0 + DAY + 2)
+    pet.battle(con, boss, theirs, now=T0 + DAY + 3)
+    assert state_of(con, pet_id)["rivals"][str(theirs)]["won"] == 1 and "se vingou" in diary(con, pet_id, "rival")[-1]
+    # a cena e a ficha: o laço e a rivalidade com o seu
+    with con:
+        con.execute("UPDATE pets SET place = 'praca' WHERE id IN (?, ?)", (pet_id, theirs))
+    patch_state(con, pet_id, place="praca", at=T0 + DAY + 4)
+    patch_state(con, theirs, place="praca", at=T0 + DAY + 4)
+    view = pet.view(con, boss.id, boss, now=T0 + DAY + 5)["pet"]
+    met = next(o for o in view["scene"]["others"] if o["id"] == theirs)
+    assert met["rival"] and met["bond"] == 0 and view["bonds"]["rivals"][0]["name"] == "Trovão"
+    assert view["bonds"]["partners"][0] == {"pet": 99, "name": "Trovão", "combos": 12, "level": 2, "label": "Parceiros"}
 
 
 def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):

@@ -1827,6 +1827,10 @@ no painel da fala.
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
   é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **Os laços** (12/11/2026): o painel "Laços" da ficha (só do dono) lista os parceiros, com o nível do laço num
+  `kindchip`, e os rivais, com o placar. Na cena, o parceiro perto do seu ganha de vez em quando um coração entre os
+  dois, e o rival, a veia; à toa, os rivais se provocam (`PET_PAIRS.provocar`: a cara brava, o pé batendo e a veia) e os
+  parceiros se cumprimentam e fazem combo mais vezes. O combo de parceiros põe o nome dos dois na pílula de baixo.
 - **O estilo comprado** (12/11/2026): a loja ganhou a seção "Estilo" embaixo da comida (`petShop`), em três grupos
   (Tintas, Chapéus, Rastros). Cada linha mostra o próprio bichinho com aquele visual (a prévia vem pronta do servidor,
   `GET /api/pet/looks`), e o botão é o preço, **Usar** ou **Tirar** (`ghost`); o rastro, que não se vê parado, tem o

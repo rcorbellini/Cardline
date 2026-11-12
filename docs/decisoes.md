@@ -1741,6 +1741,12 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   dele. Os preços (120 a 500) ficam acima da comida, para ser um objetivo. Alguns não se vendem: vêm das expedições e
   dos chefões. A tinta muda só o corpo: o enfeite (o elemento, a carta) e a barriga continuam dele, para a tinta não
   apagar o resto da cara de cada um.
+- **Os laços** (12/11/2026): o parceiro nasce do que já acontece (o combo na defesa), sem botão: 3, 12 e 40 combos
+  juntos fazem os três níveis, e cada nível deixa o combo dos dois 15% mais forte, o que dá motivo para voltar ao
+  mesmo lugar com os mesmos amigos. A conta é de cada bichinho (a defesa de um nunca grava no do outro). O rival nasce
+  da luta perdida e só tem efeito de cena (a provocação) e de diário (a revanche): rivalidade com efeito de jogo
+  viraria briga entre contas. Os laços aparecem só para o dono, porque têm o nome de bichinhos de contas que podem ser
+  privadas.
 
 ## Em aberto (do dono)
 

@@ -133,7 +133,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "crit": round(min(.5, stats["destreza"] / 2500 + m["crit"]), 3), "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"]),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"]), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0,
-            "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents}
+            "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents,
+            "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -161,7 +162,8 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
 def signature(fighters: list[dict]) -> str:
     """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
     return "talentos;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:"
-                                  f"{f['element']}:{f['element2']}:{','.join(f.get('talents', []))}" for f in fighters)
+                                  f"{f['element']}:{f['element2']}:{','.join(f.get('talents', []))}:"
+                                  f"{','.join(f'{k}-{v}' for k, v in sorted(f.get('bonds', {}).items()))}" for f in fighters)
 
 
 def _edge(f: dict, m: dict) -> float:
@@ -191,6 +193,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
     powers: list[list] = []
     combos: list[list] = []
     made: Counter = Counter()
+    mates: Counter = Counter()
     first: dict[str, list[int]] = {}
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
 
@@ -292,7 +295,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         c = petpower.combo(els[0], other)
         total = sum(posts[j][1]["splash"] for j in group)
         fx = dict(c["fx"])
-        boom = total * petpower.COMBO_K * (1 + fx.pop("bonus", 0.0))
+        tie = max((posts[0][1].get("bonds", {}).get(posts[j][1]["pet"], 0) for j in group if j != 0), default=0) if 0 in group else 0
+        boom = total * petpower.COMBO_K * (1 + fx.pop("bonus", 0.0)) * (1 + pet.BOND_K * tie)  # o laço deixa o combo mais forte
+        if 0 in group:  # o dono fez o combo com estes: o laço cresce
+            for j in group:
+                if j != 0:
+                    mates[posts[j][1]["pet"]] += 1
         for m in active:
             if m["hp"] > 0 and abs(m["x"] - target["x"]) <= petpower.COMBO_RADIUS:
                 hurt(m, boom, group[0], 5)
@@ -301,7 +309,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         made[c["key"]] += 1
         first.setdefault(c["key"], [posts[j][1]["pet"] for j in group])
         if record:
-            combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops])
+            combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops, tie])
 
     while t < LEVEL_TIME:
         while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
@@ -397,7 +405,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         m.update(end=round(t, 1), fate="casa")
         m["keys"].append([m["end"], round(m["x"], 1)])
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
-           "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first}
+           "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
+           "mates": dict(mates)}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "element": m["element"], "mod": m["mod"], "hp": round(m["max"], 1),
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"]} for m in tracks]
@@ -504,9 +513,17 @@ def _combos(con: sqlite3.Connection, row: sqlite3.Row, state: dict, fighters: li
         return
     seen = state.setdefault("combos", {})
     names = {f["pet"]: f["name"] for f in fighters}
+    bonds = state.setdefault("bonds", {})
+    for mate, n in sorted(res.get("mates", {}).items()):  # o laço com quem fez combo junto
+        tie = bonds.setdefault(str(mate), {"name": names.get(mate, "?"), "combos": 0})
+        before = pet.bond_level(tie["combos"])
+        tie.update(name=names.get(mate, tie["name"]), combos=tie["combos"] + n)
+        after = pet.bond_level(tie["combos"])
+        if after > before:
+            pet._event(con, row, "bond", f"{row['name']} e {tie['name']} agora são {pet.bond_label(after).lower()}: o combo dos dois sai mais forte.", at)
     for key, n in sorted(res["combos"].items()):
         if key not in seen:
-            who = [names[p] for p in res["combo_pets"].get(key, []) if p in names]
+            who = [names[p] for p in res["combo_pets"].get(key, []) if p in names] or [row["name"]]
             label = petpower.combo(*key.split("+"))["label"]
             pet._event(con, row, "combo", f"{pet._names(who)} fizeram juntos o combo {label} pela primeira vez, na defesa {OF[place]}.", at)
         seen[key] = seen.get(key, 0) + n

@@ -401,6 +401,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **Laços:** quem faz combo junto na defesa cria laço com o seu (conhecidos com 3 combos, parceiros com 12,
+  inseparáveis com 40): o combo dos dois sai mais forte e, de parceiros em diante, leva o nome dos dois ("Vapor de Katu
+  e Xotaku"); na cena, aparece um coração entre eles. Quem vence o seu numa luta vira rival: quando se encontram, eles
+  se provocam, e vencer o rival é a revanche (o diário conta). Os laços ficam na ficha, só para o dono.
 - **Estilo:** a loja vende o visual com as moedas: oito tintas (o corpo no tom delas), sete chapéus (boné, laço, gorro,
   chapéu de festa, coroa de flores, cartola, chapéu de bruxa) e sete rastros que aparecem quando ele anda (bolhas,
   folhas, corações, notas, fagulhas, estrelas, arco-íris). A prévia mostra o próprio bichinho com cada um. O que a

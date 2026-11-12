@@ -134,6 +134,17 @@ RARE_FORMS = {
              "text": "Os punhos de cristal de quem treinou força com disciplina."},
 }
 RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
+BONDS = ((3, "Conhecidos"), (12, "Parceiros"), (40, "Inseparáveis"))  # os combos juntos que fazem cada laço, e o nome dele
+BOND_K = .15  # o combo de quem tem laço sai mais forte: tanto por nível do laço
+
+
+def bond_level(combos: int) -> int:
+    """O laço de dois bichinhos pelos combos que fizeram juntos: 0 (nenhum) a 3 (Inseparáveis)."""
+    return sum(combos >= n for n, _ in BONDS)
+
+
+def bond_label(level: int) -> str | None:
+    return BONDS[level - 1][1] if level else None
 DISC_KINDS = ("abertura", "cadastro")  # as pipelines que chocam um ovo (as que põem cartas na coleção)
 RUN_KINDS = ("abertura", "cadastro", "lacrados")  # as que ele acompanha
 
@@ -1648,7 +1659,9 @@ def _others(con: sqlite3.Connection, viewer: auth.User, now: float, place: str |
         if state["dead"] or row["id"] == skip:
             continue
         block = _fight_block(con, me, mine, row, state, now)
-        out.append(_card(con, row, state, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack")) | {
+        tie = (mine or {}).get("bonds", {}).get(str(row["id"]), {})
+        out.append(_card(con, row, state, now, people, ("idle", "blink", "walk", "sleep", "happy", "attack", "angry")) | {
+            "bond": bond_level(tie.get("combos", 0)), "rival": bool((mine or {}).get("rivals", {}).get(str(row["id"]))),
             "following": row["user_id"] in close, "fight_block": block, "can_fight": block is None,
             "can_cheer": not _cheered(con, row["id"], viewer.id, now)})
     out.sort(key=lambda p: (not p["following"], -p["trophies"], p["id"]))
@@ -1776,6 +1789,12 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
         pet["looks"] = petlook.catalog(con, owner_id, state)
+        # os laços só para o dono: têm o nome de bichinhos de outras contas, que podem ser privadas
+        pet["bonds"] = {"partners": sorted(({"pet": int(k), "name": v["name"], "combos": v["combos"], "level": bond_level(v["combos"]),
+                                             "label": bond_label(bond_level(v["combos"]))} for k, v in (state.get("bonds") or {}).items()),
+                                           key=lambda b: (-b["combos"], b["name"]))[:8],
+                        "rivals": sorted(({"pet": int(k), **v} for k, v in (state.get("rivals") or {}).items()), key=lambda r: (-r["lost"], r["name"]))[:6],
+                        "levels": [{"combos": n, "label": label} for n, label in BONDS]}
         pet["gear"] = petgear.describe(item, row["element"]) if item else None
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
@@ -2520,6 +2539,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         theirs["joy"] = _clamp(theirs["joy"] + 3)
         theirs["coins"] += 2
     _stim(theirs, "rival", .6, now)
+    revenge = _rivalry(me, mine, rival, theirs) if won else _rivalry(rival, theirs, me, mine)
     snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
                 "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],
                 "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
@@ -2535,11 +2555,26 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']} e {'venceu' if won else 'perdeu'}.", now, link=link)
         told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'perdeu' if won else 'venceu'}."
         _event(con, rival, "battle", told, now, link=link)
+        if revenge:
+            _event(con, me if won else rival, "rival", revenge, now, link=link)
         _grow(con, me, mine, before, now)
         _save(con, me, mine, now)
         _save(con, rival, theirs, now)
         notify.add(con, rival["user_id"], "pet", told, link=link)
     return cur.lastrowid
+
+
+def _rivalry(winner: sqlite3.Row, won_state: dict, loser: sqlite3.Row, lost_state: dict) -> str | None:
+    """Quem perde guarda quem venceu como rival (eles se provocam quando se encontram); quem vence um rival que já tinha
+    se vinga, fica mais contente, e o diário conta. Devolve a frase da vingança."""
+    grudge = lost_state.setdefault("rivals", {}).setdefault(str(winner["id"]), {"name": winner["name"], "lost": 0, "won": 0})
+    grudge.update(name=winner["name"], lost=grudge["lost"] + 1)
+    mine = won_state.setdefault("rivals", {}).get(str(loser["id"]))
+    if not mine:
+        return None
+    mine.update(name=loser["name"], won=mine["won"] + 1)
+    won_state["joy"] = _clamp(won_state["joy"] + 8)
+    return f"{winner['name']} se vingou de {loser['name']}, o rival dele!"
 
 
 def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dict:

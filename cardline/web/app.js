@@ -1783,18 +1783,20 @@ function petPlan(a, W) {  // escolhe o que fazer agora
 function petPair(a, b, W) {  // um encontro: o tipo sai do jeito dos dois (a personalidade e os elementos)
   if (!b) return;
   const ta = a.habits?.traits || {}, tb = b.habits?.traits || {}, n = k => (ta[k] || 0), m = k => (tb[k] || 0);
+  const tie = (a.me ? b.card?.bond : b.me ? a.card?.bond : 0) || 0, rival = !!(a.me ? b.card?.rival : b.me && a.card?.rival);  // o laço com o seu
   const rivals = a.element && b.element && PET_WHEEL_EDGE(a.element, b.element) !== 0;
   const kind = petPickW([
-    ['cumprimentar', .5 + n('carinhoso') + m('carinhoso')],
+    ['cumprimentar', .5 + n('carinhoso') + m('carinhoso') + .8 * tie],
+    ['provocar', rival ? 2.5 : 0],
     ['pegapega', .3 + .7 * (n('curioso') + m('curioso'))],
     ['luta', 2 * n('valente') * m('valente') + (rivals ? .4 : 0) + .2 * n('teimoso')],
     ['cochilo', .6 * (n('dorminhoco') + m('dorminhoco'))],
     ['dividir', .6 * n('carinhoso') + .6 * m('guloso')],
     ['danca', .2 + .4 * (n('curioso') + m('carinhoso'))],
     ['fugir', 1.5 * m('sensivel') * (n('valente') + n('teimoso'))],
-    ['combo', .25 + .7 * (n('valente') + m('valente')) + .3 * (n('curioso') + m('curioso')) + (a.element !== b.element ? .3 : 0)],
+    ['combo', .25 + .7 * (n('valente') + m('valente')) + .3 * (n('curioso') + m('curioso')) + (a.element !== b.element ? .3 : 0) + .6 * tie],
   ]);
-  const len = { cumprimentar: 34, pegapega: 56, luta: 42, cochilo: 90, dividir: 40, danca: 36, fugir: 34, combo: 46 }[kind];
+  const len = { cumprimentar: 34, pegapega: 56, luta: 42, cochilo: 90, dividir: 40, danca: 36, fugir: 34, combo: 46, provocar: 40 }[kind];
   const side = a.x < b.x ? -1 : 1;
   a.plan = { pair: true, kind, role: 0, partner: b, dur: len, phase: 'go', x: petClampX(b.x + side * 20, W), y: b.y };
   b.plan = { pair: true, kind, role: 1, partner: a, dur: len, phase: 'wait', x: b.x, y: b.y };
@@ -1916,6 +1918,10 @@ const PET_PAIRS = {  // os encontros: o papel (0, quem chamou; 1, quem foi chama
              over: (c, x, y, W, top) => { if (role === 0) petGlyph(c, PET_GLYPHS.note, x + 26, top - (k % 18), '#e8b020'); } };
   },
   fugir(role, k) { return role === 0 ? { pose: k > 12 ? 'sad' : 'watch', over: (c, x, y, W, top) => petBalloon(c, 'q', x + 12, top, W) } : { pose: 'watch' }; },
+  provocar(role, k, a, b) {  // os rivais se encaram: bufam, batem o pé e cada um mostra a veia
+    return { pose: k % 10 < 6 ? 'angry' : 'idle', flip: a.x > b.x, dy: (k + role * 3) % 8 < 2 ? -1 : 0,
+             over: (c, x, y, W, top) => { if ((k + role * 8) % 16 < 8) petBalloon(c, 'vein', x + 12, top, W, '#c0302a'); } };
+  },
   combo(role, k, a, b) {  // os dois soltam o poder no mesmo ponto: o combo estoura no meio, e o nome dele aparece embaixo
     const mx = Math.round((a.x + b.x) / 2) + 12, my = Math.round(Math.max(a.y, b.y)) + 21;
     if (role === 0 && k === 18) { petBanner(`Combo: ${petComboLabel(a.element, b.element)}!`); petScreen(b.element || a.element); }
@@ -2451,10 +2457,13 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     things.push({ y: Math.round(gy) + 3, draw: () => petPowerFx(el)(c, Math.round(gx), Math.round(gy), pp, tick, 1, el === 'raio' ? null : a ? [Math.round(a.x) + 12, Math.round(a.y) + 8] : null, chain) });
   }
   // os combos: os feixes de quem soltou junto até o meio, o estouro nas duas cores e o nome embaixo da cena
-  for (const [ct, group, cx, key, hops] of rp.combos_log || []) {
+  for (const [ct, group, cx, key, hops, tie] of rp.combos_log || []) {
     if (time < ct || time >= ct + 1.6) continue;
     const [e1, e2] = key.split('+');
-    if (D.banner !== ct) { D.banner = ct; petBanner(`Combo: ${S.pet?.powers?.combos?.[key]?.label || 'combo'}!`); petScreen(e2 === 'neutro' ? e1 : e2, true); }
+    if (D.banner !== ct) {  // o nome do combo embaixo da cena; o dos parceiros leva o nome dos dois
+      const label = S.pet?.powers?.combos?.[key]?.label || 'combo', who = group.map(g => d.team[g]?.name).filter(Boolean).slice(0, 2);
+      D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`); petScreen(e2 === 'neutro' ? e1 : e2, true);
+    }
     const [gx, gy] = petAlong(road, Math.min(cx, 100)), pp = (time - ct) / 1.6;
     const chain = (hops || []).slice(1).map(id => spot(id, ct)).filter(Boolean);
     things.push({ y: 997, draw: () => {
@@ -2552,6 +2561,11 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
         if (a.sprite.trail && !mod.hide) petTrail(c, a, x, y, t);
+        const me = !a.me && (a.card?.bond >= 2 || a.card?.rival) && PET.actors.get('me');
+        if (me && !life?.over && Math.hypot(me.x - a.x, me.y - a.y) < 64) {  // o parceiro e o rival, perto do seu
+          if (a.card.rival && (t + a.id) % 60 < 8) petGlyph(c, PET_GLYPHS.vein, x + 20, top - 4, '#c0302a');
+          else if (!a.card.rival && (t + a.id) % 80 < 10) petGlyph(c, PET_GLYPHS.heart, Math.round((x + me.x) / 2) + 10, Math.min(top, me.y + petTopRow(me.sprite)) - 8, '#e0344d');
+        }
         if (a.me && PET.xpPop && t - PET.xpPop.t0 < 18) {  // a experiência que ele acabou de ganhar
           const k = t - PET.xpPop.t0;
           petText(c, `+${PET.xpPop.n}XP`, x + 12, top - 8 - Math.min(10, k), k < 14 ? '#ffe066' : '#bfae5a');
@@ -2809,6 +2823,21 @@ function petTalentsHtml(p, mine) {  // os talentos: os aprendidos, a escolha da 
     ${offer}${learned ? `${offer ? kvHead('Aprendidos') : ''}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
     <p class="kvnote">A cada ${nint(T.every)} níveis ele aprende um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.</p></section>`;
 }
+function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
+  const B = p.bonds;
+  if (!B) return '';
+  const partners = B.partners.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo junto', 'combos juntos')}</small></span>
+    ${x.label ? `<span class="kindchip">${esc(x.label)}</span>` : ''}</li>`).join('');
+  const rivals = B.rivals.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b>
+    <small>perdeu ${plural(x.lost, 'vez', 'vezes')} para ele${x.won ? `; se vingou ${plural(x.won, 'vez', 'vezes')}` : ''}</small></span></li>`).join('');
+  const steps = B.levels.map(l => `${l.label.toLowerCase()} com ${l.combos}`).join(', ');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Laços</h3></div>
+    ${partners ? `${kvHead('Parceiros')}<ul class="petshoplist petpersona">${partners}</ul>` : ''}
+    ${rivals ? `${kvHead('Rivais')}<ul class="petshoplist petpersona">${rivals}</ul>` : ''}
+    ${partners || rivals ? '' : '<p class="kvnote">Ainda nenhum laço.</p>'}
+    <p class="kvnote">Quem faz combo junto na defesa cria laço (${esc(steps)} combos), e o combo dos dois sai mais forte e com o nome deles.
+      Quem vence o seu numa luta vira rival: eles se provocam quando se encontram, e vencer o rival é a revanche.</p></section>`;
+}
 function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
   const rows = [
@@ -2830,6 +2859,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
     ${petPersonaHtml(p)}
     ${petTalentsHtml(p, d.mine)}
     ${petPowerHtml(p)}
+    ${petBondsHtml(p)}
     ${d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`}
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
       <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>

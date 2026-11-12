@@ -302,6 +302,10 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   as do teimoso e do arisco (e as que não têm mais o que ensinar viram força); `act("talento")` ensina a mais antiga.
   `petdefense.fighter` aplica os `mods` (e a assinatura do time leva os talentos), e `_talent_marks` manda as marcas
   para o desenho.
+- **Os laços** (`pet.BONDS`, `bond_level`, `_rivalry`): `state.bonds` (os combos com cada bichinho, por id) e
+  `state.rivals` (quem venceu ele, o placar). A simulação conta os combos do dono com cada um (`mates`) e aplica o laço
+  no combo (`bonds` no lutador, que entra na assinatura); `petdefense._combos` grava. `_others` diz, de cada bichinho
+  da cena, o laço e a rivalidade com o de quem olha.
 - **O visual comprado** (`petlook.py`, tabela `pet_looks`): o catálogo (`LOOKS`), comprar, usar e tirar (`act`, pela
   ação `estilo`), o que o desenho precisa (`sprite_args`: a tinta, o chapéu e as cores dele, o rastro) e a vitrine
   com a prévia (`pet.wardrobe`, `GET /api/pet/looks`). `state.look` guarda o que ele usa.
