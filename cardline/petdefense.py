@@ -41,7 +41,7 @@ HELPERS = 3
 DT = .2  # o passo da simulação, em segundos
 LEVEL_TIME = 100.0  # o tempo de uma rodada
 CAP = 12 * 3600.0  # o máximo que a defesa anda sem ninguém
-FARM_EVERY = 10  # as rodadas sem passar que valem um pouco de moedas
+FARM_EVERY = 30  # as rodadas sem passar que valem um pouco de moedas
 LIVES, LIVES_MAX = 10, 30  # as vidas da casa (e o teto com a vida do bichinho)
 GROWTH = 1.075  # o quanto a vida dos monstrinhos cresce por nível
 BASE_HP = 8.0
@@ -392,8 +392,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
 OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque": "do Bosque", "pico": "do Pico", "gruta": "da Gruta",
       "pedreira": "da Pedreira"}
 GEAR_DROP = .1  # a chance de equipamento num nível novo (o chefão sempre dá)
-FOOD_DROP, RARE_DROP = .25, .05  # a comida do lugar e a rara, num nível novo
-BOOST_DROP, ACAI_BOSS = .08, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
+FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
+BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
+ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
 FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
 
 
@@ -501,7 +502,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     level, place = d["level"], d["place"]
     rng = random.Random(zlib.crc32(f"premio:{row['user_id']}:{place}:{level}".encode()))
     away = _away(d)
-    coins = 2 + level // 5
+    coins = 1 + level // 10
     state["coins"] += coins
     away["coins"] += coins
     away["levels"] += 1
@@ -557,7 +558,7 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
     while st["farm"] >= FARM_EVERY and d["best"] > 0:
         st["farm"] -= FARM_EVERY
         st["farmed"] = st.get("farmed", 0) + 1
-        coins = round((1 + d["best"] // 10) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
+        coins = round((1 + d["best"] // 20) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
         state["coins"] += coins
         _away(d)["coins"] += coins
         rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
@@ -577,13 +578,13 @@ def holding(con: sqlite3.Connection, user_id: int, place: str) -> bool:
 
 def collect(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """A ajuda que o bichinho deu na defesa de outras contas vira moedas (uma por nível), com uma linha no diário."""
-    found = con.execute("SELECT * FROM pet_assists WHERE helper_pet = ? AND levels > paid", (row["id"],)).fetchall()
+    found = con.execute("SELECT * FROM pet_assists WHERE helper_pet = ? AND MIN(levels, ?) > paid", (row["id"], ASSIST_DAY)).fetchall()
     people: dict = {}
     for a in found:
-        n = a["levels"] - a["paid"]
+        n = min(a["levels"], ASSIST_DAY) - a["paid"]  # até ASSIST_DAY por dia em cada lugar de cada amigo
         state["coins"] += n
-        con.execute("UPDATE pet_assists SET paid = levels WHERE helper_pet = ? AND owner_user = ? AND place = ? AND day = ?",
-                    (a["helper_pet"], a["owner_user"], a["place"], a["day"]))
+        con.execute("UPDATE pet_assists SET paid = MIN(levels, ?) WHERE helper_pet = ? AND owner_user = ? AND place = ? AND day = ?",
+                    (ASSIST_DAY, a["helper_pet"], a["owner_user"], a["place"], a["day"]))
         who = feed._person(con, a["owner_user"], people)
         name = f"@{who['handle']}" if who.get("handle") else who.get("name") or "alguém"
         pet._event(con, row, "assist", f"{row['name']} ajudou {name} a passar {n} níve{'is' if n != 1 else 'l'} na defesa "

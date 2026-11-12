@@ -383,7 +383,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   idle: uma rodada a cada 100 segundos enquanto ele está lá, até 12 horas sem você olhar. Passou, o próximo nível (com
   moedas, às vezes comida e equipamento; o chefão sempre dá equipamento e comida rara); não passou, ele segura o último
   e rende um pouco a cada dez rodadas. **Os amigos ajudam:** os bichinhos acordados das contas que você pode ver e que
-  estão no mesmo lugar ocupam os outros três postos, e quem ajuda ganha uma moeda por nível. Cada lugar tem o seu
+  estão no mesmo lugar ocupam os outros três postos, e quem ajuda ganha uma moeda por nível (até dez por dia em cada
+  lugar de cada amigo). Cada lugar tem o seu
   nível e o seu recorde, por conta, e eles ficam quando o bichinho se vai.
 - **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra, e não é fixo. Ele tem uma afinidade com cada um, que vem das
   cartas das pipelines, do que come e de onde passa o tempo; o maior é o elemento dele, e o segundo, quando chega perto,
@@ -404,8 +405,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível. Cada tipo tem a cena
   dele: a comida aparece na boca e some a cada mordida, a bola quica e ele corre atrás, a mão faz cafuné, a nuvem de
   chuva fica em cima no castigo, e no fim um balão diz o que ele achou.
-- **Vida e morte:** a comida e a alegria caem (dois e três dias da barra cheia até o zero). Com a comida no zero a
-  saúde cai (acaba em cinco dias; a tristeza também adoece, mais devagar) e, bem cuidado, ele sara. Com a saúde no zero
+- **Vida e morte:** a comida e a alegria caem (dois dias e um dia e meio da barra cheia até o zero). Com a comida no
+  zero a saúde cai (acaba em cinco dias); a tristeza adoece já abaixo de 20 de alegria, mais devagar; e o lugar do
+  elemento que vence o dele o desgasta (a Folha no Vulcão), mesmo bem cuidado. Ele sara com a comida e a alegria acima
+  de 40, mais depressa em casa e no lugar do elemento dele. O mesmo carinho ou a mesma brincadeira em seguida enjoa por
+  umas duas horas. Com a saúde no zero
   ele morre, e morre de velhice quando a vida dele acaba. O sino avisa antes: a fome, a doença e a velhice. Quem morre
   ou se aposenta vai para o salão, e o próximo ovo herda um décimo das forças.
 - **Treino:** seis forças, cada uma com o seu **mini jogo**: Quebra-pedra (força), Corrida (velocidade), Pega-fruta

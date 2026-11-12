@@ -115,7 +115,7 @@ def power(item, element: str | None = None) -> float:
 
 def forge_cost(item) -> int:
     """O preço de subir um nível na forja: cresce com o nível e com a raridade."""
-    return round((10 + 4 * item["level"] ** 1.5) * RARITIES[item["rarity"]]["power"])
+    return round((25 + 10 * item["level"] ** 1.5) * RARITIES[item["rarity"]]["power"])
 
 
 def scrap_value(item) -> int:

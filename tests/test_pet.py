@@ -304,8 +304,8 @@ def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(setti
     con, boss, _, third = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     day = pet.view(con, boss.id, boss, now=T0 + DAY)["pet"]
-    assert day["needs"] == {"food": 20, "joy": 37, "energy": 100, "health": 100}
-    assert day["mood"]["express"] == "pede" and "fome" in day["mood"]["text"]
+    assert day["needs"] == {"food": 20, "joy": 3, "energy": 100, "health": 99}  # a alegria acaba em um dia e meio; abaixo de 20, a tristeza já adoece
+    assert day["mood"]["express"] in ("pede", "passeia", "murcha")  # com fome e entediado, ele pede ou sai à toa
     # a comida chega a zero, e aí a saúde cai; quem olha de fora vê, mas não enterra ninguém
     sick = pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"]
     assert (sick["needs"]["food"], sick["needs"]["joy"]) == (0, 0) and 40 < sick["needs"]["health"] < 70
@@ -498,11 +498,11 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity")}
     assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1, "guarana": 1}
     assert set(luck) <= {"pimenta_dragao", "acai", "bolo", "nectar"}
-    assert (state["coins"], state["xp"]) == (pet.START_COINS + 15, 3)
+    assert (state["coins"], state["xp"]) == (pet.START_COINS + 12, 3)
     assert state["stats"]["forca"] == force + 2  # duas cartas do elemento dele
     assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
     assert view["pet"]["coins"] == state["coins"]
-    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "15 moedas" in view["diary"][0]["text"]
+    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "12 moedas" in view["diary"][0]["text"]
     assert view["pet"]["mood"]["express"] == "festeja" and "rara" in view["pet"]["mood"]["text"]
     pet.view(con, boss.id, boss)  # outra leitura, ou a pipeline reprocessada: nada a mais
     assert state_of(con, pet_id)["items"]["biscoito"] == 3
@@ -644,7 +644,7 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Pique", now=T0)
     # sem energia, o recado diz o que fazer: descansar ou, com a sacola vazia, a loja
     patch_state(con, pet_id, **WELL)
-    patch_state(con, pet_id, energy=5.0, coins=30, items={})
+    patch_state(con, pet_id, energy=5.0, coins=80, items={})
     with pytest.raises(ValueError, match="descansar ou compre um guaraná na loja"):
         pet.train(con, boss.id, "forca", now=T0 + 1)
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2)
@@ -686,6 +686,37 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     pet.view(con, boss.id, boss, now=T0 + 5 * DAY)
     pet.view(con, boss.id, boss, now=T0 + 6 * DAY)
     assert state_of(con, pet_id)["items"]["guarana"] == 3 and not any("sozinho" in t for t in diary(con, pet_id, "will"))
+
+
+def test_the_bars_ask_for_care_and_the_coins_are_worth_more(settings, people):
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Folhinha", now=T0)
+    with con:
+        con.execute("UPDATE pets SET element = 'folha' WHERE id = ?", (pid,))
+    health = {}
+    for place in ("vulcao", "praca", "bosque"):  # a Brasa vence a Folha: no Vulcão ele se desgasta; no Bosque sara mais
+        patch_state(con, pid, food=100.0, joy=100.0, health=80.0, place=place, at=T0, stay={"at": T0, "aff": 0, "finds": 0}, aff={"folha": 30.0})
+        with con:
+            con.execute("UPDATE pets SET element = 'folha' WHERE id = ?", (pid,))
+        health[place] = pet.view(con, boss.id, boss, now=T0 + 12 * HOUR)["pet"]["needs"]["health"]
+    assert health["vulcao"] < 80 < health["praca"] < health["bosque"]
+    # o mesmo carinho repetido enjoa por um tempo
+    patch_state(con, pid, joy=40.0, place="rancho", at=T0, habit={})
+    pet.act(con, boss.id, "carinho", "cafune", now=T0)
+    first = state_of(con, pid)["joy"] - 40.0
+    pet.act(con, boss.id, "carinho", "cafune", now=T0 + 60)
+    second = state_of(con, pid)["joy"] - 40.0 - first
+    assert 0 < second < first * .7
+    # a ajuda na defesa dos amigos vira no máximo ASSIST_DAY moedas por dia em cada lugar de cada um
+    with con:
+        con.execute("INSERT INTO pet_assists(helper_pet, helper_user, owner_user, place, day, levels) VALUES (?, ?, 99, 'praca', '2027-01-01', 25)",
+                    (pid, boss.id))
+    row, state = row_of(con, pid), state_of(con, pid)
+    coins = state["coins"]
+    petdefense.collect(con, row, state, T0)
+    assert state["coins"] == coins + petdefense.ASSIST_DAY and not petdefense.collect(con, row, state, T0)
+    # e a loja ficou mais cara que o que um treino rende
+    assert pet.ITEMS["biscoito"]["price"] > 1 + 3 and pet.ITEMS["guarana"]["price"] >= 30
 
 
 def test_a_scolding_has_to_fit_the_pet_too_weak_is_ignored_and_too_strong_hurts(settings, people):
@@ -754,7 +785,7 @@ def test_playing_cheers_practices_one_skill_and_the_same_game_gets_boring(settin
     # a loja: as moedas compram comida e remédio; a ração é de graça e não se vende
     assert "1 fruta" in pet.act(con, boss.id, "comprar", "fruta", now=T0 + HOUR)["text"]
     state = state_of(con, pet_id)
-    assert (state["coins"], state["items"]["fruta"]) == (pet.START_COINS - 8, 1)
+    assert (state["coins"], state["items"]["fruta"]) == (pet.START_COINS - pet.ITEMS["fruta"]["price"], 1)
     with pytest.raises(ValueError, match="Faltam moedas"):
         pet.act(con, boss.id, "comprar", "remedio", now=T0 + HOUR)
     with pytest.raises(ValueError, match="não está à venda"):
@@ -788,9 +819,9 @@ def test_training_is_the_pets_decision_and_the_mini_game_score_decides_what_it_g
     # o jogo completo: a força sobe bastante, vêm as moedas, a prática, e a rede aprende que obedecer vale
     done = pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 30)
     state = state_of(con, pet_id)
-    assert (done["done"], done["score"], done["coins"], done["pose"]) == (True, 1.0, 6, "happy") and "completou" in done["text"]
+    assert (done["done"], done["score"], done["coins"], done["pose"]) == (True, 1.0, 4, "happy") and "completou" in done["text"]
     assert done["gain"] >= 6 and state["stats"]["forca"] == before + done["gain"]
-    assert (state["xp"], state["coins"], state["skill"]["forca"], state["trained"]["forca"]) == (3, pet.START_COINS + 6, .06, 1.5)
+    assert (state["xp"], state["coins"], state["skill"]["forca"], state["trained"]["forca"]) == (3, pet.START_COINS + 4, .06, 1.5)
     assert state["game"] is None and state["learned"] and all(k.endswith(">obedece") and v > 0 for k, v in state["learned"].items())
     with pytest.raises(ValueError, match="já passou"):  # a mesma nota não vale duas vezes
         pet.train_finish(con, boss.id, game["token"], 1.0, now=T0 + 31)
@@ -806,7 +837,7 @@ def test_training_is_the_pets_decision_and_the_mini_game_score_decides_what_it_g
     lost = pet.train_finish(con, boss.id, again["token"], .1, now=T0 + HOUR + 20)
     state = state_of(con, pet_id)
     assert (lost["done"], lost["pose"]) == (False, "sad") and "coins" not in lost and "não deu certo" in lost["text"]
-    assert 0 < lost["gain"] < done["gain"] / 2 and state["coins"] == pet.START_COINS + 6
+    assert 0 < lost["gain"] < done["gain"] / 2 and state["coins"] == pet.START_COINS + 4
     assert sum(state["learned"].values()) < sum(praised.values())
     assert state["stim"]["falha"][0] > 0 and state["skill"]["forca"] == .08
     # a nota do meio conta como treino pela metade; e fora de 0 a 1 ela é aparada
@@ -965,8 +996,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     # a Maré apaga a Brasa: quem desafia bate mais forte, e o outro, mais fraco
     element(mine, "mare")
     element(theirs, "brasa")
-    patch_state(con, mine, stats={s: 60 for s in pet.STATS}, food=80.0, joy=80.0)
-    patch_state(con, theirs, food=80.0, joy=80.0)
+    patch_state(con, mine, stats={s: 60 for s in pet.STATS}, food=80.0, joy=80.0, at=T0 + DAY)
+    patch_state(con, theirs, food=80.0, joy=80.0, at=T0 + DAY)
     before = state_of(con, theirs)
     battle_id = pet.battle(con, boss, theirs, now=T0 + DAY)
     fight = pet.battle_json(con, battle_id, boss)
@@ -979,8 +1010,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert fight["a"]["sprite"]["frames"]["attack"] and "seed" not in fight["a"] and fight["b"]["owner"]["handle"] == "outra"
     winner, loser = state_of(con, mine), state_of(con, theirs)
     assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, 4) and winner["energy"] < 100
-    assert winner["coins"] == pet.START_COINS + 2 + 8
-    assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], 100, before["coins"])
+    assert winner["coins"] == pet.START_COINS + 2 + 5
+    assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], before["health"], before["coins"])
     assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
     with pytest.raises(LookupError):  # a luta é das duas contas
         pet.battle_json(con, battle_id, friend)
@@ -1002,8 +1033,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert "ddd" not in guards  # a guarda cansa
     assert (lost["winner"], lost["place_label"], lost["b"]["power"], lost["a"]["power"]) == ("b", "Vulcão", round(.75 * pet.HOME_EDGE, 3), 1.3)
     hurt, champion = state_of(con, mine), state_of(con, theirs)
-    assert (hurt["health"], hurt["losses"], hurt["coins"]) == (94, 1, coins[0] + 2)
-    assert (champion["trophies"], champion["wins"], champion["coins"], champion["health"]) == (1, 1, coins[1] + 3, 100)
+    assert (hurt["health"], hurt["losses"], hurt["coins"]) == (94, 1, coins[0] + 1)
+    assert (champion["trophies"], champion["wins"], champion["coins"]) == (1, 1, coins[1] + 2) and champion["health"] > 99  # quem é desafiado não se machuca
     # doente, ele não luta
     patch_state(con, mine, health=25.0, at=T0 + 3 * DAY, food=80.0, joy=80.0)
     with pytest.raises(pet.Limit, match="doente demais"):

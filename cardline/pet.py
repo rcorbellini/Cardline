@@ -87,14 +87,17 @@ RUN_KINDS = ("abertura", "cadastro", "lacrados")  # as que ele acompanha
 
 HOUR = 3600.0
 DAY = 24 * HOUR
-FOOD_SPAN, JOY_SPAN = 48 * HOUR, 72 * HOUR  # o tempo de a barra cheia esvaziar
+FOOD_SPAN, JOY_SPAN = 48 * HOUR, 36 * HOUR  # o tempo de a barra cheia esvaziar
 ENERGY_AWAKE, ENERGY_ASLEEP = 16 * HOUR, 6 * HOUR  # o tempo de a energia encher
-STARVE, GRIEF, HEAL = 5 * DAY, 10 * DAY, 2 * DAY  # a saúde cheia acaba em: sem comida, sem alegria; e volta em
-HEAL_FOOD, HEAL_JOY = 30.0, 20.0  # ele só sara acima disto
+STARVE, GRIEF, HEAL = 5 * DAY, 10 * DAY, 4 * DAY  # a saúde cheia acaba em: sem comida, sem alegria; e volta em
+HEAL_FOOD, HEAL_JOY = 40.0, 40.0  # ele só sara acima disto
+SAD = 20.0  # abaixo disto, a tristeza já adoece (devagar; no zero, no ritmo todo)
+WORN = 8 * DAY  # no lugar do elemento que vence o dele, a saúde cheia acaba neste tempo (e lá ele não sara)
 SPAN_DAYS = (45, 80)  # quanto vive um bichinho (a semente decide)
 STEP = 900.0  # o passo da conta do tempo
 WARN_FOOD, WARN_HEALTH, WARN_AGE = 15.0, 50.0, .9  # quando o dono é avisado
 NAP = 4 * HOUR
+REPEAT = 2 * HOUR  # o carinho e a brincadeira do mesmo tipo enjoam: o gosto volta neste tempo
 JUDGE = 600.0  # o elogio ou a bronca valem para o treino dos últimos dez minutos
 GAME_TIME = 600.0  # o tempo para terminar o mini jogo
 STIM_TAU = {"novidade": 1800.0, "raridade": 1800.0, "falha": 1800.0}  # quanto dura um estímulo; os outros, `CARE_TAU`
@@ -115,17 +118,17 @@ SYLLABLES = ("bo", "lu", "ti", "ka", "mi", "zu", "pe", "ra", "no", "fi", "gu", "
 # `health` a saúde e `days` os dias a mais de vida. `energy` devolve a energia (100 enche, sem enjoar)
 ITEMS = {
     "racao": {"label": "Ração", "food": 30, "joy": 0, "price": 0, "text": "Mata a fome, sem graça. Nunca acaba."},
-    "biscoito": {"label": "Biscoito", "food": 20, "joy": 12, "price": 5, "text": "O petisco de sempre."},
-    "pimenta": {"label": "Pimenta", "food": 15, "joy": 10, "price": 8, "element": "brasa", "text": "Arde: puxa para a Brasa."},
-    "alga": {"label": "Alga", "food": 15, "joy": 10, "price": 8, "element": "mare", "text": "Salgada: puxa para a Maré."},
-    "fruta": {"label": "Fruta", "food": 15, "joy": 10, "price": 8, "element": "folha", "text": "Doce: puxa para a Folha."},
-    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 8, "element": "raio", "text": "Das abelhas do Pico: puxa para o Raio."},
-    "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 8, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
-    "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 8, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
-    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 40, "gain": {"pull": 3}, "days": 1,
+    "biscoito": {"label": "Biscoito", "food": 20, "joy": 12, "price": 15, "text": "O petisco de sempre."},
+    "pimenta": {"label": "Pimenta", "food": 15, "joy": 10, "price": 20, "element": "brasa", "text": "Arde: puxa para a Brasa."},
+    "alga": {"label": "Alga", "food": 15, "joy": 10, "price": 20, "element": "mare", "text": "Salgada: puxa para a Maré."},
+    "fruta": {"label": "Fruta", "food": 15, "joy": 10, "price": 20, "element": "folha", "text": "Doce: puxa para a Folha."},
+    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 20, "element": "raio", "text": "Das abelhas do Pico: puxa para o Raio."},
+    "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 20, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
+    "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 20, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
+    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 150, "gain": {"pull": 3}, "days": 1,
                 "text": "Vem das cartas raras: fortalece e dá mais um dia de vida."},
-    "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 15, "text": "Amargo, mas devolve a saúde."},
-    "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 10,
+    "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 45, "text": "Amargo, mas devolve a saúde."},
+    "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 35,
                 "text": "Dá pique: +35 de energia. Um atrás do outro, rende menos."},
     "pimenta_dragao": {"label": "Pimenta-dragão", "food": 20, "joy": 16, "price": 0, "element": "brasa", "rarity": "rara", "aff": 5,
                        "gain": {"forca": 3}, "text": "Arde de verdade. Muita afinidade com a Brasa e mais força."},
@@ -158,7 +161,7 @@ ENERGY_ITEMS = tuple(k for k, i in ITEMS.items() if i.get("energy"))  # o que de
 BOOST_USE, BOOST_RECOVER = .35, 3 * HOUR  # o guaraná seguido rende menos: cada um gasta isto do pique, que volta neste tempo
 ACAI_FIND = .35  # a chance do açaí numa pipeline com carta rara
 START_ITEMS = {"biscoito": 2}
-START_COINS = 10
+START_COINS = 30
 # a aparência que é dele: o jeito sorteado no nascimento (a chance de cada um) e a história no corpo
 QUIRKS = {"droop": .3, "patch": .3, "tooth": .25, "odd": 1 / 25}  # a orelha caída, a mancha, o dente torto, os olhos de duas cores
 SCARS = (3, 8, 15)  # as lutas perdidas que deixam a primeira, a segunda e a terceira cicatriz
@@ -591,6 +594,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
     joy_k = (.6 if state["place"] == "praca" else 1.0) * (.8 if element == "sombra" else 1.0) * (1.2 if state.get("style") == "mimado" else 1.0) / JOY_SPAN
     rest_k = (1.25 if home else 1.0) * (1.3 if element == "raio" else 1.0)
     ill_k = .8 if element == "rocha" else 1.0
+    hostile = bool(place.get("element")) and edge(place["element"], element) > 0  # o Vulcão desgasta quem é da Folha
+    kin = place.get("element") == element  # no lugar do elemento dele, ele sara mais depressa
     t, end = state["at"], now
     while t < end and not state["dead"]:
         dt = min(STEP, end - t)
@@ -602,11 +607,12 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         state["fed"] = state.get("fed", 60.0) + (state["food"] - state.get("fed", 60.0)) * min(1.0, dt / FED_TAU)
         state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k)
         state["energy"] = _clamp(state["energy"] + 100 * rest_k * (awake / ENERGY_AWAKE + asleep / ENERGY_ASLEEP))
-        if state["food"] <= 0 or state["joy"] <= 0:
-            lost = (dt / STARVE if state["food"] <= 0 else 0) + (dt / GRIEF if state["joy"] <= 0 else 0)
+        sad = 1.0 if state["joy"] <= 0 else .5 if state["joy"] < SAD else 0.0
+        if state["food"] <= 0 or sad or hostile:
+            lost = (dt / STARVE if state["food"] <= 0 else 0) + sad * dt / GRIEF + (dt / WORN if hostile else 0)
             state["health"] = _clamp(state["health"] - 100 * lost * ill_k)
         elif state["food"] > HEAL_FOOD and state["joy"] > HEAL_JOY:
-            state["health"] = _clamp(state["health"] + 100 * dt * (1.5 if home else 1.0) / HEAL)
+            state["health"] = _clamp(state["health"] + 100 * dt * (1.5 if home or kin else 1.0) / HEAL)
         t += dt
         if state["health"] <= 0:
             state["dead"] = {"at": t, "cause": "fome" if state["food"] <= 0 else "tristeza"}
@@ -1282,7 +1288,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
                 got["nectar"] += 1
             elif roll < EPIC_FIND:
                 got["bolo"] += 1
-        coins = 5 + min(10, len(cards) // 6) + (10 if find else 0)
+        coins = 4 + min(8, len(cards) // 8) + (8 if find else 0)
         drop = petgear.make(luck, 1 + min(GEAR_LEVEL, len(cards) // 3), 1 if find else 0) if find or luck.random() < GEAR_FIND else None
         if find and luck.random() < ACAI_FIND:
             got["acai"] += 1
@@ -1727,7 +1733,7 @@ def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> Non
     name, spec = row["name"], PETTING.get(kind)
     if spec is None:
         raise ValueError("Esse carinho não existe.")
-    liked = fondness(row["seed"], row["element"], kind) * petbrain.habituate(state["habit"], f"carinho:{kind}", now)
+    liked = fondness(row["seed"], row["element"], kind) * petbrain.habituate(state["habit"], f"carinho:{kind}", now, recover=REPEAT)
     out["fx"] = {"kind": "carinho", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + spec["joy"] * liked)
     state["spoil"] = _clamp(state["spoil"] + spec["spoil"] * liked)
@@ -1792,7 +1798,7 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
         raise ValueError("Essa brincadeira não existe.")
     if state["energy"] < PLAY_ENERGY:
         raise ValueError(f"{name} está cansado demais para brincar. {_rest_hint(state)}")
-    fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now)
+    fresh = petbrain.habituate(state["habit"], f"brincar:{kind}", now, recover=REPEAT)
     liked = fondness(row["seed"], row["element"], kind) * fresh
     out["fx"] = {"kind": "brincar", "arg": kind, "liked": round(liked, 2)}
     state["joy"] = _clamp(state["joy"] + 18 * min(1.4, liked))
@@ -2127,7 +2133,7 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
     out: dict = {"did": "obedece", "brain": None, "gain": gain, "score": round(score, 2), "done": done,
                  "fx": {"kind": "treino", "done": done}}
     if done:
-        coins = round(2 + 4 * score)
+        coins = round(1 + 3 * score)
         state["coins"] += coins
         state["joy"] = _clamp(state["joy"] + 4)
         state["respect"] = _clamp(state["respect"] + 1)
@@ -2282,7 +2288,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     mine["energy"] = _clamp(mine["energy"] - FIGHT_ENERGY)
     mine["xp"] += 4 if won else 2
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
-    mine["coins"] += 8 if won else 2
+    mine["coins"] += 5 if won else 1
     mine["wins" if won else "losses"] += 1
     theirs["losses" if won else "wins"] += 1
     if won:
@@ -2292,7 +2298,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         mine["health"] = max(min(mine["health"], 20.0), mine["health"] - 6)  # apanhar machuca, mas não mata
         theirs["trophies"] += 1
         theirs["joy"] = _clamp(theirs["joy"] + 3)
-        theirs["coins"] += 3
+        theirs["coins"] += 2
     _stim(theirs, "rival", .6, now)
     snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
                 "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],

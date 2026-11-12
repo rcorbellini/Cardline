@@ -1695,6 +1695,22 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
     amigo junto, os combos empurram um pouco mais (de 48 para 55). Os números são de teste, como os outros da defesa;
   - **a regra mudou, a falha guardada não vale**: a assinatura do time ganhou o "poderes;" na frente, então quem
     segurava um muro simula de novo e pode passar.
+- **O equilíbrio, primeira volta** (11/11/2026, o dono: "alegria e saúde tão quase sempre cheio, o gold tá sobrando e
+  muito, as coisas estão baratas"). Os números de antes eram de teste; no uso, dois bichinhos nascidos no mesmo dia já
+  tinham umas 400 moedas, e o do dono chegou a veterano em um dia. O que mudou:
+  - **as barras:** a alegria acaba em um dia e meio (eram três); a tristeza adoece abaixo de 20 (antes, só no zero);
+    sarar pede comida e alegria acima de 40 (eram 30 e 20) e leva quatro dias (eram dois); o lugar do elemento que
+    vence o dele desgasta a saúde (acaba em oito dias, e lá ele não sara), e o do elemento dele sara mais depressa,
+    como a casa. O mesmo carinho ou a mesma brincadeira em seguida enjoa por duas horas (era um quarto de hora). Assim
+    a alegria pede variedade e a saúde pede escolher bem o lugar, que é a cara de cada um;
+  - **as moedas que entram:** o nível novo da defesa dá 1 + nível ÷ 10 (era 2 + nível ÷ 5); segurar o muro rende a cada
+    30 rodadas (eram 10) e menos; a ajuda aos amigos tem teto de 10 moedas por dia em cada lugar de cada um; a
+    pipeline dá 4 + cartas ÷ 8 (até 8) + 8 com carta rara (eram 5 + cartas ÷ 6 até 10 + 10); o treino completo, 1 a
+    4 (eram 2 a 6); a luta, 5 ao vencer e 1 ao perder (eram 8 e 2), e 2 a quem foi desafiado e venceu (eram 3). A
+    defesa também larga menos comida e guaraná;
+  - **o que sai:** a loja ficou umas três vezes mais cara (biscoito 15, comida de elemento 20, guaraná 35, remédio 45,
+    iguaria 150) e a forja duas vezes e meia. As moedas que já existiam ficam: elas valem menos, do mesmo jeito.
+  Quem joga todo dia continua comprando, mas escolhendo. É a primeira volta: o dono mede jogando.
 
 ## Em aberto (do dono)
 
