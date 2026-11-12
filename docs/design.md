@@ -1803,6 +1803,14 @@ no painel da fala.
   (`PET_STATUS_FX`: as chamas, as gotas, o cipó nos pés, as estrelinhas girando, a marca roxa, a rachadura branca).
   À toa ele treina o poder na frente dele (`PET_ACTS.poder`); na luta, o golpe especial vira o poder, animado em cima
   do outro, e a frase diz o nome ("soltou o poder Corrente").
+- **O golpe de todo dia e o poder grande** (11/11/2026, o dono achou os poderes "singelos" e pediu o ataque básico
+  elemental): o golpe voa do bichinho até o monstrinho com o desenho do elemento (`PET_SHOT_FX`: a bola de fogo com
+  fagulhas, a gota com o brilho, a folha girando, o raio que acende de uma vez, a bola de sombra com fumaça, a pedra em
+  arco) e acerta com o dele (`PET_HIT_FX`); o crítico é maior. O poder ficou grande e demora mais (1,3 s): a coluna de
+  fogo de uns 55 pixels, a onda de uns 34 que corre para a toca e enrola a crista, os cipós grossos que rasgam o chão,
+  os raios caindo do céu, o poço de sombra com o olho grande, os espinhos de pedra subindo pela rachadura, a estrela
+  de oito pontas. Antes de soltar, ele junta a força (`petCharge`), e a cena treme e clareia na cor do poder
+  (`PET_SCREEN`, `petScreen`; no combo, mais forte). Com "reduzir movimento", nada treme nem clareia.
 - **Os combos:** os feixes de quem soltou junto até o ponto, os dois poderes maiores e o anel nas duas cores
   (`petComboFx`), e o nome embaixo da cena por quase dois segundos ("Combo: Vapor!", `petBanner`, na mesma pílula da
   linha da defesa, `#pet-hud2`). À toa, dois bichinhos perto podem fazer o combo também (`PET_PAIRS.combo`). Na ficha,

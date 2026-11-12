@@ -1,8 +1,11 @@
 """Os poderes do bichinho: um por elemento, com o efeito na defesa dos lugares e o desenho na página (`PET_POWER_FX`,
 no `app.js`), e os combos de quando dois bichinhos soltam o poder juntos, perto um do outro, no mesmo lugar.
 
+- **O golpe de todo dia** também é do elemento (`BASIC`): cada acerto deixa um efeito pequeno (a Brasa chamusca, a
+  Maré molha, a Folha às vezes enrosca, o Raio solta uma faísca no vizinho, a Sombra marca de leve, a Rocha lasca a
+  casca). O poder é o grande.
 - **O poder** é o golpe especial de antes (a inteligência dá a força e de quantos em quantos golpes ele sai), agora com
-  o efeito do elemento: a Labareda queima, a Onda empurra para trás e molha, o Cipó prende no chão, a Corrente salta de
+  o efeito do elemento, num estouro maior (`POWER_RADIUS`, `POWER_K`): a Labareda queima, a Onda empurra para trás e molha, o Cipó prende no chão, a Corrente salta de
   um monstrinho para outro, a Maldição marca (o marcado leva mais dano) e o Tremor atordoa e racha a casca. O
   bichinho sem elemento solta a Estrela, só o estouro.
 - **O combo:** quando um solta o poder, os amigos do time que já estão com o poder pela metade e alcançam o mesmo
@@ -29,6 +32,18 @@ POWERS = {
     "neutro": {"label": "Estrela", "text": "Um estouro de luz em volta.", "fx": {}},
 }
 
+BASIC = {  # o golpe de todo dia, por elemento: o nome do que ele deixa e o efeito pequeno (`chance`: nem todo golpe)
+    "brasa": {"label": "chamusca", "fx": {"burn": (2.0, .25)}},
+    "mare": {"label": "molha", "fx": {"slow": (1.2, .2)}},
+    "folha": {"label": "enrosca", "fx": {"root": .5}, "chance": .2},
+    "raio": {"label": "faísca", "fx": {"chain": 1}},
+    "sombra": {"label": "marca", "fx": {"vuln": (2.0, .12)}},
+    "rocha": {"label": "lasca", "fx": {"crack": (2.0, .7)}},
+    "neutro": {"label": "brilha", "fx": {}},
+}
+POWER_RADIUS, POWER_K, POWER_LONG = 9.0, 1.4, 1.3  # o poder: o alcance no caminho, a força do estouro e o tanto a mais que o efeito dura
+BASIC_CHAIN = .4  # a faísca do golpe do Raio: a fração do golpe que pula para o vizinho
+
 _PAIRS = {  # o par de elementos: o nome, o que faz e o efeito
     ("brasa", "mare"): ("Vapor", "A nuvem quente: todos em volta ficam lentos e queimam.", {"slow": (3.0, .5), "burn": (3.0, .3)}),
     ("brasa", "folha"): ("Incêndio", "O fogo pega no mato e queima por mais tempo.", {"burn": (5.0, .45)}),
@@ -47,9 +62,14 @@ _PAIRS = {  # o par de elementos: o nome, o que faz e o efeito
     ("rocha", "sombra"): ("Cripta", "Racha a casca e amaldiçoa.", {"crack": (4.0, .6), "vuln": (4.0, .4)}),
 }
 ELEMENTS = ("brasa", "folha", "rocha", "raio", "mare", "sombra")
-COMBO_K = .5  # o estouro do combo: a metade da soma dos estouros de quem soltou junto
-COMBO_RADIUS = 10.0  # o alcance do combo no caminho (o estouro sozinho alcança `petdefense.SPLASH`)
+COMBO_K = .6  # o estouro do combo: 60% da soma dos estouros de quem soltou junto
+COMBO_RADIUS = 14.0  # o alcance do combo no caminho (o poder sozinho alcança `POWER_RADIUS`)
 JOIN_REACH = 8.0  # o poder alcança mais longe que o golpe: quem está até aqui além do alcance solta junto
+
+
+def basic(element: str | None) -> dict:
+    """O golpe de todo dia de um elemento (o sem elemento só brilha)."""
+    return BASIC.get(element or "neutro", BASIC["neutro"])
 
 
 def power(element: str | None) -> dict:
@@ -97,7 +117,8 @@ def table() -> dict:
         for b in every[i:]:
             c = combo(a, b)
             combos[c["key"]] = {"label": c["label"], "text": c["text"]}
-    return {"powers": {k: {"label": v["label"], "text": v["text"]} for k, v in POWERS.items()}, "combos": combos}
+    return {"powers": {k: {"label": v["label"], "text": v["text"]} for k, v in POWERS.items()}, "combos": combos,
+            "basic": {k: v["label"] for k, v in BASIC.items()}}
 
 
 def partners(element: str | None) -> list[dict]:

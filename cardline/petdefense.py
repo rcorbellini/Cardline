@@ -45,7 +45,6 @@ FARM_EVERY = 30  # as rodadas sem passar que valem um pouco de moedas
 LIVES, LIVES_MAX = 10, 30  # as vidas da casa (e o teto com a vida do bichinho)
 GROWTH = 1.075  # o quanto a vida dos monstrinhos cresce por nível
 BASE_HP = 8.0
-SPLASH = 6.0  # o raio do poder, no caminho
 CHAIN_REACH, CHAIN_K = 14.0, .7  # o raio da Corrente salta até esta distância, com esta fração do estouro
 LOG = 12  # as últimas rodadas que a página mostra
 # os monstrinhos: a vida (vezes a do nível), a velocidade, a casca (o que ela segura do golpe), a esquiva, o que
@@ -157,7 +156,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
 
 def signature(fighters: list[dict]) -> str:
     """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
-    return "poderes;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:"
+    return "poderes2;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:"
                                  f"{f['element']}:{f['element2']}" for f in fighters)
 
 
@@ -242,23 +241,27 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
             hurt(at, dmg, i, 2)
         return done
 
-    def effects(fx: dict, center: float, radius: float, base: float, i: int, src: dict | None = None) -> None:
+    def affect(m: dict, fx: dict, base: float, i: int, k: float = 1.0) -> None:
+        """O efeito num monstrinho. `k` estica o tempo (o elemento forte dura mais; o poder, mais ainda)."""
+        if "burn" in fx:
+            mark(m, "burn", t + fx["burn"][0] * k, base * fx["burn"][1], i)
+        if "slow" in fx and not m["fly"]:
+            mark(m, "slow", t + fx["slow"][0] * k, fx["slow"][1])
+        if "root" in fx and not m["fly"]:
+            mark(m, "root", t + fx["root"] * k)
+        if "stun" in fx:
+            mark(m, "stun", t + fx["stun"] * k)
+        if "vuln" in fx:
+            mark(m, "vuln", t + fx["vuln"][0] * k, fx["vuln"][1])
+        if "crack" in fx:
+            mark(m, "crack", t + fx["crack"][0] * k, fx["crack"][1])
+
+    def effects(fx: dict, center: float, radius: float, base: float, i: int, src: dict | None = None, long: float = 1.0) -> None:
         """O efeito em quem está em volta. O elemento pesa como no dano: contra quem ele vence, dura mais; contra quem
         o vence, menos (o combo pesa igual em todos)."""
         for m in [m for m in active if m["hp"] > 0 and abs(m["x"] - center) <= radius]:
-            k = _edge(src, m) if src else 1.0
-            if "burn" in fx:
-                mark(m, "burn", t + fx["burn"][0] * k, base * fx["burn"][1], i)
-            if "slow" in fx and not m["fly"]:
-                mark(m, "slow", t + fx["slow"][0] * k, fx["slow"][1])
-            if "root" in fx and not m["fly"]:
-                mark(m, "root", t + fx["root"] * k)
-            if "stun" in fx:
-                mark(m, "stun", t + fx["stun"] * k)
-            if "vuln" in fx:
-                mark(m, "vuln", t + fx["vuln"][0] * k, fx["vuln"][1])
-            if "crack" in fx:
-                mark(m, "crack", t + fx["crack"][0] * k, fx["crack"][1])
+            k = (_edge(src, m) if src else 1.0) * long
+            affect(m, fx, base, i, k)
             if "push" in fx:
                 jump(m, max(0.0, m["x"] - fx["push"] * k))
             if fx.get("pull"):
@@ -270,10 +273,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
         f = posts[j][1]
         fx = dict(petpower.power(f["element"])["fx"])
         for m in active:
-            if m["hp"] > 0 and abs(m["x"] - target["x"]) <= SPLASH:
-                hurt(m, f["splash"] * _edge(f, m), j, 2)
+            if m["hp"] > 0 and abs(m["x"] - target["x"]) <= petpower.POWER_RADIUS:
+                hurt(m, f["splash"] * petpower.POWER_K * _edge(f, m), j, 2)
         hops = chain(fx.pop("chain", 0), target, f["splash"] * CHAIN_K, j)
-        effects(fx, target["x"], SPLASH, f["splash"], j, f)
+        effects(fx, target["x"], petpower.POWER_RADIUS, f["splash"], j, f, petpower.POWER_LONG)
         fired += 1
         if record:
             powers.append([round(t, 1), j, round(target["x"], 1), f["element"] or "neutro", hops])
@@ -361,7 +364,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False)
             crit = rng.random() < f["crit"]
             crack = on(target, "crack")
             armor = target["armor"] * (crack[1] if crack else 1.0)
-            hurt(target, f["dmg"] * _edge(f, target) * (1 - armor) * (2 if crit else 1), i, 1 if crit else 0)
+            dmg = f["dmg"] * _edge(f, target) * (1 - armor) * (2 if crit else 1)
+            hurt(target, dmg, i, 1 if crit else 0)
+            hit = petpower.basic(f["element"])  # o golpe do elemento: o efeito pequeno de cada acerto
+            if hit["fx"] and (not hit.get("chance") or rng.random() < hit["chance"]):
+                fx = dict(hit["fx"])
+                if fx.pop("chain", 0) and target["hp"] > 0:
+                    near = [m for m in active if m["hp"] > 0 and m is not target and abs(m["x"] - target["x"]) <= CHAIN_REACH / 2]
+                    if near:
+                        hurt(min(near, key=lambda m: (abs(m["x"] - target["x"]), m["id"])), dmg * petpower.BASIC_CHAIN, i, 6)
+                affect(target, fx, dmg, i, _edge(f, target))
         for m in [m for m in active if m["hp"] <= 0]:  # quem caiu (o cogumelo vira dois pequenos)
             kills += 1
             m.update(end=round(t + DT, 1), fate="caiu")

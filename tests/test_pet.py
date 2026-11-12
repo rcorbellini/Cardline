@@ -1451,9 +1451,15 @@ def test_each_element_has_its_power_and_two_together_make_a_combo(settings, peop
     both = max((petdefense.simulate("praca", lv, [fire, bolt], record=True) for lv in (20, 30, 40)), key=lambda r: sum(r["combos"].values()))
     assert both["combos"].get("brasa+raio", 0) >= 1 and both["combos_log"] and both["combo_pets"]["brasa+raio"] == [1, 2]
     assert both == petdefense.simulate("praca", both["level"], [fire, bolt], record=True)  # a mesma rodada dá sempre o mesmo
-    # a Corrente salta: o rastro guarda em quem
+    # a Corrente salta: o rastro guarda em quem; o golpe de todo dia do Raio solta a faísca no vizinho
     zap = petdefense.simulate("praca", 40, [dict(bolt, owner=True)], record=True)
-    assert any(len(p_[4]) > 1 for p_ in zap["powers_log"])
+    assert any(len(p_[4]) > 1 for p_ in zap["powers_log"]) and any(s_[4] == 6 for s_ in zap["shots"])
+    # o golpe de todo dia também é do elemento: a Folha enrosca de vez em quando, a Rocha lasca, a Maré molha
+    for element, kind in (("folha", "root"), ("rocha", "crack"), ("mare", "slow")):
+        one = petdefense.fighter({"id": 3, "user_id": 1, "name": "X", "element": element, "seed": 3}, state, None, T0, True, "praca")
+        tracks = petdefense.simulate("praca", 30, [dict(one, every=10 ** 6)], record=True)["tracks"]  # sem o poder: só o golpe
+        assert any(k == kind for t in tracks for *_, k in t["fx"]), element
+    assert petpower.basic("brasa")["label"] == "chamusca" and petpower.POWER_RADIUS > 6
     # o primeiro combo de cada tipo vai para o diário, uma vez; a conta fica no bichinho
     con, boss, friend, third = people
     pet_id = pet.hatch(con, boss.id, None, "Fogo", now=T0)

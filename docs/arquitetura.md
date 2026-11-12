@@ -296,8 +296,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   para o baú (equipamento); a ajuda dos outros bichinhos vira crédito em `pet_assists`, que o dono do ajudante recebe na
   leitura dele (`collect`). A página busca a rodada de agora (`GET /api/pet/defense`, com o caminho de cada
   monstrinho e cada golpe) e só reprisa (`petDefenseDraw`), no tempo do servidor.
-- **Os poderes e os combos** (`petpower.py`): o poder de cada elemento e o combo de cada par são dados (`POWERS`,
-  `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito
+- **Os poderes e os combos** (`petpower.py`): o golpe de todo dia de cada elemento (`BASIC`, um efeito pequeno a cada
+  acerto; a faísca do Raio entra em `shots` com o tipo 6), o poder de cada elemento e o combo de cada par são dados
+  (`POWERS`, `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito
   (`fx`: queimar, molhar, prender, atordoar, marcar, rachar, empurrar, puxar, saltar), e o elemento pesa no tempo do
   efeito como pesa no dano. Quem do time está com o poder pela metade e alcança o ponto solta junto, e dois ou mais
   juntos fazem o combo. A rodada gravada leva `powers_log`, `combos_log` e, em cada monstrinho, `fx` (os efeitos e

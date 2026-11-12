@@ -1718,6 +1718,13 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   novo, era 1 a cada dois) e cada nível dá +1 em todas as forças, para subir de nível valer alguma coisa já. A
   experiência de quem existia foi convertida uma vez, trecho a trecho, sem mudar a fase de ninguém (`_rescale`), e o
   nível de agora não paga atrasado.
+- **O golpe do elemento e o poder grande** (11/11/2026, o dono: "achei singelo os poderes, até os ataque básico deles
+  precisam ser elemental e com efeito e os poderes é algo mais grandioso"). Cada acerto do golpe de todo dia deixa um
+  efeito pequeno do elemento (`petpower.BASIC`: chamusca, molha, enrosca 1 em 5, faísca no vizinho, marca, lasca), e
+  o poder cresceu: alcança 9 em vez de 6, bate 40% mais forte e o efeito dura 30% a mais; o combo alcança 14 e soma 60%
+  (era 50%). O desenho cresceu junto, com a carga antes, o tremor e o clarão. O muro subiu pouco (um bichinho de força
+  300 sozinho foi de uns 44 para uns 46; com um amigo, para uns 57) e, com as moedas por nível menores, a economia não
+  dispara. A assinatura do time virou "poderes2;", e quem segurava um muro simula de novo.
 
 ## Em aberto (do dono)
 

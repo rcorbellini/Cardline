@@ -364,13 +364,16 @@ bichinhos dos outros e, sem cuidado, **morre**.
   lugares. Vem das pipelines (às vezes; com carta rara, sempre) e da defesa; a forja sobe o nível com moedas, e
   desmontar vira moedas. O baú é da conta (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de
   presente.
-- **Poderes:** cada elemento tem o seu, com o desenho dele: a Labareda (Brasa) explode e queima, a Onda (Maré) empurra
+- **O golpe de todo dia é do elemento:** a Brasa atira bolas de fogo que chamuscam, a Maré gotas que molham (mais
+  devagar), a Folha folhas que às vezes enroscam, o Raio um raio que solta faísca no vizinho, a Sombra bolas de sombra
+  que marcam de leve e a Rocha pedras em arco que lascam a casca; cada uma com o seu acerto.
+- **Poderes:** cada elemento tem o seu, grande, com o desenho dele (ele junta a força antes, e a cena treme e clareia): a Labareda (Brasa) explode e queima, a Onda (Maré) empurra
   para trás e molha, o Cipó (Folha) prende no chão, a Corrente (Raio) salta de um monstrinho para outro, a Maldição
   (Sombra) marca quem vai levar mais dano e o Tremor (Rocha) atordoa e racha a casca; o sem elemento solta a Estrela.
   Na defesa ele sai de tantos em tantos golpes, e o efeito fica desenhado em cada monstrinho (o fogo, a água, o cipó, as
   estrelas, a marca, a rachadura). **Combos:** quando um solta o poder, o amigo do time que já está com o poder pela
   metade e alcança o mesmo ponto solta junto: o combo soma a força dos dois e tem o efeito do par (Vapor, Incêndio,
-  Plasma, Magma, Pântano, Choque d'água, Eclipse, Ímã, Cripta...; dois iguais fazem a Ressonância). O nome aparece
+  Plasma, Magma, Pântano, Choque d'água, Eclipse, Ímã, Cripta...; dois iguais fazem a Ressonância), ainda maior. O nome aparece
   embaixo da cena, o primeiro de cada tipo vai para o diário e a ficha conta quantos ele já fez. À toa, ele treina o poder
   sozinho e, com outro bichinho perto, os dois soltam juntos; na luta, o golpe especial é o poder dele.
 - **A defesa dos lugares** (fora do rancho): os monstrinhos entram por um lado do lugar e andam pelo caminho até a casa
