@@ -2501,6 +2501,25 @@ function petMonImg(kind, element) {  // o monstrinho parado, para a lista do que
   return `<img class="petmini" src="${petMonUrls.get(key)}" alt="" width="48" height="48">`;
 }
 
+const PET_WEATHER_FX = {  // o tempo do lugar, por cima da cena (igual para todo mundo; muda a cada três horas)
+  chuva(c, W, t, H) { c.globalAlpha = .55; for (let i = 0; i < 46; i++) petPx(c, '#9fc8f0', (i * 37 + t * 3) % (W + 20) - 10, (i * 53 + t * 7) % (H + 10) - 5, 1, 3); c.globalAlpha = 1; },
+  tempestade(c, W, t, H) {
+    c.globalAlpha = .16; petPx(c, '#101030', 0, 0, W, H);
+    c.globalAlpha = .6; for (let i = 0; i < 80; i++) petPx(c, '#9fc8f0', (i * 37 + t * 4) % (W + 20) - 10, (i * 41 + t * 9) % (H + 10) - 5, 1, 4);
+    c.globalAlpha = 1;
+    if (t % 70 < 2) { c.globalAlpha = .3; petPx(c, '#ffffff', 0, 0, W, H); c.globalAlpha = 1; petBolt(c, (t * 13) % W, 0, (t * 13) % W + 6, 44, t, 0); }
+  },
+  neve(c, W, t, H) { for (let i = 0; i < 34; i++) { const z = i % 3 ? 1 : 2; petPx(c, '#ffffff', (i * 41 + Math.round(Math.sin((t + i * 7) / 9) * 3) + W) % W, (i * 29 + t) % H, z, z); } },
+  nevoa(c, W, t, H) { c.globalAlpha = .16; for (let i = 0; i < 4; i++) petPx(c, '#eef2f6', ((t >> 1) + i * W / 3) % (W + 90) - 90, 18 + i * 22, 90, 7); c.globalAlpha = 1; },
+  calor(c, W, t, H) {
+    c.globalAlpha = .06; petPx(c, '#ff8a3a', 0, 0, W, H); c.globalAlpha = .25;
+    for (let i = 0; i < 8; i++) for (let x = 0; x < W; x += 7) petPx(c, '#ffd8a0', x + Math.round(Math.sin((x + t * 2 + i * 9) / 6) * 1.5), 34 + i * 9, 3, 1);
+    c.globalAlpha = 1;
+  },
+  vento(c, W, t, H) { c.globalAlpha = .5; for (let i = 0; i < 9; i++) petPx(c, '#ffffff', (i * 67 + t * 9) % (W + 30) - 30, (i * 23 + 7) % H, 7, 1); c.globalAlpha = 1; },
+  nublado(c, W, t, H) { c.globalAlpha = .07; petPx(c, '#30364a', 0, 0, W, H); for (let i = 0; i < 3; i++) petDisc(c, '#20263a', ((t >> 1) + i * W / 2.5) % (W + 60) - 30, 30 + i * 25, 26, 7); c.globalAlpha = 1; },
+  sol(c, W, t, H) { c.globalAlpha = .1; for (let i = 0; i < 5; i++) petRay(c, W - 6, -4, W - 70 - i * 18, 50 + i * 6, '#fff6c0'); c.globalAlpha = 1; },
+};
 function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, do fundo para a frente
   const cv = $('#pet-scene'), d = S.pet;
   if (!cv || !d || d.error) return;
@@ -2547,7 +2566,9 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
       const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
       const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
-      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0), y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
+      const wl = a.habits?.weather || 0, wk = p.scene.weather?.key, wt = t + (a.me ? 0 : a.id * 5);
+      const shiver = wl < 0 && ['chuva', 'tempestade', 'neve'].includes(wk) && !a.moving && !mod.pose && !calmMotion() && wt % 40 < 6 ? t % 2 : 0;
+      const frames = f[name] || f.idle, x = Math.round(a.x) + (mod.dx || 0) + shiver, y = Math.round(a.y) + (mod.dy || 0) + hop, flip = mod.flip ?? a.flip, top = y + petTopRow(a.sprite);
       const still = !(a.moving || name === 'walk'), beat = still ? Math.floor(ph / (rh.breathe || 4)) : t >> 1;
       things.push({ y: Math.round(a.y) + PET_S, draw: () => {
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
@@ -2561,6 +2582,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         if (a.sprite.aura && !calmMotion()) petAura(c, x, top, a.sprite.aura, t + (a.me ? 0 : a.id * 13));
         if (!calmMotion() && !mod.hide) PET_RARITY_FX[a.sprite.rarity]?.(c, x, y, top, ph);
         if (a.sprite.trail && !mod.hide) petTrail(c, a, x, y, t);
+        if (wl && !mod.over && !calmMotion() && wt % 90 < 8) petGlyph(c, PET_GLYPHS[wl > 0 ? 'note' : 'sweat'], x + 20, top - 4, wl > 0 ? '#2a7de1' : '#4aa3df');  // o que ele acha do tempo
         const me = !a.me && (a.card?.bond >= 2 || a.card?.rival) && PET.actors.get('me');
         if (me && !life?.over && Math.hypot(me.x - a.x, me.y - a.y) < 64) {  // o parceiro e o rival, perto do seu
           if (a.card.rival && (t + a.id) % 60 < 8) petGlyph(c, PET_GLYPHS.vein, x + 20, top - 4, '#c0302a');
@@ -2587,9 +2609,11 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   }
   things.sort((a, b) => a.y - b.y).forEach(o => o.draw());
   if (s.life && !calmMotion()) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
+  const wk = p?.scene?.weather?.key;
+  if (wk && PET_WEATHER_FX[wk] && (!calmMotion() || ['nublado', 'calor', 'tempestade'].includes(wk))) PET_WEATHER_FX[wk](c, W, calmMotion() ? 0 : t, PET_H);
   const dark = (petNight() ? .34 : 0) + (s.dark || 0);
   if (dark) { c.globalAlpha = dark; petPx(c, '#10143a', 0, 0, W, PET_H); c.globalAlpha = 1; }
-  if (s.storm && !calmMotion() && t % 90 === 3) { c.globalAlpha = .5; petPx(c, '#fff', 0, 0, W, PET_H); c.globalAlpha = 1; }  // um raio, de vez em quando
+  if (s.storm && !wk && !calmMotion() && t % 90 === 3) { c.globalAlpha = .5; petPx(c, '#fff', 0, 0, W, PET_H); c.globalAlpha = 1; }  // um raio, de vez em quando
   if (shake) c.restore();
   const fl = PET.flash, left = fl ? fl.until - performance.now() : 0;  // o clarão do poder
   if (left > 0 && !calmMotion()) { c.globalAlpha = fl.alpha * left / fl.ms; petPx(c, fl.color, 0, 0, W, PET_H); c.globalAlpha = 1; }
@@ -2690,7 +2714,7 @@ function petHeadHtml(d) {
 }
 function petHudHtml(d) {  // por cima da cena: o lugar, a hora e as moedas (que abrem a loja)
   const p = d.pet;
-  return `<span class="pethudchip">${esc(p ? p.scene.label : 'Rancho')}</span><span class="pethudchip num" id="pet-clock"></span>
+  return `<span class="pethudchip">${esc(p ? `${p.scene.label}${p.scene.weather ? ` · ${p.scene.weather.label}` : ''}` : 'Rancho')}</span><span class="pethudchip num" id="pet-clock"></span>
     ${p && d.mine ? `<button type="button" class="pethudchip petcoins num" data-pet-shop aria-label="Loja: você tem ${plural(p.coins, 'moeda', 'moedas')}">${petIcon('moeda')}${nint(p.coins)}</button>` : '<span></span>'}`;
 }
 function petMenuHtml(p) {  // os tipos do cuidado escolhido: cada comida, carinho, bronca e brincadeira mexe nele de um jeito

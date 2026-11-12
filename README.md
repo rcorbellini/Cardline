@@ -401,6 +401,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **Clima:** cada lugar tem o seu tempo (sol, nublado, chuva, tempestade, neve, névoa, calor, vento), que muda a cada
+  três horas e é o mesmo para todo mundo, e cada elemento gosta de uns e não de outros (a Maré adora a chuva, a Brasa
+  murcha nela; o Raio se anima na tempestade; a Sombra gosta da névoa). Gostando, a alegria cai mais devagar, ele
+  descansa mais e bate mais forte na defesa; não gostando, o contrário. À toa, quem não gosta se esconde e cochila, e
+  quem gosta brinca e corre; o curioso explora a névoa. O tempo fica no alto da cena, junto do lugar.
 - **Expedições:** na aba Lugares, mande ele para a Trilha da mata (2 horas), as Ruínas antigas (4) ou a Ilha distante
   (8), gastando energia. Longe, ele some da cena e não come, não treina nem defende; volta com moedas, experiência,
   comida, às vezes equipamento, comida rara e, nas de longe, o visual que não se vende (o chapéu de explorador, o rastro

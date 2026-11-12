@@ -1753,6 +1753,11 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   então abrir a página de novo não muda o que ele traz. A personalidade decide a viagem (o tempo, o que acha, o que
   acontece no caminho), e a varredura do servidor traz ele de volta e avisa mesmo sem ninguém abrir. O visual das
   expedições (o chapéu de explorador e o rastro de pegadas) não se vende.
+- **O clima** (12/11/2026): o tempo é do lugar e do trecho de três horas, sorteado da semente dos dois: todo mundo vê o
+  mesmo, e ele dura o bastante para valer a pena mudar o bichinho de lugar. Cada lugar tem o clima que combina com ele
+  (neve e tempestade no Pico, calor no Vulcão, névoa na Gruta). O efeito é moderado (a alegria cai 40% menos ou mais, o
+  descanso rende 20% mais ou 15% menos, a defesa bate 15% mais ou 10% menos), para pesar na escolha do lugar sem virar
+  obrigação.
 
 ## Em aberto (do dono)
 

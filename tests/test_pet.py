@@ -438,7 +438,8 @@ def test_a_pet_from_the_first_version_comes_back_fed_with_health_and_at_least_a_
 
 # --- os elementos ---------------------------------------------------------------------------------
 
-def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(settings, people):
+def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(settings, people, monkeypatch):
+    monkeypatch.setattr(pet, "weather", lambda place, ts: "vento")  # um tempo de que nenhum destes gosta ou desgosta
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     info = pet.view(con, boss.id, boss, now=T0)["pet"]
@@ -1690,6 +1691,34 @@ def test_an_expedition_takes_hours_brings_things_back_and_the_personality_shapes
     line = diary(con, pet_id, "trip")[-1]
     assert "monstrinho" in line and "guloso" in line and state_of(con, pet_id)["trip"] is None
     assert petlook.owned(con, boss.id) & set(pet.TRIP_LOOKS)
+
+
+def test_each_place_has_its_weather_and_each_element_likes_some(settings, people, monkeypatch):
+    # o tempo é do lugar e do trecho de três horas: o mesmo para todo mundo, e cada lugar com o seu clima
+    seen = {place: {pet.weather(place, T0 + k * pet.WEATHER_STEP) for k in range(200)} for place in pet.PLACES}
+    assert pet.weather("praia", T0) == pet.weather("praia", T0 + 60) and len(seen["praca"]) > 1
+    assert "neve" not in seen["vulcao"] and "calor" not in seen["pico"] and seen["gruta"] <= set(pet.CLIMATE["gruta"])
+    assert pet.weather_like("mare", "chuva") == 1 and pet.weather_like("brasa", "chuva") == -1 and pet.weather_like("neutro", "chuva") == 0
+    # na chuva, a Maré se alegra (a alegria cai menos e ela descansa mais) e a Brasa murcha; na defesa, bate mais forte quem gosta
+    monkeypatch.setattr(pet, "weather", lambda place, ts: "chuva")
+    base = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1) | {"joy": 80.0, "energy": 40.0, "place": "praia"}
+    wet, dry = pet.advance(dict(base), T0 + 6 * HOUR, "mare"), pet.advance(dict(base), T0 + 6 * HOUR, "brasa")
+    assert wet["joy"] > dry["joy"] and wet["energy"] > dry["energy"]
+    row = {"id": 1, "user_id": 1, "name": "X", "seed": 1}
+    likes = petdefense.fighter(row | {"element": "mare"}, base, None, T0, True, "praia")["dmg"]
+    hates = petdefense.fighter(row | {"element": "brasa"}, base, None, T0, True, "praia")["dmg"]
+    assert likes > hates
+    # à toa, quem não gosta se esconde; a tela diz o tempo, até quando e se ele gosta
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    with con:
+        con.execute("UPDATE pets SET element = 'mare' WHERE id = ?", (pet_id,))
+    patch_state(con, pet_id, **WELL, aff={"mare": 20.0})
+    view = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]
+    assert view["scene"]["weather"]["key"] == "chuva" and view["scene"]["weather"]["like"] == 1 and view["habits"]["weather"] == 1
+    fire = pet.habits({"id": 1, "seed": 1, "element": "brasa"}, base, T0)["acts"]
+    water = pet.habits({"id": 1, "seed": 1, "element": "mare"}, base, T0)["acts"]
+    assert fire["esconder"] > water["esconder"] and water["brincar"] > fire["brincar"]
 
 
 def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):

@@ -122,6 +122,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     sick = state["health"] < 30
     cond = (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0)
     home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
+    like = pet.weather_like(row["element"], pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte
+    home *= 1.15 if like > 0 else .9 if like < 0 else 1.0
     awake = not pet.asleep(state, now) and not state.get("trip")  # dormindo ou longe, na expedição, ele não defende
     talents = sorted(state.get("talents") or [])
     m = petpower.mods(talents)  # os talentos aprendidos

@@ -294,6 +294,35 @@ PLACES = {
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá afinidade com a Rocha e castanhas."},
 }
 HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais forte
+# o clima: cada lugar tem o seu, que muda a cada `WEATHER_STEP` (igual para todo mundo); cada elemento gosta de uns
+# tempos e não gosta de outros (`LIKES`): gostando, a alegria cai mais devagar, ele descansa mais e bate mais forte na
+# defesa; não gostando, o contrário
+WEATHERS = {"sol": "Sol", "nublado": "Nublado", "chuva": "Chuva", "tempestade": "Tempestade", "neve": "Neve", "nevoa": "Névoa",
+            "calor": "Calor", "vento": "Vento"}
+CLIMATE = {
+    "rancho": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1}, "praca": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
+    "vulcao": {"calor": 5, "sol": 2, "nublado": 2, "vento": 1}, "praia": {"sol": 4, "chuva": 2, "vento": 2, "tempestade": 1},
+    "bosque": {"chuva": 3, "nevoa": 3, "sol": 3, "nublado": 1}, "pico": {"neve": 4, "tempestade": 3, "vento": 2, "sol": 1},
+    "gruta": {"nevoa": 5, "nublado": 3, "chuva": 1}, "pedreira": {"sol": 3, "vento": 3, "calor": 2, "nublado": 2},
+}
+LIKES = {
+    "brasa": {"calor": 1, "sol": 1, "chuva": -1, "neve": -1, "tempestade": -1}, "mare": {"chuva": 1, "tempestade": 1, "calor": -1},
+    "folha": {"chuva": 1, "sol": 1, "neve": -1, "calor": -1}, "raio": {"tempestade": 1, "vento": 1, "nevoa": -1},
+    "sombra": {"nevoa": 1, "nublado": 1, "sol": -1, "calor": -1}, "rocha": {"vento": 1, "neve": 1, "chuva": -1},
+}
+WEATHER_STEP = 3 * HOUR
+
+
+def weather(place: str, ts: float) -> str:
+    """O tempo de um lugar numa hora: a sorte é do lugar e do trecho de três horas, então é o mesmo para todo mundo."""
+    climate = CLIMATE.get(place, CLIMATE["rancho"])
+    rng = random.Random(f"{place}:{int(ts // WEATHER_STEP)}:clima")
+    return rng.choices(list(climate), list(climate.values()))[0]
+
+
+def weather_like(element: str | None, w: str) -> int:
+    """1 quando o elemento gosta do tempo, -1 quando não gosta, 0 no resto."""
+    return LIKES.get(element or "", {}).get(w, 0)
 CAUSES = {"fome": "de fome", "tristeza": "de tristeza", "velhice": "de velhice"}
 
 
@@ -480,8 +509,18 @@ def habits(row: sqlite3.Row, state: dict, now: float) -> dict:
         "social": (.3 + .9 * p["carinhoso"] + .4 * p["valente"] + (.5 if style == "mimado" else 0)) * (1 - .6 * sad),
         "poder": (.2 + .6 * p["valente"] + .3 * p["curioso"] + (.5 if style == "disciplinado" else 0)) * (1 - .7 * tired),
     }
+    w = weather(state["place"], now) if now else "sol"
+    like = weather_like(el, w)
+    if like < 0:  # o tempo de que ele não gosta: se esconde e cochila mais
+        acts["esconder"] += 1.0 + (.8 if w == "tempestade" else 0) * (1 + p["sensivel"])
+        acts["cochilar"] += .6 + (.8 * p["dorminhoco"] if w in ("chuva", "neve") else 0)
+    elif like > 0:  # o de que gosta: brinca e corre mais
+        acts["brincar"] += .8
+        acts["correr"] += .5 + (.6 if w == "tempestade" else 0) * p["valente"]
+    if w == "nevoa":
+        acts["explorar"] += 1.0 * p["curioso"]
     return {"acts": {k: round(v, 2) for k, v in acts.items() if v > 0}, "traits": p, "will": will(state),
-            "rhythm": rhythm(row, state, p)}
+            "rhythm": rhythm(row, state, p), "weather": like}
 
 
 def rhythm(row: sqlite3.Row, state: dict, traits: dict[str, float] | None = None) -> dict:
@@ -691,14 +730,16 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
     t, end = state["at"], now
     while t < end and not state["dead"]:
         dt = min(STEP, end - t)
+        like = weather_like(element, weather(state["place"], t))  # o tempo do lugar: gostando, a alegria cai menos e ele descansa mais
         if t + dt > state["born"] + state["span"]:
             dt = max(0.0, state["born"] + state["span"] - t)
         asleep = min(dt, max(0.0, state["sleep_until"] - t))
         awake = dt - asleep
         state["food"] = _clamp(state["food"] - 100 * (awake + asleep / 2) * food_k)
         state["fed"] = state.get("fed", 60.0) + (state["food"] - state.get("fed", 60.0)) * min(1.0, dt / FED_TAU)
-        state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k)
-        state["energy"] = _clamp(state["energy"] + 100 * rest_k * (awake / ENERGY_AWAKE + asleep / ENERGY_ASLEEP))
+        state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k * (.6 if like > 0 else 1.4 if like < 0 else 1.0))
+        state["energy"] = _clamp(state["energy"] + 100 * rest_k * (1.2 if like > 0 else .85 if like < 0 else 1.0)
+                                 * (awake / ENERGY_AWAKE + asleep / ENERGY_ASLEEP))
         sad = 1.0 if state["joy"] <= 0 else .5 if state["joy"] < SAD else 0.0
         if state["food"] <= 0 or sad or hostile:
             lost = (dt / STARVE if state["food"] <= 0 else 0) + sad * dt / GRIEF + (dt / WORN if hostile else 0)
@@ -1654,6 +1695,11 @@ def mood(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     if cause is not None and felt[cause] < .15:
         cause = None
     text = SAY.get((express, cause)) or SAY[(express, None)]
+    w = weather(state["place"], now)
+    like = weather_like(row["element"], w)
+    if cause is None and like and express in ("passeia", "festeja", "murcha", None):  # nada mais forte: o que ele acha do tempo
+        art = "a" if w in ("chuva", "tempestade", "neve", "nevoa") else "o"
+        text = f"{{n}} adora {art} {WEATHERS[w].lower()}." if like > 0 else f"{{n}} não gosta d{art} {WEATHERS[w].lower()}."
     if state["health"] < WARN_HEALTH and express not in ("murcha",):
         text = "{n} está doente: precisa de comida, de carinho e de um remédio."
     elif state["food"] <= 0:
@@ -1894,6 +1940,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
         "scene": {"place": place, "label": PLACES[place]["label"], "element": PLACES[place].get("element"),
+                  "weather": {"key": weather(place, now), "label": WEATHERS[weather(place, now)], "like": weather_like(row["element"], weather(place, now)),
+                              "until": _iso((int(now // WEATHER_STEP) + 1) * WEATHER_STEP)},
                   "others": _others(con, viewer, now, place, row["id"])[:NEIGHBORS],
                   "defense": {"level": defense["level"], "best": defense["best"]} if defense else None},
     }

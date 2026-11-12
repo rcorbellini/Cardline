@@ -1827,6 +1827,10 @@ no painel da fala.
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
   é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **O clima** (12/11/2026): o tempo do lugar é desenhado por cima da cena (`PET_WEATHER_FX`: a chuva em riscos, a
+  tempestade escura com relâmpago, os flocos de neve, as faixas de névoa, o calor que ondula, os riscos do vento, as
+  sombras das nuvens, os raios de sol) e aparece na pílula do lugar ("Praça · Chuva"). Quem não gosta do tempo treme
+  parado de vez em quando e mostra a gota; quem gosta mostra a nota. Com "reduzir movimento", só fica a cor do tempo.
 - **As expedições** (12/11/2026): o painel fica na aba Lugares, entre a defesa e os lugares (`petTripsHtml`): as três,
   com o que rendem, as horas que levam para ele (já com a personalidade) e a energia, e **Mandar** (`ghost`). Longe, o
   painel mostra para onde ele foi, quando volta e uma barra do caminho; ele some da cena (`petCast` não o põe), os

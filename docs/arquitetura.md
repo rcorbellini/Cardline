@@ -302,6 +302,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   as do teimoso e do arisco (e as que não têm mais o que ensinar viram força); `act("talento")` ensina a mais antiga.
   `petdefense.fighter` aplica os `mods` (e a assinatura do time leva os talentos), e `_talent_marks` manda as marcas
   para o desenho.
+- **O clima** (`pet.CLIMATE`, `weather`, `LIKES`, `weather_like`): o tempo sai do lugar e do trecho de três horas, sem
+  nada guardado. `advance` aplica o gosto do elemento na alegria e no descanso, passo a passo; `petdefense.fighter`, no
+  golpe; `habits`, nas atividades à toa (e manda o gosto para a página). `view` põe o tempo em `scene.weather`.
 - **As expedições** (`pet.TRIPS`, `trip_length`, `_trip_go`, `_trip_back`): `state.trip` guarda o destino, a saída, a
   volta, o porquê do tempo (a personalidade) e a semente da sorte. `act("expedicao")` manda; a leitura do dono e a
   varredura (`sweep`) trazem de volta quando dá a hora. Longe, a defesa de lá espera (`petdefense.advance`), ele não
