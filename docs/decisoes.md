@@ -1731,6 +1731,11 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   diário e o sino contam; com os outros, quem escolhe é o dono, e a escolha espera o tempo que for. Quem já existia
   ganhou as ofertas dos níveis que já tinha passado (o do dono, nível 36, tem sete para escolher). Os talentos mexem
   só na defesa (o alcance, o ritmo, o crítico, o poder, o efeito do elemento), não na luta entre bichinhos.
+- **As formas raras** (12/11/2026): doze, duas por elemento, cada uma de uma forma do treino e de um jeito da
+  criação, para a combinação depender do que a pessoa fez (o treino e o cuidado) e não só da sorte. Despertam do
+  adulto em diante, uma vez, e ficam mesmo se o elemento mudar depois. Dão +10 em todas as forças, para valer a pena
+  procurar. O álbum é da conta (de todos os bichinhos dela, também os do salão) e esconde a combinação até ela
+  aparecer: a dica é só o elemento.
 
 ## Em aberto (do dono)
 

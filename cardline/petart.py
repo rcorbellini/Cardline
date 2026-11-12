@@ -26,6 +26,9 @@ do corpo, do elemento, da fase, das formas, do brilho e do equipamento.
   o dente torto e, raro, os olhos de duas cores. Os iguais da mesma espécie se distinguem por eles.
 - **A história** (`marks`): as cicatrizes das lutas perdidas, a barriga de quem come bem (ou o magrinho), os pelos
   brancos do veterano e a medalha do recorde da defesa.
+- **A forma rara** (`rare`, do adulto em diante): o desenho que só ela tem (`RARE_LOOKS`): as asas de fogo, de pétala
+  ou de raio, a lava nas rachaduras, as barbatanas, a cauda de peixe, a casca e a coroa de folhas, as esferas de luz, o
+  manto rasgado, o terceiro olho, as placas de pedra, os punhos de cristal.
 - **Os talentos** (`talents`): cada um deixa uma marca, numa tinta clara de contorno escuro: a pulseira do Golpe
   duplo, o monóculo do Olho de águia, o alvo do Golpe certeiro, os riscos do Ímpeto, a pinta na testa do Foco, as
   ombreiras da Pele de pedra, a estrela do Brilho e o emblema do elemento.
@@ -1492,6 +1495,109 @@ def _talents(sh: _Sheet, marks: tuple[str, ...], at: dict, pose: str) -> None:
                             sh.mark(r0 + dr, c0 + dc, TALENT)
 
 
+def _wing_feathers(sh: _Sheet, at: dict, ramp: str, zig: bool = False) -> None:
+    """As asas que saem dos lados, em penas que crescem para fora (as de raio, em zigue-zague)."""
+    r, out = at["side"]
+    for k in range(5):
+        c = out - k
+        hgt = 2 + k + (k % 2) * 2
+        for j in range(hgt):
+            rr, cc = r - 1 - j, c - (1 if zig and (j // 2) % 2 else 0)
+            if 0 <= rr < SIZE and 0 <= cc < CX and not sh.filled(rr, cc):
+                sh.set(rr, cc, "S", ramp, mirror=True)
+        tip = (r - hgt, c - (1 if zig and ((hgt - 1) // 2) % 2 else 0))
+        if 0 <= tip[0] < SIZE and 0 <= tip[1] < CX:
+            sh.mark(tip[0], tip[1], SPARK if zig else ACC_L, mirror=True, over=True)
+
+
+def _rare(sh: _Sheet, look: str, at: dict, frame: int) -> None:
+    """O desenho da forma rara, antes do rosto (o rosto e o equipamento ficam por cima)."""
+    top, half, hx = at["head"]
+    cx, chest = round(hx), at["chest"]
+    r, out = at["side"]
+    body_rows = [rr for rr in range(chest - 1, FLOOR - 1) if any(sh.part[rr][c] in ("B", "C") for c in range(SIZE))]
+    if look in ("asas_chama", "asas_raio"):
+        _wing_feathers(sh, at, "A", zig=look == "asas_raio")
+    elif look == "asas_petala":
+        for cy, cxl, ry, rx in ((r - 3.5, out - 1.0, 2.4, 1.8), (r - .5, out - .5, 1.5, 1.3)):
+            sh.oval(cy, cxl, ry, rx, "S", "P", only_empty=True)
+            sh.oval(cy, SIZE - cxl, ry, rx, "S", "P", only_empty=True)
+    elif look == "magma":  # a pele de rocha (escura, em blocos) e a lava nas rachaduras
+        for rr in body_rows:
+            for c in range(SIZE):
+                if sh.part[rr][c] in ("B", "C") and (rr + c) % 4 == 0:
+                    sh.tint(rr, c, "Q")
+        for k in range(5):
+            sh.mark(chest - 1 + k, cx - 4 + (k % 2), ACC_L, mirror=True)
+    elif look == "barbatanas":  # a barbatana alta no alto da cabeça e as nadadeiras dos lados
+        for k, w in enumerate((5, 4, 3, 2, 1)):
+            for j in range(w):
+                sh.set(top - 1 - k, cx - 3 + j + k // 2, "S", "A")
+        for dr, dc in ((0, 0), (1, -1), (1, 0), (2, -1), (2, -2)):
+            if not sh.filled(r + dr, out + dc):
+                sh.set(r + dr, out + dc, "S", "W", mirror=True)
+    elif look == "cauda_peixe":  # a cauda de peixe, em leque, no lugar da cauda
+        tr, tc = at.get("tail") or (FLOOR - 2, CX + max(2, sh.half(FLOOR - 2)))
+        for dr, dc in ((0, 1), (0, 2), (-1, 3), (-2, 4), (-3, 4), (1, 3), (2, 4), (3, 4), (-1, 4), (1, 4)):
+            if 0 <= tr + dr < SIZE and 0 <= tc + dc < SIZE:
+                sh.set(tr + dr, tc + dc, "S", "A")
+    elif look == "casca":  # a casca de árvore (as listras escuras) e a coroa de folhas
+        for rr in body_rows:
+            for c in range(SIZE):
+                if sh.part[rr][c] in ("B", "C") and c % 3 == 0:
+                    sh.tint(rr, c, "Q")
+        for dc in (-3, 0, 3):
+            for dr, dd in ((1, 0), (2, 0), (2, 1)):
+                sh.set(top - dr, cx - 1 + dc + dd, "S", "A")
+    elif look == "orbes":  # as duas esferas de luz, flutuando dos lados da cabeça
+        rr, c = top + 1 - frame % 2, cx - max(2, half) - 4
+        for dr, dc, color in ((0, 0, ACC_L), (0, 1, ACC), (1, 0, ACC), (1, 1, ACC_D)):
+            sh.mark(rr + dr, c + dc, color, mirror=True, over=True)
+        sh.mark(rr, c, SPARK, mirror=True, over=True)
+    elif look == "manto":  # o manto de sombra, com a barra rasgada
+        for rr in body_rows:
+            for c in range(SIZE):
+                if sh.part[rr][c] in ("B", "C"):
+                    sh.tint(rr, c, "Q")
+            cols = [c for c in range(SIZE) if sh.part[rr][c] in ("B", "C")]
+            if cols:
+                for c in (min(cols) - 1, max(cols) + 1):
+                    if 0 <= c < SIZE and not sh.filled(rr, c):
+                        sh.set(rr, c, "S", "Q")
+        last = [c for c in range(SIZE) if sh.part[FLOOR - 2][c] is not None]
+        for c in last[::2]:
+            if not sh.filled(FLOOR - 1, c):
+                sh.set(FLOOR - 1, c, "S", "Q")
+    elif look == "placas":  # as placas de pedra, em faixas
+        for rr in body_rows:
+            if (rr - chest) % 3 == 2:
+                continue
+            for c in range(SIZE):
+                if sh.part[rr][c] in ("B", "C") and abs(c + .5 - CX) > 1:
+                    sh.tint(rr, c, "H")
+    elif look == "punhos":  # os punhos de cristal
+        for hr, hc in at.get("hands") or [at["side"]]:
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    sh.set(hr + dr, hc + dc, "S", "A", mirror=True)
+            sh.mark(hr - 1, hc - 1, SPARK, mirror=True, over=True)
+
+
+def _rare_face(sh: _Sheet, look: str, at: dict, pose: str) -> None:
+    """O que a forma rara põe por cima do rosto: o terceiro olho e as runas do Oráculo."""
+    if look != "terceiro_olho":
+        return
+    m, eye = round(at.get("cx", CX)), at["eye"][0]
+    r = max(at["head"][0] + 1, eye - at.get("eye_h", 2) - 2)
+    closed = pose in ("blink", "sleep")
+    for c in (m - 1, m):
+        sh.mark(r - 1, c, LINE)
+        sh.mark(r, c, LINE if closed else (PUPIL if c == m - 1 else WHITE))
+        sh.mark(r + 1, c, LINE)
+    if "gap" in at:
+        sh.mark(eye + 2, m - at["gap"] - at.get("eye_w", 2) - 1, ACC_L, mirror=True)
+
+
 def _parse(items: tuple[str, ...]) -> dict:
     """("droop:0", "scar:2", "fat") → {"droop": 0, "scar": 2, "fat": True}."""
     out: dict = {}
@@ -1508,7 +1614,7 @@ def _forms(form: str | None, form2: str | None) -> tuple[str, ...]:
 @functools.lru_cache(maxsize=8192)
 def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...], style: str | None, pose: str, index: int,
            gear: tuple[tuple[str, int], ...], tier: int = 0, quirks: tuple[str, ...] = (), marks: tuple[str, ...] = (),
-           talents: tuple[str, ...] = ()) -> tuple[str, ...]:
+           talents: tuple[str, ...] = (), rare: str = "") -> tuple[str, ...]:
     g = _genes(seed)
     q, life = _parse(quirks), _parse(marks)
     side = q.get("side", 0) if q.get("side") in (0, 1) else 0  # o lado do jeito: 0 a esquerda, 1 a direita
@@ -1546,6 +1652,8 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     _pattern(sh, "barriga" if "vida" in forms else g["pattern"], g, at)
     _forms_marks(sh, forms, style if age >= 2 else None, g, at, body, s)
     _rarity(sh, tier, at)
+    if rare and age >= 2:
+        _rare(sh, rare, at, index)
     at["glow"] = tier >= 3
     if "luvas" in kinds and body in ("fantasma", "serpente", "inseto") and not at.get("hands"):
         r, out = at["side"]  # os bracinhos de quem não tem, para segurar as luvas
@@ -1566,6 +1674,8 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
         _medal(sh, at)
     if talents and age >= 1:
         _talents(sh, talents, at, pose)
+    if rare and age >= 2:
+        _rare_face(sh, rare, at, pose)
     for item in gear:
         _gear(sh, item, at, body, s, index)
     return _render(sh)
@@ -1598,7 +1708,7 @@ def _gear_key(gear) -> tuple[tuple[str, int], ...]:
 def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: tuple[str, ...] = POSES,
            style: str | None = None, form2: str | None = None, element2: str | None = None, body: str | None = None,
            shiny: bool = False, gear: dict | None = None, rarity: str = "comum", quirks: dict | None = None,
-           marks: dict | None = None, origin: list[float] | None = None, talents: list[str] | None = None) -> dict:
+           marks: dict | None = None, origin: list[float] | None = None, talents: list[str] | None = None, rare: str | None = None) -> dict:
     """Todos os quadros que a página anima, por pose, e a paleta. `gear` é o item de gear.py que ele está usando;
     `quirks`, o jeito dele (`pet.quirks`); `marks`, a história (`pet.marks`); `origin`, o tom da arte das cartas de origem."""
     body = body if body in BODIES else body_of(seed, element)
@@ -1610,7 +1720,7 @@ def sprite(seed: int, element: str, stage: str, form: str | None = None, poses: 
     medal = (marks or {}).get("medal")
     return {"palette": palette(seed, element, element2, shiny, colors, rarity, tuple(origin or ()), medal), "body": body,
             "shiny": bool(shiny), "aura": aura, "rarity": rarity,
-            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk, tuple(sorted(set(talents or ())))))
+            "frames": {p: [list(_frame(seed, body, element, stage, _forms(form, form2), style, p, i, key, tier, qk, mk, tuple(sorted(set(talents or ()))), rare or ""))
                            for i in range(2 if p in TWO else 1)] for p in poses}}
 
 

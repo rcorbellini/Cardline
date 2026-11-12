@@ -105,6 +105,35 @@ XP = {"treino": 6, "treino_meio": 3, "brincar": 2, "pipeline": 8, "luta": 6, "lu
 FORMS = {"vida": "Robusto", "forca": "Brutamontes", "inteligencia": "Sábio", "destreza": "Acrobata", "velocidade": "Alado",
          "defesa": "Couraçado"}  # a forma que cada força dá ao corpo (petart)
 STYLES = {"mimado": "Dengoso", "disciplinado": "Disciplinado", "selvagem": "Arisco", "equilibrado": "Sereno"}
+# as formas raras: a combinação que desperta cada uma (o elemento, a forma do jovem e o jeito do adulto), o desenho
+# (`petart.RARE_LOOKS`) e o que ela é. Despertar dá força em tudo, uma vez; ninguém sabe a combinação antes de achar
+RARE_FORMS = {
+    "fenix": {"label": "Fênix", "element": "brasa", "form": "inteligencia", "style": "equilibrado", "look": "asas_chama",
+              "text": "As asas de fogo de quem estudou com calma."},
+    "vulcanico": {"label": "Vulcânico", "element": "brasa", "form": "forca", "style": "selvagem", "look": "magma",
+                  "text": "A pele de rocha rachada, com a lava por baixo."},
+    "leviata": {"label": "Leviatã", "element": "mare", "form": "vida", "style": "equilibrado", "look": "barbatanas",
+                "text": "A barbatana alta e as nadadeiras de quem nada fundo."},
+    "sereia": {"label": "Sereia", "element": "mare", "form": "destreza", "style": "mimado", "look": "cauda_peixe",
+               "text": "A cauda de peixe de quem foi muito mimado."},
+    "guardiao": {"label": "Guardião da mata", "element": "folha", "form": "defesa", "style": "disciplinado", "look": "casca",
+                 "text": "A casca de árvore e a coroa de folhas."},
+    "fada": {"label": "Fada", "element": "folha", "form": "velocidade", "style": "mimado", "look": "asas_petala",
+             "text": "As asas de pétala de quem corre leve."},
+    "trovao": {"label": "Pássaro-trovão", "element": "raio", "form": "velocidade", "style": "selvagem", "look": "asas_raio",
+               "text": "As asas de raio de quem nunca parou quieto."},
+    "arcano": {"label": "Arcano", "element": "raio", "form": "inteligencia", "style": "disciplinado", "look": "orbes",
+               "text": "As duas esferas de luz que flutuam em volta da cabeça."},
+    "espectro": {"label": "Espectro", "element": "sombra", "form": "destreza", "style": "selvagem", "look": "manto",
+                 "text": "O manto de sombra rasgado nas pontas."},
+    "oraculo": {"label": "Oráculo", "element": "sombra", "form": "inteligencia", "style": "equilibrado", "look": "terceiro_olho",
+                "text": "O terceiro olho na testa e as runas no rosto."},
+    "colosso": {"label": "Colosso", "element": "rocha", "form": "defesa", "style": "equilibrado", "look": "placas",
+                "text": "As placas de pedra no corpo inteiro."},
+    "tita": {"label": "Titã", "element": "rocha", "form": "forca", "style": "disciplinado", "look": "punhos",
+             "text": "Os punhos de cristal de quem treinou força com disciplina."},
+}
+RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
 DISC_KINDS = ("abertura", "cadastro")  # as pipelines que chocam um ovo (as que põem cartas na coleção)
 RUN_KINDS = ("abertura", "cadastro", "lacrados")  # as que ele acompanha
 
@@ -708,9 +737,44 @@ def _style(state: dict) -> str:
 
 
 def kind_label(state: dict) -> str | None:
-    """A forma dele em palavras: "Sábio Arisco", "Alado"."""
+    """A forma dele em palavras: "Sábio Arisco", "Alado"; a forma rara, quando despertou, no lugar ("Fênix")."""
+    if state.get("rare_form") in RARE_FORMS:
+        return RARE_FORMS[state["rare_form"]]["label"]
     parts = [FORMS.get(state["form"]), STYLES.get(state["style"])]
     return " ".join(p for p in parts if p) or None
+
+
+def _awaken(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A forma rara: crescido, com a forma, o jeito e o elemento de uma das combinações, ele desperta (uma vez, para
+    sempre): o desenho muda, ganha força em tudo, e o diário e o sino contam."""
+    if state.get("rare_form") or stage_of(state["xp"])[0] not in ("adulto", "veterano"):
+        return False
+    key = next((k for k, f in RARE_FORMS.items() if (f["element"], f["form"], f["style"]) == (row["element"], state["form"], state["style"])), None)
+    if key is None:
+        return False
+    state["rare_form"] = key
+    for stat in STATS:
+        _gain(state, stat, RARE_GAIN)
+    text = f"{row['name']} despertou uma forma rara: {RARE_FORMS[key]['label']}! +{RARE_GAIN} em todas as forças."
+    _event(con, row, "rare", text, now)
+    notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+    return True
+
+
+def album(con: sqlite3.Connection, user_id: int) -> list[dict]:
+    """As formas raras da conta: as que algum bichinho dela já despertou (com quem) e as que faltam, só com o elemento."""
+    found: dict[str, str] = {}
+    for r in con.execute("SELECT name, state FROM pets WHERE user_id = ? ORDER BY id", (user_id,)):
+        key = json.loads(r["state"]).get("rare_form")
+        if key in RARE_FORMS and key not in found:
+            found[key] = r["name"]
+    out = []
+    for key, f in RARE_FORMS.items():
+        hint = f"{ELEMENTS[f['element']]['label']}, {FORMS[f['form']]} e {STYLES[f['style']]}"
+        out.append({"key": key, "found": key in found, "label": f["label"] if key in found else "???", "by": found.get(key),
+                    "element": f["element"], "element_label": ELEMENTS[f["element"]]["label"],
+                    "hint": hint if key in found else f"Um da {ELEMENTS[f['element']]['label']}…", "text": f["text"] if key in found else None})
+    return out
 
 
 def active(con: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
@@ -807,6 +871,7 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
         state["form2"] = next(s for s in ranked if s != state["form"])
         text = f"{row['name']} virou veterano e ganhou a segunda forma, de {FORMS[state['form2']]}."
     _event(con, row, "grow", text, now)
+    _awaken(con, row, state, now)
 
 
 # --- morrer ---------------------------------------------------------------------------------------
@@ -1498,7 +1563,8 @@ def _art(item) -> dict | None:
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
     return petart.sprite(row["seed"], row["element"], stage_of(state["xp"])[0], state["form"], poses, state["style"],
                          state["form2"], state["element2"], state["body"], state["shiny"], _art(item), state.get("rarity", "comum"),
-                         state.get("quirks"), marks(state), state.get("origin"), _talent_marks(row, state))
+                         state.get("quirks"), marks(state), state.get("origin"), _talent_marks(row, state),
+                         RARE_FORMS.get(state.get("rare_form") or "", {}).get("look"))
 
 
 def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
@@ -1628,7 +1694,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)
-        return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [],
+        return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [], "album": album(con, owner_id) if mine else None,
                 "egg": _egg(seed, "neutro") | {"suggest": suggest(seed)}, "name_max": NAME_MAX} | gacha
     if mine:
         with con:
@@ -1641,6 +1707,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["origin_v"] = ORIGIN_V
                 moved = True
             moved |= _settle(con, row, state, now)  # o teimoso escolhe os talentos sozinho
+            moved |= _awaken(con, row, state, now)  # a forma rara, se o elemento de agora completa a combinação
             if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
                 state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}
                 moved = True
@@ -1687,6 +1754,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "persona": persona_view(row["seed"], state), "will": will(state),
+        "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
+                      if state.get("rare_form") in RARE_FORMS else None),
         "talents": {"learned": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or []
                                 if k in petpower.TALENTS],
                     "offer": ({"level": state["offers"][0]["level"],
@@ -1731,6 +1800,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                        if last and not last["judged"] and now - last["at"] <= JUDGE else None)
         pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?",
                                                                (owner_id, _day(now))).fetchone()[0])
+        out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
         out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"]} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
     elif viewer.id:

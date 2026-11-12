@@ -301,6 +301,8 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   as do teimoso e do arisco (e as que não têm mais o que ensinar viram força); `act("talento")` ensina a mais antiga.
   `petdefense.fighter` aplica os `mods` (e a assinatura do time leva os talentos), e `_talent_marks` manda as marcas
   para o desenho.
+- **As formas raras** (`pet.RARE_FORMS`, `_awaken`, `album`): `state.rare_form` guarda a que despertou; `_awaken` roda ao
+  crescer e na leitura do dono; o álbum lê as formas de todos os bichinhos da conta. O desenho é `petart._rare`.
 - **Os poderes e os combos** (`petpower.py`): o golpe de todo dia de cada elemento (`BASIC`, um efeito pequeno a cada
   acerto; a faísca do Raio entra em `shots` com o tipo 6), o poder de cada elemento e o combo de cada par são dados
   (`POWERS`, `combo`), e quem os aplica é a simulação da defesa: o poder sai a cada `every` golpes, com o estouro e o efeito

@@ -2816,6 +2816,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
         as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</small>` : ''}`],
     ['Forma', p.form_label ? `${esc(p.form_label)}${p.form2_label ? ` <small>com traços de ${esc(p.form2_label)}</small>` : ''} <small>pelo que mais treinou</small>` : later],
     ['Criação', p.style_label ? `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>` : later],
+    ...(p.rare_form ? [['Forma rara', `${esc(p.rare_form.label)} <small>${esc(p.rare_form.text)}</small>`]] : []),
     ['Idade', `${plural(p.days, 'dia', 'dias')}${p.old ? ' <small>já está velhinho</small>' : ''}`],
     ...(!d.mine && p.gear ? [['Usa', esc(p.gear)]] : []),
     ['Elemento', `${esc(petElement(p))} <small>${esc(e.text)}</small>${e.strong.length ? ` <small>Forte contra ${esc(petAnd(e.strong))}; fraco contra ${esc(petAnd(e.weak))}.</small>` : ''}`],
@@ -2922,6 +2923,17 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
       acontece onde o desafiado está, e o elemento de cada um pesa: quem desafia e perde sai machucado.</p>`;
 }
 const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`;
+function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu já despertou (com quem) e as que faltam, só com o elemento
+  const a = d.album;
+  if (!a) return '';
+  const found = a.filter(x => x.found).length;
+  const rows = a.map(x => `<li class="${x.found ? '' : 'later'}"><span class="petoptname"><b>${esc(x.label)}</b>
+    <small>${esc(x.found ? `${x.hint}. ${x.text} Despertou com ${x.by}.` : x.hint)}</small></span></li>`).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Formas raras</h3><span class="kindchip">${nint(found)} de ${nint(a.length)}</span></div>
+    <ul class="petshoplist petalbum">${rows}</ul>
+    <p class="kvnote">Cada forma rara desperta num adulto com o elemento, a forma do treino e o jeito da criação certos, e dá +10 em todas as forças.
+      Ninguém conta a combinação: ela aparece aqui quando um bichinho seu desperta.</p></section>`;
+}
 function petHallHtml(d) {  // o salão: os que morreram e os que se aposentaram
   if (!d.hall.length) return '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Salão</h3><span class="kindchip">${d.hall.length}</span></div>
@@ -3110,7 +3122,7 @@ function renderPet() {
     Object.entries(PET_TABS).map(([k, t]) => `<button type="button" data-pettab="${k}" aria-pressed="false">${t}</button>`).join('')}</div></div>` : '');
   bar.querySelectorAll('[data-pettab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pettab === petTab)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d)
-    : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p) : petTab === 'reserva' ? petGachaHtml(d) + petHallHtml(d)
+    : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p) : petTab === 'reserva' ? petGachaHtml(d) + petAlbumHtml(d) + petHallHtml(d)
     : petTab === 'diario' ? petDiaryHtml(d) : petSheetHtml(d));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petAnimate();

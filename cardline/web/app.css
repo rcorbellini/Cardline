@@ -2235,7 +2235,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .pettalentnew { justify-self: start; font-size: 13px; }
 .petlogcombo { display: inline-block; width: 5px; height: 5px; margin-left: 3px; border-radius: 50%; background: currentColor; opacity: .7; vertical-align: middle; }
 .petshoplist.petbeasts li { padding: 8px 0; }
-.petbeasts li.later { opacity: .55; }
+.petbeasts li.later, .petalbum li.later { opacity: .55; }
 .petshoplist.petpersona li { padding: 9px 0; }
 /* o gacha: a chance de cada raridade e a revelação no visor */
 .petodds { margin: 12px 0; font-size: 13.5px; }

@@ -401,6 +401,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **Formas raras:** doze combinações escondidas de elemento, forma do treino e jeito da criação despertam, no adulto,
+  uma forma rara com desenho próprio (Fênix, Vulcânico, Leviatã, Sereia, Guardião da mata, Fada, Pássaro-trovão,
+  Arcano, Espectro, Oráculo, Colosso, Titã) e +10 em todas as forças. Ninguém conta a combinação: o álbum, na aba
+  Reserva, mostra as que um bichinho seu já despertou (com quem e como) e, das que faltam, só o elemento.
 - **Formas:** ele passa de Filhote a Jovem no nível 5 (ganha a forma da força que mais treinou: Robusto,
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).

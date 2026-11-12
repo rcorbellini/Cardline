@@ -967,6 +967,36 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     assert petpower.mods(["foco", "foco"])["every"] == -2 and petpower.offer(1, "brasa", 5, list(petpower.TALENTS)) == []
 
 
+def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Brasinha", now=T0)
+    with con:
+        con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (pet_id,))
+    # adulto, Sábio e Sereno, da Brasa: a Fênix desperta na leitura do dono, uma vez, com força em tudo
+    patch_state(con, pet_id, **WELL, xp=pet.STAGES[2][2], level=15, form="inteligencia", style="equilibrado", aff={"brasa": 20.0})
+    before = state_of(con, pet_id)["stats"]
+    view = pet.view(con, boss.id, boss, now=T0 + 1)
+    state = state_of(con, pet_id)
+    assert state["rare_form"] == "fenix" and all(state["stats"][k] == v + pet.RARE_GAIN for k, v in before.items())
+    assert view["pet"]["rare_form"]["label"] == "Fênix" and view["pet"]["kind"] == "Fênix"
+    assert "Fênix" in diary(con, pet_id, "rare")[0] and "forma rara" in notes(con, boss.id)[-1]
+    pet.view(con, boss.id, boss, now=T0 + 2)
+    assert len(diary(con, pet_id, "rare")) == 1 and state_of(con, pet_id)["stats"] == state["stats"]
+    # o álbum: a achada com quem, as outras só com o elemento
+    album = {a["key"]: a for a in view["album"]}
+    assert len(album) == 12 and album["fenix"]["found"] and album["fenix"]["by"] == "Brasinha"
+    assert not album["tita"]["found"] and album["tita"]["label"] == "???" and "Rocha" in album["tita"]["hint"]
+    # a combinação errada não desperta nada; o desenho de cada forma é dele
+    other = pet.hatch(con, people[2].id, None, "Comum", now=T0)
+    patch_state(con, other, **WELL, xp=pet.STAGES[2][2], level=15, form="forca", style="equilibrado")
+    pet.view(con, people[2].id, people[2], now=T0 + 3)
+    assert "rare_form" not in state_of(con, other)
+    plain = petart.sprite(5, "brasa", "adulto", "inteligencia", poses=("idle",), style="equilibrado")["frames"]["idle"][0]
+    looks = {f["look"] for f in pet.RARE_FORMS.values()}
+    frames = {tuple(petart.sprite(5, "brasa", "adulto", "inteligencia", poses=("idle",), style="equilibrado", rare=k)["frames"]["idle"][0]) for k in looks}
+    assert tuple(plain) not in frames and len(frames) == len(looks)
+
+
 def test_growing_gives_the_form_of_what_it_trained_and_the_mark_of_how_it_was_raised(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
