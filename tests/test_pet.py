@@ -1639,6 +1639,59 @@ def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
     assert view["bonds"]["partners"][0] == {"pet": 99, "name": "Trovão", "combos": 12, "level": 2, "label": "Parceiros"}
 
 
+def test_an_expedition_takes_hours_brings_things_back_and_the_personality_shapes_it(settings, people, monkeypatch):
+    from cardline import petlook
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Viajante", now=T0)
+    patch_state(con, pet_id, **WELL, xp=pet.STAGES[1][2], level=5)
+    with pytest.raises(ValueError, match="não existe"):
+        pet.act(con, boss.id, "expedicao", "lua", now=T0)
+    patch_state(con, pet_id, xp=0, level=1)
+    with pytest.raises(ValueError, match="filhote"):
+        pet.act(con, boss.id, "expedicao", "trilha", now=T0)
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm)
+    patch_state(con, pet_id, xp=pet.STAGES[1][2], level=5, energy=100.0, place="praca")
+    with con:
+        con.execute("UPDATE pets SET place = 'praca' WHERE id = ?", (pet_id,))
+    out = pet.act(con, boss.id, "expedicao", "ruinas", now=T0)
+    trip = state_of(con, pet_id)["trip"]
+    assert trip["end"] == T0 + 4 * HOUR and state_of(con, pet_id)["energy"] == 100 - pet.TRIPS["ruinas"]["energy"] and "volta às" in out["text"]
+    # longe, ele não cuida, não treina, não luta e não defende
+    with pytest.raises(ValueError, match="expedição"):
+        pet.act(con, boss.id, "comer", "racao", now=T0 + 1)
+    with pytest.raises(ValueError, match="expedição"):
+        pet.train(con, boss.id, "forca", now=T0 + 1)
+    assert petdefense.fighter(row_of(con, pet_id), state_of(con, pet_id), None, T0 + 1, True, "praca")["awake"] is False
+    view = pet.view(con, boss.id, boss, now=T0 + HOUR)["pet"]
+    assert view["trip"]["label"] == "Ruínas antigas" and "expedição" in view["mood"]["text"]
+    # a volta: as moedas, a experiência, a comida e o diário; a sorte é da expedição (refazer dá o mesmo)
+    coins, xp = state_of(con, pet_id)["coins"], state_of(con, pet_id)["xp"]
+    raw = state_of(con, pet_id)
+    pet.view(con, boss.id, boss, now=T0 + 4 * HOUR + 1)
+    back = state_of(con, pet_id)
+    assert back["trip"] is None and back["coins"] > coins and back["xp"] >= xp + pet.TRIPS["ruinas"]["xp"]
+    assert "voltou de ruínas antigas" in diary(con, pet_id, "trip")[-1] and "voltou da expedição" in notes(con, boss.id)[-1]
+    again = dict(raw)
+    pet._trip_back(con, row_of(con, pet_id), again, T0 + 4 * HOUR + 1)
+    assert again["coins"] == back["coins"]
+    # a personalidade: o sensível volta mais cedo, o dorminhoco demora; o valente, o guloso e o disciplinado contam no diário
+    row = row_of(con, pet_id)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"sensivel": 1.0})
+    assert pet.trip_length(row, back, "ilha") == (8 * .6, "sensivel")
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"dorminhoco": 1.0})
+    assert pet.trip_length(row, back, "ilha")[0] == pytest.approx(8 * 1.3)
+    monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"valente": 1.0, "guloso": 1.0})
+    monkeypatch.setitem(pet.TRIPS["trilha"], "look", 1.0)
+    patch_state(con, pet_id, energy=100.0, at=T0 + 5 * HOUR)
+    pet.act(con, boss.id, "expedicao", "trilha", now=T0 + 5 * HOUR)
+    # a varredura do servidor traz ele de volta e avisa, mesmo sem ninguém abrir
+    assert pet.sweep(con, now=T0 + 8 * HOUR) >= 1
+    line = diary(con, pet_id, "trip")[-1]
+    assert "monstrinho" in line and "guloso" in line and state_of(con, pet_id)["trip"] is None
+    assert petlook.owned(con, boss.id) & set(pet.TRIP_LOOKS)
+
+
 def test_the_defense_of_a_place_runs_on_its_own_and_friends_who_are_there_help(settings, people, monkeypatch):
     con, boss, friend, third = people
     monkeypatch.setattr(petdefense, "BOOST_DROP", 1.0)  # o guaraná em todo nível novo (e o açaí em todo chefão)

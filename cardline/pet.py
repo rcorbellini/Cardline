@@ -134,6 +134,15 @@ RARE_FORMS = {
              "text": "Os punhos de cristal de quem treinou força com disciplina."},
 }
 RARE_GAIN = 10  # o que despertar a forma rara dá em todas as forças
+TRIPS = {  # as expedições: as horas, a energia, o que rendem (moedas, experiência) e a chance de equipamento, de comida rara e de visual
+    "trilha": {"label": "Trilha da mata", "hours": 2, "energy": 20, "coins": (8, 16), "xp": 12, "gear": .15, "rare": .15, "look": 0.0,
+               "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: comida, umas moedas e, às vezes, equipamento."},
+    "ruinas": {"label": "Ruínas antigas", "hours": 4, "energy": 35, "coins": (18, 32), "xp": 28, "gear": .4, "rare": .3, "look": .05,
+               "food": ("amora", "castanha", "iguaria"), "text": "Mais longe: mais moedas, equipamento quase sempre e coisas raras."},
+    "ilha": {"label": "Ilha distante", "hours": 8, "energy": 55, "coins": (40, 70), "xp": 60, "gear": .7, "rare": .5, "look": .15,
+             "food": ("alga", "pimenta", "fruta"), "text": "A noite toda: o que mais rende, até o visual que não se vende."},
+}
+TRIP_LOOKS = ("explorador", "pegadas")  # o visual que só as expedições trazem
 BONDS = ((3, "Conhecidos"), (12, "Parceiros"), (40, "Inseparáveis"))  # os combos juntos que fazem cada laço, e o nome dele
 BOND_K = .15  # o combo de quem tem laço sai mais forte: tanto por nível do laço
 
@@ -936,6 +945,100 @@ def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
     out.update(pose="happy", fx={"kind": "talento", "arg": key}, text=f"{row['name']} aprendeu {t['label']}: {t['text'][0].lower()}{t['text'][1:]}")
 
 
+def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | None]:
+    """Quanto a expedição dura para ele, pela personalidade: o curioso explora mais, o dorminhoco cochila no caminho, o
+    sensível volta mais cedo (e traz menos). Devolve as horas e o porquê."""
+    p, base = personality(row["seed"], state), TRIPS[key]["hours"]
+    if p["sensivel"] >= PERSONA_MIN:
+        return base * .6, "sensivel"
+    if p["dorminhoco"] >= PERSONA_MIN:
+        return base * 1.3, "dorminhoco"
+    if p["curioso"] >= PERSONA_MIN:
+        return base * 1.2, "curioso"
+    return base, None
+
+
+def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str | None, now: float, out: dict) -> None:
+    """Manda ele numa expedição: gasta a energia, a defesa de onde ele estava para, e ele some até voltar."""
+    spec = TRIPS.get(key or "")
+    name = row["name"]
+    if spec is None:
+        raise ValueError("Essa expedição não existe.")
+    if state.get("trip"):
+        raise ValueError(f"{name} já está numa expedição.")
+    if stage_of(state["xp"])[0] == "filhote":
+        raise ValueError(f"{name} ainda é filhote: as expedições são do jovem em diante.")
+    if state["energy"] < spec["energy"]:
+        raise ValueError(f"{name} está sem energia para a expedição ({spec['energy']}). {_rest_hint(state)}")
+    hours, why = trip_length(row, state, key)
+    petdefense.leave(con, row, state, now)
+    state["energy"] = _clamp(state["energy"] - spec["energy"])
+    state["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": secrets.randbits(31)}
+    back = datetime.fromtimestamp(now + hours * HOUR).strftime("%H:%M")
+    note = {"sensivel": " Ele é sensível: deve voltar mais cedo.", "dorminhoco": " Ele é dorminhoco: vai cochilar no caminho.",
+            "curioso": " Ele é curioso: vai explorar cada canto."}.get(why, "")
+    out.update(pose="walk", fx={"kind": "ir", "arg": "rancho"}, text=f"{name} partiu para {spec['label'].lower()} e volta às {back}.{note}")
+
+
+def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """A volta da expedição, quando dá a hora: o que ele achou (a sorte é da expedição, então refazer dá o mesmo), o
+    que a personalidade fez no caminho, o diário e o sino. Devolve se ele voltou."""
+    trip = state.get("trip")
+    if not trip or now < trip["end"]:
+        return False
+    spec, name = TRIPS[trip["to"]], row["name"]
+    rng = random.Random(f"{trip['seed']}:volta")
+    p = personality(row["seed"], state)
+    scale = .6 if trip.get("why") == "sensivel" else 1.0
+    coins = round(rng.randint(*spec["coins"]) * scale * (1.3 if p["arisco"] >= PERSONA_MIN else 1.0))
+    xp = round(spec["xp"] * scale * (1.5 if p["valente"] >= PERSONA_MIN else 1.0))
+    found: Counter = Counter(rng.choice(spec["food"]) for _ in range(1 + rng.randrange(3)))
+    lucky = 1.5 if p["curioso"] >= PERSONA_MIN else 1.0
+    if rng.random() < spec["rare"] * lucky * scale:
+        found[rng.choice([*RARE_OF.values(), "acai"])] += 1
+    lines = []
+    if p["guloso"] >= PERSONA_MIN and found:  # o guloso come metade do que achou no caminho
+        eaten = max(1, sum(found.values()) // 2)
+        for key in list(found)[:eaten]:
+            found[key] -= 1
+        found = +found
+        state["food"] = _clamp(state["food"] + 20)
+        lines.append("comeu no caminho metade do que achou: ele é guloso")
+    if p["valente"] >= PERSONA_MIN:
+        lines.append("enfrentou um monstrinho no caminho: ele é valente")
+        if rng.random() < .3:
+            state["health"] = _clamp(state["health"] - 10)
+            lines[-1] += " (e voltou com um arranhão)"
+    if p["carinhoso"] >= PERSONA_MIN:
+        state["joy"] = _clamp(state["joy"] + 15)
+        lines.append("fez amizade com um bichinho selvagem: ele é carinhoso")
+    if p["disciplinado"]:
+        best = max(STATS, key=lambda st: (aptitude(row["seed"], state.get("rarity", "comum"))[st], st))
+        if _gain(state, best, 3):
+            lines.append(f"treinou {STAT_LABELS[best].lower()} no caminho: ele é disciplinado")
+    if trip.get("why") == "sensivel":
+        lines.append("se assustou e voltou mais cedo: ele é sensível")
+    state["coins"] += coins
+    state["xp"] += xp
+    for key, n in found.items():
+        state["items"][key] = state["items"].get(key, 0) + n
+    got = [f"{coins} moedas", f"+{xp} de experiência", *(f"{n} {ITEMS[k]['label'].lower()}" for k, n in found.items())]
+    if rng.random() < spec["gear"] * scale:
+        item = petgear.make(rng, max(1, level_of(state["xp"]) * 2), 1 if rng.random() < .3 * lucky else 0)
+        if petgear.add(con, row["user_id"], item, f"expedicao:{trip['to']}", now):
+            got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
+    if rng.random() < spec["look"] * lucky:
+        look = rng.choice(TRIP_LOOKS)
+        if petlook.give(con, row["user_id"], look, now):
+            got.append(f"o visual {petlook.LOOKS[look]['label'].lower()}, que não se vende")
+    text = f"{name} voltou de {spec['label'].lower()}: {_names(got)}." + "".join(f" {line[0].upper()}{line[1:]}." for line in lines)
+    state["trip"] = None
+    petdefense.arrive(con, row["user_id"], state["place"], now)  # a defesa de onde ele estava volta a contar
+    _event(con, row, "trip", text, now)
+    notify.add(con, row["user_id"], "pet", f"{name} voltou da expedição.", link="#/inicio/bichinho")
+    return True
+
+
 def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
     """Leva para o salão o bichinho que morreu: a linha no diário e o aviso para o dono. Devolve a frase."""
     at, cause = state["dead"]["at"], state["dead"]["cause"]
@@ -957,7 +1060,7 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         state = _open(row, now)
         name = row["name"]
         texts = []
-        fight = not state["dead"] and (state["place"] in petdefense.OF or will(state) > 0)  # a defesa ou a personalidade têm o que fazer
+        fight = not state["dead"] and (state["place"] in petdefense.OF or will(state) > 0 or bool(state.get("trip")))  # há o que fazer
         if not state["dead"]:
             old = (now - state["born"]) > WARN_AGE * state["span"]
             checks = (("fome", state["food"] < WARN_FOOD, f"{name} está com fome. Sem comida ele adoece."),
@@ -982,6 +1085,8 @@ def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                         sent += 1
                     continue
                 before = stage_of(state["xp"])[0]
+                if _trip_back(con, row, state, now):  # a volta da expedição avisa o dono mesmo sem ele abrir
+                    sent += 1
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
@@ -1540,6 +1645,10 @@ def mood(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     activity = _brain(row, state, felt, int(now // 30))
     if asleep(state, now):
         return {"express": "cochila", "pose": "sleep", "text": f"{row['name']} está dormindo.", "activity": activity, "watching": None}
+    if state.get("trip"):
+        back = datetime.fromtimestamp(state["trip"]["end"]).strftime("%H:%M")
+        return {"express": "passeia", "pose": "walk", "text": f"{row['name']} está na expedição ({TRIPS[state['trip']['to']]['label']}) e volta às {back}.",
+                "activity": activity, "watching": None}
     express = activity.winner(petbrain.EXPRESS)
     cause = max((s for s in felt if s not in ("vinculo", "fome", "sono", "tedio")), key=lambda s: felt[s], default=None)
     if cause is not None and felt[cause] < .15:
@@ -1616,6 +1725,8 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
     """Por que este desafio não pode acontecer agora (ou None, se pode)."""
     if me is None or mine is None or mine["dead"]:
         return "Choque um ovo para desafiar."
+    if mine.get("trip"):
+        return f"{me['name']} está na expedição."
     if asleep(mine, now):
         return f"{me['name']} está dormindo. Acorde-o para lutar."
     if mine["energy"] < FIGHT_ENERGY:
@@ -1719,6 +1830,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
                 moved = True
+            moved |= _trip_back(con, row, state, now)  # a volta da expedição, se já deu a hora
             moved |= _settle(con, row, state, now)  # o teimoso escolhe os talentos sozinho
             moved |= _awaken(con, row, state, now)  # a forma rara, se o elemento de agora completa a combinação
             if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
@@ -1767,6 +1879,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "brain": _monitor(feel["activity"]),
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "persona": persona_view(row["seed"], state), "will": will(state),
+        "trip": ({"to": state["trip"]["to"], "label": TRIPS[state["trip"]["to"]]["label"], "start": _iso(state["trip"]["start"]),
+                  "end": _iso(state["trip"]["end"]), "why": state["trip"].get("why")} if state.get("trip") else None),
         "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
                       if state.get("rare_form") in RARE_FORMS else None),
         "talents": {"learned": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or []
@@ -1789,6 +1903,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
         pet["looks"] = petlook.catalog(con, owner_id, state)
+        pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "energy": t["energy"],
+                         "hours": round(trip_length(row, state, k)[0], 1)} for k, t in TRIPS.items()]
         # os laços só para o dono: têm o nome de bichinhos de outras contas, que podem ser privadas
         pet["bonds"] = {"partners": sorted(({"pet": int(k), "name": v["name"], "combos": v["combos"], "level": bond_level(v["combos"]),
                                              "label": bond_label(bond_level(v["combos"]))} for k, v in (state.get("bonds") or {}).items()),
@@ -2085,6 +2201,16 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     out: dict = {"pose": "idle", "brain": None}
     if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
         return train(con, user_id, arg, solo=True, now=now)
+    if action == "expedicao":
+        _trip_go(con, row, state, arg, now, out)
+        with con:
+            _event(con, row, "trip", out["text"], now)
+            _save(con, row, state, now)
+        return out
+    trip = state.get("trip")
+    if trip and action not in ("talento", "estilo", "vestir", "tirar", "forjar", "desmontar", "comprar"):
+        raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
+                         f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
     if action == "talento":  # ensinar o talento da oferta (dormindo também)
         _learn(row, state, arg, out)
         _event(con, row, "talent", out["text"], now)
@@ -2163,6 +2289,8 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
     state["will_at"] = now
     if start is None:  # a primeira conta só marca de onde contar (e precisa ser gravada)
         return True
+    if state.get("trip"):  # longe, na expedição: nada acontece aqui
+        return False
     if state["dead"]:
         return False
     first, last = int(start // WILL_STEP) + 1, int(now // WILL_STEP)
@@ -2281,6 +2409,8 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
     name = row["name"]
     if stat not in STATS:
         raise ValueError("Escolha o que treinar.")
+    if state.get("trip"):
+        raise ValueError(f"{name} está na expedição. Treine quando ele voltar.")
     if asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
     if state["energy"] < TRAIN_ENERGY:

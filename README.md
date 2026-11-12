@@ -401,6 +401,12 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **Expedições:** na aba Lugares, mande ele para a Trilha da mata (2 horas), as Ruínas antigas (4) ou a Ilha distante
+  (8), gastando energia. Longe, ele some da cena e não come, não treina nem defende; volta com moedas, experiência,
+  comida, às vezes equipamento, comida rara e, nas de longe, o visual que não se vende (o chapéu de explorador, o rastro
+  de pegadas). A personalidade muda a viagem: o curioso explora mais e acha mais coisa rara, o sensível volta mais cedo
+  e traz menos, o dorminhoco demora, o guloso come metade no caminho, o valente enfrenta monstrinhos, o carinhoso faz
+  amizade e o disciplinado treina. O diário conta, e o sino avisa quando ele volta.
 - **Laços:** quem faz combo junto na defesa cria laço com o seu (conhecidos com 3 combos, parceiros com 12,
   inseparáveis com 40): o combo dos dois sai mais forte e, de parceiros em diante, leva o nome dos dois ("Vapor de Katu
   e Xotaku"); na cena, aparece um coração entre eles. Quem vence o seu numa luta vira rival: quando se encontram, eles

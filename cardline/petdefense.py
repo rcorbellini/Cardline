@@ -122,7 +122,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     sick = state["health"] < 30
     cond = (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0)
     home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
-    awake = not pet.asleep(state, now)
+    awake = not pet.asleep(state, now) and not state.get("trip")  # dormindo ou longe, na expedição, ele não defende
     talents = sorted(state.get("talents") or [])
     m = petpower.mods(talents)  # os talentos aprendidos
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
@@ -152,7 +152,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
     helpers = []
     for other in rows:
         theirs = pet._open(other, now)
-        if theirs["dead"] or pet.asleep(theirs, now):
+        if theirs["dead"] or pet.asleep(theirs, now) or theirs.get("trip"):  # quem está na expedição não ajuda
             continue
         helpers.append(fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place))
     helpers.sort(key=lambda f: (f["user"] not in close, -f["dmg"] * f["rate"], f["pet"]))
@@ -470,6 +470,8 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     if place not in OF or state["dead"]:
         return None, False
     d = load(con, row["user_id"], place)
+    if state.get("trip"):  # longe, na expedição: a defesa daqui espera ele voltar
+        return d, False
     if d["since"] is None:
         d["since"] = now
         store(con, d, now)

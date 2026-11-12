@@ -1651,6 +1651,12 @@ def _hat(sh: _Sheet, key: str, at: dict) -> None:
                 px(r, c, HAT_D if k == 3 else HAT_L if k == 1 and c % 2 else HAT)
         for r, c in ((top - 5, cx - 1), (top - 5, cx), (top - 4, cx - 1), (top - 4, cx)):
             px(r, c, HAT_L)
+    elif key == "explorador":  # o chapéu de explorador: a copa baixa com a faixa e a aba larga
+        for c in range(cx - half + 1, cx + half - 1):
+            px(top - 2, c, HAT)
+            px(top - 1, c, HAT_L if c == cx - 1 else HAT_D if c in (cx - half + 1, cx + half - 2) else HAT)
+        for c in range(cx - half - 2, cx + half + 2):
+            px(top, c, HAT_D)
     elif key == "festa":  # o cone listrado com o pompom
         for k, w in enumerate((1, 1, 2, 3, 4, 5)):
             r = top - 6 + k
@@ -1692,7 +1698,7 @@ def _frame(seed: int, body: str, element: str, stage: str, forms: tuple[str, ...
     if age >= 1 and ("fat" in life or "thin" in life):
         _weight(sh, "fat" in life, at)
     kinds = {k: sh_ for k, sh_ in gear}
-    helmet = kinds.get("elmo") in (0, 1) or hat in ("bone", "gorro", "festa", "cartola", "bruxa")  # o elmo e o chapéu cobrem o alto da cabeça
+    helmet = kinds.get("elmo") in (0, 1) or hat in ("bone", "gorro", "festa", "cartola", "bruxa", "explorador")  # o elmo e o chapéu cobrem o alto da cabeça
     ears = _ears(sh, g, at, body, s) if age >= 1 and not helmet else "nenhuma"
     if not helmet:
         _ornament(sh, element, "topete" if "elmo" in kinds else ears, at, body, s)

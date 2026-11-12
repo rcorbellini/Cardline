@@ -1708,7 +1708,7 @@ const petNight = () => { const h = new Date().getHours(); return h >= 19 || h < 
 const PET_FLOOR = { top: 44, bottom: PET_H - 26 };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava
   const p = d.pet, cast = new Map(), rnd = Math.random;
-  const list = [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element },
+  const list = [...(p.trip ? [] : [{ id: 'me', me: true, sprite: p.sprite, asleep: p.asleep, habits: p.habits, element: p.element }]),  // na expedição, ele não está aqui
     ...p.scene.others.map(o => ({ id: o.id, sprite: o.sprite, asleep: o.asleep, card: o, habits: o.habits, element: o.element }))];
   for (const a of list) {
     const old = PET.actors.get(a.id) || { x: 14 + rnd() * (W - 52), y: PET_FLOOR.top + rnd() * (PET_FLOOR.bottom - PET_FLOOR.top), plan: null, wait: Math.floor(rnd() * 20), flip: rnd() < .5 };
@@ -2519,7 +2519,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     const egg = petEgg(d), x = Math.round(W / 2) - 12;
     things.push({ y: 74, draw: () => { c.globalAlpha = .22; petDisc(c, '#000', x + 12, 74, 7, 1); c.globalAlpha = 1; petBlit(c, egg.frames[(t >> 2) % egg.frames.length], egg.palette, x, 52); } });
   } else {
-    if (PET.stale || !PET.actors.has('me')) { petCast(d, W); PET.stale = false; }
+    if (PET.stale || (!PET.actors.has('me') && !p.trip)) { petCast(d, W); PET.stale = false; }
     const pose = PET.pose && Date.now() < PET.until ? PET.pose : p.mood.pose;
     const fx = PET.fx && PET.tick - PET.fx.t0 < (PET_FX_LEN[PET.fx.kind] || 0) && PET_FX[PET.fx.kind] ? PET.fx : null;
     const D = PET.def && PET.def.place === key ? PET.def : null, road = D ? petRoad(W) : null, posts = new Map();
@@ -2714,9 +2714,9 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
     ${p.fight_block ? `<p class="kvnote">${esc(p.fight_block)}</p>` : ''}` : '';
   const round = (attr, icon, label, off = false) => `<button type="button" class="petround" ${attr}${off ? ' disabled' : ''}>
     <span class="petroundico">${petIcon(icon)}</span><small>${label}</small></button>`;
-  const menu = (k, label) => round(`data-pet-menu="${k}" aria-expanded="${PET.menu === k}"`, k, label, p.asleep);
+  const menu = (k, label) => round(`data-pet-menu="${k}" aria-expanded="${PET.menu === k}"`, k, label, p.asleep || !!p.trip);
   const dock = d.mine ? `<div class="petdock" role="group" aria-label="Cuidar de ${esc(p.name)}">${menu('comer', 'Comer')}${menu('carinho', 'Carinho')}${menu('brincar', 'Brincar')}${menu('bronca', 'Bronca')}${
-      p.asleep ? round('data-pet-act="acordar"', 'acordar', 'Acordar') : round('data-pet-act="descansar"', 'dormir', 'Dormir')}</div>
+      p.asleep ? round('data-pet-act="acordar"', 'acordar', 'Acordar') : round('data-pet-act="descansar"', 'dormir', 'Dormir', !!p.trip)}</div>
     ${PET.menu && !p.asleep ? petMenuHtml(p) : ''}` : '';
   return `<p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>${picked}
     <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
@@ -2923,6 +2923,24 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, as vidas da casa. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
 }
+function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele volta
+  if (!p.trips) return '';
+  const head = '<div class="blockhead"><h3>Expedições</h3></div>';
+  if (p.trip) {
+    const a = new Date(p.trip.start).getTime(), b = new Date(p.trip.end).getTime(), k = Math.max(0, Math.min(1, (Date.now() - a) / (b - a)));
+    const back = new Date(b).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `<section class="panel tradegroup petpane">${head}<p class="kvnote petcommon">${esc(p.name)} está em ${esc(p.trip.label.toLowerCase())} e volta às ${back}.
+      Enquanto isso, ele não come, não treina e não defende; quando voltar, o diário conta o que ele achou.</p>
+      <span class="petstatbar" role="meter" aria-label="Expedição" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(k * 100)}"><i style="width:${(k * 100).toFixed(1)}%"></i></span></section>`;
+  }
+  const young = p.stage === 'filhote';
+  const rows = p.trips.map(t => `<li><span class="petoptname"><b>${esc(t.label)}</b><small>${esc(t.text)}</small>
+      <small>${petSpans([`${String(t.hours).replace('.', ',')} h para ele`, `${nint(t.energy)} de energia`])}</small></span>
+    <button type="button" class="btn ghost small" data-pet-act="expedicao" data-arg="${t.key}"${young || p.asleep || p.needs.energy < t.energy ? ' disabled' : ''}>Mandar</button></li>`).join('');
+  return `<section class="panel tradegroup petpane">${head}<ul class="petshoplist petpersona">${rows}</ul>
+    <p class="kvnote">${young ? 'As expedições são do jovem em diante. ' : ''}O que ele acha depende do jeito dele: o curioso acha mais coisa rara, o guloso come metade no caminho,
+      o valente enfrenta monstrinhos, o sensível volta mais cedo. As de longe podem trazer o visual que não se vende.</p></section>`;
+}
 function petPlacesHtml(p) {  // os lugares: onde ele está, o que cada um dá e quem está por lá
   const here = p.places.find(x => x.here), stay = p.stay;
   const staying = stay ? `Aqui ele ganha afinidade com ${esc(stay.element)} (${nint(stay.aff)} até agora) e acha ${esc(stay.item.toLowerCase())} (${nint(stay.finds)} de ${nint(stay.max)}).`
@@ -2932,7 +2950,7 @@ function petPlacesHtml(p) {  // os lugares: onde ele está, o que cada um dá e 
       <small class="petblock">${esc(x.text)}</small>${x.pets ? `<small>${plural(x.pets, 'bichinho de outra conta', 'bichinhos de outras contas')}</small>` : ''}
       ${x.key !== 'rancho' ? `<small>${x.best ? `Defesa: recorde no nível ${nint(x.best)}` : 'Defesa: nenhum nível ainda'}</small>` : ''}</span></span>
     <span class="rowacts">${x.here ? '' : `<button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${x.key}"${p.asleep ? ' disabled' : ''}>Ir</button>`}</span></li>`).join('');
-  return `${petDefenseHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
+  return `${petDefenseHtml(p)}${petTripsHtml(p)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Lugares</h3></div>
     <p class="kvnote petcommon">${staying} Fora do rancho, ele defende o lugar dos monstrinhos. A viagem gasta um pouco de energia.</p>
     <ul class="slist listrows petplaces">${rows}</ul></section>${petRanchHtml(p)}`;
 }
@@ -3227,6 +3245,7 @@ const PET_TRAIL_FX = {  // o rastro comprado: um desenho que fica para trás e s
   fagulhas(c, x, y, n) { if ((n + x) % 3) petPx(c, n < 7 ? '#ffd27a' : '#e0563a', x, y - (n >> 1)); },
   notas(c, x, y, n) { petGlyph(c, PET_GLYPHS.note, x - 2, y - 4 - (n >> 2), n < 9 ? '#8a7af0' : '#5a4ab0'); },
   arco_iris(c, x, y, n) { ['#e0344d', '#f08a2c', '#f2c14e', '#4ab05a', '#3a8ee6', '#8a50c0'].forEach((k, i) => petPx(c, k, x, y - 5 + i)); },
+  pegadas(c, x, y, n) { if (n < 12) { petPx(c, '#3a2e24', x - 2, y + 2 - (n % 2), 2, 1); petPx(c, '#3a2e24', x + 1, y + 1 + (n % 2), 2, 1); } },
 };
 function petTrail(c, a, x, y, t) {  // o rastro: um ponto a cada dois quadros andando (um de vez em quando parado), por catorze quadros
   const fx = PET_TRAIL_FX[a.sprite.trail];
@@ -3237,7 +3256,7 @@ function petTrail(c, a, x, y, t) {  // o rastro: um ponto a cada dois quadros an
   c.globalAlpha = 1;
 }
 const PET_TRAIL_ICON = { estrelas: ['plus', '#d8b830'], coracoes: ['heart', '#e0344d'], bolhas: ['drop', '#3a8ee6'], folhas: ['note', '#2e7a3a'],
-  fagulhas: ['star', '#e0563a'], notas: ['note', '#5a4ab0'], arco_iris: ['star', '#8a50c0'] };
+  fagulhas: ['star', '#e0563a'], notas: ['note', '#5a4ab0'], arco_iris: ['star', '#8a50c0'], pegadas: ['dots', '#5a4220'] };
 function petShop() {  // a loja: as moedas (das pipelines, dos treinos, das lutas e das visitas) viram comida, remédio e o visual
   let looks = null, error = '';
   const lookRow = x => {

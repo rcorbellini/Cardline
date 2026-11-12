@@ -37,8 +37,11 @@ LOOKS = {
     "fagulhas": {"kind": "rastro", "label": "Rastro de fagulhas", "price": 180},
     "estrelas": {"kind": "rastro", "label": "Rastro de estrelas", "price": 200},
     "arco_iris": {"kind": "rastro", "label": "Rastro de arco-íris", "price": 420},
+    # os que não se vendem: das expedições
+    "explorador": {"kind": "chapeu", "label": "Chapéu de explorador", "price": 0, "colors": ("#5a4220", "#c8a060", "#f0dca0")},
+    "pegadas": {"kind": "rastro", "label": "Rastro de pegadas", "price": 0},
 }
-COVERS = frozenset({"bone", "gorro", "festa", "cartola", "bruxa"})  # os chapéus que cobrem o alto da cabeça (tiram as orelhas e o enfeite)
+COVERS = frozenset({"bone", "gorro", "festa", "cartola", "bruxa", "explorador"})  # os chapéus que cobrem o alto da cabeça (tiram as orelhas e o enfeite)
 
 
 def _iso(ts: float) -> str:

@@ -1747,6 +1747,12 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   da luta perdida e só tem efeito de cena (a provocação) e de diário (a revanche): rivalidade com efeito de jogo
   viraria briga entre contas. Os laços aparecem só para o dono, porque têm o nome de bichinhos de contas que podem ser
   privadas.
+- **As expedições** (12/11/2026): três, de 2, 4 e 8 horas, para caber num intervalo, numa tarde e numa noite. Elas
+  gastam energia na saída, param a defesa de onde ele estava (ele não está lá) e não deixam cuidar nem treinar até a
+  volta: é a troca do jogo idle (ficar sem ele por umas horas em troca do que ele traz). A sorte é sorteada na saída,
+  então abrir a página de novo não muda o que ele traz. A personalidade decide a viagem (o tempo, o que acha, o que
+  acontece no caminho), e a varredura do servidor traz ele de volta e avisa mesmo sem ninguém abrir. O visual das
+  expedições (o chapéu de explorador e o rastro de pegadas) não se vende.
 
 ## Em aberto (do dono)
 

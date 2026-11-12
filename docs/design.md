@@ -1827,6 +1827,10 @@ no painel da fala.
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo
   é de uma tinta clara com contorno escuro (`TALENT`, `TALENT_D`), igual em todos, para ler como "aprendido".
+- **As expedições** (12/11/2026): o painel fica na aba Lugares, entre a defesa e os lugares (`petTripsHtml`): as três,
+  com o que rendem, as horas que levam para ele (já com a personalidade) e a energia, e **Mandar** (`ghost`). Longe, o
+  painel mostra para onde ele foi, quando volta e uma barra do caminho; ele some da cena (`petCast` não o põe), os
+  botões do cuidado ficam desligados e a frase de baixo diz quando ele volta.
 - **Os laços** (12/11/2026): o painel "Laços" da ficha (só do dono) lista os parceiros, com o nível do laço num
   `kindchip`, e os rivais, com o placar. Na cena, o parceiro perto do seu ganha de vez em quando um coração entre os
   dois, e o rival, a veia; à toa, os rivais se provocam (`PET_PAIRS.provocar`: a cara brava, o pé batendo e a veia) e os
