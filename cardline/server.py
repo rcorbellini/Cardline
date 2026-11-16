@@ -482,6 +482,10 @@ class PetPatch(BaseModel):
     name: str
 
 
+class PetGift(BaseModel):
+    item: str  # a comida da sacola que vai de presente
+
+
 class PetAct(BaseModel):
     action: str  # comer | carinho | bronca | brincar | descansar | acordar | ir | comprar | treinar (sem o mini jogo)
     #              | vestir | tirar | forjar | desmontar (o equipamento)
@@ -1598,6 +1602,27 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/pet/battles/{battle_id}")
     def pet_battle_view(battle_id: int):
         return pet_call(pet_mod.battle_json, con(), battle_id, viewer().user)
+
+    @app.post("/api/pet/{pet_id}/play")
+    def pet_play(pet_id: int):
+        """Brincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par)."""
+        c = con()
+        result = pet_call(pet_mod.play_with, c, viewer().user, pet_id)
+        push_job.wake()
+        return pet_call(pet_mod.glance, c, viewer().user, pet_id) | {"result": result}
+
+    @app.post("/api/pet/{pet_id}/gift")
+    def pet_gift(pet_id: int, body: PetGift):
+        """Dar uma comida da sua sacola para o bichinho de outra conta (um presente por dia em cada um)."""
+        c = con()
+        result = pet_call(pet_mod.gift, c, viewer().user, pet_id, body.item)
+        push_job.wake()
+        return pet_call(pet_mod.glance, c, viewer().user, pet_id) | {"result": result}
+
+    @app.get("/api/pet/{pet_id}")
+    def pet_glance(pet_id: int):
+        """O bichinho de outra conta, tocado na cena: o que dá para ver dele e o que o seu pode fazer com ele."""
+        return pet_call(pet_mod.glance, con(), viewer().user, pet_id)
 
     @app.get("/api/feed")
     def feed_list(scope: str = "seguindo", offset: int = 0):

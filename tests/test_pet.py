@@ -1283,6 +1283,58 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert pet.matchup({"element": "folha", "element2": "mare", "home": 1.0}, {"element": "brasa"}) == .85  # o segundo elemento ajuda
 
 
+def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(settings, people):
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Meu", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Dela", now=T0)
+    hidden = pet.hatch(con, friend.id, None, "Privado", now=T0)
+    for pid in (mine, theirs, hidden):
+        patch_state(con, pid, **WELL)
+        patch_state(con, pid, place="praca", energy=80.0, joy=50.0)
+    patch_state(con, mine, items={"pimenta_dragao": 1, "biscoito": 2})
+    # o que dá para ver dele: as barras, o nível, as forças, o equipamento e os talentos; e o que o seu pode fazer
+    g = pet.glance(con, boss, theirs, now=T0 + 1)
+    assert g["name"] == "Dela" and g["needs"]["joy"] == 50 and g["level"]["n"] >= 1 and len(g["stats"]) == 6
+    assert [x["name"] for x in g["gear"]] == [petgear.name(petgear.worn(con, theirs))]  # o presente do primeiro item
+    assert g["actions"] == {"cheer": True, "fight": g["actions"]["fight"], "fight_block": g["actions"]["fight_block"], "play": True,
+                            "play_block": None, "gift": True, "gift_block": None}
+    assert {b["key"] for b in g["bag"]} == {"pimenta_dragao", "biscoito"} and g["me"] == "Meu" and g["combo"]
+    with pytest.raises(LookupError):  # o perfil privado de quem ele não segue não existe para ele
+        pet.glance(con, boss, hidden, now=T0 + 1)
+    # brincar junto: os dois se alegram, o seu cansa um pouco e ganha a experiência; uma vez por dia em cada par
+    out = pet.play_with(con, boss, theirs, now=T0 + 2)
+    assert "brincaram juntos" in out["text"]
+    a, b = state_of(con, mine), state_of(con, theirs)
+    assert b["joy"] == pytest.approx(50 + pet.PLAY_JOY_THEIRS, abs=.5) and a["joy"] == pytest.approx(50 + pet.PLAY_JOY, abs=.5)
+    assert a["energy"] == pytest.approx(80 - pet.PLAY_ENERGY, abs=.5) and a["xp"] == pet.XP["brincar"]
+    assert "brincou com Dela" in diary(con, mine, "playdate")[0] and diary(con, theirs, "playdate")
+    with pytest.raises(pet.Limit, match="já brincaram hoje"):
+        pet.play_with(con, boss, theirs, now=T0 + 3)
+    assert pet.glance(con, boss, theirs, now=T0 + 3)["actions"]["play_block"].endswith("Amanhã tem mais.")
+    # só brinca junto quem está no mesmo lugar
+    patch_state(con, theirs, place="praia")
+    assert "mesmo lugar" in pet.glance(con, boss, theirs, now=T0 + DAY)["actions"]["play_block"]
+    # o presente: a comida sai da sua sacola e vai para a dele, um por dia; o dono dele é avisado
+    out = pet.gift(con, boss, theirs, "pimenta_dragao", now=T0 + 4)
+    assert "ganhou pimenta-dragão" in out["text"]
+    assert state_of(con, mine)["items"]["pimenta_dragao"] == 0 and state_of(con, theirs)["items"]["pimenta_dragao"] == 1
+    with pytest.raises(pet.Limit, match="já deu um presente"):
+        pet.gift(con, boss, theirs, "biscoito", now=T0 + 5)
+    with pytest.raises(ValueError, match="não está na sacola"):
+        pet.gift(con, boss, theirs, "nectar", now=T0 + DAY)
+    assert con.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ?", (third.id,)).fetchone()[0] >= 2
+    # as rotas: ver, brincar e dar, com a tela dele de volta
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        assert client.get(f"/api/pet/{theirs}").json()["name"] == "Dela"
+        assert client.get(f"/api/pet/{hidden}").status_code == 404
+        patch_state(con, theirs, place="praca")
+        r = client.post(f"/api/pet/{theirs}/play")
+        assert r.status_code == 200 and r.json()["result"]["text"] and r.json()["actions"]["play"] is False
+        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 200
+        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 429
+
+
 def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, people):
     con, boss, friend, third = people
     run_id = done_run(settings, con, boss.id, RUBY)

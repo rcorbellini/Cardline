@@ -1859,6 +1859,12 @@ foi decidido sem perguntar:
 - **A raridade ganhou cor.** A regra antiga da página era a raridade só em palavra; o dono pediu o contrário, e a
   escada de cores dos jogos (verde, azul, roxo, dourado) é a que as pessoas já sabem ler. O épico e o lendário não são só
   uma cor mais forte: brilham e se mexem (o reflexo, o pulso, as faíscas), para ter de fato algo único na lista.
+- **Tocar no bichinho de outra pessoa troca o card para ele.** O que já se via no perfil (as barras, as forças, o
+  equipamento) agora se vê na cena, e as ações são as do seu com ele. Entraram duas, que nascem do que já existia e
+  nunca tiram nada do outro: **brincar junto** (os dois no mesmo lugar, uma vez por dia em cada par; os dois se alegram e
+  só o seu cansa e ganha a experiência da brincadeira) e **o presente** (uma comida da sua sacola vai para a dele, uma
+  por dia em cada um; a troca de presentes estava na lista do que tinha ficado de fora). O dono do outro recebe o aviso,
+  como no carinho, e a sacola de cada um continua só do dono: quem dá vê só a própria.
 
 ## Em aberto (do dono)
 

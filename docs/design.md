@@ -1932,8 +1932,17 @@ no painel da fala.
   Menu que flutua por cima da cena esconderia o bichinho reagindo.
 - **O gosto é uma palavra** ("adora", "gosta", "torce o nariz", "detesta"), não um número nem uma cor: é o que a
   pessoa descobre e lembra.
-- **Tocar num bichinho da cena** (`.petpick`) abre o cartão dele embaixo da frase: o nome, o dono, a fase e o
-  elemento, com Carinho, Desafiar e Ver. O toque vale num raio de 14 pixels do desenho, porque o alvo anda.
+- **Tocar num bichinho da cena** (16/11/2026, o dono: "toda parte que mostra status e opção de ação em baixo precisa
+  mudar pra refletir o do outro personagem, pra poder ver itens também, e as ações em baixo devem se adaptar") **troca o
+  card para ele** (`.petcard.petfocus`): a cabeça (`petFocusHeadHtml`) diz o nome, a linha dele e "de @dono", a moldura da
+  raridade passa a ser a dele, e o painel de baixo (`petFocusHtml`) começa por uma faixa com a miniatura, "Vendo Bolota,
+  de @amiga" e **Voltar para o seu** (`ghost`); depois a frase dele, as quatro barras, o nível e os cinco botões
+  redondos, que viram o que o seu pode fazer com ele: Carinho, Brincar, Presente (abre a sua sacola logo abaixo, como o
+  Comer, `.petmenu`), Desafiar e Perfil (um link com a mesma cara). O botão que não vale fica apagado e o motivo vem numa
+  nota embaixo (uma vez cada). Embaixo, o equipamento dele (com a raridade), as forças numa grade de três
+  (`.petfocusstats`) e os talentos em pílulas. Os dados vêm de `GET /api/pet/{id}` (`PET.glance`), e a cena continua a
+  sua (o lugar, a hora e as moedas). Tocar no chão, no seu ou em Voltar desfaz. O toque vale num raio de 14 pixels do
+  desenho, porque o alvo anda.
 - **Movimento:** os bichinhos andam, param e olham; dois quadros por pose. Só com a aba à vista. Com o "reduzir
   movimento" a cena fica parada, e a luta mostra só o resultado.
 - **As barras são de segmentos** (`.petmeter`, `.petsegs`: dez na comida, na alegria, na energia e na saúde; cinco no

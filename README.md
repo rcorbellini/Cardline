@@ -484,7 +484,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   comida de lá. Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
   bichinhos dos outros estão lá e o chefão de evento; tocar num lugar abre o cartão dele (o que ele ganha lá, a defesa,
   quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Fora do rancho aparecem na cena os bichinhos das contas que
-  você pode ver e que estão no mesmo lugar: toque num deles para o carinho, o desafio ou o perfil.
+  você pode ver e que estão no mesmo lugar. **Tocar num deles troca o card para ele**: o nome, as barras, o nível, o
+  equipamento, as forças e os talentos, e os botões redondos viram o que o seu pode fazer com ele: **Carinho** (um por
+  dia), **Brincar** (os dois no mesmo lugar: alegra os dois e cansa um pouco o seu, uma vez por dia em cada par),
+  **Presente** (uma comida da sua sacola vai para a dele, um por dia), **Desafiar** e o **Perfil**. Quando não dá, o
+  motivo aparece embaixo; **Voltar** traz o seu de volta.
 - **Moedas e a feira:** as moedas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos
   bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
   (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas
@@ -1139,6 +1143,9 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
 | GET | `/api/pet/defense` | (também) o chefão de evento de agora (`boss`): onde, até quando, a vida, quem mais bateu e quanto a conta bateu |
+| GET | `/api/pet/{id}` | o bichinho de outra conta, tocado na cena: as barras, o nível, as forças, o equipamento, os talentos e o poder, e o que o seu pode fazer com ele (`actions`, com o motivo quando não pode) e a sua sacola (`bag`) para o presente |
+| POST | `/api/pet/{id}/play` | brincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par; 429 depois). Devolve a tela dele e `result` |
+| POST | `/api/pet/{id}/gift` | `{"item": "pimenta_dragao"}`: uma comida da sua sacola para a dele (um presente por dia em cada um; 429 depois) |
 | GET | `/api/pet/feira` | a feira: as barracas (quem atende e o que cada uma vende, com quantos ele tem e o gosto), o estoque do dia do ferreiro (o item, o preço e se já foi vendido) e se ele está lá para comprar |
 | GET | `/api/pet/looks` | a vitrine do estilo: as tintas, os chapéus e os rastros, o que a conta tem, o que ele usa e a prévia dele com cada um (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |

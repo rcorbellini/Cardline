@@ -2268,6 +2268,22 @@ button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* 
 .petround[aria-expanded="true"] small { color: var(--text); font-weight: 650; }
 .petround:disabled { opacity: .45; cursor: default; }
 .petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
+a.petround { text-decoration: none; }
+/* o bichinho de outra pessoa, tocado na cena: a faixa de quem é, com a volta para o seu, e o painel dele */
+.petfocusbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.petfocusbar > span { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; line-height: 1.25; }
+.petfocusbar .petmini { width: 36px; height: 36px; flex: none; }
+.petfocusbar .btn { flex: none; }
+.petfocuswhy { margin: 8px 0 0; }
+.petfocusmore { display: grid; gap: 4px; margin-top: 6px; }
+.petfocusmore .kvnote { margin: 6px 0 0; }
+.petfocusstats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
+.petfocusstats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 6px; font-size: 13px; min-width: 0; }
+.petfocusstats li > span:first-child { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petfocusstats .petstatbar { grid-column: 1 / -1; }
+@media (max-width: 359px) { .petfocusstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pettalentchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .petroundico { transition: none; } }
 /* os tipos do cuidado aberto: uma linha por tipo, com o que ele acha (ou a força que a brincadeira puxa) à direita */
 .petmenu { display: grid; margin: 12px 0 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--text) 6%, transparent); }

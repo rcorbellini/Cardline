@@ -2855,6 +2855,130 @@ def cheer(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | No
             _save(con, mine[0], mine[1], now)
 
 
+# --- o bichinho de outra pessoa, tocado na cena -----------------------------------------------------
+# Tocar num bichinho da cena troca o painel de baixo para ele: as barras, o nível, as forças, o que ele veste e os
+# talentos, e as ações são as que o seu pode fazer com ele (o carinho, brincar junto, dar um presente, desafiar).
+# Nada disso tira nada do outro: brincar alegra os dois (e cansa só o seu), o presente sai da sua sacola.
+PLAY_ENERGY, PLAY_JOY, PLAY_JOY_THEIRS = 8, 10, 8  # brincar junto: a energia que o seu gasta e a alegria de cada um
+
+
+def _play_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | None, row: sqlite3.Row, theirs: dict, now: float) -> str | None:
+    """Por que os dois não podem brincar agora (ou None, se podem)."""
+    if me is None or mine is None or mine["dead"]:
+        return "Choque um ovo para brincar com os outros."
+    if mine.get("trip"):
+        return f"{me['name']} está na expedição."
+    if asleep(mine, now):
+        return f"{me['name']} está dormindo. Acorde-o para brincar."
+    if mine["place"] != theirs["place"]:
+        return f"Só brinca junto quem está no mesmo lugar: {row['name']} está n{_to(theirs['place'])}."
+    if asleep(theirs, now) or theirs.get("trip"):
+        return f"{row['name']} está dormindo." if asleep(theirs, now) else f"{row['name']} está na expedição."
+    if mine["energy"] < PLAY_ENERGY:
+        return f"{me['name']} está cansado demais para brincar. {_rest_hint(mine)}"
+    if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'playdate' AND ref = ?",
+                   (row["id"], f"{me['id']}:{_day(now)}")).fetchone():
+        return f"{me['name']} e {row['name']} já brincaram hoje. Amanhã tem mais."
+    return None
+
+
+def _gift_block(con: sqlite3.Connection, user: auth.User, me: sqlite3.Row | None, mine: dict | None, row: sqlite3.Row, now: float) -> str | None:
+    if me is None or mine is None or mine["dead"]:
+        return "Choque um ovo para dar presentes."
+    if not any(n > 0 and k in ITEMS and k != "racao" for k, n in mine["items"].items()):
+        return f"A sacola de {me['name']} está vazia: as comidas vêm das pipelines, dos lugares e da feira."
+    if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'gift' AND ref = ?", (row["id"], f"{user.id}:{_day(now)}")).fetchone():
+        return f"Você já deu um presente para {row['name']} hoje."
+    return None
+
+
+def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float | None = None) -> dict:
+    """O bichinho de outra conta que a pessoa tocou na cena: o que ela pode ver dele (as barras, o nível, as forças, o
+    equipamento, os talentos e o poder) e o que o bichinho dela pode fazer com ele, com o motivo quando não pode."""
+    now = _ts(now)
+    row, state = _visible(con, viewer, pet_id, now)
+    item = petgear.worn(con, row["id"])
+    extra = petgear.bonus(item) if item else {}
+    lvl = level_of(state["xp"])
+    found = _living(con, viewer.id, now)
+    me, mine = found if found else (None, None)
+    fight, play, gift = (_fight_block(con, me, mine, row, state, now), _play_block(con, me, mine, row, state, now),
+                         _gift_block(con, viewer, me, mine, row, now))
+    tie = (mine or {}).get("bonds", {}).get(str(row["id"]), {})
+    return _card(con, row, state, now, {}, ("idle", "blink", "happy")) | {
+        "mood": mood(con, row, state, now)["text"], "days": age_days(state, now), "wins": state["wins"], "losses": state["losses"],
+        "level": {"n": lvl, "from": xp_for(lvl), "to": xp_for(lvl + 1)}, "xp": state["xp"],
+        "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]), "health": round(state["health"])},
+        "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0)} for s in STATS],
+        "gear": [petgear.describe(item, row["element"])] if item else [],
+        "talents": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or [] if k in petpower.TALENTS],
+        "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
+        "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,
+        "bond": bond_level(tie.get("combos", 0)), "bond_label": bond_label(bond_level(tie.get("combos", 0))),
+        "rival": bool((mine or {}).get("rivals", {}).get(str(row["id"]))),
+        "me": me["name"] if me else None,
+        "actions": {"cheer": not _cheered(con, row["id"], viewer.id, now), "fight": fight is None, "fight_block": fight,
+                    "play": play is None, "play_block": play, "gift": gift is None, "gift_block": gift},
+        "bag": [{"key": k, "label": ITEMS[k]["label"], "n": n, "rarity": ITEMS[k].get("rarity", "comum"),
+                 "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")]} for k, n in sorted((mine or {}).get("items", {}).items())
+                if n > 0 and k in ITEMS and k != "racao"],
+    }
+
+
+def play_with(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | None = None) -> dict:
+    """Brincar junto: os dois se alegram (o seu ganha também a experiência da brincadeira e gasta energia), uma vez por
+    dia em cada par, e o dono do outro é avisado."""
+    now = _ts(now)
+    row, state = _visible(con, user, pet_id, now)
+    found = _living(con, user.id, now)
+    me, mine = found if found else (None, None)
+    block = _play_block(con, me, mine, row, state, now)
+    if block:
+        raise (Limit if "hoje" in block else ValueError)(block)
+    who = f"@{user.handle}" if user.handle else (user.name or "Alguém")
+    with con:
+        _event(con, row, "playdate", f"{row['name']} brincou com {me['name']}, de {who}.", now, f"{me['id']}:{_day(now)}")
+        state["joy"] = _clamp(state["joy"] + PLAY_JOY_THEIRS)
+        _stim(state, "visita", .8, now)
+        _save(con, row, state, now)
+        before = stage_of(mine["xp"])[0]
+        mine["joy"], mine["energy"] = _clamp(mine["joy"] + PLAY_JOY), _clamp(mine["energy"] - PLAY_ENERGY)
+        mine["xp"] += XP["brincar"]
+        _stim(mine, "visita", .8, now)
+        _event(con, me, "playdate", f"{me['name']} brincou com {row['name']}.", now)
+        _grow(con, me, mine, before, now)
+        _save(con, me, mine, now)
+        notify.add(con, row["user_id"], "pet", f"{me['name']}, de {who}, brincou com {row['name']}.", link="#/inicio/bichinho")
+    return {"text": f"{me['name']} e {row['name']} brincaram juntos.", "pose": "happy", "fx": {"kind": "brincar", "arg": "bola"}}
+
+
+def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: float | None = None) -> dict:
+    """Dar um presente: uma comida da sua sacola vai para a sacola do outro (um por dia em cada um). O dono é avisado."""
+    now = _ts(now)
+    row, state = _visible(con, user, pet_id, now)
+    found = _living(con, user.id, now)
+    me, mine = found if found else (None, None)
+    block = _gift_block(con, user, me, mine, row, now)
+    if block and "hoje" in block:
+        raise Limit(block)
+    if me is None or mine is None:
+        raise ValueError(block or "Choque um ovo para dar presentes.")
+    if key not in ITEMS or key == "racao" or mine["items"].get(key, 0) <= 0:
+        raise ValueError("Essa comida não está na sacola.")
+    label = ITEMS[key]["label"].lower()
+    who = f"@{user.handle}" if user.handle else (user.name or "Alguém")
+    with con:
+        _event(con, row, "gift", f"{who} deu {label} para {row['name']}.", now, f"{user.id}:{_day(now)}")
+        mine["items"][key] -= 1
+        state["items"][key] = state["items"].get(key, 0) + 1
+        _stim(state, "novidade", .5, now)
+        _save(con, row, state, now)
+        _event(con, me, "gift", f"{me['name']} deu {label} para {row['name']}.", now)
+        _save(con, me, mine, now)
+        notify.add(con, row["user_id"], "pet", f"{who} deu {label} para {row['name']}.", link="#/inicio/bichinho")
+    return {"text": f"{row['name']} ganhou {label} de {me['name']}.", "pose": "happy", "fx": {"kind": "comprar", "arg": key}}
+
+
 # --- a luta ---------------------------------------------------------------------------------------
 
 def _fighter(row: sqlite3.Row, state: dict, arena: str | None = None, item=None) -> dict:
