@@ -1651,9 +1651,10 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
 def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert petdefense.hp_at(50) > 30 * petdefense.hp_at(1) and petdefense.hp_at(300) > 1e9  # 7,5% por nível
     kinds = lambda level: {m["kind"] for m in petdefense.roster("praca", level)}  # noqa: E731
-    assert kinds(1) == {"gosma"} and "chefe" in kinds(10) and "chefe" not in kinds(11)
-    seen = set().union(*(kinds(level) for level in range(1, 80)))
-    assert seen >= set(petdefense.MONSTERS) | {"chefe"}  # os tipos novos chegam aos poucos
+    assert kinds(1) == {"gosma"} and "reigosma" in kinds(10) and "reigosma" not in kinds(11)  # o chefão de cada lugar
+    assert {m["kind"] for m in petdefense.roster("vulcao", 20) if m.get("boss")} == {"dragao"}
+    seen = set().union(*(kinds(level) for level in range(1, 100)))
+    assert seen >= set(petdefense.MONSTERS) | {"reigosma"}  # os tipos novos chegam aos poucos
     assert not any(m["mod"] for m in petdefense.roster("praca", 49)) and any(m["mod"] for lv in range(50, 70) for m in petdefense.roster("praca", lv))
     assert len(petdefense.roster("praca", 200)) > len(petdefense.roster("praca", 20)) > len(petdefense.roster("praca", 1))
     assert petdefense.roster("vulcao", 33) == petdefense.roster("vulcao", 33)  # o mesmo nível dá sempre os mesmos
@@ -1677,6 +1678,61 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     replay = petdefense.simulate("vulcao", 12, [weak], record=True)
     assert replay == petdefense.simulate("vulcao", 12, [weak], record=True) and replay["tracks"] and replay["shots"]
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
+
+
+def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypatch):
+    state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1)  # um time que segura o chefão um tempo (o forte o derruba antes de ele atacar)
+    def team(place, element="rocha"):
+        return [petdefense.fighter({"id": 1, "user_id": 1, "name": "X", "element": element, "seed": 1}, state | {"place": place}, None, T0, True, place)]
+    def boss_round(place, element="rocha", level=10):
+        return petdefense.simulate(place, level, team(place, element), record=True)
+    # cada lugar tem o seu chefão, com o desenho e o ataque dele
+    assert {p: b["key"] for p, b in petdefense.BOSSES.items()} == {"praca": "reigosma", "vulcao": "dragao", "praia": "kraken", "bosque": "ent",
+                                                                    "pico": "avetrovao", "gruta": "sombra", "pedreira": "golem"}
+    assert set(petdefense.EVENT_TEXT) == {b["skill"] for b in petdefense.BOSSES.values()}
+    # o dragão cospe fogo no posto mais perto (que fica sem bater) e não queima
+    dragon = boss_round("vulcao", "brasa")
+    assert any(b[1] == "sopro" and b[3] == [0] for b in dragon["boss_log"]) and any(f[2] == "stun" for f in dragon["post_fx"])
+    assert not any(k == "burn" for tr in dragon["tracks"] if tr["boss"] for *_, k in tr["fx"])
+    # o kraken cega de tinta, o golem atordoa com o pisão, a ave dá arrancadas
+    assert any(f[2] == "blind" for f in boss_round("praia")["post_fx"])
+    assert any(b[1] == "pisao" for b in boss_round("pedreira")["boss_log"])
+    assert any(b[1] == "arrancada" for b in boss_round("pico")["boss_log"])
+    # a sombra some de tempos em tempos: nesse tempo, o golpe comum não a acerta
+    shade = boss_round("gruta")
+    track = next(tr for tr in shade["tracks"] if tr["boss"])
+    assert track["hide"] and not any(sh[2] == track["id"] and sh[4] in (0, 1) and a <= sh[0] < b for sh in shade["shots"] for a, b in track["hide"])
+    # o rei gosma se divide em gosmas quando apanha
+    king = boss_round("praca")
+    cuts = sum(b[1] == "divide" for b in king["boss_log"])
+    assert cuts >= 1 and len(king["tracks"]) == len(petdefense.roster("praca", 10)) + 3 * cuts
+    # o chefão vale cinco vidas na casa; o bestiário diz o chefão do lugar
+    assert all(tr["lives"] == petdefense.BOSS_LIVES for tr in king["tracks"] if tr["boss"])
+    assert petdefense.bestiary(10, "vulcao")[-1 - len(petdefense.MODS)] | {"text": ""} == {"key": "dragao", "label": "Dragão de Brasa", "text": "", "from": 10,
+                                                                                           "seen": True, "boss": True}
+    # a curandeira cura quem anda perto, menos queimando; o tatu protege os vizinhos (o poder passa)
+    assert petdefense.MONSTERS["curandeira"]["heals"] > 0 and petdefense.MONSTERS["tatu"]["guards"] > 0
+    # o chefão de evento ataca de longe a defesa do lugar dele, mais vezes quando está furioso
+    calm = petdefense.simulate("vulcao", 12, team("vulcao"), record=True, event={"skill": "sopro", "phase": 1})
+    mad = petdefense.simulate("vulcao", 12, team("vulcao"), record=True, event={"skill": "sopro", "phase": 3})
+    hits = lambda r: [b for b in r["boss_log"] if b[2] == 0]  # noqa: E731
+    assert hits(calm) and len(hits(mad)) > len(hits(calm)) and all(b[3] == [0] for b in hits(mad))
+    # a fraqueza: o combo com o elemento que vence o dele machuca mais; dois do elemento dele, menos; ferido, mais ainda
+    assert petdefense.weakness("brasa", "mare+raio") == 1.5 and petdefense.weakness("brasa", "brasa+brasa") == .5
+    assert petdefense.weakness("brasa", "folha+raio") == 1.0 and petdefense.weakness("brasa", "mare+raio", 3) == 1.5 * 1.25
+    assert petdefense.weakness(None, "mare+raio") == 1.0  # o rei gosma não tem fraqueza
+    assert [petdefense.phase({"hp": h, "hp_max": 300}) for h in (300, 150, 50)] == [1, 2, 3]
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    fixed = {"slot": 9, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    monkeypatch.setattr(petdefense, "BOSS_HP", 1000.0)
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "vulcao", 0.0, 2, T0 + 60, {"mare+raio": 100.0, "brasa+brasa": 100.0})
+    assert petdefense.boss_life(con, fixed)["hp"] == 1000 - 150 - 50
+    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1} and petdefense.event_for(con, "praia", T0 + 60) is None
+    seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
+    assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
 
 
 def test_each_element_has_its_power_and_two_together_make_a_combo(settings, people, monkeypatch):

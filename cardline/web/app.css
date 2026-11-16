@@ -2323,6 +2323,19 @@ button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* 
 .petmapcard .kvnote { margin: 0; }
 .petmapcard .actions { margin: 2px 0 0; }
 .petmaplines { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.petevent { display: flex; align-items: center; gap: 10px; }
+/* a faixa do chefão de evento, logo abaixo das pílulas do topo da cena: o nome e a vida, com as marcas das fases */
+.petbossbar { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: min(260px, 70%); display: grid; gap: 3px; pointer-events: none;
+  color: #fff; font-size: 11px; line-height: 1.3; font-weight: 600; text-align: center; text-shadow: 0 1px 2px rgb(0 0 0 / .8); }
+.petbossbar b { font-weight: 700; }
+.petbossline { position: relative; display: block; height: 6px; border-radius: 3px; background: rgb(12 14 24 / .72); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); overflow: hidden; }
+.petbossline i { display: block; height: 100%; background: #6ad06a; }
+.petbossline.p2 i { background: #f2c14e; }
+.petbossline.p3 i { background: #e04a3a; }
+.petbossline::before, .petbossline::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(255 255 255 / .7); z-index: 1; }
+.petbossline::before { left: 33.3%; }
+.petbossline::after { left: 66.6%; }
+.petevent .kvnote { flex: 1; min-width: 0; margin: 0; }
 /* os itens do rancho: os lugares numa grade (o item com o nome e as estrelas), o que está escolhido, a máquina e os guardados */
 .petslots { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 2px 0 8px; }
 .petslot { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 96px; padding: 6px 4px; border: 0;
