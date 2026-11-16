@@ -2854,6 +2854,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   }
   let lives = rp.lives_max;
   for (const m of rp.tracks) {
+    if (m.event) continue;  // o chefão de evento (as levas param): o desenho grande dele já está no fundo
     if (m.fate === 'casa' && m.end <= time) lives -= m.lives || 1;
     const boss = m.boss && PET_BOSS_ART[m.kind], gone = m.fate === 'caiu' ? (boss ? 1.2 : .6) : 0;
     if (time < m.keys[0][0] || time > m.end + gone) continue;
@@ -2926,13 +2927,13 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   }
   // os golpes de todo dia: o do elemento voa do posto até o monstrinho em 0,25 s e acerta em 0,15 s (o fogo, a gota, a
   //    folha girando, o raio, a bola de sombra, a pedra em arco); o erro é um sopro. O poder e o combo têm o desenho grande
-  const byId = new Map(rp.tracks.map(m => [m.id, m]));
+  const byId = new Map(rp.tracks.map(m => [m.id, m])), evAt = [Math.round(W / 2), 52];  // onde o golpe acerta o chefão de evento
   for (let i = D.shot - 1; i >= 0 && rp.shots[i][0] > time - .4; i--) {
     const [st, slot, id, , flag] = rp.shots[i], m = byId.get(id), f = d.team[slot];
     if (!m || !f || flag === 2 || flag === 4 || flag === 5 || flag === 7) continue;
     const a = PET.actors.get(f.mine ? 'me' : f.pet), fly = (time - st) / .25, el = PET_SHOT_FX[f.element] ? f.element : 'neutro';
     if (!a) continue;
-    const [mx, my] = petAlong(road, Math.min(petTrack(m, Math.min(time, st + .25)), 100)), sx = a.x + 12 + (a.flip ? -5 : 5), sy = a.y + 11;
+    const [mx, my] = m.event ? evAt : petAlong(road, Math.min(petTrack(m, Math.min(time, st + .25)), 100)), sx = a.x + 12 + (a.flip ? -5 : 5), sy = a.y + 11;
     things.push({ y: 998, draw: () => {
       if (flag === 3) { if (fly < 1) petPx(c, '#ffffff', mx + 4, my - 14 - Math.round(fly * 4), 3, 1); return; }
       if (flag === 6) { if (fly < 1) petBolt(c, mx - 6, my - 10, mx, my - 8, tick, 0); return; }  // a faísca que pulou para o vizinho
@@ -2950,7 +2951,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       continue;
     }
     if (time < pt || time >= pt + 1.3) continue;
-    const [gx, gy] = petAlong(road, Math.min(px, 100)), pp = (time - pt) / 1.3;
+    const [gx, gy] = px < 0 ? evAt : petAlong(road, Math.min(px, 100)), pp = (time - pt) / 1.3;
     if (!D.shook.has(`${pt}:${slot}`) && pp < .15) { D.shook.add(`${pt}:${slot}`); petScreen(el); }
     const chain = (hops || []).slice(1).map(id => spot(id, pt)).filter(Boolean);
     things.push({ y: Math.round(gy) + 3, draw: () => petPowerFx(el)(c, Math.round(gx), Math.round(gy), pp, tick, 1, el === 'raio' ? null : a ? [Math.round(a.x) + 12, Math.round(a.y) + 8] : null, chain) });
@@ -2963,7 +2964,7 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
       const label = S.pet?.powers?.combos?.[key]?.label || 'combo', who = group.map(g => d.team[g]?.name).filter(Boolean).slice(0, 2);
       D.banner = ct; petBanner(`Combo: ${label}${tie >= 2 && who.length === 2 ? ` de ${who[0]} e ${who[1]}` : ''}!`); petScreen(e2 === 'neutro' ? e1 : e2, true);
     }
-    const [gx, gy] = petAlong(road, Math.min(cx, 100)), pp = (time - ct) / 1.6;
+    const [gx, gy] = cx < 0 ? evAt : petAlong(road, Math.min(cx, 100)), pp = (time - ct) / 1.6;
     const chain = (hops || []).slice(1).map(id => spot(id, ct)).filter(Boolean);
     things.push({ y: 997, draw: () => {
       if (pp < .35) for (const slot of group) {
@@ -3133,7 +3134,9 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
 function petEventBossDraw(c, W, t, boss, D) {  // o chefão de evento: o desenho dele em tamanho grande, a fase (furioso, ferido), o ataque de longe e o tremor do combo
   const z = W >= 240 ? 2 : 1.7, phase = boss.phase || 1, rp = D?.data?.replay, time = D ? petDefTime() : 0;
   const atk = !!rp && (rp.boss_log || []).some(b => b[2] === 0 && time >= b[0] - .4 && time < b[0] + .5);
-  const hurt = !!rp && (rp.combos_log || []).some(cb => time >= cb[0] && time < cb[0] + .18);
+  const evId = rp?.tracks?.find(m => m.event)?.id;
+  const hurt = !!rp && ((rp.combos_log || []).some(cb => time >= cb[0] && time < cb[0] + .18)
+    || (evId != null && D.hitAt?.has(evId) && time - D.hitAt.get(evId) < .1));
   const cv = petBossCv(boss.key || 'reigosma', z, (t >> 2) % 2, phase, 1, atk, hurt, t);
   const x = Math.round(W / 2 - cv.width / 2) + (hurt && !calmMotion() ? (t % 2 ? 2 : -2) : 0), y = 62 - cv.height + Math.round(Math.sin(t / 6) * 2);
   if (phase >= 2 && !calmMotion()) { c.globalAlpha = .1 + .08 * ((t >> 2) % 2); petDisc(c, phase === 3 ? '#ff3a2a' : '#ff8a3a', W / 2, 46, 34 * z / 2.2, 24 * z / 2.2); c.globalAlpha = 1; }  // a fúria
@@ -3688,7 +3691,9 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   if (!d) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
   const away = PET.away ? petAwayText(PET.away) : '';
   const team = d.team.map(f => `<li>${esc(f.name)} <small>${esc([f.power_label, ...(f.mine ? [] : [`de ${petOwner(f.owner)}`]), ...(f.awake ? [] : ['dormindo'])].filter(Boolean).join(' · '))}</small></li>`).join('');
-  const log = d.log.slice(0, 10).map(l => `<span class="petlog${l.passed ? '' : ' no'}" title="${l.passed ? 'passou' : 'não passou'}${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ''}">${nint(l.level)}${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`).join('');
+  const log = d.log.slice(0, 10).map(l => l.siege
+    ? `<span class="petlog boss" title="no chefão de evento${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ', sem combo'}">chefão${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`
+    : `<span class="petlog${l.passed ? '' : ' no'}" title="${l.passed ? 'passou' : 'não passou'}${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ''}">${nint(l.level)}${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`).join('');
   const el = petPlaceEl(p.scene.place) || 'rocha';
   const beasts = d.bestiary.filter(b => !b.mod).map(b => `<li class="${b.seen ? '' : 'later'}">${petMonImg(b.key, el)}<span class="petoptname"><b>${esc(b.label)}</b>
     <small>${esc(b.seen ? b.text : `Aparece no nível ${b.from}.`)}</small></span></li>`).join('');
@@ -3696,6 +3701,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   return `<section class="panel tradegroup petpane">${head}
     ${away ? `<p class="petaway">${esc(away)}</p>` : ''}
     <dl class="petsheet">
+      ${d.siege ? `<div><dt>Agora</dt><dd>As levas pararam<small>O chefão de evento está aqui: o time inteiro bate nele, e as levas voltam do nível ${nint(d.level)} quando ele for embora ou cair. Sozinho, o golpe chega com ${Math.round(d.solo_k * 100)}% da força; o combo, que pede amigos, chega inteiro.</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `nível ${nint(d.best)}` : 'nenhum nível ainda'}<small>${d.holding ? `O time de agora não passa do ${nint(d.level)}: ele segura o ${nint(d.best)}, e a cada dez rodadas rende um pouco. Treino, equipamento ou um amigo aqui empurram o muro.` : 'Cada rodada que passa abre o próximo nível.'}</small></dd></div>
       <div><dt>Time</dt><dd><ul class="petteam">${team}</ul><small>Os bichinhos acordados de quem você pode ver que estão aqui ajudam, até três. Quem ajuda ganha uma moeda por nível. Juntos, eles fazem combos com os poderes.</small></dd></div>
       ${log ? `<div><dt>Rodadas</dt><dd><span class="petlogs">${log}</span><small>As últimas, da mais nova para a mais velha; em vermelho, as que não passaram; o ponto marca as que tiveram combo.</small></dd></div>` : ''}
@@ -3713,7 +3719,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
   const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num">${nint(x.dmg)}</span></li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Evento: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
     <div class="petevent">${petMonImg(e.key || 'reigosma', e.element || 'rocha')}<p class="kvnote petcommon">${e.down ? `O ${esc(e.label)} caiu ${esc(e.where)}! O prêmio chega para quem bateu.`
-      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Só os combos machucam: sozinho não dá, leve amigos para lá.`}${e.mine ? ` Você bateu ${nint(e.mine.dmg)} com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
+      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Lá, as levas param e o time bate nele: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${nint(e.mine.dmg)} com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
     ${e.down ? '' : `<ul class="petmaplines">
       <li>${esc(['', 'Inteiro.', 'Furioso: ataca mais vezes.', 'Ferido: os combos machucam 25% mais.'][e.phase || 1])}</li>
       <li>${esc(e.weak?.length ? `Fraco contra ${petAnd(e.weak)}: o combo com um deles machuca 50% mais${e.resist ? `; dois da ${e.resist}, a metade` : ''}.` : 'Sem fraqueza: qualquer combo serve.')}</li>

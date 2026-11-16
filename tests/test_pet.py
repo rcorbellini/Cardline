@@ -1730,9 +1730,40 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "vulcao", 0.0, 2, T0 + 60, {"mare+raio": 100.0, "brasa+brasa": 100.0})
     assert petdefense.boss_life(con, fixed)["hp"] == 1000 - 150 - 50
-    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1} and petdefense.event_for(con, "praia", T0 + 60) is None
+    assert petdefense.event_for(con, "vulcao", T0 + 60) == {"skill": "sopro", "phase": 1, "element": "brasa"} and petdefense.event_for(con, "praia", T0 + 60) is None
     seen = petdefense.boss_view(con, T0 + 60, boss_user.id)
     assert (seen["key"], seen["phase"], seen["weak"], seen["resist"]) == ("dragao", 1, ["Maré", "Sombra"], "Brasa")
+
+
+def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little(settings, people, monkeypatch):
+    con, boss_user, friend, third = people
+    state = pet._fresh(dict.fromkeys(pet.STATS, 60), T0, 1)
+    one = [petdefense.fighter({"id": 1, "user_id": 1, "name": "X", "element": "mare", "seed": 1}, state | {"place": "vulcao"}, None, T0, True, "vulcao")]
+    # com o chefão no lugar, não vem leva: só ele, parado no meio, e todo golpe chega nele de longe
+    ev = {"skill": "sopro", "phase": 1, "element": "brasa"}
+    alone = petdefense.simulate("vulcao", 30, one, record=True, event=ev, siege=True)
+    assert alone["siege"] and [tr["kind"] for tr in alone["tracks"]] == ["evento"] and alone["tracks"][0]["event"]
+    assert alone["solo_dmg"] > 0 and alone["combo_dmg"] == 0 and alone["lives"] == alone["lives_max"]
+    assert any(p[2] == -1 for p in alone["powers_log"])  # o poder sai no chefão (a página desenha nele)
+    # em dois, sai combo, que chega inteiro (o golpe chega com o redutor): o par tira bem mais que o dobro de um sozinho
+    two = one + [petdefense.fighter({"id": 2, "user_id": 2, "name": "Y", "element": "raio", "seed": 2}, state | {"place": "vulcao"}, None, T0, False, "vulcao")]
+    pair = petdefense.simulate("vulcao", 30, two, event=ev, siege=True)
+    felt = lambda r: r["combo_dmg"] + r["solo_dmg"] * petdefense.SOLO_K  # noqa: E731
+    assert pair["combo_dmg"] > 0 and felt(pair) > 2.5 * felt(alone)
+    # na conta: enquanto ele está, o nível não anda, e o golpe de quem está sozinho tira um pouco da vida dele
+    mine = pet.hatch(con, boss_user.id, None, "Gota", now=T0)
+    patch_state(con, mine, **WELL)
+    fixed = {"slot": 3, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    pet.act(con, boss_user.id, "ir", "vulcao", now=T0)
+    seen = petdefense.view(con, boss_user, T0 + 10 * petdefense.LEVEL_TIME + 5)["defense"]
+    assert seen["level"] == 1 and seen["siege"] and seen["replay"]["siege"] and seen["log"][0]["siege"]
+    life = petdefense.boss_life(con, fixed)
+    hit = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE user_id = ?", (boss_user.id,)).fetchone()
+    assert 0 < hit["dmg"] and hit["combos"] == 0 and life["hp"] == pytest.approx(petdefense.BOSS_HP - hit["dmg"])
+    # ele foi embora: as levas voltam de onde pararam
+    later = petdefense.view(con, boss_user, T0 + 3 * HOUR + 10 * petdefense.LEVEL_TIME)["defense"]
+    assert not later["siege"] and later["level"] > 1
 
 
 def test_each_element_has_its_power_and_two_together_make_a_combo(settings, people, monkeypatch):
@@ -1917,7 +1948,7 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     on = [b for b in windows if b]
     assert on and len(on) < len(windows) and all(b["place"] != "rancho" and b["end"] - b["start"] == petdefense.BOSS_STAY for b in on)
     assert petdefense.boss_at(on[0]["start"] + 1) == on[0]
-    # só os combos machucam: sozinho, a rodada não tem dano de combo
+    # sozinho, a rodada não tem dano de combo (o golpe chega no chefão com o redutor, à parte)
     state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | {"place": "praca"}
     fire = petdefense.fighter({"id": 1, "user_id": 1, "name": "Fogo", "element": "brasa", "seed": 1}, state, None, T0, True, "praca")
     bolt = dict(petdefense.fighter({"id": 2, "user_id": 2, "name": "Raio", "element": "raio", "seed": 2}, state, None, T0, False, "praca"),

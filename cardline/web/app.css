@@ -2229,6 +2229,7 @@ p.center { text-align: center; margin: -32px 0 40px; }
 .petlogs { display: flex; flex-wrap: wrap; gap: 4px; }
 .petlog { min-width: 28px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 10%, transparent); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
 .petlog.no { background: color-mix(in srgb, var(--down) 22%, transparent); }
+.petlog.boss { background: color-mix(in srgb, #e0a020 26%, transparent); }  /* a rodada no chefão de evento */
 .petxp { display: grid; gap: 4px; margin: 2px 0 10px; }
 .petxphead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .petxphead small { color: var(--muted); text-align: right; }

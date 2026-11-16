@@ -403,8 +403,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (o Rei Gosma na Praça, o Dragão de Brasa no
   Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
-  Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Só os combos o machucam: sozinho não dá, é
-  preciso estar com amigos no lugar. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
+  Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
+  nível espera) e o time inteiro bate nele: o golpe e o poder chegam com 15% da força, e o combo, que pede amigos no
+  lugar, chega inteiro. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
   ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo, o néctar (quem fez muito) e o visual
   do chefão (a coroa ou o rastro), que não se vende. O painel do evento fica no alto da aba Lugares.
 - **Clima:** cada lugar tem o seu tempo (sol, nublado, chuva, tempestade, neve, névoa, calor, vento), que muda a cada
