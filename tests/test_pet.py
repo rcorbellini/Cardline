@@ -1962,6 +1962,11 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     assert alone["siege"] and [tr["kind"] for tr in alone["tracks"]] == ["evento"] and alone["tracks"][0]["event"]
     assert alone["solo_dmg"] > 0 and alone["combo_dmg"] == 0 and alone["lives"] == alone["lives_max"]
     assert any(p[2] == -1 for p in alone["powers_log"])  # o poder sai no chefão (a página desenha nele)
+    # por mais forte que o time seja (o item de nível alto multiplica o golpe aos bilhões), a rodada inteira é de golpes
+    strong = [dict(one[0], dmg=one[0]["dmg"] * 1e12, splash=one[0]["splash"] * 1e12)]
+    huge = petdefense.simulate("vulcao", 30, strong, record=True, event=ev, siege=True)
+    assert huge["time"] >= petdefense.LEVEL_TIME - 1 and max(s[0] for s in huge["shots"]) > petdefense.LEVEL_TIME - 5
+    assert huge["solo_dmg"] > alone["solo_dmg"] * 1e11
     # em dois, sai combo, que chega inteiro (o golpe chega com o redutor): o par tira bem mais que o dobro de um sozinho
     two = one + [petdefense.fighter({"id": 2, "user_id": 2, "name": "Y", "element": "raio", "seed": 2}, state | {"place": "vulcao"}, None, T0, False, "vulcao")]
     pair = petdefense.simulate("vulcao", 30, two, event=ev, siege=True)

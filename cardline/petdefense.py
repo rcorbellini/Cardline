@@ -129,6 +129,9 @@ WAVES = {
     "pedreira": {"besouro": 3, "tatu": 3, "gosma": 2},  # os que cavam e os de casca
 }
 BOSS_LIVES = 5  # o chefão que chega na casa tira tantas vidas
+# o chefão de evento na rodada nunca cai nela, por mais forte que o time seja (a vida de verdade mora no banco,
+# `BOSS_HP`). Era 1e12, e o time que bate 1e11 por golpe o derrubava em meio segundo: o resto da rodada ficava parado
+SIEGE_HP = 1e300
 SOLO_K = .15  # o quanto do golpe comum e do poder chega no chefão de evento (o combo chega inteiro: vir em grupo compensa)
 HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da carapaça do tatu
 # o chefão de cada lugar: o mesmo bicho na defesa (a cada dez níveis) e no evento (gigante, a cada seis horas, com a vida
@@ -392,7 +395,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             tracks.append(one)
 
     if siege:  # o chefão de evento, parado no meio do lugar, que todos alcançam e que não cai numa rodada
-        spawn({"t": 0.0, "kind": "evento", "element": (event or {}).get("element") or "rocha", "mod": None, "hp": 1e12, "speed": 0.0,
+        spawn({"t": 0.0, "kind": "evento", "element": (event or {}).get("element") or "rocha", "mod": None, "hp": SIEGE_HP, "speed": 0.0,
                "armor": 0.0, "dodge": 0.0, "regen": 0.0, "fly": False, "split": 0, "lives": 0, "heals": 0.0, "guards": 0.0,
                "event": True}, PATH / 2, 0.0)
 
