@@ -2124,3 +2124,23 @@ no painel da fala.
   poste com a lanterna de vidro, a estátua de bronze no pedestal com a placa, a fonte com a água e os jatos, os cristais
   em prismas que pulsam, os cogumelos que brilham, o toco com os anéis, o tronco caído com musgo, o boneco de neve e a
   cabana de troncos com o telhado de neve grossa e os pingentes.
+- **Os fundos de cada lugar** (16/11/2026). A [Slynyrd 62, paisagens](https://www.slynyrd.com/blog/2026/5/27/pixelblog-62-landscape-backgrounds)
+  manda montar o fundo em planos simples, não num plano muito detalhado: o de perto mais saturado e com mais contraste, e
+  cada plano para trás mais claro, menos saturado e puxado para a cor do céu (na floresta, o de longe esquenta para o
+  amarelo e o de perto esfria para o azul). A [Slynyrd 51, cidade](https://slynyrd.com/blog/2024/7/25/pixelblog-51-city-builder)
+  desenha a casa do telhado para baixo, com a sombra do beiral e o contorno num tom mais escuro que o vizinho, não o
+  preto. No `PET_BACKDROPS`: a rua da Praça (telhas em fileiras desencontradas, a cumeeira acesa, reboco, tijolo ou
+  enxaimel, janelas com veneziana e floreira, lojas de toldo, chaminés e águas-furtadas), a floresta em três planos com
+  os fachos de luz, a cordilheira em dois planos com a face da esquerda acesa e a neve rasgada, a parede da gruta com as
+  colunas, as estalactites e os cristais que brilham, e a pedreira em bancadas de blocos com o guindaste e o andaime. O
+  mar da Praia ganhou o céu, a ilha longe, as faixas de fundo, as cristas e o raso turquesa; o píer e o barco foram
+  refeitos, e a plataforma do meio virou um medalhão de pedra na Praça, a roda de cogumelos no Bosque e o lago congelado
+  no Pico. Os cones cinza viraram estalagmites, montes de cascalho, blocos cortados e a picareta cravada.
+- **O corpo dos monstrinhos** (16/11/2026): o volume (`petVol`) tem o contorno, a sombra com o miolo mais fundo, o
+  meio-tom pontilhado na virada da luz, a luz rebatida embaixo e o brilho. Cada tipo ganhou o que o identifica: a poça e a
+  gota da gosma, a membrana com os dedos do morcego, a carapaça partida com o reflexo do besouro, a barra em ondas da
+  assombração, as lamelas e o anel do cogumelo, as faixas da carapaça do tatu, a concha em espiral e o rastro da lesma.
+- **O mapa ilustrado** (16/11/2026): as serras em dois planos com o céu atrás e os pinheiros no sopé, o vulcão com a face
+  acesa, a fumaça e o chão rachado, os penhascos da gruta em degraus com cachos de cristal, a mata em tufos, morrinhos e
+  canteiros na grama, o mar com o raso e as cristas, a rosa dos ventos e a moldura escurecida. Na largura do computador
+  passa um rio da serra ao mar, com ponte onde o caminho cruza; no celular ele sai, porque o mapa fica apertado.
