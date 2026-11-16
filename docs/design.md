@@ -2072,3 +2072,21 @@ no painel da fala.
   - as pedras de todos os lugares (`rock`, `boulder`, a moldura e as pedrinhas do chão) passaram a ser facetadas.
   - Armadilha: a coisa do cenário perto do caminho da defesa não nasce (`petNearRoad`); a poça de lava encolhe com a
     largura da cena para caber dentro da curva no celular.
+- **Estilo v2, etapa 3** (16/11/2026; o dono: "o caminho dos monstros e os outros itens ainda estão ruins; o caminho
+  não pode ser padrão em todo mapa, cada um precisa ter um formato diferente"):
+  - **um traçado por lugar** (`PET_PATHS`): em degraus na Praça e na Cidadela; em S no Vulcão; em onda na Praia e no
+    Pântano; sinuoso no Bosque; em zigue-zague de montanha no Pico; em arco na Gruta; em terraços na Pedreira. Com
+    `curve`, passa por Catmull-Rom. O servidor só conta a distância andada, então o formato é só da página;
+    `petAlong` passou a medir em linha reta (não mais em quarteirões);
+  - **um material por lugar** (`PET_ROAD_MATS`), pintado pixel a pixel pela distância ao meio e pelo quanto andou
+    (`petRoadPaint`): o calçamento em fileiras desencontradas, as lajes de basalto com lava em algumas juntas, a
+    passarela de tábuas atravessadas com pregos e postes, a terra com sulcos, raízes e grama invadindo, a neve com a
+    sombra azul e as pegadas, a pedra da gruta com cristais, o cascalho com os sulcos das rodas e a areia com as marcas
+    do vento. A beirada de cima é clara, as outras escuras, e uma sombra rasa em volta deixa o caminho um pouco abaixo;
+  - **a plataforma do meio** procura sozinha o ponto do chão mais longe do caminho (`petPlatformAt`), porque cada
+    traçado deixa um vão diferente;
+  - **os objetos** (técnica das pedras): a folhagem em tufos (`petFoliageCv`: cada tufo aceso de cima e da esquerda,
+    os de baixo na frente, o contorno embaixo e à direita e o brilho em pintas, como folhas) nas árvores e nos
+    arbustos; o tronco com a casca e a raiz (`petBark`); o pinheiro em quatro camadas serrilhadas (com neve no Pico);
+    o barril com aduelas e aros; o caixote com tampo, tábuas, reforço e pregos; o carrinho de mina com rebites e
+    minério; o estandarte com dobras, barra dourada e ponta rasgada.
