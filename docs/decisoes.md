@@ -1897,6 +1897,16 @@ foi decidido sem perguntar:
   escolhe é sempre o dono, mesmo com o teimoso, porque é a decisão que não volta; a confirmação diz o que se perde.
   Quem já tinha passado dos níveis ganha as escolhas de uma vez. Elas usam o vocabulário dos talentos
   (`petpower.mods`), então só mexem na defesa, como os talentos.
+- **A fronteira: lugares que abrem pelo nível.** Os lugares do vale continuam abertos (são os do elemento de cada um, e
+  trancar o Vulcão deixaria a Brasa sem casa por dias); o que é novo fica além: cinco lugares, nos níveis 12, 20, 30, 45 e
+  60, um por elemento (a Rocha ficou de fora: o Forte já é dela). A trava é do nível do bichinho, não da conta: o
+  próximo bichinho refaz o caminho, como uma corrida nova, e a conta guarda o que é dela (o baú, o rancho, o visual), a
+  regra dos roguelites de levar adiante o que se sabe e não a força. Cada lugar tem dois monstrinhos e um chefão só dele,
+  feitos das regras que a simulação já tinha (a esquiva, o voo, a casca, a cura, a regeneração, a divisão), em
+  combinações novas, e a defesa começa como se fosse 10, 20, 35, 50 e 70 níveis acima (`REGIONS.start`): mais difícil e
+  mais rendosa (as moedas e o nível do equipamento acompanham). Fechado, o lugar aparece no mapa, na névoa, com o nível:
+  a trava mostrada antes cria vontade, e o caminho da ficha diz quando ele abre. A primeira ida é uma descoberta (+10 de
+  experiência, o diário conta). O chefão de evento fica no vale: na fronteira, quem ainda não chegou lá ficaria de fora.
 
 ## Em aberto (do dono)
 

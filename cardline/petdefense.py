@@ -76,7 +76,31 @@ MONSTERS = {
                    "text": "Cura quem anda perto dela; queimando, não cura. O fogo e o estouro dos combos a vencem."},
     "tatu": {"label": "Tatu-escudo", "hp": 1.8, "speed": 6.0, "armor": .5, "guards": .15, "from": 90,
              "text": "A carapaça protege ele e os vizinhos do golpe; a rachadura e o poder passam."},
+    # os da fronteira (`region`): só aparecem no lugar deles, desde o primeiro nível de lá
+    "sapo": {"label": "Sapo-saltador", "hp": .9, "speed": 12.0, "dodge": .25, "from": 1, "region": "pantano",
+             "text": "Pula de um lado para o outro: desvia de um golpe em quatro."},
+    "vagalume": {"label": "Vagalume", "hp": .5, "speed": 13.0, "fly": True, "heals": .006, "from": 1, "region": "pantano",
+                 "text": "Voa (a lentidão não pega) e a luz dele cura de leve quem está perto."},
+    "pinguim": {"label": "Pinguim", "hp": 1.2, "speed": 11.0, "armor": .3, "from": 1, "region": "geleira",
+                "text": "Desliza de barriga, rápido, e a pele grossa segura parte do golpe."},
+    "yeti": {"label": "Iéti", "hp": 2.4, "speed": 5.0, "armor": .2, "regen": .012, "from": 1, "region": "geleira",
+             "text": "Grande e lento, fecha as feridas com o tempo (menos queimando)."},
+    "escaravelho": {"label": "Escaravelho", "hp": 1.4, "speed": 7.0, "armor": .55, "guards": .1, "from": 1, "region": "dunas",
+                    "text": "A casca segura mais da metade do golpe e protege um pouco os vizinhos."},
+    "mumia": {"label": "Múmia", "hp": 1.9, "speed": 6.0, "regen": .02, "split": 2, "from": 1, "region": "dunas",
+              "text": "Fecha as feridas (menos queimando) e, quando cai, as faixas viram dois pequenos."},
+    "harpia": {"label": "Harpia", "hp": .9, "speed": 16.0, "fly": True, "dodge": .15, "from": 1, "region": "cidadela",
+               "text": "A mais rápida de todas: voa e às vezes desvia."},
+    "nuvenzinha": {"label": "Nuvenzinha", "hp": 1.1, "speed": 9.0, "fly": True, "heals": .012, "from": 1, "region": "cidadela",
+                   "text": "Voa e chove cura em quem passa perto dela."},
+    "sombraviva": {"label": "Sombra-viva", "hp": 1.2, "speed": 11.0, "dodge": .35, "from": 1, "region": "abismo",
+                   "text": "Some e aparece: desvia de um golpe em três; o poder não erra."},
+    "devorador": {"label": "Devorador", "hp": 3.0, "speed": 5.0, "armor": .35, "regen": .015, "from": 1, "region": "abismo",
+                  "text": "Enorme, de casca dura, e fecha as feridas com o tempo."},
 }
+# a fronteira: cada lugar começa como se fosse tantos níveis acima (`start`: a vida dos monstrinhos e o que rende), e as
+# levas são quase só dos monstrinhos de lá (com alguns do vale de vez em quando)
+REGIONS = {"pantano": {"start": 10}, "geleira": {"start": 20}, "dunas": {"start": 35}, "cidadela": {"start": 50}, "abismo": {"start": 70}}
 BOSS_LIVES = 5  # o chefão que chega na casa tira tantas vidas
 SOLO_K = .15  # o quanto do golpe comum e do poder chega no chefão de evento (o combo chega inteiro: vir em grupo compensa)
 HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da carapaça do tatu
@@ -95,6 +119,16 @@ BOSSES = {
              "every": 5.0, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente."},
     "gruta": {"key": "sombra", "label": "Sombra Faminta", "element": "sombra", "hp": 12.0, "speed": 4.0, "armor": .2, "skill": "some", "every": 6.0,
               "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar."},
+    "pantano": {"key": "saporei", "label": "Sapo-rei", "element": "folha", "hp": 12.5, "speed": 3.8, "armor": .25, "skill": "tinta", "every": 6.0,
+                "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos."},
+    "geleira": {"key": "mamute", "label": "Mamute de gelo", "element": "mare", "hp": 16.0, "speed": 2.8, "armor": .45, "skill": "pisao", "every": 7.0,
+                "text": "A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto."},
+    "dunas": {"key": "escorpiao", "label": "Escorpião-rei", "element": "brasa", "hp": 14.0, "speed": 4.4, "armor": .4, "skill": "sopro", "every": 5.0,
+              "fireproof": True, "text": "O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima."},
+    "cidadela": {"key": "grifo", "label": "Grifo da tempestade", "element": "raio", "hp": 11.0, "speed": 5.0, "armor": .2, "skill": "arrancada",
+                 "every": 4.5, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes."},
+    "abismo": {"key": "devoradorrei", "label": "Devorador do abismo", "element": "sombra", "hp": 18.0, "speed": 3.2, "armor": .35, "skill": "some",
+               "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele."},
     "pedreira": {"key": "golem", "label": "Golem Colossal", "element": "rocha", "hp": 15.0, "speed": 3.0, "armor": .6, "skill": "pisao", "every": 8.0,
                  "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto."},
 }
@@ -127,7 +161,11 @@ def roster(place: str, level: int) -> list[dict]:
     """Os monstrinhos do nível, na ordem em que entram: o mesmo lugar e o mesmo nível dão sempre os mesmos."""
     rng = random.Random(zlib.crc32(f"defesa:{place}:{level}".encode()))
     home = pet.PLACES.get(place, {}).get("element")
-    kinds = [k for k, m in MONSTERS.items() if level >= m["from"]]
+    region = REGIONS.get(place)
+    shown, level = level, level + (region["start"] if region else 0)  # na fronteira, o nível 1 já é o de tantos acima
+    kinds = [k for k, m in MONSTERS.items() if level >= m["from"] and not m.get("region")]
+    if region:  # as levas de lá: os dois de lá, dobrados, e os três mais novos do vale
+        kinds = [k for k, m in MONSTERS.items() if m.get("region") == place] * 2 + kinds[-3:]
     mods = [k for k, m in MODS.items() if level >= m["from"]]
     waves = 3 + (level >= 60) + (level >= 180)
     per = 4 + min(9, level // 12)  # mais monstrinhos por leva, e mais juntos, conforme o nível sobe
@@ -141,7 +179,7 @@ def roster(place: str, level: int) -> list[dict]:
             out.append(_monster(mix[i % len(mix)], MONSTERS[mix[i % len(mix)]], base, t, home if home and rng.random() < .7 else rng.choice(pet.WHEEL), mod))
             t += gap
         t += 3.0
-    if level % 10 == 0:  # o chefão do lugar
+    if shown % 10 == 0:  # o chefão do lugar
         spec = BOSSES.get(place, BOSSES["praca"])
         boss = _monster(spec["key"], spec | {"lives": BOSS_LIVES}, base * (1 + level / 200), t, spec["element"] or rng.choice(pet.WHEEL), None)
         boss.update(boss=True, skill=spec["skill"], every=spec.get("every", 0.0), fireproof=bool(spec.get("fireproof")),
@@ -650,7 +688,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 # --- o andamento ----------------------------------------------------------------------------------
 
 OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque": "do Bosque", "pico": "do Pico", "gruta": "da Gruta",
-      "pedreira": "da Pedreira", "forte": "do Forte"}
+      "pedreira": "da Pedreira", "forte": "do Forte", "pantano": "do Pântano", "geleira": "da Geleira", "dunas": "das Dunas",
+      "cidadela": "da Cidadela", "abismo": "do Abismo"}
 GEAR_DROP = .1  # a chance de equipamento num nível novo (o chefão sempre dá)
 FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
@@ -663,7 +702,8 @@ BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada sei
 BOSS_HP = 25000.0  # a vida do chefão, dividida por todo mundo
 BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
-      "pedreira": "na Pedreira", "forte": "no Forte"}
+      "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
+      "cidadela": "na Cidadela", "abismo": "no Abismo"}
 
 
 def boss_at(ts: float) -> dict | None:
@@ -672,7 +712,7 @@ def boss_at(ts: float) -> dict | None:
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY:
         return None
-    place = random.Random(f"{slot}:chefao").choice([k for k in places() if k in BOSSES])  # o Forte não recebe o chefão de evento
+    place = random.Random(f"{slot}:chefao").choice([k for k in places() if k in BOSSES and k not in REGIONS])  # nem o Forte nem a fronteira
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
 
 
@@ -930,7 +970,8 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     level, place = d["level"], d["place"]
     rng = random.Random(zlib.crc32(f"premio:{row['user_id']}:{place}:{level}".encode()))
     away = _away(d)
-    coins = 1 + level // 10
+    worth = level + REGIONS.get(place, {}).get("start", 0)  # na fronteira, o nível rende como o de tantos acima
+    coins = 1 + worth // 10
     state["coins"] += coins
     away["coins"] += coins
     away["levels"] += 1
@@ -954,7 +995,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         away["items"][key] = away["items"].get(key, 0) + n
     state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
-        item = petgear.make(rng, level, 1 if boss else 0, home if rng.random() < .5 else None)
+        item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None)
         item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)
         if item_id:
             away["gear"].append(item_id)
@@ -1031,7 +1072,9 @@ def records(con: sqlite3.Connection, user_id: int) -> dict[str, dict]:
 
 def bestiary(level: int, place: str = "praca") -> list[dict]:
     """Os monstrinhos que já aparecem até este nível, os que vêm logo depois e o chefão do lugar."""
-    out = [{"key": k, "label": m["label"], "text": m["text"], "from": m["from"], "seen": level >= m["from"]} for k, m in MONSTERS.items()]
+    region = REGIONS.get(place)
+    out = [{"key": k, "label": m["label"], "text": m["text"], "from": m["from"], "seen": level >= m["from"]} for k, m in MONSTERS.items()
+           if (m.get("region") == place if region else not m.get("region"))]
     boss = BOSSES.get(place, BOSSES["praca"])
     out.append({"key": boss["key"], "label": boss["label"], "text": f"{boss['text']} Vem a cada dez níveis e vale {BOSS_LIVES} vidas.",
                 "from": 10, "seen": level >= 10, "boss": True})

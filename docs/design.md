@@ -1862,6 +1862,18 @@ no painel da fala.
   cartão** (`petMapCardHtml`) fica embaixo do mapa: a miniatura do lugar, o nome, o tipo, o texto, as linhas do que tem
   lá e a ação principal (**Ir para a praça**, `.btn`; na expedição, **Mandar**; no campo onde ele está, **Abrir o
   treino**, `ghost`). Desligado, o motivo vem escrito embaixo (dormindo, na expedição, sem energia).
+- **A fronteira** (16/11/2026, o dono: "áreas travadas do mapa que só libera em determinado nível, com monstros
+  diferentes"): o mapa ganhou um seletor em pílulas no topo (`.petmapview`: **O vale** | **A fronteira · 3 de 5**) e um
+  segundo terreno (`petMap2Paint`, `PET_MAP2`): a geleira no alto à esquerda, a cidadela numa ilha nas nuvens, o pântano
+  à esquerda, as dunas à direita, o abismo embaixo e, no meio, o portão de volta ao vale, com as trilhas saindo dele. Sem
+  escolha, o mapa abre no de onde ele está (`petMapView`). O lugar fechado fica embaixo de uma névoa escura que respira
+  (`petMap2Draw`) e o pino dele leva o cadeado e "nível 30" (`.petpin.locked`); o aberto e ainda não visitado leva um "!"
+  dourado (`.petpinnew`). O cartão do lugar diz o que tem lá (os monstrinhos e o chefão), "Abre no nível 30: Rale está
+  no 22 (faltam 8 níveis)" e o botão apagado **Abre no nível 30**. Cada lugar tem a cena dele, num bloco à parte do
+  `app.js` ("a fronteira"): o brejo com as árvores mortas e a névoa (`brejo`), o paredão de gelo (`glaciar`), as dunas e o
+  sol (`dunas`), o céu com as ilhas e as colunas (`nuvens`) e o paredão escuro com as fendas roxas (`abismo`), mais as
+  coisas novas (a taboa, o cacto, a coluna, a nuvem baixa, o iceberg, as costelas), os dez monstrinhos (`PET_MON`) e os
+  cinco chefões (`PET_BOSS_ART`).
 - **Os itens do rancho** (12/11/2026, o dono: "o seu rancho pode ter itens (gacha) que você coloca lá pra customizar"):
   cada um tem o desenho dele (`PET_DECOR_ART`, a partir do pé, com o que mexe: a chama do braseiro, o peixe do aquário,
   a água da fonte, o balanço, a nota da caixa de música, as faíscas do para-raios e da árvore encantada, as estrelas do

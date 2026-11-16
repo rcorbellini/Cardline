@@ -293,6 +293,23 @@ PLACES = {
                                                   "treino; com amigos por perto, o treino rende mais."},
     "feira": {"label": "Feira", "text": "As barracas de quem vende: a quitanda, o boticário, o ateliê e o ferreiro. Só aqui se compra: "
                                         "toque numa barraca para ver o que ela tem."},
+    # a fronteira: os lugares que abrem com o nível dele (`min`), cada um com os monstrinhos dele, um chefão e a defesa mais
+    # forte (e mais rendosa) que a dos lugares do vale; a comida rara de lá aparece mais (`rare`)
+    "pantano": {"label": "Pântano", "element": "folha", "item": "fruta", "min": 12, "rare": .3, "region": True,
+                "text": "O brejo além da mata: a lama segura os passos, e de lá vêm os sapos-saltadores e os vagalumes. Os monstrinhos são mais "
+                        "fortes que os do vale, e a defesa rende mais.", "teaser": "O brejo dos sapos e dos vagalumes, e o Sapo-rei."},
+    "geleira": {"label": "Geleira", "element": "mare", "item": "alga", "min": 20, "rare": .3, "region": True,
+                "text": "O gelo eterno atrás do Pico: pinguins que deslizam e iétis que fecham as feridas. Dá afinidade com a Maré.",
+                "teaser": "Os pinguins e os iétis, e o Mamute de gelo."},
+    "dunas": {"label": "Dunas", "element": "brasa", "item": "pimenta", "min": 30, "rare": .3, "region": True,
+              "text": "A areia que queima, longe do mar: escaravelhos de casca dura e múmias que não caem fácil. Dá afinidade com a Brasa.",
+              "teaser": "Os escaravelhos e as múmias, e o Escorpião-rei."},
+    "cidadela": {"label": "Cidadela do céu", "short": "Cidadela", "element": "raio", "item": "mel", "min": 45, "rare": .3, "region": True,
+                 "text": "As ruínas que flutuam nas nuvens: harpias rápidas e nuvenzinhas que curam as outras. Dá afinidade com o Raio.",
+                 "teaser": "As harpias e as nuvenzinhas, e o Grifo da tempestade."},
+    "abismo": {"label": "Abismo", "element": "sombra", "item": "amora", "min": 60, "rare": .3, "region": True,
+               "text": "O fundo de tudo, onde a luz não chega: sombras que desviam e devoradores que se curam. O lugar mais difícil.",
+               "teaser": "As sombras-vivas e os devoradores, e o Devorador do abismo."},
     "vulcao": {"label": "Vulcão", "element": "brasa", "item": "pimenta", "text": "Quente: dá afinidade com a Brasa e pimentas."},
     "praia": {"label": "Praia", "element": "mare", "item": "alga", "text": "Dá afinidade com a Maré e algas."},
     "bosque": {"label": "Bosque", "element": "folha", "item": "fruta", "text": "Dá afinidade com a Folha e frutas."},
@@ -327,6 +344,9 @@ WEATHERS = {"sol": "Sol", "nublado": "Nublado", "chuva": "Chuva", "tempestade": 
 CLIMATE = {
     "rancho": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1}, "praca": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
     "campo": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1}, "feira": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
+    "pantano": {"chuva": 3, "nevoa": 4, "nublado": 2, "tempestade": 1}, "geleira": {"neve": 5, "vento": 3, "nublado": 2},
+    "dunas": {"calor": 5, "sol": 3, "vento": 2}, "cidadela": {"tempestade": 3, "vento": 3, "sol": 2, "nublado": 2},
+    "abismo": {"nevoa": 5, "nublado": 3, "tempestade": 1},
     "vulcao": {"calor": 5, "sol": 2, "nublado": 2, "vento": 1}, "praia": {"sol": 4, "chuva": 2, "vento": 2, "tempestade": 1},
     "bosque": {"chuva": 3, "nevoa": 3, "sol": 3, "nublado": 1}, "pico": {"neve": 4, "tempestade": 3, "vento": 2, "sol": 1},
     "gruta": {"nevoa": 5, "nublado": 3, "chuva": 1}, "pedreira": {"sol": 3, "vento": 3, "calor": 2, "nublado": 2},
@@ -800,7 +820,7 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             stay["aff"] += gain
         finds = min(STAY_FINDS, int(spent // STAY_FIND)) - stay["finds"]
         for k in range(max(0, finds)):  # cada achado pode ser a comida rara do lugar (a sorte é da hora em que ele chegou)
-            rare = random.Random(f"{stay['at']}:{stay['finds'] + k}:achado").random() < PLACE_RARE
+            rare = random.Random(f"{stay['at']}:{stay['finds'] + k}:achado").random() < PLACES[state["place"]].get("rare", PLACE_RARE)
             key = RARE_OF[place["element"]] if rare else place["item"]
             state["items"][key] = state["items"].get(key, 0) + 1
         if finds > 0:
@@ -2214,6 +2234,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             f"SELECT place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
         records = petdefense.records(con, owner_id)
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
+                          "min": p.get("min"), "locked": locked_for(state, k), "region": bool(p.get("region")), "found": k in state.get("found", []),
+                          "monsters": [m["label"] for m in petdefense.MONSTERS.values() if m.get("region") == k],
+                          "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
                           "pets": counts[k] if k != "rancho" else 0, "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)}}
@@ -2475,7 +2498,22 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
 
 def _to(place: str) -> str:
     """"a praça", "o vulcão": o lugar com o artigo."""
-    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira', 'feira', 'arena') else 'o'} {PLACES[place]['label'].lower()}"
+    if place in ("dunas",):
+        return f"as {PLACES[place]['label'].lower()}"
+    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira', 'feira', 'arena', 'geleira', 'cidadela') else 'o'} {PLACES[place]['label'].lower()}"
+
+
+DISCOVER_XP = 10  # a experiência de chegar pela primeira vez num lugar da fronteira
+
+
+def locked_for(state: dict, place: str) -> bool:
+    """O lugar da fronteira que ainda não abriu para ele (pelo nível)."""
+    return level_of(state["xp"]) < PLACES.get(place, {}).get("min", 0)
+
+
+def _at(place: str) -> str:
+    """"na praça", "no vulcão": o lugar com a preposição."""
+    return "n" + _to(place)
 
 
 def _at_market(row: sqlite3.Row, state: dict) -> None:
@@ -2646,6 +2684,9 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             raise ValueError("Esse lugar não existe.")
         if arg == state["place"]:
             raise ValueError(f"{name} já está lá.")
+        if locked_for(state, arg):
+            raise ValueError(f"{place['label']} abre no nível {place['min']}: {name} está no {level_of(state['xp'])}. "
+                             "O caminho, na ficha, mostra o que vem antes.")
         balk = personality(row["seed"], state)["teimoso"] * will(state)
         if balk and _rng(row, state).random() < .25 * balk:  # o teimoso, crescido, às vezes empaca
             out.update(pose="angry", fx={"kind": "teima"}, text=f"{name} empacou e não quis ir: ele é teimoso. Um carinho antes ajuda.")
@@ -2653,6 +2694,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _travel(con, row, state, arg, now)
             out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
                        f"{name} foi para {_to(arg)}.")
+            if place.get("region") and arg not in state.setdefault("found", []):  # a primeira vez num lugar da fronteira
+                state["found"].append(arg)
+                state["xp"] += DISCOVER_XP
+                out["text"] = f"{name} chegou {_at(arg)} pela primeira vez: +{DISCOVER_XP} de experiência pela descoberta."
+                _event(con, row, "found", f"{name} descobriu {_to(arg)}.", now)
     else:
         raise ValueError("Esse cuidado não existe.")
     out["learned"] = _changed(learned0, state["learned"])
@@ -2728,7 +2774,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
         roll = rng.random()
         wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1)
         if state["energy"] >= WANDER_ENERGY and roll < wander:  # o curioso e o arisco saem sozinhos do lugar (cansado, não)
-            options = [k for k in PLACES if k != place]
+            options = [k for k in PLACES if k != place and not locked_for(state, k)]
             home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)
             dest = rng.choices(options, [3 if k == home else 2 if k == TRAIN_PLACE and p["disciplinado"] else 1.5 if k == "praca" else 1
                                          for k in options])[0]

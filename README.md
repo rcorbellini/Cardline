@@ -504,6 +504,14 @@ bichinhos dos outros e, sem cuidado, **morre**.
   dia), **Brincar** (os dois no mesmo lugar: alegra os dois e cansa um pouco o seu, uma vez por dia em cada par),
   **Presente** (uma comida da sua sacola vai para a dele, um por dia), **Desafiar** e o **Perfil**. Quando não dá, o
   motivo aparece embaixo; **Voltar** traz o seu de volta.
+- **A fronteira:** o segundo mapa da aba Lugares (o seletor **O vale** | **A fronteira**). Cinco lugares que abrem com o
+  nível dele: o **Pântano** (nível 12: sapos-saltadores e vagalumes, o Sapo-rei), a **Geleira** (20: pinguins e iétis, o
+  Mamute de gelo), as **Dunas** (30: escaravelhos e múmias, o Escorpião-rei), a **Cidadela do céu** (45: harpias e
+  nuvenzinhas, o Grifo da tempestade) e o **Abismo** (60: sombras-vivas e devoradores, o Devorador do abismo). Fechados,
+  ficam na névoa, com o cadeado e o nível; o cartão diz o que tem lá e quanto falta. Cada um tem a cena, os monstrinhos e
+  o chefão dele, e a defesa de lá começa mais forte e rende mais (moedas e equipamento de nível mais alto); a comida rara
+  do elemento de lá aparece mais. A primeira ida a cada um é uma descoberta (+10 de experiência). O chefão de evento não
+  aparece na fronteira.
 - **Moedas e a feira:** as moedas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos
   bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
   (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas

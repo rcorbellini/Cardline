@@ -1369,6 +1369,36 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
         assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 429
 
 
+def test_the_frontier_opens_with_the_level_with_its_own_monsters_and_a_stronger_defense(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Explorador", now=T0)
+    patch_state(con, pet_id, **WELL, xp=pet.xp_for(11), level=11)
+    # trancado até o nível: o mapa mostra o que vem, e ir antes explica quanto falta
+    places = {x["key"]: x for x in pet.view(con, boss.id, boss, now=T0)["pet"]["places"]}
+    assert places["pantano"]["locked"] and places["pantano"]["min"] == 12 and places["pantano"]["monsters"] == ["Sapo-saltador", "Vagalume"]
+    assert places["pantano"]["boss"] == "Sapo-rei" and not places["praca"]["locked"]
+    with pytest.raises(ValueError, match="abre no nível 12"):
+        pet.act(con, boss.id, "ir", "pantano", now=T0 + 1)
+    road = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["road"]
+    assert road[0]["level"] == 12 and road[0]["items"][0]["label"] == "Abre o pântano"
+    # no nível certo, abre; a primeira chegada é uma descoberta
+    patch_state(con, pet_id, xp=pet.xp_for(12), level=12)
+    out = pet.act(con, boss.id, "ir", "pantano", now=T0 + 2)
+    assert "primeira vez" in out["text"] and state_of(con, pet_id)["found"] == ["pantano"] and "descobriu o pântano" in diary(con, pet_id, "found")[0]
+    pet.act(con, boss.id, "ir", "praca", now=T0 + 3)
+    assert "primeira vez" not in pet.act(con, boss.id, "ir", "pantano", now=T0 + 4)["text"]
+    # os monstrinhos de lá, mais fortes que os do vale no mesmo nível, e o chefão de lá
+    swamp, square = petdefense.roster("pantano", 5), petdefense.roster("praca", 5)
+    assert {m["kind"] for m in swamp} & {"sapo", "vagalume"} and max(m["hp"] for m in swamp) > max(m["hp"] for m in square)
+    assert {m["kind"] for m in petdefense.roster("pantano", 10) if m.get("boss")} == {"saporei"}
+    assert [b["key"] for b in petdefense.bestiary(5, "pantano") if not b.get("mod") and not b.get("boss")] == ["sapo", "vagalume"]
+    # o chefão de evento não aparece na fronteira (quem ainda não chegou lá ficaria de fora)
+    assert not any((petdefense.boss_at(T0 + n * petdefense.BOSS_EVERY + petdefense.BOSS_DELAY + 1) or {}).get("place") in petdefense.REGIONS
+                   for n in range(200))
+    # o passeio por conta própria não vai aonde ainda não abriu
+    assert pet.locked_for({"xp": pet.xp_for(59)}, "abismo") and not pet.locked_for({"xp": pet.xp_for(60)}, "abismo")
+
+
 def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, people):
     con, boss, friend, third = people
     run_id = done_run(settings, con, boss.id, RUBY)
@@ -1831,7 +1861,8 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     assert kinds(1) == {"gosma"} and "reigosma" in kinds(10) and "reigosma" not in kinds(11)  # o chefão de cada lugar
     assert {m["kind"] for m in petdefense.roster("vulcao", 20) if m.get("boss")} == {"dragao"}
     seen = set().union(*(kinds(level) for level in range(1, 100)))
-    assert seen >= set(petdefense.MONSTERS) | {"reigosma"}  # os tipos novos chegam aos poucos
+    assert seen >= {k for k, m in petdefense.MONSTERS.items() if not m.get("region")} | {"reigosma"}  # os tipos novos chegam aos poucos
+    assert not any(petdefense.MONSTERS[k].get("region") for k in seen if k in petdefense.MONSTERS)  # os da fronteira ficam lá
     assert not any(m["mod"] for m in petdefense.roster("praca", 49)) and any(m["mod"] for lv in range(50, 70) for m in petdefense.roster("praca", lv))
     assert len(petdefense.roster("praca", 200)) > len(petdefense.roster("praca", 20)) > len(petdefense.roster("praca", 1))
     assert petdefense.roster("vulcao", 33) == petdefense.roster("vulcao", 33)  # o mesmo nível dá sempre os mesmos
@@ -1864,7 +1895,7 @@ def test_each_place_has_its_own_boss_that_fights_back(settings, people, monkeypa
     def boss_round(place, element="rocha", level=10):
         return petdefense.simulate(place, level, team(place, element), record=True)
     # cada lugar tem o seu chefão, com o desenho e o ataque dele
-    assert {p: b["key"] for p, b in petdefense.BOSSES.items()} == {"praca": "reigosma", "vulcao": "dragao", "praia": "kraken", "bosque": "ent",
+    assert {p: b["key"] for p, b in petdefense.BOSSES.items() if p not in petdefense.REGIONS} == {"praca": "reigosma", "vulcao": "dragao", "praia": "kraken", "bosque": "ent",
                                                                     "pico": "avetrovao", "gruta": "sombra", "pedreira": "golem"}
     assert set(petdefense.EVENT_TEXT) == {b["skill"] for b in petdefense.BOSSES.values()}
     # o dragão cospe fogo no posto mais perto (que fica sem bater) e não queima

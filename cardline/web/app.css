@@ -2376,6 +2376,10 @@ a.petround { text-decoration: none; }
 .petpin:focus-visible > b { outline: 2px solid #fff; outline-offset: 2px; }
 .petpinn { min-width: 14px; padding: 0 3px; border-radius: 7px; background: rgb(255 255 255 / .22); font-size: 10px; font-style: normal; text-align: center; }
 .petpin[aria-pressed="true"] .petpinn { background: rgb(0 0 0 / .12); }
+.petpin.locked > b { background: rgb(12 14 24 / .55); color: rgb(255 255 255 / .82); }
+.petpin.locked > b .petico { width: 9px; margin-right: 1px; }
+.petpinnew { min-width: 14px; padding: 0 3px; border-radius: 7px; background: #f2c14e; color: #14161c; font-size: 10px; font-weight: 800; font-style: normal; text-align: center; }
+.petmapview { margin: 0 0 8px; }
 .petpinboss { width: 8px; height: 8px; border-radius: 50%; background: #e0344d; box-shadow: 0 0 0 2px rgb(224 52 77 / .35); }
 .petpinme { width: 24px; height: 24px; margin-bottom: -2px; image-rendering: pixelated; animation: petbob .8s steps(2) infinite; }
 @keyframes petbob { 50% { transform: translateY(-2px); } }
