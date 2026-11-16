@@ -2264,8 +2264,23 @@ button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* 
 .petroundico .petico { width: 22px; }
 .petround:hover .petroundico { background: color-mix(in srgb, var(--text) 13%, transparent); }
 .petround:active .petroundico { scale: .94; }
-.petround[aria-expanded="true"] .petroundico { background: color-mix(in srgb, var(--text) 22%, transparent); }
-.petround[aria-expanded="true"] small { color: var(--text); font-weight: 650; }
+.petround[aria-expanded="true"] .petroundico, .petround[aria-pressed="true"] .petroundico { background: color-mix(in srgb, var(--text) 22%, transparent); }
+.petround[aria-expanded="true"] small, .petround[aria-pressed="true"] small { color: var(--text); font-weight: 650; }
+/* o menu (16/11/2026): os cinco botões escolhem o que aparece embaixo; o Cuidar abre os cuidados em pílulas logo abaixo,
+   com a lista do escolhido (a comida, de começo). As listas longas e que quase não mudam ficam dobradas (.petmore) */
+.petcares { margin: 12px 0 0; }
+.petcares + .petmenu, .petcares + .kvnote { margin-top: 4px; }
+.petfoodmore { padding: 2px 12px 6px; }
+.petfoodmore .petmenu { margin: 4px -12px 0; border-radius: 0; background: none; }
+details.petmore summary {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 4px 10px 4px 8px;
+  border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; width: max-content;
+}
+details.petmore summary::-webkit-details-marker { display: none; }
+details.petmore summary::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg); transition: transform .2s ease; margin-right: 2px; }
+details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px, -1px); }
+details.petmore summary:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petround:disabled { opacity: .45; cursor: default; }
 .petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
 a.petround { text-decoration: none; }

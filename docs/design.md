@@ -1955,10 +1955,23 @@ no painel da fala.
 - **O balão** em cima do bichinho mostra o que ele quer ou sente (fome, sono, carinho), em desenho, sem texto: a frase
   fica embaixo da cena (`.petsay`, com a altura de duas linhas para a tela não pular). É a resposta de cada toque, e
   por isso os cuidados não abrem aviso.
-- **Os cuidados são cinco botões redondos** (`.petdock`, `.petround`: 48 px, 44 até 359 px), com o ícone em pixels e o
-  nome embaixo: Comer, Carinho, Brincar, Bronca e Dormir. Todos do mesmo peso, sem cor. O que tem tipos abre a lista
-  logo abaixo (`.petmenu`, `aria-expanded`; o aberto fica mais escuro, sem cor): cada opção é uma linha com o nome, uma
-  frase e, à direita, o que importa para escolher (quantos tem e se ele gosta; a força que a brincadeira exercita).
+- **O menu são cinco botões redondos** (`.petdock`, `.petround`: 48 px, 44 até 359 px), com o ícone em pixels e o nome
+  embaixo: **Cuidar, Treinar, Lugares, Ficha e Mais** (16/11/2026, o dono: "os menus de opções que hoje são comer, carinho
+  etc. precisam absorver as principais opções e juntar as menos úteis, e devem trabalhar com a tela principal: ao
+  selecionar algo lá, algo embaixo molda"; antes eram os cinco cuidados, e o resto ficava numa linha de abas e numa
+  rolagem de até 6.600 px no celular). Todos do mesmo peso, sem cor; o escolhido fica mais escuro (`aria-pressed`). O que
+  aparece embaixo é o do botão escolhido (`petTab`, `PET_MODES`):
+  - **Cuidar** junta os cinco cuidados em pílulas logo abaixo do menu (`.petfilter.petcares`: Comer, Carinho, Brincar,
+    Bronca e Dormir, ou Acordar), com a lista do escolhido (`.petmenu`; a comida, de começo): cada opção é uma linha com
+    o nome, uma frase e, à direita, o que importa para escolher (quantos tem e se ele gosta; a força que a brincadeira
+    exercita). A comida mostra seis e dobra o resto em "Mais N comidas". Embaixo do card, as últimas linhas do diário.
+  - **Lugares, Ficha e Mais** têm sub-abas (`PET_SUBS`, a linha `.seg` embaixo do card): Mapa, Defesa e Turma; Resumo,
+    Talentos, Itens e Laços; Diário e Reserva. Cada uma mostra só o seu pedaço.
+  - **O toque na cena** também escolhe: no seu bichinho, Cuidar; no chefão de evento, o Mapa (com ele em cima); no
+    caminho dos monstrinhos, a Defesa; em outro bichinho, o card dele (abaixo). O `?aba=` dos avisos abre o pedaço certo
+    (`PET_ABA`, com os nomes de antes).
+  - **O que é longo e quase não muda fica dobrado** (`details.petmore`, o mesmo jeito do "Ver tabela"): os marcos do
+    Caminho depois dos três próximos, os monstrinhos da defesa e as comidas depois da sexta.
   Menu que flutua por cima da cena esconderia o bichinho reagindo.
 - **O gosto é uma palavra** ("adora", "gosta", "torce o nariz", "detesta"), não um número nem uma cor: é o que a
   pessoa descobre e lembra.
@@ -1981,8 +1994,8 @@ no painel da fala.
   ("talento alto · o elemento puxa").
 - **A cor do destaque** fica para **Chocar o ovo** (a tela sem bichinho), para **Começar** e **Elogiar** no mini jogo
   e para **Fazer carinho** no perfil de outra pessoa; "Desafiar" ao lado é `ghost`.
-- **A segunda linha de abas** (`Ficha | Treino | Lugares | Diário`, um `.seg` com `aria-pressed`) fica embaixo do
-  card do bichinho, que não sai da tela ao trocar de aba. O estado vai em `patch()`, e a marcação do seletor fora dele.
+- **A linha de sub-abas** (um `.seg` com `aria-pressed`) fica embaixo do card do bichinho, que não sai da tela ao trocar.
+  Só aparece com Lugares, Ficha e Mais. O estado vai em `patch()`, e a marcação do seletor fora dele.
 - **A ficha** (`.petsheet`) é uma lista de definições: a fase, a forma, a criação, a idade, o elemento (com o que ele
   muda e contra quem é forte e fraco) e as afinidades. Embaixo de cada valor, uma linha diz de onde ele vem ("pelo que
   mais treinou"): o jogo tem muitas regras, e a ficha é onde elas se explicam, sem um manual à parte.
