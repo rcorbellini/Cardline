@@ -2053,3 +2053,22 @@ no painel da fala.
     vulcão em erupção e a cascata de lava (`vulcao2`), os estandartes, o caldeirão e o carrinho de mina. **A Praia**
     ganhou a cabana com o toldo listrado e as pranchas.
   - Falta, para as próximas referências: o fundo e as coisas próprias dos outros lugares e o mapa no estilo ilustrado.
+- **Estilo v2, etapa 2** (16/11/2026; o dono: "as rochas são uma bola sem detalhe", pediu pesquisar pixel art e aplicar).
+  O que a pesquisa trouxe ([Slynyrd 13, rochas](https://slynyrd.com/blog/2019/1/22/pixelblog-13-rocks),
+  [Slynyrd 21, objetos vistos de cima](https://www.slynyrd.com/blog/2019/9/18/pixelblog-21-top-down-objects),
+  [Lospec, contornos com cor](https://lospec.com/articles/pixel-art-outlines-part-2-using-color),
+  [rochas e lava vistas de cima](https://itch.io/t/4210477/pixel-art-top-down-doom-part-2-rocks-and-lava-nsfw)) e como entrou:
+  - **a pedra facetada** (`petRockCv`, `petRock`, `PET_RAMPS`): o polígono angular com a base reta, as faces (sementes de
+    Voronoi, cada uma com a inclinação dela), a luz de cima e da esquerda, o tampo aceso e a frente na sombra (a vista
+    de cima e de frente), a aresta entre faces (brilho no lado aceso, linha no escuro), o contorno seletivo (escuro só
+    embaixo e à direita, nunca preto), as rachaduras com o brilho acima, as pintas e a sombra curta. As rampas têm sete
+    tons com hue shift (a sombra puxa para o roxo ou o azul, a luz para o quente) e combinam com o chão de cada lugar
+    (`PET_ROCKS`). Perto da lava, a beira de baixo acende (`rim`); no Pico, a capa de neve; no Bosque, a de musgo;
+  - **a lava** (`petLavaCv`, `PET_LAVA`): a rampa vermelho → laranja → amarelo → quase branco, a crosta em placas (a
+    borda de cada placa mais escura), a beira serrilhada de basalto aceso por dentro e as ilhotas de pedra;
+  - **o Vulcão**: as colunas de basalto na frente (`petColumns`: o tampo de seis lados aceso, a face com os veios, a lava
+    nos vãos), as pedras empilhadas dos lados, os braseiros de pedra, as samambaias vermelhas, a entrada da mina com as
+    lanternas, os trilhos com os dormentes e o carrinho, e a fileira de pedras do pé do penhasco apagada pela fumaça;
+  - as pedras de todos os lugares (`rock`, `boulder`, a moldura e as pedrinhas do chão) passaram a ser facetadas.
+  - Armadilha: a coisa do cenário perto do caminho da defesa não nasce (`petNearRoad`); a poça de lava encolhe com a
+    largura da cena para caber dentro da curva no celular.
