@@ -1917,3 +1917,11 @@ foi decidido sem perguntar:
 - Uma voz com licença comercial para os vídeos monetizados.
 - A revisão do termo e da política por um advogado.
 - Os formatos de deck (a proposta adiada, acima): a regra da franquia no Lorcana e se a lista de formatos de Magic serve.
+- **Os monstrinhos de cada lugar do vale** (16/11/2026, o dono: "tornar únicos os monstros e as levas, cada um diferente
+  por região e fisicamente diferente"): o jeito de agir continua o do tipo (`MONSTERS`, para não mexer no equilíbrio), e
+  cada lugar do vale tem a sua espécie de cada tipo (`SPECIES`), com nome e corpo de lá: no Vulcão o Magmazinho, o
+  Besouro-de-obsidiana e o Tatu-de-basalto; na Praia a Água-viva, o Caranguejo e a Tartaruga; no Bosque a Joaninha, a
+  Mariposa e o Ouriço; no Pico a Coruja-das-neves e o Iéti-mirim; na Gruta o Morcego-cego e o Besouro-ametista; na
+  Pedreira o Morcego-mineiro e o Besouro-escavador. A Praça e o Forte ficam com os de sempre, e a fronteira já tinha os
+  dela. As levas de cada lugar puxam para os tipos de lá (`WAVES`): o Vulcão traz mais casca grossa, a Praia mais
+  caramujos e gaivotas, o Bosque mais o que se divide e o que cura, a Gruta mais o que desvia.

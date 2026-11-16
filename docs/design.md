@@ -2090,3 +2090,11 @@ no painel da fala.
     arbustos; o tronco com a casca e a raiz (`petBark`); o pinheiro em quatro camadas serrilhadas (com neve no Pico);
     o barril com aduelas e aros; o caixote com tampo, tábuas, reforço e pregos; o carrinho de mina com rebites e
     minério; o estandarte com dobras, barra dourada e ponta rasgada.
+- **Os monstrinhos por lugar** (16/11/2026; pesquisa: a silhueta decide e tem de ler em um segundo; o tema entra por
+  peças que mudam a forma, como cristais no gelo e rochas na lava; duas ou três cores por parte e contraste alto nos olhos;
+  monstro de lugar é bicho real exagerado). O corpo do tipo (`PET_MON`) leva por cima as peças do lugar (`PET_SKINS`,
+  `PET_PARTS`, presas nos pontos de cada tipo em `PET_MON_AT`): placas de basalto, rachaduras e chama; campânula e
+  tentáculos, pinças com olhos de antena, concha em espiral, casco de tartaruga; pintas, folhas, asas de mariposa, rabo
+  aceso, espinhos; capa de neve, pontas de gelo, olhos de coruja, pelo; cristais, miolo aceso, orelhas grandes, ondas de
+  eco; capacete com lanterna, broca, poeira, tijolos. As espécies de cor marcante têm a rampa própria (`PET_MON_RAMP`); as
+  outras ficam na cor do elemento, que diz contra quem ele é forte.

@@ -2080,6 +2080,27 @@ def test_the_mood_from_the_brain_changes_how_he_defends_and_each_care_says_what_
     assert out["learned"] and all({"from", "to", "up"} <= set(x) for x in out["learned"])
 
 
+def test_each_valley_place_has_its_own_monsters_and_its_own_waves():
+    # cada lugar do vale tem a sua espécie de cada tipo (o mesmo jeito de agir, outro corpo e outro nome); a Praça fica com os de sempre
+    hot = petdefense.roster("vulcao", 40)
+    assert all(m["species"] == f"vulcao.{m['kind']}" for m in hot if not m.get("boss"))
+    assert all(m["species"] == m["kind"] for m in petdefense.roster("praca", 40) if not m.get("boss"))
+    assert {b["label"] for b in petdefense.bestiary(40, "praia") if not b.get("boss") and not b.get("mod")} >= {"Caranguejo", "Água-viva", "Tartaruga"}
+    assert petdefense.species_label("bosque.besouro") == "Joaninha" and petdefense.species_label("gosma") == "Gosma"
+    assert all(set(v) <= set(petdefense.MONSTERS) | {"cogumelinho"} for v in petdefense.SPECIES.values())
+    # a reprise leva a espécie, e o cogumelo que cai vira o filhote da espécie de lá
+    state = pet._fresh(dict.fromkeys(pet.STATS, 200), T0, 1)
+    team = [petdefense.fighter({"id": 1, "user_id": 1, "name": "X", "element": "brasa", "seed": 1}, state | {"place": "bosque"}, None, T0, True, "bosque")]
+    rp = petdefense.simulate("bosque", 30, team, record=True)
+    assert all(tr["species"].startswith("bosque.") for tr in rp["tracks"] if not tr["boss"])
+    # as levas puxam para os tipos de cada lugar: no Vulcão vem mais casca grossa que na Praia
+    def share(place, kinds):
+        got = [m["kind"] for lv in range(12, 80) for m in petdefense.roster(place, lv) if not m.get("boss")]
+        return sum(k in kinds for k in got) / len(got)
+    assert share("vulcao", {"besouro", "tatu"}) > share("praia", {"besouro", "tatu"}) + .05
+    assert share("praia", {"lesma", "morcego"}) > share("vulcao", {"lesma", "morcego"})
+
+
 def test_each_element_has_its_power_and_two_together_make_a_combo(settings, people, monkeypatch):
     from cardline import petpower
     # a tabela: um poder por elemento, um combo para cada par (a ordem não importa)

@@ -101,6 +101,33 @@ MONSTERS = {
 # a fronteira: cada lugar começa como se fosse tantos níveis acima (`start`: a vida dos monstrinhos e o que rende), e as
 # levas são quase só dos monstrinhos de lá (com alguns do vale de vez em quando)
 REGIONS = {"pantano": {"start": 10}, "geleira": {"start": 20}, "dunas": {"start": 35}, "cidadela": {"start": 50}, "abismo": {"start": 70}}
+# os monstrinhos de cada lugar do vale: o mesmo jeito de agir (`MONSTERS`), com o corpo e o nome de lá (a página desenha
+# pela espécie, "lugar.tipo"). A Praça e o Forte ficam com os de sempre
+SPECIES = {
+    "vulcao": {"gosma": "Magmazinho", "morcego": "Morcego-de-cinza", "besouro": "Besouro-de-obsidiana", "fantasma": "Fumarola",
+               "cogumelo": "Cogumelo-de-cinza", "cogumelinho": "Cinzinha", "lesma": "Lesma-de-magma", "curandeira": "Salamandra",
+               "tatu": "Tatu-de-basalto"},
+    "praia": {"gosma": "Água-viva", "morcego": "Gaivota-brava", "besouro": "Caranguejo", "fantasma": "Espuma", "cogumelo": "Anêmona",
+              "cogumelinho": "Anemoninha", "lesma": "Caramujo-do-mar", "curandeira": "Sereinha", "tatu": "Tartaruga"},
+    "bosque": {"gosma": "Musguinho", "morcego": "Mariposa", "besouro": "Joaninha", "fantasma": "Vagalume", "cogumelo": "Cogumelo-pintado",
+               "cogumelinho": "Pintadinho", "lesma": "Lesma-de-folha", "curandeira": "Dríade", "tatu": "Ouriço"},
+    "pico": {"gosma": "Floco", "morcego": "Coruja-das-neves", "besouro": "Besouro-de-gelo", "fantasma": "Nevasca", "cogumelo": "Cogumelo-de-gelo",
+             "cogumelinho": "Geadinha", "lesma": "Lesma-de-geada", "curandeira": "Fada-do-gelo", "tatu": "Iéti-mirim"},
+    "gruta": {"gosma": "Gosma-de-cristal", "morcego": "Morcego-cego", "besouro": "Besouro-ametista", "fantasma": "Eco", "cogumelo": "Cogumelo-brilhante",
+              "cogumelinho": "Brilhinho", "lesma": "Lesma-de-cristal", "curandeira": "Fada-luz", "tatu": "Tatu-de-quartzo"},
+    "pedreira": {"gosma": "Gosma-de-barro", "morcego": "Morcego-mineiro", "besouro": "Besouro-escavador", "fantasma": "Poeirinha",
+                 "cogumelo": "Cogumelo-de-pedra", "cogumelinho": "Pedrinha", "lesma": "Lesma-de-areia", "curandeira": "Toupeira-curandeira",
+                 "tatu": "Tatu-mineiro"},
+}
+# as levas de cada lugar: o peso de cada tipo na hora de escolher a mistura (o que falta pesa 1)
+WAVES = {
+    "vulcao": {"besouro": 3, "tatu": 3, "lesma": 2, "morcego": 2},  # casca grossa e o que se cura no calor
+    "praia": {"lesma": 3, "morcego": 3, "gosma": 2, "curandeira": 2},  # caramujos, gaivotas e águas-vivas
+    "bosque": {"cogumelo": 3, "curandeira": 3, "besouro": 2, "gosma": 2},  # o que se divide e o que cura, no mato
+    "pico": {"morcego": 3, "fantasma": 3, "tatu": 2},  # o que voa e o que some na nevasca
+    "gruta": {"fantasma": 3, "morcego": 3, "lesma": 2, "cogumelo": 2},  # o escuro: os que desviam e os que brilham
+    "pedreira": {"besouro": 3, "tatu": 3, "gosma": 2},  # os que cavam e os de casca
+}
 BOSS_LIVES = 5  # o chefão que chega na casa tira tantas vidas
 SOLO_K = .15  # o quanto do golpe comum e do poder chega no chefão de evento (o combo chega inteiro: vir em grupo compensa)
 HEAL_REACH, GUARD_REACH = 12.0, 10.0  # o alcance da cura da curandeira e da carapaça do tatu
@@ -172,11 +199,20 @@ def roster(place: str, level: int) -> list[dict]:
     gap = max(.7, 1.6 - level / 250)
     base = hp_at(level)
     out, t = [], 0.0
+    weights = WAVES.get(place)
     for _ in range(waves):
-        mix = rng.sample(kinds, min(len(kinds), 1 + (level >= 12)))
+        if weights:  # a mistura de cada lugar puxa para os tipos de lá
+            pool, mix = list(kinds), []
+            while pool and len(mix) < min(len(kinds), 1 + (level >= 12)):
+                pick = rng.choices(pool, [weights.get(k, 1) for k in pool])[0]
+                mix.append(pick)
+                pool.remove(pick)
+        else:
+            mix = rng.sample(kinds, min(len(kinds), 1 + (level >= 12)))
         mod = rng.choice(mods) if mods and rng.random() < min(.7, .2 + level / 500) else None
         for i in range(per):
-            out.append(_monster(mix[i % len(mix)], MONSTERS[mix[i % len(mix)]], base, t, home if home and rng.random() < .7 else rng.choice(pet.WHEEL), mod))
+            one = _monster(mix[i % len(mix)], MONSTERS[mix[i % len(mix)]], base, t, home if home and rng.random() < .7 else rng.choice(pet.WHEEL), mod)
+            out.append(one | {"species": species(place, one["kind"])})
             t += gap
         t += 3.0
     if shown % 10 == 0:  # o chefão do lugar
@@ -186,6 +222,16 @@ def roster(place: str, level: int) -> list[dict]:
                     swim=bool(spec.get("swim")), minion=base * MONSTERS["gosma"]["hp"])
         out.append(boss)
     return out
+
+
+def species(place: str, kind: str) -> str:
+    """A espécie do monstrinho no lugar ("vulcao.gosma"), ou o tipo dele onde não há espécie própria."""
+    return f"{place}.{kind}" if kind in SPECIES.get(place, {}) else kind
+
+
+def species_label(key: str) -> str:
+    place, _, kind = key.partition(".")
+    return SPECIES.get(place, {}).get(kind) or MONSTERS.get(key, {}).get("label") or key
 
 
 def _monster(kind: str, spec: dict, base: float, t: float, element: str, mod: str | None) -> dict:
@@ -656,7 +702,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             m.update(end=round(t + DT, 1), fate="caiu")
             m["keys"].append([m["end"], round(m["x"], 1)])
             for k in range(m["split"]):
-                child = dict(m, kind="cogumelinho", hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0)
+                child = dict(m, kind="cogumelinho", species=species(place, "cogumelinho"), hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0)
                 spawn(child, max(0.0, m["x"] - 2 * k), t + DT, m["lane"])
         active = [m for m in active if m["hp"] > 0]
         t += DT
@@ -671,7 +717,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
            "solo_dmg": round(solo[0], 1), "siege": siege, "fort": fort}
     if record:
-        out["tracks"] = [{"id": m["id"], "kind": m["kind"], "element": m["element"], "mod": m["mod"], "hp": round(m["max"], 1),
+        out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
+                          "hp": round(m["max"], 1),
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"],
                           "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event")),
                           "lane": m["lane"]}
@@ -1073,8 +1120,8 @@ def records(con: sqlite3.Connection, user_id: int) -> dict[str, dict]:
 def bestiary(level: int, place: str = "praca") -> list[dict]:
     """Os monstrinhos que já aparecem até este nível, os que vêm logo depois e o chefão do lugar."""
     region = REGIONS.get(place)
-    out = [{"key": k, "label": m["label"], "text": m["text"], "from": m["from"], "seen": level >= m["from"]} for k, m in MONSTERS.items()
-           if (m.get("region") == place if region else not m.get("region"))]
+    out = [{"key": species(place, k), "label": species_label(species(place, k)), "text": m["text"], "from": m["from"], "seen": level >= m["from"]}
+           for k, m in MONSTERS.items() if (m.get("region") == place if region else not m.get("region"))]
     boss = BOSSES.get(place, BOSSES["praca"])
     out.append({"key": boss["key"], "label": boss["label"], "text": f"{boss['text']} Vem a cada dez níveis e vale {BOSS_LIVES} vidas.",
                 "from": 10, "seen": level >= 10, "boss": True})
