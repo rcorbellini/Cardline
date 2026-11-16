@@ -1781,14 +1781,26 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
       if (saw) petPx(c, L[0], x - half - 2, row);
     }
   },
-  palm(c, x, y, s) {
-    for (let i = 0; i < 14; i++) { const bend = i > 9 ? 2 : i > 5 ? 1 : 0; petPx(c, s.wood[0], x - 1 + bend, y - 1 - i, 4, 1); petPx(c, i % 3 ? s.wood[2] : s.wood[3], x + bend, y - 1 - i, 2, 1); }
-    const top = y - 15;
-    for (const [dx, len, up] of [[-1, 9, 1], [1, 9, 1], [-1, 6, -1], [1, 6, -1]]) for (let k = 0; k < len; k++) {
-      const yy = top + Math.round(k * k / (up > 0 ? 14 : -10)) - (up > 0 ? 2 : 0);
-      petPx(c, s.leaf[0], x + 2 + dx * k, yy - 1, 2, 3); petPx(c, k % 2 ? s.leaf[2] : s.leaf[3], x + 2 + dx * k, yy, 2, 1);
+  palm(c, x, y, s, r = .5) {  // v2: o tronco curvo em anéis, os cocos e as folhas com a nervura e os folíolos
+    c.globalAlpha = .25; petDisc(c, '#000', x + 5, y, 9, 2); c.globalAlpha = 1;
+    const W2 = ['#2a1a0e', '#6b4a2c', '#8a6640', '#b08a5c'];
+    let tx = x, ty = y;
+    for (let i = 0; i < 18; i++) {  // o tronco: sobe curvando para a direita, em anéis
+      tx = x + Math.round(Math.pow(i / 18, 2) * 5); ty = y - i;
+      petPx(c, W2[0], tx - 2, ty, 5, 1); petPx(c, i % 3 === 0 ? W2[1] : W2[2], tx - 1, ty, 3, 1); petPx(c, W2[3], tx - 1, ty, 1, 1);
+      if (i % 3 === 0) petPx(c, W2[0], tx - 1, ty, 3, 1);
     }
-    petBlob(c, x + 1, top + 2, 2, 2, ['#3a2414', '#5c3a1f', '#7a5230', '#9c6e43']);
+    const L = petLeaves(s), cx = tx, cy = ty - 1;
+    for (const [ang, len] of [[-2.8, 15], [-.35, 15], [-2.1, 12], [-1.05, 12], [-3.14, 11], [0, 11], [-1.57, 8]]) {  // as folhas, caindo na ponta
+      for (let k = 0; k < len; k++) {
+        const t = k / len, px = Math.round(cx + Math.cos(ang) * k), py = Math.round(cy + Math.sin(ang) * k * .6 + t * t * 9);
+        petPx(c, L[0], px, py + 1, 1, 1); petPx(c, L[2], px, py, 1, 1);  // a nervura e a sombra embaixo
+        if (k > 1 && k < len - 1) { petPx(c, k % 2 ? L[3] : L[1], px, py - 1, 1, 1); petPx(c, L[1], px + (Math.cos(ang) > 0 ? -1 : 1), py + 1, 1, 1); }  // os folíolos
+        if (k === len - 1) petPx(c, L[0], px, py + 1, 1, 1);
+      }
+    }
+    for (const [dx, dy] of [[-1, 1], [1, 1], [0, 2]]) { petPx(c, '#2a1a0e', cx + dx - 1, cy + dy, 3, 2); petPx(c, '#7a5230', cx + dx, cy + dy, 1, 1); petPx(c, '#b08a5c', cx + dx, cy + dy, 1, 1); }  // os cocos
+    petPx(c, L[4], cx - 1, cy - 1, 2, 1);
   },
   deadtree(c, x, y, s) {
     petTrunk(c, x, y, 3, 13, s.wood);
@@ -1829,15 +1841,15 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
     petBlob(c, x, y - 6, 4, 2, ['#2a1a20', b, b, '#fff']);
     petPx(c, '#fff', x - 2, y - 7); petPx(c, '#fff', x + 1, y - 6);
   },
-  crystal(c, x, y, s, r, t) {
-    const b = s.bloom[Math.floor(r * s.bloom.length)];
-    for (const [dx, h, w] of [[-3, 6, 2], [0, 11, 3], [3, 7, 2]]) {
-      petPx(c, '#15122a', x + dx - 1, y - h - 1, w + 2, h + 1);
-      petPx(c, b, x + dx, y - h, w, h);
-      petPx(c, '#ffffff', x + dx, y - h, 1, h - 1);
-      petPx(c, '#00000033', x + dx + w - 1, y - h + 1, 1, h - 1);
+  crystal(c, x, y, s, r, t) {  // v2: o cacho de prismas (a face esquerda clara, a direita escura, a ponta branca), pulsando de leve
+    const cols = [['#2a4a6a', '#5a9ac8', '#8be8e0', '#e0fffa'], ['#3a1a5a', '#7a4ab0', '#c79bf2', '#f4e8ff'], ['#1a2a5a', '#3a5ab0', '#7fb4ff', '#e8f0ff']];
+    const pulse = t == null ? 0 : (Math.sin(t / 6 + r * 9) > .6 ? 1 : 0);
+    c.globalAlpha = .25; petDisc(c, '#000', x, y, 7, 1); c.globalAlpha = 1;
+    for (const [dx, h, w, ci] of [[-4, 8, 3, 1], [3, 7, 3, 2], [0, 13, 4, 0], [-1, 5, 2, 2]]) {
+      const C = cols[(ci + Math.floor(r * 3)) % 3], bx = x + dx;
+      petPx(c, '#0a0614', bx - 1, y - h, w + 2, h); petPx(c, C[1], bx, y - h + 1, w, h - 1); petPx(c, C[2 + pulse > 3 ? 3 : 2 + pulse], bx, y - h + 1, Math.ceil(w / 2), h - 1);
+      petTri(c, bx - 1, y - h, bx + w, y - h, bx + (w >> 1), y - h - 3, '#0a0614'); petTri(c, bx, y - h, bx + w - 1, y - h, bx + (w >> 1), y - h - 2, C[3]);
     }
-    if (t != null) petPx(c, '#ffffff', x, y - 10 + (Math.floor(t / 6 + r * 9) % 7), 2, 1);
   },
   lava(c, x, y, s, r, t) {  // v2: a poça com a crosta em placas, as ilhotas e a beira acesa; o brilho anda pelas placas
     const W = c.canvas.width, w = Math.min(30 + Math.floor(r * 12), Math.floor(W * .13)), h = Math.max(7, Math.min(11 + Math.floor(r * 4), Math.round(w * .38)));
@@ -1881,20 +1893,31 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
     petPx(c, s.wood[2], x - 6, y - 6, 12, 1); petPx(c, s.wood[2], x - 6, y - 2, 12, 1);
     petPx(c, s.wood[0], x - 6, y - 9, 3, 9); petPx(c, s.wood[3], x - 5, y - 8, 1, 8);
   },
-  fountain(c, x, y, s, r, t) {
-    petDisc(c, s.stone[0], x, y - 4, 13, 5); petDisc(c, s.stone[2], x, y - 5, 12, 4); petDisc(c, s.stone[3], x - 1, y - 6, 11, 3);
-    petDisc(c, '#3f84b8', x, y - 5, 10, 2); petDisc(c, '#6fb7e6', x, y - 5, 8, 1);
-    petPx(c, s.stone[0], x - 2, y - 14, 4, 9); petPx(c, s.stone[2], x - 1, y - 14, 2, 9); petPx(c, s.stone[3], x - 1, y - 14, 1, 9);
-    if (t != null) { const k = Math.floor(t / 3) % 2; petPx(c, '#d5eefb', x - 1, y - 17, 2, 3); petPx(c, '#d5eefb', x - 4 - k, y - 14 + k, 1, 2); petPx(c, '#d5eefb', x + 3 + k, y - 14 + k, 1, 2); petPx(c, '#ffffff', x - 3 + 6 * k, y - 6); }
+  fountain(c, x, y, s, r, t) {  // v2: a bacia de pedra com a borda acesa, a água com as ondinhas, a coluna, a taça e os jatos que caem
+    const S = PET_RAMPS.pedra, k = t == null ? 0 : t;
+    c.globalAlpha = .25; petDisc(c, '#000', x, y + 1, 17, 3); c.globalAlpha = 1;
+    petDisc(c, S[0], x, y - 3, 17, 6); petDisc(c, S[3], x, y - 4, 16, 5); petDisc(c, S[5], x - 2, y - 5, 14, 4);
+    petDisc(c, '#1a4a7a', x, y - 4, 13, 3); petDisc(c, '#3a8ac8', x, y - 4, 12, 2); petDisc(c, '#6abde8', x - 3, y - 5, 7, 1);
+    for (let i = 0; i < 4; i++) { const a = (k / 6 + i * 1.6) % 6.28; petPx(c, '#cfeeff', x + Math.round(Math.cos(a) * 9), y - 4 + Math.round(Math.sin(a) * 2), 2, 1); }
+    petPx(c, S[0], x - 2, y - 15, 5, 11); petPx(c, S[4], x - 1, y - 15, 3, 11); petPx(c, S[5], x - 1, y - 15, 1, 11);
+    petDisc(c, S[0], x, y - 16, 6, 2); petDisc(c, S[4], x, y - 17, 5, 1); petDisc(c, '#3a8ac8', x, y - 17, 3, 1);
+    for (const sd of [-1, 1]) for (let j = 0; j < 7; j++) { const px = x + sd * (2 + j), py = y - 20 + Math.round(j * j * .3); petPx(c, (j + (k >> 1)) % 3 ? '#9fd3f2' : '#ffffff', px, py, 1, 1); }
+    petPx(c, '#cfeeff', x, y - 23 - ((k >> 2) % 2), 1, 4);
   },
   bench(c, x, y, s) {
     petPx(c, s.wood[0], x - 7, y - 8, 14, 3); petPx(c, s.wood[2], x - 6, y - 7, 12, 1);
     petPx(c, s.wood[0], x - 7, y - 4, 14, 2); petPx(c, s.wood[3], x - 6, y - 4, 12, 1);
     petPx(c, '#2e2016', x - 6, y - 2, 2, 2); petPx(c, '#2e2016', x + 4, y - 2, 2, 2);
   },
-  lamp(c, x, y, s, r, t) {
-    petPx(c, '#23252c', x - 1, y - 17, 3, 17); petPx(c, '#4a4e5a', x, y - 17, 1, 17);
-    petPx(c, '#23252c', x - 3, y - 21, 7, 5); petPx(c, t != null && petNight() ? '#fff3b0' : '#f6e58d', x - 2, y - 20, 5, 3);
+  lamp(c, x, y, s, r, t) {  // v2: o poste de ferro com a base, o braço, a lanterna de vidro acesa e o chapéu
+    c.globalAlpha = .25; petDisc(c, '#000', x, y, 4, 1); c.globalAlpha = 1;
+    petPx(c, '#14161c', x - 3, y - 3, 7, 3); petPx(c, '#4a4e5a', x - 2, y - 3, 5, 1);
+    petPx(c, '#14161c', x - 1, y - 20, 3, 17); petPx(c, '#4a4e5a', x, y - 20, 1, 17);
+    for (const dy of [-8, -14]) petPx(c, '#2e3138', x - 2, y + dy, 5, 1);
+    petPx(c, '#14161c', x - 4, y - 28, 9, 9); petPx(c, '#ffe9a0', x - 3, y - 27, 7, 7); petPx(c, '#fff6d0', x - 3, y - 27, 2, 6); petPx(c, '#f2c14e', x + 2, y - 26, 1, 5);
+    petPx(c, '#14161c', x, y - 27, 1, 7); petPx(c, '#14161c', x - 3, y - 24, 7, 1);  // a grade do vidro
+    for (let rr = 0; rr < 3; rr++) petPx(c, '#14161c', x - 5 + rr, y - 30 + rr, 11 - 2 * rr, 1);
+    petPx(c, '#4a4e5a', x - 4, y - 29, 3, 1); petPx(c, '#14161c', x, y - 32, 1, 2);
   },
   clover(c, x, y, s) { for (const [dx, dy] of [[-1, -2], [1, -2], [0, -3]]) petPx(c, s.leaf[3], x + dx, y + dy, 2, 1); petPx(c, s.leaf[1], x, y - 1, 1, 2); },
   haystack(c, x, y) { petBlob(c, x, y - 6, 8, 6, ['#5a4210', '#b88a2a', '#dcb04a', '#f2d47a']); for (let i = -6; i < 7; i += 3) petPx(c, '#8a6a1a', x + i, y - 8 + (i & 3), 1, 3); },
@@ -1926,10 +1949,16 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
     petPx(c, '#f2c14e', x - 2, y - 11, 4, 1);
   },
   mailbox(c, x, y) { petPx(c, '#3a2414', x, y - 9, 2, 9); petPx(c, '#1d1f27', x - 3, y - 13, 8, 5); petPx(c, '#3a6ac0', x - 2, y - 12, 6, 3); petPx(c, '#e0344d', x + 4, y - 15, 1, 4); },
-  statue(c, x, y, s) {
-    petPx(c, s.stone[0], x - 6, y - 6, 12, 6); petPx(c, s.stone[2], x - 5, y - 5, 10, 4); petPx(c, s.stone[3], x - 5, y - 5, 10, 1);
-    petBlob(c, x, y - 12, 4, 5, s.stone); petBlob(c, x, y - 18, 3, 3, s.stone); petPx(c, s.stone[1], x - 3, y - 22, 1, 2); petPx(c, s.stone[1], x + 2, y - 22, 1, 2);
-    petPx(c, s.stone[0], x - 1, y - 18); petPx(c, s.stone[0], x + 1, y - 18);
+  statue(c, x, y, s) {  // v2: o pedestal de pedra com a placa e a moldura, e o herói de bronze com a espada erguida e o musgo
+    c.globalAlpha = .25; petDisc(c, '#000', x + 2, y, 9, 2); c.globalAlpha = 1;
+    const S = PET_RAMPS.pedra, B = ['#1a1410', '#4a3a24', '#7a6238', '#a88a52', '#d8bc80'];
+    petPx(c, S[0], x - 8, y - 6, 17, 6); petPx(c, S[3], x - 7, y - 6, 15, 5); petPx(c, S[5], x - 7, y - 6, 15, 1); petPx(c, S[2], x + 5, y - 5, 2, 4);
+    petPx(c, S[0], x - 6, y - 15, 13, 9); petPx(c, S[4], x - 5, y - 15, 11, 8); petPx(c, S[5], x - 5, y - 15, 11, 1); petPx(c, S[2], x + 3, y - 14, 2, 7);
+    petPx(c, '#5a4a2a', x - 3, y - 12, 7, 3); petPx(c, '#c8a860', x - 2, y - 11, 5, 1);  // a placa
+    petPx(c, B[0], x - 3, y - 27, 7, 12); petPx(c, B[2], x - 2, y - 26, 5, 11); petPx(c, B[3], x - 2, y - 26, 2, 10); petPx(c, B[1], x + 1, y - 22, 2, 7);
+    petDisc(c, B[0], x, y - 29, 3, 3); petDisc(c, B[2], x, y - 29, 2, 2); petPx(c, B[4], x - 1, y - 30, 1, 1);  // a cabeça
+    petPx(c, B[0], x + 3, y - 36, 2, 12); petPx(c, B[4], x + 3, y - 36, 1, 9); petPx(c, B[1], x + 2, y - 26, 4, 1);  // a espada erguida
+    petPx(c, '#3f7a44', x - 5, y - 7, 3, 1); petPx(c, '#5f9a5a', x + 4, y - 15, 2, 1);
   },
   planter(c, x, y, s, r) {
     petPx(c, s.stone[0], x - 7, y - 5, 14, 5); petPx(c, s.stone[2], x - 6, y - 4, 12, 3); petPx(c, '#5a3a20', x - 6, y - 5, 12, 1);
@@ -1955,10 +1984,15 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
   },
   obsidian(c, x, y) { for (const [dx, h] of [[-2, 6], [1, 9], [3, 5]]) { petPx(c, '#0a080c', dx + x - 1, y - h - 1, 3, h + 1); petPx(c, '#2a2030', dx + x, y - h, 1, h); petPx(c, '#8a6aa0', dx + x, y - h, 1, 2); } },
   bones(c, x, y) { petPx(c, '#e8dcc0', x - 4, y - 2, 8, 1); petPx(c, '#e8dcc0', x - 5, y - 3, 2, 3); petPx(c, '#e8dcc0', x + 3, y - 3, 2, 3); petPx(c, '#b8a888', x - 4, y - 1, 8, 1); },
-  umbrella(c, x, y) {
-    petPx(c, '#5a4a3a', x, y - 16, 1, 16);
-    for (let r = 0; r < 4; r++) for (let i = -8 + r; i < 9 - r; i++) petPx(c, (i + 20) % 4 < 2 ? '#e0344d' : '#f4f1e6', x + i, y - 20 + 3 - r, 1, 1);
-    petPx(c, '#2a2020', x - 9, y - 17, 19, 1); petDisc(c, '#c8b07a', x, y, 6, 1);
+  umbrella(c, x, y) {  // v2: o guarda-sol: a cúpula em gomos listrados (o lado esquerdo aceso), a beira recortada, o mastro e a sombra
+    c.globalAlpha = .22; petDisc(c, '#000', x + 2, y, 11, 3); c.globalAlpha = 1;
+    petPx(c, '#3a3a40', x, y - 16, 1, 16); petPx(c, '#c8ccd4', x, y - 16, 1, 1);
+    for (let r = 0; r < 6; r++) { const half = 2 + r * 2, row = y - 22 + r;
+      for (let dx = -half; dx <= half; dx++) { const seg = Math.floor((dx + 12) / 4) % 2, lit = dx < -half / 3, dark = dx > half / 2;
+        petPx(c, seg ? (lit ? '#fff6ea' : dark ? '#c8c0b0' : '#f4ecdc') : (lit ? '#f06a5a' : dark ? '#a01e1e' : '#d8343a'), x + dx, row); }
+      petPx(c, '#5a1010', x - half - 1, row, 1, 1); petPx(c, '#5a1010', x + half + 1, row, 1, 1); }
+    for (let dx = -12; dx <= 12; dx++) if (Math.abs(dx) % 4 !== 2) petPx(c, Math.floor((dx + 12) / 4) % 2 ? '#c8c0b0' : '#7a1414', x + dx, y - 16, 1, 1);  // a beira recortada
+    petPx(c, '#f2c14e', x, y - 23, 1, 1);
   },
   sandcastle(c, x, y) {
     petPx(c, '#8a6a3a', x - 7, y - 7, 14, 7); petPx(c, '#d9bc80', x - 6, y - 6, 12, 6); petPx(c, '#e8d4a0', x - 6, y - 6, 12, 1);
@@ -1980,45 +2014,75 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
     petPx(c, '#2a1a10', x - 8, y - 3 + bob, 16, 3); petPx(c, '#a8382f', x - 7, y - 3 + bob, 14, 2); petPx(c, '#2a1a10', x - 6, y + bob, 12, 1);
     petPx(c, '#3a2a1a', x, y - 14 + bob, 1, 11); for (let i = 0; i < 9; i++) petPx(c, '#f4f1e6', x + 1, y - 13 + i + bob, Math.max(1, 6 - Math.abs(i - 4)), 1);
   },
-  log(c, x, y, s) {
-    petPx(c, s.wood[0], x - 10, y - 6, 20, 6); petPx(c, s.wood[2], x - 9, y - 5, 18, 4); petPx(c, s.wood[3], x - 9, y - 5, 18, 1);
-    petDisc(c, s.wood[0], x + 9, y - 3, 2, 3); petDisc(c, '#c9a36b', x + 9, y - 3, 1, 2); petPx(c, s.leaf[3], x - 6, y - 7, 3, 1);
+  log(c, x, y, s) {  // v2: o tronco caído: o corpo com a casca em veios, a ponta com os anéis e o musgo por cima
+    const W2 = s.wood;
+    c.globalAlpha = .25; petPx(c, '#000', x - 11, y - 1, 24, 2); c.globalAlpha = 1;
+    petPx(c, W2[0], x - 12, y - 7, 22, 7); petPx(c, W2[1], x - 11, y - 6, 20, 5); petPx(c, W2[2], x - 11, y - 6, 20, 2); petPx(c, W2[3], x - 11, y - 6, 20, 1);
+    for (let k = -9; k < 8; k += 4) petPx(c, W2[0], x + k, y - 4 + (k % 3 ? 0 : 1), 3, 1);
+    petDisc(c, W2[0], x + 10, y - 4, 3, 4); petDisc(c, '#d8b47c', x + 10, y - 4, 2, 3); petPx(c, '#8a6438', x + 10, y - 4, 1, 1);
+    for (let k = -10; k < 6; k += 3) { petPx(c, '#2f6a35', x + k, y - 8, 2, 2); petPx(c, '#72c067', x + k, y - 8, 1, 1); }
   },
-  stump(c, x, y, s) {
-    petPx(c, s.wood[0], x - 5, y - 6, 10, 6); petPx(c, s.wood[2], x - 4, y - 5, 8, 5); petPx(c, s.wood[3], x - 4, y - 5, 2, 5);
-    petDisc(c, '#c9a36b', x, y - 7, 4, 1); petPx(c, '#9a7446', x - 1, y - 7, 2, 1); petPx(c, s.wood[0], x - 6, y - 1, 2, 1); petPx(c, s.wood[0], x + 4, y - 1, 2, 1);
+  stump(c, x, y, s) {  // v2: o toco: o tampo com os anéis, a casca, as raízes, o musgo e um cogumelinho
+    const W2 = s.wood;
+    c.globalAlpha = .25; petDisc(c, '#000', x + 1, y, 8, 2); c.globalAlpha = 1;
+    for (const sd of [-1, 1]) { petPx(c, W2[0], x + sd * 6 - 1, y - 2, 3, 2); petPx(c, W2[1], x + sd * 6, y - 2, 1, 1); }
+    petPx(c, W2[0], x - 6, y - 9, 12, 9); petPx(c, W2[1], x - 5, y - 9, 10, 8); petPx(c, W2[2], x - 5, y - 9, 3, 8); for (const dx of [-2, 1, 3]) petPx(c, W2[0], x + dx, y - 7, 1, 5);
+    petDisc(c, W2[0], x, y - 10, 6, 2); petDisc(c, '#d8b47c', x, y - 10, 5, 1); petDisc(c, '#b08a5c', x, y - 10, 3, 1); petPx(c, '#8a6438', x, y - 10, 1, 1);
+    petPx(c, '#3f7a44', x - 5, y - 4, 2, 3); petPx(c, '#72c067', x - 5, y - 4, 1, 1);
+    petPx(c, '#efe6d5', x + 5, y - 3, 1, 2); petPx(c, '#c8382a', x + 4, y - 4, 3, 1); petPx(c, '#ffffff', x + 5, y - 4, 1, 1);
   },
   fern(c, x, y, s) { for (const [dx, len] of [[-1, 6], [1, 5], [0, 7]]) for (let i = 0; i < len; i++) { petPx(c, s.leaf[i % 2 ? 2 : 3], x + dx * i * .6 - 1, y - i - 1, 2, 1); } },
   berrybush(c, x, y, s, r) {
     PET_PROPS.bush(c, x, y, s, .1);
     for (const [dx, dy] of [[-3, -5], [2, -6], [0, -3], [4, -3]]) petPx(c, r > .5 ? '#3a4ae0' : '#e0344d', x + dx, y + dy, 1, 1);
   },
-  cabin(c, x, y, s) {
-    petPx(c, '#2a1a10', x - 12, y - 13, 24, 13);
-    for (let i = 0; i < 6; i++) { petPx(c, i % 2 ? s.wood[2] : s.wood[3], x - 11, y - 12 + i * 2, 22, 2); petPx(c, s.wood[1], x - 11, y - 11 + i * 2, 22, 1); }
-    petPx(c, '#2a1a10', x - 2, y - 8, 5, 8); petPx(c, '#f6e58d', x + 5, y - 9, 3, 3);
-    for (let r = 0; r < 6; r++) { petPx(c, '#5a6670', x - 10 - r, y - 19 + r, 20 + 2 * r, 1); petPx(c, '#f4f7fa', x - 9 - r, y - 19 + r, 18 + 2 * r - 3, 1); }
-    petPx(c, '#5a4636', x + 6, y - 24, 3, 6);
+  cabin(c, x, y, s) {  // v2: a cabana de troncos (as pontas aparecendo), o telhado com a neve grossa, a janela acesa, a porta e a chaminé
+    const W2 = s.wood;
+    c.globalAlpha = .25; petPx(c, '#3a5a7a', x - 14, y - 1, 30, 2); c.globalAlpha = 1;
+    petPx(c, W2[0], x - 13, y - 14, 26, 14);
+    for (let r = 0; r < 5; r++) { petPx(c, W2[2], x - 12, y - 13 + r * 3, 24, 2); petPx(c, W2[3], x - 12, y - 13 + r * 3, 24, 1);
+      for (const ex of [-14, 12]) { petDisc(c, W2[0], x + ex + 1, y - 12 + r * 3, 1, 1); petPx(c, '#d8b47c', x + ex + 1, y - 12 + r * 3, 1, 1); } }
+    petPx(c, '#1a0e08', x - 3, y - 9, 6, 9); petPx(c, W2[1], x - 2, y - 8, 4, 8); petPx(c, '#f2c14e', x + 1, y - 4, 1, 1);
+    petPx(c, '#1a0e08', x + 5, y - 10, 6, 5); petPx(c, '#ffd75e', x + 6, y - 9, 4, 3); petPx(c, '#fff3b0', x + 6, y - 9, 2, 1); petPx(c, '#1a0e08', x + 7, y - 9, 1, 3);
+    for (let r = 0; r < 9; r++) {  // o telhado: o beiral de madeira e a neve grossa por cima (o lado esquerdo mais claro)
+      const half = 16 - r, row = y - 14 - r;
+      petPx(c, '#1a0e08', x - half - 1, row, half * 2 + 2, 1);
+      if (r < 2) { petPx(c, W2[1], x - half, row, half * 2, 1); continue; }
+      petPx(c, r > 6 ? '#ffffff' : '#dfe8f0', x - half, row, half * 2, 1); petPx(c, '#ffffff', x - half, row, Math.round(half * .8), 1); petPx(c, '#b4c2d0', x + half - 3, row, 3, 1);
+    }
+    for (let k = -13; k < 14; k += 4) petPx(c, '#cfe4f0', x + k, y - 13, 1, 1 + (k % 3 === 0));  // os pingentes de gelo
+    petPx(c, '#2e2a30', x + 7, y - 24, 3, 6); petPx(c, '#5a5460', x + 7, y - 24, 1, 6); petPx(c, '#ffffff', x + 7, y - 25, 3, 1);
   },
-  snowman(c, x, y) {
-    const k = ['#6a7a8a', '#c8d4de', '#e8eef2', '#ffffff'];
-    petBlob(c, x, y - 5, 5, 4, k); petBlob(c, x, y - 12, 4, 3, k);
-    petPx(c, '#1d1f27', x - 2, y - 13); petPx(c, '#1d1f27', x + 1, y - 13); petPx(c, '#f08a2c', x, y - 12, 3, 1);
-    petPx(c, '#1d1f27', x - 3, y - 18, 7, 2); petPx(c, '#1d1f27', x - 2, y - 21, 5, 3); petPx(c, '#e0344d', x - 4, y - 9, 8, 1);
+  snowman(c, x, y) {  // v2: as três bolas com a sombra azul embaixo e à direita, o carvão, a cenoura, o cachecol, os braços e a cartola
+    c.globalAlpha = .25; petDisc(c, '#3a5a7a', x + 1, y, 8, 2); c.globalAlpha = 1;
+    for (const [dy, rr] of [[-5, 6], [-14, 4], [-21, 3]]) { petDisc(c, '#6a8aa8', x, y + dy, rr + 1, rr); petDisc(c, '#c8d8e8', x, y + dy, rr, rr - 1); petDisc(c, '#ffffff', x - 1, y + dy - 1, rr - 2, rr - 2); }
+    for (const dy of [-16, -13, -10]) petPx(c, '#1d1f27', x, y + dy, 1, 1);
+    petPx(c, '#1d1f27', x - 2, y - 22, 1, 1); petPx(c, '#1d1f27', x + 1, y - 22, 1, 1); petPx(c, '#f08a2c', x, y - 21, 3, 1); petPx(c, '#c85a1a', x + 2, y - 21, 1, 1);
+    petPx(c, '#c8382a', x - 3, y - 18, 7, 2); petPx(c, '#f25f5c', x - 3, y - 18, 7, 1); petPx(c, '#c8382a', x + 2, y - 17, 2, 4);
+    for (const sd of [-1, 1]) for (let k = 0; k < 5; k++) petPx(c, '#5a3a20', x + sd * (4 + k), y - 15 - (k >> 1), 1, 1);
+    petPx(c, '#1d1f27', x - 4, y - 24, 9, 1); petPx(c, '#1d1f27', x - 2, y - 29, 5, 5); petPx(c, '#4a4e5a', x - 2, y - 29, 1, 5); petPx(c, '#c8382a', x - 2, y - 25, 5, 1);
   },
   icecrystal(c, x, y) { for (const [dx, h] of [[-2, 5], [0, 8], [2, 4]]) { petPx(c, '#3a6a9a', x + dx - 1, y - h - 1, 3, h + 1); petPx(c, '#bfe6ff', x + dx, y - h, 1, h); petPx(c, '#ffffff', x + dx, y - h, 1, 1); } },
   frozenpond(c, x, y) { petDisc(c, '#7aa0c0', x, y - 4, 12, 4); petDisc(c, '#bfe6ff', x, y - 4, 11, 3); petPx(c, '#ffffff', x - 7, y - 5, 5, 1); petPx(c, '#ffffff', x + 2, y - 3, 4, 1); petPx(c, '#9ac0dc', x - 2, y - 6, 1, 3); },
-  glowshroom(c, x, y, s, r, t) {
-    const b = s.bloom[Math.floor(r * s.bloom.length)], on = t == null || Math.floor(t / 6 + r * 8) % 4 !== 0;
-    petPx(c, '#cfc8e8', x, y - 3, 1, 3);
-    if (on) { c.globalAlpha = .3; petDisc(c, b, x, y - 4, 4, 3); c.globalAlpha = 1; }
-    petDisc(c, b, x, y - 4, 2, 1); petPx(c, '#ffffff', x - 1, y - 5);
+  glowshroom(c, x, y, s, r, t) {  // v2: os cogumelos que brilham: o chapéu com pintas, o pé, e o halo que pulsa
+    const on = t == null ? 1 : .6 + .4 * Math.sin(t / 5 + r * 7);
+    c.globalAlpha = .25 * on; petDisc(c, '#8be8e0', x, y - 4, 7, 4); c.globalAlpha = 1;
+    for (const [dx, h, rw] of [[-3, 6, 3], [3, 4, 2]]) {
+      petPx(c, '#1a1430', dx + x - 1, y - h, 3, h); petPx(c, '#c8c0e0', dx + x, y - h, 1, h);
+      petDisc(c, '#0a3a40', dx + x, y - h - 1, rw + 1, 2); petDisc(c, '#3ac8c0', dx + x, y - h - 1, rw, 1); petPx(c, '#c0fff8', dx + x - rw + 1, y - h - 2, rw, 1);
+      petPx(c, '#ffffff', dx + x + 1, y - h - 1, 1, 1);
+    }
   },
-  torch(c, x, y, s, r, t) {
-    petPx(c, '#2a1a10', x - 1, y - 12, 3, 12); petPx(c, '#5a3a20', x, y - 12, 1, 12); petPx(c, '#3a3a40', x - 2, y - 13, 5, 2);
-    const k = t == null ? 0 : (t + Math.floor(r * 5)) % 3;
-    c.globalAlpha = .25; petDisc(c, '#ffb040', x, y - 16, 6, 5); c.globalAlpha = 1;
-    petPx(c, '#e0501a', x - 1, y - 17 - k, 3, 4 + k); petPx(c, '#ffd24a', x, y - 16 - k, 1, 3); petPx(c, '#fff3b0', x, y - 15, 1, 1);
+  torch(c, x, y, s, r, t) {  // v2: o poste de madeira com o pano enrolado, o suporte de ferro e o fogo em três camadas com faíscas
+    const k = t == null ? 0 : (t + Math.floor(r * 5)) % 4;
+    c.globalAlpha = .25; petDisc(c, '#000', x, y, 3, 1); c.globalAlpha = 1;
+    petPx(c, '#1a0e08', x - 1, y - 13, 3, 13); petPx(c, '#6b4a2c', x - 1, y - 13, 2, 13); petPx(c, '#8a6640', x - 1, y - 13, 1, 13);
+    petPx(c, '#2e3138', x - 2, y - 14, 5, 2); petPx(c, '#8a8e9a', x - 2, y - 14, 5, 1);
+    petPx(c, '#5a3a20', x - 1, y - 16, 3, 2); petPx(c, '#a07a4a', x - 1, y - 16, 1, 1);  // o pano
+    petTri(c, x - 2, y - 16, x + 2, y - 16, x + (k % 2 ? 1 : 0), y - 23 - (k >> 1), '#e0501a');
+    petTri(c, x - 1, y - 16, x + 2, y - 16, x, y - 21 - (k >> 1), '#ffb03a');
+    petPx(c, '#fff3b0', x, y - 18, 1, 2);
+    if (t != null && k === 2) petPx(c, '#ffd24a', x + 2, y - 25, 1, 1);
   },
   cavepool(c, x, y) { petDisc(c, '#0a0a1a', x, y - 4, 13, 4); petDisc(c, '#1a2a5a', x, y - 4, 12, 3); petDisc(c, '#2a4a8a', x - 2, y - 5, 8, 1); petPx(c, '#8be8e0', x - 6, y - 5, 2, 1); petPx(c, '#c79bf2', x + 5, y - 3, 2, 1); },
   minecart(c, x, y, s) {  // v2: o carrinho de ferro com os rebites, as rodas e o minério com as pepitas

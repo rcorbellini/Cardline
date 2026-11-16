@@ -2098,3 +2098,10 @@ no painel da fala.
   aceso, espinhos; capa de neve, pontas de gelo, olhos de coruja, pelo; cristais, miolo aceso, orelhas grandes, ondas de
   eco; capacete com lanterna, broca, poeira, tijolos. As espécies de cor marcante têm a rampa própria (`PET_MON_RAMP`); as
   outras ficam na cor do elemento, que diz contra quem ele é forte.
+- **Mais objetos no v2** (16/11/2026, pela [Slynyrd 44, árvores](https://www.slynyrd.com/blog/2023/5/22/pixelblog-44-top-down-trees):
+  tufos de forma parecida e bem espalhados, sombreados como esfera, quatro ou cinco cores por tufo, o tronco em cilindro
+  com listras de casca mais largas no meio, nós e raízes): o coqueiro (o tronco curvo em anéis, os cocos, as folhas com a
+  nervura e os folíolos caindo na ponta), o guarda-sol em gomos com a beira recortada, a tocha com o pano e o suporte, o
+  poste com a lanterna de vidro, a estátua de bronze no pedestal com a placa, a fonte com a água e os jatos, os cristais
+  em prismas que pulsam, os cogumelos que brilham, o toco com os anéis, o tronco caído com musgo, o boneco de neve e a
+  cabana de troncos com o telhado de neve grossa e os pingentes.
