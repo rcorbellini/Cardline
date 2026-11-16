@@ -1976,3 +1976,18 @@ no painel da fala.
 - **O que a captura não mostra:** os bichinhos andando, os mini jogos na mão (o tempo de cada um foi acertado no
   computador), o toque num bichinho que anda, a reprise da luta, as animações de cada cuidado e a rodada da defesa em
   movimento (as capturas pegam um instante).
+- **Estilo v2 dos cenários** (16/11/2026, pelas referências do dono: o Vulcão com a mina, os estandartes e a lava; a Praia
+  com a cabana, o píer e o mar; o mapa ilustrado com os nomes em pílulas). O que as referências têm e a cena não tinha:
+  moldura, centro, luz e textura. Entrou por cima do que cada lugar já tinha (`PET_V2`), sem trocar o desenho em pixels:
+  - **a moldura da frente** (`petFront`, guardada numa tela por lugar e largura): a faixa de baixo (o mar raso com
+    pedras e coral, o basalto com a lava escorrendo, as rochas, a neve ou os arbustos), as pedras dos lados e a vinheta
+    em degraus. Ela fica por cima dos bichinhos e dos monstrinhos, mas abaixo do tempo e do escuro da noite;
+  - **a plataforma redonda do meio** (`PET_PLATFORMS`: pedra, musgo, gelo, cristal, runa acesa, deque de madeira), pintada
+    no chão antes do caminho da defesa. Nos lugares com caminho ela fica dentro da curva (`petPlatformAt`), e nenhuma
+    coisa do cenário nasce em cima dela;
+  - **a luz** (`petGlow`, `PET_LIGHTS`): o halo das tochas, da lava, do caldeirão, dos cristais e da runa, desenhado com
+    `lighter` depois do escuro, para brilhar mais à noite e nos lugares escuros. Com "reduzir movimento", não tremula;
+  - **o Vulcão** ganhou o chão de basalto roxo, as rachaduras que se dividem com a lava acesa (`cracks2`), o fundo com o
+    vulcão em erupção e a cascata de lava (`vulcao2`), os estandartes, o caldeirão e o carrinho de mina. **A Praia**
+    ganhou a cabana com o toldo listrado e as pranchas.
+  - Falta, para as próximas referências: o fundo e as coisas próprias dos outros lugares e o mapa no estilo ilustrado.

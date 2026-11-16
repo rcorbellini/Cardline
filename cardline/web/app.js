@@ -1336,7 +1336,122 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
               side: ['boulder', 'pile', 'crate'], decor: ['pile', 'rock', 'tuft', 'pickaxe'], features: [['minecart', .66, 40], ['crate', .9, 100], ['blocks', .12, 104]],
               life: 'dust', backdrop: 'paredao', gravel: true },
 };
+// o estilo v2 (16/11/2026): a plataforma redonda no meio (`platform`), a moldura da frente (`front`: as beiradas e a faixa de
+// baixo) e a luz das coisas que brilham (`PET_LIGHTS`), por cima do que cada lugar já tinha
+const PET_V2 = {
+  rancho: { front: 'mato' }, campo: { front: 'mato' }, arena: { front: 'mato' }, forte: { front: 'rochas' },
+  praca: { platform: 'pedra', front: 'mato' }, bosque: { platform: 'musgo', front: 'mato' }, pico: { platform: 'gelo', front: 'neve' },
+  gruta: { platform: 'cristal', front: 'rochas' }, pedreira: { platform: 'pedra', front: 'rochas' },
+  vulcao: { platform: 'runa', front: 'lava' }, praia: { platform: 'deck', front: 'mar' },
+};
+for (const [k, v] of Object.entries(PET_V2)) if (PET_SCENES[k]) Object.assign(PET_SCENES[k], v);
+// o Vulcão e a Praia, pelas referências: o chão de basalto roxo com as rachaduras acesas, o vulcão em erupção e a cascata
+// de lava no fundo, os estandartes e o caldeirão; a cabana de praia com o toldo listrado e as pranchas
+Object.assign(PET_SCENES.vulcao, { ground: ['#4e3c46', '#3f3038', '#604a54'], backdrop: 'vulcao2', cracks: false, cracks2: true,
+  back: ['spike', 'banner', 'boulder', 'obsidian', 'torch'], side: ['rock', 'vent', 'obsidian', 'torch'],
+  features: [['lava', .4, 38], ['lava', .68, 100], ['vent', .9, 98], ['cauldron', .9, 76], ['minecart', .1, 92], ['banner', .04, 46]] });
+Object.assign(PET_SCENES.praia, { back: ['palm', 'palm', 'umbrella', 'rock'], side: ['palm', 'rock', 'umbrella'],
+  features: [['pier', .72, 24], ['boat', .3, 14], ['cabana', .1, 48]] });
+const PET_LIGHTS = { torch: ['#ffb24a', 13], lava: ['#ff6a1a', 16], vent: ['#ff8a2a', 9], lamp: ['#ffe9a0', 12], glowshroom: ['#8be8e0', 8],
+  crystal: ['#c79bf2', 9], cauldron: ['#ff8a2a', 11], fountain: ['#bfe8ff', 6] };
+function petPlatformAt(key, W) {  // onde fica a plataforma do meio: nos lugares com caminho, dentro da curva dele
+  const s = PET_SCENES[key];
+  if (!s?.platform) return null;
+  const road = PET_ROADS[key] && !PET_FORTS.has(key), rx = Math.max(8, Math.min(18, road ? Math.floor((W * .3 - 16) / 2) : 18));
+  return { x: Math.round(W * (road ? .37 : .5)), y: road ? 70 : 66, rx, ry: Math.max(5, Math.round(rx * .5)) };
+}
+const PET_PLATFORMS = {  // a plataforma redonda: a borda, o tampo e o desenho dele
+  pedra(c, P, s) {
+    petDisc(c, s.stone[0], P.x, P.y + 1, P.rx + 1, P.ry + 1); petDisc(c, s.stone[2], P.x, P.y, P.rx, P.ry); petDisc(c, s.stone[3], P.x, P.y - 1, P.rx - 2, P.ry - 2);
+    for (let a = 0; a < 20; a++) { const t = a / 20 * Math.PI * 2; petPx(c, s.stone[1], P.x + Math.round(Math.cos(t) * (P.rx - 1)), P.y + Math.round(Math.sin(t) * (P.ry - 1)), 2, 1); }
+    for (let k = -P.rx + 4; k < P.rx - 3; k += 5) petPx(c, s.stone[2], P.x + k, P.y - 1 + (k % 2), 3, 1);
+  },
+  musgo(c, P, s) { PET_PLATFORMS.pedra(c, P, s); for (let i = 0; i < P.rx * 2; i++) { const t = i / (P.rx * 2) * Math.PI * 2; if (i % 3) petPx(c, s.leaf[i % 2 ? 2 : 3], P.x + Math.round(Math.cos(t) * P.rx), P.y + Math.round(Math.sin(t) * P.ry), 1, 1); } },
+  gelo(c, P) {
+    petDisc(c, '#5a7a94', P.x, P.y + 1, P.rx + 1, P.ry + 1); petDisc(c, '#bfe2f4', P.x, P.y, P.rx, P.ry); petDisc(c, '#e8f6fc', P.x - 2, P.y - 1, P.rx - 4, P.ry - 2);
+    for (const [dx, dy, w] of [[-6, -1, 5], [3, 1, 4], [-1, 2, 3]]) petPx(c, '#ffffff', P.x + dx, P.y + dy, w, 1);
+  },
+  cristal(c, P, s) {
+    petDisc(c, '#120f20', P.x, P.y + 1, P.rx + 1, P.ry + 1); petDisc(c, s.stone[1], P.x, P.y, P.rx, P.ry); petDisc(c, s.stone[2], P.x, P.y - 1, P.rx - 3, P.ry - 2);
+    for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2, x = P.x + Math.round(Math.cos(t) * (P.rx - 3)), y = P.y + Math.round(Math.sin(t) * (P.ry - 2)); petPx(c, '#8be8e0', x, y - 1, 1, 2); petPx(c, '#c79bf2', x + 1, y, 1, 1); }
+  },
+  runa(c, P) {  // o círculo de pedra vulcânica com a runa acesa
+    petDisc(c, '#1e1418', P.x, P.y + 1, P.rx + 1, P.ry + 1); petDisc(c, '#6e2a1e', P.x, P.y, P.rx, P.ry); petDisc(c, '#a8432a', P.x, P.y, P.rx - 2, P.ry - 1);
+    petDisc(c, '#c85a32', P.x, P.y - 1, P.rx - 5, P.ry - 3);
+    for (let a = 0; a < 32; a++) { const t = a / 32 * Math.PI * 2; petPx(c, a % 4 ? '#e0783a' : '#ffd07a', P.x + Math.round(Math.cos(t) * (P.rx - 3)), P.y + Math.round(Math.sin(t) * (P.ry - 2))); }
+    for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; for (let r = 2; r < P.rx - 5; r += 2) petPx(c, '#8a3320', P.x + Math.round(Math.cos(t) * r), P.y + Math.round(Math.sin(t) * r * P.ry / P.rx)); }
+    petPx(c, '#ffd07a', P.x - 1, P.y - 1, 3, 1); petPx(c, '#ffd07a', P.x, P.y - 2, 1, 3);
+  },
+  deck(c, P) {  // o deque de madeira redondo
+    petDisc(c, '#4a3420', P.x, P.y + 2, P.rx + 1, P.ry + 1); petDisc(c, '#9a7446', P.x, P.y, P.rx, P.ry); petDisc(c, '#b8915c', P.x, P.y - 1, P.rx - 3, P.ry - 2);
+    for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2; for (let r = 3; r < P.rx - 2; r += 2) if (a % 2) petPx(c, '#8a6438', P.x + Math.round(Math.cos(t) * r), P.y + Math.round(Math.sin(t) * r * P.ry / P.rx)); }
+    petDisc(c, '#7a5a34', P.x, P.y - 1, 3, 2); petPx(c, '#d8b47c', P.x - 1, P.y - 2, 2, 1);
+  },
+};
+function petFront(key, W) {  // a moldura da frente: as beiradas mais escuras, o terreno dos lados e a faixa de baixo, guardada numa tela
+  if (PET.front?.key === key && PET.front.W === W) return PET.front.cv;
+  const s = PET_SCENES[key] || PET_SCENES.rancho, cv = document.createElement('canvas'), c = cv.getContext('2d'), rnd = petRng(petHash(key) * 7 + W), H = PET_H;
+  cv.width = W; cv.height = H;
+  const kind = s.front || 'mato';
+  const rock = (x, y, r, ramp) => petBlob(c, x, y, r, Math.max(2, Math.round(r * .7)), ramp);
+  const ramps = { rochas: s.stone, lava: ['#140c10', '#2a1c24', '#3e2c36', '#56404a', '#6e5660'], neve: ['#3e444c', '#8f98a3', '#c5ccd4', '#eef1f4', '#ffffff'],
+    mar: ['#1c2a30', '#3e4a52', '#5e6a72', '#8a949a', '#b0b8bc'], mato: [s.leaf[0], s.leaf[1], s.leaf[2], s.leaf[3], s.leaf[4] || s.leaf[3]] };
+  const ramp = ramps[kind] || ramps.rochas;
+  if (kind === 'mar') {  // a água rasa na frente, com espuma, pedras e coral
+    for (let x = 0; x < W; x++) { const top = H - 9 + Math.round(Math.sin(x / 6) * 1.2); petPx(c, '#2a8ac8', x, top, 1, H - top); petPx(c, '#4fb0e0', x, top + 1, 1, 2); petPx(c, '#eaf7fd', x, top - (x % 7 === 0 ? 1 : 0), 1, 1); }
+    for (let x = 4; x < W; x += 16 + Math.floor(rnd() * 14)) { rock(x, H - 3, 4 + Math.floor(rnd() * 3), ramp); if (rnd() < .5) { petPx(c, '#f08a8a', x + 7, H - 4, 1, 3); petPx(c, '#f08a8a', x + 8, H - 5, 1, 2); } }
+  } else if (kind === 'lava') {  // o basalto na frente, com a lava escorrendo entre as pedras
+    for (let x = 0; x < W; x++) { const top = H - 6 + Math.round(Math.sin(x / 5) * 1.5); petPx(c, '#b8361a', x, top, 1, H - top); petPx(c, '#f08a2c', x, top + 1, 1, 1); if (x % 5 === 2) petPx(c, '#ffd24a', x, top + 2); }
+    for (let x = 2; x < W; x += 9 + Math.floor(rnd() * 8)) rock(x, H - 2, 5 + Math.floor(rnd() * 3), ramp);
+  } else {
+    for (let x = 2; x < W; x += 7 + Math.floor(rnd() * 6)) rock(x, H - 1, 4 + Math.floor(rnd() * 3), ramp);
+    if (kind === 'mato') for (let x = 6; x < W; x += 11 + Math.floor(rnd() * 9)) petPx(c, s.bloom[Math.floor(rnd() * s.bloom.length)], x, H - 6, 1, 1);
+  }
+  for (const side of [0, 1]) for (let y = 34; y < H; y += 9 + Math.floor(rnd() * 6)) {  // os lados
+    const x = side ? W + 1 - Math.floor(rnd() * 3) : -1 + Math.floor(rnd() * 3);
+    rock(x, y, 4 + Math.floor(rnd() * 3), ramp);
+  }
+  for (let i = 0; i < 4; i++) {  // a vinheta: as bordas, um pouco mais escuras a cada passo
+    c.globalAlpha = .07;
+    petPx(c, '#0a0614', 0, 0, W, 1 + i); petPx(c, '#0a0614', 0, H - 1 - i, W, 1 + i); petPx(c, '#0a0614', 0, 0, 1 + i * 2, H); petPx(c, '#0a0614', W - 1 - i * 2, 0, 1 + i * 2, H);
+  }
+  c.globalAlpha = 1;
+  PET.front = { key, W, cv };
+  return cv;
+}
+function petGlow(c, W, t, key, boost) {  // a luz das coisas que brilham: o halo em volta, que tremula (mais forte à noite e nos lugares escuros)
+  const props = PET.layout?.props || [], P = petPlatformAt(key, W), s = PET_SCENES[key] || {};
+  const lights = props.filter(o => PET_LIGHTS[o.kind]).map(o => [o.x, o.y - (o.kind === 'torch' ? 14 : o.kind === 'lamp' ? 16 : 3), ...PET_LIGHTS[o.kind], o.r]);
+  if (P && (s.platform === 'runa' || s.platform === 'cristal')) lights.push([P.x, P.y, s.platform === 'runa' ? '#ff7a2a' : '#8be8e0', P.rx + 4, .3]);
+  if (!lights.length) return;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (const [x, y, col, r, seed] of lights) {
+    const flick = calmMotion() ? 1 : .85 + .15 * Math.sin(t / 3 + seed * 20);
+    for (const [k, a] of [[1, .05], [.7, .06], [.42, .08]]) { c.globalAlpha = a * boost * flick; petDisc(c, col, x, y, Math.round(r * k), Math.max(2, Math.round(r * k * .6))); }
+  }
+  c.restore();
+}
 const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (x no meio, y embaixo); as paradas ficam guardadas em tela
+  banner(c, x, y, s) {  // o estandarte vermelho com a chama, num poste de madeira
+    petPx(c, '#2a1a10', x - 1, y - 26, 3, 26); petPx(c, '#6b4a2c', x, y - 26, 1, 26); petPx(c, '#2a1a10', x - 5, y - 26, 11, 2); petPx(c, '#8a6640', x - 4, y - 26, 9, 1);
+    petPx(c, '#3a0e0e', x - 4, y - 24, 9, 13); petPx(c, '#a8241e', x - 3, y - 24, 7, 12); petPx(c, '#c8382a', x - 3, y - 24, 2, 12);
+    petTri(c, x - 3, y - 12, x + 3, y - 12, x, y - 9, '#a8241e');
+    petPx(c, '#f2a03a', x - 1, y - 20, 3, 4); petPx(c, '#ffd24a', x, y - 19, 1, 3); petPx(c, '#f2a03a', x, y - 21, 1, 1);
+  },
+  cauldron(c, x, y, s, r, t) {  // o caldeirão no fogo, com o vapor subindo
+    petPx(c, '#2a1a10', x - 7, y - 14, 1, 14); petPx(c, '#2a1a10', x + 6, y - 14, 1, 14); petPx(c, '#2a1a10', x - 7, y - 15, 14, 1);
+    if (t != null) for (let i = 0; i < 3; i++) { const k = (t + i * 5) % 12; petPx(c, k % 2 ? '#ffd24a' : '#f08a2c', x - 3 + i * 3, y - 2 - (k >> 2), 1, 1 + (k >> 3)); }
+    petDisc(c, '#0e0a0c', x, y - 6, 5, 4); petDisc(c, '#2a2428', x - 1, y - 7, 3, 2); petPx(c, '#4a8a3a', x - 3, y - 10, 7, 1); petPx(c, '#7ac25a', x - 2, y - 10, 3, 1);
+    if (t != null) for (let i = 0; i < 3; i++) { const k = (t + i * 7) % 21; c.globalAlpha = Math.max(0, 1 - k / 21) * .6; petDisc(c, '#e8e4ec', x - 1 + Math.round(Math.sin((t + i * 9) / 5) * 2), y - 12 - k, 1 + (k >> 3), 1); c.globalAlpha = 1; }
+  },
+  cabana(c, x, y) {  // a cabana de praia: o toldo listrado, o balcão com frutas e as pranchas encostadas
+    petPx(c, '#3a2414', x - 13, y - 18, 26, 18); petPx(c, '#9a7446', x - 12, y - 17, 24, 17); for (let k = 0; k < 17; k += 3) petPx(c, '#7a5a34', x - 12, y - 17 + k, 24, 1);
+    for (let r = 0; r < 5; r++) petPx(c, r === 4 ? '#3a2414' : '#6b4a2c', x - 15 + r, y - 23 + r, 30 - 2 * r, 1);
+    for (let i = 0; i < 8; i++) petPx(c, i % 2 ? '#f4f1e6' : '#e0344d', x - 12 + i * 3, y - 18, 3, 4);
+    petPx(c, '#5a3a20', x - 10, y - 9, 20, 2); for (const [dx, col] of [[-8, '#f2c14e'], [-5, '#e0563a'], [-2, '#4ab05a'], [2, '#f2c14e']]) petPx(c, col, x + dx, y - 11, 2, 2);
+    for (const [dx, col] of [[15, '#3a7ae0'], [18, '#f4f1e6']]) { petPx(c, '#1d1f27', x + dx - 1, y - 16, 3, 16); petPx(c, col, x + dx, y - 15, 1, 14); }
+  },
   tree(c, x, y, s, r) {
     petTrunk(c, x, y, 4, 9, s.wood);
     petBlob(c, x - 5, y - 15, 6, 5, s.leaf); petBlob(c, x + 5, y - 14, 6, 5, s.leaf); petBlob(c, x, y - 20, 7, 6, s.leaf);
@@ -1752,7 +1867,7 @@ function petDecorImg(key, cls = 'petdecorimg') {  // o item parado, para o paine
   }
   return `<img class="${cls}" src="${petDecorUrls.get(key)}" alt="" width="56" height="56">`;
 }
-const PET_LIVE = new Set(['crystal', 'lava', 'ember', 'fountain', 'lamp', 'pond', 'vent', 'crab', 'boat', 'glowshroom', 'torch', 'tiles', 'flag']);  // o que mexe: desenhado a cada quadro
+const PET_LIVE = new Set(['crystal', 'lava', 'ember', 'fountain', 'lamp', 'pond', 'vent', 'crab', 'boat', 'glowshroom', 'torch', 'tiles', 'flag', 'cauldron']);  // o que mexe: desenhado a cada quadro
 const petPropUrls = new Map();
 function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (64×64, com o pé em 32, 60)
   const id = `${key}:${kind}:${Math.floor(r * 4)}`;
@@ -1765,12 +1880,13 @@ function petPropCanvas(kind, key, s, r) {  // a coisa parada, pintada uma vez (6
   return petPropUrls.get(id);
 }
 function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, do fundo para a frente (no rancho, os itens postos nos lugares deles)
-  const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [];
+  const s = PET_SCENES[key] || PET_SCENES.rancho, rnd = petRng(petHash(key) + W), props = [], P = petPlatformAt(key, W);
   const pick = list => list[Math.floor(rnd() * list.length)];
   const slots = key === 'rancho' ? PET_DECOR_SLOTS.map(([fx, y]) => [fx * W, y]) : [];
   const add = (kind, x, y) => {
     const r = rnd();
     if ((PET_ROADS[key] && petNearRoad(W, x, y, key)) || slots.some(([sx, sy]) => Math.abs(sx - x) < 14 && Math.abs(sy - y) < 12)) return;
+    if (P && ((x - P.x) / (P.rx + 6)) ** 2 + ((y - P.y) / (P.ry + 8)) ** 2 < 1) return;  // a plataforma do meio fica livre
     props.push({ kind, x: Math.round(x), y: Math.round(y), r });
   };
   const backY = s.backY || 30;
@@ -1801,6 +1917,21 @@ const PET_BACKDROPS = {  // o fundo de cada lugar, na faixa de cima: dá profund
       petPx(c, '#5a3a2a', x + Math.floor(w / 2) - 1, base - 5, 3, 5);
       x += w + 2;
     }
+  },
+  vulcao2(c, W, s, rnd) {  // v2: o céu roxo de fumaça, os penhascos, o vulcão em erupção no meio e a cascata de lava à direita
+    for (let y = 0; y < 22; y++) petPx(c, y < 8 ? '#2a1a2e' : y < 15 ? '#3a2238' : '#4a2a3a', 0, y, W, 1);
+    for (let i = 0; i < W / 12; i++) petDisc(c, '#5a3448', Math.floor(rnd() * W), 4 + Math.floor(rnd() * 10), 3 + Math.floor(rnd() * 4), 1);
+    for (let x = 0; x < W; x++) { const h = 10 + Math.round(Math.sin(x / 6) * 2 + Math.sin(x / 15) * 3 + rnd() * 2); petPx(c, '#2a1c24', x, 30 - h, 1, h); petPx(c, '#3e2c36', x, 30 - h, 1, 2); if (x % 5 === 0) petPx(c, '#56404a', x, 31 - h + Math.floor(rnd() * 6), 1, 2); }
+    const cx = Math.round(W * .52);
+    for (let r = 0; r < 22; r++) { const half = 3 + Math.round(r * 1.25), y = 6 + r;
+      petPx(c, '#140c10', cx - half - 1, y, 2 * half + 2, 1); petPx(c, '#3a2830', cx - half, y, 2 * half, 1); petPx(c, '#56404a', cx - half, y, Math.max(1, half >> 1), 1); }
+    petPx(c, '#ff6a1a', cx - 3, 6, 7, 2); petPx(c, '#ffd24a', cx - 2, 6, 5, 1);
+    for (const [dx, len] of [[-2, 14], [2, 18], [-5, 9]]) for (let k = 0; k < len; k++) petPx(c, k % 3 ? '#e0501a' : '#ffb03a', cx + dx + Math.round(Math.sin(k / 2 + dx) * 1.5) + (dx < 0 ? -k >> 2 : k >> 2), 8 + k, 1, 1);
+    for (let i = 0; i < 5; i++) petDisc(c, i % 2 ? '#5a4a54' : '#6e5e68', cx - 2 + i * 2 - (i > 2 ? 3 : 0), 4 - i * 2, 3 + i, 2);
+    const fx = Math.round(W * .9);  // a cascata de lava
+    petPx(c, '#2a1c24', fx - 6, 0, 13, 30); for (let y = 2; y < 30; y++) { petPx(c, '#e0501a', fx - 2, y, 5, 1); petPx(c, y % 3 ? '#ffb03a' : '#ffe9a0', fx - 1 + (y % 2), y, 2, 1); }
+    petDisc(c, '#e0501a', fx, 30, 7, 2); petDisc(c, '#ffb03a', fx, 30, 4, 1);
+    petPx(c, '#140c10', 0, 30, W, 1);
   },
   penhasco(c, W, s, rnd) {  // o paredão de rocha escura, com o vulcão no meio
     for (let x = 0; x < W; x++) { const h = 14 + Math.round(Math.sin(x / 7) * 2 + rnd() * 2); petPx(c, s.stone[1], x, 0, 1, h); petPx(c, s.stone[0], x, h, 1, 2); if (x % 4 === 0) petPx(c, s.stone[2], x, Math.floor(rnd() * h), 1, 2); }
@@ -1854,6 +1985,16 @@ const PET_FLOORS = {  // o chão de cada lugar, além do pontilhado: o que dá a
       petPx(c, s.stone[1], cx + x + (y % 2 ? 2 : 0), cy + y, 4, 3); petPx(c, s.stone[3], cx + x + (y % 2 ? 2 : 0), cy + y, 3, 2);
     }
   },
+  cracks2(c, W, s, rnd) {  // v2: as rachaduras que se dividem, com a lava acesa dentro (o miolo amarelo, a borda laranja)
+    for (let i = 0; i < W / 22; i++) {
+      const walk = (x, y, n, dx) => { for (let k = 0; k < n; k++) {
+        petPx(c, '#1a0c0c', x - 1, y, 3, 1); petPx(c, '#e0501a', x, y); if (k % 2) petPx(c, '#ffb03a', x, y);
+        if (k > 2 && rnd() < .12) walk(x, y, n - k - 1, -dx);
+        x += dx * (1 + Math.floor(rnd() * 2)); y += Math.floor(rnd() * 3) - 1;
+      } };
+      walk(Math.floor(rnd() * W), 40 + Math.floor(rnd() * (PET_H - 50)), 10 + Math.floor(rnd() * 6), rnd() < .5 ? 1 : -1);
+    }
+  },
   cracks(c, W, s, rnd) {  // as rachaduras com brilho de lava
     for (let i = 0; i < W / 18; i++) { let x = Math.floor(rnd() * W), y = 24 + Math.floor(rnd() * (PET_H - 30));
       for (let k = 0; k < 8; k++) { petPx(c, '#2a1414', x, y, 2, 1); if (k % 3 === 1) petPx(c, '#f08a2c', x, y); x += 1 + Math.floor(rnd() * 2); y += Math.floor(rnd() * 3) - 1; } }
@@ -1896,7 +2037,9 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
     const x = Math.floor(rnd() * W), y = Math.floor(rnd() * PET_H);
     petPx(c, dark, x, y, 1, 2); petPx(c, dark, x + 2, y, 1, 2); petPx(c, light, x + 1, y - 1, 1, 2);
   }
-  for (const k of ['cracks', 'ripples', 'litter', 'drifts', 'moss', 'gravel', 'lanes']) if (s[k]) PET_FLOORS[k](c, W, s, rnd);
+  for (const k of ['cracks', 'cracks2', 'ripples', 'litter', 'drifts', 'moss', 'gravel', 'lanes']) if (s[k]) PET_FLOORS[k](c, W, s, rnd);
+  const plat = petPlatformAt(key, W);
+  if (plat) PET_PLATFORMS[s.platform](c, plat, s, rnd);
   if (key === 'rancho') PET_FLOORS.rancho(c, W, s, rnd);
   if (s.tiles) PET_FLOORS.tiles(c, W, s, rnd, s.tiles);
   if (PET_ROADS[key]) petRoadPaint(c, key, W, rnd);  // o caminho da defesa (o rancho e o campo não têm)
@@ -3154,10 +3297,12 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   }
   things.sort((a, b) => a.y - b.y).forEach(o => o.draw());
   if (s.life && !calmMotion()) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
+  c.drawImage(petFront(key, W), 0, 0);  // a moldura da frente (v2)
   const wk = p?.scene?.weather?.key;
   if (wk && PET_WEATHER_FX[wk] && (!calmMotion() || ['nublado', 'calor', 'tempestade'].includes(wk))) PET_WEATHER_FX[wk](c, W, calmMotion() ? 0 : t, PET_H);
   const dark = (petNight() ? .34 : 0) + (s.dark || 0);
   if (dark) { c.globalAlpha = dark; petPx(c, '#10143a', 0, 0, W, PET_H); c.globalAlpha = 1; }
+  petGlow(c, W, t, key, 1 + dark * 2.5);  // a luz das tochas, da lava e dos cristais, por cima do escuro
   if (s.storm && !wk && !calmMotion() && t % 90 === 3) { c.globalAlpha = .5; petPx(c, '#fff', 0, 0, W, PET_H); c.globalAlpha = 1; }  // um raio, de vez em quando
   if (shake) c.restore();
   const fl = PET.flash, left = fl ? fl.until - performance.now() : 0;  // o clarão do poder
