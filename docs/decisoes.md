@@ -1557,9 +1557,9 @@ um pouco de rede neural", com o link do pestinha. O que foi decidido sem pergunt
   propósito: roda em milésimos de segundo no servidor, sem placa de vídeo.
 - **Implementação própria.** O pestinha é GPL-3.0 e o cardline é Apache-2.0: lemos só a documentação dele e nenhum
   código foi copiado. O crédito está no README e no `petbrain.py`.
-- **A luta acontece na hora, sem o outro dono.** São 5 desafios por dia e um por rival. Quem desafia gasta energia e
-  arrisca a alegria; quem é desafiado nunca perde nada (só pode ganhar o troféu). Assim ninguém é prejudicado por uma
-  luta que não pediu.
+- **A luta acontece na hora, sem o outro dono.** São 5 desafios por dia e até 3 contra o mesmo bichinho (era um até
+  16/11/2026; o dono: "deixa 3 por dia"). Quem desafia gasta energia e arrisca a alegria; quem é desafiado nunca perde
+  nada (só pode ganhar o troféu). Assim ninguém é prejudicado por uma luta que não pediu.
 - **Quem vê:** quem pode ver o perfil vê o bichinho, o lugar onde ele está, as forças e o jeito; o diário, a comida e
   as moedas são só do dono. A reprise de uma luta, só as duas contas dela.
 - **Sem dinheiro e sem plano:** as moedas são de brinquedo (vêm das pipelines, dos treinos, das lutas e do carinho nos

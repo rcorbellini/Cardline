@@ -178,6 +178,7 @@ TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY = 15, 15, 10
 WANDER_ENERGY = 20  # cansado, ele não sai passeando por conta própria (prefere cochilar); ir de um lugar a outro não gasta energia
 STAY_AFF, STAY_FIND, STAY_FINDS = 2 * HOUR, 6 * HOUR, 3  # no lugar de um elemento: 1 de afinidade a cada, 1 achado a cada, até
 BATTLES_DAY = 5
+RIVAL_DAY = 3  # desafios por dia contra o mesmo bichinho (dentro dos `BATTLES_DAY`)
 NAME_MAX = 16
 SYNC_MAX = 20  # pipelines absorvidas por leitura (o resto fica para a próxima)
 DIARY = 30
@@ -1949,8 +1950,8 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
         return f"{me['name']} está doente demais para lutar. Cuide dele antes."
     day = _day(now)
     today = con.execute("SELECT b_pet FROM pet_battles WHERE a_user = ? AND at >= ?", (me["user_id"], day)).fetchall()
-    if any(r["b_pet"] == rival["id"] for r in today):
-        return f"Vocês já lutaram hoje. Amanhã {rival['name']} aceita outro desafio."
+    if sum(r["b_pet"] == rival["id"] for r in today) >= RIVAL_DAY:
+        return f"Vocês já lutaram {RIVAL_DAY} vezes hoje. Amanhã {rival['name']} aceita outro desafio."
     if len(today) >= BATTLES_DAY:
         return f"Foram {BATTLES_DAY} desafios hoje. Amanhã tem mais."
     return None

@@ -1293,12 +1293,16 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
     with pytest.raises(LookupError):  # a luta é das duas contas
         pet.battle_json(con, battle_id, friend)
-    with pytest.raises(pet.Limit, match="já lutaram"):
-        pet.battle(con, boss, theirs, now=T0 + DAY + 60)
-    row = pet.ranch(con, boss, now=T0 + DAY + 60)[0]
-    assert not row["can_fight"] and "já lutaram" in row["fight_block"]
     last = con.execute("SELECT text, link FROM notifications WHERE user_id = ? ORDER BY id DESC", (third.id,)).fetchone()
     assert last["link"] == f"#/inicio/bichinho?luta={battle_id}" and "desafiou Trovão" in last["text"]
+    # três desafios por dia contra o mesmo bichinho; o quarto fica para amanhã
+    for k in (1, 2):
+        assert pet.ranch(con, boss, now=T0 + DAY + 60 * k)[0]["can_fight"]
+        pet.battle(con, boss, theirs, now=T0 + DAY + 60 * k)
+    with pytest.raises(pet.Limit, match="já lutaram 3 vezes hoje"):
+        pet.battle(con, boss, theirs, now=T0 + DAY + 240)
+    row = pet.ranch(con, boss, now=T0 + DAY + 240)[0]
+    assert not row["can_fight"] and "já lutaram 3 vezes" in row["fight_block"]
     # a mesma luta sai igual de novo (a reprise não depende da sorte)
     again = pet.battle_json(con, battle_id, third)
     assert again["replay"] == fight["replay"] and again["mine"] == 1
@@ -1464,7 +1468,7 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         fight = client.post(f"/api/pet/{pet_id}/battle")  # a luta é na arena
         assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b") and fight.json()["place"] == "arena"
         assert client.get(f"/api/pet/battles/{fight.json()['id']}").json()["replay"] == fight.json()["replay"]
-        assert client.post(f"/api/pet/{pet_id}/battle").status_code == 429
+        assert [client.post(f"/api/pet/{pet_id}/battle").status_code for _ in range(3)] == [201, 201, 429]  # três por dia com o mesmo
         # a amiga não vê a luta dos outros; e o bichinho dela, de perfil privado, não abre para ninguém
         as_(friend)
         assert client.get(f"/api/pet/battles/{fight.json()['id']}").status_code == 404

@@ -531,7 +531,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   a dor, o parceiro perto): avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai antes) ou
   recuar. Contam as forças com o equipamento, o elemento, os talentos, as escolhas únicas e o efeito único dos itens.
   Quem tem laço luta do mesmo lado, vai no alvo do parceiro e faz o combo do par (e o laço cresce). A luta fica guardada
-  para a reprise de quem entrou. São 5 desafios por dia e um por rival. Quem desafia gasta energia; os outros nunca
+  para a reprise de quem entrou. São 5 desafios por dia, até 3 contra o mesmo bichinho. Quem desafia gasta energia; os outros nunca
   perdem nada e ganham o troféu se vencerem.
 - **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados.
 - **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
