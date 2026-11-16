@@ -178,7 +178,6 @@ TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY = 15, 15, 10
 WANDER_ENERGY = 20  # cansado, ele não sai passeando por conta própria (prefere cochilar); ir de um lugar a outro não gasta energia
 STAY_AFF, STAY_FIND, STAY_FINDS = 2 * HOUR, 6 * HOUR, 3  # no lugar de um elemento: 1 de afinidade a cada, 1 achado a cada, até
 BATTLES_DAY = 5
-ROUNDS = 15
 NAME_MAX = 16
 SYNC_MAX = 20  # pipelines absorvidas por leitura (o resto fica para a próxima)
 DIARY = 30
@@ -332,7 +331,6 @@ STALLS = {
     "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Tintas, chapéus e rastros. O que você compra fica na conta, para os próximos também."},
     "ferreiro": {"label": "Ferreiro", "who": "Mestre Bigorna", "text": "Equipamento novo todo dia, do tamanho dele. Vai para o baú."},
 }
-HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais forte
 TRAIN_PLACE = "campo"  # o treino é lá: quem treina vai até o campo (ir não gasta energia), e a defesa de onde ele estava para
 DRILL_EVERY, DRILLS = 3 * HOUR, 4  # no campo, parado, ele repete sozinho o último treino: um a cada tanto, até tantos por visita
 TOGETHER_K, TOGETHER_MAX = .1, 2  # treinar com amigos acordados no campo rende tanto a mais por amigo, até tantos
@@ -1919,12 +1917,6 @@ def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
     return out
 
 
-def stats_with(state: dict, item) -> dict[str, int]:
-    """As forças com o equipamento (até o teto): o que vale na luta."""
-    add = petgear.bonus(item) if item else {}
-    return {s: min(STAT_MAX, v + add.get(s, 0)) for s, v in state["stats"].items()}
-
-
 def _card(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, people: dict,
           poses: tuple[str, ...] = ("idle",)) -> dict:
     """O bichinho em poucas linhas (a cena de um lugar, a lista dos outros, o salão)."""
@@ -3149,69 +3141,6 @@ def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: f
 
 # --- a luta ---------------------------------------------------------------------------------------
 
-def _fighter(row: sqlite3.Row, state: dict, arena: str | None = None, item=None) -> dict:
-    stats = stats_with(state, item)
-    return {"row": row, "state": state, "stats": stats, "item": item, "hp_max": round(40 + stats["vida"] * .6), "garra": 30,
-            "guard": False, "guards": 0, "trace": {}, "element": row["element"], "element2": state["element2"],
-            "home": HOME_EDGE if arena and arena == row["element"] else 1.0}
-
-
-def matchup(a: dict, b: dict) -> float:
-    """O quanto o elemento de `a` multiplica o dano dele em `b`: forte, fraco, e um pouco mais com o segundo elemento."""
-    k = {1: 1.3, -1: .75, 0: 1.0}[edge(a["element"], b["element"])]
-    if a["element2"] and edge(a["element2"], b["element"]) > 0:
-        k += .1
-    return round(k * a["home"], 3)
-
-
-def simulate(a: dict, b: dict, now: float, salt: int) -> tuple[str, list[dict]]:
-    """A luta, jogada a jogada. Em cada vez a rede do bichinho escolhe: atacar, defender, o golpe especial (pede 50 de
-    garra) ou hesitar. O elemento pesa no dano, e a guarda cansa depois de duas vezes seguidas. Devolve quem venceu ("a" ou "b") e as jogadas, para a página reprisar."""
-    rng = random.Random(f"{a['row']['seed']}:{b['row']['seed']}:{salt}")
-    for f in (a, b):
-        f["hp"] = f["hp_max"]
-    order = ("a", "b") if a["stats"]["velocidade"] >= b["stats"]["velocidade"] else ("b", "a")
-    side = {"a": a, "b": b}
-    power_of = {"a": matchup(a, b), "b": matchup(b, a)}
-    log: list[dict] = []
-    for turn in range(ROUNDS):
-        for who in order:
-            me, foe = side[who], side["b" if who == "a" else "a"]
-            me["guard"] = False
-            me["garra"] = min(100, me["garra"] + 12)
-            ahead = .5 + (me["hp"] / me["hp_max"] - foe["hp"] / foe["hp_max"]) / 2 + .1 * edge(me["element"], foe["element"])
-            felt = senses(me["state"], now, rival=1.0, vantagem=_clamp(ahead, 0, 1))
-            activity = _brain(me["row"], me["state"], felt, salt * 64 + turn * 2 + (who == "b"), ms=120)
-            move = activity.winner(petbrain.FIGHT) or "hesita"
-            me["trace"] = petbrain.merge(me["trace"], petbrain.trace(activity, move))
-            if move == "especial" and me["garra"] < 50:
-                move = "ataca"
-            if move == "defende" and me["guards"] >= 2:  # a guarda cansa: ninguém passa a luta inteira atrás do escudo
-                move = "ataca"
-            me["guards"] = me["guards"] + 1 if move == "defende" else 0
-            hit, dmg = False, 0
-            if move == "defende":
-                me["guard"] = True
-                me["garra"] = min(100, me["garra"] + 8)
-            elif move in ("ataca", "especial"):
-                special = move == "especial"
-                if special:
-                    me["garra"] -= 50
-                chance = (.85 if special else .75) + (me["stats"]["destreza"] - foe["stats"]["velocidade"]) / 400
-                hit = rng.random() < _clamp(chance, .35, .95)
-                if hit:
-                    power = (8 + me["stats"]["inteligencia"] * .3) * 1.4 if special else 6 + me["stats"]["forca"] * .22
-                    dmg = max(1, round(power * power_of[who] * rng.uniform(.85, 1.15) * 100 / (100 + foe["stats"]["defesa"] * .8)
-                                       * (.5 if foe["guard"] else 1)))
-                    foe["hp"] = max(0, foe["hp"] - dmg)
-            log.append({"who": who, "move": move, "hit": hit, "dmg": dmg, "hp": [a["hp"], b["hp"]], "garra": [a["garra"], b["garra"]],
-                        "edge": edge(me["element"], foe["element"]) if hit else 0})
-            if foe["hp"] <= 0:
-                return who, log
-    left = {k: f["hp"] / f["hp_max"] for k, f in side.items()}
-    return ("a" if left["a"] > left["b"] else "b"), log  # no empate vence quem foi desafiado
-
-
 ARENA = "arena"
 
 
@@ -3237,11 +3166,11 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
             if not st["dead"] and not asleep(st, now) and not st.get("trip") and len(crowd) < petarena.MAX - 2:
                 crowd.append((other, st))
     people = [(me, mine), (rival, theirs), *crowd]
-    fighters = [_fighter(r, st, None, petgear.worn(con, r["id"])) for r, st in people]
+    fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
     side = petarena.sides(fighters)
     salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
     stages = [stage_of(st["xp"])[0] for _, st in people]
-    winners, log = petarena.brawl(fighters, side, now, salt)
+    winners, replay = petarena.brawl(fighters, side, now, salt)
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
         f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i in winners else -.3)
@@ -3266,20 +3195,29 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
               "element2": f["element2"], "stage": stages[i], "form": f["state"]["form"], "style": f["state"]["style"],
               "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
               "rarity": f["state"].get("rarity", "comum"), "quirks": f["state"].get("quirks"), "marks": marks(f["state"]),
-              "origin": f["state"].get("origin"), "hp": f["hp_max"], "side": side[i]}
+              "origin": f["state"].get("origin"), "hp": f["hp_max"], "side": side[i], "reach": round(f["reach"], 1)}
              for i, f in enumerate(fighters)]
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
     names = _names([r["name"] for r, _ in crowd]) if crowd else ""
     with con:
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
-                           json.dumps({"fighters": snaps, "place": ARENA, "turns": log, "winners": winners,
+                           json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
                                        "users": sorted({r["user_id"] for r, _ in people})})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         also = f", com {names} na arena" if crowd else ""
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{also} e {'venceu' if won else 'perdeu'}.", now, link=link)
         told = f"{me['name']} (de {who}) desafiou {rival['name']} na arena, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
         _event(con, rival, "battle", told, now, link=link)
+        names = {f["row"]["id"]: f["row"]["name"] for f in fighters}
+        for f in fighters:  # o laço de quem fez combo junto cresce, como na defesa
+            for mate, n in sorted(f["combos"].items()):
+                tie = f["state"].setdefault("bonds", {}).setdefault(str(mate), {"name": names[mate], "combos": 0})
+                before = bond_level(tie["combos"])
+                tie.update(name=names[mate], combos=tie["combos"] + n)
+                if bond_level(tie["combos"]) > before:
+                    _event(con, f["row"], "bond", f"{f['row']['name']} e {names[mate]} agora são {bond_label(bond_level(tie['combos'])).lower()}:"
+                                                  " o combo dos dois sai mais forte.", now, link=link)
         for i, (r, st) in enumerate(crowd, start=2):
             _event(con, r, "battle", f"{r['name']} entrou na luta da arena entre {me['name']} e {rival['name']} e "
                                      f"{'venceu' if i in winners else 'perdeu'}.", now, link=link)
@@ -3313,7 +3251,7 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
     if row is None or user.id not in {row["a_user"], row["b_user"], *data.get("users", [])}:
         raise LookupError("Essa luta não existe.")
     people: dict = {}
-    poses = ("idle", "attack", "guard", "hurt", "happy", "sad")
+    poses = ("idle", "walk", "attack", "guard", "hurt", "happy", "sad")
     if "fighters" in data:  # a luta da arena: todos os que entraram
         for f in data["fighters"]:
             f["owner"] = feed._person(con, f.pop("user"), people)
@@ -3323,8 +3261,11 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
                                         f.get("element2"), f.get("body"), f.get("shiny", False), f.pop("gear", None), f.get("rarity", "comum"),
                                         f.pop("quirks", None), f.pop("marks", None), f.pop("origin", None))
         mine = next((i for i, f in enumerate(data["fighters"]) if f["owner"] and f["owner"].get("id") == user.id), 0)
-        return {"id": row["id"], "at": row["at"], "arena": True, "mine": mine, "winner": row["winner"], "place": ARENA, "place_label": PLACES[ARENA]["label"],
-                "fighters": data["fighters"], "turns": data["turns"], "winners": data["winners"]}
+        out = {"id": row["id"], "at": row["at"], "arena": True, "mine": mine, "winner": row["winner"], "place": ARENA, "place_label": PLACES[ARENA]["label"],
+               "fighters": data["fighters"], "winners": data["winners"]}
+        if "replay" in data:  # a luta em tempo real (desde 16/11/2026)
+            return out | {"replay": data["replay"]}
+        return out | {"turns": data["turns"]}  # a de antes, por vezes
     for key, owner in (("a", row["a_user"]), ("b", row["b_user"])):
         f = data[key]
         f["owner"] = feed._person(con, owner, people) if owner else None

@@ -1,0 +1,190 @@
+"""A balança da arena: simula muitas lutas entre bichinhos de mentira e mostra o que pesa (o nível, o elemento, o jeito
+de treinar, as escolhas únicas, os talentos, o equipamento, o laço) e como a luta corre (o tempo, os poderes, os combos
+e os jeitos que a rede escolhe). Não toca no banco.
+
+    uv run python scripts/arena_balance.py                 # todos os cenários
+    uv run python scripts/arena_balance.py nivel elemento  # só esses
+    uv run python scripts/arena_balance.py --lutas 60 --procs 8
+
+As metas e os números da última medição estão em docs/decisoes.md ("A Arena em tempo real"): dois iguais, perto de
+50%; a luta de dois dura de 20 a 30 s e quase nunca chega no tempo; o elemento forte vence uns 70 a 78%; os jeitos de
+treinar e as escolhas únicas ficam entre uns 35 e 65% um contra o outro. Mudou um número da arena, rode de novo.
+"""
+
+from __future__ import annotations
+
+import argparse
+import random
+import statistics
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from cardline import pet, petarena, petbrain, petgear, petpower  # noqa: E402
+
+NOW = 1_790_000_000.0
+BUILDS = {  # o treino: quanto a mais, em vezes o nível, cada força ganha
+    "equilibrado": dict.fromkeys(pet.STATS, .35),
+    "forte": {"forca": 2.0},
+    "veloz": {"velocidade": 2.0},
+    "sabio": {"inteligencia": 2.0},
+    "tanque": {"vida": 1.0, "defesa": 1.0},
+    "atirador": {"destreza": 2.0},
+}
+
+
+def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
+         gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5):
+    """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
+    dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida."""
+    stats = {s: 14 + level for s in pet.STATS}
+    for s, k in BUILDS[build].items():
+        stats[s] += round(k * level)
+    st = pet._fresh(stats, NOW, seed)
+    rng = random.Random(seed)
+    learned = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
+    st.update(xp=pet.xp_for(level), food=80.0, joy=80.0, energy=90.0, health=100.0, element2=element2, talents=list(talents),
+              paths={str(10 * (i + 1)): p for i, p in enumerate(paths)}, learned=learned, bonds=bonds or {})
+    row = {"id": seed, "user_id": seed, "name": f"P{seed}", "element": element, "seed": seed}
+    items = []
+    if gear:
+        lvl, rarity = gear
+        for k, kind in enumerate(petgear.KINDS):
+            items.append({"id": seed * 10 + k, "kind": kind, "shape": 0, "rarity": rarity, "level": lvl, "element": None,
+                          "seed": rng.randrange(2 ** 31), "pet_id": seed})
+    return row, st, items
+
+
+def fight(specs: list[dict], k: int) -> dict:
+    """Uma luta (o primeiro desafia o segundo). O tempo anda de três em três horas, para o tempo do lugar variar."""
+    now = NOW + k * 3 * 3600
+    fighters = [petarena.fighter(*make(**s), now) for s in specs]
+    side = petarena.sides(fighters)
+    winners, rp = petarena.brawl(fighters, side, now, k)
+    stances: Counter = Counter()  # o tempo em cada jeito, somado de todos
+    for i in range(len(fighters)):
+        mine = [s for s in rp["stances"] if s[1] == i]
+        end = next((d[0] for d in rp["downs"] if d[1] == i), rp["time"])
+        for a, b in zip(mine, mine[1:] + [[end, i, None]]):
+            stances[a[2]] += max(0.0, min(b[0], end) - a[0])
+    return {"winners": winners, "time": rp["time"], "powers": Counter(p[1] for p in rp["powers"]), "combos": len(rp["combos"]),
+            "stances": stances, "hp": [round(h / m, 2) for h, m in zip(rp["hp"], rp["hp_max"])], "hp_max": rp["hp_max"],
+            "shots": len(rp["shots"]), "fx": Counter(m[2] for m in rp["fx"])}
+
+
+def _run(job):
+    specs, k = job
+    return fight(specs, k)
+
+
+def battery(pool, specs: list[dict], n: int, swap: bool = True) -> dict:
+    """`n` lutas de `specs[0]` contra `specs[1]`; com `swap`, metade com os papéis trocados (quem desafia) e as sementes
+    novas a cada luta. Devolve quanto o primeiro vence e como a luta correu."""
+    jobs = []
+    for k in range(n):
+        s = [dict(x, seed=x.get("seed", 1) * 1000 + k * 7 + i) for i, x in enumerate(specs)]
+        if swap and k % 2:
+            s[0], s[1] = s[1], s[0]
+        jobs.append((s, k))
+    out = list(pool.map(_run, jobs))
+    wins = 0
+    for k, r in enumerate(out):
+        first = 1 if swap and k % 2 else 0
+        wins += first in r["winners"]
+    return {"win": wins / n, "time": statistics.median(r["time"] for r in out), "time_max": max(r["time"] for r in out),
+            "timeout": sum(r["time"] >= petarena.TIME - .2 for r in out) / n,
+            "powers": statistics.mean(sum(r["powers"].values()) / len(specs) for r in out),
+            "combos": statistics.mean(r["combos"] for r in out), "stances": sum((r["stances"] for r in out), Counter()),
+            "fx": sum((r["fx"] for r in out), Counter()), "hp_max": out[0]["hp_max"]}
+
+
+def line(label: str, r: dict) -> str:
+    st = r["stances"]
+    total = sum(st.values()) or 1
+    mix = " ".join(f"{k[:3]} {st[k] / total:.0%}" for k in petarena.STANCES if st[k])
+    return (f"{label:<38} vence {r['win']:5.0%} · {r['time']:5.1f}s (máx {r['time_max']:.0f}, tempo {r['timeout']:.0%})"
+            f" · poderes {r['powers']:.1f} · combos {r['combos']:.1f} · {mix}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("only", nargs="*")
+    ap.add_argument("--lutas", type=int, default=40)
+    ap.add_argument("--procs", type=int, default=8)
+    a = ap.parse_args()
+    n = a.lutas
+    want = lambda name: not a.only or name in a.only  # noqa: E731
+    with ProcessPoolExecutor(a.procs) as pool:
+        if want("espelho"):
+            print("== dois iguais (a semente muda o temperamento)")
+            for level in (3, 15, 30, 60, 90):
+                r = battery(pool, [{"level": level}, {"level": level}], n, swap=False)
+                print(line(f"nível {level} (vida {r['hp_max'][0]})", r))
+            r = battery(pool, [{"level": 30, "gear": (90, "raro")}, {"level": 30, "gear": (90, "raro")}], n, swap=False)
+            print(line("nível 30 com itens 90 raros", r))
+            r = battery(pool, [{"level": 70, "gear": (280, "epico")}, {"level": 70, "gear": (280, "epico")}], n, swap=False)
+            print(line("nível 70 com itens 280 épicos", r))
+        if want("nivel"):
+            print("== o nível")
+            for level, gap in ((5, 3), (15, 5), (30, 5), (30, 10), (30, 20), (60, 10)):
+                print(line(f"{level + gap} contra {level}", battery(pool, [{"level": level + gap}, {"level": level}], n)))
+        if want("kit"):
+            print("== o que cada elemento faz sozinho (contra um sem elemento, nível 30; e em quatro, todos contra todos)")
+            for el in pet.WHEEL:
+                print(line(f"{el} contra neutro", battery(pool, [{"element": el}, {"element": "neutro"}], n)))
+        if want("elemento"):
+            print("== o elemento (o primeiro vence o segundo)")
+            for strong, weak in (("mare", "brasa"), ("brasa", "folha"), ("folha", "rocha"), ("rocha", "raio"), ("raio", "mare"), ("sombra", "sombra")):
+                print(line(f"{strong} contra {weak}", battery(pool, [{"element": strong}, {"element": weak}], n)))
+            print(line("mare+brasa(2º) contra folha", battery(pool, [{"element": "mare", "element2": "brasa"}, {"element": "folha"}], n)))
+            print(line("mare 25 contra brasa 30", battery(pool, [{"element": "mare", "level": 25}, {"element": "brasa"}], n)))
+        if want("treino"):
+            print("== o jeito de treinar (nível 30)")
+            names = list(BUILDS)
+            for i, x in enumerate(names):
+                for y in names[i + 1:]:
+                    print(line(f"{x} contra {y}", battery(pool, [{"build": x}, {"build": y}], n)))
+        if want("escolha"):
+            print("== as escolhas únicas (nível 60, o resto igual)")
+            for tier, spec in petpower.PATHS.items():
+                opts = list(spec["options"])
+                for i, x in enumerate(opts):
+                    for y in opts[i + 1:]:
+                        base = {"level": 60}
+                        r = battery(pool, [dict(base, paths=(x,)), dict(base, paths=(y,))], n)
+                        print(line(f"{tier}: {x} contra {y}", r))
+        if want("talento"):
+            print("== os talentos (nível 30: seis talentos contra nenhum)")
+            for t in petpower.TALENTS:
+                el = petpower.TALENTS[t].get("element") or "mare"
+                r = battery(pool, [{"element": el, "talents": (t, t)}, {"element": el}], n)
+                print(line(f"{t} II", r))
+            r = battery(pool, [{"talents": ("duplo", "foco", "brilho", "impeto", "aguia", "certeiro")}, {}], n)
+            print(line("seis talentos contra nenhum", r))
+        if want("itens"):
+            print("== o equipamento (nível 30)")
+            for gear in ((30, "comum"), (90, "raro"), (90, "epico"), (90, "lendario"), (200, "epico")):
+                print(line(f"itens {gear[0]} {gear[1]} contra nada", battery(pool, [{"gear": gear}, {}], n)))
+            print(line("itens 90 lendários contra 90 raros", battery(pool, [{"gear": (90, "lendario")}, {"gear": (90, "raro")}], n)))
+            print(line("nível 30 + itens 90 contra nível 45", battery(pool, [{"gear": (90, "raro")}, {"level": 45}], n)))
+        if want("grupo"):
+            print("== em grupo (nível 30)")
+            pair = {"1": {"name": "?", "combos": 40}}
+            a2 = [{"seed": 1, "element": "mare", "bonds": {"2": {"name": "?", "combos": 40}}}, {"seed": 3, "element": "raio"},
+                  {"seed": 2, "element": "brasa", "bonds": pair}]
+            jobs = [([dict(s, seed=s["seed"]) for s in a2], k) for k in range(n)]
+            out = list(pool.map(_run, jobs))
+            print(f"{'dupla com laço contra um':<38} vence {sum(0 in r['winners'] for r in out) / n:5.0%}"
+                  f" · {statistics.median(r['time'] for r in out):5.1f}s · combos {statistics.mean(r['combos'] for r in out):.1f}")
+            four = [{"seed": 1, "element": "mare"}, {"seed": 2, "element": "brasa"}, {"seed": 3, "element": "folha"}, {"seed": 4, "element": "raio"}]
+            jobs = [([dict(s, seed=s["seed"] * 100 + k) for s in four], k) for k in range(n)]
+            out = list(pool.map(_run, jobs))
+            print(f"{'quatro, todos contra todos':<38} quem desafia vence {sum(0 in r['winners'] for r in out) / n:4.0%}"
+                  f" · {statistics.median(r['time'] for r in out):5.1f}s · poderes {statistics.mean(sum(r['powers'].values()) / 4 for r in out):.1f}")
+
+
+if __name__ == "__main__":
+    main()

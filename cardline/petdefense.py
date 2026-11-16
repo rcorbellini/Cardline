@@ -245,22 +245,32 @@ def _monster(kind: str, spec: dict, base: float, t: float, element: str, mod: st
 
 # --- o time ---------------------------------------------------------------------------------------
 
-def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str) -> dict:
-    """O bichinho como torre: o que cada força vira na defesa. O equipamento soma nas forças e multiplica o golpe."""
+def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
+    """O que vale num lugar, igual na defesa e na arena: as forças com o equipamento, o poder dele, os traços, a condição
+    (doente, faminto, triste), o elemento e o tempo do lugar, se está acordado e o que os talentos, as escolhas únicas e
+    os efeitos únicos do equipamento mudam (`petpower.mods`). Quem usa decide o que cada força vira."""
     stats = dict(state["stats"])
     if item:
         for stat, n in petgear.bonus(item).items():
             stats[stat] += n
-    power = petgear.power(item, row["element"]) if item else 1.0
-    traits, will = pet.personality(row["seed"], state), pet.will(state)
     sick = state["health"] < 30
-    cond = (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0)
     home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
     like = pet.weather_like(row["element"], pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte
     home *= 1.15 if like > 0 else .9 if like < 0 else 1.0
-    awake = not pet.asleep(state, now) and not state.get("trip")  # dormindo ou longe, na expedição, ele não defende
     talents = sorted((state.get("talents") or []) + list((state.get("paths") or {}).values()))  # os talentos e as escolhas únicas
-    m = petpower.mods(talents, petgear.effect_mods(item))  # os talentos aprendidos e os efeitos únicos do equipamento
+    return {"stats": stats, "power": petgear.power(item, row["element"]) if item else 1.0,
+            "traits": pet.personality(row["seed"], state), "will": pet.will(state),
+            "cond": (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0), "home": home,
+            "awake": not pet.asleep(state, now) and not state.get("trip"),  # dormindo ou longe, na expedição, ele não defende
+            "talents": talents + [f"item:{k}" for k in petgear.effects(item)],
+            "m": petpower.mods(talents, petgear.effect_mods(item)),  # os talentos aprendidos e os efeitos únicos do equipamento
+            "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
+
+
+def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str) -> dict:
+    """O bichinho como torre: o que cada força vira na defesa. O equipamento soma nas forças e multiplica o golpe."""
+    k = kit(row, state, item, now, place)
+    stats, power, traits, will, cond, home, awake, m = (k[x] for x in ("stats", "power", "traits", "will", "cond", "home", "awake", "m"))
     mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
     mood = mind["mods"]
     md = lambda k: mood.get(k, 0.0)  # noqa: E731
@@ -273,8 +283,8 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"] - round(md("power"))), "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
-            "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents + [f"item:{k}" for k in petgear.effects(item)],
-            "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
+            "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
+            "bonds": k["bonds"]}
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:

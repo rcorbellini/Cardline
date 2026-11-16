@@ -3,12 +3,13 @@ jogo, os lugares, as pipelines e as lutas."""
 
 import json
 import random
+from collections import Counter
 import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petart, petbrain, petdefense, petgear, petpower, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petpower, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -1276,13 +1277,15 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     battle_id = pet.battle(con, boss, theirs, now=T0 + DAY)
     fight = pet.battle_json(con, battle_id, boss)
     a, b = fight["fighters"][:2]
-    assert fight["arena"] and fight["winner"] == "a" and fight["winners"] == [0] and fight["mine"] == 0 and fight["turns"][-1]["hp"][1] == 0
+    rp = fight["replay"]
+    assert fight["arena"] and fight["winner"] == "a" and fight["winners"] == [0] and fight["mine"] == 0 and rp["hp"][1] == 0
+    assert "turns" not in fight and [d[1] for d in rp["downs"]] == [1] and rp["time"] < petarena.TIME  # caiu antes do tempo
     assert (fight["place"], fight["place_label"], state_of(con, mine)["place"]) == ("arena", "Arena", "arena")  # o desafio leva o dele para a arena
     assert (a["element_label"], b["element_label"]) == ("Maré", "Brasa")
-    assert {t["move"] for t in fight["turns"]} <= {"ataca", "defende", "especial", "hesita", "tonto", "queimou"}
-    assert {t["edge"] for t in fight["turns"] if t["who"] == 0 and t["hit"]} == {1}
-    assert all(t["edge"] == 0 for t in fight["turns"] if not t.get("hit"))
-    assert a["sprite"]["frames"]["attack"] and "seed" not in a and b["owner"]["handle"] == "outra"
+    assert {s[2] for s in rp["stances"]} <= set(petarena.STANCES) and len(rp["tracks"]) == 2
+    assert all(len({(k[1], k[2]) for k in track}) > 2 for track in rp["tracks"])  # os dois andam pela areia
+    assert any(s[1] == 0 and s[2] == 1 and s[3] > 0 for s in rp["shots"])
+    assert a["sprite"]["frames"]["walk"] and "seed" not in a and b["owner"]["handle"] == "outra"
     winner, loser = state_of(con, mine), state_of(con, theirs)
     assert (winner["trophies"], winner["wins"], winner["xp"]) == (1, 1, pet.XP["luta"]) and winner["energy"] < 100
     assert winner["coins"] == pet.START_COINS + 2 + 5
@@ -1298,14 +1301,15 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert last["link"] == f"#/inicio/bichinho?luta={battle_id}" and "desafiou Trovão" in last["text"]
     # a mesma luta sai igual de novo (a reprise não depende da sorte)
     again = pet.battle_json(con, battle_id, third)
-    assert again["turns"] == fight["turns"] and again["mine"] == 1
+    assert again["replay"] == fight["replay"] and again["mine"] == 1
     # quem desafia e perde sai machucado
     patch_state(con, theirs, place="vulcao", stats={s: 300 for s in pet.STATS}, food=80.0, joy=80.0, at=T0 + 2 * DAY, energy=90.0)
     patch_state(con, mine, stats={s: 10 for s in pet.STATS}, food=80.0, joy=80.0, energy=90.0, health=100.0, at=T0 + 2 * DAY)
     coins = (state_of(con, mine)["coins"], state_of(con, theirs)["coins"])
     lost = pet.battle_json(con, pet.battle(con, boss, theirs, now=T0 + 2 * DAY), boss)
-    guards = "".join("d" if t["move"] == "defende" else "-" for t in lost["turns"] if t["who"] == 1)
-    assert "ddd" not in guards  # a guarda cansa
+    for who in (0, 1):  # a guarda cansa: nunca dura mais que uma escolha da rede
+        mine_ = [s for s in lost["replay"]["stances"] if s[1] == who]
+        assert all(b[0] - a[0] <= petarena.DECIDE + .01 for a, b in zip(mine_, mine_[1:]) if a[2] == "defende")
     assert (lost["winner"], lost["place_label"]) == ("b", "Arena")
     hurt, champion = state_of(con, mine), state_of(con, theirs)
     assert (hurt["health"], hurt["losses"], hurt["coins"]) == (94, 1, coins[0] + 1)
@@ -1314,7 +1318,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     patch_state(con, mine, health=25.0, at=T0 + 3 * DAY, food=80.0, joy=80.0)
     with pytest.raises(pet.Limit, match="doente demais"):
         pet.battle(con, boss, theirs, now=T0 + 3 * DAY)
-    assert pet.matchup({"element": "folha", "element2": "mare", "home": 1.0}, {"element": "brasa"}) == .85  # o segundo elemento ajuda
+    assert petarena.edge({"element": "folha", "element2": "mare"}, {"element": "brasa"}) == pytest.approx(.98)  # o segundo elemento ajuda
+    assert petarena.edge({"element": "mare"}, {"element": "brasa"}) > 1 > petarena.edge({"element": "brasa"}, {"element": "mare"})
 
 
 def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(settings, people):
@@ -1458,7 +1463,7 @@ def test_the_routes_let_the_owner_care_and_everyone_else_only_look(settings, peo
         assert [(p["name"], p["place"]) for p in client.get("/api/pet/ranch").json()["pets"]] == [("Fagulha", "campo")]
         fight = client.post(f"/api/pet/{pet_id}/battle")  # a luta é na arena
         assert fight.status_code == 201 and fight.json()["winner"] in ("a", "b") and fight.json()["place"] == "arena"
-        assert client.get(f"/api/pet/battles/{fight.json()['id']}").json()["turns"] == fight.json()["turns"]
+        assert client.get(f"/api/pet/battles/{fight.json()['id']}").json()["replay"] == fight.json()["replay"]
         assert client.post(f"/api/pet/{pet_id}/battle").status_code == 429
         # a amiga não vê a luta dos outros; e o bichinho dela, de perfil privado, não abre para ninguém
         as_(friend)
@@ -1792,9 +1797,9 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     with pytest.raises(LookupError):  # o item de outra conta não existe para ela
         pet.act(con, third.id, "vestir", str(found["id"]), now=T0 + 5)
     # na luta, as forças contam com o equipamento
-    fighter = pet._fighter(row_of(con, pet_id), state_of(con, pet_id), None, petgear.worn(con, pet_id))
     worn = petgear.worn(con, pet_id)
-    assert fighter["stats"][found["stat"]] == state_of(con, pet_id)["stats"][found["stat"]] + petgear.bonus(worn)[found["stat"]]
+    kit = petdefense.kit(row_of(con, pet_id), state_of(con, pet_id), worn, T0 + 5, "arena")
+    assert kit["stats"][found["stat"]] == state_of(con, pet_id)["stats"][found["stat"]] + petgear.bonus(worn)[found["stat"]]
     # morrer devolve o item ao baú, e o próximo bichinho veste (sem outro presente: a conta já tem baú)
     patch_state(con, pet_id, food=0.0, health=1.0)
     assert pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"] is None
@@ -2002,8 +2007,7 @@ def test_the_fort_has_a_crystal_in_the_middle_attacked_from_four_sides(settings,
     assert seen["fort"] and seen["team"][0]["at"] == list(petdefense.FORT_SLOTS[0]) and seen["replay"]["fort"]
 
 
-def test_the_arena_is_everyone_against_everyone_with_powers_and_partners_on_the_same_side(settings, people):
-    from cardline import petarena
+def test_the_arena_is_everyone_against_everyone_in_real_time_with_powers_and_partners_on_the_same_side(settings, people):
     con, boss, friend, third = people
     fourth = auth.upsert_user(con, "quarta@teste.dev", "Quarta Reis")
     fifth = auth.upsert_user(con, "quinta@teste.dev", "Quinta Melo")
@@ -2011,7 +2015,7 @@ def test_the_arena_is_everyone_against_everyone_with_powers_and_partners_on_the_
     for pid, el in zip(ids, ("mare", "brasa", "raio", "rocha")):
         with con:
             con.execute("UPDATE pets SET element = ? WHERE id = ?", (el, pid))
-        patch_state(con, pid, **WELL, stats={s: 120 for s in pet.STATS}, garra=0)
+        patch_state(con, pid, **WELL, stats={s: 120 for s in pet.STATS})
     # os do quarto e da quinta já estão na arena; o laço deixa os dois do mesmo lado
     for pid, other in ((ids[2], ids[3]), (ids[3], ids[2])):
         patch_state(con, pid, place="arena", bonds={str(other): {"name": "?", "combos": 40}})
@@ -2023,11 +2027,15 @@ def test_the_arena_is_everyone_against_everyone_with_powers_and_partners_on_the_
     assert names == ["Gota", "Brasa", "Raio", "Pedra"] and state_of(con, ids[0])["place"] == "arena"
     sides = [f["side"] for f in fight["fighters"]]
     assert sides[2] == sides[3] and len({sides[0], sides[1], sides[2]}) == 3  # os parceiros juntos; o resto, cada um por si
-    turns = fight["turns"]
-    assert not any(t.get("to") is not None and sides[t["to"]] == sides[t["who"]] for t in turns)  # ninguém bate no parceiro
-    assert any(t["fx"] for t in turns if t.get("fx"))  # os golpes deixam efeito (queima, molha, racha...)
+    rp = fight["replay"]
+    assert not any(sides[s[1]] == sides[s[2]] for s in rp["shots"] if s[1] >= 0)  # ninguém bate no parceiro
+    assert {m[2] for m in rp["fx"]} - {"push"}  # os golpes deixam efeito (queima, molha, racha...)
+    assert all(0 <= k[1] <= petarena.FIELD[0] and 0 <= k[2] <= petarena.FIELD[1] for track in rp["tracks"] for k in track)
     winners = fight["winners"]
     assert len({sides[i] for i in winners}) == 1
+    # o combo dos parceiros na arena faz o laço crescer, como na defesa
+    made = sum(1 for c in rp["combos"] if {2, 3} <= set(c[1]))
+    assert state_of(con, ids[2])["bonds"][str(ids[3])]["combos"] == 40 + made
     # todos aprendem e guardam a luta no diário; quem entrou sem ser chamado também vê a reprise
     assert all(state_of(con, pid)["learned"] for pid in ids)
     assert "entrou na luta da arena" in diary(con, ids[2], "battle")[-1]
@@ -2035,23 +2043,76 @@ def test_the_arena_is_everyone_against_everyone_with_powers_and_partners_on_the_
     with pytest.raises(LookupError):
         pet.battle_json(con, fid, friend)
     # a mesma luta dá o mesmo resultado; o combo sai quando dois do mesmo lado soltam o poder no mesmo alvo
-    def team(els, bonded):
-        st = pet._fresh(dict.fromkeys(pet.STATS, 150), T0, 1) | {"garra": 100}
+    def team(els, bonded, **extra):
+        st = pet._fresh(dict.fromkeys(pet.STATS, 150), T0, 1) | WELL | extra
         rows = [{"id": i + 1, "user_id": i + 1, "name": f"P{i}", "element": e, "seed": 7 + i} for i, e in enumerate(els)]
         out = []
         for i, r in enumerate(rows):
             bonds = {str(rows[j]["id"]): {"name": "?", "combos": 40} for j in bonded if j != i} if i in bonded else {}
-            out.append(pet._fighter(r, json.loads(json.dumps(st)) | {"bonds": bonds}) | {"garra": 100})
+            out.append(petarena.fighter(r, json.loads(json.dumps(st)) | {"bonds": bonds}, [], T0))
         return out
     f1, f2 = team(["mare", "raio", "brasa", "folha"], {0, 2}), team(["mare", "raio", "brasa", "folha"], {0, 2})
     s1 = petarena.sides(f1)
     assert s1[0] == s1[2] and s1[1] != s1[0] and s1[3] not in (s1[0], s1[1])
     assert petarena.brawl(f1, s1, T0, 5) == petarena.brawl(f2, petarena.sides(f2), T0, 5)
-    combos = [t["combo"] for k in range(12) for t in petarena.brawl(team(["mare", "raio", "brasa", "folha"], {0, 2}), s1, T0, k)[1] if t.get("combo")]
+    replays = [petarena.brawl(team(["mare", "raio", "brasa", "folha"], {0, 2}), s1, T0, k)[1] for k in range(6)]
+    combos = [c[4] for r in replays for c in r["combos"]]
     assert combos and set(combos) <= {"brasa+mare"}
+    # as regras que valem em todas: quem recua não bate; a guarda só segura o golpe de quem está guardando
+    for r in replays:
+        stance = lambda who, t: next((s[2] for s in reversed(r["stances"]) if s[1] == who and s[0] <= t), "ataca")  # noqa: E731
+        assert not any(stance(s[1], s[0]) == "hesita" for s in r["shots"] if s[4] in (0, 1, 2, 3, 8))
+        assert all(stance(s[2], s[0]) == "defende" for s in r["shots"] if s[4] == 8)
     # quem desafia e quem é desafiado nunca ficam do mesmo lado, mesmo parceiros
     pair = team(["mare", "brasa"], {0, 1})
     assert petarena.sides(pair)[0] != petarena.sides(pair)[1]
+
+
+def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_chooses():
+    """A ligação: o que está no bichinho (talento, escolha única, item, o que a rede aprendeu) chega na luta."""
+    base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    plain = petarena.fighter(row, base, [], T0)
+    fury = petarena.fighter(row, base | {"paths": {"10": "furia"}}, [], T0)
+    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25) and fury["reach"] < plain["reach"]
+    assert petarena.fighter(row, base | {"paths": {"30": "colosso"}}, [], T0)["hp_max"] > plain["hp_max"]  # as vidas da casa viram vida
+    assert petarena.fighter(row, base | {"talents": ["foco"]}, [], T0)["every"] == plain["every"] - 1
+    assert petarena.fighter(row, base | {"talents": ["fogo_vivo"]}, [], T0)["fx_k"] > 1
+    item = {"id": 1, "kind": "luvas", "shape": 0, "rarity": "lendario", "level": 20, "element": "mare", "seed": 3, "pet_id": 1}
+    assert petgear.effect(item) == "gemeo"
+    geared = petarena.fighter(row, base, [item], T0)
+    assert geared["double"] == .25 and geared["crit"] > plain["crit"] and geared["dmg"] > plain["dmg"]  # o efeito único, a força e o poder do item
+    assert "item:gemeo" in geared["talents"]
+    # o doente bate mais fraco
+    assert petarena.fighter(row, base | {"health": 20.0}, [], T0)["dmg"] < plain["dmg"]
+    # a rede escolhe o jeito: quem aprendeu a recuar foge e não bate; quem aprendeu a atacar vai para cima
+    shy = base | {"learned": {"rival>hesita": 1.2, "alerta>ataca": -1.2, "vantagem>ataca": -1.2, "frustrado>ataca": -1.2, "rival>defende": -1.2}}
+    brave = base | {"learned": {"alerta>ataca": 1.2, "rival>hesita": -1.2}}
+    duel = [petarena.fighter(row | {"id": 1, "seed": 7}, brave, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, shy, [], T0)]
+    winners, rp = petarena.brawl(duel, petarena.sides(duel), T0, 1)
+    time_in = {who: Counter() for who in (0, 1)}
+    for who in (0, 1):
+        mine = [s for s in rp["stances"] if s[1] == who]
+        for a, b in zip(mine, mine[1:] + [[rp["time"], who, None]]):
+            time_in[who][a[2]] += b[0] - a[0]
+    assert time_in[1]["hesita"] > time_in[1]["ataca"] and time_in[0]["ataca"] > time_in[0]["hesita"]
+    assert winners == [0]
+
+
+def test_an_arena_fight_from_before_the_real_time_still_opens_turn_by_turn(settings, people):
+    con, boss, friend, third = people
+    mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Trovão", now=T0)
+    patch_state(con, mine, **WELL)
+    fid = pet.battle(con, boss, theirs, now=T0 + 60)
+    data = json.loads(con.execute("SELECT log FROM pet_battles WHERE id = ?", (fid,)).fetchone()["log"])
+    turns = [{"who": 0, "to": 1, "move": "ataca", "hit": True, "dmg": 5, "fx": [], "extra": [], "combo": None, "burn": 0, "edge": 0, "down": [],
+              "hp": [10, 5], "garra": [52, 40]}]
+    data.pop("replay")
+    with con:
+        con.execute("UPDATE pet_battles SET log = ? WHERE id = ?", (json.dumps(data | {"turns": turns}), fid))
+    old = pet.battle_json(con, fid, boss)
+    assert old["arena"] and old["turns"] == turns and "replay" not in old and old["fighters"][0]["sprite"]
 
 
 def test_the_mood_from_the_brain_changes_how_he_defends_and_each_care_says_what_it_changed(settings, people):

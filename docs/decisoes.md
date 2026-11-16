@@ -1786,6 +1786,45 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   os lados (os parceiros não se batem e fazem combo), e quem desafiou e quem foi desafiado nunca ficam juntos. Quem
   entra sem ser chamado ganha o diário e a reprise, mas não recebe aviso, para não virar spam. As lutas antigas, de
   dois, continuam abrindo como eram.
+- **A Arena em tempo real** (16/11/2026, o dono: "a arena ainda tá ruim, ela precisa ser semelhante ao jogo normal, onde
+  os inimigos passam e os personagens defendem, mas … ambos os personagens ficam andando pelo mapa e trocando golpes, a
+  movimentação dele é influenciada por sua rede neural, mas os poderes, talentos e os itens, tudo precisa fazer parte;
+  se preciso refaça o balanceamento"). O que estava ruim: a luta era por vezes, numa fileira parada, e só as forças com o
+  equipamento contavam (os talentos, as escolhas únicas, o efeito único dos itens e a gema não chegavam nela). O que
+  mudou (`petarena.py`):
+  - **A luta corre como a defesa**: passos de 0,2 s numa areia de 100 × 30 (a medida do caminho), até 60 s. Cada um
+    anda, bate de longe quando o alvo está no alcance, e a página reprisa o caminho de cada um, cada golpe, poder, combo
+    e efeito, com os desenhos da defesa (`openArena`). As lutas por vezes de antes ainda abrem como eram.
+  - **A rede decide o jeito, não a jogada**: a cada 1,6 s ela escolhe avançar, guardar, cercar ou recuar, com o que ele
+    sente na hora (o rival, a vantagem, a dor das feridas, o parceiro perto), e o humor que dispara mexe nas forças
+    daquele trecho (`petbrain.drive`, o mesmo da defesa). Recuar é a hesitação: foge e não bate, mas recupera o fôlego
+    (junta garra). Guardar segura metade do golpe comum e cansa depois de um trecho; o poder passa pela guarda (a guarda
+    vence o golpe, o poder vence a guarda).
+  - **O kit é o da defesa** (`petdefense.kit`, tirado de `petdefense.fighter`, que ficou igual: a defesa dos bichinhos
+    da produção deu o mesmo resultado antes e depois): as forças com o equipamento, os talentos (com o nível), as
+    escolhas únicas, o efeito único dos itens, a condição (doente, faminto, triste), o tempo do lugar. As vidas a mais
+    da casa viram vida (4% cada). O poder dos itens, que na defesa cresce como os monstrinhos (até 10¹³), entra pelo
+    logaritmo (2% por potência de dez): o item ajuda pelas forças que dá, sem decidir sozinho.
+  - **O balanceamento** foi medido com a balança (`scripts/arena_balance.py`, bichinhos de mentira, 64 lutas por
+    linha). Achados e o que mudou: a força valia demais (o "forte" vencia 75 a 95%) e a destreza e a velocidade, de
+    menos; agora cada força tem um papel (a força bate, a inteligência solta o poder mais vezes, a velocidade dá ritmo,
+    passos e esquiva, a destreza dá alcance, crítico, acerto e acha a fresta da defesa, a vida e a defesa seguram, e a
+    defesa deixa lento quem chega perto). O alcance maior permite bater de longe e fugir de quem alcança menos, mas
+    andar de costas bate mais devagar e o tiro da ponta do alcance erra mais (senão quem alcança longe nunca era
+    alcançado: a Sentinela vencia 94%). Entre bichinhos o elemento pesa menos que contra os monstrinhos (1,08 e 0,93),
+    o fogo queima menos e o atordoar dura menos, e o efeito mais longo (Eco, Fogo vivo) também pega mais forte, porque
+    o golpe renova o efeito o tempo todo e a duração sozinha não valia nada. O Raio sem vizinho para saltar estala de
+    novo no mesmo alvo, e o sem elemento (nenhum efeito) ganha crítico e uma Estrela mais forte. Apanhar enche a garra
+    (12% da vida = um ponto): quem está perdendo solta o poder antes. A ordem de cada passo é sorteada e quem cai no
+    mesmo passo ainda solta o golpe que já saía (antes, quem desafiava vencia 65% dos espelhos só por bater primeiro).
+  - **Os números de agora**: dois iguais, 48 a 58%, em 21 a 31 s (até 6% chegam no tempo); cinco níveis a mais, 80 a
+    88%; dez, uns 90%; o elemento forte, 70 a 78%; os seis jeitos de treinar (equilibrado, forte, veloz, sábio, tanque,
+    atirador), entre 33 e 64% um contra o outro; cada elemento contra o sem elemento, 41 a 53%; as escolhas únicas, quase
+    todas entre 36 e 67% contra as irmãs (a Lua passa: 73% contra a Estrela-guia); um talento no nível II, 52 a 86%; a
+    dupla com laço contra um vence sempre, com uns dois combos por luta; quatro todos contra todos, 25% cada.
+  - **Em aberto**: o equipamento decide (itens do nível 90 contra nada vencem sempre), porque o bônus de forças do item
+    cresce com o nível da defesa e quase triplica as forças. É a progressão do jogo; se o dono quiser a arena mais
+    aberta entre quem tem e quem não tem item, o caminho é comprimir o bônus do item só na arena.
 - **A rede e o que ela mostra** (pedido de 12/11/2026, feito em 16/11/2026: "melhorar a sinergia no que altera a rede neural
   e o que ela reflete"). Antes, o humor da rede só escolhia a expressão, a obediência no treino e a jogada da luta; na
   defesa, que é onde ele passa o dia, ela não pesava. Agora o humor da hora (`pet.mind`, a rede rodada com o que ele

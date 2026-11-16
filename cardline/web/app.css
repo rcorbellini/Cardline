@@ -2544,6 +2544,9 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petarena.wide { width: 264px; height: 128px; }  /* a arena, com até seis em volta da areia */
 @media (min-width: 440px) { .petarena.wide { width: 396px; height: 192px; } }
 .petarenahps { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+/* a arena em tempo real: a cena da Arena na largura do diálogo, em 2 ou 3 vezes (o app.js mede) */
+.petfight .petarenabox { padding: 0; overflow: hidden; }
+.petarenacv { display: block; image-rendering: pixelated; }
 .pethp.down { opacity: .5; }
 .petside { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); vertical-align: middle; }
 .petfight .petwhere { margin: 0; text-align: center; }

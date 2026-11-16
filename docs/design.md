@@ -2029,9 +2029,15 @@ no painel da fala.
 - **A morte:** a tela de chocar o ovo mostra a lápide na cena do rancho e uma frase ("Faísca morreu de fome, com 12
   dias. O próximo ovo herda um décimo das forças dele."). Sem diálogo, sem vermelho: a notícia já é ruim. O aviso de
   fome, de doença e de velhice chega antes pelo sino.
-- **A luta** é um diálogo (`.petfight`): os dois no chão do lugar, a vida de cada um em barra com o elemento embaixo,
-  a jogada em uma frase (`role="status"`), 700 ms por jogada, com "Pular" e "Ver de novo", e uma linha que diz onde foi
-  e quem o elemento favorece. Cabe em 320 px.
+- **A luta** é um diálogo (`.petfight`). A da arena (16/11/2026, em tempo real, `openArena`) é a rodada da defesa na
+  areia: a cena da Arena (o chão, os objetos e a moldura do lugar, copiados para não brigar com a cena de trás) na
+  largura do diálogo, em 2 ou 3 vezes; cada um anda pelo caminho guardado, com o anel da cor do lado embaixo (quem tem
+  laço divide a cor), a vida em cima da cabeça e o sinal do jeito que a rede acabou de escolher (a veia vermelha avança,
+  a estrela cerca, a gota recua; a guarda é a pose). O golpe voa como na defesa, o poder e o combo usam o mesmo desenho,
+  os efeitos ficam em cima de quem levou e o dano sobe em números (amarelo o crítico, cinza o que a guarda segurou). Em
+  cima, a lista com a vida de cada um; embaixo, uma frase só com o que é grande (o poder, o combo, quem caiu, o fim),
+  para o leitor de tela não receber uma linha por golpe. "2×" e "Pular"/"Ver de novo". As lutas de antes (por vezes)
+  e as de dois de antes da arena abrem como eram. Cabe em 320 px.
 - **Armadilhas:** `.petranch > li > .runrow` precisa de `flex-basis: 100%` no celular (senão o nome espreme ao lado
   dos botões); o botão do treino desligado durante o pedido tem de religar à mão quando o HTML não muda (o `patch()`
   não troca o que ficou igual).

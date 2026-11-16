@@ -525,11 +525,14 @@ bichinhos dos outros e, sem cuidado, **morre**.
   de cada grupo e os disparos no tempo, e "O que aprendeu" (as ligações que os cuidados mudaram).
 - **Lutas:** um carinho por dia em cada bichinho dos outros (o dono recebe um aviso) e os desafios. Desafiar leva o seu
   para a **Arena** (ir não gasta energia), o desafiado é chamado para lá, e quem mais estiver acordado na arena entra
-  na luta, até seis, todos contra todos. Quem tem laço luta do mesmo lado, vai no alvo em que o parceiro acabou de soltar
-  o poder e faz o combo do par. A rede de cada um escolhe a jogada; o ataque é o golpe do elemento, com o efeito dele
-  (queima, molha, prende, atordoa, marca, racha), e com a garra cheia sai o poder (a Corrente salta, a Estrela acerta
-  todos). A luta fica guardada para a reprise de quem entrou. São 5 desafios por dia e um por rival. Quem desafia gasta
-  energia; os outros nunca perdem nada e ganham o troféu se vencerem.
+  na luta, até seis, todos contra todos. A luta é em tempo real, como a defesa: cada um anda pela areia e troca golpes
+  de longe (o golpe do elemento, com o efeito dele: queima, molha, prende, atordoa, marca, racha), e de tantos em tantos
+  golpes sai o poder. A rede de cada um escolhe o jeito a cada 1,6 s, com o que ele sente na hora (o rival, a vantagem,
+  a dor, o parceiro perto): avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai antes) ou
+  recuar. Contam as forças com o equipamento, o elemento, os talentos, as escolhas únicas e o efeito único dos itens.
+  Quem tem laço luta do mesmo lado, vai no alvo do parceiro e faz o combo do par (e o laço cresce). A luta fica guardada
+  para a reprise de quem entrou. São 5 desafios por dia e um por rival. Quem desafia gasta energia; os outros nunca
+  perdem nada e ganham o troféu se vencerem.
 - **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados.
 - **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
   e **Desafiar**.

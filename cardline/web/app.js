@@ -4879,8 +4879,9 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
   return `<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
     <ul class="slist listrows petranch">${rows}</ul></section>
     <p class="kvnote petafter">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
-      leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos (quem tem laço luta do mesmo lado). Cada um usa o golpe e o
-      poder do elemento; quem desafia e perde sai machucado.</p>`;
+      leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos (quem tem laço luta do mesmo lado). A luta é como a defesa:
+      cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
+      as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p>`;
 }
 const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`;
 function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu já despertou (com quem) e as que faltam, só com o elemento
@@ -5832,7 +5833,198 @@ function petGame(game) {  // o diálogo do mini jogo: começa no botão, e o res
 // ---- a luta: a reprise, jogada a jogada, no chão do lugar onde ela aconteceu ----
 const PET_MOVES = { ataca: 'atacou', especial: 'soltou o golpe especial', defende: 'se defendeu', hesita: 'hesitou' };
 const PET_ARENA_FX = { burn: 'queimou', slow: 'molhou', root: 'prendeu', stun: 'atordoou', vuln: 'marcou', crack: 'rachou', push: 'tirou a garra de' };
-function openArena(f) {  // a luta da arena: todos os que entraram em volta da areia, jogada a jogada, com o golpe e o poder de cada um
+// ---- a arena em tempo real (16/11/2026): a reprise como a rodada da defesa, na areia da Arena. Cada um anda pelo caminho
+//    que o servidor guardou (`replay.tracks`), o golpe do elemento voa até o alvo, o poder estoura com o desenho dele, o
+//    combo junta os parceiros, os efeitos ficam em cima de quem levou e o sinal em cima da cabeça diz o jeito que a rede
+//    escolheu (a guarda é a pose). A regra mora no servidor (`petarena.py`); aqui só se desenha.
+const PET_ARENA_COLORS = ['#e0344d', '#3a7ae0', '#4ab05a', '#f2c14e', '#b08be8', '#f08a2c', '#2ec4c4'];  // a cor de cada lado
+const PET_STANCE_SIGN = { ataca: ['vein', '#e0344d'], especial: ['star', '#f2c14e'], hesita: ['sweat', '#4aa3df'] };
+const PET_STANCE_SAY = { ataca: 'avançou', defende: 'levantou a guarda', especial: 'cercou para soltar o poder', hesita: 'recuou' };
+function petArenaAt(track, t) {  // onde ele está no tempo t: entre os pontos guardados, em linha reta
+  if (t <= track[0][0]) return [track[0][1], track[0][2]];
+  for (let i = 1; i < track.length; i++) {
+    const [t1, x1, y1] = track[i], [t0, x0, y0] = track[i - 1];
+    if (t <= t1) { const k = t1 > t0 ? (t - t0) / (t1 - t0) : 1; return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k]; }
+  }
+  const last = track.at(-1);
+  return [last[1], last[2]];
+}
+function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes, por vezes, abre como era)
+  if (!f.replay) { openArenaTurns(f); return; }
+  const F = f.fighters, R = f.replay, sides = F.map(x => x.side), n = F.length, end = R.time;
+  const color = i => PET_ARENA_COLORS[sides[i] % PET_ARENA_COLORS.length];
+  const names = list => { const x = list.map(i => F[i].name); return x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : x[0] || ''; };
+  const downAt = F.map((_, i) => R.downs.find(d => d[1] === i)?.[0] ?? Infinity);
+  $('#dlgbody').innerHTML = `<div class="editcard petfight">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Arena: ${esc(names([0, 1]).replace(' e ', ' × '))}${n > 2 ? ` <small class="muted">e mais ${n - 2}</small>` : ''}</h2>
+    <div class="pethps petarenahps">${F.map((x, i) => `<div class="pethp" data-i="${i}"><span><b><i class="petside" style="--c:${color(i)}"></i> ${esc(x.name)}</b><small class="num"></small></span>
+      <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
+    <div class="petlcd petarenabox" style="background:${PET_SCENES.arena.ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="A luta na arena entre ${esc(names(F.map((_, i) => i)))}"></canvas></div>
+    <p class="petsay" id="pet-fightline" role="status"></p>
+    <p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: quem tem laço luta junto.</p>
+    <div class="actions"><button type="button" class="btn ghost" id="pet-fightfast" aria-pressed="false">2×</button><button type="button" class="btn ghost" id="pet-fightskip">Pular</button></div></div>`;
+  $('#dlg').className = 'dlg';
+  $('#dlgbody').onclick = null;
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const cv = $('#pet-arena'), c = cv.getContext('2d'), box = cv.parentElement.clientWidth, zoom = box >= 640 ? 3 : 2;
+  const W = Math.max(90, Math.floor(box / zoom)), H = PET_H, s = PET_SCENES.arena;
+  cv.width = W; cv.height = H; cv.style.width = `${W * zoom}px`; cv.style.height = `${H * zoom}px`;
+  const copy = src => { const k = document.createElement('canvas'); k.width = src.width; k.height = src.height; k.getContext('2d').drawImage(src, 0, 0); return k; };
+  const ground = copy(petGround('arena', W)), front = copy(petFront('arena', W)), props = petLayout('arena', W);  // uma cópia: a cena de trás guarda a dela
+  const X0 = 18, X1 = W - 18, Y0 = 50, Y1 = H - 28;  // onde ficam os pés: a areia entre a arquibancada e a moldura da frente
+  const px = ([x, y]) => [Math.round(X0 + (X1 - X0) * x / R.field[0]), Math.round(Y0 + (Y1 - Y0) * y / R.field[1])];
+  const at = (i, t) => px(petArenaAt(R.tracks[i], Math.min(t, downAt[i])));
+  const shotDelay = kind => [0, 1, 3, 8].includes(kind) ? .25 : 0;  // o golpe comum voa antes de acertar
+  const A = { base: performance.now(), speed: 1, raf: 0, shake: null, flash: null, said: '', seen: new Set() };
+  const clock = () => calmMotion() ? end + 3 : (performance.now() - A.base) / 1000 * A.speed;
+  const screen = (el, big) => {  // o tremor e o clarão do poder, só nesta tela
+    if (calmMotion()) return;
+    const k = PET_SCREEN[el] || PET_SCREEN.neutro, now = performance.now();
+    if (k.shake) A.shake = { amp: k.shake[0] + (big ? 1 : 0), until: now + k.shake[1] * (big ? 1.4 : 1) };
+    if (k.flash) A.flash = { color: k.flash[0], alpha: Math.min(.7, k.flash[1] * (big ? 1.5 : 1)), ms: k.flash[2], until: now + k.flash[2] };
+  };
+  const line = time => {  // a frase de baixo: o último acontecimento grande (o poder, o combo, quem caiu, o fim)
+    if (time >= end) {
+      const won = f.winners, timeout = end >= 59.8 && F.some((_, i) => !won.includes(i) && downAt[i] === Infinity);
+      return `${names(won)} ${won.length > 1 ? 'venceram' : 'venceu'}${won.includes(f.mine) ? '!' : '.'}${timeout ? ' O tempo acabou, e o lado com mais vida levou.' : ''}`;
+    }
+    let best = null;
+    for (const p of R.powers) if (p[0] <= time && time - p[0] < 2.2) best = { t: p[0], text: `${F[p[1]].name} soltou ${F[p[1]].power_label || 'o poder'}${p[5].length ? ` em ${names(p[5])}` : ''}.` };
+    for (const cb of R.combos) if (cb[0] <= time && time - cb[0] < 2.6) best = { t: cb[0] + .01, text: `Combo ${S.pet?.powers?.combos?.[cb[4]]?.label || ''} de ${names(cb[1])}!`.replace('Combo  ', 'Combo ') };
+    for (const d of R.downs) if (d[0] <= time && time - d[0] < 2.6 && (!best || d[0] >= best.t)) best = { t: d[0], text: `${F[d[1]].name} caiu!` };
+    if (best) return best.text;
+    const mine = f.mine ?? 0, st = R.stances.filter(x => x[1] === mine && x[0] <= time).at(-1);
+    if (time < 1.5) return n > 2 ? `Começou! ${n} na arena, todos contra todos.` : 'Começou!';
+    return st ? `${F[mine].name} ${PET_STANCE_SAY[st[2]] || 'segue'}.` : '';
+  };
+  const draw = () => {
+    const time = clock(), tick = Math.floor(time * 8), over = time >= end, now = performance.now();
+    const hp = F.map((x, i) => R.hp_max[i]), hurtAt = F.map(() => -9), shotAt = F.map(() => -9);
+    for (const [st, from, to, dmg, kind] of R.shots) {
+      const hit = st + shotDelay(kind);
+      if (hit > time) continue;
+      hp[to] = Math.max(0, hp[to] - dmg);
+      if (dmg > 0 && kind !== 4) hurtAt[to] = Math.max(hurtAt[to], hit);
+      if ([0, 1, 2, 3, 8].includes(kind) && from >= 0) shotAt[from] = Math.max(shotAt[from], st);
+    }
+    if (over) F.forEach((_, i) => { if (time >= end) hp[i] = Math.min(hp[i], R.hp[i]); });
+    const shake = A.shake && now < A.shake.until && !calmMotion() ? A.shake.amp : 0;
+    c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, H);
+    c.save();
+    if (shake) c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake));
+    c.drawImage(ground, 0, 0);
+    const things = props.map(o => ({ y: o.y, draw: PET_LIVE.has(o.kind) ? () => PET_PROPS[o.kind](c, o.x, o.y, s, o.r, calmMotion() ? 0 : tick) : () => c.drawImage(petPropCanvas(o.kind, 'arena', s, o.r), o.x - 32, o.y - 60) }));
+    const spot = F.map((_, i) => at(i, time));
+    F.forEach((x, i) => {  // cada um: o anel do lado, a sombra, a pose, a vida em cima e o que o efeito deixou nele
+      const [fx, fy] = spot[i], down = time >= downAt[i], won = over && f.winners.includes(i);
+      const prev = at(i, Math.max(0, time - .2)), moving = !down && !over && Math.hypot(prev[0] - fx, prev[1] - fy) > .4;
+      const stance = R.stances.filter(st => st[1] === i && st[0] <= time).at(-1)?.[2] || 'ataca';
+      const pose = over ? (won ? 'happy' : 'sad') : down ? 'sad' : time - hurtAt[i] < .2 ? 'hurt' : time - shotAt[i] < .25 ? 'attack'
+        : stance === 'defende' ? 'guard' : moving ? 'walk' : 'idle';
+      const foes = F.map((_, j) => j).filter(j => sides[j] !== sides[i] && time < downAt[j]);
+      const near = foes.sort((a, b) => Math.hypot(spot[a][0] - fx, spot[a][1] - fy) - Math.hypot(spot[b][0] - fx, spot[b][1] - fy))[0];
+      const flip = near != null ? spot[near][0] < fx : fx > W / 2;
+      const frames = x.sprite.frames[pose] || x.sprite.frames.idle, frame = frames[(tick >> 1) % frames.length];
+      const hop = won && !calmMotion() ? -((tick >> 1) % 2) * 2 : 0, sx = fx - 12, sy = fy - PET_S + hop, top = sy + petTopRow(x.sprite);
+      things.push({ y: fy, draw: () => {
+        c.globalAlpha = down ? .25 : .6; petDisc(c, color(i), fx, fy, 8, 2); c.globalAlpha = .22; petDisc(c, '#000', fx, fy - 1, 7, 1);
+        c.globalAlpha = down && !over ? .45 : 1;
+        petBlit(c, frame, x.sprite.palette, sx, sy, flip);
+        c.globalAlpha = 1;
+        if (!down) for (const [t0, t1, kind, who] of R.fx) if (who === i && time >= t0 && time < t1) PET_STATUS_FX[kind]?.(c, fx, fy, top, tick);
+        if (!down && !over) {  // a vida, em cima da cabeça
+          const k = hp[i] / R.hp_max[i], bw = 14, by = top - 4;
+          c.globalAlpha = .55; petPx(c, '#000000', fx - bw / 2 - 1, by - 1, bw + 2, 4); c.globalAlpha = 1;
+          petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', fx - bw / 2, by, Math.max(1, Math.round(bw * k)), 2);
+          const st = R.stances.filter(e => e[1] === i && e[0] <= time && time - e[0] < 1.1).at(-1), sign = st && PET_STANCE_SIGN[st[2]];
+          if (sign) petGlyph(c, PET_GLYPHS[sign[0]], fx + 7, by - 8, sign[1]);  // o jeito que a rede acabou de escolher
+        }
+        if (down && time - downAt[i] < .7 && !calmMotion()) {  // a queda: as faíscas do elemento e a nuvenzinha
+          const k = (time - downAt[i]) / .7, col = (PET_EL[x.element] || PET_EL.rocha)[2];
+          c.globalAlpha = 1 - k;
+          for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + i; petPx(c, j % 3 ? col : '#ffffff', fx + Math.cos(a) * 10 * k, fy - 10 + Math.sin(a) * 6 * k - k * 4); }
+          petDisc(c, '#ffffff', fx, fy - 6, 2 + Math.round(k * 5), 1 + Math.round(k * 3));
+          c.globalAlpha = 1;
+        }
+      } });
+    });
+    // os golpes de todo dia: voam em 0,25 s e acertam em 0,15 s; o erro é um sopro; a guarda, um escudo que pisca
+    for (const [st, from, to, dmg, kind] of R.shots) {
+      if (st > time || time > st + .9 || from < 0) continue;
+      const el = PET_SHOT_FX[F[from].element] ? F[from].element : 'neutro', fly = (time - st) / .25;
+      const [ax, ay] = at(from, st), [tx, ty] = at(to, Math.min(time, st + .25)), sy = ay - 12, hy = ty - 10;
+      things.push({ y: 998, draw: () => {
+        if ([0, 1, 3, 8].includes(kind)) {
+          if (fly < 1) PET_SHOT_FX[el](c, ax + (tx > ax ? 6 : -6), sy, tx, hy, fly, tick, kind === 1);
+          else if (kind === 3) { if (fly < 1.6) petPx(c, '#ffffff', tx + 4, hy - 4 - Math.round((fly - 1) * 6), 3, 1); }
+          else if (fly < 1.6) {
+            PET_HIT_FX[el](c, tx, hy, Math.min(1, (time - st - .25) / .15), tick, kind === 1);
+            if (kind === 8) { petPx(c, '#e8ecf4', tx - 6, hy - 6, 1, 9); petPx(c, '#e8ecf4', tx - 5, hy - 7, 1, 1); petPx(c, '#e8ecf4', tx - 5, hy + 3, 1, 1); }
+          }
+        }
+        if (kind === 6 && time - st < .2) petBolt(c, ax, sy, tx, hy, tick, 0);  // a faísca que salta
+        const hit = st + shotDelay(kind), k = time - hit;
+        if (dmg > 0 && k >= 0 && k < .7) {  // o dano, subindo em cima de quem levou
+          const col = kind === 1 ? '#ffe066' : kind === 4 ? '#ff9a4a' : kind === 8 ? '#c8ccd4' : kind === 5 ? '#ffb0ff' : '#ff8a8a';
+          petText(c, `-${Math.round(dmg)}`, tx + ((st * 10) % 7) - 3, ty - 30 - Math.round(k * 8), col);
+        }
+      } });
+    }
+    // os poderes: ele junta a força (0,35 s antes) e o desenho do elemento estoura no alvo; a Corrente salta de um em um
+    for (const [pt, who, gx0, gy0, el, hit] of R.powers) {
+      const [ax, ay] = at(who, pt), [gx, gy] = px([gx0, gy0]);
+      if (time >= pt - .35 && time < pt) { things.push({ y: ay + 1, draw: () => petCharge(c, ax, ay, el, (time - pt + .35) / .35, tick) }); continue; }
+      if (time < pt || time >= pt + 1.3) continue;
+      const pp = (time - pt) / 1.3, key = `p${pt}:${who}`;
+      if (!A.seen.has(key)) { A.seen.add(key); screen(el); }
+      const chain = hit.slice(1).map(j => { const [x, y] = at(j, pt); return [x, y - 8]; });
+      things.push({ y: gy + 3, draw: () => petPowerFx(el)(c, gx, gy, pp, tick, .65, el === 'raio' ? null : [ax, ay - 12], chain) });
+    }
+    // os combos: os feixes de quem soltou junto até o ponto e o estouro nas duas cores
+    for (const [ct, group, cx0, cy0, key] of R.combos) {
+      if (time < ct || time >= ct + 1.6) continue;
+      const [e1, e2] = key.split('+'), [gx, gy] = px([cx0, cy0]), pp = (time - ct) / 1.6, seen = `c${ct}`;
+      if (!A.seen.has(seen)) { A.seen.add(seen); screen(e2 === 'neutro' ? e1 : e2, true); }
+      things.push({ y: 997, draw: () => {
+        if (pp < .35) for (const g of group) { const [ax, ay] = at(g, ct); petRay(c, ax, ay - 12, gx, gy - 6, (PET_EL[F[g].element] || ['', '', '#fff6c0', '#ffffff'])[3]); }
+        petComboFx(c, gx, gy, pp, tick, e1, e2, .9);
+      } });
+    }
+    things.sort((a, b) => a.y - b.y).forEach(o => o.draw());
+    c.drawImage(front, 0, 0);
+    c.restore();
+    const fl = A.flash, left = fl ? fl.until - now : 0;
+    if (left > 0 && !calmMotion()) { c.globalAlpha = fl.alpha * left / fl.ms; petPx(c, fl.color, 0, 0, W, H); c.globalAlpha = 1; }
+    F.forEach((x, i) => {  // a lista em cima: a vida de cada um
+      const el = document.querySelector(`.pethp[data-i="${i}"]`);
+      if (!el) return;
+      const text = `${Math.round(hp[i])}/${R.hp_max[i]}`, num = el.querySelector('small');
+      if (num.textContent !== text) num.textContent = text;
+      el.querySelector('.petstatbar i').style.width = `${hp[i] / R.hp_max[i] * 100}%`;
+      el.classList.toggle('down', time >= downAt[i]);
+    });
+    const say = line(time);
+    if (say !== A.said) { A.said = say; $('#pet-fightline').textContent = say; }
+    $('#pet-fightskip').textContent = over ? 'Ver de novo' : 'Pular';
+    return time;
+  };
+  const loop = () => {
+    if (!cv.isConnected || !$('#dlg').open) return;
+    const time = draw();
+    if (time < end + 2.5 && !calmMotion()) A.raf = requestAnimationFrame(loop);
+  };
+  const play = from => { cancelAnimationFrame(A.raf); A.base = performance.now() - from * 1000 / A.speed; A.seen.clear(); loop(); };
+  $('#pet-fightskip').onclick = () => play(clock() >= end ? 0 : end + .01);
+  $('#pet-fightfast').onclick = e => {  // o dobro da velocidade, sem pular o que já passou
+    const t = clock();
+    A.speed = A.speed === 1 ? 2 : 1;
+    e.currentTarget.setAttribute('aria-pressed', String(A.speed === 2));
+    play(Math.min(t, end + 2.5));
+  };
+  play(0);
+}
+function openArenaTurns(f) {  // a luta da arena de antes (até 16/11/2026), jogada a jogada, todos em volta da areia
   const AW = 132, AH = 64, F = f.fighters, n = f.turns.length, scene = PET_SCENES.arena, sides = F.map(x => x.side);
   const team = new Set(sides.filter((s, i) => sides.indexOf(s) !== i));  // os lados com mais de um (os parceiros)
   const cols = Math.max(2, Math.ceil(F.length / 2)), at = F.map((_, i) => {  // duas fileiras: atrás e na frente
