@@ -2142,5 +2142,5 @@ no painel da fala.
   assombração, as lamelas e o anel do cogumelo, as faixas da carapaça do tatu, a concha em espiral e o rastro da lesma.
 - **O mapa ilustrado** (16/11/2026): as serras em dois planos com o céu atrás e os pinheiros no sopé, o vulcão com a face
   acesa, a fumaça e o chão rachado, os penhascos da gruta em degraus com cachos de cristal, a mata em tufos, morrinhos e
-  canteiros na grama, o mar com o raso e as cristas, a rosa dos ventos e a moldura escurecida. Na largura do computador
-  passa um rio da serra ao mar, com ponte onde o caminho cruza; no celular ele sai, porque o mapa fica apertado.
+  canteiros na grama, o mar com o raso e as cristas, a rosa dos ventos e a moldura escurecida. Um rio da serra ao mar
+  ficou de fora: com ~215 pontos de largura não cabe entre a Praça, o Campo e o píer.
