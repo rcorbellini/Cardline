@@ -2437,6 +2437,11 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petfight .petlcd { padding: 8px 0; }
 .petarena { width: 216px; height: 96px; image-rendering: pixelated; }
 @media (min-width: 440px) { .petarena { width: 288px; height: 128px; } }
+.petarena.wide { width: 264px; height: 128px; }  /* a arena, com até seis em volta da areia */
+@media (min-width: 440px) { .petarena.wide { width: 396px; height: 192px; } }
+.petarenahps { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.pethp.down { opacity: .5; }
+.petside { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); vertical-align: middle; }
 .petfight .petwhere { margin: 0; text-align: center; }
 /* o mini jogo do treino: o tamanho vem do app.js (um número inteiro de vezes); o dedo não rola nem seleciona a tela */
 .petgame .petlcd { padding: 8px; }

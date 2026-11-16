@@ -1776,6 +1776,16 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   colado no cristal (alcança os quatro lados só de perto) e os dos amigos ficam nas diagonais. Medido com forças em 150:
   sozinho para no 10, em quatro no 43 (na Praça, 30 e 49). É o lugar onde ir em grupo mais compensa. Fica fora do sorteio
   do chefão de evento.
+- **A Arena** (16/11/2026, o dono: "o duelo precisa ser em uma região do mapa... deve ter os poderes e ataque... se mais
+  pessoas forem pra lá, mais pessoas participam"): desafiar leva o seu para a Arena, e a luta (`petarena.py`) junta quem
+  desafiou, quem foi desafiado e quem mais está acordado lá (das contas que quem desafia pode ver), até seis. A rede
+  continua escolhendo a jogada, mas sozinha ela quase nunca escolhe o poder: com a garra cheia (80, antes com
+  inteligência), o ataque vira o poder. Na arena a vida é o dobro e a garra começa em 40, para a luta durar o bastante e o
+  poder sair umas vezes. Os efeitos da defesa viram vezes: queimando perde vida no começo da vez, molhado é mais fácil de
+  acertar, preso não segura a guarda, atordoado perde a vez, marcado leva mais, rachado defende menos. Os laços decidem
+  os lados (os parceiros não se batem e fazem combo), e quem desafiou e quem foi desafiado nunca ficam juntos. Quem
+  entra sem ser chamado ganha o diário e a reprise, mas não recebe aviso, para não virar spam. As lutas antigas, de
+  dois, continuam abrindo como eram.
 
 A nona rodada (12/11/2026, o dono: "os lugares precisam ser um mapa, e o local de treino precisa ser um lugar,
 deslocar pra lugar não deve gastar energia, o seu rancho pode ter itens (gacha)…, os monstros inimigos principalmente os

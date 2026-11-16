@@ -1324,6 +1324,10 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
            stone: ['#1c182a', '#35304a', '#514869', '#73698f', '#968cb4'], bloom: ['#8be8e0', '#c79bf2', '#7fb4ff'], back: ['spike', 'crystal', 'spike', 'boulder'],
            side: ['crystal', 'torch', 'rock'], decor: ['glowshroom', 'rock', 'puddle', 'glowshroom'], features: [['cavepool', .64, 104], ['torch', .9, 58]],
            dark: .12, life: 'glow', backdrop: 'teto', moss: true },
+  arena: { ground: ['#c9a66c', '#b8945c', '#dcbb86'], leaf: ['#1f4127', '#34743f', '#4b9a55', '#72c067', '#9fdc84'], wood: ['#3e2716', '#6b4a2c', '#8a5f3a', '#a97c50'],
+           stone: ['#3e3830', '#6b6358', '#948a7c', '#bcb3a5', '#ddd6ca'], bloom: ['#e0344d', '#f2c14e', '#3a7ae0', '#4ab05a'],
+           back: ['flag', 'torch', 'flag', 'torch'], side: ['barrel', 'torch', 'crate'], decor: ['tuft', 'rock', 'tuft'], features: [],
+           life: 'dust', backdrop: 'arquibancada' },
   forte: { ground: ['#8f8a7c', '#7f7a6c', '#a39e90'], leaf: ['#1f3a24', '#2f5a34', '#3f7a44', '#5f9a5a', '#8fc07a'], wood: ['#2e1e10', '#4a3220', '#5f4126', '#7e5a38'],
            stone: ['#2e2c30', '#56525a', '#7c7882', '#a8a4ae', '#d2ced8'], bloom: ['#c0453d', '#3a7ae0', '#f2c14e'], back: ['flag', 'torch', 'flag', 'boulder'],
            side: ['crate', 'torch', 'barrel'], decor: ['rock', 'tuft', 'rock'], features: [], life: 'dust', backdrop: 'paredao', gravel: true },
@@ -3493,10 +3497,10 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
 const PET_MAP_H = 120;
 const PET_MAP = {  // onde fica cada lugar: x em fração da largura, y em pixels do desenho (0 a 120)
   rancho: [.32, 60], praca: [.53, 71], campo: [.7, 48], vulcao: [.87, 25], praia: [.6, 98], bosque: [.1, 62], pico: [.43, 22],
-  gruta: [.9, 72], pedreira: [.23, 88], forte: [.77, 87], trilha: [.035, 37], ruinas: [.17, 15], ilha: [.92, 112],
+  gruta: [.9, 72], pedreira: [.23, 88], forte: [.77, 87], arena: [.38, 40], trilha: [.035, 37], ruinas: [.17, 15], ilha: [.92, 112],
 };
 const PET_TO = { rancho: 'o rancho', praca: 'a praça', campo: 'o campo', vulcao: 'o vulcão', praia: 'a praia', bosque: 'o bosque', pico: 'o pico',
-                 gruta: 'a gruta', pedreira: 'a pedreira', forte: 'o forte' };
+                 gruta: 'a gruta', pedreira: 'a pedreira', forte: 'o forte', arena: 'a arena' };
 const petMapAt = (k, W) => [Math.round(PET_MAP[k][0] * W), PET_MAP[k][1]];
 const petCoast = x => 101 + Math.round(Math.sin(x / 9) * 1.5 + Math.sin(x / 23 + 1) * 2.5);  // onde a areia encontra o mar
 function petMapPaint(W) {  // o terreno parado, pintado uma vez por largura
@@ -3595,6 +3599,11 @@ function petMapPaint(W) {  // o terreno parado, pintado uma vez por largura
   petPx(c, '#3a2414', rx - 10, ry - 5, 10, 8); petPx(c, '#c9a36b', rx - 9, ry - 4, 8, 6); petPx(c, '#3a2414', rx - 6, ry - 1, 2, 3);
   for (let r = 0; r < 4; r++) petPx(c, r === 3 ? '#5e1c18' : '#c0453d', rx - 11 + r, ry - 9 + r, 12 - 2 * r, 1);
   for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) { petPx(c, '#6b4a2c', rx + 2 + i * 2, ry - 4 + k * 3, 1, 2); petPx(c, '#4fa055', rx + 2 + i * 2, ry - 5 + k * 3, 1, 1); }
+  // a Arena: o anel de arquibancada de madeira, a areia no meio e as bandeirinhas
+  { const [ax, ay] = at('arena');
+    petDisc(c, '#3e2716', ax, ay, 12, 7); petDisc(c, '#8a5f3a', ax, ay, 11, 6); petDisc(c, '#dcbb86', ax, ay, 7, 4); petDisc(c, '#c9a66c', ax, ay + 1, 6, 3);
+    for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2; if (a % 2) petPx(c, '#5a3a20', ax + Math.round(Math.cos(t) * 9), ay + Math.round(Math.sin(t) * 5)); }
+    for (const [dx, col] of [[-12, '#e0344d'], [12, '#3a7ae0'], [0, '#f2c14e']]) { petPx(c, '#2a2420', ax + dx, ay - 11 + (dx ? 4 : 0), 1, 5); petPx(c, col, ax + dx + 1, ay - 11 + (dx ? 4 : 0), 3, 2); } }
   // o Forte: a muralha quadrada de pedra, as torres nos cantos, a bandeira e o cristal no meio
   { const [fx, fy] = at('forte');
     petPx(c, '#2e2c30', fx - 11, fy - 8, 23, 16); petPx(c, '#7c7882', fx - 10, fy - 7, 21, 14); petPx(c, '#a39e90', fx - 7, fy - 4, 15, 8);
@@ -3899,8 +3908,9 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
       <button type="button" class="btn ghost small" data-pet-fight="${x.id}"${x.can_fight ? '' : ' disabled'}>Desafiar</button></span></li>`).join('');
   return `<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
     <ul class="slist listrows petranch">${rows}</ul></section>
-    <p class="kvnote petafter">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. A luta
-      acontece onde o desafiado está, e o elemento de cada um pesa: quem desafia e perde sai machucado.</p>`;
+    <p class="kvnote petafter">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
+      leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos (quem tem laço luta do mesmo lado). Cada um usa o golpe e o
+      poder do elemento; quem desafia e perde sai machucado.</p>`;
 }
 const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`;
 function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu já despertou (com quem) e as que faltam, só com o elemento
@@ -4503,9 +4513,103 @@ function petGame(game) {  // o diálogo do mini jogo: começa no botão, e o res
 
 // ---- a luta: a reprise, jogada a jogada, no chão do lugar onde ela aconteceu ----
 const PET_MOVES = { ataca: 'atacou', especial: 'soltou o golpe especial', defende: 'se defendeu', hesita: 'hesitou' };
+const PET_ARENA_FX = { burn: 'queimou', slow: 'molhou', root: 'prendeu', stun: 'atordoou', vuln: 'marcou', crack: 'rachou', push: 'tirou a garra de' };
+function openArena(f) {  // a luta da arena: todos os que entraram em volta da areia, jogada a jogada, com o golpe e o poder de cada um
+  const AW = 132, AH = 64, F = f.fighters, n = f.turns.length, scene = PET_SCENES.arena, sides = F.map(x => x.side);
+  const team = new Set(sides.filter((s, i) => sides.indexOf(s) !== i));  // os lados com mais de um (os parceiros)
+  const cols = Math.max(2, Math.ceil(F.length / 2)), at = F.map((_, i) => {  // duas fileiras: atrás e na frente
+    const row = i % 2, k = Math.floor(i / 2), w = AW / cols;
+    return [Math.round(w * k + w / 2 - 12 + (row ? 6 : -6)), row ? 34 : 8];
+  });
+  const names = list => { const x = list.map(i => F[i].name); return x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : x[0] || ''; };
+  $('#dlgbody').innerHTML = `<div class="editcard petfight">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Arena: ${esc(names([0, 1]).replace(' e ', ' × '))}${F.length > 2 ? ` <small class="muted">e mais ${F.length - 2}</small>` : ''}</h2>
+    <div class="pethps petarenahps">${F.map((x, i) => `<div class="pethp" data-i="${i}"><span><b>${esc(x.name)}${team.has(x.side) ? ` <i class="petside" style="--c:${['#e0344d', '#3a7ae0', '#4ab05a', '#f2c14e', '#b08be8', '#f08a2c'][x.side % 6]}" title="do mesmo lado que o parceiro"></i>` : ''}</b><small class="num"></small></span>
+      <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
+    <div class="petlcd" style="background:${scene.ground[0]}"><canvas id="pet-arena" class="petarena wide" width="${AW}" height="${AH}" role="img" aria-label="A luta na arena entre ${esc(names(F.map((_, i) => i)))}"></canvas></div>
+    <p class="petsay" id="pet-fightline" role="status"></p>
+    <p class="kvnote petwhere">Na Arena: todos contra todos; quem tem laço luta do mesmo lado. Com a garra cheia, o ataque vira o poder.</p>
+    <div class="actions"><button type="button" class="btn ghost" id="pet-fightskip">Pular</button></div></div>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = null;
+  if (!$('#dlg').open) $('#dlg').showModal();
+  const cv = $('#pet-arena'), ctx = cv.getContext('2d');
+  let step = -1, timer = null, t0 = 0, raf = 0;
+  const draw = (prog = 1) => {
+    const turn = f.turns[Math.min(step, n - 1)], over = step >= n, rnd = petRng(f.id || 1), tick = Math.floor(prog * 10);
+    const hp = step < 0 ? F.map(x => x.hp) : turn.hp;
+    ctx.clearRect(0, 0, AW, AH);
+    for (let i = 0; i < 160; i++) petPx(ctx, scene.ground[1 + i % 2], Math.floor(rnd() * AW), Math.floor(rnd() * AH), i % 5 ? 1 : 2, 1);
+    petDisc(ctx, scene.ground[2], AW / 2, AH / 2 + 4, 52, 22); petDisc(ctx, scene.ground[0], AW / 2, AH / 2 + 4, 48, 19);  // a areia do meio
+    const live = turn && !over && step >= 0, acting = live ? turn.who : -1, struck = new Set(live && turn.hit ? [turn.to, ...(turn.extra || []).map(e => e[0])] : []);
+    F.forEach((x, i) => {
+      const down = hp[i] <= 0, won = over && f.winners.includes(i);
+      const pose = over ? (won ? 'happy' : 'sad') : down ? 'sad' : i === acting ? (turn.move === 'defende' ? 'guard' : ['hesita', 'tonto', 'queimou'].includes(turn.move) ? 'hurt' : 'attack') : struck.has(i) ? 'hurt' : 'idle';
+      const frames = x.sprite.frames[pose] || x.sprite.frames.idle, [bx, by] = at[i];
+      let dx = 0, dy = 0;
+      if (i === acting && pose === 'attack' && turn.to != null) { const [tx, ty] = at[turn.to], k = Math.sin(Math.min(1, prog) * Math.PI) * 6; dx = Math.sign(tx - bx) * k; dy = Math.sign(ty - by) * k / 2; }
+      ctx.globalAlpha = .22; petDisc(ctx, '#000', bx + 12, by + 23, 7, 1); ctx.globalAlpha = down && !over ? .4 : 1;
+      petBlit(ctx, frames[0], x.sprite.palette, Math.round(bx + dx), Math.round(by + dy), bx > AW / 2);
+      ctx.globalAlpha = 1;
+      const el = document.querySelector(`.pethp[data-i="${i}"]`);
+      el.querySelector('small').textContent = `${hp[i]}/${x.hp}`;
+      el.querySelector('.petstatbar i').style.width = `${hp[i] / x.hp * 100}%`;
+      el.classList.toggle('down', down);
+    });
+    if (live && turn.hit && !calmMotion()) {  // o golpe: o poder grande (ou o combo) no alvo, com a corrente até os outros; o golpe comum, o estalo
+      const me = F[turn.who], [ax, ay] = at[turn.who], [tx, ty] = at[turn.to], chain = (turn.extra || []).map(([j]) => [at[j][0] + 12, at[j][1] + 20]);
+      if (turn.combo) { const [e1, e2] = turn.combo.split('+'); petComboFx(ctx, tx + 12, ty + 22, prog, tick, e1, e2, .7); }
+      else if (turn.move === 'especial') petPowerFx(me.element || 'neutro')(ctx, tx + 12, ty + 22, prog, tick, .7, [ax + 12, ay + 12], chain);
+      else if (PET_HIT_FX[me.element]) PET_HIT_FX[me.element](ctx, tx + 12, ty + 12, prog, tick, false);
+      if (prog > .3) petText(ctx, `-${turn.dmg}`, tx + 12, ty - 2 - Math.round(prog * 4), '#ff8a8a');
+      for (const [j, d] of turn.extra || []) if (prog > .4) petText(ctx, `-${d}`, at[j][0] + 12, at[j][1] - 2, '#ffb08a');
+    }
+    if (live && turn.burn && prog < .8) petText(ctx, `-${turn.burn}`, at[turn.who][0] + 12, at[turn.who][1] - 2, '#ff9a4a');
+    let line = '';
+    if (over) line = `${names(f.winners)} ${f.winners.length > 1 ? 'venceram' : 'venceu'}${f.winners.includes(f.mine) ? '!' : '.'}`;
+    else if (step < 0) line = F.length > 2 ? `Começou! ${F.length} na arena.` : 'Começou!';
+    else {
+      const me = F[turn.who].name, foe = turn.to != null ? F[turn.to].name : '';
+      const burn = turn.burn ? ` ${me} queimou (−${turn.burn}).` : '';
+      if (turn.move === 'tonto') line = `${me} está tonto e perdeu a vez.${burn}`;
+      else if (turn.move === 'queimou') line = `${me} queimou e caiu.`;
+      else if (turn.move === 'defende') line = `${me} se defendeu.${burn}`;
+      else if (turn.move === 'hesita') line = `${me} hesitou.${burn}`;
+      else {
+        const what = turn.combo ? `fez o combo ${S.pet?.powers?.combos?.[turn.combo]?.label || ''} com o parceiro em ${foe}`.replace('  ', ' ')
+          : turn.move === 'especial' ? `soltou o poder ${F[turn.who].power_label} em ${foe}` : `atacou ${foe}`;
+        const fx = (turn.fx || []).map(k => PET_ARENA_FX[k]).filter(Boolean), extra = (turn.extra || []).map(([j]) => F[j].name);
+        line = `${burn ? `${burn.trim()} ` : ''}${me} ${what}${turn.hit ? `: −${turn.dmg}` : ' e errou'}.`
+          + (fx.length ? ` ${fx.includes('tirou a garra de') ? `${foe} perdeu garra.` : `${fx.join(' e ').replace(/^./, c => c.toUpperCase())} ${foe}.`}` : '')
+          + (extra.length ? ` Pegou também ${names((turn.extra || []).map(([j]) => j))}.` : '')
+          + (turn.edge > 0 ? ' O elemento ajudou.' : turn.edge < 0 ? ' O elemento atrapalhou.' : '');
+      }
+      if (turn.down?.length) line += ` ${names(turn.down)} ${turn.down.length > 1 ? 'caíram' : 'caiu'}!`;
+    }
+    $('#pet-fightline').textContent = line;
+    $('#pet-fightskip').textContent = over ? 'Ver de novo' : 'Pular';
+  };
+  const stop = () => { clearInterval(timer); timer = null; cancelAnimationFrame(raf); };
+  const animate = () => { const prog = Math.min(1, (performance.now() - t0) / 650); draw(prog); if (prog < 1 && cv.isConnected) raf = requestAnimationFrame(animate); };
+  const play = () => {
+    stop();
+    step = calmMotion() ? n : -1;
+    draw();
+    if (step >= n) return;
+    timer = setInterval(() => {
+      if (!cv.isConnected || !$('#dlg').open) { stop(); return; }
+      step++; t0 = performance.now(); cancelAnimationFrame(raf); animate();
+      if (step >= n) { clearInterval(timer); timer = null; }
+    }, 1100);
+  };
+  $('#pet-fightskip').onclick = () => { if (step >= n) play(); else { stop(); step = n; draw(); } };
+  play();
+}
 async function openFight(id, data = null) {
   let f = data;
   try { f = f || await api(`/api/pet/battles/${id}`); } catch (e) { notice(e.message); return; }
+  if (f.arena) { openArena(f); return; }
   const AW = 72, AH = 32, sides = ['a', 'b'], scene = PET_SCENES[f.place];
   const edge = f.a.power && f.b.power && Math.abs(f.a.power - f.b.power) > .01 ? (f.a.power > f.b.power ? 'a' : 'b') : null;  // quem o elemento e o lugar ajudam (as lutas antigas não guardam)
   const where = [f.place_label ? `Em ${f.place_label}.` : '', edge ? `O elemento favorece ${f[edge].name}.` : f.place_label ? 'Nenhum elemento leva vantagem.' : ''].filter(Boolean).join(' ');

@@ -45,7 +45,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petlook, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlook, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -297,6 +297,8 @@ PLACES = {
     "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá afinidade com o Raio e mel."},
     "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá afinidade com a Sombra e amoras."},
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá afinidade com a Rocha e castanhas."},
+    "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem desafia vem para cá, e quem já está aqui acordado entra na luta. "
+                                        "Quem tem laço luta do mesmo lado."},
     "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
                                         "Sozinho, ele segura o cristal de perto; os amigos, nas pontas, seguram os lados mais longe."},
 }
@@ -315,7 +317,7 @@ CLIMATE = {
     "vulcao": {"calor": 5, "sol": 2, "nublado": 2, "vento": 1}, "praia": {"sol": 4, "chuva": 2, "vento": 2, "tempestade": 1},
     "bosque": {"chuva": 3, "nevoa": 3, "sol": 3, "nublado": 1}, "pico": {"neve": 4, "tempestade": 3, "vento": 2, "sol": 1},
     "gruta": {"nevoa": 5, "nublado": 3, "chuva": 1}, "pedreira": {"sol": 3, "vento": 3, "calor": 2, "nublado": 2},
-    "forte": {"sol": 3, "nublado": 3, "vento": 2, "chuva": 2},
+    "forte": {"sol": 3, "nublado": 3, "vento": 2, "chuva": 2}, "arena": {"sol": 4, "nublado": 3, "vento": 2, "chuva": 1},
 }
 LIKES = {
     "brasa": {"calor": 1, "sol": 1, "chuva": -1, "neve": -1, "tempestade": -1}, "mare": {"chuva": 1, "tempestade": 1, "calor": -1},
@@ -2837,59 +2839,81 @@ def simulate(a: dict, b: dict, now: float, salt: int) -> tuple[str, list[dict]]:
     return ("a" if left["a"] > left["b"] else "b"), log  # no empate vence quem foi desafiado
 
 
+ARENA = "arena"
+
+
 def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | None = None) -> int:
-    """Desafia o bichinho de outra conta, no lugar onde ele está. A luta acontece na hora, sem o outro dono: quem
-    desafia gasta energia e arrisca a alegria e um pouco da saúde; quem é desafiado só pode ganhar (o troféu, a alegria).
-    Os dois aprendem com o resultado."""
+    """Desafia o bichinho de outra conta. O seu vai para a arena (ir não gasta energia), o outro é chamado para lá, e
+    quem mais está acordado na arena entra na luta, todos contra todos (`petarena`). Quem desafia gasta energia e arrisca
+    a alegria e um pouco da saúde; os outros só podem ganhar (o troféu, a alegria). Todos aprendem com o resultado."""
     now = _ts(now)
     rival, theirs = _visible(con, user, pet_id, now)
     me, mine = _mine(con, user.id, now)
     block = _fight_block(con, me, mine, rival, theirs, now)
     if block:
         raise Limit(block)
-    arena = theirs["place"] if theirs["place"] in PLACES else "rancho"
-    a = _fighter(me, mine, PLACES[arena].get("element"), petgear.worn(con, me["id"]))
-    b = _fighter(rival, theirs, PLACES[arena].get("element"), petgear.worn(con, rival["id"]))
+    went = mine["place"] != ARENA
+    if went:
+        _travel(con, me, mine, ARENA, now)
+    ids = feed.visible(con, user) - {user.id, rival["user_id"]}
+    crowd: list[tuple[sqlite3.Row, dict]] = []
+    if ids:
+        for other in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? AND user_id IN ({','.join('?' * len(ids))}) ORDER BY id",
+                                 (ARENA, *ids)).fetchall():
+            st = _open(other, now)
+            if not st["dead"] and not asleep(st, now) and not st.get("trip") and len(crowd) < petarena.MAX - 2:
+                crowd.append((other, st))
+    people = [(me, mine), (rival, theirs), *crowd]
+    fighters = [_fighter(r, st, None, petgear.worn(con, r["id"])) for r, st in people]
+    side = petarena.sides(fighters)
     salt = con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0]
-    winner, log = simulate(a, b, now, salt)
-    won = winner == "a"
-    before = stage_of(mine["xp"])[0]
-    for f, reward in ((a, .3 if won else -.3), (b, -.3 if won else .3)):  # o que deu certo fica, o que deu errado enfraquece
-        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], reward)
+    stages = [stage_of(st["xp"])[0] for _, st in people]
+    winners, log = petarena.brawl(fighters, side, now, salt)
+    won = 0 in winners
+    for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
+        f["state"]["learned"] = petbrain.learn(f["state"]["learned"], f["trace"], .3 if i in winners else -.3)
     mine["energy"] = _clamp(mine["energy"] - FIGHT_ENERGY)
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1
-    mine["wins" if won else "losses"] += 1
-    theirs["losses" if won else "wins"] += 1
     if won:
-        mine["trophies"] += 1
         mine["respect"] = _clamp(mine["respect"] + 2)
     else:
         mine["health"] = max(min(mine["health"], 20.0), mine["health"] - 6)  # apanhar machuca, mas não mata
-        theirs["trophies"] += 1
-        theirs["joy"] = _clamp(theirs["joy"] + 3)
-        theirs["coins"] += 2
+    for i, (_, st) in enumerate(people):
+        st["wins" if i in winners else "losses"] += 1
+        if i in winners:
+            st["trophies"] += 1
+            if i:  # quem não desafiou só ganha
+                st["joy"] = _clamp(st["joy"] + 3)
+                st["coins"] += 2
     _stim(theirs, "rival", .6, now)
-    revenge = _rivalry(me, mine, rival, theirs) if won else _rivalry(rival, theirs, me, mine)
-    snap = {k: {"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"],
-                "element2": f["element2"], "stage": stage, "form": f["state"]["form"], "style": f["state"]["style"],
-                "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
-                "rarity": f["state"].get("rarity", "comum"), "quirks": f["state"].get("quirks"), "marks": marks(f["state"]),
-                "origin": f["state"].get("origin"), "hp": f["hp_max"], "power": matchup(f, g)}
-            for k, f, g, stage in (("a", a, b, before), ("b", b, a, stage_of(theirs["xp"])[0]))}
+    revenge = _rivalry(me, mine, rival, theirs) if won and 1 not in winners else _rivalry(rival, theirs, me, mine) if 1 in winners and not won else None
+    snaps = [{"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"], "user": f["row"]["user_id"],
+              "element2": f["element2"], "stage": stages[i], "form": f["state"]["form"], "style": f["state"]["style"],
+              "form2": f["state"]["form2"], "body": f["state"]["body"], "shiny": f["state"]["shiny"], "gear": _art(f["item"]),
+              "rarity": f["state"].get("rarity", "comum"), "quirks": f["state"].get("quirks"), "marks": marks(f["state"]),
+              "origin": f["state"].get("origin"), "hp": f["hp_max"], "side": side[i]}
+             for i, f in enumerate(fighters)]
     who = f"@{user.handle}" if user.handle else (user.name or "alguém")
+    names = _names([r["name"] for r, _ in crowd]) if crowd else ""
     with con:
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                          (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], winner,
-                           json.dumps({"a": snap["a"], "b": snap["b"], "place": arena, "turns": log})))
+                          (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
+                           json.dumps({"fighters": snaps, "place": ARENA, "turns": log, "winners": winners,
+                                       "users": sorted({r["user_id"] for r, _ in people})})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
-        _event(con, me, "battle", f"{me['name']} desafiou {rival['name']} e {'venceu' if won else 'perdeu'}.", now, link=link)
-        told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'perdeu' if won else 'venceu'}."
+        also = f", com {names} na arena" if crowd else ""
+        _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{also} e {'venceu' if won else 'perdeu'}.", now, link=link)
+        told = f"{me['name']} (de {who}) desafiou {rival['name']} na arena, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
         _event(con, rival, "battle", told, now, link=link)
+        for i, (r, st) in enumerate(crowd, start=2):
+            _event(con, r, "battle", f"{r['name']} entrou na luta da arena entre {me['name']} e {rival['name']} e "
+                                     f"{'venceu' if i in winners else 'perdeu'}.", now, link=link)
+            _save(con, r, st, now)
         if revenge:
             _event(con, me if won else rival, "rival", revenge, now, link=link)
-        _grow(con, me, mine, before, now)
+        _grow(con, me, mine, stages[0], now)
         _save(con, me, mine, now)
         _save(con, rival, theirs, now)
         notify.add(con, rival["user_id"], "pet", told, link=link)
@@ -2912,10 +2936,22 @@ def _rivalry(winner: sqlite3.Row, won_state: dict, loser: sqlite3.Row, lost_stat
 def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dict:
     """A luta para a reprise: só as duas contas dela veem."""
     row = con.execute("SELECT * FROM pet_battles WHERE id = ?", (battle_id,)).fetchone()
-    if row is None or user.id not in (row["a_user"], row["b_user"]):
+    data = json.loads(row["log"]) if row else {}
+    if row is None or user.id not in {row["a_user"], row["b_user"], *data.get("users", [])}:
         raise LookupError("Essa luta não existe.")
-    data, people = json.loads(row["log"]), {}
+    people: dict = {}
     poses = ("idle", "attack", "guard", "hurt", "happy", "sad")
+    if "fighters" in data:  # a luta da arena: todos os que entraram
+        for f in data["fighters"]:
+            f["owner"] = feed._person(con, f.pop("user"), people)
+            f["element_label"] = ELEMENTS[f["element"]]["label"]
+            f["power_label"] = petpower.power(f["element"])["label"]
+            f["sprite"] = petart.sprite(f.pop("seed"), f["element"], f["stage"], f["form"], poses, f.get("style"), f.get("form2"),
+                                        f.get("element2"), f.get("body"), f.get("shiny", False), f.pop("gear", None), f.get("rarity", "comum"),
+                                        f.pop("quirks", None), f.pop("marks", None), f.pop("origin", None))
+        mine = next((i for i, f in enumerate(data["fighters"]) if f["owner"] and f["owner"].get("id") == user.id), 0)
+        return {"id": row["id"], "at": row["at"], "arena": True, "mine": mine, "winner": row["winner"], "place": ARENA, "place_label": PLACES[ARENA]["label"],
+                "fighters": data["fighters"], "turns": data["turns"], "winners": data["winners"]}
     for key, owner in (("a", row["a_user"]), ("b", row["b_user"])):
         f = data[key]
         f["owner"] = feed._person(con, owner, people) if owner else None
