@@ -15,6 +15,8 @@
   --vid-l: 58%; --vid-c: 0.2;  /* a cor de cada vídeo no gráfico das redes: só o matiz muda (videoColor) */
   --dot-ring: var(--panel);  /* o anel dos pontos do gráfico, para descolar da linha */
   --danger: #c0392b;  /* fundo de ação destrutiva, texto branco */
+  /* as cores da raridade (o bichinho): a escada de sempre dos jogos (verde, azul, roxo, dourado), mais escuras no claro */
+  --rar-incomum: #2f8f3c; --rar-raro: #2a6fc4; --rar-epico: #8a3fd0; --rar-lendario: #b87a00;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -28,6 +30,7 @@
     --vid-l: 72%; --vid-c: 0.19;
     --danger: #c43d3d;
     --lcd-bg: #b7c29c;
+    --rar-incomum: #6ad476; --rar-raro: #6aaaf0; --rar-epico: #c58af4; --rar-lendario: #f6c64a;
     color-scheme: dark;
   }
 }
@@ -41,6 +44,7 @@
   --vid-l: 72%; --vid-c: 0.19;
   --danger: #c43d3d;
   --lcd-bg: #b7c29c;
+  --rar-incomum: #6ad476; --rar-raro: #6aaaf0; --rar-epico: #c58af4; --rar-lendario: #f6c64a;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -3103,3 +3107,62 @@ button.c3d { padding: 0; border: 0; background: none; cursor: pointer; font: inh
 .ed-stage.split-v .ed-vid[data-turn="90"], .ed-stage.split-v .ed-vid[data-turn="270"] { translate: -50% calc(-50% - 25cqh); }
 .ed-stage.split-h .ed-frame, .ed-stage.split-h .ed-vid:not([data-turn="90"]):not([data-turn="270"]) { translate: -25cqw 0; }
 .ed-stage.split-h .ed-vid[data-turn="90"], .ed-stage.split-h .ed-vid[data-turn="270"] { translate: calc(-50% - 25cqw) -50%; }
+
+/* ---- a raridade com cara própria (16/11/2026, o dono: "identidade visual dos itens épicos e dos pets épicos precisa ser
+   diferente, pra dar de fato a sensação de ter algo único"). A linha (o item, o bichinho, o talento) ganha o fundo na cor
+   da raridade; o épico brilha e passa um reflexo; o lendário pulsa em dourado, com as faíscas. Com "reduzir movimento",
+   fica a cor, sem o movimento */
+.prar { --rar: var(--muted); position: relative; isolation: isolate; }
+.prar-incomum { --rar: var(--rar-incomum); }
+.prar-raro { --rar: var(--rar-raro); }
+.prar-epico { --rar: var(--rar-epico); }
+.prar-lendario { --rar: var(--rar-lendario); }
+.prar:not(.prar-comum) { background: linear-gradient(100deg, color-mix(in srgb, var(--rar) 20%, transparent), color-mix(in srgb, var(--rar) 5%, transparent) 75%);
+  box-shadow: inset 3px 0 0 var(--rar); }
+.prar.prar-epico, .prar.prar-lendario { overflow: hidden; }
+.prar.prar-epico { background: linear-gradient(100deg, color-mix(in srgb, var(--rar) 32%, transparent), color-mix(in srgb, var(--rar) 9%, transparent) 80%) !important;
+  box-shadow: inset 3px 0 0 var(--rar), inset 0 0 0 1px color-mix(in srgb, var(--rar) 45%, transparent), 0 0 16px -6px var(--rar) !important; }
+.prar.prar-lendario { background: linear-gradient(100deg, color-mix(in srgb, var(--rar) 36%, transparent), color-mix(in srgb, #ff8a2a 14%, transparent) 55%,
+    color-mix(in srgb, var(--rar) 10%, transparent)) !important;
+  box-shadow: inset 3px 0 0 var(--rar), inset 0 0 0 1px color-mix(in srgb, var(--rar) 60%, transparent), 0 0 20px -6px var(--rar) !important;
+  animation: rarglow 2.6s ease-in-out infinite; }
+.prar.prar-epico::after, .prar.prar-lendario::after { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .2), transparent); transform: translateX(-130%) skewX(-20deg);
+  animation: prarsheen 5s ease-in-out infinite; }
+.prar.prar-lendario::after { background: linear-gradient(90deg, transparent, rgb(255 236 170 / .32), transparent); animation-duration: 3.6s; }
+.prar.prar-lendario::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 9% 28%, #fff6c8 0 1px, transparent 2px), radial-gradient(circle at 31% 78%, #fff 0 1px, transparent 2px),
+    radial-gradient(circle at 58% 18%, #ffe48a 0 1.5px, transparent 2.5px), radial-gradient(circle at 83% 64%, #fff6c8 0 1px, transparent 2px),
+    radial-gradient(circle at 95% 22%, #fff 0 1px, transparent 2px);
+  animation: rartwinkle 1.8s steps(3) infinite; }
+@keyframes prarsheen { 0%, 55% { transform: translateX(-130%) skewX(-20deg); } 100% { transform: translateX(330%) skewX(-20deg); } }
+@keyframes rarglow { 50% { box-shadow: inset 3px 0 0 var(--rar), inset 0 0 0 1px var(--rar), 0 0 26px -4px var(--rar); } }
+@keyframes rartwinkle { 0% { opacity: .25; } 50% { opacity: 1; } 100% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .prar.prar-epico::after, .prar.prar-lendario::after, .prar.prar-lendario::before, .prar.prar-lendario { animation: none; } }
+/* o nome ganha a cor (o lendário, o dourado em degradê) e a palavra da raridade vira uma pílula na cor dela */
+.prar-epico .petoptname > b, .prar-epico .rtitle > b, .prar-epico.petslot > small { color: color-mix(in srgb, var(--rar) 70%, var(--text)); }
+.prar-lendario .petoptname > b, .prar-lendario .rtitle > b, .prar-lendario.petslot > small {
+  background: linear-gradient(90deg, var(--rar), color-mix(in srgb, var(--rar) 40%, #fff6c8), var(--rar)); -webkit-background-clip: text; background-clip: text;
+  color: transparent; }
+.rarchip { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; letter-spacing: .02em;
+  color: var(--rar); background: color-mix(in srgb, var(--rar) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 40%, transparent); }
+.rarchip.prar-comum { --rar: var(--muted); }
+/* o ícone do item ganha a moldura da raridade */
+.prar .petgearimg, .prar .petdecorimg, .prar .petfood, .prar .petmini { box-shadow: 0 0 0 2px var(--rar); border-radius: 10px; }
+.prar-epico .petgearimg, .prar-lendario .petgearimg, .prar-epico .petdecorimg, .prar-lendario .petdecorimg, .prar-epico .petmini, .prar-lendario .petmini {
+  box-shadow: 0 0 0 2px var(--rar), 0 0 12px var(--rar); }
+/* nas listas, a linha com raridade vira um cartão (a borda de baixo dá lugar ao fundo) */
+.petshoplist li.prar, .petmenu .petopt.prar { padding-inline: 10px; margin-block: 3px; border-radius: 12px; border-bottom-color: transparent; }
+.slist.listrows > li.prar { border-bottom-color: transparent; border-radius: 14px; margin-block: 3px; }
+.petslot.prar { border-color: var(--rar); }
+/* o card do bichinho épico e lendário (`data-rar`, não `.prar`: o card é vidro e não ganha fundo): a moldura acesa em volta da
+   cena e o nome na cor da raridade */
+.petcard[data-rar="epico"] { --rar: var(--rar-epico); }
+.petcard[data-rar="lendario"] { --rar: var(--rar-lendario); }
+.petcard[data-rar="epico"] .petscene, .petcard[data-rar="lendario"] .petscene { box-shadow: 0 0 0 2px var(--rar), 0 0 22px -4px var(--rar); }
+.petcard[data-rar="lendario"] .petscene { animation: rarscene 2.6s ease-in-out infinite; }
+@keyframes rarscene { 50% { box-shadow: 0 0 0 2px var(--rar), 0 0 34px -2px var(--rar); } }
+.petcard[data-rar="epico"] .petname > b { color: color-mix(in srgb, var(--rar) 70%, var(--text)); }
+.petcard[data-rar="lendario"] .petname > b { background: linear-gradient(90deg, var(--rar), color-mix(in srgb, var(--rar) 40%, #fff6c8), var(--rar));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-reduced-motion: reduce) { .petcard[data-rar="lendario"] .petscene { animation: none; } }

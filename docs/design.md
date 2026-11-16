@@ -1770,13 +1770,13 @@ no painel da fala.
   escolhe e quantas ficam de fora), depois a chance de cada raridade numa linha (`role="status"`), o nome e **Derivar**.
   A pessoa não escolhe as cartas (pedido do dono): elas aparecem na revelação ("Nasceu de Mulan e Elsa"). A revelação (`petReveal`) é o canvas do visor: o ovo balança três vezes,
   racha, o clarão vem na cor da raridade (a cor é mídia aqui, como a cena) e ele aparece com as faíscas; o título diz o
-  nome, a raridade e as estrelas. Na página, a raridade é a palavra e as estrelas (★), sem cor.
+  nome, a raridade e as estrelas. Na página, a raridade tem a cor dela (veja "A raridade com cara própria").
 - **A aba Reserva** (`petGachaHtml`): **Derivar um monstrinho** (a ação principal da aba) e a lista da reserva, cada um
   com **Trazer** (`ghost`) e **Soltar** (texto, com confirmação). Sem bichinho no rancho, a mesma tela aparece no lugar
   do ovo.
 - **A comida tem desenho** (`PET_FOODS`, 12×12, em 2 vezes): na lista de comer e na loja, à esquerda do nome. É o que
   faz uma comida ser lembrada. A rara ganha faíscas no desenho (uma, duas ou três) e a palavra "rara", "épica" ou
-  "lendária" à direita, junto do gosto: a raridade é uma palavra, como o gosto, e não uma cor na página.
+  "lendária" à direita, numa pílula na cor da raridade (`petRarChip`), junto do gosto.
 - **O equipamento aparece no corpo** (11/11/2026, pedido do dono: "o item que estiver usando precisa refletir
   visualmente"): cada item muda o contorno do bichinho, não só a cor de dois pixels. O gorro e o elmo cobrem o alto da
   cabeça e passam um pixel de cada lado (e tiram as orelhas e o enfeite, que ficariam por cima); a coroa tem as pontas;
@@ -1895,7 +1895,7 @@ no painel da fala.
   nome, a raridade, o nível, os bônus e o poder, com **Abrir o baú** e **Tirar** (`ghost`). O baú é um diálogo
   (`.petchest`): uma linha por item, o que ele usa primeiro ("em uso"), e **Usar** à direita; tocar no item abre a
   forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
-  confirmação. A cor do material é a do ícone e a do desenho; no texto, a raridade é uma palavra.
+  confirmação. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade.
 - **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
   da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a
   casa do outro lado (o cristal do lugar, que pisca quando um chega) com as vidas em pontinhos, e os bichinhos do time
@@ -1958,6 +1958,19 @@ no painel da fala.
   não pular quando "Começar" some.
 - **Os lugares** (`.petplaces`) reaproveitam `.runrow`: a miniatura do lugar (a cena dele em pequeno), o nome, o que
   ele dá e quantos bichinhos estão lá; o atual é uma opção marcada (fundo a 7% e "✓", sem cor).
+- **A raridade com cara própria** (16/11/2026, o dono: "identidade visual dos itens épicos e dos pets épicos precisa
+  ser diferente, pra dar de fato a sensação de ter algo único; o fundo dos itens na listagem pode ter cor de acordo com
+  a raridade, assim como dos pets"). A regra de antes ("a raridade é uma palavra, sem cor") caiu: a escada de cores é a
+  de sempre dos jogos desde o Diablo (verde, azul, roxo, dourado), que as pessoas já sabem ler, e as cores são tokens
+  (`--rar-incomum` … `--rar-lendario`, mais escuras no claro). A linha de uma lista ganha `.prar .prar-<raridade>` (o
+  `.rar` já era a raridade das cartas: não reaproveitar): o comum fica como era; do incomum em diante, o fundo em degradê
+  e a barra na cor à esquerda; o **épico** ganha a borda acesa, o brilho em volta e um reflexo que passa de tempos em
+  tempos; o **lendário**, o dourado que pulsa, o reflexo mais rápido e as faíscas piscando. O nome vai na cor (o
+  lendário, em degradê dourado), a palavra da raridade vira uma pílula na cor dela (`.rarchip`, `petRarChip`) e o ícone
+  (o item, a comida, o item do rancho, a miniatura do bichinho) ganha a moldura. Vale no menu de comer, no baú, na ficha,
+  na feira, nos itens do rancho, na reserva, nos outros bichinhos e no salão. O bichinho épico e o lendário ganham a
+  moldura acesa em volta da cena e o nome na cor (`.petcard[data-rar]`: o card é vidro e não ganha fundo). Com "reduzir
+  movimento", fica a cor, sem o reflexo nem o pulso.
 - **A feira** (16/11/2026, o dono: "a loja precisa ficar em uma região do mapa, você vai pra lá e ao clicar na
   construção/vendedor mostra os itens, estilo uma feira"): um lugar do mapa (`PET_MAP.feira`, as tendas listradas
   perto da praça) com a cena dela (`PET_SCENES.feira`): o chão batido, as tendas e o varal de bandeirinhas no fundo

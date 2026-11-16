@@ -1856,6 +1856,9 @@ foi decidido sem perguntar:
   pela conta e pelo dia (abrir de novo não troca o estoque), de comum a épico (50%, 30%, 15%, 5%). O lendário não se
   vende: comprar o topo tiraria a graça de achar. O preço cresce com o nível e bem mais com a raridade, e o item vai
   para o baú. É o gasto que faltava para quem junta moedas e a ponte entre as moedas e o equipamento.
+- **A raridade ganhou cor.** A regra antiga da página era a raridade só em palavra; o dono pediu o contrário, e a
+  escada de cores dos jogos (verde, azul, roxo, dourado) é a que as pessoas já sabem ler. O épico e o lendário não são só
+  uma cor mais forte: brilham e se mexem (o reflexo, o pulso, as faíscas), para ter de fato algo único na lista.
 
 ## Em aberto (do dono)
 
