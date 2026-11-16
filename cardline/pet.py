@@ -2370,7 +2370,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
 
 def _to(place: str) -> str:
     """"a praça", "o vulcão": o lugar com o artigo."""
-    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira', 'feira') else 'o'} {PLACES[place]['label'].lower()}"
+    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira', 'feira', 'arena') else 'o'} {PLACES[place]['label'].lower()}"
 
 
 def _at_market(row: sqlite3.Row, state: dict) -> None:
