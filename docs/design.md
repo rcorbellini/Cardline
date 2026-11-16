@@ -1958,8 +1958,18 @@ no painel da fala.
   não pular quando "Começar" some.
 - **Os lugares** (`.petplaces`) reaproveitam `.runrow`: a miniatura do lugar (a cena dele em pequeno), o nome, o que
   ele dá e quantos bichinhos estão lá; o atual é uma opção marcada (fundo a 7% e "✓", sem cor).
-- **A loja** é um diálogo (`.petshop`): as moedas no topo, com de onde vêm e "Não valem dinheiro", e uma linha por
-  comida com o preço no botão. Cabe em 320 px.
+- **A feira** (16/11/2026, o dono: "a loja precisa ficar em uma região do mapa, você vai pra lá e ao clicar na
+  construção/vendedor mostra os itens, estilo uma feira"): um lugar do mapa (`PET_MAP.feira`, as tendas listradas
+  perto da praça) com a cena dela (`PET_SCENES.feira`): o chão batido, as tendas e o varal de bandeirinhas no fundo
+  (`PET_BACKDROPS.tendas`) e quatro barracas (`petStall`, em `PET_STALL_AT`): a lona listrada nas cores de cada uma, a
+  placa com o desenho do que vende, quem atende atrás do balcão (pisca e respira) e o que fica no balcão (as frutas, os
+  frascos, os rolos de tecido e a cartola, o elmo e a espada, com a bigorna e o fogo da forja do lado). **Cada barraca é
+  um botão HTML por cima do desenho** (`.petstall`, do tamanho dela: `--petz` e `--petw` vêm do `petFit`), com o nome
+  numa pílula escura no balcão; as coisas soltas do cenário ficam fora da frente delas. Tocar abre **o diálogo da
+  feira** (`petShop`, `.petshop`): as quatro barracas num `.seg`, quem atende (`petStallImg` e o nome) e o que ela vende,
+  com o preço no botão. Longe da feira o diálogo abre igual (as moedas no topo da cena levam a ele), mas o preço vira
+  texto e o topo diz onde ele está, com **Ir para a feira** (a ação principal; fecha o diálogo e ele vai). O ferreiro
+  mostra o estoque do dia com o ícone, os bônus e o poder de cada item, e "vendido" no que já saiu. Cabe em 320 px.
 - **A cabeça** (`petBrainHtml`, na aba Treino): uma linha por grupo de neurônios, com o nome, os disparos no tempo
   (`.petraster`) e a taxa em Hz. Quem venceu a disputa fica em negrito, sem cor. Por padrão só aparece o que está ativo;
   "Ver a rede inteira" mostra todos os grupos. "O que aprendeu" é uma lista de frases ("Foco → Obedecer", "mais forte"

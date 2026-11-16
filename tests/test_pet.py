@@ -646,8 +646,9 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     # sem energia, o recado diz o que fazer: descansar ou, com a sacola vazia, a loja
     patch_state(con, pet_id, **WELL)
     patch_state(con, pet_id, energy=5.0, coins=80, items={})
-    with pytest.raises(ValueError, match="descansar ou compre um guaraná na loja"):
+    with pytest.raises(ValueError, match="descansar ou compre um guaraná no boticário da feira"):
         pet.train(con, boss.id, "forca", now=T0 + 1)
+    patch_state(con, pet_id, place="feira")
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2)
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
     assert state_of(con, pet_id)["coins"] == 10 and state_of(con, pet_id)["items"]["guarana"] == 2
@@ -783,7 +784,10 @@ def test_playing_cheers_practices_one_skill_and_the_same_game_gets_boring(settin
     patch_state(con, pet_id, energy=5.0)
     with pytest.raises(ValueError, match="cansado"):
         pet.act(con, boss.id, "brincar", "bola", now=T0 + 6)
-    # a loja: as moedas compram comida e remédio; a ração é de graça e não se vende
+    # a loja é a feira: comprar pede que ele esteja lá; as moedas compram comida e remédio; a ração não se vende
+    with pytest.raises(ValueError, match="A loja fica na Feira"):
+        pet.act(con, boss.id, "comprar", "fruta", now=T0 + HOUR)
+    patch_state(con, pet_id, place="feira")
     assert "1 fruta" in pet.act(con, boss.id, "comprar", "fruta", now=T0 + HOUR)["text"]
     state = state_of(con, pet_id)
     assert (state["coins"], state["items"]["fruta"]) == (pet.START_COINS - pet.ITEMS["fruta"]["price"], 1)
@@ -1543,11 +1547,54 @@ def test_each_pet_moves_to_its_own_rhythm(settings, people, monkeypatch):
     assert set(view["pet"]["habits"]["rhythm"]) == {"blink", "breathe", "pace", "hop"}
 
 
+def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day(settings, people):
+    con, boss, friend, _ = people
+    pet_id = pet.hatch(con, boss.id, None, "Feirante", now=T0)
+    patch_state(con, pet_id, coins=5000, xp=pet.xp_for(12))
+    far = pet.market(con, boss.id, now=T0)
+    assert not far["here"] and [s["key"] for s in far["stalls"]] == list(pet.STALLS)
+    stall = {s["key"]: s for s in far["stalls"]}
+    assert {i["key"] for i in stall["quitanda"]["items"]} >= {"biscoito", "iguaria"} and all(i["price"] for i in stall["boticario"]["items"])
+    # o estoque do ferreiro é do dia (o mesmo o dia todo, outro amanhã), do nível dele, e o lendário não se vende
+    same = lambda m: [(i["kind"], i["rarity"], i["level"], i["element"]) for i in m["smith"]]
+    assert same(far) == same(pet.market(con, boss.id, now=T0 + 60)) and len(far["smith"]) == petgear.STOCK
+    assert all(10 <= i["level"] <= 15 for i in far["smith"])
+    days = [i for d in range(30) for i in petgear.stock(boss.id, f"2027-01-{d + 1:02d}", 20)]
+    assert len({(i["kind"], i["level"]) for i in days}) > 20 and not any(i["rarity"] == "lendario" for i in days)
+    with pytest.raises(ValueError, match="A loja fica na Feira"):
+        pet.act(con, boss.id, "ferreiro", "0", now=T0 + 1)
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 2)
+    here = pet.market(con, boss.id, now=T0 + 3)
+    assert here["here"] and pet.view(con, boss.id, boss, now=T0 + 3)["pet"]["market"]["here"]
+    offer = here["smith"][1]
+    chest = len(petgear.items(con, boss.id))
+    out = pet.act(con, boss.id, "ferreiro", "1", now=T0 + 4)
+    assert offer["name"] in out["text"] and state_of(con, pet_id)["coins"] == 5000 - offer["price"]
+    assert len(petgear.items(con, boss.id)) == chest + 1 and petgear.items(con, boss.id)[-1]["source"] == "ferreiro"
+    assert pet.market(con, boss.id, now=T0 + 5)["smith"][1]["sold"]
+    with pytest.raises(ValueError, match="já foi vendido"):
+        pet.act(con, boss.id, "ferreiro", "1", now=T0 + 6)
+    with pytest.raises(ValueError, match="não está na barraca"):
+        pet.act(con, boss.id, "ferreiro", "9", now=T0 + 6)
+    patch_state(con, pet_id, coins=0)
+    with pytest.raises(ValueError, match="Faltam moedas"):
+        pet.act(con, boss.id, "ferreiro", "2", now=T0 + 7)
+    # a feira é de quem entrou: a rota existe só com o bichinho
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        assert client.get("/api/pet/feira").json()["stalls"][0]["key"] == "quitanda"
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert client.get("/api/pet/feira").status_code == 404
+
+
 def test_the_look_is_bought_with_coins_stays_with_the_account_and_shows_on_the_body(settings, people):
     from cardline import petlook
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Estiloso", now=T0)
     patch_state(con, pet_id, coins=400)
+    with pytest.raises(ValueError, match="A loja fica na Feira"):
+        pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0)
+    patch_state(con, pet_id, place="feira")
     out = pet.act(con, boss.id, "estilo", "comprar:cartola", now=T0)
     state = state_of(con, pet_id)
     assert state["coins"] == 400 - petlook.LOOKS["cartola"]["price"] and state["look"] == {"chapeu": "cartola"} and "Comprado" in out["text"]

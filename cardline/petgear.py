@@ -118,6 +118,27 @@ def forge_cost(item) -> int:
     return round((25 + 10 * item["level"] ** 1.5) * RARITIES[item["rarity"]]["power"])
 
 
+STOCK = 4  # quantos itens o ferreiro da feira tem por dia
+STOCK_ODDS = {"comum": 50, "incomum": 30, "raro": 15, "epico": 5}  # o lendário não se vende: só se acha
+
+
+def stock(user_id: int, day: str, level: int) -> list[dict]:
+    """O estoque do dia do ferreiro, para uma conta: o mesmo o dia todo (abrir de novo não sorteia outro), do nível do
+    bichinho, um pouco acima ou abaixo."""
+    rng = random.Random(f"ferreiro:{user_id}:{day}")
+    out = []
+    for _ in range(STOCK):
+        item = make(rng, max(1, level + rng.randint(-2, 3)))
+        item["rarity"] = rng.choices(list(STOCK_ODDS), list(STOCK_ODDS.values()))[0]
+        out.append(item)
+    return out
+
+
+def price(item) -> int:
+    """O preço no ferreiro: cresce com o nível e bem mais com a raridade."""
+    return round((60 + 12 * item["level"]) * RARITIES[item["rarity"]]["power"] ** 1.5)
+
+
 def scrap_value(item) -> int:
     """As moedas de desmontar um item."""
     return round((3 + item["level"]) * RARITIES[item["rarity"]]["power"])

@@ -439,7 +439,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   para-raios, lanterna roxa, jardim de pedras) puxa a afinidade; o boneco de treino dá prática; o observatório,
   experiência; a fonte da juventude o faz envelhecer mais devagar. Vários mudam aos poucos a cabeça dele. Na cena, os
   itens ficam nos lugares deles e ele os usa à toa (dorme na cama, brinca com a bola, se molha na fonte).
-- **Estilo:** a loja vende o visual com as moedas: oito tintas (o corpo no tom delas), sete chapéus (boné, laço, gorro,
+- **Estilo:** o ateliê da feira vende o visual com as moedas: oito tintas (o corpo no tom delas), sete chapéus (boné, laço, gorro,
   chapéu de festa, coroa de flores, cartola, chapéu de bruxa) e sete rastros que aparecem quando ele anda (bolhas,
   folhas, corações, notas, fagulhas, estrelas, arco-íris). A prévia mostra o próprio bichinho com cada um. O que a
   conta compra fica com ela, para os próximos; o elmo, quando ele usa, fica no lugar do chapéu. Não muda as forças.
@@ -480,13 +480,17 @@ bichinhos dos outros e, sem cuidado, **morre**.
   escudo, o laguinho do fôlego); com amigos acordados por lá, o treino rende 10% a mais por amigo (até dois), e parado
   lá ele repete sozinho o último treino, um ponto a cada três horas (até quatro por visita).
 - **Lugares:** num mapa do mundo visto de cima, na aba Lugares: o Rancho (a casa: ele descansa e sara mais rápido,
-  sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
+  sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina), a Feira (onde se compra) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
   comida de lá. Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
   bichinhos dos outros estão lá e o chefão de evento; tocar num lugar abre o cartão dele (o que ele ganha lá, a defesa,
   quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Fora do rancho aparecem na cena os bichinhos das contas que
   você pode ver e que estão no mesmo lugar: toque num deles para o carinho, o desafio ou o perfil.
-- **Moedas e loja:** as moedas vêm das pipelines, dos treinos completos, das lutas e do carinho nos bichinhos dos
-  outros, e compram comida na loja. São de brinquedo: não se compram nem valem dinheiro.
+- **Moedas e a feira:** as moedas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos
+  bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
+  (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas
+  de todo dia e as de cada elemento), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo) e o **Ferreiro**
+  (equipamento novo todo dia, do nível dele, que vai para o baú; o lendário não se vende). As moedas no topo da cena
+  abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá.
 - **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
   carta rara (a partir de US$ 10 ou das raridades altas), uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
   uma pipeline roda, ele fica olhando; a que falha o deixa emburrado.
@@ -1130,11 +1134,12 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá, os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
-| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da loja) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
+| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
 | GET | `/api/pet/defense` | (também) o chefão de evento de agora (`boss`): onde, até quando, a vida, quem mais bateu e quanto a conta bateu |
+| GET | `/api/pet/feira` | a feira: as barracas (quem atende e o que cada uma vende, com quantos ele tem e o gosto), o estoque do dia do ferreiro (o item, o preço e se já foi vendido) e se ele está lá para comprar |
 | GET | `/api/pet/looks` | a vitrine do estilo: as tintas, os chapéus e os rastros, o que a conta tem, o que ele usa e a prévia dele com cada um (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |

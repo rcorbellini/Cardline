@@ -291,6 +291,8 @@ PLACES = {
     "praca": {"label": "Praça", "text": "Onde os bichinhos se encontram: a alegria cai mais devagar."},
     "campo": {"label": "Campo de treino", "short": "Campo", "text": "Onde ele treina: cada força tem o seu canto. Parado aqui, ele repete sozinho o último "
                                                   "treino; com amigos por perto, o treino rende mais."},
+    "feira": {"label": "Feira", "text": "As barracas de quem vende: a quitanda, o boticário, o ateliê e o ferreiro. Só aqui se compra: "
+                                        "toque numa barraca para ver o que ela tem."},
     "vulcao": {"label": "Vulcão", "element": "brasa", "item": "pimenta", "text": "Quente: dá afinidade com a Brasa e pimentas."},
     "praia": {"label": "Praia", "element": "mare", "item": "alga", "text": "Dá afinidade com a Maré e algas."},
     "bosque": {"label": "Bosque", "element": "folha", "item": "fruta", "text": "Dá afinidade com a Folha e frutas."},
@@ -301,6 +303,17 @@ PLACES = {
                                         "Quem tem laço luta do mesmo lado."},
     "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
                                         "Sozinho, ele segura o cristal de perto; os amigos, nas pontas, seguram os lados mais longe."},
+}
+# a feira: a loja deixou de ser um botão e virou um lugar. Comprar pede que ele esteja lá (ir não gasta energia), e cada
+# barraca vende uma coisa: as comidas e os remédios saem de ITEMS, o estilo do petlook e o equipamento do petgear (o
+# estoque do ferreiro muda todo dia e acompanha o nível dele)
+SHOP = "feira"
+STALLS = {
+    "quitanda": {"label": "Quitanda", "who": "Dona Couve", "text": "As comidas de todo dia e as de cada elemento.",
+                 "items": ("biscoito", "pimenta", "alga", "fruta", "mel", "amora", "castanha", "iguaria")},
+    "boticario": {"label": "Boticário", "who": "Seu Alambique", "text": "O que cura e o que dá pique.", "items": ("remedio", "guarana")},
+    "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Tintas, chapéus e rastros. O que você compra fica na conta, para os próximos também."},
+    "ferreiro": {"label": "Ferreiro", "who": "Mestre Bigorna", "text": "Equipamento novo todo dia, do tamanho dele. Vai para o baú."},
 }
 HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais forte
 TRAIN_PLACE = "campo"  # o treino é lá: quem treina vai até o campo (ir não gasta energia), e a defesa de onde ele estava para
@@ -313,7 +326,7 @@ WEATHERS = {"sol": "Sol", "nublado": "Nublado", "chuva": "Chuva", "tempestade": 
             "calor": "Calor", "vento": "Vento"}
 CLIMATE = {
     "rancho": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1}, "praca": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
-    "campo": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
+    "campo": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1}, "feira": {"sol": 4, "nublado": 3, "chuva": 2, "vento": 1},
     "vulcao": {"calor": 5, "sol": 2, "nublado": 2, "vento": 1}, "praia": {"sol": 4, "chuva": 2, "vento": 2, "tempestade": 1},
     "bosque": {"chuva": 3, "nevoa": 3, "sol": 3, "nublado": 1}, "pico": {"neve": 4, "tempestade": 3, "vento": 2, "sol": 1},
     "gruta": {"nevoa": 5, "nublado": 3, "chuva": 1}, "pedreira": {"sol": 3, "vento": 3, "calor": 2, "nublado": 2},
@@ -2071,6 +2084,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         last = state["last"]
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
+        pet["market"] = {"place": SHOP, "label": PLACES[SHOP]["label"], "here": place == SHOP and not state.get("trip"),
+                         "stalls": [{"key": k, "label": st["label"]} for k, st in STALLS.items()]}
         pet["ranch"] = petranch.view(con, owner_id, state, row["element"])
         pet["looks"] = petlook.catalog(con, owner_id, state)
         pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "energy": t["energy"],
@@ -2148,7 +2163,7 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
         raise ValueError(f"{name} está de barriga cheia. Espere a fome voltar.")
     if item != "racao":
         if state["items"].get(item, 0) < 1:
-            raise ValueError(f"Acabou. {spec['label']} vem das pipelines, dos lugares ou da loja.")
+            raise ValueError(f"Acabou. {spec['label']} vem das pipelines, dos lugares ou da feira.")
         state["items"][item] -= 1
     likes = taste(row["seed"], row["element"], item)
     used = petbrain.habituate(state["habit"], "comida", now)
@@ -2227,10 +2242,10 @@ def _boost(row: sqlite3.Row, state: dict, spec: dict, article: str, likes: float
 
 
 def _rest_hint(state: dict) -> str:
-    """O que fazer quando falta energia: descansar ou dar o que dá pique (o da sacola, ou o da loja)."""
+    """O que fazer quando falta energia: descansar ou dar o que dá pique (o da sacola, ou o do boticário da feira)."""
     have = next((k for k in ENERGY_ITEMS if state["items"].get(k, 0) > 0), None)
     return f"Deixe-o descansar ou dê um {ITEMS[have]['label'].lower()} da sacola." if have else \
-        "Deixe-o descansar ou compre um guaraná na loja."
+        "Deixe-o descansar ou compre um guaraná no boticário da feira."
 
 
 def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> None:
@@ -2355,7 +2370,67 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
 
 def _to(place: str) -> str:
     """"a praça", "o vulcão": o lugar com o artigo."""
-    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira') else 'o'} {PLACES[place]['label'].lower()}"
+    return f"{'a' if place in ('praca', 'praia', 'gruta', 'pedreira', 'feira') else 'o'} {PLACES[place]['label'].lower()}"
+
+
+def _at_market(row: sqlite3.Row, state: dict) -> None:
+    """Comprar é na feira: ele precisa estar lá (e não na expedição)."""
+    if state.get("trip"):
+        raise ValueError(f"{row['name']} está na expedição: a feira espera ele voltar.")
+    if state["place"] != SHOP:
+        raise ValueError(f"A loja fica na Feira: leve {row['name']} até lá (ir não gasta energia).")
+
+
+def _smith_sold(state: dict, day: str) -> list[int]:
+    """O que o ferreiro já vendeu hoje (o estoque é do dia: amanhã vem outro)."""
+    smith = state.get("smith") or {}
+    return list(smith.get("sold", [])) if smith.get("day") == day else []
+
+
+def _smith_stock(row: sqlite3.Row, state: dict, now: float) -> list[dict]:
+    return petgear.stock(row["user_id"], _day(now), level_of(state["xp"]))
+
+
+def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None, now: float, out: dict) -> None:
+    """Compra um item do estoque do dia do ferreiro: ele vai para o baú."""
+    stock, day = _smith_stock(row, state, now), _day(now)
+    try:
+        i = int(arg or "")
+        item = stock[i]
+    except (ValueError, IndexError):
+        raise ValueError("Esse item não está na barraca do ferreiro.") from None
+    sold = _smith_sold(state, day)
+    if i in sold:
+        raise ValueError("Esse já foi vendido hoje. Amanhã o ferreiro traz outros.")
+    cost = petgear.price(item)
+    if state["coins"] < cost:
+        raise ValueError(f"Faltam moedas: {petgear.name(item)} custa {cost}.")
+    if petgear.add(con, row["user_id"], item, "ferreiro", now) is None:
+        raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
+    state["coins"] -= cost
+    state["smith"] = {"day": day, "sold": sold + [i]}
+    out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: {petgear.name(item)}. Está no baú.")
+
+
+def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
+    """A feira: as barracas, o que cada uma vende (as comidas e os remédios com quantos ele tem), o estoque do dia do
+    ferreiro e se ele está lá para comprar."""
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
+    sold = _smith_sold(state, _day(now))
+    seed, el = row["seed"], row["element"]
+    stalls = []
+    for key, st in STALLS.items():
+        stall = {"key": key, "label": st["label"], "who": st["who"], "text": st["text"]}
+        if "items" in st:
+            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": ITEMS[k]["price"],
+                               "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"),
+                               "taste": taste_label(taste(seed, el, k)) if k != "remedio" else None} for k in st["items"]]
+        stalls.append(stall)
+    smith = [petgear.describe({**item, "id": i, "pet_id": None, "source": "ferreiro"}, el) | {"price": petgear.price(item), "sold": i in sold}
+             for i, item in enumerate(_smith_stock(row, state, now))]
+    return {"here": state["place"] == SHOP and not state.get("trip"), "place": SHOP, "label": PLACES[SHOP]["label"], "pet": row["name"],
+            "coins": state["coins"], "stalls": stalls, "smith": smith, "chest": len(petgear.items(con, user_id)), "cap": petgear.CHEST}
 
 
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> None:
@@ -2369,7 +2444,7 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
 
 def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = None, now: float | None = None) -> dict:
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
-    lugar ou comprar na loja. Devolve o que aconteceu: a frase e a pose."""
+    lugar ou comprar na feira (lá, com ele). Devolve o que aconteceu: a frase e a pose."""
     now = _ts(now)
     row, state = _mine(con, user_id, now)
     name = row["name"]
@@ -2410,7 +2485,9 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
-    if action == "estilo":  # o visual: comprar, usar ou tirar (dormindo também)
+    if action == "estilo":  # o visual: comprar (só na feira), usar ou tirar (dormindo também)
+        if (arg or "").startswith("comprar:"):
+            _at_market(row, state)
         with con:
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
             _save(con, row, state, now)
@@ -2420,10 +2497,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
-    if action == "comprar":
+    if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
+        _at_market(row, state)
+        _smith_buy(con, row, state, arg, now, out)
+    elif action == "comprar":
         spec = ITEMS.get(arg or "")
         if spec is None or not spec["price"]:
             raise ValueError("Isso não está à venda.")
+        _at_market(row, state)
         if state["coins"] < spec["price"]:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {spec['price']}. Elas vêm das pipelines, dos treinos e das lutas.")
         state["coins"] -= spec["price"]

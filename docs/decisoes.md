@@ -1840,6 +1840,23 @@ decidido sem perguntar:
   sozinho no campo) podia fazer a fase passar sem a forma nova chegar. Agora a forma que falta para a fase de agora vem
   sempre (`_grow`).
 
+A décima rodada (16/11/2026, o dono: "a loja precisa ficar em uma região do mapa… estilo uma feira", "identidade visual
+dos itens épico e dos pet épicos precisa ser diferente", "o jogo não tem muito o feeling de progressão… pesquisar um
+pouco de game design", "quando seleciona um bichinho de outra pessoa… precisam mudar pra refletir o do outro"). O que
+foi decidido sem perguntar:
+
+- **A feira é um lugar, e só lá se compra.** O botão da loja virou uma ida: o lugar fica no mapa, perto da praça, e a
+  cena tem quatro barracas que se tocam, cada uma com quem atende e o que vende (a quitanda, o boticário, o ateliê e o
+  ferreiro). Ir continua de graça, então a regra não cobra nada além de um toque; o que ela dá é o lugar ter motivo
+  para existir e as compras virarem uma visita. As moedas no topo da cena abrem a feira de qualquer lugar para ver o
+  que tem (decidir antes de ir), com **Ir para a feira**; comprar pede ele lá (o servidor confere, `pet._at_market`).
+  Usar ou tirar o estilo que já é seu vale em qualquer lugar, como vestir o equipamento. A feira não tem defesa nem
+  elemento: é o lugar das compras, como o campo é o do treino.
+- **O ferreiro é a barraca nova:** quatro itens por dia, do nível do bichinho (um pouco acima ou abaixo), sorteados
+  pela conta e pelo dia (abrir de novo não troca o estoque), de comum a épico (50%, 30%, 15%, 5%). O lendário não se
+  vende: comprar o topo tiraria a graça de achar. O preço cresce com o nível e bem mais com a raridade, e o item vai
+  para o baú. É o gasto que faltava para quem junta moedas e a ponte entre as moedas e o equipamento.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

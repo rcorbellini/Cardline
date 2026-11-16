@@ -2318,6 +2318,25 @@ button.pethudchip::after { content: ""; position: absolute; inset: -10px; }  /* 
 @media (prefers-reduced-motion: reduce) { .petpinme { animation: none; } }
 .petpin small { font-size: inherit; font-weight: 400; }
 @media (max-width: 400px) { .petpin > b { padding: 1px 5px; font-size: 10px; } .petpin small { display: none; } }  /* no celular estreito, as horas ficam no cartão */
+/* a feira: cada barraca é um botão do tamanho do desenho dela (`--petz` é a ampliação da cena), com o nome numa pílula no balcão */
+.petstalls { position: absolute; top: 0; bottom: 0; left: 50%; width: var(--petw, 100%); transform: translateX(-50%); pointer-events: none; line-height: 1; }
+.petstall { position: absolute; width: calc(var(--petz, 2) * 32px); height: calc(var(--petz, 2) * 46px); transform: translateX(-50%); padding: 0;
+  border: 0; background: none; color: #fff; cursor: pointer; pointer-events: auto; display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: calc(var(--petz, 2) * 2px); -webkit-tap-highlight-color: transparent; }
+.petstall > b { padding: 3px 8px; border-radius: 999px; background: rgb(12 14 24 / .72); font: 650 11px/1.1 system-ui, sans-serif; white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+@media (hover: hover) { .petstall:hover > b { background: #fff; color: #14161c; } }
+.petstall:focus-visible { outline: none; }
+.petstall:focus-visible > b { outline: 2px solid #fff; outline-offset: 2px; }
+.petstallseg { display: flex; width: 100%; margin: 4px 0 12px; }
+.petstallseg button { flex: 1; min-width: 0; padding-inline: 6px; }
+.petstallhead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.petstallhead .petoptname { flex: 1; min-width: 0; }
+.petstallimg { width: 72px; height: 69px; flex: none; image-rendering: pixelated; border-radius: 12px; background: #cdb68a; }
+.petshopaway { display: grid; gap: 10px; justify-items: start; margin: 0 0 8px; padding: 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 14px; }
+.petshopaway p { margin: 0; }
+.petprice { flex: none; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .petmapcard { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petmapcardhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .petmapcardhead .petoptname { flex: 1; min-width: 0; }

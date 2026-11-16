@@ -1570,6 +1570,12 @@ def create_app(settings: Settings) -> FastAPI:
         """A vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`)."""
         return pet_call(pet_mod.wardrobe, con(), me())
 
+    @app.get("/api/pet/feira")
+    def pet_market():
+        """A feira de quem entrou: as barracas, o que cada uma vende e o estoque do dia do ferreiro (comprar vai pelo
+        `/api/pet/act`, com `comprar`, `estilo` ou `ferreiro`, e só com o bichinho lá)."""
+        return pet_call(pet_mod.market, con(), me())
+
     @app.get("/api/pet/ranch")
     def pet_ranch():
         """Os bichinhos das contas que quem entrou pode ver."""
