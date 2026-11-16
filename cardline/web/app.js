@@ -1424,7 +1424,7 @@ const PET_SCENES = {  // o chão, as rampas (da sombra ao claro), o fundo (backd
            life: 'dust', backdrop: 'arquibancada' },
   forte: { ground: ['#8f8a7c', '#7f7a6c', '#a39e90'], leaf: ['#1f3a24', '#2f5a34', '#3f7a44', '#5f9a5a', '#8fc07a'], wood: ['#2e1e10', '#4a3220', '#5f4126', '#7e5a38'],
            stone: ['#2e2c30', '#56525a', '#7c7882', '#a8a4ae', '#d2ced8'], bloom: ['#c0453d', '#3a7ae0', '#f2c14e'], back: ['flag', 'torch', 'flag', 'boulder'],
-           side: ['crate', 'torch', 'barrel'], decor: ['rock', 'tuft', 'rock'], features: [], life: 'dust', backdrop: 'paredao', gravel: true },
+           side: ['crate', 'torch', 'barrel'], decor: ['rock', 'tuft', 'rock'], features: [], life: 'dust', backdrop: 'muralha', gravel: true },
   pedreira: { ground: ['#c2b08c', '#ae9c78', '#d6c7a6'], leaf: ['#3a4a22', '#5f773c', '#7f9a52', '#a3bd6f', '#c8dc94'], wood: ['#3a2814', '#5a3e22', '#6b4a2c', '#8a6640'],
               stone: ['#3e3830', '#6b6358', '#948a7c', '#bcb3a5', '#ddd6ca'], bloom: ['#f2c14e'], back: ['boulder', 'blocks', 'pile', 'bush', 'pickaxe'],
               side: ['boulder', 'pile', 'crate'], decor: ['pile', 'rock', 'tuft', 'pickaxe'], features: [['minecart', .66, 40], ['crate', .9, 100], ['blocks', .12, 104]],
@@ -2686,6 +2686,26 @@ const PET_BACKDROPS = {  // o fundo de cada lugar, na faixa de cima: dá profund
     petPx(c, '#1d1f27', sx - 10, 0, 21, 10); petPx(c, '#20302a', sx - 9, 1, 19, 8);
     for (const dx of [-7, 3]) { petPx(c, '#7cd67c', dx + sx, 3, 4, 1); petPx(c, '#7cd67c', dx + sx, 5, 4, 1); petPx(c, '#7cd67c', dx + sx + 3, 3, 1, 3); }
     petPx(c, '#f2c14e', sx - 1, 4, 2, 1);
+  },
+  muralha(c, W, s, rnd) {  // v2: a muralha do Forte: as fiadas de pedra (cada bloco com o claro em cima e à esquerda), as ameias, as seteiras e os estandartes
+    const H = 27, A = PET_RAMPS.pedra;
+    petPx(c, '#b8d4e4', 0, 0, W, 5);
+    for (let x = 0; x < W; x += 9) { petPx(c, A[0], x - 1, 0, 7, 6); petPx(c, A[3], x, 1, 5, 5); petPx(c, A[5], x, 1, 5, 1); petPx(c, A[4], x, 2, 1, 4); petPx(c, A[2], x + 4, 2, 1, 4); }  // as ameias
+    petPx(c, A[3], 0, 5, W, H - 5);
+    for (let y = 6, row = 0; y < H - 1; y += 4, row++) for (let x = -(row % 2) * 4; x < W; x += 8) {
+      const tone = petH2(x, y) < .3 ? 4 : 3;
+      petPx(c, A[tone], x, y, 8, 4); petPx(c, A[tone + 1], x, y, 7, 1); petPx(c, A[tone + 1], x, y, 1, 3); petPx(c, A[1], x + 7, y, 1, 4); petPx(c, A[2], x, y + 3, 8, 1);
+      if (petH2(y, x) < .12) petPx(c, '#4f7a3a', x + 2, y + 3, 3, 1);  // o musgo nas juntas
+    }
+    petPx(c, A[5], 0, 5, W, 1); c.globalAlpha = .3; petPx(c, A[0], 0, 6, W, 1); c.globalAlpha = 1;
+    for (let x = 20 + Math.floor(rnd() * 10); x < W - 6; x += 44 + Math.floor(rnd() * 20)) { petPx(c, A[0], x, 9, 2, 7); petPx(c, '#0a0810', x, 10, 1, 5); }  // as seteiras
+    for (let x = 40 + Math.floor(rnd() * 20); x < W - 10; x += 70 + Math.floor(rnd() * 30)) {  // os estandartes pendurados
+      const col = s.bloom[Math.floor(rnd() * s.bloom.length)];
+      petPx(c, '#2a1a0e', x - 1, 6, 9, 1);
+      for (let y = 7; y < 20; y++) { const w = y > 16 ? 7 - (y - 16) * 2 : 7; petPx(c, A[0], x - 1 + (7 - w) / 2, y, w + 2, 1); petPx(c, col, x + (7 - w) / 2, y, w, 1); }
+      petPx(c, petMix(col, '#ffffff', .4), x, 7, 1, 10); petPx(c, '#f4f1e6', x + 3, 10, 1, 4); petPx(c, '#f4f1e6', x + 2, 11, 3, 1);
+    }
+    petPx(c, A[0], 0, H - 1, W, 1);
   },
   paredao(c, W, s, rnd) {  // v2: a pedreira em degraus: cada bancada com a face cortada (os veios, os furos da broca), o tampo aceso, o guindaste de madeira, a escada e os andaimes
     const H = 27, A = PET_RAMPS.areia;

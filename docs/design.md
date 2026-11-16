@@ -2132,7 +2132,8 @@ no painel da fala.
   preto. No `PET_BACKDROPS`: a rua da Praça (telhas em fileiras desencontradas, a cumeeira acesa, reboco, tijolo ou
   enxaimel, janelas com veneziana e floreira, lojas de toldo, chaminés e águas-furtadas), a floresta em três planos com
   os fachos de luz, a cordilheira em dois planos com a face da esquerda acesa e a neve rasgada, a parede da gruta com as
-  colunas, as estalactites e os cristais que brilham, e a pedreira em bancadas de blocos com o guindaste e o andaime. O
+  colunas, as estalactites e os cristais que brilham, e a pedreira em bancadas de blocos com o guindaste e o andaime. O Forte
+  tem a muralha dele (ameias, fiadas de pedra com musgo, seteiras e estandartes), separada da pedreira. O
   mar da Praia ganhou o céu, a ilha longe, as faixas de fundo, as cristas e o raso turquesa; o píer e o barco foram
   refeitos, e a plataforma do meio virou um medalhão de pedra na Praça, a roda de cogumelos no Bosque e o lago congelado
   no Pico. Os cones cinza viraram estalagmites, montes de cascalho, blocos cortados e a picareta cravada.
