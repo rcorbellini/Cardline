@@ -3759,6 +3759,13 @@ function petTrainHtml(p) {
     <p class="kvnote">${PET.solo ? 'Sozinho ele treina sem você jogar, e rende menos.' : 'Cada força tem o mini jogo dela. A nota decide o quanto a força sobe, e completar deixa o próximo mais fácil.'}
       Ele pode teimar: o elogio depois de obedecer e a bronca depois de teimar ensinam.</p></section>${petBrainHtml(p)}`;
 }
+function petMindHtml(p) {  // o humor da hora em jogo: o que a rede está dando na defesa
+  const m = p.mind;
+  if (!m) return '';
+  const what = m.text?.length ? petAnd(m.text) : 'nada de diferente';
+  return `${kvHead('Na defesa, agora')}<p class="kvnote petcommon">${m.label ? `O humor que manda nesta hora é ${esc(m.label.toLowerCase())}: ` : 'Nenhum humor manda nesta hora: '}${esc(what)}.
+    O humor sai da rede com o que ele sente (a fome, o sono, o carinho, a bronca...), então cuidar dele muda como ele defende.</p>`;
+}
 function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada grupo de neurônios
   const fresh = PET.brain, brain = fresh || p.brain;
   if (!brain) return '';
@@ -3774,7 +3781,7 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
     <b class="${l.delta > 0 ? 'up' : 'down'}">${l.delta > 0 ? 'mais forte' : 'mais fraco'}</b></li>`).join('')}</ul>` : '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cabeça</h3><span class="kindchip">${fresh ? 'no último treino' : 'agora'}</span>
       <button type="button" class="linkbtn petall" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button></div>
-    <div class="petgroups">${groups}</div>${learned}
+    <div class="petgroups">${groups}</div>${learned}${petMindHtml(p)}
     <p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
       dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.</p></section>`;
 }
@@ -4030,7 +4037,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   const head = `<div class="blockhead"><h3>Defesa ${esc(of)}</h3>${d ? `<span class="kindchip">nível ${nint(d.level)}</span>` : ''}</div>`;
   if (!d) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
   const away = PET.away ? petAwayText(PET.away) : '';
-  const team = d.team.map(f => `<li>${esc(f.name)} <small>${esc([f.power_label, ...(f.mine ? [] : [`de ${petOwner(f.owner)}`]), ...(f.awake ? [] : ['dormindo'])].filter(Boolean).join(' · '))}</small></li>`).join('');
+  const team = d.team.map(f => `<li>${esc(f.name)} <small>${esc([f.power_label, ...(f.mood ? [f.mood.toLowerCase()] : []), ...(f.mine ? [] : [`de ${petOwner(f.owner)}`]), ...(f.awake ? [] : ['dormindo'])].filter(Boolean).join(' · '))}</small></li>`).join('');
   const log = d.log.slice(0, 10).map(l => l.siege
     ? `<span class="petlog boss" title="no chefão de evento${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ', sem combo'}">chefão${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`
     : `<span class="petlog${l.passed ? '' : ' no'}" title="${l.passed ? 'passou' : 'não passou'}${l.combos ? `, ${plural(l.combos, 'combo', 'combos')}` : ''}">${nint(l.level)}${l.combos ? '<i class="petlogcombo"></i>' : ''}</span>`).join('');
@@ -4429,7 +4436,8 @@ function renderPet() {
 
 function petSay(r) {  // a resposta dele vira a frase, a pose e o efeito da cena por uns segundos
   if (r.fx?.kind === 'treino' && r.fx.stat) PET.station = r.fx.stat;
-  Object.assign(PET, { at: Date.now(), say: r.text, sayAt: Date.now(), pose: r.pose, until: Date.now() + 3200, fx: r.fx ? { ...r.fx, t0: PET.tick } : null });
+  const head = (r.learned || []).map(l => `${l.from} → ${l.to} ${l.up ? '▲' : '▼'}`).join(', ');  // o que o cuidado mexeu na rede
+  Object.assign(PET, { at: Date.now(), say: head ? `${r.text} Na cabeça: ${head}.` : r.text, sayAt: Date.now(), pose: r.pose, until: Date.now() + (head ? 4600 : 3200), fx: r.fx ? { ...r.fx, t0: PET.tick } : null });
   if (r.brain) Object.assign(PET, { brain: r.brain, did: r.did });
 }
 async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca, brincar, dormir, acordar, viajar

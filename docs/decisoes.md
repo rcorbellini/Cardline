@@ -1786,6 +1786,14 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   os lados (os parceiros não se batem e fazem combo), e quem desafiou e quem foi desafiado nunca ficam juntos. Quem
   entra sem ser chamado ganha o diário e a reprise, mas não recebe aviso, para não virar spam. As lutas antigas, de
   dois, continuam abrindo como eram.
+- **A rede e o que ela mostra** (pedido de 12/11/2026, feito em 16/11/2026: "melhorar a sinergia no que altera a rede neural
+  e o que ela reflete"). Antes, o humor da rede só escolhia a expressão, a obediência no treino e a jogada da luta; na
+  defesa, que é onde ele passa o dia, ela não pesava. Agora o humor da hora (`pet.mind`, a rede rodada com o que ele
+  sente, a mesma por uma hora) mexe no posto (`petbrain.DRIVE`): foco dá golpe crítico, alerta dá ritmo, curioso dá
+  alcance, brincalhão faz o poder sair um golpe antes, calmo dá lentidão em volta, frustrado bate mais forte e erra
+  mais, cansado e triste enfraquecem. Cada humor só pesa quando dispara acima da média dos humores, e no máximo com o
+  triplo dela. O caminho fica visível nos dois sentidos: cada cuidado diz o que mexeu na cabeça ("Na cabeça: Bronca →
+  Frustrado ▲"), e a aba Cabeça e o time da defesa mostram o humor que manda e o que ele está dando.
 
 A nona rodada (12/11/2026, o dono: "os lugares precisam ser um mapa, e o local de treino precisa ser um lugar,
 deslocar pra lugar não deve gastar energia, o seu rancho pode ter itens (gacha)…, os monstros inimigos principalmente os

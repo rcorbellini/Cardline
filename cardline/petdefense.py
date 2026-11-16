@@ -177,15 +177,19 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     awake = not pet.asleep(state, now) and not state.get("trip")  # dormindo ou longe, na expedição, ele não defende
     talents = sorted(state.get("talents") or [])
     m = petpower.mods(talents)  # os talentos aprendidos
+    mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
+    mood = mind["mods"]
+    md = lambda k: mood.get(k, 0.0)  # noqa: E731
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
-            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will), 3) if awake else 0.0,
-            "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"], 3),
-            "reach": round((9 + stats["destreza"] / 45) * m["reach"], 2),
-            "crit": round(min(.5, stats["destreza"] / 2500 + m["crit"]), 3), "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"]),
+            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")), 3) if awake else 0.0,
+            "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
+            "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
+            "crit": round(min(.5, stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),
+            "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"] - round(md("power"))), "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
-            "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"]), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0,
-            "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents,
+            "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0,
+            "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents,
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
 
@@ -213,7 +217,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
 
 def signature(fighters: list[dict]) -> str:
     """O time em poucas letras: o mesmo time no mesmo nível dá o mesmo resultado."""
-    return "chefoes;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:"
+    return "chefoes;" + ";".join(f"{f['pet']}:{f['dmg']}:{f['rate']}:{f['reach']}:{f['crit']}:{f['every']}:{f['splash']}:{f['slow']}:{f.get('miss', 0)}:"
                                   f"{f['element']}:{f['element2']}:{','.join(f.get('talents', []))}:"
                                   f"{','.join(f'{k}-{v}' for k, v in sorted(f.get('bonds', {}).items()))}" for f in fighters)
 
@@ -580,7 +584,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if len(group) >= 2:
                     together(group, target)
                 continue
-            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < .5):  # desviou, ou ele, de tinta, errou
+            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < .5) \
+                    or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
                 if record:
                     shots.append([round(t, 1), i, target["id"], 0, 3])
                 continue
@@ -1073,7 +1078,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i,
                   "at": list(FORT_SLOTS[i]) if d["place"] in FORTS else SLOTS[i],
                   "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
-                  "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"]}
+                  "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"],
+                  "mood": f.get("mood")}
                  for i, f in enumerate(fighters)],
         "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id),
         "away": {"levels": away["levels"], "coins": away["coins"],

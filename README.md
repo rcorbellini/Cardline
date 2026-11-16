@@ -401,6 +401,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **O humor na defesa:** o humor que a rede tira do que ele sente, na hora, muda o posto dele (foco: crítico; alerta:
+  ritmo; curioso: alcance; brincalhão: o poder antes; calmo: lentidão; frustrado: mais força e mais erro; cansado e
+  triste: menos). Cada cuidado diz o que mudou na cabeça dele, e a aba Cabeça mostra o humor de agora e o que ele dá.
 - **O Forte:** um lugar do mapa com um cristal no meio e quatro caminhos chegando nele. Os monstrinhos vêm de todos os
   lados, param no cristal e mordem até cair (cada mordida tira uma vida; a do chefão, duas). O bichinho do dono fica
   colado no cristal e alcança os quatro lados de perto; os amigos ficam nas diagonais e seguram dois lados cada um, mais

@@ -1946,6 +1946,32 @@ def test_the_arena_is_everyone_against_everyone_with_powers_and_partners_on_the_
     assert petarena.sides(pair)[0] != petarena.sides(pair)[1]
 
 
+def test_the_mood_from_the_brain_changes_how_he_defends_and_each_care_says_what_it_changed(settings, people):
+    con, boss, friend, third = people
+    # o humor que dispara acima da média vira força no posto; na média, nada
+    flat = petbrain.Activity(rates={p: 10.0 for p in petbrain.POPS}, raster={})
+    assert petbrain.drive(flat)["mods"] == {} and petbrain.drive(flat)["top"] is None
+    angry = petbrain.Activity(rates={p: (60.0 if p == "frustrado" else 5.0) for p in petbrain.POPS}, raster={})
+    seen = petbrain.drive(angry)
+    assert seen["top"] == "frustrado" and seen["mods"]["dmg"] > 0 and seen["mods"]["miss"] > 0
+    assert "erra 10% dos golpes" in petbrain.drive_text(seen["mods"])
+    # na defesa: o mesmo bichinho, com fome e sono ou bem cuidado, defende diferente (a rede decide)
+    mine = pet.hatch(con, boss.id, None, "Humor", now=T0)
+    patch_state(con, mine, **WELL)
+    row = row_of(con, mine)
+    good = petdefense.fighter(row, state_of(con, mine) | {"place": "praca"}, None, T0, True, "praca")
+    bad_state = state_of(con, mine) | {"place": "praca", "food": 0.0, "joy": 5.0, "energy": 5.0}
+    bad = petdefense.fighter(row, bad_state, None, T0, True, "praca")
+    assert pet.mind(row, bad_state, T0)["mods"] != pet.mind(row, state_of(con, mine), T0)["mods"]
+    assert (good["dmg"], good["rate"], good["crit"]) != (bad["dmg"], bad["rate"], bad["crit"])
+    assert pet.mind(row, bad_state, T0) == pet.mind(row, bad_state, T0 + 60)  # vale pela hora
+    view = pet.view(con, boss.id, boss, now=T0)["pet"]
+    assert set(view["mind"]) == {"label", "text", "top"}
+    # o cuidado diz o que mexeu na cabeça dele
+    out = pet.act(con, boss.id, "bronca", "voz", now=T0 + 10)
+    assert out["learned"] and all({"from", "to", "up"} <= set(x) for x in out["learned"])
+
+
 def test_each_element_has_its_power_and_two_together_make_a_combo(settings, people, monkeypatch):
     from cardline import petpower
     # a tabela: um poder por elemento, um combo para cada par (a ordem não importa)
@@ -2007,8 +2033,8 @@ def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
     tied = petdefense.simulate("praca", level, [dict(fire, bonds={2: 3}), bolt], record=True)
     assert plain["mates"] == {2: sum(plain["combos"].values())} and all(c[5] == 0 for c in plain["combos_log"])
     assert all(c[5] == 3 for c in tied["combos_log"])
-    boom = lambda r: sum(s_[3] for s_ in r["shots"] if s_[4] == 5)  # noqa: E731
-    assert boom(tied) > boom(plain) * 1.3
+    boom = lambda r: sum(c[6] for c in r["combos_log"]) / max(1, len(r["combos_log"]))  # noqa: E731  (o estouro médio de um combo)
+    assert plain["combos_log"] and tied["combos_log"] and boom(tied) > boom(plain) * 1.3
     # no bichinho: o laço cresce com os combos e o diário conta quando sobe
     pet_id = pet.hatch(con, boss.id, None, "Fogo", now=T0)
     row, mine = row_of(con, pet_id), state_of(con, pet_id)

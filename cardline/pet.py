@@ -1784,6 +1784,15 @@ def _brain(row: sqlite3.Row, state: dict, felt: dict[str, float], salt: int, ms:
                         tune=ELEMENTS[row["element"]]["tune"])
 
 
+def mind(row: sqlite3.Row, state: dict, now: float) -> dict:
+    """O humor da hora em jogo (`petbrain.drive`): o que a rede, com o que ele sente agora, dá no posto da defesa. Vale
+    por hora, para a defesa não mudar de rodada em rodada."""
+    out = petbrain.drive(_brain(row, state, senses(state, now), int(now // 3600) * 7 + 3, ms=160))
+    out["label"] = petbrain.LABELS[out["top"]] if out["top"] else None
+    out["text"] = petbrain.drive_text(out["mods"])
+    return out
+
+
 def mood(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> dict:
     """O que ele está fazendo agora (a pose e a frase) e a atividade da rede que deu nisso."""
     working = _working(con, row["user_id"])
@@ -2051,6 +2060,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "sleep_until": _iso(state["sleep_until"]) if asleep(state, now) else None,
         "mood": {"express": feel["express"], "pose": feel["pose"], "text": feel["text"], "watching": feel["watching"]},
         "brain": _monitor(feel["activity"]),
+        "mind": {k: v for k, v in mind(row, state, now).items() if k in ("label", "text", "top")},
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
@@ -2450,6 +2460,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     name = row["name"]
     before = stage_of(state["xp"])[0]
     out: dict = {"pose": "idle", "brain": None}
+    learned0 = dict(state["learned"])
     if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
         return train(con, user_id, arg, solo=True, now=now)
     if action == "expedicao":
@@ -2543,10 +2554,18 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
                        f"{name} foi para {_to(arg)}.")
     else:
         raise ValueError("Esse cuidado não existe.")
+    out["learned"] = _changed(learned0, state["learned"])
     with con:
         _grow(con, row, state, before, now)
         _save(con, row, state, now)
     return out
+
+
+def _changed(before: dict[str, float], after: dict[str, float], top: int = 2) -> list[dict]:
+    """As ligações da rede que o cuidado mexeu (as que mais mudaram), para a página dizer o que mudou na cabeça dele."""
+    diff = {k: after.get(k, 0.0) - before.get(k, 0.0) for k in set(before) | set(after) if ">" in k}
+    rows = sorted((kv for kv in diff.items() if abs(kv[1]) >= .005), key=lambda kv: -abs(kv[1]))[:top]
+    return [{"from": petbrain.LABELS[k.split(">")[0]], "to": petbrain.LABELS[k.split(">")[1]], "up": v > 0} for k, v in rows]
 
 
 # --- a personalidade agindo sozinha -----------------------------------------------------------------

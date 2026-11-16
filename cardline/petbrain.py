@@ -284,6 +284,39 @@ def expect(value: float, came: bool, rate: float = .25) -> float:
     return round(value + rate * ((1.0 if came else 0.0) - value), 4)
 
 
+# o humor que dispara vira o jeito de defender (a defesa e o Forte): cada humor, quando dispara mais que a média dos
+# humores, mexe numa força do posto (até o valor daqui, com ele dominando)
+DRIVE = {
+    "foco": {"crit": .08}, "alerta": {"rate": .15}, "curioso": {"reach": .15}, "brincalhao": {"power": 1.0},
+    "calmo": {"slow": .1}, "frustrado": {"dmg": .15, "miss": .1}, "cansado": {"rate": -.2}, "triste": {"dmg": -.15},
+}
+DRIVE_TEXT = {"crit": "{:+.0%} de golpe crítico", "rate": "{:+.0%} de ritmo", "reach": "{:+.0%} de alcance", "slow": "{:+.0%} de lentidão em volta",
+              "dmg": "{:+.0%} de força", "miss": "erra {:.0%} dos golpes"}
+
+
+def drive(activity: Activity) -> dict:
+    """O humor de agora em jogo: o quanto cada humor passa da média (`share`) e o que isso dá no posto da defesa (`mods`).
+    `top` é o humor que manda, se algum manda."""
+    total = sum(activity.rates[m] for m in MOODS) or 1.0
+    mods: dict[str, float] = {}
+    shares = {m: activity.rates[m] / total for m in MOODS}
+    for m, share in shares.items():
+        k = min(1.0, max(0.0, share * len(MOODS) - 1) / 2)  # nada na média; cheio com o triplo da média
+        for key, v in DRIVE[m].items():
+            mods[key] = mods.get(key, 0.0) + v * k
+    top = max(shares, key=lambda m: shares[m])
+    return {"mods": {k: round(v, 3) for k, v in mods.items() if abs(v) >= .005}, "top": top if shares[top] * len(MOODS) >= 1.6 else None,
+            "shares": {m: round(v, 3) for m, v in shares.items()}}
+
+
+def drive_text(mods: dict[str, float]) -> list[str]:
+    """O que o humor está dando, em palavras (só o que pesa)."""
+    out = [DRIVE_TEXT[k].format(v) for k, v in mods.items() if k in DRIVE_TEXT and abs(v) >= .02]
+    if mods.get("power", 0) >= .5:
+        out.append("o poder sai um golpe antes")
+    return out
+
+
 def explain(learned: dict[str, float], top: int = 4) -> list[dict]:
     """O que ele aprendeu, em palavras para a página: as ligações que mais mudaram."""
     rows = sorted(learned.items(), key=lambda kv: -abs(kv[1]))[:top]
