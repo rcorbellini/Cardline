@@ -358,12 +358,15 @@ bichinhos dos outros e, sem cuidado, **morre**.
   disciplinado treina sozinho; o valente bate mais forte na defesa e o dorminhoco, mais devagar; o sereno fica onde
   está e rende mais segurando a defesa; o mimado entristece mais depressa sem carinho. O diário conta o que ele fez por
   conta própria. À toa na cena, o que ele faz (e com quem) também sai do jeito dele.
-- **Equipamento:** um item por vez, de seis tipos (elmo, óculos, lenço, amuleto, luvas e botas, com três desenhos
-  cada), cinco raridades (comum, incomum, raro, épico e lendário: o material, de couro a ouro) e um nível. Ele aparece
-  no corpo, soma nas forças (a principal do tipo e, do incomum em diante, outras) e multiplica o golpe na defesa dos
-  lugares. Vem das pipelines (às vezes; com carta rara, sempre) e da defesa; a forja sobe o nível com moedas, e
-  desmontar vira moedas. O baú é da conta (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de
-  presente.
+- **Equipamento:** seis lugares no corpo (cabeça, olhos, pescoço, peito, mãos e pés), um item de cada tipo (elmo,
+  óculos, lenço, amuleto, luvas e botas, com três desenhos cada), cinco raridades (comum, incomum, raro, épico e
+  lendário: o material, de couro a ouro) e um nível. Todos aparecem no corpo, no material do mais forte, e somam nas
+  forças (a principal do tipo e, do incomum em diante, outras). Na defesa, o item mais forte multiplica o golpe e cada
+  um dos outros soma um pouco. O épico e o lendário trazem um **efeito único** (Fúria, Passo leve, Mira, Eco,
+  Persistência, Braço longo; no lendário, Coração de dragão, Olho da tormenta, Muralha viva, Golpe gêmeo). Na ficha,
+  cada lugar abre o baú já nele. Vem das pipelines (às vezes; com carta rara, sempre), da defesa e do ferreiro da
+  feira; a forja sobe o nível com moedas, e desmontar vira moedas. O baú é da conta (até 60 itens) e fica quando o
+  bichinho se vai; o primeiro item vem de presente.
 - **O golpe de todo dia é do elemento:** a Brasa atira bolas de fogo que chamuscam, a Maré gotas que molham (mais
   devagar), a Folha folhas que às vezes enroscam, o Raio um raio que solta faísca no vizinho, a Sombra bolas de sombra
   que marcam de leve e a Rocha pedras em arco que lascam a casca; cada uma com o seu acerto.
@@ -1144,7 +1147,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
-| GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, a raridade, o nível, os bônus, o poder, as cores do ícone e os preços da forja e do desmonte |
+| GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, o lugar no corpo, a raridade, o nível, os bônus, o poder, o efeito único (épico e lendário), as cores do ícone e os preços da forja e do desmonte; `worn` são os vestidos (`tirar` leva o id do item em `arg`) |
 | GET | `/api/pet/defense` | (também) o chefão de evento de agora (`boss`): onde, até quando, a vida, quem mais bateu e quanto a conta bateu |
 | GET | `/api/pet/{id}` | o bichinho de outra conta, tocado na cena: as barras, o nível, as forças, o equipamento, os talentos e o poder, e o que o seu pode fazer com ele (`actions`, com o motivo quando não pode) e a sua sacola (`bag`) para o presente |
 | POST | `/api/pet/{id}/play` | brincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par; 429 depois). Devolve a tela dele e `result` |

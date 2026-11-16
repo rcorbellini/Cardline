@@ -1836,8 +1836,14 @@ def _monitor(activity: petbrain.Activity | None, acts: tuple[str, ...] = petbrai
 # --- a tela ---------------------------------------------------------------------------------------
 
 def _art(item) -> dict | None:
-    """O equipamento como o desenho precisa: o tipo, o desenho e as cores."""
-    return {"kind": item["kind"], "shape": item["shape"], "colors": petgear.colors(item), "rarity": item["rarity"]} if item else None
+    """O equipamento como o desenho precisa: o tipo e o desenho de cada item vestido, e as cores e a raridade do mais
+    forte (todos saem no material dele, para o corpo não virar uma colcha de retalhos)."""
+    items = petgear._many(item)
+    if not items:
+        return None
+    top = petgear.best(items)
+    return {"kind": top["kind"], "shape": top["shape"], "kinds": [[i["kind"], i["shape"]] for i in items],
+            "colors": petgear.colors(top), "rarity": top["rarity"]}
 
 
 def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES, item=None) -> dict:
@@ -2106,7 +2112,10 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                                            key=lambda b: (-b["combos"], b["name"]))[:8],
                         "rivals": sorted(({"pet": int(k), **v} for k, v in (state.get("rivals") or {}).items()), key=lambda r: (-r["lost"], r["name"]))[:6],
                         "levels": [{"combos": n, "label": label} for n, label in BONDS]}
-        pet["gear"] = petgear.describe(item, row["element"]) if item else None
+        pet["gear"] = [petgear.describe(i, row["element"]) for i in item]
+        pet["loadout"] = {"power": round(petgear.power(item, row["element"]), 2),
+                          "bonus": [{"stat": k, "label": STAT_LABELS[k].lower(), "value": v} for k, v in extra.items()],
+                          "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]}
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
                          "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],
@@ -2347,12 +2356,14 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
 def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
     """Vestir um item do baú, tirar o que ele usa, forjar (um nível a mais, por moedas) ou desmontar (vira moedas)."""
     name = row["name"]
-    if action == "tirar":
-        item = petgear.worn(con, row["id"])
-        if item is None:
-            raise ValueError(f"{name} não está usando nada.")
-        petgear.release(con, row["id"])
-        out["text"] = f"{petgear.name(item)} voltou para o baú."
+    if action == "tirar":  # com o id em `arg`, só aquele item; sem, todos
+        items = petgear.worn(con, row["id"])
+        if arg:
+            items = [i for i in items if str(i["id"]) == str(arg)]
+        if not items:
+            raise ValueError(f"{name} não está usando isso." if arg else f"{name} não está usando nada.")
+        petgear.release(con, row["id"], items[0]["id"] if arg else None)
+        out["text"] = f"{petgear.name(items[0])} voltou para o baú." if len(items) == 1 else "Os itens voltaram para o baú."
         return
     try:
         item = petgear.own(con, row["user_id"], int(arg or ""))
@@ -2361,7 +2372,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
     label = petgear.name(item)
     if action == "vestir":
         petgear.equip(con, row["user_id"], item["id"], row["id"])
-        out.update(pose="happy", text=f"{name} agora usa: {label}.", fx={"kind": "vestir"})
+        out.update(pose="happy", text=f"{name} agora usa: {label} ({petgear.KINDS[item['kind']]['part'].lower()}).", fx={"kind": "vestir"})
     elif action == "forjar":
         cost = petgear.forge_cost(item)
         if item["level"] >= petgear.LEVEL_MAX:
@@ -2825,12 +2836,12 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     """O baú de equipamentos da conta: primeiro o que o bichinho usa, depois os mais fortes para ele."""
     found = _living(con, user_id, _ts(now))
     row, state = found if found else (None, None)
-    worn = petgear.worn(con, row["id"]) if row else None
+    worn = [i["id"] for i in petgear.worn(con, row["id"])] if row else []
     element = row["element"] if row else None
     items = [petgear.describe(i, element) for i in petgear.items(con, user_id)]
-    items.sort(key=lambda i: (not worn or i["id"] != worn["id"], -i["power"], -i["level"], i["id"]))
-    return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn["id"] if worn else None,
-            "pet": row["name"] if row else None}
+    items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
+    return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn,
+            "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]}
 
 
 def wardrobe(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
@@ -2929,7 +2940,7 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "level": {"n": lvl, "from": xp_for(lvl), "to": xp_for(lvl + 1)}, "xp": state["xp"],
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]), "health": round(state["health"])},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0)} for s in STATS],
-        "gear": [petgear.describe(item, row["element"])] if item else [],
+        "gear": [petgear.describe(i, row["element"]) for i in item],
         "talents": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or [] if k in petpower.TALENTS],
         "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
         "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,

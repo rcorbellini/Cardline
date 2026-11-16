@@ -1778,6 +1778,8 @@ def _gear_key(gear) -> tuple[tuple[str, int], ...]:
     if not gear:
         return ()
     if isinstance(gear, dict):
+        if gear.get("kinds"):  # os itens vestidos (um de cada tipo), na ordem do corpo
+            return tuple((k, int(sh) % 3) for k, sh in gear["kinds"] if k in GEAR_KINDS)
         return ((gear["kind"], int(gear.get("shape", 0)) % 3),) if gear.get("kind") in GEAR_KINDS else ()
     return tuple((k, int(sh) % 3) for k, sh in gear if k in GEAR_KINDS)
 

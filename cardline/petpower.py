@@ -126,15 +126,17 @@ TALENTS = {
     "pavor": {"label": "Pavor", "element": "sombra", "text": "A marca dura 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
     "avalanche": {"label": "Avalanche", "element": "rocha", "text": "A rachadura e o tremor duram 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
 }
-NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "slow": 1.0, "splash": 1.0, "fx": 1.0, "chain": 0, "basic_chance": 0.0}
+NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "slow": 1.0, "splash": 1.0, "fx": 1.0, "chain": 0, "basic_chance": 0.0,
+          "dmg": 1.0, "lives": 0}
+MULT = ("reach", "rate", "slow", "splash", "fx", "dmg")  # os que multiplicam; o resto soma
 
 
-def mods(talents: list[str]) -> dict:
-    """O que os talentos aprendidos somam (ou multiplicam) na defesa."""
+def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
+    """O que os talentos aprendidos (e, em `extra`, os efeitos únicos do equipamento) somam ou multiplicam na defesa."""
     out = dict(NO_MOD)
-    for key in talents:
-        for name, value in TALENTS.get(key, {}).get("mod", {}).items():
-            if name in ("reach", "rate", "slow", "splash", "fx"):
+    for spec in [TALENTS.get(key, {}).get("mod", {}) for key in talents] + list(extra or []):
+        for name, value in spec.items():
+            if name in MULT:
                 out[name] *= value
             elif name == "basic_chance":
                 out[name] = max(out[name], value)

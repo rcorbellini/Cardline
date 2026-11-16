@@ -2448,6 +2448,23 @@ a.petround { text-decoration: none; }
 .petchestitem { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .petchestitem[aria-expanded="true"] .petoptname b { text-decoration: underline; text-underline-offset: 3px; }
 .petchestmore { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 60px; }
+/* o equipamento em seis lugares: a grade dos lugares do corpo (três por linha no celular, seis no computador), cada um com o
+   item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */
+.petgearslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
+@media (min-width: 640px) { .petgearslots { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.petgearslot { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 8px 4px 6px; border: 0; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); font: inherit; cursor: pointer; }
+.petgearslot small { font-size: 12px; font-weight: 650; line-height: 1.2; }
+.petgearslot i { font-style: normal; font-size: 11px; color: var(--muted); }
+.petgearslot.empty { background: none; outline: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); outline-offset: -4px; }
+.petgearslot.empty .petgearimg { opacity: .35; }
+.petgearslot:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.petfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.petfilter button { height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text);
+  font: inherit; font-size: 13px; cursor: pointer; }
+.petfilter button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 650; }
+.peteffect { color: color-mix(in srgb, var(--rar, var(--accent)) 75%, var(--text)); font-weight: 600; }
+.petworn { grid-column: 2; justify-self: center; font-size: 11px; color: var(--muted); margin-top: -4px; }
 .petstats li > b .petbonus { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .runrow.petrow { grid-template-columns: 48px minmax(0, 1fr); }
 .runrow.petrow.still { cursor: default; }

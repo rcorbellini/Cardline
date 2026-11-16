@@ -1873,6 +1873,15 @@ foi decidido sem perguntar:
   só o seu cansa e ganha a experiência da brincadeira) e **o presente** (uma comida da sua sacola vai para a dele, uma
   por dia em cada um; a troca de presentes estava na lista do que tinha ficado de fora). O dono do outro recebe o aviso,
   como no carinho, e a sacola de cada um continua só do dono: quem dá vê só a própria.
+- **O equipamento em seis lugares** (o dono: "a parte dos itens precisa ser retrabalhada bem"). Um item por vez fazia
+  o achado ser só "é melhor que o meu?"; com um lugar por tipo, quase todo item novo preenche ou melhora alguma coisa,
+  que é o motor de progressão dos jogos de loot. Para ninguém perder força nem o muro disparar, o item mais forte
+  continua dando o poder inteiro, e cada um dos outros multiplica só pela potência 0,08 do seu (`LOADOUT_K`): os seis
+  cheios empurram o muro uns dez níveis. As forças somam as de todos (na luta, até o teto de 999, como antes). O épico e
+  o lendário ganharam o **efeito único** (o "afixo lendário" dos jogos de loot): a raridade alta muda o jeito de
+  defender, e não só o número. O efeito sai da semente do item (o mesmo item, o mesmo efeito) e usa o vocabulário dos
+  talentos (`petpower.mods`, que ganhou o dano e as vidas). No corpo, todos os vestidos aparecem no material do mais
+  forte: cores de seis materiais num bichinho de 24 pixels virariam ruído.
 
 ## Em aberto (do dono)
 

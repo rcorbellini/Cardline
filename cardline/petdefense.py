@@ -176,20 +176,20 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     home *= 1.15 if like > 0 else .9 if like < 0 else 1.0
     awake = not pet.asleep(state, now) and not state.get("trip")  # dormindo ou longe, na expedição, ele não defende
     talents = sorted(state.get("talents") or [])
-    m = petpower.mods(talents)  # os talentos aprendidos
+    m = petpower.mods(talents, petgear.effect_mods(item))  # os talentos aprendidos e os efeitos únicos do equipamento
     mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
     mood = mind["mods"]
     md = lambda k: mood.get(k, 0.0)  # noqa: E731
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": row["element"], "element2": state["element2"],
             "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
-            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")), 3) if awake else 0.0,
+            "dmg": round((6 + .25 * stats["forca"]) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"], 3) if awake else 0.0,
             "rate": round(.8 * (1 + stats["velocidade"] / 300) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")), 3),
             "reach": round((9 + stats["destreza"] / 45) * m["reach"] * (1 + md("reach")), 2),
             "crit": round(min(.5, stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),
             "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"] - round(md("power"))), "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
-            "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60)) if owner else 0,
-            "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents,
+            "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
+            "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": talents + [f"item:{k}" for k in petgear.effects(item)],
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
 

@@ -1,5 +1,13 @@
-"""O equipamento do bichinho: um item por vez, de seis tipos, cada um com três desenhos, um material por raridade e um
-nível. O baú é da conta: os itens ficam quando o bichinho morre ou se aposenta, e o próximo usa.
+"""O equipamento do bichinho: seis lugares no corpo, um item de cada tipo, cada um com três desenhos, um material por
+raridade e um nível. O baú é da conta: os itens ficam quando o bichinho morre ou se aposenta, e o próximo usa.
+
+- **Os seis lugares** (16/11/2026; antes era um item por vez): a cabeça, os olhos, o pescoço, o peito, as mãos e os pés,
+  um item de cada tipo. As forças somam as de todos. O poder (o que multiplica o golpe na defesa) é o do item mais forte,
+  e cada um dos outros soma um pouco (`LOADOUT_K`): quem usava um item só continua igual, e encher os lugares empurra o
+  muro. Vestir um item troca só o do mesmo tipo.
+- **O efeito único** (`EFFECTS`): o épico e o lendário trazem um, sorteado pela semente do item, que muda o jeito de ele
+  defender (bate mais forte, mais rápido, o poder sai antes, mais vidas na casa). É o que faz o item raro ser diferente, e
+  não só um número maior.
 
 - **O tipo** (`KINDS`) dá a força principal e o lugar no corpo (petart): o elmo na cabeça (defesa), os óculos nos olhos
   (inteligência), o lenço no pescoço (destreza), o amuleto no peito (vida), as luvas nas mãos (força) e as botas nos pés
@@ -23,13 +31,32 @@ from datetime import datetime
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "vida", "forca": "força", "inteligencia": "inteligência", "destreza": "destreza",
                "velocidade": "velocidade", "defesa": "defesa"}
-KINDS = {  # o tipo: o nome, a força principal e os três desenhos (na ordem do petart)
-    "elmo": {"label": "Elmo", "stat": "defesa", "shapes": ("Gorro", "Elmo", "Coroa")},
-    "oculos": {"label": "Óculos", "stat": "inteligencia", "shapes": ("Óculos", "Viseira", "Monóculo")},
-    "lenco": {"label": "Lenço", "stat": "destreza", "shapes": ("Lenço", "Cachecol", "Capa")},
-    "amuleto": {"label": "Amuleto", "stat": "vida", "shapes": ("Colar", "Amuleto", "Medalha")},
-    "luvas": {"label": "Luvas", "stat": "forca", "shapes": ("Luvas", "Braçadeiras", "Manoplas")},
-    "botas": {"label": "Botas", "stat": "velocidade", "shapes": ("Botas", "Sandálias", "Grevas")},
+KINDS = {  # o tipo: o nome, o lugar no corpo, a força principal e os três desenhos (na ordem do petart)
+    "elmo": {"label": "Elmo", "part": "Cabeça", "stat": "defesa", "shapes": ("Gorro", "Elmo", "Coroa")},
+    "oculos": {"label": "Óculos", "part": "Olhos", "stat": "inteligencia", "shapes": ("Óculos", "Viseira", "Monóculo")},
+    "lenco": {"label": "Lenço", "part": "Pescoço", "stat": "destreza", "shapes": ("Lenço", "Cachecol", "Capa")},
+    "amuleto": {"label": "Amuleto", "part": "Peito", "stat": "vida", "shapes": ("Colar", "Amuleto", "Medalha")},
+    "luvas": {"label": "Luvas", "part": "Mãos", "stat": "forca", "shapes": ("Luvas", "Braçadeiras", "Manoplas")},
+    "botas": {"label": "Botas", "part": "Pés", "stat": "velocidade", "shapes": ("Botas", "Sandálias", "Grevas")},
+}
+LOADOUT_K = .08  # o poder dos outros itens vestidos, além do mais forte: cada um multiplica por poder ** LOADOUT_K
+# o efeito único do épico e do lendário: o nome, o que faz e o que muda na defesa (o mesmo vocabulário dos talentos,
+# `petpower.mods`). O épico tira de um grupo, o lendário de outro, mais forte
+EFFECTS = {
+    "furia": {"label": "Fúria", "rarity": "epico", "text": "O golpe sai 12% mais forte.", "mod": {"dmg": 1.12}},
+    "passo": {"label": "Passo leve", "rarity": "epico", "text": "Bate 10% mais rápido.", "mod": {"rate": 1.1}},
+    "mira": {"label": "Mira", "rarity": "epico", "text": "Oito pontos a mais de crítico.", "mod": {"crit": .08}},
+    "eco": {"label": "Eco", "rarity": "epico", "text": "O poder sai um golpe antes.", "mod": {"every": -1}},
+    "persiste": {"label": "Persistência", "rarity": "epico", "text": "O efeito do elemento dura 40% mais.", "mod": {"fx": 1.4}},
+    "braco": {"label": "Braço longo", "rarity": "epico", "text": "Alcança 15% mais longe.", "mod": {"reach": 1.15}},
+    "dragao": {"label": "Coração de dragão", "rarity": "lendario", "text": "O golpe e o poder saem 25% mais fortes.",
+               "mod": {"dmg": 1.25, "splash": 1.25}},
+    "tormenta": {"label": "Olho da tormenta", "rarity": "lendario", "text": "Bate 20% mais rápido e o poder sai um golpe antes.",
+                 "mod": {"rate": 1.2, "every": -1}},
+    "muralha": {"label": "Muralha viva", "rarity": "lendario", "text": "Quatro vidas a mais na casa, e a lentidão em volta dele dobra.",
+                "mod": {"lives": 4, "slow": 2.0}},
+    "gemeo": {"label": "Golpe gêmeo", "rarity": "lendario", "text": "Um golpe em cada quatro sai dobrado, e dez pontos a mais de crítico.",
+              "mod": {"double": .25, "crit": .1}},
 }
 RARITIES = {  # o peso no sorteio (em mil), o quanto multiplica o bônus e o poder, e quantos bônus a mais
     "comum": {"label": "Comum", "weight": 560, "power": 1.0, "extras": 0},
@@ -81,7 +108,39 @@ def material(item) -> tuple[str, str, str, str]:
     return options[item["seed"] % len(options)]
 
 
+def effect(item) -> str | None:
+    """O efeito único do item (só o épico e o lendário têm), sorteado pela semente: o mesmo item, o mesmo efeito."""
+    pool = [k for k, e in EFFECTS.items() if e["rarity"] == item["rarity"]]
+    return pool[item["seed"] % len(pool)] if pool else None
+
+
+def _many(item) -> list:
+    """Um item ou a lista dos vestidos, sempre como lista."""
+    if not item:
+        return []
+    return list(item) if isinstance(item, (list, tuple)) else [item]
+
+
+def best(item, element: str | None = None):
+    """O mais forte dos vestidos (o que dá o poder, o nome e as cores do desenho)."""
+    items = _many(item)
+    return max(items, key=lambda i: (_one_power(i, element), i["level"], -i["id"] if "id" in i.keys() else 0)) if items else None
+
+
+def effects(item) -> list[str]:
+    """Os efeitos únicos dos itens vestidos."""
+    return [k for k in (effect(i) for i in _many(item)) if k]
+
+
+def effect_mods(item) -> list[dict]:
+    """O que os efeitos únicos dos vestidos mudam na defesa (para `petpower.mods`)."""
+    return [EFFECTS[k]["mod"] for k in effects(item)]
+
+
 def name(item) -> str:
+    if isinstance(item, (list, tuple)):
+        top = best(item)
+        return name(top) + (f" e mais {len(item) - 1}" if len(item) > 1 else "") if top else ""
     shape = KINDS[item["kind"]]["shapes"][item["shape"] % 3]
     tail = f" {OF_ELEMENT[item['element']]}" if item["element"] in OF_ELEMENT else ""
     return f"{shape} {material(item)[0]}{tail}"
@@ -94,7 +153,14 @@ def colors(item) -> list[str]:
 
 
 def bonus(item) -> dict[str, int]:
-    """O que o item soma nas forças: a principal do tipo e, da raridade incomum em diante, as outras sorteadas."""
+    """O que o item soma nas forças: a principal do tipo e, da raridade incomum em diante, as outras sorteadas. Com a
+    lista dos vestidos, a soma de todos."""
+    if isinstance(item, (list, tuple)):
+        total: dict[str, int] = {}
+        for one in item:
+            for stat, n in bonus(one).items():
+                total[stat] = total.get(stat, 0) + n
+        return total
     mult, level = RARITIES[item["rarity"]]["power"], item["level"]
     main = KINDS[item["kind"]]["stat"]
     out = {main: round(mult * (3 + .5 * level))}
@@ -105,12 +171,22 @@ def bonus(item) -> dict[str, int]:
     return out
 
 
-def power(item, element: str | None = None) -> float:
-    """O peso do item na defesa: cresce com o nível como os monstrinhos, e mais no bichinho do mesmo elemento."""
-    if not item:
-        return 1.0
+def _one_power(item, element: str | None = None) -> float:
     value = RARITIES[item["rarity"]]["power"] * GROWTH ** item["level"]
     return value * (MATCH if element and item["element"] == element else 1.0)
+
+
+def power(item, element: str | None = None) -> float:
+    """O peso do item na defesa: cresce com o nível como os monstrinhos, e mais no bichinho do mesmo elemento. Com a
+    lista dos vestidos, o do mais forte, e cada um dos outros soma um pouco (`LOADOUT_K`)."""
+    items = _many(item)
+    if not items:
+        return 1.0
+    values = sorted((_one_power(i, element) for i in items), reverse=True)
+    out = values[0]
+    for v in values[1:]:
+        out *= max(1.0, v) ** LOADOUT_K
+    return out
 
 
 def forge_cost(item) -> int:
@@ -147,11 +223,13 @@ def scrap_value(item) -> int:
 def describe(item, element: str | None = None) -> dict:
     """O item para a página: o nome, a raridade, o nível, os bônus, o poder e as cores do ícone."""
     add = bonus(item)
-    return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "shape": item["shape"] % 3,
+    fx = effect(item)
+    return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "part": KINDS[item["kind"]]["part"],
+            "shape": item["shape"] % 3, "effect": {"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"]} if fx else None,
             "name": name(item), "rarity": item["rarity"], "rarity_label": RARITIES[item["rarity"]]["label"], "level": item["level"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
             "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": v} for s, v in add.items()],
-            "power": round(power(item, element), 2), "match": bool(element and item["element"] == element),
+            "power": round(_one_power(item, element), 2), "match": bool(element and item["element"] == element),
             "colors": colors(item), "pet_id": item["pet_id"], "forge": forge_cost(item), "scrap": scrap_value(item),
             "source": item["source"]}
 
@@ -162,9 +240,12 @@ def items(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
     return con.execute("SELECT * FROM pet_gear WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
 
 
-def worn(con: sqlite3.Connection, pet_id: int) -> sqlite3.Row | None:
-    """O item que o bichinho está usando."""
-    return con.execute("SELECT * FROM pet_gear WHERE pet_id = ?", (pet_id,)).fetchone()
+def worn(con: sqlite3.Connection, pet_id: int) -> list[sqlite3.Row]:
+    """Os itens que o bichinho está usando, na ordem do corpo (um de cada tipo). As outras funções daqui (`bonus`,
+    `power`, `name`, `effects`) aceitam a lista."""
+    rows = con.execute("SELECT * FROM pet_gear WHERE pet_id = ? ORDER BY id", (pet_id,)).fetchall()
+    order = list(KINDS)
+    return sorted(rows, key=lambda r: order.index(r["kind"]) if r["kind"] in order else 99)
 
 
 def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: float) -> int | None:
@@ -192,16 +273,19 @@ def own(con: sqlite3.Connection, user_id: int, item_id: int) -> sqlite3.Row:
 
 
 def equip(con: sqlite3.Connection, user_id: int, item_id: int, pet_id: int) -> sqlite3.Row:
-    """Veste o item no bichinho (o que ele usava volta para o baú)."""
+    """Veste o item no lugar dele (o do mesmo tipo que ele usava volta para o baú)."""
     row = own(con, user_id, item_id)
-    con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ?", (pet_id,))
+    con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ? AND kind = ?", (pet_id, row["kind"]))
     con.execute("UPDATE pet_gear SET pet_id = ? WHERE id = ?", (pet_id, row["id"]))
     return own(con, user_id, item_id)
 
 
-def release(con: sqlite3.Connection, pet_id: int) -> None:
-    """O bichinho que morre ou se aposenta devolve o item ao baú."""
-    con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ?", (pet_id,))
+def release(con: sqlite3.Connection, pet_id: int, item_id: int | None = None) -> None:
+    """O bichinho que morre ou se aposenta devolve os itens ao baú (com `item_id`, só aquele)."""
+    if item_id is None:
+        con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ?", (pet_id,))
+    else:
+        con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ? AND id = ?", (pet_id, item_id))
 
 
 def forget(con: sqlite3.Connection, user_id: int) -> None:

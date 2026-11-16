@@ -1891,10 +1891,16 @@ no painel da fala.
   esmaecidas, com "???" e só o elemento, para ser uma coleção a descobrir.
 - **O ritmo de cada um** (`habits.rhythm`): de quantos em quantos quadros ele pisca, quanto dura cada respiração, o
   passo e o pulinho ao andar. Os bichinhos dos outros também piscam (eles vêm com a pose `blink`).
-- **O equipamento** fica na ficha (`petGearHtml`): o ícone do item (12×12, em 4 vezes, no quadradinho da miniatura), o
-  nome, a raridade, o nível, os bônus e o poder, com **Abrir o baú** e **Tirar** (`ghost`). O baú é um diálogo
-  (`.petchest`): uma linha por item, o que ele usa primeiro ("em uso"), e **Usar** à direita; tocar no item abre a
-  forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
+- **O equipamento** fica na ficha (`petGearHtml`). Desde 16/11/2026 são seis lugares no corpo, numa grade
+  (`.petgearslots`: três por linha no celular, seis no computador): cada lugar é um botão com o ícone do item (12×12,
+  em 4 vezes) na moldura da raridade, o nome do lugar (Cabeça, Olhos…) e o nível; o vazio mostra o desenho do tipo
+  apagado, com a borda tracejada. Tocar num lugar abre o baú já filtrado nele (`petChest(kind)`). Embaixo, o que tudo
+  junto dá (o poder e a soma das forças), os **efeitos únicos** dos épicos e lendários vestidos (uma linha na cor da
+  raridade, com o nome e o que faz) e **Abrir o baú** (`ghost`). No corpo, todos os vestidos aparecem no material do mais
+  forte (`pet._art`, `kinds`). O baú é um diálogo
+  (`.petchest`): o filtro dos lugares em pílulas (`.petfilter`: Todos, Cabeça, Olhos…), uma linha por item, os
+  vestidos primeiro ("vestido", com **Tirar**), e **Usar** à direita nos outros; o efeito único vem numa linha com ✦;
+  tocar no item abre a forja e o desmonte embaixo dele (`aria-expanded`), para a linha não ter três botões no celular. Desmontar pede
   confirmação. A cor do material é a do ícone e a do desenho; a linha tem o fundo da raridade.
 - **A defesa dos lugares** acontece na própria cena (fora do rancho): o caminho de terra no chão (`PET_ROAD`, em frações
   da cena, para caber em qualquer largura; as coisas do lugar ficam longe dele), a toca de onde os monstrinhos saem, a

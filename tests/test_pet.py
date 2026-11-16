@@ -8,7 +8,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petart, petbrain, petdefense, petgear, pipeline
+from cardline import accounts, auth, db, follows, pet, petart, petbrain, petdefense, petgear, petpower, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -1696,10 +1696,10 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     chest = pet.chest(con, boss.id, now=T0)
     gift = chest["items"][0]  # o presente: o primeiro item da conta, comum, de nível 1 e já vestido
-    assert len(chest["items"]) == 1 and chest["worn"] == gift["id"] and (gift["rarity"], gift["level"], gift["element"]) == ("comum", 1, None)
+    assert len(chest["items"]) == 1 and chest["worn"] == [gift["id"]] and (gift["rarity"], gift["level"], gift["element"]) == ("comum", 1, None)
     assert "primeiro equipamento" in diary(con, pet_id, "gear")[0]
     view = pet.view(con, boss.id, boss, now=T0)["pet"]
-    assert view["gear"]["id"] == gift["id"] and view["chest"] == 1
+    assert [g["id"] for g in view["gear"]] == [gift["id"]] and view["chest"] == 1 and len(view["loadout"]["slots"]) == 6
     assert next(s for s in view["stats"] if s["key"] == gift["stat"])["bonus"] == gift["bonus"][0]["value"] > 0
     seed, body = row_of(con, pet_id)["seed"], state_of(con, pet_id)["body"]
     assert view["sprite"]["frames"] != petart.sprite(seed, "neutro", "filhote", body=body)["frames"]  # ele aparece no corpo
@@ -1713,7 +1713,8 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     assert found["level"] == 2 and "No meio das cartas" in diary(con, pet_id, "run")[-1]
     # vestir, forjar (um nível a mais por moedas) e desmontar (vira moedas)
     pet.act(con, boss.id, "vestir", str(found["id"]), now=T0 + 1)
-    assert pet.chest(con, boss.id, now=T0 + 1)["worn"] == found["id"]
+    worn = pet.chest(con, boss.id, now=T0 + 1)["worn"]  # o do mesmo tipo troca; o de outro tipo fica junto
+    assert found["id"] in worn and (gift["id"] in worn) == (gift["kind"] != found["kind"])
     patch_state(con, pet_id, coins=found["forge"] - 1)
     with pytest.raises(ValueError, match="Faltam moedas"):
         pet.act(con, boss.id, "forjar", str(found["id"]), now=T0 + 2)
@@ -1733,11 +1734,12 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     # morrer devolve o item ao baú, e o próximo bichinho veste (sem outro presente: a conta já tem baú)
     patch_state(con, pet_id, food=0.0, health=1.0)
     assert pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"] is None
-    assert pet.chest(con, boss.id, now=T0 + 3 * DAY)["worn"] is None
+    assert pet.chest(con, boss.id, now=T0 + 3 * DAY)["worn"] == []
     pet.hatch(con, boss.id, None, "Segundo", now=T0 + 3 * DAY)
     assert len(pet.chest(con, boss.id, now=T0 + 3 * DAY)["items"]) == 1
     pet.act(con, boss.id, "vestir", str(found["id"]), now=T0 + 3 * DAY)
-    assert pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"]["gear"]["id"] == found["id"]
+    assert [g["id"] for g in pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"]["gear"]] == [found["id"]]
+
     # o baú cheio desmonta o pior comum que não está em uso para caber o novo
     rng = random.Random(9)
     with con:
@@ -1745,7 +1747,48 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
             petgear.add(con, boss.id, petgear.make(rng, 1) | {"rarity": "comum"}, "teste", T0)
         new = petgear.add(con, boss.id, petgear.make(rng, 40) | {"rarity": "raro"}, "teste", T0)
     kept = pet.chest(con, boss.id, now=T0 + 3 * DAY)
-    assert len(kept["items"]) == petgear.CHEST and new in {i["id"] for i in kept["items"]} and kept["worn"] == found["id"]
+    assert len(kept["items"]) == petgear.CHEST and new in {i["id"] for i in kept["items"]} and kept["worn"] == [found["id"]]
+
+def test_six_places_for_the_equipment_and_the_unique_effect_of_the_epic_and_the_legendary(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Vestido", now=T0)
+    rng = random.Random(7)
+    ids = {}
+    with con:
+        petgear.release(con, pet_id)
+        for kind in petgear.KINDS:
+            item = petgear.make(rng, 20) | {"kind": kind, "rarity": "raro"}
+            ids[kind] = petgear.add(con, boss.id, item, "teste", T0)
+        extra = petgear.add(con, boss.id, petgear.make(rng, 40) | {"kind": "luvas", "rarity": "lendario"}, "teste", T0)
+    for kind in petgear.KINDS:
+        pet.act(con, boss.id, "vestir", str(ids[kind]), now=T0 + 1)
+    worn = petgear.worn(con, pet_id)
+    assert [i["kind"] for i in worn] == list(petgear.KINDS)  # um de cada tipo, na ordem do corpo
+    # o poder é o do mais forte, e cada um dos outros soma um pouco; as forças somam as de todos
+    alone = petgear.power(petgear.best(worn))
+    assert petgear.power(worn) > alone and petgear.power(worn[:1]) == pytest.approx(petgear.power(worn[0]))
+    assert petgear.bonus(worn)[petgear.KINDS["luvas"]["stat"]] >= petgear.bonus(worn[4])[petgear.KINDS["luvas"]["stat"]]
+    # vestir as luvas lendárias troca só as luvas; tirar um item devolve só ele
+    pet.act(con, boss.id, "vestir", str(extra), now=T0 + 2)
+    worn = petgear.worn(con, pet_id)
+    assert extra in [i["id"] for i in worn] and ids["luvas"] not in [i["id"] for i in worn] and len(worn) == 6
+    pet.act(con, boss.id, "tirar", str(ids["botas"]), now=T0 + 3)
+    assert len(petgear.worn(con, pet_id)) == 5
+    # o efeito único: só o épico e o lendário, sorteado pela semente, e ele muda a defesa
+    legend = next(i for i in petgear.worn(con, pet_id) if i["id"] == extra)
+    fx = petgear.effect(legend)
+    assert petgear.EFFECTS[fx]["rarity"] == "lendario" and petgear.effect(worn[0]) is None
+    assert next(g for g in pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["gear"] if g["id"] == extra)["effect"]["key"] == fx
+    from cardline import petdefense
+    row, state = row_of(con, pet_id), state_of(con, pet_id)
+    f = petdefense.fighter(row, state, petgear.worn(con, pet_id), T0 + 4, True, "praca")
+    assert f"item:{fx}" in f["talents"]
+    m = petpower.mods([], petgear.effect_mods(petgear.worn(con, pet_id)))
+    assert any(m[k] != petpower.NO_MOD[k] for k in petgear.EFFECTS[fx]["mod"])
+    # o desenho: todos os vestidos aparecem no corpo
+    sprite = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["sprite"]
+    one = petart.sprite(row["seed"], row["element"], "filhote", body=state["body"], gear=pet._art(petgear.worn(con, pet_id)[:1]))
+    assert sprite["frames"]["idle"] != one["frames"]["idle"]
 
 
 def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
