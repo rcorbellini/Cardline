@@ -297,6 +297,8 @@ PLACES = {
     "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá afinidade com o Raio e mel."},
     "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá afinidade com a Sombra e amoras."},
     "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá afinidade com a Rocha e castanhas."},
+    "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
+                                        "Sozinho, ele segura o cristal de perto; os amigos, nas pontas, seguram os lados mais longe."},
 }
 HOME_EDGE = 1.1  # na luta, quem é do elemento do lugar bate um pouco mais forte
 TRAIN_PLACE = "campo"  # o treino é lá: quem treina vai até o campo (ir não gasta energia), e a defesa de onde ele estava para
@@ -313,6 +315,7 @@ CLIMATE = {
     "vulcao": {"calor": 5, "sol": 2, "nublado": 2, "vento": 1}, "praia": {"sol": 4, "chuva": 2, "vento": 2, "tempestade": 1},
     "bosque": {"chuva": 3, "nevoa": 3, "sol": 3, "nublado": 1}, "pico": {"neve": 4, "tempestade": 3, "vento": 2, "sol": 1},
     "gruta": {"nevoa": 5, "nublado": 3, "chuva": 1}, "pedreira": {"sol": 3, "vento": 3, "calor": 2, "nublado": 2},
+    "forte": {"sol": 3, "nublado": 3, "vento": 2, "chuva": 2},
 }
 LIKES = {
     "brasa": {"calor": 1, "sol": 1, "chuva": -1, "neve": -1, "tempestade": -1}, "mare": {"chuva": 1, "tempestade": 1, "calor": -1},

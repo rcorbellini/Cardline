@@ -42,6 +42,15 @@ from . import auth, feed, notify, pet, petgear, petlook, petpower
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
+# o Forte: o cristal no meio e quatro caminhos chegando nele (de cima, da direita, de baixo e da esquerda). Quem chega
+# no cristal para e bate nele até cair; os postos ficam em volta (o do dono, colado no cristal, alcança os quatro lados
+# de perto; os dos amigos, nas diagonais, seguram dois caminhos cada um mais longe)
+FORTS = ("forte",)
+FORT_HP = .6  # a vida dos monstrinhos do Forte, perto da dos outros lugares
+CORE_R = 7.0  # o raio do cristal: o monstrinho para aqui
+CORE_BITE = 3.0  # de quantos em quantos segundos quem chegou bate no cristal
+LANES = ((0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0))  # a direção de cada caminho, do cristal para fora
+FORT_SLOTS = ((0.0, 0.0), (8.0, -8.0), (8.0, 8.0), (-8.0, 8.0))
 HELPERS = 3
 DT = .2  # o passo da simulação, em segundos
 LEVEL_TIME = 100.0  # o tempo de uma rodada
@@ -227,11 +236,35 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     reprisar. Com `siege` (o chefão de evento no lugar), não vem leva: o time bate nele a rodada inteira, de longe, e
     `solo_dmg` diz o que os golpes e os poderes tiraram (o combo vai em `combo_dmg`)."""
     queue = [] if siege else roster(place, level)
+    if place in FORTS:  # cada monstrinho do Forte passa por menos postos (só os do caminho dele): vem com menos vida
+        queue = [dict(m, hp=m["hp"] * FORT_HP) for m in queue]
     roster_gosma = _monster("gosma", MONSTERS["gosma"], hp_at(level), 0.0, pet.PLACES.get(place, {}).get("element") or "rocha", None)
     sig = signature(fighters)
     rng = random.Random(zlib.crc32(f"{place}:{level}:{sig}".encode()))
+    fort = place in FORTS
     posts = [(SLOTS[i], f) for i, f in enumerate(fighters[:len(SLOTS)])]
-    zones = [(p - f["reach"], p + f["reach"], f["slow"]) for p, f in posts if f["awake"]]
+    spots = [FORT_SLOTS[i] if fort else (SLOTS[i], 0.0) for i in range(len(posts))]  # onde fica cada posto, no plano
+
+    def pos(m: dict) -> tuple[float, float]:
+        """O monstrinho no plano: no caminho comum, a distância andada; no Forte, a distância até o cristal, no caminho dele."""
+        if not fort:
+            return m["x"], 0.0
+        r, (dx, dy) = max(CORE_R, PATH - m["x"]), LANES[m.get("lane", 0)]
+        return dx * r, dy * r
+
+    def mdist(a: dict, b: dict) -> float:
+        if not fort:
+            return abs(a["x"] - b["x"])
+        (ax, ay), (bx, by) = pos(a), pos(b)
+        return ((ax - bx) ** 2 + (ay - by) ** 2) ** .5
+
+    def pdist(i: int, m: dict) -> float:
+        if not fort:
+            return abs(spots[i][0] - m["x"])
+        (mx, my), (px, py) = pos(m), spots[i]
+        return ((mx - px) ** 2 + (my - py) ** 2) ** .5
+
+    zones = [(i, f["reach"], f["slow"]) for i, (p, f) in enumerate(posts) if f["awake"]]
     lives = lives_max = LIVES + (fighters[0]["lives"] if fighters else 0)
     cool, hits = [0.0] * len(posts), [0] * len(posts)
     active: list[dict] = []
@@ -248,13 +281,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     stun, blind = [0.0] * len(posts), [0.0] * len(posts)  # até quando cada posto fica sem bater e quando erra metade
     boss_log: list[list] = []
     post_fx: list[list] = []
+    core_log: list[list] = []  # no Forte, cada mordida no cristal: [t, quem, vidas]
     ev_cd = EVENT_EVERY.get((event or {}).get("phase", 1), 12.0) if event else 0.0
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
 
-    def spawn(m: dict, x: float, at: float) -> None:
+    def spawn(m: dict, x: float, at: float, lane: int | None = None) -> None:
         nonlocal uid
         uid += 1
-        one = dict(m, id=uid, x=x, max=m["hp"], f=None, keys=[[round(at, 1), round(x, 1)]], t0=round(at, 1), st={}, fx=[], burned=0.0, healed=0.0)
+        one = dict(m, lane=lane if lane is not None else m.get("lane", (uid * 3) % len(LANES)) if fort else 0, id=uid, x=x, max=m["hp"], f=None, keys=[[round(at, 1), round(x, 1)]], t0=round(at, 1), st={}, fx=[], burned=0.0, healed=0.0)
         active.append(one)
         if record:
             tracks.append(one)
@@ -264,8 +298,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                "armor": 0.0, "dodge": 0.0, "regen": 0.0, "fly": False, "split": 0, "lives": 0, "heals": 0.0, "guards": 0.0,
                "event": True}, PATH / 2, 0.0)
 
-    def slow_at(x: float) -> float:
-        return max((s for a, b, s in zones if a <= x <= b), default=0.0)
+    def slow_at(m: dict) -> float:
+        return max((s for i, r, s in zones if pdist(i, m) <= r), default=0.0)
 
     def mend(m: dict, amount: float) -> None:
         """A vida que volta (a ferida que fecha, a curandeira, a sombra comendo, o ent no evento): conta para a reprise."""
@@ -280,8 +314,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             post_fx.append([round(t, 1), round(t + secs, 1), kind, i])
 
-    def near_posts(x: float, reach: float) -> list[int]:
-        return [i for i, (p, f) in enumerate(posts) if f["awake"] and abs(p - x) <= reach]
+    def near_posts(m: dict | None, reach: float) -> list[int]:
+        """Os postos acordados a até `reach` do monstrinho (sem ele, todos: o ataque de longe do chefão de evento)."""
+        return [i for i, (p, f) in enumerate(posts) if f["awake"] and (m is None or pdist(i, m) <= reach)]
 
     def boss_turn(m: dict) -> None:
         """O ataque do chefão do lugar, quando o tempo dele vence."""
@@ -291,16 +326,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         m["cd"] = m["every"]
         skill, hit = m["skill"], []
         if skill == "sopro":
-            close = sorted(near_posts(m["x"], 22.0), key=lambda i: abs(posts[i][0] - m["x"]))[:1]
+            close = sorted(near_posts(m, 22.0), key=lambda i: pdist(i, m))[:1]
             for i in close:
                 hold(i, "stun", 2.0)
             hit = close
         elif skill == "tinta":
-            hit = near_posts(m["x"], 25.0)
+            hit = near_posts(m, 25.0)
             for i in hit:
                 hold(i, "blind", 3.0)
         elif skill == "pisao":
-            hit = near_posts(m["x"], 20.0)
+            hit = near_posts(m, 20.0)
             for i in hit:
                 hold(i, "stun", 1.2)
         elif skill == "arrancada":
@@ -323,11 +358,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 hold(i, "stun", 2.0 if skill == "sopro" else 1.5)
                 hit = [i]
         elif skill in ("tinta", "some"):
-            hit = near_posts(PATH / 2, PATH)
+            hit = near_posts(None, PATH)
             for i in hit:
                 hold(i, "blind", 3.0 if event.get("phase", 1) == 3 else 2.5)
         elif skill == "pisao":
-            hit = near_posts(PATH / 2, PATH)
+            hit = near_posts(None, PATH)
             for i in hit:
                 hold(i, "stun", 1.0)
         elif skill == "raiz":
@@ -367,7 +402,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if m["hp"] < m["max"] * cut and cut not in m.setdefault("cuts", []):
                     m["cuts"].append(cut)
                     for k in range(3):
-                        spawn(dict(roster_gosma, hp=m["minion"]), max(0.0, m["x"] - 3 * k), t + DT)
+                        spawn(dict(roster_gosma, hp=m["minion"]), max(0.0, m["x"] - 3 * k), t + DT, m["lane"])
                     if record:
                         boss_log.append([round(t, 1), "divide", m["id"], [], round(m["x"], 1)])
 
@@ -382,10 +417,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O raio que salta: do alvo para o mais perto que ainda não levou, até `n` vezes."""
         done, at = [start["id"]], start
         for _ in range(n):
-            near = [m for m in active if m["hp"] > 0 and m["id"] not in done and abs(m["x"] - at["x"]) <= CHAIN_REACH]
+            near = [m for m in active if m["hp"] > 0 and m["id"] not in done and mdist(m, at) <= CHAIN_REACH]
             if not near:
                 break
-            at = min(near, key=lambda m: (abs(m["x"] - at["x"]), m["id"]))
+            at = min(near, key=lambda m: (mdist(m, at), m["id"]))
             done.append(at["id"])
             hurt(at, dmg, i, 2)
         return done
@@ -405,10 +440,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if "crack" in fx:
             mark(m, "crack", t + fx["crack"][0] * k, fx["crack"][1])
 
-    def effects(fx: dict, center: float, radius: float, base: float, i: int, src: dict | None = None, long: float = 1.0) -> None:
+    def effects(fx: dict, target: dict, radius: float, base: float, i: int, src: dict | None = None, long: float = 1.0) -> None:
         """O efeito em quem está em volta. O elemento pesa como no dano: contra quem ele vence, dura mais; contra quem
         o vence, menos (o combo pesa igual em todos)."""
-        for m in [m for m in active if m["hp"] > 0 and abs(m["x"] - center) <= radius]:
+        center = target["x"]
+        for m in [m for m in active if m["hp"] > 0 and mdist(m, target) <= radius]:
             k = (_edge(src, m) if src else 1.0) * long
             affect(m, fx, base, i, k)
             if "push" in fx:
@@ -422,10 +458,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         f = posts[j][1]
         fx = dict(petpower.power(f["element"])["fx"])
         for m in active:
-            if m["hp"] > 0 and abs(m["x"] - target["x"]) <= petpower.POWER_RADIUS:
+            if m["hp"] > 0 and mdist(m, target) <= petpower.POWER_RADIUS:
                 hurt(m, f["splash"] * petpower.POWER_K * _edge(f, m), j, 2)
         hops = chain(fx.pop("chain", 0) + (f.get("chain_add", 0) if "chain" in petpower.power(f["element"])["fx"] else 0), target, f["splash"] * CHAIN_K, j)
-        effects(fx, target["x"], petpower.POWER_RADIUS, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
+        effects(fx, target, petpower.POWER_RADIUS, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
         fired += 1
         if record:
             powers.append([round(t, 1), j, -1.0 if target.get("event") else round(target["x"], 1), f["element"] or "neutro", hops])
@@ -444,10 +480,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 if j != 0:
                     mates[posts[j][1]["pet"]] += 1
         for m in active:
-            if m["hp"] > 0 and abs(m["x"] - target["x"]) <= petpower.COMBO_RADIUS:
+            if m["hp"] > 0 and mdist(m, target) <= petpower.COMBO_RADIUS:
                 hurt(m, boom, group[0], 5)
         hops = chain(fx.pop("chain", 0), target, total * CHAIN_K * .5, group[0])
-        effects(fx, target["x"], petpower.COMBO_RADIUS, total * .5, group[0])
+        effects(fx, target, petpower.COMBO_RADIUS, total * .5, group[0])
         made[c["key"]] += 1
         burst[0] += boom
         burst_by[c["key"]] += boom
@@ -465,7 +501,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if on(m, "stun") or (not m["fly"] and on(m, "root")):
                 f = 0.0
             else:
-                f = 1.0 if m["fly"] else 1.0 - slow_at(m["x"]) * (.5 if m.get("swim") else 1.0)
+                f = 1.0 if m["fly"] else 1.0 - slow_at(m) * (.5 if m.get("swim") else 1.0)
                 wet = on(m, "slow")
                 if wet and not m["fly"]:
                     f *= 1 - wet[1]
@@ -478,7 +514,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 mend(m, m["max"] * m["regen"] * DT)
             if m["heals"] and m["hp"] > 0 and not fire_:  # a curandeira cura quem anda perto (queimando, não)
                 for o in active:
-                    if o is not m and o["hp"] > 0 and abs(o["x"] - m["x"]) <= HEAL_REACH:
+                    if o is not m and o["hp"] > 0 and mdist(o, m) <= HEAL_REACH:
                         mend(o, o["max"] * m["heals"] * DT)
             if m.get("boss") and m.get("every"):
                 boss_turn(m)
@@ -493,12 +529,29 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if record and m["healed"] >= .05 and round(t / DT) % 5 == 0:  # a cura, de segundo em segundo: o dano negativo
                 shots.append([round(t, 1), -1, m["id"], -round(m["healed"], 1), 7])
                 m["healed"] = 0.0
-        for m in [m for m in active if m["x"] >= PATH]:  # chegou na casa
-            lives -= m["lives"]
-            leaks += 1
-            m.update(end=round(t + DT, 1), fate="casa")
-            m["keys"].append([m["end"], PATH])
-        active = [m for m in active if m["x"] < PATH]
+        if fort:  # no Forte, quem chega no cristal para ali e bate nele até cair
+            for m in active:
+                if m["hp"] > 0 and m["x"] >= PATH - CORE_R:
+                    if "bite" not in m:
+                        m["bite"] = 0.0
+                        leaks += 1
+                        if record:
+                            m["keys"].append([round(t, 1), PATH - CORE_R])
+                    m["x"] = PATH - CORE_R
+                    m["bite"] -= DT
+                    if m["bite"] <= 0 and lives > 0:
+                        m["bite"] = CORE_BITE
+                        bite = 2 if m.get("boss") else 1  # a mordida: o chefão tira duas vidas do cristal
+                        lives -= bite
+                        if record:
+                            core_log.append([round(t, 1), m["id"], bite])
+        else:
+            for m in [m for m in active if m["x"] >= PATH]:  # chegou na casa
+                lives -= m["lives"]
+                leaks += 1
+                m.update(end=round(t + DT, 1), fate="casa")
+                m["keys"].append([m["end"], PATH])
+            active = [m for m in active if m["x"] < PATH]
         if event:
             ev_cd -= DT
             if ev_cd <= 0:
@@ -508,7 +561,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             cool[i] = max(0.0, cool[i] - DT)
             if cool[i] > 0 or not f["awake"] or f["dmg"] <= 0 or t < stun[i]:
                 continue
-            near = [m for m in active if m["hp"] > 0 and (m.get("event") or p - f["reach"] <= m["x"] <= p + f["reach"]) and m.get("hide", 0.0) <= t]
+            near = [m for m in active if m["hp"] > 0 and (m.get("event") or pdist(i, m) <= f["reach"]) and m.get("hide", 0.0) <= t]
             if not near:
                 continue
             target = max(near, key=lambda m: (not m.get("event"), m["x"], -m["id"]))  # o monstrinho do caminho vem antes do chefão
@@ -518,7 +571,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 group = [i]
                 for j, (pj, g) in enumerate(posts):
                     if j != i and g["awake"] and g["dmg"] > 0 and hits[j] % g["every"] >= max(1, g["every"] // 2) \
-                            and abs(pj - target["x"]) <= g["reach"] + petpower.JOIN_REACH:
+                            and pdist(j, target) <= g["reach"] + petpower.JOIN_REACH:
                         group.append(j)
                         hits[j] = 0
                         cool[j] = max(cool[j], 1 / g["rate"])
@@ -534,7 +587,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             crit = rng.random() < f["crit"]
             crack = on(target, "crack")
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
-                         and abs(o["x"] - target["x"]) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
+                         and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
             dmg = f["dmg"] * _edge(f, target) * (1 - armor) * (2 if crit else 1)
             hurt(target, dmg, i, 1 if crit else 0)
@@ -545,15 +598,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if hit["fx"] and (chance >= 1 or rng.random() < chance):
                 fx = dict(hit["fx"])
                 if fx.pop("chain", 0) and target["hp"] > 0:
-                    near = sorted((m for m in active if m["hp"] > 0 and m is not target and abs(m["x"] - target["x"]) <= CHAIN_REACH / 2),
-                                  key=lambda m: (abs(m["x"] - target["x"]), m["id"]))
+                    near = sorted((m for m in active if m["hp"] > 0 and m is not target and mdist(m, target) <= CHAIN_REACH / 2),
+                                  key=lambda m: (mdist(m, target), m["id"]))
                     for m in near[:1 + f.get("chain_add", 0) // 2]:
                         hurt(m, dmg * petpower.BASIC_CHAIN, i, 6)
                 affect(target, fx, dmg, i, _edge(f, target) * f.get("fx_k", 1.0))
         for m in [m for m in active if m["hp"] <= 0]:  # quem caiu (o cogumelo vira dois pequenos)
             kills += 1
             for b in active:  # a sombra faminta come quem cai perto dela
-                if b.get("skill") == "some" and b["hp"] > 0 and b is not m and abs(b["x"] - m["x"]) <= 15.0:
+                if b.get("skill") == "some" and b["hp"] > 0 and b is not m and mdist(b, m) <= 15.0:
                     mend(b, b["max"] * .08)
                     if record:
                         boss_log.append([round(t, 1), "come", b["id"], [], round(b["x"], 1)])
@@ -561,24 +614,27 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             m["keys"].append([m["end"], round(m["x"], 1)])
             for k in range(m["split"]):
                 child = dict(m, kind="cogumelinho", hp=m["max"] * SPROUT["hp"], speed=SPROUT["speed"], split=0, armor=0.0, dodge=0.0)
-                spawn(child, max(0.0, m["x"] - 2 * k), t + DT)
+                spawn(child, max(0.0, m["x"] - 2 * k), t + DT, m["lane"])
         active = [m for m in active if m["hp"] > 0]
         t += DT
-    for m in active:  # o tempo acabou: os que ainda andam chegam na casa
-        lives -= m["lives"]
+    for m in active:  # o tempo acabou: os que ainda andam chegam na casa (no Forte, quem está no cristal já cobrou mordendo)
+        if not fort or "bite" not in m:
+            lives -= m["lives"]
         leaks += 1
         m.update(end=round(t, 1), fate="casa")
         m["keys"].append([m["end"], round(m["x"], 1)])
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
-           "solo_dmg": round(solo[0], 1), "siege": siege}
+           "solo_dmg": round(solo[0], 1), "siege": siege, "fort": fort}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "element": m["element"], "mod": m["mod"], "hp": round(m["max"], 1),
                           "fly": m["fly"], "keys": m["keys"], "end": m.get("end"), "fate": m.get("fate"), "fx": m["fx"],
-                          "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event"))}
+                          "lives": m["lives"], "boss": bool(m.get("boss")), "hide": m.get("hides", []), "event": bool(m.get("event")),
+                          "lane": m["lane"]}
                          for m in tracks]
         out["boss_log"] = boss_log
+        out["core_log"] = core_log
         out["post_fx"] = post_fx
         out["shots"] = shots
         out["powers_log"] = powers
@@ -589,7 +645,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 # --- o andamento ----------------------------------------------------------------------------------
 
 OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque": "do Bosque", "pico": "do Pico", "gruta": "da Gruta",
-      "pedreira": "da Pedreira"}
+      "pedreira": "da Pedreira", "forte": "do Forte"}
 GEAR_DROP = .1  # a chance de equipamento num nível novo (o chefão sempre dá)
 FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
@@ -602,7 +658,7 @@ BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada sei
 BOSS_HP = 25000.0  # a vida do chefão, dividida por todo mundo
 BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
-      "pedreira": "na Pedreira"}
+      "pedreira": "na Pedreira", "forte": "no Forte"}
 
 
 def boss_at(ts: float) -> dict | None:
@@ -611,7 +667,7 @@ def boss_at(ts: float) -> dict | None:
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY:
         return None
-    place = random.Random(f"{slot}:chefao").choice(places())
+    place = random.Random(f"{slot}:chefao").choice([k for k in places() if k in BOSSES])  # o Forte não recebe o chefão de evento
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
 
 
@@ -1012,8 +1068,10 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "since": d["since"], "now": now, "round": LEVEL_TIME, "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None,
         "solo_k": SOLO_K,
-        "boss": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
-        "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i, "at": SLOTS[i],
+        "boss_round": d["level"] % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
+        "fort": d["place"] in FORTS,
+        "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": i,
+                  "at": list(FORT_SLOTS[i]) if d["place"] in FORTS else SLOTS[i],
                   "mine": f["owner"], "awake": f["awake"], "element": f["element"], "dmg": round(f["dmg"], 1), "rate": f["rate"],
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"]}
                  for i, f in enumerate(fighters)],

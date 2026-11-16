@@ -1766,6 +1766,34 @@ def test_the_event_boss_stops_the_waves_and_even_alone_the_pet_hurts_it_a_little
     assert not later["siege"] and later["level"] > 1
 
 
+def test_the_fort_has_a_crystal_in_the_middle_attacked_from_four_sides(settings, people):
+    con, boss_user, friend, third = people
+    state = pet._fresh(dict.fromkeys(pet.STATS, 150), T0, 1)
+    els = ["brasa", "mare", "raio", "folha"]
+    def team(n):
+        return [petdefense.fighter({"id": i + 1, "user_id": i + 1, "name": "X", "element": els[i], "seed": i + 1}, state | {"place": "forte"}, None, T0, i == 0, "forte")
+                for i in range(n)]
+    def wall(n):
+        f = team(n)
+        return next((lv for lv in range(1, 120) if not petdefense.simulate("forte", lv, f)["passed"]), 120)
+    # os monstrinhos vêm dos quatro lados; quem chega no cristal para e morde
+    weak = petdefense.simulate("forte", 30, team(1), record=True)
+    assert weak["fort"] and {tr["lane"] for tr in weak["tracks"]} == {0, 1, 2, 3}
+    assert weak["core_log"] and weak["lives"] < weak["lives_max"] and not weak["passed"]
+    assert all(tr["fate"] != "casa" or tr["id"] in {b[1] for b in weak["core_log"]} for tr in weak["tracks"])
+    # sozinho, ele segura o começo; com os amigos nas pontas, o time vai bem mais longe
+    alone, crew = wall(1), wall(4)
+    assert alone > 1 and crew > alone + 15
+    # é um lugar do mapa com defesa, mas sem chefão de evento
+    assert "forte" in pet.PLACES and "forte" in petdefense.places()
+    assert all(b["place"] != "forte" for b in (petdefense.boss_at(T0 + k * 3600) for k in range(400)) if b)
+    mine = pet.hatch(con, boss_user.id, None, "Muro", now=T0)
+    patch_state(con, mine, **WELL)
+    pet.act(con, boss_user.id, "ir", "forte", now=T0)
+    seen = petdefense.view(con, boss_user, T0 + 30)["defense"]
+    assert seen["fort"] and seen["team"][0]["at"] == list(petdefense.FORT_SLOTS[0]) and seen["replay"]["fort"]
+
+
 def test_each_element_has_its_power_and_two_together_make_a_combo(settings, people, monkeypatch):
     from cardline import petpower
     # a tabela: um poder por elemento, um combo para cada par (a ordem não importa)

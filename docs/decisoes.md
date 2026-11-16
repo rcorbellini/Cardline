@@ -1769,6 +1769,13 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   redutor. O golpe e o poder chegam com 15% (`SOLO_K`); o combo, inteiro. Com esse número, dois bichinhos tiram perto de
   três vezes o que um tira sozinho, então ir em grupo ainda compensa. A mesma fase com o mesmo time dá a mesma rodada
   (`siege` no estado da defesa), sem simular de novo.
+- **O Forte** (16/11/2026, o dono: "uma região do mapa onde o objetivo é defender algo central e as ondas de monstros vêm
+  de vários lados"): a mesma simulação da defesa, com o caminho virando quatro e a distância medida no plano. Cada
+  monstrinho passa só pelos postos do lado dele, então vem com 60% da vida (`FORT_HP`). Quem chega no cristal fica
+  mordendo a cada três segundos, em vez de tirar as vidas de uma vez: dá tempo de o time derrubar. O posto do dono é
+  colado no cristal (alcança os quatro lados só de perto) e os dos amigos ficam nas diagonais. Medido com forças em 150:
+  sozinho para no 10, em quatro no 43 (na Praça, 30 e 49). É o lugar onde ir em grupo mais compensa. Fica fora do sorteio
+  do chefão de evento.
 
 A nona rodada (12/11/2026, o dono: "os lugares precisam ser um mapa, e o local de treino precisa ser um lugar,
 deslocar pra lugar não deve gastar energia, o seu rancho pode ter itens (gacha)…, os monstros inimigos principalmente os

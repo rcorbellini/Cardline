@@ -401,6 +401,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+- **O Forte:** um lugar do mapa com um cristal no meio e quatro caminhos chegando nele. Os monstrinhos vêm de todos os
+  lados, param no cristal e mordem até cair (cada mordida tira uma vida; a do chefão, duas). O bichinho do dono fica
+  colado no cristal e alcança os quatro lados de perto; os amigos ficam nas diagonais e seguram dois lados cada um, mais
+  longe. Sozinho, ele segura os primeiros níveis; com o time cheio, chega perto de onde chegaria nos outros lugares. Não
+  recebe o chefão de evento.
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (o Rei Gosma na Praça, o Dragão de Brasa no
   Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
   Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
