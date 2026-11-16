@@ -960,7 +960,8 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     assert pet.chooser(state_of(con, pet_id) | {"xp": pet.xp_for(10)}) == "ele"
     pet.act(con, boss.id, "brincar", "cabo", now=T0 + 6)
     state = state_of(con, pet_id)
-    assert len(state["talents"]) == 2 and state["offers"] == [] and "escolheu sozinho" in diary(con, pet_id, "talent")[-1]
+    assert len(state["talents"]) == 2 and state["offers"] == [] and any("escolheu sozinho" in x for x in diary(con, pet_id, "talent"))
+    assert state["path_due"] == [10]  # a escolha única do nível 10 espera o dono, mesmo com o teimoso
     assert "escolheu sozinho" in notes(con, boss.id)[-1]
     # quem já existia ganha as ofertas dos níveis que já passou
     old = pet.hatch(con, friend.id, None, "Antigo", now=T0)
@@ -969,7 +970,40 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     with con:
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(raw), old))
     assert [o["level"] for o in pet._stored(row_of(con, old), T0)["offers"]] == [5, 10]
-    assert petpower.mods(["foco", "foco"])["every"] == -2 and petpower.offer(1, "brasa", 5, list(petpower.TALENTS)) == []
+    assert petpower.mods(["foco", "foco"])["every"] == -2 and petpower.offer(1, "brasa", 5, list(petpower.TALENTS) * 3) == []
+
+
+def test_talents_rise_in_rank_and_every_ten_levels_a_unique_choice_that_never_comes_back(settings, people):
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Escolhido", now=T0)
+    # o talento que ele já tem volta na oferta para subir de nível, e o nível a mais rende menos
+    assert any("aguia" in petpower.offer(n, None, 15, ["aguia"]) for n in range(20))
+    assert "aguia" not in petpower.offer(3, None, 15, ["aguia"] * 3) and "aguia" not in petpower.offer(3, None, 15, [], ["aguia"])
+    one, two = petpower.mods(["aguia"])["reach"], petpower.mods(["aguia", "aguia"])["reach"]
+    assert one == pytest.approx(1.3) and one < two < one * 1.3 and petpower.rank(["aguia", "aguia"], "aguia") == 2
+    # quem passou do nível 30 ganha as três escolhas únicas de uma vez, quando o dono olha
+    patch_state(con, pet_id, **WELL, xp=pet.xp_for(31), level=31)
+    view = pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["talents"]
+    assert state_of(con, pet_id)["path_due"] == [10, 20, 30] and view["path_offer"]["level"] == 10 and view["path_offer"]["more"] == 2
+    assert [o["key"] for o in view["path_offer"]["options"]] == list(petpower.PATHS[10]["options"]) and view["path_next"] == 40
+    with pytest.raises(ValueError, match="não está entre"):
+        pet.act(con, boss.id, "caminho", "estouro", now=T0 + 2)  # é do nível 20: a de agora é a do 10
+    out = pet.act(con, boss.id, "caminho", "furia", now=T0 + 3)
+    assert "Guarda e Arcano não voltam" in out["text"] and state_of(con, pet_id)["paths"] == {"10": "furia"}
+    view = pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["talents"]
+    assert view["paths"][0]["key"] == "furia" and [x["key"] for x in view["paths"][0]["lost"]] == ["guarda", "arcano"]
+    assert view["path_offer"]["level"] == 20  # a escolhida não volta, e a próxima espera
+    # a escolha muda a defesa: a Fúria bate mais forte e alcança menos
+    row, state = row_of(con, pet_id), state_of(con, pet_id)
+    plain = petdefense.fighter(row, state | {"paths": {}}, None, T0, True, "praca")
+    fury = petdefense.fighter(row, state, None, T0, True, "praca")
+    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25, rel=.01) and fury["reach"] < plain["reach"] and "furia" in fury["talents"]
+    for key in ("eco", "colosso"):
+        pet.act(con, boss.id, "caminho", key, now=T0 + 5)
+    assert state_of(con, pet_id)["path_due"] == []
+    with pytest.raises(ValueError, match="não tem escolha única"):
+        pet.act(con, boss.id, "caminho", "fenix", now=T0 + 6)
+    assert petdefense.fighter(row_of(con, pet_id), state_of(con, pet_id), None, T0, True, "praca")["lives"] >= 6
 
 
 def test_a_hidden_combination_awakens_a_rare_form_and_the_album_keeps_it(settings, people):

@@ -1882,6 +1882,21 @@ foi decidido sem perguntar:
   defender, e não só o número. O efeito sai da semente do item (o mesmo item, o mesmo efeito) e usa o vocabulário dos
   talentos (`petpower.mods`, que ganhou o dano e as vidas). No corpo, todos os vestidos aparecem no material do mais
   forte: cores de seis materiais num bichinho de 24 pixels virariam ruído.
+- **A progressão** (o dono: "o jogo não tem muito o feeling de progressão… pesquisar um pouco de game design"). O que
+  a pesquisa trouxe e virou regra: (1) o **ganho por escolha**, no estilo do Archero: subir de nível é escolher, entre
+  três, o que muda o jeito de jogar, e não só ver um número subir; (2) a **escolha com consequência**: de tempos em
+  tempos, uma escolha que não volta, porque é o peso da escolha que dá identidade (o mesmo bichinho vira outro conforme
+  o caminho); (3) a **meta visível**: o caminho dos próximos marcos, para a pessoa sempre ver o que vem e quanto falta
+  (o "gradiente de objetivo": a vontade cresce perto da meta); (4) o **conteúdo travado com antecipação**: lugares que
+  abrem por nível, mostrados no mapa antes de abrir, para a trava criar vontade e não frustração; (5) o **loot que
+  muda o jogo**: o épico e o lendário com efeito próprio, na escada de cores que as pessoas já leem.
+- **Talentos com nível e escolhas únicas.** O talento continua a cada cinco níveis (o dono gostou), mas o que ele já tem
+  pode voltar na oferta e subir para II e III, rendendo 60% e 40% do efeito, para a escolha também poder ser
+  "aprofundar" e não só "alargar". A escolha única vem a cada dez níveis, até o 60: seis temas, três caminhos cada,
+  todos com custo ou foco claro (a Fúria bate mais e alcança menos; o Arcano solta o poder antes e bate menos). Quem
+  escolhe é sempre o dono, mesmo com o teimoso, porque é a decisão que não volta; a confirmação diz o que se perde.
+  Quem já tinha passado dos níveis ganha as escolhas de uma vez. Elas usam o vocabulário dos talentos
+  (`petpower.mods`), então só mexem na defesa, como os talentos.
 
 ## Em aberto (do dono)
 

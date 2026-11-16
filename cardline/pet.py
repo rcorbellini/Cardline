@@ -1010,9 +1010,11 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
         state["level"] = level
         for n in range(had + 1, level + 1):
             if n % petpower.TALENT_EVERY == 0:
-                state.setdefault("offers", []).append({"level": n, "options": petpower.offer(row["seed"], row["element"], n, _taken(state))})
+                state.setdefault("offers", []).append({"level": n, "options": petpower.offer(row["seed"], row["element"], n, state.get("talents") or [],
+                                                                                             _offered(state))})
                 _event(con, row, "level", f"{row['name']} chegou ao nível {n} e pode aprender um talento.", now)
         _settle(con, row, state, now)
+        _paths_due(con, row, state, now)
     key, label, _, _ = stage_of(state["xp"])
     missing = (key != "filhote" and not state["form"]) or (key in ("adulto", "veterano") and not state["style"]) \
         or (key == "veterano" and not state["form2"])
@@ -1036,9 +1038,41 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
 
 # --- morrer ---------------------------------------------------------------------------------------
 
-def _taken(state: dict) -> list[str]:
-    """Os talentos que ele já tem ou que já estão oferecidos (para não repetir)."""
-    return list(state.get("talents") or []) + [k for o in state.get("offers") or [] for k in o["options"]]
+def _offered(state: dict) -> list[str]:
+    """Os talentos que já estão numa oferta esperando (para a próxima não repetir)."""
+    return [k for o in state.get("offers") or [] for k in o["options"]]
+
+
+def _paths_due(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """As escolhas únicas que ele alcançou (a cada dez níveis) e ainda esperam o dono. Quem já tinha passado dos
+    níveis ganha as escolhas de uma vez, quando o dono olha. Devolve se apareceu alguma nova."""
+    chosen = state.setdefault("paths", {})
+    due = petpower.due_paths(level_of(state["xp"]), chosen)
+    if due == state.get("path_due", []):
+        return False
+    new = [n for n in due if n not in state.get("path_due", [])]
+    state["path_due"] = due
+    for n in new:
+        _event(con, row, "talent", f"{row['name']} chegou ao nível {n}: escolha única ({petpower.PATHS[n]['label'].lower()}). "
+                                   "Das três, uma fica; as outras não voltam.", now)
+    return True
+
+
+def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
+    """O dono faz a escolha única mais antiga que espera: ela fica, e as outras duas daquele nível não voltam."""
+    due = state.get("path_due") or []
+    if not due:
+        raise ValueError(f"{row['name']} não tem escolha única agora: a próxima vem a cada dez níveis.")
+    level = due[0]
+    options = petpower.PATHS[level]["options"]
+    if key not in options:
+        raise ValueError("Essa escolha não está entre as três de agora.")
+    state.setdefault("paths", {})[str(level)] = key
+    state["path_due"] = due[1:]
+    lost = [o["label"] for k, o in options.items() if k != key]
+    spec = options[key]
+    out.update(pose="happy", fx={"kind": "talento", "arg": key},
+               text=f"{row['name']} escolheu {spec['label']}: {spec['text'][0].lower()}{spec['text'][1:]} {' e '.join(lost)} não voltam.")
 
 
 def chooser(state: dict) -> str:
@@ -1051,7 +1085,7 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     escolhe pelo gosto dele, e o diário conta."""
     changed, keep = False, []
     for o in state.get("offers") or []:
-        options = [k for k in o["options"] if k not in state.get("talents", [])]
+        options = [k for k in o["options"] if petpower.rank(state.get("talents") or [], k) < petpower.TALENT_RANKS]
         if not options:  # já aprendeu tudo: o nível vira treino
             for stat in STATS:
                 _gain(state, stat, 2)
@@ -1081,8 +1115,10 @@ def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
         raise ValueError("Esse talento não está entre os que ele pode aprender agora.")
     state.setdefault("talents", []).append(key)
     state["offers"] = offers[1:]
-    t = petpower.TALENTS[key]
-    out.update(pose="happy", fx={"kind": "talento", "arg": key}, text=f"{row['name']} aprendeu {t['label']}: {t['text'][0].lower()}{t['text'][1:]}")
+    t, n = petpower.TALENTS[key], petpower.rank(state["talents"], key)
+    out.update(pose="happy", fx={"kind": "talento", "arg": key},
+               text=f"{row['name']} aprendeu {t['label']}{f' {petpower.ROMAN[n]}' if n > 1 else ''}: {t['text'][0].lower()}{t['text'][1:]}"
+                    + (" O efeito soma, um pouco menor." if n > 1 else ""))
 
 
 def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | None]:
@@ -1856,7 +1892,7 @@ def _sprite(row: sqlite3.Row, state: dict, poses: tuple[str, ...] = petart.POSES
 def _talent_marks(row: sqlite3.Row, state: dict) -> list[str]:
     """As marcas dos talentos no corpo (o emblema leva o elemento dele)."""
     out = []
-    for key in state.get("talents") or []:
+    for key in dict.fromkeys(state.get("talents") or []):  # o talento de nível II ou III deixa a marca uma vez só
         mark = petpower.TALENTS.get(key, {}).get("mark")
         if mark:
             out.append(f"emblema-{row['element']}" if mark == "emblema" else mark)
@@ -1981,6 +2017,58 @@ def _element_info(element: str) -> dict:
             "weak": [ELEMENTS[k]["label"] for k in WHEEL if edge(element, k) < 0]}
 
 
+def _talents_view(state: dict) -> dict:
+    """Os talentos para a página: os aprendidos com o nível (I, II, III) e a raridade, a oferta da vez (com o nível que
+    cada um vai ter) e as escolhas únicas: as feitas (com as que ficaram para trás) e a que espera."""
+    talents, lvl = state.get("talents") or [], level_of(state["xp"])
+    one = lambda k, n: {"key": k, "rank": n, "roman": petpower.ROMAN[n], "tier": petpower.TALENTS[k].get("tier", "comum"),  # noqa: E731
+                        **{f: petpower.TALENTS[k][f] for f in ("label", "text")}}
+    chosen = state.get("paths") or {}
+    due = state.get("path_due") or []
+    paths = [{"level": n, "label": m["label"], "key": chosen[str(n)], **{f: m["options"][chosen[str(n)]][f] for f in ("label", "text")},
+              "title": m["label"], "lost": [{"key": k, "label": o["label"]} for k, o in m["options"].items() if k != chosen[str(n)]]}
+             for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in m["options"]]
+    return {"learned": [one(k, petpower.rank(talents, k)) for k in dict.fromkeys(talents) if k in petpower.TALENTS],
+            "offer": ({"level": state["offers"][0]["level"],
+                       "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"] if k in petpower.TALENTS],
+                       "more": len(state["offers"]) - 1} if state.get("offers") else None),
+            "every": petpower.TALENT_EVERY, "chooser": chooser(state),
+            "next": (lvl // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY,
+            "paths": paths,
+            "path_offer": ({"level": due[0], "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
+                            "options": [{"key": k, **{f: o[f] for f in ("label", "text")}} for k, o in petpower.PATHS[due[0]]["options"].items()]}
+                           if due else None),
+            "path_next": next((n for n in sorted(petpower.PATHS) if n > lvl), None)}
+
+
+ROAD = 6  # quantos marcos o caminho mostra
+
+
+def _road(state: dict) -> list[dict]:
+    """O caminho dele: os próximos níveis que trazem alguma coisa (a fase nova, o talento, a escolha única e o lugar que
+    abre), para ele ter sempre um objetivo à vista."""
+    lvl, out = level_of(state["xp"]), []
+    stage_at = {level_of(xp): label for _, label, xp, _ in STAGES[1:]}
+    for n in range(lvl + 1, lvl + 200):
+        items = []
+        if n in stage_at:
+            items.append({"kind": "fase", "label": f"Vira {stage_at[n].lower()}", "text": "A fase nova traz uma forma."})
+        if n in petpower.PATHS:
+            items.append({"kind": "unica", "label": f"Escolha única: {petpower.PATHS[n]['label'].lower()}",
+                          "text": " · ".join(o["label"] for o in petpower.PATHS[n]["options"].values()),
+                          "icon": next(iter(petpower.PATHS[n]["options"]))})
+        if n % petpower.TALENT_EVERY == 0:
+            items.append({"kind": "talento", "label": "Um talento novo", "text": "Três para escolher; o que ele já tem pode subir de nível."})
+        for key, place in PLACES.items():
+            if place.get("min") == n:
+                items.append({"kind": "lugar", "label": f"Abre {_to(key)}", "text": place.get("teaser", place["text"])})
+        if items:
+            out.append({"level": n, "items": items})
+        if len(out) >= ROAD:
+            break
+    return out
+
+
 def _talent(value: float) -> str:
     return "alto" if value >= 1.25 else "baixo" if value < .9 else "médio"
 
@@ -2020,6 +2108,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 state["capsules"] = state.get("capsules", 0) + 1
             moved |= _trip_back(con, row, state, now)  # a volta da expedição, se já deu a hora
             moved |= _settle(con, row, state, now)  # o teimoso escolhe os talentos sozinho
+            moved |= _paths_due(con, row, state, now)  # as escolhas únicas que ele já alcançou
             moved |= _awaken(con, row, state, now)  # a forma rara, se o elemento de agora completa a combinação
             if "deeds" not in state:  # o recorde da defesa de antes vira a façanha dele (a medalha)
                 state["deeds"] = {"defense": max((r["best"] for r in petdefense.records(con, owner_id).values()), default=0)}
@@ -2074,13 +2163,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "end": _iso(state["trip"]["end"]), "why": state["trip"].get("why")} if state.get("trip") else None),
         "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
                       if state.get("rare_form") in RARE_FORMS else None),
-        "talents": {"learned": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or []
-                                if k in petpower.TALENTS],
-                    "offer": ({"level": state["offers"][0]["level"],
-                               "options": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state["offers"][0]["options"]],
-                               "more": len(state["offers"]) - 1} if state.get("offers") else None),
-                    "every": petpower.TALENT_EVERY, "chooser": chooser(state),
-                    "next": (level_of(state["xp"]) // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY},
+        "talents": _talents_view(state),
         "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
@@ -2100,6 +2183,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         last = state["last"]
         seed, el = row["seed"], row["element"]
         pet["coins"] = state["coins"]
+        pet["road"] = _road(state)
         pet["market"] = {"place": SHOP, "label": PLACES[SHOP]["label"], "here": place == SHOP and not state.get("trip"),
                          "stalls": [{"key": k, "label": st["label"]} for k, st in STALLS.items()]}
         pet["ranch"] = petranch.view(con, owner_id, state, row["element"])
@@ -2498,9 +2582,15 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "estilo", "vestir", "tirar", "forjar", "desmontar", "comprar"):
+    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "comprar"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
+    if action == "caminho":  # a escolha única (dormindo também)
+        _choose_path(con, row, state, arg, out)
+        _event(con, row, "talent", out["text"], now)
+        with con:
+            _save(con, row, state, now)
+        return out
     if action == "talento":  # ensinar o talento da oferta (dormindo também)
         _learn(row, state, arg, out)
         _event(con, row, "talent", out["text"], now)
@@ -2941,7 +3031,9 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]), "health": round(state["health"])},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0)} for s in STATS],
         "gear": [petgear.describe(i, row["element"]) for i in item],
-        "talents": [{"key": k, **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in state.get("talents") or [] if k in petpower.TALENTS],
+        "talents": [{"key": k, "rank": petpower.rank(state.get("talents") or [], k), "tier": petpower.TALENTS[k].get("tier", "comum"),
+                     **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in dict.fromkeys(state.get("talents") or []) if k in petpower.TALENTS],
+        "paths": _talents_view(state)["paths"],
         "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
         "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,
         "bond": bond_level(tie.get("combos", 0)), "bond_label": bond_label(bond_level(tie.get("combos", 0))),

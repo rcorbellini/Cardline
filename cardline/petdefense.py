@@ -175,7 +175,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
     like = pet.weather_like(row["element"], pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte
     home *= 1.15 if like > 0 else .9 if like < 0 else 1.0
     awake = not pet.asleep(state, now) and not state.get("trip")  # dormindo ou longe, na expedição, ele não defende
-    talents = sorted(state.get("talents") or [])
+    talents = sorted((state.get("talents") or []) + list((state.get("paths") or {}).values()))  # os talentos e as escolhas únicas
     m = petpower.mods(talents, petgear.effect_mods(item))  # os talentos aprendidos e os efeitos únicos do equipamento
     mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
     mood = mind["mods"]

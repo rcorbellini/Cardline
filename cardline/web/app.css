@@ -2284,6 +2284,50 @@ a.petround { text-decoration: none; }
 .petfocusstats .petstatbar { grid-column: 1 / -1; }
 @media (max-width: 359px) { .petfocusstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pettalentchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pettalentchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border-radius: 999px; font-size: 13px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.pettalentchip .petskill { width: 26px; height: 26px; }
+.pettalentchip .petskill .petico { width: 14px; }
+/* o medalhão de cada talento e escolha: o desenho em branco sobre a cor da raridade (o comum, cinza; o raro, azul; o épico,
+   roxo; a escolha única, dourado, com o brilho) e o nível (II, III) no canto */
+.petskill { position: relative; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: #fff;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sk) 55%, #fff), var(--sk) 55%, color-mix(in srgb, var(--sk) 60%, #000));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sk) 50%, #000), 0 1px 3px rgb(0 0 0 / .35); }
+.petskill .petico { width: 22px; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .45)); }
+.petskill i { position: absolute; right: -4px; bottom: -3px; min-width: 18px; padding: 0 4px; border-radius: 999px; background: #14161c; color: #fff;
+  font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.5px var(--sk); }
+.petskill-comum { --sk: #7d8494; }
+.petskill-raro { --sk: #3a7fd6; }
+.petskill-epico { --sk: #9a4fe0; }
+.petskill-unico { --sk: #e0a020; box-shadow: inset 0 0 0 2px #8a5a00, 0 0 12px rgb(240 180 40 / .55); }
+/* a escolha única: um cartão dourado no topo dos talentos, com as três opções lado a lado (uma embaixo da outra no celular) */
+.petunique { display: grid; gap: 8px; margin: 2px 0 12px; padding: 12px; border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rar-lendario) 26%, transparent), color-mix(in srgb, var(--rar-lendario) 6%, transparent));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rar-lendario) 60%, transparent), 0 0 22px -8px var(--rar-lendario); }
+.petuniquehead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.petuniquehead b { color: color-mix(in srgb, var(--rar-lendario) 70%, var(--text)); font-size: 15px; }
+.petuniquehead span { color: var(--muted); font-size: 14px; }
+.petunique .kvnote { margin: 0; }
+.petuniquelist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 639px) { .petuniquelist { grid-template-columns: minmax(0, 1fr); } }
+.petuniqueopt { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 10px; border: 0; border-radius: 14px; text-align: left;
+  background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--text); font: inherit; cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar-lendario) 35%, transparent); }
+@media (hover: hover) { .petuniqueopt:hover { box-shadow: inset 0 0 0 2px var(--rar-lendario); } }
+.petuniqueopt:focus-visible { outline: 2px solid var(--rar-lendario); outline-offset: 2px; }
+.petuniqueopt .petoptname { min-width: 0; }
+.petlost s { color: var(--muted); }
+/* o caminho: os próximos marcos, nível a nível, numa linha do tempo */
+.petroad { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.petroad > li { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 0 0 12px; }
+.petroad > li::before { content: ""; position: absolute; left: 21px; top: 30px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.petroad > li:last-child::before { display: none; }
+.petroadlv { display: grid; place-items: center; width: 44px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent);
+  font-weight: 700; font-size: 13px; }
+.petroaditems { display: grid; gap: 8px; min-width: 0; }
+.petroaditem { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.petroaditem .petskill { width: 34px; height: 34px; }
+.petroaditem .petskill .petico { width: 17px; }
 @media (prefers-reduced-motion: reduce) { .petroundico { transition: none; } }
 /* os tipos do cuidado aberto: uma linha por tipo, com o que ele acha (ou a força que a brincadeira puxa) à direita */
 .petmenu { display: grid; margin: 12px 0 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--text) 6%, transparent); }

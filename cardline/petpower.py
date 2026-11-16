@@ -21,6 +21,8 @@ que leva), `crack` (segundos, o quanto sobra da casca), `push` (quanto volta no 
 
 from __future__ import annotations
 
+from collections import Counter
+
 POWERS = {
     "brasa": {"label": "Labareda", "text": "Explode em fogo: quem está em volta queima por uns segundos.", "fx": {"burn": (3.0, .3)}},
     "mare": {"label": "Onda", "text": "Empurra os monstrinhos para trás e deixa os molhados mais lentos.",
@@ -111,47 +113,105 @@ def combo(a: str | None, b: str | None) -> dict:
 # pelo gosto) e a marca que deixa no corpo (`petart`). Os do elemento deixam o golpe e o poder dele mais fortes.
 TALENT_EVERY = 5
 TALENTS = {
-    "duplo": {"label": "Golpe duplo", "text": "Um golpe em cada cinco sai dobrado.", "trait": "valente", "mod": {"double": .2}, "mark": "pulseira"},
-    "aguia": {"label": "Olho de águia", "text": "Alcança 30% mais longe.", "trait": "curioso", "mod": {"reach": 1.3}, "mark": "monoculo"},
-    "certeiro": {"label": "Golpe certeiro", "text": "Dez pontos a mais de crítico.", "trait": "disciplinado", "mod": {"crit": .1}, "mark": "alvo"},
-    "impeto": {"label": "Ímpeto", "text": "Bate 15% mais rápido.", "trait": "arisco", "mod": {"rate": 1.15}, "mark": "riscos"},
-    "foco": {"label": "Foco", "text": "O poder sai um golpe antes.", "trait": "sereno", "mod": {"every": -1}, "mark": "testa"},
-    "pedra": {"label": "Pele de pedra", "text": "A lentidão em volta dele dobra.", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
-    "brilho": {"label": "Brilho", "text": "O poder bate 30% mais forte.", "trait": "mimado", "mod": {"splash": 1.3}, "mark": "estrela"},
-    "fogo_vivo": {"label": "Fogo vivo", "element": "brasa", "text": "O fogo do golpe e do poder dura quase o dobro.", "mod": {"fx": 1.8}, "mark": "emblema"},
-    "mare_cheia": {"label": "Maré cheia", "element": "mare", "text": "A água molha e empurra 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
-    "raiz_funda": {"label": "Raiz funda", "element": "folha", "text": "O golpe enrosca o dobro de vezes, e o cipó prende mais.",
+    "duplo": {"tier": "raro", "label": "Golpe duplo", "text": "Um golpe em cada cinco sai dobrado.", "trait": "valente", "mod": {"double": .2}, "mark": "pulseira"},
+    "aguia": {"tier": "comum", "label": "Olho de águia", "text": "Alcança 30% mais longe.", "trait": "curioso", "mod": {"reach": 1.3}, "mark": "monoculo"},
+    "certeiro": {"tier": "comum", "label": "Golpe certeiro", "text": "Dez pontos a mais de crítico.", "trait": "disciplinado", "mod": {"crit": .1}, "mark": "alvo"},
+    "impeto": {"tier": "comum", "label": "Ímpeto", "text": "Bate 15% mais rápido.", "trait": "arisco", "mod": {"rate": 1.15}, "mark": "riscos"},
+    "foco": {"tier": "raro", "label": "Foco", "text": "O poder sai um golpe antes.", "trait": "sereno", "mod": {"every": -1}, "mark": "testa"},
+    "pedra": {"tier": "comum", "label": "Pele de pedra", "text": "A lentidão em volta dele dobra.", "trait": "dorminhoco", "mod": {"slow": 2.0}, "mark": "ombreiras"},
+    "brilho": {"tier": "raro", "label": "Brilho", "text": "O poder bate 30% mais forte.", "trait": "mimado", "mod": {"splash": 1.3}, "mark": "estrela"},
+    "fogo_vivo": {"tier": "epico", "label": "Fogo vivo", "element": "brasa", "text": "O fogo do golpe e do poder dura quase o dobro.", "mod": {"fx": 1.8}, "mark": "emblema"},
+    "mare_cheia": {"tier": "epico", "label": "Maré cheia", "element": "mare", "text": "A água molha e empurra 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+    "raiz_funda": {"tier": "epico", "label": "Raiz funda", "element": "folha", "text": "O golpe enrosca o dobro de vezes, e o cipó prende mais.",
                    "mod": {"fx": 1.5, "basic_chance": .4}, "mark": "emblema"},
-    "corrente_longa": {"label": "Corrente longa", "element": "raio", "text": "O raio salta em mais dois.", "mod": {"chain": 2}, "mark": "emblema"},
-    "pavor": {"label": "Pavor", "element": "sombra", "text": "A marca dura 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
-    "avalanche": {"label": "Avalanche", "element": "rocha", "text": "A rachadura e o tremor duram 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+    "corrente_longa": {"tier": "epico", "label": "Corrente longa", "element": "raio", "text": "O raio salta em mais dois.", "mod": {"chain": 2}, "mark": "emblema"},
+    "pavor": {"tier": "epico", "label": "Pavor", "element": "sombra", "text": "A marca dura 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+    "avalanche": {"tier": "epico", "label": "Avalanche", "element": "rocha", "text": "A rachadura e o tremor duram 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
 }
+TALENT_RANKS = 3  # um talento pode voltar na oferta e subir de nível (I, II, III)
+RANK_K = (1.0, .6, .4)  # o quanto cada nível a mais rende do efeito (o II rende 60% do I; o III, 40%)
+ROMAN = ("", "I", "II", "III")
+
+# --- as escolhas únicas -----------------------------------------------------------------------------
+# A cada dez níveis, três caminhos para ele: o dono escolhe um, e os outros dois não voltam nunca mais (para esse
+# bichinho). É o que dá peso à escolha: o talento comum pode voltar e subir; a escolha única marca quem ele é.
+PATHS = {
+    10: {"label": "O jeito de lutar", "options": {
+        "furia": {"label": "Fúria", "text": "O golpe sai 25% mais forte, mas alcança 10% menos.", "mod": {"dmg": 1.25, "reach": .9}},
+        "guarda": {"label": "Guarda", "text": "A lentidão em volta dele cresce 60%, e a casa ganha três vidas.", "mod": {"slow": 1.6, "lives": 3}},
+        "arcano": {"label": "Arcano", "text": "O poder sai dois golpes antes, mas o golpe bate 15% menos.", "mod": {"every": -2, "dmg": .85}}}},
+    20: {"label": "O despertar do poder", "options": {
+        "estouro": {"label": "Estouro", "text": "O poder bate 60% mais forte.", "mod": {"splash": 1.6}},
+        "eco": {"label": "Eco do elemento", "text": "O efeito do elemento dura o dobro.", "mod": {"fx": 2.0}},
+        "cadencia": {"label": "Cadência", "text": "Bate 25% mais rápido.", "mod": {"rate": 1.25}}}},
+    30: {"label": "O instinto", "options": {
+        "cacador": {"label": "Caçador", "text": "Quinze pontos a mais de crítico, e um golpe em dez sai dobrado.", "mod": {"crit": .15, "double": .1}},
+        "sentinela": {"label": "Sentinela", "text": "Alcança 40% mais longe.", "mod": {"reach": 1.4}},
+        "colosso": {"label": "Colosso", "text": "Seis vidas a mais na casa.", "mod": {"lives": 6}}}},
+    40: {"label": "A lenda", "options": {
+        "fenix": {"label": "Fênix", "text": "O golpe e o poder saem 20% mais fortes.", "mod": {"dmg": 1.2, "splash": 1.2}},
+        "ampulheta": {"label": "Ampulheta", "text": "Bate 20% mais rápido, e o poder sai um golpe antes.", "mod": {"rate": 1.2, "every": -1}},
+        "tita": {"label": "Titã", "text": "Cinco vidas a mais na casa, e a lentidão em volta dele cresce 50%.", "mod": {"lives": 5, "slow": 1.5}}}},
+    50: {"label": "A ascensão", "options": {
+        "sol": {"label": "Sol", "text": "O golpe sai 30% mais forte.", "mod": {"dmg": 1.3}},
+        "lua": {"label": "Lua", "text": "O poder bate 50% mais forte, e o efeito do elemento dura 50% mais.", "mod": {"splash": 1.5, "fx": 1.5}},
+        "estrela": {"label": "Estrela-guia", "text": "Vinte pontos a mais de crítico.", "mod": {"crit": .2}}}},
+    60: {"label": "O mito", "options": {
+        "dragao": {"label": "Dragão", "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais.", "mod": {"dmg": 1.25, "fx": 1.3}},
+        "oraculo": {"label": "Oráculo", "text": "O poder sai dois golpes antes e bate 30% mais forte.", "mod": {"every": -2, "splash": 1.3}},
+        "montanha": {"label": "Montanha", "text": "Oito vidas a mais na casa, e a lentidão em volta dele dobra.", "mod": {"lives": 8, "slow": 2.0}}}},
+}
+PATH_OF = {k: (level, spec) for level, m in PATHS.items() for k, spec in m["options"].items()}  # a escolha e o nível dela
+
+
+def due_paths(level: int, chosen: dict) -> list[int]:
+    """Os níveis de escolha única que ele já alcançou e ainda não escolheu."""
+    return [n for n in sorted(PATHS) if n <= level and str(n) not in chosen]
+
+
 NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "slow": 1.0, "splash": 1.0, "fx": 1.0, "chain": 0, "basic_chance": 0.0,
           "dmg": 1.0, "lives": 0}
 MULT = ("reach", "rate", "slow", "splash", "fx", "dmg")  # os que multiplicam; o resto soma
 
 
 def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
-    """O que os talentos aprendidos (e, em `extra`, os efeitos únicos do equipamento) somam ou multiplicam na defesa."""
-    out = dict(NO_MOD)
-    for spec in [TALENTS.get(key, {}).get("mod", {}) for key in talents] + list(extra or []):
+    """O que os talentos aprendidos (cada nível a mais rende menos, `RANK_K`), as escolhas únicas (as chaves de
+    `PATH_OF`, na mesma lista) e, em `extra`, os efeitos únicos do equipamento somam ou multiplicam na defesa."""
+    out, seen = dict(NO_MOD), Counter()
+    specs = []
+    for key in talents:
+        seen[key] += 1
+        k = RANK_K[min(seen[key], TALENT_RANKS) - 1]
+        spec = TALENTS.get(key, {}).get("mod") or PATH_OF.get(key, (0, {}))[1].get("mod") or {}
+        specs.append((spec, k))
+    specs += [(spec, 1.0) for spec in extra or []]
+    for spec, k in specs:
         for name, value in spec.items():
             if name in MULT:
-                out[name] *= value
+                out[name] *= value ** k
             elif name == "basic_chance":
                 out[name] = max(out[name], value)
+            elif name in ("every", "chain", "lives"):
+                out[name] += round(value * k) if k < 1 else value
             else:
-                out[name] += value
+                out[name] += value * k
     return out
 
 
-def offer(seed: int, element: str | None, level: int, taken: list[str]) -> list[str]:
-    """Os talentos que ele pode aprender neste nível: o do elemento dele (se ainda não tem) e dois dos outros, sorteados
-    pela semente e pelo nível (refazer dá o mesmo)."""
+def rank(talents: list[str], key: str) -> int:
+    """Em que nível ele já tem o talento (0: ainda não tem)."""
+    return min(TALENT_RANKS, talents.count(key))
+
+
+def offer(seed: int, element: str | None, level: int, learned: list[str], offered: list[str] = ()) -> list[str]:
+    """Os talentos que ele pode aprender neste nível: o do elemento dele (se ainda não está no nível máximo) e dois dos
+    outros, sorteados pela semente e pelo nível (refazer dá o mesmo). O que ele já tem pode voltar, para subir de nível;
+    o que já está numa oferta esperando, não."""
     import random
     rng = random.Random(f"{seed}:talento:{level}")
-    mine = [k for k, t in TALENTS.items() if t.get("element") == element and k not in taken]
-    rest = [k for k, t in TALENTS.items() if not t.get("element") and k not in taken]
+    open_ = lambda k: rank(list(learned), k) < TALENT_RANKS and k not in offered  # noqa: E731
+    mine = [k for k, t in TALENTS.items() if t.get("element") == element and open_(k)]
+    rest = [k for k, t in TALENTS.items() if not t.get("element") and open_(k)]
     rng.shuffle(rest)
     return (mine[:1] + rest)[:3] if mine else rest[:3]
 

@@ -1823,6 +1823,18 @@ no painel da fala.
   Na cena, o "+3 XP" sobe do bichinho em letras de pixel com contorno (`petText`, as letras `d0`…`dN` de
   `PET_GLYPHS`), e o nível novo solta estrelas douradas e põe "Nível N!" na pílula de baixo (`petXpWatch` compara a
   experiência de cada resposta com a anterior).
+- **Os ícones das escolhas e a escolha única** (16/11/2026, o dono: "gostei desse estilo archer… mas precisa ter de
+  tempos em tempos escolhas únicas, que não volta a opção; cada escolha precisa ter ícone ou alguma identidade
+  visual"): cada talento e cada escolha única tem um desenho de 9×9 (`PET_SKILL_ICONS`) num medalhão redondo
+  (`petSkillBadge`, `.petskill`): o desenho em branco sobre a cor da raridade (o comum cinza, o raro azul, o épico roxo,
+  a escolha única dourada com brilho) e o nível no canto (II, III). A linha do talento ganha o fundo da raridade. **A
+  escolha única** é um cartão dourado no topo do painel (`.petunique`): o nível, o nome dela ("O jeito de lutar"), a
+  frase "uma fica para sempre; as outras não voltam" e as três opções como botões grandes (`.petuniqueopt`: lado a lado
+  no computador, uma embaixo da outra no celular). Escolher pede confirmação (`ask`), que diz quais não voltam. As feitas
+  ficam em "Escolhas únicas", com as que ficaram para trás riscadas (`.petlost s`). Embaixo da barra de nível, o link
+  "Escolha única: …" abre a ficha. **O caminho** (`petRoadHtml`, `.petroad`) fica no topo da ficha: uma linha do tempo
+  com os próximos seis níveis que trazem alguma coisa (a pílula do nível à esquerda e, em cada um, o medalhão e o que
+  vem), para haver sempre um objetivo à vista.
 - **Os talentos** (12/11/2026): o painel "Talentos" da ficha mostra a escolha da vez com **Ensinar** (`ghost`) em cada
   uma das três, os aprendidos embaixo e quando vem o próximo; quando há escolha, um link "Talento novo para ensinar" fica
   embaixo da barra de nível e abre a ficha. Aprender solta estrelas em volta dele (`PET_FX.talento`). A marca no corpo

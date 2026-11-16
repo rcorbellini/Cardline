@@ -403,7 +403,16 @@ bichinhos dos outros e, sem cuidado, **morre**.
 - **Talentos:** a cada cinco níveis ele aprende um, entre três (o do elemento dele e dois dos outros): Golpe duplo,
   Olho de águia, Golpe certeiro, Ímpeto, Foco, Pele de pedra, Brilho, e os do elemento (Fogo vivo, Maré cheia, Raiz
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
-  escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele.
+  escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele. O que
+  ele já tem pode voltar na oferta e subir de nível (II e III, cada um rende um pouco menos). Cada talento tem o seu
+  ícone, num medalhão na cor da raridade (comum, raro, épico).
+- **Escolhas únicas:** a cada dez níveis (10, 20 até 60), três caminhos, e só um fica: os outros dois não voltam mais
+  para aquele bichinho. O jeito de lutar (Fúria, Guarda, Arcano), o despertar do poder (Estouro, Eco do elemento,
+  Cadência), o instinto (Caçador, Sentinela, Colosso), a lenda (Fênix, Ampulheta, Titã), a ascensão (Sol, Lua,
+  Estrela-guia) e o mito (Dragão, Oráculo, Montanha). Quem escolhe é sempre você, com confirmação; a ficha guarda as
+  escolhidas, num medalhão dourado, e as que ficaram para trás, riscadas.
+- **O caminho:** na ficha, os próximos marcos nível a nível (a fase nova, o talento, a escolha única, o lugar que abre),
+  para ter sempre um objetivo à vista.
 - **O humor na defesa:** o humor que a rede tira do que ele sente, na hora, muda o posto dele (foco: crítico; alerta:
   ritmo; curioso: alcance; brincalhão: o poder antes; calmo: lentidão; frustrado: mais força e mais erro; cansado e
   triste: menos). Cada cuidado diz o que mudou na cabeça dele, e a aba Cabeça mostra o humor de agora e o que ele dá.
@@ -1144,7 +1153,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
 | GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá, os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
 | POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
-| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
+| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (o da oferta), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
 | POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
 | GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
 | GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, o lugar no corpo, a raridade, o nível, os bônus, o poder, o efeito único (épico e lendário), as cores do ícone e os preços da forja e do desmonte; `worn` são os vestidos (`tirar` leva o id do item em `arg`) |

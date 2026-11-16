@@ -3597,14 +3597,15 @@ function petFocusHtml(d, o) {  // o painel de baixo do bichinho tocado: as barra
     ${dock}${gifts}${why.length ? `<p class="kvnote petfocuswhy">${why.map(esc).join(' ')}</p>` : ''}
     <div class="petfocusmore">${kvHead('Equipamento')}${gear}
       ${kvHead('Forças')}${stats}
-      ${g.talents.length ? `${kvHead('Talentos')}<p class="pettalentchips">${g.talents.map(t => `<span class="kindchip" title="${esc(t.text)}">${esc(t.label)}</span>`).join('')}</p>` : ''}
+      ${g.talents.length || g.paths?.length ? `${kvHead('Talentos')}<p class="pettalentchips">${(g.paths || []).map(t => `<span class="pettalentchip" title="${esc(t.text)}">${petSkillBadge(t.key, 'unico')}${esc(t.label)}</span>`).join('')}${g.talents.map(t => `<span class="pettalentchip" title="${esc(t.text)}">${petSkillBadge(t.key, t.tier, t.rank > 1 ? ['', 'I', 'II', 'III'][t.rank] : '')}${esc(t.label)}</span>`).join('')}</p>` : ''}
       <p class="kvnote">${extra.map(esc).join(' · ')}</p></div>`;
 }
 function petXpHtml(p, mine = false) {  // a experiência: o nível, o quanto falta para o próximo e a próxima fase
   const L = p.level;
   if (!L) return '';
   const e = mine && p.event && !p.event.down && p.event.place !== p.scene.place ? p.event : null;
-  const learn = (mine && p.talents?.offer ? `<button type="button" class="linkbtn pettalentnew" data-pettab="ficha">Talento novo para ensinar</button>` : '')
+  const learn = (mine && p.talents?.path_offer ? `<button type="button" class="linkbtn pettalentnew" data-pettab="ficha">Escolha única: ${esc(p.talents.path_offer.title.toLowerCase())}</button>` : '')
+    + (mine && p.talents?.offer ? `<button type="button" class="linkbtn pettalentnew" data-pettab="ficha">Talento novo para ensinar</button>` : '')
     + (e ? `<button type="button" class="linkbtn pettalentnew" data-pettab="lugares">Evento: ${esc(e.label)} ${esc(e.where)} (${Math.round(e.hp / e.hp_max * 100)}%)</button>` : '');
   const span = Math.max(1, L.to - L.from), done = Math.max(0, Math.min(span, p.xp - L.from));
   return `<div class="petxp" role="meter" aria-label="Experiência: nível ${L.n}" aria-valuemin="0" aria-valuemax="${span}" aria-valuenow="${done}">
@@ -3703,18 +3704,78 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
     ${kvHead('Combos')}<ul class="petshoplist petpersona">${rows}</ul>
     <p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, os dois soltam juntos: o combo soma a força dos dois e tem o efeito do par.</p></section>`;
 }
-function petTalentsHtml(p, mine) {  // os talentos: os aprendidos, a escolha da vez (o dono ensina; o teimoso escolhe sozinho) e quando vem o próximo
+// -- os ícones dos talentos e das escolhas únicas (9×9, em pixels): cada escolha tem o seu desenho, num medalhão na cor da
+//    raridade dela (o talento comum, o raro e o épico; a escolha única, dourada). É a cara de cada escolha, na oferta e na ficha
+const PET_SKILL_ICONS = {
+  duplo: ['.........', '#...#....', '.#...#...', '..#...#..', '...#...#.', '..#...#..', '.#...#...', '#...#....', '.........'],
+  aguia: ['.........', '..#####..', '.#.....#.', '#..###..#', '#..#.#..#', '#..###..#', '.#.....#.', '..#####..', '.........'],
+  certeiro: ['...###...', '.##...##.', '.#.....#.', '#..###..#', '#..#.#..#', '#..###..#', '.#.....#.', '.##...##.', '...###...'],
+  impeto: ['.....##..', '....##...', '...##....', '..######.', '....##...', '...##....', '..##.....', '.##......', '.........'],
+  foco: ['....#....', '....#....', '..#####..', '..#...#..', '###.#.###', '..#...#..', '..#####..', '....#....', '....#....'],
+  pedra: ['#########', '#.......#', '#.##.##.#', '#.......#', '#.##.##.#', '.#.....#.', '..#...#..', '...#.#...', '....#....'],
+  brilho: ['....#....', '....#....', '...###...', '#########', '.#######.', '...###...', '..##.##..', '.##...##.', '.#.....#.'],
+  fogo_vivo: ['....#....', '...##....', '...###...', '..####.#.', '.#######.', '.###.###.', '.##...##.', '..##.##..', '...###...'],
+  mare_cheia: ['.........', '..##.....', '.#..#....', '#....#..#', '......##.', '..##.....', '.#..#....', '#....#..#', '......##.'],
+  raiz_funda: ['......###', '....####.', '..#####..', '.####.#..', '.###.##..', '.##.##...', '..###....', '.#.......', '#........'],
+  corrente_longa: ['.###.....', '#...#....', '#...#....', '.##.###..', '...#...#.', '...#...#.', '....###..', '.......#.', '........#'],
+  pavor: ['..#####..', '.#######.', '##.###.##', '#...#...#', '#########', '.#######.', '..#.#.#..', '..#.#.#..', '.........'],
+  avalanche: ['.........', '....#....', '...###...', '..#####..', '..##.##..', '.###.###.', '.#######.', '#########', '.........'],
+  furia: ['.#.#.#...', '.#.#.#.#.', '.#######.', '.#######.', '########.', '#.######.', '..######.', '...####..', '...####..'],
+  guarda: ['#.#.#.#.#', '#########', '.#######.', '.##...##.', '.##...##.', '.#######.', '.#######.', '.##...##.', '.##...##.'],
+  arcano: ['....#....', '...#.#...', '..#...#..', '.#..#..#.', '#..###..#', '.#..#..#.', '..#...#..', '...#.#...', '....#....'],
+  estouro: ['#...#...#', '.#..#..#.', '..#...#..', '...###...', '###.#.###', '...###...', '..#...#..', '.#..#..#.', '#...#...#'],
+  eco: ['..#####..', '.#.....#.', '#..###..#', '#.#...#.#', '#.#.#.#.#', '#.#...#.#', '#..###..#', '.#.....#.', '..#####..'],
+  cadencia: ['..#####..', '.#..#..#.', '#...#...#', '#...#...#', '#...###.#', '#.......#', '#.......#', '.#.....#.', '..#####..'],
+  cacador: ['........#', '.......#.', '..#...#..', '...#.#...', '....#....', '...#.#...', '..#...#..', '.#.......', '##.......'],
+  sentinela: ['.#.#.#.#.', '.#######.', '..#####..', '..##.##..', '..#####..', '..##.##..', '..#####..', '.#######.', '#########'],
+  colosso: ['...###...', '..#####..', '...###...', '.#######.', '#.#####.#', '#.#####.#', '..##.##..', '..##.##..', '.###.###.'],
+  fenix: ['#.......#', '##.....##', '###.#.###', '.#######.', '..#####..', '...###...', '..#.#.#..', '.#..#..#.', '....#....'],
+  ampulheta: ['#########', '.#.....#.', '..#####..', '...###...', '....#....', '...#.#...', '..#...#..', '.#.###.#.', '#########'],
+  tita: ['#...#...#', '##.###.##', '#########', '.........', '...###...', '..#####..', '.#######.', '#########', '#########'],
+  sol: ['#...#...#', '.#.....#.', '...###...', '..#####..', '###...###', '..#####..', '...###...', '.#.....#.', '#...#...#'],
+  lua: ['...####..', '..##.....', '.##......', '.##......', '.##......', '.##......', '..##.....', '...####..', '.........'],
+  estrela: ['....#....', '...###...', '#########', '.#######.', '..#####..', '..##.##..', '.##...##.', '.#.....#.', '.........'],
+  dragao: ['#.......#', '##.....##', '.#######.', '##.###.##', '#########', '.#######.', '..#.#.#..', '...###...', '....#....'],
+  oraculo: ['...###...', '..#...#..', '.#.#...#.', '.#.....#.', '.#.....#.', '..#...#..', '...###...', '..#####..', '.#######.'],
+  montanha: ['....#....', '...###...', '..##.##..', '..#####..', '.###.###.', '.#######.', '##.###.##', '#########', '#########'],
+};
+const PET_TIER_LABEL = { comum: 'Comum', raro: 'Raro', epico: 'Épico', unico: 'Escolha única' };
+function petSkillBadge(key, tier = 'comum', roman = '') {  // o medalhão do talento ou da escolha: o desenho dele na cor da raridade
+  return `<span class="petskill petskill-${tier}" aria-hidden="true">${petIcon(null, PET_SKILL_ICONS[key] || PET_SKILL_ICONS.brilho)}${roman ? `<i>${roman}</i>` : ''}</span>`;
+}
+function petRoadHtml(p) {  // o caminho: os próximos marcos dele (a fase, o talento, a escolha única e o lugar que abre), em ordem de nível
+  const R = p.road;
+  if (!R?.length) return '';
+  const ico = { fase: ['estrela', 'comum'], talento: ['brilho', 'raro'], unica: ['furia', 'unico'], lugar: ['montanha', 'epico'] };
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Caminho</h3><span class="kindchip">nível ${nint(p.level.n)}</span></div>
+    <ol class="petroad">${R.map(r => `<li><span class="petroadlv num">${nint(r.level)}</span><span class="petroaditems">${r.items.map(x => `<span class="petroaditem">${petSkillBadge(...(x.icon ? [x.icon, ico[x.kind][1]] : ico[x.kind]))}
+      <span class="petoptname"><b>${esc(x.label)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}</span></span>`).join('')}</span></li>`).join('')}</ol>
+    <p class="kvnote">O que vem pela frente, nível a nível. A experiência sobe com o treino, as pipelines, a defesa, as lutas e a brincadeira.</p></section>`;
+}
+function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e as escolhas únicas: a da vez, as feitas e as que ficaram para trás
   const T = p.talents;
   if (!T) return '';
-  const row = (t, act) => `<li><span class="petoptname"><b>${esc(t.label)}</b><small>${esc(t.text)}</small></span>${act || ''}</li>`;
+  const row = (t, act, tier = t.tier, roman = t.rank > 1 ? t.roman : '') => `<li class="${petRar(tier === 'unico' ? 'lendario' : tier)}">${petSkillBadge(t.key, tier, roman)}
+    <span class="petoptname"><b>${esc(t.label)}${roman ? ` ${roman}` : ''}</b><small>${esc(t.text)}</small></span>${act || ''}</li>`;
+  const PO = T.path_offer;
+  const unique = mine && PO ? `<div class="petunique"><div class="petuniquehead"><b>Escolha única · nível ${nint(PO.level)}</b><span>${esc(PO.title)}</span></div>
+    <p class="kvnote">Uma das três fica para sempre; as outras duas não voltam mais para ${esc(p.name)}.</p>
+    <ul class="petuniquelist">${PO.options.map(o => `<li><button type="button" class="petuniqueopt" data-pet-path="${o.key}" data-label="${esc(o.label)}">
+      ${petSkillBadge(o.key, 'unico')}<span class="petoptname"><b>${esc(o.label)}</b><small>${esc(o.text)}</small></span></button></li>`).join('')}</ul>
+    ${PO.more ? `<p class="kvnote">Depois desta, ${PO.more === 1 ? 'mais uma espera' : `mais ${nint(PO.more)} esperam`}.</p>` : ''}</div>` : '';
   const offer = mine && T.offer ? `${kvHead(`Nível ${nint(T.offer.level)}: escolha o que ensinar`)}
-    <ul class="petshoplist petpersona">${T.offer.options.map(o => row(o, `<button type="button" class="btn ghost small" data-pet-act="talento" data-arg="${o.key}">Ensinar</button>`)).join('')}</ul>
+    <ul class="petshoplist petpersona">${T.offer.options.map(o => row(o, `<button type="button" class="btn ghost small" data-pet-act="talento" data-arg="${o.key}">${o.rank > 1 ? `Subir a ${o.roman}` : 'Ensinar'}</button>`, o.tier, o.rank > 1 ? o.roman : '')).join('')}</ul>
     ${T.offer.more ? `<p class="kvnote">Depois deste, ${T.offer.more === 1 ? 'mais um espera' : `mais ${nint(T.offer.more)} esperam`}.</p>` : ''}` : '';
+  const paths = T.paths.map(x => `<li class="prar prar-lendario">${petSkillBadge(x.key, 'unico')}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
+    <small class="petlost">Nível ${nint(x.level)}, ${esc(x.title.toLowerCase())}. Ficaram para trás: ${x.lost.map(l => `<s>${esc(l.label)}</s>`).join(' e ')}</small></span></li>`).join('');
   const learned = T.learned.map(t => row(t)).join('');
-  const who = T.chooser === 'ele' ? 'Ele é teimoso: escolhe sozinho, pelo gosto dele, e o diário conta.' : 'Você escolhe entre três; cada um deixa uma marca no corpo.';
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3>${T.learned.length ? `<span class="kindchip">${plural(T.learned.length, 'talento', 'talentos')}</span>` : ''}</div>
-    ${offer}${learned ? `${offer ? kvHead('Aprendidos') : ''}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
-    <p class="kvnote">A cada ${nint(T.every)} níveis ele aprende um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.</p></section>`;
+  const who = T.chooser === 'ele' ? 'Ele é teimoso: escolhe os talentos sozinho, pelo gosto dele, e o diário conta (a escolha única é sempre sua).' : 'Você escolhe entre três; o que ele já tem pode voltar, para subir de nível.';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3>${T.learned.length || T.paths.length ? `<span class="kindchip">${plural(T.learned.length + T.paths.length, 'escolha', 'escolhas')}</span>` : ''}</div>
+    ${unique}${offer}
+    ${paths ? `${kvHead('Escolhas únicas')}<ul class="petshoplist petpersona">${paths}</ul>` : ''}
+    ${learned ? `${kvHead('Aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
+    <p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
+      A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.</p></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -3750,7 +3811,7 @@ function petSheetHtml(d) {  // a ficha: quem ele é agora (a fase, a forma, o el
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <p class="kvnote">O elemento muda com o que ele come, com os lugares onde fica e com as cartas das pipelines. A forma muda a cada fase.</p></section>
     ${petPersonaHtml(p)}
-    ${petTalentsHtml(p, d.mine)}
+    ${d.mine ? petRoadHtml(p) : ''}${petTalentsHtml(p, d.mine)}
     ${petPowerHtml(p)}
     ${petBondsHtml(p)}
     ${d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`}
@@ -4505,6 +4566,11 @@ async function petCheer(id, btn) {
   if (PET.pick === id) petGlance(id);
   if (S.pet?.mine) { loadPet(true); loadRanch(); } else loadPet();
 }
+async function petPath(btn) {  // a escolha única: confirma (as outras não voltam) e escolhe
+  const T = S.pet.pet.talents, lost = T.path_offer.options.filter(o => o.key !== btn.dataset.petPath).map(o => o.label);
+  if (!await ask(`${btn.dataset.label} para ${S.pet.pet.name}?`, { text: `É para sempre: ${lost.join(' e ')} não voltam mais.`, ok: `Escolher ${btn.dataset.label}` })) return;
+  petAct('caminho', btn.dataset.petPath, btn);
+}
 async function petGlance(id) {  // o bichinho tocado: o que dá para ver dele e o que o seu pode fazer com ele
   try { const g = await api(`/api/pet/${id}`); if (PET.pick === id) PET.glance = { id, data: g }; }
   catch (e) { if (PET.pick === id) PET.glance = { id, data: null, error: e.message }; }
@@ -5093,6 +5159,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (hit('[data-pet-unpick]')) { PET.pick = null; PET.gmenu = false; renderPet(); petDraw(); return; }
   const play = hit('[data-pet-play]'), gmenu = hit('[data-pet-gmenu]'), gift = hit('[data-pet-gift]');
   if (play) { petWith(+play.dataset.petPlay, 'play', null, play); return; }
+  const path = hit('[data-pet-path]');
+  if (path) { petPath(path); return; }
   if (gmenu) { PET.gmenu = !PET.gmenu; renderPet(); return; }
   if (gift) { petWith(PET.pick, 'gift', gift.dataset.petGift, gift); return; }
   if (fight) { petFight(+fight.dataset.petFight, fight); return; }
