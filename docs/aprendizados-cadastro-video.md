@@ -414,6 +414,8 @@ Números (`scripts/bench/fotos.py`, todas as fotos de cadastro do dono, do zero,
   a #175 um Cheshire Cat repetido e a #179 e a #180 a carta que antes ia para conferir. Todas conferidas na foto.
 - A "Pain // Suffering" que a #188 achava era uma Roda do Destino (o recorte mostra): saiu certa agora.
 - O scan da foto ficou mais rápido (126 a 543 s em vez de 392 a 806 s), quase tudo na detecção dos sets.
+- A bancada de vídeos (os 11 casos, 17/11, base e nova pelo `isolado.sh`): idêntica carta a carta (`comparar.py --identico`); o
+  vídeo não passa por nada disto.
 
 Erros de método (para não repetir):
 
