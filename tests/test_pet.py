@@ -2588,3 +2588,30 @@ def test_builds_tank_strike_and_arcane_reach_the_arena_and_the_defense():
     assert petgear.effect(new) == "egide" and petgear.effect(new | {"effect": None}) == "dragao" and petgear.EFFECTS["egide"]["build"] == "tanque"
     # as escolhas que saíram da oferta continuam valendo em quem as tem
     assert "sentinela" not in petpower.PATHS[30]["options"] and petpower.mods(["sentinela"])["reach"] == 1.4
+
+
+def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds():
+    """Os tipos de mapa: na sobrevivência os monstrinhos vêm de todos os lados e mordem; passa quem chega ao fim de pé."""
+    assert (petdefense.map_type("praca"), petdefense.map_type("forte"), petdefense.map_type("bosque"), petdefense.map_type("abismo")) == (
+        "passagem", "centro", "sobrevivencia", "sobrevivencia")
+    base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    plain = petdefense.fighter(row, base | {"place": "bosque"}, None, T0, True, "bosque")
+    assert plain["hp"] > 0 and plain["defense"] == 100
+    res = petdefense.simulate("bosque", 12, [plain], record=True)
+    assert res["survival"] and res["bites"] and res["post_hp"] == [round(plain["hp"])]
+    assert res["passed"] == (res["post_downs"][0] is None) and res["lives_max"] == 1
+    assert all(len(t["keys"]) and 0 <= t["lane"] < len(petdefense.SURV_LANES) for t in res["tracks"])
+    # quem cai não bate mais: nenhum golpe dele depois da queda
+    hard = petdefense.simulate("bosque", 40, [plain], record=True)
+    assert not hard["passed"] and hard["post_downs"][0] is not None
+    assert not any(s[0] > hard["post_downs"][0] and s[1] == 0 for s in hard["shots"] if s[4] in (0, 1, 3))
+    # o tanque que provoca leva as mordidas do time, devolve em espinhos e aguenta mais
+    tank = petdefense.fighter(row | {"id": 2, "seed": 8}, base | {"place": "bosque", "talents": ["provocar", "espinhos", "casca", "vigor"]},
+                              None, T0, False, "bosque")
+    assert tank["taunt"] and tank["hp"] > plain["hp"]
+    duo = petdefense.simulate("bosque", 12, [plain, tank], record=True)
+    bitten = Counter(b[2] for b in duo["bites"] if b[1] >= 0)
+    assert bitten[1] > bitten[0] and any(s[4] == 9 and s[1] == 1 for s in duo["shots"])  # as mordidas vão nele, e os espinhos voltam
+    # na passagem ninguém morde
+    assert not petdefense.simulate("praca", 12, [plain], record=True)["bites"]

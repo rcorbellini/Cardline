@@ -2239,7 +2239,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "monsters": [m["label"] for m in petdefense.MONSTERS.values() if m.get("region") == k],
                           "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
                           "pets": counts[k] if k != "rancho" else 0, "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
-                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF,
+                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)}}
                          for k, p in PLACES.items()]
         stay = state["stay"]

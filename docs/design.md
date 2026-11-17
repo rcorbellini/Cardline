@@ -1997,6 +1997,10 @@ no painel da fala.
 - **O jeito de lutar** (`.petbuilds`, no topo dos Talentos): para onde os talentos e as escolhas únicas puxam (Tanque, Golpe,
   Arcano), o que mais puxa em negrito, e uma frase com quem vence quem. Cada talento e escolha leva a etiqueta do
   arquétipo (`.petbuild`): uma palavra numa pílula cinza, sem cor (o arquétipo é texto, não tinta).
+- **A sobrevivência na cena** (`petSurvivalDraw`, o Bosque e o Abismo): sem caminho pintado; os monstrinhos chegam em linha
+  reta de 16 direções até o time no meio (`petRoad` dá os 16 trechos), a mordida é um risco branco e o número vermelho
+  em quem levou (a cura, verde), cada bichinho tem a barrinha de vida em cima, e quem cai fica deitado e apagado até a
+  próxima rodada. A linha de baixo diz "Nível N · X de pé"; o painel da defesa e o cartão do lugar dizem o tipo do mapa.
 - **A linha de sub-abas** (um `.seg` com `aria-pressed`) fica embaixo do card do bichinho, que não sai da tela ao trocar.
   Só aparece com Lugares, Ficha e Mais. O estado vai em `patch()`, e a marcação do seletor fora dele.
 - **A ficha** (`.petsheet`) é uma lista de definições: a fase, a forma, a criação, a idade, o elemento (com o que ele

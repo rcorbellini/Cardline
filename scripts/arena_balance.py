@@ -37,7 +37,7 @@ BUILDS = {  # o treino: quanto a mais, em vezes o nível, cada força ganha
 
 
 BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o II) e as escolhas únicas dele
-    "tanque": {"talents": ("espinhos", "espinhos", "casca", "casca", "vigor", "gelo"), "paths": ("guarda", "eco", "colosso", "tita", "lua", "montanha")},
+    "tanque": {"talents": ("espinhos", "espinhos", "casca", "provocar", "vigor", "gelo"), "paths": ("guarda", "eco", "colosso", "tita", "lua", "montanha")},
     "golpe": {"talents": ("firme", "firme", "sangria", "letal", "duplo", "certeiro"), "paths": ("furia", "cadencia", "cacador", "fenix", "sol", "dragao")},
     "arcano": {"talents": ("canalizar", "canalizar", "eco_arcano", "vastidao", "foco", "brilho"), "paths": ("arcano", "estouro", "vidente", "ampulheta", "lua", "oraculo")},
 }

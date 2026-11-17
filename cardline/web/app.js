@@ -1663,7 +1663,7 @@ const petPlats = new Map();
 function petPlatformAt(key, W) {  // onde fica a plataforma do meio: nos lugares com caminho, dentro da curva dele
   const s = PET_SCENES[key];
   if (!s?.platform) return null;
-  if (!PET_ROADS[key] || PET_FORTS.has(key)) return { x: Math.round(W * .5), y: 66, rx: 18, ry: 9 };
+  if (!PET_ROADS[key] || PET_FORTS.has(key) || PET_SURVIVAL.has(key)) return { x: Math.round(W * .5), y: 66, rx: 18, ry: 9 };
   const id = `${key}:${W}`;
   if (petPlats.has(id)) return petPlats.get(id);
   const road = petRoad(W, key);
@@ -2828,7 +2828,7 @@ function petGround(key, W) {  // o chão parado (o pontilhado, a grama, o caminh
   if (plat) PET_PLATFORMS[s.platform](c, plat, s, rnd);
   if (key === 'rancho') PET_FLOORS.rancho(c, W, s, rnd);
   if (s.tiles) PET_FLOORS.tiles(c, W, s, rnd, s.tiles);
-  if (PET_ROADS[key]) petRoadPaint(c, key, W, rnd);  // o caminho da defesa (o rancho e o campo não têm)
+  if (PET_ROADS[key] && !PET_SURVIVAL.has(key)) petRoadPaint(c, key, W, rnd);  // o caminho da defesa (o rancho, o campo e a sobrevivência não têm)
   if (s.backdrop) PET_BACKDROPS[s.backdrop](c, W, s, rnd);
   if (s.water) {  // v2: o mar: o céu baixinho e a ilha longe (mais claros, puxando para o céu), as faixas da água do fundo para a frente, as cristas e o raso turquesa
     const Wt = s.water;
@@ -3463,6 +3463,7 @@ const PET_ROADS = { praca: ['#b8aa88', '#dccfae', '#eadfc4'], vulcao: ['#241818'
   pedreira: ['#7e6a48', '#a08a64', '#bcaa84'], forte: ['#3a3640', '#5e5a66', '#7a7684'] };
 // o Forte: quatro caminhos, das beiradas até o cristal no meio (o servidor anda de 0 a 100 do lado de fora até o meio)
 const PET_FORTS = new Set(['forte']);
+const PET_SURVIVAL = new Set(['bosque', 'abismo']);  // a sobrevivência (petdefense.SURVIVAL): as levas vêm de todos os lados e mordem o time, no meio
 const PET_FORT_C = [.5, .58];  // o cristal, em frações da cena
 const PET_FORT_LANES = [[[.5, -.05], PET_FORT_C], [[1.05, .58], PET_FORT_C], [[.5, 1.05], PET_FORT_C], [[-.05, .58], PET_FORT_C]];
 // o traçado de cada lugar (em frações da cena) e o material dele; `curve` arredonda as curvas (Catmull-Rom). O servidor
@@ -3501,6 +3502,13 @@ function petRoad(W, key) {  // o caminho em pixels, com o comprimento acumulado 
     for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     return { pts, acc, len: acc.at(-1) };
   };
+  if (PET_SURVIVAL.has(key)) {  // a sobrevivência: dezesseis caminhos retos, das beiradas até o time no meio (o chão não pinta caminho)
+    const cx = Math.round(W / 2), cy = 66, rx = W / 2 - 4, ry = 26;
+    const road = { W, survival: true, pts: [], center: [cx, cy], samples: [], mat: null,
+      lanes: Array.from({ length: 16 }, (_, k) => line([[(cx + Math.cos(k * Math.PI / 8) * rx) / W, (cy + Math.sin(k * Math.PI / 8) * ry) / PET_H], [cx / W, cy / PET_H]])) };
+    petRoads.set(id, road);
+    return road;
+  }
   const path = PET_PATHS[key] || PET_PATHS.praca;
   const road = fort ? { W, fort, lanes: PET_FORT_LANES.map(l => line(l)), pts: [], center: [Math.round(PET_FORT_C[0] * W), Math.round(PET_FORT_C[1] * PET_H)], mat: 'calcada' }
     : { W, fort, mat: path.mat, ...line(path.pts, path.curve) };
@@ -4223,9 +4231,11 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     } });
   }
   if (road.lanes) for (const [bt, , n] of rp.core_log || []) if (bt <= time) lives -= n;  // no Forte, as mordidas no cristal
+  if (road.survival) petSurvivalDraw(c, D, rp, time, tick, things, actorOf);  // na sobrevivência: as mordidas, a vida de cada um e quem caiu
+  if (road.survival) lives = rp.lives_max - (rp.post_downs || []).filter(x => x != null && x <= time).length;
   const bitten = (rp.core_log || []).some(([bt]) => time >= bt && time < bt + .4);
-  if (road.lanes) things.push({ y: hy - 2, draw: () => { for (const { pts } of road.lanes) { const [x0, y0] = pts[0]; petDisc(c, '#0a0a10', Math.max(4, Math.min(W - 4, x0)), Math.max(3, Math.min(PET_H - 3, y0)), 6, 4); } } });  // as quatro tocas, nas beiradas
-  things.push({ y: hy, draw: () => {  // a casa que eles defendem: o cristal do lugar, que pisca quando um monstrinho chega (no Forte, quando morde)
+  if (road.lanes && !road.survival) things.push({ y: hy - 2, draw: () => { for (const { pts } of road.lanes) { const [x0, y0] = pts[0]; petDisc(c, '#0a0a10', Math.max(4, Math.min(W - 4, x0)), Math.max(3, Math.min(PET_H - 3, y0)), 6, 4); } } });  // as quatro tocas, nas beiradas
+  if (!road.survival) things.push({ y: hy, draw: () => {  // a casa que eles defendem: o cristal do lugar, que pisca quando um monstrinho chega (no Forte, quando morde)
     const hit = bitten || rp.tracks.some(m => m.fate === 'casa' && time >= m.end && time < m.end + .4), k = PET_EL[petPlaceEl(d.place)] || ['#1d1f27', '#5a6670', '#8a98a4', '#e0e8f0'];
     petBlob(c, hx + 8, hy - 2, 7, 3, ['#1d1f27', '#4a4e5a', '#6a6e7a', '#8a8e9a']);
     petPx(c, '#1d1f27', hx + 5, hy - 17, 7, 14); petPx(c, hit ? '#ff6a5a' : k[2], hx + 6, hy - 16, 5, 12); petPx(c, hit ? '#ffd0c8' : k[3], hx + 6, hy - 16, 2, 11); petPx(c, '#ffffff', hx + 7, hy - 15);
@@ -4234,9 +4244,39 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
   D.lives = Math.max(0, lives);
   // a linha de baixo da cena: o nível e as vidas; no fim da rodada, se passou
   const over = time >= rp.time, text = petBannerText() || (over ? (rp.passed ? `Passou do nível ${nint(d.level)}!` : `Não segurou o nível ${nint(d.level)}`)
-    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(d.level)} · ${plural(D.lives, 'vida', 'vidas')}`);
+    : `${d.boss_round ? `${d.boss_name || 'Chefão'} · ` : ''}Nível ${nint(d.level)} · ${road.survival ? `${nint(D.lives)} de pé` : plural(D.lives, 'vida', 'vidas')}`);
   const chip = $('#pet-hud2');
   if (chip && chip.textContent !== text) chip.textContent = text;
+}
+const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
+  passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até a casa; quem passa tira vidas. O poder em área (o arcano) limpa as levas.'],
+  centro: ['Centro', 'Os monstrinhos vêm dos quatro lados até o cristal, que eles mordem até cair. É o lugar de ir em grupo.'],
+  sobrevivencia: ['Sobrevivência', 'As levas vêm de todos os lados e mordem os bichinhos; passa quem chega ao fim da rodada com alguém de pé. O tanque vale aqui: aguenta, devolve e chama as mordidas.'],
+};
+function petSurvivalDraw(c, D, rp, time, tick, things, actorOf) {  // a sobrevivência: a mordida em quem levou (o risco e o número), a vida em cima de cada um, e quem caiu fica deitado
+  const hp = (rp.post_hp || []).slice();
+  for (const [bt, mid, slot, dmg] of rp.bites || []) {
+    if (bt > time) break;
+    hp[slot] = Math.min(rp.post_hp[slot], Math.max(0, hp[slot] - dmg));
+    const a = actorOf(slot), q = time - bt;
+    if (!a || q > .6) continue;
+    const ax = Math.round(a.x) + 12, top = Math.round(a.y) + petTopRow(a.sprite);
+    things.push({ y: 998, draw: () => {
+      if (dmg > 0 && q < .25) for (let i = 0; i < 3; i++) petPx(c, '#ffffff', ax - 5 + i * 3 + Math.round(q * 8), top + 4 + i * 2, 2, 1);  // o risco da mordida
+      petText(c, dmg > 0 ? `-${nint(dmg).replace(/\D/g, '')}` : `+${nint(-dmg).replace(/\D/g, '')}`, ax + 6, top - 6 - Math.round(q * 8), dmg > 0 ? '#ff6a5a' : '#7cf09a');
+    } });
+  }
+  D.fallen = new Set();
+  (rp.post_hp || []).forEach((full, slot) => {
+    const a = actorOf(slot), down = (rp.post_downs || [])[slot];
+    if (!a) return;
+    if (down != null && down <= time) { D.fallen.add(a.id); return; }
+    const k = hp[slot] / full, ax = Math.round(a.x) + 12, by = Math.round(a.y) + petTopRow(a.sprite) - 4;
+    things.push({ y: 997, draw: () => {
+      c.globalAlpha = .55; petPx(c, '#000000', ax - 8, by - 1, 16, 4); c.globalAlpha = 1;
+      petPx(c, k > .5 ? '#6ad06a' : k > .25 ? '#f2c14e' : '#e04a3a', ax - 7, by, Math.max(1, Math.round(14 * k)), 2);
+    } });
+  });
 }
 const petPlaceEl = key => ({ vulcao: 'brasa', praia: 'mare', bosque: 'folha', pico: 'raio', gruta: 'sombra', pedreira: 'rocha', pantano: 'folha', geleira: 'mare',
   dunas: 'brasa', cidadela: 'raio', abismo: 'sombra' })[key];
@@ -4332,7 +4372,8 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
       const mod = (a.me && fx ? PET_FX[fx.kind](fx, PET.tick - fx.t0, a, W) : life) || {};
       const now = D ? petDefTime() : 0, firing = atPost && D.data.replay.shots.some(sh => sh[0] <= now && sh[0] > now - .3 && D.data.team[sh[1]] && (D.data.team[sh[1]].mine ? 'me' : D.data.team[sh[1]].pet) === a.id);
       const rh = a.habits?.rhythm || {}, ph = t + (a.me ? 0 : a.id * 7), blink = ph % (rh.blink || 28) === 0;  // o ritmo dele
-      const f = a.sprite.frames, name = mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
+      const fallen = !!D?.fallen?.has(a.id);  // caiu na sobrevivência: fica deitado até a próxima rodada
+      const f = a.sprite.frames, name = fallen ? 'sad' : mod.pose || (firing ? 'attack' : a.moving ? 'walk' : a.me ? (roam ? (blink ? 'blink' : 'idle') : pose) : a.asleep ? 'sleep' : blink ? 'blink' : 'idle');
       const hop = a.moving && rh.hop && !mod.dy ? -((t >> 1) % 2) * rh.hop : 0;
       const wl = a.habits?.weather || 0, wk = p.scene.weather?.key, wt = t + (a.me ? 0 : a.id * 5);
       const shiver = wl < 0 && ['chuva', 'tempestade', 'neve'].includes(wk) && !a.moving && !mod.pose && !calmMotion() && wt % 40 < 6 ? t % 2 : 0;
@@ -4342,6 +4383,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
         c.globalAlpha = .22; petDisc(c, '#000', Math.round(a.x) + 12, Math.round(a.y) + PET_S - 1, 7, 1); c.globalAlpha = 1;
         mod.back?.(c, x, y, W, top);
         if (mod.alpha) c.globalAlpha = mod.alpha;
+        if (fallen) c.globalAlpha = .45;
         if (!mod.hide) petBlit(c, frames[Math.min(frames.length - 1, mod.frame ?? beat % frames.length)], petGlowPal(a.sprite, ph),
                                x + (name === 'attack' && !fx && !life && (t >> 1) % 2 ? 2 : 0), y, flip, mod.clip || 0);
         c.globalAlpha = 1;
@@ -5215,7 +5257,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
     w ? `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.` : '',
     stay?.drills != null ? `Aqui ele repete sozinho o treino de ${stay.stat.toLowerCase()} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
       : stay ? `Aqui ele ganha afinidade com ${stay.element} (${nint(stay.aff)} até agora) e acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)}).` : '',
-    PET_OF[key] ? (x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.') : '',
+    PET_OF[key] ? `${x.map_type ? `${PET_MAP_TYPES[x.map_type][0]}. ` : ''}${x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.'}` : '',
     boss ? `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.` : '',
     key === 'rancho' ? '' : mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : S.ranch?.pets ? 'Ninguém que você vê está lá agora.' : '',
     x.region ? `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.` : '',
@@ -5255,6 +5297,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   return `<section class="panel tradegroup petpane">${head}
     ${away ? `<p class="petaway">${esc(away)}</p>` : ''}
     <dl class="petsheet">
+      <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])}<small>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][1])}</small></dd></div>
       ${d.siege ? `<div><dt>Agora</dt><dd>As levas pararam<small>O chefão de evento está aqui: o time inteiro bate nele, e as levas voltam do nível ${nint(d.level)} quando ele for embora ou cair. Sozinho, o golpe chega com ${Math.round(d.solo_k * 100)}% da força; o combo, que pede amigos, chega inteiro.</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `nível ${nint(d.best)}` : 'nenhum nível ainda'}<small>${d.holding ? `O time de agora não passa do ${nint(d.level)}: ele segura o ${nint(d.best)}, e a cada dez rodadas rende um pouco. Treino, equipamento ou um amigo aqui empurram o muro.` : 'Cada rodada que passa abre o próximo nível.'}</small></dd></div>
       <div><dt>Time</dt><dd><ul class="petteam">${team}</ul><small>Os bichinhos acordados de quem você pode ver que estão aqui ajudam, até três. Quem ajuda ganha uma moeda por nível. Juntos, eles fazem combos com os poderes.</small></dd></div>
@@ -5263,7 +5306,8 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul></details>
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p>
     <p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
-      a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, as vidas da casa. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
+      a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, ${d.survival
+        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
 }
 function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a vida, quem mais bateu e como ajudar
   const e = p.event;

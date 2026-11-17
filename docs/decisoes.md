@@ -2010,7 +2010,18 @@ bilhões) não diziam nada.
   poder atrasa). Medido na balança (`arena_balance.py build`, nível 60, seis talentos e as seis escolhas de cada um):
   **o tanque vence o golpe 68%, o golpe vence o arcano 64% e o arcano vence o tanque 60%**. A ficha mostra o "jeito de
   lutar" (para onde os talentos e as escolhas puxam) e a etiqueta de cada um.
-- As etapas 2 a 8: a fazer, nesta ordem.
+- **Etapa 2, mapas com tipo — feita (16/11/2026).** Passagem (o vale e a maior parte da fronteira), centro (o Forte) e
+  **sobrevivência (o Bosque e o Abismo)**: as levas vêm de 16 direções até o time no meio (a mesma conta do Forte, com
+  os ângulos) e mordem a cada 1,5 s, 8% da vida do monstrinho por mordida (o chefão morde pela força do nível, 15 vezes
+  mais); o bichinho tem vida (`fighter.hp`: a vida e a defesa, vezes o poder dos itens, como o golpe), a defesa e a
+  guarda seguram a mordida, os espinhos devolvem, o gelo deixa a próxima mordida mais lenta, a Provocação chama as
+  mordidas e quem cai não bate até a rodada seguinte. Passa quem chega ao fim com alguém de pé. Medido (nível 60, cada
+  arquétipo com o treino dele, a parcela dos níveis 40 a 99 que o time passa): **na passagem, quatro arcanos passam
+  82%**; **na sobrevivência, dois tanques e dois arcanos passam 57%** (quatro arcanos, 52%; sem tanque, 47%); sozinho
+  na sobrevivência, o tanque vai mais longe (26 contra 8 a 9 dos outros), como o Forte, que já era de grupo. O golpe,
+  o mais fraco contra as levas, fica para o chefão (etapa 5). A cena da sobrevivência não tem caminho pintado; a
+  clareira no chão fica para a arte.
+- As etapas 3 a 8: a fazer, nesta ordem.
 
 ## Em aberto (do dono)
 
