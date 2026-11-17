@@ -2347,6 +2347,20 @@ Os números da tabela são os do catálogo; no item, valem vezes 1,5.
 | Elmo da Montanha | Elmo | Rocha | tanque | +8% do golpe segurado, +10% vida | defesa: puxa os monstrinhos para si, +2 vidas do cristal · chefões: +5% do golpe segurado · arena: +12% do golpe devolvido | +4% do golpe segurado |
 | Braçadeiras do Golem | Luvas | Rocha | tanque | +12% do golpe devolvido, +6% dano do golpe | chefões: +10% do golpe devolvido · arena: +5% do golpe segurado | +5% do golpe devolvido |
 
+## O dia de vida é raro: a iguaria (17/11/2026)
+
+O dono: "sobe o valor da iguaria para algo extremamente caro; subir dia de vida do monstro precisa ser muito raro".
+
+- **O preço:** a iguaria passa de 150 para 50 mil moedas na feira. As contas guardam de 20 mil a 90 mil, e a renda da
+  defesa parou de crescer no nível 300.
+- **As fontes de graça quase fecham.** A regra que guia isso: o dia de vida é raro, e o preço sozinho não o faria raro.
+  - A pipeline com carta rara dava sempre uma iguaria; agora dá com 5% (`IGUARIA_FIND`, num sorteio à parte, que não
+    mexe na sorte do resto).
+  - As Ruínas trocaram a iguaria pelo mel.
+  - O item do rancho que fabrica a comida rara dava iguaria ao bichinho sem elemento; agora dá o açaí.
+- **O guloso não come sozinho** o que dá dia de vida.
+- **As outras fontes de dia de vida:** o néctar (raro e decrescente) e a raridade no nascimento. Nada mais dá dia.
+
 ## Em aberto (do dono)
 
 

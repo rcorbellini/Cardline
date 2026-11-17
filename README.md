@@ -496,7 +496,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 15 (a marca do jeito como foi criado: Dengoso,
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
-  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), iguaria, remédio e o guaraná (+35 de energia na hora;
+  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (50 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais). **Carinho:** cafuné, elogio, cócegas
   e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
   mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
@@ -560,7 +560,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   (equipamento novo todo dia, do nível dele, que vai para o baú; o lendário não se vende). As moedas no topo da cena
   abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá.
 - **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
-  carta rara (a partir de US$ 10 ou das raridades altas), uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
+  carta rara (a partir de US$ 10 ou das raridades altas), às vezes (5%) uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
   uma pipeline roda, ele fica olhando; a que falha o deixa emburrado. A rede decide o que ele faz com as cartas que
   chegam: bem cuidado, estuda as cartas (o dobro de experiência e de afinidade) ou festeja a carta rara (metade a mais
   de moedas e alegria); com fome, pede um petisco a mais; cansado ou triste, não aproveita. E a pipeline volta para a

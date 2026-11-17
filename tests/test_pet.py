@@ -559,18 +559,19 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     rare = done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="rara.mp4")
     view = pet.view(con, boss.id, boss)
     state = state_of(con, pet_id)
-    # um biscoito, a comida das cores das cartas (rubi e aço), um guaraná, a iguaria da carta rara e as moedas; a sorte
-    # da pipeline pode dar a comida rara da cor que mais apareceu e, com carta rara, o açaí, o bolo ou o néctar
-    luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity")}
-    assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1, "guarana": 1}
-    assert set(luck) <= {"pimenta_dragao", "acai", "bolo", "nectar"}
+    # um biscoito, a comida das cores das cartas (rubi e aço), um guaraná e as moedas; a sorte da pipeline pode dar a
+    # comida rara da cor que mais apareceu e, com carta rara, a iguaria (rara: dá dia de vida), o açaí, o bolo ou o néctar
+    luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity") or k == "iguaria"}
+    assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "guarana": 1}
+    assert pet.IGUARIA_FIND <= .05 and pet.ITEMS["iguaria"]["price"] >= 50_000  # o dia de vida é raro (17/11/2026)
+    assert set(luck) <= {"pimenta_dragao", "iguaria", "acai", "bolo", "nectar"}
     # a rede sentiu a carta rara e festejou: metade a mais das 12 moedas, e a carta rara ensina a festejar (a rede muda)
     assert (state["coins"], state["xp"]) == (pet.START_COINS + 18, pet.XP["pipeline"]) and "festejou as cartas" in view["diary"][0]["text"]
     assert state["learned"]["raridade>brincalhao"] > 0 and state["learned"]["trabalho>curioso"] > 0
     assert state["stats"]["forca"] == force + 2 + pet.LEVEL_GAIN * (state["level"] - 1)  # duas cartas do elemento dele (e o nível novo)
     assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
     assert view["pet"]["coins"] == state["coins"]
-    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "18 moedas" in view["diary"][0]["text"]
+    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "carta rara" in view["diary"][0]["text"] and "18 moedas" in view["diary"][0]["text"]
     assert view["pet"]["mood"]["express"] == "festeja" and "rara" in view["pet"]["mood"]["text"]
     pet.view(con, boss.id, boss)  # outra leitura, ou a pipeline reprocessada: nada a mais
     assert state_of(con, pet_id)["items"]["biscoito"] == 3
@@ -730,6 +731,7 @@ def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
     monkeypatch.setattr(pet, "RARE_FIND", 1.0)
     monkeypatch.setattr(pet, "LEGEND_FIND", 1.0)
     monkeypatch.setattr(pet, "ACAI_FIND", 1.0)
+    monkeypatch.setattr(pet, "IGUARIA_FIND", 1.0)
     with con:
         con.execute("UPDATE pets SET born_at = '2020-01-01T00:00:00-03:00' WHERE id = ?", (pet_id,))
     done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="sorte.mp4")

@@ -139,7 +139,7 @@ TRIPS = {  # as expedições: as horas, a energia, o que rendem (moedas, experi�
     "trilha": {"label": "Trilha da mata", "hours": 2, "energy": 20, "coins": (8, 16), "xp": 12, "gear": .15, "rare": .15, "look": 0.0,
                "food": ("fruta", "castanha", "mel"), "text": "Perto e rápida: comida, umas moedas e, às vezes, equipamento."},
     "ruinas": {"label": "Ruínas antigas", "hours": 4, "energy": 35, "coins": (18, 32), "xp": 28, "gear": .4, "rare": .3, "look": .05, "capsule": .2,
-               "food": ("amora", "castanha", "iguaria"), "text": "Mais longe: mais moedas, equipamento quase sempre e coisas raras."},
+               "food": ("amora", "castanha", "mel"), "text": "Mais longe: mais moedas, equipamento quase sempre e coisas raras."},
     "ilha": {"label": "Ilha distante", "hours": 8, "energy": 55, "coins": (40, 70), "xp": 60, "gear": .7, "rare": .5, "look": .15, "capsule": .4,
              "food": ("alga", "pimenta", "fruta"), "text": "A noite toda: o que mais rende, até o visual que não se vende."},
 }
@@ -199,8 +199,10 @@ ITEMS = {
     "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 20, "element": "raio", "text": "Das abelhas do Pico: puxa para o Raio."},
     "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 20, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
     "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 20, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
-    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 150, "gain": {"pull": 3}, "days": 1,
-                "text": "Vem das cartas raras: fortalece e dá mais um dia de vida."},
+    # o dia de vida é raro de verdade (17/11/2026, o dono): a iguaria custa caríssimo na feira (era 150) e quase não
+    # cai de graça (a pipeline com carta rara, `IGUARIA_FIND`; as Ruínas e o rancho não a dão mais)
+    "iguaria": {"label": "Iguaria", "food": 35, "joy": 25, "price": 50_000, "gain": {"pull": 3}, "days": 1,
+                "text": "Raríssima: fortalece e dá mais um dia de vida. Quase nunca vem das cartas raras."},
     "remedio": {"label": "Remédio", "food": 0, "joy": -6, "price": 45, "text": "Amargo, mas devolve a saúde."},
     "guarana": {"label": "Guaraná", "food": 0, "joy": 4, "energy": 35, "price": 35,
                 "text": "Dá pique: +35 de energia. Um atrás do outro, rende menos."},
@@ -232,6 +234,7 @@ RARITY = {"comum": None, "rara": "rara", "epica": "épica", "lendaria": "lendár
 RARE_OF = {i["element"]: k for k, i in ITEMS.items() if i.get("element") and i.get("rarity") == "rara"}  # a rara de cada elemento
 SHINY_RATE = 1 / 40  # a chance de nascer brilhante (o dobro com carta rara na pipeline)
 RARE_FIND, EPIC_FIND, LEGEND_FIND = .2, .1, .02  # a chance da comida rara por pipeline; com carta rara, a do bolo e a do néctar
+IGUARIA_FIND = .05  # a chance da iguaria na pipeline com carta rara (até 17/11/2026, sempre)
 PLACE_RARE = .12  # a chance de um achado do lugar ser a comida rara de lá
 GEAR_FIND, GEAR_LEVEL = .3, 24  # a chance de equipamento por pipeline (com carta rara, sempre) e o nível máximo de lá
 ITEM_AFF = 2.0  # a afinidade que uma comida comum de elemento dá
@@ -869,7 +872,7 @@ def _home_tick(state: dict, spent: float, fx: dict, element: str) -> None:
         clock[key] = acc - n * hours * HOUR
         for _ in range(min(n, petranch.MAKE_CAP) if what == "make" else n):  # o que se colhe tem teto (o rancho não entope)
             if what == "make":
-                got = {"elemento": by_element.get(element, "biscoito"), "rara": RARE_OF.get(element, "iguaria")}.get(arg, arg)
+                got = {"elemento": by_element.get(element, "biscoito"), "rara": RARE_OF.get(element, "acai")}.get(arg, arg)  # o sem elemento: o açaí (a iguaria dá vida)
                 state["items"][got] = state["items"].get(got, 0) + 1
             elif what == "aff":
                 state["aff"][arg] = round(state["aff"].get(arg, 0.0) + 1, 2)
@@ -1900,7 +1903,8 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             top = found.most_common(1)[0][0] if found else luck.choice(WHEEL)
             got[RARE_OF[top]] += 1
         if find:
-            got["iguaria"] += 1
+            if random.Random(f"{row['seed']}:{run['id']}:iguaria").random() < IGUARIA_FIND:  # o dia de vida é raro
+                got["iguaria"] += 1
             roll = luck.random()
             if roll < LEGEND_FIND:
                 got["nectar"] += 1
@@ -3137,6 +3141,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
         # o guloso com fome come sozinho o que mais gosta (o muito guloso não poupa nem a rara)
         if state["food"] < 35 and roll < .5 * p["guloso"] * w:
             have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k != "remedio" and k not in ENERGY_ITEMS
+                    and not ITEMS[k].get("days")  # o que dá dia de vida, ele não come sozinho
                     and (not ITEMS[k].get("rarity") or p["guloso"] >= .7)]
             if have:
                 pick = max(have, key=lambda k: (taste(row["seed"], row["element"], k), k))
