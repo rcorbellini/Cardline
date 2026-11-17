@@ -1248,7 +1248,7 @@ def _trip_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
         state["items"][key] = state["items"].get(key, 0) + n
     got = [f"{coins} moedas", f"+{xp} de experiência", *(f"{n} {ITEMS[k]['label'].lower()}" for k, n in found.items())]
     if rng.random() < spec["gear"] * scale:
-        item = petgear.make(rng, max(1, level_of(state["xp"]) * 2), 1 if rng.random() < .3 * lucky else 0)
+        item = petgear.make(rng, max(1, level_of(state["xp"]) * 2), 1 if rng.random() < .3 * lucky else 0, None, petgear.cap(level_of(state["xp"]), now))
         if petgear.add(con, row["user_id"], item, f"expedicao:{trip['to']}", now):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
     if random.Random(f"{trip['seed']}:capsula").random() < spec.get("capsule", 0) * lucky * scale:
@@ -2568,8 +2568,9 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
 
 
 def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
-    """Vestir um item do baú, tirar o que ele usa, forjar (refinar: um + a mais, com pó e moedas, e a chance de falhar)
-    ou desmontar (vira moedas e pó de forja). Na forja, `arg` "12:pedra" usa a pedra de proteção."""
+    """Vestir um item do baú, tirar o que ele usa, forjar (refinar: um + a mais, com pó e moedas, e a chance de falhar),
+    elevar (sobe para o nível do combustível, `petgear.fuel`, que some) ou desmontar (vira moedas e pó de forja). Na
+    forja, `arg` "12:pedra" usa a pedra de proteção."""
     name = row["name"]
     if action == "tirar":  # com o id em `arg`, só aquele item; sem, todos
         items = petgear.worn(con, row["id"])
@@ -2590,6 +2591,24 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         raise ValueError("A relíquia não se forja nem se desmonta: ela sobe de estrela com os fragmentos do chefão dela.")
     if action == "estrela":
         out.update(pose="happy", text=petlair.star(con, row["user_id"], item["id"]), fx={"kind": "vestir"})
+        return
+    if action == "elevar":
+        if item["kind"] == petgear.RELIC:
+            raise ValueError("A relíquia não sobe de nível: ela sobe de estrela com os fragmentos do chefão dela.")
+        fuel = petgear.fuel(con, row["user_id"], item)
+        if fuel is None:
+            raise ValueError(f"Falta combustível: elevar {label} pede um item comum, incomum ou raro de nível maior que {item['level']}, "
+                             "fora de uso, no baú.")
+        info = petgear.elevate_info(item, fuel)
+        if state["coins"] < info["coins"]:
+            raise ValueError(f"Faltam moedas: elevar {label} até o nível {info['to']} custa {info['coins']}.")
+        if not petgear.take(con, row["user_id"], "po", info["po"]):
+            raise ValueError(f"Falta pó de forja: elevar {label} até o nível {info['to']} pede {info['po']}. O pó vem de desmontar itens.")
+        state["coins"] -= info["coins"]
+        con.execute("DELETE FROM pet_gear WHERE id = ?", (fuel["id"],))
+        con.execute("UPDATE pet_gear SET level = ? WHERE id = ?", (info["to"], item["id"]))
+        out.update(pose="happy", fx={"kind": "vestir"},
+                   text=f"{label} subiu do nível {item['level']} para o {info['to']}, com o refino e o efeito de antes. {info['fuel_name']} foi o combustível.")
         return
     if action == "vestir":
         petgear.equip(con, row["user_id"], item["id"], row["id"])
@@ -2750,7 +2769,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "comprar"):
+    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "comprar", "refazer"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
     if action == "caminho":  # a escolha única (dormindo também)
@@ -2772,7 +2791,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
             _save(con, row, state, now)
         return out
-    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela"):  # o equipamento: dormindo também se troca
+    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:
             _save(con, row, state, now)
@@ -3115,9 +3134,13 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     row, state = found if found else (None, None)
     worn = [i["id"] for i in petgear.worn(con, row["id"])] if row else []
     element = row["element"] if row else None
-    items = [petgear.describe(i, element) for i in petgear.items(con, user_id)]
+    items = []
+    for i in petgear.items(con, user_id):  # cada item com o elevar de agora (o combustível que o baú tem para ele)
+        fuel = petgear.fuel(con, user_id, i)
+        items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None})
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
     return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
+            "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
             "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
             + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}

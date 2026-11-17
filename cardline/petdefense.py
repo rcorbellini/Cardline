@@ -889,7 +889,10 @@ GEAR_DROP = 0.0  # a chance de equipamento num nível novo: desde 16/11/2026, s�
 FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
 ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
-FARM_GEAR = .004  # a chance de equipamento a cada recompensa de quem segura o nível
+FARM_GEAR = .004  # a chance de equipamento a cada recompensa de quem segura o nível (até a régua nova)
+# o saque no muro (17/11/2026, com o teto do item): segurando o muro, cai item do nível mais alto que o teto deixa, uns 3,5
+# por dia. Sem ele, o bichinho parava dias no muro (o item novo, do teto maior, nunca chegava)
+FARM_GEAR_CAP = .12
 STONE_BOSS = .05  # a chance da pedra de proteção num chefão da defesa (o de evento sempre dá uma)
 CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão da defesa (o do evento sempre dá uma)
 CAKE_BOSS = .15  # a chance do bolo no chefão da defesa
@@ -1260,15 +1263,9 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         away["items"][key] = away["items"].get(key, 0) + n
     state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
-        item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None)
+        item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), at))
         if boss:  # a garantia: tantos chefões sem épico, e o próximo é épico
-            if item["rarity"] in ("epico", "lendario"):
-                con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (row["user_id"],))
-            elif petgear.mats(con, row["user_id"]).get("pity", 0) + 1 >= petgear.PITY:
-                item["rarity"] = "epico"
-                con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (row["user_id"],))
-            else:
-                petgear.give(con, row["user_id"], "pity", 1)
+            petgear.pity(con, row["user_id"], item)
         item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)
         if item_id is None and item["rarity"] not in ("comum", "incomum"):  # o baú cheio: o item virou pó (avisa, não some à toa)
             pet._event(con, row, "gear", f"O baú estava cheio: {petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}) virou "
@@ -1315,8 +1312,12 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
         state["coins"] += coins
         _away(d)["coins"] += coins
         rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
-        if rng.random() < FARM_GEAR:
-            item = petgear.make(rng, d["best"], 0, pet.PLACES[d["place"]].get("element") if rng.random() < .5 else None)
+        top = petgear.cap(pet.level_of(state["xp"]), at)
+        if rng.random() < (FARM_GEAR_CAP if top else FARM_GEAR):
+            worth = d["best"] + (REGIONS.get(d["place"], {}).get("start", 0) if top else 0)  # na fronteira, como o chefão de lá
+            item = petgear.make(rng, worth, 0, pet.PLACES[d["place"]].get("element") if rng.random() < .5 else None, top)
+            if top:
+                petgear.pity(con, row["user_id"], item)
             if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}", at)):
                 _away(d)["gear"].append(item_id)
         paid = True

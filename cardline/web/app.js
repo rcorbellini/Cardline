@@ -4696,7 +4696,7 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
     ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.effect.label)}</b>
       <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small></span></li>`).join('')}</ul>` : ''}
     <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), das expedições, das pipelines e do ferreiro da feira; a forja refina com pó, e o baú fica quando o bichinho se vai.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), de segurar o muro, das expedições, das pipelines e do ferreiro da feira, até um teto que sobe com o nível dele. A forja refina com pó, e elevar leva o item ao nível de um comum, incomum ou raro mais alto, que vira o combustível: o refino e o efeito ficam. O baú fica quando o bichinho se vai.</p></details></section>`;
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
 async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
@@ -4709,8 +4709,8 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       <h2>Baú${part ? `: ${esc(part.toLowerCase())}` : ''}</h2>
       <p class="kvnote">${data ? `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}. Você tem
         <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>, <b class="num">${nint(data.mats.po)}</b> de pó de forja e
-        <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção.` : 'Carregando…'}
-        Toque num item para refinar ou desmontar.</p>
+        <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção.${data.top ? ` Para ${esc(data.pet)}, os itens caem até o nível <b class="num">${nint(data.top)}</b>: o teto sobe com o nível dele.` : ''}` : 'Carregando…'}
+        Toque num item para refinar, elevar ou desmontar.</p>
       ${data ? `<div class="petfilter" role="group" aria-label="Os lugares do corpo"><button type="button" data-gear-kind="" aria-pressed="${!kind}">Todos</button>${data.slots.map(x =>
         `<button type="button" data-gear-kind="${x.kind}" aria-pressed="${kind === x.kind}">${esc(x.part)}</button>`).join('')}</div>` : ''}
       <ul class="petshoplist petchestlist">${items.map(i => `<li class="${petRar(i.rarity)}">
@@ -4729,6 +4729,10 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
             <span>Usar uma pedra de proteção se falhar (tem ${nint(data.mats.pedra)})</span></label>` : ''}
           <button type="button" class="btn ghost small" data-gear="forjar" data-id="${i.id}"${data.coins < i.next.coins || data.mats.po < i.next.po || !data.pet ? ' disabled' : ''}>Refinar</button>`
             : `<p class="petforge"><b>+${nint(data.refine.max)}: o máximo</b></p>`}
+          ${i.elevate ? `<p class="petforge"><b>Elevar até o nível ${nint(i.elevate.to)}</b>
+            <span>${nint(i.elevate.po)} de pó · ${plural(i.elevate.coins, 'moeda', 'moedas')} · ${esc(i.elevate.fuel_name)} (${esc(i.elevate.fuel_rarity)}, nível ${nint(i.elevate.to)}) vira o combustível e some. O refino e o efeito ficam.</span></p>
+          <button type="button" class="btn ghost small" data-gear="elevar" data-id="${i.id}"${data.coins < i.elevate.coins || data.mats.po < i.elevate.po || !data.pet ? ' disabled' : ''}>Elevar</button>`
+            : i.kind !== 'reliquia' ? '<p class="petforge"><span>Para elevar, o baú precisa de um comum, incomum ou raro de nível maior, fora de uso.</span></p>' : ''}
           <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap_po)} de pó</button></div>` : ''}</li>`).join('')}</ul>
       <p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
         +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p>
@@ -4747,6 +4751,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
     if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }
     if (!act || act.disabled) return;
     const item = data.items.find(i => i.id === +act.dataset.id);
+    if (act.dataset.gear === 'elevar' && !await ask(`Elevar ${item.name} até o nível ${nint(item.elevate.to)}?`, { text: `${item.elevate.fuel_name} vira o combustível e some do baú. Custa ${nint(item.elevate.po)} de pó e ${plural(item.elevate.coins, 'moeda', 'moedas')}.`, ok: 'Elevar' })) return;
     if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e ${nint(item.scrap_po)} de pó de forja, e some do baú.`, ok: 'Desmontar', danger: true })) return;
     if (act.dataset.gear === 'forjar' && item.next?.risk === 'quebra' && !stone
       && !await ask(`Refinar ${item.name} sem pedra?`, { text: `A chance é de ${Math.round(item.next.chance * 100)}%. Se falhar, o item pode se partir e sumir do baú.`, ok: 'Refinar', danger: true })) return;

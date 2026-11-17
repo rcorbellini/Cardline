@@ -2785,6 +2785,58 @@ def test_the_nectar_is_rare_only_on_the_hundreds_first_time_and_in_the_diamond_l
     assert petgear.mats(con, boss.id)["nectar"] == 2
 
 
+def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(settings, people, monkeypatch):
+    """O teto (17/11/2026, a ideia do dono): o item nasce no máximo em 5 × o nível do bichinho, da temporada 1 em diante.
+    Segurando o muro, o item continua caindo, no nível mais alto que o teto deixa (a fronteira conta)."""
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, xp=pet.xp_for(20))  # nível 20: o teto é 100
+    row, state = row_of(con, pid), state_of(con, pid)
+    assert petgear.cap(20, T0) == 100 and petgear.cap(20, petgear.CAP_FROM - 1) is None  # antes da temporada 1, sem teto
+    fighters = [petdefense.fighter(row, state | {"place": "praca"}, None, T0, True, "praca")]
+    gift = len(petgear.items(con, boss.id))
+    with con:
+        petdefense._reward(con, row, state, {"user_id": boss.id, "place": "abismo", "level": 300, "best": 299, "state": {}}, fighters, T0)
+        petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 40, "best": 39, "state": {}}, fighters, T0 + 1)
+        petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 400, "best": 399, "state": {}}, fighters, petgear.CAP_FROM - 10)
+    levels = [i["level"] for i in petgear.items(con, boss.id)][gift:]
+    assert levels == [100, 40, 400]  # o 370 do Abismo vira 100; o 40 fica; antes da régua, sem teto
+    # o saque no muro: com a sorte no máximo, cada `FARM_EVERY` rodadas segurando dá um item, do recorde + a fronteira, até o teto
+    monkeypatch.setattr(petdefense, "FARM_GEAR_CAP", 1.0)
+    d = {"user_id": boss.id, "place": "pantano", "level": 31, "best": 30, "state": {}}
+    with con:
+        assert petdefense._farm(con, row, state, d, 2 * petdefense.FARM_EVERY, T0 + 5)
+    farmed = [i for i in petgear.items(con, boss.id) if i["source"] == "defesa:pantano:30"]
+    assert len(farmed) == 2 and {i["level"] for i in farmed} == {30 + petdefense.REGIONS["pantano"]["start"]}
+
+
+def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, people):
+    """Elevar: o épico refinado sobe para o nível do comum, incomum ou raro mais alto do baú, que some; o refino e o efeito
+    ficam. O épico e o lendário nunca viram combustível."""
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, coins=10_000)
+    def put(rarity, level, kind="elmo"):
+        item = petgear.make(random.Random(level), level) | {"rarity": rarity, "kind": kind}
+        return petgear.add(con, boss.id, item, "teste", T0)
+    with con:
+        epic, high_epic, fuel_low, fuel_high = put("epico", 40), put("lendario", 200, "luvas"), put("raro", 90, "botas"), put("comum", 150, "oculos")
+        con.execute("UPDATE pet_gear SET refine = 7, effect = 'furia' WHERE id = ?", (epic,))
+        petgear.give(con, boss.id, "po", 100)
+    view = {i["id"]: i for i in pet.chest(con, boss.id, now=T0)["items"]}
+    assert view[epic]["elevate"]["fuel"] == fuel_high and view[epic]["elevate"]["to"] == 150  # o comum mais alto; o lendário não
+    assert view[high_epic]["elevate"] is None  # nada mais alto que ele
+    info = view[epic]["elevate"]
+    out = pet.act(con, boss.id, "elevar", str(epic), now=T0 + 1)
+    after = petgear.own(con, boss.id, epic)
+    assert (after["level"], after["refine"], after["effect"]) == (150, 7, "furia") and "subiu do nível 40 para o 150" in out["text"]
+    assert con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (fuel_high,)).fetchone() is None
+    assert petgear.mats(con, boss.id)["po"] == 100 - info["po"] and state_of(con, pid)["coins"] == 10_000 - info["coins"]
+    # sem combustível mais alto, o recado diz o que falta
+    with pytest.raises(ValueError, match="Falta combustível"):
+        pet.act(con, boss.id, "elevar", str(epic), now=T0 + 2)
+
+
 def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):
     from cardline import petlair
     con, boss, friend, third = people

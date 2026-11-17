@@ -138,7 +138,7 @@ Se o dono quiser que a força treinada pese mais por si mesma, a seção 4 traz 
   bônus): o cuidado decide o que ele vira, não só o quanto bate. É um jeito de o treino valer sem competir com o item no
   dano, para uma conversa futura.
 
-## 4. A proposta
+## 4. A proposta (aprovada e feita em 17/11/2026: estreia na temporada 1, em 23/11)
 
 **Princípios:**
 1. A régua é o nível do bichinho (a ideia do dono).

@@ -214,6 +214,14 @@ MATS = {"po": "pó de forja", "pedra": "pedra de proteção", "nectar": "néctar
 MATCH = 1.15  # o item do mesmo elemento do bichinho
 CHEST = 60  # quantos itens cabem no baú
 LEVEL_MAX = 9999
+# o teto (17/11/2026, a ideia do dono): o item nasce no máximo em CAP_K × o nível do bichinho, venha de onde vier. Com os
+# seis lugares, o item do nível N levava o time além de N, e o muro fugia; com o teto, o muro anda com o bichinho
+# (docs/balanceamento-bichinho.md). Estreia com a temporada 1, quando a defesa zera para todo mundo
+CAP_K = 5
+CAP_FROM = datetime(2026, 11, 23).timestamp()
+# elevar (17/11/2026): o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e
+# some. O refino, o efeito, o conjunto e a pedra ficam: o épico refinado não fica para trás quando cai um item mais alto
+FUEL = ("comum", "incomum", "raro")
 
 
 def _iso(ts: float) -> str:
@@ -227,8 +235,15 @@ def roll_rarity(rng: random.Random, luck: int = 0) -> str:
     return rng.choices(keys, weights)[0]
 
 
-def make(rng: random.Random, level: int, luck: int = 0, element: str | None = None) -> dict:
-    """Um item novo (ainda fora do baú): o tipo, o desenho, a raridade, o nível, a pedra e a semente dos detalhes."""
+def cap(pet_level: int, now: float) -> int | None:
+    """O nível mais alto em que o item nasce para um bichinho desse nível (None antes da régua nova)."""
+    return CAP_K * max(1, int(pet_level)) if now >= CAP_FROM else None
+
+
+def make(rng: random.Random, level: int, luck: int = 0, element: str | None = None, top: int | None = None) -> dict:
+    """Um item novo (ainda fora do baú): o tipo, o desenho, a raridade, o nível (até `top`, o teto do bichinho), a pedra
+    e a semente dos detalhes."""
+    level = min(level, top) if top else level
     kind = rng.choice(list(KINDS))
     return {"kind": kind, "shape": rng.randrange(3), "rarity": roll_rarity(rng, luck), "level": max(1, min(LEVEL_MAX, int(level))),
             "element": element if element is not None else rng.choice([None, *GEMS]) if rng.random() < .5 else None,
@@ -409,6 +424,36 @@ def refine_info(item) -> dict | None:
     risk = "nada" if n <= REFINE_SAFE else "volta" if n < REFINE_BREAK else "quebra"
     return {"to": n, "chance": REFINE_CHANCE.get(n, 1.0), "po": PO_COST[item["rarity"]] * n,
             "coins": round((20 + 6 * n * n) * RARITIES[item["rarity"]]["power"]), "risk": risk}
+
+
+def pity(con: sqlite3.Connection, user_id: int, item: dict) -> None:
+    """A garantia do épico: tantos itens de chefão ou do muro sem épico, e o próximo é épico (muda o `item`)."""
+    if item["rarity"] in ("epico", "lendario"):
+        con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (user_id,))
+    elif mats(con, user_id).get("pity", 0) + 1 >= PITY:
+        item["rarity"] = "epico"
+        con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (user_id,))
+    else:
+        give(con, user_id, "pity", 1)
+
+
+def fuel(con: sqlite3.Connection, user_id: int, item) -> sqlite3.Row | None:
+    """O combustível para elevar o item: o comum, incomum ou raro de nível mais alto que ele, fora de uso (o de raridade
+    mais baixa primeiro). O épico e o lendário nunca viram combustível sozinhos."""
+    if item["kind"] == RELIC:
+        return None
+    return con.execute(f"SELECT * FROM pet_gear WHERE user_id = ? AND id != ? AND pet_id IS NULL AND kind != ? AND level > ?"
+                       f" AND rarity IN ({','.join('?' * len(FUEL))}) ORDER BY level DESC,"
+                       " CASE rarity WHEN 'comum' THEN 0 WHEN 'incomum' THEN 1 ELSE 2 END, COALESCE(refine, 0), id LIMIT 1",
+                       (user_id, item["id"], RELIC, item["level"], *FUEL)).fetchone()
+
+
+def elevate_info(item, fuel_item) -> dict:
+    """Elevar o item até o nível do combustível: o nível de destino, o pó e as moedas (mais na raridade alta)."""
+    gain = fuel_item["level"] - item["level"]
+    mult = RARITIES[item["rarity"]]["power"]
+    return {"fuel": fuel_item["id"], "fuel_name": name(fuel_item), "fuel_rarity": fuel_item["rarity"], "to": fuel_item["level"], "gain": gain,
+            "po": PO_COST[item["rarity"]] * (1 + gain // 100), "coins": round((40 + 2 * gain) * mult)}
 
 
 def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
