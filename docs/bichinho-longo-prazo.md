@@ -246,8 +246,8 @@ O que entra:
    absoluto de nível do item que sobe um pouco, e um visual da temporada para quem passar de um recorde.
 3. **As gerações.** O salão vira a árvore da família (a linhagem, as fusões). Ao longo de anos, cada um tem uma
    "dinastia" para mostrar no perfil.
-4. **O vídeo com o bichinho.** O bichinho reage a cada carta no vídeo da abertura, com a reação vinda da rede. Liga o
-   jogo ao motivo de o cardline existir, e cada vídeo publicado mostra o bichinho para outras pessoas.
+4. ~~O vídeo com o bichinho~~: descartado pelo dono em 17/11/2026. O bichinho não volta para a pipeline (nem no
+   vídeo); ele aparece no Início e no feed.
 5. **O ritmo em camadas:**
    - **o dia:** cuidar, treinar, 5 lutas, as pipelines;
    - **a semana:** o covil, a liga;
@@ -273,7 +273,7 @@ O que entra:
 | 6 | O farm com alvo (o tipo por lugar e a sorte) e a subida de raridade do item (o cubo) | 1 |
 | 7 | A moeda: o teto da fonte, os ralos e o painel da economia | — |
 | 8 | O calendário das cartas: a espécie e o chefão de cada set novo | — |
-| 9 | O vídeo com o bichinho (opção nova de vídeo, desligada por padrão) | — |
+| 9 | ~~O vídeo com o bichinho~~: descartado pelo dono (17/11/2026). Nada do bichinho volta para a pipeline; ele aparece só no Início e no feed | — |
 
 As etapas 1, 2 e 3 precisam estar no ar antes da primeira morte de verdade, entre o fim de dezembro e o de janeiro.
 
