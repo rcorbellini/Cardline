@@ -1947,6 +1947,71 @@ foi decidido sem perguntar:
   a trava mostrada antes cria vontade, e o caminho da ficha diz quando ele abre. A primeira ida é uma descoberta (+10 de
   experiência, o diário conta). O chefão de evento fica no vale: na fronteira, quem ainda não chegou lá ficaria de fora.
 
+## O jogo do bichinho refeito: ritmo, builds, mapas, forja, chefões e temporadas (16/11/2026)
+
+O dono, depois do relatório das lutas: "gosto da ideia de ter chefes praticamente impossíveis com loots melhores, e uma
+vez que consegue derrotar ele, farmar precisa ainda ser difícil... os itens deles precisam ser algo diferente, que não
+cai em outro lugar e ajuda de fato (porém tudo está muito rápido no jogo: a chance precisa ser menor para conseguir algo
+realmente bom)". Aprovou o pacote todo ("pode aplicar tudo") e pediu mais três coisas: desmanchar itens e forjar com
+chance de perder o item conforme ele melhora; builds de verdade (o tanque que reflete dano e deixa lento quem bate, o do
+golpe comum forte e poder fraco, o arcano); e mapas de tipos diferentes, com um em que os monstrinhos atacam os bichinhos
+e eles precisam sobreviver ("para o tanque ter valor").
+
+**O diagnóstico (medido nos dados de 16/11):** a defesa anda uma rodada a cada 100 s, até 12 h sem ninguém olhar (até 36
+níveis por hora); em cinco dias os bichinhos estavam entre o nível 230 e o 529, e o Katu subiu 223 níveis numa tarde. O
+item achado num nível vale 1,07 por nível e o monstrinho cresce 1,075: o item novo quase acompanha o monstrinho, então
+depois de uma parede nada segura. Caía item em 10% dos níveis novos e sempre no chefão: o baú de 60 encheu, com 6
+lendários e uns 50 épicos. O chefão de evento tinha 25.000 de vida contra bilhões de dano. Os números de poder (×3
+bilhões) não diziam nada.
+
+**As etapas** (cada uma num commit, publicada e medida; o estado fica aqui):
+
+1. **Builds** — o vocabulário novo dos efeitos (`petpower.mods`), valendo na defesa, na sobrevivência e na arena:
+   `guard` (segura uma fração do dano), `thorns` (devolve uma fração do dano a quem bateu), `chill` (quem bate fica lento),
+   `hp` (vida), `regen` (fecha as feridas), `taunt` (os monstrinhos e os rivais vão nele), `bleed` (o golpe comum sangra),
+   `radius` (o poder estoura mais longe), `echo` (o poder se repete pela metade), `critdmg` (o crítico bate mais),
+   `lifesteal` (cura com o dano). Três arquétipos: **Tanque**, **Golpe** (o golpe comum forte, o poder fraco) e **Arcano**
+   (o poder forte, o golpe fraco). Talentos novos de cada um; as escolhas únicas de tanque (Guarda, Colosso, Titã,
+   Montanha) ganham guarda, espinhos e vida de verdade; efeitos únicos novos nos itens (o efeito passa a ser gravado no
+   item: os itens de antes ficam com o deles).
+2. **Mapas com tipo** — **passagem** (de um lado ao outro: o vale e a maior parte da fronteira), **centro** (de todos os
+   lados para o meio: o Forte) e **sobrevivência** (as levas vêm de todos os lados e atacam os bichinhos; passa quem
+   chega ao fim da rodada com alguém de pé: o Bosque e o Abismo). Na sobrevivência o bichinho tem vida (as forças de
+   vida e defesa, multiplicadas pelo poder dos itens, como o golpe), o tanque puxa os monstrinhos e devolve o dano.
+3. **Forja e desmanche** — desmanchar dá **pó de forja** (mais na raridade alta) e moedas; forjar vira **refinar** (+1 a
+   +15, separado do nível do item, que é o de onde ele caiu): até +5 sempre dá certo; do +6 ao +9, a falha volta um
+   nível; do +10 em diante a falha pode **destruir** o item, a não ser com a **pedra de proteção** (só dos chefões).
+4. **Ritmo** — item só no chefão de cada dez níveis, na primeira vez; o item cresce 1,06 por nível (o monstrinho
+   continua 1,075): cada vez que o bichinho dobra a força, sobe uns 50 níveis, e o talento, o treino, o conjunto e o
+   grupo passam a pesar. Raridade mais rara (épico 1,5%, lendário 0,15%), com a garantia de um épico a cada 40 chefões
+   sem nenhum. O poder aparece legível ("poder 95", dez a mais é dez vezes mais forte).
+5. **Chefões com graus** — cada chefão dos lugares tem graus I a X, com a vida fixa (o X é quase impossível e continua
+   assim), uma mecânica da semana (blindado, espelho, furioso, curandeiro, imune a um elemento) e tentativas por dia. O
+   prêmio grande só na primeira vitória da semana em cada grau; depois, fragmentos. **Relíquias**: um sétimo lugar no
+   corpo, só dos chefões, com o efeito da mecânica de cada um, que sobe de estrela com os fragmentos do mesmo chefão. O
+   chefão de evento ganha a vida pela força de quem joga.
+6. **Conjuntos** — os itens que caem num lugar são do conjunto dele: 2, 4 e 6 peças dão bônus no estilo do lugar (a
+   Pedreira e a Geleira de tanque, o Vulcão e as Dunas de golpe, a Gruta e a Cidadela arcanos).
+7. **Temporadas e liga** — a cada quatro semanas a defesa recomeça; o melhor nível de cada lugar vira **essência**, um
+   bônus que fica. A primeira temporada começa com o ritmo novo (os níveis de agora viram a "pré-temporada"). A arena
+   ganha uma liga semanal entre quem se vê.
+8. **A tela** — a comida em grade, o gráfico das forças na ficha, o toque no cristal e no baú, a Reserva separada, os
+   "Como funciona" dobrados, e as telas novas (a forja, os chefões, a temporada).
+
+**Estado:**
+
+- **Etapa 1, builds — feita (16/11/2026).** Os talentos novos (Espinhos, Casca grossa, Vigor, Pele gelada, Provocação;
+  Golpe firme, Sangria, Golpe letal; Canalizar, Vastidão, Eco arcano), a Vidente no nível 30 (no lugar da Sentinela,
+  que continua valendo em quem a tem, `LEGACY_PATHS`), as escolhas de tanque com guarda, espinhos e vida, e dez efeitos
+  únicos novos nos itens (o efeito agora é gravado no item, `pet_gear.effect`; os de antes ficam com o deles). Na
+  arena, o que multiplica vale pela potência 0,7 (0,65 no poder: o arcano tinha de onde multiplicar demais), o poder
+  sai no máximo a cada 4 golpes, a guarda segura até 35% (do poder, 40% disso) e os espinhos devolvem até 25%, só do
+  golpe comum. O golpe ganhou um contra-ataque de verdade: **quebrar a concentração** (o golpe comum tira garra, e o
+  poder atrasa). Medido na balança (`arena_balance.py build`, nível 60, seis talentos e as seis escolhas de cada um):
+  **o tanque vence o golpe 68%, o golpe vence o arcano 64% e o arcano vence o tanque 60%**. A ficha mostra o "jeito de
+  lutar" (para onde os talentos e as escolhas puxam) e a etiqueta de cada um.
+- As etapas 2 a 8: a fazer, nesta ordem.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

@@ -2083,7 +2083,7 @@ def test_the_arena_counts_talents_unique_choices_items_and_what_the_brain_choose
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     plain = petarena.fighter(row, base, [], T0)
     fury = petarena.fighter(row, base | {"paths": {"10": "furia"}}, [], T0)
-    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25) and fury["reach"] < plain["reach"]
+    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25 ** petarena.SOFT) and fury["reach"] < plain["reach"]  # o empilhamento pesa menos na arena
     assert petarena.fighter(row, base | {"paths": {"30": "colosso"}}, [], T0)["hp_max"] > plain["hp_max"]  # as vidas da casa viram vida
     assert petarena.fighter(row, base | {"talents": ["foco"]}, [], T0)["every"] == plain["every"] - 1
     assert petarena.fighter(row, base | {"talents": ["fogo_vivo"]}, [], T0)["fx_k"] > 1
@@ -2540,4 +2540,51 @@ def test_the_schema_49_and_50_migrations_create_the_pet_tables_and_the_place(tmp
     con = db.connect(path)
     assert {r[1] for r in con.execute("PRAGMA table_info(pet_decor)")} >= {"user_id", "key", "copies", "slot", "at"}
     assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 56
+    con.close()
+    # o banco da versão 56: o baú sem o efeito gravado nem o refino, e sem o pó da forja
+    raw = sqlite3.connect(path)
+    raw.executescript("""DROP TABLE pet_mats; ALTER TABLE pet_gear RENAME TO old_gear;
+        CREATE TABLE pet_gear (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, kind TEXT NOT NULL, shape INTEGER NOT NULL,
+            rarity TEXT NOT NULL, level INTEGER NOT NULL, element TEXT, seed INTEGER NOT NULL, pet_id INTEGER, found_at TEXT NOT NULL, source TEXT);
+        DROP TABLE old_gear;
+        INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at) VALUES (1, 'luvas', 0, 'epico', 10, NULL, 13, '2026-11-15');
+        PRAGMA user_version = 56;""")
+    raw.close()
+    con = db.connect(path)
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_gear)")} >= {"effect", "refine"}
+    assert {r[1] for r in con.execute("PRAGMA table_info(pet_mats)")} >= {"user_id", "key", "n"}
+    old = con.execute("SELECT * FROM pet_gear").fetchone()
+    assert (old["effect"], old["refine"], petgear.effect(old)) == (None, 0, "passo")  # o item de antes fica com o efeito que tinha
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 57
     db.connect(path).close()
+
+
+def test_builds_tank_strike_and_arcane_reach_the_arena_and_the_defense():
+    """A ligação dos arquétipos: o talento e o efeito do item chegam na luta e mudam o que acontece nela."""
+    base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    plain = petarena.fighter(row, base, [], T0)
+    tank = petarena.fighter(row, base | {"talents": ["espinhos", "casca", "gelo", "provocar", "vigor"]}, [], T0)
+    assert tank["thorns"] > 0 and tank["guard"] > 0 and tank["chill"] > 0 and tank["taunt"] and tank["hp_max"] > plain["hp_max"]
+    strike = petarena.fighter(row, base | {"talents": ["firme", "sangria", "letal"]}, [], T0)
+    assert strike["dmg"] > plain["dmg"] and strike["splash"] < plain["splash"] and strike["bleed"] and strike["critdmg"] and strike["disrupt"]
+    arcane = petarena.fighter(row, base | {"talents": ["canalizar", "vastidao", "eco_arcano"], "paths": {"30": "vidente"}}, [], T0)
+    assert arcane["splash"] > plain["splash"] and arcane["dmg"] < plain["dmg"] and arcane["radius"] > 1 and arcane["echo"]
+    # na luta: o golpe comum no tanque volta em espinhos (e não o poder), sangra, e quem bate de perto fica lento
+    duel = [petarena.fighter(row | {"id": 1}, base | {"talents": ["firme", "firme", "sangria"]}, [], T0),
+            petarena.fighter(row | {"id": 2, "seed": 8}, base | {"talents": ["espinhos", "espinhos", "gelo"]}, [], T0)]
+    _, rp = petarena.brawl(duel, petarena.sides(duel), T0, 3)
+    thorns = [s for s in rp["shots"] if s[4] == 9]
+    assert thorns and all(s[1] == 1 and s[2] == 0 for s in thorns)  # do tanque para quem bateu
+    assert {m[2] for m in rp["fx"] if m[3] == 1} >= {"bleed"} and {m[2] for m in rp["fx"] if m[3] == 0} >= {"slow"}
+    assert all(any(h[0] == s[0] and h[1] == 0 and h[4] in (0, 1, 6, 8) for h in rp["shots"]) for s in thorns)  # só o golpe comum volta
+    # na defesa: a sangria e o eco chegam no posto
+    post = petdefense.fighter(row, base | {"talents": ["sangria", "eco_arcano", "vastidao", "letal"], "place": "praca"}, None, T0, True, "praca")
+    assert post["bleed"] and post["echo"] and post["radius"] > 1 and post["critdmg"]
+    res = petdefense.simulate("praca", 40, [post], record=True)  # no nível em que o golpe não mata de uma vez
+    assert any(f[2] == "bleed" for m in res["tracks"] for f in m["fx"])
+    # o efeito do item novo vem da lista de agora e fica gravado; o de antes, da semente na lista de então
+    new = {"kind": "luvas", "shape": 0, "rarity": "lendario", "level": 20, "element": None, "seed": 4}
+    assert petgear.effect(new) == "egide" and petgear.effect(new | {"effect": None}) == "dragao" and petgear.EFFECTS["egide"]["build"] == "tanque"
+    # as escolhas que saíram da oferta continuam valendo em quem as tem
+    assert "sentinela" not in petpower.PATHS[30]["options"] and petpower.mods(["sentinela"])["reach"] == 1.4

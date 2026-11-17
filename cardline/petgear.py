@@ -57,7 +57,28 @@ EFFECTS = {
                 "mod": {"lives": 4, "slow": 2.0}},
     "gemeo": {"label": "Golpe gêmeo", "rarity": "lendario", "text": "Um golpe em cada quatro sai dobrado, e dez pontos a mais de crítico.",
               "mod": {"double": .25, "crit": .1}},
+    # os de 16/11/2026, um de cada arquétipo (o tanque, o golpe, o arcano): só os itens achados daí em diante (o efeito fica gravado)
+    "espinho": {"label": "Espinhos", "rarity": "epico", "build": "tanque", "text": "Devolve 10% do dano que leva a quem bateu.", "mod": {"thorns": .1}},
+    "geada": {"label": "Geada", "rarity": "epico", "build": "tanque", "text": "Quem bate nele fica 15% mais lento por um tempo.", "mod": {"chill": .15}},
+    "couro": {"label": "Couro grosso", "rarity": "epico", "build": "tanque", "text": "Segura 6% do dano e dá 5% mais vida.", "mod": {"guard": .06, "hp": 1.05}},
+    "corte": {"label": "Corte fundo", "rarity": "epico", "build": "golpe", "text": "O golpe comum sangra 15% dele em três segundos.", "mod": {"bleed": .15}},
+    "afiado": {"label": "Fio afiado", "rarity": "epico", "build": "golpe", "text": "O crítico bate 30% a mais.", "mod": {"critdmg": .3}},
+    "foco_arcano": {"label": "Foco arcano", "rarity": "epico", "build": "arcano", "text": "O poder sai 15% mais forte; o golpe, 10% mais fraco.",
+                    "mod": {"splash": 1.15, "dmg": .9}},
+    "ressoar": {"label": "Ressonância", "rarity": "epico", "build": "arcano", "text": "Um poder em cada oito se repete, com metade da força.", "mod": {"echo": .12}},
+    "egide": {"label": "Égide", "rarity": "lendario", "build": "tanque", "text": "Segura 12% do dano e devolve 15% a quem bateu.", "mod": {"guard": .12, "thorns": .15}},
+    "lamina": {"label": "Lâmina viva", "rarity": "lendario", "build": "golpe", "text": "O golpe comum sai 30% mais forte, sangra e quebra a concentração; o poder, 20% mais fraco.",
+               "mod": {"dmg": 1.3, "splash": .8, "bleed": .2, "disrupt": .2}},
+    "arcano_antigo": {"label": "Arcano antigo", "rarity": "lendario", "build": "arcano", "text": "O poder sai 40% mais forte e se repete um em cada cinco; o golpe, 15% mais fraco.",
+                      "mod": {"splash": 1.4, "echo": .2, "dmg": .85}},
 }
+for _k in ("furia", "mira", "gemeo"):
+    EFFECTS[_k]["build"] = "golpe"
+for _k in ("eco", "persiste"):
+    EFFECTS[_k]["build"] = "arcano"
+EFFECTS["muralha"]["build"] = "tanque"
+# os itens achados antes de 16/11/2026 tiram o efeito da semente nestas listas (como era): o efeito deles não muda
+LEGACY = {"epico": ("furia", "passo", "mira", "eco", "persiste", "braco"), "lendario": ("dragao", "tormenta", "muralha", "gemeo")}
 RARITIES = {  # o peso no sorteio (em mil), o quanto multiplica o bônus e o poder, e quantos bônus a mais
     "comum": {"label": "Comum", "weight": 560, "power": 1.0, "extras": 0},
     "incomum": {"label": "Incomum", "weight": 270, "power": 1.25, "extras": 1},
@@ -108,9 +129,24 @@ def material(item) -> tuple[str, str, str, str]:
     return options[item["seed"] % len(options)]
 
 
+_MISSING = object()
+
+
+def _col(item, key):
+    """Um campo do item que pode não existir (o item novo, ainda fora do baú, é um dicionário sem ele)."""
+    try:
+        return item[key]
+    except (KeyError, IndexError):
+        return _MISSING
+
+
 def effect(item) -> str | None:
-    """O efeito único do item (só o épico e o lendário têm), sorteado pela semente: o mesmo item, o mesmo efeito."""
-    pool = [k for k, e in EFFECTS.items() if e["rarity"] == item["rarity"]]
+    """O efeito único do item (só o épico e o lendário têm). O do baú vem gravado; o de antes de 16/11/2026 (gravado
+    vazio) sai da semente na lista de então; o item novo, ainda fora do baú, sai da semente na lista de agora."""
+    stored = _col(item, "effect")
+    if stored is not _MISSING and stored:
+        return stored if stored in EFFECTS else None
+    pool = LEGACY.get(item["rarity"], ()) if stored is None else [k for k, e in EFFECTS.items() if e["rarity"] == item["rarity"]]
     return pool[item["seed"] % len(pool)] if pool else None
 
 
@@ -225,7 +261,7 @@ def describe(item, element: str | None = None) -> dict:
     add = bonus(item)
     fx = effect(item)
     return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "part": KINDS[item["kind"]]["part"],
-            "shape": item["shape"] % 3, "effect": {"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"]} if fx else None,
+            "shape": item["shape"] % 3, "effect": {"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"], "build": EFFECTS[fx].get("build")} if fx else None,
             "name": name(item), "rarity": item["rarity"], "rarity_label": RARITIES[item["rarity"]]["label"], "level": item["level"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
             "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": v} for s, v in add.items()],
@@ -258,10 +294,10 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
         if spare is None:
             return None
         con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
-    cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source)"
-                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect)"
+                      " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                       (user_id, item["kind"], item["shape"], item["rarity"], item["level"], item["element"], item["seed"],
-                       _iso(now), source))
+                       _iso(now), source, effect(item)))  # o efeito fica gravado: a lista pode crescer sem mudar o de ninguém
     return cur.lastrowid
 
 

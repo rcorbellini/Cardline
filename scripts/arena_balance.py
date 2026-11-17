@@ -36,6 +36,13 @@ BUILDS = {  # o treino: quanto a mais, em vezes o nível, cada força ganha
 }
 
 
+BUILD_KITS = {  # o que cada arquétipo leva no nível 60: seis talentos (com o II) e as escolhas únicas dele
+    "tanque": {"talents": ("espinhos", "espinhos", "casca", "casca", "vigor", "gelo"), "paths": ("guarda", "eco", "colosso", "tita", "lua", "montanha")},
+    "golpe": {"talents": ("firme", "firme", "sangria", "letal", "duplo", "certeiro"), "paths": ("furia", "cadencia", "cacador", "fenix", "sol", "dragao")},
+    "arcano": {"talents": ("canalizar", "canalizar", "eco_arcano", "vastidao", "foco", "brilho"), "paths": ("arcano", "estouro", "vidente", "ampulheta", "lua", "oraculo")},
+}
+
+
 def make(seed: int, element: str = "mare", level: int = 30, build: str = "equilibrado", paths: tuple = (), talents: tuple = (),
          gear: tuple | None = None, element2: str | None = None, bonds: dict | None = None, mood: float = .5):
     """Um bichinho de mentira: as forças do nível e do treino, as escolhas, os talentos e, em `gear`, o nível e a raridade
@@ -170,6 +177,13 @@ def main() -> None:
                 print(line(f"itens {gear[0]} {gear[1]} contra nada", battery(pool, [{"gear": gear}, {}], n)))
             print(line("itens 90 lendários contra 90 raros", battery(pool, [{"gear": (90, "lendario")}, {"gear": (90, "raro")}], n)))
             print(line("nível 30 + itens 90 contra nível 45", battery(pool, [{"gear": (90, "raro")}, {"level": 45}], n)))
+        if want("build"):
+            print("== os arquétipos (nível 60, as mesmas forças; talentos e escolhas de cada um)")
+            for name, (x, y) in {"tanque contra golpe": ("tanque", "golpe"), "tanque contra arcano": ("tanque", "arcano"),
+                                 "golpe contra arcano": ("golpe", "arcano"), "tanque contra nada": ("tanque", None),
+                                 "golpe contra nada": ("golpe", None), "arcano contra nada": ("arcano", None)}.items():
+                r = battery(pool, [dict(level=60, **BUILD_KITS[x]), dict(level=60, **(BUILD_KITS[y] if y else {}))], n)
+                print(line(name, r))
         if want("grupo"):
             print("== em grupo (nível 30)")
             pair = {"1": {"name": "?", "combos": 40}}

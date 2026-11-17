@@ -60,6 +60,7 @@ LIVES, LIVES_MAX = 10, 30  # as vidas da casa (e o teto com a vida do bichinho)
 GROWTH = 1.075  # o quanto a vida dos monstrinhos cresce por nível
 BASE_HP = 8.0
 CHAIN_REACH, CHAIN_K = 14.0, .7  # o raio da Corrente salta até esta distância, com esta fração do estouro
+BLEED_TIME = 3.0  # quanto dura a ferida da Sangria (o dano dela se espalha nesse tempo)
 LOG = 12  # as últimas rodadas que a página mostra
 # os monstrinhos: a vida (vezes a do nível), a velocidade, a casca (o que ela segura do golpe), a esquiva, o que
 # regenera por segundo, se voa (a lentidão não pega), em quantos se divide ao cair e o nível em que aparece
@@ -287,7 +288,9 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
             "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
-            "bonds": k["bonds"]}
+            "bonds": k["bonds"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
+            # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
+            "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"]}
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -558,11 +561,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         nonlocal fired
         f = posts[j][1]
         fx = dict(petpower.power(f["element"])["fx"])
+        radius = petpower.POWER_RADIUS * f.get("radius", 1.0)  # a Vastidão estoura mais longe
+        echo = 1.5 if f.get("echo") and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
         for m in active:
-            if m["hp"] > 0 and mdist(m, target) <= petpower.POWER_RADIUS:
-                hurt(m, f["splash"] * petpower.POWER_K * _edge(f, m), j, 2)
+            if m["hp"] > 0 and mdist(m, target) <= radius:
+                hurt(m, f["splash"] * petpower.POWER_K * _edge(f, m) * echo, j, 2)
         hops = chain(fx.pop("chain", 0) + (f.get("chain_add", 0) if "chain" in petpower.power(f["element"])["fx"] else 0), target, f["splash"] * CHAIN_K, j)
-        effects(fx, target, petpower.POWER_RADIUS, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
+        effects(fx, target, radius, f["splash"], j, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
         fired += 1
         if record:
             powers.append([round(t, 1), j, -1.0 if target.get("event") else round(target["x"], 1), f["element"] or "neutro", hops])
@@ -624,6 +629,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 burn = fire_[1] * DT * (1 + (vuln[1] if vuln else 0.0))
                 m["hp"] -= burn
                 m["burned"] += burn
+            blood = on(m, "bleed")  # a ferida da Sangria (o fogo não apaga, e a casca não segura)
+            if blood and m["hp"] > 0:
+                m["hp"] -= blood[1] * DT
+                m["burned"] += blood[1] * DT
+                fire_ = fire_ or blood
             if record and m["burned"] and (round(t / DT) % 5 == 0 or m["hp"] <= 0):
                 shots.append([round(t, 1), (fire_ or [0, 0, 0])[2], m["id"], round(m["burned"], 1), 4])
                 m["burned"] = 0.0
@@ -691,8 +701,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
-            dmg = f["dmg"] * _edge(f, target) * (1 - armor) * (2 if crit else 1)
+            dmg = f["dmg"] * _edge(f, target) * (1 - armor) * (2 + f.get("critdmg", 0.0) if crit else 1)  # o Golpe letal: o crítico bate mais
             hurt(target, dmg, i, 1 if crit else 0)
+            if f.get("bleed") and target["hp"] > 0:  # a Sangria: a ferida do golpe comum sangra em três segundos (o fogo não precisa)
+                mark(target, "bleed", t + BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
             if f.get("double") and target["hp"] > 0 and rng.random() < f["double"]:  # o Golpe duplo
                 hurt(target, dmg, i, 1 if crit else 0)
             hit = petpower.basic(f["element"])  # o golpe do elemento: o efeito pequeno de cada acerto

@@ -127,7 +127,36 @@ TALENTS = {
     "corrente_longa": {"tier": "epico", "label": "Corrente longa", "element": "raio", "text": "O raio salta em mais dois.", "mod": {"chain": 2}, "mark": "emblema"},
     "pavor": {"tier": "epico", "label": "Pavor", "element": "sombra", "text": "A marca dura 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
     "avalanche": {"tier": "epico", "label": "Avalanche", "element": "rocha", "text": "A rachadura e o tremor duram 60% mais.", "mod": {"fx": 1.6}, "mark": "emblema"},
+    # os arquétipos (16/11/2026): o tanque aguenta e devolve, o golpe troca o poder pelo golpe comum, o arcano faz o contrário
+    "espinhos": {"tier": "comum", "build": "tanque", "label": "Espinhos", "text": "Devolve 15% do dano que leva a quem bateu.", "trait": "valente",
+                 "mod": {"thorns": .15}, "mark": "ombreiras"},
+    "casca": {"tier": "comum", "build": "tanque", "label": "Casca grossa", "text": "Segura 10% de todo dano que leva.", "trait": "dorminhoco",
+              "mod": {"guard": .1}, "mark": "ombreiras"},
+    "vigor": {"tier": "comum", "build": "tanque", "label": "Vigor", "text": "10% mais vida, e as feridas fecham devagar.", "trait": "guloso",
+              "mod": {"hp": 1.1, "regen": .002}, "mark": "ombreiras"},
+    "gelo": {"tier": "raro", "build": "tanque", "label": "Pele gelada", "text": "Quem bate nele fica 20% mais lento por um tempo.", "trait": "sereno",
+             "mod": {"chill": .2}, "mark": "ombreiras"},
+    "provocar": {"tier": "raro", "build": "tanque", "label": "Provocação", "text": "Os monstrinhos e os rivais vão nele primeiro, e ele segura 5% do dano.",
+                 "trait": "valente", "mod": {"taunt": 1, "guard": .05}, "mark": "ombreiras"},
+    "firme": {"tier": "comum", "build": "golpe", "label": "Golpe firme", "text": "O golpe comum sai 25% mais forte e às vezes quebra a concentração de quem leva (tira garra); o poder sai 20% mais fraco.",
+              "trait": "disciplinado", "mod": {"dmg": 1.25, "splash": .8, "disrupt": .2}, "mark": "alvo"},
+    "sangria": {"tier": "raro", "build": "golpe", "label": "Sangria", "text": "O golpe comum deixa uma ferida que sangra 25% dele em três segundos.",
+                "trait": "arisco", "mod": {"bleed": .25}, "mark": "riscos"},
+    "letal": {"tier": "raro", "build": "golpe", "label": "Golpe letal", "text": "O crítico bate 50% a mais.", "trait": "disciplinado",
+              "mod": {"critdmg": .5}, "mark": "alvo"},
+    "canalizar": {"tier": "comum", "build": "arcano", "label": "Canalizar", "text": "O poder sai 35% mais forte; o golpe comum, 20% mais fraco.",
+                  "trait": "sereno", "mod": {"splash": 1.35, "dmg": .8}, "mark": "testa"},
+    "vastidao": {"tier": "comum", "build": "arcano", "label": "Vastidão", "text": "O poder estoura 30% mais longe.", "trait": "curioso",
+                 "mod": {"radius": 1.3}, "mark": "estrela"},
+    "eco_arcano": {"tier": "raro", "build": "arcano", "label": "Eco arcano", "text": "Um poder em cada quatro se repete, com metade da força.",
+                   "trait": "curioso", "mod": {"echo": .25}, "mark": "testa"},
 }
+BUILDS = {"tanque": "Tanque", "golpe": "Golpe", "arcano": "Arcano"}  # os arquétipos: o que cada talento, escolha e efeito puxa
+for _k in ("duplo", "certeiro", "impeto"):
+    TALENTS[_k]["build"] = "golpe"
+for _k in ("foco", "brilho"):
+    TALENTS[_k]["build"] = "arcano"
+TALENTS["pedra"]["build"] = "tanque"
 TALENT_RANKS = 3  # um talento pode voltar na oferta e subir de nível (I, II, III)
 RANK_K = (1.0, .6, .4)  # o quanto cada nível a mais rende do efeito (o II rende 60% do I; o III, 40%)
 ROMAN = ("", "I", "II", "III")
@@ -138,20 +167,23 @@ ROMAN = ("", "I", "II", "III")
 PATHS = {
     10: {"label": "O jeito de lutar", "options": {
         "furia": {"label": "Fúria", "text": "O golpe sai 25% mais forte, mas alcança 10% menos.", "mod": {"dmg": 1.25, "reach": .9}},
-        "guarda": {"label": "Guarda", "text": "A lentidão em volta dele cresce 60%, e a casa ganha três vidas.", "mod": {"slow": 1.6, "lives": 3}},
+        "guarda": {"label": "Guarda", "build": "tanque", "text": "Segura 5% do dano, deixa lento quem bate, a lentidão em volta cresce 60% e a casa ganha três vidas.",
+                   "mod": {"slow": 1.6, "lives": 3, "guard": .05, "chill": .1}},
         "arcano": {"label": "Arcano", "text": "O poder sai dois golpes antes, mas o golpe bate 15% menos.", "mod": {"every": -2, "dmg": .85}}}},
     20: {"label": "O despertar do poder", "options": {
         "estouro": {"label": "Estouro", "text": "O poder bate 60% mais forte.", "mod": {"splash": 1.6}},
         "eco": {"label": "Eco do elemento", "text": "O efeito do elemento dura o dobro.", "mod": {"fx": 2.0}},
         "cadencia": {"label": "Cadência", "text": "Bate 25% mais rápido.", "mod": {"rate": 1.25}}}},
     30: {"label": "O instinto", "options": {
-        "cacador": {"label": "Caçador", "text": "Quinze pontos a mais de crítico, e um golpe em dez sai dobrado.", "mod": {"crit": .15, "double": .1}},
-        "sentinela": {"label": "Sentinela", "text": "Alcança 40% mais longe.", "mod": {"reach": 1.4}},
-        "colosso": {"label": "Colosso", "text": "Seis vidas a mais na casa.", "mod": {"lives": 6}}}},
+        "cacador": {"label": "Caçador", "text": "Quinze pontos a mais de crítico, um golpe em dez sai dobrado e o golpe quebra a concentração do outro às vezes.", "mod": {"crit": .15, "double": .1, "disrupt": .15}},
+        "vidente": {"label": "Vidente", "build": "arcano", "text": "O poder estoura 40% mais longe e o efeito do elemento dura 50% mais.", "mod": {"radius": 1.4, "fx": 1.5}},
+        "colosso": {"label": "Colosso", "build": "tanque", "text": "12% mais vida, devolve 6% do dano que leva e seis vidas a mais na casa.",
+                    "mod": {"lives": 6, "hp": 1.12, "thorns": .06}}}},
     40: {"label": "A lenda", "options": {
         "fenix": {"label": "Fênix", "text": "O golpe e o poder saem 20% mais fortes.", "mod": {"dmg": 1.2, "splash": 1.2}},
         "ampulheta": {"label": "Ampulheta", "text": "Bate 20% mais rápido, e o poder sai um golpe antes.", "mod": {"rate": 1.2, "every": -1}},
-        "tita": {"label": "Titã", "text": "Cinco vidas a mais na casa, e a lentidão em volta dele cresce 50%.", "mod": {"lives": 5, "slow": 1.5}}}},
+        "tita": {"label": "Titã", "build": "tanque", "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais na casa e a lentidão em volta cresce 50%.",
+                 "mod": {"lives": 5, "slow": 1.5, "guard": .07, "hp": 1.08}}}},
     50: {"label": "A ascensão", "options": {
         "sol": {"label": "Sol", "text": "O golpe sai 30% mais forte.", "mod": {"dmg": 1.3}},
         "lua": {"label": "Lua", "text": "O poder bate 50% mais forte, e o efeito do elemento dura 50% mais.", "mod": {"splash": 1.5, "fx": 1.5}},
@@ -159,9 +191,12 @@ PATHS = {
     60: {"label": "O mito", "options": {
         "dragao": {"label": "Dragão", "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais.", "mod": {"dmg": 1.25, "fx": 1.3}},
         "oraculo": {"label": "Oráculo", "text": "O poder sai dois golpes antes e bate 30% mais forte.", "mod": {"every": -2, "splash": 1.3}},
-        "montanha": {"label": "Montanha", "text": "Oito vidas a mais na casa, e a lentidão em volta dele dobra.", "mod": {"lives": 8, "slow": 2.0}}}},
+        "montanha": {"label": "Montanha", "build": "tanque", "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas na casa e a lentidão em volta dobra.",
+                     "mod": {"lives": 8, "slow": 2.0, "guard": .08, "thorns": .08, "hp": 1.1}}}},
 }
-PATH_OF = {k: (level, spec) for level, m in PATHS.items() for k, spec in m["options"].items()}  # a escolha e o nível dela
+# as escolhas que saíram da oferta, mas continuam valendo em quem já tinha escolhido (o nível e o que fazem)
+LEGACY_PATHS = {30: {"sentinela": {"label": "Sentinela", "build": "golpe", "text": "Alcança 40% mais longe.", "mod": {"reach": 1.4}}}}
+PATH_OF = {k: (level, spec) for level, m in PATHS.items() for k, spec in (m["options"] | LEGACY_PATHS.get(level, {})).items()}  # a escolha e o nível dela
 
 
 def due_paths(level: int, chosen: dict) -> list[int]:
@@ -170,8 +205,13 @@ def due_paths(level: int, chosen: dict) -> list[int]:
 
 
 NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "slow": 1.0, "splash": 1.0, "fx": 1.0, "chain": 0, "basic_chance": 0.0,
-          "dmg": 1.0, "lives": 0}
-MULT = ("reach", "rate", "slow", "splash", "fx", "dmg")  # os que multiplicam; o resto soma
+          "dmg": 1.0, "lives": 0,
+          # os de 16/11/2026: o tanque (a guarda, os espinhos, o gelo em quem bate, a vida, a regeneração, a provocação), o golpe
+          # (a sangria, o crítico mais forte) e o arcano (o estouro maior, o eco), e o roubo de vida das relíquias
+          "guard": 0.0, "thorns": 0.0, "chill": 0.0, "hp": 1.0, "regen": 0.0, "taunt": 0.0, "bleed": 0.0, "critdmg": 0.0, "radius": 1.0,
+          "echo": 0.0, "lifesteal": 0.0, "disrupt": 0.0}
+MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os que multiplicam; o resto soma
+CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
 
 
 def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
@@ -195,6 +235,8 @@ def mods(talents: list[str], extra: list[dict] | None = None) -> dict:
                 out[name] += round(value * k) if k < 1 else value
             else:
                 out[name] += value * k
+    for name, top in CAPS.items():
+        out[name] = min(top, out[name])
     return out
 
 

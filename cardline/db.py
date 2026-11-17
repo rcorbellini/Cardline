@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 56
+SCHEMA_VERSION = 57
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -504,9 +504,17 @@ CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petge
     seed     INTEGER NOT NULL,  -- decide o material e os bônus a mais
     pet_id   INTEGER,           -- o bichinho que está usando (um item por vez)
     found_at TEXT NOT NULL,
-    source   TEXT               -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
+    source   TEXT,              -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
+    effect   TEXT,              -- o efeito único (épico e lendário), gravado desde 16/11/2026; NULL nos de antes (sai da semente)
+    refine   INTEGER NOT NULL DEFAULT 0  -- o refino da forja (+0 a +15), separado do nível
 );
 CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
+CREATE TABLE IF NOT EXISTS pet_mats (  -- o que a conta guarda para a forja (petgear.py): o pó do desmanche, a pedra de proteção
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key      TEXT NOT NULL,
+    n        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, key)
+);
 
 CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (petdefense.py): o nível de agora e o recorde
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -723,6 +731,8 @@ MIGRATIONS = {
     54: lambda con: None,  # o visual comprado (pet_looks) nasce pelo SCHEMA
     55: lambda con: None,  # os chefões de evento (pet_bosses, pet_boss_hits) nascem pelo SCHEMA
     56: lambda con: None,  # os itens do rancho (pet_decor) nascem pelo SCHEMA
+    57: lambda con: (_add_column(con, "pet_gear", "effect", "TEXT"),  # o efeito gravado e o refino da forja; pet_mats nasce pelo SCHEMA
+                     _add_column(con, "pet_gear", "refine", "INTEGER NOT NULL DEFAULT 0")),
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

@@ -2280,6 +2280,11 @@ details.petmore summary::-webkit-details-marker { display: none; }
 details.petmore summary::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.6px 1.6px 0;
   transform: rotate(-45deg); transition: transform .2s ease; margin-right: 2px; }
 details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px, -1px); }
+/* o jeito de lutar (16/11/2026): o arquétipo que mais puxa em negrito, e a etiqueta em cada talento (sem cor: é uma palavra) */
+.petbuilds { margin: 0 0 4px; font-size: 14px; }
+.petbuilds span { color: var(--muted); }
+.petbuild { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--muted);
+  background: color-mix(in srgb, var(--text) 8%, transparent); vertical-align: 1px; }
 details.petmore summary:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petround:disabled { opacity: .45; cursor: default; }
 .petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }

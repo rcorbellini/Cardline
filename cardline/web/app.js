@@ -3280,6 +3280,8 @@ const PET_STATUS_FX = {  // o que fica no monstrinho enquanto dura: (x, y) é o 
   stun(c, x, y, top, tk) { for (let i = 0; i < 3; i++) { const a = tk * .6 + i * 2.09; petPx(c, '#ffe066', x + Math.round(Math.cos(a) * 5), top - 2 + Math.round(Math.sin(a) * 1.5)); } },
   vuln(c, x, y, top, tk) { petPx(c, '#8a50c0', x - 1, top - 5, 3, 1); petPx(c, '#d0a0ff', x, top - 6 - ((tk >> 2) % 2)); petPx(c, '#5a2e8a', x - 1, top - 4); petPx(c, '#5a2e8a', x + 1, top - 4); },
   crack(c, x, y, top) { for (const [dx, dy] of [[-3, 6], [-2, 7], [-1, 6], [2, 9], [3, 8]]) petPx(c, '#f0f0f0', x + dx, top + dy); },
+  bleed(c, x, y, top, tk) { for (let i = 0; i < 2; i++) { const k = (tk + i * 4) % 8; petPx(c, '#c0182a', x - 3 + i * 6, top + 6 + k, 1, 2); petPx(c, '#ff5a5a', x - 3 + i * 6, top + 6 + k, 1, 1); } },  // a ferida da Sangria pingando
+  disrupt(c, x, y, top, tk) { for (let i = 0; i < 4; i++) { const a = i * 1.57 + tk * .4; petPx(c, '#c8ccd4', x + Math.round(Math.cos(a) * 6), top - 2 + Math.round(Math.sin(a) * 2)); } },  // a concentração quebrada
 };
 const PET_COMBO_ORDER = ['neutro', 'brasa', 'folha', 'rocha', 'raio', 'mare', 'sombra'];
 function petComboKey(a, b) {  // o mesmo nome curto do servidor (`petpower.key`): "brasa+mare"
@@ -4690,7 +4692,20 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
 }
 // -- os ícones dos talentos e das escolhas únicas (9×9, em pixels): cada escolha tem o seu desenho, num medalhão na cor da
 //    raridade dela (o talento comum, o raro e o épico; a escolha única, dourada). É a cara de cada escolha, na oferta e na ficha
+const PET_BUILDS = { tanque: 'Tanque', golpe: 'Golpe', arcano: 'Arcano' };  // os arquétipos (petpower.BUILDS)
 const PET_SKILL_ICONS = {
+  espinhos: ['....#....', '#...#...#', '.#.###.#.', '..#####..', '#########', '..#####..', '.#.###.#.', '#...#...#', '....#....'],
+  casca: ['.#######.', '#########', '##.###.##', '#########', '##.###.##', '#########', '.#######.', '..#####..', '...###...'],
+  vigor: ['.........', '..##.##..', '.#######.', '.###.###.', '.##...##.', '.###.###.', '..#####..', '...###...', '....#....'],
+  gelo: ['....#....', '.#..#..#.', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '.#..#..#.', '....#....'],
+  provocar: ['...###...', '..#...#..', '..#...#..', '...###...', '.#######.', '#..###..#', '...#.#...', '..#...#..', '.#.....#.'],
+  firme: ['.......##', '......###', '.....###.', '#...###..', '##.###...', '.####....', '..##.....', '.#.##....', '#...#....'],
+  sangria: ['....#....', '...###...', '..#####..', '.#######.', '.#######.', '.#######.', '..#####..', '.........', '...#.#...'],
+  letal: ['#.......#', '.#.....#.', '..#...#..', '...#.#...', '....#....', '...#.#...', '..#...#..', '.#.....#.', '#.......#'],
+  canalizar: ['...###...', '..#...#..', '.#.###.#.', '#.#...#.#', '#.#.#.#.#', '#.#...#.#', '.#.###.#.', '..#...#..', '...###...'],
+  vastidao: ['#...#...#', '.#..#..#.', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '.#..#..#.', '#...#...#'],
+  eco_arcano: ['.........', '.##...##.', '#..#.#..#', '#..#.#..#', '.##...##.', '.........', '..#...#..', '.#.#.#.#.', '.........'],
+  vidente: ['.........', '...###...', '.##...##.', '#..###..#', '#.#####.#', '#..###..#', '.##...##.', '...###...', '.........'],
   duplo: ['.........', '#...#....', '.#...#...', '..#...#..', '...#...#.', '..#...#..', '.#...#...', '#...#....', '.........'],
   aguia: ['.........', '..#####..', '.#.....#.', '#..###..#', '#..#.#..#', '#..###..#', '.#.....#.', '..#####..', '.........'],
   certeiro: ['...###...', '.##...##.', '.#.....#.', '#..###..#', '#..#.#..#', '#..###..#', '.#.....#.', '.##...##.', '...###...'],
@@ -4740,8 +4755,12 @@ function petRoadHtml(p) {  // o caminho: os próximos marcos dele (a fase, o tal
 function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e as escolhas únicas: a da vez, as feitas e as que ficaram para trás
   const T = p.talents;
   if (!T) return '';
+  const tag = t => t.build ? ` <span class="petbuild">${esc(PET_BUILDS[t.build])}</span>` : '';  // o arquétipo que o talento puxa
   const row = (t, act, tier = t.tier, roman = t.rank > 1 ? t.roman : '') => `<li class="${petRar(tier === 'unico' ? 'lendario' : tier)}">${petSkillBadge(t.key, tier, roman)}
-    <span class="petoptname"><b>${esc(t.label)}${roman ? ` ${roman}` : ''}</b><small>${esc(t.text)}</small></span>${act || ''}</li>`;
+    <span class="petoptname"><b>${esc(t.label)}${roman ? ` ${roman}` : ''}${tag(t)}</b><small>${esc(t.text)}</small></span>${act || ''}</li>`;
+  const top = (T.builds || []).filter(b => b.n).sort((a, b) => b.n - a.n);
+  const builds = top.length ? `<p class="petbuilds"><span>Jeito de lutar:</span> ${top.map((b, i) => i ? `${esc(b.label)} ${nint(b.n)}` : `<b>${esc(b.label)} ${nint(b.n)}</b>`).join(' · ')}</p>
+    <p class="kvnote">O tanque aguenta e devolve o golpe (vence quem vive do golpe comum); o golpe quebra a concentração (vence o arcano); o arcano estoura pela guarda (vence o tanque).</p>` : '';
   const PO = T.path_offer;
   const unique = mine && PO ? `<div class="petunique"><div class="petuniquehead"><b>Escolha única · nível ${nint(PO.level)}</b><span>${esc(PO.title)}</span></div>
     <p class="kvnote">Uma das três fica para sempre; as outras duas não voltam mais para ${esc(p.name)}.</p>
@@ -4751,12 +4770,12 @@ function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e a
   const offer = mine && T.offer ? `${kvHead(`Nível ${nint(T.offer.level)}: escolha o que ensinar`)}
     <ul class="petshoplist petpersona">${T.offer.options.map(o => row(o, `<button type="button" class="btn ghost small" data-pet-act="talento" data-arg="${o.key}">${o.rank > 1 ? `Subir a ${o.roman}` : 'Ensinar'}</button>`, o.tier, o.rank > 1 ? o.roman : '')).join('')}</ul>
     ${T.offer.more ? `<p class="kvnote">Depois deste, ${T.offer.more === 1 ? 'mais um espera' : `mais ${nint(T.offer.more)} esperam`}.</p>` : ''}` : '';
-  const paths = T.paths.map(x => `<li class="prar prar-lendario">${petSkillBadge(x.key, 'unico')}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(x.text)}</small>
+  const paths = T.paths.map(x => `<li class="prar prar-lendario">${petSkillBadge(x.key, 'unico')}<span class="petoptname"><b>${esc(x.label)}${tag(x)}</b><small>${esc(x.text)}</small>
     <small class="petlost">Nível ${nint(x.level)}, ${esc(x.title.toLowerCase())}. Ficaram para trás: ${x.lost.map(l => `<s>${esc(l.label)}</s>`).join(' e ')}</small></span></li>`).join('');
   const learned = T.learned.map(t => row(t)).join('');
   const who = T.chooser === 'ele' ? 'Ele é teimoso: escolhe os talentos sozinho, pelo gosto dele, e o diário conta (a escolha única é sempre sua).' : 'Você escolhe entre três; o que ele já tem pode voltar, para subir de nível.';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Talentos</h3>${T.learned.length || T.paths.length ? `<span class="kindchip">${plural(T.learned.length + T.paths.length, 'escolha', 'escolhas')}</span>` : ''}</div>
-    ${unique}${offer}
+    ${builds}${unique}${offer}
     ${paths ? `${kvHead('Escolhas únicas')}<ul class="petshoplist petpersona">${paths}</ul>` : ''}
     ${learned ? `${kvHead('Aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
     <p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
@@ -6535,7 +6554,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
     for (const [st, from, to, dmg, kind] of R.shots) {
       const hit = st + shotDelay(kind);
       if (hit > time) continue;
-      hp[to] = Math.max(0, hp[to] - dmg);
+      hp[to] = Math.min(R.hp_max[to], Math.max(0, hp[to] - dmg));  // a cura (kind 7) é o dano negativo
       if (dmg > 0 && kind !== 4) hurtAt[to] = Math.max(hurtAt[to], hit);
       if ([0, 1, 2, 3, 8].includes(kind) && from >= 0) shotAt[from] = Math.max(shotAt[from], st);
     }
@@ -6582,7 +6601,15 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
     });
     // os golpes de todo dia: voam em 0,25 s e acertam em 0,15 s; o erro é um sopro; a guarda, um escudo que pisca
     for (const [st, from, to, dmg, kind] of R.shots) {
-      if (st > time || time > st + .9 || from < 0) continue;
+      if (kind === 7 && st <= time && time - st < .8) {  // a vida que volta: o número verde subindo
+        const [tx, ty] = at(to, st);
+        things.push({ y: 998, draw: () => petText(c, `+${Math.round(-dmg)}`, tx + 4, ty - 30 - Math.round((time - st) * 10), '#7cf09a') });
+      }
+      if (kind === 9 && st <= time && time - st < .5) {  // os Espinhos: a farpa volta em quem bateu
+        const [ax, ay] = at(from, st), [tx, ty] = at(to, st), q = (time - st) / .5;
+        things.push({ y: 998, draw: () => { for (let i = 0; i < 3; i++) petPx(c, '#c88cf5', ax + (tx - ax) * q + i * 2 - 2, ay - 12 + (ty - ay) * q - i, 2, 1); } });
+      }
+      if (st > time || time > st + .9 || from < 0 || kind === 7) continue;
       const el = PET_SHOT_FX[F[from].element] ? F[from].element : 'neutro', fly = (time - st) / .25;
       const [ax, ay] = at(from, st), [tx, ty] = at(to, Math.min(time, st + .25)), sy = ay - 12, hy = ty - 10;
       things.push({ y: 998, draw: () => {
@@ -6597,7 +6624,7 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
         if (kind === 6 && time - st < .2) petBolt(c, ax, sy, tx, hy, tick, 0);  // a faísca que salta
         const hit = st + shotDelay(kind), k = time - hit;
         if (dmg > 0 && k >= 0 && k < .7) {  // o dano, subindo em cima de quem levou
-          const col = kind === 1 ? '#ffe066' : kind === 4 ? '#ff9a4a' : kind === 8 ? '#c8ccd4' : kind === 5 ? '#ffb0ff' : '#ff8a8a';
+          const col = kind === 1 ? '#ffe066' : kind === 4 ? '#ff9a4a' : kind === 8 ? '#c8ccd4' : kind === 5 ? '#ffb0ff' : kind === 9 ? '#c88cf5' : '#ff8a8a';
           petText(c, `-${Math.round(dmg)}`, tx + ((st * 10) % 7) - 3, ty - 30 - Math.round(k * 8), col);
         }
       } });

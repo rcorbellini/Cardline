@@ -2035,13 +2035,21 @@ def _talents_view(state: dict) -> dict:
     cada um vai ter) e as escolhas únicas: as feitas (com as que ficaram para trás) e a que espera."""
     talents, lvl = state.get("talents") or [], level_of(state["xp"])
     one = lambda k, n: {"key": k, "rank": n, "roman": petpower.ROMAN[n], "tier": petpower.TALENTS[k].get("tier", "comum"),  # noqa: E731
-                        **{f: petpower.TALENTS[k][f] for f in ("label", "text")}}
+                        "build": petpower.TALENTS[k].get("build"), **{f: petpower.TALENTS[k][f] for f in ("label", "text")}}
     chosen = state.get("paths") or {}
     due = state.get("path_due") or []
-    paths = [{"level": n, "label": m["label"], "key": chosen[str(n)], **{f: m["options"][chosen[str(n)]][f] for f in ("label", "text")},
+    paths = [{"level": n, "label": m["label"], "key": chosen[str(n)], "build": petpower.PATH_OF[chosen[str(n)]][1].get("build"),
+              **{f: petpower.PATH_OF[chosen[str(n)]][1][f] for f in ("label", "text")},
               "title": m["label"], "lost": [{"key": k, "label": o["label"]} for k, o in m["options"].items() if k != chosen[str(n)]]}
-             for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in m["options"]]
-    return {"learned": [one(k, petpower.rank(talents, k)) for k in dict.fromkeys(talents) if k in petpower.TALENTS],
+             for n, m in petpower.PATHS.items() if str(n) in chosen and chosen[str(n)] in petpower.PATH_OF]  # a de antes (Sentinela) também
+    builds = dict.fromkeys(petpower.BUILDS, 0)  # para onde ele puxa: cada talento conta pelo nível dele, cada escolha única vale dois
+    for key in talents:
+        builds[petpower.TALENTS.get(key, {}).get("build")] = builds.get(petpower.TALENTS.get(key, {}).get("build"), 0) + 1
+    for key in chosen.values():
+        b = petpower.PATH_OF.get(key, (0, {}))[1].get("build")
+        builds[b] = builds.get(b, 0) + 2
+    return {"builds": [{"key": k, "label": petpower.BUILDS[k], "n": builds[k]} for k in petpower.BUILDS],
+            "learned": [one(k, petpower.rank(talents, k)) for k in dict.fromkeys(talents) if k in petpower.TALENTS],
             "offer": ({"level": state["offers"][0]["level"],
                        "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"] if k in petpower.TALENTS],
                        "more": len(state["offers"]) - 1} if state.get("offers") else None),
