@@ -370,7 +370,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   temporada 1 (23/11/2026) em diante, o item nasce no máximo em 5 × o nível do bichinho: o teto sobe com ele, e o muro
   da defesa anda com o nível dele em vez de fugir. A forja refina (+1 a +15) com pó e moedas; **elevar** leva o item ao
   nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e some, com o refino e o efeito de antes
-  (o épico refinado não fica para trás quando cai um item mais alto); desmontar vira moedas e pó. O baú é da conta
+  (o épico refinado não fica para trás quando cai um item mais alto); o **cubo** junta três do mesmo tipo e
+  raridade, mais cristais de memória, e o primeiro sobe de raridade, no nível do mais alto; desmontar vira moedas e pó.
+  A defesa e o covil de um lugar com elemento puxam o tipo da força dele (metade das vezes): o Vulcão, as luvas; a
+  Praia, os óculos. O ferreiro vende do teto do item, e a moeda por nível da defesa para de crescer no nível 300. O baú é da conta
   (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de presente.
 - **O golpe de todo dia é do elemento:** a Brasa atira bolas de fogo que chamuscam, a Maré gotas que molham (mais
   devagar), a Folha folhas que às vezes enroscam, o Raio um raio que solta faísca no vizinho, a Sombra bolas de sombra

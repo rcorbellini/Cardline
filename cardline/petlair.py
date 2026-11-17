@@ -185,7 +185,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
             r["won"].append(tier)
             worth = level(tier) + petdefense.REGIONS.get(place, {}).get("start", 0)
             item = petgear.make(rng, worth, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
-                                petgear.cap(pet.level_of(state["xp"]), now))
+                                petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
             if petgear.add(con, user.id, item, f"covil:{spec['key']}:{tier}", now):
                 got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")
             else:

@@ -1826,10 +1826,10 @@ def test_the_shop_is_the_feira_its_stalls_and_the_smith_with_the_gear_of_the_day
     assert not far["here"] and [s["key"] for s in far["stalls"]] == list(pet.STALLS)
     stall = {s["key"]: s for s in far["stalls"]}
     assert {i["key"] for i in stall["quitanda"]["items"]} >= {"biscoito", "iguaria"} and all(i["price"] for i in stall["boticario"]["items"])
-    # o estoque do ferreiro é do dia (o mesmo o dia todo, outro amanhã), do nível dele, e o lendário não se vende
+    # o estoque do ferreiro é do dia (o mesmo o dia todo, outro amanhã), do teto do item (5 × o nível dele: o 12 dá 60), e o lendário não se vende
     same = lambda m: [(i["kind"], i["rarity"], i["level"], i["element"]) for i in m["smith"]]
     assert same(far) == same(pet.market(con, boss.id, now=T0 + 60)) and len(far["smith"]) == petgear.STOCK
-    assert all(10 <= i["level"] <= 15 for i in far["smith"])
+    assert all(58 <= i["level"] <= 63 for i in far["smith"])
     days = [i for d in range(30) for i in petgear.stock(boss.id, f"2027-01-{d + 1:02d}", 20)]
     assert len({(i["kind"], i["level"]) for i in days}) > 20 and not any(i["rarity"] == "lendario" for i in days)
     with pytest.raises(ValueError, match="A loja fica na Feira"):
@@ -3111,3 +3111,47 @@ def test_saved_loadouts_swap_all_items_at_once(settings, people):
         pet.act(con, boss.id, "salvar_equipamento", "Quatro", now=T0 + 13)
     pet.act(con, boss.id, "apagar_equipamento", "1", now=T0 + 14)
     assert [x["name"] for x in state_of(con, pid)["loadouts"]] == ["Tanque", "Três"]
+
+
+def test_places_favor_an_item_kind_and_the_cube_raises_rarity(settings, people):
+    """O farm com alvo (17/11/2026): o lugar com elemento puxa o tipo da força dele (metade das vezes). O cubo: três do
+    mesmo tipo e raridade, mais cristais, viram o primeiro na raridade seguinte, no nível do mais alto."""
+    assert petgear.favored(pet.PLACES["vulcao"]["element"]) == "luvas" and petgear.favored(None) is None
+    kinds = [petgear.make(random.Random(k), 10, favor="luvas")["kind"] for k in range(400)]
+    assert .5 < kinds.count("luvas") / len(kinds) < .7  # metade puxada, mais a sorte normal (1/6 da outra metade)
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    with con:
+        ids = [petgear.add(con, boss.id, petgear.make(random.Random(k), lvl) | {"kind": "elmo", "rarity": "raro"}, "teste", T0)
+               for k, lvl in enumerate((40, 90, 60))]
+        petgear.add(con, boss.id, petgear.make(random.Random(9), 500) | {"kind": "luvas", "rarity": "raro"}, "teste", T0)  # outro tipo: não entra
+        con.execute("UPDATE pet_gear SET refine = 4 WHERE id = ?", (ids[0],))
+    chest = {i["id"]: i for i in pet.chest(con, boss.id, now=T0)["items"]}
+    assert chest[ids[0]]["cube"]["ready"] and chest[ids[0]]["cube"]["to"] == "epico" and chest[ids[0]]["cube"]["level"] == 90
+    with pytest.raises(ValueError, match="6 cristais"):
+        pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 1)
+    with con:
+        petgear.give(con, boss.id, "cristal", 10)
+    out = pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 2)
+    up = petgear.own(con, boss.id, ids[0])
+    assert (up["rarity"], up["level"], up["refine"]) == ("epico", 90, 4) and petgear.effect(up) in petgear.EFFECTS
+    assert "virou épico" in out["text"] and petgear.mats(con, boss.id)["cristal"] == 4
+    assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE id IN (?, ?)", ids[1:]).fetchone()[0] == 0
+    with pytest.raises(ValueError, match="mais dois do tipo elmo"):  # o épico de agora não tem par
+        pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 3)
+
+
+def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, people):
+    """A moeda com valor (17/11/2026): a moeda por nível da defesa para de crescer no `COIN_TOP`, e o ferreiro vende do
+    teto do item (5 × o nível do bichinho)."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, xp=pet.xp_for(20), level=20)
+    row, state = row_of(con, pid), state_of(con, pid)
+    fighters = [petdefense.fighter(row, state | {"place": "praca"}, None, T0, True, "praca")]
+    for level, coins in ((101, 11), (999, 1 + petdefense.COIN_TOP // 10)):
+        before = state["coins"]
+        with con:
+            petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0)
+        assert state["coins"] - before == coins
+    assert all(95 <= i["level"] <= 103 for i in pet._smith_stock(row, state, T0))  # o teto do nível 20 é 100

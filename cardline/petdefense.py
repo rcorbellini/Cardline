@@ -899,6 +899,9 @@ FARM_GEAR_CAP = .12
 STONE_BOSS = .05  # a chance da pedra de proteção num chefão da defesa (o de evento sempre dá uma)
 CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão da defesa (o do evento sempre dá uma)
 CAKE_BOSS = .15  # a chance do bolo no chefão da defesa
+# a moeda com valor (17/11/2026): a moeda por nível da defesa crescia com o nível sem fim (2.900 por hora no 800), e as
+# contas juntavam dezenas de milhares sem onde gastar. Ela para de crescer no nível 300 (31 por nível)
+COIN_TOP = 300
 # o néctar (17/11/2026; antes, 3% de todo chefão e todo chefão de evento para quem fez 30% do dano, ~1 por conta por dia):
 # só no chefão de cem em cem níveis, na primeira vez da temporada, e com esta chance
 NECTAR_EVERY, NECTAR_BOSS = 100, .1
@@ -1246,7 +1249,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     rng = random.Random(zlib.crc32(f"premio:{row['user_id']}:{place}:{level}".encode()))
     away = _away(d)
     worth = level + REGIONS.get(place, {}).get("start", 0)  # na fronteira, o nível rende como o de tantos acima
-    coins = 1 + worth // 10
+    coins = 1 + min(worth, COIN_TOP) // 10  # a moeda por nível para de crescer no `COIN_TOP` (a fonte não cresce sem fim)
     state["coins"] += coins
     away["coins"] += coins
     away["levels"] += 1
@@ -1266,7 +1269,8 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         away["items"][key] = away["items"].get(key, 0) + n
     state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
-        item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), at))
+        item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), at),
+                            petgear.favored(home))
         if boss:  # a garantia: tantos chefões sem épico, e o próximo é épico
             petgear.pity(con, row["user_id"], item)
         item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)
@@ -1311,14 +1315,15 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
     while st["farm"] >= FARM_EVERY and d["best"] > 0:
         st["farm"] -= FARM_EVERY
         st["farmed"] = st.get("farmed", 0) + 1
-        coins = round((1 + d["best"] // 20) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
+        coins = round((1 + min(d["best"], COIN_TOP) // 20) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
         state["coins"] += coins
         _away(d)["coins"] += coins
         rng = random.Random(zlib.crc32(f"segura:{row['user_id']}:{d['place']}:{st['farmed']}".encode()))
         top = petgear.cap(pet.level_of(state["xp"]), at)
         if rng.random() < (FARM_GEAR_CAP if top else FARM_GEAR):
             worth = d["best"] + (REGIONS.get(d["place"], {}).get("start", 0) if top else 0)  # na fronteira, como o chefão de lá
-            item = petgear.make(rng, worth, 0, pet.PLACES[d["place"]].get("element") if rng.random() < .5 else None, top)
+            home = pet.PLACES[d["place"]].get("element")
+            item = petgear.make(rng, worth, 0, home if rng.random() < .5 else None, top, petgear.favored(home))
             if top:
                 petgear.pity(con, row["user_id"], item)
             if (item_id := petgear.add(con, row["user_id"], item, f"defesa:{d['place']}:{d['best']}", at)):

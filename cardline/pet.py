@@ -2730,6 +2730,26 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
     if action == "estrela":
         out.update(pose="happy", text=petlair.star(con, row["user_id"], item["id"]), fx={"kind": "vestir"})
         return
+    if action == "cubo":  # três do mesmo tipo e raridade, mais cristais, viram este na raridade seguinte
+        info = petgear.cube_info(con, row["user_id"], item)
+        if info is None:
+            raise ValueError("O lendário e a relíquia não sobem de raridade.")
+        if not info["ready"]:
+            raise ValueError(f"O cubo pede mais dois do tipo {petgear.KINDS[item['kind']]['label'].lower()}, da mesma raridade "
+                             f"({petgear.RARITIES[item['rarity']]['label'].lower()}), fora de uso, no baú.")
+        if not petgear.take(con, row["user_id"], "cristal", info["cost"]):
+            raise ValueError(f"O cubo pede {info['cost']} {'cristais' if info['cost'] != 1 else 'cristal'} de memória. "
+                             "Eles vêm dos bichinhos que vão para o salão.")
+        con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(info['mates']))})", info["mates"])
+        effect = None
+        if info["to"] in ("epico", "lendario"):  # o efeito novo da raridade nova, pela semente do item
+            pool = [k for k, e in petgear.EFFECTS.items() if e["rarity"] == info["to"]]
+            effect = pool[item["seed"] % len(pool)]
+        con.execute("UPDATE pet_gear SET rarity = ?, level = ?, effect = COALESCE(?, effect) WHERE id = ?", (info["to"], info["level"], effect, item["id"]))
+        out.update(pose="happy", fx={"kind": "vestir"},
+                   text=f"O cubo juntou três: {label} virou {info['to_label'].lower()}, no nível {info['level']}"
+                        + (f", com o efeito {petgear.EFFECTS[effect]['label']}." if effect else "."))
+        return
     if action == "efeito":  # trocar o efeito único do épico e do lendário, por cristais de memória (um sorteio novo)
         old = petgear.effect(item)
         pool = [k for k, e in petgear.EFFECTS.items() if e["rarity"] == item["rarity"] and k != old]
@@ -2866,7 +2886,8 @@ def _smith_sold(state: dict, day: str) -> list[int]:
 
 
 def _smith_stock(row: sqlite3.Row, state: dict, now: float) -> list[dict]:
-    return petgear.stock(row["user_id"], _day(now), level_of(state["xp"]))
+    level = level_of(state["xp"])  # o ferreiro vende do teto do item (da temporada 1 em diante): mais caro e mais útil (o combustível do elevar)
+    return petgear.stock(row["user_id"], _day(now), petgear.cap(level, now) or level)
 
 
 def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None, now: float, out: dict) -> None:
@@ -2956,7 +2977,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "comprar", "refazer", "salvar_equipamento",
+    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo", "comprar", "refazer", "salvar_equipamento",
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
@@ -2990,7 +3011,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
-    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito"):  # o equipamento: dormindo também se troca
+    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:
             _save(con, row, state, now)
@@ -3336,7 +3357,8 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     items = []
     for i in petgear.items(con, user_id):  # cada item com o elevar de agora (o combustível que o baú tem para ele)
         fuel = petgear.fuel(con, user_id, i)
-        items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None})
+        items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None,
+                                                     "cube": petgear.cube_info(con, user_id, i)})
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
     return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele

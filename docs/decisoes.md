@@ -2254,6 +2254,26 @@ lugar.
   raridade de item a mais vale mais que todos eles juntos.
 - **Em aberto:** a proposta para o treino pesar está em "Em aberto".
 
+## O farm com alvo, o cubo e a moeda com valor (17/11/2026)
+
+- **O farm com alvo** (`petgear.favored`): a defesa e o covil de um lugar com elemento puxam, metade das vezes, o tipo
+  de item da força do elemento.
+  - O Vulcão (Brasa) puxa as luvas (força); a Praia (Maré), os óculos (inteligência).
+  - O conjunto continua vindo do lugar. Quem quer luvas do Vulcão sabe onde ficar.
+  - **Ficou de fora:** a "sorte" (o magic find) da análise, que pede uma força nova.
+- **O cubo** (`petgear.cube_info`, como o Cubo Horádrico do Diablo 2): três do mesmo tipo e raridade, fora de uso,
+  mais cristais de memória (1, 2, 6 e 12, pela raridade de agora), viram o primeiro na raridade seguinte.
+  - O item fica no nível do mais alto dos três, com o refino e o conjunto dele.
+  - O épico e o lendário ganham o efeito da raridade nova, pela semente.
+  - É o ralo dos itens repetidos, e outro uso do cristal.
+- **A moeda com valor:**
+  - A moeda por nível da defesa para de crescer no nível 300 (`COIN_TOP`: 31 por nível, e o segurar também). Antes
+    crescia sem fim: 2.900 por hora no 800, e as contas juntavam de 20 mil a 90 mil sem onde gastar.
+  - O ferreiro vende do teto do item, da temporada 1 em diante. Fica mais caro e mais útil, porque o item do teto é o
+    combustível do elevar.
+  - `scripts/economia_bichinho.py` mostra, conta por conta (pelo número), o que cada uma guarda e o baú. O painel na
+    página fica para depois.
+
 ## Em aberto (do dono)
 
 - **O treino pesar tanto quanto o item (17/11/2026, espera o dono):** pela validação acima, o bônus do item nas forças

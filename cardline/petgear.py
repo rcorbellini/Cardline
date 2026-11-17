@@ -240,11 +240,24 @@ def cap(pet_level: int, now: float) -> int | None:
     return CAP_K * max(1, int(pet_level)) if now >= CAP_FROM else None
 
 
-def make(rng: random.Random, level: int, luck: int = 0, element: str | None = None, top: int | None = None) -> dict:
-    """Um item novo (ainda fora do baú): o tipo, o desenho, a raridade, o nível (até `top`, o teto do bichinho), a pedra
-    e a semente dos detalhes."""
+FAVOR = .5  # a chance de o item da defesa ou do covil de um lugar com elemento ser do tipo dele (`favored`)
+
+
+def favored(element: str | None) -> str | None:
+    """O tipo de item que um lugar puxa (17/11/2026, o farm com alvo): o da força do elemento dele (o Vulcão, da Brasa,
+    puxa as luvas, da força; a Praia, da Maré, os óculos, da inteligência). Sem elemento, nenhum."""
+    from . import pet
+    stat = pet.ELEMENTS.get(element or "", {}).get("pull")
+    return next((k for k, v in KINDS.items() if v["stat"] == stat), None)
+
+
+def make(rng: random.Random, level: int, luck: int = 0, element: str | None = None, top: int | None = None, favor: str | None = None) -> dict:
+    """Um item novo (ainda fora do baú): o tipo (com `favor`, metade das vezes o desse tipo), o desenho, a raridade, o
+    nível (até `top`, o teto do bichinho), a pedra e a semente dos detalhes."""
     level = min(level, top) if top else level
     kind = rng.choice(list(KINDS))
+    if favor in KINDS and rng.random() < FAVOR:
+        kind = favor
     return {"kind": kind, "shape": rng.randrange(3), "rarity": roll_rarity(rng, luck), "level": max(1, min(LEVEL_MAX, int(level))),
             "element": element if element is not None else rng.choice([None, *GEMS]) if rng.random() < .5 else None,
             "seed": rng.randrange(2 ** 31)}
@@ -446,6 +459,30 @@ def fuel(con: sqlite3.Connection, user_id: int, item) -> sqlite3.Row | None:
                        f" AND rarity IN ({','.join('?' * len(FUEL))}) ORDER BY level DESC,"
                        " CASE rarity WHEN 'comum' THEN 0 WHEN 'incomum' THEN 1 ELSE 2 END, COALESCE(refine, 0), id LIMIT 1",
                        (user_id, item["id"], RELIC, item["level"], *FUEL)).fetchone()
+
+
+# o cubo (17/11/2026, como o Cubo Horádrico do Diablo 2): três itens do mesmo tipo e da mesma raridade, mais cristais
+# de memória, viram o primeiro na raridade seguinte, no nível do mais alto. O refino e o conjunto do primeiro ficam; o
+# épico e o lendário ganham um efeito único novo
+CUBE_COST = {"comum": 1, "incomum": 2, "raro": 6, "epico": 12}  # os cristais, pela raridade de agora
+
+
+def cube_mates(con: sqlite3.Connection, user_id: int, item) -> list[sqlite3.Row]:
+    """Os dois que o cubo junta com o item: do mesmo tipo e da mesma raridade, fora de uso (os de nível mais alto)."""
+    if item["kind"] == RELIC or item["rarity"] not in CUBE_COST:
+        return []
+    return con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND id != ? AND pet_id IS NULL AND kind = ? AND rarity = ?"
+                       " ORDER BY level DESC, COALESCE(refine, 0), id LIMIT 2", (user_id, item["id"], item["kind"], item["rarity"])).fetchall()
+
+
+def cube_info(con: sqlite3.Connection, user_id: int, item) -> dict | None:
+    """O cubo para o item: a raridade de destino, os cristais, o nível e se o baú já tem os dois que ele pede."""
+    if item["kind"] == RELIC or item["rarity"] not in CUBE_COST:
+        return None
+    mates = cube_mates(con, user_id, item)
+    return {"to": ORDER[ORDER.index(item["rarity"]) + 1], "to_label": RARITIES[ORDER[ORDER.index(item["rarity"]) + 1]]["label"],
+            "cost": CUBE_COST[item["rarity"]], "mates": [m["id"] for m in mates], "ready": len(mates) == 2,
+            "level": max([item["level"], *(m["level"] for m in mates)])}
 
 
 def elevate_info(item, fuel_item) -> dict:
