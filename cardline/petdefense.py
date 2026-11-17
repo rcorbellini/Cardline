@@ -284,7 +284,8 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
             "cond": (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0), "home": home,
             "awake": not pet.asleep(state, now) and not state.get("trip"),  # dormindo ou longe, na expedição, ele não defende
             "talents": talents + [f"item:{k}" for k in petgear.effects(item)]
-            + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)],
+            + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
+            + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             "m": petpower.mods(talents, petgear.effect_mods(item)),  # os talentos aprendidos e os efeitos únicos do equipamento
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 

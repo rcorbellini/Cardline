@@ -2217,7 +2217,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["loadout"] = {"power": round(petgear.power(item, row["element"]), 2), "rating": petgear.rating(petgear.power(item, row["element"])),
                           "bonus": [{"stat": k, "label": STAT_LABELS[k].lower(), "value": v} for k, v in extra.items()],
                           "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
-                          + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}  # o sétimo lugar: a relíquia dos chefões
+                          + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}],  # o sétimo lugar: a relíquia dos chefões
+                          "sets": petgear.sets_view(item)}
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
                          "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],

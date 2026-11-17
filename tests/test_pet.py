@@ -2736,3 +2736,27 @@ def test_the_event_boss_comes_with_the_life_of_the_strongest_teams(settings, peo
     with con:
         petdefense._boss_hit(con, row_of(con, mine), "praia", 10.0, 1, T0 + 6 * HOUR + 60)
     assert petdefense.boss_life(con, later)["hp_max"] == petdefense.BOSS_ROUNDS * 1e9  # o próximo chega com a vida de 40 rodadas daquela
+
+
+def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(settings, people):
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+    kinds = list(petgear.KINDS)
+    with con:
+        for k, kind in enumerate(kinds[:4]):  # quatro peças da Pedreira (da defesa e do covil do Golem) e duas de fora
+            src = "defesa:pedreira:40" if k < 3 else "covil:golem:2"
+            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": k}, src, T0)
+            petgear.equip(con, boss.id, iid, pid)
+        for k, kind in enumerate(kinds[4:]):
+            iid = petgear.add(con, boss.id, {"kind": kind, "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 9 + k}, "ferreiro", T0)
+            petgear.equip(con, boss.id, iid, pid)
+    worn = petgear.worn(con, pid)
+    assert petgear.sets_worn(worn) == {"pedreira": 4}
+    kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0, "praca")
+    assert kit["m"]["guard"] == pytest.approx(.04) and kit["m"]["thorns"] == pytest.approx(.08) and "conjunto:pedreira:4" in kit["talents"]
+    view = pet.view(con, boss.id, boss, now=T0)
+    sets = view["pet"]["loadout"]["sets"]
+    assert sets[0]["n"] == 4 and [b["on"] for b in sets[0]["bonus"]] == [True, True, False] and "segurado" in sets[0]["bonus"][0]["text"]
+    chest = pet.chest(con, boss.id)
+    assert {i["set"]["key"] if i["set"] else None for i in chest["items"]} == {"pedreira", None}

@@ -2291,6 +2291,9 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petforge span { color: var(--muted); font-size: 12px; }
 .petstone { margin: 0 0 8px; font-size: 13px; }
 .petchestmore .petforge, .petchestmore .petstone { flex-basis: 100%; }
+/* os conjuntos (16/11/2026): a linha do conjunto no item e, no equipamento, os bônus acesos e os que faltam (apagados) */
+.petsetline { color: var(--muted); }
+.petsets small.off { opacity: .5; }
 /* o covil (16/11/2026): o chefão do lugar com o retrato, a grade dos dez graus (o vencido na semana fica marcado, sem cor de
    destaque: só mais claro) e a lista de todos dobrada */
 .petlairhead { display: flex; gap: 12px; align-items: center; margin: 6px 0; }

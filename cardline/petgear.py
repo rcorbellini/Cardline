@@ -99,6 +99,82 @@ RELICS = {
     "golem": {"label": "Núcleo do Golem", "build": "tanque", "text": "Segura 10% do dano e devolve 12% a quem bateu.", "mod": {"guard": .1, "thorns": .12}},
 }
 RELIC_COLORS = ["#3a1a52", "#9a58d6", "#f2c14e", "#fff1a6"]
+# os conjuntos (16/11/2026): o item que cai na defesa ou no covil de um lugar é do conjunto dele; 2, 4 e 6 peças vestidas do
+# mesmo lugar dão os bônus (somados), no estilo do lugar (o arquétipo em `build`). Vale para os itens de antes também
+SETS = {
+    "praca": {"label": "da Praça", "build": "golpe", "bonus": {2: {"dmg": 1.05, "splash": 1.05}, 4: {"rate": 1.08}, 6: {"hp": 1.1, "crit": .05}}},
+    "vulcao": {"label": "do Vulcão", "build": "golpe", "bonus": {2: {"bleed": .1}, 4: {"dmg": 1.12}, 6: {"critdmg": .4}}},
+    "praia": {"label": "da Praia", "build": "tanque", "bonus": {2: {"chill": .08}, 4: {"slow": 1.3}, 6: {"guard": .08, "hp": 1.1}}},
+    "bosque": {"label": "do Bosque", "build": "tanque", "bonus": {2: {"regen": .001}, 4: {"hp": 1.08}, 6: {"thorns": .08, "regen": .002}}},
+    "pico": {"label": "do Pico", "build": "golpe", "bonus": {2: {"rate": 1.06}, 4: {"crit": .05}, 6: {"double": .08}}},
+    "gruta": {"label": "da Gruta", "build": "arcano", "bonus": {2: {"fx": 1.2}, 4: {"splash": 1.18}, 6: {"echo": .15, "splash": 1.1}}},
+    "pedreira": {"label": "da Pedreira", "build": "tanque", "bonus": {2: {"guard": .04}, 4: {"thorns": .08}, 6: {"guard": .08, "hp": 1.12}}},
+    "forte": {"label": "do Forte", "build": "tanque", "bonus": {2: {"lives": 2}, 4: {"guard": .05}, 6: {"taunt": 1, "hp": 1.1}}},
+    "pantano": {"label": "do Pântano", "build": "arcano", "bonus": {2: {"radius": 1.15}, 4: {"slow": 1.3}, 6: {"splash": 1.18, "fx": 1.2}}},
+    "geleira": {"label": "da Geleira", "build": "tanque", "bonus": {2: {"chill": .1}, 4: {"hp": 1.1}, 6: {"guard": .1}}},
+    "dunas": {"label": "das Dunas", "build": "golpe", "bonus": {2: {"bleed": .12}, 4: {"critdmg": .3}, 6: {"dmg": 1.2, "crit": .05}}},
+    "cidadela": {"label": "da Cidadela", "build": "arcano", "bonus": {2: {"splash": 1.1}, 4: {"fx": 1.15}, 6: {"echo": .18, "splash": 1.1}}},
+    "abismo": {"label": "do Abismo", "build": "arcano", "bonus": {2: {"lifesteal": .03}, 4: {"splash": 1.15}, 6: {"lifesteal": .05, "echo": .12}}},
+}
+SET_BOSS = {"reigosma": "praca", "dragao": "vulcao", "kraken": "praia", "ent": "bosque", "avetrovao": "pico", "sombra": "gruta",
+            "saporei": "pantano", "mamute": "geleira", "escorpiao": "dunas", "grifo": "cidadela", "devoradorrei": "abismo", "golem": "pedreira"}
+
+
+def set_of(item) -> str | None:
+    """O conjunto do item: o lugar da defesa ou do covil de onde ele veio (None nos que vieram de outro jeito)."""
+    src = _col(item, "source")
+    if src is _MISSING or not src or item["kind"] == RELIC:
+        return None
+    head, _, rest = src.partition(":")
+    key = rest.partition(":")[0]
+    place = key if head == "defesa" else SET_BOSS.get(key) if head == "covil" else None
+    return place if place in SETS else None
+
+
+def sets_worn(item) -> dict[str, int]:
+    """Quantas peças de cada conjunto ele veste."""
+    out: dict[str, int] = {}
+    for i in _many(item):
+        k = set_of(i)
+        if k:
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes mais rápidos", "hp": "vida", "crit": "chance de crítico",
+            "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "gelo em quem bate", "slow": "lentidão", "guard": "do golpe segurado",
+            "regen": "da vida de volta por segundo", "thorns": "do golpe devolvido", "double": "chance de golpe duplo", "fx": "força dos elementos",
+            "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida"}
+
+
+def mod_text(mod: dict) -> str:
+    """Um bônus em palavras ("+5% dano do golpe, +8% do golpe segurado")."""
+    out = []
+    for k, v in mod.items():
+        if k == "lives":
+            out.append(f"+{v} vidas do cristal")
+        elif k == "every":
+            out.append(f"o poder vem {-v} golpe antes" if v < 0 else f"o poder vem {v} golpe depois")
+        elif k == "taunt":
+            out.append("puxa os monstrinhos para si")
+        elif k == "regen":
+            out.append(f"+{v * 100:.1f}% {MOD_TEXT[k]}".replace(".", ","))
+        else:
+            pct = (v - 1) * 100 if k in ("dmg", "splash", "rate", "hp", "slow", "fx", "radius") else v * 100
+            out.append(f"+{pct:.0f}% {MOD_TEXT.get(k, k)}")
+    return ", ".join(out)
+
+
+def sets_view(item) -> list[dict]:
+    """Os conjuntos vestidos para a página: quantas peças, e cada bônus (2, 4 e 6 peças), aceso ou não."""
+    return [{"key": k, "label": f"Conjunto {SETS[k]['label']}", "build": SETS[k]["build"], "n": n,
+             "bonus": [{"need": need, "text": mod_text(b), "on": n >= need} for need, b in SETS[k]["bonus"].items()]}
+            for k, n in sorted(sets_worn(item).items(), key=lambda kv: -kv[1])]
+
+
+def set_mods(item) -> list[dict]:
+    """Os bônus dos conjuntos vestidos (os de 2, 4 e 6 peças, somados)."""
+    return [b for k, n in sets_worn(item).items() for need, b in SETS[k]["bonus"].items() if n >= need]
 LEGACY = {"epico": ("furia", "passo", "mira", "eco", "persiste", "braco"), "lendario": ("dragao", "tormenta", "muralha", "gemeo")}
 RARITIES = {  # o peso no sorteio (em dez mil), o quanto multiplica o bônus e o poder, e quantos bônus a mais. O ritmo de
     # 16/11/2026: o épico de 4,2% para 1,5% e o lendário de 0,8% para 0,15% (o chefão tira o comum e dobra o resto), com
@@ -223,7 +299,7 @@ def effects(item) -> list[str]:
 
 def effect_mods(item) -> list[dict]:
     """O que os efeitos únicos dos vestidos e a relíquia mudam (para `petpower.mods`)."""
-    return [EFFECTS[k]["mod"] for k in effects(item)] + [relic_mod(r) for r in relics(item)]
+    return [EFFECTS[k]["mod"] for k in effects(item)] + [relic_mod(r) for r in relics(item)] + set_mods(item)
 
 
 def name(item) -> str:
@@ -375,7 +451,9 @@ def describe(item, element: str | None = None) -> dict:
             "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": v} for s, v in add.items()],
             "power": round(_one_power(item, element), 2), "rating": rating(_one_power(item, element)), "match": bool(element and item["element"] == element),
             "colors": colors(item), "pet_id": item["pet_id"], "refine": refine_of(item), "next": refine_info(item), "scrap": scrap_value(item),
-            "scrap_po": scrap_po(item),
+            "scrap_po": scrap_po(item), "set": {"key": set_of(item), "label": f"Conjunto {SETS[set_of(item)]['label']}", "build": SETS[set_of(item)]["build"],
+                                         "bonus": [{"need": need, "text": mod_text(b)} for need, b in SETS[set_of(item)]["bonus"].items()]}
+            if set_of(item) else None,
             "source": item["source"]}
 
 

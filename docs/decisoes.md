@@ -2056,7 +2056,15 @@ bilhões) não diziam nada.
   o X ficam fora de alcance de tudo o que já caiu no jogo. Sozinho, o golpe vai mais longe que o arcano (no grau seguinte
   tira 89% contra 26%). **O chefão de evento** chega com a vida de 40 rodadas do maior dano de uma rodada nos chefões
   das últimas 48 h (nunca menos de 25.000; antes caía na primeira rodada de quem chegava) e dá fragmentos da relíquia dele.
-- As etapas 6 a 8: a fazer, nesta ordem.
+- **Etapa 6, conjuntos por lugar — feita (17/11/2026).** O item que cai na defesa ou no covil de um lugar é do conjunto
+  dele (pela origem gravada, então vale também para os itens de antes): duas, quatro e seis peças vestidas do mesmo lugar
+  dão bônus somados, no estilo do lugar (`petgear.SETS`): tanque na Praia, no Bosque, na Pedreira, no Forte e na Geleira;
+  golpe na Praça, no Vulcão, no Pico e nas Dunas; arcano na Gruta, no Pântano, na Cidadela e no Abismo. Farmar um lugar
+  passa a ter sentido, e o lugar de onde o item veio pesa na escolha. Medido com o conjunto inteiro, contra o mesmo
+  bichinho sem ele: cada um rende no modo do estilo dele. O do Abismo, +12 níveis na sobrevivência; o do Pico, +9 na
+  defesa; o da Gruta, +4; o do Bosque e o da Pedreira, 82% e 72% na arena; o das Dunas, um grau a mais no covil. Os de
+  golpe quase não mexem na arena (o expoente macio segura) nem na defesa: o lugar deles é o chefão.
+- As etapas 7 e 8: a fazer, nesta ordem.
 
 ## Em aberto (do dono)
 

@@ -4650,7 +4650,8 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
     ${mine ? `<button type="button" class="btn ghost small" data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}>Treinar</button>` : ''}</li>`).join('')}</ul>`;
 }
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado
-const petGearEffect = g => g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '';
+const petGearEffect = g => (g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '')
+  + (g.set ? `<small class="petsetline">◆ ${esc(g.set.label)} (${PET_BUILDS[g.set.build] || g.set.build}): ${g.set.bonus.map(b => `${b.need} peças, ${esc(b.text)}`).join('; ')}</small>` : '');
 function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), o que tudo junto soma e os efeitos únicos; tocar num lugar abre o baú nele
   const by = Object.fromEntries((p.gear || []).map(g => [g.kind, g])), L = p.loadout;
   const cells = L.slots.map(x => { const g = by[x.kind];
@@ -4661,10 +4662,12 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item no baú', 'itens no baú')}</span></div>
     <div class="petgearslots" role="group" aria-label="Os sete lugares do equipamento (o sétimo é a relíquia)">${cells}</div>
     <p class="kvnote petcommon">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
+    ${(L.sets || []).length ? `${kvHead('Conjuntos')}<ul class="petshoplist petsets">${L.sets.map(c => `<li><span class="petoptname"><b>${esc(c.label)} <span class="num">${c.n}/6</span></b>
+      ${c.bonus.map(b => `<small class="${b.on ? 'on' : 'off'}">${b.need} peças: ${esc(b.text)}</small>`).join('')}</span></li>`).join('')}</ul>` : ''}
     ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.effect.label)}</b>
       <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small></span></li>`).join('')}</ul>` : ''}
     <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
-    <p class="kvnote">Seis lugares no corpo, um item de cada tipo. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), das expedições, das pipelines e do ferreiro da feira; a forja refina com pó, e o baú fica quando o bichinho se vai.</p></section>`;
+    <p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), das expedições, das pipelines e do ferreiro da feira; a forja refina com pó, e o baú fica quando o bichinho se vai.</p></section>`;
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
 async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
