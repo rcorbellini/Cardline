@@ -984,6 +984,23 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     # o Golpe duplo aparece como dois golpes no mesmo instante
     double = petdefense.simulate("praca", 20, [dict(sharp, double=1.0)], record=True)["shots"]
     assert any(a[0] == b[0] and a[2] == b[2] and a[4] in (0, 1) and b[4] in (0, 1) for a, b in zip(double, double[1:]))
+    # o arcano tempera o poder com o segundo elemento: a Labareda de quem tem Raio em segundo também salta
+    assert petpower.lean(["canalizar", "vastidao", "firme"]) == "arcano" and petpower.lean(["canalizar", "firme"]) is None
+    assert petpower.lean(["vidente"]) == "arcano" and petpower.lean([]) is None
+    assert petpower.spiced("brasa", "raio", .5) == {"burn": (3.0, .3), "chain": 2} and petpower.spiced("brasa", "raio", 0.0) == {"burn": (3.0, .3)}
+    assert petpower.spiced("brasa", "raio", .1) == {"burn": (3.0, .3)}  # o salto que arredonda para zero não entra
+    assert petpower.spiced("raio", "brasa", .5) == {"chain": 3, "burn": (1.5, .3)} and petpower.spiced("brasa", "brasa", .5) == {"burn": (3.0, .3)}
+    with con:
+        con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (pet_id,))
+    fire = state | {"element2": "raio", "aff": {"brasa": 10.0, "raio": 8.0}}
+    mage = petdefense.fighter(row_of(con, pet_id), fire | {"talents": ["canalizar", "vastidao"]}, None, T0, True, "praca")
+    brute = petdefense.fighter(row_of(con, pet_id), fire | {"talents": ["firme"]}, None, T0, True, "praca")
+    assert (mage["spice"], brute["spice"]) == (petpower.SPICE, 0.0) and mage["element2"] == "raio"
+    assert "spice" not in petarena.fighter(row_of(con, pet_id), fire | {"talents": ["canalizar"]}, None, T0)  # na arena, não
+    hops = lambda f: sum(len(p[4]) for p in petdefense.simulate("praca", 20, [f], record=True)["powers_log"])  # noqa: E731
+    assert hops(dict(mage, every=2)) > hops(dict(mage, every=2, spice=0.0))
+    shown = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["power"]
+    assert shown["label"] == "Labareda" and (shown["spice"] is None or shown["spice"]["share"] == 50)
     # o teimoso crescido escolhe sozinho, pelo gosto dele, e o dono fica sabendo
     patch_state(con, pet_id, xp=pet.xp_for(10) - 1, level=9, respect=0.0, style="mimado", energy=100.0, sleep_until=0.0)
     assert pet.chooser(state_of(con, pet_id) | {"xp": pet.xp_for(10)}) == "ele"

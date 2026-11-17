@@ -1575,7 +1575,10 @@ A segunda rodada (o dono testou a primeira no ar e pediu mais jogo). O que foi d
   perder a identidade do nascimento"). Antes o elemento era a maior afinidade e trocava; agora o de nascimento fica
   (o poder, a força puxada, a roda, as formas raras), e a afinidade (as cartas das pipelines, a comida, o rancho) decide
   só o segundo elemento, com folga para não ficar trocando a cada biscoito. O nascido sem elemento desperta uma vez.
-  Os vivos que tinham mudado voltaram ao de nascimento (`pet.restore_natures`), com a afinidade guardada. Seis elementos numa roda: cada um é forte contra os dois seguintes e fraco contra os dois
+  Os vivos que tinham mudado voltaram ao de nascimento (`pet.restore_natures`), com a afinidade guardada. Para o segundo
+  elemento pesar de verdade, o arcano ganhou o **tempero**: na defesa, o poder leva metade do efeito do poder do segundo
+  (`petpower.spiced`, `SPICE`). Na arena ficou de fora: na balança, com 50% o golpe passava de vencer o arcano (43%
+  para 34%) e o tanque caía de 38% para 16%; até 15% a Maldição já tirava 16 pontos do tanque. Seis elementos numa roda: cada um é forte contra os dois seguintes e fraco contra os dois
   anteriores, puxa uma força, segura outra e muda o que ele sente.
 - **O lugar não dá afinidade** (16/11/2026). Dava 1 a cada 2 h, sem teto, e quem joga junto fica no mesmo lugar (a
   defesa, a ajuda): todo mundo acabava com o mesmo elemento, sem ter escolhido. O lugar segue dando a comida de lá.

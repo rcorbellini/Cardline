@@ -2146,6 +2146,17 @@ def _road(state: dict) -> list[dict]:
     return out
 
 
+def _spice_view(row: sqlite3.Row, state: dict) -> dict | None:
+    """O tempero do arcano na ficha: o efeito do segundo elemento que entra no poder, e se ele já vale (quem pende para o
+    arcano). Sem segundo elemento, nada."""
+    second = state.get("element2")
+    if not second or second == row["element"] or row["element"] == "neutro":
+        return None
+    talents = (state.get("talents") or []) + list((state.get("paths") or {}).values())
+    return {"element": ELEMENTS[second]["label"], "power": petpower.power(second)["label"], "share": round(petpower.SPICE * 100),
+            "on": petpower.lean(talents) == "arcano"}
+
+
 def _talent(value: float) -> str:
     return "alto" if value >= 1.25 else "baixo" if value < .9 else "médio"
 
@@ -2244,6 +2255,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                       if state.get("rare_form") in RARE_FORMS else None),
         "talents": _talents_view(state),
         "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
+                  "spice": _spice_view(row, state),
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
         "learned": petbrain.explain(state["learned"]),
         "scene": {"place": place, "label": PLACES[place]["label"], "short": PLACES[place].get("short", PLACES[place]["label"]),

@@ -287,6 +287,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
             + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
             "m": petpower.mods(talents, petgear.effect_mods(item)),  # os talentos aprendidos e os efeitos únicos do equipamento
+            "spice": petpower.SPICE if petpower.lean(talents) == "arcano" else 0.0,  # o arcano tempera o poder com o segundo elemento
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
 
@@ -306,7 +307,7 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "every": max(2, 7 - int(stats["inteligencia"] // 150) + m["every"] - round(md("power"))), "miss": round(md("miss"), 3),
             "splash": round((4 + .3 * stats["inteligencia"]) * power * cond * home * m["splash"], 3) if awake else 0.0,
             "slow": round(min(.5, stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
-            "mood": mind["label"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
+            "mood": mind["label"], "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
             "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"] + SURV_DEF * stats["defesa"]) * power * cond * m["hp"], 3) if awake else 0.0,
             "defense": stats["defesa"], "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
             # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
@@ -646,7 +647,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         """O poder de quem está no posto `j`, no ponto do alvo: o estouro (sem casca nem esquiva) e o efeito do elemento."""
         nonlocal fired
         f = posts[j][1]
-        fx = dict(petpower.power(f["element"])["fx"])
+        fx = petpower.spiced(f["element"], f.get("element2"), f.get("spice", 0.0))
         radius = petpower.POWER_RADIUS * f.get("radius", 1.0)  # a Vastidão estoura mais longe
         echo = 1.5 if f.get("echo") and rng.random() < f["echo"] else 1.0  # o Eco arcano: o poder se repete pela metade
         for m in active:

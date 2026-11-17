@@ -4750,6 +4750,9 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
     ${done[x.key] ? `<span class="kindchip num">${plural(done[x.key], 'vez', 'vezes')}</span>` : ''}</li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Poder: ${esc(w.label)}</h3></div>
     <p class="kvnote">${esc(w.text)} Na defesa, sai de tantos em tantos golpes (a inteligência encurta a espera); à toa, ele treina.</p>
+    ${w.spice ? `<p class="kvnote">${w.spice.on
+      ? `Tempero: como arcano, na defesa o poder leva ${nint(w.spice.share)}% do efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}).`
+      : `Tempero: se ele pender para o arcano (mais talentos de arcano que de tanque ou de golpe), na defesa o poder leva ${nint(w.spice.share)}% do efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}).`}</p>` : ''}
     ${kvHead('Combos')}<ul class="petshoplist petpersona">${rows}</ul>
     <p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, os dois soltam juntos: o combo soma a força dos dois e tem o efeito do par.</p></section>`;
 }

@@ -79,6 +79,38 @@ def power(element: str | None) -> dict:
     return POWERS.get(element or "neutro", POWERS["neutro"])
 
 
+# o tempero do arcano: o efeito do segundo elemento entra no poder com esta fração. Vale só na defesa: na arena, até 15%
+# já desequilibra o pedra-papel-tesoura dos arquétipos (a Maldição e a Corrente pesam demais na luta de dois)
+SPICE = .5
+
+
+def lean(talents: list[str]) -> str | None:
+    """O arquétipo para onde ele pende: o que tem mais talentos e escolhas únicas (cada nível conta), só quando passa os
+    outros dois. Sem nenhum, ou empatado, nenhum."""
+    count = Counter(TALENTS.get(k, {}).get("build") or PATH_OF.get(k, (0, {}))[1].get("build") for k in talents)
+    count.pop(None, None)
+    ranked = count.most_common(2)
+    return ranked[0][0] if ranked and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]) else None
+
+
+def spiced(element: str | None, second: str | None, k: float) -> dict:
+    """O efeito do poder: o da natureza e, com `k` (o tempero do arcano), o do segundo elemento com essa fração (o tempo,
+    o salto, o empurrão e o atordoar encolhem; a força do efeito fica). Onde os dois têm o mesmo efeito, vale o maior."""
+    fx = dict(power(element)["fx"])
+    if not k or not second or second == element or second not in POWERS:
+        return fx
+    for name, value in POWERS[second]["fx"].items():
+        if isinstance(value, tuple):
+            add = (round(value[0] * k, 2), value[1])
+            fx[name] = max(fx[name], add) if name in fx else add
+        elif name == "chain":
+            if round(value * k):
+                fx[name] = max(fx.get(name, 0), round(value * k))
+        else:
+            fx[name] = max(fx.get(name, 0.0), round(value * k, 2))
+    return fx
+
+
 def key(a: str | None, b: str | None) -> str:
     """O nome curto do combo de dois elementos, na ordem da roda: "brasa+mare", "raio+raio", "neutro+folha"."""
     a, b = a if a in ELEMENTS else "neutro", b if b in ELEMENTS else "neutro"

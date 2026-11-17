@@ -380,6 +380,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Plasma, Magma, Pântano, Choque d'água, Eclipse, Ímã, Cripta...; dois iguais fazem a Ressonância), ainda maior. O nome aparece
   embaixo da cena, o primeiro de cada tipo vai para o diário e a ficha conta quantos ele já fez. À toa, ele treina o poder
   sozinho e, com outro bichinho perto, os dois soltam juntos; na luta, o golpe especial é o poder dele.
+  **Tempero:** o poder é da natureza; quem pende para o arcano (mais talentos e escolhas de arcano que de tanque ou de
+  golpe) leva, na defesa, metade do efeito do poder do segundo elemento (a Labareda de quem tem Raio em segundo também
+  salta). Na arena, não: lá ele desequilibrava os arquétipos.
 - **A defesa dos lugares** (fora do rancho): os monstrinhos entram por um lado do lugar e andam pelo caminho até a casa
   do outro lado; o bichinho fica num posto ao lado do caminho e bate em quem passa. A força dá o golpe, a velocidade o
   ritmo, a destreza o alcance e o crítico, a inteligência o poder do elemento (acerta todos em volta e atravessa a casca),
