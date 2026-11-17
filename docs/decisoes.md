@@ -2308,13 +2308,16 @@ Pela validação da seção da arena, o bônus do item nas forças engolia o tre
 O dono pediu: "os épicos precisam ser retrabalhados para cada um ser algo único mesmo, como no Diablo, até
 visualmente; pense em como eles ajudariam cada elemento, cada build, em contextos diferentes: PvE, PvM e PvP".
 
-- **O épico que cai é um único** (`petunique.py`).
+- **O lendário que cai é um único** (`petunique.py`). O dono esclareceu no mesmo dia que "épico" queria dizer o
+  item da raridade mais alta: é o lendário (0,15% de chance). A primeira versão fazia do épico o único e do lendário um
+  "ancestral", e não chegou a dar nenhum item antes da correção.
   - Cada um tem nome, história, cores, desenho e a marca do elemento no ícone, com moldura na cor dos únicos.
   - As cores vão para o corpo do bichinho.
-  - O lendário é o mesmo único, **ancestral** (como os Ancients do Diablo 3): tudo 50% mais forte.
-  - Os épicos e lendários de antes guardam o efeito de antes (`EFFECTS`).
-  - Trocar o efeito (3 cristais) leva ao outro único do mesmo tipo, e o épico antigo vira um único.
-  - O cubo, a garantia do épico e o ferreiro também dão únicos.
+  - Os números do catálogo valem vezes 1,5, a força de lendário (`STRENGTH`).
+  - O épico segue com os efeitos gerais (`EFFECTS`).
+  - Os lendários de antes guardam o efeito de antes. Trocar o efeito (3 cristais) leva um lendário ao outro único do
+    tipo dele (e o de antes vira um único); num épico, sorteia outro efeito de épico.
+  - O cubo do épico para o lendário dá um único.
 - **O efeito em camadas:**
   - o de sempre;
   - o do contexto: `pve`, a defesa dos lugares, contra as levas; `pvm`, o chefão de evento e o covil; `pvp`, a arena;
@@ -2326,6 +2329,8 @@ visualmente; pense em como eles ajudariam cada elemento, cada build, em contexto
 - **O catálogo inicial:** doze únicos, dois de cada elemento, dois de cada lugar do corpo e quatro de cada jeito. Na
   queda, o do elemento da pedra sai três vezes em cinco. A lista cresce com o tempo; um único lançado nunca muda,
   porque o efeito fica gravado no item.
+
+Os números da tabela são os do catálogo; no item, valem vezes 1,5.
 
 | Único | Lugar | Elemento | Jeito | Sempre | Por contexto | Ressonância |
 |---|---|---|---|---|---|---|

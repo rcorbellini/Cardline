@@ -365,12 +365,12 @@ bichinhos dos outros e, sem cuidado, **morre**.
   treino: cada um soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%,
   lendário 60%) na principal do tipo e a metade nas outras sorteadas; o refino soma 5% disso a cada +. O nível do item
   vale na defesa (o multiplicador do golpe), até o teto pelo nível do bichinho. Na defesa, o item mais forte multiplica o golpe e cada
-  um dos outros soma um pouco. O épico que cai é um **item único** (desde 17/11/2026): nome, cores, desenho e
-  marca de elemento próprios, e um efeito que vale sempre, outro em cada contexto (na defesa, contra os chefões, na
-  arena) e a ressonância no bichinho do elemento dele. Começam doze, dois de cada elemento e de cada lugar do corpo
-  (Punhos de Magma, Coroa das Cinzas, Capa do Kraken, Grevas do Trovão, Véu da Lua sem Nome, Elmo da Montanha…). O
-  lendário é o mesmo único, **ancestral**: tudo 50% mais forte. Os épicos e lendários de antes guardam o efeito de antes,
-  e trocar o efeito (3 cristais) os transforma num único. Na ficha,
+  um dos outros soma um pouco. O épico traz um **efeito único** geral (Fúria, Passo leve, Mira, Eco…). O lendário,
+  a raridade mais alta, é um **item único** (desde 17/11/2026): nome, história, cores, desenho e marca de elemento
+  próprios, e um efeito que vale sempre, outro em cada contexto (na defesa, contra os chefões, na arena) e a
+  ressonância no bichinho do elemento dele. Começam doze, dois de cada elemento e de cada lugar do corpo (Punhos de
+  Magma, Coroa das Cinzas, Capa do Kraken, Grevas do Trovão, Véu da Lua sem Nome, Elmo da Montanha…). Os lendários de
+  antes guardam o efeito de antes, e trocar o efeito (3 cristais) os transforma num único. Na ficha,
   cada lugar abre o baú já nele. Vem das pipelines (às vezes; com carta rara, sempre), da defesa (o chefão de dez em
   dez níveis e, segurando o muro, um item a cada umas sete horas), do covil, das expedições e do ferreiro da feira. Da
   temporada 1 (23/11/2026) em diante, o item nasce no máximo em 5 × o nível do bichinho: o teto sobe com ele, e o muro

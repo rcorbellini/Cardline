@@ -2,9 +2,10 @@
 Diablo, até visualmente; pense em como eles ajudariam cada elemento, cada build, em contextos diferentes: PvE, PvM e
 PvP").
 
-Desde então, o item épico que cai é um **único**: um item com nome, desenho e cores próprios, sempre do mesmo tipo, com
-o efeito dele. O lendário é o mesmo único na versão **ancestral** (como o Ancient do Diablo 3): tudo 50% mais forte
-(`ANCESTRAL`). Os épicos e lendários de antes guardam o efeito de antes (`petgear.EFFECTS`).
+O dono esclareceu no mesmo dia: o único é o item da raridade mais alta, o **lendário** (0,15% de chance). Desde então,
+o lendário que cai é um **único**: um item com nome, desenho e cores próprios, sempre do mesmo tipo, com o efeito dele,
+na força de lendário (`STRENGTH`, sobre os números do catálogo). O épico segue com os efeitos gerais
+(`petgear.EFFECTS`), e os lendários de antes guardam o efeito de antes.
 
 Cada único tem:
 - **o elemento** a que pertence e **o jeito de lutar** (tanque, golpe, arcano) que ele puxa;
@@ -22,7 +23,7 @@ temporadas, os sets novos); um único nunca muda depois de lançado, porque o ef
 
 from __future__ import annotations
 
-ANCESTRAL = 1.5  # o lendário: a parte de cada efeito que passa do neutro, vezes isto
+STRENGTH = 1.5  # a força de lendário: a parte de cada efeito do catálogo que passa do neutro, vezes isto
 CONTEXTS = {"pve": "Na defesa", "pvm": "Contra os chefões", "pvp": "Na arena"}
 MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os que multiplicam (como petpower.MULT)
 WHOLE = ("every", "chain", "lives", "taunt")  # os inteiros
@@ -103,16 +104,16 @@ def pick(kind: str, seed: int, element: str | None = None) -> str | None:
 
 
 def scale(mod: dict, k: float) -> dict:
-    """O efeito vezes `k` (o ancestral): a parte que passa do neutro."""
+    """O efeito vezes `k` (a força de lendário): a parte que passa do neutro."""
     if k == 1:
         return dict(mod)
     return {n: (1 + (v - 1) * k if n in MULT else round(v * k) if n in WHOLE else v * k) for n, v in mod.items()}
 
 
-def mods(key: str, ancestral: bool, ctx: str | None, element: str | None) -> list[dict]:
+def mods(key: str, ctx: str | None, element: str | None) -> list[dict]:
     """O que o único muda neste contexto: o de sempre, o do contexto e, no bichinho do mesmo elemento, a ressonância."""
     u = UNIQUES[key]
-    k = ANCESTRAL if ancestral else 1.0
+    k = STRENGTH
     out = [scale(u["mod"], k)]
     if ctx in u["ctx"]:
         out.append(scale(u["ctx"][ctx], k))
@@ -121,12 +122,12 @@ def mods(key: str, ancestral: bool, ctx: str | None, element: str | None) -> lis
     return out
 
 
-def describe(key: str, ancestral: bool, mod_text) -> dict:
+def describe(key: str, mod_text) -> dict:
     """O único para a página: o nome, a história, o elemento, o jeito e, em palavras, o efeito de sempre, o de cada
     contexto e a ressonância (`mod_text` é o `petgear.mod_text`)."""
     u = UNIQUES[key]
-    k = ANCESTRAL if ancestral else 1.0
-    return {"key": key, "label": u["label"] + (" ancestral" if ancestral else ""), "lore": u["lore"], "element": u["element"],
-            "build": u["build"], "ancestral": ancestral, "always": mod_text(scale(u["mod"], k)),
+    k = STRENGTH
+    return {"key": key, "label": u["label"], "lore": u["lore"], "element": u["element"],
+            "build": u["build"], "always": mod_text(scale(u["mod"], k)),
             "contexts": [{"key": c, "label": CONTEXTS[c], "text": mod_text(scale(u["ctx"][c], k))} for c in CONTEXTS if c in u["ctx"]],
             "res": mod_text(scale(u["res"], k))}
