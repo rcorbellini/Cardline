@@ -1651,6 +1651,12 @@ lugares com níveis sem fim). O que foi decidido sem perguntar:
   pipeline vale um monstrinho só (senão uma pipeline grande daria cem sorteios), e a carta escolhida fica travada na
   conta (pedido do dono): o cardline pula a repetida em outra pipeline, e ela só serve de sorte. Os bichinhos de antes ficam comuns
   e as pipelines de que nasceram contam como usadas, sem travar carta nenhuma.
+- **A raridade cresce com ele** (16/11/2026, pedido do dono: "o épico só é diferencial de nascimento, e ao longo de
+  um dia isso não tem mais relevância"). Antes eram só as forças do começo (×1,6 no épico, uns 20 pontos) e +0,2 de
+  talento, que somem diante do +1 por nível igual para todos. Agora cada nível dá +1 no comum, +1,25 no incomum, +1,5 no
+  raro, +2 no épico e +2,5 no lendário, e o talento a mais dobrou (0,1 a 0,6): a distância cresce a cada nível. Os de
+  antes receberam a diferença dos níveis já passados. O brilho continua só aparência (a raridade é a força; o brilho é
+  a sorte de colecionar).
 - **A reserva** existe porque o gacha é colecionar: os novos vão para lá enquanto um vive no rancho. Lá o tempo não passa
   (como o congelador do Monster Rancher), para colecionar não virar obrigação de cuidar de doze. Só o do rancho come,
   treina, defende e envelhece. Soltar dá moedas pela raridade.

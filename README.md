@@ -328,7 +328,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   mais marcantes dela (uma até cinco cartas, duas num booster, três a partir de trinta): a mais rara que ainda não virou
   monstrinho (no empate, a mais valiosa) e as seguintes de preferência de outra cor. São elas que decidem o monstrinho:
   as mesmas cartas dão sempre o mesmo, em qualquer conta e em qualquer pipeline. As que ficam de fora puxam a sorte: a raridade (comum ★, incomum, raro, épico, lendário ★★★★★, que dá mais
-  forças, mais talento e mais dias de vida) e o brilho. Uma carta escaneada sozinha sai comum; uma abertura grande ou
+  forças no começo, mais talento no treino, mais força a cada nível (+1 no comum, +2 no épico, +2,5 no lendário) e mais
+  dias de vida) e o brilho (só a aparência). Uma carta escaneada sozinha sai comum; uma abertura grande ou
   um cadastro grande dão chance de lendário. O diálogo mostra a chance de cada raridade em cada pipeline. Cada
   pipeline vira um monstrinho uma vez, e a carta escolhida fica travada na conta (se sair de novo em outra pipeline,
   o cardline pula ela). A revelação é o ovo balançando, rachando e o clarão na cor da raridade.

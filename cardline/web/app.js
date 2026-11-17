@@ -4868,6 +4868,9 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
     ['Forma', p.form_label ? `${esc(p.form_label)}${p.form2_label ? ` <small>com traços de ${esc(p.form2_label)}</small>` : ''} <small>pelo que mais treinou</small>` : later],
     ['Criação', p.style_label ? `${esc(p.style_label)} <small>pelo jeito como foi cuidado</small>` : later],
     ...(p.rare_form ? [['Forma rara', `${esc(p.rare_form.label)} <small>${esc(p.rare_form.text)}</small>`]] : []),
+    ...(p.rarity_info ? [['Raridade', `${esc(p.rarity_label)} ${PET_STARS(p.stars)} <small>${p.rarity_info.talent
+      ? `+${nint(p.rarity_info.talent)} de talento em cada força (o treino rende mais), +${nint(p.rarity_info.level)} em todas as forças a cada nível (o comum ganha +1) e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.`
+      : 'Cada nível dá +1 em todas as forças; os mais raros ganham mais a cada nível e treinam melhor.'}</small>`]] : []),
     ['Idade', `${plural(p.days, 'dia', 'dias')}${p.old ? ' <small>já está velhinho</small>' : ''}`],
     ...(!d.mine && p.gear ? [['Usa', esc(p.gear)]] : []),
     ['Elemento', `${esc(petElement(p))} <small>${esc(e.text)}</small>${e.strong.length ? ` <small>Forte contra ${esc(petAnd(e.strong))}; fraco contra ${esc(petAnd(e.weak))}.</small>` : ''}`],

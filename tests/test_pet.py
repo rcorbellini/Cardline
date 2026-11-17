@@ -922,6 +922,21 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     # a tela mostra o nível, o caminho até o próximo e o que dá experiência
     level = pet.view(con, boss.id, boss, now=T0 + 3)["pet"]["level"]
     assert level["n"] == 5 and level["from"] == pet.xp_for(5) and level["to"] == pet.xp_for(6) and level["xp"]["treino"] == 6
+    # a raridade vale em cada nível: o épico ganha +2 por nível, e o incomum não perde a fração (1,25 por nível)
+    assert [pet.level_gain("incomum", n) for n in (1, 2, 5, 9)] == [0, 1, 5, 10] and pet.level_gain("epico", 80) == 158
+    patch_state(con, pet_id, rarity="epico", xp=pet.xp_for(6) - 1, level=5, energy=100.0)
+    before = state_of(con, pet_id)["stats"]
+    pet.act(con, boss.id, "brincar", "bola", now=T0 + 4)
+    assert all(state_of(con, pet_id)["stats"][k] == v + 2 for k, v in before.items())
+    shown = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]
+    assert shown["level"]["gain"] == 2 and shown["rarity_info"] == {"talent": .4, "level": 2.0, "days": 12}
+    # quem nasceu raro antes da regra recebe a diferença dos níveis que já passou, uma vez só
+    stats = dict.fromkeys(pet.STATS, 100)
+    patch_state(con, pet_id, rarity="lendario", level=41, xp=pet.xp_for(41), stats=stats, rarity_v=0)
+    pet.view(con, boss.id, boss, now=T0 + 6)  # a leitura sem mudança não grava: o que vale é o estado aberto
+    opened = pet._stored(row_of(con, pet_id), T0 + 6)
+    assert opened["stats"] == dict.fromkeys(pet.STATS, 100 + 60) and opened["rarity_v"] == pet.RARITY_V
+    assert pet._upgrade(row_of(con, pet_id), opened, T0 + 6)["stats"] == opened["stats"]  # de novo, nada a mais
 
 
 def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, people):

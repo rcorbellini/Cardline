@@ -377,13 +377,17 @@ LIVE = "retired_at IS NULL AND stash IS NULL"  # o bichinho ativo: nem no salão
 PULL_MAX = 3
 RESERVE = 12  # quantos cabem na reserva (onde o tempo não passa)
 LUCK_SCALE = 30.0  # quantas cartas de fora fazem a sorte chegar a 63%
-MON_RARITIES = {  # a raridade do monstrinho: as estrelas, o quanto multiplica as forças do começo, o talento a mais e os dias de vida a mais
-    "comum": {"label": "Comum", "stars": 1, "boost": 1.0, "talent": 0.0, "days": 0},
-    "incomum": {"label": "Incomum", "stars": 2, "boost": 1.15, "talent": .05, "days": 3},
-    "raro": {"label": "Raro", "stars": 3, "boost": 1.35, "talent": .1, "days": 7},
-    "epico": {"label": "Épico", "stars": 4, "boost": 1.6, "talent": .2, "days": 12},
-    "lendario": {"label": "Lendário", "stars": 5, "boost": 2.0, "talent": .3, "days": 20},
+# a raridade do monstrinho: as estrelas, o quanto multiplica as forças do começo, o talento a mais (o treino rende mais a
+# vida toda), o quanto cada nível dá em todas as forças (`level`, vezes o LEVEL_GAIN) e os dias de vida a mais. O
+# talento e o nível fazem a raridade crescer com ele, em vez de ser só o empurrão do nascimento (16/11/2026)
+MON_RARITIES = {
+    "comum": {"label": "Comum", "stars": 1, "boost": 1.0, "talent": 0.0, "level": 1.0, "days": 0},
+    "incomum": {"label": "Incomum", "stars": 2, "boost": 1.15, "talent": .1, "level": 1.25, "days": 3},
+    "raro": {"label": "Raro", "stars": 3, "boost": 1.35, "talent": .2, "level": 1.5, "days": 7},
+    "epico": {"label": "Épico", "stars": 4, "boost": 1.6, "talent": .4, "level": 2.0, "days": 12},
+    "lendario": {"label": "Lendário", "stars": 5, "boost": 2.0, "talent": .6, "level": 2.5, "days": 20},
 }
+RARITY_V = 1  # a versão da regra da raridade: os de antes recebem o que os níveis já passados dariam a mais
 
 
 class Limit(Exception):
@@ -397,6 +401,12 @@ def aptitude(seed: int, rarity: str = "comum") -> dict[str, float]:
     rng = random.Random(seed ^ 0xA9717)
     extra = MON_RARITIES.get(rarity, MON_RARITIES["comum"])["talent"]
     return {s: round(rng.uniform(.6, 1.6) + extra, 2) for s in STATS}
+
+
+def level_gain(rarity: str, level: int) -> int:
+    """O que os níveis até `level` deram em cada força (o nível 1 não dá nada). A conta é do total, para a fração do
+    incomum (1,25 por nível) não se perder nível a nível."""
+    return math.floor((max(1, level) - 1) * LEVEL_GAIN * MON_RARITIES.get(rarity, MON_RARITIES["comum"])["level"])
 
 
 def luck(pool: int) -> float:
@@ -619,7 +629,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "trained": dict.fromkeys(STATS, 0.0), "items": dict(START_ITEMS), "coins": START_COINS, "aff": dict(aff or {}),
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
-            "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0,
+            "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0, "rarity_v": RARITY_V,
             "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
             "talents": [], "offers": []}
 
@@ -736,6 +746,12 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if state.get("xp_v") != 2:  # os níveis chegaram depois: a experiência de antes muda de tamanho, na mesma fase
             state["xp"] = _rescale(state.get("xp", 0))
             state["xp_v"], state["level"] = 2, level_of(state["xp"])
+        if state.get("rarity_v") != RARITY_V:  # a raridade passou a valer em cada nível: a diferença dos que ele já passou
+            level = state.get("level") or 1
+            extra = level_gain(state["rarity"], level) - (level - 1) * LEVEL_GAIN
+            for stat in STATS:
+                _gain(state, stat, extra)
+            state["rarity_v"] = RARITY_V
         if "talents" not in state:  # os talentos chegaram depois: os níveis que ele já passou viram ofertas
             state["talents"] = []
             state["offers"] = [{"level": n, "options": petpower.offer(row["seed"], row["element"], n, [])}
@@ -1020,8 +1036,9 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     level, had = level_of(state["xp"]), state.get("level") or 1
     changed = level > had
     if level > had:  # cada nível novo dá força em tudo; a cada cinco, um talento para aprender
+        rarity = state.get("rarity", "comum")
         for stat in STATS:
-            _gain(state, stat, (level - had) * LEVEL_GAIN)
+            _gain(state, stat, level_gain(rarity, level) - level_gain(rarity, had))
         state["level"] = level
         for n in range(had + 1, level + 1):
             if n % petpower.TALENT_EVERY == 0:
@@ -2164,10 +2181,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "bond": round(bond(state)), "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
         "next": {"label": following[0][1], "xp": following[0][2], "level": level_of(following[0][2])} if following else None,
         "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
-                  "gain": LEVEL_GAIN, "xp": XP},
+                  "gain": round(LEVEL_GAIN * MON_RARITIES[state.get("rarity", "comum")]["level"], 2), "xp": XP},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0), "pull": element["pull"] == s,
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2),
                    "game": GAMES[s]["label"]} for s in STATS],
+        "rarity_info": {k: MON_RARITIES[state.get("rarity", "comum")][k] for k in ("talent", "level", "days")},
         "element_info": _element_info(row["element"]),
         "affinity": [{"key": k, "label": ELEMENTS[k]["label"], "value": round(v)} for k, v in aff],
         "sleep_until": _iso(state["sleep_until"]) if asleep(state, now) else None,
