@@ -4970,7 +4970,8 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
       <button type="button" class="linkbtn petall" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button></div>
     <div class="petgroups">${groups}</div>${learned}${petMindHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
-      dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.</p></details></section>`;
+      dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.
+      Quando uma pipeline termina, a rede decide o que ele faz com as cartas: bem cuidado, ele estuda as cartas (o dobro de experiência e de afinidade) ou festeja a carta rara (metade a mais de moedas); com fome, pede um petisco; cansado, cochila e não aproveita. E a pipeline volta para a rede: a carta rara ensina a festejar, a comum ensina a prestar atenção, e a que falha ensina a frustração.</p></details></section>`;
 }
 // -- o mapa (a aba Lugares): o mundo visto de cima, desenhado aqui pixel a pixel (as montanhas e o Pico, o vulcão, a mata,
 //    os penhascos da gruta, a pedreira, a praça, o rancho, o campo, a praia, o mar e os caminhos), com o tempo de cada

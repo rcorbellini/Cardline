@@ -543,7 +543,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá.
 - **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
   carta rara (a partir de US$ 10 ou das raridades altas), uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
-  uma pipeline roda, ele fica olhando; a que falha o deixa emburrado.
+  uma pipeline roda, ele fica olhando; a que falha o deixa emburrado. A rede decide o que ele faz com as cartas que
+  chegam: bem cuidado, estuda as cartas (o dobro de experiência e de afinidade) ou festeja a carta rara (metade a mais
+  de moedas e alegria); com fome, pede um petisco a mais; cansado ou triste, não aproveita. E a pipeline volta para a
+  rede: a carta rara ensina a festejar, a comum ensina a prestar atenção, e a que falha ensina a frustração.
 - **Cabeça:** na aba Treino, o monitor da rede (354 neurônios que disparam): os sentidos, o humor e a ação, com a taxa
   de cada grupo e os disparos no tempo, e "O que aprendeu" (as ligações que os cuidados mudaram).
 - **Liga da semana** (em cima da Turma): desafiar e vencer vale 3 pontos, perder vale 1 e segurar quem desafia vale 1. A

@@ -2120,6 +2120,51 @@ bilhões) não diziam nada.
   - **A liga:** o "primeiro lugar da semana" da proposta virou a divisão Diamante, porque a liga paga por pontos, não
     por posição (ninguém perde o prêmio porque o amigo jogou mais).
 
+## O teto do item, o saque no muro, elevar, refazer os talentos e a reação às pipelines (17/11/2026)
+
+- **O teto do item e o saque no muro (aprovados pelo dono).** A análise está em `docs/balanceamento-bichinho.md`.
+  - **O teto:** o item nasce no máximo em 5 × o nível do bichinho (`petgear.CAP_K`), em todas as fontes. A ideia é do
+    dono.
+  - **O saque no muro:** segurando o muro, a chance de item a cada 30 rodadas sobe de 0,4% para 12% (`FARM_GEAR_CAP`),
+    uns 3,5 por dia. O item sai no recorde mais o começo da fronteira, até o teto, e entra na garantia do épico.
+  - **A estreia é na temporada 1** (`CAP_FROM`, 23/11/2026), quando a defesa zera para todo mundo.
+  - **Por quê:** com os seis lugares, o item do nível N levava o time além de N, e o muro fugia. Com um item só (até
+    16/11), o muro parava, porque no muro quase não caía item. O teto prende o item ao nível do bichinho, e o saque
+    garante que o item do teto novo chegue.
+  - **O que a simulação mostra:** o muro anda todos os dias. Ninguém mexeu nos seis lugares nem na experiência da
+    defesa: o dono recusou a média geométrica e o requisito pela força.
+- **Elevar (o épico que não se descarta).** O dono: as melhorias no item quase não compensam, porque vale esperar um de
+  nível mais alto, e quase todo item que cai fica insignificante.
+  - **Como funciona:** elevar leva o item ao nível de um comum, incomum ou raro mais alto do baú (`petgear.fuel`). O
+    combustível some; o refino, o efeito, o conjunto e a pedra do item ficam.
+  - **O que custa:** pó (o da raridade do item, mais um tanto a cada cem níveis) e moedas.
+  - **Por quê:** o refino e o efeito acompanham o item para sempre, e todo item de nível alto que cai vira combustível,
+    pela raridade ou pelo nível. É o que o Diablo IV fez na temporada 4: o progresso no muro vem da forja, e o que se
+    investe num item não se perde.
+  - **O épico e o lendário nunca viram combustível sozinhos.** O combustível é escolhido pelo cardline (o de nível mais
+    alto, da raridade mais baixa), para ninguém perder um épico por engano.
+- **Refazer os talentos.** Os talentos de cinco em cinco níveis se esquecem, e cada nível alcançado volta como
+  oferta, com um sorteio novo (`petpower.offer`, `redo`).
+  - **O preço:** o primeiro de cada temporada é grátis; depois, 100 moedas por nível, o dobro a cada vez na mesma
+    temporada (como o Diablo IV e o World of Warcraft, que encarecem o refazer seguido).
+  - **As escolhas únicas não se refazem.** Elas são "para sempre" desde o começo, e a tela pede confirmação por isso.
+    Se o dono quiser, elas entram no refazer.
+  - **O teimoso** escolhe sozinho de novo, como sempre.
+- **A reação às pipelines (a rede usada e retroalimentada).** O dono pediu mais sinergia das pipelines com a rede, nos
+  dois sentidos.
+  - **Usar:** quando a pipeline termina, a rede sente as cartas (a novidade pelo tamanho, a carta rara) junto com as
+    barras dele (`pet.react`), e a expressão que vence decide o que ela rende a mais.
+    - **Festejar** (a carta rara): metade a mais de moedas e alegria.
+    - **Observar** (bem cuidado, sem rara): o dobro de experiência e de afinidade.
+    - **Pedir** (com fome): um petisco a mais.
+    - Cansado ou triste, ele não aproveita.
+  - **Retroalimentar:** o resultado molda a rede (`REACT_MOLD`).
+    - A carta rara reforça "carta rara → brincalhão" e "pipeline rodando → curioso".
+    - A pipeline comum reforça "novidade → curioso" e "pipeline rodando → foco".
+    - A que falha reforça "algo deu errado → frustrado".
+  - **O ciclo:** cuidar bem faz a pipeline render mais, e cada pipeline muda o jeito dele, como o bichinho do Creatures
+    e o do Black & White, que aprendem com o que vivem.
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

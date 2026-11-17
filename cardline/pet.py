@@ -1827,6 +1827,27 @@ def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> N
 
 # --- as pipelines ---------------------------------------------------------------------------------
 
+# a reação à pipeline (17/11/2026, o dono: "mais sinergia com as pipelines e com a rede, usando e retroalimentando"): a
+# rede sente a pipeline que terminou (as cartas novas, a carta rara, a expectativa) junto com as barras dele, e a expressão
+# que vence decide o que ela rende a mais. Depois, o resultado molda a rede (`REACT_MOLD`): a carta rara ensina a festejar,
+# a pipeline comum ensina a prestar atenção, a falha ensina a frustração. Quem abre muito e cuida bem cria um bichinho que
+# aproveita mais as pipelines
+REACT = {
+    "festeja": "festejou as cartas: metade a mais de moedas e alegria",
+    "observa": "estudou as cartas: o dobro de experiência e de afinidade",
+    "pede": "pediu um petisco no meio das cartas, e ganhou",
+}
+REACT_MOLD = {"rara": {"raridade>brincalhao": .03, "trabalho>curioso": .02}, "comum": {"novidade>curioso": .015, "trabalho>foco": .01},
+              "falha": {"falha>frustrado": .03}}
+
+
+def react(row: sqlite3.Row, state: dict, run_id: int, n_cards: int, find: bool, now: float) -> str | None:
+    """O que a rede faz com a pipeline que terminou: a expressão que vence (`EXPRESS`), com a mesma pipeline dando sempre
+    a mesma reação para o mesmo estado."""
+    felt = senses(state, now, novidade=.25 if find else _clamp(.2 + n_cards / 60, 0, .7), raridade=1.0 if find else 0.0)
+    return _brain(row, state, felt, run_id * 13 + 5, ms=200).winner(petbrain.EXPRESS)
+
+
 def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """Passa para o bichinho as pipelines da pessoa que terminaram (ou falharam) desde que ele nasceu, uma vez cada: a
     comida da cor das cartas, as moedas, a afinidade e, com carta rara, a iguaria. Devolve se algo mudou."""
@@ -1845,6 +1866,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
                 state["expect"] = petbrain.expect(state["expect"], False)
                 state["joy"] = _clamp(state["joy"] - 4)
                 _stim(state, "falha", .8, now)
+                _mold(state, REACT_MOLD["falha"], 1.0)
             continue
         cards = _run_cards(con, run["id"])
         try:
@@ -1869,13 +1891,24 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             elif roll < EPIC_FIND:
                 got["bolo"] += 1
         coins = 4 + min(8, len(cards) // 8) + (8 if find else 0)
-        drop = petgear.make(luck, 1 + min(GEAR_LEVEL, len(cards) // 3), 1 if find else 0) if find or luck.random() < GEAR_FIND else None
+        drop = petgear.make(luck, 1 + min(GEAR_LEVEL, len(cards) // 3), 1 if find else 0, None, petgear.cap(level_of(state["xp"]), now)) \
+            if find or luck.random() < GEAR_FIND else None
         if find and luck.random() < ACAI_FIND:
             got["acai"] += 1
+        did = react(row, state, run["id"], len(cards), find, now)  # a rede decide o que ele faz com as cartas
+        xp, aff_k = XP["pipeline"], 1.0
+        if did == "festeja":
+            coins = round(coins * 1.5)
+        elif did == "observa":
+            xp, aff_k = 2 * XP["pipeline"], 2.0
+        elif did == "pede":
+            got[by_element[found.most_common(1)[0][0]] if found else "biscoito"] += 1
         items = ", ".join(f"{n} {ITEMS[k]['label'].lower()}" for k, n in got.items())
         text = f"A pipeline #{run['id']} terminou: {items} e {coins} moedas" + (" (saiu carta rara)" if find else "")
         if drop:
             text += f". No meio das cartas: {petgear.name(drop)} ({petgear.RARITIES[drop['rarity']]['label'].lower()}, nível {drop['level']})"
+        if did in REACT:
+            text += f". {row['name']} {REACT[did]}"
         if not _event(con, row, "run", text + ".", now, ref, link):
             continue
         if drop:
@@ -1885,12 +1918,15 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         _stash_nectar(con, row, state)  # o néctar fica guardado na conta
         state["coins"] += coins
         for key, n in found.items():  # as cores das cartas puxam o elemento dele
-            state["aff"][key] = round(state["aff"].get(key, 0.0) + min(4.0, n / 3), 2)
+            state["aff"][key] = round(state["aff"].get(key, 0.0) + aff_k * min(4.0, n / 3), 2)
         if row["element"] in found:  # as cartas do elemento dele o fortalecem
             _gain(state, ELEMENTS[row["element"]]["pull"], min(5, found[row["element"]]))
-        state["xp"] += XP["pipeline"]
+        if did == "festeja":
+            state["joy"] = _clamp(state["joy"] + 12)
+        state["xp"] += xp
         state["expect"] = petbrain.expect(state["expect"], True)
         _stim(state, "raridade" if find else "novidade", 1.0 if find else .8, now)
+        _mold(state, REACT_MOLD["rara" if find else "comum"], 1.0)  # o resultado volta para a rede
     if runs:
         _grow(con, row, state, before, now)
     return bool(runs)

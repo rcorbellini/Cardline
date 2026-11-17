@@ -505,14 +505,19 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
     luck = {k: n for k, n in state["items"].items() if pet.ITEMS[k].get("rarity")}
     assert {k: n for k, n in state["items"].items() if k not in luck} == {"biscoito": 3, "pimenta": 1, "castanha": 1, "iguaria": 1, "guarana": 1}
     assert set(luck) <= {"pimenta_dragao", "acai", "bolo", "nectar"}
-    assert (state["coins"], state["xp"]) == (pet.START_COINS + 12, pet.XP["pipeline"])
+    # a rede sentiu a carta rara e festejou: metade a mais das 12 moedas, e a carta rara ensina a festejar (a rede muda)
+    assert (state["coins"], state["xp"]) == (pet.START_COINS + 18, pet.XP["pipeline"]) and "festejou as cartas" in view["diary"][0]["text"]
+    assert state["learned"]["raridade>brincalhao"] > 0 and state["learned"]["trabalho>curioso"] > 0
     assert state["stats"]["forca"] == force + 2 + pet.LEVEL_GAIN * (state["level"] - 1)  # duas cartas do elemento dele (e o nível novo)
     assert state["aff"]["brasa"] == aff["brasa"] + round(2 / 3, 2) and state["aff"]["rocha"] == round(1 / 3, 2)
     assert view["pet"]["coins"] == state["coins"]
-    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "12 moedas" in view["diary"][0]["text"]
+    assert view["diary"][0]["link"] == f"#/pipelines/{rare}" and "iguaria" in view["diary"][0]["text"] and "18 moedas" in view["diary"][0]["text"]
     assert view["pet"]["mood"]["express"] == "festeja" and "rara" in view["pet"]["mood"]["text"]
     pet.view(con, boss.id, boss)  # outra leitura, ou a pipeline reprocessada: nada a mais
     assert state_of(con, pet_id)["items"]["biscoito"] == 3
+    # sem carta rara, a novidade deixa a mesma rede curiosa: ela estuda as cartas (o dobro de experiência)
+    patch_state(con, pet_id, stim={})
+    assert pet.react(row_of(con, pet_id), state_of(con, pet_id), 999, 10, False, T0) == "observa"
     # quem olha de fora não alimenta o bichinho dos outros
     done_run(settings, con, boss.id, RUBY, name="c.mp4")
     pet.view(con, boss.id, people[3])
