@@ -2089,7 +2089,18 @@ bilhões) não diziam nada.
   entre quem se vê, e uma divisão por posição pagaria a mesma luta em tabelas diferentes. O prêmio da semana que passou
   chega uma vez só, na primeira vez que a pessoa abre o bichinho na semana seguinte (`petleague.settle`, com a semana
   paga no estado dele).
-- A etapa 8: a fazer.
+- **Etapa 8, a tela — feita (17/11/2026).** A comida do Cuidar vira grade (três por linha, o ícone, o nome e quanto tem;
+  o que cada uma faz fica dobrado embaixo, para não voltar à rolagem). A Ficha abre com o desenho das forças: um
+  hexágono numa cor só, a do texto, com o treino cheio e o que os itens somam em volta, mais claro, e os números na
+  ponta de cada eixo. A forma diz o estilo de relance, e a legenda diz o forte e o fraco (ou "parelhas"). O rancho ganha
+  o baú ao lado da casa (`PET_DECOR_ART.bau`, posto em `petLayout`): tocar nele abre o baú de equipamentos. Tocar no
+  cristal do Forte abre a Defesa. Mais passa a ter Diário, Reserva, Álbum e Salão: antes a Reserva juntava os três. Os
+  textos de "como funciona" no fim dos painéis (14) ficam dobrados num "Como funciona"; os avisos de estado e os
+  vazios continuam à vista. As telas novas das outras etapas já estavam no lugar: a forja no baú, o covil em Lugares,
+  a temporada na Defesa e a liga na Turma.
+- **As oito etapas estão feitas.** O que fica para observar com o uso: o ritmo da subida com a essência na virada de
+  23/11, os graus do covil que as contas de verdade alcançam e se os conjuntos de golpe precisam de mais força fora do
+  covil.
 
 ## Em aberto (do dono)
 

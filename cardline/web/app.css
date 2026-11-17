@@ -2291,6 +2291,30 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petforge span { color: var(--muted); font-size: 12px; }
 .petstone { margin: 0 0 8px; font-size: 13px; }
 .petchestmore .petforge, .petchestmore .petstone { flex-basis: 100%; }
+/* a comida em grade (17/11/2026): três por linha, o ícone em cima, o nome e quanto tem; a rara com a borda da raridade */
+.petfoodgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
+@media (min-width: 640px) { .petfoodgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.petfoodtile { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 0; border-radius: 12px; font: inherit; color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--text) 6%, transparent); min-width: 0; }
+.petfoodtile b { font-size: 13px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.petfoodtile small { font-size: 11px; color: var(--muted); }
+.petfoodtile .petfoodtaste { font-size: 10px; }
+.petfoodtile:disabled { opacity: .45; cursor: default; }
+.petfoodtext { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.petfoodtext b { color: var(--text); }
+/* o desenho das forças (17/11/2026): uma cor só (a do texto), o treino cheio e os itens em volta, mais claros; a grade
+   recua, e os números ficam na cor do texto */
+.petradar { margin: 4px auto 8px; max-width: 280px; }
+.petradar svg { display: block; width: 100%; height: auto; overflow: visible; }
+.petradargrid { fill: none; stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 1; }
+.petradarbase { fill: color-mix(in srgb, var(--text) 18%, transparent); stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
+.petradarbonus { fill: color-mix(in srgb, var(--text) 10%, transparent); stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 2; stroke-dasharray: 4 3; stroke-linejoin: round; }
+.petradarlabel { font-size: 11px; fill: var(--muted); }
+.petradarlabel tspan { fill: var(--text); font-weight: 600; }
+.petradar figcaption { text-align: center; margin-top: 2px; }
+.petradarkey { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 2px; }
+.petradarkey.base { background: color-mix(in srgb, var(--text) 18%, transparent); border: 2px solid var(--text); }
+.petradarkey.bonus { background: color-mix(in srgb, var(--text) 10%, transparent); border: 2px dashed color-mix(in srgb, var(--text) 45%, transparent); }
 /* a liga da semana (17/11/2026): a posição, o bichinho, os pontos e a divisão; a sua linha fica marcada */
 .petleague { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
 .petleague li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; }

@@ -1067,8 +1067,8 @@ function renderRankings() {
 // Mais. O que aparece embaixo é o do botão escolhido, e as sub-abas dele (`PET_SUBS`) separam o que antes rolava junto
 const PET_MODES = { cuidar: 'Cuidar', treino: 'Treinar', lugares: 'Lugares', ficha: 'Ficha', mais: 'Mais' };
 const PET_SUBS = { lugares: { mapa: 'Mapa', defesa: 'Defesa', chefao: 'Chefão', turma: 'Turma' }, ficha: { resumo: 'Resumo', talentos: 'Talentos', itens: 'Itens', lacos: 'Laços' },
-  mais: { diario: 'Diário', reserva: 'Reserva' } };
-const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['mais', 'reserva'], diario: ['mais', 'diario'], cuidar: ['cuidar'],
+  mais: { diario: 'Diário', reserva: 'Reserva', album: 'Álbum', salao: 'Salão' } };  // a Reserva separada (17/11/2026): o álbum e o salão têm a aba deles
+const PET_ABA = { ficha: ['ficha', 'resumo'], treino: ['treino'], lugares: ['lugares', 'mapa'], reserva: ['mais', 'reserva'], diario: ['mais', 'diario'], album: ['mais', 'album'], salao: ['mais', 'salao'], cuidar: ['cuidar'],
   mapa: ['lugares', 'mapa'], defesa: ['lugares', 'defesa'], chefao: ['lugares', 'chefao'], turma: ['lugares', 'turma'], talentos: ['ficha', 'talentos'], itens: ['ficha', 'itens'], lacos: ['ficha', 'lacos'] };  // o ?aba= dos avisos
 let petTab = store.get('pettab', 'cuidar');
 const petSub = Object.assign({ lugares: 'mapa', ficha: 'resumo', mais: 'diario' }, store.get('petsub', {}));
@@ -2308,6 +2308,12 @@ const PET_PROPS = {  // cada coisa do cenário, desenhada a partir do pé dela (
 };
 // -- os itens do rancho (petranch.py): o desenho de cada um, a partir do pé (x no meio, y embaixo); t anda nos que mexem
 const PET_DECOR_ART = {
+  bau(c, x, y) {  // o baú do equipamento (17/11/2026), no canto do rancho: tocar nele abre o baú
+    petPx(c, '#2a180c', x - 8, y - 10, 16, 10); petPx(c, '#7a4a22', x - 7, y - 9, 14, 8); petPx(c, '#9c6234', x - 7, y - 9, 14, 3);
+    petPx(c, '#5c3418', x - 7, y - 6, 14, 1); petPx(c, '#c8962e', x - 8, y - 7, 16, 1);
+    petPx(c, '#f2c14e', x - 1, y - 7, 2, 3); petPx(c, '#5a3a10', x, y - 5, 1, 1);
+    petPx(c, '#00000033', x - 8, y, 16, 1);
+  },
   cama(c, x, y) {
     petPx(c, '#3a2414', x - 10, y - 7, 20, 7); petPx(c, '#8a5f3a', x - 9, y - 6, 18, 4);
     petPx(c, '#5a3a20', x - 10, y - 11, 2, 11); petPx(c, '#5a3a20', x + 8, y - 9, 2, 9);
@@ -2460,6 +2466,7 @@ function petLayout(key, W, grave = false, decor = []) {  // as coisas do lugar, 
   for (const [kind, fx, y] of s.features || []) add(kind, fx * W, y);
   if (s.fence) for (let x = W * .5; x < W - 14; x += 12) add('fence', x, 44);
   if (grave) add('grave', W * .5 - 22, 70);
+  if (key === 'rancho' && !grave) props.push({ kind: 'bau', x: Math.round(W * PET_CHEST_AT[0]), y: PET_CHEST_AT[1], r: 0, decor: true });  // o baú, no canto
   for (const d of decor) {  // os itens do rancho
     const at = slots[d.slot - 1];
     if (at && PET_DECOR_ART[d.key]) props.push({ kind: d.key, x: Math.round(at[0]), y: at[1], r: 0, decor: true, use: d.use });
@@ -3461,6 +3468,7 @@ const PET_ROAD = [[-.05, .66], [.22, .66], [.22, .48], [.52, .48], [.52, .8], [.
 const PET_ROADS = { praca: ['#b8aa88', '#dccfae', '#eadfc4'], vulcao: ['#241818', '#3a2a2a', '#4e3a38'], praia: ['#b49a62', '#d2b97e', '#e6d29c'],
   bosque: ['#5a4228', '#7e6040', '#9a7a52'], pico: ['#9aa6b2', '#dfe6ec', '#f6f9fb'], gruta: ['#1c1830', '#2e2848', '#40385e'],
   pedreira: ['#7e6a48', '#a08a64', '#bcaa84'], forte: ['#3a3640', '#5e5a66', '#7a7684'] };
+const PET_CHEST_AT = [.32, 47];  // o baú do rancho, ao lado da casa (x em fração da largura, y do pé)
 // o Forte: quatro caminhos, das beiradas até o cristal no meio (o servidor anda de 0 a 100 do lado de fora até o meio)
 const PET_FORTS = new Set(['forte']);
 const PET_SURVIVAL = new Set(['bosque', 'abismo']);  // a sobrevivência (petdefense.SURVIVAL): as levas vêm de todos os lados e mordem o time, no meio
@@ -4554,11 +4562,13 @@ function petHudHtml(d) {  // por cima da cena: o lugar, a hora e as moedas (que 
 function petMenuHtml(p, kind) {  // os tipos do cuidado escolhido: cada comida, carinho, bronca e brincadeira mexe nele de um jeito
   const row = (act, key, label, text, side = '', off = false, icon = '', rar = '') => `<button type="button" class="petopt${petRar(rar)}" data-pet-act="${act}" data-arg="${key}"${off ? ' disabled' : ''}>
     ${icon}<span class="petoptname"><b>${esc(label)}</b><small>${esc(text)}</small></span>${side ? `<span class="petoptside">${side}</span>` : ''}</button>`;
-  if (kind === 'comer') {  // as seis primeiras à vista; o resto dobrado (a sacola cresce, e o Cuidar não pode virar rolagem)
-    const food = p.items.filter(x => x.free || x.n).map(x => row('comer', x.key, x.label, x.text, `${petRarChip(x.rarity, x.rarity_label)}${x.taste ? `<span>${esc(x.taste)}</span>` : ''}<span class="num">${x.free ? 'sempre tem' : `tem ${nint(x.n)}`}</span>`, false, petFoodImg(x.key), x.rarity));
-    return `<div class="petmenu" role="group" aria-label="O que dar de comer">${food.slice(0, 6).join('')}
-    ${food.length > 6 ? `<details class="petmore petfoodmore"><summary>Mais ${plural(food.length - 6, 'comida', 'comidas')}</summary><div class="petmenu">${food.slice(6).join('')}</div></details>` : ''}
-    <p class="petmenufoot">As outras comidas vêm das pipelines, dos lugares e da <button type="button" class="linkbtn" data-pet-shop>feira</button>. As raras não se vendem: vêm da sorte.</p></div>`;
+  if (kind === 'comer') {  // a sacola em grade (17/11/2026): o ícone, o nome e quanto tem, três por linha; o que cada uma faz fica dobrado embaixo
+    const have = p.items.filter(x => x.free || x.n);
+    const tile = x => `<button type="button" class="petfoodtile${petRar(x.rarity)}" data-pet-act="comer" data-arg="${x.key}" aria-label="${esc(`${x.label}: ${x.text}`)}">
+      ${petFoodImg(x.key)}<b>${esc(x.label)}</b><small class="num">${x.free ? 'sempre' : `× ${nint(x.n)}`}</small>${x.taste ? `<small class="petfoodtaste">${esc(x.taste)}</small>` : ''}</button>`;
+    return `<div class="petfoodgrid" role="group" aria-label="O que dar de comer">${have.map(tile).join('')}</div>
+    <details class="petmore petfoodmore"><summary>O que cada uma faz</summary><ul class="petfoodtext">${have.map(x => `<li><b>${esc(x.label)}</b> ${petRarChip(x.rarity, x.rarity_label)} ${esc(x.text)}</li>`).join('')}</ul></details>
+    <p class="petmenufoot">As outras comidas vêm das pipelines, dos lugares e da <button type="button" class="linkbtn" data-pet-shop>feira</button>. As raras não se vendem: vêm da sorte.</p>`;
   }
   const list = p.cares[kind] || [], label = { carinho: 'Que carinho fazer', bronca: 'Que bronca dar', brincar: 'Do que brincar' }[kind];
   return `<div class="petmenu" role="group" aria-label="${label}">${list.map(x => row(kind, x.key, x.label, x.text, x.stat ? `<span>${esc(x.stat)}</span>` : '')).join('')}</div>`;
@@ -4641,6 +4651,25 @@ function petXpHtml(p, mine = false) {  // a experiência: o nível, o quanto fal
     <span class="petxphead"><b>Nível ${nint(L.n)}</b><small class="num">${nint(done)} de ${nint(span)} XP${p.next ? ` · ${esc(p.next.label)} no nível ${nint(p.next.level)}` : ''}</small></span>
     <span class="petstatbar"><i style="width:${(done / span * 100).toFixed(1)}%"></i></span>${learn}</div>`;
 }
+// o desenho das forças (a Ficha): as seis num hexágono, o treino cheio e o que os itens somam em volta, mais claro. A forma
+// diz o estilo de relance (o tanque puxa vida e defesa; o golpe, força e velocidade; o arcano, a inteligência)
+function petRadarHtml(p) {
+  const S6 = p.stats, n = S6.length, R = 70, C = 100;
+  const top = Math.max(1, ...S6.map(s => s.value + (s.bonus || 0))) * 1.05;
+  const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n, r = R * v / top; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+  const poly = vals => vals.map((v, i) => pt(i, v).map(x => x.toFixed(1)).join(',')).join(' ');
+  const rings = [.25, .5, .75, 1].map(k => `<polygon points="${poly(S6.map(() => top * k))}" class="petradargrid"/>`).join('');
+  const spokes = S6.map((_, i) => { const [x, y] = pt(i, top); return `<line x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="petradargrid"/>`; }).join('');
+  const labels = S6.map((s, i) => { const [x, y] = pt(i, top * 1.2), dx = x - C, anchor = dx > 20 ? 'start' : dx < -20 ? 'end' : 'middle';
+    return `<text x="${x.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="petradarlabel">${esc(s.label)}<tspan x="${x.toFixed(1)}" dy="13" class="num">${nint(s.value + (s.bonus || 0))}</tspan></text>`; }).join('');
+  const hasBonus = S6.some(s => s.bonus);
+  const tot = s => s.value + (s.bonus || 0), strong = [...S6].sort((a, b) => tot(b) - tot(a));
+  const even = tot(strong[0]) - tot(strong[n - 1]) < tot(strong[0]) * .06;
+  return `<figure class="petradar"><svg viewBox="-34 -6 268 220" role="img" aria-label="${esc(S6.map(s => `${s.label} ${s.value + (s.bonus || 0)}`).join(', '))}">
+      ${rings}${spokes}${hasBonus ? `<polygon points="${poly(S6.map(s => s.value + (s.bonus || 0)))}" class="petradarbonus"/>` : ''}
+      <polygon points="${poly(S6.map(s => s.value))}" class="petradarbase"/>${labels}</svg>
+    <figcaption class="kvnote">${hasBonus ? '<span class="petradarkey base"></span>treino <span class="petradarkey bonus"></span>com os itens · ' : ''}${even ? 'As forças estão parelhas.' : `O forte: ${esc(strong[0].label.toLowerCase())} e ${esc(strong[1].label.toLowerCase())}; o fraco: ${esc(strong[n - 1].label.toLowerCase())}.`}</figcaption></figure>`;
+}
 function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e o elemento puxa uma e segura outra
   const top = Math.max(60, ...p.stats.map(s => s.value)) * 1.1;
   const sub = s => [...(mine ? [s.game] : []), `talento ${s.talent}`, ...(s.pull ? ['o elemento puxa'] : s.damp ? ['o elemento segura'] : []),
@@ -4667,7 +4696,7 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
     ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.effect.label)}</b>
       <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small></span></li>`).join('')}</ul>` : ''}
     <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
-    <p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), das expedições, das pipelines e do ferreiro da feira; a forja refina com pó, e o baú fica quando o bichinho se vai.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), das expedições, das pipelines e do ferreiro da feira; a forja refina com pó, e o baú fica quando o bichinho se vai.</p></details></section>`;
 }
 const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
 async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
@@ -4754,7 +4783,7 @@ function petPowerHtml(p) {  // o poder dele e com quem ele combina (os combos qu
       ? `Tempero: como arcano, na defesa o poder leva ${nint(w.spice.share)}% do efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}).`
       : `Tempero: se ele pender para o arcano (mais talentos de arcano que de tanque ou de golpe), na defesa o poder leva ${nint(w.spice.share)}% do efeito de ${esc(w.spice.power)}, do segundo elemento (${esc(w.spice.element)}).`}</p>` : ''}
     ${kvHead('Combos')}<ul class="petshoplist petpersona">${rows}</ul>
-    <p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, os dois soltam juntos: o combo soma a força dos dois e tem o efeito do par.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quando ele solta o poder perto de um amigo do time que já está com o poder pela metade, os dois soltam juntos: o combo soma a força dos dois e tem o efeito do par.</p></details></section>`;
 }
 // -- os ícones dos talentos e das escolhas únicas (9×9, em pixels): cada escolha tem o seu desenho, num medalhão na cor da
 //    raridade dela (o talento comum, o raro e o épico; a escolha única, dourada). É a cara de cada escolha, na oferta e na ficha
@@ -4844,8 +4873,8 @@ function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e a
     ${builds}${unique}${offer}
     ${paths ? `${kvHead('Escolhas únicas')}<ul class="petshoplist petpersona">${paths}</ul>` : ''}
     ${learned ? `${kvHead('Aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
-    <p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
-      A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
+      A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -4859,8 +4888,8 @@ function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e o
     ${partners ? `${kvHead('Parceiros')}<ul class="petshoplist petpersona">${partners}</ul>` : ''}
     ${rivals ? `${kvHead('Rivais')}<ul class="petshoplist petpersona">${rivals}</ul>` : ''}
     ${partners || rivals ? '' : '<p class="kvnote">Ainda nenhum laço.</p>'}
-    <p class="kvnote">Quem faz combo junto na defesa cria laço (${esc(steps)} combos), e o combo dos dois sai mais forte e com o nome deles.
-      Quem vence o seu numa luta vira rival: eles se provocam quando se encontram, e vencer o rival é a revanche.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem faz combo junto na defesa cria laço (${esc(steps)} combos), e o combo dos dois sai mais forte e com o nome deles.
+      Quem vence o seu numa luta vira rival: eles se provocam quando se encontram, e vencer o rival é a revanche.</p></details></section>`;
 }
 function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase, a forma, o elemento) e o jeito com que nasceu; `part` é a sub-aba
   const p = d.pet, e = p.element_info, later = '<span class="muted">vem com o crescimento</span>';
@@ -4881,6 +4910,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
     ...(p.wins + p.losses ? [['Lutas', `${plural(p.wins, 'vitória', 'vitórias')} e ${plural(p.losses, 'derrota', 'derrotas')}`]] : []),
   ];
   const sheet = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ficha</h3></div>
+      ${petRadarHtml(p)}
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <p class="kvnote">O primeiro elemento é a natureza dele: vem das cartas de que nasceu e não muda (o poder, a força que ele puxa, as formas raras). O segundo vem da afinidade, com o que ele come, as cartas das pipelines e o rancho: dá a cor e o tempero do poder. A forma muda a cada fase.</p></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
@@ -4932,8 +4962,8 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cabeça</h3><span class="kindchip">${fresh ? 'no último treino' : 'agora'}</span>
       <button type="button" class="linkbtn petall" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button></div>
     <div class="petgroups">${groups}</div>${learned}${petMindHtml(p)}
-    <p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
-      dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
+      dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.</p></details></section>`;
 }
 // -- o mapa (a aba Lugares): o mundo visto de cima, desenhado aqui pixel a pixel (as montanhas e o Pico, o vulcão, a mata,
 //    os penhascos da gruta, a pedreira, a praça, o rancho, o campo, a praia, o mar e os caminhos), com o tempo de cada
@@ -5333,9 +5363,9 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     </dl>
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul></details>
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p>
-    <p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, ${d.survival
-        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
+        ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;
 }
 // -- a temporada (petdefense.season_view): qual é, quanto falta, a essência e, dobrados, os recordes das que passaram
 const petDays = ts => Math.max(0, Math.ceil((ts * 1000 - Date.now()) / 864e5));
@@ -5403,7 +5433,7 @@ function petLairHtml(p) {
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Chefão${here ? ` ${esc(PET_OF[here.place] || '')}` : ''}</h3>${here ? `<span class="kindchip">grau ${PET_ROMAN[here.open]} aberto</span>` : ''}</div>
     ${week}${lair}
     <details class="petmore"><summary>Todos os chefões</summary><ul class="petshoplist petlairlist">${list}</ul></details>
-    <p class="kvnote">O grau I tem a força do nível 20 da defesa; o X, a do 650. A vida é fixa: o X é quase impossível e continua assim. Um alvo só: o golpe (o crítico acha a fresta da casca) rende aqui, e o tanque segura a mordida.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">O grau I tem a força do nível 20 da defesa; o X, a do 650. A vida é fixa: o X é quase impossível e continua assim. Um alvo só: o golpe (o crítico acha a fresta da casca) rende aqui, e o tanque segura a mordida.</p></details></section>`;
 }
 function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a vida, quem mais bateu e como ajudar
   const e = p.event;
@@ -5421,7 +5451,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
     <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
     ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
-    <p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo, às vezes o néctar, e o visual do chefão, que não se vende.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo, às vezes o néctar, e o visual do chefão, que não se vende.</p></details></section>`;
 }
 function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele volta
   if (!p.trips) return '';
@@ -5438,8 +5468,8 @@ function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele vol
       <small>${petSpans([`${String(t.hours).replace('.', ',')} h para ele`, `${nint(t.energy)} de energia`])}</small></span>
     <button type="button" class="btn ghost small" data-pet-act="expedicao" data-arg="${t.key}"${young || p.asleep || p.needs.energy < t.energy ? ' disabled' : ''}>Mandar</button></li>`).join('');
   return `<section class="panel tradegroup petpane">${head}<ul class="petshoplist petpersona">${rows}</ul>
-    <p class="kvnote">${young ? 'As expedições são do jovem em diante. ' : ''}O que ele acha depende do jeito dele: o curioso acha mais coisa rara, o guloso come metade no caminho,
-      o valente enfrenta monstrinhos, o sensível volta mais cedo. As de longe podem trazer o visual que não se vende.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${young ? 'As expedições são do jovem em diante. ' : ''}O que ele acha depende do jeito dele: o curioso acha mais coisa rara, o guloso come metade no caminho,
+      o valente enfrenta monstrinhos, o sensível volta mais cedo. As de longe podem trazer o visual que não se vende.</p></details></section>`;
 }
 function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com o cartão do lugar escolhido; a defesa de onde ele está; e quem está por aí
   if (part === 'defesa') return petDefenseHtml(p) || `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Defesa</h3></div>
@@ -5456,8 +5486,8 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
       aria-label="O mapa dos lugares${p.trip ? `: ${esc(p.name)} está em ${esc(p.trip.label.toLowerCase())}` : here ? `: ${esc(p.name)} está ${esc(PET_TO[here.key] ? `n${PET_TO[here.key]}` : `em ${here.label}`)}` : ''}"></canvas>
       <div class="petpins">${petPinsHtml(p)}</div></div></div>
     ${petMapCardHtml(p)}
-    <p class="kvnote">${view === 'fronteira' ? 'Além do vale: os lugares abrem com o nível dele, cada um com os monstrinhos e o chefão dele. A defesa de lá é mais forte e rende mais, e a primeira ida é uma descoberta.'
-      : 'Toque num lugar para ver o que tem lá. Ir de um lugar para outro não gasta energia; fora do rancho e do campo, ele defende o lugar dos monstrinhos. Na beira do mapa ficam as expedições, que levam horas.'}</p></section>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${view === 'fronteira' ? 'Além do vale: os lugares abrem com o nível dele, cada um com os monstrinhos e o chefão dele. A defesa de lá é mais forte e rende mais, e a primeira ida é uma descoberta.'
+      : 'Toque num lugar para ver o que tem lá. Ir de um lugar para outro não gasta energia; fora do rancho e do campo, ele defende o lugar dos monstrinhos. Na beira do mapa ficam as expedições, que levam horas.'}</p></details></section>
     ${petMapPick(p) === 'rancho' ? petHomeHtml(p) : ''}${p.trip ? petTripsHtml(p) : ''}`;
 }
 function petHomeHtml(p) {  // os itens do rancho: os lugares (o que está posto), o que tudo junto faz por ele, a máquina e os guardados
@@ -5487,7 +5517,7 @@ function petHomeHtml(p) {  // os itens do rancho: os lugares (o que está posto)
       <button type="button" class="btn${r.capsules ? ' ghost' : ''}" data-pet-act="rancho" data-arg="girar"${p.coins < r.price ? ' disabled' : ''}>Girar: ${nint(r.price)} moedas</button></div>
     ${p.coins < r.price && !r.capsules ? `<p class="kvnote">Faltam moedas. A cápsula grátis vem dos chefões e das expedições de longe.</p>` : ''}
     ${stored ? `${kvHead('Guardados')}<ul class="petshoplist petstored">${stored}</ul>` : ''}
-    <p class="kvnote">Cada item faz alguma coisa com ele em casa (descansa mais, a fome ou a alegria caem menos, ele colhe comida, puxa um elemento), e muitos mudam a cabeça dele com o tempo. Só o que está posto vale.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada item faz alguma coisa com ele em casa (descansa mais, a fome ou a alegria caem menos, ele colhe comida, puxa um elemento), e muitos mudam a cabeça dele com o tempo. Só o que está posto vale.</p></details></section>`;
 }
 const petMachineCv = (c, x, y, turn = 0, glow = null) => {  // a máquina de cápsulas: o globo de vidro com as cápsulas, a base vermelha e a manivela
   petPx(c, '#5a1020', x - 9, y - 12, 18, 12); petPx(c, '#d0303a', x - 8, y - 11, 16, 10); petPx(c, '#ff7a80', x - 8, y - 11, 16, 1);
@@ -5566,11 +5596,11 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
     <span class="rowacts"><button type="button" class="btn ghost small" data-pet-cheer="${x.id}"${x.can_cheer ? '' : ' disabled'}>${x.can_cheer ? 'Carinho' : 'Carinho feito'}</button>
       <button type="button" class="btn ghost small" data-pet-fight="${x.id}"${x.can_fight ? '' : ' disabled'}>Desafiar</button></span></li>`).join('');
   return `${petLeagueHtml(r.league)}<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
-    <ul class="slist listrows petranch">${rows}</ul></section>
-    <p class="kvnote petafter">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
+    <ul class="slist listrows petranch">${rows}</ul>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
       leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos (quem tem laço luta do mesmo lado). A luta é como a defesa:
       cada um anda pela areia e troca golpes, a rede dele escolhe quando avançar, guardar, cercar ou recuar, e contam o elemento, o poder, os talentos,
-      as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p>`;
+      as escolhas únicas e os itens. Quem desafia e perde sai machucado.</p></details></section>`;
 }
 const petFate = h => h.dead ? `morreu ${h.dead.label}${h.days != null ? `, com ${plural(h.days, 'dia', 'dias')}` : ''}` : `aposentado em ${dayShort(h.retired_at.slice(0, 10))}`;
 function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu já despertou (com quem) e as que faltam, só com o elemento
@@ -5581,8 +5611,8 @@ function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu
     <small>${esc(x.found ? `${x.hint}. ${x.text} Despertou com ${x.by}.` : x.hint)}</small></span></li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Formas raras</h3><span class="kindchip">${nint(found)} de ${nint(a.length)}</span></div>
     <ul class="petshoplist petalbum">${rows}</ul>
-    <p class="kvnote">Cada forma rara desperta num adulto com o elemento, a forma do treino e o jeito da criação certos, e dá +10 em todas as forças.
-      Ninguém conta a combinação: ela aparece aqui quando um bichinho seu desperta.</p></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada forma rara desperta num adulto com o elemento, a forma do treino e o jeito da criação certos, e dá +10 em todas as forças.
+      Ninguém conta a combinação: ela aparece aqui quando um bichinho seu desperta.</p></details></section>`;
 }
 function petHallHtml(d) {  // o salão: os que morreram e os que se aposentaram
   if (!d.hall.length) return '';
@@ -5622,6 +5652,7 @@ function petReserveRows(d, own = true) {  // os monstrinhos da reserva: trazer p
     <span class="rowacts">${own ? `<button type="button" class="btn ghost small" data-pet-swap="${r.id}">Trazer</button>
       <button type="button" class="linkbtn danger" data-pet-release="${r.id}" data-name="${esc(r.name)}" data-stars="${r.stars}">Soltar</button>` : ''}</span></li>`).join('');
 }
+const petEmptyHtml = (title, text) => `<section class="panel tradegroup petpane"><div class="blockhead"><h3>${esc(title)}</h3></div><p class="kvnote">${esc(text)}</p></section>`;
 function petGachaHtml(d) {  // a aba Reserva: derivar um monstrinho e os que estão guardados
   const pulls = d.pulls || [], reserve = d.reserve || [], full = d.pet && reserve.length >= d.reserve_max;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Novo monstrinho</h3><span class="kindchip">${plural(pulls.length, 'pipeline', 'pipelines')}</span></div>
@@ -5631,7 +5662,7 @@ function petGachaHtml(d) {  // a aba Reserva: derivar um monstrinho e os que est
       ${full ? `<p class="kvnote">A reserva está cheia: solte um para derivar outro.</p>` : !pulls.length ? '<p class="kvnote">Nenhuma pipeline para usar agora: faça uma abertura ou um cadastro.</p>' : ''}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Reserva</h3><span class="kindchip">${nint(reserve.length)} de ${nint(d.reserve_max)}</span></div>
       ${reserve.length ? `<ul class="slist listrows petreserve">${petReserveRows(d)}</ul>` : '<p class="kvnote">Ninguém na reserva.</p>'}
-      <p class="kvnote">Na reserva o tempo não passa: ele não come, não cresce e não envelhece. Só o do rancho vive, defende e treina; trazer um da reserva guarda o atual no lugar dele.</p></section>`;
+      <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Na reserva o tempo não passa: ele não come, não cresce e não envelhece. Só o do rancho vive, defende e treina; trazer um da reserva guarda o atual no lugar dele.</p></details></section>`;
 }
 async function petDerive() {  // o diálogo do gacha: a pipeline (o cardline escolhe as cartas dela), o nome e a revelação
   const d = S.pet, G = { run: null, error: '', busy: false, name: '' };
@@ -5787,7 +5818,8 @@ function renderPet() {
   bar.querySelectorAll('[data-petsub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.petsub === sub)));  // fora do patch, para a lente deslizar
   patch(pane, !d.mine ? petSheetHtml(d) + petHallHtml(d) : focus ? ''
     : petTab === 'treino' ? petTrainHtml(p) : petTab === 'lugares' ? petPlacesHtml(p, sub) : petTab === 'ficha' ? petSheetHtml(d, sub)
-    : petTab === 'mais' ? (sub === 'reserva' ? petGachaHtml(d) + petAlbumHtml(d) + petHallHtml(d) : petDiaryHtml(d))
+    : petTab === 'mais' ? (sub === 'reserva' ? petGachaHtml(d) : sub === 'album' ? petAlbumHtml(d) || petEmptyHtml('Álbum', 'Nenhuma forma rara ainda.')
+      : sub === 'salao' ? petHallHtml(d) || petEmptyHtml('Salão', 'Ninguém no salão ainda: aqui ficam os que morreram e os aposentados.') : petDiaryHtml(d))
     : petDiaryHtml(d, 6));
   pane.querySelectorAll('[data-pet-solo]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.petSolo === PET.solo)));
   petMapDraw();
@@ -7045,8 +7077,10 @@ $('#home-bichinho').addEventListener('click', ev => {
     if (best !== PET.pick) { PET.pick = best; PET.gmenu = false; PET.focusSay = null; renderPet(); petDraw(); if (best) petGlance(best); }
     if (best || !S.pet.mine) return;
     // o toque no resto da cena escolhe o que aparece embaixo: o seu, os cuidados; o chefão de evento, o mapa com ele;
-    // o caminho dos monstrinhos, a defesa
+    // o caminho dos monstrinhos e o cristal do Forte, a defesa; o baú do rancho abre o baú
     const p = S.pet.pet, W = ev.target.width, boss = p.scene.boss && !p.scene.boss.down;
+    if (p.scene.place === 'rancho' && Math.hypot(x - W * PET_CHEST_AT[0], y - (PET_CHEST_AT[1] - 5)) < 12) { petChest(); return; }
+    if (p.scene.place === 'forte' && Math.hypot(x - W * PET_FORT_C[0], y - PET_H * PET_FORT_C[1]) < 18) { petGo('lugares', 'defesa'); renderPet(); loadRanch(); return; }
     const go = me ? ['cuidar'] : boss && y < 62 && Math.abs(x - W / 2) < 40 ? ['lugares', 'mapa']
       : PET_OF[p.scene.place] && PET_ROADS[p.scene.place] && petNearRoad(W, x, y, p.scene.place) ? ['lugares', 'defesa'] : null;
     if (go && (go[0] !== petTab || (go[1] && go[1] !== petSub[go[0]]))) { petGo(...go); renderPet(); if (petTab === 'lugares') loadRanch(); }
