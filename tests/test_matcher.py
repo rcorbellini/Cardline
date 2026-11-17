@@ -1,4 +1,6 @@
 """O matcher: as imagens da mesma carta (inglês e português) somam os votos."""
+import types
+
 import cv2
 import numpy as np
 from PIL import Image
@@ -99,3 +101,56 @@ def test_two_copies_of_a_card_side_by_side_are_two_matches_when_the_frame_can_ha
     assert len(lefts(Matcher(ref).match(frame, candidates=4))) == 1
     both = lefts(Matcher(ref).match(frame, candidates=4, repeats=9))
     assert len(both) == 2 and abs(both[0] - 60) <= 6 and abs(both[1] - 650) <= 6
+
+
+def test_a_small_card_in_a_photo_of_many_cards_is_found_but_the_video_keeps_its_floor(tmp_path):
+    """A foto da mesa com 36 cartas (a #192): cada carta tem ~1,5% da foto, abaixo do piso do vídeo (2%), e os casamentos de até
+    90 pontos eram descartados: a foto saía sem carta nenhuma. A foto tem o piso dela; o vídeo continua com o de sempre."""
+    from cardline import scan
+    from cardline.matcher import MIN_AREA
+
+    settings = Settings(root=tmp_path)
+    for cid, seed in (("aaa-1", 1), ("aaa-2", 9)):
+        path = image_path(settings, "mtg-aaa", cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(art(seed)).save(path, "PNG")
+    build_set_index(settings, "mtg-aaa", ["aaa-1", "aaa-2"])
+    ref = load_index(settings, ["mtg-aaa"])
+    small = cv2.resize(cv2.cvtColor(art(1), cv2.COLOR_RGB2GRAY), (244, 340), interpolation=cv2.INTER_AREA)
+    frame = np.full((2400, 2300), 60, np.uint8)
+    frame[300:640, 400:644] = small
+    assert 0.014 < 244 * 340 / frame.size < 0.016
+    found = lambda m: [ref.card_ids[x.card] for x in m.match(frame, candidates=4)]  # noqa: E731
+    assert "aaa-1" not in found(Matcher(ref, nfeatures=scan.GRID_FEATURES))  # o piso do vídeo
+    assert "aaa-1" in found(Matcher(ref, nfeatures=scan.GRID_FEATURES, min_area=scan.PHOTO_MIN_AREA))
+    # a ligação: o scan da foto e a busca dos sets da foto usam o piso da foto; o scan do vídeo, o de sempre
+    scan._init_worker(str(settings.root), ["mtg-aaa"], grid=True, photo=True)
+    assert scan._worker["matcher"].min_area == scan.PHOTO_MIN_AREA
+    assert "aaa-1" in [ref.card_ids[x.card] for x in scan._worker["matcher"].match(frame, candidates=4)]
+    scan._init_worker(str(settings.root), ["mtg-aaa"], grid=True)
+    assert scan._worker["matcher"].min_area == MIN_AREA
+    assert ("aaa-1", ) == tuple(cid for cid, _ in scan._photo_hits("mtg-aaa", settings, frame))
+
+
+def test_the_photo_scan_finds_each_copy_of_a_card_on_the_table(tmp_path, monkeypatch):
+    """A foto da #192 tem oito Fuga de Mana na mesa, e só uma entrava: o casamento achava a carta uma vez. O scan da foto pede
+    as cópias (`PHOTO_REPEATS`), como o fichário: cada uma no lugar dela, e as duas viram duas cópias no cadastro."""
+    from cardline import scan
+
+    settings = Settings(root=tmp_path)
+    for cid, seed in (("aaa-1", 1), ("aaa-2", 9)):
+        path = image_path(settings, "mtg-aaa", cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(art(seed)).save(path, "PNG")
+    build_set_index(settings, "mtg-aaa", ["aaa-1", "aaa-2"])
+    still = np.full((900, 1200, 3), 60, np.uint8)
+    still[100:780, 60:548] = art(1)
+    still[100:780, 650:1138] = art(1)
+    s = scan.Scan(settings, tmp_path / "foto.jpg", tmp_path, lambda f, m=None: None, "cadastro", "magic", None)
+    s.still, s.set_codes, s.info = still, ["mtg-aaa"], types.SimpleNamespace(duration=0.0)
+    scan._frames(s)
+    events = scan._photo_events(s.records[0])
+    ref = scan._worker["ref"]
+    assert [ref.card_ids[ev["card"]] for ev in events] == ["aaa-1", "aaa-1"]
+    lefts = sorted(round(ev["frames"][0]["matches"][0]["quad"][0][0] * 1200) for ev in events)
+    assert abs(lefts[0] - 60) <= 6 and abs(lefts[1] - 650) <= 6

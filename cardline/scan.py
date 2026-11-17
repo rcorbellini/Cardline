@@ -30,7 +30,7 @@ from . import album, ann, db, footer, games, photo as photos, pile, resume as re
 from .config import Settings, load_settings
 from .foil import assign_foils, missing_rarity
 from .index import all_art_groups, image_path, index_path, indexed_sets, load_index, load_rgb, root_sift
-from .matcher import FRAME_FEATURES, Features, Matcher, detect, set_matcher
+from .matcher import FRAME_FEATURES, MIN_AREA, Features, Matcher, detect, set_matcher
 from .video import VideoInfo, probe, read_frame_at, read_frames, read_keyframes
 
 Progress = Callable[[float | None, str], None]  # (fração 0..1 ou None, mensagem)
@@ -57,6 +57,8 @@ PHOTO_CARDS = 20  # foto: até quantas cartas (as cartas espalhadas na mesa pass
 PHOTO_SET_INLIERS = 15  # foto: o set entra se uma carta dele firmar com folga (sozinho, um set acha parecidas fracas)
 PHOTO_MIN_INLIERS = 6  # foto: o menor match verificado vai para conferir (num quadro só, a carta não tem outros frames para firmar)
 PHOTO_CANDIDATES = 60  # foto: as candidatas casadas no scan (as reimpressões da mesma arte dividem os votos e tomam as vagas)
+PHOTO_MIN_AREA = 0.004  # foto: a menor carta, em fração da foto (a mesa com 40 cartas tem cada uma com 1,4 a 2%; o vídeo pede 2%)
+PHOTO_REPEATS = 12  # foto: até quantas cópias da mesma carta (a #192 tem oito Fuga de Mana na mesa, e só uma entrava)
 PHOTO_SIZE_RATIO = 2.2  # foto: um match com a área tanto assim maior ou menor que a mediana das cartas firmes não é uma carta
 SCAN_VERSION = 1
 # memória de cada processo de trabalho: os descritores (128 floats) mais as árvores do FLANN, ~2,3 GB por milhão
@@ -75,7 +77,8 @@ def _init_worker(root: str, set_codes: list[str], per_card: int | None = None, g
     cv2.setNumThreads(1)
     settings = load_settings(Path(root))
     ref = load_index(settings, set_codes, per_card, full=full)
-    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES, pool=True), grid=grid,
+    _worker.update(ref=ref, matcher=Matcher(ref, nfeatures=GRID_FEATURES if grid else FRAME_FEATURES, pool=True,
+                                            min_area=PHOTO_MIN_AREA if photo else MIN_AREA), grid=grid,
                    cards=cards, photo=photo, repeats=repeats)
 
 
@@ -580,7 +583,7 @@ def _photo_hits(code: str, settings: Settings | None = None, gray: np.ndarray | 
     """As cartas de um set casadas na foto, com os pontos, pelo índice inteiro só dele (no processo de trabalho, a
     foto e a configuração vêm do `_init_photo`)."""
     settings = settings or _photo["settings"]
-    matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES)
+    matcher = Matcher(load_index(settings, [code]), nfeatures=GRID_FEATURES, min_area=PHOTO_MIN_AREA)
     found = matcher.match(_photo["gray"] if gray is None else gray, candidates=PHOTO_CARDS)
     return [(matcher.ref.card_ids[m.card], m.inliers) for m in found]
 
@@ -780,8 +783,8 @@ def _main_card(run: list[dict], key) -> int:
 
 def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
     """Foto: cada carta firme do quadro é uma cópia, no formato do `_segment`, na ordem de leitura: de cima para
-    baixo, e da esquerda para a direita em cada fileira. O matcher confere cada carta uma vez só, então duas cópias
-    iguais na mesma foto costumam contar uma: a outra entra pela edição."""
+    baixo, e da esquerda para a direita em cada fileira. As cópias iguais na mesa vêm cada uma no seu lugar
+    (`PHOTO_REPEATS`)."""
     events = [{"card": key(m["card"]), "start": 0,
                "frames": [{"i": 0, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}]}
               for m in rec.get("grid", []) if m["inliers"] >= MIN_INLIERS]
@@ -1209,7 +1212,8 @@ def _frames(s: Scan) -> None:
     expected = int(info.duration * fps) + 1
     if s.still is not None:  # um quadro só: no próprio processo, sem o pool
         progress(0.8, "Lendo as cartas da foto")
-        _init_worker(str(settings.root), s.set_codes, s.per_card, grid=True, cards=PHOTO_CANDIDATES, full=s.full, photo=True)
+        _init_worker(str(settings.root), s.set_codes, s.per_card, grid=True, cards=PHOTO_CANDIDATES, full=s.full, photo=True,
+                     repeats=PHOTO_REPEATS)
         s.records = [_analyze((0, s.still))]
         return
     # spawn, não fork: o processo principal já usou o pool de threads do OpenCV (detecção de set),

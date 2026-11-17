@@ -24,7 +24,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 3. Rode `uv run -q pytest -q`: todos passando (são ~420, levam ~2 min).
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
-   (`scripts/bench/comparar.py`): nenhuma carta a menos. A detecção não se negocia (`docs/roadmap.md`).
+   (`scripts/bench/comparar.py`): nenhuma carta a menos. A detecção não se negocia (`docs/roadmap.md`). A bancada só tem
+   vídeos: mudou o caminho da foto? Rode também as fotos do dono (`scripts/bench/fotos.py`, pelo mesmo `isolado.sh`).
 4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê), e o push
    logo depois. Termine a mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra
    (veja Segurança).

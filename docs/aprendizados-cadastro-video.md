@@ -396,6 +396,40 @@ O que não deu:
 - **Dois cortes a 1 ou 2 quadros** (o do rastro e o do compasso) deixavam um pedaço que virava carta: com compasso, só os cortes
   dele.
 
+## A foto da mesa com 30 ou 40 cartas: #186 a #192 (17/11/2026)
+
+Sete fotos de Magic (cartas antigas em português, 24 a 36 por foto, umas com sleeve brilhante): quatro falhavam com "Nenhuma carta
+reconhecida na foto" e três achavam 2, 4 e 4 cartas. Os sets das cartas estavam todos baixados.
+
+| O que | Por que funcionou | Onde |
+|---|---|---|
+| **O piso de tamanho da foto** | O `_plausible` do matcher descartava toda carta com menos de 2% do quadro, um piso do vídeo de abertura (uma carta enche o quadro). Na mesa com 36 cartas, cada uma tem 1,4 a 2% da foto: casamentos de 22, 47 e 90 pontos (ALA, RAV, TSP na #192) sumiam sem aviso, na detecção dos sets e no scan. A foto tem o piso dela (0,4%); o vídeo continua com 2%. O lixo que um piso baixo deixaria passar já sai pelo tamanho contra a mediana das cartas firmes (`_card_sized`). | `matcher.MIN_AREA`, `scan.PHOTO_MIN_AREA` |
+| **As cópias iguais na foto** | O scan da foto pedia cada carta uma vez (`repeats=1`): das oito Fuga de Mana da #192, entrava uma. Com as cópias do fichário (`PHOTO_REPEATS`), cada uma sai no seu lugar, pelos votos que a homografia da anterior não explicou. Conferido desenhando os contornos sobre as fotos: nenhuma cópia falsa. | `scan._frames` |
+
+Números (`scripts/bench/fotos.py`, todas as fotos de cadastro do dono, do zero, contra o scan.json da produção):
+
+- As sete fotos de Magic: **10 → 146 cartas** só com o piso, **207** com as cópias (#186: 0 → 42; #187: 0 → 40; #188: 2 → 27;
+  #189: 0 → 26; #190: 4 → 23; #191: 4 → 24; #192: 0 → 25), de 1 a 7 itens para conferir por foto.
+- As 16 fotos antigas (Lorcana e Pokémon): nenhuma carta a menos; a #169 ganhou 3 cópias (Alice e Merlin repetidas no fichário),
+  a #175 um Cheshire Cat repetido e a #179 e a #180 a carta que antes ia para conferir. Todas conferidas na foto.
+- A "Pain // Suffering" que a #188 achava era uma Roda do Destino (o recorte mostra): saiu certa agora.
+- O scan da foto ficou mais rápido (126 a 543 s em vez de 392 a 806 s), quase tudo na detecção dos sets.
+
+Erros de método (para não repetir):
+
+- **Ler o "Antes" da produção sem olhar as cartas `manual`:** a Scrooge McDuck da #177 parecia perdida, mas na produção ela tinha
+  vindo de "Para conferir", confirmada pelo dono (`manual: true`, `from_unsure: weak`). O `fotos.py` conta essas como itens para
+  conferir.
+- **A bancada não tinha foto nenhuma:** os 11 casos são vídeos, e o piso de 2% nunca apareceu nela. O `fotos.py` cobre as fotos.
+
+O que sobra nas fotos (para outra rodada):
+
+- As cartas em sleeve grossa com reflexo (as três Skullclamp do canto da #188) e algumas sem contorno (#192, coluna 2, linhas 2
+  e 3) continuam fora.
+- A detecção dos sets acha 50 ou mais sets numa foto de 36 cartas, muitos só de reimpressões (C13 a C21, DDx): o scan usa o índice
+  leve, com menos pontos por carta. E ela leva ~5 min (726 sets de Magic, um a um).
+- As cópias além da segunda com menos pontos vão para conferir (três das oito Fuga de Mana da #192).
+
 ## Em aberto
 
 - Comparar o `fichario` (segmentador de página) com o rastreio num vídeo de fichário real e só então decidir o padrão dele.

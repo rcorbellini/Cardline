@@ -17,6 +17,7 @@ MIN_VOTES = 6
 RANSAC_PX = 6.0
 FLANN_INDEX = {"algorithm": 1, "trees": 4}  # kd-trees aleatórias
 FLANN_SEARCH = {"checks": 64}
+MIN_AREA = 0.02  # a menor carta aceita, em fração do quadro: no vídeo a carta enche boa parte dele
 TREES_GB = 30.0  # o teto das árvores guardadas em disco (`set_matcher`): as usadas há mais tempo saem
 
 
@@ -52,9 +53,10 @@ def detect(sift, gray: np.ndarray, compact: bool = False) -> Features | None:
 
 class Matcher:
     relative_aspect = False  # (as subclasses com outro índice não passam pelo __init__)
+    min_area = MIN_AREA
 
     def __init__(self, ref: RefIndex, nfeatures: int = FRAME_FEATURES, relative_aspect: bool = False, pool: bool = False,
-                 trees: Path | None = None):
+                 trees: Path | None = None, min_area: float = MIN_AREA):
         """`relative_aspect`: a proporção do objeto no quadro é comparada com a da foto de referência dele, não com a de uma
         carta. Para selados (caixas e kits largos), que não têm a proporção de carta.
 
@@ -65,8 +67,13 @@ class Matcher:
         outros sets) isso pesa contra a carta só em inglês: na #88, uma carta da MOM (que não estava na mesa) tomou o quadro da
         Sundown Pass, de um set sem imagens em português, e ela sumiu. Por isso só soma quem pede.
 
-        `trees`: o arquivo das árvores do FLANN deste índice (`set_matcher`), lidas em vez de montadas, ou montadas e guardadas."""
+        `trees`: o arquivo das árvores do FLANN deste índice (`set_matcher`), lidas em vez de montadas, ou montadas e guardadas.
+
+        `min_area`: a menor carta aceita, em fração do quadro. A foto da mesa com 30 ou 40 cartas tem cada uma com 1,4 a 2% dela,
+        abaixo do piso do vídeo: as fotos da #186 a #192 saíam sem carta nenhuma, ou com 2 a 4, com casamentos de até 90 pontos
+        descartados."""
         self.ref = ref
+        self.min_area = min_area
         self.relative_aspect = relative_aspect
         self.sift = cv2.SIFT_create(nfeatures=nfeatures)
         if trees is not None:
@@ -120,7 +127,7 @@ class Matcher:
                 H = H @ np.diag([1.0 / cw, 1.0 / ch, 1.0])  # da imagem dessa entrada (em pixels) para o quadro
                 corners = np.float32([[0, 0], [cw, 0], [cw, ch], [0, ch]]).reshape(-1, 1, 2)
                 quad = cv2.perspectiveTransform(corners, H).reshape(4, 2)
-                if not _plausible(quad, w * h, cw / ch if self.relative_aspect else None) or any(_covers(quad, q) for q in copies):
+                if not _plausible(quad, w * h, cw / ch if self.relative_aspect else None, self.min_area) or any(_covers(quad, q) for q in copies):
                     break
                 copies.append(quad)
                 langs: dict[str, int] = {}
@@ -138,13 +145,13 @@ def _covers(a: np.ndarray, b: np.ndarray, most: float = 0.3) -> bool:
     return inter > most * min(cv2.contourArea(np.float32(a)), cv2.contourArea(np.float32(b)))
 
 
-def _plausible(quad: np.ndarray, frame_area: float, aspect: float | None = None) -> bool:
+def _plausible(quad: np.ndarray, frame_area: float, aspect: float | None = None, min_area: float = MIN_AREA) -> bool:
     """Descarta homografias degeneradas: a carta precisa ser um quadrilátero convexo e razoável. `aspect`: a proporção
-    (largura/altura) da imagem de referência, quando não é a de uma carta."""
+    (largura/altura) da imagem de referência, quando não é a de uma carta. `min_area`: a menor carta, em fração do quadro."""
     if not cv2.isContourConvex(quad.astype(np.float32).reshape(-1, 1, 2)):
         return False
     area = cv2.contourArea(quad.astype(np.float32))
-    if not 0.02 * frame_area < area < 1.5 * frame_area:
+    if not min_area * frame_area < area < 1.5 * frame_area:
         return False
     sides = np.linalg.norm(quad - np.roll(quad, -1, axis=0), axis=1)
     top, right, bottom, left = sides
