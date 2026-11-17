@@ -10,7 +10,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petpower, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petlegacy, petpower, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -319,7 +319,9 @@ def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(setti
     assert view["pet"] is None and view["egg"]["suggest"]
     assert view["hall"][0]["name"] == "Bolota" and view["hall"][0]["dead"] == {"cause": "fome", "label": "de fome"}
     assert 4 <= view["hall"][0]["days"] <= 5
-    assert diary(con, pet_id, "death") == [f"Bolota morreu de fome, com {view['hall'][0]['days']} dias."]
+    # quem vai para o salão deixa cristais de memória (o comum de nível 1: um)
+    assert diary(con, pet_id, "death") == [f"Bolota morreu de fome, com {view['hall'][0]['days']} dias. Deixou 1 cristal de memória."]
+    assert petgear.mats(con, boss.id)["cristal"] == 1 and view["legacy"]["crystals"] == 1
     assert "morreu de fome" in notes(con, boss.id)[-1] and "herda" in notes(con, boss.id)[-1]
     pet.view(con, boss.id, boss, now=T0 + 7 * DAY)  # outra leitura não enterra de novo
     assert len(diary(con, pet_id, "death")) == 1
@@ -331,6 +333,62 @@ def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(setti
     born = diary(con, heir, "born")[0]
     assert "Herdou forças de Bolota" in born
     assert all(v >= 6 + round(stats[s] * .1) for s, v in state_of(con, heir)["stats"].items())
+
+
+def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
+    """O que fica de quem se vai (17/11/2026): os cristais e a linhagem pela raridade e pelo nível, a herança maior, a volta
+    rápida (o dobro de experiência até 70% do recorde), os usos do cristal e a fusão (dois viram um ovo)."""
+    con, boss, friend, third = people
+    old = pet.hatch(con, boss.id, None, "Avô", now=T0)
+    patch_state(con, old, xp=pet.xp_for(100), level=100, rarity="epico", talents=["firme", "firme", "sangria"],
+                stats=dict.fromkeys(pet.STATS, 400))
+    pet.retire(con, boss.id, now=T0 + 1)
+    # épico no nível 100: 8 × (1 + 100/50) = 24 cristais; veterano e o nível 100: 3 pontos de linhagem
+    assert petgear.mats(con, boss.id)["cristal"] == 24 and petlegacy.lineage(con, boss.id) == 3
+    assert "Deixou 24 cristais de memória e 3 pontos de linhagem" in diary(con, old, "retire")[0]
+    heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 2)
+    st = state_of(con, heir)
+    # a herança: 10% + 3% (os pontos) das forças; a linhagem entra nas forças da luta; a volta rápida vai até o nível 70
+    assert st["lineage"] == 3 and st["catchup"] == 70 and all(v >= round(400 * .13) for v in st["stats"].values())
+    fighter = petdefense.fighter(row_of(con, heir), st | {"place": "praca"}, None, T0 + 2, True, "praca")
+    plain = petdefense.fighter(row_of(con, heir), st | {"place": "praca", "lineage": 0}, None, T0 + 2, True, "praca")
+    assert fighter["dmg"] > plain["dmg"]
+    patch_state(con, heir, **WELL)
+    pet.view(con, boss.id, boss, now=T0 + 3)  # a primeira leitura marca a experiência vista
+    xp = state_of(con, heir)["xp"]
+    patch_state(con, heir, xp=xp + 50)
+    pet.view(con, boss.id, boss, now=T0 + 4)
+    assert state_of(con, heir)["xp"] == xp + 100  # o dobro, abaixo do nível 70
+    # o cristal troca o efeito de um épico (um sorteio novo) e vai de presente
+    item = petgear.make(random.Random(3), 50) | {"rarity": "epico"}
+    with con:
+        item_id = petgear.add(con, boss.id, item, "teste", T0)
+    before = petgear.effect(petgear.own(con, boss.id, item_id))
+    out = pet.act(con, boss.id, "efeito", str(item_id), now=T0 + 5)
+    assert petgear.effect(petgear.own(con, boss.id, item_id)) != before and "trocou" in out["text"]
+    assert petgear.mats(con, boss.id)["cristal"] == 24 - petlegacy.EFFECT_COST
+    # a fusão: o avô e o neto (os dois no salão) viram um ovo; o filho herda o talento mais forte de cada um e o "+"
+    pet.retire(con, boss.id, now=T0 + 6)
+    have = petgear.mats(con, boss.id)["cristal"]
+    with pytest.raises(LookupError):
+        petlegacy.fuse(con, boss.id, old, 999_999, "Ninguém", now=T0 + 7)
+    res = petlegacy.fuse(con, boss.id, old, heir, "Fusão", now=T0 + 7)
+    assert res["cost"] == 2 * (4 + 1) and petgear.mats(con, boss.id)["cristal"] == have - 10 and res["plus"] == 1
+    child = state_of(con, res["pet"])
+    assert child["talents"].count("firme") == 2 and child["plus"] == 1 and child["rarity"] in ("epico", "lendario")
+    assert all(state_of(con, p).get("fused_into") == res["pet"] for p in (old, heir))
+    assert {x["id"] for x in petlegacy.view(con, boss.id)["pool"]}.isdisjoint({old, heir})  # não entram de novo
+    with pytest.raises(LookupError):
+        petlegacy.fuse(con, boss.id, old, heir, "De novo", now=T0 + 8)
+    # sem cristais, a fusão diz o que falta (o filho, que nasceu no rancho, e mais um, no salão)
+    pet.retire(con, boss.id, now=T0 + 9)
+    pet.hatch(con, boss.id, None, "Ovo", now=T0 + 10)
+    pet.retire(con, boss.id, now=T0 + 20)
+    with con:
+        con.execute("UPDATE pet_mats SET n = 0 WHERE user_id = ? AND key = 'cristal'", (boss.id,))
+    others = [x["id"] for x in petlegacy.view(con, boss.id)["pool"]]
+    with pytest.raises(ValueError, match="cristais de memória"):
+        petlegacy.fuse(con, boss.id, others[0], others[1], "Pobre", now=T0 + 21)
 
 
 def test_sadness_and_old_age_also_kill_and_good_care_heals(settings, people):

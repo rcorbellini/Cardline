@@ -2167,6 +2167,39 @@ bilhões) não diziam nada.
   - **O ciclo:** cuidar bem faz a pipeline render mais, e cada pipeline muda o jeito dele, como o bichinho do Creatures
     e o do Black & White, que aprendem com o que vivem.
 
+## A herança: o cristal de memória, a linhagem, a volta rápida e a fusão (17/11/2026)
+
+A análise está em `docs/bichinho-longo-prazo.md`. O dono aprovou o cristal, a linhagem, a fusão (que consome os dois),
+a arena com revanche e conjuntos salvos, o farm com alvo, a moeda com valor e o calendário das cartas. Recusou duas
+coisas:
+- **A liga nivelada:** "o esforço do farm, em itens e em build, precisa ser refletido em algum lugar".
+- **A defesa dar experiência só no chefão, por enquanto:** pode gerar pontos de parada, e falta validar melhor quanto
+  os talentos pesam contra os itens.
+
+- **O cristal de memória** (`petlegacy.py`, `pet_mats` chave `cristal`):
+  - **Por quê:** é o "Stone of Jordan" do bichinho. Ele nasce de quem vai para o salão, pela raridade (1, 2, 4, 8 e
+    16) vezes 1 + nível ÷ 50. Um épico no nível 100 deixa 24.
+  - **A fonte é lenta e não se farma:** um bichinho vive semanas. O solto da reserva só deixa do raro para cima (1, 2 e
+    4), senão o gacha das pipelines virava uma fábrica de cristais.
+  - **Os usos:** a fusão; trocar o efeito único de um épico ou lendário (3 cristais, um sorteio novo); e o presente
+    entre contas (um por dia para cada bichinho, como a comida).
+  - **Os aposentados de antes não deixaram cristais:** a regra vale a partir de agora.
+- **A linhagem:** adulto 1 ponto, veterano 2, nível 100 mais 1, até 30. Cada ponto dá 1% nas forças (multiplicando as
+  forças com o equipamento, na defesa e na arena) de quem nasce depois. A conta é guardada no nascimento, em `state.lineage`.
+  A herança das forças do último sobe de 10% para 10% + 1% por ponto, até 25%. A herança passou a ignorar o monstrinho
+  solto da reserva, que é de nível 1 e antes virava "o último".
+- **A volta rápida:** o dobro de toda a experiência até 70% do maior nível que a conta já teve (`state.catchup`,
+  aplicado em `_grow` pela experiência vista desde a última conta, `xp_seen`).
+- **A fusão:** dois do salão (ou da reserva) viram um ovo. O filho herda:
+  - o talento mais forte de cada um, no nível em que estava;
+  - o elemento do mais velho;
+  - 15% das forças de cada um;
+  - o "+": o maior dos dois, mais um. Cada "+" dá 3% nas forças e 5% a mais de chance de a raridade subir, sobre os 10%
+    de base.
+
+  Os dois ficam no salão marcados como "virou fusão" e não entram em outra. Custa 2 cristais por estrela dos dois.
+  Vem da síntese do Dragon Quest Monsters (as habilidades herdadas e o "+").
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

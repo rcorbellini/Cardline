@@ -39,7 +39,7 @@ import zlib
 from collections import Counter
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petgear, petlook, petpower
+from . import auth, feed, notify, pet, petgear, petlegacy, petlook, petpower
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -274,6 +274,9 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
     if item:
         for stat, n in petgear.bonus(item).items():
             stats[stat] += n
+    k = petlegacy.boost(state)  # a linhagem da conta e o "+" da fusão
+    if k != 1:
+        stats = {s: round(v * k) for s, v in stats.items()}
     sick = state["health"] < 30
     home = 1.1 if row["element"] == pet.PLACES.get(place, {}).get("element") else 1.0
     like = pet.weather_like(row["element"], pet.weather(place, now))  # o tempo do lugar: gostando, bate mais forte

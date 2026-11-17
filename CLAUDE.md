@@ -95,7 +95,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   aprende com cada cuidado; o gacha das pipelines e a reserva ficam no `pet.py`, em `derive`) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
   da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle) e `petpower.py`
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petarena.py` (a luta da arena, em tempo real, com o kit da
-  defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`) e `petlook.py` (o visual comprado: tinta, chapéu, rastro). Os mini jogos, os
+  defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro) e `petlegacy.py`
+  (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;

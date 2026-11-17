@@ -1208,6 +1208,7 @@ const PET_FOODS = {
   castanha_ferro: { crumb: '#8a95a5', rare: 1, c: { o: '#1e242c', b: '#8a95a5', B: '#56606e', h: '#d0d8e4', t: '#b0bac8' }, rows: ['............', '.....oo.....', '....otto....', '...obbbbo...', '..ohbbbbbo..', '.ohhbbbbbBo.', '.ohbbbbbbBo.', '.obbbbbbBBo.', '..obbbbBBo..', '...oBBBBo...', '....oooo....', '............'] },
   bolo: { crumb: '#f3c27a', rare: 2, c: { o: '#4a2a1a', y: '#ffb300', Y: '#ffe066', c: '#4fc3f7', w: '#fff6f0', p: '#f48fb1', k: '#f3c27a', K: '#c98a3a', P: '#e91e63' }, rows: ['.....y......', '.....Y......', '.....c......', '..ooocooo...', '.owwwwwwwo..', '.opwpwpwpwo.', '.okkkkkkkko.', '.okkkkkkkko.', '.oPPPPPPPPo.', '.okkkkkkkKo.', '..oooooooo..', '............'] },
   nectar: { crumb: '#ffca28', rare: 3, c: { o: '#5d4037', K: '#8d6e63', g: '#e0f7fa', y: '#ffca28', h: '#fff59d', d: '#ff8f00' }, rows: ['.....oo.....', '....oKKo....', '....oggo....', '...oggggo...', '..oyhyyyyo..', '.oyhhyyyyyo.', '.oyhyyyyyyo.', '.oyyyyyyydo.', '.oyyyyyyddo.', '..oyyyyddo..', '...oooooo...', '............'] },
+  cristal: { crumb: '#b48cff', rare: 3, c: { o: '#2a1a4a', v: '#7a4fd6', V: '#b48cff', h: '#efe4ff', d: '#4a2a8a' }, rows: ['.....oo.....', '....ohVo....', '...ohVVVo...', '..ohVVVvvo..', '..oVVVvvdo..', '..oVVvvddo..', '..oVvvdddo..', '...ovvddo...', '....ovdo....', '.....oo.....', '............', '............'] },  // o cristal de memória (só no presente)
   guarana: { crumb: '#f0a030', sip: 1, c: { o: '#3a1a0a', g: '#bfe3ee', y: '#f0a030', Y: '#c4741c', b: '#ffe08a', r: '#d8322f', R: '#8f1c1a', w: '#f6f4ec', k: '#1d1b1b', h: '#ffffff' }, rows: ['.......ooo..', '......orrRo.', '......orwko.', '.oooooorwwo.', '.ohgbgggoRo.', '.ohyyyyyyo..', '.ohyybyyyo..', '.ohyyyyyYo..', '..ohybyYo...', '..ohyyyYo...', '..oyyyYYo...', '...oooooo...'] },
   acai: { crumb: '#4a1a5c', sip: 1, rare: 1, c: { o: '#2a1020', p: '#4a1a5c', P: '#7b3a96', y: '#ffe066', Y: '#e0b030', k: '#b0793a', w: '#e8a76a', b: '#c97b3d', B: '#8f4f22' }, rows: ['............', '............', '.....oo.....', '....oyYo.k..', '..ookYYkoko.', '.oPpPkpPpPpo', '.opPppkpPppo', '.owwwwwwwwwo', '.obbbbbbbbbo', '..obbbbbbbo.', '...oBBBBBo..', '....ooooo...'] },
   remedio: { crumb: '#c8ccd4', c: { o: '#1e2a3a', r: '#e8453c', R: '#a92a24', w: '#f4f4f4', W: '#c8ccd4', h: '#ffb3a8' }, rows: ['............', '............', '............', '...oooooo...', '..ohrrwwwo..', '.ohrrrwwwWo.', '.orrrrwwwWo.', '.oRRRrwWWWo.', '..oRRRWWWo..', '...oooooo...', '............', '............'] },
@@ -4709,7 +4710,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
       <h2>Baú${part ? `: ${esc(part.toLowerCase())}` : ''}</h2>
       <p class="kvnote">${data ? `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}. Você tem
         <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>, <b class="num">${nint(data.mats.po)}</b> de pó de forja e
-        <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção.${data.top ? ` Para ${esc(data.pet)}, os itens caem até o nível <b class="num">${nint(data.top)}</b>: o teto sobe com o nível dele.` : ''}` : 'Carregando…'}
+        <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção${data.mats.cristal ? ` e <b class="num">${plural(data.mats.cristal, 'cristal', 'cristais')}</b> de memória` : ''}.${data.top ? ` Para ${esc(data.pet)}, os itens caem até o nível <b class="num">${nint(data.top)}</b>: o teto sobe com o nível dele.` : ''}` : 'Carregando…'}
         Toque num item para refinar, elevar ou desmontar.</p>
       ${data ? `<div class="petfilter" role="group" aria-label="Os lugares do corpo"><button type="button" data-gear-kind="" aria-pressed="${!kind}">Todos</button>${data.slots.map(x =>
         `<button type="button" data-gear-kind="${x.kind}" aria-pressed="${kind === x.kind}">${esc(x.part)}</button>`).join('')}</div>` : ''}
@@ -4733,6 +4734,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
             <span>${nint(i.elevate.po)} de pó · ${plural(i.elevate.coins, 'moeda', 'moedas')} · ${esc(i.elevate.fuel_name)} (${esc(i.elevate.fuel_rarity)}, nível ${nint(i.elevate.to)}) vira o combustível e some. O refino e o efeito ficam.</span></p>
           <button type="button" class="btn ghost small" data-gear="elevar" data-id="${i.id}"${data.coins < i.elevate.coins || data.mats.po < i.elevate.po || !data.pet ? ' disabled' : ''}>Elevar</button>`
             : i.kind !== 'reliquia' ? '<p class="petforge"><span>Para elevar, o baú precisa de um comum, incomum ou raro de nível maior, fora de uso.</span></p>' : ''}
+          ${i.effect ? `<button type="button" class="btn ghost small" data-gear="efeito" data-id="${i.id}"${(data.mats.cristal || 0) < data.effect_cost || !data.pet ? ' disabled' : ''}>Trocar o efeito · ${nint(data.effect_cost)} cristais</button>` : ''}
           <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap_po)} de pó</button></div>` : ''}</li>`).join('')}</ul>
       <p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
         +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p>
@@ -4751,6 +4753,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
     if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }
     if (!act || act.disabled) return;
     const item = data.items.find(i => i.id === +act.dataset.id);
+    if (act.dataset.gear === 'efeito' && !await ask(`Trocar o efeito de ${item.name}?`, { text: `${item.effect.label} sai, e entra outro efeito ${item.rarity_label.toLowerCase()}, sorteado. Custa ${nint(data.effect_cost)} cristais de memória.`, ok: 'Trocar' })) return;
     if (act.dataset.gear === 'elevar' && !await ask(`Elevar ${item.name} até o nível ${nint(item.elevate.to)}?`, { text: `${item.elevate.fuel_name} vira o combustível e some do baú. Custa ${nint(item.elevate.po)} de pó e ${plural(item.elevate.coins, 'moeda', 'moedas')}.`, ok: 'Elevar' })) return;
     if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e ${nint(item.scrap_po)} de pó de forja, e some do baú.`, ok: 'Desmontar', danger: true })) return;
     if (act.dataset.gear === 'forjar' && item.next?.risk === 'quebra' && !stone
@@ -5622,11 +5625,70 @@ function petAlbumHtml(d) {  // o álbum das formas raras: as que um bichinho seu
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Cada forma rara desperta num adulto com o elemento, a forma do treino e o jeito da criação certos, e dá +10 em todas as forças.
       Ninguém conta a combinação: ela aparece aqui quando um bichinho seu desperta.</p></details></section>`;
 }
-function petHallHtml(d) {  // o salão: os que morreram e os que se aposentaram
-  if (!d.hall.length) return '';
-  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Salão</h3><span class="kindchip">${d.hall.length}</span></div>
-    <ul class="slist listrows">${d.hall.map(h => `<li class="${petRar(h.rarity)}"><span class="runrow petrow still">${petImg(h.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(h.name)}</b></span>
-      <small>${petSpans([...petLine(h), petFate(h)])}</small></span></span></li>`).join('')}</ul></section>`;
+function petLegacyHtml(d) {  // a herança da conta: os cristais de memória, a linhagem, a volta rápida e a fusão
+  const L = d.legacy;
+  if (!L || (!d.hall.length && !L.crystals)) return '';
+  const pct = v => `${Math.round(v * 100)}%`;
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Herança</h3><span class="kindchip">${plural(L.crystals, 'cristal', 'cristais')}</span></div>
+    <dl class="kv">${kv('Cristais de memória', nint(L.crystals))}${kv('Linhagem', `${nint(L.lineage)} de ${nint(L.lineage_max)} · +${pct(L.lineage * L.lineage_k)} nas forças de quem nasce`)}
+      ${kv('Herança', `${pct(L.heir)} das forças do último que se foi`)}${L.catchup ? kv('Volta rápida', `o dobro de experiência até o nível ${nint(L.catchup)}`) : ''}</dl>
+    ${L.pool.length >= 2 ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-fuse>Fundir dois bichinhos</button></div>` : ''}
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Quem vai para o salão deixa cristais de memória, pela raridade (comum 1, incomum 2, raro 4, épico 8, lendário 16) e pelo quanto viveu; o solto da reserva, só do raro para cima.
+      Quem chega a adulto deixa 1 ponto de linhagem; veterano, 2; o nível 100, mais 1. Cada ponto dá 1% nas forças de quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%).
+      O bichinho novo ganha o dobro de experiência até 70% do maior nível que a conta já teve.
+      A fusão junta dois do salão ou da reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois, mais um), e cada "+" dá 3% nas forças e mais chance de a raridade subir. Os dois viram ele, e a fusão gasta ${nint(L.fuse_k)} cristais por estrela dos dois.
+      Os cristais também trocam o efeito único de um item épico ou lendário e vão de presente para os amigos, um por dia.</p></details></section>`;
+}
+function petHallHtml(d) {  // o salão: os que morreram e os que se aposentaram (com a herança da conta em cima)
+  if (!d.hall.length) return petLegacyHtml(d);
+  const left = h => h.fused ? 'virou fusão' : h.legacy?.crystals ? `deixou ${plural(h.legacy.crystals, 'cristal', 'cristais')}` : '';
+  return `${petLegacyHtml(d)}<section class="panel tradegroup petpane"><div class="blockhead"><h3>Salão</h3><span class="kindchip">${d.hall.length}</span></div>
+    <ul class="slist listrows">${d.hall.map(h => `<li class="${petRar(h.rarity)}"><span class="runrow petrow still">${petImg(h.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(h.name)}${h.plus ? ` +${nint(h.plus)}` : ''}</b></span>
+      <small>${petSpans([...petLine(h), petFate(h), left(h)].filter(Boolean))}</small></span></span></li>`).join('')}</ul></section>`;
+}
+async function petFuse() {  // a fusão: escolher dois, ver o preço, dar o nome e ver quem nasceu
+  const L = S.pet.legacy, F = { pick: [], name: '', error: '', busy: false, res: null };
+  const draw = () => {
+    const chosen = L.pool.filter(x => F.pick.includes(x.id)), cost = chosen.length === 2 ? L.fuse_k * (chosen[0].stars + chosen[1].stars) : 0;
+    $('#dlgbody').innerHTML = `<div class="editcard"><button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2>Fusão</h2>${F.res ? `<p class="kvnote">${esc(F.res.name)} nasceu: ${esc(F.res.rarity_label.toLowerCase())} ${PET_STARS(F.res.stars)}, +${nint(F.res.plus)}${F.res.up ? ', e a raridade subiu' : ''}.
+        ${F.res.talents.length ? `Herdou ${esc(petAnd(F.res.talents))}.` : ''} ${F.res.reserve ? 'Foi para a reserva.' : 'Está no rancho.'}</p>
+        <div class="actions"><button type="button" class="btn" data-close>Fechar</button></div>` : `
+      <p class="kvnote">Escolha dois do salão ou da reserva. Você tem ${plural(L.crystals, 'cristal', 'cristais')} de memória.
+        ${chosen.length ? `Escolhidos: <b>${esc(petAnd(chosen.map(x => x.name)))}</b>.` : ''}</p>
+      <label class="field">Nome do filho<input id="fuse-name" maxlength="${S.pet.name_max}" autocomplete="off" value="${esc(F.name)}"></label>
+      <p class="kvnote">${cost ? `Custa ${plural(cost, 'cristal', 'cristais')}${cost > L.crystals ? `, e você tem ${nint(L.crystals)}: os cristais vêm dos bichinhos que vão para o salão` : ''}. Os dois viram o filho e não voltam.` : `O preço é de ${nint(L.fuse_k)} cristais por estrela dos dois.`}</p>
+      <p class="error" role="alert"${F.error ? '' : ' hidden'}>${esc(F.error)}</p>
+      <div class="actions"><button type="button" class="btn" data-fuse-go${chosen.length === 2 && F.name.trim() && cost <= L.crystals && !F.busy ? '' : ' disabled'}>Fundir</button></div>
+      <ul class="slist listrows petfuselist">${L.pool.map(x => `<li class="${petRar(x.rarity)}"><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(x.name)}${x.plus ? ` +${nint(x.plus)}` : ''}</b>${petRarChip(x.rarity, `${x.rarity_label} ${PET_STARS(x.stars)}`)}</span>
+        <small>${petSpans([`nível ${nint(x.level)}`, ...(x.talent ? [`${x.talent.label}${x.talent.rank > 1 ? ` ${'I'.repeat(x.talent.rank)}` : ''}`] : []), ...(x.reserve ? ['na reserva'] : [])])}</small></span></span>
+        <span class="rowacts"><button type="button" class="btn ghost small" data-fuse-pick="${x.id}" aria-pressed="${F.pick.includes(x.id)}">${F.pick.includes(x.id) ? 'Escolhido' : 'Escolher'}</button></span></li>`).join('')}</ul></div>`}</div>`;
+  };
+  draw();
+  $('#dlg').className = 'dlg narrow';
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#dlgbody').oninput = ev => {  // o nome: só liga o botão, sem redesenhar (o cursor fica onde está)
+    if (ev.target.id !== 'fuse-name') return;
+    F.name = ev.target.value;
+    const chosen = L.pool.filter(x => F.pick.includes(x.id)), b = $('[data-fuse-go]');
+    if (b) b.disabled = !(chosen.length === 2 && F.name.trim() && L.fuse_k * (chosen[0].stars + chosen[1].stars) <= L.crystals && !F.busy);
+  };
+  $('#dlgbody').onclick = async ev => {
+    const pick = ev.target.closest('[data-fuse-pick]');
+    if (pick) {  // escolher ou desfazer: no máximo dois (o terceiro tira o primeiro)
+      const id = +pick.dataset.fusePick;
+      F.pick = F.pick.includes(id) ? F.pick.filter(x => x !== id) : [...F.pick, id].slice(-2);
+      const keep = $('#dlg').scrollTop; draw(); $('#dlg').scrollTop = keep;
+      return;
+    }
+    if (!ev.target.closest('[data-fuse-go]') || F.busy) return;
+    F.busy = true; draw();
+    try {
+      const d = await api('/api/pet/fuse', json({ a: F.pick[0], b: F.pick[1], name: F.name.trim() }));
+      S.pet = d; F.res = d.result; F.error = '';
+    } catch (e) { F.error = e.message; }
+    F.busy = false; draw(); renderPet();
+  };
 }
 function petDiaryHtml(d, few = 0) {  // o diário; com `few`, só as últimas linhas (embaixo do Cuidar), com o link para o resto
   const all = d.diary || [], rows = (few ? all.slice(0, few) : all).map(e => {
@@ -7061,6 +7123,7 @@ $('#home-bichinho').addEventListener('click', ev => {
   const chestAt = hit('[data-pet-chest]');
   if (chestAt) { petChest(chestAt.dataset.petChest || null); return; }
   if (hit('[data-pet-derive]')) { petDerive(); return; }
+  if (hit('[data-pet-fuse]')) { petFuse(); return; }
   const swap = hit('[data-pet-swap]'), free = hit('[data-pet-release]');
   if (swap) { petSwap(+swap.dataset.petSwap); return; }
   if (free) { petRelease(free); return; }

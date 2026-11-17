@@ -506,7 +506,16 @@ bichinhos dos outros e, sem cuidado, **morre**.
   de 40, mais depressa em casa e no lugar do elemento dele. O mesmo carinho ou a mesma brincadeira em seguida enjoa por
   umas duas horas. Com a saúde no zero
   ele morre, e morre de velhice quando a vida dele acaba. O sino avisa antes: a fome, a doença e a velhice. Quem morre
-  ou se aposenta vai para o salão, e o próximo ovo herda um décimo das forças.
+  ou se aposenta vai para o salão, e o próximo ovo herda parte das forças.
+- **Herança** (aba Mais, Salão): quem vai para o salão deixa **cristais de memória**, pela raridade (comum 1, incomum
+  2, raro 4, épico 8, lendário 16) vezes 1 + nível ÷ 50; o solto da reserva, só do raro para cima. Quem chega a
+  adulto deixa 1 ponto de **linhagem**; veterano, 2; o nível 100, mais 1. Cada ponto (até 30) dá 1% nas forças de
+  quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%). O bichinho novo ganha o dobro de
+  experiência até 70% do maior nível que a conta já teve (a **volta rápida**). A **fusão** junta dois do salão ou da
+  reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois,
+  mais um; cada um dá 3% nas forças e mais chance de a raridade subir). Os dois viram ele, e a fusão custa 2 cristais
+  por estrela dos dois. Os cristais também trocam o efeito único de um item épico ou lendário (3) e vão de presente
+  para os amigos.
 - **Treino:** seis forças, cada uma com o seu **mini jogo**: Quebra-pedra (força), Corrida (velocidade), Pega-fruta
   (destreza), Memória (inteligência), Escudo (defesa) e Fôlego (vida). Quem decide se ele treina é a rede neural:
   obedece ou teima, conforme a fome, o sono, o humor e o vínculo. Se obedece, a nota do jogo decide o resultado:
@@ -1206,6 +1215,7 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
 | POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
 | POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão, como o que morre) |
+| POST | `/api/pet/fuse` | `{"a": 4, "b": 9, "name": "Nome"}`: a fusão de dois do salão ou da reserva num ovo, por cristais de memória; devolve a tela e, em `result`, quem nasceu |
 | GET | `/api/pet/ranch` | os bichinhos das contas que você pode ver, com o que dá para fazer com cada um (`can_cheer`, `can_fight`, `fight_block`) |
 | POST | `/api/pet/{id}/cheer` | o carinho no bichinho de outra conta (um por dia em cada um; 429 depois) |
 | POST | `/api/pet/{id}/battle` | desafia o bichinho de outra conta: devolve a luta, jogada a jogada (429 com o motivo quando não dá: o limite do dia, a energia, o sono) |

@@ -46,7 +46,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlook, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlegacy, petlook, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1049,6 +1049,10 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     """O nível e a passagem de fase, com a forma que ela traz: jovem, a da força mais treinada; adulto, a marca do jeito
     como foi criado; veterano, a segunda forma. A forma que falta para a fase de agora vem sempre, mesmo quando a
     experiência subiu antes de alguém olhar (o treino sozinho no campo, a volta da expedição). Devolve se algo mudou."""
+    seen = state.get("xp_seen")
+    if seen is not None and state["xp"] > seen and level_of(seen) < state.get("catchup", 0):  # a volta rápida: o dobro
+        state["xp"] += state["xp"] - seen
+    state["xp_seen"] = state["xp"]
     level, had = level_of(state["xp"]), state.get("level") or 1
     changed = level > had
     if level > had:  # cada nível novo dá força em tudo; a cada cinco, um talento para aprender
@@ -1313,11 +1317,11 @@ def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
     """Leva para o salão o bichinho que morreu: a linha no diário e o aviso para o dono. Devolve a frase."""
     at, cause = state["dead"]["at"], state["dead"]["cause"]
     days = age_days(state, at)
-    text = f"{row['name']} morreu {CAUSES[cause]}, com {days} dia{'s' if days != 1 else ''}."
+    text = f"{row['name']} morreu {CAUSES[cause]}, com {days} dia{'s' if days != 1 else ''}." + petlegacy.farewell(con, row, state)
     _event(con, row, "death", text, at)
     con.execute("UPDATE pets SET retired_at = ?, state = ?, updated_at = ? WHERE id = ?", (_iso(at), json.dumps(state), _iso(at), row["id"]))
     petgear.release(con, row["id"])
-    notify.add(con, row["user_id"], "pet", text + " Ele está no salão, e o próximo ovo herda um décimo das forças dele.",
+    notify.add(con, row["user_id"], "pet", text + " Ele está no salão, e o próximo ovo herda parte das forças dele.",
                link="#/inicio/bichinho")
     return text
 
@@ -1669,11 +1673,13 @@ def derive(con: sqlite3.Connection, user_id: int, run_id: int | None, cards: lis
                  origin=origin_hues(con, [c["id"] for c in sp["cards"]]), origin_v=ORIGIN_V)
     state["span"] += info["days"] * DAY
     state["home"] = petranch.placed(con, user_id)  # o que está posto no rancho vale para ele quando estiver em casa
-    elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL ORDER BY id DESC LIMIT 1",
-                        (user_id,)).fetchone()
-    if elder and not living:  # a herança: um décimo das forças do último que foi para o salão
+    elder = con.execute("SELECT name, state FROM pets WHERE user_id = ? AND retired_at IS NOT NULL AND json_extract(state, '$.released') IS NULL"
+                        " AND json_extract(state, '$.fused_into') IS NULL ORDER BY id DESC LIMIT 1", (user_id,)).fetchone()
+    petlegacy.birth(con, user_id, state)  # a linhagem da conta e a volta rápida
+    if elder and not living:  # a herança: parte das forças do último que foi para o salão (10%, mais 1% por ponto de linhagem)
+        share = petlegacy.heir_share(state["lineage"])
         for stat, value in json.loads(elder["state"])["stats"].items():
-            _gain(state, stat, value * .1)
+            _gain(state, stat, value * share)
     with con:
         cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rancho', ?)",
@@ -1764,9 +1770,10 @@ def release(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | Non
     living = _living(con, user_id, now)
     with con:
         state["released"] = True
+        left = petlegacy.farewell(con, row, state, released=True)  # do raro para cima, cristais
         con.execute("UPDATE pets SET retired_at = ?, stash = NULL, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
         petgear.release(con, row["id"])
-        _event(con, row, "retire", f"{row['name']} foi solto e foi para o salão.", now)
+        _event(con, row, "retire", f"{row['name']} foi solto e foi para o salão." + left, now)
         if living:
             cur, cur_state = living
             cur_state["coins"] += coins
@@ -1824,11 +1831,12 @@ def rename(con: sqlite3.Connection, user_id: int, name: str) -> None:
 
 
 def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> None:
-    """Aposenta o bichinho: ele vai para o salão, e o próximo herda um décimo das forças dele."""
+    """Aposenta o bichinho: ele vai para o salão, deixa os cristais e a linhagem (`petlegacy.farewell`), e o próximo
+    herda parte das forças dele."""
     now = _ts(now)
     row, state = _mine(con, user_id, now)
     with con:
-        _event(con, row, "retire", f"{row['name']} se aposentou e foi para o salão.", now)
+        _event(con, row, "retire", f"{row['name']} se aposentou e foi para o salão." + petlegacy.farewell(con, row, state), now)
         con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
         petgear.release(con, row["id"])
 
@@ -2173,6 +2181,7 @@ def _hall(con: sqlite3.Connection, owner_id: int, now: float) -> list[dict]:
         dead = state["dead"]
         out.append(_card(con, r, state, 0, people) | {
             "retired_at": r["retired_at"], "born_at": r["born_at"], "days": age_days(state, now) if dead else None,
+            "legacy": state.get("legacy"), "fused": bool(state.get("fused_into")), "plus": state.get("plus", 0),
             "dead": {"cause": dead["cause"], "label": CAUSES[dead["cause"]]} if dead else None})
     return out
 
@@ -2272,7 +2281,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 _bury(con, row, state)
         row = None
     hall = _hall(con, owner_id, now)
-    gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX} if mine else {}
+    gacha = {"reserve": reserve(con, owner_id), "pulls": pull_runs(con, owner_id), "reserve_max": RESERVE, "pull_max": PULL_MAX,
+             "legacy": petlegacy.view(con, owner_id)} if mine else {}
     if row is None:
         seed = _ranch_seed(con, owner_id)
         return {"pet": None, "mine": mine, "hall": hall, "discs": discs(con, owner_id) if mine else [], "album": album(con, owner_id) if mine else None,
@@ -2671,6 +2681,19 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
     if action == "estrela":
         out.update(pose="happy", text=petlair.star(con, row["user_id"], item["id"]), fx={"kind": "vestir"})
         return
+    if action == "efeito":  # trocar o efeito único do épico e do lendário, por cristais de memória (um sorteio novo)
+        old = petgear.effect(item)
+        pool = [k for k, e in petgear.EFFECTS.items() if e["rarity"] == item["rarity"] and k != old]
+        if item["kind"] == petgear.RELIC or not pool:
+            raise ValueError("Só o épico e o lendário têm efeito único para trocar.")
+        if not petgear.take(con, row["user_id"], "cristal", petlegacy.EFFECT_COST):
+            raise ValueError(f"Trocar o efeito pede {petlegacy.EFFECT_COST} cristais de memória. Eles vêm dos bichinhos que vão para o salão.")
+        new = pool[min(len(pool) - 1, int(petgear.ROLL() * len(pool)))]
+        con.execute("UPDATE pet_gear SET effect = ? WHERE id = ?", (new, item["id"]))
+        out.update(pose="happy", fx={"kind": "vestir"},
+                   text=f"{label} trocou {petgear.EFFECTS[old]['label'] if old in petgear.EFFECTS else 'o efeito'} por {petgear.EFFECTS[new]['label']}: "
+                        f"{petgear.EFFECTS[new]['text'][0].lower()}{petgear.EFFECTS[new]['text'][1:]}")
+        return
     if action == "elevar":
         if item["kind"] == petgear.RELIC:
             raise ValueError("A relíquia não sobe de nível: ela sobe de estrela com os fragmentos do chefão dela.")
@@ -2848,7 +2871,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "comprar", "refazer"):
+    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "comprar", "refazer"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
     if action == "caminho":  # a escolha única (dormindo também)
@@ -2876,7 +2899,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
             _save(con, row, state, now)
         return out
-    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar"):  # o equipamento: dormindo também se troca
+    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:
             _save(con, row, state, now)
@@ -3225,7 +3248,7 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None})
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
     return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
-            "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None,  # o teto: o nível mais alto em que o item cai para ele
+            "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
             "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
             + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}
@@ -3302,7 +3325,7 @@ def _play_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | No
 def _gift_block(con: sqlite3.Connection, user: auth.User, me: sqlite3.Row | None, mine: dict | None, row: sqlite3.Row, now: float) -> str | None:
     if me is None or mine is None or mine["dead"]:
         return "Choque um ovo para dar presentes."
-    if not any(n > 0 and k in ITEMS and k != "racao" for k, n in mine["items"].items()):
+    if not any(n > 0 and k in ITEMS and k != "racao" for k, n in mine["items"].items()) and not petgear.mats(con, user.id).get("cristal"):
         return f"A sacola de {me['name']} está vazia: as comidas vêm das pipelines, dos lugares e da feira."
     if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'gift' AND ref = ?", (row["id"], f"{user.id}:{_day(now)}")).fetchone():
         return f"Você já deu um presente para {row['name']} hoje."
@@ -3340,7 +3363,9 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
                     "play": play is None, "play_block": play, "gift": gift is None, "gift_block": gift},
         "bag": [{"key": k, "label": ITEMS[k]["label"], "n": n, "rarity": ITEMS[k].get("rarity", "comum"),
                  "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")]} for k, n in sorted((mine or {}).get("items", {}).items())
-                if n > 0 and k in ITEMS and k != "racao"],
+                if n > 0 and k in ITEMS and k != "racao"]
+               + ([{"key": "cristal", "label": "Cristal de memória", "n": petgear.mats(con, viewer.id)["cristal"], "rarity": "lendaria",
+                    "rarity_label": "da conta"}] if petgear.mats(con, viewer.id).get("cristal") else []),
     }
 
 
@@ -3382,14 +3407,21 @@ def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: f
         raise Limit(block)
     if me is None or mine is None:
         raise ValueError(block or "Choque um ovo para dar presentes.")
-    if key not in ITEMS or key == "racao" or mine["items"].get(key, 0) <= 0:
+    crystal = key == "cristal"  # o cristal de memória sai da conta e vai para a conta do outro
+    if crystal and not petgear.mats(con, user.id).get("cristal"):
+        raise ValueError("Você não tem cristal de memória para dar.")
+    if not crystal and (key not in ITEMS or key == "racao" or mine["items"].get(key, 0) <= 0):
         raise ValueError("Essa comida não está na sacola.")
-    label = ITEMS[key]["label"].lower()
+    label = "um cristal de memória" if crystal else ITEMS[key]["label"].lower()
     who = f"@{user.handle}" if user.handle else (user.name or "Alguém")
     with con:
         _event(con, row, "gift", f"{who} deu {label} para {row['name']}.", now, f"{user.id}:{_day(now)}")
-        mine["items"][key] -= 1
-        state["items"][key] = state["items"].get(key, 0) + 1
+        if crystal:
+            petgear.take(con, user.id, "cristal", 1)
+            petgear.give(con, row["user_id"], "cristal", 1)
+        else:
+            mine["items"][key] -= 1
+            state["items"][key] = state["items"].get(key, 0) + 1
         _stim(state, "novidade", .5, now)
         _save(con, row, state, now)
         _event(con, me, "gift", f"{me['name']} deu {label} para {row['name']}.", now)

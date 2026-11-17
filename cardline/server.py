@@ -46,6 +46,7 @@ from . import pet as pet_mod
 from . import petdefense as pet_defense_mod
 from . import petlair as pet_lair_mod
 from . import petleague as pet_league_mod
+from . import petlegacy
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
@@ -478,6 +479,12 @@ class PetBody(BaseModel):
 
 class PetPick(BaseModel):
     pet_id: int  # o monstrinho da reserva
+
+
+class PetFuse(BaseModel):
+    a: int  # os dois do salão (ou da reserva) que viram um ovo
+    b: int
+    name: str
 
 
 class PetPatch(BaseModel):
@@ -1530,6 +1537,13 @@ def create_app(settings: Settings) -> FastAPI:
         c = con()
         coins = pet_call(pet_mod.release, c, me(), body.pet_id)
         return pet_mod.view(c, me(), viewer().user) | {"result": {"coins": coins}}
+
+    @app.post("/api/pet/fuse", status_code=201)
+    def pet_fuse(body: PetFuse):
+        """A fusão: dois do salão (ou da reserva) viram um ovo, por cristais de memória."""
+        c = con()
+        res = pet_call(petlegacy.fuse, c, me(), body.a, body.b, body.name)
+        return pet_mod.view(c, me(), viewer().user) | {"result": res}
 
     @app.patch("/api/pet")
     def pet_rename(body: PetPatch):
