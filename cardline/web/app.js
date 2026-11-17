@@ -4665,16 +4665,19 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
     <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
     <p class="kvnote">Seis lugares no corpo, um item de cada tipo. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. Os itens vêm das pipelines, da defesa e do ferreiro da feira; a forja sobe o nível com moedas, e o baú fica quando o bichinho se vai.</p></section>`;
 }
-async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, forjar e desmontar; o item aberto mostra a forja e o desmonte
-  let data = null, open = null, error = '';
+const PET_RISK = { nada: 'não falha', volta: 'se falhar, volta um +', quebra: 'se falhar, pode partir o item' };
+async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todos), vestir, tirar, refinar e desmontar; o item aberto mostra a forja e o desmonte
+  let data = null, open = null, error = '', stone = false;
   const draw = () => {
     const all = data?.items || [], worn = new Set(data?.worn || []), items = kind ? all.filter(i => i.kind === kind) : all;
     const part = data?.slots.find(x => x.kind === kind)?.part;
     $('#dlgbody').innerHTML = `<div class="editcard petchest">
       <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
       <h2>Baú${part ? `: ${esc(part.toLowerCase())}` : ''}</h2>
-      <p class="kvnote">${data ? `${plural(all.length, 'item', 'itens')} de ${data.cap}. Você tem <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>.` : 'Carregando…'}
-        Toque num item para forjar ou desmontar.</p>
+      <p class="kvnote">${data ? `${plural(all.length, 'item', 'itens')} de ${data.cap}${all.length >= data.cap ? ' (cheio: o que cair vira pó)' : ''}. Você tem
+        <b class="num">${plural(data.coins, 'moeda', 'moedas')}</b>, <b class="num">${nint(data.mats.po)}</b> de pó de forja e
+        <b class="num">${plural(data.mats.pedra, 'pedra', 'pedras')}</b> de proteção.` : 'Carregando…'}
+        Toque num item para refinar ou desmontar.</p>
       ${data ? `<div class="petfilter" role="group" aria-label="Os lugares do corpo"><button type="button" data-gear-kind="" aria-pressed="${!kind}">Todos</button>${data.slots.map(x =>
         `<button type="button" data-gear-kind="${x.kind}" aria-pressed="${kind === x.kind}">${esc(x.part)}</button>`).join('')}</div>` : ''}
       <ul class="petshoplist petchestlist">${items.map(i => `<li class="${petRar(i.rarity)}">
@@ -4684,8 +4687,15 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
         ${worn.has(i.id) ? `<button type="button" class="btn ghost small" data-gear="tirar" data-id="${i.id}">Tirar</button>`
           : `<button type="button" class="btn ghost small" data-gear="vestir" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Usar</button>`}
         ${worn.has(i.id) ? '<small class="petworn">vestido</small>' : ''}
-        ${open === i.id ? `<div class="petchestmore"><button type="button" class="btn ghost small" data-gear="forjar" data-id="${i.id}"${data.coins < i.forge || !data.pet ? ' disabled' : ''}>Forjar · ${plural(i.forge, 'moeda', 'moedas')}</button>
-          <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap)}</button></div>` : ''}</li>`).join('')}</ul>
+        ${open === i.id ? `<div class="petchestmore">${i.next ? `<p class="petforge"><b>Refinar para o +${nint(i.next.to)}</b>
+            <span>${Math.round(i.next.chance * 100)}% de chance · ${nint(i.next.po)} de pó · ${plural(i.next.coins, 'moeda', 'moedas')} · ${esc(PET_RISK[i.next.risk])}</span></p>
+          ${i.next.risk === 'quebra' ? `<label class="switchrow petstone"><input type="checkbox" data-gear-stone${stone ? ' checked' : ''}${data.mats.pedra ? '' : ' disabled'}>
+            <span>Usar uma pedra de proteção se falhar (tem ${nint(data.mats.pedra)})</span></label>` : ''}
+          <button type="button" class="btn ghost small" data-gear="forjar" data-id="${i.id}"${data.coins < i.next.coins || data.mats.po < i.next.po || !data.pet ? ' disabled' : ''}>Refinar</button>`
+            : `<p class="petforge"><b>+${nint(data.refine.max)}: o máximo</b></p>`}
+          <button type="button" class="btn ghost small" data-gear="desmontar" data-id="${i.id}"${data.pet ? '' : ' disabled'}>Desmontar · +${nint(i.scrap_po)} de pó</button></div>` : ''}</li>`).join('')}</ul>
+      <p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
+        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). O pó vem de desmontar.</p>
       ${data && !items.length ? `<p class="kvnote">Nada para ${esc((part || '').toLowerCase())} no baú. O ferreiro da feira vende um pouco de tudo, todo dia.</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
   };
@@ -4695,15 +4705,19 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
   try { data = await api('/api/pet/gear'); } catch (e) { error = e.message; }
   draw();
   $('#dlgbody').onclick = async ev => {
+    if (ev.target.closest('[data-gear-stone]')) { stone = ev.target.closest('[data-gear-stone]').checked; return; }
     const toggle = ev.target.closest('[data-gear-open]'), act = ev.target.closest('[data-gear]'), filter = ev.target.closest('[data-gear-kind]');
     if (filter) { kind = filter.dataset.gearKind || null; open = null; draw(); return; }
     if (toggle) { open = open === +toggle.dataset.gearOpen ? null : +toggle.dataset.gearOpen; draw(); return; }
     if (!act || act.disabled) return;
     const item = data.items.find(i => i.id === +act.dataset.id);
-    if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e some do baú.`, ok: 'Desmontar', danger: true })) return;
+    if (act.dataset.gear === 'desmontar' && !await ask(`Desmontar ${item.name}?`, { text: `Ele vira ${plural(item.scrap, 'moeda', 'moedas')} e ${nint(item.scrap_po)} de pó de forja, e some do baú.`, ok: 'Desmontar', danger: true })) return;
+    if (act.dataset.gear === 'forjar' && item.next?.risk === 'quebra' && !stone
+      && !await ask(`Refinar ${item.name} sem pedra?`, { text: `A chance é de ${Math.round(item.next.chance * 100)}%. Se falhar, o item pode se partir e sumir do baú.`, ok: 'Refinar', danger: true })) return;
     act.disabled = true;
     const keep = $('#dlg').scrollTop;
-    try { S.pet = await api('/api/pet/act', json({ action: act.dataset.gear, arg: act.dataset.id })); petSay(S.pet.result); data = await api('/api/pet/gear'); error = ''; }
+    const arg = act.dataset.gear === 'forjar' && stone && item.next?.risk === 'quebra' ? `${act.dataset.id}:pedra` : act.dataset.id;
+    try { S.pet = await api('/api/pet/act', json({ action: act.dataset.gear, arg })); petSay(S.pet.result); error = ''; data = await api('/api/pet/gear'); if (!data.items.some(x => x.id === item.id)) open = null; }
     catch (e) { error = e.message; }
     if (act.dataset.gear === 'desmontar') open = null;
     draw();

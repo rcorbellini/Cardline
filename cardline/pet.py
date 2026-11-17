@@ -2462,7 +2462,8 @@ def _play(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> No
 
 
 def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
-    """Vestir um item do baú, tirar o que ele usa, forjar (um nível a mais, por moedas) ou desmontar (vira moedas)."""
+    """Vestir um item do baú, tirar o que ele usa, forjar (refinar: um + a mais, com pó e moedas, e a chance de falhar)
+    ou desmontar (vira moedas e pó de forja). Na forja, `arg` "12:pedra" usa a pedra de proteção."""
     name = row["name"]
     if action == "tirar":  # com o id em `arg`, só aquele item; sem, todos
         items = petgear.worn(con, row["id"])
@@ -2473,8 +2474,9 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         petgear.release(con, row["id"], items[0]["id"] if arg else None)
         out["text"] = f"{petgear.name(items[0])} voltou para o baú." if len(items) == 1 else "Os itens voltaram para o baú."
         return
+    item_id, _, flag = (arg or "").partition(":")
     try:
-        item = petgear.own(con, row["user_id"], int(arg or ""))
+        item = petgear.own(con, row["user_id"], int(item_id))
     except ValueError:
         raise ValueError("Escolha um item do baú.") from None
     label = petgear.name(item)
@@ -2482,19 +2484,33 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         petgear.equip(con, row["user_id"], item["id"], row["id"])
         out.update(pose="happy", text=f"{name} agora usa: {label} ({petgear.KINDS[item['kind']]['part'].lower()}).", fx={"kind": "vestir"})
     elif action == "forjar":
-        cost = petgear.forge_cost(item)
-        if item["level"] >= petgear.LEVEL_MAX:
-            raise ValueError("Esse item já está no nível máximo.")
-        if state["coins"] < cost:
-            raise ValueError(f"Faltam moedas: forjar {label} custa {cost}.")
-        state["coins"] -= cost
-        con.execute("UPDATE pet_gear SET level = level + 1 WHERE id = ?", (item["id"],))
-        out["text"] = f"{label} foi para o nível {item['level'] + 1}."
+        info = petgear.refine_info(item)
+        if info is None:
+            raise ValueError(f"{label} já está no +{petgear.REFINE_MAX}, o máximo.")
+        if state["coins"] < info["coins"]:
+            raise ValueError(f"Faltam moedas: refinar {label} custa {info['coins']}.")
+        if not petgear.take(con, row["user_id"], "po", info["po"]):
+            raise ValueError(f"Falta pó de forja: o +{info['to']} pede {info['po']}. O pó vem de desmontar itens.")
+        state["coins"] -= info["coins"]
+        n = info["to"]
+        if petgear.ROLL() < info["chance"]:
+            con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (n, item["id"]))
+            out.update(pose="happy", text=f"A forja deu certo: {label} foi para o +{n}.", fx={"kind": "vestir"})
+        elif info["risk"] == "quebra" and not (protected := flag == "pedra" and petgear.take(con, row["user_id"], "pedra", 1)) \
+                and petgear.ROLL() < petgear.BREAK:
+            con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
+            out.update(pose="sad", text=f"A forja falhou, e {label} se partiu.")
+            _event(con, row, "gear", f"Na forja, o {label} se partiu tentando o +{n}.", state.get("at") or 0)
+        else:
+            con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (n - 2, item["id"]))
+            held = " A pedra de proteção segurou." if info["risk"] == "quebra" and protected else ""
+            out.update(pose="sad", text=f"A forja falhou: {label} voltou para o +{n - 2}.{held}" if n - 2 else f"A forja falhou: {label} voltou sem refino.{held}")
     else:
-        value = petgear.scrap_value(item)
+        value, po = petgear.scrap_value(item), petgear.scrap_po(item)
         con.execute("DELETE FROM pet_gear WHERE id = ?", (item["id"],))
+        petgear.give(con, row["user_id"], "po", po)
         state["coins"] += value
-        out["text"] = f"{label} virou {value} moedas."
+        out["text"] = f"{label} virou {value} moedas e {po} de pó de forja."
 
 
 def _to(place: str) -> str:
@@ -2549,8 +2565,9 @@ def _smith_buy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str 
     cost = petgear.price(item)
     if state["coins"] < cost:
         raise ValueError(f"Faltam moedas: {petgear.name(item)} custa {cost}.")
-    if petgear.add(con, row["user_id"], item, "ferreiro", now) is None:
+    if petgear.full(con, row["user_id"]):
         raise ValueError("O baú está cheio. Desmonte um item para abrir lugar.")
+    petgear.add(con, row["user_id"], item, "ferreiro", now)
     state["coins"] -= cost
     state["smith"] = {"day": day, "sold": sold + [i]}
     out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: {petgear.name(item)}. Está no baú.")
@@ -2977,7 +2994,8 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     element = row["element"] if row else None
     items = [petgear.describe(i, element) for i in petgear.items(con, user_id)]
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
-    return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn,
+    return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
+            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
             "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]}
 
 

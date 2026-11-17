@@ -2021,7 +2021,15 @@ bilhões) não diziam nada.
   na sobrevivência, o tanque vai mais longe (26 contra 8 a 9 dos outros), como o Forte, que já era de grupo. O golpe,
   o mais fraco contra as levas, fica para o chefão (etapa 5). A cena da sobrevivência não tem caminho pintado; a
   clareira no chão fica para a arte.
-- As etapas 3 a 8: a fazer, nesta ordem.
+- **Etapa 3, forja e desmanche — feita (16/11/2026).** Desmontar dá moedas e **pó de forja** (1, 3, 8, 20 e 50 do comum ao
+  lendário, vezes 1 + o refino); **refinar** vai do +1 ao +15 (`pet_gear.refine`, separado do nível, que é o de onde o item
+  caiu: forjar não sobe mais o nível): cada + multiplica o poder por 1,08 e soma 5% nos bônus (+15 dá 3,2 vezes o poder) e
+  pede pó (2, 4, 8 e 15 por + no incomum, raro, épico e lendário) e moedas. Até o +5 nunca falha; do +6 ao +9 a chance
+  cai de 90% a 60% e a falha volta um +; do +10 ao +15, de 50% a 10%, e a falha parte o item metade das vezes, a não ser
+  com a **pedra de proteção** (5% nos chefões da defesa, uma no chefão de evento; nas etapas 5, dos graus dos chefões). O
+  baú cheio não deixa mais o item sumir: o pior comum ou incomum fora de uso vira pó, e sem nenhum, o item novo vira pó,
+  com a linha no diário (o achado da outra sessão). O pó e a pedra são da conta (`pet_mats`), como o baú.
+- As etapas 4 a 8: a fazer, nesta ordem.
 
 ## Em aberto (do dono)
 

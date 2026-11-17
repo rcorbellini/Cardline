@@ -1758,7 +1758,8 @@ def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_part
     assert petgear.power(item, "brasa") == pytest.approx(petgear.power(item) * petgear.MATCH)  # a pedra combina com o elemento
     assert petgear.bonus(item | {"level": 30})["forca"] > petgear.bonus(item)["forca"] and list(petgear.bonus(item)) == ["forca"]
     assert len(petgear.bonus(item | {"rarity": "lendario"})) == 1 + petgear.RARITIES["lendario"]["extras"]
-    assert petgear.forge_cost(item | {"level": 50}) > petgear.forge_cost(item) and petgear.scrap_value(item) > 0
+    assert petgear.scrap_value(item) > 0 and petgear.scrap_po(item | {"rarity": "lendario"}) > petgear.scrap_po(item)
+    assert petgear.power(item | {"refine": 5}) > petgear.power(item) and petgear.name(item | {"refine": 5}).endswith(" +5")
     rolls = [petgear.roll_rarity(random.Random(n)) for n in range(4000)]
     assert rolls.count("comum") > rolls.count("incomum") > rolls.count("raro") > rolls.count("epico") > rolls.count("lendario") > 0
     assert "comum" not in {petgear.roll_rarity(random.Random(n), 1) for n in range(500)}  # com sorte (carta rara, chefão)
@@ -1784,19 +1785,22 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     pet.view(con, boss.id, boss, now=T0)
     found = next(i for i in pet.chest(con, boss.id, now=T0)["items"] if i["source"] == f"pipeline:{run}")
     assert found["level"] == 2 and "No meio das cartas" in diary(con, pet_id, "run")[-1]
-    # vestir, forjar (um nível a mais por moedas) e desmontar (vira moedas)
+    # vestir, refinar (um + a mais, com pó e moedas) e desmontar (vira moedas e pó)
     pet.act(con, boss.id, "vestir", str(found["id"]), now=T0 + 1)
     worn = pet.chest(con, boss.id, now=T0 + 1)["worn"]  # o do mesmo tipo troca; o de outro tipo fica junto
     assert found["id"] in worn and (gift["id"] in worn) == (gift["kind"] != found["kind"])
-    patch_state(con, pet_id, coins=found["forge"] - 1)
-    with pytest.raises(ValueError, match="Faltam moedas"):
+    nxt = found["next"]
+    assert (nxt["to"], nxt["chance"], nxt["risk"]) == (1, 1.0, "nada")
+    patch_state(con, pet_id, coins=nxt["coins"])
+    with pytest.raises(ValueError, match="Falta pó"):
         pet.act(con, boss.id, "forjar", str(found["id"]), now=T0 + 2)
-    patch_state(con, pet_id, coins=found["forge"])
+    with con:
+        petgear.give(con, boss.id, "po", nxt["po"])
     pet.act(con, boss.id, "forjar", str(found["id"]), now=T0 + 3)
     forged = next(i for i in pet.chest(con, boss.id, now=T0 + 3)["items"] if i["id"] == found["id"])
-    assert forged["level"] == 3 and forged["power"] > found["power"] and state_of(con, pet_id)["coins"] == 0
+    assert forged["refine"] == 1 and forged["level"] == found["level"] and forged["power"] > found["power"] and state_of(con, pet_id)["coins"] == 0
     assert "virou" in pet.act(con, boss.id, "desmontar", str(gift["id"]), now=T0 + 4)["text"]
-    assert state_of(con, pet_id)["coins"] == gift["scrap"]
+    assert state_of(con, pet_id)["coins"] == gift["scrap"] and pet.chest(con, boss.id, now=T0 + 4)["mats"]["po"] == gift["scrap_po"]
     pet.hatch(con, third.id, None, "Trovão", now=T0)
     with pytest.raises(LookupError):  # o item de outra conta não existe para ela
         pet.act(con, third.id, "vestir", str(found["id"]), now=T0 + 5)
@@ -2615,3 +2619,46 @@ def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds
     assert bitten[1] > bitten[0] and any(s[4] == 9 and s[1] == 1 for s in duo["shots"])  # as mordidas vão nele, e os espinhos voltam
     # na passagem ninguém morde
     assert not petdefense.simulate("praca", 12, [plain], record=True)["bites"]
+
+
+def test_the_forge_refines_up_to_15_and_from_the_tenth_a_failure_can_break_the_item(settings, people, monkeypatch):
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, coins=10 ** 7)
+    item = {"kind": "luvas", "shape": 0, "rarity": "epico", "level": 10, "element": None, "seed": 1}
+    with con:
+        gid = petgear.add(con, boss.id, item, "teste", T0)
+        petgear.give(con, boss.id, "po", 10 ** 5)
+    rolls = []
+    monkeypatch.setattr(petgear, "ROLL", lambda: rolls.pop(0))
+    refine = lambda: con.execute("SELECT refine FROM pet_gear WHERE id = ?", (gid,)).fetchone()  # noqa: E731
+    forge = lambda arg=None: pet.act(con, boss.id, "forjar", arg or str(gid), now=T0 + 1)  # noqa: E731
+    for n in range(1, 6):  # até o +5 nunca falha (o sorteio nem pesa)
+        rolls[:] = [.999]
+        forge()
+        assert refine()["refine"] == n
+    rolls[:] = [.95]  # o +6 tem 90%: falhou, volta um +
+    assert "voltou para o +4" in forge()["text"] and refine()["refine"] == 4
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 9 WHERE id = ?", (gid,))
+    rolls[:] = [.9, .1]  # o +10 tem 50%: falhou, e a quebra veio
+    assert "se partiu" in forge()["text"] and refine() is None
+    assert "se partiu tentando o +10" in diary(con, pid, "gear")[-1]
+    # com a pedra de proteção, a falha só volta um +, e a pedra se gasta
+    with con:
+        gid = petgear.add(con, boss.id, item, "teste", T0)
+        con.execute("UPDATE pet_gear SET refine = 11 WHERE id = ?", (gid,))
+        petgear.give(con, boss.id, "pedra", 1)
+    rolls[:] = [.9]
+    assert "A pedra de proteção segurou" in forge(f"{gid}:pedra")["text"] and refine()["refine"] == 10
+    assert petgear.mats(con, boss.id)["pedra"] == 0
+    rolls[:] = [.9, .9]  # sem pedra, falhou mas não partiu: volta um
+    assert "voltou para o +9" in forge(f"{gid}:pedra")["text"]
+    # o baú cheio: o item novo vira pó (e nada some sem aviso)
+    with con:
+        for k in range(petgear.CHEST - 1):
+            petgear.add(con, boss.id, item | {"seed": k + 5}, "teste", T0)
+    before = petgear.mats(con, boss.id)["po"]
+    with con:
+        assert petgear.full(con, boss.id) and petgear.add(con, boss.id, item, "teste", T0) is None
+    assert petgear.mats(con, boss.id)["po"] == before + petgear.scrap_po(item)

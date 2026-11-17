@@ -850,6 +850,7 @@ FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
 ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
 FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
+STONE_BOSS = .05  # a chance da pedra de proteção num chefão da defesa (o de evento sempre dá uma)
 CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão da defesa (o do evento sempre dá uma)
 
 
@@ -953,7 +954,8 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             state["xp"] += xp
             state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
             state["capsules"] = state.get("capsules", 0) + 1
-            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho"]
+            petgear.give(con, row["user_id"], "pedra", 1)  # a pedra de proteção da forja
+            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho", "uma pedra de proteção"]
             if share >= .3:
                 state["items"]["nectar"] = state["items"].get("nectar", 0) + 1
                 got.append("um néctar dourado")
@@ -1152,6 +1154,9 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     if boss or rng.random() < GEAR_DROP:
         item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None)
         item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)
+        if item_id is None and item["rarity"] not in ("comum", "incomum"):  # o baú cheio: o item virou pó (avisa, não some à toa)
+            pet._event(con, row, "gear", f"O baú estava cheio: {petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}) virou "
+                                         f"{petgear.scrap_po(item)} de pó de forja. Desmonte o que não usa para abrir lugar.", at)
         if item_id:
             away["gear"].append(item_id)
             if item["rarity"] in ("epico", "lendario"):
@@ -1166,6 +1171,9 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     if boss and random.Random(zlib.crc32(f"capsula:{row['user_id']}:{place}:{level}".encode())).random() < CAPSULE_BOSS:
         state["capsules"] = state.get("capsules", 0) + 1  # uma cápsula da máquina do rancho
         away["capsules"] = away.get("capsules", 0) + 1
+    if boss and rng.random() < STONE_BOSS:  # a pedra de proteção da forja: rara, só nos chefões
+        petgear.give(con, row["user_id"], "pedra", 1)
+        pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou uma pedra de proteção (segura o item na forja).", at)
     if boss:
         pet._event(con, row, "defense", f"{row['name']} passou do nível {level} na defesa {OF[place]}.", at)
     day = datetime.fromtimestamp(at).date().isoformat()

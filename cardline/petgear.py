@@ -100,6 +100,17 @@ GEM_NONE = "#f2f2ff"
 OF_ELEMENT = {"brasa": "da Brasa", "mare": "da Maré", "folha": "da Folha", "raio": "do Raio", "sombra": "da Sombra",
               "rocha": "da Rocha"}
 GROWTH = 1.07  # o quanto o poder cresce por nível
+# a forja (16/11/2026, o dono: "desmanchar itens e forjar melhoria com chance de perder o item conforme vai melhorando"):
+# o refino vai do +1 ao +15, separado do nível (o de onde o item caiu). Cada + multiplica o poder e soma nos bônus; até o
+# +5 nunca falha; do +6 ao +9 a falha volta um; do +10 em diante a falha pode partir o item (metade das vezes), a não ser
+# com a pedra de proteção (só dos chefões). O desmanche dá o pó que a forja pede, mais na raridade alta
+REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 15, 5, 10
+REFINE_K, REFINE_STAT = .08, .05  # o poder vezes 1,08 e os bônus 5% a mais, a cada +
+REFINE_CHANCE = {6: .9, 7: .8, 8: .7, 9: .6, 10: .5, 11: .4, 12: .3, 13: .2, 14: .15, 15: .1}  # a chance de dar certo (até o +5, sempre)
+BREAK = .5  # do +10 em diante, a falha parte o item tanto das vezes (sem a pedra)
+PO = {"comum": 1, "incomum": 3, "raro": 8, "epico": 20, "lendario": 50}  # o pó que o desmanche dá (vezes 1 + o refino)
+PO_COST = {"comum": 1, "incomum": 2, "raro": 4, "epico": 8, "lendario": 15}  # o pó que cada + pede (vezes o + de destino)
+MATS = {"po": "pó de forja", "pedra": "pedra de proteção"}
 MATCH = 1.15  # o item do mesmo elemento do bichinho
 CHEST = 60  # quantos itens cabem no baú
 LEVEL_MAX = 9999
@@ -179,7 +190,8 @@ def name(item) -> str:
         return name(top) + (f" e mais {len(item) - 1}" if len(item) > 1 else "") if top else ""
     shape = KINDS[item["kind"]]["shapes"][item["shape"] % 3]
     tail = f" {OF_ELEMENT[item['element']]}" if item["element"] in OF_ELEMENT else ""
-    return f"{shape} {material(item)[0]}{tail}"
+    plus = f" +{refine_of(item)}" if refine_of(item) else ""
+    return f"{shape} {material(item)[0]}{tail}{plus}"
 
 
 def colors(item) -> list[str]:
@@ -197,7 +209,7 @@ def bonus(item) -> dict[str, int]:
             for stat, n in bonus(one).items():
                 total[stat] = total.get(stat, 0) + n
         return total
-    mult, level = RARITIES[item["rarity"]]["power"], item["level"]
+    mult, level = RARITIES[item["rarity"]]["power"] * (1 + REFINE_STAT * refine_of(item)), item["level"]
     main = KINDS[item["kind"]]["stat"]
     out = {main: round(mult * (3 + .5 * level))}
     rest = [s for s in STATS if s != main]
@@ -207,8 +219,13 @@ def bonus(item) -> dict[str, int]:
     return out
 
 
+def refine_of(item) -> int:
+    v = _col(item, "refine")
+    return 0 if v is _MISSING or not v else int(v)
+
+
 def _one_power(item, element: str | None = None) -> float:
-    value = RARITIES[item["rarity"]]["power"] * GROWTH ** item["level"]
+    value = RARITIES[item["rarity"]]["power"] * GROWTH ** item["level"] * (1 + REFINE_K) ** refine_of(item)
     return value * (MATCH if element and item["element"] == element else 1.0)
 
 
@@ -223,11 +240,6 @@ def power(item, element: str | None = None) -> float:
     for v in values[1:]:
         out *= max(1.0, v) ** LOADOUT_K
     return out
-
-
-def forge_cost(item) -> int:
-    """O preço de subir um nível na forja: cresce com o nível e com a raridade."""
-    return round((25 + 10 * item["level"] ** 1.5) * RARITIES[item["rarity"]]["power"])
 
 
 STOCK = 4  # quantos itens o ferreiro da feira tem por dia
@@ -256,6 +268,42 @@ def scrap_value(item) -> int:
     return round((3 + item["level"]) * RARITIES[item["rarity"]]["power"])
 
 
+def scrap_po(item) -> int:
+    """O pó de forja de desmontar um item: pela raridade, e mais no item refinado."""
+    return PO[item["rarity"]] * (1 + refine_of(item))
+
+
+def refine_info(item) -> dict | None:
+    """O próximo refino: o + de destino, a chance, o pó e as moedas que pede, e o que acontece se falhar (None no +15)."""
+    n = refine_of(item) + 1
+    if n > REFINE_MAX:
+        return None
+    risk = "nada" if n <= REFINE_SAFE else "volta" if n < REFINE_BREAK else "quebra"
+    return {"to": n, "chance": REFINE_CHANCE.get(n, 1.0), "po": PO_COST[item["rarity"]] * n,
+            "coins": round((20 + 6 * n * n) * RARITIES[item["rarity"]]["power"]), "risk": risk}
+
+
+def mats(con: sqlite3.Connection, user_id: int) -> dict[str, int]:
+    """O que a conta guarda para a forja."""
+    out = dict.fromkeys(MATS, 0)
+    for r in con.execute("SELECT key, n FROM pet_mats WHERE user_id = ?", (user_id,)):
+        out[r["key"]] = r["n"]
+    return out
+
+
+def give(con: sqlite3.Connection, user_id: int, key: str, n: int) -> None:
+    con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET n = n + excluded.n",
+                (user_id, key, n))
+
+
+def take(con: sqlite3.Connection, user_id: int, key: str, n: int) -> bool:
+    """Gasta `n` do que a conta guarda; sem o bastante, não gasta nada (devolve False)."""
+    return con.execute("UPDATE pet_mats SET n = n - ? WHERE user_id = ? AND key = ? AND n >= ?", (n, user_id, key, n)).rowcount > 0
+
+
+ROLL = random.random  # o sorteio da forja (os testes trocam)
+
+
 def describe(item, element: str | None = None) -> dict:
     """O item para a página: o nome, a raridade, o nível, os bônus, o poder e as cores do ícone."""
     add = bonus(item)
@@ -266,7 +314,8 @@ def describe(item, element: str | None = None) -> dict:
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
             "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": v} for s, v in add.items()],
             "power": round(_one_power(item, element), 2), "match": bool(element and item["element"] == element),
-            "colors": colors(item), "pet_id": item["pet_id"], "forge": forge_cost(item), "scrap": scrap_value(item),
+            "colors": colors(item), "pet_id": item["pet_id"], "refine": refine_of(item), "next": refine_info(item), "scrap": scrap_value(item),
+            "scrap_po": scrap_po(item),
             "source": item["source"]}
 
 
@@ -288,11 +337,13 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
     """Põe um item no baú. Cheio, o baú desmonta o pior comum ou incomum que não está em uso para abrir lugar; sem
     nenhum assim, o item novo não entra (devolve None)."""
     count = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0]
-    if count >= CHEST:
-        spare = con.execute("SELECT id FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
+    if count >= CHEST:  # cheio: o pior comum ou incomum fora de uso vira pó; sem nenhum assim, o item novo vira pó (nada some à toa)
+        spare = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND rarity IN ('comum', 'incomum')"
                             " ORDER BY rarity = 'incomum', level, id LIMIT 1", (user_id,)).fetchone()
         if spare is None:
+            give(con, user_id, "po", scrap_po(item))
             return None
+        give(con, user_id, "po", scrap_po(spare))
         con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
     cur = con.execute("INSERT INTO pet_gear(user_id, kind, shape, rarity, level, element, seed, found_at, source, effect)"
                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -324,5 +375,10 @@ def release(con: sqlite3.Connection, pet_id: int, item_id: int | None = None) ->
         con.execute("UPDATE pet_gear SET pet_id = NULL WHERE pet_id = ? AND id = ?", (pet_id, item_id))
 
 
+def full(con: sqlite3.Connection, user_id: int) -> bool:
+    return con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (user_id,)).fetchone()[0] >= CHEST
+
+
 def forget(con: sqlite3.Connection, user_id: int) -> None:
     con.execute("DELETE FROM pet_gear WHERE user_id = ?", (user_id,))
+    con.execute("DELETE FROM pet_mats WHERE user_id = ?", (user_id,))

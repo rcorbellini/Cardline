@@ -2285,6 +2285,12 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petbuilds span { color: var(--muted); }
 .petbuild { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--muted);
   background: color-mix(in srgb, var(--text) 8%, transparent); vertical-align: 1px; }
+/* a forja no baú (16/11/2026): a linha do próximo refino (o + de destino em negrito; a chance, o custo e o risco embaixo) e a
+   chave da pedra de proteção, só quando o refino pode partir o item */
+.petforge { display: grid; gap: 2px; margin: 0 0 6px; font-size: 13px; }
+.petforge span { color: var(--muted); font-size: 12px; }
+.petstone { margin: 0 0 8px; font-size: 13px; }
+.petchestmore .petforge, .petchestmore .petstone { flex-basis: 100%; }
 details.petmore summary:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petround:disabled { opacity: .45; cursor: default; }
 .petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
