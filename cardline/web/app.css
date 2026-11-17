@@ -2291,6 +2291,16 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petforge span { color: var(--muted); font-size: 12px; }
 .petstone { margin: 0 0 8px; font-size: 13px; }
 .petchestmore .petforge, .petchestmore .petstone { flex-basis: 100%; }
+/* o covil (16/11/2026): o chefão do lugar com o retrato, a grade dos dez graus (o vencido na semana fica marcado, sem cor de
+   destaque: só mais claro) e a lista de todos dobrada */
+.petlairhead { display: flex; gap: 12px; align-items: center; margin: 6px 0; }
+.petlairtiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.petlairtier { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 0; border-radius: 12px; font: inherit; color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--text) 8%, transparent); min-width: 0; }
+.petlairtier small { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.petlairtier.won { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.petlairtier:disabled { opacity: .45; cursor: default; }
+.petlairlist li.here b { text-decoration: underline; }
 details.petmore summary:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petround:disabled { opacity: .45; cursor: default; }
 .petround:disabled .petroundico { scale: 1; background: color-mix(in srgb, var(--text) 8%, transparent); }
@@ -2525,7 +2535,7 @@ a.petround { text-decoration: none; }
 /* o equipamento em seis lugares: a grade dos lugares do corpo (três por linha no celular, seis no computador), cada um com o
    item (na moldura da raridade) ou o desenho apagado do tipo; tocar abre o baú naquele lugar */
 .petgearslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
-@media (min-width: 640px) { .petgearslots { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .petgearslots { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .petgearslot { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 8px 4px 6px; border: 0; border-radius: 14px;
   background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); font: inherit; cursor: pointer; }
 .petgearslot small { font-size: 12px; font-weight: 650; line-height: 1.2; }

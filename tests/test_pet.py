@@ -1772,7 +1772,7 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     assert len(chest["items"]) == 1 and chest["worn"] == [gift["id"]] and (gift["rarity"], gift["level"], gift["element"]) == ("comum", 1, None)
     assert "primeiro equipamento" in diary(con, pet_id, "gear")[0]
     view = pet.view(con, boss.id, boss, now=T0)["pet"]
-    assert [g["id"] for g in view["gear"]] == [gift["id"]] and view["chest"] == 1 and len(view["loadout"]["slots"]) == 6
+    assert [g["id"] for g in view["gear"]] == [gift["id"]] and view["chest"] == 1 and len(view["loadout"]["slots"]) == 7  # os seis e a relíquia
     assert next(s for s in view["stats"] if s["key"] == gift["stat"])["bonus"] == gift["bonus"][0]["value"] > 0
     seed, body = row_of(con, pet_id)["seed"], state_of(con, pet_id)["body"]
     assert view["sprite"]["frames"] != petart.sprite(seed, "neutro", "filhote", body=body)["frames"]  # ele aparece no corpo
@@ -2683,3 +2683,56 @@ def test_the_pace_items_only_from_bosses_rarer_and_a_legible_power(settings, peo
             petdefense._reward(con, row, state, d | {"level": 10 * (k + 1)}, fighters, T0 + 100 + k)
     rarities = [i["rarity"] for i in petgear.items(con, boss.id)][gift:]
     assert len(rarities) == petgear.PITY and {"epico", "lendario"} & set(rarities)
+
+
+def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):
+    from cardline import petlair
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), talents=["firme", "sangria", "letal"])
+    pet.act(con, boss.id, "ir", "praca", now=T0)
+    assert petlair.level(1) < petlair.level(10) and petlair.tier_hp("praca", 10) > 1e6 * petlair.tier_hp("praca", 1)
+    with pytest.raises(pet.Limit, match="Vença o grau"):  # o grau II só abre depois do I
+        petlair.challenge(con, boss, "praca", 2, T0 + 10)
+    monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
+    won = petlair.challenge(con, boss, "praca", 1, T0 + 20)
+    assert won["won"] and "relíquia Coroa do Rei Gosma" in won["text"] and "fragmentos" in won["text"]
+    relic = con.execute("SELECT * FROM pet_gear WHERE user_id = ? AND kind = 'reliquia'", (boss.id,)).fetchone()
+    assert relic["effect"] == "reigosma" and petgear.refine_of(relic) == 1
+    # o mesmo grau na mesma semana: só fragmentos; as tentativas do dia acabam
+    again = petlair.challenge(con, boss, "praca", 1, T0 + 30)
+    assert again["won"] and "já saiu nesta semana" in again["text"] and "Gorro" not in again["text"]
+    petlair.challenge(con, boss, "praca", 2, T0 + 40)
+    with pytest.raises(pet.Limit, match="tentativas de hoje"):
+        petlair.challenge(con, boss, "praca", 2, T0 + 50)
+    view = petlair.view(con, boss.id, "praca", T0 + 60)
+    here = next(b for b in view["bosses"] if b["here"])
+    assert here["best"] >= 1 and 1 in here["won"] and here["tries"] == 0 and here["relic"]["stars"] == 1 and len(view["affixes"]["keys"]) == 2
+    # o grau X continua impossível para quem vence o I
+    team = petdefense.team(con, row_of(con, pid), state_of(con, pid), T0 + 70)
+    assert not petlair.fight("praca", 10, team, petlair.affixes(T0))["won"]
+    # a relíquia vestida muda o bichinho (pelo efeito dela, sem somar força nem poder), e sobe de estrela com os fragmentos
+    pet.act(con, boss.id, "vestir", str(relic["id"]), now=T0 + 80)
+    worn = petgear.worn(con, pid)
+    assert any(i["kind"] == "reliquia" for i in worn) and petgear.power([r for r in worn if r["kind"] == "reliquia"]) == 1.0
+    kit = petdefense.kit(row_of(con, pid), state_of(con, pid), worn, T0 + 80, "praca")
+    assert kit["m"]["hp"] > 1 and kit["m"]["regen"] > 0 and "reliquia:reigosma:1" in kit["talents"]
+    with con:
+        petgear.give(con, boss.id, "frag:reigosma", 10)
+    assert "2 estrelas" in pet.act(con, boss.id, "estrela", str(relic["id"]), now=T0 + 90)["text"]
+    with pytest.raises(ValueError, match="não se forja"):
+        pet.act(con, boss.id, "forjar", str(relic["id"]), now=T0 + 91)
+
+
+def test_the_event_boss_comes_with_the_life_of_the_strongest_teams(settings, people, monkeypatch):
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Gota", now=T0)
+    first = {"slot": 3, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
+    later = {"slot": 4, "place": "praia", "start": T0 + 6 * HOUR, "end": T0 + 9 * HOUR, **petdefense.BOSSES["praia"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: first if ts < T0 + 6 * HOUR else later)
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "vulcao", 1e9, 1, T0 + 60)  # uma rodada fortíssima: o chefão cai, e o pico fica
+    assert petdefense.boss_life(con, first)["done"] is not None
+    with con:
+        petdefense._boss_hit(con, row_of(con, mine), "praia", 10.0, 1, T0 + 6 * HOUR + 60)
+    assert petdefense.boss_life(con, later)["hp_max"] == petdefense.BOSS_ROUNDS * 1e9  # o próximo chega com a vida de 40 rodadas daquela

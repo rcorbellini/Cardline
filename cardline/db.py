@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 57
+SCHEMA_VERSION = 58
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -509,6 +509,16 @@ CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petge
     refine   INTEGER NOT NULL DEFAULT 0  -- o refino da forja (+0 a +15), separado do nível
 );
 CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
+CREATE TABLE IF NOT EXISTS pet_lairs (  -- o covil dos chefões de cada conta (petlair.py): o melhor grau, os vencidos na semana e as tentativas do dia
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    boss     TEXT NOT NULL,
+    best     INTEGER NOT NULL DEFAULT 0,
+    week     TEXT,
+    won      TEXT,
+    day      TEXT,
+    tries    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, boss)
+);
 CREATE TABLE IF NOT EXISTS pet_mats (  -- o que a conta guarda para a forja (petgear.py): o pó do desmanche, a pedra de proteção
     user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key      TEXT NOT NULL,
@@ -561,7 +571,8 @@ CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho d
     hp_max    REAL NOT NULL,
     starts_at TEXT NOT NULL,
     ends_at   TEXT NOT NULL,
-    done      REAL  -- o instante em que caiu (segundos desde 1970); vazio enquanto está de pé
+    done      REAL,  -- o instante em que caiu (segundos desde 1970); vazio enquanto está de pé
+    peak      REAL   -- o maior dano de uma rodada nele (o próximo chega com a vida de tantas rodadas disso)
 );
 
 CREATE TABLE IF NOT EXISTS pet_boss_hits (  -- o que cada conta bateu no chefão, com os combos, e se já recebeu o prêmio
@@ -733,6 +744,7 @@ MIGRATIONS = {
     56: lambda con: None,  # os itens do rancho (pet_decor) nascem pelo SCHEMA
     57: lambda con: (_add_column(con, "pet_gear", "effect", "TEXT"),  # o efeito gravado e o refino da forja; pet_mats nasce pelo SCHEMA
                      _add_column(con, "pet_gear", "refine", "INTEGER NOT NULL DEFAULT 0")),
+    58: lambda con: _add_column(con, "pet_bosses", "peak", "REAL"),  # o covil (pet_lairs) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

@@ -79,6 +79,26 @@ for _k in ("eco", "persiste"):
     EFFECTS[_k]["build"] = "arcano"
 EFFECTS["muralha"]["build"] = "tanque"
 # os itens achados antes de 16/11/2026 tiram o efeito da semente nestas listas (como era): o efeito deles não muda
+# as relíquias (16/11/2026): o sétimo lugar no corpo, só dos chefões (petlair). Cada chefão tem a dele, com o efeito da mecânica
+# dele; sobe de estrela (1 a 5, `refine`) com os fragmentos do mesmo chefão. Não se vende, não se forja, não soma força
+RELIC = "reliquia"
+STARS_MAX, STAR_K = 5, .25
+RELICS = {
+    "reigosma": {"label": "Coroa do Rei Gosma", "build": "tanque", "text": "15% mais vida, e as feridas fecham sozinhas.", "mod": {"hp": 1.15, "regen": .004}},
+    "dragao": {"label": "Coração do Dragão", "build": "golpe", "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais.", "mod": {"bleed": .15, "fx": 1.2}},
+    "kraken": {"label": "Tentáculo do Kraken", "build": "tanque", "text": "Quem bate fica 20% mais lento, e a lentidão em volta cresce 30%.", "mod": {"chill": .2, "slow": 1.3}},
+    "ent": {"label": "Raiz do Ent Ancião", "build": "tanque", "text": "As feridas fecham depressa, e ele segura 5% do dano.", "mod": {"regen": .006, "guard": .05}},
+    "avetrovao": {"label": "Pena da Ave-trovão", "build": "golpe", "text": "Bate 12% mais rápido e o poder sai um golpe antes.", "mod": {"rate": 1.12, "every": -1}},
+    "sombra": {"label": "Véu da Sombra Faminta", "build": "golpe", "text": "Seis pontos a mais de crítico, e o crítico bate 25% mais.", "mod": {"crit": .06, "critdmg": .25}},
+    "saporei": {"label": "Língua do Sapo-rei", "build": "golpe", "text": "O golpe quebra a concentração (tira garra) uma vez em cinco e alcança 10% mais.",
+                "mod": {"disrupt": .2, "reach": 1.1}},
+    "mamute": {"label": "Presa do Mamute", "build": "tanque", "text": "20% mais vida, e segura 6% do dano.", "mod": {"hp": 1.2, "guard": .06}},
+    "escorpiao": {"label": "Ferrão do Escorpião-rei", "build": "golpe", "text": "O golpe sangra 20% e o crítico bate 20% mais.", "mod": {"bleed": .2, "critdmg": .2}},
+    "grifo": {"label": "Pluma do Grifo", "build": "arcano", "text": "O poder estoura 25% mais longe e 10% mais forte.", "mod": {"radius": 1.25, "splash": 1.1}},
+    "devoradorrei": {"label": "Boca do Devorador", "build": "arcano", "text": "Cura 8% do dano que faz.", "mod": {"lifesteal": .08}},
+    "golem": {"label": "Núcleo do Golem", "build": "tanque", "text": "Segura 10% do dano e devolve 12% a quem bateu.", "mod": {"guard": .1, "thorns": .12}},
+}
+RELIC_COLORS = ["#3a1a52", "#9a58d6", "#f2c14e", "#fff1a6"]
 LEGACY = {"epico": ("furia", "passo", "mira", "eco", "persiste", "braco"), "lendario": ("dragao", "tormenta", "muralha", "gemeo")}
 RARITIES = {  # o peso no sorteio (em dez mil), o quanto multiplica o bônus e o poder, e quantos bônus a mais. O ritmo de
     # 16/11/2026: o épico de 4,2% para 1,5% e o lendário de 0,8% para 0,15% (o chefão tira o comum e dobra o resto), com
@@ -169,7 +189,25 @@ def _many(item) -> list:
     """Um item ou a lista dos vestidos, sempre como lista."""
     if not item:
         return []
-    return list(item) if isinstance(item, (list, tuple)) else [item]
+    items = list(item) if isinstance(item, (list, tuple)) else [item]
+    return [i for i in items if i["kind"] != RELIC]  # a relíquia não é equipamento: não soma força nem poder, só o efeito dela
+
+
+def relics(item) -> list:
+    """As relíquias vestidas (uma no máximo: o sétimo lugar)."""
+    if not item:
+        return []
+    items = list(item) if isinstance(item, (list, tuple)) else [item]
+    return [i for i in items if i["kind"] == RELIC]
+
+
+def relic_mod(item) -> dict:
+    """O efeito da relíquia, pelas estrelas: cada estrela a mais rende 25% a mais do efeito (no que multiplica, da parte
+    que passa de 1)."""
+    spec = RELICS.get(_col(item, "effect"), {})
+    k = 1 + STAR_K * (max(1, refine_of(item)) - 1)
+    return {name: (1 + (v - 1) * k if name in ("hp", "rate", "reach", "splash", "dmg", "radius", "slow", "fx") else
+                   round(v * k) if name in ("every", "chain", "lives") else v * k) for name, v in spec.get("mod", {}).items()}
 
 
 def best(item, element: str | None = None):
@@ -184,11 +222,14 @@ def effects(item) -> list[str]:
 
 
 def effect_mods(item) -> list[dict]:
-    """O que os efeitos únicos dos vestidos mudam na defesa (para `petpower.mods`)."""
-    return [EFFECTS[k]["mod"] for k in effects(item)]
+    """O que os efeitos únicos dos vestidos e a relíquia mudam (para `petpower.mods`)."""
+    return [EFFECTS[k]["mod"] for k in effects(item)] + [relic_mod(r) for r in relics(item)]
 
 
 def name(item) -> str:
+    if not isinstance(item, (list, tuple)) and item["kind"] == RELIC:
+        stars = max(1, refine_of(item))
+        return f"{RELICS.get(_col(item, 'effect'), {}).get('label', 'Relíquia')} {'★' * stars}"
     if isinstance(item, (list, tuple)):
         top = best(item)
         return name(top) + (f" e mais {len(item) - 1}" if len(item) > 1 else "") if top else ""
@@ -200,6 +241,8 @@ def name(item) -> str:
 
 def colors(item) -> list[str]:
     """As quatro cores do equipamento no desenho (petart.palette): a escura, a cor, a clara e a pedra."""
+    if item["kind"] == RELIC:
+        return list(RELIC_COLORS)
     _, dark, base, light = material(item)
     return [dark, base, light, GEMS.get(item["element"], GEM_NONE)]
 
@@ -207,9 +250,9 @@ def colors(item) -> list[str]:
 def bonus(item) -> dict[str, int]:
     """O que o item soma nas forças: a principal do tipo e, da raridade incomum em diante, as outras sorteadas. Com a
     lista dos vestidos, a soma de todos."""
-    if isinstance(item, (list, tuple)):
+    if isinstance(item, (list, tuple)) or item["kind"] == RELIC:
         total: dict[str, int] = {}
-        for one in item:
+        for one in _many(item):
             for stat, n in bonus(one).items():
                 total[stat] = total.get(stat, 0) + n
         return total
@@ -315,6 +358,14 @@ ROLL = random.random  # o sorteio da forja (os testes trocam)
 
 def describe(item, element: str | None = None) -> dict:
     """O item para a página: o nome, a raridade, o nível, os bônus, o poder e as cores do ícone."""
+    if item["kind"] == RELIC:  # a relíquia: o efeito, as estrelas e de que chefão
+        spec = RELICS.get(item["effect"], {})
+        stars = max(1, refine_of(item))
+        return {"id": item["id"], "kind": RELIC, "kind_label": "Relíquia", "part": "Relíquia", "shape": 0, "relic": item["effect"],
+                "effect": {"key": item["effect"], "label": spec.get("label", "Relíquia"), "text": spec.get("text", ""), "build": spec.get("build")},
+                "name": name(item), "rarity": "lendario", "rarity_label": "Relíquia", "level": item["level"], "element": None, "stat": None,
+                "bonus": [], "power": 1.0, "rating": 0, "match": False, "colors": colors(item), "pet_id": item["pet_id"], "refine": 0,
+                "stars": stars, "stars_max": STARS_MAX, "next": None, "scrap": 0, "scrap_po": 0, "source": item["source"]}
     add = bonus(item)
     fx = effect(item)
     return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "part": KINDS[item["kind"]]["part"],
@@ -338,7 +389,7 @@ def worn(con: sqlite3.Connection, pet_id: int) -> list[sqlite3.Row]:
     """Os itens que o bichinho está usando, na ordem do corpo (um de cada tipo). As outras funções daqui (`bonus`,
     `power`, `name`, `effects`) aceitam a lista."""
     rows = con.execute("SELECT * FROM pet_gear WHERE pet_id = ? ORDER BY id", (pet_id,)).fetchall()
-    order = list(KINDS)
+    order = list(KINDS) + [RELIC]
     return sorted(rows, key=lambda r: order.index(r["kind"]) if r["kind"] in order else 99)
 
 

@@ -45,7 +45,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlook, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petlook, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -2216,7 +2216,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["gear"] = [petgear.describe(i, row["element"]) for i in item]
         pet["loadout"] = {"power": round(petgear.power(item, row["element"]), 2), "rating": petgear.rating(petgear.power(item, row["element"])),
                           "bonus": [{"stat": k, "label": STAT_LABELS[k].lower(), "value": v} for k, v in extra.items()],
-                          "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]}
+                          "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
+                          + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}  # o sétimo lugar: a relíquia dos chefões
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
         pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
                          "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],
@@ -2476,9 +2477,15 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
     except ValueError:
         raise ValueError("Escolha um item do baú.") from None
     label = petgear.name(item)
+    if item["kind"] == petgear.RELIC and action in ("forjar", "desmontar"):
+        raise ValueError("A relíquia não se forja nem se desmonta: ela sobe de estrela com os fragmentos do chefão dela.")
+    if action == "estrela":
+        out.update(pose="happy", text=petlair.star(con, row["user_id"], item["id"]), fx={"kind": "vestir"})
+        return
     if action == "vestir":
         petgear.equip(con, row["user_id"], item["id"], row["id"])
-        out.update(pose="happy", text=f"{name} agora usa: {label} ({petgear.KINDS[item['kind']]['part'].lower()}).", fx={"kind": "vestir"})
+        part = petgear.KINDS.get(item["kind"], {"part": "Relíquia"})["part"]
+        out.update(pose="happy", text=f"{name} agora usa: {label} ({part.lower()}).", fx={"kind": "vestir"})
     elif action == "forjar":
         info = petgear.refine_info(item)
         if info is None:
@@ -2634,7 +2641,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "comprar"):
+    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "comprar"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
     if action == "caminho":  # a escolha única (dormindo também)
@@ -2656,7 +2663,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
             _save(con, row, state, now)
         return out
-    if action in ("vestir", "tirar", "forjar", "desmontar"):  # o equipamento: dormindo também se troca
+    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:
             _save(con, row, state, now)
@@ -2992,7 +2999,8 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
     return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
-            "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]}
+            "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
+            + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}
 
 
 def wardrobe(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
@@ -3306,6 +3314,7 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
     """Apaga os bichinhos de uma conta que está sendo excluída. As lutas com outras pessoas ficam no diário delas, sem
     a reprise."""
     petgear.forget(con, user_id)
+    petlair.forget(con, user_id)
     petdefense.forget(con, user_id)
     petlook.forget(con, user_id)
     petranch.forget(con, user_id)

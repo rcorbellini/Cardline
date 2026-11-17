@@ -44,6 +44,7 @@ from pydantic import BaseModel
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import pet as pet_mod
 from . import petdefense as pet_defense_mod
+from . import petlair as pet_lair_mod
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
@@ -484,6 +485,11 @@ class PetPatch(BaseModel):
 
 class PetGift(BaseModel):
     item: str  # a comida da sacola que vai de presente
+
+
+class PetLair(BaseModel):
+    place: str  # o lugar do chefão (o seu precisa estar lá)
+    tier: int  # o grau, de 1 a 10
 
 
 class PetAct(BaseModel):
@@ -1563,6 +1569,20 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense():
         """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
         return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+
+    @app.get("/api/pet/lair")
+    def pet_lair():
+        """O covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, as tentativas e a relíquia."""
+        c = con()
+        found = pet_mod._living(c, me(), time.time())
+        return pet_call(pet_lair_mod.view, c, me(), found[1]["place"] if found else "", time.time())
+
+    @app.post("/api/pet/lair")
+    def pet_lair_fight(body: PetLair):
+        """Desafia o chefão do lugar onde o seu está, no grau escolhido; devolve como foi e a tela de novo."""
+        c = con()
+        result = pet_call(pet_lair_mod.challenge, c, viewer().user, body.place, body.tier, time.time())
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/gear")
     def pet_gear():

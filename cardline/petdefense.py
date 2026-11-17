@@ -77,6 +77,7 @@ GROWTH = 1.075  # o quanto a vida dos monstrinhos cresce por nível
 BASE_HP = 8.0
 CHAIN_REACH, CHAIN_K = 14.0, .7  # o raio da Corrente salta até esta distância, com esta fração do estouro
 BLEED_TIME = 3.0  # quanto dura a ferida da Sangria (o dano dela se espalha nesse tempo)
+CRIT_PIERCE = .5  # o crítico acha a fresta: a casca segura só a metade dele (o golpe vale contra o chefão de casca grossa)
 LOG = 12  # as últimas rodadas que a página mostra
 # os monstrinhos: a vida (vezes a do nível), a velocidade, a casca (o que ela segura do golpe), a esquiva, o que
 # regenera por segundo, se voa (a lentidão não pega), em quantos se divide ao cair e o nível em que aparece
@@ -282,7 +283,8 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
             "traits": pet.personality(row["seed"], state), "will": pet.will(state),
             "cond": (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0), "home": home,
             "awake": not pet.asleep(state, now) and not state.get("trip"),  # dormindo ou longe, na expedição, ele não defende
-            "talents": talents + [f"item:{k}" for k in petgear.effects(item)],
+            "talents": talents + [f"item:{k}" for k in petgear.effects(item)]
+            + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)],
             "m": petpower.mods(talents, petgear.effect_mods(item)),  # os talentos aprendidos e os efeitos únicos do equipamento
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
@@ -348,7 +350,8 @@ def _edge(f: dict, m: dict) -> float:
 
 # --- a rodada -------------------------------------------------------------------------------------
 
-def simulate(place: str, level: int, fighters: list[dict], record: bool = False, event: dict | None = None, siege: bool = False) -> dict:
+def simulate(place: str, level: int, fighters: list[dict], record: bool = False, event: dict | None = None, siege: bool = False,
+             lair: dict | None = None) -> dict:
     """Uma rodada: os monstrinhos andam, cada posto bate no mais adiantado que está no alcance dele, e quem chega na casa
     tira vidas. De tantos em tantos golpes sai o poder do elemento (`petpower`), e quem do time está com o poder pela
     metade e alcança o mesmo ponto solta junto: o combo. O chefão do lugar ataca os postos (`BOSSES`, `skill`), e o chefão
@@ -356,16 +359,20 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     cada monstrinho, cada golpe, cada poder, cada combo, os efeitos em cada um e os ataques nos postos, para a página
     reprisar. Com `siege` (o chefão de evento no lugar), não vem leva: o time bate nele a rodada inteira, de longe, e
     `solo_dmg` diz o que os golpes e os poderes tiraram (o combo vai em `combo_dmg`)."""
-    queue = [] if siege else roster(place, level)
-    if place in FORTS:  # cada monstrinho do Forte passa por menos postos (só os do caminho dele): vem com menos vida
+    # `lair` (petlair): o covil do chefão, com o grau. Os bichinhos no meio, como na sobrevivência; o chefão (e quem ele
+    # chama) em `lair["queue"]`; passa quem derruba o chefão antes de `lair["time"]` com alguém de pé. As mecânicas da
+    # semana: `mirror` (o crítico volta em quem bateu), `immune` (o elemento quase não machuca), `fury_at` (dali em diante
+    # morde o dobro, duas vezes mais depressa)
+    queue = list(lair["queue"]) if lair else [] if siege else roster(place, level)
+    if place in FORTS and not lair:  # cada monstrinho do Forte passa por menos postos (só os do caminho dele): vem com menos vida
         queue = [dict(m, hp=m["hp"] * FORT_HP) for m in queue]
-    surv = place in SURVIVAL
-    if surv:
+    surv = place in SURVIVAL or lair is not None
+    if surv and not lair:
         queue = [dict(m, hp=m["hp"] * SURV_HP) for m in queue]
     roster_gosma = _monster("gosma", MONSTERS["gosma"], hp_at(level), 0.0, pet.PLACES.get(place, {}).get("element") or "rocha", None)
     sig = signature(fighters)
     rng = random.Random(zlib.crc32(f"{place}:{level}:{sig}".encode()))
-    fort = place in FORTS
+    fort = place in FORTS and not lair
     ring = fort or surv  # os dois em que os monstrinhos vêm de vários lados para o meio
     lanes, stop = (SURV_LANES, SURV_STOP) if surv else (LANES, CORE_R)
     posts = [(SLOTS[i], f) for i, f in enumerate(fighters[:len(SLOTS)])]
@@ -445,7 +452,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         taunt = [i for i in live if posts[i][1].get("taunt")]
         i = min(taunt or live, key=lambda j: (pdist(j, m), j))
         f = posts[i][1]
-        bulk = m["minion"] * BOSS_BITE if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), três vezes mais
+        bulk = m["minion"] * BOSS_BITE if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), muito mais
+        if lair and m.get("boss") and t >= lair.get("fury_at", 1e9):  # o Furioso: dali em diante, o dobro
+            bulk *= 2
         dmg = bulk * ATK_K * (1 - f.get("guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
         php[i] -= dmg
         if record:
@@ -548,6 +557,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     def hurt(m: dict, dmg: float, i: int, kind: int) -> None:
         vuln = on(m, "vuln")
         dmg *= 1 + (vuln[1] if vuln else 0.0)
+        if lair and 0 <= i < len(posts):
+            if lair.get("immune") and posts[i][1]["element"] == lair["immune"]:  # a mecânica da semana: imune a um elemento
+                dmg *= .25
+            if lair.get("mirror") and kind == 1 and m.get("boss") and pdown[i] is None:  # o Espelho: o crítico volta em quem bateu
+                php[i] -= dmg * lair["mirror"]
+                if record:
+                    bites.append([round(t, 1), m["id"], i, round(dmg * lair["mirror"], 1)])
+                if php[i] <= 0:
+                    pdown[i] = round(t, 1)
         m["hp"] -= dmg
         if surv and 0 <= i < len(posts) and posts[i][1].get("lifesteal") and pdown[i] is None:  # o roubo de vida
             php[i] = min(php_max[i], php[i] + dmg * posts[i][1]["lifesteal"])
@@ -651,11 +669,13 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             combos.append([round(t, 1), group, -1.0 if target.get("event") else round(target["x"], 1), c["key"], hops, tie, round(boom)])
 
-    while t < LEVEL_TIME:
+    while t < (lair.get("time", LEVEL_TIME) if lair else LEVEL_TIME):
         while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
-            spawn(queue[nxt], 0.0, t)
+            spawn(queue[nxt], queue[nxt].get("x0", 0.0), t)
             nxt += 1
         if nxt >= len(queue) and not active:
+            break
+        if lair and not any(m.get("boss") and m["hp"] > 0 for m in active) and nxt > 0:  # o chefão caiu: a luta acabou
             break
         for m in active:  # andar (parado de atordoado ou preso; mais devagar molhado ou na lentidão em volta de um posto)
             if on(m, "stun") or (not m["fly"] and on(m, "root")):
@@ -705,7 +725,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     m["bite"] -= DT
                     if m["bite"] <= 0 and not on(m, "stun"):
                         cold = on(m, "slow")
-                        m["bite"] = SURV_BITE * (1 + (cold[1] if cold else 0.0))
+                        m["bite"] = SURV_BITE * (1 + (cold[1] if cold else 0.0)) * (.5 if lair and m.get("boss") and t >= lair.get("fury_at", 1e9) else 1.0)
                         bite(m)
             for i in standing():
                 f = posts[i][1]
@@ -779,7 +799,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
-            dmg = f["dmg"] * _edge(f, target) * (1 - armor) * (2 + f.get("critdmg", 0.0) if crit else 1)  # o Golpe letal: o crítico bate mais
+            dmg = f["dmg"] * _edge(f, target) * (1 - armor * (CRIT_PIERCE if crit else 1)) * (2 + f.get("critdmg", 0.0) if crit else 1)  # o crítico acha a fresta e o Golpe letal bate mais
             hurt(target, dmg, i, 1 if crit else 0)
             if f.get("bleed") and target["hp"] > 0:  # a Sangria: a ferida do golpe comum sangra em três segundos (o fogo não precisa)
                 mark(target, "bleed", t + BLEED_TIME, dmg * f["bleed"] / BLEED_TIME, i)
@@ -817,10 +837,15 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         m["keys"].append([m["end"], round(m["x"], 1)])
     if surv:  # passa quem chega ao fim com alguém de pé: as "vidas" são os de pé
         lives, lives_max = len(standing()), sum(1 for _, f in posts if f["awake"])
+    boss_left = max((m["hp"] for m in tracks or active if m.get("boss")), default=0.0) if lair else 0.0
+    if lair:  # no covil, passa quem derruba o chefão (com alguém de pé)
+        downed = all(m["hp"] <= 0 for m in (tracks if record else active) if m.get("boss")) and nxt > 0 and not any(m.get("boss") for m in active)
+        lives = lives if downed else 0
     out = {"level": level, "passed": lives > 0, "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
            "mates": dict(mates), "combo_dmg": round(burst[0], 1), "combo_by": {k: round(v, 1) for k, v in burst_by.items()},
-           "solo_dmg": round(solo[0], 1), "siege": siege, "fort": fort, "survival": surv}
+           "solo_dmg": round(solo[0], 1), "siege": siege, "fort": fort, "survival": surv,
+           "lair": {"left": round(max(0.0, boss_left), 1)} if lair else None}
     if record:
         out["tracks"] = [{"id": m["id"], "kind": m["kind"], "species": m.get("species") or species(place, m["kind"]), "element": m["element"], "mod": m["mod"],
                           "hp": round(m["max"], 1),
@@ -855,7 +880,8 @@ CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão d
 
 
 BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
-BOSS_HP = 25000.0  # a vida do chefão, dividida por todo mundo
+BOSS_HP = 25000.0  # a vida mínima do chefão, dividida por todo mundo
+BOSS_ROUNDS = 40  # desde 16/11/2026: a vida é a de tantas rodadas do time mais forte (o de antes caía na primeira rodada de quem chegava)
 BOSS_LOOKS = ("coroa_chefao", "rastro_chefao")
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
@@ -922,8 +948,13 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
     dmg += solo * SOLO_K * (1.25 if stage == 3 else 1.0)
     if dmg <= 0:
         return
-    con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (boss["slot"], place, BOSS_HP, BOSS_HP, _iso(boss["start"]), _iso(boss["end"])))
+    if con.execute("SELECT 1 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone() is None:
+        # a vida pela força de quem joga: tantas rodadas do maior dano de uma rodada nos chefões de antes (nunca menos que BOSS_HP)
+        peak = con.execute("SELECT MAX(peak) FROM pet_bosses WHERE slot >= ?", (boss["slot"] - 8,)).fetchone()[0] or 0.0
+        hp = max(BOSS_HP, BOSS_ROUNDS * peak)
+        con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (boss["slot"], place, hp, hp, _iso(boss["start"]), _iso(boss["end"])))
+    con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (dmg, boss["slot"]))
     done = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()["done"]
     if done is not None and at >= done:
         return
@@ -955,7 +986,10 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
             state["capsules"] = state.get("capsules", 0) + 1
             petgear.give(con, row["user_id"], "pedra", 1)  # a pedra de proteção da forja
-            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho", "uma pedra de proteção"]
+            frags = 3 + round(12 * share)  # os fragmentos da relíquia dele (petlair), pela parte do dano
+            petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
+            got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho", "uma pedra de proteção",
+                   f"{frags} fragmentos da relíquia dele"]
             if share >= .3:
                 state["items"]["nectar"] = state["items"].get("nectar", 0) + 1
                 got.append("um néctar dourado")

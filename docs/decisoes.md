@@ -2040,7 +2040,23 @@ bilhões) não diziam nada.
   ao nível 200 em 48 h; agora para entre o 100 e o 120 em 37 h, e o resto (o refino, os talentos, o treino, o grupo, as
   relíquias) leva adiante. Os itens de antes valem menos com o crescimento novo: quem está no nível 400 segura o nível
   dele até a temporada recomeçar (etapa 7).
-- As etapas 5 a 8: a fazer, nesta ordem.
+- **Etapa 5, chefões com graus e relíquias — feita (16/11/2026).** O covil (`petlair.py`, a sub-aba Chefão de Lugares): o
+  chefão de cada lugar de defesa (menos o Forte), em graus de I a X com a força do nível de defesa 20, 50, 90, 140, 200,
+  270, 350, 440, 540 e 650, e a vida fixa (dez vezes a do chefão da defesa daquele nível). Luta de 90 s no meio, como a
+  sobrevivência: o chefão morde pela força do grau e usa o ataque dele. Vencer abre o grau seguinte. Três tentativas por
+  dia em cada chefão, 20 de energia cada. Duas **mecânicas por semana** (as mesmas para todo mundo): blindado, espelho,
+  furioso, curandeiro, imune a um elemento. A **primeira vitória da semana em cada grau** dá o item do nível do grau (com
+  a sorte do chefão), pó, às vezes a pedra de proteção e às vezes a **relíquia** (de 2% no I a 25% no X; do VIII em diante
+  com três estrelas); depois, na mesma semana, só fragmentos. **Relíquia:** o sétimo lugar no corpo, uma por chefão,
+  com o efeito da mecânica dele (a Coroa do Rei Gosma regenera, o Núcleo do Golem segura e devolve, a Boca do Devorador
+  rouba vida...), sobe de estrela (1 a 5) com os fragmentos do mesmo chefão (10 por estrela que já tem), não se forja, não
+  se vende e não soma força nem poder. O crítico agora acha a fresta da casca (a casca segura só metade dele): no chefão,
+  alvo único e de casca grossa, o golpe rende o que o arcano rende nas levas. Medido (o grau mais alto que cada time
+  vence): sem itens, em time com tanque, o I; com itens de nível 150, o IV e o V; com épicos de nível 300, o VII; o IX e
+  o X ficam fora de alcance de tudo o que já caiu no jogo. Sozinho, o golpe vai mais longe que o arcano (no grau seguinte
+  tira 89% contra 26%). **O chefão de evento** chega com a vida de 40 rodadas do maior dano de uma rodada nos chefões
+  das últimas 48 h (nunca menos de 25.000; antes caía na primeira rodada de quem chegava) e dá fragmentos da relíquia dele.
+- As etapas 6 a 8: a fazer, nesta ordem.
 
 ## Em aberto (do dono)
 
