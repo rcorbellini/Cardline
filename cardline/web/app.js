@@ -5270,7 +5270,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const lines = [
     w ? `Agora: ${w.label.toLowerCase()}${w.like > 0 ? `, que ${p.name} adora` : w.like < 0 ? `, de que ${p.name} não gosta` : ''}.` : '',
     stay?.drills != null ? `Aqui ele repete sozinho o treino de ${stay.stat.toLowerCase()} (${nint(stay.drills)} de ${nint(stay.max)} nesta visita).`
-      : stay ? `Aqui ele ganha afinidade com ${stay.element} (${nint(stay.aff)} até agora) e acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)}).` : '',
+      : stay ? `Aqui ele acha ${stay.item.toLowerCase()} (${nint(stay.finds)} de ${nint(stay.max)} nesta visita).` : '',
     PET_OF[key] ? `${x.map_type ? `${PET_MAP_TYPES[x.map_type][0]}. ` : ''}${x.best ? `Defesa: recorde no nível ${nint(x.best)}.` : 'Defesa: nenhum nível ainda.'}` : '',
     boss ? `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.` : '',
     key === 'rancho' ? '' : mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : S.ranch?.pets ? 'Ninguém que você vê está lá agora.' : '',

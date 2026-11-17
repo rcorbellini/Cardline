@@ -1571,9 +1571,11 @@ A segunda rodada (o dono testou a primeira no ar e pediu mais jogo). O que foi d
 - **Raramente dois iguais:** a semente decide o corpo, as orelhas, a cauda, a estampa e as cores, e também o que não se
   vê: o talento em cada força (de 0,6 a 1,6), o temperamento, os gostos e quanto ele vive. Dois ovos da mesma pipeline
   continuam iguais (é a graça do "disco"), mas a criação os separa: o elemento, as formas e a rede mudam com o cuidado.
-- **O elemento muda.** Ele é a maior afinidade (as cartas das pipelines, a comida, o lugar), com folga para não ficar
+- **O elemento muda.** Ele é a maior afinidade (as cartas das pipelines, a comida, o rancho), com folga para não ficar
   trocando a cada biscoito. Seis elementos numa roda: cada um é forte contra os dois seguintes e fraco contra os dois
   anteriores, puxa uma força, segura outra e muda o que ele sente.
+- **O lugar não dá afinidade** (16/11/2026). Dava 1 a cada 2 h, sem teto, e quem joga junto fica no mesmo lugar (a
+  defesa, a ajuda): todo mundo acabava com o mesmo elemento, sem ter escolhido. O lugar segue dando a comida de lá.
 - **As formas** contam como ele foi criado: jovem, a força mais treinada; adulto, a criação (mimado, disciplinado,
   arisco ou sereno); veterano, a segunda força. São 6 × 4 × 5 combinações em cima da aparência da semente.
 - **O treino é um mini jogo por força**, e a nota decide o ganho e o que a rede aprende. Fica mais fácil com a prática.

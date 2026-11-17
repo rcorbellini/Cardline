@@ -22,7 +22,7 @@
 - **Pipelines** (`absorb`): cada pipeline da pessoa que termina vira comida (da cor das cartas dela), moedas e
   afinidade; a carta rara vira iguaria; a que falha o deixa emburrado.
 - **Lugares:** o rancho (a casa, só dele) e os lugares de fora, onde aparecem os bichinhos das contas que a pessoa pode
-  ver. Cada lugar de elemento dá afinidade e, de tempos em tempos, a comida de lá.
+  ver. Cada lugar de elemento dá, de tempos em tempos, a comida de lá (a afinidade só vem do que se escolhe).
 - **Lutas:** simuladas aqui, jogada a jogada, com a rede de cada um escolhendo o golpe e o elemento pesando no dano.
   Quem é desafiado nunca perde nada.
 
@@ -176,7 +176,7 @@ STIM_TAU = {"novidade": 1800.0, "raridade": 1800.0, "falha": 1800.0}  # quanto d
 CARE_TAU = 600.0
 TRAIN_ENERGY, FIGHT_ENERGY, PLAY_ENERGY = 15, 15, 10
 WANDER_ENERGY = 20  # cansado, ele não sai passeando por conta própria (prefere cochilar); ir de um lugar a outro não gasta energia
-STAY_AFF, STAY_FIND, STAY_FINDS = 2 * HOUR, 6 * HOUR, 3  # no lugar de um elemento: 1 de afinidade a cada, 1 achado a cada, até
+STAY_FIND, STAY_FINDS = 6 * HOUR, 3  # no lugar de um elemento: 1 achado a cada, até
 BATTLES_DAY = 5
 RIVAL_DAY = 3  # desafios por dia contra o mesmo bichinho (dentro dos `BATTLES_DAY`)
 NAME_MAX = 16
@@ -299,23 +299,23 @@ PLACES = {
                 "text": "O brejo além da mata: a lama segura os passos, e de lá vêm os sapos-saltadores e os vagalumes. Os monstrinhos são mais "
                         "fortes que os do vale, e a defesa rende mais.", "teaser": "O brejo dos sapos e dos vagalumes, e o Sapo-rei."},
     "geleira": {"label": "Geleira", "element": "mare", "item": "alga", "min": 20, "rare": .3, "region": True,
-                "text": "O gelo eterno atrás do Pico: pinguins que deslizam e iétis que fecham as feridas. Dá afinidade com a Maré.",
+                "text": "O gelo eterno atrás do Pico: pinguins que deslizam e iétis que fecham as feridas. Dá algas.",
                 "teaser": "Os pinguins e os iétis, e o Mamute de gelo."},
     "dunas": {"label": "Dunas", "element": "brasa", "item": "pimenta", "min": 30, "rare": .3, "region": True,
-              "text": "A areia que queima, longe do mar: escaravelhos de casca dura e múmias que não caem fácil. Dá afinidade com a Brasa.",
+              "text": "A areia que queima, longe do mar: escaravelhos de casca dura e múmias que não caem fácil. Dá pimentas.",
               "teaser": "Os escaravelhos e as múmias, e o Escorpião-rei."},
     "cidadela": {"label": "Cidadela do céu", "short": "Cidadela", "element": "raio", "item": "mel", "min": 45, "rare": .3, "region": True,
-                 "text": "As ruínas que flutuam nas nuvens: harpias rápidas e nuvenzinhas que curam as outras. Dá afinidade com o Raio.",
+                 "text": "As ruínas que flutuam nas nuvens: harpias rápidas e nuvenzinhas que curam as outras. Dá mel.",
                  "teaser": "As harpias e as nuvenzinhas, e o Grifo da tempestade."},
     "abismo": {"label": "Abismo", "element": "sombra", "item": "amora", "min": 60, "rare": .3, "region": True,
                "text": "O fundo de tudo, onde a luz não chega: sombras que desviam e devoradores que se curam. O lugar mais difícil.",
                "teaser": "As sombras-vivas e os devoradores, e o Devorador do abismo."},
-    "vulcao": {"label": "Vulcão", "element": "brasa", "item": "pimenta", "text": "Quente: dá afinidade com a Brasa e pimentas."},
-    "praia": {"label": "Praia", "element": "mare", "item": "alga", "text": "Dá afinidade com a Maré e algas."},
-    "bosque": {"label": "Bosque", "element": "folha", "item": "fruta", "text": "Dá afinidade com a Folha e frutas."},
-    "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá afinidade com o Raio e mel."},
-    "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá afinidade com a Sombra e amoras."},
-    "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá afinidade com a Rocha e castanhas."},
+    "vulcao": {"label": "Vulcão", "element": "brasa", "item": "pimenta", "text": "Quente: dá pimentas."},
+    "praia": {"label": "Praia", "element": "mare", "item": "alga", "text": "Dá algas."},
+    "bosque": {"label": "Bosque", "element": "folha", "item": "fruta", "text": "Dá frutas."},
+    "pico": {"label": "Pico", "element": "raio", "item": "mel", "text": "Onde caem os raios: dá mel."},
+    "gruta": {"label": "Gruta", "element": "sombra", "item": "amora", "text": "Escura: dá amoras."},
+    "pedreira": {"label": "Pedreira", "element": "rocha", "item": "castanha", "text": "Dá castanhas."},
     "arena": {"label": "Arena", "text": "Onde as lutas acontecem: quem desafia vem para cá, e quem já está aqui acordado entra na luta. "
                                         "Quem tem laço luta do mesmo lado."},
     "forte": {"label": "Forte", "text": "O cristal no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o cristal. "
@@ -619,7 +619,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "trained": dict.fromkeys(STATS, 0.0), "items": dict(START_ITEMS), "coins": START_COINS, "aff": dict(aff or {}),
             "element2": None, "stim": {}, "habit": {}, "learned": {}, "last": None, "game": None, "expect": .5,
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
-            "place": "rancho", "stay": {"at": now, "aff": 0, "finds": 0}, "dead": None, "warn": {}, "n": 0,
+            "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0,
             "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
             "talents": [], "offers": []}
 
@@ -811,12 +811,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         elif t >= state["born"] + state["span"]:
             state["dead"] = {"at": t, "cause": "velhice"}
     stay = state["stay"]
-    if place.get("element") and not state["dead"]:  # o lugar de um elemento: a afinidade e os achados
+    if place.get("element") and not state["dead"]:  # o lugar de um elemento: os achados (a afinidade vem só do que se escolhe)
         spent = max(0.0, now - stay["at"])
-        gain = int(spent // STAY_AFF) - stay["aff"]
-        if gain > 0:
-            state["aff"][place["element"]] = round(state["aff"].get(place["element"], 0.0) + gain, 2)
-            stay["aff"] += gain
         finds = min(STAY_FINDS, int(spent // STAY_FIND)) - stay["finds"]
         for k in range(max(0, finds)):  # cada achado pode ser a comida rara do lugar (a sorte é da hora em que ele chegou)
             rare = random.Random(f"{stay['at']}:{stay['finds'] + k}:achado").random() < PLACES[state["place"]].get("rare", PLACE_RARE)
@@ -1641,7 +1637,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
             _event(con, cur, "stash", f"{cur['name']} foi para a reserva.", now)
         state = _stored(row, now)
         _thaw(state, now - state.get("frozen_at", now))
-        state["place"], state["stay"] = "rancho", {"at": now, "aff": 0, "finds": 0}
+        state["place"], state["stay"] = "rancho", {"at": now, "finds": 0}
         state["home"] = petranch.placed(con, user_id)
         con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), row["id"]))
         _event(con, row, "stash", f"{row['name']} saiu da reserva e voltou para o rancho.", now)
@@ -2244,7 +2240,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                          for k, p in PLACES.items()]
         stay = state["stay"]
         spot = PLACES[place]
-        pet["stay"] = ({"finds": stay["finds"], "item": ITEMS[spot["item"]]["label"], "max": STAY_FINDS, "aff": stay["aff"],
+        pet["stay"] = ({"finds": stay["finds"], "item": ITEMS[spot["item"]]["label"], "max": STAY_FINDS,
                         "element": ELEMENTS[spot["element"]]["label"]} if spot.get("element") else
                        {"drills": stay.get("drills", 0), "max": DRILLS, "stat": STAT_LABELS[drill_stat(state)], "every": DRILL_EVERY / HOUR}
                        if place == TRAIN_PLACE else None)
@@ -2598,7 +2594,7 @@ def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, n
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa."""
     petdefense.leave(con, row, state, now)
-    state["place"], state["stay"] = dest, {"at": now, "aff": 0, "finds": 0}
+    state["place"], state["stay"] = dest, {"at": now, "finds": 0}
     petdefense.arrive(con, row["user_id"], dest, now)
     _stim(state, "novidade", .6, now)
 

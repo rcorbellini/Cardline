@@ -463,19 +463,18 @@ def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(
     info = pet.view(con, boss.id, boss, now=T0 + 20)["pet"]
     assert (info["element"], info["element2"], info["element2_label"]) == ("brasa", "mare", "Maré")
     assert info["sprite"]["palette"] != before
-    # passar o tempo na praia dá afinidade com a Maré e algas
+    # passar o tempo na praia dá algas, mas não afinidade: quem joga junto fica no mesmo lugar, e o elemento é escolha
     patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 6.0}, food=100.0, joy=100.0, energy=100.0)
     assert "praia" in pet.act(con, boss.id, "ir", "praia", now=T0 + 30)["text"]
     info = pet.view(con, boss.id, boss, now=T0 + 30 + 5 * HOUR)["pet"]
-    assert info["element"] == "mare" and info["place"] == "praia"
-    assert info["stay"] == {"finds": 0, "item": "Alga", "max": 3, "aff": 2, "element": "Maré"}
-    assert diary(con, pet_id, "element")[-1] == "Bolota mudou de elemento: agora é de Maré."
+    assert info["element"] == "brasa" and info["place"] == "praia"
+    assert info["stay"] == {"finds": 0, "item": "Alga", "max": 3, "element": "Maré"}
     patch_state(con, pet_id, food=100.0, joy=100.0)
     pet.act(con, boss.id, "carinho", "cafune", now=T0 + 30 + 20 * HOUR)  # um cuidado grava o que o lugar deu
     state = state_of(con, pet_id)
     found = state["items"]["alga"] + state["items"].get("alga_lunar", 0)  # um achado em oito é a alga rara; a defesa da praia também dá alga
-    assert found >= 3 and state["stay"] == {"at": T0 + 30, "aff": 10, "finds": 3} and state["aff"]["mare"] == 16
-    assert row_of(con, pet_id)["place"] == "praia"
+    assert found >= 3 and state["stay"] == {"at": T0 + 30, "finds": 3} and state["aff"] == {"brasa": 6.0, "mare": 6.0}
+    assert row_of(con, pet_id)["element"] == "brasa" and row_of(con, pet_id)["place"] == "praia"
     # o elemento muda as regras: o de Folha gasta menos comida; o de Sombra, menos alegria
     plain, leaf, shade = (pet.advance(pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 1), T0 + DAY, el) for el in ("neutro", "folha", "sombra"))
     assert leaf["food"] > plain["food"] == shade["food"] and shade["joy"] > plain["joy"] == leaf["joy"]

@@ -495,8 +495,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   escudo, o laguinho do fôlego); com amigos acordados por lá, o treino rende 10% a mais por amigo (até dois), e parado
   lá ele repete sozinho o último treino, um ponto a cada três horas (até quatro por visita).
 - **Lugares:** num mapa do mundo visto de cima, na aba Lugares: o Rancho (a casa: ele descansa e sara mais rápido,
-  sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina), a Feira (onde se compra) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá afinidade e, de tempos em tempos, a
-  comida de lá. Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
+  sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina), a Feira (onde se compra) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá, de tempos em tempos, a
+  comida de lá (ficar lá não dá afinidade: ela só vem do que se escolhe, a comida, as cartas e o rancho). Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
   bichinhos dos outros estão lá e o chefão de evento; tocar num lugar abre o cartão dele (o que ele ganha lá, a defesa,
   quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Fora do rancho aparecem na cena os bichinhos das contas que
   você pode ver e que estão no mesmo lugar. **Tocar num deles troca o card para ele**: o nome, as barras, o nível, o
