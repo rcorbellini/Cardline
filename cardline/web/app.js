@@ -5319,6 +5319,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     ${away ? `<p class="petaway">${esc(away)}</p>` : ''}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])}<small>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][1])}</small></dd></div>
+      ${petSeasonHtml(r.season)}
       ${d.siege ? `<div><dt>Agora</dt><dd>As levas pararam<small>O chefão de evento está aqui: o time inteiro bate nele, e as levas voltam do nível ${nint(d.level)} quando ele for embora ou cair. Sozinho, o golpe chega com ${Math.round(d.solo_k * 100)}% da força; o combo, que pede amigos, chega inteiro.</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `nível ${nint(d.best)}` : 'nenhum nível ainda'}<small>${d.holding ? `O time de agora não passa do ${nint(d.level)}: ele segura o ${nint(d.best)}, e a cada dez rodadas rende um pouco. Treino, equipamento ou um amigo aqui empurram o muro.` : 'Cada rodada que passa abre o próximo nível.'}</small></dd></div>
       <div><dt>Time</dt><dd><ul class="petteam">${team}</ul><small>Os bichinhos acordados de quem você pode ver que estão aqui ajudam, até três. Quem ajuda ganha uma moeda por nível. Juntos, eles fazem combos com os poderes.</small></dd></div>
@@ -5329,6 +5330,32 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     <p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência o poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele e a vida, ${d.survival
         ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas da casa'}. O elemento pesa como na luta, e o equipamento multiplica.</p></section>`;
+}
+// -- a temporada (petdefense.season_view): qual é, quanto falta, a essência e, dobrados, os recordes das que passaram
+const petDays = ts => Math.max(0, Math.ceil((ts * 1000 - Date.now()) / 864e5));
+const petDay = ts => new Date(ts * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+function petSeasonHtml(S2) {
+  if (!S2) return '';
+  const ess = S2.essence ? `Essência: +${nint(S2.essence)}% de força contra os monstrinhos (a defesa e o covil), do melhor nível de cada lugar nas temporadas que passaram.` : 'Sem essência ainda: ela vem do melhor nível de cada lugar quando a temporada acaba.';
+  const now = S2.n === 0
+    ? `A ${esc(S2.next.toLowerCase())} começa em ${petDay(S2.ends)}: a defesa recomeça do nível 1 em todo lugar, e o melhor nível de cada lugar de agora vira essência, uma força que fica.`
+    : `Acaba em ${plural(petDays(S2.ends), 'dia', 'dias')} (${petDay(S2.ends)}). Aí a defesa recomeça do nível 1, e o recorde de cada lugar vira essência.`;
+  const past = S2.past.length ? `<details class="petmore"><summary>Recordes das temporadas</summary>${S2.past.map(x => `<p class="kvnote"><b>${esc(x.label)}:</b>
+    ${esc(x.places.map(pl => `${pl.label} ${pl.best}`).join(', '))}.</p>`).join('')}</details>` : '';
+  return `<div><dt>Temporada</dt><dd>${esc(S2.label)}<small>${now}${S2.n === 0 && !S2.essence ? '' : ` ${ess}`}</small>${past}</dd></div>`;
+}
+// -- a liga semanal da arena (petleague.py), em cima da Turma: os pontos, a divisão e a tabela entre quem se vê
+function petLeagueHtml(L) {
+  if (!L) return '';
+  const rows = L.table.map((x, i) => `<li${x.me ? ' class="me"' : ''}><span class="num">${i + 1}</span><span class="petoptname"><b>${esc(x.pet || '—')}</b>
+    <small>${petSpans([`de ${petOwner(x.owner)}`, `${plural(x.wins, 'vitória', 'vitórias')}`, ...(x.held ? [`${plural(x.held, 'defesa segurada', 'defesas seguradas')}`] : [])])}</small></span>
+    <b class="num">${nint(x.points)}</b>${x.division ? `<small class="kindchip">${esc(x.division)}</small>` : ''}</li>`).join('');
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Liga da semana</h3><span class="kindchip">${L.division ? esc(L.division) : 'sem divisão'}</span></div>
+    <p class="kvnote petcommon">${petSpans([plural(L.points, 'ponto', 'pontos'), L.next ? `faltam ${nint(L.next.need)} para o ${esc(L.next.label)}` : 'a divisão mais alta', `fecha em ${plural(petDays(L.ends), 'dia', 'dias')}`])}</p>
+    ${rows ? `<ol class="petleague">${rows}</ol>` : '<p class="kvnote">Ninguém lutou nesta semana ainda.</p>'}
+    <details class="petmore"><summary>Como funciona</summary><p class="kvnote">Desafiar e vencer vale ${L.rules.win} pontos; perder vale ${L.rules.loss} (lutar conta);
+      segurar quem desafia vale ${L.rules.held}. A divisão é pelos pontos, não pela posição: ${esc(L.divisions.map(d => `${d.label} com ${d.need} (${d.prize})`).join('; '))}.
+      O prêmio da semana chega na segunda, na primeira vez que você abrir o bichinho. A tabela mostra quem você pode ver.</p></details></section>`;
 }
 // -- o covil dos chefões (petlair.py): o chefão do lugar em graus de I a X, a mecânica da semana, as tentativas do dia e a
 //    relíquia dele. Abre na sub-aba Chefão de Lugares
@@ -5524,7 +5551,7 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
   const r = S.ranch, left = p.battles_left;
   const head = `<div class="blockhead"><h3>Outros bichinhos</h3><span class="kindchip">${left === 1 ? 'resta 1 desafio hoje' : `restam ${left} desafios hoje`}</span></div>`;
   if (!r || r.error) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">${r?.error ? esc(r.error) : 'Carregando…'}</p></section>`;
-  if (!r.pets.length) return `<section class="panel tradegroup petpane">${head}<p class="kvnote">Ninguém por aqui ainda. Aparecem os bichinhos de quem você
+  if (!r.pets.length) return `${petLeagueHtml(r.league)}<section class="panel tradegroup petpane">${head}<p class="kvnote">Ninguém por aqui ainda. Aparecem os bichinhos de quem você
     segue e dos perfis abertos. <button type="button" class="linkbtn" data-people-find>Encontrar pessoas</button></p></section>`;
   const common = r.pets.every(x => x.fight_block && x.fight_block === r.pets[0].fight_block) ? r.pets[0].fight_block : null;  // o motivo é seu (sem energia, o limite do dia): diz uma vez
   const rows = r.pets.map(x => `<li class="${petRar(x.rarity)}"><a class="runrow petrow" href="${esc(userHref(x.owner, '#/inicio/bichinho'))}">${petImg(x.sprite)}<span class="rinfo">
@@ -5532,7 +5559,7 @@ function petRanchHtml(p) {  // os bichinhos das contas que você pode ver, em qu
       <small>${petSpans([`de ${petOwner(x.owner)}`, ...petLine(x)])}</small>${!common && x.fight_block ? `<small class="petblock">${esc(x.fight_block)}</small>` : ''}</span></a>
     <span class="rowacts"><button type="button" class="btn ghost small" data-pet-cheer="${x.id}"${x.can_cheer ? '' : ' disabled'}>${x.can_cheer ? 'Carinho' : 'Carinho feito'}</button>
       <button type="button" class="btn ghost small" data-pet-fight="${x.id}"${x.can_fight ? '' : ' disabled'}>Desafiar</button></span></li>`).join('');
-  return `<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
+  return `${petLeagueHtml(r.league)}<section class="panel tradegroup petpane">${head}${common ? `<p class="kvnote petcommon">${esc(common)}</p>` : ''}
     <ul class="slist listrows petranch">${rows}</ul></section>
     <p class="kvnote petafter">Quem está no mesmo lugar que o seu aparece na cena. O carinho alegra os dois e rende uma moeda, uma vez por dia em cada um. Desafiar
       leva o seu para a Arena, e quem mais estiver acordado lá entra na luta, todos contra todos (quem tem laço luta do mesmo lado). A luta é como a defesa:

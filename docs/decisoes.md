@@ -2064,7 +2064,20 @@ bilhões) não diziam nada.
   bichinho sem ele: cada um rende no modo do estilo dele. O do Abismo, +12 níveis na sobrevivência; o do Pico, +9 na
   defesa; o da Gruta, +4; o do Bosque e o da Pedreira, 82% e 72% na arena; o das Dunas, um grau a mais no covil. Os de
   golpe quase não mexem na arena (o expoente macio segura) nem na defesa: o lugar deles é o chefão.
-- As etapas 7 e 8: a fazer, nesta ordem.
+- **Etapa 7, temporadas e liga — feita (17/11/2026).** A temporada dura quatro semanas, e a 1 começa na segunda,
+  23/11/2026 (`petdefense.SEASON1`): uma semana de aviso na tela, e não no dia seguinte ao ritmo novo. Antes dela é a
+  pré-temporada (a temporada 0). Na virada, a defesa de cada lugar volta ao nível 1, de forma preguiçosa: `load` vê a
+  temporada da linha e, ao gravar, o recorde vai para `pet_seasons`. O lugar que ninguém visita conta do mesmo jeito,
+  porque a essência lê as duas tabelas. **A essência** é o melhor nível de cada lugar em todas as temporadas que
+  acabaram, a pré-temporada inclusive: um ponto a cada dez níveis, força 1 + 0,15·log2(1 + pontos/10) no golpe, no
+  poder e na vida de quem defende. Vale na defesa e no covil; a arena não vê, para quem chega agora não lutar contra a
+  história dos outros. Nas contas de hoje, a virada dá de +43% a +65% (uns 7 níveis no ritmo novo). **A liga da
+  semana** fica em cima da Turma. Os pontos vêm de `pet_battles`: vencer desafiando vale 3, perder vale 1 e segurar
+  quem desafia vale 1. A divisão é por pontos, não por posição (Bronze 10, Prata 30, Ouro 60, Diamante 90): a tabela é
+  entre quem se vê, e uma divisão por posição pagaria a mesma luta em tabelas diferentes. O prêmio da semana que passou
+  chega uma vez só, na primeira vez que a pessoa abre o bichinho na semana seguinte (`petleague.settle`, com a semana
+  paga no estado dele).
+- A etapa 8: a fazer.
 
 ## Em aberto (do dono)
 

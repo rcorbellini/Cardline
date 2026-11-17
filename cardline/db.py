@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 58
+SCHEMA_VERSION = 59
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -534,7 +534,16 @@ CREATE TABLE IF NOT EXISTS pet_defense (  -- a defesa de cada lugar, por conta (
     since      REAL,                        -- o começo da rodada de agora (segundos); vazio: o bichinho não está lá
     state      TEXT NOT NULL DEFAULT '{}',  -- JSON: a última falha (nível e time), as rodadas segurando, as últimas rodadas e o que rendeu
     updated_at TEXT NOT NULL,
+    season     INTEGER NOT NULL DEFAULT 0,  -- a temporada do nível e do recorde (petdefense.season; 0: a pré-temporada)
     PRIMARY KEY (user_id, place)
+);
+
+CREATE TABLE IF NOT EXISTS pet_seasons (  -- o recorde de cada lugar em cada temporada que acabou (vira a essência)
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    place   TEXT NOT NULL,
+    season  INTEGER NOT NULL,
+    best    INTEGER NOT NULL,
+    PRIMARY KEY (user_id, place, season)
 );
 
 CREATE TABLE IF NOT EXISTS pet_pulls (  -- o gacha (pet.derive): cada pipeline vira um monstrinho uma vez só
@@ -745,6 +754,7 @@ MIGRATIONS = {
     57: lambda con: (_add_column(con, "pet_gear", "effect", "TEXT"),  # o efeito gravado e o refino da forja; pet_mats nasce pelo SCHEMA
                      _add_column(con, "pet_gear", "refine", "INTEGER NOT NULL DEFAULT 0")),
     58: lambda con: _add_column(con, "pet_bosses", "peak", "REAL"),  # o covil (pet_lairs) nasce pelo SCHEMA
+    59: lambda con: _add_column(con, "pet_defense", "season", "INTEGER NOT NULL DEFAULT 0"),  # as temporadas (pet_seasons nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

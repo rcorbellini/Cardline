@@ -2291,6 +2291,11 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petforge span { color: var(--muted); font-size: 12px; }
 .petstone { margin: 0 0 8px; font-size: 13px; }
 .petchestmore .petforge, .petchestmore .petstone { flex-basis: 100%; }
+/* a liga da semana (17/11/2026): a posição, o bichinho, os pontos e a divisão; a sua linha fica marcada */
+.petleague { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.petleague li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; }
+.petleague li.me { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.petleague .petoptname small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* os conjuntos (16/11/2026): a linha do conjunto no item e, no equipamento, os bônus acesos e os que faltam (apagados) */
 .petsetline { color: var(--muted); }
 .petsets small.off { opacity: .5; }

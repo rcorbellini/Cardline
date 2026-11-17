@@ -1,6 +1,7 @@
 """O bichinho: a rede neural, o desenho, o nascimento, o tempo e a morte, os elementos, o cuidado, o treino com o mini
 jogo, os lugares, as pipelines e as lutas."""
 
+import math
 import json
 import random
 from collections import Counter
@@ -2760,3 +2761,61 @@ def test_items_from_the_same_place_make_a_set_with_bonuses_at_two_four_and_six(s
     assert sets[0]["n"] == 4 and [b["on"] for b in sets[0]["bonus"]] == [True, True, False] and "segurado" in sets[0]["bonus"][0]["text"]
     chest = pet.chest(con, boss.id)
     assert {i["set"]["key"] if i["set"] else None for i in chest["items"]} == {"pedreira", None}
+
+
+def test_the_season_restarts_the_defense_and_the_best_level_becomes_essence(settings, people, monkeypatch):
+    con, boss, friend, third = people
+    monkeypatch.setattr(petdefense, "SEASON1", T0 - 3 * DAY)  # a temporada 1 começou há três dias
+    assert petdefense.season(T0 - 4 * DAY) == 0 and petdefense.season(T0) == 1 and petdefense.season(T0 + 26 * DAY) == 2
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+    pet.act(con, boss.id, "ir", "praca", now=T0)
+    with con:
+        d = petdefense.load(con, boss.id, "praca", T0)
+        d.update(level=40, best=39)
+        petdefense.store(con, d, T0)
+    row, state = row_of(con, pid), state_of(con, pid)
+    raw = petdefense.fighter(row, state, petgear.worn(con, pid), T0, True, "praca")["dmg"]
+    assert petdefense.team(con, row, state, T0)[0]["dmg"] == pytest.approx(raw)  # sem temporada acabada, sem essência
+    later = T0 + 26 * DAY  # a temporada 2: a defesa recomeça, e o 39 da Praça vira essência
+    assert petdefense.records(con, boss.id, later)["praca"] == {"best": 0, "level": 1} and petdefense.records(con, boss.id)["praca"]["best"] == 39
+    d = petdefense.load(con, boss.id, "praca", later)
+    assert (d["level"], d["best"], d["season"]) == (1, 0, 2)
+    ess = petdefense.essence(con, boss.id, later)
+    assert ess["places"] == {"praca": 39} and ess["mult"] == pytest.approx(1 + petdefense.ESS_K * math.log2(1 + 3.9 / petdefense.ESS_STEP), abs=1e-3)
+    team = petdefense.team(con, row, state, later)
+    assert team[0]["essence"] == ess["mult"] and team[0]["dmg"] == pytest.approx(raw * ess["mult"], rel=1e-3)
+    with con:
+        petdefense.store(con, d, later)  # gravar guarda o recorde da temporada que acabou
+    assert con.execute("SELECT best FROM pet_seasons WHERE user_id = ? AND place = 'praca' AND season = 1", (boss.id,)).fetchone()[0] == 39
+    view = petdefense.season_view(con, boss.id, later)
+    assert view["n"] == 2 and view["essence"] > 0 and view["past"][0]["places"][0] == {"place": "praca", "label": "Praça", "best": 39}
+    assert petdefense.essence(con, boss.id, later)["places"] == {"praca": 39}  # o mesmo recorde, guardado, não soma duas vezes
+    # a arena não vê a essência
+    assert petarena.fighter(row, state, petgear.worn(con, pid), later)["dmg"] == petarena.fighter(row, state, petgear.worn(con, pid), T0)["dmg"]
+
+
+def test_the_weekly_league_counts_points_gives_a_division_and_pays_once(settings, people, monkeypatch):
+    from cardline import petleague
+    con, boss, friend, third = people
+    monkeypatch.setattr(petleague, "START", T0 - 60 * DAY)
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0 - HOUR)  # o prêmio vai para o bichinho vivo de agora
+    patch_state(con, pid, **WELL)
+    start, _ = petleague.bounds(T0)
+    last = start - 3 * DAY  # no meio da semana que passou
+    with con:
+        for k in range(12):  # doze vitórias desafiando: 36 pontos, a Prata
+            con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
+                        (pet._iso(last + k * 60), pid, boss.id, friend.id))
+        con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, 0, ?, ?, ?, 'a', '{}')",
+                    (pet._iso(last + 3600), pid, friend.id, boss.id))  # o amigo desafiou e venceu: 3 para ele, nada para quem perdeu
+    before = petleague.view(con, boss, last + 7200)
+    assert (before["points"], before["wins"], before["division"]) == (36, 12, "Prata") and before["next"] == {"label": "Ouro", "need": 24}
+    assert petleague.view(con, boss, T0)["points"] == 0  # a semana nova começa do zero
+    coins = state_of(con, pid)["coins"]
+    pet.view(con, boss.id, boss, now=T0)  # a primeira vez que abre na semana nova: o prêmio da Prata
+    assert state_of(con, pid)["coins"] >= coins + petleague.PRIZES["prata"]["coins"] and petgear.mats(con, boss.id)["po"] >= 20
+    assert "ficou no Prata" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()[0]
+    paid = state_of(con, pid)["coins"]
+    pet.view(con, boss.id, boss, now=T0 + 60)
+    assert state_of(con, pid)["coins"] == paid  # uma vez só

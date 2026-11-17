@@ -45,6 +45,7 @@ from . import accounts, auth, captions, db, music as music_mod, feed, follows, g
 from . import pet as pet_mod
 from . import petdefense as pet_defense_mod
 from . import petlair as pet_lair_mod
+from . import petleague as pet_league_mod
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
@@ -1603,7 +1604,8 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/api/pet/ranch")
     def pet_ranch():
         """Os bichinhos das contas que quem entrou pode ver."""
-        return {"pets": pet_mod.ranch(con(), viewer().user)}
+        c, who = con(), viewer().user
+        return {"pets": pet_mod.ranch(c, who), "league": pet_league_mod.view(c, who, time.time()) if who.id else None}
 
     @app.post("/api/pet/{pet_id}/cheer")
     def pet_cheer(pet_id: int):

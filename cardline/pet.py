@@ -45,7 +45,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petlook, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlook, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -2135,6 +2135,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
             helped |= petdefense.collect_boss(con, row, state, now)  # o prêmio do chefão de evento
+            helped |= petleague.settle(con, row, state, now)  # o prêmio da liga da semana que passou
             moved |= _grow(con, row, state, before, now)  # o nível que a defesa, a ajuda ou o treino sozinho no campo trouxeram
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
                 _save(con, row, state, now)
@@ -2231,7 +2232,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         seen = tuple(feed.visible(con, viewer) - {viewer.id})
         counts = Counter(r["place"] for r in con.execute(
             f"SELECT place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(seen))})", seen)) if seen else Counter()
-        records = petdefense.records(con, owner_id)
+        records = petdefense.records(con, owner_id, now)
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
                           "min": p.get("min"), "locked": locked_for(state, k), "region": bool(p.get("region")), "found": k in state.get("found", []),
                           "monsters": [m["label"] for m in petdefense.MONSTERS.values() if m.get("region") == k],
@@ -2785,7 +2786,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             changed = True
             continue
         roll = rng.random()
-        if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place)) \
+        if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place, now)) \
                 and roll < .3 * p["sensivel"] * w:  # o sensível volta para casa
             _travel(con, row, state, "rancho", t)
             text = f"{name} voltou sozinho para o rancho: ele é sensível e {'estava triste' if state['joy'] < 30 else 'a defesa ia mal'}."

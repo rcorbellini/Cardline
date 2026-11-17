@@ -421,6 +421,15 @@ bichinhos dos outros e, sem cuidado, **morre**.
   colado no cristal e alcança os quatro lados de perto; os amigos ficam nas diagonais e seguram dois lados cada um, mais
   longe. Sozinho, ele segura os primeiros níveis; com o time cheio, chega perto de onde chegaria nos outros lugares. Não
   recebe o chefão de evento.
+- **O covil dos chefões** (Lugares, Chefão): o chefão de cada lugar de defesa em graus de I a X, com a vida fixa (o X é
+  quase impossível). Três tentativas por dia em cada um, duas mecânicas por semana (blindado, espelho, furioso,
+  curandeiro, imune a um elemento). A primeira vitória da semana em cada grau dá o item do grau, pó, às vezes a pedra de
+  proteção e às vezes a **relíquia** do chefão (o sétimo lugar no corpo, que sobe de estrela com os fragmentos dele);
+  depois, só fragmentos.
+- **Conjuntos:** o item que cai na defesa ou no covil de um lugar é do conjunto dele; duas, quatro e seis peças do mesmo
+  lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
+- **Temporadas:** a cada quatro semanas (a primeira começa em 23/11/2026) a defesa recomeça do nível 1 em todo lugar, e o
+  melhor nível de cada lugar vira **essência**, uma força que fica contra os monstrinhos (a arena não vê).
 - **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (o Rei Gosma na Praça, o Dragão de Brasa no
   Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
   Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
@@ -523,6 +532,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   uma pipeline roda, ele fica olhando; a que falha o deixa emburrado.
 - **Cabeça:** na aba Treino, o monitor da rede (354 neurônios que disparam): os sentidos, o humor e a ação, com a taxa
   de cada grupo e os disparos no tempo, e "O que aprendeu" (as ligações que os cuidados mudaram).
+- **Liga da semana** (em cima da Turma): desafiar e vencer vale 3 pontos, perder vale 1 e segurar quem desafia vale 1. A
+  divisão é pelos pontos (Bronze 10, Prata 30, Ouro 60, Diamante 90), e o prêmio dela chega na segunda; a tabela mostra
+  quem você pode ver.
 - **Lutas:** um carinho por dia em cada bichinho dos outros (o dono recebe um aviso) e os desafios. Desafiar leva o seu
   para a **Arena** (ir não gasta energia), o desafiado é chamado para lá, e quem mais estiver acordado na arena entra
   na luta, até seis, todos contra todos. A luta é em tempo real, como a defesa: cada um anda pela areia e troca golpes
