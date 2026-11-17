@@ -287,12 +287,13 @@ def rank(talents: list[str], key: str) -> int:
     return min(TALENT_RANKS, talents.count(key))
 
 
-def offer(seed: int, element: str | None, level: int, learned: list[str], offered: list[str] = ()) -> list[str]:
+def offer(seed: int, element: str | None, level: int, learned: list[str], offered: list[str] = (), redo: int = 0) -> list[str]:
     """Os talentos que ele pode aprender neste nível: o do elemento dele (se ainda não está no nível máximo) e dois dos
-    outros, sorteados pela semente e pelo nível (refazer dá o mesmo). O que ele já tem pode voltar, para subir de nível;
-    o que já está numa oferta esperando, não."""
+    outros, sorteados pela semente e pelo nível (abrir de novo dá o mesmo). O que ele já tem pode voltar, para subir de
+    nível; o que já está numa oferta esperando, não. `redo` é quantas vezes ele refez os talentos: cada vez, um sorteio
+    novo."""
     import random
-    rng = random.Random(f"{seed}:talento:{level}")
+    rng = random.Random(f"{seed}:talento:{level}" + (f":refazer{redo}" if redo else ""))
     open_ = lambda k: rank(list(learned), k) < TALENT_RANKS and k not in offered  # noqa: E731
     mine = [k for k, t in TALENTS.items() if t.get("element") == element and open_(k)]
     rest = [k for k, t in TALENTS.items() if not t.get("element") and open_(k)]

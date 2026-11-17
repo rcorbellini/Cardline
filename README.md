@@ -415,7 +415,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   funda, Corrente longa, Pavor, Avalanche). Cada um muda o golpe ou o poder na defesa e deixa uma marca no corpo. Quem
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele. O que
   ele já tem pode voltar na oferta e subir de nível (II e III, cada um rende um pouco menos). Cada talento tem o seu
-  ícone, num medalhão na cor da raridade (comum, raro, épico).
+  ícone, num medalhão na cor da raridade (comum, raro, épico). **Refazer os talentos** devolve cada nível alcançado
+  como escolha, com um sorteio novo: o primeiro de cada temporada é grátis, e os outros custam 100 moedas por nível,
+  o dobro a cada vez. As escolhas únicas não se refazem.
 - **Escolhas únicas:** a cada dez níveis (10, 20 até 60), três caminhos, e só um fica: os outros dois não voltam mais
   para aquele bichinho. O jeito de lutar (Fúria, Guarda, Arcano), o despertar do poder (Estouro, Eco do elemento,
   Cadência), o instinto (Caçador, Sentinela, Colosso), a lenda (Fênix, Ampulheta, Titã), a ascensão (Sol, Lua,

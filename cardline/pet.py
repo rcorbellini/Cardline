@@ -1154,6 +1154,41 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     return changed
 
 
+RESPEC_COINS = 100  # o refazer pago: moedas por nível; o primeiro de cada temporada é grátis, e cada um a mais na mesma temporada dobra
+
+
+def respec_cost(state: dict, now: float) -> int:
+    """O preço de refazer os talentos agora: grátis no primeiro da temporada; depois, `RESPEC_COINS` por nível, dobrando."""
+    done = state.get("respec") or {}
+    n = done.get("n", 0) if done.get("season") == petdefense.season(now) else 0
+    return 0 if n == 0 else RESPEC_COINS * level_of(state["xp"]) * 2 ** (n - 1)
+
+
+def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, out: dict) -> None:
+    """Refazer os talentos (17/11/2026, o dono): ele esquece os talentos de cinco em cinco níveis, e cada nível já
+    alcançado volta como oferta, com um sorteio novo. As escolhas únicas ficam: são para sempre."""
+    name, talents = row["name"], state.get("talents") or []
+    if not talents:
+        raise ValueError(f"{name} ainda não aprendeu nenhum talento: não há o que refazer.")
+    cost = respec_cost(state, now)
+    if state["coins"] < cost:
+        raise ValueError(f"Faltam moedas: refazer os talentos de novo nesta temporada custa {cost}. O primeiro de cada temporada é grátis.")
+    season = petdefense.season(now)
+    done = state.get("respec") or {}
+    state["respec"] = {"season": season, "n": (done.get("n", 0) if done.get("season") == season else 0) + 1, "count": done.get("count", 0) + 1}
+    state["coins"] -= cost
+    state["talents"] = []
+    lvl = level_of(state["xp"])
+    state["offers"] = [{"level": n, "options": petpower.offer(row["seed"], row["element"], n, [], (), state["respec"]["count"])}
+                       for n in range(petpower.TALENT_EVERY, lvl + 1, petpower.TALENT_EVERY)]
+    _settle(con, row, state, now)  # o teimoso escolhe de novo sozinho
+    paid = f" por {cost} moedas" if cost else " (o primeiro da temporada é grátis)"
+    left = len(state["offers"])
+    out.update(pose="happy", fx={"kind": "talento"},
+               text=f"{name} esqueceu {len(talents)} talento{'s' if len(talents) != 1 else ''}{paid}. "
+                    + (f"{left} escolha{'s' if left != 1 else ''} para refazer, com um sorteio novo." if left else "Ele escolheu de novo sozinho: é teimoso."))
+
+
 def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
     """O dono ensina o talento escolhido na oferta mais antiga."""
     offers = state.get("offers") or []
@@ -2106,7 +2141,7 @@ def _element_info(element: str) -> dict:
             "weak": [ELEMENTS[k]["label"] for k in WHEEL if edge(element, k) < 0]}
 
 
-def _talents_view(state: dict) -> dict:
+def _talents_view(state: dict, now: float) -> dict:
     """Os talentos para a página: os aprendidos com o nível (I, II, III) e a raridade, a oferta da vez (com o nível que
     cada um vai ter) e as escolhas únicas: as feitas (com as que ficaram para trás) e a que espera."""
     talents, lvl = state.get("talents") or [], level_of(state["xp"])
@@ -2129,7 +2164,7 @@ def _talents_view(state: dict) -> dict:
             "offer": ({"level": state["offers"][0]["level"],
                        "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"] if k in petpower.TALENTS],
                        "more": len(state["offers"]) - 1} if state.get("offers") else None),
-            "every": petpower.TALENT_EVERY, "chooser": chooser(state),
+            "every": petpower.TALENT_EVERY, "chooser": chooser(state), "respec": respec_cost(state, now),
             "next": (lvl // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY,
             "paths": paths,
             "path_offer": ({"level": due[0], "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
@@ -2274,7 +2309,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "end": _iso(state["trip"]["end"]), "why": state["trip"].get("why")} if state.get("trip") else None),
         "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
                       if state.get("rare_form") in RARE_FORMS else None),
-        "talents": _talents_view(state),
+        "talents": _talents_view(state, now),
         "power": {**{k: v for k, v in petpower.power(row["element"]).items() if k != "fx"}, "partners": petpower.partners(row["element"]),
                   "spice": _spice_view(row, state),
                   "done": {k: n for k, n in sorted(state.get("combos", {}).items(), key=lambda kv: -kv[1])}},
@@ -2778,6 +2813,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             _save(con, row, state, now)
         return out
+    if action == "refazer":  # refazer os talentos (dormindo também)
+        _respec(con, row, state, now, out)
+        _event(con, row, "talent", out["text"], now)
+        with con:
+            _save(con, row, state, now)
+        return out
     if action == "talento":  # ensinar o talento da oferta (dormindo também)
         _learn(row, state, arg, out)
         _event(con, row, "talent", out["text"], now)
@@ -3245,7 +3286,7 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "gear": [petgear.describe(i, row["element"]) for i in item],
         "talents": [{"key": k, "rank": petpower.rank(state.get("talents") or [], k), "tier": petpower.TALENTS[k].get("tier", "comum"),
                      **{f: petpower.TALENTS[k][f] for f in ("label", "text")}} for k in dict.fromkeys(state.get("talents") or []) if k in petpower.TALENTS],
-        "paths": _talents_view(state)["paths"],
+        "paths": _talents_view(state, now)["paths"],
         "power": {k: v for k, v in petpower.power(row["element"]).items() if k != "fx"},
         "combo": petpower.combo(me["element"], row["element"])["label"] if me else None,
         "bond": bond_level(tie.get("combos", 0)), "bond_label": bond_label(bond_level(tie.get("combos", 0))),

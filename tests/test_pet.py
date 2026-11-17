@@ -2837,6 +2837,27 @@ def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, pe
         pet.act(con, boss.id, "elevar", str(epic), now=T0 + 2)
 
 
+def test_respec_is_free_once_a_season_then_doubles_and_keeps_the_unique_choices(settings, people):
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=50_000, talents=[], paths={"10": "furia"}, offers=[])
+    with pytest.raises(ValueError, match="não aprendeu"):  # sem talento, não há o que refazer
+        pet.act(con, boss.id, "refazer", now=T0)
+    patch_state(con, pid, talents=["firme", "sangria", "letal", "firme"])
+    assert pet.respec_cost(state_of(con, pid), T0) == 0
+    out = pet.act(con, boss.id, "refazer", now=T0 + 1)
+    st = state_of(con, pid)
+    assert st["talents"] == [] and st["paths"] == {"10": "furia"} and [o["level"] for o in st["offers"]] == [5, 10, 15, 20]
+    assert st["coins"] == 50_000 and "grátis" in out["text"]
+    # o segundo na mesma temporada custa 100 por nível; o terceiro, o dobro
+    pet.act(con, boss.id, "talento", st["offers"][0]["options"][0], now=T0 + 2)
+    assert pet.respec_cost(state_of(con, pid), T0 + 3) == 2000
+    pet.act(con, boss.id, "refazer", now=T0 + 3)
+    assert state_of(con, pid)["coins"] == 48_000 and pet.respec_cost(state_of(con, pid), T0 + 4) == 4000
+    # na temporada seguinte, o primeiro volta a ser grátis
+    assert pet.respec_cost(state_of(con, pid), T0 + petdefense.SEASON_LEN) == 0
+
+
 def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):
     from cardline import petlair
     con, boss, friend, third = people

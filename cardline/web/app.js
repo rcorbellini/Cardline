@@ -4878,8 +4878,10 @@ function petTalentsHtml(p, mine) {  // os talentos (com o nível I, II, III) e a
     ${builds}${unique}${offer}
     ${paths ? `${kvHead('Escolhas únicas')}<ul class="petshoplist petpersona">${paths}</ul>` : ''}
     ${learned ? `${kvHead('Aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
+    ${mine && T.learned.length ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-respec>Refazer os talentos · ${T.respec ? `${nint(T.respec)} moedas` : 'grátis'}</button></div>` : ''}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A cada ${nint(T.every)} níveis vem um talento, que muda o golpe e o poder dele. ${who} O próximo vem no nível ${nint(T.next)}.
-      A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.</p></details></section>`;
+      A cada dez níveis vem uma escolha única${T.path_next ? ` (a próxima no nível ${nint(T.path_next)})` : ''}.
+      Refazer os talentos devolve cada nível como escolha, com um sorteio novo: o primeiro de cada temporada é grátis, e os outros custam moedas, o dobro a cada vez. As escolhas únicas não se refazem.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -5892,6 +5894,11 @@ async function petPath(btn) {  // a escolha única: confirma (as outras não vol
   const T = S.pet.pet.talents, lost = T.path_offer.options.filter(o => o.key !== btn.dataset.petPath).map(o => o.label);
   if (!await ask(`${btn.dataset.label} para ${S.pet.pet.name}?`, { text: `É para sempre: ${lost.join(' e ')} não voltam mais.`, ok: `Escolher ${btn.dataset.label}` })) return;
   petAct('caminho', btn.dataset.petPath, btn);
+}
+async function petRespec(btn) {  // refazer os talentos: confirma (com o preço) e refaz
+  const T = S.pet.pet.talents, cost = T.respec;
+  if (!await ask(`Refazer os talentos de ${S.pet.pet.name}?`, { text: `Ele esquece os ${plural(T.learned.length, 'talento', 'talentos')}, e cada nível alcançado volta como escolha, com um sorteio novo. As escolhas únicas ficam. ${cost ? `Custa ${plural(cost, 'moeda', 'moedas')}.` : 'O primeiro de cada temporada é grátis.'}`, ok: cost ? `Refazer por ${nint(cost)}` : 'Refazer de graça' })) return;
+  petAct('refazer', null, btn);
 }
 async function petGlance(id) {  // o bichinho tocado: o que dá para ver dele e o que o seu pode fazer com ele
   try { const g = await api(`/api/pet/${id}`); if (PET.pick === id) PET.glance = { id, data: g }; }
@@ -7063,6 +7070,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (play) { petWith(+play.dataset.petPlay, 'play', null, play); return; }
   const path = hit('[data-pet-path]');
   if (path) { petPath(path); return; }
+  const respec = hit('[data-pet-respec]');
+  if (respec) { petRespec(respec); return; }
   if (gmenu) { PET.gmenu = !PET.gmenu; renderPet(); return; }
   if (gift) { petWith(PET.pick, 'gift', gift.dataset.petGift, gift); return; }
   if (fight) { petFight(+fight.dataset.petFight, fight); return; }
