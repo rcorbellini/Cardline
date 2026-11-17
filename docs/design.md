@@ -2145,3 +2145,15 @@ no painel da fala.
   acesa, a fumaça e o chão rachado, os penhascos da gruta em degraus com cachos de cristal, a mata em tufos, morrinhos e
   canteiros na grama, o mar com o raso e as cristas, a rosa dos ventos e a moldura escurecida. Um rio da serra ao mar
   ficou de fora: com ~215 pontos de largura não cabe entre a Praça, o Campo e o píer.
+  Na segunda passada (o dono: "o mapa e a fronteira ainda precisam de refino"), cada lugar virou uma miniatura em 3/4
+  com sombra no chão (`petMapHouse`, `petMapTower`, `petMapTree`, `petMapShadow`): a Praça de pedra em anéis com a fonte
+  e as casinhas, o Rancho com o celeiro e os canteiros, a Arena em anfiteatro, o Forte com as muralhas, as torres de cone
+  e o cristal, o Campo com a pista oval, a cava em degraus da Pedreira (mais escura a cada degrau), as tendas da Feira, o
+  píer de tábuas, as ruínas em colunas e os penhascos da Gruta em blocos de tamanhos diferentes com a boca em arco.
+- **A fronteira** (16/11/2026): o céu de fim de tarde com estrelas e serras longe; o chão de cada ponto fica com a região
+  mais perto, com a borda tremida por ruído (neve, brejo, areia, rocha roxa; o resto é estepe), cada um com a sua textura.
+  A Geleira é um maciço de gelo com a língua e as fendas, a Cidadela uma ilha de pedra em ponta sobre nuvens com o templo
+  de colunas e degraus que flutuam até ela, o Pântano tem poças com o céu refletido, vitórias-régias, taboas e árvores
+  mortas com musgo, as Dunas têm cristas de luz e sombra, cactos e a coluna enterrada, e o Abismo é uma fenda com a luz
+  roxa no fundo e pedras flutuando. O portão de volta tem arco de pedra, pedra-chave, o redemoinho aceso e as tochas. A
+  névoa dos lugares fechados são rolos com a barriga escura e o alto aceso.
