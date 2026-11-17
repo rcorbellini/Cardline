@@ -1902,8 +1902,12 @@ def test_gear_power_grows_with_level_and_rarity_and_the_name_comes_from_the_part
     assert petgear.name(item) == "Manoplas de couro da Brasa" and petgear.name(item | {"element": None}) == "Manoplas de couro"
     assert petgear.power(item | {"level": 20}) > petgear.power(item) and petgear.power(item | {"rarity": "raro"}) > petgear.power(item)
     assert petgear.power(item, "brasa") == pytest.approx(petgear.power(item) * petgear.MATCH)  # a pedra combina com o elemento
-    assert petgear.bonus(item | {"level": 30})["forca"] > petgear.bonus(item)["forca"] and list(petgear.bonus(item)) == ["forca"]
-    assert len(petgear.bonus(item | {"rarity": "lendario"})) == 1 + petgear.RARITIES["lendario"]["extras"]
+    # o item amplia o treino (17/11/2026): a porcentagem pela raridade, não pelo nível; o refino soma um pouco
+    assert petgear.pct(item) == {"forca": petgear.PCT["comum"]} and petgear.pct(item | {"level": 900}) == petgear.pct(item)
+    assert petgear.pct(item | {"rarity": "epico"})["forca"] > petgear.pct(item | {"rarity": "raro"})["forca"] > petgear.pct(item)["forca"]
+    assert petgear.pct(item | {"refine": 4})["forca"] > petgear.pct(item)["forca"]
+    assert petgear.bonus(item, {"forca": 200}) == {"forca": 20}
+    assert len(petgear.pct(item | {"rarity": "lendario"})) == 1 + petgear.RARITIES["lendario"]["extras"]
     assert petgear.scrap_value(item) > 0 and petgear.scrap_po(item | {"rarity": "lendario"}) > petgear.scrap_po(item)
     assert petgear.power(item | {"refine": 5}) > petgear.power(item) and petgear.name(item | {"refine": 5}).endswith(" +5")
     rolls = [petgear.roll_rarity(random.Random(n)) for n in range(4000)]
@@ -1920,7 +1924,9 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     assert "primeiro equipamento" in diary(con, pet_id, "gear")[0]
     view = pet.view(con, boss.id, boss, now=T0)["pet"]
     assert [g["id"] for g in view["gear"]] == [gift["id"]] and view["chest"] == 1 and len(view["loadout"]["slots"]) == 7  # os seis e a relíquia
-    assert next(s for s in view["stats"] if s["key"] == gift["stat"])["bonus"] == gift["bonus"][0]["value"] > 0
+    # o item mostra a porcentagem (o comum, 10%), e a ficha, o que ela soma nas forças treinadas dele
+    own = next(s for s in view["stats"] if s["key"] == gift["stat"])
+    assert gift["bonus"][0]["value"] == 10 and own["bonus"] == round(own["value"] * .10) > 0
     seed, body = row_of(con, pet_id)["seed"], state_of(con, pet_id)["body"]
     assert view["sprite"]["frames"] != petart.sprite(seed, "neutro", "filhote", body=body)["frames"]  # ele aparece no corpo
     # a pipeline pode trazer equipamento (aqui, sempre), do nível do tamanho dela
@@ -1953,7 +1959,8 @@ def test_the_equipment_shows_on_the_pet_adds_to_its_forces_and_stays_in_the_ches
     # na luta, as forças contam com o equipamento
     worn = petgear.worn(con, pet_id)
     kit = petdefense.kit(row_of(con, pet_id), state_of(con, pet_id), worn, T0 + 5, "arena")
-    assert kit["stats"][found["stat"]] == state_of(con, pet_id)["stats"][found["stat"]] + petgear.bonus(worn)[found["stat"]]
+    base = state_of(con, pet_id)["stats"]
+    assert kit["stats"][found["stat"]] == base[found["stat"]] + petgear.bonus(worn, base)[found["stat"]]
     # morrer devolve o item ao baú, e o próximo bichinho veste (sem outro presente: a conta já tem baú)
     patch_state(con, pet_id, food=0.0, health=1.0)
     assert pet.view(con, boss.id, boss, now=T0 + 3 * DAY)["pet"] is None
@@ -1990,7 +1997,7 @@ def test_six_places_for_the_equipment_and_the_unique_effect_of_the_epic_and_the_
     # o poder é o do mais forte, e cada um dos outros soma um pouco; as forças somam as de todos
     alone = petgear.power(petgear.best(worn))
     assert petgear.power(worn) > alone and petgear.power(worn[:1]) == pytest.approx(petgear.power(worn[0]))
-    assert petgear.bonus(worn)[petgear.KINDS["luvas"]["stat"]] >= petgear.bonus(worn[4])[petgear.KINDS["luvas"]["stat"]]
+    assert petgear.pct(worn)[petgear.KINDS["luvas"]["stat"]] >= petgear.pct(worn[4])[petgear.KINDS["luvas"]["stat"]]
     # vestir as luvas lendárias troca só as luvas; tirar um item devolve só ele
     pet.act(con, boss.id, "vestir", str(extra), now=T0 + 2)
     worn = petgear.worn(con, pet_id)

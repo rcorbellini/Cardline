@@ -2274,16 +2274,37 @@ lugar.
   - `scripts/economia_bichinho.py` mostra, conta por conta (pelo número), o que cada uma guarda e o baú. O painel na
     página fica para depois.
 
+## O item amplia o treino (17/11/2026, aprovado pelo dono)
+
+Pela validação da seção da arena, o bônus do item nas forças engolia o treino: `raridade × (3 + 0,5 × nível)`, uns
+1.000 em cada força perto do nível 750, contra 100 a 300 do treino.
+
+- **A regra nova:** o bônus é uma porcentagem das forças treinadas, pela raridade (`petgear.PCT`): comum 10%, incomum
+  15%, raro 25%, épico 40%, lendário 60%.
+  - As forças extras sorteadas levam a metade.
+  - O refino soma 5% disso a cada +.
+  - O nível do item continua no poder, o multiplicador do golpe na defesa, preso ao teto pelo nível do bichinho.
+  - O item mostra a porcentagem, e a ficha, o que ela soma nas forças dele.
+- **A bateria de novo (arena):** o mesmo bichinho de nível 60 completo, em 60 lutas.
+
+  | O que muda | Antes | Agora |
+  |---|---|---|
+  | sem talentos nem escolhas únicas | 12% | 0% |
+  | o treino em dobro | não medido | 100% |
+  | 10 níveis a menos | 52% | 33% |
+  | 20 níveis a menos | não medido | 2% |
+  | sem nenhum item | 0% | 3% |
+  | itens comuns no lugar dos raros | 0% | 12% |
+  | itens épicos no lugar dos raros | 100% | 97% |
+  | itens 100 níveis abaixo | 5% | 37% |
+
+  Agora tudo pesa: o nível, o treino, os talentos e a raridade dos itens. O nível do item quase não conta na arena,
+  porque o poder entra em logaritmo.
+- **Na defesa** (o Katu): o item segue mandando pelo poder, e o treino em dobro passou de 0 para uns 25 níveis de muro.
+  A divisão ficou assim: a defesa (PvE) mostra o farm de itens, e a arena (PvP) mostra a build e o treino.
+
 ## Em aberto (do dono)
 
-- **O treino pesar tanto quanto o item (17/11/2026, espera o dono):** pela validação acima, o bônus do item nas forças
-  engole o treino.
-  - **A proposta:** o bônus do item passa a ser uma porcentagem das forças treinadas, pela raridade (comum +10%, raro
-    +25%, épico +40%, lendário +60%, mais o refino), em vez de um número que cresce com o nível do item.
-  - **O efeito:** o item amplia o treino, em vez de substituir. O nível do bichinho volta a contar, porque as forças
-    crescem com ele. O poder do item na defesa (o multiplicador do golpe) fica como está, preso ao teto pelo nível.
-  - **Um teste antes:** rodar a mesma bateria (arena e defesa) para ver os novos pesos, mirando o treino em dobro em
-    perto de 70% na arena.
 
 - As regras do plano premium.
 - Se o registro de selados também pede a liberação para os parceiros.

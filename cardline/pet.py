@@ -2139,7 +2139,7 @@ def _why(fighters: list[dict], winners: list[int]) -> dict | None:
         return None
     w, l = (fighters[0], fighters[1]) if 0 in winners else (fighters[1], fighters[0])
     lean = lambda f: petpower.lean((f["state"].get("talents") or []) + list((f["state"].get("paths") or {}).values()))  # noqa: E731
-    gear = lambda f: sum(petgear.bonus(f["item"]).values()) if f["item"] else 0  # noqa: E731
+    gear = lambda f: sum(petgear.bonus(f["item"], f["state"]["stats"]).values()) if f["item"] else 0  # noqa: E731
     trained = lambda f: sum(f["state"]["stats"].values())  # noqa: E731
     lw, ll = lean(w), lean(l)
     lines, tips = [], []
@@ -2377,7 +2377,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     people: dict = {}
     aff = sorted(((k, v) for k, v in state["aff"].items() if k in WHEEL and v >= 1), key=lambda kv: -kv[1])[:3]
     item = petgear.worn(con, row["id"])
-    extra = petgear.bonus(item) if item else {}
+    extra = petgear.bonus(item, state["stats"]) if item else {}
     pet = _card(con, row, state, now, people, petart.POSES) | {
         "game": row["game"], "run_id": row["run_id"], "born_at": row["born_at"], "days": age_days(state, now),
         "old": now - state["born"] > WARN_AGE * state["span"],
@@ -3451,7 +3451,7 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
     now = _ts(now)
     row, state = _visible(con, viewer, pet_id, now)
     item = petgear.worn(con, row["id"])
-    extra = petgear.bonus(item) if item else {}
+    extra = petgear.bonus(item, state["stats"]) if item else {}
     lvl = level_of(state["xp"])
     found = _living(con, viewer.id, now)
     me, mine = found if found else (None, None)

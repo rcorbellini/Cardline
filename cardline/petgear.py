@@ -351,23 +351,36 @@ def colors(item) -> list[str]:
     return [dark, base, light, GEMS.get(item["element"], GEM_NONE)]
 
 
-def bonus(item) -> dict[str, int]:
-    """O que o item soma nas forças: a principal do tipo e, da raridade incomum em diante, as outras sorteadas. Com a
-    lista dos vestidos, a soma de todos."""
+# o item amplia o treino (17/11/2026, aprovado pelo dono): o bônus nas forças é uma porcentagem das forças treinadas,
+# pela raridade, e não mais um número que crescia com o nível do item (`3 + 0,5 × nível`). Com seis itens perto do nível
+# 750 eram uns 1.000 em cada força, contra 100 a 300 do treino: o item decidia tudo, e o nível e o treino não contavam
+# (a validação está em docs/decisoes.md). As outras forças sorteadas levam a metade. O nível do item continua no poder
+# (o multiplicador do golpe na defesa), preso ao teto pelo nível do bichinho
+PCT = {"comum": .10, "incomum": .15, "raro": .25, "epico": .40, "lendario": .60}
+
+
+def pct(item) -> dict[str, float]:
+    """A porcentagem que o item soma em cada força (0,25 = 25%): a principal do tipo e, do incomum em diante, as outras
+    sorteadas, com a metade. O refino soma 5% disso a cada +. Com a lista dos vestidos, a soma de todos."""
     if isinstance(item, (list, tuple)) or item["kind"] == RELIC:
-        total: dict[str, int] = {}
+        total: dict[str, float] = {}
         for one in _many(item):
-            for stat, n in bonus(one).items():
-                total[stat] = total.get(stat, 0) + n
+            for stat, v in pct(one).items():
+                total[stat] = total.get(stat, 0.0) + v
         return total
-    mult, level = RARITIES[item["rarity"]]["power"] * (1 + REFINE_STAT * refine_of(item)), item["level"]
+    k = PCT[item["rarity"]] * (1 + REFINE_STAT * refine_of(item))
     main = KINDS[item["kind"]]["stat"]
-    out = {main: round(mult * (3 + .5 * level))}
+    out = {main: k}
     rest = [s for s in STATS if s != main]
     random.Random(item["seed"]).shuffle(rest)
     for stat in rest[:RARITIES[item["rarity"]]["extras"]]:
-        out[stat] = round(mult * (1.2 + .25 * level))
+        out[stat] = k / 2
     return out
+
+
+def bonus(item, stats: dict[str, float]) -> dict[str, int]:
+    """O que os itens somam nas forças treinadas `stats` (a porcentagem de cada uma)."""
+    return {s: round(stats.get(s, 0) * v) for s, v in pct(item).items() if item}
 
 
 def rating(power: float) -> int:
@@ -524,13 +537,13 @@ def describe(item, element: str | None = None) -> dict:
                 "name": name(item), "rarity": "lendario", "rarity_label": "Relíquia", "level": item["level"], "element": None, "stat": None,
                 "bonus": [], "power": 1.0, "rating": 0, "match": False, "colors": colors(item), "pet_id": item["pet_id"], "refine": 0,
                 "stars": stars, "stars_max": STARS_MAX, "next": None, "scrap": 0, "scrap_po": 0, "source": item["source"]}
-    add = bonus(item)
+    add = pct(item)
     fx = effect(item)
     return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "part": KINDS[item["kind"]]["part"],
             "shape": item["shape"] % 3, "effect": {"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"], "build": EFFECTS[fx].get("build")} if fx else None,
             "name": name(item), "rarity": item["rarity"], "rarity_label": RARITIES[item["rarity"]]["label"], "level": item["level"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
-            "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": v} for s, v in add.items()],
+            "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": round(v * 100)} for s, v in add.items()],  # em %
             "power": round(_one_power(item, element), 2), "rating": rating(_one_power(item, element)), "match": bool(element and item["element"] == element),
             "colors": colors(item), "pet_id": item["pet_id"], "refine": refine_of(item), "next": refine_info(item), "scrap": scrap_value(item),
             "scrap_po": scrap_po(item), "set": {"key": set_of(item), "label": f"Conjunto {SETS[set_of(item)]['label']}", "build": SETS[set_of(item)]["build"],

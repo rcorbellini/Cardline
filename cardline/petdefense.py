@@ -272,7 +272,7 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
     os efeitos únicos do equipamento mudam (`petpower.mods`). Quem usa decide o que cada força vira."""
     stats = dict(state["stats"])
     if item:
-        for stat, n in petgear.bonus(item).items():
+        for stat, n in petgear.bonus(item, state["stats"]).items():
             stats[stat] += n
     k = petlegacy.boost(state)  # a linhagem da conta e o "+" da fusão
     if k != 1:

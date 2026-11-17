@@ -361,8 +361,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   conta própria. À toa na cena, o que ele faz (e com quem) também sai do jeito dele.
 - **Equipamento:** seis lugares no corpo (cabeça, olhos, pescoço, peito, mãos e pés), um item de cada tipo (elmo,
   óculos, lenço, amuleto, luvas e botas, com três desenhos cada), cinco raridades (comum, incomum, raro, épico e
-  lendário: o material, de couro a ouro) e um nível. Todos aparecem no corpo, no material do mais forte, e somam nas
-  forças (a principal do tipo e, do incomum em diante, outras). Na defesa, o item mais forte multiplica o golpe e cada
+  lendário: o material, de couro a ouro) e um nível. Todos aparecem no corpo, no material do mais forte, e ampliam o
+  treino: cada um soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%,
+  lendário 60%) na principal do tipo e a metade nas outras sorteadas; o refino soma 5% disso a cada +. O nível do item
+  vale na defesa (o multiplicador do golpe), até o teto pelo nível do bichinho. Na defesa, o item mais forte multiplica o golpe e cada
   um dos outros soma um pouco. O épico e o lendário trazem um **efeito único** (Fúria, Passo leve, Mira, Eco,
   Persistência, Braço longo; no lendário, Coração de dragão, Olho da tormenta, Muralha viva, Golpe gêmeo). Na ficha,
   cada lugar abre o baú já nele. Vem das pipelines (às vezes; com carta rara, sempre), da defesa (o chefão de dez em
