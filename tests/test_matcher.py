@@ -154,3 +154,74 @@ def test_the_photo_scan_finds_each_copy_of_a_card_on_the_table(tmp_path, monkeyp
     assert [ref.card_ids[ev["card"]] for ev in events] == ["aaa-1", "aaa-1"]
     lefts = sorted(round(ev["frames"][0]["matches"][0]["quad"][0][0] * 1200) for ev in events)
     assert abs(lefts[0] - 60) <= 6 and abs(lefts[1] - 650) <= 6
+
+
+def _table(tmp_path, n_cards: int = 4):
+    """Uma mesa escura com `n_cards` cartas pequenas (arte sintética), um set indexado com elas e o Scan da foto pronto para as
+    etapas que vêm depois do casamento."""
+    from cardline import scan
+
+    settings = Settings(root=tmp_path)
+    ids = [f"aaa-{k}" for k in range(1, n_cards + 1)]
+    for k, cid in enumerate(ids, 1):
+        path = image_path(settings, "mtg-aaa", cid)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(art(k)).save(path, "PNG")
+    build_set_index(settings, "mtg-aaa", ids)
+    still = np.full((1300, 1500, 3), 25, np.uint8)
+    places = [(80 + 360 * k, 120) for k in range(n_cards)]
+    for k, (x, y) in enumerate(places, 1):
+        still[y:y + 420, x:x + 300] = cv2.resize(art(k), (300, 420), interpolation=cv2.INTER_AREA)
+    video = tmp_path / "foto.png"
+    Image.fromarray(still).save(video)
+    s = scan.Scan(settings, video, tmp_path, lambda f, m=None: None, "cadastro", "magic", None)
+    s.still, s.set_codes, s.info = still, ["mtg-aaa"], types.SimpleNamespace(duration=0.0)
+    s.ref = load_index(settings, ["mtg-aaa"], per_card=1)
+    s.base = {cid: i for i, cid in reversed(list(enumerate(s.ref.card_ids)))}
+    quads = [np.float32([[x, y], [x + 300, y], [x + 300, y + 420], [x, y + 420]]) / [1500, 1300] for x, y in places]
+    return s, quads
+
+
+def test_a_weak_photo_card_that_firms_in_the_full_index_of_its_set_enters_the_list(tmp_path):
+    """A cópia repetida ou com reflexo casava com 6 a 11 pontos no índice leve e ia para conferir (as 22 das fotos #186 a #192);
+    o recorte relido no índice completo do set dá 20 a 93. Entra quem firma; a carta errada continua fraca."""
+    from cardline import scan
+
+    s, quads = _table(tmp_path, 2)
+    crop = lambda k: cv2.imencode(".jpg", cv2.cvtColor(art(k), cv2.COLOR_RGB2BGR))[1]  # noqa: E731
+    right = {"card": s.base["aaa-1"], "inliers": 7, "quad": quads[0].tolist(), "crop": crop(1), "sharpness": 1.0, "langs": {}}
+    wrong = {"card": s.base["aaa-1"], "inliers": 7, "quad": quads[1].tolist(), "crop": crop(2), "sharpness": 1.0, "langs": {}}
+    s.records = [{"i": 0, "matches": [], "grid": [right, wrong]}]
+    scan._photo_firm(s)
+    assert right["inliers"] >= scan.PHOTO_FIRM_INLIERS  # firmou: vira carta
+    assert wrong["inliers"] == 7  # o recorte é de outra carta: continua para conferir
+    assert [ev["card"] for ev in scan._photo_events(s.records[0])] == [s.base["aaa-1"]]
+
+
+def test_a_card_with_no_points_on_the_photo_is_found_by_its_card_shaped_outline(tmp_path):
+    """A carta de sleeve brilhante não casava nada e sumia sem aviso (as Skullclamp da #188). O retângulo do tamanho das cartas
+    lidas, onde nenhuma foi lida, é recortado da foto e procurado no índice completo: a carta entra, no lugar e na orientação
+    certos. Sem cartas lidas que digam o tamanho, nada é procurado."""
+    from cardline import photo, scan
+
+    s, quads = _table(tmp_path, 4)
+    known = lambda k: {"card": s.base[f"aaa-{k + 1}"], "inliers": 40, "quad": quads[k].tolist(), "crop": None, "sharpness": 1.0,  # noqa: E731
+                       "langs": {}}
+    s.records = [{"i": 0, "matches": [], "grid": [known(0), known(1), known(2)]}]  # a quarta não casou
+    scan._photo_boxes(s)
+    grid = s.records[0]["grid"]
+    assert len(grid) == 4 and s.ref.card_ids[grid[3]["card"]] == "aaa-4" and grid[3]["inliers"] >= scan.PHOTO_FIRM_INLIERS
+    assert np.allclose(grid[3]["quad"], quads[3], atol=0.01)  # o contorno certo, com o canto de cima à esquerda primeiro
+    px = lambda q: np.float32(q) * [1500, 1300]  # noqa: E731
+    assert photo.card_boxes(s.still, [px(quads[0]), px(quads[1])]) == []  # com menos de 3 cartas lidas, não há tamanho
+
+
+def test_the_photo_plan_has_the_two_new_stages_and_the_video_plan_does_not(tmp_path):
+    """A ligação: as duas etapas só valem se estão na receita do cadastro por foto (e só nele: o vídeo não muda)."""
+    from cardline import scan
+
+    settings = Settings(root=tmp_path)
+    photo = [step.name for step in scan.plan_for(settings, "magic", "cadastro", photo=True)]
+    video = [step.name for step in scan.plan_for(settings, "magic", "cadastro")]
+    assert photo.index("as cartas fracas da foto") < photo.index("as cartas sem leitura da foto") < photo.index("as cópias pelo jeito de gravar")
+    assert "as cartas fracas da foto" not in video and "as cartas sem leitura da foto" not in video

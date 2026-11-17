@@ -59,6 +59,7 @@ PHOTO_MIN_INLIERS = 6  # foto: o menor match verificado vai para conferir (num q
 PHOTO_CANDIDATES = 60  # foto: as candidatas casadas no scan (as reimpressões da mesma arte dividem os votos e tomam as vagas)
 PHOTO_MIN_AREA = 0.004  # foto: a menor carta, em fração da foto (a mesa com 40 cartas tem cada uma com 1,4 a 2%; o vídeo pede 2%)
 PHOTO_REPEATS = 12  # foto: até quantas cópias da mesma carta (a #192 tem oito Fuga de Mana na mesa, e só uma entrava)
+PHOTO_FIRM_INLIERS = 18  # foto: a carta fraca relida pelo recorte no índice completo do set entra com isso (a certa dá 20 a 93)
 PHOTO_SIZE_RATIO = 2.2  # foto: um match com a área tanto assim maior ou menor que a mediana das cartas firmes não é uma carta
 SCAN_VERSION = 1
 # memória de cada processo de trabalho: os descritores (128 floats) mais as árvores do FLANN, ~2,3 GB por milhão
@@ -789,6 +790,87 @@ def _photo_events(rec: dict, key=lambda card: card) -> list[dict]:
                "frames": [{"i": 0, "matches": [m], "crop": m["crop"], "sharpness": m["sharpness"]}]}
               for m in rec.get("grid", []) if m["inliers"] >= MIN_INLIERS]
     return photos.reading_order(events, lambda ev: np.array(ev["frames"][0]["matches"][0]["quad"]))
+
+
+def _photo_firm(s: "Scan") -> None:
+    """Foto: a carta que casou de leve (entre PHOTO_MIN_INLIERS e MIN_INLIERS) relida pelo recorte, já endireitado, no índice
+    COMPLETO do set dela. Numa foto de mesa com 50 sets achados, o scan usa o índice leve (poucos pontos por carta), e a cópia
+    repetida ou com reflexo casa com 6 a 11 pontos: ia para conferir. No índice completo, a mesma carta dá 20 a 93 (as 22 fracas
+    das fotos #186 a #192, todas certas); a carta errada não acha a dela no set. Entra a que firmar com PHOTO_FIRM_INLIERS, se
+    for a mesma carta; o resto continua para conferir."""
+    weak = [m for m in s.records[0].get("grid", []) if m["inliers"] < MIN_INLIERS]
+    sets: dict[str, list[dict]] = {}
+    for m in weak:
+        sets.setdefault(s.ref.card_sets[s.key(m["card"])], []).append(m)
+    for k, (code, group) in enumerate(sorted(sets.items())):
+        s.progress(k / len(sets), f"Conferindo as cartas fracas da foto ({games.short_code(code)})")
+        crops = [cv2.imdecode(np.asarray(m["crop"]).reshape(-1), cv2.IMREAD_GRAYSCALE) for m in group]
+        for m, ranked in zip(group, _rank_in_set(s.settings, code, crops)):
+            n = max((n for cid, _, n in ranked if cid == s.card_of(m["card"])), default=0)
+            if n >= PHOTO_FIRM_INLIERS and ranked[0][2] == n:
+                m["inliers"] = n
+
+
+PHOTO_BOX_SETS = 3  # foto: a carta sem leitura é procurada nos sets mais votados por ela no índice HNSW de todos os sets
+PHOTO_BOX_SIDE = 4000  # foto: o recorte da carta sem leitura sai da foto neste tamanho (o lado menor), não do quadro da análise
+
+
+def _photo_boxes(s: "Scan") -> None:
+    """Foto: a carta que não casou nada (a sleeve brilhante apaga os pontos da arte) tem o contorno de carta. Os retângulos do
+    tamanho das cartas lidas, onde nenhuma foi lida (`photos.card_boxes`), são recortados da foto na resolução original e
+    procurados no índice HNSW de todos os sets (os mais votados, entre os do scan) e depois no índice completo de cada um: entra a
+    carta que firmar com PHOTO_FIRM_INLIERS. Nas fotos #186, #188 e #192, 8 de 9 (a Skullclamp de sleeve, o Lotus Petal)."""
+    rec = s.records[0]
+    h, w = s.still.shape[:2]
+    known = [np.float32(np.array(m["quad"]) * [w, h]) for m in rec.get("grid", [])]
+    boxes = photos.card_boxes(s.still, [q for q, m in zip(known, rec.get("grid", [])) if m["inliers"] >= MIN_INLIERS])
+    boxes = [b for b in boxes if not any(photos._overlap(b, q) > photos.BOX_OVERLAP for q in known)]
+    if not boxes:
+        return
+    engine = ann.open_engine(s.settings, s.game, indexed_sets(s.settings, s.game))
+    if engine is None and len(s.set_codes) > PHOTO_BOX_SETS:
+        return  # sem o HNSW (Pokémon), procurar em dezenas de sets custaria minutos por carta
+    big, _ = photos.load(s.video, PHOTO_BOX_SIDE)
+    scale = big.shape[0] / h
+    sift = cv2.SIFT_create(nfeatures=GRID_FEATURES)
+    portrait = np.float32([[0, 0], [488, 0], [488, 680], [0, 680]])
+    wanted = set(s.set_codes)
+    for k, box in enumerate(boxes):
+        s.progress(k / len(boxes), f"Olhando as cartas sem leitura da foto ({k + 1}/{len(boxes)})")
+        q = box * scale
+        if np.linalg.norm(q[1] - q[0]) > np.linalg.norm(q[2] - q[1]):
+            q = np.roll(q, 1, axis=0)  # em pé: o lado curto em cima
+        to_crop = cv2.getPerspectiveTransform(np.float32(q), portrait)
+        crop = cv2.cvtColor(cv2.warpPerspective(big, to_crop, (488, 680)), cv2.COLOR_RGB2GRAY)
+        if engine is not None:
+            feats = detect(sift, crop)
+            if feats is None:
+                continue
+            by_set, _ = ann.votes(engine, root_sift(feats.desc))
+            codes = [c for c, _ in sorted(by_set.items(), key=lambda kv: -kv[1]) if c in wanted][:PHOTO_BOX_SETS]
+        else:
+            codes = list(s.set_codes)
+        best = None
+        for code in codes:
+            matcher = set_matcher(s.settings, code, nfeatures=GRID_FEATURES)
+            for m in matcher.match(crop, candidates=1):
+                if best is None or m.inliers > best[1].inliers:
+                    best = (code, m, matcher.ref)
+        if best is None or best[1].inliers < PHOTO_FIRM_INLIERS:
+            continue
+        _, m, ref = best
+        cid = ref.card_ids[m.card]
+        if cid not in s.base:
+            continue
+        # o contorno da carta como a imagem oficial casou (a orientação certa: o recorte pode ter saído de ponta-cabeça)
+        quad = cv2.perspectiveTransform(m.quad.reshape(-1, 1, 2).astype(np.float32), np.linalg.inv(to_crop)).reshape(4, 2) / scale
+        size = tuple(int(v) for v in ref.sizes[m.card])
+        H = cv2.getPerspectiveTransform(np.float32(quad * scale), np.float32([[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]]))
+        card = cv2.warpPerspective(big, H, size)
+        jpg = cv2.imencode(".jpg", cv2.cvtColor(card, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+        sharp = float(cv2.Laplacian(cv2.cvtColor(card, cv2.COLOR_RGB2GRAY), cv2.CV_32F).var())
+        rec.setdefault("grid", []).append({"card": s.base[cid], "inliers": m.inliers, "quad": (quad / [w, h]).round(4).tolist(),
+                                            "crop": jpg, "sharpness": sharp, "langs": {ref.lang(m.card): m.inliers}})
 
 
 UNSURE_CANDIDATES = 4  # as sugestões de cada item para conferir
@@ -1891,6 +1973,8 @@ def _pile_with(flag: str) -> Callable[[Scan], bool]:
 RECIPE: tuple[Step, ...] = (
     Step("os sets e o plano", _prepare),
     Step("os quadros casados com o índice", _frames),
+    Step("as cartas fracas da foto", _photo_firm, when=lambda s: s.still is not None),
+    Step("as cartas sem leitura da foto", _photo_boxes, when=lambda s: s.still is not None),
     Step("as cópias pelo jeito de gravar", _events, resume=True),
     Step("o lugar da pilha", _pile_place, when=_is_pile),
     Step("os quadros sem carta, de novo", _pile_recover, when=_is_pile, ready=_piling),

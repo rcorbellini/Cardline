@@ -66,3 +66,42 @@ def reading_order(items: list[T], quad: Callable[[T], np.ndarray]) -> list[T]:
         else:
             rows.append([item])
     return [item for row in rows for item in sorted(row, key=lambda x: quad(x)[:, 0].mean())]
+
+
+BOX_AREA = (0.6, 1.6)  # o contorno de uma carta sem leitura tem a área entre isso vezes a mediana das cartas lidas
+BOX_FILL = 0.85  # e enche o retângulo dele pelo menos isso (uma carta é um retângulo; a sombra e o tecido não)
+BOX_ASPECT = (0.62, 0.82)  # a proporção de uma carta (0,72), com folga para a foto tirada de lado
+BOX_OVERLAP = 0.3  # o contorno que cobre isso de uma carta já lida é ela mesma
+
+
+def _overlap(a: np.ndarray, b: np.ndarray) -> float:
+    inter, _ = cv2.intersectConvexConvex(np.float32(a), np.float32(b))
+    return inter / max(1e-6, min(cv2.contourArea(np.float32(a)), cv2.contourArea(np.float32(b))))
+
+
+def card_boxes(rgb: np.ndarray, known: list[np.ndarray]) -> list[np.ndarray]:
+    """Os retângulos com o tamanho e a forma de uma carta onde nenhuma carta foi lida (`known`: os contornos lidos, em pixels).
+    A carta de sleeve brilhante não dá pontos para casar, mas o contorno dela aparece: pelas bordas e pela claridade contra o
+    fundo. O tamanho vem das cartas lidas (com menos de 3, não há em que confiar). Devolve os 4 cantos de cada um, em pixels."""
+    if len(known) < 3:
+        return []
+    mid = float(np.median([cv2.contourArea(np.float32(q)) for q in known]))
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    edges = cv2.dilate(cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 30, 90), np.ones((5, 5), np.uint8))
+    _, light = cv2.threshold(cv2.GaussianBlur(gray, (9, 9), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    found: list[np.ndarray] = []
+    for mask in (edges, light):
+        contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+        for c in contours:
+            area = cv2.contourArea(c)
+            if not BOX_AREA[0] * mid < area < BOX_AREA[1] * mid:
+                continue
+            rect = cv2.minAreaRect(c)
+            box = cv2.boxPoints(rect)
+            short, long_ = sorted(rect[1])
+            if area < BOX_FILL * cv2.contourArea(box) or not BOX_ASPECT[0] < short / long_ < BOX_ASPECT[1]:
+                continue
+            if any(_overlap(box, q) > BOX_OVERLAP for q in [*known, *found]):
+                continue
+            found.append(box)
+    return found

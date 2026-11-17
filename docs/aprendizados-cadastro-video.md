@@ -424,13 +424,24 @@ Erros de método (para não repetir):
   conferir.
 - **A bancada não tinha foto nenhuma:** os 11 casos são vídeos, e o piso de 2% nunca apareceu nela. O `fotos.py` cobre as fotos.
 
+Depois, no mesmo dia (o dono: "melhorou bastante, mas ainda falta muita carta"), as duas etapas que faltavam:
+
+| O que | Por que funcionou | Onde |
+|---|---|---|
+| **A fraca relida no índice completo** | Com 50 sets achados, o scan da foto usa o índice leve, e a cópia repetida ou com reflexo casa com 6 a 11 pontos: ia para conferir (22 itens nas 7 fotos). O recorte, já endireitado, no índice completo do set dela dá 20 a 93, todas certas; a carta errada não acha a dela no set. Entra a que firmar com 18 e for a mesma carta. | `scan._photo_firm` |
+| **A carta sem ponto nenhum, pelo contorno** | A sleeve brilhante apaga a arte: nenhum ponto casa, e a carta sumia sem aviso. O contorno dela aparece (pelas bordas e pela claridade contra o tecido): os retângulos do tamanho e da forma das cartas lidas, onde nenhuma foi lida, são recortados da foto na resolução original, procurados no HNSW de todos os sets (os 3 mais votados entre os do scan) e conferidos no índice completo de cada um. Achou 9 retângulos nas #186, #188 e #192, nenhum falso; 8 firmaram (Skullclamp ×2, Semblance Anvil, Mirari, Remand, Lotus Petal, Ixidron, Underground River). O contorno final sai da homografia da carta, com a orientação certa (o recorte pode sair de ponta-cabeça). | `photo.card_boxes`, `scan._photo_boxes` |
+
+Números (as 23 fotos, contra a rodada anterior): #186 42+5 → 49+0; #187 40+6 → 46+0; #188 27+2 → **32 de 32**; #189 26+1 → 27;
+#190 23+1 → 24; #192 25+7 → 34+1 (de 36); nas fotos de Lorcana, os itens para conferir com o nome certo viraram cartas (Triton,
+Prince Phillip, Hades). Nenhuma carta a menos em nenhuma foto. Cada carta nova conferida pelo título do recorte (as Pétala de
+Lótus e as Mirari da #192, a Desenterrar da #189).
+
 O que sobra nas fotos (para outra rodada):
 
-- As cartas em sleeve grossa com reflexo (as três Skullclamp do canto da #188) e algumas sem contorno (#192, coluna 2, linhas 2
-  e 3) continuam fora.
-- A detecção dos sets acha 50 ou mais sets numa foto de 36 cartas, muitos só de reimpressões (C13 a C21, DDx): o scan usa o índice
-  leve, com menos pontos por carta. E ela leva ~5 min (726 sets de Magic, um a um).
-- As cópias além da segunda com menos pontos vão para conferir (três das oito Fuga de Mana da #192).
+- As cartas de sleeve encostadas umas nas outras (três na #186): o contorno das duas vira um só, grande demais para uma carta.
+- O Remand de sleeve da #192 com o reflexo em cima da arte (8 pontos no índice completo).
+- A detecção dos sets acha 50 ou mais sets numa foto de 36 cartas, muitos só de reimpressões (C13 a C21, DDx), e leva ~5 min
+  (726 sets de Magic, um a um).
 
 ## Em aberto
 
