@@ -157,6 +157,10 @@ for _k in ("duplo", "certeiro", "impeto"):
 for _k in ("foco", "brilho"):
     TALENTS[_k]["build"] = "arcano"
 TALENTS["pedra"]["build"] = "tanque"
+TALENTS["aguia"]["build"] = "golpe"
+for _k, _t in TALENTS.items():  # os do elemento esticam o efeito do poder: arcanos
+    if _t.get("element"):
+        _t["build"] = "arcano"
 TALENT_RANKS = 3  # um talento pode voltar na oferta e subir de nível (I, II, III)
 RANK_K = (1.0, .6, .4)  # o quanto cada nível a mais rende do efeito (o II rende 60% do I; o III, 40%)
 ROMAN = ("", "I", "II", "III")
@@ -196,6 +200,12 @@ PATHS = {
 }
 # as escolhas que saíram da oferta, mas continuam valendo em quem já tinha escolhido (o nível e o que fazem)
 LEGACY_PATHS = {30: {"sentinela": {"label": "Sentinela", "build": "golpe", "text": "Alcança 40% mais longe.", "mod": {"reach": 1.4}}}}
+for _tier, _keys in {"golpe": ("furia", "cadencia", "cacador", "fenix", "sol", "estrela", "dragao"),
+                     "arcano": ("arcano", "estouro", "eco", "ampulheta", "lua", "oraculo")}.items():  # o arquétipo de cada escolha de antes
+    for _m in PATHS.values():
+        for _k in _keys:
+            if _k in _m["options"]:
+                _m["options"][_k]["build"] = _tier
 PATH_OF = {k: (level, spec) for level, m in PATHS.items() for k, spec in (m["options"] | LEGACY_PATHS.get(level, {})).items()}  # a escolha e o nível dela
 
 
