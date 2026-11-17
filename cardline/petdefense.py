@@ -266,7 +266,7 @@ def _monster(kind: str, spec: dict, base: float, t: float, element: str, mod: st
 
 # --- o time ---------------------------------------------------------------------------------------
 
-def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
+def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | None = None) -> dict:
     """O que vale num lugar, igual na defesa e na arena: as forças com o equipamento, o poder dele, os traços, a condição
     (doente, faminto, triste), o elemento e o tempo do lugar, se está acordado e o que os talentos, as escolhas únicas e
     os efeitos únicos do equipamento mudam (`petpower.mods`). Quem usa decide o que cada força vira."""
@@ -289,14 +289,15 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str) -> dict:
             "talents": talents + [f"item:{k}" for k in petgear.effects(item)]
             + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
             + [f"conjunto:{k}:{n}" for k, n in sorted(petgear.sets_worn(item).items()) if n >= 2],
-            "m": petpower.mods(talents, petgear.effect_mods(item)),  # os talentos aprendidos e os efeitos únicos do equipamento
+            # os talentos aprendidos e os efeitos do equipamento: o único muda com o contexto (a defesa, os chefões, a arena) e o elemento
+            "m": petpower.mods(talents, petgear.effect_mods(item, ctx or ("pvp" if place == "arena" else "pve"), row["element"])),
             "spice": petpower.SPICE if petpower.lean(talents) == "arcano" else 0.0,  # o arcano tempera o poder com o segundo elemento
             "bonds": {int(k): pet.bond_level(v.get("combos", 0)) for k, v in (state.get("bonds") or {}).items() if pet.bond_level(v.get("combos", 0))}}
 
 
-def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str) -> dict:
+def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
     """O bichinho como torre: o que cada força vira na defesa. O equipamento soma nas forças e multiplica o golpe."""
-    k = kit(row, state, item, now, place)
+    k = kit(row, state, item, now, place, ctx)
     stats, power, traits, will, cond, home, awake, m = (k[x] for x in ("stats", "power", "traits", "will", "cond", "home", "awake", "m"))
     mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
     mood = mind["mods"]
@@ -317,11 +318,11 @@ def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place:
             "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"]}
 
 
-def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[dict]:
+def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None) -> list[dict]:
     """Quem defende: o bichinho do dono no primeiro posto e, nos outros, os bichinhos acordados das contas que ele pode
     ver e que estão no mesmo lugar (primeiro os de quem ele segue, depois os mais fortes)."""
     place = state["place"]
-    out = [fighter(row, state, petgear.worn(con, row["id"]), now, True, place)]
+    out = [fighter(row, state, petgear.worn(con, row["id"]), now, True, place, ctx)]
     user = auth.get_user(con, row["user_id"])
     ids = (feed.visible(con, user) - {row["user_id"]}) if user else set()
     if not ids:
@@ -334,7 +335,7 @@ def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> 
         theirs = pet._open(other, now)
         if theirs["dead"] or pet.asleep(theirs, now) or theirs.get("trip"):  # quem está na expedição não ajuda
             continue
-        helpers.append(fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place))
+        helpers.append(fighter(other, theirs, petgear.worn(con, other["id"]), now, False, place, ctx))
     helpers.sort(key=lambda f: (f["user"] not in close, -f["dmg"] * f["rate"], f["pet"]))
     return _essence(con, out + helpers[:HELPERS], now)
 
@@ -1174,6 +1175,7 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     if rounds <= 0:
         return d, False
     fighters = team(con, row, state, now)
+    siege_team = None  # o time contra o chefão de evento (os efeitos de chefão dos únicos), feito só se ele aparecer
     st = d["state"]
     changed = False
     if any(f["awake"] for f in fighters):  # dormindo e sem ninguém por perto, a defesa espera
@@ -1184,8 +1186,9 @@ def advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
             sig_r = sig + (f"|evento:{ev['skill']}:{ev['phase']}" if ev else "")
             if ev:
                 if st.get("siege", {}).get("sig") != sig_r:  # o mesmo time contra a mesma fase dá a mesma rodada
-                    res = simulate(place, d["level"], fighters, event=ev, siege=True)
-                    _combos(con, row, state, fighters, res, place, at)
+                    siege_team = siege_team or team(con, row, state, now, "pvm")
+                    res = simulate(place, d["level"], siege_team, event=ev, siege=True)
+                    _combos(con, row, state, siege_team, res, place, at)
                     st["siege"] = {"sig": sig_r, "combo": res["combo_dmg"], "combos": sum(res["combos"].values()), "by": res["combo_by"],
                                    "solo": res["solo_dmg"]}
                     st["log"] = ([{"level": d["level"], "siege": True, "at": _iso(at), "combos": st["siege"]["combos"],

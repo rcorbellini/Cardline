@@ -10,7 +10,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petlegacy, petpower, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petart, petbrain, petdefense, petgear, petlegacy, petpower, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -365,7 +365,8 @@ def test_the_legacy_crystals_lineage_catch_up_and_fusion(settings, people):
         item_id = petgear.add(con, boss.id, item, "teste", T0)
     before = petgear.effect(petgear.own(con, boss.id, item_id))
     out = pet.act(con, boss.id, "efeito", str(item_id), now=T0 + 5)
-    assert petgear.effect(petgear.own(con, boss.id, item_id)) != before and "trocou" in out["text"]
+    after = petgear.effect(petgear.own(con, boss.id, item_id))
+    assert after != before and after in petunique.UNIQUES and "virou" in out["text"]  # o épico de antes vira um único
     assert petgear.mats(con, boss.id)["cristal"] == 24 - petlegacy.EFFECT_COST
     # a fusão: o avô e o neto (os dois no salão) viram um ovo; o filho herda o talento mais forte de cada um e o "+"
     pet.retire(con, boss.id, now=T0 + 6)
@@ -3141,8 +3142,8 @@ def test_places_favor_an_item_kind_and_the_cube_raises_rarity(settings, people):
         petgear.give(con, boss.id, "cristal", 10)
     out = pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 2)
     up = petgear.own(con, boss.id, ids[0])
-    assert (up["rarity"], up["level"], up["refine"]) == ("epico", 90, 4) and petgear.effect(up) in petgear.EFFECTS
-    assert "virou épico" in out["text"] and petgear.mats(con, boss.id)["cristal"] == 4
+    assert (up["rarity"], up["level"], up["refine"]) == ("epico", 90, 4) and petgear.unique_of(up) in petunique.of_kind("elmo")
+    assert "(épico)" in out["text"] and petgear.mats(con, boss.id)["cristal"] == 4
     assert con.execute("SELECT COUNT(*) FROM pet_gear WHERE id IN (?, ?)", ids[1:]).fetchone()[0] == 0
     with pytest.raises(ValueError, match="mais dois do tipo elmo"):  # o épico de agora não tem par
         pet.act(con, boss.id, "cubo", str(ids[0]), now=T0 + 3)
@@ -3162,3 +3163,31 @@ def test_defense_coins_stop_growing_and_the_smith_sells_at_the_cap(settings, peo
             petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0)
         assert state["coins"] - before == coins
     assert all(95 <= i["level"] <= 103 for i in pet._smith_stock(row, state, T0))  # o teto do nível 20 é 100
+
+
+
+def test_epic_drops_are_uniques_with_context_effects_resonance_and_their_own_look():
+    """Os únicos (17/11/2026): o épico que cai é um único do tipo dele, com nome, cores e desenho próprios; o efeito muda
+    na defesa (pve), nos chefões (pvm) e na arena (pvp), e soma a ressonância no bichinho do mesmo elemento. O lendário é
+    o mesmo único, ancestral (50% mais forte)."""
+    assert {u["kind"] for u in petunique.UNIQUES.values()} == set(petgear.KINDS)  # todo tipo tem os seus
+    assert all(len([u for u in petunique.UNIQUES.values() if u["element"] == e]) == 2 for e in pet.WHEEL)  # dois de cada elemento
+    item = petgear.uniquify({"kind": "luvas", "shape": 0, "rarity": "epico", "level": 50, "element": "brasa", "seed": 3})
+    key = petgear.unique_of(item)
+    spec = petunique.UNIQUES[key]
+    assert key in petunique.of_kind("luvas") and item["shape"] == spec["shape"] and petgear.colors(item) == list(spec["colors"])
+    assert petgear.name(item) == spec["label"] and petgear.name(item | {"rarity": "lendario"}) == spec["label"] + " ancestral"
+    # o mesmo item rende diferente em cada contexto; no bichinho do elemento dele, mais
+    mods = {ctx: petpower.mods([], petgear.effect_mods([item], ctx, None)) for ctx in ("pve", "pvm", "pvp")}
+    assert len({json.dumps(m, sort_keys=True) for m in mods.values()}) >= 2
+    res = petpower.mods([], petgear.effect_mods([item], "pve", spec["element"]))
+    assert res != mods["pve"]
+    # o ancestral rende mais que o comum do mesmo único
+    base, old = petpower.mods([], petgear.effect_mods([item], "pvp", None)), petpower.mods([], petgear.effect_mods([item | {"rarity": "lendario"}], "pvp", None))
+    k = next(n for n, v in spec["mod"].items())
+    assert abs(old[k] - petpower.NO_MOD[k]) > abs(base[k] - petpower.NO_MOD[k])
+    # a página recebe a história, o efeito de cada contexto e a ressonância
+    d = petgear.describe(item | {"id": 1, "pet_id": None, "source": "teste", "refine": 0, "effect": key})
+    assert d["rarity_label"] == "Único" and d["unique"]["lore"] and d["unique"]["contexts"] and d["unique"]["res"]
+    # a garantia do épico e o ferreiro também dão únicos
+    assert all(petgear.unique_of(i) for d_ in range(60) for i in petgear.stock(1, f"2027-02-{d_ % 28 + 1:02d}", 40) if i["rarity"] == "epico")

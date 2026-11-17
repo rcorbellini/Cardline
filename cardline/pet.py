@@ -46,7 +46,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlegacy, petlook, petpower, petranch
+from . import auth, feed, games, notify, petart, petbrain, petdefense, petgear, petarena, petlair, petleague, petlegacy, petlook, petunique, petpower, petranch
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -2741,27 +2741,27 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
             raise ValueError(f"O cubo pede {info['cost']} {'cristais' if info['cost'] != 1 else 'cristal'} de memória. "
                              "Eles vêm dos bichinhos que vão para o salão.")
         con.execute(f"DELETE FROM pet_gear WHERE id IN ({','.join('?' * len(info['mates']))})", info["mates"])
-        effect = None
-        if info["to"] in ("epico", "lendario"):  # o efeito novo da raridade nova, pela semente do item
-            pool = [k for k, e in petgear.EFFECTS.items() if e["rarity"] == info["to"]]
-            effect = pool[item["seed"] % len(pool)]
-        con.execute("UPDATE pet_gear SET rarity = ?, level = ?, effect = COALESCE(?, effect) WHERE id = ?", (info["to"], info["level"], effect, item["id"]))
+        effect, shape = None, item["shape"]
+        if info["to"] in ("epico", "lendario"):  # o épico vira um único do tipo dele; o lendário, o mesmo único, ancestral
+            effect = petgear.unique_of(item) or petunique.pick(item["kind"], item["seed"], item["element"])
+            shape = petunique.UNIQUES[effect]["shape"] if effect else shape
+        con.execute("UPDATE pet_gear SET rarity = ?, level = ?, effect = COALESCE(?, effect), shape = ? WHERE id = ?",
+                    (info["to"], info["level"], effect, shape, item["id"]))
+        new = petgear.own(con, row["user_id"], item["id"])
         out.update(pose="happy", fx={"kind": "vestir"},
-                   text=f"O cubo juntou três: {label} virou {info['to_label'].lower()}, no nível {info['level']}"
-                        + (f", com o efeito {petgear.EFFECTS[effect]['label']}." if effect else "."))
+                   text=f"O cubo juntou três: {label} virou {petgear.name(new)} ({info['to_label'].lower()}), no nível {info['level']}.")
         return
-    if action == "efeito":  # trocar o efeito único do épico e do lendário, por cristais de memória (um sorteio novo)
+    if action == "efeito":  # trocar o único: o épico e o lendário viram o outro único do mesmo tipo, por cristais de memória
         old = petgear.effect(item)
-        pool = [k for k, e in petgear.EFFECTS.items() if e["rarity"] == item["rarity"] and k != old]
+        pool = [k for k in petunique.of_kind(item["kind"]) if k != old] if item["rarity"] in ("epico", "lendario") else []
         if item["kind"] == petgear.RELIC or not pool:
-            raise ValueError("Só o épico e o lendário têm efeito único para trocar.")
+            raise ValueError("Só o épico e o lendário têm efeito para trocar.")
         if not petgear.take(con, row["user_id"], "cristal", petlegacy.EFFECT_COST):
             raise ValueError(f"Trocar o efeito pede {petlegacy.EFFECT_COST} cristais de memória. Eles vêm dos bichinhos que vão para o salão.")
         new = pool[min(len(pool) - 1, int(petgear.ROLL() * len(pool)))]
-        con.execute("UPDATE pet_gear SET effect = ? WHERE id = ?", (new, item["id"]))
+        con.execute("UPDATE pet_gear SET effect = ?, shape = ? WHERE id = ?", (new, petunique.UNIQUES[new]["shape"], item["id"]))
         out.update(pose="happy", fx={"kind": "vestir"},
-                   text=f"{label} trocou {petgear.EFFECTS[old]['label'] if old in petgear.EFFECTS else 'o efeito'} por {petgear.EFFECTS[new]['label']}: "
-                        f"{petgear.EFFECTS[new]['text'][0].lower()}{petgear.EFFECTS[new]['text'][1:]}")
+                   text=f"{label} virou {petgear.name(petgear.own(con, row['user_id'], item['id']))}: {petunique.UNIQUES[new]['lore']}")
         return
     if action == "elevar":
         if item["kind"] == petgear.RELIC:

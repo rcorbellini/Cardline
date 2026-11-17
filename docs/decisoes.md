@@ -2303,6 +2303,45 @@ Pela validação da seção da arena, o bônus do item nas forças engolia o tre
 - **Na defesa** (o Katu): o item segue mandando pelo poder, e o treino em dobro passou de 0 para uns 25 níveis de muro.
   A divisão ficou assim: a defesa (PvE) mostra o farm de itens, e a arena (PvP) mostra a build e o treino.
 
+## Os itens únicos (17/11/2026)
+
+O dono pediu: "os épicos precisam ser retrabalhados para cada um ser algo único mesmo, como no Diablo, até
+visualmente; pense em como eles ajudariam cada elemento, cada build, em contextos diferentes: PvE, PvM e PvP".
+
+- **O épico que cai é um único** (`petunique.py`).
+  - Cada um tem nome, história, cores, desenho e a marca do elemento no ícone, com moldura na cor dos únicos.
+  - As cores vão para o corpo do bichinho.
+  - O lendário é o mesmo único, **ancestral** (como os Ancients do Diablo 3): tudo 50% mais forte.
+  - Os épicos e lendários de antes guardam o efeito de antes (`EFFECTS`).
+  - Trocar o efeito (3 cristais) leva ao outro único do mesmo tipo, e o épico antigo vira um único.
+  - O cubo, a garantia do épico e o ferreiro também dão únicos.
+- **O efeito em camadas:**
+  - o de sempre;
+  - o do contexto: `pve`, a defesa dos lugares, contra as levas; `pvm`, o chefão de evento e o covil; `pvp`, a arena;
+  - a ressonância, no bichinho do elemento do item.
+
+  É o que faz o equipamento salvo valer: um único bom contra os chefões pode ser fraco na arena. O contexto chega pelo
+  `kit` (`ctx`). A defesa usa `pve`; o chefão de evento monta um time `pvm` quando aparece; o covil usa `pvm`; a arena,
+  `pvp`.
+- **O catálogo inicial:** doze únicos, dois de cada elemento, dois de cada lugar do corpo e quatro de cada jeito. Na
+  queda, o do elemento da pedra sai três vezes em cinco. A lista cresce com o tempo; um único lançado nunca muda,
+  porque o efeito fica gravado no item.
+
+| Único | Lugar | Elemento | Jeito | Sempre | Por contexto | Ressonância |
+|---|---|---|---|---|---|---|
+| Punhos de Magma | Luvas | Brasa | golpe | +12% dano do golpe, +10% do golpe em sangria | chefões: +15% dano do golpe · arena: +25% dano do crítico | +30% força dos elementos |
+| Coroa das Cinzas | Elmo | Brasa | arcano | +15% dano do poder, +10% área do poder | defesa: +12% chance de o poder ecoar · chefões: +10% dano do poder | +10% dano do poder |
+| Monóculo do Fundo do Mar | Óculos | Maré | arcano | o poder vem 1 golpe antes, +15% força dos elementos | defesa: +20% lentidão · arena: +12% gelo em quem bate | +15% força dos elementos |
+| Capa do Kraken | Lenço | Maré | tanque | +6% do golpe segurado, +20% lentidão | defesa: +2 vidas do cristal · arena: +15% gelo em quem bate | +10% vida |
+| Coração da Raiz Antiga | Amuleto | Folha | tanque | +0,4% da vida de volta por segundo, +10% vida | chefões: +8% do golpe segurado · arena: +10% do golpe devolvido | +0,2% da vida de volta por segundo |
+| Sandálias do Vento Verde | Botas | Folha | golpe | +10% golpes mais rápidos, +10% alcance | defesa: +10% área do poder · arena: +10% chance de golpe duplo | +5% golpes mais rápidos |
+| Grevas do Trovão | Botas | Raio | golpe | +15% golpes mais rápidos | defesa: o raio salta em mais 1 · arena: +6% chance de crítico, +6% chance de golpe duplo | o raio salta em mais 1 |
+| Olho da Tempestade | Óculos | Raio | arcano | +12% chance de o poder ecoar, +10% área do poder | chefões: +20% dano do poder · arena: o poder vem 1 golpe antes | +5% chance de o poder ecoar |
+| Véu da Lua sem Nome | Lenço | Sombra | golpe | +6% chance de crítico, +25% dano do crítico | chefões: +15% do golpe em sangria · arena: +20% de chance de quebrar a concentração de quem leva o golpe | +4% chance de crítico |
+| Medalha do Eclipse | Amuleto | Sombra | arcano | +4% do dano em vida, +10% dano do poder | defesa: +10% chance de o poder ecoar · arena: +4% do dano em vida | +2% do dano em vida |
+| Elmo da Montanha | Elmo | Rocha | tanque | +8% do golpe segurado, +10% vida | defesa: puxa os monstrinhos para si, +2 vidas do cristal · chefões: +5% do golpe segurado · arena: +12% do golpe devolvido | +4% do golpe segurado |
+| Braçadeiras do Golem | Luvas | Rocha | tanque | +12% do golpe devolvido, +6% dano do golpe | chefões: +10% do golpe devolvido · arena: +5% do golpe segurado | +5% do golpe devolvido |
+
 ## Em aberto (do dono)
 
 

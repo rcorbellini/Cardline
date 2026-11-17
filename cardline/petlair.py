@@ -171,7 +171,7 @@ def challenge(con: sqlite3.Connection, user: auth.User, place: str, tier: int, n
     if not 1 <= tier <= min(TIERS, r["best"] + 1):
         raise pet.Limit(f"Vença o grau {ROMAN[max(1, r['best'])]} antes.")
     aff = affixes(now)
-    team = petdefense.team(con, row, state, now)
+    team = petdefense.team(con, row, state, now, "pvm")  # contra o chefão: os efeitos de chefão dos únicos
     res = fight(place, tier, team, aff, record=True)
     state["energy"] = pet._clamp(state["energy"] - ENERGY)
     r["tries"] += 1

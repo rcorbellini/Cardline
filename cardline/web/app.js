@@ -1268,15 +1268,27 @@ const PET_GEAR_ART = {
   ],
 };
 const petGearUrls = new Map();
-function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura do bichinho
-  const key = `${g.kind}:${g.shape}:${g.colors.join()}`;
+// a marca do elemento no ícone do único (4×4, no canto de cima): a chama, a onda, a folha, o raio, a lua e a pedra
+const PET_UNIQ_MARK = { brasa: ['.#..', '.##.', '####', '.##.'], mare: ['....', '#..#', '####', '.##.'], folha: ['..##', '.###', '###.', '#...'],
+  raio: ['..#.', '.##.', '.##.', '.#..'], sombra: ['.##.', '#...', '#...', '.##.'], rocha: ['.##.', '####', '####', '....'] };
+function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura do bichinho (o único ganha a marca do elemento e a moldura)
+  const mark = g.unique ? PET_UNIQ_MARK[g.unique.element] : null;
+  const key = `${g.kind}:${g.shape}:${g.colors.join()}:${g.unique?.element || ''}`;
   if (!petGearUrls.has(key)) {
-    const cv = document.createElement('canvas');
+    const cv = document.createElement('canvas'), c = cv.getContext('2d');
     cv.width = cv.height = 12;
-    (PET_GEAR_ART[g.kind]?.[g.shape] || PET_GEAR_ART.amuleto[1])(cv.getContext('2d'), g.colors);
+    (PET_GEAR_ART[g.kind]?.[g.shape] || PET_GEAR_ART.amuleto[1])(c, g.colors);
+    if (mark) mark.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') { petPx(c, g.colors[0], 8 + x - 1, y, 1, 1); petPx(c, g.colors[3], 8 + x, y, 1, 1); } }));
     petGearUrls.set(key, cv.toDataURL());
   }
-  return `<img class="petmini petgearimg" src="${petGearUrls.get(key)}" alt="" width="48" height="48">`;
+  return `<img class="petmini petgearimg${mark ? ' unico' : ''}" src="${petGearUrls.get(key)}" alt="" width="48" height="48">`;
+}
+function petUniqueHtml(u) {  // o único: o nome, a história, o efeito de sempre, o de cada contexto e a ressonância
+  return `<span class="petuniq"><small class="uniqname">✦ ${esc(u.label)} · ${esc(PET_BUILDS[u.build] || u.build)}</small>
+    <small class="uniqlore">${esc(u.lore)}</small>
+    <small>Sempre: ${esc(u.always)}</small>
+    ${u.contexts.map(c => `<small class="uniqctx"><b>${esc(c.label)}:</b> ${esc(c.text)}</small>`).join('')}
+    <small class="uniqctx"><b>Num bichinho ${esc(u.of)}:</b> ${esc(u.res)}</small></span>`;
 }
 const petPow = v => v.toLocaleString('pt-BR', { maximumFractionDigits: v >= 100 ? 0 : 2 });
 
@@ -4680,7 +4692,7 @@ function petStatsHtml(p, mine) {  // as seis forças: o talento nasce com ele, e
     ${mine ? `<button type="button" class="btn ghost small" data-pet-train="${s.key}"${p.asleep ? ' disabled' : ''}>Treinar</button>` : ''}</li>`).join('')}</ul>`;
 }
 const PET_GEAR_GHOST = ['#2e3138', '#5a5f6a', '#8a909c', '#b4b8c2'];  // o lugar vazio: o desenho do tipo, apagado
-const petGearEffect = g => (g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '')
+const petGearEffect = g => (g.unique ? petUniqueHtml(g.unique) : g.effect ? `<small class="peteffect">✦ ${esc(g.effect.label)}: ${esc(g.effect.text)}</small>` : '')
   + (g.set ? `<small class="petsetline">◆ ${esc(g.set.label)} (${PET_BUILDS[g.set.build] || g.set.build}): ${g.set.bonus.map(b => `${b.need} peças, ${esc(b.text)}`).join('; ')}</small>` : '');
 function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), o que tudo junto soma e os efeitos únicos; tocar num lugar abre o baú nele
   const by = Object.fromEntries((p.gear || []).map(g => [g.kind, g])), L = p.loadout;
@@ -4699,8 +4711,8 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
     <p class="kvnote petcommon">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
     ${(L.sets || []).length ? `${kvHead('Conjuntos')}<ul class="petshoplist petsets">${L.sets.map(c => `<li><span class="petoptname"><b>${esc(c.label)} <span class="num">${c.n}/6</span></b>
       ${c.bonus.map(b => `<small class="${b.on ? 'on' : 'off'}">${b.need} peças: ${esc(b.text)}</small>`).join('')}</span></li>`).join('')}</ul>` : ''}
-    ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.effect.label)}</b>
-      <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small></span></li>`).join('')}</ul>` : ''}
+    ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname">${g.unique ? petUniqueHtml(g.unique) : `<b>${esc(g.effect.label)}</b>
+      <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small>`}</span></li>`).join('')}</ul>` : ''}
     ${loads}
     <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. Cada item amplia o treino: soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%, lendário 60%; as outras forças sorteadas, a metade), e o refino soma um pouco. O nível do item vale na defesa: o item mais forte multiplica o golpe, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), de segurar o muro, das expedições, das pipelines e do ferreiro da feira, até um teto que sobe com o nível dele. A forja refina com pó, e elevar leva o item ao nível de um comum, incomum ou raro mais alto, que vira o combustível: o refino e o efeito ficam. O cubo junta três do mesmo tipo e raridade, mais cristais de memória, e o primeiro sobe de raridade. A defesa e o covil de um lugar com elemento puxam o tipo da força dele: o Vulcão, as luvas; a Praia, os óculos. O baú fica quando o bichinho se vai.</p></details></section>`;

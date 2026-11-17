@@ -29,6 +29,8 @@ import random
 import sqlite3
 from datetime import datetime
 
+from . import petunique
+
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "vida", "forca": "força", "inteligencia": "inteligência", "destreza": "destreza",
                "velocidade": "velocidade", "defesa": "defesa"}
@@ -144,7 +146,8 @@ def sets_worn(item) -> dict[str, int]:
 MOD_TEXT = {"dmg": "dano do golpe", "splash": "dano do poder", "rate": "golpes mais rápidos", "hp": "vida", "crit": "chance de crítico",
             "bleed": "do golpe em sangria", "critdmg": "dano do crítico", "chill": "gelo em quem bate", "slow": "lentidão", "guard": "do golpe segurado",
             "regen": "da vida de volta por segundo", "thorns": "do golpe devolvido", "double": "chance de golpe duplo", "fx": "força dos elementos",
-            "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida"}
+            "echo": "chance de o poder ecoar", "radius": "área do poder", "lifesteal": "do dano em vida", "reach": "alcance",
+            "disrupt": "de chance de quebrar a concentração de quem leva o golpe"}
 
 
 def mod_text(mod: dict) -> str:
@@ -157,10 +160,12 @@ def mod_text(mod: dict) -> str:
             out.append(f"o poder vem {-v} golpe antes" if v < 0 else f"o poder vem {v} golpe depois")
         elif k == "taunt":
             out.append("puxa os monstrinhos para si")
+        elif k == "chain":
+            out.append(f"o raio salta em mais {v}")
         elif k == "regen":
             out.append(f"+{v * 100:.1f}% {MOD_TEXT[k]}".replace(".", ","))
         else:
-            pct = (v - 1) * 100 if k in ("dmg", "splash", "rate", "hp", "slow", "fx", "radius") else v * 100
+            pct = (v - 1) * 100 if k in ("dmg", "splash", "rate", "hp", "slow", "fx", "radius", "reach") else v * 100
             out.append(f"+{pct:.0f}% {MOD_TEXT.get(k, k)}")
     return ", ".join(out)
 
@@ -258,9 +263,19 @@ def make(rng: random.Random, level: int, luck: int = 0, element: str | None = No
     kind = rng.choice(list(KINDS))
     if favor in KINDS and rng.random() < FAVOR:
         kind = favor
-    return {"kind": kind, "shape": rng.randrange(3), "rarity": roll_rarity(rng, luck), "level": max(1, min(LEVEL_MAX, int(level))),
-            "element": element if element is not None else rng.choice([None, *GEMS]) if rng.random() < .5 else None,
-            "seed": rng.randrange(2 ** 31)}
+    out = {"kind": kind, "shape": rng.randrange(3), "rarity": roll_rarity(rng, luck), "level": max(1, min(LEVEL_MAX, int(level))),
+           "element": element if element is not None else rng.choice([None, *GEMS]) if rng.random() < .5 else None,
+           "seed": rng.randrange(2 ** 31)}
+    return uniquify(out)
+
+
+def uniquify(item: dict) -> dict:
+    """O épico e o lendário viram um único do tipo deles (o do elemento da pedra sai mais), com o desenho dele."""
+    if item["rarity"] in ("epico", "lendario") and not unique_of(item):
+        key = petunique.pick(item["kind"], item["seed"], item.get("element"))
+        if key:
+            item.update(effect=key, shape=petunique.UNIQUES[key]["shape"])
+    return item
 
 
 def material(item) -> tuple[str, str, str, str]:
@@ -279,12 +294,18 @@ def _col(item, key):
         return _MISSING
 
 
+def unique_of(item) -> str | None:
+    """O único que o item é (17/11/2026: o épico e o lendário que caem desde então), ou None."""
+    key = effect(item) if item["kind"] != RELIC else None
+    return key if key in petunique.UNIQUES else None
+
+
 def effect(item) -> str | None:
     """O efeito único do item (só o épico e o lendário têm). O do baú vem gravado; o de antes de 16/11/2026 (gravado
     vazio) sai da semente na lista de então; o item novo, ainda fora do baú, sai da semente na lista de agora."""
     stored = _col(item, "effect")
     if stored is not _MISSING and stored:
-        return stored if stored in EFFECTS else None
+        return stored if stored in EFFECTS or stored in petunique.UNIQUES else None
     pool = LEGACY.get(item["rarity"], ()) if stored is None else [k for k, e in EFFECTS.items() if e["rarity"] == item["rarity"]]
     return pool[item["seed"] % len(pool)] if pool else None
 
@@ -325,9 +346,17 @@ def effects(item) -> list[str]:
     return [k for k in (effect(i) for i in _many(item)) if k]
 
 
-def effect_mods(item) -> list[dict]:
-    """O que os efeitos únicos dos vestidos e a relíquia mudam (para `petpower.mods`)."""
-    return [EFFECTS[k]["mod"] for k in effects(item)] + [relic_mod(r) for r in relics(item)] + set_mods(item)
+def effect_mods(item, ctx: str | None = None, element: str | None = None) -> list[dict]:
+    """O que os efeitos dos vestidos e a relíquia mudam (para `petpower.mods`). O único muda com o contexto (`pve`, a
+    defesa; `pvm`, os chefões; `pvp`, a arena) e com o elemento do bichinho (a ressonância)."""
+    out: list[dict] = []
+    for i in _many(item):
+        key = effect(i)
+        if key in petunique.UNIQUES:
+            out += petunique.mods(key, i["rarity"] == "lendario", ctx, element)
+        elif key in EFFECTS:
+            out.append(EFFECTS[key]["mod"])
+    return out + [relic_mod(r) for r in relics(item)] + set_mods(item)
 
 
 def name(item) -> str:
@@ -337,9 +366,12 @@ def name(item) -> str:
     if isinstance(item, (list, tuple)):
         top = best(item)
         return name(top) + (f" e mais {len(item) - 1}" if len(item) > 1 else "") if top else ""
+    plus = f" +{refine_of(item)}" if refine_of(item) else ""
+    key = unique_of(item)
+    if key:  # o único tem o nome dele
+        return f"{petunique.UNIQUES[key]['label']}{' ancestral' if item['rarity'] == 'lendario' else ''}{plus}"
     shape = KINDS[item["kind"]]["shapes"][item["shape"] % 3]
     tail = f" {OF_ELEMENT[item['element']]}" if item["element"] in OF_ELEMENT else ""
-    plus = f" +{refine_of(item)}" if refine_of(item) else ""
     return f"{shape} {material(item)[0]}{tail}{plus}"
 
 
@@ -347,6 +379,9 @@ def colors(item) -> list[str]:
     """As quatro cores do equipamento no desenho (petart.palette): a escura, a cor, a clara e a pedra."""
     if item["kind"] == RELIC:
         return list(RELIC_COLORS)
+    key = unique_of(item)
+    if key:  # o único tem as cores dele
+        return list(petunique.UNIQUES[key]["colors"])
     _, dark, base, light = material(item)
     return [dark, base, light, GEMS.get(item["element"], GEM_NONE)]
 
@@ -423,7 +458,7 @@ def stock(user_id: int, day: str, level: int) -> list[dict]:
     for _ in range(STOCK):
         item = make(rng, max(1, level + rng.randint(-2, 3)))
         item["rarity"] = rng.choices(list(STOCK_ODDS), list(STOCK_ODDS.values()))[0]
-        out.append(item)
+        out.append(uniquify(item))  # o épico do ferreiro também é um único
     return out
 
 
@@ -458,6 +493,7 @@ def pity(con: sqlite3.Connection, user_id: int, item: dict) -> None:
         con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (user_id,))
     elif mats(con, user_id).get("pity", 0) + 1 >= PITY:
         item["rarity"] = "epico"
+        uniquify(item)  # o épico da garantia também é um único
         con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (user_id,))
     else:
         give(con, user_id, "pity", 1)
@@ -539,9 +575,15 @@ def describe(item, element: str | None = None) -> dict:
                 "stars": stars, "stars_max": STARS_MAX, "next": None, "scrap": 0, "scrap_po": 0, "source": item["source"]}
     add = pct(item)
     fx = effect(item)
+    uk = unique_of(item)
     return {"id": item["id"], "kind": item["kind"], "kind_label": KINDS[item["kind"]]["label"], "part": KINDS[item["kind"]]["part"],
-            "shape": item["shape"] % 3, "effect": {"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"], "build": EFFECTS[fx].get("build")} if fx else None,
-            "name": name(item), "rarity": item["rarity"], "rarity_label": RARITIES[item["rarity"]]["label"], "level": item["level"],
+            "shape": item["shape"] % 3,
+            "effect": ({"key": fx, "label": EFFECTS[fx]["label"], "text": EFFECTS[fx]["text"], "build": EFFECTS[fx].get("build")} if fx in EFFECTS else
+                       {"key": fx, "label": petunique.UNIQUES[fx]["label"], "text": petunique.UNIQUES[fx]["lore"], "build": petunique.UNIQUES[fx]["build"]}
+                       if uk else None),
+            "unique": petunique.describe(uk, item["rarity"] == "lendario", mod_text) | {"of": OF_ELEMENT[petunique.UNIQUES[uk]["element"]]} if uk else None,
+            "name": name(item), "rarity": item["rarity"], "level": item["level"],
+            "rarity_label": ("Único ancestral" if item["rarity"] == "lendario" else "Único") if uk else RARITIES[item["rarity"]]["label"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
             "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": round(v * 100)} for s, v in add.items()],  # em %
             "power": round(_one_power(item, element), 2), "rating": rating(_one_power(item, element)), "match": bool(element and item["element"] == element),
