@@ -1102,12 +1102,13 @@ def _paths_due(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
     state["path_due"] = due
     for n in new:
         _event(con, row, "talent", f"{row['name']} chegou ao nível {n}: escolha única ({petpower.PATHS[n]['label'].lower()}). "
-                                   "Das três, uma fica; as outras não voltam.", now)
+                                   "Das três, uma fica; as outras só voltam se refizer os talentos.", now)
     return True
 
 
 def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
-    """O dono faz a escolha única mais antiga que espera: ela fica, e as outras duas daquele nível não voltam."""
+    """O dono faz a escolha única mais antiga que espera: ela fica, e as outras duas daquele nível só voltam se ele
+    refizer os talentos (caro, `respec_cost`)."""
     due = state.get("path_due") or []
     if not due:
         raise ValueError(f"{row['name']} não tem escolha única agora: a próxima vem a cada dez níveis.")
@@ -1120,7 +1121,7 @@ def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: st
     lost = [o["label"] for k, o in options.items() if k != key]
     spec = options[key]
     out.update(pose="happy", fx={"kind": "talento", "arg": key},
-               text=f"{row['name']} escolheu {spec['label']}: {spec['text'][0].lower()}{spec['text'][1:]} {' e '.join(lost)} não voltam.")
+               text=f"{row['name']} escolheu {spec['label']}: {spec['text'][0].lower()}{spec['text'][1:]} {' e '.join(lost)} só voltam se refizer os talentos.")
 
 
 def chooser(state: dict) -> str:
@@ -1154,39 +1155,46 @@ def _settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     return changed
 
 
-RESPEC_COINS = 100  # o refazer pago: moedas por nível; o primeiro de cada temporada é grátis, e cada um a mais na mesma temporada dobra
+# refazer os talentos e as escolhas únicas (17/11/2026, o dono: "não pode ser simples de fazer, precisa consumir muito
+# recurso, muito mesmo"): moedas, pó de forja e pedras de proteção, tudo pelo nível, e o dobro a cada vez no mesmo
+# bichinho. No nível 80, o primeiro custa 40 mil moedas, 240 de pó e uma pedra
+RESPEC = {"coins": 500, "po": 3}  # por nível
+RESPEC_STONES = 1  # as pedras do primeiro (dobram como o resto)
 
 
-def respec_cost(state: dict, now: float) -> int:
-    """O preço de refazer os talentos agora: grátis no primeiro da temporada; depois, `RESPEC_COINS` por nível, dobrando."""
-    done = state.get("respec") or {}
-    n = done.get("n", 0) if done.get("season") == petdefense.season(now) else 0
-    return 0 if n == 0 else RESPEC_COINS * level_of(state["xp"]) * 2 ** (n - 1)
+def respec_cost(state: dict) -> dict:
+    """O preço de refazer agora: as moedas e o pó pelo nível e as pedras, o dobro a cada refazer deste bichinho."""
+    k, lvl = 2 ** (state.get("respec") or {}).get("count", 0), level_of(state["xp"])
+    return {"coins": RESPEC["coins"] * lvl * k, "po": RESPEC["po"] * lvl * k, "pedra": RESPEC_STONES * k}
 
 
 def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, out: dict) -> None:
-    """Refazer os talentos (17/11/2026, o dono): ele esquece os talentos de cinco em cinco níveis, e cada nível já
-    alcançado volta como oferta, com um sorteio novo. As escolhas únicas ficam: são para sempre."""
-    name, talents = row["name"], state.get("talents") or []
-    if not talents:
+    """Refazer os talentos e as escolhas únicas: ele esquece os dois, e cada nível já alcançado volta como escolha (os
+    talentos com um sorteio novo; as escolhas únicas, as mesmas três). Custa caro de propósito (`respec_cost`)."""
+    name, talents, paths = row["name"], state.get("talents") or [], state.get("paths") or {}
+    if not talents and not paths:
         raise ValueError(f"{name} ainda não aprendeu nenhum talento: não há o que refazer.")
-    cost = respec_cost(state, now)
-    if state["coins"] < cost:
-        raise ValueError(f"Faltam moedas: refazer os talentos de novo nesta temporada custa {cost}. O primeiro de cada temporada é grátis.")
-    season = petdefense.season(now)
-    done = state.get("respec") or {}
-    state["respec"] = {"season": season, "n": (done.get("n", 0) if done.get("season") == season else 0) + 1, "count": done.get("count", 0) + 1}
-    state["coins"] -= cost
-    state["talents"] = []
+    cost = respec_cost(state)
+    have = petgear.mats(con, row["user_id"])
+    short = [f"{cost['coins'] - state['coins']} moedas"] if state["coins"] < cost["coins"] else []
+    short += [f"{cost['po'] - have['po']} de pó de forja"] if have["po"] < cost["po"] else []
+    short += [f"{cost['pedra'] - have['pedra']} pedra{'s' if cost['pedra'] - have['pedra'] > 1 else ''} de proteção"] if have["pedra"] < cost["pedra"] else []
+    if short:
+        raise ValueError(f"Para refazer, faltam {_names(short)}. O pó vem de desmontar itens, e a pedra, dos chefões.")
+    petgear.take(con, row["user_id"], "po", cost["po"])
+    petgear.take(con, row["user_id"], "pedra", cost["pedra"])
+    state["coins"] -= cost["coins"]
+    state["respec"] = {"count": (state.get("respec") or {}).get("count", 0) + 1}
+    state["talents"], state["paths"], state["path_due"] = [], {}, []
     lvl = level_of(state["xp"])
     state["offers"] = [{"level": n, "options": petpower.offer(row["seed"], row["element"], n, [], (), state["respec"]["count"])}
                        for n in range(petpower.TALENT_EVERY, lvl + 1, petpower.TALENT_EVERY)]
-    _settle(con, row, state, now)  # o teimoso escolhe de novo sozinho
-    paid = f" por {cost} moedas" if cost else " (o primeiro da temporada é grátis)"
-    left = len(state["offers"])
+    _settle(con, row, state, now)  # o teimoso escolhe os talentos de novo sozinho
+    _paths_due(con, row, state, now)
     out.update(pose="happy", fx={"kind": "talento"},
-               text=f"{name} esqueceu {len(talents)} talento{'s' if len(talents) != 1 else ''}{paid}. "
-                    + (f"{left} escolha{'s' if left != 1 else ''} para refazer, com um sorteio novo." if left else "Ele escolheu de novo sozinho: é teimoso."))
+               text=f"{name} esqueceu {len(talents)} talento{'s' if len(talents) != 1 else ''} e {len(paths)} escolha{'s' if len(paths) != 1 else ''} "
+                    f"única{'s' if len(paths) != 1 else ''}, por {cost['coins']} moedas, {cost['po']} de pó e {cost['pedra']} pedra{'s' if cost['pedra'] > 1 else ''}. "
+                    "Cada nível alcançado volta como escolha.")
 
 
 def _learn(row: sqlite3.Row, state: dict, key: str | None, out: dict) -> None:
@@ -2200,7 +2208,7 @@ def _talents_view(state: dict, now: float) -> dict:
             "offer": ({"level": state["offers"][0]["level"],
                        "options": [one(k, petpower.rank(talents, k) + 1) for k in state["offers"][0]["options"] if k in petpower.TALENTS],
                        "more": len(state["offers"]) - 1} if state.get("offers") else None),
-            "every": petpower.TALENT_EVERY, "chooser": chooser(state), "respec": respec_cost(state, now),
+            "every": petpower.TALENT_EVERY, "chooser": chooser(state), "respec": respec_cost(state),
             "next": (lvl // petpower.TALENT_EVERY + 1) * petpower.TALENT_EVERY,
             "paths": paths,
             "path_offer": ({"level": due[0], "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,

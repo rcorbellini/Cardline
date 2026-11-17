@@ -2144,12 +2144,14 @@ bilhões) não diziam nada.
   - **O épico e o lendário nunca viram combustível sozinhos.** O combustível é escolhido pelo cardline (o de nível mais
     alto, da raridade mais baixa), para ninguém perder um épico por engano.
 - **Refazer os talentos.** Os talentos de cinco em cinco níveis se esquecem, e cada nível alcançado volta como
-  oferta, com um sorteio novo (`petpower.offer`, `redo`).
-  - **O preço:** o primeiro de cada temporada é grátis; depois, 100 moedas por nível, o dobro a cada vez na mesma
-    temporada (como o Diablo IV e o World of Warcraft, que encarecem o refazer seguido).
-  - **As escolhas únicas não se refazem.** Elas são "para sempre" desde o começo, e a tela pede confirmação por isso.
-    Se o dono quiser, elas entram no refazer.
-  - **O teimoso** escolhe sozinho de novo, como sempre.
+  oferta, com um sorteio novo (`petpower.offer`, `redo`). O teimoso escolhe sozinho de novo, como sempre.
+  - **A primeira versão (de manhã):** o primeiro refazer de cada temporada era grátis, os outros custavam 100 moedas
+    por nível, e as escolhas únicas ficavam de fora.
+  - **A versão que ficou (o dono, no mesmo dia):** as escolhas únicas entram, cada uma voltando com as mesmas três
+    opções. O refazer "não pode ser simples, precisa consumir muito recurso, muito mesmo": custa 500 moedas e 3 de pó
+    de forja por nível, mais uma pedra de proteção, e tudo dobra a cada refazer do mesmo bichinho (`respec_cost`). No
+    nível 80, o primeiro sai por 40 mil moedas, 240 de pó e uma pedra. Moeda sozinha não pesaria, porque sobra: o pó
+    e a pedra são os gargalos de verdade.
 - **A reação às pipelines (a rede usada e retroalimentada).** O dono pediu mais sinergia das pipelines com a rede, nos
   dois sentidos.
   - **Usar:** quando a pipeline termina, a rede sente as cartas (a novidade pelo tamanho, a carta rara) junto com as

@@ -1045,7 +1045,7 @@ def test_every_five_levels_a_talent_and_the_stubborn_chooses_alone(settings, peo
     assert petpower.mods(["foco", "foco"])["every"] == -2 and petpower.offer(1, "brasa", 5, list(petpower.TALENTS) * 3) == []
 
 
-def test_talents_rise_in_rank_and_every_ten_levels_a_unique_choice_that_never_comes_back(settings, people):
+def test_talents_rise_in_rank_and_every_ten_levels_a_unique_choice_that_only_comes_back_by_respec(settings, people):
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Escolhido", now=T0)
     # o talento que ele já tem volta na oferta para subir de nível, e o nível a mais rende menos
@@ -1061,7 +1061,7 @@ def test_talents_rise_in_rank_and_every_ten_levels_a_unique_choice_that_never_co
     with pytest.raises(ValueError, match="não está entre"):
         pet.act(con, boss.id, "caminho", "estouro", now=T0 + 2)  # é do nível 20: a de agora é a do 10
     out = pet.act(con, boss.id, "caminho", "furia", now=T0 + 3)
-    assert "Guarda e Arcano não voltam" in out["text"] and state_of(con, pet_id)["paths"] == {"10": "furia"}
+    assert "Guarda e Arcano só voltam se refizer" in out["text"] and state_of(con, pet_id)["paths"] == {"10": "furia"}
     view = pet.view(con, boss.id, boss, now=T0 + 4)["pet"]["talents"]
     assert view["paths"][0]["key"] == "furia" and [x["key"] for x in view["paths"][0]["lost"]] == ["guarda", "arcano"]
     assert view["path_offer"]["level"] == 20  # a escolhida não volta, e a próxima espera
@@ -2842,25 +2842,31 @@ def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, pe
         pet.act(con, boss.id, "elevar", str(epic), now=T0 + 2)
 
 
-def test_respec_is_free_once_a_season_then_doubles_and_keeps_the_unique_choices(settings, people):
+def test_respec_redoes_talents_and_unique_choices_and_costs_a_lot_doubling(settings, people):
+    """Refazer (17/11/2026, o dono: "precisa consumir muito recurso, muito mesmo"): os talentos e as escolhas únicas voltam
+    como escolha, por moedas, pó e pedras pelo nível, e o dobro a cada vez no mesmo bichinho."""
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=50_000, talents=[], paths={"10": "furia"}, offers=[])
+    patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=100_000, talents=[], paths={}, offers=[])
     with pytest.raises(ValueError, match="não aprendeu"):  # sem talento, não há o que refazer
         pet.act(con, boss.id, "refazer", now=T0)
-    patch_state(con, pid, talents=["firme", "sangria", "letal", "firme"])
-    assert pet.respec_cost(state_of(con, pid), T0) == 0
+    patch_state(con, pid, talents=["firme", "sangria", "letal", "firme"], paths={"10": "furia", "20": "estouro"})
+    assert pet.respec_cost(state_of(con, pid)) == {"coins": 10_000, "po": 60, "pedra": 1}
+    with pytest.raises(ValueError, match="faltam 60 de pó de forja e 1 pedra de proteção"):  # sem o pó e a pedra, nada muda
+        pet.act(con, boss.id, "refazer", now=T0)
+    assert state_of(con, pid)["coins"] == 100_000 and state_of(con, pid)["talents"]
+    with con:
+        petgear.give(con, boss.id, "po", 500)
+        petgear.give(con, boss.id, "pedra", 5)
     out = pet.act(con, boss.id, "refazer", now=T0 + 1)
     st = state_of(con, pid)
-    assert st["talents"] == [] and st["paths"] == {"10": "furia"} and [o["level"] for o in st["offers"]] == [5, 10, 15, 20]
-    assert st["coins"] == 50_000 and "grátis" in out["text"]
-    # o segundo na mesma temporada custa 100 por nível; o terceiro, o dobro
-    pet.act(con, boss.id, "talento", st["offers"][0]["options"][0], now=T0 + 2)
-    assert pet.respec_cost(state_of(con, pid), T0 + 3) == 2000
-    pet.act(con, boss.id, "refazer", now=T0 + 3)
-    assert state_of(con, pid)["coins"] == 48_000 and pet.respec_cost(state_of(con, pid), T0 + 4) == 4000
-    # na temporada seguinte, o primeiro volta a ser grátis
-    assert pet.respec_cost(state_of(con, pid), T0 + petdefense.SEASON_LEN) == 0
+    assert st["talents"] == [] and st["paths"] == {} and [o["level"] for o in st["offers"]] == [5, 10, 15, 20]
+    assert st["path_due"] == [10, 20] and "esqueceu 4 talentos e 2 escolhas únicas" in out["text"]
+    assert st["coins"] == 90_000 and petgear.mats(con, boss.id)["po"] == 440 and petgear.mats(con, boss.id)["pedra"] == 4
+    # a escolha única que ficou para trás volta; o próximo refazer custa o dobro
+    pet.act(con, boss.id, "caminho", "guarda", now=T0 + 2)
+    assert state_of(con, pid)["paths"]["10"] == "guarda"
+    assert pet.respec_cost(state_of(con, pid)) == {"coins": 20_000, "po": 120, "pedra": 2}
 
 
 def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):

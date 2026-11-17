@@ -416,10 +416,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   escolhe é você, menos quando ele é teimoso ou arisco e já cresceu: aí ele escolhe sozinho, pelo gosto dele. O que
   ele já tem pode voltar na oferta e subir de nível (II e III, cada um rende um pouco menos). Cada talento tem o seu
   ícone, num medalhão na cor da raridade (comum, raro, épico). **Refazer os talentos** devolve cada nível alcançado
-  como escolha, com um sorteio novo: o primeiro de cada temporada é grátis, e os outros custam 100 moedas por nível,
-  o dobro a cada vez. As escolhas únicas não se refazem.
-- **Escolhas únicas:** a cada dez níveis (10, 20 até 60), três caminhos, e só um fica: os outros dois não voltam mais
-  para aquele bichinho. O jeito de lutar (Fúria, Guarda, Arcano), o despertar do poder (Estouro, Eco do elemento,
+  como escolha: os talentos com um sorteio novo e as escolhas únicas com as mesmas três. Custa caro de propósito: 500
+  moedas, 3 de pó de forja por nível e uma pedra de proteção, e o dobro a cada vez no mesmo bichinho.
+- **Escolhas únicas:** a cada dez níveis (10, 20 até 60), três caminhos, e só um fica: os outros dois só voltam se
+  você refizer os talentos dele, que custa caro. O jeito de lutar (Fúria, Guarda, Arcano), o despertar do poder (Estouro, Eco do elemento,
   Cadência), o instinto (Caçador, Sentinela, Colosso), a lenda (Fênix, Ampulheta, Titã), a ascensão (Sol, Lua,
   Estrela-guia) e o mito (Dragão, Oráculo, Montanha). Quem escolhe é sempre você, com confirmação; a ficha guarda as
   escolhidas, num medalhão dourado, e as que ficaram para trás, riscadas.
