@@ -21,8 +21,8 @@
 - **O chefão de evento:** a cada seis horas, um chefão aparece num lugar (o mesmo para todo mundo) por três horas, com
   a vida dividida por todos. Enquanto ele está no lugar, as levas param (o nível não anda) e o time inteiro bate nele.
   O golpe de quem está sozinho machuca pouco (`SOLO_K`); o combo, que pede amigos, machuca inteiro. Quando ele cai, quem
-  bateu recebe (moedas pela parte do dano, experiência, o bolo, às vezes o néctar e o visual do chefão, que não se
-  vende), quando o dono olhar; se a janela passa, ele vai embora.
+  bateu recebe (moedas pela parte do dano, experiência, o bolo e o visual do chefão, que não se vende), quando o dono
+  olhar; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
   equipamento; o chefão sempre dá equipamento e comida rara, e às vezes o açaí, que enche a energia.
 
@@ -892,6 +892,10 @@ ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar 
 FARM_GEAR = .004  # a chance de equipamento a cada recompensa de quem segura o nível
 STONE_BOSS = .05  # a chance da pedra de proteção num chefão da defesa (o de evento sempre dá uma)
 CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão da defesa (o do evento sempre dá uma)
+CAKE_BOSS = .15  # a chance do bolo no chefão da defesa
+# o néctar (17/11/2026; antes, 3% de todo chefão e todo chefão de evento para quem fez 30% do dano, ~1 por conta por dia):
+# só no chefão de cem em cem níveis, na primeira vez da temporada, e com esta chance
+NECTAR_EVERY, NECTAR_BOSS = 100, .1
 
 
 BOSS_EVERY, BOSS_DELAY, BOSS_STAY = 6 * 3600.0, 3600.0, 3 * 3600.0  # a cada seis horas, uma hora depois, por três horas
@@ -985,8 +989,9 @@ def _boss_hit(con: sqlite3.Connection, row: sqlite3.Row, place: str, dmg: float,
 
 
 def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
-    """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo, o néctar de quem
-    fez muito e o visual do chefão. O que foi embora sem cair só deixa a linha no diário."""
+    """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo e o visual do
+    chefão (o néctar saiu daqui em 17/11/2026: com tantos chefões, ele deixava de ser raro). O que foi embora sem cair
+    só deixa a linha no diário."""
     found = con.execute("SELECT h.*, b.place, b.done, b.hp, b.hp_max, b.ends_at FROM pet_boss_hits h JOIN pet_bosses b ON b.slot = h.slot"
                         " WHERE h.user_id = ? AND h.paid = 0", (row["user_id"],)).fetchall()
     changed = False
@@ -1005,9 +1010,6 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
             got = [f"{coins} moedas", f"+{xp} de experiência", "um bolo de festa", "uma cápsula da máquina do rancho", "uma pedra de proteção",
                    f"{frags} fragmentos da relíquia dele"]
-            if share >= .3:
-                state["items"]["nectar"] = state["items"].get("nectar", 0) + 1
-                got.append("um néctar dourado")
             look = BOSS_LOOKS[hit["slot"] % len(BOSS_LOOKS)]
             if petlook.give(con, row["user_id"], look, now):
                 got.append(f"o visual {petlook.LOOKS[look]['label'].lower()}")
@@ -1251,12 +1253,8 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         got[pet.PLACES[place].get("item", "biscoito")] += 1
     if boss or rng.random() < RARE_DROP:
         got[pet.RARE_OF[home or rng.choice(pet.WHEEL)]] += 1
-    if boss:
-        roll = rng.random()
-        if roll < .03:
-            got["nectar"] += 1
-        elif roll < .18:
-            got["bolo"] += 1
+    if boss and rng.random() < CAKE_BOSS:
+        got["bolo"] += 1
     for key, n in got.items():
         state["items"][key] = state["items"].get(key, 0) + n
         away["items"][key] = away["items"].get(key, 0) + n
@@ -1289,6 +1287,9 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     if boss and random.Random(zlib.crc32(f"capsula:{row['user_id']}:{place}:{level}".encode())).random() < CAPSULE_BOSS:
         state["capsules"] = state.get("capsules", 0) + 1  # uma cápsula da máquina do rancho
         away["capsules"] = away.get("capsules", 0) + 1
+    if boss and level % NECTAR_EVERY == 0 and level > d["best"] and rng.random() < NECTAR_BOSS:  # o recorde da temporada
+        petgear.give(con, row["user_id"], "nectar", 1)  # o néctar fica na conta
+        pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou um néctar dourado. Ele fica guardado na conta.", at)
     if boss and rng.random() < STONE_BOSS:  # a pedra de proteção da forja: rara, só nos chefões
         petgear.give(con, row["user_id"], "pedra", 1)
         pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou uma pedra de proteção (segura o item na forja).", at)

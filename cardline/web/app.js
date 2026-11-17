@@ -5451,7 +5451,7 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
     <span class="petstatbar" role="meter" aria-label="A vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>
     ${top ? `${kvHead('Quem mais bateu')}<ul class="petshoplist petpersona">${top}</ul>` : ''}
     ${!here && !e.down ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-act="ir" data-arg="${e.place}"${p.asleep || p.trip ? ' disabled' : ''}>Ir até lá</button></div>` : ''}
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo, às vezes o néctar, e o visual do chefão, que não se vende.</p></details></section>`;
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Um chefão aparece a cada seis horas, num lugar, por três horas. Quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão, que não se vende.</p></details></section>`;
 }
 function petTripsHtml(p) {  // as expedições: mandar ou, longe, quando ele volta
   if (!p.trips) return '';

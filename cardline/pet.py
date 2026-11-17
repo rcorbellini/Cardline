@@ -221,8 +221,13 @@ ITEMS = {
     "bolo": {"label": "Bolo de festa", "food": 40, "joy": 60, "price": 0, "rarity": "epica", "xp": 15,
              "text": "A alegria fica cheia e ele ganha experiência."},
     "nectar": {"label": "Néctar dourado", "food": 50, "joy": 40, "price": 0, "rarity": "lendaria", "health": 100, "days": 3,
-               "gain": {"all": 1}, "text": "Devolve a saúde, dá três dias de vida e um pouco de tudo."},
+               "gain": {"all": 1}, "text": "Devolve a saúde e dá dias de vida: três no primeiro, dois no segundo e um no terceiro "
+                                           "de cada bichinho. Fica guardado na conta."},
 }
+# o néctar (17/11/2026): raro de verdade e com retorno decrescente. Cada bichinho ganha 3, 2 e 1 dias nos três primeiros
+# (no máximo uns 10% da vida); do quarto em diante, só a saúde. Fica na conta (`pet_mats`), não na sacola: sobrevive à
+# morte do bichinho, e a pessoa escolhe em quem gastar. O guloso não o come sozinho, e ele não vai de presente
+NECTAR_DAYS = (3, 2, 1)
 RARITY = {"comum": None, "rara": "rara", "epica": "épica", "lendaria": "lendária"}  # o que a tela escreve
 RARE_OF = {i["element"]: k for k, i in ITEMS.items() if i.get("element") and i.get("rarity") == "rara"}  # a rara de cada elemento
 SHINY_RATE = 1 / 40  # a chance de nascer brilhante (o dobro com carta rara na pipeline)
@@ -1842,6 +1847,7 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             petgear.add(con, row["user_id"], drop, f"pipeline:{run['id']}", now)
         for key, n in got.items():
             state["items"][key] = state["items"].get(key, 0) + n
+        _stash_nectar(con, row, state)  # o néctar fica guardado na conta
         state["coins"] += coins
         for key, n in found.items():  # as cores das cartas puxam o elemento dele
             state["aff"][key] = round(state["aff"].get(key, 0.0) + min(4.0, n / 3), 2)
@@ -1853,6 +1859,20 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
     if runs:
         _grow(con, row, state, before, now)
     return bool(runs)
+
+
+def _stash_nectar(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> bool:
+    """Passa para a conta o néctar que está na sacola do bichinho (o que chegou por ela e o que ficou de antes de
+    17/11/2026). Devolve se algo mudou."""
+    n = state["items"].pop("nectar", 0)
+    if n > 0:
+        petgear.give(con, row["user_id"], "nectar", n)
+    return n > 0
+
+
+def nectar_left(state: dict) -> int:
+    """Os dias de vida que o néctar ainda dá a este bichinho."""
+    return sum(NECTAR_DAYS[state.get("nectar_used", 0):])
 
 
 def _working(con: sqlite3.Connection, user_id: int) -> tuple[int, float] | None:
@@ -2184,6 +2204,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             fresh = raw.get("v") != 2 or "body" not in raw  # o de antes: o tempo dele começa a contar quando o dono o abre
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
+            moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
             if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
@@ -2294,7 +2315,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}],  # o sétimo lugar: a relíquia dos chefões
                           "sets": petgear.sets_view(item)}
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
-        pet["items"] = [{"key": k, "label": i["label"], "text": i["text"], "price": i["price"], "n": state["items"].get(k, 0),
+        stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
+        left = nectar_left(state)
+        pet["items"] = [{"key": k, "label": i["label"], "price": i["price"], "n": stash if k == "nectar" else state["items"].get(k, 0),
+                         "text": i["text"] + (f" {row['name']} ainda ganha {left} dia{'s' if left != 1 else ''}." if left else
+                                              f" {row['name']} já ganhou os dias dele: agora só devolve a saúde.") if k == "nectar" else i["text"],
                          "free": k == "racao", "rarity": i.get("rarity", "comum"), "rarity_label": RARITY[i.get("rarity", "comum")],
                          "taste": taste_label(taste(seed, el, k)) if k not in ("racao", "remedio") else None}
                         for k, i in ITEMS.items()]
@@ -2398,6 +2423,13 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
     if any(k in spec for k in ("gain", "xp", "health", "days")):  # a iguaria e as raras: o que fazem a mais, numa frase só
         out["fx"]["rare"] = spec.get("rarity", "rara")
         got = []
+        days = spec.get("days", 0)
+        if item == "nectar":  # o retorno decrescente: 3, 2 e 1 dias; do quarto em diante, só a saúde
+            used = state.get("nectar_used", 0)
+            state["nectar_used"] = used + 1
+            days = NECTAR_DAYS[used] if used < len(NECTAR_DAYS) else 0
+            if not days:
+                spec = {k: v for k, v in spec.items() if k != "gain"}
         for stat, n in spec.get("gain", {}).items():
             if stat == "all":
                 if sum(_gain(state, s, n) for s in STATS):
@@ -2412,9 +2444,11 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
         if spec.get("health"):
             state["health"] = _clamp(state["health"] + spec["health"])
             got.append("a saúde cheia")
-        if spec.get("days"):
-            state["span"] += spec["days"] * DAY
-            got.append("mais um dia de vida" if spec["days"] == 1 else f"mais {spec['days']} dias de vida")
+        if item == "nectar" and not days:
+            got.append(f"nenhum dia a mais: {name} já ganhou os {sum(NECTAR_DAYS)} dias que o néctar dá")
+        if days:
+            state["span"] += days * DAY
+            got.append("mais um dia de vida" if days == 1 else f"mais {days} dias de vida")
         out["text"] = f"{name} saboreou {article} {spec['label'].lower()}" + (f": {', '.join(got[:-1])}{' e ' if len(got) > 1 else ''}{got[-1]}." if got else ".")
 
 
@@ -2763,6 +2797,17 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         out.update(text=f"{name} acordou.", fx={"kind": "acordar"})
     elif asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
+    elif action == "comer" and arg == "nectar":  # o néctar sai da conta, não da sacola
+        if not petgear.take(con, row["user_id"], "nectar", 1):
+            raise ValueError("Acabou o néctar. Ele vem das pipelines com carta rara, dos chefões de cem em cem níveis da defesa e da liga.")
+        state["items"]["nectar"] = 1
+        try:
+            _eat(row, state, "nectar", now, out)
+        except ValueError:
+            petgear.give(con, row["user_id"], "nectar", 1)
+            raise
+        finally:
+            state["items"].pop("nectar", None)
     elif action == "comer":
         _eat(row, state, arg or "racao", now, out)
     elif action == "carinho":

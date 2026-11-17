@@ -441,7 +441,7 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Colossal na Pedreira) por três horas, com a vida dividida por todo mundo. Enquanto ele está no lugar, as levas param (o
   nível espera) e o time inteiro bate nele: o golpe e o poder chegam com 15% da força, e o combo, que pede amigos no
   lugar, chega inteiro. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
-  ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo, o néctar (quem fez muito) e o visual
+  ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual
   do chefão (a coroa ou o rastro), que não se vende. O painel do evento fica no alto da aba Lugares.
 - **Clima:** cada lugar tem o seu tempo (sol, nublado, chuva, tempestade, neve, névoa, calor, vento), que muda a cada
   três horas e é o mesmo para todo mundo, e cada elemento gosta de uns e não de outros (a Maré adora a chuva, a Brasa
@@ -485,8 +485,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais). **Carinho:** cafuné, elogio, cócegas
   e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
   mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
-  de festa (épico) e o néctar dourado (lendário: saúde cheia e três dias de vida). Vêm da sorte das pipelines, dos
-  lugares e da defesa. Toda pipeline que termina dá um guaraná, e a defesa dá guaraná nos níveis novos e açaí nos chefões. **Bronca:** olhar sério,
+  de festa (épico) e o néctar dourado (lendário: saúde cheia e dias de vida, 3, 2 e 1 nos três primeiros de cada
+  bichinho; depois, só a saúde). Vêm da sorte das pipelines, dos lugares e da defesa. O néctar é o mais raro: só a
+  pipeline com carta rara (2%), o chefão de cem em cem níveis na primeira vez da temporada (10%) e a divisão Diamante da
+  liga. Ele fica guardado na conta, passa de um bichinho para o outro e não vai de presente. Toda pipeline que termina dá um guaraná, e a defesa dá guaraná nos níveis novos e açaí nos chefões. **Bronca:** olhar sério,
   voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
   dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada
   tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível. Cada tipo tem a cena

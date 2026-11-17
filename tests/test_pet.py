@@ -631,13 +631,33 @@ def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
     assert (items["nectar"]["rarity_label"], items["nectar"]["price"], items["biscoito"]["rarity_label"]) == ("lendária", 0, None)
     with pytest.raises(ValueError, match="não está à venda"):
         pet.act(con, boss.id, "comprar", "bolo", now=T0)
-    patch_state(con, pet_id, food=10.0, joy=10.0, health=40.0, items={"nectar": 1, "pimenta_dragao": 1})
-    before = state_of(con, pet_id)
-    out = pet.act(con, boss.id, "comer", "nectar", now=T0 + 1)
+    # o néctar de antes, na sacola, passa para a conta na primeira leitura (sobrevive à morte do bichinho)
+    patch_state(con, pet_id, food=10.0, joy=10.0, health=40.0, items={"nectar": 4, "pimenta_dragao": 1})
+    view = pet.view(con, boss.id, boss, now=T0)
+    assert "nectar" not in state_of(con, pet_id)["items"] and petgear.mats(con, boss.id)["nectar"] == 4
+    nectar = next(i for i in view["pet"]["items"] if i["key"] == "nectar")
+    assert nectar["n"] == 4 and "ainda ganha 6 dias" in nectar["text"]
+    # o retorno decrescente: 3, 2 e 1 dias; o quarto só devolve a saúde (nem o pouco de tudo)
+    spans = []
+    for i in range(4):
+        patch_state(con, pet_id, food=10.0, health=40.0)
+        before = state_of(con, pet_id)
+        out = pet.act(con, boss.id, "comer", "nectar", now=T0 + 1 + i)
+        after = state_of(con, pet_id)
+        assert after["health"] == 100 and out["fx"]["rare"] == "lendaria" and "saboreou o néctar dourado" in out["text"]
+        spans.append(round((after["span"] - before["span"]) / DAY))
+        gained = all(after["stats"][s] == before["stats"][s] + 1 for s in pet.STATS)
+        assert gained == (i < 3)
+    assert spans == [3, 2, 1, 0] and "nenhum dia a mais" in out["text"] and petgear.mats(con, boss.id)["nectar"] == 0
+    with pytest.raises(ValueError, match="Acabou o néctar"):
+        pet.act(con, boss.id, "comer", "nectar", now=T0 + 9)
+    # de barriga cheia, o néctar volta para a conta
+    petgear.give(con, boss.id, "nectar", 1)
+    patch_state(con, pet_id, food=100.0)
+    with pytest.raises(ValueError, match="barriga cheia"):
+        pet.act(con, boss.id, "comer", "nectar", now=T0 + 10)
+    assert petgear.mats(con, boss.id)["nectar"] == 1
     after = state_of(con, pet_id)
-    assert after["health"] == 100 and after["span"] == pytest.approx(before["span"] + 3 * DAY)
-    assert all(after["stats"][s] == before["stats"][s] + 1 for s in pet.STATS)
-    assert out["fx"]["rare"] == "lendaria" and "saboreou o néctar dourado" in out["text"]
     patch_state(con, pet_id, food=10.0)
     pet.act(con, boss.id, "comer", "pimenta_dragao", now=T0 + 2)
     spicy = state_of(con, pet_id)
@@ -651,7 +671,8 @@ def test_a_shiny_is_rare_and_rare_foods_do_more(settings, people, monkeypatch):
     done_run(settings, con, boss.id, [("ruby_1", .2), ("ruby_3", 25.0), ("steel_1", .1)], name="sorte.mp4")
     pet.view(con, boss.id, boss)
     got = state_of(con, pet_id)["items"]
-    assert got.get("pimenta_dragao", 0) >= 1 and (got.get("nectar"), got.get("iguaria"), got.get("acai")) == (1, 1, 1)  # a do nascimento também conta
+    assert got.get("pimenta_dragao", 0) >= 1 and (got.get("iguaria"), got.get("acai")) == (1, 1)  # a do nascimento também conta
+    assert "nectar" not in got and petgear.mats(con, boss.id)["nectar"] == 2  # o néctar vai direto para a conta
 
 
 def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weighs(settings, people, monkeypatch):
@@ -2432,7 +2453,8 @@ def test_an_event_boss_only_falls_to_combos_and_pays_who_hit_it(settings, people
     coins = state_of(con, mine)["coins"]
     view = pet.view(con, boss_user.id, boss_user, now=T0 + 300)
     after = state_of(con, mine)
-    assert after["coins"] == coins + 60 + round(240 * 700 / 1200) and after["items"]["bolo"] >= 1 and after["items"].get("nectar", 0) >= 1
+    assert after["coins"] == coins + 60 + round(240 * 700 / 1200) and after["items"]["bolo"] >= 1
+    assert petgear.mats(con, boss_user.id).get("nectar", 0) == 0  # o chefão de evento não dá mais néctar (17/11/2026)
     assert "caiu" in diary(con, mine, "boss")[-1] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
     assert view["pet"]["event"]["down"] and view["pet"]["event"]["mine"] == {"dmg": 700, "combos": 7}
     pet.view(con, boss_user.id, boss_user, now=T0 + 400)
@@ -2729,6 +2751,38 @@ def test_the_pace_items_only_from_bosses_rarer_and_a_legible_power(settings, peo
             petdefense._reward(con, row, state, d | {"level": 10 * (k + 1)}, fighters, T0 + 100 + k)
     rarities = [i["rarity"] for i in petgear.items(con, boss.id)][gift:]
     assert len(rarities) == petgear.PITY and {"epico", "lendario"} & set(rarities)
+
+
+def test_the_nectar_is_rare_only_on_the_hundreds_first_time_and_in_the_diamond_league(settings, people, monkeypatch):
+    """O néctar (17/11/2026): da defesa, só o chefão de cem em cem níveis, na primeira vez da temporada, com 10%; da liga,
+    a divisão Diamante. Vai para a conta."""
+    from cardline import petleague
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    row, state = row_of(con, pid), state_of(con, pid)
+    fighters = [petdefense.fighter(row, state | {"place": "praca"}, None, T0, True, "praca")]
+    monkeypatch.setattr(petdefense, "NECTAR_BOSS", 1.0)  # a sorte no máximo: só a regra decide
+    with con:
+        for level in range(10, 100, 10):  # os chefões de dez em dez não dão mais
+            petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": level, "best": level - 1, "state": {}}, fighters, T0 + level)
+        assert petgear.mats(con, boss.id)["nectar"] == 0
+        # o 100 já passado nesta temporada (o recorde é maior) não dá de novo
+        petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 100, "best": 140, "state": {}}, fighters, T0 + 200)
+        assert petgear.mats(con, boss.id)["nectar"] == 0
+        petdefense._reward(con, row, state, {"user_id": boss.id, "place": "praca", "level": 100, "best": 99, "state": {}}, fighters, T0 + 300)
+    assert petgear.mats(con, boss.id)["nectar"] == 1 and "nectar" not in state["items"]
+    assert "néctar dourado" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'gear' ORDER BY id DESC", (pid,)).fetchone()[0]
+    # a liga: só o Diamante dá
+    assert "néctar" in petleague.prize_text("diamante") and not any(p.get("nectar") for k, p in petleague.PRIZES.items() if k != "diamante")
+    monkeypatch.setattr(petleague, "START", T0 - 60 * DAY)
+    start, _ = petleague.bounds(T0 + DAY)
+    with con:
+        for k in range(30):  # trinta vitórias: 90 pontos, o Diamante
+            con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, 0, ?, ?, 'a', '{}')",
+                        (pet._iso(start - 3 * DAY + k * 60), pid, boss.id, friend.id))
+    patch_state(con, pid, **WELL)
+    pet.view(con, boss.id, boss, now=start + HOUR)
+    assert petgear.mats(con, boss.id)["nectar"] == 2
 
 
 def test_the_boss_lair_has_tiers_a_weekly_lockout_tries_and_relics(settings, people, monkeypatch):

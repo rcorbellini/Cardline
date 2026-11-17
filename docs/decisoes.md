@@ -2102,6 +2102,24 @@ bilhões) não diziam nada.
   23/11, os graus do covil que as contas de verdade alcançam e se os conjuntos de golpe precisam de mais força fora do
   covil.
 
+## O néctar raro e guardado na conta (17/11/2026)
+
+- **O problema:** o néctar dá dias de vida, e caía demais: 3% de todo chefão da defesa (de dez em dez níveis, uns 3,6
+  por hora subindo) e o chefão de evento para quem fizesse 30% do dano (quem bate sozinho levava sempre). Em seis dias,
+  as quatro contas juntaram uns 27, perto de 1,1 por conta por dia: cada dia vivido devolvia 3,4 dias, e qualquer
+  bichinho vivia para sempre. A análise está em `docs/balanceamento-bichinho.md`.
+- **A decisão (aprovada pelo dono):**
+  - **As fontes:** a pipeline com carta rara continua com 2% (liga o néctar ao uso do cardline); o chefão da defesa só
+    dá no de cem em cem níveis, na primeira vez da temporada (o nível acima do recorde), com 10%; a divisão Diamante da
+    liga dá um. O chefão de evento deixou de dar: ficam o bolo, a pedra, a cápsula e os fragmentos.
+  - **O retorno decrescente:** cada bichinho ganha 3, 2 e 1 dias com os três primeiros (`NECTAR_DAYS`, contados em
+    `nectar_used`); do quarto em diante, só a saúde. No máximo seis dias, uns 10% da vida.
+  - **Guardado na conta** (`pet_mats`, chave `nectar`), não na sacola: sobrevive à morte do bichinho e passa para o
+    próximo, para a pessoa gastar em quem valer a pena. O guloso não o come sozinho, e ele não vai de presente. O que
+    estava na sacola passa para a conta na primeira leitura do dono.
+  - **A liga:** o "primeiro lugar da semana" da proposta virou a divisão Diamante, porque a liga paga por pontos, não
+    por posição (ninguém perde o prêmio porque o amigo jogou mais).
+
 ## Em aberto (do dono)
 
 - As regras do plano premium.

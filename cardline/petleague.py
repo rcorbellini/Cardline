@@ -19,7 +19,7 @@ from . import auth, feed, pet, petgear
 WIN, LOSS, HELD = 3, 1, 1
 DIVISIONS = (("diamante", "Diamante", 90), ("ouro", "Ouro", 60), ("prata", "Prata", 30), ("bronze", "Bronze", 10))
 PRIZES = {"bronze": {"coins": 60}, "prata": {"coins": 150, "po": 20}, "ouro": {"coins": 300, "po": 50, "pedra": 1},
-          "diamante": {"coins": 500, "po": 100, "pedra": 2}}
+          "diamante": {"coins": 500, "po": 100, "pedra": 2, "nectar": 1}}  # o néctar (17/11/2026): uma das fontes raras dele
 START = datetime(2026, 11, 23).timestamp()  # a primeira semana da liga (a mesma segunda da temporada 1)
 TABLE = 20  # quantos a tabela mostra
 
@@ -61,7 +61,8 @@ def points(con: sqlite3.Connection, start: float, end: float, users: set[int] | 
 def prize_text(key: str) -> str:
     p = PRIZES[key]
     parts = [f"{p['coins']} moedas"] + ([f"{p['po']} de pó de forja"] if p.get("po") else []) \
-        + ([f"{p['pedra']} pedra{'s' if p['pedra'] > 1 else ''} de proteção"] if p.get("pedra") else [])
+        + ([f"{p['pedra']} pedra{'s' if p['pedra'] > 1 else ''} de proteção"] if p.get("pedra") else []) \
+        + (["um néctar dourado"] if p.get("nectar") else [])
     return pet._names(parts)
 
 
@@ -104,6 +105,8 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             petgear.give(con, row["user_id"], "po", p["po"])
         if p.get("pedra"):
             petgear.give(con, row["user_id"], "pedra", p["pedra"])
+        if p.get("nectar"):
+            petgear.give(con, row["user_id"], "nectar", p["nectar"])
         pet._event(con, row, "fight", f"A liga da semana fechou: {row['name']} ficou no {div[1]}, com {mine['points']} pontos. "
                                       f"Ganhou {prize_text(div[0])}.", now)
     return True
