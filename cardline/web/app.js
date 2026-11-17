@@ -4616,7 +4616,7 @@ function petFocusHtml(d, o) {  // o painel de baixo do bichinho tocado: as barra
     ${round(`data-pet-cheer="${g.id}"`, 'carinho', A.cheer ? 'Carinho' : 'Feito', !A.cheer)}
     ${round(`data-pet-play="${g.id}"`, 'brincar', 'Brincar', !A.play)}
     ${round(`data-pet-gmenu aria-expanded="${!!PET.gmenu}"`, 'presente', 'Presente', !A.gift)}
-    ${round(`data-pet-fight="${g.id}"`, 'desafiar', 'Desafiar', !A.fight)}
+    ${round(`data-pet-fight="${g.id}"`, 'desafiar', A.revenge ? 'Revanche' : 'Desafiar', !A.fight)}
     <a class="petround" href="${esc(href)}"><span class="petroundico">${petIcon('perfil')}</span><small>Perfil</small></a></div>`;
   const why = [...new Set([A.play ? '' : A.play_block, A.gift ? '' : A.gift_block, A.fight ? '' : A.fight_block].filter(Boolean))];
   const gifts = PET.gmenu && A.gift ? `<div class="petmenu" role="group" aria-label="O que dar de presente">${g.bag.map(x => `<button type="button" class="petopt${petRar(x.rarity)}" data-pet-gift="${x.key}">
@@ -4688,7 +4688,12 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
     return `<button type="button" class="petgearslot${g ? petRar(g.rarity) : ' empty'}" data-pet-chest="${x.kind}"
       aria-label="${esc(g ? `${x.part}: ${g.name}, nível ${g.level}` : `${x.part}: vazio. Escolher no baú`)}">${petGearImg(g || { kind: x.kind, shape: 0, colors: PET_GEAR_GHOST })}
       <small>${esc(x.part)}</small><i class="num">${g ? (g.kind === 'reliquia' ? '★'.repeat(g.stars || 1) : `nível ${nint(g.level)}`) : x.kind === 'reliquia' ? 'dos chefões' : 'vazio'}</i></button>`; }).join('');
-  const fx = (p.gear || []).filter(g => g.effect);
+  const fx = (p.gear || []).filter(g => g.effect), saved = p.loadouts || [];
+  const loads = `${kvHead('Equipamentos salvos', saved.length < p.loadouts_max && p.gear.length ? '<button type="button" class="linkbtn" data-pet-loadsave>Salvar o de agora</button>' : '')}
+    ${saved.length ? `<ul class="petshoplist">${saved.map((x, i) => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${esc(x.items.join(', ') || 'nenhum item no baú')}${x.gone ? ` · ${plural(x.gone, 'item saiu', 'itens saíram')} do baú` : ''}</small></span>
+      <span class="rowacts">${x.on ? '<small class="petworn">vestido</small>' : `<button type="button" class="btn ghost small" data-pet-loaduse="${i}">Vestir</button>`}
+      <button type="button" class="linkbtn danger" data-pet-loaddel="${i}" data-name="${esc(x.name)}">Apagar</button></span></li>`).join('')}</ul>`
+      : `<p class="kvnote">Salve o que ${esc(p.name)} veste agora (até ${nint(p.loadouts_max)}) para trocar tudo de uma vez: um de tanque para segurar, um de golpe para a arena. Trocar de item é de graça; trocar de talento custa caro.</p>`}`;
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Equipamento</h3><span class="kindchip">${plural(p.chest, 'item no baú', 'itens no baú')}</span></div>
     <div class="petgearslots" role="group" aria-label="Os sete lugares do equipamento (o sétimo é a relíquia)">${cells}</div>
     <p class="kvnote petcommon">${p.gear.length ? petSpans([`poder ${nint(L.rating)} na defesa`, ...L.bonus.map(b => `+${nint(b.value)} de ${b.label}`)]) : `${esc(p.name)} não está usando nada.`}</p>
@@ -4696,6 +4701,7 @@ function petGearHtml(p) {  // os seis lugares do equipamento (um de cada tipo), 
       ${c.bonus.map(b => `<small class="${b.on ? 'on' : 'off'}">${b.need} peças: ${esc(b.text)}</small>`).join('')}</span></li>`).join('')}</ul>` : ''}
     ${fx.length ? `${kvHead('Efeitos únicos')}<ul class="petshoplist">${fx.map(g => `<li class="${petRar(g.rarity)}">${petGearImg(g)}<span class="petoptname"><b>${esc(g.effect.label)}</b>
       <small>${esc(g.effect.text)}</small><small>${esc(g.name)}</small></span></li>`).join('')}</ul>` : ''}
+    ${loads}
     <div class="petacts petgearacts"><button type="button" class="btn ghost" data-pet-chest>Abrir o baú</button></div>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Seis lugares no corpo, um item de cada tipo, e a relíquia. As forças somam as de todos; o item mais forte multiplica o golpe na defesa, e cada um dos outros soma um pouco. O épico e o lendário trazem um efeito único. O item da defesa ou do covil de um lugar é do conjunto dele: duas, quatro e seis peças do mesmo lugar dão bônus no estilo do lugar. O sétimo lugar é a relíquia, só dos chefões. O poder vem em escala de dez: dez a mais é dez vezes mais forte. Os itens vêm dos chefões da defesa (de dez em dez níveis), de segurar o muro, das expedições, das pipelines e do ferreiro da feira, até um teto que sobe com o nível dele. A forja refina com pó, e elevar leva o item ao nível de um comum, incomum ou raro mais alto, que vira o combustível: o refino e o efeito ficam. O baú fica quando o bichinho se vai.</p></details></section>`;
 }
@@ -6103,6 +6109,23 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
   };
 }
 const PET_STALL_NAME = { quitanda: 'Quitanda', boticario: 'Boticário', atelie: 'Ateliê', ferreiro: 'Ferreiro' };
+function petLoadSave() {  // salvar o que ele veste agora, com um nome
+  $('#dlgbody').innerHTML = `<form class="editcard" id="pet-form">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Salvar o equipamento</h2>
+    <p class="kvnote">Guarda os itens que ${esc(S.pet.pet.name)} veste agora. Um nome com o mesmo nome troca o salvo.</p>
+    <div class="kv formrows">${setRow('<label for="pet-loadname">Nome</label>', `<input id="pet-loadname" class="grow" maxlength="24" required autocomplete="off" placeholder="Tanque, Arena...">`)}</div>
+    <div class="actions"><button class="btn">Salvar</button></div>
+    <p class="error" id="pet-form-error" role="alert" hidden></p></form>`;
+  $('#dlg').className = 'dlg narrow';
+  $('#dlgbody').onclick = null;
+  if (!$('#dlg').open) $('#dlg').showModal();
+  $('#pet-form').onsubmit = async ev => {
+    ev.preventDefault();
+    try { S.pet = await api('/api/pet/act', json({ action: 'salvar_equipamento', arg: $('#pet-loadname').value })); petSay(S.pet.result); $('#dlg').close(); renderPet(); }
+    catch (e) { const el = $('#pet-form-error'); el.textContent = e.message; el.hidden = false; }
+  };
+}
 function petRename() {
   $('#dlgbody').innerHTML = `<form class="editcard" id="pet-form">
     <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
@@ -6121,7 +6144,7 @@ function petRename() {
 }
 async function petRetire() {
   const name = S.pet.pet.name;
-  if (!await ask(`Aposentar ${name}?`, { text: `${name} vai para o salão e não volta. O próximo bichinho herda um décimo das forças dele.`, ok: 'Aposentar', danger: true })) return;
+  if (!await ask(`Aposentar ${name}?`, { text: `${name} vai para o salão e não volta. Ele deixa cristais de memória e linhagem, e o próximo bichinho herda parte das forças dele.`, ok: 'Aposentar', danger: true })) return;
   try { S.pet = await api('/api/pet/retire', { method: 'POST' }); Object.assign(PET, { say: null, brain: null, did: null, disc: undefined, name: null }); renderPet(); }
   catch (e) { notice(e.message); }
 }
@@ -6760,7 +6783,9 @@ function openArena(f) {  // a luta da arena: a reprise em tempo real (a de antes
       <span class="petstatbar"><i></i></span><small class="muted">${esc([petElement(x), x.power_label, ...(x.owner ? [`de ${petOwner(x.owner)}`] : [])].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
     <div class="petlcd petarenabox" style="background:${PET_SCENES.arena.ground[0]}"><canvas id="pet-arena" class="petarenacv" role="img" aria-label="A luta na arena entre ${esc(names(F.map((_, i) => i)))}"></canvas></div>
     <p class="petsay" id="pet-fightline" role="status"></p>
-    <p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: quem tem laço luta junto.</p>
+    <p class="kvnote petwhere">A rede de cada um escolhe o jeito o tempo todo: avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai um golpe antes) ou recuar. A cor embaixo de cada um é o lado: quem tem laço luta junto.${f.revenge ? ' Foi uma revanche: não gastou o desafio do dia, e a vitória vale o dobro na liga.' : ''}</p>
+    ${f.why ? `<details class="petmore petwhy"><summary>Por que ${esc(f.why.name)} perdeu</summary><ul class="petfoodtext">${f.why.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${f.why.tips.length ? `<p class="kvnote"><b>O que tentar:</b> ${esc(f.why.tips.join(' '))}</p>` : ''}</details>` : ''}
     <div class="actions"><button type="button" class="btn ghost" id="pet-fightfast" aria-pressed="false">2×</button><button type="button" class="btn ghost" id="pet-fightskip">Pular</button></div></div>`;
   $('#dlg').className = 'dlg';
   $('#dlgbody').onclick = null;
@@ -7136,6 +7161,10 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (path) { petPath(path); return; }
   const respec = hit('[data-pet-respec]');
   if (respec) { petRespec(respec); return; }
+  if (hit('[data-pet-loadsave]')) { petLoadSave(); return; }
+  const loaduse = hit('[data-pet-loaduse]'), loaddel = hit('[data-pet-loaddel]');
+  if (loaduse) { petAct('usar_equipamento', loaduse.dataset.petLoaduse, loaduse); return; }
+  if (loaddel) { ask(`Apagar ${loaddel.dataset.name}?`, { text: 'Os itens continuam no baú; só o equipamento salvo some.', ok: 'Apagar', danger: true }).then(ok => ok && petAct('apagar_equipamento', loaddel.dataset.petLoaddel, loaddel)); return; }
   if (gmenu) { PET.gmenu = !PET.gmenu; renderPet(); return; }
   if (gift) { petWith(PET.pick, 'gift', gift.dataset.petGift, gift); return; }
   if (fight) { petFight(+fight.dataset.petFight, fight); return; }

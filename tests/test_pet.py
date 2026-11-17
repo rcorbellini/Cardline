@@ -1447,6 +1447,23 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     hurt, champion = state_of(con, mine), state_of(con, theirs)
     assert (hurt["health"], hurt["losses"], hurt["coins"]) == (94, 1, coins[0] + 1)
     assert (champion["trophies"], champion["wins"], champion["coins"]) == (1, 1, coins[1] + 2) and champion["health"] > 99  # quem é desafiado não se machuca
+    # por que perdeu (17/11/2026): o treino do outro, com o que tentar
+    assert lost["why"]["pet"] == mine and any("O treino" in t for t in lost["why"]["lines"]) and lost["why"]["tips"]
+    # a revanche: o rival que venceu não gasta o desafio do dia, e a vitória vale o dobro na liga
+    from cardline import petleague
+    assert pet.revenge_open(state_of(con, mine), theirs) and pet.glance(con, boss, theirs, now=T0 + 2 * DAY + 30)["actions"]["revenge"]
+    patch_state(con, mine, stats={s: 900 for s in pet.STATS}, energy=90.0, health=100.0)
+    patch_state(con, theirs, stats={s: 10 for s in pet.STATS})
+    left = pet.view(con, boss.id, boss, now=T0 + 2 * DAY + 60)["pet"]["battles_left"]
+    rematch = pet.battle_json(con, pet.battle(con, boss, theirs, now=T0 + 2 * DAY + 60), boss)
+    assert rematch["revenge"] and rematch["winner"] == "a" and rematch["why"]["pet"] == theirs
+    assert pet.view(con, boss.id, boss, now=T0 + 2 * DAY + 90)["pet"]["battles_left"] == left  # não gastou o desafio do dia
+    start, end = petleague.bounds(T0 + 2 * DAY + 60)
+    with con:
+        before_rev = con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND winner = 'a' AND at >= ? AND at < ?"
+                                 " AND json_extract(log, '$.revenge') IS NOT 1", (boss.id, pet._iso(start), pet._iso(end))).fetchone()[0]
+    assert petleague.points(con, start, end, {boss.id})[boss.id]["points"] >= petleague.WIN * (before_rev + 2)
+    assert not pet.revenge_open(state_of(con, mine), theirs)  # vingado: a revanche fecha
     # doente, ele não luta
     patch_state(con, mine, health=25.0, at=T0 + 3 * DAY, food=80.0, joy=80.0)
     with pytest.raises(pet.Limit, match="doente demais"):
@@ -1468,7 +1485,7 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
     g = pet.glance(con, boss, theirs, now=T0 + 1)
     assert g["name"] == "Dela" and g["needs"]["joy"] == 50 and g["level"]["n"] >= 1 and len(g["stats"]) == 6
     assert [x["name"] for x in g["gear"]] == [petgear.name(petgear.worn(con, theirs))]  # o presente do primeiro item
-    assert g["actions"] == {"cheer": True, "fight": g["actions"]["fight"], "fight_block": g["actions"]["fight_block"], "play": True,
+    assert g["actions"] == {"cheer": True, "fight": g["actions"]["fight"], "fight_block": g["actions"]["fight_block"], "revenge": False, "play": True,
                             "play_block": None, "gift": True, "gift_block": None}
     assert {b["key"] for b in g["bag"]} == {"pimenta_dragao", "biscoito"} and g["me"] == "Meu" and g["combo"]
     with pytest.raises(LookupError):  # o perfil privado de quem ele não segue não existe para ele
@@ -3060,3 +3077,37 @@ def test_the_weekly_league_counts_points_gives_a_division_and_pays_once(settings
     paid = state_of(con, pid)["coins"]
     pet.view(con, boss.id, boss, now=T0 + 60)
     assert state_of(con, pid)["coins"] == paid  # uma vez só
+
+
+def test_saved_loadouts_swap_all_items_at_once(settings, people):
+    """Os equipamentos salvos (17/11/2026): guardar o que ele veste, vestir de uma vez outro guardado (o que saiu do baú
+    fica de fora) e apagar; até três."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    with con:
+        ids = [petgear.add(con, boss.id, petgear.make(random.Random(k), 10) | {"kind": kind}, "teste", T0)
+               for k, kind in enumerate(("elmo", "luvas", "botas"))]
+    worn = lambda: sorted(i["id"] for i in petgear.worn(con, pid))  # noqa: E731
+    pet.act(con, boss.id, "tirar", now=T0 + 1)
+    with pytest.raises(ValueError, match="não está usando nada"):
+        pet.act(con, boss.id, "salvar_equipamento", "Vazio", now=T0 + 1)
+    pet.act(con, boss.id, "vestir", str(ids[0]), now=T0 + 2)
+    pet.act(con, boss.id, "vestir", str(ids[1]), now=T0 + 3)
+    pet.act(con, boss.id, "salvar_equipamento", "Tanque", now=T0 + 4)
+    pet.act(con, boss.id, "tirar", now=T0 + 5)
+    pet.act(con, boss.id, "vestir", str(ids[2]), now=T0 + 6)
+    pet.act(con, boss.id, "salvar_equipamento", "Arena", now=T0 + 7)
+    out = pet.act(con, boss.id, "usar_equipamento", "0", now=T0 + 8)
+    assert worn() == sorted(ids[:2]) and "vestiu Tanque" in out["text"]
+    view = pet.view(con, boss.id, boss, now=T0 + 9)["pet"]["loadouts"]
+    assert [x["name"] for x in view] == ["Tanque", "Arena"] and view[0]["on"] and not view[1]["on"]
+    with con:  # o item que saiu do baú fica de fora, e o recado conta
+        con.execute("DELETE FROM pet_gear WHERE id = ?", (ids[1],))
+    pet.act(con, boss.id, "tirar", now=T0 + 10)
+    out = pet.act(con, boss.id, "usar_equipamento", "0", now=T0 + 11)
+    assert worn() == [ids[0]] and "1 item não está mais no baú" in out["text"]
+    pet.act(con, boss.id, "salvar_equipamento", "Três", now=T0 + 12)
+    with pytest.raises(ValueError, match="Cabem 3"):
+        pet.act(con, boss.id, "salvar_equipamento", "Quatro", now=T0 + 13)
+    pet.act(con, boss.id, "apagar_equipamento", "1", now=T0 + 14)
+    assert [x["name"] for x in state_of(con, pid)["loadouts"]] == ["Tanque", "Três"]

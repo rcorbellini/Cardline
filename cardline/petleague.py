@@ -44,10 +44,10 @@ def points(con: sqlite3.Connection, start: float, end: float, users: set[int] | 
     """Os pontos de cada conta entre `start` e `end` (as vitórias, as derrotas e as defesas seguradas)."""
     a, b = pet._iso(start), pet._iso(end)
     out: dict[int, dict] = {}
-    for r in con.execute("SELECT a_user, b_user, winner FROM pet_battles WHERE at >= ? AND at < ?", (a, b)):
+    for r in con.execute("SELECT a_user, b_user, winner, json_extract(log, '$.revenge') AS rev FROM pet_battles WHERE at >= ? AND at < ?", (a, b)):
         me = out.setdefault(r["a_user"], {"points": 0, "wins": 0, "losses": 0, "held": 0})
         if r["winner"] == "a":
-            me["points"] += WIN
+            me["points"] += WIN * (2 if r["rev"] else 1)  # a revanche vencida vale o dobro (17/11/2026)
             me["wins"] += 1
         else:
             me["points"] += LOSS

@@ -2112,12 +2112,55 @@ def _fight_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | N
     if mine["health"] < 30:
         return f"{me['name']} está doente demais para lutar. Cuide dele antes."
     day = _day(now)
-    today = con.execute("SELECT b_pet FROM pet_battles WHERE a_user = ? AND at >= ?", (me["user_id"], day)).fetchall()
+    today = con.execute("SELECT b_pet, json_extract(log, '$.revenge') AS rev FROM pet_battles WHERE a_user = ? AND at >= ?",
+                        (me["user_id"], day)).fetchall()
     if sum(r["b_pet"] == rival["id"] for r in today) >= RIVAL_DAY:
         return f"Vocês já lutaram {RIVAL_DAY} vezes hoje. Amanhã {rival['name']} aceita outro desafio."
-    if len(today) >= BATTLES_DAY:
+    if not revenge_open(mine, rival["id"]) and sum(not r["rev"] for r in today) >= BATTLES_DAY:  # a revanche não gasta o desafio do dia
         return f"Foram {BATTLES_DAY} desafios hoje. Amanhã tem mais."
     return None
+
+
+def revenge_open(state: dict, rival_id: int) -> bool:
+    """A revanche (17/11/2026): o rival que venceu ele mais vezes do que perdeu. Desafiá-lo não gasta o desafio do dia, e
+    vencer rende o dobro na liga."""
+    g = (state.get("rivals") or {}).get(str(rival_id))
+    return bool(g) and g.get("lost", 0) > g.get("won", 0)
+
+
+BEATS = {"tanque": "golpe", "golpe": "arcano", "arcano": "tanque"}  # o triângulo: cada jeito vence o seguinte
+BUILD_WORD = {"tanque": "o tanque", "golpe": "o golpe", "arcano": "o arcano"}
+
+
+def _why(fighters: list[dict], winners: list[int]) -> dict | None:
+    """Por que quem perdeu (entre quem desafiou e quem foi desafiado) perdeu, em poucas linhas, e o que tentar: o jeito
+    (o triângulo), o elemento, os itens e o treino."""
+    if (0 in winners) == (1 in winners):
+        return None
+    w, l = (fighters[0], fighters[1]) if 0 in winners else (fighters[1], fighters[0])
+    lean = lambda f: petpower.lean((f["state"].get("talents") or []) + list((f["state"].get("paths") or {}).values()))  # noqa: E731
+    gear = lambda f: sum(petgear.bonus(f["item"]).values()) if f["item"] else 0  # noqa: E731
+    trained = lambda f: sum(f["state"]["stats"].values())  # noqa: E731
+    lw, ll = lean(w), lean(l)
+    lines, tips = [], []
+    if lw and ll and BEATS[lw] == ll:
+        counter = next(k for k, v in BEATS.items() if v == lw)
+        lines.append(f"O jeito: {w['row']['name']} puxa para {BUILD_WORD[lw]}, que vence {BUILD_WORD[ll]}.")
+        tips.append(f"{BUILD_WORD[counter][0].upper()}{BUILD_WORD[counter][1:]} vence {BUILD_WORD[lw]}: use um conjunto salvo de itens "
+                    f"de {counter} ou refaça os talentos.")
+    if edge(w["element"], l["element"]) > 0:
+        lines.append(f"O elemento: {ELEMENTS[w['element']]['label']} vence {ELEMENTS[l['element']]['label']}.")
+    gw, gl = gear(w), gear(l)
+    if gw > 1.2 * max(1, gl):
+        lines.append(f"Os itens: os de {w['row']['name']} somam {gw} nas forças; os de {l['row']['name']}, {gl}.")
+        tips.append("Eleve e refine os itens, e segure o muro da defesa para achar outros.")
+    tw, tl = trained(w), trained(l)
+    if tw > 1.2 * max(1, tl):
+        lines.append(f"O treino: {w['row']['name']} tem {tw} nas forças treinadas; {l['row']['name']}, {tl}.")
+        tips.append("Treine as forças do jeito dele.")
+    if not lines:
+        lines.append("Foi equilibrada: a rede de cada um escolhe o jeito na hora, e desta vez deu o outro.")
+    return {"pet": l["row"]["id"], "name": l["row"]["name"], "lines": lines, "tips": tips[:2]}
 
 
 def company(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> list[sqlite3.Row]:
@@ -2404,6 +2447,12 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}],  # o sétimo lugar: a relíquia dos chefões
                           "sets": petgear.sets_view(item)}
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]
+        names = {i["id"]: i for i in petgear.items(con, owner_id)}
+        now_worn = sorted(i["id"] for i in item)
+        pet["loadouts"] = [{"name": x["name"], "items": [petgear.name(names[i]) for i in x["items"] if i in names],
+                            "gone": sum(i not in names for i in x["items"]), "on": sorted(i for i in x["items"] if i in names) == now_worn}
+                           for x in state.get("loadouts") or []]
+        pet["loadouts_max"] = LOADOUTS
         stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
         left = nectar_left(state)
         pet["items"] = [{"key": k, "label": i["label"], "price": i["price"], "n": stash if k == "nectar" else state["items"].get(k, 0),
@@ -2438,8 +2487,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                         "max": TOGETHER_MAX, "stations": {s: STATIONS[s] for s in STATS}}
         pet["last"] = ({"stat": last["stat"], "label": STAT_LABELS[last["stat"]], "did": last["did"]}
                        if last and not last["judged"] and now - last["at"] <= JUDGE else None)
-        pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?",
-                                                               (owner_id, _day(now))).fetchone()[0])
+        pet["battles_left"] = max(0, BATTLES_DAY - con.execute("SELECT COUNT(*) FROM pet_battles WHERE a_user = ? AND at >= ?"
+                                                               " AND json_extract(log, '$.revenge') IS NOT 1", (owner_id, _day(now))).fetchone()[0])
         out["album"] = album(con, owner_id)  # depois de gravar: a forma que acabou de despertar já aparece
         out["diary"] = [{"at": e["at"], "kind": e["kind"], "text": e["text"], "link": e["link"]} for e in con.execute(
             "SELECT * FROM pet_events WHERE pet_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT ?", (row["id"], DIARY))]
@@ -2746,6 +2795,42 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         out["text"] = f"{label} virou {value} moedas e {po} de pó de forja."
 
 
+LOADOUTS = 3  # quantos equipamentos salvos cabem
+
+
+def _loadout(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
+    """Os equipamentos salvos (17/11/2026, o dono: "se eu perder na arena, consigo mudar itens e build?"): guardar o que ele
+    veste agora com um nome, vestir de uma vez um guardado (o que não está mais no baú fica de fora) ou apagar. Trocar de
+    item é de graça; trocar de talento continua caro."""
+    saved = state.setdefault("loadouts", [])
+    if action == "salvar_equipamento":
+        worn = [i["id"] for i in petgear.worn(con, row["id"])]
+        if not worn:
+            raise ValueError(f"{row['name']} não está usando nada para salvar.")
+        label = " ".join((arg or "").split())[:24] or f"Equipamento {len(saved) + 1}"
+        if len(saved) >= LOADOUTS and not any(x["name"] == label for x in saved):
+            raise ValueError(f"Cabem {LOADOUTS} equipamentos salvos. Apague um para salvar outro.")
+        saved[:] = [x for x in saved if x["name"] != label] + [{"name": label, "items": worn}]
+        out.update(pose="happy", text=f"Salvo: {label}, com {len(worn)} ite{'ns' if len(worn) != 1 else 'm'}.")
+        return
+    try:
+        pick = saved[int(arg or "")]
+    except (ValueError, IndexError):
+        raise ValueError("Esse equipamento salvo não existe.") from None
+    if action == "apagar_equipamento":
+        saved.remove(pick)
+        out["text"] = f"{pick['name']} foi apagado."
+        return
+    owned = {i["id"] for i in petgear.items(con, row["user_id"])}
+    have = [i for i in pick["items"] if i in owned]
+    petgear.release(con, row["id"])
+    for item_id in have:
+        petgear.equip(con, row["user_id"], item_id, row["id"])
+    gone = len(pick["items"]) - len(have)
+    out.update(pose="happy", fx={"kind": "vestir"},
+               text=f"{row['name']} vestiu {pick['name']}." + (f" {gone} {'itens não estão' if gone != 1 else 'item não está'} mais no baú." if gone else ""))
+
+
 def _to(place: str) -> str:
     """"a praça", "o vulcão": o lugar com o artigo."""
     if place in ("dunas",):
@@ -2871,7 +2956,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "comprar", "refazer"):
+    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "comprar", "refazer", "salvar_equipamento",
+                                 "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
     if action == "caminho":  # a escolha única (dormindo também)
@@ -2897,6 +2983,11 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _at_market(row, state)
         with con:
             out.update(text=petlook.act(con, row, state, arg, now), pose="happy", fx={"kind": "vestir"})
+            _save(con, row, state, now)
+        return out
+    if action in ("salvar_equipamento", "usar_equipamento", "apagar_equipamento"):  # os equipamentos salvos (dormindo também)
+        _loadout(con, row, state, action, arg, out)
+        with con:
             _save(con, row, state, now)
         return out
     if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito"):  # o equipamento: dormindo também se troca
@@ -3360,6 +3451,7 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
         "rival": bool((mine or {}).get("rivals", {}).get(str(row["id"]))),
         "me": me["name"] if me else None,
         "actions": {"cheer": not _cheered(con, row["id"], viewer.id, now), "fight": fight is None, "fight_block": fight,
+                    "revenge": bool(mine) and revenge_open(mine, row["id"]),
                     "play": play is None, "play_block": play, "gift": gift is None, "gift_block": gift},
         "bag": [{"key": k, "label": ITEMS[k]["label"], "n": n, "rarity": ITEMS[k].get("rarity", "comum"),
                  "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")]} for k, n in sorted((mine or {}).get("items", {}).items())
@@ -3481,6 +3573,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
                 st["joy"] = _clamp(st["joy"] + 3)
                 st["coins"] += 2
     _stim(theirs, "rival", .6, now)
+    rematch = revenge_open(mine, rival["id"])  # antes de o resultado mexer nos rivais
+    why = _why(fighters, winners)
     revenge = _rivalry(me, mine, rival, theirs) if won and 1 not in winners else _rivalry(rival, theirs, me, mine) if 1 in winners and not won else None
     snaps = [{"pet": f["row"]["id"], "name": f["row"]["name"], "seed": f["row"]["seed"], "element": f["element"], "user": f["row"]["user_id"],
               "element2": f["element2"], "stage": stages[i], "form": f["state"]["form"], "style": f["state"]["style"],
@@ -3494,7 +3588,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
                            json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
-                                       "users": sorted({r["user_id"] for r, _ in people})})))
+                                       "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why})))
         link = f"#/inicio/bichinho?luta={cur.lastrowid}"
         also = f", com {names} na arena" if crowd else ""
         _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{also} e {'venceu' if won else 'perdeu'}.", now, link=link)
@@ -3553,7 +3647,7 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
                                         f.pop("quirks", None), f.pop("marks", None), f.pop("origin", None))
         mine = next((i for i, f in enumerate(data["fighters"]) if f["owner"] and f["owner"].get("id") == user.id), 0)
         out = {"id": row["id"], "at": row["at"], "arena": True, "mine": mine, "winner": row["winner"], "place": ARENA, "place_label": PLACES[ARENA]["label"],
-               "fighters": data["fighters"], "winners": data["winners"]}
+               "fighters": data["fighters"], "winners": data["winners"], "why": data.get("why"), "revenge": bool(data.get("revenge"))}
         if "replay" in data:  # a luta em tempo real (desde 16/11/2026)
             return out | {"replay": data["replay"]}
         return out | {"turns": data["turns"]}  # a de antes, por vezes

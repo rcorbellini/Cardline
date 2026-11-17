@@ -2200,7 +2200,70 @@ coisas:
   Os dois ficam no salão marcados como "virou fusão" e não entram em outra. Custa 2 cristais por estrela dos dois.
   Vem da síntese do Dragon Quest Monsters (as habilidades herdadas e o "+").
 
+## A arena: a revanche, o porquê da derrota e os equipamentos salvos (17/11/2026)
+
+O dono perguntou: "se eu estiver perdendo na arena, quais as opções que tenho para tentar voltar e ganhar de quem
+perdi? Consigo mudar itens e build?". Ele recusou a liga nivelada, porque o esforço do farm precisa aparecer em algum
+lugar.
+
+- **A revanche** (`pet.revenge_open`): é contra o rival que venceu ele mais vezes do que perdeu.
+  - Não gasta o desafio do dia. O limite de 3 por dia contra o mesmo bichinho continua.
+  - A vitória vale o dobro na liga.
+  - Fica marcada no registro da luta (`log.revenge`), sem coluna nova.
+- **Por que perdeu** (`pet._why`, `log.why`): fala de quem perdeu, entre quem desafiou e quem foi desafiado.
+  - **O jeito:** o triângulo, quando o do vencedor vence o dele.
+  - **O elemento.**
+  - **Os itens:** a soma do bônus nas forças, quando a do outro passa 20%.
+  - **O treino:** a soma das forças, quando a do outro passa 20%.
+
+  Junto vem o que tentar: o jeito que vence o do outro, elevar e refinar, treinar.
+- **Os equipamentos salvos** (`state.loadouts`, até 3): guardam o que ele veste, com um nome, e vestem tudo de uma vez.
+  O item que saiu do baú fica de fora, com aviso. Trocar de item é de graça; trocar de talento continua caro.
+
+**A validação do que pesa (17/11/2026).** Antes de mexer na experiência e nos talentos, o dono pediu números.
+
+- **Na arena** (`scripts/arena_balance.py`, 60 lutas cada): um bichinho de nível 60, com o kit de golpe e seis itens
+  raros de nível 300, contra o mesmo bichinho sem uma das coisas.
+
+  | O que muda | Vence |
+  |---|---|
+  | sem os talentos | 35% |
+  | sem as escolhas únicas | 28% |
+  | sem os dois | 12% |
+  | sem nenhum item | 0% |
+  | itens 100 níveis abaixo | 5% |
+  | itens comuns no lugar dos raros | 0% |
+  | itens épicos no lugar dos raros | 100% |
+  | o treino focado | 50% |
+  | 10 níveis a menos | 52% |
+
+- **Na defesa** (o Katu de verdade, no Pico): o muro é 1012.
+
+  | O que muda | Muro |
+  |---|---|
+  | sem os talentos e as escolhas únicas | 988 |
+  | sem nenhum item | 67 |
+  | itens 100 níveis abaixo | 893 |
+  | o treino em dobro | 1012 |
+  | 10 níveis a menos | 1012 |
+
+- **O porquê:** o item soma nas forças `raridade × (3 + 0,5 × nível do item)` na principal, mais as extras. Com seis
+  itens perto do nível 750, são uns 1.000 em cada força, contra 100 a 300 do treino.
+- **Conclusão:** o item decide quase tudo. O nível do bichinho e o treino quase não pesam: a experiência só abre
+  talentos e, da temporada 1 em diante, o teto do item. Os talentos e as escolhas únicas pesam na arena, mas uma
+  raridade de item a mais vale mais que todos eles juntos.
+- **Em aberto:** a proposta para o treino pesar está em "Em aberto".
+
 ## Em aberto (do dono)
+
+- **O treino pesar tanto quanto o item (17/11/2026, espera o dono):** pela validação acima, o bônus do item nas forças
+  engole o treino.
+  - **A proposta:** o bônus do item passa a ser uma porcentagem das forças treinadas, pela raridade (comum +10%, raro
+    +25%, épico +40%, lendário +60%, mais o refino), em vez de um número que cresce com o nível do item.
+  - **O efeito:** o item amplia o treino, em vez de substituir. O nível do bichinho volta a contar, porque as forças
+    crescem com ele. O poder do item na defesa (o multiplicador do golpe) fica como está, preso ao teto pelo nível.
+  - **Um teste antes:** rodar a mesma bateria (arena e defesa) para ver os novos pesos, mirando o treino em dobro em
+    perto de 70% na arena.
 
 - As regras do plano premium.
 - Se o registro de selados também pede a liberação para os parceiros.

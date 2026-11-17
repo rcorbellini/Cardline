@@ -570,7 +570,10 @@ bichinhos dos outros e, sem cuidado, **morre**.
   recuar. Contam as forças com o equipamento, o elemento, os talentos, as escolhas únicas e o efeito único dos itens.
   Quem tem laço luta do mesmo lado, vai no alvo do parceiro e faz o combo do par (e o laço cresce). A luta fica guardada
   para a reprise de quem entrou. São 5 desafios por dia, até 3 contra o mesmo bichinho. Quem desafia gasta energia; os outros nunca
-  perdem nada e ganham o troféu se vencerem.
+  perdem nada e ganham o troféu se vencerem. A **revanche** contra o rival que venceu ele mais vezes do que perdeu não
+  gasta o desafio do dia, e vencer vale o dobro na liga. A reprise diz **por que perdeu** (o triângulo dos jeitos, o
+  elemento, os itens, o treino) e o que tentar. Os **equipamentos salvos** (até 3, no painel do equipamento) vestem
+  tudo de uma vez: um de tanque, um de golpe, para trocar de jeito sem refazer os talentos.
 - **Diário e salão:** o diário guarda o que aconteceu (só você vê); o salão, os que morreram e os aposentados.
 - **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
   e **Desafiar**.
