@@ -8,10 +8,11 @@
 - **Tempo e morte** (`advance`): a comida e a alegria caem até zero. Com a comida no zero a saúde cai (a tristeza
   também adoece, mais devagar) e, bem cuidado, ele sara. Saúde no zero, ele morre; e morre de velhice quando a vida
   dele acaba. O dono é avisado antes (a fome, a doença, a velhice) pela varredura do servidor (`sweep`).
-- **Elemento:** não é fixo. Ele tem uma afinidade com cada elemento, que vem das cartas da pipeline de que nasceu, das
-  pipelines seguintes, do que come e de onde passa o tempo; o maior é o elemento dele e o segundo, quando chega perto,
-  aparece na cor. Cada elemento puxa uma força e segura outra, muda o que a rede sente (`tune`) e é forte contra dois
-  e fraco contra outros dois (`WHEEL`).
+- **Elemento:** a natureza é o elemento com que ele nasceu (as cores das cartas) e não muda: ela decide o poder, a
+  força que ele puxa e a que segura, o que a rede sente (`tune`), contra quem é forte e fraco (`WHEEL`) e as formas
+  raras. Quem nasce sem elemento desperta na primeira afinidade que chegar a `AFF_MIN`. A afinidade com cada elemento
+  (as cartas das pipelines seguintes, a comida, o rancho) decide o segundo elemento: a cor, o bônus menor no treino e o
+  tempero do poder.
 - **Formas:** ao virar jovem ele ganha a forma da força mais treinada; adulto, a marca do jeito como foi criado
   (mimado, disciplinado, arisco ou sereno); veterano, a segunda forma.
 - **Cuidar** (`act`): vários tipos de comida, de carinho, de bronca e de brincadeira. Cada bichinho gosta mais de uns
@@ -69,13 +70,13 @@ ELEMENTS = {
     "rocha": {"label": "Rocha", "pull": "defesa", "damp": "destreza", "tune": {"dor": .6, "novidade": .8},
               "text": "Aguenta a dor: adoece mais devagar.", "colors": ("Steel", "C", "Metal", "Colorless")},
     "neutro": {"label": "Sem elemento", "pull": None, "damp": None, "tune": {}, "colors": (),
-               "text": "Ainda não puxou para nenhum elemento: as pipelines, a comida e os lugares decidem."},
+               "text": "Ainda não despertou: a primeira afinidade que chegar a 6 (a comida, as cartas das pipelines, o rancho) vira a natureza dele, para sempre."},
 }
 ELEMENT_OF = {color: key for key, e in ELEMENTS.items() for color in e["colors"]}
 WHEEL = ("brasa", "folha", "rocha", "raio", "mare", "sombra")  # cada um é forte contra os dois seguintes da roda
 AFF_MIN = 6.0  # a afinidade que faz um elemento valer
-AFF_SWAP = 1.2  # outro elemento só toma o lugar quando passa do atual nesta proporção
-AFF_SECOND = .4  # o segundo elemento aparece a partir desta fração do primeiro
+AFF_SWAP = 1.2  # outro segundo elemento só toma o lugar quando passa do atual nesta proporção
+AFF_SECOND_MIN = 3.6  # a afinidade que faz aparecer o segundo elemento
 PULL, DAMP, PULL2 = 1.3, .75, 1.12  # o quanto o treino rende na força puxada, na segurada e na puxada pelo segundo
 LEVEL_A, LEVEL_B = 1.8, 1.75  # a experiência do nível n é LEVEL_A · n^LEVEL_B: cada nível pede um pouco mais
 LEVEL_GAIN = 1  # o que cada nível dá em todas as forças
@@ -977,25 +978,35 @@ def _open(row: sqlite3.Row, now: float) -> dict:
     return advance(_stored(row, now), now, row["element"])
 
 
+def _the(element: str) -> str:
+    return f"{'o' if element == 'raio' else 'a'} {ELEMENTS[element]['label']}"
+
+
 def _element(row: sqlite3.Row, state: dict) -> str:
-    """O elemento de agora, pela afinidade: o atual só perde o lugar para um que o passe com folga. Atualiza o segundo
-    elemento no estado."""
+    """A natureza (o elemento com que nasceu) não muda: ela é a identidade dele. Só quem nasceu sem elemento desperta,
+    quando a primeira afinidade chega a `AFF_MIN`, e daí fica. A afinidade decide o segundo elemento (a cor, o bônus menor
+    no treino e o tempero do poder), que só troca quando outro passa o atual com folga. Atualiza o segundo no estado."""
     aff = {k: v for k, v in state["aff"].items() if k in WHEEL and v > 0}
-    current = row["element"] if row["element"] in ELEMENTS else "neutro"
+    nature = row["element"] if row["element"] in ELEMENTS else "neutro"
     top = max(aff, key=lambda k: (aff[k], k), default=None)
-    if top and aff[top] >= AFF_MIN and top != current and aff[top] > aff.get(current, 0.0) * AFF_SWAP:
-        current = top
-    rest = sorted((k for k in aff if k != current), key=lambda k: (-aff[k], k))
-    second = rest[0] if rest and current != "neutro" else None
-    state["element2"] = second if second and aff[second] >= max(AFF_MIN * .6, aff.get(current, 0.0) * AFF_SECOND) else None
-    return current
+    if nature == "neutro" and top and aff[top] >= AFF_MIN:
+        nature = top
+    if nature == "neutro":
+        state["element2"] = None
+        return nature
+    rest = sorted((k for k in aff if k != nature and aff[k] >= AFF_SECOND_MIN), key=lambda k: (-aff[k], k))
+    second, had = (rest[0] if rest else None), state.get("element2")
+    if second and had in aff and had != nature and aff[had] >= AFF_SECOND_MIN and aff[second] <= aff[had] * AFF_SWAP:
+        second = had  # o segundo de agora só perde o lugar com folga (senão cada biscoito trocaria a cor)
+    state["element2"] = second
+    return nature
 
 
 def _save(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> str:
-    """Grava o estado, o elemento (que a afinidade pode ter mudado, com a linha no diário) e o lugar. Devolve o elemento."""
+    """Grava o estado, o elemento (o despertar de quem nasceu sem, com a linha no diário) e o lugar. Devolve o elemento."""
     element = _element(row, state)
     if element != row["element"]:
-        _event(con, row, "element", f"{row['name']} mudou de elemento: agora é de {ELEMENTS[element]['label']}.", now)
+        _event(con, row, "element", f"{row['name']} despertou para {_the(element)}: é a natureza dele, para sempre.", now)
     con.execute("UPDATE pets SET state = ?, updated_at = ?, element = ?, place = ? WHERE id = ?",
                 (json.dumps(state), _iso(now), element, state["place"], row["id"]))
     return element
@@ -1407,6 +1418,38 @@ def _ranch_seed(con: sqlite3.Connection, user_id: int) -> int:
     """A semente do próximo ovo do rancho da pessoa (o que não vem de pipeline): muda a cada bichinho que ela teve."""
     count = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ?", (user_id,)).fetchone()[0]
     return zlib.crc32(f"ovo:{user_id}:{count}".encode())
+
+
+def birth_element(con: sqlite3.Connection, row: sqlite3.Row) -> str:
+    """O elemento com que ele nasceu, refeito das cartas: as escolhidas no gacha ou, nos de antes do gacha, a pipeline
+    toda. Sem as cartas, "neutro"."""
+    ids = [c["id"] for c in json.loads(row["state"]).get("cards") or [] if c.get("id")]
+    if ids:
+        return species(con, ids)["element"]
+    run = con.execute("SELECT * FROM runs WHERE id = ?", (row["run_id"],)).fetchone() if row["run_id"] else None
+    disc = _disc(con, run) if run else None
+    return disc["element"] if disc else "neutro"
+
+
+def restore_natures(con: sqlite3.Connection, now: float | None = None, dry: bool = False) -> list[dict]:
+    """Uma vez, na chegada da natureza (16/11/2026): o elemento deixou de mudar com a afinidade, e os bichinhos vivos que
+    tinham mudado voltam ao de nascimento (a afinidade fica e decide o segundo). Quem nasceu sem elemento, ou de quem não
+    dá para refazer as cartas, fica com o de agora (o despertar dele já aconteceu). Devolve o que mudou."""
+    now, changed = _ts(now), []
+    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL ORDER BY id").fetchall():
+        birth = birth_element(con, row)
+        if birth == "neutro" or birth == row["element"]:
+            continue
+        changed.append({"pet": row["id"], "name": row["name"], "from": row["element"], "to": birth})
+        if dry:
+            continue
+        state = json.loads(row["state"])
+        state["element2"] = None  # refeito pela afinidade na próxima leitura
+        with con:
+            con.execute("UPDATE pets SET element = ?, state = ? WHERE id = ?", (birth, json.dumps(state), row["id"]))
+            _event(con, row, "element", f"{row['name']} voltou à natureza dele, {_the(birth)}: o elemento com que nasceu não muda mais. "
+                   "A afinidade agora decide o segundo elemento.", now)
+    return changed
 
 
 def species(con: sqlite3.Connection, card_ids: list[str]) -> dict:

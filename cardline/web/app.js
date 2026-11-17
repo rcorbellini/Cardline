@@ -1056,8 +1056,8 @@ function renderRankings() {
 }
 
 // ---- o bichinho: o mascote da conta (docs/decisoes.md, "O bichinho") ----
-// Nasce de uma pipeline (as cores das cartas dão o primeiro elemento), pede cuidado, adoece e morre, treina seis forças
-// em mini jogos, muda de forma e de elemento, viaja entre os lugares e encontra neles os bichinhos das outras contas.
+// Nasce de uma pipeline (as cores das cartas dão a natureza, o elemento que não muda), pede cuidado, adoece e morre, treina seis forças
+// em mini jogos, muda de forma e de segundo elemento, viaja entre os lugares e encontra neles os bichinhos das outras contas.
 // Quem decide o que ele faz é uma rede pequena de neurônios, que roda no servidor (petbrain.py): a página só mostra a
 // atividade dela. O desenho dele também vem pronto, em quadros de 16×16 (petart.py); o cenário de cada lugar é desenhado
 // aqui, pixel a pixel. As cores do bichinho e do cenário são conteúdo, como a imagem de uma carta.
@@ -4879,7 +4879,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
   ];
   const sheet = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ficha</h3></div>
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <p class="kvnote">O elemento muda com o que ele come, com os lugares onde fica e com as cartas das pipelines. A forma muda a cada fase.</p></section>`;
+      <p class="kvnote">O primeiro elemento é a natureza dele: vem das cartas de que nasceu e não muda (o poder, a força que ele puxa, as formas raras). O segundo vem da afinidade, com o que ele come, as cartas das pipelines e o rancho: dá a cor e o tempero do poder. A forma muda a cada fase.</p></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
       <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca. Dois ovos quase nunca saem iguais.</p></section>`;
@@ -5758,7 +5758,7 @@ function renderPet() {
       <small>${d.mine ? 'O bichinho nasce de uma pipeline sua.' : `@${esc(S.viewAs?.handle)} ainda não chocou o próximo ovo.`}</small></div></div>`);
     patch($('#pet-hud'), petHudHtml(d));
     patch($('#pet-under'), `<p class="petsay">${gone ? `${esc(gone.name)} ${petFate(gone)}. ${d.mine ? 'O próximo ovo herda um décimo das forças dele.' : ''}`
-      : 'As cores das cartas dão o primeiro elemento dele, e o booster inteiro, as forças do começo.'}</p>`);
+      : 'As cores das cartas dão a natureza dele (o elemento que não muda), e o booster inteiro, as forças do começo.'}</p>`);
     $('#pet-scene').setAttribute('aria-label', gone ? `O rancho, com a lembrança de ${gone.name}` : 'O ovo escolhido, no rancho');
     if (d.mine) { if (patch(pane, petHatchHtml(d)) && PET.name != null) $('#pet-name').value = PET.name; }  // o nome que a pessoa já digitou fica
     else patch(pane, petHallHtml(d));

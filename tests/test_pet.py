@@ -440,30 +440,35 @@ def test_a_pet_from_the_first_version_comes_back_fed_with_health_and_at_least_a_
 
 # --- os elementos ---------------------------------------------------------------------------------
 
-def test_the_element_follows_what_the_pet_eats_where_it_stays_and_the_pipelines(settings, people, monkeypatch):
+def test_the_nature_stays_and_the_affinity_decides_the_second_element(settings, people, monkeypatch):
     monkeypatch.setattr(pet, "weather", lambda place, ts: "vento")  # um tempo de que nenhum destes gosta ou desgosta
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     info = pet.view(con, boss.id, boss, now=T0)["pet"]
     assert (info["element"], info["element_info"]["strong"], info["affinity"]) == ("neutro", [], [])
-    # três pimentas: afinidade com a Brasa, que vira o elemento dele (com a linha no diário)
+    # três pimentas: quem nasceu sem elemento desperta na primeira afinidade que chega a 6 (com a linha no diário)
     for k in range(3):
         patch_state(con, pet_id, food=40.0, items={"pimenta": 1})
         out = pet.act(con, boss.id, "comer", "pimenta", now=T0 + k)
         assert "afinidade com Brasa" in out["text"]
     assert row_of(con, pet_id)["element"] == "brasa" and state_of(con, pet_id)["aff"] == {"brasa": 6.0}
-    assert diary(con, pet_id, "element") == ["Bolota mudou de elemento: agora é de Brasa."]
+    assert diary(con, pet_id, "element") == ["Bolota despertou para a Brasa: é a natureza dele, para sempre."]
     info = pet.view(con, boss.id, boss, now=T0 + 10)["pet"]
     assert info["element_info"] | {"text": ""} == {"key": "brasa", "label": "Brasa", "text": "", "pull": "Força", "damp": "Defesa",
                                                    "strong": ["Folha", "Rocha"], "weak": ["Maré", "Sombra"]}
     assert [s["key"] for s in info["stats"] if s["pull"]] == ["forca"] and [s["key"] for s in info["stats"] if s["damp"]] == ["defesa"]
     assert info["affinity"] == [{"key": "brasa", "label": "Brasa", "value": 6}]
-    # outro elemento só toma o lugar quando passa com folga; antes disso ele aparece como o segundo (na cor)
+    # a natureza não muda, nem com outra afinidade bem maior: a outra vira o segundo elemento (na cor)
     before = info["sprite"]["palette"]
-    patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 7.0})
+    patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 30.0})
     info = pet.view(con, boss.id, boss, now=T0 + 20)["pet"]
     assert (info["element"], info["element2"], info["element2_label"]) == ("brasa", "mare", "Maré")
-    assert info["sprite"]["palette"] != before
+    assert info["sprite"]["palette"] != before and row_of(con, pet_id)["element"] == "brasa"
+    # o segundo só troca com folga: a Sombra empatada não tira a Maré; passando 20%, tira
+    patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 30.0, "sombra": 33.0}, element2="mare")
+    assert pet.view(con, boss.id, boss, now=T0 + 21)["pet"]["element2"] == "mare"
+    patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 30.0, "sombra": 37.0})
+    assert pet.view(con, boss.id, boss, now=T0 + 22)["pet"]["element2"] == "sombra"
     # passar o tempo na praia dá algas, mas não afinidade: quem joga junto fica no mesmo lugar, e o elemento é escolha
     patch_state(con, pet_id, aff={"brasa": 6.0, "mare": 6.0}, food=100.0, joy=100.0, energy=100.0)
     assert "praia" in pet.act(con, boss.id, "ir", "praia", now=T0 + 30)["text"]
@@ -530,13 +535,21 @@ def test_the_cards_of_a_pipeline_pull_the_element_and_come_as_food_and_coins(set
         con.execute("UPDATE runs SET status = 'running' WHERE id = ?", (running,))
     mood = pet.view(con, boss.id, boss)["pet"]["mood"]
     assert (mood["express"], mood["watching"]) == ("observa", running) and f"#{running}" in mood["text"]
-    # muitas pipelines de aço: a afinidade com a Rocha passa a da Brasa, e o elemento dele muda
+    # muitas pipelines de aço: a afinidade com a Rocha passa a da Brasa, mas a natureza fica; a Rocha vira o segundo
     with con:
         con.execute("UPDATE runs SET status = 'done' WHERE id = ?", (running,))
     patch_state(con, pet_id, aff={"brasa": 8.0, "rocha": 9.5})
     done_run(settings, con, boss.id, [("steel_1", .1), ("steel_2", .2), ("steel_1", .1)], name="f.mp4")
-    assert pet.view(con, boss.id, boss)["pet"]["element"] == "rocha"
-    assert "agora é de Rocha" in diary(con, pet_id, "element")[-1]
+    info = pet.view(con, boss.id, boss)["pet"]
+    assert (info["element"], info["element2"]) == ("brasa", "rocha") and not diary(con, pet_id, "element")
+    # quem tinha mudado de elemento pela regra de antes volta ao de nascimento, uma vez, com a afinidade guardada
+    with con:
+        con.execute("UPDATE pets SET element = 'rocha' WHERE id = ?", (pet_id,))
+    assert pet.restore_natures(con, dry=True) == [{"pet": pet_id, "name": "Faísca", "from": "rocha", "to": "brasa"}]
+    assert row_of(con, pet_id)["element"] == "rocha"  # a prévia não grava
+    pet.restore_natures(con, now=T0)
+    assert row_of(con, pet_id)["element"] == "brasa" and state_of(con, pet_id)["aff"]["rocha"] > 9.5
+    assert "voltou à natureza dele, a Brasa" in diary(con, pet_id, "element")[-1] and pet.restore_natures(con) == []
     # o elemento muda a cor e o enfeite; o corpo é o do nascimento
     born = state_of(con, pet_id)["body"]
     assert born == petart.body_of(row_of(con, pet_id)["seed"], "brasa") and pet.view(con, boss.id, boss)["pet"]["sprite"]["body"] == born

@@ -393,9 +393,11 @@ bichinhos dos outros e, sem cuidado, **morre**.
   estão no mesmo lugar ocupam os outros três postos, e quem ajuda ganha uma moeda por nível (até dez por dia em cada
   lugar de cada amigo). Cada lugar tem o seu
   nível e o seu recorde, por conta, e eles ficam quando o bichinho se vai.
-- **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra, e não é fixo. Ele tem uma afinidade com cada um, que vem das
-  cartas das pipelines, do que come e de onde passa o tempo; o maior é o elemento dele, e o segundo, quando chega perto,
-  aparece na cor. Cada elemento puxa uma força no treino e segura outra, muda o que ele sente (o de Brasa liga menos para
+- **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra. O primeiro é a **natureza**: vem das cores das cartas de que
+  ele nasceu e não muda (quem nasce sem elemento desperta na primeira afinidade que chega a 6, e daí fica). Ela decide o
+  poder, a força que ele puxa, contra quem é forte e as formas raras. O **segundo** vem da afinidade, que sobe com as
+  cartas das pipelines, a comida e o rancho (ficar num lugar não dá): aparece na cor, dá um bônus menor no treino e o
+  tempero do poder, e só troca quando outro passa o atual com folga. Cada elemento puxa uma força no treino e segura outra, muda o que ele sente (o de Brasa liga menos para
   a bronca, o de Folha sente menos fome) e é forte contra dois e fraco contra outros dois.
 - **Níveis:** a experiência conta em níveis, e cada nível pede um pouco mais que o anterior. Ela sobe com o treino
   (+6 completo, +3 sem completar), as brincadeiras (+2), as pipelines (+8), as lutas (+6, +3 perdendo) e cada nível

@@ -254,8 +254,9 @@ As migrações ficam em `db.MIGRATIONS` e rodam em `db.connect`. Os backups ante
   aponta para `settings.images_dir`), `state.fed` (a média da barra de comida, em `advance`) e `state.deeds.defense` (o
   recorde dele na defesa, em `petdefense._reward`). `marks(state)` tira daí a história que o desenho mostra (as
   cicatrizes pelas `losses`, a barriga ou o magrinho, a medalha), e `rhythm` o ritmo da cena (vai em `habits`).
-- **O elemento** é a maior afinidade (`state.aff`; `_element`, com folga para não ficar trocando) e fica também na
-  coluna `pets.element`. O segundo (`element2`) entra na paleta. `ELEMENTS` diz a força que cada um puxa e segura e o
+- **O elemento** (a natureza) é o de nascimento, na coluna `pets.element`, e não muda (`_element`; só o nascido sem
+  elemento desperta, na primeira afinidade que chega a `AFF_MIN`). A afinidade (`state.aff`) decide o segundo
+  (`element2`, com folga para não ficar trocando), que entra na paleta, no treino e no tempero do poder. `ELEMENTS` diz a força que cada um puxa e segura e o
   que muda nos sentidos da rede (`tune`); `WHEEL` e `edge` dizem quem vence quem.
 - **As formas** (`_grow`): a fase vem da experiência; a forma (jovem), a marca da criação (adulto, `_style`) e a
   segunda forma (veterano) ficam no estado e mudam o desenho.

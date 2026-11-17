@@ -1571,8 +1571,11 @@ A segunda rodada (o dono testou a primeira no ar e pediu mais jogo). O que foi d
 - **Raramente dois iguais:** a semente decide o corpo, as orelhas, a cauda, a estampa e as cores, e também o que não se
   vê: o talento em cada força (de 0,6 a 1,6), o temperamento, os gostos e quanto ele vive. Dois ovos da mesma pipeline
   continuam iguais (é a graça do "disco"), mas a criação os separa: o elemento, as formas e a rede mudam com o cuidado.
-- **O elemento muda.** Ele é a maior afinidade (as cartas das pipelines, a comida, o rancho), com folga para não ficar
-  trocando a cada biscoito. Seis elementos numa roda: cada um é forte contra os dois seguintes e fraco contra os dois
+- **A natureza não muda** (16/11/2026, pedido do dono: "o elemento de nascimento poder ser totalmente ignorado faz
+  perder a identidade do nascimento"). Antes o elemento era a maior afinidade e trocava; agora o de nascimento fica
+  (o poder, a força puxada, a roda, as formas raras), e a afinidade (as cartas das pipelines, a comida, o rancho) decide
+  só o segundo elemento, com folga para não ficar trocando a cada biscoito. O nascido sem elemento desperta uma vez.
+  Os vivos que tinham mudado voltaram ao de nascimento (`pet.restore_natures`), com a afinidade guardada. Seis elementos numa roda: cada um é forte contra os dois seguintes e fraco contra os dois
   anteriores, puxa uma força, segura outra e muda o que ele sente.
 - **O lugar não dá afinidade** (16/11/2026). Dava 1 a cada 2 h, sem teto, e quem joga junto fica no mesmo lugar (a
   defesa, a ajuda): todo mundo acabava com o mesmo elemento, sem ter escolhido. O lugar segue dando a comida de lá.
