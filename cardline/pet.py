@@ -2218,7 +2218,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                         "rivals": sorted(({"pet": int(k), **v} for k, v in (state.get("rivals") or {}).items()), key=lambda r: (-r["lost"], r["name"]))[:6],
                         "levels": [{"combos": n, "label": label} for n, label in BONDS]}
         pet["gear"] = [petgear.describe(i, row["element"]) for i in item]
-        pet["loadout"] = {"power": round(petgear.power(item, row["element"]), 2),
+        pet["loadout"] = {"power": round(petgear.power(item, row["element"]), 2), "rating": petgear.rating(petgear.power(item, row["element"])),
                           "bonus": [{"stat": k, "label": STAT_LABELS[k].lower(), "value": v} for k, v in extra.items()],
                           "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]}
         pet["chest"] = con.execute("SELECT COUNT(*) FROM pet_gear WHERE user_id = ?", (owner_id,)).fetchone()[0]

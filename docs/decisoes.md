@@ -2029,7 +2029,16 @@ bilhões) não diziam nada.
   com a **pedra de proteção** (5% nos chefões da defesa, uma no chefão de evento; nas etapas 5, dos graus dos chefões). O
   baú cheio não deixa mais o item sumir: o pior comum ou incomum fora de uso vira pó, e sem nenhum, o item novo vira pó,
   com a linha no diário (o achado da outra sessão). O pó e a pedra são da conta (`pet_mats`), como o baú.
-- As etapas 4 a 8: a fazer, nesta ordem.
+- **Etapa 4, ritmo — feita (16/11/2026).** O item só cai no chefão da defesa (de dez em dez níveis; `GEAR_DROP` 0), e quem
+  segura um nível acha item quase nunca (`FARM_GEAR` .004). O item cresce **1,06 por nível** (era 1,07; o monstrinho
+  continua 1,075): o item achado no nível alto sozinho não acompanha mais. Raridade: épico 1,5% e lendário 0,15% (eram
+  4,2% e 0,8%; o chefão tira o comum e dobra o resto), com a **garantia** de um épico a cada 40 itens de chefão sem
+  nenhum (`pet_mats` "pity"); o ferreiro vende épico em 2% do estoque. O poder aparece legível: **"poder 95"** (dez vezes
+  o logaritmo; dez a mais é dez vezes mais forte). Medido com um bichinho sozinho na Praça, só com os itens: antes chegava
+  ao nível 200 em 48 h; agora para entre o 100 e o 120 em 37 h, e o resto (o refino, os talentos, o treino, o grupo, as
+  relíquias) leva adiante. Os itens de antes valem menos com o crescimento novo: quem está no nível 400 segura o nível
+  dele até a temporada recomeçar (etapa 7).
+- As etapas 5 a 8: a fazer, nesta ordem.
 
 ## Em aberto (do dono)
 

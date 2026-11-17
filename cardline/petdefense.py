@@ -845,11 +845,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
 OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque": "do Bosque", "pico": "do Pico", "gruta": "da Gruta",
       "pedreira": "da Pedreira", "forte": "do Forte", "pantano": "do Pântano", "geleira": "da Geleira", "dunas": "das Dunas",
       "cidadela": "da Cidadela", "abismo": "do Abismo"}
-GEAR_DROP = .1  # a chance de equipamento num nível novo (o chefão sempre dá)
+GEAR_DROP = 0.0  # a chance de equipamento num nível novo: desde 16/11/2026, só o chefão (de dez em dez) dá
 FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
 BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
 ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
-FARM_GEAR = .02  # a chance de equipamento a cada recompensa de quem segura o nível
+FARM_GEAR = .004  # a chance de equipamento a cada recompensa de quem segura o nível
 STONE_BOSS = .05  # a chance da pedra de proteção num chefão da defesa (o de evento sempre dá uma)
 CAPSULE_BOSS = .3  # a chance de uma cápsula da máquina do rancho no chefão da defesa (o do evento sempre dá uma)
 
@@ -1153,6 +1153,14 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
         item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None)
+        if boss:  # a garantia: tantos chefões sem épico, e o próximo é épico
+            if item["rarity"] in ("epico", "lendario"):
+                con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (row["user_id"],))
+            elif petgear.mats(con, row["user_id"]).get("pity", 0) + 1 >= petgear.PITY:
+                item["rarity"] = "epico"
+                con.execute("DELETE FROM pet_mats WHERE user_id = ? AND key = 'pity'", (row["user_id"],))
+            else:
+                petgear.give(con, row["user_id"], "pity", 1)
         item_id = petgear.add(con, row["user_id"], item, f"defesa:{place}:{level}", at)
         if item_id is None and item["rarity"] not in ("comum", "incomum"):  # o baú cheio: o item virou pó (avisa, não some à toa)
             pet._event(con, row, "gear", f"O baú estava cheio: {petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()}) virou "

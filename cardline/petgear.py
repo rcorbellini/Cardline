@@ -24,6 +24,7 @@ O nome sai das partes: "Coroa de ouro da Sombra", "Luvas de couro". As moedas s�
 
 from __future__ import annotations
 
+import math
 import random
 import sqlite3
 from datetime import datetime
@@ -79,13 +80,16 @@ for _k in ("eco", "persiste"):
 EFFECTS["muralha"]["build"] = "tanque"
 # os itens achados antes de 16/11/2026 tiram o efeito da semente nestas listas (como era): o efeito deles não muda
 LEGACY = {"epico": ("furia", "passo", "mira", "eco", "persiste", "braco"), "lendario": ("dragao", "tormenta", "muralha", "gemeo")}
-RARITIES = {  # o peso no sorteio (em mil), o quanto multiplica o bônus e o poder, e quantos bônus a mais
-    "comum": {"label": "Comum", "weight": 560, "power": 1.0, "extras": 0},
-    "incomum": {"label": "Incomum", "weight": 270, "power": 1.25, "extras": 1},
-    "raro": {"label": "Raro", "weight": 120, "power": 1.6, "extras": 1},
-    "epico": {"label": "Épico", "weight": 42, "power": 2.1, "extras": 2},
-    "lendario": {"label": "Lendário", "weight": 8, "power": 2.8, "extras": 3},
+RARITIES = {  # o peso no sorteio (em dez mil), o quanto multiplica o bônus e o poder, e quantos bônus a mais. O ritmo de
+    # 16/11/2026: o épico de 4,2% para 1,5% e o lendário de 0,8% para 0,15% (o chefão tira o comum e dobra o resto), com
+    # a garantia de um épico a cada `PITY` itens de chefão sem nenhum
+    "comum": {"label": "Comum", "weight": 6000, "power": 1.0, "extras": 0},
+    "incomum": {"label": "Incomum", "weight": 2800, "power": 1.25, "extras": 1},
+    "raro": {"label": "Raro", "weight": 1035, "power": 1.6, "extras": 1},
+    "epico": {"label": "Épico", "weight": 150, "power": 2.1, "extras": 2},
+    "lendario": {"label": "Lendário", "weight": 15, "power": 2.8, "extras": 3},
 }
+PITY = 40
 ORDER = tuple(RARITIES)
 MATERIALS = {  # o material de cada raridade: o nome e as três cores (a escura, a cor e a clara)
     "comum": (("de couro", "#4a2c18", "#8e5a34", "#c98f5c"), ("de pano", "#33344a", "#646a8a", "#a3a9c9"),
@@ -99,7 +103,7 @@ GEMS = {"brasa": "#ff5a3a", "mare": "#3ab4ff", "folha": "#5adc5a", "raio": "#ffe
 GEM_NONE = "#f2f2ff"
 OF_ELEMENT = {"brasa": "da Brasa", "mare": "da Maré", "folha": "da Folha", "raio": "do Raio", "sombra": "da Sombra",
               "rocha": "da Rocha"}
-GROWTH = 1.07  # o quanto o poder cresce por nível
+GROWTH = 1.06  # o quanto o poder cresce por nível (era 1,07; o monstrinho cresce 1,075: o item sozinho não acompanha mais)
 # a forja (16/11/2026, o dono: "desmanchar itens e forjar melhoria com chance de perder o item conforme vai melhorando"):
 # o refino vai do +1 ao +15, separado do nível (o de onde o item caiu). Cada + multiplica o poder e soma nos bônus; até o
 # +5 nunca falha; do +6 ao +9 a falha volta um; do +10 em diante a falha pode partir o item (metade das vezes), a não ser
@@ -219,6 +223,11 @@ def bonus(item) -> dict[str, int]:
     return out
 
 
+def rating(power: float) -> int:
+    """O poder legível: dez vezes o logaritmo (cada dez a mais é dez vezes mais forte). "Poder 95" em vez de ×3 bilhões."""
+    return round(10 * math.log10(max(1.0, power)))
+
+
 def refine_of(item) -> int:
     v = _col(item, "refine")
     return 0 if v is _MISSING or not v else int(v)
@@ -243,7 +252,7 @@ def power(item, element: str | None = None) -> float:
 
 
 STOCK = 4  # quantos itens o ferreiro da feira tem por dia
-STOCK_ODDS = {"comum": 50, "incomum": 30, "raro": 15, "epico": 5}  # o lendário não se vende: só se acha
+STOCK_ODDS = {"comum": 53, "incomum": 30, "raro": 15, "epico": 2}  # o lendário não se vende: só se acha
 
 
 def stock(user_id: int, day: str, level: int) -> list[dict]:
@@ -313,7 +322,7 @@ def describe(item, element: str | None = None) -> dict:
             "name": name(item), "rarity": item["rarity"], "rarity_label": RARITIES[item["rarity"]]["label"], "level": item["level"],
             "element": item["element"], "stat": KINDS[item["kind"]]["stat"],
             "bonus": [{"stat": s, "label": STAT_LABELS[s], "value": v} for s, v in add.items()],
-            "power": round(_one_power(item, element), 2), "match": bool(element and item["element"] == element),
+            "power": round(_one_power(item, element), 2), "rating": rating(_one_power(item, element)), "match": bool(element and item["element"] == element),
             "colors": colors(item), "pet_id": item["pet_id"], "refine": refine_of(item), "next": refine_info(item), "scrap": scrap_value(item),
             "scrap_po": scrap_po(item),
             "source": item["source"]}

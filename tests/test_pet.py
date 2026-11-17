@@ -2662,3 +2662,25 @@ def test_the_forge_refines_up_to_15_and_from_the_tenth_a_failure_can_break_the_i
     with con:
         assert petgear.full(con, boss.id) and petgear.add(con, boss.id, item, "teste", T0) is None
     assert petgear.mats(con, boss.id)["po"] == before + petgear.scrap_po(item)
+
+
+def test_the_pace_items_only_from_bosses_rarer_and_a_legible_power(settings, people):
+    """O ritmo: o item só cai no chefão (de dez em dez), cresce menos que o monstrinho, é mais raro e tem garantia."""
+    assert petdefense.GEAR_DROP == 0 and petgear.GROWTH < petdefense.GROWTH
+    total = sum(r["weight"] for r in petgear.RARITIES.values())
+    assert petgear.RARITIES["epico"]["weight"] / total == pytest.approx(.015) and petgear.RARITIES["lendario"]["weight"] / total == pytest.approx(.0015)
+    assert (petgear.rating(1.0), petgear.rating(10.0), petgear.rating(3.2e9)) == (0, 10, 95)
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    row, state = row_of(con, pid), state_of(con, pid)
+    d = {"user_id": boss.id, "place": "praca", "level": 1, "best": 0, "state": {}}
+    fighters = [petdefense.fighter(row, state | {"place": "praca"}, None, T0, True, "praca")]
+    gift = len(petgear.items(con, boss.id))  # o presente de quem choca o primeiro ovo
+    with con:
+        for level in range(1, 10):  # os níveis comuns não dão item
+            petdefense._reward(con, row, state, d | {"level": level}, fighters, T0 + level)
+        assert len(petgear.items(con, boss.id)) == gift
+        for k in range(petgear.PITY):  # de dez em dez, o chefão dá; a garantia traz o épico
+            petdefense._reward(con, row, state, d | {"level": 10 * (k + 1)}, fighters, T0 + 100 + k)
+    rarities = [i["rarity"] for i in petgear.items(con, boss.id)][gift:]
+    assert len(rarities) == petgear.PITY and {"epico", "lendario"} & set(rarities)
