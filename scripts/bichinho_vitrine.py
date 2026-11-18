@@ -1,0 +1,138 @@
+"""A vitrine dos desenhos do bichinho que moram na página (app.js), em PNG, ampliados e com o nome de cada um.
+
+O petart.py tem a folha dele (scripts/bichinho_folha.py). O resto da arte (as cenas, os monstrinhos, os chefões, as
+coisas do cenário, os itens do rancho, as comidas, o equipamento, os ícones e os mapas) é desenhado pelo app.js num
+canvas: aqui a página do servidor de teste pinta cada desenho sozinho, parado (quadro 0), e o script monta a folha.
+Desenho que dá erro aparece na saída de texto, com a mensagem.
+
+    uv run python scripts/qa_server.py "$SCRATCH/qa" > "$SCRATCH/qa.log" 2>&1 &
+    uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte monstros
+    uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte cenas --largura 195
+    uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas
+
+As partes: cenas, monstros, especies, chefoes, coisas, rancho, comidas, equipamento, icones e mapas. A cena sai sem os
+bichinhos, o tempo e a noite: é o cenário parado, do jeito que a página guarda. O PNG se olha com a ferramenta de
+leitura.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import io
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qa_shots import COOKIE, session  # noqa: E402
+
+PARTS = ("cenas", "monstros", "especies", "chefoes", "coisas", "rancho", "comidas", "equipamento", "icones", "mapas")
+# o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
+PAINT = r"""
+([part, W]) => {
+  const out = [], els = ['brasa', 'mare', 'folha', 'raio', 'sombra', 'rocha'];
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const add = (name, fn) => { try { const c = fn(); if (c) out.push({ name, url: c.toDataURL() }); } catch (e) { out.push({ name, error: String(e && e.message || e) }); } };
+  const glyph = rows => { const c = mk(rows[0].length, rows.length), x = c.getContext('2d'); x.fillStyle = '#f4f4f4';
+    rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') x.fillRect(i, j, 1, 1); })); return c; };
+  if (part === 'cenas') for (const key of Object.keys(PET_SCENES)) add(key, () => {
+    const c = mk(W, PET_H), x = c.getContext('2d'), s = PET_SCENES[key];
+    PET.ground = null;
+    x.drawImage(petGround(key, W), 0, 0);
+    for (const o of petLayout(key, W).sort((a, b) => a.y - b.y)) {
+      if (o.decor) PET_DECOR_ART[o.kind](x, o.x, o.y, null);
+      else if (PET_LIVE.has(o.kind)) PET_PROPS[o.kind](x, o.x, o.y, s, o.r, 0);
+      else x.drawImage(petPropCanvas(o.kind, key, s, o.r), o.x - 32, o.y - 60);
+    }
+    if (s.front) x.drawImage(petFront(key, W), 0, 0);
+    return c;
+  });
+  if (part === 'monstros') for (const kind of Object.keys(PET_MON)) for (const el of els) add(`${kind} ${el}`, () => petMonster(kind, el, '', 0));
+  if (part === 'especies') for (const [place, kinds] of Object.entries(PET_SKINS)) for (const kind of Object.keys(kinds)) add(`${place}.${kind}`, () => petMonster(kind, 'rocha', '', 0, `${place}.${kind}`));
+  if (part === 'chefoes') for (const key of Object.keys(PET_BOSS_ART)) add(key, () => petBossCv(key, 1, 0, 1, 1, false, false, 0));
+  if (part === 'coisas') for (const kind of Object.keys(PET_PROPS)) add(kind, () => {
+    const c = mk(64, 64); PET_PROPS[kind](c.getContext('2d'), 32, 60, PET_SCENES.rancho, .35, 0); return c; });
+  if (part === 'rancho') for (const key of Object.keys(PET_DECOR_ART)) add(key, () => {
+    const c = mk(40, 40); PET_DECOR_ART[key](c.getContext('2d'), 20, 37, null); return c; });
+  if (part === 'comidas') for (const key of Object.keys(PET_FOODS)) add(key, () => petFoodCanvas(key));
+  if (part === 'equipamento') for (const [kind, shapes] of Object.entries(PET_GEAR_ART)) shapes.forEach((draw, i) => add(`${kind} ${i}`, () => {
+    const c = mk(12, 12); draw(c.getContext('2d'), ['#7a4e1a', '#c8902e', '#f2d27a', '#3ac0f0']); return c; }));
+  if (part === 'icones') {
+    for (const [k, rows] of Object.entries(PET_ICONS)) add(`menu ${k}`, () => glyph(rows));
+    for (const [k, rows] of Object.entries(PET_SKILL_ICONS)) add(`talento ${k}`, () => glyph(rows));
+  }
+  if (part === 'mapas') { add('o vale', () => petMapPaint(W)); add('a fronteira', () => petMap2Paint(W)); }
+  return out;
+}
+"""
+BIG = {"cenas", "mapas"}  # as partes de desenho largo: uma por linha
+GROUNDS = {"neutro": (32, 36, 44), "claro": (244, 244, 244), "grama": (124, 179, 66), "escuro": (12, 14, 20)}
+
+
+def compose(items: list[tuple[str, Image.Image]], scale: int, cols: int, ground: tuple[int, int, int]) -> Image.Image:
+    cw = max(im.width for _, im in items) * scale
+    ch = max(im.height for _, im in items) * scale
+    label, gap = 14, 4
+    rows = (len(items) + cols - 1) // cols
+    out = Image.new("RGB", (cols * (cw + gap) + gap, rows * (ch + label + gap) + gap), (12, 14, 20))
+    draw = ImageDraw.Draw(out)
+    for i, (name, im) in enumerate(items):
+        x, y = gap + (i % cols) * (cw + gap), gap + (i // cols) * (ch + label + gap)
+        cell = Image.new("RGBA", (cw, ch), ground + (255,))
+        big = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+        cell.alpha_composite(big, ((cw - big.width) // 2, ch - big.height))  # o pé embaixo, no meio
+        out.paste(cell.convert("RGB"), (x, y))
+        draw.text((x + 2, y + ch + 1), name[: max(6, cw // 6)], fill=(240, 240, 240))
+    return out
+
+
+async def run(a) -> None:
+    token, url = session(a.root, a.conta)
+    out = a.saida or a.root / "vitrine"
+    out.mkdir(parents=True, exist_ok=True)
+    parts = PARTS if a.parte == "todas" else (a.parte,)
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(channel="chrome", headless=True)
+        ctx = await browser.new_context()
+        await ctx.add_cookies([{"name": COOKIE, "value": token, "url": url}])
+        page = await ctx.new_page()
+        page.on("pageerror", lambda e: print("erro de JavaScript:", e))
+        await page.goto(url + "/")
+        await page.wait_for_function("typeof PET_SCENES !== 'undefined'")
+        for part in parts:
+            got = await page.evaluate(PAINT, [part, a.largura])
+            items = []
+            for it in got:
+                if "error" in it:
+                    print(f"{part} / {it['name']}: {it['error']}")
+                    continue
+                items.append((it["name"], Image.open(io.BytesIO(base64.b64decode(it["url"].split(",", 1)[1]))).convert("RGBA")))
+            if not items:
+                print(f"{part}: nada para mostrar")
+                continue
+            scale = a.escala or (2 if part in BIG else 4 if part in ("chefoes", "coisas") else 6 if part in ("comidas", "equipamento", "icones") else 4)
+            cols = 1 if part in BIG else 6
+            path = out / f"vitrine-{part}.png"
+            compose(items, scale, cols, GROUNDS[a.fundo]).save(path)
+            print(path, f"({len(items)} desenhos)")
+        await browser.close()
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("root", type=Path, help="pasta do servidor de teste ou da cópia")
+    p.add_argument("--parte", default="monstros", choices=PARTS + ("todas",))
+    p.add_argument("--largura", type=int, default=195, help="a largura da cena e do mapa, em pixels do desenho (390 px de tela ÷ 2)")
+    p.add_argument("--escala", type=int, help="quantas vezes ampliar (o padrão depende da parte)")
+    p.add_argument("--fundo", default="neutro", choices=tuple(GROUNDS))
+    p.add_argument("--conta", default="boss")
+    p.add_argument("--saida", type=Path, help="pasta das folhas (padrão: <pasta>/vitrine)")
+    asyncio.run(run(p.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

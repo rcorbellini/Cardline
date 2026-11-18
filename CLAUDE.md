@@ -48,6 +48,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Playwright | `uv run -q --with playwright python script.py`, com `chromium.launch(channel="chrome")` |
 | Capturas de uma tela (390, 320, 1200 px; escuro e claro) | `uv run -q --with playwright python scripts/qa_shots.py PASTA "#/rota"` |
 | Cópia com dados reais, para olhar (porta 8766) | `uv run python scripts/qa_copia.py PASTA` (apague a pasta no fim) |
+| Arte do bichinho em PNG | `uv run python scripts/bichinho_folha.py PASTA --modo corpos` (os sprites) e `uv run -q --with playwright python scripts/bichinho_vitrine.py PASTA_DO_QA --parte todas` (os desenhos da página, com o servidor de teste no ar) |
 
 - Não existe ffmpeg no sistema: use `from cardline.video import ffmpeg_exe`.
 - O `python3` do sistema não abre as imagens AVIF das cartas de Lorcana: rode tudo com `uv run python`.
@@ -198,6 +199,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - `docs/operacao.md`: publicar, backup, migração, fila, logs e problemas comuns.
 - `docs/decisoes.md`: decisões de produto e jurídicas, com o porquê, e o que ainda está em aberto.
 - `docs/aprendizados-cadastro-video.md`: o que deu certo e o que não deu no rastreio do cadastro em vídeo (pilha, mesa, fichário), com os números.
+- `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a
+  conferência e as fontes). O visual do bichinho passa pelo agente `bichinho-arte` (`.claude/agents/`).
 - `docs/roadmap.md`: o roadmap do núcleo (todas as cartas, as repetidas, a versão certa), o estado de cada objetivo e as prioridades.
 - `cardline/web/CLAUDE.md` e `tests/CLAUDE.md`: as convenções da página e dos testes.
 - `CLAUDE.local.md` (fora do git): o servidor de produção deste PC, as contas e as pendências do dono.

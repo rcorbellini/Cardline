@@ -1,0 +1,268 @@
+# A arte do bichinho (a bíblia de arte)
+
+O padrão visual da aba Bichinho: o que todo desenho novo segue e o que a conferência cobra. É o documento que o agente
+`bichinho-arte` (`.claude/agents/bichinho-arte.md`) lê antes de desenhar e atualiza depois. A história de cada tela,
+com o pedido do dono e o porquê, continua em `docs/design.md` ("O bichinho"). Aqui fica a regra.
+
+Quando a regra muda, mude aqui no mesmo commit, com a data e o motivo. Proposta que o dono ainda não aprovou fica
+marcada como **proposta**.
+
+## 1. Direção de arte
+
+- **O estilo:** pixel art de 16 bits, com luz e volume. Os corpos são lidos de longe, e os detalhes ficam para perto.
+  A primeira versão era de 8 bits e foi trocada (11/11/2026, o dono: "tudo visualmente tá muito igual… pode puxar o
+  visual pra 16bit").
+- **A câmera:** vista de cima e um pouco de frente (três quartos). O fundo de cada lugar (`PET_BACKDROPS`) é uma faixa
+  no alto que dá profundidade. Nada tem ponto de fuga: a perspectiva é ortográfica.
+- **A luz:** vem de cima e da esquerda, sempre (`petart.LIGHT_DIR`, `petVol`, `petRockCv`). A sombra fica embaixo e à
+  direita. Peça com a luz do outro lado é defeito.
+- **A cor puxa o tom (hue shifting):** na sombra, a cor gira para o azul ou o roxo, e na luz para o amarelo ou o quente
+  (`petart._toward`, `PET_RAMPS`). Rampa que só escurece e clareia (do preto ao branco) é defeito.
+- **O contorno:** escuro embaixo e da cor do corpo em cima (o contorno seletivo, `SELOUT` e `LIT_LINE`). Onde o pé
+  toca o chão, ele vem com a sombra de contato (o disco escuro e transparente).
+- **O pixel é inteiro:** a cena amplia 2 vezes (3 a partir de 640 px) com `image-rendering: pixelated`. Nunca use meio
+  pixel, rotação livre nem escala quebrada num desenho de pixel, porque daí saem pixels de tamanhos diferentes na mesma
+  tela (os *mixels*).
+- **A cena é mídia:** as cores dela não usam os tokens da página, e ela é igual nos dois temas. De noite (das 19h às 6h)
+  ela escurece sozinha, e o que brilha ganha o halo (`petGlow`).
+- **O original:** os bichos, os lugares e os nomes são do cardline. Nada imita personagem, monstro ou marca de outro
+  jogo, nem com outro nome. O pestinha (GPL-3.0) só foi lido na documentação, e nenhum desenho ou código veio dele.
+- **Nada do bichinho vai para a pipeline** (o vídeo, o overlay): ele vive no Início.
+
+### As medidas
+
+| O quê | Tela | Onde fica o pé | Mora em |
+|---|---|---|---|
+| Bichinho | 24×24 | linha 22 (a 23 é do contorno) | `petart.py` (`SIZE`, `FLOOR`) |
+| Fases do bichinho | filhote 0,62 · jovem 0,76 · adulto 0,9 · veterano 1,0 | | `petart.STAGE_SCALE` |
+| Monstrinho | 28×28 | (14, 26) | `PET_MON`, `petMonster` |
+| Monstrinho gigante | o mesmo, ×1,3 | | `petMonster(…, 'gigante')` |
+| Chefão | 56×40 vezes `z` | embaixo, no meio | `PET_BOSS_ART`, `petBossCv` |
+| Coisa do cenário | 64×64 | (32, 60) | `PET_PROPS`, `petPropCanvas` |
+| Item do rancho | desenhado a partir do pé | (14, 27) numa tela de 28 | `PET_DECOR_ART` |
+| Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
+| Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
+| Ícone do menu | 9×8 | | `PET_ICONS` (vira SVG, `petIcon`) |
+| Ícone de talento | 9×9 | | `PET_SKILL_ICONS` |
+| Cena | 108 de altura, a largura da caixa | o chão anda de 44 a 82 | `PET_H`, `PET_FLOOR` |
+| Mapa | 120 de altura | | `PET_MAP_H` |
+| Mini jogo | 88×60 | | `PET_GW`, `PET_GH` |
+
+### As paletas
+
+- **O bichinho** tem 34 cores (`petart.COLORS`), em índices de base 36. São a rampa do corpo (`DEEP`, `SHADE`,
+  `BASE`, `LIGHT` e `SHINE`, mais o `LINE`), o enfeite (`ACC_D`, `ACC`, `ACC_L`), a barriga, os olhos, as quatro do
+  equipamento, as da raridade, do jeito, da história, dos talentos e do chapéu. Cor nova entra no fim, sobe o
+  `COLORS` e o `PET_IDX` da página, e o teste confere.
+- **O tom de cada elemento** fica em `petart.TONES`, o do enfeite em `ACCENTS`, e o dos monstrinhos em `PET_EL` (o
+  contorno, a sombra, a cor e o claro). O brilhante gira o tom do corpo e ganha o enfeite dourado.
+- **As pedras e o chão** usam `PET_RAMPS`, de 7 tons, do contorno ao mais claro (basalto, pedra, praia, gruta, areia,
+  musgo, gelo), e a lava, `PET_LAVA`.
+- **A raridade** tem uma cor só, a mesma em toda parte: comum cinza-claro, incomum verde, raro azul, épico roxo e
+  lendário dourado (`PET_RARITY_GLOW`, e `petart.GLOWS` no corpo). É a única cor que sai da cena para a página (a
+  moldura, a pílula `petRarChip`, o medalhão do talento).
+- **O elemento é uma palavra fora da cena:** nenhum botão, texto ou fundo da página ganha a cor do elemento.
+- **Como montar uma rampa nova** (Slynyrd, Pixelblog 1): de 5 a 9 tons, o tom girando até uns 20° por passo (mais
+  quente para o claro), a saturação mais alta no meio e mais baixa nas pontas, nunca 0% nem 100%, e o contraste entre
+  vizinhos parecido. Superfície dura pede mais giro, e a macia, menos.
+
+## 2. Criaturas (o bichinho e os monstrinhos)
+
+- **A silhueta vem primeiro.** Pintado de preto, cada corpo tem de ser reconhecido em um segundo. Base de duas ou três
+  formas simples, e o detalhe por dentro. Confira com `bichinho_folha.py --modo silhuetas`.
+- **Os nove corpos do bichinho** (`petart.BODIES`): bolota, bípede, quadrúpede, ave, serpente, fantasma, inseto, golem e
+  anfíbio. O corpo vem do sorteio no nascimento (o elemento pesa, `BODY_WEIGHTS`) e não muda. O elemento muda a cor e o
+  enfeite, não o corpo.
+- **A semente faz o indivíduo:** as medidas, as orelhas, a cauda, os olhos, a boca e o desenho da pele (`_genes`). Dois
+  da mesma espécie se distinguem pelo jeito (`quirks`: a orelha caída, a mancha, o dente, os olhos de duas cores).
+- **A fase é o que já apareceu:** o filhote é pequeno e sem orelhas; o jovem ganha as orelhas e a primeira forma; o
+  adulto, a cauda, os braços e a marca da criação; o veterano, a segunda forma e os pelos brancos.
+- **Uma coisa a mais por estrela de raridade,** sempre na cor dela: as pontas (incomum), os espinhos dos ombros (raro),
+  os olhos acesos (épico) e os olhos de ouro com a auréola (lendário). A pessoa aprende a ler a raridade de longe.
+- **A história fica no corpo:** as cicatrizes, a barriga ou o magrinho, a medalha. O equipamento muda o contorno (o
+  elmo cobre a cabeça, a capa abre até o chão), e não só a cor de dois pixels. Um teste exige pelo menos seis pixels de
+  equipamento em todo corpo.
+- **A forma rara** é uma peça que só ela tem e que se lê de longe (as asas de fogo, a cauda de peixe, o terceiro olho).
+- **Os monstrinhos de cada lugar** são o corpo do tipo (`PET_MON`: gosma, morcego, besouro, fantasma, cogumelo,
+  cogumelinho, lesma, curandeira, tatu) com as peças do lugar por cima (`PET_SKINS`, `PET_PARTS`), que mudam a
+  silhueta: as placas e a chama no Vulcão, as pinças na Praia, a neve no Pico, os cristais na Gruta. O monstrinho tem de
+  ler como inimigo ao lado do bichinho: o contorno mais escuro, os olhos bravos (`petMonFace`).
+- **Os chefões** (`PET_BOSS_ART`) são uma silhueta grande e única por lugar, com fases (ferido, furioso) que mudam os
+  olhos e a pose, e o clarão branco do golpe (`petBossCv` com `flash`).
+- **A linguagem das formas por elemento** (**proposta**, a conferir com o dono antes de refazer o que existe): brasa com
+  pontas e chamas (triângulos), maré redonda e em onda, folha orgânica e em folha, raio em ziguezague, sombra em fiapos
+  e vazada, rocha em blocos e facetas. Já é assim nos enfeites (`_ornament`) e nos poderes (`PET_POWER_FX`).
+
+## 3. Personagens e expressões
+
+- **As poses do bichinho** (`petart.POSES`): parado, piscando, feliz, comendo, dormindo, bravo, triste, olhando,
+  andando, atacando, defendendo e machucado. As de dois quadros ficam em `TWO`.
+- **A emoção fica nos olhos, na boca e na pose,** não no texto: em 24×24 cabe pouca coisa, então um detalhe forte vale
+  mais que cinco fracos. O olho tem o claro em volta (sem ele, o olho escuro some no corpo escuro).
+- **O balão** (`PET_GLYPHS`) diz o que ele quer ou sente em desenho (o coração, a nota, a gota, a veia, a comida), e a
+  frase fica embaixo da cena.
+- **Os personagens do mundo** (os barraqueiros da feira, a curandeira) seguem a mesma luz, o mesmo contorno e o mesmo
+  tamanho de pixel dos bichinhos. A roupa e o cabelo se separam da pele pela cor.
+
+## 4. Os lugares (o ambiente)
+
+- **A ordem de pintar a cena** (`petDraw`): o chão parado (`petGround`, com o fundo, as manchas, o caminho e a
+  plataforma) → as coisas e os bichinhos, do fundo para a frente, pelo pé (y) → a moldura da frente (`petFront`) → o
+  escuro da noite → a luz do que brilha (`petGlow`) → o tempo (`PET_WEATHER_FX`).
+- **Cada lugar tem o seu:** o chão (`PET_SCENES[].ground`, `PET_FLOORS`), o fundo (`PET_BACKDROPS`), a pedra
+  (`PET_ROCKS`), a plataforma (`PET_PLATFORMS`), a frente (`PET_V2`), as coisas de cada fileira e a vida do lugar
+  (`PET_LIFE`: as borboletas, as folhas, a neve, as brasas).
+- **O jogo vem antes do enfeite:** o caminho da defesa fica livre (`petNearRoad`), a plataforma do meio também, e o
+  fundo fica atrás das pílulas do topo, que são escuras para continuar legíveis. O fundo dá profundidade sem roubar a
+  leitura da frente: menos contraste e menos saturação atrás.
+- **As coisas que mexem** ficam em `PET_LIVE` (desenhadas a cada quadro). As paradas são pintadas uma vez numa tela
+  pequena (`petPropCanvas`) e depois só copiadas. A cena roda a 8 quadros por segundo no celular.
+- **Variedade sem repetição visível:** a mesma coisa sai com variação (`r`, a semente da posição), e a fileira do fundo
+  sorteia entre várias.
+
+## 5. Pixel art (a técnica)
+
+- **Grupos, não pixels soltos:** cor em cachos (*clusters*). Pixel sozinho só onde é de propósito (o brilho do olho,
+  a faísca).
+- **Linhas limpas:** as curvas em degraus que crescem ou diminuem (1-1-2-3, e não 2-1-3-1). Nada de serrilhado nem de
+  pixels dobrados no canto da linha (*doubles*).
+- **Volume pela luz, não pela borda:** nada de sombra que vai da borda escura para o meio claro sem olhar de onde vem a
+  luz (o *pillow shading*). O `petVol` faz do jeito certo: o contorno, a sombra com o miolo mais fundo, o meio-tom
+  pontilhado na virada, a luz, a luz rebatida embaixo e o brilho.
+- **Sem faixas paralelas** (*banding*): duas fileiras de tons que seguem a mesma borda chamam o olho para a borda. Corte
+  em cachos, mude a largura ou deixe a virada da sombra no lugar natural dela.
+- **Pontilhado (*dithering*) com parcimônia:** só como textura (a pedra, a areia, o meio-tom do `petVol`), nunca para
+  fingir um degradê inteiro.
+- **Antisserrilhado à mão e pouco:** um tom intermediário no degrau da curva, só onde a linha é longa. No contorno de
+  fora, nada (a cena tem fundos de toda cor).
+- **Contraste guardado para o que importa:** o bichinho e o inimigo têm mais contraste que o chão. O brilho é pouco: no
+  brilhante, dois ou três pixels; no metal, uma rampa mais longa.
+
+## 6. Animação
+
+- **O relógio:** a cena anda a 8 quadros por segundo (`PET.tick`), e cada pose tem 1 ou 2 quadros. O jeito de cada um
+  muda o ritmo (`habits.rhythm`: o piscar, a respiração, o passo e o pulinho).
+- **O tempo vale mais que a quantidade de quadros:** segure o quadro-chave e passe rápido pelos de passagem. Cortar os
+  quadros pela metade e dobrar o tempo de cada um costuma ficar melhor que o contrário.
+- **Os princípios que valem em 24×24:** a antecipação (ele junta a força antes do poder, `petCharge`), o comprimir e
+  esticar (a gosma, o pulo), o arco no golpe que voa (`PET_SHOT_FX`), o exagero no crítico e o tremor curto no impacto.
+- **O ciclo de cada ação** (Slynyrd, Pixelblogs 22, 55 e 56): andar com 4 quadros (no nosso caso, 2 mais o pulinho);
+  o ataque com o quadro do golpe curto (50 ms) e o de preparo e o de volta mais longos (100 ms); o machucado com o
+  clarão branco num quadro e o recuo.
+- **Cada cuidado tem a cena dele** (`PET_FX`, com a duração em `PET_FX_LEN`, em quadros), e no fim o balão diz o que ele
+  achou. A cena não contradiz a frase: o resultado vem do servidor (`fx`).
+- **Com "reduzir movimento"** (`calmMotion()`): nada anda, nada treme nem clareia, e a luta mostra só o resultado. Toda
+  animação nova respeita isso.
+
+## 7. A interface do bichinho
+
+- **A página segue o vidro líquido** (`docs/design.md` e a skill `layout`). Por cima da cena, as pílulas escuras com
+  texto branco (`.pethudchip`, `rgb(12 14 24 / .62)`), porque o token de texto some no chão claro.
+- **Os ícones são de pixel e de uma cor** (`PET_ICONS`, `PET_SKILL_ICONS`): viram SVG na cor do texto (`petIcon`). No
+  medalhão do talento, o desenho em branco sobre a cor da raridade (`petSkillBadge`). Ícones de um mesmo conjunto têm
+  silhuetas diferentes entre si (os iguais levam a toque errado).
+- **Os botões redondos do menu** têm 48 px (44 até 359 px), com o ícone e o nome embaixo; o escolhido fica mais escuro
+  (`aria-pressed`), sem cor de destaque.
+- **As barras** (fome, alegria, energia, saúde, experiência) usam a barra fina das forças (`.petstatbar`), sem cor de
+  destaque. O gosto é uma palavra ("adora", "detesta"), não um número nem uma cor.
+- **A cor não é a única pista:** a raridade também vem escrita ("raro") e em estrelas; o perigo, em texto.
+- **Os desenhos de lista** (a miniatura do bichinho, a comida, o item) saem do mesmo desenho da cena, ampliados um
+  número inteiro de vezes.
+
+## 8. Efeitos (VFX)
+
+- **Três tempos:** a antecipação (junta a força), o impacto (o pico: o clarão, o maior tamanho, o tremor) e a
+  dissipação (some devagar, em partículas que perdem o tamanho e a cor). O golpe rápido pode pular a antecipação; o
+  poder grande não (1,3 s).
+- **O desenho do elemento em todo efeito:** a bola de fogo com fagulhas, a gota com o brilho, a folha girando, o raio
+  que acende de uma vez, a bola de sombra com fumaça, a pedra em arco (`PET_SHOT_FX`, `PET_HIT_FX`, `PET_POWER_FX`,
+  `PET_STATUS_FX`). As cores vêm de `PET_EL`.
+- **O suco (*juice*) com medida:** o tremor e o clarão da cena (`PET_SCREEN`, `petScreen`) só no poder e no combo, mais
+  fortes no combo. Efeito em toda ação cansa e esconde o que importa.
+- **Os combos:** os feixes de quem soltou junto, os dois poderes e o anel nas duas cores (`petComboFx`), e o nome
+  embaixo da cena (`petBanner`).
+- **O efeito também é pixel:** sem desfoque, sem transparência em degradê fino. A transparência vale para a sombra de
+  contato, o halo de luz e a névoa.
+
+## 9. A conferência (QA de asset)
+
+### As ferramentas
+
+| Para | Comando |
+|---|---|
+| Os sprites do bichinho (corpos, fases, poses, silhuetas, sementes, raridades) | `uv run python scripts/bichinho_folha.py "$SCRATCH/folha" --modo corpos` |
+| Os desenhos da página (cenas, monstros, espécies, chefões, coisas, rancho, comidas, equipamento, ícones, mapas) | servidor de teste no ar e `uv run -q --with playwright python scripts/bichinho_vitrine.py "$SCRATCH/qa" --parte todas` |
+| A aba como a pessoa vê | `uv run -q --with playwright python scripts/qa_shots.py "$SCRATCH/qa" "#/inicio/bichinho"` (o servidor de teste não cria bichinho; para ver a cena com ele, use a cópia `scripts/qa_copia.py`) |
+| Os testes do desenho e da folha | `uv run -q pytest -q tests/test_pet.py tests/test_bichinho_folha.py` |
+
+As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PNG.
+
+### O checklist de cada desenho
+
+1. A silhueta se lê em preto, em um segundo, e não se confunde com a de outro do mesmo conjunto.
+2. A luz vem de cima e da esquerda, e o contorno é escuro embaixo.
+3. As rampas puxam o tom (a sombra para o frio, a luz para o quente).
+4. Nenhum pixel solto, serrilhado, dobrado ou em faixa sem querer; a sombra não é de travesseiro.
+5. O tamanho do pixel é um só (nada de escala quebrada nem de meio pixel).
+6. Lê no 1:1 do celular (2 vezes) e em cima dos chãos claro e escuro (`--fundo` na folha).
+7. Cabe na tela dele, com o pé no lugar certo e sem encostar na borda.
+8. As cores são as da paleta dele (nada de cor solta no meio do desenho).
+9. A animação tem antecipação e impacto onde precisa, e para com "reduzir movimento".
+10. É original: não lembra personagem nem monstro de outro jogo.
+11. Fica igual na cena, na lista e na miniatura, e o teste do desenho passa.
+
+### Os problemas conhecidos (a conferência de 18/11/2026)
+
+- **As silhuetas de bolota, bípede, quadrúpede e ave se parecem** no adulto (a mesma semente: bolota e ave têm 82% da
+  silhueta em comum, e o bípede e o quadrúpede também ficam perto). Pintados de preto, os quatro são um oval com
+  orelhas e pezinhos. O corpo deveria se ler pelo contorno.
+- **`petart._fantasma` está escrito duas vezes:** a primeira versão é sobrescrita pela segunda e não roda.
+- **A cor da raridade mora em três lugares** com tons diferentes: o corpo (`petart.GLOWS`, mais escuro) e a página
+  (`PET_RARITY_GLOW` e `PET_CAPSULE_GLOW`, que são iguais entre si).
+
+## 10. Como esta bíblia se mantém
+
+- Asset novo que cria um padrão (uma medida, uma rampa, um jeito de animar) entra aqui no mesmo commit.
+- A decisão do dono entra com a data e a frase dele, como no `docs/design.md`.
+- O problema achado na conferência entra em "Os problemas conhecidos" e sai quando for corrigido.
+- A referência nova entra em "As fontes", com o que se tirou dela.
+
+## As fontes
+
+Lidas em 18/11/2026, para montar esta bíblia e o agente.
+
+- **A bíblia de arte e o guia de estilo:** o guia do [Liberated Pixel Cup](https://lpc.opengameart.org/static/LPC-Style-Guide/build/styleguide.html)
+  (feito para gente de fora desenhar no mesmo estilo: a câmera de cima, uns 60°, ortográfica; a luz de cima, e de lado
+  só pela esquerda e pouco; a rampa que muda o tom; o pontilhado raro) e o resumo de quatro bíblias públicas
+  ([Makko](https://blog.makko.ai/what-public-game-art-bibles-say/): o estilo com referências, a paleta, o nível de
+  detalhe, a câmera, a lista de assets e as regras separadas de personagem, ambiente e interface).
+- **As criaturas:** [ConceptStart, linguagem das formas e silhueta](https://conceptstart.net/art-learning/improve-shape-language-silhouette-in-concept-art-design-illustration),
+  [Creative Bloq, 15 dicas de criaturas](https://www.creativebloq.com/features/15-tips-for-better-creature-design) e
+  [Proko, silhuetas](https://www.proko.com/course-lesson/silhouettes): a silhueta como o primeiro teste, as formas como
+  um alfabeto e o reconhecimento em um segundo.
+- **As expressões em tamanho pequeno:** as conversas da [Pixel Joint](https://pixeljoint.com/forum/forum_posts.asp?TID=26937)
+  e do [Aseprite](https://community.aseprite.org/t/i-cannot-figure-out-these-eyes/24563): o contraste carrega a
+  expressão, o cabelo e a roupa se separam da pele, e é melhor um detalhe forte do que cinco.
+- **A técnica:** o [tutorial do Arne (androidarts)](https://www.androidarts.com/pixtut/pixelart.htm) (as linhas em
+  degraus, os cachos, o banding, o pillow shading, a rampa com giro de tom, o contraste guardado para o que importa), a
+  [Pixel Parmesan sobre pontilhado](https://pixelparmesan.com/dithering-for-pixel-artists) e
+  [sobre antisserrilhado](https://pixelparmesan.com/anti-aliasing-fundamentals-for-pixel-artists), e o
+  [contorno colorido da Lospec](https://lospec.com/articles/pixel-art-outlines-part-2-using-color).
+- **As paletas:** [Slynyrd, Pixelblog 1](https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes) (a rampa
+  com até 20° de giro por passo, a saturação no meio, nunca 0% nem 100%) e a
+  [lista de paletas da Lospec](https://lospec.com/palette-list).
+- **Os lugares:** [Slynyrd, Pixelblog 43 (tiles de cima)](https://slynyrd.com/blog/2023/3/26/pixelblog-43-top-down-tiles-part-2)
+  e [28 (o fundo dá profundidade sem roubar a leitura da frente)](https://slynyrd.com/blog/2020/5/21/pixelblog-28-side-view-tiles).
+- **A animação:** Slynyrd, os Pixelblogs [22](https://www.slynyrd.com/blog/2019/10/21/pixelblog-22-top-down-character-sprites),
+  [55](https://slynyrd.com/blog/2025/3/24/pixelblog-55-top-down-character-animation) e
+  [56](https://www.slynyrd.com/blog/2025/5/23/pixelblog-56-top-down-character-attack-animation) (o boneco de partes
+  lisas antes do detalhe, os ciclos de andar e de correr e o tempo de cada quadro do ataque), os
+  [tutoriais do Pedro Medeiros (saint11)](https://saint11.org/blog/pixel-art-tutorials/) e os doze princípios da
+  animação (Thomas e Johnston, *The Illusion of Life*).
+- **Os efeitos:** [VFX Apprentice, o tempo dos efeitos](https://www.vfxapprentice.com/blog/the-soul-of-effects-what-is-timing-in-vfx)
+  (a antecipação, o pico e a dissipação; o golpe que começa no pico; o ritmo lento para o que cura e o rápido para o
+  que ataca) e o suco das palestras *Juice it or lose it* (Jonasson e Purho, 2012) e *The art of screenshake*
+  (Nijman, 2013), [resumidas aqui](https://gamejuice.pages.dev/articles/juice-it-or-lose-it-lessons).
+- **A interface:** o [Game UI Database](https://www.gameuidatabase.com/) (telas de jogos por tipo: inventário, barra de
+  vida, mapa) e os princípios de ícone em conjunto (a silhueta diferente, a cor de cada barra sempre a mesma, a cor que
+  não é a única pista).

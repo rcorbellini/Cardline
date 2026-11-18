@@ -1725,6 +1725,9 @@ no painel da fala.
 
 ### O bichinho (10/11/2026, pedido do dono, em três rodadas; a terceira em 11/11/2026)
 
+As regras da arte (as medidas, as paletas, a luz, a animação, os efeitos e o checklist) ficam em `docs/bichinho-arte.md`;
+aqui fica a história de cada tela.
+
 - **O pedido do dono:** "um Tamagotchi multiplayer estilo 8bit, com uma pegada monster rancher e interações com as
   pipeline colocando um pouco de rede neural". Virou a aba **Bichinho** do Início (`#/inicio/bichinho`): o mascote da
   conta, que nasce de uma pipeline. Os nomes e os bichos são do cardline: nada na página cita ou imita os jogos de onde
