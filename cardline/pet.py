@@ -241,7 +241,21 @@ ITEM_AFF = 2.0  # a afinidade que uma comida comum de elemento dá
 REMEDY = 40  # a saúde que o remédio devolve
 ENERGY_ITEMS = tuple(k for k, i in ITEMS.items() if i.get("energy"))  # o que devolve a energia (o guaraná e o açaí)
 BOOST_USE, BOOST_RECOVER = .35, 3 * HOUR  # o guaraná seguido rende menos: cada um gasta isto do pique, que volta neste tempo
-ACAI_FIND = .35  # a chance do açaí numa pipeline com carta rara
+# o pique cobra (17/11/2026, o dono: "a energia é muito poderosa: deixa treinar infinito, dá nível infinito e uma bola de
+# neve difícil de controlar"). O energético tira saúde (mais um atrás do outro); com a saúde no fim, tira um dia de vida.
+# E as fontes fáceis fecharam: o boticário vende poucos por dia, cada um mais caro (`BOOST_DAY`), e a defesa, o chefão e
+# a pipeline dão bem menos (`petdefense.BOOST_DROP`, `ACAI_BOSS`, `ACAI_FIND`)
+BOOST_HEALTH = {"guarana": 6, "acai": 12}  # a saúde que cada um tira (vezes 1 a 2, pelo pique gasto)
+BOOST_LIFE = 20  # abaixo desta saúde, o energético tira um dia de vida
+BOOST_DAY = 3  # quantos guaranás o boticário vende por dia, cada um o dobro do anterior
+HEALTH_BANDS = ((70, 1.0, 1.0, "Bem", ""), (30, .75, .9, "Abatido", "25% menos experiência e 10% menos força na luta"),
+                (0, .5, 1.0, "Doente", "metade da experiência, a defesa pela metade e não luta"))  # (a partir de, experiência, força)
+
+
+def health_band(state: dict) -> tuple:
+    """A faixa da saúde: (a partir de, o quanto da experiência, o quanto da força, o nome, o que pesa)."""
+    return next(b for b in HEALTH_BANDS if state["health"] >= b[0])
+ACAI_FIND = .10  # a chance do açaí numa pipeline com carta rara (era 35%: o açaí enche a energia toda)
 START_ITEMS = {"biscoito": 2}
 START_COINS = 30
 # a aparência que é dele: o jeito sorteado no nascimento (a chance de cada um) e a história no corpo
@@ -872,7 +886,7 @@ def _home_tick(state: dict, spent: float, fx: dict, element: str) -> None:
         clock[key] = acc - n * hours * HOUR
         for _ in range(min(n, petranch.MAKE_CAP) if what == "make" else n):  # o que se colhe tem teto (o rancho não entope)
             if what == "make":
-                got = {"elemento": by_element.get(element, "biscoito"), "rara": RARE_OF.get(element, "acai")}.get(arg, arg)  # o sem elemento: o açaí (a iguaria dá vida)
+                got = {"elemento": by_element.get(element, "biscoito"), "rara": RARE_OF.get(element, "bolo")}.get(arg, arg)  # o sem elemento: o bolo (nem vida nem energia)
                 state["items"][got] = state["items"].get(got, 0) + 1
             elif what == "aff":
                 state["aff"][arg] = round(state["aff"].get(arg, 0.0) + 1, 2)
@@ -1053,8 +1067,9 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     como foi criado; veterano, a segunda forma. A forma que falta para a fase de agora vem sempre, mesmo quando a
     experiência subiu antes de alguém olhar (o treino sozinho no campo, a volta da expedição). Devolve se algo mudou."""
     seen = state.get("xp_seen")
-    if seen is not None and state["xp"] > seen and level_of(seen) < state.get("catchup", 0):  # a volta rápida: o dobro
-        state["xp"] += state["xp"] - seen
+    if seen is not None and state["xp"] > seen:  # a experiência desde a última conta: a volta rápida dobra, a saúde baixa tira
+        k = (2.0 if level_of(seen) < state.get("catchup", 0) else 1.0) * health_band(state)[1]
+        state["xp"] = seen + round((state["xp"] - seen) * k)
     state["xp_seen"] = state["xp"]
     level, had = level_of(state["xp"]), state.get("level") or 1
     changed = level > had
@@ -1966,6 +1981,29 @@ def nectar_left(state: dict) -> int:
     return sum(NECTAR_DAYS[state.get("nectar_used", 0):])
 
 
+RESOURCES = (  # a mochila (17/11/2026): o que a conta e o bichinho guardam, de onde vem e para que serve
+    ("moedas", "Moedas", "A defesa (até o nível 300), as pipelines, as lutas, os chefões e a ajuda aos amigos.",
+     "A feira, a forja, o elevar, a máquina do rancho e o refazer."),
+    ("po", "Pó de forja", "Desmontar itens (mais na raridade alta), o covil e a liga.", "Refinar, elevar e refazer os talentos."),
+    ("pedra", "Pedra de proteção", "O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (Ouro e Diamante).",
+     "Segurar o item na forja do +10 em diante e refazer os talentos."),
+    ("cristal", "Cristal de memória", "Os bichinhos que vão para o salão, pela raridade e pelo nível.",
+     "A fusão, trocar o efeito de um item, o cubo e o presente aos amigos."),
+    ("nectar", "Néctar dourado", "A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga Diamante.",
+     "Devolver a saúde e dar dias de vida (3, 2 e 1 por bichinho)."),
+    ("frag", "Fragmentos de relíquia", "O chefão de evento e o covil, de cada chefão.", "Subir as estrelas da relíquia do mesmo chefão."),
+    ("capsulas", "Cápsulas", "Os chefões e as expedições de longe.", "Uma volta grátis na máquina do rancho."),
+)
+
+
+def resources(con: sqlite3.Connection, user_id: int, state: dict) -> list[dict]:
+    """A mochila para a página: quanto há de cada recurso, de onde vem e para que serve."""
+    m = petgear.mats(con, user_id)
+    have = {"moedas": state["coins"], "capsulas": state.get("capsules", 0), "frag": sum(v for k, v in m.items() if k.startswith("frag:")),
+            **{k: m.get(k, 0) for k in ("po", "pedra", "cristal", "nectar")}}
+    return [{"key": k, "label": label, "n": have[k], "from": src, "use": use} for k, label, src, use in RESOURCES]
+
+
 def _working(con: sqlite3.Connection, user_id: int) -> tuple[int, float] | None:
     """A pipeline da pessoa que está rodando (ou na fila), e o quanto isso chama a atenção dele."""
     run = con.execute("SELECT id, status FROM runs WHERE user_id = ? AND status IN ('running', 'queued')"
@@ -2389,6 +2427,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "form2": state["form2"], "form2_label": FORMS.get(state["form2"]),
         "needs": {"food": round(state["food"]), "joy": round(state["joy"]), "energy": round(state["energy"]),
                   "health": round(state["health"])},
+        "health_band": {"label": health_band(state)[3], "text": health_band(state)[4], "life": BOOST_LIFE},
         "bond": round(bond(state)), "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
         "next": {"label": following[0][1], "xp": following[0][2], "level": level_of(following[0][2])} if following else None,
         "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
@@ -2457,6 +2496,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                             "gone": sum(i not in names for i in x["items"]), "on": sorted(i for i in x["items"] if i in names) == now_worn}
                            for x in state.get("loadouts") or []]
         pet["loadouts_max"] = LOADOUTS
+        pet["resources"] = resources(con, owner_id, state)
         stash = petgear.mats(con, owner_id).get("nectar", 0) if mine else 0
         left = nectar_left(state)
         pet["items"] = [{"key": k, "label": i["label"], "price": i["price"], "n": stash if k == "nectar" else state["items"].get(k, 0),
@@ -2599,13 +2639,18 @@ def _boost(row: sqlite3.Row, state: dict, spec: dict, article: str, likes: float
     volta em `BOOST_RECOVER`), menos no dorminhoco crescido e mais no do Raio."""
     name, label = row["name"], spec["label"].lower()
     full = spec["energy"] >= 100
-    fresh = 1.0 if full else petbrain.habituate(state["habit"], "pique", now, use=BOOST_USE, recover=BOOST_RECOVER)
+    fresh = petbrain.habituate(state["habit"], "pique", now, use=BOOST_USE, recover=BOOST_RECOVER)  # o açaí também conta no pique gasto
     lazy = personality(row["seed"], state)["dorminhoco"] * will(state)
     raio = row["element"] == "raio"
     k = fresh * (1 - .3 * lazy) * (1.2 if raio else 1.0)
     before = state["energy"]
     state["energy"] = 100.0 if full else _clamp(before + spec["energy"] * k)
     gained = round(state["energy"] - before)
+    worn_out = state["health"] < BOOST_LIFE  # com a saúde no fim, o pique custa um dia de vida
+    if worn_out:
+        state["span"] -= DAY
+    cost = round(BOOST_HEALTH.get(next((key for key, s in ITEMS.items() if s is spec), ""), 6) * (2 - fresh))
+    state["health"] = _clamp(state["health"] - cost)
     out["fx"]["energy"] = gained
     if out["pose"] == "eat":
         out["pose"] = "happy"
@@ -2613,7 +2658,8 @@ def _boost(row: sqlite3.Row, state: dict, spec: dict, article: str, likes: float
            "detesta": f"tomou {article} {label} de cara feia"}[taste_label(likes)]
     why = ("" if full else " Um atrás do outro, o pique é menor." if fresh < .75 else
            " Ele é dorminhoco: o pique rende menos." if lazy >= PERSONA_MIN else " Ele é do Raio: o pique rende mais." if raio else "")
-    out["text"] = f"{name} {how}: {'a energia encheu' if full else f'+{gained} de energia'}.{why}"
+    out["text"] = (f"{name} {how}: {'a energia encheu' if full else f'+{gained} de energia'}, e {cost} de saúde.{why}"
+                   + (" A saúde estava no fim: custou um dia de vida." if worn_out else ""))
 
 
 def _rest_hint(state: dict) -> str:
@@ -3037,9 +3083,18 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         if spec is None or not spec["price"]:
             raise ValueError("Isso não está à venda.")
         _at_market(row, state)
-        if state["coins"] < spec["price"]:
-            raise ValueError(f"Faltam moedas: {spec['label']} custa {spec['price']}. Elas vêm das pipelines, dos treinos e das lutas.")
-        state["coins"] -= spec["price"]
+        cost = spec["price"]
+        if arg in ENERGY_ITEMS:  # o pique: poucos por dia, cada um o dobro do anterior
+            day = _day(now)
+            bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == day else {"day": day, "n": 0}
+            if bought["n"] >= BOOST_DAY:
+                raise Limit(f"O boticário só vende {BOOST_DAY} {spec['label'].lower()}s por dia. Amanhã tem mais.")
+            cost = spec["price"] * 2 ** bought["n"]
+        if state["coins"] < cost:
+            raise ValueError(f"Faltam moedas: {spec['label']} custa {cost}. Elas vêm das pipelines, dos treinos e das lutas.")
+        if arg in ENERGY_ITEMS:
+            state["boosts"] = bought | {"n": bought["n"] + 1}
+        state["coins"] -= cost
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "acordar":

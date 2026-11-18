@@ -284,7 +284,8 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
     talents = sorted((state.get("talents") or []) + list((state.get("paths") or {}).values()))  # os talentos e as escolhas únicas
     return {"stats": stats, "power": petgear.power(item, row["element"]) if item else 1.0,
             "traits": pet.personality(row["seed"], state), "will": pet.will(state),
-            "cond": (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0), "home": home,
+            "cond": pet.health_band(state)[2] * (.5 if sick else 1.0) * (.6 if state["food"] <= 0 else 1.0) * (.8 if state["joy"] < 20 else 1.0),
+            "home": home,
             "awake": not pet.asleep(state, now) and not state.get("trip"),  # dormindo ou longe, na expedição, ele não defende
             "talents": talents + [f"item:{k}" for k in petgear.effects(item)]
             + [f"reliquia:{r['effect']}:{petgear.refine_of(r)}" for r in petgear.relics(item)]
@@ -891,7 +892,7 @@ OF = {"praca": "da Praça", "vulcao": "do Vulcão", "praia": "da Praia", "bosque
       "cidadela": "da Cidadela", "abismo": "do Abismo"}
 GEAR_DROP = 0.0  # a chance de equipamento num nível novo: desde 16/11/2026, só o chefão (de dez em dez) dá
 FOOD_DROP, RARE_DROP = .12, .03  # a comida do lugar e a rara, num nível novo
-BOOST_DROP, ACAI_BOSS = .05, .35  # o guaraná num nível novo e o açaí no chefão (o que devolve a energia)
+BOOST_DROP, ACAI_BOSS = .01, .10  # o guaraná num nível novo e o açaí no chefão (17/11/2026: eram 5% e 35%, energia demais)
 ASSIST_DAY = 10  # os níveis de ajuda que viram moedas, por dia, em cada lugar de cada amigo
 FARM_GEAR = .004  # a chance de equipamento a cada recompensa de quem segura o nível (até a régua nova)
 # o saque no muro (17/11/2026, com o teto do item): segurando o muro, cai item do nível mais alto que o teto deixa, uns 3,5

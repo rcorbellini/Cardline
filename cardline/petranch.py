@@ -118,6 +118,7 @@ def describe(key: str, level: int) -> str:
 
 
 NONE = {"rest": 1.0, "food": 1.0, "joy": 1.0, "heal": 1.0, "age": 0.0, "fresh": 1.0, "timed": [], "mold": {}}
+REST_MAX = 1.6  # o descanso do rancho, somando tudo, no máximo 60% mais depressa (a cama, a rede e a nuvem juntas passavam de 2,5×)
 
 
 def effects(placed: list, element: str | None) -> dict:
@@ -129,7 +130,7 @@ def effects(placed: list, element: str | None) -> dict:
         if spec is None:
             continue
         i = max(1, min(3, int(level))) - 1
-        out["rest"] *= 1 + spec.get("rest", (0, 0, 0))[i]
+        out["rest"] = min(REST_MAX, out["rest"] * (1 + spec.get("rest", (0, 0, 0))[i]))
         out["heal"] *= 1 + spec.get("heal", (0, 0, 0))[i]
         out["food"] *= 1 - spec.get("food", (0, 0, 0))[i]
         out["joy"] *= 1 - spec.get("joy", (0, 0, 0))[i]

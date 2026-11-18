@@ -1283,6 +1283,12 @@ function petGearImg(g) {  // o ícone do item, num quadradinho como a miniatura 
   }
   return `<img class="petmini petgearimg${mark ? ' unico' : ''}" src="${petGearUrls.get(key)}" alt="" width="48" height="48">`;
 }
+function petResourcesHtml(p) {  // a mochila: o que a conta e o bichinho guardam, de onde vem e para que serve
+  if (!p.resources) return '';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Recursos</h3></div>
+    <ul class="petshoplist">${p.resources.map(r => `<li><span class="petoptname"><b>${esc(r.label)}</b><small>Vem de: ${esc(r.from)}</small><small>Serve para: ${esc(r.use)}</small></span>
+      <span class="num">${nbig(r.n)}</span></li>`).join('')}</ul></section>`;
+}
 function petUniqueHtml(u) {  // o único: o nome, a história, o efeito de sempre, o de cada contexto e a ressonância
   return `<span class="petuniq"><small class="uniqname">✦ ${esc(u.label)} · ${esc(PET_BUILDS[u.build] || u.build)}</small>
     <small class="uniqlore">${esc(u.lore)}</small>
@@ -4607,6 +4613,7 @@ function petUnderHtml(d) {  // embaixo da cena: a frase, as barras e os cuidados
       Object.entries(PET_MODES).map(([k, t]) => round(`data-pettab="${k}" aria-pressed="${petTab === k}"`, k, t)).join('')}</div>${cares}` : '';
   return `<p class="petsay" role="status">${esc(PET.say || p.mood.text)}</p>${picked}
     <div class="petneeds">${petMeter('Comida', p.needs.food)}${petMeter('Alegria', p.needs.joy)}${petMeter('Energia', p.needs.energy)}${petMeter('Saúde', p.needs.health)}</div>
+    ${p.health_band?.text ? `<p class="kvnote petcommon"><b>${esc(p.health_band.label)}:</b> ${esc(p.health_band.text)}. O energético tira saúde; comida, alegria e remédio devolvem.</p>` : ''}
     ${petXpHtml(p, d.mine)}
     ${visit}${dock}`;
 }
@@ -4951,7 +4958,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca. Dois ovos quase nunca saem iguais.</p></section>`;
   const gear = d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`;
   if (part === 'talentos') return petTalentsHtml(p, d.mine) + petPowerHtml(p);
-  if (part === 'itens') return gear;
+  if (part === 'itens') return gear + petResourcesHtml(p);
   if (part === 'lacos') return petBondsHtml(p) || `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Laços</h3></div>
     <p class="kvnote">Nenhum ainda. Quem faz combo junto na defesa ou na arena cria laço, e quem vence o seu numa luta vira rival.</p></section>`;
   if (part === 'resumo') return `${sheet}${petPersonaHtml(p)}${d.mine ? petRoadHtml(p) : ''}${temper}`;
@@ -7157,6 +7164,12 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (mapView) { PET.mapView = mapView.dataset.petMapview; PET.mapPick = null; renderPet(); return; }
   if (slot) { PET.slotPick = PET.slotPick === +slot.dataset.petSlot ? null : +slot.dataset.petSlot; renderPet(); return; }
   if (menu) { PET.menu = menu.dataset.petMenu; renderPet(); return; }
+  if (act && act.dataset.petAct === 'comer' && ['guarana', 'acai'].includes(act.dataset.arg) && S.pet?.pet?.needs.health < S.pet.pet.health_band.life) {
+    // com a saúde no fim, o pique custa um dia de vida: pergunta antes
+    ask(`${S.pet.pet.name} está muito doente`, { text: `Com a saúde abaixo de ${S.pet.pet.health_band.life}, o pique vai custar um dia de vida dele. Dê comida, carinho ou um remédio antes. Dar mesmo assim?`, ok: 'Dar mesmo assim', danger: true })
+      .then(ok => ok && petAct(act.dataset.petAct, act.dataset.arg, act));
+    return;
+  }
   if (act) { petAct(act.dataset.petAct, act.dataset.arg, act); return; }
   if (train) { petTrain(train.dataset.petTrain, train); return; }
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }

@@ -746,13 +746,18 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     pet_id = pet.hatch(con, boss.id, done_run(settings, con, boss.id, RUBY), "Pique", now=T0)
     # sem energia, o recado diz o que fazer: descansar ou, com a sacola vazia, a loja
     patch_state(con, pet_id, **WELL)
-    patch_state(con, pet_id, energy=5.0, coins=80, items={})
+    patch_state(con, pet_id, energy=5.0, coins=110, items={})
     with pytest.raises(ValueError, match="descansar ou compre um guaraná no boticário da feira"):
         pet.train(con, boss.id, "forca", now=T0 + 1)
     patch_state(con, pet_id, place="feira")
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 2)
+    pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)  # o segundo do dia custa o dobro (17/11/2026)
+    assert state_of(con, pet_id)["coins"] == 110 - 35 - 70 and state_of(con, pet_id)["items"]["guarana"] == 2
+    patch_state(con, pet_id, coins=10_000)
     pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
-    assert state_of(con, pet_id)["coins"] == 10 and state_of(con, pet_id)["items"]["guarana"] == 2
+    with pytest.raises(pet.Limit, match="só vende 3"):  # três por dia
+        pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
+    patch_state(con, pet_id, items={"guarana": 2})
     with pytest.raises(ValueError, match="descansar ou dê um guaraná da sacola"):
         pet.act(con, boss.id, "brincar", "bola", now=T0 + 4)
     # o guaraná devolve a energia na hora, de barriga cheia também (quem barra é a energia cheia)
@@ -760,6 +765,7 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 5)
     first = state_of(con, pet_id)["energy"] - 5.0
     assert first == pytest.approx(35, abs=.1) and out["fx"]["energy"] == 35 and "+35 de energia" in out["text"]
+    assert state_of(con, pet_id)["health"] == pytest.approx(100 - pet.BOOST_HEALTH["guarana"], abs=.5) and "6 de saúde" in out["text"]  # o pique cobra
     # um atrás do outro rende menos; o pique volta com o tempo
     out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 6)
     assert state_of(con, pet_id)["energy"] - 40.0 == pytest.approx(35 * (1 - pet.BOOST_USE), abs=.2)
@@ -767,10 +773,16 @@ def test_the_guarana_and_the_acai_bring_the_energy_back_and_the_personality_weig
     patch_state(con, pet_id, energy=96.0, items={"guarana": 1, "acai": 1})
     with pytest.raises(ValueError, match="cheio de energia: guarde o guaraná"):
         pet.act(con, boss.id, "comer", "guarana", now=T0 + 7)
-    # o açaí, raro, enche tudo, sem enjoar
-    patch_state(con, pet_id, energy=10.0)
+    # o açaí, raro, enche tudo, mas também cobra saúde (mais depois de outros piques)
+    patch_state(con, pet_id, energy=10.0, health=80.0)
     out = pet.act(con, boss.id, "comer", "acai", now=T0 + 8)
     assert state_of(con, pet_id)["energy"] == 100 and "a energia encheu" in out["text"] and out["fx"]["energy"] == 90
+    assert state_of(con, pet_id)["health"] < 80 - pet.BOOST_HEALTH["acai"]
+    # com a saúde no fim, o pique custa um dia de vida
+    patch_state(con, pet_id, energy=10.0, health=10.0, items={"guarana": 1})
+    span = state_of(con, pet_id)["span"]
+    out = pet.act(con, boss.id, "comer", "guarana", now=T0 + 9)
+    assert state_of(con, pet_id)["span"] == pytest.approx(span - DAY) and "custou um dia de vida" in out["text"]
     # a personalidade: o dorminhoco crescido aproveita menos o pique, e o do Raio, mais
     calm = dict.fromkeys(pet.PERSONAS, 0.0)
     monkeypatch.setattr(pet, "personality", lambda seed, state: calm | {"dorminhoco": 1.0})
@@ -3192,3 +3204,23 @@ def test_legendary_drops_are_uniques_with_context_effects_resonance_and_their_ow
     # a página recebe a história, o efeito de cada contexto e a ressonância
     d = petgear.describe(item | {"id": 1, "pet_id": None, "source": "teste", "refine": 0, "effect": key})
     assert d["rarity_label"] == "Lendário único" and d["unique"]["lore"] and d["unique"]["contexts"] and d["unique"]["res"]
+
+
+def test_low_health_takes_experience_and_strength(settings, people):
+    """A saúde em faixas (17/11/2026): abatido (abaixo de 70) ganha 25% menos experiência e luta com 10% menos força;
+    doente (abaixo de 30), metade da experiência."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+    pet.view(con, boss.id, boss, now=T0 + 1)  # marca a experiência vista
+    for health, k in ((100.0, 1.0), (50.0, .75), (20.0, .5)):
+        patch_state(con, pid, health=health)
+        xp = state_of(con, pid)["xp"]
+        patch_state(con, pid, xp=xp + 40)
+        view = pet.view(con, boss.id, boss, now=T0 + 2)
+        assert state_of(con, pid)["xp"] == xp + round(40 * k)
+        assert view["pet"]["health_band"]["label"] == {1.0: "Bem", .75: "Abatido", .5: "Doente"}[k]
+    row = row_of(con, pid)
+    strong = petdefense.fighter(row, state_of(con, pid) | {"health": 100.0, "place": "praca"}, None, T0, True, "praca")
+    tired = petdefense.fighter(row, state_of(con, pid) | {"health": 50.0, "place": "praca"}, None, T0, True, "praca")
+    assert tired["dmg"] == pytest.approx(strong["dmg"] * .9, rel=.01)

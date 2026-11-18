@@ -497,7 +497,9 @@ bichinhos dos outros e, sem cuidado, **morre**.
   Disciplinado, Arisco ou Sereno) e a Veterano no 35 (a segunda forma).
 - **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
   de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (50 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
-  um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais). **Carinho:** cafuné, elogio, cócegas
+  um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais; tira 6 de saúde, o açaí 12, e
+  com a saúde abaixo de 20 tira um dia de vida; o boticário vende 3 por dia, cada um o dobro). A saúde abaixo de 70
+  tira 25% da experiência e 10% da força; abaixo de 30, metade da experiência. **Carinho:** cafuné, elogio, cócegas
   e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
   mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
   de festa (épico) e o néctar dourado (lendário: saúde cheia e dias de vida, 3, 2 e 1 nos três primeiros de cada

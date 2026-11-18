@@ -2361,6 +2361,34 @@ O dono: "sobe o valor da iguaria para algo extremamente caro; subir dia de vida 
 - **O guloso não come sozinho** o que dá dia de vida.
 - **As outras fontes de dia de vida:** o néctar (raro e decrescente) e a raridade no nascimento. Nada mais dá dia.
 
+## A energia e a saúde; a mochila (17/11/2026)
+
+O dono: "a energia é muito poderosa: deixa você treinar infinito, dá nível infinito e uma bola de neve difícil de
+controlar; foi por isso que coloquei tanto contra no energético, mas, se houver outros recursos abundantes ou de fácil
+acesso, nada adianta".
+
+- **As fontes de energia antes:**
+  - **A natural:** enche em 16 h acordado e 6 h dormindo. A cama, a rede e a nuvem do rancho juntas passavam de
+    2,5× mais depressa.
+  - **O guaraná:** 35 moedas no boticário, sem limite, numa conta com 20 mil a 90 mil moedas. Mais um por pipeline e
+    5% por nível da defesa (perto de 2 por hora subindo).
+  - **O açaí:** enchia tudo sem contar no pique. Saía em 35% dos chefões da defesa e em 35% das pipelines com carta rara.
+- **As mudanças:**
+  - **O pique cobra:** o guaraná tira 6 de saúde e o açaí 12, vezes até 2 pelo pique gasto, e o açaí agora conta no
+    pique. Com a saúde abaixo de 20, o energético tira um dia de vida, e a página pergunta antes.
+  - **O boticário:** vende 3 guaranás por dia, cada um o dobro do anterior (35, 70, 140).
+  - **As quedas:** o guaraná na defesa caiu de 5% para 1% por nível; o açaí, de 35% para 10% no chefão e na pipeline.
+  - **O rancho:** soma no máximo 60% mais depressa no descanso (`REST_MAX`). O item do rancho que fabrica a comida rara
+    dá o bolo ao bichinho sem elemento, em vez do açaí.
+- **A saúde em faixas** (`HEALTH_BANDS`):
+  - **Bem** (70 ou mais): nada.
+  - **Abatido** (30 a 69): 25% menos experiência e 10% menos força na luta e na defesa.
+  - **Doente** (abaixo de 30): metade da experiência, a defesa pela metade e não luta.
+
+  A experiência é contada em `_grow`, junto da volta rápida. A página mostra a faixa embaixo das barras.
+- **A mochila:** a Ficha (Itens) mostra os recursos (moedas, pó, pedras, cristais, néctar, fragmentos, cápsulas), cada
+  um com de onde vem e para que serve. O dono perguntou onde ver as pedras: antes, só no topo do baú.
+
 ## Em aberto (do dono)
 
 
