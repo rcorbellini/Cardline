@@ -1187,6 +1187,50 @@ function petImg(sprite, cls = 'petmini') {  // o bichinho parado (ou o ovo) como
   }
   return `<img class="${cls}" src="${petUrls.get(key)}" alt="" width="48" height="48">`;
 }
+// o retrato da Ficha: o quadro parado dele em tamanho grande, com o que a cena põe em volta (a sombra, o rastro comprado, o
+// brilhante, o item épico ou lendário e a raridade), nos dois quadros do idle lado a lado. O quadro é recortado no que foi
+// pintado (o filhote baixinho também enche o retrato), e a página aumenta um número inteiro de vezes (--z, pela largura da
+// tela) e troca os quadros no ritmo de respirar dele; com "reduzir movimento", fica no primeiro.
+const PET_PORT = { w: 40, h: 36, x: 8, y: 8, pad: 1, box: [204, 170, 240] };  // a área de pintar e o maior lado do retrato: no celular, no estreito e no computador
+function petPortraitUrl(sprite) {
+  const frames = (Array.isArray(sprite.frames) ? sprite.frames : sprite.frames.idle).slice(0, 2), n = frames.length;
+  const key = 'port' + sprite.palette.join() + frames.flat().join('') + sprite.rarity + sprite.shiny + sprite.aura + sprite.trail;
+  if (!petUrls.has(key)) {
+    const { w: W, h: H, x: x0, y, pad } = PET_PORT, top = y + petTopRow(sprite);
+    const cv = document.createElement('canvas');
+    cv.width = W * n; cv.height = H;
+    const c = cv.getContext('2d');
+    frames.forEach((f, i) => {
+      const x = x0 + i * W, k = i * 8 + 2;
+      c.globalAlpha = .22; petDisc(c, '#000', x + 12, y + PET_S - 1, 7, 1); c.globalAlpha = 1;
+      const trail = PET_TRAIL_FX[sprite.trail];
+      if (trail) [[10, -3], [6, 1], [2, 5]].forEach(([age, dx]) => { c.globalAlpha = Math.max(.25, 1 - age / 14); trail(c, x + dx, y + 20, age + i); c.globalAlpha = 1; });
+      petPaint(c, f, sprite.palette, x, y);
+      if (sprite.shiny) petShine(c, x, y, i ? 5 : 1);
+      if (sprite.aura) petAura(c, x, top, sprite.aura, k + 3);
+      PET_RARITY_FX[sprite.rarity]?.(c, x, y, top, k);
+    });
+    const px = c.getImageData(0, 0, W * n, H).data;  // o recorte: o que foi pintado nos dois quadros, com uma folga
+    let l = W, r = -1, t = H, bt = -1;
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W * n; xx++) if (px[(yy * W * n + xx) * 4 + 3]) {
+      const fx = xx % W; l = Math.min(l, fx); r = Math.max(r, fx); t = Math.min(t, yy); bt = Math.max(bt, yy);
+    }
+    if (r < 0) { l = 0; r = W - 1; t = 0; bt = H - 1; }
+    l = Math.max(0, l - pad); r = Math.min(W - 1, r + pad); t = Math.max(0, t - pad); bt = Math.min(H - 1, bt + pad);
+    const w = r - l + 1, h = bt - t + 1, out = document.createElement('canvas');
+    out.width = w * n; out.height = h;
+    for (let i = 0; i < n; i++) out.getContext('2d').drawImage(cv, i * W + l, t, w, h, i * w, 0, w, h);
+    petUrls.set(key, { src: out.toDataURL(), w, h, n });
+  }
+  return petUrls.get(key);
+}
+function petPortraitHtml(p) {
+  const { src, w, h, n } = petPortraitUrl(p.sprite), beat = (p.habits?.rhythm?.breathe || 4) / 8;
+  const z = PET_PORT.box.map(b => Math.max(2, Math.min(12, Math.floor(b / Math.max(w, h)))));
+  return `<figure class="petportrait${n > 1 ? ' two' : ''}" style="--w:${w}px;--h:${h}px;--z1:${z[0]};--z2:${z[1]};--z3:${z[2]};--beat:${(beat * n).toFixed(2)}s">
+    <span class="petportraitcv" role="img" aria-label="${esc(p.name)} em tamanho grande"><span><img src="${src}" alt="" width="${w * n}" height="${h}"></span></span>
+    <figcaption class="kvnote">${esc(p.name)}</figcaption></figure>`;
+}
 const petEgg = d => d.discs?.find(x => x.run_id === PET.disc)?.egg || d.egg;  // o ovo escolhido na tela de chocar
 
 // -- as comidas: cada uma com o desenho dela (12×12), na lista, na loja e na boca do bichinho
@@ -5038,7 +5082,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
     ...(p.wins + p.losses ? [['Lutas', `${plural(p.wins, 'vitória', 'vitórias')} e ${plural(p.losses, 'derrota', 'derrotas')}`]] : []),
   ];
   const sheet = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Ficha</h3></div>
-      ${petRadarHtml(p)}
+      <div class="petsheethead">${petPortraitHtml(p)}${petRadarHtml(p)}</div>
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <p class="kvnote">O primeiro elemento é a natureza dele: vem das cartas de que nasceu e não muda (o poder, a força que ele puxa, as formas raras). O segundo vem da afinidade, com o que ele come, as cartas das pipelines e o rancho: dá a cor e o tempero do poder. A forma muda a cada fase.</p></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>

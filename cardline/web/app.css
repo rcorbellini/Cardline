@@ -2305,6 +2305,21 @@ details.petmore[open] summary::before { transform: rotate(45deg) translate(-2px,
 .petfoodtext b { color: var(--text); }
 /* o desenho das forças (17/11/2026): uma cor só (a do texto), o treino cheio e os itens em volta, mais claros; a grade
    recua, e os números ficam na cor do texto */
+/* o retrato da Ficha: o bichinho recortado no que foi pintado (com a sombra, a auréola e o rastro em volta) e aumentado um
+   número inteiro de vezes, nítido: --z1 no celular, --z2 no estreito e --z3 no computador (o app.js calcula pelo tamanho
+   do recorte). Os dois quadros do idle ficam lado a lado na imagem, e a faixa anda de um para o outro no ritmo de respirar
+   dele (--beat). No computador, fica ao lado do hexágono. */
+.petsheethead { display: grid; gap: 4px 16px; margin-bottom: 12px; justify-items: center; align-items: center; }
+.petportrait { --z: var(--z1); margin: 4px auto 0; display: grid; justify-items: center; gap: 4px; }
+.petportraitcv { display: block; padding: 16px; border-radius: 20px; background: var(--lcd-bg); }
+.petportraitcv > span { display: block; width: calc(var(--w) * var(--z)); height: calc(var(--h) * var(--z)); overflow: hidden; }
+.petportraitcv img { display: block; height: 100%; width: 100%; image-rendering: pixelated; }
+.petportrait.two .petportraitcv img { width: 200%; animation: petportrait var(--beat, 1s) steps(1, end) infinite; }
+@keyframes petportrait { 0% { transform: translateX(0); } 50% { transform: translateX(-50%); } }
+.petportrait figcaption { text-align: center; }
+@media (max-width: 359px) { .petportrait { --z: var(--z2); } }
+@media (min-width: 720px) { .petportrait { --z: var(--z3); } .petsheethead { grid-template-columns: auto minmax(0, 280px); justify-content: center; } .petsheethead .petradar { width: 100%; margin: 0; } }
+@media (prefers-reduced-motion: reduce) { .petportrait.two .petportraitcv img { animation: none; } }
 .petradar { margin: 4px auto 8px; max-width: 280px; }
 .petradar svg { display: block; width: 100%; height: auto; overflow: visible; }
 .petradargrid { fill: none; stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 1; }

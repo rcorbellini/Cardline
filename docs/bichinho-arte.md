@@ -382,8 +382,13 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
    a trouxinha e a poeira; a compra com a moeda saindo e o pacote chegando; a forja com a bigorna e as faíscas (a
    falha com a fumaça); o cubo com as três peças virando uma.
 7. **Telas sem desenho.**
-   - A Ficha não tem o retrato dele: é a ficha de um personagem sem o personagem. Proposta: o retrato grande no alto
-     (o sprite ampliado um número inteiro de vezes), com o equipamento no corpo.
+   - ~~A Ficha não tem o retrato dele~~ (resolvido em 18/11/2026, o dono: "na parte da ficha ter uma imagem maior dele
+     pra poder ver os detalhes, hoje mal dá pra entender"): o retrato (`petPortraitHtml`, `.petportrait`) abre a Ficha.
+     É o idle com o que a cena põe em volta (a sombra, o rastro comprado, as faíscas do brilhante, os pontinhos do item
+     épico ou lendário, a faísca do raro e a auréola do lendário), recortado no que foi pintado (o filhote baixinho
+     também enche o retrato) e aumentado um número inteiro de vezes, até 204 px no celular, 170 px no estreito e 240 px
+     no computador, ao lado do hexágono. Os dois quadros do idle trocam no ritmo de respirar dele; com "reduzir
+     movimento", fica parado no primeiro.
    - Os Recursos (a mochila, `petResourcesHtml`, `app.js:1286`) são só texto: cada recurso pede o ícone de 12×12 no
      estilo das comidas.
    - A comida aparece pequena na lista (12 px vezes 2 numa caixa de quase 100 px): 3 ou 4 vezes enche a caixa sem

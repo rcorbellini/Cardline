@@ -2006,6 +2006,10 @@ aqui fica a história de cada tela.
   próxima rodada. A linha de baixo diz "Nível N · X de pé"; o painel da defesa e o cartão do lugar dizem o tipo do mapa.
 - **A linha de sub-abas** (um `.seg` com `aria-pressed`) fica embaixo do card do bichinho, que não sai da tela ao trocar.
   Só aparece com Lugares, Ficha e Mais. O estado vai em `patch()`, e a marcação do seletor fora dele.
+- **O retrato na ficha** (18/11/2026, o dono: "uma imagem maior dele pra poder ver os detalhes"): no alto da Ficha, o
+  bichinho no verde de visor (`--lcd-bg`), aumentado um número inteiro de vezes com `image-rendering: pixelated` (nunca
+  borrado), com o nome embaixo; no computador (720 px ou mais), ao lado do hexágono das forças (`.petsheethead`). A
+  escala vem do app.js em variáveis (`--z1`, `--z2`, `--z3`), porque o CSS não arredonda para baixo em todo navegador.
 - **A ficha** (`.petsheet`) é uma lista de definições: a fase, a forma, a criação, a idade, o elemento (com o que ele
   muda e contra quem é forte e fraco) e as afinidades. Embaixo de cada valor, uma linha diz de onde ele vem ("pelo que
   mais treinou"): o jogo tem muitas regras, e a ficha é onde elas se explicam, sem um manual à parte.
