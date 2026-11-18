@@ -211,14 +211,68 @@ As folhas se olham com a ferramenta de leitura. Para mostrar ao dono, mande o PN
 10. É original: não lembra personagem nem monstro de outro jogo.
 11. Fica igual na cena, na lista e na miniatura, e o teste do desenho passa.
 
-### Os problemas conhecidos (a conferência de 18/11/2026)
+### Os problemas conhecidos, por prioridade (a conferência de 18/11/2026)
 
-- **As silhuetas de bolota, bípede, quadrúpede e ave se parecem** no adulto (a mesma semente: bolota e ave têm 82% da
-  silhueta em comum, e o bípede e o quadrúpede também ficam perto). Pintados de preto, os quatro são um oval com
-  orelhas e pezinhos. O corpo deveria se ler pelo contorno.
-- **`petart._fantasma` está escrito duas vezes:** a primeira versão é sobrescrita pela segunda e não roda.
-- **A cor da raridade mora em três lugares** com tons diferentes: o corpo (`petart.GLOWS`, mais escuro) e a página
-  (`PET_RARITY_GLOW` e `PET_CAPSULE_GLOW`, que são iguais entre si).
+Saiu das folhas de todos os modos, da vitrine inteira e da aba com um bichinho de verdade (Pico, veterano de raio e
+sombra, em 390 e 1200 px). A ordem é o quanto atrapalha quem joga, e dentro de cada item a correção vai da mais
+barata à mais cara. O que troca a cara de algo que o dono já viu vai para ele com o antes e o depois.
+
+**Prioridade 1: o que quem joga sente agora**
+
+1. **O bichinho some na própria cena.** Na cena real ele é a coisa mais apagada da tela: 24 px contra o boneco de
+   neve e o pinheiro de 64, o chão de neve todo pontilhado, a neve do tempo por cima e as cores dele (amarelo e escuro)
+   misturadas às do chão; o pinheiro ainda passa por cima da cabeça dele. Regra 4 ("o fundo não rouba a leitura") e
+   o checklist 6. Correção: a sombra de contato mais forte e um contorno de leitura escuro só na cena; baixar o
+   contraste e a saturação do chão e do fundo (`petGround`, `PET_BACKDROPS`), sobretudo no Pico, na Gruta e no Abismo;
+   coisa alta perto dele fica atrás ou some (`petDraw`); por fim, uma tabela de tamanhos (o bichinho veterano não
+   pode ser menor que um boneco de neve).
+2. **Originalidade (a regra que não se negocia):** o cogumelo vermelho de pintas brancas com rosto (`PET_MON.cogumelo`,
+   `app.js:3728`) lembra o cogumelo de um jogo famoso de plataforma, e a gosma de coroa (o `chefe`, `app.js:3773`, e a
+   `reigosma`, `app.js:3796`) lembra o rei das gosmas de um RPG famoso. Correção barata: trocar o padrão do chapéu
+   (listras, escamas ou o pé torto) e a coroa por outra marca de chefe (os chifres, o manto de lodo, a joia no corpo).
+3. **As silhuetas dos corpos não se separam.** Os nove são de frente e simétricos, e bolota, bípede, quadrúpede e ave
+   são o mesmo oval com orelhas (bolota e ave têm 82% da silhueta em comum). O quadrúpede de frente não mostra as
+   quatro patas, a ave não tem bico nem asa que se leia, e a serpente é um cone. A bíblia pede três quartos, e o
+   sprite é de frente. Correção: uma forma-assinatura por corpo (a ave de asas abertas e bico; o quadrúpede de lado ou
+   em três quartos, comprido; a serpente em S, com a cauda; o bípede alto e magro; a bolota redonda e baixa), com duas
+   ou três opções lado a lado para o dono (`petart._bolota` a `_anfibio`). Decisão de gosto.
+4. **As poses e as expressões quase não mudam.** Nas 18 poses só mexem um ou dois pixels da boca e dos olhos: o corpo
+   não agacha, não inclina, não levanta o braço, e atacar, defender, ficar triste e machucado parecem o mesmo quadro.
+   No corpo vermelho os olhos somem. Correção: a pose no corpo (o comprimir e esticar, a inclinação, o braço, o pulo) e
+   o olho com o claro em volta e o brilho (`petart.POSES`, `_face`, `_mouth`); a pele pontilhada mais calma perto do
+   rosto, para não brigar com a expressão.
+
+**Prioridade 2: a coerência do estilo**
+
+5. **Os monstrinhos são de outro estilo.** Mais chapados que o bichinho, sem o contorno seletivo nem a luz de cima e da
+   esquerda (o cogumelo, o fantasma, o besouro). As espécies dos lugares são quase todas o corpo cinza com uma peça por
+   cima (a Gruta, o Pico e a Pedreira se confundem), e vários tipos não mudam com o elemento (o pinguim, o yeti, a
+   múmia, o escaravelho, a sombraviva, a nuvenzinha). As peças (`PET_SKINS`) não crescem com o gigante. Correção: o
+   `petVol` nos corpos de `PET_MON`; a cor do lugar no corpo da espécie, e não só na peça.
+6. **Os ícones repetidos:** "cuidar" e "carinho" são o mesmo coração (`PET_ICONS`, `app.js:1108` e `1114`), e uns
+   cinco talentos são o mesmo círculo concêntrico (`PET_SKILL_ICONS`, `app.js:4829`). Fere a regra de silhuetas
+   diferentes no mesmo conjunto. Barato.
+7. **A raridade não se lê de longe no corpo.** Na folha das raridades, o comum e o incomum são iguais, e o raro e o
+   épico são poucos pixels. A cor ainda mora em três lugares com tons diferentes (`petart.GLOWS`, `petart.py:69`, mais
+   escuro; `PET_RARITY_GLOW`, `app.js:5777`, e `PET_CAPSULE_GLOW`, `app.js:5594`, iguais entre si). Correção: uma
+   fonte só e a marca de cada estrela maior.
+8. **O equipamento é todo dourado e chapado** (`PET_GEAR_ART`, `app.js:1233`): sem contorno nem volume, as luvas e as
+   botas não se leem, e o lenço parece uma tigela. As comidas (`PET_FOODS`) são o modelo: contorno, luz e cor do
+   material.
+9. **Os itens do rancho e algumas coisas são chapados** (`PET_DECOR_ART`, `app.js:2329`): sem o contorno escuro
+   embaixo, e com tamanhos sem padrão entre si (a casinha menor que a cabana, o para-raios e o balanço de um pixel).
+10. **Os chefões irregulares** (`PET_BOSS_ART`): o grifo parece um pato num pão (`app.js:6432`), o escorpião não se lê
+    (`6421`), o devorador-rei é um disco com um retângulo (`6444`), o golem tem a sombra de travesseiro em cada bola e
+    os tentáculos do kraken saem soltos do corpo.
+
+**Prioridade 3: o acabamento e a dívida**
+
+11. **O pontilhado fingindo degradê** no chão do Pico e do Abismo e na Fronteira do mapa (`petMap2Paint`): vira
+    chiado na cena que anda. O Vale está bom.
+12. **Sprites que encostam na borda:** o fantasma e o inseto veteranos no alto, e a cauda de algumas sementes do
+    quadrúpede e da bolota na direita (a folha aponta).
+13. **`petart._fantasma` está escrito duas vezes** (`petart.py:555` e `584`): a primeira não roda.
+14. **A folha de raridades** escreve a estrela do brilhante num caractere que a fonte não tem (sai um quadrado).
 
 ## 10. Como esta bíblia se mantém
 
