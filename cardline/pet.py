@@ -1774,6 +1774,7 @@ def swap(con: sqlite3.Connection, user_id: int, pet_id: int, now: float | None =
             _event(con, cur, "stash", f"{cur['name']} foi para a reserva.", now)
         state = _stored(row, now)
         _thaw(state, now - state.get("frozen_at", now))
+        state.pop("job", None)  # quem morava no rancho volta a ser o ativo
         state["place"], state["stay"] = "rancho", {"at": now, "finds": 0}
         state["home"] = petranch.placed(con, user_id)
         con.execute("UPDATE pets SET stash = NULL, place = 'rancho', state = ?, updated_at = ? WHERE id = ?", (json.dumps(state), _iso(now), row["id"]))
@@ -2384,6 +2385,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
+            moved |= petranch.work(con, row, state, now)  # os moradores do rancho trabalham
             if state.get("origin_v") != ORIGIN_V:  # a cor da arte das cartas de origem: calculada uma vez por regra
                 state["origin"] = state.get("origin") or _origin(con, row, state)
                 state["origin_v"] = ORIGIN_V
@@ -2479,6 +2481,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["market"] = {"place": SHOP, "label": PLACES[SHOP]["label"], "here": place == SHOP and not state.get("trip"),
                          "stalls": [{"key": k, "label": st["label"]} for k, st in STALLS.items()]}
         pet["ranch"] = petranch.view(con, owner_id, state, row["element"])
+        pet["residents"] = petranch.residents_view(con, owner_id, state)
         pet["looks"] = petlook.catalog(con, owner_id, state)
         pet["trips"] = [{"key": k, "label": t["label"], "text": t["text"], "energy": t["energy"],
                          "hours": round(trip_length(row, state, k)[0], 1)} for k, t in TRIPS.items()]
@@ -3038,6 +3041,17 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _event(con, row, "trip", out["text"], now)
             _save(con, row, state, now)
         return out
+    if action == "morador":  # pôr um da reserva para morar no rancho, ou tirá-lo (longe ou dormindo também)
+        verb, _, pid = (arg or "").partition(":")
+        try:
+            target = int(pid)
+        except ValueError:
+            raise ValueError("Escolha um monstrinho da reserva.") from None
+        with con:
+            petranch.work(con, row, state, now)  # o trabalho até agora fica pago antes de mudar quem mora
+            out.update(pose="happy", text=petranch.place(con, user_id, target, verb == "por", now))
+            _save(con, row, state, now)
+        return out
     if action == "rancho":  # os itens do rancho: girar a máquina, abrir a cápsula grátis, pôr e guardar (longe ou dormindo também)
         with con:
             if arg in ("girar", "capsula"):
@@ -3056,7 +3070,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     trip = state.get("trip")
-    if trip and action not in ("talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo", "comprar", "refazer", "salvar_equipamento",
+    if trip and action not in ("morador", "talento", "caminho", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "cubo", "comprar", "refazer", "salvar_equipamento",
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")

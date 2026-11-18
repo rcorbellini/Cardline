@@ -2412,6 +2412,40 @@ ter chance, mesmo pequena, real de vir algo bom, como o gamble do Diablo". A pro
   em 3 por dia, sem crescer com o nível, porque a energia é o que mais rende. O elixir da proposta ficou de fora pelo
   mesmo motivo.
 
+## Os moradores do rancho e os itens refeitos para eles (17/11/2026)
+
+O dono: "e se os monstrinhos da reserva ficassem no rancho? Lá os dias não contam, e ao menos eles iam ganhando algo".
+E depois: "no rancho tem uns itens; pode refazer eles para fazer sentido agora com os moradores, para ter mais
+sinergia, por exemplo dar experiência, mesmo que devagar, para eles".
+
+- **As vagas** (`petranch.RESIDENTS`): 3 da reserva moram no rancho. O rancho com mais lugares abre mais uma vaga por
+  lugar, até 5. Eles continuam congelados na idade.
+- **O ofício pelo elemento** (`JOBS`):
+
+  | Elemento | Ofício | Rende por dia |
+  |---|---|---|
+  | Brasa | Forja | 6 de pó |
+  | Rocha | Pedreira | 4 de pó; às vezes uma pedra de proteção (1%) |
+  | Maré | Pesca | 2 algas; às vezes a alga-lunar |
+  | Folha | Horta | 2 frutas; às vezes a comida rara |
+  | Raio | Usina | 400 moedas |
+  | Sombra | Garimpo | 1 fragmento de relíquia |
+  | Sem elemento | Faz-tudo | 2 biscoitos |
+
+  O quanto rende sobe 25% por estrela da raridade. **O Raio não faz guaraná**, porque a energia é o que mais rende e
+  precisa continuar escassa.
+- **O sustento:** cada morador come uma comida comum da sacola do ativo por dia (o biscoito e as do elemento; nunca a
+  rara, o remédio ou o pique). Sem comida, ele para, e o diário conta.
+- **A experiência:** 30 por dia, até 10 níveis abaixo do ativo (`RES_GAP`). Quem volta da reserva não fica tão para
+  trás.
+- **Os itens do rancho refeitos:** cada um ganha um efeito para os moradores (`res`), além do que já fazia pelo ativo.
+  - A cama, a rede e a nuvem: eles trabalham mais depressa.
+  - O comedouro e o forno: eles comem menos.
+  - A bola, os brinquedos, o balanço, a música, a fonte, a juventude, o observatório e, mais que todos, o boneco de
+    treino: mais experiência para eles.
+  - As ervas, a horta e o pomar: trabalham mais depressa.
+  - O item de cada elemento: o morador daquele elemento rende 50% a 100% mais.
+
 ## Em aberto (do dono)
 
 

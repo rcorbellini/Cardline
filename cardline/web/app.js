@@ -5530,7 +5530,22 @@ function petPlacesHtml(p, part = 'mapa') {  // os lugares: o evento e o mapa com
     ${petMapCardHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">${view === 'fronteira' ? 'Além do vale: os lugares abrem com o nível dele, cada um com os monstrinhos e o chefão dele. A defesa de lá é mais forte e rende mais, e a primeira ida é uma descoberta.'
       : 'Toque num lugar para ver o que tem lá. Ir de um lugar para outro não gasta energia; fora do rancho e do campo, ele defende o lugar dos monstrinhos. Na beira do mapa ficam as expedições, que levam horas.'}</p></details></section>
-    ${petMapPick(p) === 'rancho' ? petHomeHtml(p) : ''}${p.trip ? petTripsHtml(p) : ''}`;
+    ${petMapPick(p) === 'rancho' ? petHomeHtml(p) + petResidentsHtml(p) : ''}${p.trip ? petTripsHtml(p) : ''}`;
+}
+function petResidentsHtml(p) {  // os moradores do rancho: os da reserva que trabalham no ofício do elemento, sem envelhecer
+  const R = p.residents;
+  if (!R) return '';
+  const rows = R.list.map(x => `<li><span class="runrow petrow still">${petImg(x.sprite)}<span class="rinfo"><span class="rtitle"><b>${esc(x.name)}</b></span>
+      <small>${petSpans([esc(x.job), `nível ${nint(x.level)}`])}</small></span></span>
+    <span class="rowacts"><button type="button" class="btn ghost small" data-pet-act="morador" data-arg="tirar:${x.id}">Tirar</button></span></li>`).join('');
+  const free = R.list.length < R.room ? R.free : [];
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Moradores</h3><span class="kindchip">${nint(R.list.length)} de ${nint(R.room)}</span></div>
+    ${rows ? `<ul class="slist listrows petreserve">${rows}</ul>` : '<p class="kvnote">Ninguém mora no rancho ainda.</p>'}
+    ${free.length ? `${kvHead('Da reserva')}<ul class="petshoplist">${free.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${esc(x.job)}</small></span>
+      <button type="button" class="btn ghost small" data-pet-act="morador" data-arg="por:${x.id}">Pôr para morar</button></li>`).join('')}</ul>` : ''}
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Até ${nint(R.room)} monstrinhos da reserva moram no rancho (o rancho com mais lugares abre mais, até ${nint(R.max)}). Lá os dias não contam: eles não envelhecem.
+      Cada um trabalha no ofício do elemento (a Brasa forja pó, a Maré pesca, a Folha cuida da horta, o Raio faz moedas, a Sombra garimpa fragmentos, a Rocha tira pó e, às vezes, uma pedra de proteção) e come uma comida da sacola por dia: sem comida, para.
+      Eles ganham ${nint(R.xp_day)} de experiência por dia, até o nível ${nint(R.cap)} (10 abaixo de ${esc(p.name)}). Os itens do rancho ajudam: a cama faz trabalhar mais depressa, o comedouro faz comer menos, o boneco de treino e os brinquedos dão mais experiência, e o item de um elemento faz o morador dele render mais.</p></details></section>`;
 }
 function petHomeHtml(p) {  // os itens do rancho: os lugares (o que está posto), o que tudo junto faz por ele, a máquina e os guardados
   const r = p.ranch;

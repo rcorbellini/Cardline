@@ -3291,3 +3291,48 @@ def test_the_market_grows_with_levels_capped_by_the_pet_and_the_smith_gamble(set
     pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 50)
     with pytest.raises(pet.Limit, match="uma vez por dia"):
         pet.act(con, boss.id, "comprar", "pimenta_dragao", now=T0 + 51)
+
+
+def test_ranch_residents_work_by_element_eat_and_grow_slowly_without_aging(settings, people):
+    """Os moradores (17/11/2026): até 3 da reserva moram no rancho, sem envelhecer; cada um trabalha no ofício do
+    elemento, come uma comida da sacola por dia (sem comida, para) e ganha experiência devagar, até 10 níveis abaixo
+    do ativo. Os itens do rancho ajudam."""
+    from cardline import petranch
+    con, boss, *_ = people
+    main = pet.hatch(con, boss.id, None, "Chefe", now=T0)
+    patch_state(con, main, **WELL, xp=pet.xp_for(40), level=40, items={"biscoito": 10})
+    def stash(name, element):  # um monstrinho na reserva, do elemento pedido (a cópia do ativo, para não depender do gacha)
+        with con:
+            cur = con.execute("INSERT INTO pets(user_id, name, game, run_id, element, seed, born_at, state, updated_at, place, stash)"
+                              " SELECT user_id, ?, game, run_id, ?, seed + 1, born_at, state, updated_at, 'rancho', ? FROM pets WHERE id = ?",
+                              (name, element, pet._iso(T0), main))
+        patch_state(con, cur.lastrowid, xp=0, level=1, items={})
+        return cur.lastrowid
+    forja, pesca = stash("Faísca", "brasa"), stash("Onda", "mare")
+    pet.act(con, boss.id, "morador", f"por:{forja}", now=T0 + 1)
+    pet.act(con, boss.id, "morador", f"por:{pesca}", now=T0 + 1)
+    assert [r["id"] for r in petranch.residents(con, boss.id)] == [forja, pesca]
+    span = state_of(con, forja)["span"]
+    # dois dias depois: a forja rende pó, a pesca alga; cada um comeu dois biscoitos; os dois ganharam experiência
+    patch_state(con, main, **WELL, at=T0 + 2 * DAY)  # o ativo bem cuidado (senão ele morre no meio do teste)
+    pet.view(con, boss.id, boss, now=T0 + 1 + 2 * DAY)
+    assert petgear.mats(con, boss.id)["po"] == 12 and state_of(con, main)["items"]["alga"] == 4
+    assert state_of(con, main)["items"]["biscoito"] == 10 - 4
+    assert state_of(con, forja)["xp"] == 2 * petranch.RES_XP and state_of(con, forja)["span"] == span  # não envelhece
+    # sem comida, param
+    patch_state(con, main, **WELL, items={}, at=T0 + 4 * DAY)
+    before = petgear.mats(con, boss.id)["po"]
+    pet.view(con, boss.id, boss, now=T0 + 1 + 4 * DAY)
+    assert petgear.mats(con, boss.id)["po"] == before
+    # a experiência para 10 níveis abaixo do ativo
+    patch_state(con, main, **WELL, items={"biscoito": 99}, at=T0 + 9 * DAY)
+    patch_state(con, forja, xp=pet.xp_for(30) - 5)
+    pet.view(con, boss.id, boss, now=T0 + 1 + 9 * DAY)
+    assert state_of(con, forja)["xp"] == pet.xp_for(30)
+    pet.view(con, boss.id, boss, now=T0 + 1 + 9 * DAY)
+    assert state_of(con, forja)["xp"] == pet.xp_for(30)
+    # o item do elemento faz o morador dele render mais
+    assert petranch.effects([["braseiro", 1]], None)["res"]["el"]["brasa"] == 1.5
+    # tirar do rancho: volta a só esperar
+    pet.act(con, boss.id, "morador", f"tirar:{forja}", now=T0 + 10 * DAY)
+    assert [r["id"] for r in petranch.residents(con, boss.id)] == [pesca]

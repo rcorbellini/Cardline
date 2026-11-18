@@ -20,6 +20,7 @@ fica também no estado do bichinho ativo (`state.home`), para a conta do tempo n
 
 from __future__ import annotations
 
+import json
 import random
 import secrets
 import sqlite3
@@ -43,50 +44,50 @@ EL = {"brasa": "Brasa", "mare": "Maré", "folha": "Folha", "raio": "Raio", "somb
 # outro; `mold`, a ligação da rede que o costume muda (sentido>humor). `use` é o que ele faz com o item à toa (a página)
 ITEMS = {
     "cama": {"label": "Cama de palha", "rarity": "comum", "kind": "descanso", "rest": (.12, .18, .24), "use": "cochilar",
-             "text": "A energia volta {rest} mais depressa quando ele dorme no rancho."},
+             "res": ("work", (0.1, 0.15, 0.2), "Os moradores trabalham {v} mais depressa."), "text": "A energia volta {rest} mais depressa quando ele dorme no rancho."},
     "comedouro": {"label": "Comedouro", "rarity": "comum", "kind": "comida", "food": (.1, .15, .2), "use": "forragear",
-                  "text": "A fome cai {food} mais devagar no rancho."},
+                  "res": ("meal", (0.25, 0.4, 0.5), "Os moradores comem {v} menos."), "text": "A fome cai {food} mais devagar no rancho."},
     "bola": {"label": "Bola de pano", "rarity": "comum", "kind": "alegria", "joy": (.1, .15, .2), "use": "brincar",
-             "mold": {"tedio>brincalhao": .01}, "text": "A alegria cai {joy} mais devagar no rancho. Entediado, ele fica mais brincalhão."},
+             "mold": {"tedio>brincalhao": .01}, "res": ("xp", (0.15, 0.2, 0.25), "Os moradores ganham {v} mais experiência."), "text": "A alegria cai {joy} mais devagar no rancho. Entediado, ele fica mais brincalhão."},
     "forno": {"label": "Forninho", "rarity": "comum", "kind": "colheita", "make": ("biscoito", (12, 9, 6)), "use": "cheirar",
-              "text": "Assa um biscoito a cada {make} horas, com ele em casa."},
+              "res": ("meal", (0.1, 0.15, 0.2), "Com o cheiro de biscoito, os moradores comem {v} menos."), "text": "Assa um biscoito a cada {make} horas, com ele em casa."},
     "rede": {"label": "Rede", "rarity": "incomum", "kind": "descanso", "rest": (.2, .28, .36), "use": "cochilar",
-             "mold": {"vinculo>calmo": .01}, "text": "A energia volta {rest} mais depressa no rancho. Balançando, ele fica mais calmo com você."},
+             "mold": {"vinculo>calmo": .01}, "res": ("work", (0.12, 0.18, 0.24), "Os moradores trabalham {v} mais depressa."), "text": "A energia volta {rest} mais depressa no rancho. Balançando, ele fica mais calmo com você."},
     "brinquedos": {"label": "Caixa de brinquedos", "rarity": "incomum", "kind": "alegria", "joy": (.15, .22, .3), "fresh": (.3, .4, .5),
-                   "use": "brincar", "text": "A alegria cai {joy} mais devagar no rancho, e o carinho e a brincadeira enjoam {fresh} menos."},
+                   "use": "brincar", "res": ("xp", (0.2, 0.28, 0.36), "Os moradores ganham {v} mais experiência."), "text": "A alegria cai {joy} mais devagar no rancho, e o carinho e a brincadeira enjoam {fresh} menos."},
     "ervas": {"label": "Canteiro de ervas", "rarity": "incomum", "kind": "colheita", "make": ("remedio", (48, 36, 24)), "use": "cheirar",
-              "text": "Dá um remédio a cada {make} horas, com ele em casa."},
+              "res": ("work", (0.05, 0.08, 0.1), "Os moradores trabalham {v} mais depressa."), "text": "Dá um remédio a cada {make} horas, com ele em casa."},
     "braseiro": {"label": "Braseiro", "rarity": "incomum", "kind": "elemento", "element": "brasa", "aff": (4, 3, 2), "use": "aquecer",
-                 "text": "Um ponto de afinidade com a Brasa a cada {aff} horas no rancho; o da Brasa fica mais alegre perto dele."},
+                 "res": ("el", (0.5, 0.75, 1.0), "Os moradores da Brasa rendem {v} mais."), "text": "Um ponto de afinidade com a Brasa a cada {aff} horas no rancho; o da Brasa fica mais alegre perto dele."},
     "aquario": {"label": "Aquário", "rarity": "incomum", "kind": "elemento", "element": "mare", "aff": (4, 3, 2), "use": "agua",
-                "text": "Um ponto de afinidade com a Maré a cada {aff} horas no rancho; o da Maré fica mais alegre perto dele."},
+                "res": ("el", (0.5, 0.75, 1.0), "Os moradores da Maré rendem {v} mais."), "text": "Um ponto de afinidade com a Maré a cada {aff} horas no rancho; o da Maré fica mais alegre perto dele."},
     "bonsai": {"label": "Bonsai", "rarity": "incomum", "kind": "elemento", "element": "folha", "aff": (4, 3, 2), "use": "cheirar",
-               "text": "Um ponto de afinidade com a Folha a cada {aff} horas no rancho; o da Folha fica mais alegre perto dele."},
+               "res": ("el", (0.5, 0.75, 1.0), "Os moradores da Folha rendem {v} mais."), "text": "Um ponto de afinidade com a Folha a cada {aff} horas no rancho; o da Folha fica mais alegre perto dele."},
     "pararaios": {"label": "Para-raios", "rarity": "incomum", "kind": "elemento", "element": "raio", "aff": (4, 3, 2), "use": "explorar",
-                  "text": "Um ponto de afinidade com o Raio a cada {aff} horas no rancho; o do Raio fica mais alegre perto dele."},
+                  "res": ("el", (0.5, 0.75, 1.0), "Os moradores do Raio rendem {v} mais."), "text": "Um ponto de afinidade com o Raio a cada {aff} horas no rancho; o do Raio fica mais alegre perto dele."},
     "lanterna": {"label": "Lanterna roxa", "rarity": "incomum", "kind": "elemento", "element": "sombra", "aff": (4, 3, 2), "use": "explorar",
-                 "text": "Um ponto de afinidade com a Sombra a cada {aff} horas no rancho; o da Sombra fica mais alegre perto dela."},
+                 "res": ("el", (0.5, 0.75, 1.0), "Os moradores da Sombra rendem {v} mais."), "text": "Um ponto de afinidade com a Sombra a cada {aff} horas no rancho; o da Sombra fica mais alegre perto dela."},
     "pedras": {"label": "Jardim de pedras", "rarity": "incomum", "kind": "elemento", "element": "rocha", "aff": (4, 3, 2), "use": "sentar",
-               "text": "Um ponto de afinidade com a Rocha a cada {aff} horas no rancho; o da Rocha fica mais alegre perto dele."},
+               "res": ("el", (0.5, 0.75, 1.0), "Os moradores da Rocha rendem {v} mais."), "text": "Um ponto de afinidade com a Rocha a cada {aff} horas no rancho; o da Rocha fica mais alegre perto dele."},
     "fonte": {"label": "Fonte", "rarity": "raro", "kind": "saude", "heal": (.3, .45, .6), "use": "agua",
-              "text": "Ele sara {heal} mais depressa no rancho."},
+              "res": ("xp", (0.2, 0.3, 0.4), "Os moradores ganham {v} mais experiência."), "text": "Ele sara {heal} mais depressa no rancho."},
     "horta": {"label": "Horta", "rarity": "raro", "kind": "colheita", "make": ("elemento", (8, 6, 4)), "use": "forragear",
-              "text": "Dá a comida do elemento dele a cada {make} horas, com ele em casa."},
+              "res": ("work", (0.1, 0.15, 0.2), "Os moradores trabalham {v} mais depressa."), "text": "Dá a comida do elemento dele a cada {make} horas, com ele em casa."},
     "balanco": {"label": "Balanço", "rarity": "raro", "kind": "alegria", "joy": (.25, .32, .4), "use": "sentar",
-                "mold": {"carinho>brincalhao": .01}, "text": "A alegria cai {joy} mais devagar no rancho. Com carinho, ele fica mais brincalhão."},
+                "mold": {"carinho>brincalhao": .01}, "res": ("xp", (0.25, 0.32, 0.4), "Os moradores ganham {v} mais experiência."), "text": "A alegria cai {joy} mais devagar no rancho. Com carinho, ele fica mais brincalhão."},
     "boneco": {"label": "Boneco de treino", "rarity": "raro", "kind": "treino", "skill": (6, 4.5, 3), "use": "treinar",
-               "mold": {"tedio>foco": .01}, "text": "Ele pratica sozinho a força que menos praticou, a cada {skill} horas no rancho. Entediado, fica mais focado."},
+               "mold": {"tedio>foco": .01}, "res": ("xp", (0.4, 0.6, 0.8), "Os moradores treinam junto: {v} mais experiência."), "text": "Ele pratica sozinho a força que menos praticou, a cada {skill} horas no rancho. Entediado, fica mais focado."},
     "nuvem": {"label": "Cama de nuvem", "rarity": "epico", "kind": "descanso", "rest": (.35, .45, .55), "heal": (.2, .25, .3), "use": "cochilar",
-              "text": "A energia volta {rest} mais depressa e ele sara {heal} mais depressa no rancho."},
+              "res": ("work", (0.2, 0.26, 0.32), "Os moradores trabalham {v} mais depressa."), "text": "A energia volta {rest} mais depressa e ele sara {heal} mais depressa no rancho."},
     "musica": {"label": "Caixa de música", "rarity": "epico", "kind": "alegria", "joy": (.3, .38, .45), "use": "sentar",
                "mold": {"carinho>calmo": .015, "bronca>triste": -.01},
-               "text": "A alegria cai {joy} mais devagar no rancho. A música o acalma com o carinho e amacia a bronca."},
+               "res": ("xp", (0.3, 0.38, 0.45), "Os moradores ganham {v} mais experiência."), "text": "A alegria cai {joy} mais devagar no rancho. A música o acalma com o carinho e amacia a bronca."},
     "pomar": {"label": "Árvore encantada", "rarity": "epico", "kind": "colheita", "make": ("rara", (48, 36, 24)), "use": "forragear",
-              "text": "Dá a comida rara do elemento dele a cada {make} horas, com ele em casa."},
+              "res": ("work", (0.15, 0.2, 0.25), "Os moradores trabalham {v} mais depressa."), "text": "Dá a comida rara do elemento dele a cada {make} horas, com ele em casa."},
     "juventude": {"label": "Fonte da juventude", "rarity": "lendario", "kind": "vida", "age": (.25, .35, .45), "use": "agua",
-                  "text": "No rancho, ele envelhece {age} mais devagar."},
+                  "res": ("xp", (0.1, 0.15, 0.2), "Os moradores ganham {v} mais experiência."), "text": "No rancho, ele envelhece {age} mais devagar."},
     "observatorio": {"label": "Observatório", "rarity": "lendario", "kind": "experiencia", "xp": (3, 2, 1.5), "use": "explorar",
-                     "mold": {"novidade>curioso": .01}, "text": "Olhando as estrelas, ele ganha 1 de experiência a cada {xp} horas no rancho e fica mais curioso."},
+                     "mold": {"novidade>curioso": .01}, "res": ("xp", (0.3, 0.45, 0.6), "Os moradores também olham as estrelas: {v} mais experiência."), "text": "Olhando as estrelas, ele ganha 1 de experiência a cada {xp} horas no rancho e fica mais curioso."},
 }
 KINDS = {"descanso": "Descanso", "comida": "Comida", "alegria": "Alegria", "colheita": "Colheita", "elemento": "Elemento", "saude": "Saúde",
          "treino": "Treino", "vida": "Vida", "experiencia": "Experiência"}
@@ -110,21 +111,23 @@ def _hours(v: float) -> str:
 
 
 def describe(key: str, level: int) -> str:
-    """O que o item faz neste nível, em palavras (os números do nível no texto)."""
+    """O que o item faz neste nível, em palavras (os números do nível no texto), com o que ele faz pelos moradores."""
     spec, i = ITEMS[key], max(1, min(3, level)) - 1
+    res = f" {spec['res'][2].format(v=_pct(spec['res'][1][i]))}" if spec.get("res") else ""
     return spec["text"].format(**{k: (_pct(spec[k][i]) if k in ("rest", "food", "joy", "heal", "age", "fresh") else
                                       _hours(spec[k][1][i]) if k == "make" else _hours(spec[k][i]))
-                                  for k in ("rest", "food", "joy", "heal", "age", "fresh", "make", "aff", "skill", "xp") if k in spec})
+                                  for k in ("rest", "food", "joy", "heal", "age", "fresh", "make", "aff", "skill", "xp") if k in spec}) + res
 
 
-NONE = {"rest": 1.0, "food": 1.0, "joy": 1.0, "heal": 1.0, "age": 0.0, "fresh": 1.0, "timed": [], "mold": {}}
+NONE = {"rest": 1.0, "food": 1.0, "joy": 1.0, "heal": 1.0, "age": 0.0, "fresh": 1.0, "timed": [], "mold": {},
+        "res": {"work": 1.0, "xp": 1.0, "meal": 1.0, "el": {}}}
 REST_MAX = 1.6  # o descanso do rancho, somando tudo, no máximo 60% mais depressa (a cama, a rede e a nuvem juntas passavam de 2,5×)
 
 
 def effects(placed: list, element: str | None) -> dict:
     """O que os itens postos (`[[chave, nível], ...]`) fazem juntos com ele em casa. `timed` são os que acontecem de
     tempos em tempos: (a chave do item, o que faz, as horas entre um e outro, o argumento)."""
-    out = dict(NONE, timed=[], mold={})
+    out = dict(NONE, timed=[], mold={}, res={"work": 1.0, "xp": 1.0, "meal": 1.0, "el": {}})
     for key, level in placed or []:
         spec = ITEMS.get(key)
         if spec is None:
@@ -145,6 +148,15 @@ def effects(placed: list, element: str | None) -> dict:
             out["timed"].append((key, "make", spec["make"][1][i], spec["make"][0]))
         for link, d in spec.get("mold", {}).items():
             out["mold"][link] = out["mold"].get(link, 0.0) + d * (1 + .25 * i)
+        if spec.get("res"):  # o que o item faz pelos moradores
+            what, vals, _ = spec["res"]
+            v = vals[i]
+            if what == "el":
+                out["res"]["el"][spec["element"]] = out["res"]["el"].get(spec["element"], 1.0) + v
+            elif what == "meal":
+                out["res"]["meal"] *= 1 - v
+            else:
+                out["res"][what] *= 1 + v
     return out
 
 
@@ -303,3 +315,144 @@ def forget(con: sqlite3.Connection, user_id: int) -> None:
 def sample(seed: int, have: set[str]) -> str:
     """O item de uma cápsula com a sorte fixa (os testes)."""
     return roll(random.Random(seed), have)
+
+
+# --- os moradores (17/11/2026) --------------------------------------------------------------------------
+# O dono: "e se os monstrinhos da reserva ficassem no rancho? Lá os dias não contam, e ao menos eles iam ganhando algo
+# enquanto o jogador joga com o principal". Como os Pals que trabalham na base do Palworld: até `RESIDENTS` monstrinhos
+# da reserva (mais um por lugar a mais do rancho, até `RESIDENTS_MAX`) moram no rancho, continuam sem envelhecer e
+# trabalham no ofício do elemento. Cada um come uma comida da sacola por dia; sem comida, para. E ganha experiência
+# devagar (`RES_XP`), até 10 níveis abaixo do bichinho ativo. Os itens do rancho ajudam (`res` de cada item). O Raio não
+# faz guaraná: a energia é o que mais rende, e o dono quer ela escassa
+RESIDENTS, RESIDENTS_MAX = 3, 5
+RES_XP = 30  # a experiência por dia de cada morador, antes dos itens
+RES_GAP = 10  # o morador sobe até tantos níveis abaixo do ativo
+JOBS = {  # o ofício pelo elemento: o nome, o que rende por dia (a chave e quanto) e o raro de vez em quando (a chave e a chance por dia)
+    "brasa": ("Forja", ("po", 6), None),
+    "rocha": ("Pedreira", ("po", 4), ("pedra", .01)),
+    "mare": ("Pesca", ("alga", 2), ("rara", .1)),
+    "folha": ("Horta", ("fruta", 2), ("rara", .1)),
+    "raio": ("Usina", ("moedas", 400), None),
+    "sombra": ("Garimpo", ("frag", 1), None),
+    "neutro": ("Faz-tudo", ("biscoito", 2), None),
+}
+MEAL_FOODS = ("biscoito", "pimenta", "alga", "fruta", "mel", "amora", "castanha")  # o que o morador come (nunca o raro, o remédio ou o pique)
+
+
+def resident_slots(found: int) -> int:
+    return min(RESIDENTS_MAX, RESIDENTS + slots(found) - SLOTS)
+
+
+def residents(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:
+    return con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL"
+                       " AND json_extract(state, '$.job') IS NOT NULL ORDER BY id", (user_id,)).fetchall()
+
+
+def job_text(element: str) -> str:
+    label, (key, n), rare = JOBS.get(element, JOBS["neutro"])
+    what = {"po": f"{n} de pó de forja", "alga": f"{n} algas", "fruta": f"{n} frutas", "moedas": f"{n} moedas",
+            "frag": f"{n} fragmento de relíquia", "biscoito": f"{n} biscoitos"}[key]
+    extra = {"pedra": ", às vezes uma pedra de proteção", "rara": ", às vezes a comida rara"}.get(rare[0], "") if rare else ""
+    return f"{label}: {what} por dia{extra}"
+
+
+def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: float) -> str:
+    """Pôr um monstrinho da reserva para morar no rancho, ou tirá-lo de lá (volta a só esperar na reserva)."""
+    from . import pet
+    row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (pet_id, user_id)).fetchone()
+    if row is None:
+        raise LookupError("Esse monstrinho não está na reserva.")
+    state = json.loads(row["state"])
+    if on:
+        room = resident_slots(len(owned(con, user_id)))
+        if len(residents(con, user_id)) >= room:
+            raise ValueError(f"O rancho tem {room} vagas de morador agora: o rancho com mais lugares abre mais.")
+        state["job"] = {"at": now, "acc": 0.0, "xp": 0.0}
+        text = f"{row['name']} foi morar no rancho. {job_text(row['element'])}."
+    else:
+        state.pop("job", None)
+        text = f"{row['name']} voltou a só esperar na reserva."
+    con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
+    pet._event(con, row, "stash", text, now)
+    return text
+
+
+def work(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
+    """O trabalho dos moradores desde a última conta: cada um come da sacola do ativo, rende pelo ofício e ganha
+    experiência. O que rende vai para a sacola, para as moedas do ativo e para a conta. Devolve se algo mudou."""
+    from . import pet, petgear
+    found = residents(con, row["user_id"])
+    if not found:
+        return False
+    fx = effects(state.get("home") or placed(con, row["user_id"]), row["element"])["res"]
+    cap_xp = pet.xp_for(max(1, pet.level_of(state["xp"]) - RES_GAP))
+    got: dict[str, int] = {}
+    hungry = []
+    for r in found:
+        st = json.loads(r["state"])
+        job = st["job"]
+        days = max(0.0, now - job["at"]) / pet.DAY
+        if days < 1 / 24:
+            continue
+        need = days * fx["meal"]  # as refeições que esse tempo pede
+        job["meals"] = job.get("meals", 0.0) + need
+        fed = days
+        while job["meals"] >= 1:
+            food = next((k for k in MEAL_FOODS if state["items"].get(k, 0) > 0), None)
+            if food is None:
+                fed = max(0.0, days - job["meals"] / max(fx["meal"], 1e-6))  # sem comida, para no que faltou
+                job["meals"] = 0.0
+                hungry.append(r["name"])
+                break
+            state["items"][food] -= 1
+            job["meals"] -= 1
+        el = r["element"] if r["element"] in JOBS else "neutro"
+        _, (key, n), rare = JOBS[el]
+        stars = pet.MON_RARITIES[st.get("rarity", "comum")]["stars"]
+        job["acc"] += fed * n * (1 + .25 * (stars - 1)) * fx["work"] * fx["el"].get(el, 1.0)
+        whole = int(job["acc"])
+        if whole:
+            job["acc"] -= whole
+            got[key] = got.get(key, 0) + whole
+        if rare and random.Random(f"{r['id']}:{job['at']}:{now}").random() < rare[1] * fed:
+            k = pet.RARE_OF.get(el, "bolo") if rare[0] == "rara" else rare[0]
+            got[k] = got.get(k, 0) + 1
+        if st.get("xp", 0) < cap_xp:
+            st["xp"] = min(cap_xp, st.get("xp", 0) + round(RES_XP * fed * fx["xp"]))
+        job["at"] = now
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
+    for key, n in got.items():  # o que rendeu: a conta (o pó, a pedra, os fragmentos), as moedas e a sacola do ativo
+        if key in ("po", "pedra"):
+            petgear.give(con, row["user_id"], key, n)
+        elif key == "frag":
+            for _ in range(n):
+                boss = random.Random(f"garimpo:{row['user_id']}:{now}:{_}").choice(sorted(petgear.RELICS))
+                petgear.give(con, row["user_id"], f"frag:{boss}", 1)
+        elif key == "moedas":
+            state["coins"] += n
+        else:
+            state["items"][key] = state["items"].get(key, 0) + n
+    if got and now - state.get("jobs_log", 0) >= 6 * 3600:  # o diário conta o trabalho de vez em quando, não a cada leitura
+        state["jobs_log"] = now
+        names = {"po": "de pó", "pedra": "pedra de proteção", "frag": "fragmentos", "moedas": "moedas"}
+        parts = [f"{n} {names.get(k) or pet.ITEMS.get(k, {}).get('label', k).lower()}" for k, n in got.items()]
+        pet._event(con, row, "decor", f"Os moradores do rancho trabalharam: {pet._names(parts)}."
+                   + (f" {pet._names(hungry)} ficou sem comida e parou." if hungry else ""), now)
+    return bool(got or hungry)
+
+
+def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
+    """Os moradores para a página: quem mora, o ofício, o nível e quem da reserva ainda pode ir."""
+    from . import pet
+    people: dict = {}
+    found = residents(con, user_id)
+    rows = []
+    for r in found:
+        st = pet._stored(r, 0)
+        rows.append({"id": r["id"], "name": r["name"], "element": r["element"], "job": job_text(r["element"]), "level": pet.level_of(st.get("xp", 0)),
+                     "sprite": pet._card(con, r, st, 0, people)["sprite"]})
+    free = [{"id": r["id"], "name": r["name"], "job": job_text(r["element"])} for r in con.execute(
+        "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
+        (user_id,))]
+    return {"list": rows, "room": resident_slots(len(owned(con, user_id))), "max": RESIDENTS_MAX, "free": free,
+            "cap": max(1, pet.level_of(state["xp"]) - RES_GAP), "xp_day": RES_XP}
