@@ -1,0 +1,115 @@
+"""O muro de um bichinho: o primeiro nível da defesa que ele não passa sozinho, pela simulação de verdade
+(`petdefense.simulate`), e o quanto cada peça pesa nele. É a régua das mudanças de equilíbrio (docs/bichinho-mecanicas.md,
+as travas: antes de mexer na experiência, nos talentos ou no item, a tabela de antes e depois).
+
+    uv run python scripts/bichinho_muro.py                                  # o bichinho do administrador, no lugar dele
+    uv run python scripts/bichinho_muro.py --lugar pico --variantes sem_itens,sem_talentos,forcas:0.9
+    uv run python scripts/bichinho_muro.py --banco "$SCRATCH/copia/data/cardline.db" --bichinho 12
+
+As variantes (separadas por vírgula; a primeira linha é sempre o bichinho como está):
+- `sem_itens`: sem nenhum equipamento;
+- `sem_talentos`: sem os talentos e as escolhas únicas;
+- `sem_essencia`: sem a força das temporadas que acabaram;
+- `forcas:F`: todas as forças vezes F (`forcas:1.1` é 10% a mais);
+- `forca:NOME:F`: uma força vezes F (`forca:inteligencia:1.2`).
+
+Abre o banco só para ler (`mode=ro`): roda contra o de produção sem risco. Ele defende acordado, com a hora fixa da
+primeira conta (o humor da rede muda de hora em hora), e sozinho (os amigos ficam de fora: o muro é dele). O bichinho
+aparece pelo número, nunca pelo nome do dono.
+
+Como ler: a vida dos monstrinhos cresce `petdefense.GROWTH` (7,5%) por nível, então o muro anda no logaritmo da força:
++10% de dano vale perto de 1,3 nível, e o dobro, perto de 10. Uma mudança de "+0" numa força pequena é isso, não defeito.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from cardline import pet, petdefense, petgear  # noqa: E402
+
+TOP = 20_000  # acima disto, o muro é "mais que"
+
+
+def fighter(con, row, state: dict, items, now: float, place: str, essence: bool) -> dict:
+    state = copy.deepcopy(state)
+    state["sleep_until"] = 0.0  # acordado: o muro é o do bichinho em pé
+    state.pop("trip", None)
+    f = petdefense.fighter(row, state, items, now, True, place)
+    return petdefense._essence(con, [f], now)[0] if essence else f
+
+
+def wall(place: str, f: dict) -> int:
+    """O primeiro nível que ele não passa: dobra até falhar e depois corta ao meio (o muro sobe com a força)."""
+    passes = lambda lv: petdefense.simulate(place, lv, [f])["passed"]  # noqa: E731
+    lo, hi = 0, 1
+    while hi <= TOP and passes(hi):
+        lo, hi = hi, hi * 2
+    if hi > TOP:
+        return TOP + 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if passes(mid) else (lo, mid)
+    return hi
+
+
+def variant(spec: str, state: dict, items: list) -> tuple[dict, list, bool]:
+    state, essence = copy.deepcopy(state), True
+    if spec == "sem_itens":
+        items = []
+    elif spec == "sem_talentos":
+        state["talents"], state["paths"] = [], {}
+    elif spec == "sem_essencia":
+        essence = False
+    elif spec.startswith("forcas:"):
+        k = float(spec.split(":")[1])
+        state["stats"] = {s: v * k for s, v in state["stats"].items()}
+    elif spec.startswith("forca:"):
+        _, stat, k = spec.split(":")
+        if stat not in state["stats"]:
+            raise SystemExit(f"força desconhecida: {stat} (as forças: {', '.join(pet.STATS)})")
+        state["stats"][stat] *= float(k)
+    else:
+        raise SystemExit(f"variante desconhecida: {spec}")
+    return state, items, essence
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--banco", default="data/cardline.db")
+    p.add_argument("--bichinho", type=int, help="o número do bichinho (padrão: o ativo da conta 1)")
+    p.add_argument("--lugar", help=f"o lugar da defesa (padrão: onde ele está; os lugares: {', '.join(petdefense.OF)})")
+    p.add_argument("--variantes", default="sem_itens,sem_talentos,sem_essencia")
+    a = p.parse_args()
+
+    con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    where, arg = ("id = ?", a.bichinho) if a.bichinho else (f"user_id = 1 AND {pet.LIVE}", None)
+    row = con.execute(f"SELECT * FROM pets WHERE {where}", (arg,) if arg else ()).fetchone()
+    if not row:
+        raise SystemExit("bichinho não encontrado")
+    now = time.time()
+    state = pet._open(row, now)
+    place = a.lugar or (state["place"] if state["place"] in petdefense.OF else "praca")
+    if place not in petdefense.OF:
+        raise SystemExit(f"lugar sem defesa: {place}")
+    items = petgear.worn(con, row["id"])
+    print(f"bichinho #{row['id']}, nível {pet.level_of(state.get('xp', 0))}, {row['element'] or 'sem elemento'}, "
+          f"{len(items)} item(ns), defesa {petdefense.OF[place]}")
+    base = wall(place, fighter(con, row, state, items, now, place, True))
+    print(f"\n{'variante':28} {'muro':>7} {'diferença':>10}")
+    print(f"{'como está':28} {base:>7}")
+    for spec in [s for s in a.variantes.split(",") if s]:
+        st, it, ess = variant(spec, state, items)
+        w = wall(place, fighter(con, row, st, it, now, place, ess))
+        print(f"{spec:28} {w:>7} {w - base:>+10}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,267 @@
+# O mapa das mecânicas do bichinho
+
+O inventário do jogo do bichinho: os sistemas, os recursos (de onde vêm e para onde vão), as famílias em que o jogo já
+se repete, a regra de reaproveitar antes de criar e as decisões do dono que não se desfazem. É o documento do agente
+`bichinho-design` (`.claude/agents/bichinho-design.md`), e quem propõe uma mecânica nova começa por aqui.
+
+Os números mudam toda semana e não ficam aqui: a busca das alavancas
+(`uv run python scripts/bichinho_alavancas.py --busca TERMO`) mostra cada constante com o comentário e o arquivo:linha, e
+`scripts/economia_bichinho.py` mostra o que cada conta guarda. As decisões, com o porquê e as datas, estão em
+`docs/decisoes.md` ("O bichinho" em diante), e as análises maiores em `docs/balanceamento-bichinho.md`,
+`docs/bichinho-longo-prazo.md`, `docs/bichinho-endgame.md` e `docs/bichinho-feira-rancho-dex.md`.
+
+## Por que este mapa existe (18/11/2026)
+
+O dono: "sinto que todo problema que temos criamos algo 100% novo em vez de reaproveitar melhor as mecânicas que temos".
+Os números de 18/11/2026 confirmam:
+- em nove dias (10 a 18/11), foram 73 commits no jogo e 15 módulos `pet*.py`, com 8.782 linhas;
+- o jogo tem 474 constantes de ajuste e 277 funções públicas;
+- tem oito recursos guardados (moedas, pó, pedra, cristal, néctar, fragmentos, cápsulas e essência), fora a energia, a
+  experiência e as comidas;
+- tem quatro sistemas de chefão, cinco sorteios e sete jeitos de melhorar um item (seção 4).
+
+Cada peça resolveu um pedido de verdade, e várias já reaproveitam bem (a arena usa o campo e o kit da defesa). O
+problema é a soma: cada mecânica nova é mais uma coisa para a pessoa aprender, mais um número para equilibrar e mais um
+lugar para o próximo problema aparecer.
+
+## 1. Os pilares
+
+- **O pedido do dono** (10/11/2026): "um Tamagotchi multiplayer estilo 8bit, com uma pegada Monster Rancher e
+  interações com as pipeline colocando um pouco de rede neural".
+- **Os três pilares que ele repete:**
+  - o **gacha** (nascer das pipelines, a raridade, o brilhante);
+  - o **idle** (o tempo trabalha por você: a defesa, as expedições, o rancho);
+  - a **personalidade** (a rede de neurônios decide, mais forte no jovem e no adulto).
+- **O social é leve:** os amigos ajudam na defesa, mandam presentes, lutam na arena e fazem laços. Quem é desafiado nunca
+  perde nada.
+- Toda proposta diz a qual pilar ela serve. Se não serve a nenhum, é candidata a não existir.
+
+## 2. O ciclo central
+
+1. **Nascer:** a pipeline vira um ovo. O cardline escolhe as cartas, e o servidor sorteia a raridade e o brilho.
+2. **Cuidar:** as barras (comida, alegria, energia e saúde) pedem comida, carinho, brincadeira e sono. Cada cuidado molda
+   a rede.
+3. **Treinar:** gasta energia. A rede decide se ele obedece, o mini jogo dá a nota, e a nota dá forças, prática e
+   experiência.
+4. **Crescer:** a experiência dá os níveis; os níveis dão as fases, as formas, os talentos a cada cinco e as escolhas
+   únicas a cada dez.
+5. **Defender:** o idle. A defesa dos lugares rende experiência, moedas, itens do conjunto do lugar, pó, pedra e néctar.
+6. **Equipar:** o item multiplica o golpe e amplia as forças treinadas. A forja, o elevar, o cubo e o resto empurram o
+   muro.
+7. **Ir embora:** de velhice (de 45 a 80 dias), de doença ou aposentado. A herança (o cristal, a linhagem, a volta rápida
+   e a fusão) ajuda o próximo bichinho.
+
+**Os arcos de tempo** que dão ritmo ao ciclo:
+- **De 3 em 3 horas:** o clima de cada lugar.
+- **De 6 em 6 horas:** o chefão de evento.
+- **Todo dia:** os limites (lutas, tentativas do covil, o guaraná do boticário, os presentes).
+- **Toda semana:** a liga, a mecânica do covil e a pedra do ferreiro.
+- **A cada 4 semanas:** a temporada, que vira essência.
+- **A vida dele:** a fase de cada um.
+
+## 3. Os sistemas
+
+| Sistema | O que a pessoa faz | Gasta | Rende | Mora em |
+|---|---|---|---|---|
+| Nascer (o gacha das pipelines) | escolhe a pipeline | a pipeline (cada uma uma vez) | o bichinho, com raridade e brilho; a reserva de 12 | `pet.derive`, `pet.choose` |
+| Cuidar | come, carinho, brinca, bronca, dorme | comida | as barras, o gosto, a rede (`mold`), a afinidade | `pet.act` |
+| Treinar | o mini jogo no campo | energia | forças, prática, experiência | `pet.train`, `pet.GAMES` |
+| A reação às pipelines | termina uma pipeline | — | comida, moedas, afinidade, guaraná; com carta rara, açaí, iguaria e néctar | `pet.absorb`, `pet.react` |
+| Crescer | — | experiência | as forças, a fase, a forma, os talentos, as escolhas únicas, o caminho | `pet`, `petpower.TALENTS` |
+| O elemento | — | afinidade | o segundo elemento, a roda (forte e fraco), o tempero do arcano | `pet.ELEMENTS`, `pet.WHEEL`, `petpower` |
+| A defesa dos lugares | deixa ele num lugar | tempo | experiência, moedas (até o nível 300), itens do conjunto, pedra, néctar, fragmentos | `petdefense` |
+| O muro | fica no recorde | tempo | o saque de segurar | `petdefense` |
+| Os tipos de mapa | — | — | o caminho, o Forte (quatro lados), a sobrevivência | `petdefense.map_type` |
+| O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
+| O chefão de evento | vai ao lugar e faz combos | — | pedra, cápsula, visual, fragmentos | `petdefense.boss_at` |
+| O covil (graus I a X) | luta contra o chefão | energia, 3 tentativas por dia | item do grau, pó, pedra, relíquia e fragmentos | `petlair` |
+| A arena e a liga | desafia | 5 lutas por dia | experiência, moedas, pontos da semana (pó, pedra, néctar) | `petarena`, `petleague` |
+| As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
+| O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
+| A feira | compra e sobe as barracas | moedas e um material | comida, remédio, guaraná (3 por dia), itens, a encomenda, a aposta | `petshop` |
+| O rancho | gira a máquina, põe os itens, escolhe os moradores | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch` |
+| O estilo | compra | moedas | só o visual | `petlook` |
+| A herança | — | — (a fusão gasta cristais) | o cristal, a linhagem, a volta rápida, o ovo da fusão | `petlegacy` |
+| A temporada | — | — | a essência (força contra monstrinhos) | `petdefense` |
+| As coleções | cria espécies, desperta formas | — | os marcos do Monstrodex (cristais, cápsulas, vaga, amuleto) | `petdex`, `pet.album` |
+| O social | ajuda, presenteia, faz laços | — | combo +15% por nível de laço, rivais | `pet.BONDS` |
+| O clima | — | — | o gosto mexe na alegria, no descanso e na defesa | `pet.WEATHERS`, `pet.LIKES` |
+| A personalidade | — | — | obedecer, a jogada, o humor na defesa, agir sozinho | `petbrain`, `pet.PERSONAS` |
+
+## 4. As famílias: onde o jogo já se repete
+
+Cada família já tem várias peças. **O próximo problema de uma família se resolve dentro dela:** uma variação, um
+parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
+
+| Família | Quantos | Quais | Alavancas de variar sem criar |
+|---|---|---|---|
+| Chefões | 4 | o de dez em dez da defesa, o de cem em cem, o de evento e o covil (I a X) | a mecânica da semana do covil (`petlair.AFFIXES`), o ataque de cada chefão (`petdefense.BOSSES`), os graus |
+| Sorteios | 5 | o ovo da pipeline, a cápsula do rancho, o estoque e a aposta do ferreiro, o item que cai | `petgear.RARITIES`, `petranch.ODDS`, a sorte (`luck`), o teto pelo nível |
+| Melhorar o item | 7 | o refino da forja, o elevar, o cubo, trocar o efeito, as estrelas da relíquia, os conjuntos, a encomenda | o custo em pó, pedra e cristal; o risco; o teto pelo nível |
+| Coleções | 4 | o álbum das formas raras, o Monstrodex, os itens do rancho (6 e 12 diferentes abrem lugares), as relíquias | os marcos e o que cada um paga |
+| O tempo trabalhando | 5 | a defesa, o muro, as expedições, os moradores do rancho, a colheita do rancho | o quanto rende por hora; o teto (`COIN_TOP`) |
+| Lojas | 4 | as barracas da feira (quitanda, boticário, ferreiro), a máquina do rancho, o estilo | o preço, o nível da barraca, o limite do dia |
+| Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa e da pipeline com carta rara) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
+| Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a essência, a linhagem | o peso de cada camada |
+| Ritmos | 6 | 3 h, 6 h, o dia, a semana, 4 semanas, a vida | o que cada ritmo reabre |
+
+**Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
+sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
+de melhorar o item poderiam caber em menos telas; o álbum das formas raras poderia ser uma coluna do Monstrodex.
+
+## 5. A escada do reaproveitamento
+
+Antes de propor qualquer coisa, suba a escada **na ordem**. A proposta diz em qual degrau parou e por que os de baixo
+não resolvem.
+
+1. **Ajustar um número.** Muitos problemas são de dose: a busca das alavancas acha a constante. Exemplo: a moeda que
+   sobrava parou de crescer no nível 300 (`COIN_TOP`).
+2. **Ligar o que existe.** A saída de um sistema vira a entrada de outro: o recurso que sobra ganha um ralo num sistema
+   que já existe, e o que falta ganha uma torneira num lugar que a pessoa já visita. Exemplo: o refazer passou a gastar
+   pó e pedra, que já eram o gargalo.
+3. **Recontextualizar.** A mesma mecânica em outro lugar ou contexto, com uma torção. É o método dos níveis da Nintendo
+   (apresentar, desenvolver, torcer, concluir: uma ideia explorada até o fim antes da próxima). Exemplos: a arena usa o
+   campo e o kit da defesa (`petdefense.kit`); os monstrinhos de cada lugar têm o corpo de lá e o jeito de agir do tipo
+   (`SPECIES`).
+4. **Estender.** Um parâmetro, um grau ou uma variação numa mecânica que já existe. Exemplos: os jeitos das levas
+   (veloz, blindado, gigante), a mecânica da semana do covil, os tipos de mapa, os níveis das barracas.
+5. **Criar.** Só quando os quatro degraus não resolvem. A proposta traz:
+   - por que cada degrau de baixo não serve;
+   - a família onde entra e o que ela aposenta, junta ou simplifica (o orçamento de complexidade: entra uma, sai ou
+     funde outra);
+   - o pilar que ela serve;
+   - se pede recurso novo, por que nenhum dos oito serve (recurso novo é o mais caro de todos: precisa de torneira, ralo,
+     tela na mochila e equilíbrio).
+
+**Sinais de que a proposta pulou degraus:** um recurso novo para consertar outro recurso; uma loja, um sorteio ou um
+chefão a mais; uma regra que existe só para tapar a anterior; uma tela nova para algo que cabe numa linha de uma tela
+que existe.
+
+## 6. As travas (as decisões do dono)
+
+Nada aqui se propõe desfazer sem o dono pedir.
+
+- **Nada do bichinho vai para a pipeline** (o vídeo, o overlay). Ele vive no Início. A pipeline alimentar o bichinho
+  pode.
+- **A energia é escassa** (17/11): "a energia é muito poderosa: deixa você treinar infinito". Fonte nova de energia, ou
+  algo que a deixe mais fácil, passa pelo dono, com a auditoria de todas as fontes antes.
+- **O refazer é caro de verdade:** moeda sozinha não conta (sobra). O pó e a pedra são o gargalo, e o pó não fica mais
+  barato.
+- **A arena não tem liga nivelada:** o esforço do farm (os itens, a build) tem de aparecer em algum lugar.
+- **Antes de mexer na experiência ou no peso dos talentos,** vem a validação forte: a bateria da arena
+  (`scripts/arena_balance.py`) e o muro do Katu, com as tabelas de antes e depois. Os pontos de estagnação preocupam o
+  dono.
+- **O teto da loja é o nível do bichinho,** e o topo tem uma chance pequena e real de algo ótimo (a aposta).
+- **Os elementos e a raridade:**
+  - a natureza (o elemento do nascimento) é fixa;
+  - o lugar não dá afinidade (só achados);
+  - a raridade vale a vida toda;
+  - o brilhante é só visual;
+  - o arcano tempera o poder só na defesa (na arena, até 15% quebrava a roda).
+- **Ele morre** (a primeira versão hibernava, e o dono pediu a morte). O dia de vida é raro: a iguaria custa 50 mil.
+- **O jogo está fácil:** não baratear.
+- **O dono gosta do crédito das ideias dele:** a proposta diz de quem veio cada uma (o teto do item pelo nível foi dele).
+- **Nomes e bichos são do cardline:** a página não cita nem imita outro jogo. Os documentos podem citar a referência
+  (o Diablo, o Monster Rancher), porque é análise.
+
+## 7. As voltas (o que já foi feito e desfeito)
+
+Para não repetir:
+- **O que foi desfeito:**
+  - hibernar virou morrer (10/11);
+  - o refazer grátis por temporada virou caro (17/11);
+  - ficar num lugar dava afinidade, e deixou de dar (17/11);
+  - o elemento mudava, e a natureza ficou fixa (17/11);
+  - o épico com efeito único virou "só o lendário é único" (17/11);
+  - o açaí em 35% das pipelines com carta rara caiu para 10%, e o guaraná sem limite virou 3 por dia, dobrando de preço.
+- **Propostas que o dono recusou** (porque tiravam progresso): a média geométrica das forças, a exigência de força para
+  usar o item e a experiência só dos chefões.
+- **Como ler isso:** as voltas são mais caras que as mecânicas. Mudar a regra de quem já joga pede conversão (`_rescale`,
+  `rarity_v`, `xp_v`) e explicação.
+
+## 8. As réguas (validar com números)
+
+| Para medir | Ferramenta |
+|---|---|
+| O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
+| O muro de um bichinho e o peso de cada peça (itens, talentos, essência, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
+| A arena: o nível, o elemento, as builds, os talentos, o laço | `uv run python scripts/arena_balance.py` |
+| A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
+
+O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
+`docs/balanceamento-bichinho.md`) ficou fora do git e se perdeu: se precisar dela de novo, entre no repositório como
+`scripts/`, não no scratchpad.
+
+**As contas de bolso:**
+- **O muro anda no logaritmo da força:** a vida dos monstrinhos cresce 7,5% por nível (`petdefense.GROWTH`), então +10%
+  de dano vale perto de 1,3 nível, e o dobro, perto de 10. Medido em 18/11/2026 no bichinho do administrador (nível
+  100, no Pico): muro 1.248; sem os itens, 70; sem os talentos, 1.216; com as forças vezes 2, 1.259. O item, que
+  multiplica o poder, manda no muro; a força treinada pesa pouco nele. Mudança de equilíbrio na defesa se mede em
+  níveis de muro, não em porcentagem de força.
+- **O item que dá a escolha entre X e Y custa mais que X mais Y** (a curva de custo de Schreiber).
+- **A roda dos elementos e o triângulo das builds são intransitivos:** nenhum lado passa de uns 70 a 78% contra o
+  fraco, e os iguais ficam perto de 50% (as metas em `scripts/arena_balance.py`). Bônus que vale para todos os lados
+  quebra a roda (foi o que o arcano fez na arena).
+
+## 9. As lacunas conhecidas (17/11/2026)
+
+De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
+- **O calendário das cartas** (uma espécie ou um chefão por set lançado): o conteúdo que se renova sozinho.
+- **A "sorte"** (o *magic find*): ficou de fora porque pedia uma força nova. Antes de criar, procure se uma força ou um
+  recurso que existe faz o papel.
+- **O painel da economia na página:** hoje só o script.
+- **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem.
+
+## 10. Como este mapa se mantém
+
+- **Mecânica nova, aposentada ou fundida:** a tabela da seção 3 e a família da seção 4 mudam no mesmo commit.
+- **Decisão nova do dono:** entra nas travas (seção 6), com a data e a frase dele.
+- **O que foi desfeito:** entra nas voltas (seção 7).
+- **Os números do topo:** são recontados com `scripts/bichinho_alavancas.py` sem argumentos.
+
+## As fontes
+
+Lidas em 18/11/2026, para montar este mapa e o agente.
+
+- **A profundidade antes da largura:**
+  - [Mechanics: Depth Knows Best](https://www.gamedeveloper.com/design/mechanics---depth-knows-best): a largura se mede
+    contando as mecânicas; a profundidade é aprender algo novo da mesma mecânica a cada encontro;
+  - [How many mechanics should a game have?](https://gamedeveloper.com/design/how-many-mechanics-should-a-game-have-):
+    o pulo do Mario serve para o buraco, o inimigo, o bloco e o item;
+  - [Do you want your game to do everything or one thing very well?](https://www.gamedeveloper.com/design/do-you-want-your-game-to-do-everything-or-do-one-thing-very-well-)
+    (Damion Schubert, BioWare): fazer um sistema muito bem já é difícil;
+  - [Intro to Rational Game Design](https://jboger.substack.com/p/intro-to-rational-game-design): os parâmetros de uma
+    mecânica dão variedade com menos mecânicas.
+- **Explorar uma ideia antes de passar à próxima:** o método de quatro tempos dos níveis do Mario 3D World (apresentar,
+  desenvolver, torcer, concluir; o kishōtenketsu), do
+  [Game Maker's Toolkit](https://www.nintendolife.com/news/2015/03/video_nintendos_four_step_stage_design_is_why_you_love_super_mario_games_so_much).
+- **O orçamento de complexidade:**
+  - o [New World Order](https://mtg.wiki/page/New_World_Order) do Magic (Mark Rosewater): a complexidade tem lugar e
+    limite, e a que passa do limite precisa de um motivo;
+  - a [complexity creep](https://mtg.wiki/page/Complexity_creep) como o risco de todo jogo que cresce por anos.
+- **Juntar em vez de empilhar:** as ligas do Path of Exile, que entram por uma temporada e depois voltam ao jogo
+  retrabalhadas, fundidas ou só com as peças que deram certo
+  ([guia do conteúdo fixo](https://outof.games/realms/pathofexile/guides/387-path-of-exile-core-content-guide/)).
+- **O equilíbrio com método:**
+  - Ian Schreiber, *Game Balance Concepts* e *Game Balance* (com Brenda Romero,
+    [Routledge](https://www.routledge.com/Game-Balance/Schreiber-Romero/p/book/9781315156422)): o transitivo, com a curva
+    de custo, e o intransitivo (a pedra-papel-tesoura, como a roda dos elementos e o triângulo das builds), com a matriz
+    de resultados;
+  - [notas do curso](https://bowling-bash.blogspot.com/2011/03/literature-game-balance-ch3-transitive.html): o item que
+    dá a escolha entre X e Y custa mais que X mais Y;
+  - Sid Meier, "um jogo é uma série de escolhas interessantes"
+    ([GDC 2012](https://gamedeveloper.com/design/gdc-2012-sid-meier-on-how-to-see-games-as-sets-of-interesting-decisions)):
+    a escolha óbvia não é escolha.
+- **A economia em torneiras e ralos:**
+  - os diagramas do [Machinations](https://machinations.io/articles/what-is-game-economy-design) (Joris Dormans e Ernest
+    Adams, *Game Mechanics: Advanced Game Design*);
+  - [Sinks & Faucets](https://medium.com/1kxnetwork/sinks-faucets-lessons-on-designing-effective-virtual-game-economies-c8daf6b88d05):
+    sem ralo, o estoque cresce e a moeda perde o valor; ralo demais vira escassez e frustração; o jogador sempre acha a
+    torneira mais fácil.
+- **A matemática do idle:** Anthony Pecorella, *The Math of Idle Games*
+  ([parte I](https://gamedeveloper.com/design/the-math-of-idle-games-part-i),
+  [II](https://gamedeveloper.com/disciplines/the-math-of-idle-games-part-ii),
+  [III](https://gamedeveloper.com/design/the-math-of-idle-games-part-iii)): o custo exponencial contra a produção
+  polinomial e o *prestige* (aqui, a temporada e a herança).
+- **Os laços e os arcos:** Daniel Cook (Lost Garden): o laço ensina com a repetição e o arco conta uma vez (o nascimento,
+  a fase, a morte) ([notas](https://mechanicsofmagic.com/2022/05/04/sketchnote-loops-and-arcs-2/)).

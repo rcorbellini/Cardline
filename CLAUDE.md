@@ -48,6 +48,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Playwright | `uv run -q --with playwright python script.py`, com `chromium.launch(channel="chrome")` |
 | Capturas de uma tela (390, 320, 1200 px; escuro e claro) | `uv run -q --with playwright python scripts/qa_shots.py PASTA "#/rota"` |
 | Cópia com dados reais, para olhar (porta 8766) | `uv run python scripts/qa_copia.py PASTA` (apague a pasta no fim) |
+| Jogo do bichinho: o que já existe, o muro, a arena, a economia | `uv run python scripts/bichinho_alavancas.py --busca TERMO`, `scripts/bichinho_muro.py`, `scripts/arena_balance.py`, `scripts/economia_bichinho.py` (o muro e a economia leem o banco só para ler) |
 | Arte do bichinho em PNG | `uv run python scripts/bichinho_folha.py PASTA --modo corpos` (os sprites) e `uv run -q --with playwright python scripts/bichinho_vitrine.py PASTA_DO_QA --parte todas` (os desenhos da página, com o servidor de teste no ar) |
 
 - Não existe ffmpeg no sistema: use `from cardline.video import ffmpeg_exe`.
@@ -102,6 +103,11 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) `petshop.py` (a feira que cresce: o nível das barracas, a
   encomenda, a pedra e a aposta do ferreiro) e `petdex.py` (o Monstrodex: as 63 espécies, a pesquisa e os marcos). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
+  - **Mecânica nova no bichinho passa antes pelo agente `bichinho-design`.** Isso vale para sistema, recurso, moeda, loja,
+    chefão, sorteio, coleção ou regra, e também para mexer em números de equilíbrio. Ele sobe a escada do
+    reaproveitamento (`docs/bichinho-mecanicas.md`: ajustar → ligar → recontextualizar → estender → criar) e mede antes
+    e depois. Pedido do dono (18/11/2026): parar de criar algo 100% novo para cada problema.
+  - **O visual do bichinho passa pelo agente `bichinho-arte`** (`docs/bichinho-arte.md`).
 - Contas:
   - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;
   - `accounts.py`: excluir a conta;
@@ -199,6 +205,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - `docs/operacao.md`: publicar, backup, migração, fila, logs e problemas comuns.
 - `docs/decisoes.md`: decisões de produto e jurídicas, com o porquê, e o que ainda está em aberto.
 - `docs/aprendizados-cadastro-video.md`: o que deu certo e o que não deu no rastreio do cadastro em vídeo (pilha, mesa, fichário), com os números.
+- `docs/bichinho-mecanicas.md`: o mapa das mecânicas do bichinho (os sistemas, os recursos, as famílias, a escada do
+  reaproveitamento, as travas do dono e as réguas). As mecânicas e o equilíbrio passam pelo agente `bichinho-design`.
 - `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a
   conferência e as fontes). O visual do bichinho passa pelo agente `bichinho-arte` (`.claude/agents/`).
 - `docs/roadmap.md`: o roadmap do núcleo (todas as cartas, as repetidas, a versão certa), o estado de cada objetivo e as prioridades.
