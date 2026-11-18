@@ -78,7 +78,7 @@ lugar para o próximo problema aparecer.
 | A arena e a liga | desafia | 5 lutas por dia | experiência, moedas, pontos da semana (pó, pedra, néctar) | `petarena`, `petleague` |
 | As expedições | manda por 2, 4 ou 8 h | energia | moedas, experiência, item, comida rara, visual, cápsula | `pet.TRIPS` |
 | O equipamento | veste, refina, desmonta, eleva, junta no cubo, troca o efeito, sobe a relíquia | moedas, pó, pedra, cristal, fragmentos | o poder, as forças, os conjuntos, os efeitos únicos | `petgear`, `petunique` |
-| A feira | compra e sobe as barracas | moedas e um material | comida, remédio, guaraná (3 por dia), itens, a encomenda, a aposta | `petshop` |
+| A feira | compra e sobe as barracas | moedas e um material | comida, remédio, energéticos (3 por dia: o guaraná e, no boticário 6, o açaí), itens, a encomenda, a aposta | `petshop` |
 | O rancho | gira a máquina, põe os itens, escolhe os moradores | moedas ou cápsulas | o efeito em casa, a colheita, o ofício dos moradores | `petranch` |
 | O estilo | compra | moedas | só o visual | `petlook` |
 | A herança | — | — (a fusão gasta cristais) | o cristal, a linhagem, a volta rápida, o ovo da fusão | `petlegacy` |
@@ -101,7 +101,7 @@ parâmetro ou a ligação com outra peça, e não mais um sistema na lista.
 | Coleções | 4 | o álbum das formas raras, o Monstrodex, os itens do rancho (6 e 12 diferentes abrem lugares), as relíquias | os marcos e o que cada um paga |
 | O tempo trabalhando | 5 | a defesa, o muro, as expedições, os moradores do rancho, a colheita do rancho | o quanto rende por hora; o teto (`COIN_TOP`) |
 | Lojas | 4 | as barracas da feira (quitanda, boticário, ferreiro), a máquina do rancho, o estilo | o preço, o nível da barraca, o limite do dia |
-| Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa e da pipeline com carta rara) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
+| Energia | 4 fontes | o sono, o descanso do rancho, o guaraná (do boticário, de toda pipeline e da defesa) e o açaí (do chefão da defesa, da pipeline com carta rara e, desde 18/11, do boticário no nível 6: um por dia, dois no 9, dentro dos três energéticos do dia) | o pique, o limite do dia, a chance de cair (a energia é a mais perigosa: seção 6) |
 | Força contra monstrinhos | 7 camadas | o treino, o nível (com a raridade), os talentos, o item (com o conjunto e o único), a forma rara, a essência, a linhagem | o peso de cada camada |
 | Ritmos | 6 | 3 h, 6 h, o dia, a semana, 4 semanas, a vida | o que cada ritmo reabre |
 

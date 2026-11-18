@@ -2521,3 +2521,19 @@ O dono: "o reset de talentos tá caro, pode tirar a pedra e diminuir um pouco do
 - **O que muda para quem guarda pouco:** a conta de nível 40, com 18 mil moedas, precisava de 20 mil e agora precisa de
   26 mil. Para ela, o custo subiu, porque quem falta é a moeda.
 
+## O açaí no boticário (18/11/2026, pedido do dono)
+
+O dono: "na parte da feira coloca açaí pra vender de forma controlada e só conforme for upando o feirante".
+
+- **A auditoria da energia antes** (a trava da energia escassa): o sono enche a barra em 6 h (16 h acordado); o boticário
+  vende 3 guaranás por dia, cada um o dobro do anterior (até 105 de energia); o açaí (100) cai em 10% dos chefões da
+  defesa e das pipelines com carta rara. As contas já guardavam de 3 a 85 açaís e de 21 a 99 guaranás: o freio de hoje é
+  o pique e a saúde que cada energético tira, não a falta dele.
+- **A regra (a opção "dentro do limite", escolhida pelo dono):**
+  - o boticário no nível 6 vende um açaí por dia, e no nível 9, dois (`petshop.ACAI_DAY`), por 4.000 moedas
+    (`ACAI_PRICE`), dobrando como o guaraná pelos energéticos já comprados no dia;
+  - o açaí entra nos 3 energéticos do dia (`pet.BOOST_DAY`): quem o compra leva um guaraná a menos;
+  - o máximo de energia da loja por dia vai de 105 para 170 no nível 6 e 235 no 9.
+- **Recusadas:** o açaí além do limite (até 305 por dia, o dobro da loja de hoje) e não vender agora.
+- **A página** passa a mostrar o preço de hoje de cada energético (o dobro a cada um comprado), e não só o primeiro.
+

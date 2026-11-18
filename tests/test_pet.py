@@ -3396,3 +3396,35 @@ def test_the_monstrodex_counts_species_research_and_pays_milestones_once(setting
     assert state_of(con, pid)["capsules"] == caps + 5 and petdex.has(con, boss.id, "vaga")
     assert petranch.residents_view(con, boss.id, state_of(con, pid))["room"] == petranch.RESIDENTS + 1
     assert not petdex.has(con, boss.id, "amuleto")
+
+
+def test_the_apothecary_sells_acai_by_level_inside_the_daily_three(settings, people):
+    """O açaí no boticário (18/11/2026, o dono: "de forma controlada e só conforme for upando"): só do nível 6, um por dia
+    (dois no 9), e dentro dos três energéticos do dia, com o guaraná: quem leva o açaí leva um guaraná a menos."""
+    from cardline import petshop
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, place="feira", coins=1_000_000, items={})
+    with pytest.raises(ValueError, match="não está à venda"):  # o boticário no nível 1 não tem açaí
+        pet.act(con, boss.id, "comprar", "acai", now=T0 + 1)
+    with con:
+        petgear.give(con, boss.id, "loja:boticario", 6)  # o nível 6
+    acai = next(i for s in pet.market(con, boss.id, now=T0 + 2)["stalls"] if s["key"] == "boticario" for i in s["items"] if i["key"] == "acai")
+    assert not acai["sold"] and acai["price"] == petshop.ACAI_PRICE
+    pet.act(con, boss.id, "comprar", "acai", now=T0 + 2)
+    with pytest.raises(pet.Limit, match="já vendeu o açaí de hoje"):  # um por dia no nível 6
+        pet.act(con, boss.id, "comprar", "acai", now=T0 + 3)
+    pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
+    pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
+    with pytest.raises(pet.Limit, match="só vende 3 energéticos"):  # o açaí tomou a vaga do terceiro guaraná
+        pet.act(con, boss.id, "comprar", "guarana", now=T0 + 3)
+    assert state_of(con, pid)["items"] == {"acai": 1, "guarana": 2}
+    # no nível 9, dois por dia: no dia seguinte, dois açaís e um guaraná
+    with con:
+        petgear.give(con, boss.id, "loja:boticario", 3)
+    day2 = T0 + 86_400
+    pet.act(con, boss.id, "comprar", "acai", now=day2)
+    pet.act(con, boss.id, "comprar", "acai", now=day2 + 1)
+    with pytest.raises(pet.Limit, match="já vendeu o açaí de hoje"):
+        pet.act(con, boss.id, "comprar", "acai", now=day2 + 2)
+    assert state_of(con, pid)["items"]["acai"] == 3

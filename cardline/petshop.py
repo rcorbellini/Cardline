@@ -9,8 +9,10 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
   o tipo; nível 5, também a pedra); a pedra de proteção (nível 7, uma por semana); e **a aposta** (nível 8 a 10, como a
   Kadala do Diablo 3): um item do tipo escolhido, às cegas, com chance pequena e real de lendário (um único).
 - **A quitanda**: a comida rara de cada elemento (nível 5) e o bolo (nível 8), uma de cada por dia.
-- **O boticário**: o remédio forte (nível 3) e o tônico (nível 5). O guaraná continua em 3 por dia, sem crescer com o
-  nível: a energia é o que mais rende, e o dono quer ela escassa.
+- **O boticário**: o remédio forte (nível 3), o tônico (nível 5) e o açaí (nível 6, um por dia; nível 9, dois). O
+  açaí entra nos mesmos 3 energéticos do dia do guaraná (`pet.BOOST_DAY`): quem compra o açaí leva um guaraná a menos.
+  É o pedido do dono (18/11/2026, "de forma controlada e só conforme for upando"): o máximo de energia da loja por dia
+  vai de 105 para 170 no nível 6 e 235 no 9.
 """
 
 from __future__ import annotations
@@ -35,8 +37,11 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
                  5: "a encomenda com a pedra escolhida", 6: "mais épicos", 7: "a pedra de proteção, uma por semana",
                  8: "a aposta: às cegas, com chance de lendário (0,5%)", 9: "a aposta com 1% de lendário", 10: "a aposta com 2% de lendário"},
     "quitanda": {5: "a comida rara de cada elemento, uma por dia", 8: "o bolo de festa, um por dia"},
-    "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)"},
+    "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
+                  6: "o açaí, um por dia (no lugar de um dos três guaranás)", 9: "dois açaís por dia"},
 }
+ACAI_PRICE = 4_000  # o açaí do boticário (dobra como o guaraná, pelos energéticos já comprados no dia)
+ACAI_DAY = {6: 1, 9: 2}  # quantos açaís por dia, pelo nível do boticário
 RARE_PRICE, CAKE_PRICE = 2_500, 6_000
 STONE_PRICE = 25_000
 GAMBLE = {8: (.005, .10), 9: (.01, .15), 10: (.02, .20)}  # a aposta: a chance de lendário e de épico, pelo nível
@@ -218,8 +223,14 @@ def extra_items(con: sqlite3.Connection, user_id: int, shop: str) -> dict[str, i
     if shop == "quitanda":
         return ({k: RARE_PRICE for k in pet.RARE_OF.values()} if lvl >= 5 else {}) | ({"bolo": CAKE_PRICE} if lvl >= 8 else {})
     if shop == "boticario":
-        return ({"remedio_forte": pet.ITEMS["remedio_forte"]["price"]} if lvl >= 3 else {}) | ({"tonico": pet.ITEMS["tonico"]["price"]} if lvl >= 5 else {})
+        return (({"remedio_forte": pet.ITEMS["remedio_forte"]["price"]} if lvl >= 3 else {}) | ({"tonico": pet.ITEMS["tonico"]["price"]} if lvl >= 5 else {})
+                | ({"acai": ACAI_PRICE} if acai_day(lvl) else {}))
     return {}
+
+
+def acai_day(lvl: int) -> int:
+    """Quantos açaís o boticário desse nível vende por dia (0 antes do nível 6)."""
+    return max([n for need, n in ACAI_DAY.items() if lvl >= need], default=0)
 
 
 def daily_items() -> set[str]:

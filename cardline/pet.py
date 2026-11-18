@@ -2954,6 +2954,22 @@ def _at_market(row: sqlite3.Row, state: dict) -> None:
         raise ValueError(f"A loja fica na Feira: leve {row['name']} até lá (ir não gasta energia).")
 
 
+def _boost_k(state: dict, key: str, now: float) -> int:
+    """O quanto o energético custa a mais agora: o dobro a cada um já comprado hoje (o preço que a página mostra)."""
+    if key not in ENERGY_ITEMS:
+        return 1
+    bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == _day(now) else {"n": 0}
+    return 2 ** min(bought["n"], BOOST_DAY - 1)
+
+
+def _boost_sold(con: sqlite3.Connection, user_id: int, state: dict, key: str, now: float) -> bool:
+    """Se o energético acabou hoje no boticário: os três do dia (o guaraná e o açaí juntos) ou o açaí do nível dele."""
+    if key not in ENERGY_ITEMS:
+        return False
+    bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == _day(now) else {"n": 0}
+    return bought["n"] >= BOOST_DAY or (key == "acai" and bought.get("acai", 0) >= petshop.acai_day(petshop.level(con, user_id, "boticario")))
+
+
 def _smith_sold(state: dict, day: str) -> list[int]:
     """O que o ferreiro já vendeu hoje (o estoque é do dia: amanhã vem outro)."""
     smith = state.get("smith") or {}
@@ -3000,9 +3016,9 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
         stall = {"key": key, "label": st["label"], "who": st["who"], "text": st["text"]}
         if "items" in st:
             extra = petshop.extra_items(con, user_id, key)  # o que o nível da barraca abre
-            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": extra.get(k) or ITEMS[k]["price"],
+            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": (extra.get(k) or ITEMS[k]["price"]) * _boost_k(state, k, now),
                                "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"), "daily": k in petshop.daily_items(),
-                               "sold": bool(today["n"].get(k)) if k in petshop.daily_items() else False,
+                               "sold": bool(today["n"].get(k)) if k in petshop.daily_items() else _boost_sold(con, user_id, state, k, now),
                                "taste": taste_label(taste(seed, el, k)) if k not in MEDS else None}
                               for k in [*st["items"], *[x for x in extra if x not in st["items"]]] if not ITEMS[k].get("shop") or k in extra]
         stalls.append(stall)
@@ -3150,12 +3166,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             day = _day(now)
             bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == day else {"day": day, "n": 0}
             if bought["n"] >= BOOST_DAY:
-                raise Limit(f"O boticário só vende {BOOST_DAY} {spec['label'].lower()}s por dia. Amanhã tem mais.")
-            cost = spec["price"] * 2 ** bought["n"]
+                raise Limit(f"O boticário só vende {BOOST_DAY} energéticos por dia (o guaraná e o açaí juntos). Amanhã tem mais.")
+            if arg == "acai" and bought.get("acai", 0) >= petshop.acai_day(petshop.level(con, user_id, "boticario")):
+                raise Limit("O boticário já vendeu o açaí de hoje. Amanhã tem mais (e mais um com ele no nível 9).")
+            cost = (extra.get(arg) or spec["price"]) * 2 ** bought["n"]
         if state["coins"] < cost:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {cost}. Elas vêm das pipelines, dos treinos e das lutas.")
         if arg in ENERGY_ITEMS:
-            state["boosts"] = bought | {"n": bought["n"] + 1}
+            state["boosts"] = bought | {"n": bought["n"] + 1} | ({"acai": bought.get("acai", 0) + 1} if arg == "acai" else {})
         state["coins"] -= cost
         state["items"][arg] = state["items"].get(arg, 0) + 1
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
