@@ -5474,10 +5474,11 @@ function petEventHtml(p) {  // o chefão de evento: onde está, até quando, a v
   if (!e) return '';
   const pct = Math.round(e.hp / e.hp_max * 100), end = new Date(e.ends_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const here = p.scene.place === e.place;
-  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num">${nint(x.dmg)}</span></li>`).join('');
+  const share = d => { const k = d / Math.max(1, e.hp_max); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% da vida` : nbig(d); };
+  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(nint(Math.round(x.dmg)))} de dano">${share(x.dmg)}</span></li>`).join('');
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Evento: ${esc(e.label)}</h3><span class="kindchip">${e.down ? 'caiu' : `${pct}%`}</span></div>
     <div class="petevent">${petMonImg(e.key || 'reigosma', e.element || 'rocha')}<p class="kvnote petcommon">${e.down ? `O ${esc(e.label)} caiu ${esc(e.where)}! O prêmio chega para quem bateu.`
-      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Lá, as levas param e o time bate nele: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${nint(e.mine.dmg)} com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
+      : `Está ${esc(e.where)} até ${end}, com ${pct}% da vida, para todo mundo. Lá, as levas param e o time bate nele: sozinho, o golpe machuca pouco; o combo, com amigos, machuca inteiro.`}${e.mine ? ` Você bateu ${share(e.mine.dmg)} (${nbig(e.mine.dmg)}) com ${plural(e.mine.combos, 'combo', 'combos')}.` : ''}</p></div>
     ${e.down ? '' : `<ul class="petmaplines">
       <li>${esc(['', 'Inteiro.', 'Furioso: ataca mais vezes.', 'Ferido: os combos machucam 25% mais.'][e.phase || 1])}</li>
       <li>${esc(e.weak?.length ? `Fraco contra ${petAnd(e.weak)}: o combo com um deles machuca 50% mais${e.resist ? `; dois da ${e.resist}, a metade` : ''}.` : 'Sem fraqueza: qualquer combo serve.')}</li>
@@ -15176,6 +15177,16 @@ const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" 
 const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4V18l-3.6 1.6v-7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const nint = n => n.toLocaleString('pt-BR');  // contagem, sem casas decimais
+// um número grande em poucas letras (o dano do chefão chega a 10²³ e quebrava a linha): mil, mi, bi, tri; acima, ×10ⁿ
+const PET_SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const nbig = n => {
+  const a = Math.abs(n);
+  if (a < 1e4) return nint(Math.round(n));
+  const units = [[1e12, 'tri'], [1e9, 'bi'], [1e6, 'mi'], [1e3, 'mil']];
+  if (a < 1e15) { const [v, u] = units.find(([v]) => a >= v); return `${(n / v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${u}`; }
+  const e = Math.floor(Math.log10(a)), m = n / 10 ** e;
+  return `${m.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}×10${[...String(e)].map(d => PET_SUP[+d]).join('')}`;
+};
 const listKind = l => l.kind === 'deck' ? 'Deck' : 'Coleção';
 const listUrl = (l, add) => `#/colecao/listas/${l.id}${add ? '/adicionar' : ''}?jogo=${S.game}`;
 const addLabel = l => l.has_side ? 'cartas' : l.kind === 'deck' ? 'ao deck' : 'à coleção';  // "Adicionar cartas" (Magic: o deck e o side ficam na tela) / "ao deck" / "à coleção"
