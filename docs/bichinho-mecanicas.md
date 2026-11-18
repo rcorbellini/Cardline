@@ -187,6 +187,7 @@ Para não repetir:
 | O muro de um bichinho e o peso de cada peça (itens, talentos, essência, forças) | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1` |
 | A arena: o nível, o elemento, as builds, os talentos, o laço | `uv run python scripts/arena_balance.py` |
 | A economia de cada conta (moedas, pó, pedra, cristal, néctar, baú, recorde) | `uv run python scripts/economia_bichinho.py` |
+| O que cai em cada lugar e se vale rodar pelos lugares (o farm com alvo, o combustível do elevar) | `uv run python scripts/bichinho_drops.py --favor .5,.75` |
 
 O muro e a economia leem o banco de produção só para ler (`mode=ro`). A curva de uma temporada inteira (o `curva.py` de
 `docs/balanceamento-bichinho.md`) ficou fora do git e se perdeu: se precisar dela de novo, entre no repositório como
@@ -211,6 +212,11 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   recurso que existe faz o papel.
 - **O painel da economia na página:** hoje só o script.
 - **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem.
+- **Os lugares não se diferenciam no nível do item** (medido em 18/11/2026): o lugar puxa o tipo dele em 56% dos itens
+  (`FAVOR` 0,5), mas o elevar aceita combustível de qualquer tipo, então um lugar só dá o nível de todos os seis. As
+  quatro contas que jogam têm o Pico como o recorde mais alto, e três delas vestem quase tudo de lá. O muro do mesmo
+  bichinho é parecido em todo o vale (1.344 a 1.395 no do administrador): o Pico não é mais fácil, é só onde cada um
+  começou a empurrar. A proposta (o combustível do mesmo tipo e o `FAVOR` maior) espera o dono.
 
 ## 10. Como este mapa se mantém
 
