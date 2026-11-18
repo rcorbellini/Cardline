@@ -2919,8 +2919,8 @@ def test_items_are_born_under_the_pet_level_cap_and_the_wall_keeps_dropping(sett
 
 
 def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, people):
-    """Elevar: o épico refinado sobe para o nível do comum, incomum ou raro mais alto do baú, que some; o refino e o efeito
-    ficam. O épico e o lendário nunca viram combustível."""
+    """Elevar: o épico refinado sobe para o nível do comum, incomum ou raro mais alto do baú, do mesmo tipo, que some; o
+    refino e o efeito ficam. O épico e o lendário nunca viram combustível, e outro tipo também não (18/11/2026)."""
     con, boss, friend, third = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, coins=10_000)
@@ -2928,7 +2928,8 @@ def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, pe
         item = petgear.make(random.Random(level), level) | {"rarity": rarity, "kind": kind}
         return petgear.add(con, boss.id, item, "teste", T0)
     with con:
-        epic, high_epic, fuel_low, fuel_high = put("epico", 40), put("lendario", 200, "luvas"), put("raro", 90, "botas"), put("comum", 150, "oculos")
+        epic, high_epic, fuel_low, fuel_high = put("epico", 40), put("lendario", 200), put("raro", 90), put("comum", 150)
+        put("comum", 400, "botas")  # mais alto, mas de outro tipo: não serve
         con.execute("UPDATE pet_gear SET refine = 7, effect = 'furia' WHERE id = ?", (epic,))
         petgear.give(con, boss.id, "po", 100)
     view = {i["id"]: i for i in pet.chest(con, boss.id, now=T0)["items"]}
@@ -2940,9 +2941,22 @@ def test_elevate_carries_a_refined_epic_up_with_a_lower_rarity_fuel(settings, pe
     assert (after["level"], after["refine"], after["effect"]) == (150, 7, "furia") and "subiu do nível 40 para o 150" in out["text"]
     assert con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (fuel_high,)).fetchone() is None
     assert petgear.mats(con, boss.id)["po"] == 100 - info["po"] and state_of(con, pid)["coins"] == 10_000 - info["coins"]
-    # sem combustível mais alto, o recado diz o que falta
-    with pytest.raises(ValueError, match="Falta combustível"):
+    # sem combustível mais alto do mesmo tipo, o recado diz o que falta e onde ele cai
+    with pytest.raises(ValueError, match="Falta combustível: .*pede elmo .*Onde cai mais: Pedreira"):
         pet.act(con, boss.id, "elevar", str(epic), now=T0 + 2)
+    assert pet.chest(con, boss.id, now=T0 + 2)["pulls"]["elmo"] == ["Pedreira"]
+
+
+def test_each_place_is_the_source_of_one_kind_of_gear():
+    """O farm com alvo (18/11/2026): o lugar com elemento dá o tipo dele na maioria das vezes, e cada um dos outros fica
+    raro; o lugar sem elemento dá de tudo. É o que faz valer rodar pelos lugares."""
+    def share(element, kind, n=600):
+        rng = random.Random(3)
+        fav = petgear.favored(element)
+        return sum(petgear.make(rng, 50, 0, None, None, fav)["kind"] == kind for _ in range(n)) / n
+    assert share("raio", "botas") > .7 and share("raio", "luvas") < .08
+    assert .1 < share(None, "botas") < .25
+    assert set(petgear.pulled_by("botas")) == {pet.PLACES["pico"]["label"], pet.PLACES["cidadela"]["label"]}
 
 
 def test_respec_redoes_talents_and_unique_choices_and_costs_a_lot_doubling(settings, people):
@@ -3142,11 +3156,11 @@ def test_saved_loadouts_swap_all_items_at_once(settings, people):
 
 
 def test_places_favor_an_item_kind_and_the_cube_raises_rarity(settings, people):
-    """O farm com alvo (17/11/2026): o lugar com elemento puxa o tipo da força dele (metade das vezes). O cubo: três do
+    """O farm com alvo (17/11/2026): o lugar com elemento puxa o tipo da força dele (a maioria das vezes). O cubo: três do
     mesmo tipo e raridade, mais cristais, viram o primeiro na raridade seguinte, no nível do mais alto."""
     assert petgear.favored(pet.PLACES["vulcao"]["element"]) == "luvas" and petgear.favored(None) is None
     kinds = [petgear.make(random.Random(k), 10, favor="luvas")["kind"] for k in range(400)]
-    assert .5 < kinds.count("luvas") / len(kinds) < .7  # metade puxada, mais a sorte normal (1/6 da outra metade)
+    assert kinds.count("luvas") / len(kinds) > .7  # a maioria é do tipo puxado (18/11/2026: três quartos, mais a sorte normal)
     con, boss, *_ = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     with con:

@@ -2482,3 +2482,29 @@ O dono: "e o álbum dos monstrinhos, como funciona? Poderíamos ter algo como um
   Pedreira o Morcego-mineiro e o Besouro-escavador. A Praça e o Forte ficam com os de sempre, e a fronteira já tinha os
   dela. As levas de cada lugar puxam para os tipos de lá (`WAVES`): o Vulcão traz mais casca grossa, a Praia mais
   caramujos e gaivotas, o Bosque mais o que se divide e o que cura, a Gruta mais o que desvia.
+
+## Cada lugar é a fonte de uma peça (18/11/2026, aprovado pelo dono)
+
+O dono: "fazer os drops de cada lugar ser mais diferente e fazer as pessoas rodar mais por outros lugares", com a bota
+caindo mais num lugar e os outros tipos menos ali, "assim faria as pessoas ter que mudar de mapas e upar neles".
+
+- **O que estava acontecendo** (o banco de 18/11): o farm com alvo de 17/11 já puxava o tipo do lugar (56% dos itens),
+  mas o elevar aceitava combustível de qualquer tipo. As quatro contas que jogam têm o Pico como o recorde mais alto, e
+  três vestem quase tudo de lá. O muro do mesmo bichinho é parecido em todo o vale (1.344 a 1.395): o Pico não é mais
+  fácil, é só onde cada um começou a empurrar.
+- **A regra nova (a opção B da análise):**
+  - o lugar com elemento puxa o tipo dele três quartos das vezes (`petgear.FAVOR` de 0,5 para 0,75): 79% do tipo
+    puxado e 4% de cada outro;
+  - o elevar só aceita combustível do mesmo tipo (`petgear.fuel`), como o cubo já pedia. As botas pedem botas, e o
+    lugar delas;
+  - a página diz no mapa o que cai mais em cada lugar, e o baú diz onde cai o combustível que falta (`petgear.pulled_by`).
+- **O que a régua mostra** (`scripts/bichinho_drops.py`; o regime depois da subida, 3,5 itens por dia, o teto subindo 55
+  por dia): quem fica num lugar só perde uns 61 níveis de muro (uns 4%), e quem roda, 15. Antes, os dois perdiam 3.
+- **As escolhas que ficam:** o conjunto de seis peças de um lugar ainda sai (4% de cada outro tipo), mas pede ficar. É a
+  escolha entre o conjunto (ficar) e a melhor peça de cada lugar (rodar).
+- **Recusadas:** só o número (0,75 sem mexer no elevar), que não muda o nível; e 0,85, que deixava o conjunto de seis
+  quase impossível.
+- **Sem conversão:** os itens de hoje ficam como estão. Vale para todo mundo na estreia da temporada 1 (23/11), quando a
+  defesa zera.
+- **Fica como estava:** a Praça e o Forte, sem elemento, continuam dando de tudo (são os lugares gerais).
+

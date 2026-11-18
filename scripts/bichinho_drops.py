@@ -58,7 +58,7 @@ def regime(favor: float, per_day: float, cap_day: float, fuel_any: bool, rotate:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--favor", default=f"{petgear.FAVOR},.75,.85")
+    ap.add_argument("--favor", default=".5,.75,.85")
     ap.add_argument("--itens-dia", type=float, default=3.5, help="itens por dia segurando o muro num lugar")
     ap.add_argument("--teto-dia", type=float, default=55.0, help="o quanto o teto do item sobe por dia (5 × níveis do bichinho)")
     ap.add_argument("--chefoes-semana", type=float, default=140.0, help="itens de chefão numa semana de subida (para os épicos)")

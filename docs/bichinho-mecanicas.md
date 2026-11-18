@@ -69,7 +69,7 @@ lugar para o próximo problema aparecer.
 | A reação às pipelines | termina uma pipeline | — | comida, moedas, afinidade, guaraná; com carta rara, açaí, iguaria e néctar | `pet.absorb`, `pet.react` |
 | Crescer | — | experiência | as forças, a fase, a forma, os talentos, as escolhas únicas, o caminho | `pet`, `petpower.TALENTS` |
 | O elemento | — | afinidade | o segundo elemento, a roda (forte e fraco), o tempero do arcano | `pet.ELEMENTS`, `pet.WHEEL`, `petpower` |
-| A defesa dos lugares | deixa ele num lugar | tempo | experiência, moedas (até o nível 300), itens do conjunto, pedra, néctar, fragmentos | `petdefense` |
+| A defesa dos lugares | deixa ele num lugar | tempo | experiência, moedas (até o nível 300), itens do conjunto (cada lugar com elemento é a fonte de um tipo: 79%), pedra, néctar, fragmentos | `petdefense`, `petgear.favored` |
 | O muro | fica no recorde | tempo | o saque de segurar | `petdefense` |
 | Os tipos de mapa | — | — | o caminho, o Forte (quatro lados), a sobrevivência | `petdefense.map_type` |
 | O chefão da defesa | passa o nível de dez em dez | — | item, pedra (5%), néctar (de cem em cem) | `petdefense` |
@@ -168,6 +168,8 @@ Nada aqui se propõe desfazer sem o dono pedir.
 
 Para não repetir:
 - **O que foi desfeito:**
+  - o elevar aceitava combustível de qualquer tipo, e um lugar só dava o nível das seis peças: desde 18/11, só do
+    mesmo tipo, e o lugar puxa o tipo dele em 79% (era 58%);
   - hibernar virou morrer (10/11);
   - o refazer grátis por temporada virou caro (17/11);
   - ficar num lugar dava afinidade, e deixou de dar (17/11);
@@ -212,11 +214,9 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   recurso que existe faz o papel.
 - **O painel da economia na página:** hoje só o script.
 - **A moeda:** perdeu o crescimento sem fim, mas ainda acumula. Os ralos dela ficam nos sistemas que existem.
-- **Os lugares não se diferenciam no nível do item** (medido em 18/11/2026): o lugar puxa o tipo dele em 56% dos itens
-  (`FAVOR` 0,5), mas o elevar aceita combustível de qualquer tipo, então um lugar só dá o nível de todos os seis. As
-  quatro contas que jogam têm o Pico como o recorde mais alto, e três delas vestem quase tudo de lá. O muro do mesmo
-  bichinho é parecido em todo o vale (1.344 a 1.395 no do administrador): o Pico não é mais fácil, é só onde cada um
-  começou a empurrar. A proposta (o combustível do mesmo tipo e o `FAVOR` maior) espera o dono.
+- **Conferir uma semana depois da temporada 1 (o combustível do mesmo tipo, 18/11):** o pó que sobra, por elevar menos
+  (`scripts/economia_bichinho.py`), e se as contas passaram a ter recorde em mais de um lugar.
+
 
 ## 10. Como este mapa se mantém
 

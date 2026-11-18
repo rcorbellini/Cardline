@@ -245,7 +245,10 @@ def cap(pet_level: int, now: float) -> int | None:
     return CAP_K * max(1, int(pet_level)) if now >= CAP_FROM else None
 
 
-FAVOR = .5  # a chance de o item da defesa ou do covil de um lugar com elemento ser do tipo dele (`favored`)
+# a chance de o item da defesa ou do covil de um lugar com elemento ser do tipo dele (`favored`). Era 0,5 (58% do tipo
+# puxado); desde 18/11/2026 é 0,75 (79%, e 4% de cada outro), com o combustível do elevar do mesmo tipo (`fuel`): cada
+# lugar é a fonte de uma peça, e rodar pelos lugares vale (scripts/bichinho_drops.py)
+FAVOR = .75
 
 
 def favored(element: str | None) -> str | None:
@@ -254,6 +257,12 @@ def favored(element: str | None) -> str | None:
     from . import pet
     stat = pet.ELEMENTS.get(element or "", {}).get("pull")
     return next((k for k, v in KINDS.items() if v["stat"] == stat), None)
+
+
+def pulled_by(kind: str) -> list[str]:
+    """Os lugares da defesa que puxam o tipo (os nomes, na ordem do mapa): onde buscar o combustível dele."""
+    from . import pet
+    return [p["label"] for k, p in pet.PLACES.items() if k in SETS and favored(p.get("element")) == kind]
 
 
 def make(rng: random.Random, level: int, luck: int = 0, element: str | None = None, top: int | None = None, favor: str | None = None) -> dict:
@@ -500,14 +509,15 @@ def pity(con: sqlite3.Connection, user_id: int, item: dict) -> None:
 
 
 def fuel(con: sqlite3.Connection, user_id: int, item) -> sqlite3.Row | None:
-    """O combustível para elevar o item: o comum, incomum ou raro de nível mais alto que ele, fora de uso (o de raridade
-    mais baixa primeiro). O épico e o lendário nunca viram combustível sozinhos."""
+    """O combustível para elevar o item: o comum, incomum ou raro do mesmo tipo e de nível mais alto que ele, fora de uso
+    (o de raridade mais baixa primeiro). O épico e o lendário nunca viram combustível sozinhos. Até 18/11/2026 servia
+    qualquer tipo, e um lugar só dava o nível das seis peças: agora as botas pedem botas, e o lugar que as puxa."""
     if item["kind"] == RELIC:
         return None
-    return con.execute(f"SELECT * FROM pet_gear WHERE user_id = ? AND id != ? AND pet_id IS NULL AND kind != ? AND level > ?"
+    return con.execute(f"SELECT * FROM pet_gear WHERE user_id = ? AND id != ? AND pet_id IS NULL AND kind = ? AND level > ?"
                        f" AND rarity IN ({','.join('?' * len(FUEL))}) ORDER BY level DESC,"
                        " CASE rarity WHEN 'comum' THEN 0 WHEN 'incomum' THEN 1 ELSE 2 END, COALESCE(refine, 0), id LIMIT 1",
-                       (user_id, item["id"], RELIC, item["level"], *FUEL)).fetchone()
+                       (user_id, item["id"], item["kind"], item["level"], *FUEL)).fetchone()
 
 
 # o cubo (17/11/2026, como o Cubo Horádrico do Diablo 2): três itens do mesmo tipo e da mesma raridade, mais cristais

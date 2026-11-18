@@ -2530,7 +2530,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "boss": petdefense.BOSSES[k]["label"] if p.get("region") and k in petdefense.BOSSES else None,
                           "pets": counts[k] if k != "rancho" else 0, "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
-                          "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)}}
+                          "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
+                          "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None}
                          for k, p in PLACES.items()]
         stay = state["stay"]
         spot = PLACES[place]
@@ -2842,8 +2843,10 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
             raise ValueError("A relíquia não sobe de nível: ela sobe de estrela com os fragmentos do chefão dela.")
         fuel = petgear.fuel(con, row["user_id"], item)
         if fuel is None:
-            raise ValueError(f"Falta combustível: elevar {label} pede um item comum, incomum ou raro de nível maior que {item['level']}, "
-                             "fora de uso, no baú.")
+            where = petgear.pulled_by(item["kind"])
+            kind = petgear.KINDS[item["kind"]]["label"].lower()
+            raise ValueError(f"Falta combustível: elevar {label} pede {kind} comum, incomum ou raro de nível maior que {item['level']}, "
+                             f"fora de uso, no baú.{f' Onde cai mais: {' e '.join(where)}.' if where else ''}")
         info = petgear.elevate_info(item, fuel)
         if state["coins"] < info["coins"]:
             raise ValueError(f"Faltam moedas: elevar {label} até o nível {info['to']} custa {info['coins']}.")
@@ -3493,7 +3496,8 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
     return {"items": items, "cap": petgear.CHEST, "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), _ts(now)) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
             "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
-            "pet": row["name"] if row else None, "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
+            "pet": row["name"] if row else None, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
+            "slots": [{"kind": k, "label": g["label"], "part": g["part"]} for k, g in petgear.KINDS.items()]
             + [{"kind": petgear.RELIC, "label": "Relíquia", "part": "Relíquia"}]}
 
 

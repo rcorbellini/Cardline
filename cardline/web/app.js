@@ -4846,7 +4846,7 @@ async function petChest(kind = null) {  // o baú: os itens de um lugar (ou todo
           ${i.elevate ? `<p class="petforge"><b>Elevar até o nível ${nint(i.elevate.to)}</b>
             <span>${nint(i.elevate.po)} de pó · ${plural(i.elevate.coins, 'moeda', 'moedas')} · ${esc(i.elevate.fuel_name)} (${esc(i.elevate.fuel_rarity)}, nível ${nint(i.elevate.to)}) vira o combustível e some. O refino e o efeito ficam.</span></p>
           <button type="button" class="btn ghost small" data-gear="elevar" data-id="${i.id}"${data.coins < i.elevate.coins || data.mats.po < i.elevate.po || !data.pet ? ' disabled' : ''}>Elevar</button>`
-            : i.kind !== 'reliquia' ? '<p class="petforge"><span>Para elevar, o baú precisa de um comum, incomum ou raro de nível maior, fora de uso.</span></p>' : ''}
+            : i.kind !== 'reliquia' ? `<p class="petforge"><span>Para elevar, o baú precisa de ${esc(i.kind_label.toLowerCase())} comum, incomum ou raro de nível maior, fora de uso.${data.pulls?.[i.kind]?.length ? ` Onde cai mais: ${esc(petAnd(data.pulls[i.kind]))}.` : ''}</span></p>` : ''}
           ${i.cube ? `<p class="petforge"><b>Subir para ${esc(i.cube.to_label.toLowerCase())}</b>
             <span>${i.cube.ready ? `junta com mais dois do mesmo tipo e raridade, que somem · ${plural(i.cube.cost, 'cristal', 'cristais')} · fica no nível ${nint(i.cube.level)}`
               : `pede mais dois do mesmo tipo e raridade no baú (tem ${nint(i.cube.mates.length)}) e ${plural(i.cube.cost, 'cristal', 'cristais')}`}</span></p>
@@ -5447,6 +5447,7 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
     boss ? `O ${boss.label} está aqui até ${petHour(boss.ends_at)}, com ${Math.round(boss.hp / boss.hp_max * 100)}% da vida.` : '',
     key === 'rancho' ? '' : mates.length ? `Lá estão ${petAnd(mates.slice(0, 4))}${mates.length > 4 ? ' e mais' : ''}.` : S.ranch?.pets ? 'Ninguém que você vê está lá agora.' : '',
     x.region ? `Os monstrinhos de lá: ${petAnd(x.monsters)}; o chefão, ${x.boss}, a cada dez níveis.` : '',
+    x.pulls ? `Aqui cai mais: ${x.pulls.toLowerCase()} (quase quatro em cada cinco itens). O elevar pede combustível do mesmo tipo.` : PET_OF[key] || x.region ? 'Aqui cai de tudo um pouco.' : '',
     x.region && !x.locked && !x.found ? `Ainda não descoberto: a primeira ida dá experiência.` : '',
   ].filter(Boolean);
   if (x.locked) lines.unshift(`Abre no nível ${x.min}: ${p.name} está no ${p.level.n} (faltam ${plural(x.min - p.level.n, 'nível', 'níveis')}).`);
