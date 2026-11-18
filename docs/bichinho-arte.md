@@ -14,6 +14,26 @@ marcada como **proposta**.
   visual pra 16bit").
 - **A câmera:** vista de cima e um pouco de frente (três quartos). O fundo de cada lugar (`PET_BACKDROPS`) é uma faixa
   no alto que dá profundidade. Nada tem ponto de fuga: a perspectiva é ortográfica.
+- **Os bichos em três quartos, virados para o lado em que andam** (decidido pela direção de arte em 19/11/2026, a
+  pedido do dono, que mandou como referência uma página de lendários de um jogo famoso de criaturas: "talvez essa ideia
+  de ser sempre de frente costa é algo que precise ser trabalhado junto com um isométrico ou não"). De frente e
+  espelhado, todo corpo é simétrico e tende ao monte, e o bichinho que anda para os lados desliza como um adesivo; em
+  três quartos, o focinho, o pescoço, a cauda e as asas saem para os lados, cada corpo ganha uma anatomia que se lê de
+  longe, e ele anda de verdade. Isométrico não: é a câmera do cenário, e os bichos dos jogos isométricos também são
+  desenhados em três quartos. Da referência saem só os princípios (a vista de lado, a anatomia própria de cada um, o
+  raro maior e mais elaborado), nunca as formas. **Em migração:** o protótipo dos nove corpos está em
+  `scripts/bichinho_tresquartos.py` (a folha de frente × três quartos e os sprites para a cena), com a mesma paleta, a
+  luz por volume e o contorno do `petart.py`, e o membro do lado de lá mais escuro (a rampa `Q`), que dá a
+  profundidade. Os passos: (1) os corpos e o rosto (o olho de cá inteiro, o de lá estreito); (2) as poses e o andar;
+  (3) as orelhas, a cauda, as marcas e o jeito; (4) o equipamento, os chapéus, as formas raras e a raridade, reancorados;
+  (5) a página (o espelho pela direção, a sombra, o quadro maior do lendário); (6) as réguas e os testes. Só vai ao jogo
+  inteiro: metade de lado e metade de frente seria pior que os dois.
+- **O lendário é maior e tem a sua identidade** (proposta, do mesmo pedido: "pode criar novos bichinhos pra raridades
+  diferentes mas sempre respeitando a identidade visual mais elaborada para bichos mais raros"): nos jogos de criaturas,
+  o lendário ocupa mais espaço que os outros, e 24×24 é pouco para um desenho elaborado. A proposta é o lendário num
+  quadro de 32×32 (pixel nativo, nunca ampliado), com uma forma própria de cada corpo. O motivo que é só do cardline: o
+  lendário traz cartas (a crista em leque, a carta que flutua). Testado em 24×24, a carta não se leu (vira escudo ou
+  chama dourada); ela precisa do quadro maior e de aparecer inteira e solta.
 - **A luz:** vem de cima e da esquerda, sempre (`petart.LIGHT_DIR`, `petVol`, `petRockCv`). A sombra fica embaixo e à
   direita. Peça com a luz do outro lado é defeito.
 - **A cor puxa o tom (hue shifting):** na sombra, a cor gira para o azul ou o roxo, e na luz para o amarelo ou o quente
