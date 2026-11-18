@@ -423,6 +423,9 @@ Erros de método (para não repetir):
   vindo de "Para conferir", confirmada pelo dono (`manual: true`, `from_unsure: weak`). O `fotos.py` conta essas como itens para
   conferir.
 - **A bancada não tinha foto nenhuma:** os 11 casos são vídeos, e o piso de 2% nunca apareceu nela. O `fotos.py` cobre as fotos.
+- **A bancada no worktree rodava sem o HNSW:** o `preparar_dados.sh` ligava só o índice e as imagens, e sem o `data/cache/hnsw`
+  o vídeo cai no FLANN (a #92 sobrava 3 cartas em vez de 1; ~4 GB em vez de ~14). Liguei o HNSW num worktree só e as duas
+  rodadas pareciam diferentes. Agora o script liga os três; base e nova rodaram de novo com ele, idênticas.
 
 Depois, no mesmo dia (o dono: "melhorou bastante, mas ainda falta muita carta"), as duas etapas que faltavam:
 
